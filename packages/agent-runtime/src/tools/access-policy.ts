@@ -21,7 +21,7 @@ interface ToolAccessRuntimeState {
 /** 类别访问决策结果。 */
 interface ToolCategoryAccessDecision {
   allowed: boolean
-  reason: RuntimeTargetToolCategoryUnavailableReason | null
+  reason: Nullable<RuntimeTargetToolCategoryUnavailableReason>
 }
 
 /** 自迭代 target 进程里强制禁用的高风险类别。 */

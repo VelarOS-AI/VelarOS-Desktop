@@ -45,10 +45,10 @@ export function useWorkbenchCommitPanel({
   const { t, locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const onRefreshLatest = useLatest(onRefresh)
   const [commitMessage, setCommitMessage] = useState('')
-  const [commitAction, setCommitAction] = useState<CommitPanelPrimaryAction | null>(null)
+  const [commitAction, setCommitAction] = useState<Nullable<CommitPanelPrimaryAction>>(null)
   const [isGeneratingCommitMessage, setIsGeneratingCommitMessage] = useState(false)
-  const [pendingFileAction, setPendingFileAction] = useState<string | null>(null)
-  const [selectedChangePath, setSelectedChangePath] = useState<string | null>(null)
+  const [pendingFileAction, setPendingFileAction] = useState<Nullable<string>>(null)
+  const [selectedChangePath, setSelectedChangePath] = useState<Nullable<string>>(null)
   const [selectedCommitPaths, setSelectedCommitPaths] = useState<ReadonlySet<string>>(
     () => new Set()
   )
@@ -56,8 +56,8 @@ export function useWorkbenchCommitPanel({
     () => new Set()
   )
 
-  const status = summary?.status ?? null
-  const isCommitting = commitAction !== null
+  const status = (isPresent(summary?.status) ? summary?.status : null)
+  const isCommitting = commitAction != null
 
   const groupItems = useMemo(() => buildCommitPanelGroups(changeItems), [changeItems])
   const commitGroups = useMemo(
@@ -170,7 +170,7 @@ export function useWorkbenchCommitPanel({
     if (shouldDeselect && selectedChangePath && paths.includes(selectedChangePath)) {
       setSelectedChangePath(null)
     } else if (!shouldDeselect && !selectedChangePath) {
-      setSelectedChangePath(paths[0] ?? null)
+      setSelectedChangePath((isPresent(paths[0]) ? paths[0] : null))
     }
   }
 
@@ -189,7 +189,7 @@ export function useWorkbenchCommitPanel({
 
   function selectRelativeChange(offset: number): void {
     const nextPath = resolveRelativeCommitPanelPath(visibleChangeItems, selectedItem, offset)
-    if (nextPath !== null) {
+    if (nextPath != null) {
       setSelectedChangePath(nextPath)
     }
   }
@@ -197,7 +197,7 @@ export function useWorkbenchCommitPanel({
   function selectAllChanges(): void {
     setSelectedCommitPaths(new Set(changeItems.map((item) => item.path)))
     if (!selectedChangePath) {
-      setSelectedChangePath(changeItems[0]?.path ?? null)
+      setSelectedChangePath((isPresent(changeItems[0]?.path) ? changeItems[0]?.path : null))
     }
   }
 

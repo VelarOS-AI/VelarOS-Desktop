@@ -18,7 +18,7 @@ export interface WorkbenchEditorCursorSnapshot {
 
 interface UseWorkbenchEditorNavigationStateOptions {
   gitChangeItems: WorkbenchGitChangeItem[]
-  selectedFilePath: string | null
+  selectedFilePath: Nullable<string>
   onSelectFile: (path: string) => Promise<unknown>
 }
 
@@ -32,9 +32,9 @@ export function useWorkbenchEditorNavigationState({
     line: 1,
     column: 1,
   })
-  const [diffItem, setDiffItem] = useState<WorkbenchGitChangeItem | null>(null)
-  const [lightTab, setLightTab] = useState<WorkbenchLightEditorTab | null>(null)
-  const [navigationRequest, setNavigationRequest] = useState<EditorNavigationRequest | null>(null)
+  const [diffItem, setDiffItem] = useState<Nullable<WorkbenchGitChangeItem>>(null)
+  const [lightTab, setLightTab] = useState<Nullable<WorkbenchLightEditorTab>>(null)
+  const [navigationRequest, setNavigationRequest] = useState<Nullable<EditorNavigationRequest>>(null)
 
   async function selectFile(path: string): Promise<void> {
     setDiffItem(null)

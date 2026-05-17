@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext } from 'react'
+import React, { useCallback } from 'react'
 
 import { useRendererPreferencesState } from '@hooks/app/preferences/useRendererPreferencesState'
 import type {
@@ -8,8 +8,12 @@ import type {
 import { useSystemConfigActions } from '@hooks/app/provider/useSystemConfigActions'
 import { useSystemConfigState } from '@hooks/app/provider/useSystemConfigState'
 
-const RendererPreferencesContext = createContext<RendererPreferencesContextValue | null>(null)
-const SystemConfigContext = createContext<SystemConfigContextValue | null>(null)
+import {
+  RendererPreferencesContext,
+  SystemConfigContext,
+  useRendererPreferences,
+  useSystemConfig,
+} from './appConfigContexts'
 
 function AppConfigProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { rendererPreferences, updateRendererPreferences } = useRendererPreferencesState()
@@ -110,26 +114,6 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
       </SystemConfigContext.Provider>
     </RendererPreferencesContext.Provider>
   )
-}
-
-function useRendererPreferences(): RendererPreferencesContextValue {
-  const context = useContext(RendererPreferencesContext)
-
-  if (!context) {
-    throw new RendererError('useRendererPreferences must be used within AppConfigProvider')
-  }
-
-  return context
-}
-
-function useSystemConfig(): SystemConfigContextValue {
-  const context = useContext(SystemConfigContext)
-
-  if (!context) {
-    throw new RendererError('useSystemConfig must be used within AppConfigProvider')
-  }
-
-  return context
 }
 
 export { AppConfigProvider, useRendererPreferences, useSystemConfig }

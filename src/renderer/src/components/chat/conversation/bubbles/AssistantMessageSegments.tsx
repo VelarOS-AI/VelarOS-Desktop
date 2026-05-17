@@ -32,18 +32,18 @@ export function AssistantMessageSegments({
   messageRenderSegments: MessageRenderSegment[]
   isStreaming: boolean
   lastTextSegmentKey?: string
-  streamingTextSegmentKey?: string | null
+  streamingTextSegmentKey?: LooseOptional<string>
   sessionId: string
-  runMarker?: ChatMessageRunMarker | null
+  runMarker?: LooseOptional<ChatMessageRunMarker>
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
-  latestPlanUpdateToolCallId?: string | null
+  latestPlanUpdateToolCallId?: LooseOptional<string>
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
 }): ReactElement {
   const renderToolRenderSegment = (
     segment: ToolRenderSegment,
     options: { autoCollapseThinking?: boolean } = {}
-  ): ReactElement | null => {
+  ): Nullable<ReactElement> => {
     if (segment.kind === 'tool-group') {
       return (
         <ToolCallGroup
@@ -111,7 +111,7 @@ export function AssistantMessageSegments({
   const renderMessageRenderSegment = (
     segment: MessageRenderSegment,
     index: number
-  ): ReactElement | null => {
+  ): Nullable<ReactElement> => {
     if (segment.kind !== 'activity-group') {
       return renderToolRenderSegment(segment.segment, {
         autoCollapseThinking: shouldAutoCollapseThinkingSegment(
@@ -140,7 +140,7 @@ export function AssistantMessageSegments({
   const renderAssistantSegments = (): ReactNode[] => {
     const renderedSegments: ReactNode[] = []
     let inlineActivitySegments: ReactElement[] = []
-    let inlineActivityKey: string | null = null
+    let inlineActivityKey: Nullable<string> = null
 
     const flushInlineActivitySegments = (): void => {
       if (!inlineActivitySegments.length) {

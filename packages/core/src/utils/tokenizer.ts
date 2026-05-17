@@ -22,7 +22,7 @@ export type TokenizerEngine = 'heuristic' | 'tiktoken'
  */
 export function resolveTokenizerEngine(): TokenizerEngine {
   const raw = (
-    globalThis as { process?: { env?: Record<string, string | undefined> } }
+    globalThis as { process?: { env?: Record<string, string> } }
   ).process?.env?.VELAROS_TOKENIZER_ENGINE?.trim().toLowerCase()
   return raw === 'tiktoken' ? 'tiktoken' : 'heuristic'
 }

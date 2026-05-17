@@ -9,36 +9,38 @@ import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/cards/ChatConfirmationCard.module.css'
 
+const cx = StyleUtils.bindCx(styles)
+
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
 interface ChatConfirmationCardProps {
-  message: string | null
+  message: Nullable<string>
   onApprove: () => void
-  onReject: (rejectionMessage?: string | null) => void
+  onReject: (rejectionMessage?: LooseOptional<string>) => void
 }
 
 interface InstallConfirmationDetail {
-  tool: string | null
-  command: string | null
-  reason: string | null
-  installCommand: string | null
+  tool: Nullable<string>
+  command: Nullable<string>
+  reason: Nullable<string>
+  installCommand: Nullable<string>
   notes: string[]
 }
 
-function getMessageLines(message: string | null): string[] {
+function getMessageLines(message: Nullable<string>): string[] {
   return (message ?? '')
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line.length > 0)
 }
 
-function readPrefixedLine(lines: string[], prefix: string): string | null {
+function readPrefixedLine(lines: string[], prefix: string): Nullable<string> {
   const line = lines.find((candidate) => candidate.startsWith(prefix))
   const value = line?.slice(prefix.length).trim()
   return value && !value.isBlank ? value : null
 }
 
-function parseInstallConfirmationMessage(message: string | null): InstallConfirmationDetail | null {
+function parseInstallConfirmationMessage(message: Nullable<string>): Nullable<InstallConfirmationDetail> {
   const lines = getMessageLines(message)
   const title = lines.find((line) => !line.isBlank)
 
@@ -49,7 +51,7 @@ function parseInstallConfirmationMessage(message: string | null): InstallConfirm
   const installLabelIndex = lines.findIndex((line) => line === '安装命令：')
   const installCommand =
     installLabelIndex >= 0
-      ? (lines.slice(installLabelIndex + 1).find((line) => !line.isBlank) ?? null)
+      ? ((<T,>(value: T) => (isPresent(value) ? value : null))(lines.slice(installLabelIndex + 1).find((line) => !line.isBlank)))
       : null
 
   return {
@@ -68,7 +70,7 @@ function formatConfirmationDescription({
   fallback,
   t,
 }: {
-  message: string | null
+  message: Nullable<string>
   fallback: string
   t: Translate
 }): string {
@@ -149,11 +151,11 @@ export function ChatConfirmationCard({
   if (isInstallRequest && installDetail) {
     return (
       <div
-        className={StyleUtils.cx(styles.root, styles.installRoot)}
+        className={cx("root", "installRoot")}
         role="group"
         aria-label={t('systemToolInstall.requestTitle')}
       >
-        <div className={StyleUtils.cx(styles.icon, styles.installIcon)}>
+        <div className={cx("icon", "installIcon")}>
           <WrenchIcon size={18} weight="duotone" />
         </div>
         <div className={styles.body}>

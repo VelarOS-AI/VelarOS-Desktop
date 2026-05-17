@@ -6,17 +6,17 @@ import { useMemoizedFn } from '@hooks/generic'
 
 export interface UseComposerAddMenuStateResult {
   composerMenuOpen: boolean
-  composerSubmenuId: ComposerSubmenuId | null
+  composerSubmenuId: Nullable<ComposerSubmenuId>
   composerOfficeDetailOpen: boolean
   setComposerOfficeDetailOpen: Dispatch<SetStateAction<boolean>>
   setComposerMenuOpenState: (open: boolean) => void
   closeComposerSubmenus: () => void
-  handleComposerActiveSubmenuChange: (submenuId: string | null) => void
+  handleComposerActiveSubmenuChange: (submenuId: Nullable<string>) => void
 }
 
 export function useComposerAddMenuState(): UseComposerAddMenuStateResult {
   const [composerMenuOpen, setComposerMenuOpen] = useState(false)
-  const [composerSubmenuId, setComposerSubmenuId] = useState<ComposerSubmenuId | null>(null)
+  const [composerSubmenuId, setComposerSubmenuId] = useState<Nullable<ComposerSubmenuId>>(null)
   const [composerOfficeDetailOpen, setComposerOfficeDetailOpen] = useState(false)
 
   const closeComposerSubmenus = useMemoizedFn((): void => {
@@ -31,8 +31,8 @@ export function useComposerAddMenuState(): UseComposerAddMenuStateResult {
     setComposerMenuOpen(open)
   })
 
-  const handleComposerActiveSubmenuChange = useMemoizedFn((submenuId: string | null): void => {
-    const nextSubmenuId: ComposerSubmenuId | null =
+  const handleComposerActiveSubmenuChange = useMemoizedFn((submenuId: Nullable<string>): void => {
+    const nextSubmenuId: Nullable<ComposerSubmenuId> =
       submenuId === 'plugins' || submenuId === 'skills' || submenuId === 'tests' ? submenuId : null
 
     setComposerSubmenuId(nextSubmenuId)

@@ -55,7 +55,7 @@ type OfficeToolPermission =
 interface WorkspaceMutationAuthorizationInput {
   cwd?: string
   operation: string
-  targetPath?: string | null
+  targetPath?: LooseOptional<string>
   activate?: boolean
   /** @deprecated 进入工作区后不再区分单次编辑授权；保留字段仅兼容旧调用方。 */
   allowOperationScope?: boolean
@@ -66,7 +66,7 @@ interface WorkspaceAuthorizationDecision {
   rootPath: string
   switched: boolean
   alreadyAuthorized: boolean
-  rejectionMessage: string | null
+  rejectionMessage: Nullable<string>
   message: string
   deferred?: boolean
   workspaceSwitchSuggestion?: unknown
@@ -89,7 +89,7 @@ interface OfficeSystemApi {
     command: string
     reason: string
     scope: 'workspace' | 'system'
-  }) => SystemToolInstallSuggestion | null
+  }) => Nullable<SystemToolInstallSuggestion>
   runCommand: (
     command: string,
     options?: {
@@ -183,7 +183,7 @@ export type NormalizedWordInput = {
   originalPath: string
   sourceExtension: '.docx' | '.doc'
   convertedFromLegacyDoc: boolean
-  tempDir: string | null
+  tempDir: Nullable<string>
   converter?: string
   conversionCommandResult?: SystemCommandResult
 }
@@ -193,7 +193,7 @@ export type NormalizeWordInputResult =
   | {
       success: false
       originalPath: string
-      tempDir: string | null
+      tempDir: Nullable<string>
       commandResult: SystemCommandResult
     }
 
@@ -334,13 +334,13 @@ export async function resolveOfficeInputPath(
 }
 
 /** stat 包装；文件不存在时返回 null，其他错误继续抛出。 */
-export async function getFileStats(path: string): Promise<Awaited<ReturnType<typeof stat>> | null> {
+export async function getFileStats(path: string): Promise<Nullable<Awaited<ReturnType<typeof stat>>>> {
   try {
     return await stat(path)
   } catch (error) {
     if (
       typeof error === 'object' &&
-      error !== null &&
+      error != null &&
       'code' in error &&
       (error as { code?: string }).code === 'ENOENT'
     ) {
@@ -400,7 +400,7 @@ export function commandExecutable(command: SystemEnvironmentCommandAvailability)
 export async function findAvailableCommand(
   ctx: OfficeToolContext,
   commands: string[]
-): Promise<SystemEnvironmentCommandAvailability | null> {
+): Promise<Nullable<SystemEnvironmentCommandAvailability>> {
   const inspection = await ctx.system.inspectEnvironment(commands)
   const byName = new Map(inspection.commands.map((command) => [command.name, command]))
 
@@ -427,7 +427,7 @@ export function buildMissingSystemToolResult(input: {
   skipped: true
   missingCommand: string
   message: string
-  systemToolSuggestion: SystemToolInstallSuggestion | null
+  systemToolSuggestion: Nullable<SystemToolInstallSuggestion>
 } {
   // 安装建议由 system 层根据平台和 scope 生成。
   const suggestion = input.ctx.system.createSystemToolInstallSuggestion({
@@ -473,7 +473,7 @@ export function createBrowserOnlineAlternative(input: {
 export async function findGeneratedPdf(
   tempDir: string,
   expectedName: string
-): Promise<string | null> {
+): Promise<Nullable<string>> {
   return findGeneratedOfficeFile(tempDir, expectedName, '.pdf')
 }
 
@@ -482,7 +482,7 @@ export async function findGeneratedOfficeFile(
   tempDir: string,
   expectedName: string,
   extension: string
-): Promise<string | null> {
+): Promise<Nullable<string>> {
   const normalizedExtension = extension.startsWith('.') ? extension.toLowerCase() : `.${extension}`
   const expectedPath = join(tempDir, expectedName)
   const expectedStats = await getFileStats(expectedPath)
@@ -518,7 +518,7 @@ export async function runOfficeSystemCommand(
 // 依次查找常见 LibreOffice 命令名和 macOS App 内的 soffice 可执行文件。
 export async function resolveLibreOfficeCommand(
   ctx: OfficeToolContext
-): Promise<SystemEnvironmentCommandAvailability | null> {
+): Promise<Nullable<SystemEnvironmentCommandAvailability>> {
   return findAvailableCommand(ctx, [
     'soffice',
     'libreoffice',

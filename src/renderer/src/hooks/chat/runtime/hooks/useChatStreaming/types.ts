@@ -20,14 +20,14 @@ export interface UseChatStreamingOptions {
 
 export interface UseChatStreamingReturn {
   streamingRef: { current: boolean }
-  pendingClientRequestRef: { current: SerializedMessage[] | null }
+  pendingClientRequestRef: { current: Nullable<SerializedMessage[]> }
   prepareSessionStreamStart: (sessionId: string) => void
   interruptActiveStream: (summary: string) => void
   discardSessionStreamState: (sessionId: string) => void
   flushSessionCache: (sessionId: string) => void
   markSessionStreaming: (sessionId: string, streaming: boolean) => void
   isSessionStreaming: (sessionId: string) => boolean
-  setPendingClientRequest: (sessionId: string, request: SerializedMessage[] | null) => void
+  setPendingClientRequest: (sessionId: string, request: Nullable<SerializedMessage[]>) => void
   flushAllPendingText: () => void
 }
 
@@ -42,8 +42,8 @@ export interface ChatStreamingSessionRegistry {
   acceptStreamSequence: (sessionId: string, sequence?: number) => boolean
   cancelPendingTextFlush: (sessionId: string) => void
   clearPendingStreamState: (sessionId: string) => void
-  getPendingClientRequest: (sessionId: string) => SerializedMessage[] | null
-  setPendingClientRequest: (sessionId: string, request: SerializedMessage[] | null) => void
+  getPendingClientRequest: (sessionId: string) => Nullable<SerializedMessage[]>
+  setPendingClientRequest: (sessionId: string, request: Nullable<SerializedMessage[]>) => void
   streamingRef: { current: boolean }
-  pendingClientRequestRef: { current: SerializedMessage[] | null }
+  pendingClientRequestRef: { current: Nullable<SerializedMessage[]> }
 }

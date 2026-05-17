@@ -25,12 +25,12 @@ type PopoverAlign = 'start' | 'center' | 'end'
 type PopoverWidthStrategy = 'content' | 'anchor' | 'adaptive'
 
 interface PopoverContextValue {
-  anchorElement: HTMLElement | null
-  contentElement: HTMLElement | null
+  anchorElement: Nullable<HTMLElement>
+  contentElement: Nullable<HTMLElement>
   onOpenChange: (open: boolean) => void
   open: boolean
-  setAnchorElement: (node: HTMLElement | null) => void
-  setContentElement: (node: HTMLElement | null) => void
+  setAnchorElement: (node: Nullable<HTMLElement>) => void
+  setContentElement: (node: Nullable<HTMLElement>) => void
 }
 
 interface PopoverProps {
@@ -53,7 +53,7 @@ interface PopoverContentProps extends Omit<ComponentPropsWithoutRef<'div'>, 'sty
   widthStrategy?: PopoverWidthStrategy
 }
 
-const PopoverContext = createContext<PopoverContextValue | null>(null)
+const PopoverContext = createContext<Nullable<PopoverContextValue>>(null)
 const ViewportPadding = 8
 
 function usePopoverContext(componentName: string): PopoverContextValue {
@@ -65,7 +65,7 @@ function usePopoverContext(componentName: string): PopoverContextValue {
   return context
 }
 
-function assignRef<T>(ref: Ref<T> | undefined, value: T | null): void {
+function assignRef<T>(ref: LooseOptional<Ref<T>>, value: Nullable<T>): void {
   if (!ref) {
     return
   }
@@ -75,10 +75,10 @@ function assignRef<T>(ref: Ref<T> | undefined, value: T | null): void {
     return
   }
 
-  ;(ref as { current: T | null }).current = value
+  ;(ref as { current: Nullable<T> }).current = value
 }
 
-function composeRefs<T>(...refs: Array<Ref<T> | undefined>): (node: T | null) => void {
+function composeRefs<T>(...refs: Array<LooseOptional<Ref<T>>>): (node: Nullable<T>) => void {
   return (node) => {
     refs.forEach((ref) => assignRef(ref, node))
   }
@@ -92,11 +92,11 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max)
 }
 
-function getElementWindow(element: HTMLElement | null): Window {
+function getElementWindow(element: Nullable<HTMLElement>): Window {
   return element?.ownerDocument.defaultView ?? window
 }
 
-function isElementNodeForTarget(target: EventTarget | null, element: HTMLElement | null): target is Node {
+function isElementNodeForTarget(target: Nullable<EventTarget>, element: Nullable<HTMLElement>): target is Node {
   const ownerWindow = getElementWindow(element)
   return target instanceof (ownerWindow as Window & { Node: typeof Node }).Node
 }
@@ -157,8 +157,8 @@ function getPosition(
 }
 
 export function Popover({ children, onOpenChange, open }: PopoverProps): ReactElement {
-  const [anchorElement, setAnchorElement] = useState<HTMLElement | null>(null)
-  const [contentElement, setContentElement] = useState<HTMLElement | null>(null)
+  const [anchorElement, setAnchorElement] = useState<Nullable<HTMLElement>>(null)
+  const [contentElement, setContentElement] = useState<Nullable<HTMLElement>>(null)
   const contextValue = useMemo<PopoverContextValue>(
     () => ({
       anchorElement,
@@ -224,7 +224,7 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
       ...props
     },
     ref
-  ): ReactElement | null => {
+  ): Nullable<ReactElement> => {
     const { anchorElement, contentElement, onOpenChange, open, setContentElement } =
       usePopoverContext('PopoverContent')
     const [positionStyle, setPositionStyle] = useState<CSSProperties>({

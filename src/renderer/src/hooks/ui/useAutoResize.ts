@@ -9,7 +9,7 @@ interface AutoResizeOptions {
 export function useAutoResize(
   value: string,
   options: AutoResizeOptions = {}
-): React.RefObject<HTMLTextAreaElement | null> {
+): React.RefObject<Nullable<HTMLTextAreaElement>> {
   const ref = useRef<HTMLTextAreaElement>(null)
   const maxHeight = options.maxHeight ?? MAX_HEIGHT
 

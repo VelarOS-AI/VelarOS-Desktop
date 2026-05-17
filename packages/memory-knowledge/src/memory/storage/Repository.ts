@@ -120,10 +120,9 @@ class MemoryRepo {
   }
 
   /** 按 id 查询记忆。 */
-  public findMemoryById(id: string): MemoryRecord | null {
+  public findMemoryById(id: string): Nullable<MemoryRecord> {
     const row = this.db.prepare('SELECT * FROM memories WHERE id = ? LIMIT 1').get(id) as
-      | MemoryRow
-      | undefined
+      LooseOptional<MemoryRow>
 
     return row ? this.memoryRows.mapMemoryRow(row) : null
   }
@@ -164,7 +163,7 @@ class MemoryRepo {
   /** 查询需要重建索引的记忆。 */
   public listMemoriesForReindex(
     options: MemoryReindexOptions,
-    runtime: { provider: ChatProviderId; model: string } | null = null
+    runtime: Nullable<{ provider: ChatProviderId; model: string }> = null
   ): MemoryRecord[] {
     // 具体筛选条件集中在 helper 中拼装，避免维护任务和仓库层各自散落 SQL 片段。
     const query = this.memoryRows.buildMemoryReindexQuery(options, runtime)
@@ -415,8 +414,7 @@ class MemoryRepo {
   /** 统计 chunk 数量。 */
   private countChunks(): number {
     const row = this.db.prepare('SELECT COUNT(*) AS count FROM memory_chunks').get() as
-      | { count: number }
-      | undefined
+      LooseOptional<{ count: number }>
 
     return row?.count ?? 0
   }

@@ -33,7 +33,7 @@ interface ResolveSubAgentToolScopeArgs {
   roleResolution: Pick<AgentRoleResolution, 'allowedTools' | 'enabledToolCategories' | 'label'>
   getToolNamesForCategories: (categories: ToolCategoryId[]) => string[]
   getAllowedSubAgentTools: (tools?: string[]) => string[]
-  getToolCategoryId: (toolName: string) => ToolCategoryId | null
+  getToolCategoryId: (toolName: string) => Nullable<ToolCategoryId>
 }
 
 interface SubAgentToolScope {
@@ -194,7 +194,7 @@ function extractAssistantText(message?: ModelMessage): string {
     .filter(
       (part): part is { type: 'text'; text: string } =>
         typeof part === 'object' &&
-        part !== null &&
+        part != null &&
         'type' in part &&
         (part as { type?: string }).type === 'text' &&
         'text' in part

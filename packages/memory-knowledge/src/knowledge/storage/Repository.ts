@@ -156,7 +156,7 @@ class KnowledgeRepo {
   }
 
   /** 按 id 查询知识文档。 */
-  public findKnowledgeById(id: string): KnowledgeRecord | null {
+  public findKnowledgeById(id: string): Nullable<KnowledgeRecord> {
     const row = this.db
       .prepare('SELECT * FROM knowledge_documents WHERE id = ? LIMIT 1')
       .get(id) as KnowledgeDocumentRow | undefined
@@ -165,7 +165,7 @@ class KnowledgeRepo {
   }
 
   /** 按工作区和相对路径查询知识文档。 */
-  public findKnowledgeByWorkspaceAndPath(workspaceRoot: string, path: string): KnowledgeRecord | null {
+  public findKnowledgeByWorkspaceAndPath(workspaceRoot: string, path: string): Nullable<KnowledgeRecord> {
     const row = this.db
       .prepare(
         `
@@ -183,7 +183,7 @@ class KnowledgeRepo {
   public findFileIndexByWorkspaceAndPath(
     workspaceRoot: string,
     path: string
-  ): KnowledgeFileIndexRecord | null {
+  ): Nullable<KnowledgeFileIndexRecord> {
     const row = this.db
       .prepare(
         `
@@ -266,7 +266,7 @@ class KnowledgeRepo {
   /** 查询需要重建索引的知识文档。 */
   public listKnowledgeForReindex(
     options: KnowledgeReindexOptions,
-    runtime: KnowledgeIndexRuntime | null = null
+    runtime: Nullable<KnowledgeIndexRuntime> = null
   ): KnowledgeRecord[] {
     const filters: string[] = []
     const params: unknown[] = []
@@ -522,8 +522,7 @@ class KnowledgeRepo {
   /** 统计 chunk 数量。 */
   private countChunks(): number {
     const row = this.db.prepare('SELECT COUNT(*) AS count FROM knowledge_chunks').get() as
-      | { count: number }
-      | undefined
+      LooseOptional<{ count: number }>
 
     return row?.count ?? 0
   }

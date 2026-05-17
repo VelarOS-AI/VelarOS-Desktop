@@ -157,7 +157,7 @@ function buildTargetChatExpression(request: {
   message: string
   waitForCompletion: boolean
   timeoutMs: number
-  workspaceRoot: string | null
+  workspaceRoot: Nullable<string>
 }): string {
   return `(async () => {
     const bridge = window.__VELAROS_SELF_ITERATION_TARGET_BRIDGE__
@@ -365,7 +365,7 @@ class CdpConnection {
 
   /** 判断未知值是否为普通对象。 */
   private isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null
+    return typeof value === 'object' && value != null
   }
 }
 
@@ -422,7 +422,7 @@ class TargetInspector {
       }
     }
 
-    let connection: CdpConnection | null = null
+    let connection: Nullable<CdpConnection> = null
     try {
       connection = await CdpConnection.open(page.webSocketDebuggerUrl)
       // enable/bringToFront 失败不阻塞快照，只要 Runtime.evaluate 可用即可。
@@ -520,7 +520,7 @@ class TargetInspector {
       }
     }
 
-    let connection: CdpConnection | null = null
+    let connection: Nullable<CdpConnection> = null
     try {
       connection = await CdpConnection.open(page.webSocketDebuggerUrl)
       await connection.send('Runtime.enable').catch(() => null)
@@ -529,7 +529,7 @@ class TargetInspector {
         message,
         waitForCompletion: request.waitForCompletion !== false,
         timeoutMs: this.normalizeTargetChatTimeout(request.timeoutMs),
-        workspaceRoot: target.workspace?.targetRoot ?? target.cwd ?? null,
+        workspaceRoot: (<T,>(value: T) => (isPresent(value) ? value : null))(target.workspace?.targetRoot ?? target.cwd),
       })
 
       // bridge 返回值来自页面环境，所有字段都做宽松读取。
@@ -623,21 +623,20 @@ class TargetInspector {
   private selectPage(
     pages: SelfIterationTargetPageSummary[],
     pageId?: string
-  ): SelfIterationTargetPageSummary | null {
+  ): Nullable<SelfIterationTargetPageSummary> {
     const requested = pageId ? pages.find((page) => page.id === pageId) : null
     if (requested) {
       return requested
     }
 
     return (
-      pages.find(
+      (<T,>(value: T) => (isPresent(value) ? value : null))(pages.find(
         (page) =>
           page.type === 'page' &&
           Boolean(page.webSocketDebuggerUrl) &&
           !page.url.startsWith('devtools://')
       ) ??
-      pages.find((page) => Boolean(page.webSocketDebuggerUrl)) ??
-      null
+      pages.find((page) => Boolean(page.webSocketDebuggerUrl)))
     )
   }
 
@@ -646,10 +645,10 @@ class TargetInspector {
     connection: CdpConnection,
     request: SelfIterationTargetInspectRequest
   ): Promise<{
-    title: string | null
-    url: string | null
-    readyState: string | null
-    viewport: SelfIterationTargetDomBounds | null
+    title: Nullable<string>
+    url: Nullable<string>
+    readyState: Nullable<string>
+    viewport: Nullable<SelfIterationTargetDomBounds>
     domOutline: SelfIterationTargetDomOutlineEntry[]
     consoleEntries: SelfIterationTargetConsoleEntry[]
     runtimeErrors: SelfIterationTargetRuntimeError[]
@@ -693,7 +692,7 @@ class TargetInspector {
       message: string
       waitForCompletion: boolean
       timeoutMs: number
-      workspaceRoot: string | null
+      workspaceRoot: Nullable<string>
     }
   ): Promise<Record<string, unknown>> {
     const evaluation = await connection.send<CdpEvaluateResult>(
@@ -722,8 +721,8 @@ class TargetInspector {
   /** 截取当前页面截图。 */
   private async captureScreenshot(
     connection: CdpConnection,
-    viewport: SelfIterationTargetDomBounds | null
-  ): Promise<SelfIterationTargetScreenshot | null> {
+    viewport: Nullable<SelfIterationTargetDomBounds>
+  ): Promise<Nullable<SelfIterationTargetScreenshot>> {
     const result = await connection.send<CdpScreenshotResult>('Page.captureScreenshot', {
       format: 'png',
       fromSurface: true,
@@ -799,14 +798,14 @@ class TargetInspector {
   }
 
   /** 解析 DOM bounds。 */
-  private readBounds(value: unknown): SelfIterationTargetDomBounds | null {
+  private readBounds(value: unknown): Nullable<SelfIterationTargetDomBounds> {
     if (!this.isRecord(value)) {
       return null
     }
 
     const width = this.readNumber(value.width)
     const height = this.readNumber(value.height)
-    if (width === null || height === null) {
+    if (width == null || height == null) {
       return null
     }
 
@@ -819,7 +818,7 @@ class TargetInspector {
   }
 
   /** 读取非空字符串。 */
-  private readString(value: unknown): string | null {
+  private readString(value: unknown): Nullable<string> {
     return typeof value === 'string' && value.trim() ? value : null
   }
 
@@ -829,12 +828,12 @@ class TargetInspector {
   }
 
   /** 读取有限数字。 */
-  private readNumber(value: unknown): number | null {
+  private readNumber(value: unknown): Nullable<number> {
     return typeof value === 'number' && Number.isFinite(value) ? value : null
   }
 
   /** 解析目标 chat bridge 状态。 */
-  private readTargetChatStatus(value: unknown): SelfIterationTargetChatStatus | null {
+  private readTargetChatStatus(value: unknown): Nullable<SelfIterationTargetChatStatus> {
     if (!this.isRecord(value)) {
       return null
     }
@@ -857,7 +856,7 @@ class TargetInspector {
   /** 规范化目标 chat 等待超时。 */
   private normalizeTargetChatTimeout(value: unknown): number {
     const parsed = this.readNumber(value)
-    if (parsed === null) {
+    if (parsed == null) {
       return 90_000
     }
 
@@ -865,7 +864,7 @@ class TargetInspector {
   }
 
   /** 判断 console level 是否属于共享类型允许值。 */
-  private isConsoleLevel(value: string | null): value is SelfIterationTargetConsoleEntry['level'] {
+  private isConsoleLevel(value: Nullable<string>): value is SelfIterationTargetConsoleEntry['level'] {
     return (
       value === 'debug' ||
       value === 'info' ||
@@ -880,7 +879,7 @@ class TargetInspector {
   private createEmptySnapshot(
     generatedAt: number,
     target: SelfIterationTargetProcessState,
-    debugPort: number | null
+    debugPort: Nullable<number>
   ): SelfIterationTargetRuntimeSnapshot {
     return {
       generatedAt,
@@ -904,7 +903,7 @@ class TargetInspector {
   private createEmptyChatResult(
     generatedAt: number,
     target: SelfIterationTargetProcessState,
-    debugPort: number | null
+    debugPort: Nullable<number>
   ): SelfIterationTargetChatResult {
     return {
       generatedAt,
@@ -924,7 +923,7 @@ class TargetInspector {
 
   /** 判断未知值是否为普通对象。 */
   private isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null
+    return typeof value === 'object' && value != null
   }
 }
 

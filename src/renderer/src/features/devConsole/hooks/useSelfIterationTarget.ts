@@ -6,17 +6,17 @@ import { useInterval, useLatest, useMemoizedFn, useMonotonicAsyncRequest } from 
 import { rendererIpc } from '@/ipc'
 
 interface SelfIterationTargetState {
-  target: SelfIterationTargetProcessState | null
-  diagnostic: SelfIterationTargetDiagnostic | null
+  target: Nullable<SelfIterationTargetProcessState>
+  diagnostic: Nullable<SelfIterationTargetDiagnostic>
   isLoading: boolean
   isMutating: boolean
-  error: string | null
-  refresh: () => Promise<SelfIterationTargetDiagnostic | null>
+  error: Nullable<string>
+  refresh: () => Promise<Nullable<SelfIterationTargetDiagnostic>>
   start: (
     command?: string,
     options?: { runId?: string; objective?: string; useWorktree?: boolean }
-  ) => Promise<SelfIterationTargetProcessState | null>
-  stop: (force?: boolean) => Promise<SelfIterationTargetProcessState | null>
+  ) => Promise<Nullable<SelfIterationTargetProcessState>>
+  stop: (force?: boolean) => Promise<Nullable<SelfIterationTargetProcessState>>
 }
 
 function isLiveStatus(status: SelfIterationTargetProcessState['status']): boolean {
@@ -24,14 +24,14 @@ function isLiveStatus(status: SelfIterationTargetProcessState['status']): boolea
 }
 
 export function useSelfIterationTarget(
-  workspaceRoot: string | null,
-  chatSessionId: string | null
+  workspaceRoot: Nullable<string>,
+  chatSessionId: Nullable<string>
 ): SelfIterationTargetState {
-  const [target, setTarget] = useState<SelfIterationTargetProcessState | null>(null)
-  const [diagnostic, setDiagnostic] = useState<SelfIterationTargetDiagnostic | null>(null)
+  const [target, setTarget] = useState<Nullable<SelfIterationTargetProcessState>>(null)
+  const [diagnostic, setDiagnostic] = useState<Nullable<SelfIterationTargetDiagnostic>>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [isMutating, setIsMutating] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Nullable<string>>(null)
 
   const {
     abandonInFlightRequests,
@@ -59,7 +59,7 @@ export function useSelfIterationTarget(
     },
   )
 
-  const refresh = useCallback(async (): Promise<SelfIterationTargetDiagnostic | null> => {
+  const refresh = useCallback(async (): Promise<Nullable<SelfIterationTargetDiagnostic>> => {
     if (!workspaceRoot || !chatSessionId) {
       abandonInFlightRequests()
       setTarget(null)
@@ -124,7 +124,7 @@ export function useSelfIterationTarget(
     async (
       command?: string,
       options: { runId?: string; objective?: string; useWorktree?: boolean } = {},
-    ): Promise<SelfIterationTargetProcessState | null> => {
+    ): Promise<Nullable<SelfIterationTargetProcessState>> => {
       if (!workspaceRoot || !chatSessionId) {
         return null
       }
@@ -156,7 +156,7 @@ export function useSelfIterationTarget(
   )
 
   const stop = useCallback(
-    async (force = false): Promise<SelfIterationTargetProcessState | null> => {
+    async (force = false): Promise<Nullable<SelfIterationTargetProcessState>> => {
       if (!workspaceRoot || !chatSessionId) {
         return null
       }

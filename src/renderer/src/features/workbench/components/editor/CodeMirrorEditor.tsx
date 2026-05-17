@@ -93,7 +93,7 @@ export interface CodeMirrorEditorHandle {
 
 interface CodeMirrorEditorProps {
   projectRoot: string
-  path: string | null
+  path: Nullable<string>
   language: string
   value: string
   readOnly: boolean
@@ -132,7 +132,7 @@ interface WorkbenchIdentifierRange {
 interface EditorContextMenuState {
   x: number
   y: number
-  word: WorkbenchIdentifierRange | null
+  word: Nullable<WorkbenchIdentifierRange>
   canGoToDefinition: boolean
 }
 
@@ -234,7 +234,7 @@ function languageServiceEditToCodeMirrorChange(
   }
 }
 
-function getIdentifierAt(state: EditorState, position: number): WorkbenchIdentifierRange | null {
+function getIdentifierAt(state: EditorState, position: number): Nullable<WorkbenchIdentifierRange> {
   const content = state.doc.toString()
   const target = clampPosition(position, content.length)
 
@@ -255,16 +255,15 @@ function findWorkbenchDefinitionTarget({
   projectContextIndex,
 }: {
   word: string
-  path: string | null
+  path: Nullable<string>
   projectContextIndex: WorkbenchProjectContextIndex
-}): { path: string; line: number; column: number } | null {
+}): Nullable<{ path: string; line: number; column: number }> {
   const candidates = projectContextIndex.symbols.filter((symbol) => symbol.label === word)
   const target =
-    candidates.find((symbol) => symbol.kind === 'declaration' && symbol.path === path) ??
+    (<T,>(value: T) => (isPresent(value) ? value : null))(candidates.find((symbol) => symbol.kind === 'declaration' && symbol.path === path) ??
     candidates.find((symbol) => symbol.kind === 'declaration' && symbol.path !== path) ??
     candidates.find((symbol) => symbol.path === path) ??
-    candidates.find((symbol) => symbol.path !== path) ??
-    null
+    candidates.find((symbol) => symbol.path !== path))
 
   if (!target) {
     return null
@@ -300,9 +299,9 @@ function buildIdentifierRenameChanges(
   return changes
 }
 
-function findImportFoldRange(state: EditorState): { from: number; to: number } | null {
-  let firstImportLine: number | null = null
-  let lastImportLine: number | null = null
+function findImportFoldRange(state: EditorState): Nullable<{ from: number; to: number }> {
+  let firstImportLine: Nullable<number> = null
+  let lastImportLine: Nullable<number> = null
   let lineNumber = 1
 
   while (lineNumber <= state.doc.lines) {
@@ -323,7 +322,7 @@ function findImportFoldRange(state: EditorState): { from: number; to: number } |
     lineNumber += 1
   }
 
-  if (firstImportLine === null || lastImportLine === null || lastImportLine <= firstImportLine) {
+  if (firstImportLine == null || lastImportLine == null || lastImportLine <= firstImportLine) {
     return null
   }
 
@@ -390,13 +389,12 @@ function emitCursorPosition(
   const sel = view.state.selection.main
   const headInfo = positionLineColumn(view, sel.head)
   let selection:
-    | {
+    LooseOptional<{
         startLine: number
         endLine: number
         startColumn: number
         endColumn: number
-      }
-    | undefined
+      }>
   if (!sel.empty) {
     const startPos = Math.min(sel.anchor, sel.head)
     const endPos = Math.max(sel.anchor, sel.head)
@@ -413,7 +411,7 @@ function emitCursorPosition(
   callback?.({
     line: headInfo.line,
     column: headInfo.column,
-    selection,
+    selection: selection || undefined,
   })
 }
 
@@ -424,7 +422,7 @@ function createWorkbenchCompletionSource({
   projectContextIndex,
 }: {
   projectRoot: string
-  path: string | null
+  path: Nullable<string>
   language: string
   projectContextIndex: WorkbenchProjectContextIndex
 }): CompletionSource {
@@ -441,7 +439,7 @@ function createWorkbenchCompletionSource({
     })
 
     if (!path) {
-      return localResult
+      return localResult || null
     }
 
     const lspResult = await rendererIpc.workbench.getWorkbenchLanguageServiceCompletions({
@@ -452,7 +450,7 @@ function createWorkbenchCompletionSource({
       position: positionLineColumnFromState(context.state, selection.head),
     })
     if (!lspResult.ok || !lspResult.data.items.length) {
-      return localResult
+      return localResult || null
     }
 
     const localOptions = localResult?.options ?? []
@@ -578,8 +576,8 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     const { t } = useI18n()
     const containerRef = useRef<HTMLDivElement>(null)
     const contextMenuRef = useRef<HTMLDivElement>(null)
-    const viewRef = useRef<EditorView | null>(null)
-    const autoFoldedPathRef = useRef<string | null>(null)
+    const viewRef = useRef<EditorView>(null)
+    const autoFoldedPathRef = useRef<string>(null)
     const timers = useTimerScope('CodeMirrorEditor')
     const pathRef = useLatest(path)
     const projectContextIndexRef = useLatest(projectContextIndex)
@@ -608,11 +606,11 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       () => createWorkbenchCompletionSource({ projectRoot, path, language, projectContextIndex }),
       [language, path, projectContextIndex, projectRoot]
     )
-    const [contextMenu, setContextMenu] = useState<EditorContextMenuState | null>(null)
+    const [contextMenu, setContextMenu] = useState<Nullable<EditorContextMenuState>>(null)
 
     const getDefinitionTarget = (
-      word: WorkbenchIdentifierRange | null
-    ): { path: string; line: number; column: number } | null => {
+      word: Nullable<WorkbenchIdentifierRange>
+    ): Nullable<{ path: string; line: number; column: number }> => {
       if (!word) {
         return null
       }
@@ -624,7 +622,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       })
     }
 
-    const getCurrentIdentifier = (): WorkbenchIdentifierRange | null => {
+    const getCurrentIdentifier = (): Nullable<WorkbenchIdentifierRange> => {
       const view = viewRef.current
       if (!view) {
         return null
@@ -644,7 +642,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       startCompletion(view)
     }
 
-    const goToDefinitionForWord = async (word: WorkbenchIdentifierRange | null): Promise<void> => {
+    const goToDefinitionForWord = async (word: Nullable<WorkbenchIdentifierRange>): Promise<void> => {
       const view = viewRef.current
       const identifier = word ?? getCurrentIdentifier()
 
@@ -683,7 +681,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       callbacksRef.current.onGoToDefinition(target.path, target.line, target.column)
     }
 
-    const renameIdentifier = async (word: WorkbenchIdentifierRange | null): Promise<void> => {
+    const renameIdentifier = async (word: Nullable<WorkbenchIdentifierRange>): Promise<void> => {
       const view = viewRef.current
       const identifier = word ?? getCurrentIdentifier()
       if (!view || !identifier || view.state.facet(EditorState.readOnly)) {
@@ -753,7 +751,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       view.focus()
     }
 
-    const selectAllOccurrences = (word: WorkbenchIdentifierRange | null): void => {
+    const selectAllOccurrences = (word: Nullable<WorkbenchIdentifierRange>): void => {
       const view = viewRef.current
       const identifier = word ?? getCurrentIdentifier()
       if (!view || !identifier) {
@@ -773,7 +771,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       view.focus()
     }
 
-    const selectNextIdentifierOccurrence = (word: WorkbenchIdentifierRange | null): void => {
+    const selectNextIdentifierOccurrence = (word: Nullable<WorkbenchIdentifierRange>): void => {
       const view = viewRef.current
       const identifier = word ?? getCurrentIdentifier()
       if (!view || !identifier) {
@@ -887,19 +885,19 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
       event.preventDefault()
       const position = view.posAtCoords({ x: event.clientX, y: event.clientY })
-      const word = position === null ? null : getIdentifierAt(view.state, position)
+      const word = position == null ? null : getIdentifierAt(view.state, position)
       const x = Math.min(event.clientX, window.innerWidth - 188)
       const y = Math.min(event.clientY, window.innerHeight - 344)
       setContextMenu({
         x: Math.max(8, x),
         y: Math.max(8, y),
         word,
-        canGoToDefinition: word !== null || getDefinitionTarget(word) !== null,
+        canGoToDefinition: word != null || getDefinitionTarget(word) != null,
       })
     }
 
     useDismissOnWindowInteract({
-      enabled: contextMenu !== null,
+      enabled: contextMenu != null,
       onDismiss: () => setContextMenu(null),
       ignoreMouseDown: (event) =>
         event.target instanceof Node && !!contextMenuRef.current?.contains(event.target),
@@ -1120,7 +1118,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
           }
 
           const position = view.posAtCoords({ x: event.clientX, y: event.clientY })
-          const word = position === null ? null : getIdentifierAt(view.state, position)
+          const word = position == null ? null : getIdentifierAt(view.state, position)
           if (!word && !getDefinitionTarget(word)) {
             return false
           }

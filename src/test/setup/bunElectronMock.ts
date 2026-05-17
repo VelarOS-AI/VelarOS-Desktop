@@ -16,7 +16,7 @@ const appStub = {
   getPath: (): string => '/tmp/velaros-bun-test-electron-user-data',
 }
 
-mock.module('electron', () => ({
+void mock.module('electron', () => ({
   ipcMain: ipcMainStub,
   app: appStub,
   BrowserWindow: class BrowserWindowStub {},

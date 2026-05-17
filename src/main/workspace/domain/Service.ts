@@ -116,8 +116,8 @@ async function detectProjectInfo(
     const pkg = JSON.parse(result.content ?? '{}')
     const scripts = Object.keys(pkg.scripts ?? {})
     return {
-      name: pkg.name ?? null,
-      version: pkg.version ?? null,
+      name: (isPresent(pkg.name) ? pkg.name : null),
+      version: (isPresent(pkg.version) ? pkg.version : null),
       packageManager: detectPackageManager(rootPath),
       framework: detectFramework(pkg),
       language: detectJavaScriptLanguage(rootPath, pkg),
@@ -162,7 +162,7 @@ function detectPackageManager(rootPath: string): WorkspaceProjectInfo['packageMa
   return null
 }
 
-function detectFramework(pkg: Record<string, unknown>): string | null {
+function detectFramework(pkg: Record<string, unknown>): Nullable<string> {
   const deps = {
     ...(pkg.dependencies as Record<string, unknown>),
     ...(pkg.devDependencies as Record<string, unknown>),
@@ -271,7 +271,7 @@ class WorkspaceDomainService {
     startLine?: number,
     endLine?: number,
     maxChars?: number,
-    _sessionId?: string | null
+    _sessionId?: LooseOptional<string>
   ): Promise<WorkspaceReadFileResult> {
     const kernel = await this.getKernel()
     const result = await kernel.read({
@@ -287,7 +287,7 @@ class WorkspaceDomainService {
     startLine?: number,
     endLine?: number,
     maxChars?: number,
-    _sessionId?: string | null
+    _sessionId?: LooseOptional<string>
   ): Promise<WorkspaceReadFileResult[]> {
     return Promise.all(paths.map((p) => this.readFile(p, startLine, endLine, maxChars)))
   }
@@ -395,7 +395,7 @@ class WorkspaceDomainService {
   /** 把指定提交内容恢复到当前工作区。 */
   public async restoreGitCommitToWorkingTree(
     commitSha: string
-  ): Promise<WorkspaceGitRestoreResult | null> {
+  ): Promise<Nullable<WorkspaceGitRestoreResult>> {
     return this.gitStore.restoreCommitToWorkingTree(commitSha)
   }
 
@@ -420,7 +420,7 @@ class WorkspaceDomainService {
     filePath: string,
     content: string,
     options?: WorkspaceWriteFileOptions,
-    _sessionId?: string | null
+    _sessionId?: LooseOptional<string>
   ): Promise<{ path: string; bytes: number; created: boolean; changed: boolean }> {
     const kernel = await this.getKernel()
     const tx = await kernel.prepareEdit({

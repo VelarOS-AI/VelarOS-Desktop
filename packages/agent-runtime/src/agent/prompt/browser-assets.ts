@@ -59,7 +59,7 @@ async function listBrowserArtifactGroup(
   context: BrowserSiteContext,
   group: (typeof BrowserArtifactDirectories)[number],
   limitPerGroup: number
-): Promise<BrowserWorkspaceAssetGroup | null> {
+): Promise<Nullable<BrowserWorkspaceAssetGroup>> {
   try {
     const entries = await browser.listFiles({
       path: group.directory,
@@ -100,7 +100,7 @@ async function summarizeBrowserAssets(
   options: {
     limitPerGroup?: number
   } = {}
-): Promise<BrowserWorkspaceAssetSummary | null> {
+): Promise<Nullable<BrowserWorkspaceAssetSummary>> {
   const limitPerGroup = options.limitPerGroup ?? 4
   const groups = (
     await Promise.all(

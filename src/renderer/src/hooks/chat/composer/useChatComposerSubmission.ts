@@ -14,8 +14,8 @@ interface SubmitComposerDraftInput {
   orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
   selectedSkillIds: readonly string[]
-  workbenchActionRunId: string | null
-  developerContext?: AgentDeveloperContext | null
+  workbenchActionRunId: Nullable<string>
+  developerContext?: LooseOptional<AgentDeveloperContext>
 }
 
 interface UseChatComposerSubmissionOptions {
@@ -59,7 +59,7 @@ export function useChatComposerSubmission({
         orchestratorMode,
         promptFeatures,
         selectedSkillIds: [...selectedSkillIds],
-        developerContext: developerContext ?? null,
+        developerContext: (isPresent(developerContext) ? developerContext : null),
         isGuidance,
       }
       if (

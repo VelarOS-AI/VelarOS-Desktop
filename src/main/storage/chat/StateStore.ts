@@ -28,7 +28,7 @@ interface DiskPayload {
 }
 
 interface StoredSessionContextSnapshot {
-  contextView: ChatSessionContextView | null
+  contextView: Nullable<ChatSessionContextView>
   evidenceLedger: ChatContextEvidenceRecord[]
 }
 
@@ -150,7 +150,7 @@ class ChatStateStore {
     const naiveStart = Math.max(0, targetEnd - count)
     let alignedStart = naiveStart
     for (let i = naiveStart; i < targetEnd; i++) {
-      const msg = allMessages[i] as { role?: string } | null
+      const msg = allMessages[i] as Nullable<{ role?: string }>
       if (msg?.role === 'user') {
         alignedStart = i
         break
@@ -189,7 +189,7 @@ class ChatStateStore {
     }
   }
 
-  private async loadSessionData(sessionId: string): Promise<Record<string, unknown> | null> {
+  private async loadSessionData(sessionId: string): Promise<Nullable<Record<string, unknown>>> {
     const filePath = join(
       storagePathService.getSessionWorkspaceDir(sessionId),
       ChatSessionStateFileName

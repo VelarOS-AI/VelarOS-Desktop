@@ -23,7 +23,7 @@ import type { MessageKey } from '@/i18n'
 
 interface UseMemorySettingsRecordsPaneParams {
   memories: MemoryListItem[]
-  selectedId: string | null
+  selectedId: Nullable<string>
   loading: boolean
   emptyLabel: string
   locale: AppLocale

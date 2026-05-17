@@ -7,13 +7,13 @@ import {
 import { normalizeWorkspaceRelativePath } from './Paths'
 
 export interface WorkbenchAgentEditorSnapshotInput {
-  focusedRelativePath?: string | null
+  focusedRelativePath?: LooseOptional<string>
   selection?: {
     startLine: number
     endLine: number
     startColumn?: number
     endColumn?: number
-  } | null
+  }
 }
 
 /**
@@ -111,7 +111,7 @@ class WorkspaceAgentSignalsStore {
   }
 
   /** 生成新鲜的编辑器焦点提示文本，过期快照会被忽略。 */
-  public buildEditorHint(chatSessionId: LooseOptional<string>, rootPath: string): string | null {
+  public buildEditorHint(chatSessionId: Nullable<string>, rootPath: string): Nullable<string> {
     const root = this.normalizeRoot(rootPath)
     const key = this.editorSnapshotKey(chatSessionId, root)
     const snap = this.editorSnapshots.get(key)
@@ -134,7 +134,7 @@ class WorkspaceAgentSignalsStore {
   }
 
   /** 生成人可读的文件触碰提示，调用方需要先取出待消费记录。 */
-  public buildFilesystemHint(paths: string[]): string | null {
+  public buildFilesystemHint(paths: string[]): Nullable<string> {
     if (!paths.length) return null
     const preview = paths.slice(0, 24)
     const extra = paths.length > preview.length ? `（另有 ${paths.length - preview.length} 项）` : ''

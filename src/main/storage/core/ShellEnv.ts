@@ -20,9 +20,9 @@ const SHELL_ENV_CAPTURE_TIMEOUT_MS = 10_000
  */
 class ShellEnvService extends Singleton {
   // 缓存已加载的 shell env，返回时始终 clone，避免调用方修改全局缓存。
-  private cachedEnv: NodeJS.ProcessEnv | null = null
+  private cachedEnv: Nullable<NodeJS.ProcessEnv> = null
   // 并发请求共用同一个加载 Promise，避免同时启动多个登录 shell。
-  private inflight: Promise<NodeJS.ProcessEnv> | null = null
+  private inflight: Nullable<Promise<NodeJS.ProcessEnv>> = null
 
   constructor() {
     super()

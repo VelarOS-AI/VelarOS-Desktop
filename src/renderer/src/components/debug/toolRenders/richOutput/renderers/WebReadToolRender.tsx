@@ -34,7 +34,7 @@ export const WebReadToolRender = memo(function WebReadToolRender({
 }: {
   block: ToolCallBlock
   compact?: boolean
-}): React.ReactElement | null {
+}): Nullable<React.ReactElement> {
   const { t } = useI18n()
   const args = readRecord(block.args)
   const result = readRecord(block.result)
@@ -49,7 +49,7 @@ export const WebReadToolRender = memo(function WebReadToolRender({
   let badge: string | undefined
   if (chunkIndex && totalChunks) {
     badge = `${chunkIndex}/${totalChunks}`
-  } else if (sourceId !== null) {
+  } else if (sourceId != null) {
     badge = sourceId
   }
 

@@ -20,13 +20,13 @@ export interface UseChatInputDraftActionsParams {
   onValueChange: (value: string) => void
   files: File[]
   filesRef: MutableRefObject<File[]>
-  textareaRef: RefObject<HTMLTextAreaElement | null>
+  textareaRef: RefObject<Nullable<HTMLTextAreaElement>>
   disabled: boolean
   hideSubmit: boolean
   isStreaming: boolean
   onSend: (draft?: ChatInputSendDraft) => void | Promise<void>
   isComposing: MutableRefObject<boolean>
-  voiceInsertBridgeRef: MutableRefObject<ChatInputVoiceInsertBridge | null>
+  voiceInsertBridgeRef: MutableRefObject<Nullable<ChatInputVoiceInsertBridge>>
   setComposerMenuOpenState: (open: boolean) => void
   t: (key: MessageKey, params?: Record<string, string | number>) => string
   timers: TimerScope

@@ -28,7 +28,7 @@ export const MessageFileChangeSummary = memo(
     sessionId,
     formatPathForDisplay,
     onOpenEntry,
-  }: MessageFileChangeSummaryProps): React.ReactElement | null => {
+  }: MessageFileChangeSummaryProps): Nullable<React.ReactElement> => {
     const { t } = useI18n()
     const summary = useMessageFileChangeSummaryViewModel({ message, sessionId })
 

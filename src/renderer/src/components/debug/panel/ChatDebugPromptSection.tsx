@@ -11,7 +11,7 @@ import { getExpectedOutputLabel, getRuntimeSourceLabel, getWorkflowLabel } from 
 import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 
 interface ChatDebugPromptSectionProps {
-  snapshot: ChatTurnContextSnapshot | null
+  snapshot: Nullable<ChatTurnContextSnapshot>
 }
 
 export function ChatDebugPromptSection({ snapshot }: ChatDebugPromptSectionProps): ReactElement {

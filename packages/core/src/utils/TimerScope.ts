@@ -109,7 +109,7 @@ function normalizeDelay(delayMs: number): number {
 }
 
 function maybeUnref(handle: unknown, enabled?: boolean): void {
-  if (!enabled || typeof handle !== 'object' || handle === null) {
+  if (!enabled || typeof handle !== 'object' || handle == null) {
     return
   }
 
@@ -257,7 +257,7 @@ class TimerScope {
 
     return new Promise((resolve, reject) => {
       let settled = false
-      let lease: TimerLease | null = null
+      let lease: Nullable<TimerLease> = null
       const cleanup = (): void => {
         this.disposeController.signal.removeEventListener('abort', abort)
         options.signal?.removeEventListener('abort', abort)
@@ -348,8 +348,8 @@ class TimerScope {
     callback: (...args: Args) => void,
     options: TimerTaskOptions = {}
   ): DebouncedTimerCallback<Args> {
-    let lease: TimerLease | null = null
-    let latestArgs: Args | null = null
+    let lease: Nullable<TimerLease> = null
+    let latestArgs: Nullable<Args> = null
 
     const cancel = (): boolean => {
       latestArgs = null
@@ -386,7 +386,7 @@ class TimerScope {
   }
 
   /** 取消一个由当前作用域创建的 lease。 */
-  public cancel(lease?: TimerLease | null): boolean {
+  public cancel(lease?: LooseOptional<TimerLease>): boolean {
     if (!lease) {
       return false
     }

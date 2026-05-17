@@ -50,9 +50,12 @@ function withResolvedSystemSession<TRequest extends SystemIpcSessionRequest>(
 
 function normalizeSystemBrowserScreenshotRequest(
   event: IpcMainInvokeEvent,
-  request?: SystemBrowserScreenshotRequest
+  request?: LooseOptional<SystemBrowserScreenshotRequest>
 ): SystemBrowserScreenshotRequest {
-  const normalized = withResolvedSystemSession<SystemBrowserScreenshotRequest>(event, request)
+  const normalized = withResolvedSystemSession<SystemBrowserScreenshotRequest>(
+    event,
+    request || undefined
+  )
   return {
     ...normalized,
     width: normalizeOptionalScreenshotDimension(request?.width),
@@ -60,7 +63,7 @@ function normalizeSystemBrowserScreenshotRequest(
   }
 }
 
-function normalizeOptionalScreenshotDimension(value: unknown): number | undefined {
+function normalizeOptionalScreenshotDimension(value: unknown) {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined
 }
 
@@ -92,7 +95,7 @@ async function relaunchDevelopmentApp(
   }
 
   log.info('development app relaunch requested', {
-    reason: request?.reason ?? null,
+    reason: (isPresent(request?.reason) ? request?.reason : null),
   })
 
   void TimerScope.sleep(120, { label: 'relaunchDevelopmentApp' }).then(() => {
@@ -111,13 +114,13 @@ async function openMicrophoneSettings(): Promise<void> {
   await shell.openExternal(settingsUrl)
 }
 
-async function pickDirectory(log: SystemIpcLog): Promise<string | null> {
+async function pickDirectory(log: SystemIpcLog): Promise<Nullable<string>> {
   const result = await dialog.showOpenDialog({
     title: '选择工作区目录',
     properties: ['openDirectory', 'createDirectory'],
   })
 
-  const selectedPath = result.canceled ? null : (result.filePaths[0] ?? null)
+  const selectedPath = result.canceled ? null : ((isPresent(result.filePaths[0]) ? result.filePaths[0] : null))
   log.info('system directory picker completed', {
     canceled: result.canceled,
     selectedPath,

@@ -8,7 +8,7 @@ export type WorkbenchLeftTool = 'commit' | 'project'
 export interface WorkbenchSurfaceState {
   activeBottomTool: BottomTool
   activeLeftTool: WorkbenchLeftTool
-  activeRightTool: RightToolWindow | null
+  activeRightTool: Nullable<RightToolWindow>
   isCommandPanelCollapsed: boolean
   isQuickOpenOpen: boolean
   isRightToolOpen: boolean
@@ -25,7 +25,7 @@ export interface WorkbenchSurfaceState {
 export function useWorkbenchSurfaceState(): WorkbenchSurfaceState {
   const [isQuickOpenOpen, setIsQuickOpenOpen] = useState(false)
   const [activeLeftTool, setActiveLeftTool] = useState<WorkbenchLeftTool>('project')
-  const [activeRightTool, setActiveRightTool] = useState<RightToolWindow | null>(null)
+  const [activeRightTool, setActiveRightTool] = useState<Nullable<RightToolWindow>>(null)
   const [activeBottomTool, setActiveBottomToolState] = useState<BottomTool>('run')
   const [isCommandPanelCollapsed, setIsCommandPanelCollapsed] = useState(false)
 
@@ -65,7 +65,7 @@ export function useWorkbenchSurfaceState(): WorkbenchSurfaceState {
     activeRightTool,
     isCommandPanelCollapsed,
     isQuickOpenOpen,
-    isRightToolOpen: activeRightTool !== null,
+    isRightToolOpen: activeRightTool != null,
     closeQuickOpen,
     closeRightTool,
     openBottomTool,

@@ -68,12 +68,12 @@ export function LightEditorPage(): ReactElement {
   const { t } = useI18n()
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [tabs, setTabs] = useState<WorkbenchLightEditorTab[]>([])
-  const [activeTabId, setActiveTabId] = useState<string | null>(null)
+  const [activeTabId, setActiveTabId] = useState<Nullable<string>>(null)
   const [loadingPaths, setLoadingPaths] = useState<ReadonlySet<string>>(() => new Set())
   const tabsLatest = useLatest(tabs)
 
   const activeTab = useMemo(
-    () => tabs.find((tab) => tab.id === activeTabId) ?? tabs.at(-1) ?? null,
+    () => (<T,>(value: T) => (isPresent(value) ? value : null))(tabs.find((tab) => tab.id === activeTabId) ?? tabs.at(-1)),
     [activeTabId, tabs]
   )
 
@@ -164,7 +164,7 @@ export function LightEditorPage(): ReactElement {
       }
 
       const index = tabs.findIndex((tab) => tab.id === tabId)
-      return tabs[index + 1]?.id ?? tabs[index - 1]?.id ?? null
+      return tabs[index + 1]?.id || tabs[index - 1]?.id || null
     })
   }
 

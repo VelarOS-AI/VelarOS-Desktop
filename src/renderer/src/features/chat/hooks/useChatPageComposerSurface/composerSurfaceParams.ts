@@ -35,7 +35,7 @@ export interface UseChatPageComposerSurfaceParams {
   queuedMessages: ChatMessage[]
   runtime: ChatRuntimeState
   sendMessage: (submission: ChatComposerSubmission) => Promise<void>
-  developerContext?: AgentDeveloperContext | null
+  developerContext?: LooseOptional<AgentDeveloperContext>
   setSessionModel: (model: string, defaultModel: string) => void
   setSessionTeamStrategy: (strategy: ChatSession['teamStrategy']) => void
   skills: AgentSkillConfig[]

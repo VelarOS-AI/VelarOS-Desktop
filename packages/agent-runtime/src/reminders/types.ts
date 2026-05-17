@@ -18,8 +18,8 @@ export interface CodingSessionSnapshot {
   // 引入了 undefined 的可能性，让 ToolBroker 把 agent-runtime 的 snapshot 喂给 main 的契约时
   // 总是因为"undefined 不能 narrow 到 null"而 TS2322。统一两侧表示——内部 LooseOptional 字段在
   // getSnapshot 里用 `?? null` 收敛。
-  latestVerificationStatus: 'failed' | 'passed' | 'timed-out' | 'unknown' | null
-  activeVerificationFailure: CodingVerificationFailure | null
+  latestVerificationStatus: Nullable<'failed' | 'passed' | 'timed-out' | 'unknown'>
+  activeVerificationFailure: Nullable<CodingVerificationFailure>
   /**
    * 本会话内连续 verification 失败的次数（成功一次清零）。
    *

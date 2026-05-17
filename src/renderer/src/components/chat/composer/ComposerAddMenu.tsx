@@ -75,8 +75,8 @@ export interface ComposerAddMenuChromeProps {
 export interface ComposerAddMenuMenuProps {
   menuOpen: boolean
   onMenuOpenChange: (open: boolean) => void
-  activeSubmenuId: ComposerSubmenuId | null
-  onActiveSubmenuChangeFromCascading: (submenuId: string | null) => void
+  activeSubmenuId: Nullable<ComposerSubmenuId>
+  onActiveSubmenuChangeFromCascading: (submenuId: Nullable<string>) => void
   onCloseSubmenus: () => void
   /** flyout 表示面板向右展开；inline 表示堆叠在主菜单下方。 */
   submenuLayout?: CascadingMenuSubmenuLayout

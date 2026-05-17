@@ -247,7 +247,7 @@ test('appendTargetChatSlice keeps at most 48 entries', () => {
     id: `u-${i}`,
     role: 'user' as const,
     text: 'x',
-    detail: null as string | null,
+    detail: null as Nullable<string>,
     timestamp: i,
   }))
   const result = minimalTargetChatResult()

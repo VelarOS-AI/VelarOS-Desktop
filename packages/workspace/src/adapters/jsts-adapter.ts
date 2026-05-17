@@ -104,7 +104,7 @@ export function findJsTsSymbols(content: string): SymbolInfo[] {
   // ── classes ──────────────────────────────────────────────────────────────
   const classRegex =
     /(?:export\s+default\s+|export\s+)?(?:abstract\s+)?class\s+([A-Za-z_$][\w$]*)\b/g
-  let match: RegExpExecArray | null
+  let match: Nullable<RegExpExecArray>
   while ((match = classRegex.exec(content))) {
     const start = match.index
     const end = findDeclarationEnd(content, start)

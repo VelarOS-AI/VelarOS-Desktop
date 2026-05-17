@@ -13,5 +13,5 @@ export function resolveDevOnlyGatewayProviderEnabled(
 
 export const DevOnlyGatewayProviderEnabled = resolveDevOnlyGatewayProviderEnabled(
   typeof __VELAROS_ENABLE_AIRJELLY__ === 'boolean' ? __VELAROS_ENABLE_AIRJELLY__ : undefined,
-  getNodeEnv()
+  getNodeEnv() || undefined
 )

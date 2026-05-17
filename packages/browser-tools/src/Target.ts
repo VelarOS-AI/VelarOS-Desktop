@@ -38,10 +38,10 @@ type BrowserTargetHintInput = z.infer<typeof browserTargetHintSchema>
 /** 把可选/nullable 输入归一化成 runtime 统一使用的 target hint。 */
 function normalizeBrowserTargetHint(target: BrowserTargetHintInput): BrowserElementTargetHint {
   return {
-    css: target.css ?? null,
-    role: target.role ?? null,
-    text: target.text ?? null,
-    name: target.name ?? null,
+    css: (isPresent(target.css) ? target.css : null),
+    role: (isPresent(target.role) ? target.role : null),
+    text: (isPresent(target.text) ? target.text : null),
+    name: (isPresent(target.name) ? target.name : null),
     attributes: target.attributes ?? {},
   }
 }

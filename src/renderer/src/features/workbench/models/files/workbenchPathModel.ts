@@ -9,7 +9,7 @@ export interface WorkbenchPathBreadcrumbItem {
   path: string
 }
 
-function splitWorkbenchPath(path: string | null): string[] {
+function splitWorkbenchPath(path: Nullable<string>): string[] {
   if (!path || path === ROOT_PATH) {
     return []
   }
@@ -18,7 +18,7 @@ function splitWorkbenchPath(path: string | null): string[] {
 }
 
 export function buildWorkbenchPathBreadcrumbs(
-  path: string | null,
+  path: Nullable<string>,
   rootLabel: string
 ): WorkbenchPathBreadcrumbItem[] {
   const segments = splitWorkbenchPath(path)
@@ -44,7 +44,7 @@ export function buildWorkbenchPathBreadcrumbs(
   return breadcrumbs
 }
 
-export function getWorkbenchPathAncestorDirectories(path: string | null): string[] {
+export function getWorkbenchPathAncestorDirectories(path: Nullable<string>): string[] {
   const segments = splitWorkbenchPath(path)
   const ancestors = [ROOT_PATH]
 

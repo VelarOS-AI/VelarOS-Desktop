@@ -33,7 +33,7 @@ interface UseProviderModelSettingsReturn {
   providerOptions: Array<{ value: ChatProviderId; label: string; description: string }>
   apiKeyHint: string
   modelOptions: ModelSelectOption[]
-  currentProviderValidationState: ProviderValidationState | undefined
+  currentProviderValidationState?: ProviderValidationState
   providerValidationActionLabel: string
   providerValidationActionDisabled: boolean
   applyProviderPreset: (provider: ChatProviderId) => void
@@ -94,7 +94,7 @@ export function useProviderModelSettings({
       const nextBaseURL = nextRuntimeConfig.baseURL || nextPreset.defaultBaseURL
       const nextModel = getResolvedProviderModel(
         provider,
-        nextRuntimeConfig.defaultModel || nextPreset.modelSuggestions.first
+        nextRuntimeConfig.defaultModel || nextPreset.modelSuggestions.first || undefined
       )
       const shouldUsePassiveValidation = !nextPreset.apiKeyOptional
 
@@ -155,7 +155,7 @@ export function useProviderModelSettings({
       apiKey: effectiveApiKey,
       baseURL: config.baseURL,
       defaultModel: config.model,
-      adapter: runtimeConfig?.adapter ?? null,
+      adapter: (isPresent(runtimeConfig?.adapter) ? runtimeConfig?.adapter : null),
     })
   }, [
     config.baseURL,

@@ -9,7 +9,7 @@ export interface MemoryChunk {
 
 /** 从记忆正文中解析出的一级内容块。 */
 interface MemoryContentSection {
-  heading: string | null
+  heading: Nullable<string>
   body: string
   bodyLines: string[]
 }
@@ -131,7 +131,7 @@ function expandSection(memory: MemoryRecord, section: MemoryContentSection): str
 }
 
 /** 构建每个正文 chunk 的上下文前缀。 */
-function buildSectionPrefix(memory: MemoryRecord, heading: string | null): string {
+function buildSectionPrefix(memory: MemoryRecord, heading: Nullable<string>): string {
   return [
     `记忆标题: ${memory.title.trim()}`,
     `记忆类型: ${memory.kind}`,
@@ -167,7 +167,7 @@ function parseContentSections(content: string): MemoryContentSection[] {
         bodyLines,
       }
     })
-    .filter((section) => !section.body.isBlank || section.heading !== null)
+    .filter((section) => !section.body.isBlank || section.heading != null)
 }
 
 /** 按空行切一级区块，同时保护代码块内部空行不被误切。 */
@@ -205,7 +205,7 @@ function splitTopLevelSections(text: string): string[] {
 }
 
 /** 识别类似“标题:”或 markdown heading 的区块标题。 */
-function normalizeHeading(line: string): string | null {
+function normalizeHeading(line: string): Nullable<string> {
   const normalized = line
     .trim()
     .replace(/^#{1,6}\s+/, '')

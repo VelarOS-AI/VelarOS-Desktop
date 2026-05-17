@@ -112,7 +112,7 @@ export function ActionPanel({
   const [selectedActionId, setSelectedActionId] =
     useState<WorkbenchActionPromptId>('implementation-pass')
   const [isSendingAction, setIsSendingAction] = useState(false)
-  const [downloadingLanguagePluginId, setDownloadingLanguagePluginId] = useState<string | null>(
+  const [downloadingLanguagePluginId, setDownloadingLanguagePluginId] = useState<Nullable<string>>(
     null
   )
   const [downloadedLanguagePluginIds, setDownloadedLanguagePluginIds] = useState<Set<string>>(() =>
@@ -149,7 +149,7 @@ export function ActionPanel({
       })),
     [openTabs]
   )
-  const suggestedCommand = runConfigurations[0]?.command ?? commandSuggestions[0]?.command ?? null
+  const suggestedCommand = (<T,>(value: T) => (isPresent(value) ? value : null))(runConfigurations[0]?.command ?? commandSuggestions[0]?.command)
   const languagePluginRecommendations = useMemo(
     () =>
       recommendWorkbenchLanguagePlugins({
@@ -289,7 +289,7 @@ export function ActionPanel({
       run.verificationEvidence?.command
         ? `${t('workbench.actionRunVerificationCommand')}: ${run.verificationEvidence.command}`
         : null,
-      run.verificationEvidence?.summary ?? null,
+      (isPresent(run.verificationEvidence?.summary) ? run.verificationEvidence?.summary : null),
     ].filter((line): line is string => !!line)
 
     return lines.join('\n')
@@ -328,8 +328,8 @@ export function ActionPanel({
       const run = createWorkbenchActionRun({
         projectId: owningProjectId,
         actionId: selectedAction.id,
-        targetPath: selectedFilePath ?? selectedEntry?.path ?? null,
-        command: selectedAction.command ?? null,
+        targetPath: (<T,>(value: T) => (isPresent(value) ? value : null))(selectedFilePath ?? selectedEntry?.path),
+        command: (isPresent(selectedAction.command) ? selectedAction.command : null),
         prompt: actionPrompt,
       })
       const handoff = writeWorkbenchChatDraftHandoff(

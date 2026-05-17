@@ -52,11 +52,11 @@ class ProcessMetrics {
       memoryUsedBytes,
       memoryTotalBytes,
       memoryUsagePercent,
-      swapUsedBytes: swapStats?.usedBytes ?? null,
-      swapTotalBytes: swapStats?.totalBytes ?? null,
+      swapUsedBytes: (isPresent(swapStats?.usedBytes) ? swapStats?.usedBytes : null),
+      swapTotalBytes: (isPresent(swapStats?.totalBytes) ? swapStats?.totalBytes : null),
       swapUsagePercent,
-      diskUsedBytes: diskStats?.usedBytes ?? null,
-      diskTotalBytes: diskStats?.totalBytes ?? null,
+      diskUsedBytes: (isPresent(diskStats?.usedBytes) ? diskStats?.usedBytes : null),
+      diskTotalBytes: (isPresent(diskStats?.totalBytes) ? diskStats?.totalBytes : null),
       diskUsagePercent:
         diskStats && diskStats.totalBytes > 0
           ? (diskStats.usedBytes / diskStats.totalBytes) * 100
@@ -84,7 +84,7 @@ class ProcessMetrics {
   }
 
   /** 读取 CPU 使用率；当前平台不支持或解析失败时返回 null。 */
-  private async readCpuUsagePercent(shellEnv: NodeJS.ProcessEnv): Promise<number | null> {
+  private async readCpuUsagePercent(shellEnv: NodeJS.ProcessEnv): Promise<Nullable<number>> {
     const commandSpec = platformCompatibility.getDarwinCpuUsageCommandSpec()
     if (commandSpec) {
       try {
@@ -112,7 +112,7 @@ class ProcessMetrics {
   /** 读取根分区磁盘使用情况。 */
   private async readDiskStats(
     shellEnv: NodeJS.ProcessEnv
-  ): Promise<{ usedBytes: number; totalBytes: number } | null> {
+  ): Promise<Nullable<{ usedBytes: number; totalBytes: number }>> {
     try {
       const { stdout } = await execFileAsync('df', ['-kP', '/'], {
         env: shellEnv,
@@ -148,7 +148,7 @@ class ProcessMetrics {
   /** 读取 swap 使用情况；平台不支持时返回 null。 */
   private async readSwapStats(
     shellEnv: NodeJS.ProcessEnv
-  ): Promise<{ usedBytes: number; totalBytes: number } | null> {
+  ): Promise<Nullable<{ usedBytes: number; totalBytes: number }>> {
     const commandSpec = platformCompatibility.getSwapStatsCommandSpec()
     if (!commandSpec) {
       return null
@@ -190,11 +190,11 @@ class ProcessMetrics {
 
   /** 根据阈值把指标值归类成 unknown/normal/warn/high。 */
   private classifyLevel(
-    value: number | null,
+    value: Nullable<number>,
     warnThreshold: number,
     highThreshold: number
   ): SystemMetricLevel {
-    if (value === null || !Number.isFinite(value)) {
+    if (value == null || !Number.isFinite(value)) {
       return 'unknown'
     }
 

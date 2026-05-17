@@ -16,20 +16,20 @@ interface ChatTranscriptProps {
   sessionId: string
   className?: string
   itemClassName?: string
-  getQuestionMessage?: (message: ChatMessage) => ChatMessage | null
+  getQuestionMessage?: (message: ChatMessage) => Nullable<ChatMessage>
   getIsGuidedInput?: (message: ChatMessage) => boolean
   getIsStreaming?: (message: ChatMessage) => boolean
-  getRunMarker?: (message: ChatMessage) => ChatMessageRunMarker | null
-  getInlineNotice?: (message: ChatMessage) => ChatInlineNoticeMeta | null
+  getRunMarker?: (message: ChatMessage) => Nullable<ChatMessageRunMarker>
+  getInlineNotice?: (message: ChatMessage) => Nullable<ChatInlineNoticeMeta>
   showToolDetails?: boolean
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
-  latestPlanUpdateToolCallId?: string | null
-  activeWorkspaceRoot?: string | null
+  latestPlanUpdateToolCallId?: LooseOptional<string>
+  activeWorkspaceRoot?: LooseOptional<string>
   workspaceRoots?: WorkspaceRootEntry[]
-  billingModel?: {
+  billingModel?: LooseOptional<{
     provider: ChatProviderId
     model: string
-  } | null
+  }>
   getRuntimeCostContexts?: (message: ChatMessage) => ChatTurnContextSnapshot[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
@@ -69,11 +69,11 @@ function ChatTranscript({
           <MessageBubble
             message={message}
             sessionId={sessionId}
-            questionMessage={getQuestionMessage?.(message) ?? null}
+            questionMessage={(<T,>(value: T) => (isPresent(value) ? value : null))(getQuestionMessage?.(message))}
             isGuidedInput={getIsGuidedInput?.(message) ?? false}
             isStreaming={getIsStreaming?.(message) ?? false}
-            runMarker={getRunMarker?.(message) ?? null}
-            inlineNotice={getInlineNotice?.(message) ?? null}
+            runMarker={(<T,>(value: T) => (isPresent(value) ? value : null))(getRunMarker?.(message))}
+            inlineNotice={(<T,>(value: T) => (isPresent(value) ? value : null))(getInlineNotice?.(message))}
             showToolDetails={showToolDetails}
             planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
             latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}

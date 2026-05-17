@@ -79,7 +79,7 @@ export function parseRipgrepJsonLines(stdout: string, maxResults: number): Searc
  * Run ripgrep via CommandProvider. Returns null on failure so callers can fall back.
  * Exit code 1 = no matches (empty hit list).
  */
-export async function searchWithRipgrep(ctx: RipgrepSearchContext): Promise<SearchHit[] | null> {
+export async function searchWithRipgrep(ctx: RipgrepSearchContext): Promise<Nullable<SearchHit[]>> {
   const maxResults = Math.min(Math.max(1, ctx.maxResults), 500);
   const args: string[] = [
     "--json",

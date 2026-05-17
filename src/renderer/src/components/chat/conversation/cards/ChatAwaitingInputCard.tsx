@@ -11,7 +11,7 @@ import { useI18n } from '@/i18n'
 import styles from '@/styles/components/chat/conversation/cards/ChatAwaitingInputCard.module.css'
 
 interface ChatAwaitingInputCardProps {
-  question: string | null
+  question: Nullable<string>
   onSubmit: (answer: string) => void | Promise<void>
 }
 

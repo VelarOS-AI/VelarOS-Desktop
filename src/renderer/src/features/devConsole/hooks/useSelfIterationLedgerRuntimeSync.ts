@@ -19,19 +19,19 @@ import {
 } from './selfIterationLedger.pure'
 
 interface UseSelfIterationLedgerRuntimeSyncOptions {
-  activeRun: SelfIterationRunRecord | null
+  activeRun: Nullable<SelfIterationRunRecord>
   runtimeStatus: LedgerRuntimeStatus
   runtimePhase: LedgerRuntimePhase
   trace: TraceEventLike[]
   recordedTraceIdsRef: MutableRefObject<Set<string>>
-  statusSyncRef: MutableRefObject<string | null>
+  statusSyncRef: MutableRefObject<Nullable<string>>
   updateRun: (input: {
     status?: SelfIterationRunStatus
     phase?: SelfIterationRunPhase
     currentStep?: string
     continuationBrief?: string
-  }) => Promise<SelfIterationRunRecord | null>
-  loadSnapshot: (runId?: string) => Promise<SelfIterationSnapshot | null>
+  }) => Promise<Nullable<SelfIterationRunRecord>>
+  loadSnapshot: (runId?: string) => Promise<Nullable<SelfIterationSnapshot>>
 }
 
 /**
@@ -105,7 +105,7 @@ export function useSelfIterationLedgerRuntimeSync({
           runId: activeRun.id,
           kind: 'trace',
           title: event.kind,
-          summary: event.summary ?? event.toolName ?? event.error ?? null,
+          summary: (<T,>(value: T) => (isPresent(value) ? value : null))(event.summary ?? event.toolName ?? event.error),
           payload: {
             traceId: event.id,
             traceKind: event.kind,

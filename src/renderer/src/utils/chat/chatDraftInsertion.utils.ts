@@ -9,12 +9,12 @@ export function appendChatDraftText(currentValue: string, text: string): string 
   return currentValue.isBlank ? text : `${currentValue.trimEnd()}\n\n${text}`
 }
 
-export function claimInsertChatDraftText(event: Event): string | null {
+export function claimInsertChatDraftText(event: Event): Nullable<string> {
   if (!(event instanceof CustomEvent)) {
     return null
   }
 
-  const detail = event.detail as InsertChatDraftEventDetail | null
+  const detail = event.detail as Nullable<InsertChatDraftEventDetail>
   if (!detail || detail.handled) {
     return null
   }

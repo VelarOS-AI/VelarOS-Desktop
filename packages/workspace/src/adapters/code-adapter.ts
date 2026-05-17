@@ -19,7 +19,7 @@ function findCodeSymbols(content: string): SymbolInfo[] {
     { kind: "function", regex: /fn\s+([A-Za-z_][\w]*)\s*\(/g },
   ];
   for (const { kind, regex } of patterns) {
-    let match: RegExpExecArray | null;
+    let match: Nullable<RegExpExecArray>;
     while ((match = regex.exec(content))) {
       const start = match.index;
       const lineEnd = content.indexOf("\n", start);

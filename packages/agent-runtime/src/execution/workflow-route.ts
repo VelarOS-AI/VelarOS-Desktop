@@ -32,7 +32,7 @@ class ExecWorkflowRoute {
   }
 
   public resolveFromDelegation(
-    roleId: AgentRoleId | null,
+    roleId: Nullable<AgentRoleId>,
     delegation: LooseOptional<AgentDelegationContract>,
   ): ResolvedTaskRoute {
     if (delegation) {
@@ -51,8 +51,8 @@ class ExecWorkflowRoute {
   }
 
   public resolveForRole(
-    roleId: AgentRoleId | null,
-    preferredWorkflow: WorkflowType | null,
+    roleId: Nullable<AgentRoleId>,
+    preferredWorkflow: Nullable<WorkflowType>,
   ): ResolvedTaskRoute {
     const workflowType = preferredWorkflow ?? this.resolveWorkflowTypeForRole(roleId)
     const executionPlan = this.resolveExecutionPlan(roleId, workflowType)
@@ -65,7 +65,7 @@ class ExecWorkflowRoute {
     }
   }
 
-  public resolveWorkflowTypeForRole(roleId: AgentRoleId | null): WorkflowType | null {
+  public resolveWorkflowTypeForRole(roleId: Nullable<AgentRoleId>): Nullable<WorkflowType> {
     switch (roleId) {
       case 'chat':
         return 'chat'
@@ -82,8 +82,8 @@ class ExecWorkflowRoute {
   }
 
   public resolveExpectedOutputForRole(
-    roleId: AgentRoleId | null,
-  ): AgentRoleExpectedOutputKind | null {
+    roleId: Nullable<AgentRoleId>,
+  ): Nullable<AgentRoleExpectedOutputKind> {
     switch (roleId) {
       case 'chat':
         return 'conversation'
@@ -100,8 +100,8 @@ class ExecWorkflowRoute {
   }
 
   public resolveSuggestedNextRoles(
-    roleId: AgentRoleId | null,
-    workflowType: WorkflowType | null,
+    roleId: Nullable<AgentRoleId>,
+    workflowType: Nullable<WorkflowType>,
   ): AgentRoleId[] {
     if (roleId === 'architect' || workflowType === 'architecture-task') {
       return ['operator', 'coder', 'browser']
@@ -115,8 +115,8 @@ class ExecWorkflowRoute {
   }
 
   public resolveExecutionPlan(
-    roleId: AgentRoleId | null,
-    workflowType: WorkflowType | null,
+    roleId: Nullable<AgentRoleId>,
+    workflowType: Nullable<WorkflowType>,
   ): ExecutionTaskPlanStep[] {
     const step = (input: ExecutionTaskPlanStep): ExecutionTaskPlanStep => input
     const plan: ExecutionTaskPlanStep[] = (() => {

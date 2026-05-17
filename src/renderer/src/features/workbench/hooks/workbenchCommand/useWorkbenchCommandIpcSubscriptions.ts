@@ -10,7 +10,7 @@ import {
 import { rendererIpc } from '@/ipc'
 
 export function useWorkbenchCommandIpcSubscriptions(
-  activeRunIdRef: MutableRefObject<string | null>,
+  activeRunIdRef: MutableRefObject<Nullable<string>>,
   setRunOutputLines: Dispatch<SetStateAction<WorkbenchRunOutputLine[]>>,
   setTerminalSessions: Dispatch<SetStateAction<WorkbenchTerminalSessionView[]>>
 ): void {

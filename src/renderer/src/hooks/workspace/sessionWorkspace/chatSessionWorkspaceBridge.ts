@@ -5,7 +5,7 @@
 import type { SystemOverview } from '@shared/types'
 import { rescanChatSessionProjectDiscovery } from '@hooks/chat/runtime/ipc/chatWorkspaceIpcEffects'
 
-import { ensureSessionWorkspaceHydrated } from './hydration'
+import { ensureSessionWorkspaceHydratedWithIpc } from './hydrationIpc'
 import { hasPersistedSessionWorkspace } from './persistedWorkspace'
 
 const log = Log.tag('chat-session-workspace-bridge')
@@ -16,7 +16,7 @@ export interface ChatOutboundWorkspaceDeps {
 
 const projectDiscoveryPreheatKeys = new Map<string, string>()
 
-function buildProjectDiscoveryPreheatKey(overview: SystemOverview): string | null {
+function buildProjectDiscoveryPreheatKey(overview: SystemOverview): Nullable<string> {
   const userRoots = overview.workspaceRoots
     .filter((root) => root.source === 'user' && root.exists)
     .map((root) => root.path)
@@ -60,7 +60,7 @@ export async function prepareWorkspaceForOutboundMessage(
 ): Promise<void> {
   await deps.ensureWorkspacePayloadsHydrated(sessionId)
   if (hasPersistedSessionWorkspace(sessionId)) {
-    const overview = await ensureSessionWorkspaceHydrated(sessionId)
+    const overview = await ensureSessionWorkspaceHydratedWithIpc(sessionId)
     await preheatProjectDiscoveryForOutboundMessage(sessionId, overview)
   }
 }
@@ -78,7 +78,7 @@ export async function syncWorkspaceForActiveChatSession(
 ): Promise<void> {
   try {
     await input.ensureWorkspacePayloadsHydrated(sessionId)
-    await ensureSessionWorkspaceHydrated(sessionId)
+    await ensureSessionWorkspaceHydratedWithIpc(sessionId)
   } catch (error) {
     log.debug('同步活动聊天会话工作区失败，保持会话切换流程继续', {
       sessionId,

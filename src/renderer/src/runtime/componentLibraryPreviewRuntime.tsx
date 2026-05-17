@@ -11,7 +11,7 @@ const LazyComponentLibraryPage = lazy(async () => {
   return { default: module.ComponentLibraryPage }
 })
 
-/** Local dev without preload IPC: open component library alone for design review. */
+/** 本地开发缺少 preload IPC 时，单独打开组件库供设计走查。 */
 export function isComponentLibraryPreviewRuntime(): boolean {
   if (!import.meta.env.DEV || rendererIpcAvailable) {
     return false

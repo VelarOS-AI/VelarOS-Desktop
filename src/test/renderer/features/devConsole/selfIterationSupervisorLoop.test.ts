@@ -22,7 +22,7 @@ import '../../../../shared/extensions'
 class MemoryStorage {
   private readonly values = new Map<string, string>()
 
-  public getItem(key: string): string | null {
+  public getItem(key: string): Nullable<string> {
     return this.values.get(key) ?? null
   }
 

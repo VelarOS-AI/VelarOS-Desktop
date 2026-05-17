@@ -13,7 +13,9 @@ import {
 
 import inspectStyles from '@/styles/components/settings/memory/MemoryInspectDialog.module.css'
 
-function actionIconForFooter(icon: MemoryRecordDetailAction['icon']): ReactElement | null {
+const cx = StyleUtils.bindCx(inspectStyles)
+
+function actionIconForFooter(icon: MemoryRecordDetailAction['icon']): LooseOptional<ReactElement> {
   if (!icon) {
     return null
   }
@@ -73,7 +75,7 @@ export function MemoryInspectDialog({
 }: MemoryInspectDialogProps): ReactElement {
   const value = detail.value
   const indexStatusBadges = value?.badges?.filter((b) => b.id === 'index-status') ?? []
-  const displayValue: MemoryRecordDetailValue | null = value
+  const displayValue: Nullable<MemoryRecordDetailValue> = value
     ? {
         ...value,
         actions: undefined,
@@ -94,10 +96,7 @@ export function MemoryInspectDialog({
               <Badge
                 key={b.id}
                 variant="secondary"
-                className={StyleUtils.cx(
-                  inspectStyles.headerStatusBadge,
-                  headerStatusBadgeToneClass(b.pillTone)
-                )}
+                className={StyleUtils.cn(cx("headerStatusBadge"), headerStatusBadgeToneClass(b.pillTone))}
               >
                 {b.label}
               </Badge>
@@ -106,9 +105,9 @@ export function MemoryInspectDialog({
         ) : undefined
       }
       size="viewport60"
-      bodyClassName={StyleUtils.cx(inspectStyles.dialogBody)}
+      bodyClassName={cx("dialogBody")}
       footer={
-        value?.actions?.map((action) => (
+        (<T,>(value: T) => (isPresent(value) ? value : null))(value?.actions?.map((action) => (
           <IconButton
             key={action.id}
             size="icon-sm"
@@ -121,7 +120,7 @@ export function MemoryInspectDialog({
           >
             {actionIconForFooter(action.icon)}
           </IconButton>
-        )) ?? null
+        )))
       }
     >
       <MemoryRecordDetail

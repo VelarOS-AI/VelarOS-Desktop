@@ -20,12 +20,12 @@ export interface OrchestratorToolPolicyInput {
   tool: OrchestratorPolicyTool
   args: Record<string, unknown>
   toolContext: OrchestratorPolicyToolContext
-  categoryId?: ToolCategoryId | null
-  snapshot?: OrchestratorRuntimeSnapshot | null
+  categoryId?: LooseOptional<ToolCategoryId>
+  snapshot?: LooseOptional<OrchestratorRuntimeSnapshot>
 }
 
 export interface OrchestratorToolPolicyEvaluation {
-  snapshot: OrchestratorRuntimeSnapshot | null
+  snapshot: Nullable<OrchestratorRuntimeSnapshot>
   effect: ToolEffectDescriptor
   decision: PhaseToolDecision
 }
@@ -47,7 +47,7 @@ export function evaluateOrchestratorToolPolicy(
     snapshot: input.snapshot,
   })
   return {
-    snapshot: input.snapshot ?? null,
+    snapshot: (isPresent(input.snapshot) ? input.snapshot : null),
     effect,
     decision,
   }
@@ -73,7 +73,7 @@ export function recordOrchestratorToolTrace(input: {
   toolCallId: string
   toolName: string
   toolContext: OrchestratorPolicyToolContext
-  snapshot: OrchestratorRuntimeSnapshot | null
+  snapshot: Nullable<OrchestratorRuntimeSnapshot>
   effect: ToolEffectDescriptor
   allowed: boolean
   reason: string

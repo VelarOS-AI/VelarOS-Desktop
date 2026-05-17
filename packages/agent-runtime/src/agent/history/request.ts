@@ -25,22 +25,22 @@ interface AgentHistoryOrchestratorTrace {
 }
 
 interface AgentHistoryOrchestrator {
-  getSnapshot?: () => { mode?: string; phase?: string } | null
+  getSnapshot?: () => Nullable<{ mode?: string; phase?: string }>
   listToolTraces?: () => AgentHistoryOrchestratorTrace[]
 }
 
 interface AgentHistoryToolContext {
   codingSession: AgentHistoryCodingSession
-  orchestrator?: AgentHistoryOrchestrator | null
+  orchestrator?: LooseOptional<AgentHistoryOrchestrator>
 }
 
 function sanitizeHistoryForProvider(
   history: ModelMessage[],
   phase: ModelHistoryRequestPhase,
-  turn: number | null,
-  options?: SanitizeModelHistoryOptions
+  turn: Nullable<number>,
+  options: LooseOptional<SanitizeModelHistoryOptions> = undefined
 ): ModelMessage[] {
-  const sanitization = sanitizeModelHistory(history, options)
+  const sanitization = sanitizeModelHistory(history, options || undefined)
   if (sanitization.changedMessages > 0) {
     history.splice(0, history.length, ...sanitization.history)
   }

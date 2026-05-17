@@ -17,7 +17,7 @@ export interface ChatMessageActionRowViewModel {
 }
 
 interface UseChatMessageActionViewModelOptions {
-  activeWorkspaceRoot: string | null
+  activeWorkspaceRoot: Nullable<string>
   message: ChatMessage
   sessionId: string
   workspaceRoots: WorkspaceRootEntry[]

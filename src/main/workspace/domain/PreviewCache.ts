@@ -19,7 +19,7 @@ interface TransactionPreviewEntry {
    * 复用 changeId 时，会用它做归属性校验，避免误操作其他 session 的事务。
    * 兼容历史无 sessionId 注入路径，因此允许为 null。
    */
-  sessionId: string | null
+  sessionId: Nullable<string>
   preview: SystemFileChangePreviewResult
 }
 
@@ -39,7 +39,7 @@ class WorkspaceTransactionPreviewCache {
    * 在容量上限时反而把其它真正较旧的事务挤出去；同时也会丢掉之前 markApplied/
    * markRolledBack 留下的状态。
    */
-  public recordPrepared(rootPath: string, tx: PreparedTransaction, sessionId: string | null = null): void {
+  public recordPrepared(rootPath: string, tx: PreparedTransaction, sessionId: Nullable<string> = null): void {
     const firstPatch = tx.patches[0]
     if (!firstPatch) {
       return

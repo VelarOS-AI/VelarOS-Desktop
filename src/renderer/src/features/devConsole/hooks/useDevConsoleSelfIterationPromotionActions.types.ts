@@ -22,27 +22,27 @@ export type WaitForSelfIterationTargetReady = (opts: {
   includeDom: boolean
   includeScreenshot: boolean
   timeoutMs: number
-}) => Promise<SelfIterationTargetRuntimeSnapshot | null>
+}) => Promise<Nullable<SelfIterationTargetRuntimeSnapshot>>
 
 export interface UseDevConsoleSelfIterationPromotionActionsInput {
   mergeDevConsole: SetState<DevConsoleLocalStateSnapshot>
   sessionId: string
   draftObjective: string
   targetCommand: string
-  lockedWorkspaceRoot: string | null
-  activeSelfRun: SelfIterationRunRecord | null
-  latestVerification: SelfIterationVerificationEvidence | null
+  lockedWorkspaceRoot: Nullable<string>
+  activeSelfRun: Nullable<SelfIterationRunRecord>
+  latestVerification: Nullable<SelfIterationVerificationEvidence>
   latestVerificationFailed: boolean
-  ledgerSnapshot: SelfIterationSnapshot | null
-  targetDiagnostic: SelfIterationTargetDiagnostic | null
-  targetRuntimeSnapshot: SelfIterationTargetRuntimeSnapshot | null
+  ledgerSnapshot: Nullable<SelfIterationSnapshot>
+  targetDiagnostic: Nullable<SelfIterationTargetDiagnostic>
+  targetRuntimeSnapshot: Nullable<SelfIterationTargetRuntimeSnapshot>
   selfTarget: {
-    refresh: () => Promise<SelfIterationTargetDiagnostic | null>
-    stop: (force?: boolean) => Promise<SelfIterationTargetProcessState | null>
+    refresh: () => Promise<Nullable<SelfIterationTargetDiagnostic>>
+    stop: (force?: boolean) => Promise<Nullable<SelfIterationTargetProcessState>>
     start: (
       command?: string,
       options?: { runId?: string; objective?: string; useWorktree?: boolean }
-    ) => Promise<SelfIterationTargetProcessState | null>
+    ) => Promise<Nullable<SelfIterationTargetProcessState>>
   }
   targetInspection: { waitForReady: WaitForSelfIterationTargetReady }
   workspaceLock: { ensureActiveRoot: (path: string) => Promise<void> }
@@ -50,21 +50,21 @@ export interface UseDevConsoleSelfIterationPromotionActionsInput {
     ensureRun: (objective: string) => Promise<SelfIterationRunRecord>
     appendEvent: (
       input: Omit<SelfIterationEventRecord, 'id' | 'createdAt' | 'runId'>
-    ) => Promise<SelfIterationEventRecord | null>
+    ) => Promise<Nullable<SelfIterationEventRecord>>
   }
   t: I18nContextValue['t']
   tLatest: MutableRefObject<I18nContextValue['t']>
   messageLatest: MutableRefObject<GlobalMessageApi>
-  hostRestartRequest: SelfIterationHostRestartRequest | null
-  promotionMergeHandledForKey: string | null
-  latestPromotionIntent: LatestAssistantPromotionIntent | null
+  hostRestartRequest: Nullable<SelfIterationHostRestartRequest>
+  promotionMergeHandledForKey: Nullable<string>
+  latestPromotionIntent: Nullable<LatestAssistantPromotionIntent>
   promotionIntentMergeBaseEligible: boolean
-  targetWorkspaceMode: string | undefined
+  targetWorkspaceMode?: string
   finishSupervisorLoop: (
     plan: SelfIterationSupervisorLoopPlan,
     status: 'completed' | 'stopped' | 'failed',
     reason: string
   ) => Promise<void>
   supervisorLoopIsActive: boolean
-  currentSupervisorLoopPlan: SelfIterationSupervisorLoopPlan | null
+  currentSupervisorLoopPlan: Nullable<SelfIterationSupervisorLoopPlan>
 }

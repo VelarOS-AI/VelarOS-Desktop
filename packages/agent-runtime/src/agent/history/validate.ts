@@ -21,7 +21,7 @@ export interface ModelHistoryValidationResult {
 
 export interface AssertValidModelHistoryOptions {
   phase: 'stream' | 'query'
-  turn: number | null
+  turn: Nullable<number>
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

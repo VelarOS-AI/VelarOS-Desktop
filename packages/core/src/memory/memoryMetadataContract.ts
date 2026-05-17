@@ -26,7 +26,7 @@ export function createDefaultMemoryPromotionMeta(): MemoryPromotionMeta {
   }
 }
 
-function normalizeKnowledgeDocumentIds(value: unknown): string[] | null {
+function normalizeKnowledgeDocumentIds(value: unknown): Nullable<string[]> {
   if (!Array.isArray(value)) {
     return null
   }
@@ -63,7 +63,7 @@ function normalizeKnowledgeDocumentIds(value: unknown): string[] | null {
  */
 export function parseMemoryPromotionMeta(
   metadata: LooseOptional<JsonObject>
-): MemoryPromotionMeta | null {
+): Nullable<MemoryPromotionMeta> {
   if (!metadata || typeof metadata !== 'object') {
     return null
   }
@@ -83,7 +83,7 @@ export function parseMemoryPromotionMeta(
   }
 
   const knowledgeDocumentIds = normalizeKnowledgeDocumentIds(obj.knowledgeDocumentIds)
-  if (knowledgeDocumentIds === null) {
+  if (knowledgeDocumentIds == null) {
     return null
   }
 
@@ -137,7 +137,7 @@ export function parseMemoryPromotionMeta(
     state: obj.state,
     knowledgeDocumentIds,
     ...(workspaceRoot ? { workspaceRoot } : {}),
-    ...(updatedAt !== undefined ? { updatedAt } : {}),
+    ...(updatedAt != null ? { updatedAt } : {}),
     ...(note ? { note } : {}),
   }
 }
@@ -150,7 +150,7 @@ export function normalizeMemoryPromotionMetaForWrite(
   input: MemoryPromotionMeta
 ): MemoryPromotionMeta {
   const knowledgeDocumentIds = normalizeKnowledgeDocumentIds(input.knowledgeDocumentIds)
-  if (knowledgeDocumentIds === null) {
+  if (knowledgeDocumentIds == null) {
     throw new Error('MemoryPromotionMeta.knowledgeDocumentIds 必须为字符串数组')
   }
 
@@ -209,7 +209,7 @@ export function normalizeMemoryPromotionMetaForWrite(
     state: input.state,
     knowledgeDocumentIds,
     ...(workspaceRoot ? { workspaceRoot } : {}),
-    ...(updatedAt !== undefined ? { updatedAt } : {}),
+    ...(updatedAt != null ? { updatedAt } : {}),
     ...(note ? { note } : {}),
   }
 }

@@ -82,7 +82,7 @@ export const Disclosure = memo(
     const expanded = isControlled ? open : internalOpen
     const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)
     const [contentHeight, setContentHeight] = useState(0)
-    const contentInnerRef = useRef<HTMLDivElement | null>(null)
+    const contentInnerRef = useRef<HTMLDivElement>(null)
     const shouldRenderContent = isMounted && (!lazyContent || isIntersecting)
 
     useEffect(() => {

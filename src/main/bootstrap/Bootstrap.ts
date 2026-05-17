@@ -45,24 +45,24 @@ type WindowDefaultsOptions = {
  */
 class MainBootstrap {
   /** 主进程服务聚合器；ready 后创建，退出时统一 dispose。 */
-  private mainProcessServices: MainServices | null = null
+  private mainProcessServices: Nullable<MainServices> = null
   /** 默认聊天/设置/Workbench 容器窗口。 */
-  private mainWindow: BrowserWindow | null = null
+  private mainWindow: Nullable<BrowserWindow> = null
   /** Standalone Workbench 窗口按 projectId 复用，避免同项目打开多个编辑器窗口。 */
   private workbenchWindows = new Map<string, BrowserWindow>()
   /** 独立 Light 文件窗口；所有非 Workbench 文件打开都汇入这个窗口的 tab。 */
-  private lightWindow: BrowserWindow | null = null
+  private lightWindow: Nullable<BrowserWindow> = null
   /** Light 窗口当前已请求打开的文件列表；renderer 初次加载时用它恢复 tab。 */
   private lightWindowFilePaths: Set<string> = new Set()
   /** 自迭代/runtime target 子进程用来监听父进程是否还活着。 */
-  private runtimeTargetParentWatchdog: TimerLease | null = null
+  private runtimeTargetParentWatchdog: Nullable<TimerLease> = null
   private readonly timers = new TimerScope({ name: 'MainBootstrap' })
   /** 防止 before-quit、信号和异常路径重复执行 shutdown。 */
   private isQuitting = false
   /** 防止 start() 被重复调用导致 IPC handler / window 重复注册。 */
   private hasStarted = false
   /** 应用图标按进程缓存，避免每次创建窗口都重复解码图片。 */
-  private applicationIcon: Electron.NativeImage | null = null
+  private applicationIcon: Nullable<Electron.NativeImage> = null
 
   /**
    * 启动主流程。
@@ -278,7 +278,7 @@ class MainBootstrap {
   }
 
   /** Workbench 独立窗口标题优先使用项目名，没有项目名时使用默认标题。 */
-  private getWorkbenchWindowTitle(projectName?: string | null): string {
+  private getWorkbenchWindowTitle(projectName?: LooseOptional<string>): string {
     return projectName || 'VelarOS Workbench'
   }
 
@@ -334,7 +334,7 @@ class MainBootstrap {
   /** 为指定项目创建 standalone Workbench 窗口。 */
   private async createWorkbenchWindow(
     projectId: string,
-    projectName?: string | null
+    projectName?: LooseOptional<string>
   ): Promise<BrowserWindow> {
     const rendererRoute = this.getWorkbenchRendererRoute(projectId)
 
@@ -378,13 +378,13 @@ class MainBootstrap {
     })
   }
 
-  private getAliveWindow(window?: BrowserWindow | null): BrowserWindow | null {
+  private getAliveWindow(window?: LooseOptional<BrowserWindow>): Nullable<BrowserWindow> {
     return window && !window.isDestroyed() ? window : null
   }
 
   /** 统一单例窗口的存活复用逻辑。 */
   private async getOrCreateWindow(
-    window: BrowserWindow | null | undefined,
+    window: LooseOptional<BrowserWindow>,
     createWindow: () => Promise<BrowserWindow>
   ): Promise<BrowserWindow> {
     return this.getAliveWindow(window) ?? createWindow()
@@ -402,7 +402,7 @@ class MainBootstrap {
 
   private async getOrCreateWorkbenchWindow(
     projectId: string,
-    projectName?: string | null
+    projectName?: LooseOptional<string>
   ): Promise<BrowserWindow> {
     const window = this.getAliveWindow(this.workbenchWindows.get(projectId))
     if (window) {
@@ -648,7 +648,7 @@ class MainBootstrap {
   /** renderer 请求打开 Workbench：有 projectId 走独立窗口，没有则回主窗口 Workbench 页。 */
   private readonly handleOpenWorkbenchWindow = async (
     _event: Electron.IpcMainInvokeEvent,
-    request?: AppOpenWorkbenchWindowRequest
+    request?: LooseOptional<AppOpenWorkbenchWindowRequest>
   ): Promise<void> => {
     const projectId = request?.projectId
     const projectName = request?.projectName

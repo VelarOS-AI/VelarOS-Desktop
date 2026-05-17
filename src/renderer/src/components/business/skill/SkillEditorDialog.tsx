@@ -145,10 +145,7 @@ function SkillEditorDialogImpl({
             <BusinessSurface
               variant="default"
               padded
-              className={StyleUtils.cx(
-                dialogStyles.createDropFlex,
-                dragActive && dialogStyles.createDropActive
-              )}
+              className={cx("createDropFlex", dragActive && "createDropActive")}
               onDragEnter={(event) => {
                 event.preventDefault()
                 setDragActive(true)

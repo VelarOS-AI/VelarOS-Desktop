@@ -220,7 +220,7 @@ class SearchIndex {
         options.includeHidden
       )
       const score = this.scoreSearchEntry(directoryEntry, options.query, options.queryTokens)
-      if (score !== null) {
+      if (score != null) {
         options.candidates.push({
           entry: directoryEntry,
           score,
@@ -391,7 +391,7 @@ class SearchIndex {
     size: number
     modifiedAt: number
     maxCharsPerFile: number
-  }): Promise<WorkbenchIndexedTextFile | null> {
+  }): Promise<Nullable<WorkbenchIndexedTextFile>> {
     const buffer = await readFile(options.realPath).catch(() => null)
     if (!buffer || !isLikelyTextFile(buffer)) {
       return null
@@ -415,7 +415,7 @@ class SearchIndex {
     entry: WorkbenchDirectoryEntry,
     query: string,
     queryTokens: string[]
-  ): number | null {
+  ): Nullable<number> {
     const lowerQuery = query.toLowerCase()
     const lowerName = entry.name.toLowerCase()
     const lowerPath = entry.path.toLowerCase()

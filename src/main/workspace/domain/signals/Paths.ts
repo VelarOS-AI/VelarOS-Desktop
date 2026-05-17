@@ -7,7 +7,7 @@ import {
  * Normalise a workspace-relative path for agent signal bookkeeping (posix slashes, safe segments).
  * Returns null when empty or path-traversal unsafe.
  */
-export function normalizeWorkspaceRelativePath(raw: string): string | null {
+export function normalizeWorkspaceRelativePath(raw: string): Nullable<string> {
   const rel = raw.replace(/\\/g, '/').replace(/^\/+/, '').trim()
   if (!rel || rel.includes('..')) {
     return null

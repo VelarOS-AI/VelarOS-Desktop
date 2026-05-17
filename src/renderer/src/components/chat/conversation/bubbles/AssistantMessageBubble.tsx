@@ -32,7 +32,7 @@ import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.
 const cx = StyleUtils.bindCx(styles)
 
 function createPlanAwareToolActivityExclusionPredicate(
-  latestPlanUpdateToolCallId?: string | null
+  latestPlanUpdateToolCallId?: LooseOptional<string>
 ): ToolActivitySummaryExclusionPredicate {
   return (block) => {
     if (block.toolName === 'update_plan') {
@@ -64,23 +64,23 @@ export function AssistantMessageBubble({
 }: {
   message: ChatMessage
   sessionId: string
-  questionMessage?: ChatMessage | null
+  questionMessage?: LooseOptional<ChatMessage>
   isStreaming?: boolean
-  runMarker?: ChatMessageRunMarker | null
-  inlineNotice?: ChatInlineNoticeMeta | null
+  runMarker?: LooseOptional<ChatMessageRunMarker>
+  inlineNotice?: LooseOptional<ChatInlineNoticeMeta>
   showToolDetails?: boolean
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
-  latestPlanUpdateToolCallId?: string | null
-  activeWorkspaceRoot?: string | null
+  latestPlanUpdateToolCallId?: LooseOptional<string>
+  activeWorkspaceRoot?: LooseOptional<string>
   workspaceRoots?: WorkspaceRootEntry[]
-  billingModel?: {
+  billingModel?: LooseOptional<{
     provider: ChatProviderId
     model: string
-  } | null
+  }>
   runtimeCostContexts?: ChatTurnContextSnapshot[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
-}): ReactElement | null {
+}): Nullable<ReactElement> {
   const { t, locale } = useI18n()
   const copyText = useMemo(() => extractMessageText(message), [message])
   const questionText = useMemo(

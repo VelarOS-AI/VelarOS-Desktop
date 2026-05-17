@@ -50,7 +50,7 @@ class ModelService {
   /** 校验 provider baseURL/apiKey 是否可用。 */
   public async validateProviderRuntime(
     request: ValidateProviderRuntimeRequest
-  ): Promise<{ ok: boolean; message: string | null }> {
+  ): Promise<{ ok: boolean; message: Nullable<string> }> {
     // apiKey 必填的 provider 如果没填，直接返回不可用，不发网络请求。
     const manifest = getModelProviderManifest(request.provider)
     if (request.apiKey.isBlank && !manifest.apiKeyOptional) {

@@ -11,10 +11,10 @@ import {
 import { isWorkbenchTreeRoot,ROOT_PATH } from '@/features/workbench/models/shared/workbenchUtils'
 
 function useElementSize(): [
-  (node: HTMLDivElement | null) => void,
+  (node: Nullable<HTMLDivElement>) => void,
   { width: number; height: number },
 ] {
-  const [node, setNode] = useState<HTMLDivElement | null>(null)
+  const [node, setNode] = useState<Nullable<HTMLDivElement>>(null)
   const [size, setSize] = useState({ width: DEFAULT_TREE_WIDTH, height: 1 })
 
   useEffect(() => {
@@ -41,27 +41,27 @@ function useElementSize(): [
 
 export interface UseFileTreeActionsParams {
   childrenByPath: Map<string, WorkbenchDirectoryEntry[]>
-  treeRef: MutableRefObject<TreeApi<FileTreeNodeData> | null>
-  selectionOriginRef: MutableRefObject<'tree' | null>
+  treeRef: MutableRefObject<Nullable<TreeApi<FileTreeNodeData>>>
+  selectionOriginRef: MutableRefObject<Nullable<'tree'>>
   syncingOpenStateRef: MutableRefObject<boolean>
-  onTreeApiChange?: (api: TreeApi<FileTreeNodeData> | null) => void
+  onTreeApiChange?: (api: Nullable<TreeApi<FileTreeNodeData>>) => void
   onSetDirectoryOpen: (path: string, open: boolean) => void
-  onSelectEntryPath: (path: string | null) => void
+  onSelectEntryPath: (path: Nullable<string>) => void
   onSelectFile: (path: string) => void
   onContextMenuEntry: (entry: WorkbenchDirectoryEntry, event: MouseEvent) => void
   onCreateEntry: (
     type: WorkbenchDirectoryEntry['type'],
-    parentEntry: WorkbenchDirectoryEntry | null,
+    parentEntry: Nullable<WorkbenchDirectoryEntry>,
     name: string
-  ) => Promise<WorkbenchDirectoryEntry | null>
+  ) => Promise<Nullable<WorkbenchDirectoryEntry>>
   onRenameEntry: (
     entry: WorkbenchDirectoryEntry,
     name: string
-  ) => Promise<WorkbenchDirectoryEntry | null>
+  ) => Promise<Nullable<WorkbenchDirectoryEntry>>
   onDeleteEntries: (entries: WorkbenchDirectoryEntry[]) => Promise<void>
   onMoveEntries: (
     entries: WorkbenchDirectoryEntry[],
-    parentEntry: WorkbenchDirectoryEntry | null,
+    parentEntry: Nullable<WorkbenchDirectoryEntry>,
     index: number
   ) => Promise<void>
 }
@@ -81,7 +81,7 @@ export function useFileTreeActions({
   onDeleteEntries,
   onMoveEntries,
 }: UseFileTreeActionsParams): {
-  setTreeShell: (node: HTMLDivElement | null) => void
+  setTreeShell: (node: Nullable<HTMLDivElement>) => void
   treeSize: { width: number; height: number }
   setTreeRef: (api: LooseOptional<TreeApi<FileTreeNodeData>>) => void
   handleTreeContextMenuEntry: (entry: WorkbenchDirectoryEntry, event: MouseEvent) => void
@@ -89,9 +89,9 @@ export function useFileTreeActions({
   handleTreeSelect: (nodes: Array<NodeApi<FileTreeNodeData>>) => void
   handleTreeToggle: (id: string) => void
   handleTreeCreate: (args: {
-    parentNode?: NodeApi<FileTreeNodeData> | null
+    parentNode?: LooseOptional<NodeApi<FileTreeNodeData>>
     type: 'internal' | 'leaf'
-  }) => Promise<{ id: string } | null>
+  }) => Promise<Nullable<{ id: string }>>
   handleTreeRename: (args: {
     node: NodeApi<FileTreeNodeData>
     name: string
@@ -99,7 +99,7 @@ export function useFileTreeActions({
   handleTreeDelete: (args: { nodes: Array<NodeApi<FileTreeNodeData>> }) => Promise<void>
   handleTreeMove: (args: {
     dragNodes: Array<NodeApi<FileTreeNodeData>>
-    parentNode?: NodeApi<FileTreeNodeData> | null
+    parentNode?: LooseOptional<NodeApi<FileTreeNodeData>>
     index: number
   }) => Promise<void>
 } {
@@ -117,8 +117,8 @@ export function useFileTreeActions({
   const childrenByPathLatest = useLatest(childrenByPath)
 
   const setTreeRef = useCallback((api: LooseOptional<TreeApi<FileTreeNodeData>>): void => {
-    treeRef.current = api ?? null
-    onTreeApiChangeLatest.current?.(api ?? null)
+    treeRef.current = (isPresent(api) ? api : null)
+    onTreeApiChangeLatest.current?.((isPresent(api) ? api : null))
   }, [])
 
   const handleTreeContextMenuEntry = useMemoizedFn(
@@ -142,7 +142,7 @@ export function useFileTreeActions({
 
   const handleTreeSelect = useMemoizedFn((nodes: Array<NodeApi<FileTreeNodeData>>): void => {
     selectionOriginRef.current = 'tree'
-    onSelectEntryPathLatest.current(nodes.at(-1)?.data.entry.path ?? null)
+    onSelectEntryPathLatest.current((<T,>(value: T) => (isPresent(value) ? value : null))(nodes.at(-1)?.data.entry.path))
   })
 
   const handleTreeToggle = useMemoizedFn((id: string): void => {
@@ -174,10 +174,10 @@ export function useFileTreeActions({
       parentNode,
       type,
     }: {
-      parentNode?: NodeApi<FileTreeNodeData> | null
+      parentNode?: LooseOptional<NodeApi<FileTreeNodeData>>
       type: 'internal' | 'leaf'
-    }): Promise<{ id: string } | null> => {
-      const parentEntry = parentNode?.data.entry ?? null
+    }): Promise<Nullable<{ id: string }>> => {
+      const parentEntry = (isPresent(parentNode?.data.entry) ? parentNode?.data.entry : null)
       const entryType = type === 'internal' ? 'directory' : 'file'
       const createdEntry = await onCreateEntryLatest.current(
         entryType,
@@ -214,12 +214,12 @@ export function useFileTreeActions({
       index,
     }: {
       dragNodes: Array<NodeApi<FileTreeNodeData>>
-      parentNode?: NodeApi<FileTreeNodeData> | null
+      parentNode?: LooseOptional<NodeApi<FileTreeNodeData>>
       index: number
     }): Promise<void> => {
       await onMoveEntriesLatest.current(
         dragNodes.map((dragNode) => dragNode.data.entry),
-        parentNode?.data.entry ?? null,
+        (isPresent(parentNode?.data.entry) ? parentNode?.data.entry : null),
         index
       )
     }

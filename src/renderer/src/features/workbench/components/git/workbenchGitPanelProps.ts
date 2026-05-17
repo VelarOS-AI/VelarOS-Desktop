@@ -4,12 +4,12 @@ import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/wor
 /** Git session snapshot + refresh wiring shared by commit and changes tool windows. */
 export interface WorkbenchGitPanelSessionProps {
   sessionId: string
-  summary: SystemWorkspaceGitSummary | null
+  summary: Nullable<SystemWorkspaceGitSummary>
   changeItems: WorkbenchGitChangeItem[]
   hasUnsavedOpenTabs: boolean
   isLoading: boolean
-  error: string | null
-  selectedFilePath: string | null
+  error: Nullable<string>
+  selectedFilePath: Nullable<string>
   onRefresh: () => Promise<void> | void
 }
 

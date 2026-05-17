@@ -7,8 +7,8 @@ interface RuntimePromptFeaturePolicy {
   getFeaturesForCategories(categories: readonly ToolCategoryId[]): ChatPromptFeatureId[]
   getRequiredFeatureForTool(
     toolName: string,
-    categoryId?: ToolCategoryId | null
-  ): ChatPromptFeatureId | null
+    categoryId?: LooseOptional<ToolCategoryId>
+  ): Nullable<ChatPromptFeatureId>
   isOfficeFeature(feature: ChatPromptFeatureId): boolean
 }
 

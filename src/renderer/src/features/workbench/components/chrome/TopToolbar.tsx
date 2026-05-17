@@ -33,7 +33,7 @@ export interface TopToolbarProps {
   onOpenSettings: () => void
   topRun: WorkbenchTopRunControl
   isRunningCommand: boolean
-  projectAiIndexStatus: WorkbenchProjectAiIndexStatus | null
+  projectAiIndexStatus: Nullable<WorkbenchProjectAiIndexStatus>
   projectAiIndexSkipped: boolean
   isStartingProjectAiIndex: boolean
   onStartProjectAiIndex: () => void
@@ -211,7 +211,7 @@ function getProjectAiIndexActionLabel({
   running,
   t,
 }: {
-  status: WorkbenchProjectAiIndexStatus | null
+  status: Nullable<WorkbenchProjectAiIndexStatus>
   skipped: boolean
   running: boolean
   t: ReturnType<typeof useI18n>['t']
@@ -240,7 +240,7 @@ function getProjectAiIndexActionTitle({
   skipped,
   t,
 }: {
-  status: WorkbenchProjectAiIndexStatus | null
+  status: Nullable<WorkbenchProjectAiIndexStatus>
   skipped: boolean
   t: ReturnType<typeof useI18n>['t']
 }): string {

@@ -19,7 +19,7 @@ import type {
   ChatState,
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
-import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspacePersistence'
+import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 import { loadPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspacePersistence'
 
 import {
@@ -52,14 +52,14 @@ function createUserMessage(
 function buildModelContextViewPayload(
   session: ChatSession,
   nextMessages: ChatMessage[]
-): ChatSendContextView | null {
+): Nullable<ChatSendContextView> {
   const view = session.contextView
   if (!view || view.coveredMessageCount > nextMessages.length) {
     return null
   }
 
   if (view.coveredMessageCount === 0) {
-    return view.sourceLastMessageId === null
+    return view.sourceLastMessageId == null
       ? {
           viewId: view.id,
           messages: view.messages,
@@ -90,7 +90,7 @@ interface UseChatExecutionSendMessageParams {
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
   updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
   markSessionStreaming: (sessionId: string, streaming: boolean) => void
-  setPendingClientRequest: (sessionId: string, request: ReturnType<typeof serializeMessages> | null) => void
+  setPendingClientRequest: (sessionId: string, request: Nullable<ReturnType<typeof serializeMessages>>) => void
   handleExecutionFailureForSession: (sessionId: string, error: unknown) => void
 }
 
@@ -229,7 +229,7 @@ export function useChatExecutionSendMessage({
       promptFeatures: submission.promptFeatures,
       orchestratorMode: submission.orchestratorMode,
       selectedSkillIds: submission.selectedSkillIds,
-      developerContext: submission.developerContext ?? null,
+      developerContext: (isPresent(submission.developerContext) ? submission.developerContext : null),
     }).catch((error) => {
       setPendingClientRequest(sessionId, null)
       handleExecutionFailureForSession(sessionId, error)

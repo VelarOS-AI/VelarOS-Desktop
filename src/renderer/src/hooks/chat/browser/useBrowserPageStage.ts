@@ -28,17 +28,17 @@ export type { BrowserWebviewElement } from '@hooks/chat/browser/browserPageStage
 
 interface BrowserPageStageOptions {
   sessionId: string
-  browserContext: BrowserSiteContext | null
+  browserContext: Nullable<BrowserSiteContext>
   navigationHistory?: BrowserNavigationHistoryRestore
   onExit?: () => Promise<void> | void
 }
 
 export interface BrowserPageStageController {
-  viewportRef: RefObject<HTMLDivElement | null>
-  webviewRef: RefObject<BrowserWebviewElement | null>
-  browserContext: BrowserSiteContext | null
-  presentationError: string | null
-  addressUrl: string | undefined
+  viewportRef: RefObject<Nullable<HTMLDivElement>>
+  webviewRef: RefObject<Nullable<BrowserWebviewElement>>
+  browserContext: Nullable<BrowserSiteContext>
+  presentationError: Nullable<string>
+  addressUrl?: string
   addressLabel: string
   isCapturing: boolean
   isExiting: boolean
@@ -57,18 +57,18 @@ export function useBrowserPageStage({
   onExit,
 }: BrowserPageStageOptions): BrowserPageStageController {
   const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
-  const viewportRef = useRef<HTMLDivElement | null>(null)
-  const webviewRef = useRef<BrowserWebviewElement | null>(null)
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const webviewRef = useRef<BrowserWebviewElement>(null)
   const sessionIdRef = useLatest(sessionId)
   const onExitLatest = useLatest(onExit)
 
-  const [presentationError, setPresentationError] = useState<string | null>(null)
+  const [presentationError, setPresentationError] = useState<Nullable<string>>(null)
   const [isCapturing, setIsCapturing] = useState(false)
   const isCapturingRef = useLatest(isCapturing)
   const [isExiting, setIsExiting] = useState(false)
   const isExitingRef = useLatest(isExiting)
   const [pageState, setPageState] = useState<BrowserPageDisplayState>(EmptyBrowserPageState)
-  const [navigationAction, setNavigationAction] = useState<BrowserPageNavigationAction | null>(null)
+  const [navigationAction, setNavigationAction] = useState<Nullable<BrowserPageNavigationAction>>(null)
   const navigationActionRef = useLatest(navigationAction)
 
   const {
@@ -82,8 +82,8 @@ export function useBrowserPageStage({
   } = useBrowserPageStageLoadingDelays()
 
   const hasBrowserContext = !!browserContext
-  const browserUrl = browserContext?.url ?? null
-  const isNavigating = navigationAction !== null
+  const browserUrl = (isPresent(browserContext?.url) ? browserContext?.url : null)
+  const isNavigating = navigationAction != null
   const pageAddressUrl = resolveBrowserAddressUrl(pageState.url, browserUrl)
   const browserAddressUrl = resolveBrowserAddressUrl(browserUrl, pageState.url)
   const pageNavigationUrl = resolveBrowserNavigationInput(pageAddressUrl)
@@ -336,7 +336,7 @@ export function useBrowserPageStage({
     webviewRef,
     browserContext,
     presentationError,
-    addressUrl,
+    addressUrl: addressUrl || undefined,
     addressLabel,
     isCapturing,
     isExiting,

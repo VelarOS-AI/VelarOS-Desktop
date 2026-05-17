@@ -16,7 +16,7 @@ export function MemorySaveCard({
   block,
 }: {
   block: Extract<ContentBlock, { type: 'memory-save-card' }>
-}): ReactElement | null {
+}): Nullable<ReactElement> {
   const { locale, t } = useI18n()
   const memory = block.memory
   const { open, setOpen, isDeleting, isDeleted, deleteMemory } = useMemorySaveCardViewModel({

@@ -183,8 +183,8 @@ class GitParser {
 
   /** 解析 status 第一行中的分支、upstream、ahead/behind。 */
   private parseBranchHeader(headerLine: string): {
-    branch: string | null
-    upstream: string | null
+    branch: Nullable<string>
+    upstream: Nullable<string>
     ahead: number
     behind: number
   } {
@@ -219,7 +219,7 @@ class GitParser {
   }
 
   /** short status 把 rename 写成 `old -> new`；内部路径使用可传给 git 的目标路径。 */
-  private parseRenamePath(rawPath: string): { originalPath: string; path: string } | null {
+  private parseRenamePath(rawPath: string): Nullable<{ originalPath: string; path: string }> {
     const renameSeparator = ' -> '
     const renameIndex = rawPath.lastIndexOf(renameSeparator)
     if (renameIndex < 0) {
@@ -272,7 +272,7 @@ class GitParser {
   private createCommitScopeLabel(entries: WorkspaceGitFileStatusEntry[]): string {
     const paths = entries.map((entry) => this.getCommitTargetPath(entry.path)).filter(Boolean)
     const [firstPath] = paths
-    const firstSegment = firstPath?.split('/')[0] ?? null
+    const firstSegment = (<T,>(value: T) => (isPresent(value) ? value : null))(firstPath?.split('/')[0])
     const sharedTopLevel =
       firstSegment && paths.every((path) => path.split('/')[0] === firstSegment)
         ? firstSegment

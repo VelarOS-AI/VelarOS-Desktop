@@ -24,7 +24,7 @@ export function BrowserLinkedChatPane({
   chatPane,
   isVisible,
   onOpenPopout,
-}: BrowserLinkedChatPaneProps): ReactElement | null {
+}: BrowserLinkedChatPaneProps): Nullable<ReactElement> {
   const { t } = useI18n()
 
   if (!isVisible) {
@@ -57,7 +57,7 @@ export function BrowserLinkedChatPopout({
   chatPane,
   isOpen,
   onClose,
-}: BrowserLinkedChatPopoutProps): ReactElement | null {
+}: BrowserLinkedChatPopoutProps): Nullable<ReactElement> {
   const { t } = useI18n()
 
   if (!isOpen) {

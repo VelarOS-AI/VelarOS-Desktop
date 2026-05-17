@@ -58,9 +58,9 @@ export function GitDiffEditorPanel({
 }: GitDiffEditorPanelProps): ReactElement {
   const { t } = useI18n()
   const displayPath = getWorkbenchGitChangeDisplayPath(item)
-  const [preview, setPreview] = useState<WorkbenchEditorDiffPreview | null>(null)
+  const [preview, setPreview] = useState<Nullable<WorkbenchEditorDiffPreview>>(null)
   const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Nullable<string>>(null)
   const diffRows = useMemo(
     () => buildWorkbenchUnifiedDiffRows(preview?.diff ?? '', 1200),
     [preview]

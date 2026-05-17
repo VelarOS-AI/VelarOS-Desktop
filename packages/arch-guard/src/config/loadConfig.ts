@@ -21,7 +21,7 @@ interface LoadConfigOptions {
 }
 
 /** 在指定目录按 DefaultConfigFileNames 顺序查找首个存在的配置文件。 */
-function findConfigPath(searchFrom: string): string | null {
+function findConfigPath(searchFrom: string): Nullable<string> {
   for (const name of DefaultConfigFileNames) {
     const candidate = resolve(searchFrom, name)
     if (existsSync(candidate)) return candidate

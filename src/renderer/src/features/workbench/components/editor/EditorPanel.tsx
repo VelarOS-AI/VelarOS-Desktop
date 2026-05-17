@@ -79,20 +79,20 @@ export interface WorkbenchEditorPanelTabsProps {
 
 export interface WorkbenchEditorPanelDiffProps {
   diffSessionId: string
-  activeDiffItem?: WorkbenchGitChangeItem | null
-  chatChangePreview?: {
+  activeDiffItem?: LooseOptional<WorkbenchGitChangeItem>
+  chatChangePreview?: LooseOptional<{
     items: WorkbenchGitChangeItem[]
-    pendingFileAction: string | null
+    pendingFileAction: Nullable<string>
     onClose: () => void
     onDiscardItem: (item: WorkbenchGitChangeItem) => void
     onOpenFile: (path: string) => void
     onSelectItem: (item: WorkbenchGitChangeItem) => void
-  } | null
-  lightTab?: {
+  }>
+  lightTab?: LooseOptional<{
     item: WorkbenchLightEditorTab
     onClose: () => void
     onSelect: () => void
-  } | null
+  }>
   onCloseDiffTab?: () => void
 }
 
@@ -118,7 +118,7 @@ export interface WorkbenchEditorPanelWorkspaceProps {
       endColumn: number
     }
   }) => void
-  navigationRequest?: EditorNavigationRequest | null
+  navigationRequest?: LooseOptional<EditorNavigationRequest>
 }
 
 interface EditorPanelProps {
@@ -188,14 +188,14 @@ export function EditorPanel({
   const timers = useTimerScope('EditorPanel')
   const [goToLineInput, setGoToLineInput] = useState('')
   const [externalConflictDialogOpen, setExternalConflictDialogOpen] = useState(false)
-  const [dismissedExternalConflictKey, setDismissedExternalConflictKey] = useState<string | null>(
+  const [dismissedExternalConflictKey, setDismissedExternalConflictKey] = useState<Nullable<string>>(
     null
   )
-  const [tabContextMenu, setTabContextMenu] = useState<{
+  const [tabContextMenu, setTabContextMenu] = useState<Nullable<{
     path: string
     x: number
     y: number
-  } | null>(null)
+  }>>(null)
   const selectedLanguage = selectedFile ? fileLanguage(selectedFile.path) : ''
   const editorLineCount = useMemo(() => getWorkbenchEditorLineCount(editorContent), [editorContent])
   const findMatches = useMemo(
@@ -211,7 +211,7 @@ export function EditorPanel({
     [openTabs]
   )
   const selectedExternalChange = useMemo(
-    () => openTabs.find((tab) => tab.path === selectedFilePath)?.externalChange ?? null,
+    () => (<T,>(value: T) => (isPresent(value) ? value : null))(openTabs.find((tab) => tab.path === selectedFilePath)?.externalChange),
     [openTabs, selectedFilePath]
   )
   const selectedExternalConflictKey = useMemo(() => {
@@ -371,7 +371,7 @@ export function EditorPanel({
     onResolveExternalFileConflict(resolution)
   }
 
-  const tabMenuOpen = tabContextMenu !== null
+  const tabMenuOpen = tabContextMenu != null
   useDismissOnWindowInteract({
     enabled: tabMenuOpen,
     onDismiss: () => setTabContextMenu(null),
@@ -395,7 +395,7 @@ export function EditorPanel({
         dirtyTabCount={dirtyTabCount}
         gitDecorations={gitDecorations}
         diffTabItem={activeDiffItem}
-        lightTabItem={lightTab?.item ?? null}
+        lightTabItem={lightTab?.item || null}
         tabContextMenu={tabContextMenu}
         onOpenTabContextMenu={openTabContextMenu}
         onRunTabContextAction={runTabContextAction}

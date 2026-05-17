@@ -12,7 +12,6 @@
  */
 
 import { DefaultSystemConfig } from '@shared/constants/config'
-import { rendererIpc } from '@/ipc'
 
 import type {
   ChatSession,
@@ -28,12 +27,24 @@ import { sanitizeSessionModelPayloads } from './chatSessionWorkspacePayloads'
 
 // ─── 分页常量 ─────────────────────────────────────────────────────────────────
 
+function getMessageFullLoadThreshold(): number {
+  return 80
+}
+
+function getMessageInitialWindow(): number {
+  return 60
+}
+
+function getMessageLoadChunk(): number {
+  return 40
+}
+
 /** 消息数 <= 此阈值时全量加载，超出则分页 */
-export const MESSAGE_FULL_LOAD_THRESHOLD = 80
+export const MESSAGE_FULL_LOAD_THRESHOLD = getMessageFullLoadThreshold()
 /** 大会话初始装载的末尾消息数 */
-export const MESSAGE_INITIAL_WINDOW = 60
+export const MESSAGE_INITIAL_WINDOW = getMessageInitialWindow()
 /** 每次向上翻页加载的消息数（实际对齐到轮次边界） */
-export const MESSAGE_LOAD_CHUNK = 40
+export const MESSAGE_LOAD_CHUNK = getMessageLoadChunk()
 
 // ─── 工具函数 ─────────────────────────────────────────────────────────────────
 
@@ -116,7 +127,7 @@ function normalizeRestoredContextView(
   const usageSource = contextView.usageSource ?? 'local-estimate'
   return {
     ...contextView,
-    parentViewId: contextView.parentViewId ?? null,
+    parentViewId: (isPresent(contextView.parentViewId) ? contextView.parentViewId : null),
     sourceGraph,
     evidenceLedger: contextView.evidenceLedger ?? [],
     retrievalHandles: contextView.retrievalHandles ?? [],
@@ -131,7 +142,7 @@ function normalizeRestoredContextView(
       confidence: usageSource === 'local-estimate' ? 'low' : 'high',
     },
     rollbackMeta: contextView.rollbackMeta ?? {
-      parentViewId: contextView.parentViewId ?? null,
+      parentViewId: (isPresent(contextView.parentViewId) ? contextView.parentViewId : null),
       sourceMessageCount: contextView.sourceMessageCount,
       sourceLastMessageId: contextView.sourceLastMessageId,
       sourceLastMessageTimestamp: contextView.sourceLastMessageTimestamp,
@@ -164,7 +175,7 @@ function normalizeRestoredContextViewStore(
   const maxViews = Number.isInteger(store.maxViews) && store.maxViews > 0 ? store.maxViews : 8
 
   return {
-    activeViewId: activeView?.id ?? store.activeViewId ?? null,
+    activeViewId: activeView?.id || store.activeViewId || null,
     views: views.slice(-maxViews),
     maxViews,
   }
@@ -172,7 +183,7 @@ function normalizeRestoredContextViewStore(
 
 const StoredWorkerThreadOutputMaxChars = 8000
 
-function normalizeStoredWorkerThreadOutput(value: unknown): string | null {
+function normalizeStoredWorkerThreadOutput(value: unknown) {
   if (typeof value !== 'string') {
     return null
   }
@@ -245,10 +256,10 @@ function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
       taskId: typeof thread.taskId === 'string' ? thread.taskId : null,
       nodeId: typeof thread.nodeId === 'string' ? thread.nodeId : null,
       title: thread.title,
-      roleId: thread.roleId ?? null,
-      phase: thread.phase ?? null,
-      status: thread.status ?? null,
-      workspaceTarget: thread.workspaceTarget ?? null,
+      roleId: (isPresent(thread.roleId) ? thread.roleId : null),
+      phase: thread.phase || null,
+      status: thread.status || null,
+      workspaceTarget: thread.workspaceTarget || null,
       dag: normalizeStoredWorkerThreadDag(thread.dag),
       startedAt: typeof thread.startedAt === 'number' ? thread.startedAt : 0,
       updatedAt: typeof thread.updatedAt === 'number' ? thread.updatedAt : 0,
@@ -263,13 +274,13 @@ function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
 export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
   const allMessages = stored.messages ?? []
   const totalCount = allMessages.length
-  const needsPaging = totalCount > MESSAGE_FULL_LOAD_THRESHOLD
+  const needsPaging = totalCount > getMessageFullLoadThreshold()
 
   let messages = allMessages
   let messagePaging: ChatSession['messagePaging'] = null
 
   if (needsPaging) {
-    const naiveStart = Math.max(0, totalCount - MESSAGE_INITIAL_WINDOW)
+    const naiveStart = Math.max(0, totalCount - getMessageInitialWindow())
     let alignedStart = naiveStart
     for (let i = naiveStart; i < totalCount; i++) {
       if (allMessages[i].role === 'user') {
@@ -302,52 +313,11 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
   }) as ChatSession
 }
 
-// ─── 磁盘写入 ─────────────────────────────────────────────────────────────────
+// ─── 磁盘序列化 ───────────────────────────────────────────────────────────────
 
 export function serializeSessionForDisk(session: ChatSession): string {
   const { executionGraph: _executionGraph, ...stored } = session
   return JSON.stringify(stored)
-}
-
-export function saveSessionToDisk(session: ChatSession): void {
-  void rendererIpc.chat.saveSessionState({
-    sessionId: session.id,
-    data: serializeSessionForDisk(session),
-  })
-}
-
-export function saveSessionToDiskSync(session: ChatSession): void {
-  rendererIpc.chat.saveSessionStateSync({
-    sessionId: session.id,
-    data: serializeSessionForDisk(session),
-  })
-}
-
-// ─── 磁盘读取 ─────────────────────────────────────────────────────────────────
-
-export async function loadAllSessionsFromDisk(
-  _defaultTeamStrategy = DefaultSystemConfig.teamStrategy
-): Promise<ChatState | null> {
-  try {
-    const result = await rendererIpc.chat.loadAllSessionStates()
-    if (!result.ok || !result.data.length) return null
-
-    const sessions = result.data.flatMap(({ data }) => {
-      try {
-        return [restoreSessionFromDisk(JSON.parse(data) as StoredChatSession)]
-      } catch (error) {
-        Log.tag('chat-persistence').error('failed to parse session from disk', { error })
-        return []
-      }
-    })
-
-    if (!sessions.length) return null
-    const sorted = sortSessions(sessions)
-    return { sessions: sorted, activeSessionId: sorted[0].id }
-  } catch (error) {
-    Log.tag('chat-persistence').error('loadAllSessionsFromDisk failed', { error })
-    return null
-  }
 }
 
 // ─── 初始状态 ─────────────────────────────────────────────────────────────────
@@ -368,8 +338,8 @@ export function getActiveSession(state: ChatState): ChatSession {
 export function getMostRecentSessionByKind(
   state: ChatState,
   kind: ChatSessionKind
-): ChatSession | null {
-  return state.sessions.find((s) => s.kind === kind) ?? null
+) {
+  return state.sessions.find((s) => s.kind === kind) || null
 }
 
 export function updateActiveSession(

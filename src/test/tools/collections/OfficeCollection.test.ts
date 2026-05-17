@@ -903,7 +903,7 @@ test('PDF: normalizes legacy DOC to DOCX before converting Word to PDF', async (
       path: string
       kind: string
       normalizedInput: { sourceExtension: string; convertedFromLegacyDoc: boolean }
-      legacyConversionCommandResult: SystemCommandResult | null
+      legacyConversionCommandResult: Nullable<SystemCommandResult>
     }
 
     assert.equal(result.kind, 'pdf')
@@ -1020,10 +1020,10 @@ test('PDF: returns install suggestion when LaTeX compiler is missing', async () 
       ctx
     )) as {
       changed: boolean
-      systemToolSuggestion: {
+      systemToolSuggestion: Nullable<{
         command: string
         alternatives?: Array<{ id: string; draft: { 'zh-CN': string } }>
-      } | null
+      }>
     }
 
     assert.equal(result.changed, false)

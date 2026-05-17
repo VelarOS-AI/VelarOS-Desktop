@@ -34,7 +34,7 @@ function useWorkbenchChatWorkspaceSync({
   sessionId,
 }: UseWorkbenchChatWorkspaceSyncOptions): void {
   const workspace = useSessionWorkspace(sessionId, refreshKey)
-  const syncInFlightRef = useRef<string | null>(null)
+  const syncInFlightRef = useRef<string>(null)
 
   useEffect(() => {
     const normalizedProjectRoot = projectRoot.trim()

@@ -9,8 +9,8 @@ export interface WorkbenchGitDiffLine {
 export interface WorkbenchUnifiedDiffRow {
   id: string
   kind: WorkbenchGitDiffLineKind
-  oldLine: number | null
-  newLine: number | null
+  oldLine: Nullable<number>
+  newLine: Nullable<number>
   marker: string
   text: string
 }

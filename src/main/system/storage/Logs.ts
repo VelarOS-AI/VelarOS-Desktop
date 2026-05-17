@@ -119,7 +119,7 @@ class LogStore {
   }
 
   /** 把命令流水记录转换成最近日志条目。 */
-  private mapCommandRun(run: SystemCommandRunRecord): SystemRecentLogEntry | null {
+  private mapCommandRun(run: SystemCommandRunRecord): Nullable<SystemRecentLogEntry> {
     const excerpt = run.stderrPreview.trim() || run.stdoutPreview.trim()
     if (!excerpt) {
       return null
@@ -187,7 +187,7 @@ class LogStore {
   }
 
   /** 读取文件尾部最多 MAX_LOG_BYTES 字节。 */
-  private async readTail(filePath: string): Promise<string | null> {
+  private async readTail(filePath: string): Promise<Nullable<string>> {
     const handle = await open(filePath, 'r').catch(() => null)
     if (!handle) {
       return null
@@ -235,7 +235,7 @@ class LogStore {
   }
 
   /** 解析行首时间戳；解析失败时调用方会使用文件 mtime 兜底。 */
-  private parseLogTimestamp(line: string): number | null {
+  private parseLogTimestamp(line: string): Nullable<number> {
     const match = /^\[?(\d{4}-\d{2}-\d{2}[T ][^\]\s]+)(?:\]|\s|$)/.exec(line)
     if (!match) {
       return null

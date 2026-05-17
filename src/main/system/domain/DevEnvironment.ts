@@ -123,7 +123,7 @@ class DevEnvironmentAnalyzer {
       .filter((association) =>
         projectContext?.project.path
           ? association.project?.path === projectContext.project.path
-          : association.project !== null
+          : association.project != null
       )
       .slice(0, processLimit)
     const risks = this.collectEnvironmentRisks(systemMetrics, projectContext, recentLogs)
@@ -158,8 +158,8 @@ class DevEnvironmentAnalyzer {
     sessionId: string,
     options: SystemDevRuntimeDiagnosisOptions = {}
   ): Promise<SystemDevRuntimeDiagnosis> {
-    const targetPort = options.port ?? null
-    const targetPid = options.pid ?? null
+    const targetPort = (isPresent(options.port) ? options.port : null)
+    const targetPid = (isPresent(options.pid) ? options.pid : null)
     const explicitProjectPath = options.path?.trim()
       ? this.projectAnalyzer.resolveProjectPath(sessionId, options.path)
       : null
@@ -177,7 +177,7 @@ class DevEnvironmentAnalyzer {
         openPortLimit: 120,
         processQuery: {
           limit: 24,
-          ...(targetPid === null ? {} : { pid: targetPid }),
+          ...(targetPid == null ? {} : { pid: targetPid }),
           includeCwd: true,
           onlyCurrentUser: true,
         },
@@ -190,40 +190,39 @@ class DevEnvironmentAnalyzer {
       )
     )
     const relatedPorts = (snapshot.openPorts ?? []).filter((entry) => {
-      if (targetPid !== null && entry.pid === targetPid) {
+      if (targetPid != null && entry.pid === targetPid) {
         return true
       }
 
-      return targetPort !== null ? entry.port === targetPort : false
+      return targetPort != null ? entry.port === targetPort : false
     })
 
     // 解析项目优先级：显式路径 > 端口进程 cwd > 活跃项目。
     const resolvedProjectPath =
-      explicitProjectPath ??
+      (<T,>(value: T) => (isPresent(value) ? value : null))(explicitProjectPath ??
       relatedPorts.find((entry) => entry.cwd)?.cwd ??
-      activeProject.project?.path ??
-      null
+      activeProject.project?.path)
     const projectContext = resolvedProjectPath
       ? await this.projectAnalyzer.buildProjectContextFromProject(
           sessionId,
-          (await this.projectAnalyzer.resolveProjectForContext(
+          (<T,>(value: T) => (isPresent(value) ? value : null))((await this.projectAnalyzer.resolveProjectForContext(
             sessionId,
             { path: resolvedProjectPath },
             snapshot
-          )) ?? null,
+          ))),
           snapshot
         )
       : null
     const relatedProcesses = this.projectAnalyzer
       .buildProcessProjectAssociationsFromSnapshot(snapshot, {
         ...options,
-        ...(targetPid === null ? {} : { pid: targetPid }),
+        ...(targetPid == null ? {} : { pid: targetPid }),
         limit: 8,
         includeUnmatched: true,
         onlyCurrentUser: true,
       })
       .filter((association) => {
-        if (targetPid !== null) {
+        if (targetPid != null) {
           return association.process.pid === targetPid
         }
 
@@ -231,20 +230,20 @@ class DevEnvironmentAnalyzer {
           return association.project?.path === projectContext.project.path
         }
 
-        if (targetPort !== null) {
+        if (targetPort != null) {
           return association.ports.some((port) => port.port === targetPort)
         }
 
-        return association.project !== null
+        return association.project != null
       })
     const runningTasks = projectContext?.runningTasks.length
       ? projectContext.runningTasks
       : snapshot.backgroundTasks.filter((task) => {
-          if (targetPid !== null && task.pid === targetPid) {
+          if (targetPid != null && task.pid === targetPid) {
             return true
           }
 
-          if (targetPort !== null && task.ports.includes(targetPort)) {
+          if (targetPort != null && task.ports.includes(targetPort)) {
             return true
           }
 
@@ -292,7 +291,7 @@ class DevEnvironmentAnalyzer {
   /** 根据活跃项目、任务和端口生成一句面向 UI 的环境摘要。 */
   private buildEnvironmentHeadline(
     activeProject: SystemActiveProjectInference,
-    projectContext: SystemProjectContextSummary | null,
+    projectContext: Nullable<SystemProjectContextSummary>,
     runningTasks: SystemBackgroundTaskRecord[],
     openPorts: SystemOpenPortInfo[]
   ): string {
@@ -322,7 +321,7 @@ class DevEnvironmentAnalyzer {
   /** 收集全局开发环境风险。 */
   private collectEnvironmentRisks(
     systemMetrics: SystemMetricsSnapshot,
-    projectContext: SystemProjectContextSummary | null,
+    projectContext: Nullable<SystemProjectContextSummary>,
     recentLogs: SystemRecentLogEntry[]
   ): string[] {
     const risks: string[] = []
@@ -363,15 +362,15 @@ class DevEnvironmentAnalyzer {
   /** 在全局风险基础上增加端口/pid/运行时特有风险。 */
   private collectRuntimeDiagnosisRisks(
     systemMetrics: SystemMetricsSnapshot,
-    projectContext: SystemProjectContextSummary | null,
+    projectContext: Nullable<SystemProjectContextSummary>,
     recentLogs: SystemRecentLogEntry[],
     runningTasks: SystemBackgroundTaskRecord[],
     openPorts: SystemOpenPortInfo[],
-    targetPort: number | null
+    targetPort: Nullable<number>
   ): string[] {
     const risks = this.collectEnvironmentRisks(systemMetrics, projectContext, recentLogs)
 
-    if (targetPort !== null && !openPorts.some((port) => port.port === targetPort)) {
+    if (targetPort != null && !openPorts.some((port) => port.port === targetPort)) {
       risks.push(`目标端口 ${targetPort} 当前没有处于监听状态。`)
     }
 

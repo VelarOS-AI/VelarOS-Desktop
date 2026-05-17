@@ -15,7 +15,7 @@ export function WorkspaceSwitchSuggestionCard({
   block: Extract<ContentBlock, { type: 'workspace-switch-suggestion' }>
   sessionId: string
   formatPathForDisplay?: (path: string) => string
-}): ReactElement | null {
+}): Nullable<ReactElement> {
   const { t } = useI18n()
   const suggestion = block.suggestion
   const switchAction = useWorkspaceSwitchSuggestionViewModel({ sessionId, suggestion })

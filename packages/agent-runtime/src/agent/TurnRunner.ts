@@ -90,7 +90,7 @@ class TurnRunner {
     operation: () => Promise<T>,
     options: {
       phase: 'stream' | 'query'
-      turn: number | null
+      turn: Nullable<number>
       abortSignal: AbortSignal
       hasVisibleOutput?: () => boolean
       hasToolUse?: () => boolean
@@ -134,7 +134,7 @@ class TurnRunner {
   private sanitizeHistoryForProvider(
     history: ModelMessage[],
     phase: 'stream' | 'query',
-    turn: number | null
+    turn: Nullable<number>
   ): ModelMessage[] {
     return sanitizeHistoryForProvider(history, phase, turn)
   }

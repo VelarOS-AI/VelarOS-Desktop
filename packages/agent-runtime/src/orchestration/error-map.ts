@@ -9,7 +9,7 @@ export interface OrchestratorErrorMapping {
 
 const STALE_EVIDENCE_REASONS = new Set(['BASE_REVISION_MISMATCH', 'NEED_REBASE', 'STALE_SNAPSHOT'])
 
-export function mapOrchestratorError(error: unknown): OrchestratorErrorMapping | null {
+export function mapOrchestratorError(error: unknown): Nullable<OrchestratorErrorMapping> {
   const reason = extractReason(error)
   if (!reason || !STALE_EVIDENCE_REASONS.has(reason)) {
     return null
@@ -24,7 +24,7 @@ export function mapOrchestratorError(error: unknown): OrchestratorErrorMapping |
   }
 }
 
-function extractReason(error: unknown, depth = 0): string | null {
+function extractReason(error: unknown, depth = 0): Nullable<string> {
   if (!error || typeof error !== 'object' || depth > 3) {
     return null
   }

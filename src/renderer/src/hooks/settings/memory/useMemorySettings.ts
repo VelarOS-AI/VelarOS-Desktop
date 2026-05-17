@@ -36,7 +36,7 @@ interface MemorySettingsOverview {
 
 interface MemorySettingsDialogState {
   editOpen: boolean
-  deleteTarget: MemoryRecord | null
+  deleteTarget: Nullable<MemoryRecord>
   batchDeleteOpen: boolean
   draft: MemoryDraft
   draftKindOptions: Array<MemoryOption<MemoryRecord['kind']>>
@@ -47,7 +47,7 @@ interface MemorySettingsDialogState {
 
 interface MemorySettingsActions {
   setEditOpen: (open: boolean) => void
-  setDeleteTarget: (memory: MemoryRecord | null) => void
+  setDeleteTarget: (memory: Nullable<MemoryRecord>) => void
   setInspectOpen: (open: boolean) => void
   setBatchDeleteOpen: (open: boolean) => void
   updateDraft: (patch: Partial<MemoryDraft>) => void
@@ -85,8 +85,8 @@ interface UseMemorySettingsReturn {
   records: {
     memories: MemoryRecord[]
     allMemories: MemoryRecord[]
-    selectedMemory: MemoryRecord | null
-    selectedId: string | null
+    selectedMemory: Nullable<MemoryRecord>
+    selectedId: Nullable<string>
     kindFilter: MemoryFilterKind
     archiveVisibility: MemoryArchiveVisibilityFilter
     setKindFilter: (value: MemoryFilterKind) => void
@@ -115,22 +115,11 @@ export function useMemorySettings({
     })
   })
 
-  const {
-    memories,
-    selectedId,
-    query,
-    kindFilter,
-    archiveVisibility,
-    loading,
-    setQuery,
-    setKindFilter,
-    setArchiveVisibility,
-    setSelectedId,
-    loadData,
-    refresh,
-  } = useMemorySettingsData({
+    const objectAssemblySource118 = useMemorySettingsData({
     onError: reportLoadError,
   })
+  const { memories, selectedId, query, kindFilter, archiveVisibility, loading, setQuery, setKindFilter, setArchiveVisibility, setSelectedId } = objectAssemblySource118
+  const { loadData, refresh } = objectAssemblySource118
   const kindFilteredMemories = useMemo(
     () =>
       kindFilter === 'all' ? memories : memories.filter((memory) => memory.kind === kindFilter),
@@ -140,52 +129,19 @@ export function useMemorySettings({
     () => (memoryFilter ? kindFilteredMemories.filter(memoryFilter) : kindFilteredMemories),
     [kindFilteredMemories, memoryFilter]
   )
-  const visibleSelectedMemory = visibleMemories.find((memory) => memory.id === selectedId) ?? null
-  const visibleSelectedId = visibleSelectedMemory?.id ?? null
+  const visibleSelectedMemory = (<T,>(value: T) => (isPresent(value) ? value : null))(visibleMemories.find((memory) => memory.id === selectedId))
+  const visibleSelectedId = (isPresent(visibleSelectedMemory?.id) ? visibleSelectedMemory?.id : null)
 
-  const {
-    submitting,
-    editOpen,
-    deleteTarget,
-    draft,
-    setEditOpen,
-    setDeleteTarget,
-    updateDraft,
-    openCreateDialog,
-    openEditDialog,
-    saveDraft,
-    setArchived,
-    approveCodingCandidate,
-    deleteMemory,
-    reindexSingleMemory,
-    batchArchive,
-    batchRestore,
-    batchReindex,
-    batchDeleteMemories,
-  } = useMemorySettingsActions({
+    const objectAssemblySource146 = useMemorySettingsActions({
     selectedId,
     loadData,
     setFeedback,
     t,
   })
+  const { submitting, editOpen, deleteTarget, draft, setEditOpen, setDeleteTarget, updateDraft, openCreateDialog, openEditDialog, saveDraft } = objectAssemblySource146
+  const { setArchived, approveCodingCandidate, deleteMemory, reindexSingleMemory, batchArchive, batchRestore, batchReindex, batchDeleteMemories } = objectAssemblySource146
 
-  const {
-    memoryListPage,
-    memoryListPageSize,
-    setMemoryListPage,
-    setMemoryListPageSize,
-    selectedRowKeys,
-    handleRowSelectionChange,
-    selection,
-    clearRowSelection,
-    runBatchArchive,
-    runBatchRestore,
-    runBatchReindex,
-    batchDeleteOpen,
-    setBatchDeleteOpen,
-    openBatchDeleteDialog,
-    confirmBatchDelete,
-  } = useMemorySettingsTable({
+    const objectAssemblySource172 = useMemorySettingsTable({
     query,
     kindFilter,
     archiveVisibility,
@@ -195,13 +151,15 @@ export function useMemorySettings({
     batchReindex,
     batchDeleteMemories,
   })
+  const { memoryListPage, memoryListPageSize, setMemoryListPage, setMemoryListPageSize, selectedRowKeys, handleRowSelectionChange, selection, clearRowSelection, runBatchArchive, runBatchRestore } = objectAssemblySource172
+  const { runBatchReindex, batchDeleteOpen, setBatchDeleteOpen, openBatchDeleteDialog, confirmBatchDelete } = objectAssemblySource172
 
   useEffect(() => {
     if (selectedId && visibleMemories.some((memory) => memory.id === selectedId)) {
       return
     }
 
-    setSelectedId(visibleMemories[0]?.id ?? null)
+    setSelectedId((isPresent(visibleMemories[0]?.id) ? visibleMemories[0]?.id : null))
   }, [selectedId, setSelectedId, visibleMemories])
 
   useEffect(() => {

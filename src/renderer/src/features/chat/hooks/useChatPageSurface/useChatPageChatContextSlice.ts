@@ -64,25 +64,9 @@ export function useChatPageChatContextSlice({
   const { execution, skills } = useSystemConfig()
   const { debugFeaturesEnabled } = useRendererPreferences()
 
-  const {
-    isStreaming,
-    messages,
-    queuedMessages,
-    runtime,
-    sendMessage,
-    restoreContextView,
-    resolveConfirmation,
-    stopStreaming,
-    rewindToMessage,
-    currentSession,
-    setSessionTeamStrategy,
-    setSessionModel,
-    trace,
-    conversationVersion,
-    hasOlderMessages,
-    isLoadingOlderMessages,
-    loadOlderMessages,
-  } = useChat()
+    const objectAssemblySource67 = useChat()
+  const { isStreaming, messages, queuedMessages, runtime, sendMessage, restoreContextView, resolveConfirmation, stopStreaming, rewindToMessage, currentSession } = objectAssemblySource67
+  const { setSessionTeamStrategy, setSessionModel, trace, conversationVersion, hasOlderMessages, isLoadingOlderMessages, loadOlderMessages } = objectAssemblySource67
 
   const preflight = useChatPagePreflightSlice({
     onOpenSettingsLocation,

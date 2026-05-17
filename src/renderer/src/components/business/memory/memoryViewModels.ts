@@ -25,7 +25,7 @@ export interface MemoryDraft {
 
 export interface MemoryFeedback {
   tone: 'default' | 'success' | 'error'
-  message: string | null
+  message: Nullable<string>
 }
 
 export const DefaultMemoryFeedback: MemoryFeedback = {
@@ -54,7 +54,7 @@ export const MATCH_KEYS: Record<MemorySearchResult['matchType'], MessageKey> = {
   [MemoryMatchTypes.HYBRID]: 'memory.matchHybrid',
 }
 
-export function createDraft(memory?: MemoryRecord | null): MemoryDraft {
+export function createDraft(memory?: LooseOptional<MemoryRecord>): MemoryDraft {
   return {
     id: memory?.id,
     kind: memory?.kind ?? MemoryKinds.USER,
@@ -74,7 +74,7 @@ export function formatDateTime(locale: string, timestamp: number): string {
   }).format(timestamp)
 }
 
-export function formatScore(score?: number): string | null {
+export function formatScore(score?: number): Nullable<string> {
   if (typeof score !== 'number' || Number.isNaN(score)) {
     return null
   }
@@ -104,7 +104,7 @@ export function parseTags(value: string): string[] {
     .filter((value) => !!value)
 }
 
-export function parseMetadata(value: string): Record<string, unknown> | null {
+export function parseMetadata(value: string): Nullable<Record<string, unknown>> {
   if (value.trim().length === 0) {
     return {}
   }

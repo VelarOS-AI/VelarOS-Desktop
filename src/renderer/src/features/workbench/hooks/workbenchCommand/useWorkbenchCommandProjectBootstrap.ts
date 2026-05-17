@@ -15,14 +15,14 @@ import type { WorkbenchProject } from '@/features/workbench/models/project/workb
 import { rendererIpc } from '@/ipc'
 
 interface UseWorkbenchCommandProjectBootstrapOptions {
-  activeProjectId: string | undefined
-  activeProjectRef: MutableRefObject<WorkbenchProject | null>
+  activeProjectId?: string
+  activeProjectRef: MutableRefObject<Nullable<WorkbenchProject>>
   terminalSessionsRef: MutableRefObject<WorkbenchTerminalSessionView[]>
   setTerminalSessions: Dispatch<SetStateAction<WorkbenchTerminalSessionView[]>>
-  setActiveTerminalSessionId: Dispatch<SetStateAction<string | null>>
+  setActiveTerminalSessionId: Dispatch<SetStateAction<Nullable<string>>>
   setCommandHistory: Dispatch<SetStateAction<WorkbenchCommandHistoryItem[]>>
   setCommandInput: Dispatch<SetStateAction<string>>
-  setCommandResult: Dispatch<SetStateAction<WorkbenchRunCommandResult | null>>
+  setCommandResult: Dispatch<SetStateAction<Nullable<WorkbenchRunCommandResult>>>
   setRunOutputLines: Dispatch<SetStateAction<WorkbenchRunOutputLine[]>>
   setCommandSuggestions: Dispatch<SetStateAction<WorkbenchCommandSuggestion[]>>
   setIsRunningCommand: Dispatch<SetStateAction<boolean>>

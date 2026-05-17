@@ -19,7 +19,7 @@ const SECTION_SNAP_THRESHOLD = 12
 const SECTION_LANDING_RAISE = 24
 
 interface ChatScrollNavigatorProps {
-  scrollRef: RefObject<HTMLDivElement | null>
+  scrollRef: RefObject<Nullable<HTMLDivElement>>
 }
 
 interface ScrollNavigatorState {
@@ -90,7 +90,7 @@ function isSameNavigatorState(prev: ScrollNavigatorState, next: ScrollNavigatorS
   )
 }
 
-function ChatScrollNavigatorInner({ scrollRef }: ChatScrollNavigatorProps): ReactElement | null {
+function ChatScrollNavigatorInner({ scrollRef }: ChatScrollNavigatorProps): Nullable<ReactElement> {
   const { t } = useI18n()
   const [navState, setNavState] = useState<ScrollNavigatorState>(EMPTY_NAVIGATOR_STATE)
 

@@ -29,7 +29,7 @@ interface ComposerGlobalMessageLatest {
 
 export interface UseChatInputVoiceRecognitionOptions {
   locale: AppLocale
-  textareaRef: RefObject<HTMLTextAreaElement | null>
+  textareaRef: RefObject<Nullable<HTMLTextAreaElement>>
   valueRef: MutableRefObject<string>
 
   composerValue: string
@@ -50,8 +50,8 @@ export interface UseChatInputVoiceRecognitionOptions {
 export interface UseChatInputVoiceRecognitionResult {
   voiceBaseValueRef: MutableRefObject<string>
   isVoiceListening: boolean
-  voiceInputError: string | null
-  speechRecognitionConstructor: BrowserSpeechRecognitionConstructor | null
+  voiceInputError: Nullable<string>
+  speechRecognitionConstructor: Nullable<BrowserSpeechRecognitionConstructor>
   handleToggleVoiceInput: () => void
 }
 
@@ -70,14 +70,14 @@ export function useChatInputVoiceRecognition({
   globalMessageLatest,
   openMicrophoneSettings,
 }: UseChatInputVoiceRecognitionOptions): UseChatInputVoiceRecognitionResult {
-  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null)
+  const recognitionRef = useRef<BrowserSpeechRecognition>(null)
   const voiceBaseValueRef = useRef(composerValue)
   const timers = useTimerScope('useChatInputVoiceRecognition')
 
   const enqueueVoiceSendDraftLatest = useLatest(enqueueVoiceSendDraft)
 
   const [isVoiceListening, setIsVoiceListening] = useState(false)
-  const [voiceInputError, setVoiceInputError] = useState<string | null>(null)
+  const [voiceInputError, setVoiceInputError] = useState<Nullable<string>>(null)
 
   const speechRecognitionConstructor = useMemo(() => getSpeechRecognitionConstructor(), [])
 

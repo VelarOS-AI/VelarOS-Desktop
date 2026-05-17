@@ -11,7 +11,7 @@ import '../../../shared/extensions'
 function consumeFinishingReminder(
   tracker: CodingSessionTracker,
   opts?: { autoVerificationMode?: AutoVerificationMode }
-): string | null {
+): Nullable<string> {
   const sched = tracker.getReminderScheduler()
   const result = sched.consume('finishing', tracker.buildReminderInput(opts))
   tracker.finalizeReminderConsumeResult(result)
@@ -21,7 +21,7 @@ function consumeFinishingReminder(
 function consumeVerificationFailedReminder(
   tracker: CodingSessionTracker,
   opts?: { autoVerificationMode?: AutoVerificationMode }
-): string | null {
+): Nullable<string> {
   const sched = tracker.getReminderScheduler()
   const result = sched.consume('verification-failed', tracker.buildReminderInput(opts))
   tracker.finalizeReminderConsumeResult(result)

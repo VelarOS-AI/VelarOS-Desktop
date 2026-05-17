@@ -17,33 +17,33 @@ const cx = StyleUtils.bindCx(styles)
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
 interface InstallToolResult {
-  suggested?: boolean
-  available?: boolean
-  approved?: boolean
-  installed?: boolean
-  command?: string
-  label?: string
-  installCommand?: string
-  reason?: string
-  rejectionMessage?: string | null
-  path?: string | null
-  message?: string
-  error?: string
-  commandResult?: WorkspaceCommandResult | null
+  suggested?: LooseOptional<boolean>
+  available?: LooseOptional<boolean>
+  approved?: LooseOptional<boolean>
+  installed?: LooseOptional<boolean>
+  command?: LooseOptional<string>
+  label?: LooseOptional<string>
+  installCommand?: LooseOptional<string>
+  reason?: LooseOptional<string>
+  rejectionMessage?: LooseOptional<string>
+  path?: LooseOptional<string>
+  message?: LooseOptional<string>
+  error?: LooseOptional<string>
+  commandResult?: LooseOptional<WorkspaceCommandResult>
 }
 
-function readRecord(value: unknown): Record<string, unknown> | null {
+function readRecord(value: unknown): Nullable<Record<string, unknown>> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null
 }
 
-function readString(record: Record<string, unknown> | null, key: string): string | undefined {
+function readString(record: LooseOptional<Record<string, unknown>>, key: string): LooseOptional<string> {
   const value = record?.[key]
   return typeof value === 'string' ? value : undefined
 }
 
-function readBoolean(record: Record<string, unknown> | null, key: string): boolean | undefined {
+function readBoolean(record: LooseOptional<Record<string, unknown>>, key: string): LooseOptional<boolean> {
   const value = record?.[key]
   return typeof value === 'boolean' ? value : undefined
 }
@@ -58,7 +58,7 @@ function isWorkspaceCommandResult(value: unknown): value is WorkspaceCommandResu
   )
 }
 
-function readInstallResult(value: unknown): InstallToolResult | null {
+function readInstallResult(value: unknown): Nullable<InstallToolResult> {
   const record = readRecord(value)
   if (!record) {
     return null
@@ -75,8 +75,8 @@ function readInstallResult(value: unknown): InstallToolResult | null {
     label: readString(record, 'label'),
     installCommand: readString(record, 'installCommand'),
     reason: readString(record, 'reason'),
-    rejectionMessage: readString(record, 'rejectionMessage') ?? null,
-    path: readString(record, 'path') ?? null,
+    rejectionMessage: (<T,>(value: T) => (isPresent(value) ? value : null))(readString(record, 'rejectionMessage')),
+    path: (<T,>(value: T) => (isPresent(value) ? value : null))(readString(record, 'path')),
     message: readString(record, 'message'),
     error: readString(record, 'error'),
     commandResult,
@@ -85,7 +85,7 @@ function readInstallResult(value: unknown): InstallToolResult | null {
 
 function getStatus(
   block: ToolCallBlock,
-  result: InstallToolResult | null,
+  result: Nullable<InstallToolResult>,
   t: Translate
 ): { tone: 'running' | 'success' | 'warning' | 'error'; label: string; summary: string } {
   const toolLabel = result?.label ?? result?.command ?? t('systemToolInstall.defaultTool')
@@ -163,7 +163,7 @@ function getStatus(
   }
 }
 
-function getStatusIcon(block: ToolCallBlock, result: InstallToolResult | null): React.ReactElement {
+function getStatusIcon(block: ToolCallBlock, result: Nullable<InstallToolResult>): React.ReactElement {
   if (block.isRunning) {
     return <span className={styles.runningStatusDot} aria-hidden="true" />
   }
@@ -188,7 +188,7 @@ const SystemToolInstallToolRender = memo(
     const command = result?.command ?? readString(args, 'command') ?? ''
     const reason = result?.reason ?? readString(args, 'reason') ?? ''
     const installCommand = result?.installCommand ?? ''
-    const commandResult = result?.commandResult ?? null
+    const commandResult = (isPresent(result?.commandResult) ? result?.commandResult : null)
     const status = getStatus(block, result, t)
     const compactLine = [label, installCommand || command, status.summary]
       .filter((value): value is string => typeof value === 'string' && !value.isBlank)

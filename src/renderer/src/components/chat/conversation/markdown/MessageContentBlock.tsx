@@ -31,11 +31,11 @@ export function MessageContentBlock({
   autoCollapseThinking?: boolean
   showStreamingCaret: boolean
   sessionId: string
-  runMarker?: ChatMessageRunMarker | null
+  runMarker?: LooseOptional<ChatMessageRunMarker>
   planUpdateIndex?: number
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
-}): ReactElement | null {
+}): Nullable<ReactElement> {
   if (block.type === 'tool-call') {
     return (
       <ToolCallBlock

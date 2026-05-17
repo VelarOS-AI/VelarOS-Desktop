@@ -19,7 +19,7 @@ import { rendererIpc } from '@/ipc'
 const WORKBENCH_TREE_DIRECTORY_LIMIT = 5000
 
 interface UseWorkbenchTreeControllerOptions {
-  activeProject: WorkbenchProject | null
+  activeProject: Nullable<WorkbenchProject>
 }
 
 export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeControllerOptions) {
@@ -31,7 +31,7 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
     () => new Map()
   )
   const childrenByPathRef = useLatest(childrenByPath)
-  const [selectedEntryPath, setSelectedEntryPath] = useState<string | null>(null)
+  const [selectedEntryPath, setSelectedEntryPath] = useState<Nullable<string>>(null)
   const [isLoadingTree, setIsLoadingTree] = useState(false)
 
   const rootEntries = childrenByPath.get(ROOT_PATH) ?? []
@@ -45,7 +45,7 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
       project: WorkbenchProject,
       path: string,
       options: { replace?: boolean } = {}
-    ): Promise<WorkbenchListDirectoryResult | null> => {
+    ): Promise<Nullable<WorkbenchListDirectoryResult>> => {
       const owningProjectId = project.id
 
       try {

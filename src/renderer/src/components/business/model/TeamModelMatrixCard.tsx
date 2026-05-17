@@ -15,6 +15,8 @@ import type { TeamModelProviderTarget, TeamStrategy } from '@shared/types'
 
 import styles from '@/styles/components/business/model/TeamModelMatrixCard.module.css'
 
+const cx = StyleUtils.bindCx(styles)
+
 export type TeamModelMatrixStrategyOption = {
   value: TeamStrategy
   label: string
@@ -86,7 +88,7 @@ function TeamModelMatrixCardImpl({
   return (
     <SettingsCard
       data-business-team-model-matrix-card
-      className={StyleUtils.cx(styles.root, className)}
+      className={StyleUtils.cn(cx("root"), className)}
     >
       <div className={styles.header}>
         <div className={styles.copy}>

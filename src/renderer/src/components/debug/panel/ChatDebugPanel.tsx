@@ -36,10 +36,10 @@ interface ChatDebugPanelProps {
   showCloseButton?: boolean
   headerAction?: ReactNode
   turnContexts: ChatTurnContextSnapshot[]
-  contextView?: ChatSessionContextView | null
+  contextView?: LooseOptional<ChatSessionContextView>
   contextViews?: ChatSessionContextView[]
-  retrievalIndexDiagnostics?: ChatContextRetrievalIndexDiagnostics | null
-  activeContextGovernanceReport?: ActiveContextGovernanceReport | null
+  retrievalIndexDiagnostics?: LooseOptional<ChatContextRetrievalIndexDiagnostics>
+  activeContextGovernanceReport?: LooseOptional<ActiveContextGovernanceReport>
   pendingGovernanceSuggestionIds?: string[]
   onApplyGovernanceDecision?: (
     suggestion: ActiveContextGovernanceSuggestion,

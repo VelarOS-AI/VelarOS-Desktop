@@ -108,7 +108,7 @@ export interface KnowledgeVectorStoreStats {
   path: string
   tableName: string
   rowCount: number
-  dimensions: number | null
+  dimensions: Nullable<number>
   indices: KnowledgeVectorIndexInfo[]
 }
 

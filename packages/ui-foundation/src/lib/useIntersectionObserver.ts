@@ -7,8 +7,8 @@ export interface UseIntersectionObserverOptions extends IntersectionObserverInit
 }
 
 export interface UseIntersectionObserverResult<T extends Element> {
-  ref: RefObject<T | null>
-  entry: IntersectionObserverEntry | null
+  ref: RefObject<Nullable<T>>
+  entry: Nullable<IntersectionObserverEntry>
   isIntersecting: boolean
 }
 
@@ -24,7 +24,7 @@ export function useIntersectionObserver<T extends Element>({
   initialIsIntersecting = false,
 }: UseIntersectionObserverOptions = {}): UseIntersectionObserverResult<T> {
   const ref = useRef<T>(null)
-  const [entry, setEntry] = useState<IntersectionObserverEntry | null>(null)
+  const [entry, setEntry] = useState<Nullable<IntersectionObserverEntry>>(null)
   const [isIntersecting, setIsIntersecting] = useState(initialIsIntersecting)
   const thresholdKey = getThresholdKey(threshold)
 
@@ -44,7 +44,7 @@ export function useIntersectionObserver<T extends Element>({
 
     const observer = new IntersectionObserver(
       (entries) => {
-        const nextEntry = entries[0] ?? null
+        const nextEntry = (isPresent(entries[0]) ? entries[0] : null)
         setEntry(nextEntry)
         setIsIntersecting(nextEntry?.isIntersecting ?? false)
       },

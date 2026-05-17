@@ -47,7 +47,7 @@ export function MessageCopyButton({
   text: string
   label: string
   copiedLabel: string
-}): ReactElement | null {
+}): Nullable<ReactElement> {
   if (text.isBlank) {
     return null
   }
@@ -63,7 +63,7 @@ export function MessageRewindButton({
   messageId: string
   disabled?: boolean
   onRewind?: (messageId: string) => Promise<void>
-}): ReactElement | null {
+}): Nullable<ReactElement> {
   const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [open, setOpen] = useState(false)
   const [isRewinding, setIsRewinding] = useState(false)
@@ -170,7 +170,7 @@ export function MessageTimestamp({
   timestamp: number
   locale: AppLocale
   className?: string
-}): ReactElement | null {
+}): Nullable<ReactElement> {
   const date = new Date(timestamp)
 
   if (!Number.isFinite(timestamp) || Number.isNaN(date.getTime())) {
@@ -182,7 +182,7 @@ export function MessageTimestamp({
 
   return (
     <time
-      className={StyleUtils.cx(styles.messageTimestamp, className)}
+      className={StyleUtils.cn(cx("messageTimestamp"), className)}
       dateTime={date.toISOString()}
       title={title}
     >
@@ -195,9 +195,9 @@ export function MessageCostEstimate({
   estimate,
   locale,
 }: {
-  estimate: MessageCostEstimateValue | null
+  estimate: Nullable<MessageCostEstimateValue>
   locale: AppLocale
-}): ReactElement | null {
+}): Nullable<ReactElement> {
   if (!estimate) {
     return null
   }
@@ -224,7 +224,7 @@ export function MessageMemoryButton({
   assistantMessageId: string
   question: string
   answer: string
-}): ReactElement | null {
+}): Nullable<ReactElement> {
   const memoryAction = useChatMessageMemoryActionViewModel({
     answer,
     assistantMessageId,

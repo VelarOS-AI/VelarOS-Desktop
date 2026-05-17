@@ -318,7 +318,7 @@ class GitStore {
    *
    * 只有传入提交等于 HEAD 时才允许 reset --mixed HEAD~1，避免误撤销更早历史。
    */
-  public async restoreCommitToWorkingTree(commitSha: string): Promise<WorkspaceGitRestoreResult | null> {
+  public async restoreCommitToWorkingTree(commitSha: string): Promise<Nullable<WorkspaceGitRestoreResult>> {
     const headCommitSha = await this.getHeadCommitSha()
     if (headCommitSha !== commitSha) {
       return null

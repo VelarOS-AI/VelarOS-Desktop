@@ -111,7 +111,7 @@ function buildSnapshotDownloadText(snapshot: ChatTurnContextSnapshot, locale: Ap
     }),
     formatDownloadSection(
       translateMessage(locale, 'debug.actualRuntimeModel'),
-      snapshot.roleRuntimeModel ?? null
+      (isPresent(snapshot.roleRuntimeModel) ? snapshot.roleRuntimeModel : null)
     ),
     formatDownloadSection(
       translateMessage(locale, 'debug.modelContextSystem'),

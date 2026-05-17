@@ -4,8 +4,8 @@ import type { ChatSession, ChatWorkerThread } from '@hooks/chat'
 const WorkerThreadOutputMaxChars = 8000
 const WorkerThreadOutputTruncatedSuffix = '\n...'
 
-function limitWorkerThreadOutput(value: string | null): string | null {
-  if (value === null || value.length <= WorkerThreadOutputMaxChars) {
+function limitWorkerThreadOutput(value: Nullable<string>): Nullable<string> {
+  if (value == null || value.length <= WorkerThreadOutputMaxChars) {
     return value
   }
 
@@ -15,19 +15,19 @@ function limitWorkerThreadOutput(value: string | null): string | null {
 function createWorkerThread(payload: StreamWorkerThreadPayload): ChatWorkerThread {
   return {
     threadId: payload.threadId,
-    taskId: payload.taskId ?? null,
-    nodeId: payload.nodeId ?? null,
+    taskId: (isPresent(payload.taskId) ? payload.taskId : null),
+    nodeId: (isPresent(payload.nodeId) ? payload.nodeId : null),
     title: payload.title,
-    roleId: payload.roleId ?? null,
-    phase: payload.phase ?? null,
-    status: payload.status ?? null,
-    workspaceTarget: payload.workspaceTarget ?? null,
-    dag: payload.dag ?? null,
+    roleId: (isPresent(payload.roleId) ? payload.roleId : null),
+    phase: (isPresent(payload.phase) ? payload.phase : null),
+    status: (isPresent(payload.status) ? payload.status : null),
+    workspaceTarget: (isPresent(payload.workspaceTarget) ? payload.workspaceTarget : null),
+    dag: (isPresent(payload.dag) ? payload.dag : null),
     startedAt: payload.timestamp,
     updatedAt: payload.timestamp,
-    output: limitWorkerThreadOutput(payload.text ?? null),
-    summary: payload.summary ?? null,
-    error: payload.error ?? null,
+    output: limitWorkerThreadOutput((isPresent(payload.text) ? payload.text : null)),
+    summary: (isPresent(payload.summary) ? payload.summary : null),
+    error: (isPresent(payload.error) ? payload.error : null),
   }
 }
 

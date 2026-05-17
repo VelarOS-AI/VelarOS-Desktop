@@ -39,7 +39,7 @@ export function createOpenState(expandedPaths: Set<string>): Record<string, bool
 
 export function getDefaultCreateName(
   type: WorkbenchDirectoryEntry['type'],
-  parentEntry: WorkbenchDirectoryEntry | null,
+  parentEntry: Nullable<WorkbenchDirectoryEntry>,
   childrenByPath: Map<string, WorkbenchDirectoryEntry[]>
 ): string {
   const parentPath = parentEntry?.path ?? ROOT_PATH

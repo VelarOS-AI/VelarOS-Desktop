@@ -65,7 +65,7 @@ class ConfigService {
   public upsertPromptSegmentOverride(input: {
     id: string
     enabled: boolean
-    reason?: string | null
+    reason?: LooseOptional<string>
   }): void {
     const id = input.id.trim()
     if (id.isBlank) {

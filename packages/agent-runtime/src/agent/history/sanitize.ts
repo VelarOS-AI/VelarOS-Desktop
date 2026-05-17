@@ -133,7 +133,7 @@ function isDisplayOnlyEmptyResponseText(text: string): boolean {
   return EmptyResponseReplayPrefixes.some((prefix) => trimmed.startsWith(prefix))
 }
 
-function readTextLikePart(part: unknown): string | null {
+function readTextLikePart(part: unknown): Nullable<string> {
   if (!isRecord(part)) {
     return null
   }
@@ -169,7 +169,7 @@ function hasEffectiveAssistantPart(part: unknown): boolean {
 }
 
 function isTextOnlyAssistantContent(content: unknown[]): boolean {
-  return content.every((part) => readTextLikePart(part) !== null)
+  return content.every((part) => readTextLikePart(part) != null)
 }
 
 function extractTextOnlyAssistantContent(content: unknown[]): string {
@@ -227,7 +227,7 @@ function pruneHistoricalBinaryContent(content: unknown[]): {
 } {
   let changed = false
   const pruned: unknown[] = []
-  let previousPlaceholderText: string | null = null
+  let previousPlaceholderText: Nullable<string> = null
 
   content.forEach((part) => {
     if (!isHistoricalBinaryPart(part)) {
@@ -274,7 +274,7 @@ function pruneHistoricalBinaryPartsForProvider(
     return { history, changedMessages: 0 }
   }
 
-  let nextHistory: ModelMessage[] | null = null
+  let nextHistory: Nullable<ModelMessage[]> = null
   let changedMessages = 0
 
   for (let index = 0; index < lastAssistantBeforeTurn; index += 1) {
@@ -328,7 +328,7 @@ function buildHistoryBudgetToolResultSummary(value: string): string {
   })
 }
 
-function readTextToolResultValue(part: unknown): string | null {
+function readTextToolResultValue(part: unknown): Nullable<string> {
   if (!isRecord(part) || part.type !== 'tool-result' || !isRecord(part.output)) {
     return null
   }
@@ -352,7 +352,7 @@ function collectToolResultReferences(history: ModelMessage[]): ToolResultReferen
 
     message.content.forEach((part, partIndex) => {
       const value = readTextToolResultValue(part)
-      if (value === null) {
+      if (value == null) {
         return
       }
 
@@ -536,7 +536,7 @@ function sanitizeModelContentArray(content: unknown[]): {
   return { content: deduped.content, changed }
 }
 
-function getToolPartKey(part: unknown): string | null {
+function getToolPartKey(part: unknown): Nullable<string> {
   if (!isRecord(part)) {
     return null
   }
@@ -655,7 +655,7 @@ function buildExternalFilesystemStaleReplacement(
 
 function pickWorkspaceReadSnapshot(
   record: Record<string, unknown>
-): { path: string; revision: string } | null {
+): Nullable<{ path: string; revision: string }> {
   const snapshot = record.snapshot
   if (!isRecord(snapshot)) return null
   const path = snapshot.path
@@ -668,7 +668,7 @@ function rewriteParsedWorkspaceReadToolPayload(
   parsed: unknown,
   revisionMap: Readonly<Record<string, string>>,
   externallyTouchedPaths?: ReadonlySet<string>
-): unknown | null {
+): Nullable<unknown> {
   if (!isRecord(parsed)) return null
 
   const files = parsed.files
@@ -706,7 +706,7 @@ function rewriteStaleWorkspaceReadOutputValue(
   value: string,
   revisionMap: Readonly<Record<string, string>>,
   externallyTouchedPaths?: ReadonlySet<string>
-): string | null {
+): Nullable<string> {
   if (toolName !== WORKSPACE_READ_TOOL_NAME) return null
   const parsed = deserializeSerializedToolResult(value)
   const rewritten = rewriteParsedWorkspaceReadToolPayload(

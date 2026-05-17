@@ -26,7 +26,7 @@ import type { WorkspaceKernel } from '@velaros/workspace'
 interface WorkspaceMutationAuthorizationInput {
   cwd?: string
   operation: string
-  targetPath?: string | null
+  targetPath?: LooseOptional<string>
   activate?: boolean
   /** @deprecated 进入工作区后不再区分单次编辑授权；保留字段仅兼容旧调用方。 */
   allowOperationScope?: boolean
@@ -39,7 +39,7 @@ export interface WorkspaceAuthorizationDecision {
   rootPath: string
   switched: boolean
   alreadyAuthorized: boolean
-  rejectionMessage: string | null
+  rejectionMessage: Nullable<string>
   message: string
   deferred?: boolean
   workspaceSwitchSuggestion?: unknown
@@ -56,7 +56,7 @@ export interface CodingSessionSnapshot {
   needsVerificationCommand: boolean
   reminderIssuedForCurrentEdits: boolean
   verificationReminderIssuedForCurrentEdits?: boolean
-  latestVerificationStatus: WorkspaceVerificationStatus | null
+  latestVerificationStatus: Nullable<WorkspaceVerificationStatus>
   activeVerificationFailure: unknown
 }
 
@@ -107,7 +107,7 @@ export interface WorkspaceToolContext {
   codingSession: WorkspaceToolCodingSessionApi
   workspace: WorkspaceToolWorkspaceApi
   system: WorkspaceToolSystemApi
-  execution: ToolExecutionApi | null
+  execution: Nullable<ToolExecutionApi>
 }
 
 export type ToolContext = WorkspaceToolContext

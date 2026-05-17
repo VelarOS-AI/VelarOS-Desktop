@@ -19,7 +19,7 @@ interface BufferedStreamSession {
   /** 缓冲的 delta/event，按 sequence 升序。 */
   items: ChatStreamSnapshotItem[]
   /** end/error 触发的延迟清理 timer。 */
-  cleanupTimer: TimerLease | null
+  cleanupTimer: Nullable<TimerLease>
 }
 
 /** stream 终止后保留 buffer 的时间，让 renderer 重连仍可获取末尾内容。 */

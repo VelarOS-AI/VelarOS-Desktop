@@ -48,7 +48,7 @@ interface ProjectAiRulesScanOptions {
 
 interface CachedProjectAiRulesContext {
   expiresAt: number
-  context: ProjectAiRulesContext | null
+  context: Nullable<ProjectAiRulesContext>
 }
 
 const StaticProjectAiRuleCandidates: ProjectAiRuleCandidate[] = [
@@ -168,7 +168,7 @@ function trimRuleContent(content: string): string {
 async function readFilePreview(
   filePath: string,
   maxBytes: number
-): Promise<{ content: string; truncated: boolean } | null> {
+): Promise<Nullable<{ content: string; truncated: boolean }>> {
   const stats = await lstat(filePath).catch(() => null)
   if (!stats?.isFile() || stats.isSymbolicLink()) {
     return null
@@ -235,7 +235,7 @@ async function discoverDynamicRuleCandidates(
 async function scanProjectAiRules(
   workspaceRoot: string,
   options: ProjectAiRulesScanOptions = {}
-): Promise<ProjectAiRulesContext | null> {
+): Promise<Nullable<ProjectAiRulesContext>> {
   const maxFileBytes = clampPositiveInteger(options.maxFileBytes, DEFAULT_MAX_FILE_BYTES)
   const maxTotalChars = clampPositiveInteger(options.maxTotalChars, DEFAULT_MAX_TOTAL_CHARS)
   const maxCursorRuleFiles = clampPositiveInteger(
@@ -321,9 +321,9 @@ class ProjectAiRulesPrompt {
   private readonly cache = new Map<string, CachedProjectAiRulesContext>()
 
   public async getProjectAiRulesContext(
-    workspaceRoot: string | null,
+    workspaceRoot: Nullable<string>,
     options: ProjectAiRulesScanOptions = {}
-  ): Promise<ProjectAiRulesContext | null> {
+  ): Promise<Nullable<ProjectAiRulesContext>> {
     if (!workspaceRoot) {
       return null
     }
@@ -359,7 +359,7 @@ class ProjectAiRulesPrompt {
     }
   }
 
-  public formatProjectAiRulesContext(context: ProjectAiRulesContext | null): string | null {
+  public formatProjectAiRulesContext(context: Nullable<ProjectAiRulesContext>): Nullable<string> {
     if (!context?.files.length) {
       return null
     }

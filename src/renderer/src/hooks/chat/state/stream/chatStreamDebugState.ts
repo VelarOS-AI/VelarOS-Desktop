@@ -12,7 +12,7 @@ import {
 export function applyDebugPayloadToSession(
   session: ChatSession,
   payload: StreamDebugPayload,
-  clientRequest: SerializedMessage[] | null
+  clientRequest: Nullable<SerializedMessage[]>
 ): ChatSession {
   if (payload.kind === 'assistant-raw') {
     return {

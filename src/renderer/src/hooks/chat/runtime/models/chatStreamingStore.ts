@@ -44,15 +44,15 @@ export interface PendingStreamSessionState {
   /** 待刷新的文本 delta（打字机缓冲） */
   pendingTextDelta: string
   /** 正在等待闭合后一次性刷新的 Markdown 块 */
-  pendingMarkdownBlock: StreamingMarkdownBlockBuffer | null
+  pendingMarkdownBlock: Nullable<StreamingMarkdownBlockBuffer>
   /** 已经刷到 UI 的文本尾部，用于判断当前流是否位于行首 */
   emittedTextTail: string
   /** 待处理的 done payload */
-  pendingDonePayload: StreamDonePayload | null
+  pendingDonePayload: Nullable<StreamDonePayload>
   /** 是否有待处理的 stream end */
   pendingStreamEnd: boolean
   /** 打字机刷新任务 */
-  textFlushFrame: TimerLease | null
+  textFlushFrame: Nullable<TimerLease>
 }
 
 function createChatStreamingStore(): ChatStreamingStore {
@@ -98,8 +98,7 @@ function normalizeChatStreamingStore(candidate?: Partial<ChatStreamingStore>): C
 }
 
 const hotData = import.meta.hot?.data as
-  | { chatStreamingStore?: Partial<ChatStreamingStore> }
-  | undefined
+  LooseOptional<{ chatStreamingStore?: Partial<ChatStreamingStore> }>
 
 // 单例，模块加载时创建一次；HMR 重新执行该模块时从 hot.data 复用旧对象
 const store = normalizeChatStreamingStore(hotData?.chatStreamingStore)

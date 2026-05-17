@@ -151,7 +151,7 @@ class CommandHelper {
   public async closeOutputLog(
     outputLog: WorkspaceCommandOutputLog,
     keep: boolean
-  ): Promise<string | null> {
+  ): Promise<Nullable<string>> {
     await new Promise<void>((resolve) => {
       outputLog.stream.end(() => resolve())
     })
@@ -215,7 +215,7 @@ class CommandHelper {
     command: string,
     shellPath: string,
     logPath: string
-  ): string | null {
+  ): Nullable<string> {
     return platformCompatibility.getBackgroundShellLaunchCommand({
       command,
       shellPath,
@@ -225,7 +225,7 @@ class CommandHelper {
   }
 
   /** 从后台启动器 stdout 中解析真实后台进程 pid。 */
-  public extractBackgroundPid(output: string): number | null {
+  public extractBackgroundPid(output: string): Nullable<number> {
     const markerLine = output
       .split('\n')
       .map((line) => line.trim())
@@ -249,12 +249,12 @@ class CommandHelper {
   }
 
   /** 构造用户可执行的终止命令。 */
-  public buildTerminateCommand(pid: number, force = false): string | null {
+  public buildTerminateCommand(pid: number, force = false): Nullable<string> {
     return platformCompatibility.getTerminateCommand(pid, force)
   }
 
   /** 当 pid 不可用时，根据原始命令生成兜底终止建议。 */
-  public buildFallbackTerminateCommand(command: string): string | null {
+  public buildFallbackTerminateCommand(command: string): Nullable<string> {
     return platformCompatibility.getFallbackTerminateCommand(command)
   }
 

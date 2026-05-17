@@ -129,7 +129,7 @@ test('language navigation tools auto-activate JS/TS and Python built-in services
     const importers = (await workspaceInspectTools.find_importers.execute(
       { targetPath: 'src/Button.tsx', path: 'src', limit: 20 },
       ctx
-    )) as { importers: Array<{ path: string; resolvedPath?: string | null }> }
+    )) as { importers: Array<{ path: string; resolvedPath?: LooseOptional<string> }> }
     assert.ok(
       importers.importers.some(
         (record) => record.path === 'src/App.tsx' && record.resolvedPath === 'src/Button.tsx'
@@ -178,7 +178,7 @@ test('language navigation tools auto-activate JS/TS and Python built-in services
     const pythonImporters = (await workspaceInspectTools.find_importers.execute(
       { targetPath: 'src/service.py', path: 'src', language: 'python', limit: 20 },
       ctx
-    )) as { importers: Array<{ path: string; resolvedPath?: string | null }> }
+    )) as { importers: Array<{ path: string; resolvedPath?: LooseOptional<string> }> }
     assert.ok(
       pythonImporters.importers.some(
         (record) => record.path === 'src/use_service.py' && record.resolvedPath === 'src/service.py'

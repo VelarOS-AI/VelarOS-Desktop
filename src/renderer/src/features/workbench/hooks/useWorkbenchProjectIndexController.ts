@@ -13,18 +13,18 @@ import { rendererIpc } from '@/ipc'
 const log = Log.tag('workbench-project-index-controller')
 
 interface UseWorkbenchProjectIndexControllerOptions {
-  activeProject: WorkbenchProject | null
+  activeProject: Nullable<WorkbenchProject>
 }
 
 export function useWorkbenchProjectIndexController({
   activeProject,
 }: UseWorkbenchProjectIndexControllerOptions) {
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
-  const [projectIndexResult, setProjectIndexResult] = useState<WorkbenchIndexProjectResult | null>(
+  const [projectIndexResult, setProjectIndexResult] = useState<Nullable<WorkbenchIndexProjectResult>>(
     null
   )
   const [projectAiIndexStatus, setProjectAiIndexStatus] =
-    useState<WorkbenchProjectAiIndexStatus | null>(null)
+    useState<Nullable<WorkbenchProjectAiIndexStatus>>(null)
   const [isIndexingProject, setIsIndexingProject] = useState(false)
   const [isStartingProjectAiIndex, setIsStartingProjectAiIndex] = useState(false)
   const { completeIfActive, abandonInFlightRequests, start, isActive } = useMonotonicAsyncRequest()

@@ -45,7 +45,7 @@ export interface GlobalMessageApi {
   clear: () => void
 }
 
-const GlobalMessageContext = createContext<GlobalMessageApi | null>(null)
+const GlobalMessageContext = createContext<Nullable<GlobalMessageApi>>(null)
 
 function dispatchToast(options: GlobalMessageOptions): void {
   const tone: GlobalMessageTone = options.tone ?? 'info'

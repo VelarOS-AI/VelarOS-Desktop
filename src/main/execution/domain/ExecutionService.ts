@@ -292,7 +292,7 @@ class ExecutionService {
     executionId: string,
     message: string,
     abortSignal?: AbortSignal
-  ): Promise<{ approved: boolean; message: string | null }> {
+  ): Promise<{ approved: boolean; message: Nullable<string> }> {
     return this.interactions.awaitConfirmationDecision(executionId, message, abortSignal, {
       rejectTerminatesExecution: false,
     })
@@ -311,7 +311,7 @@ class ExecutionService {
   public resolveConfirmation(
     executionId: string,
     approved: boolean,
-    rejectionMessage?: string | null
+    rejectionMessage?: LooseOptional<string>
   ): ExecutionRecord {
     return this.interactions.resolveConfirmation(executionId, approved, rejectionMessage)
   }
@@ -373,12 +373,12 @@ class ExecutionService {
       title: string
       instruction: string
       roleId: ExecutionTaskRecord['roleId']
-      workflowType?: WorkflowType | null
-      expectedOutput?: AgentRoleExpectedOutputKind | null
-      delegatedByRoleId?: AgentRoleId | null
-      delegation?: AgentDelegationContract | null
-      linkedPlanStepId?: string | null
-      parentTaskId?: string | null
+      workflowType?: LooseOptional<WorkflowType>
+      expectedOutput?: LooseOptional<AgentRoleExpectedOutputKind>
+      delegatedByRoleId?: LooseOptional<AgentRoleId>
+      delegation?: LooseOptional<AgentDelegationContract>
+      linkedPlanStepId?: LooseOptional<string>
+      parentTaskId?: LooseOptional<string>
     }
   ): ExecutionTaskRecord {
     return this.records.createTask(executionId, input)
@@ -390,7 +390,7 @@ class ExecutionService {
   }
 
   /** 标记任务完成，可附带结果摘要。 */
-  public completeTask(executionId: string, taskId: string, result?: string | null): void {
+  public completeTask(executionId: string, taskId: string, result?: LooseOptional<string>): void {
     this.records.completeTask(executionId, taskId, result)
   }
 
@@ -400,9 +400,9 @@ class ExecutionService {
   }
 
   /** 取当前正在执行的任务。 */
-  public getCurrentTask(executionId: string): ExecutionTaskRecord | null {
+  public getCurrentTask(executionId: string): Nullable<ExecutionTaskRecord> {
     const execution = this.getExecution(executionId)
-    return execution.tasks.find((task) => task.id === execution.currentTaskId) ?? null
+    return (<T,>(value: T) => (isPresent(value) ? value : null))(execution.tasks.find((task) => task.id === execution.currentTaskId))
   }
 
   /** 取当前计划图。 */
@@ -417,7 +417,7 @@ class ExecutionService {
 
   /** 当前任务推荐的下一步动作，主要用于工具/角色路由。 */
   public getCurrentRecommendedAction(executionId: string): ExecutionTaskRecord['recommendedAction'] {
-    return this.getCurrentTask(executionId)?.recommendedAction ?? null
+    return (<T,>(value: T) => (isPresent(value) ? value : null))(this.getCurrentTask(executionId)?.recommendedAction)
   }
 
   /** 根据当前任务解析执行建议。 */
@@ -430,13 +430,13 @@ class ExecutionService {
   public validateDelegation(
     executionId: string,
     targetRoleId: AgentRoleId,
-    currentRoleId: AgentRoleId | null,
+    currentRoleId: Nullable<AgentRoleId>,
     fallbackAllowedRoles: AgentRoleId[] = []
   ): {
     allowed: boolean
     allowedNextRoles: AgentRoleId[]
-    selectedPlanStepId: string | null
-    reason: string | null
+    selectedPlanStepId: Nullable<string>
+    reason: Nullable<string>
   } {
     return this.routingCoordinator.validateDelegation({
       currentTask: this.getCurrentTask(executionId),
@@ -523,7 +523,7 @@ class ExecutionService {
   private findExecutionForSourceSession(
     sourceSessionId: string,
     statuses: Array<ExecutionRecord['status']>
-  ): ExecutionRecord | null {
+  ): Nullable<ExecutionRecord> {
     const activeExecutionId = this.sourceSessionGuard.getActiveExecutionId(sourceSessionId)
     if (activeExecutionId) {
       const activeExecution = this.store.get(activeExecutionId)

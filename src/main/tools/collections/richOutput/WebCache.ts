@@ -76,7 +76,7 @@ function saveCachedSource(cached: CachedSource): void {
 }
 
 /** 按归一化 URL 查找已有 source，避免同一链接产生多个 source_id。 */
-function findCachedSourceByUrl(normalizedUrl: string): CachedSource | null {
+function findCachedSourceByUrl(normalizedUrl: string): Nullable<CachedSource> {
   for (const cached of sourceCache.values()) {
     if (cached.normalizedUrl === normalizedUrl) {
       return cached

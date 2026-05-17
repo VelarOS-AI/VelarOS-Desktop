@@ -1,6 +1,4 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { mkdir, rename, unlink, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
 
 import { logRuntime } from '@velaros/core/logger'
 import type {
@@ -10,6 +8,7 @@ import type {
   StreamExecutionGraphPayload,
   StreamStatePayload,
 } from '@velaros/core/types'
+import { writeJsonFileAtomically } from '@velaros/core/utils/FilePersistence'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { ExecutionDebugPayloadBuilder } from './debug-payload'
@@ -60,15 +59,15 @@ class ExecutionStore {
   /** 把 ExecutionRecord 转成 renderer 调试图 payload。 */
   private readonly debugPayloadBuilder = new ExecutionDebugPayloadBuilder()
   /** persist=false 时为空。 */
-  private readonly persistencePath: string | null
+  private readonly persistencePath: Nullable<string>
   /** 当前时间函数。 */
   private readonly now: () => number
   /** 节流写盘的定时器；存在表示有挂起的 persist 任务。 */
-  private pendingPersistTimer: TimerLease | null = null
+  private pendingPersistTimer: Nullable<TimerLease> = null
   /** 存储级 timer 作用域，用于托管节流持久化任务。 */
   private readonly timers = new TimerScope({ name: 'ExecutionStore' })
   /** 当前在途写盘任务，用于 disposeAsync flush。 */
-  private persistPromise: Promise<void> | null = null
+  private persistPromise: Nullable<Promise<void>> = null
   /** 标记是否已 dispose；dispose 之后拒绝再排新的 persist 任务。 */
   private disposed = false
 
@@ -95,8 +94,8 @@ class ExecutionStore {
   }
 
   /** 可空读取执行记录。 */
-  public get(executionId: string): ExecutionRecord | null {
-    return this.executions.get(executionId) ?? null
+  public get(executionId: string): Nullable<ExecutionRecord> {
+    return (<T,>(value: T) => (isPresent(value) ? value : null))(this.executions.get(executionId))
   }
 
   /** 必须存在的读取，不存在时抛错。 */
@@ -182,7 +181,7 @@ class ExecutionStore {
   /** 更新指定 task；taskId 为空时保持原记录不变。 */
   public updateTask(
     executionId: string,
-    taskId: string | null,
+    taskId: Nullable<string>,
     updater: (task: ExecutionTaskRecord) => ExecutionTaskRecord
   ): ExecutionRecord {
     if (!taskId) {
@@ -200,13 +199,13 @@ class ExecutionStore {
   public findLatestBySourceSession(
     sourceSessionId: string,
     statuses: Array<ExecutionRecord['status']>
-  ): ExecutionRecord | null {
+  ): Nullable<ExecutionRecord> {
     return (
-      [...this.executions.values()]
+      (<T,>(value: T) => (isPresent(value) ? value : null))([...this.executions.values()]
         .filter(
           (record) => record.sourceSessionId === sourceSessionId && statuses.includes(record.status)
         )
-        .sort((left, right) => right.updatedAt - left.updatedAt)[0] ?? null
+        .sort((left, right) => right.updatedAt - left.updatedAt)[0])
     )
   }
 
@@ -318,8 +317,8 @@ class ExecutionStore {
   /**
    * 节流持久化：合并 PERSIST_THROTTLE_MS 内的多次变更只写一次磁盘。
    *
-   * 高频路径（appendEvent / updateTask）每次都触发同步 write+rename，会成为热点；
-   * 这里改为合并写入并通过 tmp + atomic rename 保护磁盘内容完整性。
+   * 高频路径（appendEvent / updateTask）每次都触发同步写入会成为热点；
+   * 这里改为合并写入并通过共享原子写 helper 保护磁盘内容完整性。
    * disposeAsync 会 await 在途的 persistPromise，保证退出前数据落盘。
    */
   public schedulePersist(): void {
@@ -363,33 +362,25 @@ class ExecutionStore {
     this.timers.dispose()
   }
 
-  /** 真正的磁盘写入：tmp + atomic rename。 */
+  /** 真正的磁盘写入：通过共享 helper 做原子落盘。 */
   private async persistExecutions(): Promise<void> {
     if (!this.persistencePath) {
       return
     }
 
-    await mkdir(dirname(this.persistencePath), { recursive: true })
     const payload: PersistedExecutionStoreFile = {
       version: 1,
       savedAt: this.now(),
       executions: [...this.executions.values()],
     }
-    const tempPath = `${this.persistencePath}.tmp`
-    try {
-      await writeFile(tempPath, `${JSON.stringify(payload, null, 2)}\n`, 'utf-8')
-      await rename(tempPath, this.persistencePath)
-    } catch (error) {
-      await unlink(tempPath).catch(() => undefined)
-      throw error
-    }
+    await writeJsonFileAtomically(this.persistencePath, payload, { space: 2, trailingNewline: true })
   }
 
   /** 粗略校验持久化对象是否像 ExecutionRecord。 */
   private isExecutionRecord(value: unknown): value is ExecutionRecord {
     return (
       typeof value === 'object' &&
-      value !== null &&
+      value != null &&
       typeof Reflect.get(value, 'id') === 'string' &&
       typeof Reflect.get(value, 'sourceSessionId') === 'string' &&
       typeof Reflect.get(value, 'status') === 'string' &&

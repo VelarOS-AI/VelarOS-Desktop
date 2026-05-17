@@ -11,7 +11,7 @@ export interface TargetChatTranscriptEntry {
   id: string
   role: 'user' | 'assistant'
   text: string
-  detail: string | null
+  detail: Nullable<string>
   tone?: 'default' | 'error'
   timestamp: number
 }

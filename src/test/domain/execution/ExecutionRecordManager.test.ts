@@ -114,7 +114,7 @@ test('ExecutionRecords links delegated tasks back to plan steps', async () => {
       sourceSessionId: 'session-2',
       messages: [{ role: 'user', content: '实现并验证' }],
     })
-    let latestDebug: StreamExecutionGraphPayload | null = null
+    let latestDebug: Nullable<StreamExecutionGraphPayload> = null
     store.setDebugListener(execution.id, (payload) => {
       latestDebug = payload
     })

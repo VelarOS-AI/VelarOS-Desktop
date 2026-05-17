@@ -29,8 +29,8 @@ function memoryFetchFilters(
 
 interface UseMemorySettingsDataReturn {
   memories: MemoryListItem[]
-  selectedMemory: MemoryListItem | null
-  selectedId: string | null
+  selectedMemory: Nullable<MemoryListItem>
+  selectedId: Nullable<string>
   query: string
   kindFilter: MemoryFilterKind
   archiveVisibility: MemoryArchiveVisibilityFilter
@@ -38,8 +38,8 @@ interface UseMemorySettingsDataReturn {
   setQuery: (value: string) => void
   setKindFilter: (value: MemoryFilterKind) => void
   setArchiveVisibility: (value: MemoryArchiveVisibilityFilter) => void
-  setSelectedId: (id: string | null) => void
-  loadData: (preferredSelectedId?: string | null) => Promise<void>
+  setSelectedId: (id: Nullable<string>) => void
+  loadData: (preferredSelectedId?: LooseOptional<string>) => Promise<void>
   refresh: () => Promise<void>
 }
 
@@ -47,7 +47,7 @@ export function useMemorySettingsData({
   onError,
 }: UseMemorySettingsDataOptions): UseMemorySettingsDataReturn {
   const [memories, setMemories] = useState<MemoryListItem[]>([])
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<Nullable<string>>(null)
   const [query, setQuery] = useState('')
   const [kindFilter, setKindFilter] = useState<MemoryFilterKind>('all')
   const [archiveVisibility, setArchiveVisibility] =
@@ -56,10 +56,10 @@ export function useMemorySettingsData({
   const mono = useMonotonicAsyncRequest()
   const onErrorLatest = useLatest(onError)
 
-  const selectedMemory = memories.find((memory) => memory.id === selectedId) ?? null
+  const selectedMemory = (<T,>(value: T) => (isPresent(value) ? value : null))(memories.find((memory) => memory.id === selectedId))
 
   const applyLoadResult = useCallback(
-    (nextMemories: MemoryListItem[], preferredSelectedId?: string | null): void => {
+    (nextMemories: MemoryListItem[], preferredSelectedId?: LooseOptional<string>): void => {
       setMemories(nextMemories)
       setSelectedId((current) => {
         const nextSelectedId = preferredSelectedId ?? current
@@ -67,14 +67,14 @@ export function useMemorySettingsData({
           return nextSelectedId
         }
 
-        return nextMemories[0]?.id ?? null
+        return (isPresent(nextMemories[0]?.id) ? nextMemories[0]?.id : null)
       })
     },
     []
   )
 
   const loadData = useCallback(
-    async (preferredSelectedId?: string | null): Promise<void> => {
+    async (preferredSelectedId?: LooseOptional<string>): Promise<void> => {
       const generation = mono.start()
       setLoading(true)
 

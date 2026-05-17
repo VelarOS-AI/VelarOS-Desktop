@@ -22,7 +22,7 @@ async function runWithDirectory<T>(
 
   // 在 runInDirectory 的 override context 内捕获实际根路径，
   // override 退出后 getRootPath() 会回到 activeRoot，所以必须在 callback 内捕获。
-  let capturedRoot: string | null = null
+  let capturedRoot: Nullable<string> = null
   const wrappedAction = async (): Promise<T> => {
     capturedRoot = ctx.workspace.getRootPath()
     return action()
@@ -32,7 +32,7 @@ async function runWithDirectory<T>(
   const result = await ctx.workspace.runInDirectory(cwd, wrappedAction)
 
   // 把实际写入根路径注入结果，供 ToolResultEffectsHelper 提取 changedRoot。
-  if (capturedRoot && result !== null && typeof result === 'object' && !Array.isArray(result)) {
+  if (capturedRoot && result != null && typeof result === 'object' && !Array.isArray(result)) {
     ;(result as Record<string, unknown>)['_changedRoot'] = capturedRoot
   }
 
@@ -60,11 +60,11 @@ async function prepareWorkspaceMutation(
   input: {
     cwd?: string
     operation: string
-    targetPath?: string | null
+    targetPath?: LooseOptional<string>
     activate?: boolean
     allowOperationScope?: boolean
   }
-): Promise<WorkspaceAuthorizationDecision | null> {
+): Promise<Nullable<WorkspaceAuthorizationDecision>> {
   const authorization = await ctx.workspace.prepareMutationWorkspace(input)
   return authorization.approved ? null : authorization
 }
@@ -73,7 +73,7 @@ async function prepareWorkspaceMutation(
 async function prepareWorkspaceAccess(
   ctx: CodingToolContext,
   cwd: string
-): Promise<WorkspaceAuthorizationDecision | null> {
+): Promise<Nullable<WorkspaceAuthorizationDecision>> {
   const targetPath = isAbsolute(cwd) ? resolve(cwd) : resolve(ctx.workspace.getRootPath(), cwd)
   if (isSameOrChild(ctx.workspace.getRootPath(), targetPath)) {
     return null

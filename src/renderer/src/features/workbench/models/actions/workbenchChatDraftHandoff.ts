@@ -7,8 +7,8 @@ const log = typeof Log === 'undefined' ? null : Log.tag('workbench-chat-draft-ha
 export interface WorkbenchChatDraftHandoff {
   id: string
   prompt: string
-  actionRunId: string | null
-  developerContext: AgentDeveloperContext | null
+  actionRunId: Nullable<string>
+  developerContext: Nullable<AgentDeveloperContext>
   createdAt: number
 }
 
@@ -16,7 +16,7 @@ function createHandoffId(): string {
   return `workbench-draft-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 }
 
-function parseHandoff(raw: string | null): WorkbenchChatDraftHandoff | null {
+function parseHandoff(raw: Nullable<string>): Nullable<WorkbenchChatDraftHandoff> {
   if (!raw) {
     return null
   }
@@ -26,10 +26,10 @@ function parseHandoff(raw: string | null): WorkbenchChatDraftHandoff | null {
     if (
       typeof parsed.id !== 'string' ||
       typeof parsed.prompt !== 'string' ||
-      (parsed.actionRunId !== null &&
+      (parsed.actionRunId != null &&
         parsed.actionRunId !== undefined &&
         typeof parsed.actionRunId !== 'string') ||
-      (parsed.developerContext !== null &&
+      (parsed.developerContext != null &&
         parsed.developerContext !== undefined &&
         parsed.developerContext !== 'self-iteration-workbench') ||
       typeof parsed.createdAt !== 'number'
@@ -40,8 +40,8 @@ function parseHandoff(raw: string | null): WorkbenchChatDraftHandoff | null {
     return {
       id: parsed.id,
       prompt: parsed.prompt,
-      actionRunId: parsed.actionRunId ?? null,
-      developerContext: parsed.developerContext ?? null,
+      actionRunId: (isPresent(parsed.actionRunId) ? parsed.actionRunId : null),
+      developerContext: (isPresent(parsed.developerContext) ? parsed.developerContext : null),
       createdAt: parsed.createdAt,
     }
   } catch (error) {
@@ -54,9 +54,9 @@ function parseHandoff(raw: string | null): WorkbenchChatDraftHandoff | null {
 
 export function writeWorkbenchChatDraftHandoff(
   prompt: string,
-  actionRunId: string | null = null,
-  developerContext: AgentDeveloperContext | null = null
-): WorkbenchChatDraftHandoff | null {
+  actionRunId: Nullable<string> = null,
+  developerContext: Nullable<AgentDeveloperContext> = null
+): Nullable<WorkbenchChatDraftHandoff> {
   const normalizedPrompt = prompt.trim()
   if (!normalizedPrompt) {
     return null
@@ -76,7 +76,7 @@ export function writeWorkbenchChatDraftHandoff(
 export function takeWorkbenchChatDraftHandoff(
   now = Date.now(),
   maxAgeMs = DEFAULT_MAX_AGE_MS
-): WorkbenchChatDraftHandoff | null {
+): Nullable<WorkbenchChatDraftHandoff> {
   const handoff = parseHandoff(localStorage.getItem(WORKBENCH_CHAT_DRAFT_HANDOFF_STORAGE_KEY))
   localStorage.removeItem(WORKBENCH_CHAT_DRAFT_HANDOFF_STORAGE_KEY)
 

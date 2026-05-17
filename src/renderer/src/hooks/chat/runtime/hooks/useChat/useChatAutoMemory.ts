@@ -14,7 +14,7 @@ import {
 export function useChatAutoMemoryFromAssistantEffect(params: {
   autoMemoryEnabled: boolean
   sessions: ChatSession[]
-  completedAssistantIdsRef: MutableRefObject<Set<string> | null>
+  completedAssistantIdsRef: MutableRefObject<Nullable<Set<string>>>
 }): void {
   const { autoMemoryEnabled, sessions, completedAssistantIdsRef } = params
 

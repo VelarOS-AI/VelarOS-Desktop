@@ -85,10 +85,10 @@ interface WorkbenchSettingsDialogProps {
   locale: AppLocale
   open: boolean
   preferences: WorkbenchPreferences
-  project?: {
+  project?: LooseOptional<{
     name: string
     rootPath: string
-  } | null
+  }>
   onCreateProjectAiRulesFile?: () => Promise<void>
   onLocaleChange: (locale: AppLocale) => void | Promise<void>
   onOpenProjectFile?: (path: string) => void | Promise<void>
@@ -223,22 +223,22 @@ export function WorkbenchSettingsDialog({
   onResetPreferences,
   onResetShortcut,
   onSetShortcut,
-}: WorkbenchSettingsDialogProps): ReactElement | null {
+}: WorkbenchSettingsDialogProps): Nullable<ReactElement> {
   const { t } = useI18n()
   const timers = useTimerScope('WorkbenchSettingsDialog')
   const [activeSection, setActiveSection] = useState<WorkbenchSettingsSectionId>('appearance')
-  const [capturingAction, setCapturingAction] = useState<WorkbenchKeyboardShortcutAction | null>(
+  const [capturingAction, setCapturingAction] = useState<Nullable<WorkbenchKeyboardShortcutAction>>(
     null
   )
   const [pluginQuery, setPluginQuery] = useState('')
-  const [projectAiRules, setProjectAiRules] = useState<WorkbenchProjectAiRulesResult | null>(null)
+  const [projectAiRules, setProjectAiRules] = useState<Nullable<WorkbenchProjectAiRulesResult>>(null)
   const [isLoadingProjectAiRules, setIsLoadingProjectAiRules] = useState(false)
-  const [projectAiRulesError, setProjectAiRulesError] = useState<string | null>(null)
+  const [projectAiRulesError, setProjectAiRulesError] = useState<Nullable<string>>(null)
   const [isCreatingProjectAiRulesFile, setIsCreatingProjectAiRulesFile] = useState(false)
   const [downloadedPluginIds, setDownloadedPluginIds] = useState<Set<string>>(() =>
     readDownloadedWorkbenchLanguagePluginIds()
   )
-  const dialogRef = useRef<HTMLDivElement | null>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
 
   const sections = useMemo(
     () => [

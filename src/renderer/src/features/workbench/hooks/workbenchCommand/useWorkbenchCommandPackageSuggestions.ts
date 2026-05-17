@@ -14,10 +14,10 @@ import { rendererIpc } from '@/ipc'
 const log = Log.tag('workbench-command-package-suggestions')
 
 interface UseWorkbenchCommandPackageSuggestionsOptions {
-  activeProject: WorkbenchProject | null
+  activeProject: Nullable<WorkbenchProject>
   rootEntries: WorkbenchDirectoryEntry[]
   rootEntrySignature: string
-  activeProjectRef: MutableRefObject<WorkbenchProject | null>
+  activeProjectRef: MutableRefObject<Nullable<WorkbenchProject>>
   setCommandSuggestions: Dispatch<SetStateAction<WorkbenchCommandSuggestion[]>>
   setCommandInput: Dispatch<SetStateAction<string>>
 }

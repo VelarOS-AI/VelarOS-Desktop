@@ -43,7 +43,7 @@ export function getWorkbenchFileSearchKeyboardAction(
   key: string,
   activeIndex: number,
   itemCount: number
-): WorkbenchFileSearchKeyboardAction | null {
+): Nullable<WorkbenchFileSearchKeyboardAction> {
   if (!itemCount) {
     return null
   }

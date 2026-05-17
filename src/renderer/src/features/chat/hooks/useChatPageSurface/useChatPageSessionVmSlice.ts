@@ -20,7 +20,7 @@ export interface UseChatPageSessionVmSliceParams {
   chat: UseChatPageChatContextSliceResult
   workspaceBrowser: UseChatPageWorkspaceBrowserSliceResult
   onBrowserLayoutActiveChange?: (active: boolean) => void
-  developerContext?: AgentDeveloperContext | null
+  developerContext?: LooseOptional<AgentDeveloperContext>
   composerPlaceholder?: string
 }
 
@@ -71,7 +71,7 @@ export function useChatPageSessionVmSlice({
   })
 
   const conversation = useChatConversationViewModel({
-    activeWorkspaceRoot: workspaceOverview?.activeWorkspaceRoot ?? null,
+    activeWorkspaceRoot: (isPresent(workspaceOverview?.activeWorkspaceRoot) ? workspaceOverview?.activeWorkspaceRoot : null),
     billingModel: {
       provider: chat.chatConfig.config.provider,
       model: chat.chatRuntime.currentSession.selectedModel || chat.chatConfig.config.model,

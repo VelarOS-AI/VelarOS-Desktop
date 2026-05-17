@@ -100,8 +100,8 @@ test('ToolBroker executes workers with isolated session and coding tracker', asy
     timestamp: 1,
   }
   const forkedSessions: Array<[string, string, unknown]> = []
-  let contextArgs: BuildToolContextArgs | null = null
-  let queryContext: ToolContext | null = null
+  let contextArgs: Nullable<BuildToolContextArgs> = null
+  let queryContext: Nullable<ToolContext> = null
 
   const broker = new ToolBroker(
     {
@@ -306,7 +306,7 @@ test('ToolBroker executes browser workers with browser-only tool scope', async (
     timestamp: 1,
   }
   const forkedSessions: Array<[string, string, unknown]> = []
-  let contextArgs: BuildToolContextArgs | null = null
+  let contextArgs: Nullable<BuildToolContextArgs> = null
   const browserModeChecks: string[] = []
 
   const broker = new ToolBroker(
@@ -324,7 +324,7 @@ test('ToolBroker executes browser workers with browser-only tool scope', async (
       },
     } as never,
     {
-      resolve: (options: { lockedRoleId?: string | null }): AgentRoleResolution => ({
+      resolve: (options: { lockedRoleId?: LooseOptional<string> }): AgentRoleResolution => ({
         id: options.lockedRoleId === 'browser' ? 'browser' : 'coder',
         label: '浏览器',
         description: 'test role',

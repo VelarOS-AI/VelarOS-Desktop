@@ -16,6 +16,8 @@ import { SettingsCard } from '@velaros/ui-velar'
 
 import styles from '@/styles/components/business/model/TeamModelConfigImportCard.module.css'
 
+const cx = StyleUtils.bindCx(styles)
+
 const TEAM_MODEL_CONFIG_ACCEPT = '.json,application/json'
 
 export interface TeamModelConfigImportCardCopy {
@@ -34,7 +36,7 @@ export interface TeamModelConfigImportFeedback {
 export interface TeamModelConfigImportCardProps {
   className?: string
   copy: TeamModelConfigImportCardCopy
-  feedback: TeamModelConfigImportFeedback | null
+  feedback: Nullable<TeamModelConfigImportFeedback>
   onDownloadTemplate: () => void
   onImportFile: (file: File) => void
 }
@@ -81,7 +83,7 @@ function TeamModelConfigImportCardImpl({
   return (
     <SettingsCard
       data-business-team-model-config-import-card
-      className={StyleUtils.cx(styles.root, className)}
+      className={StyleUtils.cn(cx("root"), className)}
     >
       <div className={styles.header}>
         <div className={styles.copy}>
@@ -95,7 +97,7 @@ function TeamModelConfigImportCardImpl({
       </div>
 
       <div
-        className={StyleUtils.cx(styles.dropZone, dragActive && styles.dropZoneActive)}
+        className={cx("dropZone", dragActive && "dropZoneActive")}
         onDragEnter={(event) => {
           event.preventDefault()
           setDragActive(true)
@@ -131,10 +133,7 @@ function TeamModelConfigImportCardImpl({
 
       {feedback && (
         <p
-          className={StyleUtils.cx(
-            styles.feedback,
-            feedback.tone === 'success' ? styles.feedbackSuccess : styles.feedbackError
-          )}
+          className={cx("feedback", feedback.tone === 'success' ? "feedbackSuccess" : "feedbackError")}
         >
           {feedback.message}
         </p>

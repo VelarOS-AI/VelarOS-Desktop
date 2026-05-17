@@ -164,7 +164,7 @@ export function MergedToolCallRow({
               {hasMoreDetails ? <span className={styles.mergedToolCallEllipsis}>…</span> : null}
             </>
           ) : undefined,
-          detailTitle: details.join(detailSeparator) || fallbackDetail,
+          detailTitle: details.join(detailSeparator) || fallbackDetail || undefined,
           statusLabel: statusLabel ?? `×${count}`,
           statusTitle: statusLabel ? `×${count}` : undefined,
           actionLayout: commandCopyValue ? 'overlay' : undefined,

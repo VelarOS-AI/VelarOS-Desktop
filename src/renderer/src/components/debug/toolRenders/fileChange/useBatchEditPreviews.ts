@@ -40,7 +40,7 @@ export function useBatchEditPreviews({
   )
   const [isLoadingPreviews, setIsLoadingPreviews] = useState(false)
   const [expandedChangeIds, setExpandedChangeIds] = useState<ReadonlySet<string>>(() => new Set())
-  const [togglingEntryKey, setTogglingEntryKey] = useState<string | null>(null)
+  const [togglingEntryKey, setTogglingEntryKey] = useState<Nullable<string>>(null)
   const {
     abandonInFlightRequests: abandonBatchEditPreviews,
     completeIfActive: completeBatchEditPreviewIfActive,

@@ -11,20 +11,20 @@ const cx = StyleUtils.bindCx(styles)
 export type RichCardCollapsibleTone = 'neutral' | 'running' | 'error'
 
 export interface RichCardCollapsibleShellProps {
-  rootRef: React.RefCallback<HTMLDivElement> | React.RefObject<HTMLDivElement | null>
+  rootRef: React.RefCallback<HTMLDivElement> | React.RefObject<Nullable<HTMLDivElement>>
   tone: RichCardCollapsibleTone
   isExpanded: boolean
   icon: React.ReactNode
   title: string
   subtitle?: string
-  badge?: string | null
+  badge?: LooseOptional<string>
   collapseAriaLabel: string
   onToggleExpand: () => void
   actions?: React.ReactNode
   shouldRenderBody: boolean
   shouldShowBody: boolean
   bodyHeight: number
-  bodyRef: React.RefCallback<HTMLDivElement> | React.RefObject<HTMLDivElement | null>
+  bodyRef: React.RefCallback<HTMLDivElement> | React.RefObject<Nullable<HTMLDivElement>>
   children?: React.ReactNode
 }
 

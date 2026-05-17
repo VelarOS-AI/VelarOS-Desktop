@@ -557,7 +557,7 @@ class MemoryCurationService {
   private findAutoMergeCandidate(
     input: MemoryUpsertInput,
     candidates: MemorySearchResult[]
-  ): MemoryMergeDecision | null {
+  ): Nullable<MemoryMergeDecision> {
     const scored = candidates
       .filter((candidate) => candidate.kind === input.kind)
       .map((candidate) => ({

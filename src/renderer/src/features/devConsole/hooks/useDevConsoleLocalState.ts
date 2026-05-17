@@ -16,39 +16,39 @@ import {
 
 export interface DevConsoleMutableRefs {
   recordedVerificationTraceIdsRef: MutableRefObject<Set<string>>
-  consumedRestartResumeRef: MutableRefObject<string | null>
-  handledSupervisorLoopDecisionRef: MutableRefObject<string | null>
+  consumedRestartResumeRef: MutableRefObject<Nullable<string>>
+  handledSupervisorLoopDecisionRef: MutableRefObject<Nullable<string>>
 }
 
 export interface DevConsoleLocalStateSnapshot {
   activeTab: DevConsoleTab
   draft: { input: string; files: File[] }
   targetCommand: string
-  iterationWorkspaceRoot: string | null
+  iterationWorkspaceRoot: Nullable<string>
   isSendingSelfCommand: boolean
   isPreparingClosedLoop: boolean
   isRestartingSelf: boolean
-  hostRestartRequest: SelfIterationHostRestartRequest | null
-  topBarControlsHost: HTMLElement | null
+  hostRestartRequest: Nullable<SelfIterationHostRestartRequest>
+  topBarControlsHost: Nullable<HTMLElement>
   isSupervisorLoopDispatching: boolean
   loopMaxRounds: number
   supervisorLoopTick: number
-  supervisorLoopPlan: SelfIterationSupervisorLoopPlan | null
-  closedLoopPreparationKey: ClosedLoopPreparationMessageKey | null
+  supervisorLoopPlan: Nullable<SelfIterationSupervisorLoopPlan>
+  closedLoopPreparationKey: Nullable<ClosedLoopPreparationMessageKey>
   backgroundConsoleOpen: boolean
   targetChatOpen: boolean
   targetChatFullscreen: boolean
   targetChatDraft: string
-  targetChatResult: SelfIterationTargetChatResult | null
+  targetChatResult: Nullable<SelfIterationTargetChatResult>
   targetChatTranscript: TargetChatTranscriptEntry[]
   isTargetChatSending: boolean
   targetOverlayStopPending: boolean
-  screenshot: SystemWindowScreenshotResult | null
+  screenshot: Nullable<SystemWindowScreenshotResult>
   domOutline: string
-  inspectorError: string | null
-  promotionMergeHandledForKey: string | null
-  worktreeGitHasPendingChanges: boolean | null
-  worktreeGitSummary: SystemWorkspaceGitSummary | null
+  inspectorError: Nullable<string>
+  promotionMergeHandledForKey: Nullable<string>
+  worktreeGitHasPendingChanges: Nullable<boolean>
+  worktreeGitSummary: Nullable<SystemWorkspaceGitSummary>
 }
 
 export function createDevConsoleInitialLocalState(
@@ -100,8 +100,8 @@ export function useDevConsoleLocalState(
   }, [sessionId, setState])
 
   const recordedVerificationTraceIdsRef = useRef<Set<string>>(new Set())
-  const consumedRestartResumeRef = useRef<string | null>(null)
-  const handledSupervisorLoopDecisionRef = useRef<string | null>(null)
+  const consumedRestartResumeRef = useRef<string>(null)
+  const handledSupervisorLoopDecisionRef = useRef<string>(null)
 
   const refs: DevConsoleMutableRefs = {
     recordedVerificationTraceIdsRef,

@@ -5,8 +5,8 @@ import type {
 } from '@shared/types'
 
 export function assertSelfIterationPromotionRestartInspectionOk(input: {
-  restartSnapshot: SelfIterationTargetRuntimeSnapshot | null
-  diagnosticAfterRestart: SelfIterationTargetDiagnostic | null
+  restartSnapshot: Nullable<SelfIterationTargetRuntimeSnapshot>
+  diagnosticAfterRestart: Nullable<SelfIterationTargetDiagnostic>
 }): void {
   const { restartSnapshot, diagnosticAfterRestart } = input
 

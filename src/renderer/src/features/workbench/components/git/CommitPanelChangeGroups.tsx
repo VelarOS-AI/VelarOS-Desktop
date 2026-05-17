@@ -34,9 +34,9 @@ export interface CommitPanelChangeGroupsProps {
   t: I18nContextValue['t']
   commitGroups: readonly CommitPanelLabeledGroup[]
   expandedGroups: ReadonlySet<CommitPanelGroupId>
-  selectedItem: WorkbenchGitChangeItem | null
+  selectedItem: Nullable<WorkbenchGitChangeItem>
   selectedCommitPaths: ReadonlySet<string>
-  pendingFileAction: string | null
+  pendingFileAction: Nullable<string>
   hasUnsavedOpenTabs: boolean
   toggleGroup: (groupId: CommitPanelGroupId) => void
   toggleGroupSelection: (items: WorkbenchGitChangeItem[]) => void
@@ -156,9 +156,9 @@ function renderCommitPanelFileRow({
 }: {
   styles: typeof styles
   item: WorkbenchGitChangeItem
-  selectedItem: WorkbenchGitChangeItem | null
+  selectedItem: Nullable<WorkbenchGitChangeItem>
   selectedCommitPaths: ReadonlySet<string>
-  pendingFileAction: string | null
+  pendingFileAction: Nullable<string>
   hasUnsavedOpenTabs: boolean
   t: I18nContextValue['t']
   toggleFileSelection: (item: WorkbenchGitChangeItem) => void

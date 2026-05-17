@@ -15,24 +15,24 @@ export interface BrowserSession {
   /** 当前页面是否展示在 UI 中。 */
   visible: boolean
   /** 最近同步到系统上下文的页面 URL。 */
-  url: string | null
+  url: Nullable<string>
   /** 控制台、加载错误、渲染进程异常等诊断记录。 */
   diagnostics: BrowserPageDiagnosticEntry[]
   /** B2: 最近一次导航历史 */
-  lastNavigation: {
+  lastNavigation: LooseOptional<{
     url: string
     type: 'load' | 'redirect' | 'back-forward' | 'unknown'
     errorCode?: number
     errorDescription?: string
     failedAt?: number
-  } | null
+  }>
   /** B3: 最近一次导航错误（HTTP 4xx/5xx 或 did-fail-load）*/
-  lastNavigationError: {
+  lastNavigationError: LooseOptional<{
     url: string
     errorCode: number
     errorDescription: string
     failedAt: number
-  } | null
+  }>
 }
 
 /** Electron 浏览器运行时回调。 */
@@ -40,7 +40,7 @@ export interface ElectronBrowserRuntimeOptions {
   onSessionSiteChange?: (
     sessionId: string,
     url: string,
-    navigationHistory?: BrowserNavigationHistoryRestore | null
+    navigationHistory?: LooseOptional<BrowserNavigationHistoryRestore>
   ) => void
   onSessionPageReady?: (sessionId: string, url: string) => void
   onSessionClosed?: (sessionId: string) => void

@@ -69,8 +69,8 @@ export function getFileExtension(fileName: string): string {
 }
 
 export function getFilePresentationKind(input: {
-  fileName?: string | null
-  mediaType?: string | null
+  fileName?: LooseOptional<string>
+  mediaType?: LooseOptional<string>
 }): FilePresentationKind {
   const mediaType = input.mediaType?.trim().toLowerCase() ?? ''
   const extension = getFileExtension(input.fileName ?? '')

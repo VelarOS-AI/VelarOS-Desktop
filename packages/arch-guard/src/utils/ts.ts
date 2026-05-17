@@ -35,7 +35,7 @@ function unwrapExpression(expression: ts.Expression): ts.Expression {
 }
 
 /** 取 PropertyName 的字面文本（Identifier / 字符串 / 数字字面量）。 */
-function getPropertyNameText(name: ts.PropertyName): string | null {
+function getPropertyNameText(name: ts.PropertyName): Nullable<string> {
   if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)) {
     return name.text
   }

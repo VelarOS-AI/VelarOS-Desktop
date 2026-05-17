@@ -34,30 +34,30 @@ export type WorkbenchFileTreeApi = TreeApi<WorkbenchFileTreeNodeData>
 
 interface WorkbenchFileTreeProps {
   entries: WorkbenchDirectoryEntry[]
-  selectedPath: string | null
+  selectedPath: Nullable<string>
   expandedPaths: Set<string>
   childrenByPath: Map<string, WorkbenchDirectoryEntry[]>
   gitDecorations: WorkbenchGitDecorationMap
   searchTerm?: string
   isMutatingTree: boolean
-  onTreeApiChange?: (api: WorkbenchFileTreeApi | null) => void
+  onTreeApiChange?: (api: Nullable<WorkbenchFileTreeApi>) => void
   onSetDirectoryOpen: (path: string, open: boolean) => void
-  onSelectEntryPath: (path: string | null) => void
+  onSelectEntryPath: (path: Nullable<string>) => void
   onSelectFile: (path: string) => void
   onContextMenuEntry: (entry: WorkbenchDirectoryEntry, event: MouseEvent) => void
   onCreateEntry: (
     type: WorkbenchDirectoryEntry['type'],
-    parentEntry: WorkbenchDirectoryEntry | null,
+    parentEntry: Nullable<WorkbenchDirectoryEntry>,
     name: string
-  ) => Promise<WorkbenchDirectoryEntry | null>
+  ) => Promise<Nullable<WorkbenchDirectoryEntry>>
   onRenameEntry: (
     entry: WorkbenchDirectoryEntry,
     name: string
-  ) => Promise<WorkbenchDirectoryEntry | null>
+  ) => Promise<Nullable<WorkbenchDirectoryEntry>>
   onDeleteEntries: (entries: WorkbenchDirectoryEntry[]) => Promise<void>
   onMoveEntries: (
     entries: WorkbenchDirectoryEntry[],
-    parentEntry: WorkbenchDirectoryEntry | null,
+    parentEntry: Nullable<WorkbenchDirectoryEntry>,
     index: number
   ) => Promise<void>
 }
@@ -116,10 +116,10 @@ function createOpenState(expandedPaths: Set<string>): Record<string, boolean> {
 }
 
 function useElementSize(): [
-  (node: HTMLDivElement | null) => void,
+  (node: Nullable<HTMLDivElement>) => void,
   { width: number; height: number },
 ] {
-  const [node, setNode] = useState<HTMLDivElement | null>(null)
+  const [node, setNode] = useState<Nullable<HTMLDivElement>>(null)
   const [size, setSize] = useState({ width: DEFAULT_TREE_WIDTH, height: 1 })
 
   useEffect(() => {
@@ -146,7 +146,7 @@ function useElementSize(): [
 
 function getDefaultCreateName(
   type: WorkbenchDirectoryEntry['type'],
-  parentEntry: WorkbenchDirectoryEntry | null,
+  parentEntry: Nullable<WorkbenchDirectoryEntry>,
   childrenByPath: Map<string, WorkbenchDirectoryEntry[]>
 ): string {
   const parentPath = parentEntry?.path ?? ROOT_PATH
@@ -311,8 +311,8 @@ export function WorkbenchFileTree({
   onDeleteEntries,
   onMoveEntries,
 }: WorkbenchFileTreeProps): ReactElement {
-  const treeRef = useRef<WorkbenchFileTreeApi | null>(null)
-  const selectionOriginRef = useRef<'tree' | null>(null)
+  const treeRef = useRef<WorkbenchFileTreeApi>(null)
+  const selectionOriginRef = useRef<'tree'>(null)
   const syncingOpenStateRef = useRef(false)
   const [setTreeShell, treeSize] = useElementSize()
   const treeData = useMemo(() => buildTreeNodes(entries, childrenByPath), [childrenByPath, entries])
@@ -328,9 +328,9 @@ export function WorkbenchFileTree({
   const onDeleteEntriesLatest = useLatest(onDeleteEntries)
   const onMoveEntriesLatest = useLatest(onMoveEntries)
 
-  const setTreeRef = useCallback((api: WorkbenchFileTreeApi | null | undefined): void => {
-    treeRef.current = api ?? null
-    onTreeApiChangeLatest.current?.(api ?? null)
+  const setTreeRef = useCallback((api: LooseOptional<WorkbenchFileTreeApi>): void => {
+    treeRef.current = (isPresent(api) ? api : null)
+    onTreeApiChangeLatest.current?.((isPresent(api) ? api : null))
   }, [])
 
   useEffect(() => {
@@ -394,7 +394,7 @@ export function WorkbenchFileTree({
 
   const handleTreeSelect = useMemoizedFn((nodes: Array<NodeApi<WorkbenchFileTreeNodeData>>): void => {
     selectionOriginRef.current = 'tree'
-    onSelectEntryPathLatest.current(nodes.at(-1)?.data.entry.path ?? null)
+    onSelectEntryPathLatest.current((<T,>(value: T) => (isPresent(value) ? value : null))(nodes.at(-1)?.data.entry.path))
   })
 
   const handleTreeToggle = useMemoizedFn((id: string): void => {
@@ -426,10 +426,10 @@ export function WorkbenchFileTree({
       parentNode,
       type,
     }: {
-      parentNode?: NodeApi<WorkbenchFileTreeNodeData> | null
+      parentNode?: LooseOptional<NodeApi<WorkbenchFileTreeNodeData>>
       type: 'internal' | 'leaf'
-    }): Promise<{ id: string } | null> => {
-      const parentEntry = parentNode?.data.entry ?? null
+    }): Promise<Nullable<{ id: string }>> => {
+      const parentEntry = (isPresent(parentNode?.data.entry) ? parentNode?.data.entry : null)
       const entryType = type === 'internal' ? 'directory' : 'file'
       const createdEntry = await onCreateEntryLatest.current(
         entryType,
@@ -466,12 +466,12 @@ export function WorkbenchFileTree({
       index,
     }: {
       dragNodes: Array<NodeApi<WorkbenchFileTreeNodeData>>
-      parentNode?: NodeApi<WorkbenchFileTreeNodeData> | null
+      parentNode?: LooseOptional<NodeApi<WorkbenchFileTreeNodeData>>
       index: number
     }): Promise<void> => {
       await onMoveEntriesLatest.current(
         dragNodes.map((dragNode) => dragNode.data.entry),
-        parentNode?.data.entry ?? null,
+        (isPresent(parentNode?.data.entry) ? parentNode?.data.entry : null),
         index
       )
     }
@@ -544,7 +544,7 @@ export function WorkbenchFileTree({
 }
 
 export function createWorkbenchTreeEntry(
-  tree: WorkbenchFileTreeApi | null,
+  tree: Nullable<WorkbenchFileTreeApi>,
   type: WorkbenchDirectoryEntry['type']
 ): void {
   if (type === 'directory') {
@@ -555,7 +555,7 @@ export function createWorkbenchTreeEntry(
   void tree?.create({ type: 'leaf' })
 }
 
-export function renameSelectedWorkbenchTreeEntry(tree: WorkbenchFileTreeApi | null): void {
+export function renameSelectedWorkbenchTreeEntry(tree: Nullable<WorkbenchFileTreeApi>): void {
   const node = tree?.mostRecentNode
   if (!node || node.data.entry.path === ROOT_PATH) {
     return
@@ -564,7 +564,7 @@ export function renameSelectedWorkbenchTreeEntry(tree: WorkbenchFileTreeApi | nu
   void tree?.edit(node)
 }
 
-export function deleteSelectedWorkbenchTreeEntries(tree: WorkbenchFileTreeApi | null): void {
+export function deleteSelectedWorkbenchTreeEntries(tree: Nullable<WorkbenchFileTreeApi>): void {
   if (!tree) {
     return
   }
@@ -578,7 +578,7 @@ export function deleteSelectedWorkbenchTreeEntries(tree: WorkbenchFileTreeApi | 
 }
 
 export function openAllWorkbenchTreeEntries(
-  tree: WorkbenchFileTreeApi | null,
+  tree: Nullable<WorkbenchFileTreeApi>,
   onSetDirectoryOpen: (path: string, open: boolean) => void
 ): void {
   if (!tree) {
@@ -592,7 +592,7 @@ export function openAllWorkbenchTreeEntries(
 }
 
 export function closeAllWorkbenchTreeEntries(
-  tree: WorkbenchFileTreeApi | null,
+  tree: Nullable<WorkbenchFileTreeApi>,
   expandedPaths: Set<string>,
   onSetDirectoryOpen: (path: string, open: boolean) => void
 ): void {

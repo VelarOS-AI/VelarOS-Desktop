@@ -31,7 +31,7 @@ export function createDevConsoleTargetStatusFormatters(
         case undefined:
           return '-'
         default:
-          return toStatusLabel(status)
+          return status ? toStatusLabel(status) : '-'
       }
     },
     formatTargetRuntimeStatus(status: string | undefined): string {
@@ -57,7 +57,7 @@ export function createDevConsoleTargetStatusFormatters(
         case undefined:
           return '-'
         default:
-          return toStatusLabel(status)
+          return status ? toStatusLabel(status) : '-'
       }
     },
     formatTargetWatchdogStatus(status: string | undefined): string {
@@ -73,7 +73,7 @@ export function createDevConsoleTargetStatusFormatters(
         case undefined:
           return '-'
         default:
-          return toStatusLabel(status)
+          return status ? toStatusLabel(status) : '-'
       }
     },
   }

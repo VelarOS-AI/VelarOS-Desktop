@@ -137,7 +137,7 @@ function nodePosition(sourceFile: ts.SourceFile, node: ts.Node): { line: number;
   return { line: position.line + 1, column: position.character + 1 }
 }
 
-function stringLiteralText(node: ts.Node | undefined): string | null {
+function stringLiteralText(node: LooseOptional<ts.Node>): LooseOptional<string> {
   if (!node) return null
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text
   return null
@@ -453,7 +453,7 @@ async function collectJsTsFiles(
   return { files: files.slice(0, maxFiles), truncated: files.length > maxFiles }
 }
 
-async function readSourceFile(ctx: LanguageToolContext, path: string): Promise<string | null> {
+async function readSourceFile(ctx: LanguageToolContext, path: string): Promise<Nullable<string>> {
   const kernel = await ctx.workspace.kernel()
   const result = await kernel.read({ path, maxBytes: MaxReadableSourceBytes })
   if (result.snapshot.isBinary || !result.content) return null
@@ -479,7 +479,7 @@ async function collectSymbolRecords(
 
   for (const file of selection.files) {
     const content = await readSourceFile(ctx, file)
-    if (content === null) continue
+    if (content == null) continue
     const rawSymbols = (await kernel.listSymbols(file)) as KernelSymbol[]
     for (const raw of rawSymbols) {
       if (!raw.name) continue
@@ -529,7 +529,7 @@ async function collectImportRecords(
 
   for (const file of selection.files) {
     const content = await readSourceFile(ctx, file)
-    if (content === null) continue
+    if (content == null) continue
     for (const record of extractImportsFromContent(file, content)) {
       if (input.kind && record.kind !== input.kind) continue
       if (input.includeExternal === false && !record.isRelative) continue
@@ -565,7 +565,7 @@ async function collectExportRecords(
 
   for (const file of selection.files) {
     const content = await readSourceFile(ctx, file)
-    if (content === null) continue
+    if (content == null) continue
     const syntaxExports = extractExportsFromContent(file, content)
     for (const record of syntaxExports) {
       if (input.includeReExports === false && record.reExport) continue
@@ -634,7 +634,7 @@ function resolveImportedPath(
   importerPath: string,
   specifier: string,
   fileSet: Set<string>
-): string | null {
+): Nullable<string> {
   for (const candidate of importTargetCandidates(importerPath, specifier)) {
     if (fileSet.has(candidate)) return candidate
   }
@@ -672,19 +672,19 @@ async function collectImporters(
     maxFiles: Math.min(5000, Math.max(limit * 50, 500)),
   })
   const fileSet = new Set(selection.files.map(normalizePath))
-  const importers: Array<JsTsImportRecord & { resolvedPath?: string | null }> = []
+  const importers: Array<JsTsImportRecord & { resolvedPath?: string }> = []
 
   for (const file of selection.files) {
     const content = await readSourceFile(ctx, file)
-    if (content === null) continue
+    if (content == null) continue
     for (const record of extractImportsFromContent(file, content)) {
       if (!input.includeReExports && record.kind === 'export-from') continue
       if (!importMatchesTarget(record, input, fileSet)) continue
       importers.push({
         ...record,
         resolvedPath: record.isRelative
-          ? resolveImportedPath(record.path, record.specifier, fileSet)
-          : null,
+          ? resolveImportedPath(record.path, record.specifier, fileSet) || undefined
+          : undefined,
       })
     }
   }
@@ -717,7 +717,7 @@ async function collectReferences(
 
   for (const file of selection.files) {
     const content = await readSourceFile(ctx, file)
-    if (content === null) continue
+    if (content == null) continue
 
     const sourceFile = parseJsTsSource(file, content)
     const visit = (node: ts.Node): void => {

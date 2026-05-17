@@ -22,8 +22,8 @@ export interface WorkbenchLanguagePluginRecommendation {
 }
 
 interface WorkbenchLanguagePluginRecommendationInput {
-  files: Array<{ path: string; language?: string | null }>
-  selectedPath?: string | null
+  files: Array<{ path: string; language?: string }>
+  selectedPath?: LooseOptional<string>
   limit?: number
 }
 
@@ -39,15 +39,15 @@ const DownloadableLanguagePlugins: WorkbenchLanguagePluginDescriptor[] =
 
 export function resolveDownloadableWorkbenchLanguagePlugin(
   token: string
-): WorkbenchLanguagePluginDescriptor | null {
+): Nullable<WorkbenchLanguagePluginDescriptor> {
   if (!token) {
     return null
   }
 
   return (
-    DownloadableLanguagePlugins.find(
+    (<T,>(value: T) => (isPresent(value) ? value : null))(DownloadableLanguagePlugins.find(
       (plugin) => plugin.id === resolvePluginWorkbenchLanguageService(token)?.id
-    ) ?? null
+    ))
   )
 }
 

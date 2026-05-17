@@ -16,8 +16,8 @@ export interface ChatStreamSessionUpdateResult {
 
 type TracePayload = Omit<ChatTraceEvent, 'id' | 'kind' | 'timestamp'>
 interface ChatMessageRunMarkerTurnMeta {
-  turnCount: number | null
-  turnKind: ChatMessageRunMarkerTurnKind | null
+  turnCount: Nullable<number>
+  turnKind: Nullable<ChatMessageRunMarkerTurnKind>
 }
 
 function clearPendingRuntimeState(): Pick<
@@ -76,9 +76,9 @@ export function createStoppedSession(
 export function clearConnectionRetryState(session: ChatSession): ChatSession {
   if (
     !session.runtime.isContextCompacting &&
-    session.runtime.connectionRetryAttempt === null &&
-    session.runtime.connectionRetryMaxAttempts === null &&
-    session.runtime.connectionRetryMessage === null
+    session.runtime.connectionRetryAttempt == null &&
+    session.runtime.connectionRetryMaxAttempts == null &&
+    session.runtime.connectionRetryMessage == null
   ) {
     return session
   }
@@ -136,7 +136,7 @@ export function getRunMarkerTurnMeta(
 export function setLastAssistantMessageRunMarker(
   session: ChatSession,
   status: ChatMessageRunMarkerStatus,
-  detail?: string | null,
+  detail?: LooseOptional<string>,
   turnMeta: ChatMessageRunMarkerTurnMeta = {
     turnCount: null,
     turnKind: null,
@@ -157,7 +157,7 @@ export function setLastAssistantMessageRunMarker(
       typeof turnMeta.turnCount === 'number' && Number.isFinite(turnMeta.turnCount)
         ? turnMeta.turnCount
         : null,
-    turnKind: turnMeta.turnKind ?? null,
+    turnKind: (isPresent(turnMeta.turnKind) ? turnMeta.turnKind : null),
     timestamp: Date.now(),
   }
   const existingIndex = session.messageRunMarkers.findIndex(

@@ -4,7 +4,7 @@ import React, {
   useContext,
 } from 'react'
 
-import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
+import { useRendererPreferences } from '@hooks/app/provider/appConfigContexts'
 
 import {
   type I18nContextValue,
@@ -12,7 +12,7 @@ import {
   translateMessage,
 } from './i18n.shared'
 
-const I18nContext = createContext<I18nContextValue | null>(null)
+const I18nContext = createContext<Nullable<I18nContextValue>>(null)
 
 function I18nProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { locale, setLocale, debugFeaturesEnabled, showTranslationKeys } = useRendererPreferences()

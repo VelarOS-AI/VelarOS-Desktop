@@ -1,4 +1,5 @@
 import type { SelfIterationEventRecord, SelfIterationTargetDiagnostic, SelfIterationTargetProcessState } from '@shared/types'
+import type { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { ChatTraceTone, TraceTurnActivitySummary } from '@utils/chat/chatTrace.utils'
 import type { BackgroundConsoleItem, BackgroundConsoleTone } from '@/features/devConsole/components/BackgroundConsoleOverlay'
 import type { ClosedLoopPreparationMessageKey } from '@/features/devConsole/models/devConsolePageState.types'
@@ -20,7 +21,7 @@ function toneForTraceActivity(tone: ChatTraceTone): BackgroundConsoleTone {
   }
 }
 
-type Translate = ReturnType<typeof import('@hooks/useStableMessaging').useStableGlobalMessageTranslate>['t']
+type Translate = ReturnType<typeof useStableGlobalMessageTranslate>['t']
 
 function toneForTargetStatus(status: SelfIterationTargetProcessState['status']): BackgroundConsoleTone {
   if (status === 'failed') {
@@ -92,11 +93,11 @@ function labelForEventKind(kind: SelfIterationEventRecord['kind'], translate: Tr
 
 export interface DevConsoleBackgroundConsoleDeps {
   translate: Translate
-  closedLoopPreparationKey: ClosedLoopPreparationMessageKey | null
-  activeSelfRunObjective: string | null
-  targetState: SelfIterationTargetProcessState | null
-  targetDiagnostic: SelfIterationTargetDiagnostic | null
-  latestTraceTurnSummary: TraceTurnActivitySummary | undefined
+  closedLoopPreparationKey: Nullable<ClosedLoopPreparationMessageKey>
+  activeSelfRunObjective: Nullable<string>
+  targetState: Nullable<SelfIterationTargetProcessState>
+  targetDiagnostic: Nullable<SelfIterationTargetDiagnostic>
+  latestTraceTurnSummary?: TraceTurnActivitySummary
   isStreaming: boolean
   selfIterationEvents: readonly SelfIterationEventRecord[]
   formatTargetProcessStatus: (status: string | undefined) => string
@@ -130,7 +131,7 @@ export function buildDevConsoleBackgroundConsoleItems(
       createdAt: latestTurn.timestamp,
       label: t('devConsole.backgroundConsoleExecution'),
       title: latestTurn.title,
-      summary: latestTurn.detail ?? null,
+      summary: (isPresent(latestTurn.detail) ? latestTurn.detail : null),
     })
   }
 
@@ -143,7 +144,7 @@ export function buildDevConsoleBackgroundConsoleItems(
       createdAt: deps.targetState.updatedAt ?? deps.targetState.startedAt ?? now,
       label: t('devConsole.backgroundConsoleTarget'),
       title: deps.formatTargetProcessStatus(deps.targetState.status),
-      summary: deps.targetState.command ?? null,
+      summary: (isPresent(deps.targetState.command) ? deps.targetState.command : null),
     })
   }
 

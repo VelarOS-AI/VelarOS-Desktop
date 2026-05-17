@@ -9,6 +9,8 @@ import type { SelfIterationPromotionIntent } from '@/features/devConsole/selfIte
 
 import styles from '@/styles/features/devConsole/DevConsolePage.module.css'
 
+const cx = StyleUtils.bindCx(styles)
+
 export interface PromotionIntentMergeCardProps {
   intent: SelfIterationPromotionIntent
   isRestartingSelf: boolean
@@ -24,15 +26,12 @@ export function PromotionIntentMergeCard({
 
   return (
     <section
-      className={StyleUtils.cx(styles.targetRuntimeStreamCard, styles.promotionIntentMergeCard)}
+      className={cx("targetRuntimeStreamCard", "promotionIntentMergeCard")}
       aria-label={t('devConsole.promotionIntentMergeTitle')}
     >
       <div className={styles.targetRuntimeInfo}>
         <span
-          className={StyleUtils.cx(
-            styles.targetRuntimeStatusIcon,
-            styles.targetRuntimeStatusIconActive
-          )}
+          className={cx("targetRuntimeStatusIcon", "targetRuntimeStatusIconActive")}
           aria-hidden="true"
         >
           <GitBranchIcon size={18} weight="fill" />

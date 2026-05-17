@@ -80,11 +80,11 @@ class ChatService {
     this.executionService.resolveConfirmationForSourceSession(payload)
   }
 
-  public handleAbort(winId: number | null, payload: ChatAbortRequest): void {
+  public handleAbort(winId: Nullable<number>, payload: ChatAbortRequest): void {
     if (!payload?.sessionId) return
     // Abort 是 session 级别的：同一会话只允许一个活跃执行。
     this.executionService.abortSourceSession(payload.sessionId)
-    if (winId !== null) {
+    if (winId != null) {
       this.log.info('stream abort requested', { winId, sessionId: payload.sessionId })
     }
   }
@@ -176,7 +176,7 @@ class ChatService {
 
   public async handleGetContextRetrievalIndexDiagnostics(
     payload: ChatContextRetrievalIndexDiagnosticsRequest
-  ): Promise<ChatContextRetrievalIndexDiagnostics | null> {
+  ): Promise<Nullable<ChatContextRetrievalIndexDiagnostics>> {
     return this.contextRetrievalService.getRetrievalIndexDiagnostics(payload.sessionId)
   }
 

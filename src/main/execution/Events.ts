@@ -22,13 +22,13 @@ interface ExecutionEventBusHandlers {
 
 interface WorkerExecutionStreamOptions {
   threadId: string
-  taskId?: string | null
-  nodeId?: string | null
+  taskId?: LooseOptional<string>
+  nodeId?: LooseOptional<string>
   title: string
-  roleId?: StreamWorkerThreadPayload['roleId'] | null
-  phase?: StreamWorkerThreadPayload['phase'] | null
-  workspaceTarget?: StreamWorkerThreadPayload['workspaceTarget'] | null
-  dag?: StreamWorkerThreadPayload['dag'] | null
+  roleId?: LooseOptional<StreamWorkerThreadPayload['roleId']>
+  phase?: LooseOptional<StreamWorkerThreadPayload['phase']>
+  workspaceTarget?: LooseOptional<StreamWorkerThreadPayload['workspaceTarget']>
+  dag?: LooseOptional<StreamWorkerThreadPayload['dag']>
 }
 
 /**
@@ -81,14 +81,14 @@ class ExecutionEventBus {
             kind: 'worker-thread',
             event: 'delta',
             threadId: options.threadId,
-            taskId: options.taskId ?? null,
-            nodeId: options.nodeId ?? null,
+            taskId: (isPresent(options.taskId) ? options.taskId : null),
+            nodeId: (isPresent(options.nodeId) ? options.nodeId : null),
             title: options.title,
-            roleId: options.roleId ?? null,
-            phase: options.phase ?? null,
+            roleId: (isPresent(options.roleId) ? options.roleId : null),
+            phase: (isPresent(options.phase) ? options.phase : null),
             status: 'running',
-            workspaceTarget: options.workspaceTarget ?? null,
-            dag: options.dag ?? null,
+            workspaceTarget: (isPresent(options.workspaceTarget) ? options.workspaceTarget : null),
+            dag: (isPresent(options.dag) ? options.dag : null),
             timestamp: Date.now(),
             text: event.text,
           })
@@ -100,14 +100,14 @@ class ExecutionEventBus {
             kind: 'worker-thread',
             event: 'status',
             threadId: options.threadId,
-            taskId: options.taskId ?? null,
-            nodeId: options.nodeId ?? null,
+            taskId: (isPresent(options.taskId) ? options.taskId : null),
+            nodeId: (isPresent(options.nodeId) ? options.nodeId : null),
             title: options.title,
-            roleId: options.roleId ?? null,
-            phase: options.phase ?? null,
+            roleId: (isPresent(options.roleId) ? options.roleId : null),
+            phase: (isPresent(options.phase) ? options.phase : null),
             status: 'running',
-            workspaceTarget: options.workspaceTarget ?? null,
-            dag: options.dag ?? null,
+            workspaceTarget: (isPresent(options.workspaceTarget) ? options.workspaceTarget : null),
+            dag: (isPresent(options.dag) ? options.dag : null),
             timestamp: Date.now(),
             summary: event.payload.message ?? `Reconnecting (${event.payload.attempt})`,
           })

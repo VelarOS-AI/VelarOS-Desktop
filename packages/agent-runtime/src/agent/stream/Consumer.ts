@@ -179,7 +179,7 @@ class StreamConsumer {
         toolCallId: part.toolCallId,
         toolName: part.toolName,
         args: input,
-        categoryId: this.executionPolicy.getToolCategoryId(part.toolName),
+        categoryId: this.executionPolicy.getToolCategoryId(part.toolName) || undefined,
       })
 
       args.executor.enqueue(

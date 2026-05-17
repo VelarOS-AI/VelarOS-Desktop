@@ -39,17 +39,17 @@ type DispatchSelfIterationPrompt = ReturnType<typeof createDispatchSelfIteration
 interface SelfIterationLedgerSlice {
   ensureRun: (objective: string) => Promise<SelfIterationRunRecord>
   refresh: () => Promise<void>
-  snapshot: { resumeBrief: string | null } | null
+  snapshot: Nullable<{ resumeBrief: LooseOptional<string> }>
 }
 
 interface SelfTargetSlice {
-  refresh: () => Promise<SelfIterationTargetDiagnostic | null>
-  stop: (force: boolean) => Promise<SelfIterationTargetProcessState | null>
+  refresh: () => Promise<Nullable<SelfIterationTargetDiagnostic>>
+  stop: (force: boolean) => Promise<Nullable<SelfIterationTargetProcessState>>
   start: (
-    command: string | undefined,
-    opts: { runId: string; objective: string; useWorktree: boolean }
-  ) => Promise<SelfIterationTargetProcessState | null>
-  target: SelfIterationTargetProcessState | null
+    command?: string,
+    opts?: { runId?: string; objective?: string; useWorktree?: boolean }
+  ) => Promise<Nullable<SelfIterationTargetProcessState>>
+  target: Nullable<SelfIterationTargetProcessState>
 }
 
 interface TargetInspectionSlice {
@@ -58,7 +58,7 @@ interface TargetInspectionSlice {
     includeDom: boolean
     includeScreenshot: boolean
     timeoutMs: number
-  }) => Promise<SelfIterationTargetRuntimeSnapshot | null>
+  }) => Promise<Nullable<SelfIterationTargetRuntimeSnapshot>>
 }
 
 interface WorkspaceLockSlice {
@@ -76,14 +76,14 @@ export interface CreateDevConsoleRunClosedLoopPassInput {
   draftFiles: File[]
   draftObjective: string
   targetCommand: string
-  lockedWorkspaceRoot: string | null
-  latestClosedLoopStage: ClosedLoopStageSnapshot | null
-  latestVerification: SelfIterationVerificationEvidence | null
+  lockedWorkspaceRoot: Nullable<string>
+  latestClosedLoopStage: Nullable<ClosedLoopStageSnapshot>
+  latestVerification: Nullable<SelfIterationVerificationEvidence>
   latestVerificationFailed: boolean
   selfIteration: SelfIterationLedgerSlice
   selfTarget: SelfTargetSlice
   targetInspection: TargetInspectionSlice
-  targetRuntimeSnapshot: SelfIterationTargetRuntimeSnapshot | null
+  targetRuntimeSnapshot: Nullable<SelfIterationTargetRuntimeSnapshot>
   workspaceLock: WorkspaceLockSlice
   dispatchSelfIterationPrompt: DispatchSelfIterationPrompt
   autoRepair: AutoRepairSlice
@@ -97,11 +97,11 @@ export function createDevConsoleRunClosedLoopPass(
   const buildClosedLoopModelPrompt = (
     objective: string,
     run: SelfIterationRunRecord,
-    diagnostic: SelfIterationTargetDiagnostic | null,
-    runtimeSnapshot: SelfIterationTargetRuntimeSnapshot | null,
+    diagnostic: Nullable<SelfIterationTargetDiagnostic>,
+    runtimeSnapshot: Nullable<SelfIterationTargetRuntimeSnapshot>,
     supervisorLoop?: RunClosedLoopPassOptions['supervisorLoop'],
-    resumeBrief: string | null = run.continuationBrief,
-    targetChatResult: SelfIterationTargetChatResult | null = null
+    resumeBrief: Nullable<string> = run.continuationBrief,
+    targetChatResult: Nullable<SelfIterationTargetChatResult> = null
   ): string =>
     buildDevConsoleClosedLoopPrompt({
       objective,
@@ -145,7 +145,7 @@ export function createDevConsoleRunClosedLoopPass(
           .join('\n\n') || null
       await recordDevConsoleClosedLoopStage(input.sessionId, run, 'prepare-ledger', {
         objective,
-        supervisorLoop: options.supervisorLoop ?? null,
+        supervisorLoop: options.supervisorLoop || null,
       })
       await rendererIpc.selfIteration.appendSelfIterationEvent({
           runId: run.id,
@@ -154,14 +154,14 @@ export function createDevConsoleRunClosedLoopPass(
           summary: objective,
           payload: {
             timeoutMs: DEV_CONSOLE_CLOSED_LOOP_TARGET_READY_TIMEOUT_MS,
-            supervisorLoop: options.supervisorLoop ?? null,
+            supervisorLoop: options.supervisorLoop || null,
           },
         })
         .catch(() => null)
 
       input.mergeDevConsole({ closedLoopPreparationKey: 'devConsole.closedLoopPreparingTarget' })
       await recordDevConsoleClosedLoopStage(input.sessionId, run, 'prepare-target', {
-        targetStatus: input.selfTarget.target?.status ?? null,
+        targetStatus: input.selfTarget.target?.status || null,
       })
       let diagnostic = await input.selfTarget.refresh()
       const targetStatus = diagnostic?.target.status ?? input.selfTarget.target?.status
@@ -185,7 +185,7 @@ export function createDevConsoleRunClosedLoopPass(
             summary: '只有主模型判断需要隔离验证时才会启动分身。',
             payload: {
               targetStatus,
-              watchdog: diagnostic?.watchdog ?? null,
+              watchdog: diagnostic?.watchdog || null,
             },
           })
           .catch(() => null)
@@ -255,7 +255,7 @@ export function createDevConsoleRunClosedLoopPass(
             summary: objective,
             payload: {
               targetDeferred: true,
-              supervisorLoop: options.supervisorLoop ?? null,
+              supervisorLoop: options.supervisorLoop || null,
             },
           })
           .catch(() => null)
@@ -280,7 +280,7 @@ export function createDevConsoleRunClosedLoopPass(
               : (diagnostic?.watchdog.headline ?? '分身看门狗请求重启。'),
             payload: {
               targetBelongsToDifferentRun,
-              watchdog: diagnostic?.watchdog ?? null,
+              watchdog: diagnostic?.watchdog || null,
               targetStatus,
               targetBranchName,
             },
@@ -301,7 +301,7 @@ export function createDevConsoleRunClosedLoopPass(
       }
 
       const preparedWorkspaceRoot =
-        preparedTarget?.workspace?.targetRoot ?? diagnostic?.target.workspace?.targetRoot ?? null
+        preparedTarget?.workspace?.targetRoot || diagnostic?.target.workspace?.targetRoot || null
       if (preparedWorkspaceRoot) {
         input.mergeDevConsole({ iterationWorkspaceRoot: preparedWorkspaceRoot })
         await input.workspaceLock.ensureActiveRoot(preparedWorkspaceRoot)
@@ -310,7 +310,7 @@ export function createDevConsoleRunClosedLoopPass(
       input.mergeDevConsole({ closedLoopPreparationKey: 'devConsole.closedLoopPreparingEvidence' })
       await recordDevConsoleClosedLoopStage(input.sessionId, run, 'inspect-target', {
         targetWorkspace: preparedWorkspaceRoot,
-        watchdog: diagnostic?.watchdog ?? null,
+        watchdog: diagnostic?.watchdog || null,
       })
       const runtimeSnapshot =
         (await input.targetInspection.waitForReady({
@@ -321,10 +321,10 @@ export function createDevConsoleRunClosedLoopPass(
         })) ?? input.targetRuntimeSnapshot
       await recordDevConsoleClosedLoopStage(input.sessionId, run, 'target-chat', {
         deferredToModel: true,
-        runtimeSnapshotError: runtimeSnapshot?.error ?? null,
-        pageUrl: runtimeSnapshot?.url ?? null,
+        runtimeSnapshotError: runtimeSnapshot?.error || null,
+        pageUrl: runtimeSnapshot?.url || null,
       })
-      const targetChatResult: SelfIterationTargetChatResult | null = null
+      const targetChatResult = null
 
       await rendererIpc.selfIteration.appendSelfIterationEvent({
           runId: run.id,
@@ -405,10 +405,10 @@ export function createDevConsoleRunClosedLoopPass(
           title: options.supervisorLoop ? '监督闭环轮次已请求' : '闭环任务已请求',
           summary: objective,
           payload: {
-            targetHealth: diagnostic?.health ?? null,
-            targetInspectionError: runtimeSnapshot?.error ?? null,
-            targetPageUrl: runtimeSnapshot?.url ?? null,
-            supervisorLoop: options.supervisorLoop ?? null,
+            targetHealth: diagnostic?.health || null,
+            targetInspectionError: runtimeSnapshot?.error || null,
+            targetPageUrl: runtimeSnapshot?.url || null,
+            supervisorLoop: options.supervisorLoop || null,
           },
         })
         .catch(() => null)
@@ -416,8 +416,8 @@ export function createDevConsoleRunClosedLoopPass(
         await input.autoRepair.arm(run, objective)
       }
       await recordDevConsoleClosedLoopStage(input.sessionId, run, 'dispatch-complete', {
-        targetHealth: diagnostic?.health ?? null,
-        targetInspectionError: runtimeSnapshot?.error ?? null,
+        targetHealth: diagnostic?.health || null,
+        targetInspectionError: runtimeSnapshot?.error || null,
       })
       input.mergeDevConsole({ closedLoopPreparationKey: null })
       return true

@@ -11,14 +11,17 @@ import type {
 } from '@shared/types'
 import { getBrowserSiteKey, normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 
-const log = Log.tag('session-workspace-persistence')
+const log =
+  typeof Log === 'undefined'
+    ? { warn: (): void => undefined }
+    : Log.tag('session-workspace-persistence')
 
 export const SESSION_WORKSPACE_STORAGE_KEY = 'velaros-desktop.chat.session-workspaces.v1'
 
 export interface PersistedSessionWorkspace {
   roots: string[]
-  activeRoot: string | null
-  browserSiteUrl: string | null
+  activeRoot: Nullable<string>
+  browserSiteUrl: Nullable<string>
   browserSiteUrls: string[]
   browserNavigationHistory: BrowserNavigationHistoryEntry[]
   browserNavigationHistoryIndex: number
@@ -105,7 +108,7 @@ function normalizeBrowserNavigationHistoryIndex(index: number | undefined, entri
 }
 
 function getLegacyBrowserNavigationHistoryUrls(
-  browserSiteUrl: string | null,
+  browserSiteUrl: Nullable<string>,
   browserSiteUrls: string[]
 ): string[] {
   const urls = [...browserSiteUrls].reverse()
@@ -191,7 +194,7 @@ function loadPersistedWorkspaceMap(): Record<string, PersistedSessionWorkspace> 
     const entries = Object.entries(parsed).map(([sessionId, workspace]) => {
       const browserSiteUrl =
         typeof workspace?.browserSiteUrl === 'string'
-          ? normalizeBrowserDisplayUrl(workspace.browserSiteUrl) ?? null
+          ? (<T,>(value: T) => (isPresent(value) ? value : null))(normalizeBrowserDisplayUrl(workspace.browserSiteUrl))
           : null
       const browserSiteUrls = normalizeBrowserSiteUrls([
         ...(typeof workspace?.browserSiteUrl === 'string' ? [workspace.browserSiteUrl] : []),
@@ -244,8 +247,8 @@ export function hasPersistedSessionWorkspace(sessionId: string): boolean {
   const workspace = loadPersistedSessionWorkspace(sessionId)
   return (
     workspace.roots.length > 0 ||
-    workspace.activeRoot !== null ||
-    workspace.browserSiteUrl !== null ||
+    workspace.activeRoot != null ||
+    workspace.browserSiteUrl != null ||
     workspace.browserSiteUrls.length > 0 ||
     workspace.browserNavigationHistory.length > 0
   )
@@ -265,7 +268,7 @@ export function clearPersistedSessionWorkspace(sessionId: string): void {
 export function toPersistedSessionWorkspace(
   overview: SystemOverview,
   previousWorkspace: PersistedSessionWorkspace = EmptyPersistedSessionWorkspace,
-  navigationHistory?: BrowserNavigationHistoryRestore | null
+  navigationHistory?: LooseOptional<BrowserNavigationHistoryRestore>
 ): PersistedSessionWorkspace {
   const roots = normalizeWorkspaceRoots(
     overview.workspaceRoots.filter((root) => root.source === 'user').map((root) => root.path)
@@ -292,7 +295,7 @@ export function toPersistedSessionWorkspace(
   return {
     roots,
     activeRoot,
-    browserSiteUrl: normalizeBrowserDisplayUrl(overview.browserSiteContext?.url) ?? null,
+    browserSiteUrl: (<T,>(value: T) => (isPresent(value) ? value : null))(normalizeBrowserDisplayUrl(overview.browserSiteContext?.url)),
     browserSiteUrls: mergeBrowserSiteUrls(previousWorkspace.browserSiteUrls, overview.browserSiteContext?.url),
     browserNavigationHistory: browserNavigationHistory.entries,
     browserNavigationHistoryIndex: browserNavigationHistory.index,
@@ -306,7 +309,7 @@ export function persistSessionWorkspace(sessionId: string, workspace: PersistedS
   const normalizedWorkspace = {
     roots: normalizeWorkspaceRoots(workspace.roots),
     activeRoot: workspace.activeRoot?.trim() || null,
-    browserSiteUrl: normalizeBrowserDisplayUrl(workspace.browserSiteUrl) ?? null,
+    browserSiteUrl: normalizeBrowserDisplayUrl(workspace.browserSiteUrl) || null,
     browserSiteUrls: normalizeBrowserSiteUrls(workspace.browserSiteUrls),
     browserNavigationHistory,
     browserNavigationHistoryIndex: normalizeBrowserNavigationHistoryIndex(
@@ -317,8 +320,8 @@ export function persistSessionWorkspace(sessionId: string, workspace: PersistedS
 
   if (
     !normalizedWorkspace.roots.length &&
-    normalizedWorkspace.activeRoot === null &&
-    normalizedWorkspace.browserSiteUrl === null &&
+    normalizedWorkspace.activeRoot == null &&
+    normalizedWorkspace.browserSiteUrl == null &&
     normalizedWorkspace.browserSiteUrls.length === 0 &&
     normalizedWorkspace.browserNavigationHistory.length === 0
   ) {

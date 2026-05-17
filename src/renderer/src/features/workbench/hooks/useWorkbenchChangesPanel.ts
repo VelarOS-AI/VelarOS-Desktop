@@ -35,23 +35,23 @@ export function useWorkbenchChangesPanel(
 
   const { t, locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
 
-  const [selectedChangePath, setSelectedChangePath] = useState<string | null>(null)
-  const [selectedCommitSha, setSelectedCommitSha] = useState<string | null>(null)
-  const [diffPreview, setDiffPreview] = useState<WorkbenchGitDiffPreview | null>(null)
+  const [selectedChangePath, setSelectedChangePath] = useState<Nullable<string>>(null)
+  const [selectedCommitSha, setSelectedCommitSha] = useState<Nullable<string>>(null)
+  const [diffPreview, setDiffPreview] = useState<Nullable<WorkbenchGitDiffPreview>>(null)
   const [isLoadingDiff, setIsLoadingDiff] = useState(false)
-  const [diffError, setDiffError] = useState<string | null>(null)
-  const [commitDiffPreview, setCommitDiffPreview] = useState<WorkbenchCommitDiffPreview | null>(
+  const [diffError, setDiffError] = useState<Nullable<string>>(null)
+  const [commitDiffPreview, setCommitDiffPreview] = useState<Nullable<WorkbenchCommitDiffPreview>>(
     null
   )
   const [isLoadingCommitDiff, setIsLoadingCommitDiff] = useState(false)
-  const [commitDiffError, setCommitDiffError] = useState<string | null>(null)
-  const [gitLog, setGitLog] = useState<SystemWorkspaceGitLogResult | null>(null)
+  const [commitDiffError, setCommitDiffError] = useState<Nullable<string>>(null)
+  const [gitLog, setGitLog] = useState<Nullable<SystemWorkspaceGitLogResult>>(null)
   const [isLoadingLog, setIsLoadingLog] = useState(false)
-  const [gitLogError, setGitLogError] = useState<string | null>(null)
+  const [gitLogError, setGitLogError] = useState<Nullable<string>>(null)
   const [logSearch, setLogSearch] = useState('')
-  const [selectedLogBranch, setSelectedLogBranch] = useState<string | null>(null)
+  const [selectedLogBranch, setSelectedLogBranch] = useState<Nullable<string>>(null)
 
-  const status = summary?.status ?? null
+  const status = (isPresent(summary?.status) ? summary?.status : null)
 
   const {
     pendingFileAction,
@@ -120,10 +120,9 @@ export function useWorkbenchChangesPanel(
 
   const selectedItem = useMemo(
     () =>
-      changeItems.find((item) => item.path === selectedChangePath) ??
+      (<T,>(value: T) => (isPresent(value) ? value : null))(changeItems.find((item) => item.path === selectedChangePath) ??
       changeItems.find((item) => item.path === selectedFilePath) ??
-      changeItems[0] ??
-      null,
+      changeItems[0]),
     [changeItems, selectedChangePath, selectedFilePath]
   )
 
@@ -143,7 +142,7 @@ export function useWorkbenchChangesPanel(
   )
 
   const selectedCommit = useMemo(
-    () => filteredCommits.find((commit) => commit.sha === selectedCommitSha) ?? null,
+    () => (<T,>(value: T) => (isPresent(value) ? value : null))(filteredCommits.find((commit) => commit.sha === selectedCommitSha)),
     [filteredCommits, selectedCommitSha]
   )
 
@@ -157,7 +156,7 @@ export function useWorkbenchChangesPanel(
       return
     }
 
-    setSelectedLogBranch(status?.branch ?? branches[0]?.name ?? null)
+    setSelectedLogBranch((<T,>(value: T) => (isPresent(value) ? value : null))(status?.branch ?? branches[0]?.name))
   }, [branchNamesKey, branches, selectedLogBranch, status?.branch])
 
   useEffect(() => {
@@ -222,7 +221,7 @@ export function useWorkbenchChangesPanel(
     }
 
     if (!selectedCommitSha || !filteredCommits.some((commit) => commit.sha === selectedCommitSha)) {
-      setSelectedCommitSha(filteredCommits[0]?.sha ?? null)
+      setSelectedCommitSha((isPresent(filteredCommits[0]?.sha) ? filteredCommits[0]?.sha : null))
     }
   }, [filteredCommits, selectedCommitSha])
 
@@ -236,17 +235,18 @@ export function useWorkbenchChangesPanel(
     }
 
     const generation = startWorkbenchFileDiff()
+    const item = selectedItem
 
     async function loadDiff(): Promise<void> {
       setIsLoadingDiff(true)
       setDiffError(null)
 
       try {
-        if (selectedItem.group === 'untracked') {
+        if (item.group === 'untracked') {
           const file = Result.unwrap(
             await rendererIpc.workbench.readWorkbenchFile({
               projectRoot,
-              path: selectedItem.path,
+              path: item.path,
               maxChars: 40_000,
             })
           )
@@ -256,7 +256,7 @@ export function useWorkbenchChangesPanel(
           }
 
           setDiffPreview({
-            path: selectedItem.path,
+            path: item.path,
             scope: 'untracked',
             diff: buildWorkbenchUntrackedPreviewDiff(file.content),
             truncated: file.truncated,
@@ -266,9 +266,9 @@ export function useWorkbenchChangesPanel(
 
         const result = Result.unwrap(
           await rendererIpc.workspace.getWorkspaceGitDiff(sessionId, {
-            path: selectedItem.path,
-            originalPath: selectedItem.originalPath,
-            staged: selectedItem.group === 'staged',
+            path: item.path,
+            originalPath: item.originalPath,
+            staged: item.group === 'staged',
             maxChars: 40_000,
           })
         )
@@ -278,7 +278,7 @@ export function useWorkbenchChangesPanel(
         }
 
         setDiffPreview({
-          path: selectedItem.path,
+          path: item.path,
           scope: result.scope,
           diff: result.diff,
           truncated: result.truncated,

@@ -18,7 +18,7 @@ class PlanScheduler {
   /** 判断当前 ready 节点批次是并行还是串行执行。 */
   public resolveNodeExecutionMode(
     nodes: PlanTaskNode[],
-    workspaceRoot: string | null
+    workspaceRoot: Nullable<string>
   ): TeamNodeExecutionMode {
     if (nodes.every((node) => node.kind === 'discover' || node.kind === 'prepare')) {
       // 纯读取/准备节点可以并行。
@@ -61,7 +61,7 @@ class PlanScheduler {
   }
 
   /** 解析节点写租约根。 */
-  public resolveNodeLeaseRoot(node: PlanTaskNode, fallbackRoot: string | null): string | null {
+  public resolveNodeLeaseRoot(node: PlanTaskNode, fallbackRoot: Nullable<string>): Nullable<string> {
     const target = node.workspaceTarget
     if (!target) {
       return fallbackRoot
@@ -85,7 +85,7 @@ class PlanScheduler {
   /** 判断多个 workspace mutate 节点是否可交给内核文件锁处理并行/排队。 */
   private canRunWorkspaceMutationsInParallel(
     nodes: PlanTaskNode[],
-    workspaceRoot: string | null
+    workspaceRoot: Nullable<string>
   ): boolean {
     if (
       nodes.length < 2 ||

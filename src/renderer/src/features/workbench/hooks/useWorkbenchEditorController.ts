@@ -19,7 +19,7 @@ const EXTERNAL_FILE_REFRESH_INTERVAL_MS = 2200
 const EXTERNAL_FILE_READ_MAX_CHARS = 300_000
 
 interface UseWorkbenchEditorControllerOptions {
-  activeProject: WorkbenchProject | null
+  activeProject: Nullable<WorkbenchProject>
   onSelectEntryPath: (path: string) => void
   onFileMetadataSaved: (file: WorkbenchReadFileResult) => void
   onFileSaved: () => void
@@ -34,8 +34,8 @@ export function useWorkbenchEditorController({
   onExternalFilesChanged,
 }: UseWorkbenchEditorControllerOptions) {
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
-  const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null)
-  const [selectedFile, setSelectedFile] = useState<WorkbenchReadFileResult | null>(null)
+  const [selectedFilePath, setSelectedFilePath] = useState<Nullable<string>>(null)
+  const [selectedFile, setSelectedFile] = useState<Nullable<WorkbenchReadFileResult>>(null)
   const [editorContent, setEditorContent] = useState('')
   const [openTabsByPath, setOpenTabsByPath] = useState<Map<string, WorkbenchOpenEditorTab>>(
     () => new Map()
@@ -275,7 +275,7 @@ export function useWorkbenchEditorController({
   })
 
   const moveOpenEntryPath = useMemoizedFn(
-    (previousPath: string, nextPath: string, modifiedAt?: number | null): void => {
+    (previousPath: string, nextPath: string, modifiedAt?: LooseOptional<number>): void => {
       if (!previousPath || previousPath === nextPath) {
         return
       }
@@ -338,7 +338,7 @@ export function useWorkbenchEditorController({
       return
     }
 
-    const nextSelectedTab = remainingTabs[0] ?? null
+    const nextSelectedTab = (isPresent(remainingTabs[0]) ? remainingTabs[0] : null)
     if (!nextSelectedTab) {
       setSelectedFilePath(null)
       setSelectedFile(null)
@@ -376,7 +376,7 @@ export function useWorkbenchEditorController({
       return
     }
 
-    const nextSelectedTab = remainingTabs[Math.max(0, closingIndex - 1)] ?? remainingTabs[0] ?? null
+    const nextSelectedTab = (<T,>(value: T) => (isPresent(value) ? value : null))(remainingTabs[Math.max(0, closingIndex - 1)] ?? remainingTabs[0])
     if (!nextSelectedTab) {
       setSelectedFilePath(null)
       setSelectedFile(null)
@@ -414,7 +414,7 @@ export function useWorkbenchEditorController({
       return
     }
 
-    const nextSelectedTab = dirtyTabs[0] ?? null
+    const nextSelectedTab = (isPresent(dirtyTabs[0]) ? dirtyTabs[0] : null)
     if (!nextSelectedTab) {
       setSelectedFilePath(null)
       setSelectedFile(null)

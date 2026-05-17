@@ -24,7 +24,7 @@ export interface TooltipContentProps
   arrowWidth?: number
   arrowHeight?: number
   hideArrow?: boolean
-  portalContainer?: HTMLElement | null
+  portalContainer?: LooseOptional<HTMLElement>
 }
 
 export const TooltipContent = forwardRef<
@@ -70,7 +70,7 @@ export const TooltipContent = forwardRef<
 
 TooltipContent.displayName = TooltipPrimitive.Content.displayName
 
-function assignRef<T>(ref: Ref<T> | undefined, value: T | null): void {
+function assignRef<T>(ref: LooseOptional<Ref<T>>, value: Nullable<T>): void {
   if (!ref) {
     return
   }
@@ -80,10 +80,10 @@ function assignRef<T>(ref: Ref<T> | undefined, value: T | null): void {
     return
   }
 
-  ;(ref as { current: T | null }).current = value
+  ;(ref as { current: Nullable<T> }).current = value
 }
 
-function composeRefs<T>(...refs: Array<Ref<T> | undefined>): (node: T | null) => void {
+function composeRefs<T>(...refs: Array<LooseOptional<Ref<T>>>): (node: Nullable<T>) => void {
   return (node) => {
     refs.forEach((ref) => assignRef(ref, node))
   }
@@ -122,8 +122,8 @@ export function BubbleTooltip({
   arrowWidth = 10,
   arrowHeight = 6,
 }: BubbleTooltipProps): ReactElement {
-  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null)
-  const handleTriggerRef = useCallback((node: HTMLElement | null): void => {
+  const [portalContainer, setPortalContainer] = useState<Nullable<HTMLElement>>(null)
+  const handleTriggerRef = useCallback((node: Nullable<HTMLElement>): void => {
     if (!node) {
       return
     }

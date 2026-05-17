@@ -10,11 +10,11 @@ import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
 export interface ComposerToolbarLeadingProps {
   disabled: boolean
-  fileInputRef: RefObject<HTMLInputElement | null>
+  fileInputRef: RefObject<Nullable<HTMLInputElement>>
   onHiddenFileInputChange: (event: ChangeEvent<HTMLInputElement>) => void
   showHiddenFileInput: boolean
   canShowComposerMenu: boolean
-  addMenuProps: ComposerAddMenuProps | null
+  addMenuProps: Nullable<ComposerAddMenuProps>
   attachFileLabel: string
   onFallbackAttachClick: () => void
   leftActions?: ReactNode

@@ -22,12 +22,12 @@ type OpenProjectHandler = (
 export function useWorkbenchProjectController() {
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [projects, setProjects] = useState<WorkbenchProject[]>(() => readWorkbenchProjects())
-  const [activeProjectId, setActiveProjectId] = useState<string | null>(null)
+  const [activeProjectId, setActiveProjectId] = useState<Nullable<string>>(null)
   const [isPicking, setIsPicking] = useState(false)
   const projectsRef = useLatest(projects)
 
   const sortedProjects = useMemo(() => sortProjects(projects), [projects])
-  const activeProject = projects.find((project) => project.id === activeProjectId) ?? null
+  const activeProject = (<T,>(value: T) => (isPresent(value) ? value : null))(projects.find((project) => project.id === activeProjectId))
 
   function persistProjects(nextProjects: WorkbenchProject[]): void {
     setProjects(nextProjects)

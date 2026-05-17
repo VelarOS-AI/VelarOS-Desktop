@@ -31,7 +31,7 @@ export interface SubAgentRuntimeOverride {
   modelRequestOptions?: ModelRequestOptions
   apiKey: string
   baseURL: string
-  adapter?: AgentProviderAdapterConfig | null
+  adapter?: LooseOptional<AgentProviderAdapterConfig>
 }
 
 export interface TeamModelRouteResult {
@@ -45,7 +45,7 @@ interface ProviderHealthState {
   /** provider 冷却结束时间。 */
   cooldownUntil: number
   /** 最近失败原因。 */
-  lastError: string | null
+  lastError: Nullable<string>
 }
 
 interface EvaluatedRouteCandidate {
@@ -148,7 +148,7 @@ class TeamRouter {
         modelRequestOptions: selected.modelRequestOptions,
         apiKey: selected.runtimeConfig.apiKey,
         baseURL: selected.runtimeConfig.baseURL,
-        adapter: selected.runtimeConfig.adapter ?? null,
+        adapter: (isPresent(selected.runtimeConfig.adapter) ? selected.runtimeConfig.adapter : null),
       },
       trace: {
         category,
@@ -193,7 +193,7 @@ class TeamRouter {
         model,
         apiKey: runtimeConfig.apiKey,
         baseURL: runtimeConfig.baseURL,
-        adapter: runtimeConfig.adapter ?? null,
+        adapter: (isPresent(runtimeConfig.adapter) ? runtimeConfig.adapter : null),
       },
       trace: {
         category,
@@ -231,7 +231,7 @@ class TeamRouter {
   public createRelaxedOpenRouterRoute(
     route: TeamModelRouteResult,
     reason: string
-  ): TeamModelRouteResult | null {
+  ): Nullable<TeamModelRouteResult> {
     const allowedModels = route.runtimeOverride.modelRequestOptions?.openRouter?.allowedModels ?? []
     if (
       !isOpenRouterCompatibleProvider(route.runtimeOverride.provider) ||

@@ -37,7 +37,7 @@ interface UseChatSessionActionsReturn {
   setSessionTeamStrategy: (teamStrategy: ChatSessionTeamStrategy) => void
   setSessionModel: (model: string, defaultModel: string) => void
   renameSession: (sessionId: string, title: string) => void
-  deletingSessionId: string | null
+  deletingSessionId: Nullable<string>
   deleteSession: (sessionId: string) => Promise<void>
 }
 
@@ -49,7 +49,7 @@ export function useChatSessionActions({
   flushSessionCache,
   bumpConversationVersion,
 }: UseChatSessionActionsOptions): UseChatSessionActionsReturn {
-  const [deletingSessionId, setDeletingSessionId] = useState<string | null>(null)
+  const [deletingSessionId, setDeletingSessionId] = useState<Nullable<string>>(null)
 
   const startNewSession = useCallback(
     (kind: ChatSessionKind): void => {

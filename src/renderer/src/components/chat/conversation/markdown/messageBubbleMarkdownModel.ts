@@ -16,7 +16,7 @@ interface StreamingMarkdownChunkSlice {
   text: string
 }
 
-function readMarkdownFenceMarker(line: string): { marker: '`' | '~'; length: number } | null {
+function readMarkdownFenceMarker(line: string): Nullable<{ marker: '`' | '~'; length: number }> {
   const match = line.match(/^ {0,3}(`{3,}|~{3,})/)
 
   if (!match) {
@@ -31,7 +31,7 @@ function readMarkdownFenceMarker(line: string): { marker: '`' | '~'; length: num
 }
 
 export function hasOpenMarkdownFence(text: string): boolean {
-  let fenceMarker: '`' | '~' | null = null
+  let fenceMarker: Nullable<'`' | '~'> = null
   let fenceLength = 0
 
   splitMarkdownLines(text).forEach((line) => {
@@ -84,9 +84,9 @@ export function splitStreamingMarkdownChunks(text: string): StreamingMarkdownChu
   const lines = splitMarkdownLines(text)
   let chunkStart = 0
   let offset = 0
-  let fenceMarker: '`' | '~' | null = null
+  let fenceMarker: Nullable<'`' | '~'> = null
   let fenceLength = 0
-  let tableStartOffset: number | null = null
+  let tableStartOffset: Nullable<number> = null
   let tableLineCount = 0
 
   const pushChunk = (endOffset: number): void => {
@@ -103,7 +103,7 @@ export function splitStreamingMarkdownChunks(text: string): StreamingMarkdownChu
   }
 
   const closeTableBeforeLine = (lineStartOffset: number): void => {
-    if (tableStartOffset === null) {
+    if (tableStartOffset == null) {
       return
     }
 
@@ -135,7 +135,7 @@ export function splitStreamingMarkdownChunks(text: string): StreamingMarkdownChu
     }
 
     if (!fenceMarker) {
-      if (tableStartOffset === null) {
+      if (tableStartOffset == null) {
         const tableStartLineIndex = findTableStartLineIndex(lines, index)
         if (tableStartLineIndex >= 0) {
           tableStartOffset =

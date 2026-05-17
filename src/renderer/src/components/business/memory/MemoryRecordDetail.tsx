@@ -9,6 +9,8 @@ import type { MemoryRecordListPillTone } from './MemoryRecordList'
 
 import styles from '@/styles/components/business/memory/MemoryRecordDetail.module.css'
 
+const cx = StyleUtils.bindCx(styles)
+
 export interface MemoryRecordDetailBadge {
   id: string
   label: ReactNode
@@ -47,7 +49,7 @@ export interface MemoryRecordDetailValue {
 }
 
 export interface MemoryRecordDetailProps {
-  value: MemoryRecordDetailValue | null
+  value: Nullable<MemoryRecordDetailValue>
   emptyLabel: ReactNode
   className?: string
   surface?: 'card' | 'plain'
@@ -86,11 +88,7 @@ function MemoryRecordDetailImpl({
       return (
         <div
           data-business-memory-record-detail
-          className={StyleUtils.cx(
-            styles.rootPlain,
-            embeddedInDialog && styles.rootPlainEmbedded,
-            className
-          )}
+          className={StyleUtils.cn(cx("rootPlain", embeddedInDialog && "rootPlainEmbedded"), className)}
         >
           {empty}
         </div>
@@ -100,7 +98,7 @@ function MemoryRecordDetailImpl({
     return (
       <SettingsCard
         data-business-memory-record-detail
-        className={StyleUtils.cx(styles.root, className)}
+        className={StyleUtils.cn(cx("root"), className)}
       >
         {empty}
       </SettingsCard>
@@ -115,17 +113,13 @@ function MemoryRecordDetailImpl({
   const body = (
     <div className={styles.frame}>
       <div
-        className={StyleUtils.cx(
-          styles.frameHeader,
-          surface === 'plain' && styles.frameHeaderPlain,
-          hideTitle && surface === 'plain' && styles.frameHeaderPlainTitleless
-        )}
+        className={cx("frameHeader", surface === 'plain' && "frameHeaderPlain", hideTitle && surface === 'plain' && "frameHeaderPlainTitleless")}
       >
         <div className={styles.header}>
           <div className={styles.heading}>
             {!hideTitle && <p className={styles.title}>{value.title}</p>}
             {!!badges && !badges.isEmpty && (
-              <div className={StyleUtils.cx(styles.badges, hideTitle && styles.badgesTitleless)}>
+              <div className={cx("badges", hideTitle && "badgesTitleless")}>
                 {badges.map((badge) => (
                   <Badge key={badge.id} variant={badge.variant ?? 'outline'}>
                     {badge.label}
@@ -159,11 +153,7 @@ function MemoryRecordDetailImpl({
       </div>
 
       <ScrollArea
-        className={StyleUtils.cx(
-          styles.frameBody,
-          surface === 'plain' && styles.frameBodyPlain,
-          embeddedInDialog && surface === 'plain' && styles.frameBodyPlainEmbedded
-        )}
+        className={cx("frameBody", surface === 'plain' && "frameBodyPlain", embeddedInDialog && surface === 'plain' && "frameBodyPlainEmbedded")}
       >
         {value.sections.map((section) => (
           <div key={section.id} className={styles.section}>
@@ -194,11 +184,7 @@ function MemoryRecordDetailImpl({
     return (
       <div
         data-business-memory-record-detail
-        className={StyleUtils.cx(
-          styles.rootPlain,
-          embeddedInDialog && styles.rootPlainEmbedded,
-          className
-        )}
+        className={StyleUtils.cn(cx("rootPlain", embeddedInDialog && "rootPlainEmbedded"), className)}
       >
         {body}
       </div>
@@ -208,7 +194,7 @@ function MemoryRecordDetailImpl({
   return (
     <SettingsCard
       data-business-memory-record-detail
-      className={StyleUtils.cx(styles.root, className)}
+      className={StyleUtils.cn(cx("root"), className)}
     >
       {body}
     </SettingsCard>

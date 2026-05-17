@@ -107,8 +107,8 @@ class KnowledgeIngestion {
 
     for (const file of scannedFiles) {
       // 通过 path 对齐文件系统、知识文档和文件快照。
-      const existing = existingByPath.get(file.path) ?? null
-      const snapshot = snapshotsByPath.get(file.path) ?? null
+      const existing = (<T,>(value: T) => (isPresent(value) ? value : null))(existingByPath.get(file.path))
+      const snapshot = (<T,>(value: T) => (isPresent(value) ? value : null))(snapshotsByPath.get(file.path))
 
       try {
         const outcome = await this.syncDocumentFile(file, existing, snapshot, currentRuntime)
@@ -200,8 +200,8 @@ class KnowledgeIngestion {
     let skipped = 0
 
     for (const candidate of candidateDocuments) {
-      const existing = existingByPath.get(candidate.document.path) ?? null
-      const snapshot = snapshotsByPath.get(candidate.document.path) ?? null
+      const existing = (<T,>(value: T) => (isPresent(value) ? value : null))(existingByPath.get(candidate.document.path))
+      const snapshot = (<T,>(value: T) => (isPresent(value) ? value : null))(snapshotsByPath.get(candidate.document.path))
 
       try {
         const synced = await this.syncPreparedDocument(
@@ -254,10 +254,10 @@ class KnowledgeIngestion {
   /** 同步单个普通文档文件。 */
   private async syncDocumentFile(
     file: Parameters<KnowledgeWorkspace['prepareDocument']>[0],
-    existing: KnowledgeRecord | null,
-    snapshot: KnowledgeFileIndexRecord | null,
+    existing: Nullable<KnowledgeRecord>,
+    snapshot: Nullable<KnowledgeFileIndexRecord>,
     runtime: KnowledgeIndexRuntime
-  ): Promise<KnowledgeSyncOutcome | null> {
+  ): Promise<Nullable<KnowledgeSyncOutcome>> {
     if (existing && snapshot && this.matchesSnapshot(file, snapshot, existing.sourceKind)) {
       if (this.needsReindex(existing, snapshot, runtime)) {
         // 文件没变但索引 runtime 变了，直接重建索引，不需要重新读取文件内容。
@@ -283,8 +283,8 @@ class KnowledgeIngestion {
   /** 同步已经准备好的文档或代码候选。 */
   private async syncPreparedDocument(
     prepared: KnowledgeWorkspacePreparedDocument | KnowledgeWorkspaceCodeCandidate,
-    existing: KnowledgeRecord | null,
-    snapshot: KnowledgeFileIndexRecord | null,
+    existing: Nullable<KnowledgeRecord>,
+    snapshot: Nullable<KnowledgeFileIndexRecord>,
     runtime: KnowledgeIndexRuntime
   ): Promise<{ knowledgeId: string; outcome: KnowledgeSyncOutcome }> {
     const normalizedContentHash = prepared.contentHash
@@ -374,7 +374,7 @@ class KnowledgeIngestion {
   /** 判断现有知识文档是否需要重新生成 chunk/embedding。 */
   private needsReindex(
     existing: KnowledgeRecord,
-    snapshot: KnowledgeFileIndexRecord | null,
+    snapshot: Nullable<KnowledgeFileIndexRecord>,
     runtime: KnowledgeIndexRuntime
   ): boolean {
     return (
@@ -393,7 +393,7 @@ class KnowledgeIngestion {
     file: KnowledgeWorkspacePreparedDocument['file'],
     contentHash: string,
     runtime: KnowledgeIndexRuntime,
-    snapshot: KnowledgeFileIndexRecord | null
+    snapshot: Nullable<KnowledgeFileIndexRecord>
   ): void {
     const now = Date.now()
     this.repository.upsertFileIndex({

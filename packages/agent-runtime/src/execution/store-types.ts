@@ -15,7 +15,7 @@ interface ExecutionTaskLedgerStore {
   require(executionId: string): ExecutionRecord
   updateTask(
     executionId: string,
-    taskId: string | null,
+    taskId: Nullable<string>,
     updater: (task: ExecutionTaskRecord) => ExecutionTaskRecord
   ): ExecutionRecord
   appendEvent(executionId: string, input: AppendExecutionEventInput): ExecutionEventRecord
@@ -23,7 +23,7 @@ interface ExecutionTaskLedgerStore {
 }
 
 interface ExecutionAgentEventLedgerStore {
-  get(executionId: string): ExecutionRecord | null
+  get(executionId: string): Nullable<ExecutionRecord>
   appendEvent(executionId: string, input: AppendExecutionEventInput): ExecutionEventRecord
 }
 

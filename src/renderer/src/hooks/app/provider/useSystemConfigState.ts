@@ -15,7 +15,7 @@ interface UseSystemConfigStateReturn {
 
 type SystemConfigApi = Pick<typeof rendererIpc.settings, 'getSystemConfig' | 'setSystemConfig'>
 
-function getSystemConfigApi(): SystemConfigApi | null {
+function getSystemConfigApi(): Nullable<SystemConfigApi> {
   if (!rendererIpcAvailable) {
     return null
   }
@@ -40,7 +40,7 @@ export function useSystemConfigState(): UseSystemConfigStateReturn {
     start: startPersist,
   } = useMonotonicAsyncRequest()
 
-  const systemConfigApiRef = useRef<SystemConfigApi | null>(null)
+  const systemConfigApiRef = useRef<SystemConfigApi>(null)
 
   useEffect(() => {
     runtimeConfigRef.current = runtimeConfig
@@ -48,7 +48,7 @@ export function useSystemConfigState(): UseSystemConfigStateReturn {
 
   useEffect(() => {
     const systemConfigApi = getSystemConfigApi()
-    systemConfigApiRef.current = systemConfigApi
+    systemConfigApiRef.current = systemConfigApi || null
 
     if (!systemConfigApi) {
       return

@@ -81,7 +81,7 @@ function isCodingReviewCandidate(memory: MemoryRecord): boolean {
   )
 }
 
-function memoryTemplateCategoryKey(value: unknown): MessageKey | null {
+function memoryTemplateCategoryKey(value: unknown): Nullable<MessageKey> {
   if (!isMemoryTemplateCategory(value)) {
     return null
   }
@@ -98,7 +98,7 @@ function memoryTemplateCategoryKey(value: unknown): MessageKey | null {
   }
 }
 
-function memoryTemplateSubtypeKey(value: unknown): MessageKey | null {
+function memoryTemplateSubtypeKey(value: unknown): Nullable<MessageKey> {
   if (!isMemoryTemplateSubtype(value)) {
     return null
   }
@@ -127,7 +127,7 @@ function memoryTemplateSubtypeKey(value: unknown): MessageKey | null {
   }
 }
 
-function memoryTemplateSensitivityKey(value: unknown): MessageKey | null {
+function memoryTemplateSensitivityKey(value: unknown): Nullable<MessageKey> {
   if (!isMemoryTemplateSensitivity(value)) {
     return null
   }
@@ -146,20 +146,20 @@ function memoryTemplateSensitivityKey(value: unknown): MessageKey | null {
   }
 }
 
-function readMemoryMetaNumber(value: unknown): number | null {
+function readMemoryMetaNumber(value: unknown): Nullable<number> {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
-function formatMemoryConfidence(value: unknown): string | null {
+function formatMemoryConfidence(value: unknown): Nullable<string> {
   const confidence = readMemoryMetaNumber(value)
-  if (confidence === null) {
+  if (confidence == null) {
     return null
   }
 
   return `${Math.round(Math.max(0, Math.min(1, confidence)) * 100)}%`
 }
 
-function readMemoryMetaTimestamp(value: unknown): number | null {
+function readMemoryMetaTimestamp(value: unknown): Nullable<number> {
   if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
     return value
   }
@@ -172,9 +172,9 @@ function readMemoryMetaTimestamp(value: unknown): number | null {
   return null
 }
 
-function formatMemoryMetaTimestamp(value: unknown): string | null {
+function formatMemoryMetaTimestamp(value: unknown): Nullable<string> {
   const timestamp = readMemoryMetaTimestamp(value)
-  if (timestamp === null) {
+  if (timestamp == null) {
     return null
   }
 
@@ -224,7 +224,7 @@ interface CreateMemoryOverviewPanelOptions {
 
 interface CreateMemoryRecordListViewOptions {
   memories: MemoryListItem[]
-  selectedId: string | null
+  selectedId: Nullable<string>
   loading: boolean
   emptyLabel: string
   locale: string
@@ -239,7 +239,7 @@ export interface MemoryRecordListView {
 }
 
 interface CreateMemoryRecordDetailPropsOptions {
-  memory: MemoryListItem | null
+  memory: Nullable<MemoryListItem>
   submitting: boolean
   t: Translate
   onEdit: (memory: MemoryRecord) => void
@@ -538,7 +538,7 @@ export function createMemoryRecordDetailProps({
           : []),
       ]
     : []
-  const value: MemoryRecordDetailValue | null = memory
+  const value: Nullable<MemoryRecordDetailValue> = memory
     ? {
         title: memory.title,
         badges,

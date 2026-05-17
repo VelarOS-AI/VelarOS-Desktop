@@ -14,10 +14,10 @@ export interface UseChatInputFileAttachmentsParams {
 }
 
 export interface UseChatInputFileAttachmentsResult {
-  fileInputRef: RefObject<HTMLInputElement | null>
+  fileInputRef: RefObject<Nullable<HTMLInputElement>>
   canAcceptFiles: boolean
   appendFiles: (nextFiles: Iterable<File>) => void
-  handleFileSelect: (fileList: FileList | null) => void
+  handleFileSelect: (fileList: Nullable<FileList>) => void
   handleRemoveFile: (index: number) => void
   handleSelectFiles: () => void
 }
@@ -54,7 +54,7 @@ export function useChatInputFileAttachments({
     onFilesChange(mergedFiles)
   }
 
-  function handleFileSelect(fileList: FileList | null): void {
+  function handleFileSelect(fileList: Nullable<FileList>): void {
     if (!fileList || !onFilesChange) return
     appendFiles(Array.from(fileList))
   }

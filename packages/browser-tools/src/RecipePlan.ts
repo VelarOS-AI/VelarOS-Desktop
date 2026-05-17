@@ -25,17 +25,17 @@ interface BrowserRecipeRunStepResult {
   /** 当前步骤状态。 */
   status: BrowserRecipeRunStepStatus
   /** 实际要执行的浏览器动作。 */
-  action: 'click' | 'fill' | null
+  action: Nullable<'click' | 'fill'>
   /** 给模型/用户看的状态说明。 */
   message: string
   /** fill_field 对应的 input.name。 */
   inputName?: string
   /** target CSS，便于调试未命中。 */
-  targetCss?: string | null
+  targetCss?: LooseOptional<string>
   /** target role，便于调试未命中。 */
-  targetRole?: string | null
+  targetRole?: LooseOptional<string>
   /** target text，便于调试未命中。 */
-  targetText?: string | null
+  targetText?: LooseOptional<string>
   /** runtime 返回的原始执行结果。 */
   result?: unknown
   /** 执行错误信息。 */
@@ -49,7 +49,7 @@ interface BrowserRecipeStepPlan {
   /** 预执行状态。 */
   status: Extract<BrowserRecipeRunStepStatus, 'ready' | 'skipped' | 'missing_input'>
   /** 可直接交给 browser.performTargetAction 的动作。 */
-  action: BrowserTargetActionOptions | null
+  action: Nullable<BrowserTargetActionOptions>
   /** 计划说明。 */
   message: string
   /** 该步骤使用的 input.name。 */
@@ -62,7 +62,7 @@ function buildRecipeStepPlan(
   inputs: Record<string, string>
 ): BrowserRecipeStepPlan {
   // condition 支持 {{inputName}} 占位；解析后为空则跳过该步骤。
-  if (step.condition !== undefined && step.condition !== null) {
+  if (step.condition !== undefined && step.condition != null) {
     const resolved = step.condition.replace(/\{\{(\w+)\}\}/g, (_m, key) => inputs[key] ?? '')
     if (!resolved.trim()) {
       return {
@@ -213,7 +213,7 @@ function buildRecipeExecutionPlan(
     id: entry.step.id,
     kind: entry.step.kind,
     status: entry.status,
-    action: entry.action?.action ?? null,
+    action: (isPresent(entry.action?.action) ? entry.action?.action : null),
     message: entry.message,
     inputName: entry.inputName,
   }))

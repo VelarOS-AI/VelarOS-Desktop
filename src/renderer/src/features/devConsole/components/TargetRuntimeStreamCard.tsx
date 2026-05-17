@@ -20,13 +20,13 @@ export interface TargetRuntimeStreamCardProps {
   title: string
   statusTone: TargetRuntimeStreamCardTone
   statusLabel: string
-  targetProcessStatus: string | undefined
+  targetProcessStatus?: string
   watchdogMeta: string
   branchMeta: string
   pidMeta: string
   location: string
   lastTraceLabel: string
-  problem: string | null
+  problem: Nullable<string>
   stopDisabled: boolean
   stopPending: boolean
   stopLabelStopping: string

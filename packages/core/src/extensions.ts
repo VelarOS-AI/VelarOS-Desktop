@@ -4,8 +4,13 @@ declare global {
   var Log: GlobalLog
 }
 
+function isPresentValue<T>(value: T): value is NonNullable<T> {
+  return value != null
+}
+
 Object.assign(globalThis, {
   Log: logRuntime,
+  isPresent: isPresentValue,
 })
 
 /**
@@ -24,9 +29,9 @@ declare global {
     /** 是否为空数组 */
     readonly isEmpty: boolean
     /** 第一个元素，不存在返回 undefined */
-    readonly first: T | undefined
+    readonly first?: T
     /** 最后一个元素，不存在返回 undefined */
-    readonly last: T | undefined
+    readonly last?: T
     /** 去重（浅比较） */
     unique(): T[]
     /** 移除所有 falsy 值 */

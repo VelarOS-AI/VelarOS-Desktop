@@ -1,7 +1,7 @@
 import type { SelfIterationTargetRuntimeSnapshot } from '@shared/types'
 
 export function formatTargetDomOutline(
-  snapshot: SelfIterationTargetRuntimeSnapshot | null
+  snapshot: Nullable<SelfIterationTargetRuntimeSnapshot>
 ): string {
   if (!snapshot?.domOutline.length) {
     return ''
@@ -26,7 +26,7 @@ export function formatTargetDomOutline(
 }
 
 export function formatTargetRuntimeSnapshotForPrompt(
-  snapshot: SelfIterationTargetRuntimeSnapshot | null
+  snapshot: Nullable<SelfIterationTargetRuntimeSnapshot>
 ): string {
   if (!snapshot) {
     return '分身运行快照：不可用'
@@ -74,7 +74,7 @@ export function formatTargetRuntimeSnapshotForPrompt(
 }
 
 export function buildTargetSnapshotSummary(
-  snapshot: SelfIterationTargetRuntimeSnapshot | null
+  snapshot: Nullable<SelfIterationTargetRuntimeSnapshot>
 ): string {
   if (!snapshot) {
     return '分身运行快照不可用'
@@ -97,7 +97,7 @@ export function buildTargetSnapshotSummary(
 }
 
 export function buildTargetSnapshotLedgerPayload(
-  snapshot: SelfIterationTargetRuntimeSnapshot | null
+  snapshot: Nullable<SelfIterationTargetRuntimeSnapshot>
 ): Record<string, unknown> {
   if (!snapshot) {
     return {
@@ -118,8 +118,8 @@ export function buildTargetSnapshotLedgerPayload(
     consoleCount: snapshot.consoleEntries.length,
     runtimeErrorCount: snapshot.runtimeErrors.length,
     hasScreenshot: !!snapshot.screenshot,
-    screenshotWidth: snapshot.screenshot?.width ?? null,
-    screenshotHeight: snapshot.screenshot?.height ?? null,
+    screenshotWidth: (isPresent(snapshot.screenshot?.width) ? snapshot.screenshot?.width : null),
+    screenshotHeight: (isPresent(snapshot.screenshot?.height) ? snapshot.screenshot?.height : null),
     error: snapshot.error,
   }
 }

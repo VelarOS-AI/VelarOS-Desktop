@@ -751,10 +751,10 @@ test('browser target action and recipe runner execute controlled page steps', as
   assert.equal([...harness.files.keys()].some((path) => path.startsWith('runs/')), true)
   const runRecord = JSON.parse(harness.files.get(runArtifactPath) ?? '{}') as {
     snapshotArtifacts: {
-      before: { relativePath: string } | null
-      after: { relativePath: string } | null
+      before: Nullable<{ relativePath: string }>
+      after: Nullable<{ relativePath: string }>
     }
-    snapshotSaveSkippedReason: string | null
+    snapshotSaveSkippedReason: Nullable<string>
     stepResults: Array<{ status: string }>
   }
   assert.equal(runRecord.snapshotArtifacts.before?.relativePath.startsWith('pages/'), true)
@@ -1160,7 +1160,7 @@ test('browser artifact tools save structured page and recipe outputs into standa
     'pages/example.json'
   )
   assert.equal(
-    (generatedSkeleton as { skeleton: { sourceSnapshotPath: string | null } }).skeleton.sourceSnapshotPath,
+    (generatedSkeleton as { skeleton: { sourceSnapshotPath: Nullable<string> } }).skeleton.sourceSnapshotPath,
     'pages/example.json'
   )
   assert.equal(
@@ -1168,7 +1168,7 @@ test('browser artifact tools save structured page and recipe outputs into standa
     'recipes/from-snapshot.json'
   )
   assert.equal(
-    (regeneratedSkeleton as { skeleton: { sourceSnapshotPath: string | null } }).skeleton.sourceSnapshotPath,
+    (regeneratedSkeleton as { skeleton: { sourceSnapshotPath: Nullable<string> } }).skeleton.sourceSnapshotPath,
     'pages/example.json'
   )
   assert.equal(
@@ -1189,7 +1189,7 @@ test('browser artifact tools save structured page and recipe outputs into standa
       suggestedSteps: Array<{
         id: string
         kind: string
-        target?: { css: string | null } | null
+        target?: LooseOptional<{ css: Nullable<string> }>
         input?: { name: string; label: string; type: string; required: boolean }
       }>
     }

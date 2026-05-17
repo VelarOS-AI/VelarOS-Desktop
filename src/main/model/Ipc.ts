@@ -38,7 +38,7 @@ class ModelIpc extends IpcEndpoint {
       (
         _event,
         request: ValidateProviderRuntimeRequest
-      ): Promise<{ ok: boolean; message: string | null }> =>
+      ): Promise<{ ok: boolean; message: Nullable<string> }> =>
         // 校验会实际探测 provider runtime，错误统一走 Result 返回给设置页。
         this.modelService.validateProviderRuntime(request)
     )

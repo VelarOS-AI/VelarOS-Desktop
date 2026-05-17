@@ -28,12 +28,12 @@ interface BackgroundTaskRow {
   command: string
   cwd: string
   pid: number
-  log_path: string | null
+  log_path: Nullable<string>
   ports_json: string
-  reason: string | null
-  terminate_command: string | null
-  force_terminate_command: string | null
-  fallback_terminate_command: string | null
+  reason: Nullable<string>
+  terminate_command: Nullable<string>
+  force_terminate_command: Nullable<string>
+  fallback_terminate_command: Nullable<string>
   requested: number
   auto_started: number
   output_preview: string
@@ -209,9 +209,9 @@ class BackgroundTasks extends Singleton {
    * logPath 不存在或读取失败时，回退到命令结束时保存的 outputPreview。
    */
   private async readRecentOutput(
-    logPath: string | null,
+    logPath: Nullable<string>,
     fallbackOutput: string
-  ): Promise<string | null> {
+  ): Promise<Nullable<string>> {
     if (!logPath) {
       return fallbackOutput.trim() || null
     }

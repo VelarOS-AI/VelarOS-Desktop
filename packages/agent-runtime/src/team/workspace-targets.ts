@@ -4,7 +4,7 @@ import type { WorkspaceRootEntry, WorkspaceTaskTarget } from '@velaros/core/type
 
 export interface WorkspaceTargetResolverInput {
   taskSummary: string
-  activeWorkspaceRoot?: string | null
+  activeWorkspaceRoot?: LooseOptional<string>
   workspaceRoots?: WorkspaceRootEntry[]
 }
 

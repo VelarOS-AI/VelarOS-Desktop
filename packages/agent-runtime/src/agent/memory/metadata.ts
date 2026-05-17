@@ -19,7 +19,7 @@ class MemoryMetadata {
     private readonly maxRecentEntries = 8,
   ) {}
 
-  public mergeRecentEntries(existingMemory: MemoryRecord | null, latestEntry: string): string[] {
+  public mergeRecentEntries(existingMemory: Nullable<MemoryRecord>, latestEntry: string): string[] {
     const previous = this.readRecentEntries(existingMemory)
     return [latestEntry, ...previous.filter((entry) => entry !== latestEntry)]
       .slice(0, this.maxRecentEntries)
@@ -31,7 +31,7 @@ class MemoryMetadata {
       .slice(0, limit)
   }
 
-  public readStringArrayMetadata(memory: MemoryRecord | null, key: string): string[] {
+  public readStringArrayMetadata(memory: Nullable<MemoryRecord>, key: string): string[] {
     if (!memory?.metadata || typeof memory.metadata !== 'object') {
       return []
     }
@@ -90,7 +90,7 @@ class MemoryMetadata {
   }
 
   public buildRecallProfile(
-    memory: MemoryRecord | null,
+    memory: Nullable<MemoryRecord>,
     recentSessions: MemoryRecord[],
   ): CodingRecallProfile {
     const sessionFocusPaths = recentSessions.flatMap((session) =>
@@ -229,7 +229,7 @@ class MemoryMetadata {
     return score
   }
 
-  private readRecentEntries(memory: MemoryRecord | null): string[] {
+  private readRecentEntries(memory: Nullable<MemoryRecord>): string[] {
     return this.readStringArrayMetadata(memory, 'recentSessions')
   }
 }

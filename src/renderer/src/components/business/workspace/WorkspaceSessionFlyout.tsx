@@ -43,7 +43,7 @@ export function WorkspaceSessionFlyout({
 }: WorkspaceSessionFlyoutProps): ReactElement {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
-  const [selectedDetailKind, setSelectedDetailKind] = useState<WorkspaceDetailKind | null>(null)
+  const [selectedDetailKind, setSelectedDetailKind] = useState<Nullable<WorkspaceDetailKind>>(null)
   const {
     activeBrowserSiteContext,
     activeRootEntry,
@@ -56,12 +56,12 @@ export function WorkspaceSessionFlyout({
   } = workspace
   const projectRoots = workspaceRoots.filter((root) => root.source === 'user')
   const sessionRoots = workspaceRoots.filter((root) => root.source === 'session')
-  const activeSessionRoot = sessionRoots.find((root) => root.active) ?? sessionRoots[0] ?? null
+  const activeSessionRoot = (<T,>(value: T) => (isPresent(value) ? value : null))(sessionRoots.find((root) => root.active) ?? sessionRoots[0])
   const isBrowserModeActive = !!activeBrowserSiteContext
   const workspaceItemCount =
     (activeSessionRoot ? 1 : 0) + projectRoots.length + browserSiteUrls.length
   const shouldUseGroupedLayout = workspaceItemCount > FlatWorkspaceMenuMaxItems
-  const activeDetailKind: WorkspaceDetailKind | null = activeBrowserSiteContext
+  const activeDetailKind: Nullable<WorkspaceDetailKind> = activeBrowserSiteContext
     ? 'browser'
     : activeRootEntry?.source === 'user'
       ? 'project'
@@ -124,7 +124,7 @@ export function WorkspaceSessionFlyout({
     </Button>
   )
 
-  const renderSessionRootItem = (menu: CascadingMenuRenderProps): ReactElement | null => {
+  const renderSessionRootItem = (menu: CascadingMenuRenderProps): Nullable<ReactElement> => {
     if (!activeSessionRoot) {
       return null
     }

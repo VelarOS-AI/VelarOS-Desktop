@@ -5,7 +5,7 @@ import {
   getWorkbenchKeyboardShortcut, type WorkbenchKeyboardShortcutMap, } from '@/features/workbench/models/layout/workbenchKeyboardShortcuts'
 
 interface UseWorkbenchKeyboardShortcutsOptions {
-  activeRightTool: RightToolWindow | null
+  activeRightTool: Nullable<RightToolWindow>
   enabled: boolean
   isQuickOpenOpen: boolean
   keymap?: WorkbenchKeyboardShortcutMap

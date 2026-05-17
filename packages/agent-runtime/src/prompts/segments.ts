@@ -49,15 +49,15 @@ interface RuntimePromptSnapshot {
   locale: AppLocale
   roleLabel: string
   workflowType: WorkflowType
-  developerContext: AgentDeveloperContext | null
+  developerContext: Nullable<AgentDeveloperContext>
   browserModeActive: boolean
-  browserUrl: string | null
-  browserWorkspaceRoot: string | null
-  browserIntentHint: BrowserIntentHint | null
-  browserAssetSummary: BrowserWorkspaceAssetSummary | null
-  sessionRoot: string | null
-  activeWorkspaceRoot: string | null
-  activeWorkspaceRootSource: string | null
+  browserUrl: Nullable<string>
+  browserWorkspaceRoot: Nullable<string>
+  browserIntentHint: Nullable<BrowserIntentHint>
+  browserAssetSummary: Nullable<BrowserWorkspaceAssetSummary>
+  sessionRoot: Nullable<string>
+  activeWorkspaceRoot: Nullable<string>
+  activeWorkspaceRootSource: Nullable<string>
   visibleRoots: string[]
   hiddenRootCount: number
   toolCategories: string[]
@@ -74,30 +74,30 @@ interface RuntimePromptSnapshot {
   userRequestedPlan: boolean
   selectedPromptFeatureLabels: string[]
   autoPromptFeatureLabels: string[]
-  executionPlanPreview: string | null
+  executionPlanPreview: Nullable<string>
   activeContextArtifacts: ActiveContextArtifact[]
-  activeContextGovernanceReport: ActiveContextGovernanceReport | null
+  activeContextGovernanceReport: Nullable<ActiveContextGovernanceReport>
   /**
    * browser 模式下，最近若干轮内「非 browser workspace」工具调用次数。
    * null 表示当前不在 browser 模式，无需展示；0 表示在 browser 模式但最近没有项目操作。
    */
-  browserModeProjectActivityCount: number | null
-  currentExecutionAdvice: string | null
+  browserModeProjectActivityCount: Nullable<number>
+  currentExecutionAdvice: Nullable<string>
   recentToolFailures: string[]
   autoMemoryEnabled: boolean
-  projectExecutionWorkflow: string | null
-  projectAiRulesPrompt: string | null
-  stepBudget: {
+  projectExecutionWorkflow: Nullable<string>
+  projectAiRulesPrompt: Nullable<string>
+  stepBudget: LooseOptional<{
     turn: number
     maxSteps: number
     remainingIncludingCurrent: number
     remainingAfterCurrent: number
-  } | null
-  devEnvironmentContext: string | null
+  }>
+  devEnvironmentContext: Nullable<string>
   /** External filesystem watcher drained touches for this turn (English hint text). */
-  workspaceFilesystemTouchHint: string | null
+  workspaceFilesystemTouchHint: Nullable<string>
   /** Workbench focused editor snapshot for this workspace root. */
-  workspaceActiveEditorHint: string | null
+  workspaceActiveEditorHint: Nullable<string>
 }
 
 /** 已由运行时工具注册表整理过的工具摘要；稳定 prompt 不再写死工具名。 */
@@ -119,7 +119,7 @@ interface RuntimePromptToolCategorySummary {
 /** 浏览器任务路由提示。 */
 interface BrowserIntentHint {
   action: 'enter-site' | 'use-current-site' | 'ask-for-target' | 'request-browser-plugin'
-  targetUrl: string | null
+  targetUrl: Nullable<string>
   reason: string
 }
 
@@ -231,7 +231,7 @@ function createTextPromptSegment(args: {
   stability: PromptSegmentStability
   source: PromptSegmentSource
   priority: number
-  text: string | null
+  text: Nullable<string>
   /** 激活谓词，返回 false 时跳过该段。 */
   when?: () => boolean
 }): PromptSegmentDefinition {
@@ -385,7 +385,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
           `- 当前网站：${snapshot.browserUrl ?? '未知'}`,
           `- 当前网站工区：${snapshot.browserWorkspaceRoot ?? '未知'}`,
           '- 网站工区只供浏览器能力访问；页面稳定后保存状态和可复用流程；执行前先预演，再执行受控动作。',
-          snapshot.browserModeProjectActivityCount !== null &&
+          snapshot.browserModeProjectActivityCount != null &&
           snapshot.browserModeProjectActivityCount > 0
             ? `- 当前已在浏览器工作区外持续执行了 ${snapshot.browserModeProjectActivityCount} 次项目操作；如果不再需要浏览器能力，用 manage_workspace_roots 直接切换回项目工作区。`
             : null,

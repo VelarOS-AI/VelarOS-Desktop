@@ -73,7 +73,7 @@ interface UseModelSettingsReturn {
       onChange: (value: string) => void
     }
   }
-  teamConfigImport: TeamModelConfigImportCardProps | null
+  teamConfigImport: Nullable<TeamModelConfigImportCardProps>
   footer: {
     saveState: ReturnType<typeof useChatConfig>['saveState']
     error: ReturnType<typeof useChatConfig>['error']
@@ -125,7 +125,7 @@ export function useModelSettings(): UseModelSettingsReturn {
   const customRuntimeConfig = providerRuntimeConfigs.find(
     (item) => item.provider === customAdapterProviderId
   )
-  const customAdapter = customRuntimeConfig?.adapter ?? null
+  const customAdapter = (isPresent(customRuntimeConfig?.adapter) ? customRuntimeConfig?.adapter : null)
 
   useEffect(() => {
     if (memoryEmbedding.provider !== 'auto') {
@@ -155,7 +155,7 @@ export function useModelSettings(): UseModelSettingsReturn {
       value: cfg.apiKey || providerPreset.defaultApiKey || '',
       hint: apiKeyHint,
       disabled: isDevOnlyGatewayProvider,
-      validationState: currentProviderValidationState,
+      validationState: currentProviderValidationState || undefined,
       actionLabel: providerValidationActionLabel,
       actionDisabled: providerValidationActionDisabled,
       onChange: updateApiKey,

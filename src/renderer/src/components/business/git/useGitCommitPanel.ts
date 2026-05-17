@@ -10,20 +10,20 @@ import { useLatest, useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkspaceGitActions } from '@hooks/workspace/useWorkspaceGitActions'
 
-export type GitPendingAction = 'commit' | 'switch' | 'create' | 'update' | 'upload' | null
+export type GitPendingAction = Nullable<'commit' | 'switch' | 'create' | 'update' | 'upload'>
 
 const DefaultNewBranchPrefix = 'velar/'
 
 export interface GitCommitPanelState {
   pendingAction: GitPendingAction
-  pendingBranch: string | null
+  pendingBranch: Nullable<string>
   branchMenuOpen: boolean
   gitActionMenuOpen: boolean
   branchSearch: string
   expandedBranchGroups: Set<string>
   createDialogOpen: boolean
   newBranchName: string
-  branchSearchInputRef: React.RefObject<HTMLInputElement | null>
+  branchSearchInputRef: React.RefObject<Nullable<HTMLInputElement>>
   openCreateDialogAfterMenuCloseRef: React.RefObject<boolean>
 
   // 派生状态
@@ -70,17 +70,17 @@ export function useGitCommitPanel(
   const timers = useTimerScope('useGitCommitPanel')
 
   const [pendingAction, setPendingAction] = useState<GitPendingAction>(null)
-  const [pendingBranch, setPendingBranch] = useState<string | null>(null)
+  const [pendingBranch, setPendingBranch] = useState<Nullable<string>>(null)
   const [branchMenuOpen, setBranchMenuOpen] = useState(false)
   const [gitActionMenuOpen, setGitActionMenuOpen] = useState(false)
   const [branchSearch, setBranchSearch] = useState('')
   const [expandedBranchGroups, setExpandedBranchGroups] = useState<Set<string>>(() => new Set())
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const [newBranchName, setNewBranchName] = useState(DefaultNewBranchPrefix)
-  const branchSearchInputRef = useRef<HTMLInputElement | null>(null)
+  const branchSearchInputRef = useRef<HTMLInputElement>(null)
   const openCreateDialogAfterMenuCloseRef = useRef(false)
 
-  const isBusy = pendingAction !== null
+  const isBusy = pendingAction != null
   const isCommitting = pendingAction === 'commit'
   const isSwitching = pendingAction === 'switch'
   const isCreatingBranch = pendingAction === 'create'

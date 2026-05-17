@@ -23,7 +23,7 @@ export interface SessionWorkspaceChangedEventDetail {
 export function persistSessionWorkspaceOverview(
   sessionId: string,
   overview: SystemOverview,
-  navigationHistory?: BrowserNavigationHistoryRestore | null
+  navigationHistory?: LooseOptional<BrowserNavigationHistoryRestore>
 ): PersistedSessionWorkspace {
   const workspace = toPersistedSessionWorkspace(
     overview,

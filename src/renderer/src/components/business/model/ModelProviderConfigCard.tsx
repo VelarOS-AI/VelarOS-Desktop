@@ -24,9 +24,11 @@ import type { ModelSelectionOption } from './ModelSelectionControl'
 
 import styles from '@/styles/components/business/model/ModelProviderConfigCard.module.css'
 
+const cx = StyleUtils.bindCx(styles)
+
 export interface ModelProviderValidationState {
   status: 'idle' | 'checking' | 'valid' | 'invalid'
-  message?: string | null
+  message?: LooseOptional<string>
 }
 
 export interface ModelProviderConfigCardCopy {
@@ -86,7 +88,7 @@ export interface ModelProviderConfigCardControl {
 }
 
 export interface ModelProviderConfigCardProps {
-  cardRef?: RefObject<HTMLDivElement | null>
+  cardRef?: RefObject<Nullable<HTMLDivElement>>
   className?: string
   copy: ModelProviderConfigCardCopy
   control: ModelProviderConfigCardControl
@@ -121,7 +123,7 @@ function ModelProviderConfigCardImpl({
     <SettingsCard
       ref={cardRef}
       data-business-model-provider-config-card
-      className={StyleUtils.cx(styles.root, className)}
+      className={StyleUtils.cn(cx("root"), className)}
     >
       <SettingsRow title={copy.providerLabel} description={copy.providerHint}>
         <Select
@@ -175,14 +177,11 @@ function ModelProviderConfigCardImpl({
       <SettingsRow title={copy.apiKeyLabel} description={apiKey.hint}>
         <div className={styles.apiKeyRow}>
           <div
-            className={StyleUtils.cx(
-              styles.apiKeyInputWrap,
-              shouldShowApiKeyStatusIcon && styles.apiKeyInputWrapWithIcon
-            )}
+            className={cx("apiKeyInputWrap", shouldShowApiKeyStatusIcon && "apiKeyInputWrapWithIcon")}
           >
             {apiKeyValidationStatus === 'valid' && (
               <CheckCircleIcon
-                className={StyleUtils.cx(styles.apiKeyStateIcon, styles.apiKeyStateSuccess)}
+                className={cx("apiKeyStateIcon", "apiKeyStateSuccess")}
                 size={17}
                 weight="fill"
                 aria-label={copy.validationValidLabel}
@@ -190,17 +189,14 @@ function ModelProviderConfigCardImpl({
             )}
             {apiKeyValidationStatus === 'invalid' && (
               <XCircleIcon
-                className={StyleUtils.cx(styles.apiKeyStateIcon, styles.apiKeyStateError)}
+                className={cx("apiKeyStateIcon", "apiKeyStateError")}
                 size={17}
                 weight="fill"
                 aria-label={copy.validationInvalidLabel}
               />
             )}
             <Input
-              className={StyleUtils.cx(
-                styles.apiKeyInput,
-                isApiKeyInvalid && styles.controlInvalid
-              )}
+              className={cx("apiKeyInput", isApiKeyInvalid && "controlInvalid")}
               size="sm"
               type="password"
               placeholder={copy.apiKeyLabel}
@@ -241,7 +237,7 @@ function ModelProviderConfigCardImpl({
         className={styles.multiControlRow}
       >
         <Input
-          className={StyleUtils.cx(styles.selectControl, model.invalid && styles.controlInvalid)}
+          className={cx("selectControl", model.invalid && "controlInvalid")}
           size="sm"
           value={model.value}
           list={modelListId}

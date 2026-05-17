@@ -18,13 +18,13 @@ import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export interface CommitPanelActionsProps {
   t: I18nContextValue['t']
-  summary: SystemWorkspaceGitSummary | null
+  summary: Nullable<SystemWorkspaceGitSummary>
   status: SystemWorkspaceGitSummary['status']
   isCommitting: boolean
-  commitAction: CommitPanelPrimaryAction | null
+  commitAction: Nullable<CommitPanelPrimaryAction>
   isGeneratingCommitMessage: boolean
   hasUnsavedOpenTabs: boolean
-  pendingFileAction: string | null
+  pendingFileAction: Nullable<string>
   rollbackTargetItemsLength: number
   rollbackChanges: () => void | Promise<void>
   commitChanges: () => void | Promise<void>

@@ -20,7 +20,7 @@ export function useDevConsoleSelfIterationPromotionActions(
     promotionReason?: string,
     options?: {
       modelRequiresHostRestart?: boolean
-      modelRestartReason?: string | null
+      modelRestartReason?: LooseOptional<string>
     }
   ) => Promise<boolean>
   handleConfirmPromotionIntentMerge: () => Promise<void>
@@ -31,7 +31,7 @@ export function useDevConsoleSelfIterationPromotionActions(
       promotionReason?: string,
       options: {
         modelRequiresHostRestart?: boolean
-        modelRestartReason?: string | null
+        modelRestartReason?: LooseOptional<string>
       } = {}
     ): Promise<boolean> => {
       const { mergeDevConsole, messageLatest, tLatest } = input

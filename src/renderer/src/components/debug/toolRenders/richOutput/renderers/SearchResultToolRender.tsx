@@ -31,7 +31,7 @@ export const SearchResultToolRender = memo(function SearchResultToolRender({
 }: {
   block: ToolCallBlock
   compact?: boolean
-}): React.ReactElement | null {
+}): Nullable<React.ReactElement> {
   const { t } = useI18n()
   const args = readRecord(block.args)
   const result = readRecord(block.result)

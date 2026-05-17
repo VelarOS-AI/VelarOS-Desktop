@@ -19,7 +19,7 @@ export interface CollapsibleNavGroup {
 
 export interface CollapsibleNavProps extends Omit<React.ComponentPropsWithoutRef<'nav'>, 'onSelect'> {
   groups: CollapsibleNavGroup[]
-  selectedItemId?: string | null
+  selectedItemId?: LooseOptional<string>
   defaultOpenGroupIds?: string[]
   itemLabel?: string
   onSelect?: (itemId: string) => void

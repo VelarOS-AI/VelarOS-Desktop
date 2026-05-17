@@ -92,7 +92,7 @@ class TeamModelSelection {
   ): string[] {
     const presetDefault = getResolvedProviderModel(
       provider,
-      getChatProviderPreset(provider).modelSuggestions.first
+      getChatProviderPreset(provider).modelSuggestions.first || undefined
     )
     const runtimeDefault = getResolvedProviderModel(
       provider,
@@ -151,10 +151,10 @@ class TeamModelSelection {
     return {
       model: OpenRouterAutoModelId,
       modelRequestOptions: {
-        openRouter: {
-          allowedModels,
-          providerPreferences,
-        },
+          openRouter: {
+            allowedModels,
+            providerPreferences: providerPreferences || undefined,
+          },
       },
       allowedModels,
       score,
@@ -275,7 +275,7 @@ class TeamModelSelection {
   }): RankedModelSelection {
     const presetDefault = getResolvedProviderModel(
       args.provider,
-      getChatProviderPreset(args.provider).modelSuggestions.first
+      getChatProviderPreset(args.provider).modelSuggestions.first || undefined
     )
     const runtimeDefault = getResolvedProviderModel(
       args.provider,

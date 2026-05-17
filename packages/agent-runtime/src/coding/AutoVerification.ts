@@ -29,12 +29,12 @@ interface AutoVerificationCodingSession {
     consume: (
       trigger: 'finishing' | 'post-tool' | 'verification-failed',
       input: RuntimeReminderInput
-    ) => RuntimeReminderConsumeResult | null
+    ) => Nullable<RuntimeReminderConsumeResult>
   }
   buildReminderInput: (options?: {
     autoVerificationMode?: AutoVerificationMode
   }) => RuntimeReminderInput
-  finalizeReminderConsumeResult: (result: RuntimeReminderConsumeResult | null) => void
+  finalizeReminderConsumeResult: (result: Nullable<RuntimeReminderConsumeResult>) => void
   recordVerificationReminderIssued?: () => void
   hasToolCategoryAccess: (category: ToolCategoryId) => boolean
   recordVerificationPlanResult: (result: WorkspaceVerificationRunResult) => void
@@ -65,7 +65,7 @@ interface AutoVerificationToolContext {
     scope?: 'all'
   ) => Array<{
     name: string
-    categoryId?: ToolCategoryId | null
+    categoryId?: LooseOptional<ToolCategoryId>
   }>
 }
 
@@ -104,13 +104,13 @@ const AUTO_VERIFY_TOOL_NAME = 'auto_verify'
  * 在用户继续指示前不会再自动跑一次同样的验证（活跃失败由 CodingSessionTracker 维护）。
  */
 export interface AutoVerificationGateResult {
-  followupMessage: string | null
-  result: WorkspaceVerificationRunResult | null
+  followupMessage: Nullable<string>
+  result: Nullable<WorkspaceVerificationRunResult>
 }
 
 export function resolveAutoVerificationGoal(
   mode: AutoVerificationMode
-): WorkspaceVerificationGoal | null {
+): Nullable<WorkspaceVerificationGoal> {
   switch (mode) {
     case 'quick':
       return 'quick'
@@ -177,7 +177,7 @@ export async function runAutomaticVerification(args: {
 
   const finishWithScheduler = (
     mode: AutoVerificationMode
-  ): AutoVerificationGateResult | null => {
+  ): Nullable<AutoVerificationGateResult> => {
     if (!sched) {
       return null
     }
@@ -371,7 +371,7 @@ async function pickLoopReminder(
   toolContext: AutoVerificationToolContext,
   trigger: 'finishing' | 'post-tool',
   options: { autoVerificationMode: AutoVerificationMode }
-): Promise<string | null> {
+): Promise<Nullable<string>> {
   const sched = toolContext.codingSession.getReminderScheduler?.()
   if (!sched) {
     return null

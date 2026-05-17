@@ -1,19 +1,19 @@
 interface StreamRawChunkDiagnostic {
-  type: string | null
+  type: Nullable<string>
   keys: string[]
-  choiceCount: number | null
-  deltaType: string | null
+  choiceCount: Nullable<number>
+  deltaType: Nullable<string>
   deltaKeys: string[]
-  contentBlockType: string | null
+  contentBlockType: Nullable<string>
   contentBlockKeys: string[]
-  messageStopReason: string | null
-  messageModel: string | null
-  messageContentCount: number | null
-  messageUsageInputTokens: number | null
-  messageUsageOutputTokens: number | null
+  messageStopReason: Nullable<string>
+  messageModel: Nullable<string>
+  messageContentCount: Nullable<number>
+  messageUsageInputTokens: Nullable<number>
+  messageUsageOutputTokens: Nullable<number>
   messageKeys: string[]
   messageContentTypes: string[]
-  itemType: string | null
+  itemType: Nullable<string>
   itemKeys: string[]
 }
 
@@ -27,12 +27,12 @@ interface StreamDiagnostics {
   toolCallCount: number
   finishReasons: string[]
   rawFinishReasons: string[]
-  inputTokens: number | null
-  outputTokens: number | null
-  totalTokens: number | null
-  reasoningTokens: number | null
-  cachedInputTokens: number | null
-  costUsd: number | null
+  inputTokens: Nullable<number>
+  outputTokens: Nullable<number>
+  totalTokens: Nullable<number>
+  reasoningTokens: Nullable<number>
+  cachedInputTokens: Nullable<number>
+  costUsd: Nullable<number>
   rawSamples: StreamRawChunkDiagnostic[]
 }
 

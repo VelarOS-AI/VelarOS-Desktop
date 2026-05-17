@@ -14,17 +14,17 @@ import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 export interface ChangesPanelBranchesViewProps {
   t: I18nContextValue['t']
   branch: string
-  status: SystemWorkspaceGitSummary['status'] | null
+  status: Nullable<SystemWorkspaceGitSummary['status']>
   branches: WorkspaceGitBranch[]
   logBranch: string
   onSelectLogBranch: (name: string) => void
   branchOptions: Array<SelectOption<string>>
   isBranchBusy: boolean
-  branchBlockedReason: string | null
+  branchBlockedReason: Nullable<string>
   hasUnsavedOpenTabs: boolean
   newBranchName: string
   onNewBranchNameChange: (value: string) => void
-  pendingBranchAction: string | null
+  pendingBranchAction: Nullable<string>
   onCreateBranch: (event: FormEvent) => void
   onSwitchBranch: (branch: string) => void
 }

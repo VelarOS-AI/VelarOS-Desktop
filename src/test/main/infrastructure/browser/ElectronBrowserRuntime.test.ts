@@ -62,7 +62,7 @@ interface RuntimeInternals {
     abortSignal?: AbortSignal
   ) => Promise<unknown>
   sessionManager: {
-    attachWebContents: (sessionId: string, webContents: WebContents) => { url: string | null }
+    attachWebContents: (sessionId: string, webContents: WebContents) => { url: Nullable<string> }
   }
 }
 

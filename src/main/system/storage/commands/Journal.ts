@@ -25,15 +25,15 @@ interface CommandRunRow {
   command: string
   cwd: string
   started_at: number
-  finished_at: number | null
-  duration_ms: number | null
-  exit_code: number | null
-  signal: string | null
+  finished_at: Nullable<number>
+  duration_ms: Nullable<number>
+  exit_code: Nullable<number>
+  signal: Nullable<string>
   timed_out: number
   success: number
   background: number
-  pid: number | null
-  log_path: string | null
+  pid: Nullable<number>
+  log_path: Nullable<string>
   stdout_preview: string
   stderr_preview: string
   truncated: number
@@ -124,8 +124,8 @@ class CommandJournal extends Singleton {
         result.signal,
         result.timedOut ? 1 : 0,
         result.success ? 1 : 0,
-        result.backgroundProcess?.pid ?? null,
-        result.backgroundProcess?.logPath ?? result.logPath ?? null,
+        (isPresent(result.backgroundProcess?.pid) ? result.backgroundProcess?.pid : null),
+        (<T,>(value: T) => (isPresent(value) ? value : null))(result.backgroundProcess?.logPath ?? result.logPath),
         this.truncatePreview(result.stdout),
         this.truncatePreview(result.stderr),
         result.truncated ? 1 : 0,

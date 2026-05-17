@@ -114,7 +114,7 @@ class KnowledgeWorkspace {
   /** 读取普通文档并转换成知识写入结构。 */
   public async prepareDocument(
     file: KnowledgeWorkspaceFileEntry
-  ): Promise<KnowledgeWorkspacePreparedDocument | null> {
+  ): Promise<Nullable<KnowledgeWorkspacePreparedDocument>> {
     const contentBuffer = await readFile(file.absolutePath).catch(() => null)
     if (!contentBuffer || !isLikelyTextFile(contentBuffer)) {
       // 二进制或读取失败文件跳过，避免乱码进入索引。
@@ -378,7 +378,7 @@ class KnowledgeWorkspace {
     pathHints: string[],
     symbolHints: string[],
     signalContext: CodeSignalContext
-  ): Promise<PathSearchCandidate | null> {
+  ): Promise<Nullable<PathSearchCandidate>> {
     const fileStats = await stat(absolutePath).catch(() => null)
     if (!fileStats?.isFile() || fileStats.size <= 0 || fileStats.size > MAX_CODE_FILE_BYTES) {
       return null
@@ -563,7 +563,7 @@ class KnowledgeWorkspace {
       'workspace-knowledge',
       sourceKind,
       extension || null,
-      segments.first ?? null,
+      (isPresent(segments.first) ? segments.first : null),
       filename.replace(extname(filename), '').toLowerCase(),
     ]
       .compact()
@@ -612,7 +612,7 @@ class KnowledgeWorkspace {
       'workspace-knowledge',
       'code',
       extension || null,
-      segments.first ?? null,
+      (isPresent(segments.first) ? segments.first : null),
       filename.replace(extname(filename), '').toLowerCase(),
       ...symbolTags,
     ]
@@ -749,7 +749,7 @@ class KnowledgeWorkspace {
   }
 
   /** 把 path hint 解析为工作区内绝对路径。 */
-  private resolveHintPath(workspaceRoot: string, pathHint: string): string | null {
+  private resolveHintPath(workspaceRoot: string, pathHint: string): Nullable<string> {
     const normalizedHint = platformCompatibility.toPortablePathText(pathHint.trim())
     if (normalizedHint.isBlank) {
       return null
@@ -761,7 +761,7 @@ class KnowledgeWorkspace {
   }
 
   /** 将绝对路径安全转换为工作区内 portable 相对路径。 */
-  private toRelativeWorkspacePath(workspaceRoot: string, absolutePath: string): string | null {
+  private toRelativeWorkspacePath(workspaceRoot: string, absolutePath: string): Nullable<string> {
     const relativePath = getRelativePathInsideRoot(workspaceRoot, absolutePath)
     if (!relativePath || relativePath === '.') {
       return null

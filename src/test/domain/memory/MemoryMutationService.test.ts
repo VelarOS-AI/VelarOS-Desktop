@@ -100,7 +100,7 @@ test('upsertMemory skips reindex when content hash and embedding runtime are unc
 })
 
 test('upsertMemory indexes structured memory chunks for vector retrieval', async () => {
-  let storedRecord: MemoryRecord | null = null
+  let storedRecord: Nullable<MemoryRecord> = null
   let storedChunks: Array<{ chunkIndex: number; content: string }> = []
   let embeddedTexts: string[] = []
 

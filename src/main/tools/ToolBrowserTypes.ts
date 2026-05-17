@@ -48,7 +48,7 @@ export interface ToolBrowserApi {
   /** 当前 session 是否已经进入 browser site 模式。 */
   isActive: () => boolean
   /** 读取当前站点上下文；未进入 site 模式时返回 null。 */
-  getContext: () => BrowserSiteContext | null
+  getContext: () => Nullable<BrowserSiteContext>
   /** 进入某个 URL 对应的 browser 工作区，并准备该站点的私有文件区。 */
   enterSite: (url: string) => Promise<BrowserSiteContext>
   /** 退出 browser site 模式，后续 browser 工具会不可用。 */
@@ -257,10 +257,10 @@ export interface BrowserPageState {
   /** 最近一次加载是否成功。 */
   loadState: 'loaded' | 'error' | 'unknown'
   /** 最近一次导航失败详情；成功或未知时为 null。 */
-  lastNavigationError: {
+  lastNavigationError: LooseOptional<{
     url: string
     errorCode: number
     errorDescription: string
     failedAt: number
-  } | null
+  }>
 }

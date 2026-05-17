@@ -12,7 +12,7 @@ import {
 import { focusComposerTextareaNextFrame } from './chatInputComposerFocus.utils'
 
 export function useChatInputInsertDraftBridge(
-  textareaRef: RefObject<HTMLTextAreaElement | null>,
+  textareaRef: RefObject<Nullable<HTMLTextAreaElement>>,
   valueRef: MutableRefObject<string>,
   onValueChangeLatest: MutableRefObject<(value: string) => void>,
   timers: TimerScope

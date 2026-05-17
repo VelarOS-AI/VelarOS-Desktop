@@ -65,7 +65,7 @@ class MemoryText {
     return basename(workspaceRoot) || 'coding'
   }
 
-  public extractLatestUserText(messages: ModelMessage[]): string | null {
+  public extractLatestUserText(messages: ModelMessage[]): Nullable<string> {
     for (let index = messages.length - 1; index >= 0; index -= 1) {
       const message = messages[index]
       if (message.role !== 'user') continue
@@ -76,7 +76,7 @@ class MemoryText {
     return null
   }
 
-  public extractLatestAssistantText(messages: ModelMessage[]): string | null {
+  public extractLatestAssistantText(messages: ModelMessage[]): Nullable<string> {
     for (let index = messages.length - 1; index >= 0; index -= 1) {
       const message = messages[index]
       if (message.role !== 'assistant') continue
@@ -95,7 +95,7 @@ class MemoryText {
     return platformCompatibility.toPortablePathText(value.trim()).replace(/^\.?\//, '')
   }
 
-  private extractTextContent(message: ModelMessage): string | null {
+  private extractTextContent(message: ModelMessage): Nullable<string> {
     if (typeof message.content === 'string') {
       return this.normalizeText(message.content)
     }
@@ -107,7 +107,7 @@ class MemoryText {
     const text = message.content
       .filter((part): part is { type: 'text'; text: string } =>
         typeof part === 'object'
-        && part !== null
+        && part != null
         && 'type' in part
         && (part as { type?: string }).type === 'text'
         && 'text' in part,
@@ -118,12 +118,12 @@ class MemoryText {
     return this.normalizeText(text)
   }
 
-  private normalizeText(value: string): string | null {
+  private normalizeText(value: string): Nullable<string> {
     const normalized = value.trim().replace(/\s+/g, ' ')
     return normalized || null
   }
 
-  private normalizePathHint(value: string): string | null {
+  private normalizePathHint(value: string): Nullable<string> {
     const normalized = platformCompatibility.toPortablePathText(value.trim())
       .replace(/^[`'"]+|[`'"],.:;!?]+$/g, '')
       .replace(/^\.?\//, '')

@@ -18,7 +18,7 @@ interface CreateSystemRecentProjectEntryInput {
   commandRuns: SystemCommandRunRecord[]
   backgroundTasks: SystemBackgroundTaskRecord[]
   workspaceRoots: string[]
-  gitStatus: WorkspaceGitStatusResult | null
+  gitStatus: Nullable<WorkspaceGitStatusResult>
 }
 
 /** 将某个进程关联到项目时需要的上下文。 */
@@ -37,7 +37,7 @@ interface CreateSystemProcessProjectAssociationInput {
 function createSystemActiveProjectInference(
   recentProjects: SystemRecentProjectEntry[]
 ): SystemActiveProjectInference {
-  const project = recentProjects[0] ?? null
+  const project = (isPresent(recentProjects[0]) ? recentProjects[0] : null)
   const alternativeProjects = recentProjects.slice(1, 4)
   const confidence = project
     ? Math.max(
@@ -74,12 +74,12 @@ function createSystemRecentProjectEntry(
   const matchedCommandRuns = commandRuns.filter((run) =>
     isSystemPathWithinProject(project.path, run.cwd)
   )
-  const newestCommandAt = matchedCommandRuns.reduce<number | null>(
-    (latest, run) => (latest === null || run.startedAt > latest ? run.startedAt : latest),
+  const newestCommandAt = matchedCommandRuns.reduce<Nullable<number>>(
+    (latest, run) => (latest == null || run.startedAt > latest ? run.startedAt : latest),
     null
   )
-  if (newestCommandAt !== null) {
-    lastActiveAt = lastActiveAt === null ? newestCommandAt : Math.max(lastActiveAt, newestCommandAt)
+  if (newestCommandAt != null) {
+    lastActiveAt = lastActiveAt == null ? newestCommandAt : Math.max(lastActiveAt, newestCommandAt)
     const ageMs = Date.now() - newestCommandAt
     if (ageMs <= 30 * 60 * 1000) {
       score += 40
@@ -95,12 +95,12 @@ function createSystemRecentProjectEntry(
     isSystemPathWithinProject(project.path, task.cwd)
   )
   const runningTaskCount = matchedTasks.filter((task) => task.status === 'running').length
-  const latestTaskAt = matchedTasks.reduce<number | null>(
-    (latest, task) => (latest === null || task.startedAt > latest ? task.startedAt : latest),
+  const latestTaskAt = matchedTasks.reduce<Nullable<number>>(
+    (latest, task) => (latest == null || task.startedAt > latest ? task.startedAt : latest),
     null
   )
-  if (latestTaskAt !== null) {
-    lastActiveAt = lastActiveAt === null ? latestTaskAt : Math.max(lastActiveAt, latestTaskAt)
+  if (latestTaskAt != null) {
+    lastActiveAt = lastActiveAt == null ? latestTaskAt : Math.max(lastActiveAt, latestTaskAt)
   }
   if (runningTaskCount > 0) {
     score += 35 + Math.min((runningTaskCount - 1) * 5, 10)
@@ -115,7 +115,7 @@ function createSystemRecentProjectEntry(
     evidence.push('当前工作区已关联到该项目')
   }
 
-  if (project.lastModifiedAt !== null) {
+  if (project.lastModifiedAt != null) {
     const ageMs = Date.now() - project.lastModifiedAt
     if (ageMs <= 2 * 60 * 60 * 1000) {
       score += 15
@@ -139,7 +139,7 @@ function createSystemRecentProjectEntry(
     evidence,
     runningTaskCount,
     hasUncommittedChanges: !!gitStatus && !gitStatus.isClean,
-    gitBranch: gitStatus?.branch ?? null,
+    gitBranch: (isPresent(gitStatus?.branch) ? gitStatus?.branch : null),
   }
 }
 
@@ -152,7 +152,7 @@ function createSystemProcessProjectAssociation(
   input: CreateSystemProcessProjectAssociationInput
 ): SystemProcessProjectAssociation {
   const { processInfo, projects, ports, backgroundTasks } = input
-  let bestProject: SystemDiscoveredProject | null = null
+  let bestProject: Nullable<SystemDiscoveredProject> = null
   let bestConfidence = 0
   let bestEvidence: string[] = []
 
@@ -205,7 +205,7 @@ function createSystemProcessProjectAssociation(
 }
 
 /** 判断候选路径是否在项目根内。 */
-function isSystemPathWithinProject(projectPath: string, candidatePath: string | null): boolean {
+function isSystemPathWithinProject(projectPath: string, candidatePath: Nullable<string>): boolean {
   if (!candidatePath) {
     return false
   }
@@ -227,11 +227,11 @@ function sortSystemRecentProjects(
 
 /** 根据项目上下文给出下一步建议。 */
 function suggestSystemProjectNextStep(
-  gitStatus: WorkspaceGitStatusResult | null,
+  gitStatus: Nullable<WorkspaceGitStatusResult>,
   runningTaskCount: number,
   openPortCount: number,
   failedCommandCount: number
-): string | null {
+): Nullable<string> {
   if (failedCommandCount > 0) {
     return '最近有失败命令，建议先查看最近一次失败输出。'
   }

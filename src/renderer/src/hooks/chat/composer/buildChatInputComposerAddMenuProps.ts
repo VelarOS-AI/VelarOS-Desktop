@@ -42,41 +42,15 @@ export interface ChatInputComposerAddMenuBridgeInput {
 export function buildChatInputComposerAddMenuProps(
   canShowComposerMenu: boolean,
   input: ChatInputComposerAddMenuBridgeInput
-): ComposerAddMenuProps | null {
+): Nullable<ComposerAddMenuProps> {
   if (!canShowComposerMenu) {
     return null
   }
 
-  const {
-    disabled,
-    t,
-    menuOpen,
-    onMenuOpenChange,
-    activeSubmenuId,
-    onActiveSubmenuChangeFromCascading,
-    onCloseSubmenus,
-    submenuLayout = 'flyout',
-    composerOfficeDetailOpen,
-    setComposerOfficeDetailOpen,
-    onSelectFilesClick,
-    hasOrchestratorControl,
-    canUseOrchestrator,
-    canAttachFiles,
-    canTogglePromptFeatures,
-    canToggleSkills,
-    manualTestPrompts,
-    isOrchestratorModeActive,
-    selectedPromptFeatures,
-    hasOfficeFeatureSelected,
-    availableSkills,
-    selectedSkillIdSet,
-    updateOrchestratorMode,
-    updatePromptFeature,
-    updatePromptFeatureGroup,
-    updateSelectedSkill,
-    handleTogglePluginFeature,
-    handleSelectManualTestPrompt,
-  } = input
+    const objectAssemblySource50 = input
+  const { disabled, t, menuOpen, onMenuOpenChange, activeSubmenuId, onActiveSubmenuChangeFromCascading, onCloseSubmenus, submenuLayout = 'flyout', composerOfficeDetailOpen, setComposerOfficeDetailOpen } = objectAssemblySource50
+  const { onSelectFilesClick, hasOrchestratorControl, canUseOrchestrator, canAttachFiles, canTogglePromptFeatures, canToggleSkills, manualTestPrompts, isOrchestratorModeActive, selectedPromptFeatures, hasOfficeFeatureSelected } = objectAssemblySource50
+  const { availableSkills, selectedSkillIdSet, updateOrchestratorMode, updatePromptFeature, updatePromptFeatureGroup, updateSelectedSkill, handleTogglePluginFeature, handleSelectManualTestPrompt } = objectAssemblySource50
 
   return {
     chrome: {

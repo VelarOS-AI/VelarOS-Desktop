@@ -79,15 +79,15 @@ class WorkspaceGitService {
     // activeRoot 非 user root 时，fallback 到第一个 user root。
     const activeUserRootPath = (() => {
       const activeRoot =
-        overview.workspaceRoots.find((r) => r.path === overview.activeWorkspaceRoot) ?? null
+        (<T,>(value: T) => (isPresent(value) ? value : null))(overview.workspaceRoots.find((r) => r.path === overview.activeWorkspaceRoot))
       if (activeRoot?.source === 'user' && activeRoot.exists) {
         return activeRoot.path
       }
-      return userRoots[0]?.path ?? null
+      return (isPresent(userRoots[0]?.path) ? userRoots[0]?.path : null)
     })()
 
     const activeSummary = activeUserRootPath
-      ? (summaries.find((s) => s.rootPath === activeUserRootPath) ?? null)
+      ? ((<T,>(value: T) => (isPresent(value) ? value : null))(summaries.find((s) => s.rootPath === activeUserRootPath)))
       : null
 
     return { summaries, activeSummary }
@@ -168,7 +168,7 @@ class WorkspaceGitService {
   public async getWorkspaceGitSummary(sessionId: string): Promise<SystemWorkspaceGitSummary> {
     const overview = this.systemDomainService.getOverview(sessionId)
     const activeRoot =
-      overview.workspaceRoots.find((root) => root.path === overview.activeWorkspaceRoot) ?? null
+      (<T,>(value: T) => (isPresent(value) ? value : null))(overview.workspaceRoots.find((root) => root.path === overview.activeWorkspaceRoot))
     const emptyLineStats = {
       additions: 0,
       deletions: 0,
@@ -181,7 +181,7 @@ class WorkspaceGitService {
     // git 状态仍能正确反映实际发生变更的 user 项目目录，而不是直接返回空摘要。
     const effectiveRoot =
       !activeRoot || activeRoot.source !== 'user' || !activeRoot.exists
-        ? (overview.workspaceRoots.find((r) => r.source === 'user' && r.exists) ?? null)
+        ? ((<T,>(value: T) => (isPresent(value) ? value : null))(overview.workspaceRoots.find((r) => r.source === 'user' && r.exists)))
         : activeRoot
 
     if (!effectiveRoot) {
@@ -409,7 +409,7 @@ class WorkspaceGitService {
   private getActiveUserWorkspaceRoot(sessionId: string, validationMessage: string) {
     const overview = this.systemDomainService.getOverview(sessionId)
     const activeRoot =
-      overview.workspaceRoots.find((root) => root.path === overview.activeWorkspaceRoot) ?? null
+      (<T,>(value: T) => (isPresent(value) ? value : null))(overview.workspaceRoots.find((root) => root.path === overview.activeWorkspaceRoot))
 
     if (!activeRoot || activeRoot.source !== 'user' || !activeRoot.exists) {
       throw new AppError('VALIDATION', validationMessage)

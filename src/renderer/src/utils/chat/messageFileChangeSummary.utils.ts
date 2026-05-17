@@ -10,7 +10,7 @@ export interface MessageFileChangeDescriptor {
 
 export interface MessageFileChangeSummaryEntry {
   key: string
-  rootPath: string | null
+  rootPath: Nullable<string>
   path: string
   changeIds: string[]
   previews: SystemFileChangePreviewResult[]
@@ -28,7 +28,7 @@ export interface MessageFileChangeSummaryModel {
   totalRemoved: number
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
+function asRecord(value: unknown): Nullable<Record<string, unknown>> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null
@@ -37,7 +37,7 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 function readChangeDescriptor(
   value: unknown,
   toolCallId: string
-): MessageFileChangeDescriptor | null {
+): Nullable<MessageFileChangeDescriptor> {
   const record = asRecord(value)
   const source = asRecord(record?.change) ?? record
   const changeId = source?.changeId
@@ -70,7 +70,7 @@ function readFileChangeDescriptors(block: ToolCallBlock): MessageFileChangeDescr
   if (
     typeof result.transactionId === 'string' &&
     Array.isArray(result.changedFiles) &&
-    asRecord(result.newRevisions) !== null
+    asRecord(result.newRevisions) != null
   ) {
     result.changedFiles.forEach((path) => {
       if (typeof path === 'string') {
@@ -161,7 +161,7 @@ export function buildMessageFileChangeSummaryModel(
       entriesByPath.get(entryKey) ??
       ({
         key: entryKey,
-        rootPath: preview.rootPath ?? null,
+        rootPath: (isPresent(preview.rootPath) ? preview.rootPath : null),
         path: preview.path,
         changeIds: [],
         previews: [],
@@ -175,7 +175,7 @@ export function buildMessageFileChangeSummaryModel(
     existing.changeIds.push(preview.changeId)
     existing.previews.push(preview)
     existing.diffSummaries.push(diffSummary)
-    existing.rootPath = existing.rootPath ?? preview.rootPath ?? null
+    existing.rootPath = (<T,>(value: T) => (isPresent(value) ? value : null))(existing.rootPath ?? preview.rootPath)
     existing.added += diffSummary.added
     existing.removed += diffSummary.removed
     existing.created = existing.created || preview.created

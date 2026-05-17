@@ -179,7 +179,7 @@ export function ChatInput({
   const textareaRef = useAutoResize(value, { maxHeight: isCompact ? 104 : undefined })
   useAutoFocus(textareaRef)
   const [isDragActive, setIsDragActive] = useState(false)
-  const [previewOpenIndex, setPreviewOpenIndex] = useState<number | null>(null)
+  const [previewOpenIndex, setPreviewOpenIndex] = useState<Nullable<number>>(null)
   const imagePreviewMessages = useImagePreviewDialogMessages()
   const {
     composerMenuOpen,
@@ -191,7 +191,7 @@ export function ChatInput({
     handleComposerActiveSubmenuChange,
   } = useComposerAddMenuState()
 
-  const voiceInsertBridgeRef = useRef<ChatInputVoiceInsertBridge | null>(null)
+  const voiceInsertBridgeRef = useRef<ChatInputVoiceInsertBridge>(null)
 
   const {
     fileInputRef,
@@ -323,7 +323,7 @@ export function ChatInput({
   }, [value])
 
   useEffect(() => {
-    if (previewOpenIndex === null) {
+    if (previewOpenIndex == null) {
       return
     }
 
@@ -483,7 +483,7 @@ export function ChatInput({
 
             const pastedFiles = Array.from(event.clipboardData.items)
               .map((item) => (item.kind === 'file' ? item.getAsFile() : null))
-              .filter((file): file is File => file !== null)
+              .filter((file): file is File => file != null)
 
             if (!pastedFiles.length) {
               return

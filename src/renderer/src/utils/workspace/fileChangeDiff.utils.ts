@@ -1,7 +1,7 @@
 export interface FileDiffRow {
   kind: 'context' | 'add' | 'remove' | 'collapsed'
-  oldLineNumber: number | null
-  newLineNumber: number | null
+  oldLineNumber: Nullable<number>
+  newLineNumber: Nullable<number>
   text: string
   hiddenCount?: number
 }

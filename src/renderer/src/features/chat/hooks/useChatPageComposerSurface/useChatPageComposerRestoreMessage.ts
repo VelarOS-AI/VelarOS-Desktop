@@ -13,7 +13,7 @@ const log = Log.tag('chat-page-composer-restore-message')
 async function restoreComposerAttachmentFile(
   sessionId: string,
   attachment: ChatAttachmentMeta
-): Promise<File | null> {
+): Promise<Nullable<File>> {
   const path = attachment.path?.trim()
 
   if (!path) {
@@ -71,10 +71,10 @@ export function useChatPageComposerRestoreMessage({
   sessionId,
   composerDraftLatest,
   monotonic,
-}: UseChatPageComposerRestoreMessageParams): (message: ChatMessage | null) => Promise<void> {
+}: UseChatPageComposerRestoreMessageParams): (message: Nullable<ChatMessage>) => Promise<void> {
   const { start, completeIfActive, isActive } = monotonic
 
-  return useMemoizedFn(async (message: ChatMessage | null): Promise<void> => {
+  return useMemoizedFn(async (message: Nullable<ChatMessage>): Promise<void> => {
     const generation = start()
 
     try {

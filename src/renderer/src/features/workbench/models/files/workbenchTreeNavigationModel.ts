@@ -19,7 +19,7 @@ interface BuildWorkbenchVisibleTreeNodesInput {
 interface WorkbenchTreeKeyboardActionInput {
   expandedPaths: Set<string>
   key: string
-  selectedPath: string | null
+  selectedPath: Nullable<string>
   visibleNodes: WorkbenchVisibleTreeNode[]
 }
 
@@ -46,7 +46,7 @@ export function buildWorkbenchVisibleTreeNodes({
 
 function getSelectedNodeIndex(
   nodes: WorkbenchVisibleTreeNode[],
-  selectedPath: string | null
+  selectedPath: Nullable<string>
 ): number {
   if (!selectedPath) {
     return -1
@@ -58,7 +58,7 @@ function getSelectedNodeIndex(
 function selectNodeAtIndex(
   nodes: WorkbenchVisibleTreeNode[],
   index: number
-): WorkbenchTreeKeyboardAction | null {
+): Nullable<WorkbenchTreeKeyboardAction> {
   const node = nodes[index]
   return node ? { kind: 'select', path: node.entry.path } : null
 }
@@ -66,7 +66,7 @@ function selectNodeAtIndex(
 function selectParentNode(
   nodes: WorkbenchVisibleTreeNode[],
   selectedIndex: number
-): WorkbenchTreeKeyboardAction | null {
+): Nullable<WorkbenchTreeKeyboardAction> {
   const selectedNode = nodes[selectedIndex]
   if (!selectedNode || selectedNode.depth === 0) {
     return null
@@ -86,7 +86,7 @@ export function getWorkbenchTreeKeyboardAction({
   key,
   selectedPath,
   visibleNodes,
-}: WorkbenchTreeKeyboardActionInput): WorkbenchTreeKeyboardAction | null {
+}: WorkbenchTreeKeyboardActionInput): Nullable<WorkbenchTreeKeyboardAction> {
   if (!visibleNodes.length) {
     return null
   }

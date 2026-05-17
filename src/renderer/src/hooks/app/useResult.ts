@@ -12,7 +12,7 @@ import { Result } from '@shared/result'
 import { useMonotonicAsyncRequest, useSetState } from '@hooks/generic'
 interface UseResultState {
   loading: boolean
-  error: AppError | null
+  error: Nullable<AppError>
 }
 
 interface UseResultReturn extends UseResultState {

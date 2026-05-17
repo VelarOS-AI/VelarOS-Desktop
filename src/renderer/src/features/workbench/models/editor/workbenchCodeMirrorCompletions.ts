@@ -9,7 +9,7 @@ import {
 import type { WorkbenchProjectContextIndex } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 
 interface WorkbenchCodeMirrorCompletionResultRequest {
-  path: string | null
+  path: Nullable<string>
   language: string
   content: string
   selectionStart: number
@@ -45,7 +45,7 @@ export function buildWorkbenchCodeMirrorCompletionResult({
   selectionEnd,
   explicit,
   projectContextIndex,
-}: WorkbenchCodeMirrorCompletionResultRequest): CompletionResult | null {
+}: WorkbenchCodeMirrorCompletionResultRequest): Nullable<CompletionResult> {
   const request = buildWorkbenchEditorSuggestionRequest({
     path,
     language,

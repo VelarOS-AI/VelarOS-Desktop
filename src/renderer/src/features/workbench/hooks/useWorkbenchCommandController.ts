@@ -32,7 +32,7 @@ export type {
 } from '@/features/workbench/hooks/workbenchCommand/workbenchCommandLines'
 
 interface UseWorkbenchCommandControllerOptions {
-  activeProject: WorkbenchProject | null
+  activeProject: Nullable<WorkbenchProject>
   rootEntries: WorkbenchDirectoryEntry[]
 }
 
@@ -42,7 +42,7 @@ export function useWorkbenchCommandController({
 }: UseWorkbenchCommandControllerOptions) {
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [commandInput, setCommandInput] = useState('')
-  const [commandResult, setCommandResult] = useState<WorkbenchRunCommandResult | null>(null)
+  const [commandResult, setCommandResult] = useState<Nullable<WorkbenchRunCommandResult>>(null)
   const [commandHistory, setCommandHistory] = useState<WorkbenchCommandHistoryItem[]>([])
   const [commandSuggestions, setCommandSuggestions] = useState<WorkbenchCommandSuggestion[]>([])
   const [isRunningCommand, setIsRunningCommand] = useState(false)
@@ -50,8 +50,8 @@ export function useWorkbenchCommandController({
   const [isValidationStale, setIsValidationStale] = useState(false)
   const [runOutputLines, setRunOutputLines] = useState<WorkbenchRunOutputLine[]>([])
   const [terminalSessions, setTerminalSessions] = useState<WorkbenchTerminalSessionView[]>([])
-  const [activeTerminalSessionId, setActiveTerminalSessionId] = useState<string | null>(null)
-  const activeRunIdRef = useRef<string | null>(null)
+  const [activeTerminalSessionId, setActiveTerminalSessionId] = useState<Nullable<string>>(null)
+  const activeRunIdRef = useRef<string>(null)
   const terminalSessionsRef = useLatest(terminalSessions)
   const activeProjectRef = useLatest(activeProject)
   const runConfigurations = buildWorkbenchRunConfigurations({
@@ -323,7 +323,7 @@ export function useWorkbenchCommandController({
     setTerminalSessions((current) => {
       const next = current.filter((session) => session.id !== sessionId)
       setActiveTerminalSessionId((currentActive) =>
-        currentActive === sessionId ? (next.at(-1)?.id ?? null) : currentActive
+        currentActive === sessionId ? ((<T,>(value: T) => (isPresent(value) ? value : null))(next.at(-1)?.id)) : currentActive
       )
       return next
     })

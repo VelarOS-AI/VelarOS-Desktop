@@ -27,16 +27,16 @@ interface SelfIterationTargetBridgeStatus {
   runtimeStatus: ChatRuntimeState['status']
   isStreaming: boolean
   messageCount: number
-  lastUserText: string | null
-  lastAssistantText: string | null
-  lastTraceSummary: string | null
+  lastUserText: Nullable<string>
+  lastAssistantText: Nullable<string>
+  lastTraceSummary: Nullable<string>
   updatedAt: number
 }
 
 interface SelfIterationTargetBridgeResult {
   sent: boolean
   status: SelfIterationTargetBridgeStatus
-  error: string | null
+  error: Nullable<string>
 }
 
 interface SelfIterationTargetBridge {
@@ -54,7 +54,7 @@ declare global {
   }
 }
 
-function extractMessageText(message: ChatMessage | undefined): string | null {
+function extractMessageText(message: LooseOptional<ChatMessage>): LooseOptional<string> {
   if (!message) {
     return null
   }
@@ -134,14 +134,13 @@ export function useSelfIterationTargetBridge(): void {
         runtimeStatus: currentChat.runtime.status,
         isStreaming: currentChat.isStreaming,
         messageCount: currentChat.messages.length,
-        lastUserText: extractMessageText(lastUser),
-        lastAssistantText: extractMessageText(lastAssistant),
+        lastUserText: extractMessageText(lastUser) || null,
+        lastAssistantText: extractMessageText(lastAssistant) || null,
         lastTraceSummary:
-          latestTraceTurnSummary?.title ??
+          (<T,>(value: T) => (isPresent(value) ? value : null))(latestTraceTurnSummary?.title ??
           lastTrace?.summary ??
           lastTrace?.error ??
-          lastTrace?.toolName ??
-          null,
+          lastTrace?.toolName),
         updatedAt: Date.now(),
       }
     }

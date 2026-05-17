@@ -147,7 +147,7 @@ export const previewOfficeDocument: VelaTool<PreviewOfficeDocumentInput> = {
         const html = buildOfficePreviewHtml({
           parsed,
           inputPath,
-          normalizedInput: normalized.wordInput ?? null,
+          normalizedInput: (isPresent(normalized.wordInput) ? normalized.wordInput : null),
           autoRefresh: input.autoRefresh ?? true,
         })
         const output = input.outputPath
@@ -164,7 +164,7 @@ export const previewOfficeDocument: VelaTool<PreviewOfficeDocumentInput> = {
                 sourceExtension: normalized.wordInput.sourceExtension,
                 convertedFromLegacyDoc: normalized.wordInput.convertedFromLegacyDoc,
                 intermediateFormat: 'docx',
-                converter: normalized.wordInput.converter ?? null,
+                converter: (isPresent(normalized.wordInput.converter) ? normalized.wordInput.converter : null),
               }
             : null,
           preview: {
@@ -413,7 +413,7 @@ async function writePreviewHtml(
 function buildOfficePreviewHtml(input: {
   parsed: ParsedOfficePreview
   inputPath: string
-  normalizedInput: NormalizedWordInput | null
+  normalizedInput: Nullable<NormalizedWordInput>
   autoRefresh: boolean
 }): string {
   const normalizedNotice = input.normalizedInput?.convertedFromLegacyDoc
@@ -556,7 +556,7 @@ h3 { font-size: 19px; margin: 22px 0 8px; }
 
 function buildSummaryHtml(summary: Record<string, unknown>): string {
   const items = Object.entries(summary)
-    .filter(([, value]) => value !== undefined && value !== null)
+    .filter(([, value]) => value !== undefined && value != null)
     .map(([key, value]) => `<span>${escapeHtml(humanizeKey(key))}: ${escapeHtml(String(value))}</span>`)
     .join('')
   return items ? `<div class="summary">${items}</div>` : ''
@@ -610,7 +610,7 @@ function extractDrawingText(xml: string): string[] {
 }
 
 function cellValueToText(value: CellValue): string {
-  if (value === null || value === undefined) return ''
+  if (value == null || value === undefined) return ''
   if (value instanceof Date) return value.toISOString().slice(0, 10)
   if (typeof value !== 'object') return String(value)
   if ('text' in value && typeof value.text === 'string') return value.text

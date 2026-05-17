@@ -33,7 +33,7 @@ export function ComposerActiveChipsBar({
   updateOrchestratorMode,
   updatePromptFeatureGroup,
   updateSelectedSkill,
-}: ComposerActiveChipsBarProps): ReactElement | null {
+}: ComposerActiveChipsBarProps): Nullable<ReactElement> {
   if (!isOrchestratorModeActive && !activePluginOptions.length && !activeSkillOptions.length) {
     return null
   }

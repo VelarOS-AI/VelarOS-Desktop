@@ -41,19 +41,19 @@ const CommandToolRender = memo(
     const args = normalizeArgs(block.args)
     const result = isCommandResult(block.result) ? block.result : null
     const command = result?.command ?? args.command ?? ''
-    const cwd = result?.cwd ?? args.cwd ?? null
+    const cwd = (<T,>(value: T) => (isPresent(value) ? value : null))(result?.cwd ?? args.cwd)
     const tone = getStatusTone(block, result)
     const purpose = inferCommandPurpose(
       command,
       locale,
       result?.verification,
-      result?.backgroundProcess ?? null
+      (isPresent(result?.backgroundProcess) ? result?.backgroundProcess : null)
     )
     const summary = block.error ?? summarizeOutput(result, locale)
     const statusLabel = getToolStatusLabel(block, locale)
     const stdout = result?.stdout ? truncateLocalizedCommandOutput(result.stdout, locale) : ''
     const stderr = result?.stderr ? truncateLocalizedCommandOutput(result.stderr, locale) : ''
-    const backgroundProcess = result?.backgroundProcess ?? null
+    const backgroundProcess = (isPresent(result?.backgroundProcess) ? result?.backgroundProcess : null)
     const displayCommand = command && formatPathForDisplay ? formatPathForDisplay(command) : command
     const displayCwd = cwd && formatPathForDisplay ? formatPathForDisplay(cwd) : cwd
     const displayBackgroundProcess =

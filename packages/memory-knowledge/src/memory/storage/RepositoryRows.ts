@@ -63,7 +63,7 @@ export interface MemoryIndexStatusCountRow {
   count: number
 }
 
-type SqlParam = string | number | bigint | Uint8Array | null
+type SqlParam = Nullable<string | number | bigint | Uint8Array>
 
 /** 用于判断索引是否与当前 embedding runtime 匹配。 */
 interface MemoryEmbeddingRuntimeSelection {
@@ -203,7 +203,7 @@ class MemoryRows {
   /** 构造重建索引候选查询。 */
   public buildMemoryReindexQuery(
     options: MemoryReindexOptions,
-    runtime: MemoryEmbeddingRuntimeSelection | null = null
+    runtime: Nullable<MemoryEmbeddingRuntimeSelection> = null
   ): { sql: string; params: SqlParam[] } {
     const scopeWhere = this.buildMemoryScopeWhereClause({
       includeArchived: options.includeArchived,

@@ -28,18 +28,18 @@ interface SelfIterationHostRestartRequestInput {
   runId: string
   promotion: SelfIterationPromotionResult
   modelRequiresRestart: boolean
-  modelRestartReason?: string | null
-  promotionReason?: string | null
+  modelRestartReason?: LooseOptional<string>
+  promotionReason?: LooseOptional<string>
   now?: number
 }
 
 interface SelfIterationHostRestartStorage {
-  getItem: (key: string) => string | null
+  getItem: (key: string) => Nullable<string>
   setItem: (key: string, value: string) => void
   removeItem: (key: string) => void
 }
 
-function getLocalStorage(): SelfIterationHostRestartStorage | null {
+function getLocalStorage(): Nullable<SelfIterationHostRestartStorage> {
   try {
     return window.localStorage
   } catch (error) {
@@ -49,14 +49,14 @@ function getLocalStorage(): SelfIterationHostRestartStorage | null {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
+  return typeof value === 'object' && value != null
 }
 
-function readString(value: unknown): string | null {
+function readString(value: unknown): Nullable<string> {
   return typeof value === 'string' && value.trim() ? value : null
 }
 
-function readNumber(value: unknown): number | null {
+function readNumber(value: unknown): Nullable<number> {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
@@ -72,7 +72,7 @@ export function getSelfIterationHostRestartChangedFiles(changedFiles: string[]):
 
 export function createSelfIterationHostRestartRequest(
   input: SelfIterationHostRestartRequestInput
-): SelfIterationHostRestartRequest | null {
+): Nullable<SelfIterationHostRestartRequest> {
   const restartFiles = getSelfIterationHostRestartChangedFiles(input.promotion.changedFiles)
   if (!input.modelRequiresRestart && !restartFiles.length) {
     return null
@@ -105,7 +105,7 @@ export function saveSelfIterationHostRestartRequest(
 
 export function readSelfIterationHostRestartRequest(
   storage = getLocalStorage()
-): SelfIterationHostRestartRequest | null {
+): Nullable<SelfIterationHostRestartRequest> {
   if (!storage) {
     return null
   }
@@ -129,7 +129,7 @@ export function readSelfIterationHostRestartRequest(
       ? parsed.changedFiles.filter((item): item is string => typeof item === 'string')
       : []
 
-    if (!sessionId || !runId || !reason || requestedAt === null) {
+    if (!sessionId || !runId || !reason || requestedAt == null) {
       return null
     }
 

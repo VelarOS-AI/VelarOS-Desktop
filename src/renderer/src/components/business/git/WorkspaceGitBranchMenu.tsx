@@ -112,7 +112,7 @@ export interface WorkspaceGitBranchMenuProps {
   disabled: boolean
   branchSearch: string
   expandedBranchGroups: Set<string>
-  searchInputRef: React.RefObject<HTMLInputElement | null>
+  searchInputRef: React.RefObject<Nullable<HTMLInputElement>>
   openCreateDialogAfterMenuCloseRef: React.RefObject<boolean>
   onBranchSearchChange: (v: string) => void
   onToggleBranchGroup: (key: string) => void
@@ -185,7 +185,7 @@ export function WorkspaceGitBranchMenu({
     )
   }
 
-  function renderTrieNode(node: BranchTrieNode, depth: number): ReactElement | null {
+  function renderTrieNode(node: BranchTrieNode, depth: number): Nullable<ReactElement> {
     const leafPad = LIST_ROW_PADDING_PX + depth * BRANCH_TREE_INDENT_STEP_PX
 
     const childKeys = sortedTrieKeys(node.children)

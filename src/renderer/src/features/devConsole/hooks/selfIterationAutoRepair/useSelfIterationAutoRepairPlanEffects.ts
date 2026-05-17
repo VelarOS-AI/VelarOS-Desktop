@@ -16,12 +16,12 @@ import {
 } from './selfIterationAutoRepair.pure'
 
 export function useSelfIterationAutoRepairPlanEffects(params: {
-  plan: AutoRepairPlan | null
-  setPlan: Dispatch<SetStateAction<AutoRepairPlan | null>>
+  plan: Nullable<AutoRepairPlan>
+  setPlan: Dispatch<SetStateAction<Nullable<AutoRepairPlan>>>
   runtimeStatus: ChatRunStatus
   isStreaming: boolean
   isBusy: boolean
-  latestVerification: SelfIterationVerificationEvidence | null
+  latestVerification: Nullable<SelfIterationVerificationEvidence>
   latestVerificationFailed: boolean
   dispatchAutoRepair: (
     currentPlan: AutoRepairPlan,

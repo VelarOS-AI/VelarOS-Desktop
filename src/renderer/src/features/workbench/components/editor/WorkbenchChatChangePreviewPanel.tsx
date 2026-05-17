@@ -25,7 +25,7 @@ type WorkbenchChatChangeAction = 'added' | 'deleted' | 'modified' | 'renamed' | 
 interface WorkbenchChatChangePreviewPanelProps {
   activeItem: WorkbenchGitChangeItem
   items: WorkbenchGitChangeItem[]
-  pendingFileAction: string | null
+  pendingFileAction: Nullable<string>
   projectRoot: string
   sessionId: string
   onOpenFile: (path: string) => void

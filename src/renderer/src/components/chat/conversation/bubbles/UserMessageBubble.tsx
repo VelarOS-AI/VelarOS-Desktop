@@ -39,7 +39,7 @@ export function UserMessageBubble({
     () => message.serialized?.imageAttachments ?? [],
     [message.serialized]
   )
-  const [previewOpenIndex, setPreviewOpenIndex] = useState<number | null>(null)
+  const [previewOpenIndex, setPreviewOpenIndex] = useState<Nullable<number>>(null)
   const previewItems = useMemo(
     () => buildPreviewItems(message.attachments ?? [], imageAttachments),
     [imageAttachments, message.attachments]

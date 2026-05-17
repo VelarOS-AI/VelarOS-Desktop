@@ -56,27 +56,27 @@ export interface ChatContextEvidenceRecord {
   lifecycle: ChatContextEvidenceLifecycle
   createdAt: number
   summary: string
-  path?: string | null
-  revision?: string | null
-  contentHash?: string | null
-  excerpt?: string | null
-  fullPayloadRef?: string | null
-  freshness?: ChatContextEvidenceFreshness | null
-  score?: number | null
+  path?: LooseOptional<string>
+  revision?: LooseOptional<string>
+  contentHash?: LooseOptional<string>
+  excerpt?: LooseOptional<string>
+  fullPayloadRef?: LooseOptional<string>
+  freshness?: LooseOptional<ChatContextEvidenceFreshness>
+  score?: LooseOptional<number>
   metadata?: Record<string, unknown>
 }
 
 export interface StreamUsageTelemetryPayload {
   kind: 'usage-telemetry'
-  turn: number | null
-  provider?: ChatProviderId | null
+  turn: Nullable<number>
+  provider?: LooseOptional<ChatProviderId>
   model: string
-  inputTokens: number | null
-  outputTokens: number | null
-  totalTokens: number | null
-  reasoningTokens: number | null
-  cachedInputTokens?: number | null
-  costUsd?: number | null
+  inputTokens: Nullable<number>
+  outputTokens: Nullable<number>
+  totalTokens: Nullable<number>
+  reasoningTokens: Nullable<number>
+  cachedInputTokens?: LooseOptional<number>
+  costUsd?: LooseOptional<number>
   source: ChatContextUsageAccountingSource
   confidence: ChatContextUsageAccountingConfidence
   timestamp: number
@@ -95,8 +95,8 @@ export interface StreamTurnEndPayload {
 export interface StreamReconnectingPayload {
   kind: 'reconnecting'
   attempt: number
-  maxAttempts?: number | null
-  message?: string | null
+  maxAttempts?: LooseOptional<number>
+  message?: LooseOptional<string>
 }
 
 export interface StreamDonePayload {
@@ -197,14 +197,14 @@ export const ChatRuntimeEvents = {
 
   reconnecting(
     attempt: number,
-    maxAttempts?: number | null,
-    message?: string | null
+    maxAttempts?: LooseOptional<number>,
+    message?: LooseOptional<string>
   ): StreamReconnectingPayload {
     return {
       kind: 'reconnecting',
       attempt,
-      maxAttempts: maxAttempts ?? null,
-      message: message ?? null,
+      maxAttempts: (isPresent(maxAttempts) ? maxAttempts : null),
+      message: (isPresent(message) ? message : null),
     }
   },
 

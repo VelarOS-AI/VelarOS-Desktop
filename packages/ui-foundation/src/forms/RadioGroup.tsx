@@ -29,7 +29,7 @@ interface RadioGroupContextValue {
   disabled?: boolean
 }
 
-const RadioGroupContext = createContext<RadioGroupContextValue | null>(null)
+const RadioGroupContext = createContext<Nullable<RadioGroupContextValue>>(null)
 
 function useRadioGroupContext(): RadioGroupContextValue {
   const ctx = useContext(RadioGroupContext)

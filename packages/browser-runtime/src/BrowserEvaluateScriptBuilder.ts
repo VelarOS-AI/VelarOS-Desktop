@@ -38,7 +38,7 @@ class BrowserEvaluateScriptBuilder {
         }
       }
       const simplify = (value, depth = 0, seen = new WeakSet()) => {
-        if (value === null || value === undefined) return value
+        if (value == null || value === undefined) return value
         const type = typeof value
         if (type === 'string' || type === 'number' || type === 'boolean') return value
         if (type === 'bigint' || type === 'symbol' || type === 'function') return String(value)

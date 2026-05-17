@@ -31,18 +31,18 @@ export interface SelfIterationRestartResumeIntent {
 
 export interface BuildSelfIterationRestartResumePromptInput {
   run: SelfIterationRunRecord
-  workspaceRoot: string | null
-  resumeBrief: string | null
-  latestVerification: SelfIterationVerificationEvidence | null
-  targetDiagnostic: SelfIterationTargetDiagnostic | null
-  targetRuntimeSnapshot: SelfIterationTargetRuntimeSnapshot | null
+  workspaceRoot: Nullable<string>
+  resumeBrief: Nullable<string>
+  latestVerification: Nullable<SelfIterationVerificationEvidence>
+  targetDiagnostic: Nullable<SelfIterationTargetDiagnostic>
+  targetRuntimeSnapshot: Nullable<SelfIterationTargetRuntimeSnapshot>
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
+  return typeof value === 'object' && value != null
 }
 
-function readString(value: unknown): string | null {
+function readString(value: unknown): Nullable<string> {
   return typeof value === 'string' && value.trim() ? value : null
 }
 
@@ -90,7 +90,7 @@ export function savePendingSelfIterationRestartResume(
   window.localStorage.setItem(SELF_ITERATION_RESTART_RESUME_STORAGE_KEY, JSON.stringify(intent))
 }
 
-export function readPendingSelfIterationRestartResume(): SelfIterationRestartResumeIntent | null {
+export function readPendingSelfIterationRestartResume(): Nullable<SelfIterationRestartResumeIntent> {
   try {
     const raw = window.localStorage.getItem(SELF_ITERATION_RESTART_RESUME_STORAGE_KEY)
     if (!raw) {
@@ -131,10 +131,10 @@ export function readPendingSelfIterationRestartResume(): SelfIterationRestartRes
   }
 }
 
-export function readPendingSelfIterationRestartResumeIds(): {
+export function readPendingSelfIterationRestartResumeIds(): LooseOptional<{
   sessionId: string
   runId: string
-} | null {
+}> {
   const pending = readPendingSelfIterationRestartResume()
   return pending ? { sessionId: pending.sessionId, runId: pending.runId } : null
 }
@@ -144,5 +144,5 @@ export function clearPendingSelfIterationRestartResume(): void {
 }
 
 export function hasPendingSelfIterationRestartResume(): boolean {
-  return readPendingSelfIterationRestartResume() !== null
+  return readPendingSelfIterationRestartResume() != null
 }

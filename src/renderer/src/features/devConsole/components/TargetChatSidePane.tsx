@@ -31,7 +31,7 @@ export interface TargetChatSidePaneProps {
   subtitleBranchName?: LooseOptional<string>
   conversation: ChatConversationState
   composer: ReactElement
-  scrollRef: RefObject<HTMLDivElement | null>
+  scrollRef: RefObject<Nullable<HTMLDivElement>>
 }
 
 export function TargetChatSidePane({

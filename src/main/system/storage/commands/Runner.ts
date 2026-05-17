@@ -334,7 +334,7 @@ class SystemCommands {
     error: Error,
     truncated: boolean,
     background = false,
-    logPath: string | null = null
+    logPath: Nullable<string> = null
   ): SystemCommandResult {
     const failureStderr = stderr.trim() ? `${stderr.trim()}\n${error.message}` : error.message
 

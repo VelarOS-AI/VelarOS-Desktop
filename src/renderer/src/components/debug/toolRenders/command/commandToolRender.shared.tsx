@@ -44,7 +44,7 @@ export function getCommandScopeLabel(toolName: string, locale: AppLocale): strin
 
 export function getStatusLabel(
   block: ToolCallBlock,
-  result: WorkspaceCommandResult | null,
+  result: Nullable<WorkspaceCommandResult>,
   locale: AppLocale
 ): string {
   if (block.isRunning) {
@@ -68,7 +68,7 @@ export function getStatusLabel(
 
 export function getStatusTone(
   block: ToolCallBlock,
-  result: WorkspaceCommandResult | null
+  result: Nullable<WorkspaceCommandResult>
 ): 'running' | 'success' | 'error' | 'warning' {
   if (block.isRunning) {
     return 'running'
@@ -87,7 +87,7 @@ export function getStatusTone(
 
 export function getStatusIcon(
   block: ToolCallBlock,
-  result: WorkspaceCommandResult | null
+  result: Nullable<WorkspaceCommandResult>
 ): ReactElement {
   if (block.isRunning) {
     return <span className={styles.runningStatusDot} aria-hidden="true" />
@@ -107,8 +107,8 @@ export function getStatusIcon(
 export function inferCommandPurpose(
   command: string,
   locale: AppLocale,
-  verification?: WorkspaceVerificationSummary | null,
-  backgroundProcess?: WorkspaceBackgroundProcessInfo | null
+  verification?: LooseOptional<WorkspaceVerificationSummary>,
+  backgroundProcess?: LooseOptional<WorkspaceBackgroundProcessInfo>
 ): string {
   if (backgroundProcess?.reason) {
     return backgroundProcess.reason
@@ -188,9 +188,9 @@ export function inferCommandPurpose(
 }
 
 export function summarizeOutput(
-  result: WorkspaceCommandResult | null,
+  result: Nullable<WorkspaceCommandResult>,
   locale: AppLocale
-): string | null {
+): Nullable<string> {
   if (!result) {
     return null
   }

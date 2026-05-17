@@ -55,7 +55,7 @@ async function runBrowserRecipeSkeleton(input: RunBrowserRecipeSkeletonInput, ct
   }
   let beforeSnapshot = null
   let afterSnapshot = null
-  let snapshotSaveSkippedReason: string | null = null
+  let snapshotSaveSkippedReason: Nullable<string> = null
   const shouldSaveSnapshots = dryRun !== true && saveSnapshots !== false
 
   // 真实执行前保存 before snapshot，方便比较自动化前后页面。
@@ -109,8 +109,8 @@ async function runBrowserRecipeSkeleton(input: RunBrowserRecipeSkeletonInput, ct
   }
 
   const snapshotArtifacts = {
-    before: beforeSnapshot?.artifact ?? null,
-    after: afterSnapshot?.artifact ?? null,
+    before: (isPresent(beforeSnapshot?.artifact) ? beforeSnapshot?.artifact : null),
+    after: (isPresent(afterSnapshot?.artifact) ? afterSnapshot?.artifact : null),
   }
   // 汇总执行计划、步骤结果和 snapshot 元数据，作为 runs/ 的持久化内容。
   const runRecord = buildBrowserRecipeRunRecord({

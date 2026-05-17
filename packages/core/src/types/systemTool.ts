@@ -23,7 +23,7 @@ export interface SystemToolPromptHint {
   label: string
   commands: string[]
   availableCommand: string
-  path: string | null
+  path: Nullable<string>
   prompt: string
 }
 
@@ -34,7 +34,7 @@ export interface SystemToolInstallSuggestion {
   command: string
   packageName: string
   reason: string
-  installCommand: string | null
+  installCommand: Nullable<string>
   installAvailable: boolean
   detectedAt: number
   triggeredBy: {
@@ -55,9 +55,9 @@ export interface SystemToolInstallRequest {
 
 export interface SystemToolInstallResult {
   suggestion: SystemToolInstallSuggestion
-  installCommand: string | null
-  commandResult: WorkspaceCommandResult | null
+  installCommand: Nullable<string>
+  commandResult: Nullable<WorkspaceCommandResult>
   installed: boolean
-  path: string | null
+  path: Nullable<string>
   message: string
 }

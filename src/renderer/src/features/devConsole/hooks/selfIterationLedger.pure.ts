@@ -26,25 +26,17 @@ export type LedgerRuntimeStatus =
   | 'awaiting-input'
 
 export type LedgerRuntimePhase =
-  | 'understanding'
-  | 'planning'
-  | 'researching'
-  | 'executing'
-  | 'verifying'
-  | 'synthesizing'
-  | 'waiting-confirmation'
-  | 'completed'
-  | null
+  LooseOptional<'understanding' | 'planning' | 'researching' | 'executing' | 'verifying' | 'synthesizing' | 'waiting-confirmation' | 'completed'>
 
 const TERMINAL_RUN_STATUSES = new Set<SelfIterationRunStatus>(['aborted', 'completed', 'failed'])
 
-export function isTerminalSelfIterationRun(run: SelfIterationRunRecord | null): boolean {
+export function isTerminalSelfIterationRun(run: Nullable<SelfIterationRunRecord>): boolean {
   return run ? TERMINAL_RUN_STATUSES.has(run.status) : false
 }
 
 export function mapLedgerRuntimeStatus(
   status: LedgerRuntimeStatus
-): SelfIterationRunStatus | null {
+): Nullable<SelfIterationRunStatus> {
   switch (status) {
     case 'running':
       return 'running'
@@ -64,7 +56,7 @@ export function mapLedgerRuntimeStatus(
   }
 }
 
-export function mapLedgerRuntimePhase(phase: LedgerRuntimePhase): SelfIterationRunPhase | null {
+export function mapLedgerRuntimePhase(phase: LedgerRuntimePhase): Nullable<SelfIterationRunPhase> {
   switch (phase) {
     case 'understanding':
     case 'researching':
@@ -81,6 +73,7 @@ export function mapLedgerRuntimePhase(phase: LedgerRuntimePhase): SelfIterationR
     case 'waiting-confirmation':
       return 'paused'
     case null:
+    case undefined:
       return null
   }
 }
@@ -109,7 +102,7 @@ export function buildSelfIterationContinuationBrief(
     recentTrace ? `Recent trace:\n${recentTrace}` : 'Recent trace: none',
     'Resume by checking the current diff, continuing the smallest useful next step, and running relevant verification before reporting completion.',
   ]
-    .filter((line): line is string => line !== null)
+    .filter((line): line is string => line != null)
     .join('\n')
 }
 

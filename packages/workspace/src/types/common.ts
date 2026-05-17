@@ -1,4 +1,4 @@
-export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
+export type JsonValue = Nullable<boolean | number | string | JsonValue[] | { [key: string]: JsonValue }>;
 
 export type RiskLevel = "low" | "medium" | "high";
 

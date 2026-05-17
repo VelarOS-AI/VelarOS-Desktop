@@ -20,8 +20,8 @@ export interface UseDevConsoleDraftActionsInput {
   locale: string
   t: Translate
   resumeBrief: LooseOptional<string>
-  targetDiagnostic: SelfIterationTargetDiagnostic | null
-  targetRuntimeSnapshot: SelfIterationTargetRuntimeSnapshot | null
+  targetDiagnostic: Nullable<SelfIterationTargetDiagnostic>
+  targetRuntimeSnapshot: Nullable<SelfIterationTargetRuntimeSnapshot>
 }
 
 export interface UseDevConsoleDraftActionsResult {

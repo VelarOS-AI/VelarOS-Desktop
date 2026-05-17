@@ -88,7 +88,7 @@ export interface DataTableProps<T> {
   /**
    * Empty-state leading visual. Omit for the default table icon; pass `null` to hide (fully custom `emptySlot`).
    */
-  emptyIcon?: ReactNode | null
+  emptyIcon?: LooseOptional<ReactNode>
   loading?: boolean
   loadingSlot?: ReactNode
   size?: 'sm' | 'md'
@@ -97,10 +97,10 @@ export interface DataTableProps<T> {
   borderless?: boolean
   className?: string
   tableClassName?: string
-  selectedRowKey?: string | null
+  selectedRowKey?: LooseOptional<string>
   onRowClick?: (record: T, rowIndex: number) => void
   /** Initial client-side sort; user can change via sortable headers */
-  defaultSort?: DataTableSortState | null
+  defaultSort?: LooseOptional<DataTableSortState>
   /** Toolbar / title row rendered above `<thead>` (sticky header stays on the table block). */
   headerSlot?: ReactNode
   /** Extra footer above built-in pagination (if any). */
@@ -121,7 +121,7 @@ export interface DataTableProps<T> {
   bodyMaxHeight?: number | string
 }
 
-function colStyle(width?: number | string, minWidth?: number | string): CSSProperties | undefined {
+function colStyle(width?: number | string, minWidth?: number | string) {
   const style: CSSProperties = {}
   if (width !== undefined) {
     style.width = typeof width === 'number' ? `${width}px` : width
@@ -135,7 +135,7 @@ function colStyle(width?: number | string, minWidth?: number | string): CSSPrope
 function applySort<T>(
   rows: readonly T[],
   columns: Array<DataTableColumn<T>>,
-  sortState: DataTableSortState | null,
+  sortState: Nullable<DataTableSortState>,
 ): T[] {
   if (!sortState) {
     return [...rows]
@@ -156,7 +156,7 @@ function DataTablePaginationBar({
 }: {
   config: DataTablePaginationConfig
   rowCount: number
-}): ReactElement | null {
+}): Nullable<ReactElement> {
   if (rowCount === 0) {
     return null
   }
@@ -259,7 +259,7 @@ function DataTableInner<T>({
   const selectionNarrow = !selectionFit && selectionColWidth <= 32
   const colCount = columns.length + (hasSelection ? 1 : 0)
   const interactive = !!onRowClick
-  const [sortState, setSortState] = useState<DataTableSortState | null>(() => defaultSort ?? null)
+  const [sortState, setSortState] = useState<Nullable<DataTableSortState>>(() => (isPresent(defaultSort) ? defaultSort : null))
 
   const sortedData = useMemo(
     () => applySort(data, columns, sortState),
@@ -359,7 +359,7 @@ function DataTableInner<T>({
 
   const showFooter = !!(footerSlot ?? (pagination && !loading))
 
-  const tableScrollStyle = useMemo((): CSSProperties | undefined => {
+  const tableScrollStyle = useMemo(() => {
     if (bodyMaxHeight === undefined) {
       return undefined
     }
@@ -505,7 +505,7 @@ function DataTableInner<T>({
             ) : data.length === 0 ? (
               <tr className={'velar-data-table-empty-row'}>
                 <td colSpan={colCount} className={'velar-data-table-empty-cell'}>
-                  {emptyIcon !== null ? (
+                  {emptyIcon != null ? (
                     <div className={'velar-data-table-empty-state'}>
                       {emptyIcon ?? (
                         <Table2

@@ -44,7 +44,7 @@ export interface WorkspaceGitCommitControlPreviewProps {
   changedFiles?: number
   dirty?: boolean
   disabled?: boolean
-  pendingAction?: 'commit' | 'switch' | 'update' | 'upload' | null
+  pendingAction?: LooseOptional<'commit' | 'switch' | 'update' | 'upload'>
   variant?: WorkspaceGitCommitControlVariant
 }
 
@@ -71,7 +71,7 @@ function WorkspaceGitDirtyPill({
 }: {
   summary: SystemWorkspaceGitSummary
   onSwitch: (rootPath: string) => void
-}): ReactElement | null {
+}): Nullable<ReactElement> {
   const { t } = useI18n()
   if (!summary.repository || !summary.status || summary.status.isClean) return null
   const dirtyFiles = summary.status.changedFiles
@@ -109,7 +109,7 @@ export function WorkspaceGitCommitControlPreview({
 }: WorkspaceGitCommitControlPreviewProps): ReactElement {
   const { t } = useI18n()
   const isDirty = dirty ?? (changedFiles > 0 || additions > 0 || deletions > 0)
-  const isBusy = pendingAction !== null
+  const isBusy = pendingAction != null
   const isCommitting = pendingAction === 'commit'
   const isSwitching = pendingAction === 'switch'
   const isGitRemoteActionPending = pendingAction === 'update' || pendingAction === 'upload'
@@ -196,7 +196,7 @@ export function WorkspaceGitCommitControl({
   disabled = false,
   variant = 'split-actions',
   onRepositoryChanged,
-}: WorkspaceGitCommitControlProps): ReactElement | null {
+}: WorkspaceGitCommitControlProps): Nullable<ReactElement> {
   const { t } = useI18n()
 
   // 单次 IPC：activeSummary 从批量结果中派生，无需第二路请求
@@ -210,7 +210,7 @@ export function WorkspaceGitCommitControl({
 
   const panel = useGitCommitPanel(sessionId, refresh, onRepositoryChanged)
 
-  const status = summary?.status ?? null
+  const status = (isPresent(summary?.status) ? summary?.status : null)
 
   // 非活跃工作区中有未提交改动的摘要（排除当前 active root）
   const otherDirtySummaries = summaries.filter(
@@ -230,34 +230,10 @@ export function WorkspaceGitCommitControl({
   }
 
   const isDirty = !status.isClean
-  const {
-    isBusy,
-    isCommitting,
-    isSwitching,
-    isCreatingBranch,
-    isGitRemoteActionPending,
-    pendingBranch,
-    pendingAction,
-    branchMenuOpen,
-    gitActionMenuOpen,
-    branchSearch,
-    expandedBranchGroups,
-    createDialogOpen,
-    newBranchName,
-    branchSearchInputRef,
-    openCreateDialogAfterMenuCloseRef,
-    setBranchMenuOpenState,
-    setGitActionMenuOpenState,
-    setBranchSearch,
-    toggleBranchGroup,
-    openCreateBranchDialog,
-    setCreateDialogOpen,
-    setNewBranchName,
-    handleCommit,
-    handleGitRemoteAction,
-    handleSwitchBranch,
-    handleConfirmCreateBranch,
-  } = panel
+    const objectAssemblySource233 = panel
+  const { isBusy, isCommitting, isSwitching, isCreatingBranch, isGitRemoteActionPending, pendingBranch, pendingAction, branchMenuOpen, gitActionMenuOpen, branchSearch } = objectAssemblySource233
+  const { expandedBranchGroups, createDialogOpen, newBranchName, branchSearchInputRef, openCreateDialogAfterMenuCloseRef, setBranchMenuOpenState, setGitActionMenuOpenState, setBranchSearch, toggleBranchGroup, openCreateBranchDialog } = objectAssemblySource233
+  const { setCreateDialogOpen, setNewBranchName, handleCommit, handleGitRemoteAction, handleSwitchBranch, handleConfirmCreateBranch } = objectAssemblySource233
 
   const isDisabled = disabled || !isDirty || isBusy
   const branch = status.branch ?? t('common.unknown')

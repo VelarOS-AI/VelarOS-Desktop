@@ -227,7 +227,7 @@ test('runAutomaticVerification only emits the missing-permission follow-up once 
 test('runAutomaticVerification executes verification when mode and tool access allow it', async () => {
   const snapshot = createSnapshot()
   const toolEvents: string[] = []
-  let recordedStatus: WorkspaceVerificationStatus | null = null
+  let recordedStatus: Nullable<WorkspaceVerificationStatus> = null
   const result = await runAutomaticVerification({
     mode: 'quick',
     toolContext: createToolContext({

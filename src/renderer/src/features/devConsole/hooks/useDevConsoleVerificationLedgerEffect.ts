@@ -7,8 +7,8 @@ import { summarizeVerificationEvidence } from '@/features/devConsole/selfIterati
 import { rendererIpc } from '@/ipc'
 
 export interface UseDevConsoleVerificationLedgerEffectInput {
-  activeSelfRun: SelfIterationRunRecord | null
-  latestVerification: SelfIterationVerificationEvidence | null
+  activeSelfRun: Nullable<SelfIterationRunRecord>
+  latestVerification: Nullable<SelfIterationVerificationEvidence>
   latestVerificationFailed: boolean
   recordedVerificationTraceIdsRef: MutableRefObject<Set<string>>
   selfIteration: Pick<ReturnType<typeof useSelfIterationLedger>, 'refresh'>

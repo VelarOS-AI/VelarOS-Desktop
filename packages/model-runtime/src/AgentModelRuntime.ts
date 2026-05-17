@@ -33,7 +33,7 @@ class AgentModelRuntime {
   public createAgentProvider(
     config: Pick<ChatConfig, 'apiKey' | 'baseURL'> & {
       provider?: ChatProviderId
-      adapter?: AgentProviderAdapterConfig | null
+      adapter?: LooseOptional<AgentProviderAdapterConfig>
     }
   ): AgentProvider {
     return modelAdapterRegistry.createLanguageModelFactory({

@@ -9,7 +9,7 @@ export interface ChatBrowserWindowLayout {
   browserPopoutOpen: boolean
   sessionTransitionOverlayClassName: string
   showBrowserSidePane: boolean
-  sidePaneClassName: string | undefined
+  sidePaneClassName?: string
 }
 
 export function computeChatBrowserWindowLayout(input: {

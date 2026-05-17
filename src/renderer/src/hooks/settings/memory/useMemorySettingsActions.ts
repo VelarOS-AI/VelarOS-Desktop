@@ -15,8 +15,8 @@ import { rendererIpc } from '@/ipc'
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
 interface UseMemorySettingsActionsOptions {
-  selectedId: string | null
-  loadData: (preferredSelectedId?: string | null) => Promise<void>
+  selectedId: Nullable<string>
+  loadData: (preferredSelectedId?: LooseOptional<string>) => Promise<void>
   setFeedback: Dispatch<SetStateAction<MemoryFeedback>>
   t: Translate
 }
@@ -24,10 +24,10 @@ interface UseMemorySettingsActionsOptions {
 interface UseMemorySettingsActionsReturn {
   submitting: boolean
   editOpen: boolean
-  deleteTarget: MemoryRecord | null
+  deleteTarget: Nullable<MemoryRecord>
   draft: MemoryDraft
   setEditOpen: (open: boolean) => void
-  setDeleteTarget: (memory: MemoryRecord | null) => void
+  setDeleteTarget: (memory: Nullable<MemoryRecord>) => void
   updateDraft: (patch: Partial<MemoryDraft>) => void
   openCreateDialog: () => void
   openEditDialog: (memory: MemoryRecord) => void
@@ -51,7 +51,7 @@ export function useMemorySettingsActions({
 }: UseMemorySettingsActionsOptions): UseMemorySettingsActionsReturn {
   const [submitting, setSubmitting] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
-  const [deleteTarget, setDeleteTarget] = useState<MemoryRecord | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Nullable<MemoryRecord>>(null)
   const [draft, setDraft] = useState<MemoryDraft>(() => createDraft())
   const selectedIdRef = useLatest(selectedId)
   const loadDataLatest = useLatest(loadData)

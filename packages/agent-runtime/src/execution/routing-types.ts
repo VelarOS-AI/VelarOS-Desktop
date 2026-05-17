@@ -7,15 +7,15 @@ import type {
 } from '@velaros/core/types'
 
 interface ResolvedTaskRoute {
-  workflowType: WorkflowType | null
-  expectedOutput: AgentRoleExpectedOutputKind | null
+  workflowType: Nullable<WorkflowType>
+  expectedOutput: Nullable<AgentRoleExpectedOutputKind>
   suggestedNextRoles: AgentRoleId[]
   executionPlan: ExecutionTaskPlanStep[]
 }
 
 interface ValidateDelegationArgs {
-  currentTask: ExecutionTaskRecord | null
-  currentRoleId: AgentRoleId | null
+  currentTask: Nullable<ExecutionTaskRecord>
+  currentRoleId: Nullable<AgentRoleId>
   targetRoleId: AgentRoleId
   fallbackAllowedRoles?: AgentRoleId[]
 }
@@ -23,8 +23,8 @@ interface ValidateDelegationArgs {
 interface DelegationValidationResult {
   allowed: boolean
   allowedNextRoles: AgentRoleId[]
-  selectedPlanStepId: string | null
-  reason: string | null
+  selectedPlanStepId: Nullable<string>
+  reason: Nullable<string>
 }
 
 export type {

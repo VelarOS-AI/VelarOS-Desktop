@@ -13,7 +13,7 @@ import {
 const SettledRunStatuses = new Set(['completed', 'failed', 'aborted', 'max-steps'])
 
 interface UseWorkbenchChatChangePreviewOptions {
-  activeDiffItem: WorkbenchGitChangeItem | null
+  activeDiffItem: Nullable<WorkbenchGitChangeItem>
   changeItems: WorkbenchGitChangeItem[]
   enabled: boolean
   onOpenDiff: (item: WorkbenchGitChangeItem) => void
@@ -24,10 +24,10 @@ interface UseWorkbenchChatChangePreviewOptions {
 interface WorkbenchChatChangePreviewState {
   active: boolean
   items: WorkbenchGitChangeItem[]
-  runKey: string | null
+  runKey: Nullable<string>
 }
 
-function messageBelongsToCurrentRun(message: ChatMessage, runStartedAt: number | null): boolean {
+function messageBelongsToCurrentRun(message: ChatMessage, runStartedAt: Nullable<number>): boolean {
   if (!runStartedAt) {
     return false
   }
@@ -72,7 +72,7 @@ function hasChangedSinceBaseline(
 function pickPreviewItem(
   items: WorkbenchGitChangeItem[],
   orderedPaths: readonly string[]
-): WorkbenchGitChangeItem | null {
+): Nullable<WorkbenchGitChangeItem> {
   for (const path of [...orderedPaths].reverse()) {
     const match = items.find((item) => item.path === path || item.originalPath === path)
     if (match) {
@@ -80,7 +80,7 @@ function pickPreviewItem(
     }
   }
 
-  return items[0] ?? null
+  return (isPresent(items[0]) ? items[0] : null)
 }
 
 export function useWorkbenchChatChangePreview({
@@ -94,17 +94,17 @@ export function useWorkbenchChatChangePreview({
   const activeDiffItemLatest = useLatest(activeDiffItem)
   const onOpenDiffLatest = useLatest(onOpenDiff)
   const onRefreshWorkspaceAndGitLatest = useLatest(onRefreshWorkspaceAndGit)
-  const handledWorkspaceRefreshKeyRef = useRef<string | null>(null)
-  const handledFinishedRunKeyRef = useRef<string | null>(null)
-  const handledAutoOpenKeyRef = useRef<string | null>(null)
-  const autoOpenedItemRef = useRef<{ itemKey: string; runKey: string } | null>(null)
-  const suppressedAutoOpenRunKeyRef = useRef<string | null>(null)
+  const handledWorkspaceRefreshKeyRef = useRef<string>(null)
+  const handledFinishedRunKeyRef = useRef<string>(null)
+  const handledAutoOpenKeyRef = useRef<string>(null)
+  const autoOpenedItemRef = useRef<{ itemKey: string; runKey: string }>(null)
+  const suppressedAutoOpenRunKeyRef = useRef<string>(null)
   const [baselineItemsByRunKey, setBaselineItemsByRunKey] = useState<
     ReadonlyMap<string, WorkbenchGitChangeItem[]>
   >(() => new Map())
   const runStartedAt = session.runtime.lastRunStartedAt
   const runKey = session.kind === 'chat' && runStartedAt ? `${session.id}:${runStartedAt}` : null
-  const baselineItems = runKey ? (baselineItemsByRunKey.get(runKey) ?? null) : null
+  const baselineItems = runKey ? ((<T,>(value: T) => (isPresent(value) ? value : null))(baselineItemsByRunKey.get(runKey))) : null
   const baselineMap = useMemo(
     () => (baselineItems ? buildChangeBaselineMap(baselineItems) : null),
     [baselineItems]

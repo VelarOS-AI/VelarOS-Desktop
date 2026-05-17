@@ -1,7 +1,10 @@
 import { normalizeInline } from '@utils/tool/toolCallSummary.utils'
 import type { MessageKey } from '@/i18n'
 
-const log = Log.tag('rich-output-render-model')
+const log =
+  typeof Log === 'undefined'
+    ? { debug: (): void => undefined }
+    : Log.tag('rich-output-render-model')
 
 export interface SearchResultItem {
   title: string
@@ -35,17 +38,17 @@ export interface GitCommitItem {
   refs?: string
 }
 
-export function readRecord(value: unknown): Record<string, unknown> | null {
+export function readRecord(value: unknown): Nullable<Record<string, unknown>> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null
 }
 
-export function readString(value: unknown): string | null {
+export function readString(value: unknown): Nullable<string> {
   return typeof value === 'string' && !value.trim().isBlank ? value.trim() : null
 }
 
-export function readNumber(value: unknown): number | null {
+export function readNumber(value: unknown): Nullable<number> {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
@@ -58,12 +61,12 @@ export function compactText(text: string, maxLength: number): string {
   return normalized.length > maxLength ? `${normalized.slice(0, maxLength - 1)}…` : normalized
 }
 
-export function formatCount(count: number | null, fallback: number): string {
+export function formatCount(count: Nullable<number>, fallback: number): string {
   return String(count ?? fallback)
 }
 
-export function formatBytes(value: number | null): string | null {
-  if (value === null) {
+export function formatBytes(value: Nullable<number>): Nullable<string> {
+  if (value == null) {
     return null
   }
 
@@ -78,7 +81,7 @@ export function formatBytes(value: number | null): string | null {
   return `${(value / 1024 / 1024).toFixed(1)} MB`
 }
 
-export function formatDate(value: unknown, locale: string): string | null {
+export function formatDate(value: unknown, locale: string): Nullable<string> {
   const date =
     typeof value === 'number' ? new Date(value) : typeof value === 'string' ? new Date(value) : null
 
@@ -94,7 +97,7 @@ export function formatDate(value: unknown, locale: string): string | null {
   }).format(date)
 }
 
-export function getUrlHost(url: string): string | null {
+export function getUrlHost(url: string): Nullable<string> {
   try {
     return new URL(url).hostname
   } catch (error) {
@@ -120,14 +123,14 @@ export function normalizeSearchResultItems(
         title: readString(item.title) ?? readString(item.url) ?? untitledLabel,
         url: readString(item.url) ?? '',
         content: readString(item.content) ?? '',
-        ...(score !== null ? { score } : {}),
-        ...(sourceId !== null ? { sourceId } : {}),
+        ...(score != null ? { score } : {}),
+        ...(sourceId != null ? { sourceId } : {}),
       }
     })
     .filter((item) => item.url || item.content)
 }
 
-export function readMemoryItems(result: Record<string, unknown> | null): MemoryItem[] {
+export function readMemoryItems(result: Nullable<Record<string, unknown>>): MemoryItem[] {
   return readArray(result?.memories ?? result?.results)
     .map(readRecord)
     .filter((item): item is Record<string, unknown> => !!item)
@@ -143,19 +146,19 @@ export function readMemoryItems(result: Record<string, unknown> | null): MemoryI
         id: readString(item.id) ?? '',
         kind: readString(item.kind) ?? 'memory',
         title: readString(item.title) ?? 'Memory',
-        ...(summary !== null ? { summary } : {}),
-        ...(content !== null ? { content } : {}),
-        ...(source !== null ? { source } : {}),
+        ...(summary != null ? { summary } : {}),
+        ...(content != null ? { content } : {}),
+        ...(source != null ? { source } : {}),
         tags: readArray(item.tags).filter((tag): tag is string => typeof tag === 'string'),
-        ...(createdAt !== null ? { createdAt } : {}),
-        ...(updatedAt !== null ? { updatedAt } : {}),
-        ...(score !== null ? { score } : {}),
-        ...(snippet !== null ? { snippet } : {}),
+        ...(createdAt != null ? { createdAt } : {}),
+        ...(updatedAt != null ? { updatedAt } : {}),
+        ...(score != null ? { score } : {}),
+        ...(snippet != null ? { snippet } : {}),
       }
     })
 }
 
-export function readGitCommits(result: Record<string, unknown> | null): GitCommitItem[] {
+export function readGitCommits(result: Nullable<Record<string, unknown>>): GitCommitItem[] {
   return readArray(result?.commits)
     .map(readRecord)
     .filter((item): item is Record<string, unknown> => !!item)
@@ -166,10 +169,10 @@ export function readGitCommits(result: Record<string, unknown> | null): GitCommi
         hash: readString(item.hash) ?? '',
         shortHash: readString(item.shortHash) ?? readString(item.hash)?.slice(0, 7) ?? '',
         authorName: readString(item.authorName) ?? '',
-        ...(authorEmail !== null ? { authorEmail } : {}),
+        ...(authorEmail != null ? { authorEmail } : {}),
         date: readString(item.date) ?? '',
         subject: readString(item.subject) ?? '',
-        ...(refs !== null ? { refs } : {}),
+        ...(refs != null ? { refs } : {}),
       }
     })
 }

@@ -40,7 +40,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   // dev session worktree 弹窗：'idle' | 'ask-worktree' | 'ask-force'
   const [worktreeStep, setWorktreeStep] = useState<'idle' | 'ask-worktree' | 'ask-force'>('idle')
-  const [worktreeRoot, setWorktreeRoot] = useState<string | null>(null)
+  const [worktreeRoot, setWorktreeRoot] = useState<Nullable<string>>(null)
   const { session, activeSessionId, isDeleteDisabled, deletingSessionId, state, actions } = control
   const actionsLatest = useLatest(actions)
   const isEditing = state.editingSessionId === session.id
@@ -48,7 +48,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     session.title.trim() ||
     (session.kind === 'dev' ? t('sidebar.newDevSession') : t('sidebar.newChat'))
   const isDeletingThisSession = deletingSessionId === session.id
-  const isDeleteActionDisabled = isDeleteDisabled || deletingSessionId !== null
+  const isDeleteActionDisabled = isDeleteDisabled || deletingSessionId != null
 
   const doDelete = async (deleteWorktree: boolean, force?: boolean): Promise<void> => {
     try {

@@ -25,7 +25,7 @@ export function RichOutputToolErrorCard({
   block: ToolCallBlock
   compact?: boolean
   title: string
-}): React.ReactElement | null {
+}): Nullable<React.ReactElement> {
   if (!block.error) {
     return null
   }

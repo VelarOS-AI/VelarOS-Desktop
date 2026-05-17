@@ -11,7 +11,6 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 
-import type { ChatMessage } from '@shared/types'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { MESSAGE_LOAD_CHUNK } from '@hooks/chat/state/session/chatSessionState'
 import { useLatest, useMonotonicAsyncRequest } from '@hooks/generic'
@@ -78,7 +77,7 @@ export function useChatMessagePaging({
       const { messages: rawMessages, loadedFromIndex: newFrom, hasMore } = result.data
 
       // rawMessages 是从磁盘 JSON 解析出来的 ChatMessage[]（unknown[]）
-      const olderMessages = rawMessages as ChatMessage[]
+      const olderMessages = rawMessages
 
       updateSessionLatest.current(sessionId, (prev) => ({
         ...prev,

@@ -38,7 +38,7 @@ export interface MemoryOverviewPanelProps<T extends string = string> {
     onChange: (value: MemoryArchiveVisibilityFilter) => void
   }
   actions: MemoryOverviewAction[]
-  feedback?: MemoryOverviewFeedback | null
+  feedback?: LooseOptional<MemoryOverviewFeedback>
   className?: string
 }
 
@@ -53,7 +53,7 @@ function MemoryOverviewPanelImpl<T extends string>({
   className,
 }: MemoryOverviewPanelProps<T>): ReactElement {
   return (
-    <div data-business-memory-overview-panel className={StyleUtils.cx(styles.root, className)}>
+    <div data-business-memory-overview-panel className={StyleUtils.cn(cx("root"), className)}>
       <div className={styles.toolbarRow}>
         <div className={styles.filterBar}>
           <Input

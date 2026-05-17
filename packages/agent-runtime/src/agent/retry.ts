@@ -73,7 +73,7 @@ const NonConnectionApiErrorMessageMatchers: NonConnectionApiErrorMatcher[] = [
 
 interface ConnectionRetryOptions {
   phase: 'stream' | 'query'
-  turn: number | null
+  turn: Nullable<number>
   abortSignal: AbortSignal
   hasVisibleOutput?: () => boolean
   hasToolUse?: () => boolean

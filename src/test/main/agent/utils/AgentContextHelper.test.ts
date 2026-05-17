@@ -104,7 +104,7 @@ test('full access only auto-approves confirmations', async () => {
 })
 
 test('full access does not auto-approve manual confirmation decisions', async () => {
-  let manualConfirmationMessage: string | null = null
+  let manualConfirmationMessage: Nullable<string> = null
   const context = createToolContext(
     {
       allowFullAccess: true,

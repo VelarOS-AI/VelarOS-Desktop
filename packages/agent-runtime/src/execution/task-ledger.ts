@@ -23,22 +23,22 @@ class ExecTaskLedger {
     private readonly severityHelper: ExecRecordSeverity,
   ) {}
 
-  public findTask(executionId: string, taskId: string): ExecutionTaskRecord | null {
-    return this.store.require(executionId).tasks.find((task) => task.id === taskId) ?? null
+  public findTask(executionId: string, taskId: string): Nullable<ExecutionTaskRecord> {
+    return (<T,>(value: T) => (isPresent(value) ? value : null))(this.store.require(executionId).tasks.find((task) => task.id === taskId))
   }
 
   public updateTask(
     executionId: string,
-    taskId: string | null,
+    taskId: Nullable<string>,
     updater: (task: ExecutionTaskRecord) => ExecutionTaskRecord,
     emitDebug = true,
-  ): ExecutionTaskRecord | null {
+  ): Nullable<ExecutionTaskRecord> {
     const previousTask = taskId ? this.findTask(executionId, taskId) : null
     const nextExecution = this.store.updateTask(executionId, taskId, (task) =>
       this.hydrateTaskWorkflow(updater(task))
     )
     const nextTask = taskId
-      ? nextExecution.tasks.find((task) => task.id === taskId) ?? null
+      ? (<T,>(value: T) => (isPresent(value) ? value : null))(nextExecution.tasks.find((task) => task.id === taskId))
       : null
 
     if (previousTask && nextTask && previousTask.status !== nextTask.status) {
@@ -72,12 +72,12 @@ class ExecTaskLedger {
     planStepId: string,
     patch: {
       status: ExecutionTaskPlanStep['status']
-      taskId: string | null
+      taskId: Nullable<string>
     },
     promoteSelfStep = true,
   ): void {
-    const previousStep = this.findTask(executionId, taskId)
-      ?.executionPlan.find((step) => step.id === planStepId) ?? null
+    const previousStep = (<T,>(value: T) => (isPresent(value) ? value : null))(this.findTask(executionId, taskId)
+      ?.executionPlan.find((step) => step.id === planStepId))
     this.updateTask(executionId, taskId, (task) => ({
       ...task,
       executionPlan: this.routingCoordinator.refreshExecutionPlan(
@@ -94,8 +94,8 @@ class ExecTaskLedger {
       ),
       updatedAt: Date.now(),
     }), false)
-    const nextStep = this.findTask(executionId, taskId)
-      ?.executionPlan.find((step) => step.id === planStepId) ?? null
+    const nextStep = (<T,>(value: T) => (isPresent(value) ? value : null))(this.findTask(executionId, taskId)
+      ?.executionPlan.find((step) => step.id === planStepId))
     if (
       nextStep
       && (
@@ -112,9 +112,9 @@ class ExecTaskLedger {
         planStepId,
         payload: {
           title: nextStep.title,
-          previousStatus: previousStep?.status ?? null,
+          previousStatus: (isPresent(previousStep?.status) ? previousStep?.status : null),
           status: nextStep.status,
-          previousLinkedTaskId: previousStep?.taskId ?? null,
+          previousLinkedTaskId: (isPresent(previousStep?.taskId) ? previousStep?.taskId : null),
           linkedTaskId: nextStep.taskId,
         },
       })
@@ -225,12 +225,12 @@ class ExecTaskLedger {
     }
   }
 
-  private findCurrentSelfStep(task: ExecutionTaskRecord): ExecutionTaskPlanStep | null {
-    return task.executionPlan.find((item) =>
+  private findCurrentSelfStep(task: ExecutionTaskRecord): Nullable<ExecutionTaskPlanStep> {
+    return (<T,>(value: T) => (isPresent(value) ? value : null))(task.executionPlan.find((item) =>
       item.mode === 'self'
       && item.roleId === task.roleId
       && (item.status === 'running' || (item.status === 'pending' && item.actionable))
-    ) ?? null
+    ))
   }
 }
 

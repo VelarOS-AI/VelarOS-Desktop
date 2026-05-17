@@ -20,8 +20,8 @@ import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.modu
 export const ComponentLibraryPage = memo((): ReactElement => {
   const { locale, t } = useI18n()
   const [query, setQuery] = useState('')
-  const [selectedEntryId, setSelectedEntryId] = useState<string | null>(
-    componentLibrarySections[0]?.entries[0]?.id ?? null
+  const [selectedEntryId, setSelectedEntryId] = useState<Nullable<string>>(
+    (isPresent(componentLibrarySections[0]?.entries[0]?.id) ? componentLibrarySections[0]?.entries[0]?.id : null)
   )
   const localizedSections = useMemo(
     () => getLocalizedComponentLibrarySections(componentLibrarySections, locale),
@@ -35,7 +35,7 @@ export const ComponentLibraryPage = memo((): ReactElement => {
   const visibleListEntries = useMemo(() => flattenSections(visibleSections), [visibleSections])
   const selectedListEntry =
     visibleListEntries.find(({ entry }) => entry.id === selectedEntryId) ?? visibleListEntries[0]
-  const selectedId = selectedListEntry?.entry.id ?? null
+  const selectedId = (isPresent(selectedListEntry?.entry.id) ? selectedListEntry?.entry.id : null)
 
   return (
     <main className={styles.root}>

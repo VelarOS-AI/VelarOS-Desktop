@@ -10,14 +10,14 @@ import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export interface ChangesPanelBranchBoxProps {
   t: I18nContextValue['t']
-  currentBranch?: string | null
+  currentBranch?: LooseOptional<string>
   branchOptions: Array<SelectOption<string>>
   isBranchBusy: boolean
-  branchBlockedReason: string | null
+  branchBlockedReason: Nullable<string>
   hasUnsavedOpenTabs: boolean
   newBranchName: string
   onNewBranchNameChange: (value: string) => void
-  pendingBranchAction: string | null
+  pendingBranchAction: Nullable<string>
   onCreateBranch: (event: FormEvent) => void
   onSwitchBranch: (branch: string) => void
 }

@@ -49,7 +49,7 @@ function createNode(input: {
   workerType: PlanTaskNode['workerType']
   dependsOn?: string[]
   title?: string
-  writeScope?: string | null
+  writeScope?: LooseOptional<string>
   workspaceTarget?: PlanTaskNode['workspaceTarget']
   repairWorkspaceTarget?: PlanTaskNode['repairWorkspaceTarget']
   retryMaxAttempts?: number
@@ -162,7 +162,7 @@ function createExecutionHarness(options: { approved?: boolean } = {}) {
       }
     },
     awaitUserInput: async () => '',
-    createTask: (input: { linkedPlanStepId?: string | null; title: string }) => {
+    createTask: (input: { linkedPlanStepId?: LooseOptional<string>; title: string }) => {
       const taskId = `task-${input.linkedPlanStepId ?? input.title}`
       taskEvents.push(`create:${taskId}`)
       return { id: taskId }
@@ -285,8 +285,8 @@ test('TeamExecutionService asks for approval before running approval point nodes
     } as never,
     {
       runWithLease: async (
-        _root: string | null,
-        _scope: string | null,
+        _root: Nullable<string>,
+        _scope: Nullable<string>,
         _holder: string,
         action: () => Promise<unknown>
       ) => action(),
@@ -358,8 +358,8 @@ test('TeamExecutionService routes synthesize through repair reverify result afte
     } as never,
     {
       runWithLease: async (
-        _root: string | null,
-        _scope: string | null,
+        _root: Nullable<string>,
+        _scope: Nullable<string>,
         _holder: string,
         action: () => Promise<unknown>
       ) => action(),
@@ -421,7 +421,7 @@ test('TeamExecutionService leases mutate nodes by workspace target root', async 
     budgetClass: 'balanced',
   }
   const harness = createExecutionHarness()
-  const leaseRequests: Array<{ root: string | null; scope: string | null }> = []
+  const leaseRequests: Array<{ root: Nullable<string>; scope: Nullable<string> }> = []
   const service = new TeamExecutionService(
     harness.executionService as never,
     {
@@ -442,8 +442,8 @@ test('TeamExecutionService leases mutate nodes by workspace target root', async 
     } as never,
     {
       runWithLease: async (
-        root: string | null,
-        scope: string | null,
+        root: Nullable<string>,
+        scope: Nullable<string>,
         _holder: string,
         action: () => Promise<unknown>
       ) => {
@@ -542,8 +542,8 @@ test('TeamExecutionService can run independent workspace mutations in parallel',
     } as never,
     {
       runWithLease: async (
-        _root: string | null,
-        _scope: string | null,
+        _root: Nullable<string>,
+        _scope: Nullable<string>,
         _holder: string,
         action: () => Promise<unknown>
       ) => action(),
@@ -639,8 +639,8 @@ test('TeamExecutionService lets same-root workspace mutations reach kernel file 
     } as never,
     {
       runWithLease: async (
-        _root: string | null,
-        _scope: string | null,
+        _root: Nullable<string>,
+        _scope: Nullable<string>,
         _holder: string,
         action: () => Promise<unknown>
       ) => action(),
@@ -736,8 +736,8 @@ test('TeamExecutionService batches approval before parallel workspace mutations'
     } as never,
     {
       runWithLease: async (
-        _root: string | null,
-        _scope: string | null,
+        _root: Nullable<string>,
+        _scope: Nullable<string>,
         _holder: string,
         action: () => Promise<unknown>
       ) => action(),
@@ -823,8 +823,8 @@ test('TeamExecutionService retries transient node errors up to retry policy', as
     } as never,
     {
       runWithLease: async (
-        _root: string | null,
-        _scope: string | null,
+        _root: Nullable<string>,
+        _scope: Nullable<string>,
         _holder: string,
         action: () => Promise<unknown>
       ) => action(),
@@ -914,8 +914,8 @@ test('TeamExecutionService routes failed browser verification repairs back to th
     } as never,
     {
       runWithLease: async (
-        _root: string | null,
-        _scope: string | null,
+        _root: Nullable<string>,
+        _scope: Nullable<string>,
         _holder: string,
         action: () => Promise<unknown>
       ) => action(),
@@ -1031,8 +1031,8 @@ test('TeamExecutionService shares browser artifacts through the team blackboard'
     } as never,
     {
       runWithLease: async (
-        _root: string | null,
-        _scope: string | null,
+        _root: Nullable<string>,
+        _scope: Nullable<string>,
         _holder: string,
         action: () => Promise<unknown>
       ) => action(),

@@ -32,13 +32,13 @@ function createTurnContextSnapshot(payload: StreamTurnContextPayload): ChatTurnC
 export function appendTurnContext(
   turnContexts: ChatTurnContextSnapshot[],
   payload: StreamTurnContextPayload,
-  clientRequest: SerializedMessage[] | null
+  clientRequest: Nullable<SerializedMessage[]>
 ): ChatTurnContextSnapshot[] {
   const existing = turnContexts.find((context) => context.turn === payload.turn)
   const snapshot = {
     ...createTurnContextSnapshot(payload),
-    clientRequest: clientRequest ?? existing?.clientRequest ?? null,
-    assistantResponse: existing?.assistantResponse ?? null,
+    clientRequest: (<T,>(value: T) => (isPresent(value) ? value : null))(clientRequest ?? existing?.clientRequest),
+    assistantResponse: (isPresent(existing?.assistantResponse) ? existing?.assistantResponse : null),
   }
   const next = turnContexts.filter((context) => context.turn !== payload.turn)
   next.push(snapshot)

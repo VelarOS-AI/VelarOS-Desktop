@@ -12,7 +12,7 @@ import { useModelSettings } from '@hooks/settings/model/useModelSettings'
 import { useI18n } from '@/i18n'
 
 interface ModelSettingsSectionProps {
-  providerCardRef?: RefObject<HTMLDivElement | null>
+  providerCardRef?: RefObject<Nullable<HTMLDivElement>>
 }
 
 export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionProps): ReactElement {

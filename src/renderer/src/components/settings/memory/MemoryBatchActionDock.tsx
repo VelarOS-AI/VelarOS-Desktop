@@ -26,7 +26,7 @@ export function MemoryBatchActionDock({
   onArchive,
   onDelete,
   onClear,
-}: MemoryBatchActionDockProps): ReactElement | null {
+}: MemoryBatchActionDockProps): Nullable<ReactElement> {
   const { t } = useI18n()
   const dockDividerStyle = {
     background: 'var(--settings-card-divider-color, rgba(15, 15, 15, 0.08))',

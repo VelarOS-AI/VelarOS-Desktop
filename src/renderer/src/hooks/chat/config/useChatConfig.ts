@@ -6,7 +6,7 @@ import { useI18n } from '@/i18n'
 
 import { type UseChatConfigReturn } from './chatConfig.shared'
 
-const ChatConfigContext = createContext<UseChatConfigReturn | null>(null)
+const ChatConfigContext = createContext<Nullable<UseChatConfigReturn>>(null)
 
 function ChatConfigProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { t } = useI18n()

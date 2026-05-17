@@ -10,13 +10,13 @@ export function buildPromotionIntentMergeActionKey(
 }
 
 export function promotionIntentMergePrerequisitesMet(input: {
-  activeSelfRun: SelfIterationRunRecord | null
-  latestPromotionIntent: LatestAssistantPromotionIntent | null
-  latestVerification: SelfIterationVerificationEvidence | null
+  activeSelfRun: Nullable<SelfIterationRunRecord>
+  latestPromotionIntent: Nullable<LatestAssistantPromotionIntent>
+  latestVerification: Nullable<SelfIterationVerificationEvidence>
   latestVerificationFailed: boolean
   promotionIntentMergeBaseEligible: boolean
-  targetWorkspaceMode: string | undefined
-  lockedWorkspaceRoot: string | null
+  targetWorkspaceMode?: string
+  lockedWorkspaceRoot: Nullable<string>
 }): boolean {
   return !!(
     input.activeSelfRun &&
@@ -30,7 +30,7 @@ export function promotionIntentMergePrerequisitesMet(input: {
 }
 
 export function shouldSkipPromotionIntentMergeAfterHandled(
-  promotionMergeHandledForKey: string | null,
+  promotionMergeHandledForKey: Nullable<string>,
   actionKey: string
 ): boolean {
   return promotionMergeHandledForKey === actionKey

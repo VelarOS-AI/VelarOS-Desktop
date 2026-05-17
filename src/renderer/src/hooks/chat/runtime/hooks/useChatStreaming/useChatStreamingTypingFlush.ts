@@ -96,7 +96,7 @@ export function useChatStreamingTypingFlush({
   const flushPendingTextDelta = useMemoizedFn((sessionId: string, immediate = false): void => {
     const pending = getPendingStreamState(sessionId)
 
-    if (pending.textFlushFrame !== null) {
+    if (pending.textFlushFrame != null) {
       pending.textFlushFrame.cancel()
       pending.textFlushFrame = null
     }
@@ -198,7 +198,7 @@ export function useChatStreamingTypingFlush({
 
     return () => {
       for (const pending of s.streamSessions.values()) {
-        if (pending.textFlushFrame !== null) {
+        if (pending.textFlushFrame != null) {
           pending.textFlushFrame.cancel()
           pending.textFlushFrame = null
         }

@@ -18,20 +18,20 @@ import type { MessageKey } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
 interface SelfIterationLedgerEnsureSlice {
-  activeRun: SelfIterationRunRecord | null
+  activeRun: Nullable<SelfIterationRunRecord>
   ensureRun: (objective: string) => Promise<SelfIterationRunRecord>
   refresh: () => Promise<void>
-  snapshot: { resumeBrief: string | null } | null
+  snapshot: Nullable<{ resumeBrief: LooseOptional<string> }>
 }
 
 export interface CreateDevConsoleSupervisorHandlersInput {
   sessionId: string
-  lockedWorkspaceRoot: string | null
+  lockedWorkspaceRoot: Nullable<string>
   loopMaxRounds: number
   draftObjective: string
   mergeDevConsole: SetState<DevConsoleLocalStateSnapshot>
   selfIteration: SelfIterationLedgerEnsureSlice
-  latestVerification: SelfIterationVerificationEvidence | null
+  latestVerification: Nullable<SelfIterationVerificationEvidence>
   runClosedLoopPass: (options?: RunClosedLoopPassOptions) => Promise<boolean>
   messageLatest: GlobalMessageApiRef
   tLatest: RefObject<(key: MessageKey, params?: Record<string, string | number>) => string>
@@ -73,7 +73,7 @@ export function createDevConsoleSupervisorLoopHandlers(
         payload: {
           maxRounds: plan.maxRounds,
           dispatchedRounds: plan.dispatchedRounds,
-          latestVerificationTraceId: input.latestVerification?.traceId ?? null,
+          latestVerificationTraceId: input.latestVerification?.traceId || null,
         },
       })
       .catch(() => null)
@@ -143,7 +143,7 @@ export function createDevConsoleSupervisorLoopHandlers(
           payload: {
             round,
             maxRounds: plan.maxRounds,
-            latestVerificationTraceId: input.latestVerification?.traceId ?? null,
+            latestVerificationTraceId: input.latestVerification?.traceId || null,
           },
         })
         .catch(() => null)

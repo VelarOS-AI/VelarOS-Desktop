@@ -43,7 +43,7 @@ export class ReminderScheduler {
   }
 
   /** 找到首个匹配的 producer 并返回渲染文本与 producerId；按 scope 标记已发。 */
-  public consume(trigger: ReminderTrigger, input: RuntimeReminderInput): RuntimeReminderConsumeResult | null {
+  public consume(trigger: ReminderTrigger, input: RuntimeReminderInput): Nullable<RuntimeReminderConsumeResult> {
     const candidate = this.selectCandidate(trigger, input)
     if (!candidate) {
       return null
@@ -57,7 +57,7 @@ export class ReminderScheduler {
    * 针对单个 producer 消费，主要用于"我知道我要哪条"的兼容入口。
    * 仍然走 scope/when/render 完整流程；触发器集合不限。
    */
-  public consumeProducer(producerId: string, input: RuntimeReminderInput): string | null {
+  public consumeProducer(producerId: string, input: RuntimeReminderInput): Nullable<string> {
     const producer = this.producers.get(producerId)
     if (!producer) {
       return null
@@ -73,12 +73,12 @@ export class ReminderScheduler {
   }
 
   /** 不标记已发，仅返回当前是否有匹配；用于"先看再决定"。 */
-  public peek(trigger: ReminderTrigger, input: RuntimeReminderInput): string | null {
-    return this.selectCandidate(trigger, input)?.text ?? null
+  public peek(trigger: ReminderTrigger, input: RuntimeReminderInput): Nullable<string> {
+    return (<T,>(value: T) => (isPresent(value) ? value : null))(this.selectCandidate(trigger, input)?.text)
   }
 
   /** 与 consume 相同的选择逻辑，但不标记已发；返回 producerId 供调用方比对。 */
-  public peekWithProducer(trigger: ReminderTrigger, input: RuntimeReminderInput): RuntimeReminderConsumeResult | null {
+  public peekWithProducer(trigger: ReminderTrigger, input: RuntimeReminderInput): Nullable<RuntimeReminderConsumeResult> {
     const candidate = this.selectCandidate(trigger, input)
     if (!candidate) {
       return null
@@ -104,7 +104,7 @@ export class ReminderScheduler {
   private selectCandidate(
     trigger: ReminderTrigger,
     input: RuntimeReminderInput
-  ): { producer: RuntimeReminderProducer; scopeKey: string; text: string } | null {
+  ): Nullable<{ producer: RuntimeReminderProducer; scopeKey: string; text: string }> {
     const matched = [...this.producers.values()]
       .filter((producer) => producer.triggers.includes(trigger))
       .sort((left, right) => left.priority - right.priority)
@@ -123,7 +123,7 @@ export class ReminderScheduler {
   private evaluateProducer(
     producer: RuntimeReminderProducer,
     input: RuntimeReminderInput
-  ): { scopeKey: string; text: string } | null {
+  ): Nullable<{ scopeKey: string; text: string }> {
     const scopeKey = this.resolveScopeKey(producer.scope, input)
     if (this.hasIssued(producer.id, scopeKey)) {
       return null

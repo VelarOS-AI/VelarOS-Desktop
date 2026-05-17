@@ -40,8 +40,8 @@ interface ProjectDiscoveryCandidate {
   path: string
   name: string
   hasGit: boolean
-  repoRoot: string | null
-  lastModifiedAt: number | null
+  repoRoot: Nullable<string>
+  lastModifiedAt: Nullable<number>
 }
 
 /** 同一组扫描参数的短期缓存。 */
@@ -129,7 +129,7 @@ class ProjectDiscovery {
     currentPath: string
     depth: number
     maxDepth: number
-    inheritedRepoRoot: string | null
+    inheritedRepoRoot: Nullable<string>
     results: ProjectDiscoveryCandidate[]
     seenPaths: Set<string>
     limit: number
@@ -199,15 +199,15 @@ class ProjectDiscovery {
   private async readLastModifiedAt(
     directoryPath: string,
     markerNames: string[]
-  ): Promise<number | null> {
+  ): Promise<Nullable<number>> {
     const stats = await Promise.all(
       [directoryPath, ...markerNames.map((name) => join(directoryPath, name))].map((path) =>
         stat(path).catch(() => null)
       )
     )
     const values = stats
-      .map((entry) => entry?.mtimeMs ?? null)
-      .filter((value): value is number => value !== null && Number.isFinite(value))
+      .map((entry) => (isPresent(entry?.mtimeMs) ? entry?.mtimeMs : null))
+      .filter((value): value is number => value != null && Number.isFinite(value))
 
     return values.length ? Math.max(...values) : null
   }

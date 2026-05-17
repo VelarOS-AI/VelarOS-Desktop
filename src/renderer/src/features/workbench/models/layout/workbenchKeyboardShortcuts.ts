@@ -97,11 +97,11 @@ function toTinykeysSyntax(shortcut: string): string {
   return shortcut.replace(/\bMod\b/g, '$mod')
 }
 
-const parsedShortcutCache = new Map<string, KeyBindingPress | null>()
+const parsedShortcutCache = new Map<string, Nullable<KeyBindingPress>>()
 
-function parseTinykeysShortcut(shortcut: string): KeyBindingPress | null {
+function parseTinykeysShortcut(shortcut: string): Nullable<KeyBindingPress> {
   if (parsedShortcutCache.has(shortcut)) {
-    return parsedShortcutCache.get(shortcut) ?? null
+    return (<T,>(value: T) => (isPresent(value) ? value : null))(parsedShortcutCache.get(shortcut))
   }
   try {
     const presses = parseKeybinding(toTinykeysSyntax(shortcut))
@@ -230,7 +230,7 @@ function shortcutMatchesEvent(shortcut: string, event: WorkbenchKeyboardEventLik
 
 export function shortcutFromWorkbenchKeyboardEvent(
   event: WorkbenchKeyboardEventLike
-): string | null {
+): Nullable<string> {
   const key = normalizeShortcutKey(event.key)
   if (
     !key ||
@@ -318,10 +318,10 @@ export function saveWorkbenchKeyboardShortcutMap(
 export function getWorkbenchKeyboardShortcut(
   event: WorkbenchKeyboardEventLike,
   keymap: WorkbenchKeyboardShortcutMap = DEFAULT_WORKBENCH_KEYBOARD_SHORTCUT_MAP
-): WorkbenchKeyboardShortcutAction | null {
+): Nullable<WorkbenchKeyboardShortcutAction> {
   const action = WORKBENCH_KEYBOARD_SHORTCUT_DEFINITIONS.find((definition) =>
     shortcutMatchesEvent(keymap[definition.action], event)
   )?.action
 
-  return action ?? null
+  return (isPresent(action) ? action : null)
 }

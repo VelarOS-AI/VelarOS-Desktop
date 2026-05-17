@@ -7,12 +7,12 @@ import {
 export interface BuildSelfIterationPostPromotionResumePromptInput
   extends BuildSelfIterationRestartResumePromptInput {
   promotion: SelfIterationPromotionResult
-  promotionReason: string | null
+  promotionReason: Nullable<string>
 }
 
 export function buildSelfIterationPromotionSummaryBlock(input: {
   promotion: SelfIterationPromotionResult
-  promotionReason: string | null
+  promotionReason: Nullable<string>
 }): string {
   const { promotion, promotionReason } = input
   return [
@@ -27,7 +27,7 @@ export function buildSelfIterationPromotionSummaryBlock(input: {
       : 'Changed files: none',
     promotion.mergeOutput ? `Merge output:\n${promotion.mergeOutput}` : null,
   ]
-    .filter((line): line is string => line !== null)
+    .filter((line): line is string => line != null)
     .join('\n')
 }
 

@@ -18,7 +18,7 @@ function looksLikeShellCommandText(value: string): boolean {
   )
 }
 
-function readCompactPathSuffix(path: string): string | null {
+function readCompactPathSuffix(path: string): Nullable<string> {
   const normalizedPath = normalizePathForMatch(path)
   const asciiIndex = normalizedPath.indexOf('...')
   const unicodeIndex = normalizedPath.indexOf('…')
@@ -40,7 +40,7 @@ function readCompactPathSuffix(path: string): string | null {
 function findCandidateByCompactSuffix(
   path: string,
   candidatePaths: readonly string[]
-): string | null {
+): Nullable<string> {
   const suffix = readCompactPathSuffix(path)
   if (!suffix) {
     return null
@@ -59,7 +59,7 @@ function findCandidateByCompactSuffix(
   return matchingCandidate?.trim() || null
 }
 
-function resolveCompactPathFromRoot(path: string, workspaceRoot?: string | null): string | null {
+function resolveCompactPathFromRoot(path: string, workspaceRoot?: string): Nullable<string> {
   const suffix = readCompactPathSuffix(path)
   const normalizedRoot = workspaceRoot?.trim()
 
@@ -89,7 +89,7 @@ function resolveCompactPathFromRoot(path: string, workspaceRoot?: string | null)
 
 export function resolveWorkspacePath(
   path: string,
-  workspaceRoot?: string | null,
+  workspaceRoot?: LooseOptional<string>,
   candidatePaths: readonly string[] = []
 ): string {
   const normalizedPath = path.trim()

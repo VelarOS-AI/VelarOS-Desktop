@@ -6,15 +6,15 @@ export interface StreamingMarkdownBlockBuffer {
 
 interface StreamingMarkdownFlushArgs {
   pendingText: string
-  blockBuffer: StreamingMarkdownBlockBuffer | null
+  blockBuffer: Nullable<StreamingMarkdownBlockBuffer>
   emittedTextTail: string
   forceRelease?: boolean
 }
 
 interface StreamingMarkdownFlushResult {
-  emitText: string | null
+  emitText: Nullable<string>
   pendingText: string
-  blockBuffer: StreamingMarkdownBlockBuffer | null
+  blockBuffer: Nullable<StreamingMarkdownBlockBuffer>
   waitingForBlock: boolean
 }
 

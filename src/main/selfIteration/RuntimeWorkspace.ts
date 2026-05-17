@@ -22,17 +22,17 @@ const MAX_BRANCH_SLUG_LENGTH = 72
  */
 interface PrepareRuntimeWorkspaceInput {
   sourceRoot: string
-  sessionId: string | null
-  runId: string | null
-  objective: string | null
+  sessionId: Nullable<string>
+  runId: Nullable<string>
+  objective: Nullable<string>
 }
 
 /** 将运行目标分支推广回源工作区的输入。 */
 interface PromoteRuntimeWorkspaceInput {
   sourceRoot: string
   workspace: RuntimeTargetWorkspace
-  runId: string | null
-  commitMessage: string | null
+  runId: Nullable<string>
+  commitMessage: Nullable<string>
 }
 
 /** 运行目标工作区存储配置。 */

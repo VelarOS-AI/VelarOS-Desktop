@@ -178,7 +178,7 @@ export interface RendererIpcMethodTable {
   ) => Promise<Result<ChatSessionWorkspacePayloadSnapshot>>
   getChatContextRetrievalIndexDiagnostics: (
     sessionId: string
-  ) => Promise<Result<ChatContextRetrievalIndexDiagnostics | null>>
+  ) => Promise<Result<Nullable<ChatContextRetrievalIndexDiagnostics>>>
   listActiveContext: (sessionId: string) => Promise<Result<ActiveContextArtifact[]>>
   assessActiveContextGovernance: (
     request: ChatAssessActiveContextGovernanceRequest
@@ -360,7 +360,7 @@ export interface RendererIpcMethodTable {
     apiKey: string
     baseURL: string
     defaultModel?: string
-  }) => Promise<Result<{ ok: boolean; message: string | null }>>
+  }) => Promise<Result<{ ok: boolean; message: Nullable<string> }>>
 
   // System
   getSystemOverview: (sessionId: string) => Promise<Result<SystemOverview>>
@@ -389,7 +389,7 @@ export interface RendererIpcMethodTable {
     options?: BrowserCaptureScreenshotOptions
   ) => Promise<Result<BrowserScreenshotArtifact>>
   leaveBrowserSite: (sessionId: string) => Promise<Result<SystemOverview>>
-  getDevelopmentWorkspaceRoot: () => Promise<Result<string | null>>
+  getDevelopmentWorkspaceRoot: () => Promise<Result<Nullable<string>>>
   captureWindow: () => Promise<Result<SystemWindowScreenshotResult>>
   relaunchApp: (request?: SystemRelaunchAppRequest) => Promise<Result<void>>
   openMicrophoneSettings: () => Promise<Result<void>>
@@ -413,7 +413,7 @@ export interface RendererIpcMethodTable {
   ) => Promise<Result<SystemRestoreFileChangeResult>>
   refreshShellEnvironment: () => Promise<Result<SystemShellEnvironmentRefreshResult>>
   installSystemTool: (request: SystemToolInstallRequest) => Promise<Result<SystemToolInstallResult>>
-  pickDirectory: () => Promise<Result<string | null>>
+  pickDirectory: () => Promise<Result<Nullable<string>>>
   rescanProjectDiscovery: (sessionId?: string) => Promise<Result<SystemProjectRescanResult>>
   addWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
   removeWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>

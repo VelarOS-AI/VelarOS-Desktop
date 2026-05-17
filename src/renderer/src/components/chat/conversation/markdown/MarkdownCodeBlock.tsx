@@ -60,13 +60,13 @@ const BLOCK_CODE_LINE_NUMBER_STYLE: CSSProperties = {
   borderRight: '1px solid rgba(15, 15, 15, 0.05)',
 }
 
-function extractLanguage(className?: string): string | null {
+function extractLanguage(className?: string): Nullable<string> {
   if (!className) {
     return null
   }
 
   const match = className.match(/language-([a-z0-9#+.-]+)/i)
-  return match?.[1]?.toLowerCase() ?? null
+  return (<T,>(value: T) => (isPresent(value) ? value : null))(match?.[1]?.toLowerCase())
 }
 
 export function MarkdownCodeBlock({

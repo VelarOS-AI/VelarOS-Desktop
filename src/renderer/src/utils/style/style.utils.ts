@@ -14,7 +14,7 @@ export const StyleUtils = {
    * 使用方式：
    *   StyleUtils.cx(styles.root, isActive && styles.active)
    */
-  cx: (...classes: Array<string | undefined | false>): string =>
+  cx: (...classes: Array<string | false | undefined>): string =>
     classes.filter((value) => !!value).join(' '),
 
   /**

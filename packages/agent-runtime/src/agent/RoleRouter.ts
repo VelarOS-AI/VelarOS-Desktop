@@ -23,7 +23,7 @@ class AgentRoleRouter {
   ): RoutedAgentRoleResult {
     // chat 是默认入口；如果不存在则使用 operator 兜底。
     const initialRole = roleMap.get('chat') ?? roleMap.get('operator')!
-    const lockedRole = options.lockedRoleId ? (roleMap.get(options.lockedRoleId) ?? null) : null
+    const lockedRole = options.lockedRoleId ? ((<T,>(value: T) => (isPresent(value) ? value : null))(roleMap.get(options.lockedRoleId))) : null
 
     if (lockedRole && this.policy.matchesWorkspacePolicy(lockedRole, options.hasWorkspaceRoot)) {
       // Team worker/子 Agent 可锁定角色，只要工作区策略允许就直接采用。

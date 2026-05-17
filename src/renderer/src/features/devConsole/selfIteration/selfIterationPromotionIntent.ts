@@ -10,7 +10,7 @@ export interface SelfIterationPromotionIntent {
   ready: boolean
   reason: string
   requiresHostRestart: boolean
-  restartReason: string | null
+  restartReason: Nullable<string>
 }
 
 export const SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION = [
@@ -21,7 +21,7 @@ export const SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION = [
 ].join('\n')
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
+  return typeof value === 'object' && value != null
 }
 
 /** 从助手正文中移除 promotion intent 行，避免在聊天气泡里展示内部协议。 */
@@ -33,7 +33,7 @@ export function stripSelfIterationPromotionIntentFromText(text: string): string 
 
 export function extractSelfIterationPromotionIntent(
   text: string
-): SelfIterationPromotionIntent | null {
+): Nullable<SelfIterationPromotionIntent> {
   const line = text
     .split(/\r?\n/)
     .map((entry) => entry.trim())

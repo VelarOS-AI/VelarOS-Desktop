@@ -1,5 +1,6 @@
 import { type CSSProperties, type ReactElement, useMemo, useState } from 'react'
 import { GaugeIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 
 import { BubbleTooltip, Text } from '@velaros/ui-foundation'
 
@@ -23,13 +24,15 @@ import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/ChatContextUsageIndicator.module.css'
 
+const cx = StyleUtils.bindCx(styles)
+
 interface ChatContextUsageIndicatorProps {
   variant?: 'badge' | 'icon'
 }
 
 export function ChatContextUsageIndicator({
   variant = 'badge',
-}: ChatContextUsageIndicatorProps): ReactElement | null {
+}: ChatContextUsageIndicatorProps): Nullable<ReactElement> {
   const { t, locale } = useI18n()
   const { currentSession, requestContextCompaction } = useChat()
   const { config } = useChatConfig()
@@ -165,14 +168,12 @@ export function ChatContextUsageIndicator({
   const progressStyle = {
     '--usage-progress': ringProgress,
   } as CSSProperties
-  const rootClassName = [
-    styles.root,
-    styles[`tone${usage.tone[0].toUpperCase()}${usage.tone.slice(1)}`],
-    isCompacting ? styles.compacting : '',
-    isIconOnly ? styles.iconOnly : '',
-  ]
-    .filter((value) => !!value)
-    .join(' ')
+  const rootClassName = cx(
+    'root',
+    `tone${usage.tone[0].toUpperCase()}${usage.tone.slice(1)}`,
+    isCompacting && 'compacting',
+    isIconOnly && 'iconOnly'
+  )
   const badgeLabel = isCompacting
     ? t('topBar.contextUsageCompactingShort')
     : formatBadgePercent(usage.percent)

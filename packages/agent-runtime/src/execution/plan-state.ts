@@ -32,21 +32,21 @@ class ExecPlanState {
 
   public findFirstActionableSelfStep(
     plan: ExecutionTaskPlanStep[],
-    roleId: AgentRoleId | null,
-  ): ExecutionTaskPlanStep | null {
+    roleId: Nullable<AgentRoleId>,
+  ): Nullable<ExecutionTaskPlanStep> {
     if (!roleId) {
       return null
     }
 
-    return this.refreshExecutionPlan(plan).find((step) =>
+    return (<T,>(value: T) => (isPresent(value) ? value : null))(this.refreshExecutionPlan(plan).find((step) =>
       step.mode === 'self'
       && step.roleId === roleId
       && step.actionable
       && step.status === 'pending'
-    ) ?? null
+    ))
   }
 
-  public resolveRecommendedAction(task: ExecutionTaskRecord): ExecutionTaskRecommendedAction | null {
+  public resolveRecommendedAction(task: ExecutionTaskRecord): Nullable<ExecutionTaskRecommendedAction> {
     const plan = this.refreshExecutionPlan(task.executionPlan)
     if (!plan.length) {
       return null
@@ -111,7 +111,7 @@ class ExecPlanState {
     return null
   }
 
-  public resolveExecutionAdvice(task: ExecutionTaskRecord): ExecutionTaskExecutionAdvice | null {
+  public resolveExecutionAdvice(task: ExecutionTaskRecord): Nullable<ExecutionTaskExecutionAdvice> {
     const recommendedAction = this.resolveRecommendedAction(task)
     if (!recommendedAction) {
       return null
@@ -163,7 +163,7 @@ class ExecPlanState {
 
   public selectPreferredActionableDelegatedStep(
     plan: ExecutionTaskPlanStep[],
-  ): ExecutionTaskPlanStep | null {
+  ): Nullable<ExecutionTaskPlanStep> {
     const actionableSteps = plan.filter((step) =>
       step.mode === 'delegated'
       && step.actionable
@@ -174,7 +174,7 @@ class ExecPlanState {
       return null
     }
 
-    return actionableSteps
+    return (<T,>(value: T) => (isPresent(value) ? value : null))(actionableSteps
       .sort((left, right) => {
         if (left.required !== right.required) {
           return left.required ? -1 : 1
@@ -182,7 +182,7 @@ class ExecPlanState {
 
         return plan.findIndex((step) => step.id === left.id)
           - plan.findIndex((step) => step.id === right.id)
-      })[0] ?? null
+      })[0])
   }
 }
 

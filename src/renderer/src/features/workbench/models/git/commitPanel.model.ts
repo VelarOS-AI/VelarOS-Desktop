@@ -52,23 +52,22 @@ export function buildCommitPanelGroups(
 
 export function deriveCommitPanelSelectedItem(
   changeItems: readonly WorkbenchGitChangeItem[],
-  selectedChangePath: string | null,
-  selectedFilePath: string | null
-): WorkbenchGitChangeItem | null {
+  selectedChangePath: Nullable<string>,
+  selectedFilePath: Nullable<string>
+): Nullable<WorkbenchGitChangeItem> {
   return (
-    (selectedChangePath
+    (<T,>(value: T) => (isPresent(value) ? value : null))((selectedChangePath
       ? changeItems.find((item) => item.path === selectedChangePath)
       : undefined) ??
     (selectedFilePath ? changeItems.find((item) => item.path === selectedFilePath) : undefined) ??
-    changeItems[0] ??
-    null
+    changeItems[0])
   )
 }
 
 export function deriveRollbackTargetItems(
   changeItems: readonly WorkbenchGitChangeItem[],
   selectedCommitPaths: ReadonlySet<string>,
-  selectedItem: WorkbenchGitChangeItem | null
+  selectedItem: Nullable<WorkbenchGitChangeItem>
 ): WorkbenchGitChangeItem[] {
   if (selectedCommitPaths.size) {
     return changeItems.filter((item) => selectedCommitPaths.has(item.path))
@@ -117,9 +116,9 @@ export function pruneCommitPanelSelectedPaths(
 
 export function resolveRelativeCommitPanelPath(
   visibleChangeItems: readonly WorkbenchGitChangeItem[],
-  selectedItem: WorkbenchGitChangeItem | null,
+  selectedItem: Nullable<WorkbenchGitChangeItem>,
   offset: number
-): string | null {
+): Nullable<string> {
   if (!visibleChangeItems.length) {
     return null
   }
@@ -134,7 +133,7 @@ export function resolveRelativeCommitPanelPath(
         : visibleChangeItems.length - 1
       : Math.min(Math.max(selectedIndex + offset, 0), visibleChangeItems.length - 1)
 
-  return visibleChangeItems[nextIndex]?.path ?? null
+  return (isPresent(visibleChangeItems[nextIndex]?.path) ? visibleChangeItems[nextIndex]?.path : null)
 }
 
 export function isCommitPanelEditableKeyboardTarget(

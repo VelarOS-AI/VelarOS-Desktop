@@ -78,7 +78,7 @@ function isImageFile(file: File): boolean {
   return file.type.startsWith('image/')
 }
 
-function getLocalFilePath(file: File): string | null {
+function getLocalFilePath(file: File): Nullable<string> {
   const path = (file as { path?: unknown }).path
   return typeof path === 'string' && !path.trim().isBlank ? path.trim() : null
 }

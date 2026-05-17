@@ -23,12 +23,12 @@ const CodeLikeLinePatterns = [
   /=>|===|!==|==|!=|&&|\|\||::|:=/,
 ]
 
-function normalizeLanguage(language?: string | null): string | null {
+function normalizeLanguage(language?: LooseOptional<string>): Nullable<string> {
   const normalized = language?.trim().toLowerCase()
   return normalized || null
 }
 
-export function isPlainTextMarkdownLanguage(language?: string | null): boolean {
+export function isPlainTextMarkdownLanguage(language?: LooseOptional<string>): boolean {
   const normalized = normalizeLanguage(language)
   return !!normalized && PlainTextLanguages.has(normalized)
 }
@@ -78,7 +78,7 @@ function looksLikeUnlabeledCode(code: string): boolean {
 
 export function getMarkdownBlockPresentation(input: {
   code: string
-  language?: string | null
+  language?: LooseOptional<string>
 }): MarkdownBlockPresentation {
   if (isSinglePathLikeMarkdownBlock(input.code)) {
     return 'path'

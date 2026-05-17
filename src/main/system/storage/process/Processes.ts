@@ -50,8 +50,8 @@ class ProcessStore {
 
     const pidSet = this.normalizePidSet(options)
     const expectedUser = this.resolveExpectedUser(options)
-    const normalizedName = options.name?.trim().toLowerCase() ?? null
-    const normalizedCommand = options.commandContains?.trim().toLowerCase() ?? null
+    const normalizedName = (<T,>(value: T) => (isPresent(value) ? value : null))(options.name?.trim().toLowerCase())
+    const normalizedCommand = (<T,>(value: T) => (isPresent(value) ? value : null))(options.commandContains?.trim().toLowerCase())
     const minCpuPercent = options.minCpuPercent ?? 0
     const minMemoryBytes = options.minMemoryBytes ?? 0
     const limit = this.normalizeLimit(options.limit, pidSet?.size)
@@ -59,7 +59,7 @@ class ProcessStore {
     const rows = stdout
       .split(/\r?\n/)
       .map((line) => this.parseProcessLine(line))
-      .filter((row): row is ParsedProcessRow => row !== null)
+      .filter((row): row is ParsedProcessRow => row != null)
       .filter((row) => {
         if (pidSet && !pidSet.has(row.pid)) {
           return false
@@ -98,16 +98,16 @@ class ProcessStore {
     // cwd 查询成本较高，只有调用方明确需要时才额外执行。
     const cwdByPid = options.includeCwd
       ? await this.lookupCwds(rows.map((row) => row.pid))
-      : new Map<number, string | null>()
+      : new Map<number, Nullable<string>>()
 
     return rows.map((row) => ({
       ...row,
-      cwd: options.includeCwd ? (cwdByPid.get(row.pid) ?? null) : null,
+      cwd: options.includeCwd ? ((<T,>(value: T) => (isPresent(value) ? value : null))(cwdByPid.get(row.pid))) : null,
     }))
   }
 
   /** 批量查询 cwd，并对 pid 去重。 */
-  private async lookupCwds(pids: number[]): Promise<Map<number, string | null>> {
+  private async lookupCwds(pids: number[]): Promise<Map<number, Nullable<string>>> {
     const uniquePids = [...new Set(pids)].filter((pid) => Number.isInteger(pid) && pid > 0)
     const entries = await Promise.all(
       uniquePids.map(async (pid) => [pid, await this.lookupCwd(pid)] as const)
@@ -117,7 +117,7 @@ class ProcessStore {
   }
 
   /** 用 lsof 查询单个进程当前工作目录；失败时返回 null。 */
-  private async lookupCwd(pid: number): Promise<string | null> {
+  private async lookupCwd(pid: number): Promise<Nullable<string>> {
     const shellEnv = await shellEnvService.getShellEnv()
 
     try {
@@ -144,7 +144,7 @@ class ProcessStore {
   }
 
   /** 解析平台进程命令的一行输出，不符合预期的行直接忽略。 */
-  private parseProcessLine(line: string): ParsedProcessRow | null {
+  private parseProcessLine(line: string): Nullable<ParsedProcessRow> {
     const trimmedLine = line.trimEnd()
     if (!trimmedLine) {
       return null
@@ -173,7 +173,7 @@ class ProcessStore {
   }
 
   /** 把 pid 和 pids 两种筛选入参合并成去重集合。 */
-  private normalizePidSet(options: SystemProcessQueryOptions): Set<number> | null {
+  private normalizePidSet(options: SystemProcessQueryOptions): Nullable<Set<number>> {
     const values = [...(options.pid ? [options.pid] : []), ...(options.pids ?? [])].filter(
       (pid) => Number.isInteger(pid) && pid > 0
     )
@@ -182,7 +182,7 @@ class ProcessStore {
   }
 
   /** 解析用户过滤条件；onlyCurrentUser 会回退到当前系统用户。 */
-  private resolveExpectedUser(options: SystemProcessQueryOptions): string | null {
+  private resolveExpectedUser(options: SystemProcessQueryOptions): Nullable<string> {
     if (options.user?.trim()) {
       return options.user.trim()
     }
@@ -195,7 +195,7 @@ class ProcessStore {
       return userInfo().username
     } catch (error) {
       this.log.debug('解析当前系统用户失败', { error })
-      return process.env.USER ?? process.env.LOGNAME ?? null
+      return (<T,>(value: T) => (isPresent(value) ? value : null))(process.env.USER ?? process.env.LOGNAME)
     }
   }
 

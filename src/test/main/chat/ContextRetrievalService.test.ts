@@ -263,7 +263,7 @@ test('ChatContextRetrievalService searches visible conversation history', async 
 test('ChatContextRetrievalService persists and reuses a fresh retrieval index', async () => {
   let loadMessagesCount = 0
   let loadPayloadsCount = 0
-  let savedIndex: ChatContextRetrievalIndexSnapshot | null = null
+  let savedIndex: Nullable<ChatContextRetrievalIndexSnapshot> = null
   const indexStore: ChatContextRetrievalIndexStore = {
     loadFresh: async () => savedIndex,
     save: async (_sessionId, snapshot) => {
@@ -316,7 +316,7 @@ test('ChatContextRetrievalService persists and reuses a fresh retrieval index', 
   assert.equal(first.trace.scoreStats.buckets.reduce((total, bucket) => total + bucket.count, 0), 1)
   assert.equal(loadMessagesCount, 1)
   assert.equal(loadPayloadsCount, 1)
-  const storedIndex = savedIndex as ChatContextRetrievalIndexSnapshot | null
+  const storedIndex = savedIndex as Nullable<ChatContextRetrievalIndexSnapshot>
   assert.ok(storedIndex)
   assert.equal(storedIndex.messages.length, 1)
 })

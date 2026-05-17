@@ -49,12 +49,12 @@ export interface ChatConversationState {
   hasStreamingThinkingBlock: boolean
   liveTraceSummary?: string
   runningLabel: string
-  activeWorkspaceRoot?: string | null
+  activeWorkspaceRoot?: LooseOptional<string>
   workspaceRoots?: WorkspaceRootEntry[]
-  billingModel?: {
+  billingModel?: LooseOptional<{
     provider: ChatProviderId
     model: string
-  } | null
+  }>
   /** 是否还有更早的消息可以加载（分页） */
   hasOlderMessages?: boolean
   /** 正在加载更早消息 */
@@ -66,12 +66,12 @@ export interface ChatConversationState {
 export interface ChatConversationPaneProps {
   conversation: ChatConversationState
   composer: ReactNode
-  scrollRef: React.RefObject<HTMLDivElement | null>
+  scrollRef: React.RefObject<Nullable<HTMLDivElement>>
   streamSlot?: ReactNode
   variant?: 'default' | 'side'
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
-  onResolveConfirmation?: (approved: boolean, rejectionMessage?: string | null) => void
+  onResolveConfirmation?: (approved: boolean, rejectionMessage?: LooseOptional<string>) => void
   onSubmitInput?: (answer: string) => void | Promise<void>
   onRewindToMessage?: (messageId: string) => Promise<void>
 }
@@ -92,11 +92,11 @@ function useQueuedLiveStatusText(
   const lastChangeAtRef = useRef(Date.now())
   const queueRef = useRef<Array<string | undefined>>([])
   const timers = useTimerScope('useQueuedLiveStatusText')
-  const timerRef = useRef<TimerLease | null>(null)
+  const timerRef = useRef<TimerLease>(null)
   const enabledLatest = useLatest(enabled)
 
   const clearTimer = useCallback((): void => {
-    if (timerRef.current === null) {
+    if (timerRef.current == null) {
       return
     }
 
@@ -184,7 +184,7 @@ function useQueuedLiveStatusText(
   return displayValue
 }
 
-function formatWorkerThreadTarget(thread: ChatWorkerThread): string | null {
+function formatWorkerThreadTarget(thread: ChatWorkerThread): Nullable<string> {
   const target = thread.workspaceTarget
   if (!target) {
     return null
@@ -319,7 +319,7 @@ function formatWorkerThreadDagList(items: string[], emptyLabel: string): string 
   return items.length ? items.join(', ') : emptyLabel
 }
 
-function WorkerThreadDagView({ threads }: { threads: ChatWorkerThread[] }): ReactElement | null {
+function WorkerThreadDagView({ threads }: { threads: ChatWorkerThread[] }): Nullable<ReactElement> {
   const { t } = useI18n()
   const dagThreads = threads.filter((thread) => !!thread.dag)
 
@@ -412,11 +412,11 @@ function WorkerThreadPanel({
   threads: ChatWorkerThread[]
   sessionId: string
   variant?: 'default' | 'side'
-  activeWorkspaceRoot?: string | null
+  activeWorkspaceRoot?: LooseOptional<string>
   workspaceRoots?: WorkspaceRootEntry[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
-}): ReactElement | null {
+}): Nullable<ReactElement> {
   const { t } = useI18n()
 
   if (threads.length === 0) {
@@ -521,29 +521,12 @@ export function ChatConversationPane({
   onRewindToMessage,
 }: ChatConversationPaneProps): ReactElement {
   const { t } = useI18n()
-  const {
-    sessionId,
-    messages,
-    queuedMessages = [],
-    messageRunMarkers,
-    turnContexts = [],
-    workerThreads = [],
-    runtime,
-    isStreaming,
-    streamingAssistantMessageId,
-    hasStreamingThinkingBlock,
-    liveTraceSummary,
-    runningLabel,
-    activeWorkspaceRoot,
-    workspaceRoots = [],
-    billingModel = null,
-    hasOlderMessages = false,
-    isLoadingOlderMessages = false,
-    onLoadOlderMessages,
-  } = conversation
+    const objectAssemblySource524 = conversation
+  const { sessionId, messages, queuedMessages = [], messageRunMarkers, turnContexts = [], workerThreads = [], runtime, isStreaming, streamingAssistantMessageId, hasStreamingThinkingBlock } = objectAssemblySource524
+  const { liveTraceSummary, runningLabel, activeWorkspaceRoot, workspaceRoots = [], billingModel = null, hasOlderMessages = false, isLoadingOlderMessages = false, onLoadOlderMessages } = objectAssemblySource524
 
   // ── 向上翻页哨兵 (IntersectionObserver) ──────────────────────────────
-  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null)
+  const loadMoreSentinelRef = useRef<HTMLDivElement>(null)
   const isLoadingOlderLatest = useLatest(isLoadingOlderMessages)
   const onLoadOlderLatest = useLatest(onLoadOlderMessages)
   const canTriggerOlderLoad = hasOlderMessages && !!onLoadOlderMessages
@@ -619,7 +602,7 @@ export function ChatConversationPane({
             ? runtime.activeTurn
             : null
     const latestRunContexts =
-      maxTurn === null ? turnContexts : turnContexts.filter((context) => context.turn <= maxTurn)
+      maxTurn == null ? turnContexts : turnContexts.filter((context) => context.turn <= maxTurn)
 
     if (latestRunContexts.length > 0) {
       nextMap.set(latestAssistantMessage.id, latestRunContexts)
@@ -630,7 +613,7 @@ export function ChatConversationPane({
   const { planUpdateIndexByToolCallId, latestPlanUpdateToolCallId } = useMemo(() => {
     const nextMap = new Map<string, number>()
     let planUpdateIndex = 0
-    let latestToolCallId: string | null = null
+    let latestToolCallId: Nullable<string> = null
 
     messages.forEach((message) => {
       message.blocks.forEach((block) => {
@@ -651,7 +634,7 @@ export function ChatConversationPane({
   }, [messages])
   const assistantQuestionMap = useMemo(() => {
     const nextMap = new Map<string, ChatMessage>()
-    let latestUserMessage: ChatMessage | null = null
+    let latestUserMessage: Nullable<ChatMessage> = null
 
     messages.forEach((message) => {
       if (message.role === 'user') {
@@ -668,7 +651,7 @@ export function ChatConversationPane({
   }, [messages])
   const guidedInputMessageIds = useMemo(() => {
     const nextIds = new Set<string>()
-    let previousMessage: ChatMessage | null = null
+    let previousMessage: Nullable<ChatMessage> = null
 
     messages.forEach((message) => {
       if (message.role === 'user' && previousMessage?.role === 'assistant') {
@@ -689,7 +672,7 @@ export function ChatConversationPane({
       return null
     }
 
-    const expectedQuestion = runtime.awaitingInputQuestion?.trim() ?? null
+    const expectedQuestion = (<T,>(value: T) => (isPresent(value) ? value : null))(runtime.awaitingInputQuestion?.trim())
 
     for (let index = messages.length - 1; index >= 0; index -= 1) {
       const message = messages[index]
@@ -746,10 +729,10 @@ export function ChatConversationPane({
             sessionId={sessionId}
             className={styles.messageSequence}
             itemClassName={styles.messageListItemContain}
-            getQuestionMessage={(message) => assistantQuestionMap.get(message.id) ?? null}
+            getQuestionMessage={(message) => (<T,>(value: T) => (isPresent(value) ? value : null))(assistantQuestionMap.get(message.id))}
             getIsGuidedInput={(message) => guidedInputMessageIds.has(message.id)}
             getIsStreaming={(message) => isStreaming && message.id === streamingAssistantMessageId}
-            getRunMarker={(message) => messageRunMarkerMap.get(message.id) ?? null}
+            getRunMarker={(message) => (<T,>(value: T) => (isPresent(value) ? value : null))(messageRunMarkerMap.get(message.id))}
             getInlineNotice={(message) =>
               message.id === inlineNoticeMessageId ? inlineNotice : null
             }

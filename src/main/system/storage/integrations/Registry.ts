@@ -39,11 +39,11 @@ class IntegrationRegistry {
   }
 
   /** 根据能力查找第一个支持该 capability 的 integration。 */
-  public getIntegrationFor(capability: SystemCapabilityId): SystemIntegration | null {
+  public getIntegrationFor(capability: SystemCapabilityId): Nullable<SystemIntegration> {
     return (
-      [...this.integrations.values()].find((integration) =>
+      (<T,>(value: T) => (isPresent(value) ? value : null))([...this.integrations.values()].find((integration) =>
         integration.descriptor.capabilities.includes(capability)
-      ) ?? null
+      ))
     )
   }
 }

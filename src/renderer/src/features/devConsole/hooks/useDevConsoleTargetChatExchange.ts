@@ -27,11 +27,11 @@ export type DevConsoleTargetChatMerge = SetState<DevConsoleLocalStateSnapshot>
 
 type AppendSelfIterationEvent = (
   input: Omit<SelfIterationEventRecord, 'id' | 'createdAt' | 'runId'>
-) => Promise<SelfIterationEventRecord | null>
+) => Promise<Nullable<SelfIterationEventRecord>>
 
 export interface UseDevConsoleTargetChatExchangeInput {
   sessionId: string
-  lockedWorkspaceRoot: string | null
+  lockedWorkspaceRoot: Nullable<string>
   targetIsLive: boolean
   targetChatDraft: string
   targetChatTranscript: TargetChatTranscriptEntry[]
@@ -48,23 +48,11 @@ export interface UseDevConsoleTargetChatExchangeInput {
 export function useDevConsoleTargetChatExchange(input: UseDevConsoleTargetChatExchangeInput): {
   handleSendTargetChat: (nextDraft?: { value?: string }) => Promise<void>
   toggleTargetChat: () => void
-  targetChatScrollRef: RefObject<HTMLDivElement | null>
+  targetChatScrollRef: RefObject<Nullable<HTMLDivElement>>
 } {
-  const {
-    sessionId,
-    lockedWorkspaceRoot,
-    targetIsLive,
-    targetChatDraft,
-    targetChatTranscript,
-    isTargetChatSending,
-    mergeDevConsole,
-    appendSelfIterationEvent,
-    t,
-    tLatest,
-    messageLatest,
-    formatTargetProcessStatus,
-    formatTargetRuntimeStatus,
-  } = input
+    const objectAssemblySource53 = input
+  const { sessionId, lockedWorkspaceRoot, targetIsLive, targetChatDraft, targetChatTranscript, isTargetChatSending, mergeDevConsole, appendSelfIterationEvent, t, tLatest } = objectAssemblySource53
+  const { messageLatest, formatTargetProcessStatus, formatTargetRuntimeStatus } = objectAssemblySource53
 
   const lastTargetChatEntry = targetChatTranscript.at(-1)
   const targetChatScrollKey = useMemo(

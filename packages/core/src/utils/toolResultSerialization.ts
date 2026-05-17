@@ -162,7 +162,7 @@ function trimToolResultStrings(
   return record
 }
 
-function stringifyToolResult(value: unknown): string | null {
+function stringifyToolResult(value: unknown): Nullable<string> {
   try {
     const serialized = JSON.stringify(value)
     return typeof serialized === 'string' ? serialized : 'null'
@@ -434,7 +434,9 @@ export interface SerializationHints {
   maxChars?: number
 }
 
-export function extractSerializationHintsFromToolInput(toolInput?: unknown): SerializationHints | undefined {
+export function extractSerializationHintsFromToolInput(
+  toolInput?: unknown
+): SerializationHints | undefined {
   if (!toolInput || typeof toolInput !== 'object' || Array.isArray(toolInput)) {
     return undefined
   }

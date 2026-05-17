@@ -66,17 +66,17 @@ export function isBrowserContextMutationTool(toolName: string): boolean {
 
 type NoticeLike = Extract<AgentEvent, { type: 'notice' }>
 
-function asRecord(value: unknown): Record<string, unknown> | null {
+function asRecord(value: unknown): Nullable<Record<string, unknown>> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null
 }
 
-function readBoolean(record: Record<string, unknown> | null, key: string): boolean | null {
+function readBoolean(record: Nullable<Record<string, unknown>>, key: string): Nullable<boolean> {
   return record && typeof record[key] === 'boolean' ? (record[key]) : null
 }
 
-function readChangedRoot(record: Record<string, unknown> | null): string | null {
+function readChangedRoot(record: Nullable<Record<string, unknown>>): Nullable<string> {
   if (!record) return null
   const v = record['_changedRoot']
   return typeof v === 'string' && v.trim() ? v : null

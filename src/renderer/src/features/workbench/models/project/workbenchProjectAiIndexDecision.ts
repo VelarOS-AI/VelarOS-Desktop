@@ -42,8 +42,8 @@ function writeDecisionMap(
 export function getWorkbenchProjectAiIndexDecision(
   projectId: string,
   storage?: Storage
-): WorkbenchProjectAiIndexDecision | null {
-  return readDecisionMap(storage)[projectId] ?? null
+): Nullable<WorkbenchProjectAiIndexDecision> {
+  return (<T,>(value: T) => (isPresent(value) ? value : null))(readDecisionMap(storage)[projectId])
 }
 
 export function setWorkbenchProjectAiIndexDecision(

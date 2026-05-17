@@ -3,6 +3,8 @@ import type { ReactElement } from 'react'
 
 import styles from '@/styles/components/brand/VelarSailMark.module.css'
 
+const cx = StyleUtils.bindCx(styles)
+
 type VelarSailMarkSize = 'tiny' | 'small' | 'large'
 type VelarSailMarkMotion = 'intro' | 'steady' | 'still'
 
@@ -40,13 +42,7 @@ function VelarSailMark({
     return (
       <div
         {...rootProps}
-        className={StyleUtils.cx(
-          styles.root,
-          styles.tiny,
-          resolvedMotion === 'intro' && styles.intro,
-          resolvedMotion === 'steady' && styles.steady,
-          className
-        )}
+        className={StyleUtils.cn(cx("root", "tiny", resolvedMotion === 'intro' && "intro", resolvedMotion === 'steady' && "steady"), className)}
       >
         <svg
           className={styles.tinySvg}
@@ -63,11 +59,11 @@ function VelarSailMark({
           {shouldShowWaves ? (
             <g className={styles.tinySea}>
               <path
-                className={StyleUtils.cx(styles.tinyWave, styles.tinyWaveBack)}
+                className={cx("tinyWave", "tinyWaveBack")}
                 d="M5 31 C13 27 20 34 28 30 C36 26 41 28 46 32"
               />
               <path
-                className={StyleUtils.cx(styles.tinyWave, styles.tinyWaveFront)}
+                className={cx("tinyWave", "tinyWaveFront")}
                 d="M3 28 C11 33 17 24 26 28 C34 32 40 25 47 29"
               />
             </g>
@@ -80,31 +76,25 @@ function VelarSailMark({
   return (
     <div
       {...rootProps}
-      className={StyleUtils.cx(
-        styles.root,
-        size === 'small' && styles.small,
-        resolvedMotion === 'intro' && styles.intro,
-        resolvedMotion === 'steady' && styles.steady,
-        className
-      )}
+      className={StyleUtils.cn(cx("root", size === 'small' && "small", resolvedMotion === 'intro' && "intro", resolvedMotion === 'steady' && "steady"), className)}
     >
       {showWindLines ? (
         <>
-          <span className={StyleUtils.cx(styles.windLine, styles.windLineOne)} />
-          <span className={StyleUtils.cx(styles.windLine, styles.windLineTwo)} />
-          <span className={StyleUtils.cx(styles.windLine, styles.windLineThree)} />
+          <span className={cx("windLine", "windLineOne")} />
+          <span className={cx("windLine", "windLineTwo")} />
+          <span className={cx("windLine", "windLineThree")} />
         </>
       ) : null}
       <span className={styles.body}>
         <span className={styles.mast} />
-        <span className={StyleUtils.cx(styles.sail, styles.mainSail)} />
+        <span className={cx("sail", "mainSail")} />
         <span className={styles.hull} />
       </span>
       {shouldShowWaves ? (
         <span className={styles.sea} aria-hidden="true">
           <svg className={styles.waves} focusable="false" viewBox="0 0 136 28">
             <path
-              className={StyleUtils.cx(styles.wavePath, styles.waveBack)}
+              className={cx("wavePath", "waveBack")}
               d="M3 20 C18 11 30 27 46 19 C62 10 73 9 89 18 C105 27 118 27 133 15"
             >
               {shouldAnimate ? (
@@ -121,7 +111,7 @@ function VelarSailMark({
               ) : null}
             </path>
             <path
-              className={StyleUtils.cx(styles.wavePath, styles.waveFront)}
+              className={cx("wavePath", "waveFront")}
               d="M1 7 C16 17 29 -1 45 8 C62 18 73 19 90 6 C107 -6 120 4 135 14"
             >
               {shouldAnimate ? (

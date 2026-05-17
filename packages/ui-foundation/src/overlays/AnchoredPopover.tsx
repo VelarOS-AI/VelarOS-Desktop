@@ -30,7 +30,7 @@ interface AnchorControlProps<T extends HTMLElement> {
   onPointerDown: PointerEventHandler<T>
   onPointerEnter: PointerEventHandler<T>
   onPointerLeave: PointerEventHandler<T>
-  ref: (node: T | null) => void
+  ref: (node: Nullable<T>) => void
 }
 
 export interface AnchoredPopoverAnchorProps {
@@ -38,7 +38,7 @@ export interface AnchoredPopoverAnchorProps {
   getAnchorProps: <T extends HTMLElement>(
     options?: AnchorControlOptions<T>
   ) => AnchorControlProps<T>
-  isAnchorTarget: (target: EventTarget | null) => boolean
+  isAnchorTarget: (target: Nullable<EventTarget>) => boolean
   open: boolean
   setOpen: (open: boolean) => void
   toggleOpen: () => void
@@ -53,7 +53,7 @@ export interface AnchoredPopoverProps extends Omit<PopoverContentProps, 'childre
   preventAnchorOutsideClose?: boolean
 }
 
-function assignRef<T>(ref: Ref<T> | undefined, value: T | null): void {
+function assignRef<T>(ref: LooseOptional<Ref<T>>, value: Nullable<T>): void {
   if (!ref) {
     return
   }
@@ -63,10 +63,10 @@ function assignRef<T>(ref: Ref<T> | undefined, value: T | null): void {
     return
   }
 
-  ;(ref as { current: T | null }).current = value
+  ;(ref as { current: Nullable<T> }).current = value
 }
 
-function composeRefs<T>(...refs: Array<Ref<T> | undefined>): (node: T | null) => void {
+function composeRefs<T>(...refs: Array<LooseOptional<Ref<T>>>): (node: Nullable<T>) => void {
   return (node) => {
     refs.forEach((ref) => assignRef(ref, node))
   }
@@ -82,7 +82,7 @@ export function AnchoredPopover({
   preventAnchorOutsideClose = true,
   ...contentProps
 }: AnchoredPopoverProps): ReactElement {
-  const anchorRef = useRef<HTMLElement | null>(null)
+  const anchorRef = useRef<HTMLElement>(null)
 
   const setOpen = useCallback((nextOpen: boolean): void => {
     onOpenChange(nextOpen)
@@ -96,9 +96,9 @@ export function AnchoredPopover({
     setOpen(!open)
   }, [open, setOpen])
 
-  const isAnchorTarget = useCallback((target: EventTarget | null): boolean => target instanceof Node && !!anchorRef.current?.contains(target), [])
+  const isAnchorTarget = useCallback((target: Nullable<EventTarget>): boolean => target instanceof Node && !!anchorRef.current?.contains(target), [])
 
-  const handleAnchorElement = useCallback((node: HTMLElement | null): void => {
+  const handleAnchorElement = useCallback((node: Nullable<HTMLElement>): void => {
     anchorRef.current = node
   }, [])
 

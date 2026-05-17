@@ -13,28 +13,13 @@ export async function executeConfirmPromotionIntentMerge(
     promotionReason?: string,
     options?: {
       modelRequiresHostRestart?: boolean
-      modelRestartReason?: string | null
+      modelRestartReason?: LooseOptional<string>
     }
   ) => Promise<boolean>
 ): Promise<void> {
-  const {
-    mergeDevConsole,
-    sessionId,
-    lockedWorkspaceRoot,
-    activeSelfRun,
-    latestPromotionIntent,
-    latestVerification,
-    latestVerificationFailed,
-    promotionIntentMergeBaseEligible,
-    targetWorkspaceMode,
-    selfIteration,
-    promotionMergeHandledForKey,
-    finishSupervisorLoop,
-    supervisorLoopIsActive,
-    currentSupervisorLoopPlan,
-    messageLatest,
-    tLatest,
-  } = input
+    const objectAssemblySource20 = input
+  const { mergeDevConsole, sessionId, lockedWorkspaceRoot, activeSelfRun, latestPromotionIntent, latestVerification, latestVerificationFailed, promotionIntentMergeBaseEligible, targetWorkspaceMode, selfIteration } = objectAssemblySource20
+  const { promotionMergeHandledForKey, finishSupervisorLoop, supervisorLoopIsActive, currentSupervisorLoopPlan, messageLatest, tLatest } = objectAssemblySource20
 
   if (
     !promotionIntentMergePrerequisitesMet({

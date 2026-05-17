@@ -42,77 +42,14 @@ const LazyChatConversationPane = lazy(async () => {
 const cx = StyleUtils.bindCx(styles)
 
 export function DevConsolePagePresentation(): ReactElement {
-  const {
-    debugOpen,
-    onDebugOpenChange,
-    mergeDevConsole,
-    t,
-    backgroundConsoleDrag,
-    latestClosedLoopStage,
-    backgroundConsoleItems,
-    topBarControlsHost,
-    isSendingSelfCommand,
-    isPreparingClosedLoop,
-    isSupervisorLoopDispatching,
-    isStreaming,
-    supervisorLoopIsActive,
-    hasDraftObjective,
-    devControlBusy,
-    loopMaxRounds,
-    handleStopSupervisorLoop,
-    handleAbortSelfRun,
-    handleStartSupervisorLoop,
-    handleRunClosedLoopOnce,
-    targetState,
-    targetWorkspaceRoot,
-    worktreeGitSummary,
-    latestPromotionIntent,
-    activeSelfRun,
-    canShowPromotionIntentMerge,
-    isRestartingSelf,
-    handleConfirmPromotionIntentMerge,
-    targetChatOpen,
-    toggleTargetChat,
-    composerSelector,
-    draft,
-    isAwaitingInteraction,
-    devComposerBusy,
-    isAwaitingInput,
-    backgroundConsoleOpen,
-    targetChatResult,
-    targetChatDraft,
-    targetChatTranscript,
-    isTargetChatSending,
-    targetIsLive,
-    currentSession,
-    targetChatFullscreen,
-    targetChatScrollRef,
-    turnContexts,
-    workspaceLock,
-    formatTargetWatchdogStatus,
-    formatTargetProcessStatus,
-    targetDiagnostic,
-    selfTarget,
-    targetOverlayStopPending,
-    handleStopTargetFromOverlay,
-    hostRestartRequest,
-    handleApproveHostRestartRequest,
-    showPromotionIntentMergeCard,
-    messages,
-    devConsoleChatMessages,
-    queuedMessages,
-    runtime,
-    streamingAssistantMessage,
-    hasStreamingThinkingBlock,
-    liveTraceSummary,
-    resolveConfirmation,
-    handleAwaitingInputSubmit,
-    scrollRef,
-    targetRuntimeSnapshot,
-    shouldShowTargetRuntimeOverlay,
-    handleSendTargetChat,
-    restoreContextView,
-  } = useDevConsolePageContext()
+    const objectAssemblySource45 = useDevConsolePageContext()
+  const { debugOpen, onDebugOpenChange, mergeDevConsole, t, backgroundConsoleDrag, latestClosedLoopStage, backgroundConsoleItems, topBarControlsHost, isSendingSelfCommand, isPreparingClosedLoop } = objectAssemblySource45
+  const { isSupervisorLoopDispatching, isStreaming, supervisorLoopIsActive, hasDraftObjective, devControlBusy, loopMaxRounds, handleStopSupervisorLoop, handleAbortSelfRun, handleStartSupervisorLoop, handleRunClosedLoopOnce } = objectAssemblySource45
+  const { targetState, targetWorkspaceRoot, worktreeGitSummary, latestPromotionIntent, activeSelfRun, canShowPromotionIntentMerge, isRestartingSelf, handleConfirmPromotionIntentMerge, targetChatOpen, toggleTargetChat } = objectAssemblySource45
+  const { composerSelector, draft, isAwaitingInteraction, devComposerBusy, isAwaitingInput, backgroundConsoleOpen, targetChatResult, targetChatDraft, targetChatTranscript, isTargetChatSending } = objectAssemblySource45
+  const { targetIsLive, currentSession, targetChatFullscreen, targetChatScrollRef, turnContexts, workspaceLock, formatTargetWatchdogStatus, formatTargetProcessStatus, targetDiagnostic, selfTarget } = objectAssemblySource45
+  const { targetOverlayStopPending, handleStopTargetFromOverlay, hostRestartRequest, handleApproveHostRestartRequest, showPromotionIntentMergeCard, messages, devConsoleChatMessages, queuedMessages, runtime, streamingAssistantMessage } = objectAssemblySource45
+  const { hasStreamingThinkingBlock, liveTraceSummary, resolveConfirmation, handleAwaitingInputSubmit, scrollRef, targetRuntimeSnapshot, shouldShowTargetRuntimeOverlay, handleSendTargetChat, restoreContextView } = objectAssemblySource45
 
   const closedLoopActionIsSending =
     isSendingSelfCommand || isPreparingClosedLoop || isSupervisorLoopDispatching
@@ -229,7 +166,7 @@ export function DevConsolePagePresentation(): ReactElement {
       }}
     />
   )
-  const targetChatStatus = targetChatResult?.status ?? null
+  const targetChatStatus = (isPresent(targetChatResult?.status) ? targetChatResult?.status : null)
   const targetChatRuntime = useMemo<ChatRuntimeState>(() => {
     const isRunning = isTargetChatSending || targetChatStatus?.isStreaming
 
@@ -240,8 +177,8 @@ export function DevConsolePagePresentation(): ReactElement {
       completedTurns: targetChatTranscript.filter(
         (entry: TargetChatTranscriptEntry) => entry.role === 'user'
       ).length,
-      lastError: targetChatResult?.error ?? null,
-      lastRunFinishedAt: targetChatResult?.generatedAt ?? null,
+      lastError: (isPresent(targetChatResult?.error) ? targetChatResult?.error : null),
+      lastRunFinishedAt: (isPresent(targetChatResult?.generatedAt) ? targetChatResult?.generatedAt : null),
     }
   }, [
     isTargetChatSending,
@@ -458,7 +395,7 @@ export function DevConsolePagePresentation(): ReactElement {
             isStreaming,
             streamingAssistantMessageId: streamingAssistantMessage?.id,
             hasStreamingThinkingBlock,
-            liveTraceSummary,
+            liveTraceSummary: liveTraceSummary || undefined,
             runningLabel: t('chat.running'),
           }}
           composer={composer}

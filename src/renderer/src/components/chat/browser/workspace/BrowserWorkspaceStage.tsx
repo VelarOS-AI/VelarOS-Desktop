@@ -10,14 +10,14 @@ import { useI18n } from '@/i18n'
 import styles from '@/styles/components/chat/browser/workspace/BrowserWorkspaceStage.module.css'
 
 interface BrowserWorkspaceStageProps {
-  viewportRef: RefObject<HTMLDivElement | null>
-  webviewRef: RefObject<BrowserWebviewElement | null>
-  currentUrl?: string | null
-  currentUrlLabel?: string | null
+  viewportRef: RefObject<Nullable<HTMLDivElement>>
+  webviewRef: RefObject<Nullable<BrowserWebviewElement>>
+  currentUrl?: LooseOptional<string>
+  currentUrlLabel?: LooseOptional<string>
   isNavigating?: boolean
   isPagePending?: boolean
   onReload?: () => void
-  presentationError?: string | null
+  presentationError?: LooseOptional<string>
 }
 
 export function BrowserWorkspaceStage({
@@ -34,11 +34,12 @@ export function BrowserWorkspaceStage({
   const errorSiteLabel = currentUrl
     ? formatBrowserAddressLabel(currentUrl, currentUrl)
     : currentUrlLabel || t('browser.stageTitle')
-  const errorCode = presentationError?.match(/\b[A-Z][A-Z0-9_]{2,}\b/)?.[0] ?? null
+  const errorCode = (<T,>(value: T) => (isPresent(value) ? value : null))(presentationError?.match(/\b[A-Z][A-Z0-9_]{2,}\b/)?.[0])
   const showLoading = isPagePending && !presentationError
-  const attachWebviewRef = (element: BrowserWebviewElement | null): void => {
-    webviewRef.current = element
-    element?.setAttribute('allowpopups', 'true')
+  const attachWebviewRef = (element: Nullable<HTMLWebViewElement>): void => {
+    const webview = element as Nullable<BrowserWebviewElement>
+    webviewRef.current = webview
+    webview?.setAttribute('allowpopups', 'true')
   }
 
   return (

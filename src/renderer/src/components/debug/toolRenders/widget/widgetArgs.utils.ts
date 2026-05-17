@@ -6,7 +6,7 @@ export function clampHeight(value: number): number {
   return Math.min(Math.max(Math.ceil(value), MIN_WIDGET_HEIGHT), MAX_WIDGET_HEIGHT)
 }
 
-export function readString(value: unknown): string | null {
+export function readString(value: unknown): Nullable<string> {
   if (typeof value !== 'string') {
     return null
   }
@@ -14,21 +14,21 @@ export function readString(value: unknown): string | null {
   return trimmed.length > 0 ? trimmed : null
 }
 
-export function readNumber(value: unknown): number | null {
+export function readNumber(value: unknown): Nullable<number> {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
-export function readRecord(value: unknown): Record<string, unknown> | null {
+export function readRecord(value: unknown): Nullable<Record<string, unknown>> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null
 }
 
-export function formatWidgetIdentifier(value: unknown): string | null {
-  return readString(value)?.replaceAll('_', ' ').trim() ?? null
+export function formatWidgetIdentifier(value: unknown): Nullable<string> {
+  return (<T,>(value: T) => (isPresent(value) ? value : null))(readString(value)?.replaceAll('_', ' ').trim())
 }
 
-export function readLocalizedWidgetTitle(args: Record<string, unknown>, locale: AppLocale): string | null {
+export function readLocalizedWidgetTitle(args: Record<string, unknown>, locale: AppLocale): Nullable<string> {
   const titleMap =
     readRecord(args.display_title) ?? readRecord(args.localized_title) ?? readRecord(args.title_i18n)
 

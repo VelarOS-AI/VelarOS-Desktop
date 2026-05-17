@@ -50,7 +50,7 @@ interface UseChatPageSurfaceParams {
   onBrowserLayoutActiveChange?: (active: boolean) => void
   debugOpen?: boolean
   onDebugOpenChange?: (open: boolean) => void
-  developerContext?: AgentDeveloperContext | null
+  developerContext?: LooseOptional<AgentDeveloperContext>
   composerPlaceholder?: string
 }
 

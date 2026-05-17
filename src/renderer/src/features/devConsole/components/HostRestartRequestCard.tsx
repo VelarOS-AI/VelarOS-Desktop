@@ -9,6 +9,8 @@ import type { SelfIterationHostRestartRequest } from '@/features/devConsole/self
 
 import styles from '@/styles/features/devConsole/DevConsolePage.module.css'
 
+const cx = StyleUtils.bindCx(styles)
+
 export interface HostRestartRequestCardProps {
   request: SelfIterationHostRestartRequest
   isRestartingSelf: boolean
@@ -24,15 +26,12 @@ export function HostRestartRequestCard({
 
   return (
     <section
-      className={StyleUtils.cx(styles.targetRuntimeStreamCard, styles.hostRestartRequestCard)}
+      className={cx("targetRuntimeStreamCard", "hostRestartRequestCard")}
       aria-label={t('devConsole.hostRestartRequestTitle')}
     >
       <div className={styles.targetRuntimeInfo}>
         <span
-          className={StyleUtils.cx(
-            styles.targetRuntimeStatusIcon,
-            styles.targetRuntimeStatusIconWarning
-          )}
+          className={cx("targetRuntimeStatusIcon", "targetRuntimeStatusIconWarning")}
           aria-hidden="true"
         >
           <WarningCircleIcon size={18} weight="fill" />

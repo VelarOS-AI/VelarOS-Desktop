@@ -35,7 +35,7 @@ function getRelativePathInsideRoot(
   rootPath: string,
   candidatePath: string,
   platform: PathContainmentPlatform = DefaultPathPlatform
-): string | null {
+): Nullable<string> {
   const relativePath = platform.relative(
     platform.resolve(rootPath),
     platform.resolve(candidatePath)
@@ -48,7 +48,7 @@ function isPathInsideRoot(
   candidatePath: string,
   platform: PathContainmentPlatform = DefaultPathPlatform
 ): boolean {
-  return getRelativePathInsideRoot(rootPath, candidatePath, platform) !== null
+  return getRelativePathInsideRoot(rootPath, candidatePath, platform) != null
 }
 
 function toPortableRelativePath(

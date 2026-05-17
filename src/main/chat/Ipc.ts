@@ -66,7 +66,7 @@ class ChatIpc extends IpcEndpoint {
     this.handleRaw(IpcChannel.Chat_Abort, (event, payload: ChatAbortRequest): void => {
       // Abort 按窗口隔离；找不到窗口时传 null，由服务层走更保守的处理。
       const win = BrowserWindow.fromWebContents(event.sender)
-      this.chatService.handleAbort(win?.id ?? null, payload)
+      this.chatService.handleAbort((isPresent(win?.id) ? win?.id : null), payload)
     })
 
     this.handleResult(
@@ -77,8 +77,8 @@ class ChatIpc extends IpcEndpoint {
 
     this.handleRaw(
       IpcChannel.Chat_GetStreamSnapshots,
-      (_event, payload?: ChatStreamSnapshotRequest) =>
-        this.chatService.handleGetStreamSnapshots(payload)
+      (_event, payload?: LooseOptional<ChatStreamSnapshotRequest>) =>
+        this.chatService.handleGetStreamSnapshots(payload || undefined)
     )
 
     this.handleResult(

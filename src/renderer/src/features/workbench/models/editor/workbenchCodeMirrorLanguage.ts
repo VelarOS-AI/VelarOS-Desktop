@@ -35,7 +35,7 @@ export interface WorkbenchCodeMirrorLanguageSupport {
   extension: Extension
   languageId: string
   mode: WorkbenchCodeMirrorLanguageSupportMode
-  plugin: WorkbenchLanguagePluginDescriptor | null
+  plugin: Nullable<WorkbenchLanguagePluginDescriptor>
 }
 
 const NoDownloadedLanguagePlugins = new Set<string>()
@@ -48,7 +48,7 @@ const PythonTokens = new Set(['py', 'pyi', 'python'])
 function createDownloadedLanguagePluginExtension(
   plugin: WorkbenchLanguagePluginDescriptor,
   _token: string
-): Extension | null {
+): Nullable<Extension> {
   if (plugin.id === 'java') {
     return java()
   }
@@ -68,7 +68,7 @@ function createDownloadedLanguagePluginExtension(
   return null
 }
 
-function createBuiltinLanguageExtension(token: string): Extension | null {
+function createBuiltinLanguageExtension(token: string): Nullable<Extension> {
   if (
     TypeScriptTokens.has(token) ||
     JsxTokens.has(token) ||
@@ -97,7 +97,7 @@ function createBuiltinLanguageExtension(token: string): Extension | null {
 }
 
 export function resolveWorkbenchCodeMirrorLanguage(
-  path: string | null,
+  path: Nullable<string>,
   language: string,
   downloadedPluginIds: ReadonlySet<string> = NoDownloadedLanguagePlugins
 ): WorkbenchCodeMirrorLanguageSupport {

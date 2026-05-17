@@ -7,10 +7,10 @@ import type { BrowserPageStageController } from '@hooks/chat/browser/useBrowserP
 
 export function chatBrowserStageDisplayUrls(
   stage: BrowserPageStageController,
-  browserContext: BrowserSiteContext | null
-): { currentUrl: string | null; currentUrlLabel: string } {
+  browserContext: Nullable<BrowserSiteContext>
+): { currentUrl: Nullable<string>; currentUrlLabel: string } {
   return {
-    currentUrl: stage.addressUrl ?? browserContext?.url ?? null,
+    currentUrl: (<T,>(value: T) => (isPresent(value) ? value : null))(stage.addressUrl ?? browserContext?.url),
     currentUrlLabel: stage.addressLabel,
   }
 }

@@ -27,7 +27,7 @@ export const GitCommitsToolRender = memo(function GitCommitsToolRender({
 }: {
   block: ToolCallBlock
   compact?: boolean
-}): React.ReactElement | null {
+}): Nullable<React.ReactElement> {
   const { locale, t } = useI18n()
   const result = readRecord(block.result)
   const count = readNumber(result?.count)

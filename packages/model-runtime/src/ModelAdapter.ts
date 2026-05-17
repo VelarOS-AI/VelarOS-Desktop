@@ -21,7 +21,7 @@ export interface ModelAdapterConfig {
   /** provider base URL，已按 preset 做过默认值解析。 */
   baseURL: string
   /** 用户上传的自定义 provider adapter。 */
-  adapter?: AgentProviderAdapterConfig | null
+  adapter?: LooseOptional<AgentProviderAdapterConfig>
 }
 
 /** embedding 请求的 provider 无关描述。 */

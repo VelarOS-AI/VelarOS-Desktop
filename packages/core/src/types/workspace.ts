@@ -4,7 +4,7 @@ export interface WorkspaceSwitchSuggestion {
   id: string
   path: string
   reason: string
-  currentRoot: string | null
+  currentRoot: Nullable<string>
   requestedAt: number
 }
 
@@ -63,7 +63,7 @@ export interface WorkspaceReadFileResult {
   truncated: boolean
   hasMore?: boolean
   remainingLines?: number
-  nextStartLine?: number | null
+  nextStartLine?: LooseOptional<number>
 }
 
 export interface WorkspaceSearchMatch {
@@ -149,7 +149,7 @@ export interface WorkspaceWriteFileResult {
   created: boolean
   changed: boolean
   message?: string
-  change?: WorkspaceFileChangeDescriptor | null
+  change?: LooseOptional<WorkspaceFileChangeDescriptor>
 }
 
 export interface WorkspaceWriteFileOptions {
@@ -201,7 +201,7 @@ export interface WorkspaceApplyPatchFileResult {
   toPath?: string
   bytes: number
   changed: boolean
-  change?: WorkspaceFileChangeDescriptor | null
+  change?: LooseOptional<WorkspaceFileChangeDescriptor>
 }
 
 export interface WorkspaceApplyPatchResult extends WorkspaceWriteFileResult {
@@ -280,7 +280,7 @@ export interface WorkspaceApplyEditsFileResult {
   replacements: number
   bytes: number
   changed: boolean
-  change?: WorkspaceFileChangeDescriptor | null
+  change?: LooseOptional<WorkspaceFileChangeDescriptor>
 }
 
 export interface WorkspaceApplyEditsResult {
@@ -298,13 +298,13 @@ export interface WorkspaceRunCommandOptions {
 }
 
 export interface WorkspaceBackgroundProcessInfo {
-  pid: number | null
-  logPath: string | null
+  pid: Nullable<number>
+  logPath: Nullable<string>
   ports: number[]
-  reason: string | null
-  terminateCommand: string | null
-  forceTerminateCommand: string | null
-  fallbackTerminateCommand: string | null
+  reason: Nullable<string>
+  terminateCommand: Nullable<string>
+  forceTerminateCommand: Nullable<string>
+  fallbackTerminateCommand: Nullable<string>
   requested: boolean
   autoStarted: boolean
 }
@@ -312,18 +312,18 @@ export interface WorkspaceBackgroundProcessInfo {
 export interface WorkspaceCommandResult {
   command: string
   cwd: string
-  exitCode: number | null
-  signal: string | null
+  exitCode: Nullable<number>
+  signal: Nullable<string>
   stdout: string
   stderr: string
-  logPath?: string | null
+  logPath?: LooseOptional<string>
   durationMs: number
   timedOut: boolean
   truncated: boolean
   success: boolean
-  backgroundProcess?: WorkspaceBackgroundProcessInfo | null
+  backgroundProcess?: LooseOptional<WorkspaceBackgroundProcessInfo>
   verification: WorkspaceVerificationSummary
-  systemToolSuggestion?: SystemToolInstallSuggestion | null
+  systemToolSuggestion?: LooseOptional<SystemToolInstallSuggestion>
 }
 
 export type WorkspaceVerificationKind = 'build' | 'lint' | 'test' | 'typecheck' | 'unknown'
@@ -362,10 +362,10 @@ export interface WorkspaceProjectMarker {
 }
 
 export interface WorkspaceProjectInfo {
-  name: string | null
-  version: string | null
-  packageManager: string | null
-  framework: string | null
+  name: Nullable<string>
+  version: Nullable<string>
+  packageManager: Nullable<string>
+  framework: Nullable<string>
   language: string
   scripts: string[]
   hasTests: boolean
@@ -439,8 +439,8 @@ export interface WorkspaceGitFileStatusEntry {
 }
 
 export interface WorkspaceGitStatusResult {
-  branch: string | null
-  upstream: string | null
+  branch: Nullable<string>
+  upstream: Nullable<string>
   ahead: number
   behind: number
   isClean: boolean
@@ -454,7 +454,7 @@ export interface WorkspaceGitStatusResult {
 export interface WorkspaceGitBranch {
   name: string
   current: boolean
-  upstream: string | null
+  upstream: Nullable<string>
 }
 
 export interface WorkspaceGitLogEntry {
@@ -462,7 +462,7 @@ export interface WorkspaceGitLogEntry {
   shortSha: string
   subject: string
   authorName: string
-  authorEmail: string | null
+  authorEmail: Nullable<string>
   authoredAt: number
   refs: string[]
 }
@@ -493,7 +493,7 @@ export type WorkspaceGitFileAction = 'discard' | 'stage' | 'unstage'
 export interface WorkspaceGitRemoteActionResult {
   action: WorkspaceGitRemoteAction
   branch: string
-  upstream: string | null
+  upstream: Nullable<string>
   output: string
 }
 

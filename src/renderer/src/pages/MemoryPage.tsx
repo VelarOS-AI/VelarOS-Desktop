@@ -35,6 +35,8 @@ import {
 
 import styles from '@/styles/features/memory/MemoryPage.module.css'
 
+const cx = StyleUtils.bindCx(styles)
+
 interface MemoryKindMetric {
   kind: MemoryRecord['kind']
   label: string
@@ -212,14 +214,14 @@ function MemoryOverviewBars({ stats }: { stats: MemoryPageStats }): ReactElement
             </div>
             <div className={styles.kindBarTrack}>
               <div
-                className={StyleUtils.cx(styles.kindBarFill, row.fillClass)}
+                className={StyleUtils.cn(cx("kindBarFill"), row.fillClass)}
                 style={{ width: `${row.width}%` }}
               />
             </div>
           </div>
         ))}
       </div>
-      <div className={StyleUtils.cx(styles.panelHeader, styles.panelHeaderBelowChart)}>
+      <div className={cx("panelHeader", "panelHeaderBelowChart")}>
         <div>
           <Title level={4} className={styles.panelTitle}>
             {t('memoryPage.metricsAriaLabel')}
@@ -247,14 +249,14 @@ function MemoryKindBars({ stats }: { stats: MemoryPageStats }): ReactElement {
             </div>
             <div className={styles.kindBarTrack}>
               <div
-                className={StyleUtils.cx(styles.kindBarFill, styles[`kind-${metric.kind}`])}
+                className={cx("kindBarFill", `kind-${metric.kind}`)}
                 style={{ width: `${metric.percent}%` }}
               />
             </div>
           </div>
         ))}
       </div>
-      <div className={StyleUtils.cx(styles.panelHeader, styles.panelHeaderBelowChart)}>
+      <div className={cx("panelHeader", "panelHeaderBelowChart")}>
         <div>
           <Title level={4} className={styles.panelTitle}>
             {t('memoryPage.kindStructure')}
@@ -274,8 +276,8 @@ function MemoryScopePanel({
   onSelectScope,
 }: {
   stats: MemoryPageStats
-  selectedWorkspaceRoot: string | null
-  onSelectScope: (workspaceRoot: string | null) => void
+  selectedWorkspaceRoot: Nullable<string>
+  onSelectScope: (workspaceRoot: Nullable<string>) => void
 }): ReactElement {
   const { t } = useI18n()
   const selectedScope = normalizeWorkspaceRootPath(selectedWorkspaceRoot)
@@ -331,7 +333,7 @@ function CandidateQueue({
   onApprove,
 }: {
   candidates: MemoryRecord[]
-  selectedId: string | null
+  selectedId: Nullable<string>
   submitting: boolean
   onSelect: (id: string) => void
   onApprove: (memory: MemoryRecord) => Promise<void>
@@ -355,10 +357,7 @@ function CandidateQueue({
           candidates.slice(0, 6).map((memory) => (
             <div
               key={memory.id}
-              className={StyleUtils.cx(
-                styles.candidateRow,
-                selectedId === memory.id && styles.candidateRowSelected
-              )}
+              className={cx("candidateRow", selectedId === memory.id && "candidateRowSelected")}
             >
               <button
                 type="button"
@@ -512,7 +511,7 @@ export function MemoryPage(): ReactElement {
     ? (selectedProjectName ?? shortWorkspaceFolderLabel(selectedWorkspaceRoot))
     : null
   const setWorkspaceScope = useCallback(
-    (workspaceRoot: string | null): void => {
+    (workspaceRoot: Nullable<string>): void => {
       const nextSearchParams = new URLSearchParams(searchParams)
       nextSearchParams.delete('mode')
 
@@ -578,7 +577,7 @@ export function MemoryPage(): ReactElement {
           </div>
           <div className={styles.headerActions}>
             {selectedProjectLabel ? (
-              <span className={styles.scopeChip} title={selectedWorkspaceRoot || undefined}>
+              <span className={styles.scopeChip} title={selectedWorkspaceRoot as string}>
                 <span>{t('memoryPage.selectedProject', { project: selectedProjectLabel })}</span>
                 <button
                   type="button"

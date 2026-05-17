@@ -143,7 +143,7 @@ class SystemBrowserService {
           limit: safeLimit,
         })
         const artifacts = entries
-          .map((entry): BrowserWorkspaceArtifactListItem | null => {
+          .map((entry): Nullable<BrowserWorkspaceArtifactListItem> => {
             const rawRelativePath = getRelativePathInsideRoot(
               browserContext.workspaceRoot,
               entry.path

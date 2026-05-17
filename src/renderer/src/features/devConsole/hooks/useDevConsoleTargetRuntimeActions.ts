@@ -68,8 +68,8 @@ export function useDevConsoleTargetRuntimeActions(
           summary: reason,
           payload: {
             reason,
-            pid: target?.pid ?? null,
-            status: target?.status ?? null,
+            pid: (isPresent(target?.pid) ? target?.pid : null),
+            status: (isPresent(target?.status) ? target?.status : null),
           },
         })
         .catch(() => null)

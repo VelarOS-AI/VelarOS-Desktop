@@ -27,7 +27,7 @@ function createRunningSession(id: string): ChatSession {
   }
 }
 
-function readFirstText(session: ChatSession, messageIndex: number): string | null {
+function readFirstText(session: ChatSession, messageIndex: number): Nullable<string> {
   const block = session.messages[messageIndex]?.blocks[0]
   return block?.type === 'text' ? block.text : null
 }

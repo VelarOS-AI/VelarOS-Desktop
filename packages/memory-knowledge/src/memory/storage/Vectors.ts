@@ -47,19 +47,19 @@ interface MemoryVectorSearchOptions {
  */
 class MemoryVectors {
   /** LanceDB 连接，第一次读写时创建。 */
-  private connection: lancedb.Connection | null = null
+  private connection: Nullable<lancedb.Connection> = null
   /** 当前记忆向量表，数据库存在但表未创建时保持 null。 */
-  private table: lancedb.Table | null = null
+  private table: Nullable<lancedb.Table> = null
   /** 初始化中的共享 Promise，避免并发调用重复 connect/openTable。 */
-  private initializePromise: Promise<void> | null = null
+  private initializePromise: Nullable<Promise<void>> = null
   /** 创建索引中的共享 Promise，避免并发重复 createIndex。 */
-  private ensureIndexesPromise: Promise<void> | null = null
+  private ensureIndexesPromise: Nullable<Promise<void>> = null
   /** 所有向量和标量索引均已确认存在，后续写入跳过 ensureIndexes 检查。 */
   private indexesReady = false
   /** optimize 期间阻塞写入，避免清理旧版本时同时发生表变更。 */
-  private optimizeLock: Promise<void> | null = null
+  private optimizeLock: Nullable<Promise<void>> = null
   /** 后台自动 optimize 任务。 */
-  private optimizePromise: Promise<MemoryOptimizeResult | void> | null = null
+  private optimizePromise: Nullable<Promise<MemoryOptimizeResult | void>> = null
   /** 上次 optimize 后发生的写入次数，用于触发后台整理。 */
   private mutationsSinceOptimize = 0
 
@@ -288,13 +288,13 @@ class MemoryVectors {
   }
 
   /** 获取当前表；表尚未创建时返回 null。 */
-  private async getTable(): Promise<lancedb.Table | null> {
+  private async getTable(): Promise<Nullable<lancedb.Table>> {
     await this.ensureInitialized()
     return this.table
   }
 
   /** 用第一批向量行创建 LanceDB 表。 */
-  private async createTable(rows: MemoryVectorRow[]): Promise<lancedb.Table | null> {
+  private async createTable(rows: MemoryVectorRow[]): Promise<Nullable<lancedb.Table>> {
     if (rows.isEmpty) return null
     if (!this.connection) {
       throw new AppError('UNKNOWN', 'LanceDB 连接尚未初始化')
@@ -432,7 +432,7 @@ class MemoryVectors {
     expectedDimensions: number
   ): Promise<void> {
     const actualDimensions = await this.getVectorDimensions(table)
-    if (actualDimensions === null || actualDimensions === expectedDimensions) return
+    if (actualDimensions == null || actualDimensions === expectedDimensions) return
 
     throw new AppError(
       'VALIDATION',
@@ -441,7 +441,7 @@ class MemoryVectors {
   }
 
   /** 从 Arrow schema 中读取 FixedSizeList 向量维度。 */
-  private async getVectorDimensions(table: lancedb.Table): Promise<number | null> {
+  private async getVectorDimensions(table: lancedb.Table): Promise<Nullable<number>> {
     const schema = await table.schema()
     const vectorField = schema.fields.find((field) => field.name === 'vector')
     if (!vectorField || !DataType.isFixedSizeList(vectorField.type)) return null

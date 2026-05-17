@@ -57,11 +57,11 @@ class AirJellyGatewayClient {
   private refreshToken = ''
   private expiresAt = 0
   // 登录/刷新/配置请求用 Promise 去重，避免并发弹出多个 OAuth 窗口或重复请求。
-  private loginPromise: Promise<string> | null = null
-  private refreshPromise: Promise<string> | null = null
-  private agentModelPromise: Promise<AirJellyAgentModelConfig> | null = null
+  private loginPromise: Nullable<Promise<string>> = null
+  private refreshPromise: Nullable<Promise<string>> = null
+  private agentModelPromise: Nullable<Promise<AirJellyAgentModelConfig>> = null
   private agentModelGatewayUrl = ''
-  private embeddingInfoPromise: Promise<AirJellyEmbeddingInfo> | null = null
+  private embeddingInfoPromise: Nullable<Promise<AirJellyEmbeddingInfo>> = null
   private embeddingInfoGatewayUrl = ''
   private readonly signer = new AirJellyGatewaySigner()
   private readonly sessionStore = new AirJellyGatewaySessionStore()
@@ -126,7 +126,7 @@ class AirJellyGatewayClient {
     if (!init) return true
     if ((init as { bodyFactory?: () => unknown }).bodyFactory) return true
     const body = (init as { body?: unknown }).body
-    if (body === undefined || body === null) return true
+    if (body === undefined || body == null) return true
     if (typeof body === 'string') return true
     if (body instanceof URLSearchParams) return true
     if (body instanceof ArrayBuffer) return true
@@ -136,7 +136,7 @@ class AirJellyGatewayClient {
   }
 
   /** 重放时优先调用 bodyFactory 重建 body，避免共享同一份已消费实例。 */
-  private cloneInitForReplay(init?: FetchInit): FetchInit | undefined {
+  private cloneInitForReplay(init?: FetchInit): FetchInit {
     if (!init) return init
     const factory = (init as { bodyFactory?: () => unknown }).bodyFactory
     if (!factory) return init

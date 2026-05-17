@@ -10,7 +10,7 @@ import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 export type RightToolWindow = 'outline' | 'chat'
 
 interface RightToolStripProps {
-  activeTool: RightToolWindow | null
+  activeTool: Nullable<RightToolWindow>
   onToggleTool: (tool: RightToolWindow) => void
 }
 

@@ -219,7 +219,7 @@ function getModelLookupCandidates(provider: ChatProviderId, model: string): stri
   return [...candidates]
 }
 
-function resolveModelPrice(provider: ChatProviderId, model: string): ModelTokenPrice | null {
+function resolveModelPrice(provider: ChatProviderId, model: string): Nullable<ModelTokenPrice> {
   const candidates = getModelLookupCandidates(provider, model)
 
   for (const candidate of candidates) {
@@ -286,7 +286,7 @@ function resolveRuntimeCostModel(input: {
   provider: ChatProviderId
   model: string
   turnContexts: ChatTurnContextSnapshot[]
-}): ResolvedCostModel | null {
+}): Nullable<ResolvedCostModel> {
   const contexts = [...input.turnContexts].sort(
     (left, right) => right.turn - left.turn || right.timestamp - left.timestamp
   )
@@ -312,7 +312,7 @@ function estimateVisibleSessionCost(input: {
   provider: ChatProviderId
   model: string
   messages: ChatMessage[]
-}): SessionCostEstimate | null {
+}): Nullable<SessionCostEstimate> {
   const model = input.model.trim()
   const price = resolveModelPrice(input.provider, model)
 
@@ -347,8 +347,8 @@ function estimateRuntimeTelemetryCost(input: {
   provider: ChatProviderId
   model: string
   usageTelemetry: StreamUsageTelemetryPayload[]
-  turnContexts?: ChatTurnContextSnapshot[]
-}): SessionCostEstimate | null {
+  turnContexts?: LooseOptional<ChatTurnContextSnapshot[]>
+}): Nullable<SessionCostEstimate> {
   if (!input.usageTelemetry.length) {
     return null
   }
@@ -380,7 +380,7 @@ function estimateRuntimeTelemetryCost(input: {
     if (!price) {
       continue
     }
-    if (usage.inputTokens === null && usage.outputTokens === null) {
+    if (usage.inputTokens == null && usage.outputTokens == null) {
       continue
     }
 
@@ -400,7 +400,7 @@ export function estimateMessageCost(input: {
   model: string
   question: string
   answer: string
-}): MessageCostEstimate | null {
+}): Nullable<MessageCostEstimate> {
   const answer = input.answer.trim()
   if (answer.isBlank) {
     return null
@@ -422,8 +422,8 @@ export function estimateAssistantMessageCost(input: {
   model: string
   question: string
   answer: string
-  turnContexts?: ChatTurnContextSnapshot[] | null
-}): MessageCostEstimate | null {
+  turnContexts?: ChatTurnContextSnapshot[]
+}): Nullable<MessageCostEstimate> {
   const answer = input.answer.trim()
   if (answer.isBlank) {
     return null
@@ -450,7 +450,7 @@ export function estimateSessionCost(input: {
   messages: ChatMessage[]
   turnContexts?: ChatTurnContextSnapshot[]
   usageTelemetry?: StreamUsageTelemetryPayload[]
-}): SessionCostEstimate | null {
+}): Nullable<SessionCostEstimate> {
   const runtimeEstimate = estimateRuntimeTelemetryCost({
     provider: input.provider,
     model: input.model,

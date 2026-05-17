@@ -38,7 +38,7 @@ class GitMessageGenerator {
     sessionId: string,
     locale: AppLocale,
     paths?: readonly string[]
-  ): Promise<string | null> {
+  ): Promise<Nullable<string>> {
     try {
       const snapshot = await this.workspaceRootService.runWithSessionContext(
         sessionId,
@@ -236,7 +236,7 @@ class GitMessageGenerator {
    *
    * 只取第一条非空非 markdown 行，去掉引号和“commit message:”前缀，并限制 72 字符。
    */
-  private normalizeCommitMessage(rawText: string): string | null {
+  private normalizeCommitMessage(rawText: string): Nullable<string> {
     const candidate = rawText
       .split(/\r?\n/)
       .map((line) => line.trim())

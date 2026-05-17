@@ -15,12 +15,12 @@ type DevelopmentWorkspaceLockStatus =
   | 'error'
 
 interface DevelopmentWorkspaceLock {
-  developmentRoot: string | null
-  activeRoot: string | null
-  desiredActiveRoot: string | null
-  overview: SystemOverview | null
+  developmentRoot: Nullable<string>
+  activeRoot: Nullable<string>
+  desiredActiveRoot: Nullable<string>
+  overview: Nullable<SystemOverview>
   status: DevelopmentWorkspaceLockStatus
-  error: string | null
+  error: Nullable<string>
   refresh: () => Promise<void>
   ensureActiveRoot: (path: string) => Promise<void>
 }
@@ -28,7 +28,7 @@ interface DevelopmentWorkspaceLock {
 export function useDevelopmentWorkspaceLock(
   sessionId: string,
   refreshKey?: number,
-  preferredActiveRoot?: string | null
+  preferredActiveRoot?: LooseOptional<string>
 ): DevelopmentWorkspaceLock {
   const workspace = useSessionWorkspace(sessionId, refreshKey)
   const {
@@ -42,8 +42,8 @@ export function useDevelopmentWorkspaceLock(
   } = workspace
   const addRootLatest = useLatest(addRoot)
   const setActiveRootLatest = useLatest(setActiveRoot)
-  const [developmentRoot, setDevelopmentRoot] = useState<string | null>(null)
-  const [rootError, setRootError] = useState<string | null>(null)
+  const [developmentRoot, setDevelopmentRoot] = useState<Nullable<string>>(null)
+  const [rootError, setRootError] = useState<Nullable<string>>(null)
   const [isRootLoading, setIsRootLoading] = useState(import.meta.env.DEV)
   const [isLocking, setIsLocking] = useState(false)
   const desiredActiveRoot = preferredActiveRoot ?? developmentRoot
@@ -198,7 +198,7 @@ export function useDevelopmentWorkspaceLock(
 
   return {
     developmentRoot,
-    activeRoot: overview?.activeWorkspaceRoot ?? null,
+    activeRoot: (isPresent(overview?.activeWorkspaceRoot) ? overview?.activeWorkspaceRoot : null),
     desiredActiveRoot,
     overview,
     status,

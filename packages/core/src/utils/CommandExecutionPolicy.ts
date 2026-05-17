@@ -13,11 +13,11 @@ interface CommandExecutionPlan {
   /** 是否建议走后台任务管理，而不是阻塞当前工具调用。 */
   shouldStartInBackground: boolean
   /** 长期运行判断原因。 */
-  reason: string | null
+  reason: Nullable<string>
   /** 是否命中高风险命令规则。 */
   isDangerous: boolean
   /** 高风险判断原因。 */
-  dangerousReason: string | null
+  dangerousReason: Nullable<string>
   /** 从命令中提取到的端口，用于确认文案提示用户。 */
   ports: number[]
 }
@@ -38,7 +38,7 @@ function extractPorts(command: string): number[] {
       }
 
       const singlePort = parsePortValue(nextToken)
-      if (singlePort !== null) {
+      if (singlePort != null) {
         ports.add(singlePort)
         return
       }
@@ -50,7 +50,7 @@ function extractPorts(command: string): number[] {
     // CLI 常见写法：--port=3000。
     if (normalized.startsWith('--port=')) {
       const parsed = parsePortValue(token.slice('--port='.length))
-      if (parsed !== null) {
+      if (parsed != null) {
         ports.add(parsed)
       }
       return
@@ -63,7 +63,7 @@ function extractPorts(command: string): number[] {
     if (normalized === 'http.server') {
       const nextToken = tokens[index + 1]
       const parsed = nextToken ? parsePortValue(nextToken) : null
-      if (parsed !== null) {
+      if (parsed != null) {
         ports.add(parsed)
       }
       return
@@ -74,7 +74,7 @@ function extractPorts(command: string): number[] {
       for (let cursor = index + 1; cursor < tokens.length; cursor += 1) {
         const candidate = tokens[cursor]
         const singlePort = parsePortValue(candidate)
-        if (singlePort !== null) {
+        if (singlePort != null) {
           ports.add(singlePort)
           break
         }
@@ -97,7 +97,7 @@ function extractPorts(command: string): number[] {
  * 这个函数只给“需要后台运行/确认”的理由，不负责真正执行；执行层会根据
  * CommandExecutionPlan 决定走前台命令还是 background task。
  */
-function resolveLongRunningReason(command: string): string | null {
+function resolveLongRunningReason(command: string): Nullable<string> {
   const tokens = tokenizeShellCommand(command)
   const normalizedTokens = tokens.map((token) => token.toLowerCase())
   if (!normalizedTokens.length) {
@@ -182,7 +182,7 @@ function resolveLongRunningReason(command: string): string | null {
 }
 
 /** 判断命令是否命中明显危险模式，需要用户显式确认。 */
-function resolveDangerousReason(command: string): string | null {
+function resolveDangerousReason(command: string): Nullable<string> {
   const normalizedTokens = tokenizeShellCommand(command).map((token) => token.toLowerCase())
   if (!normalizedTokens.length) {
     return null

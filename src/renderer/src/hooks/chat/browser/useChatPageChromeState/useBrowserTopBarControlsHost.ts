@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
-export function useBrowserTopBarControlsHost(elementId: string): HTMLElement | null {
-  const [host, setHost] = useState<HTMLElement | null>(null)
+export function useBrowserTopBarControlsHost(elementId: string): Nullable<HTMLElement> {
+  const [host, setHost] = useState<Nullable<HTMLElement>>(null)
 
   useEffect(() => {
     setHost(document.getElementById(elementId))

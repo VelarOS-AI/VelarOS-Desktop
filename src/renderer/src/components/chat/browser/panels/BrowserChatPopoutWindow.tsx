@@ -58,10 +58,10 @@ export function BrowserChatPopoutWindow({
   title,
   children,
   onClose,
-}: BrowserChatPopoutWindowProps): ReactElement | null {
+}: BrowserChatPopoutWindowProps): Nullable<ReactElement> {
   const onCloseLatest = useLatest(onClose)
-  const popoutWindowRef = useRef<Window | null>(null)
-  const [container, setContainer] = useState<HTMLElement | null>(null)
+  const popoutWindowRef = useRef<Window>(null)
+  const [container, setContainer] = useState<Nullable<HTMLElement>>(null)
 
   const handlePopoutBeforeUnload = useMemoizedFn((): void => {
     popoutWindowRef.current = null
@@ -70,7 +70,7 @@ export function BrowserChatPopoutWindow({
   })
 
   useEventListener('beforeunload', handlePopoutBeforeUnload, {
-    enable: container !== null,
+    enable: container != null,
     target: (): Window | undefined => {
       const w = popoutWindowRef.current
       if (!w) {

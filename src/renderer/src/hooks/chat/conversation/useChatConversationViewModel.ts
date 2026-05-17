@@ -16,7 +16,7 @@ interface QueuedComposerDraftSummary {
 }
 
 interface UseChatConversationViewModelOptions {
-  activeWorkspaceRoot: string | null
+  activeWorkspaceRoot: Nullable<string>
   billingModel: {
     provider: ChatProviderId
     model: string
@@ -39,7 +39,7 @@ interface UseChatConversationViewModelOptions {
 interface UseChatConversationViewModelReturn {
   conversationState: ChatConversationState
   isLanding: boolean
-  scrollRef: RefObject<HTMLDivElement | null>
+  scrollRef: RefObject<Nullable<HTMLDivElement>>
 }
 
 export function useChatConversationViewModel({
@@ -110,7 +110,7 @@ export function useChatConversationViewModel({
       isStreaming,
       streamingAssistantMessageId: streamingAssistantMessage?.id,
       hasStreamingThinkingBlock,
-      liveTraceSummary,
+      liveTraceSummary: liveTraceSummary || undefined,
       runningLabel,
       activeWorkspaceRoot,
       workspaceRoots,

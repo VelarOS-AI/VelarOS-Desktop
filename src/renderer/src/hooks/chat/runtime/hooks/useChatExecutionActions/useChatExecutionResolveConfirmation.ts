@@ -19,10 +19,10 @@ export function useChatExecutionResolveConfirmation({
   handleExecutionFailureForSession,
 }: UseChatExecutionResolveConfirmationParams): (
   approved: boolean,
-  rejectionMessage?: string | null
+  rejectionMessage?: LooseOptional<string>
 ) => Promise<void> {
   return useMemoizedFn(
-    async (approved: boolean, rejectionMessage?: string | null): Promise<void> => {
+    async (approved: boolean, rejectionMessage?: LooseOptional<string>): Promise<void> => {
       const currentSession = getActiveSession(stateRef.current)
 
       if (currentSession.runtime.status !== 'awaiting-confirmation') {

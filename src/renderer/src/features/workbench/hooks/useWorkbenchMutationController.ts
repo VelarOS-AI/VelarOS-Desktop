@@ -12,14 +12,14 @@ import type { PendingTreeAction } from '@/features/workbench/types/workbenchType
 import { rendererIpc } from '@/ipc'
 
 interface UseWorkbenchMutationControllerOptions {
-  activeProject: WorkbenchProject | null
-  selectedEntry: WorkbenchDirectoryEntry | null
-  selectedEntryPath: string | null
+  activeProject: Nullable<WorkbenchProject>
+  selectedEntry: Nullable<WorkbenchDirectoryEntry>
+  selectedEntryPath: Nullable<string>
   ensureNoUnsavedFilesInPath: (path: string) => boolean
   selectFile: (path: string) => Promise<void>
-  moveOpenEntryPath: (previousPath: string, nextPath: string, modifiedAt?: number | null) => void
+  moveOpenEntryPath: (previousPath: string, nextPath: string, modifiedAt?: LooseOptional<number>) => void
   closeOpenEntryPath: (path: string) => void
-  setSelectedEntryPath: (path: string | null) => void
+  setSelectedEntryPath: (path: Nullable<string>) => void
   refreshMutationParent: (parentPath: string) => Promise<void>
   pruneTreeCache: (path: string) => void
   resetSearch: () => void
@@ -51,7 +51,7 @@ export function useWorkbenchMutationController({
   const selectFileLatest = useLatest(selectFile)
   const setSelectedEntryPathLatest = useLatest(setSelectedEntryPath)
 
-  const [pendingTreeAction, setPendingTreeAction] = useState<PendingTreeAction | null>(null)
+  const [pendingTreeAction, setPendingTreeAction] = useState<Nullable<PendingTreeAction>>(null)
   const [treeActionName, setTreeActionName] = useState('')
   const [isMutatingTree, setIsMutatingTree] = useState(false)
 
@@ -72,7 +72,7 @@ export function useWorkbenchMutationController({
     return ROOT_PATH
   }
 
-  function getTreeActionBasePathForEntry(entry: WorkbenchDirectoryEntry | null): string {
+  function getTreeActionBasePathForEntry(entry: Nullable<WorkbenchDirectoryEntry>): string {
     if (entry?.type === 'directory') {
       return entry.path
     }
@@ -86,7 +86,7 @@ export function useWorkbenchMutationController({
 
   function beginCreateEntry(
     type: WorkbenchDirectoryEntry['type'],
-    baseEntry: WorkbenchDirectoryEntry | null = null
+    baseEntry: Nullable<WorkbenchDirectoryEntry> = null
   ): void {
     setPendingTreeAction({
       kind: type === 'file' ? 'create-file' : 'create-directory',
@@ -95,7 +95,7 @@ export function useWorkbenchMutationController({
     setTreeActionName(type === 'file' ? 'untitled.txt' : 'new-folder')
   }
 
-  function beginRenameEntry(entry: WorkbenchDirectoryEntry | null = selectedEntry): void {
+  function beginRenameEntry(entry: Nullable<WorkbenchDirectoryEntry> = selectedEntry): void {
     if (!entry) {
       return
     }
@@ -111,9 +111,9 @@ export function useWorkbenchMutationController({
 
   async function createTreeEntry(
     type: WorkbenchDirectoryEntry['type'],
-    parentEntry: WorkbenchDirectoryEntry | null,
+    parentEntry: Nullable<WorkbenchDirectoryEntry>,
     name: string
-  ): Promise<WorkbenchDirectoryEntry | null> {
+  ): Promise<Nullable<WorkbenchDirectoryEntry>> {
     if (!activeProject || isMutatingTree) {
       return null
     }
@@ -172,7 +172,7 @@ export function useWorkbenchMutationController({
   async function renameTreeEntry(
     entry: WorkbenchDirectoryEntry,
     name: string
-  ): Promise<WorkbenchDirectoryEntry | null> {
+  ): Promise<Nullable<WorkbenchDirectoryEntry>> {
     if (!activeProject || isMutatingTree || entry.path === ROOT_PATH) {
       return null
     }
@@ -243,7 +243,7 @@ export function useWorkbenchMutationController({
 
   async function moveTreeEntries(
     entries: WorkbenchDirectoryEntry[],
-    parentEntry: WorkbenchDirectoryEntry | null
+    parentEntry: Nullable<WorkbenchDirectoryEntry>
   ): Promise<void> {
     if (!activeProject || isMutatingTree) {
       return
@@ -308,7 +308,7 @@ export function useWorkbenchMutationController({
         [...parentsToRefresh].map((parentPath) => refreshMutationParentLatest.current(parentPath))
       )
       const lastMovedEntry = movedResults.at(-1)?.result.entry
-      setSelectedEntryPathLatest.current(lastMovedEntry?.path ?? null)
+      setSelectedEntryPathLatest.current((isPresent(lastMovedEntry?.path) ? lastMovedEntry?.path : null))
       resetTreeAction()
       resetSearchLatest.current()
       messageLatest.current.success({
@@ -496,7 +496,7 @@ export function useWorkbenchMutationController({
   }
 
   async function deleteSelectedEntry(
-    entry: WorkbenchDirectoryEntry | null = selectedEntry
+    entry: Nullable<WorkbenchDirectoryEntry> = selectedEntry
   ): Promise<void> {
     if (!activeProject || !entry || isMutatingTree) {
       return

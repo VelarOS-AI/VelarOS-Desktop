@@ -23,7 +23,7 @@ import styles from '@/styles/components/debug/toolRenders/fileChange/FileChangeT
 
 const log = Log.tag('file-change-tool-render')
 
-function readChangeDescriptor(result: unknown): WorkspaceFileChangeDescriptor | null {
+function readChangeDescriptor(result: unknown): Nullable<WorkspaceFileChangeDescriptor> {
   const source =
     result && typeof result === 'object' && Reflect.has(result, 'change')
       ? Reflect.get(result, 'change')
@@ -56,7 +56,7 @@ function readChangeDescriptor(result: unknown): WorkspaceFileChangeDescriptor | 
 // @velaros/workspace kernel tool results expose { transactionId, changedFiles, patches[] }
 // instead of the legacy { changeId, path, created } descriptor. Treat the transactionId as
 // the changeId and pick a representative path from changedFiles/patches.
-function readKernelTransactionDescriptor(result: unknown): WorkspaceFileChangeDescriptor | null {
+function readKernelTransactionDescriptor(result: unknown): Nullable<WorkspaceFileChangeDescriptor> {
   if (!result || typeof result !== 'object') {
     return null
   }
@@ -107,7 +107,7 @@ function readKernelTransactionDescriptor(result: unknown): WorkspaceFileChangeDe
   }
 }
 
-function readString(result: unknown, key: string): string | null {
+function readString(result: unknown, key: string): Nullable<string> {
   if (!result || typeof result !== 'object') {
     return null
   }
@@ -121,7 +121,7 @@ function getErrorMessage(error: unknown, fallback = ''): string {
     return error
   }
 
-  if (typeof error === 'object' && error !== null && 'message' in error) {
+  if (typeof error === 'object' && error != null && 'message' in error) {
     const message = Reflect.get(error, 'message')
     if (typeof message === 'string' && message.trim().length > 0) {
       return message
@@ -155,7 +155,7 @@ const FileChangeToolRender = memo(
       readString(block.result, 'path') ??
       readString(block.args, 'path') ??
       t('chat.fileChangeUnknownFile')
-    const [preview, setPreview] = useState<SystemFileChangePreviewResult | null>(null)
+    const [preview, setPreview] = useState<Nullable<SystemFileChangePreviewResult>>(null)
     const [isLoadingPreview, setIsLoadingPreview] = useState(false)
     const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(() => new Set())
     const [isTogglingChange, setIsTogglingChange] = useState(false)

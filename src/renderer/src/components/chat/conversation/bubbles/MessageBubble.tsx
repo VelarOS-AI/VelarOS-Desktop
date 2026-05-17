@@ -14,20 +14,20 @@ import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 interface MessageBubbleProps {
   message: ChatMessage
   sessionId: string
-  questionMessage?: ChatMessage | null
+  questionMessage?: LooseOptional<ChatMessage>
   isGuidedInput?: boolean
   isStreaming?: boolean
-  runMarker?: ChatMessageRunMarker | null
-  inlineNotice?: ChatInlineNoticeMeta | null
+  runMarker?: LooseOptional<ChatMessageRunMarker>
+  inlineNotice?: LooseOptional<ChatInlineNoticeMeta>
   showToolDetails?: boolean
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
-  latestPlanUpdateToolCallId?: string | null
-  activeWorkspaceRoot?: string | null
+  latestPlanUpdateToolCallId?: LooseOptional<string>
+  activeWorkspaceRoot?: LooseOptional<string>
   workspaceRoots?: WorkspaceRootEntry[]
-  billingModel?: {
+  billingModel?: LooseOptional<{
     provider: ChatProviderId
     model: string
-  } | null
+  }>
   runtimeCostContexts?: ChatTurnContextSnapshot[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
@@ -35,7 +35,7 @@ interface MessageBubbleProps {
   canRewindToMessage?: boolean
 }
 
-function MessageBubbleInner(props: MessageBubbleProps): ReactElement | null {
+function MessageBubbleInner(props: MessageBubbleProps): Nullable<ReactElement> {
   if (props.message.role === 'user') {
     return (
       <UserMessageBubble

@@ -20,7 +20,7 @@ export function UserAttachmentGallery({
   imageAttachments: SerializedImageAttachment[]
   previewLabel: string
   onPreviewImage: (index: number) => void
-}): ReactElement | null {
+}): Nullable<ReactElement> {
   if (!attachments.length) {
     return null
   }

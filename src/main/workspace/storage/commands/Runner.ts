@@ -35,16 +35,16 @@ interface WorkspaceCommandOutputBuffers {
 interface BuildWorkspaceCommandResultOptions {
   command: string
   cwd: string
-  exitCode: number | null
-  signal: string | null
+  exitCode: Nullable<number>
+  signal: Nullable<string>
   stdout: string
   stderr: string
-  logPath?: string | null
+  logPath?: LooseOptional<string>
   durationMs: number
   timedOut: boolean
   truncated: boolean
   success: boolean
-  backgroundProcess?: WorkspaceBackgroundProcessInfo | null
+  backgroundProcess?: LooseOptional<WorkspaceBackgroundProcessInfo>
 }
 
 /**
@@ -115,10 +115,10 @@ class CommandRunner {
       )
     }
 
-    const shellSpec = this.commandHelper.getShellSpec(normalizedCommand, shellPath)
+    const shellSpec = this.commandHelper.getShellSpec(normalizedCommand, shellPath || undefined)
     const outputBuffers = this.createOutputBuffers(options.maxOutputChars)
     const logBaseDir = await this.resolveCommandLogDir()
-    const outputLog = this.commandHelper.createOutputLog('vela-command', logBaseDir)
+    const outputLog = this.commandHelper.createOutputLog('vela-command', logBaseDir || undefined)
     const detached = this.commandHelper.shouldDetachForegroundProcess()
 
     const timers = new TimerScope({ name: 'WorkspaceCommandRunner.runCommand' })
@@ -247,7 +247,7 @@ class CommandRunner {
     if (!launchCommand) {
       throw new AppError('PLATFORM', '当前暂不支持在 Windows 上以后台方式启动命令。')
     }
-    const shellSpec = this.commandHelper.getShellSpec(launchCommand, shellPath)
+    const shellSpec = this.commandHelper.getShellSpec(launchCommand, shellPath || undefined)
     const outputBuffers = this.createOutputBuffers(maxOutputChars)
 
     return new Promise<WorkspaceCommandResult>((resolve, reject) => {
@@ -396,7 +396,7 @@ class CommandRunner {
 
   private buildBackgroundProcessInfo(
     command: string,
-    pid: number | null,
+    pid: Nullable<number>,
     logPath: string
   ): WorkspaceBackgroundProcessInfo {
     return {
@@ -424,7 +424,7 @@ class CommandRunner {
     error: Error,
     truncated: boolean,
     background = false,
-    logPath: string | null = null
+    logPath: Nullable<string> = null
   ): WorkspaceCommandResult {
     const failureStderr = stderr.trim() ? `${stderr.trim()}\n${error.message}` : error.message
 

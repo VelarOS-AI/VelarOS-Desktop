@@ -73,10 +73,10 @@ interface UseChatReturn {
   sendMessage: (submission: ChatComposerSubmission) => Promise<void>
   requestContextCompaction: () => void
   restoreContextView: (viewId: string) => void
-  resolveConfirmation: (approved: boolean, rejectionMessage?: string | null) => Promise<void>
+  resolveConfirmation: (approved: boolean, rejectionMessage?: LooseOptional<string>) => Promise<void>
   stopStreaming: () => void
   clearMessages: () => Promise<void>
-  rewindToMessage: (messageId: string) => Promise<ChatMessage | null>
+  rewindToMessage: (messageId: string) => Promise<Nullable<ChatMessage>>
   appendMemorySaveCard: (event: MemoryBackgroundJobFinishedEvent) => void
   startNewChat: () => void
   startNewDevSession: () => void
@@ -85,20 +85,20 @@ interface UseChatReturn {
   setSessionTeamStrategy: (strategy: ChatSession['teamStrategy']) => void
   setSessionModel: (model: string, defaultModel: string) => void
   renameSession: (sessionId: string, title: string) => void
-  deletingSessionId: string | null
+  deletingSessionId: Nullable<string>
   deleteSession: (sessionId: string) => Promise<void>
   hasOlderMessages: boolean
   isLoadingOlderMessages: boolean
   loadOlderMessages: () => Promise<void>
 }
 
-const ChatContext = createContext<UseChatReturn | null>(null)
+const ChatContext = createContext<Nullable<UseChatReturn>>(null)
 const EmptyQueuedSubmissions: QueuedChatSubmission[] = []
 
 function getContextViewRestoreBlocker(
   session: ChatSession,
   view: ChatSessionContextView
-): string | null {
+): Nullable<string> {
   if (view.sourceMessageCount > session.messages.length) {
     return '视图覆盖的消息数量超过当前可见会话。'
   }
@@ -107,7 +107,7 @@ function getContextViewRestoreBlocker(
     return null
   }
 
-  const boundaryMessage = session.messages[view.sourceMessageCount - 1] ?? null
+  const boundaryMessage = (isPresent(session.messages[view.sourceMessageCount - 1]) ? session.messages[view.sourceMessageCount - 1] : null)
   if (view.sourceLastMessageId && boundaryMessage?.id !== view.sourceLastMessageId) {
     return '视图源消息边界已经变化。'
   }
@@ -140,7 +140,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   >({})
   const stateRef = useLatest(state)
   const chatConfigRef = useLatest(chatConfig)
-  const autoMemoryCompletedAssistantIdsRef = useRef<Set<string> | null>(null)
+  const autoMemoryCompletedAssistantIdsRef = useRef<Nullable<Set<string>>>(null)
   const compactingSessionIdsRef = useRef(new Set<string>())
 
   const bumpConversationVersion = useMemoizedFn((): void => {
@@ -207,14 +207,14 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
           throw new RendererError('当前会话没有可压缩的上下文。')
         }
 
-        const lastMessage = session.messages.at(-1) ?? null
+        const lastMessage = (<T,>(value: T) => (isPresent(value) ? value : null))(session.messages.at(-1))
         const result = await rendererIpc.chat.compactChatContext({
           sessionId,
           messages: serializeMessages(session.messages),
           sourceMessageCount: session.messages.length,
-          sourceLastMessageId: lastMessage?.id ?? null,
-          sourceLastMessageTimestamp: lastMessage?.timestamp ?? null,
-          parentViewId: session.contextView?.id ?? null,
+          sourceLastMessageId: (isPresent(lastMessage?.id) ? lastMessage?.id : null),
+          sourceLastMessageTimestamp: (isPresent(lastMessage?.timestamp) ? lastMessage?.timestamp : null),
+          parentViewId: (isPresent(session.contextView?.id) ? session.contextView?.id : null),
           trigger,
           model: session.selectedModel || chatConfigRef.current.model,
           systemPromptAppend: chatConfigRef.current.systemPromptAppend,
@@ -505,7 +505,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   }, [clearQueuedSubmissionsForSession, clearSessionMessages, stateRef])
 
   const rewindToMessage = useCallback(
-    async (messageId: string): Promise<ChatMessage | null> => {
+    async (messageId: string): Promise<Nullable<ChatMessage>> => {
       const sessionId = stateRef.current.activeSessionId
       const rewoundMessage = await rewindSessionToMessage(messageId)
       clearQueuedSubmissionsForSession(sessionId)
@@ -537,7 +537,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const currentSession = getActiveSession(state)
   const queuedSubmissions = queuedSubmissionsBySession[currentSession.id] ?? EmptyQueuedSubmissions
   const queuedMessages = queuedSubmissions.map((item) => item.message)
-  const nextQueuedSubmission = queuedSubmissions[0] ?? null
+  const nextQueuedSubmission = (isPresent(queuedSubmissions[0]) ? queuedSubmissions[0] : null)
 
   const { isLoading: isLoadingOlderMessages, loadOlderMessages } = useChatMessagePaging({
     sessionId: currentSession.id,
@@ -622,7 +622,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
         continue
       }
 
-      const lastMessage = session.messages.at(-1) ?? null
+      const lastMessage = (<T,>(value: T) => (isPresent(value) ? value : null))(session.messages.at(-1))
       if (!lastMessage) {
         continue
       }
@@ -673,7 +673,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     updateSession,
   ])
 
-  const value: UseChatReturn = {
+  const value: UseChatReturn = ({
     sessions: state.sessions,
     activeSessionId: state.activeSessionId,
     currentSession,
@@ -705,7 +705,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     hasOlderMessages: (currentSession.messagePaging?.loadedFromIndex ?? 0) > 0,
     isLoadingOlderMessages,
     loadOlderMessages,
-  }
+  })
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>
 }

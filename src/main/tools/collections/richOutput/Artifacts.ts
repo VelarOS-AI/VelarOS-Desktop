@@ -172,7 +172,7 @@ const produceArtifact: VelaTool<ProduceArtifactInput> = {
     return {
       created: true,
       type: artifactType,
-      title: input.title ?? null,
+      title: (isPresent(input.title) ? input.title : null),
       filename: basename(outputPath),
       path: outputPath,
       bytes: fileStats.size,

@@ -69,7 +69,7 @@ class DirectoryListing {
       )
     )
     const entryResults = await Promise.all(
-      limitedDirents.map(async (entry): Promise<WorkbenchDirectoryEntry | null> => {
+      limitedDirents.map(async (entry): Promise<Nullable<WorkbenchDirectoryEntry>> => {
         const requestedEntryPath = resolve(directoryPath.requestedPath, entry.name)
         const realEntryPath = await realpath(requestedEntryPath).catch(() => null)
         if (!realEntryPath) {

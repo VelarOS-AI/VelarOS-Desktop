@@ -10,7 +10,7 @@ import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 interface StatusBarProps {
   projectName: string
-  selectedFilePath: string | null
+  selectedFilePath: Nullable<string>
   cursorPosition: {
     line: number
     column: number
@@ -19,7 +19,7 @@ interface StatusBarProps {
   isSavingFile: boolean
   openFileCount: number
   commandStatusLabel: string
-  projectAiIndexStatus: WorkbenchProjectAiIndexStatus | null
+  projectAiIndexStatus: Nullable<WorkbenchProjectAiIndexStatus>
   projectAiIndexSkipped: boolean
   onOpenProjectAiIndexDetails?: () => void
 }
@@ -116,10 +116,10 @@ export function StatusBar({
 }
 
 function getProjectAiIndexLabel(
-  status: WorkbenchProjectAiIndexStatus | null,
+  status: Nullable<WorkbenchProjectAiIndexStatus>,
   skipped: boolean,
   t: ReturnType<typeof useI18n>['t']
-): string | null {
+): Nullable<string> {
   if (!status) {
     return null
   }
@@ -147,8 +147,8 @@ function getProjectAiIndexLabel(
   return skipped ? t('workbench.aiIndexSkipped') : t('workbench.aiIndexPending')
 }
 
-function getProjectAiIndexTitle(status: WorkbenchProjectAiIndexStatus | null): string | undefined {
-  return (status?.error ?? status?.memoryId) || undefined
+function getProjectAiIndexTitle(status: LooseOptional<WorkbenchProjectAiIndexStatus>): string | undefined {
+  return (status?.error ?? status?.memoryId) as string
 }
 
 function projectAiIndexPhaseKey(

@@ -34,9 +34,9 @@ export type ChatSessionKind = 'chat' | 'dev'
 export interface ChatMessageRunMarker {
   messageId: string
   status: ChatMessageRunMarkerStatus
-  detail: string | null
-  turnCount: number | null
-  turnKind: ChatMessageRunMarkerTurnKind | null
+  detail: Nullable<string>
+  turnCount: Nullable<number>
+  turnKind: Nullable<ChatMessageRunMarkerTurnKind>
   timestamp: number
 }
 
@@ -61,34 +61,34 @@ export type ChatContextCompactionUiStatus =
 
 export interface ChatRuntimeContextCompactionState {
   status: ChatContextCompactionUiStatus
-  trigger?: ChatContextCompactionTrigger | null
-  requestedAt: number | null
-  startedAt: number | null
-  finishedAt: number | null
-  error: string | null
+  trigger?: LooseOptional<ChatContextCompactionTrigger>
+  requestedAt: Nullable<number>
+  startedAt: Nullable<number>
+  finishedAt: Nullable<number>
+  error: Nullable<string>
 }
 
 export interface ChatRuntimeState {
   status: ChatRunStatus
-  teamPhase: TeamExecutionPhase | null
-  activeTurn: number | null
+  teamPhase: Nullable<TeamExecutionPhase>
+  activeTurn: Nullable<number>
   completedTurns: number
   isContextCompacting: boolean
   contextCompaction: ChatRuntimeContextCompactionState
-  lastContextCompactionAt: number | null
-  lastContextUsageEstimate: ChatRuntimeContextUsageEstimate | null
+  lastContextCompactionAt: Nullable<number>
+  lastContextUsageEstimate: Nullable<ChatRuntimeContextUsageEstimate>
   usageTelemetry: StreamUsageTelemetryPayload[]
   evidenceLedger: ChatContextEvidenceRecord[]
-  lastError: string | null
-  connectionRetryAttempt: number | null
-  connectionRetryMaxAttempts: number | null
-  connectionRetryMessage: string | null
-  lastRunStartedAt: number | null
-  lastRunFinishedAt: number | null
-  awaitingConfirmationExecutionId: string | null
-  awaitingConfirmationMessage: string | null
-  awaitingInputExecutionId: string | null
-  awaitingInputQuestion: string | null
+  lastError: Nullable<string>
+  connectionRetryAttempt: Nullable<number>
+  connectionRetryMaxAttempts: Nullable<number>
+  connectionRetryMessage: Nullable<string>
+  lastRunStartedAt: Nullable<number>
+  lastRunFinishedAt: Nullable<number>
+  awaitingConfirmationExecutionId: Nullable<string>
+  awaitingConfirmationMessage: Nullable<string>
+  awaitingInputExecutionId: Nullable<string>
+  awaitingInputQuestion: Nullable<string>
 }
 
 export type ChatTraceEventKind =
@@ -126,13 +126,13 @@ export interface ChatTurnContextSnapshot {
   id: string
   timestamp: number
   turn: number
-  roleId: StreamTurnContextPayload['roleId'] | null
-  roleLabel: string | null
-  roleDescription: string | null
-  workflowType: StreamTurnContextPayload['workflowType'] | null
-  roleExpectedOutput: StreamTurnContextPayload['roleExpectedOutput'] | null
-  roleSkillMarkdown: string | null
-  roleRouteNote: string | null
+  roleId: Nullable<StreamTurnContextPayload['roleId']>
+  roleLabel: Nullable<string>
+  roleDescription: Nullable<string>
+  workflowType: Nullable<StreamTurnContextPayload['workflowType']>
+  roleExpectedOutput: Nullable<StreamTurnContextPayload['roleExpectedOutput']>
+  roleSkillMarkdown: Nullable<string>
+  roleRouteNote: Nullable<string>
   roleRuntimeModel: StreamTurnContextPayload['roleRuntimeModel']
   systemPrompt: string
   devEnvironmentContext: StreamTurnContextPayload['devEnvironmentContext']
@@ -142,25 +142,25 @@ export interface ChatTurnContextSnapshot {
   messages: StreamTurnContextPayload['messages']
   allowedTools: string[]
   enabledToolCategories: StreamTurnContextPayload['enabledToolCategories']
-  clientRequest: SerializedMessage[] | null
-  assistantResponse: StreamAssistantRawPayload['content'] | null
+  clientRequest: Nullable<SerializedMessage[]>
+  assistantResponse: Nullable<StreamAssistantRawPayload['content']>
 }
 
 export interface ChatWorkerThread {
   threadId: string
-  taskId: string | null
-  nodeId: string | null
+  taskId: Nullable<string>
+  nodeId: Nullable<string>
   title: string
-  roleId: StreamWorkerThreadPayload['roleId'] | null
-  phase: StreamWorkerThreadPayload['phase'] | null
-  status: StreamWorkerThreadPayload['status'] | null
-  workspaceTarget: StreamWorkerThreadPayload['workspaceTarget'] | null
-  dag: StreamWorkerThreadPayload['dag'] | null
+  roleId: Nullable<StreamWorkerThreadPayload['roleId']>
+  phase: Nullable<StreamWorkerThreadPayload['phase']>
+  status: Nullable<StreamWorkerThreadPayload['status']>
+  workspaceTarget: Nullable<StreamWorkerThreadPayload['workspaceTarget']>
+  dag: Nullable<StreamWorkerThreadPayload['dag']>
   startedAt: number
   updatedAt: number
-  output: string | null
-  summary: string | null
-  error: string | null
+  output: Nullable<string>
+  summary: Nullable<string>
+  error: Nullable<string>
 }
 
 export interface ChatSession {
@@ -176,22 +176,22 @@ export interface ChatSession {
   messageRunMarkers: ChatMessageRunMarker[]
   isStreaming: boolean
   runtime: ChatRuntimeState
-  contextView: ChatSessionContextView | null
+  contextView: Nullable<ChatSessionContextView>
   contextViewStore: ChatSessionContextViewStore
   trace: ChatTraceEvent[]
   turnContexts: ChatTurnContextSnapshot[]
-  executionGraph: StreamExecutionGraphPayload | null
+  executionGraph: Nullable<StreamExecutionGraphPayload>
   workerThreads: ChatWorkerThread[]
   /**
    * 存在则表示该 session 的消息仅被部分加载，尚有更老的内容在磁盘上等待加载。
    * null 表示全量加载完毕。
    */
-  messagePaging: {
+  messagePaging: LooseOptional<{
     /** 当前 messages[]在全量数组中的起始下标（messages[loadedFromIndex..] 已在内存） */
     loadedFromIndex: number
     /** 全量消息数 */
     totalCount: number
-  } | null
+  }>
 }
 
 export interface ChatState {
@@ -208,7 +208,7 @@ export interface ChatComposerSubmission {
   promptFeatures?: ChatPromptFeatureId[]
   orchestratorMode?: CodingOrchestratorMode
   selectedSkillIds?: string[]
-  developerContext?: AgentDeveloperContext | null
+  developerContext?: LooseOptional<AgentDeveloperContext>
 }
 
 export interface QueuedChatSubmission {

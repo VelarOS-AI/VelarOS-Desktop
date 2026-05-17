@@ -92,9 +92,9 @@ class SystemIpc extends IpcEndpoint {
 
     this.handleResult(
       IpcChannel.System_RescanProjectDiscovery,
-      (event, request?: SystemSessionRequest): Promise<SystemProjectRescanResult> =>
+      (event, request?: LooseOptional<SystemSessionRequest>): Promise<SystemProjectRescanResult> =>
         this.systemService.rescanProjectDiscovery(
-          withResolvedSystemSession(event, request).sessionId
+          withResolvedSystemSession(event, request || undefined).sessionId
         )
     )
 
@@ -233,7 +233,7 @@ class SystemIpc extends IpcEndpoint {
   private registerAppIpc(): void {
     const log = Log.tag('SystemAppIpc')
 
-    this.handleResult(IpcChannel.System_GetDevelopmentWorkspaceRoot, (): string | null =>
+    this.handleResult(IpcChannel.System_GetDevelopmentWorkspaceRoot, (): Nullable<string> =>
       this.systemService.getDevelopmentWorkspaceRoot()
     )
 
@@ -244,8 +244,8 @@ class SystemIpc extends IpcEndpoint {
 
     this.handleResult(
       IpcChannel.System_RelaunchApp,
-      (_event, request?: SystemRelaunchAppRequest): Promise<void> =>
-        relaunchDevelopmentApp(log, request)
+      (_event, request?: LooseOptional<SystemRelaunchAppRequest>): Promise<void> =>
+        relaunchDevelopmentApp(log, request || undefined)
     )
 
     this.handleResult(
@@ -255,7 +255,7 @@ class SystemIpc extends IpcEndpoint {
 
     this.handleResult(
       IpcChannel.System_PickDirectory,
-      (): Promise<string | null> => pickDirectory(log)
+      (): Promise<Nullable<string>> => pickDirectory(log)
     )
   }
 

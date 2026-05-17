@@ -46,17 +46,17 @@ export interface BrowserPageState {
   url: string
   title: string
   loadState: 'loaded' | 'error' | 'unknown'
-  lastNavigationError: {
+  lastNavigationError: LooseOptional<{
     url: string
     errorCode: number
     errorDescription: string
     failedAt: number
-  } | null
+  }>
 }
 
 export interface ToolBrowserApi {
   isActive: () => boolean
-  getContext: () => BrowserSiteContext | null
+  getContext: () => Nullable<BrowserSiteContext>
   enterSite: (url: string) => Promise<BrowserSiteContext>
   leaveSite: () => Promise<void>
   showPage: () => Promise<BrowserPageWindowState>

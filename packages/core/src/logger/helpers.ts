@@ -125,18 +125,17 @@ export function formatTimestamp(date: Date): string {
 }
 
 export function getGlobalProcess():
-  | {
-      env?: Record<string, string | undefined>
-      versions?: Record<string, string | undefined>
+  LooseOptional<{
+      env?: Record<string, string>
+      versions?: Record<string, string>
       type?: string
-    }
-  | undefined {
+    }> {
   return typeof globalThis === 'undefined'
     ? undefined
     : (globalThis as {
         process?: {
-          env?: Record<string, string | undefined>
-          versions?: Record<string, string | undefined>
+          env?: Record<string, string>
+          versions?: Record<string, string>
           type?: string
         }
       }).process
@@ -144,7 +143,7 @@ export function getGlobalProcess():
 
 export function isPromiseLike(value: unknown): value is PromiseLike<void> {
   return typeof value === 'object'
-    && value !== null
+    && value != null
     && typeof (value as PromiseLike<void>).then === 'function'
 }
 

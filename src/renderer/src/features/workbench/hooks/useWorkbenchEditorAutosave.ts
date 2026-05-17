@@ -9,7 +9,7 @@ const AUTO_SAVE_DELAY_MS = 3000
 const log = Log.tag('workbench-editor-autosave')
 
 interface UseWorkbenchEditorAutosaveParams {
-  activeProject: WorkbenchProject | null
+  activeProject: Nullable<WorkbenchProject>
   isSavingFile: boolean
   openTabsByPath: Map<string, WorkbenchOpenEditorTab>
   saveEditorTab: (tab: WorkbenchOpenEditorTab, options?: { notify?: boolean }) => Promise<void>
@@ -25,7 +25,7 @@ export function useWorkbenchEditorAutosave({
   const saveEditorTabLatest = useLatest(saveEditorTab)
   const activeProjectLatest = useLatest(activeProject)
   const openTabsByPathLatest = useLatest(openTabsByPath)
-  const autoSaveTargetRef = useRef<WorkbenchOpenEditorTab | null>(null)
+  const autoSaveTargetRef = useRef<WorkbenchOpenEditorTab>(null)
   const exitFlushedTabKeysRef = useRef(new Set<string>())
 
   const flushAutoSave = useMemoizedFn((): void => {

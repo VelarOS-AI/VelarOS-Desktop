@@ -9,7 +9,7 @@ export function useWorkbenchProjectWindowActions(): {
   openProjectWindow: (project: WorkbenchProject) => Promise<void>
 } {
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
-  const latestOpenWorkbenchWindowProjectRef = useRef<string | null>(null)
+  const latestOpenWorkbenchWindowProjectRef = useRef<string>(null)
 
   const openProjectWindow = useMemoizedFn(async (project: WorkbenchProject): Promise<void> => {
     const owningProjectId = project.id

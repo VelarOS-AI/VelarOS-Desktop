@@ -18,7 +18,7 @@ interface DraggableOverlayDragState {
 }
 
 interface UseDraggableOverlayOptions {
-  boundaryRef?: RefObject<HTMLElement | null>
+  boundaryRef?: RefObject<Nullable<HTMLElement>>
   disabled?: boolean
   margin?: number
 }
@@ -29,8 +29,8 @@ function clampNumber(value: number, min: number, max: number): number {
 
 function getOverlayBoundary(
   element: HTMLElement,
-  boundaryRef: RefObject<HTMLElement | null> | undefined
-): HTMLElement | null {
+  boundaryRef: LooseOptional<RefObject<Nullable<HTMLElement>>>
+): Nullable<HTMLElement> {
   if (boundaryRef?.current) {
     return boundaryRef.current
   }
@@ -53,9 +53,9 @@ export function useDraggableOverlay<TElement extends HTMLElement = HTMLElement>(
   options: UseDraggableOverlayOptions = {}
 ) {
   const { boundaryRef, disabled = false, margin = 8 } = options
-  const elementRef = useRef<TElement | null>(null)
-  const dragStateRef = useRef<DraggableOverlayDragState | null>(null)
-  const [position, setPosition] = useState<DraggableOverlayPosition | null>(null)
+  const elementRef = useRef<TElement>(null)
+  const dragStateRef = useRef<DraggableOverlayDragState>(null)
+  const [position, setPosition] = useState<Nullable<DraggableOverlayPosition>>(null)
 
   const clampPosition = useCallback(
     (
@@ -182,7 +182,7 @@ export function useDraggableOverlay<TElement extends HTMLElement = HTMLElement>(
   useEventListener(
     'resize',
     handleViewportResize,
-    { enable: position !== null }
+    { enable: position != null }
   )
 
   const style = useMemo<CSSProperties | undefined>(() => {

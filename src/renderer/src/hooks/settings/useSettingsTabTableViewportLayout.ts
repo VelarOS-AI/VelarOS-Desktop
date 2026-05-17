@@ -22,13 +22,13 @@ export interface SettingsTabTableViewportLayout {
 }
 
 function computeLayout(
-  baselineFloorRef: MutableRefObject<number | null>,
+  baselineFloorRef: MutableRefObject<Nullable<number>>,
 ): SettingsTabTableViewportLayout {
   const vh = window.innerHeight
   const dynamicCap = Math.round(Math.min(vh * DYNAMIC_FRAC, vh - RESERVED_VIEWPORT_PX))
   const baselineCandidate = Math.round(Math.min(vh * BASELINE_FRAC, vh - BASELINE_SUBTRACT))
 
-  if (baselineFloorRef.current === null) {
+  if (baselineFloorRef.current == null) {
     baselineFloorRef.current = Math.min(baselineCandidate, dynamicCap)
   }
 
@@ -46,7 +46,7 @@ function computeLayout(
 }
 
 export function useSettingsTabTableViewportLayout(): SettingsTabTableViewportLayout {
-  const baselineFloorRef = useRef<number | null>(null)
+  const baselineFloorRef = useRef<number>(null)
   const [layout, setLayout] = useState<SettingsTabTableViewportLayout>(() =>
     computeLayout(baselineFloorRef),
   )

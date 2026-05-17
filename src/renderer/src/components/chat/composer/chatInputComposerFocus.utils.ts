@@ -3,7 +3,7 @@ import type React from 'react'
 import type { TimerScope } from '@velaros/core/utils/TimerScope'
 
 export function focusComposerTextareaNextFrame(
-  textareaRef: React.RefObject<HTMLTextAreaElement | null>,
+  textareaRef: React.RefObject<Nullable<HTMLTextAreaElement>>,
   timers: TimerScope
 ): void {
   timers.nextFrame(
@@ -15,7 +15,7 @@ export function focusComposerTextareaNextFrame(
 }
 
 export function focusComposerTextareaWithCaretNextFrame(
-  textareaRef: React.RefObject<HTMLTextAreaElement | null>,
+  textareaRef: React.RefObject<Nullable<HTMLTextAreaElement>>,
   caretPosition: number,
   timers: TimerScope
 ): void {

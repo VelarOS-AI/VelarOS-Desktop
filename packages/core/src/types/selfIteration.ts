@@ -38,7 +38,7 @@ export interface SelfIterationRunRecord {
   continuationBrief: string
   createdAt: number
   updatedAt: number
-  completedAt: number | null
+  completedAt: Nullable<number>
 }
 
 export interface SelfIterationEventRecord {
@@ -46,16 +46,16 @@ export interface SelfIterationEventRecord {
   runId: string
   kind: SelfIterationEventKind
   title: string
-  summary: string | null
+  summary: Nullable<string>
   payload: Record<string, unknown>
   createdAt: number
 }
 
 export interface SelfIterationSnapshot {
-  activeRun: SelfIterationRunRecord | null
+  activeRun: Nullable<SelfIterationRunRecord>
   recentRuns: SelfIterationRunRecord[]
   events: SelfIterationEventRecord[]
-  resumeBrief: string | null
+  resumeBrief: Nullable<string>
 }
 
 export type SelfIterationTargetStatus =
@@ -68,19 +68,19 @@ export type SelfIterationTargetStatus =
 
 export interface SelfIterationTargetProcessState {
   status: SelfIterationTargetStatus
-  command: string | null
-  cwd: string | null
-  workspace: SelfIterationTargetWorkspace | null
-  pid: number | null
-  remoteDebuggingPort: number | null
-  startedAt: number | null
-  updatedAt: number | null
-  exitedAt: number | null
-  exitCode: number | null
-  signal: string | null
-  logPath: string | null
+  command: Nullable<string>
+  cwd: Nullable<string>
+  workspace: Nullable<SelfIterationTargetWorkspace>
+  pid: Nullable<number>
+  remoteDebuggingPort: Nullable<number>
+  startedAt: Nullable<number>
+  updatedAt: Nullable<number>
+  exitedAt: Nullable<number>
+  exitCode: Nullable<number>
+  signal: Nullable<string>
+  logPath: Nullable<string>
   recentOutput: string
-  error: string | null
+  error: Nullable<string>
 }
 
 export type SelfIterationTargetWorkspaceMode = 'source' | 'worktree'
@@ -90,14 +90,14 @@ export interface SelfIterationTargetWorkspace {
   sourceRoot: string
   targetRoot: string
   /** 当前 run 使用的隔离分支名（per-run branch）。 */
-  branchName: string | null
+  branchName: Nullable<string>
   /**
    * worktree 的 session 主分支名（同一 session 共用）。
    * promote 时 run 分支先合并到此分支，再由此快进到源工作区。
    */
-  sessionBranchName: string | null
-  baseBranch: string | null
-  baseCommit: string | null
+  sessionBranchName: Nullable<string>
+  baseBranch: Nullable<string>
+  baseCommit: Nullable<string>
   dirtySource: boolean
   reused: boolean
   createdAt: number
@@ -121,8 +121,8 @@ export interface SelfIterationTargetWatchdogReport {
   status: SelfIterationTargetWatchdogStatus
   headline: string
   issues: string[]
-  processAgeMs: number | null
-  idleMs: number | null
+  processAgeMs: Nullable<number>
+  idleMs: Nullable<number>
   canRestart: boolean
   generatedAt: number
 }
@@ -143,7 +143,7 @@ export interface SelfIterationTargetPageSummary {
   type: string
   title: string
   url: string
-  webSocketDebuggerUrl: string | null
+  webSocketDebuggerUrl: Nullable<string>
 }
 
 export interface SelfIterationTargetDomBounds {
@@ -156,13 +156,13 @@ export interface SelfIterationTargetDomBounds {
 export interface SelfIterationTargetDomOutlineEntry {
   depth: number
   tag: string
-  role: string | null
-  label: string | null
-  id: string | null
-  className: string | null
+  role: Nullable<string>
+  label: Nullable<string>
+  id: Nullable<string>
+  className: Nullable<string>
   clickable: boolean
   visible: boolean
-  bounds: SelfIterationTargetDomBounds | null
+  bounds: Nullable<SelfIterationTargetDomBounds>
 }
 
 export interface SelfIterationTargetConsoleEntry {
@@ -187,50 +187,50 @@ export interface SelfIterationTargetScreenshot {
 export interface SelfIterationTargetRuntimeSnapshot {
   generatedAt: number
   target: SelfIterationTargetProcessState
-  debugPort: number | null
+  debugPort: Nullable<number>
   pages: SelfIterationTargetPageSummary[]
-  selectedPageId: string | null
-  title: string | null
-  url: string | null
-  readyState: string | null
-  viewport: SelfIterationTargetDomBounds | null
-  screenshot: SelfIterationTargetScreenshot | null
+  selectedPageId: Nullable<string>
+  title: Nullable<string>
+  url: Nullable<string>
+  readyState: Nullable<string>
+  viewport: Nullable<SelfIterationTargetDomBounds>
+  screenshot: Nullable<SelfIterationTargetScreenshot>
   domOutline: SelfIterationTargetDomOutlineEntry[]
   consoleEntries: SelfIterationTargetConsoleEntry[]
   runtimeErrors: SelfIterationTargetRuntimeError[]
-  error: string | null
+  error: Nullable<string>
 }
 
 export interface SelfIterationTargetChatStatus {
   available: boolean
-  version: number | null
-  sessionId: string | null
-  sessionKind: string | null
+  version: Nullable<number>
+  sessionId: Nullable<string>
+  sessionKind: Nullable<string>
   runtimeStatus: string
   isStreaming: boolean
   messageCount: number
-  lastUserText: string | null
-  lastAssistantText: string | null
-  lastTraceSummary: string | null
+  lastUserText: Nullable<string>
+  lastAssistantText: Nullable<string>
+  lastTraceSummary: Nullable<string>
   updatedAt: number
 }
 
 export interface SelfIterationTargetChatResult {
   generatedAt: number
   target: SelfIterationTargetProcessState
-  debugPort: number | null
-  pageId: string | null
+  debugPort: Nullable<number>
+  pageId: Nullable<string>
   sent: boolean
-  status: SelfIterationTargetChatStatus | null
-  error: string | null
+  status: Nullable<SelfIterationTargetChatStatus>
+  error: Nullable<string>
 }
 
 export interface SelfIterationPromotionResult {
   sourceRoot: string
   targetRoot: string
   branchName: string
-  sourceBranch: string | null
-  commitSha: string | null
+  sourceBranch: Nullable<string>
+  commitSha: Nullable<string>
   changedFiles: string[]
   mergeOutput: string
   promotedAt: number
@@ -254,7 +254,7 @@ export interface SelfIterationAppendEventRequest {
   runId: string
   kind: SelfIterationEventKind
   title: string
-  summary?: string | null
+  summary?: LooseOptional<string>
   payload?: Record<string, unknown>
 }
 
@@ -272,7 +272,7 @@ export interface SelfIterationTargetRequest {
    * 发起请求的 chat session（Dev Console 当前会话）。
    * 用于把分身运行目标进程状态限定在所属会话，避免跨会话误显示或误操作。
    */
-  chatSessionId?: string | null
+  chatSessionId?: LooseOptional<string>
 }
 
 export interface SelfIterationTargetInspectRequest extends SelfIterationTargetRequest {

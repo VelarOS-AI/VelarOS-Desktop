@@ -7,6 +7,7 @@ import type {
   CodingOrchestratorMode,
   DebugModelMessage,
   StreamAssistantRawPayload,
+  StreamToolResultEffects,
   StreamTurnContextPayload,
   StreamWorkerThreadPayload,
 } from './agent'
@@ -27,7 +28,7 @@ import type { MemorySaveCardBlock } from './storage'
 import type { AgentRoleId, AppLocale, ChatProviderId } from './system'
 import type { SystemToolInstallSuggestionBlock } from './systemTool'
 import type { TeamStrategy } from './team'
-import type { CapabilityAutoApprovalNoticeBlock } from './tool'
+import type { CapabilityAutoApprovalNoticeBlock, ToolCategoryId } from './tool'
 import type { WorkspaceAutoApprovalNoticeBlock, WorkspaceSwitchSuggestionBlock } from './workspace'
 
 export * from './agent'
@@ -65,7 +66,7 @@ export interface ToolCallBlock {
   toolName: string
   args: Record<string, unknown>
   /** 工具所属类别，由后端注入，前端直接用于渲染，不再需要工具名映射表 */
-  categoryId?: import('./tool').ToolCategoryId | null
+  categoryId?: ToolCategoryId
   /** 填入后表示该工具已执行完毕 */
   result?: unknown
   /** 发送给模型前裁剪过的工具结果 */
@@ -81,7 +82,7 @@ export interface ToolCallBlock {
   /** 工具结束执行的客户端时间戳 */
   finishedAt?: number
   /** 工具副作用语义，由后端计算后附加，前端无需解析结果 */
-  effects?: import('./index').StreamToolResultEffects
+  effects?: StreamToolResultEffects
 }
 
 export type ContentBlock =
@@ -156,14 +157,14 @@ export interface SerializedMessage {
 export interface ChatSendRequest {
   sessionId: string
   messages: SerializedMessage[]
-  modelContextView?: ChatSendContextView | null
+  modelContextView?: LooseOptional<ChatSendContextView>
   locale?: AppLocale
   teamStrategy?: TeamStrategy
   model?: string
   promptFeatures?: ChatPromptFeatureId[]
   orchestratorMode?: CodingOrchestratorMode
   selectedSkillIds?: string[]
-  developerContext?: AgentDeveloperContext | null
+  developerContext?: LooseOptional<AgentDeveloperContext>
 }
 
 export type ChatContextCompactionTrigger = 'manual' | 'auto'
@@ -188,7 +189,7 @@ export interface ChatContextOSSourceSnapshot {
   kind: ChatContextOSSourceKind
   count: number
   label: string
-  estimatedChars?: number | null
+  estimatedChars?: LooseOptional<number>
   metadata?: Record<string, unknown>
 }
 
@@ -235,7 +236,7 @@ export interface ChatContextPipelineStageRun {
   id: ChatContextPipelineStageId
   required: boolean
   status: ChatContextPipelineStageStatus
-  reason?: string | null
+  reason?: LooseOptional<string>
 }
 
 export interface ChatContextBudgetLaneDefinition {
@@ -257,7 +258,7 @@ export interface ChatContextDebugTraceEntry {
   action: 'inline' | 'summarize' | 'handle' | 'drop' | 'skip' | 'estimate' | 'retain'
   target: string
   reason: string
-  score?: number | null
+  score?: LooseOptional<number>
   metadata?: Record<string, unknown>
 }
 
@@ -274,10 +275,10 @@ export interface ChatContextRetrievalHandle {
   id: string
   kind: ChatContextRetrievalHandleKind
   sessionId: string
-  sourceMessageIndex: number | null
-  role?: SerializedMessage['role'] | null
-  toolCallId?: string | null
-  toolName?: string | null
+  sourceMessageIndex: Nullable<number>
+  role?: LooseOptional<SerializedMessage['role']>
+  toolCallId?: LooseOptional<string>
+  toolName?: LooseOptional<string>
   label: string
   summary: string
   estimatedChars: number
@@ -288,9 +289,9 @@ export interface ChatContextRetrievalHandle {
 export interface ChatContextRetrievePayloadRequest {
   sessionId: string
   handleId: string
-  retrievalScopeId?: string | null
-  reason?: string | null
-  maxChars?: number | null
+  retrievalScopeId?: LooseOptional<string>
+  reason?: LooseOptional<string>
+  maxChars?: LooseOptional<number>
 }
 
 export interface ChatContextRetrievedPayload {
@@ -298,19 +299,19 @@ export interface ChatContextRetrievedPayload {
   sessionId: string
   found: boolean
   kind: ChatContextRetrievalHandleKind | 'unknown'
-  content: string | null
+  content: Nullable<string>
   repeated: boolean
   retrievalCount: number
-  warning?: string | null
+  warning?: LooseOptional<string>
   metadata?: Record<string, unknown>
 }
 
 export interface ChatContextSearchConversationHistoryRequest {
   sessionId: string
   query: string
-  retrievalScopeId?: string | null
-  maxResults?: number | null
-  maxChars?: number | null
+  retrievalScopeId?: LooseOptional<string>
+  maxResults?: LooseOptional<number>
+  maxChars?: LooseOptional<number>
 }
 
 export interface ChatContextSearchConversationHistoryItem {
@@ -324,9 +325,9 @@ export interface ChatContextSearchConversationHistoryItem {
   pathHints: string[]
   symbolHints: string[]
   recencyScore: number
-  errorFingerprint: string | null
+  errorFingerprint: Nullable<string>
   summary: string
-  matchedText: string | null
+  matchedText: Nullable<string>
   toolNames: string[]
 }
 
@@ -336,41 +337,41 @@ export interface ChatContextSearchConversationHistoryResult {
   totalMessages: number
   items: ChatContextSearchConversationHistoryItem[]
   trace: ChatContextRetrievalQueryTraceEntry
-  warning?: string | null
+  warning?: LooseOptional<string>
 }
 
 export interface ChatContextReadEvidenceRequest {
   sessionId: string
   evidenceId: string
-  retrievalScopeId?: string | null
-  maxChars?: number | null
+  retrievalScopeId?: LooseOptional<string>
+  maxChars?: LooseOptional<number>
 }
 
 export interface ChatContextReadEvidenceResult {
   sessionId: string
   evidenceId: string
   found: boolean
-  evidence: ChatContextEvidenceRecord | null
-  payloadHandleId: string | null
+  evidence: Nullable<ChatContextEvidenceRecord>
+  payloadHandleId: Nullable<string>
   repeated?: boolean
   retrievalCount?: number
-  warning?: string | null
+  warning?: LooseOptional<string>
 }
 
 export interface ChatContextReadToolPayloadRequest {
   sessionId: string
   toolCallId: string
-  retrievalScopeId?: string | null
-  reason?: string | null
-  maxChars?: number | null
+  retrievalScopeId?: LooseOptional<string>
+  reason?: LooseOptional<string>
+  maxChars?: LooseOptional<number>
 }
 
 export interface ChatContextSearchTerminalOutputRequest {
   sessionId: string
   query: string
-  retrievalScopeId?: string | null
-  maxResults?: number | null
-  maxChars?: number | null
+  retrievalScopeId?: LooseOptional<string>
+  maxResults?: LooseOptional<number>
+  maxChars?: LooseOptional<number>
 }
 
 export interface ChatContextSearchTerminalOutputItem {
@@ -382,7 +383,7 @@ export interface ChatContextSearchTerminalOutputItem {
   matchReasons: string[]
   snippet: string
   truncated: boolean
-  warning?: string | null
+  warning?: LooseOptional<string>
 }
 
 export interface ChatContextSearchTerminalOutputResult {
@@ -390,12 +391,12 @@ export interface ChatContextSearchTerminalOutputResult {
   query: string
   items: ChatContextSearchTerminalOutputItem[]
   trace: ChatContextRetrievalQueryTraceEntry
-  warning?: string | null
+  warning?: LooseOptional<string>
 }
 
 export interface ChatContextRetrievalIndexSourceFingerprint {
-  stateMtimeMs: number | null
-  payloadMtimeMs: number | null
+  stateMtimeMs: Nullable<number>
+  payloadMtimeMs: Nullable<number>
 }
 
 export type ChatContextRetrievalQueryKind =
@@ -411,9 +412,9 @@ export interface ChatContextRetrievalScoreBucket {
 }
 
 export interface ChatContextRetrievalScoreStats {
-  min: number | null
-  max: number | null
-  average: number | null
+  min: Nullable<number>
+  max: Nullable<number>
+  average: Nullable<number>
   buckets: ChatContextRetrievalScoreBucket[]
 }
 
@@ -430,11 +431,11 @@ export interface ChatContextRetrievalQueryTraceEntry {
   totalCandidates: number
   matchedCount: number
   returnedCount: number
-  topScore: number | null
+  topScore: Nullable<number>
   topHandleIds: string[]
   matchReasons: string[]
   scoreStats: ChatContextRetrievalScoreStats
-  warning?: string | null
+  warning?: LooseOptional<string>
 }
 
 export type ChatContextRetrievalIndexLoadSource =
@@ -449,18 +450,18 @@ export interface ChatContextRetrievalIndexDiagnostics {
   indexPath: string
   exists: boolean
   fresh: boolean
-  staleReason: string | null
-  builtAt: number | null
-  sourceFingerprint: ChatContextRetrievalIndexSourceFingerprint | null
+  staleReason: Nullable<string>
+  builtAt: Nullable<number>
+  sourceFingerprint: Nullable<ChatContextRetrievalIndexSourceFingerprint>
   currentFingerprint: ChatContextRetrievalIndexSourceFingerprint
   messageCount: number
   toolPayloadCount: number
   evidenceCount: number
   logReferenceCount: number
   artifactReferenceCount: number
-  lastLoadSource: ChatContextRetrievalIndexLoadSource | null
-  lastBuildDurationMs: number | null
-  lastBuiltAt: number | null
+  lastLoadSource: Nullable<ChatContextRetrievalIndexLoadSource>
+  lastBuildDurationMs: Nullable<number>
+  lastBuiltAt: Nullable<number>
   recentQueries: ChatContextRetrievalQueryTraceEntry[]
 }
 
@@ -491,25 +492,25 @@ export interface ChatContextViewTokenStats {
 }
 
 export interface ChatContextViewRollbackMeta {
-  parentViewId: string | null
+  parentViewId: Nullable<string>
   sourceMessageCount: number
-  sourceLastMessageId: string | null
-  sourceLastMessageTimestamp: number | null
+  sourceLastMessageId: Nullable<string>
+  sourceLastMessageTimestamp: Nullable<number>
   canRollback: boolean
   invalidationReasons: string[]
 }
 
 export interface ChatSessionContextView {
   id: string
-  parentViewId: string | null
+  parentViewId: Nullable<string>
   sessionId: string
   trigger: ChatContextCompactionTrigger
   createdAt: number
   model: string
   sourceGraph: ChatContextOSSourceGraphSnapshot
   sourceMessageCount: number
-  sourceLastMessageId: string | null
-  sourceLastMessageTimestamp: number | null
+  sourceLastMessageId: Nullable<string>
+  sourceLastMessageTimestamp: Nullable<number>
   coveredMessageCount: number
   messages: DebugModelMessage[]
   estimatedBefore: ContextUsageEstimate
@@ -530,7 +531,7 @@ export interface ChatSessionContextView {
 }
 
 export interface ChatSessionContextViewStore {
-  activeViewId: string | null
+  activeViewId: Nullable<string>
   views: ChatSessionContextView[]
   maxViews: number
 }
@@ -554,14 +555,14 @@ export interface ChatCompactContextRequest {
   sessionId: string
   messages: SerializedMessage[]
   sourceMessageCount: number
-  sourceLastMessageId?: string | null
-  sourceLastMessageTimestamp?: number | null
-  parentViewId?: string | null
+  sourceLastMessageId?: LooseOptional<string>
+  sourceLastMessageTimestamp?: LooseOptional<number>
+  parentViewId?: LooseOptional<string>
   trigger: ChatContextCompactionTrigger
   model?: string
-  contextWindow?: number | null
-  systemPromptAppend?: string | null
-  minPercent?: number | null
+  contextWindow?: LooseOptional<number>
+  systemPromptAppend?: LooseOptional<string>
+  minPercent?: LooseOptional<number>
   evidenceLedger?: ChatContextEvidenceRecord[]
   /**
    * 由 ChatService 在 IPC 接到 compaction 请求时从 WorkspaceTruthRegistry 拉取并附上的
@@ -572,7 +573,7 @@ export interface ChatCompactContextRequest {
 
 export interface ChatCompactContextResponse {
   compacted: boolean
-  view: ChatSessionContextView | null
+  view: Nullable<ChatSessionContextView>
   estimatedBefore: ContextUsageEstimate
   skippedReason?: 'below-threshold' | 'no-reduction' | 'empty-history'
 }
@@ -591,10 +592,10 @@ export interface ActiveContextArtifact {
   scope: ActiveContextArtifactScope
   status: ActiveContextArtifactStatus
   sessionId: string
-  workspaceRoot?: string | null
+  workspaceRoot?: LooseOptional<string>
   title: string
   content: string
-  sourceMessageId?: string | null
+  sourceMessageId?: LooseOptional<string>
   metadata?: Record<string, unknown>
   createdAt: number
   updatedAt: number
@@ -605,23 +606,23 @@ export interface ActiveContextUpsertInput {
   kind: ActiveContextArtifactKind
   scope?: ActiveContextArtifactScope
   status?: ActiveContextArtifactStatus
-  workspaceRoot?: string | null
+  workspaceRoot?: LooseOptional<string>
   title: string
   content: string
-  sourceMessageId?: string | null
+  sourceMessageId?: LooseOptional<string>
   metadata?: Record<string, unknown>
 }
 
 export interface ActiveContextListOptions {
   status?: ActiveContextArtifactStatus | 'all'
   kinds?: ActiveContextArtifactKind[]
-  workspaceRoot?: string | null
+  workspaceRoot?: LooseOptional<string>
 }
 
 export interface ActiveContextArchiveFilter {
   ids?: string[]
   kinds?: ActiveContextArtifactKind[]
-  workspaceRoot?: string | null
+  workspaceRoot?: LooseOptional<string>
 }
 
 export type ActiveContextGovernanceAction =
@@ -648,11 +649,11 @@ export interface ActiveContextGovernanceSuggestion {
 }
 
 export interface ActiveContextGovernanceOptions {
-  workspaceRoot?: string | null
-  now?: number | null
-  staleAfterMs?: number | null
-  completedArchiveAfterMs?: number | null
-  maxActiveArtifacts?: number | null
+  workspaceRoot?: LooseOptional<string>
+  now?: LooseOptional<number>
+  staleAfterMs?: LooseOptional<number>
+  completedArchiveAfterMs?: LooseOptional<number>
+  maxActiveArtifacts?: LooseOptional<number>
 }
 
 export interface ActiveContextGovernanceReport {
@@ -673,11 +674,11 @@ export interface ActiveContextApplyGovernanceDecisionInput {
   artifactId: string
   action: ActiveContextGovernanceAction
   decision: ActiveContextGovernanceDecision
-  reason?: string | null
+  reason?: LooseOptional<string>
 }
 
 export interface ActiveContextGovernanceApplyResult {
-  artifact: ActiveContextArtifact | null
+  artifact: Nullable<ActiveContextArtifact>
   report: ActiveContextGovernanceReport
 }
 
@@ -772,7 +773,7 @@ export interface ChatLoadOlderMessagesResponse {
 
 export interface ChatStreamSnapshotCursor {
   sessionId: string
-  afterSequence?: number | null
+  afterSequence?: LooseOptional<number>
 }
 
 export interface ChatStreamSnapshotRequest {
@@ -786,29 +787,12 @@ export interface StreamToolCallPayload {
   toolName: string
   args: Record<string, unknown>
   /** 工具所属类别，由后端 ToolRegistry 解析注入，前端直接用于渲染 */
-  categoryId?: import('./tool').ToolCategoryId | null
+  categoryId?: ToolCategoryId
 }
 
 export interface StreamReasoningPayload {
   id: string
   text: string
-}
-
-export interface StreamToolResultEffects {
-  /** 是否应触发工作区版本刷新（写文件/移动/删除等） */
-  workspaceRefresh?: boolean
-  /** 是否产生了实际文件变更（非 dryRun 且非 unchanged） */
-  fileChanged?: boolean
-  /** 是否应触发浏览器上下文刷新 */
-  browserContextChanged?: boolean
-  /** 是否应触发工作区根目录变更 */
-  workspaceMutated?: boolean
-  /**
-   * 实际写入文件的工作区根目录绝对路径。
-   * 当工具通过显式 cwd 写入非 activeRoot 工作区时，此字段携带真实写入路径，
-   * 供 git 摘要刷新等逻辑按实际路径归属，而不是只看 activeRoot。
-   */
-  changedRoot?: string
 }
 
 export interface StreamToolResultPayload {
@@ -826,12 +810,12 @@ export interface StreamExecutionGraphPayload {
   executionId: string
   sourceSessionId: string
   status: ExecutionStatus
-  currentTaskId: string | null
+  currentTaskId: Nullable<string>
   currentRecommendedAction: ExecutionTaskRecord['recommendedAction']
-  currentExecutionAdvice: ExecutionTaskExecutionAdvice | null
-  planView: ExecutionPlanView | null
-  roleId: AgentRoleId | null
-  roleLabel: string | null
+  currentExecutionAdvice: Nullable<ExecutionTaskExecutionAdvice>
+  planView: Nullable<ExecutionPlanView>
+  roleId: Nullable<AgentRoleId>
+  roleLabel: Nullable<string>
   tasks: ExecutionTaskRecord[]
   events: ExecutionEventRecord[]
 }

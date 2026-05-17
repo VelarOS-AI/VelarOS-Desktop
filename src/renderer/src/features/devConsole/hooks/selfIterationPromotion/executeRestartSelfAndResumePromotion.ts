@@ -22,7 +22,7 @@ import {
 import { rendererIpc } from '@/ipc'
 
 function buildPromotionRestartLedgerAppend(
-  restartSnapshot: SelfIterationTargetRuntimeSnapshot | null,
+  restartSnapshot: Nullable<SelfIterationTargetRuntimeSnapshot>,
   promotionReason?: string
 ): {
   kind: 'error' | 'note'
@@ -38,7 +38,7 @@ function buildPromotionRestartLedgerAppend(
     summary: buildTargetSnapshotSummary(restartSnapshot),
     payload: {
       ...buildTargetSnapshotLedgerPayload(restartSnapshot),
-      promotionReason: promotionReason ?? null,
+      promotionReason: promotionReason || null,
     },
   }
 }
@@ -48,7 +48,7 @@ export async function executeRestartSelfAndResumePromotion(
   promotionReason?: string,
   options: {
     modelRequiresHostRestart?: boolean
-    modelRestartReason?: string | null
+    modelRestartReason?: LooseOptional<string>
   } = {}
 ): Promise<boolean> {
   const {
@@ -137,7 +137,7 @@ export async function executeRestartSelfAndResumePromotion(
     targetDiagnostic: diagnosticAfterRestart ?? targetDiagnostic,
     targetRuntimeSnapshot: restartSnapshot ?? targetRuntimeSnapshot,
     promotion,
-    promotionReason: promotionReason ?? null,
+    promotionReason: promotionReason || null,
   })
 
   const restartRequest = createSelfIterationHostRestartRequest({
@@ -172,7 +172,7 @@ export async function executeRestartSelfAndResumePromotion(
           sessionId,
           autoDispatch: true,
           promotion,
-          promotionReason: promotionReason ?? null,
+          promotionReason: promotionReason || null,
           restartReason: restartRequest.reason,
           changedFiles: promotion.changedFiles,
         },
@@ -200,7 +200,7 @@ export async function executeRestartSelfAndResumePromotion(
       summary: promotionReason ?? objective,
       payload: {
         promotion,
-        promotionReason: promotionReason ?? null,
+        promotionReason: promotionReason || null,
         changedFiles: promotion.changedFiles,
       },
     })

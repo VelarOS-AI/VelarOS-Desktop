@@ -30,7 +30,7 @@ interface ChatStreamingEventEffectsContext {
   clearPendingStreamState: (sessionId: string) => void
   finalizePendingStop: (sessionId: string) => void
   flushPendingTextDelta: (sessionId: string, immediate?: boolean) => void
-  getPendingClientRequest: (sessionId: string) => SerializedMessage[] | null
+  getPendingClientRequest: (sessionId: string) => Nullable<SerializedMessage[]>
   getPendingStreamState: (sessionId: string) => PendingStreamSessionState
   isSessionStreaming: (sessionId: string) => boolean
   locale: AppLocale

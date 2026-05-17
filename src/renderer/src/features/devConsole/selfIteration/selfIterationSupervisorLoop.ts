@@ -35,38 +35,38 @@ export interface SelfIterationSupervisorLoopPlan {
   startedAt: number
   updatedAt: number
   lastDispatchAt: number
-  lastVerificationTraceId: string | null
-  stopReason: string | null
+  lastVerificationTraceId: Nullable<string>
+  stopReason: Nullable<string>
 }
 
 export interface SelfIterationSupervisorContinuationPromptInput {
   run: SelfIterationRunRecord
   objective: string
-  workspaceRoot: string | null
+  workspaceRoot: Nullable<string>
   nextRound: number
   maxRounds: number
-  resumeBrief: string | null
-  latestVerification: SelfIterationVerificationEvidence | null
+  resumeBrief: Nullable<string>
+  latestVerification: Nullable<SelfIterationVerificationEvidence>
   latestVerificationFailed: boolean
-  targetDiagnostic: SelfIterationTargetDiagnostic | null
-  targetRuntimeSnapshot: SelfIterationTargetRuntimeSnapshot | null
+  targetDiagnostic: Nullable<SelfIterationTargetDiagnostic>
+  targetRuntimeSnapshot: Nullable<SelfIterationTargetRuntimeSnapshot>
 }
 
 interface SelfIterationSupervisorLoopStorage {
-  getItem: (key: string) => string | null
+  getItem: (key: string) => Nullable<string>
   setItem: (key: string, value: string) => void
   removeItem: (key: string) => void
 }
 
 interface EvaluateSelfIterationSupervisorLoopInput {
-  plan: SelfIterationSupervisorLoopPlan | null
+  plan: Nullable<SelfIterationSupervisorLoopPlan>
   runtimeStatus: ChatRunStatus
   isStreaming: boolean
   isBusy: boolean
-  latestVerification: SelfIterationVerificationEvidence | null
+  latestVerification: Nullable<SelfIterationVerificationEvidence>
   latestVerificationFailed: boolean
   modelCompletionRequested: boolean
-  autoRepairStatus: string | null
+  autoRepairStatus: Nullable<string>
   now: number
 }
 
@@ -78,7 +78,7 @@ const MAX_MAX_ROUNDS = 8
 const DISPATCH_GRACE_MS = 2_500
 const ACTIVE_STATUSES = new Set<SelfIterationSupervisorLoopStatus>(['waiting-run'])
 function isAutoRepairBlockingSupervisorLoop(input: {
-  autoRepairStatus: string | null
+  autoRepairStatus: Nullable<string>
   hasFreshVerification: boolean
   latestVerificationFailed: boolean
 }): boolean {
@@ -93,7 +93,7 @@ function isAutoRepairBlockingSupervisorLoop(input: {
   )
 }
 
-function getLocalStorage(): SelfIterationSupervisorLoopStorage | null {
+function getLocalStorage(): Nullable<SelfIterationSupervisorLoopStorage> {
   try {
     return window.localStorage
   } catch (error) {
@@ -103,18 +103,18 @@ function getLocalStorage(): SelfIterationSupervisorLoopStorage | null {
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
+  return typeof value === 'object' && value != null
 }
 
-function readString(value: unknown): string | null {
+function readString(value: unknown): Nullable<string> {
   return typeof value === 'string' && value.trim() ? value : null
 }
 
-function readNumber(value: unknown): number | null {
+function readNumber(value: unknown): Nullable<number> {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
-function readStatus(value: unknown): SelfIterationSupervisorLoopStatus | null {
+function readStatus(value: unknown): Nullable<SelfIterationSupervisorLoopStatus> {
   return value === 'waiting-run' ||
     value === 'completed' ||
     value === 'stopped' ||
@@ -131,7 +131,7 @@ export function normalizeSelfIterationLoopMaxRounds(value: unknown): number {
 }
 
 export function isSelfIterationSupervisorLoopActive(
-  plan: SelfIterationSupervisorLoopPlan | null
+  plan: Nullable<SelfIterationSupervisorLoopPlan>
 ): boolean {
   return plan ? ACTIVE_STATUSES.has(plan.status) : false
 }
@@ -166,7 +166,7 @@ export function markSelfIterationSupervisorLoopDispatched(
   input: {
     now: number
     dispatchedRounds?: number
-    lastVerificationTraceId?: string | null
+    lastVerificationTraceId?: LooseOptional<string>
   }
 ): SelfIterationSupervisorLoopPlan {
   return {
@@ -188,7 +188,7 @@ export function finishSelfIterationSupervisorLoop(
   status: Exclude<SelfIterationSupervisorLoopStatus, 'waiting-run'>,
   reason: string,
   now: number,
-  latestVerificationTraceId?: string | null
+  latestVerificationTraceId?: LooseOptional<string>
 ): SelfIterationSupervisorLoopPlan {
   return {
     ...plan,
@@ -204,7 +204,7 @@ export function finishSelfIterationSupervisorLoop(
 
 export function readSelfIterationSupervisorLoopPlan(
   storage = getLocalStorage()
-): SelfIterationSupervisorLoopPlan | null {
+): Nullable<SelfIterationSupervisorLoopPlan> {
   if (!storage) {
     return null
   }
@@ -235,9 +235,9 @@ export function readSelfIterationSupervisorLoopPlan(
       !workspaceRoot ||
       !objective ||
       !status ||
-      startedAt === null ||
-      updatedAt === null ||
-      lastDispatchAt === null
+      startedAt == null ||
+      updatedAt == null ||
+      lastDispatchAt == null
     ) {
       return null
     }

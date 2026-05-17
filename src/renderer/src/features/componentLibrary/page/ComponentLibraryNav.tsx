@@ -11,7 +11,7 @@ import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.modu
 
 interface ComponentLibraryNavProps {
   sections: ComponentLibrarySection[]
-  selectedEntryId: string | null
+  selectedEntryId: Nullable<string>
   onSelectEntry: (entryId: string) => void
   t: ComponentLibraryTranslate
 }

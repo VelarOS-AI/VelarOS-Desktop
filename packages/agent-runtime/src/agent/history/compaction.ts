@@ -44,8 +44,8 @@ interface HistoryCompactionCandidate {
 }
 
 interface HistoryCompactionPolicy {
-  triggerPercent?: number | null
-  targetPercent?: number | null
+  triggerPercent?: LooseOptional<number>
+  targetPercent?: LooseOptional<number>
 }
 
 /**
@@ -333,7 +333,7 @@ class HistoryHelper {
     estimatedBefore: ContextUsageEstimate,
     targetPercent: number,
     options: EstimateContextUsageOptions,
-  ): HistoryCompactionCandidate | null {
+  ): Nullable<HistoryCompactionCandidate> {
     const existingSummarySections =
       this.summaryHelper.extractExistingCompactionSummarySections(history)
     const turns = this.splitHistoryIntoTurns(
@@ -350,7 +350,7 @@ class HistoryHelper {
       return null
     }
 
-    let strongestReduction: HistoryCompactionCandidate | null = null
+    let strongestReduction: Nullable<HistoryCompactionCandidate> = null
 
     for (
       let keepRecentTurns = maxKeepRecentTurns;

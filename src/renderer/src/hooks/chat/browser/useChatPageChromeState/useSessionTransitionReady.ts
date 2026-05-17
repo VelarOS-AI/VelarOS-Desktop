@@ -7,8 +7,8 @@ import { useTimerScope } from '@hooks/generic'
 export function useSessionTransitionReady(): boolean {
   const [ready, setReady] = useState(false)
   const timers = useTimerScope('useSessionTransitionReady')
-  const raf1Ref = useRef<TimerLease | null>(null)
-  const raf2Ref = useRef<TimerLease | null>(null)
+  const raf1Ref = useRef<TimerLease>(null)
+  const raf2Ref = useRef<TimerLease>(null)
 
   useEffect(() => {
     raf1Ref.current = timers.nextFrame(() => {

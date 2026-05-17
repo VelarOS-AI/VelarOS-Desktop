@@ -135,7 +135,7 @@ const disableToolCategoriesSchema = z
 type DisableToolCategoriesInput = z.infer<typeof disableToolCategoriesSchema>
 
 /** 用户确认卡片中的工具分类一行；含 workspace 虚拟总开关时用人话描述。 */
-function formatCategoryLineForConfirmation(rawCategories: ToolCategoryId[]): string | null {
+function formatCategoryLineForConfirmation(rawCategories: ToolCategoryId[]): Nullable<string> {
   if (!rawCategories.length) {
     return null
   }
@@ -273,7 +273,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
     }
 
     let autoApproved = false
-    let capabilityAutoApprovalNotice: CapabilityAutoApprovalNotice | null = null
+    let capabilityAutoApprovalNotice: Nullable<CapabilityAutoApprovalNotice> = null
 
     // 有 execution 时走统一确认流程，让用户决定是否加载能力。
     if (ctx.execution) {

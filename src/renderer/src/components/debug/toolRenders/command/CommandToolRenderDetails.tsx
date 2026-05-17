@@ -19,9 +19,9 @@ const cx = StyleUtils.bindCx(styles)
 
 interface CommandToolRenderDetailsProps {
   block: ToolCallBlock
-  cwd: string | null
-  result: WorkspaceCommandResult | null
-  backgroundProcess: WorkspaceBackgroundProcessInfo | null
+  cwd: Nullable<string>
+  result: Nullable<WorkspaceCommandResult>
+  backgroundProcess: Nullable<WorkspaceBackgroundProcessInfo>
   stdout: string
   stderr: string
   locale: AppLocale

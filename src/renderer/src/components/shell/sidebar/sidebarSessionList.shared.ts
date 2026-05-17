@@ -48,7 +48,7 @@ export interface SidebarSessionListControl {
   newSessionKind: ChatSessionKind
   activeSessionId: string
   isDeleteDisabled: boolean
-  deletingSessionId: string | null
+  deletingSessionId: Nullable<string>
   state: SidebarSessionListState
   actions: SidebarSessionListActions
 }
@@ -57,7 +57,7 @@ export interface SidebarSessionRowControl {
   session: ChatSession
   activeSessionId: string
   isDeleteDisabled: boolean
-  deletingSessionId: string | null
+  deletingSessionId: Nullable<string>
   state: SidebarSessionListState
   actions: SidebarSessionListActions
 }

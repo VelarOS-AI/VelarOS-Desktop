@@ -24,8 +24,8 @@ export function WidgetFrame({
   const { ref: hostRef, isIntersecting: isInViewport } = useIntersectionObserver<HTMLDivElement>({
     threshold: 0.01,
   })
-  const iframeRef = useRef<HTMLIFrameElement | null>(null)
-  const blobUrlRef = useRef<string | null>(null)
+  const iframeRef = useRef<HTMLIFrameElement>(null)
+  const blobUrlRef = useRef<string>(null)
   const heightRef = useRef(initialHeight)
   const [height, setHeight] = useState(initialHeight)
   const titleLatest = useLatest(title)

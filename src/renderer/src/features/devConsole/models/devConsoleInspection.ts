@@ -1,13 +1,13 @@
 interface DomOutlineEntry {
   depth: number
   tag: string
-  role: string | null
-  label: string | null
-  id: string | null
-  className: string | null
+  role: Nullable<string>
+  label: Nullable<string>
+  id: Nullable<string>
+  className: Nullable<string>
 }
 
-function getElementLabel(element: Element): string | null {
+function getElementLabel(element: Element): Nullable<string> {
   const ariaLabel = element.getAttribute('aria-label')?.trim()
   if (ariaLabel) {
     return ariaLabel.truncate(90)
@@ -22,7 +22,7 @@ function shouldSkipElement(element: Element): boolean {
   return tagName === 'script' || tagName === 'style' || tagName === 'template'
 }
 
-function readClassName(element: Element): string | null {
+function readClassName(element: Element): Nullable<string> {
   const className = element.getAttribute('class')?.trim()
   if (!className) {
     return null

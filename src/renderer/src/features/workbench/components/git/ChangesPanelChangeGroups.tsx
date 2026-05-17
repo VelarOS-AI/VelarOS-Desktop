@@ -25,9 +25,9 @@ import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export interface ChangesPanelChangeGroupsProps {
   changeItems: WorkbenchGitChangeItem[]
-  selectedItem: WorkbenchGitChangeItem | null
+  selectedItem: Nullable<WorkbenchGitChangeItem>
   t: I18nContextValue['t']
-  pendingFileAction: string | null
+  pendingFileAction: Nullable<string>
   onOpenChange: (item: WorkbenchGitChangeItem) => void
   onFileAction: (item: WorkbenchGitChangeItem, action: WorkspaceGitFileAction) => void
 }

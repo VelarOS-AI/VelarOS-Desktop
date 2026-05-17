@@ -49,7 +49,7 @@ export function ThinkingBlock({
   text: string
   isStreaming?: boolean
   autoCollapse?: boolean
-}): ReactElement | null {
+}): Nullable<ReactElement> {
   const { t } = useI18n()
   const [expanded, setExpanded] = useState(isStreaming && !autoCollapse)
   const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)
@@ -120,10 +120,10 @@ function isTailMarkdownNode(node: unknown, sourceText: string): boolean {
 
 function useTailAwareMarkdownComponents(
   sourceText: string,
-  tailNode?: ReactElement | null,
+  tailNode?: LooseOptional<ReactElement>,
   formatPathForDisplay?: (path: string) => string,
   onOpenBrowserLink?: (url: string) => void | Promise<void>,
-  tailUiSlotRef?: React.RefObject<MarkdownTailUiSlot | null> | null
+  tailUiSlotRef?: React.RefObject<Nullable<MarkdownTailUiSlot>>
 ): typeof mdComps {
   return useMemo(() => {
     const markdownComponents = formatPathForDisplay
@@ -178,7 +178,7 @@ function useTailAwareMarkdownComponents(
         tag,
         ({ node, children, ...props }: React.HTMLAttributes<HTMLElement> & { node?: unknown }) => {
           const atTail = isTailMarkdownNode(node, sourceText)
-          const tailUiSlot = tailUiSlotRef?.current ?? null
+          const tailUiSlot = (isPresent(tailUiSlotRef?.current) ? tailUiSlotRef?.current : null)
           let showTail = false
           if (tailUiSlot) {
             if (atTail && !tailUiSlot.consumed) {
@@ -215,8 +215,8 @@ function getRunMarkerMeta(
   t: ReturnType<typeof useI18n>['t']
 ): {
   label: string
-  turnLabel: string | null
-  detail: string | null
+  turnLabel: Nullable<string>
+  detail: Nullable<string>
   toneClass: 'statusSuccess' | 'statusWarning' | 'statusError'
   icon: ReactElement
 } {
@@ -305,7 +305,7 @@ function MessageStatusMarker({ marker }: { marker: ChatMessageRunMarker }): Reac
       }
     >
       <span
-        className={StyleUtils.cx(styles.statusMarker, styles[meta.toneClass])}
+        className={cx("statusMarker", meta.toneClass)}
         aria-label={tooltip}
       >
         {meta.icon}
@@ -321,11 +321,11 @@ export function MessageMarkdownBlock({
   onOpenBrowserLink,
 }: {
   block: TextBlock
-  tailMarker?: ChatMessageRunMarker | null
+  tailMarker?: LooseOptional<ChatMessageRunMarker>
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
-}): ReactElement | null {
-  const tailUiSlotRef = useRef<MarkdownTailUiSlot | null>(null)
+}): Nullable<ReactElement> {
+  const tailUiSlotRef = useRef<MarkdownTailUiSlot>(null)
   if (tailMarker && !tailUiSlotRef.current) {
     tailUiSlotRef.current = { consumed: false }
   }
@@ -342,7 +342,7 @@ export function MessageMarkdownBlock({
     tailMarkerNode,
     formatPathForDisplay,
     onOpenBrowserLink,
-    tailMarker ? tailUiSlotRef : null
+    tailMarker ? tailUiSlotRef : undefined
   )
 
   if (block.text.isBlank) {
@@ -368,8 +368,8 @@ const StreamingMarkdownChunkBlock = memo(function StreamingMarkdownChunkBlock({
   showCaret: boolean
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
-}): ReactElement | null {
-  const caretTailSlotRef = useRef<MarkdownTailUiSlot | null>(null)
+}): Nullable<ReactElement> {
+  const caretTailSlotRef = useRef<MarkdownTailUiSlot>(null)
   if (showCaret && !caretTailSlotRef.current) {
     caretTailSlotRef.current = { consumed: false }
   }
@@ -386,7 +386,7 @@ const StreamingMarkdownChunkBlock = memo(function StreamingMarkdownChunkBlock({
     caretNode,
     formatPathForDisplay,
     onOpenBrowserLink,
-    showCaret ? caretTailSlotRef : null
+    showCaret ? caretTailSlotRef : undefined
   )
   const showFallbackCaret =
     showCaret && (hasOpenMarkdownFence(text) || endsWithMarkdownFenceLine(text))
@@ -428,7 +428,7 @@ export function StreamingTextBlock({
   showCaret: boolean
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
-}): ReactElement | null {
+}): Nullable<ReactElement> {
   if (block.text.isBlank) {
     return null
   }

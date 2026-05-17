@@ -62,21 +62,9 @@ export function useDevConsolePageModel({
   const { execution } = useSystemConfig()
   const agentExperienceMode = execution.agentExperienceMode
   const { config, modelOptions, isSaving: isModelSaving } = useChatConfig()
-  const {
-    currentSession,
-    messages,
-    queuedMessages,
-    runtime,
-    trace,
-    turnContexts,
-    sendMessage,
-    restoreContextView,
-    stopStreaming,
-    resolveConfirmation,
-    isStreaming,
-    setSessionTeamStrategy,
-    setSessionModel,
-  } = useChat()
+    const objectAssemblySource65 = useChat()
+  const { currentSession, messages, queuedMessages, runtime, trace, turnContexts, sendMessage, restoreContextView, stopStreaming, resolveConfirmation } = objectAssemblySource65
+  const { isStreaming, setSessionTeamStrategy, setSessionModel } = objectAssemblySource65
   const { preflightNotice, clearPreflightNotice, validateBeforeSend } = useChatPreflight(
     runtime.status
   )
@@ -134,7 +122,7 @@ export function useDevConsolePageModel({
   const targetState = selfTarget.target
   const targetDiagnostic = selfTarget.diagnostic
   const targetRuntimeSnapshot = targetInspection.snapshot
-  const targetWorkspaceRoot = targetState?.workspace?.targetRoot ?? null
+  const targetWorkspaceRoot = (isPresent(targetState?.workspace?.targetRoot) ? targetState?.workspace?.targetRoot : null)
   const latestVerification = useMemo(() => getLatestVerificationEvidence(trace), [trace])
   const latestVerificationFailed = isFailedVerificationEvidence(latestVerification)
   const currentSupervisorLoopPlan =
@@ -261,7 +249,7 @@ export function useDevConsolePageModel({
       buildDevConsoleBackgroundConsoleItems({
         translate: t,
         closedLoopPreparationKey,
-        activeSelfRunObjective: activeSelfRun?.objective ?? null,
+        activeSelfRunObjective: (isPresent(activeSelfRun?.objective) ? activeSelfRun?.objective : null),
         targetState,
         targetDiagnostic,
         latestTraceTurnSummary,
@@ -442,7 +430,7 @@ export function useDevConsolePageModel({
     latestVerification,
     latestVerificationFailed,
     lockedWorkspaceRoot,
-    resumeBrief: activeSelfRun?.continuationBrief ?? selfIteration.snapshot?.resumeBrief ?? null,
+    resumeBrief: (<T,>(value: T) => (isPresent(value) ? value : null))(activeSelfRun?.continuationBrief ?? selfIteration.snapshot?.resumeBrief),
     targetDiagnostic,
     targetRuntimeSnapshot,
     ensureRun: selfIteration.ensureRun,
@@ -556,7 +544,7 @@ export function useDevConsolePageModel({
     latestVerification,
     latestVerificationFailed,
     latestPromotionIntent,
-    autoRepairPlanStatus: autoRepair.plan?.status ?? null,
+    autoRepairPlanStatus: (isPresent(autoRepair.plan?.status) ? autoRepair.plan?.status : null),
     handledSupervisorLoopDecisionRef,
     consumedRestartResumeRef,
     dispatchSupervisorLoopRound,
@@ -603,7 +591,7 @@ export function useDevConsolePageModel({
     })
   }, [])
 
-  const snapshot = {
+  const snapshot = ({
     debugOpen,
     onDebugOpenChange,
     mergeDevConsole,
@@ -673,7 +661,7 @@ export function useDevConsolePageModel({
     shouldShowTargetRuntimeOverlay,
     handleSendTargetChat,
     restoreContextView,
-  }
+  })
 
   return snapshot
 }

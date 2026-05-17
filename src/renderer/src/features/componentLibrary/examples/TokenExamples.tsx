@@ -260,11 +260,11 @@ function TokenMatrix({
 }): ReactElement {
   const isZh = useIsChinese()
   const [resolved, setResolved] = useState<Record<string, string>>({})
-  const [workbenchHost, setWorkbenchHost] = useState<HTMLDivElement | null>(null)
+  const [workbenchHost, setWorkbenchHost] = useState<Nullable<HTMLDivElement>>(null)
 
   const namesKey = useMemo(() => tokens.map((t) => t.name).join('\0'), [tokens])
 
-  const setWorkbenchHostRef = useCallback((node: HTMLDivElement | null) => {
+  const setWorkbenchHostRef = useCallback((node: Nullable<HTMLDivElement>) => {
     setWorkbenchHost(node)
   }, [])
 

@@ -11,7 +11,7 @@ export interface UseChatExecutionActionsOptions {
   locale: AppLocale
   stateRef: { current: ChatState }
   streamingRef: { current: boolean }
-  pendingClientRequestRef: { current: SerializedMessage[] | null }
+  pendingClientRequestRef: { current: Nullable<SerializedMessage[]> }
   prepareSessionStreamStart: (sessionId: string) => void
   interruptActiveStream: (summary: string) => void
   discardSessionStreamState: (sessionId: string) => void
@@ -22,13 +22,13 @@ export interface UseChatExecutionActionsOptions {
   bumpConversationVersion: () => void
   markSessionStreaming: (sessionId: string, streaming: boolean) => void
   isSessionStreaming: (sessionId: string) => boolean
-  setPendingClientRequest: (sessionId: string, request: SerializedMessage[] | null) => void
+  setPendingClientRequest: (sessionId: string, request: Nullable<SerializedMessage[]>) => void
 }
 
 export interface UseChatExecutionActionsReturn {
   sendMessage: (submission: ChatComposerSubmission) => Promise<void>
-  resolveConfirmation: (approved: boolean, rejectionMessage?: string | null) => Promise<void>
+  resolveConfirmation: (approved: boolean, rejectionMessage?: LooseOptional<string>) => Promise<void>
   stopStreaming: () => void
   clearMessages: () => Promise<void>
-  rewindToMessage: (messageId: string) => Promise<ChatMessage | null>
+  rewindToMessage: (messageId: string) => Promise<Nullable<ChatMessage>>
 }

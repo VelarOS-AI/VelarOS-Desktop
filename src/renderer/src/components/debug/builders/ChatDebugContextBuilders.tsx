@@ -35,9 +35,9 @@ function extractChangedValue(current: unknown, previous: unknown): unknown | und
 
   if (
     typeof current !== 'object' ||
-    current === null ||
+    current == null ||
     typeof previous !== 'object' ||
-    previous === null
+    previous == null
   ) {
     return current
   }
@@ -62,7 +62,7 @@ function extractChangedValue(current: unknown, previous: unknown): unknown | und
 
 function buildContextDescription(
   snapshot: ChatTurnContextSnapshot,
-  previous: ChatTurnContextSnapshot | null,
+  previous: Nullable<ChatTurnContextSnapshot>,
   locale: AppLocale
 ): string {
   const requestDiff = extractChangedValue(
@@ -102,7 +102,7 @@ function buildContextDescription(
 
 function buildContextContent(
   snapshot: ChatTurnContextSnapshot,
-  previous: ChatTurnContextSnapshot | null,
+  previous: Nullable<ChatTurnContextSnapshot>,
   locale: AppLocale
 ): ReactNode {
   const blocks: ReactNode[] = []

@@ -39,7 +39,7 @@ function trimWorkerThreadOutput(text: string): string {
 function buildWorkerThreadDag(
   node: PlanTaskNode,
   results: ReadonlyMap<string, TeamWorkerExecutionResult>,
-  latestSummary: string | null = null
+  latestSummary: Nullable<string> = null
 ): PlanTaskDagContract {
   const contract =
     node.contract ??
@@ -76,7 +76,7 @@ interface TeamWorkerNodeRunContext {
   /** 当前执行记录。 */
   execution: ExecutionRecord
   /** 根任务 id，worker task 会挂在它下面。 */
-  rootTaskId: string | null
+  rootTaskId: Nullable<string>
   /** 执行 API，用于创建/开始/完成 task。 */
   executionApi: ToolExecutionApi
   /** worker 共享 Agent 配置。 */
@@ -172,13 +172,13 @@ class WorkerNodeRunner {
       kind: 'worker-thread',
       event: 'started',
       threadId,
-      taskId: executionTask?.id ?? null,
+      taskId: (isPresent(executionTask?.id) ? executionTask?.id : null),
       nodeId: node.id,
       title: node.title,
       roleId: workerRoleId,
       phase,
       status: 'running',
-      workspaceTarget: node.workspaceTarget ?? null,
+      workspaceTarget: (isPresent(node.workspaceTarget) ? node.workspaceTarget : null),
       dag: buildWorkerThreadDag(node, context.results, node.objective),
       timestamp: Date.now(),
       summary: node.objective,
@@ -187,12 +187,12 @@ class WorkerNodeRunner {
     const action = async () => {
       const workerEvents = context.events.forWorkerExecution({
         threadId,
-        taskId: executionTask?.id ?? null,
+        taskId: (isPresent(executionTask?.id) ? executionTask?.id : null),
         nodeId: node.id,
         title: node.title,
         roleId: workerRoleId,
         phase,
-        workspaceTarget: node.workspaceTarget ?? null,
+        workspaceTarget: (isPresent(node.workspaceTarget) ? node.workspaceTarget : null),
         dag: buildWorkerThreadDag(node, context.results, node.objective),
       })
       // ToolBroker 会创建 worker 独立 ToolContext 和模型路由。
@@ -214,13 +214,13 @@ class WorkerNodeRunner {
         kind: 'worker-thread',
         event: 'output',
         threadId,
-        taskId: executionTask?.id ?? null,
+        taskId: (isPresent(executionTask?.id) ? executionTask?.id : null),
         nodeId: node.id,
         title: node.title,
         roleId: workerRoleId,
         phase,
         status: 'running',
-        workspaceTarget: node.workspaceTarget ?? null,
+        workspaceTarget: (isPresent(node.workspaceTarget) ? node.workspaceTarget : null),
         dag: buildWorkerThreadDag(node, context.results, result.result.summary),
         timestamp: Date.now(),
         text: trimWorkerThreadOutput(result.rawText),
@@ -230,13 +230,13 @@ class WorkerNodeRunner {
         kind: 'worker-thread',
         event: 'completed',
         threadId,
-        taskId: executionTask?.id ?? null,
+        taskId: (isPresent(executionTask?.id) ? executionTask?.id : null),
         nodeId: node.id,
         title: node.title,
         roleId: workerRoleId,
         phase,
         status: 'completed',
-        workspaceTarget: node.workspaceTarget ?? null,
+        workspaceTarget: (isPresent(node.workspaceTarget) ? node.workspaceTarget : null),
         dag: buildWorkerThreadDag(node, context.results, result.result.summary),
         timestamp: Date.now(),
         summary: result.result.summary,
@@ -263,13 +263,13 @@ class WorkerNodeRunner {
         kind: 'worker-thread',
         event: 'failed',
         threadId,
-        taskId: executionTask?.id ?? null,
+        taskId: (isPresent(executionTask?.id) ? executionTask?.id : null),
         nodeId: node.id,
         title: node.title,
         roleId: workerRoleId,
         phase,
         status: 'failed',
-        workspaceTarget: node.workspaceTarget ?? null,
+        workspaceTarget: (isPresent(node.workspaceTarget) ? node.workspaceTarget : null),
         dag: buildWorkerThreadDag(node, context.results, message),
         timestamp: Date.now(),
         error: message,

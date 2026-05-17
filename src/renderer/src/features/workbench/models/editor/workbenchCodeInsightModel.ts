@@ -52,7 +52,7 @@ function toPortablePath(path: string): string {
     .replace(/^\.\/+/, '')
 }
 
-function normalizeCommandLocationPath(rawPath: string, projectRoot: string): string | null {
+function normalizeCommandLocationPath(rawPath: string, projectRoot: string): Nullable<string> {
   const path = toPortablePath(rawPath.trim())
   const root = toPortablePath(projectRoot).replace(/\/+$/g, '')
   const normalizedPath = path.startsWith(`${root}/`) ? path.slice(root.length + 1) : path
@@ -84,8 +84,8 @@ function buildCommandProblemLocations({
   commandResult,
   selectedFilePath,
 }: {
-  commandResult: WorkbenchRunCommandResult | null
-  selectedFilePath: string | null
+  commandResult: Nullable<WorkbenchRunCommandResult>
+  selectedFilePath: Nullable<string>
 }): WorkbenchProblemLocation[] {
   if (!commandResult || commandResult.success) {
     return []
@@ -161,9 +161,9 @@ export function buildWorkbenchProblemLocations({
   openTabs,
   selectedFilePath,
 }: {
-  commandResult?: WorkbenchRunCommandResult | null
+  commandResult?: LooseOptional<WorkbenchRunCommandResult>
   openTabs: WorkbenchOpenEditorTab[]
-  selectedFilePath: string | null
+  selectedFilePath: Nullable<string>
 }): WorkbenchProblemLocation[] {
   const editorProblems = openTabs.flatMap((tab) =>
     buildWorkbenchEditorProblems(tab.content).map((problem) => ({

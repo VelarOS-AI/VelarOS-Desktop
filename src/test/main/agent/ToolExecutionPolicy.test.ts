@@ -26,7 +26,7 @@ function createContext(
     execution?: ToolContext['execution']
     sessionApprovedCategories?: Set<ToolCategoryId>
     recordToolResult?: (toolName: string, result: unknown) => void
-    getRedundantToolCallMessage?: (toolName: string, args: Record<string, unknown>) => string | null
+    getRedundantToolCallMessage?: (toolName: string, args: Record<string, unknown>) => Nullable<string>
   } = {}
 ): ToolContext {
   const sessionApprovedCategories = options.sessionApprovedCategories ?? new Set<ToolCategoryId>()

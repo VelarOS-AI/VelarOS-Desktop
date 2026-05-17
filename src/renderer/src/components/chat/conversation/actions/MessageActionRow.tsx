@@ -31,7 +31,7 @@ function getActionIcon(item: ChatActionItem): ReactElement {
   )
 }
 
-function getFileKindClass(item: ChatActionItem): keyof typeof styles | null {
+function getFileKindClass(item: ChatActionItem): Nullable<keyof typeof styles> {
   if (item.action === 'log') {
     return null
   }

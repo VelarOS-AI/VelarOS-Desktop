@@ -37,7 +37,7 @@ class HistoryMessages {
     return message.content
       .filter((part): part is { type: 'text'; text: string } =>
         typeof part === 'object'
-        && part !== null
+        && part != null
         && 'type' in part
         && (part as { type?: string }).type === 'text'
         && 'text' in part,
@@ -48,7 +48,7 @@ class HistoryMessages {
 
   public isToolCallPart(part: unknown): part is ToolCallPart {
     return typeof part === 'object'
-      && part !== null
+      && part != null
       && 'type' in part
       && (part as { type?: string }).type === 'tool-call'
       && 'toolCallId' in part
@@ -58,7 +58,7 @@ class HistoryMessages {
 
   public isToolResultPart(part: unknown): part is ToolResultPart {
     return typeof part === 'object'
-      && part !== null
+      && part != null
       && 'type' in part
       && (part as { type?: string }).type === 'tool-result'
       && 'toolCallId' in part
@@ -66,7 +66,7 @@ class HistoryMessages {
       && 'output' in part
   }
 
-  public previewUnknown(value: unknown, maxLength: number): string | null {
+  public previewUnknown(value: unknown, maxLength: number): Nullable<string> {
     if (typeof value === 'string') {
       return this.previewText(value, maxLength)
     }
@@ -94,7 +94,7 @@ class HistoryMessages {
     }
   }
 
-  public previewText(text: string, maxLength: number): string | null {
+  public previewText(text: string, maxLength: number): Nullable<string> {
     const normalized = text.trim().replace(/\s+/g, ' ')
     if (!normalized) {
       return null

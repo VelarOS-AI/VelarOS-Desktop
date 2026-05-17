@@ -13,7 +13,7 @@ export interface RichToolOutputCardProps {
   icon: React.ReactNode
   title: string
   subtitle?: string
-  badge?: string | null
+  badge?: LooseOptional<string>
   toolBlock?: ToolCallBlock
   tone?: RichCardCollapsibleTone
   compact?: boolean
@@ -39,7 +39,7 @@ export function RichToolOutputCard({
   })
   const [isExpanded, setIsExpanded] = useState(false)
   const [bodyHeight, setBodyHeight] = useState(0)
-  const bodyRef = useRef<HTMLDivElement | null>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
   const shouldShowBody = isExpanded && !!children
   const shouldRenderBody = shouldShowBody && isIntersecting
 

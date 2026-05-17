@@ -43,7 +43,7 @@ interface ActiveContextGovernanceDecisionRecord {
   action: ActiveContextGovernanceAction
   decision: ActiveContextGovernanceDecision
   decidedAt: number
-  reason?: string | null
+  reason?: LooseOptional<string>
 }
 
 /**
@@ -79,10 +79,10 @@ class ActiveContextStore {
         scope: input.scope ?? existing?.scope ?? 'session',
         status: input.status ?? existing?.status ?? 'active',
         sessionId: normalizedSessionId,
-        workspaceRoot: input.workspaceRoot ?? existing?.workspaceRoot ?? null,
+        workspaceRoot: (<T,>(value: T) => (isPresent(value) ? value : null))(input.workspaceRoot ?? existing?.workspaceRoot),
         title: input.title,
         content: input.content,
-        sourceMessageId: input.sourceMessageId ?? existing?.sourceMessageId ?? null,
+        sourceMessageId: (<T,>(value: T) => (isPresent(value) ? value : null))(input.sourceMessageId ?? existing?.sourceMessageId),
         metadata: input.metadata ?? existing?.metadata ?? {},
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,
@@ -312,9 +312,9 @@ class ActiveContextStore {
   }
 
   private normalizeArtifact(
-    artifact: Partial<ActiveContextArtifact> | null | undefined,
+    artifact: LooseOptional<Partial<ActiveContextArtifact>>,
     sessionId: string
-  ): ActiveContextArtifact | null {
+  ): Nullable<ActiveContextArtifact> {
     if (!artifact || typeof artifact !== 'object') {
       return null
     }
@@ -479,7 +479,7 @@ class ActiveContextStore {
       now: number
       staleAfterMs: number
       maxActiveArtifacts: number
-      workspaceRoot: string | null
+      workspaceRoot: Nullable<string>
     }
   ): ActiveContextGovernanceSuggestion[] {
     const suggestions: ActiveContextGovernanceSuggestion[] = []
@@ -769,19 +769,19 @@ class ActiveContextStore {
     return join(storagePathService.getSessionWorkspaceDir(sessionId.trim()), activeContextStoreFile.fileName)
   }
 
-  private normalizeKind(kind: unknown): ActiveContextArtifactKind | null {
+  private normalizeKind(kind: unknown): Nullable<ActiveContextArtifactKind> {
     return kind === 'plan' || kind === 'decision' || kind === 'requirement' ? kind : null
   }
 
-  private normalizeScope(scope: unknown): ActiveContextArtifactScope | null {
+  private normalizeScope(scope: unknown): Nullable<ActiveContextArtifactScope> {
     return scope === 'session' || scope === 'workspace' ? scope : null
   }
 
-  private normalizeStatus(status: unknown): ActiveContextArtifactStatus | null {
+  private normalizeStatus(status: unknown): Nullable<ActiveContextArtifactStatus> {
     return status === 'active' || status === 'completed' || status === 'archived' ? status : null
   }
 
-  private normalizeGovernanceAction(value: unknown): ActiveContextGovernanceAction | null {
+  private normalizeGovernanceAction(value: unknown): Nullable<ActiveContextGovernanceAction> {
     return value === 'keep' ||
       value === 'suggest-complete' ||
       value === 'suggest-archive' ||
@@ -790,7 +790,7 @@ class ActiveContextStore {
       : null
   }
 
-  private normalizeGovernanceDecision(value: unknown): ActiveContextGovernanceDecision | null {
+  private normalizeGovernanceDecision(value: unknown): Nullable<ActiveContextGovernanceDecision> {
     return value === 'accept' || value === 'reject' || value === 'ignore' ? value : null
   }
 

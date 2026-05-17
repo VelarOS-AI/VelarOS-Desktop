@@ -3,7 +3,7 @@ export interface WorkbenchCommandHistoryItem {
   lastRunAt: number
   lastSuccess: boolean
   durationMs: number
-  exitCode: number | null
+  exitCode: Nullable<number>
 }
 
 const STORAGE_KEY = 'velaros.workbench.command-history.v1'
@@ -11,10 +11,10 @@ const MAX_HISTORY_ITEMS = 8
 const log = typeof Log === 'undefined' ? null : Log.tag('workbench-command-history')
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
+  return typeof value === 'object' && value != null
 }
 
-function readNumber(value: unknown): number | null {
+function readNumber(value: unknown): Nullable<number> {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
@@ -39,7 +39,7 @@ function readCommandHistoryMap(
       }
 
       const items = value
-        .map((item): WorkbenchCommandHistoryItem | null => {
+        .map((item): Nullable<WorkbenchCommandHistoryItem> => {
           if (!isRecord(item)) {
             return null
           }
@@ -47,9 +47,8 @@ function readCommandHistoryMap(
           const command = typeof item.command === 'string' ? item.command.trim() : ''
           const lastRunAt = readNumber(item.lastRunAt)
           const durationMs = readNumber(item.durationMs)
-          const exitCode =
-            item.exitCode === null || typeof item.exitCode === 'number' ? item.exitCode : null
-          if (!command || !lastRunAt || durationMs === null) {
+          const exitCode = typeof item.exitCode === 'number' ? item.exitCode : null
+          if (!command || !lastRunAt || durationMs == null) {
             return null
           }
 

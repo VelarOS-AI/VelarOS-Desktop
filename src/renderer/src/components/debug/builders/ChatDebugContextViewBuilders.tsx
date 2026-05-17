@@ -24,7 +24,7 @@ function renderValueBlock(value: unknown): ReactNode {
 }
 
 interface ActiveContextGovernanceControls {
-  report?: ActiveContextGovernanceReport | null
+  report?: LooseOptional<ActiveContextGovernanceReport>
   pendingSuggestionIds?: string[]
   onDecision?: (
     suggestion: ActiveContextGovernanceSuggestion,
@@ -33,22 +33,22 @@ interface ActiveContextGovernanceControls {
 }
 
 interface ContextViewRestoreControls {
-  activeViewId?: string | null
+  activeViewId?: LooseOptional<string>
   onRestore?: (viewId: string) => void | Promise<unknown>
 }
 
-function formatDebugTimestamp(locale: AppLocale, timestamp: number | null | undefined): string {
+function formatDebugTimestamp(locale: AppLocale, timestamp: LooseOptional<number>): string {
   return typeof timestamp === 'number' && Number.isFinite(timestamp)
     ? new Date(timestamp).toLocaleString(locale)
     : '-'
 }
 
-function formatScore(value: number | null | undefined): string {
+function formatScore(value: LooseOptional<number>): string {
   return typeof value === 'number' && Number.isFinite(value) ? value.toFixed(3) : '-'
 }
 
 function renderMetricGrid(
-  items: Array<{ label: string; value: ReactNode; detail?: string | null }>
+  items: Array<{ label: string; value: ReactNode; detail?: LooseOptional<string> }>
 ): ReactNode {
   return (
     <div className={styles.contextMetricGrid}>
@@ -116,7 +116,7 @@ function renderPipelineStageList(stages: ChatContextPipelineStageRun[]): ReactNo
 }
 
 function renderRetrievalDiagnostics(
-  retrievalIndexDiagnostics: ChatContextRetrievalIndexDiagnostics | null,
+  retrievalIndexDiagnostics: Nullable<ChatContextRetrievalIndexDiagnostics>,
   locale: AppLocale
 ): ReactNode {
   if (!retrievalIndexDiagnostics) {
@@ -137,7 +137,7 @@ function renderRetrievalDiagnostics(
           label: translateMessage(locale, 'debug.contextRetrievalLoadSource'),
           value: retrievalIndexDiagnostics.lastLoadSource ?? '-',
           detail:
-            retrievalIndexDiagnostics.lastBuildDurationMs === null
+            retrievalIndexDiagnostics.lastBuildDurationMs == null
               ? null
               : `${retrievalIndexDiagnostics.lastBuildDurationMs} ms`,
         },
@@ -219,7 +219,7 @@ function renderEvidenceCards(contextView: ChatSessionContextView, locale: AppLoc
 function renderRetrievalCards(
   contextView: ChatSessionContextView,
   locale: AppLocale,
-  retrievalIndexDiagnostics: ChatContextRetrievalIndexDiagnostics | null
+  retrievalIndexDiagnostics: Nullable<ChatContextRetrievalIndexDiagnostics>
 ): ReactNode {
   const handles = contextView.retrievalHandles.length ? (
     <div className={styles.contextRecordList}>
@@ -460,13 +460,12 @@ function buildContextViewDiff(
   contextViews: ChatSessionContextView[]
 ): Record<string, unknown> {
   const previousView =
-    (contextView.parentViewId
+    (<T,>(value: T) => (isPresent(value) ? value : null))((contextView.parentViewId
       ? contextViews.find((view) => view.id === contextView.parentViewId)
       : null) ??
     contextViews
       .filter((view) => view.id !== contextView.id && view.createdAt < contextView.createdAt)
-      .sort((left, right) => right.createdAt - left.createdAt)[0] ??
-    null
+      .sort((left, right) => right.createdAt - left.createdAt)[0])
 
   if (!previousView) {
     return {
@@ -508,7 +507,7 @@ function buildContextViewContent(
   contextView: ChatSessionContextView,
   locale: AppLocale,
   contextViews: ChatSessionContextView[],
-  retrievalIndexDiagnostics: ChatContextRetrievalIndexDiagnostics | null,
+  retrievalIndexDiagnostics: Nullable<ChatContextRetrievalIndexDiagnostics>,
   governanceControls: ActiveContextGovernanceControls = {},
   restoreControls: ContextViewRestoreControls = {}
 ): ReactNode {
@@ -638,8 +637,8 @@ function buildContextViewDownloadText(
   contextView: ChatSessionContextView,
   locale: AppLocale,
   contextViews: ChatSessionContextView[] = [],
-  retrievalIndexDiagnostics: ChatContextRetrievalIndexDiagnostics | null = null,
-  activeContextGovernanceReport: ActiveContextGovernanceReport | null = null
+  retrievalIndexDiagnostics: Nullable<ChatContextRetrievalIndexDiagnostics> = null,
+  activeContextGovernanceReport: Nullable<ActiveContextGovernanceReport> = null
 ): string {
   return [
     `# ${translateMessage(locale, 'debug.contextViewTitle')}`,
@@ -666,15 +665,15 @@ function buildContextViewItem(
   contextView: ChatSessionContextView,
   locale: AppLocale,
   contextViews: ChatSessionContextView[] = [],
-  retrievalIndexDiagnostics: ChatContextRetrievalIndexDiagnostics | null = null,
-  activeContextGovernanceReport: ActiveContextGovernanceReport | null = null,
+  retrievalIndexDiagnostics: Nullable<ChatContextRetrievalIndexDiagnostics> = null,
+  activeContextGovernanceReport: Nullable<ActiveContextGovernanceReport> = null,
   pendingGovernanceSuggestionIds: string[] = [],
   onApplyGovernanceDecision?: (
     suggestion: ActiveContextGovernanceSuggestion,
     decision: ActiveContextGovernanceDecision
   ) => void | Promise<unknown>,
   onRestoreContextView?: (viewId: string) => void | Promise<unknown>,
-  activeContextViewId?: string | null
+  activeContextViewId?: LooseOptional<string>
 ): DisclosureItem {
   return {
     id: contextView.id,
@@ -702,8 +701,8 @@ function buildContextViewItem(
 
 function buildContextOSDiagnosticsItem(
   locale: AppLocale,
-  retrievalIndexDiagnostics: ChatContextRetrievalIndexDiagnostics | null = null,
-  activeContextGovernanceReport: ActiveContextGovernanceReport | null = null,
+  retrievalIndexDiagnostics: Nullable<ChatContextRetrievalIndexDiagnostics> = null,
+  activeContextGovernanceReport: Nullable<ActiveContextGovernanceReport> = null,
   pendingGovernanceSuggestionIds: string[] = [],
   onApplyGovernanceDecision?: (
     suggestion: ActiveContextGovernanceSuggestion,

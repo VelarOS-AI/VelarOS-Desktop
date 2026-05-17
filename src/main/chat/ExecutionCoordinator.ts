@@ -149,7 +149,7 @@ class ChatExecutionCoordinator {
           promptFeatures: request.promptFeatures,
           orchestratorMode,
           selectedSkillIds: request.selectedSkillIds,
-          developerContext: request.developerContext ?? null,
+          developerContext: (isPresent(request.developerContext) ? request.developerContext : null),
           grantedPermissions: this.permissionPolicy.resolveGrantedPermissions(),
         },
         events,
@@ -300,7 +300,7 @@ class ChatExecutionCoordinator {
       ],
     })
     const viewId = `ctx-view-${createdAt}-${Math.random().toString(36).slice(2, 8)}`
-    const parentViewId = request.parentViewId ?? null
+    const parentViewId = (isPresent(request.parentViewId) ? request.parentViewId : null)
     const sourceGraph = this.buildContextSourceGraph({
       request,
       capturedAt: createdAt,
@@ -325,8 +325,8 @@ class ChatExecutionCoordinator {
     const sourceFields = {
       sourceGraph,
       sourceMessageCount: request.sourceMessageCount,
-      sourceLastMessageId: request.sourceLastMessageId ?? null,
-      sourceLastMessageTimestamp: request.sourceLastMessageTimestamp ?? null,
+      sourceLastMessageId: (isPresent(request.sourceLastMessageId) ? request.sourceLastMessageId : null),
+      sourceLastMessageTimestamp: (isPresent(request.sourceLastMessageTimestamp) ? request.sourceLastMessageTimestamp : null),
       coveredMessageCount: request.sourceMessageCount,
       messages: this.toDebugModelMessages(compactedHistory),
     } satisfies ChatContextViewSourceFields
@@ -352,9 +352,9 @@ class ChatExecutionCoordinator {
       rollbackMeta: {
         parentViewId,
         sourceMessageCount: request.sourceMessageCount,
-        sourceLastMessageId: request.sourceLastMessageId ?? null,
-        sourceLastMessageTimestamp: request.sourceLastMessageTimestamp ?? null,
-        canRollback: parentViewId !== null,
+        sourceLastMessageId: (isPresent(request.sourceLastMessageId) ? request.sourceLastMessageId : null),
+        sourceLastMessageTimestamp: (isPresent(request.sourceLastMessageTimestamp) ? request.sourceLastMessageTimestamp : null),
+        canRollback: parentViewId != null,
         invalidationReasons: [],
       },
     } satisfies ChatContextViewGovernanceFields
@@ -453,7 +453,7 @@ class ChatExecutionCoordinator {
           '较旧的源消息在保留最近轮次和固定证据后，被摘要或通过动态检索句柄暴露。',
         retrievalHandleIds: input.retrievalHandles
           .filter((handle) =>
-            handle.sourceMessageIndex !== null && handle.sourceMessageIndex <= endMessageIndex
+            handle.sourceMessageIndex != null && handle.sourceMessageIndex <= endMessageIndex
           )
           .map((handle) => handle.id),
       },
@@ -531,7 +531,7 @@ class ChatExecutionCoordinator {
           '压缩后的会话视图会在模型任务结束后持久化，手动压缩不会打断当前运行。',
         metadata: {
           trigger: input.request.trigger,
-          sourceLastMessageTimestamp: input.request.sourceLastMessageTimestamp ?? null,
+          sourceLastMessageTimestamp: (isPresent(input.request.sourceLastMessageTimestamp) ? input.request.sourceLastMessageTimestamp : null),
         },
       },
     ]
@@ -553,7 +553,7 @@ class ChatExecutionCoordinator {
   }
 
   private isUsableContextView(
-    contextView: ChatSendContextView | null | undefined,
+    contextView: LooseOptional<ChatSendContextView>,
     messageCount: number
   ): contextView is ChatSendContextView {
     return !!contextView

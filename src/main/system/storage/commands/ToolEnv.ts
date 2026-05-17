@@ -26,11 +26,11 @@ interface SystemToolDefinition {
 interface SystemToolStatusRecord {
   toolId: string
   state: 'unknown' | 'available' | 'missing' | 'installed'
-  command: string | null
-  path: string | null
-  lastCheckedAt: number | null
-  lastMissingAt: number | null
-  lastInstalledAt: number | null
+  command: Nullable<string>
+  path: Nullable<string>
+  lastCheckedAt: Nullable<number>
+  lastMissingAt: Nullable<number>
+  lastInstalledAt: Nullable<number>
   updatedAt: number
 }
 
@@ -44,7 +44,7 @@ interface MissingToolDetectionInput {
   scope: 'workspace' | 'system'
   command: string
   stderr: string
-  exitCode: number | null
+  exitCode: Nullable<number>
 }
 
 const ElectronStoreCtor: typeof ElectronStoreImport =
@@ -219,7 +219,7 @@ class ToolEnvironment extends Singleton {
    */
   public createSuggestionFromCommandResult(
     input: MissingToolDetectionInput
-  ): SystemToolInstallSuggestion | null {
+  ): Nullable<SystemToolInstallSuggestion> {
     const commandName = this.detectMissingCommand(input)
     if (!commandName) {
       return null
@@ -239,7 +239,7 @@ class ToolEnvironment extends Singleton {
     command: string
     reason: string
     scope: 'workspace' | 'system'
-  }): SystemToolInstallSuggestion | null {
+  }): Nullable<SystemToolInstallSuggestion> {
     const commandName = input.command.trim()
     const definition = this.findDefinitionByCommand(commandName)
     if (!definition) {
@@ -255,7 +255,7 @@ class ToolEnvironment extends Singleton {
   }
 
   /** 根据 suggestion id 还原安装建议。 */
-  public getSuggestionById(suggestionId: string): SystemToolInstallSuggestion | null {
+  public getSuggestionById(suggestionId: string): Nullable<SystemToolInstallSuggestion> {
     const definition = SystemToolDefinitions.find(
       (candidate) => this.getSuggestionId(candidate.id) === suggestionId
     )
@@ -271,7 +271,7 @@ class ToolEnvironment extends Singleton {
     toolId: string,
     command: string,
     available: boolean,
-    path: string | null
+    path: Nullable<string>
   ): void {
     const now = Date.now()
     const existing = this.readRecords()[toolId]
@@ -281,14 +281,14 @@ class ToolEnvironment extends Singleton {
       command,
       path: available ? path : null,
       lastCheckedAt: now,
-      lastMissingAt: available ? (existing?.lastMissingAt ?? null) : now,
-      lastInstalledAt: existing?.lastInstalledAt ?? null,
+      lastMissingAt: available ? ((isPresent(existing?.lastMissingAt) ? existing?.lastMissingAt : null)) : now,
+      lastInstalledAt: (isPresent(existing?.lastInstalledAt) ? existing?.lastInstalledAt : null),
       updatedAt: now,
     })
   }
 
   /** 记录工具刚刚完成安装。 */
-  public recordInstalled(toolId: string, command: string, path: string | null): void {
+  public recordInstalled(toolId: string, command: string, path: Nullable<string>): void {
     const now = Date.now()
     const existing = this.readRecords()[toolId]
     this.writeRecord(toolId, {
@@ -297,31 +297,31 @@ class ToolEnvironment extends Singleton {
       command,
       path,
       lastCheckedAt: now,
-      lastMissingAt: existing?.lastMissingAt ?? null,
+      lastMissingAt: (isPresent(existing?.lastMissingAt) ? existing?.lastMissingAt : null),
       lastInstalledAt: now,
       updatedAt: now,
     })
   }
 
   /** 根据命令名查找工具定义。 */
-  public findDefinitionByCommand(commandName: string): SystemToolDefinition | null {
+  public findDefinitionByCommand(commandName: string): Nullable<SystemToolDefinition> {
     const normalized = commandName.trim()
     if (!normalized) {
       return null
     }
 
     return (
-      SystemToolDefinitions.find((definition) => definition.commands.includes(normalized)) ?? null
+      (<T,>(value: T) => (isPresent(value) ? value : null))(SystemToolDefinitions.find((definition) => definition.commands.includes(normalized)))
     )
   }
 
   /** 获取当前平台的安装命令。 */
-  public getInstallCommand(definition: SystemToolDefinition): string | null {
-    return definition.installCommands[platformCompatibility.getPlatform()] ?? null
+  public getInstallCommand(definition: SystemToolDefinition): Nullable<string> {
+    return (<T,>(value: T) => (isPresent(value) ? value : null))(definition.installCommands[platformCompatibility.getPlatform()])
   }
 
   /** 判断命令失败是否由某个已知工具缺失导致。 */
-  private detectMissingCommand(input: MissingToolDetectionInput): string | null {
+  private detectMissingCommand(input: MissingToolDetectionInput): Nullable<string> {
     if (input.exitCode !== 127 && !this.stderrMentionsMissingCommand(input.stderr)) {
       return null
     }
@@ -348,7 +348,7 @@ class ToolEnvironment extends Singleton {
   }
 
   /** 从常见 shell 错误文本里提取命令名。 */
-  private extractCommandFromStderr(stderr: string): string | null {
+  private extractCommandFromStderr(stderr: string): Nullable<string> {
     const patterns = [
       /command not found:\s*([^\s]+)/i,
       /([^\s:]+):\s*command not found/i,
@@ -393,7 +393,7 @@ class ToolEnvironment extends Singleton {
   }
 
   /** 找到第一个不像环境变量赋值的 token。 */
-  private findFirstExecutableToken(tokens: string[]): string | null {
+  private findFirstExecutableToken(tokens: string[]): Nullable<string> {
     for (const token of tokens) {
       if (!token || token.includes('=')) {
         continue

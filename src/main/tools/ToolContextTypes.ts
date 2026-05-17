@@ -192,9 +192,9 @@ export interface CodingSessionSnapshot {
   /** 当前修改批次是否已经发过验证提醒。 */
   verificationReminderIssuedForCurrentEdits?: boolean
   /** 最近一次验证状态。 */
-  latestVerificationStatus: WorkspaceVerificationStatus | null
+  latestVerificationStatus: Nullable<WorkspaceVerificationStatus>
   /** 当前仍需要处理的验证失败。 */
-  activeVerificationFailure: CodingVerificationFailure | null
+  activeVerificationFailure: Nullable<CodingVerificationFailure>
   /** 本会话内连续验证失败次数；成功验证后清零。 */
   consecutiveVerificationFailures?: number
 }
@@ -206,7 +206,7 @@ export interface ToolCodingSessionApi {
   /** 记录包含入参的工具结果，可用于发现重复工具调用。 */
   recordToolCallResult?: (toolName: string, args: Record<string, unknown>, result: unknown) => void
   /** 如果模型重复调用同一工具，返回可直接提示模型的提醒文案。 */
-  getRedundantToolCallMessage?: (toolName: string, args: Record<string, unknown>) => string | null
+  getRedundantToolCallMessage?: (toolName: string, args: Record<string, unknown>) => Nullable<string>
   /** 运行时提醒调度器（声明式 producer）；调用方应配合 finalizeReminderConsumeResult 同步 tracker 标记。 */
   getReminderScheduler: () => RuntimeReminderScheduler
   /** 组装一次 producer 评估所需的输入；可选传入自动验证模式供 remind 类 producer 使用。 */
@@ -217,7 +217,7 @@ export interface ToolCodingSessionApi {
    * 在成功 consume 调度器结果后调用：根据 producerId 同步 reminderIssuedForVersion /
    * verificationReminderIssued 等 tracker 旁路状态（与 per-edit-version scope 互补）。
    */
-  finalizeReminderConsumeResult: (result: RuntimeReminderConsumeResult | null) => void
+  finalizeReminderConsumeResult: (result: Nullable<RuntimeReminderConsumeResult>) => void
   /** 获取本 agent run 内所有已记录文件变更（供 get_session_edit_log 工具使用）。 */
   getRecentFileChanges?: () => Array<{
     toolName: string
@@ -259,7 +259,7 @@ export interface ToolCodingSessionApi {
    */
   consumePendingAutoApprovalNotice?: (
     category: ToolCategoryId
-  ) => CapabilityAutoApprovalNotice | null
+  ) => Nullable<CapabilityAutoApprovalNotice>
   /** 启用 prompt feature，例如 office 或 browser。 */
   enablePromptFeatures?: (features: ChatPromptFeatureId[], reason?: string) => ChatPromptFeatureId[]
   /** 卸载 prompt feature。 */
@@ -352,7 +352,7 @@ export interface WorkspaceMutationAuthorizationInput {
   /** 操作名称，用于生成确认文案。 */
   operation: string
   /** 目标路径；为空时按 cwd 或当前 root 判断。 */
-  targetPath?: string | null
+  targetPath?: LooseOptional<string>
   /** 授权通过后是否激活该 root。 */
   activate?: boolean
   /** @deprecated 进入工作区后不再区分单次编辑授权；保留字段仅兼容旧工具入参。 */
@@ -376,15 +376,15 @@ export interface WorkspaceAuthorizationDecision {
   /** 目标 root 是否原本就已授权。 */
   alreadyAuthorized: boolean
   /** 拒绝时给工具/模型看的原因。 */
-  rejectionMessage: string | null
+  rejectionMessage: Nullable<string>
   /** 成功或拒绝的可读说明。 */
   message: string
   /** 本次没有立即切换，而是发出了非阻塞建议卡。 */
   deferred?: boolean
   /** 非阻塞工作区切换建议；用户可在 UI 上选择是否执行。 */
-  workspaceSwitchSuggestion?: WorkspaceSwitchSuggestion | null
+  workspaceSwitchSuggestion?: LooseOptional<WorkspaceSwitchSuggestion>
   /** 全局自动批准触发时的可见 UI 记录。 */
-  workspaceAutoApprovalNotice?: WorkspaceAutoApprovalNotice | null
+  workspaceAutoApprovalNotice?: LooseOptional<WorkspaceAutoApprovalNotice>
   /** 本次确认是否由全局自动批准开关完成。 */
   autoApproved?: boolean
   /** 授权范围。当前策略进入工作区后统一为 workspace。 */
@@ -426,7 +426,7 @@ export interface ToolSystemApi {
   /** 获取某个项目的结构化上下文摘要。 */
   getProjectContext: (
     options?: SystemProjectContextOptions
-  ) => Promise<SystemProjectContextSummary | null>
+  ) => Promise<Nullable<SystemProjectContextSummary>>
   /** 读取最近系统日志。 */
   readRecentLogs: (options?: SystemRecentLogQueryOptions) => Promise<SystemRecentLogEntry[]>
   /** 将运行中进程和已发现项目做关联。 */
@@ -470,7 +470,7 @@ export interface ToolSystemApi {
     command: string
     reason: string
     scope: 'workspace' | 'system'
-  }) => SystemToolInstallSuggestion | null
+  }) => Nullable<SystemToolInstallSuggestion>
   /** 执行系统工具安装建议。 */
   installSystemTool: (request: SystemToolInstallRequest) => Promise<SystemToolInstallResult>
   /** 用系统默认方式打开路径。 */
@@ -553,11 +553,11 @@ export interface DelegationInspectionResult {
   /** 治理判断置信度。 */
   confidence: number
   /** 如果目标角色不合适，给出的替代角色。 */
-  suggestedRoleId: AgentRoleId | null
+  suggestedRoleId: Nullable<AgentRoleId>
   /** 建议授予子 Agent 的工具类别。 */
   suggestedToolCategories: ToolCategoryId[]
   /** 给模型的补充指引。 */
-  guidance: string | null
+  guidance: Nullable<string>
 }
 
 /** 工具治理 API，当前主要用于校验子 Agent 委派是否合理。 */
@@ -630,7 +630,7 @@ export interface ToolContext {
   /** 用户在本次请求中选择的技能。 */
   selectedSkillIds: string[]
   /** 显式开发者上下文；只由受控入口设置。 */
-  developerContext?: AgentDeveloperContext | null
+  developerContext?: LooseOptional<AgentDeveloperContext>
   /** 本次执行的模型运行时；后台测试上下文可能不注入。 */
   runtime?: ToolRuntimeApi
   /** 已授予权限集合，ToolRegistry 会据此过滤工具。 */
@@ -666,7 +666,7 @@ export interface ToolContext {
   /** Solo coding workflow orchestrator；未启用时为空。 */
   orchestrator?: ToolOrchestratorApi
   /** 执行 API；后台查询场景可能为空。 */
-  execution: ToolExecutionApi | null
+  execution: Nullable<ToolExecutionApi>
   /** 列出当前上下文可见工具。 */
   listTools: (scope?: ToolAvailabilityScope) => ToolDescriptor[]
   /** 列出当前上下文可见工具类别。 */
@@ -712,5 +712,5 @@ export interface SubAgentRuntimeOverride {
   /** 临时 base URL。 */
   baseURL: string
   /** 用户上传的自定义 provider adapter。 */
-  adapter?: AgentProviderAdapterConfig | null
+  adapter?: LooseOptional<AgentProviderAdapterConfig>
 }

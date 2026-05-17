@@ -11,7 +11,7 @@ import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 interface EditorGoToLineBarProps {
   goToLineInput: string
   editorLineCount: number
-  goToLineTarget: WorkbenchEditorGoToLineTarget | null
+  goToLineTarget: Nullable<WorkbenchEditorGoToLineTarget>
   onGoToLineInputChange: (input: string) => void
   onSubmit: () => void
   onClose: () => void

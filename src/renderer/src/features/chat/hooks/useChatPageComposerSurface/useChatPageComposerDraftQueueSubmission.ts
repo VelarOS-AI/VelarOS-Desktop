@@ -42,7 +42,7 @@ export interface UseChatPageComposerDraftQueueSubmissionReturn {
   queuedComposerDrafts: ReturnType<typeof useQueuedComposerDrafts>
   queuedDrafts: QueuedComposerDraft[]
   guideQueuedComposerDraft: (id: string) => Promise<void>
-  restoreMessageToInput: (message: ChatMessage | null) => Promise<void>
+  restoreMessageToInput: (message: Nullable<ChatMessage>) => Promise<void>
   returnQueuedComposerDraftToInput: (id: string) => void
   submitAwaitingInput: (answer: string) => Promise<void>
 }

@@ -44,7 +44,7 @@ interface QueryLoopSubAgentRuntimeOverride {
   modelRequestOptions?: ModelRequestOptions
   apiKey: string
   baseURL: string
-  adapter?: AgentProviderAdapterConfig | null
+  adapter?: LooseOptional<AgentProviderAdapterConfig>
 }
 
 interface QueryLoopSubAgentOptions<TEvents extends QueryTurnEvents> extends SubAgentOptionsLike {
@@ -74,7 +74,7 @@ interface QueryLoopRunContext<TContext extends QueryLoopToolContext, TSignals> {
     roleResolution: AgentRoleResolution
     toolContext: TContext
     identity?: string
-    codingSignals: TSignals | null
+    codingSignals: Nullable<TSignals>
     stepBudget: {
       turn: number
       maxSteps: number
@@ -93,9 +93,9 @@ interface QueryLoopRoleRuntime {
     provider: ChatProviderId
     model: string
     status: 'selected' | 'skipped'
-    reason?: string | null
+    reason?: LooseOptional<string>
   }>
-  fallbackReason?: string | null
+  fallbackReason?: LooseOptional<string>
 }
 
 interface QueryLoopRuntime<TEvents extends QueryTurnEvents> extends AgentLoopRuntime<TEvents> {
@@ -103,7 +103,7 @@ interface QueryLoopRuntime<TEvents extends QueryTurnEvents> extends AgentLoopRun
     provider: ChatProviderId
     apiKey: string
     baseURL: string
-    adapter?: AgentProviderAdapterConfig | null
+    adapter?: LooseOptional<AgentProviderAdapterConfig>
   }): QueryTurnProvider
   resolveRoleRuntime(
     chatConfig: ChatConfig,
@@ -128,7 +128,7 @@ interface QueryLoopToolRegistry<
   TContext extends QueryLoopToolContext,
 > extends AgentLoopToolRegistry<TContext> {
   names: string[]
-  getDescriptor(toolName: string): LooseOptional<{ categoryId?: ToolCategoryId | null }>
+  getDescriptor(toolName: string): LooseOptional<{ categoryId?: LooseOptional<ToolCategoryId> }>
 }
 
 type QueryLoopToolCategoryResolver = (categories: ToolCategoryId[]) => string[]
@@ -149,7 +149,7 @@ interface ExecuteQueryLoopArgs<
   /** 系统配置快照。 */
   systemConfig: SystemConfig
   /** 收集父/子任务相关的代码上下文信号。 */
-  collectCodingContextSignals: (messages: ModelMessage[]) => Promise<TSignals | null>
+  collectCodingContextSignals: (messages: ModelMessage[]) => Promise<Nullable<TSignals>>
 }
 
 /**
@@ -241,7 +241,7 @@ class QueryLoop<
       getToolNamesForCategories: this.getToolNamesForCategories,
       getAllowedSubAgentTools: (tools) => this.turnHelper.getAllowedSubAgentTools(tools),
       getToolCategoryId: (toolName) =>
-        this.toolRegistry.getDescriptor(toolName)?.categoryId ?? null,
+        (<T,>(value: T) => (isPresent(value) ? value : null))(this.toolRegistry.getDescriptor(toolName)?.categoryId),
     })
     // 只有需要代码上下文的角色才收集信号，减少无关查询开销。
     // TODO: 子 Agent 通常短命（默认 maxSteps=6），暂不做 incremental refresh；如未来 profile 显示长命子 Agent，可参考 SoloStreamLoop 的 refresh 节奏。

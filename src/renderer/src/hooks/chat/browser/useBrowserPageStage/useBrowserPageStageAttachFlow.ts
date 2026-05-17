@@ -24,22 +24,22 @@ const log = Log.tag('browser-page-stage-attach-flow')
 export interface UseBrowserPageStageAttachFlowParams {
   sessionId: string
   hasBrowserContext: boolean
-  webviewRef: RefObject<BrowserWebviewElement | null>
+  webviewRef: RefObject<Nullable<BrowserWebviewElement>>
   navigationHistoryLatest: MutableRefObject<BrowserNavigationHistoryRestore | undefined>
   sessionIdRef: MutableRefObject<string>
-  browserUrlRef: MutableRefObject<string | null>
+  browserUrlRef: MutableRefObject<Nullable<string>>
   beginPagePresenting: () => void
   endPagePresenting: () => void
   setPageState: Dispatch<SetStateAction<BrowserPageDisplayState>>
-  setPresentationError: Dispatch<SetStateAction<string | null>>
+  setPresentationError: Dispatch<SetStateAction<Nullable<string>>>
 }
 
 export interface UseBrowserPageStageAttachFlowReturn {
   clearAttachRetry: () => void
   attachBrowserPage: () => Promise<boolean>
   requestAttachBrowserPage: (options?: { showLoading?: boolean }) => void
-  pendingAttachKeyRef: MutableRefObject<string | null>
-  lastAttachKeyRef: MutableRefObject<string | null>
+  pendingAttachKeyRef: MutableRefObject<Nullable<string>>
+  lastAttachKeyRef: MutableRefObject<Nullable<string>>
 }
 
 export function useBrowserPageStageAttachFlow({
@@ -55,13 +55,13 @@ export function useBrowserPageStageAttachFlow({
   setPresentationError,
 }: UseBrowserPageStageAttachFlowParams): UseBrowserPageStageAttachFlowReturn {
   const timers = useTimerScope('useBrowserPageStageAttachFlow')
-  const attachRetryTimerRef = useRef<TimerLease | null>(null)
+  const attachRetryTimerRef = useRef<TimerLease>(null)
   const attachRetryAttemptsRef = useRef(0)
-  const pendingAttachKeyRef = useRef<string | null>(null)
-  const lastAttachKeyRef = useRef<string | null>(null)
+  const pendingAttachKeyRef = useRef<string>(null)
+  const lastAttachKeyRef = useRef<string>(null)
 
   const clearAttachRetry = useCallback((): void => {
-    if (attachRetryTimerRef.current === null) {
+    if (attachRetryTimerRef.current == null) {
       return
     }
 
@@ -107,7 +107,7 @@ export function useBrowserPageStageAttachFlow({
         await rendererIpc.browser.attachBrowserPage(
           targetSessionId,
           webContentsId,
-          navigationHistoryLatest.current
+          navigationHistoryLatest.current || undefined
         )
       )
 
@@ -147,7 +147,7 @@ export function useBrowserPageStageAttachFlow({
         beginPagePresenting()
       }
 
-      if (attachRetryTimerRef.current !== null) {
+      if (attachRetryTimerRef.current != null) {
         return
       }
 

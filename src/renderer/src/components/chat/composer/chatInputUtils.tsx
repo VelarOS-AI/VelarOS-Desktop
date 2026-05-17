@@ -179,19 +179,19 @@ export function mergeChatInputFiles(currentFiles: File[], nextFiles: Iterable<Fi
   return mergedFiles
 }
 
-export function hasDraggedFiles(dataTransfer?: DataTransfer | null): boolean {
+export function hasDraggedFiles(dataTransfer?: LooseOptional<DataTransfer>): boolean {
   if (!dataTransfer) return false
   return Array.from(dataTransfer.items).some((item) => item.kind === 'file')
 }
 
 // ─── Speech Recognition helpers ───────────────────────────────────────────────
 
-export function getSpeechRecognitionConstructor(): BrowserSpeechRecognitionConstructor | null {
+export function getSpeechRecognitionConstructor(): Nullable<BrowserSpeechRecognitionConstructor> {
   const win = window as unknown as Record<string, unknown>
   const ctor =
     (win['SpeechRecognition'] as BrowserSpeechRecognitionConstructor | undefined) ??
     (win['webkitSpeechRecognition'] as BrowserSpeechRecognitionConstructor | undefined)
-  return ctor ?? null
+  return (isPresent(ctor) ? ctor : null)
 }
 
 export function normalizeVoiceCommandText(text: string): string {

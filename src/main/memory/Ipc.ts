@@ -87,8 +87,8 @@ class MemoryIpc extends IpcEndpoint {
     )
     this.handleResult(
       IpcChannel.Memory_List,
-      (_event, options?: MemoryListOptions): Promise<MemoryRecord[]> =>
-        this.memoryService.listMemories(options)
+      (_event, options?: LooseOptional<MemoryListOptions>): Promise<MemoryRecord[]> =>
+        this.memoryService.listMemories(options || undefined)
     )
     this.handleResult(
       IpcChannel.Memory_Search,
@@ -111,9 +111,9 @@ class MemoryIpc extends IpcEndpoint {
     )
     this.handleResult(
       IpcChannel.Memory_Reindex,
-      (_event, options?: MemoryReindexOptions): Promise<MemoryReindexResult> =>
+      (_event, options?: LooseOptional<MemoryReindexOptions>): Promise<MemoryReindexResult> =>
         // 重建索引支持按 id/status/runtime 过滤。
-        this.memoryService.reindexMemories(options)
+        this.memoryService.reindexMemories(options || undefined)
     )
     this.handleResult(
       IpcChannel.Memory_Optimize,

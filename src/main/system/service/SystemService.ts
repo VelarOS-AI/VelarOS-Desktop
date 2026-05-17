@@ -226,7 +226,7 @@ class SystemService {
     }
   }
 
-  public getDevelopmentWorkspaceRoot(): string | null {
+  public getDevelopmentWorkspaceRoot(): Nullable<string> {
     return this.systemDomainService.getDevelopmentWorkspaceRoot()
   }
 

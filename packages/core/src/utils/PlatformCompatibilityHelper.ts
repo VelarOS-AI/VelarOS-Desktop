@@ -36,12 +36,14 @@ type DirectorySymlinkType = 'dir' | 'junction'
 const UnicodeSpacesPattern = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g
 const DefaultWindowsExecutableExtensions = ['.EXE', '.CMD', '.BAT', '.COM']
 
-function readCurrentProcess(): { platform?: RuntimePlatform; env?: NodeJS.ProcessEnv } | null {
-  return (
+function readCurrentProcess(): Nullable<{ platform?: RuntimePlatform; env?: NodeJS.ProcessEnv }> {
+  const currentProcess = (
     globalThis as typeof globalThis & {
       process?: { platform?: RuntimePlatform; env?: NodeJS.ProcessEnv }
     }
-  ).process ?? null
+  ).process
+
+  return currentProcess || null
 }
 
 export class PlatformCompatibility {
@@ -262,7 +264,7 @@ export class PlatformCompatibility {
   public getOpenPathWithEditorCommandSpec(
     path: string,
     editor: EditorCommandDefinition
-  ): CommandSpec | null {
+  ): Nullable<CommandSpec> {
     if (this.isMacOS() && editor.darwinApplication) {
       return {
         file: 'open',
@@ -338,13 +340,13 @@ export class PlatformCompatibility {
     ]
   }
 
-  public getDarwinApplicationMetadataSearchSpec(bundleName: string): CommandSpec | null {
+  public getDarwinApplicationMetadataSearchSpec(bundleName: string): Nullable<CommandSpec> {
     return this.isMacOS()
       ? { file: '/usr/bin/mdfind', args: ['-name', bundleName] }
       : null
   }
 
-  public getBackgroundShellLaunchCommand(options: BackgroundShellLaunchOptions): string | null {
+  public getBackgroundShellLaunchCommand(options: BackgroundShellLaunchOptions): Nullable<string> {
     if (this.isWindows()) {
       return null
     }
@@ -356,7 +358,7 @@ export class PlatformCompatibility {
     return `nohup ${quotedShell} -lc ${quotedCommand} >> ${quotedLogPath} 2>&1 & printf "${options.pidMarker}%s\\n" "$!"`
   }
 
-  public getTerminateCommand(pid: number, force = false): string | null {
+  public getTerminateCommand(pid: number, force = false): Nullable<string> {
     if (this.isWindows()) {
       return null
     }
@@ -364,7 +366,7 @@ export class PlatformCompatibility {
     return force ? `kill -KILL ${pid}` : `kill -TERM ${pid}`
   }
 
-  public getFallbackTerminateCommand(command: string): string | null {
+  public getFallbackTerminateCommand(command: string): Nullable<string> {
     if (this.isWindows()) {
       return null
     }
@@ -377,13 +379,13 @@ export class PlatformCompatibility {
     return `pkill -f ${this.quotePosixSingle(normalized)}`
   }
 
-  public getOpenPortInspectionCommandSpec(): CommandSpec | null {
+  public getOpenPortInspectionCommandSpec(): Nullable<CommandSpec> {
     return this.isWindows()
       ? null
       : { file: 'lsof', args: ['-nP', '-iTCP', '-sTCP:LISTEN', '-FpcnT'] }
   }
 
-  public getProcessListCommandSpec(): CommandSpec | null {
+  public getProcessListCommandSpec(): Nullable<CommandSpec> {
     return this.isWindows()
       ? null
       : {
@@ -392,13 +394,13 @@ export class PlatformCompatibility {
         }
   }
 
-  public getDarwinCpuUsageCommandSpec(): CommandSpec | null {
+  public getDarwinCpuUsageCommandSpec(): Nullable<CommandSpec> {
     return this.isMacOS()
       ? { file: 'top', args: ['-l', '1', '-n', '0'] }
       : null
   }
 
-  public getSwapStatsCommandSpec(): CommandSpec | null {
+  public getSwapStatsCommandSpec(): Nullable<CommandSpec> {
     return this.isMacOS()
       ? { file: 'sysctl', args: ['vm.swapusage'] }
       : null

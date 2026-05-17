@@ -21,13 +21,13 @@ export interface ChangesPanelLogViewProps {
   logSearch: string
   onLogSearchChange: (value: string) => void
   isLoadingLog: boolean
-  gitLogError: string | null
+  gitLogError: Nullable<string>
   filteredCommits: WorkspaceGitLogEntry[]
-  selectedCommit: WorkspaceGitLogEntry | null
-  onSelectCommitSha: (sha: string | null) => void
+  selectedCommit: Nullable<WorkspaceGitLogEntry>
+  onSelectCommitSha: (sha: Nullable<string>) => void
   isLoadingCommitDiff: boolean
-  commitDiffError: string | null
-  commitDiffPreview: WorkbenchCommitDiffPreview | null
+  commitDiffError: Nullable<string>
+  commitDiffPreview: Nullable<WorkbenchCommitDiffPreview>
   commitDiffRows: WorkbenchUnifiedDiffRow[]
 }
 

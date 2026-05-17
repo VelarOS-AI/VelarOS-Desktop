@@ -11,10 +11,10 @@ interface ComposerDraftSlice {
 }
 
 interface WorkbenchBridgeLike {
-  pendingActionRunId: string | null
-  pendingDeveloperContext: AgentDeveloperContext | null
-  setPendingActionRunId: (id: string | null) => void
-  setPendingDeveloperContext: (ctx: AgentDeveloperContext | null) => void
+  pendingActionRunId: Nullable<string>
+  pendingDeveloperContext: Nullable<AgentDeveloperContext>
+  setPendingActionRunId: (id: Nullable<string>) => void
+  setPendingDeveloperContext: (ctx: Nullable<AgentDeveloperContext>) => void
 }
 
 interface QueuedComposerDraftsLike {
@@ -24,10 +24,10 @@ interface QueuedComposerDraftsLike {
     orchestratorMode: CodingOrchestratorMode
     promptFeatures: ChatPromptFeatureId[]
     selectedSkillIds: readonly string[]
-    workbenchActionRunId: string | null
-    developerContext: AgentDeveloperContext | null
+    workbenchActionRunId: Nullable<string>
+    developerContext: Nullable<AgentDeveloperContext>
   }) => void
-  takeDraftToInput: (id: string) => QueuedComposerDraft | null
+  takeDraftToInput: (id: string) => Nullable<QueuedComposerDraft>
 }
 
 interface ComposerDraftMutableLike {
@@ -43,8 +43,8 @@ interface SubmitComposerDraftFn {
     orchestratorMode: CodingOrchestratorMode
     promptFeatures: ChatPromptFeatureId[]
     selectedSkillIds: readonly string[]
-    workbenchActionRunId: string | null
-    developerContext?: AgentDeveloperContext | null
+    workbenchActionRunId: Nullable<string>
+    developerContext?: LooseOptional<AgentDeveloperContext>
   }): Promise<boolean>
 }
 
@@ -53,7 +53,7 @@ interface UseChatPageComposerDraftInteractionsParams {
   canQueueComposerDraft: boolean
   canUseOrchestrator: boolean
   composerDraftLatest: { current: ComposerDraftMutableLike }
-  developerContext?: AgentDeveloperContext | null
+  developerContext?: LooseOptional<AgentDeveloperContext>
   queuedComposerDrafts: QueuedComposerDraftsLike
   submitComposerDraft: SubmitComposerDraftFn
   workbenchActionBridge: WorkbenchBridgeLike

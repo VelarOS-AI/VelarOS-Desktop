@@ -5,7 +5,7 @@ import type {
 import type { BrowserPageStageController } from '@hooks/chat/browser/useBrowserPageStage'
 
 export interface UseChatBrowserWorkspaceSurfaceOptions {
-  browserContext: BrowserSiteContext | null
+  browserContext: Nullable<BrowserSiteContext>
   enterBrowserSite: (url: string) => Promise<void>
   leaveBrowserSite: () => Promise<void>
   persistedBrowserNavigationHistory: BrowserNavigationHistoryEntry[]
@@ -19,7 +19,7 @@ export interface UseChatBrowserWorkspaceSurfaceOptions {
  * Returned by `useChatBrowserWorkspaceSurface` for wiring into surfaces and chrome hooks.
  */
 export interface ChatBrowserWorkspaceSurfaceModel {
-  browserContext: BrowserSiteContext | null
+  browserContext: Nullable<BrowserSiteContext>
   browserSiteUrls: string[]
   isBrowserLayoutActive: boolean
   openBrowserLink: (url: string) => void

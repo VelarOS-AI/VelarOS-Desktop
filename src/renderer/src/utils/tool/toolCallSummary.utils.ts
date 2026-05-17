@@ -2,7 +2,7 @@ import { isFileChangeToolName as isRenderedFileChangeToolName } from '@shared/co
 import type { AppLocale, ToolCallBlock, ToolCategoryId } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import { isAbsoluteWorkspacePath } from '@utils/workspace/workspacePath.utils'
-import { translateMessage } from '@/i18n/core/i18n.shared'
+import { translateMessage } from '@/i18n'
 
 import {
   getToolCategoryLabel,
@@ -41,13 +41,13 @@ function wrapFormatterWithCwd(
   }
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
+function asRecord(value: unknown): Nullable<Record<string, unknown>> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null
 }
 
-function readString(record: Record<string, unknown> | null, key: string): string | null {
+function readString(record: Nullable<Record<string, unknown>>, key: string): Nullable<string> {
   if (!record || typeof record[key] !== 'string') {
     return null
   }
@@ -56,17 +56,17 @@ function readString(record: Record<string, unknown> | null, key: string): string
   return value.isBlank ? null : value
 }
 
-function readNumber(record: Record<string, unknown> | null, key: string): number | null {
+function readNumber(record: Nullable<Record<string, unknown>>, key: string): Nullable<number> {
   return record && typeof record[key] === 'number' && Number.isFinite(record[key])
     ? record[key]
     : null
 }
 
-function readBoolean(record: Record<string, unknown> | null, key: string): boolean | null {
+function readBoolean(record: Nullable<Record<string, unknown>>, key: string): Nullable<boolean> {
   return record && typeof record[key] === 'boolean' ? record[key] : null
 }
 
-function readStringArray(record: Record<string, unknown> | null, key: string): string[] {
+function readStringArray(record: Nullable<Record<string, unknown>>, key: string): string[] {
   if (!record || !Array.isArray(record[key])) {
     return []
   }
@@ -118,7 +118,7 @@ function formatCategory(categoryId: string, locale?: AppLocale): string {
   return locale ? getToolCategoryLabel(categoryId as ToolCategoryId, locale) : categoryId
 }
 
-function formatCategories(categories: string[], locale?: AppLocale): string | null {
+function formatCategories(categories: string[], locale?: AppLocale): Nullable<string> {
   if (!categories.length) {
     return null
   }
@@ -128,10 +128,10 @@ function formatCategories(categories: string[], locale?: AppLocale): string | nu
 }
 
 function getPrimaryArgPreview(
-  args: Record<string, unknown> | null,
+  args: Nullable<Record<string, unknown>>,
   pathFormatter?: PathDisplayFormatter,
   locale?: AppLocale
-): string | null {
+): Nullable<string> {
   const pathPreview = [
     readString(args, 'path'),
     readString(args, 'targetPath'),
@@ -198,7 +198,7 @@ export function getToolDetailItems(
     readString(args, 'application'),
     readString(args, 'title'),
   ]
-  const pushDetail = (detail: string | null): void => {
+  const pushDetail = (detail: Nullable<string>): void => {
     if (!detail || detail.isBlank || details.includes(detail)) {
       return
     }
@@ -222,15 +222,15 @@ export function getToolDetailItems(
 }
 
 function buildResultSummary(
-  result: Record<string, unknown> | null,
+  result: Nullable<Record<string, unknown>>,
   locale: AppLocale
-): string | null {
+): Nullable<string> {
   if (!result) {
     return null
   }
 
   const count = readNumber(result, 'count')
-  if (count !== null) {
+  if (count != null) {
     return count === 0
       ? translateMessage(locale, 'toolSummary.noResults')
       : translateMessage(locale, 'toolSummary.resultCount', { count })
@@ -243,7 +243,7 @@ function buildResultSummary(
   return null
 }
 
-function readDurationFromResult(result: unknown): number | null {
+function readDurationFromResult(result: unknown): Nullable<number> {
   const record = asRecord(result)
   return readNumber(record, 'durationMs') ?? readNumber(record, 'elapsedMs')
 }
@@ -254,7 +254,7 @@ function isFiniteTimestamp(value: unknown): value is number {
 
 export function getToolDurationMs(
   block: Pick<ToolCallBlock, 'startedAt' | 'finishedAt' | 'result'>
-): number | null {
+): Nullable<number> {
   if (isFiniteTimestamp(block.startedAt) && isFiniteTimestamp(block.finishedAt)) {
     return Math.max(0, block.finishedAt - block.startedAt)
   }
@@ -292,26 +292,26 @@ export function formatToolDurationMs(durationMs: number, locale: AppLocale): str
 export function getToolStatusLabel(
   block: Pick<ToolCallBlock, 'isRunning' | 'startedAt' | 'finishedAt' | 'result'>,
   locale: AppLocale
-): string | null {
+): Nullable<string> {
   if (block.isRunning) {
     return translateMessage(locale, 'toolSummary.running')
   }
 
   const durationMs = getToolDurationMs(block)
-  return durationMs === null ? null : formatToolDurationMs(durationMs, locale)
+  return durationMs == null ? null : formatToolDurationMs(durationMs, locale)
 }
 
 export function getToolGroupStatusLabel(
   blocks: Array<Pick<ToolCallBlock, 'isRunning' | 'startedAt' | 'finishedAt' | 'result'>>,
   locale: AppLocale
-): string | null {
+): Nullable<string> {
   if (blocks.some((block) => block.isRunning)) {
     return translateMessage(locale, 'toolSummary.running')
   }
 
   const durations = blocks
     .map((block) => getToolDurationMs(block))
-    .filter((duration): duration is number => duration !== null)
+    .filter((duration): duration is number => duration != null)
 
   if (!durations.length) {
     return null
@@ -339,7 +339,7 @@ export function getToolActivitySummary(
   block: Pick<ToolCallBlock, 'toolName' | 'args' | 'isRunning'>,
   locale: AppLocale,
   pathFormatter?: PathDisplayFormatter
-): string | null {
+): Nullable<string> {
   const args = asRecord(block.args)
   const cwdFormatter = wrapFormatterWithCwd(pathFormatter, readString(args, 'cwd'))
   const displayName = getToolDisplayName(block.toolName, locale)
@@ -355,7 +355,7 @@ export function getToolDetailSummary(
   block: Pick<ToolCallBlock, 'args'>,
   pathFormatter?: PathDisplayFormatter,
   locale?: AppLocale
-): string | null {
+): Nullable<string> {
   const args = asRecord(block.args)
   const cwdFormatter = wrapFormatterWithCwd(pathFormatter, readString(args, 'cwd'))
   return getPrimaryArgPreview(args, cwdFormatter, locale)
@@ -364,7 +364,7 @@ export function getToolDetailSummary(
 export function getToolResultSummary(
   block: Pick<ToolCallBlock, 'toolName' | 'result'>,
   locale: AppLocale
-): string | null {
+): Nullable<string> {
   return buildResultSummary(asRecord(block.result), locale)
 }
 

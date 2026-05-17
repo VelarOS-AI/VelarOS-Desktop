@@ -232,7 +232,7 @@ function buildStoredToolResult(
   return {
     serializedResult:
       serializedResult ??
-      serializeToolResultForModel(result, extractSerializationHintsFromToolInput(toolInput)),
+      serializeToolResultForModel(result, extractSerializationHintsFromToolInput(toolInput) || undefined),
     displayResult: compactToolResultForDisplay(result),
   }
 }

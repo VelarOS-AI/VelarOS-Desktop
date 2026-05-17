@@ -41,16 +41,16 @@ interface SelfIterationPromptDispatchOptions {
 }
 
 interface SelfIterationAutoRepairInput {
-  activeRun: SelfIterationRunRecord | null
+  activeRun: Nullable<SelfIterationRunRecord>
   runtimeStatus: ChatRunStatus
   isStreaming: boolean
   isBusy: boolean
-  latestVerification: SelfIterationVerificationEvidence | null
+  latestVerification: Nullable<SelfIterationVerificationEvidence>
   latestVerificationFailed: boolean
-  lockedWorkspaceRoot: string | null
-  resumeBrief: string | null
-  targetDiagnostic: SelfIterationTargetDiagnostic | null
-  targetRuntimeSnapshot: SelfIterationTargetRuntimeSnapshot | null
+  lockedWorkspaceRoot: Nullable<string>
+  resumeBrief: Nullable<string>
+  targetDiagnostic: Nullable<SelfIterationTargetDiagnostic>
+  targetRuntimeSnapshot: Nullable<SelfIterationTargetRuntimeSnapshot>
   ensureRun: (objective: string) => Promise<SelfIterationRunRecord>
   dispatchPrompt: (options: SelfIterationPromptDispatchOptions) => Promise<boolean>
   refreshLedger: () => Promise<void>
@@ -58,7 +58,7 @@ interface SelfIterationAutoRepairInput {
 }
 
 interface SelfIterationAutoRepairState {
-  plan: AutoRepairPlan | null
+  plan: Nullable<AutoRepairPlan>
   arm: (run: SelfIterationRunRecord, objective: string) => Promise<void>
   dispatchManualRepair: () => Promise<boolean>
 }
@@ -80,7 +80,7 @@ export function useSelfIterationAutoRepair({
   onAutoRepairError,
 }: SelfIterationAutoRepairInput): SelfIterationAutoRepairState {
   const onAutoRepairErrorLatest = useLatest(onAutoRepairError)
-  const [plan, setPlan] = useState<AutoRepairPlan | null>(null)
+  const [plan, setPlan] = useState<Nullable<AutoRepairPlan>>(null)
 
   const arm = useMemoizedFn(async (run: SelfIterationRunRecord, objective: string): Promise<void> => {
     const nextPlan: AutoRepairPlan = {

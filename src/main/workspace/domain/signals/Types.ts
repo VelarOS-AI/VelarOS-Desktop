@@ -1,7 +1,7 @@
 /** Prompt-facing hints produced once per agent turn from workspace signals. */
 export interface WorkspaceAgentTurnHints {
-  workspaceFilesystemTouchHint: string | null
-  workspaceActiveEditorHint: string | null
+  workspaceFilesystemTouchHint: Nullable<string>
+  workspaceActiveEditorHint: Nullable<string>
 }
 
 /** Minimal coding-session hook used by coordinator (domain layer stays independent of ToolTypes). */

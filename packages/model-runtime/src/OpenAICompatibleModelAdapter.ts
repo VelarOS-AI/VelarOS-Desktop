@@ -51,7 +51,8 @@ class OpenAICompatibleModelAdapter extends ModelAdapter {
 
   /** API Key 为空时，用自定义 fetch 清理掉 `Authorization: Bearer` 空头。 */
   private createOptionalAuthFetch(): OpenAIFetch {
-    return async (input, init) => globalThis.fetch(input, this.stripBlankAuthorization(init))
+    return async (input, init) =>
+      globalThis.fetch(input, this.stripBlankAuthorization(init) || undefined)
   }
 
   /** 移除 AI SDK 自动生成的空 Bearer 头。 */

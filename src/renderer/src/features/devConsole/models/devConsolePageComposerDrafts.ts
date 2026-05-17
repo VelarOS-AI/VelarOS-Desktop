@@ -30,7 +30,7 @@ export function draftFullLabContext(params: {
   locale: string
   resumeBrief: LooseOptional<string>
   diagnostic: LooseOptional<SelfIterationTargetDiagnostic>
-  targetRuntimeSnapshot: SelfIterationTargetRuntimeSnapshot | null
+  targetRuntimeSnapshot: Nullable<SelfIterationTargetRuntimeSnapshot>
 }): string {
   const { locale, resumeBrief, diagnostic, targetRuntimeSnapshot } = params
   const sections = [

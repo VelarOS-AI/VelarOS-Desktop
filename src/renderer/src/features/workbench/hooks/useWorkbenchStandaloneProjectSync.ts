@@ -4,8 +4,8 @@ import { useMonotonicAsyncRequest } from '@hooks/generic'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 
 interface UseWorkbenchStandaloneProjectSyncOptions {
-  activeProject: WorkbenchProject | null
-  lockedProjectId: string | null
+  activeProject: Nullable<WorkbenchProject>
+  lockedProjectId: Nullable<string>
   projects: WorkbenchProject[]
   standalone: boolean
   onOpenProject: (project: WorkbenchProject) => Promise<unknown>
@@ -18,7 +18,7 @@ export function useWorkbenchStandaloneProjectSync({
   standalone,
   onOpenProject,
 }: UseWorkbenchStandaloneProjectSyncOptions): void {
-  const lockedProjectOpenAttemptRef = useRef<string | null>(null)
+  const lockedProjectOpenAttemptRef = useRef<string>(null)
   const { abandonInFlightRequests, completeIfActive, start } = useMonotonicAsyncRequest()
 
   useEffect(() => {

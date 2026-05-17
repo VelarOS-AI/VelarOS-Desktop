@@ -7,7 +7,7 @@ import { StatusBar } from '@/features/workbench/components/chrome/StatusBar'
 import { EditorBreadcrumbBar } from '@/features/workbench/components/editor/EditorBreadcrumbBar'
 
 export function WorkbenchChromeExample(): ReactElement {
-  const [activeTool, setActiveTool] = useState<'outline' | 'chat' | null>('chat')
+  const [activeTool, setActiveTool] = useState<Nullable<'outline' | 'chat'>>('chat')
 
   return (
     <div data-library-workbench-shell>

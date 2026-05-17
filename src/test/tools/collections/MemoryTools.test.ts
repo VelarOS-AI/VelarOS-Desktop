@@ -103,7 +103,7 @@ test('save_memory searches and auto-merges a high-confidence related memory', as
   )) as {
     action: string
     searchedBeforeWrite: boolean
-    mergedMemoryId: string | null
+    mergedMemoryId: Nullable<string>
     relatedCandidates: Array<{ id: string }>
   }
 
@@ -155,7 +155,7 @@ test('save_memory merges the explicit memory selected from prior search', async 
   )) as {
     action: string
     searchedBeforeWrite: boolean
-    mergeReason: string | null
+    mergeReason: Nullable<string>
   }
 
   assert.equal(upserts[0]?.id, existing.id)
@@ -193,7 +193,7 @@ test('save_memory creates a new memory only after duplicate search finds no cand
   )) as {
     action: string
     searchedBeforeWrite: boolean
-    mergedMemoryId: string | null
+    mergedMemoryId: Nullable<string>
   }
 
   assert.equal(upserts.length, 1)
@@ -232,8 +232,8 @@ test('save_memory scopes project memory lookup to the active workspace by defaul
     },
     ctx
   )) as {
-    workspaceRoot: string | null
-    taskKey: string | null
+    workspaceRoot: Nullable<string>
+    taskKey: Nullable<string>
   }
 
   assert.deepEqual(searchOptions[0], {
@@ -266,8 +266,8 @@ test('search_memories defaults project and task recall to the active workspace',
     },
     ctx
   )) as {
-    workspaceRoot: string | null
-    taskKey: string | null
+    workspaceRoot: Nullable<string>
+    taskKey: Nullable<string>
   }
 
   assert.deepEqual(searchOptions[0], {

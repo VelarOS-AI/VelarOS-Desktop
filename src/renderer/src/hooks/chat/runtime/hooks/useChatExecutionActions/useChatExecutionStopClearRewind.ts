@@ -36,7 +36,7 @@ export function useChatExecutionStopClearRewind({
 }: UseChatExecutionStopClearRewindParams): {
   stopStreaming: () => void
   clearMessages: () => Promise<void>
-  rewindToMessage: (messageId: string) => Promise<ChatMessage | null>
+  rewindToMessage: (messageId: string) => Promise<Nullable<ChatMessage>>
 } {
   const stopStreaming = useMemoizedFn((): void => {
     interruptActiveStream(readMessage(locale, 'chat.userStoppedRun'))
@@ -50,7 +50,7 @@ export function useChatExecutionStopClearRewind({
     resetActiveSession(true)
   })
 
-  const rewindToMessage = useMemoizedFn(async (messageId: string): Promise<ChatMessage | null> => {
+  const rewindToMessage = useMemoizedFn(async (messageId: string): Promise<Nullable<ChatMessage>> => {
     const currentSession = getActiveSession(stateRef.current)
     const hasActiveRun =
       streamingRef.current ||
@@ -67,7 +67,7 @@ export function useChatExecutionStopClearRewind({
     if (!checkpoint) {
       throw new AppError('NOT_FOUND', readMessage(locale, 'chat.rewindMessageNotFound'))
     }
-    const rewoundMessage = checkpoint.removedMessages[0] ?? null
+    const rewoundMessage = (isPresent(checkpoint.removedMessages[0]) ? checkpoint.removedMessages[0] : null)
 
     await rollbackRemovedMessageFileChanges(currentSession.id, checkpoint.removedMessages)
     await deleteMemoriesAfterCheckpoint(currentSession.id, checkpoint.cutoffTimestamp)

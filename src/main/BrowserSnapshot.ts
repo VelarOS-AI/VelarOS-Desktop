@@ -142,7 +142,7 @@ class BrowserAutoSnapshotService {
     sessionId: string,
     urls: string[],
     generation: number
-  ): BrowserSiteContext | null {
+  ): Nullable<BrowserSiteContext> {
     if (this.generations.get(sessionId) !== generation) {
       return null
     }

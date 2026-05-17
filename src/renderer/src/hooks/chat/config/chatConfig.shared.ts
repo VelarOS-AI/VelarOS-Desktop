@@ -6,7 +6,7 @@ export type PersistStrategy = 'debounced' | 'immediate'
 
 export interface ChatConfigSaveState {
   status: 'idle' | 'saving' | 'saved' | 'error'
-  message: string | null
+  message: Nullable<string>
 }
 
 export interface UseChatConfigReturn {
@@ -15,7 +15,7 @@ export interface UseChatConfigReturn {
   isReady: boolean
   isLoading: boolean
   isSaving: boolean
-  error: AppError | null
+  error: Nullable<AppError>
   saveState: ChatConfigSaveState
   updateConfig: (
     patch: Partial<ChatConfig>,

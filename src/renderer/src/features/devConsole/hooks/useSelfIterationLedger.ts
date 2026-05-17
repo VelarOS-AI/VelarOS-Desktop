@@ -18,30 +18,30 @@ import { useSelfIterationLedgerRuntimeSync } from './useSelfIterationLedgerRunti
 
 interface SelfIterationLedgerInput {
   sessionId: string
-  workspaceRoot: string | null
+  workspaceRoot: Nullable<string>
   runtimeStatus: LedgerRuntimeStatus
   runtimePhase: LedgerRuntimePhase
   trace: TraceEventLike[]
 }
 
 interface SelfIterationLedgerState {
-  snapshot: SelfIterationSnapshot | null
-  activeRun: SelfIterationRunRecord | null
+  snapshot: Nullable<SelfIterationSnapshot>
+  activeRun: Nullable<SelfIterationRunRecord>
   events: SelfIterationEventRecord[]
   isLoading: boolean
   isMutating: boolean
-  error: string | null
+  error: Nullable<string>
   refresh: () => Promise<void>
   ensureRun: (objective: string) => Promise<SelfIterationRunRecord>
   appendEvent: (
     input: Omit<SelfIterationEventRecord, 'id' | 'createdAt' | 'runId'>
-  ) => Promise<SelfIterationEventRecord | null>
+  ) => Promise<Nullable<SelfIterationEventRecord>>
   updateRun: (input: {
     status?: SelfIterationRunStatus
     phase?: SelfIterationRunPhase
     currentStep?: string
     continuationBrief?: string
-  }) => Promise<SelfIterationRunRecord | null>
+  }) => Promise<Nullable<SelfIterationRunRecord>>
 }
 
 export function useSelfIterationLedger({
@@ -51,20 +51,20 @@ export function useSelfIterationLedger({
   runtimePhase,
   trace,
 }: SelfIterationLedgerInput): SelfIterationLedgerState {
-  const [snapshot, setSnapshot] = useState<SelfIterationSnapshot | null>(null)
+  const [snapshot, setSnapshot] = useState<Nullable<SelfIterationSnapshot>>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [isMutating, setIsMutating] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Nullable<string>>(null)
   const recordedTraceIdsRef = useRef<Set<string>>(new Set())
-  const statusSyncRef = useRef<string | null>(null)
+  const statusSyncRef = useRef<string>(null)
 
   const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
 
-  const activeRun = snapshot?.activeRun ?? null
+  const activeRun = (isPresent(snapshot?.activeRun) ? snapshot?.activeRun : null)
   const events = snapshot?.events ?? []
 
   const fetchLedgerSnapshot = useCallback(
-    async (runId?: string): Promise<SelfIterationSnapshot | null> => {
+    async (runId?: string): Promise<Nullable<SelfIterationSnapshot>> => {
       if (!workspaceRoot) {
         return null
       }
@@ -82,13 +82,13 @@ export function useSelfIterationLedger({
     [sessionId, workspaceRoot]
   )
 
-  const applyLedgerSnapshot = useMemoizedFn((next: SelfIterationSnapshot | null) => {
+  const applyLedgerSnapshot = useMemoizedFn((next: Nullable<SelfIterationSnapshot>) => {
     setSnapshot(next)
     recordedTraceIdsRef.current = next ? collectRecordedLedgerTraceIds(next.events) : new Set()
   })
 
   const loadSnapshot = useCallback(
-    async (runId?: string): Promise<SelfIterationSnapshot | null> => {
+    async (runId?: string): Promise<Nullable<SelfIterationSnapshot>> => {
       const next = await fetchLedgerSnapshot(runId)
       applyLedgerSnapshot(next)
       return next

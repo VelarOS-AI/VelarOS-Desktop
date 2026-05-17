@@ -46,9 +46,9 @@ export type WorkspaceTaskTargetKind = 'session' | 'project' | 'browser-site' | '
 
 export interface WorkspaceTaskTarget {
   kind: WorkspaceTaskTargetKind
-  rootPath?: string | null
-  browserUrl?: string | null
-  browserSessionId?: string | null
+  rootPath?: LooseOptional<string>
+  browserUrl?: LooseOptional<string>
+  browserSessionId?: LooseOptional<string>
 }
 
 export interface PlanTaskContract {
@@ -65,7 +65,7 @@ export interface PlanTaskDagContract extends PlanTaskContract {
     nodeId: string
     summary: string
   }>
-  latestSummary?: string | null
+  latestSummary?: LooseOptional<string>
 }
 
 export interface IntentEnvelope {
@@ -87,9 +87,9 @@ export interface PlanTaskNode {
   dependsOn: string[]
   allowedCapabilities: ToolCategoryId[]
   readScopes: string[]
-  writeScope: string | null
-  workspaceTarget?: WorkspaceTaskTarget | null
-  repairWorkspaceTarget?: WorkspaceTaskTarget | null
+  writeScope: Nullable<string>
+  workspaceTarget?: LooseOptional<WorkspaceTaskTarget>
+  repairWorkspaceTarget?: LooseOptional<WorkspaceTaskTarget>
   artifactSchema: string
   contract: PlanTaskContract
   retryPolicy: {
@@ -106,7 +106,7 @@ export interface PlanGraphPatch {
     to: string
   }>
   readScopes: string[]
-  writeScope: string | null
+  writeScope: Nullable<string>
   successCriteria: string[]
   approvalPoints: string[]
   budgetClass: TeamStrategy
@@ -128,7 +128,7 @@ export interface StructuredTaskResult {
   summary: string
   artifacts: TaskResultArtifact[]
   openIssues: string[]
-  nextRecommendation: string | null
+  nextRecommendation: Nullable<string>
   verificationStatus: WorkspaceVerificationStatus
 }
 
@@ -139,18 +139,18 @@ export interface TeamWorkerIsolationSummary {
   allowedToolCategories: ToolCategoryId[]
   allowedTools: string[]
   readScopes: string[]
-  writeScope: string | null
-  workspaceTarget?: WorkspaceTaskTarget | null
+  writeScope: Nullable<string>
+  workspaceTarget?: LooseOptional<WorkspaceTaskTarget>
   modifiedPaths: string[]
   hasWorkspaceEdits: boolean
   needsChangeInspection: boolean
   needsVerificationCommand: boolean
-  verificationStatus: WorkspaceVerificationStatus | null
-  verificationFailure: {
+  verificationStatus: Nullable<WorkspaceVerificationStatus>
+  verificationFailure: LooseOptional<{
     command: string
     status: Extract<WorkspaceVerificationStatus, 'failed' | 'timed-out'>
     issues: string[]
-  } | null
+  }>
 }
 
 export interface ApprovalRequest {
@@ -158,7 +158,7 @@ export interface ApprovalRequest {
   riskType: string
   preview: string
   targetScope: string
-  rollbackHint: string | null
+  rollbackHint: Nullable<string>
 }
 
 export interface TeamModelSelectionTrace {

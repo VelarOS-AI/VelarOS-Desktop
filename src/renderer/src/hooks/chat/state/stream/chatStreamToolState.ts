@@ -6,6 +6,7 @@ import type {
   StreamToolResultEffects,
   SystemToolInstallSuggestion,
   ToolCallBlock,
+  ToolCategoryId,
   WorkspaceAutoApprovalNotice,
   WorkspaceSwitchSuggestion,
 } from '@shared/types'
@@ -173,7 +174,7 @@ export function applyToolCallToSession(
     toolCallId: string
     toolName: string
     args: Record<string, unknown>
-    categoryId?: import('@shared/types/tool').ToolCategoryId | null
+    categoryId?: ToolCategoryId
   }
 ): ChatSession {
   const startedAt = Date.now()
@@ -194,7 +195,7 @@ export function applyToolCallToSession(
   const nextSession = clearConnectionRetryState(appendAssistantBlock(session, toolBlock))
 
   const activeTurn = session.runtime.activeTurn
-  const turnPayload = activeTurn === null ? {} : { turn: activeTurn }
+  const turnPayload = activeTurn == null ? {} : { turn: activeTurn }
 
   return {
     ...nextSession,
@@ -230,7 +231,7 @@ export function applyToolResultToSession(
 
   const shouldRefreshWorkspace = !payload.error && !!effects.workspaceRefresh
   const nextTurn = latestTraceMatch?.turn ?? session.runtime.activeTurn
-  const turnPayload = nextTurn === null || nextTurn === undefined ? {} : { turn: nextTurn }
+  const turnPayload = nextTurn == null || nextTurn === undefined ? {} : { turn: nextTurn }
   // 旧实现：`slice(-100)` 简单 FIFO，可能把 turn 早期的关键 pinned/high evidence
   // 提前丢掉，留下后期一堆 active 状态的低重要度 evidence。
   // 现改用 `appendAndCapEvidenceLedger`，超容量时按 importance/lifecycle 优先级
@@ -259,7 +260,7 @@ export function applyToolResultToSession(
               result: payload.result,
               serializedResult: serializeToolResultForModel(
                 payload.result,
-                extractSerializationHintsFromToolInput(block.args)
+                extractSerializationHintsFromToolInput(block.args) || undefined
               ),
               error: payload.error,
               isRunning: false,

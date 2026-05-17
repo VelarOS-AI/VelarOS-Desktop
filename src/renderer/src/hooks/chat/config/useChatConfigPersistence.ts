@@ -16,7 +16,7 @@ import type { ChatConfigPersistOptions, Translate } from './chatConfigState.shar
 
 interface UseChatConfigPersistenceOptions {
   t: Translate
-  onErrorChange: (error: AppError | null) => void
+  onErrorChange: (error: Nullable<AppError>) => void
 }
 
 interface UseChatConfigPersistenceReturn {
@@ -38,7 +38,7 @@ export function useChatConfigPersistence({
   })
   const { start, isActive, completeIfActive } = useMonotonicAsyncRequest()
   const lastPersistedConfigRef = useRef('')
-  const debouncedPersistConfigRef = useRef<ChatConfig | null>(null)
+  const debouncedPersistConfigRef = useRef<ChatConfig>(null)
   const onErrorChangeLatest = useLatest(onErrorChange)
 
   const rememberPersistedConfig = useCallback((config: ChatConfig): void => {

@@ -52,7 +52,7 @@ export interface WorkspaceAuthorizationDecision {
   rootPath: string
   switched: boolean
   alreadyAuthorized: boolean
-  rejectionMessage: string | null
+  rejectionMessage: Nullable<string>
   message: string
   deferred?: boolean
   workspaceSwitchSuggestion?: unknown
@@ -87,7 +87,7 @@ export interface SystemToolSystemApi {
   ) => Promise<SystemActiveProjectInference>
   getProjectContext: (
     options?: SystemProjectContextOptions
-  ) => Promise<SystemProjectContextSummary | null>
+  ) => Promise<Nullable<SystemProjectContextSummary>>
   readRecentLogs: (options?: SystemRecentLogQueryOptions) => Promise<SystemRecentLogEntry[]>
   associateProcessesWithProjects: (
     options?: SystemProcessProjectAssociationOptions
@@ -137,13 +137,13 @@ export interface SystemToolSelfIterationApi {
 
 export interface SystemToolContext {
   abortSignal: AbortSignal
-  developerContext?: AgentDeveloperContext | null
+  developerContext?: LooseOptional<AgentDeveloperContext>
   hasWorkspaceRoot?: () => boolean
   codingSession?: SystemToolCodingSessionApi
   workspace: SystemToolWorkspaceApi
   system: SystemToolSystemApi
   selfIteration?: SystemToolSelfIterationApi
-  execution: ToolExecutionApi | null
+  execution: Nullable<ToolExecutionApi>
 }
 
 export type ToolContext = SystemToolContext

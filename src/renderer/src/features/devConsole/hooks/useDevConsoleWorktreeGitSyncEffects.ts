@@ -11,13 +11,13 @@ const log = Log.tag('dev-console-worktree-git-sync')
 export interface UseDevConsoleWorktreeGitSyncEffectsInput {
   mergeDevConsole: MergeDevConsole
   sessionId: string
-  lockedWorkspaceRoot: string | null
+  lockedWorkspaceRoot: Nullable<string>
   promotionIntentMergeBaseEligible: boolean
-  latestPromotionIntentMessageId: string | undefined
+  latestPromotionIntentMessageId?: string
   targetBranchName: LooseOptional<string>
   targetRoot: LooseOptional<string>
-  targetWorkspaceRoot: string | null
-  targetWorkspaceMode: string | undefined
+  targetWorkspaceRoot: Nullable<string>
+  targetWorkspaceMode?: string
   worktreeGitRefreshKey: string
 }
 

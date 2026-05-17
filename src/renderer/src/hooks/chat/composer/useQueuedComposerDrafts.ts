@@ -9,8 +9,8 @@ export interface QueuedComposerDraft extends ChatInputQueuedDraft {
   orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
   selectedSkillIds: string[]
-  workbenchActionRunId: string | null
-  developerContext: AgentDeveloperContext | null
+  workbenchActionRunId: Nullable<string>
+  developerContext: Nullable<AgentDeveloperContext>
   createdAt: number
 }
 
@@ -20,8 +20,8 @@ interface EnqueueQueuedComposerDraftInput {
   orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
   selectedSkillIds: readonly string[]
-  workbenchActionRunId: string | null
-  developerContext: AgentDeveloperContext | null
+  workbenchActionRunId: Nullable<string>
+  developerContext: Nullable<AgentDeveloperContext>
 }
 
 interface UseQueuedComposerDraftsOptions {
@@ -40,8 +40,8 @@ export function useQueuedComposerDrafts({
   submitDraft,
 }: UseQueuedComposerDraftsOptions) {
   const [draftsBySession, setDraftsBySession] = useState<Record<string, QueuedComposerDraft[]>>({})
-  const [drainingDraftId, setDrainingDraftId] = useState<string | null>(null)
-  const [blockedDraftId, setBlockedDraftId] = useState<string | null>(null)
+  const [drainingDraftId, setDrainingDraftId] = useState<Nullable<string>>(null)
+  const [blockedDraftId, setBlockedDraftId] = useState<Nullable<string>>(null)
   const sessionIdRef = useLatest(sessionId)
   const submitDraftLatest = useLatest(submitDraft)
   const drafts = useMemo(() => draftsBySession[sessionId] ?? [], [draftsBySession, sessionId])
@@ -111,8 +111,8 @@ export function useQueuedComposerDrafts({
     setBlockedDraftId((blockedId) => (blockedId === id ? null : blockedId))
   }
 
-  function takeDraftToInput(id: string): QueuedComposerDraft | null {
-    const draft = drafts.find((item) => item.id === id) ?? null
+  function takeDraftToInput(id: string): Nullable<QueuedComposerDraft> {
+    const draft = (<T,>(value: T) => (isPresent(value) ? value : null))(drafts.find((item) => item.id === id))
     if (!draft) {
       return null
     }
@@ -153,7 +153,7 @@ export function useQueuedComposerDrafts({
   }
 
   useEffect(() => {
-    const nextDraft = drafts[0] ?? null
+    const nextDraft = (isPresent(drafts[0]) ? drafts[0] : null)
     const owningSessionId = sessionId
 
     if (!nextDraft || isRunBlocked || drainingDraftId || blockedDraftId === nextDraft.id) {

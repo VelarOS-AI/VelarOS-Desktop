@@ -411,7 +411,7 @@ function splitLongWordText(text: string, maxChars: number): string[] {
 }
 
 /** 识别 Markdown 标题、中文章节标题和常见论文段落标题。 */
-function parseWordContentHeading(trimmed: string): Extract<WordBlock, { kind: 'heading' }> | null {
+function parseWordContentHeading(trimmed: string): Nullable<Extract<WordBlock, { kind: 'heading' }>> {
   const markdown = trimmed.match(/^(#{1,3})\s+(.+)$/)
   if (markdown?.[2])
     return {
@@ -444,7 +444,7 @@ function parseWordContentHeading(trimmed: string): Extract<WordBlock, { kind: 'h
 }
 
 /** 识别 Markdown 项目符号，并根据缩进推导层级。 */
-function parseWordBulletLine(trimmed: string): { text: string; level?: number } | null {
+function parseWordBulletLine(trimmed: string): Nullable<{ text: string; level?: number }> {
   const match = trimmed.match(/^(\s*)([-*•])\s+(.+)$/)
   if (!match?.[3]) return null
   const indent = match[1]?.length ?? 0
@@ -455,7 +455,7 @@ function parseWordBulletLine(trimmed: string): { text: string; level?: number } 
 function parseMarkdownTableAt(
   lines: string[],
   index: number
-): { block: Extract<WordBlock, { kind: 'table' }>; nextIndex: number } | null {
+): Nullable<{ block: Extract<WordBlock, { kind: 'table' }>; nextIndex: number }> {
   const firstRow = parseMarkdownTableRow(lines[index] ?? '')
   const separatorLine = lines[index + 1]?.trim() ?? ''
   if (!firstRow || !isMarkdownTableSeparator(separatorLine)) return null
@@ -490,7 +490,7 @@ function parseMarkdownTableAt(
 }
 
 /** 解析单行 Markdown 表格。 */
-function parseMarkdownTableRow(line: string): string[] | null {
+function parseMarkdownTableRow(line: string): Nullable<string[]> {
   const trimmed = line.trim()
   if (!trimmed.includes('|')) return null
   let cells = trimmed.split('|')
@@ -546,9 +546,7 @@ function buildParagraphChildren(
 }
 
 /** 将工具层 align 字符串映射到 docx AlignmentType。 */
-function alignToDocx(
-  align?: string
-): (typeof AlignmentType)[keyof typeof AlignmentType] | undefined {
+function alignToDocx(align?: string) {
   if (!align) return undefined
   const map: Record<string, (typeof AlignmentType)[keyof typeof AlignmentType]> = {
     left: AlignmentType.LEFT,
@@ -1155,7 +1153,7 @@ function findWordBodyRange(documentXml: string): { openEnd: number; closeStart: 
 }
 
 /** 定位 w:sectPr 范围；追加内容时不能把它复制到中间。 */
-function findWordSectPrRange(bodyInnerXml: string): { start: number; end: number } | null {
+function findWordSectPrRange(bodyInnerXml: string): Nullable<{ start: number; end: number }> {
   const start = bodyInnerXml.lastIndexOf('<w:sectPr')
   if (start < 0) return null
   const openEnd = bodyInnerXml.indexOf('>', start)
@@ -1170,7 +1168,7 @@ function findWordSectPrRange(bodyInnerXml: string): { start: number; end: number
 /** 合并 fragment relationships，并重写 fragment children 中引用的 rId。 */
 function mergeWordDocumentRelationships(
   existingRelsXml: string,
-  fragmentRelsXml: string | null,
+  fragmentRelsXml: Nullable<string>,
   fragmentChildrenXml: string
 ): { relationshipsXml: string; fragmentChildrenXml: string } {
   if (!fragmentRelsXml) return { relationshipsXml: existingRelsXml, fragmentChildrenXml }

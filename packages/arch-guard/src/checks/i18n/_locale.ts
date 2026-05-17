@@ -29,7 +29,7 @@ function readLocaleMessageLeaves(filePath: string, namePattern: RegExp): Map<str
 function findExportedMessagesObject(
   sourceFile: ts.SourceFile,
   namePattern: RegExp
-): ts.ObjectLiteralExpression | null {
+): Nullable<ts.ObjectLiteralExpression> {
   for (const statement of sourceFile.statements) {
     if (!ts.isVariableStatement(statement)) continue
     const isExported = statement.modifiers?.some(

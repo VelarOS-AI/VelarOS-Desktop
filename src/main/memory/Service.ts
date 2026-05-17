@@ -650,7 +650,7 @@ class MemoryService {
     candidate: MemoryRecord,
     approvedSessionInput: MemoryUpsertInput,
     approvedAt: number
-  ): ApprovedCodingCandidateSnapshot | null {
+  ): Nullable<ApprovedCodingCandidateSnapshot> {
     const workspaceRoot = this.readStringMetadata(candidate, 'workspaceRoot')
     if (!workspaceRoot) {
       return null
@@ -700,7 +700,7 @@ class MemoryService {
 
   private buildApprovedProjectMemory(
     snapshot: ApprovedCodingCandidateSnapshot,
-    existingMemory: MemoryRecord | null
+    existingMemory: Nullable<MemoryRecord>
   ): MemoryUpsertInput {
     const recentSessions = this.mergeRecentEntries(existingMemory, snapshot.recentEntry)
     const focusPaths = this.mergeStringValues(
@@ -807,7 +807,7 @@ class MemoryService {
 
   private buildApprovedTaskMemory(
     snapshot: ApprovedCodingCandidateSnapshot,
-    existingMemory: MemoryRecord | null
+    existingMemory: Nullable<MemoryRecord>
   ): MemoryUpsertInput {
     const recentSessions = this.mergeRecentEntries(existingMemory, snapshot.recentEntry)
     const focusPaths = this.mergeStringValues(
@@ -917,7 +917,7 @@ class MemoryService {
     }
   }
 
-  private async getMemoryOrNull(id: string): Promise<MemoryRecord | null> {
+  private async getMemoryOrNull(id: string): Promise<Nullable<MemoryRecord>> {
     try {
       return await this.memoryDomainService.getMemory(id)
     } catch (error) {
@@ -934,7 +934,7 @@ class MemoryService {
     return typeof value === 'string' ? value.trim() : ''
   }
 
-  private readStringArrayMetadata(memory: MemoryRecord | null, key: string): string[] {
+  private readStringArrayMetadata(memory: Nullable<MemoryRecord>, key: string): string[] {
     const value = memory?.metadata?.[key]
     if (!Array.isArray(value)) {
       return []
@@ -964,7 +964,7 @@ class MemoryService {
     return sectionLines.join('\n').trim()
   }
 
-  private mergeRecentEntries(existingMemory: MemoryRecord | null, latestEntry: string): string[] {
+  private mergeRecentEntries(existingMemory: Nullable<MemoryRecord>, latestEntry: string): string[] {
     return this.mergeStringValues(
       this.readStringArrayMetadata(existingMemory, 'recentSessions'),
       [latestEntry],

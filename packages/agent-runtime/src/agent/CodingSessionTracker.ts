@@ -425,7 +425,7 @@ class CodingSessionTracker {
   // "没拦截就是 null"，dedupe 各分支的实际返回也只会是 string 或 null。把签名收窄之后，main 进程那侧
   // 把 CodingSessionTracker 直接 assign 给 ToolCodingSessionApi 就不会再因为 undefined 不能 narrow 到
   // null 而炸 TS2322。
-  public getRedundantToolCallMessage(toolName: string, args: Record<string, unknown>): string | null {
+  public getRedundantToolCallMessage(toolName: string, args: Record<string, unknown>): Nullable<string> {
     const redundantPromptFeatureMessage = this.toolCallDeduper.getRedundantPromptFeatureMessage(
       toolName,
       args
@@ -575,8 +575,8 @@ class CodingSessionTracker {
         this.verificationReminderIssuedForVersion === this.editVersion,
       // 内部存的是 LooseOptional<>（允许 undefined），但 snapshot 公共契约只暴露 `T | null`；
       // 这里用 `?? null` 把 undefined 收敛掉，下游消费就不用同时处理两种空值形态。
-      latestVerificationStatus: this.latestVerificationStatus ?? null,
-      activeVerificationFailure: this.activeVerificationFailure ?? null,
+      latestVerificationStatus: (isPresent(this.latestVerificationStatus) ? this.latestVerificationStatus : null),
+      activeVerificationFailure: (isPresent(this.activeVerificationFailure) ? this.activeVerificationFailure : null),
       consecutiveVerificationFailures: this.consecutiveVerificationFailures,
     }
   }
@@ -679,8 +679,8 @@ class CodingSessionTracker {
    */
   // 返回 `T | null`（而非 LooseOptional）与 ToolCodingSessionApi 契约对齐——既然 pending 的存值就是
   // `T | null`，对外暴露 undefined 没必要，反而会让消费方在 `??` / `===` 之间二选一时纠结。
-  public consumePendingAutoApprovalNotice(_category: ToolCategoryId): CapabilityAutoApprovalNotice | null {
-    const notice = this.pendingGlobalAutoApprovalNotice ?? null
+  public consumePendingAutoApprovalNotice(_category: ToolCategoryId): Nullable<CapabilityAutoApprovalNotice> {
+    const notice = (isPresent(this.pendingGlobalAutoApprovalNotice) ? this.pendingGlobalAutoApprovalNotice : null)
     if (notice) {
       this.pendingGlobalAutoApprovalNotice = null
     }
@@ -722,7 +722,7 @@ class CodingSessionTracker {
       verifiedAfterLatestEdit: !snapshot.needsVerificationCommand,
       // 候选 candidate 的契约只允许 `status | null`；内部 LooseOptional 里 undefined 与 null 等价，
       // 这里显式收敛成 null 让消费端不必再去判空两种形态。
-      verificationStatus: this.latestVerificationStatus ?? null,
+      verificationStatus: (isPresent(this.latestVerificationStatus) ? this.latestVerificationStatus : null),
       verificationNotes: [...this.verificationNotes],
     }
   }

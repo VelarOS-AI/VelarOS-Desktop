@@ -93,7 +93,7 @@ function detectLayer(
   filePath: string,
   rootDir: string,
   layers: Record<string, readonly string[]>
-): string | null {
+): Nullable<string> {
   const relative = toRelativePosix(rootDir, filePath)
   for (const [layerName, globs] of Object.entries(layers)) {
     if (matchesAnyGlob(relative, globs)) return layerName

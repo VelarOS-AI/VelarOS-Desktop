@@ -13,9 +13,9 @@ import { TeamPlanRepair } from './plan-repair'
 
 export interface TeamPlanBuildContext {
   /** 当前激活工作区根。 */
-  activeWorkspaceRoot?: string | null
+  activeWorkspaceRoot?: LooseOptional<string>
   /** 当前浏览器站点上下文。 */
-  browserSiteContext?: BrowserSiteContext | null
+  browserSiteContext?: LooseOptional<BrowserSiteContext>
   /** 当前会话已登记工作区列表。 */
   workspaceRoots?: WorkspaceRootEntry[]
 }

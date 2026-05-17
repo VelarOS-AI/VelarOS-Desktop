@@ -17,3 +17,9 @@ test('semantic prototype extensions stay non-enumerable', () => {
 
   assert.deepEqual(arrayKeys, ['0', '1', '2'])
 })
+
+test('isPresent is available at runtime', () => {
+  assert.equal(isPresent('value'), true)
+  assert.equal(isPresent(null), false)
+  assert.equal(isPresent(undefined), false)
+})

@@ -35,8 +35,8 @@ interface ProjectIdentity {
 interface ProjectScanProfile {
   fingerprint: string
   projectName: string
-  packageName: string | null
-  packageManager: string | null
+  packageName: Nullable<string>
+  packageManager: Nullable<string>
   scripts: string[]
   likelyCommands: string[]
   languages: string[]
@@ -55,7 +55,7 @@ interface ProjectMemoryIndexProgress {
   scannedFiles: number
   indexedFiles: number
   skippedFiles: number
-  error: string | null
+  error: Nullable<string>
 }
 
 /**
@@ -145,12 +145,12 @@ class ProjectMemoryLifecycle {
       autoMemoryEnabled,
       memoryId: memory ? memory.id : null,
       indexedAt: this.readNumber(initialIndex?.indexedAt),
-      startedAt: progress?.startedAt ?? failure?.startedAt ?? null,
+      startedAt: (<T,>(value: T) => (isPresent(value) ? value : null))(progress?.startedAt ?? failure?.startedAt),
       updatedAt: progress?.updatedAt ?? failure?.updatedAt ?? this.readNumber(initialIndex?.indexedAt),
       scannedFiles: progress?.scannedFiles ?? failure?.scannedFiles ?? 0,
       indexedFiles: progress?.indexedFiles ?? failure?.indexedFiles ?? 0,
       skippedFiles: progress?.skippedFiles ?? failure?.skippedFiles ?? 0,
-      error: progress ? null : failure?.error ?? null,
+      error: progress ? null : (isPresent(failure?.error) ? failure?.error : null),
       packageName: this.readString(initialIndex?.packageName),
       packageManager: this.readString(initialIndex?.packageManager),
       keyFileCount: this.readStringArray(initialIndex?.keyFiles).length,
@@ -251,7 +251,7 @@ class ProjectMemoryLifecycle {
     }
   }
 
-  private async findGitRoot(startPath: string): Promise<string | null> {
+  private async findGitRoot(startPath: string): Promise<Nullable<string>> {
     let current = startPath
     const startStats = await stat(current).catch(() => null)
     if (startStats?.isFile()) {
@@ -275,7 +275,7 @@ class ProjectMemoryLifecycle {
     identity: ProjectIdentity,
     result: WorkbenchIndexProjectResult
   ): ProjectScanProfile {
-    const packageFile = result.files.find((file) => file.path === 'package.json') ?? null
+    const packageFile = (<T,>(value: T) => (isPresent(value) ? value : null))(result.files.find((file) => file.path === 'package.json'))
     const packageJson = this.parsePackageJson(packageFile)
     const scripts = this.readPackageScripts(packageJson)
     const packageManager = this.detectPackageManager(result.files)
@@ -314,7 +314,7 @@ class ProjectMemoryLifecycle {
   private buildProjectMemoryInput(input: {
     identity: ProjectIdentity
     scanProfile: ProjectScanProfile
-    existingProjectMemory: MemoryRecord | null
+    existingProjectMemory: Nullable<MemoryRecord>
     projectMemoryId: string
   }): MemoryUpsertInput {
     const { identity, scanProfile, existingProjectMemory, projectMemoryId } = input
@@ -422,14 +422,14 @@ class ProjectMemoryLifecycle {
       .truncate(MaxProjectContentChars)
   }
 
-  private parsePackageJson(file: WorkbenchIndexedTextFile | null): Record<string, unknown> | null {
+  private parsePackageJson(file: Nullable<WorkbenchIndexedTextFile>): Nullable<Record<string, unknown>> {
     if (!file) {
       return null
     }
 
     try {
       const parsed = JSON.parse(file.content) as unknown
-      return typeof parsed === 'object' && parsed !== null
+      return typeof parsed === 'object' && parsed != null
         ? parsed as Record<string, unknown>
         : null
     } catch (error) {
@@ -438,7 +438,7 @@ class ProjectMemoryLifecycle {
     }
   }
 
-  private readPackageScripts(packageJson: Record<string, unknown> | null): string[] {
+  private readPackageScripts(packageJson: Nullable<Record<string, unknown>>): string[] {
     const scripts = packageJson?.scripts
     if (!scripts || typeof scripts !== 'object') {
       return []
@@ -450,7 +450,7 @@ class ProjectMemoryLifecycle {
       .slice(0, 16)
   }
 
-  private detectPackageManager(files: WorkbenchIndexedTextFile[]): string | null {
+  private detectPackageManager(files: WorkbenchIndexedTextFile[]): Nullable<string> {
     const paths = new Set(files.map((file) => file.path))
     if (paths.has('bun.lock') || paths.has('bun.lockb')) return 'bun'
     if (paths.has('pnpm-lock.yaml')) return 'pnpm'
@@ -459,7 +459,7 @@ class ProjectMemoryLifecycle {
     return paths.has('package.json') ? 'npm' : null
   }
 
-  private buildLikelyCommands(packageManager: string | null, scripts: string[]): string[] {
+  private buildLikelyCommands(packageManager: Nullable<string>, scripts: string[]): string[] {
     if (!packageManager || scripts.length === 0) {
       return []
     }
@@ -527,7 +527,7 @@ class ProjectMemoryLifecycle {
       .map(([extension, count]) => `${extension}:${count}`)
   }
 
-  private readInitialIndexFingerprint(memory: MemoryRecord | null): string | null {
+  private readInitialIndexFingerprint(memory: Nullable<MemoryRecord>): Nullable<string> {
     const projectInitialIndex = this.readInitialIndexMetadata(memory)
     if (!projectInitialIndex) {
       return null
@@ -537,14 +537,14 @@ class ProjectMemoryLifecycle {
     return typeof fingerprint === 'string' && fingerprint.trim() ? fingerprint : null
   }
 
-  private readInitialIndexMetadata(memory: MemoryRecord | null): Record<string, unknown> | null {
+  private readInitialIndexMetadata(memory: Nullable<MemoryRecord>): Nullable<Record<string, unknown>> {
     const projectInitialIndex = memory?.metadata?.projectInitialIndex
     return projectInitialIndex && typeof projectInitialIndex === 'object'
       ? projectInitialIndex as Record<string, unknown>
       : null
   }
 
-  private readStringArrayMetadata(memory: MemoryRecord | null, key: string): string[] {
+  private readStringArrayMetadata(memory: Nullable<MemoryRecord>, key: string): string[] {
     const value = memory?.metadata?.[key]
     if (!Array.isArray(value)) {
       return []
@@ -553,7 +553,7 @@ class ProjectMemoryLifecycle {
     return value.filter((item): item is string => typeof item === 'string' && !!item.trim())
   }
 
-  private readExistingMetadata(memory: MemoryRecord | null): JsonObject {
+  private readExistingMetadata(memory: Nullable<MemoryRecord>): JsonObject {
     return memory?.metadata && typeof memory.metadata === 'object'
       ? { ...memory.metadata }
       : {}
@@ -570,11 +570,11 @@ class ProjectMemoryLifecycle {
     return rank < 0 ? Number.MAX_SAFE_INTEGER : rank
   }
 
-  private readString(value: unknown): string | null {
+  private readString(value: unknown): Nullable<string> {
     return typeof value === 'string' && value.trim() ? value : null
   }
 
-  private readNumber(value: unknown): number | null {
+  private readNumber(value: unknown): Nullable<number> {
     return typeof value === 'number' && Number.isFinite(value) ? value : null
   }
 
@@ -584,7 +584,7 @@ class ProjectMemoryLifecycle {
       : []
   }
 
-  private async getMemoryByIdOrNull(id: string): Promise<MemoryRecord | null> {
+  private async getMemoryByIdOrNull(id: string): Promise<Nullable<MemoryRecord>> {
     try {
       return await this.memoryDomainService.getMemory(id)
     } catch (error) {

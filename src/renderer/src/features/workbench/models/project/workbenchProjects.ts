@@ -3,7 +3,7 @@ export interface WorkbenchProject {
   name: string
   rootPath: string
   createdAt: number
-  lastOpenedAt: number | null
+  lastOpenedAt: Nullable<number>
   pinned: boolean
 }
 
@@ -11,14 +11,14 @@ const STORAGE_KEY = 'velaros.workbench.projects.v1'
 const log = typeof Log === 'undefined' ? null : Log.tag('workbench-projects')
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
+  return typeof value === 'object' && value != null
 }
 
-function readString(value: unknown): string | null {
+function readString(value: unknown): Nullable<string> {
   return typeof value === 'string' && value.trim() ? value : null
 }
 
-function readNumber(value: unknown): number | null {
+function readNumber(value: unknown): Nullable<number> {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
@@ -59,7 +59,7 @@ export function readWorkbenchProjects(storage = window.localStorage): WorkbenchP
     }
 
     return parsed
-      .map((item): WorkbenchProject | null => {
+      .map((item): Nullable<WorkbenchProject> => {
         if (!isRecord(item)) {
           return null
         }

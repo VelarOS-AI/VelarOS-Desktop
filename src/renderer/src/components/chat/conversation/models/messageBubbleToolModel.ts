@@ -7,17 +7,17 @@ import { getToolDetailItems, normalizeInline } from '@utils/tool/toolCallSummary
 
 interface PlanStepPreview {
   title: string
-  objective: string | null
+  objective: Nullable<string>
   status: string
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
+function asRecord(value: unknown): Nullable<Record<string, unknown>> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null
 }
 
-function readString(record: Record<string, unknown> | null, key: string): string | null {
+function readString(record: Nullable<Record<string, unknown>>, key: string): Nullable<string> {
   if (!record || typeof record[key] !== 'string') {
     return null
   }
@@ -56,21 +56,20 @@ function getPlanSteps(block: ToolCallBlockType): PlanStepPreview[] {
   return resultSteps.length ? resultSteps : readPlanSteps(block.args.plan)
 }
 
-function getPlanExplanation(block: ToolCallBlockType): string | null {
+function getPlanExplanation(block: ToolCallBlockType): Nullable<string> {
   const resultRecord = asRecord(block.result)
   return readString(resultRecord, 'explanation') ?? readString(block.args, 'explanation')
 }
 
-function getCurrentPlanDetailStep(steps: PlanStepPreview[]): PlanStepPreview | null {
+function getCurrentPlanDetailStep(steps: PlanStepPreview[]): Nullable<PlanStepPreview> {
   return (
-    steps.find((step) => ['delegated', 'running', 'in_progress'].includes(step.status)) ??
+    (<T,>(value: T) => (isPresent(value) ? value : null))(steps.find((step) => ['delegated', 'running', 'in_progress'].includes(step.status)) ??
     steps.find((step) => step.status === 'pending') ??
-    steps[steps.length - 1] ??
-    null
+    steps[steps.length - 1])
   )
 }
 
-function isWorkspaceTargetDetail(detail: string | null): boolean {
+function isWorkspaceTargetDetail(detail: Nullable<string>): boolean {
   const normalized = detail ? normalizeInline(detail).toLowerCase() : ''
 
   if (!normalized) {
@@ -83,7 +82,7 @@ function isWorkspaceTargetDetail(detail: string | null): boolean {
   )
 }
 
-function getVisiblePlanObjective(step: PlanStepPreview): string | null {
+function getVisiblePlanObjective(step: PlanStepPreview): Nullable<string> {
   if (!step.objective || isWorkspaceTargetDetail(step.objective)) {
     return null
   }
@@ -91,7 +90,7 @@ function getVisiblePlanObjective(step: PlanStepPreview): string | null {
   return normalizeInline(step.objective) === normalizeInline(step.title) ? null : step.objective
 }
 
-function getPlanMergedDetail(block: ToolCallBlockType): string | null {
+function getPlanMergedDetail(block: ToolCallBlockType): Nullable<string> {
   const steps = getPlanSteps(block)
   const currentStep = getCurrentPlanDetailStep(steps)
   const explanation = getPlanExplanation(block)
@@ -136,7 +135,7 @@ export function getMergedToolDetails(
   return details
 }
 
-function readRawString(record: Record<string, unknown> | null, key: string): string | null {
+function readRawString(record: Nullable<Record<string, unknown>>, key: string): Nullable<string> {
   if (!record || typeof record[key] !== 'string') {
     return null
   }
@@ -145,13 +144,13 @@ function readRawString(record: Record<string, unknown> | null, key: string): str
   return value.trim().isBlank ? null : value
 }
 
-function getToolBlockCommand(block: ToolCallBlockType): string | null {
+function getToolBlockCommand(block: ToolCallBlockType): Nullable<string> {
   const resultRecord = asRecord(block.result)
   const argsRecord = asRecord(block.args)
   return readRawString(resultRecord, 'command') ?? readRawString(argsRecord, 'command')
 }
 
-export function getMergedCommandCopyValue(group: MergedToolCallGroup): string | null {
+export function getMergedCommandCopyValue(group: MergedToolCallGroup): Nullable<string> {
   if (!isCommandToolName(group.toolName)) {
     return null
   }

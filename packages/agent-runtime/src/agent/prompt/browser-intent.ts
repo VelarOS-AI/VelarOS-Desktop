@@ -10,7 +10,7 @@ interface BrowserIntentHint {
     | 'use-current-site'
     | 'ask-for-target'
     | 'request-browser-plugin'
-  targetUrl: string | null
+  targetUrl: Nullable<string>
   reason: string
 }
 
@@ -27,7 +27,7 @@ function trimUrlPunctuation(value: string): string {
   return value.replace(/[，。！？、；：,.!?;:]+$/u, '')
 }
 
-function normalizeUrl(value: string): string | null {
+function normalizeUrl(value: string): Nullable<string> {
   const candidate = trimUrlPunctuation(value.trim())
   if (!candidate) {
     return null
@@ -51,7 +51,7 @@ function normalizeUrl(value: string): string | null {
   }
 }
 
-function extractTargetUrl(text: string): string | null {
+function extractTargetUrl(text: string): Nullable<string> {
   const explicitUrl = text.match(EXPLICIT_URL_PATTERN)?.[0]
   if (explicitUrl) {
     return normalizeUrl(explicitUrl)
@@ -70,7 +70,7 @@ function extractTargetUrl(text: string): string | null {
   return normalizeUrl(domain)
 }
 
-function getOrigin(value: LooseOptional<string>): string | null {
+function getOrigin(value: LooseOptional<string>): Nullable<string> {
   if (!value) {
     return null
   }
@@ -113,7 +113,7 @@ function extractTextFromContent(content: ModelMessage['content']): string {
     .join('\n')
 }
 
-function extractLatestUserText(messages: ModelMessage[]): string | null {
+function extractLatestUserText(messages: ModelMessage[]): Nullable<string> {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index]
     if (message.role !== 'user') {
@@ -135,9 +135,9 @@ function detectBrowserIntent(
     browserModeActive: boolean
     browserToolsAvailable: boolean
     browserToolsRequestable?: boolean
-    currentBrowserUrl?: string | null
+    currentBrowserUrl?: LooseOptional<string>
   }
-): BrowserIntentHint | null {
+): Nullable<BrowserIntentHint> {
   if (!options.browserToolsAvailable && !options.browserToolsRequestable) {
     return null
   }
@@ -163,7 +163,7 @@ function detectBrowserIntent(
 
     if (
       options.browserModeActive &&
-      getOrigin(targetUrl) !== null &&
+      getOrigin(targetUrl) != null &&
       getOrigin(targetUrl) === getOrigin(options.currentBrowserUrl)
     ) {
       return {

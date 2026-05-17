@@ -62,8 +62,8 @@ class GitBranchService {
       })
     )
     const previousBranch = beforeStatus.branch
-    let autoCommit: WorkspaceGitCommitResult | null = null
-    let restoredAutoCommit: WorkspaceGitRestoreResult | null = null
+    let autoCommit: Nullable<WorkspaceGitCommitResult> = null
+    let restoredAutoCommit: Nullable<WorkspaceGitRestoreResult> = null
 
     if (!previousBranch) {
       throw new AppError('VALIDATION', '当前 Git 工作区没有可识别的本地分支。')
@@ -153,7 +153,7 @@ class GitBranchService {
     sessionId: string,
     rootPath: string,
     branch: string
-  ): Promise<WorkspaceGitRestoreResult | null> {
+  ): Promise<Nullable<WorkspaceGitRestoreResult>> {
     const snapshotKey = this.getGitAutoSwitchSnapshotKey(rootPath, branch)
     const snapshot = this.gitAutoSwitchSnapshots.get(snapshotKey)
     if (!snapshot) {

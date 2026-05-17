@@ -143,7 +143,7 @@ class TeamExecutionService {
             intent,
             taskSummary,
             execution,
-            rootTaskId: execution.currentTaskId ?? execution.tasks[0]?.id ?? null,
+            rootTaskId: (<T,>(value: T) => (isPresent(value) ? value : null))(execution.currentTaskId ?? execution.tasks[0]?.id),
             executionApi,
             config: workerConfig,
             teamStrategy,

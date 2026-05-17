@@ -47,7 +47,7 @@ interface PromptStateRoleResolution {
 
 interface PromptStateCodingSession {
   getSnapshot(): {
-    latestVerificationStatus: WorkspaceVerificationStatus | null
+    latestVerificationStatus: Nullable<WorkspaceVerificationStatus>
     modifiedPaths: string[]
     reminderIssuedForCurrentEdits: boolean
   }
@@ -64,7 +64,7 @@ interface PromptStateSystemApi {
 }
 
 interface PromptStateBrowserApi {
-  getContext(): BrowserSiteContext | null
+  getContext(): Nullable<BrowserSiteContext>
   listFiles(options: {
     path?: string
     recursive?: boolean
@@ -75,14 +75,14 @@ interface PromptStateBrowserApi {
 
 interface PromptStateExecutionApi {
   getCurrentPlan(): ExecutionTaskPlanStep[]
-  getCurrentExecutionAdvice(): { mode: string; title: string } | null
+  getCurrentExecutionAdvice(): Nullable<{ mode: string; title: string }>
 }
 
 interface PromptStateActiveContextApi {
   listActiveContextArtifacts(options?: {
     status?: 'active' | 'completed' | 'archived' | 'all'
     kinds?: Array<'plan' | 'decision' | 'requirement'>
-    workspaceRoot?: string | null
+    workspaceRoot?: LooseOptional<string>
   }): Promise<ActiveContextArtifact[]>
   assessActiveContextGovernance?(
     options?: ActiveContextGovernanceOptions
@@ -92,11 +92,11 @@ interface PromptStateActiveContextApi {
 interface PromptStateToolContext {
   locale: RuntimePromptSnapshot['locale']
   sessionId: string
-  developerContext?: AgentDeveloperContext | null
+  developerContext?: LooseOptional<AgentDeveloperContext>
   codingSession: PromptStateCodingSession
   system: PromptStateSystemApi
   browser: PromptStateBrowserApi
-  execution?: PromptStateExecutionApi | null
+  execution?: LooseOptional<PromptStateExecutionApi>
   activeContext?: PromptStateActiveContextApi
   isBrowserModeActive(): boolean
   getEnabledToolCategories(): string[]
@@ -106,11 +106,11 @@ interface PromptStateToolContext {
 interface PromptStateWorkspaceSignalsCoordinator {
   consumeHintsForAgentTurn(
     codingSession: unknown,
-    activeWorkspaceRoot: string | null,
+    activeWorkspaceRoot: Nullable<string>,
     sessionId: string
   ): {
-    workspaceFilesystemTouchHint: string | null
-    workspaceActiveEditorHint: string | null
+    workspaceFilesystemTouchHint: Nullable<string>
+    workspaceActiveEditorHint: Nullable<string>
   }
 }
 
@@ -129,7 +129,7 @@ interface BuildRuntimePromptStateArgs {
 interface RuntimeStateContextResult {
   facts: Record<string, unknown>
   segments: ReturnType<typeof createRuntimePromptSegments>
-  devEnvironmentContext: string | null
+  devEnvironmentContext: Nullable<string>
 }
 
 class PromptStateBuilder {
@@ -166,8 +166,8 @@ class PromptStateBuilder {
     }
     const workspaceFilesystemTouchHint = hints.workspaceFilesystemTouchHint
     const workspaceActiveEditorHint = hints.workspaceActiveEditorHint
-    const sessionRoot = roots.find((entry) => entry.source === 'session')?.path ?? null
-    const activeRootEntry = roots.find((entry) => entry.active) ?? null
+    const sessionRoot = (<T,>(value: T) => (isPresent(value) ? value : null))(roots.find((entry) => entry.source === 'session')?.path)
+    const activeRootEntry = (<T,>(value: T) => (isPresent(value) ? value : null))(roots.find((entry) => entry.active))
     const hasUserWorkspace = roots.some((entry) => entry.source === 'user')
     const visibleRoots = roots.slice(0, 4).map((entry) => `[${entry.source}] ${entry.path}`)
     const snapshot = toolContext.codingSession.getSnapshot()
@@ -175,7 +175,7 @@ class PromptStateBuilder {
     const modifiedCount = snapshot.modifiedPaths.length
     const currentExecutionPlan = toolContext.execution?.getCurrentPlan() ?? []
     const executionPlanPreview = this.formatExecutionPlanPreview(currentExecutionPlan)
-    const currentExecutionAdvice = toolContext.execution?.getCurrentExecutionAdvice() ?? null
+    const currentExecutionAdvice = (<T,>(value: T) => (isPresent(value) ? value : null))(toolContext.execution?.getCurrentExecutionAdvice())
     const canUpdatePlan = roleResolution.allowedTools.includes('update_plan')
     const promptFeatures = this.promptFeaturePolicy.normalize(selectedPromptFeatures ?? [])
     const enabledPromptFeatures = [
@@ -200,7 +200,7 @@ class PromptStateBuilder {
         roleResolution.allowedTools.includes('enter_browser_site') &&
         (roleResolution.allowedTools.includes('enable_tool_categories') ||
           roleResolution.allowedTools.includes('disable_tool_categories')),
-      currentBrowserUrl: browserContext?.url ?? null,
+      currentBrowserUrl: (isPresent(browserContext?.url) ? browserContext?.url : null),
     })
     const browserAssetSummary =
       browserModeActive && browserContext
@@ -239,7 +239,7 @@ class PromptStateBuilder {
       userRequestedPlan ? 'plan' : null,
       browserIntentHint ? 'browser' : null,
       detectedWidgetRequest ? 'widget' : null,
-    ].filter((feature): feature is ChatPromptFeatureId => feature !== null)
+    ].filter((feature): feature is ChatPromptFeatureId => feature != null)
     const hasInternalImplementationAccess =
       toolContext.developerContext === 'self-iteration-workbench'
     const projectAiRulesContext =
@@ -261,15 +261,15 @@ class PromptStateBuilder {
       locale: toolContext.locale,
       roleLabel: roleResolution.label,
       workflowType: roleResolution.workflowType,
-      developerContext: toolContext.developerContext ?? null,
+      developerContext: (isPresent(toolContext.developerContext) ? toolContext.developerContext : null),
       browserModeActive,
-      browserUrl: browserContext?.url ?? null,
-      browserWorkspaceRoot: browserContext?.workspaceRoot ?? null,
+      browserUrl: (isPresent(browserContext?.url) ? browserContext?.url : null),
+      browserWorkspaceRoot: (isPresent(browserContext?.workspaceRoot) ? browserContext?.workspaceRoot : null),
       browserIntentHint,
       browserAssetSummary,
       sessionRoot,
       activeWorkspaceRoot: overview.activeWorkspaceRoot,
-      activeWorkspaceRootSource: activeRootEntry?.source ?? null,
+      activeWorkspaceRootSource: (isPresent(activeRootEntry?.source) ? activeRootEntry?.source : null),
       visibleRoots,
       hiddenRootCount: Math.max(roots.length - visibleRoots.length, 0),
       toolCategories: toolContext.getEnabledToolCategories(),
@@ -313,7 +313,7 @@ class PromptStateBuilder {
       browserModeProjectActivityCount: browserModeActive
         ? this.countRecentNonBrowserWorkspaceActivity(
             messages,
-            browserContext?.workspaceRoot ?? null
+            (isPresent(browserContext?.workspaceRoot) ? browserContext?.workspaceRoot : null)
           )
         : null,
       workspaceFilesystemTouchHint,
@@ -329,7 +329,7 @@ class PromptStateBuilder {
         hasBrowserContext: !!browserContext,
         hasBrowserIntent: !!browserIntentHint,
         hasBrowserAssets: !!browserAssetSummary,
-        browserIntentTargetUrl: browserIntentHint?.targetUrl ?? null,
+        browserIntentTargetUrl: (isPresent(browserIntentHint?.targetUrl) ? browserIntentHint?.targetUrl : null),
         hasUserWorkspace,
         hasActiveWorkspace: !!overview.activeWorkspaceRoot,
         activeWorkspaceRootSource: runtimeSnapshot.activeWorkspaceRootSource,
@@ -352,7 +352,7 @@ class PromptStateBuilder {
         hasDevEnvironmentContext: !!devEnvironmentContext,
         hasProjectAiRules: !!projectAiRulesPrompt,
         internalImplementationAccess: hasInternalImplementationAccess,
-        developerContext: toolContext.developerContext ?? null,
+        developerContext: (isPresent(toolContext.developerContext) ? toolContext.developerContext : null),
         hasWorkbenchWorkspaceSignals: !!workspaceFilesystemTouchHint || !!workspaceActiveEditorHint,
       },
       segments: createRuntimePromptSegments(runtimeSnapshot),
@@ -385,7 +385,7 @@ class PromptStateBuilder {
     return description.replace(/\s+/g, ' ').trim()
   }
 
-  private formatExecutionPlanPreview(plan: ExecutionTaskPlanStep[]): string | null {
+  private formatExecutionPlanPreview(plan: ExecutionTaskPlanStep[]): Nullable<string> {
     if (!plan.length) {
       return null
     }
@@ -405,7 +405,7 @@ class PromptStateBuilder {
 
   private async listActiveContextArtifacts(
     toolContext: PromptStateToolContext,
-    workspaceRoot: string | null
+    workspaceRoot: Nullable<string>
   ): Promise<ActiveContextArtifact[]> {
     try {
       return (
@@ -422,13 +422,13 @@ class PromptStateBuilder {
 
   private async assessActiveContextGovernance(
     toolContext: PromptStateToolContext,
-    workspaceRoot: string | null
-  ): Promise<ActiveContextGovernanceReport | null> {
+    workspaceRoot: Nullable<string>
+  ): Promise<Nullable<ActiveContextGovernanceReport>> {
     try {
       return (
-        (await toolContext.activeContext?.assessActiveContextGovernance?.({
+        (<T,>(value: T) => (isPresent(value) ? value : null))((await toolContext.activeContext?.assessActiveContextGovernance?.({
           workspaceRoot,
-        })) ?? null
+        })))
       )
     } catch (error) {
       this.log.debug('提示词状态的活动上下文治理不可用', { error })
@@ -494,7 +494,7 @@ class PromptStateBuilder {
    */
   private countRecentNonBrowserWorkspaceActivity(
     messages: ModelMessage[],
-    browserWorkspaceRoot: string | null
+    browserWorkspaceRoot: Nullable<string>
   ): number {
     if (!browserWorkspaceRoot) {
       return 0
@@ -538,7 +538,7 @@ class PromptStateBuilder {
     return count
   }
 
-  private formatVerificationStatus(status: WorkspaceVerificationStatus | null): string {
+  private formatVerificationStatus(status: Nullable<WorkspaceVerificationStatus>): string {
     switch (status) {
       case 'passed':
         return '通过'

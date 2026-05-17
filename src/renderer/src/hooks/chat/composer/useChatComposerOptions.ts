@@ -29,7 +29,7 @@ interface UseChatComposerOptionsInput {
 interface UseChatComposerOptionsReturn {
   availableSkillOptions: ChatInputSkillOption[]
   enabledSkillIds: string[]
-  selector: ChatComposerSelectControl | undefined
+  selector?: ChatComposerSelectControl
 }
 
 export function useChatComposerOptions({

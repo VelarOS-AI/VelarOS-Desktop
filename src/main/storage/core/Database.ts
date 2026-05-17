@@ -17,7 +17,7 @@ type SQLiteDatabase = InstanceType<typeof BetterSqlite3>
  * 负责延迟创建 better-sqlite3 连接、配置连接参数、执行迁移，并向各个 store 提供同一个实例。
  */
 class DatabaseManager extends Singleton {
-  private instance: SQLiteDatabase | null = null
+  private instance: Nullable<SQLiteDatabase> = null
 
   constructor() {
     super()
@@ -56,7 +56,7 @@ class DatabaseManager extends Singleton {
   }
 
   /** 查看当前迁移状态；数据库未初始化时返回 null。 */
-  public getMigrationStatus(): MigrationStatus | null {
+  public getMigrationStatus(): Nullable<MigrationStatus> {
     if (!this.instance) return null
     const migrationManager = new MigrationManager(this.instance, StorageMigrations)
     return migrationManager.getStatus()

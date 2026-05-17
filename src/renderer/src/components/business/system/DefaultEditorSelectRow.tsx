@@ -10,7 +10,7 @@ import styles from '@/styles/components/business/system/DefaultEditorSelectRow.m
 export interface DefaultEditorSelectOption {
   value: SystemDefaultEditorId
   label: string
-  iconDataUrl?: string | null
+  iconDataUrl?: LooseOptional<string>
 }
 
 export interface DefaultEditorSelectRowProps {

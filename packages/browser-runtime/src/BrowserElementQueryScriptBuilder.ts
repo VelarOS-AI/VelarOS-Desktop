@@ -140,7 +140,7 @@ class BrowserElementQueryScriptBuilder {
         const attributes = {}
         for (const attr of payload.attributes) {
           const value = node.getAttribute(attr)
-          if (value !== null) attributes[attr] = value
+          if (value != null) attributes[attr] = value
         }
 
         return {

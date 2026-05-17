@@ -17,7 +17,7 @@ import { useChatPageComposerDraftQueueSubmission } from './useChatPageComposerDr
 interface UseChatPageComposerSurfaceReturn {
   control: ChatComposerControl
   queuedDrafts: QueuedComposerDraft[]
-  restoreMessageToInput: (message: ChatMessage | null) => Promise<void>
+  restoreMessageToInput: (message: Nullable<ChatMessage>) => Promise<void>
   submitAwaitingInput: (answer: string) => Promise<void>
 }
 

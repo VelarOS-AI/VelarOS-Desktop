@@ -17,28 +17,28 @@ export interface BatchEditEntry {
 export interface BatchEditFileRow {
   path: string
   displayPath: string
-  changeId: string | null
+  changeId: Nullable<string>
   edits: number
-  replacements: number | null
-  bytes: number | null
-  changed: boolean | null
+  replacements: Nullable<number>
+  bytes: Nullable<number>
+  changed: Nullable<boolean>
   entries: BatchEditEntry[]
 }
 
 export interface BatchEditModel {
   dryRun: boolean
   editCount: number
-  changedFiles: number | null
+  changedFiles: Nullable<number>
   files: BatchEditFileRow[]
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
+function asRecord(value: unknown): Nullable<Record<string, unknown>> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null
 }
 
-function readString(record: Record<string, unknown> | null, key: string): string | null {
+function readString(record: Nullable<Record<string, unknown>>, key: string): Nullable<string> {
   if (!record || typeof record[key] !== 'string') {
     return null
   }
@@ -47,18 +47,18 @@ function readString(record: Record<string, unknown> | null, key: string): string
   return value.isBlank ? null : value
 }
 
-function readNumber(record: Record<string, unknown> | null, key: string): number | null {
+function readNumber(record: Nullable<Record<string, unknown>>, key: string): Nullable<number> {
   return record && typeof record[key] === 'number' && Number.isFinite(record[key])
     ? record[key]
     : null
 }
 
-function readBoolean(record: Record<string, unknown> | null, key: string): boolean | null {
+function readBoolean(record: Nullable<Record<string, unknown>>, key: string): Nullable<boolean> {
   return record && typeof record[key] === 'boolean' ? record[key] : null
 }
 
 function readRecordsArray(
-  record: Record<string, unknown> | null,
+  record: Nullable<Record<string, unknown>>,
   key: string
 ): Array<Record<string, unknown>> {
   if (!record || !Array.isArray(record[key])) {
@@ -84,7 +84,7 @@ function pathsMatch(filePath: string, editPath: string): boolean {
   )
 }
 
-function readBatchEditEntries(args: Record<string, unknown> | null): BatchEditEntry[] {
+function readBatchEditEntries(args: Nullable<Record<string, unknown>>): BatchEditEntry[] {
   return readRecordsArray(args, 'edits').flatMap((edit) => {
     const kind = readString(edit, 'kind')
     const path = readString(edit, 'path')
@@ -98,9 +98,9 @@ function readBatchEditEntries(args: Record<string, unknown> | null): BatchEditEn
     return {
       kind,
       path,
-      ...(startLine !== null ? { startLine } : {}),
-      ...(endLine !== null ? { endLine } : {}),
-      ...(replaceAll !== null ? { replaceAll } : {}),
+      ...(startLine != null ? { startLine } : {}),
+      ...(endLine != null ? { endLine } : {}),
+      ...(replaceAll != null ? { replaceAll } : {}),
     }
   })
 }
@@ -195,7 +195,7 @@ export function buildSummaryParts(model: BatchEditModel, t: Translate): string[]
 
   if (model.dryRun) {
     parts.push(t('chat.fileChangeBatchDryRun'))
-  } else if (model.changedFiles !== null) {
+  } else if (model.changedFiles != null) {
     parts.push(
       t(
         model.changedFiles === 1
@@ -214,7 +214,7 @@ export function getErrorMessage(error: unknown, fallback: string): string {
     return error
   }
 
-  if (typeof error === 'object' && error !== null && 'message' in error) {
+  if (typeof error === 'object' && error != null && 'message' in error) {
     const message = Reflect.get(error, 'message')
     if (typeof message === 'string' && message.trim().length > 0) {
       return message
@@ -249,7 +249,7 @@ export function buildFileChangeSummaryEntries(
     diffSummaries: ReadonlyMap<string, FileDiffSummary>
     previews: ReadonlyMap<string, SystemFileChangePreviewResult>
     isLoadingPreviews: boolean
-    togglingEntryKey: string | null
+    togglingEntryKey: Nullable<string>
   }
 ): FileChangeSummaryListEntry[] {
   const { diffSummaries, previews, isLoadingPreviews, togglingEntryKey } = input

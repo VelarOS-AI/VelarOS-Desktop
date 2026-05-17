@@ -4,7 +4,7 @@ import { rendererIpc } from '@/ipc'
 
 export type CachedProviderValidation = {
   status: 'valid' | 'invalid'
-  message: string | null
+  message: Nullable<string>
   validatedAt: number
 }
 
@@ -22,7 +22,7 @@ export function normalizeBaseURL(baseURL: string): string {
 export async function validateProviderRuntimeConfig(
   runtimeConfig: AgentProviderRuntimeConfig,
   messages: ProviderRuntimeValidationMessages = {}
-): Promise<{ ok: boolean; message: string | null }> {
+): Promise<{ ok: boolean; message: Nullable<string> }> {
   if (getModelProviderManifest(runtimeConfig.provider).validationKind === 'custom-adapter-source') {
     const hasAdapterSource = !(runtimeConfig.adapter?.source ?? '').isBlank
     return {
@@ -88,14 +88,14 @@ function writeProviderValidationCache(cache: Record<string, CachedProviderValida
   window.localStorage.setItem(ProviderValidationCacheStorageKey, JSON.stringify(cache))
 }
 
-export function getCachedProviderValidation(signature: string): CachedProviderValidation | null {
-  return readProviderValidationCache()[signature] ?? null
+export function getCachedProviderValidation(signature: string): Nullable<CachedProviderValidation> {
+  return (<T,>(value: T) => (isPresent(value) ? value : null))(readProviderValidationCache()[signature])
 }
 
 export function rememberProviderValidation(
   signature: string,
   status: CachedProviderValidation['status'],
-  message: string | null
+  message: Nullable<string>
 ): void {
   const cache = readProviderValidationCache()
   cache[signature] = {

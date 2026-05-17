@@ -22,7 +22,7 @@ import { type ExecutionStore } from './Store'
 import { ExecutionTaskLedgerHelper } from './task-ledger'
 
 interface ExecutionWorkspaceRootProvider {
-  getActiveRootPath: (sessionId: string) => string | null
+  getActiveRootPath: (sessionId: string) => Nullable<string>
 }
 
 interface CreateExecutionArgs {
@@ -260,12 +260,12 @@ class ExecutionRecords {
       title: string
       instruction: string
       roleId: ExecutionTaskRecord['roleId']
-      workflowType?: WorkflowType | null
-      expectedOutput?: AgentRoleExpectedOutputKind | null
-      delegatedByRoleId?: AgentRoleId | null
-      delegation?: AgentDelegationContract | null
-      linkedPlanStepId?: string | null
-      parentTaskId?: string | null
+      workflowType?: LooseOptional<WorkflowType>
+      expectedOutput?: LooseOptional<AgentRoleExpectedOutputKind>
+      delegatedByRoleId?: LooseOptional<AgentRoleId>
+      delegation?: LooseOptional<AgentDelegationContract>
+      linkedPlanStepId?: LooseOptional<string>
+      parentTaskId?: LooseOptional<string>
     }
   ): ExecutionTaskRecord {
     const execution = this.getExecution(executionId)
@@ -282,12 +282,12 @@ class ExecutionRecords {
       roleId: input.roleId,
       workflowType: input.workflowType ?? resolvedWorkflow.workflowType,
       expectedOutput: input.expectedOutput ?? resolvedWorkflow.expectedOutput,
-      delegatedByRoleId: input.delegatedByRoleId ?? null,
-      delegation: input.delegation ?? null,
+      delegatedByRoleId: (isPresent(input.delegatedByRoleId) ? input.delegatedByRoleId : null),
+      delegation: (isPresent(input.delegation) ? input.delegation : null),
       suggestedNextRoles: resolvedWorkflow.suggestedNextRoles,
       executionPlan: resolvedWorkflow.executionPlan,
       recommendedAction: null,
-      linkedPlanStepId: input.linkedPlanStepId ?? null,
+      linkedPlanStepId: (isPresent(input.linkedPlanStepId) ? input.linkedPlanStepId : null),
       parentTaskId: input.parentTaskId ?? execution.currentTaskId,
       status: 'pending',
       createdAt: now,
@@ -381,7 +381,7 @@ class ExecutionRecords {
   }
 
   /** 完成任务，并同步父计划步骤或 own self step。 */
-  public completeTask(executionId: string, taskId: string, result?: string | null): void {
+  public completeTask(executionId: string, taskId: string, result?: LooseOptional<string>): void {
     this.taskLedgerHelper.updateTask(executionId, taskId, (task) => ({
       ...task,
       status: 'completed',
@@ -459,7 +459,7 @@ class ExecutionRecords {
   /** 直接设置任务状态，供少量低层工具/计划同步场景使用。 */
   public setTaskStatus(
     executionId: string,
-    taskId: string | null,
+    taskId: Nullable<string>,
     status: ExecutionTaskRecord['status']
   ): void {
     this.taskLedgerHelper.updateTask(executionId, taskId, (task) => ({
@@ -548,7 +548,7 @@ class ExecutionRecords {
     this.log.debug('execution plan updated', {
       executionId,
       taskId: task.id,
-      explanation: input.explanation ?? null,
+      explanation: (isPresent(input.explanation) ? input.explanation : null),
       stepCount: nextPlan.length,
     })
     this.store.emitDebug(executionId)
@@ -560,7 +560,7 @@ class ExecutionRecords {
   public findLatestBySourceSession(
     sourceSessionId: string,
     statuses: Array<ExecutionRecord['status']>
-  ): ExecutionRecord | null {
+  ): Nullable<ExecutionRecord> {
     return this.store.findLatestBySourceSession(sourceSessionId, statuses)
   }
 

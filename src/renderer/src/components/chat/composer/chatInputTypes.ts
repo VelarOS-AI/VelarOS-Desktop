@@ -92,9 +92,9 @@ export interface BrowserSpeechRecognition {
   interimResults: boolean
   lang: string
   maxAlternatives: number
-  onresult: ((event: BrowserSpeechRecognitionEvent) => void) | null
-  onerror: ((event: BrowserSpeechRecognitionErrorEvent) => void) | null
-  onend: (() => void) | null
+  onresult: Nullable<(event: BrowserSpeechRecognitionEvent) => void>
+  onerror: Nullable<(event: BrowserSpeechRecognitionErrorEvent) => void>
+  onend: Nullable<() => void>
   start: () => void
   stop: () => void
   abort: () => void

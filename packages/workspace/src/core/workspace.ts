@@ -16,7 +16,7 @@ import type { DiffResult,WorkspaceStatus } from "../types/common.js";
 import type { BuildEvidencePackInput, EvidencePack, TaskContext } from "../types/context.js";
 import type { ApplyEditInput, ApplyResult, EditIntent, PreparedPatch,PreparedTransaction, PrepareEditInput, RollbackInput, RollbackResult } from "../types/edit.js";
 import type { WorkspaceHook } from "../types/hook.js";
-import type { ObserveInput, ReadInput, ReadResult, SearchHit,SearchInput, SearchResult } from "../types/io.js";
+import type { FileListEntry,ObserveInput, ReadInput, ReadResult, SearchHit,SearchInput, SearchResult } from "../types/io.js";
 import type { WorkspacePlugin } from "../types/plugin.js";
 import type { CorePolicy } from "../types/policy.js";
 import type { WorkspaceProviders } from "../types/provider.js";
@@ -47,7 +47,7 @@ export interface WorkspaceKernel {
   readonly providers: WorkspaceProviders;
   observe(input?: ObserveInput): Promise<WorkspaceSnapshot>;
   /** List files and directories relative to the workspace root. */
-  listFiles(input?: ObserveInput): Promise<Array<import('../types/io.js').FileListEntry>>;
+  listFiles(input?: ObserveInput): Promise<FileListEntry[]>;
   read(input: ReadInput): Promise<ReadResult>;
   search(input: SearchInput): Promise<SearchResult>;
   listSymbols(path: string): Promise<any[]>;
@@ -165,7 +165,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     return result;
   }
 
-  public async listFiles(input: ObserveInput = {}): Promise<Array<import('../types/io.js').FileListEntry>> {
+  public async listFiles(input: ObserveInput = {}): Promise<FileListEntry[]> {
     await this.decide("search", undefined, input);
     return this.store.listFiles(input);
   }
@@ -676,7 +676,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
   private async tryRebasePatch(
     patchValue: PreparedPatch,
     currentSnapshot: FileSnapshot,
-  ): Promise<PreparedPatch | null> {
+  ): Promise<Nullable<PreparedPatch>> {
     const metadata = patchValue.metadata as {
       intentOperation?: EditIntent["operation"];
       intentConstraints?: EditIntent["constraints"];

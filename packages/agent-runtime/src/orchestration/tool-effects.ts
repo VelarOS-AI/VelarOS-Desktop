@@ -12,8 +12,8 @@ export interface ResolveToolEffectInput {
   tool: OrchestratorPolicyTool
   args: Record<string, unknown>
   ctx: OrchestratorPolicyToolContext
-  categoryId?: ToolCategoryId | null
-  snapshot?: OrchestratorRuntimeSnapshot | null
+  categoryId?: LooseOptional<ToolCategoryId>
+  snapshot?: LooseOptional<OrchestratorRuntimeSnapshot>
 }
 
 export interface PhaseToolDecision {
@@ -134,7 +134,7 @@ export function resolveToolEffect(input: ResolveToolEffectInput): ToolEffectDesc
 function resolveCapabilityEffect(
   capabilities: ToolCapabilitySchema | undefined,
   args: Record<string, unknown>
-): ToolEffectDescriptor | null {
+): Nullable<ToolEffectDescriptor> {
   if (!capabilities) {
     return null
   }
@@ -264,7 +264,7 @@ function describeCapabilityReason(capabilities: ToolCapabilitySchema): string {
 export function allowToolInPhase(input: {
   toolName: string
   effect: ToolEffectDescriptor
-  snapshot?: OrchestratorRuntimeSnapshot | null
+  snapshot?: LooseOptional<OrchestratorRuntimeSnapshot>
 }): PhaseToolDecision {
   const snapshot = input.snapshot
   if (!snapshot || snapshot.mode === 'off') {
@@ -319,7 +319,7 @@ export function allowToolInPhase(input: {
   }
 }
 
-export function isOrchestratorPolicyActive(snapshot?: OrchestratorRuntimeSnapshot | null): boolean {
+export function isOrchestratorPolicyActive(snapshot?: LooseOptional<OrchestratorRuntimeSnapshot>): boolean {
   return snapshot?.mode === 'on'
 }
 
@@ -421,7 +421,7 @@ function allowSynthesis(effect: ToolEffectDescriptor): PhaseToolDecision {
 function resolveWorkspaceEffect(
   toolName: string,
   args: Record<string, unknown>
-): ToolEffectDescriptor | null {
+): Nullable<ToolEffectDescriptor> {
   if (ORCHESTRATOR_DISABLED_TOOLS.has(toolName)) {
     return {
       effectKind: 'write',

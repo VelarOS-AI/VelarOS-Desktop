@@ -16,13 +16,13 @@ interface BuildTurnContextPayloadArgs {
   roleResolution: AgentRoleResolution
   roleRuntimeModel: StreamTurnContextPayload['roleRuntimeModel']
   systemPrompt: string
-  devEnvironmentContext: string | null
+  devEnvironmentContext: Nullable<string>
   stableCutoff: number
   promptSegments: PromptSegmentTrace[]
   skippedPromptSegments: SkippedPromptSegmentTrace[]
   history: ModelMessage[]
   toolContext: ToolContext
-  allowedTools: string[] | undefined
+  allowedTools?: string[]
 }
 
 class TurnPayload {
@@ -106,7 +106,7 @@ class TurnPayload {
     }
 
     return content.map((part) => {
-      if (typeof part !== 'object' || part === null) {
+      if (typeof part !== 'object' || part == null) {
         return part
       }
 

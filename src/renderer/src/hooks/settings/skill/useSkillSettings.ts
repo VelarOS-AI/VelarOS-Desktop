@@ -26,12 +26,12 @@ export function useSkillSettings(): UseSkillSettingsReturn {
   const [skillSearchQuery, setSkillSearchQuery] = useState('')
   const [mode, setMode] = useState<'existing' | 'creating'>('existing')
   const [editorOpen, setEditorOpen] = useState(false)
-  const [selectedId, setSelectedId] = useState<string | null>(skills.entries[0]?.id ?? null)
+  const [selectedId, setSelectedId] = useState<Nullable<string>>((isPresent(skills.entries[0]?.id) ? skills.entries[0]?.id : null))
   const [draft, setDraft] = useState<AgentSkillConfig>(() => createSkillDraft(skills.entries[0]))
-  const [feedback, setFeedback] = useState<{
+  const [feedback, setFeedback] = useState<LooseOptional<{
     tone: 'success' | 'error'
     message: string
-  } | null>(null)
+  }>>(null)
 
   const filteredEntries = useMemo(() => {
     const q = skillSearchQuery.trim().toLowerCase()
@@ -57,7 +57,7 @@ export function useSkillSettings(): UseSkillSettingsReturn {
   } = useSkillSettingsPagination(skillSearchQuery, filteredEntries.length)
 
   const selectedSkill = useMemo(
-    () => skills.entries.find((skill) => skill.id === selectedId) ?? null,
+    () => (<T,>(value: T) => (isPresent(value) ? value : null))(skills.entries.find((skill) => skill.id === selectedId)),
     [selectedId, skills.entries]
   )
 
@@ -72,7 +72,7 @@ export function useSkillSettings(): UseSkillSettingsReturn {
     }
 
     const firstSkill = skills.entries[0]
-    setSelectedId(firstSkill?.id ?? null)
+    setSelectedId((isPresent(firstSkill?.id) ? firstSkill?.id : null))
     setDraft(createSkillDraft(firstSkill))
   }, [mode, selectedSkill, skills.entries])
 
@@ -88,7 +88,7 @@ export function useSkillSettings(): UseSkillSettingsReturn {
       if (!open && mode === 'creating') {
         setMode('existing')
         const firstSkill = skills.entries[0]
-        setSelectedId(firstSkill?.id ?? null)
+        setSelectedId((isPresent(firstSkill?.id) ? firstSkill?.id : null))
         setDraft(createSkillDraft(firstSkill))
         setFeedback(null)
       }
@@ -121,7 +121,7 @@ export function useSkillSettings(): UseSkillSettingsReturn {
     updateDraft({ roleIds: nextRoleIds })
   }
 
-  const validateDraft = (): string | null => {
+  const validateDraft = (): Nullable<string> => {
     if (mode === 'creating') {
       if (!draft.markdown.trim()) {
         return t('settings.skillCreateFileRequired')
@@ -192,7 +192,7 @@ export function useSkillSettings(): UseSkillSettingsReturn {
     if (mode === 'creating') {
       setMode('existing')
       const firstSkill = skillsLatest.current.entries[0]
-      setSelectedId(firstSkill?.id ?? null)
+      setSelectedId((isPresent(firstSkill?.id) ? firstSkill?.id : null))
       setDraft(createSkillDraft(firstSkill))
       setEditorOpen(false)
       return
@@ -214,7 +214,7 @@ export function useSkillSettings(): UseSkillSettingsReturn {
     }
 
     const firstSkill = nextEntries[0]
-    setSelectedId(firstSkill?.id ?? null)
+    setSelectedId((isPresent(firstSkill?.id) ? firstSkill?.id : null))
     setDraft(createSkillDraft(firstSkill))
     setFeedback({ tone: 'success', message: tLatest.current('settings.skillDeleted') })
     setEditorOpen(false)

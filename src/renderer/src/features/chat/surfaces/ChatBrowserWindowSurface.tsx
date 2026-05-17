@@ -117,7 +117,7 @@ function ChatBrowserMainPane({
     <BrowserWorkspaceStage
       viewportRef={stage.viewportRef}
       webviewRef={stage.webviewRef}
-      currentUrl={stage.addressUrl ?? browserSurface.browserContext?.url ?? null}
+      currentUrl={(<T,>(value: T) => (isPresent(value) ? value : null))(stage.addressUrl ?? browserSurface.browserContext?.url)}
       currentUrlLabel={stage.addressLabel}
       isNavigating={stage.isNavigating}
       isPagePending={stage.isPagePending}
@@ -137,7 +137,7 @@ function ChatBrowserHeaderPortal({
   browserSurface,
   chromeState,
   isWorkspaceMutating,
-}: ChatBrowserHeaderPortalProps): ReturnType<typeof createPortal> | null {
+}: ChatBrowserHeaderPortalProps): Nullable<ReturnType<typeof createPortal>> {
   const isBrowserLayoutActive = browserSurface.isBrowserLayoutActive
 
   if (!isBrowserLayoutActive || !chromeState.browserTopBarControlsHost) {

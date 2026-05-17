@@ -15,7 +15,7 @@ const BrowserMultiPartPublicSuffixes = new Set([
 ])
 
 /** 规范化缺失或不支持的浏览器地址；渲染层用 undefined 表示缺失。 */
-export function normalizeBrowserDisplayUrl(url?: string | null): string | undefined {
+export function normalizeBrowserDisplayUrl(url?: LooseOptional<string>): LooseOptional<string> {
   const value = url?.trim()
   if (!value || BrowserInvalidUrlLiterals.has(value.toLowerCase())) {
     return undefined
@@ -29,11 +29,14 @@ export function normalizeBrowserDisplayUrl(url?: string | null): string | undefi
   return value
 }
 
-export function resolveBrowserAddressUrl(pageUrl?: string | null, browserUrl?: string | null): string | undefined {
+export function resolveBrowserAddressUrl(
+  pageUrl?: LooseOptional<string>,
+  browserUrl?: LooseOptional<string>
+): LooseOptional<string> {
   return normalizeBrowserDisplayUrl(pageUrl) ?? normalizeBrowserDisplayUrl(browserUrl)
 }
 
-export function resolveBrowserNavigationInput(input?: string | null): string | undefined {
+export function resolveBrowserNavigationInput(input?: LooseOptional<string>): LooseOptional<string> {
   const value = normalizeBrowserDisplayUrl(input)
   if (!value) {
     return undefined
@@ -55,7 +58,7 @@ export function resolveBrowserNavigationInput(input?: string | null): string | u
   }
 }
 
-export function getBrowserSiteKey(url?: string | null): string | undefined {
+export function getBrowserSiteKey(url?: LooseOptional<string>): LooseOptional<string> {
   const displayUrl = normalizeBrowserDisplayUrl(url)
   if (!displayUrl) {
     return undefined
@@ -122,7 +125,7 @@ function getBrowserSiteHost(hostname: string): string | undefined {
   return labels.slice(-2).join('.')
 }
 
-export function areBrowserSiteUrlsEquivalent(leftUrl?: string | null, rightUrl?: string | null): boolean {
+export function areBrowserSiteUrlsEquivalent(leftUrl?: LooseOptional<string>, rightUrl?: LooseOptional<string>): boolean {
   const leftKey = getBrowserSiteKey(leftUrl)
   const rightKey = getBrowserSiteKey(rightUrl)
   return !!leftKey && leftKey === rightKey

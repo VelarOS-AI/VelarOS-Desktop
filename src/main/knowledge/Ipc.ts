@@ -30,9 +30,9 @@ class KnowledgeIpc extends IpcEndpoint {
     )
     this.handleResult(
       IpcChannel.Knowledge_Reindex,
-      (_event, options?: KnowledgeReindexOptions): Promise<KnowledgeReindexResult> =>
+      (_event, options?: LooseOptional<KnowledgeReindexOptions>): Promise<KnowledgeReindexResult> =>
         // options 可为空；服务层会选择 pending/failed/outdated 的默认候选。
-        this.knowledgeService.reindexKnowledge(options)
+        this.knowledgeService.reindexKnowledge(options || undefined)
     )
     this.handleResult(
       IpcChannel.Knowledge_SyncWorkspace,

@@ -5,13 +5,13 @@ import type { SystemWorkspaceGitSummary } from '@shared/types'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 
-import { ensureSessionWorkspaceHydrated } from './sessionWorkspacePersistence'
+import { ensureSessionWorkspaceHydratedWithIpc } from './sessionWorkspace/hydrationIpc'
 import { useSessionWorkspaceChangedRefresh } from './useSessionWorkspaceChangedRefresh'
 
 interface UseWorkspaceGitSummaryResult {
-  summary: SystemWorkspaceGitSummary | null
+  summary: Nullable<SystemWorkspaceGitSummary>
   isLoading: boolean
-  error: string | null
+  error: Nullable<string>
   refresh: () => Promise<void>
 }
 
@@ -26,9 +26,9 @@ export function useWorkspaceGitSummary(
   const refreshKey = options?.refreshKey
   const { abandonInFlightRequests, completeIfActive, inFlightRef, isActive, start } =
     useMonotonicAsyncRequest()
-  const [summary, setSummary] = useState<SystemWorkspaceGitSummary | null>(null)
+  const [summary, setSummary] = useState<Nullable<SystemWorkspaceGitSummary>>(null)
   const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Nullable<string>>(null)
 
   const refresh = useCallback(async (): Promise<void> => {
     if (!enabled) {
@@ -43,7 +43,7 @@ export function useWorkspaceGitSummary(
     setIsLoading(true)
 
     try {
-      await ensureSessionWorkspaceHydrated(sessionId)
+      await ensureSessionWorkspaceHydratedWithIpc(sessionId)
       const nextSummary = Result.unwrap(await rendererIpc.workspace.getWorkspaceGitSummary(sessionId))
       if (!isActive(generation)) {
         return

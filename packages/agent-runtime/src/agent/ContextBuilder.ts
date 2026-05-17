@@ -14,7 +14,7 @@ export interface ContextSegment {
   /** stable: 很少变动，适合 prompt cache；dynamic: 每次可能不同 */
   stability: 'stable' | 'dynamic'
   /** 返回 null 则不包含此段 */
-  build: () => string | null
+  build: () => Nullable<string>
 }
 
 export interface BuiltContext {
@@ -60,7 +60,7 @@ class ContextBuilderParts {
     }
   }
 
-  public buildPromptAppend(config?: Pick<ChatConfig, 'systemPromptAppend'>): string | null {
+  public buildPromptAppend(config?: Pick<ChatConfig, 'systemPromptAppend'>): Nullable<string> {
     return config?.systemPromptAppend?.trim() || null
   }
 }

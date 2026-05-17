@@ -4,13 +4,13 @@ import styles from '@/styles/components/business/model/ModelSettingsStatusBlock.
 
 export interface ModelSettingsSaveState {
   status: 'idle' | 'saving' | 'saved' | 'error'
-  message?: string | null
+  message?: LooseOptional<string>
 }
 
 export interface ModelSettingsStatusBlockProps {
   compatibilityNote?: string
   saveState: ModelSettingsSaveState
-  errorMessage?: string | null
+  errorMessage?: LooseOptional<string>
 }
 
 function ModelSettingsStatusBlockImpl({

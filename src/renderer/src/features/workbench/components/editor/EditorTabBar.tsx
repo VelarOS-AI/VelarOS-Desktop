@@ -34,16 +34,16 @@ interface WorkbenchEditorTabContextMenuState {
 
 interface EditorTabBarProps {
   openTabs: WorkbenchOpenEditorTab[]
-  selectedFilePath: string | null
-  selectedFile: WorkbenchReadFileResult | null
+  selectedFilePath: Nullable<string>
+  selectedFile: Nullable<WorkbenchReadFileResult>
   hasUnsavedChanges: boolean
   canEditSelectedFile: boolean
   isSavingFile: boolean
   dirtyTabCount: number
   gitDecorations: WorkbenchGitDecorationMap
-  diffTabItem?: WorkbenchGitChangeItem | null
-  lightTabItem?: WorkbenchLightEditorTab | null
-  tabContextMenu: WorkbenchEditorTabContextMenuState | null
+  diffTabItem?: LooseOptional<WorkbenchGitChangeItem>
+  lightTabItem?: LooseOptional<WorkbenchLightEditorTab>
+  tabContextMenu: Nullable<WorkbenchEditorTabContextMenuState>
   onOpenTabContextMenu: (path: string, event: MouseEvent) => void
   onRunTabContextAction: (action: () => void) => void
   onSelectOpenFile: (path: string) => void
@@ -83,13 +83,13 @@ export function EditorTabBar({
   onSelectLightTab,
   onCloseLightTab,
   onSaveAllOpenFiles,
-}: EditorTabBarProps): ReactElement | null {
+}: EditorTabBarProps): Nullable<ReactElement> {
   const { t } = useI18n()
-  const [openMenu, setOpenMenu] = useState<'tabs' | 'actions' | null>(null)
-  const tabListButtonRef = useRef<HTMLButtonElement | null>(null)
-  const actionsButtonRef = useRef<HTMLButtonElement | null>(null)
-  const tabListMenuRef = useRef<HTMLDivElement | null>(null)
-  const actionsMenuRef = useRef<HTMLDivElement | null>(null)
+  const [openMenu, setOpenMenu] = useState<Nullable<'tabs' | 'actions'>>(null)
+  const tabListButtonRef = useRef<HTMLButtonElement>(null)
+  const actionsButtonRef = useRef<HTMLButtonElement>(null)
+  const tabListMenuRef = useRef<HTMLDivElement>(null)
+  const actionsMenuRef = useRef<HTMLDivElement>(null)
 
   function getMenuStyle(kind: 'tabs' | 'actions'): { left: number; top: number } {
     const anchor = kind === 'tabs' ? tabListButtonRef.current : actionsButtonRef.current
@@ -110,13 +110,13 @@ export function EditorTabBar({
     action()
   }
 
-  const menuOpenKind = openMenu !== null
+  const menuOpenKind = openMenu != null
 
   useDismissOnWindowInteract({
     enabled: menuOpenKind,
     onDismiss: () => setOpenMenu(null),
     ignoreMouseDown: (event: globalThis.MouseEvent): boolean => {
-      const target = event.target as Node | null
+      const target = event.target as Nullable<Node>
       return !!(
         target &&
         (tabListButtonRef.current?.contains(target) ||

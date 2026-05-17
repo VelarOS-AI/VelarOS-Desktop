@@ -22,7 +22,7 @@ interface RuntimeProcessEnvInput {
   remoteDebuggingPort: number
   parentPid: number
   sharedConfigDir: string
-  workspace: RuntimeTargetWorkspace | null
+  workspace: Nullable<RuntimeTargetWorkspace>
 }
 
 /** 运行目标进程存储配置。 */
@@ -40,9 +40,9 @@ interface RuntimeProcessStoreOptions {
  */
 class RuntimeProcessStore {
   /** 当前子进程句柄。 */
-  private child: ChildProcessByStdio<null, Readable, Readable> | null = null
+  private child: Nullable<ChildProcessByStdio<null, Readable, Readable>> = null
   /** 当前日志文件写入流。 */
-  private logStream: WriteStream | null = null
+  private logStream: Nullable<WriteStream> = null
   /** 最近一次记录的进程状态。 */
   private state: RuntimeTargetProcessState = this.createIdleState()
 
@@ -68,7 +68,7 @@ class RuntimeProcessStore {
   public async start(
     command: string,
     cwd: string,
-    workspace: RuntimeTargetWorkspace | null = null
+    workspace: Nullable<RuntimeTargetWorkspace> = null
   ): Promise<RuntimeTargetProcessState> {
     if (
       this.child &&
@@ -156,7 +156,7 @@ class RuntimeProcessStore {
     this.state = {
       ...this.state,
       status: 'running',
-      pid: this.child.pid ?? null,
+      pid: (isPresent(this.child.pid) ? this.child.pid : null),
       updatedAt: Date.now(),
     }
 
@@ -314,7 +314,7 @@ class RuntimeProcessStore {
       return 'stopping'
     }
 
-    return this.child.exitCode === null && this.child.signalCode === null
+    return this.child.exitCode == null && this.child.signalCode == null
       ? 'running'
       : this.state.status
   }

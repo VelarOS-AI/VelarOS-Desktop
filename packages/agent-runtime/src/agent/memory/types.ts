@@ -11,7 +11,7 @@ interface CodingSessionMemoryCandidate {
   changedPaths: string[]
   inspectedAfterLatestEdit: boolean
   verifiedAfterLatestEdit: boolean
-  verificationStatus: WorkspaceVerificationStatus | null
+  verificationStatus: Nullable<WorkspaceVerificationStatus>
   verificationNotes: string[]
 }
 
@@ -23,15 +23,15 @@ interface BuildCodingMemoryBundleOptions {
   taskPathHints?: string[]
   structuralPaths?: string[]
   symbolHints?: string[]
-  verificationPlan?: WorkspaceVerificationPlan | null
-  existingProjectMemory?: MemoryRecord | null
-  existingTaskMemory?: MemoryRecord | null
+  verificationPlan?: LooseOptional<WorkspaceVerificationPlan>
+  existingProjectMemory?: LooseOptional<MemoryRecord>
+  existingTaskMemory?: LooseOptional<MemoryRecord>
 }
 
 interface CodingMemoryBundle {
   sessionMemory: MemoryUpsertInput
   projectMemory: MemoryUpsertInput
-  taskMemory: MemoryUpsertInput | null
+  taskMemory: Nullable<MemoryUpsertInput>
 }
 
 type CodingMemoryCandidateReviewReason =
@@ -43,14 +43,14 @@ type CodingMemoryCandidateReviewReason =
 interface CodingContextOptions {
   initialMessages: ModelMessage[]
   workspaceRoot: string
-  projectMemory?: MemoryRecord | null
-  taskMemory?: MemoryRecord | null
+  projectMemory?: LooseOptional<MemoryRecord>
+  taskMemory?: LooseOptional<MemoryRecord>
   recentSessions?: MemoryRecord[]
   currentPaths?: string[]
   taskPathHints?: string[]
   structuralPaths?: string[]
   symbolHints?: string[]
-  verificationPlan?: WorkspaceVerificationPlan | null
+  verificationPlan?: LooseOptional<WorkspaceVerificationPlan>
 }
 
 type BuildCodingRecallContextOptions = CodingContextOptions
@@ -68,7 +68,7 @@ interface CodingStrategySnapshot {
   structuralPaths: string[]
   validationCommands: string[]
   suggestedToolFlow: string[]
-  verificationNote: string | null
+  verificationNote: Nullable<string>
 }
 
 export type {

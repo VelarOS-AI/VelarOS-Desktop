@@ -16,7 +16,7 @@ export interface ChatTraceMeta {
 }
 
 export interface TraceTurnActivitySummary {
-  turn: number | null
+  turn: Nullable<number>
   timestamp: number
   title: string
   detail?: string
@@ -130,7 +130,7 @@ export function getTraceEventMeta(event: ChatTraceEvent, locale: AppLocale): Cha
   }
 }
 
-export function getLatestAssistantOutput(messages: ChatMessage[]): string | null {
+export function getLatestAssistantOutput(messages: ChatMessage[]): Nullable<string> {
   const assistantMessages = messages.filter((message) => message.role === 'assistant')
   const latestMessage = assistantMessages.last
 
@@ -166,15 +166,15 @@ export function formatDebugValue(value: unknown): string {
   }
 }
 
-function formatTurnLabel(turn: number | null, locale: AppLocale): string {
-  if (turn === null) {
+function formatTurnLabel(turn: Nullable<number>, locale: AppLocale): string {
+  if (turn == null) {
     return translateMessage(locale, 'trace.currentTurn')
   }
 
   return translateMessage(locale, 'trace.turnLabel', { turn })
 }
 
-function findLatestTraceTurn(trace: ChatTraceEvent[]): number | null {
+function findLatestTraceTurn(trace: ChatTraceEvent[]): Nullable<number> {
   for (const event of [...trace].reverse()) {
     if (typeof event.turn === 'number') {
       return event.turn
@@ -194,7 +194,7 @@ function getLatestRunTrace(trace: ChatTraceEvent[]): ChatTraceEvent[] {
   return trace
 }
 
-function buildToolBlocksForTurn(trace: ChatTraceEvent[], turn: number | null): ToolCallBlock[] {
+function buildToolBlocksForTurn(trace: ChatTraceEvent[], turn: Nullable<number>): ToolCallBlock[] {
   const records = new Map<string, { timestamp: number; block: ToolCallBlock }>()
 
   trace.forEach((event) => {
@@ -202,7 +202,7 @@ function buildToolBlocksForTurn(trace: ChatTraceEvent[], turn: number | null): T
       return
     }
 
-    if ((event.turn ?? null) !== turn) {
+    if (((isPresent(event.turn) ? event.turn : null)) !== turn) {
       return
     }
 
@@ -237,20 +237,20 @@ function buildToolBlocksForTurn(trace: ChatTraceEvent[], turn: number | null): T
  * Passing `undefined` keeps legacy visibility (omit only when callers pass `null` explicitly).
  */
 function isStaleReconnectTrace(
-  attempt: number | null | undefined,
+  attempt: LooseOptional<number>,
   eventKind: ChatTraceEvent['kind']
 ): boolean {
-  return eventKind === 'reconnecting' && attempt === null
+  return eventKind === 'reconnecting' && attempt == null
 }
 
 function findLatestTurnTraceEvent(
   trace: ChatTraceEvent[],
-  turn: number | null,
-  connectionRetryAttempt: number | null | undefined
+  turn: Nullable<number>,
+  connectionRetryAttempt: LooseOptional<number>
 ): ChatTraceEvent | undefined {
   for (let index = trace.length - 1; index >= 0; index -= 1) {
     const event = trace[index]
-    if (turn !== null && (event.turn ?? turn) !== turn) {
+    if (turn != null && (event.turn ?? turn) !== turn) {
       continue
     }
     if (isStaleReconnectTrace(connectionRetryAttempt, event.kind)) {
@@ -263,7 +263,7 @@ function findLatestTurnTraceEvent(
 
 function liveTraceKindsPredicate(
   event: ChatTraceEvent,
-  connectionRetryAttempt: number | null | undefined
+  connectionRetryAttempt: LooseOptional<number>
 ): boolean {
   if (isStaleReconnectTrace(connectionRetryAttempt, event.kind)) {
     return false
@@ -284,11 +284,11 @@ function liveTraceKindsPredicate(
 
 function getTraceTurnStatus(
   trace: ChatTraceEvent[],
-  turn: number | null,
+  turn: Nullable<number>,
   blocks: ToolCallBlock[],
   locale: AppLocale,
   pathFormatter?: PathDisplayFormatter,
-  connectionRetryAttempt?: number | null
+  connectionRetryAttempt?: LooseOptional<number>
 ): { text: string; tone: ChatTraceTone } {
   const latest = findLatestTurnTraceEvent(trace, turn, connectionRetryAttempt)
   const latestRunningTool = [...blocks].reverse().find((block) => block.isRunning)
@@ -379,7 +379,7 @@ export function getLatestTraceTurnActivitySummary(
   trace: ChatTraceEvent[],
   locale: AppLocale,
   pathFormatter?: PathDisplayFormatter,
-  connectionRetryAttempt?: number | null
+  connectionRetryAttempt?: LooseOptional<number>
 ): TraceTurnActivitySummary | undefined {
   if (!trace.length) {
     return undefined
@@ -415,7 +415,7 @@ export function getLiveTraceSummary(
   trace: ChatTraceEvent[],
   locale: AppLocale,
   pathFormatter?: (path: string) => string,
-  connectionRetryAttempt?: number | null
+  connectionRetryAttempt?: LooseOptional<number>
 ): string | undefined {
   let latest: ChatTraceEvent | undefined
   for (let index = trace.length - 1; index >= 0; index -= 1) {

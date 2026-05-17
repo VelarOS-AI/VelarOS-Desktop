@@ -117,7 +117,7 @@ export function useChatStreamingSessionRegistry({
 
   const cancelPendingTextFlush = useMemoizedFn((sessionId: string): void => {
     const pending = s.streamSessions.get(sessionId)
-    if (!pending || pending.textFlushFrame === null) {
+    if (!pending || pending.textFlushFrame == null) {
       return
     }
 
@@ -131,12 +131,12 @@ export function useChatStreamingSessionRegistry({
   })
 
   const getPendingClientRequest = useMemoizedFn(
-    (sessionId: string): SerializedMessage[] | null =>
-      s.pendingClientRequests.get(sessionId) ?? null
+    (sessionId: string): Nullable<SerializedMessage[]> =>
+      (<T,>(value: T) => (isPresent(value) ? value : null))(s.pendingClientRequests.get(sessionId))
   )
 
   const setPendingClientRequest = useMemoizedFn(
-    (sessionId: string, request: SerializedMessage[] | null): void => {
+    (sessionId: string, request: Nullable<SerializedMessage[]>): void => {
       if (request) {
         s.pendingClientRequests.set(sessionId, request)
       } else {
@@ -154,11 +154,11 @@ export function useChatStreamingSessionRegistry({
     },
   }
 
-  const pendingClientRequestRef: { current: SerializedMessage[] | null } = {
+  const pendingClientRequestRef: { current: Nullable<SerializedMessage[]> } = {
     get current() {
       return getPendingClientRequest(getActiveSessionId())
     },
-    set current(value: SerializedMessage[] | null) {
+    set current(value: Nullable<SerializedMessage[]>) {
       setPendingClientRequest(getActiveSessionId(), value)
     },
   }

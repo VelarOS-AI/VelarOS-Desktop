@@ -226,8 +226,7 @@ class ConfigNormalizer {
   private normalizeTeamWorkerModelConfig(
     fallback: TeamWorkerModelConfig,
     input:
-      | { provider?: string; model?: string; allowedModels?: string[]; maxSteps?: number }
-      | undefined
+      LooseOptional<{ provider?: string; model?: string; allowedModels?: string[]; maxSteps?: number }>
   ): TeamWorkerModelConfig {
     const provider = this.normalizeTeamModelProviderTarget(input?.provider) ?? fallback.provider
 
@@ -245,7 +244,7 @@ class ConfigNormalizer {
   /** provider 可以是 auto/chat-config，也可以是具体 provider id。 */
   private normalizeTeamModelProviderTarget(
     value: string | undefined
-  ): TeamModelProviderTarget | null {
+  ): Nullable<TeamModelProviderTarget> {
     if (value === 'auto' || value === 'chat-config') {
       return value
     }
@@ -331,22 +330,20 @@ class ConfigNormalizer {
         baseConfig.provider,
         chatConfig.model || baseConfig.defaultModel
       ),
-      adapter: baseConfig.adapter ?? null,
+      adapter: (isPresent(baseConfig.adapter) ? baseConfig.adapter : null),
     })
   }
 
   /** 归一化用户上传的 JS adapter 配置。 */
   private normalizeProviderAdapterConfig(
     input:
-      | {
+      LooseOptional<{
           kind?: string
           providerId?: string
           filename?: string
           source?: string
-        }
-      | null
-      | undefined
-  ): AgentProviderAdapterConfig | null {
+        }>
+  ): Nullable<AgentProviderAdapterConfig> {
     if (!input || input.kind !== 'js') {
       return null
     }
@@ -365,7 +362,7 @@ class ConfigNormalizer {
   }
 
   /** 只接受已知 provider id。 */
-  private normalizeProviderId(providerId?: string | null): ChatProviderId | null {
+  private normalizeProviderId(providerId?: LooseOptional<string>): Nullable<ChatProviderId> {
     if (typeof providerId !== 'string' || providerId.isBlank) {
       return null
     }
@@ -452,7 +449,7 @@ class ConfigNormalizer {
   }
 
   /** 归一化技能 id；没有 id 时从 label 生成可读 id。 */
-  private normalizeSkillId(id: string | undefined, label: string): string | null {
+  private normalizeSkillId(id: LooseOptional<string>, label: string): LooseOptional<string> {
     const normalizedId = id?.trim()
     if (normalizedId && !normalizedId.isBlank) {
       return normalizedId
@@ -519,7 +516,7 @@ class ConfigNormalizer {
   }
 
   /** 过滤空字符串并去重。 */
-  private normalizeStringList(values?: string[]): string[] {
+  private normalizeStringList(values?: LooseOptional<string[]>): string[] {
     return [...new Set((values ?? []).filter((value) => !value.isBlank))]
   }
 

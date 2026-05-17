@@ -108,7 +108,7 @@ class WorkbenchLanguageServices {
         .map((definition) =>
           this.locationFromTextSpan(snapshot, definition.fileName, definition.textSpan)
         )
-        .filter((location): location is WorkbenchLanguageServiceLocation => location !== null),
+        .filter((location): location is WorkbenchLanguageServiceLocation => location != null),
     }
   }
 
@@ -123,7 +123,7 @@ class WorkbenchLanguageServices {
         items: this.getBuiltinLanguageServiceCompletions(
           request,
           resolved.projectRoot,
-          resolved.service?.runtime ?? null
+          (isPresent(resolved.service?.runtime) ? resolved.service?.runtime : null)
         ),
       }
     }
@@ -167,7 +167,7 @@ class WorkbenchLanguageServices {
         diagnostics: this.getBuiltinLanguageServiceDiagnostics(
           request,
           resolved.projectRoot,
-          resolved.service?.runtime ?? null
+          (isPresent(resolved.service?.runtime) ? resolved.service?.runtime : null)
         ),
       }
     }
@@ -185,7 +185,7 @@ class WorkbenchLanguageServices {
       diagnostics: diagnostics
         .map((diagnostic) => this.diagnosticFromTypeScript(snapshot, diagnostic))
         .filter(
-          (diagnostic): diagnostic is WorkbenchLanguageServiceDiagnostic => diagnostic !== null
+          (diagnostic): diagnostic is WorkbenchLanguageServiceDiagnostic => diagnostic != null
         ),
     }
   }
@@ -266,7 +266,7 @@ class WorkbenchLanguageServices {
   private getBuiltinLanguageServiceCompletions(
     request: WorkbenchLanguageServicePositionRequest,
     projectRoot: string,
-    runtime: WorkbenchLanguageServiceDescriptor['runtime'] | null
+    runtime: Nullable<WorkbenchLanguageServiceDescriptor['runtime']>
   ): WorkbenchLanguageServiceCompletionResult['items'] {
     if (runtime === 'html-language-service') {
       const document = this.createLanguageServiceDocument(request, projectRoot, 'html')
@@ -307,7 +307,7 @@ class WorkbenchLanguageServices {
   private getBuiltinLanguageServiceDiagnostics(
     request: WorkbenchLanguageServiceRequest,
     projectRoot: string,
-    runtime: WorkbenchLanguageServiceDescriptor['runtime'] | null
+    runtime: Nullable<WorkbenchLanguageServiceDescriptor['runtime']>
   ): WorkbenchLanguageServiceDiagnostic[] {
     if (runtime === 'html-language-service') {
       return []
@@ -440,7 +440,7 @@ class WorkbenchLanguageServices {
       getScriptVersion: () => '0',
       getScriptSnapshot: (fileName) => {
         const content = files.get(fileName) ?? this.safeReadFile(fileName)
-        return content === null ? undefined : ts.ScriptSnapshot.fromString(content)
+        return content == null ? undefined : ts.ScriptSnapshot.fromString(content)
       },
       getCurrentDirectory: () => projectRoot,
       getDefaultLibFileName: (options) => ts.getDefaultLibFilePath(options),
@@ -491,7 +491,7 @@ class WorkbenchLanguageServices {
         }
 
         const content = this.safeReadFile(absolutePath)
-        if (content !== null) {
+        if (content != null) {
           files.set(absolutePath, content)
         }
       }
@@ -512,7 +512,7 @@ class WorkbenchLanguageServices {
     return index === -1 ? '' : path.slice(index).toLowerCase()
   }
 
-  private safeReadFile(path: string): string | null {
+  private safeReadFile(path: string): Nullable<string> {
     try {
       if (!existsSync(path) || !statSync(path).isFile()) {
         return null
@@ -539,9 +539,9 @@ class WorkbenchLanguageServices {
     snapshot: TypeScriptProjectSnapshot,
     fileName: string,
     textSpan: ts.TextSpan
-  ): WorkbenchLanguageServiceRange | null {
+  ): Nullable<WorkbenchLanguageServiceRange> {
     const content = snapshot.files.get(fileName) ?? this.safeReadFile(fileName)
-    if (content === null) {
+    if (content == null) {
       return null
     }
 
@@ -561,7 +561,7 @@ class WorkbenchLanguageServices {
     snapshot: TypeScriptProjectSnapshot,
     fileName: string,
     textSpan: ts.TextSpan
-  ): WorkbenchLanguageServiceLocation | null {
+  ): Nullable<WorkbenchLanguageServiceLocation> {
     const relativePath = this.relativePathFor(snapshot.projectRoot, fileName)
     const range = this.rangeFromTextSpan(snapshot, fileName, textSpan)
     if (!relativePath || !range) {
@@ -579,7 +579,7 @@ class WorkbenchLanguageServices {
   private diagnosticFromTypeScript(
     snapshot: TypeScriptProjectSnapshot,
     diagnostic: ts.Diagnostic
-  ): WorkbenchLanguageServiceDiagnostic | null {
+  ): Nullable<WorkbenchLanguageServiceDiagnostic> {
     if (!diagnostic.file || typeof diagnostic.start !== 'number') {
       return null
     }
@@ -602,7 +602,7 @@ class WorkbenchLanguageServices {
     }
   }
 
-  private relativePathFor(projectRoot: string, absolutePath: string): string | null {
+  private relativePathFor(projectRoot: string, absolutePath: string): Nullable<string> {
     if (!this.pathResolver.isAllowedProjectPath(projectRoot, absolutePath)) {
       return null
     }

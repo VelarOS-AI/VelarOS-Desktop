@@ -55,7 +55,7 @@ afterEach(() => {
 function createRoot(
   path: string,
   source: WorkspaceRootEntry['source'],
-  activeWorkspaceRoot: string | null
+  activeWorkspaceRoot: Nullable<string>
 ): WorkspaceRootEntry {
   return {
     path,
@@ -66,7 +66,7 @@ function createRoot(
   }
 }
 
-function createOverview(activeWorkspaceRoot: string | null): SystemOverview {
+function createOverview(activeWorkspaceRoot: Nullable<string>): SystemOverview {
   return {
     providers: [],
     workspaceRoots: [

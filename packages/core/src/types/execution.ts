@@ -41,7 +41,7 @@ export interface ExecutionProvideInputRequest {
 export interface ExecutionResolveConfirmationRequest {
   sessionId: string
   approved: boolean
-  rejectionMessage?: string | null
+  rejectionMessage?: LooseOptional<string>
 }
 
 export type ExecutionTaskPlanStepStatus =
@@ -63,15 +63,15 @@ export interface ExecutionTaskPlanStep {
   dependsOn: string[]
   actionable: boolean
   status: ExecutionTaskPlanStepStatus
-  taskId: string | null
-  updatedAt: number | null
+  taskId: Nullable<string>
+  updatedAt: Nullable<number>
 }
 
 export interface ExecutionPlanViewStep extends ExecutionTaskPlanStep {
   active: boolean
   blockedBy: string[]
-  linkedTaskTitle: string | null
-  linkedTaskStatus: ExecutionTaskStatus | null
+  linkedTaskTitle: Nullable<string>
+  linkedTaskStatus: Nullable<ExecutionTaskStatus>
 }
 
 export interface ExecutionPlanViewSummary {
@@ -87,11 +87,11 @@ export interface ExecutionPlanViewSummary {
 export interface ExecutionPlanView {
   taskId: string
   taskTitle: string
-  activeStepId: string | null
+  activeStepId: Nullable<string>
   steps: ExecutionPlanViewStep[]
   summary: ExecutionPlanViewSummary
-  recommendedAction: ExecutionTaskRecommendedAction | null
-  executionAdvice: ExecutionTaskExecutionAdvice | null
+  recommendedAction: Nullable<ExecutionTaskRecommendedAction>
+  executionAdvice: Nullable<ExecutionTaskExecutionAdvice>
 }
 
 export type ExecutionTaskRecommendedActionKind =
@@ -102,8 +102,8 @@ export type ExecutionTaskRecommendedActionKind =
 
 export interface ExecutionTaskRecommendedAction {
   kind: ExecutionTaskRecommendedActionKind
-  planStepId: string | null
-  roleId: AgentRoleId | null
+  planStepId: Nullable<string>
+  roleId: Nullable<AgentRoleId>
   title: string
   objective: string
   blockingStepIds: string[]
@@ -117,8 +117,8 @@ export type ExecutionTaskExecutionAdviceMode =
 
 export interface ExecutionTaskExecutionAdvice {
   mode: ExecutionTaskExecutionAdviceMode
-  planStepId: string | null
-  roleId: AgentRoleId | null
+  planStepId: Nullable<string>
+  roleId: Nullable<AgentRoleId>
   title: string
   objective: string
   reason: string
@@ -149,8 +149,8 @@ export interface ExecutionEventRecord {
   title: string
   message: string
   timestamp: number
-  taskId: string | null
-  planStepId: string | null
+  taskId: Nullable<string>
+  planStepId: Nullable<string>
   payload: Record<string, unknown>
 }
 
@@ -159,23 +159,23 @@ export interface ExecutionTaskRecord {
   kind: 'root' | 'delegated'
   title: string
   instruction: string
-  roleId: AgentRoleId | null
-  workflowType: WorkflowType | null
-  expectedOutput: AgentRoleExpectedOutputKind | null
-  delegatedByRoleId: AgentRoleId | null
-  delegation: AgentDelegationContract | null
+  roleId: Nullable<AgentRoleId>
+  workflowType: Nullable<WorkflowType>
+  expectedOutput: Nullable<AgentRoleExpectedOutputKind>
+  delegatedByRoleId: Nullable<AgentRoleId>
+  delegation: Nullable<AgentDelegationContract>
   suggestedNextRoles: AgentRoleId[]
   executionPlan: ExecutionTaskPlanStep[]
-  recommendedAction: ExecutionTaskRecommendedAction | null
-  linkedPlanStepId: string | null
-  parentTaskId: string | null
+  recommendedAction: Nullable<ExecutionTaskRecommendedAction>
+  linkedPlanStepId: Nullable<string>
+  parentTaskId: Nullable<string>
   status: ExecutionTaskStatus
   createdAt: number
   updatedAt: number
-  startedAt: number | null
-  completedAt: number | null
-  result: string | null
-  error: string | null
+  startedAt: Nullable<number>
+  completedAt: Nullable<number>
+  result: Nullable<string>
+  error: Nullable<string>
 }
 
 export interface ExecutionRecord {
@@ -183,16 +183,16 @@ export interface ExecutionRecord {
   sourceSessionId: string
   status: ExecutionStatus
   summary: string
-  workspaceRoot: string | null
+  workspaceRoot: Nullable<string>
   createdAt: number
   updatedAt: number
-  roleId: AgentRoleId | null
-  roleLabel: string | null
-  roleDescription: string | null
-  awaitingConfirmation: ExecutionConfirmationRequest | null
-  awaitingInput: ExecutionInputRequest | null
-  error: string | null
-  currentTaskId: string | null
+  roleId: Nullable<AgentRoleId>
+  roleLabel: Nullable<string>
+  roleDescription: Nullable<string>
+  awaitingConfirmation: Nullable<ExecutionConfirmationRequest>
+  awaitingInput: Nullable<ExecutionInputRequest>
+  error: Nullable<string>
+  currentTaskId: Nullable<string>
   tasks: ExecutionTaskRecord[]
   events: ExecutionEventRecord[]
 }

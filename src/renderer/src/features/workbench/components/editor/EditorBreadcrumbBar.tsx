@@ -9,7 +9,7 @@ import { useI18n } from '@/i18n'
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 interface EditorBreadcrumbBarProps {
-  selectedFilePath: string | null
+  selectedFilePath: Nullable<string>
   breadcrumbItems: WorkbenchPathBreadcrumbItem[]
   onSelectOpenFile: (path: string) => void
   onOpenDirectory: (path: string) => void
@@ -22,7 +22,7 @@ export function EditorBreadcrumbBar({
   onSelectOpenFile,
   onOpenDirectory,
   onRevealSelectedFile,
-}: EditorBreadcrumbBarProps): ReactElement | null {
+}: EditorBreadcrumbBarProps): Nullable<ReactElement> {
   const { t } = useI18n()
 
   if (!selectedFilePath) {

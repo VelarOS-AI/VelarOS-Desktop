@@ -67,7 +67,7 @@ export function createDispatchSelfIterationPrompt(
       return false
     }
 
-    let runId: string | null = null
+    let runId: Nullable<string> = null
 
     try {
       input.mergeDevConsole({ isSendingSelfCommand: true })

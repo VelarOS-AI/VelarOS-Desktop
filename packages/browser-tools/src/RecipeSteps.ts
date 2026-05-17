@@ -37,9 +37,9 @@ async function executeBrowserRecipeSteps(
     }
 
     // 保存 target 关键信息，方便 run record 解释未命中原因。
-    const targetCss = action.target?.css ?? null
-    const targetRole = action.target?.role ?? null
-    const targetText = action.target?.text ?? null
+    const targetCss = (isPresent(action.target?.css) ? action.target?.css : null)
+    const targetRole = (isPresent(action.target?.role) ? action.target?.role : null)
+    const targetText = (isPresent(action.target?.text) ? action.target?.text : null)
     const selectorDesc = targetCss ?? targetText ?? targetRole ?? step.id
 
     const maxAttempts = Math.max(1, (step.retryCount ?? 0) + 1)

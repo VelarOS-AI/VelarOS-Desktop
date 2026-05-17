@@ -86,7 +86,7 @@ interface TeamWorkerRuntimeContext {
   /** worker 派生 session id。 */
   sessionId: string
   /** 需要复用浏览器上下文时的 browser session id。 */
-  browserSessionId: string | null
+  browserSessionId: Nullable<string>
   /** worker 角色。 */
   roleId: AgentRoleId
   /** worker 可用工具分类。 */
@@ -105,7 +105,7 @@ function stripStructuredTaskResultBlock(text: string): string {
   return `${text.slice(0, startIndex)}${text.slice(endIndex + StructuredTaskResultEndTag.length)}`
 }
 
-function parseStructuredTaskResult(text: string): ParsedStructuredTaskResult | null {
+function parseStructuredTaskResult(text: string): Nullable<ParsedStructuredTaskResult> {
   const startIndex = text.lastIndexOf(StructuredTaskResultStartTag)
   const endIndex = text.lastIndexOf(StructuredTaskResultEndTag)
   if (startIndex < 0 || endIndex < startIndex) {
@@ -167,7 +167,7 @@ function normalizeStringArray(value: unknown): string[] {
 
 function normalizeVerificationStatus(
   value: unknown
-): StructuredTaskResult['verificationStatus'] | null {
+): Nullable<StructuredTaskResult['verificationStatus']> {
   return value === 'passed' || value === 'failed' || value === 'timed-out' || value === 'unknown'
     ? value
     : null
@@ -322,22 +322,16 @@ class ToolBroker {
       nextAllowedRoles: [],
     }
     const codingSession = new CodingSessionTracker(enabledToolCategories)
+    const workerConfig = {
+      ...config,
+      sessionId,
+      browserSessionId,
+    }
 
     // ToolContext 中 query 被禁用，团队 worker 不允许继续派生子代理。
     const toolContext = this.contextHelper.buildToolContext({
       abortController: config.abortController ?? new AbortController(),
-      config: {
-        provider: config.provider,
-        model: config.model,
-        apiKey: config.apiKey,
-        baseURL: config.baseURL,
-        grantedPermissions: config.grantedPermissions,
-        locale: config.locale,
-        sessionId,
-        browserSessionId,
-        windowId: config.windowId,
-        developerContext: config.developerContext ?? null,
-      },
+      config: workerConfig,
       permissions: systemConfig.permissions,
       codingSession,
       roleState: {
@@ -377,7 +371,7 @@ class ToolBroker {
   private resolveWorkerWorkspaceRoot(
     parentSessionId: string,
     target: LooseOptional<WorkspaceTaskTarget>
-  ): string | null {
+  ): Nullable<string> {
     if (!target) {
       return null
     }
@@ -399,7 +393,7 @@ class ToolBroker {
   private resolveWorkerBrowserSessionId(
     parentSessionId: string,
     node: PlanTaskNode
-  ): string | null {
+  ): Nullable<string> {
     if (node.workspaceTarget?.kind === 'browser-site' || node.workerType === 'browser') {
       return node.workspaceTarget?.browserSessionId?.trim() || parentSessionId
     }
@@ -427,7 +421,7 @@ class ToolBroker {
     rawText: string,
     trace: TeamModelSelectionTrace,
     codingSession: CodingSessionTracker,
-    parsedResult: ParsedStructuredTaskResult | null
+    parsedResult: Nullable<ParsedStructuredTaskResult>
   ): StructuredTaskResult {
     const snapshot = codingSession.getSnapshot()
     const visibleText = stripStructuredTaskResultBlock(rawText).trim()
@@ -490,7 +484,7 @@ class ToolBroker {
       allowedTools: workerRuntime.allowedTools,
       readScopes: node.readScopes,
       writeScope: node.writeScope,
-      workspaceTarget: node.workspaceTarget ?? null,
+      workspaceTarget: (isPresent(node.workspaceTarget) ? node.workspaceTarget : null),
       modifiedPaths: snapshot.modifiedPaths,
       hasWorkspaceEdits: snapshot.hasWorkspaceEdits,
       needsChangeInspection: snapshot.needsChangeInspection,

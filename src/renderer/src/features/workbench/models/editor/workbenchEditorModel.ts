@@ -141,7 +141,7 @@ export function getWorkbenchEditorLineStartOffset(content: string, line: number)
 export function parseWorkbenchGoToLineInput(
   input: string,
   maxLine: number
-): WorkbenchEditorGoToLineTarget | null {
+): Nullable<WorkbenchEditorGoToLineTarget> {
   const trimmedInput = input.trim()
   if (!trimmedInput) {
     return null
@@ -284,7 +284,7 @@ export function buildWorkbenchEditorFindMatches(
   return matches
 }
 
-function matchMarkdownHeading(line: string): { label: string; column: number } | null {
+function matchMarkdownHeading(line: string): Nullable<{ label: string; column: number }> {
   const match = /^(#{1,6})\s+(.+?)\s*$/.exec(line)
   if (!match) {
     return null
@@ -298,7 +298,7 @@ function matchMarkdownHeading(line: string): { label: string; column: number } |
 
 function matchCodeSymbol(
   line: string
-): { kind: WorkbenchEditorOutlineKind; label: string; column: number } | null {
+): Nullable<{ kind: WorkbenchEditorOutlineKind; label: string; column: number }> {
   for (const candidate of SYMBOL_LINE_PATTERNS) {
     const match = candidate.pattern.exec(line)
     const label = match?.[1]

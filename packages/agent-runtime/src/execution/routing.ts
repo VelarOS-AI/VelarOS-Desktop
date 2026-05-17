@@ -38,7 +38,7 @@ class ExecRouting {
   }
 
   public resolveFromDelegation(
-    roleId: AgentRoleId | null,
+    roleId: Nullable<AgentRoleId>,
     delegation: LooseOptional<AgentDelegationContract>,
   ): ResolvedTaskRoute {
     return this.workflowRouteHelper.resolveFromDelegation(roleId, delegation)
@@ -71,8 +71,8 @@ class ExecRouting {
   }
 
   public resolveAllowedNextRoles(
-    currentTask: ExecutionTaskRecord | null,
-    currentRoleId: AgentRoleId | null,
+    currentTask: Nullable<ExecutionTaskRecord>,
+    currentRoleId: Nullable<AgentRoleId>,
   ): AgentRoleId[] {
     if (currentTask?.delegation && !currentTask.delegation.canDelegateFurther) {
       return []
@@ -98,23 +98,23 @@ class ExecRouting {
 
   public findFirstActionableSelfStep(
     plan: ExecutionTaskPlanStep[],
-    roleId: AgentRoleId | null,
-  ): ExecutionTaskPlanStep | null {
+    roleId: Nullable<AgentRoleId>,
+  ): Nullable<ExecutionTaskPlanStep> {
     return this.planStateHelper.findFirstActionableSelfStep(plan, roleId)
   }
 
-  public resolveRecommendedAction(task: ExecutionTaskRecord): ExecutionTaskRecommendedAction | null {
+  public resolveRecommendedAction(task: ExecutionTaskRecord): Nullable<ExecutionTaskRecommendedAction> {
     return this.planStateHelper.resolveRecommendedAction(task)
   }
 
-  public resolveExecutionAdvice(task: ExecutionTaskRecord): ExecutionTaskExecutionAdvice | null {
+  public resolveExecutionAdvice(task: ExecutionTaskRecord): Nullable<ExecutionTaskExecutionAdvice> {
     return this.planStateHelper.resolveExecutionAdvice(task)
   }
 
   private selectPlanStepId(
-    currentTask: ExecutionTaskRecord | null,
+    currentTask: Nullable<ExecutionTaskRecord>,
     targetRoleId: AgentRoleId,
-  ): string | null {
+  ): Nullable<string> {
     const pendingStep = this.planStateHelper.refreshExecutionPlan(currentTask?.executionPlan ?? []).find((step) =>
       step.mode === 'delegated'
       && step.roleId === targetRoleId
@@ -122,11 +122,11 @@ class ExecRouting {
       && step.actionable
     )
 
-    return pendingStep?.id ?? null
+    return (isPresent(pendingStep?.id) ? pendingStep?.id : null)
   }
 
   private resolveActionableDelegationRoles(
-    currentTask: ExecutionTaskRecord | null,
+    currentTask: Nullable<ExecutionTaskRecord>,
   ): AgentRoleId[] {
     if (!currentTask?.executionPlan.length) {
       return currentTask?.suggestedNextRoles ?? []

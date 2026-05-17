@@ -13,7 +13,7 @@ interface CodingVerificationFailure {
 
 interface CodingVerificationCollectionResult {
   latestVerificationStatus: WorkspaceVerificationStatus
-  activeVerificationFailure: CodingVerificationFailure | null
+  activeVerificationFailure: Nullable<CodingVerificationFailure>
   notes: string[]
 }
 
@@ -31,7 +31,7 @@ class Verification {
   public collectVerificationToolResult(
     toolName: string,
     result: unknown
-  ): CodingVerificationCollectionResult | null {
+  ): Nullable<CodingVerificationCollectionResult> {
     if (toolName === 'run_command') {
       return this.collectRunCommandVerification(result)
     }
@@ -43,7 +43,7 @@ class Verification {
     return null
   }
 
-  public collectVerificationPlanResult(result: unknown): CodingVerificationCollectionResult | null {
+  public collectVerificationPlanResult(result: unknown): Nullable<CodingVerificationCollectionResult> {
     const verificationRunResult = this.asWorkspaceVerificationRunResult(result)
     if (!verificationRunResult) {
       return null
@@ -62,7 +62,7 @@ class Verification {
   public buildVerificationToolFingerprint(
     toolName: string,
     args: Record<string, unknown>
-  ): string | null {
+  ): Nullable<string> {
     if (toolName === 'run_command') {
       const command = args.command
       if (typeof command !== 'string' || !this.isVerificationCommand(command)) {
@@ -115,7 +115,7 @@ class Verification {
 
   private collectRunCommandVerification(
     result: unknown
-  ): CodingVerificationCollectionResult | null {
+  ): Nullable<CodingVerificationCollectionResult> {
     const commandResult = this.asWorkspaceCommandResult(result)
     if (!commandResult) {
       return null
@@ -134,7 +134,7 @@ class Verification {
     }
   }
 
-  private asWorkspaceCommandResult(result: unknown): WorkspaceCommandResult | null {
+  private asWorkspaceCommandResult(result: unknown): Nullable<WorkspaceCommandResult> {
     if (!result || typeof result !== 'object') {
       return null
     }
@@ -146,7 +146,7 @@ class Verification {
     return result as WorkspaceCommandResult
   }
 
-  private asWorkspaceVerificationRunResult(result: unknown): WorkspaceVerificationRunResult | null {
+  private asWorkspaceVerificationRunResult(result: unknown): Nullable<WorkspaceVerificationRunResult> {
     if (!result || typeof result !== 'object') {
       return null
     }
@@ -162,7 +162,7 @@ class Verification {
     command: string,
     status: WorkspaceVerificationStatus,
     issues: string[]
-  ): CodingVerificationFailure | null {
+  ): Nullable<CodingVerificationFailure> {
     if (status !== 'failed' && status !== 'timed-out') {
       return null
     }
@@ -174,7 +174,7 @@ class Verification {
     }
   }
 
-  private getPlanFailure(result: WorkspaceVerificationRunResult): CodingVerificationFailure | null {
+  private getPlanFailure(result: WorkspaceVerificationRunResult): Nullable<CodingVerificationFailure> {
     for (const step of result.steps) {
       const failure = this.toActiveVerificationFailure(
         step.suggestion.command,

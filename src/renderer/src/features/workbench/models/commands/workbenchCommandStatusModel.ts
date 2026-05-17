@@ -3,10 +3,10 @@ import type { MessageKey } from '@/i18n'
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
 interface WorkbenchCommandStatusState {
-  commandResult: {
+  commandResult: LooseOptional<{
     success: boolean
     timedOut?: boolean
-  } | null
+  }>
   isRunningCommand: boolean
   isValidationStale: boolean
 }

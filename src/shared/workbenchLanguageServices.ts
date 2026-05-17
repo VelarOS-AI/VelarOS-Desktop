@@ -104,7 +104,7 @@ function normalizeToken(token: string): string {
   return token.trim().toLowerCase()
 }
 
-function extensionFromPath(path: string | null): string {
+function extensionFromPath(path: Nullable<string>): string {
   return path?.split('.').at(-1)?.toLowerCase() ?? ''
 }
 
@@ -116,7 +116,7 @@ function matchesLanguageService(
   return descriptor.extensions.includes(normalized) || descriptor.languages.includes(normalized)
 }
 
-export function getWorkbenchPathExtension(path: string | null): string {
+export function getWorkbenchPathExtension(path: Nullable<string>): string {
   return extensionFromPath(path)
 }
 
@@ -134,20 +134,20 @@ export function getPluginWorkbenchLanguageServices(): readonly WorkbenchLanguage
 
 export function resolveBuiltinWorkbenchLanguageService(
   token: string
-): WorkbenchLanguageServiceDescriptor | null {
+): Nullable<WorkbenchLanguageServiceDescriptor> {
   if (!token) {
     return null
   }
 
-  return BuiltinLanguageServices.find((service) => matchesLanguageService(service, token)) ?? null
+  return (<T,>(value: T) => (isPresent(value) ? value : null))(BuiltinLanguageServices.find((service) => matchesLanguageService(service, token)))
 }
 
 export function resolvePluginWorkbenchLanguageService(
   token: string
-): WorkbenchLanguageServiceDescriptor | null {
+): Nullable<WorkbenchLanguageServiceDescriptor> {
   if (!token) {
     return null
   }
 
-  return PluginLanguageServices.find((service) => matchesLanguageService(service, token)) ?? null
+  return (<T,>(value: T) => (isPresent(value) ? value : null))(PluginLanguageServices.find((service) => matchesLanguageService(service, token)))
 }

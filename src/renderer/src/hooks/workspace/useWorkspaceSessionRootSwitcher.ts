@@ -2,8 +2,8 @@ import type { BrowserSiteContext } from '@shared/types'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 
 export interface UseWorkspaceSessionRootSwitcherOptions {
-  browserSiteContext: BrowserSiteContext | null
-  activeRootPath: string | undefined
+  browserSiteContext: Nullable<BrowserSiteContext>
+  activeRootPath?: string
   leaveBrowserSite: () => Promise<void>
   setActiveRoot: (path: string) => Promise<void>
 }

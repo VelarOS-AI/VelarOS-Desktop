@@ -22,7 +22,7 @@ const PANE_SIZE_LIMITS: Record<WorkbenchResizablePane, { max: number; min: numbe
   right: { min: 360, max: 720 },
 }
 
-function readNumber(value: unknown): number | null {
+function readNumber(value: unknown): Nullable<number> {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 

@@ -17,10 +17,10 @@ export interface UseWorkbenchGitChangeActionsParams {
   sessionId: string
   locale: AppLocale
   hasUnsavedOpenTabs: boolean
-  status: SystemWorkspaceGitSummary['status'] | null
+  status: Nullable<SystemWorkspaceGitSummary['status']>
   onRefresh: () => Promise<void> | void
   onRepositoryChanged: () => Promise<void> | void
-  setSelectedChangePath: (path: string | null) => void
+  setSelectedChangePath: (path: Nullable<string>) => void
   translate: WorkbenchGitChangeTranslate
 }
 
@@ -38,11 +38,11 @@ export function useWorkbenchGitChangeActions({
   const onRefreshLatest = useLatest(onRefresh)
   const onRepositoryChangedLatest = useLatest(onRepositoryChanged)
 
-  const [pendingFileAction, setPendingFileAction] = useState<string | null>(null)
+  const [pendingFileAction, setPendingFileAction] = useState<Nullable<string>>(null)
   const [newBranchName, setNewBranchName] = useState('')
-  const [pendingBranchAction, setPendingBranchAction] = useState<string | null>(null)
+  const [pendingBranchAction, setPendingBranchAction] = useState<Nullable<string>>(null)
 
-  const isBranchBusy = pendingBranchAction !== null
+  const isBranchBusy = pendingBranchAction != null
 
   function warnUnsavedOpenTabs(): boolean {
     if (!hasUnsavedOpenTabs) {

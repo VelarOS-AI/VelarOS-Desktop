@@ -37,7 +37,7 @@ interface WorkbenchCommandPanelProps {
   runConfigurations: WorkbenchRunConfiguration[]
   projectFiles: WorkbenchProjectContextFile[]
   terminalSessions: WorkbenchTerminalSessionView[]
-  activeTerminalSessionId: string | null
+  activeTerminalSessionId: Nullable<string>
   isCollapsed: boolean
   gitPanel: ReactElement
   onActiveToolChange: (tool: WorkbenchBottomTool) => void
@@ -76,9 +76,8 @@ export function WorkbenchCommandPanel({
   const [terminalInputFocused, setTerminalInputFocused] = useState(false)
   const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(0)
   const activeTerminalSession =
-    terminalSessions.find((session) => session.id === activeTerminalSessionId) ??
-    terminalSessions[0] ??
-    null
+    (<T,>(value: T) => (isPresent(value) ? value : null))(terminalSessions.find((session) => session.id === activeTerminalSessionId) ??
+    terminalSessions[0])
   const terminalSuggestions = useMemo(
     () =>
       activeTerminalSession

@@ -20,13 +20,13 @@ import { formatTargetRuntimeSnapshotForPrompt } from '@/features/devConsole/self
 export interface BuildDevConsoleClosedLoopPromptInput {
   objective: string
   run: SelfIterationRunRecord
-  diagnostic: SelfIterationTargetDiagnostic | null
-  runtimeSnapshot: SelfIterationTargetRuntimeSnapshot | null
+  diagnostic: Nullable<SelfIterationTargetDiagnostic>
+  runtimeSnapshot: Nullable<SelfIterationTargetRuntimeSnapshot>
   supervisorLoop?: RunClosedLoopPassOptions['supervisorLoop']
-  resumeBrief?: string | null
-  targetChatResult?: SelfIterationTargetChatResult | null
-  lockedWorkspaceRoot: string | null
-  latestClosedLoopStage: ClosedLoopStageSnapshot | null
+  resumeBrief?: LooseOptional<string>
+  targetChatResult?: LooseOptional<SelfIterationTargetChatResult>
+  lockedWorkspaceRoot: Nullable<string>
+  latestClosedLoopStage: Nullable<ClosedLoopStageSnapshot>
   locale: AppLocale
 }
 
@@ -87,6 +87,6 @@ export function buildDevConsoleClosedLoopPrompt(input: BuildDevConsoleClosedLoop
     '',
     formatTargetChatResultForPrompt(targetChatResult),
   ]
-    .filter((line): line is string => line !== null)
+    .filter((line): line is string => line != null)
     .join('\n')
 }

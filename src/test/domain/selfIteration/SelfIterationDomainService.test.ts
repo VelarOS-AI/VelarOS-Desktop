@@ -45,7 +45,7 @@ class FakeSelfIterationRunStore {
     return run
   }
 
-  public getRun(runId: string): SelfIterationRunRecord | null {
+  public getRun(runId: string): Nullable<SelfIterationRunRecord> {
     return this.runs.get(runId) ?? null
   }
 

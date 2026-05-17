@@ -78,7 +78,7 @@ function getPackageExportKeys(manifest: PackageManifest): string[] {
 }
 
 /** 把 exports 中的 sub-path key 转换成 public import specifier，如 "@scope/pkg/utils"。 */
-function exportKeyToPublicImport(packageName: string, exportKey: string): string | null {
+function exportKeyToPublicImport(packageName: string, exportKey: string): Nullable<string> {
   if (exportKey === '.') return packageName
   if (exportKey.startsWith('./')) return `${packageName}/${exportKey.slice(2)}`
   return null
@@ -132,7 +132,7 @@ function exportsReferenceSourceFiles(exportsValue: unknown): boolean {
 function findOwningPackageName(
   filePath: string,
   packages: readonly DiscoveredPackage[]
-): string | null {
+): Nullable<string> {
   const normalized = filePath.split('\\').join('/')
   for (const pkg of packages) {
     const root = pkg.packageDir.split('\\').join('/')
@@ -144,7 +144,7 @@ function findOwningPackageName(
 }
 
 /** 从 specifier 中提取 @scope/pkg；非 scope 的取首段。 */
-function getPackageNameOfSpecifier(specifier: string): string | null {
+function getPackageNameOfSpecifier(specifier: string): Nullable<string> {
   const scoped = specifier.match(/^(@[^/]+\/[^/]+)(?:\/|$)/)
   if (scoped?.[1]) return scoped[1]
   const bare = specifier.match(/^([^./@][^/]*)(?:\/|$)/)

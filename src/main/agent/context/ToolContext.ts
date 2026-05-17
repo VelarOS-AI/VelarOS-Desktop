@@ -47,9 +47,9 @@ interface CodingContextSignals {
   /** 当前工作区根路径。 */
   workspaceRoot: string
   /** 项目级记忆。 */
-  projectMemory: MemoryRecord | null
+  projectMemory: Nullable<MemoryRecord>
   /** 任务级记忆。 */
-  taskMemory: MemoryRecord | null
+  taskMemory: Nullable<MemoryRecord>
   /** 当前消息中明确提到或已打开的路径。 */
   currentPaths: string[]
   /** 从用户任务中推断出的路径提示。 */
@@ -65,7 +65,7 @@ interface CodingContextSignals {
   /** 代码知识检索结果。 */
   codeKnowledgeHits: KnowledgeSearchResult[]
   /** 建议验证计划。 */
-  verificationPlan: WorkspaceVerificationPlan | null
+  verificationPlan: Nullable<WorkspaceVerificationPlan>
 }
 
 interface BuildToolContextArgs {
@@ -82,7 +82,7 @@ interface BuildToolContextArgs {
     | 'developerContext'
   > &
     Partial<Pick<AgentConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>> & {
-      browserSessionId?: string | null
+      browserSessionId?: LooseOptional<string>
     }
   /** 系统权限配置。 */
   permissions: SystemPermissionConfig
@@ -113,7 +113,7 @@ interface BuildToolContextArgs {
   /** 浏览器 runtime；没有时浏览器工具会不可用或报错。 */
   browserRuntime?: ToolBrowserRuntimeApi
   /** 执行 API，用于确认/输入/计划/任务。 */
-  execution?: ToolExecutionApi | null
+  execution?: LooseOptional<ToolExecutionApi>
   /** Solo workflow orchestrator；MVP 默认不注入，开启时由调用方提供。 */
   orchestrator?: ToolOrchestratorApi
   /** 委派治理检查器。 */
@@ -160,7 +160,7 @@ class ToolContextBuilder {
     const browserSessionId = args.config.browserSessionId?.trim() || sessionId
     const locale = args.config.locale ?? ('zh-CN')
     const selectedSkillIds = args.config.selectedSkillIds ?? []
-    const developerContext = args.config.developerContext ?? null
+    const developerContext = args.config.developerContext
     const runtime = args.config.provider
       ? ({
           provider: args.config.provider,
@@ -177,7 +177,7 @@ class ToolContextBuilder {
       args.workspaceRootService.hasActiveProjectRoot(sessionId) && !isBrowserModeActive()
     const autoApproveHighImpactActions = args.permissions.allowFullAccess
     // full access 模式下普通确认会自动批准；显式人工确认仍必须等待用户点击。
-    const execution: ToolExecutionApi | null =
+    const execution: Nullable<ToolExecutionApi> =
       args.execution && autoApproveHighImpactActions
         ? {
             ...args.execution,
@@ -191,7 +191,7 @@ class ToolContextBuilder {
                     autoApproved: true,
                   },
           }
-        : (args.execution ?? null)
+        : args.execution || null
     // workspace/browser API 分别由专门 helper 负责，减少本类继续膨胀。
     const workspace = this.workspaceContextHelper.buildWorkspace({
       abortSignal: args.abortController.signal,
@@ -419,7 +419,7 @@ class ToolContextBuilder {
   }
 
   /** 判断代码上下文信号是否足够强，足够时才注入 preflight/strategy 提醒。 */
-  public hasStrongCodingSignals(signals: CodingContextSignals | null): boolean {
+  public hasStrongCodingSignals(signals: Nullable<CodingContextSignals>): boolean {
     if (!signals) {
       return false
     }

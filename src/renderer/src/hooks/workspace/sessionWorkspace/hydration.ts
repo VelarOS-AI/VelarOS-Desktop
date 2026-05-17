@@ -7,17 +7,24 @@
  *
  * 对齐结束后通过 {@link persistSessionWorkspaceOverview} 写回 localStorage 并通知订阅方。
  */
-import { Result } from '@shared/result'
+import { Result, type Result as ResultValue } from '@shared/result'
 import type { SystemOverview } from '@shared/types'
-import { rendererIpc } from '@/ipc'
 
 import { loadPersistedSessionWorkspace, type PersistedSessionWorkspace } from './persistedWorkspace'
 import { persistSessionWorkspaceOverview } from './sessionSync'
 
-type SessionWorkspaceHydrationApi = Pick<
-  typeof rendererIpc.workspace,
-  'addWorkspaceRoot' | 'enterBrowserSite' | 'getSystemOverview' | 'setActiveWorkspaceRoot'
->
+export interface SessionWorkspaceHydrationApi {
+  addWorkspaceRoot: (
+    sessionId: string,
+    path: string
+  ) => Promise<ResultValue<SystemOverview>>
+  enterBrowserSite: (sessionId: string, url: string) => Promise<ResultValue<SystemOverview>>
+  getSystemOverview: (sessionId: string) => Promise<ResultValue<SystemOverview>>
+  setActiveWorkspaceRoot: (
+    sessionId: string,
+    path: string
+  ) => Promise<ResultValue<SystemOverview>>
+}
 
 function shouldHydrateSessionWorkspace(
   overview: SystemOverview,
@@ -25,7 +32,7 @@ function shouldHydrateSessionWorkspace(
 ): boolean {
   const configuredRoots = overview.workspaceRoots.filter((root) => root.source === 'user')
   return (
-    configuredRoots.length === 0 && (workspace.roots.length > 0 || workspace.activeRoot !== null)
+    configuredRoots.length === 0 && (workspace.roots.length > 0 || workspace.activeRoot != null)
   )
 }
 
@@ -38,7 +45,7 @@ function persistedUserRootsContain(
   candidatePath: string
 ): boolean {
   const normalized = candidatePath.trim()
-  if (!normalized.length) {
+  if (normalized.isEmpty) {
     return false
   }
 
@@ -52,7 +59,7 @@ async function reconcileActiveWorkspaceWithPersist(
   api: SessionWorkspaceHydrationApi
 ): Promise<SystemOverview> {
   const persistedActiveRootEntry =
-    overview.workspaceRoots.find((root) => root.path === workspace.activeRoot) ?? null
+    overview.workspaceRoots.find((root) => root.path === workspace.activeRoot) || null
 
   if (persistedActiveRootEntry) {
     if (overview.activeWorkspaceRoot === persistedActiveRootEntry.path) {
@@ -60,7 +67,7 @@ async function reconcileActiveWorkspaceWithPersist(
     }
 
     const currentActiveEntry =
-      overview.workspaceRoots.find((root) => root.path === overview.activeWorkspaceRoot) ?? null
+      overview.workspaceRoots.find((root) => root.path === overview.activeWorkspaceRoot) || null
 
     if (
       currentActiveEntry?.source === 'user' &&
@@ -82,20 +89,18 @@ async function reconcileActiveWorkspaceWithPersist(
   }
 
   const userRoots = overview.workspaceRoots.filter((root) => root.source === 'user')
-  const fallbackUserRoot = userRoots.at(-1)?.path ?? null
+  const fallbackUserRoot = userRoots.at(-1)?.path || null
 
   if (!fallbackUserRoot) {
     return overview
   }
 
   const activeRoot = overview.activeWorkspaceRoot
-  const activeRootEntry = overview.workspaceRoots.find((root) => root.path === activeRoot) ?? null
+  const activeRootEntry = overview.workspaceRoots.find((root) => root.path === activeRoot) || null
 
-  if (activeRootEntry?.source === 'user') {
-    return overview
-  }
-
-  return Result.unwrap(await api.setActiveWorkspaceRoot(sessionId, fallbackUserRoot))
+  return activeRootEntry?.source === 'user'
+    ? overview
+    : Result.unwrap(await api.setActiveWorkspaceRoot(sessionId, fallbackUserRoot))
 }
 
 async function pushPersistedRootsToMainProcess(
@@ -110,9 +115,9 @@ async function pushPersistedRootsToMainProcess(
   }
 
   const sessionRootPath =
-    next.workspaceRoots.find((root) => root.source === 'session')?.path ?? null
+    next.workspaceRoots.find((root) => root.source === 'session')?.path || null
   const userRoots = next.workspaceRoots.filter((root) => root.source === 'user')
-  const preferredUserRoot = userRoots.at(-1)?.path ?? null
+  const preferredUserRoot = userRoots.at(-1)?.path || null
   const restoreActiveRoot = persistedWorkspace.activeRoot ?? preferredUserRoot ?? sessionRootPath
 
   if (restoreActiveRoot) {
@@ -126,7 +131,7 @@ const hydrationInFlight = new Map<string, Promise<SystemOverview>>()
 
 export async function ensureSessionWorkspaceHydrated(
   sessionId: string,
-  api: SessionWorkspaceHydrationApi = rendererIpc.workspace
+  api: SessionWorkspaceHydrationApi
 ): Promise<SystemOverview> {
   const existing = hydrationInFlight.get(sessionId)
   if (existing) return existing

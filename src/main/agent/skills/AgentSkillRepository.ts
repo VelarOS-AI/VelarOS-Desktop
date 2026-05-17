@@ -20,7 +20,7 @@ class AgentSkillRepository {
    * 上次 reload 时各 provider 的版本快照。Provider 不提供 getVersion() 视为
    * “永远变化”，repository 会退回每次都 reload 的旧行为。
    */
-  private lastProviderVersions: Array<string | null> | null = null
+  private lastProviderVersions: Nullable<Array<LooseOptional<string>>> = null
 
   constructor(private readonly providers: AgentSkillProvider[]) {
     this.reload()
@@ -74,15 +74,15 @@ class AgentSkillRepository {
     for (let i = 0; i < current.length; i += 1) {
       // 任一 provider 没实现 getVersion 时（null），强制 reload；
       // 这样新增 provider 的接入方默认是“即时生效”的保守语义。
-      if (current[i] === null || current[i] !== this.lastProviderVersions[i]) {
+      if (current[i] == null || current[i] !== this.lastProviderVersions[i]) {
         this.reload()
         return
       }
     }
   }
 
-  private snapshotProviderVersions(): Array<string | null> {
-    return this.providers.map((provider) => provider.getVersion?.() ?? null)
+  private snapshotProviderVersions(): Array<Nullable<string>> {
+    return this.providers.map((provider) => (<T,>(value: T) => (isPresent(value) ? value : null))(provider.getVersion?.()))
   }
 
   private register(skill: AgentSkillDefinition): void {

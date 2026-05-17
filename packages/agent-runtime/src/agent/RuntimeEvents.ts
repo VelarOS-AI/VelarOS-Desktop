@@ -98,7 +98,7 @@ class AgentRuntimeEvents {
     return isBlankText(error.message) ? '运行被终止' : error.message
   }
 
-  private readErrorName(error: unknown): string | null {
+  private readErrorName(error: unknown): Nullable<string> {
     return error instanceof Error ? error.name : null
   }
 }

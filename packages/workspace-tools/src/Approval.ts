@@ -4,7 +4,7 @@ import type { ToolExecutionApi } from '@velaros/core/types'
 import type { ApprovalProvider } from '@velaros/workspace'
 
 export interface ApprovalExecutionContext {
-  execution: ToolExecutionApi | null
+  execution: Nullable<ToolExecutionApi>
   abortSignal: AbortSignal
 }
 

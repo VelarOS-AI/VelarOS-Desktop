@@ -15,7 +15,7 @@ interface ConfirmationDecision {
   /** 用户是否同意。 */
   approved: boolean
   /** 用户拒绝时可选填写的原因。 */
-  message: string | null
+  message: Nullable<string>
 }
 
 interface PendingConfirmationResolver {
@@ -180,7 +180,7 @@ class ExecutionInteractions {
   public resolveConfirmation(
     executionId: string,
     approved: boolean,
-    rejectionMessage?: string | null
+    rejectionMessage?: LooseOptional<string>
   ): ExecutionRecord {
     const execution = this.records.getExecution(executionId)
     const resolver = this.pendingConfirmationResolvers.get(executionId)

@@ -23,9 +23,9 @@ export interface WorkbenchActionPrompt {
 }
 
 export interface WorkbenchActionProblemReference {
-  path?: string | null
+  path?: LooseOptional<string>
   kind: string
-  severity?: string | null
+  severity?: LooseOptional<string>
   line: number
   column: number
   excerpt: string
@@ -35,8 +35,8 @@ export interface BuildWorkbenchActionPromptsInput {
   locale: AppLocale
   projectName: string
   projectRoot: string
-  selectedEntry: WorkbenchDirectoryEntry | null
-  selectedFilePath: string | null
+  selectedEntry: Nullable<WorkbenchDirectoryEntry>
+  selectedFilePath: Nullable<string>
   selectedFileContent: string
   selectedFileLanguage: string
   openFiles: Array<{ path: string; language: string; isDirty: boolean }>
@@ -46,8 +46,8 @@ export interface BuildWorkbenchActionPromptsInput {
   hasUnsavedChanges: boolean
   projectContextIndex: WorkbenchProjectContextIndex
   commandInput: string
-  commandResult: WorkbenchRunCommandResult | null
-  suggestedCommand?: string | null
+  commandResult: Nullable<WorkbenchRunCommandResult>
+  suggestedCommand?: LooseOptional<string>
   runConfigurations?: WorkbenchRunConfiguration[]
   isValidationStale: boolean
 }
@@ -192,7 +192,7 @@ function getValidationCommand(input: BuildWorkbenchActionPromptsInput): string {
   )
 }
 
-function formatValidationDetail(input: BuildWorkbenchActionPromptsInput): string | null {
+function formatValidationDetail(input: BuildWorkbenchActionPromptsInput): Nullable<string> {
   const result = input.commandResult
   if (!result) {
     return null

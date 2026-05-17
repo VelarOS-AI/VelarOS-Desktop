@@ -14,19 +14,19 @@ export interface BackgroundConsoleItem {
   createdAt: number
   label: string
   title: string
-  summary: string | null
+  summary: Nullable<string>
 }
 
 interface BackgroundConsoleOverlayProps {
-  dragRef: RefObject<HTMLElement | null>
-  dragStyle: CSSProperties | undefined
+  dragRef: RefObject<Nullable<HTMLElement>>
+  dragStyle?: CSSProperties
   headerDragProps: Pick<
     React.HTMLAttributes<HTMLElement>,
     'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel' | 'onLostPointerCapture'
   >
   overlayAriaLabel: string
   titleText: string
-  stageLine: string | null
+  stageLine: Nullable<string>
   closeAriaLabel: string
   emptyText: string
   items: BackgroundConsoleItem[]
@@ -60,7 +60,7 @@ export function BackgroundConsoleOverlay({
       ref={dragRef}
       className={styles.backgroundConsoleOverlay}
       aria-label={overlayAriaLabel}
-      style={dragStyle}
+      style={dragStyle || undefined}
     >
       <header className={styles.backgroundConsoleHeader} {...headerDragProps}>
         <div className={styles.backgroundConsoleHeading}>

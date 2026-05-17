@@ -17,14 +17,14 @@ import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 export interface ChangesPanelWorkingTreeViewProps {
   t: I18nContextValue['t']
   branch: string
-  summary: SystemWorkspaceGitSummary | null
-  status: SystemWorkspaceGitSummary['status'] | null
+  summary: Nullable<SystemWorkspaceGitSummary>
+  status: Nullable<SystemWorkspaceGitSummary['status']>
   changeItems: WorkbenchGitChangeItem[]
-  selectedItem: WorkbenchGitChangeItem | null
-  pendingFileAction: string | null
-  diffPreview: WorkbenchGitDiffPreview | null
+  selectedItem: Nullable<WorkbenchGitChangeItem>
+  pendingFileAction: Nullable<string>
+  diffPreview: Nullable<WorkbenchGitDiffPreview>
   isLoadingDiff: boolean
-  diffError: string | null
+  diffError: Nullable<string>
   diffRows: WorkbenchUnifiedDiffRow[]
   onOpenChange: (item: WorkbenchGitChangeItem) => void
   onFileAction: (item: WorkbenchGitChangeItem, action: WorkspaceGitFileAction) => void

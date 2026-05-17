@@ -244,7 +244,7 @@ function shouldEnableAirJellyReasoning(config: AirJellyAgentModelConfig): boolea
 /** 为支持 reasoning 的 provider 构造对应 providerOptions。 */
 function createAirJellyReasoningProviderOptions(
   config: AirJellyAgentModelConfig
-): ProviderOptions | null {
+): Nullable<ProviderOptions> {
   if (!shouldEnableAirJellyReasoning(config)) {
     return null
   }

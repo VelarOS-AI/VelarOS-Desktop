@@ -275,7 +275,7 @@ export function buildMemoryTemplateMetadata(input: MemoryTemplateMetadataInput):
   }
 }
 
-function normalizeEvidenceItem(value: unknown): MemoryTemplateEvidence | null {
+function normalizeEvidenceItem(value: unknown): Nullable<MemoryTemplateEvidence> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return null
   }
@@ -310,7 +310,7 @@ function normalizeEvidenceFieldValue(value: unknown): unknown {
     return value
   }
 
-  if (typeof value === 'boolean' || value === null) {
+  if (typeof value === 'boolean' || value == null) {
     return value
   }
 
@@ -327,8 +327,8 @@ function normalizeEvidenceFieldValue(value: unknown): unknown {
   return undefined
 }
 
-function normalizeOptionalTimestamp(value: unknown): number | null | undefined {
-  if (value === null) {
+function normalizeOptionalTimestamp(value: unknown): LooseOptional<number> {
+  if (value == null) {
     return null
   }
 

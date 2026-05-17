@@ -13,10 +13,10 @@ import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export interface ChangesPanelFileDiffPreviewProps {
   t: I18nContextValue['t']
-  diffPreview: WorkbenchGitDiffPreview | null
+  diffPreview: Nullable<WorkbenchGitDiffPreview>
   isLoadingDiff: boolean
-  diffError: string | null
-  selectedItem: WorkbenchGitChangeItem | null
+  diffError: Nullable<string>
+  selectedItem: Nullable<WorkbenchGitChangeItem>
   diffRows: WorkbenchUnifiedDiffRow[]
 }
 

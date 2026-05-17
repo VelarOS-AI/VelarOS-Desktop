@@ -13,7 +13,7 @@ const cx = StyleUtils.bindCx(styles)
 
 export interface WorktreeGitChipProps {
   rootPath: string
-  summary: SystemWorkspaceGitSummary | null
+  summary: Nullable<SystemWorkspaceGitSummary>
 }
 
 export interface TopBarPromotionMergeProps {
@@ -23,8 +23,8 @@ export interface TopBarPromotionMergeProps {
 }
 
 export interface TopBarPortalContentProps {
-  worktreeGit: WorktreeGitChipProps | null
-  promotionMerge: TopBarPromotionMergeProps | null
+  worktreeGit: Nullable<WorktreeGitChipProps>
+  promotionMerge: Nullable<TopBarPromotionMergeProps>
   targetChatOpen: boolean
   onToggleTargetChat: () => void
 }

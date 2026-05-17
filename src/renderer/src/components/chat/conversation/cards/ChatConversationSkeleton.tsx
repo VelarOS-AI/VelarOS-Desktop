@@ -5,9 +5,11 @@ import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/cards/ChatConversationSkeleton.module.css'
 
+const cx = StyleUtils.bindCx(styles)
+
 interface ChatConversationSkeletonProps {
   variant?: 'default' | 'side'
-  composer?: ReactElement | null
+  composer?: LooseOptional<ReactElement>
 }
 
 /**
@@ -25,22 +27,22 @@ function ChatConversationSkeleton({
     <section className={styles.root} aria-busy="true" aria-label={t('chat.loadingConversation')}>
       <div className={styles.messageList}>
         <div
-          className={StyleUtils.cx(styles.messageListInner, isSide && styles.messageListInnerSide)}
+          className={cx("messageListInner", isSide && "messageListInnerSide")}
         >
           <div className={styles.row}>
-            <div className={StyleUtils.cx(styles.bubble, isSide && styles.bubbleCompact)} />
+            <div className={cx("bubble", isSide && "bubbleCompact")} />
           </div>
-          <div className={StyleUtils.cx(styles.row, styles.rowUser)}>
-            <div className={StyleUtils.cx(styles.bubble, styles.bubbleUser)} />
+          <div className={cx("row", "rowUser")}>
+            <div className={cx("bubble", "bubbleUser")} />
           </div>
           <div className={styles.row}>
-            <div className={StyleUtils.cx(styles.bubble, isSide && styles.bubbleCompact)} />
+            <div className={cx("bubble", isSide && "bubbleCompact")} />
           </div>
         </div>
       </div>
 
       <div className={styles.inputDock}>
-        <div className={StyleUtils.cx(styles.inputDockInner, isSide && styles.inputDockInnerSide)}>
+        <div className={cx("inputDockInner", isSide && "inputDockInnerSide")}>
           {composer ?? (
             <div className={styles.composer}>
               <div className={styles.composerLine} />

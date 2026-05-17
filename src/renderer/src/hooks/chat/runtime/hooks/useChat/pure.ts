@@ -27,7 +27,7 @@ export function removeQueuedSubmission(
   return nextBySession
 }
 
-export function buildMemorySaveCardBlock(event: MemoryBackgroundJobFinishedEvent): MemorySaveCardBlock | null {
+export function buildMemorySaveCardBlock(event: MemoryBackgroundJobFinishedEvent): Nullable<MemorySaveCardBlock> {
   if (!event.ok || !event.memory) {
     return null
   }
@@ -74,7 +74,7 @@ export function collectCompletedAssistantMessageIds(sessions: ChatSession[]): Se
   return ids
 }
 
-export function findQuestionForAssistant(messages: ChatMessage[], assistantIndex: number): ChatMessage | null {
+export function findQuestionForAssistant(messages: ChatMessage[], assistantIndex: number): Nullable<ChatMessage> {
   for (let index = assistantIndex - 1; index >= 0; index -= 1) {
     const message = messages[index]
     if (message?.role === 'user') {

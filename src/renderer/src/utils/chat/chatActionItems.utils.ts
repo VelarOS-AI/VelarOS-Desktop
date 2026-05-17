@@ -20,7 +20,7 @@ export interface ChatActionItem {
   openPath?: string
 }
 
-function normalizePathCandidate(value: unknown): string | null {
+function normalizePathCandidate(value: unknown): Nullable<string> {
   if (typeof value !== 'string') {
     return null
   }

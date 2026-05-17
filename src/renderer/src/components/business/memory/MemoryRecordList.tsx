@@ -14,6 +14,8 @@ import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/business/memory/MemoryRecordList.module.css'
 
+const cx = StyleUtils.bindCx(styles)
+
 export type MemoryRecordListPillTone =
   | 'kind-session'
   | 'kind-user'
@@ -39,9 +41,9 @@ export interface MemoryRecordListItem {
   /** Trimmed `MemoryRecord.source`. */
   sourceRecord: string
   /** Workspace folder from metadata when known. */
-  sourceWorkspaceFolder: string | null
+  sourceWorkspaceFolder: Nullable<string>
   /** Full workspace path for tooltip on folder line. */
-  sourceWorkspaceTitle: string | null
+  sourceWorkspaceTitle: Nullable<string>
   /** Combined key for locale-aware sorting of the source column. */
   sourceSortKey: string
   badges?: MemoryRecordListBadge[]
@@ -53,7 +55,7 @@ export interface MemoryRecordListItem {
 
 export interface MemoryRecordListProps {
   items: MemoryRecordListItem[]
-  selectedId?: string | null
+  selectedId?: LooseOptional<string>
   emptyLabel: ReactNode
   loading?: boolean
   loadingSlot?: ReactNode
@@ -146,7 +148,7 @@ function MemoryRecordListImpl({
               <Badge
                 key={badge.id}
                 variant={badge.variant ?? 'secondary'}
-                className={StyleUtils.cx(styles.memoryTag, memoryPillClass(badge.pillTone))}
+                className={StyleUtils.cn(cx("memoryTag"), memoryPillClass(badge.pillTone))}
               >
                 {badge.label}
               </Badge>
@@ -179,17 +181,14 @@ function MemoryRecordListImpl({
         return (
           <div className={styles.cellSourceStack} title={titleAttr}>
             {rec ? (
-              <span className={StyleUtils.cx(styles.cellSourceLine, styles.cellSourceLineStrong)}>
+              <span className={cx("cellSourceLine", "cellSourceLineStrong")}>
                 {rec}
               </span>
             ) : null}
             {ws ? (
               <span
-                className={StyleUtils.cx(
-                  styles.cellSourceLine,
-                  rec ? styles.cellSourceLineMuted : styles.cellSourceLineStrong
-                )}
-                title={item.sourceWorkspaceTitle || undefined}
+                className={cx("cellSourceLine", rec ? "cellSourceLineMuted" : "cellSourceLineStrong")}
+                title={item.sourceWorkspaceTitle as string}
               >
                 {ws}
               </span>
@@ -228,7 +227,7 @@ function MemoryRecordListImpl({
   return (
     <div
       data-business-memory-record-list
-      className={StyleUtils.cx(styles.root, scrollableBody && styles.rootFill, className)}
+      className={StyleUtils.cn(cx("root", scrollableBody && "rootFill"), className)}
       style={rootStyle}
     >
       <BusinessDataTable

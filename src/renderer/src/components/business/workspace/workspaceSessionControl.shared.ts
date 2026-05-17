@@ -20,11 +20,11 @@ export interface WorkspaceSessionControlProps {
 }
 
 export interface WorkspaceSessionFlyoutWorkspaceState {
-  activeRootEntry: WorkspaceRootEntry | null
+  activeRootEntry: Nullable<WorkspaceRootEntry>
   activeRootLabel: string
-  activeBrowserSiteContext: BrowserSiteContext | null
+  activeBrowserSiteContext: Nullable<BrowserSiteContext>
   browserSiteUrls: string[]
-  error?: string | null
+  error?: LooseOptional<string>
   isMutating: boolean
   workspaceRoots: WorkspaceRootEntry[]
   /** debug 模式下的会话标识；有浏览器上下文或项目工区时主文案仍显示工作区名，此项用于悬停提示 */

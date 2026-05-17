@@ -36,7 +36,7 @@ export const ArtifactToolRender = memo(function ArtifactToolRender({
   compact?: boolean
   sessionId?: string
   formatPathForDisplay?: (path: string) => string
-}): React.ReactElement | null {
+}): Nullable<React.ReactElement> {
   const { t, messageLatest: noticeLatest, tLatest } = useStableGlobalMessageTranslate()
   const args = readRecord(block.args)
   const result = readRecord(block.result)

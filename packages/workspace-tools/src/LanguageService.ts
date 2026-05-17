@@ -32,7 +32,7 @@ export interface LanguageImportRecord {
   isTypeOnly: boolean
   importedNames: string[]
   raw: string
-  resolvedPath?: string | null
+  resolvedPath?: LooseOptional<string>
 }
 
 export interface LanguageExportRecord {
@@ -162,8 +162,8 @@ class LanguageServiceRegistry {
     return [...this.services.values()]
   }
 
-  public getService(id: string): LanguageNavigationService | null {
-    return this.services.get(id) ?? null
+  public getService(id: string): Nullable<LanguageNavigationService> {
+    return (<T,>(value: T) => (isPresent(value) ? value : null))(this.services.get(id))
   }
 }
 

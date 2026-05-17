@@ -30,7 +30,7 @@ const EmbeddedGatewaySigningParts = {
  * 为每个请求清理旧鉴权头，写入 Bearer token、User-Agent 和 HMAC 签名头。
  */
 class AirJellyGatewaySigner {
-  private secret: Buffer | null = null
+  private secret: Nullable<Buffer> = null
 
   /** 构造带签名的 fetch init。 */
   public buildSignedInit(

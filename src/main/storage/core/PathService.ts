@@ -41,7 +41,7 @@ const BrowserMultiPartPublicSuffixes = new Set([
  * 写文件时仍会因为目录缺失收到更精确的 ENOENT，自身具备恢复能力。
  */
 class StoragePathService extends Singleton {
-  private logInstance: ReturnType<typeof logRuntime.tag> | null = null
+  private logInstance: Nullable<ReturnType<typeof logRuntime.tag>> = null
 
   private get log(): ReturnType<typeof logRuntime.tag> {
     if (!this.logInstance) {
@@ -290,7 +290,7 @@ class StoragePathService extends Singleton {
   }
 
   /** 从 hostname 中提取站点级 host，尽量处理常见二级公共后缀。 */
-  private getBrowserSiteHost(hostname: string): string | null {
+  private getBrowserSiteHost(hostname: string): Nullable<string> {
     const host = hostname.toLowerCase().replace(/^www\./, '')
     if (!host) {
       return null

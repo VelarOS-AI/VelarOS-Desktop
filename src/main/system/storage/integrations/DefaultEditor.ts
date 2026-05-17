@@ -28,7 +28,7 @@ const DarwinApplicationSearchTimeoutMs = 2_500
  */
 class DefaultEditorStore {
   private readonly log = Log.tag('DefaultEditorStore')
-  private cachedOptions: Promise<SystemDefaultEditorOption[]> | null = null
+  private cachedOptions: Nullable<Promise<SystemDefaultEditorOption[]>> = null
 
   constructor(private readonly shellEnvService: ShellEnvService) {}
 
@@ -105,7 +105,7 @@ class DefaultEditorStore {
    *
    * 先查常见目录，再用 metadata 命令补充系统索引里的应用位置。
    */
-  private async findDarwinApplicationPath(applicationName: string): Promise<string | null> {
+  private async findDarwinApplicationPath(applicationName: string): Promise<Nullable<string>> {
     const bundleName = `${applicationName}.app`
     const candidatePaths = platformCompatibility.getDarwinApplicationSearchPaths(
       applicationName,
@@ -122,7 +122,7 @@ class DefaultEditorStore {
   }
 
   /** 通过 macOS metadata 搜索应用包。 */
-  private async findDarwinApplicationWithMetadata(bundleName: string): Promise<string | null> {
+  private async findDarwinApplicationWithMetadata(bundleName: string): Promise<Nullable<string>> {
     const commandSpec = platformCompatibility.getDarwinApplicationMetadataSearchSpec(bundleName)
     if (!commandSpec) {
       return null
@@ -158,7 +158,7 @@ class DefaultEditorStore {
   private async resolveCommandPath(
     command: string,
     env: NodeJS.ProcessEnv
-  ): Promise<string | null> {
+  ): Promise<Nullable<string>> {
     if (isAbsolute(command) || platformCompatibility.isPathLikeCommand(command)) {
       return (await this.isExecutable(command)) ? command : null
     }
@@ -184,7 +184,7 @@ class DefaultEditorStore {
   }
 
   /** 读取应用/命令图标并转成 data URL。 */
-  private async loadIconDataUrl(path: string): Promise<string | null> {
+  private async loadIconDataUrl(path: string): Promise<Nullable<string>> {
     try {
       const icon = await app.getFileIcon(path, { size: 'normal' })
       return icon.isEmpty() ? null : icon.toDataURL()

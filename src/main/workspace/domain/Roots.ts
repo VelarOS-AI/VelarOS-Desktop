@@ -19,15 +19,15 @@ interface WorkspaceSessionState {
   /** renderer/source 会话 id。 */
   sessionId: string
   /** 每个会话固定拥有的临时工作区根目录。 */
-  sessionRoot: string | null
+  sessionRoot: Nullable<string>
   /** 用户显式添加的项目根目录。 */
   roots: string[]
   /** 当前默认项目根，工具和 Workbench 默认从这里解析相对路径。 */
-  activeRoot: string | null
+  activeRoot: Nullable<string>
   /** 单次执行临时覆盖的根目录，例如 browser workspace 或显式 root override。 */
-  executionRootOverride: string | null
+  executionRootOverride: Nullable<string>
   /** 当前会话绑定的浏览器站点上下文。 */
-  browserSiteContext: BrowserSiteContext | null
+  browserSiteContext: Nullable<BrowserSiteContext>
   /** 允许切换到的额外根目录。 */
   switchAuthorizedRoots: string[]
   /** 允许写入/修改的额外根目录。 */
@@ -36,7 +36,7 @@ interface WorkspaceSessionState {
 
 interface ForkWorkspaceSessionContextOptions {
   /** 子会话可指定一个新的活动 root。 */
-  activeRootOverride?: string | null
+  activeRootOverride?: LooseOptional<string>
   /** 是否继承父会话浏览器站点上下文。 */
   inheritBrowserContext?: boolean
 }
@@ -98,8 +98,8 @@ class WorkspaceRootService {
    * 仅用于跨 session 归属性校验（如 WorkspaceTransactionPreviewCache rollback/preview）；
    * 大部分领域逻辑请走 getExecutionRootPath 等明确语义方法。
    */
-  public getCurrentSessionId(): string | null {
-    return this.contextStorage.getStore()?.sessionId ?? null
+  public getCurrentSessionId(): Nullable<string> {
+    return (<T,>(value: T) => (isPresent(value) ? value : null))(this.contextStorage.getStore()?.sessionId)
   }
 
   /** 从父 session 派生子 session，常用于子 Agent 或独立执行继承工作区上下文。 */
@@ -182,7 +182,7 @@ class WorkspaceRootService {
   }
 
   /** 获取当前/指定 session 的浏览器站点上下文。 */
-  public getBrowserSiteContext(sessionId?: string): BrowserSiteContext | null {
+  public getBrowserSiteContext(sessionId?: string): Nullable<BrowserSiteContext> {
     return this.getCurrentState(sessionId).browserSiteContext
   }
 
@@ -192,7 +192,7 @@ class WorkspaceRootService {
   }
 
   /** 读取 active root；没有 active root 时回退到 session 临时根。 */
-  public getActiveRootPath(sessionId?: string): string | null {
+  public getActiveRootPath(sessionId?: string): Nullable<string> {
     const state = this.getCurrentState(sessionId)
     return state.activeRoot ?? state.sessionRoot
   }
@@ -220,7 +220,7 @@ class WorkspaceRootService {
   }
 
   /** 读取 session 自带的临时工作区根目录。 */
-  public getSessionRootPath(sessionId?: string): string | null {
+  public getSessionRootPath(sessionId?: string): Nullable<string> {
     return this.getCurrentState(sessionId).sessionRoot
   }
 
@@ -263,15 +263,15 @@ class WorkspaceRootService {
   }
 
   /** 找到覆盖某路径的最具体用户项目 root；找不到时返回 null。 */
-  public findUserRootForPath(sessionId: string, path: string): string | null {
+  public findUserRootForPath(sessionId: string, path: string): Nullable<string> {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
     return (
-      state.roots
+      (<T,>(value: T) => (isPresent(value) ? value : null))(state.roots
         .map((rootPath) => resolve(rootPath))
         .filter((rootPath, index, allRoots) => allRoots.indexOf(rootPath) === index)
         .filter((rootPath) => this.isSameOrChild(rootPath, resolvedPath))
-        .sort((left, right) => right.length - left.length)[0] ?? null
+        .sort((left, right) => right.length - left.length)[0])
     )
   }
 
@@ -545,7 +545,7 @@ class WorkspaceRootService {
   }
 
   /** 按持久状态判断 root 来源，避免把 session/browser 临时目录当成项目。 */
-  private classifyRootKind(state: WorkspaceSessionState, path: string | null): WorkspaceRootKind {
+  private classifyRootKind(state: WorkspaceSessionState, path: Nullable<string>): WorkspaceRootKind {
     if (!path) {
       return 'detached'
     }

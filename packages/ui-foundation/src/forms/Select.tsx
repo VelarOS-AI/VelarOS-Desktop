@@ -31,7 +31,7 @@ export interface SelectOption<T extends string = string> {
 export interface SelectProps<T extends string = string> extends VariantProps<
   typeof selectVariants
 > {
-  value?: T | null
+  value?: LooseOptional<T>
   options: Array<SelectOption<T>>
   placeholder?: string
   disabled?: boolean
@@ -53,14 +53,14 @@ function SelectImpl<T extends string>({
   onChange,
 }: SelectProps<T>): ReactElement {
   let normalizedValue: T | undefined
-  if (value === null) {
+  if (value == null) {
     normalizedValue = undefined
   } else {
     normalizedValue = value
   }
 
   const selected = useMemo(
-    () => options.find((option) => option.value === normalizedValue) ?? null,
+    () => (<T,>(value: T) => (isPresent(value) ? value : null))(options.find((option) => option.value === normalizedValue)),
     [options, normalizedValue],
   )
 

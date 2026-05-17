@@ -56,9 +56,9 @@ interface SoloLoopRoleRuntime {
     provider: ChatProviderId
     model: string
     status: 'selected' | 'skipped'
-    reason?: string | null
+    reason?: LooseOptional<string>
   }>
-  fallbackReason?: string | null
+  fallbackReason?: LooseOptional<string>
 }
 
 interface SoloLoopEvents extends StreamTurnEvents, ToolExecutorEvents, AutoVerificationEvents {
@@ -109,7 +109,7 @@ interface SoloLoopRunContext<TContext extends SoloLoopToolContext> {
     messages: ModelMessage[]
     roleResolution: AgentRoleResolution
     toolContext: TContext
-    codingSignals?: CodingContextSignals | null
+    codingSignals?: LooseOptional<CodingContextSignals>
     stepBudget?: {
       turn: number
       maxSteps: number
@@ -117,7 +117,7 @@ interface SoloLoopRunContext<TContext extends SoloLoopToolContext> {
     promptFeatures?: AgentConfig['promptFeatures']
   }): Promise<{
     systemPrompt: string
-    devEnvironmentContext: string | null
+    devEnvironmentContext: Nullable<string>
     stableCutoff: number
     promptSegments: PromptSegmentTrace[]
     skippedPromptSegments: SkippedPromptSegmentTrace[]
@@ -125,21 +125,21 @@ interface SoloLoopRunContext<TContext extends SoloLoopToolContext> {
   buildTurnContextPayload(args: {
     turn: number
     roleResolution: AgentRoleResolution
-    roleRuntimeModel: {
+    roleRuntimeModel: LooseOptional<{
       provider: ChatProviderId
       model: string
-      contextWindow?: number | null
+      contextWindow?: LooseOptional<number>
       resolutionSource: 'provider-pool' | 'chat-config'
       resolutionTrace: Array<{
         provider: ChatProviderId
         model: string
         status: 'selected' | 'skipped'
-        reason?: string | null
+        reason?: LooseOptional<string>
       }>
-      fallbackReason?: string | null
-    } | null
+      fallbackReason?: LooseOptional<string>
+    }>
     systemPrompt: string
-    devEnvironmentContext: string | null
+    devEnvironmentContext: Nullable<string>
     stableCutoff: number
     promptSegments: PromptSegmentTrace[]
     skippedPromptSegments: SkippedPromptSegmentTrace[]
@@ -152,7 +152,7 @@ interface SoloLoopRunContext<TContext extends SoloLoopToolContext> {
 type SoloLoopToolRegistry<TContext extends SoloLoopToolContext> =
   AgentLoopToolRegistry<TContext> &
   ToolExecutionPolicyRegistry & {
-  getDescriptor(toolName: string): LooseOptional<{ categoryId?: ToolCategoryId | null }>
+  getDescriptor(toolName: string): LooseOptional<{ categoryId?: LooseOptional<ToolCategoryId> }>
 }
 
 interface ExecuteSoloModeStreamLoopArgs<
@@ -176,12 +176,12 @@ interface ExecuteSoloModeStreamLoopArgs<
   /** 当前 solo profile 解析出的角色和工具能力。 */
   resolution: AgentRoleResolution
   /** 本次任务的项目/记忆/知识召回信号。 */
-  codingSignals?: CodingContextSignals | null
+  codingSignals?: LooseOptional<CodingContextSignals>
   /**
    * 在长会话中按节奏刷新 codingSignals 的回调；缺省时使用初始 codingSignals 直至 loop 结束。
    * 返回 null 表示当前轮无法刷新（例如无项目工作区），保留上一份信号继续使用。
    */
-  refreshCodingSignals?: (history: ModelMessage[]) => Promise<CodingContextSignals | null>
+  refreshCodingSignals?: (history: ModelMessage[]) => Promise<Nullable<CodingContextSignals>>
   /** 向 UI 输出 agent/state/debug 事件的总线。 */
   events: TEvents
 }
@@ -238,7 +238,7 @@ class SoloStreamLoop<
   public async execute(
     args: ExecuteSoloModeStreamLoopArgs<TContext, TEvents>
   ): Promise<SoloModeStreamLoopResult> {
-    let codingSignals = args.codingSignals ?? null
+    let codingSignals = (isPresent(args.codingSignals) ? args.codingSignals : null)
     for (let turn = 1; turn <= args.maxSteps; turn += 1) {
       // TODO[主链路-26]: 一轮模型调用从这里开始；每次循环最多发起一次 LLM 请求，tool result 可能把流程带回下一轮。
       if (args.abortController.signal.aborted) {
@@ -254,7 +254,7 @@ class SoloStreamLoop<
       ) {
         try {
           const refreshed = await args.refreshCodingSignals(args.history)
-          if (refreshed !== null) {
+          if (refreshed != null) {
             codingSignals = refreshed
             this.log.debug('编码信号已刷新', { turn })
           }
@@ -324,10 +324,10 @@ class SoloStreamLoop<
           roleRuntimeModel: {
             provider: roleRuntime.providerId,
             model: roleRuntime.model,
-            contextWindow: roleRuntime.contextWindow ?? null,
+            contextWindow: (isPresent(roleRuntime.contextWindow) ? roleRuntime.contextWindow : null),
             resolutionSource: roleRuntime.resolutionSource,
             resolutionTrace: roleRuntime.resolutionTrace,
-            fallbackReason: roleRuntime.fallbackReason ?? null,
+            fallbackReason: (isPresent(roleRuntime.fallbackReason) ? roleRuntime.fallbackReason : null),
           },
           systemPrompt,
           devEnvironmentContext,

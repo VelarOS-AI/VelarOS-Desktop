@@ -129,7 +129,7 @@ const DIFF_TABLE_SUPPORTS_RESIZE_OBSERVER = !!window.ResizeObserver
 
 export interface FileChangeSummaryListEntry {
   key: string
-  rootPath?: string | null
+  rootPath?: LooseOptional<string>
   path: string
   added: number
   removed: number
@@ -267,9 +267,9 @@ function DiffTable({
   language: string
 }): ReactElement {
   const { t } = useI18n()
-  const tableRef = useRef<HTMLDivElement | null>(null)
+  const tableRef = useRef<HTMLDivElement>(null)
   const timers = useTimerScope('FileChangeSummaryList')
-  const scrollFrameRef = useRef<TimerLease | null>(null)
+  const scrollFrameRef = useRef<TimerLease>(null)
   const pendingScrollTopRef = useRef(0)
   const [scrollTop, setScrollTop] = useState(0)
   const [viewportHeight, setViewportHeight] = useState(DIFF_TABLE_FALLBACK_HEIGHT)
@@ -324,7 +324,7 @@ function DiffTable({
     (event: UIEvent<HTMLDivElement>) => {
       pendingScrollTopRef.current = event.currentTarget.scrollTop
 
-      if (scrollFrameRef.current !== null) {
+      if (scrollFrameRef.current != null) {
         return
       }
 
@@ -371,7 +371,7 @@ function DiffTable({
 
   useEffect(
     () => () => {
-      if (scrollFrameRef.current !== null) {
+      if (scrollFrameRef.current != null) {
         scrollFrameRef.current.cancel()
       }
     },

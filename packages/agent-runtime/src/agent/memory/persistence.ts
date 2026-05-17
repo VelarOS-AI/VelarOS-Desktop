@@ -24,7 +24,7 @@ class CodingMemoryPersistence {
   private readonly maxSummaryLength = 220
   private readonly maxOutcomeLength = 400
 
-  public buildCodingMemoryBundle(options: BuildCodingMemoryBundleOptions): CodingMemoryBundle | null {
+  public buildCodingMemoryBundle(options: BuildCodingMemoryBundleOptions): Nullable<CodingMemoryBundle> {
     if (!this.shouldPersistCandidate(options.candidate)) {
       return null
     }
@@ -66,7 +66,7 @@ class CodingMemoryPersistence {
         symbolHints,
         suggestedToolFlow,
         options.workspaceRoot,
-        options.existingProjectMemory ?? null,
+        (isPresent(options.existingProjectMemory) ? options.existingProjectMemory : null),
       ),
       taskMemory: detectedUserTask
         ? this.buildTaskMemory(
@@ -79,13 +79,13 @@ class CodingMemoryPersistence {
             symbolHints,
             suggestedToolFlow,
             options.workspaceRoot,
-            options.existingTaskMemory ?? null,
+            (isPresent(options.existingTaskMemory) ? options.existingTaskMemory : null),
           )
         : null,
     }
   }
 
-  public buildCodingReviewCandidate(options: BuildCodingMemoryBundleOptions): MemoryUpsertInput | null {
+  public buildCodingReviewCandidate(options: BuildCodingMemoryBundleOptions): Nullable<MemoryUpsertInput> {
     if (this.shouldPersistCandidate(options.candidate) || !options.candidate.changedPaths.length) {
       return null
     }
@@ -227,7 +227,7 @@ class CodingMemoryPersistence {
 
   private buildSessionMemory(
     userTask: string,
-    assistantOutcome: string | null,
+    assistantOutcome: Nullable<string>,
     changedPaths: string[],
     verificationNotes: string[],
     structuralPaths: string[],
@@ -274,7 +274,7 @@ class CodingMemoryPersistence {
 
   private buildProjectMemory(
     userTask: string,
-    assistantOutcome: string | null,
+    assistantOutcome: Nullable<string>,
     latestEntry: string,
     changedPaths: string[],
     verificationNotes: string[],
@@ -282,7 +282,7 @@ class CodingMemoryPersistence {
     symbolHints: string[],
     suggestedToolFlow: string[],
     workspaceRoot: string,
-    existingProjectMemory: MemoryRecord | null,
+    existingProjectMemory: Nullable<MemoryRecord>,
   ): MemoryUpsertInput {
     const projectName = basename(workspaceRoot) || workspaceRoot
     const recentEntries = this.metadataHelper.mergeRecentEntries(existingProjectMemory, latestEntry)
@@ -361,7 +361,7 @@ class CodingMemoryPersistence {
 
   private buildTaskMemory(
     userTask: string,
-    assistantOutcome: string | null,
+    assistantOutcome: Nullable<string>,
     latestEntry: string,
     changedPaths: string[],
     verificationNotes: string[],
@@ -369,7 +369,7 @@ class CodingMemoryPersistence {
     symbolHints: string[],
     suggestedToolFlow: string[],
     workspaceRoot: string,
-    existingTaskMemory: MemoryRecord | null,
+    existingTaskMemory: Nullable<MemoryRecord>,
   ): MemoryUpsertInput {
     const taskKey = this.textHelper.getTaskKey(userTask)
     const recentEntries = this.metadataHelper.mergeRecentEntries(existingTaskMemory, latestEntry)

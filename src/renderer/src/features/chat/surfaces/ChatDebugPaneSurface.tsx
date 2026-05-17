@@ -1,7 +1,6 @@
-import { type ReactElement, useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import type {
-  ActiveContextGovernanceApplyResult,
   ActiveContextGovernanceDecision,
   ActiveContextGovernanceReport,
   ActiveContextGovernanceSuggestion,
@@ -17,7 +16,7 @@ interface ChatDebugPaneSurfaceProps {
   open: boolean
   onOpenChange?: (open: boolean) => void
   turnContexts: ChatTurnContextSnapshot[]
-  contextView?: ChatSessionContextView | null
+  contextView?: LooseOptional<ChatSessionContextView>
   contextViews?: ChatSessionContextView[]
   onRestoreContextView?: (viewId: string) => void | Promise<unknown>
 }
@@ -30,11 +29,11 @@ export function ChatDebugPaneSurface({
   contextView = null,
   contextViews = [],
   onRestoreContextView,
-}: ChatDebugPaneSurfaceProps): ReactElement | null {
+}: ChatDebugPaneSurfaceProps) {
   const [retrievalIndexDiagnostics, setRetrievalIndexDiagnostics] =
-    useState<ChatContextRetrievalIndexDiagnostics | null>(null)
+    useState<Nullable<ChatContextRetrievalIndexDiagnostics>>(null)
   const [activeContextGovernanceReport, setActiveContextGovernanceReport] =
-    useState<ActiveContextGovernanceReport | null>(null)
+    useState<Nullable<ActiveContextGovernanceReport>>(null)
   const [pendingGovernanceSuggestionIds, setPendingGovernanceSuggestionIds] = useState<string[]>([])
 
   const refreshGovernanceReport = useCallback(async (): Promise<void> => {
@@ -46,7 +45,7 @@ export function ChatDebugPaneSurface({
     async (
       suggestion: ActiveContextGovernanceSuggestion,
       decision: ActiveContextGovernanceDecision
-    ): Promise<ActiveContextGovernanceApplyResult | null> => {
+    ) => {
       setPendingGovernanceSuggestionIds((ids) => [...new Set([...ids, suggestion.id])])
       try {
         const result = await rendererIpc.chat.applyActiveContextGovernance({

@@ -2,8 +2,8 @@ export interface WorkbenchDirectoryEntry {
   name: string
   path: string
   type: 'directory' | 'file'
-  size: number | null
-  modifiedAt: number | null
+  size: Nullable<number>
+  modifiedAt: Nullable<number>
   hasChildren: boolean
   gitIgnored?: boolean
 }
@@ -102,16 +102,16 @@ export interface WorkbenchProjectAiIndexStatus {
   status: WorkbenchProjectAiIndexState
   phase: WorkbenchProjectAiIndexPhase
   autoMemoryEnabled: boolean
-  memoryId: string | null
-  indexedAt: number | null
-  startedAt: number | null
-  updatedAt: number | null
+  memoryId: Nullable<string>
+  indexedAt: Nullable<number>
+  startedAt: Nullable<number>
+  updatedAt: Nullable<number>
   scannedFiles: number
   indexedFiles: number
   skippedFiles: number
-  error: string | null
-  packageName: string | null
-  packageManager: string | null
+  error: Nullable<string>
+  packageName: Nullable<string>
+  packageManager: Nullable<string>
   keyFileCount: number
   likelyCommandCount: number
   sourceRootCount: number
@@ -211,7 +211,7 @@ export interface WorkbenchLanguageServiceResolveResult {
   path: string
   languageId: string
   status: WorkbenchLanguageServiceStatus
-  service: WorkbenchLanguageServiceDescriptorSnapshot | null
+  service: Nullable<WorkbenchLanguageServiceDescriptorSnapshot>
   capabilities: WorkbenchLanguageServiceCapability[]
 }
 
@@ -352,8 +352,8 @@ export interface WorkbenchRunCommandResult {
   projectRoot: string
   command: string
   cwd: string
-  exitCode: number | null
-  signal: string | null
+  exitCode: Nullable<number>
+  signal: Nullable<string>
   stdout: string
   stderr: string
   durationMs: number
@@ -369,8 +369,8 @@ export interface WorkbenchRunCommandOutputEvent {
   stream: 'stderr' | 'stdout' | 'system'
   chunk: string
   closed?: boolean
-  exitCode?: number | null
-  signal?: string | null
+  exitCode?: LooseOptional<number>
+  signal?: LooseOptional<string>
 }
 
 export interface WorkbenchTerminalStartRequest {
@@ -400,20 +400,20 @@ export interface WorkbenchTerminalOutputEvent {
   stream: 'stderr' | 'stdout' | 'system'
   chunk: string
   closed?: boolean
-  exitCode?: number | null
-  signal?: string | null
+  exitCode?: LooseOptional<number>
+  signal?: LooseOptional<string>
 }
 
 /** Renderer → main：同步 Workbench 当前焦点文件与选区，供 Agent prompt 轻量提示。 */
 export interface WorkbenchReportAgentWorkspaceSignalsRequest {
   projectRoot: string
   /** 当前侧栏选中的 chat session；非 chat（如 dev console）可为 null，避免串会话。 */
-  chatSessionId?: string | null
-  focusedRelativePath?: string | null
+  chatSessionId?: LooseOptional<string>
+  focusedRelativePath?: LooseOptional<string>
   selection?: {
     startLine: number
     endLine: number
     startColumn?: number
     endColumn?: number
-  } | null
+  }
 }

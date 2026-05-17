@@ -66,9 +66,9 @@ export const DynamicHandlesInstruction =
  * - `handlesSegment`：从动态句柄标记到消息末尾的整段原文。
  */
 export interface ParsedContextOSGeneratedMessage {
-  summarySegment: string | null
-  evidenceSegment: string | null
-  handlesSegment: string | null
+  summarySegment: Nullable<string>
+  evidenceSegment: Nullable<string>
+  handlesSegment: Nullable<string>
 }
 
 /** 判断一条 ModelMessage 是否是压缩流水线产出的合成消息。 */
@@ -91,7 +91,7 @@ export function isContextOSGeneratedAssistantMessage(message: ModelMessage): boo
  */
 export function parseContextOSGeneratedMessage(
   message: ModelMessage,
-): ParsedContextOSGeneratedMessage | null {
+): Nullable<ParsedContextOSGeneratedMessage> {
   if (!isContextOSGeneratedAssistantMessage(message)) {
     return null
   }
@@ -153,10 +153,10 @@ export function readCompactionSummaryBody(summarySegment: string): string {
  * - 证据 / 句柄 text 由各自模块产出，已包含自己的标记和说明。
  */
 export function buildContextOSGeneratedAssistantMessage(parts: {
-  summaryText: string | null | undefined
-  evidenceText: string | null | undefined
-  handlesText: string | null | undefined
-}): ModelMessage | null {
+  summaryText: LooseOptional<string>
+  evidenceText: LooseOptional<string>
+  handlesText: LooseOptional<string>
+}): Nullable<ModelMessage> {
   const blocks = [parts.summaryText, parts.evidenceText, parts.handlesText]
     .map((value) => (typeof value === 'string' ? value.trim() : ''))
     .filter((value) => value.length > 0)

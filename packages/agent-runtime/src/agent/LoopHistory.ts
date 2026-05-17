@@ -32,7 +32,7 @@ interface AgentLoopRuntime<TEvents> {
 interface AgentLoopToolDescriptor {
   name: string
   description: string
-  categoryId?: ToolCategoryId | null
+  categoryId?: LooseOptional<ToolCategoryId>
 }
 
 interface AgentLoopToolRegistry<TToolContext> {
@@ -69,7 +69,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
     // sanitizeHistoryForProvider 一次完成，避免每个 turn 双重 sanitize 同一份消息体。
     const sanitization = this.historyHelper.sanitizeHistory(
       args.history,
-      buildModelHistorySanitizeOptions(args.toolContext),
+      buildModelHistorySanitizeOptions(args.toolContext) || undefined,
       { skipPerMessageBudget: true }
     )
     if (sanitization.removedMessages > 0 || sanitization.changedMessages > 0) {

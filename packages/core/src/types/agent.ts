@@ -64,21 +64,21 @@ export interface StreamTurnContextPayload {
   roleExpectedOutput: AgentRoleExpectedOutputKind
   roleSkillMarkdown: string
   roleRouteNote: string
-  roleRuntimeModel: {
+  roleRuntimeModel: LooseOptional<{
     provider: ChatProviderId
     model: string
-    contextWindow?: number | null
+    contextWindow?: LooseOptional<number>
     resolutionSource: 'provider-pool' | 'chat-config'
     resolutionTrace: Array<{
       provider: ChatProviderId
       model: string
       status: 'selected' | 'skipped'
-      reason?: string | null
+      reason?: LooseOptional<string>
     }>
-    fallbackReason?: string | null
-  } | null
+    fallbackReason?: LooseOptional<string>
+  }>
   systemPrompt: string
-  devEnvironmentContext: string | null
+  devEnvironmentContext: Nullable<string>
   stableCutoff: number
   promptSegments: PromptSegmentTrace[]
   skippedPromptSegments: SkippedPromptSegmentTrace[]
@@ -105,18 +105,18 @@ export interface StreamWorkerThreadPayload {
   kind: 'worker-thread'
   event: StreamWorkerThreadEventKind
   threadId: string
-  taskId?: string | null
-  nodeId?: string | null
+  taskId?: LooseOptional<string>
+  nodeId?: LooseOptional<string>
   title: string
-  roleId?: AgentRoleId | null
-  phase?: TeamExecutionPhase | null
-  status?: ExecutionTaskStatus | null
-  workspaceTarget?: WorkspaceTaskTarget | null
-  dag?: PlanTaskDagContract | null
+  roleId?: LooseOptional<AgentRoleId>
+  phase?: LooseOptional<TeamExecutionPhase>
+  status?: LooseOptional<ExecutionTaskStatus>
+  workspaceTarget?: LooseOptional<WorkspaceTaskTarget>
+  dag?: LooseOptional<PlanTaskDagContract>
   timestamp: number
-  text?: string | null
-  summary?: string | null
-  error?: string | null
+  text?: LooseOptional<string>
+  summary?: LooseOptional<string>
+  error?: LooseOptional<string>
 }
 
 export type ToolExecutionPlanItemStatus = ExecutionTaskPlanStepStatus | 'in_progress'
@@ -134,7 +134,7 @@ export interface ToolExecutionPlanItem {
 }
 
 export interface ToolExecutionPlanUpdate {
-  explanation?: string | null
+  explanation?: LooseOptional<string>
   lifecycle?: 'active' | 'completed' | 'archived'
   plan: ToolExecutionPlanItem[]
 }
@@ -145,44 +145,44 @@ export interface ToolConfirmationDecisionOptions {
 }
 
 export interface ToolExecutionApi {
-  executionId: string | null
+  executionId: Nullable<string>
   awaitConfirmation: (message: string, abortSignal?: AbortSignal) => Promise<void>
   awaitConfirmationDecision: (
     message: string,
     abortSignal?: AbortSignal,
     options?: ToolConfirmationDecisionOptions
-  ) => Promise<{ approved: boolean; message: string | null; autoApproved?: boolean }>
+  ) => Promise<{ approved: boolean; message: Nullable<string>; autoApproved?: boolean }>
   awaitUserInput: (question: string, abortSignal?: AbortSignal) => Promise<string>
   createTask: (input: {
     kind?: 'delegated'
     title: string
     instruction: string
-    roleId: AgentRoleId | null
-    workflowType?: WorkflowType | null
-    expectedOutput?: AgentRoleExpectedOutputKind | null
-    delegatedByRoleId?: AgentRoleId | null
-    delegation?: AgentDelegationContract | null
-    linkedPlanStepId?: string | null
-    parentTaskId?: string | null
-  }) => ExecutionTaskRecord | null
+    roleId: Nullable<AgentRoleId>
+    workflowType?: LooseOptional<WorkflowType>
+    expectedOutput?: LooseOptional<AgentRoleExpectedOutputKind>
+    delegatedByRoleId?: LooseOptional<AgentRoleId>
+    delegation?: LooseOptional<AgentDelegationContract>
+    linkedPlanStepId?: LooseOptional<string>
+    parentTaskId?: LooseOptional<string>
+  }) => Nullable<ExecutionTaskRecord>
   startTask: (taskId: string) => void
-  completeTask: (taskId: string, result?: string | null) => void
+  completeTask: (taskId: string, result?: LooseOptional<string>) => void
   failTask: (taskId: string, error: string) => void
-  getCurrentTaskId: () => string | null
-  getCurrentTask: () => ExecutionTaskRecord | null
+  getCurrentTaskId: () => Nullable<string>
+  getCurrentTask: () => Nullable<ExecutionTaskRecord>
   getCurrentPlan: () => ExecutionTaskPlanStep[]
   updateCurrentPlan: (input: ToolExecutionPlanUpdate) => ExecutionTaskPlanStep[]
   getCurrentRecommendedAction: () => ExecutionTaskRecord['recommendedAction']
-  getCurrentExecutionAdvice: () => ExecutionTaskExecutionAdvice | null
+  getCurrentExecutionAdvice: () => Nullable<ExecutionTaskExecutionAdvice>
   validateDelegation: (
     targetRoleId: AgentRoleId,
-    currentRoleId: AgentRoleId | null,
+    currentRoleId: Nullable<AgentRoleId>,
     fallbackAllowedRoles?: AgentRoleId[]
   ) => {
     allowed: boolean
     allowedNextRoles: AgentRoleId[]
-    selectedPlanStepId: string | null
-    reason: string | null
+    selectedPlanStepId: Nullable<string>
+    reason: Nullable<string>
   }
 }
 
@@ -201,14 +201,31 @@ export interface AgentConfig {
   promptFeatures?: ChatPromptFeatureId[]
   windowId?: number
   abortController?: AbortController
-  execution?: ToolExecutionApi | null
+  execution?: LooseOptional<ToolExecutionApi>
   /**
    * Solo coding workflow orchestrator gate.
    * off/undefined keeps legacy Solo behavior; on enables phase policy enforcement.
    */
   orchestratorMode?: CodingOrchestratorMode
   selectedSkillIds?: string[]
-  developerContext?: AgentDeveloperContext | null
+  developerContext?: LooseOptional<AgentDeveloperContext>
+}
+
+export interface StreamToolResultEffects {
+  /** 是否应触发工作区版本刷新（写文件/移动/删除等） */
+  workspaceRefresh?: boolean
+  /** 是否产生了实际文件变更（非 dryRun 且非 unchanged） */
+  fileChanged?: boolean
+  /** 是否应触发浏览器上下文刷新 */
+  browserContextChanged?: boolean
+  /** 是否应触发工作区根目录变更 */
+  workspaceMutated?: boolean
+  /**
+   * 实际写入文件的工作区根目录绝对路径。
+   * 当工具通过显式 cwd 写入非 activeRoot 工作区时，此字段携带真实写入路径，
+   * 供 git 摘要刷新等逻辑按实际路径归属，而不是只看 activeRoot。
+   */
+  changedRoot?: string
 }
 
 export type AgentEvent =
@@ -224,7 +241,7 @@ export type AgentEvent =
       toolName: string
       args: Record<string, unknown>
       /** 工具所属类别，后端注入 */
-      categoryId?: import('./tool').ToolCategoryId | null
+      categoryId?: ToolCategoryId
     }
   | {
       type: 'tool-done'
@@ -232,7 +249,7 @@ export type AgentEvent =
       result: unknown
       error?: string
       /** 工具副作用语义，后端计算后附加 */
-      effects?: import('./index').StreamToolResultEffects
+      effects?: StreamToolResultEffects
       /** 工具结果抽取出的上下文证据 */
       evidence?: ChatContextEvidenceRecord[]
     }

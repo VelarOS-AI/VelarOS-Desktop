@@ -47,10 +47,10 @@ interface ProjectAnalysisSnapshot {
   discoveredProjects: SystemDiscoveredProject[]
   commandRuns: SystemCommandRunRecord[]
   backgroundTasks: SystemBackgroundTaskRecord[]
-  openPorts: SystemOpenPortInfo[] | null
-  processes: SystemProcessInfo[] | null
+  openPorts: Nullable<SystemOpenPortInfo[]>
+  processes: Nullable<SystemProcessInfo[]>
   workspaceRoots: string[]
-  gitStatusByRootPath: Map<string, WorkspaceGitStatusResult | null>
+  gitStatusByRootPath: Map<string, Nullable<WorkspaceGitStatusResult>>
   changedFilesByRootPath: Map<string, WorkspaceGitFileStatusEntry[]>
 }
 
@@ -61,7 +61,7 @@ interface BuildProjectAnalysisSnapshotOptions {
   backgroundTaskLimit?: number
   includeOpenPorts?: boolean
   openPortLimit?: number
-  processQuery?: SystemProcessQueryOptions | null
+  processQuery?: LooseOptional<SystemProcessQueryOptions>
 }
 
 /**
@@ -164,7 +164,7 @@ class ProjectAnalyzer {
   public async getProjectContext(
     sessionId: string,
     options: SystemProjectContextOptions = {}
-  ): Promise<SystemProjectContextSummary | null> {
+  ): Promise<Nullable<SystemProjectContextSummary>> {
     const project = await this.resolveProjectForContext(sessionId, options)
     if (!project) {
       return null
@@ -243,7 +243,7 @@ class ProjectAnalyzer {
       processes,
       workspaceRoots: this.workspaceRootService.listRoots(sessionId).map((entry) => entry.path),
       // Git 查询按 repo root 缓存，因为多个项目候选可能落在同一个仓库里。
-      gitStatusByRootPath: new Map<string, WorkspaceGitStatusResult | null>(),
+      gitStatusByRootPath: new Map<string, Nullable<WorkspaceGitStatusResult>>(),
       changedFilesByRootPath: new Map<string, WorkspaceGitFileStatusEntry[]>(),
     }
   }
@@ -282,9 +282,9 @@ class ProjectAnalyzer {
    */
   public async buildProjectContextFromProject(
     sessionId: string,
-    project: SystemDiscoveredProject | null,
+    project: Nullable<SystemDiscoveredProject>,
     snapshot?: ProjectAnalysisSnapshot
-  ): Promise<SystemProjectContextSummary | null> {
+  ): Promise<Nullable<SystemProjectContextSummary>> {
     if (!project) {
       return null
     }
@@ -350,7 +350,7 @@ class ProjectAnalyzer {
           ),
         })
       )
-      .filter((association) => options.includeUnmatched || association.project !== null)
+      .filter((association) => options.includeUnmatched || association.project != null)
       .sort(
         (left, right) =>
           right.confidence - left.confidence ||
@@ -370,7 +370,7 @@ class ProjectAnalyzer {
     sessionId: string,
     options: SystemProjectContextOptions,
     snapshot?: ProjectAnalysisSnapshot
-  ): Promise<SystemDiscoveredProject | null> {
+  ): Promise<Nullable<SystemDiscoveredProject>> {
     if (options.path?.trim()) {
       const resolvedPath = this.resolveProjectPath(sessionId, options.path)
       const snapshotProject = snapshot?.discoveredProjects.find(
@@ -414,7 +414,7 @@ class ProjectAnalyzer {
   }
 
   /** 判断某个路径是否属于项目目录。 */
-  public isPathWithinProject(projectPath: string, candidatePath: string | null): boolean {
+  public isPathWithinProject(projectPath: string, candidatePath: Nullable<string>): boolean {
     return isSystemPathWithinProject(projectPath, candidatePath)
   }
 
@@ -450,7 +450,7 @@ class ProjectAnalyzer {
     sessionId: string,
     project: SystemDiscoveredProject,
     snapshot?: ProjectAnalysisSnapshot
-  ): Promise<WorkspaceGitStatusResult | null> {
+  ): Promise<Nullable<WorkspaceGitStatusResult>> {
     const gitRootPath = this.getGitRootPathForProject(project)
     if (!gitRootPath) {
       return null
@@ -458,7 +458,7 @@ class ProjectAnalyzer {
 
     const cache = snapshot?.gitStatusByRootPath
     if (cache?.has(gitRootPath)) {
-      return cache.get(gitRootPath) ?? null
+      return (<T,>(value: T) => (isPresent(value) ? value : null))(cache.get(gitRootPath))
     }
 
     const gitStatus = await this.workspaceRootService.runWithRootOverride(
@@ -522,7 +522,7 @@ class ProjectAnalyzer {
   /** 项目有 repoRoot 时优先使用 repoRoot，否则使用项目路径。 */
   private getGitRootPathForProject(
     project: Pick<SystemDiscoveredProject, 'hasGit' | 'repoRoot' | 'path'>
-  ): string | null {
+  ): Nullable<string> {
     if (!project.hasGit) {
       return null
     }
@@ -566,14 +566,14 @@ class ProjectAnalyzer {
     return {
       path: resolvedPath,
       name: basename(resolvedPath),
-      hasGit: repoRoot !== null,
+      hasGit: repoRoot != null,
       repoRoot,
       lastModifiedAt: null,
     }
   }
 
   /** 向上查找最近的 .git 目录。 */
-  private findNearestGitRoot(path: string): string | null {
+  private findNearestGitRoot(path: string): Nullable<string> {
     let currentPath = resolve(path)
 
     while (true) {

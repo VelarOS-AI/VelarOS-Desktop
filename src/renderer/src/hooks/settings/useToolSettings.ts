@@ -58,7 +58,7 @@ export function useToolSettings(): UseToolSettingsReturn {
   const { locale, t } = useI18n()
   const { tools } = useSystemConfig()
   const { isEnabled: isToolEnabled, setEnabled: setToolEnabled } = tools
-  const [overview, setOverview] = useState<ToolOverview | null>(null)
+  const [overview, setOverview] = useState<Nullable<ToolOverview>>(null)
   const { run, error } = useResult()
 
   useEffect(() => {
@@ -106,7 +106,7 @@ export function useToolSettings(): UseToolSettingsReturn {
             id: tool.descriptorId ?? tool.name,
             name: getToolDisplayName(tool.name, locale),
             description: getToolDescriptionText(tool.name, locale, tool.description) ?? '',
-            meta: formatToolMeta(tool, locale, t),
+            meta: formatToolMeta(tool, locale, t) || undefined,
             enabled: !overridden && isToolEnabled(tool.name),
             disabled: overridden,
             overridden,

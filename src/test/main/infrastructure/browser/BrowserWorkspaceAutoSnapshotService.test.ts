@@ -101,7 +101,7 @@ test('BrowserAutoSnapshotService only snapshots the latest navigation for a sess
   assert.equal(savedSnapshot.url, 'https://docs.openai.com/api-reference')
   const savedRecipe = JSON.parse(files.get('recipes/api-reference-skeleton.json') ?? '{}') as {
     url: string
-    sourceSnapshotPath: string | null
+    sourceSnapshotPath: Nullable<string>
     suggestedSteps: unknown[]
   }
   assert.equal(savedRecipe.url, 'https://docs.openai.com/api-reference')

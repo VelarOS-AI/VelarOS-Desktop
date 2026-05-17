@@ -5,8 +5,11 @@ import {
   ContextUsageHighWatermarkPercent,
   estimateContextUsage,
 } from '@shared/utils/contextUsage'
-import type { ChatRuntimeContextUsageEstimate, ChatTurnContextSnapshot } from '@hooks/chat'
-import { serializeMessages } from '@hooks/chat/state/session/chatSessionState'
+import type {
+  ChatRuntimeContextUsageEstimate,
+  ChatTurnContextSnapshot,
+} from '@hooks/chat/runtime/models/chatTypes'
+import { serializeMessages } from '@hooks/chat/state/session/chatSessionMessageState'
 
 export type ChatContextUsageTone = 'safe' | 'warning' | 'danger'
 
@@ -20,7 +23,7 @@ export interface ChatContextUsageSnapshot extends ContextUsageEstimate {
 interface BuildChatContextUsageArgs {
   messages: ChatMessage[]
   turnContexts: ChatTurnContextSnapshot[]
-  lastRuntimeEstimate?: ChatRuntimeContextUsageEstimate | null
+  lastRuntimeEstimate?: LooseOptional<ChatRuntimeContextUsageEstimate>
   selectedModel: string
   systemPromptAppend: string
 }
@@ -31,7 +34,7 @@ export function buildChatContextUsageSnapshot({
   lastRuntimeEstimate = null,
   selectedModel,
   systemPromptAppend,
-}: BuildChatContextUsageArgs): ChatContextUsageSnapshot | null {
+}: BuildChatContextUsageArgs): Nullable<ChatContextUsageSnapshot> {
   if (!messages.length) {
     return null
   }

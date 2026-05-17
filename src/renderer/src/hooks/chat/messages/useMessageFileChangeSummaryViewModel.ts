@@ -68,7 +68,7 @@ export function useMessageFileChangeSummaryViewModel({
   const [loadFailed, setLoadFailed] = useState(false)
   const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(() => new Set())
   const [isTogglingChanges, setIsTogglingChanges] = useState(false)
-  const [togglingEntryKey, setTogglingEntryKey] = useState<string | null>(null)
+  const [togglingEntryKey, setTogglingEntryKey] = useState<Nullable<string>>(null)
   const model = useMemo(() => buildMessageFileChangeSummaryModel(previews), [previews])
   const allRolledBack = model.entries.length > 0 && model.entries.every((entry) => entry.rolledBack)
   const entries = useMemo<MessageFileChangeSummaryEntry[]>(

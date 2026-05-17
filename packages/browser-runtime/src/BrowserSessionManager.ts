@@ -125,7 +125,7 @@ class BrowserSessionManager {
       : {
           webContents,
           visible: true,
-          url: sessionUrl ?? null,
+          url: (isPresent(sessionUrl) ? sessionUrl : null),
           diagnostics: [],
           lastNavigation: null,
           lastNavigationError: null,
@@ -485,7 +485,7 @@ class BrowserSessionManager {
   /** 从 Electron navigationHistory 生成可恢复快照。 */
   private getNavigationHistorySnapshot(
     session: BrowserSession
-  ): BrowserNavigationHistoryRestore | null {
+  ): Nullable<BrowserNavigationHistoryRestore> {
     try {
       if (session.webContents.isDestroyed()) {
         return null

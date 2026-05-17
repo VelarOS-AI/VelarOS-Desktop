@@ -130,7 +130,7 @@ class KnowledgeChunks {
       )
       .slice(0, CODE_CHUNK_MAX_SYMBOLS)
 
-    const firstSymbolLine = uniqueSymbols.first?.line ?? null
+    const firstSymbolLine = (isPresent(uniqueSymbols.first?.line) ? uniqueSymbols.first?.line : null)
     if (firstSymbolLine && firstSymbolLine > 1) {
       // 文件头部通常包含 imports、常量和模块注释，作为独立区块保留。
       const headerContent = lines

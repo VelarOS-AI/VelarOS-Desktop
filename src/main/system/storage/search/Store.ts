@@ -270,7 +270,7 @@ class SystemSearch {
     )
     const rawScore = scorePathMatch(relativePath, [args.query])
     const score = rawScore > 0 ? rawScore : null
-    if (score === null) {
+    if (score == null) {
       return
     }
 
@@ -299,7 +299,7 @@ class SystemSearch {
     queryText: string
     caseSensitive: boolean
     regex: boolean
-    matcher: RegExp | null
+    matcher: Nullable<RegExp>
     extensions: ReadonlySet<string>
     includeHidden: boolean
     unrestricted: boolean
@@ -398,7 +398,7 @@ class SystemSearch {
     queryText: string
     caseSensitive: boolean
     regex: boolean
-    matcher: RegExp | null
+    matcher: Nullable<RegExp>
     maxResultsPerFile: number
     limit: number
     results: WorkspaceSearchMatch[]
@@ -502,7 +502,7 @@ class SystemSearch {
   }
 
   /** 正则匹配前重置 lastIndex，避免全局正则跨行残留状态。 */
-  private findRegexMatchIndex(line: string, matcher: RegExp | null): number {
+  private findRegexMatchIndex(line: string, matcher: Nullable<RegExp>): number {
     if (!matcher) {
       return -1
     }

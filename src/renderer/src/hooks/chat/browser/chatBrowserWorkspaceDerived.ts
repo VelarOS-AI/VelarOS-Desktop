@@ -7,7 +7,7 @@ import type { BrowserSiteContext } from '@shared/types'
 import { normalizeBrowserWorkspaceUrls } from '@components/business'
 
 export function deriveChatBrowserSiteUrls(
-  browserContext: BrowserSiteContext | null,
+  browserContext: Nullable<BrowserSiteContext>,
   persistedBrowserSiteUrls: string[]
 ): string[] {
   return normalizeBrowserWorkspaceUrls([browserContext?.url, ...persistedBrowserSiteUrls])

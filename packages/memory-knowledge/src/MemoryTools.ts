@@ -299,7 +299,7 @@ function scoreMemoryMergeCandidate(
 function findAutoMergeCandidate(
   input: SaveMemoryInput,
   candidates: MemorySearchResult[]
-): MemoryMergeDecision | null {
+): Nullable<MemoryMergeDecision> {
   const scored = candidates
     .filter((candidate) => candidate.kind === input.kind)
     .map((candidate) => ({
@@ -446,7 +446,7 @@ async function resolveMemoryMergeDecision(
   ctx: MemoryToolContext,
   scope: MemoryScope
 ): Promise<{
-  decision: MemoryMergeDecision | null
+  decision: Nullable<MemoryMergeDecision>
   candidates: MemorySearchResult[]
   searched: boolean
 }> {
@@ -579,12 +579,12 @@ const saveMemory: VelaTool<SaveMemoryInput> = {
       saved: true,
       action: decision?.action ?? 'created',
       searchedBeforeWrite: searched,
-      mergedMemoryId: decision?.existing.id ?? null,
-      mergeReason: decision?.reason ?? null,
-      mergeConfidence: decision?.confidence ?? null,
+      mergedMemoryId: (isPresent(decision?.existing.id) ? decision?.existing.id : null),
+      mergeReason: (isPresent(decision?.reason) ? decision?.reason : null),
+      mergeConfidence: (isPresent(decision?.confidence) ? decision?.confidence : null),
       relatedCandidates: candidates.slice(0, 3).map(compactRelatedMemory),
-      workspaceRoot: scope.workspaceRoot ?? null,
-      taskKey: scope.taskKey ?? null,
+      workspaceRoot: (isPresent(scope.workspaceRoot) ? scope.workspaceRoot : null),
+      taskKey: (isPresent(scope.taskKey) ? scope.taskKey : null),
       memory,
     }
   },
@@ -629,8 +629,8 @@ const searchMemories: VelaTool<SearchMemoriesInput> = {
     })
     return {
       count: results.length,
-      workspaceRoot: scope.workspaceRoot ?? null,
-      taskKey: scope.taskKey ?? null,
+      workspaceRoot: (isPresent(scope.workspaceRoot) ? scope.workspaceRoot : null),
+      taskKey: (isPresent(scope.taskKey) ? scope.taskKey : null),
       results,
     }
   },

@@ -39,7 +39,7 @@ interface AgentTurnHelperInspection {
   getRetryDelayMs(attempt: number): number
   appendAssistantMessage(history: unknown[], assistantContent: unknown[]): void
   appendToolResultsToHistory(history: unknown[], executor: unknown): Promise<void>
-  sanitizeHistoryForProvider(history: unknown[], phase: 'stream' | 'query', turn: number | null): unknown[]
+  sanitizeHistoryForProvider(history: unknown[], phase: 'stream' | 'query', turn: Nullable<number>): unknown[]
 }
 
 function createInspector(): AgentTurnHelperInspection {
@@ -482,7 +482,7 @@ test('TurnRunner surfaces non-displayable provider streams in English only for E
 
 test('TurnRunner emits provider usage telemetry even for metadata-only streams', async () => {
   const inspector = createInspector()
-  const runtimeEvents: Array<{ kind?: string; outputTokens?: number | null }> = []
+  const runtimeEvents: Array<{ kind?: string; outputTokens?: LooseOptional<number> }> = []
 
   await inspector.consumeAssistantStream(
     createMetadataOnlyStream(),
@@ -498,7 +498,7 @@ test('TurnRunner emits provider usage telemetry even for metadata-only streams',
       executor: {},
       events: {
         emitTextDelta: () => undefined,
-        emitRuntime: (event: { kind?: string; outputTokens?: number | null }) => {
+        emitRuntime: (event: { kind?: string; outputTokens?: LooseOptional<number> }) => {
           runtimeEvents.push(event)
         },
       },

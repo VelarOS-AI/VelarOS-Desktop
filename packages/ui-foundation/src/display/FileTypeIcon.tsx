@@ -20,13 +20,13 @@ import type { ComponentType, ReactElement } from 'react'
 import { getFilePresentationKind } from '../utils/filePresentation'
 
 interface FileTypeIconProps extends Omit<IconProps, 'children'> {
-  fileName?: string | null
-  mediaType?: string | null
+  fileName?: LooseOptional<string>
+  mediaType?: LooseOptional<string>
 }
 
 function getIconComponent(input: {
-  fileName?: string | null
-  mediaType?: string | null
+  fileName?: LooseOptional<string>
+  mediaType?: LooseOptional<string>
 }): ComponentType<IconProps> {
   switch (getFilePresentationKind(input)) {
     case 'archive':

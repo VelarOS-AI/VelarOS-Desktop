@@ -10,18 +10,18 @@ import { sleepMs } from '@utils/async/sleepMs'
 import { rendererIpc } from '@/ipc'
 
 interface SelfIterationTargetInspectionState {
-  snapshot: SelfIterationTargetRuntimeSnapshot | null
+  snapshot: Nullable<SelfIterationTargetRuntimeSnapshot>
   isInspecting: boolean
-  error: string | null
+  error: Nullable<string>
   inspect: (
     options?: Omit<SelfIterationTargetInspectRequest, 'workspaceRoot'>
-  ) => Promise<SelfIterationTargetRuntimeSnapshot | null>
+  ) => Promise<Nullable<SelfIterationTargetRuntimeSnapshot>>
   waitForReady: (
     options?: Omit<SelfIterationTargetInspectRequest, 'workspaceRoot'> & {
       timeoutMs?: number
       intervalMs?: number
     }
-  ) => Promise<SelfIterationTargetRuntimeSnapshot | null>
+  ) => Promise<Nullable<SelfIterationTargetRuntimeSnapshot>>
   clear: () => void
 }
 
@@ -34,19 +34,19 @@ function isReadySnapshot(snapshot: SelfIterationTargetRuntimeSnapshot): boolean 
 }
 
 export function useSelfIterationTargetInspection(
-  workspaceRoot: string | null,
-  chatSessionId: string | null
+  workspaceRoot: Nullable<string>,
+  chatSessionId: Nullable<string>
 ): SelfIterationTargetInspectionState {
-  const [snapshot, setSnapshot] = useState<SelfIterationTargetRuntimeSnapshot | null>(null)
+  const [snapshot, setSnapshot] = useState<Nullable<SelfIterationTargetRuntimeSnapshot>>(null)
   const [isInspecting, setIsInspecting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Nullable<string>>(null)
   const inspectFlightCountRef = useRef(0)
   const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
 
   const inspect = useCallback(
     async (
       options: Omit<SelfIterationTargetInspectRequest, 'workspaceRoot'> = {}
-    ): Promise<SelfIterationTargetRuntimeSnapshot | null> => {
+    ): Promise<Nullable<SelfIterationTargetRuntimeSnapshot>> => {
       if (!workspaceRoot || !chatSessionId) {
         abandonInFlightRequests()
         inspectFlightCountRef.current = 0
@@ -102,7 +102,7 @@ export function useSelfIterationTargetInspection(
   const waitForReady = useCallback<SelfIterationTargetInspectionState['waitForReady']>(
     async ({ timeoutMs = 18_000, intervalMs = 800, ...options } = {}) => {
       const deadline = Date.now() + timeoutMs
-      let latestSnapshot: SelfIterationTargetRuntimeSnapshot | null = null
+      let latestSnapshot: Nullable<SelfIterationTargetRuntimeSnapshot> = null
 
       while (Date.now() <= deadline) {
         latestSnapshot = await inspect(options)

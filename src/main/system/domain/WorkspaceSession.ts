@@ -23,7 +23,7 @@ class WorkspaceSessions {
   }
 
   /** 开发环境下返回当前应用仓库根，生产环境不暴露。 */
-  public getDevelopmentWorkspaceRoot(): string | null {
+  public getDevelopmentWorkspaceRoot(): Nullable<string> {
     return env.NODE_ENV === 'development' ? process.cwd() : null
   }
 

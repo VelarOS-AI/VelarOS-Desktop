@@ -39,7 +39,7 @@ function isGeneratedUserMessage(text: string): boolean {
   return GENERATED_USER_MESSAGE_PREFIXES.some((prefix) => normalized.startsWith(prefix))
 }
 
-function extractLatestRealUserText(messages: ModelMessage[]): string | null {
+function extractLatestRealUserText(messages: ModelMessage[]): Nullable<string> {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index]
     if (message.role !== 'user') {

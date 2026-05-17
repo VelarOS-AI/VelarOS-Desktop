@@ -23,13 +23,13 @@ interface ToolActivityCounts {
   genericCount: number
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
+function asRecord(value: unknown): Nullable<Record<string, unknown>> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null
 }
 
-function readString(record: Record<string, unknown> | null, key: string): string | null {
+function readString(record: Nullable<Record<string, unknown>>, key: string): Nullable<string> {
   if (!record || typeof record[key] !== 'string') {
     return null
   }
@@ -38,11 +38,11 @@ function readString(record: Record<string, unknown> | null, key: string): string
   return value.isBlank ? null : value
 }
 
-function readBoolean(record: Record<string, unknown> | null, key: string): boolean | null {
+function readBoolean(record: Nullable<Record<string, unknown>>, key: string): Nullable<boolean> {
   return record && typeof record[key] === 'boolean' ? record[key] : null
 }
 
-function readStringArray(record: Record<string, unknown> | null, key: string): string[] {
+function readStringArray(record: Nullable<Record<string, unknown>>, key: string): string[] {
   if (!record || !Array.isArray(record[key])) {
     return []
   }
@@ -66,7 +66,7 @@ function addPaths(target: Set<string>, paths: string[]): void {
 }
 
 function readRecordsArray(
-  record: Record<string, unknown> | null,
+  record: Nullable<Record<string, unknown>>,
   key: string
 ): Array<Record<string, unknown>> {
   if (!record || !Array.isArray(record[key])) {
@@ -88,7 +88,7 @@ function collectPathsFromResultFiles(block: ToolCallBlock, target: Set<string>):
   })
 }
 
-function collectPatchPaths(patch: string | null, target: Set<string>): void {
+function collectPatchPaths(patch: Nullable<string>, target: Set<string>): void {
   if (!patch) {
     return
   }
@@ -118,7 +118,7 @@ function collectEditPaths(block: ToolCallBlock, target: Set<string>): boolean {
 
   // @velaros/workspace kernel: applyEdit / rollback returns { changedFiles, newRevisions };
   // prepareEdit 也带 changedFiles 但仅 staged，未真正写盘，不计入「已编辑」统计。
-  if (Array.isArray(result?.changedFiles) && asRecord(result?.newRevisions) !== null) {
+  if (Array.isArray(result?.changedFiles) && asRecord(result?.newRevisions) != null) {
     ;(result.changedFiles as unknown[]).forEach((item) => {
       addPath(target, typeof item === 'string' ? item : readString(asRecord(item), 'path'))
     })

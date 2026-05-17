@@ -162,7 +162,7 @@ export interface MemoryVectorStoreStats {
   path: string
   tableName: string
   rowCount: number
-  dimensions: number | null
+  dimensions: Nullable<number>
   pendingOptimizeWrites: number
   indices: MemoryVectorIndexInfo[]
 }

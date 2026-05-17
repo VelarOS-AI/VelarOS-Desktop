@@ -146,7 +146,7 @@ export function applyReconnectingState(
   const maxAttempts =
     typeof payload.maxAttempts === 'number'
       ? payload.maxAttempts
-      : payload.maxAttempts === null
+      : payload.maxAttempts == null
         ? null
         : session.runtime.connectionRetryMaxAttempts
   const errorMessage = payload.message?.trim() || null
@@ -165,7 +165,7 @@ export function applyReconnectingState(
         status: 'running',
         isContextCompacting: false,
         connectionRetryAttempt: attempt,
-        connectionRetryMaxAttempts: maxAttempts ?? null,
+        connectionRetryMaxAttempts: (isPresent(maxAttempts) ? maxAttempts : null),
         connectionRetryMessage: errorMessage,
       }),
       'reconnecting',

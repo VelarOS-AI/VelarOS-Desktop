@@ -39,7 +39,7 @@ export function defineToolRenderRegistration(
 
 class ToolRenderRegistryClass {
   private readonly registry = new Map<string, ToolRenderComponent>()
-  private fallback: ToolRenderComponent | null = null
+  private fallback: Nullable<ToolRenderComponent> = null
 
   /** 注册工具对应的渲染组件 */
   public register(toolName: string, component: ToolRenderComponent): this {
@@ -62,7 +62,7 @@ class ToolRenderRegistryClass {
   }
 
   /** 获取工具对应的渲染组件，未注册时返回 fallback */
-  public get(toolName: string): ToolRenderComponent | null {
+  public get(toolName: string): Nullable<ToolRenderComponent> {
     return this.registry.get(toolName) ?? this.fallback
   }
 }

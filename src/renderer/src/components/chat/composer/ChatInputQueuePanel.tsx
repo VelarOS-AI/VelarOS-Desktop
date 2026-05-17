@@ -44,9 +44,9 @@ export function ChatInputQueuePanel({
   onQueuedDraftGuide,
   onQueuedDraftReturnToInput,
   onQueuedDraftRunNow,
-}: ChatInputQueuePanelProps): ReactElement | null {
+}: ChatInputQueuePanelProps): Nullable<ReactElement> {
   const { t } = useI18n()
-  const [editingQueuedDraftId, setEditingQueuedDraftId] = useState<string | null>(null)
+  const [editingQueuedDraftId, setEditingQueuedDraftId] = useState<Nullable<string>>(null)
   const [queuedDraftEditValue, setQueuedDraftEditValue] = useState('')
 
   const hasQueuedDraftActions =

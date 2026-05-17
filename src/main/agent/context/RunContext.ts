@@ -47,7 +47,7 @@ interface BuildSystemPromptArgs {
   /** 可选身份覆盖，常用于子 Agent。 */
   identity?: string
   /** 代码上下文信号。 */
-  codingSignals: CodingContextSignals | null
+  codingSignals: Nullable<CodingContextSignals>
   /** 用户选择的 prompt feature。 */
   promptFeatures?: ChatPromptFeatureId[]
   /** 当前 turn/maxSteps，用于 prompt 中提示剩余预算。 */
@@ -99,7 +99,7 @@ class RunContext {
     stepBudget,
   }: BuildSystemPromptArgs): Promise<{
     systemPrompt: string
-    devEnvironmentContext: string | null
+    devEnvironmentContext: Nullable<string>
     stableCutoff: number
     promptSegments: PromptSegmentTrace[]
     skippedPromptSegments: SkippedPromptSegmentTrace[]
@@ -204,7 +204,7 @@ class RunContext {
     messages: ModelMessage[]
     roleResolution: AgentRoleResolution
     toolContext: ToolContext
-    codingSignals?: CodingContextSignals | null
+    codingSignals?: LooseOptional<CodingContextSignals>
     stepBudget?: {
       turn: number
       maxSteps: number
@@ -212,7 +212,7 @@ class RunContext {
     promptFeatures?: ChatPromptFeatureId[]
   }): Promise<{
     systemPrompt: string
-    devEnvironmentContext: string | null
+    devEnvironmentContext: Nullable<string>
     stableCutoff: number
     promptSegments: PromptSegmentTrace[]
     skippedPromptSegments: SkippedPromptSegmentTrace[]
@@ -304,10 +304,10 @@ class RunContext {
 
   /** 如果任务明显涉及代码但还没检查工作区，生成预检提醒。 */
   public buildPreflightReminder(
-    codingSignals: CodingContextSignals | null,
+    codingSignals: Nullable<CodingContextSignals>,
     codingSession: CodingSessionTracker,
     messages: ModelMessage[]
-  ): string | null {
+  ): Nullable<string> {
     const snapshot = codingSession.getSnapshot()
     if (snapshot.hasWorkspaceInspection || !codingSignals) {
       return null
@@ -324,9 +324,9 @@ class RunContext {
 
   /** 生成初始编码策略提醒。 */
   public buildInitialStrategyReminder(
-    codingSignals: CodingContextSignals | null,
+    codingSignals: Nullable<CodingContextSignals>,
     messages: ModelMessage[]
-  ): string | null {
+  ): Nullable<string> {
     if (!codingSignals || !this.contextHelper.hasStrongCodingSignals(codingSignals)) {
       return null
     }
@@ -338,10 +338,10 @@ class RunContext {
 
   /** 如果 Agent 卡住且还没做工作区检查，生成恢复提醒。 */
   public buildStalledRecoveryReminder(
-    codingSignals: CodingContextSignals | null,
+    codingSignals: Nullable<CodingContextSignals>,
     codingSession: CodingSessionTracker,
     messages: ModelMessage[]
-  ): string | null {
+  ): Nullable<string> {
     if (!codingSignals || codingSession.getSnapshot().hasWorkspaceInspection) {
       return null
     }
@@ -353,10 +353,10 @@ class RunContext {
 
   /** 验证失败后如果没有继续排查，生成恢复提醒。 */
   public buildFailedVerificationStalledReminder(
-    codingSignals: CodingContextSignals | null,
+    codingSignals: Nullable<CodingContextSignals>,
     codingSession: CodingSessionTracker,
     messages: ModelMessage[]
-  ): string | null {
+  ): Nullable<string> {
     if (!codingSignals) {
       return null
     }

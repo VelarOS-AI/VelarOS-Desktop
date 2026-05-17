@@ -26,7 +26,7 @@ interface AgentRoleDefinition extends AgentRoleContract {
 /** 角色解析输入。 */
 interface ResolveAgentRoleOptions {
   /** 锁定角色，通常来自 team worker 或子 Agent。 */
-  lockedRoleId?: AgentRoleId | null
+  lockedRoleId?: LooseOptional<AgentRoleId>
   /** 当前是否处于 browser mode。 */
   browserModeActive: boolean
   /** 当前是否有工作区 root。 */

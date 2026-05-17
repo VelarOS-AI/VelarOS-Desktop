@@ -7,13 +7,13 @@
  */
 import { useEffect, useState } from 'react'
 
+import type { ChatConversationPane } from '@components/chat/conversation/layout/ChatConversationPane'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 
-type ChatConversationPaneModule = typeof import('@components/chat/conversation/layout/ChatConversationPane')
-type ChatConversationPaneComponent = ChatConversationPaneModule['ChatConversationPane']
+type ChatConversationPaneComponent = typeof ChatConversationPane
 
-let loadedChatConversationPane: ChatConversationPaneComponent | null = null
-let chatConversationPanePreload: Promise<ChatConversationPaneComponent> | null = null
+let loadedChatConversationPane: Nullable<ChatConversationPaneComponent> = null
+let chatConversationPanePreload: Nullable<Promise<ChatConversationPaneComponent>> = null
 
 function preloadChatConversationPane(): Promise<ChatConversationPaneComponent> {
   if (loadedChatConversationPane) {
@@ -32,9 +32,9 @@ function preloadChatConversationPane(): Promise<ChatConversationPaneComponent> {
 
 void preloadChatConversationPane()
 
-export function useChatConversationPaneLazyLoad(): ChatConversationPaneComponent | null {
+export function useChatConversationPaneLazyLoad(): Nullable<ChatConversationPaneComponent> {
   const [ChatConversationPaneComponent, setChatConversationPaneComponent] =
-    useState<ChatConversationPaneComponent | null>(() => loadedChatConversationPane)
+    useState<Nullable<ChatConversationPaneComponent>>(() => loadedChatConversationPane)
 
   const {
     abandonInFlightRequests,

@@ -12,10 +12,10 @@ export interface ContextUsageEstimate {
 }
 
 export interface EstimateContextUsageOptions {
-  contextWindow?: number | null
+  contextWindow?: LooseOptional<number>
   extraContext?: unknown
-  extraEstimatedTokens?: number | null
-  extraEstimatedChars?: number | null
+  extraEstimatedTokens?: LooseOptional<number>
+  extraEstimatedChars?: LooseOptional<number>
 }
 
 export const ContextUsageManualCompactionPercent = 50
@@ -251,7 +251,7 @@ function estimateStringTokens(text: string): number {
 
 function isModelMessageLike(value: unknown): value is { role: string; content: unknown } {
   return typeof value === 'object'
-    && value !== null
+    && value != null
     && 'role' in value
     && typeof Reflect.get(value, 'role') === 'string'
     && 'content' in value

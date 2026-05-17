@@ -826,8 +826,8 @@ function addCandidate(candidates: string[], seen: Set<string>, value: string): v
 
 export function resolveOpenRouterCompatibleModelContextWindow(
   model: string,
-  provider?: string | null
-): number | null {
+  provider?: LooseOptional<string>
+): Nullable<number> {
   const candidates: string[] = []
   const seen = new Set<string>()
   const normalizedProvider = provider?.trim().toLowerCase() ?? ''
@@ -851,7 +851,7 @@ export function resolveOpenRouterCompatibleModelContextWindow(
   return null
 }
 
-function resolveKnownModelContextWindow(model: string): number | null {
+function resolveKnownModelContextWindow(model: string): Nullable<number> {
   const lookupCandidates = buildModelLookupCandidates(model)
   if (!lookupCandidates.length) {
     return null
@@ -879,7 +879,7 @@ function resolveKnownModelContextWindow(model: string): number | null {
   return null
 }
 
-function buildAirJellyModelLookupCandidates(model: string, provider?: string | null): string[] {
+function buildAirJellyModelLookupCandidates(model: string, provider?: LooseOptional<string>): string[] {
   const candidates: string[] = []
   const seen = new Set<string>()
   const normalizedProvider = provider?.trim().toLowerCase() ?? ''
@@ -896,16 +896,16 @@ function buildAirJellyModelLookupCandidates(model: string, provider?: string | n
   return candidates
 }
 
-function normalizeAirJellyBedrockAnthropicModel(candidate: string): string | null {
+function normalizeAirJellyBedrockAnthropicModel(candidate: string): Nullable<string> {
   const normalized = candidate.trim().toLowerCase()
   const match = /^(?:global|us|eu|apac)\.anthropic\.(.+)$/u.exec(normalized)
-  return match?.[1] ?? null
+  return (isPresent(match?.[1]) ? match?.[1] : null)
 }
 
 function resolveAirJellySpecificModelContextWindow(
   model: string,
-  provider?: string | null
-): number | null {
+  provider?: LooseOptional<string>
+): Nullable<number> {
   const candidates = buildAirJellyModelLookupCandidates(model, provider)
 
   for (const candidate of candidates) {
@@ -923,7 +923,7 @@ function resolveAirJellySpecificModelContextWindow(
   return null
 }
 
-export function resolveAirJellyAutoContextWindow(model: string, provider?: string | null): number {
+export function resolveAirJellyAutoContextWindow(model: string, provider?: LooseOptional<string>): number {
   return (
     resolveAirJellySpecificModelContextWindow(model, provider) ??
     resolveOpenRouterCompatibleModelContextWindow(model, provider) ??

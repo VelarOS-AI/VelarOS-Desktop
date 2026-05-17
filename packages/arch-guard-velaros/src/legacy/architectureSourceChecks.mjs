@@ -36,13 +36,23 @@ import {
   ROOT_DIR,
 } from './architecturePaths.mjs'
 import {
+  ALLOWED_NON_INDEX_REEXPORT_SHIMS,
   CANONICAL_CORE_DIRECT_IMPORTS,
   FORBIDDEN_EXTERNAL_IMPORTS,
+  SHARED_CORE_COMPATIBILITY_REEXPORTS,
   STABLE_MESSAGING_HOOK_PATTERN,
 } from './architecturePolicies.mjs'
 
 const PURE_RE_EXPORT_STATEMENT_PATTERN =
   /^(?:export\s+type\s+\*\s+from\s+['"][^'"]+['"]\s*;?|export\s+\*\s+from\s+['"][^'"]+['"]\s*;?|export\s+type\s+\{[\s\S]*?\}\s+from\s+['"][^'"]+['"]\s*;?|export\s+\{[\s\S]*?\}\s+from\s+['"][^'"]+['"]\s*;?)\s*/
+const INLINE_IMPORT_TYPE_REFERENCE_PATTERNS = [
+  /\btypeof\s+import\s*\(\s*['"][^'"]+['"]\s*\)/g,
+  /\bimport\s*\(\s*['"][^'"]+['"]\s*\)\s*\.\s*(?!then\b|catch\b|finally\b)[A-Za-z_$][\w$]*/g,
+]
+const JSX_TITLE_FALSY_UNDEFINED_FALLBACK_PATTERN =
+  /\b(?:title|detailTitle|countTitle)\s*=\s*\{[^{}\n]*\|\|\s*undefined\s*\}/g
+const REDUNDANT_STRING_OPTIONAL_FALLBACK_PATTERN =
+  /\blet\s+([A-Za-z_$][\w$]*)\s*:\s*string\s*\|\s*undefined\s*;?\s*if\s*\(\s*typeof\s+([A-Za-z_$][\w$.]*)\s*===\s*['"]string['"]\s*\)\s*\{\s*\1\s*=\s*\2\s*;?\s*\}\s*else\s+if\s*\(\s*\2\s*===\s*undefined\s*\)\s*\{\s*\1\s*=\s*[^{}]+?\s*;?\s*\}/g
 const GLOBAL_UNDEFINED_CHECK_PATTERN =
   /\btypeof\s+(?:globalThis\.)?(?:window|document|navigator|crypto|localStorage|sessionStorage|self|process|ResizeObserver|IntersectionObserver)\b[\w$.]*\s*(?:===|!==|==|!=)\s*['"]undefined['"]|['"]undefined['"]\s*(?:===|!==|==|!=)\s*typeof\s+(?:globalThis\.)?(?:window|document|navigator|crypto|localStorage|sessionStorage|self|process|ResizeObserver|IntersectionObserver)\b[\w$.]*|\bglobalThis\.[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\s*(?:===|!==|==|!=)\s*undefined\b|\bundefined\s*(?:===|!==|==|!=)\s*globalThis\.[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*/
 const RENDERER_GLOBAL_THIS_BROWSER_GLOBAL_PATTERN =
@@ -95,6 +105,10 @@ function isIndexSourceFile(file) {
   return /^index\.(?:js|mjs|ts|tsx)$/.test(basename(file))
 }
 
+function lineNumberForIndex(source, index) {
+  return source.slice(0, index).split('\n').length
+}
+
 function isPureReExportSource(source) {
   let remainingSource = stripCodeComments(source).trim()
   let sawReExport = false
@@ -117,17 +131,68 @@ function checkNonIndexReExportShims(file, source, report) {
     return
   }
 
-  if (!isPureReExportSource(source)) {
+  const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
+  if (ALLOWED_NON_INDEX_REEXPORT_SHIMS.has(relativeFile)) {
     return
   }
 
-  const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
+  if (
+    relativeFile.startsWith('src/shared/') &&
+    SHARED_CORE_COMPATIBILITY_REEXPORTS.has(relativeFile.slice('src/shared/'.length))
+  ) {
+    return
+  }
+
+  if (!isPureReExportSource(source)) {
+    return
+  }
 
   report
     .section('Non-index re-export shims')
     .add(
       `${relativeFile}: non-index source files must not be pure re-export shims. Move unified exports to index.ts or import the source module directly.`
     )
+}
+
+function checkInlineImportTypeReferences(file, source, report) {
+  const sourceText = stripCodeComments(source)
+  const reportedIndexes = new Set()
+  const section = report.section('Inline import type references')
+
+  for (const pattern of INLINE_IMPORT_TYPE_REFERENCE_PATTERNS) {
+    for (const match of sourceText.matchAll(pattern)) {
+      if (reportedIndexes.has(match.index)) {
+        continue
+      }
+
+      reportedIndexes.add(match.index)
+      section.add(
+        `${file}:${lineNumberForIndex(sourceText, match.index)}: inline import() type/property references are not allowed. Use a top-level import type; keep import().then(...) only for intentional runtime lazy loading.`
+      )
+    }
+  }
+}
+
+function checkJsxTitleFalsyUndefinedFallback(file, source, report) {
+  const sourceText = stripCodeComments(source)
+  const section = report.section('JSX title nullish handling')
+
+  for (const match of sourceText.matchAll(JSX_TITLE_FALSY_UNDEFINED_FALLBACK_PATTERN)) {
+    section.add(
+      `${file}:${lineNumberForIndex(sourceText, match.index)}: title-like JSX props must not use "|| undefined". Pass the unwrapped value directly, or assert the non-null contract with "as string".`
+    )
+  }
+}
+
+function checkRedundantStringOptionalFallback(file, source, report) {
+  const sourceText = stripCodeComments(source)
+  const section = report.section('Redundant optional string fallback')
+
+  for (const match of sourceText.matchAll(REDUNDANT_STRING_OPTIONAL_FALLBACK_PATTERN)) {
+    section.add(
+      `${file}:${lineNumberForIndex(sourceText, match.index)}: avoid let + typeof string/undefined fallback blocks. Prefer direct fallback such as "const ${match[1]} = ${match[2]} || fallback" or an explicit "as string" at the non-null boundary.`
+    )
+  }
 }
 
 function checkRendererCanonicalImports(file, source, imports, sourceLayer, report) {
@@ -618,6 +683,9 @@ function checkSourceBoundaries(context, report) {
   for (const file of context.allTypeScriptFiles) {
     const source = readFileSync(file, 'utf-8')
     checkFilePersistenceGuardrails(file, source, report)
+    checkInlineImportTypeReferences(file, source, report)
+    checkJsxTitleFalsyUndefinedFallback(file, source, report)
+    checkRedundantStringOptionalFallback(file, source, report)
   }
 
   for (const file of context.sourceFiles) {

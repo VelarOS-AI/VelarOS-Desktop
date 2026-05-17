@@ -50,8 +50,8 @@ export function getWorkbenchGitChangeItemKey(item: WorkbenchGitChangeItem): stri
 }
 
 export function isSameWorkbenchGitChangeItem(
-  left: WorkbenchGitChangeItem | null | undefined,
-  right: WorkbenchGitChangeItem | null | undefined
+  left: LooseOptional<WorkbenchGitChangeItem>,
+  right: LooseOptional<WorkbenchGitChangeItem>
 ): boolean {
   return (
     !!left && !!right && getWorkbenchGitChangeItemKey(left) === getWorkbenchGitChangeItemKey(right)

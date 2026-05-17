@@ -2,6 +2,7 @@ import { type MutableRefObject, useEffect } from 'react'
 
 import type { ChatRunStatus } from '@hooks/chat'
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
+import type { createDispatchSelfIterationPrompt } from '@/features/devConsole/devConsoleSelfIterationDispatch'
 import type { useDevConsoleLocalState } from '@/features/devConsole/hooks/useDevConsoleLocalState'
 import type { useSelfIterationLedger } from '@/features/devConsole/hooks/useSelfIterationLedger'
 import {
@@ -25,7 +26,7 @@ export interface UseDevConsoleSupervisorLoopDriveInput {
   currentSessionId: string
   mergeDevConsole: MergeDevConsole
   supervisorLoopIsActive: boolean
-  currentSupervisorLoopPlan: SelfIterationSupervisorLoopPlan | null
+  currentSupervisorLoopPlan: Nullable<SelfIterationSupervisorLoopPlan>
   activeSelfRun: ReturnType<typeof useSelfIterationLedger>['activeRun']
   supervisorLoopTick: number
   canShowPromotionIntentMerge: boolean
@@ -38,12 +39,12 @@ export interface UseDevConsoleSupervisorLoopDriveInput {
   selfIterationIsMutating: boolean
   selfTargetIsMutating: boolean
   targetInspectionIsInspecting: boolean
-  latestVerification: SelfIterationVerificationEvidence | null
+  latestVerification: Nullable<SelfIterationVerificationEvidence>
   latestVerificationFailed: boolean
   latestPromotionIntent: unknown
-  autoRepairPlanStatus: string | null
-  handledSupervisorLoopDecisionRef: MutableRefObject<string | null>
-  consumedRestartResumeRef: MutableRefObject<string | null>
+  autoRepairPlanStatus: Nullable<string>
+  handledSupervisorLoopDecisionRef: MutableRefObject<Nullable<string>>
+  consumedRestartResumeRef: MutableRefObject<Nullable<string>>
   dispatchSupervisorLoopRound: (
     plan: SelfIterationSupervisorLoopPlan,
     nextRound: number,
@@ -55,9 +56,7 @@ export interface UseDevConsoleSupervisorLoopDriveInput {
     reason: string
   ) => Promise<void>
   commitSupervisorLoopPlan: (plan: SelfIterationSupervisorLoopPlan) => void
-  dispatchSelfIterationPrompt: ReturnType<
-    typeof import('@/features/devConsole/devConsoleSelfIterationDispatch').createDispatchSelfIterationPrompt
-  >
+  dispatchSelfIterationPrompt: ReturnType<typeof createDispatchSelfIterationPrompt>
   selfIteration: Pick<
     ReturnType<typeof useSelfIterationLedger>,
     'appendEvent' | 'updateRun' | 'refresh'
@@ -77,37 +76,10 @@ export interface UseDevConsoleSupervisorLoopDriveResult {
 export function useDevConsoleSupervisorLoopDrive(
   input: UseDevConsoleSupervisorLoopDriveInput
 ): UseDevConsoleSupervisorLoopDriveResult {
-  const {
-    currentSessionId,
-    mergeDevConsole,
-    supervisorLoopIsActive,
-    currentSupervisorLoopPlan,
-    activeSelfRun,
-    supervisorLoopTick,
-    canShowPromotionIntentMerge,
-    runtimeStatus,
-    isStreaming,
-    isSendingSelfCommand,
-    isPreparingClosedLoop,
-    isSupervisorLoopDispatching,
-    isRestartingSelf,
-    selfIterationIsMutating,
-    selfTargetIsMutating,
-    targetInspectionIsInspecting,
-    latestVerification,
-    latestVerificationFailed,
-    latestPromotionIntent,
-    autoRepairPlanStatus,
-    handledSupervisorLoopDecisionRef,
-    consumedRestartResumeRef,
-    dispatchSupervisorLoopRound,
-    finishSupervisorLoop,
-    commitSupervisorLoopPlan,
-    dispatchSelfIterationPrompt,
-    selfIteration,
-    stopTargetAfterInterruption,
-    stopStreaming,
-  } = input
+    const objectAssemblySource80 = input
+  const { currentSessionId, mergeDevConsole, supervisorLoopIsActive, currentSupervisorLoopPlan, activeSelfRun, supervisorLoopTick, canShowPromotionIntentMerge, runtimeStatus, isStreaming, isSendingSelfCommand } = objectAssemblySource80
+  const { isPreparingClosedLoop, isSupervisorLoopDispatching, isRestartingSelf, selfIterationIsMutating, selfTargetIsMutating, targetInspectionIsInspecting, latestVerification, latestVerificationFailed, latestPromotionIntent, autoRepairPlanStatus } = objectAssemblySource80
+  const { handledSupervisorLoopDecisionRef, consumedRestartResumeRef, dispatchSupervisorLoopRound, finishSupervisorLoop, commitSupervisorLoopPlan, dispatchSelfIterationPrompt, selfIteration, stopTargetAfterInterruption, stopStreaming } = objectAssemblySource80
   const timers = useTimerScope('useDevConsoleSupervisorLoopDrive')
 
   useEffect(() => {

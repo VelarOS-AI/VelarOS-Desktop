@@ -212,7 +212,7 @@ class ChatPayloadStore {
 
   private normalizeToolResultPayload(
     payload: unknown
-  ): ChatSessionWorkspaceToolResultPayload | null {
+  ): Nullable<ChatSessionWorkspaceToolResultPayload> {
     if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
       const serializedResult = Reflect.get(payload, 'serializedResult')
       const displayResult = Reflect.get(payload, 'displayResult')

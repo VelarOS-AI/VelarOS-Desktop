@@ -25,9 +25,9 @@ export interface WorkbenchProjectBundle {
 
 /** File tree selection and the loaded editor file metadata. */
 export interface WorkbenchSelectionBundle {
-  selectedEntry: WorkbenchDirectoryEntry | null
-  selectedFilePath: string | null
-  selectedFile: WorkbenchReadFileResult | null
+  selectedEntry: Nullable<WorkbenchDirectoryEntry>
+  selectedFilePath: Nullable<string>
+  selectedFile: Nullable<WorkbenchReadFileResult>
 }
 
 /** Open tabs, buffer text, and dirty state shared across editor-side panels. */
@@ -39,8 +39,8 @@ export interface WorkbenchEditorDocumentBundle {
 
 /** Full editor pane state including loading, saving, and project index. */
 export interface WorkbenchEditorSurfaceBundle extends WorkbenchEditorDocumentBundle {
-  selectedFilePath: string | null
-  selectedFile: WorkbenchReadFileResult | null
+  selectedFilePath: Nullable<string>
+  selectedFile: Nullable<WorkbenchReadFileResult>
   canEditSelectedFile: boolean
   projectContextIndex: WorkbenchProjectContextIndex
   isLoadingFile: boolean
@@ -50,7 +50,7 @@ export interface WorkbenchEditorSurfaceBundle extends WorkbenchEditorDocumentBun
 /** Command input, last run result, suggestions, and runner flags. */
 export interface WorkbenchCommandBundle {
   commandInput: string
-  commandResult: WorkbenchRunCommandResult | null
+  commandResult: Nullable<WorkbenchRunCommandResult>
   commandSuggestions: WorkbenchCommandSuggestion[]
   runConfigurations: WorkbenchRunConfiguration[]
   isValidationStale: boolean
@@ -67,7 +67,7 @@ export interface WorkbenchRunToolBundle {
 
 export interface WorkbenchTerminalToolBundle {
   terminalSessions: WorkbenchTerminalSessionView[]
-  activeTerminalSessionId: string | null
+  activeTerminalSessionId: Nullable<string>
 }
 
 /** Short project identity for editor chrome (name + root). */

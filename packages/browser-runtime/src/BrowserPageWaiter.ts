@@ -24,7 +24,7 @@ class BrowserPageWaiter {
       }
 
       const timers = new TimerScope({ name: 'BrowserPageWaiter.loadUrl' })
-      let timeout: TimerLease | null = null
+      let timeout: Nullable<TimerLease> = null
       let settled = false
       let cleanedUp = false
       let sawNavigationAbort = false
@@ -140,7 +140,7 @@ class BrowserPageWaiter {
       }
 
       const timers = new TimerScope({ name: 'BrowserPageWaiter.targetActionSettle' })
-      let timeout: TimerLease | null = null
+      let timeout: Nullable<TimerLease> = null
       let settled = false
       let cleanedUp = false
       const cleanup = (): void => {
@@ -246,8 +246,8 @@ class BrowserPageWaiter {
       }
 
       const timers = new TimerScope({ name: 'BrowserPageWaiter.navigationSettle' })
-      let timeout: TimerLease | null = null
-      let idleTimeout: TimerLease | null = null
+      let timeout: Nullable<TimerLease> = null
+      let idleTimeout: Nullable<TimerLease> = null
       let settled = false
       let cleanedUp = false
       const cleanup = (): void => {
@@ -358,7 +358,7 @@ class BrowserPageWaiter {
   }
 
   /** 清理定时器。 */
-  private clearTimer(timer: TimerLease | null): void {
+  private clearTimer(timer: Nullable<TimerLease>): void {
     timer?.cancel()
   }
 
@@ -435,7 +435,7 @@ class BrowserPageWaiter {
 
       let pendingRequests = 0
       const timers = new TimerScope({ name: 'BrowserPageWaiter.networkIdle' })
-      let idleTimer: TimerLease | null = null
+      let idleTimer: Nullable<TimerLease> = null
 
       const scheduleIdle = (): void => {
         if (pendingRequests > 0) return

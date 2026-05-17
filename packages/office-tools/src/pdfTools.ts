@@ -453,7 +453,7 @@ function resolveLatexCompilerCandidates(compiler?: LatexCompiler): string[] {
 async function resolveLatexCompiler(input: {
   ctx: OfficeToolContext
   compiler?: LatexCompiler
-}): Promise<SystemEnvironmentCommandAvailability | null> {
+}): Promise<Nullable<SystemEnvironmentCommandAvailability>> {
   return findAvailableCommand(input.ctx, resolveLatexCompilerCandidates(input.compiler))
 }
 
@@ -642,9 +642,9 @@ export const convertWordToPdf: VelaTool<ConvertWordToPdfInput> = {
             sourceExtension: normalizedWord.input.sourceExtension,
             convertedFromLegacyDoc: normalizedWord.input.convertedFromLegacyDoc,
             intermediateFormat: 'docx',
-            converter: normalizedWord.input.converter ?? null,
+            converter: (isPresent(normalizedWord.input.converter) ? normalizedWord.input.converter : null),
           },
-          legacyConversionCommandResult: normalizedWord.input.conversionCommandResult ?? null,
+          legacyConversionCommandResult: (isPresent(normalizedWord.input.conversionCommandResult) ? normalizedWord.input.conversionCommandResult : null),
           commandResult,
         }
       } finally {

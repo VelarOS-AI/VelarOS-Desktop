@@ -24,14 +24,14 @@ export function AssistantMessageFooter({
 }: {
   message: ChatMessage
   sessionId: string
-  questionMessage: ChatMessage | null
+  questionMessage: Nullable<ChatMessage>
   questionText: string
   answerText: string
-  answerCostEstimate: MessageCostEstimateValue | null
+  answerCostEstimate: Nullable<MessageCostEstimateValue>
   copyLabel: string
   copiedLabel: string
   locale: AppLocale
-}): ReactElement | null {
+}): Nullable<ReactElement> {
   if (answerText.isBlank) {
     return null
   }

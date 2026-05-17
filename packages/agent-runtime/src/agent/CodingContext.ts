@@ -20,9 +20,9 @@ interface CodingContextSignals {
   /** 当前工作区根路径。 */
   workspaceRoot: string
   /** 项目级记忆。 */
-  projectMemory: MemoryRecord | null
+  projectMemory: Nullable<MemoryRecord>
   /** 任务级记忆。 */
-  taskMemory: MemoryRecord | null
+  taskMemory: Nullable<MemoryRecord>
   /** 当前消息中明确提到或已打开的路径。 */
   currentPaths: string[]
   /** 从用户任务中推断出的路径提示。 */
@@ -38,7 +38,7 @@ interface CodingContextSignals {
   /** 代码知识检索结果。 */
   codeKnowledgeHits: KnowledgeSearchResult[]
   /** 建议验证计划。 */
-  verificationPlan: WorkspaceVerificationPlan | null
+  verificationPlan: Nullable<WorkspaceVerificationPlan>
 }
 
 interface CodingContextMemoryDomain {
@@ -73,7 +73,7 @@ interface PersistCodingMemoriesArgs {
   initialMessages: ModelMessage[]
   history: ModelMessage[]
   codingSession: CodingContextMemoryCandidateSource
-  codingSignals: CodingContextSignals | null
+  codingSignals: Nullable<CodingContextSignals>
 }
 
 /**
@@ -104,7 +104,7 @@ class CodingContextCoordinator {
     private readonly workspaceDomainService: CodingContextWorkspaceDomain,
   ) {}
 
-  public async collectSignals(messages: ModelMessage[]): Promise<CodingContextSignals | null> {
+  public async collectSignals(messages: ModelMessage[]): Promise<Nullable<CodingContextSignals>> {
     const workspaceRoot = this.workspaceDomainService.getRootPath()
     const projectMemoryId = this.memoryHelper.getProjectMemoryId(workspaceRoot)
     const taskMemoryId = this.memoryHelper.getTaskMemoryId(messages, workspaceRoot)
@@ -204,7 +204,7 @@ class CodingContextCoordinator {
       taskPathHints: codingSignals?.taskPathHints,
       structuralPaths: codingSignals?.structuralPaths,
       symbolHints: codingSignals?.symbolHints,
-      verificationPlan: codingSignals?.verificationPlan ?? null,
+      verificationPlan: (isPresent(codingSignals?.verificationPlan) ? codingSignals?.verificationPlan : null),
       existingProjectMemory,
       existingTaskMemory,
     }
@@ -387,7 +387,7 @@ class CodingContextCoordinator {
     currentPaths: string[],
     structuralPaths: string[],
     taskPathHints: string[],
-  ): Promise<WorkspaceVerificationPlan | null> {
+  ): Promise<Nullable<WorkspaceVerificationPlan>> {
     const changedPaths = currentPaths.length
       ? currentPaths
       : structuralPaths.length
@@ -411,7 +411,7 @@ class CodingContextCoordinator {
     }
   }
 
-  private async getMemoryByIdOrNull(id: string): Promise<MemoryRecord | null> {
+  private async getMemoryByIdOrNull(id: string): Promise<Nullable<MemoryRecord>> {
     try {
       return await this.memoryDomainService.getMemory(id)
     } catch (error) {
@@ -423,7 +423,7 @@ class CodingContextCoordinator {
     }
   }
 
-  private getWorkspaceRootFromMemory(memory: MemoryRecord): string | null {
+  private getWorkspaceRootFromMemory(memory: MemoryRecord): Nullable<string> {
     const workspaceRoot = (memory.metadata as Record<string, unknown>)?.workspaceRoot
     return typeof workspaceRoot === 'string' ? workspaceRoot : null
   }

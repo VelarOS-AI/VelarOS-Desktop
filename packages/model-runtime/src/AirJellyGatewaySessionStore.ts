@@ -67,7 +67,7 @@ class AirJellyGatewaySessionStore {
   }
 
   /** 读取单个 session 文件，支持直接 session 或嵌套 session 对象。 */
-  private readSessionFile(path: string): AirJellySession | null {
+  private readSessionFile(path: string): Nullable<AirJellySession> {
     if (!path || !existsSync(path)) {
       return null
     }
@@ -96,7 +96,7 @@ class AirJellyGatewaySessionStore {
   }
 
   /** 将 Supabase session 的多种可能形态归一化。 */
-  private normalizeSession(value: unknown): AirJellySession | null {
+  private normalizeSession(value: unknown): Nullable<AirJellySession> {
     if (!value) {
       return null
     }

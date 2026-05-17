@@ -20,7 +20,7 @@ export interface EvidenceCapsule {
   id: string
   sourceOp: string
   tool: string
-  path: string | null
+  path: Nullable<string>
   revision?: string
   baseRevision?: string
   contentHash?: string
@@ -185,7 +185,7 @@ function buildEvidenceCapsule(
     ...(truncatedReason ? { truncatedReason } : {}),
     metadata: {
       replayTool: operation.tool,
-      purpose: operation.purpose ?? null,
+      purpose: (isPresent(operation.purpose) ? operation.purpose : null),
     },
   }
 }
@@ -206,7 +206,7 @@ function collectEvidenceItems(output: unknown): unknown[] {
   return [output]
 }
 
-function readPath(record: Record<string, unknown>): string | null {
+function readPath(record: Record<string, unknown>): Nullable<string> {
   const snapshot = asRecord(record.snapshot)
   const target = asRecord(record.target)
   return (
@@ -218,7 +218,7 @@ function readPath(record: Record<string, unknown>): string | null {
   )
 }
 
-function readRevision(record: Record<string, unknown>): string | null {
+function readRevision(record: Record<string, unknown>): Nullable<string> {
   const snapshot = asRecord(record.snapshot)
   return (
     readString(record, 'revision') ??
@@ -227,7 +227,7 @@ function readRevision(record: Record<string, unknown>): string | null {
   )
 }
 
-function readBaseRevision(record: Record<string, unknown>): string | null {
+function readBaseRevision(record: Record<string, unknown>): Nullable<string> {
   const snapshot = asRecord(record.snapshot)
   return (
     readString(record, 'baseRevision') ??
@@ -236,7 +236,7 @@ function readBaseRevision(record: Record<string, unknown>): string | null {
   )
 }
 
-function readRange(record: Record<string, unknown>): EvidenceCapsuleRange | null {
+function readRange(record: Record<string, unknown>): Nullable<EvidenceCapsuleRange> {
   const range = asRecord(record.range)
   const source = range ?? record
   const capsuleRange: EvidenceCapsuleRange = {}
@@ -286,7 +286,7 @@ function isExpectedFactIncomplete(capsule: EvidenceCapsule): boolean {
 
 function buildFactSummary(
   operation: EvidenceOperation,
-  path: string | null,
+  path: Nullable<string>,
   expectedFactStatus: ExpectedFactStatus | undefined
 ): string {
   const target = path ? ` for ${path}` : ''
@@ -308,23 +308,23 @@ function buildReplayToolCallId(operation: EvidenceOperation, index: number): str
   return `replay:${safeId || 'op'}:${index + 1}`
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
+function asRecord(value: unknown): Nullable<Record<string, unknown>> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null
 }
 
-function readString(record: Record<string, unknown>, key: string): string | null {
+function readString(record: Record<string, unknown>, key: string): Nullable<string> {
   const value = record[key]
   return typeof value === 'string' && value.trim() ? value : null
 }
 
-function readNumber(record: Record<string, unknown>, key: string): number | null {
+function readNumber(record: Record<string, unknown>, key: string): Nullable<number> {
   const value = record[key]
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
-function readBoolean(record: Record<string, unknown>, key: string): boolean | null {
+function readBoolean(record: Record<string, unknown>, key: string): Nullable<boolean> {
   const value = record[key]
   return typeof value === 'boolean' ? value : null
 }
@@ -332,9 +332,9 @@ function readBoolean(record: Record<string, unknown>, key: string): boolean | nu
 function addNumber(
   target: EvidenceCapsuleRange,
   key: keyof EvidenceCapsuleRange,
-  value: number | null
+  value: Nullable<number>
 ): void {
-  if (value !== null) {
+  if (value != null) {
     target[key] = value
   }
 }

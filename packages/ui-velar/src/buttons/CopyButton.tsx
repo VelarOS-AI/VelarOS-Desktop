@@ -26,7 +26,7 @@ export const CopyButton = memo(
     size = 'icon-sm',
     shape = 'round',
     ...props
-  }: CopyButtonProps): ReactElement | null => {
+  }: CopyButtonProps): Nullable<ReactElement> => {
     const [copied, setCopied] = useState(false)
     const { run: scheduleResetCopied, cancel: cancelResetCopied } = useDebounceFn(
       () => {

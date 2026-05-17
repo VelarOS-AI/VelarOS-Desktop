@@ -85,7 +85,7 @@ export class AppError extends Error {
     return new AppError(obj.code, obj.message, undefined, obj.context ?? {})
   }
 
-  private static findMessage(value: unknown, depth = 0): string | null {
+  private static findMessage(value: unknown, depth = 0): Nullable<string> {
     if (depth > 5 || value == null) {
       return null
     }
@@ -129,7 +129,7 @@ export class AppError extends Error {
     return null
   }
 
-  private static getCode(value: unknown, depth = 0): ErrorCode | null {
+  private static getCode(value: unknown, depth = 0): Nullable<ErrorCode> {
     if (depth > 5 || value == null) {
       return null
     }
@@ -171,12 +171,12 @@ export class AppError extends Error {
     return nestedCode ?? this.normalizeCode(record.code) ?? this.normalizeCode(record.type)
   }
 
-  private static readStringField(record: Record<string, unknown>, key: string): string | null {
+  private static readStringField(record: Record<string, unknown>, key: string): Nullable<string> {
     const value = record[key]
     return typeof value === 'string' ? this.normalizeMessage(value) : null
   }
 
-  private static normalizeMessage(message: string): string | null {
+  private static normalizeMessage(message: string): Nullable<string> {
     const normalized = message.trim()
     if (
       !normalized ||
@@ -190,7 +190,7 @@ export class AppError extends Error {
     return normalized
   }
 
-  private static normalizeCode(code: unknown): ErrorCode | null {
+  private static normalizeCode(code: unknown): Nullable<ErrorCode> {
     if (typeof code !== 'string') {
       return null
     }
@@ -219,7 +219,7 @@ export class AppError extends Error {
           return '[redacted]'
         }
 
-        if (typeof nestedValue === 'object' && nestedValue !== null) {
+        if (typeof nestedValue === 'object' && nestedValue != null) {
           if (seen.has(nestedValue)) {
             return '[circular]'
           }
@@ -259,7 +259,7 @@ export class AppError extends Error {
   private static isSerializedError(value: unknown): value is SerializedError {
     return (
       typeof value === 'object' &&
-      value !== null &&
+      value != null &&
       'code' in value &&
       'message' in value &&
       typeof (value as { code: unknown }).code === 'string' &&
@@ -267,7 +267,7 @@ export class AppError extends Error {
       (!('context' in value) ||
         typeof (value as { context: unknown }).context === 'object' ||
         (value as { context: unknown }).context === undefined ||
-        (value as { context: unknown }).context === null)
+        (value as { context: unknown }).context == null)
     )
   }
 }

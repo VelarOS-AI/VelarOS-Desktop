@@ -43,7 +43,7 @@ type CascadingMenuItemProps<T extends HTMLElement> = React.HTMLAttributes<T> & {
 }
 
 export interface CascadingMenuRenderProps {
-  activeSubmenuId: string | null
+  activeSubmenuId: Nullable<string>
   classes: typeof cascadingMenuClasses
   close: () => void
   closeSubmenus: () => void
@@ -56,11 +56,11 @@ export interface CascadingMenuRenderProps {
     submenuId: string,
     options?: CascadingMenuItemProps<T>
   ) => CascadingMenuItemProps<T>
-  openSubmenu: (submenuId: string | null) => void
+  openSubmenu: (submenuId: Nullable<string>) => void
 }
 
 export interface CascadingMenuProps {
-  activeSubmenuId: string | null
+  activeSubmenuId: Nullable<string>
   align?: CascadingMenuAlign
   anchor: CascadingMenuAnchor
   anchorClassName?: string
@@ -68,7 +68,7 @@ export interface CascadingMenuProps {
   children: (props: CascadingMenuRenderProps) => ReactNode
   className?: string
   closeDelayMs?: number
-  onActiveSubmenuChange: (submenuId: string | null) => void
+  onActiveSubmenuChange: (submenuId: Nullable<string>) => void
   onCloseSubmenus?: () => void
   onOpenChange: (open: boolean) => void
   open: boolean
@@ -113,8 +113,8 @@ export function CascadingMenu({
   submenuLayout = 'flyout',
   widthStrategy = 'content',
 }: CascadingMenuProps): ReactElement {
-  const closeTimerRef = useRef<LooseOptional<TimerLease>>(null)
-  const timersRef = useRef<LooseOptional<TimerScope>>(null)
+  const closeTimerRef = useRef<TimerLease>(null)
+  const timersRef = useRef<TimerScope>(null)
   const onActiveSubmenuChangeLatest = useLatest(onActiveSubmenuChange)
   const onCloseSubmenusLatest = useLatest(onCloseSubmenus)
   const onOpenChangeLatest = useLatest(onOpenChange)
@@ -136,15 +136,15 @@ export function CascadingMenu({
   const scheduleSubmenuClose = useCallback((): void => {
     clearSubmenuCloseTimer()
     closeTimerRef.current =
-      timersRef.current?.after(closeDelayMs, () => {
+      (<T,>(value: T) => (isPresent(value) ? value : null))(timersRef.current?.after(closeDelayMs, () => {
         onActiveSubmenuChangeLatest.current(null)
         onCloseSubmenusLatest.current?.()
         closeTimerRef.current = null
-      }) ?? null
+      }))
   }, [clearSubmenuCloseTimer, closeDelayMs])
 
   const openSubmenu = useCallback(
-    (submenuId: string | null): void => {
+    (submenuId: Nullable<string>): void => {
       clearSubmenuCloseTimer()
       onActiveSubmenuChangeLatest.current(submenuId)
     },
@@ -169,10 +169,10 @@ export function CascadingMenu({
   const scheduleMenuClose = useCallback((): void => {
     clearSubmenuCloseTimer()
     closeTimerRef.current =
-      timersRef.current?.after(closeDelayMs, () => {
+      (<T,>(value: T) => (isPresent(value) ? value : null))(timersRef.current?.after(closeDelayMs, () => {
         setMenuOpen(false)
         closeTimerRef.current = null
-      }) ?? null
+      }))
   }, [clearSubmenuCloseTimer, closeDelayMs, setMenuOpen])
 
   const handleContentPointerLeave = useCallback(

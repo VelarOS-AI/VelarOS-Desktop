@@ -56,7 +56,7 @@ class TeamBlackboard {
   }
 
   /** 为某个节点构建相关上下文。 */
-  public buildContextForNode(node: PlanTaskNode): string | null {
+  public buildContextForNode(node: PlanTaskNode): Nullable<string> {
     const relevantRecords = this.records.filter(
       (record) => this.isRelevantRecord(node, record) && !this.isSupersededFailure(record)
     )
@@ -115,7 +115,7 @@ class TeamBlackboard {
   }
 
   /** 格式化节点产物列表。 */
-  private formatArtifacts(artifacts: TaskResultArtifact[]): string | null {
+  private formatArtifacts(artifacts: TaskResultArtifact[]): Nullable<string> {
     if (!artifacts.length) {
       return null
     }

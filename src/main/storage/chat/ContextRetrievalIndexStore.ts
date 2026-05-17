@@ -16,7 +16,10 @@ import { storagePathService } from '../core/PathService'
 import { ChatSessionStateFileName } from './StateStore'
 
 const ChatContextRetrievalIndexVersion = 1
-const log = Log.tag('ChatContextRetrievalIndexStore')
+const log =
+  typeof Log === 'undefined'
+    ? { debug: (): void => undefined }
+    : Log.tag('ChatContextRetrievalIndexStore')
 
 interface ChatContextRetrievalIndexMessageEntry {
   handleId: string
@@ -54,18 +57,18 @@ interface ChatContextRetrievalIndexSnapshot {
 }
 
 interface ChatContextRetrievalIndexStore {
-  loadFresh(sessionId: string): Promise<ChatContextRetrievalIndexSnapshot | null>
+  loadFresh(sessionId: string): Promise<Nullable<ChatContextRetrievalIndexSnapshot>>
   save(sessionId: string, snapshot: ChatContextRetrievalIndexSnapshot): Promise<void>
   getDiagnostics?(sessionId: string): Promise<ChatContextRetrievalIndexDiagnostics>
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
+function asRecord(value: unknown): Nullable<Record<string, unknown>> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? value as Record<string, unknown>
     : null
 }
 
-function normalizeReferencedPath(value: unknown): ChatContextRetrievalIndexReferencedPath | null {
+function normalizeReferencedPath(value: unknown): Nullable<ChatContextRetrievalIndexReferencedPath> {
   const record = asRecord(value)
   if (!record || typeof record.path !== 'string' || typeof record.source !== 'string') {
     return null
@@ -77,7 +80,7 @@ function normalizeReferencedPath(value: unknown): ChatContextRetrievalIndexRefer
   }
 }
 
-function normalizeMessageEntry(value: unknown): ChatContextRetrievalIndexMessageEntry | null {
+function normalizeMessageEntry(value: unknown): Nullable<ChatContextRetrievalIndexMessageEntry> {
   const record = asRecord(value)
   if (
     !record ||
@@ -108,7 +111,7 @@ function normalizeMessageEntry(value: unknown): ChatContextRetrievalIndexMessage
   }
 }
 
-function normalizeToolPayloadEntry(value: unknown): ChatContextRetrievalIndexToolPayloadEntry | null {
+function normalizeToolPayloadEntry(value: unknown): Nullable<ChatContextRetrievalIndexToolPayloadEntry> {
   const record = asRecord(value)
   if (
     !record ||
@@ -136,14 +139,14 @@ function normalizeToolPayloadEntry(value: unknown): ChatContextRetrievalIndexToo
   }
 }
 
-function normalizeEvidence(value: unknown): ChatContextEvidenceRecord | null {
+function normalizeEvidence(value: unknown): Nullable<ChatContextEvidenceRecord> {
   const record = asRecord(value)
   return record && typeof record.id === 'string'
     ? record as unknown as ChatContextEvidenceRecord
     : null
 }
 
-function normalizeFingerprint(value: unknown): ChatContextRetrievalIndexSourceFingerprint | null {
+function normalizeFingerprint(value: unknown): Nullable<ChatContextRetrievalIndexSourceFingerprint> {
   const record = asRecord(value)
   if (!record) {
     return null
@@ -158,6 +161,13 @@ function fingerprintsEqual(
   left: ChatContextRetrievalIndexSourceFingerprint,
   right: ChatContextRetrievalIndexSourceFingerprint
 ): boolean {
+  if (left.stateMtimeMs == null && left.payloadMtimeMs == null) {
+    return false
+  }
+  if (right.stateMtimeMs == null && right.payloadMtimeMs == null) {
+    return false
+  }
+
   return left.stateMtimeMs === right.stateMtimeMs && left.payloadMtimeMs === right.payloadMtimeMs
 }
 
@@ -208,7 +218,7 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
   }
 
   /** 只读取与当前会话消息和载荷指纹匹配的检索索引快照。 */
-  public async loadFresh(sessionId: string): Promise<ChatContextRetrievalIndexSnapshot | null> {
+  public async loadFresh(sessionId: string): Promise<Nullable<ChatContextRetrievalIndexSnapshot>> {
     const normalizedSessionId = sessionId.trim()
     if (!normalizedSessionId) {
       return null
@@ -255,8 +265,8 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
     indexPath: string
     currentFingerprint: ChatContextRetrievalIndexSourceFingerprint
     exists: boolean
-    snapshot: ChatContextRetrievalIndexSnapshot | null
-    staleReason: string | null
+    snapshot: Nullable<ChatContextRetrievalIndexSnapshot>
+    staleReason: Nullable<string>
   }): ChatContextRetrievalIndexDiagnostics {
     const snapshot = input.snapshot
     const logReferenceCount = snapshot?.toolPayloads.reduce(
@@ -272,10 +282,10 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
       sessionId: input.sessionId,
       indexPath: input.indexPath,
       exists: input.exists,
-      fresh: input.exists && input.staleReason === null,
+      fresh: input.exists && input.staleReason == null,
       staleReason: input.staleReason,
-      builtAt: snapshot?.builtAt ?? null,
-      sourceFingerprint: snapshot?.sourceFingerprint ?? null,
+      builtAt: (isPresent(snapshot?.builtAt) ? snapshot?.builtAt : null),
+      sourceFingerprint: (isPresent(snapshot?.sourceFingerprint) ? snapshot?.sourceFingerprint : null),
       currentFingerprint: input.currentFingerprint,
       messageCount: snapshot?.messages.length ?? 0,
       toolPayloadCount: snapshot?.toolPayloads.length ?? 0,
@@ -283,19 +293,19 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
       logReferenceCount,
       artifactReferenceCount,
       lastLoadSource: input.exists
-        ? input.staleReason === null
+        ? input.staleReason == null
           ? 'fresh-index'
           : input.staleReason === 'invalid-index'
             ? 'invalid-index'
             : 'stale-index'
         : 'missing-index',
       lastBuildDurationMs: null,
-      lastBuiltAt: snapshot?.builtAt ?? null,
+      lastBuiltAt: (isPresent(snapshot?.builtAt) ? snapshot?.builtAt : null),
       recentQueries: [],
     }
   }
 
-  private normalizeSnapshot(raw: string): ChatContextRetrievalIndexSnapshot | null {
+  private normalizeSnapshot(raw: string): Nullable<ChatContextRetrievalIndexSnapshot> {
     try {
       const parsed = JSON.parse(raw) as unknown
       const record = asRecord(parsed)
@@ -348,7 +358,7 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
     return { stateMtimeMs, payloadMtimeMs }
   }
 
-  private async readFileMtimeMs(path: string): Promise<number | null> {
+  private async readFileMtimeMs(path: string): Promise<Nullable<number>> {
     const stats = await stat(path).catch(() => null)
     return stats?.isFile() ? stats.mtimeMs : null
   }

@@ -136,8 +136,8 @@ const recallMemory: VelaTool<MemoryRecallInput> = {
     })
     return {
       query,
-      workspaceRoot: scope.workspaceRoot ?? null,
-      taskKey: scope.taskKey ?? null,
+      workspaceRoot: (isPresent(scope.workspaceRoot) ? scope.workspaceRoot : null),
+      taskKey: (isPresent(scope.taskKey) ? scope.taskKey : null),
       count: results.length,
       memories: results.map(compactMemory),
     }
@@ -173,8 +173,8 @@ const browseMemory: VelaTool<BrowseMemoryInput> = {
       taskKey: scope.taskKey,
     })
     return {
-      workspaceRoot: scope.workspaceRoot ?? null,
-      taskKey: scope.taskKey ?? null,
+      workspaceRoot: (isPresent(scope.workspaceRoot) ? scope.workspaceRoot : null),
+      taskKey: (isPresent(scope.taskKey) ? scope.taskKey : null),
       count: memories.length,
       memories: memories.map(compactMemory),
     }
@@ -210,9 +210,9 @@ const lookupEntity: VelaTool<LookupEntityInput> = {
     })
     return {
       entity: name,
-      entityType: entity_type ?? null,
-      workspaceRoot: scope.workspaceRoot ?? null,
-      taskKey: scope.taskKey ?? null,
+      entityType: (isPresent(entity_type) ? entity_type : null),
+      workspaceRoot: (isPresent(scope.workspaceRoot) ? scope.workspaceRoot : null),
+      taskKey: (isPresent(scope.taskKey) ? scope.taskKey : null),
       count: results.length,
       memories: results.map(compactMemory),
     }

@@ -24,7 +24,7 @@ const planLifecycleSchema = z.enum(['active', 'completed', 'archived'])
 /** update_plan 工具入参。 */
 type UpdatePlanInput = {
   /** 本次计划变更的简短说明。 */
-  explanation?: string | null
+  explanation?: LooseOptional<string>
   /** 计划生命周期；完成或用户改变目标时应显式归档。 */
   lifecycle?: 'active' | 'completed' | 'archived'
   /** 当前完整计划列表，而不是增量 patch。 */
@@ -79,7 +79,7 @@ const updatePlan: VelaTool<UpdatePlanInput> = {
     const plan = ctx.execution.updateCurrentPlan(input)
     const lifecycle = resolvePlanLifecycle(input)
     const overview = ctx.system.getOverview()
-    const workspaceRoot = ctx.hasWorkspaceRoot() ? (overview.activeWorkspaceRoot ?? null) : null
+    const workspaceRoot = ctx.hasWorkspaceRoot() ? ((isPresent(overview.activeWorkspaceRoot) ? overview.activeWorkspaceRoot : null)) : null
 
     await ctx.activeContext.upsertActiveContextArtifact({
       id: 'active-plan',
@@ -88,7 +88,7 @@ const updatePlan: VelaTool<UpdatePlanInput> = {
       status: lifecycle === 'archived' ? 'archived' : lifecycle,
       workspaceRoot,
       title: input.explanation?.trim() || '当前执行计划',
-      content: formatActivePlanContent(input.explanation ?? null, plan),
+      content: formatActivePlanContent((isPresent(input.explanation) ? input.explanation : null), plan),
       metadata: {
         source: 'update_plan',
         executionId: ctx.execution.executionId,
@@ -100,7 +100,7 @@ const updatePlan: VelaTool<UpdatePlanInput> = {
       updated: true,
       isInitialPlan: previousPlan.length === 0,
       activeContextStatus: lifecycle,
-      explanation: input.explanation ?? null,
+      explanation: (isPresent(input.explanation) ? input.explanation : null),
       plan,
     }
   },
@@ -142,7 +142,7 @@ function resolvePlanLifecycle(input: UpdatePlanInput): 'active' | 'completed' | 
 }
 
 function formatActivePlanContent(
-  explanation: string | null,
+  explanation: Nullable<string>,
   plan: ExecutionTaskPlanStep[]
 ): string {
   const lines = [

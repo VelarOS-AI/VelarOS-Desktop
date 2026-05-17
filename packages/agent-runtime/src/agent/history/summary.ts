@@ -40,7 +40,7 @@ class HistorySummary {
   public buildCompactionSummary(
     existingSummarySections: SummarySections,
     olderTurns: AgentHistoryTurn[],
-  ): string | null {
+  ): Nullable<string> {
     const sections = this.sectionHelper.cloneSummarySections(existingSummarySections)
     let shouldCaptureGoal = sections.goal.length === 0
     olderTurns.forEach((turn) => {
@@ -51,7 +51,7 @@ class HistorySummary {
       }
     })
 
-    return this.sectionHelper.buildCompactionSummaryText(sections) ?? null
+    return (<T,>(value: T) => (isPresent(value) ? value : null))(this.sectionHelper.buildCompactionSummaryText(sections))
   }
 
   /** 从模型历史中提取已有压缩摘要，并合并成结构化分段。 */
@@ -84,7 +84,7 @@ class HistorySummary {
   }
 
   /** 生成指定长度以内的摘要预览文本。 */
-  public previewText(text: string, maxLength = this.maxSummaryLength): string | null {
+  public previewText(text: string, maxLength = this.maxSummaryLength): Nullable<string> {
     return this.messageHelper.previewText(text, maxLength)
   }
 
@@ -93,9 +93,9 @@ class HistorySummary {
     const userPreviews = this.collectTurnMessagePreviews(turn, 'user')
     const assistantPreviews = this.collectTurnMessagePreviews(turn, 'assistant')
     const toolResultPreviews = this.collectTurnToolResultPreviews(turn)
-    const userPreview = userPreviews[0] ?? null
-    const assistantPreview = assistantPreviews.at(-1) ?? null
-    const toolResultPreview = toolResultPreviews.at(-1) ?? null
+    const userPreview = (isPresent(userPreviews[0]) ? userPreviews[0] : null)
+    const assistantPreview = (<T,>(value: T) => (isPresent(value) ? value : null))(assistantPreviews.at(-1))
+    const toolResultPreview = (<T,>(value: T) => (isPresent(value) ? value : null))(toolResultPreviews.at(-1))
     const toolNames = this.getTurnToolNames(turn)
     const allTextSources = [...userPreviews, ...assistantPreviews, ...toolResultPreviews]
 
@@ -135,11 +135,11 @@ class HistorySummary {
   }
 
   private buildTurnProgressHighlight(
-    userPreview: string | null,
-    assistantPreview: string | null,
-    toolResultPreview: string | null,
+    userPreview: Nullable<string>,
+    assistantPreview: Nullable<string>,
+    toolResultPreview: Nullable<string>,
     toolNames: string[],
-  ): string | null {
+  ): Nullable<string> {
     const segments: string[] = []
     if (userPreview) {
       segments.push(`用户：${userPreview}`)

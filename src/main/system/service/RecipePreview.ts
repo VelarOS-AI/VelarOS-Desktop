@@ -34,7 +34,7 @@ function normalizeBrowserRecipePath(path: string): string {
 }
 
 /** 获取 URL origin；非法 URL 或 file/data 等 null origin 返回 null。 */
-function getBrowserUrlOrigin(url: string): string | null {
+function getBrowserUrlOrigin(url: string): Nullable<string> {
   try {
     const origin = new URL(url).origin
     return origin === 'null' ? null : origin
@@ -64,7 +64,7 @@ function parseRecipeInputs(value: unknown): BrowserRecipeSkeletonStepInput[] {
   }
 
   return value
-    .map((input): BrowserRecipeSkeletonStepInput | null => {
+    .map((input): Nullable<BrowserRecipeSkeletonStepInput> => {
       if (!input || typeof input !== 'object') {
         return null
       }

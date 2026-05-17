@@ -5,7 +5,7 @@ import { useTimerScope } from '@hooks/generic'
 export interface UseMemorySectionSearchPopoverReturn {
   open: boolean
   setOpen: (open: boolean) => void
-  panelRef: RefObject<HTMLDivElement | null>
+  panelRef: RefObject<Nullable<HTMLDivElement>>
 }
 
 export function useMemorySectionSearchPopover(): UseMemorySectionSearchPopoverReturn {

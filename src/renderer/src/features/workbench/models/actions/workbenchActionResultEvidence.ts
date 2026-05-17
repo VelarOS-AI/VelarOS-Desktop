@@ -9,26 +9,26 @@ const MAX_CHANGED_FILES = 8
 const log = typeof Log === 'undefined' ? null : Log.tag('workbench-action-result-evidence')
 
 export interface WorkbenchActionRunVerificationEvidence {
-  command: string | null
-  success: boolean | null
-  exitCode: number | null
-  summary: string | null
+  command: Nullable<string>
+  success: Nullable<boolean>
+  exitCode: Nullable<number>
+  summary: Nullable<string>
 }
 
 export interface WorkbenchActionRunResultEvidence {
-  resultSummary: string | null
-  resultDetails: string | null
+  resultSummary: Nullable<string>
+  resultDetails: Nullable<string>
   changedFiles: string[]
-  verificationEvidence: WorkbenchActionRunVerificationEvidence | null
+  verificationEvidence: Nullable<WorkbenchActionRunVerificationEvidence>
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
+function asRecord(value: unknown): Nullable<Record<string, unknown>> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null
 }
 
-function readString(record: Record<string, unknown> | null, key: string): string | null {
+function readString(record: Nullable<Record<string, unknown>>, key: string): Nullable<string> {
   const value = record?.[key]
   if (typeof value !== 'string') {
     return null
@@ -38,18 +38,18 @@ function readString(record: Record<string, unknown> | null, key: string): string
   return trimmed.length ? trimmed : null
 }
 
-function readNumber(record: Record<string, unknown> | null, key: string): number | null {
+function readNumber(record: Nullable<Record<string, unknown>>, key: string): Nullable<number> {
   const value = record?.[key]
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
-function readBoolean(record: Record<string, unknown> | null, key: string): boolean | null {
+function readBoolean(record: Nullable<Record<string, unknown>>, key: string): Nullable<boolean> {
   const value = record?.[key]
   return typeof value === 'boolean' ? value : null
 }
 
 function readRecordsArray(
-  record: Record<string, unknown> | null,
+  record: Nullable<Record<string, unknown>>,
   key: string
 ): Array<Record<string, unknown>> {
   const value = record?.[key]
@@ -95,7 +95,7 @@ function extractMessageText(message: ChatMessage | undefined): string {
     .trim()
 }
 
-function readResultRecord(block: ToolCallBlock): Record<string, unknown> | null {
+function readResultRecord(block: ToolCallBlock): Nullable<Record<string, unknown>> {
   const result = asRecord(block.result)
   if (result) {
     return result
@@ -115,7 +115,7 @@ function readResultRecord(block: ToolCallBlock): Record<string, unknown> | null 
   }
 }
 
-function readCommand(block: ToolCallBlock, result: Record<string, unknown> | null): string | null {
+function readCommand(block: ToolCallBlock, result: Nullable<Record<string, unknown>>): Nullable<string> {
   const args = asRecord(block.args)
   return (
     readString(result, 'command') ??
@@ -127,8 +127,8 @@ function readCommand(block: ToolCallBlock, result: Record<string, unknown> | nul
 
 function readCommandOutputSummary(
   block: ToolCallBlock,
-  result: Record<string, unknown> | null
-): string | null {
+  result: Nullable<Record<string, unknown>>
+): Nullable<string> {
   const stderr = readString(result, 'stderr')
   const stdout = readString(result, 'stdout')
   const message = readString(result, 'message')
@@ -147,14 +147,14 @@ function readCommandOutputSummary(
   return truncate(parts.join('\n'), VERIFICATION_SUMMARY_LIMIT)
 }
 
-function buildCommandEvidence(block: ToolCallBlock): WorkbenchActionRunVerificationEvidence | null {
+function buildCommandEvidence(block: ToolCallBlock): Nullable<WorkbenchActionRunVerificationEvidence> {
   const result = readResultRecord(block)
   if (!isCommandToolName(block.toolName)) {
     return null
   }
 
   const exitCode = readNumber(result, 'exitCode')
-  const success = readBoolean(result, 'success') ?? (exitCode === null ? null : exitCode === 0)
+  const success = readBoolean(result, 'success') ?? (exitCode == null ? null : exitCode === 0)
 
   return {
     command: readCommand(block, result),
@@ -164,7 +164,7 @@ function buildCommandEvidence(block: ToolCallBlock): WorkbenchActionRunVerificat
   }
 }
 
-function readStepCommand(step: Record<string, unknown>): string | null {
+function readStepCommand(step: Record<string, unknown>): Nullable<string> {
   const result = asRecord(step.result)
   const suggestion = asRecord(step.suggestion)
   return (
@@ -174,20 +174,20 @@ function readStepCommand(step: Record<string, unknown>): string | null {
   )
 }
 
-function readStepResult(step: Record<string, unknown>): Record<string, unknown> | null {
+function readStepResult(step: Record<string, unknown>): Nullable<Record<string, unknown>> {
   return asRecord(step.result) ?? step
 }
 
 function buildVerificationPlanEvidence(
   block: ToolCallBlock
-): WorkbenchActionRunVerificationEvidence | null {
+): Nullable<WorkbenchActionRunVerificationEvidence> {
   if (block.toolName !== 'run_verification_plan') {
     return null
   }
 
   const result = readResultRecord(block)
   const steps = readRecordsArray(result, 'steps')
-  const lastStep = steps[steps.length - 1] ?? null
+  const lastStep = (isPresent(steps[steps.length - 1]) ? steps[steps.length - 1] : null)
   const lastStepResult = lastStep ? readStepResult(lastStep) : null
   const overallStatus = readString(result, 'overallStatus')
   const explicitSuccess = readBoolean(result, 'success')
@@ -219,7 +219,7 @@ function buildVerificationPlanEvidence(
 
 function buildVerificationEvidence(
   message: ChatMessage | undefined
-): WorkbenchActionRunVerificationEvidence | null {
+): Nullable<WorkbenchActionRunVerificationEvidence> {
   if (!message) {
     return null
   }
@@ -259,7 +259,7 @@ function buildChangedFiles(message: ChatMessage | undefined): string[] {
 
 export function buildWorkbenchActionRunResultEvidence(
   message: ChatMessage | undefined,
-  fallbackError?: string | null
+  fallbackError?: LooseOptional<string>
 ): WorkbenchActionRunResultEvidence {
   const text = extractMessageText(message)
   const fallback = fallbackError?.trim() || ''

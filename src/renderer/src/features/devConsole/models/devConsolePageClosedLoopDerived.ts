@@ -6,7 +6,7 @@ import {
 
 export function pickLatestClosedLoopStageFromEvents(
   events: readonly SelfIterationEventRecord[]
-): ClosedLoopStageSnapshot | null {
+): Nullable<ClosedLoopStageSnapshot> {
   for (const event of events) {
     const stage = readClosedLoopStage(event.payload.stage)
     if (stage) {

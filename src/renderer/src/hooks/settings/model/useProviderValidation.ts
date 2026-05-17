@@ -15,7 +15,7 @@ type Translate = (key: MessageKey, params?: Record<string, string | number>) => 
 
 export interface ProviderValidationState {
   status: 'idle' | 'checking' | 'valid' | 'invalid'
-  message: string | null
+  message: Nullable<string>
   signature: string
 }
 

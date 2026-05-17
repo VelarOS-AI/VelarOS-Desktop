@@ -40,7 +40,7 @@ interface PromptSegmentDefinition {
   /** 激活谓词，返回 false 时跳过该段。 */
   when?: (context: PromptRenderContext) => boolean
   /** 渲染段文本；空值会被跳过。 */
-  render: (context: PromptRenderContext) => string | null
+  render: (context: PromptRenderContext) => Nullable<string>
 }
 
 interface PromptSegmentProvider {

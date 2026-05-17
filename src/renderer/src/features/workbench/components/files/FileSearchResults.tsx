@@ -14,14 +14,14 @@ import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 const cx = StyleUtils.bindCx(styles)
 
 interface FileSearchResultsProps {
-  activeSearchResultId: string | null
+  activeSearchResultId: Nullable<string>
   contentSearchMatches: WorkbenchContentSearchMatch[]
   gitDecorations: WorkbenchGitDecorationMap
   isIndexingProject: boolean
   isSearchingEntries: boolean
   searchEntries: WorkbenchDirectoryEntry[]
-  searchResult: WorkbenchSearchEntriesResult | null
-  selectedEntryPath: string | null
+  searchResult: Nullable<WorkbenchSearchEntriesResult>
+  selectedEntryPath: Nullable<string>
   onActivateSearchResult: (index: number) => void
   onContextMenuEntry: (entry: WorkbenchDirectoryEntry, event: MouseEvent) => void
   onOpenContentSearchMatch: (match: WorkbenchContentSearchMatch) => void

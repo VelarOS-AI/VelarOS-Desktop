@@ -41,8 +41,8 @@ class WorkspaceAgentSignalsCoordinator {
   /** Renderer / IPC: merge Workbench editor focus into the store for the resolved project root. */
   public recordFromWorkbench(request: WorkbenchReportAgentWorkspaceSignalsRequest): void {
     const root = resolve(request.projectRoot.trim())
-    this.store.recordEditorSnapshot(request.chatSessionId ?? null, root, {
-      focusedRelativePath: request.focusedRelativePath ?? null,
+    this.store.recordEditorSnapshot((isPresent(request.chatSessionId) ? request.chatSessionId : null), root, {
+      focusedRelativePath: (isPresent(request.focusedRelativePath) ? request.focusedRelativePath : null),
       selection: request.selection,
     })
   }
@@ -53,7 +53,7 @@ class WorkspaceAgentSignalsCoordinator {
    */
   public consumeHintsForAgentTurn(
     codingSession: WorkspaceAgentCodingSessionSink,
-    activeWorkspaceRoot: string | null,
+    activeWorkspaceRoot: Nullable<string>,
     executionChatSessionId: string,
   ): WorkspaceAgentTurnHints {
     if (!activeWorkspaceRoot) {

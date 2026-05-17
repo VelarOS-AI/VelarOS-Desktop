@@ -86,7 +86,7 @@ function LightEditorApp(): ReactElement {
 function StandaloneWorkbenchApp({
   lockedProjectId,
 }: {
-  lockedProjectId: string | null
+  lockedProjectId: Nullable<string>
 }): ReactElement {
   return (
     <GlobalMessageProvider>
@@ -119,7 +119,7 @@ function MainApp(): ReactElement {
     sessions,
     ensureSessionKind,
   } = useChat()
-  const handledRestartResumeRef = useRef<string | null>(null)
+  const handledRestartResumeRef = useRef<string>(null)
   const browserLayoutWasActiveRef = useRef(false)
   const page = getPageIdFromPath(location.pathname)
   const pageDefinition = getPageDefinition(page)

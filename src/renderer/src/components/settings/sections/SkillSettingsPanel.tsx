@@ -20,7 +20,7 @@ function SkillSectionSearchPopover({
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  panelRef: RefObject<HTMLDivElement | null>
+  panelRef: RefObject<Nullable<HTMLDivElement>>
   query: string
   onQueryChange: (value: string) => void
 }): ReactElement {

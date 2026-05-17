@@ -109,7 +109,8 @@ class OpenAIModelAdapter extends ModelAdapter {
 
   /** 创建带 OpenRouter routing 注入能力的 fetch。 */
   private createOpenRouterFetch(routing: NormalizedOpenRouterRouting): OpenAIFetch {
-    return async (input, init) => globalThis.fetch(input, this.injectOpenRouterRouting(init, routing))
+    return async (input, init) =>
+      globalThis.fetch(input, this.injectOpenRouterRouting(init, routing) || undefined)
   }
 
   /**

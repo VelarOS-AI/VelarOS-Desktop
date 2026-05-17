@@ -22,7 +22,7 @@ export interface IconButtonProps extends Omit<
   label: string
   shape?: IconButtonShape
   size?: IconButtonSize
-  title?: string | null
+  title?: LooseOptional<string>
   variant?: ButtonProps['variant']
 }
 
@@ -40,12 +40,7 @@ export const IconButton = memo(
     },
     ref
   ): ReactElement {
-    let nativeTitle: string | undefined
-    if (typeof title === 'string') {
-      nativeTitle = title
-    } else if (title === undefined) {
-      nativeTitle = label
-    }
+    const nativeTitle = title || label
 
     const hasCustomSize = !isIconButtonPresetSize(size)
     const buttonSize: ButtonProps['size'] = hasCustomSize ? 'icon-sm' : size

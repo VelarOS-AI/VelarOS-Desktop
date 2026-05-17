@@ -190,7 +190,7 @@ export function buildMessageRenderSegments(
 
 export function messageSegmentHasSupersededPlanUpdate(
   segment: MessageRenderSegment,
-  latestPlanUpdateToolCallId?: string | null
+  latestPlanUpdateToolCallId?: LooseOptional<string>
 ): boolean {
   if (!latestPlanUpdateToolCallId || segment.kind !== 'activity-group') {
     return false

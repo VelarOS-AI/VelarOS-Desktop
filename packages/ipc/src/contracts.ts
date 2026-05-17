@@ -228,7 +228,7 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.Chat_GetContextRetrievalIndexDiagnostics]: IpcRequestContract<
     ChatContextRetrievalIndexDiagnosticsRequest,
-    Result<ChatContextRetrievalIndexDiagnostics | null>
+    Result<Nullable<ChatContextRetrievalIndexDiagnostics>>
   >
   [IpcChannel.Chat_SaveSessionState]: IpcRequestContract<ChatSaveSessionStateRequest, Result<void>>
   [IpcChannel.Chat_SaveSessionStateSync]: IpcRequestContract<ChatSaveSessionStateRequest, void>
@@ -375,7 +375,7 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.Model_ValidateProviderRuntime]: IpcRequestContract<
     ValidateProviderRuntimeRequest,
-    Result<{ ok: boolean; message: string | null }>
+    Result<{ ok: boolean; message: Nullable<string> }>
   >
 
   [IpcChannel.Workbench_ListDirectory]: IpcRequestContract<
@@ -508,7 +508,7 @@ export type IpcRequestContracts = {
     SystemSessionRequest,
     Result<SystemOverview>
   >
-  [IpcChannel.System_GetDevelopmentWorkspaceRoot]: IpcRequestContract<void, Result<string | null>>
+  [IpcChannel.System_GetDevelopmentWorkspaceRoot]: IpcRequestContract<void, Result<Nullable<string>>>
   [IpcChannel.System_CaptureWindow]: IpcRequestContract<void, Result<SystemWindowScreenshotResult>>
   [IpcChannel.System_RelaunchApp]: IpcRequestContract<
     SystemRelaunchAppRequest | undefined,
@@ -547,7 +547,7 @@ export type IpcRequestContracts = {
     SystemToolInstallRequest,
     Result<SystemToolInstallResult>
   >
-  [IpcChannel.System_PickDirectory]: IpcRequestContract<void, Result<string | null>>
+  [IpcChannel.System_PickDirectory]: IpcRequestContract<void, Result<Nullable<string>>>
   [IpcChannel.System_RescanProjectDiscovery]: IpcRequestContract<
     SystemSessionRequest | undefined,
     Result<SystemProjectRescanResult>

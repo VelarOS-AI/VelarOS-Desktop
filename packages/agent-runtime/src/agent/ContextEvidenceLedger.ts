@@ -135,7 +135,7 @@ function readCommandStatus(record: LooseOptional<Record<string, unknown>>, error
   }
 
   const exitCode = readNumber(record, 'exitCode')
-  return exitCode === null || exitCode === 0 ? 'completed' : `exit ${exitCode}`
+  return exitCode == null || exitCode === 0 ? 'completed' : `exit ${exitCode}`
 }
 
 function normalizeEvidencePath(value: LooseOptional<string>): LooseOptional<string> {
@@ -300,7 +300,7 @@ class ContextEvidenceLedger {
           staleReason: reason,
           previousLifecycle: record.lifecycle,
           obsoleteRevision,
-          currentRevision: current ?? null,
+          currentRevision: (isPresent(current) ? current : null),
         },
       }
     })
@@ -356,7 +356,7 @@ class ContextEvidenceLedger {
       const totalChars = readNumber(item, 'totalChars')
       const returnedChars = readNumber(item, 'returnedChars')
       const sizeHint =
-        totalChars !== null && returnedChars !== null
+        totalChars != null && returnedChars != null
           ? ` ${returnedChars}/${totalChars} chars`
           : ''
 

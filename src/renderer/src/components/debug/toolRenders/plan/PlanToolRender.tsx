@@ -21,21 +21,21 @@ type PlanToolTone = 'running' | 'success' | 'error'
 type PlanStepTone = 'pending' | 'running' | 'completed' | 'failed' | 'skipped'
 
 interface PlanStepPreview {
-  id: string | null
+  id: Nullable<string>
   title: string
-  objective: string | null
+  objective: Nullable<string>
   status: string
 }
 
 const cx = StyleUtils.bindCx(styles)
 
-function asRecord(value: unknown): Record<string, unknown> | null {
+function asRecord(value: unknown): Nullable<Record<string, unknown>> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null
 }
 
-function readString(record: Record<string, unknown> | null, key: string): string | null {
+function readString(record: Nullable<Record<string, unknown>>, key: string): Nullable<string> {
   if (!record || typeof record[key] !== 'string') {
     return null
   }
@@ -75,7 +75,7 @@ function getPlanSteps(block: ToolCallBlock): PlanStepPreview[] {
   return resultSteps.length ? resultSteps : readPlanSteps(block.args.plan)
 }
 
-function getPlanExplanation(block: ToolCallBlock): string | null {
+function getPlanExplanation(block: ToolCallBlock): Nullable<string> {
   const resultRecord = asRecord(block.result)
   return readString(resultRecord, 'explanation') ?? readString(block.args, 'explanation')
 }
@@ -150,7 +150,7 @@ function isDuplicateStepObjective(step: PlanStepPreview): boolean {
   return !!step.objective && normalizeInline(step.objective) === normalizeInline(step.title)
 }
 
-function isWorkspaceTargetObjective(objective: string | null): boolean {
+function isWorkspaceTargetObjective(objective: Nullable<string>): boolean {
   const normalized = objective ? normalizeInline(objective).toLowerCase() : ''
 
   if (!normalized) {
@@ -163,7 +163,7 @@ function isWorkspaceTargetObjective(objective: string | null): boolean {
   )
 }
 
-function getVisibleStepObjective(step: PlanStepPreview): string | null {
+function getVisibleStepObjective(step: PlanStepPreview): Nullable<string> {
   if (isDuplicateStepObjective(step) || isWorkspaceTargetObjective(step.objective)) {
     return null
   }
@@ -171,15 +171,14 @@ function getVisibleStepObjective(step: PlanStepPreview): string | null {
   return step.objective
 }
 
-function getVisiblePlanDetail(detail: string | null): string | null {
+function getVisiblePlanDetail(detail: Nullable<string>): Nullable<string> {
   return isWorkspaceTargetObjective(detail) ? null : detail
 }
 
-function getCurrentPlanStep(steps: PlanStepPreview[]): PlanStepPreview | null {
+function getCurrentPlanStep(steps: PlanStepPreview[]): Nullable<PlanStepPreview> {
   return (
-    steps.find((step) => getStepTone(step.status) === 'running') ??
-    steps.find((step) => getStepTone(step.status) === 'pending') ??
-    null
+    (<T,>(value: T) => (isPresent(value) ? value : null))(steps.find((step) => getStepTone(step.status) === 'running') ??
+    steps.find((step) => getStepTone(step.status) === 'pending'))
   )
 }
 
@@ -187,9 +186,9 @@ function PlanToolSubtitle({
   currentStep,
   explanation,
 }: {
-  currentStep: PlanStepPreview | null
-  explanation: string | null
-}): React.ReactElement | null {
+  currentStep: Nullable<PlanStepPreview>
+  explanation: Nullable<string>
+}): Nullable<React.ReactElement> {
   const visibleExplanation = getVisiblePlanDetail(explanation)
 
   if (!currentStep) {
@@ -215,7 +214,7 @@ function PlanStepsPreview({
 }: {
   steps: PlanStepPreview[]
   compact?: boolean
-}): React.ReactElement | null {
+}): Nullable<React.ReactElement> {
   const { t } = useI18n()
 
   if (!steps.length) {

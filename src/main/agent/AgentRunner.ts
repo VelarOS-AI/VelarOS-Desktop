@@ -248,7 +248,7 @@ class AgentRunner {
         workspaceDomainService: this.workspaceDomainService,
         workspaceKernelRegistry: this.workspaceKernelRegistry,
         browserRuntime: this.browserRuntime,
-        execution: config.execution ?? null,
+        execution: config.execution,
         orchestrator,
         query: async () => {
           // Solo 模式不允许模型通过 ctx.query 再拉起子 Agent，避免单 Agent 模式偷偷变 team。

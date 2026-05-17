@@ -5,16 +5,16 @@ import type { SystemWorkspaceGitSummariesResult, SystemWorkspaceGitSummary } fro
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 
-import { ensureSessionWorkspaceHydrated } from './sessionWorkspacePersistence'
+import { ensureSessionWorkspaceHydratedWithIpc } from './sessionWorkspace/hydrationIpc'
 import { useSessionWorkspaceChangedRefresh } from './useSessionWorkspaceChangedRefresh'
 
 interface UseWorkspaceGitSummariesResult {
   /** 所有已注册 user root 的 Git 摘要列表。 */
   summaries: SystemWorkspaceGitSummary[]
   /** 当前活跃 user root 的摘要，从后端批量结果中直接派生，不额外发起 IPC。 */
-  activeSummary: SystemWorkspaceGitSummary | null
+  activeSummary: Nullable<SystemWorkspaceGitSummary>
   isLoading: boolean
-  error: string | null
+  error: Nullable<string>
   refresh: () => Promise<void>
 }
 
@@ -34,9 +34,9 @@ export function useWorkspaceGitSummaries(
   const { abandonInFlightRequests, completeIfActive, inFlightRef, isActive, start } =
     useMonotonicAsyncRequest()
   const [summaries, setSummaries] = useState<SystemWorkspaceGitSummary[]>([])
-  const [activeSummary, setActiveSummary] = useState<SystemWorkspaceGitSummary | null>(null)
+  const [activeSummary, setActiveSummary] = useState<Nullable<SystemWorkspaceGitSummary>>(null)
   const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Nullable<string>>(null)
 
   const refresh = useCallback(async (): Promise<void> => {
     if (!enabled) {
@@ -52,7 +52,7 @@ export function useWorkspaceGitSummaries(
     setIsLoading(true)
 
     try {
-      await ensureSessionWorkspaceHydrated(sessionId)
+      await ensureSessionWorkspaceHydratedWithIpc(sessionId)
       const result = Result.unwrap<SystemWorkspaceGitSummariesResult>(
         await rendererIpc.workspace.getWorkspaceGitSummaries(sessionId),
       )

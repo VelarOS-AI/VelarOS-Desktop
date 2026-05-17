@@ -47,41 +47,41 @@ class AgentMemory {
     ),
   ) {}
 
-  public buildCodingMemoryBundle(options: BuildCodingMemoryBundleOptions): CodingMemoryBundle | null {
+  public buildCodingMemoryBundle(options: BuildCodingMemoryBundleOptions): Nullable<CodingMemoryBundle> {
     return this.persistenceHelper.buildCodingMemoryBundle(options)
   }
 
-  public buildCodingReviewCandidate(options: BuildCodingMemoryBundleOptions): MemoryUpsertInput | null {
+  public buildCodingReviewCandidate(options: BuildCodingMemoryBundleOptions): Nullable<MemoryUpsertInput> {
     return this.persistenceHelper.buildCodingReviewCandidate(options)
   }
 
-  public buildCodingRecallContext(options: BuildCodingRecallContextOptions): string | null {
+  public buildCodingRecallContext(options: BuildCodingRecallContextOptions): Nullable<string> {
     return this.contextHelper.buildCodingRecallContext(options)
   }
 
-  public buildCodingStrategyContext(options: BuildCodingStrategyContextOptions): string | null {
+  public buildCodingStrategyContext(options: BuildCodingStrategyContextOptions): Nullable<string> {
     return this.contextHelper.buildCodingStrategyContext(options)
   }
 
-  public buildCodingPreflightReminder(options: BuildCodingStrategyContextOptions): string | null {
+  public buildCodingPreflightReminder(options: BuildCodingStrategyContextOptions): Nullable<string> {
     return this.contextHelper.buildCodingPreflightReminder(options)
   }
 
-  public buildInitialCodingStrategyReminder(options: BuildCodingStrategyContextOptions): string | null {
+  public buildInitialCodingStrategyReminder(options: BuildCodingStrategyContextOptions): Nullable<string> {
     return this.contextHelper.buildInitialCodingStrategyReminder(options)
   }
 
-  public buildCodingExecutionGuardrail(options: BuildCodingStrategyContextOptions): string | null {
+  public buildCodingExecutionGuardrail(options: BuildCodingStrategyContextOptions): Nullable<string> {
     return this.contextHelper.buildCodingExecutionGuardrail(options)
   }
 
-  public buildStalledCodingRecoveryReminder(options: BuildCodingStrategyContextOptions): string | null {
+  public buildStalledCodingRecoveryReminder(options: BuildCodingStrategyContextOptions): Nullable<string> {
     return this.contextHelper.buildStalledCodingRecoveryReminder(options)
   }
 
   public buildFailedVerificationRecoveryReminder(
     options: BuildFailedVerificationRecoveryOptions,
-  ): string | null {
+  ): Nullable<string> {
     return this.contextHelper.buildFailedVerificationRecoveryReminder(options)
   }
 
@@ -89,7 +89,7 @@ class AgentMemory {
     return `project:${this.textHelper.hashKey(workspaceRoot)}`
   }
 
-  public getTaskMemoryId(initialMessages: ModelMessage[], workspaceRoot: string): string | null {
+  public getTaskMemoryId(initialMessages: ModelMessage[], workspaceRoot: string): Nullable<string> {
     const userTask = this.textHelper.extractLatestUserText(initialMessages)
     if (!userTask) {
       return null

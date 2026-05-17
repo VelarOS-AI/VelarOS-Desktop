@@ -18,7 +18,7 @@ export interface OrchestratorReplayToolInput {
   toolName: string
   args: Record<string, unknown>
   toolContext: ToolContext
-  snapshot?: OrchestratorRuntimeSnapshot | null
+  snapshot?: LooseOptional<OrchestratorRuntimeSnapshot>
   abortSignal?: AbortSignal
 }
 
@@ -29,7 +29,7 @@ export type OrchestratorReplayToolResult =
 export interface OrchestratorReplayEvidenceInput {
   operations: EvidenceOperation[]
   toolContext: ToolContext
-  snapshot?: OrchestratorRuntimeSnapshot | null
+  snapshot?: LooseOptional<OrchestratorRuntimeSnapshot>
   abortSignal?: AbortSignal
   maxCapsuleChars?: number
   maxCapsulesPerOperation?: number
@@ -135,7 +135,7 @@ export class OrchestratorReplayAudit {
 
   private resolveReplaySnapshot(
     input: OrchestratorReplayToolInput
-  ): OrchestratorRuntimeSnapshot | null {
+  ): Nullable<OrchestratorRuntimeSnapshot> {
     const liveSnapshot = input.snapshot ?? input.toolContext.orchestrator?.getSnapshot()
     if (!liveSnapshot) {
       return null

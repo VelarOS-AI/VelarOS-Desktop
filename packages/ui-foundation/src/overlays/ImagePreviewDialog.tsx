@@ -51,8 +51,8 @@ function formatCounter(template: string, current: number, total: number): string
 
 export interface ImagePreviewDialogProps {
   items: ImagePreviewItem[]
-  openIndex: number | null
-  onOpenIndexChange: (index: number | null) => void
+  openIndex: Nullable<number>
+  onOpenIndexChange: (index: Nullable<number>) => void
   /** Host-provided copy (e.g. i18n). Defaults to English. */
   messages?: Partial<ImagePreviewDialogMessages>
 }
@@ -88,16 +88,16 @@ export const ImagePreviewDialog = memo(
     openIndex,
     onOpenIndexChange,
     messages: messagesProp,
-  }: ImagePreviewDialogProps): React.ReactElement | null => {
+  }: ImagePreviewDialogProps): Nullable<React.ReactElement> => {
     const messages = { ...defaultMessages, ...messagesProp }
     const [scale, setScale] = useState(DEFAULT_SCALE)
     const [position, setPosition] = useState<PreviewPosition>(DEFAULT_POSITION)
     const [isDragging, setIsDragging] = useState(false)
-    const dragStateRef = useRef<DragState | null>(null)
-    const isOpen = openIndex !== null && items.length > 0
+    const dragStateRef = useRef<DragState>(null)
+    const isOpen = openIndex != null && items.length > 0
     const currentIndex = getClampedIndex(openIndex ?? 0, items.length)
     const currentItem = items[currentIndex]
-    const currentItemId = currentItem?.id ?? null
+    const currentItemId = (isPresent(currentItem?.id) ? currentItem?.id : null)
     const hasMultipleItems = items.length > 1
     const zoomLabel = `${Math.round(scale * 100)}%`
 
@@ -168,7 +168,7 @@ export const ImagePreviewDialog = memo(
     }
 
     useEffect(() => {
-      if (openIndex === null) {
+      if (openIndex == null) {
         return
       }
 

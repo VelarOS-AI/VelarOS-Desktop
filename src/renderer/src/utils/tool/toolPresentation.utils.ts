@@ -1,6 +1,5 @@
 import type { AppLocale, ToolCategoryId, ToolPermission } from '@shared/types'
-import { isTranslationKeyDebugModeEnabled } from '@/i18n'
-import { messages } from '@/i18n'
+import { isTranslationKeyDebugModeEnabled, messages } from '@/i18n'
 
 type ToolMessageSection =
   | 'toolNames'
@@ -13,7 +12,7 @@ function readToolMessage(
   locale: AppLocale,
   section: ToolMessageSection,
   id: string
-): string | null {
+): Nullable<string> {
   if (isTranslationKeyDebugModeEnabled()) {
     return `tools.${section}.${id}`
   }
@@ -34,15 +33,15 @@ export function getToolDisplayName(toolName: string, locale: AppLocale): string 
 export function getToolDescriptionText(
   toolName: string,
   locale: AppLocale,
-  fallback?: string | null
-): string | null {
-  return readToolMessage(locale, 'toolDescriptions', toolName) ?? fallback ?? null
+  fallback?: LooseOptional<string>
+): Nullable<string> {
+  return (<T,>(value: T) => (isPresent(value) ? value : null))(readToolMessage(locale, 'toolDescriptions', toolName) ?? fallback)
 }
 
 export function getToolCategoryLabel(
   categoryId: ToolCategoryId,
   locale: AppLocale,
-  fallback?: string | null
+  fallback?: LooseOptional<string>
 ): string {
   return readToolMessage(locale, 'categoryLabels', categoryId) ?? fallback ?? categoryId
 }
@@ -50,9 +49,9 @@ export function getToolCategoryLabel(
 export function getToolCategoryDescription(
   categoryId: ToolCategoryId,
   locale: AppLocale,
-  fallback?: string | null
-): string | null {
-  return readToolMessage(locale, 'categoryDescriptions', categoryId) ?? fallback ?? null
+  fallback?: LooseOptional<string>
+): Nullable<string> {
+  return (<T,>(value: T) => (isPresent(value) ? value : null))(readToolMessage(locale, 'categoryDescriptions', categoryId) ?? fallback)
 }
 
 export function getToolPermissionDisplayName(

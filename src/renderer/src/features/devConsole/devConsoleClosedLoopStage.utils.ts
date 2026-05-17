@@ -24,11 +24,11 @@ export interface RunClosedLoopPassOptions {
 
 export interface ClosedLoopStageSnapshot {
   stage: ClosedLoopStage
-  summary: string | null
+  summary: Nullable<string>
   createdAt: number
 }
 
-export function readClosedLoopStage(value: unknown): ClosedLoopStage | null {
+export function readClosedLoopStage(value: unknown): Nullable<ClosedLoopStage> {
   switch (value) {
     case 'prepare-ledger':
     case 'prepare-target':
@@ -42,7 +42,7 @@ export function readClosedLoopStage(value: unknown): ClosedLoopStage | null {
   }
 }
 
-export function formatClosedLoopStageForPrompt(stage: ClosedLoopStageSnapshot | null): string | null {
+export function formatClosedLoopStageForPrompt(stage: Nullable<ClosedLoopStageSnapshot>): Nullable<string> {
   return stage
     ? `Durable closed-loop stage: ${stage.stage} at ${new Date(stage.createdAt).toISOString()}${
         stage.summary ? ` (${stage.summary})` : ''
@@ -50,7 +50,7 @@ export function formatClosedLoopStageForPrompt(stage: ClosedLoopStageSnapshot | 
     : null
 }
 
-export function formatTargetChatResultForPrompt(result: SelfIterationTargetChatResult | null): string {
+export function formatTargetChatResultForPrompt(result: Nullable<SelfIterationTargetChatResult>): string {
   if (!result) {
     return '分身对话结果：不可用。'
   }
@@ -67,7 +67,7 @@ export function formatTargetChatResultForPrompt(result: SelfIterationTargetChatR
     status?.lastAssistantText ? `分身最近回复：\n${status.lastAssistantText}` : null,
     status?.lastTraceSummary ? `分身最近执行：${status.lastTraceSummary}` : null,
   ]
-    .filter((line): line is string => line !== null)
+    .filter((line): line is string => line != null)
     .join('\n')
 }
 

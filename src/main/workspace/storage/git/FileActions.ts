@@ -97,7 +97,7 @@ class GitFileActions {
 
   /** Rename/copy entries need both old and new paths for file-level git commands. */
   private getEntryPathspecs(
-    entry: WorkspaceGitFileStatusEntry | null,
+    entry: Nullable<WorkspaceGitFileStatusEntry>,
     fallbackPath: string
   ): string[] {
     if (!entry?.originalPath) {
@@ -111,8 +111,8 @@ class GitFileActions {
   private findStatusEntry(
     status: WorkspaceGitStatusResult,
     relativePath: string
-  ): WorkspaceGitFileStatusEntry | null {
-    return status.entries.find((entry) => entry.path === relativePath) ?? null
+  ): Nullable<WorkspaceGitFileStatusEntry> {
+    return (<T,>(value: T) => (isPresent(value) ? value : null))(status.entries.find((entry) => entry.path === relativePath))
   }
 
   /** 把用户路径转换为 git 可接受的工作区相对路径。 */

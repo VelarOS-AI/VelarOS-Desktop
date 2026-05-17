@@ -1,7 +1,7 @@
 function tokenizeShellCommand(command: string): string[] {
   const tokens: string[] = []
   let current = ''
-  let quote: '"' | "'" | null = null
+  let quote: Nullable<'"' | "'"> = null
   let escaping = false
 
   const pushCurrent = (): void => {
@@ -165,7 +165,7 @@ function isDigits(value: string): boolean {
   return true
 }
 
-function parsePortValue(value: string): number | null {
+function parsePortValue(value: string): Nullable<number> {
   if (!isDigits(value)) {
     return null
   }
@@ -182,7 +182,7 @@ function parsePortMappingToken(token: string): number[] {
 
   const left = parsePortValue(token.slice(0, separatorIndex))
   const right = parsePortValue(token.slice(separatorIndex + 1))
-  return [left, right].filter((value): value is number => value !== null)
+  return [left, right].filter((value): value is number => value != null)
 }
 
 function isWhitespace(char: string): boolean {

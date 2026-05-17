@@ -161,7 +161,7 @@ export function useTeamModelConfigImportSettings(): TeamModelConfigImportCardPro
   const { t } = useI18n()
   const { teamModel } = useSystemConfig()
   const { setTeamModelMatrix } = teamModel
-  const [feedback, setFeedback] = useState<TeamModelConfigImportFeedback | null>(null)
+  const [feedback, setFeedback] = useState<Nullable<TeamModelConfigImportFeedback>>(null)
 
   const templateText = useMemo(
     () => `${JSON.stringify(createOpenRouterTeamConfigTemplate(), null, 2)}\n`,

@@ -63,7 +63,7 @@ class SelfIterationDomainService {
    * 最后一个成功持有存活分身进程的 chat session。
    * 仅进程存活时有意义；未显式传入 chatSessionId 的旧客户端仍为全局语义。
    */
-  private targetOwnerChatSessionId: string | null = null
+  private targetOwnerChatSessionId: Nullable<string> = null
 
   constructor(
     private readonly store: SelfIterationRunStore,
@@ -135,9 +135,8 @@ class SelfIterationDomainService {
     this.assertTargetSlotAllowsIncomingOwner(incomingOwner)
 
     const resolvedWorkspaceSessionId =
-      incomingOwner ??
-      (input.runId ? this.store.getRun(input.runId)?.sessionId : null) ??
-      null
+      (<T,>(value: T) => (isPresent(value) ? value : null))(incomingOwner ??
+      (input.runId ? this.store.getRun(input.runId)?.sessionId : null))
 
     const workspace =
       input.useWorktree === false
@@ -146,8 +145,8 @@ class SelfIterationDomainService {
         : await this.targetWorkspaceStore.prepare({
             sourceRoot: input.workspaceRoot,
             sessionId: resolvedWorkspaceSessionId,
-            runId: input.runId ?? null,
-            objective: input.objective ?? null,
+            runId: (isPresent(input.runId) ? input.runId : null),
+            objective: (isPresent(input.objective) ? input.objective : null),
           })
 
     const nextState = await this.targetProcessStore.start(
@@ -158,7 +157,7 @@ class SelfIterationDomainService {
     )
 
     if (!this.isTerminalSelfIterationTargetStatus(nextState.status)) {
-      this.targetOwnerChatSessionId = incomingOwner ?? null
+      this.targetOwnerChatSessionId = (isPresent(incomingOwner) ? incomingOwner : null)
     }
 
     return nextState
@@ -178,14 +177,14 @@ class SelfIterationDomainService {
     this.assertDevelopmentWorkspace(request.workspaceRoot)
     this.reconcileTargetOwnership()
     const raw = this.targetProcessStore.getState()
-    return this.maskTargetForViewer(raw, request.chatSessionId ?? null)
+    return this.maskTargetForViewer(raw, (isPresent(request.chatSessionId) ? request.chatSessionId : null))
   }
 
   /** 生成运行目标诊断。 */
   public diagnoseTarget(input: SelfIterationTargetRequest): SelfIterationTargetDiagnostic {
     this.assertDevelopmentWorkspace(input.workspaceRoot)
     this.reconcileTargetOwnership()
-    const masked = this.maskTargetForViewer(this.targetProcessStore.getState(), input.chatSessionId ?? null)
+    const masked = this.maskTargetForViewer(this.targetProcessStore.getState(), (isPresent(input.chatSessionId) ? input.chatSessionId : null))
     return this.targetDiagnosticHelper.buildTargetDiagnostic(masked)
   }
 
@@ -234,8 +233,8 @@ class SelfIterationDomainService {
     const result = await this.targetWorkspaceStore.promote({
       sourceRoot: input.workspaceRoot,
       workspace,
-      runId: input.runId ?? null,
-      commitMessage: input.commitMessage ?? null,
+      runId: (isPresent(input.runId) ? input.runId : null),
+      commitMessage: (isPresent(input.commitMessage) ? input.commitMessage : null),
     })
 
     if (input.runId) {
@@ -275,7 +274,7 @@ class SelfIterationDomainService {
   public async getTargetWorktreeHasPendingChanges(request: SelfIterationTargetRequest): Promise<boolean> {
     this.assertDevelopmentWorkspace(request.workspaceRoot)
     this.reconcileTargetOwnership()
-    const target = this.maskTargetForViewer(this.targetProcessStore.getState(), request.chatSessionId ?? null)
+    const target = this.maskTargetForViewer(this.targetProcessStore.getState(), (isPresent(request.chatSessionId) ? request.chatSessionId : null))
     const workspace = target.workspace
     if (!workspace || workspace.mode !== 'worktree') {
       return false
@@ -313,7 +312,7 @@ class SelfIterationDomainService {
     }
   }
 
-  private resolveIncomingOwnerSessionId(input: SelfIterationTargetStartRequest): string | null {
+  private resolveIncomingOwnerSessionId(input: SelfIterationTargetStartRequest): Nullable<string> {
     const fromChat =
       typeof input.chatSessionId === 'string' ? input.chatSessionId.trim() : input.chatSessionId ?? ''
     if (fromChat) {
@@ -321,7 +320,7 @@ class SelfIterationDomainService {
     }
 
     if (input.runId) {
-      return this.store.getRun(input.runId)?.sessionId ?? null
+      return (<T,>(value: T) => (isPresent(value) ? value : null))(this.store.getRun(input.runId)?.sessionId)
     }
 
     return null
@@ -330,7 +329,7 @@ class SelfIterationDomainService {
   /**
    * 阻止其它会话启动第二个存活分身；旧客户端不传 chatSessionId 时不做强校验。
    */
-  private assertTargetSlotAllowsIncomingOwner(incomingOwner: string | null): void {
+  private assertTargetSlotAllowsIncomingOwner(incomingOwner: Nullable<string>): void {
     const raw = this.targetProcessStore.getState()
     if (this.isTerminalSelfIterationTargetStatus(raw.status)) {
       return

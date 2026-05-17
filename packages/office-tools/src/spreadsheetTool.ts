@@ -88,12 +88,8 @@ export type ExcelAlignment = {
 
 // 单元格输入支持简单值，也支持对象格式来声明公式、富文本、样式、超链接和合并范围。
 export type ExcelCellInput =
-  | string
-  | number
-  | boolean
-  | null
-  | {
-      value?: string | number | boolean | null
+  LooseOptional<string | number | boolean | {
+      value?: string | number | boolean
       dateValue?: string
       formula?: string
       numFmt?: string
@@ -107,7 +103,7 @@ export type ExcelCellInput =
       richText?: Array<{ text: string; font?: ExcelFont }>
       colSpan?: number
       rowSpan?: number
-    }
+    }>
 
 // 列定义既可以只给表头，也可以给 key、列宽和默认列样式。
 export type ExcelColumnDef =
@@ -285,13 +281,13 @@ function parseSpreadsheetContentRows(content: string): ExcelCellInput[][] {
 }
 
 // 支持 JSON 数组，或形如 { rows: [...] } 的对象，便于工具调用方直接传结构化行数据。
-function parseJsonSpreadsheetRows(content: string): ExcelCellInput[][] | null {
+function parseJsonSpreadsheetRows(content: string): Nullable<ExcelCellInput[][]> {
   if (!/^(?:\[|{)/.test(content)) return null
   try {
     const parsed = JSON.parse(content) as unknown
     const rows = Array.isArray(parsed)
       ? parsed
-      : typeof parsed === 'object' && parsed !== null && 'rows' in parsed
+      : typeof parsed === 'object' && parsed != null && 'rows' in parsed
         ? (parsed as { rows?: unknown }).rows
         : null
     if (!Array.isArray(rows)) return null
@@ -309,7 +305,7 @@ function parseJsonSpreadsheetRows(content: string): ExcelCellInput[][] | null {
 }
 
 // 从 Markdown 表格中取出表头和数据行；分隔线下面遇到非表格行就停止。
-function parseMarkdownSpreadsheetRows(content: string): ExcelCellInput[][] | null {
+function parseMarkdownSpreadsheetRows(content: string): Nullable<ExcelCellInput[][]> {
   const lines = content
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -333,7 +329,7 @@ function parseMarkdownSpreadsheetRows(content: string): ExcelCellInput[][] | nul
 }
 
 // 解析单行 Markdown 表格，保留中间空单元格并去掉首尾管道。
-function parseMarkdownTableRowLine(line: string): string[] | null {
+function parseMarkdownTableRowLine(line: string): Nullable<string[]> {
   const trimmed = line.trim()
   if (!trimmed.includes('|')) return null
   let cells = trimmed.split('|')
@@ -382,11 +378,11 @@ function coerceSpreadsheetUnknownCell(value: unknown): ExcelCellInput {
     typeof value === 'string' ||
     typeof value === 'number' ||
     typeof value === 'boolean' ||
-    value === null
+    value == null
   )
     return value
   if (value instanceof Date) return { dateValue: value.toISOString() }
-  if (typeof value === 'object' && value !== null) return value
+  if (typeof value === 'object' && value != null) return value
   return String(value ?? '')
 }
 
@@ -484,7 +480,7 @@ type ExcelCellBuildResult = {
 
 // 将一个工具层单元格转换为 ExcelJS 能写入的值和样式。
 function buildExcelCellValue(cell: ExcelCellInput): ExcelCellBuildResult {
-  if (cell === null || typeof cell !== 'object') {
+  if (cell == null || typeof cell !== 'object') {
     // 简单字符串以 = 开头时按公式写入，保持用户常见的 Excel 输入习惯。
     if (typeof cell === 'string' && cell.startsWith('=') && cell.length > 1)
       return { excelValue: { formula: cell.slice(1) }, cellStyle: {} }
@@ -521,7 +517,7 @@ function buildExcelCellValue(cell: ExcelCellInput): ExcelCellBuildResult {
   } else if (obj.dateValue) {
     excelValue = new Date(obj.dateValue)
   } else {
-    excelValue = (obj.value ?? null)
+    excelValue = ((isPresent(obj.value) ? obj.value : null))
   }
   const link = obj.link ? { hyperlink: obj.link, tooltip: obj.tooltip } : undefined
   return {
@@ -540,7 +536,7 @@ function applyAutoWidths(sheet: ReturnType<Workbook['addWorksheet']>): void {
     let maxLength = 10
     column.eachCell?.({ includeEmpty: true }, (cell) => {
       const text =
-        typeof cell.value === 'object' && cell.value !== null && 'formula' in cell.value
+        typeof cell.value === 'object' && cell.value != null && 'formula' in cell.value
           ? `=${String((cell.value as { formula: string }).formula)}`
           : String(cell.value ?? '')
       maxLength = Math.max(maxLength, Math.min(60, text.length + 2))

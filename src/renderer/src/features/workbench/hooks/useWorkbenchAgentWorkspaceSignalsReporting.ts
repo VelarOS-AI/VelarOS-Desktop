@@ -6,9 +6,9 @@ import type { WorkbenchEditorCursorSnapshot } from '@/features/workbench/hooks/u
 import { rendererIpc } from '@/ipc'
 
 interface UseWorkbenchAgentWorkspaceSignalsReportingOptions {
-  projectRoot: string | undefined
-  chatSessionId: string | null
-  focusedRelativePath: string | null
+  projectRoot?: string
+  chatSessionId: Nullable<string>
+  focusedRelativePath: Nullable<string>
   cursor: WorkbenchEditorCursorSnapshot
   debounceMs?: number
 }
@@ -32,7 +32,7 @@ export function useWorkbenchAgentWorkspaceSignalsReporting({
       projectRoot,
       chatSessionId,
       focusedRelativePath,
-      selection: cursor.selection ?? null,
+      selection: cursor.selection || undefined,
     })
   })
 

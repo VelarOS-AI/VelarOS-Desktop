@@ -24,13 +24,13 @@ interface ChatConversationSurfaceProps {
   isLanding: boolean
   landingSideLayout?: 'default' | 'center'
   showLandingWorkspaceControl?: boolean
-  scrollRef: RefObject<HTMLDivElement | null>
+  scrollRef: RefObject<Nullable<HTMLDivElement>>
   sessionId: string
   workspaceVersion: number
   variant?: ChatConversationSurfaceVariant
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
-  onResolveConfirmation?: (approved: boolean, rejectionMessage?: string | null) => void
+  onResolveConfirmation?: (approved: boolean, rejectionMessage?: LooseOptional<string>) => void
   onSubmitInput?: (answer: string) => void | Promise<void>
   onRewindToMessage?: (messageId: string) => Promise<void>
 }
@@ -79,6 +79,6 @@ export function ChatConversationSurface({
       onRewindToMessage={onRewindToMessage}
     />
   ) : (
-    <ChatConversationSkeleton variant={variant} composer={composer as ReactElement | null} />
+    <ChatConversationSkeleton variant={variant} composer={composer as Nullable<ReactElement>} />
   )
 }

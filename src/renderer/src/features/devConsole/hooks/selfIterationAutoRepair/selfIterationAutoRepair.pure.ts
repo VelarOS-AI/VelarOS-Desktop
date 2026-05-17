@@ -19,17 +19,17 @@ export interface AutoRepairPlan {
   objective: string
   armedAt: number
   status: 'armed' | 'repairing' | 'completed' | 'skipped' | 'failed'
-  sourceTraceId: string | null
-  repairDispatchedAt: number | null
+  sourceTraceId: Nullable<string>
+  repairDispatchedAt: Nullable<number>
 }
 
 export interface SelfIterationRepairPromptInput {
   run: SelfIterationRunRecord
   evidence: SelfIterationVerificationEvidence
-  lockedWorkspaceRoot: string | null
-  resumeBrief: string | null
-  targetDiagnostic: SelfIterationTargetDiagnostic | null
-  targetRuntimeSnapshot: SelfIterationTargetRuntimeSnapshot | null
+  lockedWorkspaceRoot: Nullable<string>
+  resumeBrief: Nullable<string>
+  targetDiagnostic: Nullable<SelfIterationTargetDiagnostic>
+  targetRuntimeSnapshot: Nullable<SelfIterationTargetRuntimeSnapshot>
   isAutomatic: boolean
 }
 
@@ -79,7 +79,7 @@ export function buildSelfIterationRepairPrompt(input: SelfIterationRepairPromptI
     '',
     `修复目标：让 ${command} 通过，并通过 ${SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND}，避免大范围重构。`,
   ]
-    .filter((line): line is string => line !== null)
+    .filter((line): line is string => line != null)
     .join('\n')
 }
 
@@ -88,8 +88,8 @@ export function hasSelfIterationRunSettled(status: ChatRunStatus): boolean {
 }
 
 export function shouldSkipArmedAutoRepairPlan(input: {
-  plan: AutoRepairPlan | null
-  latestVerification: SelfIterationVerificationEvidence | null
+  plan: Nullable<AutoRepairPlan>
+  latestVerification: Nullable<SelfIterationVerificationEvidence>
   latestVerificationFailed: boolean
   runtimeStatus: ChatRunStatus
   isStreaming: boolean

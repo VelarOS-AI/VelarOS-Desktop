@@ -12,7 +12,7 @@ export function ComposerDropOverlay({
   active,
   title,
   hint,
-}: ComposerDropOverlayProps): ReactElement | null {
+}: ComposerDropOverlayProps): Nullable<ReactElement> {
   if (!active) {
     return null
   }

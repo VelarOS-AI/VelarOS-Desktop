@@ -109,7 +109,7 @@ async function generateBrowserRecipeSkeleton(
   const recipeSkeleton = await artifactManager.saveRecipeSkeleton({
     context,
     inspection,
-    sourceSnapshotPath: sourceSnapshot?.artifact.relativePath ?? null,
+    sourceSnapshotPath: (isPresent(sourceSnapshot?.artifact.relativePath) ? sourceSnapshot?.artifact.relativePath : null),
     name: input.name,
     overwrite: input.overwrite,
     template: input.template,

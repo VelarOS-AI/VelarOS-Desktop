@@ -149,11 +149,11 @@ test('enable_tool_categories returns an auto approval notice when full access ap
     } as never
   )) as {
     autoApproved: boolean
-    capabilityAutoApprovalNotice?: {
+    capabilityAutoApprovalNotice?: LooseOptional<{
       categories: ToolCategoryId[]
       promptFeatures: string[]
       message: string
-    } | null
+    }>
   }
 
   assert.equal(result.autoApproved, true)

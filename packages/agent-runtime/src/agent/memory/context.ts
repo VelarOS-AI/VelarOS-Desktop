@@ -17,11 +17,11 @@ class CodingMemoryContext {
 
   private readonly maxSummaryLength = 220
 
-  public buildCodingRecallContext(options: BuildCodingRecallContextOptions): string | null {
+  public buildCodingRecallContext(options: BuildCodingRecallContextOptions): Nullable<string> {
     const sections: string[] = []
     const userTask = this.textHelper.extractLatestUserText(options.initialMessages)
-    const projectMemory = options.projectMemory ?? null
-    const taskMemory = options.taskMemory ?? null
+    const projectMemory = (isPresent(options.projectMemory) ? options.projectMemory : null)
+    const taskMemory = (isPresent(options.taskMemory) ? options.taskMemory : null)
     const recentSessions = (options.recentSessions ?? []).slice(0, 3)
     const currentPaths = (options.currentPaths ?? []).slice(0, 6)
     const taskPathHints = (options.taskPathHints ?? []).slice(0, 6)
@@ -84,7 +84,7 @@ class CodingMemoryContext {
     ].join('\n\n')
   }
 
-  public buildCodingStrategyContext(options: BuildCodingStrategyContextOptions): string | null {
+  public buildCodingStrategyContext(options: BuildCodingStrategyContextOptions): Nullable<string> {
     const snapshot = this.createCodingStrategySnapshot(options)
     if (!snapshot) {
       return null
@@ -123,7 +123,7 @@ class CodingMemoryContext {
     ].join('\n')
   }
 
-  public buildCodingPreflightReminder(options: BuildCodingStrategyContextOptions): string | null {
+  public buildCodingPreflightReminder(options: BuildCodingStrategyContextOptions): Nullable<string> {
     const strategy = this.buildCodingStrategyContext(options)
     if (!strategy) {
       return null
@@ -136,7 +136,7 @@ class CodingMemoryContext {
     ].join('\n\n')
   }
 
-  public buildInitialCodingStrategyReminder(options: BuildCodingStrategyContextOptions): string | null {
+  public buildInitialCodingStrategyReminder(options: BuildCodingStrategyContextOptions): Nullable<string> {
     const strategy = this.buildCodingStrategyContext(options)
     if (!strategy) {
       return null
@@ -149,7 +149,7 @@ class CodingMemoryContext {
     ].join('\n\n')
   }
 
-  public buildCodingExecutionGuardrail(options: BuildCodingStrategyContextOptions): string | null {
+  public buildCodingExecutionGuardrail(options: BuildCodingStrategyContextOptions): Nullable<string> {
     const snapshot = this.createCodingStrategySnapshot(options)
     if (!snapshot) {
       return null
@@ -168,7 +168,7 @@ class CodingMemoryContext {
     ].filter((line): line is string => !!line).join('\n')
   }
 
-  public buildStalledCodingRecoveryReminder(options: BuildCodingStrategyContextOptions): string | null {
+  public buildStalledCodingRecoveryReminder(options: BuildCodingStrategyContextOptions): Nullable<string> {
     const snapshot = this.createCodingStrategySnapshot(options)
     if (!snapshot) {
       return null
@@ -188,7 +188,7 @@ class CodingMemoryContext {
 
   public buildFailedVerificationRecoveryReminder(
     options: BuildFailedVerificationRecoveryOptions,
-  ): string | null {
+  ): Nullable<string> {
     const snapshot = this.createCodingStrategySnapshot(options)
     const concreteMoves = snapshot
       ? this.toolFlowHelper.buildConcreteToolMoves(snapshot)
@@ -207,10 +207,10 @@ class CodingMemoryContext {
 
   private createCodingStrategySnapshot(
     options: BuildCodingStrategyContextOptions,
-  ): CodingStrategySnapshot | null {
+  ): Nullable<CodingStrategySnapshot> {
     const recentSessions = options.recentSessions ?? []
-    const projectProfile = this.metadataHelper.buildRecallProfile(options.projectMemory ?? null, recentSessions)
-    const taskProfile = this.metadataHelper.buildRecallProfile(options.taskMemory ?? null, recentSessions)
+    const projectProfile = this.metadataHelper.buildRecallProfile((isPresent(options.projectMemory) ? options.projectMemory : null), recentSessions)
+    const taskProfile = this.metadataHelper.buildRecallProfile((isPresent(options.taskMemory) ? options.taskMemory : null), recentSessions)
     const pathSignals: string[] = [
       ...(options.currentPaths ?? []),
       ...(options.taskPathHints ?? []),
@@ -243,7 +243,7 @@ class CodingMemoryContext {
       this.metadataHelper.mergeStringValues(taskProfile.preferredToolFlow, projectProfile.preferredToolFlow, 6),
       6,
     )
-    const verificationNote = options.verificationPlan?.notes?.[0] ?? null
+    const verificationNote = (isPresent(options.verificationPlan?.notes?.[0]) ? options.verificationPlan?.notes?.[0] : null)
 
     if (
       !focusPaths.length

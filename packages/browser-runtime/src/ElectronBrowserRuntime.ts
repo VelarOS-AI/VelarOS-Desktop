@@ -101,12 +101,12 @@ class ElectronBrowserRuntime {
     url: string
     title: string
     loadState: 'loaded' | 'error' | 'unknown'
-    lastNavigationError: {
+    lastNavigationError: LooseOptional<{
       url: string
       errorCode: number
       errorDescription: string
       failedAt: number
-    } | null
+    }>
   }> {
     return this.actionQueue.runReadOnly(sessionId, async () => {
       abortSignal?.throwIfAborted()
@@ -117,7 +117,7 @@ class ElectronBrowserRuntime {
       const url = this.getLoadedPageUrl(session) ?? session.url ?? ''
       const title = wc.getTitle() || ''
       const loadState = session.lastNavigationError ? 'error' : url ? 'loaded' : 'unknown'
-      return { url, title, loadState, lastNavigationError: session.lastNavigationError ?? null }
+      return { url, title, loadState, lastNavigationError: (isPresent(session.lastNavigationError) ? session.lastNavigationError : null) }
     })
   }
 
@@ -781,7 +781,7 @@ class ElectronBrowserRuntime {
     }
 
     const entries = navigationHistory.entries
-      .map((entry): Electron.NavigationEntry | null => {
+      .map((entry): Nullable<Electron.NavigationEntry> => {
         try {
           return {
             url: this.normalizeUrl(entry.url),
@@ -913,7 +913,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 获取当前已加载页面 URL，排除 about:blank 等占位页。 */
-  private getLoadedPageUrl(session: BrowserSession): string | null {
+  private getLoadedPageUrl(session: BrowserSession): Nullable<string> {
     const currentUrl = session.webContents.getURL()
     if (!currentUrl || this.isPlaceholderUrl(currentUrl)) {
       return null
@@ -931,7 +931,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 获取会话记录的已知 URL。 */
-  private getKnownSessionUrl(session: BrowserSession): string | null {
+  private getKnownSessionUrl(session: BrowserSession): Nullable<string> {
     if (!session.url || this.isPlaceholderUrl(session.url)) {
       return null
     }

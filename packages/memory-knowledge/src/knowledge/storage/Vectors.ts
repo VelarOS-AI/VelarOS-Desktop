@@ -33,13 +33,13 @@ const log = logRuntime.tag('KnowledgeVectors')
  */
 class KnowledgeVectors {
   /** LanceDB 连接，懒加载创建。 */
-  private connection: lancedb.Connection | null = null
+  private connection: Nullable<lancedb.Connection> = null
   /** 知识向量表，数据库存在但表未创建时为 null。 */
-  private table: lancedb.Table | null = null
+  private table: Nullable<lancedb.Table> = null
   /** 初始化共享 Promise，防止并发重复连接。 */
-  private initializePromise: Promise<void> | null = null
+  private initializePromise: Nullable<Promise<void>> = null
   /** 索引创建共享 Promise，防止并发重复建索引。 */
-  private ensureIndexesPromise: Promise<void> | null = null
+  private ensureIndexesPromise: Nullable<Promise<void>> = null
   /** 所有向量和标量索引均已确认存在，后续写入跳过 ensureIndexes 检查。 */
   private indexesReady = false
 
@@ -202,13 +202,13 @@ class KnowledgeVectors {
   }
 
   /** 获取当前表；表还没创建时返回 null。 */
-  private async getTable(): Promise<lancedb.Table | null> {
+  private async getTable(): Promise<Nullable<lancedb.Table>> {
     await this.ensureInitialized()
     return this.table
   }
 
   /** 使用第一批向量行创建 LanceDB 表。 */
-  private async createTable(rows: KnowledgeVectorRow[]): Promise<lancedb.Table | null> {
+  private async createTable(rows: KnowledgeVectorRow[]): Promise<Nullable<lancedb.Table>> {
     if (rows.isEmpty) return null
     if (!this.connection) {
       throw new AppError('UNKNOWN', 'LanceDB 连接尚未初始化')
@@ -272,7 +272,7 @@ class KnowledgeVectors {
   /** 校验查询/写入向量维度是否与表 schema 匹配。 */
   private async assertVectorDimensions(table: lancedb.Table, dimensions: number): Promise<void> {
     const tableDimensions = await this.getVectorDimensions(table)
-    if (tableDimensions === null || tableDimensions === dimensions) {
+    if (tableDimensions == null || tableDimensions === dimensions) {
       return
     }
 
@@ -283,7 +283,7 @@ class KnowledgeVectors {
   }
 
   /** 从 Arrow schema 读取固定长度向量维度。 */
-  private async getVectorDimensions(table: lancedb.Table): Promise<number | null> {
+  private async getVectorDimensions(table: lancedb.Table): Promise<Nullable<number>> {
     const schema = await table.schema()
     const vectorField = schema.fields.find((field) => field.name === 'vector')
     if (!vectorField || !DataType.isFixedSizeList(vectorField.type)) return null

@@ -27,7 +27,7 @@ export function ComposerFilePreview({
   removeFileLabel,
   onPreviewImageSubsetIndex,
   onRemoveFileAtFilesIndex,
-}: ComposerFilePreviewProps): ReactElement | null {
+}: ComposerFilePreviewProps): Nullable<ReactElement> {
   const indexed = useMemo(
     () => files.map((file, index) => ({ file, index })),
     [files],

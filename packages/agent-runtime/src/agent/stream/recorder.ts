@@ -63,7 +63,7 @@ class StreamDiagnosticRecorder {
     diagnostics: StreamDiagnostics,
     locale: 'zh-CN' | 'en-US' = 'zh-CN'
   ): string {
-    const finishReason = diagnostics.finishReasons[0] ?? diagnostics.rawFinishReasons[0] ?? null
+    const finishReason = (<T,>(value: T) => (isPresent(value) ? value : null))(diagnostics.finishReasons[0] ?? diagnostics.rawFinishReasons[0])
     const zhRetryHint =
       finishReason === 'length'
         ? '请求可能到达了输出 token 上限，也可能遇到服务商高峰、限流或临时网关问题。请稍后重试，或适当提高输出 token 上限。'
@@ -235,7 +235,7 @@ class StreamDiagnosticRecorder {
     return [
       `type=${sample.type ?? 'n/a'}`,
       `keys=${sample.keys.join('|') || 'n/a'}`,
-      sample.choiceCount === null ? null : `choices=${sample.choiceCount}`,
+      sample.choiceCount == null ? null : `choices=${sample.choiceCount}`,
       sample.deltaType ? `deltaType=${sample.deltaType}` : null,
       sample.deltaKeys.length ? `deltaKeys=${sample.deltaKeys.join('|')}` : null,
       sample.contentBlockType ? `contentBlockType=${sample.contentBlockType}` : null,
@@ -244,13 +244,13 @@ class StreamDiagnosticRecorder {
         : null,
       sample.messageStopReason ? `messageStopReason=${sample.messageStopReason}` : null,
       sample.messageModel ? `messageModel=${sample.messageModel}` : null,
-      sample.messageContentCount === null
+      sample.messageContentCount == null
         ? null
         : `messageContentCount=${sample.messageContentCount}`,
-      sample.messageUsageInputTokens === null
+      sample.messageUsageInputTokens == null
         ? null
         : `messageUsageInputTokens=${sample.messageUsageInputTokens}`,
-      sample.messageUsageOutputTokens === null
+      sample.messageUsageOutputTokens == null
         ? null
         : `messageUsageOutputTokens=${sample.messageUsageOutputTokens}`,
       sample.messageKeys.length ? `messageKeys=${sample.messageKeys.join('|')}` : null,
@@ -264,11 +264,11 @@ class StreamDiagnosticRecorder {
       .join(' ')
   }
 
-  private readNumber(value: unknown): number | null {
+  private readNumber(value: unknown): Nullable<number> {
     return typeof value === 'number' && Number.isFinite(value) ? value : null
   }
 
-  private readNestedNumber(value: unknown, path: string[]): number | null {
+  private readNestedNumber(value: unknown, path: string[]): Nullable<number> {
     let current = value
     for (const key of path) {
       if (!current || typeof current !== 'object') {
@@ -281,12 +281,12 @@ class StreamDiagnosticRecorder {
     return this.readNumber(current)
   }
 
-  private maxNullableNumber(left: number | null, right: number | null): number | null {
-    if (left === null) {
+  private maxNullableNumber(left: Nullable<number>, right: Nullable<number>): Nullable<number> {
+    if (left == null) {
       return right
     }
 
-    if (right === null) {
+    if (right == null) {
       return left
     }
 

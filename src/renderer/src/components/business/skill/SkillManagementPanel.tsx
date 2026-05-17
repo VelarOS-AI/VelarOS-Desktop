@@ -78,7 +78,7 @@ export interface SkillManagementEditorState {
   priority: number
   markdown: string
   roleOptions: SkillManagementRoleOption[]
-  feedback?: SkillManagementFeedback | null
+  feedback?: LooseOptional<SkillManagementFeedback>
   onEnabledChange: (enabled: boolean) => void
   onLabelChange: (value: string) => void
   onDescriptionChange: (value: string) => void
@@ -160,7 +160,7 @@ function SkillManagementPanelImpl({
         sorter: (a, b) => a.priority - b.priority,
         render: (item) => (
           <div className={memoryListStyles.footerStack}>
-            <span className={StyleUtils.cx(memoryListStyles.footerLine, styles.priorityTabular)}>
+            <span className={cx("footerLine", "priorityTabular")}>
               {item.priority}
             </span>
           </div>
@@ -196,11 +196,7 @@ function SkillManagementPanelImpl({
     <div data-business-skill-management-panel className={cx('root', className)}>
       <div className={styles.tableRegion} style={viewportLayout.tableRegionStyle}>
         <div
-          className={StyleUtils.cx(
-            memoryListStyles.root,
-            memoryListStyles.rootFill,
-            styles.tableFlexFill
-          )}
+          className={cx("root", "rootFill", "tableFlexFill")}
         >
           <BusinessDataTable
             columns={columns}

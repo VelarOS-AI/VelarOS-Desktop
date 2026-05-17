@@ -18,7 +18,7 @@ export function sortProjects(projects: WorkbenchProject[]): WorkbenchProject[] {
   })
 }
 
-export function fileLanguage(path: string | null): string {
+export function fileLanguage(path: Nullable<string>): string {
   if (!path) {
     return ''
   }
@@ -45,8 +45,8 @@ export function fileLanguage(path: string | null): string {
 
 export function findEntryByPath(
   childrenByPath: Map<string, WorkbenchDirectoryEntry[]>,
-  path: string | null
-): WorkbenchDirectoryEntry | null {
+  path: Nullable<string>
+): Nullable<WorkbenchDirectoryEntry> {
   if (!path) {
     return null
   }

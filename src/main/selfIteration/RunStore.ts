@@ -41,7 +41,7 @@ interface SelfIterationRunRow {
   continuation_brief: string
   created_at: number
   updated_at: number
-  completed_at: number | null
+  completed_at: Nullable<number>
 }
 
 /** self_iteration_events 表行。 */
@@ -50,7 +50,7 @@ interface SelfIterationEventRow {
   run_id: string
   kind: SelfIterationEventRecord['kind']
   title: string
-  summary: string | null
+  summary: Nullable<string>
   payload_json: string
   created_at: number
 }
@@ -117,7 +117,7 @@ class SelfIterationRunStore extends Singleton {
   }
 
   /** 按 id 查询 run。 */
-  public getRun(runId: string): SelfIterationRunRecord | null {
+  public getRun(runId: string): Nullable<SelfIterationRunRecord> {
     const row = this.db
       .prepare(
         `
@@ -164,7 +164,7 @@ class SelfIterationRunStore extends Singleton {
       runId: input.runId,
       kind: input.kind,
       title: input.title,
-      summary: input.summary ?? null,
+      summary: (isPresent(input.summary) ? input.summary : null),
       payload: input.payload ?? {},
       createdAt: now,
     }
@@ -240,7 +240,7 @@ class SelfIterationRunStore extends Singleton {
   }
 
   /** 查询当前会话/工作区最近一个 run。 */
-  private getLatestRun(sessionId: string, workspaceRoot: string): SelfIterationRunRecord | null {
+  private getLatestRun(sessionId: string, workspaceRoot: string): Nullable<SelfIterationRunRecord> {
     const row = this.db
       .prepare(
         `

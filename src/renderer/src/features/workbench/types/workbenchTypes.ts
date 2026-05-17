@@ -23,10 +23,10 @@ export interface WorkbenchLightEditorTab {
   path: string
   content: string
   size: number
-  modifiedAt: number | null
+  modifiedAt: Nullable<number>
   totalLines: number
   truncated: boolean
-  sourceLabel?: string | null
+  sourceLabel?: LooseOptional<string>
 }
 
 export interface WorkbenchOpenEditorExternalChange {

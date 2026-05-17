@@ -9,7 +9,7 @@ interface AgentTurnToolResult {
   toolName: string
   args?: Record<string, unknown>
   result?: unknown
-  error?: string | null
+  error?: LooseOptional<string>
 }
 
 interface AgentTurnToolExecutor {
@@ -64,7 +64,7 @@ class TurnHistory {
           ? { type: 'error-text' as const, value: result.error }
           : {
               type: 'text' as const,
-              value: agentToolResultHelper.serializeForModel(result.result ?? null, result.args),
+              value: agentToolResultHelper.serializeForModel((isPresent(result.result) ? result.result : null), result.args),
             },
       })),
     })

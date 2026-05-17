@@ -86,7 +86,7 @@ const RecipeTemplates: Record<BrowserRecipeTemplate, BrowserRecipeSkeletonStep[]
 /** 根据页面检查结果生成 recipe skeleton。 */
 function buildBrowserRecipeSkeleton(
   inspection: BrowserPageInspection,
-  sourceSnapshotPath: string | null
+  sourceSnapshotPath: Nullable<string>
 ): BrowserRecipeSkeleton {
   // 只保留较高层级标题，作为 recipe 主要分区线索。
   const sectionHeadings = inspection.headings
@@ -170,7 +170,7 @@ function collectPrimaryRecipeLinks(
     results.push({
       text,
       href,
-      target: entry.target ?? null,
+      target: (isPresent(entry.target) ? entry.target : null),
     })
 
     if (results.length >= 8) {
@@ -218,7 +218,7 @@ function buildBrowserRecipeSteps(
       kind: 'fill_field',
       title: index === 0 ? 'Fill primary field' : `Fill ${field.label}`,
       text: field.label,
-      target: field.target ?? null,
+      target: (isPresent(field.target) ? field.target : null),
       input: {
         name: inputName,
         label: field.label,
@@ -236,7 +236,7 @@ function buildBrowserRecipeSteps(
       kind: 'click_action',
       title: 'Click primary action',
       text: action.text,
-      target: action.target ?? null,
+      target: (isPresent(action.target) ? action.target : null),
       instruction: `在确认前置条件后，点击主要动作“${action.text}”，并记录触发后的页面变化。`,
     })
   }
@@ -248,7 +248,7 @@ function buildBrowserRecipeSteps(
       title: 'Follow primary link',
       href: primaryLinks[0].href,
       text: primaryLinks[0].text,
-      target: primaryLinks[0].target ?? null,
+      target: (isPresent(primaryLinks[0].target) ? primaryLinks[0].target : null),
       instruction: `如果需要继续探索流程，优先跟进链接“${primaryLinks[0].text}”。`,
     })
   }

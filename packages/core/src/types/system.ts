@@ -31,8 +31,8 @@ import type {
 export type AppLocale = 'zh-CN' | 'en-US'
 
 export interface AppOpenWorkbenchWindowRequest {
-  projectId?: string | null
-  projectName?: string | null
+  projectId?: LooseOptional<string>
+  projectName?: LooseOptional<string>
 }
 
 export type ChatProviderId =
@@ -99,7 +99,7 @@ export interface AgentProviderRuntimeConfig {
   apiKey: string
   baseURL: string
   defaultModel: string
-  adapter?: AgentProviderAdapterConfig | null
+  adapter?: LooseOptional<AgentProviderAdapterConfig>
 }
 
 export interface AgentProviderAdapterConfig {
@@ -176,13 +176,13 @@ export interface ProviderModelCatalog {
   source: 'remote' | 'preset'
   models: ProviderModelCatalogEntry[]
   fetchedAt: number
-  error?: string | null
+  error?: LooseOptional<string>
 }
 
 export interface PromptSegmentOverride {
   id: string
   enabled: boolean
-  reason: string | null
+  reason: Nullable<string>
   updatedAt: number
 }
 
@@ -221,8 +221,8 @@ export interface BrowserSiteContext {
 
 export interface BrowserNavigationHistoryEntry {
   url: string
-  title?: string | null
-  pageState?: string | null
+  title?: LooseOptional<string>
+  pageState?: LooseOptional<string>
 }
 
 export interface BrowserNavigationHistoryRestore {
@@ -236,7 +236,7 @@ export type BrowserWorkspaceArtifactFormat = 'json' | 'text' | 'markdown' | 'htm
 export interface BrowserWorkspaceManifest {
   version: 1
   siteUrl: string
-  siteOrigin: string | null
+  siteOrigin: Nullable<string>
   workspaceRoot: string
   directories: Record<BrowserWorkspaceArtifactKind, string>
   createdAt: number
@@ -272,38 +272,38 @@ export interface BrowserPageHeading {
 }
 
 export interface BrowserElementTargetHint {
-  css: string | null
-  role: string | null
-  text: string | null
-  name: string | null
+  css: Nullable<string>
+  role: Nullable<string>
+  text: Nullable<string>
+  name: Nullable<string>
   attributes: Record<string, string>
 }
 
 export interface BrowserPageLink {
   text: string
   href: string
-  target: BrowserElementTargetHint | null
+  target: Nullable<BrowserElementTargetHint>
 }
 
 export interface BrowserPageAction {
   text: string
   role: 'button' | 'submit' | 'link'
-  target: BrowserElementTargetHint | null
+  target: Nullable<BrowserElementTargetHint>
 }
 
 export interface BrowserPageFormField {
   label: string
   type: string
-  name: string | null
-  placeholder: string | null
+  name: Nullable<string>
+  placeholder: Nullable<string>
   required: boolean
-  target: BrowserElementTargetHint | null
+  target: Nullable<BrowserElementTargetHint>
 }
 
 export interface BrowserRecipeSkeletonLink {
   text: string
   href: string
-  target: BrowserElementTargetHint | null
+  target: Nullable<BrowserElementTargetHint>
 }
 
 export type BrowserRecipeSkeletonStepKind =
@@ -329,7 +329,7 @@ export interface BrowserRecipeSkeletonStep {
   heading?: string
   href?: string
   text?: string
-  target?: BrowserElementTargetHint | null
+  target?: LooseOptional<BrowserElementTargetHint>
   input?: BrowserRecipeSkeletonStepInput
   /** C2: 条件表达式，支持 {{inputName}} 占位符；运行时求値为空字符串时跳过此步骤 */
   condition?: string
@@ -342,7 +342,7 @@ export interface BrowserRecipeSkeleton {
   url: string
   title: string
   summary: string
-  sourceSnapshotPath: string | null
+  sourceSnapshotPath: Nullable<string>
   sectionHeadings: string[]
   primaryLinks: BrowserRecipeSkeletonLink[]
   inputs: BrowserRecipeSkeletonStepInput[]
@@ -374,7 +374,7 @@ export interface BrowserInspectPageOptions {
 export interface BrowserPageInspection {
   url: string
   title: string
-  metaDescription: string | null
+  metaDescription: Nullable<string>
   text: string
   textTruncated: boolean
   html?: string
@@ -414,8 +414,8 @@ export interface BrowserTargetActionResult {
   action: BrowserTargetActionKind
   url: string
   matched: boolean
-  selector: string | null
-  text: string | null
+  selector: Nullable<string>
+  text: Nullable<string>
   capturedAt: number
 }
 
@@ -430,7 +430,7 @@ export interface BrowserPageNavigationResult {
   action: BrowserPageNavigationAction
   navigated: boolean
   url: string
-  title: string | null
+  title: Nullable<string>
   canGoBack: boolean
   canGoForward: boolean
   capturedAt: number
@@ -473,17 +473,17 @@ export interface BrowserQueriedElement {
   html?: string
   htmlTruncated?: boolean
   attributes: Record<string, string>
-  href: string | null
-  value: string | null
-  checked: boolean | null
+  href: Nullable<string>
+  value: Nullable<string>
+  checked: Nullable<boolean>
   visible: boolean
-  target: BrowserElementTargetHint | null
+  target: Nullable<BrowserElementTargetHint>
 }
 
 export interface BrowserElementQueryResult {
   url: string
   selector: string
-  selectorError: string | null
+  selectorError: Nullable<string>
   count: number
   limit: number
   elements: BrowserQueriedElement[]
@@ -497,10 +497,10 @@ export interface BrowserPageDiagnosticEntry {
   kind: BrowserPageDiagnosticKind
   level: BrowserPageDiagnosticLevel
   message: string
-  url: string | null
-  line: number | null
-  column: number | null
-  code: number | null
+  url: Nullable<string>
+  line: Nullable<number>
+  column: Nullable<number>
+  code: Nullable<number>
   capturedAt: number
 }
 
@@ -511,7 +511,7 @@ export interface BrowserPageDiagnosticsOptions {
 
 export interface BrowserPageDiagnostics {
   url: string
-  title: string | null
+  title: Nullable<string>
   entries: BrowserPageDiagnosticEntry[]
   capturedAt: number
 }
@@ -586,7 +586,7 @@ export interface BrowserWaitForSelectorResult {
   visible: boolean
   count: number
   elapsedMs: number
-  target: BrowserElementTargetHint | null
+  target: Nullable<BrowserElementTargetHint>
   capturedAt: number
 }
 
@@ -640,11 +640,11 @@ export interface BrowserEvaluateScriptResult {
   result: unknown
   resultText: string
   resultTruncated: boolean
-  error: {
+  error: LooseOptional<{
     name: string
     message: string
-    stack: string | null
-  } | null
+    stack: Nullable<string>
+  }>
   durationMs: number
   capturedAt: number
 }
@@ -652,8 +652,8 @@ export interface BrowserEvaluateScriptResult {
 export interface BrowserPageWindowState {
   active: boolean
   visible: boolean
-  url: string | null
-  title: string | null
+  url: Nullable<string>
+  title: Nullable<string>
   canGoBack: boolean
   canGoForward: boolean
 }
@@ -684,23 +684,23 @@ export interface SystemIntegrationDescriptor {
 export interface SystemOverview {
   providers: SystemIntegrationDescriptor[]
   workspaceRoots: WorkspaceRootEntry[]
-  activeWorkspaceRoot: string | null
-  browserSiteContext: BrowserSiteContext | null
+  activeWorkspaceRoot: Nullable<string>
+  browserSiteContext: Nullable<BrowserSiteContext>
 }
 
 export interface SystemDefaultEditorOption {
   id: SystemDefaultEditorId
   label: string
   available: boolean
-  applicationPath: string | null
-  commandPath: string | null
-  iconDataUrl: string | null
+  applicationPath: Nullable<string>
+  commandPath: Nullable<string>
+  iconDataUrl: Nullable<string>
 }
 
 export interface SystemBrowserSiteChangedEvent {
   sessionId: string
   overview: SystemOverview
-  navigationHistory?: BrowserNavigationHistoryRestore | null
+  navigationHistory?: LooseOptional<BrowserNavigationHistoryRestore>
 }
 
 export interface SystemWindowScreenshotResult {
@@ -711,7 +711,7 @@ export interface SystemWindowScreenshotResult {
 }
 
 export interface SystemRelaunchAppRequest {
-  reason?: string | null
+  reason?: LooseOptional<string>
 }
 
 export interface SystemSessionRequest {
@@ -788,10 +788,10 @@ export interface SystemWorkspaceGitSummaryAtPathRequest extends SystemSessionReq
 }
 
 export interface SystemWorkspaceGitSummary {
-  rootPath: string | null
+  rootPath: Nullable<string>
   repository: boolean
   checkedAt: number
-  status: WorkspaceGitStatusResult | null
+  status: Nullable<WorkspaceGitStatusResult>
   branches: WorkspaceGitBranch[]
   lineStats: WorkspaceGitLineStats
 }
@@ -800,7 +800,7 @@ export interface SystemWorkspaceGitSummary {
 export interface SystemWorkspaceGitSummariesResult {
   summaries: SystemWorkspaceGitSummary[]
   /** 当前活跃 user root 的摘要，从 summaries 中派生，不存在则为 null。 */
-  activeSummary: SystemWorkspaceGitSummary | null
+  activeSummary: Nullable<SystemWorkspaceGitSummary>
 }
 
 export interface SystemWorkspaceGitCommitResult {
@@ -811,7 +811,7 @@ export interface SystemWorkspaceGitCommitResult {
 
 export interface SystemWorkspaceGitCommitMessageResult {
   rootPath: string
-  message: string | null
+  message: Nullable<string>
 }
 
 export interface SystemWorkspaceGitDiffResult extends WorkspaceGitDiffResult {
@@ -820,16 +820,16 @@ export interface SystemWorkspaceGitDiffResult extends WorkspaceGitDiffResult {
 
 export interface SystemWorkspaceGitSwitchBranchResult {
   rootPath: string
-  previousBranch: string | null
+  previousBranch: Nullable<string>
   branch: string
-  autoCommit: WorkspaceGitCommitResult | null
-  restoredAutoCommit: WorkspaceGitRestoreResult | null
+  autoCommit: Nullable<WorkspaceGitCommitResult>
+  restoredAutoCommit: Nullable<WorkspaceGitRestoreResult>
   summary: SystemWorkspaceGitSummary
 }
 
 export interface SystemWorkspaceGitCreateBranchResult {
   rootPath: string
-  currentBranch: string | null
+  currentBranch: Nullable<string>
   branch: string
   summary: SystemWorkspaceGitSummary
 }
@@ -885,7 +885,7 @@ export interface SystemOpenPathResult {
   path: string
   opened: boolean
   editor?: SystemDefaultEditorId
-  application?: string | null
+  application?: LooseOptional<string>
 }
 
 export interface SystemRevealPathResult {
@@ -950,8 +950,8 @@ export interface SystemProcessInfo {
   ppid: number
   name: string
   command: string
-  cwd: string | null
-  startTime: string | null
+  cwd: Nullable<string>
+  startTime: Nullable<string>
   user: string
   cpuPercent: number
   memoryBytes: number
@@ -974,12 +974,12 @@ export interface SystemProcessQueryOptions {
 export interface SystemOpenPortInfo {
   port: number
   protocol: SystemOpenPortProtocol
-  pid: number | null
-  processName: string | null
-  command: string | null
+  pid: Nullable<number>
+  processName: Nullable<string>
+  command: Nullable<string>
   address: string
-  state: string | null
-  cwd: string | null
+  state: Nullable<string>
+  cwd: Nullable<string>
 }
 
 export interface SystemOpenPortQueryOptions {
@@ -995,17 +995,17 @@ export interface SystemOpenPortQueryOptions {
 
 export interface SystemMetricsSnapshot {
   sampledAt: number
-  cpuUsagePercent: number | null
+  cpuUsagePercent: Nullable<number>
   cpuCoreCount: number
   memoryUsedBytes: number
   memoryTotalBytes: number
   memoryUsagePercent: number
-  swapUsedBytes: number | null
-  swapTotalBytes: number | null
-  swapUsagePercent: number | null
-  diskUsedBytes: number | null
-  diskTotalBytes: number | null
-  diskUsagePercent: number | null
+  swapUsedBytes: Nullable<number>
+  swapTotalBytes: Nullable<number>
+  swapUsagePercent: Nullable<number>
+  diskUsedBytes: Nullable<number>
+  diskTotalBytes: Nullable<number>
+  diskUsagePercent: Nullable<number>
   loadAverage: {
     oneMinute: number
     fiveMinutes: number
@@ -1043,27 +1043,27 @@ export interface SystemDiscoveredProject {
   projectKinds: string[]
   /** @deprecated 现在始终为空；请使用 projectKinds 和项目信息里的框架字段。 */
   markers: never[]
-  packageManager: string | null
+  packageManager: Nullable<string>
   packageName?: string
   /** package.json 中可用的脚本名称。 */
   scripts: string[]
   hasGit: boolean
-  repoRoot: string | null
-  lastModifiedAt: number | null
+  repoRoot: Nullable<string>
+  lastModifiedAt: Nullable<number>
   confidence: number
 }
 
 export interface SystemRecentProjectEntry extends SystemDiscoveredProject {
   score: number
-  lastActiveAt: number | null
+  lastActiveAt: Nullable<number>
   evidence: string[]
   runningTaskCount: number
   hasUncommittedChanges: boolean
-  gitBranch: string | null
+  gitBranch: Nullable<string>
 }
 
 export interface SystemActiveProjectInference {
-  project: SystemRecentProjectEntry | null
+  project: Nullable<SystemRecentProjectEntry>
   confidence: number
   evidence: string[]
   alternatives: SystemRecentProjectEntry[]
@@ -1075,13 +1075,13 @@ export interface SystemProjectContextOptions {
 
 export interface SystemProjectContextSummary {
   project: SystemDiscoveredProject
-  gitStatus: WorkspaceGitStatusResult | null
+  gitStatus: Nullable<WorkspaceGitStatusResult>
   changedFiles: WorkspaceGitFileStatusEntry[]
   runningTasks: SystemBackgroundTaskRecord[]
   openPorts: SystemOpenPortInfo[]
   recentCommandRuns: SystemCommandRunRecord[]
   recentFailedCommandRuns: SystemCommandRunRecord[]
-  suggestedNextStep: string | null
+  suggestedNextStep: Nullable<string>
 }
 
 export interface SystemRecentLogQueryOptions {
@@ -1100,12 +1100,12 @@ export interface SystemRecentLogEntry {
   occurredAt: number
   summary: string
   excerpt: string
-  cwd: string | null
-  projectPath: string | null
-  pid: number | null
-  taskId: string | null
-  runId: string | null
-  logPath: string | null
+  cwd: Nullable<string>
+  projectPath: Nullable<string>
+  pid: Nullable<number>
+  taskId: Nullable<string>
+  runId: Nullable<string>
+  logPath: Nullable<string>
 }
 
 export interface SystemProcessProjectAssociationOptions extends SystemProjectDiscoveryOptions {
@@ -1118,7 +1118,7 @@ export interface SystemProcessProjectAssociationOptions extends SystemProjectDis
 
 export interface SystemProcessProjectAssociation {
   process: SystemProcessInfo
-  project: SystemDiscoveredProject | null
+  project: Nullable<SystemDiscoveredProject>
   confidence: number
   evidence: string[]
   ports: SystemOpenPortInfo[]
@@ -1134,14 +1134,14 @@ export interface SystemDevEnvironmentSummary {
   generatedAt: number
   headline: string
   activeProject: SystemActiveProjectInference
-  projectContext: SystemProjectContextSummary | null
+  projectContext: Nullable<SystemProjectContextSummary>
   systemMetrics: SystemMetricsSnapshot
   relatedProcesses: SystemProcessProjectAssociation[]
   runningTasks: SystemBackgroundTaskRecord[]
   openPorts: SystemOpenPortInfo[]
   recentLogs: SystemRecentLogEntry[]
   risks: string[]
-  suggestedNextStep: string | null
+  suggestedNextStep: Nullable<string>
 }
 
 export interface SystemDevRuntimeDiagnosisOptions extends SystemProjectDiscoveryOptions {
@@ -1153,19 +1153,19 @@ export interface SystemDevRuntimeDiagnosisOptions extends SystemProjectDiscovery
 export interface SystemDevRuntimeDiagnosis {
   diagnosedAt: number
   target: {
-    projectPath: string | null
-    pid: number | null
-    port: number | null
+    projectPath: Nullable<string>
+    pid: Nullable<number>
+    port: Nullable<number>
   }
   activeProject: SystemActiveProjectInference
-  projectContext: SystemProjectContextSummary | null
+  projectContext: Nullable<SystemProjectContextSummary>
   relatedProcesses: SystemProcessProjectAssociation[]
   runningTasks: SystemBackgroundTaskRecord[]
   openPorts: SystemOpenPortInfo[]
   recentLogs: SystemRecentLogEntry[]
   systemMetrics: SystemMetricsSnapshot
   risks: string[]
-  suggestedNextStep: string | null
+  suggestedNextStep: Nullable<string>
 }
 
 export interface SystemCommandRunRecord {
@@ -1174,15 +1174,15 @@ export interface SystemCommandRunRecord {
   command: string
   cwd: string
   startedAt: number
-  finishedAt: number | null
-  durationMs: number | null
-  exitCode: number | null
-  signal: string | null
+  finishedAt: Nullable<number>
+  durationMs: Nullable<number>
+  exitCode: Nullable<number>
+  signal: Nullable<string>
   timedOut: boolean
   success: boolean
   background: boolean
-  pid: number | null
-  logPath: string | null
+  pid: Nullable<number>
+  logPath: Nullable<string>
   stdoutPreview: string
   stderrPreview: string
   truncated: boolean
@@ -1204,18 +1204,18 @@ export interface SystemBackgroundTaskRecord {
   command: string
   cwd: string
   pid: number
-  logPath: string | null
+  logPath: Nullable<string>
   ports: number[]
-  reason: string | null
-  terminateCommand: string | null
-  forceTerminateCommand: string | null
-  fallbackTerminateCommand: string | null
+  reason: Nullable<string>
+  terminateCommand: Nullable<string>
+  forceTerminateCommand: Nullable<string>
+  fallbackTerminateCommand: Nullable<string>
   requested: boolean
   autoStarted: boolean
   startedAt: number
   updatedAt: number
   status: SystemBackgroundTaskStatus
-  recentOutput: string | null
+  recentOutput: Nullable<string>
 }
 
 export interface SystemBackgroundTaskQueryOptions {
@@ -1232,7 +1232,7 @@ export interface SystemShellEnvironmentRefreshResult {
 export interface SystemEnvironmentCommandAvailability {
   name: string
   available: boolean
-  path: string | null
+  path: Nullable<string>
 }
 
 export interface SystemEnvironmentInspection {
@@ -1248,10 +1248,10 @@ export interface SystemEnvironmentInspection {
     pathEntries: string[]
   }
   workspace: {
-    sessionRoot: string | null
-    activeRoot: string | null
+    sessionRoot: Nullable<string>
+    activeRoot: Nullable<string>
     configuredRoots: WorkspaceRootEntry[]
-    activeConfiguredRoot: string | null
+    activeConfiguredRoot: Nullable<string>
   }
   commands: SystemEnvironmentCommandAvailability[]
 }

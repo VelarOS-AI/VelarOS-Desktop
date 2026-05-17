@@ -37,9 +37,9 @@ export function useChatMessageMemoryActionViewModel({
 }: UseChatMessageMemoryActionViewModelOptions): UseChatMessageMemoryActionViewModelReturn {
   const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [status, setStatus] = useState<ChatMessageMemoryActionStatus>('idle')
-  const [savedMemory, setSavedMemory] = useState<ChatMessageMemoryRecordSummary | null>(null)
+  const [savedMemory, setSavedMemory] = useState<Nullable<ChatMessageMemoryRecordSummary>>(null)
   const memoryActionVersionRef = useRef(0)
-  const pendingJobIdRef = useRef<string | null>(null)
+  const pendingJobIdRef = useRef<string>(null)
   const isVisible = !!question.trim() && !!answer.trim()
 
   useEffect(() => {

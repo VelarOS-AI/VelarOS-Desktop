@@ -9,7 +9,7 @@ export type BrowserWorkspaceArtifactFormat = 'json' | 'text' | 'markdown' | 'htm
 export interface BrowserWorkspaceManifest {
   version: 1
   siteUrl: string
-  siteOrigin: string | null
+  siteOrigin: Nullable<string>
   workspaceRoot: string
   directories: Record<BrowserWorkspaceArtifactKind, string>
   createdAt: number
@@ -26,10 +26,10 @@ export interface BrowserWorkspaceArtifactRecord {
 }
 
 export interface BrowserElementTargetHint {
-  css: string | null
-  role: string | null
-  text: string | null
-  name: string | null
+  css: Nullable<string>
+  role: Nullable<string>
+  text: Nullable<string>
+  name: Nullable<string>
   attributes: Record<string, string>
 }
 
@@ -41,28 +41,28 @@ export interface BrowserPageHeading {
 export interface BrowserPageLink {
   text: string
   href: string
-  target: BrowserElementTargetHint | null
+  target: Nullable<BrowserElementTargetHint>
 }
 
 export interface BrowserPageAction {
   text: string
   role: 'button' | 'submit' | 'link'
-  target: BrowserElementTargetHint | null
+  target: Nullable<BrowserElementTargetHint>
 }
 
 export interface BrowserPageFormField {
   label: string
   type: string
-  name: string | null
-  placeholder: string | null
+  name: Nullable<string>
+  placeholder: Nullable<string>
   required: boolean
-  target: BrowserElementTargetHint | null
+  target: Nullable<BrowserElementTargetHint>
 }
 
 export interface BrowserPageInspection {
   url: string
   title: string
-  metaDescription: string | null
+  metaDescription: Nullable<string>
   text: string
   textTruncated: boolean
   html?: string
@@ -77,7 +77,7 @@ export interface BrowserPageInspection {
 export interface BrowserRecipeSkeletonLink {
   text: string
   href: string
-  target: BrowserElementTargetHint | null
+  target: Nullable<BrowserElementTargetHint>
 }
 
 export type BrowserRecipeSkeletonStepKind =
@@ -103,7 +103,7 @@ export interface BrowserRecipeSkeletonStep {
   heading?: string
   href?: string
   text?: string
-  target?: BrowserElementTargetHint | null
+  target?: LooseOptional<BrowserElementTargetHint>
   input?: BrowserRecipeSkeletonStepInput
   condition?: string
   retryCount?: number
@@ -114,7 +114,7 @@ export interface BrowserRecipeSkeleton {
   url: string
   title: string
   summary: string
-  sourceSnapshotPath: string | null
+  sourceSnapshotPath: Nullable<string>
   sectionHeadings: string[]
   primaryLinks: BrowserRecipeSkeletonLink[]
   inputs: BrowserRecipeSkeletonStepInput[]
@@ -194,7 +194,7 @@ export interface WorkspaceReadFileResult {
   truncated: boolean
   hasMore?: boolean
   remainingLines?: number
-  nextStartLine?: number | null
+  nextStartLine?: LooseOptional<number>
 }
 
 export interface WorkspaceWriteFileResult {

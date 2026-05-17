@@ -25,7 +25,7 @@ export function QuickOpen({
   openTabs,
   onClose,
   onOpenFile,
-}: QuickOpenProps): ReactElement | null {
+}: QuickOpenProps): Nullable<ReactElement> {
   const { t } = useI18n()
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)

@@ -39,8 +39,8 @@ interface RetrievalIndexBuildTelemetry {
   lastBuiltAt: LooseOptional<number>
 }
 
-function toNullable<T>(value: LooseOptional<T>): T | null {
-  return value === undefined ? null : value
+function toNullable<T>(value: LooseOptional<T>): Nullable<T> {
+  return isPresent(value) ? value : null
 }
 
 /**
@@ -367,7 +367,7 @@ class ChatContextRetrievalService {
 
   public async getRetrievalIndexDiagnostics(
     sessionId: string
-  ): Promise<ChatContextRetrievalIndexDiagnostics | null> {
+  ): Promise<Nullable<ChatContextRetrievalIndexDiagnostics>> {
     const diagnostics = await (this.indexStore.getDiagnostics?.(sessionId))
     if (!diagnostics) {
       return null

@@ -12,7 +12,7 @@ type JsonObject = Record<string, unknown>
 async function readJsonFile(
   ctx: Parameters<VelaTool<Record<string, never>>['execute']>[1],
   path: string
-): Promise<JsonObject | null> {
+): Promise<Nullable<JsonObject>> {
   try {
     const kernel = await ctx.workspace.kernel()
     const result = await kernel.read({ path, maxBytes: 300_000 })
@@ -70,7 +70,7 @@ function detectScriptGroups(scripts: Record<string, string>): Record<string, str
   return groups
 }
 
-function packageRunCommand(packageManager: string | null, scriptName: string): string {
+function packageRunCommand(packageManager: Nullable<string>, scriptName: string): string {
   if (packageManager === 'bun') return `bun run ${scriptName}`
   if (packageManager === 'pnpm') return `pnpm ${scriptName}`
   if (packageManager === 'yarn') return `yarn ${scriptName}`
@@ -103,7 +103,7 @@ function detectNotablePackages(pkg: JsonObject): string[] {
 
 async function buildJsTsProjectProfile(
   ctx: Parameters<VelaTool<Record<string, never>>['execute']>[1],
-  packageManager: string | null
+  packageManager: Nullable<string>
 ): Promise<Record<string, unknown>> {
   const pkg = await readJsonFile(ctx, 'package.json')
   const tsconfig = await readJsonFile(ctx, 'tsconfig.json')
@@ -129,7 +129,7 @@ async function buildJsTsProjectProfile(
     await Promise.all(
       configCandidates.map(async (path) => ((await fileExists(ctx, path)) ? path : null))
     )
-  ).filter((path): path is string => path !== null)
+  ).filter((path): path is string => path != null)
   const compilerOptions =
     tsconfig?.compilerOptions && typeof tsconfig.compilerOptions === 'object'
       ? (tsconfig.compilerOptions as JsonObject)
@@ -161,11 +161,11 @@ async function buildJsTsProjectProfile(
     configFiles,
     tsconfig: tsconfig
       ? {
-          strict: compilerOptions.strict ?? null,
-          jsx: compilerOptions.jsx ?? null,
-          module: compilerOptions.module ?? null,
-          moduleResolution: compilerOptions.moduleResolution ?? null,
-          baseUrl: compilerOptions.baseUrl ?? null,
+          strict: (isPresent(compilerOptions.strict) ? compilerOptions.strict : null),
+          jsx: (isPresent(compilerOptions.jsx) ? compilerOptions.jsx : null),
+          module: (isPresent(compilerOptions.module) ? compilerOptions.module : null),
+          moduleResolution: (isPresent(compilerOptions.moduleResolution) ? compilerOptions.moduleResolution : null),
+          baseUrl: (isPresent(compilerOptions.baseUrl) ? compilerOptions.baseUrl : null),
           pathAliases: paths,
         }
       : null,

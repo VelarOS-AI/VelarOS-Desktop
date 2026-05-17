@@ -11,7 +11,7 @@ export function MessageActionList({
 }: {
   rows: ChatMessageActionRowViewModel[]
   revealLabel: string
-}): ReactElement | null {
+}): Nullable<ReactElement> {
   if (!rows.length) {
     return null
   }

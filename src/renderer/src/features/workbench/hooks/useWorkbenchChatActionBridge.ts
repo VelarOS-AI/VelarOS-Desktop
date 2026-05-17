@@ -22,10 +22,10 @@ interface UseWorkbenchChatActionBridgeOptions {
 
 interface WorkbenchChatActionBridge {
   markActionRunDispatched: (actionRunId: string) => void
-  pendingActionRunId: string | null
-  pendingDeveloperContext: AgentDeveloperContext | null
-  setPendingActionRunId: (actionRunId: string | null) => void
-  setPendingDeveloperContext: (developerContext: AgentDeveloperContext | null) => void
+  pendingActionRunId: Nullable<string>
+  pendingDeveloperContext: Nullable<AgentDeveloperContext>
+  setPendingActionRunId: (actionRunId: Nullable<string>) => void
+  setPendingDeveloperContext: (developerContext: Nullable<AgentDeveloperContext>) => void
 }
 
 export function useWorkbenchChatActionBridge({
@@ -34,10 +34,10 @@ export function useWorkbenchChatActionBridge({
   runtime,
   sessionId,
 }: UseWorkbenchChatActionBridgeOptions): WorkbenchChatActionBridge {
-  const [pendingActionRunId, setPendingActionRunId] = useState<string | null>(null)
+  const [pendingActionRunId, setPendingActionRunId] = useState<Nullable<string>>(null)
   const [pendingDeveloperContext, setPendingDeveloperContext] =
-    useState<AgentDeveloperContext | null>(null)
-  const [activeActionRunId, setActiveActionRunId] = useState<string | null>(null)
+    useState<Nullable<AgentDeveloperContext>>(null)
+  const [activeActionRunId, setActiveActionRunId] = useState<Nullable<string>>(null)
   const onDraftHandoffLatest = useLatest(onDraftHandoff)
 
   const consumeDraftHandoff = useCallback((): void => {

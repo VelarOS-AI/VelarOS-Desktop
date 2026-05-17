@@ -30,7 +30,7 @@ export interface LatestAssistantPromotionIntent {
 
 export function pickLatestAssistantPromotionIntent(
   messages: readonly ChatMessage[]
-): LatestAssistantPromotionIntent | null {
+): Nullable<LatestAssistantPromotionIntent> {
   const assistantMessage = [...messages].reverse().find((entry) => entry.role === 'assistant')
   if (!assistantMessage) {
     return null

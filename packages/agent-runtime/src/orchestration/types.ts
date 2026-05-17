@@ -21,9 +21,9 @@ export interface OrchestratorRuntimeSnapshot {
   workUnitId?: string
   status?: OrchestratorRuntimeStatus
   lastStablePhase?: OrchestratorPhase
-  lastError?: string | null
-  pendingUserAction?: string | null
-  activeTransactionId?: string | null
+  lastError?: LooseOptional<string>
+  pendingUserAction?: LooseOptional<string>
+  activeTransactionId?: LooseOptional<string>
   sessionTransactionIds?: string[]
   rolledBackTransactionIds?: string[]
 }
@@ -58,7 +58,7 @@ export interface ToolOrchestratorApi {
 }
 
 export interface OrchestratorPolicyToolContext {
-  orchestrator?: Pick<ToolOrchestratorApi, 'recordTrace' | 'getSnapshot'> | null
+  orchestrator?: LooseOptional<Pick<ToolOrchestratorApi, 'recordTrace' | 'getSnapshot'>>
 }
 
 export interface OrchestratorPolicyTool {
@@ -68,9 +68,7 @@ export interface OrchestratorPolicyTool {
   // 既可能完全不实现（undefined），也可能实现后偶尔返回 null。这里如果只允许 `undefined`，
   // 在 ExecutionPolicy 把 `tool` 转交给 evaluator 时会因 Type 'null' is not assignable... 而 TS2322。
   // 让 policy 视图侧也允许 LooseOptional，等价于"调用方该字段可缺省 / 该函数可返回空"。
-  resolveToolEffect?: LooseOptional<
-    (input: unknown, ctx: any) => LooseOptional<ToolEffectDescriptor>
-  >
+  resolveToolEffect?: LooseOptional<(input: unknown, ctx: any) => LooseOptional<ToolEffectDescriptor>>
 }
 
 function cloneStringArray(value: string[] | undefined): string[] | undefined {
@@ -127,9 +125,9 @@ export class OrchestratorRuntimeState implements ToolOrchestratorApi {
       workUnitId: initial.workUnitId,
       status: initial.status ?? 'active',
       lastStablePhase: initial.lastStablePhase ?? initial.phase ?? 'Discovery',
-      lastError: initial.lastError ?? null,
-      pendingUserAction: initial.pendingUserAction ?? null,
-      activeTransactionId: initial.activeTransactionId ?? null,
+      lastError: (isPresent(initial.lastError) ? initial.lastError : null),
+      pendingUserAction: (isPresent(initial.pendingUserAction) ? initial.pendingUserAction : null),
+      activeTransactionId: (isPresent(initial.activeTransactionId) ? initial.activeTransactionId : null),
       sessionTransactionIds: cloneStringArray(initial.sessionTransactionIds) ?? [],
       rolledBackTransactionIds: cloneStringArray(initial.rolledBackTransactionIds) ?? [],
     }
@@ -161,7 +159,7 @@ export class OrchestratorRuntimeState implements ToolOrchestratorApi {
       ...this.snapshot,
       status: 'paused',
       lastStablePhase: this.snapshot.phase,
-      pendingUserAction: pendingUserAction ?? null,
+      pendingUserAction: (isPresent(pendingUserAction) ? pendingUserAction : null),
     }
   }
 

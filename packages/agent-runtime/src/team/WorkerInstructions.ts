@@ -136,7 +136,7 @@ class WorkerInstructions {
   private buildSharedContextInstruction(
     node: PlanTaskNode,
     blackboard: TeamBlackboard
-  ): string | null {
+  ): Nullable<string> {
     const sharedContext = blackboard.buildContextForNode(node)
     return sharedContext
       ? [

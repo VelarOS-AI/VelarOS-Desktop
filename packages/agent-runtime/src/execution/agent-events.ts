@@ -45,9 +45,9 @@ class ExecAgentEvents {
             roleId: event.payload.roleId,
             roleLabel: event.payload.roleLabel,
             workflowType: event.payload.workflowType,
-            provider: event.payload.roleRuntimeModel?.provider ?? null,
-            model: event.payload.roleRuntimeModel?.model ?? null,
-            contextWindow: event.payload.roleRuntimeModel?.contextWindow ?? null,
+            provider: (isPresent(event.payload.roleRuntimeModel?.provider) ? event.payload.roleRuntimeModel?.provider : null),
+            model: (isPresent(event.payload.roleRuntimeModel?.model) ? event.payload.roleRuntimeModel?.model : null),
+            contextWindow: (isPresent(event.payload.roleRuntimeModel?.contextWindow) ? event.payload.roleRuntimeModel?.contextWindow : null),
             allowedTools: event.payload.allowedTools,
             enabledToolCategories: event.payload.enabledToolCategories,
             promptSegmentCount: event.payload.promptSegments.length,
@@ -109,7 +109,7 @@ class ExecAgentEvents {
           planStepId: null,
           payload: {
             toolCallId: event.toolCallId,
-            error: event.error ?? null,
+            error: (isPresent(event.error) ? event.error : null),
             result: compactToolResultForDisplay(event.result),
           },
         })

@@ -4,20 +4,20 @@ import { defineCheck } from '@velaros/arch-guard'
 
 import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from './_shared'
 
-const ContractTypeNames = new Set(['Nullish', 'LooseOptional', 'LooseOption'])
+const ContractTypeNames = new Set(['Nullish', 'Nullable', 'LooseOptional', 'LooseOption'])
 
 /**
- * 类型层禁止手写 `T | null` / `T | undefined`；对外契约用 `LooseOptional<T>`，
- * 字段允许不存在则用 `?`。这样 absence 语义和类型 brand 是一致的。
+ * 类型层禁止手写 `T | null` / `T | undefined`；只允许 null 时用 `Nullable<T>`，
+ * 只允许 undefined 时字段用 `?`，同时允许 null/undefined 时才用 `LooseOptional<T>`。
  *
  * 范围：所有 TS 文件中的 union type node。
- * 例外：定义 `LooseOptional` / `Nullish` / `LooseOption` 本身的位置。
+ * 例外：定义 `Nullable` / `LooseOptional` / `Nullish` / `LooseOption` 本身的位置。
  */
 const preferLooseOptional = defineCheck({
   id: 'velaros/code-style/prefer-loose-optional',
-  title: 'Prefer LooseOptional over inline nullable unions',
-  description: '对外契约不要手写 `T | null` / `T | undefined`；用 LooseOptional<T> 或 `?` 表达。',
-  verifies: ['在每个 UnionTypeNode 中检测是否同时含 null/undefined 与值类型；豁免 LooseOptional/Nullish 的定义本身。'],
+  title: 'Prefer explicit absence helper types',
+  description: '对外契约不要手写 nullish union；用 Nullable<T>、LooseOptional<T> 或 `?` 表达真实缺席语义。',
+  verifies: ['在每个 UnionTypeNode 中检测是否手写 nullish 与值类型；豁免 Nullable/LooseOptional/Nullish 的定义本身。'],
   tags: ['code-style', 'type-safety'],
   defaultSeverity: 'error',
   run({ context, report }) {
@@ -25,18 +25,38 @@ const preferLooseOptional = defineCheck({
     for (const info of collectCodeStyleFiles(context, { runtimeOnly: false })) {
       const sourceFile = getCachedSourceFile(context, info)
       walk(sourceFile, (node) => {
+        if (isOptionalNullableContract(node)) {
+          const line = lineOf(sourceFile, node)
+          section.add({
+            ruleId: 'optional-nullable-contract',
+            file: info.relativePath,
+            line,
+            message: `${info.relativePath}:${line}: optional Nullable contract "${snippetOf(sourceFile, node)}" allows both null and undefined. Use "LooseOptional<T>" to express that absence explicitly.`,
+            fingerprintInput: `${info.relativePath}::${line}::optional-nullable-contract`,
+          })
+          return
+        }
+
         if (!ts.isUnionTypeNode(node)) return
         if (isDefiningContractType(node)) return
         const parts = flattenUnionParts(node)
-        const hasNullish = parts.some(isNullishTypePart)
+        const hasNull = parts.some(isNullTypePart)
+        const hasUndefined = parts.some(isUndefinedTypePart)
+        const hasNullish = hasNull || hasUndefined
         const hasValue = parts.some((part) => !isNullishTypePart(part))
         if (!hasNullish || !hasValue) return
+        if (hasUndefined && !hasNull && !shouldReportUndefinedUnion(node)) return
+        const replacement = hasNull && hasUndefined
+          ? 'LooseOptional<T>'
+          : hasNull
+            ? 'Nullable<T>'
+            : '?'
         const line = lineOf(sourceFile, node)
         section.add({
           ruleId: 'inline-nullable-union',
           file: info.relativePath,
           line,
-          message: `${info.relativePath}:${line}: "${snippetOf(sourceFile, node)}" hand-writes a nullish type union. Use "LooseOptional<T>" for nullable contracts, or "?" when the field can be omitted.`,
+          message: `${info.relativePath}:${line}: "${snippetOf(sourceFile, node)}" hand-writes a nullish type union. Use "${replacement}" to express absence explicitly.`,
           fingerprintInput: `${info.relativePath}::${line}::nullable-union`,
         })
       })
@@ -47,6 +67,18 @@ const preferLooseOptional = defineCheck({
 function isDefiningContractType(node: ts.UnionTypeNode): boolean {
   const parent = node.parent
   return ts.isTypeAliasDeclaration(parent) && ContractTypeNames.has(parent.name.text)
+}
+
+function isOptionalNullableContract(node: ts.Node): node is ts.TypeReferenceNode {
+  if (!ts.isTypeReferenceNode(node) || node.typeName.getText() !== 'Nullable') return false
+  const parent = node.parent
+  return (
+    (ts.isPropertySignature(parent) ||
+      ts.isPropertyDeclaration(parent) ||
+      ts.isParameter(parent)) &&
+    parent.type === node &&
+    Boolean(parent.questionToken)
+  )
 }
 
 function unwrapTypeNode(node: ts.TypeNode): ts.TypeNode {
@@ -66,12 +98,25 @@ function flattenUnionParts(node: ts.UnionTypeNode): ts.TypeNode[] {
 }
 
 function isNullishTypePart(node: ts.TypeNode): boolean {
+  return isNullTypePart(node) || isUndefinedTypePart(node)
+}
+
+function isNullTypePart(node: ts.TypeNode): boolean {
   const unwrapped = unwrapTypeNode(node)
-  if (unwrapped.kind === ts.SyntaxKind.NullKeyword) return true
-  if (unwrapped.kind === ts.SyntaxKind.UndefinedKeyword) return true
-  if (ts.isLiteralTypeNode(unwrapped) && unwrapped.literal.kind === ts.SyntaxKind.NullKeyword) return true
-  if (ts.isTypeReferenceNode(unwrapped) && unwrapped.typeName.getText() === 'Nullish') return true
-  return false
+  return unwrapped.kind === ts.SyntaxKind.NullKeyword ||
+    (ts.isLiteralTypeNode(unwrapped) && unwrapped.literal.kind === ts.SyntaxKind.NullKeyword) ||
+    (ts.isTypeReferenceNode(unwrapped) && unwrapped.typeName.getText() === 'Nullish')
+}
+
+function isUndefinedTypePart(node: ts.TypeNode): boolean {
+  const unwrapped = unwrapTypeNode(node)
+  return unwrapped.kind === ts.SyntaxKind.UndefinedKeyword ||
+    (ts.isTypeReferenceNode(unwrapped) && unwrapped.typeName.getText() === 'Nullish')
+}
+
+function shouldReportUndefinedUnion(node: ts.UnionTypeNode): boolean {
+  const parent = node.parent
+  return ts.isPropertySignature(parent) || ts.isPropertyDeclaration(parent)
 }
 
 export { preferLooseOptional }

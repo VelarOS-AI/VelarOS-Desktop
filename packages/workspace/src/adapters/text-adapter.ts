@@ -48,7 +48,7 @@ export function createTextAdapter(): FileAdapter {
         ? new RegExp(input.query, input.caseSensitive === false ? "gi" : "g")
         : undefined;
       if (regex) {
-        let match: RegExpExecArray | null;
+        let match: Nullable<RegExpExecArray>;
         while ((match = regex.exec(content)) && hits.length < (input.maxResults ?? 20)) {
           const start = match.index;
           const end = start + match[0].length;

@@ -6,12 +6,12 @@ import type { DevConsolePageSnapshot } from '@/features/devConsole/hooks/useDevC
  * Runtime payload built by {@link useDevConsolePageModel} (hooks) and supplied via Provider; presentation reads it with {@link useDevConsolePageContext}.
  */
 
-export const DevConsolePageModelContext = createContext<DevConsolePageSnapshot | null>(null)
+export const DevConsolePageModelContext = createContext<Nullable<DevConsolePageSnapshot>>(null)
 
 export function useDevConsolePageContext(): DevConsolePageSnapshot {
   const ctx = useContext(DevConsolePageModelContext)
 
-  if (ctx === null || typeof ctx !== 'object') {
+  if (ctx == null || typeof ctx !== 'object') {
     throw new RendererError('DevConsolePageModelContext: missing Provider')
   }
 

@@ -167,7 +167,7 @@ class ToolRegistry {
   }
 
   /** 获取单个工具的展示描述；工具不存在时返回 null。 */
-  public getDescriptor(name: string): ToolDescriptor | null {
+  public getDescriptor(name: string): Nullable<ToolDescriptor> {
     const entry = this.registry.get(name)
     if (!entry) {
       return null
@@ -414,10 +414,10 @@ class ToolRegistry {
       undefined,
       {
         toolName: name,
-        existingProviderId: existing.providerId ?? null,
-        existingProviderKind: existing.providerKind ?? null,
-        providerId: provider?.id ?? null,
-        providerKind: provider?.kind ?? null,
+        existingProviderId: (isPresent(existing.providerId) ? existing.providerId : null),
+        existingProviderKind: (isPresent(existing.providerKind) ? existing.providerKind : null),
+        providerId: (isPresent(provider?.id) ? provider?.id : null),
+        providerKind: (isPresent(provider?.kind) ? provider?.kind : null),
       }
     )
   }

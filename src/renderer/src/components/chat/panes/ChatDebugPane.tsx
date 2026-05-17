@@ -14,10 +14,10 @@ export interface ChatDebugPaneState {
   open: boolean
   onOpenChange?: (open: boolean) => void
   turnContexts: ChatTurnContextSnapshot[]
-  contextView?: ChatSessionContextView | null
+  contextView?: LooseOptional<ChatSessionContextView>
   contextViews?: ChatSessionContextView[]
-  retrievalIndexDiagnostics?: ChatContextRetrievalIndexDiagnostics | null
-  activeContextGovernanceReport?: ActiveContextGovernanceReport | null
+  retrievalIndexDiagnostics?: LooseOptional<ChatContextRetrievalIndexDiagnostics>
+  activeContextGovernanceReport?: LooseOptional<ActiveContextGovernanceReport>
   pendingGovernanceSuggestionIds?: string[]
   onApplyGovernanceDecision?: (
     suggestion: ActiveContextGovernanceSuggestion,
@@ -30,7 +30,7 @@ interface ChatDebugPaneProps {
   debug: ChatDebugPaneState
 }
 
-export function ChatDebugPane({ debug }: ChatDebugPaneProps): ReactElement | null {
+export function ChatDebugPane({ debug }: ChatDebugPaneProps): Nullable<ReactElement> {
   const {
     open,
     onOpenChange,

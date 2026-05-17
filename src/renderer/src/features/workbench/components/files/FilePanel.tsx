@@ -44,7 +44,7 @@ import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 export interface WorkbenchFilePanelTreeProps {
   project: WorkbenchProject
   rootEntries: WorkbenchDirectoryEntry[]
-  selectedEntryPath: string | null
+  selectedEntryPath: Nullable<string>
   expandedPaths: Set<string>
   childrenByPath: Map<string, WorkbenchDirectoryEntry[]>
   isLoadingTree: boolean
@@ -55,7 +55,7 @@ export interface WorkbenchFilePanelTreeProps {
 export interface WorkbenchFilePanelSearchProps {
   searchQuery: string
   normalizedSearchQuery: string
-  searchResult: WorkbenchSearchEntriesResult | null
+  searchResult: Nullable<WorkbenchSearchEntriesResult>
   contentSearchMatches: WorkbenchContentSearchMatch[]
   searchActive: boolean
   isSearchingEntries: boolean
@@ -63,20 +63,20 @@ export interface WorkbenchFilePanelSearchProps {
 }
 
 export interface WorkbenchFilePanelHandlersProps {
-  onSelectEntryPath: (path: string | null) => void
+  onSelectEntryPath: (path: Nullable<string>) => void
   onCreateEntry: (
     type: WorkbenchDirectoryEntry['type'],
-    parentEntry: WorkbenchDirectoryEntry | null,
+    parentEntry: Nullable<WorkbenchDirectoryEntry>,
     name: string
-  ) => Promise<WorkbenchDirectoryEntry | null>
+  ) => Promise<Nullable<WorkbenchDirectoryEntry>>
   onRenameEntry: (
     entry: WorkbenchDirectoryEntry,
     name: string
-  ) => Promise<WorkbenchDirectoryEntry | null>
+  ) => Promise<Nullable<WorkbenchDirectoryEntry>>
   onDeleteEntries: (entries: WorkbenchDirectoryEntry[]) => Promise<void>
   onMoveEntries: (
     entries: WorkbenchDirectoryEntry[],
-    parentEntry: WorkbenchDirectoryEntry | null,
+    parentEntry: Nullable<WorkbenchDirectoryEntry>,
     index: number
   ) => Promise<void>
   onSearchQueryChange: (query: string) => void
@@ -143,13 +143,13 @@ export function FilePanel({
 }: FilePanelProps): ReactElement {
   const { t } = useI18n()
   const treeScrollRef = useRef<HTMLDivElement>(null)
-  const treeApiRef = useRef<FileTreeApi | null>(null)
+  const treeApiRef = useRef<FileTreeApi>(null)
   const [isSearchVisible, setIsSearchVisible] = useState(false)
-  const [contextMenu, setContextMenu] = useState<{
+  const [contextMenu, setContextMenu] = useState<LooseOptional<{
     x: number
     y: number
     entry: WorkbenchDirectoryEntry
-  } | null>(null)
+  }>>(null)
   const [activeSearchResultIndex, setActiveSearchResultIndex] = useState(0)
   const searchEntries = searchResult?.entries ?? []
   const rootTreeEntry = useMemo(
@@ -174,9 +174,9 @@ export function FilePanel({
     () => buildWorkbenchFileSearchNavigationItems(searchEntries, contentSearchMatches),
     [contentSearchMatches, searchEntries]
   )
-  const activeSearchResultId = searchNavigationItems[activeSearchResultIndex]?.id ?? null
+  const activeSearchResultId = (isPresent(searchNavigationItems[activeSearchResultIndex]?.id) ? searchNavigationItems[activeSearchResultIndex]?.id : null)
 
-  const overlayOpen = contextMenu !== null
+  const overlayOpen = contextMenu != null
   useDismissOnWindowInteract({
     enabled: overlayOpen,
     onDismiss: () => {
@@ -184,8 +184,8 @@ export function FilePanel({
     },
   })
 
-  const handleTreeApiChange = useCallback((api: FileTreeApi | null): void => {
-    treeApiRef.current = api
+  const handleTreeApiChange = useCallback((api: Nullable<FileTreeApi>): void => {
+    treeApiRef.current = api || null
   }, [])
 
   useEffect(() => {

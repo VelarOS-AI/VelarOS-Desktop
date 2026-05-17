@@ -6,6 +6,8 @@ import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
 
 import styles from '@/styles/components/business/system/PermissionToggleCard.module.css'
 
+const cx = StyleUtils.bindCx(styles)
+
 export interface PermissionToggleItem {
   id: string
   title: string
@@ -24,7 +26,7 @@ function PermissionToggleCardImpl({ className, items }: PermissionToggleCardProp
   return (
     <SettingsCard
       data-business-permission-toggle-card
-      className={StyleUtils.cx(styles.root, className)}
+      className={StyleUtils.cn(cx("root"), className)}
     >
       {items.map((item) => (
         <SettingsRow key={item.id} title={item.title} description={item.description}>

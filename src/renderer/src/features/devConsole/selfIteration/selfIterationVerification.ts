@@ -3,21 +3,21 @@ import type { ChatTraceEvent } from '@hooks/chat'
 
 export interface SelfIterationVerificationEvidence {
   traceId: string
-  toolCallId: string | null
-  toolName: string | null
-  command: string | null
-  cwd: string | null
-  exitCode: number | null
-  signal: string | null
-  durationMs: number | null
+  toolCallId: Nullable<string>
+  toolName: Nullable<string>
+  command: Nullable<string>
+  cwd: Nullable<string>
+  exitCode: Nullable<number>
+  signal: Nullable<string>
+  durationMs: Nullable<number>
   timedOut: boolean
   success: boolean
   verificationKind: WorkspaceVerificationKind
   verificationStatus: WorkspaceVerificationStatus
   issues: string[]
-  stdoutTail: string | null
-  stderrTail: string | null
-  error: string | null
+  stdoutTail: Nullable<string>
+  stderrTail: Nullable<string>
+  error: Nullable<string>
   timestamp: number
 }
 
@@ -25,18 +25,18 @@ const VERIFICATION_COMMAND_PATTERN =
   /\b(check|test|typecheck|tsc|lint|eslint|biome|build|vitest|jest|playwright|cypress)\b/i
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
+  return typeof value === 'object' && value != null
 }
 
-function readString(value: unknown): string | null {
+function readString(value: unknown): Nullable<string> {
   return typeof value === 'string' && value.trim() ? value : null
 }
 
-function readNumber(value: unknown): number | null {
+function readNumber(value: unknown): Nullable<number> {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
-function readBoolean(value: unknown): boolean | null {
+function readBoolean(value: unknown): Nullable<boolean> {
   return typeof value === 'boolean' ? value : null
 }
 
@@ -66,7 +66,7 @@ function readIssues(value: unknown): string[] {
     .slice(0, 8)
 }
 
-function tail(value: unknown, maxLength = 3_000): string | null {
+function tail(value: unknown, maxLength = 3_000): Nullable<string> {
   const text = readString(value)
   if (!text) {
     return null
@@ -87,14 +87,14 @@ function getStartArgsByToolCallId(trace: ChatTraceEvent[]): Map<string, Record<s
   return argsByToolCallId
 }
 
-function looksLikeVerificationCommand(command: string | null): boolean {
+function looksLikeVerificationCommand(command: Nullable<string>): boolean {
   return command ? VERIFICATION_COMMAND_PATTERN.test(command) : false
 }
 
 function readCommandResultEvidence(
   event: ChatTraceEvent,
   startArgs: Record<string, unknown> | undefined
-): SelfIterationVerificationEvidence | null {
+): Nullable<SelfIterationVerificationEvidence> {
   const result = isRecord(event.result) ? event.result : null
   const verification = isRecord(result?.verification) ? result.verification : null
   const command = readString(result?.command) ?? readString(startArgs?.command)
@@ -110,8 +110,8 @@ function readCommandResultEvidence(
 
   return {
     traceId: event.id,
-    toolCallId: event.toolCallId ?? null,
-    toolName: event.toolName ?? null,
+    toolCallId: (isPresent(event.toolCallId) ? event.toolCallId : null),
+    toolName: (isPresent(event.toolName) ? event.toolName : null),
     command,
     cwd: readString(result?.cwd) ?? readString(startArgs?.cwd),
     exitCode: readNumber(result?.exitCode),
@@ -124,7 +124,7 @@ function readCommandResultEvidence(
     issues: readIssues(verification?.issues),
     stdoutTail: tail(result?.stdout),
     stderrTail: tail(result?.stderr),
-    error: event.error ?? null,
+    error: (isPresent(event.error) ? event.error : null),
     timestamp: event.timestamp,
   }
 }
@@ -142,12 +142,12 @@ export function extractVerificationEvidence(
 
 export function getLatestVerificationEvidence(
   trace: ChatTraceEvent[]
-): SelfIterationVerificationEvidence | null {
-  return extractVerificationEvidence(trace).last ?? null
+): Nullable<SelfIterationVerificationEvidence> {
+  return (<T,>(value: T) => (isPresent(value) ? value : null))(extractVerificationEvidence(trace).last)
 }
 
 export function isFailedVerificationEvidence(
-  evidence: SelfIterationVerificationEvidence | null
+  evidence: Nullable<SelfIterationVerificationEvidence>
 ): boolean {
   if (!evidence) {
     return false
@@ -162,7 +162,7 @@ export function isFailedVerificationEvidence(
 }
 
 export function summarizeVerificationEvidence(
-  evidence: SelfIterationVerificationEvidence | null
+  evidence: Nullable<SelfIterationVerificationEvidence>
 ): string {
   if (!evidence) {
     return '尚未捕获验证运行。'
@@ -176,7 +176,7 @@ export function summarizeVerificationEvidence(
 }
 
 export function formatVerificationEvidenceForPrompt(
-  evidence: SelfIterationVerificationEvidence | null
+  evidence: Nullable<SelfIterationVerificationEvidence>
 ): string {
   if (!evidence) {
     return '验证证据：不可用'

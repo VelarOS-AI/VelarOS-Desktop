@@ -8,7 +8,7 @@ import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 import { rendererIpc } from '@/ipc'
 interface UseWorkbenchSearchControllerOptions {
-  activeProject: WorkbenchProject | null
+  activeProject: Nullable<WorkbenchProject>
 }
 
 export function useWorkbenchSearchController({
@@ -16,7 +16,7 @@ export function useWorkbenchSearchController({
 }: UseWorkbenchSearchControllerOptions) {
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [searchQuery, setSearchQuery] = useState('')
-  const [searchResult, setSearchResult] = useState<WorkbenchSearchEntriesResult | null>(null)
+  const [searchResult, setSearchResult] = useState<Nullable<WorkbenchSearchEntriesResult>>(null)
   const [isSearchingEntries, setIsSearchingEntries] = useState(false)
 
   const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()

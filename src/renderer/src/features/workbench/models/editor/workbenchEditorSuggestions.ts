@@ -9,7 +9,7 @@ export type WorkbenchEditorSuggestionKind =
   | 'symbol'
 
 export interface WorkbenchEditorSuggestionRequest {
-  path: string | null
+  path: Nullable<string>
   language: string
   content: string
   selectionStart: number
@@ -186,7 +186,7 @@ export function buildWorkbenchEditorSuggestionRequest({
   selectionStart,
   selectionEnd,
 }: {
-  path: string | null
+  path: Nullable<string>
   language: string
   content: string
   selectionStart: number

@@ -12,8 +12,8 @@ import {
 import { useStableTranslate } from '@hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'
 
+import { ensureSessionWorkspaceHydratedWithIpc } from './sessionWorkspace/hydrationIpc'
 import {
-  ensureSessionWorkspaceHydrated,
   loadPersistedSessionWorkspace,
   type PersistedSessionWorkspace,
   persistSessionWorkspaceOverview,
@@ -22,11 +22,11 @@ import {
 } from './sessionWorkspacePersistence'
 
 interface UseSessionWorkspaceResult {
-  overview: SystemOverview | null
+  overview: Nullable<SystemOverview>
   persistedWorkspace: PersistedSessionWorkspace
   isLoading: boolean
   isMutating: boolean
-  error: string | null
+  error: Nullable<string>
   refresh: () => Promise<void>
   addRoot: (path: string) => Promise<void>
   pickAndAddRoot: () => Promise<void>
@@ -44,13 +44,13 @@ export function useSessionWorkspace(
   refreshKey?: number
 ): UseSessionWorkspaceResult {
   const { tLatest } = useStableTranslate()
-  const [overview, setOverview] = useState<SystemOverview | null>(null)
+  const [overview, setOverview] = useState<Nullable<SystemOverview>>(null)
   const [persistedWorkspace, setPersistedWorkspace] = useState<PersistedSessionWorkspace>(() =>
     loadPersistedSessionWorkspace(sessionId)
   )
   const [isLoading, setIsLoading] = useState(false)
   const [isMutating, setIsMutating] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Nullable<string>>(null)
 
   const sessionIdRef = useLatest(sessionId)
 
@@ -81,7 +81,7 @@ export function useSessionWorkspace(
     setError(null)
 
     try {
-      const nextOverview = await ensureSessionWorkspaceHydrated(owningSessionId)
+      const nextOverview = await ensureSessionWorkspaceHydratedWithIpc(owningSessionId)
       if (!isActive(generation) || sessionIdRef.current !== owningSessionId) {
         return
       }

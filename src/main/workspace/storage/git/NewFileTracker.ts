@@ -16,7 +16,7 @@ interface GitNewFileTrackResult {
   requestedPaths: string[]
   trackedPaths: string[]
   skippedPaths: string[]
-  error: string | null
+  error: Nullable<string>
 }
 
 /**
@@ -95,7 +95,7 @@ class GitNewFileTracker {
       const absolutePath = isAbsolute(trimmedPath)
         ? resolve(trimmedPath)
         : resolve(rootPath, trimmedPath)
-      if (getRelativePathInsideRoot(rootPath, absolutePath) === null) {
+      if (getRelativePathInsideRoot(rootPath, absolutePath) == null) {
         continue
       }
       normalized.add(absolutePath)
@@ -103,7 +103,7 @@ class GitNewFileTracker {
     return [...normalized]
   }
 
-  private async findGitRoot(rootPath: string): Promise<string | null> {
+  private async findGitRoot(rootPath: string): Promise<Nullable<string>> {
     try {
       const output = await this.runGit(rootPath, ['rev-parse', '--show-toplevel'])
       return output.trim() ? resolve(output.trim()) : null
@@ -165,7 +165,7 @@ class GitNewFileTracker {
   }
 
   private getErrorMessage(error: unknown): string {
-    if (typeof error !== 'object' || error === null) {
+    if (typeof error !== 'object' || error == null) {
       return String(error)
     }
 

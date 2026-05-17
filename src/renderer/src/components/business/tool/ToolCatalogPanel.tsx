@@ -5,6 +5,8 @@ import { Checkbox, Disclosure, Stack } from '@velaros/ui-foundation'
 
 import styles from '@/styles/components/business/tool/ToolCatalogPanel.module.css'
 
+const cx = StyleUtils.bindCx(styles)
+
 export interface ToolCatalogItem {
   id: string
   name: string
@@ -50,7 +52,7 @@ function ToolCatalogPanelImpl({ categories, stateMessage }: ToolCatalogPanelProp
           {category.tools.map((tool) => (
             <div
               key={tool.id}
-              className={StyleUtils.cn(styles.toolRow, tool.overridden && styles.toolRowOverridden)}
+              className={cx("toolRow", tool.overridden && "toolRowOverridden")}
             >
               <Stack className={styles.toolCopy} gap="xs">
                 <p className={styles.toolName}>{tool.name}</p>

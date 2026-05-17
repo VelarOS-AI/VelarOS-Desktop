@@ -100,7 +100,7 @@ function TooltipExample(): ReactElement {
 function CascadingMenuExample(): ReactElement {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
-  const [submenuId, setSubmenuId] = useState<string | null>(null)
+  const [submenuId, setSubmenuId] = useState<Nullable<string>>(null)
 
   return (
     <CascadingMenu
@@ -177,7 +177,7 @@ function AnchoredPopoverExample(): ReactElement {
 
 function ImagePreviewExample(): ReactElement {
   const { t } = useI18n()
-  const [openIndex, setOpenIndex] = useState<number | null>(null)
+  const [openIndex, setOpenIndex] = useState<Nullable<number>>(null)
 
   return (
     <>

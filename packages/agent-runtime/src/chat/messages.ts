@@ -118,7 +118,7 @@ class ChatMessages {
     return modelMessages
   }
 
-  private buildUserContent(message: SerializedMessage): string | UserModelContentPart[] | null {
+  private buildUserContent(message: SerializedMessage): Nullable<string | UserModelContentPart[]> {
     const imageAttachments = message.imageAttachments ?? []
     const textParts = normalizeTextBlocks(
       message.textBlocks.map((text) => text.trim()).filter(Boolean)

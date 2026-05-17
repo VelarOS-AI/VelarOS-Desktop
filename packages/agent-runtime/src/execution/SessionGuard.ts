@@ -13,7 +13,7 @@ interface StartSourceSessionExecutionResult {
   /** 新执行的 generation。 */
   generation: number
   /** 被取代的旧 execution id。 */
-  supersededExecutionId: string | null
+  supersededExecutionId: Nullable<string>
 }
 
 /**
@@ -44,12 +44,12 @@ class SourceSessionGuard {
     return {
       abortController,
       generation,
-      supersededExecutionId: current?.executionId ?? null,
+      supersededExecutionId: (isPresent(current?.executionId) ? current?.executionId : null),
     }
   }
 
   /** 用户主动停止当前 session 的活跃执行。 */
-  public abort(sourceSessionId: string, reason = '用户停止了运行。'): string | null {
+  public abort(sourceSessionId: string, reason = '用户停止了运行。'): Nullable<string> {
     const current = this.activeExecutions.get(sourceSessionId)
     if (!current) {
       return null
@@ -71,8 +71,8 @@ class SourceSessionGuard {
   }
 
   /** 获取当前活跃 execution id。 */
-  public getActiveExecutionId(sourceSessionId: string): string | null {
-    return this.activeExecutions.get(sourceSessionId)?.executionId ?? null
+  public getActiveExecutionId(sourceSessionId: string): Nullable<string> {
+    return (<T,>(value: T) => (isPresent(value) ? value : null))(this.activeExecutions.get(sourceSessionId)?.executionId)
   }
 }
 

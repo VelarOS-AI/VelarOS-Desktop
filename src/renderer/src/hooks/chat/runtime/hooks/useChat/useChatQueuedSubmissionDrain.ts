@@ -10,7 +10,7 @@ import type { QueuedChatSubmission } from '@hooks/chat/runtime/models/chatTypes'
 import { removeQueuedSubmission } from './pure'
 
 export function useChatQueuedSubmissionDrainEffect(params: {
-  nextQueuedSubmission: QueuedChatSubmission | null
+  nextQueuedSubmission: Nullable<QueuedChatSubmission>
   currentSessionId: string
   runtimeStatus: ChatRunStatus
   contextCompactionStatus: ChatContextCompactionUiStatus

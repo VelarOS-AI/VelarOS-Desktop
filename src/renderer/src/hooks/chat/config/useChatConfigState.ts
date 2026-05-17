@@ -28,7 +28,7 @@ export function useChatConfigState({
   const [config, setConfig] = useState<ChatConfig>(DefaultChatConfig)
   const [isReady, setIsReady] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<AppError | null>(null)
+  const [error, setError] = useState<Nullable<AppError>>(null)
   const configRef = useRef(config)
   const initialOpenRouterFreeDebugSyncAppliedRef = useRef(false)
 

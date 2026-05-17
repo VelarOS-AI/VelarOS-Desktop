@@ -3,7 +3,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
 import { loadChatSessionWorkspacePayloadSnapshot } from '@hooks/chat/runtime/ipc/chatWorkspaceIpcEffects'
 import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
-import { syncWorkspaceForActiveChatSession } from '@hooks/workspace/sessionWorkspacePersistence'
+import { syncWorkspaceForActiveChatSession } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 
 import {
   hasPendingSessionWorkspacePayloadHydration,
@@ -50,10 +50,10 @@ export function useEnsureSessionWorkspacePayloadsHydrated(
 }
 
 export function useWorkspaceSessionSyncRefs(): {
-  previousSessionIdRef: MutableRefObject<string | null>
+  previousSessionIdRef: MutableRefObject<Nullable<string>>
   workspaceSyncTokenRef: MutableRefObject<number>
 } {
-  const previousSessionIdRef = useRef<string | null>(null)
+  const previousSessionIdRef = useRef<string>(null)
   const workspaceSyncTokenRef = useRef(0)
   return { previousSessionIdRef, workspaceSyncTokenRef }
 }

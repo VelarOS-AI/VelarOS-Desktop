@@ -7,7 +7,7 @@ const UpwardScrollTolerancePx = 1
 
 export function useScrollToBottom<T extends HTMLElement>(
   trigger: unknown
-): RefObject<T | null> {
+): RefObject<Nullable<T>> {
   const ref = useRef<T>(null)
   const shouldStickToBottomRef = useRef(true)
   const lastScrollTopRef = useRef(0)

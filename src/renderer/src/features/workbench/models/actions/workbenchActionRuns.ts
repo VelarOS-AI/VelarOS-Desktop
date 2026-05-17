@@ -12,20 +12,20 @@ export interface WorkbenchActionRunRecord {
   id: string
   projectId: string
   actionId: WorkbenchActionPromptId
-  targetPath: string | null
-  command: string | null
-  sessionId: string | null
+  targetPath: Nullable<string>
+  command: Nullable<string>
+  sessionId: Nullable<string>
   promptPreview: string
   status: WorkbenchActionRunStatus
   createdAt: number
   updatedAt: number
-  dispatchedAt: number | null
-  completedAt: number | null
-  resultStatus: string | null
-  resultSummary: string | null
-  resultDetails: string | null
+  dispatchedAt: Nullable<number>
+  completedAt: Nullable<number>
+  resultStatus: Nullable<string>
+  resultSummary: Nullable<string>
+  resultDetails: Nullable<string>
   changedFiles: string[]
-  verificationEvidence: WorkbenchActionRunVerificationEvidence | null
+  verificationEvidence: Nullable<WorkbenchActionRunVerificationEvidence>
 }
 
 interface WorkbenchActionRunStore {
@@ -35,8 +35,8 @@ interface WorkbenchActionRunStore {
 interface CreateWorkbenchActionRunInput {
   projectId: string
   actionId: WorkbenchActionPromptId
-  targetPath: string | null
-  command?: string | null
+  targetPath: Nullable<string>
+  command?: LooseOptional<string>
   prompt: string
 }
 
@@ -70,10 +70,10 @@ function isVerificationEvidence(value: unknown): value is WorkbenchActionRunVeri
 
   const candidate = value as Partial<WorkbenchActionRunVerificationEvidence>
   return (
-    (candidate.command === null || typeof candidate.command === 'string') &&
-    (candidate.success === null || typeof candidate.success === 'boolean') &&
-    (candidate.exitCode === null || typeof candidate.exitCode === 'number') &&
-    (candidate.summary === null || typeof candidate.summary === 'string')
+    (candidate.command == null || typeof candidate.command === 'string') &&
+    (candidate.success == null || typeof candidate.success === 'boolean') &&
+    (candidate.exitCode == null || typeof candidate.exitCode === 'number') &&
+    (candidate.summary == null || typeof candidate.summary === 'string')
   )
 }
 
@@ -108,10 +108,10 @@ function isActionRunRecord(value: unknown): value is WorkbenchActionRunRecord {
     typeof candidate.id === 'string' &&
     typeof candidate.projectId === 'string' &&
     typeof candidate.actionId === 'string' &&
-    (candidate.targetPath === null || typeof candidate.targetPath === 'string') &&
-    (candidate.command === null || typeof candidate.command === 'string') &&
+    (candidate.targetPath == null || typeof candidate.targetPath === 'string') &&
+    (candidate.command == null || typeof candidate.command === 'string') &&
     (candidate.sessionId === undefined ||
-      candidate.sessionId === null ||
+      candidate.sessionId == null ||
       typeof candidate.sessionId === 'string') &&
     typeof candidate.promptPreview === 'string' &&
     (candidate.status === 'drafted' ||
@@ -121,25 +121,25 @@ function isActionRunRecord(value: unknown): value is WorkbenchActionRunRecord {
     typeof candidate.createdAt === 'number' &&
     typeof candidate.updatedAt === 'number' &&
     (candidate.dispatchedAt === undefined ||
-      candidate.dispatchedAt === null ||
+      candidate.dispatchedAt == null ||
       typeof candidate.dispatchedAt === 'number') &&
     (candidate.completedAt === undefined ||
-      candidate.completedAt === null ||
+      candidate.completedAt == null ||
       typeof candidate.completedAt === 'number') &&
     (candidate.resultStatus === undefined ||
-      candidate.resultStatus === null ||
+      candidate.resultStatus == null ||
       typeof candidate.resultStatus === 'string') &&
     (candidate.resultSummary === undefined ||
-      candidate.resultSummary === null ||
+      candidate.resultSummary == null ||
       typeof candidate.resultSummary === 'string') &&
     (candidate.resultDetails === undefined ||
-      candidate.resultDetails === null ||
+      candidate.resultDetails == null ||
       typeof candidate.resultDetails === 'string') &&
     (candidate.changedFiles === undefined ||
       (Array.isArray(candidate.changedFiles) &&
         candidate.changedFiles.every((path) => typeof path === 'string'))) &&
     (candidate.verificationEvidence === undefined ||
-      candidate.verificationEvidence === null ||
+      candidate.verificationEvidence == null ||
       isVerificationEvidence(candidate.verificationEvidence))
   )
 }
@@ -147,12 +147,12 @@ function isActionRunRecord(value: unknown): value is WorkbenchActionRunRecord {
 function normalizeActionRunRecord(run: WorkbenchActionRunRecord): WorkbenchActionRunRecord {
   return {
     ...run,
-    sessionId: run.sessionId ?? null,
-    dispatchedAt: run.dispatchedAt ?? null,
-    completedAt: run.completedAt ?? null,
-    resultStatus: run.resultStatus ?? null,
-    resultSummary: run.resultSummary ?? null,
-    resultDetails: run.resultDetails ?? null,
+    sessionId: (isPresent(run.sessionId) ? run.sessionId : null),
+    dispatchedAt: (isPresent(run.dispatchedAt) ? run.dispatchedAt : null),
+    completedAt: (isPresent(run.completedAt) ? run.completedAt : null),
+    resultStatus: (isPresent(run.resultStatus) ? run.resultStatus : null),
+    resultSummary: (isPresent(run.resultSummary) ? run.resultSummary : null),
+    resultDetails: (isPresent(run.resultDetails) ? run.resultDetails : null),
     changedFiles: normalizeChangedFiles(run.changedFiles),
     verificationEvidence: isVerificationEvidence(run.verificationEvidence)
       ? run.verificationEvidence
@@ -224,12 +224,12 @@ export function createWorkbenchActionRun(
 
 export function markWorkbenchActionRunDispatched(
   runId: string,
-  sessionId: string | null = null,
+  sessionId: Nullable<string> = null,
   storage: Storage = localStorage
-): WorkbenchActionRunRecord | null {
+): Nullable<WorkbenchActionRunRecord> {
   const store = readWorkbenchActionRunStore(storage)
   const now = Date.now()
-  let updatedRun: WorkbenchActionRunRecord | null = null
+  let updatedRun: Nullable<WorkbenchActionRunRecord> = null
   const nextStore = Object.fromEntries(
     Object.entries(store).map(([projectId, runs]) => [
       projectId,
@@ -264,16 +264,16 @@ export function markWorkbenchActionRunFinished(
   result: {
     status: 'completed' | 'failed'
     resultStatus: string
-    resultSummary?: string | null
-    resultDetails?: string | null
+    resultSummary?: LooseOptional<string>
+    resultDetails?: LooseOptional<string>
     changedFiles?: string[]
-    verificationEvidence?: WorkbenchActionRunVerificationEvidence | null
+    verificationEvidence?: LooseOptional<WorkbenchActionRunVerificationEvidence>
   },
   storage: Storage = localStorage
-): WorkbenchActionRunRecord | null {
+): Nullable<WorkbenchActionRunRecord> {
   const store = readWorkbenchActionRunStore(storage)
   const now = Date.now()
-  let updatedRun: WorkbenchActionRunRecord | null = null
+  let updatedRun: Nullable<WorkbenchActionRunRecord> = null
   const resultSummary = result.resultSummary?.trim() || null
   const resultDetails = result.resultDetails?.trim() || null
   const changedFiles = normalizeChangedFiles(result.changedFiles)

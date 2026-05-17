@@ -155,7 +155,7 @@ class SystemDomainService {
   }
 
   /** 开发模式下的仓库根目录，用于展示或调试当前桌面应用自身。 */
-  public getDevelopmentWorkspaceRoot(): string | null {
+  public getDevelopmentWorkspaceRoot(): Nullable<string> {
     return this.workspaceSessions.getDevelopmentWorkspaceRoot()
   }
 
@@ -264,7 +264,7 @@ class SystemDomainService {
   public async getProjectContext(
     sessionId: string,
     options: SystemProjectContextOptions = {}
-  ): Promise<SystemProjectContextSummary | null> {
+  ): Promise<Nullable<SystemProjectContextSummary>> {
     return this.projectAnalyzer.getProjectContext(sessionId, options)
   }
 
@@ -335,7 +335,7 @@ class SystemDomainService {
     command: string
     reason: string
     scope: 'workspace' | 'system'
-  }): SystemToolInstallSuggestion | null {
+  }): Nullable<SystemToolInstallSuggestion> {
     return this.environmentAnalyzer.createSystemToolInstallSuggestion(input)
   }
 

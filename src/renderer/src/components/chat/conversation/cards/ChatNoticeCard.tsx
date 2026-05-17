@@ -13,7 +13,7 @@ import styles from '@/styles/components/chat/conversation/cards/ChatNoticeCard.m
 
 interface ChatNoticeCardProps {
   runtime: ChatRuntimeState
-  notice?: ChatNoticeMeta | null
+  notice?: LooseOptional<ChatNoticeMeta>
   actions?: ReactNode
 }
 
@@ -23,7 +23,7 @@ function renderNoticeIcon({
   tone,
 }: {
   tone: 'running' | 'warning' | 'error'
-}): ReactElement | null {
+}): Nullable<ReactElement> {
   if (tone === 'running') {
     return null
   }
@@ -39,7 +39,7 @@ export function ChatNoticeCard({
   runtime,
   notice: overrideNotice,
   actions,
-}: ChatNoticeCardProps): ReactElement | null {
+}: ChatNoticeCardProps): Nullable<ReactElement> {
   const { t } = useI18n()
   const notice = overrideNotice ?? getChatNoticeMeta(runtime, t)
 

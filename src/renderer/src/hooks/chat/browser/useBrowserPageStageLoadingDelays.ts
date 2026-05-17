@@ -40,15 +40,15 @@ export interface BrowserPageStageLoadingMask {
 export function useBrowserPageStageLoadingDelays(): BrowserPageStageLoadingMask {
   const pagePresentingStartedAtRef = useRef(0)
   const timers = useTimerScope('useBrowserPageStageLoadingDelays')
-  const pagePresentingClearTimerRef = useRef<TimerLease | null>(null)
+  const pagePresentingClearTimerRef = useRef<TimerLease>(null)
   const webviewLoadingStartedAtRef = useRef(0)
-  const webviewLoadingClearTimerRef = useRef<TimerLease | null>(null)
+  const webviewLoadingClearTimerRef = useRef<TimerLease>(null)
 
   const [isPagePresenting, setIsPagePresenting] = useState(false)
   const [isWebviewLoading, setIsWebviewLoading] = useState(false)
 
   const clearPagePresentingTimer = useCallback((): void => {
-    if (pagePresentingClearTimerRef.current === null) {
+    if (pagePresentingClearTimerRef.current == null) {
       return
     }
 
@@ -57,7 +57,7 @@ export function useBrowserPageStageLoadingDelays(): BrowserPageStageLoadingMask 
   }, [])
 
   const clearWebviewLoadingTimer = useCallback((): void => {
-    if (webviewLoadingClearTimerRef.current === null) {
+    if (webviewLoadingClearTimerRef.current == null) {
       return
     }
 

@@ -61,7 +61,7 @@ class EnvironmentAnalyzer {
     command: string
     reason: string
     scope: 'workspace' | 'system'
-  }): SystemToolInstallSuggestion | null {
+  }): Nullable<SystemToolInstallSuggestion> {
     return systemToolEnvironmentStore.createSuggestionForCommand(input)
   }
 
@@ -95,9 +95,9 @@ class EnvironmentAnalyzer {
     const pathEntries = this.resolvePathEntries(shellEnv)
     const definition = systemToolEnvironmentStore.findDefinitionByCommand(suggestion.command)
     const availability = definition
-      ? (definition.commands
+      ? ((<T,>(value: T) => (isPresent(value) ? value : null))(definition.commands
           .map((commandName) => this.inspectCommand(commandName, pathEntries, shellEnv.PATHEXT))
-          .find((entry) => entry.available) ?? null)
+          .find((entry) => entry.available)))
       : this.inspectCommand(suggestion.command, pathEntries, shellEnv.PATHEXT)
     const installed = !!availability?.available
 
@@ -121,7 +121,7 @@ class EnvironmentAnalyzer {
       installCommand: suggestion.installCommand,
       commandResult,
       installed,
-      path: availability?.path ?? null,
+      path: (isPresent(availability?.path) ? availability?.path : null),
       message: installed
         ? `${suggestion.label} 已安装并可用。`
         : `${suggestion.label} 安装命令已执行，但当前 shell 仍未找到对应命令。`,
@@ -225,7 +225,7 @@ class EnvironmentAnalyzer {
     commandNames: string[],
     pathEntries: string[],
     pathExtValue?: string
-  ): string | null {
+  ): Nullable<string> {
     for (const commandName of commandNames) {
       if (isAbsolute(commandName) && existsSync(commandName)) {
         return commandName

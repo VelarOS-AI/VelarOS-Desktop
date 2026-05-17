@@ -55,7 +55,7 @@ test('self-iteration target tools are available only inside the workbench contex
 
 test('chat_with_self_iteration_target requires manual dev confirmation before sending', async () => {
   let confirmationRequiresManual = false
-  let sentMessage: string | null = null
+  let sentMessage: Nullable<string> = null
   const result = await systemSelfIterationTools.chat_with_self_iteration_target.execute(
     {
       message: 'verify the promoted change',

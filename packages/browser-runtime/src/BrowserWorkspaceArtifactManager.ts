@@ -79,7 +79,7 @@ interface SaveBrowserPageSnapshotInput {
 interface SaveBrowserRecipeSkeletonInput {
   context: BrowserSiteContext
   inspection: BrowserPageInspection
-  sourceSnapshotPath?: string | null
+  sourceSnapshotPath?: LooseOptional<string>
   name?: string
   overwrite?: boolean
   /** C3: 预设模板名，自动在 suggestedSteps 前插入常用操作步骤骨架 */
@@ -220,7 +220,7 @@ class BrowserWorkspaceArtifactManager {
   }> {
     const baseSkeleton = buildBrowserRecipeSkeleton(
       input.inspection,
-      input.sourceSnapshotPath ?? null
+      (isPresent(input.sourceSnapshotPath) ? input.sourceSnapshotPath : null)
     )
     // C3: 模板步骤插入 — 将预设模板步骤合并到推导步骤前面，避免模型重复推导常见流程
     const skeleton = input.template
@@ -249,7 +249,7 @@ class BrowserWorkspaceArtifactManager {
   }
 
   /** 尝试读取已有 manifest。 */
-  private async tryLoadManifest(): Promise<BrowserWorkspaceManifest | null> {
+  private async tryLoadManifest(): Promise<Nullable<BrowserWorkspaceManifest>> {
     try {
       const file = await this.access.readFile(BrowserWorkspaceManifestPath, 1, undefined, 200000)
       const parsed = JSON.parse(file.content) as Partial<BrowserWorkspaceManifest>
@@ -306,7 +306,7 @@ function buildBrowserArtifactRelativePath(
 }
 
 /** 从 URL 获取站点 origin。 */
-function getBrowserSiteOrigin(url: string): string | null {
+function getBrowserSiteOrigin(url: string): Nullable<string> {
   try {
     const parsedUrl = new URL(url)
     return parsedUrl.origin !== 'null' ? parsedUrl.origin : null

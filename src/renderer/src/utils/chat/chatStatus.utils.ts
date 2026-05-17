@@ -88,7 +88,7 @@ export function isContextCompactionVisible(
 function getReconnectingLabel(runtime: ChatRuntimeState, t: Translate): string {
   const attempt = runtime.connectionRetryAttempt ?? 1
 
-  if (runtime.connectionRetryMaxAttempts !== null) {
+  if (runtime.connectionRetryMaxAttempts != null) {
     return t('status.reconnecting', {
       attempt,
       count: runtime.connectionRetryMaxAttempts,
@@ -108,7 +108,7 @@ export function getChatStatusMeta(runtime: ChatRuntimeState, t: Translate): Chat
 }
 
 function getChatStatusDetail(runtime: ChatRuntimeState, t: Translate): string | undefined {
-  if (runtime.status === 'running' && runtime.connectionRetryAttempt !== null) {
+  if (runtime.status === 'running' && runtime.connectionRetryAttempt != null) {
     return getReconnectingLabel(runtime, t)
   }
 
@@ -153,12 +153,12 @@ function getChatStatusDetail(runtime: ChatRuntimeState, t: Translate): string | 
   return undefined
 }
 
-export function getChatNoticeMeta(runtime: ChatRuntimeState, t: Translate): ChatNoticeMeta | null {
-  if (runtime.status === 'running' && runtime.connectionRetryAttempt !== null) {
+export function getChatNoticeMeta(runtime: ChatRuntimeState, t: Translate): Nullable<ChatNoticeMeta> {
+  if (runtime.status === 'running' && runtime.connectionRetryAttempt != null) {
     return {
       title: t('status.reconnectingTitle'),
       description:
-        runtime.connectionRetryMaxAttempts !== null
+        runtime.connectionRetryMaxAttempts != null
           ? t('status.reconnectingDescription', {
               attempt: runtime.connectionRetryAttempt,
               count: runtime.connectionRetryMaxAttempts,
@@ -266,8 +266,8 @@ export function getChatInlineNoticeMeta(
   runtime: ChatRuntimeState,
   t: Translate,
   options?: ChatInlineNoticeOptions
-): ChatInlineNoticeMeta | null {
-  if (runtime.status === 'running' && runtime.connectionRetryAttempt !== null) {
+): Nullable<ChatInlineNoticeMeta> {
+  if (runtime.status === 'running' && runtime.connectionRetryAttempt != null) {
     return {
       tone: 'running',
       text: getReconnectingLabel(runtime, t),

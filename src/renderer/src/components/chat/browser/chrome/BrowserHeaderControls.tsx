@@ -33,6 +33,8 @@ import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/browser/workspace/BrowserWorkspaceStage.module.css'
 
+const cx = StyleUtils.bindCx(styles)
+
 interface BrowserHeaderControlsProps {
   controller: BrowserPageStageController
   browserSiteUrls?: string[]
@@ -60,7 +62,7 @@ export function BrowserHeaderControls({
     captureScreenshot,
     exitBrowser,
   } = controller
-  const addressInputRef = useRef<HTMLInputElement | null>(null)
+  const addressInputRef = useRef<HTMLInputElement>(null)
   const [isAddressEditing, setIsAddressEditing] = useState(false)
   const [addressDraft, setAddressDraft] = useState(addressUrl ?? addressLabel)
   const [siteMenuOpen, setSiteMenuOpen] = useState(false)
@@ -257,10 +259,7 @@ export function BrowserHeaderControls({
                 variant="ghost"
                 size="icon-sm"
                 label={t('browser.switchAddress')}
-                className={StyleUtils.cx(
-                  styles.addressSwitchButton,
-                  isSwitchingBrowserSite && styles.pending
-                )}
+                className={cx("addressSwitchButton", isSwitchingBrowserSite && "pending")}
                 title={t('browser.switchAddress')}
                 aria-expanded={siteMenuOpen}
                 aria-haspopup="listbox"
@@ -334,7 +333,7 @@ export function BrowserHeaderControls({
           variant="ghost"
           size="icon-sm"
           label={t('browser.captureScreenshot')}
-          className={StyleUtils.cx(styles.chromeActionButton, isCapturing && styles.pending)}
+          className={cx("chromeActionButton", isCapturing && "pending")}
           title={t('browser.captureScreenshot')}
           disabled={!browserContext || isCapturing || isExiting || isNavigating}
           onClick={() => {
@@ -347,7 +346,7 @@ export function BrowserHeaderControls({
           variant="ghost"
           size="icon-sm"
           label={t('browser.exit')}
-          className={StyleUtils.cx(styles.chromeActionButton, isExiting && styles.pending)}
+          className={cx("chromeActionButton", isExiting && "pending")}
           title={t('browser.exit')}
           disabled={!browserContext || isExiting}
           onClick={() => {

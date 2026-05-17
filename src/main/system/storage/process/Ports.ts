@@ -20,11 +20,11 @@ const MAX_LIST_LIMIT = 100
 
 /** 端口检查命令解析出的原始监听项。 */
 interface RawPortEntry {
-  pid: number | null
-  processName: string | null
+  pid: Nullable<number>
+  processName: Nullable<string>
   address: string
   port: number
-  state: string | null
+  state: Nullable<string>
 }
 
 /**
@@ -43,9 +43,9 @@ class PortStore {
     const rawEntries = this.parsePortEntries(stdout)
     const processInfoByPid = await this.loadProcessInfo(rawEntries, options.includeCwd === true)
     const portSet = this.normalizePortSet(options)
-    const rangeStart = options.rangeStart ?? null
-    const rangeEnd = options.rangeEnd ?? null
-    const normalizedProcessName = options.processName?.trim().toLowerCase() ?? null
+    const rangeStart = (isPresent(options.rangeStart) ? options.rangeStart : null)
+    const rangeEnd = (isPresent(options.rangeEnd) ? options.rangeEnd : null)
+    const normalizedProcessName = (<T,>(value: T) => (isPresent(value) ? value : null))(options.processName?.trim().toLowerCase())
     const limit = this.normalizeLimit(options.limit)
 
     return rawEntries
@@ -63,11 +63,11 @@ class PortStore {
           return false
         }
 
-        if (rangeStart !== null && entry.port < rangeStart) {
+        if (rangeStart != null && entry.port < rangeStart) {
           return false
         }
 
-        if (rangeEnd !== null && entry.port > rangeEnd) {
+        if (rangeEnd != null && entry.port > rangeEnd) {
           return false
         }
 
@@ -127,9 +127,9 @@ class PortStore {
    */
   private parsePortEntries(stdout: string): RawPortEntry[] {
     const entries: RawPortEntry[] = []
-    let currentPid: number | null = null
-    let currentProcessName: string | null = null
-    let currentEntry: RawPortEntry | null = null
+    let currentPid: Nullable<number> = null
+    let currentProcessName: Nullable<string> = null
+    let currentEntry: Nullable<RawPortEntry> = null
 
     for (const line of stdout.split(/\r?\n/)) {
       if (!line) {
@@ -180,7 +180,7 @@ class PortStore {
     includeCwd: boolean
   ): Promise<Map<number, SystemProcessInfo>> {
     const pids = [
-      ...new Set(entries.map((entry) => entry.pid).filter((pid): pid is number => pid !== null)),
+      ...new Set(entries.map((entry) => entry.pid).filter((pid): pid is number => pid != null)),
     ]
     if (!pids.length) {
       return new Map()
@@ -200,22 +200,22 @@ class PortStore {
     entry: RawPortEntry,
     processInfoByPid: Map<number, SystemProcessInfo>
   ): SystemOpenPortInfo {
-    const processInfo = entry.pid ? (processInfoByPid.get(entry.pid) ?? null) : null
+    const processInfo = entry.pid ? ((<T,>(value: T) => (isPresent(value) ? value : null))(processInfoByPid.get(entry.pid))) : null
 
     return {
       port: entry.port,
       protocol: 'tcp',
       pid: entry.pid,
       processName: processInfo?.name ?? entry.processName,
-      command: processInfo?.command ?? null,
+      command: (isPresent(processInfo?.command) ? processInfo?.command : null),
       address: entry.address,
       state: entry.state,
-      cwd: processInfo?.cwd ?? null,
+      cwd: (isPresent(processInfo?.cwd) ? processInfo?.cwd : null),
     }
   }
 
   /** 解析 IPv4/IPv6 地址和端口。 */
-  private parseAddressAndPort(rawName: string): { address: string; port: number } | null {
+  private parseAddressAndPort(rawName: string): Nullable<{ address: string; port: number }> {
     const trimmed = rawName.trim()
     if (!trimmed) {
       return null
@@ -228,7 +228,7 @@ class PortStore {
       }
 
       const port = this.parsePositiveInteger(trimmed.slice(separatorIndex + 2))
-      if (port === null) {
+      if (port == null) {
         return null
       }
 
@@ -244,7 +244,7 @@ class PortStore {
     }
 
     const port = this.parsePositiveInteger(trimmed.slice(separatorIndex + 1))
-    if (port === null) {
+    if (port == null) {
       return null
     }
 
@@ -255,13 +255,13 @@ class PortStore {
   }
 
   /** 解析正整数，失败返回 null。 */
-  private parsePositiveInteger(value: string): number | null {
+  private parsePositiveInteger(value: string): Nullable<number> {
     const parsed = Number(value.trim())
     return Number.isInteger(parsed) && parsed > 0 ? parsed : null
   }
 
   /** 归一化 ports 过滤集合。 */
-  private normalizePortSet(options: SystemOpenPortQueryOptions): Set<number> | null {
+  private normalizePortSet(options: SystemOpenPortQueryOptions): Nullable<Set<number>> {
     const values = (options.ports ?? []).filter((port) => Number.isInteger(port) && port > 0)
     return values.length ? new Set(values) : null
   }

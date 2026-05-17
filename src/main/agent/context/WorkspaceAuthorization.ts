@@ -11,7 +11,7 @@ type WorkspaceMutationAuthorizationScope = 'operation' | 'workspace'
 interface WorkspaceAuthorizationArgs {
   abortSignal: AbortSignal
   autoApproveHighImpactActions: boolean
-  execution: ToolExecutionApi | null
+  execution: Nullable<ToolExecutionApi>
   sessionId: string
   workspaceRootService: WorkspaceRootService
 }
@@ -125,7 +125,7 @@ class WorkspaceAuthorization {
     const shouldActivateRoot = activate ?? true
     const rootPath = args.workspaceRootService.resolveWorkspaceAuthorizationRootPath(
       args.sessionId,
-      this.resolveMutationAuthorizationPath(args, input)
+      this.resolveMutationAuthorizationPath(args, input) || undefined
     )
     const wasActive = args.workspaceRootService.getActiveRootPath(args.sessionId) === rootPath
 
@@ -180,10 +180,10 @@ class WorkspaceAuthorization {
     rootPath: string
     switched: boolean
     alreadyAuthorized: boolean
-    rejectionMessage?: string | null
+    rejectionMessage?: LooseOptional<string>
     deferred?: boolean
     message: string
-    workspaceAutoApprovalNotice?: WorkspaceAutoApprovalNotice | null
+    workspaceAutoApprovalNotice?: LooseOptional<WorkspaceAutoApprovalNotice>
     autoApproved?: boolean
     authorizationScope?: WorkspaceMutationAuthorizationScope
   }) {
@@ -192,10 +192,10 @@ class WorkspaceAuthorization {
       rootPath: input.rootPath,
       switched: input.switched,
       alreadyAuthorized: input.alreadyAuthorized,
-      rejectionMessage: input.rejectionMessage ?? null,
+      rejectionMessage: (isPresent(input.rejectionMessage) ? input.rejectionMessage : null),
       deferred: input.deferred ?? false,
       message: input.message,
-      workspaceAutoApprovalNotice: input.workspaceAutoApprovalNotice ?? null,
+      workspaceAutoApprovalNotice: (isPresent(input.workspaceAutoApprovalNotice) ? input.workspaceAutoApprovalNotice : null),
       autoApproved: input.autoApproved ?? false,
       authorizationScope: input.authorizationScope,
     }

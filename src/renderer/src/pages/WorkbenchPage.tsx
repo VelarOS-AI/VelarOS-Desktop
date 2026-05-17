@@ -10,6 +10,7 @@ import {
   TerminalWindowIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 import { useNavigate } from 'react-router-dom'
 
 import {
@@ -80,6 +81,8 @@ import { rendererIpc } from '@/ipc'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
+const cx = StyleUtils.bindCx(styles)
+
 const EXTERNAL_WORKSPACE_REFRESH_INTERVAL_MS = 5000
 const LIGHT_FILE_PREVIEW_MAX_CHARS = 300_000
 const WORKBENCH_NATIVE_AI_RULES_PATH = '.velar/rules.md'
@@ -87,7 +90,7 @@ const log = Log.tag('workbench-page')
 
 interface WorkbenchPageProps {
   standalone?: boolean
-  lockedProjectId?: string | null
+  lockedProjectId?: LooseOptional<string>
 }
 
 export function WorkbenchPage({
@@ -120,7 +123,7 @@ function WorkbenchProjectManagerRoute(): ReactElement {
   )
 }
 
-function normalizeWorkspaceRoot(root: string | null | undefined): string {
+function normalizeWorkspaceRoot(root: LooseOptional<string>): string {
   return (root ?? '').replace(/[\\/]+$/, '')
 }
 
@@ -134,14 +137,14 @@ function getTextSize(content: string): number {
 
 function getLatestFileChangePreview(
   entry: FileChangeSummaryListEntry
-): SystemFileChangePreviewResult | null {
-  return entry.previews?.at(-1) ?? null
+): Nullable<SystemFileChangePreviewResult> {
+  return (<T,>(value: T) => (isPresent(value) ? value : null))(entry.previews?.at(-1))
 }
 
 function buildLightTabFromChangePreview(
   entry: FileChangeSummaryListEntry,
   projectRoot: string
-): WorkbenchLightEditorTab | null {
+): Nullable<WorkbenchLightEditorTab> {
   const preview = getLatestFileChangePreview(entry)
   if (!preview) {
     return null
@@ -187,7 +190,7 @@ function ProjectAiIndexDetailsDialog({
   open: boolean
   projectName: string
   projectRoot: string
-  status: WorkbenchProjectAiIndexStatus | null
+  status: Nullable<WorkbenchProjectAiIndexStatus>
   skipped: boolean
   isStarting: boolean
   onOpenChange: (open: boolean) => void
@@ -304,8 +307,8 @@ function ProjectAiIndexDetailsDialog({
 
 function formatProjectAiIndexTimestamp(
   locale: string,
-  timestamp: number | null | undefined
-): string | null {
+  timestamp: LooseOptional<number>
+): Nullable<string> {
   if (!timestamp) {
     return null
   }
@@ -317,7 +320,7 @@ function formatProjectAiIndexTimestamp(
 }
 
 function getProjectAiIndexDetailsStatusLabel(
-  status: WorkbenchProjectAiIndexStatus | null,
+  status: Nullable<WorkbenchProjectAiIndexStatus>,
   skipped: boolean,
   t: ReturnType<typeof useI18n>['t']
 ): string {
@@ -369,7 +372,7 @@ function getProjectAiIndexDetailsPhaseLabel(
 }
 
 function getProjectAiIndexDetailsActionLabel(
-  status: WorkbenchProjectAiIndexStatus | null,
+  status: Nullable<WorkbenchProjectAiIndexStatus>,
   skipped: boolean,
   t: ReturnType<typeof useI18n>['t']
 ): string {
@@ -506,7 +509,7 @@ function StandaloneWorkbenchPage({
     sessionId: gitState.sessionId,
     locale,
     hasUnsavedOpenTabs: workbench.hasUnsavedOpenTabs,
-    status: gitState.summary?.status ?? null,
+    status: (isPresent(gitState.summary?.status) ? gitState.summary?.status : null),
     onRefresh: refreshWorkspaceChangesAndGit,
     onRepositoryChanged: handleRepositoryChanged,
     setSelectedChangePath: (path) => {
@@ -941,9 +944,7 @@ function StandaloneWorkbenchPage({
             </div>
           </aside>
           <div
-            className={[styles.verticalResizeHandle, styles.fileResizeHandle]
-              .filter((value) => !!value)
-              .join(' ')}
+            className={cx("verticalResizeHandle", "fileResizeHandle")}
             role="separator"
             aria-orientation="vertical"
             aria-label={t('workbench.resizeFilePane')}
@@ -1041,9 +1042,7 @@ function StandaloneWorkbenchPage({
           </section>
 
           <div
-            className={[styles.verticalResizeHandle, styles.rightResizeHandle]
-              .filter((value) => !!value)
-              .join(' ')}
+            className={cx("verticalResizeHandle", "rightResizeHandle")}
             role="separator"
             aria-orientation="vertical"
             aria-label={t('workbench.resizeRightPane')}

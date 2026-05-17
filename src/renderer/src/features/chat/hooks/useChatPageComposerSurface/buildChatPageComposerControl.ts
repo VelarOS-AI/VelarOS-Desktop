@@ -9,7 +9,7 @@ import type { ChatInputManualTestPromptOption } from '@components/chat/composer/
 import type { UseChatPageComposerDraftQueueSubmissionReturn } from './useChatPageComposerDraftQueueSubmission'
 
 export interface BuildChatPageComposerControlArgs {
-  manualTestPrompts: ChatInputManualTestPromptOption[] | undefined
+  manualTestPrompts?: ChatInputManualTestPromptOption[]
   placeholder: string
   stopStreaming: () => void
   wiring: Pick<

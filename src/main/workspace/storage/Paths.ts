@@ -32,7 +32,7 @@ class WorkspacePaths {
   }
 
   /** 当前 session 的工区根目录，用于存放 session 级临时产物（如命令日志）。 */
-  public getSessionRootPath(): string | null {
+  public getSessionRootPath(): Nullable<string> {
     return this.workspaceRootService.getSessionRootPath()
   }
 

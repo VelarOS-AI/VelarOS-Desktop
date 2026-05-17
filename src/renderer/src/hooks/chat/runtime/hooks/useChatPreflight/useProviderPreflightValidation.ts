@@ -112,7 +112,7 @@ export function useProviderPreflightValidation(): {
       rememberProviderValidation(
         signature,
         result.ok ? 'valid' : 'invalid',
-        providerMessage ?? null
+        (isPresent(providerMessage) ? providerMessage : null)
       )
     }
 

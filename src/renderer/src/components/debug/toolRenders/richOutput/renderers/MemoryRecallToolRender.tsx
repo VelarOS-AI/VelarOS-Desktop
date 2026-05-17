@@ -34,7 +34,7 @@ export const MemoryRecallToolRender = memo(function MemoryRecallToolRender({
 }: {
   block: ToolCallBlock
   compact?: boolean
-}): React.ReactElement | null {
+}): Nullable<React.ReactElement> {
   const { locale, t } = useI18n()
   const args = readRecord(block.args)
   const result = readRecord(block.result)

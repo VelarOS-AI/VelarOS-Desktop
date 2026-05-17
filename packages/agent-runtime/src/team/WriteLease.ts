@@ -14,8 +14,8 @@ class WriteLeaseCoordinator {
 
   /** 在指定 workspaceRoot/scope 的写租约下运行 action。 */
   public async runWithLease<T>(
-    workspaceRoot: string | null,
-    scope: string | null,
+    workspaceRoot: Nullable<string>,
+    scope: Nullable<string>,
     holderTaskId: string,
     action: () => Promise<T>
   ): Promise<T> {
@@ -61,12 +61,12 @@ class WriteLeaseCoordinator {
   }
 
   /** 读取当前租约持有者。 */
-  public getLease(workspaceRoot: string | null, scope: string | null): WorkspaceWriteLease | null {
+  public getLease(workspaceRoot: Nullable<string>, scope: Nullable<string>): Nullable<WorkspaceWriteLease> {
     if (!workspaceRoot || !scope) {
       return null
     }
 
-    return this.leases.get(`${workspaceRoot}::${scope}`) ?? null
+    return (<T,>(value: T) => (isPresent(value) ? value : null))(this.leases.get(`${workspaceRoot}::${scope}`))
   }
 }
 

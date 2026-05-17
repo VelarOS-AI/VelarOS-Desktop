@@ -201,7 +201,7 @@ export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] 
             block.serializedResult ??
             serializeToolResultForModel(
               block.result,
-              extractSerializationHintsFromToolInput(block.args)
+              extractSerializationHintsFromToolInput(block.args) || undefined
             ),
         }))
     )
@@ -218,7 +218,7 @@ export function rewindSessionBeforeMessage(
   session: ChatSession,
   messageId: string,
   now: number = Date.now()
-): RewindSessionBeforeMessageResult | null {
+): Nullable<RewindSessionBeforeMessageResult> {
   const targetIndex = session.messages.findIndex((message) => message.id === messageId)
   if (targetIndex < 0) {
     return null

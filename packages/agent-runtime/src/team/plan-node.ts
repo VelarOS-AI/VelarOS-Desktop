@@ -16,7 +16,7 @@ class TeamPlanNodes {
   /** 根据任务摘要和工作区列表解析项目目标。 */
   public resolveProjectTargets(input: {
     taskSummary: string
-    activeWorkspaceRoot?: string | null
+    activeWorkspaceRoot?: LooseOptional<string>
     workspaceRoots?: WorkspaceRootEntry[]
   }): ProjectPlanTarget[] {
     return this.workspaceTargetResolver.resolveProjectTargets(input)
@@ -37,9 +37,9 @@ class TeamPlanNodes {
     dependsOn?: string[]
     allowedCapabilities: PlanTaskNode['allowedCapabilities']
     readScopes?: string[]
-    writeScope: string | null
-    workspaceTarget?: WorkspaceTaskTarget | null
-    repairWorkspaceTarget?: WorkspaceTaskTarget | null
+    writeScope: Nullable<string>
+    workspaceTarget?: LooseOptional<WorkspaceTaskTarget>
+    repairWorkspaceTarget?: LooseOptional<WorkspaceTaskTarget>
     contract?: Partial<PlanTaskContract>
     retryMaxAttempts: number
     replanOnFailure: boolean
@@ -64,8 +64,8 @@ class TeamPlanNodes {
       allowedCapabilities: input.allowedCapabilities,
       readScopes,
       writeScope: input.writeScope,
-      workspaceTarget: input.workspaceTarget ?? null,
-      repairWorkspaceTarget: input.repairWorkspaceTarget ?? null,
+      workspaceTarget: (isPresent(input.workspaceTarget) ? input.workspaceTarget : null),
+      repairWorkspaceTarget: (isPresent(input.repairWorkspaceTarget) ? input.repairWorkspaceTarget : null),
       artifactSchema,
       contract,
       retryPolicy: {
@@ -84,8 +84,8 @@ class TeamPlanNodes {
     dependsOn: string[]
     allowedCapabilities: PlanTaskNode['allowedCapabilities']
     readScopes: string[]
-    writeScope: string | null
-    workspaceTarget?: WorkspaceTaskTarget | null
+    writeScope: Nullable<string>
+    workspaceTarget?: LooseOptional<WorkspaceTaskTarget>
     artifactSchema: string
     contract?: Partial<PlanTaskContract>
   }): PlanTaskContract {
@@ -94,7 +94,7 @@ class TeamPlanNodes {
         input.contract?.inputs ??
         [
           `任务目标：${input.objective}`,
-          `目标工作区：${this.formatWorkspaceTarget(input.workspaceTarget ?? null)}`,
+          `目标工作区：${this.formatWorkspaceTarget((isPresent(input.workspaceTarget) ? input.workspaceTarget : null))}`,
           `可读范围：${input.readScopes.join(', ') || '无'}`,
           `可写范围：${input.writeScope ?? '无'}`,
           `授权能力：${input.allowedCapabilities.join(', ') || '无'}`,
@@ -131,7 +131,7 @@ class TeamPlanNodes {
     }
   }
 
-  private formatWorkspaceTarget(target: WorkspaceTaskTarget | null): string {
+  private formatWorkspaceTarget(target: Nullable<WorkspaceTaskTarget>): string {
     if (!target) {
       return '继承当前会话'
     }
@@ -151,7 +151,7 @@ class TeamPlanNodes {
   /** 创建浏览器发现节点。 */
   public createBrowserNode(
     taskSummary: string,
-    browserSiteContext?: BrowserSiteContext | null
+    browserSiteContext?: LooseOptional<BrowserSiteContext>
   ): PlanTaskNode {
     return this.createNode({
       id: 'browser-discover',
@@ -168,8 +168,8 @@ class TeamPlanNodes {
       writeScope: 'browser',
       workspaceTarget: {
         kind: 'browser-site',
-        rootPath: browserSiteContext?.workspaceRoot ?? null,
-        browserUrl: browserSiteContext?.url ?? null,
+        rootPath: (isPresent(browserSiteContext?.workspaceRoot) ? browserSiteContext?.workspaceRoot : null),
+        browserUrl: (isPresent(browserSiteContext?.url) ? browserSiteContext?.url : null),
       },
       retryMaxAttempts: 1,
       replanOnFailure: false,
@@ -181,7 +181,7 @@ class TeamPlanNodes {
     id: string
     taskSummary: string
     dependsOn: string[]
-    browserSiteContext?: BrowserSiteContext | null
+    browserSiteContext?: LooseOptional<BrowserSiteContext>
     repairWorkspaceTarget: WorkspaceTaskTarget
     label?: string
   }): PlanTaskNode {
@@ -202,8 +202,8 @@ class TeamPlanNodes {
       writeScope: 'browser',
       workspaceTarget: {
         kind: 'browser-site',
-        rootPath: input.browserSiteContext?.workspaceRoot ?? null,
-        browserUrl: input.browserSiteContext?.url ?? null,
+        rootPath: (isPresent(input.browserSiteContext?.workspaceRoot) ? input.browserSiteContext?.workspaceRoot : null),
+        browserUrl: (isPresent(input.browserSiteContext?.url) ? input.browserSiteContext?.url : null),
       },
       repairWorkspaceTarget: input.repairWorkspaceTarget,
       retryMaxAttempts: 1,

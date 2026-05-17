@@ -229,7 +229,7 @@ test('Workbench editor snapshots are isolated per chatSessionId', () => {
     projectRoot: root,
     chatSessionId: 'sess-a',
     focusedRelativePath: 'only-a.ts',
-    selection: null,
+    selection: undefined,
   })
 
   const wrongSession = coordinator.consumeHintsForAgentTurn(

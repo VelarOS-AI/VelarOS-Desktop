@@ -8,8 +8,8 @@ import type {
 const DEV_ENVIRONMENT_CACHE_TTL_MS = 15_000
 
 interface DevEnvironmentPromptState {
-  devEnvironmentContext: string | null
-  projectExecutionWorkflow: string | null
+  devEnvironmentContext: Nullable<string>
+  projectExecutionWorkflow: Nullable<string>
 }
 
 interface CachedDevEnvironmentPromptState {
@@ -47,8 +47,8 @@ class DevEnvPrompt {
   public async getDevEnvironmentContext(
     toolContext: DevEnvironmentPromptToolContext,
     roleResolution: DevEnvironmentPromptRoleResolution,
-    activeWorkspaceRoot: string | null
-  ): Promise<string | null> {
+    activeWorkspaceRoot: Nullable<string>
+  ): Promise<Nullable<string>> {
     return (
       await this.getDevEnvironmentPromptState(toolContext, roleResolution, activeWorkspaceRoot)
     ).devEnvironmentContext
@@ -57,7 +57,7 @@ class DevEnvPrompt {
   public async getDevEnvironmentPromptState(
     toolContext: DevEnvironmentPromptToolContext,
     roleResolution: DevEnvironmentPromptRoleResolution,
-    activeWorkspaceRoot: string | null
+    activeWorkspaceRoot: Nullable<string>
   ): Promise<DevEnvironmentPromptState> {
     const cacheKey = `${toolContext.sessionId}::${roleResolution.id}::${activeWorkspaceRoot ?? 'none'}`
     const cached = this.devEnvironmentPromptStateCache.get(cacheKey)
@@ -122,7 +122,7 @@ class DevEnvPrompt {
     }
   }
 
-  private formatDevEnvironmentContext(summary: SystemDevEnvironmentSummary): string | null {
+  private formatDevEnvironmentContext(summary: SystemDevEnvironmentSummary): Nullable<string> {
     const lines: string[] = ['当前开发环境判断：', `- 现场摘要：${summary.headline}`]
     const activeProject = summary.activeProject.project
     const projectContext = summary.projectContext
@@ -194,7 +194,7 @@ class DevEnvPrompt {
   private formatProjectExecutionWorkflow(
     summary: SystemDevEnvironmentSummary,
     roleResolution: DevEnvironmentPromptRoleResolution
-  ): string | null {
+  ): Nullable<string> {
     const projectContext = summary.projectContext
     const project = projectContext?.project ?? summary.activeProject.project
 

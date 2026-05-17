@@ -14,7 +14,7 @@ import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 interface LanguagePluginRecommendationsProps {
   recommendations: WorkbenchLanguagePluginRecommendation[]
   downloadedPluginIds: ReadonlySet<string>
-  downloadingPluginId: string | null
+  downloadingPluginId: Nullable<string>
   onDownloadPlugin: (plugin: WorkbenchLanguagePluginDescriptor) => void
 }
 
@@ -23,7 +23,7 @@ export function LanguagePluginRecommendations({
   downloadedPluginIds,
   downloadingPluginId,
   onDownloadPlugin,
-}: LanguagePluginRecommendationsProps): ReactElement | null {
+}: LanguagePluginRecommendationsProps): Nullable<ReactElement> {
   const { t } = useI18n()
   const visibleRecommendations = recommendations.filter(
     (recommendation) =>
