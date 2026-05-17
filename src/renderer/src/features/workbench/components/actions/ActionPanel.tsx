@@ -342,7 +342,7 @@ export function ActionPanel({
       }
 
       setActionRuns(readWorkbenchActionRuns(owningProjectId))
-      await rendererIpc.openChatWindow()
+      await rendererIpc.app.openChatWindow()
     } catch (error) {
       log.debug('打开聊天窗口承接 workbench action 失败，退回页面导航', {
         projectId: owningProjectId,

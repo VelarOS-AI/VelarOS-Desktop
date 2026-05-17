@@ -79,7 +79,7 @@ export function useWorkbenchGitChangeActions({
     try {
       setPendingFileAction(actionId)
       await Result.unwrap(
-        await rendererIpc.performWorkspaceGitFileAction(sessionId, item.path, action)
+        await rendererIpc.workspace.performWorkspaceGitFileAction(sessionId, item.path, action)
       )
       if (action === 'discard') {
         setSelectedChangePath(null)
@@ -131,7 +131,7 @@ export function useWorkbenchGitChangeActions({
     try {
       setPendingBranchAction(`switch:${targetBranch}`)
       const result = Result.unwrap(
-        await rendererIpc.switchWorkspaceGitBranch(sessionId, targetBranch, locale)
+        await rendererIpc.workspace.switchWorkspaceGitBranch(sessionId, targetBranch, locale)
       )
       await onRepositoryChangedLatest.current()
       messageLatest.current.success({
@@ -171,7 +171,7 @@ export function useWorkbenchGitChangeActions({
 
     try {
       setPendingBranchAction('create')
-      const result = Result.unwrap(await rendererIpc.createWorkspaceGitBranch(sessionId, branchName))
+      const result = Result.unwrap(await rendererIpc.workspace.createWorkspaceGitBranch(sessionId, branchName))
       setNewBranchName('')
       await onRefreshLatest.current()
       messageLatest.current.success({

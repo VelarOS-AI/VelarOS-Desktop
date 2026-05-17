@@ -59,7 +59,7 @@ export function useWorkbenchProjectIndexController({
 
     try {
       const result = Result.unwrap(
-        await rendererIpc.getWorkbenchProjectAiIndexStatus({
+        await rendererIpc.workbench.getWorkbenchProjectAiIndexStatus({
           projectRoot: owningProject.rootPath,
         })
       )
@@ -100,7 +100,7 @@ export function useWorkbenchProjectIndexController({
 
     try {
       const result = Result.unwrap(
-        await rendererIpc.indexWorkbenchProject({
+        await rendererIpc.workbench.indexWorkbenchProject({
           projectRoot: owningProjectRoot,
           maxDepth: 4,
           maxFiles: 120,
@@ -161,7 +161,7 @@ export function useWorkbenchProjectIndexController({
 
       try {
         const result = Result.unwrap(
-          await rendererIpc.startWorkbenchProjectAiIndex({
+          await rendererIpc.workbench.startWorkbenchProjectAiIndex({
             projectRoot: owningProject.rootPath,
             maxDepth: 4,
             maxFiles: 120,

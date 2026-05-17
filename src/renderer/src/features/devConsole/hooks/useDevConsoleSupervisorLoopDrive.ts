@@ -266,8 +266,7 @@ export function useDevConsoleSupervisorLoopDrive(
     }))
 
     void (async () => {
-      await rendererIpc
-        .appendSelfIterationEvent({
+      await rendererIpc.selfIteration.appendSelfIterationEvent({
           runId: pendingResume.runId,
           kind: 'resume',
           title: 'Control app restart resumed',
@@ -310,8 +309,7 @@ export function useDevConsoleSupervisorLoopDrive(
           })
           commitSupervisorLoopPlan(resumedPlan)
         }
-        await rendererIpc
-          .updateSelfIterationRun({
+        await rendererIpc.selfIteration.updateSelfIterationRun({
             runId: activeSelfRun.id,
             status: 'running',
             phase: 'discover',

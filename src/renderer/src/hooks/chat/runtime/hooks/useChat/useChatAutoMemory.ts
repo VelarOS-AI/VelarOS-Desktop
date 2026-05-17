@@ -38,11 +38,7 @@ export function useChatAutoMemoryFromAssistantEffect(params: {
         }
 
         seenIds.add(assistantMessage.id)
-        if (
-          !autoMemoryEnabled ||
-          !rendererIpc.createMemoryFromChatQaBackground ||
-          hasMemorySaveCard(assistantMessage)
-        ) {
+        if (!autoMemoryEnabled || hasMemorySaveCard(assistantMessage)) {
           continue
         }
 
@@ -57,7 +53,7 @@ export function useChatAutoMemoryFromAssistantEffect(params: {
           continue
         }
 
-        void rendererIpc
+        void rendererIpc.chat
           .createMemoryFromChatQaBackground({
             sessionId: session.id,
             userMessageId: questionMessage.id,

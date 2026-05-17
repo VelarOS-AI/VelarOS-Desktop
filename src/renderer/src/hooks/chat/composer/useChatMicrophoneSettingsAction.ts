@@ -13,7 +13,7 @@ export function useChatMicrophoneSettingsAction(): UseChatMicrophoneSettingsActi
 
   const openMicrophoneSettings = useCallback(async (): Promise<void> => {
     try {
-      Result.unwrap(await rendererIpc.openMicrophoneSettings())
+      Result.unwrap(await rendererIpc.settings.openMicrophoneSettings())
     } catch (error) {
       messageLatest.current.error({
         title: tLatest.current('chat.voiceInputSettingsOpenFailed'),

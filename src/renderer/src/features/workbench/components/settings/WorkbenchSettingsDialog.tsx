@@ -292,7 +292,7 @@ export function WorkbenchSettingsDialog({
     setProjectAiRulesError(null)
     try {
       const result = Result.unwrap(
-        await rendererIpc.getWorkbenchProjectAiRules({
+        await rendererIpc.workbench.getWorkbenchProjectAiRules({
           projectRoot: project.rootPath,
         })
       )

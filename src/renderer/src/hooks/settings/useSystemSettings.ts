@@ -98,8 +98,7 @@ export function useSystemSettings(): UseSystemSettingsReturn {
   useEffect(() => {
     const generation = startDefaultEditorsRequest()
 
-    void rendererIpc
-      .listDefaultEditors()
+    void rendererIpc.settings.listDefaultEditors()
       .then((result) => {
         if (!isDefaultEditorsRequestActive(generation)) {
           return
@@ -201,7 +200,7 @@ export function useSystemSettings(): UseSystemSettingsReturn {
     setIsPickingScanRoot(true)
 
     try {
-      const pickedPath = Result.unwrap(await rendererIpc.pickDirectory())
+      const pickedPath = Result.unwrap(await rendererIpc.workspace.pickDirectory())
       if (!pickedPath) {
         return
       }

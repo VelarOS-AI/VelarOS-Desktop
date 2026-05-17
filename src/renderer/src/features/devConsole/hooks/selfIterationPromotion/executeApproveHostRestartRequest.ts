@@ -26,8 +26,7 @@ export async function executeApproveHostRestartRequest(
 
   const request = hostRestartRequest
   mergeDevConsole({ isRestartingSelf: true })
-  await rendererIpc
-    .appendSelfIterationEvent({
+  await rendererIpc.selfIteration.appendSelfIterationEvent({
       runId: request.runId,
       kind: 'resume',
       title: 'Control app restart approved',
@@ -42,7 +41,7 @@ export async function executeApproveHostRestartRequest(
   mergeDevConsole({ hostRestartRequest: null })
 
   Result.unwrap(
-    await rendererIpc.relaunchApp({
+    await rendererIpc.selfIteration.relaunchApp({
       reason: buildSelfIterationHostRestartRelaunchReason(request),
     })
   )

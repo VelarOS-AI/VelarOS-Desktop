@@ -148,7 +148,7 @@ export function useDevConsoleTargetChatExchange(input: UseDevConsoleTargetChatEx
           targetChatDraft: '',
         })
         const result = Result.unwrap(
-          await rendererIpc.chatWithSelfIterationTarget({
+          await rendererIpc.selfIteration.chatWithSelfIterationTarget({
             workspaceRoot: lockedWorkspaceRoot,
             chatSessionId: sessionId,
             message: prompt,

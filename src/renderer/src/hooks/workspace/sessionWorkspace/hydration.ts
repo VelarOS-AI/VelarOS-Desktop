@@ -15,7 +15,7 @@ import { loadPersistedSessionWorkspace, type PersistedSessionWorkspace } from '.
 import { persistSessionWorkspaceOverview } from './sessionSync'
 
 type SessionWorkspaceHydrationApi = Pick<
-  typeof rendererIpc,
+  typeof rendererIpc.workspace,
   'addWorkspaceRoot' | 'enterBrowserSite' | 'getSystemOverview' | 'setActiveWorkspaceRoot'
 >
 
@@ -33,7 +33,10 @@ function shouldHydrateSessionWorkspace(
  * 当主进程已持有用户项目根时，决定是否需要 setActiveWorkspaceRoot。
  * 纯策略 + IPC；不读写 localStorage。
  */
-function persistedUserRootsContain(workspace: PersistedSessionWorkspace, candidatePath: string): boolean {
+function persistedUserRootsContain(
+  workspace: PersistedSessionWorkspace,
+  candidatePath: string
+): boolean {
   const normalized = candidatePath.trim()
   if (!normalized.length) {
     return false
@@ -75,9 +78,7 @@ async function reconcileActiveWorkspaceWithPersist(
       return overview
     }
 
-    return Result.unwrap(
-      await api.setActiveWorkspaceRoot(sessionId, persistedActiveRootEntry.path)
-    )
+    return Result.unwrap(await api.setActiveWorkspaceRoot(sessionId, persistedActiveRootEntry.path))
   }
 
   const userRoots = overview.workspaceRoots.filter((root) => root.source === 'user')
@@ -112,8 +113,7 @@ async function pushPersistedRootsToMainProcess(
     next.workspaceRoots.find((root) => root.source === 'session')?.path ?? null
   const userRoots = next.workspaceRoots.filter((root) => root.source === 'user')
   const preferredUserRoot = userRoots.at(-1)?.path ?? null
-  const restoreActiveRoot =
-    persistedWorkspace.activeRoot ?? preferredUserRoot ?? sessionRootPath
+  const restoreActiveRoot = persistedWorkspace.activeRoot ?? preferredUserRoot ?? sessionRootPath
 
   if (restoreActiveRoot) {
     next = Result.unwrap(await api.setActiveWorkspaceRoot(sessionId, restoreActiveRoot))
@@ -126,7 +126,7 @@ const hydrationInFlight = new Map<string, Promise<SystemOverview>>()
 
 export async function ensureSessionWorkspaceHydrated(
   sessionId: string,
-  api: SessionWorkspaceHydrationApi = rendererIpc
+  api: SessionWorkspaceHydrationApi = rendererIpc.workspace
 ): Promise<SystemOverview> {
   const existing = hydrationInFlight.get(sessionId)
   if (existing) return existing
@@ -148,7 +148,12 @@ async function runSessionWorkspaceHydration(
   if (shouldHydrateSessionWorkspace(overview, persistedWorkspace)) {
     overview = await pushPersistedRootsToMainProcess(sessionId, overview, persistedWorkspace, api)
   } else {
-    overview = await reconcileActiveWorkspaceWithPersist(sessionId, overview, persistedWorkspace, api)
+    overview = await reconcileActiveWorkspaceWithPersist(
+      sessionId,
+      overview,
+      persistedWorkspace,
+      api
+    )
   }
 
   if (persistedWorkspace.browserSiteUrl && !overview.browserSiteContext) {

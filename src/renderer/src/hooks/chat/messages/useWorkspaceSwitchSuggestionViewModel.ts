@@ -49,7 +49,7 @@ export function useWorkspaceSwitchSuggestionViewModel({
 
     try {
       const overview = Result.unwrap(
-        await rendererIpc.setActiveWorkspaceRoot(owningSessionId, targetPath)
+        await rendererIpc.workspace.setActiveWorkspaceRoot(owningSessionId, targetPath)
       )
 
       if (sessionIdRef.current !== owningSessionId) {

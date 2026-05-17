@@ -47,7 +47,7 @@ export function useWorkbenchCommandProjectBootstrap({
 }: UseWorkbenchCommandProjectBootstrapOptions): void {
   useEffect(() => {
     terminalSessionsRef.current.forEach((session) => {
-      void rendererIpc.stopWorkbenchTerminalSession({ sessionId: session.id })
+      void rendererIpc.workbench.stopWorkbenchTerminalSession({ sessionId: session.id })
     })
     setTerminalSessions([])
     setActiveTerminalSessionId(null)

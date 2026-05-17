@@ -44,7 +44,7 @@ export function useWorkbenchCommandPackageSuggestions({
 
       try {
         const packageJson = Result.unwrap(
-          await rendererIpc.readWorkbenchFile({
+          await rendererIpc.workbench.readWorkbenchFile({
             projectRoot: activeProject.rootPath,
             path: 'package.json',
             maxChars: 80_000,

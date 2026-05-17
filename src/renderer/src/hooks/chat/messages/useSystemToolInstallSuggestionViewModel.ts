@@ -48,7 +48,7 @@ export function useSystemToolInstallSuggestionViewModel({
 
     try {
       const result = Result.unwrap(
-        await rendererIpc.installSystemTool({
+        await rendererIpc.settings.installSystemTool({
           suggestionId: owningSuggestionId,
         })
       )

@@ -48,7 +48,7 @@ export function useMemorySaveCardViewModel({
     const owningMemoryId = memoryId
 
     try {
-      Result.unwrap(await rendererIpc.deleteMemory(owningMemoryId))
+      Result.unwrap(await rendererIpc.settings.deleteMemory(owningMemoryId))
 
       if (memoryIdRef.current !== owningMemoryId) {
         setDeleteStatus('idle')

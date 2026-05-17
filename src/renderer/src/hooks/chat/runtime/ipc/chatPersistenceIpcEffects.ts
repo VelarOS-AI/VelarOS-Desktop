@@ -1,14 +1,14 @@
 import { rendererIpc } from '@/ipc'
 
 type PersistChatSessionWorkspacePayloadsPayload = Parameters<
-  typeof rendererIpc.persistChatSessionWorkspacePayloads
+  typeof rendererIpc.chat.persistChatSessionWorkspacePayloads
 >[0]
 
 /** 异步（fire-and-forget）：正常运行时 state 变化触发，不阻塞 UI。 */
 export function persistChatSessionWorkspacePayloads(
   payload: PersistChatSessionWorkspacePayloadsPayload
 ): void {
-  void rendererIpc.persistChatSessionWorkspacePayloads(payload)
+  void rendererIpc.chat.persistChatSessionWorkspacePayloads(payload)
 }
 
 /**
@@ -18,5 +18,5 @@ export function persistChatSessionWorkspacePayloads(
 export function persistChatSessionWorkspacePayloadsSync(
   payload: PersistChatSessionWorkspacePayloadsPayload
 ): void {
-  rendererIpc.persistChatSessionWorkspacePayloadsSync(payload)
+  rendererIpc.chat.persistChatSessionWorkspacePayloadsSync(payload)
 }

@@ -40,7 +40,7 @@ export function useWorkbenchSearchController({
     void (async () => {
       try {
         const result = Result.unwrap(
-          await rendererIpc.searchWorkbenchEntries({
+          await rendererIpc.workbench.searchWorkbenchEntries({
             projectRoot: project.rootPath,
             query,
             limit: 60,

@@ -16,7 +16,7 @@ interface UseMemorySettingsDataOptions {
 function memoryFetchFilters(
   archiveVisibility: MemoryArchiveVisibilityFilter,
   limit: number
-): Parameters<typeof rendererIpc.listMemories>[0] {
+): Parameters<typeof rendererIpc.settings.listMemories>[0] {
   const base = { limit }
   if (archiveVisibility === 'all') {
     return { ...base, includeArchived: true }
@@ -82,8 +82,8 @@ export function useMemorySettingsData({
 
       try {
         const memoriesResult = query.trim().length
-          ? await rendererIpc.searchMemories(query.trim(), filters)
-          : await rendererIpc.listMemories(filters)
+          ? await rendererIpc.settings.searchMemories(query.trim(), filters)
+          : await rendererIpc.settings.listMemories(filters)
 
         if (!mono.isActive(generation)) {
           return

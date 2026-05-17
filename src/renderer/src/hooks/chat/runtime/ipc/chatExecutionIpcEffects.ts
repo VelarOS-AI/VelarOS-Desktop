@@ -1,23 +1,23 @@
 import { rendererIpc } from '@/ipc'
 
-type ProvideExecutionInputPayload = Parameters<typeof rendererIpc.provideExecutionInput>[0]
+type ProvideExecutionInputPayload = Parameters<typeof rendererIpc.chat.provideExecutionInput>[0]
 type ResolveExecutionConfirmationPayload = Parameters<
-  typeof rendererIpc.resolveExecutionConfirmation
+  typeof rendererIpc.chat.resolveExecutionConfirmation
 >[0]
-type SendChatPayload = Parameters<typeof rendererIpc.sendChat>[0]
+type SendChatPayload = Parameters<typeof rendererIpc.chat.sendChat>[0]
 
 export async function provideChatExecutionInput(
   payload: ProvideExecutionInputPayload
 ): Promise<void> {
-  await rendererIpc.provideExecutionInput(payload)
+  await rendererIpc.chat.provideExecutionInput(payload)
 }
 
 export async function sendChatExecutionRequest(payload: SendChatPayload): Promise<void> {
-  await rendererIpc.sendChat(payload)
+  await rendererIpc.chat.sendChat(payload)
 }
 
 export async function resolveChatExecutionConfirmation(
   payload: ResolveExecutionConfirmationPayload
 ): Promise<void> {
-  await rendererIpc.resolveExecutionConfirmation(payload)
+  await rendererIpc.chat.resolveExecutionConfirmation(payload)
 }

@@ -59,7 +59,7 @@ export async function executeConfirmPromotionIntentMerge(
   }
 
   const stillPending = Result.unwrap(
-    await rendererIpc.getSelfIterationTargetWorktreeHasPendingChanges({
+    await rendererIpc.selfIteration.getSelfIterationTargetWorktreeHasPendingChanges({
       workspaceRoot: lockedWorkspaceRoot!,
       chatSessionId: sessionId,
     })

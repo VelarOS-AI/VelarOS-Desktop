@@ -177,7 +177,7 @@ export function useWorkbenchChangesPanel(
 
       try {
         const result = Result.unwrap(
-          await rendererIpc.getWorkspaceGitLog(sessionId, {
+          await rendererIpc.workspace.getWorkspaceGitLog(sessionId, {
             branch: logBranch || undefined,
             limit: 80,
           })
@@ -244,7 +244,7 @@ export function useWorkbenchChangesPanel(
       try {
         if (selectedItem.group === 'untracked') {
           const file = Result.unwrap(
-            await rendererIpc.readWorkbenchFile({
+            await rendererIpc.workbench.readWorkbenchFile({
               projectRoot,
               path: selectedItem.path,
               maxChars: 40_000,
@@ -265,7 +265,7 @@ export function useWorkbenchChangesPanel(
         }
 
         const result = Result.unwrap(
-          await rendererIpc.getWorkspaceGitDiff(sessionId, {
+          await rendererIpc.workspace.getWorkspaceGitDiff(sessionId, {
             path: selectedItem.path,
             originalPath: selectedItem.originalPath,
             staged: selectedItem.group === 'staged',
@@ -327,7 +327,7 @@ export function useWorkbenchChangesPanel(
 
       try {
         const result = Result.unwrap(
-          await rendererIpc.getWorkspaceGitDiff(sessionId, {
+          await rendererIpc.workspace.getWorkspaceGitDiff(sessionId, {
             commitSha: commit.sha,
             maxChars: 60_000,
           })

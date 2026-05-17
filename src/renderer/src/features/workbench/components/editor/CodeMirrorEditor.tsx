@@ -444,7 +444,7 @@ function createWorkbenchCompletionSource({
       return localResult
     }
 
-    const lspResult = await rendererIpc.getWorkbenchLanguageServiceCompletions({
+    const lspResult = await rendererIpc.workbench.getWorkbenchLanguageServiceCompletions({
       projectRoot,
       path,
       language,
@@ -650,7 +650,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
       if (view && pathRef.current && identifier) {
         try {
-          const result = await rendererIpc.getWorkbenchLanguageServiceDefinition({
+          const result = await rendererIpc.workbench.getWorkbenchLanguageServiceDefinition({
             projectRoot,
             path: pathRef.current,
             language,
@@ -700,7 +700,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
       if (pathRef.current) {
         try {
-          const result = await rendererIpc.getWorkbenchLanguageServiceRename({
+          const result = await rendererIpc.workbench.getWorkbenchLanguageServiceRename({
             projectRoot,
             path: pathRef.current,
             language,

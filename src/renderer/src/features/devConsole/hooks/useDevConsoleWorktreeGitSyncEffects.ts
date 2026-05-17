@@ -64,7 +64,7 @@ export function useDevConsoleWorktreeGitSyncEffects(
     void (async () => {
       try {
         const pending = Result.unwrap(
-          await rendererIpc.getSelfIterationTargetWorktreeHasPendingChanges({
+          await rendererIpc.selfIteration.getSelfIterationTargetWorktreeHasPendingChanges({
             workspaceRoot: lockedWorkspaceRoot,
             chatSessionId: sessionId,
           }),
@@ -120,7 +120,7 @@ export function useDevConsoleWorktreeGitSyncEffects(
     void (async () => {
       try {
         const summary = Result.unwrap(
-          await rendererIpc.getWorkspaceGitSummaryAtPath(sessionId, targetWorkspaceRoot),
+          await rendererIpc.workspace.getWorkspaceGitSummaryAtPath(sessionId, targetWorkspaceRoot),
         )
 
         if (!isWorktreeGitSummaryQueryActive(generation)) {

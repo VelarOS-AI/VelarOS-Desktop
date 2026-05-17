@@ -16,16 +16,14 @@ export async function recordDevConsoleClosedLoopStage(
         : 'discover'
 
   await Promise.all([
-    rendererIpc
-      .updateSelfIterationRun({
+    rendererIpc.selfIteration.updateSelfIterationRun({
         runId: run.id,
         status: 'running',
         phase,
         currentStep: `closed-loop:${stage}`,
       })
       .catch(() => null),
-    rendererIpc
-      .appendSelfIterationEvent({
+    rendererIpc.selfIteration.appendSelfIterationEvent({
         runId: run.id,
         kind: 'status',
         title: '闭环阶段',

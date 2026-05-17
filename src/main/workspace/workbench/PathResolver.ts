@@ -2,6 +2,8 @@ import { realpathSync, statSync } from 'node:fs'
 import { realpath,stat } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 
+import { LoggerFactory } from '@velaros/core/logger'
+
 import {
   isInternalWorkspaceDirectoryName,
   isInternalWorkspaceEntryName,
@@ -13,14 +15,12 @@ import {
   toPortableRelativePath,
 } from '@shared/utils/PathContainmentHelper'
 
-import '@velaros/core/extensions'
-
 interface ResolvedPath {
   requestedPath: string
   realPath: string
 }
 
-const log = Log.tag('WorkbenchPathResolver')
+const log = LoggerFactory.create('WorkbenchPathResolver')
 
 class PathResolver {
   public async resolveProjectRoot(input: string): Promise<string> {

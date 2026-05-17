@@ -60,8 +60,7 @@ export function createDevConsoleSupervisorLoopHandlers(
     )
     commitSupervisorLoopPlan(nextPlan)
 
-    await rendererIpc
-      .appendSelfIterationEvent({
+    await rendererIpc.selfIteration.appendSelfIterationEvent({
         runId: plan.runId,
         kind: status === 'failed' ? 'error' : status === 'stopped' ? 'abort' : 'note',
         title:
@@ -79,8 +78,7 @@ export function createDevConsoleSupervisorLoopHandlers(
       })
       .catch(() => null)
 
-    await rendererIpc
-      .updateSelfIterationRun({
+    await rendererIpc.selfIteration.updateSelfIterationRun({
         runId: plan.runId,
         status: status === 'completed' ? 'completed' : status === 'failed' ? 'failed' : 'paused',
         phase: status === 'completed' ? 'review' : 'paused',
@@ -137,8 +135,7 @@ export function createDevConsoleSupervisorLoopHandlers(
       })
       commitSupervisorLoopPlan(nextPlan)
 
-      await rendererIpc
-        .appendSelfIterationEvent({
+      await rendererIpc.selfIteration.appendSelfIterationEvent({
           runId: plan.runId,
           kind: 'note',
           title: '监督闭环轮次已发送',
@@ -181,8 +178,7 @@ export function createDevConsoleSupervisorLoopHandlers(
       })
       commitSupervisorLoopPlan(plan)
 
-      await rendererIpc
-        .appendSelfIterationEvent({
+      await rendererIpc.selfIteration.appendSelfIterationEvent({
           runId: run.id,
           kind: 'note',
           title: '监督闭环已启动',

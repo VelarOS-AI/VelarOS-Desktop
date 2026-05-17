@@ -73,7 +73,7 @@ export function useChatConfigPersistence({
       }
 
       try {
-        const result = await rendererIpc.setChatConfig(normalizedConfig)
+        const result = await rendererIpc.settings.setChatConfig(normalizedConfig)
 
         if (!isActive(generation)) {
           return result.ok

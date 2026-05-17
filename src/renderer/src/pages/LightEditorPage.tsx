@@ -94,7 +94,7 @@ export function LightEditorPage(): ReactElement {
 
       try {
         const file = Result.unwrap(
-          await rendererIpc.readLocalAttachmentFile({
+          await rendererIpc.chat.readLocalAttachmentFile({
             sessionId: LIGHT_EDITOR_SESSION_ID,
             path: normalizedPath,
           })
@@ -129,8 +129,7 @@ export function LightEditorPage(): ReactElement {
   useEffect(() => {
     let disposed = false
 
-    rendererIpc
-      .getLightOpenFiles()
+    rendererIpc.app.getLightOpenFiles()
       .then(async (paths) => {
         for (const path of paths) {
           if (disposed) {
@@ -147,7 +146,7 @@ export function LightEditorPage(): ReactElement {
         })
       })
 
-    const unsubscribe = rendererIpc.onLightOpenFile((path) => {
+    const unsubscribe = rendererIpc.app.onLightOpenFile((path) => {
       void openFile(path)
     })
 

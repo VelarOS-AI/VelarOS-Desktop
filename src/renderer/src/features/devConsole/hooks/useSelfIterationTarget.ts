@@ -74,8 +74,8 @@ export function useSelfIterationTarget(
       setIsLoading(true)
       setError(null)
       const [nextTarget, nextDiagnostic] = await Promise.all([
-        rendererIpc.getSelfIterationTargetState({ workspaceRoot, chatSessionId }),
-        rendererIpc.diagnoseSelfIterationTarget({ workspaceRoot, chatSessionId }),
+        rendererIpc.selfIteration.getSelfIterationTargetState({ workspaceRoot, chatSessionId }),
+        rendererIpc.selfIteration.diagnoseSelfIterationTarget({ workspaceRoot, chatSessionId }),
       ])
       const targetState = Result.unwrap(nextTarget)
       const diagnosticState = Result.unwrap(nextDiagnostic)
@@ -132,7 +132,7 @@ export function useSelfIterationTarget(
       return mutateTargetSession(
         async (): Promise<SelfIterationTargetProcessState> => {
           const nextTarget = Result.unwrap(
-            await rendererIpc.startSelfIterationTarget({
+            await rendererIpc.selfIteration.startSelfIterationTarget({
               workspaceRoot,
               chatSessionId,
               command,
@@ -143,7 +143,7 @@ export function useSelfIterationTarget(
           )
 
           const nextDiag = Result.unwrap(
-            await rendererIpc.diagnoseSelfIterationTarget({ workspaceRoot, chatSessionId }),
+            await rendererIpc.selfIteration.diagnoseSelfIterationTarget({ workspaceRoot, chatSessionId }),
           )
           setTarget(nextTarget)
           setDiagnostic(nextDiag)
@@ -164,7 +164,7 @@ export function useSelfIterationTarget(
       return mutateTargetSession(
         async (): Promise<SelfIterationTargetProcessState> => {
           const nextTarget = Result.unwrap(
-            await rendererIpc.stopSelfIterationTarget({
+            await rendererIpc.selfIteration.stopSelfIterationTarget({
               workspaceRoot,
               chatSessionId,
               force,
@@ -172,7 +172,7 @@ export function useSelfIterationTarget(
           )
 
           const nextDiag = Result.unwrap(
-            await rendererIpc.diagnoseSelfIterationTarget({ workspaceRoot, chatSessionId }),
+            await rendererIpc.selfIteration.diagnoseSelfIterationTarget({ workspaceRoot, chatSessionId }),
           )
           setTarget(nextTarget)
           setDiagnostic(nextDiag)

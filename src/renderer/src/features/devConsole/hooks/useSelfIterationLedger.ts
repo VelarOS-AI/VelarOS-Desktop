@@ -70,7 +70,7 @@ export function useSelfIterationLedger({
       }
 
       return Result.unwrap(
-        await rendererIpc.getSelfIterationSnapshot({
+        await rendererIpc.selfIteration.getSelfIterationSnapshot({
           sessionId,
           workspaceRoot,
           runId,
@@ -144,7 +144,7 @@ export function useSelfIterationLedger({
       }
 
       const event = Result.unwrap(
-        await rendererIpc.appendSelfIterationEvent({
+        await rendererIpc.selfIteration.appendSelfIterationEvent({
           runId: activeRun.id,
           kind: input.kind,
           title: input.title,
@@ -179,21 +179,21 @@ export function useSelfIterationLedger({
         const run =
           reusableRun ??
           Result.unwrap(
-            await rendererIpc.createSelfIterationRun({
+            await rendererIpc.selfIteration.createSelfIterationRun({
               sessionId,
               workspaceRoot,
               objective,
             })
           )
 
-        await rendererIpc.updateSelfIterationRun({
+        await rendererIpc.selfIteration.updateSelfIterationRun({
           runId: run.id,
           status: 'running',
           phase: 'discover',
           currentStep: objective,
           continuationBrief: buildSelfIterationContinuationBrief(run, trace, objective),
         })
-        await rendererIpc.appendSelfIterationEvent({
+        await rendererIpc.selfIteration.appendSelfIterationEvent({
           runId: run.id,
           kind: 'user-command',
           title: 'User command',
@@ -221,7 +221,7 @@ export function useSelfIterationLedger({
       }
 
       const updated = Result.unwrap(
-        await rendererIpc.updateSelfIterationRun({
+        await rendererIpc.selfIteration.updateSelfIterationRun({
           runId: activeRun.id,
           ...input,
         })

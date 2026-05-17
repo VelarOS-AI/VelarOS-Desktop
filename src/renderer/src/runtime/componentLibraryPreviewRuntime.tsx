@@ -1,4 +1,4 @@
-import { lazy, type ReactElement,Suspense } from 'react'
+import { lazy, type ReactElement, Suspense } from 'react'
 
 import { rendererIpcAvailable } from '@/ipc'
 
@@ -11,7 +11,7 @@ const LazyComponentLibraryPage = lazy(async () => {
   return { default: module.ComponentLibraryPage }
 })
 
-/** Local dev without preload API: open component library alone for design review. */
+/** Local dev without preload IPC: open component library alone for design review. */
 export function isComponentLibraryPreviewRuntime(): boolean {
   if (!import.meta.env.DEV || rendererIpcAvailable) {
     return false

@@ -3,7 +3,7 @@
 ## 模块范围
 
 - 代码目录：`src/renderer/src/**`
-- 上游：preload API、shared contracts
+- 上游：renderer IPC contract、shared contracts
 - 下游：用户界面、hooks、feature state
 - 规则文档：[../renderer-rules.md](../renderer-rules.md)
 - 前端开发速查（命令、别名、CI 范围）：[../frontend-development.md](../frontend-development.md)
@@ -85,7 +85,7 @@ pages
 ```text
 page/component
   -> hook / feature model
-  -> preload API
+  -> rendererIpc.<domain>
   -> IPC
   -> stream/result
   -> renderer state reducer

@@ -121,7 +121,7 @@ export async function executeRestartSelfAndResumePromotion(
   })
 
   const promotion = Result.unwrap(
-    await rendererIpc.promoteSelfIterationTarget({
+    await rendererIpc.selfIteration.promoteSelfIterationTarget({
       workspaceRoot: lockedWorkspaceRoot ?? run.workspaceRoot,
       chatSessionId: sessionId,
       runId: run.id,
@@ -163,8 +163,7 @@ export async function executeRestartSelfAndResumePromotion(
     saveSelfIterationHostRestartRequest(restartRequest)
     mergeDevConsole({ hostRestartRequest: restartRequest })
 
-    await rendererIpc
-      .appendSelfIterationEvent({
+    await rendererIpc.selfIteration.appendSelfIterationEvent({
         runId: run.id,
         kind: 'resume',
         title: 'Control app restart requested',
@@ -179,8 +178,7 @@ export async function executeRestartSelfAndResumePromotion(
         },
       })
       .catch(() => null)
-    await rendererIpc
-      .updateSelfIterationRun({
+    await rendererIpc.selfIteration.updateSelfIterationRun({
         runId: run.id,
         status: 'paused',
         phase: 'paused',
@@ -195,8 +193,7 @@ export async function executeRestartSelfAndResumePromotion(
   clearPendingSelfIterationRestartResume()
   clearSelfIterationHostRestartRequest()
   mergeDevConsole({ hostRestartRequest: null })
-  await rendererIpc
-    .appendSelfIterationEvent({
+  await rendererIpc.selfIteration.appendSelfIterationEvent({
       runId: run.id,
       kind: 'note',
       title: 'Target branch promoted without host restart',
@@ -208,8 +205,7 @@ export async function executeRestartSelfAndResumePromotion(
       },
     })
     .catch(() => null)
-  await rendererIpc
-    .updateSelfIterationRun({
+  await rendererIpc.selfIteration.updateSelfIterationRun({
       runId: run.id,
       status: 'completed',
       phase: 'review',

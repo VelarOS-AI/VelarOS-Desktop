@@ -17,9 +17,10 @@ import {
   MAIN_SERVICES_DIR,
   MAIN_SOURCE_DIR,
   MAIN_TYPED_IPC_FILE,
-  PRELOAD_API_CONTRACT_FILE,
   PRELOAD_API_FILE,
   PRELOAD_TYPES_FILE,
+  RENDERER_IPC_CONTRACT_FILE,
+  RENDERER_IPC_FILE,
   ROOT_DIR,
   SOURCE_EXTENSIONS,
 } from './architecturePaths.mjs'
@@ -116,7 +117,7 @@ function checkIpcContractCoverage(report) {
 
 function checkIpcChannelCoverage(ipcMembers, report) {
   const coverageSection = report.section('IPC channel wiring coverage')
-  const preloadApiSource = stripCodeComments(readFileSync(PRELOAD_API_FILE, 'utf-8'))
+  const rendererIpcSource = stripCodeComments(readFileSync(RENDERER_IPC_FILE, 'utf-8'))
   const ipcProducerSource = [...collectFilesIfExists(MAIN_SOURCE_DIR, SOURCE_EXTENSIONS)]
     .map((filePath) => stripCodeComments(readFileSync(filePath, 'utf-8')))
     .join('\n')
@@ -124,8 +125,8 @@ function checkIpcChannelCoverage(ipcMembers, report) {
   for (const name of ipcMembers.keys()) {
     const memberReference = `IpcChannel.${name}`
 
-    if (!preloadApiSource.includes(memberReference)) {
-      coverageSection.add(`${name}: missing from src/preload/index.ts API wiring.`)
+    if (!rendererIpcSource.includes(memberReference)) {
+      coverageSection.add(`${name}: missing from src/renderer/src/ipc/index.ts API wiring.`)
     }
 
     if (!ipcProducerSource.includes(memberReference)) {
@@ -188,91 +189,103 @@ function checkMainIpcBaseBindings(report) {
   }
 }
 
-function checkPreloadApiBindings(report) {
-  const preloadSection = report.section('Preload IPC contract bindings')
+function checkRendererIpcBindings(report) {
+  const preloadSection = report.section('Renderer IPC contract bindings')
   const preloadApiSource = stripCodeComments(readFileSync(PRELOAD_API_FILE, 'utf-8'))
-  const preloadApiContractSource = stripCodeComments(
-    readFileSync(PRELOAD_API_CONTRACT_FILE, 'utf-8')
+  const rendererIpcContractSource = stripCodeComments(
+    readFileSync(RENDERER_IPC_CONTRACT_FILE, 'utf-8')
   )
+  const rendererIpcSource = stripCodeComments(readFileSync(RENDERER_IPC_FILE, 'utf-8'))
   const preloadTypesSource = stripCodeComments(readFileSync(PRELOAD_TYPES_FILE, 'utf-8'))
-  const preloadIpcCounts = new Map([
-    [
-      'electronAPI.ipcRenderer.invoke',
-      [...preloadApiSource.matchAll(/\belectronAPI\.ipcRenderer\.invoke\s*\(/g)].length,
-    ],
-    [
-      'electronAPI.ipcRenderer.sendSync',
-      [...preloadApiSource.matchAll(/\belectronAPI\.ipcRenderer\.sendSync\s*\(/g)].length,
-    ],
-    [
-      'electronAPI.ipcRenderer.on',
-      [...preloadApiSource.matchAll(/\belectronAPI\.ipcRenderer\.on\s*\(/g)].length,
-    ],
-  ])
 
-  if (!preloadApiContractSource.includes('export interface PreloadApi')) {
+  if (!rendererIpcContractSource.includes('export interface RendererIpcApi')) {
     preloadSection.add(
-      'packages/ipc/src/preloadApiContract.ts must export the canonical PreloadApi interface.'
+      'packages/ipc/src/rendererIpcContract.ts must export the canonical RendererIpcApi interface.'
     )
   }
 
   if (
-    !preloadTypesSource.includes("import type { PreloadApi } from '@velaros/ipc'") ||
-    !preloadTypesSource.includes('api: PreloadApi') ||
-    /api\s*:\s*{/.test(preloadTypesSource)
+    !preloadTypesSource.includes("import type { ElectronAPI } from '@electron-toolkit/preload'") ||
+    !preloadTypesSource.includes('electron: ElectronAPI') ||
+    /\bapi\s*:/.test(preloadTypesSource)
   ) {
     preloadSection.add(
-      'src/preload/index.d.ts must only bind Window.api to PreloadApi from @velaros/ipc.'
+      'src/preload/index.d.ts must only bind Window.electron to ElectronAPI from @electron-toolkit/preload.'
     )
   }
 
   if (
     !preloadApiSource.includes("from '@electron-toolkit/preload'") ||
-    !preloadApiSource.includes("import type { PreloadApi } from '@velaros/ipc'") ||
-    !preloadApiSource.includes('satisfies PreloadApi')
+    !preloadApiSource.includes("contextBridge.exposeInMainWorld('electron', electronAPI)") ||
+    /\bexposeInMainWorld\s*\(\s*['"]api['"]/.test(preloadApiSource) ||
+    preloadApiSource.includes('IpcChannel')
   ) {
     preloadSection.add(
-      'src/preload/index.ts must type its exposed API implementation with `satisfies PreloadApi`.'
+      'src/preload/index.ts must expose only @electron-toolkit/preload electronAPI as Window.electron.'
     )
   }
 
   if (
-    !preloadApiSource.includes('IpcRequestArgs') ||
-    !preloadApiSource.includes('function invokeIpc') ||
-    !preloadApiSource.includes('function sendSyncIpc') ||
-    !preloadApiSource.includes('function onIpc')
+    !rendererIpcSource.includes("from '@electron-toolkit/typed-ipc/renderer'") ||
+    !rendererIpcSource.includes('type RendererIpcApi') ||
+    !rendererIpcSource.includes('new IpcEmitter<IpcToolkitMainEvents>') ||
+    !rendererIpcSource.includes('new IpcListener<IpcToolkitRendererEvents>') ||
+    !rendererIpcSource.includes('function invokeIpc') ||
+    !rendererIpcSource.includes('function sendSyncIpc') ||
+    !rendererIpcSource.includes('function onIpc') ||
+    !rendererIpcSource.includes('satisfies RendererIpcApi')
   ) {
     preloadSection.add(
-      'src/preload/index.ts must route IPC calls through typed preload IPC helper functions.'
+      'src/renderer/src/ipc/index.ts must route IPC calls through @electron-toolkit/typed-ipc renderer helpers and RendererIpcApi.'
     )
   }
 
-  if (/import\s*\{[^}]*\bipcRenderer\b[^}]*\}\s*from\s*['"]electron['"]/.test(preloadApiSource)) {
+  if (/export\s+const\s+rendererIpc\s*=\s*\{[\s\S]*\n\s{2}\.\.\./.test(rendererIpcSource)) {
     preloadSection.add(
-      'src/preload/index.ts must use @electron-toolkit/preload electronAPI.ipcRenderer instead of importing raw ipcRenderer from electron.'
+      'src/renderer/src/ipc/index.ts must not spread the flat IPC method table into rendererIpc; export grouped business domains only.'
     )
   }
 
-  if (/\bipcRenderer\.removeListener\s*\(/.test(preloadApiSource)) {
+  if (/\bconst\s+ipcMethods\s*=/.test(rendererIpcSource)) {
     preloadSection.add(
-      'src/preload/index.ts must use the unsubscribe function returned by electronAPI.ipcRenderer.on.'
+      'src/renderer/src/ipc/index.ts must not maintain a separate flat ipcMethods table; bind channels directly inside rendererIpc.<domain>.'
     )
   }
 
-  for (const [apiName, count] of preloadIpcCounts) {
-    if (count !== 1) {
+  for (const groupName of [
+    'app',
+    'browser',
+    'chat',
+    'selfIteration',
+    'settings',
+    'workbench',
+    'workspace',
+  ]) {
+    if (
+      !rendererIpcSource.includes(`export const rendererIpc = {`) ||
+      !rendererIpcSource.includes(`  ${groupName}: {`)
+    ) {
       preloadSection.add(
-        `src/preload/index.ts must use ${apiName} exactly once inside its typed helper, found ${count}.`
+        `src/renderer/src/ipc/index.ts must expose rendererIpc.${groupName} as a typed business domain.`
       )
     }
   }
 
-  for (const filePath of [PRELOAD_API_FILE, PRELOAD_API_CONTRACT_FILE]) {
+  if (
+    /import\s*\{[^}]*\bipcRenderer\b[^}]*\}\s*from\s*['"]electron['"]/.test(preloadApiSource) ||
+    /import\s*\{[^}]*\bipcRenderer\b[^}]*\}\s*from\s*['"]electron['"]/.test(rendererIpcSource)
+  ) {
+    preloadSection.add(
+      'preload and renderer IPC must use @electron-toolkit packages instead of importing raw ipcRenderer from electron.'
+    )
+  }
+
+  for (const filePath of [PRELOAD_API_FILE, RENDERER_IPC_CONTRACT_FILE, RENDERER_IPC_FILE]) {
     const source = stripCodeComments(readFileSync(filePath, 'utf-8'))
     for (const specifier of extractImports(source)) {
       if (specifier.startsWith('@shared/')) {
         preloadSection.add(
-          `${normalizePathSeparators(relative(ROOT_DIR, filePath))} -> ${specifier}: preload must import publishable shared contracts from @velaros/core or app-private IPC from @velaros/ipc.`
+          `${normalizePathSeparators(relative(ROOT_DIR, filePath))} -> ${specifier}: preload/renderer IPC must import publishable shared contracts from @velaros/core or app-private IPC from @velaros/ipc.`
         )
       }
     }
@@ -284,7 +297,7 @@ function checkIpcStrongBindings(context, report) {
   const ipcMembers = checkIpcContractCoverage(report)
   checkIpcChannelCoverage(ipcMembers, report)
   checkMainIpcBaseBindings(report)
-  checkPreloadApiBindings(report)
+  checkRendererIpcBindings(report)
 }
 
 export { checkIpcStrongBindings }

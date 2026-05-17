@@ -63,7 +63,7 @@ export function useToolSettings(): UseToolSettingsReturn {
 
   useEffect(() => {
     void run(
-      () => rendererIpc.getToolOverview(),
+      () => rendererIpc.settings.getToolOverview(),
       (data) => {
         setOverview(data)
       }

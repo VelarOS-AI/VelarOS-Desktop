@@ -101,7 +101,7 @@ export function useMessageFileChangeSummaryViewModel({
         descriptors.map(async (descriptor) => {
           try {
             return Result.unwrap(
-              await rendererIpc.getFileChangePreview(sessionId, descriptor.changeId)
+              await rendererIpc.workspace.getFileChangePreview(sessionId, descriptor.changeId)
             )
           } catch (error) {
             log.debug('加载消息文件变更预览失败，跳过该预览', {
@@ -149,9 +149,9 @@ export function useMessageFileChangeSummaryViewModel({
 
       for (const changeId of changeIds) {
         if (allRolledBack) {
-          Result.unwrap(await rendererIpc.restoreFileChange(sessionId, changeId))
+          Result.unwrap(await rendererIpc.workspace.restoreFileChange(sessionId, changeId))
         } else {
-          Result.unwrap(await rendererIpc.rollbackFileChange(sessionId, changeId))
+          Result.unwrap(await rendererIpc.workspace.rollbackFileChange(sessionId, changeId))
         }
       }
     } catch (error) {
@@ -171,7 +171,7 @@ export function useMessageFileChangeSummaryViewModel({
   const openEntry = useCallback(
     async (entry: MessageFileChangeOpenTarget): Promise<void> => {
       try {
-        Result.unwrap(await rendererIpc.openPath(sessionId, entry.path))
+        Result.unwrap(await rendererIpc.workspace.openPath(sessionId, entry.path))
       } catch (error) {
         messageLatest.current.open({
           title: tLatest.current('chat.fileChangeOpenErrorTitle'),
@@ -196,9 +196,9 @@ export function useMessageFileChangeSummaryViewModel({
 
         for (const changeId of changeIds) {
           if (entry.rolledBack) {
-            Result.unwrap(await rendererIpc.restoreFileChange(sessionId, changeId))
+            Result.unwrap(await rendererIpc.workspace.restoreFileChange(sessionId, changeId))
           } else {
-            Result.unwrap(await rendererIpc.rollbackFileChange(sessionId, changeId))
+            Result.unwrap(await rendererIpc.workspace.rollbackFileChange(sessionId, changeId))
           }
         }
       } catch (error) {

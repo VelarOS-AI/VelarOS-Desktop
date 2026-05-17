@@ -147,7 +147,7 @@ export function useBrowserPageStage({
       try {
         setNavigationAction(action)
         const result = Result.unwrap(
-          await rendererIpc.navigateBrowserPage(targetSessionId, {
+          await rendererIpc.browser.navigateBrowserPage(targetSessionId, {
             action,
             ...(action === 'goto' ? { url: nextUrl } : {}),
           })
@@ -194,7 +194,7 @@ export function useBrowserPageStage({
     try {
       setIsCapturing(true)
       const screenshot = Result.unwrap(
-        await rendererIpc.captureBrowserPageScreenshot(targetSessionId, {
+        await rendererIpc.browser.captureBrowserPageScreenshot(targetSessionId, {
           width,
           height,
         })
@@ -210,7 +210,7 @@ export function useBrowserPageStage({
         actionLabel: tLatest.current('browser.openScreenshot'),
         showClose: true,
         onAction: () => {
-          void rendererIpc.openPath(targetSessionId, screenshot.path)
+          void rendererIpc.workspace.openPath(targetSessionId, screenshot.path)
         },
       })
     } catch (err) {
@@ -244,7 +244,7 @@ export function useBrowserPageStage({
       if (exitBrowserCustom) {
         await exitBrowserCustom()
       } else {
-        Result.unwrap(await rendererIpc.leaveBrowserSite(targetSessionId))
+        Result.unwrap(await rendererIpc.workspace.leaveBrowserSite(targetSessionId))
       }
 
       if (sessionIdRef.current !== targetSessionId) {
@@ -313,7 +313,7 @@ export function useBrowserPageStage({
       webview?.removeEventListener('did-fail-load', handleWebviewStopLoading)
       webview?.removeEventListener('did-navigate', handleWebviewNavigate)
       webview?.removeEventListener('did-navigate-in-page', handleWebviewNavigate)
-      void rendererIpc.detachBrowserPage(sessionId)
+      void rendererIpc.browser.detachBrowserPage(sessionId)
     }
   }, [clearAttachRetry, hasBrowserContext, resetPageLoadingState, sessionId])
 

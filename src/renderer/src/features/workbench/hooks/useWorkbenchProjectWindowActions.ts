@@ -16,7 +16,7 @@ export function useWorkbenchProjectWindowActions(): {
     latestOpenWorkbenchWindowProjectRef.current = owningProjectId
 
     try {
-      await rendererIpc.openWorkbenchWindow({ projectId: project.id, projectName: project.name })
+      await rendererIpc.app.openWorkbenchWindow({ projectId: project.id, projectName: project.name })
     } catch (error) {
       if (latestOpenWorkbenchWindowProjectRef.current !== owningProjectId) {
         return

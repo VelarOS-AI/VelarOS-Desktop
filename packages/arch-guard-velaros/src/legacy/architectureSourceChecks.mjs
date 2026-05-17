@@ -49,11 +49,18 @@ const RENDERER_GLOBAL_THIS_BROWSER_GLOBAL_PATTERN =
   /\bglobalThis\.(?:window|document|navigator|crypto|localStorage|sessionStorage|self)\b/
 const RENDERER_OPTIONAL_BROWSER_GLOBAL_PATTERN =
   /\b(?:window|document|navigator|crypto|localStorage|sessionStorage|self)\?\./
-const RENDERER_OPTIONAL_PRELOAD_API_PATTERN = /\bwindow\.api\?\./
-const FILE_PERSISTENCE_HELPER_FILE = resolve(
-  ROOT_DIR,
-  'packages/core/src/utils/FilePersistence.ts'
-)
+const RENDERER_OPTIONAL_PRELOAD_API_PATTERN = /\bwindow\.(?:api|electron)\?\./
+const RENDERER_DIRECT_ELECTRON_API_PATTERN = /\bwindow\.electron\b/
+const RENDERER_IPC_GROUP_NAMES = new Set([
+  'app',
+  'browser',
+  'chat',
+  'selfIteration',
+  'settings',
+  'workbench',
+  'workspace',
+])
+const FILE_PERSISTENCE_HELPER_FILE = resolve(ROOT_DIR, 'packages/core/src/utils/FilePersistence.ts')
 // portable / 可独立发布的包没法反向依赖 @velaros/core，因此各自维护一份等价 helper。
 // 这些前缀与 _shared.ts 中 `PortableLibraryPrefixes` 保持一致。
 const PORTABLE_LIBRARY_PACKAGE_DIRS = [
@@ -82,12 +89,7 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'src/main/system/service/SystemService.ts',
   'src/main/tools/collections/richOutput/Artifacts.ts',
 ])
-const NODE_FILE_SYSTEM_IMPORTS = new Set([
-  'fs',
-  'fs/promises',
-  'node:fs',
-  'node:fs/promises',
-])
+const NODE_FILE_SYSTEM_IMPORTS = new Set(['fs', 'fs/promises', 'node:fs', 'node:fs/promises'])
 
 function isIndexSourceFile(file) {
   return /^index\.(?:js|mjs|ts|tsx)$/.test(basename(file))
@@ -121,9 +123,11 @@ function checkNonIndexReExportShims(file, source, report) {
 
   const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
 
-  report.section('Non-index re-export shims').add(
-    `${relativeFile}: non-index source files must not be pure re-export shims. Move unified exports to index.ts or import the source module directly.`
-  )
+  report
+    .section('Non-index re-export shims')
+    .add(
+      `${relativeFile}: non-index source files must not be pure re-export shims. Move unified exports to index.ts or import the source module directly.`
+    )
 }
 
 function checkRendererCanonicalImports(file, source, imports, sourceLayer, report) {
@@ -188,9 +192,7 @@ function checkRendererCanonicalImports(file, source, imports, sourceLayer, repor
 
     const resolved = resolveImport(file, specifier)
     if (specifier === './i18n' && resolved === resolve(RENDERER_ALIAS_DIR, 'i18n')) {
-      canonicalSection.add(
-        `${file} -> ${specifier}: import i18n public contracts from @/i18n.`
-      )
+      canonicalSection.add(`${file} -> ${specifier}: import i18n public contracts from @/i18n.`)
     }
   }
 }
@@ -243,9 +245,11 @@ function checkMainDirectFileSystemBoundary(file, imports, report) {
     return
   }
 
-  report.section('主进程直接文件系统边界').add(
-    `${relativeFile}: 这里直接导入了 ${directFileSystemImports.join(', ')}；持久化文件访问必须放在 src/main/storage/ 下，特殊有界读取需登记到白名单。`
-  )
+  report
+    .section('主进程直接文件系统边界')
+    .add(
+      `${relativeFile}: 这里直接导入了 ${directFileSystemImports.join(', ')}；持久化文件访问必须放在 src/main/storage/ 下，特殊有界读取需登记到白名单。`
+    )
 }
 
 function isTestSourceFile(file) {
@@ -273,7 +277,9 @@ function checkSourceGlobalGuardrails(file, source, sourceLayer, report) {
     sourceLayer === 'renderer' &&
     /import\s+{[^}]*\bRendererError\b[^}]*}\s+from\s+['"]@\/errors['"]/.test(sourceText)
   ) {
-    section.add(`${file}: RendererError is a renderer global; use it directly instead of importing it.`)
+    section.add(
+      `${file}: RendererError is a renderer global; use it directly instead of importing it.`
+    )
   }
 
   if (GLOBAL_UNDEFINED_CHECK_PATTERN.test(sourceText)) {
@@ -311,9 +317,11 @@ function checkFilePersistenceGuardrails(file, source, report) {
   const hasManualWrite = /\bwriteFile(?:Sync)?\s*\(/.test(sourceText)
 
   if (hasManualTmpPath && hasManualRename && hasManualWrite) {
-    report.section('File persistence guardrails').add(
-      `${file}: 手写 tmp + writeFile + rename 原子写入会分散错误处理；请使用 @velaros/core/utils/FilePersistence 的 writeTextFileAtomically/writeJsonFileAtomically。`
-    )
+    report
+      .section('File persistence guardrails')
+      .add(
+        `${file}: 手写 tmp + writeFile + rename 原子写入会分散错误处理；请使用 @velaros/core/utils/FilePersistence 的 writeTextFileAtomically/writeJsonFileAtomically。`
+      )
   }
 }
 
@@ -329,6 +337,20 @@ function collectWindowApiMemberAccessCounts(source) {
   return counts
 }
 
+function collectRendererIpcFlatMemberAccessCounts(source) {
+  const counts = new Map()
+  const pattern = /\brendererIpc\s*\.\s*([A-Za-z_$][\w$]*)/g
+
+  for (const match of source.matchAll(pattern)) {
+    const memberName = match[1]
+    if (!RENDERER_IPC_GROUP_NAMES.has(memberName)) {
+      counts.set(memberName, (counts.get(memberName) ?? 0) + 1)
+    }
+  }
+
+  return counts
+}
+
 function checkRendererIpcFacadeBoundary(file, source, sourceLayer, report) {
   if (sourceLayer !== 'renderer' || isInsideDirectory(file, RENDERER_IPC_DIR)) {
     return
@@ -336,12 +358,28 @@ function checkRendererIpcFacadeBoundary(file, source, sourceLayer, report) {
 
   const ipcSection = report.section('Renderer IPC facade')
   const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
-  const memberCounts = collectWindowApiMemberAccessCounts(stripCodeComments(source))
+  const sourceText = stripCodeComments(source)
+  const memberCounts = collectWindowApiMemberAccessCounts(sourceText)
+  const flatRendererIpcMemberCounts = collectRendererIpcFlatMemberAccessCounts(sourceText)
 
   for (const [memberName, count] of memberCounts) {
     if (count > 0) {
       ipcSection.add(
-        `${relativeFile}: window.api.${memberName} access must go through src/renderer/src/ipc rendererIpc object table.`
+        `${relativeFile}: window.api.${memberName} is forbidden; use the grouped src/renderer/src/ipc rendererIpc object table.`
+      )
+    }
+  }
+
+  if (RENDERER_DIRECT_ELECTRON_API_PATTERN.test(sourceText)) {
+    ipcSection.add(
+      `${relativeFile}: window.electron access must stay inside src/renderer/src/ipc; use grouped rendererIpc domains.`
+    )
+  }
+
+  for (const [memberName, count] of flatRendererIpcMemberCounts) {
+    if (count > 0) {
+      ipcSection.add(
+        `${relativeFile}: rendererIpc.${memberName} is a flat historical IPC call; use rendererIpc.<domain>.${memberName}.`
       )
     }
   }
@@ -359,7 +397,7 @@ function checkRendererComponentBoundaries(file, source, imports, report) {
 
   if (isRendererComponentLibraryFile && /\bwindow\.api\b/.test(source)) {
     componentLibrarySection.add(
-      `${file}: component-library fixtures must not call window.api directly. Use static fixtures.`
+      `${file}: component-library fixtures must not call preload IPC directly. Use static fixtures.`
     )
   }
 
@@ -371,13 +409,13 @@ function checkRendererComponentBoundaries(file, source, imports, report) {
 
   if (isRendererBusinessComponent && /\bwindow\.api\b/.test(source)) {
     businessSection.add(
-      `${file}: components/business must not call window.api directly. Use a hook or feature adapter.`
+      `${file}: components/business must not call preload IPC directly. Use a hook or feature adapter.`
     )
   }
 
   if (isRendererSettingsComponent && /\bwindow\.api\b/.test(source)) {
     settingsSection.add(
-      `${file}: components/settings must not call window.api directly. Move side effects to hooks/settings.`
+      `${file}: components/settings must not call preload IPC directly. Move side effects to hooks/settings.`
     )
   }
 
@@ -487,7 +525,7 @@ function checkRendererChatBoundaries(file, source, imports, report) {
     /\bwindow\.api\b/.test(source)
   ) {
     componentSection.add(
-      `${file}: components/chat must not call window.api directly. Move chat side effects to hooks/chat or features/chat.`
+      `${file}: components/chat must not call preload IPC directly. Move chat side effects to hooks/chat or features/chat.`
     )
   }
 

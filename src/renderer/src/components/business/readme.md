@@ -37,7 +37,7 @@ import { ToolResultSummaryList } from '@/components/business/tool-result'
 - Business components may use shared UI primitives.
 - Business components may accept stable view models or shared DTOs.
 - Business components must not import from `features/**` or `pages/**`.
-- Business components must not directly call `window.api`; route side effects through existing hooks or a documented feature adapter.
+- Business components must not directly call preload IPC; route side effects through existing hooks or a documented feature adapter.
 - Feature and page code should not import from legacy shell/chat paths when a business component entry exists.
 
 ## Current Domains

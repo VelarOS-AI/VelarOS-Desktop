@@ -92,7 +92,7 @@ export function useMemorySettingsActions({
     }
 
     await runSubmittingTask(async () => {
-      const result = await rendererIpc.upsertMemory(payload)
+      const result = await rendererIpc.settings.upsertMemory(payload)
 
       if (!result.ok) {
         setFeedback({
@@ -114,7 +114,7 @@ export function useMemorySettingsActions({
   const setArchived = useCallback(
     async (memory: MemoryRecord, archived: boolean): Promise<void> => {
       await runSubmittingTask(async () => {
-        const result = await rendererIpc.setMemoryArchived(memory.id, archived)
+        const result = await rendererIpc.settings.setMemoryArchived(memory.id, archived)
 
         if (!result.ok) {
           setFeedback({
@@ -137,7 +137,7 @@ export function useMemorySettingsActions({
   const approveCodingCandidate = useCallback(
     async (memory: MemoryRecord): Promise<void> => {
       await runSubmittingTask(async () => {
-        const result = await rendererIpc.approveMemoryCandidate(memory.id)
+        const result = await rendererIpc.settings.approveMemoryCandidate(memory.id)
 
         if (!result.ok) {
           setFeedback({
@@ -165,7 +165,7 @@ export function useMemorySettingsActions({
     await runSubmittingTask(async () => {
       const targetId = deleteTarget.id
 
-      const result = await rendererIpc.deleteMemory(targetId)
+      const result = await rendererIpc.settings.deleteMemory(targetId)
 
       if (!result.ok) {
         setFeedback({
@@ -185,7 +185,7 @@ export function useMemorySettingsActions({
   const reindexSingleMemory = useCallback(
     async (memory: MemoryRecord): Promise<void> => {
       await runSubmittingTask(async () => {
-        const result = await rendererIpc.reindexMemories({
+        const result = await rendererIpc.settings.reindexMemories({
           ids: [memory.id],
           includeArchived: true,
         })
@@ -213,7 +213,7 @@ export function useMemorySettingsActions({
 
   const reindexBatch = useCallback(async (): Promise<void> => {
     await runSubmittingTask(async () => {
-      const result = await rendererIpc.reindexMemories()
+      const result = await rendererIpc.settings.reindexMemories()
 
       if (!result.ok) {
         setFeedback({
@@ -241,7 +241,7 @@ export function useMemorySettingsActions({
       }
       await runSubmittingTask(async () => {
         for (const id of ids) {
-          const result = await rendererIpc.setMemoryArchived(id, true)
+          const result = await rendererIpc.settings.setMemoryArchived(id, true)
           if (!result.ok) {
             setFeedback({
               tone: 'error',
@@ -267,7 +267,7 @@ export function useMemorySettingsActions({
       }
       await runSubmittingTask(async () => {
         for (const id of ids) {
-          const result = await rendererIpc.setMemoryArchived(id, false)
+          const result = await rendererIpc.settings.setMemoryArchived(id, false)
           if (!result.ok) {
             setFeedback({
               tone: 'error',
@@ -292,7 +292,7 @@ export function useMemorySettingsActions({
         return
       }
       await runSubmittingTask(async () => {
-        const result = await rendererIpc.reindexMemories({
+        const result = await rendererIpc.settings.reindexMemories({
           ids,
           includeArchived: true,
         })
@@ -323,7 +323,7 @@ export function useMemorySettingsActions({
       }
       await runSubmittingTask(async () => {
         for (const id of ids) {
-          const result = await rendererIpc.deleteMemory(id)
+          const result = await rendererIpc.settings.deleteMemory(id)
           if (!result.ok) {
             setFeedback({
               tone: 'error',

@@ -37,7 +37,7 @@ define shared DTOs, preload channels or main-process behavior.
 
 ## Rules
 
-- Keep main hooks as orchestration layers. Do not add direct `window.api` calls
+- Keep main hooks as orchestration layers. Do not add direct preload IPC calls
   to `useChat.tsx`, `useChatStreaming.ts`, `useChatExecutionActions.ts`,
   `useChatSessionActions.ts` or `useChatPersistence.ts`.
 - Keep stream reducer bridge logic in `chatStreamingEventEffects.ts`; main hooks

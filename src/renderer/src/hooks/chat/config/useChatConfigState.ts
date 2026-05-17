@@ -114,7 +114,7 @@ export function useChatConfigState({
       setIsLoading(true)
       setError(null)
 
-      const result = await rendererIpc.getChatConfig()
+      const result = await rendererIpc.settings.getChatConfig()
       const data = Result.unwrap(result)
       const loadedConfig = buildLoadedChatConfig(data)
       const normalizedConfig = normalizeChatConfig(loadedConfig)

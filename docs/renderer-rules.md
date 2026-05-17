@@ -47,7 +47,7 @@
 - 基础控件放在 `components/ui/**`，不得引用 feature、preload 或业务 DTO
 - 跨页面复用的业务组件放在 `components/business/**`，可以接受 shared DTO 或 view model，但不得直接调用 preload
 - `components/business/**` 不得反向依赖 `components/chat`、`components/debug`、`components/settings`、`components/shell`、`features/**` 或 `pages/**`
-- `components/settings/**` 只做 settings 页面壳、section 排版和表单/dialog 渲染；不得直接调用 `window.api`，不得直接读 `AppConfigProvider` / `useChatConfig`，不得承载 `useState / useEffect / useMemo / useCallback` 这类业务状态和 view model 组装
+- `components/settings/**` 只做 settings 页面壳、section 排版和表单/dialog 渲染；不得直接调用 preload IPC，必须走 `rendererIpc.<domain>` 对象表；不得直接读 `AppConfigProvider` / `useChatConfig`，不得承载 `useState / useEffect / useMemo / useCallback` 这类业务状态和 view model 组装
 - Settings 数据读取、配置写入、IPC 调用、错误归一化和业务组件 view model 统一放在 `hooks/settings/**`
 - `hooks/settings/**` 不得反向导入 `components/settings/**`；共享类型和展示模型放在 `components/business/<domain>` 或 hook-local helper 中
 - 单 feature 内部组件优先留在 `features/<feature>` 或现有 feature 目录；确认跨页面复用后再晋升到 `components/business/**`
@@ -71,10 +71,10 @@
 - 新增长期 `components/ui/**` 或 `components/business/**` 组件时，必须补组件库示例或登记待补项
 - Feature-local 展示 contract 可以进入组件库 `Feature` 层，但不因此晋升为 `components/business/**`
 - 组件库示例只使用 fixture，不直接调用真实 IPC 或修改真实用户数据
-- 组件库 fixture 文件不得直接调用 `window.api` 或 `window.open`
+- 组件库 fixture 文件不得直接调用 preload IPC 或 `window.open`
 - 每个长期业务组件必须说明适用场景、禁止用法、关键 props、状态语义和所属视觉域
 - `bun run check:architecture` 会检查业务组件 catalog 条目是否有组件库示例；`active` 条目还会检查组件文件、domain 出口、根公开出口和 README
-- `bun run check:architecture` 会检查 component-library fixture 文件不直接调用 `window.api` 或 `window.open`，并检查 no-preload preview 与 system config IPC guard 仍存在
+- `bun run check:architecture` 会检查 component-library fixture 文件不直接调用 preload IPC 或 `window.open`，并检查 no-preload preview 与 system config IPC guard 仍存在
 - `bun run check:architecture` 会检查 settings 组件是否保持 render-only，并禁止 `hooks/settings/**` 反向依赖 settings 组件
 - 组件能力不能只隐藏在源码里；如果一个组件需要别人复用，就必须有公开出口和可读示例
 
@@ -123,7 +123,7 @@
 - 渲染层只通过 preload 暴露的 API 与主进程通信
 - 跨端共享类型、常量和纯工具统一从 `src/shared/` 获取
 - 页面组件不直接承载 IPC 协议细节和后端错误归一化逻辑
-- 前端重构不得静默改变 shared DTO、preload API、IPC channel 或 stream event 语义；需要变更时按 [refactor/thread contract](./refactor/refactor-thread-contract.md) 走共享合同
+- 前端重构不得静默改变 shared DTO、renderer IPC contract、IPC channel 或 stream event 语义；需要变更时按 [refactor/thread contract](./refactor/refactor-thread-contract.md) 走共享合同
 - 后端合同尚未稳定时，renderer 先用 view model 或 adapter 隔离临时字段，不把临时协议扩散进组件树
 
 ## 文档同步

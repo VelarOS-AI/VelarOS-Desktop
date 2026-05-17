@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-import { afterEach,beforeEach, test } from 'bun:test'
+import { afterEach, beforeEach, test } from 'bun:test'
 
 import {
   ensureSessionWorkspaceHydrated,
@@ -19,8 +19,12 @@ import '../../../shared/extensions'
 const fakeStorage = new Map<string, string>()
 const fakeLocalStorage = {
   getItem: (key: string) => fakeStorage.get(key) ?? null,
-  setItem: (key: string, value: string) => { fakeStorage.set(key, value) },
-  removeItem: (key: string) => { fakeStorage.delete(key) },
+  setItem: (key: string, value: string) => {
+    fakeStorage.set(key, value)
+  },
+  removeItem: (key: string) => {
+    fakeStorage.delete(key)
+  },
   clear: () => fakeStorage.clear(),
 }
 
@@ -32,7 +36,7 @@ const globals = globalThis as Record<string, unknown>
 beforeEach(() => {
   fakeStorage.clear()
   // 只挂 localStorage 和 dispatchEvent，不替换整个 window，
-  // 也不挂 window.api（api 通过参数注入，不走 window）。
+  // 也不挂 IPC preload 对象（api 通过参数注入，不走 window）。
   if (!globals.window) {
     globals.window = { localStorage: fakeLocalStorage, dispatchEvent: fakeDispatchEvent }
   } else {
@@ -89,7 +93,7 @@ test('ensureSessionWorkspaceHydrated respects a persisted session root selection
     selectedRoots: [] as string[],
   }
 
-  // mock api 直接作为参数传入，不触碰 window.api
+  // mock api 直接作为参数传入，不触碰全局 preload 对象。
   const mockApi = {
     getSystemOverview: async () => Result.ok(overviewRef.current),
     addWorkspaceRoot: async () => Result.ok(overviewRef.current.workspaceRoots),
@@ -99,7 +103,7 @@ test('ensureSessionWorkspaceHydrated respects a persisted session root selection
       overviewRef.current = createOverview(path)
       return Result.ok(overviewRef.current)
     },
-  } as unknown as typeof window.api
+  } as unknown as NonNullable<Parameters<typeof ensureSessionWorkspaceHydrated>[1]>
 
   persistSessionWorkspace('session-1', {
     roots: ['/project-workspace'],
@@ -147,7 +151,7 @@ test('ensureSessionWorkspaceHydrated does not revert to session root when main p
       }
       return Result.ok(overviewRef.current)
     },
-  } as unknown as typeof window.api
+  } as unknown as NonNullable<Parameters<typeof ensureSessionWorkspaceHydrated>[1]>
 
   persistSessionWorkspace('session-2', {
     roots: ['/old-project'],

@@ -56,7 +56,7 @@ export function useDevConsolePageTargetInspectionActions(
   const handleCaptureWindow = useMemoizedFn(async (): Promise<void> => {
     try {
       mergeDevConsole({
-        screenshot: Result.unwrap(await rendererIpc.captureWindow()),
+        screenshot: Result.unwrap(await rendererIpc.selfIteration.captureWindow()),
         inspectorError: null,
       })
     } catch (error) {

@@ -615,7 +615,7 @@ function StandaloneWorkbenchPage({
 
     try {
       const file = Result.unwrap(
-        await rendererIpc.readWorkbenchFile({
+        await rendererIpc.workbench.readWorkbenchFile({
           projectRoot: entry.rootPath,
           path: entry.path,
           maxChars: LIGHT_FILE_PREVIEW_MAX_CHARS,
@@ -744,7 +744,7 @@ function StandaloneWorkbenchPage({
 
     try {
       Result.unwrap(
-        await rendererIpc.readWorkbenchFile({
+        await rendererIpc.workbench.readWorkbenchFile({
           projectRoot: project.rootPath,
           path: WORKBENCH_NATIVE_AI_RULES_PATH,
           maxChars: 1,
@@ -757,7 +757,7 @@ function StandaloneWorkbenchPage({
       })
       try {
         Result.unwrap(
-          await rendererIpc.createWorkbenchEntry({
+          await rendererIpc.workbench.createWorkbenchEntry({
             projectRoot: project.rootPath,
             parentPath: '.',
             name: '.velar',
@@ -792,7 +792,7 @@ function StandaloneWorkbenchPage({
             ].join('\n')
 
       Result.unwrap(
-        await rendererIpc.saveWorkbenchFile({
+        await rendererIpc.workbench.saveWorkbenchFile({
           projectRoot: project.rootPath,
           path: WORKBENCH_NATIVE_AI_RULES_PATH,
           content,

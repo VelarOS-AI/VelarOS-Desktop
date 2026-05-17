@@ -36,7 +36,7 @@ pages
 
 features
   -> hooks / feature model
-  -> preload API
+  -> rendererIpc.<domain>
   -> shared contracts
 ```
 
@@ -163,7 +163,7 @@ features
 - Feature-local 展示 contract 可以进入 `Feature` 层示例，但不因此晋升为 `components/business`；跨页面复用明确后再进入 business catalog。
 - 主窗口域和编辑器域必须分开展示，同一控件在两个域内的差异要可见。
 - 不把组件库页面接入真实服务调用；示例数据用 fixtures。
-- 组件库 fixture 文件不得直接调用 `window.api` 或 `window.open`。
+- 组件库 fixture 文件不得直接调用 preload IPC 或 `window.open`。
 - 组件库页面本身不成为业务组件依赖源。
 
 ### 使用说明
@@ -306,7 +306,7 @@ renderer 重构时按下面顺序放置逻辑：
 - 已检查 renderer 使用的 `--ui-*` 必须先在 `index.css` 声明。
 - 已检查 workbench token 不在非 workbench / component-library 文件中使用。
 - 已检查 settings 组件保持 render-only：不直接调用 preload、不直接读 app/chat context、不承载 React 状态/effect/view model 组装；`hooks/settings/**` 不得反向依赖 `components/settings/**`。
-- 已检查 component-library fixture 文件不得直接调用 `window.api` 或 `window.open`。
+- 已检查 component-library fixture 文件不得直接调用 preload IPC 或 `window.open`。
 - 已检查 `components/chat/**` 不直接调用 preload，chat side effects 进入 `hooks/chat/**` 或 `features/chat/**`。
 - 已检查 ChatPage 不直接导入 `components/chat/**` 或 browser/window/conversation 低层 surface，避免页面重新变胖。
 - 已检查 ChatInput 不直接调用 preload，composer 系统设置副作用留在 `hooks/chat/**` action。

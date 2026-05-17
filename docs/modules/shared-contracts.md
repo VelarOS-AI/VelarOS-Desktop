@@ -11,7 +11,7 @@
 - 定义跨端 DTO、常量和纯工具。
 - 提供统一错误、Result、logger 类型、平台/路径工具。
 - 作为 main/preload/renderer 的公共契约层。
-- IPC channel、request/response/event contract 和 preload API contract 归 `@velaros/ipc` 管理。
+- IPC channel、request/response/event contract 和 renderer IPC contract 归 `@velaros/ipc` 管理。
 
 ## 不负责
 
@@ -41,14 +41,14 @@
 ```text
 shared DTO / constants
   -> main IPC adapter / service
-  -> preload API
+  -> rendererIpc.<domain>
   -> renderer hooks/state/components
 ```
 
 ## 扩展点
 
 - 新增 IPC channel：改 `packages/ipc/src/channels.ts` 和 `packages/ipc/src/contracts.ts`。
-- 新增 preload 暴露方法：改 `packages/ipc/src/preloadApiContract.ts`、`src/preload/index.ts` 和 renderer 的 `rendererIpc` 对象表。
+- 新增 renderer IPC 方法：改 `packages/ipc/src/rendererIpcContract.ts` 和 renderer 的 `rendererIpc.<domain>` 对象表；preload 只暴露 `Window.electron`。
 - 新增 stream event：改 `@velaros/ipc` event contract、main 发送、renderer 消费。
 - 新增工具展示类型：改 `constants/toolRendering.ts` 和 renderer 展示。
 

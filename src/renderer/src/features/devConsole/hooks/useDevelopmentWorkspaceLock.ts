@@ -76,7 +76,7 @@ export function useDevelopmentWorkspaceLock(
 
     void (async () => {
       try {
-        const root = Result.unwrap(await rendererIpc.getDevelopmentWorkspaceRoot())
+        const root = Result.unwrap(await rendererIpc.selfIteration.getDevelopmentWorkspaceRoot())
         if (!isDevRootRequestActive(generation)) {
           return
         }

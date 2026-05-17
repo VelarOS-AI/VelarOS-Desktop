@@ -50,7 +50,7 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
 
       try {
         const result = Result.unwrap(
-          await rendererIpc.listWorkbenchDirectory({
+          await rendererIpc.workbench.listWorkbenchDirectory({
             projectRoot: project.rootPath,
             path,
             includeHidden: true,

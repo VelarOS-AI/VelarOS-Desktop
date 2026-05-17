@@ -101,7 +101,7 @@ export function createDispatchSelfIterationPrompt(
       }
       await input.sendMessage(submission)
       Result.unwrap(
-        await rendererIpc.appendSelfIterationEvent({
+        await rendererIpc.selfIteration.appendSelfIterationEvent({
           runId: run.id,
           kind: 'chat-dispatched',
           title: options.eventTitle,
@@ -116,8 +116,7 @@ export function createDispatchSelfIterationPrompt(
       return true
     } catch (error) {
       if (runId) {
-        await rendererIpc
-          .appendSelfIterationEvent({
+        await rendererIpc.selfIteration.appendSelfIterationEvent({
             runId,
             kind: 'error',
             title: `${options.eventTitle} failed`,

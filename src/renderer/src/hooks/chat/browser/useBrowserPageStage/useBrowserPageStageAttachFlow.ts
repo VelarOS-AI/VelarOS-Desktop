@@ -104,7 +104,7 @@ export function useBrowserPageStageAttachFlow({
     try {
       pendingAttachKeyRef.current = attachKey
       const state = Result.unwrap(
-        await rendererIpc.attachBrowserPage(
+        await rendererIpc.browser.attachBrowserPage(
           targetSessionId,
           webContentsId,
           navigationHistoryLatest.current

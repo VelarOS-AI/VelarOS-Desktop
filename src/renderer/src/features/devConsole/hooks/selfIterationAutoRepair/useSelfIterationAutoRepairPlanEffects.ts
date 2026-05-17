@@ -101,8 +101,7 @@ export function useSelfIterationAutoRepairPlanEffects(params: {
           }
         : current
     )
-    void rendererIpc
-      .appendSelfIterationEvent({
+    void rendererIpc.selfIteration.appendSelfIterationEvent({
         runId: skippedPlan.runId,
         kind: 'note',
         title: 'Auto repair skipped after passing verification',
@@ -146,8 +145,7 @@ export function useSelfIterationAutoRepairPlanEffects(params: {
     setPlan((current) =>
       current?.runId === plan.runId ? { ...current, status: 'completed' } : current
     )
-    void rendererIpc
-      .appendSelfIterationEvent({
+    void rendererIpc.selfIteration.appendSelfIterationEvent({
         runId: plan.runId,
         kind: isFailedVerificationEvidence(latestVerification) ? 'error' : 'note',
         title: isFailedVerificationEvidence(latestVerification)

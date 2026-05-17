@@ -244,7 +244,7 @@ export function useWorkbenchEditorController({
 
     try {
       const result = Result.unwrap(
-        await rendererIpc.readWorkbenchFile({
+        await rendererIpc.workbench.readWorkbenchFile({
           projectRoot: activeProject.rootPath,
           path,
           maxChars: 300_000,
@@ -454,7 +454,7 @@ export function useWorkbenchEditorController({
     tab: WorkbenchOpenEditorTab
   ): Promise<WorkbenchReadFileResult> {
     return Result.unwrap(
-      await rendererIpc.saveWorkbenchFile({
+      await rendererIpc.workbench.saveWorkbenchFile({
         projectRoot: project.rootPath,
         path: tab.path,
         content: tab.content,
@@ -504,7 +504,7 @@ export function useWorkbenchEditorController({
       tabs.map(async (tab) => {
         try {
           const diskFile = Result.unwrap(
-            await rendererIpc.readWorkbenchFile({
+            await rendererIpc.workbench.readWorkbenchFile({
               projectRoot: project.rootPath,
               path: tab.path,
               maxChars: EXTERNAL_FILE_READ_MAX_CHARS,
@@ -638,7 +638,7 @@ export function useWorkbenchEditorController({
     const owningProjectId = project.id
     try {
       const diskFile = Result.unwrap(
-        await rendererIpc.readWorkbenchFile({
+        await rendererIpc.workbench.readWorkbenchFile({
           projectRoot: project.rootPath,
           path,
           maxChars: EXTERNAL_FILE_READ_MAX_CHARS,

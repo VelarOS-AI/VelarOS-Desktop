@@ -38,12 +38,7 @@ export function ChatDebugPaneSurface({
   const [pendingGovernanceSuggestionIds, setPendingGovernanceSuggestionIds] = useState<string[]>([])
 
   const refreshGovernanceReport = useCallback(async (): Promise<void> => {
-    if (!rendererIpc.assessActiveContextGovernance) {
-      setActiveContextGovernanceReport(null)
-      return
-    }
-
-    const result = await rendererIpc.assessActiveContextGovernance({ sessionId })
+    const result = await rendererIpc.chat.assessActiveContextGovernance({ sessionId })
     setActiveContextGovernanceReport(result.ok ? result.data : null)
   }, [sessionId])
 
@@ -52,13 +47,9 @@ export function ChatDebugPaneSurface({
       suggestion: ActiveContextGovernanceSuggestion,
       decision: ActiveContextGovernanceDecision
     ): Promise<ActiveContextGovernanceApplyResult | null> => {
-      if (!rendererIpc.applyActiveContextGovernance) {
-        return null
-      }
-
       setPendingGovernanceSuggestionIds((ids) => [...new Set([...ids, suggestion.id])])
       try {
-        const result = await rendererIpc.applyActiveContextGovernance({
+        const result = await rendererIpc.chat.applyActiveContextGovernance({
           sessionId,
           suggestionId: suggestion.id,
           artifactId: suggestion.artifactId,
@@ -80,14 +71,14 @@ export function ChatDebugPaneSurface({
 
   useEffect(() => {
     let active = true
-    if (!open || !rendererIpc.getChatContextRetrievalIndexDiagnostics) {
+    if (!open) {
       setRetrievalIndexDiagnostics(null)
       return () => {
         active = false
       }
     }
 
-    void rendererIpc.getChatContextRetrievalIndexDiagnostics(sessionId).then((result) => {
+    void rendererIpc.chat.getChatContextRetrievalIndexDiagnostics(sessionId).then((result) => {
       if (!active) {
         return
       }

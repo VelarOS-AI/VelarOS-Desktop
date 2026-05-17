@@ -1,7 +1,7 @@
 {
   "name": "@velaros/ipc",
   "version": "0.1.0",
-  "description": "Desktop app IPC channels, typed contracts, and preload API surface for VelarOS Desktop.",
+  "description": "Desktop app IPC channels, typed contracts, and renderer IPC surface for VelarOS Desktop.",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",

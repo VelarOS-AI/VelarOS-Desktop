@@ -95,8 +95,8 @@ async function activateBridgeWorkspaceRoot(
     return
   }
 
-  Result.unwrap(await rendererIpc.addWorkspaceRoot(sessionId, root))
-  const overview = Result.unwrap(await rendererIpc.setActiveWorkspaceRoot(sessionId, root))
+  Result.unwrap(await rendererIpc.workspace.addWorkspaceRoot(sessionId, root))
+  const overview = Result.unwrap(await rendererIpc.workspace.setActiveWorkspaceRoot(sessionId, root))
   persistSessionWorkspaceOverview(sessionId, overview)
 }
 
@@ -106,7 +106,7 @@ export function useSelfIterationTargetBridge(): void {
   const stateLatest = useLatest({ chat, locale })
 
   useEffect(() => {
-    if (!rendererIpc.isSelfIterationTarget) {
+    if (!rendererIpc.selfIteration.isSelfIterationTarget) {
       return
     }
 

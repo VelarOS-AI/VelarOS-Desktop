@@ -102,7 +102,7 @@ export function useSessionWorkspace(
   const pickAndAddRoot = useCallback(async (): Promise<void> => {
     await mutateWorkspaceOverview(async (): Promise<void> => {
       const owningSessionId = sessionId
-      const pickedPath = Result.unwrap(await rendererIpc.pickDirectory())
+      const pickedPath = Result.unwrap(await rendererIpc.workspace.pickDirectory())
       if (!pickedPath) {
         return
       }
@@ -112,7 +112,7 @@ export function useSessionWorkspace(
       }
 
       const nextOverview = Result.unwrap(
-        await rendererIpc.addWorkspaceRoot(owningSessionId, pickedPath)
+        await rendererIpc.workspace.addWorkspaceRoot(owningSessionId, pickedPath)
       )
 
       if (sessionIdRef.current !== owningSessionId) {
@@ -129,7 +129,7 @@ export function useSessionWorkspace(
       await mutateWorkspaceOverview(async (): Promise<void> => {
         const owningSessionId = sessionId
 
-        const nextOverview = Result.unwrap(await rendererIpc.addWorkspaceRoot(owningSessionId, path))
+        const nextOverview = Result.unwrap(await rendererIpc.workspace.addWorkspaceRoot(owningSessionId, path))
 
         if (sessionIdRef.current !== owningSessionId) {
           return
@@ -148,7 +148,7 @@ export function useSessionWorkspace(
         const owningSessionId = sessionId
 
         const nextOverview = Result.unwrap(
-          await rendererIpc.setActiveWorkspaceRoot(owningSessionId, path)
+          await rendererIpc.workspace.setActiveWorkspaceRoot(owningSessionId, path)
         )
 
         if (sessionIdRef.current !== owningSessionId) {
@@ -167,7 +167,7 @@ export function useSessionWorkspace(
       await mutateWorkspaceOverview(async (): Promise<void> => {
         const owningSessionId = sessionId
 
-        const nextOverview = Result.unwrap(await rendererIpc.enterBrowserSite(owningSessionId, url))
+        const nextOverview = Result.unwrap(await rendererIpc.workspace.enterBrowserSite(owningSessionId, url))
 
         if (sessionIdRef.current !== owningSessionId) {
           return
@@ -185,7 +185,7 @@ export function useSessionWorkspace(
       async (): Promise<void> => {
         const owningSessionId = sessionId
 
-        const nextOverview = Result.unwrap(await rendererIpc.leaveBrowserSite(owningSessionId))
+        const nextOverview = Result.unwrap(await rendererIpc.workspace.leaveBrowserSite(owningSessionId))
 
         if (sessionIdRef.current !== owningSessionId) {
           return
@@ -215,7 +215,7 @@ export function useSessionWorkspace(
     void refresh()
   }, [refresh, refreshKey])
 
-  useEffect(() => rendererIpc.onBrowserSiteChanged((event) => {
+  useEffect(() => rendererIpc.workspace.onBrowserSiteChanged((event) => {
       if (event.sessionId !== sessionId) {
         return
       }

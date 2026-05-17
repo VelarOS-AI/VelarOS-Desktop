@@ -33,7 +33,7 @@ export function useChatStreamSnapshotRecovery({
           sessionId: session.id,
           afterSequence: chatStreamingStore.lastStreamSequences.get(session.id) ?? 0,
         }))
-        const snapshots = await rendererIpc.getChatStreamSnapshots({ cursors })
+        const snapshots = await rendererIpc.chat.getChatStreamSnapshots({ cursors })
 
         if (!isActive(generation)) {
           return

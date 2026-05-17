@@ -157,9 +157,10 @@ function normalizeRestoredContextViewStore(
   const normalizedViews = (Array.isArray(store.views) ? store.views : [])
     .map((view) => normalizeRestoredContextView(view))
     .filter((view): view is NonNullable<ChatSession['contextView']> => !!view)
-  const views = activeView && !normalizedViews.some((view) => view.id === activeView.id)
-    ? [...normalizedViews, activeView]
-    : normalizedViews
+  const views =
+    activeView && !normalizedViews.some((view) => view.id === activeView.id)
+      ? [...normalizedViews, activeView]
+      : normalizedViews
   const maxViews = Number.isInteger(store.maxViews) && store.maxViews > 0 ? store.maxViews : 8
 
   return {
@@ -182,7 +183,9 @@ function normalizeStoredWorkerThreadOutput(value: unknown): string | null {
 }
 
 function normalizeStringArray(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : []
 }
 
 function normalizeStoredWorkerThreadDag(value: unknown): ChatWorkerThread['dag'] {
@@ -258,7 +261,7 @@ function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
 // ─── 磁盘恢复 ─────────────────────────────────────────────────────────────────
 
 export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
-  const allMessages = (stored.messages ?? [])
+  const allMessages = stored.messages ?? []
   const totalCount = allMessages.length
   const needsPaging = totalCount > MESSAGE_FULL_LOAD_THRESHOLD
 
@@ -307,16 +310,14 @@ export function serializeSessionForDisk(session: ChatSession): string {
 }
 
 export function saveSessionToDisk(session: ChatSession): void {
-  if (!rendererIpc.saveSessionState) return
-  void rendererIpc.saveSessionState({
+  void rendererIpc.chat.saveSessionState({
     sessionId: session.id,
     data: serializeSessionForDisk(session),
   })
 }
 
 export function saveSessionToDiskSync(session: ChatSession): void {
-  if (!rendererIpc.saveSessionStateSync) return
-  rendererIpc.saveSessionStateSync({
+  rendererIpc.chat.saveSessionStateSync({
     sessionId: session.id,
     data: serializeSessionForDisk(session),
   })
@@ -327,10 +328,8 @@ export function saveSessionToDiskSync(session: ChatSession): void {
 export async function loadAllSessionsFromDisk(
   _defaultTeamStrategy = DefaultSystemConfig.teamStrategy
 ): Promise<ChatState | null> {
-  if (!rendererIpc.loadAllSessionStates) return null
-
   try {
-    const result = await rendererIpc.loadAllSessionStates()
+    const result = await rendererIpc.chat.loadAllSessionStates()
     if (!result.ok || !result.data.length) return null
 
     const sessions = result.data.flatMap(({ data }) => {

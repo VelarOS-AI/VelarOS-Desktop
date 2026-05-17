@@ -148,7 +148,7 @@ import type {
   WorkbenchTerminalStopRequest,
 } from '@velaros/core/types'
 
-export interface PreloadApi {
+export interface RendererIpcMethodTable {
   getVersion: () => Promise<string>
   openChatWindow: () => Promise<void>
   openWorkbenchWindow: (request?: AppOpenWorkbenchWindowRequest) => Promise<void>
@@ -464,4 +464,154 @@ export interface PreloadApi {
     sessionId: string,
     action: SystemWorkspaceGitActionRequest['action']
   ) => Promise<Result<SystemWorkspaceGitActionResult>>
+}
+
+type RendererIpcMethodPick<K extends keyof RendererIpcMethodTable> = Pick<RendererIpcMethodTable, K>
+
+export interface RendererIpcApi {
+  app: RendererIpcMethodPick<
+    | 'getVersion'
+    | 'openChatWindow'
+    | 'openWorkbenchWindow'
+    | 'getLightOpenFiles'
+    | 'onLightOpenFile'
+  >
+  chat: RendererIpcMethodPick<
+    | 'sendChat'
+    | 'abortChat'
+    | 'compactChatContext'
+    | 'saveSessionState'
+    | 'saveSessionStateSync'
+    | 'loadAllSessionStates'
+    | 'loadOlderMessages'
+    | 'persistChatSessionWorkspacePayloads'
+    | 'persistChatSessionWorkspacePayloadsSync'
+    | 'loadChatSessionWorkspacePayloads'
+    | 'getChatContextRetrievalIndexDiagnostics'
+    | 'listActiveContext'
+    | 'assessActiveContextGovernance'
+    | 'applyActiveContextGovernance'
+    | 'archiveActiveContext'
+    | 'provideExecutionInput'
+    | 'resolveExecutionConfirmation'
+    | 'onStreamDelta'
+    | 'onStreamEvent'
+    | 'getChatStreamSnapshots'
+    | 'onMemoryBackgroundJobFinished'
+    | 'createMemoryFromChatQa'
+    | 'createMemoryFromChatQaBackground'
+    | 'deleteMemoriesAfterCheckpoint'
+    | 'readLocalAttachmentFile'
+    | 'deleteSession'
+  >
+  workbench: RendererIpcMethodPick<
+    | 'listWorkbenchDirectory'
+    | 'readWorkbenchFile'
+    | 'saveWorkbenchFile'
+    | 'saveWorkbenchFileSync'
+    | 'createWorkbenchEntry'
+    | 'renameWorkbenchEntry'
+    | 'moveWorkbenchEntry'
+    | 'deleteWorkbenchEntry'
+    | 'searchWorkbenchEntries'
+    | 'resolveWorkbenchLanguageService'
+    | 'getWorkbenchLanguageServiceDefinition'
+    | 'getWorkbenchLanguageServiceCompletions'
+    | 'getWorkbenchLanguageServiceDiagnostics'
+    | 'getWorkbenchLanguageServiceRename'
+    | 'runWorkbenchCommand'
+    | 'startWorkbenchTerminalSession'
+    | 'stopWorkbenchTerminalSession'
+    | 'writeWorkbenchTerminalInput'
+    | 'onWorkbenchRunCommandOutput'
+    | 'onWorkbenchTerminalOutput'
+    | 'indexWorkbenchProject'
+    | 'startWorkbenchProjectAiIndex'
+    | 'getWorkbenchProjectAiIndexStatus'
+    | 'getWorkbenchProjectAiRules'
+    | 'reportWorkbenchAgentWorkspaceSignals'
+  >
+  workspace: RendererIpcMethodPick<
+    | 'getSystemOverview'
+    | 'pickDirectory'
+    | 'addWorkspaceRoot'
+    | 'removeWorkspaceRoot'
+    | 'setActiveWorkspaceRoot'
+    | 'enterBrowserSite'
+    | 'leaveBrowserSite'
+    | 'onBrowserSiteChanged'
+    | 'rescanProjectDiscovery'
+    | 'openPath'
+    | 'revealPath'
+    | 'getFileChangePreview'
+    | 'restoreFileChange'
+    | 'rollbackFileChange'
+    | 'getWorkspaceGitSummary'
+    | 'getWorkspaceGitSummaries'
+    | 'getWorkspaceGitSummaryAtPath'
+    | 'getWorkspaceGitDiff'
+    | 'getWorkspaceGitLog'
+    | 'commitWorkspaceGitChanges'
+    | 'createWorkspaceGitBranch'
+    | 'performWorkspaceGitAction'
+    | 'performWorkspaceGitFileAction'
+    | 'switchWorkspaceGitBranch'
+    | 'generateWorkspaceGitCommitMessage'
+    | 'openWorkbenchWindow'
+  >
+  browser: RendererIpcMethodPick<
+    | 'attachBrowserPage'
+    | 'detachBrowserPage'
+    | 'navigateBrowserPage'
+    | 'captureBrowserPageScreenshot'
+    | 'getBrowserWorkspaceArtifacts'
+    | 'getBrowserRecipeSkeletonPreview'
+  >
+  settings: RendererIpcMethodPick<
+    | 'getSystemConfig'
+    | 'setSystemConfig'
+    | 'getChatConfig'
+    | 'setChatConfig'
+    | 'getToolOverview'
+    | 'listMemories'
+    | 'searchMemories'
+    | 'getMemory'
+    | 'upsertMemory'
+    | 'deleteMemory'
+    | 'setMemoryArchived'
+    | 'approveMemoryCandidate'
+    | 'reindexMemories'
+    | 'optimizeMemoryStore'
+    | 'reindexKnowledge'
+    | 'syncKnowledgeWorkspace'
+    | 'getMemoryDiagnostics'
+    | 'getKnowledgeDiagnostics'
+    | 'listProviderModels'
+    | 'validateProviderRuntime'
+    | 'listDefaultEditors'
+    | 'refreshShellEnvironment'
+    | 'installSystemTool'
+    | 'openMicrophoneSettings'
+  >
+  selfIteration: RendererIpcMethodPick<
+    | 'isSelfIterationTarget'
+    | 'getDevelopmentWorkspaceRoot'
+    | 'captureWindow'
+    | 'getSelfIterationSnapshot'
+    | 'appendSelfIterationEvent'
+    | 'createSelfIterationRun'
+    | 'updateSelfIterationRun'
+    | 'getSelfIterationTargetState'
+    | 'diagnoseSelfIterationTarget'
+    | 'startSelfIterationTarget'
+    | 'stopSelfIterationTarget'
+    | 'inspectSelfIterationTarget'
+    | 'chatWithSelfIterationTarget'
+    | 'promoteSelfIterationTarget'
+    | 'getSelfIterationTargetWorktreeHasPendingChanges'
+    | 'initSessionBranch'
+    | 'getWorktreeStatus'
+    | 'deleteWorktree'
+    | 'relaunchApp'
+  >
 }

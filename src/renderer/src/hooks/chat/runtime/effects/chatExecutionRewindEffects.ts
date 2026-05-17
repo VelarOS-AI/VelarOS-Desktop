@@ -28,7 +28,7 @@ export async function rollbackRemovedMessageFileChanges(
   const rollbackChangeIds = extractRollbackChangeIds(messages)
 
   for (const changeId of rollbackChangeIds) {
-    Result.unwrap(await rendererIpc.rollbackFileChange(sessionId, changeId))
+    Result.unwrap(await rendererIpc.workspace.rollbackFileChange(sessionId, changeId))
   }
 }
 
@@ -37,7 +37,7 @@ export async function deleteMemoriesAfterCheckpoint(
   cutoffTimestamp: number
 ): Promise<void> {
   Result.unwrap(
-    await rendererIpc.deleteMemoriesAfterCheckpoint({
+    await rendererIpc.chat.deleteMemoriesAfterCheckpoint({
       sessionId,
       cutoffTimestamp,
     })

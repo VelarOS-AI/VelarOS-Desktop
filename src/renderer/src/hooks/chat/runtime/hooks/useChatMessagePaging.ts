@@ -60,7 +60,7 @@ export function useChatMessagePaging({
     setIsLoading(true)
 
     try {
-      const result = await rendererIpc.loadOlderMessages({
+      const result = await rendererIpc.chat.loadOlderMessages({
         sessionId,
         beforeIndex: loadedFromIndex,
         count: MESSAGE_LOAD_CHUNK,

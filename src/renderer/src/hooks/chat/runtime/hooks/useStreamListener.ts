@@ -13,8 +13,8 @@ export function useStreamListener(callbacks: StreamCallbacks): void {
   const callbacksRef = useLatest(callbacks)
 
   useEffect(() => {
-    const offDelta = rendererIpc.onStreamDelta((envelope) => callbacksRef.current.onDelta(envelope))
-    const offEvent = rendererIpc.onStreamEvent((envelope) => callbacksRef.current.onEvent(envelope))
+    const offDelta = rendererIpc.chat.onStreamDelta((envelope) => callbacksRef.current.onDelta(envelope))
+    const offEvent = rendererIpc.chat.onStreamEvent((envelope) => callbacksRef.current.onEvent(envelope))
 
     return () => {
       offDelta()

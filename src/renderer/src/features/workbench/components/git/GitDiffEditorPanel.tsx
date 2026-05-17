@@ -82,7 +82,7 @@ export function GitDiffEditorPanel({
       try {
         if (item.group === 'untracked') {
           const file = Result.unwrap(
-            await rendererIpc.readWorkbenchFile({
+            await rendererIpc.workbench.readWorkbenchFile({
               projectRoot,
               path: item.path,
               maxChars: 80_000,
@@ -103,7 +103,7 @@ export function GitDiffEditorPanel({
         }
 
         const result = Result.unwrap(
-          await rendererIpc.getWorkspaceGitDiff(sessionId, {
+          await rendererIpc.workspace.getWorkspaceGitDiff(sessionId, {
             path: item.path,
             originalPath: item.originalPath,
             staged: item.group === 'staged',

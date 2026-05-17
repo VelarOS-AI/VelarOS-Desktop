@@ -65,7 +65,7 @@ export function useWorkbenchCommandController({
 
   useUnmount(() => {
     terminalSessionsRef.current.forEach((session) => {
-      void rendererIpc.stopWorkbenchTerminalSession({ sessionId: session.id })
+      void rendererIpc.workbench.stopWorkbenchTerminalSession({ sessionId: session.id })
     })
   })
 
@@ -78,13 +78,13 @@ export function useWorkbenchCommandController({
 
       try {
         const result = Result.unwrap(
-          await rendererIpc.startWorkbenchTerminalSession({
+          await rendererIpc.workbench.startWorkbenchTerminalSession({
             projectRoot: owningProject.rootPath,
           })
         )
 
         if (activeProjectRef.current?.id !== owningProjectId) {
-          void rendererIpc.stopWorkbenchTerminalSession({ sessionId: result.sessionId })
+          void rendererIpc.workbench.stopWorkbenchTerminalSession({ sessionId: result.sessionId })
           return
         }
 
@@ -185,7 +185,7 @@ export function useWorkbenchCommandController({
       setCommandResult(null)
       setRunOutputLines([createRunOutputLine(runId, 'system', `$ ${command}\n`)])
       const result = Result.unwrap(
-        await rendererIpc.runWorkbenchCommand({
+        await rendererIpc.workbench.runWorkbenchCommand({
           projectRoot: owningProject.rootPath,
           command,
           runId,
@@ -287,7 +287,7 @@ export function useWorkbenchCommandController({
 
     try {
       Result.unwrap(
-        await rendererIpc.writeWorkbenchTerminalInput({
+        await rendererIpc.workbench.writeWorkbenchTerminalInput({
           sessionId,
           input: `${command}\n`,
         })
@@ -303,7 +303,7 @@ export function useWorkbenchCommandController({
 
   const stopTerminalSession = useMemoizedFn(async (sessionId: string): Promise<void> => {
     try {
-      Result.unwrap(await rendererIpc.stopWorkbenchTerminalSession({ sessionId }))
+      Result.unwrap(await rendererIpc.workbench.stopWorkbenchTerminalSession({ sessionId }))
       setTerminalSessions((current) =>
         current.map((session) =>
           session.id === sessionId ? { ...session, isRunning: false } : session
@@ -319,7 +319,7 @@ export function useWorkbenchCommandController({
   })
 
   const closeTerminalSession = useMemoizedFn((sessionId: string): void => {
-    void rendererIpc.stopWorkbenchTerminalSession({ sessionId })
+    void rendererIpc.workbench.stopWorkbenchTerminalSession({ sessionId })
     setTerminalSessions((current) => {
       const next = current.filter((session) => session.id !== sessionId)
       setActiveTerminalSessionId((currentActive) =>

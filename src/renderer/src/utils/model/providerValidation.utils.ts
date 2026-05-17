@@ -38,7 +38,7 @@ export async function validateProviderRuntimeConfig(
     return { ok: false, message: null }
   }
 
-  const result = await rendererIpc.validateProviderRuntime({
+  const result = await rendererIpc.settings.validateProviderRuntime({
     provider: runtimeConfig.provider,
     apiKey: runtimeConfig.apiKey,
     baseURL: normalizeBaseURL(runtimeConfig.baseURL),

@@ -15,7 +15,7 @@ export function useWorkbenchCommandIpcSubscriptions(
   setTerminalSessions: Dispatch<SetStateAction<WorkbenchTerminalSessionView[]>>
 ): void {
   useEffect(() => {
-    const unsubscribeRunOutput = rendererIpc.onWorkbenchRunCommandOutput((event) => {
+    const unsubscribeRunOutput = rendererIpc.workbench.onWorkbenchRunCommandOutput((event) => {
       if (event.runId !== activeRunIdRef.current || !event.chunk) {
         return
       }
@@ -25,7 +25,7 @@ export function useWorkbenchCommandIpcSubscriptions(
       )
     })
 
-    const unsubscribe = rendererIpc.onWorkbenchTerminalOutput((event) => {
+    const unsubscribe = rendererIpc.workbench.onWorkbenchTerminalOutput((event) => {
       setTerminalSessions((current) =>
         current.map((session) => {
           if (session.id !== event.sessionId) {

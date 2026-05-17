@@ -2,7 +2,7 @@ import { isFileChangeToolName as isRenderedFileChangeToolName } from '@shared/co
 import type { AppLocale, ToolCallBlock, ToolCategoryId } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import { isAbsoluteWorkspacePath } from '@utils/workspace/workspacePath.utils'
-import { translateMessage } from '@/i18n'
+import { translateMessage } from '@/i18n/core/i18n.shared'
 
 import {
   getToolCategoryLabel,

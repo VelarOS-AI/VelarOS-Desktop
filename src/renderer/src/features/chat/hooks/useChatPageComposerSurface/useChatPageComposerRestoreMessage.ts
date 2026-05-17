@@ -22,7 +22,7 @@ async function restoreComposerAttachmentFile(
 
   try {
     const result = Result.unwrap(
-      await rendererIpc.readLocalAttachmentFile({
+      await rendererIpc.chat.readLocalAttachmentFile({
         sessionId,
         path,
         name: attachment.name,

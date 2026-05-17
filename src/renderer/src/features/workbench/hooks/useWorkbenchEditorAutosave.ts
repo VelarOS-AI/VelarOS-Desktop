@@ -61,7 +61,7 @@ export function useWorkbenchEditorAutosave({
       exitFlushedTabKeysRef.current.add(flushKey)
 
       try {
-        rendererIpc.saveWorkbenchFileSync({
+        rendererIpc.workbench.saveWorkbenchFileSync({
           projectRoot: project.rootPath,
           path: tab.path,
           content: tab.content,

@@ -101,7 +101,7 @@ export function useSelfIterationLedgerRuntimeSync({
 
     void Promise.all(
       nextEvents.map((event) =>
-        rendererIpc.appendSelfIterationEvent({
+        rendererIpc.selfIteration.appendSelfIterationEvent({
           runId: activeRun.id,
           kind: 'trace',
           title: event.kind,

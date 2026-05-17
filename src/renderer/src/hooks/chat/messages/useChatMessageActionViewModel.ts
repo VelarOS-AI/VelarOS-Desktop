@@ -68,13 +68,13 @@ export function useChatMessageActionViewModel({
   )
   const openMessagePath = useCallback(
     async (path: string): Promise<void> => {
-      Result.unwrap(await rendererIpc.openPath(sessionId, resolveMessagePath(path)))
+      Result.unwrap(await rendererIpc.workspace.openPath(sessionId, resolveMessagePath(path)))
     },
     [resolveMessagePath, sessionId]
   )
   const revealMessagePath = useCallback(
     async (path: string): Promise<void> => {
-      Result.unwrap(await rendererIpc.revealPath(sessionId, resolveMessagePath(path)))
+      Result.unwrap(await rendererIpc.workspace.revealPath(sessionId, resolveMessagePath(path)))
     },
     [resolveMessagePath, sessionId]
   )

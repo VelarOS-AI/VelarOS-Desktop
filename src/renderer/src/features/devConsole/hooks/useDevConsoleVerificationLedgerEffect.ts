@@ -35,8 +35,7 @@ export function useDevConsoleVerificationLedgerEffect(
     }
 
     recordedVerificationTraceIdsRef.current.add(latestVerification.traceId)
-    void rendererIpc
-      .appendSelfIterationEvent({
+    void rendererIpc.selfIteration.appendSelfIterationEvent({
         runId: activeSelfRun.id,
         kind: latestVerificationFailed ? 'error' : 'verification',
         title: latestVerificationFailed ? 'Verification failed' : 'Verification passed',

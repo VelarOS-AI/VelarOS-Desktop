@@ -147,8 +147,7 @@ export function createDevConsoleRunClosedLoopPass(
         objective,
         supervisorLoop: options.supervisorLoop ?? null,
       })
-      await rendererIpc
-        .appendSelfIterationEvent({
+      await rendererIpc.selfIteration.appendSelfIterationEvent({
           runId: run.id,
           kind: 'note',
           title: options.supervisorLoop ? '监督闭环轮次开始准备' : '闭环准备开始',
@@ -179,8 +178,7 @@ export function createDevConsoleRunClosedLoopPass(
       const targetShouldRestart = targetBelongsToDifferentRun || targetWatchdogNeedsRestart
 
       if (!targetIsActive) {
-        await rendererIpc
-          .appendSelfIterationEvent({
+        await rendererIpc.selfIteration.appendSelfIterationEvent({
             runId: run.id,
             kind: 'note',
             title: '分身启动已延后',
@@ -191,8 +189,7 @@ export function createDevConsoleRunClosedLoopPass(
             },
           })
           .catch(() => null)
-        await rendererIpc
-          .updateSelfIterationRun({
+        await rendererIpc.selfIteration.updateSelfIterationRun({
             runId: run.id,
             status: 'running',
             phase: 'plan',
@@ -251,8 +248,7 @@ export function createDevConsoleRunClosedLoopPass(
           input.mergeDevConsole({ closedLoopPreparationKey: null })
           return false
         }
-        await rendererIpc
-          .appendSelfIterationEvent({
+        await rendererIpc.selfIteration.appendSelfIterationEvent({
             runId: run.id,
             kind: 'note',
             title: options.supervisorLoop ? '监督闭环轮次已请求' : '闭环任务已请求',
@@ -275,8 +271,7 @@ export function createDevConsoleRunClosedLoopPass(
 
       let preparedTarget = input.selfTarget.target
       if (targetIsActive && targetShouldRestart) {
-        await rendererIpc
-          .appendSelfIterationEvent({
+        await rendererIpc.selfIteration.appendSelfIterationEvent({
             runId: run.id,
             kind: 'note',
             title: '分身看门狗触发重启',
@@ -331,8 +326,7 @@ export function createDevConsoleRunClosedLoopPass(
       })
       const targetChatResult: SelfIterationTargetChatResult | null = null
 
-      await rendererIpc
-        .appendSelfIterationEvent({
+      await rendererIpc.selfIteration.appendSelfIterationEvent({
           runId: run.id,
           kind: runtimeSnapshot?.error ? 'error' : 'note',
           title: runtimeSnapshot?.error ? '分身证据采集失败' : '分身证据已采集',
@@ -341,8 +335,7 @@ export function createDevConsoleRunClosedLoopPass(
         })
         .catch(() => null)
 
-      await rendererIpc
-        .updateSelfIterationRun({
+      await rendererIpc.selfIteration.updateSelfIterationRun({
           runId: run.id,
           status: 'running',
           phase: 'plan',
@@ -406,8 +399,7 @@ export function createDevConsoleRunClosedLoopPass(
         input.mergeDevConsole({ closedLoopPreparationKey: null })
         return false
       }
-      await rendererIpc
-        .appendSelfIterationEvent({
+      await rendererIpc.selfIteration.appendSelfIterationEvent({
           runId: run.id,
           kind: 'note',
           title: options.supervisorLoop ? '监督闭环轮次已请求' : '闭环任务已请求',

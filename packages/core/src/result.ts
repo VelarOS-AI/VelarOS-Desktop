@@ -10,7 +10,7 @@
  *   return Result.fail(new AppError('NETWORK', '超时'))
  *
  *   / 渲染层
- *   const result = await window.api.xxx()
+ *   const result = await rendererIpc.someDomain.xxx()
  *   Result.match(result, { ok: (data) => ..., fail: (err) => ... })
  */
 

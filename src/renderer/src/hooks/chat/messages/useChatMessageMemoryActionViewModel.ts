@@ -49,12 +49,7 @@ export function useChatMessageMemoryActionViewModel({
     setSavedMemory(null)
   }, [assistantMessageId, questionMessageId, sessionId])
 
-  useEffect(() => {
-    if (!rendererIpc.onMemoryBackgroundJobFinished) {
-      return
-    }
-
-    return rendererIpc.onMemoryBackgroundJobFinished((event) => {
+  useEffect(() => rendererIpc.chat.onMemoryBackgroundJobFinished((event) => {
       if (event.jobId !== pendingJobIdRef.current) {
         return
       }
@@ -78,18 +73,19 @@ export function useChatMessageMemoryActionViewModel({
 
       setStatus('idle')
       setSavedMemory(null)
-      const appError = AppError.from(event.error ?? {
-        code: 'UNKNOWN',
-        message: tLatest.current('chat.qaMemorySaveErrorFallback'),
-      })
+      const appError = AppError.from(
+        event.error ?? {
+          code: 'UNKNOWN',
+          message: tLatest.current('chat.qaMemorySaveErrorFallback'),
+        }
+      )
       messageLatest.current.open({
         title: tLatest.current('chat.qaMemorySaveErrorTitle'),
         description: appError.message.trim() || tLatest.current('chat.qaMemorySaveErrorFallback'),
         tone: appError.code === 'VALIDATION' || appError.code === 'NOT_FOUND' ? 'warning' : 'error',
         showClose: true,
       })
-    })
-  }, [messageLatest, tLatest])
+    }), [messageLatest, tLatest])
 
   const toggleMemory = useLockFn(async (): Promise<void> => {
     if (!isVisible) {
@@ -104,7 +100,7 @@ export function useChatMessageMemoryActionViewModel({
       setStatus('deleting')
 
       try {
-        Result.unwrap(await rendererIpc.deleteMemory(savedMemory.id))
+        Result.unwrap(await rendererIpc.settings.deleteMemory(savedMemory.id))
 
         if (!isCurrentAction()) {
           return
@@ -158,7 +154,7 @@ export function useChatMessageMemoryActionViewModel({
 
     try {
       const result = Result.unwrap(
-        await rendererIpc.createMemoryFromChatQaBackground({
+        await rendererIpc.chat.createMemoryFromChatQaBackground({
           sessionId,
           userMessageId: questionMessageId,
           assistantMessageId,

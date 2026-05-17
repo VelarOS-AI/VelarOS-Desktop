@@ -69,9 +69,9 @@ export const ArtifactToolRender = memo(function ArtifactToolRender({
 
     try {
       if (kind === 'open') {
-        Result.unwrap(await rendererIpc.openPath(sessionId, path))
+        Result.unwrap(await rendererIpc.workspace.openPath(sessionId, path))
       } else {
-        Result.unwrap(await rendererIpc.revealPath(sessionId, path))
+        Result.unwrap(await rendererIpc.workspace.revealPath(sessionId, path))
       }
     } catch (errorValue) {
       noticeLatest.current.error({

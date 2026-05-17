@@ -178,7 +178,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   const compactSessionContext = useMemoizedFn(
     async (sessionId: string, trigger: ChatContextCompactionTrigger = 'manual'): Promise<void> => {
-      if (compactingSessionIdsRef.current.has(sessionId) || !rendererIpc.compactChatContext) {
+      if (compactingSessionIdsRef.current.has(sessionId)) {
         return
       }
 
@@ -208,7 +208,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
         }
 
         const lastMessage = session.messages.at(-1) ?? null
-        const result = await rendererIpc.compactChatContext({
+        const result = await rendererIpc.chat.compactChatContext({
           sessionId,
           messages: serializeMessages(session.messages),
           sourceMessageCount: session.messages.length,

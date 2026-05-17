@@ -15,9 +15,9 @@
 
 ## Renderer 启动与恢复路径
 
-1. **`loadInitialState()`**（`chatSessionPersistence.ts`）同步返回 **空壳** `ChatState`（含一个初始 session），用于首帧渲染。  
-2. **`loadAllSessionsFromDisk()`** 通过 `window.api.loadAllSessionStates` 扫描磁盘上的 `chat-state-v1.json`，解析后 `restoreSessionFromDisk()` 归一化（例如清空流式中的临时 runtime、关闭 `isStreaming`）。  
-3. Hydration hook（`useChatDiskHydrate.ts`）在用户代码路径中合并磁盘结果与当前默认策略。  
+1. **`loadInitialState()`**（`chatSessionPersistence.ts`）同步返回 **空壳** `ChatState`（含一个初始 session），用于首帧渲染。
+2. **`loadAllSessionsFromDisk()`** 通过 `rendererIpc.chat.loadAllSessionStates` 扫描磁盘上的 `chat-state-v1.json`，解析后 `restoreSessionFromDisk()` 归一化（例如清空流式中的临时 runtime、关闭 `isStreaming`）。
+3. Hydration hook（`useChatDiskHydrate.ts`）在用户代码路径中合并磁盘结果与当前默认策略。
 
 从磁盘恢复的会话若带 `serializedStoredInWorkspace` / `resultStoredInWorkspace` 等标记，仍按原规则从 `.velaros-chat-payloads.json` 回填（见下文「Workspace payload」）。
 
@@ -33,19 +33,19 @@
 
 ### 写入链路（摘要）
 
-1. 工具流结束：`chatStreamToolState.ts` 等更新内存态 `result` / `serializedResult` / trace。  
-2. `useChatPersistence.ts`：在 **流式结束**、**unmount**、**beforeunload** 时调用 `saveSessionToDisk` / `saveSessionToDiskSync`，并调用 `persistChatSessionWorkspacePayloads*` 写入 payload 快照。  
+1. 工具流结束：`chatStreamToolState.ts` 等更新内存态 `result` / `serializedResult` / trace。
+2. `useChatPersistence.ts`：在 **流式结束**、**unmount**、**beforeunload** 时调用 `saveSessionToDisk` / `saveSessionToDiskSync`，并调用 `persistChatSessionWorkspacePayloads*` 写入 payload 快照。
 3. `stripSessionForStorage()` 等逻辑在会话对象中打标并剥离大字段，避免完整状态 JSON 膨胀；主进程只负责按 session 落盘权威文件。
 
 ### Hydration（摘要）
 
-- `sessionNeedsWorkspacePayloadHydration()` 判断是否需要从 workspace 文件补齐用户 `serialized` 或工具 `serializedResult` / trace 展示字段。  
-- `window.api.loadChatSessionWorkspacePayloads` → `applyWorkspacePayloadSnapshotToSession()` 完成回填。  
+- `sessionNeedsWorkspacePayloadHydration()` 判断是否需要从 workspace 文件补齐用户 `serialized` 或工具 `serializedResult` / trace 展示字段。
+- `rendererIpc.chat.loadChatSessionWorkspacePayloads` → `applyWorkspacePayloadSnapshotToSession()` 完成回填。
 - 发送给模型前仍通过 `ensureSessionWorkspacePayloadsHydrated` 等保证历史轮次可序列化（见 `useChatExecutionActions` 与 `serializeMessages`）。
 
 ## 发送给模型的链路（不变更语义处从略）
 
-- Renderer：`serializeMessages()` 优先复用 `message.serialized`；工具消息只带已完成块的 `serializedResult`。  
+- Renderer：`serializeMessages()` 优先复用 `message.serialized`；工具消息只带已完成块的 `serializedResult`。
 - Main：`ChatMessageHelper` 等将 tool-call / tool-result整成 provider 历史；缺 `serializedResult` 时按实现报错而不回退原始大结果。
 
 ## 对模型与工作区的隔离
@@ -54,6 +54,6 @@
 
 ## 设计原则（三句话）
 
-1. **每会话完整状态以主进程落盘的 `chat-state-v1.json` 为准。**  
-2. **大字段走 workspace payload 文件**，减轻内存与序列化体积。  
+1. **每会话完整状态以主进程落盘的 `chat-state-v1.json` 为准。**
+2. **大字段走 workspace payload 文件**，减轻内存与序列化体积。
 3. **原始巨型 tool `result` 不做常规持久化**，保留 `serializedResult` / `displayResult` 等待办契约。

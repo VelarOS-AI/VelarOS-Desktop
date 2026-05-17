@@ -81,7 +81,7 @@ export function useBatchEditPreviews({
       const results = await Promise.all(
         changeIds.map(async (changeId) => {
           try {
-            return Result.unwrap(await rendererIpc.getFileChangePreview(sessionId, changeId))
+            return Result.unwrap(await rendererIpc.workspace.getFileChangePreview(sessionId, changeId))
           } catch (error) {
             log.debug('读取批量编辑文件变更预览失败', {
               sessionId,
@@ -149,7 +149,7 @@ export function useBatchEditPreviews({
       }
 
       try {
-        Result.unwrap(await rendererIpc.openPath(sessionId, entry.path))
+        Result.unwrap(await rendererIpc.workspace.openPath(sessionId, entry.path))
       } catch (error) {
         messageLatest.current.open({
           title: tLatest.current('chat.fileChangeOpenErrorTitle'),
@@ -174,9 +174,9 @@ export function useBatchEditPreviews({
 
         for (const changeId of changeIds) {
           if (entry.rolledBack) {
-            Result.unwrap(await rendererIpc.restoreFileChange(sessionId, changeId))
+            Result.unwrap(await rendererIpc.workspace.restoreFileChange(sessionId, changeId))
           } else {
-            Result.unwrap(await rendererIpc.rollbackFileChange(sessionId, changeId))
+            Result.unwrap(await rendererIpc.workspace.rollbackFileChange(sessionId, changeId))
           }
         }
       } catch (error) {

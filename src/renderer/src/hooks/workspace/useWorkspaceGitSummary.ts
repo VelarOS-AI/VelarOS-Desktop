@@ -44,7 +44,7 @@ export function useWorkspaceGitSummary(
 
     try {
       await ensureSessionWorkspaceHydrated(sessionId)
-      const nextSummary = Result.unwrap(await rendererIpc.getWorkspaceGitSummary(sessionId))
+      const nextSummary = Result.unwrap(await rendererIpc.workspace.getWorkspaceGitSummary(sessionId))
       if (!isActive(generation)) {
         return
       }

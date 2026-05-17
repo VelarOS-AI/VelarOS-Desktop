@@ -28,7 +28,7 @@ export function useWorkbenchAgentWorkspaceSignalsReporting({
       return
     }
 
-    void rendererIpc.reportWorkbenchAgentWorkspaceSignals({
+    void rendererIpc.workbench.reportWorkbenchAgentWorkspaceSignals({
       projectRoot,
       chatSessionId,
       focusedRelativePath,

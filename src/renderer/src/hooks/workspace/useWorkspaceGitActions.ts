@@ -28,13 +28,13 @@ export interface WorkspaceGitActions {
 export function useWorkspaceGitActions(sessionId: string): WorkspaceGitActions {
   const commitChanges = useCallback(
     async (locale: AppLocale): Promise<SystemWorkspaceGitCommitResult> =>
-      Result.unwrap(await rendererIpc.commitWorkspaceGitChanges(sessionId, locale)),
+      Result.unwrap(await rendererIpc.workspace.commitWorkspaceGitChanges(sessionId, locale)),
     [sessionId]
   )
 
   const createBranch = useCallback(
     async (branchName: string): Promise<SystemWorkspaceGitCreateBranchResult> =>
-      Result.unwrap(await rendererIpc.createWorkspaceGitBranch(sessionId, branchName)),
+      Result.unwrap(await rendererIpc.workspace.createWorkspaceGitBranch(sessionId, branchName)),
     [sessionId]
   )
 
@@ -42,7 +42,7 @@ export function useWorkspaceGitActions(sessionId: string): WorkspaceGitActions {
     async (
       action: SystemWorkspaceGitActionRequest['action']
     ): Promise<SystemWorkspaceGitActionResult> =>
-      Result.unwrap(await rendererIpc.performWorkspaceGitAction(sessionId, action)),
+      Result.unwrap(await rendererIpc.workspace.performWorkspaceGitAction(sessionId, action)),
     [sessionId]
   )
 
@@ -53,14 +53,14 @@ export function useWorkspaceGitActions(sessionId: string): WorkspaceGitActions {
       options: { create?: boolean } = {}
     ): Promise<SystemWorkspaceGitSwitchBranchResult> =>
       Result.unwrap(
-        await rendererIpc.switchWorkspaceGitBranch(sessionId, targetBranch, locale, options)
+        await rendererIpc.workspace.switchWorkspaceGitBranch(sessionId, targetBranch, locale, options)
       ),
     [sessionId]
   )
 
   const setActiveRoot = useCallback(
     async (rootPath: string): Promise<void> => {
-      await rendererIpc.setActiveWorkspaceRoot(sessionId, rootPath)
+      await rendererIpc.workspace.setActiveWorkspaceRoot(sessionId, rootPath)
     },
     [sessionId]
   )

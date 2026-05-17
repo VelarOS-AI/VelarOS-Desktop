@@ -1,8 +1,8 @@
-import type { PreloadApi } from '@velaros/ipc'
+import type { ElectronAPI } from '@electron-toolkit/preload'
 
 declare global {
   interface Window {
-    api: PreloadApi
+    electron: ElectronAPI
   }
 }
 

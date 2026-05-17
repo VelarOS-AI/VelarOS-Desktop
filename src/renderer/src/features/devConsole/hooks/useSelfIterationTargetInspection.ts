@@ -62,7 +62,7 @@ export function useSelfIterationTargetInspection(
 
       try {
         const nextSnapshot = Result.unwrap(
-          await rendererIpc.inspectSelfIterationTarget({
+          await rendererIpc.selfIteration.inspectSelfIterationTarget({
             workspaceRoot,
             includeConsole: true,
             includeDom: true,

@@ -337,7 +337,7 @@ function checkComponentLibraryPreviewRuntime(report) {
   if (
     !rendererComponentLibraryPreviewGateSource.includes('isComponentLibraryPreviewRuntime') ||
     !rendererComponentLibraryPreviewGateSource.includes('import.meta.env.DEV') ||
-    !rendererComponentLibraryPreviewGateSource.includes('window.api') ||
+    !rendererComponentLibraryPreviewGateSource.includes('rendererIpcAvailable') ||
     !rendererComponentLibraryPreviewGateSource.includes("hash.startsWith('#/component-library')") ||
     !rendererComponentLibraryPreviewGateSource.includes("pathname === '/component-library'") ||
     !rendererComponentLibraryPreviewGateSource.includes(

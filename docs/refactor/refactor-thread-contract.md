@@ -70,17 +70,17 @@
 
 ## 改动类型
 
-| 类型 | 可以单线程推进 | 需要双线程同步 |
-| --- | --- | --- |
-| 纯视觉 / CSS Module | 是 | 否 |
-| 组件抽取但 props 不变 | 是 | 否 |
-| renderer view model 包装 | 是 | 否 |
-| preload API 新增、删除、改名 | 否 | 是 |
-| shared DTO 字段新增、删除、语义变更 | 否 | 是 |
-| stream event 生命周期语义变更 | 否 | 是 |
-| IPC adapter 内部瘦身但合同不变 | 是 | 通知前端 |
-| 后端 service/domain 拆分且合同不变 | 是 | 否 |
-| workbench 文件/终端/搜索协议变更 | 否 | 是 |
+| 类型                                   | 可以单线程推进 | 需要双线程同步 |
+| -------------------------------------- | -------------- | -------------- |
+| 纯视觉 / CSS Module                    | 是             | 否             |
+| 组件抽取但 props 不变                  | 是             | 否             |
+| renderer view model 包装               | 是             | 否             |
+| renderer IPC contract 新增、删除、改名 | 否             | 是             |
+| shared DTO 字段新增、删除、语义变更    | 否             | 是             |
+| stream event 生命周期语义变更          | 否             | 是             |
+| IPC adapter 内部瘦身但合同不变         | 是             | 通知前端       |
+| 后端 service/domain 拆分且合同不变     | 是             | 否             |
+| workbench 文件/终端/搜索协议变更       | 否             | 是             |
 
 ## 不干扰规则
 

@@ -92,8 +92,7 @@ export function useSelfIterationAutoRepair({
       repairDispatchedAt: null,
     }
     setPlan(nextPlan)
-    await rendererIpc
-      .appendSelfIterationEvent({
+    await rendererIpc.selfIteration.appendSelfIterationEvent({
         runId: run.id,
         kind: 'note',
         title: 'Auto repair armed',
@@ -118,8 +117,7 @@ export function useSelfIterationAutoRepair({
           }`
         : buildSelfIterationRepairObjective(evidence)
 
-      await rendererIpc
-        .appendSelfIterationEvent({
+      await rendererIpc.selfIteration.appendSelfIterationEvent({
           runId: run.id,
           kind: 'verification',
           title: isAutomatic
@@ -172,8 +170,7 @@ export function useSelfIterationAutoRepair({
         )
       }
 
-      await rendererIpc
-        .updateSelfIterationRun({
+      await rendererIpc.selfIteration.updateSelfIterationRun({
           runId: run.id,
           status: 'running',
           phase: 'repair',
@@ -233,8 +230,7 @@ export function useSelfIterationAutoRepair({
         setPlan((current) =>
           current?.runId === currentPlan.runId ? { ...current, status: 'failed' } : current
         )
-        await rendererIpc
-          .appendSelfIterationEvent({
+        await rendererIpc.selfIteration.appendSelfIterationEvent({
             runId: activeRun.id,
             kind: 'error',
             title: 'Auto repair dispatch failed',

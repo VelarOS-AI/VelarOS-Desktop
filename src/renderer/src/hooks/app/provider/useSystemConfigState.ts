@@ -13,14 +13,14 @@ interface UseSystemConfigStateReturn {
   persistConfig: (updater: SystemConfigUpdater) => Promise<Result<void>>
 }
 
-type SystemConfigApi = Pick<typeof rendererIpc, 'getSystemConfig' | 'setSystemConfig'>
+type SystemConfigApi = Pick<typeof rendererIpc.settings, 'getSystemConfig' | 'setSystemConfig'>
 
 function getSystemConfigApi(): SystemConfigApi | null {
   if (!rendererIpcAvailable) {
     return null
   }
 
-  return rendererIpc
+  return rendererIpc.settings
 }
 
 export function useSystemConfigState(): UseSystemConfigStateReturn {
@@ -74,39 +74,37 @@ export function useSystemConfigState(): UseSystemConfigStateReturn {
     return () => {
       abandonHydrate()
     }
-  }, [
-    abandonHydrate,
-    completeHydrateIfActive,
-    isHydrateGenerationActive,
-    startHydrate,
-  ])
+  }, [abandonHydrate, completeHydrateIfActive, isHydrateGenerationActive, startHydrate])
 
-  const persistConfig = useCallback(async (updater: SystemConfigUpdater): Promise<Result<void>> => {
-    const previousConfig = runtimeConfigRef.current
-    const nextConfig = updater(previousConfig)
+  const persistConfig = useCallback(
+    async (updater: SystemConfigUpdater): Promise<Result<void>> => {
+      const previousConfig = runtimeConfigRef.current
+      const nextConfig = updater(previousConfig)
 
-    runtimeConfigRef.current = nextConfig
-    setRuntimeConfig(nextConfig)
+      runtimeConfigRef.current = nextConfig
+      setRuntimeConfig(nextConfig)
 
-    const generation = startPersist()
-    const systemConfigApi = systemConfigApiRef.current ?? getSystemConfigApi()
+      const generation = startPersist()
+      const systemConfigApi = systemConfigApiRef.current ?? getSystemConfigApi()
 
-    if (!systemConfigApi) {
+      if (!systemConfigApi) {
+        completePersistIfActive(generation)
+        return ResultFactory.ok(undefined)
+      }
+
+      const result = await systemConfigApi.setSystemConfig(nextConfig)
+
+      if (!result.ok && isPersistGenerationActive(generation)) {
+        runtimeConfigRef.current = previousConfig
+        setRuntimeConfig(previousConfig)
+      }
+
       completePersistIfActive(generation)
-      return ResultFactory.ok(undefined)
-    }
 
-    const result = await systemConfigApi.setSystemConfig(nextConfig)
-
-    if (!result.ok && isPersistGenerationActive(generation)) {
-      runtimeConfigRef.current = previousConfig
-      setRuntimeConfig(previousConfig)
-    }
-
-    completePersistIfActive(generation)
-
-    return result
-  }, [completePersistIfActive, isPersistGenerationActive, startPersist])
+      return result
+    },
+    [completePersistIfActive, isPersistGenerationActive, startPersist]
+  )
 
   return {
     runtimeConfig,
