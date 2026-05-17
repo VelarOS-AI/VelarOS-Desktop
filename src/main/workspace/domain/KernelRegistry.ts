@@ -22,6 +22,7 @@ import type { VelarosWorkspaceBridge } from '@velaros/workspace/velaros'
 import { installApprovalProvider } from '@velaros/workspace-tools'
 
 import type { Logger } from '@shared/logger'
+import { AppError } from '@shared/error'
 
 import type { CommandRunner } from '../storage/commands/Runner'
 import type { WorkspacePaths } from '../storage/Paths'
@@ -81,9 +82,12 @@ class WorkspaceKernelRegistry {
   get(rootPath: string): WorkspaceKernel {
     const bridge = this.bridges.get(rootPath)
     if (!bridge) {
-      throw new Error(
+      throw new AppError(
+        'NOT_FOUND',
         `WorkspaceKernelRegistry: kernel for "${rootPath}" not yet initialised. ` +
           `Call getOrCreate first.`,
+        undefined,
+        { rootPath }
       )
     }
     return bridge.workspace

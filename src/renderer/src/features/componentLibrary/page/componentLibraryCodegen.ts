@@ -5,7 +5,7 @@ function pascalToken(raw: string): string {
     .replace(/[^a-zA-Z0-9]+/g, ' ')
     .trim()
     .split(' ')
-    .filter(Boolean)
+    .filter((value) => !!value)
     .map((part) => `${part[0]?.toUpperCase() ?? ''}${part.slice(1)}`)
     .join('')
 }
@@ -14,7 +14,7 @@ export function getComponentDisplayName(entry: ComponentLibraryEntry): string {
   const slashNames = entry.name
     .split('/')
     .map((segment) => segment.trim())
-    .filter(Boolean)
+    .filter((value) => !!value)
 
   if (slashNames.length > 1) {
     return slashNames.map(pascalToken).join('')
@@ -27,7 +27,7 @@ export function getExampleImportNameList(entry: ComponentLibraryEntry): string[]
   const slashNames = entry.name
     .split('/')
     .map((segment) => segment.trim())
-    .filter(Boolean)
+    .filter((value) => !!value)
 
   if (slashNames.length > 1) {
     return slashNames
@@ -36,11 +36,11 @@ export function getExampleImportNameList(entry: ComponentLibraryEntry): string[]
           .replace(/[^a-zA-Z0-9]+/g, ' ')
           .trim()
           .split(' ')
-          .filter(Boolean)
+          .filter((value) => !!value)
           .map((part) => `${part[0]?.toUpperCase() ?? ''}${part.slice(1)}`)
           .join('')
       )
-      .filter(Boolean)
+      .filter((value) => !!value)
   }
 
   return [getComponentDisplayName(entry) || 'Component']

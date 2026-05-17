@@ -5,6 +5,7 @@ import type { useDevConsoleLocalState } from '@/features/devConsole/hooks/useDev
 import type { useSelfIterationLedger } from '@/features/devConsole/hooks/useSelfIterationLedger'
 import type { useSelfIterationTargetInspection } from '@/features/devConsole/hooks/useSelfIterationTargetInspection'
 import { collectDomOutline, formatDomOutline } from '@/features/devConsole/models/devConsoleInspection'
+import { rendererIpc } from '@/ipc'
 
 type MergeDevConsole = ReturnType<typeof useDevConsoleLocalState>[1]
 
@@ -55,7 +56,7 @@ export function useDevConsolePageTargetInspectionActions(
   const handleCaptureWindow = useMemoizedFn(async (): Promise<void> => {
     try {
       mergeDevConsole({
-        screenshot: Result.unwrap(await window.api.captureWindow()),
+        screenshot: Result.unwrap(await rendererIpc.captureWindow()),
         inspectorError: null,
       })
     } catch (error) {

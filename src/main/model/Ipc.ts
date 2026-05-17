@@ -1,7 +1,7 @@
 /**
  * ModelIpc — Model 相关 IPC 注册适配器
  */
-import { IpcChannel } from '@shared/constants/ipc'
+import { IpcChannel } from '@velaros/ipc'
 import type {
   ChatProviderId,
   ListProviderModelsRequest,

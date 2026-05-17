@@ -5,6 +5,7 @@ import {
   saveSelfIterationHostRestartRequest,
   type SelfIterationHostRestartRequest,
 } from '@/features/devConsole/selfIteration/selfIterationHostRestart'
+import { rendererIpc } from '@/ipc'
 
 export function buildSelfIterationHostRestartRelaunchReason(
   request: SelfIterationHostRestartRequest
@@ -25,7 +26,7 @@ export async function executeApproveHostRestartRequest(
 
   const request = hostRestartRequest
   mergeDevConsole({ isRestartingSelf: true })
-  await window.api
+  await rendererIpc
     .appendSelfIterationEvent({
       runId: request.runId,
       kind: 'resume',
@@ -41,7 +42,7 @@ export async function executeApproveHostRestartRequest(
   mergeDevConsole({ hostRestartRequest: null })
 
   Result.unwrap(
-    await window.api.relaunchApp({
+    await rendererIpc.relaunchApp({
       reason: buildSelfIterationHostRestartRelaunchReason(request),
     })
   )

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import type {
@@ -91,7 +92,7 @@ export function useSelfIterationAutoRepair({
       repairDispatchedAt: null,
     }
     setPlan(nextPlan)
-    await window.api
+    await rendererIpc
       .appendSelfIterationEvent({
         runId: run.id,
         kind: 'note',
@@ -117,7 +118,7 @@ export function useSelfIterationAutoRepair({
           }`
         : buildSelfIterationRepairObjective(evidence)
 
-      await window.api
+      await rendererIpc
         .appendSelfIterationEvent({
           runId: run.id,
           kind: 'verification',
@@ -171,7 +172,7 @@ export function useSelfIterationAutoRepair({
         )
       }
 
-      await window.api
+      await rendererIpc
         .updateSelfIterationRun({
           runId: run.id,
           status: 'running',
@@ -184,7 +185,7 @@ export function useSelfIterationAutoRepair({
             '',
             formatVerificationEvidenceForPrompt(evidence),
           ]
-            .filter(Boolean)
+            .filter((value) => !!value)
             .join('\n'),
         })
         .catch(() => null)
@@ -232,7 +233,7 @@ export function useSelfIterationAutoRepair({
         setPlan((current) =>
           current?.runId === currentPlan.runId ? { ...current, status: 'failed' } : current
         )
-        await window.api
+        await rendererIpc
           .appendSelfIterationEvent({
             runId: activeRun.id,
             kind: 'error',

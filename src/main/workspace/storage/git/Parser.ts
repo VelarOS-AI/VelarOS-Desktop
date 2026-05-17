@@ -312,7 +312,7 @@ class GitParser {
   /** 从 branch meta 中提取 ahead/behind 数字。 */
   private extractCounter(meta: string, kind: 'ahead' | 'behind'): number {
     const match = meta.match(new RegExp(`${kind}\\s+(\\d+)`))
-    return match ? +match[1] : 0
+    return match ? Number(match[1]) : 0
   }
 
   /** diff 截断范围限制在 500 到 200k 字符之间。 */

@@ -483,7 +483,7 @@ function buildContextViewDiff(
     previousViewId: previousView.id,
     estimatedTokensDelta:
       contextView.estimatedAfter.estimatedTokens - previousView.estimatedAfter.estimatedTokens,
-    percentDelta: Number(
+    percentDelta: +(
       (contextView.estimatedAfter.percent - previousView.estimatedAfter.percent).toFixed(2)
     ),
     sourceMessageCountDelta: contextView.sourceMessageCount - previousView.sourceMessageCount,

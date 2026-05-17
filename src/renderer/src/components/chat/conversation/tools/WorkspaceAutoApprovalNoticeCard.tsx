@@ -21,7 +21,7 @@ export function WorkspaceAutoApprovalNoticeCard({
     displayPath,
     notice.reason,
   ]
-    .filter(Boolean)
+    .filter((value) => !!value)
     .join(' · ')
 
   return (

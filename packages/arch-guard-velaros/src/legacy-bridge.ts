@@ -239,8 +239,8 @@ const LEGACY_VELAROS_CHECK_SPECS: readonly LegacyCheckSpec[] = [
     verifies: [
       'ipcMain.handle/on 是否只通过 typed IPC 基座或允许的 bootstrap 位置注册。',
       'src/main/<module>/Ipc.ts 是否是模块 IPC 注册入口，helper 逻辑是否留在 IpcHelpers.ts。',
-      'IpcChannel、ipc-contracts、main producer 和 preload API 是否互相覆盖。',
-      'main IPC Base/Registrar 是否从 @shared/ipc-contracts 派生 handler args/responses。',
+      'IpcChannel、@velaros/ipc contracts、main producer 和 preload API 是否互相覆盖。',
+      'main IPC Base/Registrar 是否从 @velaros/ipc 派生 handler args/responses。',
       'preload API 是否用 PreloadApi 与 typed invoke/send/on helper 绑定 contract。',
     ],
     tags: ['velaros', 'ipc'],

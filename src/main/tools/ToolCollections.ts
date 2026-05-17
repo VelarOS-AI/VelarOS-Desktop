@@ -10,6 +10,7 @@ import {
 } from '@velaros/workspace-tools'
 
 import type { ToolCategoryId } from '@shared/types'
+import { AppError } from '@shared/error'
 
 import { builtinTools } from './collections/builtin/Collection'
 import { richOutputTools, webTools } from './collections/richOutput/Collection'
@@ -108,7 +109,9 @@ const AllToolCollections = Object.entries(ToolCollectionsByCategory).map(([categ
 function getToolCategoryId(toolName: string): ToolCategoryId {
   const categoryId = ToolCategoryByName.get(toolName)
   if (!categoryId) {
-    throw new Error(`Missing tool category mapping for "${toolName}"`)
+    throw new AppError('VALIDATION', `Missing tool category mapping for "${toolName}"`, undefined, {
+      toolName,
+    })
   }
 
   return categoryId

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -131,7 +132,7 @@ export function useWorkbenchMutationController({
     try {
       setIsMutatingTree(true)
       const result = Result.unwrap(
-        await window.api.createWorkbenchEntry({
+        await rendererIpc.createWorkbenchEntry({
           projectRoot: owningProject.rootPath,
           parentPath: getTreeActionBasePathForEntry(parentEntry),
           name: normalizedName,
@@ -198,7 +199,7 @@ export function useWorkbenchMutationController({
     try {
       setIsMutatingTree(true)
       const result = Result.unwrap(
-        await window.api.renameWorkbenchEntry({
+        await rendererIpc.renameWorkbenchEntry({
           projectRoot: owningProject.rootPath,
           path: entry.path,
           newName: normalizedName,
@@ -278,7 +279,7 @@ export function useWorkbenchMutationController({
       }> = []
       for (const entry of movableEntries) {
         const result = Result.unwrap(
-          await window.api.moveWorkbenchEntry({
+          await rendererIpc.moveWorkbenchEntry({
             projectRoot: owningProject.rootPath,
             path: entry.path,
             parentPath: parentEntry?.path ?? ROOT_PATH,
@@ -361,7 +362,7 @@ export function useWorkbenchMutationController({
       const deletedResults: WorkbenchDeleteEntryResult[] = []
       for (const entry of deletableEntries) {
         const result = Result.unwrap(
-          await window.api.deleteWorkbenchEntry({
+          await rendererIpc.deleteWorkbenchEntry({
             projectRoot: owningProject.rootPath,
             path: entry.path,
           })
@@ -435,14 +436,14 @@ export function useWorkbenchMutationController({
       const result =
         actionSnapshot.kind === 'rename'
           ? Result.unwrap(
-              await window.api.renameWorkbenchEntry({
+              await rendererIpc.renameWorkbenchEntry({
                 projectRoot: owningProject.rootPath,
                 path: actionSnapshot.entryPath ?? '',
                 newName: name,
               })
             )
           : Result.unwrap(
-              await window.api.createWorkbenchEntry({
+              await rendererIpc.createWorkbenchEntry({
                 projectRoot: owningProject.rootPath,
                 parentPath: actionSnapshot.basePath,
                 name,
@@ -515,7 +516,7 @@ export function useWorkbenchMutationController({
     try {
       setIsMutatingTree(true)
       const result = Result.unwrap(
-        await window.api.deleteWorkbenchEntry({
+        await rendererIpc.deleteWorkbenchEntry({
           projectRoot: owningProject.rootPath,
           path: entry.path,
         })

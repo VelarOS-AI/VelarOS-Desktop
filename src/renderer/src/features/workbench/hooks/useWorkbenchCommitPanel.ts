@@ -1,4 +1,5 @@
 import { type KeyboardEvent,useEffect, useMemo, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -224,7 +225,7 @@ export function useWorkbenchCommitPanel({
       setPendingFileAction(items.length === 1 ? `discard:${items[0].path}` : 'discard:selected')
       for (const item of items) {
         await Result.unwrap(
-          await window.api.performWorkspaceGitFileAction(sessionId, item.path, 'discard')
+          await rendererIpc.performWorkspaceGitFileAction(sessionId, item.path, 'discard')
         )
       }
 
@@ -283,7 +284,7 @@ export function useWorkbenchCommitPanel({
     try {
       setCommitAction('commit')
       const result = Result.unwrap(
-        await window.api.commitWorkspaceGitChanges(
+        await rendererIpc.commitWorkspaceGitChanges(
           sessionId,
           locale,
           commitMessage.trim() || undefined,
@@ -330,7 +331,7 @@ export function useWorkbenchCommitPanel({
     try {
       setCommitAction('push')
       const uploadResult = Result.unwrap(
-        await window.api.performWorkspaceGitAction(sessionId, 'upload')
+        await rendererIpc.performWorkspaceGitAction(sessionId, 'upload')
       )
       await onRefreshLatest.current()
       messageLatest.current.success({
@@ -362,7 +363,7 @@ export function useWorkbenchCommitPanel({
     try {
       setIsGeneratingCommitMessage(true)
       const result = Result.unwrap(
-        await window.api.generateWorkspaceGitCommitMessage(
+        await rendererIpc.generateWorkspaceGitCommitMessage(
           sessionId,
           locale,
           selectedCommitGitPaths.length ? selectedCommitGitPaths : undefined

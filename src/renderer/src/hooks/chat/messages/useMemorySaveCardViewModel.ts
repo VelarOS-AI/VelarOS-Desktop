@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -47,7 +48,7 @@ export function useMemorySaveCardViewModel({
     const owningMemoryId = memoryId
 
     try {
-      Result.unwrap(await window.api.deleteMemory(owningMemoryId))
+      Result.unwrap(await rendererIpc.deleteMemory(owningMemoryId))
 
       if (memoryIdRef.current !== owningMemoryId) {
         setDeleteStatus('idle')

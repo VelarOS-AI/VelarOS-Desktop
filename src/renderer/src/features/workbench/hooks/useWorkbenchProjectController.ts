@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -52,14 +53,14 @@ export function useWorkbenchProjectController() {
 
   async function bindProjectWorkspace(project: WorkbenchProject): Promise<void> {
     const sessionId = getWorkbenchSessionId(project.id)
-    Result.unwrap(await window.api.addWorkspaceRoot(sessionId, project.rootPath))
-    Result.unwrap(await window.api.setActiveWorkspaceRoot(sessionId, project.rootPath))
+    Result.unwrap(await rendererIpc.addWorkspaceRoot(sessionId, project.rootPath))
+    Result.unwrap(await rendererIpc.setActiveWorkspaceRoot(sessionId, project.rootPath))
   }
 
   const addProject = useMemoizedFn(async (openProjectHandler: OpenProjectHandler): Promise<void> => {
     try {
       setIsPicking(true)
-      const selectedPath = Result.unwrap(await window.api.pickDirectory())
+      const selectedPath = Result.unwrap(await rendererIpc.pickDirectory())
       if (!selectedPath) {
         return
       }

@@ -227,10 +227,9 @@ export function EditorPanel({
     ].join(':')
   }, [selectedExternalChange, selectedFilePath])
   const canKeepLocalExternalConflict =
-    selectedExternalChange?.status === 'modified' && Boolean(selectedExternalChange.diskFile)
+    selectedExternalChange?.status === 'modified' && !!selectedExternalChange.diskFile
   const shouldShowExternalConflictDialog = selectedExternalChange?.status === 'modified'
-  const shortcutModifier =
-    typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? 'Cmd' : 'Ctrl'
+  const shortcutModifier = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Cmd' : 'Ctrl'
 
   function selectFindMatch(index: number): void {
     if (!findMatches.length) {
@@ -406,7 +405,7 @@ export function EditorPanel({
         onSaveAllOpenFiles={onSaveAllOpenFiles}
       />
       <Dialog
-        open={Boolean(shouldShowExternalConflictDialog) && externalConflictDialogOpen}
+        open={!!shouldShowExternalConflictDialog && externalConflictDialogOpen}
         onOpenChange={setExternalConflictDialogState}
       >
         <DialogContent className={styles.editorExternalConflictDialog}>

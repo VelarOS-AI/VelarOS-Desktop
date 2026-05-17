@@ -3,10 +3,6 @@ export const CHAT_DEBUG_PANEL_OPEN_STORAGE_KEY = 'velaros.chat.debugPanel.open.v
 const log = Log.tag('chat-debug-panel-storage')
 
 export function getChatDebugPanelOpen(): boolean {
-  if (typeof window === 'undefined') {
-    return false
-  }
-
   try {
     return window.localStorage.getItem(CHAT_DEBUG_PANEL_OPEN_STORAGE_KEY) === 'true'
   } catch (error) {
@@ -20,10 +16,6 @@ export function getChatDebugPanelOpen(): boolean {
 }
 
 export function setChatDebugPanelOpen(open: boolean): void {
-  if (typeof window === 'undefined') {
-    return
-  }
-
   try {
     window.localStorage.setItem(CHAT_DEBUG_PANEL_OPEN_STORAGE_KEY, open ? 'true' : 'false')
   } catch (error) {

@@ -23,15 +23,13 @@ function readNumber(value: unknown): number | null {
 
 function getProjectName(rootPath: string): string {
   const normalized = rootPath.replace(/[\\/]+$/g, '')
-  const name = normalized.split(/[\\/]/).findLast(Boolean)
+  const name = normalized.split(/[\\/]/).findLast((value) => !!value)
   return name || rootPath
 }
 
 function createProjectId(): string {
   const randomId =
-    typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+    crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
 
   return `project-${randomId}`
 }

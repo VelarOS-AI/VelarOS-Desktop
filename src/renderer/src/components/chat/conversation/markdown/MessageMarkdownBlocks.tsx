@@ -282,7 +282,7 @@ function getRunMarkerMeta(
 function MessageStatusMarker({ marker }: { marker: ChatMessageRunMarker }): ReactElement {
   const { t } = useI18n()
   const meta = getRunMarkerMeta(marker, t)
-  const tooltip = [meta.label, meta.turnLabel].filter(Boolean).join('\n')
+  const tooltip = [meta.label, meta.turnLabel].filter((value) => !!value).join('\n')
 
   return (
     <BubbleTooltip

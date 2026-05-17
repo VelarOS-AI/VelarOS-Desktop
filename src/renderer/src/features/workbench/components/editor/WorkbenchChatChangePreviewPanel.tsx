@@ -117,7 +117,7 @@ export function WorkbenchChatChangePreviewPanel({
           ? t('workbench.aiChangePreviewRenamedCount', { count: counts.renamed })
           : null,
         counts.copied ? t('workbench.aiChangePreviewCopiedCount', { count: counts.copied }) : null,
-      ].filter(Boolean),
+      ].filter((value) => !!value),
     [counts, t]
   )
 

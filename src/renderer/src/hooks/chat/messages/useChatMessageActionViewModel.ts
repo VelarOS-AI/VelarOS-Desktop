@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import type { ChatMessage, WorkspaceRootEntry } from '@shared/types'
@@ -67,13 +68,13 @@ export function useChatMessageActionViewModel({
   )
   const openMessagePath = useCallback(
     async (path: string): Promise<void> => {
-      Result.unwrap(await window.api.openPath(sessionId, resolveMessagePath(path)))
+      Result.unwrap(await rendererIpc.openPath(sessionId, resolveMessagePath(path)))
     },
     [resolveMessagePath, sessionId]
   )
   const revealMessagePath = useCallback(
     async (path: string): Promise<void> => {
-      Result.unwrap(await window.api.revealPath(sessionId, resolveMessagePath(path)))
+      Result.unwrap(await rendererIpc.revealPath(sessionId, resolveMessagePath(path)))
     },
     [resolveMessagePath, sessionId]
   )

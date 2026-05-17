@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { ActiveContextStore } from '../../../main/chat/ActiveContextStore'
+import { ActiveContextStore } from '../../../main/storage/chat/ActiveContextStore'
 
 const globalWithLog = globalThis as unknown as {
   Log?: {

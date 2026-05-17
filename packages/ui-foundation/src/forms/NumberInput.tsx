@@ -58,7 +58,7 @@ export const NumberInput = memo(
           return
         }
 
-        const parsed = Number(raw)
+        const parsed = +raw
         if (!Number.isFinite(parsed)) {
           setDraft(String(value))
           return
@@ -120,7 +120,7 @@ export const NumberInput = memo(
               return
             }
 
-            const parsed = Number(nextDraft)
+            const parsed = +nextDraft
             if (!Number.isFinite(parsed)) {
               return
             }

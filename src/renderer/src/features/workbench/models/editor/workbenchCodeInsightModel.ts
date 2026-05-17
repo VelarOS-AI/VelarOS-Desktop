@@ -33,7 +33,7 @@ const COMMAND_LOCATION_PATTERNS = [
 ]
 
 function fileNameFromPath(path: string): string {
-  return path.split('/').findLast(Boolean) ?? path
+  return path.split('/').findLast((value) => !!value) ?? path
 }
 
 function truncate(value: string, limit: number): string {
@@ -72,7 +72,7 @@ function normalizeCommandLocationPath(rawPath: string, projectRoot: string): str
 }
 
 function parsePositiveInteger(value: string | undefined, fallback: number): number {
-  const parsed = Number(value)
+  const parsed = +(value ?? Number.NaN)
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback
 }
 
@@ -91,7 +91,7 @@ function buildCommandProblemLocations({
     return []
   }
 
-  const lines = [commandResult.stderr, commandResult.stdout].filter(Boolean).join('\n').split('\n')
+  const lines = [commandResult.stderr, commandResult.stdout].filter((value) => !!value).join('\n').split('\n')
   const locations: WorkbenchProblemLocation[] = []
   const seen = new Set<string>()
 

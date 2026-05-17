@@ -1,6 +1,7 @@
 import { Result } from '@shared/result'
 import type { ChatMessage } from '@shared/types'
 import { extractMessageFileChangeDescriptors } from '@utils/chat/messageFileChangeSummary.utils'
+import { rendererIpc } from '@/ipc'
 
 function extractRollbackChangeIds(messages: ChatMessage[]): string[] {
   const seen = new Set<string>()
@@ -27,7 +28,7 @@ export async function rollbackRemovedMessageFileChanges(
   const rollbackChangeIds = extractRollbackChangeIds(messages)
 
   for (const changeId of rollbackChangeIds) {
-    Result.unwrap(await window.api.rollbackFileChange(sessionId, changeId))
+    Result.unwrap(await rendererIpc.rollbackFileChange(sessionId, changeId))
   }
 }
 
@@ -36,7 +37,7 @@ export async function deleteMemoriesAfterCheckpoint(
   cutoffTimestamp: number
 ): Promise<void> {
   Result.unwrap(
-    await window.api.deleteMemoriesAfterCheckpoint({
+    await rendererIpc.deleteMemoriesAfterCheckpoint({
       sessionId,
       cutoffTimestamp,
     })

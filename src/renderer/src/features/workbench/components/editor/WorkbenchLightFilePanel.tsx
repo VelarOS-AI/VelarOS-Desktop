@@ -14,7 +14,7 @@ interface WorkbenchLightFilePanelProps {
 }
 
 function fileNameFromPath(path: string): string {
-  return path.split('/').findLast(Boolean) ?? path
+  return path.split('/').findLast((value) => !!value) ?? path
 }
 
 function buildLineNumbers(content: string): string {

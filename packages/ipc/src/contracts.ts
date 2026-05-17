@@ -5,7 +5,7 @@
  * shape for each channel. Keep the two in lockstep through `check:architecture`.
  */
 
-import type { AppConfigMap,ConfigKeyValue } from '@velaros/core/constants/config'
+import type { AppConfigMap, ConfigKeyValue } from '@velaros/core/constants/config'
 import type { Result } from '@velaros/core/result'
 import type {
   ActiveContextArtifact,
@@ -170,7 +170,7 @@ import type {
   WorkbenchTerminalStopRequest,
 } from '@velaros/core/types'
 
-import type { IpcChannel } from '@shared/constants/ipc'
+import type { IpcChannel } from './channels'
 
 export interface IpcRequestContract<Req, Res> {
   request: Req

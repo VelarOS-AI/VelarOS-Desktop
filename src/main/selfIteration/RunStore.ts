@@ -12,6 +12,7 @@ import type {
   SelfIterationSnapshotRequest,
   SelfIterationUpdateRunRequest,
 } from '@shared/types'
+import { AppError } from '@shared/error'
 
 import { databaseManager } from '../storage/core/Database'
 import { Singleton } from '../storage/core/Singleton'
@@ -200,7 +201,9 @@ class SelfIterationRunStore extends Singleton {
   updateRun(input: SelfIterationUpdateRunRequest): SelfIterationRunRecord {
     const run = this.getRun(input.runId)
     if (!run) {
-      throw new Error(`Self-iteration run not found: ${input.runId}`)
+      throw new AppError('NOT_FOUND', `Self-iteration run not found: ${input.runId}`, undefined, {
+        runId: input.runId,
+      })
     }
 
     const now = Date.now()

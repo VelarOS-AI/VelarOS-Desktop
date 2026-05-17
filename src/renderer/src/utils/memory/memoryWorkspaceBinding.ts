@@ -32,7 +32,7 @@ export function getMemoryTaskOrBranchKey(memory: MemoryRecord): string | null {
 
 export function shortWorkspaceFolderLabel(scope: string): string {
   const normalized = scope.replace(/[\\/]+$/, '')
-  const parts = normalized.split(/[\\/]/).filter(Boolean)
+  const parts = normalized.split(/[\\/]/).filter((value) => !!value)
   return parts.at(-1) ?? normalized
 }
 

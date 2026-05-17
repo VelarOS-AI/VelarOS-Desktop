@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
@@ -62,7 +63,7 @@ export function useDevConsoleWorktreeGitSyncEffects(
     void (async () => {
       try {
         const pending = Result.unwrap(
-          await window.api.getSelfIterationTargetWorktreeHasPendingChanges({
+          await rendererIpc.getSelfIterationTargetWorktreeHasPendingChanges({
             workspaceRoot: lockedWorkspaceRoot,
             chatSessionId: sessionId,
           }),
@@ -113,7 +114,7 @@ export function useDevConsoleWorktreeGitSyncEffects(
     void (async () => {
       try {
         const summary = Result.unwrap(
-          await window.api.getWorkspaceGitSummaryAtPath(sessionId, targetWorkspaceRoot),
+          await rendererIpc.getWorkspaceGitSummaryAtPath(sessionId, targetWorkspaceRoot),
         )
 
         if (!isWorktreeGitSummaryQueryActive(generation)) {

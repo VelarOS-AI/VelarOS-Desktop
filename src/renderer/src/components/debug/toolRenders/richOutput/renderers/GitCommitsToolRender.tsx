@@ -65,7 +65,7 @@ export const GitCommitsToolRender = memo(function GitCommitsToolRender({
                 <Text className={styles.itemTitle}>{commit.subject || commit.hash}</Text>
                 <Text className={styles.itemMeta}>
                   {[commit.authorName, formatDate(commit.date, locale), commit.refs]
-                    .filter(Boolean)
+                    .filter((value) => !!value)
                     .join(' · ')}
                 </Text>
               </div>

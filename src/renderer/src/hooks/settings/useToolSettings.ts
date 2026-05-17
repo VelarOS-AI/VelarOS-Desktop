@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import type { ToolOverview } from '@shared/types'
 import type { ToolCatalogCategory } from '@components/business/tool'
@@ -61,7 +62,7 @@ export function useToolSettings(): UseToolSettingsReturn {
 
   useEffect(() => {
     void run(
-      () => window.api.getToolOverview(),
+      () => rendererIpc.getToolOverview(),
       (data) => {
         setOverview(data)
       }

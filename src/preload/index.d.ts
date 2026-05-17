@@ -1,4 +1,4 @@
-import type { PreloadApi } from './apiContract'
+import type { PreloadApi } from '@velaros/ipc'
 
 declare global {
   interface Window {

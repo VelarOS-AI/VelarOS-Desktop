@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { type FSWatcher,watch } from 'node:fs'
+import { type FSWatcher, watch } from 'node:fs'
 import { relative, resolve } from 'node:path'
 
 import type { WorkspaceRootService } from '../Roots'
@@ -9,6 +9,8 @@ import { shouldIgnoreRelativeWorkspacePath } from './Paths'
 import type { WorkspaceAgentSignalsStore } from './Store'
 
 const log = Log.tag('WorkspaceFilesystemWatcher')
+
+type TrackWorkspaceNewFiles = (rootPath: string, paths: readonly string[]) => Promise<void>
 
 /**
  * Recursive filesystem watcher for tracked workspace roots.
@@ -23,6 +25,7 @@ class WorkspaceFilesystemWatcher {
   constructor(
     private readonly workspaceRootService: WorkspaceRootService,
     private readonly signalsStore: WorkspaceAgentSignalsStore,
+    private readonly trackNewFiles?: TrackWorkspaceNewFiles,
   ) {}
 
   start(): void {
@@ -129,9 +132,27 @@ class WorkspaceFilesystemWatcher {
       this.pendingPaths.delete(rootAbs)
       if (!paths?.size) return
       this.signalsStore.addTouches(rootAbs, paths)
+      void this.trackPendingNewFiles(rootAbs, [...paths])
     }, WorkspaceFilesystemWatcherDebounceMs)
     this.pendingTimers.set(rootAbs, timer)
+  }
+
+  private async trackPendingNewFiles(rootPath: string, paths: readonly string[]): Promise<void> {
+    if (!this.trackNewFiles || !paths.length) {
+      return
+    }
+
+    try {
+      await this.trackNewFiles(rootPath, paths)
+    } catch (error) {
+      log.warn('auto-track new workspace files failed', {
+        rootPath,
+        paths,
+        error: String(error),
+      })
+    }
   }
 }
 
 export { WorkspaceFilesystemWatcher }
+export type { TrackWorkspaceNewFiles }

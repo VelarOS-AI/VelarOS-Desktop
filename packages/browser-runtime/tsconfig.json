@@ -18,6 +18,6 @@
   },
   "include": [
     "src/**/*.ts",
-    "../../src/shared/types/globals.d.ts"
+    "src/**/*.d.ts"
   ]
 }

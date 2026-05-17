@@ -5,6 +5,7 @@ import {
   promotionIntentMergePrerequisitesMet,
   shouldSkipPromotionIntentMergeAfterHandled,
 } from '@/features/devConsole/selfIteration/selfIterationPromotionIntentMerge.pure'
+import { rendererIpc } from '@/ipc'
 
 export async function executeConfirmPromotionIntentMerge(
   input: UseDevConsoleSelfIterationPromotionActionsInput,
@@ -58,7 +59,7 @@ export async function executeConfirmPromotionIntentMerge(
   }
 
   const stillPending = Result.unwrap(
-    await window.api.getSelfIterationTargetWorktreeHasPendingChanges({
+    await rendererIpc.getSelfIterationTargetWorktreeHasPendingChanges({
       workspaceRoot: lockedWorkspaceRoot!,
       chatSessionId: sessionId,
     })

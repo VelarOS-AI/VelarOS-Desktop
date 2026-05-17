@@ -37,7 +37,7 @@ export function StatusBar({
   onOpenProjectAiIndexDetails,
 }: StatusBarProps): ReactElement {
   const { t } = useI18n()
-  const pathSegments = selectedFilePath?.split('/').filter(Boolean) ?? []
+  const pathSegments = selectedFilePath?.split('/').filter((value) => !!value) ?? []
   const fileName = pathSegments.at(-1) ?? ''
   const aiIndexLabel = getProjectAiIndexLabel(projectAiIndexStatus, projectAiIndexSkipped, t)
 

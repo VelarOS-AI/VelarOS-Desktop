@@ -117,7 +117,7 @@ export function buildQuickOpenItems({
     .sort(
       (left, right) =>
         right.score - left.score ||
-        Number(right.isOpen) - Number(left.isOpen) ||
+        +right.isOpen - +left.isOpen ||
         left.name.length - right.name.length ||
         left.path.length - right.path.length ||
         left.path.localeCompare(right.path)

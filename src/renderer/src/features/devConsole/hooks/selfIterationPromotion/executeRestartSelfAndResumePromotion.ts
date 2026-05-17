@@ -19,6 +19,7 @@ import {
   buildTargetSnapshotLedgerPayload,
   buildTargetSnapshotSummary,
 } from '@/features/devConsole/selfIteration/selfIterationRuntimeSnapshot'
+import { rendererIpc } from '@/ipc'
 
 function buildPromotionRestartLedgerAppend(
   restartSnapshot: SelfIterationTargetRuntimeSnapshot | null,
@@ -120,7 +121,7 @@ export async function executeRestartSelfAndResumePromotion(
   })
 
   const promotion = Result.unwrap(
-    await window.api.promoteSelfIterationTarget({
+    await rendererIpc.promoteSelfIterationTarget({
       workspaceRoot: lockedWorkspaceRoot ?? run.workspaceRoot,
       chatSessionId: sessionId,
       runId: run.id,
@@ -162,7 +163,7 @@ export async function executeRestartSelfAndResumePromotion(
     saveSelfIterationHostRestartRequest(restartRequest)
     mergeDevConsole({ hostRestartRequest: restartRequest })
 
-    await window.api
+    await rendererIpc
       .appendSelfIterationEvent({
         runId: run.id,
         kind: 'resume',
@@ -178,7 +179,7 @@ export async function executeRestartSelfAndResumePromotion(
         },
       })
       .catch(() => null)
-    await window.api
+    await rendererIpc
       .updateSelfIterationRun({
         runId: run.id,
         status: 'paused',
@@ -194,7 +195,7 @@ export async function executeRestartSelfAndResumePromotion(
   clearPendingSelfIterationRestartResume()
   clearSelfIterationHostRestartRequest()
   mergeDevConsole({ hostRestartRequest: null })
-  await window.api
+  await rendererIpc
     .appendSelfIterationEvent({
       runId: run.id,
       kind: 'note',
@@ -207,7 +208,7 @@ export async function executeRestartSelfAndResumePromotion(
       },
     })
     .catch(() => null)
-  await window.api
+  await rendererIpc
     .updateSelfIterationRun({
       runId: run.id,
       status: 'completed',

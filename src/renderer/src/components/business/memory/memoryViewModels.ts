@@ -99,7 +99,7 @@ export function parseTags(value: string): string[] {
   return value
     .split(',')
     .map((part) => part.trim())
-    .filter(Boolean)
+    .filter((value) => !!value)
 }
 
 export function parseMetadata(value: string): Record<string, unknown> | null {

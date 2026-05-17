@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
@@ -12,7 +13,7 @@ export function useChatMicrophoneSettingsAction(): UseChatMicrophoneSettingsActi
 
   const openMicrophoneSettings = useCallback(async (): Promise<void> => {
     try {
-      Result.unwrap(await window.api.openMicrophoneSettings())
+      Result.unwrap(await rendererIpc.openMicrophoneSettings())
     } catch (error) {
       messageLatest.current.error({
         title: tLatest.current('chat.voiceInputSettingsOpenFailed'),

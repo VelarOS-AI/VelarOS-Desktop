@@ -219,7 +219,7 @@ test('compactHistory does not recycle boilerplate instructions as progress', () 
   const firstHistory = [
     ...createAnnotatedTurn(
       'older-1',
-      'Reduce stale context for src/main/chat/StateStore.ts.',
+      'Reduce stale context for src/main/storage/chat/StateStore.ts.',
       'Decided to compact old turns when payload pressure grows.'
     ),
     ...Array.from({ length: 56 }, (_, index) => createVerboseTurn(`older-${index + 2}`)).flat(),

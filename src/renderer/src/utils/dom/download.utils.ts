@@ -13,9 +13,6 @@ export function downloadBlob(
   blob: Blob,
   options?: DownloadBlobOptions,
 ): void {
-  if (typeof document === 'undefined') {
-    return
-  }
   const revokeDelayMs = options?.revokeDelayMs ?? 0
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')

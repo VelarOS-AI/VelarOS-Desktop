@@ -28,6 +28,10 @@ function storage(): Storage {
   return new MemoryLocalStorage() as unknown as Storage
 }
 
+function eventTarget(): Window {
+  return { dispatchEvent: () => true } as unknown as Window
+}
+
 test('workbench keyboard shortcuts normalize, persist, and dispatch custom keymaps', () => {
   const localStorage = storage()
   const customKeymap = normalizeWorkbenchKeyboardShortcutMap({
@@ -36,7 +40,7 @@ test('workbench keyboard shortcuts normalize, persist, and dispatch custom keyma
     'toggle-actions': 'definitely-not-a-shortcut',
   })
 
-  saveWorkbenchKeyboardShortcutMap(customKeymap, localStorage, null)
+  saveWorkbenchKeyboardShortcutMap(customKeymap, localStorage, eventTarget())
 
   const savedKeymap = readWorkbenchKeyboardShortcutMap(localStorage)
   assert.equal(savedKeymap['save-current'], 'Mod+K')

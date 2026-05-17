@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -49,7 +50,7 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
 
       try {
         const result = Result.unwrap(
-          await window.api.listWorkbenchDirectory({
+          await rendererIpc.listWorkbenchDirectory({
             projectRoot: project.rootPath,
             path,
             includeHidden: true,

@@ -1,4 +1,5 @@
 import { lazy, type ReactElement,Suspense } from 'react'
+import { rendererIpcAvailable } from '@/ipc'
 
 import { GlobalMessageProvider } from '../contexts/GlobalMessageContext'
 import { AppConfigProvider } from '../hooks/app/provider/AppConfigProvider'
@@ -11,7 +12,7 @@ const LazyComponentLibraryPage = lazy(async () => {
 
 /** Local dev without preload API: open component library alone for design review. */
 export function isComponentLibraryPreviewRuntime(): boolean {
-  if (!import.meta.env.DEV || typeof window === 'undefined' || window.api) {
+  if (!import.meta.env.DEV || rendererIpcAvailable) {
     return false
   }
 

@@ -30,8 +30,7 @@ export function QuickOpen({
   const listRef = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
-  const shortcutModifier =
-    typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? 'Cmd' : 'Ctrl'
+  const shortcutModifier = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Cmd' : 'Ctrl'
   const items = useMemo(
     () => buildQuickOpenItems({ files, openTabs, query }),
     [files, openTabs, query]

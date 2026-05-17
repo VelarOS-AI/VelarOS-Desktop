@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -47,7 +48,7 @@ export function useSystemToolInstallSuggestionViewModel({
 
     try {
       const result = Result.unwrap(
-        await window.api.installSystemTool({
+        await rendererIpc.installSystemTool({
           suggestionId: owningSuggestionId,
         })
       )

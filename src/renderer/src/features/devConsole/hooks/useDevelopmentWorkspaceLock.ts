@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import type { SystemOverview } from '@shared/types'
@@ -75,7 +76,7 @@ export function useDevelopmentWorkspaceLock(
 
     void (async () => {
       try {
-        const root = Result.unwrap(await window.api.getDevelopmentWorkspaceRoot())
+        const root = Result.unwrap(await rendererIpc.getDevelopmentWorkspaceRoot())
         if (!isDevRootRequestActive(generation)) {
           return
         }

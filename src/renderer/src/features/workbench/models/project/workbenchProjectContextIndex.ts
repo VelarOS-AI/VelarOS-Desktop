@@ -138,7 +138,7 @@ function extractSymbolsFromOpenFile(
   return [...counts.entries()]
     .sort(
       (left, right) =>
-        Number(right[1].kind === 'declaration') - Number(left[1].kind === 'declaration') ||
+        +(right[1].kind === 'declaration') - +(left[1].kind === 'declaration') ||
         right[1].count - left[1].count ||
         left[0].localeCompare(right[0])
     )
@@ -170,7 +170,7 @@ function uniqueSortedSymbols(
   return [...bySymbol.values()]
     .sort(
       (left, right) =>
-        Number(right.kind === 'declaration') - Number(left.kind === 'declaration') ||
+        +(right.kind === 'declaration') - +(left.kind === 'declaration') ||
         right.count - left.count ||
         left.label.localeCompare(right.label)
     )

@@ -226,7 +226,7 @@ export const ImagePreviewDialog = memo(
       ? formatCounter(messages.imagePreviewCounter, currentIndex + 1, items.length)
       : null
 
-    const subtitle = [currentItem.description, counterText].filter(Boolean).join(' · ')
+    const subtitle = [currentItem.description, counterText].filter((value) => !!value).join(' · ')
 
     return (
       <Dialog

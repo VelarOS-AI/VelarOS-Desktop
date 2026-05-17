@@ -64,6 +64,7 @@ import {
   ViewPlugin,
   type ViewUpdate,
 } from '@codemirror/view'
+import { rendererIpc } from '@/ipc'
 
 import { useLatest } from '@hooks/generic'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
@@ -442,7 +443,7 @@ function createWorkbenchCompletionSource({
       return localResult
     }
 
-    const lspResult = await window.api.getWorkbenchLanguageServiceCompletions({
+    const lspResult = await rendererIpc.getWorkbenchLanguageServiceCompletions({
       projectRoot,
       path,
       language,
@@ -647,7 +648,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
       if (view && pathRef.current && identifier) {
         try {
-          const result = await window.api.getWorkbenchLanguageServiceDefinition({
+          const result = await rendererIpc.getWorkbenchLanguageServiceDefinition({
             projectRoot,
             path: pathRef.current,
             language,
@@ -691,7 +692,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
       if (pathRef.current) {
         try {
-          const result = await window.api.getWorkbenchLanguageServiceRename({
+          const result = await rendererIpc.getWorkbenchLanguageServiceRename({
             projectRoot,
             path: pathRef.current,
             language,

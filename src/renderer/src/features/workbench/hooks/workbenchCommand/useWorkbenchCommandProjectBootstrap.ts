@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import type { WorkbenchRunCommandResult } from '@shared/types'
 import type {
@@ -46,7 +47,7 @@ export function useWorkbenchCommandProjectBootstrap({
 }: UseWorkbenchCommandProjectBootstrapOptions): void {
   useEffect(() => {
     terminalSessionsRef.current.forEach((session) => {
-      void window.api.stopWorkbenchTerminalSession({ sessionId: session.id })
+      void rendererIpc.stopWorkbenchTerminalSession({ sessionId: session.id })
     })
     setTerminalSessions([])
     setActiveTerminalSessionId(null)

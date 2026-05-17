@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -242,7 +243,7 @@ export function useWorkbenchEditorController({
 
     try {
       const result = Result.unwrap(
-        await window.api.readWorkbenchFile({
+        await rendererIpc.readWorkbenchFile({
           projectRoot: activeProject.rootPath,
           path,
           maxChars: 300_000,
@@ -452,7 +453,7 @@ export function useWorkbenchEditorController({
     tab: WorkbenchOpenEditorTab
   ): Promise<WorkbenchReadFileResult> {
     return Result.unwrap(
-      await window.api.saveWorkbenchFile({
+      await rendererIpc.saveWorkbenchFile({
         projectRoot: project.rootPath,
         path: tab.path,
         content: tab.content,
@@ -502,7 +503,7 @@ export function useWorkbenchEditorController({
       tabs.map(async (tab) => {
         try {
           const diskFile = Result.unwrap(
-            await window.api.readWorkbenchFile({
+            await rendererIpc.readWorkbenchFile({
               projectRoot: project.rootPath,
               path: tab.path,
               maxChars: EXTERNAL_FILE_READ_MAX_CHARS,
@@ -636,7 +637,7 @@ export function useWorkbenchEditorController({
     const owningProjectId = project.id
     try {
       const diskFile = Result.unwrap(
-        await window.api.readWorkbenchFile({
+        await rendererIpc.readWorkbenchFile({
           projectRoot: project.rootPath,
           path,
           maxChars: EXTERNAL_FILE_READ_MAX_CHARS,

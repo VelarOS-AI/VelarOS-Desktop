@@ -1,4 +1,5 @@
 import { type FormEvent,useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -78,7 +79,7 @@ export function useWorkbenchGitChangeActions({
     try {
       setPendingFileAction(actionId)
       await Result.unwrap(
-        await window.api.performWorkspaceGitFileAction(sessionId, item.path, action)
+        await rendererIpc.performWorkspaceGitFileAction(sessionId, item.path, action)
       )
       if (action === 'discard') {
         setSelectedChangePath(null)
@@ -130,7 +131,7 @@ export function useWorkbenchGitChangeActions({
     try {
       setPendingBranchAction(`switch:${targetBranch}`)
       const result = Result.unwrap(
-        await window.api.switchWorkspaceGitBranch(sessionId, targetBranch, locale)
+        await rendererIpc.switchWorkspaceGitBranch(sessionId, targetBranch, locale)
       )
       await onRepositoryChangedLatest.current()
       messageLatest.current.success({
@@ -170,7 +171,7 @@ export function useWorkbenchGitChangeActions({
 
     try {
       setPendingBranchAction('create')
-      const result = Result.unwrap(await window.api.createWorkspaceGitBranch(sessionId, branchName))
+      const result = Result.unwrap(await rendererIpc.createWorkspaceGitBranch(sessionId, branchName))
       setNewBranchName('')
       await onRefreshLatest.current()
       messageLatest.current.success({

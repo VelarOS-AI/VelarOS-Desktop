@@ -27,7 +27,7 @@ function useChatConfig(): UseChatConfigReturn {
   const context = useContext(ChatConfigContext)
 
   if (!context) {
-    throw new Error('useChatConfig must be used within ChatConfigProvider')
+    throw new RendererError('useChatConfig must be used within ChatConfigProvider')
   }
 
   return context

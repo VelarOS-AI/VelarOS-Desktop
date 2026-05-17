@@ -22,7 +22,7 @@
 
 ## IPC
 
-- IPC channel 只在 `src/shared/constants/ipc.ts` 定义。
+- IPC channel 只在 `packages/ipc/src/channels.ts` 定义，并通过 `@velaros/ipc` 引用。
 - Feature IPC 就地放在 `src/main/*/Ipc.ts`；system 当前也收口在 `src/main/system/Ipc.ts`。
 - 通用基类是 `src/main/ipc/Base.ts`。
 - 新增 IPC handler 不写进 service；service 只暴露可单测方法。

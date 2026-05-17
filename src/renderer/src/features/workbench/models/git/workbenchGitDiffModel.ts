@@ -76,8 +76,8 @@ export function buildWorkbenchUnifiedDiffRows(
       const hunkMatch = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line)
 
       if (hunkMatch) {
-        oldLine = Number(hunkMatch[1])
-        newLine = Number(hunkMatch[2])
+        oldLine = +hunkMatch[1]
+        newLine = +hunkMatch[2]
         return {
           id: `${index}:hunk:${line.slice(0, 24)}`,
           kind,

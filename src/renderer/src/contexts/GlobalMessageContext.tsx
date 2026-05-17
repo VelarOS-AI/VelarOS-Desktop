@@ -115,7 +115,7 @@ export function GlobalMessageProvider({
 export function useGlobalMessage(): GlobalMessageApi {
   const context = useContext(GlobalMessageContext)
   if (!context) {
-    throw new Error('useGlobalMessage must be used within GlobalMessageProvider')
+    throw new RendererError('useGlobalMessage must be used within GlobalMessageProvider')
   }
 
   return context

@@ -171,7 +171,7 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
           'src/test/**',
           'src/preload/**',
           'src/renderer/src/i18n/messages/**',
-          'src/shared/ipc-contracts.ts',
+          'packages/ipc/src/contracts.ts',
           'src/main/**/Ipc.ts',
         ],
       },

@@ -12,7 +12,7 @@ import {
 import { ChatExecutionCoordinator } from '../../../../main/chat/ExecutionCoordinator'
 import type { SoloExecutionService } from '../../../../main/execution/Solo'
 import type { TeamExecutionService } from '../../../../main/execution/team/Service'
-import { IpcChannel } from '../../../../shared/constants/ipc'
+import { IpcChannel } from '@velaros/ipc'
 import type {
   ChatContextEvidenceRecord,
   ChatSendRequest,

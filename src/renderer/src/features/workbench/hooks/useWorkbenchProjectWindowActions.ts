@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { useMemoizedFn } from '@hooks/generic'
@@ -15,7 +16,7 @@ export function useWorkbenchProjectWindowActions(): {
     latestOpenWorkbenchWindowProjectRef.current = owningProjectId
 
     try {
-      await window.api.openWorkbenchWindow({ projectId: project.id, projectName: project.name })
+      await rendererIpc.openWorkbenchWindow({ projectId: project.id, projectName: project.name })
     } catch (error) {
       if (latestOpenWorkbenchWindowProjectRef.current !== owningProjectId) {
         return

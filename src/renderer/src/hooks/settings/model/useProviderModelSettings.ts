@@ -126,7 +126,7 @@ export function useProviderModelSettings({
       [
         allowsCustomProviderModel(config.provider) ? config.model : '',
         ...getVisibleProviderModels(config.provider, providerPreset.modelSuggestions),
-      ].filter(Boolean)
+      ].filter((value) => !!value)
     ),
   ]
   const modelOptions = modelValues.map((model) =>

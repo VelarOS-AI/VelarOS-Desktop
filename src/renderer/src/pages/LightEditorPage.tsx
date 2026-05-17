@@ -1,5 +1,6 @@
 import { type ReactElement,useCallback, useEffect, useMemo, useState } from 'react'
 import { FileIcon, XIcon } from '@phosphor-icons/react'
+import { rendererIpc } from '@/ipc'
 
 import { Button, FileTypeIcon, IconButton, Text, Title } from '@velaros/ui-foundation'
 
@@ -18,7 +19,7 @@ const LIGHT_EDITOR_SESSION_ID = 'light-window'
 const LIGHT_EDITOR_MAX_CHARS = 300_000
 
 function fileNameFromPath(path: string): string {
-  return path.split(/[\\/]/).findLast(Boolean) ?? path
+  return path.split(/[\\/]/).findLast((value) => !!value) ?? path
 }
 
 function parentPathFromPath(path: string): string {
@@ -93,7 +94,7 @@ export function LightEditorPage(): ReactElement {
 
       try {
         const file = Result.unwrap(
-          await window.api.readLocalAttachmentFile({
+          await rendererIpc.readLocalAttachmentFile({
             sessionId: LIGHT_EDITOR_SESSION_ID,
             path: normalizedPath,
           })
@@ -128,7 +129,7 @@ export function LightEditorPage(): ReactElement {
   useEffect(() => {
     let disposed = false
 
-    window.api
+    rendererIpc
       .getLightOpenFiles()
       .then(async (paths) => {
         for (const path of paths) {
@@ -146,7 +147,7 @@ export function LightEditorPage(): ReactElement {
         })
       })
 
-    const unsubscribe = window.api.onLightOpenFile((path) => {
+    const unsubscribe = rendererIpc.onLightOpenFile((path) => {
       void openFile(path)
     })
 

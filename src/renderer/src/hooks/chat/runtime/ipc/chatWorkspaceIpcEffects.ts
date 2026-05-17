@@ -1,9 +1,10 @@
 import { Result } from '@shared/result'
+import { rendererIpc } from '@/ipc'
 
 export async function loadChatSessionWorkspacePayloadSnapshot(sessionId: string) {
-  return Result.unwrap(await window.api.loadChatSessionWorkspacePayloads(sessionId))
+  return Result.unwrap(await rendererIpc.loadChatSessionWorkspacePayloads(sessionId))
 }
 
 export async function rescanChatSessionProjectDiscovery(sessionId: string): Promise<void> {
-  Result.unwrap(await window.api.rescanProjectDiscovery(sessionId))
+  Result.unwrap(await rendererIpc.rescanProjectDiscovery(sessionId))
 }

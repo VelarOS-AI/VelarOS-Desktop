@@ -124,8 +124,7 @@ const DIFF_SUMMARY_SEPARATOR_HEIGHT = 1
 const DIFF_TABLE_FALLBACK_HEIGHT = 420
 const DIFF_ROW_OVERSCAN = 8
 
-const DIFF_TABLE_SUPPORTS_RESIZE_OBSERVER =
-  typeof window !== 'undefined' && typeof window.ResizeObserver === 'function'
+const DIFF_TABLE_SUPPORTS_RESIZE_OBSERVER = !!window.ResizeObserver
 
 export interface FileChangeSummaryListEntry {
   key: string

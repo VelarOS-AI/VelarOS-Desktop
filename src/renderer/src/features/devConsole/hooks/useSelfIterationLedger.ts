@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import type {
@@ -69,7 +70,7 @@ export function useSelfIterationLedger({
       }
 
       return Result.unwrap(
-        await window.api.getSelfIterationSnapshot({
+        await rendererIpc.getSelfIterationSnapshot({
           sessionId,
           workspaceRoot,
           runId,
@@ -143,7 +144,7 @@ export function useSelfIterationLedger({
       }
 
       const event = Result.unwrap(
-        await window.api.appendSelfIterationEvent({
+        await rendererIpc.appendSelfIterationEvent({
           runId: activeRun.id,
           kind: input.kind,
           title: input.title,
@@ -168,7 +169,7 @@ export function useSelfIterationLedger({
   const ensureRun = useCallback(
     async (objective: string): Promise<SelfIterationRunRecord> => {
       if (!workspaceRoot) {
-        throw new Error('Development workspace is unavailable.')
+        throw new RendererError('Development workspace is unavailable.')
       }
 
       try {
@@ -178,21 +179,21 @@ export function useSelfIterationLedger({
         const run =
           reusableRun ??
           Result.unwrap(
-            await window.api.createSelfIterationRun({
+            await rendererIpc.createSelfIterationRun({
               sessionId,
               workspaceRoot,
               objective,
             })
           )
 
-        await window.api.updateSelfIterationRun({
+        await rendererIpc.updateSelfIterationRun({
           runId: run.id,
           status: 'running',
           phase: 'discover',
           currentStep: objective,
           continuationBrief: buildSelfIterationContinuationBrief(run, trace, objective),
         })
-        await window.api.appendSelfIterationEvent({
+        await rendererIpc.appendSelfIterationEvent({
           runId: run.id,
           kind: 'user-command',
           title: 'User command',
@@ -220,7 +221,7 @@ export function useSelfIterationLedger({
       }
 
       const updated = Result.unwrap(
-        await window.api.updateSelfIterationRun({
+        await rendererIpc.updateSelfIterationRun({
           runId: activeRun.id,
           ...input,
         })

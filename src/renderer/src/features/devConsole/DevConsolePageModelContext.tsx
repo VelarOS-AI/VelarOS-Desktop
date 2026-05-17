@@ -12,7 +12,7 @@ export function useDevConsolePageContext(): DevConsolePageSnapshot {
   const ctx = useContext(DevConsolePageModelContext)
 
   if (ctx === null || typeof ctx !== 'object') {
-    throw new Error('DevConsolePageModelContext: missing Provider')
+    throw new RendererError('DevConsolePageModelContext: missing Provider')
   }
 
   return ctx

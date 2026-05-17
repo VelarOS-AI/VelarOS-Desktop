@@ -63,7 +63,7 @@ export function LanguagePluginRecommendations({
                       count: recommendation.matchedFileCount,
                     }),
                   ]
-                    .filter(Boolean)
+                    .filter((value) => !!value)
                     .join(' · ')}
                 </Text>
               </span>

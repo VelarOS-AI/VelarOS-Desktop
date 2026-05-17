@@ -47,10 +47,6 @@ export function subscribeSessionWorkspaceChanged(
 }
 
 function notifySessionWorkspaceChanged(sessionId: string, overview: SystemOverview): void {
-  if (typeof window === 'undefined') {
-    return
-  }
-
   window.dispatchEvent(
     new CustomEvent<SessionWorkspaceChangedEventDetail>(SESSION_WORKSPACE_CHANGED_EVENT, {
       detail: {

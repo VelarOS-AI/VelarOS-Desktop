@@ -103,6 +103,7 @@
     "@velaros/browser-runtime": "workspace:*",
     "@velaros/browser-tools": "workspace:*",
     "@velaros/core": "workspace:*",
+    "@velaros/ipc": "workspace:*",
     "@velaros/memory-knowledge": "workspace:*",
     "@velaros/model-runtime": "workspace:*",
     "@velaros/office-tools": "workspace:*",

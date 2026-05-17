@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import type {
@@ -15,7 +16,7 @@ interface UseMemorySettingsDataOptions {
 function memoryFetchFilters(
   archiveVisibility: MemoryArchiveVisibilityFilter,
   limit: number
-): Parameters<typeof window.api.listMemories>[0] {
+): Parameters<typeof rendererIpc.listMemories>[0] {
   const base = { limit }
   if (archiveVisibility === 'all') {
     return { ...base, includeArchived: true }
@@ -81,8 +82,8 @@ export function useMemorySettingsData({
 
       try {
         const memoriesResult = query.trim().length
-          ? await window.api.searchMemories(query.trim(), filters)
-          : await window.api.listMemories(filters)
+          ? await rendererIpc.searchMemories(query.trim(), filters)
+          : await rendererIpc.listMemories(filters)
 
         if (!mono.isActive(generation)) {
           return

@@ -1,4 +1,5 @@
 import type { RefObject } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { type AppLocale } from '@shared/types'
@@ -140,13 +141,13 @@ export function createDevConsoleRunClosedLoopPass(
       const durableStageBrief = formatClosedLoopStageForPrompt(input.latestClosedLoopStage)
       const dispatchResumeBrief =
         [durableStageBrief, run.continuationBrief || input.selfIteration.snapshot?.resumeBrief]
-          .filter(Boolean)
+          .filter((value) => !!value)
           .join('\n\n') || null
       await recordDevConsoleClosedLoopStage(input.sessionId, run, 'prepare-ledger', {
         objective,
         supervisorLoop: options.supervisorLoop ?? null,
       })
-      await window.api
+      await rendererIpc
         .appendSelfIterationEvent({
           runId: run.id,
           kind: 'note',
@@ -178,7 +179,7 @@ export function createDevConsoleRunClosedLoopPass(
       const targetShouldRestart = targetBelongsToDifferentRun || targetWatchdogNeedsRestart
 
       if (!targetIsActive) {
-        await window.api
+        await rendererIpc
           .appendSelfIterationEvent({
             runId: run.id,
             kind: 'note',
@@ -190,7 +191,7 @@ export function createDevConsoleRunClosedLoopPass(
             },
           })
           .catch(() => null)
-        await window.api
+        await rendererIpc
           .updateSelfIterationRun({
             runId: run.id,
             status: 'running',
@@ -201,7 +202,7 @@ export function createDevConsoleRunClosedLoopPass(
                 dispatchResumeBrief,
                 diagnostic ? `分身运行诊断：\n${diagnostic.resumePrompt}` : null,
               ]
-                .filter(Boolean)
+                .filter((value) => !!value)
                 .join('\n\n') ||
               dispatchResumeBrief ||
               undefined,
@@ -228,7 +229,7 @@ export function createDevConsoleRunClosedLoopPass(
                   nextRound: options.supervisorLoop.round,
                   maxRounds: options.supervisorLoop.maxRounds,
                   resumeBrief: [durableStageBrief, dispatchResumeBrief]
-                    .filter(Boolean)
+                    .filter((value) => !!value)
                     .join('\n\n'),
                   latestVerification: input.latestVerification,
                   latestVerificationFailed: input.latestVerificationFailed,
@@ -250,7 +251,7 @@ export function createDevConsoleRunClosedLoopPass(
           input.mergeDevConsole({ closedLoopPreparationKey: null })
           return false
         }
-        await window.api
+        await rendererIpc
           .appendSelfIterationEvent({
             runId: run.id,
             kind: 'note',
@@ -274,7 +275,7 @@ export function createDevConsoleRunClosedLoopPass(
 
       let preparedTarget = input.selfTarget.target
       if (targetIsActive && targetShouldRestart) {
-        await window.api
+        await rendererIpc
           .appendSelfIterationEvent({
             runId: run.id,
             kind: 'note',
@@ -330,7 +331,7 @@ export function createDevConsoleRunClosedLoopPass(
       })
       const targetChatResult: SelfIterationTargetChatResult | null = null
 
-      await window.api
+      await rendererIpc
         .appendSelfIterationEvent({
           runId: run.id,
           kind: runtimeSnapshot?.error ? 'error' : 'note',
@@ -340,7 +341,7 @@ export function createDevConsoleRunClosedLoopPass(
         })
         .catch(() => null)
 
-      await window.api
+      await rendererIpc
         .updateSelfIterationRun({
           runId: run.id,
           status: 'running',
@@ -355,7 +356,7 @@ export function createDevConsoleRunClosedLoopPass(
             '',
             formatTargetChatResultForPrompt(targetChatResult),
           ]
-            .filter(Boolean)
+            .filter((value) => !!value)
             .join('\n'),
         })
         .catch(() => null)
@@ -383,7 +384,7 @@ export function createDevConsoleRunClosedLoopPass(
                   dispatchResumeBrief,
                   formatTargetChatResultForPrompt(targetChatResult),
                 ]
-                  .filter(Boolean)
+                  .filter((value) => !!value)
                   .join('\n\n'),
                 latestVerification: input.latestVerification,
                 latestVerificationFailed: input.latestVerificationFailed,
@@ -405,7 +406,7 @@ export function createDevConsoleRunClosedLoopPass(
         input.mergeDevConsole({ closedLoopPreparationKey: null })
         return false
       }
-      await window.api
+      await rendererIpc
         .appendSelfIterationEvent({
           runId: run.id,
           kind: 'note',

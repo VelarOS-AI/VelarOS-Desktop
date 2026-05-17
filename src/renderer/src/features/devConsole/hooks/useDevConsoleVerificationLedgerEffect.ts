@@ -1,4 +1,5 @@
 import { type MutableRefObject,useEffect } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import type { SelfIterationRunRecord } from '@shared/types'
 import type { useSelfIterationLedger } from '@/features/devConsole/hooks/useSelfIterationLedger'
@@ -34,7 +35,7 @@ export function useDevConsoleVerificationLedgerEffect(
     }
 
     recordedVerificationTraceIdsRef.current.add(latestVerification.traceId)
-    void window.api
+    void rendererIpc
       .appendSelfIterationEvent({
         runId: activeSelfRun.id,
         kind: latestVerificationFailed ? 'error' : 'verification',

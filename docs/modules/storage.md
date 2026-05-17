@@ -26,7 +26,7 @@
 - `src/main/storage/core/**`
 - `src/main/storage/migrations/**`
 - `src/main/config/{Store,Schema,Normalizer}.ts`
-- `src/main/chat/{StateStore,PayloadStore,ActiveContextStore,ContextRetrievalIndexStore}.ts`
+- `src/main/storage/chat/{StateStore,PayloadStore,ActiveContextStore,ContextRetrievalIndexStore}.ts`
 - `src/main/workspace/storage/**`
 - `src/main/system/storage/**`
 - `src/main/selfIteration/{RunStore,RuntimeProcess,RuntimeWorkspace,TargetProcess,TargetWorkspace}.ts`

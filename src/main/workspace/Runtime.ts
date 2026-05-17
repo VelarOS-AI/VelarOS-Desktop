@@ -87,7 +87,12 @@ function createWorkspaceRuntime(): WorkspaceRuntime {
     workspaceTransactionPreviewCache,
   )
 
-  const workspaceAgentSignals = new WorkspaceAgentSignalsCoordinator(workspaceRootService)
+  const workspaceAgentSignals = new WorkspaceAgentSignalsCoordinator(
+    workspaceRootService,
+    async (rootPath, paths) => {
+      await gitNewFileTracker.trackNewFiles(rootPath, paths)
+    },
+  )
   workspaceAgentSignals.start()
 
   return {

@@ -1,15 +1,16 @@
-import { mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { readFile, stat } from 'node:fs/promises'
+import { join } from 'node:path'
 
-import { WorkspaceInternalEntryNames } from '../../shared/constants/workspaceVisibility'
+import { WorkspaceInternalEntryNames } from '../../../shared/constants/workspaceVisibility'
 import type {
   ChatContextEvidenceRecord,
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexSourceFingerprint,
   ChatMessage,
   SerializedMessage,
-} from '../../shared/types'
-import { storagePathService } from '../storage/core/PathService'
+} from '../../../shared/types'
+import { writeJsonFileAtomically } from '@velaros/core/utils/FilePersistence'
+import { storagePathService } from '../core/PathService'
 
 import { ChatSessionStateFileName } from './StateStore'
 
@@ -228,7 +229,6 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
     }
 
     const indexPath = this.getIndexFilePath(normalizedSessionId)
-    const tmpPath = `${indexPath}.tmp`
     const durableSnapshot: ChatContextRetrievalIndexSnapshot = {
       ...snapshot,
       version: ChatContextRetrievalIndexVersion,
@@ -237,14 +237,7 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
       sourceFingerprint: await this.readSourceFingerprint(normalizedSessionId),
     }
 
-    await mkdir(dirname(indexPath), { recursive: true })
-    try {
-      await writeFile(tmpPath, JSON.stringify(durableSnapshot), 'utf-8')
-      await rename(tmpPath, indexPath)
-    } catch (error) {
-      await unlink(tmpPath).catch(() => undefined)
-      throw error
-    }
+    await writeJsonFileAtomically(indexPath, durableSnapshot)
   }
 
   private buildDiagnostics(input: {

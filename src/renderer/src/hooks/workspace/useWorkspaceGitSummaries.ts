@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import type { SystemWorkspaceGitSummariesResult, SystemWorkspaceGitSummary } from '@shared/types'
@@ -53,7 +54,7 @@ export function useWorkspaceGitSummaries(
     try {
       await ensureSessionWorkspaceHydrated(sessionId)
       const result = Result.unwrap<SystemWorkspaceGitSummariesResult>(
-        await window.api.getWorkspaceGitSummaries(sessionId),
+        await rendererIpc.getWorkspaceGitSummaries(sessionId),
       )
       if (!isActive(generation)) {
         return

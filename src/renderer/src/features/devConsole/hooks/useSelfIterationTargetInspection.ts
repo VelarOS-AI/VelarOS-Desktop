@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import type {
@@ -27,7 +28,7 @@ interface SelfIterationTargetInspectionState {
 function isReadySnapshot(snapshot: SelfIterationTargetRuntimeSnapshot): boolean {
   return (
     !snapshot.error &&
-    Boolean(snapshot.selectedPageId) &&
+    !!snapshot.selectedPageId &&
     (snapshot.readyState === 'interactive' || snapshot.readyState === 'complete')
   )
 }
@@ -61,7 +62,7 @@ export function useSelfIterationTargetInspection(
 
       try {
         const nextSnapshot = Result.unwrap(
-          await window.api.inspectSelfIterationTarget({
+          await rendererIpc.inspectSelfIterationTarget({
             workspaceRoot,
             includeConsole: true,
             includeDom: true,

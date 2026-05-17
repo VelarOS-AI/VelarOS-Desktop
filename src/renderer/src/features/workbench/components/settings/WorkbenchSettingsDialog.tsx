@@ -26,6 +26,7 @@ import {
   WarningCircleIcon,
   XIcon,
 } from '@phosphor-icons/react'
+import { rendererIpc } from '@/ipc'
 
 import { Button, IconButton, Input, Text, Title } from '@velaros/ui-foundation'
 
@@ -289,7 +290,7 @@ export function WorkbenchSettingsDialog({
     setProjectAiRulesError(null)
     try {
       const result = Result.unwrap(
-        await window.api.getWorkbenchProjectAiRules({
+        await rendererIpc.getWorkbenchProjectAiRules({
           projectRoot: project.rootPath,
         })
       )
@@ -552,7 +553,7 @@ export function WorkbenchSettingsDialog({
               step={0.5}
               value={preferences.editorFontSize}
               onChange={(event) =>
-                onPreferencesChange({ editorFontSize: Number(event.currentTarget.value) })
+                onPreferencesChange({ editorFontSize: +event.currentTarget.value })
               }
             />
             <span>{preferences.editorFontSize}px</span>
@@ -567,7 +568,7 @@ export function WorkbenchSettingsDialog({
               step={0.25}
               value={preferences.editorLineHeight}
               onChange={(event) =>
-                onPreferencesChange({ editorLineHeight: Number(event.currentTarget.value) })
+                onPreferencesChange({ editorLineHeight: +event.currentTarget.value })
               }
             />
             <span>{preferences.editorLineHeight}px</span>

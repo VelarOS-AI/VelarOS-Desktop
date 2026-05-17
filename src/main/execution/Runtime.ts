@@ -17,7 +17,7 @@ import {
 import { ElectronBrowserRuntime } from '@velaros/browser-runtime'
 import { KnowledgeContext } from '@velaros/memory-knowledge'
 
-import { IpcChannel } from '@shared/constants/ipc'
+import { IpcChannel } from '@velaros/ipc'
 import type { SystemBrowserSiteChangedEvent } from '@shared/types'
 
 import { AgentRoleEngine } from '../agent/AgentRoleEngine'
@@ -39,7 +39,7 @@ import type {
   WorkspaceRuntime,
 } from '../bootstrap/RuntimeTypes'
 import { BrowserAutoSnapshotService } from '../BrowserSnapshot'
-import type { ActiveContextStore } from '../chat/ActiveContextStore'
+import type { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import type { ChatContextRetrievalService } from '../chat/ContextRetrievalService'
 import type { ConfigService } from '../config/Service'
 import { getToolCategoryId, getToolNamesForCategories } from '../tools/ToolCollections'

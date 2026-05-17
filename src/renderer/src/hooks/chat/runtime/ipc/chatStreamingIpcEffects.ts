@@ -1,3 +1,5 @@
+import { rendererIpc } from '@/ipc'
+
 export function abortChatStream(sessionId: string): void {
-  void window.api.abortChat(sessionId)
+  void rendererIpc.abortChat(sessionId)
 }

@@ -7,7 +7,7 @@ import { test } from 'bun:test'
 
 import type { ChatSessionWorkspacePayloadSnapshot } from '@shared/types'
 
-import { ChatPayloadStore } from '../../../main/chat/PayloadStore'
+import { ChatPayloadStore } from '../../../main/storage/chat/PayloadStore'
 import { storagePathService } from '../../../main/storage/core/PathService'
 
 test('ChatPayloadStore saves, loads, and clears session payload files', async () => {

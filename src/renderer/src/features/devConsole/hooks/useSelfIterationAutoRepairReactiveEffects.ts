@@ -1,4 +1,5 @@
 import { type Dispatch, type SetStateAction,useEffect } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import type { ChatRunStatus } from '@hooks/chat'
 import {
@@ -102,7 +103,7 @@ export function useSelfIterationAutoRepairReactiveEffects({
           }
         : current
     )
-    void window.api
+    void rendererIpc
       .appendSelfIterationEvent({
         runId: skippedPlan.runId,
         kind: 'note',
@@ -147,7 +148,7 @@ export function useSelfIterationAutoRepairReactiveEffects({
     setPlan((current) =>
       current?.runId === plan.runId ? { ...current, status: 'completed' } : current
     )
-    void window.api
+    void rendererIpc
       .appendSelfIterationEvent({
         runId: plan.runId,
         kind: isFailedVerificationEvidence(latestVerification) ? 'error' : 'note',

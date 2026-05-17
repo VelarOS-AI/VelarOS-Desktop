@@ -192,7 +192,7 @@ function formatWorkerThreadTarget(thread: ChatWorkerThread): string | null {
       return target.kind === 'project' ? 'project' : 'session'
     }
 
-    const parts = rootPath.split(/[\\/]/).filter(Boolean)
+    const parts = rootPath.split(/[\\/]/).filter((value) => !!value)
     return parts[parts.length - 1] ?? rootPath
   }
 

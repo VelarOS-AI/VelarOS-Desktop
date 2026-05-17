@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -98,7 +99,7 @@ export function useMessageFileChangeSummaryViewModel({
         descriptors.map(async (descriptor) => {
           try {
             return Result.unwrap(
-              await window.api.getFileChangePreview(sessionId, descriptor.changeId)
+              await rendererIpc.getFileChangePreview(sessionId, descriptor.changeId)
             )
           } catch {
             return null
@@ -141,9 +142,9 @@ export function useMessageFileChangeSummaryViewModel({
 
       for (const changeId of changeIds) {
         if (allRolledBack) {
-          Result.unwrap(await window.api.restoreFileChange(sessionId, changeId))
+          Result.unwrap(await rendererIpc.restoreFileChange(sessionId, changeId))
         } else {
-          Result.unwrap(await window.api.rollbackFileChange(sessionId, changeId))
+          Result.unwrap(await rendererIpc.rollbackFileChange(sessionId, changeId))
         }
       }
     } catch (error) {
@@ -163,7 +164,7 @@ export function useMessageFileChangeSummaryViewModel({
   const openEntry = useCallback(
     async (entry: MessageFileChangeOpenTarget): Promise<void> => {
       try {
-        Result.unwrap(await window.api.openPath(sessionId, entry.path))
+        Result.unwrap(await rendererIpc.openPath(sessionId, entry.path))
       } catch (error) {
         messageLatest.current.open({
           title: tLatest.current('chat.fileChangeOpenErrorTitle'),
@@ -188,9 +189,9 @@ export function useMessageFileChangeSummaryViewModel({
 
         for (const changeId of changeIds) {
           if (entry.rolledBack) {
-            Result.unwrap(await window.api.restoreFileChange(sessionId, changeId))
+            Result.unwrap(await rendererIpc.restoreFileChange(sessionId, changeId))
           } else {
-            Result.unwrap(await window.api.rollbackFileChange(sessionId, changeId))
+            Result.unwrap(await rendererIpc.rollbackFileChange(sessionId, changeId))
           }
         }
       } catch (error) {

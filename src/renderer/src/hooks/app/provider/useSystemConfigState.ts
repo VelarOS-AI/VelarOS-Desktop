@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
 import { DefaultSystemConfig } from '@shared/constants/config'
 import type { Result } from '@shared/result'
@@ -12,16 +13,14 @@ interface UseSystemConfigStateReturn {
   persistConfig: (updater: SystemConfigUpdater) => Promise<Result<void>>
 }
 
-type SystemConfigApi = Pick<Window['api'], 'getSystemConfig' | 'setSystemConfig'>
+type SystemConfigApi = Pick<typeof rendererIpc, 'getSystemConfig' | 'setSystemConfig'>
 
 function getSystemConfigApi(): SystemConfigApi | null {
-  const api = window.api
-
-  if (!api?.getSystemConfig || !api?.setSystemConfig) {
+  if (!rendererIpcAvailable) {
     return null
   }
 
-  return api
+  return rendererIpc
 }
 
 export function useSystemConfigState(): UseSystemConfigStateReturn {

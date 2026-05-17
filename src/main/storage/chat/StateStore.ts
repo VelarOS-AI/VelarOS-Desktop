@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { mkdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises'
+import { existsSync, readdirSync } from 'node:fs'
+import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import type {
@@ -9,9 +9,13 @@ import type {
   ChatSessionContextView,
   ChatSessionStateDiskEntry,
 } from '@velaros/core/types'
+import {
+  writeTextFileAtomically,
+  writeTextFileAtomicallySync,
+} from '@velaros/core/utils/FilePersistence'
 
-import { StoragePaths } from '../../shared/constants/storage'
-import { storagePathService } from '../storage/core/PathService'
+import { StoragePaths } from '../../../shared/constants/storage'
+import { storagePathService } from '../core/PathService'
 
 const ChatSessionStateFileName = 'chat-state-v1.json'
 const SESSION_STATE_VERSION = 1
@@ -48,36 +52,15 @@ class ChatStateStore {
    */
   async saveSession(sessionId: string, data: string): Promise<void> {
     const dir = storagePathService.getSessionWorkspaceDir(sessionId)
-    await mkdir(dir, { recursive: true })
     const finalPath = join(dir, ChatSessionStateFileName)
-    const tmpPath = `${finalPath}.tmp`
-    try {
-      await writeFile(tmpPath, this.buildPayload(data), 'utf-8')
-      await rename(tmpPath, finalPath)
-    } catch (error) {
-      await unlink(tmpPath).catch(() => undefined)
-      throw error
-    }
+    await writeTextFileAtomically(finalPath, this.buildPayload(data))
   }
 
   /** 同步写入，仅在 beforeunload / sendSync 通道中使用；同样走 tmp + rename 原子路径。 */
   saveSessionSync(sessionId: string, data: string): void {
     const dir = storagePathService.getSessionWorkspaceDir(sessionId)
-    mkdirSync(dir, { recursive: true })
     const finalPath = join(dir, ChatSessionStateFileName)
-    const tmpPath = `${finalPath}.tmp`
-    try {
-      writeFileSync(tmpPath, this.buildPayload(data), 'utf-8')
-      renameSync(tmpPath, finalPath)
-    } catch (error) {
-      try {
-        rmSync(tmpPath, { force: true })
-      } catch {
-        // tmp 清理失败本身不应阻塞调用方关闭流程，记录日志即可
-        Log.tag('ChatStateStore').warn('failed to cleanup tmp session state', { tmpPath })
-      }
-      throw error
-    }
+    writeTextFileAtomicallySync(finalPath, this.buildPayload(data))
   }
 
   // ── 读取 ───────────────────────────────────────────────────────────────

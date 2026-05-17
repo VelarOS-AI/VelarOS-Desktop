@@ -198,7 +198,7 @@ function formatValidationDetail(input: BuildWorkbenchActionPromptsInput): string
     return null
   }
 
-  const output = [result.stdout, result.stderr].filter(Boolean).join('\n').trim()
+  const output = [result.stdout, result.stderr].filter((value) => !!value).join('\n').trim()
   if (!output) {
     return null
   }

@@ -38,7 +38,7 @@ export const Checkbox = memo(({
   useLayoutEffect(() => {
     const node = inputRef.current
     if (node) {
-      node.indeterminate = Boolean(indeterminate)
+      node.indeterminate = !!indeterminate
     }
   }, [checked, indeterminate])
 

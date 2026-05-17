@@ -35,7 +35,7 @@ export const Link = memo(
     ({ className, variant, display, asChild = false, external, children, rel, target, ...props }, ref) => {
       const Comp = asChild ? Slot : 'a'
       const resolvedRel =
-        external ? [rel, 'noopener', 'noreferrer'].filter(Boolean).join(' ').trim() || 'noopener noreferrer' : rel
+        external ? [rel, 'noopener', 'noreferrer'].filter((value) => !!value).join(' ').trim() || 'noopener noreferrer' : rel
 
       return (
         <Comp

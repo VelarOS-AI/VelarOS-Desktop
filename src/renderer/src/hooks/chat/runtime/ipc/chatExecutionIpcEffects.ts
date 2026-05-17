@@ -1,21 +1,23 @@
-type ProvideExecutionInputPayload = Parameters<typeof window.api.provideExecutionInput>[0]
+import { rendererIpc } from '@/ipc'
+
+type ProvideExecutionInputPayload = Parameters<typeof rendererIpc.provideExecutionInput>[0]
 type ResolveExecutionConfirmationPayload = Parameters<
-  typeof window.api.resolveExecutionConfirmation
+  typeof rendererIpc.resolveExecutionConfirmation
 >[0]
-type SendChatPayload = Parameters<typeof window.api.sendChat>[0]
+type SendChatPayload = Parameters<typeof rendererIpc.sendChat>[0]
 
 export async function provideChatExecutionInput(
   payload: ProvideExecutionInputPayload
 ): Promise<void> {
-  await window.api.provideExecutionInput(payload)
+  await rendererIpc.provideExecutionInput(payload)
 }
 
 export async function sendChatExecutionRequest(payload: SendChatPayload): Promise<void> {
-  await window.api.sendChat(payload)
+  await rendererIpc.sendChat(payload)
 }
 
 export async function resolveChatExecutionConfirmation(
   payload: ResolveExecutionConfirmationPayload
 ): Promise<void> {
-  await window.api.resolveExecutionConfirmation(payload)
+  await rendererIpc.resolveExecutionConfirmation(payload)
 }

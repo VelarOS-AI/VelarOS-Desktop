@@ -48,7 +48,7 @@ export function isSinglePathLikeMarkdownBlock(code: string): boolean {
   const hasPathPrefix = /^(~\/|\/|\.{1,2}\/|[A-Za-z]:\/)/.test(normalized)
   const hasPathSeparator = normalized.includes('/')
   const hasWhitespace = /\s/.test(value)
-  const pathSegments = normalized.split('/').filter(Boolean)
+  const pathSegments = normalized.split('/').filter((value) => !!value)
   const fileName = pathSegments[pathSegments.length - 1] ?? normalized
   const hasFileExtension = /\.[A-Za-z0-9][A-Za-z0-9_-]{0,12}$/.test(fileName)
 

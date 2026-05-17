@@ -23,7 +23,9 @@
 - 不保留“过渡兼容”的废弃别名，重构时直接改调用方
 - 禁止在业务代码里散落魔法字符串和魔法数字
 - 在布尔上下文中优先直接表达真假，不写多余比较，例如避免 `length > 0`、`=== true`、`=== false`
-- 在类型转换语义明确时，允许使用 `!!value` 和 `+value`；但如果会明显降低可读性或掩盖 `NaN` / 空值语义，则改用显式转换
+- 显式类型转换全项目只保留一种写法：前端/UI 用 `!!value` 和 `+value`，后端/runtime 用 `Boolean(value)` 和 `Number(value)`；禁止 `new Boolean/Number/String`
+- 缺席类型不要手写 `T | null`、`T | undefined` 或 `T | null | undefined`，对外契约用 `LooseOptional<T>`，可省略字段用 `?`
+- `catch` 不允许静默吞错；真实错误按层级上报，无需打断流程的 fallback 也必须用 `Log.tag(...).debug/warn` 说明
 
 ## 命名与文件名
 

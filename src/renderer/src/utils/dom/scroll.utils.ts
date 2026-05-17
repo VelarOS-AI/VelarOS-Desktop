@@ -11,15 +11,11 @@ function resolveScrollTarget(target: ScrollIntoViewTarget): LooseOptional<Elemen
   return typeof target === 'function' ? target() : target
 }
 
-/** Schedule `scrollIntoView` on the next animation frame (SSR-safe). */
+/** Schedule `scrollIntoView` on the next animation frame. */
 export function requestScrollIntoView(
   target: ScrollIntoViewTarget,
   options?: ScrollIntoViewOptions,
 ): void {
-  if (typeof window === 'undefined') {
-    return
-  }
-
   const merged: ScrollIntoViewOptions = {
     ...DEFAULT_SCROLL_INTO_VIEW_OPTIONS,
     ...options,

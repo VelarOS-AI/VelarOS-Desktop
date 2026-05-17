@@ -145,7 +145,7 @@ class ShellEnvService extends Singleton {
         settled = true
         clearTimeout(timeoutId)
         if (code && code !== 0) {
-          reject(new Error(stderr.trim() || `shell exited with code ${code}`))
+          reject(new AppError('PLATFORM', stderr.trim() || `shell exited with code ${code}`))
           return
         }
 

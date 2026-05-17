@@ -169,16 +169,16 @@ import type {
   WorkbenchTerminalStopRequest,
 } from '@velaros/core/types'
 
-import { IpcChannel } from '@shared/constants/ipc'
+import { IpcChannel } from '@velaros/ipc'
 import type {
   IpcEventChannel,
   IpcEventPayload,
   IpcRequestArgs,
   IpcRequestChannel,
   IpcResponse,
-} from '@shared/ipc-contracts'
+} from '@velaros/ipc'
 
-import type { PreloadApi } from './apiContract'
+import type { PreloadApi } from '@velaros/ipc'
 
 function invokeIpc<C extends IpcRequestChannel>(
   channel: C,

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import type { ChatStreamSnapshot } from '@shared/types'
 import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
@@ -30,7 +31,7 @@ export function useChatStreamSnapshotRecovery({
           sessionId: session.id,
           afterSequence: chatStreamingStore.lastStreamSequences.get(session.id) ?? 0,
         }))
-        const snapshots = await window.api.getChatStreamSnapshots({ cursors })
+        const snapshots = await rendererIpc.getChatStreamSnapshots({ cursors })
 
         if (!isActive(generation)) {
           return

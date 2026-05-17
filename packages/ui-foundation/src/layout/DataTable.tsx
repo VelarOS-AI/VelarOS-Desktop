@@ -196,7 +196,7 @@ function DataTablePaginationBar({
               variant="bare"
               value={String(pageSize)}
               options={sizeOptions}
-              onChange={(value) => onPageSizeChange(Number(value))}
+              onChange={(value) => onPageSizeChange(+value)}
             />
           </label>
         ) : null}
@@ -253,12 +253,12 @@ function DataTableInner<T>({
   bodyMaxHeight,
   rowSelection,
 }: DataTableProps<T>): ReactElement {
-  const hasSelection = Boolean(rowSelection)
-  const selectionFit = Boolean(rowSelection && rowSelection.columnWidth === undefined)
+  const hasSelection = !!rowSelection
+  const selectionFit = !!(rowSelection && rowSelection.columnWidth === undefined)
   const selectionColWidth = rowSelection?.columnWidth ?? 36
   const selectionNarrow = !selectionFit && selectionColWidth <= 32
   const colCount = columns.length + (hasSelection ? 1 : 0)
-  const interactive = Boolean(onRowClick)
+  const interactive = !!onRowClick
   const [sortState, setSortState] = useState<DataTableSortState | null>(() => defaultSort ?? null)
 
   const sortedData = useMemo(
@@ -357,7 +357,7 @@ function DataTableInner<T>({
     return sortState.order === 'asc' ? 'ascending' : 'descending'
   }
 
-  const showFooter = Boolean(footerSlot ?? (pagination && !loading))
+  const showFooter = !!(footerSlot ?? (pagination && !loading))
 
   const tableScrollStyle = useMemo((): CSSProperties | undefined => {
     if (bodyMaxHeight === undefined) {
@@ -425,8 +425,8 @@ function DataTableInner<T>({
                     rowSelection.renderSelectionHeader({
                       allPageSelected,
                       somePageSelected,
-                      disabled: Boolean(loading) || visibleRows.length === 0,
-                      loading: Boolean(loading),
+                      disabled: !!loading || visibleRows.length === 0,
+                      loading: !!loading,
                       visibleRowCount: visibleRows.length,
                       togglePageSelection,
                       selectAllAriaLabel: rowSelection.selectAllAriaLabel,

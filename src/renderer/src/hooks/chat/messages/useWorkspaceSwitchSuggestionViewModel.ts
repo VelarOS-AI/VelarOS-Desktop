@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -48,7 +49,7 @@ export function useWorkspaceSwitchSuggestionViewModel({
 
     try {
       const overview = Result.unwrap(
-        await window.api.setActiveWorkspaceRoot(owningSessionId, targetPath)
+        await rendererIpc.setActiveWorkspaceRoot(owningSessionId, targetPath)
       )
 
       if (sessionIdRef.current !== owningSessionId) {

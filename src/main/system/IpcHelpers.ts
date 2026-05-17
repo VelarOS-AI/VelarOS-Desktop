@@ -67,7 +67,7 @@ async function captureSenderWindow(
 ): Promise<SystemWindowScreenshotResult> {
   const win = BrowserWindow.fromWebContents(event.sender)
   if (!win) {
-    throw new Error('当前窗口不可用，无法截图。')
+    throw new AppError('NOT_FOUND', '当前窗口不可用，无法截图。')
   }
 
   const image = await win.capturePage()
@@ -86,7 +86,7 @@ async function relaunchDevelopmentApp(
   request?: SystemRelaunchAppRequest
 ): Promise<void> {
   if (env.NODE_ENV !== 'development') {
-    throw new Error('应用自身重启只允许在开发模式使用。')
+    throw new AppError('VALIDATION', '应用自身重启只允许在开发模式使用。')
   }
 
   log.info('development app relaunch requested', {

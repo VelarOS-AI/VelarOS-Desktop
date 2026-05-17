@@ -84,7 +84,7 @@ export function recommendWorkbenchLanguagePlugins({
     )
     .sort(
       (left, right) =>
-        Number(right.selectedFileMatched) - Number(left.selectedFileMatched) ||
+        +right.selectedFileMatched - +left.selectedFileMatched ||
         right.matchedFileCount - left.matchedFileCount ||
         left.plugin.label.localeCompare(right.plugin.label)
     )

@@ -62,8 +62,8 @@
 
 - `src/shared/**`
 - `src/preload/**`
-- `src/shared/constants/ipc.ts`
-- `src/shared/ipc-contracts.ts`
+- `packages/ipc/src/channels.ts`
+- `packages/ipc/src/contracts.ts`
 - `docs/modules/ipc.md`
 - `docs/modules/shared-contracts.md`
 - 涉及 shared DTO 的跨端测试
@@ -149,4 +149,3 @@
 - `bun run check:architecture`
 - `bun run typecheck`
 - 相关 IPC/shared 测试
-

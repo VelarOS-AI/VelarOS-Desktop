@@ -34,7 +34,7 @@ export function useIntersectionObserver<T extends Element>({
       return undefined
     }
 
-    if (typeof window === 'undefined' || !window.IntersectionObserver) {
+    if (!window.IntersectionObserver) {
       setEntry(null)
       setIsIntersecting(fallbackIsIntersecting)
       return undefined

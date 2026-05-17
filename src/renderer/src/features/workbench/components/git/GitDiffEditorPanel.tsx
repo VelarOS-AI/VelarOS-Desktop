@@ -1,4 +1,5 @@
 import { type ReactElement,useEffect, useMemo, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { FileTypeIcon, Paragraph, ScrollArea, Text } from '@velaros/ui-foundation'
 
@@ -81,7 +82,7 @@ export function GitDiffEditorPanel({
       try {
         if (item.group === 'untracked') {
           const file = Result.unwrap(
-            await window.api.readWorkbenchFile({
+            await rendererIpc.readWorkbenchFile({
               projectRoot,
               path: item.path,
               maxChars: 80_000,
@@ -102,7 +103,7 @@ export function GitDiffEditorPanel({
         }
 
         const result = Result.unwrap(
-          await window.api.getWorkspaceGitDiff(sessionId, {
+          await rendererIpc.getWorkspaceGitDiff(sessionId, {
             path: item.path,
             originalPath: item.originalPath,
             staged: item.group === 'staged',

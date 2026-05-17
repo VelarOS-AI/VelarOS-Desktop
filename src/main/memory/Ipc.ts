@@ -3,7 +3,7 @@
  */
 import { randomUUID } from 'node:crypto'
 
-import { IpcChannel } from '@shared/constants/ipc'
+import { IpcChannel } from '@velaros/ipc'
 import { AppError } from '@shared/error'
 import type {
   MemoryBackgroundJobFinishedEvent,

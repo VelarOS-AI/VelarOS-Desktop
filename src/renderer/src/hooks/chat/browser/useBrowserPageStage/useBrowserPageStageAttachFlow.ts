@@ -1,4 +1,5 @@
 import { type Dispatch, type MutableRefObject, type RefObject, type SetStateAction,useCallback, useRef } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -83,7 +84,7 @@ export function useBrowserPageStageAttachFlow({
     try {
       pendingAttachKeyRef.current = attachKey
       const state = Result.unwrap(
-        await window.api.attachBrowserPage(
+        await rendererIpc.attachBrowserPage(
           targetSessionId,
           webContentsId,
           navigationHistoryLatest.current

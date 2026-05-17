@@ -45,7 +45,7 @@ export function ChatBrowserWindowSurface({
 
   const layout = computeChatBrowserWindowLayout({
     browserChatPopoutOpen: chromeState.browserChatPopoutOpen,
-    hasDebugPane: Boolean(debugPane),
+    hasDebugPane: !!debugPane,
     isBrowserLayoutActive,
     showSessionTransition: chromeState.showSessionTransition,
   })

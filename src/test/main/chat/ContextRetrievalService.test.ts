@@ -5,13 +5,15 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
+import { ChatContextRetrievalService } from '../../../main/chat/ContextRetrievalService'
 import type {
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexSnapshot,
   ChatContextRetrievalIndexStore,
-} from '../../../main/chat/ContextRetrievalIndexStore'
-import { ChatContextRetrievalService } from '../../../main/chat/ContextRetrievalService'
+} from '../../../main/storage/chat/ContextRetrievalIndexStore'
 import type { ChatContextEvidenceRecord, ChatMessage } from '../../../shared/types'
+
+import '../../../shared/extensions'
 
 test('ChatContextRetrievalService retrieves tool payloads and flags repeated handles', async () => {
   const service = new ChatContextRetrievalService(

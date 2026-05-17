@@ -25,6 +25,10 @@ function storage(): Storage {
   return new MemoryLocalStorage() as unknown as Storage
 }
 
+function eventTarget(): Window {
+  return { dispatchEvent: () => true } as unknown as Window
+}
+
 test('workbench preferences normalize invalid values and clamp editor metrics', () => {
   assert.deepEqual(
     normalizeWorkbenchPreferences({
@@ -54,7 +58,7 @@ test('workbench preferences persist only the isolated workbench setting shape', 
       theme: 'darcula',
     },
     localStorage,
-    null
+    eventTarget()
   )
 
   assert.deepEqual(readWorkbenchPreferences(localStorage), {

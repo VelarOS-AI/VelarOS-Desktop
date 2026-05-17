@@ -37,5 +37,5 @@ export function buildSelfIterationPostPromotionResumePrompt(
   const { promotion, promotionReason, ...base } = input
   const body = buildSelfIterationRestartResumePrompt(base)
   const block = buildSelfIterationPromotionSummaryBlock({ promotion, promotionReason })
-  return [body, block].filter(Boolean).join('\n')
+  return [body, block].filter((value) => !!value).join('\n')
 }

@@ -138,7 +138,7 @@ function MainApp(): ReactElement {
   const requestedFocus = isSettingsFocusTarget(requestedFocusParam)
     ? requestedFocusParam
     : undefined
-  const requestedKeyValue = requestedKeyParam ? Number(requestedKeyParam) : Number.NaN
+  const requestedKeyValue = requestedKeyParam ? +requestedKeyParam : Number.NaN
   const requestedKey = Number.isFinite(requestedKeyValue) ? requestedKeyValue : undefined
 
   const openSettingsLocation = (tab: SettingsTab, focus: SettingsFocusTarget): void => {

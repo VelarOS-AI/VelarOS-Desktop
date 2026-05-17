@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import type { WorkbenchDirectoryEntry } from '@shared/types'
@@ -41,7 +42,7 @@ export function useWorkbenchCommandPackageSuggestions({
 
       try {
         const packageJson = Result.unwrap(
-          await window.api.readWorkbenchFile({
+          await rendererIpc.readWorkbenchFile({
             projectRoot: activeProject.rootPath,
             path: 'package.json',
             maxChars: 80_000,

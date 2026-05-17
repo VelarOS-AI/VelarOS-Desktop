@@ -14,7 +14,7 @@ function splitWorkbenchPath(path: string | null): string[] {
     return []
   }
 
-  return path.split('/').filter(Boolean)
+  return path.split('/').filter((value) => !!value)
 }
 
 export function buildWorkbenchPathBreadcrumbs(

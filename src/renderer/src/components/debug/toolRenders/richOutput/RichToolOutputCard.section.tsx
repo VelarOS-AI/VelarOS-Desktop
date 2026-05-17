@@ -59,7 +59,7 @@ export function RichToolOutputCard({
 
     updateBodyHeight()
 
-    if (typeof window === 'undefined' || !window.ResizeObserver) {
+    if (!window.ResizeObserver) {
       return undefined
     }
 

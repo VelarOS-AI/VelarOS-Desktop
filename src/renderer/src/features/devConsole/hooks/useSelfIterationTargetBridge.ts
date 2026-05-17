@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import type { ChatMessage } from '@shared/types'
@@ -68,7 +69,7 @@ function extractMessageText(message: ChatMessage | undefined): string | null {
 }
 
 function normalizeTimeoutMs(value: unknown): number {
-  const parsed = typeof value === 'number' ? value : Number(value)
+  const parsed = typeof value === 'number' ? value : +(value as string | boolean)
   const finite = Number.isFinite(parsed) ? Math.round(parsed) : 90_000
 
   return Math.min(180_000, Math.max(10_000, finite))
@@ -94,8 +95,8 @@ async function activateBridgeWorkspaceRoot(
     return
   }
 
-  Result.unwrap(await window.api.addWorkspaceRoot(sessionId, root))
-  const overview = Result.unwrap(await window.api.setActiveWorkspaceRoot(sessionId, root))
+  Result.unwrap(await rendererIpc.addWorkspaceRoot(sessionId, root))
+  const overview = Result.unwrap(await rendererIpc.setActiveWorkspaceRoot(sessionId, root))
   persistSessionWorkspaceOverview(sessionId, overview)
 }
 
@@ -105,7 +106,7 @@ export function useSelfIterationTargetBridge(): void {
   const stateLatest = useLatest({ chat, locale })
 
   useEffect(() => {
-    if (!window.api.isSelfIterationTarget) {
+    if (!rendererIpc.isSelfIterationTarget) {
       return
     }
 

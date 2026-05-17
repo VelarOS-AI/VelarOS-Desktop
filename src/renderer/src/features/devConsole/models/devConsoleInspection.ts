@@ -77,7 +77,7 @@ export function formatDomOutline(entries: DomOutlineEntry[]): string {
         entry.className ? `.${entry.className.replace(/\s+/g, '.')}` : null,
         entry.label ? `"${entry.label}"` : null,
       ]
-        .filter(Boolean)
+        .filter((value) => !!value)
         .join(' ')
 
       return `${'  '.repeat(entry.depth)}<${entry.tag}>${meta ? ` ${meta}` : ''}`

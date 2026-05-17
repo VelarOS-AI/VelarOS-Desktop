@@ -291,7 +291,7 @@ function buildPlanViewContent(planView: ExecutionPlanView, locale: AppLocale): R
             </Paragraph>
           )
         : null,
-    ].filter(Boolean),
+    ].filter((value) => !!value),
     locale
   )
 }
@@ -372,7 +372,7 @@ function buildExecutionEventContent(event: ExecutionEventRecord, locale: AppLoca
             <pre className={styles.code}>{formatDebugValue(event.payload)}</pre>
           )
         : null,
-    ].filter(Boolean),
+    ].filter((value) => !!value),
     locale
   )
 }
@@ -437,7 +437,7 @@ export function buildExecutionItems(
             getExecutionAdviceLabel(executionAdvice.mode, locale),
             executionAdvice.roleId ? getRoleLabel(executionAdvice.roleId, locale) : null,
           ]
-            .filter(Boolean)
+            .filter((value) => !!value)
             .join(' · '),
           content: renderBlocks(
             [
@@ -478,7 +478,7 @@ export function buildExecutionItems(
                       {translateMessage(locale, 'debug.executionNone')}
                     </Paragraph>
                   ),
-            ].filter(Boolean),
+            ].filter((value) => !!value),
             locale
           ),
         },
@@ -509,7 +509,7 @@ export function buildExecutionItems(
             : translateMessage(locale, 'debug.executionUnknownRole'),
           task.workflowType ? getWorkflowLabel(task.workflowType, locale) : null,
         ]
-          .filter(Boolean)
+          .filter((value) => !!value)
           .join(' · '),
         content: buildExecutionContent(task, depth, locale),
       }

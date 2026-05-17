@@ -5,6 +5,7 @@ import { installRuntimeInspectionBuffer } from '@utils/debug/runtimeInspectionBu
 
 import { RootRuntime } from './RootRuntime'
 
+import './errors'
 import './index.css'
 
 import '@shared/extensions'
@@ -21,7 +22,7 @@ installRuntimeInspectionBuffer()
 const rootElement = document.querySelector('#root')
 
 if (!rootElement) {
-  throw new Error('Missing renderer root element')
+  throw new RendererError('Missing renderer root element')
 }
 
 ReactDOM.createRoot(rootElement).render(<RootRuntime />)

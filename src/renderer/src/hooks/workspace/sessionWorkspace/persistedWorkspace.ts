@@ -11,6 +11,8 @@ import type {
 } from '@shared/types'
 import { getBrowserSiteKey, normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 
+const log = Log.tag('session-workspace-persistence')
+
 export const SESSION_WORKSPACE_STORAGE_KEY = 'velaros-desktop.chat.session-workspaces.v1'
 
 export interface PersistedSessionWorkspace {
@@ -178,10 +180,6 @@ function mergeBrowserNavigationHistory(
 }
 
 function loadPersistedWorkspaceMap(): Record<string, PersistedSessionWorkspace> {
-  if (typeof window === 'undefined') {
-    return {}
-  }
-
   try {
     const raw = window.localStorage.getItem(SESSION_WORKSPACE_STORAGE_KEY)
 
@@ -224,20 +222,17 @@ function loadPersistedWorkspaceMap(): Record<string, PersistedSessionWorkspace> 
     })
 
     return Object.fromEntries(entries)
-  } catch {
+  } catch (error) {
+    log.warn('会话工作区快照读取失败', { error })
     return {}
   }
 }
 
 function persistWorkspaceMap(workspaceMap: Record<string, PersistedSessionWorkspace>): void {
-  if (typeof window === 'undefined') {
-    return
-  }
-
   try {
     window.localStorage.setItem(SESSION_WORKSPACE_STORAGE_KEY, JSON.stringify(workspaceMap))
-  } catch {
-    // 忽略本地存储失败，避免影响聊天主流程
+  } catch (error) {
+    log.warn('会话工作区快照写入失败', { error })
   }
 }
 

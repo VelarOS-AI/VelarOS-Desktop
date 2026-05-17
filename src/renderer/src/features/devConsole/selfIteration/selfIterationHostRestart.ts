@@ -1,6 +1,7 @@
 import type { SelfIterationPromotionResult } from '@shared/types'
 
 const STORAGE_KEY = 'velaros.selfIteration.hostRestartRequest.v1'
+const log = Log.tag('self-iteration-host-restart')
 
 const HOST_RESTART_PATTERNS = [
   /^src\/main\//,
@@ -40,17 +41,11 @@ interface SelfIterationHostRestartStorage {
 
 function getLocalStorage(): SelfIterationHostRestartStorage | null {
   try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      return window.localStorage
-    }
-    if (typeof localStorage !== 'undefined') {
-      return localStorage
-    }
-  } catch {
+    return window.localStorage
+  } catch (error) {
+    log.warn('宿主重启请求无法访问 localStorage', { error })
     return null
   }
-
-  return null
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -147,7 +142,8 @@ export function readSelfIterationHostRestartRequest(
       promotion: parsed.promotion as unknown as SelfIterationPromotionResult,
       requestedAt,
     }
-  } catch {
+  } catch (error) {
+    log.warn('宿主重启请求读取失败', { error })
     return null
   }
 }

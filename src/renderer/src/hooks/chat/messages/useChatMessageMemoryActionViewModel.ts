@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -49,11 +50,11 @@ export function useChatMessageMemoryActionViewModel({
   }, [assistantMessageId, questionMessageId, sessionId])
 
   useEffect(() => {
-    if (!window.api?.onMemoryBackgroundJobFinished) {
+    if (!rendererIpc.onMemoryBackgroundJobFinished) {
       return
     }
 
-    return window.api.onMemoryBackgroundJobFinished((event) => {
+    return rendererIpc.onMemoryBackgroundJobFinished((event) => {
       if (event.jobId !== pendingJobIdRef.current) {
         return
       }
@@ -103,7 +104,7 @@ export function useChatMessageMemoryActionViewModel({
       setStatus('deleting')
 
       try {
-        Result.unwrap(await window.api.deleteMemory(savedMemory.id))
+        Result.unwrap(await rendererIpc.deleteMemory(savedMemory.id))
 
         if (!isCurrentAction()) {
           return
@@ -157,7 +158,7 @@ export function useChatMessageMemoryActionViewModel({
 
     try {
       const result = Result.unwrap(
-        await window.api.createMemoryFromChatQaBackground({
+        await rendererIpc.createMemoryFromChatQaBackground({
           sessionId,
           userMessageId: questionMessageId,
           assistantMessageId,

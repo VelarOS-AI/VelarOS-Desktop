@@ -1,5 +1,6 @@
 import type { SelfIterationRunRecord } from '@shared/types'
 import { type ClosedLoopStage } from '@/features/devConsole/devConsoleClosedLoopStage.utils'
+import { rendererIpc } from '@/ipc'
 
 export async function recordDevConsoleClosedLoopStage(
   sessionId: string,
@@ -15,7 +16,7 @@ export async function recordDevConsoleClosedLoopStage(
         : 'discover'
 
   await Promise.all([
-    window.api
+    rendererIpc
       .updateSelfIterationRun({
         runId: run.id,
         status: 'running',
@@ -23,7 +24,7 @@ export async function recordDevConsoleClosedLoopStage(
         currentStep: `closed-loop:${stage}`,
       })
       .catch(() => null),
-    window.api
+    rendererIpc
       .appendSelfIterationEvent({
         runId: run.id,
         kind: 'status',

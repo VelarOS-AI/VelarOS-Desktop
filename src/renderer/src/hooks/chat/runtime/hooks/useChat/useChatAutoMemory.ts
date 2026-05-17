@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import type { MutableRefObject } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 
@@ -39,7 +40,7 @@ export function useChatAutoMemoryFromAssistantEffect(params: {
         seenIds.add(assistantMessage.id)
         if (
           !autoMemoryEnabled ||
-          !window.api?.createMemoryFromChatQaBackground ||
+          !rendererIpc.createMemoryFromChatQaBackground ||
           hasMemorySaveCard(assistantMessage)
         ) {
           continue
@@ -56,7 +57,7 @@ export function useChatAutoMemoryFromAssistantEffect(params: {
           continue
         }
 
-        void window.api
+        void rendererIpc
           .createMemoryFromChatQaBackground({
             sessionId: session.id,
             userMessageId: questionMessage.id,

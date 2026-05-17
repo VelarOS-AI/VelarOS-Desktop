@@ -379,7 +379,7 @@ export function useDevConsolePageModel({
       : null
 
   const showPromotionIntentMergeCard =
-    Boolean(promotionIntentMergeActionKey) &&
+    !!promotionIntentMergeActionKey &&
     canShowPromotionIntentMerge &&
     promotionMergeHandledForKey !== promotionIntentMergeActionKey
 

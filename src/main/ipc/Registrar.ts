@@ -2,7 +2,7 @@ import type { IpcMainInvokeEvent } from 'electron'
 
 import type { Result } from '@velaros/core/result'
 
-import type { IpcRequestArgs, IpcRequestChannel, IpcResponse } from '@shared/ipc-contracts'
+import type { IpcRequestArgs, IpcRequestChannel, IpcResponse } from '@velaros/ipc'
 
 type IpcResultResponseValue<C extends IpcRequestChannel> =
   IpcResponse<C> extends Result<infer Value> ? Value : never

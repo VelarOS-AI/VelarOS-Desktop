@@ -67,8 +67,8 @@ function resolveCompactPathFromRoot(path: string, workspaceRoot?: string | null)
     return null
   }
 
-  const rootSegments = normalizePathForMatch(normalizedRoot).split('/').filter(Boolean)
-  const suffixSegments = normalizePathForMatch(suffix).split('/').filter(Boolean)
+  const rootSegments = normalizePathForMatch(normalizedRoot).split('/').filter((value) => !!value)
+  const suffixSegments = normalizePathForMatch(suffix).split('/').filter((value) => !!value)
   const maxOverlap = Math.min(rootSegments.length, suffixSegments.length)
 
   for (let overlap = maxOverlap; overlap > 0; overlap -= 1) {

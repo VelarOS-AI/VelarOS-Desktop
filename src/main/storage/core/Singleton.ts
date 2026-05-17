@@ -1,3 +1,5 @@
+import { AppError } from '@shared/error'
+
 /**
  * 进程内单例基类。
  *
@@ -14,7 +16,8 @@ abstract class Singleton {
     }
 
     if (Singleton.instantiatedTypes.has(singletonType)) {
-      throw new Error(
+      throw new AppError(
+        'VALIDATION',
         `${singletonType.name} is a singleton and has already been instantiated. Import the exported instance instead of calling new ${singletonType.name}().`
       )
     }

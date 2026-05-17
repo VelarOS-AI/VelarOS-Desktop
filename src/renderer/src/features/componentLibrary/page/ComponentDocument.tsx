@@ -27,7 +27,7 @@ export const ComponentDocument = memo(function ComponentDocument({
   const { section, entry } = listEntry
   const recommendedExamples = getRecommendedUsageExamples(entry)
   const generalExamples = getGeneralUsageExamples(entry)
-  const hasRecommendations = Boolean(entry.recommendations?.length)
+  const hasRecommendations = !!entry.recommendations?.length
   const showRecommendedSection = hasRecommendations || recommendedExamples.length > 0
   const showGeneralSection = generalExamples.length > 0
 

@@ -7,7 +7,7 @@
 
 当前实现是 **主进程磁盘为权威**，浏览器存储 **不承担** 整份会话列表：
 
-1. **每会话完整状态**：`chat-state-v1.json`，位于该会话的 session workspace 目录下（与 `src/main/chat/StateStore.ts` 中 `SESSION_STATE_FILE` 一致）。由 preload 调主进程 **异步或同步** 写入（流式结束、unmount、`beforeunload` 等时机），内容为序列化后的 `StoredChatSession`。
+1. **每会话完整状态**：`chat-state-v1.json`，位于该会话的 session workspace 目录下（与 `src/main/storage/chat/StateStore.ts` 中 `ChatSessionStateFileName` 一致）。由 preload 调主进程 **异步或同步** 写入（流式结束、unmount、`beforeunload` 等时机），内容为序列化后的 `StoredChatSession`。
 2. **Workspace payload 附件**：`.velaros-chat-payloads.json`（大字段卸载、hydration），规则仍集中在 `chatSessionWorkspacePayloads.ts` 与主进程 `PayloadStore`。
 3. **localStorage**：仅保留少量 **非会话权威** 的提示/抑制类 key（例如自动审批条相关的 suppress flag），**不**再保存 `velaros-desktop.chat.sessions.*` 式的整库会话列表。
 
@@ -27,7 +27,7 @@
 
 - `src/renderer/src/hooks/chat/state/session/chatSessionWorkspacePayloads.ts`
 - `src/shared/constants/workspaceVisibility.ts`
-- `src/main/chat/PayloadStore.ts`
+- `src/main/storage/chat/PayloadStore.ts`
 
 当前 JSON 形状仍以文件内实现为准（`version: 2` 等）。旧版本文件通常会被忽略或按实现降级处理。
 

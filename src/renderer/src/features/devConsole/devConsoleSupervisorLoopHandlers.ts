@@ -1,4 +1,5 @@
 import type { RefObject } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { type SelfIterationRunRecord } from '@shared/types'
@@ -59,7 +60,7 @@ export function createDevConsoleSupervisorLoopHandlers(
     )
     commitSupervisorLoopPlan(nextPlan)
 
-    await window.api
+    await rendererIpc
       .appendSelfIterationEvent({
         runId: plan.runId,
         kind: status === 'failed' ? 'error' : status === 'stopped' ? 'abort' : 'note',
@@ -78,7 +79,7 @@ export function createDevConsoleSupervisorLoopHandlers(
       })
       .catch(() => null)
 
-    await window.api
+    await rendererIpc
       .updateSelfIterationRun({
         runId: plan.runId,
         status: status === 'completed' ? 'completed' : status === 'failed' ? 'failed' : 'paused',
@@ -90,7 +91,7 @@ export function createDevConsoleSupervisorLoopHandlers(
           `监督闭环状态：${status}`,
           `原因：${reason}`,
         ]
-          .filter(Boolean)
+          .filter((value) => !!value)
           .join('\n'),
       })
       .catch(() => null)
@@ -136,7 +137,7 @@ export function createDevConsoleSupervisorLoopHandlers(
       })
       commitSupervisorLoopPlan(nextPlan)
 
-      await window.api
+      await rendererIpc
         .appendSelfIterationEvent({
           runId: plan.runId,
           kind: 'note',
@@ -180,7 +181,7 @@ export function createDevConsoleSupervisorLoopHandlers(
       })
       commitSupervisorLoopPlan(plan)
 
-      await window.api
+      await rendererIpc
         .appendSelfIterationEvent({
           runId: run.id,
           kind: 'note',

@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { mkdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { existsSync, rmSync } from 'node:fs'
+import { readFile, rm } from 'node:fs/promises'
+import { join } from 'node:path'
 
 import type {
   ActiveContextApplyGovernanceDecisionInput,
@@ -19,9 +19,14 @@ import type {
   ActiveContextListOptions,
   ActiveContextUpsertInput,
 } from '@shared/types'
+import { AppError } from '@shared/error'
+import {
+  writeJsonFileAtomically,
+  writeJsonFileAtomicallySync,
+} from '@velaros/core/utils/FilePersistence'
 
-import { AppRuntimeConfig } from '../config/AppRuntimeConfig'
-import { storagePathService } from '../storage/core/PathService'
+import { AppRuntimeConfig } from '../../config/AppRuntimeConfig'
+import { storagePathService } from '../core/PathService'
 
 const activeContextStoreFile = AppRuntimeConfig.activeContext.storage
 const activeContextGovernanceDefaults = AppRuntimeConfig.activeContext.governance
@@ -82,7 +87,7 @@ class ActiveContextStore {
       normalizedSessionId
     )
     if (!artifact) {
-      throw new Error('Invalid active context artifact')
+      throw new AppError('VALIDATION', 'Invalid active context artifact')
     }
 
     if (existingIndex >= 0) {
@@ -272,23 +277,11 @@ class ActiveContextStore {
       return
     }
 
-    await mkdir(dirname(filePath), { recursive: true })
-    const tmpPath = `${filePath}.tmp`
-    try {
-      await writeFile(
-        tmpPath,
-        JSON.stringify({
-          version: activeContextStoreFile.schemaVersion,
-          savedAt: Date.now(),
-          artifacts: normalizedArtifacts,
-        } satisfies StoredActiveContextFile),
-        'utf-8'
-      )
-      await rename(tmpPath, filePath)
-    } catch (error) {
-      await unlink(tmpPath).catch(() => undefined)
-      throw error
-    }
+    await writeJsonFileAtomically(filePath, {
+      version: activeContextStoreFile.schemaVersion,
+      savedAt: Date.now(),
+      artifacts: normalizedArtifacts,
+    } satisfies StoredActiveContextFile)
   }
 
   saveArtifactsSync(sessionId: string, artifacts: ActiveContextArtifact[]): void {
@@ -302,23 +295,11 @@ class ActiveContextStore {
       return
     }
 
-    mkdirSync(dirname(filePath), { recursive: true })
-    const tmpPath = `${filePath}.tmp`
-    try {
-      writeFileSync(
-        tmpPath,
-        JSON.stringify({
-          version: activeContextStoreFile.schemaVersion,
-          savedAt: Date.now(),
-          artifacts: normalizedArtifacts,
-        } satisfies StoredActiveContextFile),
-        'utf-8'
-      )
-      renameSync(tmpPath, filePath)
-    } catch (error) {
-      rmSync(tmpPath, { force: true })
-      throw error
-    }
+    writeJsonFileAtomicallySync(filePath, {
+      version: activeContextStoreFile.schemaVersion,
+      savedAt: Date.now(),
+      artifacts: normalizedArtifacts,
+    } satisfies StoredActiveContextFile)
   }
 
   private normalizeArtifact(

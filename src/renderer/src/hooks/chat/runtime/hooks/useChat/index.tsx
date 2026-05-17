@@ -2,6 +2,7 @@
  * 聊天全局状态：会话列表、流式运行时、持久化与副作用桥接，经 Context 向下分发。
  */
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import type {
   ChatContextCompactionTrigger,
@@ -178,7 +179,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     sessionId: string,
     trigger: ChatContextCompactionTrigger = 'manual'
   ): Promise<void> => {
-    if (compactingSessionIdsRef.current.has(sessionId) || !window.api?.compactChatContext) {
+    if (compactingSessionIdsRef.current.has(sessionId) || !rendererIpc.compactChatContext) {
       return
     }
 
@@ -204,11 +205,11 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       await ensureSessionWorkspacePayloadsHydrated(sessionId)
       const session = stateRef.current.sessions.find((entry) => entry.id === sessionId)
       if (!session || !session.messages.length) {
-        throw new Error('当前会话没有可压缩的上下文。')
+        throw new RendererError('当前会话没有可压缩的上下文。')
       }
 
       const lastMessage = session.messages.at(-1) ?? null
-      const result = await window.api.compactChatContext({
+      const result = await rendererIpc.compactChatContext({
         sessionId,
         messages: serializeMessages(session.messages),
         sourceMessageCount: session.messages.length,
@@ -226,13 +227,13 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       })
 
       if (!result.ok) {
-        throw new Error(result.error.message)
+        throw new RendererError(result.error.message)
       }
 
       const view = result.data.view
       if (!result.data.compacted || !view) {
         const skippedReason = result.data.skippedReason ?? 'no-reduction'
-        throw new Error(`上下文压缩未产生有效视图：${skippedReason}`)
+        throw new RendererError(`上下文压缩未产生有效视图：${skippedReason}`)
       }
 
       const finishedAt = Date.now()
@@ -699,7 +700,7 @@ function useChat(): UseChatReturn {
   const context = useContext(ChatContext)
 
   if (!context) {
-    throw new Error('useChat must be used within ChatProvider')
+    throw new RendererError('useChat must be used within ChatProvider')
   }
 
   return context

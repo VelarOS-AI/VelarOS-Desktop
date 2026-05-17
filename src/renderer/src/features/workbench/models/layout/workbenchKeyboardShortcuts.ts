@@ -18,6 +18,8 @@ import {
   parseKeybinding,
 } from 'tinykeys'
 
+const log = Log.tag('workbench-keyboard-shortcuts')
+
 export type WorkbenchKeyboardShortcutAction =
   | 'close-right-tool'
   | 'quick-open'
@@ -123,7 +125,8 @@ function parseTinykeysShortcut(shortcut: string): KeyBindingPress | null {
     }
     parsedShortcutCache.set(shortcut, press)
     return press
-  } catch {
+  } catch (error) {
+    log.debug('快捷键解析失败', { shortcut, error })
     parsedShortcutCache.set(shortcut, null)
     return null
   }
@@ -217,7 +220,7 @@ function isSupportedShortcutKey(key: string): boolean {
     return false
   }
 
-  const functionKeyNumber = Number(functionKeyMatch[1])
+  const functionKeyNumber = +functionKeyMatch[1]
   return functionKeyNumber >= 1 && functionKeyNumber <= 24
 }
 
@@ -262,7 +265,7 @@ export function shortcutFromWorkbenchKeyboardEvent(
 
 export function formatWorkbenchShortcutForPlatform(
   shortcut: string,
-  platform: string = typeof navigator === 'undefined' ? '' : navigator.platform
+  platform: string = navigator.platform
 ): string {
   const isMac = /Mac|iPhone|iPad/i.test(platform)
   return shortcut.replace(/\bMod\b/g, isMac ? 'Cmd' : 'Ctrl')
@@ -296,7 +299,8 @@ export function readWorkbenchKeyboardShortcutMap(
     return normalizeWorkbenchKeyboardShortcutMap(
       JSON.parse(raw) as Partial<WorkbenchKeyboardShortcutMap>
     )
-  } catch {
+  } catch (error) {
+    log.warn('工作台快捷键配置读取失败', { error })
     return DEFAULT_WORKBENCH_KEYBOARD_SHORTCUT_MAP
   }
 }
@@ -304,11 +308,11 @@ export function readWorkbenchKeyboardShortcutMap(
 export function saveWorkbenchKeyboardShortcutMap(
   map: WorkbenchKeyboardShortcutMap,
   storage: Storage = window.localStorage,
-  target: Window | null = typeof window === 'undefined' ? null : window
+  target: Window = window
 ): void {
   const normalized = normalizeWorkbenchKeyboardShortcutMap(map)
   storage.setItem(STORAGE_KEY, JSON.stringify(normalized))
-  target?.dispatchEvent(
+  target.dispatchEvent(
     new CustomEvent(WORKBENCH_KEYMAP_CHANGED_EVENT, {
       detail: normalized,
     })

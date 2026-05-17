@@ -1,5 +1,6 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { CodeIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import { rendererIpc } from '@/ipc'
 
 import { Text } from '@velaros/ui-foundation'
 import { CompactToolRow } from '@velaros/ui-velar'
@@ -201,7 +202,7 @@ const FileChangeToolRender = memo(
       setIsLoadingPreview(true)
 
       try {
-        setPreview(Result.unwrap(await window.api.getFileChangePreview(sessionId, change.changeId)))
+        setPreview(Result.unwrap(await rendererIpc.getFileChangePreview(sessionId, change.changeId)))
       } catch {
         setPreview(null)
       } finally {
@@ -220,7 +221,7 @@ const FileChangeToolRender = memo(
       }
 
       try {
-        Result.unwrap(await window.api.openPath(sessionId, entryToOpen.path))
+        Result.unwrap(await rendererIpc.openPath(sessionId, entryToOpen.path))
       } catch (error) {
         globalMessageLatest.current.open({
           title: tLatest.current('chat.fileChangeOpenErrorTitle'),
@@ -242,9 +243,9 @@ const FileChangeToolRender = memo(
       try {
         const changeId = entryToToggle.changeIds[0]
         if (entryToToggle.rolledBack) {
-          Result.unwrap(await window.api.restoreFileChange(sessionId, changeId))
+          Result.unwrap(await rendererIpc.restoreFileChange(sessionId, changeId))
         } else {
-          Result.unwrap(await window.api.rollbackFileChange(sessionId, changeId))
+          Result.unwrap(await rendererIpc.rollbackFileChange(sessionId, changeId))
         }
       } catch (error) {
         globalMessageLatest.current.open({

@@ -7,6 +7,7 @@ import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
 import type { ChatNoticeMeta } from '@utils/chat/chatStatus.utils'
 import type { GlobalMessageApiRef } from '@/contexts/globalMessageRef.types'
 import type { DevConsoleLocalStateSnapshot } from '@/features/devConsole/hooks/useDevConsoleLocalState'
+import { rendererIpc } from '@/ipc'
 
 /** Narrow slice of chat ledger hooks used when dispatching self-iteration prompts. */
 interface SelfIterationLedgerDispatchSlice {
@@ -100,7 +101,7 @@ export function createDispatchSelfIterationPrompt(
       }
       await input.sendMessage(submission)
       Result.unwrap(
-        await window.api.appendSelfIterationEvent({
+        await rendererIpc.appendSelfIterationEvent({
           runId: run.id,
           kind: 'chat-dispatched',
           title: options.eventTitle,
@@ -115,7 +116,7 @@ export function createDispatchSelfIterationPrompt(
       return true
     } catch (error) {
       if (runId) {
-        await window.api
+        await rendererIpc
           .appendSelfIterationEvent({
             runId,
             kind: 'error',

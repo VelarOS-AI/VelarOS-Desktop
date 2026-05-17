@@ -17,7 +17,7 @@ export function formatTargetDomOutline(
         entry.visible === false ? 'hidden' : null,
         entry.label ? `"${entry.label}"` : null,
       ]
-        .filter(Boolean)
+        .filter((value) => !!value)
         .join(' ')
 
       return `${'  '.repeat(entry.depth)}<${entry.tag}>${meta ? ` ${meta}` : ''}`
@@ -42,7 +42,7 @@ export function formatTargetRuntimeSnapshotForPrompt(
         entry.clickable ? 'clickable' : null,
         entry.label ? `"${entry.label}"` : null,
       ]
-        .filter(Boolean)
+        .filter((value) => !!value)
         .join(' ')
       return `${'  '.repeat(entry.depth)}<${entry.tag}>${meta ? ` ${meta}` : ''}`
     })
@@ -91,7 +91,7 @@ export function buildTargetSnapshotSummary(
     snapshot.screenshot
       ? `截图：${snapshot.screenshot.width}x${snapshot.screenshot.height}`
       : null,
-  ].filter(Boolean)
+  ].filter((value) => !!value)
 
   return parts.join(' · ')
 }
@@ -117,7 +117,7 @@ export function buildTargetSnapshotLedgerPayload(
     domCount: snapshot.domOutline.length,
     consoleCount: snapshot.consoleEntries.length,
     runtimeErrorCount: snapshot.runtimeErrors.length,
-    hasScreenshot: Boolean(snapshot.screenshot),
+    hasScreenshot: !!snapshot.screenshot,
     screenshotWidth: snapshot.screenshot?.width ?? null,
     screenshotHeight: snapshot.screenshot?.height ?? null,
     error: snapshot.error,

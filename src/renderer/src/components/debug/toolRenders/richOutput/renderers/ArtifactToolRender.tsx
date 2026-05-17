@@ -5,6 +5,7 @@ import {
   FolderOpenIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
+import { rendererIpc } from '@/ipc'
 
 import { IconButton, Text } from '@velaros/ui-foundation'
 
@@ -49,7 +50,7 @@ export const ArtifactToolRender = memo(function ArtifactToolRender({
   const artifactType = readString(result?.type) ?? readString(args?.type)
   const bytes = formatBytes(readNumber(result?.bytes))
   const title = readString(result?.title) ?? readString(args?.title) ?? filename
-  const subtitle = [filename, bytes].filter(Boolean).join(' · ')
+  const subtitle = [filename, bytes].filter((value) => !!value).join(' · ')
 
   if (block.error) {
     return (
@@ -68,9 +69,9 @@ export const ArtifactToolRender = memo(function ArtifactToolRender({
 
     try {
       if (kind === 'open') {
-        Result.unwrap(await window.api.openPath(sessionId, path))
+        Result.unwrap(await rendererIpc.openPath(sessionId, path))
       } else {
-        Result.unwrap(await window.api.revealPath(sessionId, path))
+        Result.unwrap(await rendererIpc.revealPath(sessionId, path))
       }
     } catch (errorValue) {
       noticeLatest.current.error({

@@ -1,4 +1,5 @@
 import { type MutableRefObject, useEffect } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import type { ChatRunStatus } from '@hooks/chat'
 import { useMemoizedFn } from '@hooks/generic'
@@ -256,7 +257,7 @@ export function useDevConsoleSupervisorLoopDrive(
     }))
 
     void (async () => {
-      await window.api
+      await rendererIpc
         .appendSelfIterationEvent({
           runId: pendingResume.runId,
           kind: 'resume',
@@ -300,7 +301,7 @@ export function useDevConsoleSupervisorLoopDrive(
           })
           commitSupervisorLoopPlan(resumedPlan)
         }
-        await window.api
+        await rendererIpc
           .updateSelfIterationRun({
             runId: activeSelfRun.id,
             status: 'running',

@@ -77,3 +77,17 @@ const next = {
 - Promise 必须 `await`、`return` 或 `void`，不能悬空。
 - 对象字段用 shorthand，数组类型用 `T[]`，对象复制用 spread。
 - 不新增无说明的 `eslint-disable`；确实需要时写清楚原因。
+
+## 显式转换
+
+- 前端和 UI 包统一用符号转换：布尔值写 `!!value`，数字写 `+value`。
+- 后端、runtime 和非 UI 包统一用函数转换：布尔值写 `Boolean(value)`，数字写 `Number(value)`。
+- 不把 `Boolean` 当作 `filter(Boolean)` / `findLast(Boolean)` 这类 callback 使用，改成 `(value) => !!value`。
+- 禁止 `new Boolean(...)`、`new Number(...)`、`new String(...)`。
+- `LooseOptional<T>` 是缺席类型包装器；新增对外契约不要手写 `T | null` 或 `T | undefined`。
+
+## 错误处理
+
+- 业务代码不直接 `new Error(...)`；使用 `AppError` 或当前层的领域错误包装器。renderer 使用全局 `RendererError`，不从文件里导入。
+- `catch` 必须处理错误：重新抛出、返回显式错误结果、展示用户消息，或通过 `Log.tag(...).debug/warn/error` 记录 fallback 原因。
+- renderer 真实用户可感知错误必须进入 UI 提示；无需打断用户流程的 fallback 只记录日志。

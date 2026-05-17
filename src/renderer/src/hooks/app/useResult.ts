@@ -3,10 +3,11 @@
  *
  * 使用方式：
  *   const { run, loading, error } = useResult()
- *   await run(() => window.api.xxx(), (data) => setState(data))
+ *   await run(() => rendererIpc.xxx(), (data) => setState(data))
  */
 
 import { useCallback } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import type { SerializedError } from '@shared/error'
 import { AppError } from '@shared/error'

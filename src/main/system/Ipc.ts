@@ -1,4 +1,4 @@
-import { IpcChannel } from '@shared/constants/ipc'
+import { IpcChannel } from '@velaros/ipc'
 import type {
   BrowserPageNavigationResult,
   BrowserPageWindowState,

@@ -11,6 +11,7 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
+import { rendererIpc } from '@/ipc'
 
 import {
   Button,
@@ -446,8 +447,7 @@ function StandaloneWorkbenchPage({
 
   /** `titleBarStyle: hiddenInset`: reserve horizontal inset for macOS traffic lights on the standalone window */
   const macTitleInset =
-    typeof navigator !== 'undefined' &&
-    (/^Mac/i.test(navigator.platform) || /\bMac OS X\b/i.test(navigator.userAgent))
+    /^Mac/i.test(navigator.platform) || /\bMac OS X\b/i.test(navigator.userAgent)
 
   useWorkbenchKeyboardShortcuts({
     activeRightTool: surface.activeRightTool,
@@ -610,7 +610,7 @@ function StandaloneWorkbenchPage({
 
     try {
       const file = Result.unwrap(
-        await window.api.readWorkbenchFile({
+        await rendererIpc.readWorkbenchFile({
           projectRoot: entry.rootPath,
           path: entry.path,
           maxChars: LIGHT_FILE_PREVIEW_MAX_CHARS,
@@ -739,7 +739,7 @@ function StandaloneWorkbenchPage({
 
     try {
       Result.unwrap(
-        await window.api.readWorkbenchFile({
+        await rendererIpc.readWorkbenchFile({
           projectRoot: project.rootPath,
           path: WORKBENCH_NATIVE_AI_RULES_PATH,
           maxChars: 1,
@@ -748,7 +748,7 @@ function StandaloneWorkbenchPage({
     } catch {
       try {
         Result.unwrap(
-          await window.api.createWorkbenchEntry({
+          await rendererIpc.createWorkbenchEntry({
             projectRoot: project.rootPath,
             parentPath: '.',
             name: '.velar',
@@ -779,7 +779,7 @@ function StandaloneWorkbenchPage({
             ].join('\n')
 
       Result.unwrap(
-        await window.api.saveWorkbenchFile({
+        await rendererIpc.saveWorkbenchFile({
           projectRoot: project.rootPath,
           path: WORKBENCH_NATIVE_AI_RULES_PATH,
           content,
@@ -929,7 +929,7 @@ function StandaloneWorkbenchPage({
           </aside>
           <div
             className={[styles.verticalResizeHandle, styles.fileResizeHandle]
-              .filter(Boolean)
+              .filter((value) => !!value)
               .join(' ')}
             role="separator"
             aria-orientation="vertical"
@@ -1029,7 +1029,7 @@ function StandaloneWorkbenchPage({
 
           <div
             className={[styles.verticalResizeHandle, styles.rightResizeHandle]
-              .filter(Boolean)
+              .filter((value) => !!value)
               .join(' ')}
             role="separator"
             aria-orientation="vertical"

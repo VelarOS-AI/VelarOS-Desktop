@@ -10,6 +10,7 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
+import { rendererIpc } from '@/ipc'
 
 import { Button, Text, Title } from '@velaros/ui-foundation'
 import { CopyButton } from '@velaros/ui-velar'
@@ -339,7 +340,7 @@ export function ActionPanel({
       }
 
       setActionRuns(readWorkbenchActionRuns(owningProjectId))
-      await window.api.openChatWindow()
+      await rendererIpc.openChatWindow()
     } catch {
       if (activeWorkbenchProjectRef.current !== owningProjectId) {
         return

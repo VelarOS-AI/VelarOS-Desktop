@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import type { ChatConfig } from '@shared/types'
@@ -72,7 +73,7 @@ export function useChatConfigPersistence({
       }
 
       try {
-        const result = await window.api.setChatConfig(normalizedConfig)
+        const result = await rendererIpc.setChatConfig(normalizedConfig)
 
         if (!isActive(generation)) {
           return result.ok

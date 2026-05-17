@@ -1,4 +1,5 @@
 import { type RefObject,useEffect, useLayoutEffect, useMemo, useRef, useState,  } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -146,7 +147,7 @@ export function useBrowserPageStage({
       try {
         setNavigationAction(action)
         const result = Result.unwrap(
-          await window.api.navigateBrowserPage(targetSessionId, {
+          await rendererIpc.navigateBrowserPage(targetSessionId, {
             action,
             ...(action === 'goto' ? { url: nextUrl } : {}),
           })
@@ -193,7 +194,7 @@ export function useBrowserPageStage({
     try {
       setIsCapturing(true)
       const screenshot = Result.unwrap(
-        await window.api.captureBrowserPageScreenshot(targetSessionId, {
+        await rendererIpc.captureBrowserPageScreenshot(targetSessionId, {
           width,
           height,
         })
@@ -209,7 +210,7 @@ export function useBrowserPageStage({
         actionLabel: tLatest.current('browser.openScreenshot'),
         showClose: true,
         onAction: () => {
-          void window.api.openPath(targetSessionId, screenshot.path)
+          void rendererIpc.openPath(targetSessionId, screenshot.path)
         },
       })
     } catch (err) {
@@ -243,7 +244,7 @@ export function useBrowserPageStage({
       if (exitBrowserCustom) {
         await exitBrowserCustom()
       } else {
-        Result.unwrap(await window.api.leaveBrowserSite(targetSessionId))
+        Result.unwrap(await rendererIpc.leaveBrowserSite(targetSessionId))
       }
 
       if (sessionIdRef.current !== targetSessionId) {
@@ -312,7 +313,7 @@ export function useBrowserPageStage({
       webview?.removeEventListener('did-fail-load', handleWebviewStopLoading)
       webview?.removeEventListener('did-navigate', handleWebviewNavigate)
       webview?.removeEventListener('did-navigate-in-page', handleWebviewNavigate)
-      void window.api.detachBrowserPage(sessionId)
+      void rendererIpc.detachBrowserPage(sessionId)
     }
   }, [clearAttachRetry, hasBrowserContext, resetPageLoadingState, sessionId])
 

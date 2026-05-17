@@ -1,5 +1,7 @@
 import type { CSSProperties } from 'react'
 
+const log = Log.tag('workbench-preferences')
+
 export type WorkbenchThemeId = 'light' | 'classic' | 'graphite' | 'darcula'
 export type WorkbenchDensity = 'compact' | 'balanced' | 'comfortable'
 export type WorkbenchAccent = 'blue' | 'teal' | 'amber' | 'violet'
@@ -88,7 +90,8 @@ export function readWorkbenchPreferences(
     }
 
     return normalizeWorkbenchPreferences(JSON.parse(raw) as Partial<WorkbenchPreferences>)
-  } catch {
+  } catch (error) {
+    log.warn('工作台偏好读取失败', { error })
     return DEFAULT_WORKBENCH_PREFERENCES
   }
 }
@@ -96,11 +99,11 @@ export function readWorkbenchPreferences(
 export function saveWorkbenchPreferences(
   preferences: WorkbenchPreferences,
   storage: Storage = window.localStorage,
-  target: Window | null = typeof window === 'undefined' ? null : window
+  target: Window = window
 ): void {
   const normalized = normalizeWorkbenchPreferences(preferences)
   storage.setItem(STORAGE_KEY, JSON.stringify(normalized))
-  target?.dispatchEvent(
+  target.dispatchEvent(
     new CustomEvent(WORKBENCH_PREFERENCES_CHANGED_EVENT, {
       detail: normalized,
     })

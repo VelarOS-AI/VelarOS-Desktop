@@ -426,8 +426,10 @@ export function estimateContextUsage(
     typeof options.contextWindow === 'number' && Number.isFinite(options.contextWindow)
       ? Math.max(1, Math.floor(options.contextWindow))
       : resolveModelContextWindow(model)
-  const tokenPercent = +((estimatedTokens / contextWindow) * 100).toFixed(2)
-  const payloadPercent = +((estimatedChars / ContextUsagePayloadWindowChars) * 100).toFixed(2)
+  const tokenPercent = Number(((estimatedTokens / contextWindow) * 100).toFixed(2))
+  const payloadPercent = Number(
+    ((estimatedChars / ContextUsagePayloadWindowChars) * 100).toFixed(2)
+  )
 
   return {
     estimatedTokens,

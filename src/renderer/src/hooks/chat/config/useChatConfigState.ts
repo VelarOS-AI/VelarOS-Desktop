@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import {
   DefaultChatConfig, getChatProviderPreset, getVisibleProviderModels, } from '@shared/constants/chat'
@@ -113,7 +114,7 @@ export function useChatConfigState({
       setIsLoading(true)
       setError(null)
 
-      const result = await window.api.getChatConfig()
+      const result = await rendererIpc.getChatConfig()
       const data = Result.unwrap(result)
       const loadedConfig = buildLoadedChatConfig(data)
       const normalizedConfig = normalizeChatConfig(loadedConfig)

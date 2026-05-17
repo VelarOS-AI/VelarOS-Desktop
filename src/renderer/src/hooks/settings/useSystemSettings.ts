@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { SystemDefaultEditorSystemId } from '@shared/constants/defaultEditor'
 import { AppError } from '@shared/error'
@@ -94,7 +95,7 @@ export function useSystemSettings(): UseSystemSettingsReturn {
   useEffect(() => {
     const generation = startDefaultEditorsRequest()
 
-    void window.api
+    void rendererIpc
       .listDefaultEditors()
       .then((result) => {
         if (!isDefaultEditorsRequestActive(generation)) {
@@ -194,7 +195,7 @@ export function useSystemSettings(): UseSystemSettingsReturn {
     setIsPickingScanRoot(true)
 
     try {
-      const pickedPath = Result.unwrap(await window.api.pickDirectory())
+      const pickedPath = Result.unwrap(await rendererIpc.pickDirectory())
       if (!pickedPath) {
         return
       }

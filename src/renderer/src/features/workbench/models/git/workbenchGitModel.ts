@@ -31,7 +31,7 @@ const ToneOrder: Record<WorkbenchGitDecorationTone, number> = {
 }
 
 function fileNameFromPath(path: string): string {
-  return path.split('/').findLast(Boolean) ?? path
+  return path.split('/').findLast((value) => !!value) ?? path
 }
 
 export function getWorkbenchGitChangeDisplayPath(item: WorkspaceGitFileStatusEntry): string {
@@ -77,7 +77,7 @@ function getChangeGroup(entry: WorkspaceGitFileStatusEntry): WorkbenchGitChangeG
 }
 
 function getPathAncestors(path: string): string[] {
-  const parts = path.split('/').filter(Boolean)
+  const parts = path.split('/').filter((value) => !!value)
   const ancestors: string[] = []
 
   for (let index = 1; index < parts.length; index += 1) {

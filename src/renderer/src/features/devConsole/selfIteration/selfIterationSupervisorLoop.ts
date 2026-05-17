@@ -71,6 +71,7 @@ interface EvaluateSelfIterationSupervisorLoopInput {
 }
 
 const STORAGE_KEY = 'velaros.selfIteration.supervisorLoop.v1'
+const log = Log.tag('self-iteration-supervisor-loop')
 const DEFAULT_MAX_ROUNDS = 4
 const MIN_MAX_ROUNDS = 1
 const MAX_MAX_ROUNDS = 8
@@ -94,17 +95,11 @@ function isAutoRepairBlockingSupervisorLoop(input: {
 
 function getLocalStorage(): SelfIterationSupervisorLoopStorage | null {
   try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      return window.localStorage
-    }
-    if (typeof localStorage !== 'undefined') {
-      return localStorage
-    }
-  } catch {
+    return window.localStorage
+  } catch (error) {
+    log.warn('监督循环无法访问 localStorage', { error })
     return null
   }
-
-  return null
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -129,7 +124,7 @@ function readStatus(value: unknown): SelfIterationSupervisorLoopStatus | null {
 }
 
 export function normalizeSelfIterationLoopMaxRounds(value: unknown): number {
-  const parsed = typeof value === 'number' ? value : Number(value)
+  const parsed = typeof value === 'number' ? value : +(value as string | boolean)
   const finite = Number.isFinite(parsed) ? Math.round(parsed) : DEFAULT_MAX_ROUNDS
 
   return Math.min(MAX_MAX_ROUNDS, Math.max(MIN_MAX_ROUNDS, finite))
@@ -262,7 +257,8 @@ export function readSelfIterationSupervisorLoopPlan(
       lastVerificationTraceId: readString(parsed.lastVerificationTraceId),
       stopReason: readString(parsed.stopReason),
     }
-  } catch {
+  } catch (error) {
+    log.warn('监督循环计划读取失败', { error })
     return null
   }
 }

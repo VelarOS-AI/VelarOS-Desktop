@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import type { MemoryBackgroundJobFinishedEvent } from '@shared/types'
 
@@ -6,11 +7,11 @@ export function useMemoryBackgroundJobSubscription(
   appendMemorySaveCard: (event: MemoryBackgroundJobFinishedEvent) => void
 ): void {
   useEffect(() => {
-    if (!window.api?.onMemoryBackgroundJobFinished) {
+    if (!rendererIpc.onMemoryBackgroundJobFinished) {
       return
     }
 
-    return window.api.onMemoryBackgroundJobFinished((event) => {
+    return rendererIpc.onMemoryBackgroundJobFinished((event) => {
       appendMemorySaveCard(event)
     })
   }, [appendMemorySaveCard])

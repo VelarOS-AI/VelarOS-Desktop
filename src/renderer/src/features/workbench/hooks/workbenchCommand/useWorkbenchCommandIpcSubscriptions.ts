@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import {
   createRunOutputLine,
@@ -14,7 +15,7 @@ export function useWorkbenchCommandIpcSubscriptions(
   setTerminalSessions: Dispatch<SetStateAction<WorkbenchTerminalSessionView[]>>
 ): void {
   useEffect(() => {
-    const unsubscribeRunOutput = window.api.onWorkbenchRunCommandOutput((event) => {
+    const unsubscribeRunOutput = rendererIpc.onWorkbenchRunCommandOutput((event) => {
       if (event.runId !== activeRunIdRef.current || !event.chunk) {
         return
       }
@@ -24,7 +25,7 @@ export function useWorkbenchCommandIpcSubscriptions(
       )
     })
 
-    const unsubscribe = window.api.onWorkbenchTerminalOutput((event) => {
+    const unsubscribe = rendererIpc.onWorkbenchTerminalOutput((event) => {
       setTerminalSessions((current) =>
         current.map((session) => {
           if (session.id !== event.sessionId) {

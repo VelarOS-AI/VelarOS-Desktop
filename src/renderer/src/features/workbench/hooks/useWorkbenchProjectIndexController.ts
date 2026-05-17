@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -53,7 +54,7 @@ export function useWorkbenchProjectIndexController({
 
     try {
       const result = Result.unwrap(
-        await window.api.getWorkbenchProjectAiIndexStatus({
+        await rendererIpc.getWorkbenchProjectAiIndexStatus({
           projectRoot: owningProject.rootPath,
         })
       )
@@ -87,7 +88,7 @@ export function useWorkbenchProjectIndexController({
 
     try {
       const result = Result.unwrap(
-        await window.api.indexWorkbenchProject({
+        await rendererIpc.indexWorkbenchProject({
           projectRoot: owningProjectRoot,
           maxDepth: 4,
           maxFiles: 120,
@@ -148,7 +149,7 @@ export function useWorkbenchProjectIndexController({
 
       try {
         const result = Result.unwrap(
-          await window.api.startWorkbenchProjectAiIndex({
+          await rendererIpc.startWorkbenchProjectAiIndex({
             projectRoot: owningProject.rootPath,
             maxDepth: 4,
             maxFiles: 120,

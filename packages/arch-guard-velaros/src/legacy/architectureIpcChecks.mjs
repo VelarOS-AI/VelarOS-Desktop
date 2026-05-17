@@ -9,6 +9,8 @@ import {
 } from './architectureFileUtils.mjs'
 import { extractImports } from './architectureImportUtils.mjs'
 import {
+  IPC_CHANNEL_FILE,
+  IPC_CONTRACTS_FILE,
   MAIN_IPC_BASE_FILE,
   MAIN_IPC_DIR,
   MAIN_IPC_REGISTRAR_FILE,
@@ -18,8 +20,6 @@ import {
   PRELOAD_API_FILE,
   PRELOAD_TYPES_FILE,
   ROOT_DIR,
-  SHARED_IPC_CONTRACTS_FILE,
-  SHARED_IPC_FILE,
   SOURCE_EXTENSIONS,
 } from './architecturePaths.mjs'
 import { ALLOWED_NON_IPC_HANDLER_FILES } from './architecturePolicies.mjs'
@@ -75,11 +75,11 @@ function checkMainIpcRegistrationShape(context, report) {
 
 function checkIpcContractCoverage(report) {
   const contractSection = report.section('IPC contract coverage')
-  const ipcMembers = collectStringEnumMembers(SHARED_IPC_FILE, 'IpcChannel')
+  const ipcMembers = collectStringEnumMembers(IPC_CHANNEL_FILE, 'IpcChannel')
   const sharedIpcContractsSource = stripCodeComments(
-    readFileSync(SHARED_IPC_CONTRACTS_FILE, 'utf-8')
+    readFileSync(IPC_CONTRACTS_FILE, 'utf-8')
   )
-  const sharedIpcContractMembers = collectIpcContractMembers(SHARED_IPC_CONTRACTS_FILE)
+  const sharedIpcContractMembers = collectIpcContractMembers(IPC_CONTRACTS_FILE)
 
   if (
     !sharedIpcContractsSource.includes('type IpcRequestContracts') ||
@@ -92,19 +92,21 @@ function checkIpcContractCoverage(report) {
     !sharedIpcContractsSource.includes('type IpcRequestArgs<')
   ) {
     contractSection.add(
-      'src/shared/ipc-contracts.ts must expose request/event contracts and typed channel helper aliases.'
+      'packages/ipc/src/contracts.ts must expose request/event contracts and typed channel helper aliases.'
     )
   }
 
   for (const name of ipcMembers.keys()) {
     if (!sharedIpcContractMembers.has(name)) {
-      contractSection.add(`${name}: missing from src/shared/ipc-contracts.ts.`)
+      contractSection.add(`${name}: missing from packages/ipc/src/contracts.ts.`)
     }
   }
 
   for (const name of sharedIpcContractMembers) {
     if (!ipcMembers.has(name)) {
-      contractSection.add(`${name}: declared in ipc-contracts.ts but missing from IpcChannel.`)
+      contractSection.add(
+        `${name}: declared in packages/ipc/src/contracts.ts but missing from IpcChannel.`
+      )
     }
   }
 
@@ -137,7 +139,7 @@ function checkMainIpcBaseBindings(report) {
   const mainIpcRegistrarSource = stripCodeComments(readFileSync(MAIN_IPC_REGISTRAR_FILE, 'utf-8'))
 
   if (
-    !mainIpcBaseSource.includes("from '@shared/ipc-contracts'") ||
+    !mainIpcBaseSource.includes("from '@velaros/ipc'") ||
     !mainIpcBaseSource.includes('IpcRequestArgs<C>') ||
     !mainIpcBaseSource.includes('IpcResponse<C>') ||
     !mainIpcBaseSource.includes('IpcResultHandler<C>') ||
@@ -155,7 +157,7 @@ function checkMainIpcBaseBindings(report) {
   }
 
   if (
-    !mainIpcRegistrarSource.includes("from '@shared/ipc-contracts'") ||
+    !mainIpcRegistrarSource.includes("from '@velaros/ipc'") ||
     !mainIpcRegistrarSource.includes('IpcRequestArgs<C>') ||
     !mainIpcRegistrarSource.includes('IpcResponse<C>')
   ) {
@@ -186,21 +188,23 @@ function checkPreloadApiBindings(report) {
   ])
 
   if (!preloadApiContractSource.includes('export interface PreloadApi')) {
-    preloadSection.add('src/preload/apiContract.ts must export the canonical PreloadApi interface.')
-  }
-
-  if (
-    !preloadTypesSource.includes("import type { PreloadApi } from './apiContract'") ||
-    !preloadTypesSource.includes('api: PreloadApi') ||
-    /api\s*:\s*{/.test(preloadTypesSource)
-  ) {
     preloadSection.add(
-      'src/preload/index.d.ts must only bind Window.api to PreloadApi from apiContract.ts.'
+      'packages/ipc/src/preloadApiContract.ts must export the canonical PreloadApi interface.'
     )
   }
 
   if (
-    !preloadApiSource.includes("import type { PreloadApi } from './apiContract'") ||
+    !preloadTypesSource.includes("import type { PreloadApi } from '@velaros/ipc'") ||
+    !preloadTypesSource.includes('api: PreloadApi') ||
+    /api\s*:\s*{/.test(preloadTypesSource)
+  ) {
+    preloadSection.add(
+      'src/preload/index.d.ts must only bind Window.api to PreloadApi from @velaros/ipc.'
+    )
+  }
+
+  if (
+    !preloadApiSource.includes("import type { PreloadApi } from '@velaros/ipc'") ||
     !preloadApiSource.includes('satisfies PreloadApi')
   ) {
     preloadSection.add(
@@ -230,13 +234,9 @@ function checkPreloadApiBindings(report) {
   for (const filePath of [PRELOAD_API_FILE, PRELOAD_API_CONTRACT_FILE]) {
     const source = stripCodeComments(readFileSync(filePath, 'utf-8'))
     for (const specifier of extractImports(source)) {
-      if (
-        specifier.startsWith('@shared/') &&
-        specifier !== '@shared/constants/ipc' &&
-        specifier !== '@shared/ipc-contracts'
-      ) {
+      if (specifier.startsWith('@shared/')) {
         preloadSection.add(
-          `${normalizePathSeparators(relative(ROOT_DIR, filePath))} -> ${specifier}: preload must import publishable shared contracts from @velaros/core; only app-private IPC may use @shared.`
+          `${normalizePathSeparators(relative(ROOT_DIR, filePath))} -> ${specifier}: preload must import publishable shared contracts from @velaros/core or app-private IPC from @velaros/ipc.`
         )
       }
     }

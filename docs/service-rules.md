@@ -20,8 +20,9 @@
 
 ## IPC / Shared 边界
 
-- IPC channel 只在 `src/shared/constants/ipc.ts` 定义。
-- IPC request / response / event DTO 按 feature 放在 `src/shared/types/**`。
+- IPC channel 只在 `packages/ipc/src/channels.ts` 定义。
+- IPC request / response / event contract 只在 `packages/ipc/src/contracts.ts` 绑定。
+- IPC 业务 DTO 优先放在 `@velaros/core` 或对应能力 package，`@velaros/ipc` 只负责跨进程 contract 聚合。
 - Feature IPC handler 放在 `src/main/*/Ipc.ts`；system 当前使用 `src/main/system/Ipc.ts`。
 - Service 不新增 `ipcMain.handle`。
 - IPC adapter 继承 `IpcEndpoint`（`src/main/ipc/Base.ts`）。
@@ -43,7 +44,8 @@
 
 | 问题 | 应落层级 |
 | --- | --- |
-| 跨端协议、事件、常量 | `src/shared/**` 或 `packages/core/**` |
+| 跨端 IPC 协议、事件 | `packages/ipc/src/**` |
+| 跨端常量、DTO、纯工具 | `src/shared/**`、`packages/core/**` 或对应能力 package |
 | Electron IPC、窗口/session 解析 | `src/main/*/Ipc.ts`、`src/preload/**` |
 | 应用服务编排 | `src/main/{chat,config,execution,knowledge,memory,model,selfIteration,system,tools,workspace}/**` |
 | 通用 agent loop/history/tool policy/team helper | `packages/agent-runtime/src/**` |

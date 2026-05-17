@@ -8,9 +8,10 @@
 
 ## 职责
 
-- 定义跨端协议、事件、DTO、常量和纯工具。
+- 定义跨端 DTO、常量和纯工具。
 - 提供统一错误、Result、logger 类型、平台/路径工具。
 - 作为 main/preload/renderer 的公共契约层。
+- IPC channel、request/response/event contract 和 preload API contract 归 `@velaros/ipc` 管理。
 
 ## 不负责
 
@@ -21,12 +22,10 @@
 
 ## 入口文件
 
-- `constants/ipc.ts`
 - `constants/config.ts`
 - `constants/modelCatalog.ts`
 - `constants/toolRendering.ts`
 - `types/**`
-- `ipc-contracts.ts`
 - `result.ts`
 - `error.ts`
 - `utils/**`
@@ -48,8 +47,9 @@ shared DTO / constants
 
 ## 扩展点
 
-- 新增 IPC channel：改 `constants/ipc.ts` 和对应 request/response DTO。
-- 新增 stream event：改 shared event 类型、main 发送、renderer 消费。
+- 新增 IPC channel：改 `packages/ipc/src/channels.ts` 和 `packages/ipc/src/contracts.ts`。
+- 新增 preload 暴露方法：改 `packages/ipc/src/preloadApiContract.ts`、`src/preload/index.ts` 和 renderer 的 `rendererIpc` 对象表。
+- 新增 stream event：改 `@velaros/ipc` event contract、main 发送、renderer 消费。
 - 新增工具展示类型：改 `constants/toolRendering.ts` 和 renderer 展示。
 
 ## 测试锚点
@@ -67,5 +67,4 @@ shared DTO / constants
 
 ## 文档同步触发点
 
-修改 IPC channel、DTO、stream event、配置常量、工具展示常量或 shared utils 行为时，同步本文档、[ipc.md](./ipc.md) 和相关模块文档。
-
+修改 IPC channel、DTO、stream event、配置常量、工具展示常量或 shared utils 行为时，同步本文档、[ipc.md](./ipc.md) 和相关模块文档。IPC 协议本身以 `@velaros/ipc` 为准。

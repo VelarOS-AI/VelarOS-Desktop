@@ -1,6 +1,6 @@
 import type { BrowserWindow } from 'electron'
 
-import { IpcChannel } from '@shared/constants/ipc'
+import { IpcChannel } from '@velaros/ipc'
 import type { SerializedError } from '@shared/error'
 import type {
   AgentEvent,

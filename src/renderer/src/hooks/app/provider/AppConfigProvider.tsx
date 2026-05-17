@@ -117,7 +117,7 @@ function useRendererPreferences(): RendererPreferencesContextValue {
   const context = useContext(RendererPreferencesContext)
 
   if (!context) {
-    throw new Error('useRendererPreferences must be used within AppConfigProvider')
+    throw new RendererError('useRendererPreferences must be used within AppConfigProvider')
   }
 
   return context
@@ -127,7 +127,7 @@ function useSystemConfig(): SystemConfigContextValue {
   const context = useContext(SystemConfigContext)
 
   if (!context) {
-    throw new Error('useSystemConfig must be used within AppConfigProvider')
+    throw new RendererError('useSystemConfig must be used within AppConfigProvider')
   }
 
   return context

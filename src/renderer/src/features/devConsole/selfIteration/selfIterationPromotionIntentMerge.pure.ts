@@ -18,7 +18,7 @@ export function promotionIntentMergePrerequisitesMet(input: {
   targetWorkspaceMode: string | undefined
   lockedWorkspaceRoot: string | null
 }): boolean {
-  return Boolean(
+  return !!(
     input.activeSelfRun &&
       input.latestPromotionIntent &&
       input.latestVerification &&

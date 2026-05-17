@@ -118,7 +118,7 @@ export const Radio = memo(
     ...props
   }: RadioProps): ReactElement => {
     const ctx = useRadioGroupContext()
-    const disabled = Boolean(disabledProp || ctx.disabled)
+    const disabled = !!(disabledProp || ctx.disabled)
     const checked = ctx.value === value
 
     return (

@@ -1,15 +1,19 @@
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { mkdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { existsSync, rmSync } from 'node:fs'
+import { readFile, rm } from 'node:fs/promises'
+import { join } from 'node:path'
 
-import { WorkspaceInternalEntryNames } from '../../shared/constants/workspaceVisibility'
+import { WorkspaceInternalEntryNames } from '../../../shared/constants/workspaceVisibility'
 import type {
   ChatSessionWorkspacePayloadSnapshot,
   ChatSessionWorkspaceToolResultPayload,
   SerializedMessage,
-} from '../../shared/types'
-import { compactToolResultForDisplay } from '../../shared/utils/toolResultSerialization'
-import { storagePathService } from '../storage/core/PathService'
+} from '../../../shared/types'
+import { compactToolResultForDisplay } from '../../../shared/utils/toolResultSerialization'
+import {
+  writeJsonFileAtomically,
+  writeJsonFileAtomicallySync,
+} from '@velaros/core/utils/FilePersistence'
+import { storagePathService } from '../core/PathService'
 
 interface StoredChatPayloadFile {
   version: 2
@@ -57,25 +61,13 @@ class ChatPayloadStore {
       return
     }
 
-    await mkdir(dirname(filePath), { recursive: true })
-    const tmpPath = `${filePath}.tmp`
-    try {
-      await writeFile(
-        tmpPath,
-        JSON.stringify({
-          version: 2,
-          savedAt: Date.now(),
-          userMessages: normalized.userMessages,
-          assistantMessages: normalized.assistantMessages,
-          toolResults: normalized.toolResults,
-        } satisfies StoredChatPayloadFile),
-        'utf-8'
-      )
-      await rename(tmpPath, filePath)
-    } catch (error) {
-      await unlink(tmpPath).catch(() => undefined)
-      throw error
-    }
+    await writeJsonFileAtomically(filePath, {
+      version: 2,
+      savedAt: Date.now(),
+      userMessages: normalized.userMessages,
+      assistantMessages: normalized.assistantMessages,
+      toolResults: normalized.toolResults,
+    } satisfies StoredChatPayloadFile)
   }
 
   /** 同步写入，仅在 beforeunload / sendSync 通道中使用，确保关闭前数据落盘；同样走 tmp + rename。 */
@@ -92,32 +84,13 @@ class ChatPayloadStore {
       return
     }
 
-    mkdirSync(dirname(filePath), { recursive: true })
-    const tmpPath = `${filePath}.tmp`
-    try {
-      writeFileSync(
-        tmpPath,
-        JSON.stringify({
-          version: 2,
-          savedAt: Date.now(),
-          userMessages: normalized.userMessages,
-          assistantMessages: normalized.assistantMessages,
-          toolResults: normalized.toolResults,
-        } satisfies StoredChatPayloadFile),
-        'utf-8'
-      )
-      renameSync(tmpPath, filePath)
-    } catch (error) {
-      try {
-        rmSync(tmpPath, { force: true })
-      } catch {
-        Log.tag('ChatPayloadStore').warn(
-          'failed to cleanup tmp payload file',
-          { tmpPath }
-        )
-      }
-      throw error
-    }
+    writeJsonFileAtomicallySync(filePath, {
+      version: 2,
+      savedAt: Date.now(),
+      userMessages: normalized.userMessages,
+      assistantMessages: normalized.assistantMessages,
+      toolResults: normalized.toolResults,
+    } satisfies StoredChatPayloadFile)
   }
 
   /**

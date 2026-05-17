@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { useDebounceFn, useLatest, useMemoizedFn } from '@hooks/generic'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
@@ -59,7 +60,7 @@ export function useWorkbenchEditorAutosave({
       exitFlushedTabKeysRef.current.add(flushKey)
 
       try {
-        window.api.saveWorkbenchFileSync({
+        rendererIpc.saveWorkbenchFileSync({
           projectRoot: project.rootPath,
           path: tab.path,
           content: tab.content,

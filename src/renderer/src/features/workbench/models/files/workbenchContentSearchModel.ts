@@ -19,7 +19,7 @@ function normalizeQuery(query: string): string {
 }
 
 function fileNameFromPath(path: string): string {
-  return path.split('/').findLast(Boolean) ?? path
+  return path.split('/').findLast((value) => !!value) ?? path
 }
 
 function compactExcerpt(line: string, matchIndex: number, queryLength: number): string {

@@ -301,7 +301,7 @@ export function useSystemConfigActions({
 }
 
 function normalizeStringList(values: string[]): string[] {
-  return [...new Set(values.map((value) => value.trim()).filter(Boolean))]
+  return [...new Set(values.map((value) => value.trim()).filter((value) => !!value))]
 }
 
 function normalizeSkillsConfig(skills: SystemSkillsConfig): SystemSkillsConfig {

@@ -1,4 +1,5 @@
 import { type MutableRefObject, type RefObject,useCallback, useRef } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -85,7 +86,7 @@ export function useBrowserPageStageAttachment({
     try {
       pendingAttachKeyRef.current = attachKey
       const state = Result.unwrap(
-        await window.api.attachBrowserPage(
+        await rendererIpc.attachBrowserPage(
           targetSessionId,
           webContentsId,
           navigationHistoryLatest.current,

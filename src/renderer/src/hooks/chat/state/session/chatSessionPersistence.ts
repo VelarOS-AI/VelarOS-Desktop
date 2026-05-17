@@ -12,6 +12,7 @@
  */
 
 import { DefaultSystemConfig } from '@shared/constants/config'
+import { rendererIpc } from '@/ipc'
 
 import type {
   ChatSession,
@@ -306,16 +307,16 @@ export function serializeSessionForDisk(session: ChatSession): string {
 }
 
 export function saveSessionToDisk(session: ChatSession): void {
-  if (!window.api?.saveSessionState) return
-  void window.api.saveSessionState({
+  if (!rendererIpc.saveSessionState) return
+  void rendererIpc.saveSessionState({
     sessionId: session.id,
     data: serializeSessionForDisk(session),
   })
 }
 
 export function saveSessionToDiskSync(session: ChatSession): void {
-  if (!window.api?.saveSessionStateSync) return
-  window.api.saveSessionStateSync({
+  if (!rendererIpc.saveSessionStateSync) return
+  rendererIpc.saveSessionStateSync({
     sessionId: session.id,
     data: serializeSessionForDisk(session),
   })
@@ -326,10 +327,10 @@ export function saveSessionToDiskSync(session: ChatSession): void {
 export async function loadAllSessionsFromDisk(
   _defaultTeamStrategy = DefaultSystemConfig.teamStrategy
 ): Promise<ChatState | null> {
-  if (!window.api?.loadAllSessionStates) return null
+  if (!rendererIpc.loadAllSessionStates) return null
 
   try {
-    const result = await window.api.loadAllSessionStates()
+    const result = await rendererIpc.loadAllSessionStates()
     if (!result.ok || !result.data.length) return null
 
     const sessions = result.data.flatMap(({ data }) => {

@@ -1,4 +1,5 @@
 import { type MutableRefObject,useEffect } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import type {
   SelfIterationRunPhase,
@@ -100,7 +101,7 @@ export function useSelfIterationLedgerRuntimeSync({
 
     void Promise.all(
       nextEvents.map((event) =>
-        window.api.appendSelfIterationEvent({
+        rendererIpc.appendSelfIterationEvent({
           runId: activeRun.id,
           kind: 'trace',
           title: event.kind,

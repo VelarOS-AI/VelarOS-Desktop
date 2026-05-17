@@ -1,4 +1,5 @@
 import { type ReactElement, useCallback, useEffect, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import type {
   ActiveContextGovernanceApplyResult,
@@ -37,12 +38,12 @@ export function ChatDebugPaneSurface({
   const [pendingGovernanceSuggestionIds, setPendingGovernanceSuggestionIds] = useState<string[]>([])
 
   const refreshGovernanceReport = useCallback(async (): Promise<void> => {
-    if (!window.api?.assessActiveContextGovernance) {
+    if (!rendererIpc.assessActiveContextGovernance) {
       setActiveContextGovernanceReport(null)
       return
     }
 
-    const result = await window.api.assessActiveContextGovernance({ sessionId })
+    const result = await rendererIpc.assessActiveContextGovernance({ sessionId })
     setActiveContextGovernanceReport(result.ok ? result.data : null)
   }, [sessionId])
 
@@ -51,13 +52,13 @@ export function ChatDebugPaneSurface({
       suggestion: ActiveContextGovernanceSuggestion,
       decision: ActiveContextGovernanceDecision
     ): Promise<ActiveContextGovernanceApplyResult | null> => {
-      if (!window.api?.applyActiveContextGovernance) {
+      if (!rendererIpc.applyActiveContextGovernance) {
         return null
       }
 
       setPendingGovernanceSuggestionIds((ids) => [...new Set([...ids, suggestion.id])])
       try {
-        const result = await window.api.applyActiveContextGovernance({
+        const result = await rendererIpc.applyActiveContextGovernance({
           sessionId,
           suggestionId: suggestion.id,
           artifactId: suggestion.artifactId,
@@ -79,14 +80,14 @@ export function ChatDebugPaneSurface({
 
   useEffect(() => {
     let active = true
-    if (!open || !window.api?.getChatContextRetrievalIndexDiagnostics) {
+    if (!open || !rendererIpc.getChatContextRetrievalIndexDiagnostics) {
       setRetrievalIndexDiagnostics(null)
       return () => {
         active = false
       }
     }
 
-    void window.api.getChatContextRetrievalIndexDiagnostics(sessionId).then((result) => {
+    void rendererIpc.getChatContextRetrievalIndexDiagnostics(sessionId).then((result) => {
       if (!active) {
         return
       }

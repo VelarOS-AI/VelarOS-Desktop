@@ -77,7 +77,7 @@ export const DefaultToolRender = memo(
           detailSummary,
           hasError ? formatCompactToolText(formattedError) : getToolResultSummary(block, locale),
         ]
-          .filter(Boolean)
+          .filter((value) => !!value)
           .join(' · ') || description
 
     if (compact) {

@@ -9,9 +9,15 @@
  */
 import { Result } from '@shared/result'
 import type { SystemOverview } from '@shared/types'
+import { rendererIpc } from '@/ipc'
 
 import { loadPersistedSessionWorkspace, type PersistedSessionWorkspace } from './persistedWorkspace'
 import { persistSessionWorkspaceOverview } from './sessionSync'
+
+type SessionWorkspaceHydrationApi = Pick<
+  typeof rendererIpc,
+  'addWorkspaceRoot' | 'enterBrowserSite' | 'getSystemOverview' | 'setActiveWorkspaceRoot'
+>
 
 function shouldHydrateSessionWorkspace(
   overview: SystemOverview,
@@ -40,7 +46,7 @@ async function reconcileActiveWorkspaceWithPersist(
   sessionId: string,
   overview: SystemOverview,
   workspace: PersistedSessionWorkspace,
-  api: typeof window.api
+  api: SessionWorkspaceHydrationApi
 ): Promise<SystemOverview> {
   const persistedActiveRootEntry =
     overview.workspaceRoots.find((root) => root.path === workspace.activeRoot) ?? null
@@ -95,7 +101,7 @@ async function pushPersistedRootsToMainProcess(
   sessionId: string,
   overview: SystemOverview,
   persistedWorkspace: PersistedSessionWorkspace,
-  api: typeof window.api
+  api: SessionWorkspaceHydrationApi
 ): Promise<SystemOverview> {
   let next = overview
   for (const root of persistedWorkspace.roots) {
@@ -120,7 +126,7 @@ const hydrationInFlight = new Map<string, Promise<SystemOverview>>()
 
 export async function ensureSessionWorkspaceHydrated(
   sessionId: string,
-  api: typeof window.api = window.api
+  api: SessionWorkspaceHydrationApi = rendererIpc
 ): Promise<SystemOverview> {
   const existing = hydrationInFlight.get(sessionId)
   if (existing) return existing
@@ -134,7 +140,7 @@ export async function ensureSessionWorkspaceHydrated(
 
 async function runSessionWorkspaceHydration(
   sessionId: string,
-  api: typeof window.api
+  api: SessionWorkspaceHydrationApi
 ): Promise<SystemOverview> {
   const persistedWorkspace = loadPersistedSessionWorkspace(sessionId)
   let overview = Result.unwrap(await api.getSystemOverview(sessionId))

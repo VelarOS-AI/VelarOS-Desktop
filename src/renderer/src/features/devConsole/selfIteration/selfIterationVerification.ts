@@ -62,7 +62,7 @@ function readIssues(value: unknown): string[] {
   }
 
   return value
-    .filter((item): item is string => typeof item === 'string' && Boolean(item.trim()))
+    .filter((item): item is string => typeof item === 'string' && !!item.trim())
     .slice(0, 8)
 }
 
@@ -98,7 +98,7 @@ function readCommandResultEvidence(
   const result = isRecord(event.result) ? event.result : null
   const verification = isRecord(result?.verification) ? result.verification : null
   const command = readString(result?.command) ?? readString(startArgs?.command)
-  const isVerification = Boolean(verification) || looksLikeVerificationCommand(command)
+  const isVerification = !!verification || looksLikeVerificationCommand(command)
 
   if (!isVerification && !event.error) {
     return null
@@ -157,7 +157,7 @@ export function isFailedVerificationEvidence(
     !evidence.success ||
     evidence.verificationStatus === 'failed' ||
     evidence.verificationStatus === 'timed-out' ||
-    Boolean(evidence.error)
+    !!evidence.error
   )
 }
 

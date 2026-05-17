@@ -173,7 +173,7 @@ export function ChatContextUsageIndicator({
     isCompacting ? styles.compacting : '',
     isIconOnly ? styles.iconOnly : '',
   ]
-    .filter(Boolean)
+    .filter((value) => !!value)
     .join(' ')
   const badgeLabel = isCompacting
     ? t('topBar.contextUsageCompactingShort')

@@ -31,6 +31,12 @@
       "@velaros/core/*": [
         "./packages/core/src/*"
       ],
+      "@velaros/ipc": [
+        "./packages/ipc/src/index.ts"
+      ],
+      "@velaros/ipc/*": [
+        "./packages/ipc/src/*"
+      ],
       "@velaros/model-runtime": [
         "./packages/model-runtime/src/index.ts"
       ],

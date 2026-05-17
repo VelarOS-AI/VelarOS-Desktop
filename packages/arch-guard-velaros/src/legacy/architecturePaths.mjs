@@ -6,6 +6,11 @@ import { findProjectRoot } from './architectureFileUtils.mjs'
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT_DIR = findProjectRoot(SCRIPT_DIR)
 const PACKAGES_DIR = resolve(ROOT_DIR, 'packages')
+const IPC_PACKAGE_DIR = resolve(PACKAGES_DIR, 'ipc')
+const IPC_SOURCE_DIR = resolve(IPC_PACKAGE_DIR, 'src')
+const IPC_CHANNEL_FILE = resolve(IPC_SOURCE_DIR, 'channels.ts')
+const IPC_CONTRACTS_FILE = resolve(IPC_SOURCE_DIR, 'contracts.ts')
+const PRELOAD_API_CONTRACT_FILE = resolve(IPC_SOURCE_DIR, 'preloadApiContract.ts')
 const SCRIPTS_DIR = resolve(ROOT_DIR, 'scripts')
 const SRC_DIR = resolve(ROOT_DIR, 'src')
 const DOCS_DIR = resolve(ROOT_DIR, 'docs')
@@ -20,7 +25,6 @@ const MAIN_PROCESS_BOOTSTRAP_FILE = resolve(SRC_DIR, 'main/bootstrap/Bootstrap.t
 const MAIN_APP_RUNTIME_CONFIG_FILE = resolve(SRC_DIR, 'main/config/AppRuntimeConfig.ts')
 
 const PRELOAD_API_FILE = resolve(SRC_DIR, 'preload/index.ts')
-const PRELOAD_API_CONTRACT_FILE = resolve(SRC_DIR, 'preload/apiContract.ts')
 const PRELOAD_TYPES_FILE = resolve(SRC_DIR, 'preload/index.d.ts')
 
 const AGENT_RUNTIME_SOURCE_DIR = resolve(ROOT_DIR, 'packages/agent-runtime/src')
@@ -159,8 +163,6 @@ const RENDERER_CHAT_SESSION_ACTIONS_FILE = resolve(
 )
 
 const SHARED_ALIAS_DIR = resolve(ROOT_DIR, 'src/shared')
-const SHARED_IPC_FILE = resolve(SHARED_ALIAS_DIR, 'constants/ipc.ts')
-const SHARED_IPC_CONTRACTS_FILE = resolve(SHARED_ALIAS_DIR, 'ipc-contracts.ts')
 
 const CORE_CHAT_FILE = resolve(ROOT_DIR, 'packages/core/src/constants/chat.ts')
 const CORE_PACKAGE_JSON_FILE = resolve(ROOT_DIR, 'packages/core/package.json')
@@ -202,6 +204,10 @@ export {
   CORE_PACKAGE_JSON_FILE,
   DOCS_DIR,
   ELECTRON_VITE_CONFIG_FILE,
+  IPC_CHANNEL_FILE,
+  IPC_CONTRACTS_FILE,
+  IPC_PACKAGE_DIR,
+  IPC_SOURCE_DIR,
   MAIN_APP_RUNTIME_CONFIG_FILE,
   MAIN_IPC_BASE_FILE,
   MAIN_IPC_DIR,
@@ -268,8 +274,6 @@ export {
   ROOT_DIR,
   SCRIPTS_DIR,
   SHARED_ALIAS_DIR,
-  SHARED_IPC_CONTRACTS_FILE,
-  SHARED_IPC_FILE,
   SOURCE_EXTENSIONS,
   SRC_DIR,
   STYLE_EXTENSIONS,

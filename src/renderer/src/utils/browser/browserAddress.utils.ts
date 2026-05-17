@@ -106,7 +106,7 @@ function getBrowserSiteHost(hostname: string): string | undefined {
     return host
   }
 
-  const labels = host.split('.').filter(Boolean)
+  const labels = host.split('.').filter((value) => !!value)
   if (labels.length <= 2) {
     return host
   }

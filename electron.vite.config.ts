@@ -29,6 +29,7 @@ export default defineConfig(({ mode }) => {
             '@velaros/browser-tools',
             '@velaros/browser-runtime',
             '@velaros/core',
+            '@velaros/ipc',
             '@velaros/model-runtime',
             '@velaros/memory-knowledge',
             '@velaros/office-tools',
@@ -49,6 +50,7 @@ export default defineConfig(({ mode }) => {
           '@velaros/browser-tools': resolve('packages/browser-tools/src'),
           '@velaros/browser-runtime': resolve('packages/browser-runtime/src'),
           '@velaros/core': resolve('packages/core/src'),
+          '@velaros/ipc': resolve('packages/ipc/src'),
           '@velaros/model-runtime': resolve('packages/model-runtime/src'),
           '@velaros/memory-knowledge': resolve('packages/memory-knowledge/src'),
           '@velaros/office-tools': resolve('packages/office-tools/src'),
@@ -63,13 +65,14 @@ export default defineConfig(({ mode }) => {
       define,
       build: {
         externalizeDeps: {
-          exclude: ['@velaros/core'],
+          exclude: ['@velaros/core', '@velaros/ipc'],
         },
         sourcemap: enableSourceMaps,
       },
       resolve: {
         alias: {
           '@velaros/core': resolve('packages/core/src'),
+          '@velaros/ipc': resolve('packages/ipc/src'),
           '@shared': resolve('src/shared'),
         },
       },
@@ -99,6 +102,14 @@ export default defineConfig(({ mode }) => {
           {
             find: /^@velaros\/core\/(.+)$/,
             replacement: resolve('packages/core/src/$1'),
+          },
+          {
+            find: /^@velaros\/ipc$/,
+            replacement: resolve('packages/ipc/src/index.ts'),
+          },
+          {
+            find: /^@velaros\/ipc\/(.+)$/,
+            replacement: resolve('packages/ipc/src/$1'),
           },
           {
             find: /^@velaros\/ui-foundation$/,

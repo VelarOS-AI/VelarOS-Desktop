@@ -54,7 +54,7 @@ export function SystemToolInstallSuggestionCard({
     suggestion.installCommand ??
       (onlineAlternative ? getLocalizedText(onlineAlternative.description) : ''),
   ]
-    .filter(Boolean)
+    .filter((value) => !!value)
     .join(' · ')
   const tone =
     installAction.status === 'installed'

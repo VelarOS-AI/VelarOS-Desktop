@@ -66,7 +66,7 @@ export function getParentPath(path: string): string {
     return ROOT_PATH
   }
 
-  const segments = path.split('/').filter(Boolean)
+  const segments = path.split('/').filter((value) => !!value)
   segments.pop()
   return segments.length ? segments.join('/') : ROOT_PATH
 }

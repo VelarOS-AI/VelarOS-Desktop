@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import type { SystemFileChangePreviewResult } from '@shared/types'
@@ -78,7 +79,7 @@ export function useBatchEditPreviews({
       const results = await Promise.all(
         changeIds.map(async (changeId) => {
           try {
-            return Result.unwrap(await window.api.getFileChangePreview(sessionId, changeId))
+            return Result.unwrap(await rendererIpc.getFileChangePreview(sessionId, changeId))
           } catch {
             return null
           }
@@ -140,7 +141,7 @@ export function useBatchEditPreviews({
       }
 
       try {
-        Result.unwrap(await window.api.openPath(sessionId, entry.path))
+        Result.unwrap(await rendererIpc.openPath(sessionId, entry.path))
       } catch (error) {
         messageLatest.current.open({
           title: tLatest.current('chat.fileChangeOpenErrorTitle'),
@@ -165,9 +166,9 @@ export function useBatchEditPreviews({
 
         for (const changeId of changeIds) {
           if (entry.rolledBack) {
-            Result.unwrap(await window.api.restoreFileChange(sessionId, changeId))
+            Result.unwrap(await rendererIpc.restoreFileChange(sessionId, changeId))
           } else {
-            Result.unwrap(await window.api.rollbackFileChange(sessionId, changeId))
+            Result.unwrap(await rendererIpc.rollbackFileChange(sessionId, changeId))
           }
         }
       } catch (error) {

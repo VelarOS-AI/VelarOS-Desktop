@@ -86,18 +86,10 @@ export function buildSelfIterationRestartResumePrompt({
 export function savePendingSelfIterationRestartResume(
   intent: SelfIterationRestartResumeIntent
 ): void {
-  if (typeof window === 'undefined') {
-    return
-  }
-
   window.localStorage.setItem(SELF_ITERATION_RESTART_RESUME_STORAGE_KEY, JSON.stringify(intent))
 }
 
 export function readPendingSelfIterationRestartResume(): SelfIterationRestartResumeIntent | null {
-  if (typeof window === 'undefined') {
-    return null
-  }
-
   try {
     const raw = window.localStorage.getItem(SELF_ITERATION_RESTART_RESUME_STORAGE_KEY)
     if (!raw) {
@@ -144,10 +136,6 @@ export function readPendingSelfIterationRestartResumeIds(): {
 }
 
 export function clearPendingSelfIterationRestartResume(): void {
-  if (typeof window === 'undefined') {
-    return
-  }
-
   window.localStorage.removeItem(SELF_ITERATION_RESTART_RESUME_STORAGE_KEY)
 }
 

@@ -15,7 +15,7 @@ export const StyleUtils = {
    *   StyleUtils.cx(styles.root, isActive && styles.active)
    */
   cx: (...classes: Array<string | undefined | false>): string =>
-    classes.filter(Boolean).join(' '),
+    classes.filter((value) => !!value).join(' '),
 
   /**
    * 将 CSS Module styles 对象绑定，返回一个只需传 key 字符串的 cx 函数。
@@ -29,5 +29,5 @@ export const StyleUtils = {
    */
   bindCx: <T extends Record<string, string>>(styles: T) =>
     (...keys: Array<keyof T | false | undefined>): string =>
-      keys.filter(Boolean).map((k) => styles[k as keyof T] ?? '').filter(Boolean).join(' '),
+      keys.filter((value) => !!value).map((k) => styles[k as keyof T] ?? '').filter((value) => !!value).join(' '),
 }

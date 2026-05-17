@@ -6,7 +6,7 @@ import type { WorkspaceRootService } from '../Roots'
 
 import { WorkspaceAgentSignalsStore } from './Store'
 import type { WorkspaceAgentCodingSessionSink, WorkspaceAgentTurnHints } from './Types'
-import { WorkspaceFilesystemWatcher } from './Watcher'
+import { type TrackWorkspaceNewFiles, WorkspaceFilesystemWatcher } from './Watcher'
 
 /**
  * Facade for Agent-facing workspace awareness:
@@ -18,8 +18,11 @@ class WorkspaceAgentSignalsCoordinator {
   private readonly store = new WorkspaceAgentSignalsStore()
   private readonly watcher: WorkspaceFilesystemWatcher
 
-  constructor(workspaceRootService: WorkspaceRootService) {
-    this.watcher = new WorkspaceFilesystemWatcher(workspaceRootService, this.store)
+  constructor(
+    workspaceRootService: WorkspaceRootService,
+    trackNewFiles?: TrackWorkspaceNewFiles,
+  ) {
+    this.watcher = new WorkspaceFilesystemWatcher(workspaceRootService, this.store, trackNewFiles)
   }
 
   start(): void {

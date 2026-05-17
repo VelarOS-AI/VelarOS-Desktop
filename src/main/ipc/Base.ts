@@ -2,7 +2,7 @@ import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 
 import { Result, type Result as ResultValue } from '@velaros/core/result'
 
-import type { IpcRequestArgs, IpcRequestChannel, IpcResponse } from '@shared/ipc-contracts'
+import type { IpcRequestArgs, IpcRequestChannel, IpcResponse } from '@velaros/ipc'
 
 type Awaitable<T> = T | Promise<T>
 type IpcRawHandler<C extends IpcRequestChannel> = (

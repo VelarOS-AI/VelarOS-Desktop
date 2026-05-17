@@ -59,7 +59,7 @@ interface EditorTabBarProps {
 }
 
 function fileNameFromPath(path: string): string {
-  return path.split('/').findLast(Boolean) ?? path
+  return path.split('/').findLast((value) => !!value) ?? path
 }
 
 export function EditorTabBar({
@@ -117,7 +117,7 @@ export function EditorTabBar({
     onDismiss: () => setOpenMenu(null),
     ignoreMouseDown: (event: globalThis.MouseEvent): boolean => {
       const target = event.target as Node | null
-      return Boolean(
+      return !!(
         target &&
         (tabListButtonRef.current?.contains(target) ||
           actionsButtonRef.current?.contains(target) ||

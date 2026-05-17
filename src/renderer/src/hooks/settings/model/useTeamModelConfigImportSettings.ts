@@ -67,7 +67,7 @@ function normalizeStepCount(value: unknown, fallback: number): number {
   }
 
   if (typeof value === 'string' && !value.trim().isBlank) {
-    return normalizeExecutionStepCount(Number(value), fallback)
+    return normalizeExecutionStepCount(+value, fallback)
   }
 
   return normalizeExecutionStepCount(fallback, fallback)
@@ -100,7 +100,7 @@ function createOpenRouterTeamConfigTemplate(): OpenRouterTeamConfigTemplate {
 
 function resolveStrategySource(value: unknown): UnknownRecord {
   if (!isRecord(value)) {
-    throw new Error(InvalidTeamConfigMessage)
+    throw new RendererError(InvalidTeamConfigMessage)
   }
 
   if (isRecord(value.strategies)) {
@@ -115,7 +115,7 @@ function resolveStrategySource(value: unknown): UnknownRecord {
     return value
   }
 
-  throw new Error(InvalidTeamConfigMessage)
+  throw new RendererError(InvalidTeamConfigMessage)
 }
 
 function parseOpenRouterTeamConfig(value: unknown): TeamModelMatrix {
@@ -183,7 +183,7 @@ export function useTeamModelConfigImportSettings(): TeamModelConfigImportCardPro
           const result = await setTeamModelMatrix(matrix)
 
           if (!result.ok) {
-            throw new Error(result.error.message)
+            throw new RendererError(result.error.message)
           }
 
           setFeedback({

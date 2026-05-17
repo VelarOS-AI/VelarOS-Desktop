@@ -35,9 +35,9 @@ export function saveDownloadedWorkbenchLanguagePluginIds(
 
 export function emitWorkbenchLanguagePluginInstallStateChanged(
   pluginIds: ReadonlySet<string>,
-  target: Window | null = typeof window === 'undefined' ? null : window
+  target: Window = window
 ): void {
-  target?.dispatchEvent(
+  target.dispatchEvent(
     new CustomEvent(WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT, {
       detail: { pluginIds: [...pluginIds].sort() },
     })

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -39,7 +40,7 @@ export function useWorkbenchSearchController({
     void (async () => {
       try {
         const result = Result.unwrap(
-          await window.api.searchWorkbenchEntries({
+          await rendererIpc.searchWorkbenchEntries({
             projectRoot: project.rootPath,
             query,
             limit: 60,

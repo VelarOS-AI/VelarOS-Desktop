@@ -158,7 +158,7 @@ const WorkspacePrepareEditRender = memo(
 
     const changedFiles: string[] = Array.isArray(result?.changedFiles)
       ? (result.changedFiles as unknown[]).filter((f): f is string => typeof f === 'string')
-      : patches.map((p) => p.path ?? '').filter(Boolean)
+      : patches.map((p) => p.path ?? '').filter((value) => !!value)
 
     const totalChangedLines =
       typeof result?.changedLines === 'number'

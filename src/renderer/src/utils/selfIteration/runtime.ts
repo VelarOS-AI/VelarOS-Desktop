@@ -1,3 +1,5 @@
+import { rendererIpc } from '@/ipc'
+
 export function isSelfIterationTargetRuntime(): boolean {
-  return Boolean(window.api?.isSelfIterationTarget)
+  return !!rendererIpc.isSelfIterationTarget
 }

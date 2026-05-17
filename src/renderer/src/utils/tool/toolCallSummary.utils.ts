@@ -93,7 +93,7 @@ export function normalizeInline(text: string): string {
 
 function compactPath(path: string, maxSegments = 2): string {
   const normalized = platformCompatibility.normalizePathTextForComparison(path)
-  const segments = normalized.split('/').filter(Boolean)
+  const segments = normalized.split('/').filter((value) => !!value)
 
   if (!segments.length) {
     return path
@@ -378,7 +378,7 @@ export function getToolDescription(
 
   if (block.error) {
     const compactError = truncateInline(block.error, 88)
-    const description = [detail, compactError].filter(Boolean).join(' · ')
+    const description = [detail, compactError].filter((value) => !!value).join(' · ')
     return description.isBlank ? compactError : description
   }
 
@@ -387,7 +387,7 @@ export function getToolDescription(
   }
 
   const resultSummary = getToolResultSummary(block, locale)
-  const description = [detail, resultSummary].filter(Boolean).join(' · ')
+  const description = [detail, resultSummary].filter((value) => !!value).join(' · ')
   if (!description.isBlank) {
     return description
   }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import type { SelfIterationTargetDiagnostic, SelfIterationTargetProcessState } from '@shared/types'
@@ -73,8 +74,8 @@ export function useSelfIterationTarget(
       setIsLoading(true)
       setError(null)
       const [nextTarget, nextDiagnostic] = await Promise.all([
-        window.api.getSelfIterationTargetState({ workspaceRoot, chatSessionId }),
-        window.api.diagnoseSelfIterationTarget({ workspaceRoot, chatSessionId }),
+        rendererIpc.getSelfIterationTargetState({ workspaceRoot, chatSessionId }),
+        rendererIpc.diagnoseSelfIterationTarget({ workspaceRoot, chatSessionId }),
       ])
       const targetState = Result.unwrap(nextTarget)
       const diagnosticState = Result.unwrap(nextDiagnostic)
@@ -131,7 +132,7 @@ export function useSelfIterationTarget(
       return mutateTargetSession(
         async (): Promise<SelfIterationTargetProcessState> => {
           const nextTarget = Result.unwrap(
-            await window.api.startSelfIterationTarget({
+            await rendererIpc.startSelfIterationTarget({
               workspaceRoot,
               chatSessionId,
               command,
@@ -142,7 +143,7 @@ export function useSelfIterationTarget(
           )
 
           const nextDiag = Result.unwrap(
-            await window.api.diagnoseSelfIterationTarget({ workspaceRoot, chatSessionId }),
+            await rendererIpc.diagnoseSelfIterationTarget({ workspaceRoot, chatSessionId }),
           )
           setTarget(nextTarget)
           setDiagnostic(nextDiag)
@@ -163,7 +164,7 @@ export function useSelfIterationTarget(
       return mutateTargetSession(
         async (): Promise<SelfIterationTargetProcessState> => {
           const nextTarget = Result.unwrap(
-            await window.api.stopSelfIterationTarget({
+            await rendererIpc.stopSelfIterationTarget({
               workspaceRoot,
               chatSessionId,
               force,
@@ -171,7 +172,7 @@ export function useSelfIterationTarget(
           )
 
           const nextDiag = Result.unwrap(
-            await window.api.diagnoseSelfIterationTarget({ workspaceRoot, chatSessionId }),
+            await rendererIpc.diagnoseSelfIterationTarget({ workspaceRoot, chatSessionId }),
           )
           setTarget(nextTarget)
           setDiagnostic(nextDiag)

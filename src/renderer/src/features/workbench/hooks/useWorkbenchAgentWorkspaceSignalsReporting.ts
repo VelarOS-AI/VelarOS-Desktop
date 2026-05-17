@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { WorkbenchAgentSignalsReportDebounceMs } from '@shared/constants/workspaceAgentSignals'
 import { useDebounceFn, useMemoizedFn } from '@hooks/generic'
@@ -27,7 +28,7 @@ export function useWorkbenchAgentWorkspaceSignalsReporting({
       return
     }
 
-    void window.api.reportWorkbenchAgentWorkspaceSignals({
+    void rendererIpc.reportWorkbenchAgentWorkspaceSignals({
       projectRoot,
       chatSessionId,
       focusedRelativePath,

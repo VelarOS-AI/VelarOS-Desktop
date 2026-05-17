@@ -12,7 +12,7 @@ import type {
 import type { ToolAvailabilityScope } from '@shared/types'
 import type { KnowledgeSearchResult } from '@shared/types'
 
-import type { ActiveContextStore } from '../../chat/ActiveContextStore'
+import type { ActiveContextStore } from '../../storage/chat/ActiveContextStore'
 import { AppRuntimeConfig } from '../../config/AppRuntimeConfig'
 import type { ChatContextRetrievalService } from '../../chat/ContextRetrievalService'
 import type { SelfIterationDomainService } from '../../selfIteration/Domain'

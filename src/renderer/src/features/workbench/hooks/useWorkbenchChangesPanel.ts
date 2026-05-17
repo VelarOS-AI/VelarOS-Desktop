@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import type { SystemWorkspaceGitLogResult } from '@shared/types'
@@ -176,7 +177,7 @@ export function useWorkbenchChangesPanel(
 
       try {
         const result = Result.unwrap(
-          await window.api.getWorkspaceGitLog(sessionId, {
+          await rendererIpc.getWorkspaceGitLog(sessionId, {
             branch: logBranch || undefined,
             limit: 80,
           })
@@ -243,7 +244,7 @@ export function useWorkbenchChangesPanel(
       try {
         if (selectedItem.group === 'untracked') {
           const file = Result.unwrap(
-            await window.api.readWorkbenchFile({
+            await rendererIpc.readWorkbenchFile({
               projectRoot,
               path: selectedItem.path,
               maxChars: 40_000,
@@ -264,7 +265,7 @@ export function useWorkbenchChangesPanel(
         }
 
         const result = Result.unwrap(
-          await window.api.getWorkspaceGitDiff(sessionId, {
+          await rendererIpc.getWorkspaceGitDiff(sessionId, {
             path: selectedItem.path,
             originalPath: selectedItem.originalPath,
             staged: selectedItem.group === 'staged',
@@ -326,7 +327,7 @@ export function useWorkbenchChangesPanel(
 
       try {
         const result = Result.unwrap(
-          await window.api.getWorkspaceGitDiff(sessionId, {
+          await rendererIpc.getWorkspaceGitDiff(sessionId, {
             commitSha: commit.sha,
             maxChars: 60_000,
           })

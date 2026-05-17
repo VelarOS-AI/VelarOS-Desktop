@@ -90,7 +90,7 @@ export function useChatComposerDraftState({
       setDraft((previous) => ({
         input: previous.input.isBlank
           ? item.value
-          : [previous.input.trimEnd(), item.value.trim()].filter(Boolean).join('\n\n'),
+          : [previous.input.trimEnd(), item.value.trim()].filter((value) => !!value).join('\n\n'),
         files: [...previous.files, ...item.files],
         orchestratorMode: item.orchestratorMode === 'on' ? 'on' : previous.orchestratorMode,
         promptFeatures: uniqueValues([...previous.promptFeatures, ...item.promptFeatures]),

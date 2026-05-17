@@ -5,7 +5,7 @@ import { app, BrowserWindow, ipcMain, nativeImage, session, shell } from 'electr
 
 import { airJellyGatewayClient } from '@velaros/model-runtime'
 
-import { IpcChannel } from '@shared/constants/ipc'
+import { IpcChannel } from '@velaros/ipc'
 import { BrowserChatPopoutWindowFrameName } from '@shared/constants/windows'
 import type { AppOpenWorkbenchWindowRequest } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'

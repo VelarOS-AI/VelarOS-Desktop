@@ -6,6 +6,7 @@ import {
   getChatMessageComposerDraftText,
   getChatMessageComposerRestorableAttachments,
 } from '@utils/chat/chatComposer.utils'
+import { rendererIpc } from '@/ipc'
 
 async function restoreComposerAttachmentFile(
   sessionId: string,
@@ -19,7 +20,7 @@ async function restoreComposerAttachmentFile(
 
   try {
     const result = Result.unwrap(
-      await window.api.readLocalAttachmentFile({
+      await rendererIpc.readLocalAttachmentFile({
         sessionId,
         path,
         name: attachment.name,

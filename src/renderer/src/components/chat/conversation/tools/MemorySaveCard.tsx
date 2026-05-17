@@ -25,7 +25,7 @@ export function MemorySaveCard({
   })
   const kindLabel = isMemoryKind(memory.kind) ? t(KIND_KEYS[memory.kind]) : String(memory.kind)
   const savedAt = formatDateTime(locale, block.savedAt)
-  const detail = [memory.title, memory.summary].filter(Boolean).join(' · ')
+  const detail = [memory.title, memory.summary].filter((value) => !!value).join(' · ')
 
   if (isDeleted) {
     return null
