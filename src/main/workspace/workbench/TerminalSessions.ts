@@ -51,7 +51,7 @@ class TerminalSessions {
     private readonly commandHelper: CommandHelper
   ) {}
 
-  async startTerminalSession(
+  public async startTerminalSession(
     request: WorkbenchTerminalStartRequest,
     onOutput: (event: WorkbenchTerminalOutputEvent) => void
   ): Promise<WorkbenchTerminalStartResult> {
@@ -135,7 +135,7 @@ class TerminalSessions {
     }
   }
 
-  writeTerminalInput(request: WorkbenchTerminalInputRequest): void {
+  public writeTerminalInput(request: WorkbenchTerminalInputRequest): void {
     const session = this.terminalSessions.get(request.sessionId)
     if (!session || session.child.killed || !session.child.stdin.writable) {
       throw new AppError('VALIDATION', '终端会话已结束。')
@@ -156,7 +156,7 @@ class TerminalSessions {
    * sessionId 上，第二次 stop 调用就会用旧 pid 误杀新进程。当前没有占用
    * 模式因为 sessionId 是单调随机生成不会复用。
    */
-  stopTerminalSession(request: WorkbenchTerminalStopRequest): void {
+  public stopTerminalSession(request: WorkbenchTerminalStopRequest): void {
     const session = this.terminalSessions.get(request.sessionId)
     if (!session) {
       return
@@ -185,7 +185,7 @@ class TerminalSessions {
    * 流程：先对每个会话发 SIGTERM，等待短超时后若 'close' 未触发，统一 SIGKILL。
    * 用 SIGTERM → SIGKILL 二步策略给 shell 留下处理 trap 的窗口。
    */
-  async closeAllSessions(): Promise<void> {
+  public async closeAllSessions(): Promise<void> {
     const sessions = [...this.terminalSessions.entries()]
     if (!sessions.length) {
       return

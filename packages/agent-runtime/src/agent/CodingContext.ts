@@ -104,7 +104,7 @@ class CodingContextCoordinator {
     private readonly workspaceDomainService: CodingContextWorkspaceDomain,
   ) {}
 
-  async collectSignals(messages: ModelMessage[]): Promise<CodingContextSignals | null> {
+  public async collectSignals(messages: ModelMessage[]): Promise<CodingContextSignals | null> {
     const workspaceRoot = this.workspaceDomainService.getRootPath()
     const projectMemoryId = this.memoryHelper.getProjectMemoryId(workspaceRoot)
     const taskMemoryId = this.memoryHelper.getTaskMemoryId(messages, workspaceRoot)
@@ -182,7 +182,7 @@ class CodingContextCoordinator {
     }
   }
 
-  async persistMemories({
+  public async persistMemories({
     initialMessages,
     history,
     codingSession,

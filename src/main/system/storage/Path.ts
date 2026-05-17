@@ -14,7 +14,7 @@ class SystemPaths {
   constructor(private readonly workspaceRootService: WorkspaceRootService) {}
 
   /** 系统命令默认 cwd 是当前活动工作区。 */
-  getDefaultCommandCwd(): string {
+  public getDefaultCommandCwd(): string {
     const activeRoot = this.workspaceRootService.getActiveRootPath()
     if (!activeRoot) {
       throw new AppError('VALIDATION', '当前没有激活的工作区，系统命令必须显式提供绝对路径 cwd。')
@@ -24,7 +24,7 @@ class SystemPaths {
   }
 
   /** 解析系统路径；相对路径必须依赖活动工作区。 */
-  resolvePath(inputPath: string): string {
+  public resolvePath(inputPath: string): string {
     if (isAbsolute(inputPath)) {
       return resolve(inputPath)
     }
@@ -41,7 +41,7 @@ class SystemPaths {
   }
 
   /** 解析命令 cwd；未传入时使用默认 cwd。 */
-  resolveCommandCwd(inputPath?: string): string {
+  public resolveCommandCwd(inputPath?: string): string {
     return inputPath ? this.resolvePath(inputPath) : this.getDefaultCommandCwd()
   }
 }

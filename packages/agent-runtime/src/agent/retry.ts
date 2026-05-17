@@ -101,7 +101,7 @@ interface ConnectionRetryOptions {
 class RetryPolicy {
   private readonly log = logRuntime.tag('RetryPolicy')
 
-  async runWithConnectionRetry<T>(
+  public async runWithConnectionRetry<T>(
     operation: () => Promise<T>,
     options: ConnectionRetryOptions
   ): Promise<T> {
@@ -132,7 +132,7 @@ class RetryPolicy {
     }
   }
 
-  shouldRetryConnectionError(
+  public shouldRetryConnectionError(
     error: unknown,
     attempt: number,
     options: {
@@ -180,7 +180,7 @@ class RetryPolicy {
     return this.isTransientConnectionError(appError)
   }
 
-  isTransientConnectionError(error: AppError): boolean {
+  public isTransientConnectionError(error: AppError): boolean {
     if (this.hasExplicitNonConnectionApiFailure(error)) {
       return false
     }
@@ -225,7 +225,7 @@ class RetryPolicy {
     ].some((keyword) => fingerprint.includes(keyword))
   }
 
-  buildErrorFingerprint(error: unknown, depth = 0): string {
+  public buildErrorFingerprint(error: unknown, depth = 0): string {
     if (depth > 4 || error == null) {
       return ''
     }
@@ -292,7 +292,7 @@ class RetryPolicy {
    * 重试间隔：base × 2^(attempt-1) 指数退避，封顶 max；外加 ±jitter 分散并发请求时序。
    * 例：base=3s / max=30s / jitter=±750ms 时第 1/2/3/4/5 次约为 3s / 6s / 12s / 24s / 30s。
    */
-  getRetryDelayMs(attempt: number): number {
+  public getRetryDelayMs(attempt: number): number {
     const exponent = Math.max(0, attempt - 1)
     const exponential = ConnectionRetryBaseDelayMs * 2 ** exponent
     const capped = Math.min(exponential, ConnectionRetryMaxDelayMs)

@@ -27,7 +27,7 @@ class GitLineStats {
   ) {}
 
   /** 统计整个工作区当前改动行数，包含未跟踪文件。 */
-  async getLineStats(): Promise<WorkspaceGitLineStats> {
+  public async getLineStats(): Promise<WorkspaceGitLineStats> {
     const trackedStats = await this.getTrackedLineStats()
     const untrackedStats = await this.getUntrackedLineStats()
 
@@ -35,7 +35,7 @@ class GitLineStats {
   }
 
   /** 只统计暂存区行数，提交结果会使用这个口径。 */
-  async getStagedLineStats(): Promise<WorkspaceGitLineStats> {
+  public async getStagedLineStats(): Promise<WorkspaceGitLineStats> {
     const output = await this.gitCommandRunner.runGit(['diff', '--cached', '--numstat', '--'])
     return this.gitParser.createLineStatsResult(output)
   }

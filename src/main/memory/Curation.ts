@@ -90,7 +90,7 @@ class MemoryCurationService {
     private readonly configService: ConfigService
   ) {}
 
-  async upsertCuratedMemory(
+  public async upsertCuratedMemory(
     input: MemoryUpsertInput,
     options: MemoryCurationWriteOptions = {}
   ): Promise<MemoryCurationWriteResult> {

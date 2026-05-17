@@ -25,7 +25,7 @@ class DirectoryListing {
     private readonly entryHelper: DirectoryEntries
   ) {}
 
-  async listDirectory(
+  public async listDirectory(
     request: WorkbenchListDirectoryRequest
   ): Promise<WorkbenchListDirectoryResult> {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)

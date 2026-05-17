@@ -32,7 +32,7 @@ export class FileStore {
     return true;
   }
 
-  async snapshot(pathInput: string, includeContent = true): Promise<FileSnapshot> {
+  public async snapshot(pathInput: string, includeContent = true): Promise<FileSnapshot> {
     const abs = toAbs(this.root, pathInput);
     const rel = toRel(this.root, abs);
     const allowed = await this.allowed(rel, "read");
@@ -92,7 +92,7 @@ export class FileStore {
     return base;
   }
 
-  async read(input: ReadInput): Promise<ReadResult> {
+  public async read(input: ReadInput): Promise<ReadResult> {
     const snap = await this.snapshot(input.path, true);
     if (input.baseRevision && snap.revision !== input.baseRevision) {
       throw new WorkspaceError(
@@ -160,7 +160,7 @@ export class FileStore {
     };
   }
 
-  async write(pathInput: string, content: string): Promise<FileSnapshot> {
+  public async write(pathInput: string, content: string): Promise<FileSnapshot> {
     const abs = toAbs(this.root, pathInput);
     const rel = toRel(this.root, abs);
     if (!(await this.allowed(rel, "write"))) {
@@ -171,7 +171,7 @@ export class FileStore {
     return this.snapshot(rel, true);
   }
 
-  async remove(pathInput: string): Promise<void> {
+  public async remove(pathInput: string): Promise<void> {
     const abs = toAbs(this.root, pathInput);
     const rel = toRel(this.root, abs);
     if (!(await this.allowed(rel, "write"))) {
@@ -180,7 +180,7 @@ export class FileStore {
     await fs.rm(abs, { force: true, recursive: false });
   }
 
-  async rename(from: string, to: string): Promise<void> {
+  public async rename(from: string, to: string): Promise<void> {
     const fromAbs = toAbs(this.root, from);
     const toAbsPath = toAbs(this.root, to);
     const fromRel = toRel(this.root, fromAbs);
@@ -192,7 +192,7 @@ export class FileStore {
     await fs.rename(fromAbs, toAbsPath);
   }
 
-  async listFiles(input: ObserveInput = {}): Promise<FileListEntry[]> {
+  public async listFiles(input: ObserveInput = {}): Promise<FileListEntry[]> {
     const out: FileListEntry[] = [];
     const max = input.maxFiles ?? 5000;
     const recursive = input.recursive ?? false;
@@ -232,7 +232,7 @@ export class FileStore {
     return out;
   }
 
-  async observe(input: ObserveInput = {}): Promise<WorkspaceSnapshot> {
+  public async observe(input: ObserveInput = {}): Promise<WorkspaceSnapshot> {
     // observe scans the full workspace by default (recursive)
     const entries = await this.listFiles({ ...input, recursive: input.recursive ?? true, maxDepth: input.maxDepth ?? 20 });
     const snapshots: WorkspaceSnapshot["files"] = [];

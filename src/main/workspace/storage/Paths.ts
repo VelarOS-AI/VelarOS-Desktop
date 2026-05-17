@@ -27,12 +27,12 @@ class WorkspacePaths {
   constructor(private readonly workspaceRootService: WorkspaceRootService) {}
 
   /** 当前执行根目录，可能是用户项目根，也可能是某个会话专用执行目录。 */
-  getRootPath(): string {
+  public getRootPath(): string {
     return this.workspaceRootService.getExecutionRootPath()
   }
 
   /** 当前 session 的工区根目录，用于存放 session 级临时产物（如命令日志）。 */
-  getSessionRootPath(): string | null {
+  public getSessionRootPath(): string | null {
     return this.workspaceRootService.getSessionRootPath()
   }
 
@@ -42,7 +42,7 @@ class WorkspacePaths {
    * 默认要求路径在工作区根目录内；只有 root service 明确允许越界访问时，
    * 才会返回根目录外路径。
    */
-  resolveWithinRoot(inputPath: string): string {
+  public resolveWithinRoot(inputPath: string): string {
     const rootPath = this.getRootPath()
     const normalizedInputPath = this.normalizeInputPath(inputPath)
     const resolvedPath = isAbsolute(normalizedInputPath)
@@ -71,7 +71,7 @@ class WorkspacePaths {
    *
    * 如果路径不在根目录内，就退回解析后的绝对路径，避免生成误导性的相对路径。
    */
-  toRelativePath(absolutePath: string): string {
+  public toRelativePath(absolutePath: string): string {
     const rootPath = this.getRootPath()
     const relativePath = getRelativePathInsideRoot(rootPath, absolutePath)
 
@@ -83,22 +83,22 @@ class WorkspacePaths {
   }
 
   /** 标准化成绝对路径，主要用于返回给上层展示。 */
-  toAbsolutePath(path: string): string {
+  public toAbsolutePath(path: string): string {
     return resolve(path)
   }
 
   /** 获取父目录，写文件前用于递归创建目录。 */
-  getParentDir(inputPath: string): string {
+  public getParentDir(inputPath: string): string {
     return dirname(inputPath)
   }
 
   /** 判断目录是否应从模型可见文件树中跳过。 */
-  shouldSkipDirectory(name: string): boolean {
+  public shouldSkipDirectory(name: string): boolean {
     return shouldSkipWorkspaceToolDirectory(name)
   }
 
   /** 判断文件名是否属于内部保留入口。 */
-  shouldSkipFile(name: string): boolean {
+  public shouldSkipFile(name: string): boolean {
     return isInternalWorkspaceEntryName(name)
   }
 
@@ -108,7 +108,7 @@ class WorkspacePaths {
    * 命令不是结构化路径，所以这里只能做保留入口名扫描；
    * browser workspace 作为当前根目录时会放开对应内部段。
    */
-  assertCommandIsModelVisible(command: string): void {
+  public assertCommandIsModelVisible(command: string): void {
     const canAccessBrowserWorkspace = this.isBrowserWorkspaceRootActive()
     const blockedEntry = WorkspaceInternalEntryNameList.find((entryName) => {
       if (!command.includes(entryName)) {
@@ -137,7 +137,7 @@ class WorkspacePaths {
    * 也拦截 shouldSkipWorkspaceToolDirectory 覆盖的目录（如 .data、.git、node_modules），
    * 防止模型绕过遍历排除、直接通过绝对路径读写这些目录内的文件。
    */
-  assertPathIsModelVisible(inputPath: string): void {
+  public assertPathIsModelVisible(inputPath: string): void {
     const resolvedPath = this.resolveWithinRoot(inputPath)
     const rootPath = this.getRootPath()
     const relativePath = getRelativePathInsideRoot(rootPath, resolvedPath)

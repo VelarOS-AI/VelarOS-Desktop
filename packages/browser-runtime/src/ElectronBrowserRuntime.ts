@@ -88,12 +88,12 @@ class ElectronBrowserRuntime {
   }
 
   /** 更新运行时回调。 */
-  setOptions(options: ElectronBrowserRuntimeOptions): void {
+  public setOptions(options: ElectronBrowserRuntimeOptions): void {
     this.sessionManager.setCallbacks(options)
   }
 
   // B1: 轻量页面状态查询（只读，走 runReadOnly）
-  async getPageState(
+  public async getPageState(
     sessionId: string,
     context: BrowserSiteContext,
     abortSignal?: AbortSignal
@@ -122,7 +122,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 确保浏览器会话打开到 context.url。 */
-  async openPage(
+  public async openPage(
     sessionId: string,
     context: BrowserSiteContext,
     abortSignal?: AbortSignal
@@ -133,7 +133,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 展示浏览器页面并聚焦 WebContents。 */
-  async showPage(
+  public async showPage(
     sessionId: string,
     context: BrowserSiteContext,
     abortSignal?: AbortSignal
@@ -149,7 +149,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 接管 renderer webContents，并恢复历史记录后打开目标页面。 */
-  async presentPage(
+  public async presentPage(
     sessionId: string,
     context: BrowserSiteContext,
     webContentsId: number,
@@ -174,7 +174,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 隐藏会话但不销毁 WebContents。 */
-  async hideSession(sessionId: string): Promise<BrowserPageWindowState> {
+  public async hideSession(sessionId: string): Promise<BrowserPageWindowState> {
     return this.actionQueue.run(sessionId, async () => {
       const session = this.sessionManager.getSession(sessionId)
 
@@ -195,7 +195,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 关闭会话并清空队列。 */
-  async closeSession(sessionId: string): Promise<void> {
+  public async closeSession(sessionId: string): Promise<void> {
     await this.actionQueue.run(sessionId, async () => {
       this.sessionManager.closeSession(sessionId)
     })
@@ -203,13 +203,13 @@ class ElectronBrowserRuntime {
   }
 
   /** 释放全部浏览器运行时状态。 */
-  dispose(): void {
+  public dispose(): void {
     this.actionQueue.clearAll()
     this.sessionManager.dispose()
   }
 
   /** 检查页面结构。 */
-  async inspectPage(
+  public async inspectPage(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserInspectPageOptions = {},
@@ -244,7 +244,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 截图并保存到浏览器工作区。 */
-  async captureScreenshot(
+  public async captureScreenshot(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserCaptureScreenshotOptions = {},
@@ -276,7 +276,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 执行目标元素动作：点击或填充。 */
-  async performTargetAction(
+  public async performTargetAction(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserTargetActionOptions,
@@ -308,7 +308,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 执行浏览器导航动作。 */
-  async navigatePage(
+  public async navigatePage(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserPageNavigationOptions,
@@ -397,7 +397,7 @@ class ElectronBrowserRuntime {
     }
   }
 
-  async scrollPage(
+  public async scrollPage(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserPageScrollOptions = {},
@@ -416,7 +416,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 查询页面元素。 */
-  async queryElements(
+  public async queryElements(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserElementQueryOptions,
@@ -434,7 +434,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 读取页面诊断记录。 */
-  async getPageDiagnostics(
+  public async getPageDiagnostics(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserPageDiagnosticsOptions = {},
@@ -461,7 +461,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 向当前焦点输入文本。 */
-  async typeText(
+  public async typeText(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserTypeTextOptions,
@@ -482,7 +482,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 发送键盘事件。 */
-  async pressKey(
+  public async pressKey(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserPressKeyOptions,
@@ -527,7 +527,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 发送鼠标点击坐标事件。 */
-  async clickCoordinates(
+  public async clickCoordinates(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserClickCoordinatesOptions,
@@ -587,7 +587,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 移动鼠标并更新虚拟指针。 */
-  async moveMouse(
+  public async moveMouse(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserMoveMouseOptions,
@@ -618,7 +618,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 等待 CSS selector 出现或可见。 */
-  async waitForSelector(
+  public async waitForSelector(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserWaitForSelectorOptions,
@@ -636,7 +636,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 设置目标视口大小。 */
-  async setViewport(
+  public async setViewport(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserViewportOptions,
@@ -659,7 +659,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 读取页面 localStorage/sessionStorage/cookie。 */
-  async readPageStorage(
+  public async readPageStorage(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserPageStorageOptions = {},
@@ -677,7 +677,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 在页面上下文执行自定义脚本。 */
-  async evaluateScript(
+  public async evaluateScript(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserEvaluateScriptOptions,

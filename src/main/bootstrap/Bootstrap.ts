@@ -70,7 +70,7 @@ class MainBootstrap {
    * 注意：Electron app ready 之前只能做命令行开关、路径和进程事件绑定；
    * 需要 Electron session/window 的工作必须放在 app.whenReady() 之后。
    */
-  async start(): Promise<void> {
+  public async start(): Promise<void> {
     if (this.hasStarted) return
 
     this.hasStarted = true

@@ -54,7 +54,7 @@ class BrowserAutoSnapshotService {
   }
 
   /** 安排一次页面自动快照。 */
-  schedule(sessionId: string, url: string): void {
+  public schedule(sessionId: string, url: string): void {
     const nextGeneration = (this.generations.get(sessionId) ?? 0) + 1
     this.generations.set(sessionId, nextGeneration)
     this.clearTimer(sessionId)
@@ -68,7 +68,7 @@ class BrowserAutoSnapshotService {
   }
 
   /** 清理某个 session 的自动快照状态。 */
-  clearSession(sessionId: string): void {
+  public clearSession(sessionId: string): void {
     this.clearTimer(sessionId)
     this.generations.delete(sessionId)
   }

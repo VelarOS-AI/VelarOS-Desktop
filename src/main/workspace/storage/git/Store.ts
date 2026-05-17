@@ -51,19 +51,19 @@ class GitStore {
   }
 
   /** 读取 `git status --short --branch` 并解析成 UI/工具稳定使用的结构。 */
-  async getStatus(): Promise<WorkspaceGitStatusResult> {
+  public async getStatus(): Promise<WorkspaceGitStatusResult> {
     const output = await this.gitCommandRunner.runGit(['status', '--short', '--branch'])
     return this.gitParser.createStatusResult(output)
   }
 
   /** 快捷返回当前所有变更文件。 */
-  async listChangedFiles(): Promise<WorkspaceGitFileStatusEntry[]> {
+  public async listChangedFiles(): Promise<WorkspaceGitFileStatusEntry[]> {
     const status = await this.getStatus()
     return status.entries
   }
 
   /** 列出本地分支，同时带上当前分支标记和 upstream。 */
-  async listBranches(): Promise<WorkspaceGitBranch[]> {
+  public async listBranches(): Promise<WorkspaceGitBranch[]> {
     const output = await this.gitCommandRunner.runGit([
       'branch',
       '--format=%(refname:short)%09%(HEAD)%09%(upstream:short)',
@@ -76,7 +76,7 @@ class GitStore {
    *
    * 未指定分支时查询 --all；指定分支前会先校验 revision，避免把类似参数注入到 git 命令里。
    */
-  async listCommits(options: WorkspaceGitLogOptions = {}): Promise<WorkspaceGitLogEntry[]> {
+  public async listCommits(options: WorkspaceGitLogOptions = {}): Promise<WorkspaceGitLogEntry[]> {
     const limit = this.normalizeLogLimit(options.limit)
     const args = [
       'log',
@@ -112,7 +112,7 @@ class GitStore {
   }
 
   /** 汇总当前工作区的增删行统计，包括未跟踪文本文件。 */
-  async getLineStats(): Promise<WorkspaceGitLineStats> {
+  public async getLineStats(): Promise<WorkspaceGitLineStats> {
     return this.gitLineStatsService.getLineStats()
   }
 
@@ -121,7 +121,7 @@ class GitStore {
    *
    * commitSha 存在时转到 show patch；否则默认比较工作区，staged=true 时比较暂存区。
    */
-  async getDiff(options: WorkspaceGitDiffOptions = {}): Promise<WorkspaceGitDiffResult> {
+  public async getDiff(options: WorkspaceGitDiffOptions = {}): Promise<WorkspaceGitDiffResult> {
     if (options.commitSha) {
       return this.getCommitDiff(options)
     }
@@ -161,7 +161,7 @@ class GitStore {
   }
 
   /** 对单个文件执行 stage、unstage 或 discard，并返回操作后的最新 status。 */
-  async performFileAction(
+  public async performFileAction(
     path: string,
     action: WorkspaceGitFileAction
   ): Promise<WorkspaceGitFileActionResult> {
@@ -174,7 +174,7 @@ class GitStore {
    * 如果传入 paths，只提交这些路径：先清空暂存区，再精确 add 指定文件；
    * 否则提交整个工作区。提交前会再次确认确实存在 stagedFiles。
    */
-  async commitAllChanges(
+  public async commitAllChanges(
     message?: string,
     paths?: readonly string[]
   ): Promise<WorkspaceGitCommitResult> {
@@ -242,7 +242,7 @@ class GitStore {
   }
 
   /** 切换或新建并切换分支；分支名禁止空白、首尾空格和以 '-' 开头。 */
-  async switchBranch(branch: string, options: { create?: boolean } = {}): Promise<void> {
+  public async switchBranch(branch: string, options: { create?: boolean } = {}): Promise<void> {
     const targetBranch = branch.trim()
 
     if (!targetBranch || targetBranch !== branch || targetBranch.startsWith('-')) {
@@ -265,7 +265,7 @@ class GitStore {
   }
 
   /** 只创建本地分支，不切换当前 HEAD。 */
-  async createBranch(branch: string): Promise<void> {
+  public async createBranch(branch: string): Promise<void> {
     const targetBranch = branch.trim()
 
     if (!targetBranch || targetBranch !== branch || targetBranch.startsWith('-')) {
@@ -282,7 +282,7 @@ class GitStore {
   }
 
   /** 对当前分支执行 ff-only pull，并用 autostash 避免本地改动直接阻塞。 */
-  async updateCurrentBranch(): Promise<WorkspaceGitRemoteActionResult> {
+  public async updateCurrentBranch(): Promise<WorkspaceGitRemoteActionResult> {
     const status = await this.getStatus()
     const branch = this.assertCurrentBranch(status)
     if (!status.upstream) {
@@ -299,7 +299,7 @@ class GitStore {
   }
 
   /** 推送当前分支；没有 upstream 时自动设置到 origin/当前分支名。 */
-  async uploadCurrentBranch(): Promise<WorkspaceGitRemoteActionResult> {
+  public async uploadCurrentBranch(): Promise<WorkspaceGitRemoteActionResult> {
     const status = await this.getStatus()
     const branch = this.assertCurrentBranch(status)
     const args = status.upstream ? ['push'] : ['push', '--set-upstream', 'origin', branch]
@@ -318,7 +318,7 @@ class GitStore {
    *
    * 只有传入提交等于 HEAD 时才允许 reset --mixed HEAD~1，避免误撤销更早历史。
    */
-  async restoreCommitToWorkingTree(commitSha: string): Promise<WorkspaceGitRestoreResult | null> {
+  public async restoreCommitToWorkingTree(commitSha: string): Promise<WorkspaceGitRestoreResult | null> {
     const headCommitSha = await this.getHeadCommitSha()
     if (headCommitSha !== commitSha) {
       return null

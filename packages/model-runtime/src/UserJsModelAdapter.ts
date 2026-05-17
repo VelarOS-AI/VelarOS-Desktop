@@ -40,7 +40,7 @@ class UserJsModelAdapter extends ModelAdapter {
     super(providerIds)
   }
 
-  createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
+  public createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
     const adapter = this.evaluateAdapter(config)
     const createFactory =
       adapter.createLanguageModelFactory ?? adapter.default?.createLanguageModelFactory
@@ -67,7 +67,7 @@ class UserJsModelAdapter extends ModelAdapter {
     return factory
   }
 
-  createEmbeddingRequest(
+  public createEmbeddingRequest(
     config: ModelAdapterConfig,
     model: string,
     texts: string[]

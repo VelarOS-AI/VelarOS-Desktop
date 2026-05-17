@@ -11,7 +11,7 @@ interface TeamWorkerInstructionResult {
 /** 把计划节点和上下文转换成 worker 可执行的自然语言指令。 */
 class WorkerInstructions {
   /** 为高风险节点生成用户确认卡片文案。 */
-  buildPlanNodeApprovalMessage(
+  public buildPlanNodeApprovalMessage(
     nodes: PlanTaskNode | PlanTaskNode[],
     intent: IntentEnvelope,
     taskSummary: string
@@ -37,7 +37,7 @@ class WorkerInstructions {
   }
 
   /** 构建单个 worker 节点的完整任务指令。 */
-  buildNodeInstruction(
+  public buildNodeInstruction(
     node: PlanTaskNode,
     intent: IntentEnvelope,
     taskSummary: string,
@@ -79,7 +79,7 @@ class WorkerInstructions {
   }
 
   /** 没有 synthesize 节点结果时，根据已有节点结果生成兜底答复。 */
-  buildFallbackResponse(
+  public buildFallbackResponse(
     intent: IntentEnvelope,
     results: ReadonlyMap<string, TeamWorkerInstructionResult>
   ): string {

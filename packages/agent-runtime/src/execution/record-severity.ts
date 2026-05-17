@@ -12,7 +12,7 @@ import type {
  * failed -> error、awaiting_xxx / skipped / aborted -> warning，其余为 info。
  */
 class ExecRecordSeverity {
-  getExecutionStatusSeverity(status: ExecutionRecord['status']): ExecutionEventSeverity {
+  public getExecutionStatusSeverity(status: ExecutionRecord['status']): ExecutionEventSeverity {
     switch (status) {
       case 'completed':
         return 'success'
@@ -28,7 +28,7 @@ class ExecRecordSeverity {
     }
   }
 
-  getTaskStatusSeverity(status: ExecutionTaskRecord['status']): ExecutionEventSeverity {
+  public getTaskStatusSeverity(status: ExecutionTaskRecord['status']): ExecutionEventSeverity {
     switch (status) {
       case 'completed':
         return 'success'
@@ -44,7 +44,7 @@ class ExecRecordSeverity {
     }
   }
 
-  getPlanStepStatusSeverity(status: ExecutionTaskPlanStepStatus): ExecutionEventSeverity {
+  public getPlanStepStatusSeverity(status: ExecutionTaskPlanStepStatus): ExecutionEventSeverity {
     switch (status) {
       case 'completed':
         return 'success'

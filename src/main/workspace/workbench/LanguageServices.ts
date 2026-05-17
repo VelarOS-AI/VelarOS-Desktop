@@ -66,7 +66,7 @@ class WorkbenchLanguageServices {
 
   constructor(private readonly pathResolver: PathResolver) {}
 
-  async resolveLanguageService(
+  public async resolveLanguageService(
     request: WorkbenchLanguageServiceRequest
   ): Promise<WorkbenchLanguageServiceResolveResult> {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
@@ -85,7 +85,7 @@ class WorkbenchLanguageServices {
     }
   }
 
-  async getDefinition(
+  public async getDefinition(
     request: WorkbenchLanguageServicePositionRequest
   ): Promise<WorkbenchLanguageServiceDefinitionResult> {
     const resolved = await this.resolveLanguageService(request)
@@ -112,7 +112,7 @@ class WorkbenchLanguageServices {
     }
   }
 
-  async getCompletions(
+  public async getCompletions(
     request: WorkbenchLanguageServicePositionRequest
   ): Promise<WorkbenchLanguageServiceCompletionResult> {
     const resolved = await this.resolveLanguageService(request)
@@ -156,7 +156,7 @@ class WorkbenchLanguageServices {
     }
   }
 
-  async getDiagnostics(
+  public async getDiagnostics(
     request: WorkbenchLanguageServiceRequest
   ): Promise<WorkbenchLanguageServiceDiagnosticsResult> {
     const resolved = await this.resolveLanguageService(request)
@@ -190,7 +190,7 @@ class WorkbenchLanguageServices {
     }
   }
 
-  async getRename(
+  public async getRename(
     request: WorkbenchLanguageServiceRenameRequest
   ): Promise<WorkbenchLanguageServiceRenameResult> {
     const resolved = await this.resolveLanguageService(request)

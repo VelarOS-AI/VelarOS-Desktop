@@ -30,7 +30,7 @@ export interface MemoryVectorMatch {
  */
 class MemoryVectorQuery {
   /** 将 chunk 元数据和 embedding 向量转换成 LanceDB 可写入行。 */
-  buildChunkRows(memory: MemoryRecord, chunks: MemoryChunkRecord[]): MemoryVectorRow[] {
+  public buildChunkRows(memory: MemoryRecord, chunks: MemoryChunkRecord[]): MemoryVectorRow[] {
     return (
       chunks
         // embedding 为空的 chunk 不能参与向量搜索，直接跳过。
@@ -49,12 +49,12 @@ class MemoryVectorQuery {
   }
 
   /** 构造删除同一 memoryId 所有向量行的 predicate。 */
-  buildDeletePredicate(memoryId: string): string {
+  public buildDeletePredicate(memoryId: string): string {
     return `memory_id = ${this.quoteSqlString(memoryId)}`
   }
 
   /** 构造搜索过滤条件，默认排除已归档记忆。 */
-  buildSearchWhereClause(options: { kinds?: MemoryKind[]; memoryIds?: string[] }): string {
+  public buildSearchWhereClause(options: { kinds?: MemoryKind[]; memoryIds?: string[] }): string {
     const filters = ['archived = false']
 
     if (options.kinds && !options.kinds.isEmpty) {
@@ -73,7 +73,7 @@ class MemoryVectorQuery {
   }
 
   /** 解析 LanceDB 搜索结果；非法行直接丢弃。 */
-  parseSearchRows(rows: Array<Record<string, unknown>>): MemoryVectorMatch[] {
+  public parseSearchRows(rows: Array<Record<string, unknown>>): MemoryVectorMatch[] {
     return rows
       .map((row) => {
         if (
@@ -97,7 +97,7 @@ class MemoryVectorQuery {
   }
 
   /** LanceDB where/delete predicate 使用 SQL 风格字符串，需要转义单引号。 */
-  quoteSqlString(value: string): string {
+  public quoteSqlString(value: string): string {
     return `'${value.replaceAll("'", "''")}'`
   }
 }

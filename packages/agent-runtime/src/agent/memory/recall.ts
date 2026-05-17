@@ -47,49 +47,49 @@ class AgentMemory {
     ),
   ) {}
 
-  buildCodingMemoryBundle(options: BuildCodingMemoryBundleOptions): CodingMemoryBundle | null {
+  public buildCodingMemoryBundle(options: BuildCodingMemoryBundleOptions): CodingMemoryBundle | null {
     return this.persistenceHelper.buildCodingMemoryBundle(options)
   }
 
-  buildCodingReviewCandidate(options: BuildCodingMemoryBundleOptions): MemoryUpsertInput | null {
+  public buildCodingReviewCandidate(options: BuildCodingMemoryBundleOptions): MemoryUpsertInput | null {
     return this.persistenceHelper.buildCodingReviewCandidate(options)
   }
 
-  buildCodingRecallContext(options: BuildCodingRecallContextOptions): string | null {
+  public buildCodingRecallContext(options: BuildCodingRecallContextOptions): string | null {
     return this.contextHelper.buildCodingRecallContext(options)
   }
 
-  buildCodingStrategyContext(options: BuildCodingStrategyContextOptions): string | null {
+  public buildCodingStrategyContext(options: BuildCodingStrategyContextOptions): string | null {
     return this.contextHelper.buildCodingStrategyContext(options)
   }
 
-  buildCodingPreflightReminder(options: BuildCodingStrategyContextOptions): string | null {
+  public buildCodingPreflightReminder(options: BuildCodingStrategyContextOptions): string | null {
     return this.contextHelper.buildCodingPreflightReminder(options)
   }
 
-  buildInitialCodingStrategyReminder(options: BuildCodingStrategyContextOptions): string | null {
+  public buildInitialCodingStrategyReminder(options: BuildCodingStrategyContextOptions): string | null {
     return this.contextHelper.buildInitialCodingStrategyReminder(options)
   }
 
-  buildCodingExecutionGuardrail(options: BuildCodingStrategyContextOptions): string | null {
+  public buildCodingExecutionGuardrail(options: BuildCodingStrategyContextOptions): string | null {
     return this.contextHelper.buildCodingExecutionGuardrail(options)
   }
 
-  buildStalledCodingRecoveryReminder(options: BuildCodingStrategyContextOptions): string | null {
+  public buildStalledCodingRecoveryReminder(options: BuildCodingStrategyContextOptions): string | null {
     return this.contextHelper.buildStalledCodingRecoveryReminder(options)
   }
 
-  buildFailedVerificationRecoveryReminder(
+  public buildFailedVerificationRecoveryReminder(
     options: BuildFailedVerificationRecoveryOptions,
   ): string | null {
     return this.contextHelper.buildFailedVerificationRecoveryReminder(options)
   }
 
-  getProjectMemoryId(workspaceRoot: string): string {
+  public getProjectMemoryId(workspaceRoot: string): string {
     return `project:${this.textHelper.hashKey(workspaceRoot)}`
   }
 
-  getTaskMemoryId(initialMessages: ModelMessage[], workspaceRoot: string): string | null {
+  public getTaskMemoryId(initialMessages: ModelMessage[], workspaceRoot: string): string | null {
     const userTask = this.textHelper.extractLatestUserText(initialMessages)
     if (!userTask) {
       return null
@@ -98,19 +98,19 @@ class AgentMemory {
     return `task:${this.textHelper.hashKey(`${workspaceRoot}\n${this.textHelper.normalizeTaskKey(userTask)}`)}`
   }
 
-  getTaskKey(task: string): string {
+  public getTaskKey(task: string): string {
     return this.textHelper.getTaskKey(task)
   }
 
-  getTaskPathHints(messages: ModelMessage[]): string[] {
+  public getTaskPathHints(messages: ModelMessage[]): string[] {
     return this.textHelper.getTaskPathHints(messages)
   }
 
-  getTaskSymbolHints(messages: ModelMessage[]): string[] {
+  public getTaskSymbolHints(messages: ModelMessage[]): string[] {
     return this.textHelper.getTaskSymbolHints(messages)
   }
 
-  rankSessionMemories(
+  public rankSessionMemories(
     memories: MemoryRecord[],
     taskPathHints: string[],
     currentPaths: string[],
@@ -126,7 +126,7 @@ class AgentMemory {
     )
   }
 
-  buildRecallQuery(messages: ModelMessage[], workspaceRoot: string): string {
+  public buildRecallQuery(messages: ModelMessage[], workspaceRoot: string): string {
     return this.textHelper.buildRecallQuery(messages, workspaceRoot)
   }
 }

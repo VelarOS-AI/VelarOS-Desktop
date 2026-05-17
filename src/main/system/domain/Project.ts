@@ -85,7 +85,7 @@ class ProjectAnalyzer {
   ) {}
 
   /** 扫描并补全项目基本信息。 */
-  async discoverProjects(
+  public async discoverProjects(
     sessionId: string,
     options?: SystemProjectDiscoveryOptions
   ): Promise<SystemDiscoveredProject[]> {
@@ -100,7 +100,7 @@ class ProjectAnalyzer {
   }
 
   /** 强制刷新项目发现缓存，并返回本次扫描摘要。 */
-  async rescanProjectDiscovery(sessionId: string): Promise<SystemProjectRescanResult> {
+  public async rescanProjectDiscovery(sessionId: string): Promise<SystemProjectRescanResult> {
     const discoveryOptions = this.resolveDiscoveryOptions(sessionId, {
       refresh: true,
       limit: 200,
@@ -120,7 +120,7 @@ class ProjectAnalyzer {
    *
    * 最近程度不是单纯 mtime，而是综合工作区 root、命令记录、后台任务、Git 状态等信号排序。
    */
-  async listRecentProjects(
+  public async listRecentProjects(
     sessionId: string,
     options?: SystemProjectDiscoveryOptions
   ): Promise<SystemRecentProjectEntry[]> {
@@ -141,7 +141,7 @@ class ProjectAnalyzer {
   }
 
   /** 推断当前最可能的活跃项目。 */
-  async inferActiveProject(
+  public async inferActiveProject(
     sessionId: string,
     options?: SystemProjectDiscoveryOptions
   ): Promise<SystemActiveProjectInference> {
@@ -161,7 +161,7 @@ class ProjectAnalyzer {
   }
 
   /** 获取某个项目的运行上下文；未指定 path 时会先推断活跃项目。 */
-  async getProjectContext(
+  public async getProjectContext(
     sessionId: string,
     options: SystemProjectContextOptions = {}
   ): Promise<SystemProjectContextSummary | null> {
@@ -178,7 +178,7 @@ class ProjectAnalyzer {
    *
    * 会同时采集进程 cwd、监听端口和后台任务，按路径/端口/pid 等线索计算匹配置信度。
    */
-  async associateProcessesWithProjects(
+  public async associateProcessesWithProjects(
     sessionId: string,
     options: SystemProcessProjectAssociationOptions = {}
   ): Promise<SystemProcessProjectAssociation[]> {
@@ -213,7 +213,7 @@ class ProjectAnalyzer {
    * 这是最近项目、活跃项目、项目上下文、进程关联共用的数据底座；
    * 根据调用方选项决定是否采集端口和进程，避免无谓开销。
    */
-  async buildProjectAnalysisSnapshot(
+  public async buildProjectAnalysisSnapshot(
     sessionId: string,
     options: BuildProjectAnalysisSnapshotOptions
   ): Promise<ProjectAnalysisSnapshot> {
@@ -249,7 +249,7 @@ class ProjectAnalyzer {
   }
 
   /** 基于快照生成最近项目列表。 */
-  async buildRecentProjectsFromSnapshot(
+  public async buildRecentProjectsFromSnapshot(
     sessionId: string,
     snapshot: ProjectAnalysisSnapshot
   ): Promise<SystemRecentProjectEntry[]> {
@@ -269,7 +269,7 @@ class ProjectAnalyzer {
   }
 
   /** 基于最近项目排序结果生成活跃项目推断。 */
-  createActiveProjectInference(
+  public createActiveProjectInference(
     recentProjects: SystemRecentProjectEntry[]
   ): SystemActiveProjectInference {
     return createSystemActiveProjectInference(recentProjects)
@@ -280,7 +280,7 @@ class ProjectAnalyzer {
    *
    * 关联信号包括 Git 状态、变更文件、后台任务、监听端口、最近命令和失败命令。
    */
-  async buildProjectContextFromProject(
+  public async buildProjectContextFromProject(
     sessionId: string,
     project: SystemDiscoveredProject | null,
     snapshot?: ProjectAnalysisSnapshot
@@ -331,7 +331,7 @@ class ProjectAnalyzer {
   }
 
   /** 从快照中生成进程与项目的关联列表。 */
-  buildProcessProjectAssociationsFromSnapshot(
+  public buildProcessProjectAssociationsFromSnapshot(
     snapshot: ProjectAnalysisSnapshot,
     options: SystemProcessProjectAssociationOptions
   ): SystemProcessProjectAssociation[] {
@@ -366,7 +366,7 @@ class ProjectAnalyzer {
    *
    * path 存在时优先使用显式路径；否则根据快照或实时推断当前活跃项目。
    */
-  async resolveProjectForContext(
+  public async resolveProjectForContext(
     sessionId: string,
     options: SystemProjectContextOptions,
     snapshot?: ProjectAnalysisSnapshot
@@ -404,7 +404,7 @@ class ProjectAnalyzer {
   }
 
   /** 将用户传入的项目路径解析成绝对路径。 */
-  resolveProjectPath(sessionId: string, path: string): string {
+  public resolveProjectPath(sessionId: string, path: string): string {
     if (isAbsolute(path)) {
       return resolve(path)
     }
@@ -414,7 +414,7 @@ class ProjectAnalyzer {
   }
 
   /** 判断某个路径是否属于项目目录。 */
-  isPathWithinProject(projectPath: string, candidatePath: string | null): boolean {
+  public isPathWithinProject(projectPath: string, candidatePath: string | null): boolean {
     return isSystemPathWithinProject(projectPath, candidatePath)
   }
 

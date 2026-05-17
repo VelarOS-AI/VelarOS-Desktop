@@ -23,7 +23,7 @@ class ProcessMetrics {
   constructor(private readonly processes: ProcessStore) {}
 
   /** 获取一次系统资源快照。 */
-  async getSystemMetrics(): Promise<SystemMetricsSnapshot> {
+  public async getSystemMetrics(): Promise<SystemMetricsSnapshot> {
     const shellEnv = await shellEnvService.getShellEnv()
     // CPU、磁盘、swap 和 top processes 可以并行采样，减少系统面板刷新延迟。
     const [cpuUsagePercent, diskStats, swapStats, topProcesses] = await Promise.all([

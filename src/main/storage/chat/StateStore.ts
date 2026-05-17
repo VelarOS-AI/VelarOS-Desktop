@@ -50,14 +50,14 @@ class ChatStateStore {
    * 采用 `tmp + rename` 原子写入：进程在 write 中途崩溃也只会留下 `.tmp` 残片，
    * 不会污染正式状态文件。失败时主动清理 `.tmp`，避免下次启动看到孤儿文件。
    */
-  async saveSession(sessionId: string, data: string): Promise<void> {
+  public async saveSession(sessionId: string, data: string): Promise<void> {
     const dir = storagePathService.getSessionWorkspaceDir(sessionId)
     const finalPath = join(dir, ChatSessionStateFileName)
     await writeTextFileAtomically(finalPath, this.buildPayload(data))
   }
 
   /** 同步写入，仅在 beforeunload / sendSync 通道中使用；同样走 tmp + rename 原子路径。 */
-  saveSessionSync(sessionId: string, data: string): void {
+  public saveSessionSync(sessionId: string, data: string): void {
     const dir = storagePathService.getSessionWorkspaceDir(sessionId)
     const finalPath = join(dir, ChatSessionStateFileName)
     writeTextFileAtomicallySync(finalPath, this.buildPayload(data))
@@ -69,7 +69,7 @@ class ChatStateStore {
    * 扫描所有 session workspace 目录，返回找到的所有 session 状态。
    * 并行读取，忽略读取失败的条目。
    */
-  async loadAllSessions(): Promise<ChatSessionStateDiskEntry[]> {
+  public async loadAllSessions(): Promise<ChatSessionStateDiskEntry[]> {
     const sessionsBaseDir = this.getSessionsBaseDir()
     if (!existsSync(sessionsBaseDir)) return []
 
@@ -115,7 +115,7 @@ class ChatStateStore {
    *
    * 只删 chat-state 文件本身；workspace 目录中的 payload/runtime artifacts 由各自 store 管理。
    */
-  async deleteSession(sessionId: string): Promise<void> {
+  public async deleteSession(sessionId: string): Promise<void> {
     const filePath = join(
       storagePathService.getSessionWorkspaceDir(sessionId),
       ChatSessionStateFileName
@@ -131,7 +131,7 @@ class ChatStateStore {
    * @param beforeIndex 已在内存中的消息在全量数组里的起始下标（取该位置之前的消息）
    * @param count 期望加载条数（实际对齐到对话轮次边界）
    */
-  async loadOlderMessages(
+  public async loadOlderMessages(
     sessionId: string,
     beforeIndex: number,
     count: number
@@ -164,12 +164,12 @@ class ChatStateStore {
     }
   }
 
-  async loadSessionMessages(sessionId: string): Promise<ChatMessage[]> {
+  public async loadSessionMessages(sessionId: string): Promise<ChatMessage[]> {
     const sessionData = await this.loadSessionData(sessionId)
     return Array.isArray(sessionData?.messages) ? sessionData.messages : []
   }
 
-  async loadSessionContextSnapshot(sessionId: string): Promise<StoredSessionContextSnapshot> {
+  public async loadSessionContextSnapshot(sessionId: string): Promise<StoredSessionContextSnapshot> {
     const sessionData = await this.loadSessionData(sessionId)
     const runtime = sessionData?.runtime && typeof sessionData.runtime === 'object'
       ? sessionData.runtime as { evidenceLedger?: unknown }

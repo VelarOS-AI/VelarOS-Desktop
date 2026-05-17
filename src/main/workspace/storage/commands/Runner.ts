@@ -68,7 +68,7 @@ class CommandRunner {
    * 3. 根据 background 选择前台等待或后台启动。
    * 4. 结束时统一生成 verification 和系统工具安装建议。
    */
-  async runCommand(
+  public async runCommand(
     command: string,
     options: WorkspaceRunCommandOptions = {},
     allowDangerous = false

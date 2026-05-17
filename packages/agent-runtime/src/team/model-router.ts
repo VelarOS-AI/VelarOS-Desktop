@@ -82,7 +82,7 @@ class TeamRouter {
   private readonly modelSelectionHelper = new TeamModelSelection()
 
   /** 为某个 worker 解析模型 runtime。 */
-  resolve(
+  public resolve(
     workerType: TeamWorkerType,
     category: TeamModelRouteCategory,
     chatConfig: ChatConfig,
@@ -215,12 +215,12 @@ class TeamRouter {
   }
 
   /** provider 调用成功后清除冷却。 */
-  markSuccess(provider: ChatProviderId): void {
+  public markSuccess(provider: ChatProviderId): void {
     this.providerHealth.delete(provider)
   }
 
   /** provider 调用失败后进入冷却。 */
-  markFailure(provider: ChatProviderId, reason: string): void {
+  public markFailure(provider: ChatProviderId, reason: string): void {
     this.providerHealth.set(provider, {
       cooldownUntil: Date.now() + this.cooldownMs,
       lastError: reason,
@@ -228,7 +228,7 @@ class TeamRouter {
   }
 
   /** OpenRouter allowed_models 失败后可放宽 allowed_models 再试一次。 */
-  createRelaxedOpenRouterRoute(
+  public createRelaxedOpenRouterRoute(
     route: TeamModelRouteResult,
     reason: string
   ): TeamModelRouteResult | null {

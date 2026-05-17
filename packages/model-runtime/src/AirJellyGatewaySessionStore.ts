@@ -21,7 +21,7 @@ class AirJellyGatewaySessionStore {
   private readonly log = logRuntime.tag('AirJellyGatewaySessionStore')
 
   /** 返回可用 session 候选，优先桌面端缓存，其次 AirJelly 应用缓存。 */
-  getSessionCandidates(config: AirJellyGatewayRuntimeConfig): AirJellySession[] {
+  public getSessionCandidates(config: AirJellyGatewayRuntimeConfig): AirJellySession[] {
     return [
       this.readSessionFile(config.sessionCachePath),
       this.readSessionFile(config.airJellyAuthStoragePath),
@@ -29,7 +29,7 @@ class AirJellyGatewaySessionStore {
   }
 
   /** 规范化并持久化最新 session。 */
-  rememberSession(
+  public rememberSession(
     config: AirJellyGatewayRuntimeConfig,
     session: Record<string, unknown>,
     previousRefreshToken: string

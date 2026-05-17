@@ -21,7 +21,7 @@ class CommandRunner {
     private readonly commandHelper: CommandHelper
   ) {}
 
-  async runCommand(
+  public async runCommand(
     request: WorkbenchRunCommandRequest,
     onOutput?: (event: WorkbenchRunCommandOutputEvent) => void
   ): Promise<WorkbenchRunCommandResult> {

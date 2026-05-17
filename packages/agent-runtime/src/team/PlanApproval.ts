@@ -28,7 +28,7 @@ interface TeamPlanApprovalContext {
 class PlanApproval {
   constructor(private readonly instructionBuilder: WorkerInstructions) {}
 
-  async awaitNodeApprovalIfNeeded(
+  public async awaitNodeApprovalIfNeeded(
     node: PlanTaskNode,
     context: TeamPlanApprovalContext
   ): Promise<void> {
@@ -57,7 +57,7 @@ class PlanApproval {
     context.approvedNodeIds.add(node.id)
   }
 
-  async awaitNodeApprovalsIfNeeded(
+  public async awaitNodeApprovalsIfNeeded(
     nodes: PlanTaskNode[],
     context: TeamPlanApprovalContext
   ): Promise<void> {

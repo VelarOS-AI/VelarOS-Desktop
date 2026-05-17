@@ -30,7 +30,7 @@ function isBinaryBuffer(buffer: Buffer): boolean {
 }
 
 class ContextRetrievalReferenceReader {
-  async readReferencedLogs(
+  public async readReferencedLogs(
     references: ReferencedLogPath[],
     totalBudgetChars: number
   ): Promise<LogReadSnippet[]> {
@@ -51,7 +51,7 @@ class ContextRetrievalReferenceReader {
     return snippets
   }
 
-  async readReferencedArtifactManifests(
+  public async readReferencedArtifactManifests(
     references: ReferencedArtifactPath[]
   ): Promise<ArtifactManifestSnippet[]> {
     const snippets: ArtifactManifestSnippet[] = []
@@ -63,7 +63,7 @@ class ContextRetrievalReferenceReader {
     return snippets
   }
 
-  formatLogSnippets(snippets: LogReadSnippet[]): string {
+  public formatLogSnippets(snippets: LogReadSnippet[]): string {
     return snippets
       .map((snippet, index) => {
         const header = [
@@ -82,7 +82,7 @@ class ContextRetrievalReferenceReader {
       .join('\n---\n')
   }
 
-  formatArtifactManifests(snippets: ArtifactManifestSnippet[]): string {
+  public formatArtifactManifests(snippets: ArtifactManifestSnippet[]): string {
     return snippets
       .map((snippet, index) => {
         const header = [

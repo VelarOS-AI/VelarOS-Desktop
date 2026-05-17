@@ -32,18 +32,18 @@ export class ReminderScheduler {
   }
 
   /** 注册或覆盖一个 producer。 */
-  register(producer: RuntimeReminderProducer): void {
+  public register(producer: RuntimeReminderProducer): void {
     this.producers.set(producer.id, producer)
   }
 
   /** 注销一个 producer；少用，主要用于测试。 */
-  unregister(producerId: string): void {
+  public unregister(producerId: string): void {
     this.producers.delete(producerId)
     this.issued.delete(producerId)
   }
 
   /** 找到首个匹配的 producer 并返回渲染文本与 producerId；按 scope 标记已发。 */
-  consume(trigger: ReminderTrigger, input: RuntimeReminderInput): RuntimeReminderConsumeResult | null {
+  public consume(trigger: ReminderTrigger, input: RuntimeReminderInput): RuntimeReminderConsumeResult | null {
     const candidate = this.selectCandidate(trigger, input)
     if (!candidate) {
       return null
@@ -57,7 +57,7 @@ export class ReminderScheduler {
    * 针对单个 producer 消费，主要用于"我知道我要哪条"的兼容入口。
    * 仍然走 scope/when/render 完整流程；触发器集合不限。
    */
-  consumeProducer(producerId: string, input: RuntimeReminderInput): string | null {
+  public consumeProducer(producerId: string, input: RuntimeReminderInput): string | null {
     const producer = this.producers.get(producerId)
     if (!producer) {
       return null
@@ -73,12 +73,12 @@ export class ReminderScheduler {
   }
 
   /** 不标记已发，仅返回当前是否有匹配；用于"先看再决定"。 */
-  peek(trigger: ReminderTrigger, input: RuntimeReminderInput): string | null {
+  public peek(trigger: ReminderTrigger, input: RuntimeReminderInput): string | null {
     return this.selectCandidate(trigger, input)?.text ?? null
   }
 
   /** 与 consume 相同的选择逻辑，但不标记已发；返回 producerId 供调用方比对。 */
-  peekWithProducer(trigger: ReminderTrigger, input: RuntimeReminderInput): RuntimeReminderConsumeResult | null {
+  public peekWithProducer(trigger: ReminderTrigger, input: RuntimeReminderInput): RuntimeReminderConsumeResult | null {
     const candidate = this.selectCandidate(trigger, input)
     if (!candidate) {
       return null
@@ -88,12 +88,12 @@ export class ReminderScheduler {
   }
 
   /** 重置某个 producer 的已发标记，让它下一次可以再次触发。 */
-  resetScope(producerId: string): void {
+  public resetScope(producerId: string): void {
     this.issued.delete(producerId)
   }
 
   /** 调试用：列出所有已注册 producer id 与触发器。 */
-  listRegisteredProducers(): Array<{ id: string; triggers: readonly ReminderTrigger[] }> {
+  public listRegisteredProducers(): Array<{ id: string; triggers: readonly ReminderTrigger[] }> {
     return [...this.producers.values()].map((producer) => ({
       id: producer.id,
       triggers: producer.triggers,

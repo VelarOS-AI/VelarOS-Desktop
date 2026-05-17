@@ -6,7 +6,7 @@ type TeamNodeExecutionMode = 'parallel' | 'sequential'
 /** Team 调度辅助：判断 ready 节点、执行阶段、并行策略和写锁 root。 */
 class PlanScheduler {
   /** 找出依赖已完成且尚未执行的节点。 */
-  getReadyNodes(plan: PlanGraphPatch, results: ReadonlyMap<string, unknown>): PlanTaskNode[] {
+  public getReadyNodes(plan: PlanGraphPatch, results: ReadonlyMap<string, unknown>): PlanTaskNode[] {
     const completedIds = new Set(results.keys())
     return plan.taskNodes.filter(
       (node) =>
@@ -16,7 +16,7 @@ class PlanScheduler {
   }
 
   /** 判断当前 ready 节点批次是并行还是串行执行。 */
-  resolveNodeExecutionMode(
+  public resolveNodeExecutionMode(
     nodes: PlanTaskNode[],
     workspaceRoot: string | null
   ): TeamNodeExecutionMode {
@@ -34,7 +34,7 @@ class PlanScheduler {
   }
 
   /** 节点类型到 UI phase 的映射。 */
-  resolvePhaseForNode(node: PlanTaskNode): TeamExecutionPhase {
+  public resolvePhaseForNode(node: PlanTaskNode): TeamExecutionPhase {
     switch (node.kind) {
       case 'discover':
       case 'prepare':
@@ -49,7 +49,7 @@ class PlanScheduler {
   }
 
   /** 没有 ready 节点但还有未完成节点，说明计划依赖图有问题。 */
-  throwBlockedPlanError(plan: PlanGraphPatch, results: ReadonlyMap<string, unknown>): never {
+  public throwBlockedPlanError(plan: PlanGraphPatch, results: ReadonlyMap<string, unknown>): never {
     const completedIds = new Set(results.keys())
     const blocked = plan.taskNodes
       .filter((node) => !completedIds.has(node.id))
@@ -61,7 +61,7 @@ class PlanScheduler {
   }
 
   /** 解析节点写租约根。 */
-  resolveNodeLeaseRoot(node: PlanTaskNode, fallbackRoot: string | null): string | null {
+  public resolveNodeLeaseRoot(node: PlanTaskNode, fallbackRoot: string | null): string | null {
     const target = node.workspaceTarget
     if (!target) {
       return fallbackRoot

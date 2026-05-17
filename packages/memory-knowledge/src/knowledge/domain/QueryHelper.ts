@@ -25,17 +25,17 @@ export interface RankedKnowledgeCandidate {
  */
 class KnowledgeQuery {
   /** 规范化搜索 limit，避免调用方传入过大或非法数量。 */
-  normalizeSearchLimit(limit: number | undefined): number {
+  public normalizeSearchLimit(limit: number | undefined): number {
     return (limit ?? MemoryConfig.DEFAULT_SEARCH_LIMIT).clamp(1, MemoryConfig.MAX_SEARCH_LIMIT)
   }
 
   /** LanceDB cosine distance 转成越大越相关的 0-1 分数。 */
-  normalizeVectorScore(score: number): number {
+  public normalizeVectorScore(score: number): number {
     return (1 - score / 2).clamp(0, 1)
   }
 
   /** 将 SQLite bm25 rank 和列表位置合成文本相关性分数。 */
-  normalizeTextScore(
+  public normalizeTextScore(
     rank: number,
     bestRank: number,
     worstRank: number,
@@ -59,7 +59,7 @@ class KnowledgeQuery {
   }
 
   /** 根据访问时间和更新时间计算新鲜度。 */
-  calculateFreshnessScore(
+  public calculateFreshnessScore(
     knowledge: Pick<KnowledgeRecord, 'lastAccessedAt' | 'updatedAt'>,
     now: number
   ): number {
@@ -82,7 +82,7 @@ class KnowledgeQuery {
   }
 
   /** 用新鲜度对相关性做温和折扣，避免久远知识长期霸榜。 */
-  applyFreshnessScore(score: number, freshnessScore: number): number {
+  public applyFreshnessScore(score: number, freshnessScore: number): number {
     const multiplier =
       MemoryConfig.FRESHNESS_MIN_SCORE_MULTIPLIER +
       (1 - MemoryConfig.FRESHNESS_MIN_SCORE_MULTIPLIER) * freshnessScore.clamp(0, 1)
@@ -91,7 +91,7 @@ class KnowledgeQuery {
   }
 
   /** 生成文本命中的摘要，优先围绕命中词截取。 */
-  buildTextMatchSnippet(query: string, source: TextSnippetSource): string {
+  public buildTextMatchSnippet(query: string, source: TextSnippetSource): string {
     const terms = this.extractSearchTerms(query)
     const fields = [
       source.title.trim(),
@@ -120,7 +120,7 @@ class KnowledgeQuery {
   }
 
   /** 构造最近文档搜索结果。 */
-  buildRecentKnowledgeResult(
+  public buildRecentKnowledgeResult(
     knowledge: KnowledgeRecord,
     now: number = Date.now()
   ): KnowledgeSearchResult {

@@ -16,7 +16,7 @@ const log = logRuntime.tag('BrowserPageWaiter')
  */
 class BrowserPageWaiter {
   /** 加载指定 URL，直到 did-finish-load 或可接受的 abort/stop。 */
-  loadUrl(webContents: WebContents, url: string, abortSignal?: AbortSignal): Promise<void> {
+  public loadUrl(webContents: WebContents, url: string, abortSignal?: AbortSignal): Promise<void> {
     return new Promise((resolveLoad, rejectLoad) => {
       if (!this.isLiveWebContents(webContents)) {
         rejectLoad(this.createWindowClosedError())
@@ -132,7 +132,7 @@ class BrowserPageWaiter {
   }
 
   /** 点击/填充等动作后等待页面可能发生的导航或短暂稳定窗口。 */
-  waitForTargetActionToSettle(webContents: WebContents, abortSignal?: AbortSignal): Promise<void> {
+  public waitForTargetActionToSettle(webContents: WebContents, abortSignal?: AbortSignal): Promise<void> {
     return new Promise((resolveWait, rejectWait) => {
       if (!this.isLiveWebContents(webContents)) {
         rejectWait(this.createWindowClosedError())
@@ -238,7 +238,7 @@ class BrowserPageWaiter {
   }
 
   /** 等待普通导航稳定。 */
-  waitForNavigationToSettle(webContents: WebContents, abortSignal?: AbortSignal): Promise<void> {
+  public waitForNavigationToSettle(webContents: WebContents, abortSignal?: AbortSignal): Promise<void> {
     return new Promise((resolveWait, rejectWait) => {
       if (!this.isLiveWebContents(webContents)) {
         rejectWait(this.createWindowClosedError())
@@ -426,7 +426,7 @@ class BrowserPageWaiter {
   /** E1: network idle 等待 — SPA 渲染完成后再操作，避免报到旧 DOM
    * 在 idleMs 内没有新的网络请求，则认为 idle
    */
-  waitForNetworkIdle(webContents: WebContents, idleMs = 500): Promise<void> {
+  public waitForNetworkIdle(webContents: WebContents, idleMs = 500): Promise<void> {
     return new Promise<void>((resolve) => {
       if (!this.isLiveWebContents(webContents)) {
         resolve()

@@ -3,7 +3,7 @@ import type { ToolContext } from './Types'
 /** coding 工具共用的结果裁剪和改动路径推断 helper。 */
 class CodingToolHelper {
   /** 解析当前需要关注的改动路径；显式入参优先，其次 session 记录，最后回退 Git。 */
-  async resolveChangedPaths(
+  public async resolveChangedPaths(
     ctx: ToolContext,
     changedPaths?: string[],
     cwd?: string
@@ -27,7 +27,7 @@ class CodingToolHelper {
   }
 
   /** 简单截断数组结果，并返回 truncated 标记。 */
-  limitResults<T>(items: T[], limit: number): { results: T[]; truncated: boolean } {
+  public limitResults<T>(items: T[], limit: number): { results: T[]; truncated: boolean } {
     return {
       results: items.slice(0, limit),
       truncated: items.length > limit,
@@ -39,7 +39,7 @@ class CodingToolHelper {
    *
    * 这样既能给模型足够的前几条上下文，又能避免大量搜索/Git 结果撑爆工具输出。
    */
-  splitResults<T extends object, TCompact extends object>(
+  public splitResults<T extends object, TCompact extends object>(
     items: T[],
     fullCount: number,
     formatCompact: (item: T) => TCompact

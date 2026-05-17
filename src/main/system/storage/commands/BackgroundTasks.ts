@@ -58,7 +58,7 @@ class BackgroundTasks extends Singleton {
   }
 
   /** 记录一次成功启动的后台命令。 */
-  recordBackgroundTask(input: {
+  public recordBackgroundTask(input: {
     runId: string
     scope: SystemCommandScope
     startedAt: number
@@ -127,7 +127,7 @@ class BackgroundTasks extends Singleton {
    *
    * 先多取一些候选，再根据 onlyRunning 做运行态过滤，避免数据库里无法直接判断进程是否还活着。
    */
-  async listBackgroundTasks(
+  public async listBackgroundTasks(
     options: SystemBackgroundTaskQueryOptions = {}
   ): Promise<SystemBackgroundTaskRecord[]> {
     const limit = this.normalizeLimit(options.limit)

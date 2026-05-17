@@ -11,7 +11,7 @@ import { mapTeamWorkerRole } from './WorkerRouting'
 /** Team 计划和 ExecutionRecord 当前计划之间的同步/合并辅助。 */
 class PlanSync {
   /** 把 PlanGraphPatch 同步到当前执行计划，保留已有步骤状态。 */
-  syncExecutionPlan(
+  public syncExecutionPlan(
     executionApi: ToolExecutionApi,
     plan: PlanGraphPatch,
     explanation: string
@@ -37,7 +37,7 @@ class PlanSync {
   }
 
   /** 把修复计划插入失败节点后面，并重写后续依赖到修复链尾。 */
-  mergeRepairPlan(
+  public mergeRepairPlan(
     plan: PlanGraphPatch,
     failedNode: PlanTaskNode,
     repairPlan: PlanGraphPatch

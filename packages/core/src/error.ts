@@ -32,7 +32,7 @@ export class AppError extends Error {
   readonly cause?: unknown
   readonly context: ErrorContext
 
-  static [Symbol.hasInstance](value: unknown): boolean {
+  public static [Symbol.hasInstance](value: unknown): boolean {
     if (this !== AppError) {
       return Function.prototype[Symbol.hasInstance].call(this, value)
     }
@@ -54,7 +54,7 @@ export class AppError extends Error {
   }
 
   /** 从未知 catch 值构造 AppError */
-  static from(err: unknown, code: ErrorCode = 'UNKNOWN'): AppError {
+  public static from(err: unknown, code: ErrorCode = 'UNKNOWN'): AppError {
     if (err instanceof AppError) return err
     if (this.isSerializedError(err)) {
       return new AppError(err.code, err.message, undefined, err.context ?? {})
@@ -64,7 +64,7 @@ export class AppError extends Error {
     return new AppError(resolvedCode, message, err)
   }
 
-  static getMessage(err: unknown): string {
+  public static getMessage(err: unknown): string {
     if (this.isSerializedError(err)) {
       return err.message
     }
@@ -73,7 +73,7 @@ export class AppError extends Error {
   }
 
   /** 序列化为可跨 IPC 传输的纯对象 */
-  toJSON(): SerializedError {
+  public toJSON(): SerializedError {
     return {
       code: this.code,
       message: this.message,
@@ -81,7 +81,7 @@ export class AppError extends Error {
     }
   }
 
-  static fromJSON(obj: SerializedError): AppError {
+  public static fromJSON(obj: SerializedError): AppError {
     return new AppError(obj.code, obj.message, undefined, obj.context ?? {})
   }
 

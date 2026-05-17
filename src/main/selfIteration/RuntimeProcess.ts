@@ -49,7 +49,7 @@ class RuntimeProcessStore {
   constructor(private readonly options: RuntimeProcessStoreOptions) {}
 
   /** 获取状态快照，并用真实子进程状态修正 running/exited。 */
-  getState(): RuntimeTargetProcessState {
+  public getState(): RuntimeTargetProcessState {
     return {
       ...this.state,
       status: this.resolveLiveStatus(),
@@ -65,7 +65,7 @@ class RuntimeProcessStore {
    *   idle -> starting -> failed   （spawn 直接异常）
    * 端口分配走 findAvailablePort，TOCTOU 风险存在但属于可接受范围。
    */
-  async start(
+  public async start(
     command: string,
     cwd: string,
     workspace: RuntimeTargetWorkspace | null = null
@@ -201,7 +201,7 @@ class RuntimeProcessStore {
   }
 
   /** 停止运行目标；force=true 时使用 SIGKILL。 */
-  stop(force = false): RuntimeTargetProcessState {
+  public stop(force = false): RuntimeTargetProcessState {
     if (
       !this.child ||
       this.resolveLiveStatus() === 'exited' ||
@@ -233,7 +233,7 @@ class RuntimeProcessStore {
   }
 
   /** 释放资源，通常在应用退出或服务销毁时调用。 */
-  dispose(): void {
+  public dispose(): void {
     this.stop(true)
     this.cleanupHandles()
   }

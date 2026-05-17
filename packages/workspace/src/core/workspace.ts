@@ -118,7 +118,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     this.store = new FileStore(this.root, this.policy, this.providers.fileFilter);
   }
 
-  async install(plugin: WorkspacePlugin): Promise<void> {
+  public async install(plugin: WorkspacePlugin): Promise<void> {
     await this.plugins.install(plugin, this);
     this.journal.record({ actor: "system", action: "plugin.install", outputSummary: plugin.name });
   }
@@ -157,7 +157,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     return { ...snapshot, adapterIds: adapters.map((a) => a.id) };
   }
 
-  async observe(input: ObserveInput = {}): Promise<WorkspaceSnapshot> {
+  public async observe(input: ObserveInput = {}): Promise<WorkspaceSnapshot> {
     await this.decide("search", undefined, input);
     const processed = await this.pipelines.run("observe.input", input, this);
     const result = await this.store.observe(processed);
@@ -165,11 +165,11 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     return result;
   }
 
-  async listFiles(input: ObserveInput = {}): Promise<Array<import('../types/io.js').FileListEntry>> {
+  public async listFiles(input: ObserveInput = {}): Promise<Array<import('../types/io.js').FileListEntry>> {
     await this.decide("search", undefined, input);
     return this.store.listFiles(input);
   }
-  async read(input: ReadInput): Promise<ReadResult> {
+  public async read(input: ReadInput): Promise<ReadResult> {
     await this.hooks.emit("BeforeRead", this, input);
     await this.decide("read", [input.path], input);
     const processed = await this.pipelines.run("read.input", input, this);
@@ -184,7 +184,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     return result;
   }
 
-  async search(input: SearchInput): Promise<SearchResult> {
+  public async search(input: SearchInput): Promise<SearchResult> {
     await this.hooks.emit("BeforeSearch", this, input);
     await this.decide("search", undefined, input);
     const processed = await this.pipelines.run("search.input", input, this);
@@ -354,7 +354,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     };
   }
 
-  async listSymbols(pathInput: string): Promise<any[]> {
+  public async listSymbols(pathInput: string): Promise<any[]> {
     const snap = await this.enrichSnapshot(await this.store.snapshot(pathInput, true));
     const adapters = await this.adapters.createAdapters(snap, this);
     const symbols: any[] = [];
@@ -365,7 +365,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     return symbols;
   }
 
-  async resolveTarget(input: ResolveTargetInput): Promise<ResolveTargetResult> {
+  public async resolveTarget(input: ResolveTargetInput): Promise<ResolveTargetResult> {
     await this.hooks.emit("BeforeResolve", this, input);
     await this.decide("resolve", [input.path], input);
     const processed = await this.pipelines.run("resolve.input", input, this);
@@ -387,11 +387,11 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     return { status: "not_found", reason: "No adapter resolved the target" };
   }
 
-  createTaskContext(input: Omit<TaskContext, "taskId" | "createdAt">): TaskContext {
+  public createTaskContext(input: Omit<TaskContext, "taskId" | "createdAt">): TaskContext {
     return { ...input, taskId: id("task"), createdAt: Date.now() };
   }
 
-  async buildEvidencePack(input: BuildEvidencePackInput): Promise<EvidencePack> {
+  public async buildEvidencePack(input: BuildEvidencePackInput): Promise<EvidencePack> {
     const evidenceId = id("evidence");
     let currentWindow: string | undefined;
     let pathValue: string | undefined;
@@ -441,7 +441,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     return targetId ? this.targets.get(targetId) : undefined;
   }
 
-  async prepareEdit(input: PrepareEditInput): Promise<PreparedTransaction> {
+  public async prepareEdit(input: PrepareEditInput): Promise<PreparedTransaction> {
     await this.hooks.emit("BeforePrepareEdit", this, input);
     await this.decide("prepare_edit", undefined, input);
     const processed = await this.pipelines.run("prepare.input", input, this);
@@ -513,7 +513,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     return tx;
   }
 
-  async applyEdit(input: ApplyEditInput): Promise<ApplyResult> {
+  public async applyEdit(input: ApplyEditInput): Promise<ApplyResult> {
     await this.hooks.emit("BeforeApplyEdit", this, input);
     const tx = this.transactions.get(input.transactionId);
     if (!tx) throw new WorkspaceError("INVALID_INPUT", `Unknown transaction: ${input.transactionId}`);
@@ -571,7 +571,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     }
   }
 
-  async validate(input: ValidateInput): Promise<ValidationResult> {
+  public async validate(input: ValidateInput): Promise<ValidationResult> {
     await this.hooks.emit("BeforeValidate", this, input);
     await this.decide("validate", input.paths, input);
     const ctx = {
@@ -603,7 +603,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     return result;
   }
 
-  async rollback(input: RollbackInput): Promise<RollbackResult> {
+  public async rollback(input: RollbackInput): Promise<RollbackResult> {
     await this.hooks.emit("BeforeRollback", this, input);
     const tx = this.transactions.get(input.transactionId);
     if (!tx) throw new WorkspaceError("INVALID_INPUT", `Unknown transaction: ${input.transactionId}`);
@@ -627,7 +627,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     }
   }
 
-  async diff(input: { transactionId?: string } = {}): Promise<DiffResult> {
+  public async diff(input: { transactionId?: string } = {}): Promise<DiffResult> {
     const txs = input.transactionId ? [this.transactions.get(input.transactionId)].filter(Boolean) : [...this.transactions.values()];
     const diff = combineDiffs(txs.map((tx: any) => tx.diff));
     const changedFiles = [...new Set(txs.flatMap((tx: any) => tx.changedFiles))];
@@ -635,7 +635,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     return { diff, changedFiles, changedLines };
   }
 
-  async status(): Promise<WorkspaceStatus> {
+  public async status(): Promise<WorkspaceStatus> {
     return {
       root: this.root,
       transactions: this.transactions.size,
@@ -648,15 +648,15 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     };
   }
 
-  getJournal(): any[] {
+  public getJournal(): any[] {
     return this.journal.list();
   }
 
-  getTransaction(idValue: string): PreparedTransaction | undefined {
+  public getTransaction(idValue: string): PreparedTransaction | undefined {
     return this.transactions.get(idValue) as PreparedTransaction | undefined;
   }
 
-  async runBatch(input: BatchInput): Promise<BatchResult> {
+  public async runBatch(input: BatchInput): Promise<BatchResult> {
     return runBatch(this, input);
   }
 

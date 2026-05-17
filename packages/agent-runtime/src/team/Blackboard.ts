@@ -37,7 +37,7 @@ class TeamBlackboard {
   private readonly records: TeamBlackboardRecord[] = []
 
   /** 发布节点结果。 */
-  publishNodeResult(args: {
+  public publishNodeResult(args: {
     node: PlanTaskNode
     result: StructuredTaskResult
     isolation: TeamWorkerIsolationSummary
@@ -56,7 +56,7 @@ class TeamBlackboard {
   }
 
   /** 为某个节点构建相关上下文。 */
-  buildContextForNode(node: PlanTaskNode): string | null {
+  public buildContextForNode(node: PlanTaskNode): string | null {
     const relevantRecords = this.records.filter(
       (record) => this.isRelevantRecord(node, record) && !this.isSupersededFailure(record)
     )

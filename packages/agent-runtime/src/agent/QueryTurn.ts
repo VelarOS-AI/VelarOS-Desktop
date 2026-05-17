@@ -95,7 +95,7 @@ class QueryTurn {
     this.executionPolicy = new ToolExecutionPolicy(toolRegistry)
   }
 
-  async executeQueryTurn(args: ExecuteQueryTurnArgs): Promise<QueryTurnResult> {
+  public async executeQueryTurn(args: ExecuteQueryTurnArgs): Promise<QueryTurnResult> {
     const turnState = {
       hasVisibleOutput: false,
       hasToolUse: false,

@@ -27,14 +27,14 @@ class MainServices {
   }
 
   /** 应用 ready 后的预热入口：注册内置工具并恢复知识/记忆索引。 */
-  async warmup(): Promise<void> {
+  public async warmup(): Promise<void> {
     this.services.toolService.warmup()
     await this.services.knowledgeService.warmup()
     await this.services.memoryService.warmup()
   }
 
   /** 注册所有 ipcMain.handle；每个 Adapter 只负责协议入口，业务仍在 Service。 */
-  registerHandlers(): void {
+  public registerHandlers(): void {
     for (const adapter of this.ipcAdapters) {
       // TODO[主链路-06]: 逐个注册 IPC adapter；chat adapter 注册完成后，renderer 的 IpcChannel.Chat_Send 才能进入主链路。
       adapter.register()
@@ -42,7 +42,7 @@ class MainServices {
   }
 
   /** 窗口关闭时释放浏览器 runtime，会话级 browser/page 资源不能跨窗口残留。 */
-  disposeBrowserSessions(): void {
+  public disposeBrowserSessions(): void {
     this.services.executionRuntime.dispose()
   }
 
@@ -55,7 +55,7 @@ class MainServices {
   }
 
   /** 应用退出时释放所有长期资源。 */
-  dispose(): void {
+  public dispose(): void {
     this.disposeBrowserSessions()
     this.services.selfIterationService.dispose()
     this.services.knowledgeService.close()

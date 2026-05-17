@@ -29,17 +29,17 @@ class FakeWebContents extends EventEmitter {
     getActiveIndex: () => this.activeHistoryIndex,
   }
 
-  isDestroyed(): boolean {
+  public isDestroyed(): boolean {
     return false
   }
 
-  getURL(): string {
+  public getURL(): string {
     return this.currentUrl
   }
 
-  setWindowOpenHandler(): void {}
+  public setWindowOpenHandler(): void {}
 
-  executeJavaScript(): Promise<boolean> {
+  public executeJavaScript(): Promise<boolean> {
     return Promise.resolve(true)
   }
 }

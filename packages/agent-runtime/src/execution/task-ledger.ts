@@ -23,11 +23,11 @@ class ExecTaskLedger {
     private readonly severityHelper: ExecRecordSeverity,
   ) {}
 
-  findTask(executionId: string, taskId: string): ExecutionTaskRecord | null {
+  public findTask(executionId: string, taskId: string): ExecutionTaskRecord | null {
     return this.store.require(executionId).tasks.find((task) => task.id === taskId) ?? null
   }
 
-  updateTask(
+  public updateTask(
     executionId: string,
     taskId: string | null,
     updater: (task: ExecutionTaskRecord) => ExecutionTaskRecord,
@@ -66,7 +66,7 @@ class ExecTaskLedger {
     return nextTask
   }
 
-  updatePlanStep(
+  public updatePlanStep(
     executionId: string,
     taskId: string,
     planStepId: string,
@@ -123,7 +123,7 @@ class ExecTaskLedger {
     this.store.emitDebug(executionId)
   }
 
-  startOwnSelfStepIfNeeded(executionId: string, taskId: string): void {
+  public startOwnSelfStepIfNeeded(executionId: string, taskId: string): void {
     const task = this.findTask(executionId, taskId)
     if (!task || task.linkedPlanStepId || !task.roleId) {
       return
@@ -140,7 +140,7 @@ class ExecTaskLedger {
     }, false)
   }
 
-  completeOwnSelfStep(executionId: string, taskId: string): void {
+  public completeOwnSelfStep(executionId: string, taskId: string): void {
     const task = this.findTask(executionId, taskId)
     if (!task || task.linkedPlanStepId || !task.roleId) {
       return
@@ -157,7 +157,7 @@ class ExecTaskLedger {
     })
   }
 
-  failOwnSelfStep(executionId: string, taskId: string): void {
+  public failOwnSelfStep(executionId: string, taskId: string): void {
     const task = this.findTask(executionId, taskId)
     if (!task || task.linkedPlanStepId || !task.roleId) {
       return
@@ -174,7 +174,7 @@ class ExecTaskLedger {
     }, false)
   }
 
-  restoreParentTaskFocus(
+  public restoreParentTaskFocus(
     executionId: string,
     taskId: string,
     patchExecution: (
@@ -212,7 +212,7 @@ class ExecTaskLedger {
     this.store.emitDebug(executionId)
   }
 
-  hydrateTaskWorkflow(task: ExecutionTaskRecord): ExecutionTaskRecord {
+  public hydrateTaskWorkflow(task: ExecutionTaskRecord): ExecutionTaskRecord {
     const executionPlan = this.routingCoordinator.refreshExecutionPlan(task.executionPlan)
     const nextTask = {
       ...task,

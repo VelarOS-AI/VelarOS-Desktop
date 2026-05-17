@@ -20,7 +20,7 @@ class OpenAICompatibleModelAdapter extends ModelAdapter {
   }
 
   /** 创建兼容 provider 的 chat model 工厂。 */
-  createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
+  public createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
     const apiKey = this.requireApiKey(config)
     const compatible = createOpenAI({
       apiKey,
@@ -33,7 +33,7 @@ class OpenAICompatibleModelAdapter extends ModelAdapter {
   }
 
   /** 兼容 OpenAI embeddings endpoint 的 embedding 请求。 */
-  createEmbeddingRequest(
+  public createEmbeddingRequest(
     config: ModelAdapterConfig,
     model: string,
     texts: string[]

@@ -144,7 +144,7 @@ class PromptStateBuilder {
     this.promptFeaturePolicy = promptFeaturePolicy
   }
 
-  async build({
+  public async build({
     toolContext,
     roleResolution,
     messages,

@@ -54,7 +54,7 @@ class ToolRegistry {
   private overrideSequence = 0
 
   /** 注册单个工具；同名工具必须显式传 override=true 才能覆盖。 */
-  register(
+  public register(
     name: string,
     t: AnyVelaTool,
     categoryId: ToolCategoryId,
@@ -92,7 +92,7 @@ class ToolRegistry {
   }
 
   /** 批量注册工具集合，常用于内置工具 category 扫描。 */
-  registerAll(
+  public registerAll(
     tools: Record<string, AnyVelaTool>,
     resolveCategoryId: (toolName: string) => ToolCategoryId,
     provider?: Pick<ToolProviderDescriptor, 'id' | 'kind'>,
@@ -105,7 +105,7 @@ class ToolRegistry {
   }
 
   /** 注册一个 ToolProvider；同 id provider 和同名工具都必须显式声明覆盖。 */
-  registerProvider(provider: ToolProvider): this {
+  public registerProvider(provider: ToolProvider): this {
     const registrations = [...provider.listTools()]
     const descriptor = describeProvider(provider, registrations.length)
 
@@ -126,7 +126,7 @@ class ToolRegistry {
   }
 
   /** 卸载 provider 及其名下工具。 */
-  unregisterProvider(providerId: string): this {
+  public unregisterProvider(providerId: string): this {
     this.removeOverriddenToolsForProvider(providerId)
 
     const toolNames = this.providerToolNames.get(providerId)
@@ -162,12 +162,12 @@ class ToolRegistry {
   }
 
   /** 获取单个工具定义（ToolExecutor 运行时按需获取） */
-  get(name: string): AnyVelaTool | undefined {
+  public get(name: string): AnyVelaTool | undefined {
     return this.registry.get(name)?.tool
   }
 
   /** 获取单个工具的展示描述；工具不存在时返回 null。 */
-  getDescriptor(name: string): ToolDescriptor | null {
+  public getDescriptor(name: string): ToolDescriptor | null {
     const entry = this.registry.get(name)
     if (!entry) {
       return null
@@ -194,7 +194,7 @@ class ToolRegistry {
    *      没有通过权限检查的工具不会出现在模型工具列表里，而不是运行时报错。
    *      这是"工具即能力边界"原则的执行点。
    */
-  toAiTools(ctx: ToolContext, allowList?: string[]): ToolSet {
+  public toAiTools(ctx: ToolContext, allowList?: string[]): ToolSet {
     const result: ToolSet = {}
     for (const [name, entry] of this.helper.listAvailableEntries(
       this.registry,
@@ -211,7 +211,7 @@ class ToolRegistry {
     return result
   }
 
-  listAvailable(
+  public listAvailable(
     ctx: ToolContext,
     allowList?: string[],
     scope: ToolAvailabilityScope = 'enabled'
@@ -228,7 +228,7 @@ class ToolRegistry {
    * 这里按工具结构实测每个工具一次（结果缓存到注册或卸载时为止），
    * 之后每轮直接读缓存累加，开销可忽略且远比常数估计准确。
    */
-  estimateToolsSerializedChars(ctx: ToolContext, allowList?: string[]): number {
+  public estimateToolsSerializedChars(ctx: ToolContext, allowList?: string[]): number {
     let total = 0
     for (const [name, entry] of this.helper.listAvailableEntries(
       this.registry,
@@ -263,7 +263,7 @@ class ToolRegistry {
     return chars
   }
 
-  listCategories(
+  public listCategories(
     ctx: ToolContext,
     allowList?: string[],
     scope: ToolAvailabilityScope = 'enabled'
@@ -273,12 +273,12 @@ class ToolRegistry {
   }
 
   /** 不带上下文的全量概览，默认认为没有工具被系统禁用。 */
-  getOverview(): ToolCategoryOverview[] {
+  public getOverview(): ToolCategoryOverview[] {
     return this.getOverviewWithDisabledTools([])
   }
 
   /** 带 disabledToolNames 的全量概览，用于设置页展示系统禁用状态。 */
-  getOverviewWithDisabledTools(disabledToolNames: string[]): ToolCategoryOverview[] {
+  public getOverviewWithDisabledTools(disabledToolNames: string[]): ToolCategoryOverview[] {
     return this.helper.getOverviewWithDisabledTools(
       this.registry,
       disabledToolNames,
@@ -287,12 +287,12 @@ class ToolRegistry {
   }
 
   /** 获取某个工具的权限声明（用于 UI 展示） */
-  getPermissions(name: string): ToolPermission[] {
+  public getPermissions(name: string): ToolPermission[] {
     return this.registry.get(name)?.tool.permissions ?? []
   }
 
   /** 输出已注册工具名，便于启动诊断。 */
-  logRegisteredTools(): void {
+  public logRegisteredTools(): void {
     this.log.debug('registered tools', this.names)
   }
 

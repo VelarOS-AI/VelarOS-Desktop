@@ -28,7 +28,7 @@ class HttpClient extends Singleton {
   }
 
   /** 发送 JSON 请求并解析 JSON 响应。 */
-  async requestJson<TResponse>(options: JsonRequestOptions): Promise<TResponse> {
+  public async requestJson<TResponse>(options: JsonRequestOptions): Promise<TResponse> {
     const timers = new TimerScope({ name: 'HttpClient.requestJson' })
 
     try {
@@ -79,7 +79,7 @@ class HttpClient extends Singleton {
   }
 
   /** POST JSON 快捷入口。 */
-  async postJson<TResponse>(
+  public async postJson<TResponse>(
     url: string,
     options: Omit<JsonRequestOptions, 'method' | 'url'> = {}
   ): Promise<TResponse> {

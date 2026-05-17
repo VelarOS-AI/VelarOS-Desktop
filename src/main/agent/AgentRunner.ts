@@ -132,7 +132,7 @@ class AgentRunner {
 
   // ─── 主 Agent：stream 模式 ──────────────────────────────────────────────────
   /** 兼容旧入口；当前主 Agent stream 直接等价于 solo worker stream。 */
-  async stream(
+  public async stream(
     messages: ModelMessage[],
     config: AgentConfig,
     events: ExecutionEventBus
@@ -141,7 +141,7 @@ class AgentRunner {
   }
 
   /** 创建 solo worker 的执行参数快照，然后进入真正的 solo loop。 */
-  async streamSoloWorker(
+  public async streamSoloWorker(
     messages: ModelMessage[],
     config: AgentConfig,
     events: ExecutionEventBus
@@ -312,7 +312,7 @@ class AgentRunner {
    *
    * 父 Agent 的 abortSignal 透传，父被取消子自动取消。
    */
-  async query(task: string, parentCtx: ToolContext, opts: SubAgentOptions = {}): Promise<string> {
+  public async query(task: string, parentCtx: ToolContext, opts: SubAgentOptions = {}): Promise<string> {
     const systemConfig = this.configService.systemConfig
     if (systemConfig.agentExperienceMode !== 'team') {
       throw new AppError('VALIDATION', 'Solo 模式不支持子代理委派。')

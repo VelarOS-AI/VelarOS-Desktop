@@ -36,7 +36,7 @@ class ProcessStore {
   private readonly log = Log.tag('ProcessStore')
 
   /** 查询进程列表。 */
-  async listProcesses(options: SystemProcessQueryOptions = {}): Promise<SystemProcessInfo[]> {
+  public async listProcesses(options: SystemProcessQueryOptions = {}): Promise<SystemProcessInfo[]> {
     const commandSpec = platformCompatibility.getProcessListCommandSpec()
     if (!commandSpec) {
       throw new AppError('PLATFORM', '当前暂不支持在 Windows 上列出系统进程。')

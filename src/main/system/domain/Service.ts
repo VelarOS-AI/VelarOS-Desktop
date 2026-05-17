@@ -147,7 +147,7 @@ class SystemDomainService {
   }
 
   /** 返回系统总览，是 renderer 系统面板的主入口数据。 */
-  getOverview(sessionId: string): SystemOverview {
+  public getOverview(sessionId: string): SystemOverview {
     return this.workspaceSessions.getOverview(
       sessionId,
       this.desktopOperator.listIntegrationDescriptors()
@@ -155,52 +155,52 @@ class SystemDomainService {
   }
 
   /** 开发模式下的仓库根目录，用于展示或调试当前桌面应用自身。 */
-  getDevelopmentWorkspaceRoot(): string | null {
+  public getDevelopmentWorkspaceRoot(): string | null {
     return this.workspaceSessions.getDevelopmentWorkspaceRoot()
   }
 
   /** 列出可作为默认编辑器的应用。 */
-  async listDefaultEditors(): Promise<SystemDefaultEditorOption[]> {
+  public async listDefaultEditors(): Promise<SystemDefaultEditorOption[]> {
     return this.desktopOperator.listDefaultEditors()
   }
 
   /** 列出某个 session 的工作区根。 */
-  listWorkspaceRoots(sessionId: string): WorkspaceRootEntry[] {
+  public listWorkspaceRoots(sessionId: string): WorkspaceRootEntry[] {
     return this.workspaceSessions.listWorkspaceRoots(sessionId)
   }
 
   /** 为 session 添加工作区根。 */
-  addWorkspaceRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
+  public addWorkspaceRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
     return this.workspaceSessions.addWorkspaceRoot(sessionId, path)
   }
 
   /** 从 session 中移除工作区根。 */
-  removeWorkspaceRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
+  public removeWorkspaceRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
     return this.workspaceSessions.removeWorkspaceRoot(sessionId, path)
   }
 
   /** 设置活动工作区根，后续相对路径和命令默认落在这里。 */
-  setActiveWorkspaceRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
+  public setActiveWorkspaceRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
     return this.workspaceSessions.setActiveWorkspaceRoot(sessionId, path)
   }
 
   /** 删除 session 相关的工作区状态。 */
-  async deleteSession(sessionId: string): Promise<void> {
+  public async deleteSession(sessionId: string): Promise<void> {
     await this.workspaceSessions.deleteSession(sessionId)
   }
 
   /** 用系统默认方式打开路径。 */
-  async openPath(path: string): Promise<SystemOpenPathResult> {
+  public async openPath(path: string): Promise<SystemOpenPathResult> {
     return this.desktopOperator.openPath(path)
   }
 
   /** 在文件管理器中定位路径。 */
-  async revealPath(path: string): Promise<SystemRevealPathResult> {
+  public async revealPath(path: string): Promise<SystemRevealPathResult> {
     return this.desktopOperator.revealPath(path)
   }
 
   /** 打开外部应用，可附带路径/参数等选项。 */
-  async openApplication(
+  public async openApplication(
     application: string,
     options?: SystemOpenApplicationOptions
   ): Promise<SystemOpenApplicationResult> {
@@ -208,7 +208,7 @@ class SystemDomainService {
   }
 
   /** 执行系统级命令；cwd 可以是活动工作区或显式绝对路径。 */
-  async runCommand(
+  public async runCommand(
     command: string,
     options?: SystemRunCommandOptions,
     allowDangerous?: boolean
@@ -217,22 +217,22 @@ class SystemDomainService {
   }
 
   /** 查询系统进程列表。 */
-  async listProcesses(options?: SystemProcessQueryOptions): Promise<SystemProcessInfo[]> {
+  public async listProcesses(options?: SystemProcessQueryOptions): Promise<SystemProcessInfo[]> {
     return this.runtimeResources.listProcesses(options)
   }
 
   /** 查询监听端口，并可附带进程 cwd。 */
-  async listOpenPorts(options?: SystemOpenPortQueryOptions): Promise<SystemOpenPortInfo[]> {
+  public async listOpenPorts(options?: SystemOpenPortQueryOptions): Promise<SystemOpenPortInfo[]> {
     return this.runtimeResources.listOpenPorts(options)
   }
 
   /** 采样 CPU、内存、磁盘、负载和热门进程。 */
-  async getSystemMetrics(): Promise<SystemMetricsSnapshot> {
+  public async getSystemMetrics(): Promise<SystemMetricsSnapshot> {
     return this.runtimeResources.getSystemMetrics()
   }
 
   /** 在 session 根目录内发现可能的项目。 */
-  async discoverProjects(
+  public async discoverProjects(
     sessionId: string,
     options?: SystemProjectDiscoveryOptions
   ): Promise<SystemDiscoveredProject[]> {
@@ -240,12 +240,12 @@ class SystemDomainService {
   }
 
   /** 清理缓存并重新扫描项目发现结果。 */
-  async rescanProjectDiscovery(sessionId: string): Promise<SystemProjectRescanResult> {
+  public async rescanProjectDiscovery(sessionId: string): Promise<SystemProjectRescanResult> {
     return this.projectAnalyzer.rescanProjectDiscovery(sessionId)
   }
 
   /** 列出最近使用或发现的项目。 */
-  async listRecentProjects(
+  public async listRecentProjects(
     sessionId: string,
     options?: SystemProjectDiscoveryOptions
   ): Promise<SystemRecentProjectEntry[]> {
@@ -253,7 +253,7 @@ class SystemDomainService {
   }
 
   /** 根据活动根、最近项目、进程和端口推断当前最可能项目。 */
-  async inferActiveProject(
+  public async inferActiveProject(
     sessionId: string,
     options?: SystemProjectDiscoveryOptions
   ): Promise<SystemActiveProjectInference> {
@@ -261,7 +261,7 @@ class SystemDomainService {
   }
 
   /** 获取当前项目上下文摘要，供 UI 或 Agent 判断运行环境。 */
-  async getProjectContext(
+  public async getProjectContext(
     sessionId: string,
     options: SystemProjectContextOptions = {}
   ): Promise<SystemProjectContextSummary | null> {
@@ -269,7 +269,7 @@ class SystemDomainService {
   }
 
   /** 从后台任务、命令流水和主进程日志中读取最近异常/输出。 */
-  async readRecentLogs(
+  public async readRecentLogs(
     sessionId: string,
     options: SystemRecentLogQueryOptions = {}
   ): Promise<SystemRecentLogEntry[]> {
@@ -277,7 +277,7 @@ class SystemDomainService {
   }
 
   /** 把当前进程和已发现项目做关联，常用于判断哪个项目在跑 dev server。 */
-  async associateProcessesWithProjects(
+  public async associateProcessesWithProjects(
     sessionId: string,
     options: SystemProcessProjectAssociationOptions = {}
   ): Promise<SystemProcessProjectAssociation[]> {
@@ -285,7 +285,7 @@ class SystemDomainService {
   }
 
   /** 汇总当前开发环境状态。 */
-  async summarizeCurrentDevEnvironment(
+  public async summarizeCurrentDevEnvironment(
     sessionId: string,
     options: SystemDevEnvironmentSummaryOptions = {}
   ): Promise<SystemDevEnvironmentSummary> {
@@ -293,7 +293,7 @@ class SystemDomainService {
   }
 
   /** 诊断开发运行时问题，例如端口、进程、日志和资源异常。 */
-  async diagnoseDevRuntime(
+  public async diagnoseDevRuntime(
     sessionId: string,
     options: SystemDevRuntimeDiagnosisOptions = {}
   ): Promise<SystemDevRuntimeDiagnosis> {
@@ -301,19 +301,19 @@ class SystemDomainService {
   }
 
   /** 查询历史命令执行记录。 */
-  listCommandRuns(options?: SystemCommandRunQueryOptions): SystemCommandRunRecord[] {
+  public listCommandRuns(options?: SystemCommandRunQueryOptions): SystemCommandRunRecord[] {
     return this.runtimeResources.listCommandRuns(options)
   }
 
   /** 查询后台任务记录，并可只返回仍在运行的任务。 */
-  async listBackgroundTasks(
+  public async listBackgroundTasks(
     options?: SystemBackgroundTaskQueryOptions
   ): Promise<SystemBackgroundTaskRecord[]> {
     return this.runtimeResources.listBackgroundTasks(options)
   }
 
   /** 在指定 session 可访问的根目录内做全局搜索。 */
-  async globalSearch(
+  public async globalSearch(
     sessionId: string,
     options: SystemGlobalSearchOptions
   ): Promise<SystemGlobalSearchResult> {
@@ -321,17 +321,17 @@ class SystemDomainService {
   }
 
   /** 刷新 shell 环境缓存，解决 PATH 变化后工具不可见的问题。 */
-  async refreshShellEnvironment(): Promise<SystemShellEnvironmentRefreshResult> {
+  public async refreshShellEnvironment(): Promise<SystemShellEnvironmentRefreshResult> {
     return this.environmentAnalyzer.refreshShellEnvironment()
   }
 
   /** 根据当前 shell 可用工具生成提示词 hint。 */
-  async getSystemToolPromptHints(): Promise<SystemToolPromptHint[]> {
+  public async getSystemToolPromptHints(): Promise<SystemToolPromptHint[]> {
     return this.environmentAnalyzer.getSystemToolPromptHints()
   }
 
   /** 为某条缺失工具命令生成安装建议。 */
-  createSystemToolInstallSuggestion(input: {
+  public createSystemToolInstallSuggestion(input: {
     command: string
     reason: string
     scope: 'workspace' | 'system'
@@ -340,12 +340,12 @@ class SystemDomainService {
   }
 
   /** 执行系统工具安装请求。 */
-  async installSystemTool(request: SystemToolInstallRequest): Promise<SystemToolInstallResult> {
+  public async installSystemTool(request: SystemToolInstallRequest): Promise<SystemToolInstallResult> {
     return this.environmentAnalyzer.installSystemTool(request)
   }
 
   /** 运行一组环境探测命令并汇总输出。 */
-  async inspectEnvironment(
+  public async inspectEnvironment(
     sessionId: string,
     commands?: string[]
   ): Promise<SystemEnvironmentInspection> {

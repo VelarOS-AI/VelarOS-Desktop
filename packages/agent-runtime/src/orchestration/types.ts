@@ -90,7 +90,7 @@ export function cloneOrchestratorSnapshot(
 export class InMemoryOrchestrationTraceLedger implements OrchestrationTraceLedger {
   private readonly traces: PhaseToolTrace[] = []
 
-  recordToolTrace(trace: PhaseToolTrace): void {
+  public recordToolTrace(trace: PhaseToolTrace): void {
     this.traces.push({
       ...trace,
       effect: {
@@ -101,7 +101,7 @@ export class InMemoryOrchestrationTraceLedger implements OrchestrationTraceLedge
     })
   }
 
-  listToolTraces(): PhaseToolTrace[] {
+  public listToolTraces(): PhaseToolTrace[] {
     return this.traces.map((trace) => ({
       ...trace,
       effect: {
@@ -135,15 +135,15 @@ export class OrchestratorRuntimeState implements ToolOrchestratorApi {
     }
   }
 
-  getSnapshot(): OrchestratorRuntimeSnapshot {
+  public getSnapshot(): OrchestratorRuntimeSnapshot {
     return cloneOrchestratorSnapshot(this.snapshot)
   }
 
-  setMode(mode: OrchestratorMode): void {
+  public setMode(mode: OrchestratorMode): void {
     this.snapshot = { ...this.snapshot, mode }
   }
 
-  setPhase(phase: OrchestratorPhase, phaseRunId: string, workUnitId?: string): void {
+  public setPhase(phase: OrchestratorPhase, phaseRunId: string, workUnitId?: string): void {
     this.snapshot = {
       ...this.snapshot,
       phase,
@@ -156,7 +156,7 @@ export class OrchestratorRuntimeState implements ToolOrchestratorApi {
     }
   }
 
-  pause(pendingUserAction?: string): void {
+  public pause(pendingUserAction?: string): void {
     this.snapshot = {
       ...this.snapshot,
       status: 'paused',
@@ -165,7 +165,7 @@ export class OrchestratorRuntimeState implements ToolOrchestratorApi {
     }
   }
 
-  fail(error: string): void {
+  public fail(error: string): void {
     this.snapshot = {
       ...this.snapshot,
       status: 'failed',
@@ -175,7 +175,7 @@ export class OrchestratorRuntimeState implements ToolOrchestratorApi {
     }
   }
 
-  complete(): void {
+  public complete(): void {
     this.snapshot = {
       ...this.snapshot,
       status: 'completed',
@@ -184,7 +184,7 @@ export class OrchestratorRuntimeState implements ToolOrchestratorApi {
     }
   }
 
-  resume(phase: OrchestratorPhase = this.snapshot.lastStablePhase ?? this.snapshot.phase): void {
+  public resume(phase: OrchestratorPhase = this.snapshot.lastStablePhase ?? this.snapshot.phase): void {
     this.snapshot = {
       ...this.snapshot,
       phase,
@@ -194,18 +194,18 @@ export class OrchestratorRuntimeState implements ToolOrchestratorApi {
     }
   }
 
-  recordTrace(trace: PhaseToolTrace): void {
+  public recordTrace(trace: PhaseToolTrace): void {
     this.ledger.recordToolTrace(trace)
   }
 
-  bindActiveTransaction(transactionId: string): void {
+  public bindActiveTransaction(transactionId: string): void {
     this.snapshot = {
       ...this.snapshot,
       activeTransactionId: transactionId,
     }
   }
 
-  markTransactionApplied(transactionId: string): void {
+  public markTransactionApplied(transactionId: string): void {
     this.snapshot = {
       ...this.snapshot,
       activeTransactionId:
@@ -216,7 +216,7 @@ export class OrchestratorRuntimeState implements ToolOrchestratorApi {
     }
   }
 
-  markTransactionRolledBack(transactionId: string): void {
+  public markTransactionRolledBack(transactionId: string): void {
     this.snapshot = {
       ...this.snapshot,
       activeTransactionId:
@@ -228,7 +228,7 @@ export class OrchestratorRuntimeState implements ToolOrchestratorApi {
     }
   }
 
-  listToolTraces(): PhaseToolTrace[] {
+  public listToolTraces(): PhaseToolTrace[] {
     return this.ledger.listToolTraces?.() ?? []
   }
 }

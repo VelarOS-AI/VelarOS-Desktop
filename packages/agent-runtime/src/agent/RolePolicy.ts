@@ -17,7 +17,7 @@ class AgentRolePolicy {
   constructor(private readonly categoryResolver: AgentRoleToolCategoryResolver) {}
 
   /** 判断角色是否满足当前工作区条件。 */
-  matchesWorkspacePolicy(role: AgentRoleDefinition, hasWorkspaceRoot: boolean): boolean {
+  public matchesWorkspacePolicy(role: AgentRoleDefinition, hasWorkspaceRoot: boolean): boolean {
     if (role.workspacePolicy === 'require') {
       return hasWorkspaceRoot
     }
@@ -26,7 +26,7 @@ class AgentRolePolicy {
   }
 
   /** 从角色声明的工具里过滤出当前上下文真正可用的工具。 */
-  buildAllowedTools(
+  public buildAllowedTools(
     role: AgentRoleDefinition,
     options: {
       browserModeActive: boolean
@@ -63,7 +63,7 @@ class AgentRolePolicy {
   }
 
   /** 从工具名反推启用分类，并按 ToolCatalog 中的顺序稳定排序。 */
-  getEnabledCategories(toolNames: string[]): ToolCategoryId[] {
+  public getEnabledCategories(toolNames: string[]): ToolCategoryId[] {
     const categories = new Set<ToolCategoryId>()
 
     toolNames.forEach((toolName) => {
@@ -84,7 +84,7 @@ class AgentRolePolicy {
   }
 
   /** 判断该角色是否需要额外收集代码/工作区上下文。 */
-  usesCodingContext(
+  public usesCodingContext(
     roleId: AgentRoleId,
     enabledToolCategories: ToolCategoryId[],
     hasWorkspaceRoot: boolean,

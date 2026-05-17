@@ -40,7 +40,7 @@ class ChatStreamBridge {
     chatStreamSnapshotStore.start(options.sourceSessionId)
   }
 
-  handleEvent(event: AgentEvent): void {
+  public handleEvent(event: AgentEvent): void {
     switch (event.type) {
       case 'runtime':
         // TODO[主链路-54]: done/error/aborted 等运行态事件会在这里转成 Chat_StreamEvent，并可能结束本次 renderer stream。
@@ -97,11 +97,11 @@ class ChatStreamBridge {
     }
   }
 
-  handleExecutionState(payload: StreamStatePayload): void {
+  public handleExecutionState(payload: StreamStatePayload): void {
     this.sendStreamEvent({ type: 'state', payload })
   }
 
-  handleExecutionDebug(payload: StreamDebugPayload): void {
+  public handleExecutionDebug(payload: StreamDebugPayload): void {
     this.sendStreamEvent({ type: 'debug', payload })
   }
 

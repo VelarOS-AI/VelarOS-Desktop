@@ -4,7 +4,7 @@ import type { ToolContext } from '../../tools/ToolTypes'
 
 /** Adapts the memory/knowledge package domain into the knowledge API exposed to tools. */
 class KnowledgeToolContext {
-  buildKnowledge(knowledgeDomainService: KnowledgeDomain): ToolContext['knowledge'] {
+  public buildKnowledge(knowledgeDomainService: KnowledgeDomain): ToolContext['knowledge'] {
     return {
       getDiagnostics: () => knowledgeDomainService.getDiagnostics(),
       reindexKnowledge: (options) => knowledgeDomainService.reindexKnowledge(options),

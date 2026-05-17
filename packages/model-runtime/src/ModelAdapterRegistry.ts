@@ -25,18 +25,18 @@ class ModelAdapterRegistry extends Singleton {
   }
 
   /** 判断当前 provider 是否有适配器。 */
-  supportsProvider(provider: ChatProviderId): boolean {
+  public supportsProvider(provider: ChatProviderId): boolean {
     return this.adapters.some((adapter) => adapter.supports(provider))
   }
 
   /** 创建 AI SDK LanguageModel factory。 */
-  createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
+  public createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
     // TODO[主链路-36]: provider 差异在这里分发给具体 ModelAdapter；Agent 层只拿到统一的 LanguageModel factory。
     return this.getAdapter(config.provider).createLanguageModelFactory(config)
   }
 
   /** 创建 embedding 请求；不支持的 provider 会由具体 adapter 抛出可读错误。 */
-  createEmbeddingRequest(
+  public createEmbeddingRequest(
     config: ModelAdapterConfig,
     model: string,
     texts: string[]

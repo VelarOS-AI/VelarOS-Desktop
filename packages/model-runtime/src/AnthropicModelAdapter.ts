@@ -12,7 +12,7 @@ class AnthropicModelAdapter extends ModelAdapter {
   }
 
   /** 创建 Anthropic AI SDK LanguageModel 工厂。 */
-  createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
+  public createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
     const anthropic = createAnthropic({
       apiKey: this.requireApiKey(config),
       baseURL: this.resolveBaseURL(config),

@@ -38,7 +38,7 @@ class MemoryMaintenance {
   ) {}
 
   /** 汇总 SQLite 记忆统计和 LanceDB 向量库统计。 */
-  async getDiagnostics(): Promise<MemoryDiagnostics> {
+  public async getDiagnostics(): Promise<MemoryDiagnostics> {
     const [baseDiagnostics, vectorStore] = await Promise.all([
       Promise.resolve(this.repository.getDiagnosticsBase()),
       this.memoryVectors.getStats(),
@@ -51,7 +51,7 @@ class MemoryMaintenance {
   }
 
   /** 启动时维护入口。 */
-  async runStartupMaintenance(now: number = Date.now()): Promise<MemoryStartupMaintenanceResult> {
+  public async runStartupMaintenance(now: number = Date.now()): Promise<MemoryStartupMaintenanceResult> {
     return this.archiveStaleSessionMemories(now)
   }
 
@@ -61,7 +61,7 @@ class MemoryMaintenance {
    * 默认选择 pending/partial/failed 或 embedding runtime 已过期的记忆；
    * 显式请求但没被筛选命中的 id 会记录为 failure。
    */
-  async reindexMemories(options: MemoryReindexOptions = {}): Promise<MemoryReindexResult> {
+  public async reindexMemories(options: MemoryReindexOptions = {}): Promise<MemoryReindexResult> {
     const requestedIds = options.ids ?? []
     const embeddingRuntime = this.embeddingService.getRuntimeSelection()
     const candidates = this.repository.listMemoriesForReindex(
@@ -115,7 +115,7 @@ class MemoryMaintenance {
   }
 
   /** 手动触发 LanceDB 优化。 */
-  async optimizeVectorStore(): Promise<MemoryOptimizeResult> {
+  public async optimizeVectorStore(): Promise<MemoryOptimizeResult> {
     return this.memoryVectors.optimize()
   }
 

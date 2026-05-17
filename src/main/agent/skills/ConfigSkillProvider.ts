@@ -13,7 +13,7 @@ class ConfigSkillProvider implements AgentSkillProvider {
 
   constructor(private readonly configService: Pick<ConfigService, 'systemConfig'>) {}
 
-  listSkills(): AgentSkillDefinition[] {
+  public listSkills(): AgentSkillDefinition[] {
     return this.configService.systemConfig.skills.entries
       .filter((skill) => skill.enabled && !skill.markdown.isBlank)
       .map((skill) =>

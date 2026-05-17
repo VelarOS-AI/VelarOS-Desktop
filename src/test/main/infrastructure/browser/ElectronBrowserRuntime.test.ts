@@ -19,29 +19,29 @@ class FakeWebContents extends EventEmitter {
   loading = false
   loadUrlCalls = 0
 
-  isDestroyed(): boolean {
+  public isDestroyed(): boolean {
     return false
   }
 
-  getURL(): string {
+  public getURL(): string {
     return this.currentUrl
   }
 
-  getTitle(): string {
+  public getTitle(): string {
     return ''
   }
 
-  isLoading(): boolean {
+  public isLoading(): boolean {
     return this.loading
   }
 
-  setWindowOpenHandler(): void {}
+  public setWindowOpenHandler(): void {}
 
-  executeJavaScript(): Promise<boolean> {
+  public executeJavaScript(): Promise<boolean> {
     return Promise.resolve(true)
   }
 
-  loadURL(url: string): Promise<void> {
+  public loadURL(url: string): Promise<void> {
     this.loadUrlCalls += 1
     this.loading = true
     this.currentUrl = url
@@ -52,7 +52,7 @@ class FakeWebContents extends EventEmitter {
     return Promise.resolve()
   }
 
-  stop(): void {}
+  public stop(): void {}
 }
 
 interface RuntimeInternals {

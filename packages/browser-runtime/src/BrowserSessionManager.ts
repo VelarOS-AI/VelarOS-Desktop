@@ -58,12 +58,12 @@ class BrowserSessionManager {
   }
 
   /** 更新运行时回调，通常在服务组合重新绑定 session 回调时调用。 */
-  setCallbacks(callbacks: ElectronBrowserRuntimeOptions): void {
+  public setCallbacks(callbacks: ElectronBrowserRuntimeOptions): void {
     this.callbacks = callbacks
   }
 
   /** 获取未销毁的会话。 */
-  getSession(sessionId: string): BrowserSession | undefined {
+  public getSession(sessionId: string): BrowserSession | undefined {
     const session = this.sessions.get(sessionId)
     if (!session || session.webContents.isDestroyed()) {
       return undefined
@@ -73,7 +73,7 @@ class BrowserSessionManager {
   }
 
   /** 等待会话 WebContents attach 完成。 */
-  waitForSession(sessionId: string, timeoutMs = 5_000): Promise<BrowserSession> {
+  public waitForSession(sessionId: string, timeoutMs = 5_000): Promise<BrowserSession> {
     const existing = this.getSession(sessionId)
     if (existing) {
       return Promise.resolve(existing)
@@ -104,7 +104,7 @@ class BrowserSessionManager {
   }
 
   /** 接管 renderer 创建的 WebContents。 */
-  attachWebContents(sessionId: string, webContents: electron.WebContents): BrowserSession {
+  public attachWebContents(sessionId: string, webContents: electron.WebContents): BrowserSession {
     const existing = this.getSession(sessionId)
     if (existing?.webContents === webContents) {
       // 同一个 WebContents 重新展示，只恢复 visible。
@@ -139,7 +139,7 @@ class BrowserSessionManager {
   }
 
   /** 关闭并清理某个浏览器会话。 */
-  closeSession(sessionId: string): void {
+  public closeSession(sessionId: string): void {
     const session = this.sessions.get(sessionId)
     if (!session) {
       return
@@ -153,7 +153,7 @@ class BrowserSessionManager {
   }
 
   /** 释放全部会话和等待者。 */
-  dispose(): void {
+  public dispose(): void {
     const sessions = [...this.sessions.values()]
     this.sessions.clear()
     this.failedMainFrameNavigations.clear()
@@ -172,7 +172,7 @@ class BrowserSessionManager {
   }
 
   /** 同步页面 URL 到上层 workspace/session context。 */
-  syncSessionSiteContext(sessionId: string, rawUrl: string): void {
+  public syncSessionSiteContext(sessionId: string, rawUrl: string): void {
     const session = this.sessions.get(sessionId)
     if (!session || !rawUrl) {
       return
@@ -214,7 +214,7 @@ class BrowserSessionManager {
   }
 
   /** 通知上层页面 ready，通常触发自动快照。 */
-  notifyPageReady(sessionId: string, rawUrl: string): void {
+  public notifyPageReady(sessionId: string, rawUrl: string): void {
     if (!rawUrl) {
       return
     }

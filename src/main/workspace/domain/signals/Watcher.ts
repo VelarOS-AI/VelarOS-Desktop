@@ -32,7 +32,7 @@ class WorkspaceFilesystemWatcher {
     private readonly trackNewFiles?: TrackWorkspaceNewFiles,
   ) {}
 
-  start(): void {
+  public start(): void {
     if (this.unsubscribeRoots) {
       return
     }
@@ -72,7 +72,7 @@ class WorkspaceFilesystemWatcher {
     }
   }
 
-  dispose(): void {
+  public dispose(): void {
     this.unsubscribeRoots?.()
     this.unsubscribeRoots = null
     this.activeSessionCounts.clear()

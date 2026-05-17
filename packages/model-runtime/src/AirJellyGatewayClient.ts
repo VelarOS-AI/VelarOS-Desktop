@@ -71,12 +71,12 @@ class AirJellyGatewayClient {
     this.configureHost(hostBridge)
   }
 
-  configureHost(hostBridge: Partial<AirJellyGatewayHostBridge>): void {
+  public configureHost(hostBridge: Partial<AirJellyGatewayHostBridge>): void {
     this.hostBridge = { ...this.hostBridge, ...hostBridge }
   }
 
   /** 解析 Gateway URL，空配置使用默认线上 Gateway。 */
-  resolveGatewayUrl(baseURL?: string): string {
+  public resolveGatewayUrl(baseURL?: string): string {
     const configured = baseURL || DefaultGatewayURL
     return this.trimTrailingSlash(configured.trim())
   }
@@ -86,7 +86,7 @@ class AirJellyGatewayClient {
    *
    * 请求前确保 access token 可用；遇到 401 时尝试刷新 token 并重放一次请求。
    */
-  async fetch(gatewayUrl: string, input: FetchInput, init?: FetchInit): Promise<Response> {
+  public async fetch(gatewayUrl: string, input: FetchInput, init?: FetchInit): Promise<Response> {
     const config = this.getRuntimeConfig(gatewayUrl)
     const token = await this.ensureAccessToken(config)
     const response = await globalThis.fetch(
@@ -144,7 +144,7 @@ class AirJellyGatewayClient {
   }
 
   /** 读取并缓存 Gateway 当前 agent 模型配置。 */
-  async getAgentModelConfig(gatewayUrl: string): Promise<AirJellyAgentModelConfig> {
+  public async getAgentModelConfig(gatewayUrl: string): Promise<AirJellyAgentModelConfig> {
     const normalizedGatewayUrl = this.resolveGatewayUrl(gatewayUrl)
     if (!this.agentModelPromise || this.agentModelGatewayUrl !== normalizedGatewayUrl) {
       this.agentModelGatewayUrl = normalizedGatewayUrl
@@ -159,7 +159,7 @@ class AirJellyGatewayClient {
   }
 
   /** 读取并缓存 Gateway embedding 模型信息。 */
-  async getEmbeddingInfo(gatewayUrl: string): Promise<AirJellyEmbeddingInfo> {
+  public async getEmbeddingInfo(gatewayUrl: string): Promise<AirJellyEmbeddingInfo> {
     const normalizedGatewayUrl = this.resolveGatewayUrl(gatewayUrl)
     if (!this.embeddingInfoPromise || this.embeddingInfoGatewayUrl !== normalizedGatewayUrl) {
       this.embeddingInfoGatewayUrl = normalizedGatewayUrl

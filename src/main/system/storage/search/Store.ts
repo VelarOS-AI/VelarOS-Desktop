@@ -38,7 +38,7 @@ class SystemSearch {
   constructor() {}
 
   /** 全局搜索入口，按 mode 分发到路径搜索或内容搜索。 */
-  async search(
+  public async search(
     options: SystemGlobalSearchOptions & { rootPath: string }
   ): Promise<SystemGlobalSearchResult> {
     const normalizedQuery = options.query.trim()

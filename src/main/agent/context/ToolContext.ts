@@ -151,7 +151,7 @@ class ToolContextBuilder {
   ) {}
 
   /** 构建完整 ToolContext。 */
-  buildToolContext(args: BuildToolContextArgs): ToolContext {
+  public buildToolContext(args: BuildToolContextArgs): ToolContext {
     // Set 化权限和禁用工具，后续过滤时 O(1) 查询。
     const grantedPermissions = new Set<ToolPermission>(args.config.grantedPermissions ?? [])
     const disabledToolNames = new Set(args.disabledToolNames)
@@ -419,7 +419,7 @@ class ToolContextBuilder {
   }
 
   /** 判断代码上下文信号是否足够强，足够时才注入 preflight/strategy 提醒。 */
-  hasStrongCodingSignals(signals: CodingContextSignals | null): boolean {
+  public hasStrongCodingSignals(signals: CodingContextSignals | null): boolean {
     if (!signals) {
       return false
     }
@@ -433,12 +433,12 @@ class ToolContextBuilder {
   }
 
   /** 根据工具分类解析工具名列表；空分类时返回 undefined 表示不收窄。 */
-  getAllowedToolNames(enabledCategories: ToolCategoryId[]): string[] | undefined {
+  public getAllowedToolNames(enabledCategories: ToolCategoryId[]): string[] | undefined {
     return getToolNamesForCategories(enabledCategories)
   }
 
   /** 当前 coding session 是否拥有任一工作区类工具能力。 */
-  hasWorkspaceCategoryAccess(codingSession: ToolCodingSessionApi): boolean {
+  public hasWorkspaceCategoryAccess(codingSession: ToolCodingSessionApi): boolean {
     return WorkspaceToolCategories.some((categoryId) =>
       codingSession.hasToolCategoryAccess(categoryId)
     )

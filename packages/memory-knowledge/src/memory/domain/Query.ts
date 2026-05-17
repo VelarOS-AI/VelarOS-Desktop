@@ -30,7 +30,7 @@ class MemoryQuery {
   ) {}
 
   /** 获取记忆并更新时间戳。 */
-  async getMemory(id: string): Promise<MemoryRecord> {
+  public async getMemory(id: string): Promise<MemoryRecord> {
     const memory = this.repository.findMemoryById(id)
     if (!memory) {
       throw new AppError('NOT_FOUND', `未找到记忆：${id}`)
@@ -41,7 +41,7 @@ class MemoryQuery {
   }
 
   /** 列出记忆，limit 在 helper 中统一限制。 */
-  async listMemories(options: MemoryListOptions = {}): Promise<MemoryRecord[]> {
+  public async listMemories(options: MemoryListOptions = {}): Promise<MemoryRecord[]> {
     return this.repository.listMemories({
       ...options,
       limit: memoryQueryHelper.normalizeListLimit(options.limit),
@@ -53,7 +53,7 @@ class MemoryQuery {
    *
    * 空 query 返回最近/最活跃记忆；非空 query 先做文本召回，再尝试向量召回并合并。
    */
-  async searchMemories(
+  public async searchMemories(
     query: string,
     options: MemorySearchOptions = {}
   ): Promise<MemorySearchResult[]> {

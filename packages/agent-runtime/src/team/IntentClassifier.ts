@@ -30,7 +30,7 @@ class IntentClassifier {
   ) {}
 
   /** 分类团队执行意图。 */
-  classify(messages: ModelMessage[], options: ClassifyIntentOptions): IntentEnvelope {
+  public classify(messages: ModelMessage[], options: ClassifyIntentOptions): IntentEnvelope {
     const latestUserText = this.extractLatestUserText(messages).toLowerCase()
     const evidence = this.evidenceBuilder.build(latestUserText, options.hasWorkspaceRoot)
     const workflowType = this.resolveWorkflowType(evidence, options)
@@ -47,7 +47,7 @@ class IntentClassifier {
   }
 
   /** 提取最新用户文本，给计划节点当 taskSummary。 */
-  extractLatestUserText(messages: ModelMessage[]): string {
+  public extractLatestUserText(messages: ModelMessage[]): string {
     return this.textExtractor.extractLatestUserText(messages)
   }
 

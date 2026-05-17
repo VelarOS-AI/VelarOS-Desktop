@@ -24,7 +24,7 @@ class CodingMemoryPersistence {
   private readonly maxSummaryLength = 220
   private readonly maxOutcomeLength = 400
 
-  buildCodingMemoryBundle(options: BuildCodingMemoryBundleOptions): CodingMemoryBundle | null {
+  public buildCodingMemoryBundle(options: BuildCodingMemoryBundleOptions): CodingMemoryBundle | null {
     if (!this.shouldPersistCandidate(options.candidate)) {
       return null
     }
@@ -85,7 +85,7 @@ class CodingMemoryPersistence {
     }
   }
 
-  buildCodingReviewCandidate(options: BuildCodingMemoryBundleOptions): MemoryUpsertInput | null {
+  public buildCodingReviewCandidate(options: BuildCodingMemoryBundleOptions): MemoryUpsertInput | null {
     if (this.shouldPersistCandidate(options.candidate) || !options.candidate.changedPaths.length) {
       return null
     }

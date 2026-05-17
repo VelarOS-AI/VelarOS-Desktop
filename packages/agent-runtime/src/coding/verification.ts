@@ -28,7 +28,7 @@ interface CodingVerificationCollectionResult {
  *    非验证类的 run_command 不会推进 verification 版本。
  */
 class Verification {
-  collectVerificationToolResult(
+  public collectVerificationToolResult(
     toolName: string,
     result: unknown
   ): CodingVerificationCollectionResult | null {
@@ -43,7 +43,7 @@ class Verification {
     return null
   }
 
-  collectVerificationPlanResult(result: unknown): CodingVerificationCollectionResult | null {
+  public collectVerificationPlanResult(result: unknown): CodingVerificationCollectionResult | null {
     const verificationRunResult = this.asWorkspaceVerificationRunResult(result)
     if (!verificationRunResult) {
       return null
@@ -59,7 +59,7 @@ class Verification {
     }
   }
 
-  buildVerificationToolFingerprint(
+  public buildVerificationToolFingerprint(
     toolName: string,
     args: Record<string, unknown>
   ): string | null {
@@ -84,7 +84,7 @@ class Verification {
     return null
   }
 
-  isPassedVerificationResult(toolName: string, result: unknown): boolean {
+  public isPassedVerificationResult(toolName: string, result: unknown): boolean {
     if (toolName === 'run_command') {
       const commandResult = this.asWorkspaceCommandResult(result)
       return !!commandResult && commandResult.verification.status === 'passed'
@@ -98,7 +98,7 @@ class Verification {
     return false
   }
 
-  formatVerificationStatus(status: WorkspaceVerificationStatus): string {
+  public formatVerificationStatus(status: WorkspaceVerificationStatus): string {
     switch (status) {
       case 'passed':
         return '通过'

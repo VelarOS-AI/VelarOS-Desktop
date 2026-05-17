@@ -33,7 +33,7 @@ class DefaultEditorStore {
   constructor(private readonly shellEnvService: ShellEnvService) {}
 
   /** 列出可用默认编辑器选项。 */
-  async listDefaultEditors(): Promise<SystemDefaultEditorOption[]> {
+  public async listDefaultEditors(): Promise<SystemDefaultEditorOption[]> {
     if (!this.cachedOptions) {
       this.cachedOptions = this.loadDefaultEditors()
     }

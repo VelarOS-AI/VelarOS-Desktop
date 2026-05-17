@@ -3,7 +3,7 @@ import type { BrowserPageStorageOptions } from './types'
 /** 构造读取页面 storage/cookie 的脚本。 */
 class BrowserPageStorageScriptBuilder {
   /** 根据选项读取 localStorage、sessionStorage 和 document.cookie。 */
-  buildPageStorageScript(options: BrowserPageStorageOptions): string {
+  public buildPageStorageScript(options: BrowserPageStorageOptions): string {
     const payload = JSON.stringify({
       includeLocalStorage: options.includeLocalStorage !== false,
       includeSessionStorage: options.includeSessionStorage !== false,

@@ -202,7 +202,7 @@ class ToolBroker {
   }
 
   /** 执行一个团队计划节点。 */
-  async executeNode(params: ExecuteTeamNodeParams): Promise<TeamWorkerExecutionResult> {
+  public async executeNode(params: ExecuteTeamNodeParams): Promise<TeamWorkerExecutionResult> {
     // 按本次 teamStrategy 覆盖系统配置，保证 UI 临时策略立即生效。
     const systemConfig = this.configService.systemConfig
     const effectiveSystemConfig =

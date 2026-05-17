@@ -37,7 +37,7 @@ class SystemCommands {
    * 流程：校验危险命令、解析 cwd、准备 shell 环境、记录命令开始；
    * 如果是后台命令则启动后返回 pid，否则等待进程结束并生成验证摘要和工具安装建议。
    */
-  async runCommand(
+  public async runCommand(
     command: string,
     options: SystemRunCommandOptions = {},
     allowDangerous = false

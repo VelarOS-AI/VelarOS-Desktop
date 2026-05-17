@@ -69,7 +69,7 @@ interface AirJellyRuntimeMetadata {
 class AgentModelResolver {
   private readonly log = logRuntime.tag('AgentModelResolver')
 
-  async resolve(
+  public async resolve(
     chatConfig: Pick<ChatConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>,
     systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter'>
   ): Promise<ResolvedAgentModelRuntime> {

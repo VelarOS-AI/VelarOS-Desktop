@@ -1,7 +1,7 @@
 /** 构造表格/列表结构化提取脚本。 */
 class BrowserExtractionScriptBuilder {
   /** 从页面表格中提取 headers 和 rows。 */
-  buildTableExtractionScript(args: {
+  public buildTableExtractionScript(args: {
     selector?: string
     maxRows: number
     tableIndex: number
@@ -38,7 +38,7 @@ class BrowserExtractionScriptBuilder {
   }
 
   /** 从列表、卡片、文章等节点中提取标题、链接和描述。 */
-  buildListExtractionScript(args: { selector?: string; maxItems: number }): string {
+  public buildListExtractionScript(args: { selector?: string; maxItems: number }): string {
     const payload = JSON.stringify(args)
     return `(() => {
       const payload = ${payload}

@@ -45,11 +45,11 @@ export interface BuiltContext {
 }
 
 class ContextBuilderParts {
-  createDefaultRegistry(): PromptRegistry {
+  public createDefaultRegistry(): PromptRegistry {
     return createBuiltInPromptRegistry()
   }
 
-  fromContextSegment(segment: ContextSegment): PromptSegmentDefinition {
+  public fromContextSegment(segment: ContextSegment): PromptSegmentDefinition {
     return {
       id: `inline.${segment.name}`,
       label: segment.name,
@@ -60,7 +60,7 @@ class ContextBuilderParts {
     }
   }
 
-  buildPromptAppend(config?: Pick<ChatConfig, 'systemPromptAppend'>): string | null {
+  public buildPromptAppend(config?: Pick<ChatConfig, 'systemPromptAppend'>): string | null {
     return config?.systemPromptAppend?.trim() || null
   }
 }
@@ -88,29 +88,29 @@ class ContextBuilder {
   }
 
   /** 注册自定义段（在 dynamic 段之后追加） */
-  addSegment(segment: ContextSegment): this {
+  public addSegment(segment: ContextSegment): this {
     this.registry.register(contextBuilderHelper.fromContextSegment(segment))
     return this
   }
 
   /** 注册结构化 prompt 段定义。 */
-  registerPromptSegment(segment: PromptSegmentDefinition): this {
+  public registerPromptSegment(segment: PromptSegmentDefinition): this {
     this.registry.register(segment)
     return this
   }
 
   /** 注册一个 prompt provider，它可以一次提供多个段。 */
-  registerPromptProvider(provider: PromptSegmentProvider): this {
+  public registerPromptProvider(provider: PromptSegmentProvider): this {
     this.registry.registerProvider(provider)
     return this
   }
 
   /** 注入动态环境信息（每次调用前更新）。 */
-  addDynamicSegment(name: string, content: string): this {
+  public addDynamicSegment(name: string, content: string): this {
     return this.addSegment({ name, stability: 'dynamic', build: () => content })
   }
 
-  withSegment(
+  public withSegment(
     name: string,
     stability: ContextSegment['stability'],
     content: string
@@ -121,24 +121,24 @@ class ContextBuilder {
   }
 
   /** 返回追加 dynamic 段后的 builder clone。 */
-  withDynamicSegment(name: string, content: string): ContextBuilder {
+  public withDynamicSegment(name: string, content: string): ContextBuilder {
     return this.withSegment(name, 'dynamic', content)
   }
 
   /** 覆盖 identity 段（子 Agent 场景使用）。 */
-  withIdentity(identity: string): ContextBuilder {
+  public withIdentity(identity: string): ContextBuilder {
     return new ContextBuilder(this.registry.clone(), identity)
   }
 
   /** 禁用某个 prompt segment，通常由系统配置的 segmentOverrides 驱动。 */
-  withoutPromptSegment(id: string, reason: string): ContextBuilder {
+  public withoutPromptSegment(id: string, reason: string): ContextBuilder {
     const clone = this.clone()
     clone.registry.suppress(id, reason)
     return clone
   }
 
   /** 组装最终 system prompt，并返回段 trace，供调试面板展示。 */
-  build(
+  public build(
     config?: Pick<ChatConfig, 'systemPromptAppend'>,
     context: Omit<PromptRenderContext, 'chatConfig' | 'identity'> = {}
   ): BuiltContext {

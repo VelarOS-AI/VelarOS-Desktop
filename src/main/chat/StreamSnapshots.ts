@@ -39,7 +39,7 @@ class ChatStreamSnapshotStore {
   private readonly sessions = new Map<string, BufferedStreamSession>()
   private readonly timers = new TimerScope({ name: 'ChatStreamSnapshotStore' })
 
-  start(sourceSessionId: string): void {
+  public start(sourceSessionId: string): void {
     const existing = this.sessions.get(sourceSessionId)
     if (existing?.cleanupTimer) {
       existing.cleanupTimer.cancel()
@@ -54,7 +54,7 @@ class ChatStreamSnapshotStore {
     })
   }
 
-  recordDelta(sourceSessionId: string, text: string): ChatStreamDeltaEnvelope {
+  public recordDelta(sourceSessionId: string, text: string): ChatStreamDeltaEnvelope {
     const session = this.getOrCreateSession(sourceSessionId)
     const sequence = this.nextSequence(session)
     session.items.push({
@@ -71,7 +71,7 @@ class ChatStreamSnapshotStore {
     }
   }
 
-  recordEvent(sourceSessionId: string, event: ChatStreamEvent): ChatStreamEventEnvelope {
+  public recordEvent(sourceSessionId: string, event: ChatStreamEvent): ChatStreamEventEnvelope {
     const session = this.getOrCreateSession(sourceSessionId)
     const sequence = this.nextSequence(session)
     session.items.push({
@@ -92,7 +92,7 @@ class ChatStreamSnapshotStore {
     }
   }
 
-  getSnapshots(cursors?: ChatStreamSnapshotCursor[]): ChatStreamSnapshot[] {
+  public getSnapshots(cursors?: ChatStreamSnapshotCursor[]): ChatStreamSnapshot[] {
     const cursorMap = new Map<string, number>()
     for (const cursor of cursors ?? []) {
       cursorMap.set(cursor.sessionId, Math.max(0, cursor.afterSequence ?? 0))

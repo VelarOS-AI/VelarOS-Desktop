@@ -19,7 +19,7 @@ class GlobalSearchAnalyzer {
   ) {}
 
   /** 全局搜索入口。 */
-  async globalSearch(
+  public async globalSearch(
     sessionId: string,
     options: SystemGlobalSearchOptions
   ): Promise<SystemGlobalSearchResult> {

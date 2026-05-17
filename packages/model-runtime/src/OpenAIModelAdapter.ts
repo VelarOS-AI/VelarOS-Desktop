@@ -39,7 +39,7 @@ class OpenAIModelAdapter extends ModelAdapter {
   }
 
   /** 创建 AI SDK LanguageModel 工厂。 */
-  createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
+  public createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
     const apiKey = this.requireApiKey(config)
     const baseURL = this.resolveBaseURL(config)
 
@@ -67,7 +67,7 @@ class OpenAIModelAdapter extends ModelAdapter {
   }
 
   /** OpenAI/OpenRouter embedding 请求。 */
-  createEmbeddingRequest(
+  public createEmbeddingRequest(
     config: ModelAdapterConfig,
     model: string,
     texts: string[]

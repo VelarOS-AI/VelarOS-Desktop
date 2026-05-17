@@ -28,7 +28,7 @@ class ShellEnvService extends Singleton {
   }
 
   /** 获取登录 shell 环境。 */
-  async getShellEnv(): Promise<NodeJS.ProcessEnv> {
+  public async getShellEnv(): Promise<NodeJS.ProcessEnv> {
     if (this.cachedEnv) {
       return { ...this.cachedEnv }
     }
@@ -49,12 +49,12 @@ class ShellEnvService extends Singleton {
   }
 
   /** 根据环境选择首选 POSIX shell。 */
-  getShellPath(env?: NodeJS.ProcessEnv): string {
+  public getShellPath(env?: NodeJS.ProcessEnv): string {
     return platformCompatibility.getPreferredPosixShellPath(env ?? process.env)
   }
 
   /** 清空缓存并重新加载 shell 环境。 */
-  async refreshShellEnv(): Promise<NodeJS.ProcessEnv> {
+  public async refreshShellEnv(): Promise<NodeJS.ProcessEnv> {
     this.cachedEnv = null
     this.inflight = null
     const env = await this.getShellEnv()

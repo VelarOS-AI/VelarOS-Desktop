@@ -227,7 +227,7 @@ class CdpConnection {
   }
 
   /** 打开 CDP WebSocket 连接。 */
-  static open(url: string, timeoutMs = 2_500): Promise<CdpConnection> {
+  public static open(url: string, timeoutMs = 2_500): Promise<CdpConnection> {
     const WebSocketCtor = globalThis.WebSocket
     if (!WebSocketCtor) {
       return Promise.reject(
@@ -258,7 +258,7 @@ class CdpConnection {
   }
 
   /** 发送 CDP 命令并等待对应 id 的响应。 */
-  send<T>(method: string, params?: Record<string, unknown>, timeoutMs = 5_000): Promise<T> {
+  public send<T>(method: string, params?: Record<string, unknown>, timeoutMs = 5_000): Promise<T> {
     if (this.socket.readyState !== WebSocket.OPEN) {
       return Promise.reject(
         new AppError('NETWORK', 'Runtime target debugger connection is not open.')
@@ -286,7 +286,7 @@ class CdpConnection {
   }
 
   /** 关闭连接并拒绝所有等待中的请求。 */
-  close(): void {
+  public close(): void {
     this.rejectPending(new AppError('NETWORK', 'Runtime target debugger connection closed.'))
     this.timers.dispose()
     try {
@@ -377,7 +377,7 @@ class CdpConnection {
  */
 class TargetInspector {
   /** 采集运行目标页面快照。 */
-  async inspect(
+  public async inspect(
     target: SelfIterationTargetProcessState,
     request: SelfIterationTargetInspectRequest
   ): Promise<SelfIterationTargetRuntimeSnapshot> {
@@ -470,7 +470,7 @@ class TargetInspector {
   }
 
   /** 通过目标页面 bridge 发送聊天消息。 */
-  async chat(
+  public async chat(
     target: SelfIterationTargetProcessState,
     request: SelfIterationTargetChatRequest
   ): Promise<SelfIterationTargetChatResult> {

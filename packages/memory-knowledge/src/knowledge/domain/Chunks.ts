@@ -31,14 +31,14 @@ const CODE_CHUNK_MAX_SYMBOLS = 18
 class KnowledgeChunks {
 
   /** 构造索引 runtime key，用于判断文件快照是否需要重建索引。 */
-  getIndexRuntimeKey(runtime: { provider: string; model: string }): string {
+  public getIndexRuntimeKey(runtime: { provider: string; model: string }): string {
     return [INDEX_SOURCE_VERSION, runtime.provider.trim(), runtime.model.trim()]
       .filter((part) => !part.isBlank)
       .join('::')
   }
 
   /** 根据知识来源类型选择文档分块或代码分块。 */
-  build(knowledge: KnowledgeRecord): KnowledgeChunk[] {
+  public build(knowledge: KnowledgeRecord): KnowledgeChunk[] {
     const rawChunks =
       knowledge.sourceKind === 'code'
         ? this.buildCodeChunks(knowledge)
@@ -50,7 +50,7 @@ class KnowledgeChunks {
   }
 
   /** 构建参与 hash 的索引文本。 */
-  buildIndexSource(
+  public buildIndexSource(
     knowledge: KnowledgeRecord,
     chunks: KnowledgeChunk[] = this.build(knowledge)
   ): string {

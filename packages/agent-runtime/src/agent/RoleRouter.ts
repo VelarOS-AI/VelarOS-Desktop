@@ -17,7 +17,7 @@ class AgentRoleRouter {
   constructor(private readonly policy: AgentRolePolicy) {}
 
   /** 解析基础角色。当前策略偏保守：优先锁定角色，其次 chat/operator 回退。 */
-  resolveBaseRole(
+  public resolveBaseRole(
     roleMap: Map<AgentRoleId, AgentRoleDefinition>,
     options: ResolveAgentRoleOptions
   ): RoutedAgentRoleResult {
