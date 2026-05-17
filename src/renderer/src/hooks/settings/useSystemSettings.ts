@@ -71,14 +71,15 @@ export function useSystemSettings(): UseSystemSettingsReturn {
   const { locale, setLocale, t, messageLatest } = useStableGlobalMessageTranslate()
   const { debugFeaturesEnabled, showTranslationKeys, setShowTranslationKeys } =
     useRendererPreferences()
+  const systemConfig = useSystemConfig()
   const {
     autoVerificationMode,
     defaultEditor,
-    projectDiscovery,
     setAutoVerificationMode,
     setDefaultEditor,
-    setProjectDiscoveryConfig,
-  } = useSystemConfig()
+  } = systemConfig.execution
+  const { config: projectDiscovery, setConfig: setProjectDiscoveryConfig } =
+    systemConfig.projectDiscovery
   const { config, updateConfig } = useChatConfig()
   const [isPickingScanRoot, setIsPickingScanRoot] = useState(false)
   const [detectedDefaultEditors, setDetectedDefaultEditors] = useState<SystemDefaultEditorOption[]>(

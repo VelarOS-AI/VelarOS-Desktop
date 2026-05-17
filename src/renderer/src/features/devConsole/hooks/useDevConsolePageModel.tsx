@@ -59,7 +59,8 @@ export function useDevConsolePageModel({
   const { t, locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const { formatTargetProcessStatus, formatTargetRuntimeStatus, formatTargetWatchdogStatus } =
     useMemo(() => createDevConsoleTargetStatusFormatters(t), [t])
-  const { agentExperienceMode } = useSystemConfig()
+  const { execution } = useSystemConfig()
+  const agentExperienceMode = execution.agentExperienceMode
   const { config, modelOptions, isSaving: isModelSaving } = useChatConfig()
   const {
     currentSession,

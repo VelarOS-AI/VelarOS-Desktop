@@ -46,8 +46,9 @@ type ChatRuntimePick = Pick<
 
 export interface UseChatPageChatContextSliceResult {
   i18n: Pick<ReturnType<typeof useI18n>, 't' | 'locale'>
-  system: Pick<ReturnType<typeof useSystemConfig>, 'agentExperienceMode'> & {
-    skillsEntries: ReturnType<typeof useSystemConfig>['skills']['entries']
+  system: {
+    agentExperienceMode: ReturnType<typeof useSystemConfig>['execution']['agentExperienceMode']
+    skillsEntries: ReturnType<typeof useSystemConfig>['skills']['config']['entries']
   }
   rendererPrefs: Pick<ReturnType<typeof useRendererPreferences>, 'debugFeaturesEnabled'>
   chatRuntime: ChatRuntimePick
@@ -60,7 +61,7 @@ export function useChatPageChatContextSlice({
   onOpenSettingsLocation,
 }: UseChatPageChatContextSliceParams): UseChatPageChatContextSliceResult {
   const i18n = useI18n()
-  const { agentExperienceMode, skills } = useSystemConfig()
+  const { execution, skills } = useSystemConfig()
   const { debugFeaturesEnabled } = useRendererPreferences()
 
   const {
@@ -96,7 +97,10 @@ export function useChatPageChatContextSlice({
 
   return {
     i18n: { t: i18n.t, locale: i18n.locale },
-    system: { agentExperienceMode, skillsEntries: skills.entries },
+    system: {
+      agentExperienceMode: execution.agentExperienceMode,
+      skillsEntries: skills.config.entries,
+    },
     rendererPrefs: { debugFeaturesEnabled },
     chatRuntime: {
       isStreaming,

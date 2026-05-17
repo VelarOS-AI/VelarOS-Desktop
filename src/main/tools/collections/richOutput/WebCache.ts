@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 const SourceCacheMaxItems = 300
 const SourceCacheTtlMs = 6 * 60 * 60 * 1000
+const log = Log.tag('WebSourceCache')
 
 /** 搜索结果写入 source cache 前的最小形态。 */
 interface WebSourceCacheResult {
@@ -37,7 +38,8 @@ function normalizeUrlForDedup(rawUrl: string): string {
     parsed.hash = ''
     parsed.search = ''
     return `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`.toLowerCase()
-  } catch {
+  } catch (error) {
+    log.debug('failed to normalize web source URL for deduplication', { rawUrl, error })
     return rawUrl.trim().toLowerCase()
   }
 }

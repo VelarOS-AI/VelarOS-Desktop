@@ -72,7 +72,8 @@ function createWorkspaceRuntime(): WorkspaceRuntime {
         const result = await kernel.read({ path: 'package.json' })
         const pkg = JSON.parse(result.content ?? '{}')
         return pkg.scripts ?? {}
-      } catch {
+      } catch (error) {
+        log.debug('failed to lazily detect project package scripts', { error })
         return {}
       }
     },
