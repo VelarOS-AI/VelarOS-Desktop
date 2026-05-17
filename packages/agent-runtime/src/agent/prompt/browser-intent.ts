@@ -46,7 +46,7 @@ function normalizeUrl(value: string): string | null {
       : `https://${candidate}`
     return new URL(withProtocol).toString()
   } catch (error) {
-    log.debug('browser intent URL parse failed after protocol inference', { value: candidate, error })
+    log.debug('浏览器意图 URL 协议补全后仍解析失败', { value: candidate, error })
     return null
   }
 }
@@ -78,7 +78,7 @@ function getOrigin(value: LooseOptional<string>): string | null {
   try {
     return new URL(value).origin
   } catch (error) {
-    log.debug('browser intent origin parse failed', { value, error })
+    log.debug('浏览器意图来源解析失败', { value, error })
     return null
   }
 }

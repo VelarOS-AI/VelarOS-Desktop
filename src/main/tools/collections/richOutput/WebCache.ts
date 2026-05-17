@@ -39,7 +39,7 @@ function normalizeUrlForDedup(rawUrl: string): string {
     parsed.search = ''
     return `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`.toLowerCase()
   } catch (error) {
-    log.debug('failed to normalize web source URL for deduplication', { rawUrl, error })
+    log.debug('规范化网页来源 URL 以去重失败', { rawUrl, error })
     return rawUrl.trim().toLowerCase()
   }
 }

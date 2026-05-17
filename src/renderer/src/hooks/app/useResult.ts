@@ -1,13 +1,10 @@
 /**
- * useResult — 渲染层消费 Result<T> 的统一 hook
+ * 渲染层消费 Result<T> 的统一钩子。
  *
- * 使用方式：
- *   const { run, loading, error } = useResult()
- *   await run(() => rendererIpc.xxx(), (data) => setState(data))
+ * 用法：调用 run 包裹一个返回 Result 的异步请求，并由本钩子维护加载状态与错误。
  */
 
 import { useCallback } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import type { SerializedError } from '@shared/error'
 import { AppError } from '@shared/error'
@@ -33,18 +30,13 @@ function useResult(): UseResultReturn {
     error: null,
   })
 
-  const {
-    abandonInFlightRequests,
-    completeIfActive,
-    isActive,
-    start,
-  } = useMonotonicAsyncRequest()
+  const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
 
   const run = useCallback(
-    async <T,>(
+    async <T>(
       call: () => Promise<Result<T>>,
       onOk: (data: T) => void,
-      onFail?: (err: AppError) => void,
+      onFail?: (err: AppError) => void
     ): Promise<void> => {
       const generation = start()
       setState({ loading: true, error: null })
@@ -78,7 +70,7 @@ function useResult(): UseResultReturn {
         completeIfActive(generation)
       }
     },
-    [completeIfActive, isActive, setState, start],
+    [completeIfActive, isActive, setState, start]
   )
 
   const clear = useCallback((): void => {

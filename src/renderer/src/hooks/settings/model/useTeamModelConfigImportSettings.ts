@@ -13,7 +13,7 @@ import type {
 } from '@components/business/model'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { downloadTextFile } from '@utils/dom/download.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 const TeamModelConfigTemplateVersion = 1
 const TeamModelConfigTemplateFilename = 'velaros-openrouter-team-template.json'
@@ -159,7 +159,8 @@ function getImportErrorMessage(error: unknown, fallback: string): string {
 
 export function useTeamModelConfigImportSettings(): TeamModelConfigImportCardProps {
   const { t } = useI18n()
-  const { setTeamModelMatrix } = useSystemConfig()
+  const { teamModel } = useSystemConfig()
+  const { setTeamModelMatrix } = teamModel
   const [feedback, setFeedback] = useState<TeamModelConfigImportFeedback | null>(null)
 
   const templateText = useMemo(

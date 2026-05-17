@@ -1,5 +1,6 @@
-import { type ReactElement,useState } from 'react'
+import { type ReactElement, useState } from 'react'
 import { DotsThreeIcon, PencilSimpleIcon, SpinnerGapIcon, TrashIcon } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 
 import {
   Button,
@@ -22,7 +23,6 @@ import {
 import { useLatest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { loadPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspacePersistence'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import type { SidebarSessionRowControl } from './sidebarSessionList.shared'
 

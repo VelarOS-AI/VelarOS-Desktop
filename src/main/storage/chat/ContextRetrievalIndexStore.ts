@@ -331,7 +331,7 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
           : [],
       }
     } catch (error) {
-      log.debug('failed to parse chat context retrieval index snapshot', { error })
+      log.debug('解析聊天上下文检索索引快照失败', { error })
       return null
     }
   }

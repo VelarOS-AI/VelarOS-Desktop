@@ -7,7 +7,7 @@ import type { RichCardCollapsibleTone } from '@components/debug/toolRenders/rich
 import { RichCardCollapsibleShell } from '@components/debug/toolRenders/richOutput/RichCardCollapsibleShell.section'
 import { useIntersectionObserver } from '@hooks/ui/useIntersectionObserver'
 import { getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 export interface RichToolOutputCardProps {
   icon: React.ReactNode

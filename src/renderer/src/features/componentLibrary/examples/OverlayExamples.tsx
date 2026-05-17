@@ -1,4 +1,4 @@
-import { type ReactElement,useState } from 'react'
+import { type ReactElement, useState } from 'react'
 import { CaretRightIcon, DotsThreeIcon } from '@phosphor-icons/react'
 
 import {
@@ -26,7 +26,7 @@ import {
   TooltipTrigger,
 } from '@velaros/ui-foundation'
 
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 const PreviewImageSrc =
   'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200" viewBox="0 0 320 200"><rect width="320" height="200" rx="18" fill="%23f6f8fb"/><rect x="28" y="28" width="264" height="144" rx="12" fill="%23ffffff" stroke="%23dfe5ef"/><circle cx="76" cy="82" r="22" fill="%231677ff" opacity="0.18"/><path d="M56 142l58-50 42 36 28-24 80 38H56z" fill="%231677ff" opacity="0.22"/><text x="56" y="62" font-family="Arial" font-size="16" fill="%231f2937">Image Preview</text></svg>'

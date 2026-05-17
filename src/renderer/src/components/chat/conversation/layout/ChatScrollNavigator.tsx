@@ -1,4 +1,4 @@
-import { memo, type ReactElement, type RefObject,useCallback, useEffect, useState } from 'react'
+import { memo, type ReactElement, type RefObject, useCallback, useEffect, useState } from 'react'
 import {
   ArrowLineDownIcon,
   ArrowLineUpIcon,
@@ -10,7 +10,7 @@ import { IconButton } from '@velaros/ui-foundation'
 
 import { useEventListener } from '@hooks/generic'
 import { useRafSchedule } from '@hooks/ui/useRafSchedule'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/layout/ChatScrollNavigator.module.css'
 

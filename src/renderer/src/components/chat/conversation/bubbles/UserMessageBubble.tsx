@@ -1,4 +1,5 @@
-import { type ReactElement,useMemo, useState } from 'react'
+import { type ReactElement, useMemo, useState } from 'react'
+import { StyleUtils } from '@utils'
 
 import { ImagePreviewDialog, Paragraph, Text } from '@velaros/ui-foundation'
 
@@ -14,8 +15,7 @@ import {
   extractMessageText,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMessages'
-import { StyleUtils } from '@utils/style/style.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 

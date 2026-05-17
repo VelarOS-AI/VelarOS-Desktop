@@ -1,4 +1,4 @@
-import React, { memo, type ReactElement,useEffect, useMemo, useRef, useState } from 'react'
+import React, { memo, type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import {
   CaretRightIcon,
   CheckCircleIcon,
@@ -7,6 +7,7 @@ import {
   WarningCircleIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
@@ -25,9 +26,8 @@ import {
   containsMarkdownTable,
   isCompleteMarkdownTableBlock,
 } from '@utils/markdown/streamingMarkdownFlush.utils'
-import { StyleUtils } from '@utils/style/style.utils'
 import { mdComps } from '@/config/mdComps.config'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 

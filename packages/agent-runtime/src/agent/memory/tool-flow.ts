@@ -1,7 +1,7 @@
 import type { CodingStrategySnapshot } from './types'
 
 class CodingMemoryToolFlow {
-  public buildSuggestedToolFlow(
+  buildSuggestedToolFlow(
     focusPaths: string[],
     symbolHints: string[],
     structuralPaths: string[],
@@ -32,7 +32,7 @@ class CodingMemoryToolFlow {
     return flow.filter((tool, index, tools) => tools.indexOf(tool) === index)
   }
 
-  public buildConcreteToolMoves(snapshot: CodingStrategySnapshot): string[] {
+  buildConcreteToolMoves(snapshot: CodingStrategySnapshot): string[] {
     const moves: string[] = []
 
     if (snapshot.focusPaths.length) {

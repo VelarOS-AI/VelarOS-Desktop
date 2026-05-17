@@ -47,7 +47,7 @@ export function installRuntimeInspectionBuffer(): void {
   const listeners = new Set<RuntimeInspectionListener>()
   let notifyScheduled = false
 
-  /** Deliver snapshots after the current stack — avoids nested React updates when console is invoked from render or error reporting. */
+  /** 在当前调用栈之后派发快照，避免渲染或错误上报触发控制台时出现嵌套更新。 */
   const scheduleNotify = (): void => {
     if (notifyScheduled) {
       return

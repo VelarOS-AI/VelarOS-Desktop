@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react'
 import type { KeyboardEvent, MutableRefObject, RefObject } from 'react'
 
+import type { TimerScope } from '@velaros/core/utils/TimerScope'
+
 import { useLatest, useMemoizedFn } from '@hooks/generic'
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
 
 import { focusComposerTextareaWithCaretNextFrame } from './chatInputComposerFocus.utils'
 import type { ChatInputManualTestPromptOption, ChatInputSendDraft } from './chatInputTypes'
@@ -27,6 +29,7 @@ export interface UseChatInputDraftActionsParams {
   voiceInsertBridgeRef: MutableRefObject<ChatInputVoiceInsertBridge | null>
   setComposerMenuOpenState: (open: boolean) => void
   t: (key: MessageKey, params?: Record<string, string | number>) => string
+  timers: TimerScope
 }
 
 export interface UseChatInputDraftActionsResult {
@@ -55,6 +58,7 @@ export function useChatInputDraftActions({
   voiceInsertBridgeRef,
   setComposerMenuOpenState,
   t,
+  timers,
 }: UseChatInputDraftActionsParams): UseChatInputDraftActionsResult {
   const onSendLatest = useLatest(onSend)
   const disabledLatest = useLatest(disabled)
@@ -127,7 +131,7 @@ export function useChatInputDraftActions({
     }
     onValueChange(nextValue)
 
-    focusComposerTextareaWithCaretNextFrame(textareaRef, nextCursor)
+    focusComposerTextareaWithCaretNextFrame(textareaRef, nextCursor, timers)
   }
 
   const handleKeyDown = (e: KeyboardEvent): void => {
@@ -146,7 +150,7 @@ export function useChatInputDraftActions({
     }
     onValueChange(option.prompt)
     setComposerMenuOpenState(false)
-    focusComposerTextareaWithCaretNextFrame(textareaRef, option.prompt.length)
+    focusComposerTextareaWithCaretNextFrame(textareaRef, option.prompt.length, timers)
   }
 
   const canSend =

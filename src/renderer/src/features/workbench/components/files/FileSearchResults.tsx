@@ -1,13 +1,13 @@
 import { FolderIcon } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 import type { MouseEvent, ReactElement } from 'react'
 
 import { Button, FileTypeIcon, Paragraph, Text } from '@velaros/ui-foundation'
 
 import { type WorkbenchDirectoryEntry, type WorkbenchSearchEntriesResult } from '@shared/types'
-import { StyleUtils } from '@utils/style/style.utils'
 import type { WorkbenchContentSearchMatch } from '@/features/workbench/models/files/workbenchContentSearchModel'
 import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/workbenchGitModel'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

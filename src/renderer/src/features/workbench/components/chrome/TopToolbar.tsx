@@ -12,9 +12,12 @@ import type { ReactElement } from 'react'
 import { Button, IconButton } from '@velaros/ui-foundation'
 
 import { type WorkbenchProjectAiIndexStatus } from '@shared/types'
-import { WorkspaceGitCommitControl, type WorkspaceGitCommitControlVariant } from '@components/business'
+import {
+  WorkspaceGitCommitControl,
+  type WorkspaceGitCommitControlVariant,
+} from '@components/business'
 import { type WorkbenchTopRunControl } from '@/features/workbench/hooks/useWorkbenchTopRunControl'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

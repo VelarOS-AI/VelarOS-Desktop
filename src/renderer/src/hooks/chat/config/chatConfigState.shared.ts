@@ -1,6 +1,6 @@
 import { type Result } from '@shared/result'
 import type { AgentProviderRuntimeConfig, ChatConfig, OpenRouterRoutingConfig } from '@shared/types'
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
 
 import type { PersistStrategy } from './chatConfig.shared'
 

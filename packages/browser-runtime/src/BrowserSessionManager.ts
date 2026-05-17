@@ -58,12 +58,12 @@ class BrowserSessionManager {
   }
 
   /** 更新运行时回调，通常在服务组合重新绑定 session 回调时调用。 */
-  public setCallbacks(callbacks: ElectronBrowserRuntimeOptions): void {
+  setCallbacks(callbacks: ElectronBrowserRuntimeOptions): void {
     this.callbacks = callbacks
   }
 
   /** 获取未销毁的会话。 */
-  public getSession(sessionId: string): BrowserSession | undefined {
+  getSession(sessionId: string): BrowserSession | undefined {
     const session = this.sessions.get(sessionId)
     if (!session || session.webContents.isDestroyed()) {
       return undefined
@@ -73,7 +73,7 @@ class BrowserSessionManager {
   }
 
   /** 等待会话 WebContents attach 完成。 */
-  public waitForSession(sessionId: string, timeoutMs = 5_000): Promise<BrowserSession> {
+  waitForSession(sessionId: string, timeoutMs = 5_000): Promise<BrowserSession> {
     const existing = this.getSession(sessionId)
     if (existing) {
       return Promise.resolve(existing)
@@ -104,7 +104,7 @@ class BrowserSessionManager {
   }
 
   /** 接管 renderer 创建的 WebContents。 */
-  public attachWebContents(sessionId: string, webContents: electron.WebContents): BrowserSession {
+  attachWebContents(sessionId: string, webContents: electron.WebContents): BrowserSession {
     const existing = this.getSession(sessionId)
     if (existing?.webContents === webContents) {
       // 同一个 WebContents 重新展示，只恢复 visible。
@@ -139,7 +139,7 @@ class BrowserSessionManager {
   }
 
   /** 关闭并清理某个浏览器会话。 */
-  public closeSession(sessionId: string): void {
+  closeSession(sessionId: string): void {
     const session = this.sessions.get(sessionId)
     if (!session) {
       return
@@ -153,7 +153,7 @@ class BrowserSessionManager {
   }
 
   /** 释放全部会话和等待者。 */
-  public dispose(): void {
+  dispose(): void {
     const sessions = [...this.sessions.values()]
     this.sessions.clear()
     this.failedMainFrameNavigations.clear()
@@ -172,7 +172,7 @@ class BrowserSessionManager {
   }
 
   /** 同步页面 URL 到上层 workspace/session context。 */
-  public syncSessionSiteContext(sessionId: string, rawUrl: string): void {
+  syncSessionSiteContext(sessionId: string, rawUrl: string): void {
     const session = this.sessions.get(sessionId)
     if (!session || !rawUrl) {
       return
@@ -214,7 +214,7 @@ class BrowserSessionManager {
   }
 
   /** 通知上层页面 ready，通常触发自动快照。 */
-  public notifyPageReady(sessionId: string, rawUrl: string): void {
+  notifyPageReady(sessionId: string, rawUrl: string): void {
     if (!rawUrl) {
       return
     }
@@ -474,7 +474,7 @@ class BrowserSessionManager {
     try {
       return this.normalizeUrl(rawUrl)
     } catch (error) {
-      this.log.debug('failed to normalize comparable browser URL; keeping raw URL', {
+      this.log.debug('可比较浏览器 URL 规范化失败，保留原始地址', {
         url: rawUrl,
         error: AppError.from(error).message,
       })
@@ -505,7 +505,7 @@ class BrowserSessionManager {
         try {
           url = this.normalizeUrl(entry.url)
         } catch (error) {
-          this.log.debug('failed to normalize browser history entry; keeping Electron URL', {
+          this.log.debug('浏览器历史条目规范化失败，保留 Electron 地址', {
             url: entry.url,
             error: AppError.from(error).message,
           })
@@ -533,7 +533,7 @@ class BrowserSessionManager {
         index: normalizedIndex >= 0 ? normalizedIndex : entries.length - 1,
       }
     } catch (error) {
-      this.log.debug('failed to snapshot browser navigation history', {
+      this.log.debug('快照浏览器导航历史失败', {
         error: AppError.from(error).message,
       })
       return null
@@ -575,7 +575,7 @@ class BrowserSessionManager {
         await webContents.loadURL('about:blank')
       }
     } catch (error) {
-      this.log.debug('failed to clear browser WebContents', {
+      this.log.debug('清理浏览器 WebContents 失败', {
         error: AppError.from(error).message,
       })
       // The embedded webview may already be tearing down with its React owner.

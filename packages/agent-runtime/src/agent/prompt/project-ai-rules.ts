@@ -320,7 +320,7 @@ class ProjectAiRulesPrompt {
   private readonly log = logRuntime.tag('ProjectAiRulesPrompt')
   private readonly cache = new Map<string, CachedProjectAiRulesContext>()
 
-  public async getProjectAiRulesContext(
+  async getProjectAiRulesContext(
     workspaceRoot: string | null,
     options: ProjectAiRulesScanOptions = {}
   ): Promise<ProjectAiRulesContext | null> {
@@ -359,7 +359,7 @@ class ProjectAiRulesPrompt {
     }
   }
 
-  public formatProjectAiRulesContext(context: ProjectAiRulesContext | null): string | null {
+  formatProjectAiRulesContext(context: ProjectAiRulesContext | null): string | null {
     if (!context?.files.length) {
       return null
     }

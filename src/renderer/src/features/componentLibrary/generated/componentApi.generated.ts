@@ -5,2197 +5,2231 @@ import type { ComponentLibraryApiRow } from '../models/componentLibraryTypes'
 export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]> = {
   ActionCard: [
     {
-      "name": "ActionCard.icon",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'ActionCard.icon',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "ActionCard.title",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'ActionCard.title',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "ActionCard.description",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'ActionCard.description',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "ActionCard.actions",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'ActionCard.actions',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "ActionCard.iconClassName",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string"
+      name: 'ActionCard.iconClassName',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
     },
     {
-      "name": "ActionCard.bodyClassName",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string"
+      name: 'ActionCard.bodyClassName',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
     },
     {
-      "name": "ActionCard.actionsClassName",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string"
+      name: 'ActionCard.actionsClassName',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
     },
     {
-      "name": "ActionCard.tone",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"info\" | \"success\" | \"warning\" | \"error\" | \"neutral\" | null",
-      "defaultValue": "'neutral'"
-    }
+      name: 'ActionCard.tone',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"info" | "success" | "warning" | "error" | "neutral" | null',
+      defaultValue: "'neutral'",
+    },
   ],
   ActionCardIconButton: [
     {
-      "name": "ActionCardIconButton.tone",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"danger\"",
-      "defaultValue": "'default'"
+      name: 'ActionCardIconButton.tone',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"default" | "danger"',
+      defaultValue: "'default'",
     },
     {
-      "name": "ActionCardIconButton.label",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "recommended": "Required"
+      name: 'ActionCardIconButton.label',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
+      recommended: 'Required',
     },
     {
-      "name": "ActionCardIconButton.title",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string | null"
+      name: 'ActionCardIconButton.title',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string | null',
     },
     {
-      "name": "ActionCardIconButton.asChild",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean"
+      name: 'ActionCardIconButton.active',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
     },
     {
-      "name": "ActionCardIconButton.shape",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "IconButtonShape",
-      "defaultValue": "'round'"
-    }
+      name: 'ActionCardIconButton.asChild',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+    },
+    {
+      name: 'ActionCardIconButton.shape',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'IconButtonShape',
+      defaultValue: "'round'",
+    },
   ],
   Alert: [
     {
-      "name": "Alert.title",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'Alert.title',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "Alert.description",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'Alert.description',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "Alert.icon",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'Alert.icon',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "Alert.showIcon",
-      "description": "When false, no leading icon is shown unless `icon` is passed",
-      "type": "boolean",
-      "defaultValue": "true"
+      name: 'Alert.showIcon',
+      description: 'When false, no leading icon is shown unless `icon` is passed',
+      type: 'boolean',
+      defaultValue: 'true',
     },
     {
-      "name": "Alert.closable",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'Alert.closable',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "Alert.onClose",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(() => void)"
+      name: 'Alert.onClose',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(() => void)',
     },
     {
-      "name": "Alert.closeLabel",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "defaultValue": "'Dismiss'"
+      name: 'Alert.closeLabel',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
+      defaultValue: "'Dismiss'",
     },
     {
-      "name": "Alert.variant",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"info\" | \"success\" | \"warning\" | \"error\" | null",
-      "defaultValue": "'info'"
-    }
+      name: 'Alert.variant',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"info" | "success" | "warning" | "error" | null',
+      defaultValue: "'info'",
+    },
   ],
   AnchorControl: [
     {
-      "name": "AnchorControl.onClick",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "MouseEventHandler<T>",
-      "recommended": "Required"
+      name: 'AnchorControl.onClick',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'MouseEventHandler<T>',
+      recommended: 'Required',
     },
     {
-      "name": "AnchorControl.onPointerDown",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "PointerEventHandler<T>",
-      "recommended": "Required"
+      name: 'AnchorControl.onPointerDown',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'PointerEventHandler<T>',
+      recommended: 'Required',
     },
     {
-      "name": "AnchorControl.onPointerEnter",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "PointerEventHandler<T>",
-      "recommended": "Required"
+      name: 'AnchorControl.onPointerEnter',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'PointerEventHandler<T>',
+      recommended: 'Required',
     },
     {
-      "name": "AnchorControl.onPointerLeave",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "PointerEventHandler<T>",
-      "recommended": "Required"
-    }
+      name: 'AnchorControl.onPointerLeave',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'PointerEventHandler<T>',
+      recommended: 'Required',
+    },
   ],
   AnchoredPopover: [
     {
-      "name": "AnchoredPopover.anchor",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(props: AnchoredPopoverAnchorProps) => ReactElement",
-      "recommended": "Required"
+      name: 'AnchoredPopover.anchor',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(props: AnchoredPopoverAnchorProps) => ReactElement',
+      recommended: 'Required',
     },
     {
-      "name": "AnchoredPopover.anchorClassName",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string"
+      name: 'AnchoredPopover.anchorClassName',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
     },
     {
-      "name": "AnchoredPopover.onOpenChange",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(open: boolean) => void",
-      "recommended": "Required"
+      name: 'AnchoredPopover.onOpenChange',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(open: boolean) => void',
+      recommended: 'Required',
     },
     {
-      "name": "AnchoredPopover.open",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "recommended": "Required"
+      name: 'AnchoredPopover.open',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      recommended: 'Required',
     },
     {
-      "name": "AnchoredPopover.preventAnchorOutsideClose",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "true"
+      name: 'AnchoredPopover.preventAnchorOutsideClose',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'true',
     },
     {
-      "name": "AnchoredPopover.side",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "PopoverSide"
+      name: 'AnchoredPopover.side',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'PopoverSide',
     },
     {
-      "name": "AnchoredPopover.align",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "PopoverAlign"
+      name: 'AnchoredPopover.align',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'PopoverAlign',
     },
     {
-      "name": "AnchoredPopover.onCloseAutoFocus",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "((event: Event) => void)"
+      name: 'AnchoredPopover.onCloseAutoFocus',
+      description: 'Auto-generated from TypeScript props.',
+      type: '((event: Event) => void)',
     },
     {
-      "name": "AnchoredPopover.onInteractOutside",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "((event: Event) => void)"
+      name: 'AnchoredPopover.onInteractOutside',
+      description: 'Auto-generated from TypeScript props.',
+      type: '((event: Event) => void)',
     },
     {
-      "name": "AnchoredPopover.sideOffset",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "number"
+      name: 'AnchoredPopover.sideOffset',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'number',
     },
     {
-      "name": "AnchoredPopover.widthStrategy",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "PopoverWidthStrategy"
-    }
+      name: 'AnchoredPopover.widthStrategy',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'PopoverWidthStrategy',
+    },
   ],
   AnchoredPopoverAnchor: [
     {
-      "name": "AnchoredPopoverAnchor.close",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "() => void",
-      "recommended": "Required"
+      name: 'AnchoredPopoverAnchor.close',
+      description: 'Auto-generated from TypeScript props.',
+      type: '() => void',
+      recommended: 'Required',
     },
     {
-      "name": "AnchoredPopoverAnchor.getAnchorProps",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "<T extends HTMLElement>(options?: AnchorControlOptions<T>) => AnchorControlProps<T>",
-      "recommended": "Required"
+      name: 'AnchoredPopoverAnchor.getAnchorProps',
+      description: 'Auto-generated from TypeScript props.',
+      type: '<T extends HTMLElement>(options?: AnchorControlOptions<T>) => AnchorControlProps<T>',
+      recommended: 'Required',
     },
     {
-      "name": "AnchoredPopoverAnchor.isAnchorTarget",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(target: EventTarget | null) => boolean",
-      "recommended": "Required"
+      name: 'AnchoredPopoverAnchor.isAnchorTarget',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(target: EventTarget | null) => boolean',
+      recommended: 'Required',
     },
     {
-      "name": "AnchoredPopoverAnchor.open",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "recommended": "Required"
+      name: 'AnchoredPopoverAnchor.open',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      recommended: 'Required',
     },
     {
-      "name": "AnchoredPopoverAnchor.setOpen",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(open: boolean) => void",
-      "recommended": "Required"
+      name: 'AnchoredPopoverAnchor.setOpen',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(open: boolean) => void',
+      recommended: 'Required',
     },
     {
-      "name": "AnchoredPopoverAnchor.toggleOpen",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "() => void",
-      "recommended": "Required"
-    }
+      name: 'AnchoredPopoverAnchor.toggleOpen',
+      description: 'Auto-generated from TypeScript props.',
+      type: '() => void',
+      recommended: 'Required',
+    },
   ],
   AppShell: [
     {
-      "name": "AppShell.sidebar",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'AppShell.sidebar',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "AppShell.header",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'AppShell.header',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "AppShell.sidebarCollapsed",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'AppShell.sidebarCollapsed',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "AppShell.embedded",
-      "description": "When true, root/main avoid `100vh` so the shell fits a parent height (component library, stories).\nPair with a wrapper `style={{ height: … }}` or `className=\"h-[…]\"` on the parent.\n为 true 时不使用 100vh，便于嵌入 Story/组件库外层定高容器。",
-      "type": "boolean",
-      "defaultValue": "false"
-    }
+      name: 'AppShell.embedded',
+      description:
+        'When true, root/main avoid `100vh` so the shell fits a parent height (component library, stories).\nPair with a wrapper `style={{ height: … }}` or `className="h-[…]"` on the parent.\n为 true 时不使用 100vh，便于嵌入 Story/组件库外层定高容器。',
+      type: 'boolean',
+      defaultValue: 'false',
+    },
   ],
   Badge: [
     {
-      "name": "Badge.asChild",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'Badge.asChild',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "Badge.variant",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"destructive\" | \"outline\" | \"secondary\" | null",
-      "defaultValue": "'default'"
-    }
+      name: 'Badge.variant',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"default" | "destructive" | "outline" | "secondary" | null',
+      defaultValue: "'default'",
+    },
   ],
   BreadcrumbItem: [
     {
-      "name": "BreadcrumbItem.current",
-      "description": "Marks the current page for assistive tech",
-      "type": "boolean",
-      "defaultValue": "false"
-    }
+      name: 'BreadcrumbItem.current',
+      description: 'Marks the current page for assistive tech',
+      type: 'boolean',
+      defaultValue: 'false',
+    },
   ],
   BubbleTooltip: [
     {
-      "name": "BubbleTooltip.content",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "ReactNode"
+      name: 'BubbleTooltip.content',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'ReactNode',
     },
     {
-      "name": "BubbleTooltip.ariaLabel",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string"
+      name: 'BubbleTooltip.ariaLabel',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
     },
     {
-      "name": "BubbleTooltip.delayDuration",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "number",
-      "defaultValue": "120"
+      name: 'BubbleTooltip.delayDuration',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'number',
+      defaultValue: '120',
     },
     {
-      "name": "BubbleTooltip.disableHoverableContent",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "true"
+      name: 'BubbleTooltip.disableHoverableContent',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'true',
     },
     {
-      "name": "BubbleTooltip.side",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"top\" | \"bottom\" | \"right\" | \"left\"",
-      "defaultValue": "'top'"
+      name: 'BubbleTooltip.side',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"top" | "bottom" | "right" | "left"',
+      defaultValue: "'top'",
     },
     {
-      "name": "BubbleTooltip.align",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"center\" | \"end\" | \"start\"",
-      "defaultValue": "'center'"
+      name: 'BubbleTooltip.align',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"center" | "end" | "start"',
+      defaultValue: "'center'",
     },
     {
-      "name": "BubbleTooltip.sideOffset",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "number",
-      "defaultValue": "8"
+      name: 'BubbleTooltip.sideOffset',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'number',
+      defaultValue: '8',
     },
     {
-      "name": "BubbleTooltip.contentClassName",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string"
+      name: 'BubbleTooltip.contentClassName',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
     },
     {
-      "name": "BubbleTooltip.arrowClassName",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string"
+      name: 'BubbleTooltip.arrowClassName',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
     },
     {
-      "name": "BubbleTooltip.arrowWidth",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "number",
-      "defaultValue": "10"
+      name: 'BubbleTooltip.arrowWidth',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'number',
+      defaultValue: '10',
     },
     {
-      "name": "BubbleTooltip.arrowHeight",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "number",
-      "defaultValue": "6"
-    }
+      name: 'BubbleTooltip.arrowHeight',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'number',
+      defaultValue: '6',
+    },
   ],
   BusinessSurface: [
     {
-      "name": "BusinessSurface.variant",
-      "description": "Semantic tone: default block, monospace code scroll, or destructive tint",
-      "type": "BusinessSurfaceVariant",
-      "defaultValue": "'default'"
+      name: 'BusinessSurface.variant',
+      description: 'Semantic tone: default block, monospace code scroll, or destructive tint',
+      type: 'BusinessSurfaceVariant',
+      defaultValue: "'default'",
     },
     {
-      "name": "BusinessSurface.padded",
-      "description": "Adds comfortable padding; turn off for flush composition",
-      "type": "boolean",
-      "defaultValue": "true"
-    }
+      name: 'BusinessSurface.padded',
+      description: 'Adds comfortable padding; turn off for flush composition',
+      type: 'boolean',
+      defaultValue: 'true',
+    },
   ],
   Button: [
     {
-      "name": "Button.asChild",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'Button.active',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "Button.variant",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"link\" | \"default\" | \"destructive\" | \"destructiveOutline\" | \"destructiveGhost\" | \"outline\" | \"secondary\" | \"ghost\" | null",
-      "defaultValue": "'default'"
+      name: 'Button.asChild',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "Button.size",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"sm\" | \"lg\" | \"block\" | \"icon\" | \"icon-sm\" | \"icon-lg\" | null",
-      "defaultValue": "'default'"
-    }
+      name: 'Button.variant',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"link" | "default" | "destructive" | "destructiveOutline" | "destructiveGhost" | "outline" | "secondary" | "ghost" | null',
+      defaultValue: "'default'",
+    },
+    {
+      name: 'Button.size',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"default" | "sm" | "lg" | "block" | "icon" | "icon-sm" | "icon-lg" | null',
+      defaultValue: "'default'",
+    },
   ],
   Card: [
     {
-      "name": "Card.title",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'Card.title',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "Card.extra",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'Card.extra',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "Card.size",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"sm\" | null",
-      "defaultValue": "'default'"
+      name: 'Card.size',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"default" | "sm" | null',
+      defaultValue: "'default'",
     },
     {
-      "name": "Card.bordered",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean | null",
-      "defaultValue": "true"
-    }
+      name: 'Card.bordered',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean | null',
+      defaultValue: 'true',
+    },
   ],
   CascadingMenu: [
     {
-      "name": "CascadingMenu.activeSubmenuId",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string | null",
-      "recommended": "Required"
+      name: 'CascadingMenu.activeSubmenuId',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string | null',
+      recommended: 'Required',
     },
     {
-      "name": "CascadingMenu.align",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(\"center\" | \"end\" | \"start\")",
-      "defaultValue": "'start'"
+      name: 'CascadingMenu.align',
+      description: 'Auto-generated from TypeScript props.',
+      type: '("center" | "end" | "start")',
+      defaultValue: "'start'",
     },
     {
-      "name": "CascadingMenu.anchor",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(props: AnchoredPopoverAnchorProps) => ReactElement",
-      "recommended": "Required"
+      name: 'CascadingMenu.anchor',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(props: AnchoredPopoverAnchorProps) => ReactElement',
+      recommended: 'Required',
     },
     {
-      "name": "CascadingMenu.anchorClassName",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string"
+      name: 'CascadingMenu.anchorClassName',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
     },
     {
-      "name": "CascadingMenu.autoCloseOnPointerLeave",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'CascadingMenu.autoCloseOnPointerLeave',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "CascadingMenu.closeDelayMs",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "number",
-      "defaultValue": "DefaultCloseDelayMs"
+      name: 'CascadingMenu.closeDelayMs',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'number',
+      defaultValue: 'DefaultCloseDelayMs',
     },
     {
-      "name": "CascadingMenu.onActiveSubmenuChange",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(submenuId: string | null) => void",
-      "recommended": "Required"
+      name: 'CascadingMenu.onActiveSubmenuChange',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(submenuId: string | null) => void',
+      recommended: 'Required',
     },
     {
-      "name": "CascadingMenu.onCloseSubmenus",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(() => void)"
+      name: 'CascadingMenu.onCloseSubmenus',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(() => void)',
     },
     {
-      "name": "CascadingMenu.onOpenChange",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(open: boolean) => void",
-      "recommended": "Required"
+      name: 'CascadingMenu.onOpenChange',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(open: boolean) => void',
+      recommended: 'Required',
     },
     {
-      "name": "CascadingMenu.open",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "recommended": "Required"
+      name: 'CascadingMenu.open',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      recommended: 'Required',
     },
     {
-      "name": "CascadingMenu.side",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(\"top\" | \"bottom\" | \"right\" | \"left\")",
-      "defaultValue": "'bottom'"
+      name: 'CascadingMenu.side',
+      description: 'Auto-generated from TypeScript props.',
+      type: '("top" | "bottom" | "right" | "left")',
+      defaultValue: "'bottom'",
     },
     {
-      "name": "CascadingMenu.sideOffset",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "number",
-      "defaultValue": "8"
+      name: 'CascadingMenu.sideOffset',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'number',
+      defaultValue: '8',
     },
     {
-      "name": "CascadingMenu.submenuAlign",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"top\" | \"bottom\"",
-      "defaultValue": "'bottom'"
+      name: 'CascadingMenu.submenuAlign',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"top" | "bottom"',
+      defaultValue: "'bottom'",
     },
     {
-      "name": "CascadingMenu.submenuLayout",
-      "description": "`flyout`: submenu panels open to the side (default). `inline`: stack submenus below the primary panel for narrow anchors.",
-      "type": "CascadingMenuSubmenuLayout",
-      "defaultValue": "'flyout'"
+      name: 'CascadingMenu.submenuLayout',
+      description:
+        '`flyout`: submenu panels open to the side (default). `inline`: stack submenus below the primary panel for narrow anchors.',
+      type: 'CascadingMenuSubmenuLayout',
+      defaultValue: "'flyout'",
     },
     {
-      "name": "CascadingMenu.widthStrategy",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(\"content\" | \"anchor\" | \"adaptive\")",
-      "defaultValue": "'content'"
-    }
+      name: 'CascadingMenu.widthStrategy',
+      description: 'Auto-generated from TypeScript props.',
+      type: '("content" | "anchor" | "adaptive")',
+      defaultValue: "'content'",
+    },
   ],
   CascadingMenuRender: [
     {
-      "name": "CascadingMenuRender.activeSubmenuId",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string | null",
-      "recommended": "Required"
+      name: 'CascadingMenuRender.activeSubmenuId',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string | null',
+      recommended: 'Required',
     },
     {
-      "name": "CascadingMenuRender.classes",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "{ readonly item: \"velar-cascading-menu-item\"; readonly itemLabel: \"velar-cascading-menu-item-label\"; readonly check: \"velar-cascading-menu-check\"; readonly count: \"velar-cascading-menu-count\"; readonly disclosure: \"velar-cascading-menu-disclosure\"; readonly header: \"velar-cascading-menu-header\"; readonly sectionList: \"velar-cascading-menu-section-list\"; readonly icon: \"velar-cascading-menu-icon\"; readonly allowOverflowPanel: \"velar-cascading-menu-allow-overflow-panel\"; readonly nestedSubmenuPanel: \"velar-cascading-menu-nested-submenu-panel\"; }",
-      "recommended": "Required"
+      name: 'CascadingMenuRender.classes',
+      description: 'Auto-generated from TypeScript props.',
+      type: '{ readonly item: "velar-cascading-menu-item"; readonly itemLabel: "velar-cascading-menu-item-label"; readonly check: "velar-cascading-menu-check"; readonly count: "velar-cascading-menu-count"; readonly disclosure: "velar-cascading-menu-disclosure"; readonly header: "velar-cascading-menu-header"; readonly sectionList: "velar-cascading-menu-section-list"; readonly icon: "velar-cascading-menu-icon"; readonly allowOverflowPanel: "velar-cascading-menu-allow-overflow-panel"; readonly nestedSubmenuPanel: "velar-cascading-menu-nested-submenu-panel"; }',
+      recommended: 'Required',
     },
     {
-      "name": "CascadingMenuRender.close",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "() => void",
-      "recommended": "Required"
+      name: 'CascadingMenuRender.close',
+      description: 'Auto-generated from TypeScript props.',
+      type: '() => void',
+      recommended: 'Required',
     },
     {
-      "name": "CascadingMenuRender.closeSubmenus",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "() => void",
-      "recommended": "Required"
+      name: 'CascadingMenuRender.closeSubmenus',
+      description: 'Auto-generated from TypeScript props.',
+      type: '() => void',
+      recommended: 'Required',
     },
     {
-      "name": "CascadingMenuRender.getLeafItemProps",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "<T extends HTMLElement>(options?: CascadingMenuItemProps<T>) => CascadingMenuItemProps<T>",
-      "recommended": "Required"
+      name: 'CascadingMenuRender.getLeafItemProps',
+      description: 'Auto-generated from TypeScript props.',
+      type: '<T extends HTMLElement>(options?: CascadingMenuItemProps<T>) => CascadingMenuItemProps<T>',
+      recommended: 'Required',
     },
     {
-      "name": "CascadingMenuRender.getPrimaryPanelProps",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(options?: CascadingMenuPanelProps) => CascadingMenuPanelProps",
-      "recommended": "Required"
+      name: 'CascadingMenuRender.getPrimaryPanelProps',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(options?: CascadingMenuPanelProps) => CascadingMenuPanelProps',
+      recommended: 'Required',
     },
     {
-      "name": "CascadingMenuRender.getSubmenuPanelProps",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(options?: CascadingMenuPanelProps) => CascadingMenuPanelProps",
-      "recommended": "Required"
+      name: 'CascadingMenuRender.getSubmenuPanelProps',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(options?: CascadingMenuPanelProps) => CascadingMenuPanelProps',
+      recommended: 'Required',
     },
     {
-      "name": "CascadingMenuRender.getSubmenuTriggerProps",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "<T extends HTMLElement>(submenuId: string, options?: CascadingMenuItemProps<T>) => CascadingMenuItemProps<T>",
-      "recommended": "Required"
+      name: 'CascadingMenuRender.getSubmenuTriggerProps',
+      description: 'Auto-generated from TypeScript props.',
+      type: '<T extends HTMLElement>(submenuId: string, options?: CascadingMenuItemProps<T>) => CascadingMenuItemProps<T>',
+      recommended: 'Required',
     },
     {
-      "name": "CascadingMenuRender.openSubmenu",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(submenuId: string | null) => void",
-      "recommended": "Required"
-    }
+      name: 'CascadingMenuRender.openSubmenu',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(submenuId: string | null) => void',
+      recommended: 'Required',
+    },
   ],
   Center: [
     {
-      "name": "Center.inline",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean | null",
-      "defaultValue": "false"
-    }
+      name: 'Center.inline',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean | null',
+      defaultValue: 'false',
+    },
   ],
   Checkbox: [
     {
-      "name": "Checkbox.checked",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "recommended": "Required"
+      name: 'Checkbox.checked',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      recommended: 'Required',
     },
     {
-      "name": "Checkbox.indeterminate",
-      "description": "Tri-state header checkbox (e.g. table select-all).",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'Checkbox.indeterminate',
+      description: 'Tri-state header checkbox (e.g. table select-all).',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "Checkbox.onCheckedChange",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "((checked: boolean) => void)"
+      name: 'Checkbox.onCheckedChange',
+      description: 'Auto-generated from TypeScript props.',
+      type: '((checked: boolean) => void)',
     },
     {
-      "name": "Checkbox.size",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"sm\" | null",
-      "defaultValue": "'default'"
-    }
+      name: 'Checkbox.size',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"default" | "sm" | null',
+      defaultValue: "'default'",
+    },
   ],
   Col: [
     {
-      "name": "Col.span",
-      "description": "24-column grid span, antd-style",
-      "type": "number",
-      "defaultValue": "24"
-    }
+      name: 'Col.span',
+      description: '24-column grid span, antd-style',
+      type: 'number',
+      defaultValue: '24',
+    },
   ],
   CollapsibleBlockFrame: [
     {
-      "name": "CollapsibleBlockFrame.open",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "recommended": "Required"
+      name: 'CollapsibleBlockFrame.open',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      recommended: 'Required',
     },
     {
-      "name": "CollapsibleBlockFrame.title",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'CollapsibleBlockFrame.title',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "CollapsibleBlockFrame.meta",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'CollapsibleBlockFrame.meta',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "CollapsibleBlockFrame.actions",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'CollapsibleBlockFrame.actions',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "CollapsibleBlockFrame.expandLabel",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "recommended": "Required"
+      name: 'CollapsibleBlockFrame.expandLabel',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
+      recommended: 'Required',
     },
     {
-      "name": "CollapsibleBlockFrame.collapseLabel",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "recommended": "Required"
+      name: 'CollapsibleBlockFrame.collapseLabel',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
+      recommended: 'Required',
     },
     {
-      "name": "CollapsibleBlockFrame.titleTooltip",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string"
+      name: 'CollapsibleBlockFrame.titleTooltip',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
     },
     {
-      "name": "CollapsibleBlockFrame.headerClassName",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string"
+      name: 'CollapsibleBlockFrame.headerClassName',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
     },
     {
-      "name": "CollapsibleBlockFrame.contentClassName",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string"
+      name: 'CollapsibleBlockFrame.contentClassName',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
     },
     {
-      "name": "CollapsibleBlockFrame.onOpenChange",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(open: boolean) => void",
-      "recommended": "Required"
-    }
+      name: 'CollapsibleBlockFrame.onOpenChange',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(open: boolean) => void',
+      recommended: 'Required',
+    },
   ],
   CollapsibleNav: [
     {
-      "name": "CollapsibleNav.groups",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "CollapsibleNavGroup[]",
-      "recommended": "Required"
+      name: 'CollapsibleNav.groups',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'CollapsibleNavGroup[]',
+      recommended: 'Required',
     },
     {
-      "name": "CollapsibleNav.selectedItemId",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string | null"
+      name: 'CollapsibleNav.selectedItemId',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string | null',
     },
     {
-      "name": "CollapsibleNav.defaultOpenGroupIds",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string[]"
+      name: 'CollapsibleNav.defaultOpenGroupIds',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string[]',
     },
     {
-      "name": "CollapsibleNav.itemLabel",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string"
+      name: 'CollapsibleNav.itemLabel',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
     },
     {
-      "name": "CollapsibleNav.onSelect",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "((itemId: string) => void)"
-    }
+      name: 'CollapsibleNav.onSelect',
+      description: 'Auto-generated from TypeScript props.',
+      type: '((itemId: string) => void)',
+    },
   ],
   CompactToolRow: [
     {
-      "name": "CompactToolRow.icon",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'CompactToolRow.icon',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "CompactToolRow.label",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'CompactToolRow.label',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "CompactToolRow.detail",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'CompactToolRow.detail',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "CompactToolRow.detailTitle",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string"
+      name: 'CompactToolRow.detailTitle',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
     },
     {
-      "name": "CompactToolRow.count",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'CompactToolRow.count',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "CompactToolRow.countTitle",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string"
+      name: 'CompactToolRow.countTitle',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
     },
     {
-      "name": "CompactToolRow.action",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'CompactToolRow.action',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "CompactToolRow.actionLayout",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"inline\" | \"overlay\"",
-      "defaultValue": "'inline'"
+      name: 'CompactToolRow.actionLayout',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"inline" | "overlay"',
+      defaultValue: "'inline'",
     },
     {
-      "name": "CompactToolRow.tone",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"success\" | \"warning\" | \"error\" | \"neutral\" | \"running\"",
-      "defaultValue": "'neutral'"
-    }
+      name: 'CompactToolRow.tone',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"success" | "warning" | "error" | "neutral" | "running"',
+      defaultValue: "'neutral'",
+    },
   ],
   CopyButton: [
     {
-      "name": "CopyButton.value",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "recommended": "Required"
+      name: 'CopyButton.value',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
+      recommended: 'Required',
     },
     {
-      "name": "CopyButton.label",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "recommended": "Required"
+      name: 'CopyButton.label',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
+      recommended: 'Required',
     },
     {
-      "name": "CopyButton.copiedLabel",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "defaultValue": "'Copied'"
+      name: 'CopyButton.copiedLabel',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
+      defaultValue: "'Copied'",
     },
     {
-      "name": "CopyButton.iconSize",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "number",
-      "defaultValue": "14"
+      name: 'CopyButton.iconSize',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'number',
+      defaultValue: '14',
     },
     {
-      "name": "CopyButton.variant",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"link\" | \"default\" | \"destructive\" | \"destructiveOutline\" | \"destructiveGhost\" | \"outline\" | \"secondary\" | \"ghost\" | null",
-      "defaultValue": "'ghost'"
+      name: 'CopyButton.variant',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"link" | "default" | "destructive" | "destructiveOutline" | "destructiveGhost" | "outline" | "secondary" | "ghost" | null',
+      defaultValue: "'ghost'",
     },
     {
-      "name": "CopyButton.size",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "IconButtonSize",
-      "defaultValue": "'icon-sm'"
+      name: 'CopyButton.size',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'IconButtonSize',
+      defaultValue: "'icon-sm'",
     },
     {
-      "name": "CopyButton.asChild",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean"
+      name: 'CopyButton.active',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
     },
     {
-      "name": "CopyButton.shape",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "IconButtonShape",
-      "defaultValue": "'round'"
-    }
+      name: 'CopyButton.asChild',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+    },
+    {
+      name: 'CopyButton.shape',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'IconButtonShape',
+      defaultValue: "'round'",
+    },
   ],
   DataTable: [
     {
-      "name": "DataTable.columns",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "DataTableColumn<T>[]",
-      "recommended": "Required"
+      name: 'DataTable.columns',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'DataTableColumn<T>[]',
+      recommended: 'Required',
     },
     {
-      "name": "DataTable.data",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "readonly T[]",
-      "recommended": "Required"
+      name: 'DataTable.data',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'readonly T[]',
+      recommended: 'Required',
     },
     {
-      "name": "DataTable.getRowKey",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(record: T, rowIndex: number) => string",
-      "recommended": "Required"
+      name: 'DataTable.getRowKey',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(record: T, rowIndex: number) => string',
+      recommended: 'Required',
     },
     {
-      "name": "DataTable.emptySlot",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "ReactNode"
+      name: 'DataTable.emptySlot',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'ReactNode',
     },
     {
-      "name": "DataTable.emptyIcon",
-      "description": "Empty-state leading visual. Omit for the default table icon; pass `null` to hide (fully custom `emptySlot`).",
-      "type": "ReactNode"
+      name: 'DataTable.emptyIcon',
+      description:
+        'Empty-state leading visual. Omit for the default table icon; pass `null` to hide (fully custom `emptySlot`).',
+      type: 'ReactNode',
     },
     {
-      "name": "DataTable.loading",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean"
+      name: 'DataTable.loading',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
     },
     {
-      "name": "DataTable.loadingSlot",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "ReactNode"
+      name: 'DataTable.loadingSlot',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'ReactNode',
     },
     {
-      "name": "DataTable.size",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"md\""
+      name: 'DataTable.size',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"sm" | "md"',
     },
     {
-      "name": "DataTable.striped",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean"
+      name: 'DataTable.striped',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
     },
     {
-      "name": "DataTable.borderless",
-      "description": "Remove outer/table cell borders; use with memory-style flat tables.",
-      "type": "boolean"
+      name: 'DataTable.borderless',
+      description: 'Remove outer/table cell borders; use with memory-style flat tables.',
+      type: 'boolean',
     },
     {
-      "name": "DataTable.tableClassName",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string"
+      name: 'DataTable.tableClassName',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
     },
     {
-      "name": "DataTable.selectedRowKey",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string | null"
+      name: 'DataTable.selectedRowKey',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string | null',
     },
     {
-      "name": "DataTable.onRowClick",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "((record: T, rowIndex: number) => void)"
+      name: 'DataTable.onRowClick',
+      description: 'Auto-generated from TypeScript props.',
+      type: '((record: T, rowIndex: number) => void)',
     },
     {
-      "name": "DataTable.defaultSort",
-      "description": "Initial client-side sort; user can change via sortable headers",
-      "type": "DataTableSortState | null"
+      name: 'DataTable.defaultSort',
+      description: 'Initial client-side sort; user can change via sortable headers',
+      type: 'DataTableSortState | null',
     },
     {
-      "name": "DataTable.headerSlot",
-      "description": "Toolbar / title row rendered above `<thead>` (sticky header stays on the table block).",
-      "type": "ReactNode"
+      name: 'DataTable.headerSlot',
+      description:
+        'Toolbar / title row rendered above `<thead>` (sticky header stays on the table block).',
+      type: 'ReactNode',
     },
     {
-      "name": "DataTable.footerSlot",
-      "description": "Extra footer above built-in pagination (if any).",
-      "type": "ReactNode"
+      name: 'DataTable.footerSlot',
+      description: 'Extra footer above built-in pagination (if any).',
+      type: 'ReactNode',
     },
     {
-      "name": "DataTable.pagination",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "DataTablePaginationConfig"
+      name: 'DataTable.pagination',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'DataTablePaginationConfig',
     },
     {
-      "name": "DataTable.rowSelection",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "DataTableRowSelection<T>"
+      name: 'DataTable.rowSelection',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'DataTableRowSelection<T>',
     },
     {
-      "name": "DataTable.tableToolbar",
-      "description": "Full-width bar above the table body (e.g. Ant Design–style column filters).",
-      "type": "ReactNode"
+      name: 'DataTable.tableToolbar',
+      description: 'Full-width bar above the table body (e.g. Ant Design–style column filters).',
+      type: 'ReactNode',
     },
     {
-      "name": "DataTable.scrollableBody",
-      "description": "When true, the table fills remaining height in a flex parent and only the table body area\nscrolls vertically (thead stays sticky inside the scroll region).",
-      "type": "boolean"
+      name: 'DataTable.scrollableBody',
+      description:
+        'When true, the table fills remaining height in a flex parent and only the table body area\nscrolls vertically (thead stays sticky inside the scroll region).',
+      type: 'boolean',
     },
     {
-      "name": "DataTable.bodyMaxHeight",
-      "description": "Caps the table block height (px number or CSS length). Body scrolls inside when combined with\n`scrollableBody`, or gets vertical overflow on the table wrapper when `scrollableBody` is false.",
-      "type": "string | number"
-    }
+      name: 'DataTable.bodyMaxHeight',
+      description:
+        'Caps the table block height (px number or CSS length). Body scrolls inside when combined with\n`scrollableBody`, or gets vertical overflow on the table wrapper when `scrollableBody` is false.',
+      type: 'string | number',
+    },
   ],
   DeleteOutlineIconButton: [
     {
-      "name": "DeleteOutlineIconButton.label",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "recommended": "Required"
+      name: 'DeleteOutlineIconButton.label',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
+      recommended: 'Required',
     },
     {
-      "name": "DeleteOutlineIconButton.title",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string | null"
+      name: 'DeleteOutlineIconButton.title',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string | null',
     },
     {
-      "name": "DeleteOutlineIconButton.size",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "IconButtonSize"
+      name: 'DeleteOutlineIconButton.size',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'IconButtonSize',
     },
     {
-      "name": "DeleteOutlineIconButton.asChild",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean"
+      name: 'DeleteOutlineIconButton.active',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
     },
     {
-      "name": "DeleteOutlineIconButton.shape",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "IconButtonShape"
+      name: 'DeleteOutlineIconButton.asChild',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
     },
     {
-      "name": "DeleteOutlineIconButton.bordered",
-      "description": "When true, use a red outline border. When false (default), borderless red “ghost” delete.",
-      "type": "boolean",
-      "defaultValue": "false"
-    }
+      name: 'DeleteOutlineIconButton.shape',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'IconButtonShape',
+    },
+    {
+      name: 'DeleteOutlineIconButton.bordered',
+      description:
+        'When true, use a red outline border. When false (default), borderless red “ghost” delete.',
+      type: 'boolean',
+      defaultValue: 'false',
+    },
   ],
   DescriptionItem: [
     {
-      "name": "DescriptionItem.label",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'DescriptionItem.label',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "DescriptionItem.spanFull",
-      "description": "Full-width stacked row (antd `span` style)",
-      "type": "boolean",
-      "defaultValue": "false"
-    }
+      name: 'DescriptionItem.spanFull',
+      description: 'Full-width stacked row (antd `span` style)',
+      type: 'boolean',
+      defaultValue: 'false',
+    },
   ],
   DescriptionList: [
     {
-      "name": "DescriptionList.bordered",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'DescriptionList.bordered',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "DescriptionList.columns",
-      "description": "`1` stacks label over value; `2` uses label | value columns on wide screens",
-      "type": "1 | 2",
-      "defaultValue": "1"
-    }
+      name: 'DescriptionList.columns',
+      description: '`1` stacks label over value; `2` uses label | value columns on wide screens',
+      type: '1 | 2',
+      defaultValue: '1',
+    },
   ],
   DialogContent: [
     {
-      "name": "DialogContent.showClose",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "true"
-    }
+      name: 'DialogContent.showClose',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'true',
+    },
   ],
   Disclosure: [
     {
-      "name": "Disclosure.title",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'Disclosure.title',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "Disclosure.meta",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'Disclosure.meta',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "Disclosure.description",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'Disclosure.description',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "Disclosure.defaultOpen",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'Disclosure.defaultOpen',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "Disclosure.showDot",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "true"
+      name: 'Disclosure.showDot',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'true',
     },
     {
-      "name": "Disclosure.showCaret",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "true"
+      name: 'Disclosure.showCaret',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'true',
     },
     {
-      "name": "Disclosure.disabled",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'Disclosure.disabled',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "Disclosure.open",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean"
+      name: 'Disclosure.open',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
     },
     {
-      "name": "Disclosure.onOpenChange",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "((open: boolean) => void)"
+      name: 'Disclosure.onOpenChange',
+      description: 'Auto-generated from TypeScript props.',
+      type: '((open: boolean) => void)',
     },
     {
-      "name": "Disclosure.contentMaxHeight",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string | number"
+      name: 'Disclosure.contentMaxHeight',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string | number',
     },
     {
-      "name": "Disclosure.lazyContent",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'Disclosure.lazyContent',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "Disclosure.lazyRootMargin",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "defaultValue": "'720px 0px'"
+      name: 'Disclosure.lazyRootMargin',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
+      defaultValue: "'720px 0px'",
     },
     {
-      "name": "Disclosure.tone",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"success\" | \"warning\" | \"error\" | \"neutral\" | \"running\" | null",
-      "defaultValue": "'neutral'"
+      name: 'Disclosure.tone',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"success" | "warning" | "error" | "neutral" | "running" | null',
+      defaultValue: "'neutral'",
     },
     {
-      "name": "Disclosure.surface",
-      "description": "`muted` matches settings-style panels: no border, soft gray fill.",
-      "type": "\"muted\" | \"card\" | null",
-      "defaultValue": "'card'"
-    }
+      name: 'Disclosure.surface',
+      description: '`muted` matches settings-style panels: no border, soft gray fill.',
+      type: '"muted" | "card" | null',
+      defaultValue: "'card'",
+    },
   ],
   Divider: [
     {
-      "name": "Divider.type",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"solid\" | \"dashed\"",
-      "defaultValue": "'solid'"
+      name: 'Divider.type',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"solid" | "dashed"',
+      defaultValue: "'solid'",
     },
     {
-      "name": "Divider.orientation",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"horizontal\" | \"vertical\"",
-      "defaultValue": "'horizontal'"
-    }
+      name: 'Divider.orientation',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"horizontal" | "vertical"',
+      defaultValue: "'horizontal'",
+    },
   ],
   Empty: [
     {
-      "name": "Empty.image",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'Empty.image',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "Empty.title",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'Empty.title',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "Empty.description",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'Empty.description',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "Empty.extra",
-      "description": "antd-style action row",
-      "type": "React.ReactNode"
+      name: 'Empty.extra',
+      description: 'antd-style action row',
+      type: 'React.ReactNode',
     },
     {
-      "name": "Empty.imageSize",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"lg\" | \"md\" | null",
-      "defaultValue": "'md'"
-    }
+      name: 'Empty.imageSize',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"sm" | "lg" | "md" | null',
+      defaultValue: "'md'",
+    },
   ],
   FileTypeIcon: [
     {
-      "name": "FileTypeIcon.fileName",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string | null"
+      name: 'FileTypeIcon.fileName',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string | null',
     },
     {
-      "name": "FileTypeIcon.mediaType",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string | null"
-    }
+      name: 'FileTypeIcon.mediaType',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string | null',
+    },
   ],
   Flex: [
     {
-      "name": "Flex.vertical",
-      "description": "antd-style shortcut for `direction=\"column\"`",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'Flex.vertical',
+      description: 'antd-style shortcut for `direction="column"`',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "Flex.direction",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"row\" | \"column\"",
-      "defaultValue": "'row'"
+      name: 'Flex.direction',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"row" | "column"',
+      defaultValue: "'row'",
     },
     {
-      "name": "Flex.wrap",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"reverse\" | \"wrap\" | \"nowrap\"",
-      "defaultValue": "'nowrap'"
+      name: 'Flex.wrap',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"reverse" | "wrap" | "nowrap"',
+      defaultValue: "'nowrap'",
     },
     {
-      "name": "Flex.asChild",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'Flex.asChild',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "Flex.inline",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'Flex.inline',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "Flex.gap",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"lg\" | \"md\" | \"none\" | \"xs\" | \"xl\" | null",
-      "defaultValue": "'md'"
+      name: 'Flex.gap',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"sm" | "lg" | "md" | "none" | "xs" | "xl" | null',
+      defaultValue: "'md'",
     },
     {
-      "name": "Flex.align",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"center\" | \"end\" | \"start\" | \"stretch\" | \"baseline\" | null",
-      "defaultValue": "'stretch'"
+      name: 'Flex.align',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"center" | "end" | "start" | "stretch" | "baseline" | null',
+      defaultValue: "'stretch'",
     },
     {
-      "name": "Flex.justify",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"center\" | \"end\" | \"start\" | \"between\" | \"around\" | \"evenly\" | null",
-      "defaultValue": "'start'"
-    }
+      name: 'Flex.justify',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"center" | "end" | "start" | "between" | "around" | "evenly" | null',
+      defaultValue: "'start'",
+    },
   ],
   Grid: [
     {
-      "name": "Grid.columns",
-      "description": "Equal columns when `minChildWidth` is not set.",
-      "type": "number",
-      "defaultValue": "2"
+      name: 'Grid.columns',
+      description: 'Equal columns when `minChildWidth` is not set.',
+      type: 'number',
+      defaultValue: '2',
     },
     {
-      "name": "Grid.minChildWidth",
-      "description": "Responsive-friendly `repeat(auto-fill, minmax(...))` when set.",
-      "type": "string"
+      name: 'Grid.minChildWidth',
+      description: 'Responsive-friendly `repeat(auto-fill, minmax(...))` when set.',
+      type: 'string',
     },
     {
-      "name": "Grid.inline",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean | null",
-      "defaultValue": "false"
+      name: 'Grid.inline',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean | null',
+      defaultValue: 'false',
     },
     {
-      "name": "Grid.gap",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"lg\" | \"md\" | \"none\" | \"xs\" | \"xl\" | null",
-      "defaultValue": "'md'"
+      name: 'Grid.gap',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"sm" | "lg" | "md" | "none" | "xs" | "xl" | null',
+      defaultValue: "'md'",
     },
     {
-      "name": "Grid.align",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"center\" | \"end\" | \"start\" | \"stretch\" | null",
-      "defaultValue": "'stretch'"
+      name: 'Grid.align',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"center" | "end" | "start" | "stretch" | null',
+      defaultValue: "'stretch'",
     },
     {
-      "name": "Grid.justify",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"center\" | \"end\" | \"start\" | \"between\" | null",
-      "defaultValue": "'start'"
-    }
+      name: 'Grid.justify',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"center" | "end" | "start" | "between" | null',
+      defaultValue: "'start'",
+    },
   ],
   IconButton: [
     {
-      "name": "IconButton.label",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "recommended": "Required"
+      name: 'IconButton.label',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
+      recommended: 'Required',
     },
     {
-      "name": "IconButton.shape",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "IconButtonShape",
-      "defaultValue": "'default'"
+      name: 'IconButton.shape',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'IconButtonShape',
+      defaultValue: "'default'",
     },
     {
-      "name": "IconButton.size",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "IconButtonSize",
-      "defaultValue": "'icon'"
+      name: 'IconButton.size',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'IconButtonSize',
+      defaultValue: "'icon'",
     },
     {
-      "name": "IconButton.title",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string | null"
+      name: 'IconButton.title',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string | null',
     },
     {
-      "name": "IconButton.variant",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"link\" | \"default\" | \"destructive\" | \"destructiveOutline\" | \"destructiveGhost\" | \"outline\" | \"secondary\" | \"ghost\" | null",
-      "defaultValue": "'ghost'"
+      name: 'IconButton.variant',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"link" | "default" | "destructive" | "destructiveOutline" | "destructiveGhost" | "outline" | "secondary" | "ghost" | null',
+      defaultValue: "'ghost'",
     },
     {
-      "name": "IconButton.asChild",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean"
-    }
+      name: 'IconButton.active',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+    },
+    {
+      name: 'IconButton.asChild',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+    },
   ],
   ImagePreviewDialog: [
     {
-      "name": "ImagePreviewDialog.items",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "ImagePreviewItem[]",
-      "recommended": "Required"
+      name: 'ImagePreviewDialog.items',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'ImagePreviewItem[]',
+      recommended: 'Required',
     },
     {
-      "name": "ImagePreviewDialog.openIndex",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "number | null",
-      "recommended": "Required"
+      name: 'ImagePreviewDialog.openIndex',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'number | null',
+      recommended: 'Required',
     },
     {
-      "name": "ImagePreviewDialog.onOpenIndexChange",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(index: number | null) => void",
-      "recommended": "Required"
+      name: 'ImagePreviewDialog.onOpenIndexChange',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(index: number | null) => void',
+      recommended: 'Required',
     },
     {
-      "name": "ImagePreviewDialog.messages",
-      "description": "Host-provided copy (e.g. i18n). Defaults to English.",
-      "type": "Partial<ImagePreviewDialogMessages>"
-    }
+      name: 'ImagePreviewDialog.messages',
+      description: 'Host-provided copy (e.g. i18n). Defaults to English.',
+      type: 'Partial<ImagePreviewDialogMessages>',
+    },
   ],
   Inline: [
     {
-      "name": "Inline.asChild",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'Inline.asChild',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "Inline.wrap",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"wrap\" | \"nowrap\" | null",
-      "defaultValue": "'nowrap'"
+      name: 'Inline.wrap',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"wrap" | "nowrap" | null',
+      defaultValue: "'nowrap'",
     },
     {
-      "name": "Inline.gap",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"lg\" | \"md\" | \"none\" | \"xs\" | null",
-      "defaultValue": "'md'"
+      name: 'Inline.gap',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"sm" | "lg" | "md" | "none" | "xs" | null',
+      defaultValue: "'md'",
     },
     {
-      "name": "Inline.align",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"center\" | \"end\" | \"start\" | \"stretch\" | null",
-      "defaultValue": "'center'"
+      name: 'Inline.align',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"center" | "end" | "start" | "stretch" | null',
+      defaultValue: "'center'",
     },
     {
-      "name": "Inline.justify",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"center\" | \"end\" | \"start\" | \"between\" | null",
-      "defaultValue": "'start'"
-    }
+      name: 'Inline.justify',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"center" | "end" | "start" | "between" | null',
+      defaultValue: "'start'",
+    },
   ],
   Input: [
     {
-      "name": "Input.variant",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"ghost\" | null",
-      "defaultValue": "'default'"
+      name: 'Input.variant',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"default" | "ghost" | null',
+      defaultValue: "'default'",
     },
     {
-      "name": "Input.size",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"sm\" | null",
-      "defaultValue": "'default'"
-    }
+      name: 'Input.size',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"default" | "sm" | null',
+      defaultValue: "'default'",
+    },
   ],
   Link: [
     {
-      "name": "Link.asChild",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'Link.asChild',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "Link.external",
-      "description": "Sets `target=\"_blank\"` and `rel=\"noopener noreferrer\"`",
-      "type": "boolean"
+      name: 'Link.external',
+      description: 'Sets `target="_blank"` and `rel="noopener noreferrer"`',
+      type: 'boolean',
     },
     {
-      "name": "Link.variant",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"muted\" | \"danger\" | null",
-      "defaultValue": "'default'"
+      name: 'Link.variant',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"default" | "muted" | "danger" | null',
+      defaultValue: "'default'",
     },
     {
-      "name": "Link.display",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"block\" | \"inline\" | null",
-      "defaultValue": "'inline'"
-    }
+      name: 'Link.display',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"block" | "inline" | null',
+      defaultValue: "'inline'",
+    },
   ],
   List: [
     {
-      "name": "List.items",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "T[]",
-      "recommended": "Required"
+      name: 'List.items',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'T[]',
+      recommended: 'Required',
     },
     {
-      "name": "List.keyExtractor",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(item: T) => string",
-      "recommended": "Required"
+      name: 'List.keyExtractor',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(item: T) => string',
+      recommended: 'Required',
     },
     {
-      "name": "List.renderItem",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(item: T) => React.ReactNode",
-      "recommended": "Required"
+      name: 'List.renderItem',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(item: T) => React.ReactNode',
+      recommended: 'Required',
     },
     {
-      "name": "List.wrapper",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"div\" | \"fragment\"",
-      "defaultValue": "'div'"
-    }
+      name: 'List.wrapper',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"div" | "fragment"',
+      defaultValue: "'div'",
+    },
   ],
   ListGroup: [
     {
-      "name": "ListGroup.header",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'ListGroup.header',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "ListGroup.footer",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
-    }
+      name: 'ListGroup.footer',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
+    },
   ],
   ListGroupItem: [
     {
-      "name": "ListGroupItem.interactive",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
-    }
+      name: 'ListGroupItem.interactive',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
+    },
   ],
   NumberInput: [
     {
-      "name": "NumberInput.value",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "number",
-      "recommended": "Required"
+      name: 'NumberInput.value',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'number',
+      recommended: 'Required',
     },
     {
-      "name": "NumberInput.min",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "number",
-      "recommended": "Required"
+      name: 'NumberInput.min',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'number',
+      recommended: 'Required',
     },
     {
-      "name": "NumberInput.max",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "number",
-      "recommended": "Required"
+      name: 'NumberInput.max',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'number',
+      recommended: 'Required',
     },
     {
-      "name": "NumberInput.step",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "number",
-      "defaultValue": "1"
+      name: 'NumberInput.step',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'number',
+      defaultValue: '1',
     },
     {
-      "name": "NumberInput.integer",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "true"
+      name: 'NumberInput.integer',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'true',
     },
     {
-      "name": "NumberInput.onChange",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(value: number) => void",
-      "recommended": "Required"
+      name: 'NumberInput.onChange',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(value: number) => void',
+      recommended: 'Required',
     },
     {
-      "name": "NumberInput.decrementLabel",
-      "description": "Icon button `label` / `aria-label` for the decrement control",
-      "type": "string",
-      "defaultValue": "'Decrease value'"
+      name: 'NumberInput.decrementLabel',
+      description: 'Icon button `label` / `aria-label` for the decrement control',
+      type: 'string',
+      defaultValue: "'Decrease value'",
     },
     {
-      "name": "NumberInput.incrementLabel",
-      "description": "Icon button `label` / `aria-label` for the increment control",
-      "type": "string",
-      "defaultValue": "'Increase value'"
+      name: 'NumberInput.incrementLabel',
+      description: 'Icon button `label` / `aria-label` for the increment control',
+      type: 'string',
+      defaultValue: "'Increase value'",
     },
     {
-      "name": "NumberInput.variant",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"ghost\" | null"
+      name: 'NumberInput.variant',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"default" | "ghost" | null',
     },
     {
-      "name": "NumberInput.size",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"sm\" | null",
-      "defaultValue": "'default'"
-    }
+      name: 'NumberInput.size',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"default" | "sm" | null',
+      defaultValue: "'default'",
+    },
   ],
   Panel: [
     {
-      "name": "Panel.variant",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"strong\" | \"default\" | \"muted\" | \"inset\" | null",
-      "defaultValue": "'default'"
-    }
+      name: 'Panel.variant',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"strong" | "default" | "muted" | "inset" | null',
+      defaultValue: "'default'",
+    },
   ],
   Paragraph: [
     {
-      "name": "Paragraph.asChild",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'Paragraph.asChild',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "Paragraph.spacing",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"lg\" | \"md\" | \"none\" | null",
-      "defaultValue": "'md'"
+      name: 'Paragraph.spacing',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"sm" | "lg" | "md" | "none" | null',
+      defaultValue: "'md'",
     },
     {
-      "name": "Paragraph.tone",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"secondary\" | \"muted\" | null",
-      "defaultValue": "'default'"
-    }
+      name: 'Paragraph.tone',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"default" | "secondary" | "muted" | null',
+      defaultValue: "'default'",
+    },
   ],
   Picker: [
     {
-      "name": "Picker.value",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "recommended": "Required"
+      name: 'Picker.value',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
+      recommended: 'Required',
     },
     {
-      "name": "Picker.options",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "PickerOption[]",
-      "recommended": "Required"
+      name: 'Picker.options',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'PickerOption[]',
+      recommended: 'Required',
     },
     {
-      "name": "Picker.title",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string"
+      name: 'Picker.title',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
     },
     {
-      "name": "Picker.icon",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'Picker.icon',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "Picker.disabled",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'Picker.disabled',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "Picker.onChange",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(value: string) => void",
-      "recommended": "Required"
+      name: 'Picker.onChange',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(value: string) => void',
+      recommended: 'Required',
     },
     {
-      "name": "Picker.size",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"md\" | null",
-      "defaultValue": "'sm'"
+      name: 'Picker.size',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"sm" | "md" | null',
+      defaultValue: "'sm'",
     },
     {
-      "name": "Picker.side",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"top\" | \"bottom\" | null",
-      "defaultValue": "'top'"
-    }
+      name: 'Picker.side',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"top" | "bottom" | null',
+      defaultValue: "'top'",
+    },
   ],
   Popover: [
     {
-      "name": "Popover.onOpenChange",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(open: boolean) => void",
-      "recommended": "Required"
+      name: 'Popover.onOpenChange',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(open: boolean) => void',
+      recommended: 'Required',
     },
     {
-      "name": "Popover.open",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "recommended": "Required"
-    }
+      name: 'Popover.open',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      recommended: 'Required',
+    },
   ],
   PopoverAnchor: [
     {
-      "name": "PopoverAnchor.asChild",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
-    }
+      name: 'PopoverAnchor.asChild',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
+    },
   ],
   PopoverContent: [
     {
-      "name": "PopoverContent.side",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "PopoverSide"
+      name: 'PopoverContent.side',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'PopoverSide',
     },
     {
-      "name": "PopoverContent.align",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "PopoverAlign"
+      name: 'PopoverContent.align',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'PopoverAlign',
     },
     {
-      "name": "PopoverContent.onCloseAutoFocus",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "((event: Event) => void)"
+      name: 'PopoverContent.onCloseAutoFocus',
+      description: 'Auto-generated from TypeScript props.',
+      type: '((event: Event) => void)',
     },
     {
-      "name": "PopoverContent.onInteractOutside",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "((event: Event) => void)"
+      name: 'PopoverContent.onInteractOutside',
+      description: 'Auto-generated from TypeScript props.',
+      type: '((event: Event) => void)',
     },
     {
-      "name": "PopoverContent.sideOffset",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "number"
+      name: 'PopoverContent.sideOffset',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'number',
     },
     {
-      "name": "PopoverContent.widthStrategy",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "PopoverWidthStrategy"
-    }
+      name: 'PopoverContent.widthStrategy',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'PopoverWidthStrategy',
+    },
   ],
   Progress: [
     {
-      "name": "Progress.value",
-      "description": "0–100 when not `indeterminate`",
-      "type": "number",
-      "defaultValue": "0"
+      name: 'Progress.value',
+      description: '0–100 when not `indeterminate`',
+      type: 'number',
+      defaultValue: '0',
     },
     {
-      "name": "Progress.indeterminate",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'Progress.indeterminate',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "Progress.size",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"md\" | null",
-      "defaultValue": "'md'"
+      name: 'Progress.size',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"sm" | "md" | null',
+      defaultValue: "'md'",
     },
     {
-      "name": "Progress.tone",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"success\" | \"warning\" | \"error\" | \"primary\" | \"neutral\" | null",
-      "defaultValue": "'primary'"
-    }
+      name: 'Progress.tone',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"success" | "warning" | "error" | "primary" | "neutral" | null',
+      defaultValue: "'primary'",
+    },
   ],
   Radio: [
     {
-      "name": "Radio.value",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "recommended": "Required"
+      name: 'Radio.value',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
+      recommended: 'Required',
     },
     {
-      "name": "Radio.onChange",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ChangeEventHandler<HTMLInputElement, HTMLInputElement>"
+      name: 'Radio.onChange',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ChangeEventHandler<HTMLInputElement, HTMLInputElement>',
     },
     {
-      "name": "Radio.size",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"sm\" | null",
-      "defaultValue": "'default'"
-    }
+      name: 'Radio.size',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"default" | "sm" | null',
+      defaultValue: "'default'",
+    },
   ],
   RadioGroup: [
     {
-      "name": "RadioGroup.value",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "recommended": "Required"
+      name: 'RadioGroup.value',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
+      recommended: 'Required',
     },
     {
-      "name": "RadioGroup.onValueChange",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(value: string) => void",
-      "recommended": "Required"
+      name: 'RadioGroup.onValueChange',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(value: string) => void',
+      recommended: 'Required',
     },
     {
-      "name": "RadioGroup.name",
-      "description": "Override generated `name` for the native radio group",
-      "type": "string"
+      name: 'RadioGroup.name',
+      description: 'Override generated `name` for the native radio group',
+      type: 'string',
     },
     {
-      "name": "RadioGroup.disabled",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'RadioGroup.disabled',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "RadioGroup.orientation",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"horizontal\" | \"vertical\" | null",
-      "defaultValue": "'vertical'"
-    }
+      name: 'RadioGroup.orientation',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"horizontal" | "vertical" | null',
+      defaultValue: "'vertical'",
+    },
   ],
   Result: [
     {
-      "name": "Result.icon",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'Result.icon',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "Result.title",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'Result.title',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "Result.subTitle",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'Result.subTitle',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "Result.extra",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'Result.extra',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "Result.showIcon",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "true"
+      name: 'Result.showIcon',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'true',
     },
     {
-      "name": "Result.tone",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"info\" | \"success\" | \"warning\" | \"error\" | null",
-      "defaultValue": "'info'"
-    }
+      name: 'Result.tone',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"info" | "success" | "warning" | "error" | null',
+      defaultValue: "'info'",
+    },
   ],
   Row: [
     {
-      "name": "Row.align",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"top\" | \"bottom\" | \"stretch\" | \"middle\" | null",
-      "defaultValue": "'top'"
+      name: 'Row.align',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"top" | "bottom" | "stretch" | "middle" | null',
+      defaultValue: "'top'",
     },
     {
-      "name": "Row.justify",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"center\" | \"end\" | \"start\" | \"between\" | null",
-      "defaultValue": "'start'"
+      name: 'Row.justify',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"center" | "end" | "start" | "between" | null',
+      defaultValue: "'start'",
     },
     {
-      "name": "Row.gutter",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"lg\" | \"md\" | \"none\" | \"xs\" | \"xl\" | null",
-      "defaultValue": "'md'"
-    }
+      name: 'Row.gutter',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"sm" | "lg" | "md" | "none" | "xs" | "xl" | null',
+      defaultValue: "'md'",
+    },
   ],
   ScrollArea: [
     {
-      "name": "ScrollArea.axis",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"x\" | \"y\" | \"both\" | null",
-      "defaultValue": "'y'"
-    }
+      name: 'ScrollArea.axis',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"x" | "y" | "both" | null',
+      defaultValue: "'y'",
+    },
   ],
   SegmentedControl: [
     {
-      "name": "SegmentedControl.value",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "T",
-      "recommended": "Required"
+      name: 'SegmentedControl.value',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'T',
+      recommended: 'Required',
     },
     {
-      "name": "SegmentedControl.options",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "SegmentOption<T>[]",
-      "recommended": "Required"
+      name: 'SegmentedControl.options',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'SegmentOption<T>[]',
+      recommended: 'Required',
     },
     {
-      "name": "SegmentedControl.onChange",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(value: T) => void",
-      "recommended": "Required"
-    }
+      name: 'SegmentedControl.onChange',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(value: T) => void',
+      recommended: 'Required',
+    },
   ],
   Select: [
     {
-      "name": "Select.value",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "T | null"
+      name: 'Select.value',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'T | null',
     },
     {
-      "name": "Select.options",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "SelectOption<T>[]",
-      "recommended": "Required"
+      name: 'Select.options',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'SelectOption<T>[]',
+      recommended: 'Required',
     },
     {
-      "name": "Select.placeholder",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string"
+      name: 'Select.placeholder',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
     },
     {
-      "name": "Select.disabled",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean"
+      name: 'Select.disabled',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
     },
     {
-      "name": "Select.id",
-      "description": "Forwarded to the trigger for pairing with `<Label htmlFor={id}>`.",
-      "type": "string"
+      name: 'Select.id',
+      description: 'Forwarded to the trigger for pairing with `<Label htmlFor={id}>`.',
+      type: 'string',
     },
     {
-      "name": "Select.onChange",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(value: T) => void",
-      "recommended": "Required"
+      name: 'Select.onChange',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(value: T) => void',
+      recommended: 'Required',
     },
     {
-      "name": "Select.variant",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"bare\" | null",
-      "defaultValue": "'default'"
+      name: 'Select.variant',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"default" | "bare" | null',
+      defaultValue: "'default'",
     },
     {
-      "name": "Select.size",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"sm\" | null",
-      "defaultValue": "'default'"
-    }
+      name: 'Select.size',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"default" | "sm" | null',
+      defaultValue: "'default'",
+    },
   ],
   SettingsPanelDialog: [
     {
-      "name": "SettingsPanelDialog.open",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "recommended": "Required"
+      name: 'SettingsPanelDialog.open',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      recommended: 'Required',
     },
     {
-      "name": "SettingsPanelDialog.onOpenChange",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(open: boolean) => void",
-      "recommended": "Required"
+      name: 'SettingsPanelDialog.onOpenChange',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(open: boolean) => void',
+      recommended: 'Required',
     },
     {
-      "name": "SettingsPanelDialog.title",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "ReactNode"
+      name: 'SettingsPanelDialog.title',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'ReactNode',
     },
     {
-      "name": "SettingsPanelDialog.titleAddon",
-      "description": "Shown immediately after the title (e.g. status pills).",
-      "type": "ReactNode"
+      name: 'SettingsPanelDialog.titleAddon',
+      description: 'Shown immediately after the title (e.g. status pills).',
+      type: 'ReactNode',
     },
     {
-      "name": "SettingsPanelDialog.description",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "ReactNode"
+      name: 'SettingsPanelDialog.description',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'ReactNode',
     },
     {
-      "name": "SettingsPanelDialog.chroming",
-      "description": "`soft`: borderless header/body/footer bands with a light fill (Velar settings / inspect dialogs).\n`standard`: hairline dividers between chrome regions.",
-      "type": "\"standard\" | \"soft\"",
-      "defaultValue": "'standard'"
+      name: 'SettingsPanelDialog.chroming',
+      description:
+        '`soft`: borderless header/body/footer bands with a light fill (Velar settings / inspect dialogs).\n`standard`: hairline dividers between chrome regions.',
+      type: '"standard" | "soft"',
+      defaultValue: "'standard'",
     },
     {
-      "name": "SettingsPanelDialog.size",
-      "description": "Default `lg` — wide forms use `xl` or `wide`",
-      "type": "\"lg\" | \"md\" | \"xl\" | \"wide\" | \"viewport60\"",
-      "defaultValue": "'lg'"
+      name: 'SettingsPanelDialog.size',
+      description: 'Default `lg` — wide forms use `xl` or `wide`',
+      type: '"lg" | "md" | "xl" | "wide" | "viewport60"',
+      defaultValue: "'lg'",
     },
     {
-      "name": "SettingsPanelDialog.footer",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "ReactNode"
+      name: 'SettingsPanelDialog.footer',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'ReactNode',
     },
     {
-      "name": "SettingsPanelDialog.bodyClassName",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string"
+      name: 'SettingsPanelDialog.bodyClassName',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
     },
     {
-      "name": "SettingsPanelDialog.showClose",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "true"
-    }
+      name: 'SettingsPanelDialog.showClose',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'true',
+    },
   ],
   SettingsRow: [
     {
-      "name": "SettingsRow.title",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "recommended": "Required"
+      name: 'SettingsRow.title',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
+      recommended: 'Required',
     },
     {
-      "name": "SettingsRow.description",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string"
+      name: 'SettingsRow.description',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
     },
     {
-      "name": "SettingsRow.action",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "ReactNode"
-    }
+      name: 'SettingsRow.action',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'ReactNode',
+    },
   ],
   SettingsSection: [
     {
-      "name": "SettingsSection.title",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "recommended": "Required"
+      name: 'SettingsSection.title',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
+      recommended: 'Required',
     },
     {
-      "name": "SettingsSection.description",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string"
+      name: 'SettingsSection.description',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
     },
     {
-      "name": "SettingsSection.titleAddon",
-      "description": "Inline controls to the right of the section title (e.g. refresh).",
-      "type": "ReactNode"
-    }
+      name: 'SettingsSection.titleAddon',
+      description: 'Inline controls to the right of the section title (e.g. refresh).',
+      type: 'ReactNode',
+    },
   ],
   Skeleton: [
     {
-      "name": "Skeleton.width",
-      "description": "When set with `height`, bypasses preset text line heights",
-      "type": "string | number"
+      name: 'Skeleton.width',
+      description: 'When set with `height`, bypasses preset text line heights',
+      type: 'string | number',
     },
     {
-      "name": "Skeleton.height",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string | number"
+      name: 'Skeleton.height',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string | number',
     },
     {
-      "name": "Skeleton.variant",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"text\" | \"textSm\" | \"textLg\" | \"circular\" | \"rectangular\" | \"rounded\" | null",
-      "defaultValue": "'text'"
-    }
+      name: 'Skeleton.variant',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"text" | "textSm" | "textLg" | "circular" | "rectangular" | "rounded" | null',
+      defaultValue: "'text'",
+    },
   ],
   Space: [
     {
-      "name": "Space.split",
-      "description": "Inserted between each child, antd-style",
-      "type": "React.ReactNode"
+      name: 'Space.split',
+      description: 'Inserted between each child, antd-style',
+      type: 'React.ReactNode',
     },
     {
-      "name": "Space.wrap",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'Space.wrap',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "Space.size",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"lg\" | \"md\" | \"none\" | \"xs\" | \"xl\" | null",
-      "defaultValue": "'sm'"
+      name: 'Space.size',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"sm" | "lg" | "md" | "none" | "xs" | "xl" | null',
+      defaultValue: "'sm'",
     },
     {
-      "name": "Space.direction",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"horizontal\" | \"vertical\" | null",
-      "defaultValue": "'horizontal'"
-    }
+      name: 'Space.direction',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"horizontal" | "vertical" | null',
+      defaultValue: "'horizontal'",
+    },
   ],
   Spin: [
     {
-      "name": "Spin.spinning",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "true"
+      name: 'Spin.spinning',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'true',
     },
     {
-      "name": "Spin.tip",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'Spin.tip',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "Spin.size",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"md\" | null",
-      "defaultValue": "'md'"
-    }
+      name: 'Spin.size',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"sm" | "md" | null',
+      defaultValue: "'md'",
+    },
   ],
   Stack: [
     {
-      "name": "Stack.asChild",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'Stack.asChild',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "Stack.gap",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"lg\" | \"md\" | \"none\" | \"xs\" | \"xl\" | null",
-      "defaultValue": "'md'"
+      name: 'Stack.gap',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"sm" | "lg" | "md" | "none" | "xs" | "xl" | null',
+      defaultValue: "'md'",
     },
     {
-      "name": "Stack.align",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"center\" | \"end\" | \"start\" | \"stretch\" | null",
-      "defaultValue": "'stretch'"
-    }
+      name: 'Stack.align',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"center" | "end" | "start" | "stretch" | null',
+      defaultValue: "'stretch'",
+    },
   ],
   Steps: [
     {
-      "name": "Steps.current",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "number",
-      "recommended": "Required"
+      name: 'Steps.current',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'number',
+      recommended: 'Required',
     },
     {
-      "name": "Steps.items",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "StepItem[]",
-      "recommended": "Required"
+      name: 'Steps.items',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'StepItem[]',
+      recommended: 'Required',
     },
     {
-      "name": "Steps.direction",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"horizontal\" | \"vertical\" | null",
-      "defaultValue": "'horizontal'"
-    }
+      name: 'Steps.direction',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"horizontal" | "vertical" | null',
+      defaultValue: "'horizontal'",
+    },
   ],
   Switch: [
     {
-      "name": "Switch.checked",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "recommended": "Required"
+      name: 'Switch.checked',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      recommended: 'Required',
     },
     {
-      "name": "Switch.onCheckedChange",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "((checked: boolean) => void)"
+      name: 'Switch.onCheckedChange',
+      description: 'Auto-generated from TypeScript props.',
+      type: '((checked: boolean) => void)',
     },
     {
-      "name": "Switch.size",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"sm\" | null",
-      "defaultValue": "'default'"
+      name: 'Switch.size',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"default" | "sm" | null',
+      defaultValue: "'default'",
     },
     {
-      "name": "Switch.tone",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"neutral\" | null",
-      "defaultValue": "'default'"
-    }
+      name: 'Switch.tone',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"default" | "neutral" | null',
+      defaultValue: "'default'",
+    },
   ],
   Tag: [
     {
-      "name": "Tag.icon",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'Tag.icon',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "Tag.closable",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'Tag.closable',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "Tag.onClose",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "(() => void)"
+      name: 'Tag.onClose',
+      description: 'Auto-generated from TypeScript props.',
+      type: '(() => void)',
     },
     {
-      "name": "Tag.closeLabel",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string",
-      "defaultValue": "'Remove'"
+      name: 'Tag.closeLabel',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
+      defaultValue: "'Remove'",
     },
     {
-      "name": "Tag.variant",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"outline\" | \"secondary\" | \"info\" | \"success\" | \"warning\" | \"error\" | null",
-      "defaultValue": "'default'"
-    }
+      name: 'Tag.variant',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"default" | "outline" | "secondary" | "info" | "success" | "warning" | "error" | null',
+      defaultValue: "'default'",
+    },
   ],
   Text: [
     {
-      "name": "Text.asChild",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'Text.asChild',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "Text.tone",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"caption\" | \"strong\" | \"default\" | \"secondary\" | null",
-      "defaultValue": "'default'"
+      name: 'Text.tone',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"caption" | "strong" | "default" | "secondary" | null',
+      defaultValue: "'default'",
     },
     {
-      "name": "Text.truncate",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean | null",
-      "defaultValue": "false"
-    }
+      name: 'Text.truncate',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean | null',
+      defaultValue: 'false',
+    },
   ],
   Textarea: [
     {
-      "name": "Textarea.variant",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"ghost\" | \"bare\" | null",
-      "defaultValue": "'default'"
+      name: 'Textarea.variant',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"default" | "ghost" | "bare" | null',
+      defaultValue: "'default'",
     },
     {
-      "name": "Textarea.size",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"sm\" | null",
-      "defaultValue": "'default'"
-    }
+      name: 'Textarea.size',
+      description: 'Auto-generated from TypeScript props.',
+      type: '"default" | "sm" | null',
+      defaultValue: "'default'",
+    },
   ],
   Title: [
     {
-      "name": "Title.asChild",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'Title.asChild',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "Title.level",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "1 | 4 | 2 | 3 | 5 | null",
-      "defaultValue": "4"
-    }
+      name: 'Title.level',
+      description: 'Auto-generated from TypeScript props.',
+      type: '1 | 4 | 2 | 3 | 5 | null',
+      defaultValue: '4',
+    },
   ],
   ToolDisclosureCard: [
     {
-      "name": "ToolDisclosureCard.statusTone",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "ToolDisclosureTone",
-      "defaultValue": "'neutral'"
+      name: 'ToolDisclosureCard.statusTone',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'ToolDisclosureTone',
+      defaultValue: "'neutral'",
     },
     {
-      "name": "ToolDisclosureCard.statusIcon",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'ToolDisclosureCard.statusIcon',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "ToolDisclosureCard.leadingIcon",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'ToolDisclosureCard.leadingIcon',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "ToolDisclosureCard.title",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'ToolDisclosureCard.title',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "ToolDisclosureCard.meta",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'ToolDisclosureCard.meta',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "ToolDisclosureCard.subtitle",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "React.ReactNode"
+      name: 'ToolDisclosureCard.subtitle',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'React.ReactNode',
     },
     {
-      "name": "ToolDisclosureCard.disabled",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean"
+      name: 'ToolDisclosureCard.disabled',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
     },
     {
-      "name": "ToolDisclosureCard.open",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean"
+      name: 'ToolDisclosureCard.open',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
     },
     {
-      "name": "ToolDisclosureCard.onOpenChange",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "((open: boolean) => void)"
+      name: 'ToolDisclosureCard.onOpenChange',
+      description: 'Auto-generated from TypeScript props.',
+      type: '((open: boolean) => void)',
     },
     {
-      "name": "ToolDisclosureCard.defaultOpen",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'ToolDisclosureCard.defaultOpen',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "ToolDisclosureCard.contentMaxHeight",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string | number",
-      "defaultValue": "DEFAULT_TOOL_DISCLOSURE_CONTENT_MAX_HEIGHT"
+      name: 'ToolDisclosureCard.contentMaxHeight',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string | number',
+      defaultValue: 'DEFAULT_TOOL_DISCLOSURE_CONTENT_MAX_HEIGHT',
     },
     {
-      "name": "ToolDisclosureCard.lazyContent",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "true"
+      name: 'ToolDisclosureCard.lazyContent',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'true',
     },
     {
-      "name": "ToolDisclosureCard.lazyRootMargin",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string"
+      name: 'ToolDisclosureCard.lazyRootMargin',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
     },
     {
-      "name": "ToolDisclosureCard.showCaret",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean"
-    }
+      name: 'ToolDisclosureCard.showCaret',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+    },
   ],
   TooltipContent: [
     {
-      "name": "TooltipContent.arrowClassName",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "string"
+      name: 'TooltipContent.arrowClassName',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'string',
     },
     {
-      "name": "TooltipContent.arrowWidth",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "number",
-      "defaultValue": "10"
+      name: 'TooltipContent.arrowWidth',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'number',
+      defaultValue: '10',
     },
     {
-      "name": "TooltipContent.arrowHeight",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "number",
-      "defaultValue": "6"
+      name: 'TooltipContent.arrowHeight',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'number',
+      defaultValue: '6',
     },
     {
-      "name": "TooltipContent.hideArrow",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "false"
+      name: 'TooltipContent.hideArrow',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'false',
     },
     {
-      "name": "TooltipContent.portalContainer",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "HTMLElement | null"
-    }
+      name: 'TooltipContent.portalContainer',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'HTMLElement | null',
+    },
   ],
   VelarSailMark: [
     {
-      "name": "VelarSailMark.animated",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "true"
+      name: 'VelarSailMark.animated',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'true',
     },
     {
-      "name": "VelarSailMark.decorative",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "true"
+      name: 'VelarSailMark.decorative',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'true',
     },
     {
-      "name": "VelarSailMark.motion",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "VelarSailMarkMotion",
-      "defaultValue": "'intro'"
+      name: 'VelarSailMark.motion',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'VelarSailMarkMotion',
+      defaultValue: "'intro'",
     },
     {
-      "name": "VelarSailMark.showWaves",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean"
+      name: 'VelarSailMark.showWaves',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
     },
     {
-      "name": "VelarSailMark.showWindLines",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean",
-      "defaultValue": "true"
+      name: 'VelarSailMark.showWindLines',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'boolean',
+      defaultValue: 'true',
     },
     {
-      "name": "VelarSailMark.size",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "VelarSailMarkSize",
-      "defaultValue": "'large'"
-    }
+      name: 'VelarSailMark.size',
+      description: 'Auto-generated from TypeScript props.',
+      type: 'VelarSailMarkSize',
+      defaultValue: "'large'",
+    },
   ],
 }

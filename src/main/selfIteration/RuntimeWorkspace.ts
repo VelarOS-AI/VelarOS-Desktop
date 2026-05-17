@@ -62,7 +62,7 @@ class RuntimeWorkspaceStore {
   constructor(private readonly options: RuntimeWorkspaceStoreOptions) {}
 
   /** 准备隔离 worktree。同一 session 复用同一 worktree 目录，每次 run 使用独立分支。 */
-  public async prepare(input: PrepareRuntimeWorkspaceInput): Promise<RuntimeTargetWorkspace> {
+  async prepare(input: PrepareRuntimeWorkspaceInput): Promise<RuntimeTargetWorkspace> {
     const sourceRoot = realpathSync(resolve(input.sourceRoot))
     await this.assertGitWorkspace(sourceRoot)
 
@@ -127,7 +127,7 @@ class RuntimeWorkspaceStore {
   }
 
   /** 创建直接指向源工作区的运行目标，主要用于不需要隔离的手动场景。 */
-  public createSourceWorkspace(sourceRoot: string): RuntimeTargetWorkspace {
+  createSourceWorkspace(sourceRoot: string): RuntimeTargetWorkspace {
     const normalizedRoot = resolve(sourceRoot)
 
     return {
@@ -152,7 +152,7 @@ class RuntimeWorkspaceStore {
    * 2. 把 run 分支合并到 worktree 的 session 主分支（merge commit 或 ff）。
    * 3. 把 session 主分支快进合并（ff-only）到源工作区。
    */
-  public async promote(input: PromoteRuntimeWorkspaceInput): Promise<RuntimeTargetPromotionResult> {
+  async promote(input: PromoteRuntimeWorkspaceInput): Promise<RuntimeTargetPromotionResult> {
     const sourceRoot = realpathSync(resolve(input.sourceRoot))
     const workspace = input.workspace
     if (workspace.mode !== 'worktree' || !workspace.branchName) {
@@ -279,7 +279,7 @@ class RuntimeWorkspaceStore {
    * - 相对 HEAD 的工作区/索引有 diff，或存在非忽略未跟踪文件（排除仅 node_modules）
    * - 或 run 分支相对 session 分支在合并基之上多出 commit
    */
-  public async hasPromotionPendingChanges(workspace: RuntimeTargetWorkspace): Promise<boolean> {
+  async hasPromotionPendingChanges(workspace: RuntimeTargetWorkspace): Promise<boolean> {
     if (workspace.mode !== 'worktree' || !workspace.branchName) {
       return false
     }
@@ -362,7 +362,7 @@ class RuntimeWorkspaceStore {
    * 确保 session 主线分支和 worktree 目录已创建，供首条消息时异步调用。
    * 不切 run 分支，仅初始化 session 主线。
    */
-  public async ensureSessionBranch(sourceRoot: string, sessionId: string): Promise<void> {
+  async ensureSessionBranch(sourceRoot: string, sessionId: string): Promise<void> {
     const normalizedRoot = realpathSync(resolve(sourceRoot))
     await this.assertGitWorkspace(normalizedRoot)
 
@@ -420,7 +420,7 @@ class RuntimeWorkspaceStore {
    * 查询 session worktree 的存在状态及是否已合并到项目主分支。
    * 删除 session 前由前端调用，用于决策弹窗策略。
    */
-  public async getSessionWorktreeStatus(
+  async getSessionWorktreeStatus(
     sourceRoot: string,
     sessionId: string
   ): Promise<{ exists: boolean; merged: boolean }> {
@@ -444,7 +444,7 @@ class RuntimeWorkspaceStore {
       ])
       merged = mergedBranches.split('\n').map((b) => b.trim()).includes(sessionBranchName)
     } catch (error) {
-      this.log.debug('failed to inspect session worktree merge status', {
+      this.log.debug('检查会话工作树合并状态失败', {
         sourceRoot: normalizedRoot,
         sessionBranchName,
         error: AppError.from(error).message,
@@ -459,7 +459,7 @@ class RuntimeWorkspaceStore {
    * 删除 session worktree 及对应本地分支。
    * force=true 时跳过未合并检查，直接强制删除。
    */
-  public async deleteSessionWorktree(sourceRoot: string, sessionId: string, force: boolean): Promise<void> {
+  async deleteSessionWorktree(sourceRoot: string, sessionId: string, force: boolean): Promise<void> {
     const normalizedRoot = realpathSync(resolve(sourceRoot))
     const sessionBranchName = this.buildSessionBranchName({ sourceRoot, sessionId, runId: null, objective: null })
     const targetRoot = this.getTargetRoot(normalizedRoot, sessionBranchName)

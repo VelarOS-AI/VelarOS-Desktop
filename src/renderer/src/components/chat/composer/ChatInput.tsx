@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { StyleUtils } from '@utils'
 
 import {
   type CascadingMenuSubmenuLayout,
@@ -16,13 +17,12 @@ import { useComposerAddMenuState } from '@hooks/chat/composer/useComposerAddMenu
 import { useComposerOrchestratorMode } from '@hooks/chat/composer/useComposerOrchestratorMode'
 import { useComposerPromptFeatures } from '@hooks/chat/composer/useComposerPromptFeatures'
 import { useComposerSkillSelection } from '@hooks/chat/composer/useComposerSkillSelection'
-import { useLatest } from '@hooks/generic'
+import { useLatest, useTimerScope } from '@hooks/generic'
 import { useAutoFocus } from '@hooks/ui/useAutoFocus'
 import { useAutoResize } from '@hooks/ui/useAutoResize'
 import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMessages'
 import { useObjectUrls } from '@hooks/ui/useObjectUrl'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import { focusComposerTextareaNextFrame } from './chatInputComposerFocus.utils'
 import { ChatInputQueuePanel } from './ChatInputQueuePanel'
@@ -32,16 +32,16 @@ import type {
   ChatInputSendDraft,
   ChatInputSkillOption,
 } from './chatInputTypes'
-import {
-  formatChatInputFileSize,
-  hasDraggedFiles,
-} from './chatInputUtils'
+import { formatChatInputFileSize, hasDraggedFiles } from './chatInputUtils'
 import { ComposerActiveChipsBar } from './ComposerActiveChipsBar'
 import { ComposerDropOverlay } from './ComposerDropOverlay'
 import { ComposerFilePreview } from './ComposerFilePreview'
 import { ComposerToolbarLeading } from './ComposerToolbarLeading'
 import { ComposerToolbarRight } from './ComposerToolbarRight'
-import { type ChatInputVoiceInsertBridge,useChatInputDraftActions } from './useChatInputDraftActions'
+import {
+  type ChatInputVoiceInsertBridge,
+  useChatInputDraftActions,
+} from './useChatInputDraftActions'
 import { useChatInputFileAttachments } from './useChatInputFileAttachments'
 import { useChatInputInsertDraftBridge } from './useChatInputInsertDraftBridge'
 
@@ -129,8 +129,12 @@ export function ChatInput({
   density = 'default',
   addMenuSubmenuLayout,
 }: ChatInputProps): React.ReactElement {
-  const { t, locale, messageLatest: globalMessageLatest, tLatest } =
-    useStableGlobalMessageTranslate()
+  const {
+    t,
+    locale,
+    messageLatest: globalMessageLatest,
+    tLatest,
+  } = useStableGlobalMessageTranslate()
   const { openMicrophoneSettings } = useChatMicrophoneSettingsAction()
   const {
     value,
@@ -163,18 +167,14 @@ export function ChatInput({
     onPromptFeaturesChange,
     onSelectedSkillIdsChange,
   } = control.features ?? {}
-  const {
-    leftActions,
-    rightActions,
-    bottomSlot,
-    hideSubmit = false,
-  } = control.chrome ?? {}
+  const { leftActions, rightActions, bottomSlot, hideSubmit = false } = control.chrome ?? {}
   const { isStreaming = false, onStop } = control.streaming ?? {}
   const isComposing = useRef(false)
   const dragDepthRef = useRef(0)
   const valueRef = useRef(value)
   const filesRef = useRef(files)
   const onValueChangeLatest = useLatest(onValueChange)
+  const timers = useTimerScope('ChatInput')
   const isCompact = density === 'compact'
   const textareaRef = useAutoResize(value, { maxHeight: isCompact ? 104 : undefined })
   useAutoFocus(textareaRef)
@@ -259,6 +259,7 @@ export function ChatInput({
     voiceInsertBridgeRef,
     setComposerMenuOpenState,
     t,
+    timers,
   })
 
   const {
@@ -288,12 +289,12 @@ export function ChatInput({
     isVoiceListening: () => isVoiceListening,
   }
 
-  useChatInputInsertDraftBridge(textareaRef, valueRef, onValueChangeLatest)
+  useChatInputInsertDraftBridge(textareaRef, valueRef, onValueChangeLatest, timers)
 
   function handleTogglePluginFeature(feature: ChatPromptFeatureId): void {
     updatePromptFeature(feature, !selectedPromptFeatures.has(feature))
     setComposerMenuOpenState(false)
-    focusComposerTextareaNextFrame(textareaRef)
+    focusComposerTextareaNextFrame(textareaRef, timers)
   }
 
   const canShowComposerMenu =

@@ -2,7 +2,7 @@ import type { AppLocale, ChatMessage, ToolCallBlock } from '@shared/types'
 import { type ChatTraceEvent } from '@hooks/chat'
 import { getToolActivityGroupSummary } from '@utils/tool/toolActivitySummary.utils'
 import { getToolActivitySummary, getToolDisplayName } from '@utils/tool/toolCallSummary.utils'
-import { translateMessage } from '@/i18n/core/i18n.shared'
+import { translateMessage } from '@/i18n'
 
 const log = typeof Log === 'undefined' ? null : Log.tag('chat-trace-utils')
 

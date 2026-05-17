@@ -2,6 +2,7 @@ const BrowserPlaceholderUrls = new Set(['about:blank', 'about:srcdoc'])
 const BrowserInvalidUrlLiterals = new Set(['null', 'undefined'])
 const BrowserExplicitSchemePattern = /^[a-z][a-z0-9+.-]*:\/\//i
 const BrowserLocalAddressPattern = /^(?:localhost|127(?:\.\d{1,3}){3}|\[?::1\]?)(?::|\/|$)/i
+const log = typeof Log === 'undefined' ? null : Log.tag('browser-address-utils')
 const BrowserMultiPartPublicSuffixes = new Set([
   'co.uk',
   'com.au',
@@ -13,7 +14,7 @@ const BrowserMultiPartPublicSuffixes = new Set([
   'org.cn',
 ])
 
-/** Normalizes missing or unsupported browser URLs; renderer uses undefined (not null) for absence. */
+/** 规范化缺失或不支持的浏览器地址；渲染层用 undefined 表示缺失。 */
 export function normalizeBrowserDisplayUrl(url?: string | null): string | undefined {
   const value = url?.trim()
   if (!value || BrowserInvalidUrlLiterals.has(value.toLowerCase())) {
@@ -48,7 +49,8 @@ export function resolveBrowserNavigationInput(input?: string | null): string | u
       parsedUrl.protocol === 'file:'
 
     return supportedProtocol ? parsedUrl.toString() : undefined
-  } catch {
+  } catch (error) {
+    log?.debug('解析浏览器导航输入失败', { input, candidate, error })
     return undefined
   }
 }
@@ -74,7 +76,8 @@ export function getBrowserSiteKey(url?: string | null): string | undefined {
           .toString()
           .replace(/[?#].*$/, '')
           .toLowerCase()
-  } catch {
+  } catch (error) {
+    log?.debug('构建浏览器站点键失败', { url, candidate, error })
     return displayUrl.toLowerCase()
   }
 }
@@ -144,7 +147,8 @@ export function formatBrowserAddressLabel(url: LooseOptional<string>, fallback: 
     }
 
     return parsedUrl.href || fallback
-  } catch {
+  } catch (error) {
+    log?.debug('格式化浏览器显示地址失败', { url, displayUrl, error })
     return displayUrl
   }
 }
@@ -157,7 +161,8 @@ function formatFileAddressPath(url: URL): string | undefined {
     }
 
     return /^\/[a-z]:\//i.test(pathname) ? pathname.slice(1) : pathname
-  } catch {
+  } catch (error) {
+    log?.debug('解码文件浏览器地址路径失败', { path: url.pathname, error })
     return url.pathname || undefined
   }
 }

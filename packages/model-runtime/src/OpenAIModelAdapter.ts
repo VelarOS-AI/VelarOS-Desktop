@@ -39,7 +39,7 @@ class OpenAIModelAdapter extends ModelAdapter {
   }
 
   /** 创建 AI SDK LanguageModel 工厂。 */
-  public createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
+  createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
     const apiKey = this.requireApiKey(config)
     const baseURL = this.resolveBaseURL(config)
 
@@ -67,7 +67,7 @@ class OpenAIModelAdapter extends ModelAdapter {
   }
 
   /** OpenAI/OpenRouter embedding 请求。 */
-  public createEmbeddingRequest(
+  createEmbeddingRequest(
     config: ModelAdapterConfig,
     model: string,
     texts: string[]
@@ -155,7 +155,7 @@ class OpenAIModelAdapter extends ModelAdapter {
         body: JSON.stringify(nextBody),
       }
     } catch (error) {
-      this.log.debug('failed to inject OpenRouter routing request body; keeping original init', {
+      this.log.debug('注入 OpenRouter 路由请求体失败，保留原始初始化参数', {
         error,
       })
       return init

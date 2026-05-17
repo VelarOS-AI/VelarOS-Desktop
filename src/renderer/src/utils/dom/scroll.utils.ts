@@ -1,27 +1,28 @@
+import { TimerScope } from '@velaros/core/utils/TimerScope'
+
 const DEFAULT_SCROLL_INTO_VIEW_OPTIONS: ScrollIntoViewOptions = {
   block: 'start',
   behavior: 'smooth',
 }
+const scrollTimers = new TimerScope({ name: 'scroll.utils' })
 
-type ScrollIntoViewTarget =
-  | LooseOptional<Element>
-  | (() => LooseOptional<Element>)
+type ScrollIntoViewTarget = LooseOptional<Element> | (() => LooseOptional<Element>)
 
 function resolveScrollTarget(target: ScrollIntoViewTarget): LooseOptional<Element> {
   return typeof target === 'function' ? target() : target
 }
 
-/** Schedule `scrollIntoView` on the next animation frame. */
+/** 在下一帧调度滚动到可见区域。 */
 export function requestScrollIntoView(
   target: ScrollIntoViewTarget,
-  options?: ScrollIntoViewOptions,
+  options?: ScrollIntoViewOptions
 ): void {
   const merged: ScrollIntoViewOptions = {
     ...DEFAULT_SCROLL_INTO_VIEW_OPTIONS,
     ...options,
   }
 
-  window.requestAnimationFrame(() => {
+  scrollTimers.nextFrame(() => {
     resolveScrollTarget(target)?.scrollIntoView(merged)
   })
 }

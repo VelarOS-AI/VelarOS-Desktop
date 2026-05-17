@@ -35,7 +35,7 @@ class DevEnvironmentAnalyzer {
    *
    * 如果传入 projectPath，会先多取几倍候选日志，再按 cwd/projectPath 是否落在项目内过滤。
    */
-  public async readRecentLogs(
+  async readRecentLogs(
     sessionId: string,
     options: SystemRecentLogQueryOptions = {}
   ): Promise<SystemRecentLogEntry[]> {
@@ -66,7 +66,7 @@ class DevEnvironmentAnalyzer {
    *
    * 并行采样资源指标和项目分析快照，然后推断活跃项目、项目上下文、相关进程、日志和风险。
    */
-  public async summarizeCurrentDevEnvironment(
+  async summarizeCurrentDevEnvironment(
     sessionId: string,
     options: SystemDevEnvironmentSummaryOptions = {}
   ): Promise<SystemDevEnvironmentSummary> {
@@ -154,7 +154,7 @@ class DevEnvironmentAnalyzer {
    *
    * 支持从端口、pid 或路径切入；会尽量反推出相关项目，再收集任务、端口、日志和风险。
    */
-  public async diagnoseDevRuntime(
+  async diagnoseDevRuntime(
     sessionId: string,
     options: SystemDevRuntimeDiagnosisOptions = {}
   ): Promise<SystemDevRuntimeDiagnosis> {

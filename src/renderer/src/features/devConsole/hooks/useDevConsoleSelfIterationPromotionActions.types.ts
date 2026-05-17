@@ -15,7 +15,7 @@ import type { LatestAssistantPromotionIntent } from '@/features/devConsole/model
 import type { SelfIterationHostRestartRequest } from '@/features/devConsole/selfIteration/selfIterationHostRestart'
 import type { SelfIterationSupervisorLoopPlan } from '@/features/devConsole/selfIteration/selfIterationSupervisorLoop'
 import type { SelfIterationVerificationEvidence } from '@/features/devConsole/selfIteration/selfIterationVerification'
-import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+import type { I18nContextValue } from '@/i18n'
 
 export type WaitForSelfIterationTargetReady = (opts: {
   includeConsole: boolean

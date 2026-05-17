@@ -120,7 +120,7 @@ async function loadFullSourceContent(
     try {
       fullText = await fetchUrlPlainText(cached.url, signal)
     } catch (fetchError) {
-      log.debug('failed to fetch web source text after Tavily extract failed', {
+      log.debug('Tavily 提取失败后拉取网页来源文本失败', {
         url: cached.url,
         extractError: error,
         fetchError,

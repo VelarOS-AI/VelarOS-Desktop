@@ -1,4 +1,4 @@
-import { type ReactElement,useEffect, useRef } from 'react'
+import { type ReactElement, useEffect, useRef } from 'react'
 import { SparkleIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
 import { Text, Title } from '@velaros/ui-foundation'
@@ -8,7 +8,7 @@ import { useChat } from '@hooks/chat'
 import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
 import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

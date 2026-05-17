@@ -1,10 +1,17 @@
 import { memo, type ReactElement } from 'react'
+import { StyleUtils } from '@utils'
 
-import { NumberInput, SegmentedControl, Select, type SelectOption,Text, Textarea } from '@velaros/ui-foundation'
+import {
+  NumberInput,
+  SegmentedControl,
+  Select,
+  type SelectOption,
+  Text,
+  Textarea,
+} from '@velaros/ui-foundation'
 import { SettingsCard } from '@velaros/ui-velar'
 
 import type { TeamModelProviderTarget, TeamStrategy } from '@shared/types'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/components/business/model/TeamModelMatrixCard.module.css'
 
@@ -106,7 +113,9 @@ function TeamModelMatrixCardImpl({
         {rows.map((row) => (
           <div key={`${strategy}:${row.id}`} className={styles.row}>
             <div className={styles.workerCopy}>
-              <Text className={styles.workerLabel} truncate>{row.workerLabel}</Text>
+              <Text className={styles.workerLabel} truncate>
+                {row.workerLabel}
+              </Text>
               <Text className={styles.workerDescription}>{row.workerDescription}</Text>
             </div>
 

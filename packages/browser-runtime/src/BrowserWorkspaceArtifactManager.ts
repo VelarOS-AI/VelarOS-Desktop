@@ -94,7 +94,7 @@ class BrowserWorkspaceArtifactManager {
   constructor(private readonly access: BrowserWorkspaceArtifactAccess) {}
 
   /** 创建或刷新 manifest。 */
-  public async ensureManifest(context: BrowserSiteContext): Promise<BrowserWorkspaceManifest> {
+  async ensureManifest(context: BrowserSiteContext): Promise<BrowserWorkspaceManifest> {
     const existingManifest = await this.tryLoadManifest()
     const savedAt = Date.now()
     const manifest: BrowserWorkspaceManifest = {
@@ -120,12 +120,12 @@ class BrowserWorkspaceArtifactManager {
   }
 
   /** 读取 manifest；缺失或损坏时自动重建。 */
-  public async getManifest(context: BrowserSiteContext): Promise<BrowserWorkspaceManifest> {
+  async getManifest(context: BrowserSiteContext): Promise<BrowserWorkspaceManifest> {
     return (await this.tryLoadManifest()) ?? this.ensureManifest(context)
   }
 
   /** 列出浏览器工作区 artifact。 */
-  public async listArtifacts(args: {
+  async listArtifacts(args: {
     context: BrowserSiteContext
     kind?: BrowserWorkspaceArtifactKind
     limit: number
@@ -144,7 +144,7 @@ class BrowserWorkspaceArtifactManager {
             limit: args.limit,
           })
         } catch (error) {
-          log.debug('failed to list browser workspace artifact directory', { path, error })
+          log.debug('列出浏览器工作区产物目录失败', { path, error })
           return []
         }
       })
@@ -154,7 +154,7 @@ class BrowserWorkspaceArtifactManager {
   }
 
   /** 写入任意类型 artifact。 */
-  public async writeArtifact(input: WriteBrowserArtifactInput): Promise<BrowserWorkspaceArtifactRecord> {
+  async writeArtifact(input: WriteBrowserArtifactInput): Promise<BrowserWorkspaceArtifactRecord> {
     const manifest = await this.ensureManifest(input.context)
     const relativePath = buildBrowserArtifactRelativePath(input.kind, input.format, input.name)
     const result = await this.access.writeFile(relativePath, input.content, {
@@ -172,7 +172,7 @@ class BrowserWorkspaceArtifactManager {
   }
 
   /** 保存页面检查结果快照。 */
-  public async savePageSnapshot(input: SaveBrowserPageSnapshotInput): Promise<{
+  async savePageSnapshot(input: SaveBrowserPageSnapshotInput): Promise<{
     artifact: BrowserWorkspaceArtifactRecord
     page: {
       url: string
@@ -207,7 +207,7 @@ class BrowserWorkspaceArtifactManager {
   }
 
   /** 根据页面检查结果保存 recipe skeleton。 */
-  public async saveRecipeSkeleton(input: SaveBrowserRecipeSkeletonInput): Promise<{
+  async saveRecipeSkeleton(input: SaveBrowserRecipeSkeletonInput): Promise<{
     artifact: BrowserWorkspaceArtifactRecord
     recipe: {
       url: string
@@ -264,7 +264,7 @@ class BrowserWorkspaceArtifactManager {
         return parsed as BrowserWorkspaceManifest
       }
     } catch (error) {
-      log.debug('failed to load browser workspace manifest', { error })
+      log.debug('读取浏览器工作区清单失败', { error })
       // Ignore invalid or missing manifest and let ensureManifest regenerate it.
     }
 
@@ -282,7 +282,7 @@ function buildBrowserPageSnapshotName(url: string, fallbackTitle?: string): stri
     const candidate = normalizedPath || fallbackTitle || 'home'
     return slugifyArtifactName(candidate, 'page')
   } catch (error) {
-    log.debug('failed to derive browser page snapshot name from URL', { url, error })
+    log.debug('从 URL 推导浏览器页面快照名称失败', { url, error })
     return slugifyArtifactName(fallbackTitle || url, 'page')
   }
 }
@@ -310,7 +310,7 @@ function getBrowserSiteOrigin(url: string): string | null {
     const parsedUrl = new URL(url)
     return parsedUrl.origin !== 'null' ? parsedUrl.origin : null
   } catch (error) {
-    log.debug('failed to derive browser site origin from URL', { url, error })
+    log.debug('从 URL 推导浏览器站点来源失败', { url, error })
     return null
   }
 }

@@ -3,7 +3,7 @@ import type { BrowserPageScrollOptions } from './types'
 /** 构造页面滚动脚本。 */
 class BrowserPageScrollScriptBuilder {
   /** 支持方向滚动和显式 x/y 滚动，并返回滚动状态。 */
-  public buildScrollScript(options: BrowserPageScrollOptions): string {
+  buildScrollScript(options: BrowserPageScrollOptions): string {
     const payload = JSON.stringify({
       direction: options.direction ?? 'down',
       amount: this.clampInteger(options.amount, 1, 5000, 600),

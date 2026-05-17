@@ -1,7 +1,9 @@
 import { useCallback, useRef, useState } from 'react'
 
+import type { TimerLease } from '@velaros/core/utils/TimerScope'
+
 import type { BrowserPageWindowState } from '@shared/types'
-import { useUnmount } from '@hooks/ahooks'
+import { useTimerScope, useUnmount } from '@hooks/generic'
 
 export type BrowserPageDisplayState = Pick<
   BrowserPageWindowState,
@@ -37,9 +39,10 @@ export interface BrowserPageStageLoadingMask {
 
 export function useBrowserPageStageLoadingDelays(): BrowserPageStageLoadingMask {
   const pagePresentingStartedAtRef = useRef(0)
-  const pagePresentingClearTimerRef = useRef<number | null>(null)
+  const timers = useTimerScope('useBrowserPageStageLoadingDelays')
+  const pagePresentingClearTimerRef = useRef<TimerLease | null>(null)
   const webviewLoadingStartedAtRef = useRef(0)
-  const webviewLoadingClearTimerRef = useRef<number | null>(null)
+  const webviewLoadingClearTimerRef = useRef<TimerLease | null>(null)
 
   const [isPagePresenting, setIsPagePresenting] = useState(false)
   const [isWebviewLoading, setIsWebviewLoading] = useState(false)
@@ -49,7 +52,7 @@ export function useBrowserPageStageLoadingDelays(): BrowserPageStageLoadingMask 
       return
     }
 
-    window.clearTimeout(pagePresentingClearTimerRef.current)
+    pagePresentingClearTimerRef.current.cancel()
     pagePresentingClearTimerRef.current = null
   }, [])
 
@@ -58,7 +61,7 @@ export function useBrowserPageStageLoadingDelays(): BrowserPageStageLoadingMask 
       return
     }
 
-    window.clearTimeout(webviewLoadingClearTimerRef.current)
+    webviewLoadingClearTimerRef.current.cancel()
     webviewLoadingClearTimerRef.current = null
   }, [])
 
@@ -83,12 +86,16 @@ export function useBrowserPageStageLoadingDelays(): BrowserPageStageLoadingMask 
       return
     }
 
-    pagePresentingClearTimerRef.current = window.setTimeout(() => {
-      pagePresentingClearTimerRef.current = null
-      pagePresentingStartedAtRef.current = 0
-      setIsPagePresenting(false)
-    }, delay)
-  }, [clearPagePresentingTimer])
+    pagePresentingClearTimerRef.current = timers.after(
+      delay,
+      () => {
+        pagePresentingClearTimerRef.current = null
+        pagePresentingStartedAtRef.current = 0
+        setIsPagePresenting(false)
+      },
+      { label: 'browser.pagePresenting.clear' }
+    )
+  }, [clearPagePresentingTimer, timers])
 
   const beginWebviewLoading = useCallback((): void => {
     clearWebviewLoadingTimer()
@@ -106,12 +113,16 @@ export function useBrowserPageStageLoadingDelays(): BrowserPageStageLoadingMask 
       return
     }
 
-    webviewLoadingClearTimerRef.current = window.setTimeout(() => {
-      webviewLoadingClearTimerRef.current = null
-      webviewLoadingStartedAtRef.current = 0
-      setIsWebviewLoading(false)
-    }, delay)
-  }, [clearWebviewLoadingTimer])
+    webviewLoadingClearTimerRef.current = timers.after(
+      delay,
+      () => {
+        webviewLoadingClearTimerRef.current = null
+        webviewLoadingStartedAtRef.current = 0
+        setIsWebviewLoading(false)
+      },
+      { label: 'browser.webviewLoading.clear' }
+    )
+  }, [clearWebviewLoadingTimer, timers])
 
   const resetPageLoadingState = useCallback((): void => {
     clearPagePresentingTimer()

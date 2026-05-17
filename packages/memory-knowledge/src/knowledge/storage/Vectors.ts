@@ -49,12 +49,12 @@ class KnowledgeVectors {
   ) {}
 
   /** 预热连接并确保索引存在。 */
-  public async warmup(): Promise<void> {
+  async warmup(): Promise<void> {
     await this.ensureInitialized()
   }
 
   /** 关闭连接并清空缓存状态。 */
-  public close(): void {
+  close(): void {
     this.table?.close()
     this.table = null
     this.connection?.close()
@@ -66,7 +66,7 @@ class KnowledgeVectors {
   }
 
   /** 替换某个知识文档的全部 chunk 向量。 */
-  public async replaceKnowledgeChunks(
+  async replaceKnowledgeChunks(
     knowledge: KnowledgeRecord,
     chunks: KnowledgeChunkRecord[]
   ): Promise<void> {
@@ -96,7 +96,7 @@ class KnowledgeVectors {
   }
 
   /** 删除某个知识文档在向量表里的全部 chunk。 */
-  public async deleteKnowledge(documentId: string): Promise<void> {
+  async deleteKnowledge(documentId: string): Promise<void> {
     await this.ensureInitialized()
 
     const table = await this.getTable()
@@ -106,7 +106,7 @@ class KnowledgeVectors {
   }
 
   /** 使用 cosine 距离搜索相似知识 chunk。 */
-  public async searchSimilarChunks(
+  async searchSimilarChunks(
     queryVector: number[],
     options: {
       workspaceRoot: string
@@ -138,7 +138,7 @@ class KnowledgeVectors {
   }
 
   /** 获取向量库诊断信息。 */
-  public async getStats(): Promise<KnowledgeVectorStoreStats> {
+  async getStats(): Promise<KnowledgeVectorStoreStats> {
     await this.ensureInitialized()
 
     const table = await this.getTable()

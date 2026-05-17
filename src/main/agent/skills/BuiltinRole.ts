@@ -73,7 +73,7 @@ class BuiltinRoleProvider implements AgentSkillProvider {
   readonly kind: AgentSkillProvider['kind'] = 'builtin'
   readonly label = 'Built-in role skills'
 
-  public listSkills(): AgentSkillDefinition[] {
+  listSkills(): AgentSkillDefinition[] {
     return Object.entries(BuiltinRoleSkillMarkdown).map(([roleId, markdown]) =>
       createSkillDefinition({
         id: `builtin-role:${roleId}`,

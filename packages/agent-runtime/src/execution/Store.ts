@@ -89,18 +89,18 @@ class ExecutionStore {
   }
 
   /** 保存完整执行记录。 */
-  public save(execution: ExecutionRecord): void {
+  save(execution: ExecutionRecord): void {
     this.executions.set(execution.id, execution)
     this.schedulePersist()
   }
 
   /** 可空读取执行记录。 */
-  public get(executionId: string): ExecutionRecord | null {
+  get(executionId: string): ExecutionRecord | null {
     return this.executions.get(executionId) ?? null
   }
 
   /** 必须存在的读取，不存在时抛错。 */
-  public require(executionId: string): ExecutionRecord {
+  require(executionId: string): ExecutionRecord {
     const execution = this.executions.get(executionId)
     if (!execution) {
       throw new Error(`Execution not found: ${executionId}`)
@@ -110,32 +110,32 @@ class ExecutionStore {
   }
 
   /** 注册 state listener。 */
-  public setStateListener(executionId: string, listener: ExecutionStateListener): void {
+  setStateListener(executionId: string, listener: ExecutionStateListener): void {
     this.executionStateListeners.set(executionId, listener)
   }
 
   /** 清理 state listener。 */
-  public clearStateListener(executionId: string): void {
+  clearStateListener(executionId: string): void {
     this.executionStateListeners.delete(executionId)
   }
 
   /** 注册 debug listener。 */
-  public setDebugListener(executionId: string, listener: ExecutionDebugListener): void {
+  setDebugListener(executionId: string, listener: ExecutionDebugListener): void {
     this.executionDebugListeners.set(executionId, listener)
   }
 
   /** 清理 debug listener。 */
-  public clearDebugListener(executionId: string): void {
+  clearDebugListener(executionId: string): void {
     this.executionDebugListeners.delete(executionId)
   }
 
   /** 发送 state payload。 */
-  public emitState(executionId: string, payload: StreamStatePayload): void {
+  emitState(executionId: string, payload: StreamStatePayload): void {
     this.executionStateListeners.get(executionId)?.(payload)
   }
 
   /** 构建并发送最新 debug graph。 */
-  public emitDebug(executionId: string): void {
+  emitDebug(executionId: string): void {
     const execution = this.executions.get(executionId)
     if (!execution) {
       return
@@ -145,7 +145,7 @@ class ExecutionStore {
   }
 
   /** 追加执行事件，并返回补齐 id/timestamp 后的事件记录。 */
-  public appendEvent(executionId: string, input: AppendExecutionEventInput): ExecutionEventRecord {
+  appendEvent(executionId: string, input: AppendExecutionEventInput): ExecutionEventRecord {
     executionEventCounter += 1
     const event: ExecutionEventRecord = {
       id: `execution-event-${this.now()}-${executionEventCounter}`,
@@ -169,7 +169,7 @@ class ExecutionStore {
   }
 
   /** 原子更新 execution record 并持久化。 */
-  public updateExecution(
+  updateExecution(
     executionId: string,
     updater: (execution: ExecutionRecord) => ExecutionRecord
   ): ExecutionRecord {
@@ -180,7 +180,7 @@ class ExecutionStore {
   }
 
   /** 更新指定 task；taskId 为空时保持原记录不变。 */
-  public updateTask(
+  updateTask(
     executionId: string,
     taskId: string | null,
     updater: (task: ExecutionTaskRecord) => ExecutionTaskRecord
@@ -197,7 +197,7 @@ class ExecutionStore {
   }
 
   /** 按 source session 和状态集合找最近更新的 execution。 */
-  public findLatestBySourceSession(
+  findLatestBySourceSession(
     sourceSessionId: string,
     statuses: Array<ExecutionRecord['status']>
   ): ExecutionRecord | null {
@@ -233,7 +233,7 @@ class ExecutionStore {
           this.executions.set(execution.id, execution)
         })
     } catch (error) {
-      log.warn('failed to load persisted executions; clearing in-memory records', { error })
+      log.warn('读取已持久化执行记录失败，清空内存记录', { error })
       this.executions.clear()
     }
   }
@@ -322,7 +322,7 @@ class ExecutionStore {
    * 这里改为合并写入并通过 tmp + atomic rename 保护磁盘内容完整性。
    * disposeAsync 会 await 在途的 persistPromise，保证退出前数据落盘。
    */
-  public schedulePersist(): void {
+  schedulePersist(): void {
     if (!this.persistencePath || this.disposed) {
       return
     }
@@ -345,7 +345,7 @@ class ExecutionStore {
    *
    * 退出前必须 await：否则 250ms 定时器还没触发，磁盘上可能丢最后几条事件。
    */
-  public async disposeAsync(): Promise<void> {
+  async disposeAsync(): Promise<void> {
     this.disposed = true
     if (this.pendingPersistTimer) {
       this.pendingPersistTimer.cancel()

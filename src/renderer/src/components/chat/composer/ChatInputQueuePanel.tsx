@@ -9,12 +9,12 @@ import {
   TrashIcon,
   XIcon,
 } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 import type { ReactElement } from 'react'
 
 import { IconButton, Paragraph, Text, Textarea } from '@velaros/ui-foundation'
 
-import { StyleUtils } from '@utils/style/style.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import type { ChatInputQueuedDraft } from './chatInputTypes'
 

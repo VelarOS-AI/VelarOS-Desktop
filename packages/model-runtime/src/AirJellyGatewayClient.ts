@@ -71,12 +71,12 @@ class AirJellyGatewayClient {
     this.configureHost(hostBridge)
   }
 
-  public configureHost(hostBridge: Partial<AirJellyGatewayHostBridge>): void {
+  configureHost(hostBridge: Partial<AirJellyGatewayHostBridge>): void {
     this.hostBridge = { ...this.hostBridge, ...hostBridge }
   }
 
   /** 解析 Gateway URL，空配置使用默认线上 Gateway。 */
-  public resolveGatewayUrl(baseURL?: string): string {
+  resolveGatewayUrl(baseURL?: string): string {
     const configured = baseURL || DefaultGatewayURL
     return this.trimTrailingSlash(configured.trim())
   }
@@ -86,7 +86,7 @@ class AirJellyGatewayClient {
    *
    * 请求前确保 access token 可用；遇到 401 时尝试刷新 token 并重放一次请求。
    */
-  public async fetch(gatewayUrl: string, input: FetchInput, init?: FetchInit): Promise<Response> {
+  async fetch(gatewayUrl: string, input: FetchInput, init?: FetchInit): Promise<Response> {
     const config = this.getRuntimeConfig(gatewayUrl)
     const token = await this.ensureAccessToken(config)
     const response = await globalThis.fetch(
@@ -144,7 +144,7 @@ class AirJellyGatewayClient {
   }
 
   /** 读取并缓存 Gateway 当前 agent 模型配置。 */
-  public async getAgentModelConfig(gatewayUrl: string): Promise<AirJellyAgentModelConfig> {
+  async getAgentModelConfig(gatewayUrl: string): Promise<AirJellyAgentModelConfig> {
     const normalizedGatewayUrl = this.resolveGatewayUrl(gatewayUrl)
     if (!this.agentModelPromise || this.agentModelGatewayUrl !== normalizedGatewayUrl) {
       this.agentModelGatewayUrl = normalizedGatewayUrl
@@ -159,7 +159,7 @@ class AirJellyGatewayClient {
   }
 
   /** 读取并缓存 Gateway embedding 模型信息。 */
-  public async getEmbeddingInfo(gatewayUrl: string): Promise<AirJellyEmbeddingInfo> {
+  async getEmbeddingInfo(gatewayUrl: string): Promise<AirJellyEmbeddingInfo> {
     const normalizedGatewayUrl = this.resolveGatewayUrl(gatewayUrl)
     if (!this.embeddingInfoPromise || this.embeddingInfoGatewayUrl !== normalizedGatewayUrl) {
       this.embeddingInfoGatewayUrl = normalizedGatewayUrl
@@ -454,7 +454,7 @@ class AirJellyGatewayClient {
         return
       }
     } catch (error) {
-      this.log.debug('host openExternal failed; using platform fallback', { url, error })
+      this.log.debug('主机打开外部链接失败，使用平台兜底', { url, error })
       // Fall back to a platform command below.
     }
 
@@ -470,7 +470,7 @@ class AirJellyGatewayClient {
         return userDataPath
       }
     } catch (error) {
-      this.log.debug('host userData path unavailable; using default path', { error })
+      this.log.debug('主机用户数据路径不可用，使用默认路径', { error })
       // Fall back to the package default below.
     }
 
@@ -484,7 +484,7 @@ class AirJellyGatewayClient {
     try {
       return this.hostBridge.getAppVersion?.() || '0.1.0'
     } catch (error) {
-      this.log.debug('host app version unavailable; using default version', { error })
+      this.log.debug('主机应用版本不可用，使用默认版本', { error })
       return '0.1.0'
     }
   }

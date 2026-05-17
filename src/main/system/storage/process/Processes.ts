@@ -36,7 +36,7 @@ class ProcessStore {
   private readonly log = Log.tag('ProcessStore')
 
   /** 查询进程列表。 */
-  public async listProcesses(options: SystemProcessQueryOptions = {}): Promise<SystemProcessInfo[]> {
+  async listProcesses(options: SystemProcessQueryOptions = {}): Promise<SystemProcessInfo[]> {
     const commandSpec = platformCompatibility.getProcessListCommandSpec()
     if (!commandSpec) {
       throw new AppError('PLATFORM', '当前暂不支持在 Windows 上列出系统进程。')
@@ -138,7 +138,7 @@ class ProcessStore {
 
       return null
     } catch (error) {
-      this.log.debug('failed to read process working directory', { pid, error })
+      this.log.debug('读取进程工作目录失败', { pid, error })
       return null
     }
   }
@@ -194,7 +194,7 @@ class ProcessStore {
     try {
       return userInfo().username
     } catch (error) {
-      this.log.debug('failed to resolve current system user', { error })
+      this.log.debug('解析当前系统用户失败', { error })
       return process.env.USER ?? process.env.LOGNAME ?? null
     }
   }

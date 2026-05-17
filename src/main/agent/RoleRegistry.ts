@@ -196,7 +196,7 @@ class AgentRoleRegistry {
   }
 
   /** 返回角色 map 副本，避免调用方修改内置定义。 */
-  public buildRoleMap(): Map<AgentRoleId, AgentRoleDefinition> {
+  buildRoleMap(): Map<AgentRoleId, AgentRoleDefinition> {
     return new Map(this.builtInRoles)
   }
 

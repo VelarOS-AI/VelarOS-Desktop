@@ -1,10 +1,9 @@
 import { memo, type ReactElement, type ReactNode } from 'react'
+import { StyleUtils } from '@utils'
 
 import type { BadgeProps, ButtonProps } from '@velaros/ui-foundation'
 import { Badge, Button, ScrollArea } from '@velaros/ui-foundation'
 import { BusinessSurface, SettingsCard } from '@velaros/ui-velar'
-
-import { StyleUtils } from '@utils/style/style.utils'
 
 import type { MemoryRecordListPillTone } from './MemoryRecordList'
 
@@ -59,7 +58,9 @@ export interface MemoryRecordDetailProps {
   embeddedInDialog?: boolean
 }
 
-function sectionSurfaceVariant(tone: MemoryRecordDetailSection['tone']): 'default' | 'code' | 'danger' {
+function sectionSurfaceVariant(
+  tone: MemoryRecordDetailSection['tone']
+): 'default' | 'code' | 'danger' {
   switch (tone) {
     case 'code':
       return 'code'
@@ -88,7 +89,7 @@ function MemoryRecordDetailImpl({
           className={StyleUtils.cx(
             styles.rootPlain,
             embeddedInDialog && styles.rootPlainEmbedded,
-            className,
+            className
           )}
         >
           {empty}
@@ -117,7 +118,7 @@ function MemoryRecordDetailImpl({
         className={StyleUtils.cx(
           styles.frameHeader,
           surface === 'plain' && styles.frameHeaderPlain,
-          hideTitle && surface === 'plain' && styles.frameHeaderPlainTitleless,
+          hideTitle && surface === 'plain' && styles.frameHeaderPlainTitleless
         )}
       >
         <div className={styles.header}>
@@ -161,7 +162,7 @@ function MemoryRecordDetailImpl({
         className={StyleUtils.cx(
           styles.frameBody,
           surface === 'plain' && styles.frameBodyPlain,
-          embeddedInDialog && surface === 'plain' && styles.frameBodyPlainEmbedded,
+          embeddedInDialog && surface === 'plain' && styles.frameBodyPlainEmbedded
         )}
       >
         {value.sections.map((section) => (
@@ -193,7 +194,11 @@ function MemoryRecordDetailImpl({
     return (
       <div
         data-business-memory-record-detail
-        className={StyleUtils.cx(styles.rootPlain, embeddedInDialog && styles.rootPlainEmbedded, className)}
+        className={StyleUtils.cx(
+          styles.rootPlain,
+          embeddedInDialog && styles.rootPlainEmbedded,
+          className
+        )}
       >
         {body}
       </div>

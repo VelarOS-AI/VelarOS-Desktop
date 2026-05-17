@@ -1,6 +1,6 @@
 import type { AppLocale } from '@shared/types'
 import { normalizeInline } from '@utils/tool/toolCallSummary.utils'
-import { translateMessage } from '@/i18n/core/i18n.shared'
+import { translateMessage } from '@/i18n'
 
 const log = typeof Log === 'undefined' ? null : Log.tag('tool-display-utils')
 

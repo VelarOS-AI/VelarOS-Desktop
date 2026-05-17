@@ -25,7 +25,7 @@ import {
   rememberProviderValidation,
   validateProviderRuntimeConfig,
 } from '@utils/model/providerValidation.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 export interface ProviderPreflightResult {
   notice?: ChatNoticeMeta
@@ -36,7 +36,8 @@ export function useProviderPreflightValidation(): {
   validateProviderPreflight: () => Promise<ProviderPreflightResult>
 } {
   const { t } = useI18n()
-  const { providerRuntimeConfigs } = useSystemConfig()
+  const { modelProvider } = useSystemConfig()
+  const { providerRuntimeConfigs } = modelProvider
   const { config } = useChatConfig()
   const { currentSession } = useChat()
 

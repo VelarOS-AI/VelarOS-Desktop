@@ -1,4 +1,4 @@
-import { type ReactElement,useState } from 'react'
+import { type ReactElement, useState } from 'react'
 
 import { Badge, Inline, Stack } from '@velaros/ui-foundation'
 
@@ -15,7 +15,7 @@ import { ChatConfirmationCard } from '@components/chat/conversation/cards/ChatCo
 import type { ChatMessageRunMarker } from '@hooks/chat'
 import { createRuntimeState } from '@hooks/chat/state/session/chatSessionFactories'
 import { GlobalMessageProvider } from '@/contexts/GlobalMessageContext'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 const FixtureTimestamp = new Date('2026-05-07T10:30:00+08:00').getTime()
 

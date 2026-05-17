@@ -1,7 +1,7 @@
 /**
  * 工作台路由页面；IDE surface 装配层在此组合，子模块在 `@/features/workbench`。
  */
-import { type ReactElement,useEffect, useMemo, useState } from 'react'
+import { type ReactElement, useEffect, useMemo, useState } from 'react'
 import {
   FolderIcon,
   GitBranchIcon,
@@ -11,7 +11,6 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
-import { rendererIpc } from '@/ipc'
 
 import {
   Button,
@@ -35,6 +34,7 @@ import type {
 } from '@shared/types'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { useChat } from '@hooks/chat'
+import { useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { getPagePath } from '@utils/app/layout.utils'
 import {
@@ -75,13 +75,15 @@ import {
   setWorkbenchProjectAiIndexDecision,
 } from '@/features/workbench/models/project/workbenchProjectAiIndexDecision'
 import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 const EXTERNAL_WORKSPACE_REFRESH_INTERVAL_MS = 5000
 const LIGHT_FILE_PREVIEW_MAX_CHARS = 300_000
 const WORKBENCH_NATIVE_AI_RULES_PATH = '.velar/rules.md'
+const log = Log.tag('workbench-page')
 
 interface WorkbenchPageProps {
   standalone?: boolean
@@ -469,6 +471,7 @@ function StandaloneWorkbenchPage({
     standalone: true,
     onOpenProject: workbench.openProject,
   })
+  const timers = useTimerScope('StandaloneWorkbenchPage')
 
   useEffect(() => {
     if (
@@ -549,16 +552,18 @@ function StandaloneWorkbenchPage({
       }
     }
 
-    const intervalId = window.setInterval(scheduleRefresh, EXTERNAL_WORKSPACE_REFRESH_INTERVAL_MS)
+    const interval = timers.every(EXTERNAL_WORKSPACE_REFRESH_INTERVAL_MS, scheduleRefresh, {
+      label: 'workbench.externalWorkspaceRefresh',
+    })
     window.addEventListener('focus', scheduleRefresh)
     document.addEventListener('visibilitychange', handleVisibilityChange)
 
     return (): void => {
-      window.clearInterval(intervalId)
+      interval.cancel()
       window.removeEventListener('focus', scheduleRefresh)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
-  }, [gitState.refresh, workbench.activeProject?.id, workbench.refreshLoadedDirectories])
+  }, [gitState.refresh, timers, workbench.activeProject?.id, workbench.refreshLoadedDirectories])
 
   async function runAndRefreshGit<T>(action: () => Promise<T>): Promise<T> {
     const result = await action()
@@ -745,7 +750,11 @@ function StandaloneWorkbenchPage({
           maxChars: 1,
         })
       )
-    } catch {
+    } catch (error) {
+      log.debug('工作台原生 AI 规则文件缺失或不可读，创建默认文件', {
+        projectRoot: project.rootPath,
+        error,
+      })
       try {
         Result.unwrap(
           await rendererIpc.createWorkbenchEntry({
@@ -755,7 +764,11 @@ function StandaloneWorkbenchPage({
             type: 'directory',
           })
         )
-      } catch {
+      } catch (createDirectoryError) {
+        log.debug('保存前确保工作台原生 AI 规则目录存在失败', {
+          projectRoot: project.rootPath,
+          error: createDirectoryError,
+        })
         // Existing directories are fine; save below will surface real write failures.
       }
 

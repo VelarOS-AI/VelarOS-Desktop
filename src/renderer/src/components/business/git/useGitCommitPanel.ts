@@ -2,8 +2,11 @@ import { useCallback, useRef, useState } from 'react'
 
 import { AppError } from '@shared/error'
 import type {
-  SystemWorkspaceGitActionRequest, SystemWorkspaceGitSummary, WorkspaceGitBranch, } from '@shared/types'
-import { useLatest } from '@hooks/generic'
+  SystemWorkspaceGitActionRequest,
+  SystemWorkspaceGitSummary,
+  WorkspaceGitBranch,
+} from '@shared/types'
+import { useLatest, useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkspaceGitActions } from '@hooks/workspace/useWorkspaceGitActions'
 
@@ -64,6 +67,7 @@ export function useGitCommitPanel(
   const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const gitActions = useWorkspaceGitActions(sessionId)
   const onRepositoryChangedLatest = useLatest(onRepositoryChanged)
+  const timers = useTimerScope('useGitCommitPanel')
 
   const [pendingAction, setPendingAction] = useState<GitPendingAction>(null)
   const [pendingBranch, setPendingBranch] = useState<string | null>(null)
@@ -108,15 +112,21 @@ export function useGitCommitPanel(
     })
   }, [])
 
-  const openCreateBranchDialog = useCallback((currentSearch: string) => {
-    setNewBranchName(currentSearch.trim() || DefaultNewBranchPrefix)
-    openCreateDialogAfterMenuCloseRef.current = true
-    setBranchMenuOpen(false)
-    setBranchSearch('')
-    window.requestAnimationFrame(() => {
-      setCreateDialogOpen(true)
-    })
-  }, [])
+  const openCreateBranchDialog = useCallback(
+    (currentSearch: string) => {
+      setNewBranchName(currentSearch.trim() || DefaultNewBranchPrefix)
+      openCreateDialogAfterMenuCloseRef.current = true
+      setBranchMenuOpen(false)
+      setBranchSearch('')
+      timers.nextFrame(
+        () => {
+          setCreateDialogOpen(true)
+        },
+        { label: 'git.openCreateBranchDialog' }
+      )
+    },
+    [timers]
+  )
 
   const handleSwitchRoot = useCallback(
     async (rootPath: string): Promise<void> => {
@@ -182,8 +192,11 @@ export function useGitCommitPanel(
         const appError = AppError.from(error)
         messageLatest.current.open({
           title:
-            action === 'update' ? tLatest.current('topBar.gitUpdateErrorTitle') : tLatest.current('topBar.gitUploadErrorTitle'),
-          description: appError.message.trim() || tLatest.current('topBar.gitRemoteActionErrorFallback'),
+            action === 'update'
+              ? tLatest.current('topBar.gitUpdateErrorTitle')
+              : tLatest.current('topBar.gitUploadErrorTitle'),
+          description:
+            appError.message.trim() || tLatest.current('topBar.gitRemoteActionErrorFallback'),
           tone: appError.code === 'VALIDATION' ? 'warning' : 'error',
           showClose: true,
         })
@@ -217,7 +230,9 @@ export function useGitCommitPanel(
         ]
         if (result.autoCommit) {
           parts.push(
-            tLatest.current('topBar.gitSwitchAutoCommitDescription', { files: result.autoCommit.changedFiles })
+            tLatest.current('topBar.gitSwitchAutoCommitDescription', {
+              files: result.autoCommit.changedFiles,
+            })
           )
         }
         if (result.restoredAutoCommit) {
@@ -272,7 +287,9 @@ export function useGitCommitPanel(
         await refresh()
         messageLatest.current.success({
           title: tLatest.current('topBar.gitCreateSuccessTitle'),
-          description: tLatest.current('topBar.gitCreateSuccessDescription', { branch: result.branch }),
+          description: tLatest.current('topBar.gitCreateSuccessDescription', {
+            branch: result.branch,
+          }),
           duration: 3500,
         })
       } catch (error) {

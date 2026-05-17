@@ -1,4 +1,4 @@
-import { type ReactElement,useCallback, useEffect, useMemo, useState } from 'react'
+import { type ReactElement, useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ArrowClockwiseIcon,
   BrainIcon,
@@ -8,16 +8,10 @@ import {
   SpinnerGapIcon,
   XIcon,
 } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 import { useSearchParams } from 'react-router-dom'
 
-import {
-  Badge,
-  Button,
-  IconButton,
-  Input,
-  Text,
-  Title,
-} from '@velaros/ui-foundation'
+import { Badge, Button, IconButton, Input, Text, Title } from '@velaros/ui-foundation'
 
 import { MemoryIndexStatuses, MemoryKinds } from '@shared/constants/storage'
 import type { MemoryRecord } from '@shared/types'
@@ -28,10 +22,9 @@ import { MemoryEditDialog } from '@components/settings/memory/MemoryEditDialog'
 import { MemoryInspectDialog } from '@components/settings/memory/MemoryInspectDialog'
 import { useChat } from '@hooks/chat'
 import { useMemorySettings } from '@hooks/settings/memory/useMemorySettings'
-import { StyleUtils } from '@utils/style/style.utils'
 import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 import {
   getMemoryTaskOrBranchKey,
   getMemoryWorkspaceRoot,
@@ -161,7 +154,9 @@ function buildMemoryPageStats(
 function MemoryOverviewBars({ stats }: { stats: MemoryPageStats }): ReactElement {
   const { t } = useI18n()
   const listedTotal = stats.activeCount + stats.archivedCount
-  const activeListedPercent = listedTotal ? Math.round((stats.activeCount / listedTotal) * 100) : 100
+  const activeListedPercent = listedTotal
+    ? Math.round((stats.activeCount / listedTotal) * 100)
+    : 100
   const candidatePressurePercent = stats.activeCount
     ? Math.min(100, Math.round((stats.candidateCount / stats.activeCount) * 100))
     : 0
@@ -185,8 +180,7 @@ function MemoryOverviewBars({ stats }: { stats: MemoryPageStats }): ReactElement
       title: t('memoryPage.readyDetail', { count: stats.readyCount }),
       value: `${stats.healthPercent}%`,
       width: stats.healthPercent,
-      fillClass:
-        stats.issueCount > 0 ? styles.overviewBarHealthWarn : styles.overviewBarHealthOk,
+      fillClass: stats.issueCount > 0 ? styles.overviewBarHealthWarn : styles.overviewBarHealthOk,
     },
     {
       key: 'candidates',
@@ -543,7 +537,8 @@ export function MemoryPage(): ReactElement {
       }
 
       return (
-        normalizeWorkspaceRootPath(getMemoryWorkspaceRoot(memory)) === normalizedSelectedWorkspaceRoot
+        normalizeWorkspaceRootPath(getMemoryWorkspaceRoot(memory)) ===
+        normalizedSelectedWorkspaceRoot
       )
     },
     [normalizedSelectedWorkspaceRoot]

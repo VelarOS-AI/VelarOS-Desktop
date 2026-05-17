@@ -19,7 +19,8 @@ export interface UseSkillSettingsReturn extends SkillManagementPanelProps {
 
 export function useSkillSettings(): UseSkillSettingsReturn {
   const { t, tLatest } = useStableTranslate()
-  const { skills, setSkillsConfig } = useSystemConfig()
+  const { skills: skillsConfig } = useSystemConfig()
+  const { config: skills, setConfig: setSkillsConfig } = skillsConfig
   const skillsLatest = useLatest(skills)
   const setSkillsConfigLatest = useLatest(setSkillsConfig)
   const [skillSearchQuery, setSkillSearchQuery] = useState('')
@@ -38,14 +39,22 @@ export function useSkillSettings(): UseSkillSettingsReturn {
       return skills.entries
     }
     return skills.entries.filter((skill) => {
-      const rolesText = skill.roleIds.map((roleId) => getRoleLabel(roleId, t)).join(' ').toLowerCase()
-      const haystack = `${skill.label} ${skill.description} ${skill.markdown} ${rolesText}`.toLowerCase()
+      const rolesText = skill.roleIds
+        .map((roleId) => getRoleLabel(roleId, t))
+        .join(' ')
+        .toLowerCase()
+      const haystack =
+        `${skill.label} ${skill.description} ${skill.markdown} ${rolesText}`.toLowerCase()
       return haystack.includes(q)
     })
   }, [skillSearchQuery, skills.entries, t])
 
-  const { page: skillListPage, pageSize: skillListPageSize, setPage: setSkillListPage, setPageSize: setSkillListPageSize } =
-    useSkillSettingsPagination(skillSearchQuery, filteredEntries.length)
+  const {
+    page: skillListPage,
+    pageSize: skillListPageSize,
+    setPage: setSkillListPage,
+    setPageSize: setSkillListPageSize,
+  } = useSkillSettingsPagination(skillSearchQuery, filteredEntries.length)
 
   const selectedSkill = useMemo(
     () => skills.entries.find((skill) => skill.id === selectedId) ?? null,
@@ -211,25 +220,27 @@ export function useSkillSettings(): UseSkillSettingsReturn {
     setEditorOpen(false)
   })
 
-  const toggleSkillEnabled = useLockFn(async (skill: AgentSkillConfig, enabled: boolean): Promise<void> => {
-    const entriesSnapshot = skillsLatest.current.entries
-    const nextEntries = entriesSnapshot.map((entry) =>
-      entry.id === skill.id ? { ...entry, enabled, updatedAt: Date.now() } : entry
-    )
-    const result = await setSkillsConfigLatest.current({ entries: nextEntries })
+  const toggleSkillEnabled = useLockFn(
+    async (skill: AgentSkillConfig, enabled: boolean): Promise<void> => {
+      const entriesSnapshot = skillsLatest.current.entries
+      const nextEntries = entriesSnapshot.map((entry) =>
+        entry.id === skill.id ? { ...entry, enabled, updatedAt: Date.now() } : entry
+      )
+      const result = await setSkillsConfigLatest.current({ entries: nextEntries })
 
-    if (!result.ok) {
-      setFeedback({
-        tone: 'error',
-        message: AppError.from(result.error, 'IPC').message,
-      })
-      return
-    }
+      if (!result.ok) {
+        setFeedback({
+          tone: 'error',
+          message: AppError.from(result.error, 'IPC').message,
+        })
+        return
+      }
 
-    if (draft.id === skill.id) {
-      updateDraft({ enabled })
+      if (draft.id === skill.id) {
+        updateDraft({ enabled })
+      }
     }
-  })
+  )
 
   const tablePagination = useMemo((): DataTablePaginationConfig => {
     const total = filteredEntries.length
@@ -253,7 +264,14 @@ export function useSkillSettings(): UseSkillSettingsReturn {
       nextPageLabel: t('common.paginationNext'),
       pageSizeLabel: t('common.paginationPageSize'),
     }
-  }, [filteredEntries.length, skillListPage, skillListPageSize, setSkillListPage, setSkillListPageSize, t])
+  }, [
+    filteredEntries.length,
+    skillListPage,
+    skillListPageSize,
+    setSkillListPage,
+    setSkillListPageSize,
+    t,
+  ])
 
   const emptyLabel = useMemo(() => {
     const q = skillSearchQuery.trim()

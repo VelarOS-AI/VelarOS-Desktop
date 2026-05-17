@@ -25,4 +25,9 @@ This package must stay host-agnostic. It must not contain Desktop IPC, Electron 
 ```ts
 import { AppError } from '@velaros/core/error'
 import type { ToolDescriptor } from '@velaros/core/types'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 ```
+
+`TimerScope` is the shared lifecycle timer primitive. Runtime code should schedule timeouts,
+intervals, animation frames, debounce callbacks, sleeps, and async timeouts through a scope so
+callers can cancel or dispose related work together.

@@ -2,7 +2,7 @@ import React, { createContext, useContext } from 'react'
 
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfigState } from '@hooks/chat/config/useChatConfigState'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import { type UseChatConfigReturn } from './chatConfig.shared'
 
@@ -10,8 +10,9 @@ const ChatConfigContext = createContext<UseChatConfigReturn | null>(null)
 
 function ChatConfigProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { t } = useI18n()
+  const { modelProvider } = useSystemConfig()
   const { openRouter, providerRuntimeConfigs, setOpenRouterConfig, setProviderRuntimeConfig } =
-    useSystemConfig()
+    modelProvider
   const value = useChatConfigState({
     openRouter,
     providerRuntimeConfigs,

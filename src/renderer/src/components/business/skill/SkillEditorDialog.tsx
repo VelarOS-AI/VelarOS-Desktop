@@ -1,5 +1,15 @@
-import { type ChangeEvent, type DragEvent, memo, type ReactElement,useCallback, useId, useRef, useState } from 'react'
+import {
+  type ChangeEvent,
+  type DragEvent,
+  memo,
+  type ReactElement,
+  useCallback,
+  useId,
+  useRef,
+  useState,
+} from 'react'
 import { UploadSimpleIcon } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 import { Trash2Icon } from 'lucide-react'
 
 import {
@@ -16,8 +26,6 @@ import {
   Textarea,
 } from '@velaros/ui-foundation'
 import { BusinessSurface } from '@velaros/ui-velar'
-
-import { StyleUtils } from '@utils/style/style.utils'
 
 import type { SkillManagementEditorState, SkillManagementPanelCopy } from './SkillManagementPanel'
 
@@ -55,7 +63,8 @@ function SkillEditorDialogImpl({
   onOpenChange,
 }: SkillEditorDialogProps): ReactElement {
   const title = editor.mode === 'creating' ? copy.newTitle : copy.editorTitle
-  const description = editor.mode === 'creating' ? copy.createDialogDescription : copy.editorDialogDescription
+  const description =
+    editor.mode === 'creating' ? copy.createDialogDescription : copy.editorDialogDescription
   const fileInputRef = useRef<HTMLInputElement>(null)
   const fileInputId = useId()
   const [dragActive, setDragActive] = useState(false)
@@ -73,7 +82,7 @@ function SkillEditorDialogImpl({
       }
       reader.readAsText(file, 'UTF-8')
     },
-    [editor],
+    [editor]
   )
 
   const onInputChange = useCallback(
@@ -82,7 +91,7 @@ function SkillEditorDialogImpl({
       applyFile(file)
       event.target.value = ''
     },
-    [applyFile],
+    [applyFile]
   )
 
   const onDrop = useCallback(
@@ -92,7 +101,7 @@ function SkillEditorDialogImpl({
       const file = event.dataTransfer.files?.[0]
       applyFile(file)
     },
-    [applyFile],
+    [applyFile]
   )
 
   const isCreating = editor.mode === 'creating'
@@ -132,13 +141,14 @@ function SkillEditorDialogImpl({
       {isCreating ? (
         <Stack gap="lg" className={dialogStyles.formStackTop}>
           <Stack gap="sm" className={memoryFormStyles.memoryFormField}>
-            <Label htmlFor={fileInputId}>
-              {copy.createFileFieldLabel}
-            </Label>
+            <Label htmlFor={fileInputId}>{copy.createFileFieldLabel}</Label>
             <BusinessSurface
               variant="default"
               padded
-              className={StyleUtils.cx(dialogStyles.createDropFlex, dragActive && dialogStyles.createDropActive)}
+              className={StyleUtils.cx(
+                dialogStyles.createDropFlex,
+                dragActive && dialogStyles.createDropActive
+              )}
               onDragEnter={(event) => {
                 event.preventDefault()
                 setDragActive(true)
@@ -165,12 +175,8 @@ function SkillEditorDialogImpl({
                 aria-label={copy.createPickFile}
                 onChange={onInputChange}
               />
-              
-                <Button
-                variant="outline"
-                size="sm"
-                onClick={() => fileInputRef.current?.click()}
-              >
+
+              <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
                 <UploadSimpleIcon size={16} />
                 {copy.createPickFile}
               </Button>
@@ -206,9 +212,7 @@ function SkillEditorDialogImpl({
 
           <Stack gap="lg" className={dialogStyles.formStackTop}>
             <Stack gap="sm" className={memoryFormStyles.memoryFormField}>
-              <Label htmlFor="skill-edit-name">
-                {copy.nameLabel}
-              </Label>
+              <Label htmlFor="skill-edit-name">{copy.nameLabel}</Label>
               <Input
                 id="skill-edit-name"
                 size="sm"
@@ -219,9 +223,7 @@ function SkillEditorDialogImpl({
             </Stack>
 
             <Stack gap="sm" className={memoryFormStyles.memoryFormField}>
-              <Label htmlFor="skill-edit-desc">
-                {copy.descriptionLabel}
-              </Label>
+              <Label htmlFor="skill-edit-desc">{copy.descriptionLabel}</Label>
               <Input
                 id="skill-edit-desc"
                 size="sm"
@@ -232,9 +234,7 @@ function SkillEditorDialogImpl({
             </Stack>
 
             <Stack gap="sm" className={memoryFormStyles.memoryFormField}>
-              <Label htmlFor="skill-edit-priority">
-                {copy.priorityLabel}
-              </Label>
+              <Label htmlFor="skill-edit-priority">{copy.priorityLabel}</Label>
               <NumberInput
                 id="skill-edit-priority"
                 size="sm"
@@ -258,9 +258,7 @@ function SkillEditorDialogImpl({
             </Stack>
 
             <Stack gap="sm" className={memoryFormStyles.memoryFormField}>
-              <Label htmlFor="skill-edit-md">
-                {copy.markdownLabel}
-              </Label>
+              <Label htmlFor="skill-edit-md">{copy.markdownLabel}</Label>
               <Textarea
                 id="skill-edit-md"
                 className={styles.markdownTextarea}
@@ -278,7 +276,7 @@ function SkillEditorDialogImpl({
         <p
           className={cx(
             'dialogFeedback',
-            editor.feedback.tone === 'success' ? 'feedbackSuccess' : 'feedbackError',
+            editor.feedback.tone === 'success' ? 'feedbackSuccess' : 'feedbackError'
           )}
         >
           {editor.feedback.message}

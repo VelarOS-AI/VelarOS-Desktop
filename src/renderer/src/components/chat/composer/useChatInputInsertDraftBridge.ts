@@ -1,5 +1,7 @@
 import type { MutableRefObject, RefObject } from 'react'
 
+import type { TimerScope } from '@velaros/core/utils/TimerScope'
+
 import { useEventListener, useMemoizedFn } from '@hooks/generic'
 import {
   appendChatDraftText,
@@ -13,6 +15,7 @@ export function useChatInputInsertDraftBridge(
   textareaRef: RefObject<HTMLTextAreaElement | null>,
   valueRef: MutableRefObject<string>,
   onValueChangeLatest: MutableRefObject<(value: string) => void>,
+  timers: TimerScope
 ): void {
   const handleInsertChatDraft = useMemoizedFn((event: Event): void => {
     const text = claimInsertChatDraftText(event)
@@ -24,7 +27,7 @@ export function useChatInputInsertDraftBridge(
     const nextValue = appendChatDraftText(valueRef.current, text)
     valueRef.current = nextValue
     onValueChangeLatest.current(nextValue)
-    focusComposerTextareaNextFrame(textareaRef)
+    focusComposerTextareaNextFrame(textareaRef, timers)
   })
 
   useEventListener(InsertChatDraftEventName, handleInsertChatDraft)

@@ -1,9 +1,8 @@
 import React from 'react'
 import { CaretDownIcon, CaretRightIcon } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 
 import { Badge, Button, Text } from '@velaros/ui-foundation'
-
-import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/components/debug/toolRenders/richOutput/RichOutputToolRender.module.css'
 
@@ -49,8 +48,7 @@ export function RichCardCollapsibleShell({
   return (
     <div ref={rootRef} className={cx('root', tone, !isExpanded && 'collapsed')}>
       <div className={styles.header}>
-        
-          <Button
+        <Button
           variant="ghost"
           size="block"
           className={styles.headerButton}

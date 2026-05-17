@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import type { ToolOverview } from '@shared/types'
 import type { ToolCatalogCategory } from '@components/business/tool'
@@ -12,7 +11,8 @@ import {
   getToolDisplayName,
   getToolPermissionDisplayName,
 } from '@utils/tool/toolPresentation.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 
 function formatPermissionMeta(
   permissions: ToolOverview['categories'][number]['tools'][number]['permissions'],
@@ -56,7 +56,8 @@ interface UseToolSettingsReturn {
 
 export function useToolSettings(): UseToolSettingsReturn {
   const { locale, t } = useI18n()
-  const { isToolEnabled, setToolEnabled } = useSystemConfig()
+  const { tools } = useSystemConfig()
+  const { isEnabled: isToolEnabled, setEnabled: setToolEnabled } = tools
   const [overview, setOverview] = useState<ToolOverview | null>(null)
   const { run, error } = useResult()
 

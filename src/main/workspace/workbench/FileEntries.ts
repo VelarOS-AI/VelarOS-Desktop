@@ -13,7 +13,7 @@ import type { PathResolver } from './PathResolver'
 class DirectoryEntries {
   constructor(private readonly pathResolver: PathResolver) {}
 
-  public async toDirectoryEntry(
+  async toDirectoryEntry(
     projectRoot: string,
     requestedPath: string,
     includeHidden: boolean
@@ -35,7 +35,7 @@ class DirectoryEntries {
     }
   }
 
-  public shouldIncludeEntry(name: string, isDirectory: boolean, includeHidden: boolean): boolean {
+  shouldIncludeEntry(name: string, isDirectory: boolean, includeHidden: boolean): boolean {
     if (isInternalWorkspaceEntryName(name)) {
       return false
     }
@@ -51,7 +51,7 @@ class DirectoryEntries {
     return true
   }
 
-  public shouldIncludeDirectoryListingEntry(
+  shouldIncludeDirectoryListingEntry(
     name: string,
     isDirectory: boolean,
     includeHidden: boolean
@@ -71,7 +71,7 @@ class DirectoryEntries {
     return true
   }
 
-  public async hasVisibleDirectoryListingChildren(
+  async hasVisibleDirectoryListingChildren(
     path: string,
     includeHidden: boolean
   ): Promise<boolean> {
@@ -81,7 +81,7 @@ class DirectoryEntries {
     )
   }
 
-  public async hasVisibleChildren(path: string, includeHidden: boolean): Promise<boolean> {
+  async hasVisibleChildren(path: string, includeHidden: boolean): Promise<boolean> {
     const entries = await readdir(path, { withFileTypes: true }).catch(() => [])
     return entries.some((entry) =>
       this.shouldIncludeEntry(entry.name, entry.isDirectory(), includeHidden)

@@ -44,18 +44,18 @@ class FileOperations {
     private readonly gitNewFileTracker?: GitNewFileTracker
   ) {}
 
-  public async readFile(request: WorkbenchReadFileRequest): Promise<WorkbenchReadFileResult> {
+  async readFile(request: WorkbenchReadFileRequest): Promise<WorkbenchReadFileResult> {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
     const filePath = await this.pathResolver.resolveInsideProject(projectRoot, request.path)
     const result = await this.readResolvedTextFile(projectRoot, filePath, request.maxChars)
     return result
   }
 
-  public async saveFile(request: WorkbenchSaveFileRequest): Promise<WorkbenchSaveFileResult> {
+  async saveFile(request: WorkbenchSaveFileRequest): Promise<WorkbenchSaveFileResult> {
     return this.saveFileSync(request)
   }
 
-  public saveFileSync(request: WorkbenchSaveFileRequest): WorkbenchSaveFileResult {
+  saveFileSync(request: WorkbenchSaveFileRequest): WorkbenchSaveFileResult {
     const projectRoot = this.pathResolver.resolveProjectRootSync(request.projectRoot)
     const filePath = this.pathResolver.resolveInsideProjectSync(projectRoot, request.path)
     return this.runWorkbenchMutationSync(projectRoot, [filePath.realPath], () => {
@@ -86,7 +86,7 @@ class FileOperations {
     })
   }
 
-  public async createEntry(request: WorkbenchCreateEntryRequest): Promise<WorkbenchEntryMutationResult> {
+  async createEntry(request: WorkbenchCreateEntryRequest): Promise<WorkbenchEntryMutationResult> {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
     const parentPath = await this.pathResolver.resolveInsideProject(
       projectRoot,
@@ -138,7 +138,7 @@ class FileOperations {
     })
   }
 
-  public async renameEntry(request: WorkbenchRenameEntryRequest): Promise<WorkbenchEntryMutationResult> {
+  async renameEntry(request: WorkbenchRenameEntryRequest): Promise<WorkbenchEntryMutationResult> {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
     const sourcePath = await this.pathResolver.resolveInsideProject(projectRoot, request.path)
     const sourceLinkStats = await lstat(sourcePath.requestedPath)
@@ -175,7 +175,7 @@ class FileOperations {
     )
   }
 
-  public async moveEntry(request: WorkbenchMoveEntryRequest): Promise<WorkbenchMoveEntryResult> {
+  async moveEntry(request: WorkbenchMoveEntryRequest): Promise<WorkbenchMoveEntryResult> {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
     const sourcePath = await this.pathResolver.resolveInsideProject(projectRoot, request.path)
     const parentPath = await this.pathResolver.resolveInsideProject(projectRoot, request.parentPath)
@@ -258,7 +258,7 @@ class FileOperations {
     )
   }
 
-  public async deleteEntry(request: WorkbenchDeleteEntryRequest): Promise<WorkbenchDeleteEntryResult> {
+  async deleteEntry(request: WorkbenchDeleteEntryRequest): Promise<WorkbenchDeleteEntryResult> {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
     const targetPath = await this.pathResolver.resolveInsideProject(projectRoot, request.path)
     const relativePath = this.pathResolver.toProjectRelativePath(

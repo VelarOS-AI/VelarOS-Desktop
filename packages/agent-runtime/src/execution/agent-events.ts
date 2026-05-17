@@ -20,7 +20,7 @@ class ExecAgentEvents {
     private readonly emitExecutionDebug: (executionId: string) => void
   ) {}
 
-  public appendAgentEvent(executionId: string, event: AgentEvent): void {
+  appendAgentEvent(executionId: string, event: AgentEvent): void {
     const execution = this.store.get(executionId)
     if (!execution) {
       return

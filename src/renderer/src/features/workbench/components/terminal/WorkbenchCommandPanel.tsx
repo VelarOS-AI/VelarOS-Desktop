@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactElement,useEffect, useMemo, useRef, useState } from 'react'
+import { type KeyboardEvent, type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import {
   CaretDownIcon,
   CaretUpIcon,
@@ -12,6 +12,7 @@ import {
 
 import { Button, IconButton, Input, Paragraph, ScrollArea, Text } from '@velaros/ui-foundation'
 
+import { useTimerScope } from '@hooks/generic'
 import type {
   WorkbenchRunOutputLine,
   WorkbenchTerminalSessionView,
@@ -23,7 +24,7 @@ import {
   buildWorkbenchTerminalCompletionSuggestions,
 } from '@/features/workbench/models/commands/workbenchTerminalCompletion'
 import type { WorkbenchProjectContextFile } from '@/features/workbench/models/project/workbenchProjectContextIndex'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -69,6 +70,7 @@ export function WorkbenchCommandPanel({
   onCloseTerminalSession,
 }: WorkbenchCommandPanelProps): ReactElement {
   const { t } = useI18n()
+  const timers = useTimerScope('WorkbenchCommandPanel')
   const runOutputRef = useRef<HTMLDivElement>(null)
   const terminalOutputRef = useRef<HTMLDivElement>(null)
   const [terminalInputFocused, setTerminalInputFocused] = useState(false)
@@ -98,26 +100,32 @@ export function WorkbenchCommandPanel({
       return
     }
 
-    window.requestAnimationFrame(() => {
-      const node = runOutputRef.current
-      if (node) {
-        node.scrollTop = node.scrollHeight
-      }
-    })
-  }, [runOutputLines.length, activeTool])
+    timers.nextFrame(
+      () => {
+        const node = runOutputRef.current
+        if (node) {
+          node.scrollTop = node.scrollHeight
+        }
+      },
+      { label: 'workbench.runOutput.scrollToBottom' }
+    )
+  }, [runOutputLines.length, activeTool, timers])
 
   useEffect(() => {
     if (activeTool !== 'terminal') {
       return
     }
 
-    window.requestAnimationFrame(() => {
-      const node = terminalOutputRef.current
-      if (node) {
-        node.scrollTop = node.scrollHeight
-      }
-    })
-  }, [activeTerminalSession?.lines.length, activeTool])
+    timers.nextFrame(
+      () => {
+        const node = terminalOutputRef.current
+        if (node) {
+          node.scrollTop = node.scrollHeight
+        }
+      },
+      { label: 'workbench.terminal.scrollToBottom' }
+    )
+  }, [activeTerminalSession?.lines.length, activeTool, timers])
 
   function chooseTerminalSuggestion(index: number): void {
     if (!activeTerminalSession || !terminalSuggestions.length) {

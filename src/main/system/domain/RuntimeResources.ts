@@ -36,7 +36,7 @@ class RuntimeResources {
   ) {}
 
   /** 执行系统命令。 */
-  public async runCommand(
+  async runCommand(
     command: string,
     options?: SystemRunCommandOptions,
     allowDangerous?: boolean
@@ -45,27 +45,27 @@ class RuntimeResources {
   }
 
   /** 列出系统进程。 */
-  public async listProcesses(options?: SystemProcessQueryOptions): Promise<SystemProcessInfo[]> {
+  async listProcesses(options?: SystemProcessQueryOptions): Promise<SystemProcessInfo[]> {
     return this.processes.listProcesses(options)
   }
 
   /** 列出监听端口。 */
-  public async listOpenPorts(options?: SystemOpenPortQueryOptions): Promise<SystemOpenPortInfo[]> {
+  async listOpenPorts(options?: SystemOpenPortQueryOptions): Promise<SystemOpenPortInfo[]> {
     return this.ports.listOpenPorts(options)
   }
 
   /** 获取系统资源快照。 */
-  public async getSystemMetrics(): Promise<SystemMetricsSnapshot> {
+  async getSystemMetrics(): Promise<SystemMetricsSnapshot> {
     return this.metrics.getSystemMetrics()
   }
 
   /** 查询命令执行流水。 */
-  public listCommandRuns(options?: SystemCommandRunQueryOptions): SystemCommandRunRecord[] {
+  listCommandRuns(options?: SystemCommandRunQueryOptions): SystemCommandRunRecord[] {
     return this.systemCommandJournalStore.listCommandRuns(options)
   }
 
   /** 查询后台任务。 */
-  public async listBackgroundTasks(
+  async listBackgroundTasks(
     options?: SystemBackgroundTaskQueryOptions
   ): Promise<SystemBackgroundTaskRecord[]> {
     return this.systemBackgroundTaskStore.listBackgroundTasks(options)

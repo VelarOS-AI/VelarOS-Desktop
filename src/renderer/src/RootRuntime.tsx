@@ -4,7 +4,7 @@
 import { type ReactElement } from 'react'
 import { HashRouter } from 'react-router-dom'
 
-import { I18nProvider } from '@/i18n/core/I18nProvider'
+import { I18nProvider } from '@/i18n'
 
 import { AppConfigProvider } from './hooks/app/provider/AppConfigProvider'
 import {

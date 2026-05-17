@@ -41,7 +41,7 @@ class MemoryMutation {
    *
    * 执行流程：规范字段 -> 构建 chunk -> 计算索引文本 hash -> 判断是否可复用索引 -> 必要时重建索引。
    */
-  public async upsertMemory(input: MemoryUpsertInput): Promise<MemoryRecord> {
+  async upsertMemory(input: MemoryUpsertInput): Promise<MemoryRecord> {
     if (!isMemoryKind(input.kind)) {
       throw new AppError('VALIDATION', '记忆 kind 只能是 session、user、project 或 task。')
     }
@@ -115,7 +115,7 @@ class MemoryMutation {
    *
    * 归档后从向量库删除，避免搜索命中；取消归档时重新索引。
    */
-  public async setMemoryArchived(memoryId: string, archived: boolean): Promise<MemoryRecord> {
+  async setMemoryArchived(memoryId: string, archived: boolean): Promise<MemoryRecord> {
     const existing = this.getMemoryOrThrow(memoryId)
     if (existing.archived === archived) {
       return existing
@@ -148,14 +148,14 @@ class MemoryMutation {
   }
 
   /** 删除记忆和向量索引。 */
-  public async deleteMemory(memoryId: string): Promise<void> {
+  async deleteMemory(memoryId: string): Promise<void> {
     this.getMemoryOrThrow(memoryId)
     await this.memoryVectors.deleteMemory(memoryId)
     this.repository.deleteMemory(memoryId)
   }
 
   /** 删除某个会话 checkpoint 之后产生或更新的记忆，用于执行回滚。 */
-  public async deleteMemoriesAfterCheckpoint(
+  async deleteMemoriesAfterCheckpoint(
     input: MemoryDeleteAfterCheckpointInput
   ): Promise<MemoryDeleteAfterCheckpointResult> {
     const sessionId = input.sessionId.trim()
@@ -187,7 +187,7 @@ class MemoryMutation {
   }
 
   /** 重建单条记忆索引。 */
-  public async reindexMemory(memoryId: string): Promise<MemoryRecord> {
+  async reindexMemory(memoryId: string): Promise<MemoryRecord> {
     const existing = this.getMemoryOrThrow(memoryId)
     const chunks = MemoryChunkBuilder.build(existing)
     return this.indexMemoryRecord(

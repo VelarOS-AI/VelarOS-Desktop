@@ -26,7 +26,6 @@ import {
   WarningCircleIcon,
   XIcon,
 } from '@phosphor-icons/react'
-import { rendererIpc } from '@/ipc'
 
 import { Button, IconButton, Input, Text, Title } from '@velaros/ui-foundation'
 
@@ -37,6 +36,7 @@ import type {
   WorkbenchProjectAiRuleFile,
   WorkbenchProjectAiRulesResult,
 } from '@shared/types'
+import { useTimerScope } from '@hooks/generic'
 import type { WorkbenchKeymapConflict } from '@/features/workbench/hooks/useWorkbenchKeymapController'
 import {
   markWorkbenchLanguagePluginDownloaded,
@@ -62,8 +62,9 @@ import type {
   WorkbenchPreferences,
   WorkbenchThemeId,
 } from '@/features/workbench/models/settings/workbenchPreferences'
-import { useI18n } from '@/i18n/core/I18nProvider'
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
+import { useI18n } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -224,6 +225,7 @@ export function WorkbenchSettingsDialog({
   onSetShortcut,
 }: WorkbenchSettingsDialogProps): ReactElement | null {
   const { t } = useI18n()
+  const timers = useTimerScope('WorkbenchSettingsDialog')
   const [activeSection, setActiveSection] = useState<WorkbenchSettingsSectionId>('appearance')
   const [capturingAction, setCapturingAction] = useState<WorkbenchKeyboardShortcutAction | null>(
     null
@@ -329,8 +331,10 @@ export function WorkbenchSettingsDialog({
       return
     }
 
-    window.requestAnimationFrame(() => dialogRef.current?.focus())
-  }, [open])
+    timers.nextFrame(() => dialogRef.current?.focus(), {
+      label: 'workbench.settings.focus',
+    })
+  }, [open, timers])
 
   useEffect(() => {
     setProjectAiRules(null)

@@ -6,21 +6,15 @@ import {
   StopCircleIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 
 import { Button, Text } from '@velaros/ui-foundation'
-
-import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/features/devConsole/DevConsolePage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
-export type TargetRuntimeStreamCardTone =
-  | 'error'
-  | 'success'
-  | 'active'
-  | 'warning'
-  | 'default'
+export type TargetRuntimeStreamCardTone = 'error' | 'success' | 'active' | 'warning' | 'default'
 
 export interface TargetRuntimeStreamCardProps {
   title: string

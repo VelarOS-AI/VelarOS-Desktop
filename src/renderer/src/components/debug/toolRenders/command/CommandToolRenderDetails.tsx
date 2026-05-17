@@ -1,3 +1,4 @@
+import { StyleUtils } from '@utils'
 import type { ReactElement } from 'react'
 
 import { Paragraph, Stack } from '@velaros/ui-foundation'
@@ -8,10 +9,9 @@ import {
   type WorkspaceBackgroundProcessInfo,
   type WorkspaceCommandResult,
 } from '@shared/types'
-import { StyleUtils } from '@utils/style/style.utils'
 import { formatUnknownPayload, truncateLocalizedCommandOutput } from '@utils/tool/toolDisplay.utils'
-import { translateMessage } from '@/i18n/core/i18n.shared'
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
+import { translateMessage } from '@/i18n'
 
 import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
 

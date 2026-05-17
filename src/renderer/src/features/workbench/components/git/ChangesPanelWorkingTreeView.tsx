@@ -10,7 +10,7 @@ import { ChangesPanelFileDiffPreview } from '@/features/workbench/components/git
 import type { WorkbenchGitDiffPreview } from '@/features/workbench/models/git/changesPanel.types'
 import type { WorkbenchUnifiedDiffRow } from '@/features/workbench/models/git/workbenchGitDiffModel'
 import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
-import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+import type { I18nContextValue } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

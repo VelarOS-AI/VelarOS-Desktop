@@ -17,7 +17,7 @@ import type {
  * - events 只取最近 80 条，避免长执行的 debug payload 过大。
  */
 class ExecDebugPayload {
-  public build(execution: ExecutionRecord): StreamExecutionGraphPayload {
+  build(execution: ExecutionRecord): StreamExecutionGraphPayload {
     const currentTask = execution.currentTaskId
       ? (execution.tasks.find((task) => task.id === execution.currentTaskId) ?? null)
       : null

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { WorkbenchIndexProjectResult, WorkbenchProjectAiIndexStatus } from '@shared/types'
-import { useLatest, useMonotonicAsyncRequest } from '@hooks/generic'
+import { useLatest, useMonotonicAsyncRequest, useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { WorkbenchOpenFileSnapshot } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 import { fileLanguage } from '@/features/workbench/models/shared/workbenchUtils'
+import { rendererIpc } from '@/ipc'
 
 const log = Log.tag('workbench-project-index-controller')
 
@@ -29,6 +29,7 @@ export function useWorkbenchProjectIndexController({
   const [isStartingProjectAiIndex, setIsStartingProjectAiIndex] = useState(false)
   const { completeIfActive, abandonInFlightRequests, start, isActive } = useMonotonicAsyncRequest()
   const activeProjectRef = useLatest(activeProject)
+  const timers = useTimerScope('useWorkbenchProjectIndexController')
 
   const indexedFileSnapshots = useMemo<WorkbenchOpenFileSnapshot[]>(
     () =>
@@ -42,11 +43,12 @@ export function useWorkbenchProjectIndexController({
 
   const resetProjectIndex = useCallback((): void => {
     abandonInFlightRequests()
+    timers.cancelAll('timeout')
     setProjectIndexResult(null)
     setProjectAiIndexStatus(null)
     setIsIndexingProject(false)
     setIsStartingProjectAiIndex(false)
-  }, [abandonInFlightRequests])
+  }, [abandonInFlightRequests, timers])
 
   const refreshProjectAiIndexStatus = useCallback(async (): Promise<void> => {
     const owningProject = activeProjectRef.current
@@ -68,7 +70,9 @@ export function useWorkbenchProjectIndexController({
 
       setProjectAiIndexStatus(result)
       if (result.status === 'indexing') {
-        window.setTimeout(() => void refreshProjectAiIndexStatus(), 1_500)
+        timers.after(1_500, () => void refreshProjectAiIndexStatus(), {
+          label: 'workbench.projectAiIndex.poll',
+        })
       }
     } catch (error) {
       log.debug('刷新项目 AI 索引状态失败，清空当前状态', {
@@ -80,7 +84,7 @@ export function useWorkbenchProjectIndexController({
         setProjectAiIndexStatus(null)
       }
     }
-  }, [activeProjectRef])
+  }, [activeProjectRef, timers])
 
   const refreshProjectIndex = useCallback(async (): Promise<void> => {
     if (!activeProject) {
@@ -173,7 +177,9 @@ export function useWorkbenchProjectIndexController({
 
         setProjectIndexResult(result.projectIndex)
         setProjectAiIndexStatus(result.status)
-        window.setTimeout(() => void refreshProjectAiIndexStatus(), 1_000)
+        timers.after(1_000, () => void refreshProjectAiIndexStatus(), {
+          label: 'workbench.projectAiIndex.startPoll',
+        })
       } catch (error) {
         const appError = AppError.from(error)
         if (activeProjectRef.current?.id !== owningProject.id) {

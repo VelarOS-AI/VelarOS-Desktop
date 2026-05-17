@@ -17,7 +17,7 @@ export interface ProjectPlanTarget {
 const BlockedProjectNameTokens = new Set(['app', 'code', 'desktop', 'project', 'repo', 'src'])
 
 class WorkspaceTargets {
-  public resolveProjectTargets(input: WorkspaceTargetResolverInput): ProjectPlanTarget[] {
+  resolveProjectTargets(input: WorkspaceTargetResolverInput): ProjectPlanTarget[] {
     const text = input.taskSummary.toLowerCase()
     const roots = this.listSelectableRoots(input.workspaceRoots)
 
@@ -48,7 +48,7 @@ class WorkspaceTargets {
     ]
   }
 
-  public createProjectTarget(rootPath: LooseOptional<string>): WorkspaceTaskTarget {
+  createProjectTarget(rootPath: LooseOptional<string>): WorkspaceTaskTarget {
     return {
       kind: 'project',
       rootPath: rootPath?.trim() || null,

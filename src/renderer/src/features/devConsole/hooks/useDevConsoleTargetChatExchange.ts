@@ -3,7 +3,6 @@
  */
 import { useMemo } from 'react'
 import type { MutableRefObject, RefObject } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -21,7 +20,8 @@ import {
   targetChatDetailLines,
   targetChatReplyText,
 } from '@/features/devConsole/models/devConsolePageTargetChatTranscript'
-import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+import type { I18nContextValue } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 
 export type DevConsoleTargetChatMerge = SetState<DevConsoleLocalStateSnapshot>
 
@@ -45,9 +45,7 @@ export interface UseDevConsoleTargetChatExchangeInput {
   formatTargetRuntimeStatus: (status: string | undefined) => string
 }
 
-export function useDevConsoleTargetChatExchange(
-  input: UseDevConsoleTargetChatExchangeInput
-): {
+export function useDevConsoleTargetChatExchange(input: UseDevConsoleTargetChatExchangeInput): {
   handleSendTargetChat: (nextDraft?: { value?: string }) => Promise<void>
   toggleTargetChat: () => void
   targetChatScrollRef: RefObject<HTMLDivElement | null>
@@ -91,9 +89,14 @@ export function useDevConsoleTargetChatExchange(
   const targetChatScrollRef = useScrollToBottom<HTMLDivElement>(targetChatScrollKey)
 
   const appendTargetChatExchange = useMemoizedFn(
-    (prompt: string, result: SelfIterationTargetChatResult, options: { source?: 'manual' | 'probe' } = {}) => {
+    (
+      prompt: string,
+      result: SelfIterationTargetChatResult,
+      options: { source?: 'manual' | 'probe' } = {}
+    ) => {
       const now = Date.now()
-      const hostPrefix = options.source === 'probe' ? t('devConsole.targetChatAutoProbePrefix') : null
+      const hostPrefix =
+        options.source === 'probe' ? t('devConsole.targetChatAutoProbePrefix') : null
       const hostText = hostPrefix ? `${hostPrefix}\n\n${prompt}` : prompt
       const replyText = targetChatReplyText(result, t)
       const detail = targetChatDetailLines(
@@ -115,74 +118,76 @@ export function useDevConsoleTargetChatExchange(
     }
   )
 
-  const handleSendTargetChat = useMemoizedFn(async (nextDraft?: { value?: string }): Promise<void> => {
-    const prompt = (nextDraft?.value ?? targetChatDraft).trim()
-    if (!prompt) {
-      messageLatest.current.open({
-        title: tLatest.current('devConsole.targetChatRequiredTitle'),
-        description: tLatest.current('devConsole.targetChatRequiredDescription'),
-        tone: 'warning',
-        showClose: true,
-      })
-      return
-    }
-
-    if (!lockedWorkspaceRoot || !targetIsLive) {
-      messageLatest.current.open({
-        title: tLatest.current('devConsole.targetChatUnavailableTitle'),
-        description: tLatest.current('devConsole.targetChatUnavailableDescription'),
-        tone: 'warning',
-        showClose: true,
-      })
-      return
-    }
-
-    try {
-      mergeDevConsole({
-        targetChatOpen: true,
-        isTargetChatSending: true,
-        targetChatDraft: '',
-      })
-      const result = Result.unwrap(
-        await rendererIpc.chatWithSelfIterationTarget({
-          workspaceRoot: lockedWorkspaceRoot,
-          chatSessionId: sessionId,
-          message: prompt,
-          waitForCompletion: true,
-          timeoutMs: DEV_CONSOLE_MANUAL_TARGET_CHAT_TIMEOUT_MS,
+  const handleSendTargetChat = useMemoizedFn(
+    async (nextDraft?: { value?: string }): Promise<void> => {
+      const prompt = (nextDraft?.value ?? targetChatDraft).trim()
+      if (!prompt) {
+        messageLatest.current.open({
+          title: tLatest.current('devConsole.targetChatRequiredTitle'),
+          description: tLatest.current('devConsole.targetChatRequiredDescription'),
+          tone: 'warning',
+          showClose: true,
         })
-      )
-      mergeDevConsole({ targetChatResult: result })
-      appendTargetChatExchange(prompt, result)
+        return
+      }
 
-      await appendSelfIterationEvent({
-        kind: result.error ? 'error' : 'note',
-        title: result.error ? 'Manual target chat failed' : 'Manual target chat completed',
-        summary:
-          result.error ??
-          result.status?.lastAssistantText?.truncate(240) ??
-          (result.sent ? t('devConsole.targetChatSent') : t('devConsole.targetChatNotSent')),
-        payload: {
-          prompt,
-          sent: result.sent,
-          error: result.error,
-          status: result.status,
-          debugPort: result.debugPort,
-          pageId: result.pageId,
-        },
-      }).catch(() => null)
-    } catch (error) {
-      mergeDevConsole({ targetChatDraft: prompt })
-      messageLatest.current.open({
-        title: tLatest.current('devConsole.targetChatFailedTitle'),
-        description: AppError.from(error).message,
-        tone: 'error',
-        showClose: true,
-      })
-    } finally {
-      mergeDevConsole({ isTargetChatSending: false })
+      if (!lockedWorkspaceRoot || !targetIsLive) {
+        messageLatest.current.open({
+          title: tLatest.current('devConsole.targetChatUnavailableTitle'),
+          description: tLatest.current('devConsole.targetChatUnavailableDescription'),
+          tone: 'warning',
+          showClose: true,
+        })
+        return
+      }
+
+      try {
+        mergeDevConsole({
+          targetChatOpen: true,
+          isTargetChatSending: true,
+          targetChatDraft: '',
+        })
+        const result = Result.unwrap(
+          await rendererIpc.chatWithSelfIterationTarget({
+            workspaceRoot: lockedWorkspaceRoot,
+            chatSessionId: sessionId,
+            message: prompt,
+            waitForCompletion: true,
+            timeoutMs: DEV_CONSOLE_MANUAL_TARGET_CHAT_TIMEOUT_MS,
+          })
+        )
+        mergeDevConsole({ targetChatResult: result })
+        appendTargetChatExchange(prompt, result)
+
+        await appendSelfIterationEvent({
+          kind: result.error ? 'error' : 'note',
+          title: result.error ? 'Manual target chat failed' : 'Manual target chat completed',
+          summary:
+            result.error ??
+            result.status?.lastAssistantText?.truncate(240) ??
+            (result.sent ? t('devConsole.targetChatSent') : t('devConsole.targetChatNotSent')),
+          payload: {
+            prompt,
+            sent: result.sent,
+            error: result.error,
+            status: result.status,
+            debugPort: result.debugPort,
+            pageId: result.pageId,
+          },
+        }).catch(() => null)
+      } catch (error) {
+        mergeDevConsole({ targetChatDraft: prompt })
+        messageLatest.current.open({
+          title: tLatest.current('devConsole.targetChatFailedTitle'),
+          description: AppError.from(error).message,
+          tone: 'error',
+          showClose: true,
+        })
+      } finally {
+        mergeDevConsole({ isTargetChatSending: false })
+      }
     }
-  })
+  )
 
   const toggleTargetChat = useMemoizedFn((): void => {
     mergeDevConsole((prev) => {

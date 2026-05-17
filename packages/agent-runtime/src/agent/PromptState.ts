@@ -144,7 +144,7 @@ class PromptStateBuilder {
     this.promptFeaturePolicy = promptFeaturePolicy
   }
 
-  public async build({
+  async build({
     toolContext,
     roleResolution,
     messages,
@@ -415,7 +415,7 @@ class PromptStateBuilder {
         })) ?? []
       )
     } catch (error) {
-      this.log.debug('active context artifacts unavailable for prompt state', { error })
+      this.log.debug('提示词状态的活动上下文条目不可用', { error })
       return []
     }
   }
@@ -431,7 +431,7 @@ class PromptStateBuilder {
         })) ?? null
       )
     } catch (error) {
-      this.log.debug('active context governance unavailable for prompt state', { error })
+      this.log.debug('提示词状态的活动上下文治理不可用', { error })
       return null
     }
   }

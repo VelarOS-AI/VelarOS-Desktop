@@ -1,4 +1,5 @@
-import { type FormEvent, type ReactElement,useEffect, useMemo, useRef, useState } from 'react'
+import { type FormEvent, type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
+import { StyleUtils } from '@utils'
 import {
   ArrowLeft,
   ArrowRight,
@@ -21,14 +22,14 @@ import {
 
 import type { BrowserPageNavigationAction } from '@shared/types'
 import type { BrowserPageStageController } from '@hooks/chat/browser/useBrowserPageStage'
+import { useTimerScope } from '@hooks/generic'
 import {
   formatBrowserAddressLabel,
   getBrowserSiteKey,
   normalizeBrowserDisplayUrl,
   resolveBrowserNavigationInput,
 } from '@utils/browser/browserAddress.utils'
-import { StyleUtils } from '@utils/style/style.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/browser/workspace/BrowserWorkspaceStage.module.css'
 
@@ -46,6 +47,7 @@ export function BrowserHeaderControls({
   onSelectBrowserSite,
 }: BrowserHeaderControlsProps): ReactElement {
   const { t } = useI18n()
+  const timers = useTimerScope('BrowserHeaderControls')
   const {
     browserContext,
     addressUrl,
@@ -149,7 +151,9 @@ export function BrowserHeaderControls({
 
     setAddressDraft(fullAddress)
     setIsAddressEditing(true)
-    window.requestAnimationFrame(() => addressInputRef.current?.select())
+    timers.nextFrame(() => addressInputRef.current?.select(), {
+      label: 'browser.address.select',
+    })
   }
 
   return (
@@ -299,28 +303,28 @@ export function BrowserHeaderControls({
             aria-label={t('browser.savedSites')}
           >
             {switchableBrowserSiteUrls.map((url) => (
-                <Button
-                  key={url}
-                  variant="ghost"
-                  size="block"
-                  className={styles.addressMenuItem}
-                  disabled={isSwitchingBrowserSite}
-                  title={url}
-                  role="option"
-                  aria-selected={false}
-                  onClick={() => {
-                    setSiteMenuOpen(false)
-                    onSelectBrowserSite?.(url)
-                  }}
-                >
-                  <span className={styles.addressMenuItemText}>
-                    <Text className={styles.addressMenuItemLabel}>
-                      {formatBrowserAddressLabel(url, url)}
-                    </Text>
-                    <Text className={styles.addressMenuItemUrl}>{url}</Text>
-                  </span>
-                </Button>
-              ))}
+              <Button
+                key={url}
+                variant="ghost"
+                size="block"
+                className={styles.addressMenuItem}
+                disabled={isSwitchingBrowserSite}
+                title={url}
+                role="option"
+                aria-selected={false}
+                onClick={() => {
+                  setSiteMenuOpen(false)
+                  onSelectBrowserSite?.(url)
+                }}
+              >
+                <span className={styles.addressMenuItemText}>
+                  <Text className={styles.addressMenuItemLabel}>
+                    {formatBrowserAddressLabel(url, url)}
+                  </Text>
+                  <Text className={styles.addressMenuItemUrl}>{url}</Text>
+                </span>
+              </Button>
+            ))}
           </div>
         </PopoverContent>
       </Popover>

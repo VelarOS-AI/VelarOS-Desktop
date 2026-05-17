@@ -8,7 +8,7 @@ class BrowserSessionActionQueue {
   private readonly writeQueues = new Map<string, Promise<unknown>>()
 
   /** 写操作：串行排队执行 */
-  public run<T>(sessionId: string, action: () => Promise<T>): Promise<T> {
+  run<T>(sessionId: string, action: () => Promise<T>): Promise<T> {
     const previous = this.writeQueues.get(sessionId) ?? Promise.resolve()
     // 前一个 action 即使失败，也不能阻断后续排队操作。
     const current = previous.catch(() => undefined).then(action)
@@ -31,15 +31,15 @@ class BrowserSessionActionQueue {
    * 当前实现与 run 行为完全一致；保留独立方法是给未来扩展（如读写锁、并行读）留接口。
    * 现阶段不要把它当成“可以并发”的标志。
    */
-  public runReadOnly<T>(sessionId: string, action: () => Promise<T>): Promise<T> {
+  runReadOnly<T>(sessionId: string, action: () => Promise<T>): Promise<T> {
     return this.run(sessionId, action)
   }
 
-  public clear(sessionId: string): void {
+  clear(sessionId: string): void {
     this.writeQueues.delete(sessionId)
   }
 
-  public clearAll(): void {
+  clearAll(): void {
     this.writeQueues.clear()
   }
 }

@@ -7,7 +7,7 @@ import type {
   SerializedMessage,
 } from '@shared/types'
 import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
-import { translateMessage } from '@/i18n/core/i18n.shared'
+import { translateMessage } from '@/i18n'
 
 const TEXT_MIME_PREFIXES = ['text/']
 const TEXT_EXTENSIONS = new Set([

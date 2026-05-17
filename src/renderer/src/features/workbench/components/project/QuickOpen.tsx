@@ -1,12 +1,13 @@
-import { type ReactElement,useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 
 import { Button, FileTypeIcon, Input, Paragraph, Text, Title } from '@velaros/ui-foundation'
 
+import { useTimerScope } from '@hooks/generic'
 import { buildQuickOpenItems } from '@/features/workbench/models/layout/workbenchQuickOpenModel'
 import type { WorkbenchProjectContextFile } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -28,6 +29,7 @@ export function QuickOpen({
   const { t } = useI18n()
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const timers = useTimerScope('QuickOpen')
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const shortcutModifier = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Cmd' : 'Ctrl'
@@ -43,9 +45,13 @@ export function QuickOpen({
 
     setQuery('')
     setActiveIndex(0)
-    const frame = window.requestAnimationFrame(() => inputRef.current?.focus())
-    return () => window.cancelAnimationFrame(frame)
-  }, [isOpen])
+    const frame = timers.nextFrame(() => inputRef.current?.focus(), {
+      label: 'workbench.quickOpen.focus',
+    })
+    return () => {
+      frame.cancel()
+    }
+  }, [isOpen, timers])
 
   useEffect(() => {
     if (activeIndex >= items.length) {

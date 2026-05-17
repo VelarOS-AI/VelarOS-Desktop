@@ -75,7 +75,7 @@ class ExecutionRecords {
   }
 
   /** 创建新的 ExecutionRecord，并初始化 root task 与两条 ledger 事件。 */
-  public createExecution(args: CreateExecutionArgs): ExecutionRecord {
+  createExecution(args: CreateExecutionArgs): ExecutionRecord {
     const now = Date.now()
     const rootTask: ExecutionTaskRecord = {
       id: this.generateTaskId(),
@@ -155,12 +155,12 @@ class ExecutionRecords {
   }
 
   /** 读取执行记录，不存在时由 store 抛错。 */
-  public getExecution(executionId: string): ExecutionRecord {
+  getExecution(executionId: string): ExecutionRecord {
     return this.store.require(executionId)
   }
 
   /** 更新 execution 状态，并记录状态变更事件。 */
-  public transition(executionId: string, nextStatus: ExecutionRecord['status']): ExecutionRecord {
+  transition(executionId: string, nextStatus: ExecutionRecord['status']): ExecutionRecord {
     const execution = this.getExecution(executionId)
     const previousStatus = execution.status
 
@@ -193,7 +193,7 @@ class ExecutionRecords {
   }
 
   /** 标记执行正在等待用户确认。 */
-  public setAwaitingConfirmation(executionId: string, message: string): ExecutionRecord {
+  setAwaitingConfirmation(executionId: string, message: string): ExecutionRecord {
     return this.patchExecution(executionId, (current) => ({
       ...current,
       awaitingConfirmation: {
@@ -205,7 +205,7 @@ class ExecutionRecords {
   }
 
   /** 清理等待确认状态。 */
-  public clearAwaitingConfirmation(executionId: string): ExecutionRecord {
+  clearAwaitingConfirmation(executionId: string): ExecutionRecord {
     return this.patchExecution(executionId, (current) => ({
       ...current,
       awaitingConfirmation: null,
@@ -214,7 +214,7 @@ class ExecutionRecords {
   }
 
   /** 标记执行正在等待用户输入。 */
-  public setAwaitingInput(executionId: string, question: string): ExecutionRecord {
+  setAwaitingInput(executionId: string, question: string): ExecutionRecord {
     return this.patchExecution(executionId, (current) => ({
       ...current,
       awaitingInput: {
@@ -226,7 +226,7 @@ class ExecutionRecords {
   }
 
   /** 清理等待输入状态。 */
-  public clearAwaitingInput(executionId: string): ExecutionRecord {
+  clearAwaitingInput(executionId: string): ExecutionRecord {
     return this.patchExecution(executionId, (current) => ({
       ...current,
       awaitingInput: null,
@@ -235,7 +235,7 @@ class ExecutionRecords {
   }
 
   /** 写入 execution 级错误。 */
-  public setExecutionError(executionId: string, error: string): ExecutionRecord {
+  setExecutionError(executionId: string, error: string): ExecutionRecord {
     return this.patchExecution(executionId, (current) => ({
       ...current,
       error,
@@ -244,7 +244,7 @@ class ExecutionRecords {
   }
 
   /** 清理 execution 级错误。 */
-  public clearExecutionError(executionId: string): ExecutionRecord {
+  clearExecutionError(executionId: string): ExecutionRecord {
     return this.patchExecution(executionId, (current) => ({
       ...current,
       error: null,
@@ -253,7 +253,7 @@ class ExecutionRecords {
   }
 
   /** 创建一个 delegated task，并把父任务的自执行步骤标记为已委派。 */
-  public createTask(
+  createTask(
     executionId: string,
     input: {
       kind?: 'delegated'
@@ -338,7 +338,7 @@ class ExecutionRecords {
   }
 
   /** 切换当前任务并标记任务 running。 */
-  public startTask(executionId: string, taskId: string): void {
+  startTask(executionId: string, taskId: string): void {
     const previousTaskId = this.getExecution(executionId).currentTaskId
     this.patchExecution(executionId, (execution) => ({
       ...execution,
@@ -381,7 +381,7 @@ class ExecutionRecords {
   }
 
   /** 完成任务，并同步父计划步骤或 own self step。 */
-  public completeTask(executionId: string, taskId: string, result?: string | null): void {
+  completeTask(executionId: string, taskId: string, result?: string | null): void {
     this.taskLedgerHelper.updateTask(executionId, taskId, (task) => ({
       ...task,
       status: 'completed',
@@ -407,7 +407,7 @@ class ExecutionRecords {
   }
 
   /** 标记任务失败，并恢复父任务焦点。 */
-  public failTask(executionId: string, taskId: string, error: string): void {
+  failTask(executionId: string, taskId: string, error: string): void {
     this.taskLedgerHelper.updateTask(executionId, taskId, (task) => ({
       ...task,
       status: 'failed',
@@ -432,7 +432,7 @@ class ExecutionRecords {
   }
 
   /** 标记任务中断；计划步骤层面按 failed 展示，便于 UI 用同一失败路径处理。 */
-  public abortTask(executionId: string, taskId: string, reason: string): void {
+  abortTask(executionId: string, taskId: string, reason: string): void {
     this.taskLedgerHelper.updateTask(executionId, taskId, (task) => ({
       ...task,
       status: 'aborted',
@@ -457,7 +457,7 @@ class ExecutionRecords {
   }
 
   /** 直接设置任务状态，供少量低层工具/计划同步场景使用。 */
-  public setTaskStatus(
+  setTaskStatus(
     executionId: string,
     taskId: string | null,
     status: ExecutionTaskRecord['status']
@@ -471,7 +471,7 @@ class ExecutionRecords {
   }
 
   /** 根据本轮 turn context 更新 execution 当前角色和任务 workflow。 */
-  public updateRole(executionId: string, payload: StreamTurnContextPayload): void {
+  updateRole(executionId: string, payload: StreamTurnContextPayload): void {
     const resolvedWorkflow = this.routingCoordinator.resolveFromTurnContext(payload)
     const execution = this.patchExecution(executionId, (current) => ({
       ...current,
@@ -499,14 +499,14 @@ class ExecutionRecords {
   }
 
   /** 读取当前任务的执行计划。 */
-  public getCurrentPlan(executionId: string): ExecutionTaskPlanStep[] {
+  getCurrentPlan(executionId: string): ExecutionTaskPlanStep[] {
     const execution = this.getExecution(executionId)
     const task = execution.tasks.find((item) => item.id === execution.currentTaskId)
     return task?.executionPlan ?? []
   }
 
   /** 用工具传入的计划更新当前任务执行计划，并写入 plan-updated 事件。 */
-  public updateCurrentPlan(executionId: string, input: ToolExecutionPlanUpdate): ExecutionTaskPlanStep[] {
+  updateCurrentPlan(executionId: string, input: ToolExecutionPlanUpdate): ExecutionTaskPlanStep[] {
     const execution = this.getExecution(executionId)
     const task = execution.tasks.find((item) => item.id === execution.currentTaskId)
 
@@ -557,7 +557,7 @@ class ExecutionRecords {
   }
 
   /** 按 source session 找最近的指定状态 execution。 */
-  public findLatestBySourceSession(
+  findLatestBySourceSession(
     sourceSessionId: string,
     statuses: Array<ExecutionRecord['status']>
   ): ExecutionRecord | null {

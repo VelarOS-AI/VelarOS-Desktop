@@ -1,6 +1,6 @@
 import type { AppLocale, ToolCategoryId, ToolPermission } from '@shared/types'
-import { isTranslationKeyDebugModeEnabled } from '@/i18n/core/i18n.shared'
-import { messages } from '@/i18n/messages'
+import { isTranslationKeyDebugModeEnabled } from '@/i18n'
+import { messages } from '@/i18n'
 
 type ToolMessageSection =
   | 'toolNames'
@@ -9,7 +9,11 @@ type ToolMessageSection =
   | 'categoryDescriptions'
   | 'permissionNames'
 
-function readToolMessage(locale: AppLocale, section: ToolMessageSection, id: string): string | null {
+function readToolMessage(
+  locale: AppLocale,
+  section: ToolMessageSection,
+  id: string
+): string | null {
   if (isTranslationKeyDebugModeEnabled()) {
     return `tools.${section}.${id}`
   }

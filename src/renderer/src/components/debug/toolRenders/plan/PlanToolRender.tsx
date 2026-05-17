@@ -6,14 +6,14 @@ import {
   WarningCircleIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 
 import { Paragraph, Text } from '@velaros/ui-foundation'
 import { ToolDisclosureCard } from '@velaros/ui-velar'
 
 import type { ToolCallBlock } from '@shared/types'
-import { StyleUtils } from '@utils/style/style.utils'
 import { getToolDisplayName, normalizeInline } from '@utils/tool/toolCallSummary.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/debug/toolRenders/plan/PlanToolRender.module.css'
 
@@ -235,10 +235,7 @@ function PlanStepsPreview({
         return (
           <li
             key={step.id ?? `${index}:${step.title}`}
-            className={cx(
-              'planStep',
-              `planStep${tone[0].toUpperCase()}${tone.slice(1)}`
-            )}
+            className={cx('planStep', `planStep${tone[0].toUpperCase()}${tone.slice(1)}`)}
           >
             <span className={styles.stepIcon} aria-hidden="true">
               {getStepIcon(tone)}

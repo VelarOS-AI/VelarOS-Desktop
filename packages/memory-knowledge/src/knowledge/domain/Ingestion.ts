@@ -54,7 +54,7 @@ class KnowledgeIngestion {
   ) {}
 
   /** 带 TTL 的工作区文档同步入口。 */
-  public async ensureWorkspaceSynced(
+  async ensureWorkspaceSynced(
     workspaceRoot: string,
     options: KnowledgeWorkspaceSyncOptions = {}
   ): Promise<KnowledgeWorkspaceSyncResult> {
@@ -76,7 +76,7 @@ class KnowledgeIngestion {
   }
 
   /** 扫描并同步 markdown/text/json/config 等文档类知识。 */
-  public async syncWorkspace(
+  async syncWorkspace(
     workspaceRoot: string,
     options: KnowledgeWorkspaceSyncOptions = {}
   ): Promise<KnowledgeWorkspaceSyncResult> {
@@ -166,7 +166,7 @@ class KnowledgeIngestion {
   }
 
   /** 同步本次搜索相关的代码候选文件。 */
-  public async syncCodeCandidates(
+  async syncCodeCandidates(
     workspaceRoot: string,
     options: Pick<KnowledgeSearchOptions, 'pathHints' | 'symbolHints' | 'documentIds'>
   ): Promise<KnowledgeCodeSyncResult> {

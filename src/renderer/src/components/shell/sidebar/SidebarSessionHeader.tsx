@@ -4,7 +4,7 @@ import type { ReactElement } from 'react'
 import { IconButton, Inline, Text } from '@velaros/ui-foundation'
 
 import { type ChatSessionKind } from '@hooks/chat'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
 

@@ -23,7 +23,7 @@ import {
 } from '@hooks/settings/model/useProviderModelSettings'
 import { useTeamModelConfigImportSettings } from '@hooks/settings/model/useTeamModelConfigImportSettings'
 import { downloadTextFile } from '@utils/dom/download.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 const CustomAdapterTemplateFilename = 'velaros-custom-model-adapter.template.js'
 
@@ -82,16 +82,14 @@ interface UseModelSettingsReturn {
 
 export function useModelSettings(): UseModelSettingsReturn {
   const { t } = useI18n()
+  const { execution, modelProvider } = useSystemConfig()
+  const { agentExperienceMode, maxSteps, setAgentExperienceMode, setMaxSteps } = execution
   const {
-    agentExperienceMode,
-    maxSteps,
     memoryEmbedding,
     providerRuntimeConfigs,
-    setAgentExperienceMode,
-    setMaxSteps,
     setMemoryEmbeddingConfig,
     setProviderRuntimeConfig,
-  } = useSystemConfig()
+  } = modelProvider
   const {
     config: cfg,
     error: chatConfigError,

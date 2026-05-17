@@ -1,7 +1,7 @@
 import type { KnowledgeSearchResult } from '@velaros/core/types'
 
 class KnowledgeContext {
-  public buildKnowledgeRecallContext(results: KnowledgeSearchResult[]): string | null {
+  buildKnowledgeRecallContext(results: KnowledgeSearchResult[]): string | null {
     if (results.isEmpty) {
       return null
     }
@@ -21,7 +21,7 @@ class KnowledgeContext {
     ].join('\n\n')
   }
 
-  public buildCodeRecallContext(results: KnowledgeSearchResult[]): string | null {
+  buildCodeRecallContext(results: KnowledgeSearchResult[]): string | null {
     if (results.isEmpty) {
       return null
     }

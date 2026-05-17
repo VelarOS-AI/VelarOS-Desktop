@@ -3,7 +3,7 @@ import type { BrowserWaitForSelectorOptions } from './types'
 /** 构造等待 selector 出现/可见的页面脚本。 */
 class BrowserWaitForSelectorScriptBuilder {
   /** 轮询 selector，命中后返回目标描述，超时也返回最终状态。 */
-  public buildWaitForSelectorScript(options: BrowserWaitForSelectorOptions): string {
+  buildWaitForSelectorScript(options: BrowserWaitForSelectorOptions): string {
     const payload = JSON.stringify({
       selector: options.selector,
       visible: options.visible === true,

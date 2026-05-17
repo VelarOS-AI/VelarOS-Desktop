@@ -19,7 +19,7 @@ import {
   getWorkbenchGitChangeItemTone,
   type WorkbenchGitChangeItem,
 } from '@/features/workbench/models/git/workbenchGitModel'
-import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+import type { I18nContextValue } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

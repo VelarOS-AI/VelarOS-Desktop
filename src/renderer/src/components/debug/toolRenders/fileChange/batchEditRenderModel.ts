@@ -2,7 +2,7 @@ import { type SystemFileChangePreviewResult, type ToolCallBlock } from '@shared/
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { buildFileDiffSummary, type FileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
 
 export type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
@@ -49,12 +49,12 @@ function readString(record: Record<string, unknown> | null, key: string): string
 
 function readNumber(record: Record<string, unknown> | null, key: string): number | null {
   return record && typeof record[key] === 'number' && Number.isFinite(record[key])
-    ? (record[key])
+    ? record[key]
     : null
 }
 
 function readBoolean(record: Record<string, unknown> | null, key: string): boolean | null {
-  return record && typeof record[key] === 'boolean' ? (record[key]) : null
+  return record && typeof record[key] === 'boolean' ? record[key] : null
 }
 
 function readRecordsArray(

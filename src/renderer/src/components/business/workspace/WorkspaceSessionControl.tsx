@@ -6,7 +6,7 @@ import { Button } from '@velaros/ui-foundation'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
 import { useWorkspaceSessionRootSwitcher } from '@hooks/workspace/useWorkspaceSessionRootSwitcher'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import { WorkspaceSessionAddButton } from './WorkspaceSessionAddButton'
 import {

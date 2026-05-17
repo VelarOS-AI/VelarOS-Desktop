@@ -16,10 +16,10 @@ import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 const cx = StyleUtils.bindCx(styles)
 const ROW_HEIGHT = 23
 const TREE_INDENT = 16
-/** Extra inset after arborist indent; trimmed by {@link TREE_ROW_CONTENT_LEFT_TRIM_PX} toward panel edge. */
+/** 树缩进后的额外内边距；会被内容左移量向面板边缘抵消。 */
 const TREE_ROW_SIDE_GUTTER = 4
 const TREE_ROW_ROOT_SIDE_GUTTER = 2
-/** Pull directory rows further left (subtract from leading gutter only; trailing gutter unchanged). */
+/** 将目录行继续向左拉，只减少前导间距，保留尾部间距。 */
 const TREE_ROW_CONTENT_LEFT_TRIM_PX = 4
 const DEFAULT_TREE_WIDTH = 280
 
@@ -69,7 +69,7 @@ interface TreeNodeRendererExtraProps {
   onContextMenuEntry: (entry: WorkbenchDirectoryEntry, event: MouseEvent) => void
 }
 
-/** arborist passes inline `paddingLeft` indent — merge horizontal gutters vs panel chrome. */
+/** 合并树组件传入的行内缩进和面板横向留白。 */
 function arboristTreeRowOuterStyle(
   style: CSSProperties | undefined,
   entry: Pick<WorkbenchDirectoryEntry, 'path'>

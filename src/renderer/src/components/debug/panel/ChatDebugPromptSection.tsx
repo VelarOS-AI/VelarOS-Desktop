@@ -4,7 +4,7 @@ import { Paragraph, Stack } from '@velaros/ui-foundation'
 
 import { type ChatTurnContextSnapshot } from '@hooks/chat'
 import { formatDebugValue } from '@utils/chat/chatTrace.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import { getExpectedOutputLabel, getRuntimeSourceLabel, getWorkflowLabel } from './ChatDebug.shared'
 

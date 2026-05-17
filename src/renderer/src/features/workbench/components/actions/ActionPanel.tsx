@@ -1,4 +1,4 @@
-import { type ReactElement,useEffect, useMemo, useState } from 'react'
+import { type ReactElement, useEffect, useMemo, useState } from 'react'
 import {
   ArrowsClockwiseIcon,
   CheckCircleIcon,
@@ -10,7 +10,6 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
-import { rendererIpc } from '@/ipc'
 
 import { Button, Text, Title } from '@velaros/ui-foundation'
 import { CopyButton } from '@velaros/ui-velar'
@@ -51,7 +50,8 @@ import type {
   WorkbenchProjectBundle,
   WorkbenchSelectionBundle,
 } from '@/features/workbench/types/workbenchSurfaceBundles'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

@@ -9,7 +9,7 @@ import {
   type WorkspaceVerificationSummary,
 } from '@shared/types'
 import { getToolDisplayName } from '@utils/tool/toolCallSummary.utils'
-import { translateMessage } from '@/i18n/core/i18n.shared'
+import { translateMessage } from '@/i18n'
 
 import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
 
@@ -125,7 +125,10 @@ export function inferCommandPurpose(
       return translateMessage(locale, 'commandTool.purposeBuild')
   }
 
-  const tokens = command.trim().split(/\s+/).filter((value) => !!value)
+  const tokens = command
+    .trim()
+    .split(/\s+/)
+    .filter((value) => !!value)
   const first = tokens[0]?.toLowerCase() ?? ''
   const second = tokens[1]?.toLowerCase() ?? ''
   const third = tokens[2]?.toLowerCase() ?? ''

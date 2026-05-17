@@ -33,7 +33,7 @@ class AirJellyGatewaySigner {
   private secret: Buffer | null = null
 
   /** 构造带签名的 fetch init。 */
-  public buildSignedInit(
+  buildSignedInit(
     config: AirJellyGatewayRuntimeConfig,
     input: FetchInput,
     init: FetchInit | undefined,

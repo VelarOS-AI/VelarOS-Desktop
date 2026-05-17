@@ -8,7 +8,7 @@ import { WorkbenchUnifiedDiffRows } from '@/features/workbench/components/git/Wo
 import { formatWorkbenchGitCommitDate } from '@/features/workbench/models/git/changesPanel.model'
 import type { WorkbenchCommitDiffPreview } from '@/features/workbench/models/git/changesPanel.types'
 import type { WorkbenchUnifiedDiffRow } from '@/features/workbench/models/git/workbenchGitDiffModel'
-import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+import type { I18nContextValue } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

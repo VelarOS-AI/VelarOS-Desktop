@@ -55,7 +55,7 @@ Use HTML with inline script for explainers and controls.
 - Put controls at the top or near the thing they affect.
 - Use sliders, toggles, buttons, segmented controls, and live readouts.
 - Round every displayed number with Math.round(), toFixed(), or Intl.NumberFormat.
-- Prefer simple requestAnimationFrame or CSS transform/opacity animations.
+- Prefer CSS transform/opacity animations, or TimerScope.nextFrame when JavaScript needs to join a native animation frame.
 - Respect reduced motion with @media (prefers-reduced-motion: no-preference) for decorative loops.
 - Use sendPrompt() when the user should drive depth: e.g. "Show details for …", "Drill into step …", or "Render the next widget focused on …" so the host runs another model turn and you emit a fresh show_widget. Keep local JS for pure filtering, math, and UI toggles that do not need new HTML from the model.
 `

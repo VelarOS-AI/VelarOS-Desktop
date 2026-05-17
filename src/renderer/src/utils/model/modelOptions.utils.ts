@@ -4,7 +4,7 @@ import {
   OpenRouterFreeModelId,
 } from '@shared/constants/modelCatalog'
 import type { ChatProviderId } from '@shared/types'
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
 
 export interface ModelSelectOption {
   value: string

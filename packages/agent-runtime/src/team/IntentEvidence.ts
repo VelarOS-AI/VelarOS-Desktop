@@ -111,7 +111,7 @@ const ApprovalSystemPatterns = [
 ]
 
 class IntentEvidenceBuilder {
-  public build(text: string, hasWorkspaceRoot: boolean): IntentEvidence {
+  build(text: string, hasWorkspaceRoot: boolean): IntentEvidence {
     const scores = this.scoreIntentSignals(text)
     const needsBrowser = this.hasAnyPattern(text, BrowserNeedPatterns)
     const needsOfficeArtifact = this.detectOfficeArtifactNeed(text)

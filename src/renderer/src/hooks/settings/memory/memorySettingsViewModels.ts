@@ -35,7 +35,7 @@ import {
   type MemoryRecordListProps,
   STATUS_KEYS,
 } from '@components/business/memory'
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
 import {
   getMemoryWorkspaceRoot,
   readMemoryMetaString,

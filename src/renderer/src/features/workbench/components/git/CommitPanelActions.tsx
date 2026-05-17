@@ -12,7 +12,7 @@ import { BubbleTooltip } from '@velaros/ui-foundation'
 
 import type { SystemWorkspaceGitSummary } from '@shared/types'
 import type { CommitPanelPrimaryAction } from '@/features/workbench/models/git/commitPanel.model'
-import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+import type { I18nContextValue } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

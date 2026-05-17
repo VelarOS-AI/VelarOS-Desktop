@@ -32,7 +32,7 @@ class EnvironmentAnalyzer {
   ) {}
 
   /** 刷新 shell 环境缓存，并返回 shell 路径和变量数量。 */
-  public async refreshShellEnvironment(): Promise<SystemShellEnvironmentRefreshResult> {
+  async refreshShellEnvironment(): Promise<SystemShellEnvironmentRefreshResult> {
     const shellEnv = await this.shellEnvService.refreshShellEnv()
     return {
       shell: this.shellEnvService.getShellPath(shellEnv),
@@ -46,7 +46,7 @@ class EnvironmentAnalyzer {
    *
    * 会先检查内置工具命令是否存在于 PATH，再交给 ToolEnvironment 记录状态和生成提示。
    */
-  public async getSystemToolPromptHints(): Promise<SystemToolPromptHint[]> {
+  async getSystemToolPromptHints(): Promise<SystemToolPromptHint[]> {
     const shellEnv = await this.shellEnvService.getShellEnv()
     const pathEntries = this.resolvePathEntries(shellEnv)
     const availability = systemToolEnvironmentStore
@@ -57,7 +57,7 @@ class EnvironmentAnalyzer {
   }
 
   /** 主动为某个缺失工具命令生成安装建议。 */
-  public createSystemToolInstallSuggestion(input: {
+  createSystemToolInstallSuggestion(input: {
     command: string
     reason: string
     scope: 'workspace' | 'system'
@@ -70,7 +70,7 @@ class EnvironmentAnalyzer {
    *
    * 安装命令执行后会刷新 shell 环境，并重新探测该工具是否已经可用。
    */
-  public async installSystemTool(request: SystemToolInstallRequest): Promise<SystemToolInstallResult> {
+  async installSystemTool(request: SystemToolInstallRequest): Promise<SystemToolInstallResult> {
     const suggestion = systemToolEnvironmentStore.getSuggestionById(request.suggestionId)
     if (!suggestion) {
       throw new AppError('VALIDATION', `未知的系统工具安装建议：${request.suggestionId}`)
@@ -133,7 +133,7 @@ class EnvironmentAnalyzer {
    *
    * 返回 OS、shell PATH、session 工作区以及指定命令/默认命令的可用性。
    */
-  public async inspectEnvironment(
+  async inspectEnvironment(
     sessionId: string,
     commands?: string[]
   ): Promise<SystemEnvironmentInspection> {

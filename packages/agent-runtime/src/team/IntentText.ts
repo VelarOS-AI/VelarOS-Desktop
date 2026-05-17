@@ -1,7 +1,7 @@
 import type { ModelMessage } from 'ai'
 
 class IntentTextExtractor {
-  public extractLatestUserText(messages: ModelMessage[]): string {
+  extractLatestUserText(messages: ModelMessage[]): string {
     for (let index = messages.length - 1; index >= 0; index -= 1) {
       const message = messages[index]
       if (message.role !== 'user') {

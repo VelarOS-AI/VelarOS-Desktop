@@ -92,12 +92,12 @@ export interface KnowledgeTextSearchRow {
  */
 class KnowledgeRows {
   /** 序列化 JSON 字段。 */
-  public serializeJson(value: unknown): string {
+  serializeJson(value: unknown): string {
     return JSON.stringify(value)
   }
 
   /** 将 tags 数组转成 FTS 可索引文本。 */
-  public buildSearchTagsText(tags: string[]): string {
+  buildSearchTagsText(tags: string[]): string {
     return tags
       .map((tag) => tag.trim())
       .filter((tag) => !tag.isBlank)
@@ -105,7 +105,7 @@ class KnowledgeRows {
   }
 
   /** 将 knowledge_documents 行映射成 KnowledgeRecord。 */
-  public mapKnowledgeRow(row: KnowledgeDocumentRow): KnowledgeRecord {
+  mapKnowledgeRow(row: KnowledgeDocumentRow): KnowledgeRecord {
     return {
       id: row.id,
       workspaceRoot: row.workspace_root,
@@ -128,7 +128,7 @@ class KnowledgeRows {
   }
 
   /** 将 knowledge_file_index 行映射成文件索引快照。 */
-  public mapKnowledgeFileIndexRow(row: KnowledgeFileIndexRow): KnowledgeFileIndexRecord {
+  mapKnowledgeFileIndexRow(row: KnowledgeFileIndexRow): KnowledgeFileIndexRecord {
     return {
       knowledgeId: row.knowledge_id,
       workspaceRoot: row.workspace_root,
@@ -145,7 +145,7 @@ class KnowledgeRows {
   }
 
   /** 创建所有来源类型的零值统计，避免诊断结果缺字段。 */
-  public createEmptySourceKindCounts(): KnowledgeSourceKindCounts {
+  createEmptySourceKindCounts(): KnowledgeSourceKindCounts {
     return {
       markdown: 0,
       text: 0,
@@ -156,7 +156,7 @@ class KnowledgeRows {
   }
 
   /** 构建文件索引诊断统计。 */
-  public buildKnowledgeFileIndexStats(
+  buildKnowledgeFileIndexStats(
     trackedBySourceKind: KnowledgeSourceKindCounts
   ): KnowledgeFileIndexStats {
     return {
@@ -166,7 +166,7 @@ class KnowledgeRows {
   }
 
   /** 将用户查询转为安全的 SQLite FTS MATCH 表达式。 */
-  public sanitizeFtsQuery(query: string): string {
+  sanitizeFtsQuery(query: string): string {
     const normalized = query.replace(/[^\p{L}\p{N}\s/_-]/gu, ' ').trim()
 
     if (normalized.isBlank) {

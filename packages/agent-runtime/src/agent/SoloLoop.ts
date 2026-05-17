@@ -235,7 +235,7 @@ class SoloStreamLoop<
   }
 
   /** 运行完整 solo loop，直到完成、失败、中断或达到 maxSteps。 */
-  public async execute(
+  async execute(
     args: ExecuteSoloModeStreamLoopArgs<TContext, TEvents>
   ): Promise<SoloModeStreamLoopResult> {
     let codingSignals = args.codingSignals ?? null

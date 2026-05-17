@@ -73,7 +73,7 @@ class SelfIterationDomainService {
   ) {}
 
   /** 创建一次自迭代 run，并记录 created 事件。 */
-  public createRun(input: SelfIterationCreateRunRequest): SelfIterationRunRecord {
+  createRun(input: SelfIterationCreateRunRequest): SelfIterationRunRecord {
     this.assertDevelopmentWorkspace(input.workspaceRoot)
     const run = this.store.createRun({
       ...input,
@@ -93,20 +93,20 @@ class SelfIterationDomainService {
   }
 
   /** 获取当前会话/工作区的自迭代快照。 */
-  public getSnapshot(request: SelfIterationSnapshotRequest): SelfIterationSnapshot {
+  getSnapshot(request: SelfIterationSnapshotRequest): SelfIterationSnapshot {
     this.assertDevelopmentWorkspace(request.workspaceRoot)
     return this.store.getSnapshot(request)
   }
 
   /** 追加自迭代事件。 */
-  public appendEvent(input: SelfIterationAppendEventRequest): SelfIterationEventRecord {
+  appendEvent(input: SelfIterationAppendEventRequest): SelfIterationEventRecord {
     const run = this.requireRun(input.runId)
     this.assertDevelopmentWorkspace(run.workspaceRoot)
     return this.store.appendEvent(input)
   }
 
   /** 更新 run 状态，并记录状态事件。 */
-  public updateRun(input: SelfIterationUpdateRunRequest): SelfIterationRunRecord {
+  updateRun(input: SelfIterationUpdateRunRequest): SelfIterationRunRecord {
     const run = this.requireRun(input.runId)
     this.assertDevelopmentWorkspace(run.workspaceRoot)
     const updated = this.store.updateRun(input)
@@ -125,7 +125,7 @@ class SelfIterationDomainService {
   }
 
   /** 启动自迭代运行目标。 */
-  public async startTarget(
+  async startTarget(
     input: SelfIterationTargetStartRequest
   ): Promise<SelfIterationTargetProcessState> {
     this.assertDevelopmentWorkspace(input.workspaceRoot)
@@ -165,7 +165,7 @@ class SelfIterationDomainService {
   }
 
   /** 停止运行目标。 */
-  public stopTarget(input: SelfIterationTargetStopRequest): SelfIterationTargetProcessState {
+  stopTarget(input: SelfIterationTargetStopRequest): SelfIterationTargetProcessState {
     this.assertDevelopmentWorkspace(input.workspaceRoot)
     this.assertForeignViewerBlocked(input)
     const next = this.targetProcessStore.stop(input.force === true)
@@ -174,7 +174,7 @@ class SelfIterationDomainService {
   }
 
   /** 获取运行目标进程状态。 */
-  public getTargetState(request: SelfIterationTargetRequest): SelfIterationTargetProcessState {
+  getTargetState(request: SelfIterationTargetRequest): SelfIterationTargetProcessState {
     this.assertDevelopmentWorkspace(request.workspaceRoot)
     this.reconcileTargetOwnership()
     const raw = this.targetProcessStore.getState()
@@ -182,7 +182,7 @@ class SelfIterationDomainService {
   }
 
   /** 生成运行目标诊断。 */
-  public diagnoseTarget(input: SelfIterationTargetRequest): SelfIterationTargetDiagnostic {
+  diagnoseTarget(input: SelfIterationTargetRequest): SelfIterationTargetDiagnostic {
     this.assertDevelopmentWorkspace(input.workspaceRoot)
     this.reconcileTargetOwnership()
     const masked = this.maskTargetForViewer(this.targetProcessStore.getState(), input.chatSessionId ?? null)
@@ -190,7 +190,7 @@ class SelfIterationDomainService {
   }
 
   /** 通过远程调试端口采集目标页面快照。 */
-  public async inspectTarget(
+  async inspectTarget(
     input: SelfIterationTargetInspectRequest
   ): Promise<SelfIterationTargetRuntimeSnapshot> {
     this.assertDevelopmentWorkspace(input.workspaceRoot)
@@ -199,7 +199,7 @@ class SelfIterationDomainService {
   }
 
   /** 通过目标页面注入的 bridge 给运行目标聊天会话发消息。 */
-  public async chatWithTarget(
+  async chatWithTarget(
     input: SelfIterationTargetChatRequest
   ): Promise<SelfIterationTargetChatResult> {
     this.assertDevelopmentWorkspace(input.workspaceRoot)
@@ -208,7 +208,7 @@ class SelfIterationDomainService {
   }
 
   /** 将隔离目标分支推广回源工作区。 */
-  public async promoteTarget(
+  async promoteTarget(
     input: SelfIterationPromoteTargetRequest
   ): Promise<SelfIterationPromotionResult> {
     this.assertDevelopmentWorkspace(input.workspaceRoot)
@@ -257,13 +257,13 @@ class SelfIterationDomainService {
    * 确保 session 主线分支和 worktree 已初始化。
    * 由用户发第一条消息时在后台异步调用，不阻塞响应。
    */
-  public async initSessionBranch(workspaceRoot: string, sessionId: string): Promise<void> {
+  async initSessionBranch(workspaceRoot: string, sessionId: string): Promise<void> {
     this.assertDevelopmentWorkspace(workspaceRoot)
     await this.targetWorkspaceStore.ensureSessionBranch(workspaceRoot, sessionId)
   }
 
   /** 查询 session worktree 的存在状态及是否已合并到项目主分支。删除前由前端调用。 */
-  public async getWorktreeStatus(
+  async getWorktreeStatus(
     workspaceRoot: string,
     sessionId: string
   ): Promise<{ exists: boolean; merged: boolean }> {
@@ -272,7 +272,7 @@ class SelfIterationDomainService {
   }
 
   /** 用 git 检查当前目标隔离 worktree 是否仍有待推广变更。 */
-  public async getTargetWorktreeHasPendingChanges(request: SelfIterationTargetRequest): Promise<boolean> {
+  async getTargetWorktreeHasPendingChanges(request: SelfIterationTargetRequest): Promise<boolean> {
     this.assertDevelopmentWorkspace(request.workspaceRoot)
     this.reconcileTargetOwnership()
     const target = this.maskTargetForViewer(this.targetProcessStore.getState(), request.chatSessionId ?? null)
@@ -285,7 +285,7 @@ class SelfIterationDomainService {
   }
 
   /** 删除 session worktree 及对应本地分支。force=true 时强制跳过未合并检查。 */
-  public async deleteSessionWorktree(
+  async deleteSessionWorktree(
     workspaceRoot: string,
     sessionId: string,
     force: boolean
@@ -294,7 +294,7 @@ class SelfIterationDomainService {
     await this.targetWorkspaceStore.deleteSessionWorktree(workspaceRoot, sessionId, force)
   }
   /** 销毁自迭代目标进程。 */
-  public dispose(): void {
+  dispose(): void {
     this.targetOwnerChatSessionId = null
     this.targetProcessStore.dispose()
   }

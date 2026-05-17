@@ -7,7 +7,7 @@ import { Text } from '@velaros/ui-foundation'
 import type { SystemWorkspaceGitSummary, WorkspaceGitBranch } from '@shared/types'
 import { ChangesPanelBranchBox } from '@/features/workbench/components/git/ChangesPanelBranchBox'
 import { ChangesPanelBranchList } from '@/features/workbench/components/git/ChangesPanelBranchList'
-import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+import type { I18nContextValue } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

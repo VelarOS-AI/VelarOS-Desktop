@@ -33,7 +33,7 @@ class DefaultEditorStore {
   constructor(private readonly shellEnvService: ShellEnvService) {}
 
   /** 列出可用默认编辑器选项。 */
-  public async listDefaultEditors(): Promise<SystemDefaultEditorOption[]> {
+  async listDefaultEditors(): Promise<SystemDefaultEditorOption[]> {
     if (!this.cachedOptions) {
       this.cachedOptions = this.loadDefaultEditors()
     }
@@ -95,7 +95,7 @@ class DefaultEditorStore {
     try {
       return await this.shellEnvService.getShellEnv()
     } catch (error) {
-      this.log.debug('failed to load shell env for default editor detection', { error })
+      this.log.debug('读取 shell 环境以检测默认编辑器失败', { error })
       return { ...process.env }
     }
   }
@@ -144,7 +144,7 @@ class DefaultEditorStore {
         }
       }
     } catch (error) {
-      this.log.debug('failed to query macOS application metadata index', {
+      this.log.debug('查询 macOS 应用元数据索引失败', {
         bundleName,
         error,
       })
@@ -189,7 +189,7 @@ class DefaultEditorStore {
       const icon = await app.getFileIcon(path, { size: 'normal' })
       return icon.isEmpty() ? null : icon.toDataURL()
     } catch (error) {
-      this.log.debug('failed to load default editor icon', { path, error })
+      this.log.debug('读取默认编辑器图标失败', { path, error })
       return null
     }
   }
@@ -200,7 +200,7 @@ class DefaultEditorStore {
       await access(path, constants.F_OK)
       return true
     } catch (error) {
-      this.log.debug('failed to check default editor path existence', { path, error })
+      this.log.debug('检查默认编辑器路径是否存在失败', { path, error })
       return false
     }
   }
@@ -211,7 +211,7 @@ class DefaultEditorStore {
       await access(path, constants.X_OK)
       return true
     } catch (error) {
-      this.log.debug('failed to check default editor executable bit', { path, error })
+      this.log.debug('检查默认编辑器可执行位失败', { path, error })
       return false
     }
   }

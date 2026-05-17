@@ -13,7 +13,7 @@ class WriteLeaseCoordinator {
   private readonly leases = new Map<string, WorkspaceWriteLease>()
 
   /** 在指定 workspaceRoot/scope 的写租约下运行 action。 */
-  public async runWithLease<T>(
+  async runWithLease<T>(
     workspaceRoot: string | null,
     scope: string | null,
     holderTaskId: string,
@@ -61,7 +61,7 @@ class WriteLeaseCoordinator {
   }
 
   /** 读取当前租约持有者。 */
-  public getLease(workspaceRoot: string | null, scope: string | null): WorkspaceWriteLease | null {
+  getLease(workspaceRoot: string | null, scope: string | null): WorkspaceWriteLease | null {
     if (!workspaceRoot || !scope) {
       return null
     }

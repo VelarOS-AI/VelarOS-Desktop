@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { SelectOption } from '@velaros/ui-foundation'
 
 import { useLatest } from '@hooks/generic'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 interface WorkbenchRunConfigurationLike {
   command: string

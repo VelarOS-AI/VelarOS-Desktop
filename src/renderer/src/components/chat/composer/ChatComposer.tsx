@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 
-import { type CascadingMenuSubmenuLayout,Select } from '@velaros/ui-foundation'
+import { type CascadingMenuSubmenuLayout, Select } from '@velaros/ui-foundation'
 
 import { ModelSelectionControl } from '@components/business/model'
 
@@ -33,7 +33,7 @@ export interface ChatComposerControl {
 interface ChatComposerProps {
   control: ChatComposerControl
   density?: 'default' | 'compact'
-  /** Passed to `ChatInput` for the + menu; defaults from `density` when omitted. */
+  /** 传给输入框的加号菜单；未传时按密度自动选择。 */
   addMenuSubmenuLayout?: CascadingMenuSubmenuLayout
 }
 

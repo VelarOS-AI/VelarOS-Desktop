@@ -93,7 +93,7 @@ class ChatMessages {
    * 注意：assistant 消息中的 toolCalls 会被拆出为独立的 tool messages，
    * 调用方不需要再处理 toolResult 关联。
    */
-  public toModelMessages(messages: SerializedMessage[]): ModelMessage[] {
+  toModelMessages(messages: SerializedMessage[]): ModelMessage[] {
     const modelMessages: ModelMessage[] = []
 
     for (const message of messages) {

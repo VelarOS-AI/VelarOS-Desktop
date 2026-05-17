@@ -1,9 +1,9 @@
 import { type ReactElement } from 'react'
 import { PlayIcon, SpinnerGapIcon, StopCircleIcon, TerminalWindowIcon } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 
 import { IconButton, Inline, Input } from '@velaros/ui-foundation'
 
-import { StyleUtils } from '@utils/style/style.utils'
 import { normalizeSelfIterationLoopMaxRounds } from '@/features/devConsole/selfIteration/selfIterationSupervisorLoop'
 
 import styles from '@/styles/features/devConsole/DevConsolePage.module.css'

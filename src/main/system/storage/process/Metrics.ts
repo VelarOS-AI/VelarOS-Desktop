@@ -23,7 +23,7 @@ class ProcessMetrics {
   constructor(private readonly processes: ProcessStore) {}
 
   /** 获取一次系统资源快照。 */
-  public async getSystemMetrics(): Promise<SystemMetricsSnapshot> {
+  async getSystemMetrics(): Promise<SystemMetricsSnapshot> {
     const shellEnv = await shellEnvService.getShellEnv()
     // CPU、磁盘、swap 和 top processes 可以并行采样，减少系统面板刷新延迟。
     const [cpuUsagePercent, diskStats, swapStats, topProcesses] = await Promise.all([
@@ -101,7 +101,7 @@ class ProcessMetrics {
 
         return Number(match[1]) + Number(match[2])
       } catch (error) {
-        this.log.debug('failed to read CPU usage percent', { error })
+        this.log.debug('读取 CPU 使用率失败', { error })
         return null
       }
     }
@@ -140,7 +140,7 @@ class ProcessMetrics {
         totalBytes: totalBlocks * 1024,
       }
     } catch (error) {
-      this.log.debug('failed to read disk stats', { error })
+      this.log.debug('读取磁盘统计失败', { error })
       return null
     }
   }
@@ -170,7 +170,7 @@ class ProcessMetrics {
         totalBytes: this.convertSizedValueToBytes(Number(totalMatch[1]), totalMatch[2]),
       }
     } catch (error) {
-      this.log.debug('failed to read swap stats', { error })
+      this.log.debug('读取交换区统计失败', { error })
       return null
     }
   }

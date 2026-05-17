@@ -34,7 +34,7 @@ class GitMessageGenerator {
    *
    * paths 存在时只根据这些文件的状态和 diff 生成；工作区没有相关改动时返回 null。
    */
-  public async generate(
+  async generate(
     sessionId: string,
     locale: AppLocale,
     paths?: readonly string[]

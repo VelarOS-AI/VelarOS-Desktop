@@ -1,4 +1,4 @@
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 

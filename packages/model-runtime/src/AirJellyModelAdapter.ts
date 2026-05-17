@@ -44,13 +44,13 @@ class AirJellyModelAdapter extends ModelAdapter {
   }
 
   /** 创建动态 LanguageModel。 */
-  public createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
+  createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
     const gatewayUrl = airJellyGatewayClient.resolveGatewayUrl(this.resolveBaseURL(config))
     return () => new AirJellyDynamicLanguageModel(gatewayUrl)
   }
 
   /** AirJelly embedding 走 Gateway 自定义接口，并可提供 execute 直接执行。 */
-  public createEmbeddingRequest(
+  createEmbeddingRequest(
     config: ModelAdapterConfig,
     _model: string,
     texts: string[]
@@ -104,13 +104,13 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
   constructor(private readonly gatewayUrl: string) {}
 
   /** 非流式生成入口。 */
-  public async doGenerate(options: LanguageModelV3CallOptions): Promise<LanguageModelV3GenerateResult> {
+  async doGenerate(options: LanguageModelV3CallOptions): Promise<LanguageModelV3GenerateResult> {
     const { model, config } = await this.resolveModel()
     return model.doGenerate(this.applyRuntimeOptions(options, config))
   }
 
   /** 流式生成入口。 */
-  public async doStream(options: LanguageModelV3CallOptions): Promise<LanguageModelV3StreamResult> {
+  async doStream(options: LanguageModelV3CallOptions): Promise<LanguageModelV3StreamResult> {
     const { model, config } = await this.resolveModel()
     return model.doStream(this.applyRuntimeOptions(options, config))
   }

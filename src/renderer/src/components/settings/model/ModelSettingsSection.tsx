@@ -9,7 +9,7 @@ import {
   TeamModelConfigImportCard,
 } from '@components/business/model'
 import { useModelSettings } from '@hooks/settings/model/useModelSettings'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 interface ModelSettingsSectionProps {
   providerCardRef?: RefObject<HTMLDivElement | null>

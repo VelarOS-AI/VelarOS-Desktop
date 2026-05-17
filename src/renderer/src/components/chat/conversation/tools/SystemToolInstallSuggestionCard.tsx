@@ -1,4 +1,4 @@
-import { type ReactElement,useState } from 'react'
+import { type ReactElement, useState } from 'react'
 import {
   CaretLeftIcon,
   CaretRightIcon,
@@ -14,7 +14,7 @@ import { ActionCard, ActionCardIconButton } from '@velaros/ui-velar'
 
 import type { ContentBlock } from '@shared/types'
 import { useSystemToolInstallSuggestionViewModel } from '@hooks/chat/messages/useSystemToolInstallSuggestionViewModel'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 

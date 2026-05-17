@@ -19,7 +19,7 @@ class ToolBootstrap {
   ) {}
 
   /** 注册默认工具 provider；幂等，多次调用只会第一次生效。 */
-  public registerDefaults(): void {
+  registerDefaults(): void {
     if (this.isRegistered) return
 
     // provider 自己决定暴露哪些工具，Registry 负责建立索引和显式覆盖处理。

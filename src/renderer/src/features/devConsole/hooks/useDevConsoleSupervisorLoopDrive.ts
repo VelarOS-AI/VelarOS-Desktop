@@ -1,8 +1,7 @@
 import { type MutableRefObject, useEffect } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import type { ChatRunStatus } from '@hooks/chat'
-import { useMemoizedFn } from '@hooks/generic'
+import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import type { useDevConsoleLocalState } from '@/features/devConsole/hooks/useDevConsoleLocalState'
 import type { useSelfIterationLedger } from '@/features/devConsole/hooks/useSelfIterationLedger'
 import {
@@ -18,6 +17,7 @@ import {
   type SelfIterationSupervisorLoopPlan,
 } from '@/features/devConsole/selfIteration/selfIterationSupervisorLoop'
 import type { SelfIterationVerificationEvidence } from '@/features/devConsole/selfIteration/selfIterationVerification'
+import { rendererIpc } from '@/ipc'
 
 type MergeDevConsole = ReturnType<typeof useDevConsoleLocalState>[1]
 
@@ -47,12 +47,12 @@ export interface UseDevConsoleSupervisorLoopDriveInput {
   dispatchSupervisorLoopRound: (
     plan: SelfIterationSupervisorLoopPlan,
     nextRound: number,
-    reason: string,
+    reason: string
   ) => Promise<void>
   finishSupervisorLoop: (
     plan: SelfIterationSupervisorLoopPlan,
     outcome: 'stopped' | 'completed' | 'failed',
-    reason: string,
+    reason: string
   ) => Promise<void>
   commitSupervisorLoopPlan: (plan: SelfIterationSupervisorLoopPlan) => void
   dispatchSelfIterationPrompt: ReturnType<
@@ -62,7 +62,9 @@ export interface UseDevConsoleSupervisorLoopDriveInput {
     ReturnType<typeof useSelfIterationLedger>,
     'appendEvent' | 'updateRun' | 'refresh'
   >
-  stopTargetAfterInterruption: (reason: string) => Promise<{ ok: boolean; skipped: boolean; message?: string }>
+  stopTargetAfterInterruption: (
+    reason: string
+  ) => Promise<{ ok: boolean; skipped: boolean; message?: string }>
   stopStreaming: () => void
 }
 
@@ -73,7 +75,7 @@ export interface UseDevConsoleSupervisorLoopDriveResult {
 
 /** Supervisor plan restore/tick/decision effects plus stop/abort handlers that cooperate with target runtime teardown. */
 export function useDevConsoleSupervisorLoopDrive(
-  input: UseDevConsoleSupervisorLoopDriveInput,
+  input: UseDevConsoleSupervisorLoopDriveInput
 ): UseDevConsoleSupervisorLoopDriveResult {
   const {
     currentSessionId,
@@ -106,13 +108,14 @@ export function useDevConsoleSupervisorLoopDrive(
     stopTargetAfterInterruption,
     stopStreaming,
   } = input
+  const timers = useTimerScope('useDevConsoleSupervisorLoopDrive')
 
   useEffect(() => {
     const restored = readSelfIterationSupervisorLoopPlan()
     mergeDevConsole((prev) =>
       restored?.sessionId === currentSessionId && restored
         ? { supervisorLoopPlan: restored, loopMaxRounds: restored.maxRounds }
-        : { supervisorLoopPlan: restored, loopMaxRounds: prev.loopMaxRounds },
+        : { supervisorLoopPlan: restored, loopMaxRounds: prev.loopMaxRounds }
     )
   }, [currentSessionId, mergeDevConsole])
 
@@ -127,12 +130,18 @@ export function useDevConsoleSupervisorLoopDrive(
       return
     }
 
-    const timeout = window.setTimeout(() => {
-      mergeDevConsole((prev) => ({ supervisorLoopTick: prev.supervisorLoopTick + 1 }))
-    }, remaining)
+    const timeout = timers.after(
+      remaining,
+      () => {
+        mergeDevConsole((prev) => ({ supervisorLoopTick: prev.supervisorLoopTick + 1 }))
+      },
+      { label: 'selfIteration.supervisorLoopTick' }
+    )
 
-    return () => window.clearTimeout(timeout)
-  }, [currentSupervisorLoopPlan?.lastDispatchAt, mergeDevConsole, supervisorLoopIsActive])
+    return () => {
+      timeout.cancel()
+    }
+  }, [currentSupervisorLoopPlan?.lastDispatchAt, mergeDevConsole, supervisorLoopIsActive, timers])
 
   useEffect(() => {
     if (!supervisorLoopIsActive || !currentSupervisorLoopPlan || !activeSelfRun) {
@@ -191,7 +200,7 @@ export function useDevConsoleSupervisorLoopDrive(
       void dispatchSupervisorLoopRound(
         currentSupervisorLoopPlan,
         decision.nextRound,
-        decision.reason,
+        decision.reason
       )
       return
     }
@@ -199,7 +208,7 @@ export function useDevConsoleSupervisorLoopDrive(
     void finishSupervisorLoop(
       currentSupervisorLoopPlan,
       decision.kind === 'complete' ? 'completed' : 'failed',
-      decision.reason,
+      decision.reason
     )
   }, [
     activeSelfRun,
@@ -346,7 +355,7 @@ export function useDevConsoleSupervisorLoopDrive(
     await finishSupervisorLoop(
       currentSupervisorLoopPlan,
       'stopped',
-      'User stopped the supervised self-iteration loop.',
+      'User stopped the supervised self-iteration loop.'
     )
     await stopTargetAfterInterruption('supervisor-loop-stopped')
   })

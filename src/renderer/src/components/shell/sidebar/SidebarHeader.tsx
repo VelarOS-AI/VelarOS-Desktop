@@ -1,11 +1,11 @@
 import { SidebarSimpleIcon } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 import type { ReactElement } from 'react'
 
 import { Button, IconButton, Inline } from '@velaros/ui-foundation'
 
 import { VelarSailMark } from '@components/brand'
-import { StyleUtils } from '@utils/style/style.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import type { SidebarHeaderControl } from './sidebarSessionList.shared'
 

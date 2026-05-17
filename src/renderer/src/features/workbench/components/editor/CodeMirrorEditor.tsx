@@ -64,9 +64,8 @@ import {
   ViewPlugin,
   type ViewUpdate,
 } from '@codemirror/view'
-import { rendererIpc } from '@/ipc'
 
-import { useLatest } from '@hooks/generic'
+import { useLatest, useTimerScope } from '@hooks/generic'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
 import { buildWorkbenchCodeMirrorCompletionResult } from '@/features/workbench/models/editor/workbenchCodeMirrorCompletions'
 import { resolveWorkbenchCodeMirrorLanguage } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguage'
@@ -80,7 +79,8 @@ import {
 } from '@/features/workbench/models/editor/workbenchLanguagePluginInstallState'
 import type { WorkbenchProjectContextIndex } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -118,6 +118,7 @@ interface CodeMirrorEditorProps {
 }
 
 const externalValueSync = Annotation.define<boolean>()
+const log = Log.tag('codemirror-editor')
 const INDENT_GUIDE_STROKE_PX = 0.75
 const INDENT_GUIDE_COLOR = 'rgba(105, 118, 142, 0.26)'
 const IDENTIFIER_PATTERN = /[A-Za-z_$][\w$]*/g
@@ -537,7 +538,7 @@ const workbenchIndentGuideExtension = ViewPlugin.fromClass(
       this.decorations = buildIndentGuideDecorationsForViewport(view, this.columnsByLine)
     }
 
-    public update(update: ViewUpdate): void {
+    update(update: ViewUpdate): void {
       if (update.docChanged || update.viewportChanged) {
         if (update.docChanged) {
           this.columnsByLine = buildWorkbenchIdeaIndentGuideColumns(
@@ -579,6 +580,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     const contextMenuRef = useRef<HTMLDivElement>(null)
     const viewRef = useRef<EditorView | null>(null)
     const autoFoldedPathRef = useRef<string | null>(null)
+    const timers = useTimerScope('CodeMirrorEditor')
     const pathRef = useLatest(path)
     const projectContextIndexRef = useLatest(projectContextIndex)
     const callbacksRef = useLatest({
@@ -661,7 +663,13 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
             callbacksRef.current.onGoToDefinition(location.path, location.line, location.column)
             return
           }
-        } catch {
+        } catch (error) {
+          log.debug('查询语言服务定义失败，回退到索引', {
+            projectRoot,
+            path: pathRef.current,
+            language,
+            error,
+          })
           // Fall back to the lightweight project index below.
         }
       }
@@ -717,7 +725,13 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
             view.focus()
             return
           }
-        } catch {
+        } catch (error) {
+          log.debug('查询语言服务重命名失败，回退到本地重命名', {
+            projectRoot,
+            path: pathRef.current,
+            language,
+            error,
+          })
           // Fall back to current-file text rename below.
         }
       }
@@ -818,7 +832,8 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       if (languageSupportRef.current.languageId === 'json') {
         try {
           nextContent = `${JSON.stringify(JSON.parse(content), null, 2)}\n`
-        } catch {
+        } catch (error) {
+          log.debug('格式化 JSON 文档失败', { error })
           return
         }
       } else {
@@ -1145,18 +1160,21 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       emitCursorPosition(view, callbacksRef.current.onCursorPositionChange)
       if (path) {
         autoFoldedPathRef.current = path
-        window.requestAnimationFrame(() => {
-          if (viewRef.current === view) {
-            foldImportBlock(view)
-          }
-        })
+        timers.nextFrame(
+          () => {
+            if (viewRef.current === view) {
+              foldImportBlock(view)
+            }
+          },
+          { label: 'workbench.editor.autoFoldImports' }
+        )
       }
 
       return () => {
         view.destroy()
         viewRef.current = null
       }
-    }, [])
+    }, [timers])
 
     useEffect(() => {
       const view = viewRef.current
@@ -1209,12 +1227,15 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       }
 
       autoFoldedPathRef.current = path
-      window.requestAnimationFrame(() => {
-        if (viewRef.current === view) {
-          foldImportBlock(view)
-        }
-      })
-    }, [path, value])
+      timers.nextFrame(
+        () => {
+          if (viewRef.current === view) {
+            foldImportBlock(view)
+          }
+        },
+        { label: 'workbench.editor.autoFoldImports' }
+      )
+    }, [path, timers, value])
 
     return (
       <>

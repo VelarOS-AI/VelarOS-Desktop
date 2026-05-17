@@ -71,7 +71,7 @@ class ChatContextRetrievalService {
     )
   }
 
-  public async retrieveContextPayload(
+  async retrieveContextPayload(
     request: ChatContextRetrievePayloadRequest
   ): Promise<ChatContextRetrievedPayload> {
     const sessionId = request.sessionId.trim()
@@ -118,7 +118,7 @@ class ChatContextRetrievalService {
     }
   }
 
-  public async searchConversationHistory(
+  async searchConversationHistory(
     request: ChatContextSearchConversationHistoryRequest
   ): Promise<ChatContextSearchConversationHistoryResult> {
     const sessionId = request.sessionId.trim()
@@ -208,7 +208,7 @@ class ChatContextRetrievalService {
     }
   }
 
-  public async readEvidence(
+  async readEvidence(
     request: ChatContextReadEvidenceRequest
   ): Promise<ChatContextReadEvidenceResult> {
     const sessionId = request.sessionId.trim()
@@ -264,7 +264,7 @@ class ChatContextRetrievalService {
     }
   }
 
-  public async readToolPayload(
+  async readToolPayload(
     request: ChatContextReadToolPayloadRequest
   ): Promise<ChatContextRetrievedPayload> {
     return this.retrieveContextPayload({
@@ -276,7 +276,7 @@ class ChatContextRetrievalService {
     })
   }
 
-  public async searchTerminalOutput(
+  async searchTerminalOutput(
     request: ChatContextSearchTerminalOutputRequest
   ): Promise<ChatContextSearchTerminalOutputResult> {
     const sessionId = request.sessionId.trim()
@@ -365,7 +365,7 @@ class ChatContextRetrievalService {
     }
   }
 
-  public async getRetrievalIndexDiagnostics(
+  async getRetrievalIndexDiagnostics(
     sessionId: string
   ): Promise<ChatContextRetrievalIndexDiagnostics | null> {
     const diagnostics = await (this.indexStore.getDiagnostics?.(sessionId))

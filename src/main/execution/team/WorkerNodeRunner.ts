@@ -107,7 +107,7 @@ class WorkerNodeRunner {
   ) {}
 
   /** 按节点 retryPolicy 执行节点。 */
-  public async runNodeWithRetry(
+  async runNodeWithRetry(
     node: PlanTaskNode,
     context: TeamWorkerNodeRunContext
   ): Promise<TeamWorkerExecutionResult> {

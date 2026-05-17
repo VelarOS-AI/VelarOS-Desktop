@@ -1,4 +1,4 @@
-import { type ReactElement,useState } from 'react'
+import { type ReactElement, useState } from 'react'
 import { ListChecksIcon } from '@phosphor-icons/react'
 
 import {
@@ -27,7 +27,7 @@ import {
   ChoiceControlsPlayground,
   choiceControlsPlaygroundCode,
 } from '@/features/componentLibrary/playgrounds'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 function MemoryKindSelectFieldPreview(): ReactElement {
   const [kind, setKind] = useState<'note' | 'fact'>('note')

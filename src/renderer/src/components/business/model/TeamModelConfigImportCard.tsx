@@ -9,11 +9,10 @@ import {
   useState,
 } from 'react'
 import { DownloadSimpleIcon, UploadSimpleIcon } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 
 import { Button, Text } from '@velaros/ui-foundation'
 import { SettingsCard } from '@velaros/ui-velar'
-
-import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/components/business/model/TeamModelConfigImportCard.module.css'
 

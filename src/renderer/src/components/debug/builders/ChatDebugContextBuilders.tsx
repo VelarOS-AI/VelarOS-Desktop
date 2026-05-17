@@ -5,9 +5,9 @@ import { Paragraph } from '@velaros/ui-foundation'
 import { type AppLocale } from '@shared/types'
 import { type ChatTurnContextSnapshot } from '@hooks/chat'
 import { formatDebugValue } from '@utils/chat/chatTrace.utils'
-import { translateMessage } from '@/i18n/core/i18n.shared'
+import { translateMessage } from '@/i18n'
 
-import { type DisclosureItem,renderBlocks, renderSection } from '../panel/ChatDebug.shared'
+import { type DisclosureItem, renderBlocks, renderSection } from '../panel/ChatDebug.shared'
 
 import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 

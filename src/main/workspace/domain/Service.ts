@@ -47,6 +47,7 @@ import type { WorkspaceVerificationService } from './Verification'
 
 const DEFAULT_LIST_LIMIT = 200
 const DEFAULT_LIST_MAX_DEPTH = 3
+const log = Log.tag('WorkspaceDomainService')
 
 // ---------------------------------------------------------------------------
 // Adapters: workspace kernel types → desktop types
@@ -126,7 +127,8 @@ async function detectProjectInfo(
       hasLint: scripts.some((s: string) => s.includes('lint')),
       hasTypeCheck: scripts.some((s: string) => s.includes('typecheck') || s.includes('tsc')),
     }
-  } catch {
+  } catch (error) {
+    log.debug('读取工作区项目包元数据失败', { rootPath, error })
     return {
       name: null,
       version: null,
@@ -205,13 +207,13 @@ class WorkspaceDomainService {
   // ── Kernel access ──────────────────────────────────────────────────────
 
   /** Returns the workspace kernel for the current execution root, creating it lazily. */
-  public async getKernel(): Promise<WorkspaceKernel> {
+  async getKernel(): Promise<WorkspaceKernel> {
     return this.kernelRegistry.getOrCreate(this.getRootPath())
   }
 
   // ── Root ───────────────────────────────────────────────────────────────
 
-  public getRootPath(): string {
+  getRootPath(): string {
     // Reads the current execution root from AsyncLocalStorage context.
     // All external callers (IPC, browser, agent) must wrap calls inside
     // workspaceRootService.runWithSessionContext() to populate this context.
@@ -220,7 +222,7 @@ class WorkspaceDomainService {
 
   // ── File listing / searching — all via workspace kernel ─────────────────
 
-  public async listFiles(options: WorkspaceListOptions = {}): Promise<WorkspaceFileEntry[]> {
+  async listFiles(options: WorkspaceListOptions = {}): Promise<WorkspaceFileEntry[]> {
     const kernel = await this.getKernel()
     const limit = options.limit ?? DEFAULT_LIST_LIMIT
     const entries = await kernel.listFiles({
@@ -232,7 +234,7 @@ class WorkspaceDomainService {
     return entries.slice(0, limit).map(kernelEntryToFileEntry)
   }
 
-  public async findFiles(options: WorkspaceFindFilesOptions): Promise<WorkspaceFileEntry[]> {
+  async findFiles(options: WorkspaceFindFilesOptions): Promise<WorkspaceFileEntry[]> {
     const kernel = await this.getKernel()
     const limit = options.limit ?? DEFAULT_LIST_LIMIT
     const all = await kernel.listFiles({
@@ -264,7 +266,7 @@ class WorkspaceDomainService {
     return results
   }
 
-  public async readFile(
+  async readFile(
     filePath: string,
     startLine?: number,
     endLine?: number,
@@ -280,7 +282,7 @@ class WorkspaceDomainService {
     return kernelReadToFileResult(result, filePath)
   }
 
-  public async readFiles(
+  async readFiles(
     paths: string[],
     startLine?: number,
     endLine?: number,
@@ -290,7 +292,7 @@ class WorkspaceDomainService {
     return Promise.all(paths.map((p) => this.readFile(p, startLine, endLine, maxChars)))
   }
 
-  public async searchInFiles(options: WorkspaceSearchOptions): Promise<WorkspaceSearchMatch[]> {
+  async searchInFiles(options: WorkspaceSearchOptions): Promise<WorkspaceSearchMatch[]> {
     const kernel = await this.getKernel()
     const result = await kernel.search({
       query: options.query,
@@ -309,13 +311,13 @@ class WorkspaceDomainService {
     return detectProjectInfo(await this.getKernel(), this.getRootPath())
   }
 
-  public async suggestVerification(
+  async suggestVerification(
     options?: WorkspaceSuggestVerificationOptions
   ): Promise<WorkspaceVerificationPlan> {
     return this.workspaceVerificationService.suggestPlan(options)
   }
 
-  public async runVerificationPlan(
+  async runVerificationPlan(
     options?: WorkspaceRunVerificationOptions,
     abortSignal?: AbortSignal
   ): Promise<WorkspaceVerificationRunResult> {
@@ -399,7 +401,7 @@ class WorkspaceDomainService {
 
   // ── Commands ───────────────────────────────────────────────────────────
 
-  public async runCommand(
+  async runCommand(
     command: string,
     options?: WorkspaceRunCommandOptions,
     allowDangerous?: boolean
@@ -414,7 +416,7 @@ class WorkspaceDomainService {
    * 供浏览器工作区工具和其他非智能体路径使用。
    * 智能体工具应该直接使用工作区准备编辑和应用编辑工具。
    */
-  public async writeFile(
+  async writeFile(
     filePath: string,
     content: string,
     options?: WorkspaceWriteFileOptions,
@@ -455,7 +457,7 @@ class WorkspaceDomainService {
    * 返回某次事务的前后变更预览。
    * changeId 对应工作区内核返回的 transactionId。
    */
-  public async getFileChangePreview(changeId: string): Promise<SystemFileChangePreviewResult> {
+  async getFileChangePreview(changeId: string): Promise<SystemFileChangePreviewResult> {
     const entry = this.getOwnedPreviewEntry(changeId, '变更预览不存在或已失效。')
     return entry.preview
   }
@@ -476,7 +478,7 @@ class WorkspaceDomainService {
   }
 
   /** Re-apply a previously rolled-back transaction. */
-  public async restoreFileChange(changeId: string): Promise<SystemRestoreFileChangeResult> {
+  async restoreFileChange(changeId: string): Promise<SystemRestoreFileChangeResult> {
     const entry = this.getOwnedPreviewEntry(changeId, '找不到恢复快照。')
 
     const kernel = await this.kernelRegistry.getOrCreate(entry.rootPath)

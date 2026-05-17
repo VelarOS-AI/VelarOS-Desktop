@@ -79,19 +79,19 @@ function buildTimerHost(override?: Partial<TimerHost>): TimerHost {
   return {
     setTimeout:
       override && 'setTimeout' in override
-        ? readHostMethod(override, 'setTimeout') ?? defaults.setTimeout
+        ? (readHostMethod(override, 'setTimeout') ?? defaults.setTimeout)
         : defaults.setTimeout,
     clearTimeout:
       override && 'clearTimeout' in override
-        ? readHostMethod(override, 'clearTimeout') ?? defaults.clearTimeout
+        ? (readHostMethod(override, 'clearTimeout') ?? defaults.clearTimeout)
         : defaults.clearTimeout,
     setInterval:
       override && 'setInterval' in override
-        ? readHostMethod(override, 'setInterval') ?? defaults.setInterval
+        ? (readHostMethod(override, 'setInterval') ?? defaults.setInterval)
         : defaults.setInterval,
     clearInterval:
       override && 'clearInterval' in override
-        ? readHostMethod(override, 'clearInterval') ?? defaults.clearInterval
+        ? (readHostMethod(override, 'clearInterval') ?? defaults.clearInterval)
         : defaults.clearInterval,
     requestAnimationFrame:
       override && 'requestAnimationFrame' in override
@@ -135,7 +135,10 @@ function createAbortError(): Error {
 }
 
 function createTimeoutError(timeoutMs: number, message?: string): Error {
-  return createNamedError(message ?? `任务已超过 ${normalizeDelay(timeoutMs)}ms 超时。`, 'TimeoutError')
+  return createNamedError(
+    message ?? `任务已超过 ${normalizeDelay(timeoutMs)}ms 超时。`,
+    'TimeoutError'
+  )
 }
 
 /** 按生命周期作用域托管延迟、重复任务、下一帧任务和超时控制。 */

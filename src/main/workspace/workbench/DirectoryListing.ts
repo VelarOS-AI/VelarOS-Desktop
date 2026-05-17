@@ -18,12 +18,14 @@ const DEFAULT_DIRECTORY_LIMIT = 1000
 const MAX_DIRECTORY_LIMIT = 5000
 
 class DirectoryListing {
+  private readonly log = Log.tag('WorkbenchDirectoryListing')
+
   constructor(
     private readonly pathResolver: PathResolver,
     private readonly entryHelper: DirectoryEntries
   ) {}
 
-  public async listDirectory(
+  async listDirectory(
     request: WorkbenchListDirectoryRequest
   ): Promise<WorkbenchListDirectoryResult> {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
@@ -153,7 +155,11 @@ class DirectoryListing {
         .filter(Boolean)
         .map((path) => toPortableRelativePath(path))
       return new Set(ignoredPaths)
-    } catch {
+    } catch (error) {
+      this.log.debug('读取目录列表的 Git 忽略路径失败', {
+        projectRoot,
+        error,
+      })
       return new Set()
     }
   }

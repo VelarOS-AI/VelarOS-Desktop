@@ -15,11 +15,11 @@ import {
 class MemoryLocalStorage {
   private readonly values = new Map<string, string>()
 
-  public getItem(key: string): string | null {
+  getItem(key: string): string | null {
     return this.values.get(key) ?? null
   }
 
-  public setItem(key: string, value: string): void {
+  setItem(key: string, value: string): void {
     this.values.set(key, value)
   }
 }

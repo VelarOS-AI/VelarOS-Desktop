@@ -29,7 +29,7 @@ class WorkspaceVerificationService {
    * `stoppedEarly` 设为 true。已经在跑的命令仍会跑完
    * （CommandRunner 暂未支持 mid-flight kill；这里只防止"取消后还在烧后续命令"）。
    */
-  public async runVerificationPlan(
+  async runVerificationPlan(
     options: WorkspaceRunVerificationOptions = {},
     abortSignal?: AbortSignal,
   ): Promise<WorkspaceVerificationRunResult> {
@@ -60,7 +60,7 @@ class WorkspaceVerificationService {
   }
 
   /** Returns the suggested verification plan without executing any commands. */
-  public async suggestPlan(options: WorkspaceRunVerificationOptions = {}): Promise<WorkspaceVerificationPlan> {
+  async suggestPlan(options: WorkspaceRunVerificationOptions = {}): Promise<WorkspaceVerificationPlan> {
     return this.buildPlan(options)
   }
 

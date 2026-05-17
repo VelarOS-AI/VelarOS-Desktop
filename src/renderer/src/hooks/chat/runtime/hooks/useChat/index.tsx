@@ -2,7 +2,6 @@
  * 聊天全局状态：会话列表、流式运行时、持久化与副作用桥接，经 Context 向下分发。
  */
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import type {
   ChatContextCompactionTrigger,
@@ -34,7 +33,8 @@ import type {
 } from '@hooks/chat/runtime/models/chatTypes'
 import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { buildChatContextUsageSnapshot } from '@utils/chat/chatContextUsage.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 
 import {
   appendTraceEvent,
@@ -124,11 +124,10 @@ function getContextViewRestoreBlocker(
 
 function ChatProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { locale } = useI18n()
-  const {
-    memory: memoryConfig,
-    providerRuntimeConfigs,
-    teamStrategy: defaultTeamStrategy,
-  } = useSystemConfig()
+  const { execution, memory, modelProvider } = useSystemConfig()
+  const memoryConfig = memory.config
+  const { providerRuntimeConfigs } = modelProvider
+  const defaultTeamStrategy = execution.teamStrategy
   const { config: chatConfig, isReady: isChatConfigReady, replaceConfig } = useChatConfig()
   const [state, setState] = useState<ChatState>(() => loadInitialState(defaultTeamStrategy))
 
@@ -177,130 +176,129 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     }
   )
 
-  const compactSessionContext = useMemoizedFn(async (
-    sessionId: string,
-    trigger: ChatContextCompactionTrigger = 'manual'
-  ): Promise<void> => {
-    if (compactingSessionIdsRef.current.has(sessionId) || !rendererIpc.compactChatContext) {
-      return
-    }
-
-    compactingSessionIdsRef.current.add(sessionId)
-    const now = Date.now()
-    updateSession(sessionId, (session) => ({
-      ...session,
-      runtime: {
-        ...session.runtime,
-        isContextCompacting: true,
-        contextCompaction: {
-          status: 'compacting',
-          trigger,
-          requestedAt: session.runtime.contextCompaction.requestedAt ?? now,
-          startedAt: now,
-          finishedAt: null,
-          error: null,
-        },
-      },
-    }))
-
-    try {
-      await ensureSessionWorkspacePayloadsHydrated(sessionId)
-      const session = stateRef.current.sessions.find((entry) => entry.id === sessionId)
-      if (!session || !session.messages.length) {
-        throw new RendererError('当前会话没有可压缩的上下文。')
+  const compactSessionContext = useMemoizedFn(
+    async (sessionId: string, trigger: ChatContextCompactionTrigger = 'manual'): Promise<void> => {
+      if (compactingSessionIdsRef.current.has(sessionId) || !rendererIpc.compactChatContext) {
+        return
       }
 
-      const lastMessage = session.messages.at(-1) ?? null
-      const result = await rendererIpc.compactChatContext({
-        sessionId,
-        messages: serializeMessages(session.messages),
-        sourceMessageCount: session.messages.length,
-        sourceLastMessageId: lastMessage?.id ?? null,
-        sourceLastMessageTimestamp: lastMessage?.timestamp ?? null,
-        parentViewId: session.contextView?.id ?? null,
-        trigger,
-        model: session.selectedModel || chatConfigRef.current.model,
-        systemPromptAppend: chatConfigRef.current.systemPromptAppend,
-        minPercent:
-          trigger === 'auto'
-            ? ContextUsageCompactionPercent
-            : ContextUsageManualCompactionPercent,
-        evidenceLedger: session.runtime.evidenceLedger,
-      })
-
-      if (!result.ok) {
-        throw new RendererError(result.error.message)
-      }
-
-      const view = result.data.view
-      if (!result.data.compacted || !view) {
-        const skippedReason = result.data.skippedReason ?? 'no-reduction'
-        throw new RendererError(`上下文压缩未产生有效视图：${skippedReason}`)
-      }
-
-      const finishedAt = Date.now()
-      updateSession(sessionId, (current) => ({
-        ...current,
-        contextView: view,
-        contextViewStore: {
-          maxViews: current.contextViewStore.maxViews,
-          activeViewId: view.id,
-          views: [
-            ...current.contextViewStore.views.filter((item) => item.id !== view.id),
-            view,
-          ].slice(-current.contextViewStore.maxViews),
-        },
-        runtime: {
-          ...current.runtime,
-          isContextCompacting: false,
-          contextCompaction: {
-            status: 'completed',
-            trigger,
-            requestedAt: current.runtime.contextCompaction.requestedAt,
-            startedAt: current.runtime.contextCompaction.startedAt,
-            finishedAt,
-            error: null,
-          },
-          lastContextCompactionAt: finishedAt,
-          lastContextUsageEstimate: {
-            ...view.estimatedAfter,
-            model: view.model,
-            timestamp: finishedAt,
-          },
-        },
-        trace: appendTraceEvent(
-          current.trace,
-          createTraceEvent('context-compaction', {
-            summary: trigger === 'auto' ? '自动上下文视图已压缩' : '手动上下文视图已压缩',
-          })
-        ),
-      }))
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      log.debug('上下文压缩失败，已写入会话运行态', {
-        sessionId,
-        trigger,
-        error: message,
-      })
+      compactingSessionIdsRef.current.add(sessionId)
+      const now = Date.now()
       updateSession(sessionId, (session) => ({
         ...session,
         runtime: {
           ...session.runtime,
-          isContextCompacting: false,
+          isContextCompacting: true,
           contextCompaction: {
-            status: 'failed',
+            status: 'compacting',
             trigger,
-            requestedAt: session.runtime.contextCompaction.requestedAt,
-            startedAt: session.runtime.contextCompaction.startedAt,
-            finishedAt: Date.now(),
-            error: message,
+            requestedAt: session.runtime.contextCompaction.requestedAt ?? now,
+            startedAt: now,
+            finishedAt: null,
+            error: null,
           },
         },
       }))
-    } finally {
-      compactingSessionIdsRef.current.delete(sessionId)
+
+      try {
+        await ensureSessionWorkspacePayloadsHydrated(sessionId)
+        const session = stateRef.current.sessions.find((entry) => entry.id === sessionId)
+        if (!session || !session.messages.length) {
+          throw new RendererError('当前会话没有可压缩的上下文。')
+        }
+
+        const lastMessage = session.messages.at(-1) ?? null
+        const result = await rendererIpc.compactChatContext({
+          sessionId,
+          messages: serializeMessages(session.messages),
+          sourceMessageCount: session.messages.length,
+          sourceLastMessageId: lastMessage?.id ?? null,
+          sourceLastMessageTimestamp: lastMessage?.timestamp ?? null,
+          parentViewId: session.contextView?.id ?? null,
+          trigger,
+          model: session.selectedModel || chatConfigRef.current.model,
+          systemPromptAppend: chatConfigRef.current.systemPromptAppend,
+          minPercent:
+            trigger === 'auto'
+              ? ContextUsageCompactionPercent
+              : ContextUsageManualCompactionPercent,
+          evidenceLedger: session.runtime.evidenceLedger,
+        })
+
+        if (!result.ok) {
+          throw new RendererError(result.error.message)
+        }
+
+        const view = result.data.view
+        if (!result.data.compacted || !view) {
+          const skippedReason = result.data.skippedReason ?? 'no-reduction'
+          throw new RendererError(`上下文压缩未产生有效视图：${skippedReason}`)
+        }
+
+        const finishedAt = Date.now()
+        updateSession(sessionId, (current) => ({
+          ...current,
+          contextView: view,
+          contextViewStore: {
+            maxViews: current.contextViewStore.maxViews,
+            activeViewId: view.id,
+            views: [
+              ...current.contextViewStore.views.filter((item) => item.id !== view.id),
+              view,
+            ].slice(-current.contextViewStore.maxViews),
+          },
+          runtime: {
+            ...current.runtime,
+            isContextCompacting: false,
+            contextCompaction: {
+              status: 'completed',
+              trigger,
+              requestedAt: current.runtime.contextCompaction.requestedAt,
+              startedAt: current.runtime.contextCompaction.startedAt,
+              finishedAt,
+              error: null,
+            },
+            lastContextCompactionAt: finishedAt,
+            lastContextUsageEstimate: {
+              ...view.estimatedAfter,
+              model: view.model,
+              timestamp: finishedAt,
+            },
+          },
+          trace: appendTraceEvent(
+            current.trace,
+            createTraceEvent('context-compaction', {
+              summary: trigger === 'auto' ? '自动上下文视图已压缩' : '手动上下文视图已压缩',
+            })
+          ),
+        }))
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        log.debug('上下文压缩失败，已写入会话运行态', {
+          sessionId,
+          trigger,
+          error: message,
+        })
+        updateSession(sessionId, (session) => ({
+          ...session,
+          runtime: {
+            ...session.runtime,
+            isContextCompacting: false,
+            contextCompaction: {
+              status: 'failed',
+              trigger,
+              requestedAt: session.runtime.contextCompaction.requestedAt,
+              startedAt: session.runtime.contextCompaction.startedAt,
+              finishedAt: Date.now(),
+              error: message,
+            },
+          },
+        }))
+      } finally {
+        compactingSessionIdsRef.current.delete(sessionId)
+      }
     }
-  })
+  )
 
   const requestContextCompaction = useMemoizedFn((): void => {
     const session = getActiveSession(stateRef.current)
@@ -587,7 +585,10 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       }
 
       if (session.runtime.status === 'completed') {
-        void compactSessionContext(session.id, session.runtime.contextCompaction.trigger ?? 'manual')
+        void compactSessionContext(
+          session.id,
+          session.runtime.contextCompaction.trigger ?? 'manual'
+        )
         continue
       }
 
@@ -664,7 +665,13 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
       void compactSessionContext(session.id, 'auto')
     }
-  }, [chatConfig.model, chatConfig.systemPromptAppend, compactSessionContext, state.sessions, updateSession])
+  }, [
+    chatConfig.model,
+    chatConfig.systemPromptAppend,
+    compactSessionContext,
+    state.sessions,
+    updateSession,
+  ])
 
   const value: UseChatReturn = {
     sessions: state.sessions,

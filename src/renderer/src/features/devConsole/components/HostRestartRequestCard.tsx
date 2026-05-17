@@ -1,10 +1,10 @@
 import { type ReactElement } from 'react'
 import { PlayIcon, SpinnerGapIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 
 import { Button, Text } from '@velaros/ui-foundation'
 
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import { StyleUtils } from '@utils/style/style.utils'
 import type { SelfIterationHostRestartRequest } from '@/features/devConsole/selfIteration/selfIterationHostRestart'
 
 import styles from '@/styles/features/devConsole/DevConsolePage.module.css'

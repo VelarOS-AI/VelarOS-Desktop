@@ -1,4 +1,4 @@
-import { type MouseEvent, type ReactElement,useRef, useState } from 'react'
+import { type MouseEvent, type ReactElement, useRef, useState } from 'react'
 import {
   CaretDownIcon,
   DotsThreeVerticalIcon,
@@ -22,7 +22,7 @@ import type {
   WorkbenchLightEditorTab,
   WorkbenchOpenEditorTab,
 } from '@/features/workbench/types/workbenchTypes'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

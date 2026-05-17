@@ -1,4 +1,5 @@
-import { type CSSProperties, memo, type ReactElement, type ReactNode,useMemo } from 'react'
+import { type CSSProperties, memo, type ReactElement, type ReactNode, useMemo } from 'react'
+import { StyleUtils } from '@utils'
 
 import {
   Badge,
@@ -9,8 +10,7 @@ import {
 } from '@velaros/ui-foundation'
 import { BusinessDataTable } from '@velaros/ui-velar'
 
-import { StyleUtils } from '@utils/style/style.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/business/memory/MemoryRecordList.module.css'
 

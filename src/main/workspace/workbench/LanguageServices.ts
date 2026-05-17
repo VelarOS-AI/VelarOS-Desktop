@@ -62,9 +62,11 @@ interface TypeScriptProjectSnapshot {
 }
 
 class WorkbenchLanguageServices {
+  private readonly log = Log.tag('WorkbenchLanguageServices')
+
   constructor(private readonly pathResolver: PathResolver) {}
 
-  public async resolveLanguageService(
+  async resolveLanguageService(
     request: WorkbenchLanguageServiceRequest
   ): Promise<WorkbenchLanguageServiceResolveResult> {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
@@ -83,7 +85,7 @@ class WorkbenchLanguageServices {
     }
   }
 
-  public async getDefinition(
+  async getDefinition(
     request: WorkbenchLanguageServicePositionRequest
   ): Promise<WorkbenchLanguageServiceDefinitionResult> {
     const resolved = await this.resolveLanguageService(request)
@@ -110,7 +112,7 @@ class WorkbenchLanguageServices {
     }
   }
 
-  public async getCompletions(
+  async getCompletions(
     request: WorkbenchLanguageServicePositionRequest
   ): Promise<WorkbenchLanguageServiceCompletionResult> {
     const resolved = await this.resolveLanguageService(request)
@@ -154,7 +156,7 @@ class WorkbenchLanguageServices {
     }
   }
 
-  public async getDiagnostics(
+  async getDiagnostics(
     request: WorkbenchLanguageServiceRequest
   ): Promise<WorkbenchLanguageServiceDiagnosticsResult> {
     const resolved = await this.resolveLanguageService(request)
@@ -188,7 +190,7 @@ class WorkbenchLanguageServices {
     }
   }
 
-  public async getRename(
+  async getRename(
     request: WorkbenchLanguageServiceRenameRequest
   ): Promise<WorkbenchLanguageServiceRenameResult> {
     const resolved = await this.resolveLanguageService(request)
@@ -462,7 +464,8 @@ class WorkbenchLanguageServices {
       let entries: Dirent[]
       try {
         entries = readdirSync(directory, { withFileTypes: true })
-      } catch {
+      } catch (error) {
+        this.log.debug('读取 TypeScript 项目目录失败', { directory, error })
         return
       }
 
@@ -515,7 +518,8 @@ class WorkbenchLanguageServices {
         return null
       }
       return readFileSync(path, 'utf8')
-    } catch {
+    } catch (error) {
+      this.log.debug('读取语言服务文件失败', { path, error })
       return null
     }
   }

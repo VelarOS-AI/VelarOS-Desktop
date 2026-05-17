@@ -1,4 +1,4 @@
-import { type ReactElement,useState } from 'react'
+import { type ReactElement, useState } from 'react'
 import { MagnifyingGlassIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
 
 import { Button, Inline, Stack, Switch, Text } from '@velaros/ui-foundation'
@@ -13,7 +13,7 @@ import {
   ButtonIconPlayground,
   buttonIconPlaygroundCode,
 } from '@/features/componentLibrary/playgrounds'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 function TopBarClearActionPreview(): ReactElement {
   const { t } = useI18n()

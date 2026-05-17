@@ -17,16 +17,17 @@ import {
   CaretRightIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 import { Prism as SyntaxHighlighter, type SyntaxHighlighterProps } from 'react-syntax-highlighter'
 import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
 
+import type { TimerLease } from '@velaros/core/utils/TimerScope'
 import { Button, IconButton } from '@velaros/ui-foundation'
 
 import type { SystemFileChangePreviewResult } from '@shared/types'
-import { useEventListener } from '@hooks/generic'
-import { StyleUtils } from '@utils/style/style.utils'
+import { useEventListener, useTimerScope } from '@hooks/generic'
 import type { FileDiffRow, FileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/files/MessageFileChangeSummary.module.css'
 
@@ -267,7 +268,8 @@ function DiffTable({
 }): ReactElement {
   const { t } = useI18n()
   const tableRef = useRef<HTMLDivElement | null>(null)
-  const scrollFrameRef = useRef<number | null>(null)
+  const timers = useTimerScope('FileChangeSummaryList')
+  const scrollFrameRef = useRef<TimerLease | null>(null)
   const pendingScrollTopRef = useRef(0)
   const [scrollTop, setScrollTop] = useState(0)
   const [viewportHeight, setViewportHeight] = useState(DIFF_TABLE_FALLBACK_HEIGHT)
@@ -318,18 +320,21 @@ function DiffTable({
 
     setViewportHeight(table.clientHeight || DIFF_TABLE_FALLBACK_HEIGHT)
   }, [])
-  const handleScroll = useCallback((event: UIEvent<HTMLDivElement>) => {
-    pendingScrollTopRef.current = event.currentTarget.scrollTop
+  const handleScroll = useCallback(
+    (event: UIEvent<HTMLDivElement>) => {
+      pendingScrollTopRef.current = event.currentTarget.scrollTop
 
-    if (scrollFrameRef.current !== null) {
-      return
-    }
+      if (scrollFrameRef.current !== null) {
+        return
+      }
 
-    scrollFrameRef.current = window.requestAnimationFrame(() => {
-      scrollFrameRef.current = null
-      setScrollTop(pendingScrollTopRef.current)
-    })
-  }, [])
+      scrollFrameRef.current = timers.nextFrame(() => {
+        scrollFrameRef.current = null
+        setScrollTop(pendingScrollTopRef.current)
+      })
+    },
+    [timers]
+  )
 
   useEffect(() => {
     const table = tableRef.current
@@ -367,7 +372,7 @@ function DiffTable({
   useEffect(
     () => () => {
       if (scrollFrameRef.current !== null) {
-        window.cancelAnimationFrame(scrollFrameRef.current)
+        scrollFrameRef.current.cancel()
       }
     },
     []

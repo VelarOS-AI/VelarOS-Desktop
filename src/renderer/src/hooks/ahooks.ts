@@ -1,6 +1,6 @@
 /**
- * Renderer-wide facade for `ahooks`. Import primitives from here instead of `'ahooks'`
- * so replacements, ESLint bans, or bundle policy stay in one place.
+ * 渲染层统一的 `ahooks` 门面。
+ * 基础钩子统一从这里导入，方便后续替换、禁用或调整打包策略。
  */
 export {
   useBoolean,

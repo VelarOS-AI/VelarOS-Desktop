@@ -1,4 +1,4 @@
-import { type ReactElement,useState } from 'react'
+import { type ReactElement, useState } from 'react'
 
 import {
   Badge,
@@ -12,7 +12,7 @@ import {
 } from '@velaros/ui-foundation'
 import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
 
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 type BadgeVariant = 'default' | 'secondary' | 'outline' | 'destructive'
 type PanelVariant = 'default' | 'muted' | 'strong' | 'inset'

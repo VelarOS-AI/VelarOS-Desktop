@@ -1,4 +1,4 @@
-import { type ReactElement,useState } from 'react'
+import { type ReactElement, useState } from 'react'
 import { GearIcon } from '@phosphor-icons/react'
 
 import {
@@ -12,7 +12,7 @@ import {
 } from '@velaros/ui-foundation'
 import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
 
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 type ButtonVariant = 'default' | 'outline' | 'secondary' | 'ghost' | 'destructive' | 'link'
 type ButtonSize = 'sm' | 'default' | 'lg'
@@ -120,11 +120,7 @@ export function ButtonIconPlayground(): ReactElement {
           title={isZh ? 'Button.size' : 'Button.size'}
           description={isZh ? 'sm · default · lg' : 'sm · default · lg'}
         >
-          <SegmentedControl
-            value={size}
-            options={buttonSizeOptions}
-            onChange={(v) => setSize(v)}
-          />
+          <SegmentedControl value={size} options={buttonSizeOptions} onChange={(v) => setSize(v)} />
         </SettingsRow>
         <SettingsRow
           title={isZh ? '禁用' : 'disabled'}

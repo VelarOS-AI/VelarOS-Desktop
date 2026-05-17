@@ -1,4 +1,5 @@
-import { memo, type ReactElement,useMemo } from 'react'
+import { memo, type ReactElement, useMemo } from 'react'
+import { StyleUtils } from '@utils'
 
 import {
   Badge,
@@ -10,8 +11,7 @@ import {
 import { BusinessDataTable } from '@velaros/ui-velar'
 
 import { useSettingsTabTableViewportLayout } from '@hooks/settings/useSettingsTabTableViewportLayout'
-import { StyleUtils } from '@utils/style/style.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import { SkillEditorDialog } from './SkillEditorDialog'
 

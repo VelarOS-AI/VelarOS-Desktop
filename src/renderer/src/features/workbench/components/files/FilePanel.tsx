@@ -27,10 +27,7 @@ import {
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
 import { requestScrollIntoView } from '@utils/dom/scroll.utils'
 import { FileSearchResults } from '@/features/workbench/components/files/FileSearchResults'
-import {
-  FileTree,
-  type FileTreeApi,
-} from '@/features/workbench/components/files/FileTree'
+import { FileTree, type FileTreeApi } from '@/features/workbench/components/files/FileTree'
 import type { WorkbenchContentSearchMatch } from '@/features/workbench/models/files/workbenchContentSearchModel'
 import {
   buildWorkbenchFileSearchNavigationItems,
@@ -40,7 +37,7 @@ import {
 import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/workbenchGitModel'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 import { ROOT_PATH } from '@/features/workbench/models/shared/workbenchUtils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

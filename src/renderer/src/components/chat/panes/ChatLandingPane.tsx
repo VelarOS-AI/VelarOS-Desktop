@@ -1,9 +1,9 @@
+import { StyleUtils } from '@utils'
 import type { ReactElement, ReactNode } from 'react'
 
 import { ScrollArea, Stack } from '@velaros/ui-foundation'
 
 import type { WorkspaceSessionControlProps } from '@components/business'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import { EmptyState } from './EmptyState'
 

@@ -1,4 +1,4 @@
-import { type ReactElement,useMemo } from 'react'
+import { type ReactElement, useMemo } from 'react'
 import { ListBulletsIcon, WarningCircleIcon } from '@phosphor-icons/react'
 
 import { Button, Paragraph, ScrollArea, Text, Title } from '@velaros/ui-foundation'
@@ -16,7 +16,7 @@ import type {
   WorkbenchEditorDocumentBundle,
   WorkbenchSelectionBundle,
 } from '@/features/workbench/types/workbenchSurfaceBundles'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

@@ -47,7 +47,7 @@ class SearchIndex {
     private readonly entryHelper: DirectoryEntries
   ) {}
 
-  public async indexProject(request: WorkbenchIndexProjectRequest): Promise<WorkbenchIndexProjectResult> {
+  async indexProject(request: WorkbenchIndexProjectRequest): Promise<WorkbenchIndexProjectResult> {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
     const indexRoot = await this.pathResolver.resolveInsideProject(projectRoot, request.path ?? '.')
     const indexRootStats = await stat(indexRoot.realPath)
@@ -87,7 +87,7 @@ class SearchIndex {
     }
   }
 
-  public async searchEntries(
+  async searchEntries(
     request: WorkbenchSearchEntriesRequest
   ): Promise<WorkbenchSearchEntriesResult> {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)

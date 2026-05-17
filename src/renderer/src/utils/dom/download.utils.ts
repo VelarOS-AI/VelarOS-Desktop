@@ -1,4 +1,7 @@
+import { TimerScope } from '@velaros/core/utils/TimerScope'
+
 const DEFAULT_TEXT_MIME = 'text/plain;charset=utf-8'
+const downloadTimers = new TimerScope({ name: 'download.utils' })
 
 export type DownloadBlobOptions = {
   revokeDelayMs?: number
@@ -8,11 +11,7 @@ export type DownloadTextFileOptions = DownloadBlobOptions & {
   mimeType?: string
 }
 
-export function downloadBlob(
-  filename: string,
-  blob: Blob,
-  options?: DownloadBlobOptions,
-): void {
+export function downloadBlob(filename: string, blob: Blob, options?: DownloadBlobOptions): void {
   const revokeDelayMs = options?.revokeDelayMs ?? 0
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
@@ -22,13 +21,15 @@ export function downloadBlob(
   document.body.append(anchor)
   anchor.click()
   anchor.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), revokeDelayMs)
+  downloadTimers.after(revokeDelayMs, () => URL.revokeObjectURL(url), {
+    label: `download.revokeObjectUrl:${filename}`,
+  })
 }
 
 export function downloadTextFile(
   filename: string,
   text: string,
-  options?: DownloadTextFileOptions,
+  options?: DownloadTextFileOptions
 ): void {
   const blob = new Blob([text], {
     type: options?.mimeType ?? DEFAULT_TEXT_MIME,

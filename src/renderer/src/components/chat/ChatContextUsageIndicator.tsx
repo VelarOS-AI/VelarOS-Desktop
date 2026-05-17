@@ -19,7 +19,7 @@ import {
   formatMessageCostEstimate,
 } from '@utils/chat/messageCostEstimate.utils'
 import { formatBadgePercent, formatExactNumber } from '@utils/format/numberFormat.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/ChatContextUsageIndicator.module.css'
 
@@ -133,34 +133,32 @@ export function ChatContextUsageIndicator({
   const sessionCostConfidenceLabel = sessionCostEstimate
     ? getCostConfidenceLabel(sessionCostEstimate.confidence, t)
     : null
-  const sessionCostAria = sessionCostLabel
-    ? `, ${sessionCostTitle}: ${sessionCostLabel}`
-    : ''
+  const sessionCostAria = sessionCostLabel ? `, ${sessionCostTitle}: ${sessionCostLabel}` : ''
   const ringProgress = `${Math.min(100, Math.max(usage.percent, usage.percent > 0 ? 6 : 0))}%`
   const usageDetail = isPendingAfterRun
     ? t('topBar.contextUsagePendingAfterRun')
     : isAutoArmed
       ? t('topBar.contextUsageAutoArmed')
       : isFailed
-      ? currentSession.runtime.contextCompaction.error ?? t('topBar.contextUsageManualFailed')
-      : isCompacting
-        ? t('topBar.contextUsageCompactingDetail')
-        : usage.tone === 'danger'
-          ? t('topBar.contextUsageDetailDanger')
-          : usage.tone === 'warning'
-            ? t('topBar.contextUsageDetailWarning')
-            : t('topBar.contextUsageDetailSafe')
+        ? (currentSession.runtime.contextCompaction.error ?? t('topBar.contextUsageManualFailed'))
+        : isCompacting
+          ? t('topBar.contextUsageCompactingDetail')
+          : usage.tone === 'danger'
+            ? t('topBar.contextUsageDetailDanger')
+            : usage.tone === 'warning'
+              ? t('topBar.contextUsageDetailWarning')
+              : t('topBar.contextUsageDetailSafe')
   const actionLabel = canRequestManualCompaction
     ? t('topBar.contextUsageManualReady')
     : isPendingAfterRun
       ? t('topBar.contextUsagePendingAfterRun')
       : isAutoArmed
         ? t('topBar.contextUsageAutoArmed')
-      : isManualCompacting
-        ? t('topBar.contextUsageCompactingDetail')
-        : isFailed
-          ? t('topBar.contextUsageRetry')
-        : t('topBar.contextUsageManualUnavailable')
+        : isManualCompacting
+          ? t('topBar.contextUsageCompactingDetail')
+          : isFailed
+            ? t('topBar.contextUsageRetry')
+            : t('topBar.contextUsageManualUnavailable')
   const ariaLabel = isCompacting
     ? `${t('topBar.contextUsage')}: ${t('topBar.contextUsageCompactingDetail')}, ${t('topBar.contextTokenEstimate')}: ${usedExact} / ${totalExact} tokens${sessionCostAria}`
     : `${t('topBar.contextUsage')}: ${t('topBar.contextUsagePressure')}: ${pressurePercentLabel}, ${t('topBar.contextTokenEstimate')}: ${tokenPercentLabel}, ${usedExact} / ${totalExact} tokens${sessionCostAria}`
@@ -220,9 +218,7 @@ export function ChatContextUsageIndicator({
           <Text className={styles.tooltipState}>{usageDetail}</Text>
           {hasContextViewSummary && (
             <div className={styles.contextViewSummary}>
-              <Text className={styles.contextViewTitle}>
-                {t('topBar.contextViewSummaryTitle')}
-              </Text>
+              <Text className={styles.contextViewTitle}>{t('topBar.contextViewSummaryTitle')}</Text>
               <Text className={styles.tooltipMeta}>
                 {t('topBar.contextViewSummaryMeta', {
                   profile: contextView.pipeline.profile,

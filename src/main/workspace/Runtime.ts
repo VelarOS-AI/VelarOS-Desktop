@@ -73,7 +73,7 @@ function createWorkspaceRuntime(): WorkspaceRuntime {
         const pkg = JSON.parse(result.content ?? '{}')
         return pkg.scripts ?? {}
       } catch (error) {
-        log.debug('failed to lazily detect project package scripts', { error })
+        log.debug('懒加载检测项目脚本失败', { error })
         return {}
       }
     },

@@ -1,4 +1,4 @@
-import { type ReactElement,useState } from 'react'
+import { type ReactElement, useState } from 'react'
 
 import {
   Badge,
@@ -33,7 +33,7 @@ import { AppShell, CollapsibleNav } from '@velaros/ui-velar'
 
 import { SettingsTabsFrame } from '@components/settings'
 import { useIsChinese } from '@/features/componentLibrary/examples/foundationExampleHooks'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 function SettingsShellTabsPreview(): ReactElement {
   const [tab, setTab] = useState('system')

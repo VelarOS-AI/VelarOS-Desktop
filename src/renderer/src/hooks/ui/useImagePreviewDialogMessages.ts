@@ -2,8 +2,8 @@ import { useMemo } from 'react'
 
 import type { ImagePreviewDialogMessages } from '@velaros/ui-foundation'
 
-import { readMessage } from '@/i18n/core/i18n.shared'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { readMessage } from '@/i18n'
+import { useI18n } from '@/i18n'
 
 export function useImagePreviewDialogMessages(): ImagePreviewDialogMessages {
   const { t, locale } = useI18n()

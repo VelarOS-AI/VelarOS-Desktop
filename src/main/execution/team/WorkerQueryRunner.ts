@@ -63,7 +63,7 @@ class WorkerQueryRunner {
     private readonly modelRouter: TeamModelRouter
   ) {}
 
-  public async run(args: TeamWorkerQueryRunArgs): Promise<TeamWorkerQueryResult> {
+  async run(args: TeamWorkerQueryRunArgs): Promise<TeamWorkerQueryResult> {
     const firstRoute = this.modelRouter.resolve(
       args.workerType,
       args.routeCategory,

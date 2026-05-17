@@ -7,7 +7,7 @@ import type {
   WorkbenchLanguagePluginDescriptor,
   WorkbenchLanguagePluginRecommendation,
 } from '@/features/workbench/models/editor/workbenchLanguagePluginModel'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

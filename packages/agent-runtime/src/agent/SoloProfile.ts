@@ -19,7 +19,7 @@ class SoloProfile {
     this.policy = new AgentRolePolicy(categoryResolver)
   }
 
-  public resolve(options: {
+  resolve(options: {
     browserModeActive: boolean
     knownToolNames: string[]
     hasWorkspaceRoot: boolean

@@ -1,4 +1,4 @@
-import { type ComponentPropsWithoutRef, type ReactElement, type ReactNode,useState } from 'react'
+import { type ComponentPropsWithoutRef, type ReactElement, type ReactNode, useState } from 'react'
 import { CaretDownIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
 
 import {
@@ -9,7 +9,7 @@ import {
   Stack,
 } from '@velaros/ui-foundation'
 
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import {
   getBrowserWorkspaceLabel,

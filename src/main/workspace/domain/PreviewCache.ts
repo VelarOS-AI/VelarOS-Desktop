@@ -39,7 +39,7 @@ class WorkspaceTransactionPreviewCache {
    * 在容量上限时反而把其它真正较旧的事务挤出去；同时也会丢掉之前 markApplied/
    * markRolledBack 留下的状态。
    */
-  public recordPrepared(rootPath: string, tx: PreparedTransaction, sessionId: string | null = null): void {
+  recordPrepared(rootPath: string, tx: PreparedTransaction, sessionId: string | null = null): void {
     const firstPatch = tx.patches[0]
     if (!firstPatch) {
       return
@@ -67,7 +67,7 @@ class WorkspaceTransactionPreviewCache {
   }
 
   /** Apply 不改变 diff，只是把 rolledBack 重置为 false（应用了 ⇒ 未回退）。 */
-  public markApplied(transactionId: string): void {
+  markApplied(transactionId: string): void {
     const entry = this.cache.get(transactionId)
     if (!entry) {
       return
@@ -75,7 +75,7 @@ class WorkspaceTransactionPreviewCache {
     entry.preview = { ...entry.preview, rolledBack: false }
   }
 
-  public markRolledBack(transactionId: string): void {
+  markRolledBack(transactionId: string): void {
     const entry = this.cache.get(transactionId)
     if (!entry) {
       return
@@ -83,7 +83,7 @@ class WorkspaceTransactionPreviewCache {
     entry.preview = { ...entry.preview, rolledBack: true }
   }
 
-  public get(transactionId: string): TransactionPreviewEntry | undefined {
+  get(transactionId: string): TransactionPreviewEntry | undefined {
     return this.cache.get(transactionId)
   }
 

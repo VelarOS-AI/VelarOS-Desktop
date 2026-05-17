@@ -1,5 +1,4 @@
 import type { RefObject } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { type AppLocale } from '@shared/types'
@@ -30,7 +29,8 @@ import {
 } from '@/features/devConsole/selfIteration/selfIterationRuntimeSnapshot'
 import { buildSelfIterationSupervisorContinuationPrompt } from '@/features/devConsole/selfIteration/selfIterationSupervisorLoop'
 import { type SelfIterationVerificationEvidence } from '@/features/devConsole/selfIteration/selfIterationVerification'
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 
 export const DEV_CONSOLE_CLOSED_LOOP_TARGET_READY_TIMEOUT_MS = 22_000
 

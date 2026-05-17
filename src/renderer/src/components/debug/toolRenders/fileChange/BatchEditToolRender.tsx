@@ -7,7 +7,7 @@ import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui-velar'
 import type { ToolCallBlock } from '@shared/types'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { getToolDisplayName, getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import { BatchEditPreviewList } from './BatchEditPreviewList'
 import { buildBatchEditModel, buildSummaryParts, getErrorMessage } from './batchEditRenderModel'

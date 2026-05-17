@@ -4,7 +4,7 @@ import type { ReactElement } from 'react'
 import { Button, IconButton, Paragraph, Text, Title } from '@velaros/ui-foundation'
 
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

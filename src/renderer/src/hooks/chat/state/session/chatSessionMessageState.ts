@@ -11,7 +11,7 @@ import {
   extractSerializationHintsFromToolInput,
   serializeToolResultForModel,
 } from '@shared/utils/toolResultSerialization'
-import { translateMessage } from '@/i18n/core/i18n.shared'
+import { translateMessage } from '@/i18n'
 
 import type { ChatSession } from '../../runtime/models/chatTypes'
 

@@ -42,7 +42,7 @@ class Embeddings {
   ) {}
 
   /** 单文本 embedding 快捷入口。 */
-  public async embedText(text: string): Promise<number[]> {
+  async embedText(text: string): Promise<number[]> {
     const vectors = await this.embedTexts([text])
     const vector = vectors.first
     if (!vector) throw new AppError('NETWORK', 'Embedding 响应为空')
@@ -50,7 +50,7 @@ class Embeddings {
   }
 
   /** 批量生成 embedding。 */
-  public async embedTexts(texts: string[]): Promise<number[][]> {
+  async embedTexts(texts: string[]): Promise<number[][]> {
     if (texts.isEmpty) return []
 
     // 每次生成前读取最新配置，用户切换 provider 后无需重启进程。
@@ -74,7 +74,7 @@ class Embeddings {
   }
 
   /** 返回当前 embedding runtime，用于判断索引是否过期。 */
-  public getRuntimeSelection(): EmbeddingRuntimeSelection {
+  getRuntimeSelection(): EmbeddingRuntimeSelection {
     const runtime = this.getEmbeddingRuntimeConfig()
     return {
       provider: runtime.provider,

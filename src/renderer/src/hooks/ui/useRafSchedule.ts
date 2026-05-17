@@ -4,9 +4,7 @@ import type { TimerLease } from '@velaros/core/utils/TimerScope'
 
 import { useLatest, useMemoizedFn, useTimerScope, useUnmount } from '@hooks/generic'
 
-/**
- * Coalesce rapid invocations into one requestAnimationFrame callback; cancels pending work on unmount.
- */
+/** 把快速连续调用合并到下一帧执行，并在卸载时取消待执行任务。 */
 export function useRafSchedule(callback: () => void): () => void {
   const frameRef = useRef<LooseOptional<TimerLease>>(null)
   const timers = useTimerScope('useRafSchedule')

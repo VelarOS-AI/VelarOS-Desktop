@@ -1,10 +1,11 @@
-import { type ReactElement,useState } from 'react'
+import { type ReactElement, useState } from 'react'
 import {
   CheckIcon,
   ClockCounterClockwiseIcon,
   DatabaseIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 
 import {
   Button,
@@ -33,7 +34,6 @@ import {
   type MessageCostEstimate as MessageCostEstimateValue,
 } from '@utils/chat/messageCostEstimate.utils'
 import { formatExactNumber } from '@utils/format/numberFormat.utils'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 

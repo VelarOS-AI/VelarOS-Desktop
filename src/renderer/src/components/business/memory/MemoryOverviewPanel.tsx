@@ -1,15 +1,9 @@
 import { memo, type ReactElement, type ReactNode } from 'react'
+import { StyleUtils } from '@utils'
 
-import {
-  Button,
-  type ButtonProps,
-  Input,
-  Select,
-  type SelectOption,
-} from '@velaros/ui-foundation'
+import { Button, type ButtonProps, Input, Select, type SelectOption } from '@velaros/ui-foundation'
 
 import type { MemoryArchiveVisibilityFilter } from '@components/business/memory'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/components/business/memory/MemoryOverviewPanel.module.css'
 
@@ -59,10 +53,7 @@ function MemoryOverviewPanelImpl<T extends string>({
   className,
 }: MemoryOverviewPanelProps<T>): ReactElement {
   return (
-    <div
-      data-business-memory-overview-panel
-      className={StyleUtils.cx(styles.root, className)}
-    >
+    <div data-business-memory-overview-panel className={StyleUtils.cx(styles.root, className)}>
       <div className={styles.toolbarRow}>
         <div className={styles.filterBar}>
           <Input

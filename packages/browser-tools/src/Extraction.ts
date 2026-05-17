@@ -3,15 +3,8 @@ import { z } from 'zod'
 import { BrowserPageScriptBuilder } from '@velaros/browser-runtime'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
-import {
-  BrowserArtifactWriteCapability,
-  BrowserControlCapability,
-} from './Capabilities'
-import {
-  createArtifactManager,
-  getActiveBrowserContext,
-  requireActiveBrowserSite,
-} from './Context'
+import { BrowserArtifactWriteCapability, BrowserControlCapability } from './Capabilities'
+import { createArtifactManager, getActiveBrowserContext, requireActiveBrowserSite } from './Context'
 import type { VelaTool } from './Types'
 
 /** 从页面表格提取 headers/rows 结构。 */

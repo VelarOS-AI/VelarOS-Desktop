@@ -227,7 +227,7 @@ class CdpConnection {
   }
 
   /** 打开 CDP WebSocket 连接。 */
-  public static open(url: string, timeoutMs = 2_500): Promise<CdpConnection> {
+  static open(url: string, timeoutMs = 2_500): Promise<CdpConnection> {
     const WebSocketCtor = globalThis.WebSocket
     if (!WebSocketCtor) {
       return Promise.reject(
@@ -258,7 +258,7 @@ class CdpConnection {
   }
 
   /** 发送 CDP 命令并等待对应 id 的响应。 */
-  public send<T>(method: string, params?: Record<string, unknown>, timeoutMs = 5_000): Promise<T> {
+  send<T>(method: string, params?: Record<string, unknown>, timeoutMs = 5_000): Promise<T> {
     if (this.socket.readyState !== WebSocket.OPEN) {
       return Promise.reject(
         new AppError('NETWORK', 'Runtime target debugger connection is not open.')
@@ -286,13 +286,13 @@ class CdpConnection {
   }
 
   /** 关闭连接并拒绝所有等待中的请求。 */
-  public close(): void {
+  close(): void {
     this.rejectPending(new AppError('NETWORK', 'Runtime target debugger connection closed.'))
     this.timers.dispose()
     try {
       this.socket.close()
     } catch (error) {
-      log.debug('failed to close runtime target debugger connection', { error })
+      log.debug('关闭运行目标调试连接失败', { error })
       // Ignore close failures while tearing down an inspection connection.
     }
   }
@@ -304,7 +304,7 @@ class CdpConnection {
     try {
       message = JSON.parse(text)
     } catch (error) {
-      log.debug('failed to parse runtime target debugger message', { error })
+      log.debug('解析运行目标调试消息失败', { error })
       return
     }
 
@@ -377,7 +377,7 @@ class CdpConnection {
  */
 class TargetInspector {
   /** 采集运行目标页面快照。 */
-  public async inspect(
+  async inspect(
     target: SelfIterationTargetProcessState,
     request: SelfIterationTargetInspectRequest
   ): Promise<SelfIterationTargetRuntimeSnapshot> {
@@ -470,7 +470,7 @@ class TargetInspector {
   }
 
   /** 通过目标页面 bridge 发送聊天消息。 */
-  public async chat(
+  async chat(
     target: SelfIterationTargetProcessState,
     request: SelfIterationTargetChatRequest
   ): Promise<SelfIterationTargetChatResult> {
@@ -564,7 +564,7 @@ class TargetInspector {
         }
       } catch (error) {
         lastError = error
-        log.debug('failed to list runtime target pages during retry', {
+        log.debug('重试时列出运行目标页面失败', {
           port,
           attempt,
           error,

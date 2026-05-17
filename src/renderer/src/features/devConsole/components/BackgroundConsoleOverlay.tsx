@@ -1,9 +1,8 @@
 import { type CSSProperties, type ReactElement, type RefObject } from 'react'
 import { TerminalWindowIcon, XIcon } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 
 import { IconButton, Text } from '@velaros/ui-foundation'
-
-import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/features/devConsole/DevConsolePage.module.css'
 
@@ -57,7 +56,12 @@ export function BackgroundConsoleOverlay({
   onRequestClose,
 }: BackgroundConsoleOverlayProps): ReactElement {
   return (
-    <section ref={dragRef} className={styles.backgroundConsoleOverlay} aria-label={overlayAriaLabel} style={dragStyle}>
+    <section
+      ref={dragRef}
+      className={styles.backgroundConsoleOverlay}
+      aria-label={overlayAriaLabel}
+      style={dragStyle}
+    >
       <header className={styles.backgroundConsoleHeader} {...headerDragProps}>
         <div className={styles.backgroundConsoleHeading}>
           <TerminalWindowIcon size={14} />

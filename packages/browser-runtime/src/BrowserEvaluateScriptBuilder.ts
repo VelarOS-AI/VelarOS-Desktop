@@ -3,7 +3,7 @@ import type { BrowserEvaluateScriptOptions } from './types'
 /** 构造页面内自定义脚本执行器。 */
 class BrowserEvaluateScriptBuilder {
   /** 构建 evaluate 脚本，并把返回值序列化成安全 JSON。 */
-  public buildEvaluateScript(options: BrowserEvaluateScriptOptions): string {
+  buildEvaluateScript(options: BrowserEvaluateScriptOptions): string {
     const payload = JSON.stringify({
       script: options.script,
       mode: options.mode ?? 'expression',
@@ -97,12 +97,15 @@ class BrowserEvaluateScriptBuilder {
           ? payload.script
           : 'return (' + payload.script + ')'
         const fn = new AsyncFunction(source)
+        let timeoutHandle
         return Promise.race([
           fn.call(window),
           new Promise((_, reject) => {
-            setTimeout(() => reject(new Error('browser evaluate timeout after ' + payload.timeoutMs + 'ms')), payload.timeoutMs)
+            timeoutHandle = setTimeout(() => reject(new Error('browser evaluate timeout after ' + payload.timeoutMs + 'ms')), payload.timeoutMs)
           }),
-        ])
+        ]).finally(() => {
+          if (timeoutHandle !== undefined) clearTimeout(timeoutHandle)
+        })
       }
 
       return run()

@@ -51,13 +51,13 @@ class TurnRunner {
   }
 
   /** 执行一轮流式模型调用。 */
-  public async executeStreamTurn(args: ExecuteStreamTurnArgs): Promise<StreamTurnResult> {
+  async executeStreamTurn(args: ExecuteStreamTurnArgs): Promise<StreamTurnResult> {
     // TODO[主链路-38]: turn 门面把“一轮流式模型调用”交给 StreamTurn，后者负责 streamText 和 assistant/tool 历史拼接。
     return this.streamTurnHelper.executeStreamTurn(args)
   }
 
   /** 等待工具执行完成，并把结果追加到 history。 */
-  public async appendToolResultsToHistory(
+  async appendToolResultsToHistory(
     history: ModelMessage[],
     executor: AgentTurnToolExecutor
   ): Promise<void> {
@@ -66,12 +66,12 @@ class TurnRunner {
   }
 
   /** 执行一轮子 Agent query 模型调用。 */
-  public async executeQueryTurn(args: ExecuteQueryTurnArgs): Promise<QueryTurnResult> {
+  async executeQueryTurn(args: ExecuteQueryTurnArgs): Promise<QueryTurnResult> {
     return this.queryTurnHelper.executeQueryTurn(args)
   }
 
   /** 子 Agent 默认可用全部工具；调用方可传入列表进一步收窄。 */
-  public getAllowedSubAgentTools(tools?: string[]): string[] {
+  getAllowedSubAgentTools(tools?: string[]): string[] {
     return tools ? [...tools] : [...this.toolRegistry.names]
   }
 

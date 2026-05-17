@@ -13,18 +13,18 @@ class FakeWebContents extends EventEmitter {
   stopCalls = 0
   loadUrlCalls = 0
 
-  public isDestroyed(): boolean {
+  isDestroyed(): boolean {
     return this.destroyed
   }
 
-  public loadURL(): Promise<void> {
+  loadURL(): Promise<void> {
     this.loadUrlCalls += 1
     this.destroyed = true
     this.emit('destroyed')
     return Promise.reject(new TypeError('Object has been destroyed'))
   }
 
-  public stop(): void {
+  stop(): void {
     if (this.destroyed) {
       throw new TypeError('Object has been destroyed')
     }
@@ -32,7 +32,7 @@ class FakeWebContents extends EventEmitter {
     this.stopCalls += 1
   }
 
-  public override off(eventName: string | symbol, listener: (...args: unknown[]) => void): this {
+  override off(eventName: string | symbol, listener: (...args: unknown[]) => void): this {
     if (this.destroyed) {
       throw new TypeError('Object has been destroyed')
     }
@@ -45,20 +45,20 @@ class DeferredLoadWebContents extends EventEmitter {
   destroyed = false
   loadUrlCalls = 0
 
-  public isDestroyed(): boolean {
+  isDestroyed(): boolean {
     return this.destroyed
   }
 
-  public loadURL(): Promise<void> {
+  loadURL(): Promise<void> {
     this.loadUrlCalls += 1
     return Promise.resolve()
   }
 
-  public stop(): void {}
+  stop(): void {}
 }
 
 class AbortedLoadWebContents extends DeferredLoadWebContents {
-  public override loadURL(): Promise<void> {
+  override loadURL(): Promise<void> {
     this.loadUrlCalls += 1
     return Promise.reject(new Error("ERR_ABORTED (-3) loading 'https://example.com'"))
   }

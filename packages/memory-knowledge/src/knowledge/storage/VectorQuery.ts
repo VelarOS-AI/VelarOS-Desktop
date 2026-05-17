@@ -30,7 +30,7 @@ export interface KnowledgeVectorMatch {
  */
 class KnowledgeVectorQuery {
   /** 将含 embedding 的 chunk 转成 LanceDB 行。 */
-  public buildChunkRows(knowledge: KnowledgeRecord, chunks: KnowledgeChunkRecord[]): KnowledgeVectorRow[] {
+  buildChunkRows(knowledge: KnowledgeRecord, chunks: KnowledgeChunkRecord[]): KnowledgeVectorRow[] {
     return (
       chunks
         // 没有 embedding 的 chunk 不进入向量搜索。
@@ -49,12 +49,12 @@ class KnowledgeVectorQuery {
   }
 
   /** 构造删除某个文档全部向量行的 predicate。 */
-  public buildDeletePredicate(documentId: string): string {
+  buildDeletePredicate(documentId: string): string {
     return `document_id = ${this.quoteSqlString(documentId)}`
   }
 
   /** 构造向量搜索过滤条件。 */
-  public buildSearchWhereClause(options: { workspaceRoot: string; documentIds?: string[] }): string {
+  buildSearchWhereClause(options: { workspaceRoot: string; documentIds?: string[] }): string {
     const filters = [`workspace_root = ${this.quoteSqlString(options.workspaceRoot)}`]
 
     if (options.documentIds && !options.documentIds.isEmpty) {
@@ -69,7 +69,7 @@ class KnowledgeVectorQuery {
   }
 
   /** 解析 LanceDB 搜索行，非法行丢弃。 */
-  public parseSearchRows(rows: Array<Record<string, unknown>>): KnowledgeVectorMatch[] {
+  parseSearchRows(rows: Array<Record<string, unknown>>): KnowledgeVectorMatch[] {
     return rows
       .map((row) => {
         if (

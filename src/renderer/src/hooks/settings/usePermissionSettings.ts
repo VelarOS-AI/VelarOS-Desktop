@@ -2,8 +2,7 @@ import { useCallback, useState } from 'react'
 
 import type { PermissionToggleItem } from '@components/business/system'
 import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
-import {
-  useMonotonicAsyncRequest } from '@hooks/generic'
+import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 
 interface UsePermissionSettingsReturn {
@@ -14,7 +13,9 @@ interface UsePermissionSettingsReturn {
 
 export function usePermissionSettings(): UsePermissionSettingsReturn {
   const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
-  const { permissions, setPermission, memory, setMemoryConfig } = useSystemConfig()
+  const { memory: memoryConfig, permission } = useSystemConfig()
+  const { permissions, setPermission } = permission
+  const { config: memory, setConfig: setMemoryConfig } = memoryConfig
   const { debugFeaturesEnabled, setDebugFeaturesEnabled } = useRendererPreferences()
   const [memoryPolicySaving, setMemoryPolicySaving] = useState(false)
 
@@ -38,7 +39,7 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
 
           messageLatest.current.success({
             title: tLatest.current(
-              enabled ? 'memory.autoMemoryEnabledSuccess' : 'memory.autoMemoryDisabledSuccess',
+              enabled ? 'memory.autoMemoryEnabledSuccess' : 'memory.autoMemoryDisabledSuccess'
             ),
           })
         })
@@ -55,7 +56,7 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
           completeIfActive(generation, () => setMemoryPolicySaving(false))
         })
     },
-    [completeIfActive, isActive, messageLatest, setMemoryConfig, start, tLatest],
+    [completeIfActive, isActive, messageLatest, setMemoryConfig, start, tLatest]
   )
 
   return {

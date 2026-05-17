@@ -4,7 +4,7 @@ import type { ReactElement } from 'react'
 import { Divider, IconButton } from '@velaros/ui-foundation'
 import { DeleteOutlineIconButton } from '@velaros/ui-velar'
 
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/settings/memory/MemoryBatchActionDock.module.css'
 

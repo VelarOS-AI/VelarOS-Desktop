@@ -97,11 +97,14 @@ function emitIfEnglishProse(
 function isEnglishProse(value: string): boolean {
   const normalized = normalize(value)
   if (!normalized) return false
+  if (isCodeLikeText(normalized)) return false
   if (/^[A-Z0-9_]+$/.test(normalized)) return false
   if (!/\s/.test(normalized) && /^[\w@./:#-]+$/.test(normalized)) return false
-  const wordCount = countEnglishWords(normalized)
+  const proseText = stripTechnicalFragments(normalized)
+  if (!proseText) return false
+  const wordCount = countEnglishWords(proseText)
   if (wordCount < EnglishProseWordThreshold) return false
-  return CjkTextPattern.test(normalized) ? wordCount >= MixedTextEnglishWordThreshold : true
+  return CjkTextPattern.test(proseText) ? wordCount >= MixedTextEnglishWordThreshold : true
 }
 
 function countEnglishWords(value: string): number {
@@ -110,6 +113,26 @@ function countEnglishWords(value: string): number {
 
 function normalize(value: string): string {
   return value.replaceAll(/\s+/g, ' ').trim()
+}
+
+function isCodeLikeText(value: string): boolean {
+  return (
+    /\bimport\s+[\s\S]*\bfrom\b/.test(value) ||
+    /\bexport\s+(?:function|const|class|type|interface)\b/.test(value) ||
+    /^[{[]/.test(value) ||
+    /=>|<\/?[A-Z][A-Za-z0-9]*(?:\s|>|\/>)/.test(value)
+  )
+}
+
+function stripTechnicalFragments(value: string): string {
+  return value
+    .replaceAll(/`[^`]*`/g, ' ')
+    .replaceAll(/['"](?:@?[\w./:-]+|[A-Za-z_$][\w$]*)['"]/g, ' ')
+    .replaceAll(/\b[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+\b/g, ' ')
+    .replaceAll(/\b[A-Za-z_$][\w$]*\([^)]*\)/g, ' ')
+    .replaceAll(/\b[A-Z][A-Za-z0-9_]*(?:[A-Z][a-z0-9]+)+\b/g, ' ')
+    .replaceAll(/\s+/g, ' ')
+    .trim()
 }
 
 function normalizeCommentText(raw: string): string {

@@ -4,7 +4,7 @@ import { CaretRightIcon, FolderIcon, FolderOpenIcon } from '@phosphor-icons/reac
 import { Button, FileTypeIcon, IconButton, Text } from '@velaros/ui-foundation'
 
 import type { WorkbenchPathBreadcrumbItem } from '@/features/workbench/models/files/workbenchPathModel'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

@@ -1,21 +1,21 @@
 /**
  * 全局轻量通知。
  *
- * 历史实现基于 `@radix-ui/react-toast` 自管单条 notice 队列 + 自定义 CSS module；
- * 本版本把内核换成 `sonner`，原生支持 toast 堆叠 / swipe / a11y 焦点回归 / 键盘 (alt+T 默认热键)，
- * `GlobalMessageApi` 与 `useGlobalMessage()` hook 保持 1:1 兼容，60+ 调用点零改动。
+ * 历史实现基于旧通知组件自管单条通知队列和样式模块；
+ * 本版本把内核换成 `sonner`，原生支持通知堆叠、滑动、可访问性焦点回归和键盘热键，
+ * `GlobalMessageApi` 与 `useGlobalMessage()` 保持 1:1 兼容，60+ 调用点零改动。
  *
  * 兼容性注意：
- *  - `actionNode`（任意 React 节点）历史上类型存在但无任何 callsite 使用；保留字段以避免类型 break，
- *    运行时不再渲染 —— 真正需要自定义 JSX 的场景应直接走 `sonner` 的 `toast.custom()`。
+ *  - `actionNode`（任意 React 节点）历史上类型存在但无任何调用点使用；保留字段以避免类型破坏，
+ *    运行时不再渲染；真正需要自定义 JSX 的场景应直接走 `sonner` 的自定义通知。
  *  - `showClose` 全量调用都传 `true`，与新的 `<Toaster closeButton />` 默认一致，因此该字段
  *    现在退化为「显式覆盖关闭按钮」的开关。
  */
 import React, { createContext, useContext, useMemo } from 'react'
-import { toast,Toaster } from 'sonner'
+import { toast, Toaster } from 'sonner'
 
-// sonner v2 不再自动注入样式，需要 ESM 端显式导入；放在 Provider 旁边而非全局 entry，
-// 是为了让 toast 样式与 Provider 处于同一个依赖闭包，方便后续做 lazy / scoped 加载。
+// sonner v2 不再自动注入样式，需要模块端显式导入；放在 Provider 旁边而非全局入口，
+// 是为了让通知样式与 Provider 处于同一个依赖闭包，方便后续做懒加载或作用域加载。
 import 'sonner/dist/styles.css'
 
 export type GlobalMessageTone = 'error' | 'warning' | 'success' | 'info'

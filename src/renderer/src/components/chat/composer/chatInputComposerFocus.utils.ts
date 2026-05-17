@@ -1,25 +1,35 @@
 import type React from 'react'
 
+import type { TimerScope } from '@velaros/core/utils/TimerScope'
+
 export function focusComposerTextareaNextFrame(
   textareaRef: React.RefObject<HTMLTextAreaElement | null>,
+  timers: TimerScope
 ): void {
-  window.requestAnimationFrame(() => {
-    textareaRef.current?.focus()
-  })
+  timers.nextFrame(
+    () => {
+      textareaRef.current?.focus()
+    },
+    { label: 'chatInput.focus' }
+  )
 }
 
 export function focusComposerTextareaWithCaretNextFrame(
   textareaRef: React.RefObject<HTMLTextAreaElement | null>,
   caretPosition: number,
+  timers: TimerScope
 ): void {
-  window.requestAnimationFrame(() => {
-    const textarea = textareaRef.current
+  timers.nextFrame(
+    () => {
+      const textarea = textareaRef.current
 
-    if (!textarea) {
-      return
-    }
+      if (!textarea) {
+        return
+      }
 
-    textarea.focus()
-    textarea.setSelectionRange(caretPosition, caretPosition)
-  })
+      textarea.focus()
+      textarea.setSelectionRange(caretPosition, caretPosition)
+    },
+    { label: 'chatInput.focusCaret' }
+  )
 }

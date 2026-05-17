@@ -1,11 +1,11 @@
 import React, { memo } from 'react'
 import { CheckCircleIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 
 import { Paragraph, Stack } from '@velaros/ui-foundation'
 import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui-velar'
 
 import type { ToolCallBlock as ToolCallBlockType } from '@shared/types'
-import { StyleUtils } from '@utils/style/style.utils'
 import {
   getToolDescription,
   getToolDetailSummary,
@@ -21,7 +21,7 @@ import {
   truncateForDisplay,
 } from '@utils/tool/toolDisplay.utils'
 import { toolLeadingPhosphorIconForTool } from '@utils/tool/toolLeadingPhosphorIcon'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/debug/toolRenders/ToolCallBlock.module.css'
 

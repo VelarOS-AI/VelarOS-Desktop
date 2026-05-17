@@ -1,10 +1,10 @@
 import { type KeyboardEvent, memo, type ReactElement } from 'react'
 import { FolderOpenIcon, TerminalWindowIcon } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 
 import { FileTypeIcon, IconButton, Text } from '@velaros/ui-foundation'
 
 import type { ChatActionItem } from '@utils/chat/chatActionItems.utils'
-import { StyleUtils } from '@utils/style/style.utils'
 import { getFilePresentationKind } from '@utils/workspace/fileTypePresentation.utils'
 
 import styles from '@/styles/components/chat/conversation/actions/MessageActionRow.module.css'
@@ -105,7 +105,7 @@ export const MessageActionRow = memo(
           'root',
           clickable ? 'clickable' : false,
           item.action ? item.action : false,
-          fileKindClass ? fileKindClass : false,
+          fileKindClass ? fileKindClass : false
         )}
         role={clickable ? 'button' : undefined}
         tabIndex={clickable ? 0 : undefined}

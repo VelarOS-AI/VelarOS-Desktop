@@ -1,4 +1,6 @@
-import { type RefObject,useEffect, useRef, useState } from 'react'
+import { type RefObject, useEffect, useRef, useState } from 'react'
+
+import { useTimerScope } from '@hooks/generic'
 
 export interface UseMemorySectionSearchPopoverReturn {
   open: boolean
@@ -9,16 +11,19 @@ export interface UseMemorySectionSearchPopoverReturn {
 export function useMemorySectionSearchPopover(): UseMemorySectionSearchPopoverReturn {
   const [open, setOpen] = useState(false)
   const panelRef = useRef<HTMLDivElement>(null)
+  const timers = useTimerScope('useMemorySectionSearchPopover')
 
   useEffect(() => {
     if (!open) {
       return
     }
-    const id = window.requestAnimationFrame(() => {
+    const frame = timers.nextFrame(() => {
       panelRef.current?.querySelector<HTMLInputElement>('input[data-slot="input"]')?.focus()
     })
-    return () => window.cancelAnimationFrame(id)
-  }, [open])
+    return () => {
+      frame.cancel()
+    }
+  }, [open, timers])
 
   return { open, setOpen, panelRef }
 }

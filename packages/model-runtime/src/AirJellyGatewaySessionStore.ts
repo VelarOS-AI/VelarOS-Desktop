@@ -21,7 +21,7 @@ class AirJellyGatewaySessionStore {
   private readonly log = logRuntime.tag('AirJellyGatewaySessionStore')
 
   /** 返回可用 session 候选，优先桌面端缓存，其次 AirJelly 应用缓存。 */
-  public getSessionCandidates(config: AirJellyGatewayRuntimeConfig): AirJellySession[] {
+  getSessionCandidates(config: AirJellyGatewayRuntimeConfig): AirJellySession[] {
     return [
       this.readSessionFile(config.sessionCachePath),
       this.readSessionFile(config.airJellyAuthStoragePath),
@@ -29,7 +29,7 @@ class AirJellyGatewaySessionStore {
   }
 
   /** 规范化并持久化最新 session。 */
-  public rememberSession(
+  rememberSession(
     config: AirJellyGatewayRuntimeConfig,
     session: Record<string, unknown>,
     previousRefreshToken: string
@@ -88,7 +88,7 @@ class AirJellyGatewaySessionStore {
         }
       }
     } catch (error) {
-      this.log.debug('failed to read AirJelly session file', { path, error })
+      this.log.debug('读取 AirJelly 会话文件失败', { path, error })
       return null
     }
 
@@ -105,7 +105,7 @@ class AirJellyGatewaySessionStore {
       try {
         return this.normalizeSession(JSON.parse(value) as unknown)
       } catch (error) {
-        this.log.debug('failed to parse nested AirJelly session JSON string', { error })
+        this.log.debug('解析嵌套 AirJelly 会话 JSON 字符串失败', { error })
         return null
       }
     }

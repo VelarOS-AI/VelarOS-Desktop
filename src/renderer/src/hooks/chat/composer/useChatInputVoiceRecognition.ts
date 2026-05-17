@@ -14,8 +14,8 @@ import {
   getSpeechRecognitionConstructor,
   parseVoiceTranscript,
 } from '@components/chat/composer/chatInputUtils'
-import { useLatest, useMemoizedFn } from '@hooks/generic'
-import type { MessageKey } from '@/i18n/messages'
+import { useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
+import type { MessageKey } from '@/i18n'
 
 interface ComposerGlobalMessageLatest {
   error: (opts: {
@@ -72,6 +72,7 @@ export function useChatInputVoiceRecognition({
 }: UseChatInputVoiceRecognitionOptions): UseChatInputVoiceRecognitionResult {
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null)
   const voiceBaseValueRef = useRef(composerValue)
+  const timers = useTimerScope('useChatInputVoiceRecognition')
 
   const enqueueVoiceSendDraftLatest = useLatest(enqueueVoiceSendDraft)
 
@@ -191,7 +192,9 @@ export function useChatInputVoiceRecognition({
 
     if (shouldAutoSend) {
       stopVoiceRecognition()
-      window.requestAnimationFrame(() => enqueueVoiceSendDraftLatest.current(nextBaseValue))
+      timers.nextFrame(() => enqueueVoiceSendDraftLatest.current(nextBaseValue), {
+        label: 'chatInput.voiceAutoSend',
+      })
     }
   })
 
@@ -218,7 +221,7 @@ export function useChatInputVoiceRecognition({
     recognition.onend = () => {
       recognitionRef.current = null
       setIsVoiceListening(false)
-      focusComposerTextareaNextFrame(textareaRef)
+      focusComposerTextareaNextFrame(textareaRef, timers)
     }
 
     try {
@@ -247,7 +250,8 @@ export function useChatInputVoiceRecognition({
     }
   }, [disabled, hideSubmit, isStreaming, isVoiceListening, stopVoiceRecognition])
 
-  useEffect(() => () => {
+  useEffect(
+    () => () => {
       const recognition = recognitionRef.current
 
       if (recognition) {
@@ -258,7 +262,9 @@ export function useChatInputVoiceRecognition({
       }
 
       recognitionRef.current = null
-    }, [])
+    },
+    []
+  )
 
   return {
     voiceBaseValueRef,

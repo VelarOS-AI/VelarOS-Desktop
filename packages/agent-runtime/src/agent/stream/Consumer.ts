@@ -74,7 +74,7 @@ class StreamConsumer {
     this.executionPolicy = new ToolExecutionPolicy(toolRegistry)
   }
 
-  public async consumeAssistantStream(
+  async consumeAssistantStream(
     fullStream: AsyncIterable<TextStreamPart<ToolSet>>,
     turnState: StreamConsumerTurnState,
     args: ConsumeAssistantStreamArgs

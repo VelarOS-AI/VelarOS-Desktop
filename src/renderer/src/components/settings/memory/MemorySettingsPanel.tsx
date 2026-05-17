@@ -8,7 +8,7 @@ import { MemoryRecordList } from '@components/business/memory'
 import { useMemorySectionSearchPopover } from '@hooks/settings/memory/useMemorySectionSearchPopover'
 import { useMemorySettings } from '@hooks/settings/memory/useMemorySettings'
 import { useMemoryTableViewportLayout } from '@hooks/settings/memory/useMemoryTableViewportLayout'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import { MemoryBatchActionDock } from './MemoryBatchActionDock'
 import { MemoryDeleteDialog } from './MemoryDeleteDialog'

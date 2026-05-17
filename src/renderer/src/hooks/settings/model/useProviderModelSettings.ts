@@ -14,7 +14,7 @@ import {
   useProviderValidation,
 } from '@hooks/settings/model/useProviderValidation'
 import { createModelSelectOption, type ModelSelectOption } from '@utils/model/modelOptions.utils'
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 

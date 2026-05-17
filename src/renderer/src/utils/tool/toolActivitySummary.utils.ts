@@ -10,7 +10,7 @@ import {
   isVerificationCommandActivityToolName,
 } from '@shared/constants/toolRendering'
 import type { AppLocale, ToolCallBlock } from '@shared/types'
-import { translateMessage } from '@/i18n/core/i18n.shared'
+import { translateMessage } from '@/i18n'
 
 interface ToolActivityCounts {
   editedFiles: Set<string>
@@ -39,7 +39,7 @@ function readString(record: Record<string, unknown> | null, key: string): string
 }
 
 function readBoolean(record: Record<string, unknown> | null, key: string): boolean | null {
-  return record && typeof record[key] === 'boolean' ? (record[key]) : null
+  return record && typeof record[key] === 'boolean' ? record[key] : null
 }
 
 function readStringArray(record: Record<string, unknown> | null, key: string): string[] {

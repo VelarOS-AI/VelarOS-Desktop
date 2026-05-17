@@ -40,7 +40,7 @@ class ExecPlanLedger {
    *
    * 现有步骤的状态优先：避免角色切换重置已完成/委派步骤；新增步骤按 nextPlan 出现顺序补入。
    */
-  public mergeExecutionPlan(
+  mergeExecutionPlan(
     currentPlan: ExecutionTaskPlanStep[],
     nextPlan: ExecutionTaskPlanStep[],
   ): ExecutionTaskPlanStep[] {
@@ -66,7 +66,7 @@ class ExecPlanLedger {
     }))
   }
 
-  public buildManualExecutionPlan(
+  buildManualExecutionPlan(
     currentPlan: ExecutionTaskPlanStep[],
     input: ToolExecutionPlanUpdate,
     defaults: {
@@ -105,7 +105,7 @@ class ExecPlanLedger {
     })
   }
 
-  public buildPlanChangePayload(
+  buildPlanChangePayload(
     previousPlan: ExecutionTaskPlanStep[],
     nextPlan: ExecutionTaskPlanStep[],
   ): PlanChangePayload {
@@ -139,7 +139,7 @@ class ExecPlanLedger {
     }
   }
 
-  public resolveManualPlanStepKind(task: ExecutionTaskRecord): ExecutionTaskPlanStep['kind'] {
+  resolveManualPlanStepKind(task: ExecutionTaskRecord): ExecutionTaskPlanStep['kind'] {
     switch (task.workflowType) {
       case 'architecture-task':
         return 'synthesize'

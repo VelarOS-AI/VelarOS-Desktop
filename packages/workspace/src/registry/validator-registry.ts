@@ -3,15 +3,15 @@ import type { ValidateInput, ValidationResult, WorkspaceValidator } from "../typ
 export class ValidatorRegistry {
   private validators: WorkspaceValidator[] = [];
 
-  public register(validator: WorkspaceValidator): void {
+  register(validator: WorkspaceValidator): void {
     this.validators.push(validator);
   }
 
-  public listIds(): string[] {
+  listIds(): string[] {
     return this.validators.map((v) => v.id);
   }
 
-  public async validate(input: ValidateInput, ctx: unknown): Promise<ValidationResult> {
+  async validate(input: ValidateInput, ctx: unknown): Promise<ValidationResult> {
     const checks: ValidationResult["checks"] = [];
     const diagnostics: ValidationResult["diagnostics"] = [];
     for (const validator of this.validators) {

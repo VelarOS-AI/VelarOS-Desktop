@@ -87,7 +87,7 @@ class RunContext {
   }
 
   /** 构建常规/子 Agent system prompt。 */
-  public async buildSystemPrompt({
+  async buildSystemPrompt({
     chatConfig,
     systemConfig,
     messages,
@@ -189,7 +189,7 @@ class RunContext {
   }
 
   /** 构建 solo mode system prompt，使用 solo 专属 identity。 */
-  public async buildSoloModeSystemPrompt({
+  async buildSoloModeSystemPrompt({
     chatConfig,
     systemConfig,
     messages,
@@ -298,12 +298,12 @@ class RunContext {
   }
 
   /** 构建本轮 turn context payload。 */
-  public buildTurnContextPayload(args: BuildTurnContextPayloadArgs) {
+  buildTurnContextPayload(args: BuildTurnContextPayloadArgs) {
     return this.turnContextPayloadBuilder.build(args)
   }
 
   /** 如果任务明显涉及代码但还没检查工作区，生成预检提醒。 */
-  public buildPreflightReminder(
+  buildPreflightReminder(
     codingSignals: CodingContextSignals | null,
     codingSession: CodingSessionTracker,
     messages: ModelMessage[]
@@ -323,7 +323,7 @@ class RunContext {
   }
 
   /** 生成初始编码策略提醒。 */
-  public buildInitialStrategyReminder(
+  buildInitialStrategyReminder(
     codingSignals: CodingContextSignals | null,
     messages: ModelMessage[]
   ): string | null {
@@ -337,7 +337,7 @@ class RunContext {
   }
 
   /** 如果 Agent 卡住且还没做工作区检查，生成恢复提醒。 */
-  public buildStalledRecoveryReminder(
+  buildStalledRecoveryReminder(
     codingSignals: CodingContextSignals | null,
     codingSession: CodingSessionTracker,
     messages: ModelMessage[]
@@ -352,7 +352,7 @@ class RunContext {
   }
 
   /** 验证失败后如果没有继续排查，生成恢复提醒。 */
-  public buildFailedVerificationStalledReminder(
+  buildFailedVerificationStalledReminder(
     codingSignals: CodingContextSignals | null,
     codingSession: CodingSessionTracker,
     messages: ModelMessage[]

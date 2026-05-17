@@ -96,81 +96,81 @@ class SystemService {
     )
   }
 
-  public getOverview(sessionId: string): SystemOverview {
+  getOverview(sessionId: string): SystemOverview {
     // overview 是 renderer 侧系统状态面板的主数据源。
     return this.systemDomainService.getOverview(sessionId)
   }
 
-  public listDefaultEditors(): Promise<SystemDefaultEditorOption[]> {
+  listDefaultEditors(): Promise<SystemDefaultEditorOption[]> {
     return this.systemDomainService.listDefaultEditors()
   }
 
-  public attachBrowserPage(
+  attachBrowserPage(
     request: SystemBrowserPagePresentationRequest
   ): Promise<BrowserPageWindowState> {
     return this.browserService.attachBrowserPage(request)
   }
 
-  public detachBrowserPage(sessionId: string): Promise<BrowserPageWindowState> {
+  detachBrowserPage(sessionId: string): Promise<BrowserPageWindowState> {
     return this.browserService.detachBrowserPage(sessionId)
   }
 
-  public navigateBrowserPage(
+  navigateBrowserPage(
     request: SystemBrowserPageNavigationRequest
   ): Promise<BrowserPageNavigationResult> {
     return this.browserService.navigateBrowserPage(request)
   }
 
-  public enterBrowserSite(request: SystemBrowserSiteRequest): SystemOverview {
+  enterBrowserSite(request: SystemBrowserSiteRequest): SystemOverview {
     return this.browserService.enterBrowserSite(request)
   }
 
-  public async captureBrowserPageScreenshot(
+  async captureBrowserPageScreenshot(
     request: SystemBrowserScreenshotRequest
   ): Promise<BrowserScreenshotArtifact> {
     return this.browserService.captureBrowserPageScreenshot(request)
   }
 
-  public async leaveBrowserSite(sessionId: string): Promise<SystemOverview> {
+  async leaveBrowserSite(sessionId: string): Promise<SystemOverview> {
     return this.browserService.leaveBrowserSite(sessionId)
   }
 
-  public openPath(request: SystemPathActionRequest): Promise<SystemOpenPathResult> {
+  openPath(request: SystemPathActionRequest): Promise<SystemOpenPathResult> {
     // 路径类操作必须包在 session context 中，SystemDomain 才知道当前工作区边界。
     return this.workspaceRootService.runWithSessionContext(request.sessionId, async () =>
       this.systemDomainService.openPath(request.path)
     )
   }
 
-  public revealPath(request: SystemPathActionRequest): Promise<SystemRevealPathResult> {
+  revealPath(request: SystemPathActionRequest): Promise<SystemRevealPathResult> {
     // reveal 与 open 类似，但语义是让 Finder/Explorer 定位文件。
     return this.workspaceRootService.runWithSessionContext(request.sessionId, async () =>
       this.systemDomainService.revealPath(request.path)
     )
   }
 
-  public getFileChangePreview(request: SystemFileChangeRequest): Promise<SystemFileChangePreviewResult> {
+  getFileChangePreview(request: SystemFileChangeRequest): Promise<SystemFileChangePreviewResult> {
     // 文件变更快照属于 workspace domain；SystemService 只负责按 session 包上下文。
     return this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
       this.workspaceDomainService.getFileChangePreview(request.changeId)
     )
   }
 
-  public rollbackFileChange(request: SystemFileChangeRequest): Promise<SystemRollbackFileChangeResult> {
+  rollbackFileChange(request: SystemFileChangeRequest): Promise<SystemRollbackFileChangeResult> {
     // rollback 把某个 file change 恢复到修改前状态。
     return this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
       this.workspaceDomainService.rollbackFileChange(request.changeId)
     )
   }
 
-  public restoreFileChange(request: SystemFileChangeRequest): Promise<SystemRestoreFileChangeResult> {
+  restoreFileChange(request: SystemFileChangeRequest): Promise<SystemRestoreFileChangeResult> {
     // restore 是 rollback 的反向操作，用于重新应用之前撤回的改动。
     return this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
       this.workspaceDomainService.restoreFileChange(request.changeId)
     )
   }
 
-  public async readLocalAttachmentFile(
+  async readLocalAttachmentFile(
     request: SystemLocalAttachmentFileRequest
   ): Promise<SystemLocalAttachmentFileResult> {
     const filePath = request.path.trim()
@@ -226,73 +226,73 @@ class SystemService {
     }
   }
 
-  public getDevelopmentWorkspaceRoot(): string | null {
+  getDevelopmentWorkspaceRoot(): string | null {
     return this.systemDomainService.getDevelopmentWorkspaceRoot()
   }
 
-  public rescanProjectDiscovery(sessionId: string): Promise<SystemProjectRescanResult> {
+  rescanProjectDiscovery(sessionId: string): Promise<SystemProjectRescanResult> {
     return this.systemDomainService.rescanProjectDiscovery(sessionId)
   }
 
-  public deleteSession(sessionId: string): Promise<void> {
+  deleteSession(sessionId: string): Promise<void> {
     return this.systemDomainService.deleteSession(sessionId)
   }
 
-  public refreshShellEnvironment(): Promise<SystemShellEnvironmentRefreshResult> {
+  refreshShellEnvironment(): Promise<SystemShellEnvironmentRefreshResult> {
     return this.systemDomainService.refreshShellEnvironment()
   }
 
-  public installTool(request: SystemToolInstallRequest): Promise<SystemToolInstallResult> {
+  installTool(request: SystemToolInstallRequest): Promise<SystemToolInstallResult> {
     // 工具安装走 system domain，便于统一记录命令、日志和失败原因。
     return this.systemDomainService.installSystemTool(request)
   }
 
-  public addWorkspaceRoot(request: SystemWorkspaceRootMutationRequest): SystemOverview {
+  addWorkspaceRoot(request: SystemWorkspaceRootMutationRequest): SystemOverview {
     // mutation 后立即返回最新 overview，renderer 不需要再发一次刷新请求。
     this.systemDomainService.addWorkspaceRoot(request.sessionId, request.path)
     return this.systemDomainService.getOverview(request.sessionId)
   }
 
-  public removeWorkspaceRoot(request: SystemWorkspaceRootMutationRequest): SystemOverview {
+  removeWorkspaceRoot(request: SystemWorkspaceRootMutationRequest): SystemOverview {
     // 删除 root 后 active root 可能变化，统一从 domain 取最新 overview。
     this.systemDomainService.removeWorkspaceRoot(request.sessionId, request.path)
     return this.systemDomainService.getOverview(request.sessionId)
   }
 
-  public setActiveWorkspaceRoot(request: SystemWorkspaceRootMutationRequest): SystemOverview {
+  setActiveWorkspaceRoot(request: SystemWorkspaceRootMutationRequest): SystemOverview {
     // active root 决定后续工具/Workbench 默认操作的项目。
     this.systemDomainService.setActiveWorkspaceRoot(request.sessionId, request.path)
     return this.systemDomainService.getOverview(request.sessionId)
   }
 
-  public async getWorkspaceGitSummary(sessionId: string): Promise<SystemWorkspaceGitSummary> {
+  async getWorkspaceGitSummary(sessionId: string): Promise<SystemWorkspaceGitSummary> {
     // Git 相关逻辑下沉到 workspaceGitService，SystemService 保持薄门面。
     return this.workspaceGitService.getWorkspaceGitSummary(sessionId)
   }
 
-  public async getWorkspaceGitSummaryAtPath(
+  async getWorkspaceGitSummaryAtPath(
     request: SystemWorkspaceGitSummaryAtPathRequest
   ): Promise<SystemWorkspaceGitSummary> {
     return this.workspaceGitService.getWorkspaceGitSummaryAtPath(request.sessionId, request.rootPath)
   }
 
-  public async getWorkspaceGitSummaries(sessionId: string): Promise<SystemWorkspaceGitSummariesResult> {
+  async getWorkspaceGitSummaries(sessionId: string): Promise<SystemWorkspaceGitSummariesResult> {
     return this.workspaceGitService.getWorkspaceGitSummaries(sessionId)
   }
 
-  public async getWorkspaceGitDiff(
+  async getWorkspaceGitDiff(
     request: SystemWorkspaceGitDiffRequest
   ): Promise<SystemWorkspaceGitDiffResult> {
     return this.workspaceGitService.getWorkspaceGitDiff(request)
   }
 
-  public async getWorkspaceGitLog(
+  async getWorkspaceGitLog(
     request: SystemWorkspaceGitLogRequest
   ): Promise<SystemWorkspaceGitLogResult> {
     return this.workspaceGitService.getWorkspaceGitLog(request)
   }
 
-  public async commitWorkspaceGitChanges(
+  async commitWorkspaceGitChanges(
     sessionId: string,
     locale: AppLocale = 'zh-CN',
     message?: string,
@@ -301,19 +301,19 @@ class SystemService {
     return this.workspaceGitService.commitWorkspaceGitChanges(sessionId, locale, message, paths)
   }
 
-  public async getWorkspaceGitCommitMessage(
+  async getWorkspaceGitCommitMessage(
     request: SystemWorkspaceGitCommitMessageRequest
   ): Promise<SystemWorkspaceGitCommitMessageResult> {
     return this.workspaceGitService.getWorkspaceGitCommitMessage(request)
   }
 
-  public async performWorkspaceGitFileAction(
+  async performWorkspaceGitFileAction(
     request: SystemWorkspaceGitFileActionRequest
   ): Promise<SystemWorkspaceGitFileActionResult> {
     return this.workspaceGitService.performWorkspaceGitFileAction(request)
   }
 
-  public async switchWorkspaceGitBranch(
+  async switchWorkspaceGitBranch(
     sessionId: string,
     branch: string,
     createBranch = false,
@@ -327,21 +327,21 @@ class SystemService {
     )
   }
 
-  public async createWorkspaceGitBranch(
+  async createWorkspaceGitBranch(
     sessionId: string,
     branch: string
   ): Promise<SystemWorkspaceGitCreateBranchResult> {
     return this.workspaceGitService.createWorkspaceGitBranch(sessionId, branch)
   }
 
-  public async performWorkspaceGitAction(
+  async performWorkspaceGitAction(
     sessionId: string,
     action: WorkspaceGitRemoteAction
   ): Promise<SystemWorkspaceGitActionResult> {
     return this.workspaceGitService.performWorkspaceGitAction(sessionId, action)
   }
 
-  public async getBrowserWorkspaceArtifacts(
+  async getBrowserWorkspaceArtifacts(
     sessionId: string,
     kind?: BrowserWorkspaceArtifactKind,
     limit = 80
@@ -349,7 +349,7 @@ class SystemService {
     return this.browserService.getBrowserWorkspaceArtifacts(sessionId, kind, limit)
   }
 
-  public async getBrowserRecipeSkeletonPreview(
+  async getBrowserRecipeSkeletonPreview(
     sessionId: string,
     path: string
   ): Promise<BrowserRecipeSkeletonPreview> {

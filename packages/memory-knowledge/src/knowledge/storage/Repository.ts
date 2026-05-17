@@ -47,7 +47,7 @@ class KnowledgeRepo {
   }
 
   /** 新建或更新知识文档，并刷新全文搜索索引。 */
-  public upsertKnowledge(record: KnowledgeRecord): void {
+  upsertKnowledge(record: KnowledgeRecord): void {
     const statement = this.db.prepare(`
       INSERT INTO knowledge_documents (
         id, workspace_root, path, title, summary, content, source_kind, tags_json,
@@ -120,7 +120,7 @@ class KnowledgeRepo {
   }
 
   /** 写入或刷新文件索引快照。 */
-  public upsertFileIndex(record: KnowledgeFileIndexRecord): void {
+  upsertFileIndex(record: KnowledgeFileIndexRecord): void {
     this.db
       .prepare(
         `
@@ -156,7 +156,7 @@ class KnowledgeRepo {
   }
 
   /** 按 id 查询知识文档。 */
-  public findKnowledgeById(id: string): KnowledgeRecord | null {
+  findKnowledgeById(id: string): KnowledgeRecord | null {
     const row = this.db
       .prepare('SELECT * FROM knowledge_documents WHERE id = ? LIMIT 1')
       .get(id) as KnowledgeDocumentRow | undefined
@@ -165,7 +165,7 @@ class KnowledgeRepo {
   }
 
   /** 按工作区和相对路径查询知识文档。 */
-  public findKnowledgeByWorkspaceAndPath(workspaceRoot: string, path: string): KnowledgeRecord | null {
+  findKnowledgeByWorkspaceAndPath(workspaceRoot: string, path: string): KnowledgeRecord | null {
     const row = this.db
       .prepare(
         `
@@ -180,7 +180,7 @@ class KnowledgeRepo {
   }
 
   /** 按工作区和路径查询文件索引快照。 */
-  public findFileIndexByWorkspaceAndPath(
+  findFileIndexByWorkspaceAndPath(
     workspaceRoot: string,
     path: string
   ): KnowledgeFileIndexRecord | null {
@@ -198,7 +198,7 @@ class KnowledgeRepo {
   }
 
   /** 批量查询知识文档，并按入参 id 顺序返回。 */
-  public findKnowledgeByIds(ids: string[]): KnowledgeRecord[] {
+  findKnowledgeByIds(ids: string[]): KnowledgeRecord[] {
     if (ids.isEmpty) return []
 
     // SQL IN 不保证返回顺序，查询后用 Map 重新对齐调用方的候选排序。
@@ -212,7 +212,7 @@ class KnowledgeRepo {
   }
 
   /** 列出某个工作区下指定来源类型的知识文档。 */
-  public listKnowledgeByWorkspaceRoot(
+  listKnowledgeByWorkspaceRoot(
     workspaceRoot: string,
     sourceKinds?: KnowledgeSourceKind[]
   ): KnowledgeRecord[] {
@@ -238,7 +238,7 @@ class KnowledgeRepo {
   }
 
   /** 列出某个工作区下的文件索引快照。 */
-  public listFileIndexByWorkspaceRoot(
+  listFileIndexByWorkspaceRoot(
     workspaceRoot: string,
     sourceKinds?: KnowledgeSourceKind[]
   ): KnowledgeFileIndexRecord[] {
@@ -264,7 +264,7 @@ class KnowledgeRepo {
   }
 
   /** 查询需要重建索引的知识文档。 */
-  public listKnowledgeForReindex(
+  listKnowledgeForReindex(
     options: KnowledgeReindexOptions,
     runtime: KnowledgeIndexRuntime | null = null
   ): KnowledgeRecord[] {
@@ -329,7 +329,7 @@ class KnowledgeRepo {
   }
 
   /** 删除知识文档、FTS 文档和 chunk 元数据。 */
-  public deleteKnowledge(id: string): void {
+  deleteKnowledge(id: string): void {
     this.runInTransaction(() => {
       this.db.prepare('DELETE FROM knowledge_search_fts WHERE document_id = ?').run(id)
       this.db.prepare('DELETE FROM knowledge_chunks WHERE document_id = ?').run(id)
@@ -338,7 +338,7 @@ class KnowledgeRepo {
   }
 
   /** 替换 SQLite 中的 chunk 元数据。 */
-  public replaceChunks(documentId: string, chunks: KnowledgeChunkRecord[]): void {
+  replaceChunks(documentId: string, chunks: KnowledgeChunkRecord[]): void {
     this.runInTransaction(() => {
       // chunk 是一次索引构建的快照，重建时整组替换以避免残留旧分块。
       this.db.prepare('DELETE FROM knowledge_chunks WHERE document_id = ?').run(documentId)
@@ -368,7 +368,7 @@ class KnowledgeRepo {
   }
 
   /** 更新索引状态、错误信息和 chunk 数。 */
-  public updateIndexState(
+  updateIndexState(
     documentId: string,
     status: KnowledgeIndexStatus,
     errorMessage: string,
@@ -387,7 +387,7 @@ class KnowledgeRepo {
   }
 
   /** 查询当前 embedding runtime 下可参与向量搜索的文档 id。 */
-  public listVectorSearchCandidateIds(
+  listVectorSearchCandidateIds(
     workspaceRoot: string,
     runtime: { provider: ChatProviderId; model: string },
     options: Pick<KnowledgeSearchOptions, 'sourceKinds' | 'documentIds'>,
@@ -428,7 +428,7 @@ class KnowledgeRepo {
   }
 
   /** 使用 SQLite FTS 搜索文本候选。 */
-  public searchText(
+  searchText(
     query: string,
     options: KnowledgeSearchOptions,
     limit: number
@@ -473,7 +473,7 @@ class KnowledgeRepo {
   }
 
   /** 更新知识文档访问时间。 */
-  public touchKnowledge(ids: string[], timestamp: number): void {
+  touchKnowledge(ids: string[], timestamp: number): void {
     if (ids.isEmpty) {
       return
     }
@@ -491,7 +491,7 @@ class KnowledgeRepo {
   }
 
   /** 获取 SQLite 侧诊断统计。 */
-  public getDiagnosticsBase(
+  getDiagnosticsBase(
     currentIndexRuntimeKey: string
   ): Omit<KnowledgeDiagnostics, 'runtime' | 'vectorStore'> {
     // 向量库统计由 KnowledgeVectors 单独提供，这里只统计关系型表和文件索引。

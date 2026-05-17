@@ -1,8 +1,7 @@
 import { memo, type ReactElement } from 'react'
+import { StyleUtils } from '@utils'
 
 import { Checkbox, Disclosure, Stack } from '@velaros/ui-foundation'
-
-import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/components/business/tool/ToolCatalogPanel.module.css'
 

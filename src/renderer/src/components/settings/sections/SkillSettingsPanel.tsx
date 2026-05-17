@@ -7,7 +7,7 @@ import { SettingsSection } from '@velaros/ui-velar'
 import { SkillManagementPanel } from '@components/business/skill'
 import { useMemorySectionSearchPopover } from '@hooks/settings/memory/useMemorySectionSearchPopover'
 import { useSkillSettings } from '@hooks/settings/skill/useSkillSettings'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/settings/skill/SkillSettingsPanel.module.css'
 

@@ -4,7 +4,7 @@ import { Paragraph, Stack } from '@velaros/ui-foundation'
 
 import type { AppLocale, StreamExecutionGraphPayload } from '@shared/types'
 import type { ChatTraceTone } from '@utils/chat/chatTrace.utils'
-import { translateMessage } from '@/i18n/core/i18n.shared'
+import { translateMessage } from '@/i18n'
 
 import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 

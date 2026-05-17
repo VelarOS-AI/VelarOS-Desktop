@@ -1,5 +1,4 @@
-import { type ReactElement,useEffect, useMemo, useState } from 'react'
-import { rendererIpc } from '@/ipc'
+import { type ReactElement, useEffect, useMemo, useState } from 'react'
 
 import { FileTypeIcon, Paragraph, ScrollArea, Text } from '@velaros/ui-foundation'
 
@@ -15,7 +14,8 @@ import {
   getWorkbenchGitChangeDisplayPath,
   type WorkbenchGitChangeItem,
 } from '@/features/workbench/models/git/workbenchGitModel'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

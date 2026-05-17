@@ -1,17 +1,18 @@
 /**
- * 模块级单例，存放跨 HMR 重载仍需保持的流式状态。
+ * 模块级单例，存放跨热重载仍需保持的流式状态。
  *
- * React useRef 在组件 remount 时会重新初始化；
- * 而 Vite HMR 热更新会触发组件 remount，导致 streamingRef 被清零。
- * 将这些 mutable ref 存到模块级对象，并通过 import.meta.hot.data
+ * React useRef 在组件重新挂载时会重新初始化；
+ * 而 Vite 热更新会触发组件重新挂载，导致流式引用被清零。
+ * 将这些可变引用存到模块级对象，并通过 import.meta.hot.data
  * 在模块自身热替换时复用旧对象，因此状态可以跨热更新存活。
  */
 
-import type { ChatStreamEvent, SerializedMessage, StreamDonePayload } from '@shared/types'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
+
+import type { ChatStreamEvent, SerializedMessage, StreamDonePayload } from '@shared/types'
 import type { StreamingMarkdownBlockBuffer } from '@utils/markdown/streamingMarkdownFlush.utils'
 
-/** 缓存在后台（非活跃）session 里的流式事件 */
+/** 缓存在后台（非活跃）会话里的流式事件 */
 export type PendingSessionEvent =
   | { kind: 'delta'; text: string }
   | { kind: 'event'; event: ChatStreamEvent }

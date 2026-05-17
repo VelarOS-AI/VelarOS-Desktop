@@ -1,5 +1,4 @@
-import { type Dispatch, type SetStateAction,useCallback, useState } from 'react'
-import { rendererIpc } from '@/ipc'
+import { type Dispatch, type SetStateAction, useCallback, useState } from 'react'
 
 import type { MemoryRecord, MemoryUpsertInput } from '@shared/types'
 import type { MemoryDraft, MemoryFeedback } from '@components/business/memory'
@@ -10,7 +9,8 @@ import {
   parseTags,
 } from '@components/business/memory'
 import { useLatest } from '@hooks/generic'
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 

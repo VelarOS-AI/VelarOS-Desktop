@@ -34,7 +34,7 @@ import {
   renderPageRoute,
 } from '@/config/pages.config'
 import { readPendingSelfIterationRestartResumeIds } from '@/features/devConsole/selfIteration/selfIterationRestartResume'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
 import { useLayout } from './hooks/app/navigation/useLayout'

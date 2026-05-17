@@ -1,11 +1,11 @@
 import { ChatCircleTextIcon, GitBranchIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 import type { ReactElement } from 'react'
 
 import { Button, IconButton, Inline, Text } from '@velaros/ui-foundation'
 
 import { type SystemWorkspaceGitSummary } from '@shared/types'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/features/devConsole/DevConsolePage.module.css'
 

@@ -1,5 +1,5 @@
 class RawStreamText {
-  public extractReasoningDeltaFromRawChunk(rawValue: unknown): string {
+  extractReasoningDeltaFromRawChunk(rawValue: unknown): string {
     if (!rawValue || typeof rawValue !== 'object') {
       return ''
     }
@@ -46,7 +46,7 @@ class RawStreamText {
       .join('')
   }
 
-  public extractVisibleTextFromRawChunk(rawValue: unknown): string {
+  extractVisibleTextFromRawChunk(rawValue: unknown): string {
     if (!rawValue || typeof rawValue !== 'object') {
       return ''
     }

@@ -17,7 +17,7 @@ class CodingMemoryContext {
 
   private readonly maxSummaryLength = 220
 
-  public buildCodingRecallContext(options: BuildCodingRecallContextOptions): string | null {
+  buildCodingRecallContext(options: BuildCodingRecallContextOptions): string | null {
     const sections: string[] = []
     const userTask = this.textHelper.extractLatestUserText(options.initialMessages)
     const projectMemory = options.projectMemory ?? null
@@ -84,7 +84,7 @@ class CodingMemoryContext {
     ].join('\n\n')
   }
 
-  public buildCodingStrategyContext(options: BuildCodingStrategyContextOptions): string | null {
+  buildCodingStrategyContext(options: BuildCodingStrategyContextOptions): string | null {
     const snapshot = this.createCodingStrategySnapshot(options)
     if (!snapshot) {
       return null
@@ -123,7 +123,7 @@ class CodingMemoryContext {
     ].join('\n')
   }
 
-  public buildCodingPreflightReminder(options: BuildCodingStrategyContextOptions): string | null {
+  buildCodingPreflightReminder(options: BuildCodingStrategyContextOptions): string | null {
     const strategy = this.buildCodingStrategyContext(options)
     if (!strategy) {
       return null
@@ -136,7 +136,7 @@ class CodingMemoryContext {
     ].join('\n\n')
   }
 
-  public buildInitialCodingStrategyReminder(options: BuildCodingStrategyContextOptions): string | null {
+  buildInitialCodingStrategyReminder(options: BuildCodingStrategyContextOptions): string | null {
     const strategy = this.buildCodingStrategyContext(options)
     if (!strategy) {
       return null
@@ -149,7 +149,7 @@ class CodingMemoryContext {
     ].join('\n\n')
   }
 
-  public buildCodingExecutionGuardrail(options: BuildCodingStrategyContextOptions): string | null {
+  buildCodingExecutionGuardrail(options: BuildCodingStrategyContextOptions): string | null {
     const snapshot = this.createCodingStrategySnapshot(options)
     if (!snapshot) {
       return null
@@ -168,7 +168,7 @@ class CodingMemoryContext {
     ].filter((line): line is string => !!line).join('\n')
   }
 
-  public buildStalledCodingRecoveryReminder(options: BuildCodingStrategyContextOptions): string | null {
+  buildStalledCodingRecoveryReminder(options: BuildCodingStrategyContextOptions): string | null {
     const snapshot = this.createCodingStrategySnapshot(options)
     if (!snapshot) {
       return null
@@ -186,7 +186,7 @@ class CodingMemoryContext {
     ].join('\n')
   }
 
-  public buildFailedVerificationRecoveryReminder(
+  buildFailedVerificationRecoveryReminder(
     options: BuildFailedVerificationRecoveryOptions,
   ): string | null {
     const snapshot = this.createCodingStrategySnapshot(options)

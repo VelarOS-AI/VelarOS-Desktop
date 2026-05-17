@@ -360,7 +360,7 @@ function getPdfjsStandardFontDataUrl(): string | undefined {
     const packageJsonPath = requireFromOfficeModule.resolve('pdfjs-dist/package.json')
     return `${dirname(packageJsonPath).replaceAll('\\', '/')}/standard_fonts/`
   } catch (error) {
-    log.debug('failed to resolve pdfjs standard font data path', { error })
+    log.debug('解析 pdfjs 标准字体数据路径失败', { error })
     return undefined
   }
 }

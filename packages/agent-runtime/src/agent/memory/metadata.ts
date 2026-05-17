@@ -19,19 +19,19 @@ class MemoryMetadata {
     private readonly maxRecentEntries = 8,
   ) {}
 
-  public mergeRecentEntries(existingMemory: MemoryRecord | null, latestEntry: string): string[] {
+  mergeRecentEntries(existingMemory: MemoryRecord | null, latestEntry: string): string[] {
     const previous = this.readRecentEntries(existingMemory)
     return [latestEntry, ...previous.filter((entry) => entry !== latestEntry)]
       .slice(0, this.maxRecentEntries)
   }
 
-  public mergeStringValues(existing: string[], next: string[], limit: number): string[] {
+  mergeStringValues(existing: string[], next: string[], limit: number): string[] {
     return [...next, ...existing.filter((value) => !next.includes(value))]
       .filter((value, index, values) => value && values.indexOf(value) === index)
       .slice(0, limit)
   }
 
-  public readStringArrayMetadata(memory: MemoryRecord | null, key: string): string[] {
+  readStringArrayMetadata(memory: MemoryRecord | null, key: string): string[] {
     if (!memory?.metadata || typeof memory.metadata !== 'object') {
       return []
     }
@@ -44,7 +44,7 @@ class MemoryMetadata {
     return value.filter((entry): entry is string => typeof entry === 'string')
   }
 
-  public extractVerificationCommands(verificationNotes: string[]): string[] {
+  extractVerificationCommands(verificationNotes: string[]): string[] {
     return verificationNotes
       .map((note) => {
         const separatorIndex = note.indexOf(' ')
@@ -55,7 +55,7 @@ class MemoryMetadata {
       )
   }
 
-  public rankSessionMemories(
+  rankSessionMemories(
     memories: MemoryRecord[],
     taskPathHints: string[],
     currentPaths: string[],
@@ -89,7 +89,7 @@ class MemoryMetadata {
     })
   }
 
-  public buildRecallProfile(
+  buildRecallProfile(
     memory: MemoryRecord | null,
     recentSessions: MemoryRecord[],
   ): CodingRecallProfile {
@@ -135,7 +135,7 @@ class MemoryMetadata {
     }
   }
 
-  public buildProfileLines(profile: CodingRecallProfile): string[] {
+  buildProfileLines(profile: CodingRecallProfile): string[] {
     const lines: string[] = []
 
     if (profile.focusPaths.length) {

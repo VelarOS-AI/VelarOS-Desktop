@@ -18,7 +18,7 @@ class GitCommandRunner {
   constructor(private readonly workspacePaths: WorkspacePaths) {}
 
   /** 在工作区根目录运行 git，并把常见错误翻译成更适合上层展示的 AppError。 */
-  public async runGit(args: string[]): Promise<string> {
+  async runGit(args: string[]): Promise<string> {
     const cwd = this.workspacePaths.getRootPath()
     const shellEnv = await shellEnvService.getShellEnv()
     this.log.debug('git command start', { args })

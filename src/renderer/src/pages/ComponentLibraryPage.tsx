@@ -1,7 +1,7 @@
 /**
  * 组件库演示路由页面（DEV / 调试开关）；registry 与示例在 `@/features/componentLibrary`。
  */
-import { memo, type ReactElement,useMemo, useState } from 'react'
+import { memo, type ReactElement, useMemo, useState } from 'react'
 
 import { Input, Paragraph, Stack, Title } from '@velaros/ui-foundation'
 
@@ -13,7 +13,7 @@ import {
   getVisibleSections,
 } from '@/features/componentLibrary/page/componentLibrarySearch'
 import { componentLibrarySections } from '@/features/componentLibrary/registry/LibraryRegistry'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.module.css'
 

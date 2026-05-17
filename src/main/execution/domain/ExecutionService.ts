@@ -124,7 +124,7 @@ class ExecutionService {
   }
 
   /** 旧的单 Agent 执行入口；现在 solo/team 通常走 runManagedExecution。 */
-  public async runChatExecution(params: RunExecutionParams): Promise<ExecutionRecord> {
+  async runChatExecution(params: RunExecutionParams): Promise<ExecutionRecord> {
     return this.runManagedExecution({
       sourceSessionId: params.sourceSessionId,
       messages: params.messages,
@@ -150,7 +150,7 @@ class ExecutionService {
    * 调用方只需要传入 run 回调；这里统一完成创建记录、建立 session 互斥、
    * 绑定 stream listener、状态收尾、异常转换和清理 listener。
    */
-  public async runManagedExecution(params: RunManagedExecutionParams): Promise<ExecutionRecord> {
+  async runManagedExecution(params: RunManagedExecutionParams): Promise<ExecutionRecord> {
     // TODO[主链路-20]: 托管执行模板第一步创建 execution record；后续 state/debug/工具等待都围绕这个 executionId 展开。
     const execution = this.records.createExecution({
       sourceSessionId: params.sourceSessionId,
@@ -236,7 +236,7 @@ class ExecutionService {
   }
 
   /** 标记执行失败，并同步失败原因到当前任务和等待中的交互。 */
-  public failExecution(executionId: string, error: string): ExecutionRecord {
+  failExecution(executionId: string, error: string): ExecutionRecord {
     const transitionedExecution = this.records.transition(executionId, 'failed')
     if (transitionedExecution.currentTaskId) {
       this.records.failTask(transitionedExecution.id, transitionedExecution.currentTaskId, error)
@@ -250,7 +250,7 @@ class ExecutionService {
   }
 
   /** 标记执行中断，并给 renderer 发送 aborted runtime 事件。 */
-  public abortExecution(executionId: string, reason: string): ExecutionRecord {
+  abortExecution(executionId: string, reason: string): ExecutionRecord {
     const transitionedExecution = this.records.transition(executionId, 'aborted')
     if (transitionedExecution.currentTaskId) {
       this.records.abortTask(transitionedExecution.id, transitionedExecution.currentTaskId, reason)
@@ -266,7 +266,7 @@ class ExecutionService {
   }
 
   /** 标记执行完成，并完成当前任务、清理等待状态。 */
-  public completeExecution(executionId: string): ExecutionRecord {
+  completeExecution(executionId: string): ExecutionRecord {
     const transitionedExecution = this.records.transition(executionId, 'completed')
     if (transitionedExecution.currentTaskId) {
       this.records.completeTask(transitionedExecution.id, transitionedExecution.currentTaskId)
@@ -279,7 +279,7 @@ class ExecutionService {
   }
 
   /** 工具调用需要“用户确认后继续”时进入这里。 */
-  public async awaitConfirmation(
+  async awaitConfirmation(
     executionId: string,
     message: string,
     abortSignal?: AbortSignal
@@ -288,7 +288,7 @@ class ExecutionService {
   }
 
   /** 和 awaitConfirmation 类似，但返回 approve/reject 结果，不一定终止执行。 */
-  public async awaitConfirmationDecision(
+  async awaitConfirmationDecision(
     executionId: string,
     message: string,
     abortSignal?: AbortSignal
@@ -299,7 +299,7 @@ class ExecutionService {
   }
 
   /** 工具或执行流程需要用户输入文本时进入这里。 */
-  public async awaitUserInput(
+  async awaitUserInput(
     executionId: string,
     question: string,
     abortSignal?: AbortSignal
@@ -308,7 +308,7 @@ class ExecutionService {
   }
 
   /** renderer 对指定 execution 的确认响应。 */
-  public resolveConfirmation(
+  resolveConfirmation(
     executionId: string,
     approved: boolean,
     rejectionMessage?: string | null
@@ -317,12 +317,12 @@ class ExecutionService {
   }
 
   /** renderer 对指定 execution 的文本输入响应。 */
-  public provideInput(executionId: string, answer: string): ExecutionRecord {
+  provideInput(executionId: string, answer: string): ExecutionRecord {
     return this.interactions.provideInput(executionId, answer)
   }
 
   /** renderer 只知道 sessionId 时，通过当前/最近执行找到等待输入的 execution。 */
-  public provideInputForSourceSession(request: ExecutionProvideInputRequest): ExecutionRecord {
+  provideInputForSourceSession(request: ExecutionProvideInputRequest): ExecutionRecord {
     const execution = this.findExecutionForSourceSession(request.sessionId, ['awaiting_input'])
 
     if (!execution) {
@@ -333,7 +333,7 @@ class ExecutionService {
   }
 
   /** renderer 只知道 sessionId 时，通过当前/最近执行找到等待确认的 execution。 */
-  public resolveConfirmationForSourceSession(
+  resolveConfirmationForSourceSession(
     request: ExecutionResolveConfirmationRequest
   ): ExecutionRecord {
     const execution = this.findExecutionForSourceSession(request.sessionId, [
@@ -348,7 +348,7 @@ class ExecutionService {
   }
 
   /** 用户点击停止时按 source session 中断当前活跃执行。 */
-  public abortSourceSession(sourceSessionId: string): void {
+  abortSourceSession(sourceSessionId: string): void {
     const executionId = this.sourceSessionGuard.abort(sourceSessionId, '用户停止了运行。')
     if (!executionId) {
       return
@@ -361,12 +361,12 @@ class ExecutionService {
   }
 
   /** 读取指定执行记录。 */
-  public getExecution(executionId: string): ExecutionRecord {
+  getExecution(executionId: string): ExecutionRecord {
     return this.records.getExecution(executionId)
   }
 
   /** 创建委派/子任务记录，通常由工具或 team worker 调用。 */
-  public createTask(
+  createTask(
     executionId: string,
     input: {
       kind?: 'delegated'
@@ -385,49 +385,49 @@ class ExecutionService {
   }
 
   /** 标记任务开始。 */
-  public startTask(executionId: string, taskId: string): void {
+  startTask(executionId: string, taskId: string): void {
     this.records.startTask(executionId, taskId)
   }
 
   /** 标记任务完成，可附带结果摘要。 */
-  public completeTask(executionId: string, taskId: string, result?: string | null): void {
+  completeTask(executionId: string, taskId: string, result?: string | null): void {
     this.records.completeTask(executionId, taskId, result)
   }
 
   /** 标记任务失败。 */
-  public failTask(executionId: string, taskId: string, error: string): void {
+  failTask(executionId: string, taskId: string, error: string): void {
     this.records.failTask(executionId, taskId, error)
   }
 
   /** 取当前正在执行的任务。 */
-  public getCurrentTask(executionId: string): ExecutionTaskRecord | null {
+  getCurrentTask(executionId: string): ExecutionTaskRecord | null {
     const execution = this.getExecution(executionId)
     return execution.tasks.find((task) => task.id === execution.currentTaskId) ?? null
   }
 
   /** 取当前计划图。 */
-  public getCurrentPlan(executionId: string) {
+  getCurrentPlan(executionId: string) {
     return this.records.getCurrentPlan(executionId)
   }
 
   /** 更新当前计划图，供 plan/team 工具同步 UI。 */
-  public updateCurrentPlan(executionId: string, input: ToolExecutionPlanUpdate) {
+  updateCurrentPlan(executionId: string, input: ToolExecutionPlanUpdate) {
     return this.records.updateCurrentPlan(executionId, input)
   }
 
   /** 当前任务推荐的下一步动作，主要用于工具/角色路由。 */
-  public getCurrentRecommendedAction(executionId: string): ExecutionTaskRecord['recommendedAction'] {
+  getCurrentRecommendedAction(executionId: string): ExecutionTaskRecord['recommendedAction'] {
     return this.getCurrentTask(executionId)?.recommendedAction ?? null
   }
 
   /** 根据当前任务解析执行建议。 */
-  public getCurrentExecutionAdvice(executionId: string) {
+  getCurrentExecutionAdvice(executionId: string) {
     const task = this.getCurrentTask(executionId)
     return task ? this.routingCoordinator.resolveExecutionAdvice(task) : null
   }
 
   /** 校验当前角色是否允许委派到目标角色。 */
-  public validateDelegation(
+  validateDelegation(
     executionId: string,
     targetRoleId: AgentRoleId,
     currentRoleId: AgentRoleId | null,
@@ -546,7 +546,7 @@ class ExecutionService {
    * ExecutionStore 已切到 250ms 节流写盘；如果不在退出前 flush，最后一批
    * appendEvent / updateTask 调用产生的变更可能还停留在定时器队列里就被丢弃。
    */
-  public async disposeAsync(): Promise<void> {
+  async disposeAsync(): Promise<void> {
     await this.store.disposeAsync()
   }
 }

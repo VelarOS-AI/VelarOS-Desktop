@@ -97,7 +97,7 @@ class TeamExecutionService {
     )
   }
 
-  public async run(params: RunTeamExecutionParams): Promise<ExecutionRecord> {
+  async run(params: RunTeamExecutionParams): Promise<ExecutionRecord> {
     // team 策略和意图分类在创建 ExecutionRecord 之前完成，便于后续 run 回调只关注执行。
     const systemConfig = this.configService.systemConfig
     const teamStrategy = params.teamStrategy ?? systemConfig.teamStrategy

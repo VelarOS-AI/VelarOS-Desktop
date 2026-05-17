@@ -7,7 +7,9 @@ import {
   useRef,
   useState,
 } from 'react'
+import { StyleUtils } from '@utils'
 
+import type { TimerLease } from '@velaros/core/utils/TimerScope'
 import { Paragraph, ScrollArea, Stack } from '@velaros/ui-foundation'
 
 import type { ChatMessage, ChatProviderId, WorkspaceRootEntry } from '@shared/types'
@@ -23,10 +25,9 @@ import type {
   ChatTurnContextSnapshot,
   ChatWorkerThread,
 } from '@hooks/chat'
-import { useInterval, useLatest, useUnmount } from '@hooks/generic'
+import { useInterval, useLatest, useTimerScope, useUnmount } from '@hooks/generic'
 import { getChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
-import { StyleUtils } from '@utils/style/style.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/ChatWindow.module.css'
 
@@ -90,7 +91,8 @@ function useQueuedLiveStatusText(
   const displayValueRef = useRef(nextValue)
   const lastChangeAtRef = useRef(Date.now())
   const queueRef = useRef<Array<string | undefined>>([])
-  const timerRef = useRef<number | null>(null)
+  const timers = useTimerScope('useQueuedLiveStatusText')
+  const timerRef = useRef<TimerLease | null>(null)
   const enabledLatest = useLatest(enabled)
 
   const clearTimer = useCallback((): void => {
@@ -98,7 +100,7 @@ function useQueuedLiveStatusText(
       return
     }
 
-    window.clearTimeout(timerRef.current)
+    timerRef.current.cancel()
     timerRef.current = null
   }, [])
 
@@ -113,7 +115,7 @@ function useQueuedLiveStatusText(
     const delay =
       displayValueRef.current === undefined ? 0 : Math.max(0, LiveStatusMinVisibleMs - elapsed)
     if (delay > 0) {
-      timerRef.current = window.setTimeout(flushQueue, delay)
+      timerRef.current = timers.after(delay, flushQueue, { label: 'chat.liveStatus.flush' })
       return
     }
 
@@ -129,9 +131,11 @@ function useQueuedLiveStatusText(
     }
 
     if (queueRef.current.length > 0) {
-      timerRef.current = window.setTimeout(flushQueue, LiveStatusMinVisibleMs)
+      timerRef.current = timers.after(LiveStatusMinVisibleMs, flushQueue, {
+        label: 'chat.liveStatus.minVisible',
+      })
     }
-  }, [clearTimer])
+  }, [clearTimer, timers])
 
   useEffect(() => {
     clearTimer()

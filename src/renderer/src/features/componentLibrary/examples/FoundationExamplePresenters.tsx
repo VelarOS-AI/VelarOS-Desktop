@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from 'react'
 
 import { Button, IconButton, Inline } from '@velaros/ui-foundation'
 
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 export function TwoButtonDialogFooterPreview(props: {
   primaryLabel: string

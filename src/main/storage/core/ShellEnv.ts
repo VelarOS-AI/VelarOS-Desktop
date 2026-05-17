@@ -28,7 +28,7 @@ class ShellEnvService extends Singleton {
   }
 
   /** 获取登录 shell 环境。 */
-  public async getShellEnv(): Promise<NodeJS.ProcessEnv> {
+  async getShellEnv(): Promise<NodeJS.ProcessEnv> {
     if (this.cachedEnv) {
       return { ...this.cachedEnv }
     }
@@ -49,12 +49,12 @@ class ShellEnvService extends Singleton {
   }
 
   /** 根据环境选择首选 POSIX shell。 */
-  public getShellPath(env?: NodeJS.ProcessEnv): string {
+  getShellPath(env?: NodeJS.ProcessEnv): string {
     return platformCompatibility.getPreferredPosixShellPath(env ?? process.env)
   }
 
   /** 清空缓存并重新加载 shell 环境。 */
-  public async refreshShellEnv(): Promise<NodeJS.ProcessEnv> {
+  async refreshShellEnv(): Promise<NodeJS.ProcessEnv> {
     this.cachedEnv = null
     this.inflight = null
     const env = await this.getShellEnv()
@@ -116,7 +116,7 @@ class ShellEnvService extends Singleton {
         try {
           child.kill('SIGKILL')
         } catch (error) {
-          log.debug('failed to kill shell env capture process after timeout', { error })
+          log.debug('超时后结束 shell 环境捕获进程失败', { error })
           // 子进程可能已退出；这里不需要再处理
         }
         timers.dispose()

@@ -6,7 +6,7 @@ import { CollapsibleBlockFrame, Text } from '@velaros/ui-foundation'
 import { CopyButton } from '@velaros/ui-velar'
 
 import type { ToolCallBlock } from '@shared/types'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import { clampHeight, readNumber, readString, resolveWidgetTitle } from './widgetArgs.utils'
 import { WidgetFrame } from './WidgetFrame'

@@ -33,18 +33,18 @@ class ExecRouting {
     this.workflowRouteHelper = new ExecWorkflowRoute(this.planStateHelper)
   }
 
-  public resolveFromTurnContext(payload: StreamTurnContextPayload): ResolvedTaskRoute {
+  resolveFromTurnContext(payload: StreamTurnContextPayload): ResolvedTaskRoute {
     return this.workflowRouteHelper.resolveFromTurnContext(payload)
   }
 
-  public resolveFromDelegation(
+  resolveFromDelegation(
     roleId: AgentRoleId | null,
     delegation: LooseOptional<AgentDelegationContract>,
   ): ResolvedTaskRoute {
     return this.workflowRouteHelper.resolveFromDelegation(roleId, delegation)
   }
 
-  public validateDelegation(args: ValidateDelegationArgs): DelegationValidationResult {
+  validateDelegation(args: ValidateDelegationArgs): DelegationValidationResult {
     const allowedNextRoles = this.resolveAllowedNextRoles(args.currentTask, args.currentRoleId)
     const fallbackAllowedRoles = args.fallbackAllowedRoles ?? []
     const effectiveAllowedRoles = allowedNextRoles.length
@@ -70,7 +70,7 @@ class ExecRouting {
     }
   }
 
-  public resolveAllowedNextRoles(
+  resolveAllowedNextRoles(
     currentTask: ExecutionTaskRecord | null,
     currentRoleId: AgentRoleId | null,
   ): AgentRoleId[] {
@@ -92,22 +92,22 @@ class ExecRouting {
     return roleAllowedRoles.filter((roleId) => taskSuggestedRoles.includes(roleId))
   }
 
-  public refreshExecutionPlan(plan: ExecutionTaskPlanStep[]): ExecutionTaskPlanStep[] {
+  refreshExecutionPlan(plan: ExecutionTaskPlanStep[]): ExecutionTaskPlanStep[] {
     return this.planStateHelper.refreshExecutionPlan(plan)
   }
 
-  public findFirstActionableSelfStep(
+  findFirstActionableSelfStep(
     plan: ExecutionTaskPlanStep[],
     roleId: AgentRoleId | null,
   ): ExecutionTaskPlanStep | null {
     return this.planStateHelper.findFirstActionableSelfStep(plan, roleId)
   }
 
-  public resolveRecommendedAction(task: ExecutionTaskRecord): ExecutionTaskRecommendedAction | null {
+  resolveRecommendedAction(task: ExecutionTaskRecord): ExecutionTaskRecommendedAction | null {
     return this.planStateHelper.resolveRecommendedAction(task)
   }
 
-  public resolveExecutionAdvice(task: ExecutionTaskRecord): ExecutionTaskExecutionAdvice | null {
+  resolveExecutionAdvice(task: ExecutionTaskRecord): ExecutionTaskExecutionAdvice | null {
     return this.planStateHelper.resolveExecutionAdvice(task)
   }
 

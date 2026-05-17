@@ -49,7 +49,7 @@ type AssistantRawContentPart =
  *      避免历史中累积大对象（如 file content 的全量副本）。
  */
 class TurnHistory {
-  public async appendToolResultsToHistory(
+  async appendToolResultsToHistory(
     history: ModelMessage[],
     executor: AgentTurnToolExecutor
   ): Promise<void> {
@@ -75,7 +75,7 @@ class TurnHistory {
     }
   }
 
-  public appendAssistantMessage(history: ModelMessage[], assistantContent: AssistantContentPart[]): void {
+  appendAssistantMessage(history: ModelMessage[], assistantContent: AssistantContentPart[]): void {
     const modelContent: AssistantModelContentPart[] = []
 
     assistantContent.forEach((part) => {
@@ -109,7 +109,7 @@ class TurnHistory {
     })
   }
 
-  public toAssistantRawContent(assistantContent: AssistantContentPart[]): AssistantRawContentPart[] {
+  toAssistantRawContent(assistantContent: AssistantContentPart[]): AssistantRawContentPart[] {
     return assistantContent.map((part) => {
       if (part.type === 'text') {
         return { type: 'text', text: part.text ?? '' }

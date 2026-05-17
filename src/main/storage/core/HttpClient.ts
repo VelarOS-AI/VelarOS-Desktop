@@ -1,3 +1,5 @@
+import { TimerScope } from '@velaros/core/utils/TimerScope'
+
 import { AppError } from '@shared/error'
 
 import { Singleton } from './Singleton'
@@ -26,21 +28,28 @@ class HttpClient extends Singleton {
   }
 
   /** 发送 JSON 请求并解析 JSON 响应。 */
-  public async requestJson<TResponse>(options: JsonRequestOptions): Promise<TResponse> {
-    const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS)
+  async requestJson<TResponse>(options: JsonRequestOptions): Promise<TResponse> {
+    const timers = new TimerScope({ name: 'HttpClient.requestJson' })
 
     try {
-      const response = await fetch(options.url, {
-        method: options.method ?? 'GET',
-        headers: {
-          Accept: 'application/json',
-          ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
-          ...(options.headers ?? {}),
-        },
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
-        signal: controller.signal,
-      })
+      const response = await timers.withTimeout(
+        options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+        (signal) =>
+          fetch(options.url, {
+            method: options.method ?? 'GET',
+            headers: {
+              Accept: 'application/json',
+              ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+              ...(options.headers ?? {}),
+            },
+            body: options.body === undefined ? undefined : JSON.stringify(options.body),
+            signal,
+          }),
+        {
+          label: 'http.request',
+          timeoutMessage: `${this.getErrorPrefix(options.errorContext)}请求超时`,
+        }
+      )
 
       if (!response.ok) {
         const detail = await this.readErrorText(response)
@@ -56,18 +65,21 @@ class HttpClient extends Singleton {
         throw error
       }
 
-      if (error instanceof DOMException && error.name === 'AbortError') {
+      if (
+        error instanceof DOMException &&
+        (error.name === 'AbortError' || error.name === 'TimeoutError')
+      ) {
         throw new AppError('TIMEOUT', `${this.getErrorPrefix(options.errorContext)}请求超时`, error)
       }
 
       throw AppError.from(error, 'NETWORK')
     } finally {
-      clearTimeout(timeoutId)
+      timers.dispose()
     }
   }
 
   /** POST JSON 快捷入口。 */
-  public async postJson<TResponse>(
+  async postJson<TResponse>(
     url: string,
     options: Omit<JsonRequestOptions, 'method' | 'url'> = {}
   ): Promise<TResponse> {

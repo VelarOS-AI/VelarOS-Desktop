@@ -1,8 +1,10 @@
 import { useCallback, useRef } from 'react'
 
+import type { TimerLease } from '@velaros/core/utils/TimerScope'
+
 import type { Result } from '@shared/result'
 import type { AgentProviderRuntimeConfig, ChatConfig, ChatProviderId } from '@shared/types'
-import { useLatest, useUnmount } from '@hooks/generic'
+import { useLatest, useTimerScope, useUnmount } from '@hooks/generic'
 
 import { SaveDebounceMs } from './chatConfig.shared'
 
@@ -18,47 +20,55 @@ export function useChatConfigProviderSync({
   providerRuntimeConfigs,
   setProviderRuntimeConfig,
 }: UseChatConfigProviderSyncOptions): (nextConfig: ChatConfig) => void {
-  const pendingProviderSyncTimersRef = useRef(new Map<ChatProviderId, number>())
+  const timers = useTimerScope('useChatConfigProviderSync')
+  const pendingProviderSyncTimersRef = useRef(new Map<ChatProviderId, TimerLease>())
   const providerRuntimeConfigsRef = useLatest(providerRuntimeConfigs)
   const setProviderRuntimeConfigLatest = useLatest(setProviderRuntimeConfig)
 
-  const scheduleProviderRuntimeSync = useCallback((nextConfig: ChatConfig): void => {
-    const pendingTimer = pendingProviderSyncTimersRef.current.get(nextConfig.provider)
-    if (pendingTimer) {
-      window.clearTimeout(pendingTimer)
-    }
-
-    const timer = window.setTimeout(() => {
-      const runtimeConfig = providerRuntimeConfigsRef.current.find(
-        (item) => item.provider === nextConfig.provider
-      )
-
-      if (
-        runtimeConfig &&
-        runtimeConfig.apiKey === nextConfig.apiKey &&
-        runtimeConfig.baseURL === nextConfig.baseURL &&
-        runtimeConfig.defaultModel === nextConfig.model
-      ) {
-        pendingProviderSyncTimersRef.current.delete(nextConfig.provider)
-        return
+  const scheduleProviderRuntimeSync = useCallback(
+    (nextConfig: ChatConfig): void => {
+      const pendingTimer = pendingProviderSyncTimersRef.current.get(nextConfig.provider)
+      if (pendingTimer) {
+        pendingTimer.cancel()
       }
 
-      void setProviderRuntimeConfigLatest.current(nextConfig.provider, {
-        enabled: true,
-        apiKey: nextConfig.apiKey,
-        baseURL: nextConfig.baseURL,
-        defaultModel: nextConfig.model,
-      })
+      const timer = timers.after(
+        SaveDebounceMs,
+        () => {
+          const runtimeConfig = providerRuntimeConfigsRef.current.find(
+            (item) => item.provider === nextConfig.provider
+          )
 
-      pendingProviderSyncTimersRef.current.delete(nextConfig.provider)
-    }, SaveDebounceMs)
+          if (
+            runtimeConfig &&
+            runtimeConfig.apiKey === nextConfig.apiKey &&
+            runtimeConfig.baseURL === nextConfig.baseURL &&
+            runtimeConfig.defaultModel === nextConfig.model
+          ) {
+            pendingProviderSyncTimersRef.current.delete(nextConfig.provider)
+            return
+          }
 
-    pendingProviderSyncTimersRef.current.set(nextConfig.provider, timer)
-  }, [])
+          void setProviderRuntimeConfigLatest.current(nextConfig.provider, {
+            enabled: true,
+            apiKey: nextConfig.apiKey,
+            baseURL: nextConfig.baseURL,
+            defaultModel: nextConfig.model,
+          })
+
+          pendingProviderSyncTimersRef.current.delete(nextConfig.provider)
+        },
+        { label: `chatConfig.providerSync:${nextConfig.provider}` }
+      )
+
+      pendingProviderSyncTimersRef.current.set(nextConfig.provider, timer)
+    },
+    [timers]
+  )
 
   useUnmount(() => {
     pendingProviderSyncTimersRef.current.forEach((timer) => {
-      window.clearTimeout(timer)
+      timer.cancel()
     })
     pendingProviderSyncTimersRef.current.clear()
   })

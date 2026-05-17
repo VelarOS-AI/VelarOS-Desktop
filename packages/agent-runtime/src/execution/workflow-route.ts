@@ -20,7 +20,7 @@ import type { ResolvedTaskRoute } from './routing-types'
 class ExecWorkflowRoute {
   constructor(private readonly planStateHelper = new ExecPlanState()) {}
 
-  public resolveFromTurnContext(payload: StreamTurnContextPayload): ResolvedTaskRoute {
+  resolveFromTurnContext(payload: StreamTurnContextPayload): ResolvedTaskRoute {
     const route = this.resolveForRole(payload.roleId, payload.workflowType)
 
     return {
@@ -31,7 +31,7 @@ class ExecWorkflowRoute {
     }
   }
 
-  public resolveFromDelegation(
+  resolveFromDelegation(
     roleId: AgentRoleId | null,
     delegation: LooseOptional<AgentDelegationContract>,
   ): ResolvedTaskRoute {
@@ -50,7 +50,7 @@ class ExecWorkflowRoute {
     return this.resolveForRole(roleId, null)
   }
 
-  public resolveForRole(
+  resolveForRole(
     roleId: AgentRoleId | null,
     preferredWorkflow: WorkflowType | null,
   ): ResolvedTaskRoute {
@@ -65,7 +65,7 @@ class ExecWorkflowRoute {
     }
   }
 
-  public resolveWorkflowTypeForRole(roleId: AgentRoleId | null): WorkflowType | null {
+  resolveWorkflowTypeForRole(roleId: AgentRoleId | null): WorkflowType | null {
     switch (roleId) {
       case 'chat':
         return 'chat'
@@ -81,7 +81,7 @@ class ExecWorkflowRoute {
     }
   }
 
-  public resolveExpectedOutputForRole(
+  resolveExpectedOutputForRole(
     roleId: AgentRoleId | null,
   ): AgentRoleExpectedOutputKind | null {
     switch (roleId) {
@@ -99,7 +99,7 @@ class ExecWorkflowRoute {
     }
   }
 
-  public resolveSuggestedNextRoles(
+  resolveSuggestedNextRoles(
     roleId: AgentRoleId | null,
     workflowType: WorkflowType | null,
   ): AgentRoleId[] {
@@ -114,7 +114,7 @@ class ExecWorkflowRoute {
     return []
   }
 
-  public resolveExecutionPlan(
+  resolveExecutionPlan(
     roleId: AgentRoleId | null,
     workflowType: WorkflowType | null,
   ): ExecutionTaskPlanStep[] {

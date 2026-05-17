@@ -55,7 +55,7 @@ class BuiltInIntegration implements SystemIntegration {
    *
    * editor 为 system 时走 Electron shell.openPath；否则使用配置里的编辑器命令/应用打开。
    */
-  public async openPath(path: string, options: SystemOpenPathOptions = {}): Promise<SystemOpenPathResult> {
+  async openPath(path: string, options: SystemOpenPathOptions = {}): Promise<SystemOpenPathResult> {
     const resolvedPath = this.systemPaths.resolvePath(path)
     const editor = options.editor ?? SystemDefaultEditorSystemId
 
@@ -122,7 +122,7 @@ class BuiltInIntegration implements SystemIntegration {
   }
 
   /** 在系统文件管理器中定位路径，定位前先确认路径存在。 */
-  public async revealPath(path: string): Promise<SystemRevealPathResult> {
+  async revealPath(path: string): Promise<SystemRevealPathResult> {
     const resolvedPath = this.systemPaths.resolvePath(path)
     await access(resolvedPath, constants.F_OK)
     shell.showItemInFolder(resolvedPath)
@@ -133,7 +133,7 @@ class BuiltInIntegration implements SystemIntegration {
   }
 
   /** 启动系统应用，可附带 targetPath 和额外参数。 */
-  public async openApplication(
+  async openApplication(
     application: string,
     options: SystemOpenApplicationOptions = {}
   ): Promise<SystemOpenApplicationResult> {

@@ -2,6 +2,8 @@ import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { spawn } from 'node:child_process'
 import { stat } from 'node:fs/promises'
 
+import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
+
 import { AppError } from '@shared/error'
 import type {
   WorkbenchTerminalInputRequest,
@@ -10,7 +12,6 @@ import type {
   WorkbenchTerminalStartResult,
   WorkbenchTerminalStopRequest,
 } from '@shared/types'
-import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import type { CommandHelper } from '../storage/commands/Helpers'
 
@@ -24,9 +25,9 @@ interface WorkbenchTerminalSession {
   /** 该终端会话的延迟强杀和兜底收口任务作用域。 */
   timers: TimerScope
   /**
-   * 标记该会话是否已经走过 stop/close 流程；用于防止 setTimeout SIGKILL 回调
-   * 在 PID 复用场景下误伤新进程。一旦 child 'close' 触发，整个会话从 map 删除，
-   * disposed=true 让 stop 流程上的延迟回调直接 no-op。
+   * 标记该会话是否已经走过停止/关闭流程；用于防止延迟强杀回调
+   * 在 PID 复用场景下误伤新进程。一旦子进程关闭事件触发，整个会话从映射删除，
+   * disposed=true 让停止流程上的延迟回调直接空操作。
    */
   disposed: boolean
 }
@@ -50,7 +51,7 @@ class TerminalSessions {
     private readonly commandHelper: CommandHelper
   ) {}
 
-  public async startTerminalSession(
+  async startTerminalSession(
     request: WorkbenchTerminalStartRequest,
     onOutput: (event: WorkbenchTerminalOutputEvent) => void
   ): Promise<WorkbenchTerminalStartResult> {
@@ -134,7 +135,7 @@ class TerminalSessions {
     }
   }
 
-  public writeTerminalInput(request: WorkbenchTerminalInputRequest): void {
+  writeTerminalInput(request: WorkbenchTerminalInputRequest): void {
     const session = this.terminalSessions.get(request.sessionId)
     if (!session || session.child.killed || !session.child.stdin.writable) {
       throw new AppError('VALIDATION', '终端会话已结束。')
@@ -150,12 +151,12 @@ class TerminalSessions {
    * sessionId 是否仍存在 map 中——child.on('close') 会负责 map.delete。
    *
    * 已知风险：在极小概率下，SIGTERM 已经触发 'close'（map.delete），但
-   * 同一 PID 被 OS 复用给了新进程，此时 setTimeout 回调还会按 has() 判断
+   * 同一 PID 被 OS 复用给了新进程，此时延迟回调还会按 has() 判断
    * 命中失败而跳过 SIGKILL，本身是安全的。但如果新进程“恰好”重新绑到同
    * sessionId 上，第二次 stop 调用就会用旧 pid 误杀新进程。当前没有占用
    * 模式因为 sessionId 是单调随机生成不会复用。
    */
-  public stopTerminalSession(request: WorkbenchTerminalStopRequest): void {
+  stopTerminalSession(request: WorkbenchTerminalStopRequest): void {
     const session = this.terminalSessions.get(request.sessionId)
     if (!session) {
       return
@@ -184,7 +185,7 @@ class TerminalSessions {
    * 流程：先对每个会话发 SIGTERM，等待短超时后若 'close' 未触发，统一 SIGKILL。
    * 用 SIGTERM → SIGKILL 二步策略给 shell 留下处理 trap 的窗口。
    */
-  public async closeAllSessions(): Promise<void> {
+  async closeAllSessions(): Promise<void> {
     const sessions = [...this.terminalSessions.entries()]
     if (!sessions.length) {
       return
@@ -219,22 +220,21 @@ class TerminalSessions {
             session.child.once('exit', finish)
 
             this.commandHelper.terminateForegroundProcess(session.child.pid, 'SIGTERM')
-            killTimer = session.timers.after(forceKillDelayMs, () => {
-              if (
-                !settled &&
-                session.child.exitCode === null &&
-                !session.child.killed
-              ) {
-                this.commandHelper.terminateForegroundProcess(session.child.pid, 'SIGKILL')
-              }
-              // 即便 SIGKILL，仍等待 'close' 触发 finish；下方兜底超时强制结算。
-              session.timers.after(1_000, finish, { unref: true })
-            }, { unref: true })
+            killTimer = session.timers.after(
+              forceKillDelayMs,
+              () => {
+                if (!settled && session.child.exitCode === null && !session.child.killed) {
+                  this.commandHelper.terminateForegroundProcess(session.child.pid, 'SIGKILL')
+                }
+                // 即便 SIGKILL，仍等待 'close' 触发 finish；下方兜底超时强制结算。
+                session.timers.after(1_000, finish, { unref: true })
+              },
+              { unref: true }
+            )
           })
       )
     )
   }
 }
-
 
 export { TerminalSessions, TerminalSessions as WorkbenchTerminalService }

@@ -13,12 +13,12 @@ import {
   UploadSimpleIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 
 import { Button, Input, Select, type SelectOption } from '@velaros/ui-foundation'
 import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
 
 import type { ChatProviderId } from '@shared/types'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import type { ModelSelectionOption } from './ModelSelectionControl'
 

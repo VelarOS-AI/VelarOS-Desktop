@@ -151,18 +151,18 @@ class LanguageServiceRegistry {
   private readonly plugins = new Map<string, LanguageToolsPlugin>()
   private readonly services = new Map<string, LanguageNavigationService>()
 
-  public install(plugin: LanguageToolsPlugin): void {
+  install(plugin: LanguageToolsPlugin): void {
     this.plugins.set(plugin.id, plugin)
     for (const service of plugin.services) {
       this.services.set(service.id, service)
     }
   }
 
-  public listServices(): LanguageNavigationService[] {
+  listServices(): LanguageNavigationService[] {
     return [...this.services.values()]
   }
 
-  public getService(id: string): LanguageNavigationService | null {
+  getService(id: string): LanguageNavigationService | null {
     return this.services.get(id) ?? null
   }
 }

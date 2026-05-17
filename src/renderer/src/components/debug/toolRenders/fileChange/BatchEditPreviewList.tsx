@@ -4,7 +4,7 @@ import {
   FileChangeSummaryList,
   type FileChangeSummaryListEntry,
 } from '@components/chat/conversation/files/FileChangeSummaryList'
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
 
 import type { BatchEditModel } from './batchEditRenderModel'
 

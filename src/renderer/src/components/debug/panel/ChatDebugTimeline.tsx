@@ -4,7 +4,7 @@ import type { ReactElement } from 'react'
 import { Paragraph } from '@velaros/ui-foundation'
 
 import { formatTraceTimestamp } from '@utils/chat/chatTrace.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import type { DisclosureItem } from './ChatDebug.shared'
 

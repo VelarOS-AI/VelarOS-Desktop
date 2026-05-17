@@ -5,7 +5,7 @@ import { logRuntime } from '@velaros/core/logger'
 const log = logRuntime.tag('AgentHistoryMessages')
 
 class HistoryMessages {
-  public extractAssistantToolCallIds(message: ModelMessage): string[] {
+  extractAssistantToolCallIds(message: ModelMessage): string[] {
     if (message.role !== 'assistant' || !Array.isArray(message.content)) {
       return []
     }
@@ -15,7 +15,7 @@ class HistoryMessages {
       .map((part) => part.toolCallId)
   }
 
-  public extractToolResultIds(message: ModelMessage): string[] {
+  extractToolResultIds(message: ModelMessage): string[] {
     if (message.role !== 'tool' || !Array.isArray(message.content)) {
       return []
     }
@@ -25,7 +25,7 @@ class HistoryMessages {
       .map((part) => part.toolCallId)
   }
 
-  public extractTextContent(message: ModelMessage): string {
+  extractTextContent(message: ModelMessage): string {
     if (typeof message.content === 'string') {
       return message.content
     }
@@ -46,7 +46,7 @@ class HistoryMessages {
       .join(' ')
   }
 
-  public isToolCallPart(part: unknown): part is ToolCallPart {
+  isToolCallPart(part: unknown): part is ToolCallPart {
     return typeof part === 'object'
       && part !== null
       && 'type' in part
@@ -56,7 +56,7 @@ class HistoryMessages {
       && 'input' in part
   }
 
-  public isToolResultPart(part: unknown): part is ToolResultPart {
+  isToolResultPart(part: unknown): part is ToolResultPart {
     return typeof part === 'object'
       && part !== null
       && 'type' in part
@@ -66,7 +66,7 @@ class HistoryMessages {
       && 'output' in part
   }
 
-  public previewUnknown(value: unknown, maxLength: number): string | null {
+  previewUnknown(value: unknown, maxLength: number): string | null {
     if (typeof value === 'string') {
       return this.previewText(value, maxLength)
     }
@@ -94,7 +94,7 @@ class HistoryMessages {
     }
   }
 
-  public previewText(text: string, maxLength: number): string | null {
+  previewText(text: string, maxLength: number): string | null {
     const normalized = text.trim().replace(/\s+/g, ' ')
     if (!normalized) {
       return null

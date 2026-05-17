@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { ActionCard, ActionCardIconButton } from '@velaros/ui-velar'
 
 import { type ContentBlock } from '@shared/types'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 export function CapabilityAutoApprovalNoticeCard(_props: {
   block: Extract<ContentBlock, { type: 'capability-auto-approval' }>

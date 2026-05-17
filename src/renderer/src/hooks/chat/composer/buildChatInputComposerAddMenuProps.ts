@@ -6,7 +6,7 @@ import {
   type ChatInputSkillOption,
 } from '@components/chat/composer/chatInputTypes'
 import { type ComposerAddMenuProps } from '@components/chat/composer/ComposerAddMenu'
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
 
 export interface ChatInputComposerAddMenuBridgeInput {
   disabled: boolean

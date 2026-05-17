@@ -18,8 +18,10 @@ interface ResolvedPath {
   realPath: string
 }
 
+const log = Log.tag('WorkbenchPathResolver')
+
 class PathResolver {
-  public async resolveProjectRoot(input: string): Promise<string> {
+  async resolveProjectRoot(input: string): Promise<string> {
     if (!input.trim()) {
       throw new AppError('VALIDATION', '需要选择一个工程目录。')
     }
@@ -33,7 +35,7 @@ class PathResolver {
     return realpath(projectRoot)
   }
 
-  public resolveProjectRootSync(input: string): string {
+  resolveProjectRootSync(input: string): string {
     if (!input.trim()) {
       throw new AppError('VALIDATION', '需要选择一个工程目录。')
     }
@@ -47,7 +49,7 @@ class PathResolver {
     return realpathSync(projectRoot)
   }
 
-  public async resolveInsideProject(projectRoot: string, inputPath: string): Promise<ResolvedPath> {
+  async resolveInsideProject(projectRoot: string, inputPath: string): Promise<ResolvedPath> {
     const requestedPath = inputPath.trim() || '.'
     const resolvedPath = resolve(projectRoot, requestedPath)
     this.assertAllowedProjectPath(projectRoot, resolvedPath, inputPath)
@@ -61,7 +63,7 @@ class PathResolver {
     }
   }
 
-  public resolveInsideProjectSync(projectRoot: string, inputPath: string): ResolvedPath {
+  resolveInsideProjectSync(projectRoot: string, inputPath: string): ResolvedPath {
     const requestedPath = inputPath.trim() || '.'
     const resolvedPath = resolve(projectRoot, requestedPath)
     this.assertAllowedProjectPath(projectRoot, resolvedPath, inputPath)
@@ -75,7 +77,7 @@ class PathResolver {
     }
   }
 
-  public assertAllowedProjectPath(projectRoot: string, absolutePath: string, inputPath: string): void {
+  assertAllowedProjectPath(projectRoot: string, absolutePath: string, inputPath: string): void {
     const relativePath = getRelativePathInsideRoot(projectRoot, absolutePath)
     if (!relativePath) {
       throw new AppError('PERMISSION', `路径超出工程范围：${inputPath}`)
@@ -93,16 +95,21 @@ class PathResolver {
     }
   }
 
-  public isAllowedProjectPath(projectRoot: string, absolutePath: string): boolean {
+  isAllowedProjectPath(projectRoot: string, absolutePath: string): boolean {
     try {
       this.assertAllowedProjectPath(projectRoot, absolutePath, absolutePath)
       return true
-    } catch {
+    } catch (error) {
+      log.debug('工作台路径解析器拒绝项目路径', {
+        projectRoot,
+        absolutePath,
+        error,
+      })
       return false
     }
   }
 
-  public toProjectRelativePath(projectRoot: string, absolutePath: string): string {
+  toProjectRelativePath(projectRoot: string, absolutePath: string): string {
     const relativePath = getRelativePathInsideRoot(projectRoot, absolutePath)
     if (!relativePath || relativePath === '.') {
       return '.'
@@ -111,7 +118,7 @@ class PathResolver {
     return toPortableRelativePath(relativePath)
   }
 
-  public normalizeEntryName(name: string): string {
+  normalizeEntryName(name: string): string {
     const trimmedName = name.trim()
     if (!trimmedName) {
       throw new AppError('VALIDATION', '名称不能为空。')
@@ -143,7 +150,7 @@ class PathResolver {
     return trimmedName
   }
 
-  public resolveChildPath(projectRoot: string, parentPath: string, name: string): string {
+  resolveChildPath(projectRoot: string, parentPath: string, name: string): string {
     const targetPath = resolve(parentPath, name)
     this.assertAllowedProjectPath(projectRoot, targetPath, name)
     return targetPath

@@ -79,12 +79,12 @@ interface MemoryEmbeddingRuntimeSelection {
  */
 class MemoryRows {
   /** 序列化 JSON 字段。 */
-  public serializeJson(value: unknown): string {
+  serializeJson(value: unknown): string {
     return JSON.stringify(value)
   }
 
   /** 把标签转为 FTS 可索引文本。 */
-  public buildSearchTagsText(tags: string[]): string {
+  buildSearchTagsText(tags: string[]): string {
     return tags
       .map((tag) => tag.trim())
       .filter((tag) => !tag.isBlank)
@@ -92,7 +92,7 @@ class MemoryRows {
   }
 
   /** 将 SQLite 行映射成领域层 MemoryRecord。 */
-  public mapMemoryRow(row: MemoryRow): MemoryRecord {
+  mapMemoryRow(row: MemoryRow): MemoryRecord {
     const kind: MemoryKind = isMemoryKind(row.kind) ? row.kind : MemoryKinds.USER
 
     return {
@@ -118,7 +118,7 @@ class MemoryRows {
   }
 
   /** 构造通用记忆范围过滤条件。 */
-  public buildMemoryScopeWhereClause(
+  buildMemoryScopeWhereClause(
     options: MemoryScopeOptions,
     alias?: string
   ): { sql: string; params: SqlParam[] } {
@@ -169,7 +169,7 @@ class MemoryRows {
   }
 
   /** 构造 kind IN (...) 条件。 */
-  public buildKindWhereClause(
+  buildKindWhereClause(
     kinds: MemoryKind[] | undefined,
     column = 'kind'
   ): { sql: string; params: SqlParam[] } {
@@ -185,7 +185,7 @@ class MemoryRows {
   }
 
   /** 构造 index_status IN (...) 条件。 */
-  public buildIndexStatusWhereClause(
+  buildIndexStatusWhereClause(
     statuses: MemoryIndexStatus[] | undefined,
     column = 'index_status'
   ): { sql: string; params: SqlParam[] } {
@@ -201,7 +201,7 @@ class MemoryRows {
   }
 
   /** 构造重建索引候选查询。 */
-  public buildMemoryReindexQuery(
+  buildMemoryReindexQuery(
     options: MemoryReindexOptions,
     runtime: MemoryEmbeddingRuntimeSelection | null = null
   ): { sql: string; params: SqlParam[] } {
@@ -248,7 +248,7 @@ class MemoryRows {
   }
 
   /** 将用户输入转为 SQLite FTS MATCH 的安全查询表达式。 */
-  public sanitizeFtsQuery(query: string): string {
+  sanitizeFtsQuery(query: string): string {
     const normalized = query.replace(/[^\p{L}\p{N}\s_-]/gu, ' ').trim()
 
     if (normalized.isBlank) {
@@ -266,7 +266,7 @@ class MemoryRows {
   }
 
   /** 兼容读取旧版本 SQLite 中保存的 embedding JSON。 */
-  public parseEmbedding(raw: string): number[] {
+  parseEmbedding(raw: string): number[] {
     return this.parseJson<number[]>(raw, [])
   }
 

@@ -193,7 +193,7 @@ class QueryLoop<
   }
 
   /** 执行一次子 Agent 委派任务。 */
-  public async execute(args: ExecuteQueryLoopArgs<TContext, TEvents, TSignals>): Promise<string> {
+  async execute(args: ExecuteQueryLoopArgs<TContext, TEvents, TSignals>): Promise<string> {
     const delegation = resolveSubAgentDelegation({
       task: args.task,
       opts: args.opts,

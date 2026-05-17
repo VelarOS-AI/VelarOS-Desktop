@@ -48,7 +48,7 @@ class ChatPayloadStore {
    *
    * 采用 `tmp + rename` 原子写入：避免在写入过程中崩溃留下半写文件污染回放。
    */
-  public async saveSessionPayloads(snapshot: ChatSessionWorkspacePayloadSnapshot): Promise<void> {
+  async saveSessionPayloads(snapshot: ChatSessionWorkspacePayloadSnapshot): Promise<void> {
     const normalized = this.normalizeSnapshot(snapshot)
     const filePath = this.getPayloadFilePath(normalized.sessionId)
 
@@ -71,7 +71,7 @@ class ChatPayloadStore {
   }
 
   /** 同步写入，仅在 beforeunload / sendSync 通道中使用，确保关闭前数据落盘；同样走 tmp + rename。 */
-  public saveSessionPayloadsSync(snapshot: ChatSessionWorkspacePayloadSnapshot): void {
+  saveSessionPayloadsSync(snapshot: ChatSessionWorkspacePayloadSnapshot): void {
     const normalized = this.normalizeSnapshot(snapshot)
     const filePath = this.getPayloadFilePath(normalized.sessionId)
 
@@ -99,7 +99,7 @@ class ChatPayloadStore {
    * 任何异常（文件缺失、JSON 损坏、版本不匹配）都返回空快照，让上层走“无缓存”路径
    * 而不是把错误冒泡到 renderer。这样即便磁盘文件被外部清理，UI 也能继续工作。
    */
-  public async loadSessionPayloads(sessionId: string): Promise<ChatSessionWorkspacePayloadSnapshot> {
+  async loadSessionPayloads(sessionId: string): Promise<ChatSessionWorkspacePayloadSnapshot> {
     const normalizedSessionId = sessionId.trim()
     const filePath = this.getPayloadFilePath(normalizedSessionId)
 

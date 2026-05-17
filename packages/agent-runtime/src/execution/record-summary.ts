@@ -7,7 +7,7 @@ import type { ModelMessage } from 'ai'
  * 当用户消息只是工具结果、二进制内容或全空白时退化为 “执行任务” 占位。
  */
 class ExecRecordSummary {
-  public buildExecutionSummary(messages: ModelMessage[]): string {
+  buildExecutionSummary(messages: ModelMessage[]): string {
     for (let index = messages.length - 1; index >= 0; index -= 1) {
       const message = messages[index]
       if (message.role !== 'user') {

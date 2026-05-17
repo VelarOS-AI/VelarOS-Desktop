@@ -1,10 +1,10 @@
 import { FileCodeIcon, ShieldCheckIcon } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 import type { ReactElement } from 'react'
 
 import { Inline } from '@velaros/ui-foundation'
 
-import { StyleUtils } from '@utils/style/style.utils'
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
 
 import type { ChatInputPromptFeatureGroupOption, ChatInputSkillOption } from './chatInputTypes'
 import { ComposerActiveChip } from './ComposerActiveChip'

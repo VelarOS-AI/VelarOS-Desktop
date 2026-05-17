@@ -1,4 +1,5 @@
-import { type ReactElement,useMemo } from 'react'
+import { type ReactElement, useMemo } from 'react'
+import { StyleUtils } from '@utils'
 
 import type { ChatMessage, ChatProviderId, WorkspaceRootEntry } from '@shared/types'
 import { MessageActionList } from '@components/chat/conversation/actions/MessageActionList'
@@ -18,14 +19,13 @@ import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@hooks/chat'
 import { useChatMessageActionViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'
 import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 import { estimateAssistantMessageCost } from '@utils/chat/messageCostEstimate.utils'
-import { StyleUtils } from '@utils/style/style.utils'
 import {
   buildToolRenderSegments,
   isToolActivitySummaryExcludedToolCall,
   type ToolActivitySummaryExclusionPredicate,
   type ToolRenderSegment,
 } from '@utils/tool/toolCallRenderGrouping.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 

@@ -1,11 +1,11 @@
-import { type Dispatch, type SetStateAction,useCallback, useState } from 'react'
+import { type Dispatch, type SetStateAction, useCallback, useState } from 'react'
 
 import { AppError } from '@shared/error'
 import type { AppLocale } from '@shared/types'
 import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import type { ChatSession, ChatSessionKind, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { clearPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspacePersistence'
-import { readMessage } from '@/i18n/core/i18n.shared'
+import { readMessage } from '@/i18n'
 
 import {
   createSession,
@@ -266,14 +266,7 @@ export function useChatSessionActions({
         setDeletingSessionId((current) => (current === sessionId ? null : current))
       }
     },
-    [
-      bumpConversationVersion,
-      deletingSessionId,
-      defaultTeamStrategy,
-      locale,
-      setState,
-      stateRef,
-    ]
+    [bumpConversationVersion, deletingSessionId, defaultTeamStrategy, locale, setState, stateRef]
   )
 
   return {

@@ -23,7 +23,7 @@ import type {
 } from '@components/business/model'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 const PROVIDER_DEFAULT_MODEL_VALUE = '__team-provider-default__'
 
@@ -162,7 +162,9 @@ function resolveModelOptions(
 
 export function useTeamModelMatrixSettings(): TeamModelMatrixCardProps {
   const { t } = useI18n()
-  const { teamModelMatrix, providerRuntimeConfigs, setTeamWorkerModelConfig } = useSystemConfig()
+  const { modelProvider, teamModel } = useSystemConfig()
+  const { providerRuntimeConfigs } = modelProvider
+  const { teamModelMatrix, setTeamWorkerModelConfig } = teamModel
   const { config: chatConfig } = useChatConfig()
   const [editingStrategy, setEditingStrategy] = useState<TeamStrategy>('balanced')
 

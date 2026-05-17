@@ -4,7 +4,7 @@ import { GitBranchIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import type { SelectOption } from '@velaros/ui-foundation'
 import { Button, Input, Paragraph, Select } from '@velaros/ui-foundation'
 
-import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+import type { I18nContextValue } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

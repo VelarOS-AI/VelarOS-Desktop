@@ -1,6 +1,5 @@
-import { type ReactElement,useCallback, useEffect, useMemo, useState } from 'react'
+import { type ReactElement, useCallback, useEffect, useMemo, useState } from 'react'
 import { FileIcon, XIcon } from '@phosphor-icons/react'
-import { rendererIpc } from '@/ipc'
 
 import { Button, FileTypeIcon, IconButton, Text, Title } from '@velaros/ui-foundation'
 
@@ -11,7 +10,8 @@ import { useLatest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { WorkbenchLightFilePanel } from '@/features/workbench/components/editor/WorkbenchLightFilePanel'
 import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

@@ -33,7 +33,7 @@ class TeamPlanner {
   private readonly repairHelper = new TeamPlanRepair(this.nodeFactory)
 
   /** 生成初始团队计划。 */
-  public buildPlan(
+  buildPlan(
     intent: IntentEnvelope,
     taskSummary: string,
     budgetClass: TeamStrategy,
@@ -65,7 +65,7 @@ class TeamPlanner {
   }
 
   /** 验证失败时生成追加修复计划。 */
-  public buildRepairPatch(
+  buildRepairPatch(
     intent: IntentEnvelope,
     failedNode: PlanTaskNode,
     failedResult: StructuredTaskResult,

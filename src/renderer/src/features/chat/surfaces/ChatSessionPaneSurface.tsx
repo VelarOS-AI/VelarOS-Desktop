@@ -1,9 +1,9 @@
 /**
- * Composer + conversation column: forwards `ChatComposer` as a slot into `ChatConversationSurface`.
+ * 会话面板表面负责把输入区作为插槽传入对话列。
  *
- * Dependency tree:
+ * 依赖关系：
  *   ChatSessionPaneSurface
- *   └─ ChatConversationSurface (see that file for lazy pane hook)
+ *   └─ ChatConversationSurface（懒加载面板钩子见对应文件）
  */
 import type { ReactElement, RefObject } from 'react'
 
@@ -18,7 +18,7 @@ interface ChatSessionPaneSurfaceProps {
   composerControl: ChatComposerControl
   composerDensity?: 'default' | 'compact'
   /**
-   * Overrides automatic + menu layout. When omitted: `inline` in compact density or `variant="side"` (narrow columns / browser side chat).
+   * 覆盖加号菜单自动布局；未传时紧凑密度或侧栏场景使用内联布局。
    */
   composerAddMenuSubmenuLayout?: CascadingMenuSubmenuLayout
   conversation: ChatConversationState

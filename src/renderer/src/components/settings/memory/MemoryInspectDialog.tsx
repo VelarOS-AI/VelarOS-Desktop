@@ -1,4 +1,5 @@
 import { cloneElement, isValidElement, type ReactElement } from 'react'
+import { StyleUtils } from '@utils'
 
 import { Badge, IconButton, SettingsPanelDialog } from '@velaros/ui-foundation'
 
@@ -9,7 +10,6 @@ import {
   type MemoryRecordDetailProps,
   type MemoryRecordDetailValue,
 } from '@components/business/memory'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import inspectStyles from '@/styles/components/settings/memory/MemoryInspectDialog.module.css'
 
@@ -23,11 +23,17 @@ function actionIconForFooter(icon: MemoryRecordDetailAction['icon']): ReactEleme
   return null
 }
 
-function iconButtonVariant(action: MemoryRecordDetailAction): 'ghost' | 'destructiveGhost' | 'destructiveOutline' {
+function iconButtonVariant(
+  action: MemoryRecordDetailAction
+): 'ghost' | 'destructiveGhost' | 'destructiveOutline' {
   if (action.variant === 'destructiveOutline') {
     return 'destructiveOutline'
   }
-  if (action.variant === 'destructive' || action.variant === 'destructiveGhost' || action.id === 'delete') {
+  if (
+    action.variant === 'destructive' ||
+    action.variant === 'destructiveGhost' ||
+    action.id === 'delete'
+  ) {
     return 'destructiveGhost'
   }
   return 'ghost'
@@ -90,7 +96,7 @@ export function MemoryInspectDialog({
                 variant="secondary"
                 className={StyleUtils.cx(
                   inspectStyles.headerStatusBadge,
-                  headerStatusBadgeToneClass(b.pillTone),
+                  headerStatusBadgeToneClass(b.pillTone)
                 )}
               >
                 {b.label}

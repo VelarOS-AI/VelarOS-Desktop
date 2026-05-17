@@ -5,7 +5,7 @@ import { Button, Paragraph, Text } from '@velaros/ui-foundation'
 
 import type { BrowserWebviewElement } from '@hooks/chat/browser/useBrowserPageStage'
 import { formatBrowserAddressLabel } from '@utils/browser/browserAddress.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/browser/workspace/BrowserWorkspaceStage.module.css'
 

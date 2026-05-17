@@ -27,7 +27,7 @@ interface BuildBrowserToolContextArgs {
  *  - leaveSite 会先关 session 再清 workspace context，顺序不能反，否则会出现 session 已关但 context 仍引用的问题。
  */
 class BrowserToolContext {
-  public buildBrowser(args: BuildBrowserToolContextArgs): ToolBrowserApi {
+  buildBrowser(args: BuildBrowserToolContextArgs): ToolBrowserApi {
     return {
       isActive: args.isBrowserModeActive,
       getContext: args.getBrowserContext,

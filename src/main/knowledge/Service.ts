@@ -17,22 +17,22 @@ class KnowledgeService {
   constructor(private readonly knowledgeDomainService: KnowledgeDomain) {}
 
   /** 启动时预热向量库连接，避免首次使用时的冷启动延迟。 */
-  public async warmup(): Promise<void> {
+  async warmup(): Promise<void> {
     await this.knowledgeDomainService.warmup()
   }
 
   /** 获取知识库诊断信息。 */
-  public async getDiagnostics(): Promise<KnowledgeDiagnostics> {
+  async getDiagnostics(): Promise<KnowledgeDiagnostics> {
     return this.knowledgeDomainService.getDiagnostics()
   }
 
   /** 手动重建知识索引。 */
-  public async reindexKnowledge(options: KnowledgeReindexOptions = {}): Promise<KnowledgeReindexResult> {
+  async reindexKnowledge(options: KnowledgeReindexOptions = {}): Promise<KnowledgeReindexResult> {
     return this.knowledgeDomainService.reindexKnowledge(options)
   }
 
   /** 手动同步工作区知识文档。 */
-  public async syncWorkspace(
+  async syncWorkspace(
     workspaceRoot: string,
     options: KnowledgeWorkspaceSyncOptions = {}
   ): Promise<KnowledgeWorkspaceSyncResult> {
@@ -40,7 +40,7 @@ class KnowledgeService {
   }
 
   /** 关闭知识库底层资源。 */
-  public close(): void {
+  close(): void {
     this.knowledgeDomainService.close()
   }
 }

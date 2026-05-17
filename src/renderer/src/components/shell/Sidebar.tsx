@@ -1,3 +1,4 @@
+import { StyleUtils } from '@utils'
 import type { ReactElement } from 'react'
 
 import { Button, Divider, Stack, Text } from '@velaros/ui-foundation'
@@ -5,7 +6,6 @@ import { Button, Divider, Stack, Text } from '@velaros/ui-foundation'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useChat } from '@hooks/chat'
 import { useSidebarSessionState } from '@hooks/useSidebarSessionState'
-import { StyleUtils } from '@utils/style/style.utils'
 import {
   DefaultPageId,
   getPageDefinition,
@@ -17,7 +17,7 @@ import {
   type PageId,
   type PageSessionKind,
 } from '@/config/pages.config'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import { SidebarHeader } from './sidebar/SidebarHeader'
 import { SidebarNavigation } from './sidebar/SidebarNavigation'

@@ -5,7 +5,10 @@ import { STREAM_TYPING_INTERVAL_MS } from '@hooks/chat/runtime/models/chatStream
 import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
 import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
-import { appendStreamingMarkdownTextTail, takeNextStreamingMarkdownFlush } from '@utils/markdown/streamingMarkdownFlush.utils'
+import {
+  appendStreamingMarkdownTextTail,
+  takeNextStreamingMarkdownFlush,
+} from '@utils/markdown/streamingMarkdownFlush.utils'
 
 import {
   applyDeltaToSession,
@@ -21,7 +24,11 @@ interface UseChatStreamingTypingFlushOptions {
 }
 
 export interface ChatStreamingTypingFlushApi {
-  applyTextDeltaToSession: (sessionId: string, pending: PendingStreamSessionState, text: string) => void
+  applyTextDeltaToSession: (
+    sessionId: string,
+    pending: PendingStreamSessionState,
+    text: string
+  ) => void
   finalizePendingStop: (sessionId: string) => void
   flushPendingTextDelta: (sessionId: string, immediate?: boolean) => void
   schedulePendingTextFlush: (sessionId: string) => void
@@ -32,11 +39,7 @@ export function useChatStreamingTypingFlush({
   updateSession,
 }: UseChatStreamingTypingFlushOptions): ChatStreamingTypingFlushApi {
   const s = chatStreamingStore
-  const {
-    getPendingStreamState,
-    markSessionStreaming,
-    clearPendingStreamState,
-  } = registry
+  const { getPendingStreamState, markSessionStreaming, clearPendingStreamState } = registry
 
   const applyTextDeltaToSession = useMemoizedFn(
     (sessionId: string, pending: PendingStreamSessionState, text: string): void => {
@@ -55,10 +58,7 @@ export function useChatStreamingTypingFlush({
       return
     }
 
-    if (
-      pending.pendingMarkdownBlock &&
-      (pending.pendingDonePayload || pending.pendingStreamEnd)
-    ) {
+    if (pending.pendingMarkdownBlock && (pending.pendingDonePayload || pending.pendingStreamEnd)) {
       applyTextDeltaToSession(sessionId, pending, pending.pendingMarkdownBlock.text)
       pending.pendingMarkdownBlock = null
     }
@@ -97,7 +97,7 @@ export function useChatStreamingTypingFlush({
     const pending = getPendingStreamState(sessionId)
 
     if (pending.textFlushFrame !== null) {
-      window.clearTimeout(pending.textFlushFrame)
+      pending.textFlushFrame.cancel()
       pending.textFlushFrame = null
     }
 
@@ -146,14 +146,18 @@ export function useChatStreamingTypingFlush({
           (pending.pendingMarkdownBlock?.text?.length ?? 0) + pending.pendingTextDelta.length
         const nextDelay =
           backlogChars > 8000 ? 0 : backlogChars > 2500 ? 4 : STREAM_TYPING_INTERVAL_MS
-        pending.textFlushFrame = window.setTimeout(doFlush, nextDelay)
+        pending.textFlushFrame = s.timers.after(nextDelay, doFlush, {
+          label: `stream.typing.flush:${sessionId}`,
+        })
       } else {
         pending.textFlushFrame = null
         finalizePendingStop(sessionId)
       }
     }
 
-    pending.textFlushFrame = window.setTimeout(doFlush, STREAM_TYPING_INTERVAL_MS)
+    pending.textFlushFrame = s.timers.after(STREAM_TYPING_INTERVAL_MS, doFlush, {
+      label: `stream.typing.flush:${sessionId}`,
+    })
   })
 
   const schedulePendingTextFlush = useMemoizedFn((sessionId: string): void => {
@@ -162,10 +166,16 @@ export function useChatStreamingTypingFlush({
       return
     }
 
-    pending.textFlushFrame = window.setTimeout(() => {
-      pending.textFlushFrame = null
-      flushPendingTextDelta(sessionId)
-    }, STREAM_TYPING_INTERVAL_MS)
+    pending.textFlushFrame = s.timers.after(
+      STREAM_TYPING_INTERVAL_MS,
+      () => {
+        pending.textFlushFrame = null
+        flushPendingTextDelta(sessionId)
+      },
+      {
+        label: `stream.typing.schedule:${sessionId}`,
+      }
+    )
   })
 
   const { isSessionStreaming } = registry
@@ -189,7 +199,7 @@ export function useChatStreamingTypingFlush({
     return () => {
       for (const pending of s.streamSessions.values()) {
         if (pending.textFlushFrame !== null) {
-          window.clearTimeout(pending.textFlushFrame)
+          pending.textFlushFrame.cancel()
           pending.textFlushFrame = null
         }
       }

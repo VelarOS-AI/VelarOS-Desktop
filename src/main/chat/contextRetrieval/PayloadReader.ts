@@ -29,7 +29,7 @@ class ContextRetrievalPayloadReader {
     private readonly referenceReader: ContextRetrievalReferenceReader
   ) {}
 
-  public resolveEvidencePayloadHandle(evidence: ChatContextEvidenceRecord): LooseOptional<string> {
+  resolveEvidencePayloadHandle(evidence: ChatContextEvidenceRecord): LooseOptional<string> {
     if (evidence.fullPayloadRef?.startsWith('tool:')) {
       return evidence.fullPayloadRef
     }
@@ -37,7 +37,7 @@ class ContextRetrievalPayloadReader {
     return evidence.toolCallId ? `tool:${evidence.toolCallId}` : null
   }
 
-  public async retrieveToolPayload(input: {
+  async retrieveToolPayload(input: {
     sessionId: string
     handleId: string
     retrievalScopeId: string
@@ -131,7 +131,7 @@ class ContextRetrievalPayloadReader {
     }
   }
 
-  public async retrieveMessagePayload(input: {
+  async retrieveMessagePayload(input: {
     sessionId: string
     handleId: string
     retrievalScopeId: string

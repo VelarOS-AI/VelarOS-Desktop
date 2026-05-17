@@ -7,7 +7,7 @@ import {
   WorkspaceSessionControlPreview,
 } from '@components/business'
 import type { ComponentLibraryExample } from '@/features/componentLibrary/models/componentLibraryTypes'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 function WorkspaceSessionControlExample() {
   return (

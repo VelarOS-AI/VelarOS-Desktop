@@ -32,7 +32,7 @@ const BASE_AGENT_PERMISSIONS: readonly ToolPermission[] = [
  */
 class PermissionPolicy {
   /** 返回去重后的权限列表，调用方可直接放进 grantedPermissions Set 中。 */
-  public resolveGrantedPermissions(): ToolPermission[] {
+  resolveGrantedPermissions(): ToolPermission[] {
     return [...new Set(BASE_AGENT_PERMISSIONS)]
   }
 }

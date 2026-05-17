@@ -101,13 +101,13 @@ class SegmentRegistry {
   }
 
   /** 注册或覆盖单个 prompt 段。 */
-  public register(definition: PromptSegmentDefinition): this {
+  register(definition: PromptSegmentDefinition): this {
     this.definitions.set(definition.id, definition)
     return this
   }
 
   /** 批量注册 prompt 段。 */
-  public registerMany(definitions: PromptSegmentDefinition[]): this {
+  registerMany(definitions: PromptSegmentDefinition[]): this {
     for (const definition of definitions) {
       this.register(definition)
     }
@@ -115,25 +115,25 @@ class SegmentRegistry {
   }
 
   /** 注册动态段 provider。 */
-  public registerProvider(provider: PromptSegmentProvider): this {
+  registerProvider(provider: PromptSegmentProvider): this {
     this.providers.set(provider.id, provider)
     return this
   }
 
   /** 运行时禁用某个段。 */
-  public suppress(id: string, reason: string): this {
+  suppress(id: string, reason: string): this {
     this.suppressions.set(id, { reason })
     return this
   }
 
   /** 恢复被 suppress 的段。 */
-  public restore(id: string): this {
+  restore(id: string): this {
     this.suppressions.delete(id)
     return this
   }
 
   /** 组合所有可用段，并返回 stable/dynamic/skipped 分组结果。 */
-  public compose(context: PromptRenderContext = {}): PromptCompositionResult {
+  compose(context: PromptRenderContext = {}): PromptCompositionResult {
     const contributions: PromptContribution[] = []
     const skipped: PromptCompositionResult['skipped'] = []
     const overrides = new Map((context.overrides ?? []).map((item) => [item.id, item]))
@@ -188,7 +188,7 @@ class SegmentRegistry {
   }
 
   /** 克隆注册表，供 ContextBuilder 链式变体隔离修改。 */
-  public clone(): SegmentRegistry {
+  clone(): SegmentRegistry {
     const clone = new SegmentRegistry([...this.definitions.values()])
     for (const provider of this.providers.values()) {
       clone.registerProvider(provider)

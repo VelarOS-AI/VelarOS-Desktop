@@ -12,19 +12,19 @@ class SummaryHighlights {
 
   constructor(private readonly messageHelper = new HistoryMessages()) {}
 
-  public extractDecisionHighlights(texts: string[]): string[] {
+  extractDecisionHighlights(texts: string[]): string[] {
     return this.extractSentenceHighlights(texts, (sentence) => this.isDecisionSentence(sentence))
   }
 
-  public extractOpenIssueHighlights(texts: string[]): string[] {
+  extractOpenIssueHighlights(texts: string[]): string[] {
     return this.extractSentenceHighlights(texts, (sentence) => this.isOpenIssueSentence(sentence))
   }
 
-  public extractVerificationHighlights(texts: string[]): string[] {
+  extractVerificationHighlights(texts: string[]): string[] {
     return this.extractSentenceHighlights(texts, (sentence) => this.isVerificationSentence(sentence))
   }
 
-  public extractFileHighlights(texts: string[]): string[] {
+  extractFileHighlights(texts: string[]): string[] {
     const files: string[] = []
     const seen = new Set<string>()
 

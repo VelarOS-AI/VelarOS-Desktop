@@ -44,7 +44,7 @@ export interface IpcAdapter {
 abstract class IpcEndpoint implements IpcAdapter {
   private registered = false
 
-  public register(): void {
+  register(): void {
     if (this.registered) {
       return
     }

@@ -1,15 +1,12 @@
 /**
  * 工作台键盘快捷键模型。
  *
- * 解析与匹配两步原本是 ~50 行自研逻辑，本版本改用 `tinykeys` 的 `parseKeybinding`
- * + `matchKeyBindingPress`：
- *  - 我们把外部统一写法 `"Mod+P"` 翻译成 tinykeys 的 `"$mod+P"`；tinykeys 会按 `navigator.platform`
- *    把 `$mod` 解析成 Mac 上的 `Meta`、其它平台上的 `Control`，比历史"任意一个主修饰键都算 Mod"
- *    的实现更贴近原生 UX。
- *  - 测试可能直接传裸字段 KeyboardEventLike（无 `getModifierState`），用一层 shim 适配 tinykeys 的
- *    标准 KeyboardEvent 期望。
+ * 解析与匹配两步原本是约 50 行自研逻辑，本版本改用快捷键库：
+ *  - 我们把外部统一写法 `"Mod+P"` 翻译成库内部写法；库会按平台把主修饰键解析成
+ *    Mac 上的 Meta、其它平台上的 Control，比历史"任意一个主修饰键都算 Mod"的实现更贴近原生体验。
+ *  - 测试可能直接传裸字段键盘事件对象，用一层适配包装补齐标准事件方法。
  *
- * 显示格式 / 持久化 / 捕获（事件 → 短串）是 app 特化逻辑，仍由本文件内部实现。
+ * 显示格式、持久化、捕获（事件到短串）是应用特化逻辑，仍由本文件内部实现。
  */
 
 import {
@@ -133,9 +130,8 @@ function parseTinykeysShortcut(shortcut: string): KeyBindingPress | null {
 }
 
 /**
- * tinykeys 的 `matchKeyBindingPress` 内部用 `event.getModifierState(name)` 判断修饰键。
- * 真实 KeyboardEvent 自带这个方法；测试用裸字段 `{ altKey, ctrlKey, key, metaKey, shiftKey }`
- * 时缺这个方法 —— shim 一层让两种调用都能走同一路径。
+ * 快捷键库内部用标准事件方法判断修饰键。
+ * 真实键盘事件自带这个方法；测试用裸字段对象时缺这个方法，因此这里适配一层让两种调用都能走同一路径。
  */
 function toMatchableEvent(event: WorkbenchKeyboardEventLike): KeyboardEvent {
   if (typeof (event as Partial<KeyboardEvent>).getModifierState === 'function') {

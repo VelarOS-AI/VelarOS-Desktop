@@ -17,7 +17,7 @@ class AgentRolePolicy {
   constructor(private readonly categoryResolver: AgentRoleToolCategoryResolver) {}
 
   /** 判断角色是否满足当前工作区条件。 */
-  public matchesWorkspacePolicy(role: AgentRoleDefinition, hasWorkspaceRoot: boolean): boolean {
+  matchesWorkspacePolicy(role: AgentRoleDefinition, hasWorkspaceRoot: boolean): boolean {
     if (role.workspacePolicy === 'require') {
       return hasWorkspaceRoot
     }
@@ -26,7 +26,7 @@ class AgentRolePolicy {
   }
 
   /** 从角色声明的工具里过滤出当前上下文真正可用的工具。 */
-  public buildAllowedTools(
+  buildAllowedTools(
     role: AgentRoleDefinition,
     options: {
       browserModeActive: boolean
@@ -51,7 +51,7 @@ class AgentRolePolicy {
           hasWorkspaceRoot: options.hasWorkspaceRoot,
         })
       } catch (error) {
-        this.log.debug('tool category unavailable while building allowed tools', {
+        this.log.debug('构建允许工具列表时工具类别不可用', {
           roleId: role.id,
           toolName,
           error,
@@ -63,14 +63,14 @@ class AgentRolePolicy {
   }
 
   /** 从工具名反推启用分类，并按 ToolCatalog 中的顺序稳定排序。 */
-  public getEnabledCategories(toolNames: string[]): ToolCategoryId[] {
+  getEnabledCategories(toolNames: string[]): ToolCategoryId[] {
     const categories = new Set<ToolCategoryId>()
 
     toolNames.forEach((toolName) => {
       try {
         categories.add(this.categoryResolver.getToolCategoryId(toolName))
       } catch (error) {
-        this.log.debug('tool category unavailable while collecting enabled categories', {
+        this.log.debug('收集启用类别时工具类别不可用', {
           toolName,
           error,
         })
@@ -84,7 +84,7 @@ class AgentRolePolicy {
   }
 
   /** 判断该角色是否需要额外收集代码/工作区上下文。 */
-  public usesCodingContext(
+  usesCodingContext(
     roleId: AgentRoleId,
     enabledToolCategories: ToolCategoryId[],
     hasWorkspaceRoot: boolean,

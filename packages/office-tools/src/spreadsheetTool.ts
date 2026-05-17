@@ -303,7 +303,7 @@ function parseJsonSpreadsheetRows(content: string): ExcelCellInput[][] | null {
       })
       .filter((row) => row.length > 0)
   } catch (error) {
-    log.debug('failed to parse spreadsheet JSON rows', { error })
+    log.debug('解析电子表格 JSON 行失败', { error })
     return null
   }
 }

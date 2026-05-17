@@ -1,11 +1,12 @@
 import { useEffect } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 import type { useDevConsoleLocalState } from '@/features/devConsole/hooks/useDevConsoleLocalState'
+import { rendererIpc } from '@/ipc'
 
 type MergeDevConsole = ReturnType<typeof useDevConsoleLocalState>[1]
+const log = Log.tag('dev-console-worktree-git-sync')
 
 export interface UseDevConsoleWorktreeGitSyncEffectsInput {
   mergeDevConsole: MergeDevConsole
@@ -74,7 +75,12 @@ export function useDevConsoleWorktreeGitSyncEffects(
         }
 
         mergeDevConsole({ worktreeGitHasPendingChanges: pending })
-      } catch {
+      } catch (error) {
+        log.debug('读取自迭代工作树待处理变更标记失败', {
+          sessionId,
+          workspaceRoot: lockedWorkspaceRoot,
+          error,
+        })
         if (!isWorktreeGitPendingQueryActive(generation)) {
           return
         }
@@ -122,7 +128,12 @@ export function useDevConsoleWorktreeGitSyncEffects(
         }
 
         mergeDevConsole({ worktreeGitSummary: summary })
-      } catch {
+      } catch (error) {
+        log.debug('读取工作树 Git 摘要失败', {
+          sessionId,
+          targetWorkspaceRoot,
+          error,
+        })
         if (!isWorktreeGitSummaryQueryActive(generation)) {
           return
         }

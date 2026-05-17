@@ -9,7 +9,7 @@ import { TabsContent } from '@velaros/ui-foundation'
 import { SettingsTabsFrame } from '@components/settings'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { requestScrollIntoView } from '@utils/dom/scroll.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import {
   DefaultSettingsTab,

@@ -1,3 +1,4 @@
+import { StyleUtils } from '@utils'
 import type { ReactElement } from 'react'
 
 import {
@@ -11,9 +12,8 @@ import {
   Label,
 } from '@velaros/ui-foundation'
 
-import { type SystemWorkspaceGitSummary,type WorkspaceGitBranch } from '@shared/types'
-import { StyleUtils } from '@utils/style/style.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { type SystemWorkspaceGitSummary, type WorkspaceGitBranch } from '@shared/types'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/shell/TopBar.module.css'
 

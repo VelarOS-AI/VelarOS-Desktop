@@ -1,6 +1,6 @@
 import { MemoryIndexStatuses, MemoryKinds, MemoryMatchTypes } from '@shared/constants/storage'
 import type { MemoryKind, MemoryRecord, MemorySearchResult } from '@shared/types'
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
 
 const log = typeof Log === 'undefined' ? null : Log.tag('memory-view-models')
 

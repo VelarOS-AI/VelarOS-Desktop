@@ -7,10 +7,12 @@
     "jsx": "react-jsx",
     "strict": true,
     "skipLibCheck": true,
+    "baseUrl": "../..",
     "noEmit": true,
     "paths": {
-      "@velaros/ui-foundation": ["./src/index.ts"],
-      "@velaros/ui-foundation/*": ["./src/*"]
+      "@velaros/core/*": ["./packages/core/src/*"],
+      "@velaros/ui-foundation": ["./packages/ui-foundation/src/index.ts"],
+      "@velaros/ui-foundation/*": ["./packages/ui-foundation/src/*"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"]

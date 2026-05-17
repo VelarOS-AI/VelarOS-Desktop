@@ -1,5 +1,6 @@
-import { type ReactElement, type ReactNode,useMemo, useState } from 'react'
+import { type ReactElement, type ReactNode, useMemo, useState } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 
 import { Button } from '@velaros/ui-foundation'
 import { CopyButton } from '@velaros/ui-velar'
@@ -13,7 +14,6 @@ import {
 } from '@components/chat/conversation/models/messageBubbleToolModel'
 import { ToolCallBlock } from '@components/debug'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
-import { StyleUtils } from '@utils/style/style.utils'
 import { getToolActivityGroupSummary } from '@utils/tool/toolActivitySummary.utils'
 import {
   type MergedToolCallGroup,
@@ -24,7 +24,7 @@ import {
   getToolDisplayName,
   getToolGroupStatusLabel,
 } from '@utils/tool/toolCallSummary.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 

@@ -4,7 +4,7 @@ import type { ReactElement } from 'react'
 import { FileTypeIcon, Text } from '@velaros/ui-foundation'
 
 import type { WorkbenchProjectAiIndexStatus } from '@shared/types'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

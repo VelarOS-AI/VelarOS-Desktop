@@ -1,9 +1,9 @@
 /**
- * 会话工作区状态：拆分为三层实现（见 `./sessionWorkspace/`），本文件仅聚合导出以保持既有 import 路径稳定。
+ * 会话工作区状态：拆分为三层实现（见 `./sessionWorkspace/`），本文件仅聚合导出以保持既有导入路径稳定。
  *
- * - `persistedWorkspace` — localStorage 中的规范化快照与读写
- * - `sessionSync` — 将主进程 overview 投影回磁盘并派发 `session-workspace-changed`
- * - `chatSessionWorkspaceBridge` — 聊天页编排：发消息前准备、active session 同步与项目发现重扫
+ * - `persistedWorkspace`：本地存储中的规范化快照与读写。
+ * - `sessionSync`：将主进程概览投影回磁盘并派发会话工作区变更事件。
+ * - `chatSessionWorkspaceBridge`：聊天页编排，包括发消息前准备、活动会话同步与项目发现重扫。
  */
 export type {
   ActiveChatSessionWorkspaceSyncInput,

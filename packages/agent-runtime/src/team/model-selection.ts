@@ -31,7 +31,7 @@ interface RankedModelSelection {
 }
 
 class TeamModelSelection {
-  public pickModel(
+  pickModel(
     workerConfig: TeamWorkerModelConfig,
     category: TeamModelRouteCategory,
     strategy: SystemConfig['teamStrategy'],

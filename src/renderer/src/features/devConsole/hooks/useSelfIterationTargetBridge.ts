@@ -1,5 +1,4 @@
 import { useEffect } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import type { ChatMessage } from '@shared/types'
@@ -10,7 +9,8 @@ import { persistSessionWorkspaceOverview } from '@hooks/workspace/sessionWorkspa
 import { sleepMs } from '@utils/async/sleepMs'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
 import { getLatestTraceTurnActivitySummary } from '@utils/chat/chatTrace.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 
 interface SelfIterationTargetBridgeRequest {
   message?: unknown

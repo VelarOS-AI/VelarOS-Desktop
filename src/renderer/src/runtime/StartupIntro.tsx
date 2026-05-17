@@ -1,6 +1,6 @@
 import { type ReactElement } from 'react'
 
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import { VelarSailMark } from '../components/brand'
 import { StyleUtils } from '../utils/style/style.utils'

@@ -25,7 +25,7 @@ import {
 } from '@velaros/ui-foundation'
 
 import { type ChatPromptFeatureId } from '@shared/types'
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
 
 import type {
   ChatInputManualTestPromptOption,
@@ -78,7 +78,7 @@ export interface ComposerAddMenuMenuProps {
   activeSubmenuId: ComposerSubmenuId | null
   onActiveSubmenuChangeFromCascading: (submenuId: string | null) => void
   onCloseSubmenus: () => void
-  /** `flyout`: panels open to the right. `inline`: stack below primary (compact chat / narrow popouts). */
+  /** flyout 表示面板向右展开；inline 表示堆叠在主菜单下方。 */
   submenuLayout?: CascadingMenuSubmenuLayout
 }
 
@@ -168,7 +168,10 @@ export function ComposerAddMenu({
       onActiveSubmenuChange={onActiveSubmenuChangeFromCascading}
       onCloseSubmenus={onCloseSubmenus}
       anchorClassName={styles.composerMenuAnchor}
-      className={cn(styles.composerMenuContent, isInlineSubmenus && styles.composerMenuContentInline)}
+      className={cn(
+        styles.composerMenuContent,
+        isInlineSubmenus && styles.composerMenuContentInline
+      )}
       submenuLayout={submenuLayout}
       side="top"
       align="start"

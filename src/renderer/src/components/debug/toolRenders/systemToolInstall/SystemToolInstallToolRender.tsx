@@ -1,15 +1,15 @@
 import React, { memo } from 'react'
 import { CheckCircleIcon, WarningCircleIcon, WrenchIcon, XCircleIcon } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 
 import { Paragraph, Stack, Text } from '@velaros/ui-foundation'
 import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui-velar'
 
 import type { ToolCallBlock, WorkspaceCommandResult } from '@shared/types'
-import { StyleUtils } from '@utils/style/style.utils'
 import { getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
 import { formatUnknownPayload, truncateLocalizedCommandOutput } from '@utils/tool/toolDisplay.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
 

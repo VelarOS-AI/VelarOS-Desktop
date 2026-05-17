@@ -24,7 +24,7 @@ import {
   RichOutputMutedText,
 } from '@components/debug/toolRenders/richOutput/RichOutputTextBlocks.section'
 import { RichToolOutputCard } from '@components/debug/toolRenders/richOutput/RichToolOutputCard.section'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/debug/toolRenders/richOutput/RichOutputToolRender.module.css'
 
@@ -40,12 +40,10 @@ export const MemoryRecallToolRender = memo(function MemoryRecallToolRender({
   const result = readRecord(block.result)
   const headerTitle = getMemoryTitle(block.toolName, t)
   const subtitle =
-    (
-    readString(args?.query) ??
-    readString(args?.name) ??
-    readString(result?.entity) ??
-      readString(args?.kind)
-    ) ||
+    (readString(args?.query) ??
+      readString(args?.name) ??
+      readString(result?.entity) ??
+      readString(args?.kind)) ||
     undefined
   const count = readNumber(result?.count)
   const memories = useMemo(() => readMemoryItems(result), [result])

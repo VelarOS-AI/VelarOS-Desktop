@@ -14,7 +14,7 @@ class TeamPlanNodes {
   private readonly workspaceTargetResolver = new WorkspaceTargets()
 
   /** 根据任务摘要和工作区列表解析项目目标。 */
-  public resolveProjectTargets(input: {
+  resolveProjectTargets(input: {
     taskSummary: string
     activeWorkspaceRoot?: string | null
     workspaceRoots?: WorkspaceRootEntry[]
@@ -23,12 +23,12 @@ class TeamPlanNodes {
   }
 
   /** 创建项目 workspace target。 */
-  public createProjectTarget(rootPath: LooseOptional<string>): WorkspaceTaskTarget {
+  createProjectTarget(rootPath: LooseOptional<string>): WorkspaceTaskTarget {
     return this.workspaceTargetResolver.createProjectTarget(rootPath)
   }
 
   /** 创建通用计划节点，补齐 retryPolicy/artifactSchema/readScopes 等默认字段。 */
-  public createNode(input: {
+  createNode(input: {
     id: string
     title: string
     objective: string
@@ -149,7 +149,7 @@ class TeamPlanNodes {
   }
 
   /** 创建浏览器发现节点。 */
-  public createBrowserNode(
+  createBrowserNode(
     taskSummary: string,
     browserSiteContext?: BrowserSiteContext | null
   ): PlanTaskNode {
@@ -177,7 +177,7 @@ class TeamPlanNodes {
   }
 
   /** 创建浏览器验证节点；失败时可指向对应项目修复目标。 */
-  public createBrowserVerifyNode(input: {
+  createBrowserVerifyNode(input: {
     id: string
     taskSummary: string
     dependsOn: string[]

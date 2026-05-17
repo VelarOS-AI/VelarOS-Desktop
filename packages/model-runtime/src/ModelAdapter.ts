@@ -45,7 +45,7 @@ abstract class ModelAdapter {
   constructor(private readonly providerIds: readonly ChatProviderId[]) {}
 
   /** 这个 adapter 是否支持指定 provider。 */
-  public supports(provider: ChatProviderId): boolean {
+  supports(provider: ChatProviderId): boolean {
     return this.providerIds.includes(provider)
   }
 
@@ -53,7 +53,7 @@ abstract class ModelAdapter {
   abstract createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory
 
   /** 创建 embedding 请求；默认表示不支持 embedding。 */
-  public createEmbeddingRequest(
+  createEmbeddingRequest(
     config: ModelAdapterConfig,
     _model: string,
     _texts: string[]

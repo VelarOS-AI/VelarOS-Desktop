@@ -9,7 +9,7 @@ import type {
 import type { ChatComposerSelectControl } from '@components/chat/composer/ChatComposer'
 import type { ChatInputSkillOption } from '@components/chat/composer/chatInputTypes'
 import { buildComposerModelOptions, type ModelSelectOption } from '@utils/model/modelOptions.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 interface UseChatComposerOptionsInput {
   agentExperienceMode: AgentExperienceMode

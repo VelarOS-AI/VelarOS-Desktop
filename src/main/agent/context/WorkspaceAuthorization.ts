@@ -18,7 +18,7 @@ interface WorkspaceAuthorizationArgs {
 
 /** Handles workspace switch and mutation authorization for tool calls. */
 class WorkspaceAuthorization {
-  public build(
+  build(
     args: WorkspaceAuthorizationArgs
   ): Pick<ToolWorkspaceApi, 'prepareWorkspaceSwitch' | 'prepareMutationWorkspace'> {
     return {

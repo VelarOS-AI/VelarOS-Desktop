@@ -62,7 +62,7 @@ class WorkspaceGitService {
    * 每个 root 单独 try/catch，部分失败不影响其他 root。
    * activeSummary 从 summaries 中派生，避免重复 IPC。
    */
-  public async getWorkspaceGitSummaries(sessionId: string): Promise<SystemWorkspaceGitSummariesResult> {
+  async getWorkspaceGitSummaries(sessionId: string): Promise<SystemWorkspaceGitSummariesResult> {
     const overview = this.systemDomainService.getOverview(sessionId)
     const userRoots = overview.workspaceRoots.filter((r) => r.source === 'user' && r.exists)
 
@@ -142,7 +142,7 @@ class WorkspaceGitService {
   /**
    * 在任意绝对路径下读取 Git 摘要（runWithRootOverride），用于自迭代 worktree 等。
    */
-  public async getWorkspaceGitSummaryAtPath(
+  async getWorkspaceGitSummaryAtPath(
     sessionId: string,
     rootPath: string
   ): Promise<SystemWorkspaceGitSummary> {
@@ -165,7 +165,7 @@ class WorkspaceGitService {
    *
    * 非用户 root、不存在 root 或非 Git 仓库都会返回 repository=false，而不是抛给 UI。
    */
-  public async getWorkspaceGitSummary(sessionId: string): Promise<SystemWorkspaceGitSummary> {
+  async getWorkspaceGitSummary(sessionId: string): Promise<SystemWorkspaceGitSummary> {
     const overview = this.systemDomainService.getOverview(sessionId)
     const activeRoot =
       overview.workspaceRoots.find((root) => root.path === overview.activeWorkspaceRoot) ?? null
@@ -233,7 +233,7 @@ class WorkspaceGitService {
   }
 
   /** 获取当前活动工作区 diff。 */
-  public async getWorkspaceGitDiff(
+  async getWorkspaceGitDiff(
     request: SystemWorkspaceGitDiffRequest
   ): Promise<SystemWorkspaceGitDiffResult> {
     const activeRoot = this.getActiveUserWorkspaceRoot(
@@ -258,7 +258,7 @@ class WorkspaceGitService {
   }
 
   /** 获取当前活动工作区提交历史。 */
-  public async getWorkspaceGitLog(
+  async getWorkspaceGitLog(
     request: SystemWorkspaceGitLogRequest
   ): Promise<SystemWorkspaceGitLogResult> {
     const activeRoot = this.getActiveUserWorkspaceRoot(
@@ -285,7 +285,7 @@ class WorkspaceGitService {
    *
    * message 为空时会先尝试 AI 生成；如果生成失败，GitStore 会使用自身兜底提交信息。
    */
-  public async commitWorkspaceGitChanges(
+  async commitWorkspaceGitChanges(
     sessionId: string,
     locale: AppLocale = 'zh-CN',
     message?: string,
@@ -306,7 +306,7 @@ class WorkspaceGitService {
   }
 
   /** 只生成提交信息，不真正提交。 */
-  public async getWorkspaceGitCommitMessage(
+  async getWorkspaceGitCommitMessage(
     request: SystemWorkspaceGitCommitMessageRequest
   ): Promise<SystemWorkspaceGitCommitMessageResult> {
     const activeRoot = this.getActiveUserWorkspaceRoot(
@@ -325,7 +325,7 @@ class WorkspaceGitService {
   }
 
   /** 对单个文件执行 stage/unstage/discard，并返回刷新后的 Git 摘要。 */
-  public async performWorkspaceGitFileAction(
+  async performWorkspaceGitFileAction(
     request: SystemWorkspaceGitFileActionRequest
   ): Promise<SystemWorkspaceGitFileActionResult> {
     const activeRoot = this.getActiveUserWorkspaceRoot(
@@ -346,7 +346,7 @@ class WorkspaceGitService {
   }
 
   /** 切换或创建并切换分支。 */
-  public async switchWorkspaceGitBranch(
+  async switchWorkspaceGitBranch(
     sessionId: string,
     branch: string,
     createBranch = false,
@@ -366,7 +366,7 @@ class WorkspaceGitService {
   }
 
   /** 创建分支但不切换。 */
-  public async createWorkspaceGitBranch(
+  async createWorkspaceGitBranch(
     sessionId: string,
     branch: string
   ): Promise<SystemWorkspaceGitCreateBranchResult> {
@@ -378,7 +378,7 @@ class WorkspaceGitService {
   }
 
   /** 执行远程相关 Git 操作，例如 update/pull 或 upload/push。 */
-  public async performWorkspaceGitAction(
+  async performWorkspaceGitAction(
     sessionId: string,
     action: WorkspaceGitRemoteAction
   ): Promise<SystemWorkspaceGitActionResult> {

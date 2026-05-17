@@ -3,7 +3,7 @@ import type { BrowserElementQueryOptions } from './types'
 /** 构造在页面内查询元素详情的脚本。 */
 class BrowserElementQueryScriptBuilder {
   /** 根据 CSS selector 查询元素，并返回文本、属性、可见性和可复用 target。 */
-  public buildElementQueryScript(options: BrowserElementQueryOptions): string {
+  buildElementQueryScript(options: BrowserElementQueryOptions): string {
     // 默认属性覆盖常见定位线索，调用方可传 attributes 覆盖。
     const defaultAttributes = [
       'id',

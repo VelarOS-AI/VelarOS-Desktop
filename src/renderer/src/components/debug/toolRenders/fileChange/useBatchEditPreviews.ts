@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { Result } from '@shared/result'
 import type { SystemFileChangePreviewResult } from '@shared/types'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { rendererIpc } from '@/ipc'
 
 import {
   type BatchEditModel,
@@ -14,6 +14,8 @@ import {
   buildPreviewSummaryMap,
   getErrorMessage,
 } from './batchEditRenderModel'
+
+const log = Log.tag('batch-edit-previews')
 
 export interface UseBatchEditPreviewsOptions {
   model: BatchEditModel
@@ -80,7 +82,12 @@ export function useBatchEditPreviews({
         changeIds.map(async (changeId) => {
           try {
             return Result.unwrap(await rendererIpc.getFileChangePreview(sessionId, changeId))
-          } catch {
+          } catch (error) {
+            log.debug('读取批量编辑文件变更预览失败', {
+              sessionId,
+              changeId,
+              error,
+            })
             return null
           }
         })
@@ -97,7 +104,8 @@ export function useBatchEditPreviews({
         }
       })
       setPreviews(nextPreviews)
-    } catch {
+    } catch (error) {
+      log.debug('刷新批量编辑预览失败', { sessionId, error })
       if (!isBatchEditPreviewGenerationActive(generation)) {
         return
       }

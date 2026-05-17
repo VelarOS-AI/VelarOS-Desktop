@@ -16,7 +16,7 @@ class BuiltinProvider implements ToolProvider {
   readonly label = 'Built-in tools'
 
   /** 生成所有内置工具注册记录，并在这里套用类别覆盖规则。 */
-  public listTools(): ToolRegistration[] {
+  listTools(): ToolRegistration[] {
     const registrations: ToolRegistration[] = []
 
     // 按类别遍历工具集合，逐个转成 Registry 能理解的 { name, tool, categoryId }。

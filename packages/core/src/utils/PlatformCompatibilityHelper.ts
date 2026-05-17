@@ -54,17 +54,17 @@ export class PlatformCompatibility {
     this.env = options.env ?? currentProcess?.env ?? {}
   }
 
-  public getPlatform(): RuntimePlatform {
+  getPlatform(): RuntimePlatform {
     return this.platform
   }
 
-  public isAbsolutePathText(path: string): boolean {
+  isAbsolutePathText(path: string): boolean {
     const normalized = path.trim()
 
     return normalized.startsWith('/') || this.isWindowsAbsolutePathText(normalized)
   }
 
-  public isPathLikeCommand(command: string): boolean {
+  isPathLikeCommand(command: string): boolean {
     return (
       this.isAbsolutePathText(command)
       || command.includes('/')
@@ -72,11 +72,11 @@ export class PlatformCompatibility {
     )
   }
 
-  public toPortablePathText(path: string): string {
+  toPortablePathText(path: string): string {
     return path.replace(/\\/g, '/')
   }
 
-  public trimTrailingPathTextSeparators(path: string): string {
+  trimTrailingPathTextSeparators(path: string): string {
     const trimmed = path.trim()
     if (!trimmed) {
       return ''
@@ -89,34 +89,34 @@ export class PlatformCompatibility {
     return trimmed.replace(/[\\/]+$/g, '')
   }
 
-  public stripLeadingPathTextSeparators(path: string): string {
+  stripLeadingPathTextSeparators(path: string): string {
     return path.replace(/^[\\/]+/g, '')
   }
 
-  public stripWrappingPathTextSeparators(path: string): string {
+  stripWrappingPathTextSeparators(path: string): string {
     return path.replace(/^[\\/]+|[\\/]+$/g, '')
   }
 
-  public normalizePathTextForComparison(path: string): string {
+  normalizePathTextForComparison(path: string): string {
     return this.trimTrailingPathTextSeparators(this.toPortablePathText(path.trim()))
   }
 
-  public splitPathTextSegments(path: string): string[] {
+  splitPathTextSegments(path: string): string[] {
     return this.normalizePathTextForComparison(path).split('/').filter(Boolean)
   }
 
-  public getPathTextBaseName(path: string): string {
+  getPathTextBaseName(path: string): string {
     const normalizedPath = this.normalizePathTextForComparison(path)
     const segments = normalizedPath.split('/').filter(Boolean)
 
     return segments.at(-1) ?? normalizedPath
   }
 
-  public choosePathTextSeparator(path: string): PathTextSeparator {
+  choosePathTextSeparator(path: string): PathTextSeparator {
     return path.includes('\\') && !path.includes('/') ? '\\' : '/'
   }
 
-  public joinPathText(rootPath: string, ...segments: string[]): string {
+  joinPathText(rootPath: string, ...segments: string[]): string {
     const root = this.trimTrailingPathTextSeparators(rootPath)
     const separator = this.choosePathTextSeparator(rootPath)
     const suffix = segments
@@ -129,7 +129,7 @@ export class PlatformCompatibility {
     return suffix ? `${root}${separator}${suffix}` : root
   }
 
-  public normalizeUserPathInput(inputPath: string, homeDir?: string): string {
+  normalizeUserPathInput(inputPath: string, homeDir?: string): string {
     const normalizedPath = inputPath.replace(UnicodeSpacesPattern, ' ').replace(/^@/, '')
     const normalizedHome = homeDir?.trim()
 
@@ -148,7 +148,7 @@ export class PlatformCompatibility {
     return normalizedPath
   }
 
-  public getPathEntries(env: NodeJS.ProcessEnv = this.env): string[] {
+  getPathEntries(env: NodeJS.ProcessEnv = this.env): string[] {
     const delimiter = this.isWindows() ? ';' : ':'
 
     return this.getPathEnvironmentValue(env)
@@ -157,13 +157,13 @@ export class PlatformCompatibility {
       .filter(Boolean)
   }
 
-  public buildExecutableCandidates(commandName: string, env: NodeJS.ProcessEnv = this.env): string[] {
+  buildExecutableCandidates(commandName: string, env: NodeJS.ProcessEnv = this.env): string[] {
     return this.isWindows()
       ? this.buildWindowsExecutableCandidates(commandName, env.PATHEXT)
       : [commandName]
   }
 
-  public getShellCommandSpec(command: string, options: ShellCommandSpecOptions = {}): CommandSpec {
+  getShellCommandSpec(command: string, options: ShellCommandSpecOptions = {}): CommandSpec {
     if (this.isWindows()) {
       return {
         file: this.getWindowsCommandShell(options.env),
@@ -177,7 +177,7 @@ export class PlatformCompatibility {
     }
   }
 
-  public getLoginShellCandidates(env: NodeJS.ProcessEnv = this.env): string[] {
+  getLoginShellCandidates(env: NodeJS.ProcessEnv = this.env): string[] {
     if (this.isWindows()) {
       return []
     }
@@ -187,27 +187,27 @@ export class PlatformCompatibility {
     )
   }
 
-  public getPreferredPosixShellPath(env: NodeJS.ProcessEnv = this.env): string {
+  getPreferredPosixShellPath(env: NodeJS.ProcessEnv = this.env): string {
     return env.SHELL || '/bin/zsh'
   }
 
-  public shouldUseDetachedProcessGroup(): boolean {
+  shouldUseDetachedProcessGroup(): boolean {
     return !this.isWindows()
   }
 
-  public getProcessKillPid(pid: number): number {
+  getProcessKillPid(pid: number): number {
     return this.isWindows() ? pid : -pid
   }
 
-  public getDirectorySymlinkType(): DirectorySymlinkType {
+  getDirectorySymlinkType(): DirectorySymlinkType {
     return this.isWindows() ? 'junction' : 'dir'
   }
 
-  public getElectronExecutableName(): string {
+  getElectronExecutableName(): string {
     return this.isWindows() ? 'electron.cmd' : 'electron'
   }
 
-  public getOpenExternalFallbackSpec(url: string, env: NodeJS.ProcessEnv = this.env): CommandSpec {
+  getOpenExternalFallbackSpec(url: string, env: NodeJS.ProcessEnv = this.env): CommandSpec {
     if (this.isMacOS()) {
       return {
         file: 'open',
@@ -228,7 +228,7 @@ export class PlatformCompatibility {
     }
   }
 
-  public getOpenApplicationCommandSpec(
+  getOpenApplicationCommandSpec(
     application: string,
     args: string[] = [],
     targetPath?: string,
@@ -259,7 +259,7 @@ export class PlatformCompatibility {
     }
   }
 
-  public getOpenPathWithEditorCommandSpec(
+  getOpenPathWithEditorCommandSpec(
     path: string,
     editor: EditorCommandDefinition
   ): CommandSpec | null {
@@ -280,7 +280,7 @@ export class PlatformCompatibility {
     return null
   }
 
-  public getDefaultAppDataPath(
+  getDefaultAppDataPath(
     appName: string,
     options: DefaultAppDataPathOptions = {}
   ): string {
@@ -304,7 +304,7 @@ export class PlatformCompatibility {
     return root ? this.joinPathText(root, appName) : appName
   }
 
-  public quoteShellArg(value: string): string {
+  quoteShellArg(value: string): string {
     if (this.isWindows()) {
       return `"${value.replace(/"/g, '""')}"`
     }
@@ -312,19 +312,19 @@ export class PlatformCompatibility {
     return `'${value.replace(/'/g, "'\\''")}'`
   }
 
-  public getDefaultInspectableCommands(): string[] {
+  getDefaultInspectableCommands(): string[] {
     const defaults = ['git', 'rg', 'python3', 'pip', 'node']
 
     return this.isMacOS() ? [...defaults, 'brew'] : defaults
   }
 
-  public handleAllWindowsClosed(quit: () => void): void {
+  handleAllWindowsClosed(quit: () => void): void {
     if (!this.isMacOS()) {
       quit()
     }
   }
 
-  public getDarwinApplicationSearchPaths(applicationName: string, homeDir: string): string[] {
+  getDarwinApplicationSearchPaths(applicationName: string, homeDir: string): string[] {
     if (!this.isMacOS()) {
       return []
     }
@@ -338,13 +338,13 @@ export class PlatformCompatibility {
     ]
   }
 
-  public getDarwinApplicationMetadataSearchSpec(bundleName: string): CommandSpec | null {
+  getDarwinApplicationMetadataSearchSpec(bundleName: string): CommandSpec | null {
     return this.isMacOS()
       ? { file: '/usr/bin/mdfind', args: ['-name', bundleName] }
       : null
   }
 
-  public getBackgroundShellLaunchCommand(options: BackgroundShellLaunchOptions): string | null {
+  getBackgroundShellLaunchCommand(options: BackgroundShellLaunchOptions): string | null {
     if (this.isWindows()) {
       return null
     }
@@ -356,7 +356,7 @@ export class PlatformCompatibility {
     return `nohup ${quotedShell} -lc ${quotedCommand} >> ${quotedLogPath} 2>&1 & printf "${options.pidMarker}%s\\n" "$!"`
   }
 
-  public getTerminateCommand(pid: number, force = false): string | null {
+  getTerminateCommand(pid: number, force = false): string | null {
     if (this.isWindows()) {
       return null
     }
@@ -364,7 +364,7 @@ export class PlatformCompatibility {
     return force ? `kill -KILL ${pid}` : `kill -TERM ${pid}`
   }
 
-  public getFallbackTerminateCommand(command: string): string | null {
+  getFallbackTerminateCommand(command: string): string | null {
     if (this.isWindows()) {
       return null
     }
@@ -377,13 +377,13 @@ export class PlatformCompatibility {
     return `pkill -f ${this.quotePosixSingle(normalized)}`
   }
 
-  public getOpenPortInspectionCommandSpec(): CommandSpec | null {
+  getOpenPortInspectionCommandSpec(): CommandSpec | null {
     return this.isWindows()
       ? null
       : { file: 'lsof', args: ['-nP', '-iTCP', '-sTCP:LISTEN', '-FpcnT'] }
   }
 
-  public getProcessListCommandSpec(): CommandSpec | null {
+  getProcessListCommandSpec(): CommandSpec | null {
     return this.isWindows()
       ? null
       : {
@@ -392,13 +392,13 @@ export class PlatformCompatibility {
         }
   }
 
-  public getDarwinCpuUsageCommandSpec(): CommandSpec | null {
+  getDarwinCpuUsageCommandSpec(): CommandSpec | null {
     return this.isMacOS()
       ? { file: 'top', args: ['-l', '1', '-n', '0'] }
       : null
   }
 
-  public getSwapStatsCommandSpec(): CommandSpec | null {
+  getSwapStatsCommandSpec(): CommandSpec | null {
     return this.isMacOS()
       ? { file: 'sysctl', args: ['vm.swapusage'] }
       : null

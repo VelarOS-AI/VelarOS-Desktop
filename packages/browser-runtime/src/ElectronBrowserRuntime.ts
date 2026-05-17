@@ -88,12 +88,12 @@ class ElectronBrowserRuntime {
   }
 
   /** 更新运行时回调。 */
-  public setOptions(options: ElectronBrowserRuntimeOptions): void {
+  setOptions(options: ElectronBrowserRuntimeOptions): void {
     this.sessionManager.setCallbacks(options)
   }
 
   // B1: 轻量页面状态查询（只读，走 runReadOnly）
-  public async getPageState(
+  async getPageState(
     sessionId: string,
     context: BrowserSiteContext,
     abortSignal?: AbortSignal
@@ -122,7 +122,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 确保浏览器会话打开到 context.url。 */
-  public async openPage(
+  async openPage(
     sessionId: string,
     context: BrowserSiteContext,
     abortSignal?: AbortSignal
@@ -133,7 +133,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 展示浏览器页面并聚焦 WebContents。 */
-  public async showPage(
+  async showPage(
     sessionId: string,
     context: BrowserSiteContext,
     abortSignal?: AbortSignal
@@ -149,7 +149,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 接管 renderer webContents，并恢复历史记录后打开目标页面。 */
-  public async presentPage(
+  async presentPage(
     sessionId: string,
     context: BrowserSiteContext,
     webContentsId: number,
@@ -174,7 +174,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 隐藏会话但不销毁 WebContents。 */
-  public async hideSession(sessionId: string): Promise<BrowserPageWindowState> {
+  async hideSession(sessionId: string): Promise<BrowserPageWindowState> {
     return this.actionQueue.run(sessionId, async () => {
       const session = this.sessionManager.getSession(sessionId)
 
@@ -195,7 +195,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 关闭会话并清空队列。 */
-  public async closeSession(sessionId: string): Promise<void> {
+  async closeSession(sessionId: string): Promise<void> {
     await this.actionQueue.run(sessionId, async () => {
       this.sessionManager.closeSession(sessionId)
     })
@@ -203,13 +203,13 @@ class ElectronBrowserRuntime {
   }
 
   /** 释放全部浏览器运行时状态。 */
-  public dispose(): void {
+  dispose(): void {
     this.actionQueue.clearAll()
     this.sessionManager.dispose()
   }
 
   /** 检查页面结构。 */
-  public async inspectPage(
+  async inspectPage(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserInspectPageOptions = {},
@@ -244,7 +244,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 截图并保存到浏览器工作区。 */
-  public async captureScreenshot(
+  async captureScreenshot(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserCaptureScreenshotOptions = {},
@@ -276,7 +276,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 执行目标元素动作：点击或填充。 */
-  public async performTargetAction(
+  async performTargetAction(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserTargetActionOptions,
@@ -308,7 +308,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 执行浏览器导航动作。 */
-  public async navigatePage(
+  async navigatePage(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserPageNavigationOptions,
@@ -397,7 +397,7 @@ class ElectronBrowserRuntime {
     }
   }
 
-  public async scrollPage(
+  async scrollPage(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserPageScrollOptions = {},
@@ -416,7 +416,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 查询页面元素。 */
-  public async queryElements(
+  async queryElements(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserElementQueryOptions,
@@ -434,7 +434,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 读取页面诊断记录。 */
-  public async getPageDiagnostics(
+  async getPageDiagnostics(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserPageDiagnosticsOptions = {},
@@ -461,7 +461,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 向当前焦点输入文本。 */
-  public async typeText(
+  async typeText(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserTypeTextOptions,
@@ -482,7 +482,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 发送键盘事件。 */
-  public async pressKey(
+  async pressKey(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserPressKeyOptions,
@@ -527,7 +527,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 发送鼠标点击坐标事件。 */
-  public async clickCoordinates(
+  async clickCoordinates(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserClickCoordinatesOptions,
@@ -587,7 +587,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 移动鼠标并更新虚拟指针。 */
-  public async moveMouse(
+  async moveMouse(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserMoveMouseOptions,
@@ -618,7 +618,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 等待 CSS selector 出现或可见。 */
-  public async waitForSelector(
+  async waitForSelector(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserWaitForSelectorOptions,
@@ -636,7 +636,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 设置目标视口大小。 */
-  public async setViewport(
+  async setViewport(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserViewportOptions,
@@ -659,7 +659,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 读取页面 localStorage/sessionStorage/cookie。 */
-  public async readPageStorage(
+  async readPageStorage(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserPageStorageOptions = {},
@@ -677,7 +677,7 @@ class ElectronBrowserRuntime {
   }
 
   /** 在页面上下文执行自定义脚本。 */
-  public async evaluateScript(
+  async evaluateScript(
     sessionId: string,
     context: BrowserSiteContext,
     options: BrowserEvaluateScriptOptions,
@@ -789,7 +789,7 @@ class ElectronBrowserRuntime {
             pageState: entry.pageState || undefined,
           }
         } catch (error) {
-          this.log.debug('failed to normalize restored browser history entry', {
+          this.log.debug('规范化恢复的浏览器历史条目失败', {
             url: entry.url,
             error: AppError.from(error).message,
           })
@@ -812,7 +812,7 @@ class ElectronBrowserRuntime {
     try {
       await webContents.navigationHistory.restore({ entries, index })
     } catch (error) {
-      this.log.debug('failed to restore browser navigation history; falling back to load', {
+      this.log.debug('恢复浏览器导航历史失败，回退到加载页面', {
         error: AppError.from(error).message,
       })
       // History restore is a convenience; normal loading below remains the fallback.
@@ -836,7 +836,7 @@ class ElectronBrowserRuntime {
         true
       )
     } catch (error) {
-      this.log.debug('failed to update browser virtual pointer overlay', {
+      this.log.debug('更新浏览器虚拟指针浮层失败', {
         error: AppError.from(error).message,
       })
       // The input event should still go through even when the page cannot render an overlay.
@@ -922,7 +922,7 @@ class ElectronBrowserRuntime {
     try {
       return this.normalizeUrl(currentUrl)
     } catch (error) {
-      this.log.debug('failed to normalize loaded browser URL; keeping raw URL', {
+      this.log.debug('已加载浏览器 URL 规范化失败，保留原始地址', {
         url: currentUrl,
         error: AppError.from(error).message,
       })
@@ -939,7 +939,7 @@ class ElectronBrowserRuntime {
     try {
       return this.normalizeUrl(session.url)
     } catch (error) {
-      this.log.debug('failed to normalize known browser URL; keeping raw URL', {
+      this.log.debug('已知浏览器 URL 规范化失败，保留原始地址', {
         url: session.url,
         error: AppError.from(error).message,
       })
@@ -952,7 +952,7 @@ class ElectronBrowserRuntime {
     try {
       return !webContents.isDestroyed() && webContents.isLoading()
     } catch (error) {
-      this.log.debug('failed to inspect WebContents loading state', {
+      this.log.debug('检查 WebContents 加载状态失败', {
         error: AppError.from(error).message,
       })
       return false
@@ -980,7 +980,7 @@ class ElectronBrowserRuntime {
         session.webContents.focus()
       }
     } catch (error) {
-      this.log.debug('failed to focus browser WebContents', {
+      this.log.debug('聚焦浏览器 WebContents 失败', {
         error: AppError.from(error).message,
       })
       // Embedded webview focus is best-effort.

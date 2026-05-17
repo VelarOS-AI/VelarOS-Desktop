@@ -13,7 +13,7 @@ import type {
 } from '@shared/types'
 import { formatDebugValue } from '@utils/chat/chatTrace.utils'
 import { formatExactNumber } from '@utils/format/numberFormat.utils'
-import { translateMessage } from '@/i18n/core/i18n.shared'
+import { translateMessage } from '@/i18n'
 
 import { type DisclosureItem, renderBlocks, renderSection } from '../panel/ChatDebug.shared'
 
@@ -230,7 +230,8 @@ function renderRetrievalCards(
             <Text className={styles.contextRecordBadge}>{handle.kind}</Text>
           </div>
           <Text className={styles.contextRecordMeta}>
-            priority {handle.priority.toFixed(2)} · {formatExactNumber(locale, handle.estimatedChars)} chars
+            priority {handle.priority.toFixed(2)} ·{' '}
+            {formatExactNumber(locale, handle.estimatedChars)} chars
           </Text>
           <Text className={styles.contextRecordSummary}>{handle.summary}</Text>
         </div>
@@ -343,7 +344,9 @@ function renderGovernanceSuggestions(
   }
 
   const pendingIds = new Set(controls.pendingSuggestionIds ?? [])
-  const actionableSuggestions = report.suggestions.filter((suggestion) => suggestion.action !== 'keep')
+  const actionableSuggestions = report.suggestions.filter(
+    (suggestion) => suggestion.action !== 'keep'
+  )
 
   return (
     <div className={styles.contextSectionStack}>
@@ -484,8 +487,8 @@ function buildContextViewDiff(
     estimatedTokensDelta:
       contextView.estimatedAfter.estimatedTokens - previousView.estimatedAfter.estimatedTokens,
     percentDelta: +(
-      (contextView.estimatedAfter.percent - previousView.estimatedAfter.percent).toFixed(2)
-    ),
+      contextView.estimatedAfter.percent - previousView.estimatedAfter.percent
+    ).toFixed(2),
     sourceMessageCountDelta: contextView.sourceMessageCount - previousView.sourceMessageCount,
     coveredMessageCountDelta: contextView.coveredMessageCount - previousView.coveredMessageCount,
     removedMessagesDelta: contextView.removedMessages - previousView.removedMessages,
@@ -708,9 +711,7 @@ function buildContextOSDiagnosticsItem(
   ) => void | Promise<unknown>
 ): DisclosureItem {
   const timestamp =
-    activeContextGovernanceReport?.generatedAt ??
-    retrievalIndexDiagnostics?.builtAt ??
-    Date.now()
+    activeContextGovernanceReport?.generatedAt ?? retrievalIndexDiagnostics?.builtAt ?? Date.now()
 
   return {
     id: `context-os-live-${timestamp}`,
@@ -752,8 +753,4 @@ function buildContextOSDiagnosticsItem(
   }
 }
 
-export {
-  buildContextOSDiagnosticsItem,
-  buildContextViewDownloadText,
-  buildContextViewItem,
-}
+export { buildContextOSDiagnosticsItem, buildContextViewDownloadText, buildContextViewItem }

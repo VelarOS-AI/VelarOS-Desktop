@@ -18,6 +18,8 @@ const MAX_UNTRACKED_LINE_STAT_FILES = 100
  * 最终把两部分合并成统一的 additions/deletions/changedFiles/binaryFiles。
  */
 class GitLineStats {
+  private readonly log = Log.tag('GitLineStats')
+
   constructor(
     private readonly gitCommandRunner: GitCommandRunner,
     private readonly gitParser: GitParser,
@@ -25,7 +27,7 @@ class GitLineStats {
   ) {}
 
   /** 统计整个工作区当前改动行数，包含未跟踪文件。 */
-  public async getLineStats(): Promise<WorkspaceGitLineStats> {
+  async getLineStats(): Promise<WorkspaceGitLineStats> {
     const trackedStats = await this.getTrackedLineStats()
     const untrackedStats = await this.getUntrackedLineStats()
 
@@ -33,7 +35,7 @@ class GitLineStats {
   }
 
   /** 只统计暂存区行数，提交结果会使用这个口径。 */
-  public async getStagedLineStats(): Promise<WorkspaceGitLineStats> {
+  async getStagedLineStats(): Promise<WorkspaceGitLineStats> {
     const output = await this.gitCommandRunner.runGit(['diff', '--cached', '--numstat', '--'])
     return this.gitParser.createLineStatsResult(output)
   }
@@ -47,7 +49,10 @@ class GitLineStats {
     try {
       const output = await this.gitCommandRunner.runGit(['diff', '--numstat', 'HEAD', '--'])
       return this.gitParser.createLineStatsResult(output)
-    } catch {
+    } catch (error) {
+      this.log.debug('对比已跟踪文件与 HEAD 失败，回退到初始仓库 diff', {
+        error,
+      })
       const [cachedOutput, workingOutput] = await Promise.all([
         this.gitCommandRunner.runGit(['diff', '--cached', '--numstat', '--']),
         this.gitCommandRunner.runGit(['diff', '--numstat', '--']),
@@ -116,7 +121,8 @@ class GitLineStats {
         additions: this.countTextLines(content.toString('utf8')),
         changedFiles: 1,
       }
-    } catch {
+    } catch (error) {
+      this.log.debug('统计未跟踪文件行数失败', { path, error })
       return emptyStats
     }
   }

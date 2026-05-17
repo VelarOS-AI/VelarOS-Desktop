@@ -32,7 +32,7 @@ class WorkspaceFilesystemWatcher {
     private readonly trackNewFiles?: TrackWorkspaceNewFiles,
   ) {}
 
-  public start(): void {
+  start(): void {
     if (this.unsubscribeRoots) {
       return
     }
@@ -72,7 +72,7 @@ class WorkspaceFilesystemWatcher {
     }
   }
 
-  public dispose(): void {
+  dispose(): void {
     this.unsubscribeRoots?.()
     this.unsubscribeRoots = null
     this.activeSessionCounts.clear()
@@ -158,7 +158,12 @@ class WorkspaceFilesystemWatcher {
     let rel: string
     try {
       rel = relative(rootAbs, absPath).replace(/\\/g, '/')
-    } catch {
+    } catch (error) {
+      log.debug('解析工作区监听事件路径失败', {
+        rootAbs,
+        filename,
+        error,
+      })
       return
     }
     if (!rel || rel.startsWith('..')) return

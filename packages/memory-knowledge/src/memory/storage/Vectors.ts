@@ -69,12 +69,12 @@ class MemoryVectors {
   ) {}
 
   /** 预热向量库连接并确保索引存在。 */
-  public async warmup(): Promise<void> {
+  async warmup(): Promise<void> {
     await this.ensureInitialized()
   }
 
   /** 关闭连接并清空所有缓存状态。 */
-  public close(): void {
+  close(): void {
     this.table?.close()
     this.table = null
     this.connection?.close()
@@ -89,7 +89,7 @@ class MemoryVectors {
   }
 
   /** 替换某条记忆的所有 chunk 向量。 */
-  public async replaceMemoryChunks(memory: MemoryRecord, chunks: MemoryChunkRecord[]): Promise<void> {
+  async replaceMemoryChunks(memory: MemoryRecord, chunks: MemoryChunkRecord[]): Promise<void> {
     await this.ensureInitialized()
     await this.waitForOptimize()
 
@@ -121,7 +121,7 @@ class MemoryVectors {
   }
 
   /** 删除某条记忆在向量库中的所有 chunk。 */
-  public async deleteMemory(memoryId: string): Promise<void> {
+  async deleteMemory(memoryId: string): Promise<void> {
     await this.ensureInitialized()
     await this.waitForOptimize()
 
@@ -134,7 +134,7 @@ class MemoryVectors {
   }
 
   /** 使用 cosine 距离检索相似 chunk。 */
-  public async searchSimilarChunks(
+  async searchSimilarChunks(
     queryVector: number[],
     options: MemoryVectorSearchOptions
   ): Promise<MemoryVectorMatch[]> {
@@ -163,7 +163,7 @@ class MemoryVectors {
   }
 
   /** 返回向量库诊断信息。 */
-  public async getStats(): Promise<MemoryVectorStoreStats> {
+  async getStats(): Promise<MemoryVectorStoreStats> {
     await this.ensureInitialized()
 
     const table = await this.getTable()
@@ -199,7 +199,7 @@ class MemoryVectors {
   }
 
   /** 整理 LanceDB 表碎片并清理旧版本。 */
-  public async optimize(cleanupOlderThan?: Date): Promise<MemoryOptimizeResult> {
+  async optimize(cleanupOlderThan?: Date): Promise<MemoryOptimizeResult> {
     await this.ensureInitialized()
     const table = await this.getTable()
     if (!table) {

@@ -16,7 +16,7 @@ const log = logRuntime.tag('BrowserPageWaiter')
  */
 class BrowserPageWaiter {
   /** 加载指定 URL，直到 did-finish-load 或可接受的 abort/stop。 */
-  public loadUrl(webContents: WebContents, url: string, abortSignal?: AbortSignal): Promise<void> {
+  loadUrl(webContents: WebContents, url: string, abortSignal?: AbortSignal): Promise<void> {
     return new Promise((resolveLoad, rejectLoad) => {
       if (!this.isLiveWebContents(webContents)) {
         rejectLoad(this.createWindowClosedError())
@@ -132,7 +132,7 @@ class BrowserPageWaiter {
   }
 
   /** 点击/填充等动作后等待页面可能发生的导航或短暂稳定窗口。 */
-  public waitForTargetActionToSettle(webContents: WebContents, abortSignal?: AbortSignal): Promise<void> {
+  waitForTargetActionToSettle(webContents: WebContents, abortSignal?: AbortSignal): Promise<void> {
     return new Promise((resolveWait, rejectWait) => {
       if (!this.isLiveWebContents(webContents)) {
         rejectWait(this.createWindowClosedError())
@@ -238,7 +238,7 @@ class BrowserPageWaiter {
   }
 
   /** 等待普通导航稳定。 */
-  public waitForNavigationToSettle(webContents: WebContents, abortSignal?: AbortSignal): Promise<void> {
+  waitForNavigationToSettle(webContents: WebContents, abortSignal?: AbortSignal): Promise<void> {
     return new Promise((resolveWait, rejectWait) => {
       if (!this.isLiveWebContents(webContents)) {
         rejectWait(this.createWindowClosedError())
@@ -367,7 +367,7 @@ class BrowserPageWaiter {
     try {
       return !webContents.isDestroyed()
     } catch (error) {
-      log.debug('failed to inspect WebContents liveness', { error })
+      log.debug('检查 WebContents 存活状态失败', { error })
       return false
     }
   }
@@ -385,7 +385,7 @@ class BrowserPageWaiter {
 
       webContents.off(eventName as never, listener)
     } catch (error) {
-      log.debug('failed to remove WebContents listener during cleanup', {
+      log.debug('清理时移除 WebContents 监听器失败', {
         eventName,
         error,
       })
@@ -400,7 +400,7 @@ class BrowserPageWaiter {
         webContents.stop()
       }
     } catch (error) {
-      log.debug('failed to stop WebContents loading during cleanup', { error })
+      log.debug('清理时停止 WebContents 加载失败', { error })
       // Ignore native teardown races.
     }
   }
@@ -426,7 +426,7 @@ class BrowserPageWaiter {
   /** E1: network idle 等待 — SPA 渲染完成后再操作，避免报到旧 DOM
    * 在 idleMs 内没有新的网络请求，则认为 idle
    */
-  public waitForNetworkIdle(webContents: WebContents, idleMs = 500): Promise<void> {
+  waitForNetworkIdle(webContents: WebContents, idleMs = 500): Promise<void> {
     return new Promise<void>((resolve) => {
       if (!this.isLiveWebContents(webContents)) {
         resolve()
@@ -463,19 +463,19 @@ class BrowserPageWaiter {
         try {
           webContents?.session?.webRequest?.onBeforeRequest(null as unknown as () => void)
         } catch (error) {
-          log.debug('failed to clear network-idle onBeforeRequest hook', { error })
+          log.debug('清理网络空闲 onBeforeRequest 钩子失败', { error })
           /* ignore */
         }
         try {
           webContents?.session?.webRequest?.onCompleted(null as unknown as () => void)
         } catch (error) {
-          log.debug('failed to clear network-idle onCompleted hook', { error })
+          log.debug('清理网络空闲 onCompleted 钩子失败', { error })
           /* ignore */
         }
         try {
           webContents?.session?.webRequest?.onErrorOccurred(null as unknown as () => void)
         } catch (error) {
-          log.debug('failed to clear network-idle onErrorOccurred hook', { error })
+          log.debug('清理网络空闲 onErrorOccurred 钩子失败', { error })
           /* ignore */
         }
       }
@@ -485,7 +485,7 @@ class BrowserPageWaiter {
         webContents.session.webRequest.onCompleted(() => onEnd())
         webContents.session.webRequest.onErrorOccurred(() => onEnd())
       } catch (error) {
-        log.debug('failed to install network-idle webRequest hooks', { error })
+        log.debug('安装网络空闲 webRequest 钩子失败', { error })
         resolve()
         return
       }

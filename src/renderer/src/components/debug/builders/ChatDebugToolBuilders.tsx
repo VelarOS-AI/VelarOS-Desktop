@@ -4,7 +4,7 @@ import { type AppLocale } from '@shared/types'
 import { type ChatTraceEvent } from '@hooks/chat'
 import { formatDebugValue } from '@utils/chat/chatTrace.utils'
 import { getToolDisplayName } from '@utils/tool/toolCallSummary.utils'
-import { translateMessage } from '@/i18n/core/i18n.shared'
+import { translateMessage } from '@/i18n'
 
 import {
   type DisclosureItem,

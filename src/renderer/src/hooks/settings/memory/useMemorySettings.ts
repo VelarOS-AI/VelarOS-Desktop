@@ -22,7 +22,7 @@ import { useMemorySettingsData } from '@hooks/settings/memory/useMemorySettingsD
 import { useMemorySettingsRecordsPane } from '@hooks/settings/memory/useMemorySettingsRecordsPane'
 import type { MemorySettingsSelection } from '@hooks/settings/memory/useMemorySettingsSelectionBatch'
 import { useMemorySettingsTable } from '@hooks/settings/memory/useMemorySettingsTable'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 interface MemoryOption<TValue extends string> {
   value: TValue

@@ -6,7 +6,7 @@ import {
   getBrowserSiteKey,
   normalizeBrowserDisplayUrl,
 } from '@utils/browser/browserAddress.utils'
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
 
 export type WorkspaceSessionControlVariant = 'default' | 'plain'
 

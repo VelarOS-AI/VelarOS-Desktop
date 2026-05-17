@@ -1,4 +1,4 @@
-import { type ReactElement, type ReactNode,useState } from 'react'
+import { type ReactElement, type ReactNode, useState } from 'react'
 import {
   CheckCircleIcon,
   SpinnerGapIcon,
@@ -6,6 +6,7 @@ import {
   WarningCircleIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 
 import {
   BubbleTooltip,
@@ -25,7 +26,6 @@ import { useLatest } from '@hooks/generic'
 import { useWindowDragRegion } from '@hooks/ui/useWindowDragRegion'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { ChatStatusTone } from '@utils/chat/chatStatus.utils'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/components/shell/TopBar.module.css'
 

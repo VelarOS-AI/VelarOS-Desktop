@@ -1,7 +1,7 @@
 import { useLatest } from '@hooks/ahooks'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useI18n } from '@/i18n/core/I18nProvider'
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
+import { useI18n } from '@/i18n'
 
 /** `t`/`locale`/… plus `tLatest` for async callbacks without calling `useI18n()` twice. */
 export function useStableTranslate() {

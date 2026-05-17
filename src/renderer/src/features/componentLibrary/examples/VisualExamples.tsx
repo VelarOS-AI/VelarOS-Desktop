@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 
 import { Badge, Button, Inline, Panel, Stack } from '@velaros/ui-foundation'
 
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 function useIsChinese(): boolean {
   return useI18n().locale === 'zh-CN'

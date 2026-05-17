@@ -3,7 +3,7 @@ import type { ReactElement } from 'react'
 
 import { IconButton } from '@velaros/ui-foundation'
 
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 

@@ -24,22 +24,22 @@ export interface RankedMemoryCandidate {
  */
 class MemoryQuery {
   /** 搜索接口的 limit 归一化。 */
-  public normalizeSearchLimit(limit: number | undefined): number {
+  normalizeSearchLimit(limit: number | undefined): number {
     return (limit ?? MemoryConfig.DEFAULT_SEARCH_LIMIT).clamp(1, MemoryConfig.MAX_SEARCH_LIMIT)
   }
 
   /** 列表接口的 limit 归一化。 */
-  public normalizeListLimit(limit: number | undefined): number {
+  normalizeListLimit(limit: number | undefined): number {
     return (limit ?? MemoryConfig.DEFAULT_LIST_LIMIT).clamp(1, MemoryConfig.MAX_LIST_LIMIT)
   }
 
   /** LanceDB cosine distance 转为越大越好的相似度分数。 */
-  public normalizeVectorScore(score: number): number {
+  normalizeVectorScore(score: number): number {
     return (1 - score / 2).clamp(0, 1)
   }
 
   /** 根据最近访问时间和更新时间计算新鲜度。 */
-  public calculateFreshnessScore(
+  calculateFreshnessScore(
     memory: Pick<MemoryRecord, 'lastAccessedAt' | 'updatedAt'>,
     now: number
   ): number {
@@ -62,7 +62,7 @@ class MemoryQuery {
   }
 
   /** 用新鲜度轻微调节相关性分数，避免老记忆完全压过近期上下文。 */
-  public applyFreshnessScore(score: number, freshnessScore: number): number {
+  applyFreshnessScore(score: number, freshnessScore: number): number {
     const multiplier =
       MemoryConfig.FRESHNESS_MIN_SCORE_MULTIPLIER +
       (1 - MemoryConfig.FRESHNESS_MIN_SCORE_MULTIPLIER) * freshnessScore.clamp(0, 1)
@@ -71,7 +71,7 @@ class MemoryQuery {
   }
 
   /** 将 SQLite bm25 rank 和结果位置合成 0-1 文本分数。 */
-  public normalizeTextScore(
+  normalizeTextScore(
     rank: number,
     bestRank: number,
     worstRank: number,
@@ -96,7 +96,7 @@ class MemoryQuery {
   }
 
   /** 构造文本搜索摘要，优先截取包含搜索词的字段。 */
-  public buildTextMatchSnippet(query: string, source: TextSnippetSource): string {
+  buildTextMatchSnippet(query: string, source: TextSnippetSource): string {
     const terms = this.extractSearchTerms(query)
     const fields = [
       source.title.trim(),
@@ -123,7 +123,7 @@ class MemoryQuery {
   }
 
   /** 计算两个向量的 cosine similarity，作为 rerank 或调试用通用方法。 */
-  public cosineSimilarity(left: number[], right: number[]): number {
+  cosineSimilarity(left: number[], right: number[]): number {
     if (left.isEmpty || right.isEmpty || left.length !== right.length) return 0
 
     let dot = 0
@@ -142,7 +142,7 @@ class MemoryQuery {
   }
 
   /** 将最近记忆包装成搜索结果，用于空 query 或 recent 模式。 */
-  public buildRecentMemoryResult(memory: MemoryRecord, now: number = Date.now()): MemorySearchResult {
+  buildRecentMemoryResult(memory: MemoryRecord, now: number = Date.now()): MemorySearchResult {
     return {
       ...memory,
       score: this.calculateFreshnessScore(memory, now),

@@ -104,7 +104,7 @@ class CodingContextCoordinator {
     private readonly workspaceDomainService: CodingContextWorkspaceDomain,
   ) {}
 
-  public async collectSignals(messages: ModelMessage[]): Promise<CodingContextSignals | null> {
+  async collectSignals(messages: ModelMessage[]): Promise<CodingContextSignals | null> {
     const workspaceRoot = this.workspaceDomainService.getRootPath()
     const projectMemoryId = this.memoryHelper.getProjectMemoryId(workspaceRoot)
     const taskMemoryId = this.memoryHelper.getTaskMemoryId(messages, workspaceRoot)
@@ -182,7 +182,7 @@ class CodingContextCoordinator {
     }
   }
 
-  public async persistMemories({
+  async persistMemories({
     initialMessages,
     history,
     codingSession,
@@ -415,7 +415,7 @@ class CodingContextCoordinator {
     try {
       return await this.memoryDomainService.getMemory(id)
     } catch (error) {
-      this.log.debug('memory unavailable for coding context', {
+      this.log.debug('编码上下文记忆不可用', {
         id,
         error: AppError.getMessage(error),
       })

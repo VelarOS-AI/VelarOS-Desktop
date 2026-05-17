@@ -4,7 +4,7 @@ import type { ReactElement } from 'react'
 import { ActionCard } from '@velaros/ui-velar'
 
 import { type ContentBlock } from '@shared/types'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 export function WorkspaceAutoApprovalNoticeCard({
   block,

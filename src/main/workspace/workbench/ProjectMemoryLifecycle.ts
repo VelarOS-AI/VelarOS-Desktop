@@ -77,7 +77,7 @@ class ProjectMemoryLifecycle {
     private readonly configService: ConfigService
   ) {}
 
-  public scheduleProjectIndex(
+  scheduleProjectIndex(
     result: WorkbenchIndexProjectResult,
     options: ProjectMemoryIndexOptions = {}
   ): void {
@@ -115,7 +115,7 @@ class ProjectMemoryLifecycle {
       })
   }
 
-  public async getProjectAiIndexStatus(projectRoot: string): Promise<WorkbenchProjectAiIndexStatus> {
+  async getProjectAiIndexStatus(projectRoot: string): Promise<WorkbenchProjectAiIndexStatus> {
     const identity = await this.resolveProjectIdentity(projectRoot)
     const memoryId = this.memoryHelper.getProjectMemoryId(identity.workspaceRoot)
     const memory = await this.getMemoryByIdOrNull(memoryId)
@@ -432,7 +432,8 @@ class ProjectMemoryLifecycle {
       return typeof parsed === 'object' && parsed !== null
         ? parsed as Record<string, unknown>
         : null
-    } catch {
+    } catch (error) {
+      log.debug('解析项目 package.json 以建立记忆索引失败', { error })
       return null
     }
   }
@@ -586,7 +587,8 @@ class ProjectMemoryLifecycle {
   private async getMemoryByIdOrNull(id: string): Promise<MemoryRecord | null> {
     try {
       return await this.memoryDomainService.getMemory(id)
-    } catch {
+    } catch (error) {
+      log.debug('读取已有项目记忆失败', { id, error })
       return null
     }
   }

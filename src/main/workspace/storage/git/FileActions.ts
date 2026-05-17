@@ -24,7 +24,7 @@ class GitFileActions {
   ) {}
 
   /** 执行文件级 Git 操作。 */
-  public async performFileAction(
+  async performFileAction(
     path: string,
     action: WorkspaceGitFileAction
   ): Promise<WorkspaceGitFileActionResult> {

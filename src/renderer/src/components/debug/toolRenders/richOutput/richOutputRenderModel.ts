@@ -1,5 +1,5 @@
 import { normalizeInline } from '@utils/tool/toolCallSummary.utils'
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
 
 const log = Log.tag('rich-output-render-model')
 

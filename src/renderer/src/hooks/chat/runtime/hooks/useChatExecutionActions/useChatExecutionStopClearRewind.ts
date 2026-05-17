@@ -6,9 +6,12 @@ import {
   rollbackRemovedMessageFileChanges,
 } from '@hooks/chat/runtime/effects/chatExecutionRewindEffects'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
-import { readMessage } from '@/i18n/core/i18n.shared'
+import { readMessage } from '@/i18n'
 
-import { getActiveSession, rewindSessionBeforeMessage } from '../../../state/session/chatSessionState'
+import {
+  getActiveSession,
+  rewindSessionBeforeMessage,
+} from '../../../state/session/chatSessionState'
 
 interface UseChatExecutionStopClearRewindParams {
   locale: AppLocale
@@ -47,49 +50,47 @@ export function useChatExecutionStopClearRewind({
     resetActiveSession(true)
   })
 
-  const rewindToMessage = useMemoizedFn(
-    async (messageId: string): Promise<ChatMessage | null> => {
-      const currentSession = getActiveSession(stateRef.current)
-      const hasActiveRun =
-        streamingRef.current ||
-        currentSession.isStreaming ||
-        currentSession.runtime.status === 'running' ||
-        currentSession.runtime.status === 'awaiting-confirmation' ||
-        currentSession.runtime.status === 'awaiting-input'
+  const rewindToMessage = useMemoizedFn(async (messageId: string): Promise<ChatMessage | null> => {
+    const currentSession = getActiveSession(stateRef.current)
+    const hasActiveRun =
+      streamingRef.current ||
+      currentSession.isStreaming ||
+      currentSession.runtime.status === 'running' ||
+      currentSession.runtime.status === 'awaiting-confirmation' ||
+      currentSession.runtime.status === 'awaiting-input'
 
-      if (hasActiveRun) {
-        throw new AppError('VALIDATION', readMessage(locale, 'chat.rewindWhileActive'))
-      }
-
-      const checkpoint = rewindSessionBeforeMessage(currentSession, messageId)
-      if (!checkpoint) {
-        throw new AppError('NOT_FOUND', readMessage(locale, 'chat.rewindMessageNotFound'))
-      }
-      const rewoundMessage = checkpoint.removedMessages[0] ?? null
-
-      await rollbackRemovedMessageFileChanges(currentSession.id, checkpoint.removedMessages)
-      await deleteMemoriesAfterCheckpoint(currentSession.id, checkpoint.cutoffTimestamp)
-
-      pendingClientRequestRef.current = null
-      updateSession(currentSession.id, (session) => {
-        const nextCheckpoint = rewindSessionBeforeMessage(session, messageId)
-        return nextCheckpoint
-            ? {
-                ...nextCheckpoint.session,
-                contextView: null,
-                contextViewStore: {
-                  ...nextCheckpoint.session.contextViewStore,
-                  activeViewId: null,
-                  views: [],
-                },
-              }
-          : session
-      })
-      bumpConversationVersion()
-
-      return rewoundMessage
+    if (hasActiveRun) {
+      throw new AppError('VALIDATION', readMessage(locale, 'chat.rewindWhileActive'))
     }
-  )
+
+    const checkpoint = rewindSessionBeforeMessage(currentSession, messageId)
+    if (!checkpoint) {
+      throw new AppError('NOT_FOUND', readMessage(locale, 'chat.rewindMessageNotFound'))
+    }
+    const rewoundMessage = checkpoint.removedMessages[0] ?? null
+
+    await rollbackRemovedMessageFileChanges(currentSession.id, checkpoint.removedMessages)
+    await deleteMemoriesAfterCheckpoint(currentSession.id, checkpoint.cutoffTimestamp)
+
+    pendingClientRequestRef.current = null
+    updateSession(currentSession.id, (session) => {
+      const nextCheckpoint = rewindSessionBeforeMessage(session, messageId)
+      return nextCheckpoint
+        ? {
+            ...nextCheckpoint.session,
+            contextView: null,
+            contextViewStore: {
+              ...nextCheckpoint.session.contextViewStore,
+              activeViewId: null,
+              views: [],
+            },
+          }
+        : session
+    })
+    bumpConversationVersion()
+
+    return rewoundMessage
+  })
 
   return { stopStreaming, clearMessages, rewindToMessage }
 }

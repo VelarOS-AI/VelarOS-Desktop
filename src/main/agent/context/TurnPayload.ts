@@ -26,7 +26,7 @@ interface BuildTurnContextPayloadArgs {
 }
 
 class TurnPayload {
-  public build({
+  build({
     turn,
     roleResolution,
     roleRuntimeModel,

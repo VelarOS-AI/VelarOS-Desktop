@@ -3,6 +3,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { useUnmount } from 'ahooks'
+
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 export const DEFAULT_DISCLOSURE_PRESENCE_DURATION_MS = 220

@@ -28,7 +28,7 @@ import {
   Title,
 } from '@velaros/ui-foundation'
 
-import { useLatest } from '@hooks/generic'
+import { useLatest, useTimerScope } from '@hooks/generic'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
 import {
   type TopToolbarProps,
@@ -59,7 +59,7 @@ import type {
   WorkbenchEditorSurfaceBundle,
 } from '@/features/workbench/types/workbenchSurfaceBundles'
 import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -185,6 +185,7 @@ export function EditorPanel({
   const [activeFindIndex, setActiveFindIndex] = useState(0)
   const [hasActiveFindSelection, setHasActiveFindSelection] = useState(false)
   const [isGoToLineOpen, setIsGoToLineOpen] = useState(false)
+  const timers = useTimerScope('EditorPanel')
   const [goToLineInput, setGoToLineInput] = useState('')
   const [externalConflictDialogOpen, setExternalConflictDialogOpen] = useState(false)
   const [dismissedExternalConflictKey, setDismissedExternalConflictKey] = useState<string | null>(
@@ -292,7 +293,9 @@ export function EditorPanel({
 
     const target = goToLineTarget
     closeGoToLineBar()
-    window.requestAnimationFrame(() => editorRef.current?.moveToLine(target.line, target.column))
+    timers.nextFrame(() => editorRef.current?.moveToLine(target.line, target.column), {
+      label: 'workbench.editor.goToLine',
+    })
   }
 
   function openTabContextMenu(path: string, event: MouseEvent): void {
@@ -329,10 +332,13 @@ export function EditorPanel({
       return
     }
 
-    window.requestAnimationFrame(() => {
-      editorRef.current?.moveToLine(navigationRequest.line, navigationRequest.column)
-    })
-  }, [navigationRequest, selectedFile])
+    timers.nextFrame(
+      () => {
+        editorRef.current?.moveToLine(navigationRequest.line, navigationRequest.column)
+      },
+      { label: 'workbench.editor.navigationRequest' }
+    )
+  }, [navigationRequest, selectedFile, timers])
 
   useEffect(() => {
     if (

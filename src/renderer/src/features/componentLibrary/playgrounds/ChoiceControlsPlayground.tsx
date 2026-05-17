@@ -1,16 +1,9 @@
-import { type ReactElement,useState } from 'react'
+import { type ReactElement, useState } from 'react'
 
-import {
-  Checkbox,
-  Panel,
-  SegmentedControl,
-  Stack,
-  Switch,
-  Text,
-} from '@velaros/ui-foundation'
+import { Checkbox, Panel, SegmentedControl, Stack, Switch, Text } from '@velaros/ui-foundation'
 import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
 
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 const densityOptions = [
   { value: 'comfortable', label: 'comfortable' },

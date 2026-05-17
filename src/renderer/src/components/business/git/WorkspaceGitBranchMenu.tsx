@@ -6,12 +6,12 @@ import {
   MagnifyingGlassIcon,
   PlusIcon,
 } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 
 import { AnchoredPopover, Button, Input } from '@velaros/ui-foundation'
 
 import type { SystemWorkspaceGitSummary, WorkspaceGitBranch } from '@shared/types'
-import { StyleUtils } from '@utils/style/style.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/shell/TopBar.module.css'
 

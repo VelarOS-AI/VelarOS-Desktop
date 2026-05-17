@@ -11,7 +11,7 @@ import type { TeamPlanNodes } from './plan-node'
 class TeamPlanRepair {
   constructor(private readonly nodeFactory: TeamPlanNodes) {}
 
-  public buildRepairPatch(
+  buildRepairPatch(
     intent: IntentEnvelope,
     failedNode: PlanTaskNode,
     failedResult: StructuredTaskResult,

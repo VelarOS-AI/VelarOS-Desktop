@@ -11,7 +11,7 @@ import {
 } from '@velaros/ui-foundation'
 
 import type { MemoryDraft } from '@components/business/memory'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/settings/memory/MemorySettingsPanel.module.css'
 

@@ -54,7 +54,7 @@ class BrowserAutoSnapshotService {
   }
 
   /** 安排一次页面自动快照。 */
-  public schedule(sessionId: string, url: string): void {
+  schedule(sessionId: string, url: string): void {
     const nextGeneration = (this.generations.get(sessionId) ?? 0) + 1
     this.generations.set(sessionId, nextGeneration)
     this.clearTimer(sessionId)
@@ -68,7 +68,7 @@ class BrowserAutoSnapshotService {
   }
 
   /** 清理某个 session 的自动快照状态。 */
-  public clearSession(sessionId: string): void {
+  clearSession(sessionId: string): void {
     this.clearTimer(sessionId)
     this.generations.delete(sessionId)
   }
@@ -172,7 +172,7 @@ class BrowserAutoSnapshotService {
 
       return parsedUrl.toString()
     } catch (error) {
-      this.log.debug('failed to normalize browser snapshot URL; keeping raw value', {
+      this.log.debug('浏览器快照 URL 规范化失败，保留原始值', {
         url,
         error: AppError.from(error).message,
       })

@@ -1,6 +1,6 @@
 import { DefaultAgentSkillPriority } from '@shared/constants/skills'
 import type { AgentRoleId, AgentSkillConfig } from '@shared/types'
-import type { I18nContextValue } from '@/i18n/core/i18n.shared'
+import type { I18nContextValue } from '@/i18n'
 
 export function createSkillId(): string {
   return `global:${crypto.randomUUID?.() ?? Date.now().toString(36)}`

@@ -19,7 +19,7 @@ import {
   type MemoryRecordListView,
 } from '@hooks/settings/memory/memorySettingsViewModels'
 import type { UseMemorySettingsTableReturn } from '@hooks/settings/memory/useMemorySettingsTable'
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
 
 interface UseMemorySettingsRecordsPaneParams {
   memories: MemoryListItem[]
@@ -129,7 +129,7 @@ export function useMemorySettingsRecordsPane({
                     onCheckedChange: () => {
                       api.togglePageSelection()
                     },
-                  }),
+                  })
                 )
             : (api: DataTableSelectionHeaderApi) =>
                 createElement(MemoryTableSelectionHeader, {

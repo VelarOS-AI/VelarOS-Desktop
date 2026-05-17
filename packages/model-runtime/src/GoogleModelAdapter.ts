@@ -12,7 +12,7 @@ class GoogleModelAdapter extends ModelAdapter {
   }
 
   /** 创建 Google AI SDK LanguageModel 工厂。 */
-  public createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
+  createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
     const google = createGoogleGenerativeAI({
       apiKey: this.requireApiKey(config),
       baseURL: this.resolveBaseURL(config),

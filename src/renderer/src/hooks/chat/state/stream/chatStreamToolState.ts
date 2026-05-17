@@ -28,11 +28,11 @@ const LS_SUPPRESS_WORKSPACE_AUTO_APPROVAL_NOTICE =
 const log = Log.tag('chat-stream-tool-state')
 
 /**
- * 单会话内 evidence ledger 的保留上限。
+ * 单会话内证据账本的保留上限。
  *
- * 一次普通 chat turn 通常只产几条到十几条 evidence；保留 100 条意味着大约
- * 5~10 个 turn 的工具历史。再多就会让 IPC 流量（每次 compaction 都全量回传给
- * main）膨胀，也会让选证据时遍历变贵。
+ * 一次普通聊天轮次通常只产几条到十几条证据；保留 100 条意味着大约
+ * 5 到 10 个轮次的工具历史。再多就会让通信流量（每次压缩都全量回传给
+ * 主进程）膨胀，也会让选证据时遍历变贵。
  *
  * 超出上限时按 importance / lifecycle 优先保留：pinned > high > 其它；
  * 同档按写入顺序丢最老的。这避免了简单 FIFO 把"最关键的 read snapshot"提前

@@ -35,7 +35,7 @@ class KnowledgeMaintenance {
   ) {}
 
   /** 汇总 SQLite 文档统计、文件索引统计、向量库统计和当前索引 runtime。 */
-  public async getDiagnostics(): Promise<KnowledgeDiagnostics> {
+  async getDiagnostics(): Promise<KnowledgeDiagnostics> {
     const runtime = this.knowledgeMutationService.getCurrentIndexRuntime()
     const [baseDiagnostics, vectorStore] = await Promise.all([
       Promise.resolve(this.repository.getDiagnosticsBase(runtime.indexRuntimeKey)),
@@ -50,7 +50,7 @@ class KnowledgeMaintenance {
   }
 
   /** 启动时自动重建 pending/partial/failed 文档，不含 outdated（embedding 模型变更后需手动触发）。 */
-  public async runStartupMaintenance(): Promise<KnowledgeStartupMaintenanceResult> {
+  async runStartupMaintenance(): Promise<KnowledgeStartupMaintenanceResult> {
     const result = await this.reindexKnowledge({
       statuses: [
         MemoryIndexStatuses.PENDING,
@@ -68,7 +68,7 @@ class KnowledgeMaintenance {
   }
 
   /** 重建一批知识文档索引。 */
-  public async reindexKnowledge(options: KnowledgeReindexOptions = {}): Promise<KnowledgeReindexResult> {
+  async reindexKnowledge(options: KnowledgeReindexOptions = {}): Promise<KnowledgeReindexResult> {
     const requestedIds = options.ids ?? []
     const runtime = this.knowledgeMutationService.getCurrentIndexRuntime()
     // 默认把异常状态和 runtime 过期的文档都纳入候选。

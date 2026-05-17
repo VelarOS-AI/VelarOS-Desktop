@@ -27,7 +27,7 @@ class SourceSessionGuard {
   private readonly activeExecutions = new Map<string, ActiveSourceSessionExecution>()
 
   /** 开始新执行，并中断同 session 的旧执行。 */
-  public start(sourceSessionId: string, executionId: string): StartSourceSessionExecutionResult {
+  start(sourceSessionId: string, executionId: string): StartSourceSessionExecutionResult {
     const current = this.activeExecutions.get(sourceSessionId)
     const generation = (current?.generation ?? 0) + 1
 
@@ -49,7 +49,7 @@ class SourceSessionGuard {
   }
 
   /** 用户主动停止当前 session 的活跃执行。 */
-  public abort(sourceSessionId: string, reason = '用户停止了运行。'): string | null {
+  abort(sourceSessionId: string, reason = '用户停止了运行。'): string | null {
     const current = this.activeExecutions.get(sourceSessionId)
     if (!current) {
       return null
@@ -60,7 +60,7 @@ class SourceSessionGuard {
   }
 
   /** 执行结束时清理 active 状态；generation 不匹配说明已经被新执行取代。 */
-  public finish(sourceSessionId: string, generation: number): boolean {
+  finish(sourceSessionId: string, generation: number): boolean {
     const current = this.activeExecutions.get(sourceSessionId)
     if (!current || current.generation !== generation) {
       return false
@@ -71,7 +71,7 @@ class SourceSessionGuard {
   }
 
   /** 获取当前活跃 execution id。 */
-  public getActiveExecutionId(sourceSessionId: string): string | null {
+  getActiveExecutionId(sourceSessionId: string): string | null {
     return this.activeExecutions.get(sourceSessionId)?.executionId ?? null
   }
 }

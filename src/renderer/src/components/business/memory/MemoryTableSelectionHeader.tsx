@@ -12,7 +12,7 @@ import {
 } from '@velaros/ui-foundation'
 
 import type { MemoryArchiveVisibilityFilter, MemoryFilterKind } from '@components/business/memory'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import filterStyles from '@/styles/components/business/memory/MemoryTableKindFilter.module.css'
 import styles from '@/styles/components/business/memory/MemoryTableSelectionHeader.module.css'

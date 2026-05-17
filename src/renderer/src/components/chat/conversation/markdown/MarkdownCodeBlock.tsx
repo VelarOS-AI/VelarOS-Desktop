@@ -10,7 +10,7 @@ import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import { CopyButton } from '@velaros/ui-velar'
 
 import { getMarkdownBlockPresentation } from '@utils/markdown/markdownBlockPresentation.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/markdown/MarkdownCodeBlock.module.css'
 

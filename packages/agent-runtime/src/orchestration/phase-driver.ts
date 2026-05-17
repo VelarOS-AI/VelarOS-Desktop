@@ -20,7 +20,7 @@ export interface OrchestratorPhaseTransition {
 export class OrchestratorPhaseDriver {
   constructor(private readonly runtime: OrchestratorRuntimeState) {}
 
-  public advance(to: OrchestratorPhase, phaseRunId: string, reason?: string): OrchestratorPhaseTransition {
+  advance(to: OrchestratorPhase, phaseRunId: string, reason?: string): OrchestratorPhaseTransition {
     const snapshot = this.runtime.getSnapshot()
     const allowed = LEGAL_FORWARD_TRANSITIONS[snapshot.phase]?.includes(to) ?? false
     if (!allowed) {
@@ -40,7 +40,7 @@ export class OrchestratorPhaseDriver {
     }
   }
 
-  public resetToDiscovery(phaseRunId: string, reason?: string): OrchestratorPhaseTransition {
+  resetToDiscovery(phaseRunId: string, reason?: string): OrchestratorPhaseTransition {
     const snapshot = this.runtime.getSnapshot()
     this.runtime.setPhase('Discovery', phaseRunId, snapshot.workUnitId)
     return {
@@ -50,15 +50,15 @@ export class OrchestratorPhaseDriver {
     }
   }
 
-  public pause(pendingUserAction?: string): void {
+  pause(pendingUserAction?: string): void {
     this.runtime.pause(pendingUserAction)
   }
 
-  public fail(error: string): void {
+  fail(error: string): void {
     this.runtime.fail(error)
   }
 
-  public complete(): void {
+  complete(): void {
     this.runtime.complete()
   }
 }

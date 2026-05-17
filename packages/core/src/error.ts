@@ -32,7 +32,7 @@ export class AppError extends Error {
   readonly cause?: unknown
   readonly context: ErrorContext
 
-  public static [Symbol.hasInstance](value: unknown): boolean {
+  static [Symbol.hasInstance](value: unknown): boolean {
     if (this !== AppError) {
       return Function.prototype[Symbol.hasInstance].call(this, value)
     }
@@ -54,7 +54,7 @@ export class AppError extends Error {
   }
 
   /** 从未知 catch 值构造 AppError */
-  public static from(err: unknown, code: ErrorCode = 'UNKNOWN'): AppError {
+  static from(err: unknown, code: ErrorCode = 'UNKNOWN'): AppError {
     if (err instanceof AppError) return err
     if (this.isSerializedError(err)) {
       return new AppError(err.code, err.message, undefined, err.context ?? {})
@@ -64,7 +64,7 @@ export class AppError extends Error {
     return new AppError(resolvedCode, message, err)
   }
 
-  public static getMessage(err: unknown): string {
+  static getMessage(err: unknown): string {
     if (this.isSerializedError(err)) {
       return err.message
     }
@@ -73,7 +73,7 @@ export class AppError extends Error {
   }
 
   /** 序列化为可跨 IPC 传输的纯对象 */
-  public toJSON(): SerializedError {
+  toJSON(): SerializedError {
     return {
       code: this.code,
       message: this.message,
@@ -81,7 +81,7 @@ export class AppError extends Error {
     }
   }
 
-  public static fromJSON(obj: SerializedError): AppError {
+  static fromJSON(obj: SerializedError): AppError {
     return new AppError(obj.code, obj.message, undefined, obj.context ?? {})
   }
 
@@ -231,7 +231,7 @@ export class AppError extends Error {
 
       return json ? this.truncate(json, 1_000) : Object.prototype.toString.call(value)
     } catch {
-      // arch-guard:silent-catch-ok Error stringification must not depend on the logger or throw recursively.
+      // arch-guard:silent-catch-ok 错误字符串化不能依赖日志器，也不能递归抛错。
       return Object.prototype.toString.call(value)
     }
   }

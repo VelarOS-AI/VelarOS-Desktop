@@ -1,5 +1,6 @@
-import { defineCheck } from '@velaros/arch-guard'
 import ts from 'typescript'
+
+import { defineCheck } from '@velaros/arch-guard'
 
 import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from './_shared'
 
@@ -24,7 +25,8 @@ const TimerScopeImpl = 'packages/core/src/utils/TimerScope.ts'
 const forbidRawTimers = defineCheck({
   id: 'velaros/code-style/forbid-raw-timers',
   title: 'Forbid raw timer APIs',
-  description: '运行时禁止直调 setTimeout/clearTimeout/setInterval/requestAnimationFrame 等原生计时 API。',
+  description:
+    '运行时禁止直调 setTimeout/clearTimeout/setInterval/requestAnimationFrame 等原生计时 API。',
   verifies: [
     '识别裸调 setTimeout(...) 或 window.setTimeout(...) 等并报告。',
     'TimerScope 实现自身（packages/core/src/utils/TimerScope.ts）豁免。',
@@ -47,14 +49,18 @@ const forbidRawTimers = defineCheck({
           line,
           message: `${info.relativePath}:${line}: "${snippetOf(sourceFile, node)}" calls native ${timerName}. Use TimerScope / useTimerScope so timers are tracked by lifecycle scope.`,
           fingerprintInput: `${info.relativePath}::${line}::${timerName}`,
-          suggestion: 'Replace with TimerScope.after/every/nextFrame/sleep/withTimeout, or useTimerScope in React.',
+          suggestion:
+            'Replace with TimerScope.after/every/nextFrame/sleep/withTimeout, or useTimerScope in React.',
         })
       })
     }
   },
 })
 
-function readTimerCallName(sourceFile: ts.SourceFile, expression: ts.Expression): string | undefined {
+function readTimerCallName(
+  sourceFile: ts.SourceFile,
+  expression: ts.Expression
+): string | undefined {
   if (ts.isIdentifier(expression)) {
     return TimerNames.has(expression.text) ? expression.text : undefined
   }

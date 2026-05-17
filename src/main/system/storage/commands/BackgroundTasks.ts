@@ -58,7 +58,7 @@ class BackgroundTasks extends Singleton {
   }
 
   /** 记录一次成功启动的后台命令。 */
-  public recordBackgroundTask(input: {
+  recordBackgroundTask(input: {
     runId: string
     scope: SystemCommandScope
     startedAt: number
@@ -127,7 +127,7 @@ class BackgroundTasks extends Singleton {
    *
    * 先多取一些候选，再根据 onlyRunning 做运行态过滤，避免数据库里无法直接判断进程是否还活着。
    */
-  public async listBackgroundTasks(
+  async listBackgroundTasks(
     options: SystemBackgroundTaskQueryOptions = {}
   ): Promise<SystemBackgroundTaskRecord[]> {
     const limit = this.normalizeLimit(options.limit)
@@ -188,7 +188,7 @@ class BackgroundTasks extends Singleton {
       process.kill(pid, 0)
       return 'running'
     } catch (error) {
-      log.debug('failed to probe background task process status', { pid, error })
+      log.debug('探测后台任务进程状态失败', { pid, error })
       if (typeof error === 'object' && error && 'code' in error) {
         const code = String(error.code)
         if (code === 'ESRCH') {
@@ -255,7 +255,7 @@ class BackgroundTasks extends Singleton {
         ? parsed.filter((item): item is number => Number.isInteger(item) && item > 0)
         : []
     } catch (error) {
-      log.debug('failed to parse background task ports', { error })
+      log.debug('解析后台任务端口失败', { error })
       return []
     }
   }

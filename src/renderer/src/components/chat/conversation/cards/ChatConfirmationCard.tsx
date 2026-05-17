@@ -1,11 +1,11 @@
-import { type ReactElement,useMemo, useState } from 'react'
+import { type ReactElement, useMemo, useState } from 'react'
 import { WrenchIcon } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 
 import { Button, Inline, Label, Paragraph, Text, Textarea } from '@velaros/ui-foundation'
 
-import { StyleUtils } from '@utils/style/style.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/cards/ChatConfirmationCard.module.css'
 

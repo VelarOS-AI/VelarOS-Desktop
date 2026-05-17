@@ -42,7 +42,7 @@ class GitBranchService {
    * 如果当前分支不干净，会先自动提交当前改动，保存 commitSha；
    * 切换完成后再检查目标分支是否存在之前的自动保存快照，满足条件时还原。
    */
-  public async switchWorkspaceGitBranch(
+  async switchWorkspaceGitBranch(
     activeRoot: WorkspaceRootEntry,
     sessionId: string,
     branch: string,
@@ -118,7 +118,7 @@ class GitBranchService {
   }
 
   /** 创建本地分支，但保持当前分支不变。 */
-  public async createWorkspaceGitBranch(
+  async createWorkspaceGitBranch(
     activeRoot: WorkspaceRootEntry,
     sessionId: string,
     branch: string

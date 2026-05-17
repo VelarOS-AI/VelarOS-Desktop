@@ -161,12 +161,12 @@ class ToolEnvironment extends Singleton {
   }
 
   /** 返回内置工具定义副本。 */
-  public getDefinitions(): SystemToolDefinition[] {
+  getDefinitions(): SystemToolDefinition[] {
     return [...SystemToolDefinitions]
   }
 
   /** 返回所有已知命令名，用于环境探测。 */
-  public getKnownCommands(): string[] {
+  getKnownCommands(): string[] {
     return [...new Set(SystemToolDefinitions.flatMap((definition) => definition.commands))]
   }
 
@@ -175,7 +175,7 @@ class ToolEnvironment extends Singleton {
    *
    * 可用工具会记录为 available；缺失工具会记录 missing，便于之后生成安装建议。
    */
-  public getPromptHints(availability: SystemEnvironmentCommandAvailability[]): SystemToolPromptHint[] {
+  getPromptHints(availability: SystemEnvironmentCommandAvailability[]): SystemToolPromptHint[] {
     const byName = new Map(availability.map((entry) => [entry.name, entry]))
     const hints: SystemToolPromptHint[] = []
 
@@ -217,7 +217,7 @@ class ToolEnvironment extends Singleton {
    *
    * 只在 exitCode=127 或 stderr 像“command not found”时触发，避免误判普通业务错误。
    */
-  public createSuggestionFromCommandResult(
+  createSuggestionFromCommandResult(
     input: MissingToolDetectionInput
   ): SystemToolInstallSuggestion | null {
     const commandName = this.detectMissingCommand(input)
@@ -235,7 +235,7 @@ class ToolEnvironment extends Singleton {
   }
 
   /** 主动为某个命令创建安装建议，例如用户点击安装某工具。 */
-  public createSuggestionForCommand(input: {
+  createSuggestionForCommand(input: {
     command: string
     reason: string
     scope: 'workspace' | 'system'
@@ -255,7 +255,7 @@ class ToolEnvironment extends Singleton {
   }
 
   /** 根据 suggestion id 还原安装建议。 */
-  public getSuggestionById(suggestionId: string): SystemToolInstallSuggestion | null {
+  getSuggestionById(suggestionId: string): SystemToolInstallSuggestion | null {
     const definition = SystemToolDefinitions.find(
       (candidate) => this.getSuggestionId(candidate.id) === suggestionId
     )
@@ -267,7 +267,7 @@ class ToolEnvironment extends Singleton {
   }
 
   /** 记录工具命令当前是否可用。 */
-  public recordAvailability(
+  recordAvailability(
     toolId: string,
     command: string,
     available: boolean,
@@ -288,7 +288,7 @@ class ToolEnvironment extends Singleton {
   }
 
   /** 记录工具刚刚完成安装。 */
-  public recordInstalled(toolId: string, command: string, path: string | null): void {
+  recordInstalled(toolId: string, command: string, path: string | null): void {
     const now = Date.now()
     const existing = this.readRecords()[toolId]
     this.writeRecord(toolId, {
@@ -304,7 +304,7 @@ class ToolEnvironment extends Singleton {
   }
 
   /** 根据命令名查找工具定义。 */
-  public findDefinitionByCommand(commandName: string): SystemToolDefinition | null {
+  findDefinitionByCommand(commandName: string): SystemToolDefinition | null {
     const normalized = commandName.trim()
     if (!normalized) {
       return null
@@ -316,7 +316,7 @@ class ToolEnvironment extends Singleton {
   }
 
   /** 获取当前平台的安装命令。 */
-  public getInstallCommand(definition: SystemToolDefinition): string | null {
+  getInstallCommand(definition: SystemToolDefinition): string | null {
     return definition.installCommands[platformCompatibility.getPlatform()] ?? null
   }
 

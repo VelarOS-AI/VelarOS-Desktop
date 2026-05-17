@@ -1,10 +1,25 @@
-import { type Dispatch, type MutableRefObject, type RefObject, type SetStateAction,useCallback, useRef } from 'react'
-import { rendererIpc } from '@/ipc'
+import {
+  type Dispatch,
+  type MutableRefObject,
+  type RefObject,
+  type SetStateAction,
+  useCallback,
+  useRef,
+} from 'react'
+
+import type { TimerLease } from '@velaros/core/utils/TimerScope'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { BrowserNavigationHistoryRestore } from '@shared/types'
-import type { BrowserPageDisplayState, BrowserWebviewElement } from '@hooks/chat/browser/useBrowserPageStage/types'
+import type {
+  BrowserPageDisplayState,
+  BrowserWebviewElement,
+} from '@hooks/chat/browser/useBrowserPageStage/types'
+import { useTimerScope } from '@hooks/generic'
+import { rendererIpc } from '@/ipc'
+
+const log = Log.tag('browser-page-stage-attach-flow')
 
 export interface UseBrowserPageStageAttachFlowParams {
   sessionId: string
@@ -39,7 +54,8 @@ export function useBrowserPageStageAttachFlow({
   setPageState,
   setPresentationError,
 }: UseBrowserPageStageAttachFlowParams): UseBrowserPageStageAttachFlowReturn {
-  const attachRetryTimerRef = useRef<number | null>(null)
+  const timers = useTimerScope('useBrowserPageStageAttachFlow')
+  const attachRetryTimerRef = useRef<TimerLease | null>(null)
   const attachRetryAttemptsRef = useRef(0)
   const pendingAttachKeyRef = useRef<string | null>(null)
   const lastAttachKeyRef = useRef<string | null>(null)
@@ -49,11 +65,11 @@ export function useBrowserPageStageAttachFlow({
       return
     }
 
-    window.clearTimeout(attachRetryTimerRef.current)
+    attachRetryTimerRef.current.cancel()
     attachRetryTimerRef.current = null
   }, [])
 
-  // Ref-backed reads (`webviewRef`, `browserUrlRef`, `navigationHistoryLatest`, `sessionIdRef`) stay current without listing refs in deps.
+  // 通过 ref 读取的值会保持最新，无需把这些引用逐个列进依赖项。
   const attachBrowserPage = useCallback(async (): Promise<boolean> => {
     const targetSessionId = sessionId
 
@@ -68,7 +84,11 @@ export function useBrowserPageStageAttachFlow({
         typeof candidateWebContentsId === 'number' && candidateWebContentsId > 0
           ? candidateWebContentsId
           : undefined
-    } catch {
+    } catch (error) {
+      log.debug('读取浏览器 webContents 标识以附加流程失败', {
+        sessionId: targetSessionId,
+        error,
+      })
       webContentsId = undefined
     }
     if (!webContentsId) {
@@ -147,16 +167,24 @@ export function useBrowserPageStageAttachFlow({
         }
 
         attachRetryAttemptsRef.current += 1
-        attachRetryTimerRef.current = window.setTimeout(() => {
-          void runAttach()
-        }, 80)
+        attachRetryTimerRef.current = timers.after(
+          80,
+          () => {
+            void runAttach()
+          },
+          { label: 'browser.attach.retry' }
+        )
       }
 
-      attachRetryTimerRef.current = window.setTimeout(() => {
-        void runAttach()
-      }, 0)
+      attachRetryTimerRef.current = timers.after(
+        0,
+        () => {
+          void runAttach()
+        },
+        { label: 'browser.attach.initial' }
+      )
     },
-    [attachBrowserPage, beginPagePresenting, endPagePresenting, hasBrowserContext]
+    [attachBrowserPage, beginPagePresenting, endPagePresenting, hasBrowserContext, timers]
   )
 
   return {

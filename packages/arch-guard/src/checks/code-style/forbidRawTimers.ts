@@ -16,7 +16,8 @@ const RawTimerCallPattern =
 const forbidRawTimers = defineCheck({
   id: 'code-style/forbid-raw-timers',
   title: 'Forbid raw timer APIs',
-  description: '业务源码禁止直接调用 setTimeout/setInterval/RAF 等原生 timer，统一通过 TimerScope。',
+  description:
+    '业务源码禁止直接调用 setTimeout/setInterval/RAF 等原生 timer，统一通过 TimerScope。',
   verifies: [
     '扫描受覆盖文件中是否存在 setTimeout/setInterval/clearTimeout/clearInterval/requestAnimationFrame/cancelAnimationFrame 调用。',
     'allowedFiles 中的相对路径例外。',
@@ -29,7 +30,7 @@ const forbidRawTimers = defineCheck({
     )
     const replacement =
       typeof context.options.replacement === 'string'
-        ? (context.options.replacement)
+        ? context.options.replacement
         : 'Use the project-wide TimerScope instead.'
     const section = report.section('Direct timer API usage')
 

@@ -34,7 +34,7 @@ export class MigrationManager {
   ) {}
 
   /** 确保迁移元数据表存在。 */
-  public ensureMigrationsTable(): void {
+  ensureMigrationsTable(): void {
     this.database.exec(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         version INTEGER PRIMARY KEY,
@@ -45,7 +45,7 @@ export class MigrationManager {
   }
 
   /** 读取当前已应用版本和待执行版本。 */
-  public getStatus(): MigrationStatus {
+  getStatus(): MigrationStatus {
     this.ensureMigrationsTable()
     const rows = this.database
       .prepare('SELECT version, name, applied_at FROM schema_migrations ORDER BY version ASC')
@@ -71,7 +71,7 @@ export class MigrationManager {
    * 调用方（StorageMigrations）必须保证数组本身已按 version 升序排列；否则可能出现
    * v2 在 v1 之前应用而导致 schema 不一致。新增迁移时务必追加到数组末尾。
    */
-  public migrate(): void {
+  migrate(): void {
     this.ensureMigrationsTable()
     const status = this.getStatus()
 

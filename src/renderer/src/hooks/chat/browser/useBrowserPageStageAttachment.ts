@@ -1,12 +1,14 @@
-import { type MutableRefObject, type RefObject,useCallback, useRef } from 'react'
-import { rendererIpc } from '@/ipc'
+import { type MutableRefObject, type RefObject, useCallback, useRef } from 'react'
+
+import type { TimerLease } from '@velaros/core/utils/TimerScope'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { BrowserNavigationHistoryRestore } from '@shared/types'
 import type { BrowserWebviewElement } from '@hooks/chat/browser/browserPageStage.shared'
 import type { BrowserPageDisplayState } from '@hooks/chat/browser/useBrowserPageStageLoadingDelays'
-import { useLatest } from '@hooks/generic'
+import { useLatest, useTimerScope } from '@hooks/generic'
+import { rendererIpc } from '@/ipc'
 
 const log = Log.tag('browser-page-stage-attachment')
 
@@ -43,7 +45,8 @@ export function useBrowserPageStageAttachment({
   const sessionIdRef = useLatest(sessionId)
   const navigationHistoryLatest = useLatest(navigationHistory)
 
-  const attachRetryTimerRef = useRef<number | null>(null)
+  const timers = useTimerScope('useBrowserPageStageAttachment')
+  const attachRetryTimerRef = useRef<TimerLease | null>(null)
   const attachRetryAttemptsRef = useRef(0)
   const pendingAttachKeyRef = useRef<string | null>(null)
   const lastAttachKeyRef = useRef<string | null>(null)
@@ -54,7 +57,7 @@ export function useBrowserPageStageAttachment({
       return
     }
 
-    window.clearTimeout(attachRetryTimerRef.current)
+    attachRetryTimerRef.current.cancel()
     attachRetryTimerRef.current = null
   }, [])
 
@@ -95,7 +98,7 @@ export function useBrowserPageStageAttachment({
         await rendererIpc.attachBrowserPage(
           targetSessionId,
           webContentsId,
-          navigationHistoryLatest.current,
+          navigationHistoryLatest.current
         )
       )
 
@@ -163,16 +166,24 @@ export function useBrowserPageStageAttachment({
         }
 
         attachRetryAttemptsRef.current += 1
-        attachRetryTimerRef.current = window.setTimeout(() => {
-          void runAttach()
-        }, 80)
+        attachRetryTimerRef.current = timers.after(
+          80,
+          () => {
+            void runAttach()
+          },
+          { label: 'browser.attach.retry' }
+        )
       }
 
-      attachRetryTimerRef.current = window.setTimeout(() => {
-        void runAttach()
-      }, 0)
+      attachRetryTimerRef.current = timers.after(
+        0,
+        () => {
+          void runAttach()
+        },
+        { label: 'browser.attach.initial' }
+      )
     },
-    [attachBrowserPage, beginPagePresenting, endPagePresenting, hasBrowserContext]
+    [attachBrowserPage, beginPagePresenting, endPagePresenting, hasBrowserContext, timers]
   )
 
   return {

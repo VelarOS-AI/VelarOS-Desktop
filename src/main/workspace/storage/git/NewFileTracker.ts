@@ -75,7 +75,7 @@ class GitNewFileTracker {
       const message = this.getErrorMessage(error)
       result.error = message
       result.skippedPaths = requestedPaths
-      this.log.warn('Failed to auto-track new git files', {
+      this.log.warn('自动追踪 Git 新文件失败', {
         rootPath: normalizedRoot,
         paths: requestedPaths,
         error: message,
@@ -107,7 +107,8 @@ class GitNewFileTracker {
     try {
       const output = await this.runGit(rootPath, ['rev-parse', '--show-toplevel'])
       return output.trim() ? resolve(output.trim()) : null
-    } catch {
+    } catch (error) {
+      this.log.debug('解析新文件追踪的 Git 根目录失败', { rootPath, error })
       return null
     }
   }

@@ -1,13 +1,12 @@
+import { StyleUtils } from '@utils'
 import type { ReactElement } from 'react'
-
-import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/components/brand/VelarSailMark.module.css'
 
 type VelarSailMarkSize = 'tiny' | 'small' | 'large'
 type VelarSailMarkMotion = 'intro' | 'steady' | 'still'
 
-export type { VelarSailMarkMotion,VelarSailMarkSize }
+export type { VelarSailMarkMotion, VelarSailMarkSize }
 
 interface VelarSailMarkProps {
   animated?: boolean

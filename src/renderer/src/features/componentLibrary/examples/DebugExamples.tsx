@@ -8,7 +8,7 @@ import { type ToolCallBlock as ToolCallBlockType } from '@shared/types'
 import { ToolCallBlock } from '@components/debug'
 import type { DisclosureItem } from '@components/debug/panel/ChatDebug.shared'
 import { ChatDebugTimeline } from '@components/debug/panel/ChatDebugTimeline'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 const DebugTimestamp = new Date('2026-05-08T19:20:00+08:00').getTime()
 

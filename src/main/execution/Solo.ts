@@ -27,7 +27,7 @@ class SoloExecutionService {
     private readonly agentRunner: AgentRunner
   ) {}
 
-  public async run(params: RunSoloExecutionParams): Promise<ExecutionRecord> {
+  async run(params: RunSoloExecutionParams): Promise<ExecutionRecord> {
     // TODO[主链路-18]: solo 执行先进入 ExecutionService 的托管模板，确保每次模型执行都有记录、互斥、abortController 和工具执行 API。
     return this.executionService.runManagedExecution({
       sourceSessionId: params.sourceSessionId,

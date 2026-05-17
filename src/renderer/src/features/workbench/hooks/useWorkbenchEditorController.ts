@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { WorkbenchReadFileResult } from '@shared/types'
-import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+import { useLatest, useMemoizedFn, useMonotonicAsyncRequest, useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkbenchEditorAutosave } from '@/features/workbench/hooks/useWorkbenchEditorAutosave'
 import type { WorkbenchOpenFileSnapshot } from '@/features/workbench/models/project/workbenchProjectContextIndex'
@@ -14,6 +13,7 @@ import type {
   WorkbenchOpenEditorExternalChange,
   WorkbenchOpenEditorTab,
 } from '@/features/workbench/types/workbenchTypes'
+import { rendererIpc } from '@/ipc'
 
 const EXTERNAL_FILE_REFRESH_INTERVAL_MS = 2200
 const EXTERNAL_FILE_READ_MAX_CHARS = 300_000
@@ -53,6 +53,7 @@ export function useWorkbenchEditorController({
   const onFileMetadataSavedLatest = useLatest(onFileMetadataSaved)
   const onFileSavedLatest = useLatest(onFileSaved)
   const onExternalFilesChangedLatest = useLatest(onExternalFilesChanged)
+  const timers = useTimerScope('useWorkbenchEditorController')
 
   const hasUnsavedChanges = !!selectedFile && editorContent !== selectedFile.content
   const hasUnsavedOpenTabs = useMemo(
@@ -753,16 +754,18 @@ export function useWorkbenchEditorController({
       }
     }
 
-    const intervalId = window.setInterval(refreshIfVisible, EXTERNAL_FILE_REFRESH_INTERVAL_MS)
+    const interval = timers.every(EXTERNAL_FILE_REFRESH_INTERVAL_MS, refreshIfVisible, {
+      label: 'workbench.externalFileRefresh',
+    })
     window.addEventListener('focus', refreshIfVisible)
     document.addEventListener('visibilitychange', handleVisibilityChange)
 
     return (): void => {
-      window.clearInterval(intervalId)
+      interval.cancel()
       window.removeEventListener('focus', refreshIfVisible)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
-  }, [activeProject, refreshOpenFilesFromDisk])
+  }, [activeProject, refreshOpenFilesFromDisk, timers])
 
   const saveEditorTab = useMemoizedFn(
     async (tab: WorkbenchOpenEditorTab, options: { notify?: boolean } = {}): Promise<void> => {

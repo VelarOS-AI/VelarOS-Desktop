@@ -59,7 +59,7 @@ class CommandJournal extends Singleton {
   }
 
   /** 命令启动时插入一条 running 记录。 */
-  public recordCommandStart(input: {
+  recordCommandStart(input: {
     id: string
     scope: SystemCommandScope
     command: string
@@ -94,7 +94,7 @@ class CommandJournal extends Singleton {
   }
 
   /** 命令结束后更新 exitCode、耗时、输出预览和验证摘要。 */
-  public completeCommandRun(runId: string, result: SystemCommandResult): void {
+  completeCommandRun(runId: string, result: SystemCommandResult): void {
     this.db
       .prepare(
         `
@@ -141,7 +141,7 @@ class CommandJournal extends Singleton {
    *
    * 支持按 scope、失败状态、是否后台过滤，默认按开始时间倒序返回。
    */
-  public listCommandRuns(options: SystemCommandRunQueryOptions = {}): SystemCommandRunRecord[] {
+  listCommandRuns(options: SystemCommandRunQueryOptions = {}): SystemCommandRunRecord[] {
     const whereParts: string[] = []
     const params: Array<number | string> = []
 

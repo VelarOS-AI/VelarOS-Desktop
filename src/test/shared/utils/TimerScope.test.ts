@@ -180,9 +180,6 @@ test('TimerScope requires native animation frame support', () => {
     },
   })
 
-  assert.throws(
-    () => scope.nextFrame(() => {}),
-    /原生 requestAnimationFrame/
-  )
+  assert.throws(() => scope.nextFrame(() => {}), /原生 requestAnimationFrame/)
   assert.equal(host.timeouts.size, 0)
 })

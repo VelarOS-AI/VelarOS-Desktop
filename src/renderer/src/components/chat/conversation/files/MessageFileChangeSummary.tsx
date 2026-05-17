@@ -11,7 +11,7 @@ import type { ChatMessage } from '@shared/types'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { FileChangeSummaryList } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { useMessageFileChangeSummaryViewModel } from '@hooks/chat/messages/useMessageFileChangeSummaryViewModel'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/files/MessageFileChangeSummary.module.css'
 

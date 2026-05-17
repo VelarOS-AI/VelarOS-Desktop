@@ -7,6 +7,7 @@ import {
   GitCommitIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 
 import { AnchoredPopover, Button, IconButton } from '@velaros/ui-foundation'
 
@@ -16,8 +17,7 @@ import type {
   WorkspaceGitBranch,
 } from '@shared/types'
 import { useWorkspaceGitSummaries } from '@hooks/workspace/useWorkspaceGitSummaries'
-import { StyleUtils } from '@utils/style/style.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import { useGitCommitPanel } from './useGitCommitPanel'
 import { WorkspaceGitBranchMenu } from './WorkspaceGitBranchMenu'

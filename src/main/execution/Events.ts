@@ -50,12 +50,12 @@ class ExecutionEventBus {
   constructor(private readonly handlers: ExecutionEventBusHandlers = {}) {}
 
   /** 测试或后台执行不需要事件输出时使用的空总线。 */
-  public static noop(): ExecutionEventBus {
+  static noop(): ExecutionEventBus {
     return new ExecutionEventBus()
   }
 
   /** 在 agent 事件转发前插入旁路监听，ExecutionService 用它写入事件账本。 */
-  public withAgentTap(tap: (event: AgentEvent) => void): ExecutionEventBus {
+  withAgentTap(tap: (event: AgentEvent) => void): ExecutionEventBus {
     return new ExecutionEventBus({
       agent: (event) => {
         tap(event)
@@ -73,7 +73,7 @@ class ExecutionEventBus {
    * 主聊天只看协调者/汇总者的声音。这里仅透出工作区刷新副作用，
    * 让文件树、git 摘要等外层 UI 仍能知道子线程改过文件。
    */
-  public forWorkerExecution(options?: WorkerExecutionStreamOptions): ExecutionEventBus {
+  forWorkerExecution(options?: WorkerExecutionStreamOptions): ExecutionEventBus {
     return new ExecutionEventBus({
       agent: (event) => {
         if (event.type === 'text-delta' && options) {
@@ -129,12 +129,12 @@ class ExecutionEventBus {
   }
 
   /** 发送原始 agent 事件。 */
-  public emitAgent(event: AgentEvent): void {
+  emitAgent(event: AgentEvent): void {
     this.handlers.agent?.(event)
   }
 
   /** 发送 runtime 级事件，如 done/error/aborted。 */
-  public emitRuntime(payload: ChatRuntimeEvent): void {
+  emitRuntime(payload: ChatRuntimeEvent): void {
     this.emitAgent({
       type: 'runtime',
       payload,
@@ -142,7 +142,7 @@ class ExecutionEventBus {
   }
 
   /** 发送助手文本增量。 */
-  public emitTextDelta(text: string): void {
+  emitTextDelta(text: string): void {
     // TODO[主链路-51]: 模型文本增量从 turn helper 进入事件总线，再由 ChatExecutionCoordinator 的 streamHelper 发送到 renderer。
     this.emitAgent({
       type: 'text-delta',
@@ -151,7 +151,7 @@ class ExecutionEventBus {
   }
 
   /** 发送 reasoning 增量，供支持的 UI 展示思考流。 */
-  public emitReasoningDelta(payload: StreamReasoningPayload): void {
+  emitReasoningDelta(payload: StreamReasoningPayload): void {
     this.emitAgent({
       type: 'reasoning-delta',
       id: payload.id,
@@ -160,7 +160,7 @@ class ExecutionEventBus {
   }
 
   /** 发送当前轮角色/上下文信息，ExecutionService 会据此更新任务角色。 */
-  public emitTurnContext(payload: StreamTurnContextPayload): void {
+  emitTurnContext(payload: StreamTurnContextPayload): void {
     this.emitAgent({
       type: 'turn-context',
       payload,
@@ -168,7 +168,7 @@ class ExecutionEventBus {
   }
 
   /** 发送模型原始片段，主要用于调试和回放。 */
-  public emitAssistantRaw(payload: StreamAssistantRawPayload): void {
+  emitAssistantRaw(payload: StreamAssistantRawPayload): void {
     this.emitAgent({
       type: 'assistant-raw',
       payload,
@@ -176,7 +176,7 @@ class ExecutionEventBus {
   }
 
   /** 发送团队 worker 线程生命周期事件，供主聊天页显示并行执行过程。 */
-  public emitWorkerThread(payload: StreamWorkerThreadPayload): void {
+  emitWorkerThread(payload: StreamWorkerThreadPayload): void {
     this.emitAgent({
       type: 'worker-thread',
       payload,
@@ -184,7 +184,7 @@ class ExecutionEventBus {
   }
 
   /** 工具开始执行时发给 UI，展示 tool call block。 */
-  public emitToolStart(payload: StreamToolCallPayload): void {
+  emitToolStart(payload: StreamToolCallPayload): void {
     // TODO[主链路-52]: tool-call 开始事件也走同一条 agent event 通道，UI 用它渲染工具卡片。
     this.emitAgent({
       type: 'tool-start',
@@ -196,7 +196,7 @@ class ExecutionEventBus {
   }
 
   /** 工具执行完成或失败时发给 UI。 */
-  public emitToolDone(payload: StreamToolResultPayload): void {
+  emitToolDone(payload: StreamToolResultPayload): void {
     // TODO[主链路-53]: 工具结果先发给 UI，再由 AgentTurnHistoryHelper 写入 history 供下一轮模型读取。
     this.emitAgent({
       type: 'tool-done',
@@ -212,17 +212,17 @@ class ExecutionEventBus {
    * 向 UI 推送独立 notice 事件（capability-auto-approval / workspace-auto-approval /
    * workspace-switch / system-tool-install），不再嵌入工具结果。
    */
-  public emitNotice(event: Extract<AgentEvent, { type: 'notice' }>): void {
+  emitNotice(event: Extract<AgentEvent, { type: 'notice' }>): void {
     this.emitAgent(event)
   }
 
   /** 发送执行阶段/等待输入等状态。 */
-  public emitState(payload: StreamStatePayload): void {
+  emitState(payload: StreamStatePayload): void {
     this.handlers.state?.(payload)
   }
 
   /** 发送执行图调试快照。 */
-  public emitDebug(payload: StreamExecutionGraphPayload): void {
+  emitDebug(payload: StreamExecutionGraphPayload): void {
     this.handlers.debug?.(payload)
   }
 }

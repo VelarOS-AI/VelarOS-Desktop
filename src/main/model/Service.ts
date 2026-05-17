@@ -31,7 +31,7 @@ class ModelService {
   private readonly log = Log.tag('ModelService')
 
   /** 返回 provider 可见模型目录；当前来源是本地 preset catalog。 */
-  public async listProviderModels(provider: ChatProviderId): Promise<ProviderModelCatalog> {
+  async listProviderModels(provider: ChatProviderId): Promise<ProviderModelCatalog> {
     const fetchedAt = Date.now()
     const models = this.getPresetModels(provider)
 
@@ -48,7 +48,7 @@ class ModelService {
   }
 
   /** 校验 provider baseURL/apiKey 是否可用。 */
-  public async validateProviderRuntime(
+  async validateProviderRuntime(
     request: ValidateProviderRuntimeRequest
   ): Promise<{ ok: boolean; message: string | null }> {
     // apiKey 必填的 provider 如果没填，直接返回不可用，不发网络请求。
@@ -189,7 +189,7 @@ class ModelService {
 
       return message.slice(0, 160)
     } catch (error) {
-      this.log.debug('failed to parse provider validation response body as JSON', {
+      this.log.debug('解析供应商校验响应 JSON 失败', {
         status,
         error,
       })

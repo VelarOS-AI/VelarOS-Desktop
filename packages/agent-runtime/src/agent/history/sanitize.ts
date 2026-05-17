@@ -89,7 +89,7 @@ function stringifyForComparison(value: unknown): string {
   try {
     return JSON.stringify(value) ?? 'undefined'
   } catch {
-    // arch-guard:silent-catch-ok JSON stringify fallback participates in equality checks and must stay allocation-light.
+    // arch-guard:silent-catch-ok JSON 序列化兜底参与相等性比较，必须保持轻量。
     return String(value)
   }
 }
@@ -368,7 +368,7 @@ function isAlreadyTruncatedSummary(value: string): boolean {
     const parsed = JSON.parse(value)
     return !!parsed && typeof parsed === 'object' && parsed.__truncated === true
   } catch {
-    // arch-guard:silent-catch-ok Non-JSON tool output is expected here; false is the explicit fallback.
+    // arch-guard:silent-catch-ok 这里预期会遇到非 JSON 工具输出，false 是显式兜底值。
     return false
   }
 }

@@ -8,8 +8,8 @@ import {
   type ExecutionPlanView,
   type StreamExecutionGraphPayload,
 } from '@shared/types'
-import { type ChatTraceTone,formatDebugValue } from '@utils/chat/chatTrace.utils'
-import { translateMessage } from '@/i18n/core/i18n.shared'
+import { type ChatTraceTone, formatDebugValue } from '@utils/chat/chatTrace.utils'
+import { translateMessage } from '@/i18n'
 
 import {
   type DisclosureItem,

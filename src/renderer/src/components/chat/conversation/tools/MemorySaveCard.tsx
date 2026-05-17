@@ -6,9 +6,9 @@ import { ActionCard, ActionCardIconButton } from '@velaros/ui-velar'
 
 import { isMemoryKind } from '@shared/constants/storage'
 import { type ContentBlock } from '@shared/types'
-import { formatDateTime,KIND_KEYS } from '@components/business/memory'
+import { formatDateTime, KIND_KEYS } from '@components/business/memory'
 import { useMemorySaveCardViewModel } from '@hooks/chat/messages/useMemorySaveCardViewModel'
-import { useI18n } from '@/i18n/core/I18nProvider'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 

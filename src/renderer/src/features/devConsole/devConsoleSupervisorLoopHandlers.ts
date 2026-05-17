@@ -1,5 +1,4 @@
 import type { RefObject } from 'react'
-import { rendererIpc } from '@/ipc'
 
 import { AppError } from '@shared/error'
 import { type SelfIterationRunRecord } from '@shared/types'
@@ -15,7 +14,8 @@ import {
   type SelfIterationSupervisorLoopPlan,
 } from '@/features/devConsole/selfIteration/selfIterationSupervisorLoop'
 import type { SelfIterationVerificationEvidence } from '@/features/devConsole/selfIteration/selfIterationVerification'
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 
 interface SelfIterationLedgerEnsureSlice {
   activeRun: SelfIterationRunRecord | null

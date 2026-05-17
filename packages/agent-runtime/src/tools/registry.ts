@@ -35,7 +35,7 @@ class ToolRegistry {
   ) {}
 
   /** 结合角色、browser 模式、工作区 root 判断类别是否可见。 */
-  public isCategoryAvailable(
+  isCategoryAvailable(
     ctx: ToolRegistryContext,
     categoryId: RegisteredTool['categoryId']
   ): boolean {
@@ -52,7 +52,7 @@ class ToolRegistry {
    * 过滤顺序从便宜到昂贵：allowList -> 类别运行时状态 -> 系统开关 ->
    * 工具自定义可见性 -> session 类别授权/prompt feature -> permission。
    */
-  public listAvailableEntries<
+  listAvailableEntries<
     TContext extends ToolRegistryContext,
     TTool extends RegistryTool<TContext>,
   >(
@@ -139,7 +139,7 @@ class ToolRegistry {
   }
 
   /** 输出工具 descriptor，供 UI、调试面板和 list_tools 类工具展示。 */
-  public listAvailable<
+  listAvailable<
     TContext extends ToolRegistryContext,
     TTool extends RegistryTool<TContext>,
   >(
@@ -163,7 +163,7 @@ class ToolRegistry {
   }
 
   /** 按类别聚合当前可见工具。 */
-  public listCategories<
+  listCategories<
     TContext extends ToolRegistryContext,
     TTool extends RegistryTool<TContext>,
   >(
@@ -202,7 +202,7 @@ class ToolRegistry {
    * 这个方法不依赖 ToolContext，所以不会因为当前 session 权限隐藏工具；
    * 它只标注系统层 disabled 状态。
    */
-  public getOverviewWithDisabledTools<TTool extends RegistryTool<any>>(
+  getOverviewWithDisabledTools<TTool extends RegistryTool<any>>(
     registry: RegisteredToolMap<TTool>,
     disabledToolNames: string[],
     overriddenRegistry: OverriddenToolMap<TTool> = new Map()

@@ -53,7 +53,7 @@ class WorkspaceKernelRegistry {
    * Returns the kernel for rootPath, creating it if needed.
    * Concurrent calls for the same root are deduplicated.
    */
-  public async getOrCreate(rootPath: string): Promise<WorkspaceKernel> {
+  async getOrCreate(rootPath: string): Promise<WorkspaceKernel> {
     const existing = this.bridges.get(rootPath)
     if (existing) return existing.workspace
 
@@ -79,7 +79,7 @@ class WorkspaceKernelRegistry {
    * Synchronous get — throws if kernel has not been initialised yet.
    * Always call getOrCreate on first access.
    */
-  public get(rootPath: string): WorkspaceKernel {
+  get(rootPath: string): WorkspaceKernel {
     const bridge = this.bridges.get(rootPath)
     if (!bridge) {
       throw new AppError(
@@ -94,12 +94,12 @@ class WorkspaceKernelRegistry {
   }
 
   /** True if a kernel has already been created for this root. */
-  public has(rootPath: string): boolean {
+  has(rootPath: string): boolean {
     return this.bridges.has(rootPath)
   }
 
   /** Returns the full bridge (workspace + agent tools + mcp) for a root. */
-  public getBridge(rootPath: string): VelarosWorkspaceBridge | undefined {
+  getBridge(rootPath: string): VelarosWorkspaceBridge | undefined {
     return this.bridges.get(rootPath)
   }
 
@@ -243,12 +243,14 @@ class WorkspaceKernelRegistry {
   /** Delegate path visibility checks to the existing WorkspacePaths rules. */
   private buildFileFilterProvider(): FileFilterProvider {
     const pathHelper = this.workspacePaths
+    const log = this.logger.child('kernel-file-filter')
     return {
       shouldInclude({ path }) {
         try {
           pathHelper.assertPathIsModelVisible(path)
           return true
-        } catch {
+        } catch (error) {
+          log.debug('工作区内核已过滤隐藏路径', { path, error })
           return false
         }
       },

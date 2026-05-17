@@ -16,7 +16,7 @@ export interface RegistrySink {
 export class PluginRegistry {
   private plugins: WorkspacePlugin[] = [];
 
-  public async install(plugin: WorkspacePlugin, sink: RegistrySink): Promise<void> {
+  async install(plugin: WorkspacePlugin, sink: RegistrySink): Promise<void> {
     const ctx: WorkspacePluginContext = {
       registerAdapterFactory: sink.registerAdapterFactory.bind(sink),
       registerPatchStrategy: sink.registerPatchStrategy.bind(sink),
@@ -28,7 +28,7 @@ export class PluginRegistry {
     this.plugins.push(plugin);
   }
 
-  public list(): WorkspacePlugin[] {
+  list(): WorkspacePlugin[] {
     return [...this.plugins];
   }
 }

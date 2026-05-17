@@ -2,7 +2,7 @@ import { isFileChangeToolName as isRenderedFileChangeToolName } from '@shared/co
 import type { AppLocale, ToolCallBlock, ToolCategoryId } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import { isAbsoluteWorkspacePath } from '@utils/workspace/workspacePath.utils'
-import { translateMessage } from '@/i18n/core/i18n.shared'
+import { translateMessage } from '@/i18n'
 
 import {
   getToolCategoryLabel,
@@ -58,12 +58,12 @@ function readString(record: Record<string, unknown> | null, key: string): string
 
 function readNumber(record: Record<string, unknown> | null, key: string): number | null {
   return record && typeof record[key] === 'number' && Number.isFinite(record[key])
-    ? (record[key])
+    ? record[key]
     : null
 }
 
 function readBoolean(record: Record<string, unknown> | null, key: string): boolean | null {
-  return record && typeof record[key] === 'boolean' ? (record[key]) : null
+  return record && typeof record[key] === 'boolean' ? record[key] : null
 }
 
 function readStringArray(record: Record<string, unknown> | null, key: string): string[] {

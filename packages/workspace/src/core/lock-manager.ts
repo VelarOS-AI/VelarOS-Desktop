@@ -16,7 +16,7 @@ export class LockManager {
   private readonly locks = new Map<string, WorkspaceLock>();
   private readonly queue: PendingWorkspaceLock[] = [];
 
-  public async lock(paths: string[], owner: string): Promise<WorkspaceLock> {
+  async lock(paths: string[], owner: string): Promise<WorkspaceLock> {
     const normalized = [...new Set(paths)].sort();
     const lock: WorkspaceLock = { lockId: id("lock"), owner, paths: normalized, createdAt: Date.now() };
     if (normalized.length === 0) return lock;
@@ -27,22 +27,22 @@ export class LockManager {
     });
   }
 
-  public async unlock(lockId: string): Promise<void> {
+  async unlock(lockId: string): Promise<void> {
     for (const [path, lock] of [...this.locks.entries()]) {
       if (lock.lockId === lockId) this.locks.delete(path);
     }
     this.drainQueue();
   }
 
-  public isLocked(path: string): boolean {
+  isLocked(path: string): boolean {
     return this.locks.has(path);
   }
 
-  public list(): string[] {
+  list(): string[] {
     return [...this.locks.keys()];
   }
 
-  public queued(): string[] {
+  queued(): string[] {
     return [...new Set(this.queue.flatMap((entry) => entry.lock.paths))];
   }
 
