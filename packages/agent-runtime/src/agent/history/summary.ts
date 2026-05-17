@@ -50,7 +50,7 @@ class HistorySummary {
       }
     })
 
-    return this.sectionHelper.buildCompactionSummaryText(sections)
+    return this.sectionHelper.buildCompactionSummaryText(sections) ?? null
   }
 
   extractExistingCompactionSummarySections(history: ModelMessage[]): SummarySections {

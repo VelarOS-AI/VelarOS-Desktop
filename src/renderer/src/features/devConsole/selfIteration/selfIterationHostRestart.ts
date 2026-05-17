@@ -6,6 +6,7 @@ const HOST_RESTART_PATTERNS = [
   /^src\/main\//,
   /^src\/preload\//,
   /^src\/shared\//,
+  /^packages\/(?:agent-runtime|browser-runtime|browser-tools|core|memory-knowledge|model-runtime|office-tools|system-tools|workspace|workspace-tools)\/src\//,
   /^electron\.vite\.config\./,
   /^package\.json$/,
   /^bun\.lock$/,

@@ -1,7 +1,7 @@
 import type { IconProps } from '@phosphor-icons/react'
 import type { ComponentType, ReactElement } from 'react'
 
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey } from '@/i18n'
 
 import type { SettingsFocusTarget, SettingsTab } from './settingsPageTabs'
 

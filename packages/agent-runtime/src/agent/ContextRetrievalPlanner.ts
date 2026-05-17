@@ -5,6 +5,12 @@ import type {
   SerializedMessage,
 } from '@velaros/core/types'
 
+import {
+  DynamicHandlesInstruction,
+  DynamicHandlesMarker,
+  isContextOSGeneratedAssistantMessage,
+} from './history/contextOSMessage'
+
 const MaxHandles = 80
 const MaxInjectedHandles = 40
 const MaxSummaryChars = 180
@@ -100,6 +106,21 @@ class ContextRetrievalPlanner {
       return history
     }
 
+    const firstMessage = history[0]
+    if (
+      firstMessage?.role === 'assistant' &&
+      typeof firstMessage.content === 'string' &&
+      isContextOSGeneratedAssistantMessage(firstMessage)
+    ) {
+      return [
+        {
+          ...firstMessage,
+          content: `${firstMessage.content}\n\n${text}`,
+        },
+        ...history.slice(1),
+      ]
+    }
+
     return [
       {
         role: 'assistant',
@@ -132,8 +153,8 @@ class ContextRetrievalPlanner {
     }
 
     const lines = [
-      '[Dynamic Context Handles]',
-      'Older conversation and tool payloads were compacted. Prefer search_conversation_history, read_evidence, read_tool_payload, and search_terminal_output for focused discovery; retrieve_chat_context(handleId) remains a compatibility handle reader. Do not retrieve the same handle repeatedly.',
+      DynamicHandlesMarker,
+      DynamicHandlesInstruction,
     ]
     let inlineChars = lines.join('\n').length
 

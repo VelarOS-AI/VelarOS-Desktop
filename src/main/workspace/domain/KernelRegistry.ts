@@ -1,4 +1,10 @@
-import type { ApplyResult, PreparedTransaction, RollbackResult,WorkspaceKernel } from '@velaros/workspace'
+import type {
+  ApplyResult,
+  PreparedPatch,
+  PreparedTransaction,
+  RollbackResult,
+  WorkspaceKernel,
+} from '@velaros/workspace'
 import type {
   CommandProvider,
   FileFilterProvider,
@@ -32,12 +38,14 @@ import type { WorkspaceTransactionPreviewCache } from './PreviewCache'
 class WorkspaceKernelRegistry {
   private readonly bridges = new Map<string, VelarosWorkspaceBridge>()
   private readonly pending = new Map<string, Promise<VelarosWorkspaceBridge>>()
+  private readonly newFilesByTransactionId = new Map<string, string[]>()
 
   constructor(
     private readonly workspacePaths: WorkspacePaths,
     private readonly commandRunner: CommandRunner,
     private readonly logger: Logger,
     private readonly txPreviewCache: WorkspaceTransactionPreviewCache,
+    private readonly trackNewFiles?: (rootPath: string, paths: readonly string[]) => Promise<void>,
   ) {}
 
   /**
@@ -160,18 +168,27 @@ class WorkspaceKernelRegistry {
           return
         }
         this.txPreviewCache.recordPrepared(rootPath, tx)
+        const newFiles = this.getNewFilePaths(tx)
+        if (newFiles.length) {
+          this.newFilesByTransactionId.set(tx.transactionId, newFiles)
+        }
       },
     })
 
     kernel.registerHook({
       id: 'velaros.txPreviewCache.afterApplyEdit',
       event: 'AfterApplyEdit',
-      run: (ctx) => {
+      run: async (ctx) => {
         const result = ctx.data as ApplyResult | undefined
         if (!result?.transactionId) {
           return
         }
         this.txPreviewCache.markApplied(result.transactionId)
+        const newFiles = this.newFilesByTransactionId.get(result.transactionId) ?? []
+        this.newFilesByTransactionId.delete(result.transactionId)
+        if (newFiles.length) {
+          await this.trackNewFiles?.(rootPath, newFiles)
+        }
       },
     })
 
@@ -184,8 +201,35 @@ class WorkspaceKernelRegistry {
           return
         }
         this.txPreviewCache.markRolledBack(result.transactionId)
+        this.newFilesByTransactionId.delete(result.transactionId)
       },
     })
+  }
+
+  /** Detect files that did not exist when a create_file transaction was prepared. */
+  private getNewFilePaths(tx: PreparedTransaction): string[] {
+    const baseSnapshotExistsByPath = new Map(
+      tx.baseSnapshots.map((snapshot) => [snapshot.path, snapshot.exists])
+    )
+    return tx.patches
+      .filter((patch) => this.isNewFilePatch(patch, baseSnapshotExistsByPath))
+      .map((patch) => patch.path)
+  }
+
+  private isNewFilePatch(
+    patch: PreparedPatch,
+    baseSnapshotExistsByPath: ReadonlyMap<string, boolean>
+  ): boolean {
+    if (patch.oldContent === undefined) {
+      return true
+    }
+
+    const op = patch.metadata?.op
+    if (op !== 'create_file') {
+      return false
+    }
+
+    return baseSnapshotExistsByPath.get(patch.path) === false
   }
 
   // ---------------------------------------------------------------------------

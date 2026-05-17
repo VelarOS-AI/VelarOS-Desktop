@@ -2,8 +2,7 @@
 
 ## 模块范围
 
-- Feature IPC：`src/main/chat/Ipc.ts`、`config/Ipc.ts`、`knowledge/Ipc.ts`、`memory/Ipc.ts`、`model/Ipc.ts`、`selfIteration/Ipc.ts`、`tools/Ipc.ts`、`workspace/Ipc.ts`
-- System IPC 分片：`src/main/system/ipc/**`
+- Feature IPC：`src/main/chat/Ipc.ts`、`config/Ipc.ts`、`knowledge/Ipc.ts`、`memory/Ipc.ts`、`model/Ipc.ts`、`selfIteration/Ipc.ts`、`system/Ipc.ts`、`tools/Ipc.ts`、`workspace/Ipc.ts`
 - IPC 基类：`src/main/ipc/Base.ts`、`src/main/Ipc.ts`
 - Preload：`src/preload/**`
 - 协议：`src/shared/constants/ipc.ts`、`src/shared/ipc-contracts.ts`、`src/shared/types/**`
@@ -35,7 +34,7 @@ renderer
 ## 扩展点
 
 - 新增 channel：先改 shared channel/DTO，再改 feature IPC、preload、renderer 调用。
-- 新增 system IPC：优先落到 `src/main/system/ipc/*` 对应分片。
+- 新增 system IPC：落到 `src/main/system/Ipc.ts`，service/domain 逻辑仍留在 system service/domain。
 - 新增 raw/stream 通道：确认不能用普通 `handleResult` 后再加。
 
 ## 测试锚点
@@ -43,4 +42,3 @@ renderer
 - `bun run check:architecture`
 - shared 协议变更对应 `src/test/shared/**`
 - feature 行为由 service/domain 测试覆盖。
-

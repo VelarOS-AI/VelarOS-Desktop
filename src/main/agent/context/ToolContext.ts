@@ -13,6 +13,7 @@ import type { ToolAvailabilityScope } from '@shared/types'
 import type { KnowledgeSearchResult } from '@shared/types'
 
 import type { ActiveContextStore } from '../../chat/ActiveContextStore'
+import { AppRuntimeConfig } from '../../config/AppRuntimeConfig'
 import type { ChatContextRetrievalService } from '../../chat/ContextRetrievalService'
 import type { SelfIterationDomainService } from '../../selfIteration/Domain'
 import type { SystemDomainService } from '../../system/domain/Service'
@@ -251,7 +252,7 @@ class ToolContextBuilder {
           activeCount: 0,
           completedCount: 0,
           archivedCount: 0,
-          maxActiveArtifacts: 8,
+          maxActiveArtifacts: AppRuntimeConfig.activeContext.governance.maxActiveArtifacts,
           suggestions: [],
           summary: 'Active context store is unavailable.',
         }),

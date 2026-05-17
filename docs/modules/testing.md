@@ -150,7 +150,7 @@ AI 修改代码后，如果静态测试无法覆盖真实模型调用效果，�
 
 - 源码分层导入边界。
 - 禁止特定外部依赖和 package dependency。
-- IPC handler 注册边界：新增 `ipcMain.handle` 应放在 `src/main/*/Ipc.ts 或 src/main/system/ipc/**`。
+- IPC handler 注册边界：新增 `ipcMain.handle` 应放在 `src/main/*/Ipc.ts`。
 - Service handler 边界：不允许新增 Service `registerHandlers()`。
 - renderer style 文件重名。
 - `@velaros-no-tailwind` 样式文件不得使用 `@reference` / `@apply`。

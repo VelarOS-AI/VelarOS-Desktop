@@ -23,7 +23,7 @@ class SoloExecutionService {
   constructor(
     /** 统一创建/完成/失败/中断执行记录。 */
     private readonly executionService: ExecutionService,
-    /** 真正运行 LLM + tool loop 的执行引擎。 */
+    /** main 侧 AgentRunner 引用；轮次推理在 @velaros/agent-runtime 的 loop 中执行。 */
     private readonly agentRunner: AgentRunner
   ) {}
 
@@ -42,7 +42,7 @@ class SoloExecutionService {
           execution: executionApi,
         }
 
-        // TODO[主链路-19]: 生命周期准备好后进入 AgentRunner.streamSoloWorker；从这里开始真正的 LLM + tool loop，并通过 events 回传文本/工具事件。
+        // TODO[主链路-19]: 生命周期准备好后进入 AgentRunner.streamSoloWorker，由 agent-runtime 推进各轮推理，并通过 events 回传文本/工具事件。
         await this.agentRunner.streamSoloWorker(params.messages, soloWorkerConfig, events)
       },
     })

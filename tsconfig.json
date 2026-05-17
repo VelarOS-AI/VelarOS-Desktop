@@ -10,8 +10,22 @@
       "@styles/*": ["./src/renderer/src/styles/*"],
       "@/*": ["./src/renderer/src/*"],
       "@shared/*": ["./src/shared/*"],
+      "@velaros/agent-runtime": ["./packages/agent-runtime/src/index.ts"],
+      "@velaros/browser-runtime": ["./packages/browser-runtime/src/index.ts"],
+      "@velaros/browser-tools": ["./packages/browser-tools/src/index.ts"],
       "@velaros/core": ["./packages/core/src/index.ts"],
-      "@velaros/core/*": ["./packages/core/src/*"]
+      "@velaros/core/*": ["./packages/core/src/*"],
+      "@velaros/memory-knowledge": ["./packages/memory-knowledge/src/index.ts"],
+      "@velaros/model-runtime": ["./packages/model-runtime/src/index.ts"],
+      "@velaros/office-tools": ["./packages/office-tools/src/index.ts"],
+      "@velaros/system-tools": ["./packages/system-tools/src/index.ts"],
+      "@velaros/ui-foundation": ["./packages/ui-foundation/src/index.ts"],
+      "@velaros/ui-foundation/*": ["./packages/ui-foundation/src/*"],
+      "@velaros/ui-velar": ["./packages/ui-velar/src/index.ts"],
+      "@velaros/ui-velar/*": ["./packages/ui-velar/src/*"],
+      "@velaros/workspace": ["./packages/workspace/src/index.ts"],
+      "@velaros/workspace/*": ["./packages/workspace/src/*"],
+      "@velaros/workspace-tools": ["./packages/workspace-tools/src/index.ts"]
     }
   },
   "files": [],

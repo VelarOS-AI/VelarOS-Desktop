@@ -198,9 +198,10 @@ test('compactHistory preserves structured carryover across later compaction pass
     triggerPercent: 50,
   })
   const summary = extractText(secondCompaction.history[0] as ModelMessage)
+  const compactedContext = secondCompaction.history.map((message) => extractText(message)).join('\n')
 
   assert.equal(secondCompaction.compacted, true)
-  assert.equal(secondCompaction.keptRecentTurns, 1)
+  assert.equal(secondCompaction.keptRecentTurns, 2)
   assert.ok(
     secondCompaction.estimatedAfter.estimatedTokens <
       secondCompaction.estimatedBefore.estimatedTokens
@@ -209,7 +210,8 @@ test('compactHistory preserves structured carryover across later compaction pass
   assert.match(summary, /决策：.*serializedResult/)
   assert.match(summary, /文件 \/ 模块：.*workspaceVisibility\.ts/)
   assert.match(summary, /未决问题：.*alias runtime limitation/)
-  assert.match(summary, /验证：.*bun run typecheck:web/)
+  assert.match(summary, /验证：.*bun run typecheck:node/)
+  assert.match(compactedContext, /bun run typecheck:web/)
   assert.doesNotMatch(summary, /目标：.*latest-1/)
 })
 

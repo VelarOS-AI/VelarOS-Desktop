@@ -87,8 +87,8 @@ The landed slices provide the view contract and the first runtime signals:
 - `ChatSessionContextView.pipeline` records the selected profile, stage status, and budget lanes.
 - `ContextEvidenceLedger` extracts compact evidence from workspace reads, file mutations, command output, and verification runs.
 - `ChatSessionContextView.evidenceLedger` carries retained evidence metadata alongside the compacted model view.
-- The compaction view injects a bounded `[Pinned Context Evidence]` block so critical current-run snippets stay inline after old turns are summarized.
-- `ContextRetrievalPlanner` emits bounded dynamic retrieval handles and injects `[Dynamic Context Handles]`.
+- The compaction view injects a bounded `[置顶执行证据]` block so critical current-run snippets stay inline after old turns are summarized.
+- `ContextRetrievalPlanner` emits bounded dynamic retrieval handles and injects `[动态检索句柄]`.
 - `search_conversation_history`, `read_evidence`, `read_tool_payload`, and `search_terminal_output` expose first-class Context Retrieval Index entry points.
 - `ContextRetrievalIndexFileStore` persists a per-session retrieval shard and validates it with source file mtimes before ranking.
 - `retrieve_chat_context` remains as a compatibility handle reader, with repeated-handle warnings.

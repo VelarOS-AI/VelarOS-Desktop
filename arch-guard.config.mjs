@@ -10,7 +10,7 @@ import velaros from '@velaros/arch-guard-velaros'
  *   - 6 条复用 generic pack 的 VelarOS 实例（docs/*, i18n/locale-key-parity, comments/responsibility-comment-drift, duplication/cross-file）
  *   - 1 条跨包依赖版本对账 packages/dependency-version-consistency
  *
- * 常用命令（已在 root package.json 中暴露为 npm scripts）：
+ * 常用命令（已在 root package.json 中暴露为 npm scripts；执行前会先 build @velaros/arch-guard-velaros，保证 dist/legacy 与 src/legacy 同步）：
  *   bun run check:architecture            # 完整跑，输出每条违规
  *   bun run check:architecture:verify     # CI / AI agent 友好的一行总结
  *   bun run check:architecture:list       # 列出所有已注册 check

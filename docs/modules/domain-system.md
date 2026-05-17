@@ -4,7 +4,7 @@
 
 - Main system runtime/domain/service/storage：`src/main/system/**`
 - System tools package：`packages/system-tools/src/**`
-- Shared project scoring helper：`packages/agent-runtime/src/system/project-scoring.ts`
+- Project scoring helper：`src/main/system/domain/ProjectScoring.ts`
 - 相关测试：`src/test/main/services/system/**`、system/tool 相关测试
 
 ## 职责
@@ -30,7 +30,7 @@
 - `src/main/system/service/SystemService.ts`
 - `src/main/system/service/SystemBrowserService.ts`
 - `src/main/system/service/WorkspaceGit.ts`
-- `src/main/system/ipc/**`
+- `src/main/system/Ipc.ts`
 - `packages/system-tools/src/Collection.ts`
 
 ## 测试锚点
@@ -38,4 +38,3 @@
 - `src/test/main/services/system/**`
 - `src/test/tools/collections/SystemSelfIterationTools.test.ts`
 - `src/test/tools/collections/ToolInputBounds.test.ts`
-

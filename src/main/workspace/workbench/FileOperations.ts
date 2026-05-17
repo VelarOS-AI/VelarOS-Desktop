@@ -27,6 +27,8 @@ import type {
   WorkbenchSaveFileResult,
 } from '@shared/types'
 
+import type { GitNewFileTracker } from '../storage/git/NewFileTracker'
+
 import type { DirectoryEntries } from './FileEntries'
 import type { PathResolver,ResolvedPath } from './PathResolver'
 import { isLikelyTextFile } from './TextFile'
@@ -38,7 +40,8 @@ const FILE_CONFLICT_MTIME_TOLERANCE_MS = 1
 class FileOperations {
   constructor(
     private readonly pathResolver: PathResolver,
-    private readonly entryHelper: DirectoryEntries
+    private readonly entryHelper: DirectoryEntries,
+    private readonly gitNewFileTracker?: GitNewFileTracker
   ) {}
 
   async readFile(request: WorkbenchReadFileRequest): Promise<WorkbenchReadFileResult> {
@@ -124,6 +127,9 @@ class FileOperations {
       }
 
       const entry = await this.entryHelper.toDirectoryEntry(projectRoot, targetPath, false)
+      if (request.type === 'file') {
+        await this.gitNewFileTracker?.trackNewFiles(projectRoot, [targetPath])
+      }
       return {
         projectRoot,
         parentPath: this.pathResolver.toProjectRelativePath(projectRoot, parentPath.requestedPath),

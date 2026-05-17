@@ -1,12 +1,19 @@
 import type { ModelMessage } from 'ai'
 
 import type {
+  ChatCompactContextWorkspaceTruth,
   ChatContextEvidenceImportance,
   ChatContextEvidenceKind,
   ChatContextEvidenceLifecycle,
   ChatContextEvidenceRecord,
   StreamToolResultEffects,
 } from '@velaros/core/types'
+
+import {
+  CompactionSummaryMarker,
+  PinnedEvidenceInstruction,
+  PinnedEvidenceMarker,
+} from './history/contextOSMessage'
 
 const MaxEvidencePerTool = 8
 const MaxExcerptChars = 1_600
@@ -131,6 +138,50 @@ function readCommandStatus(record: LooseOptional<Record<string, unknown>>, error
   return exitCode === null || exitCode === 0 ? 'completed' : `exit ${exitCode}`
 }
 
+function normalizeEvidencePath(value: LooseOptional<string>): LooseOptional<string> {
+  const normalized = value?.replace(/\\/g, '/').trim()
+  return normalized ? normalized : null
+}
+
+function stripLeadingSlash(value: string): string {
+  return value.replace(/^\/+/, '')
+}
+
+function createPathLookup(
+  values: Iterable<string>
+): { exact: Set<string>; withoutLeadingSlash: Set<string> } {
+  const exact = new Set<string>()
+  const withoutLeadingSlash = new Set<string>()
+  for (const value of values) {
+    const normalized = normalizeEvidencePath(value)
+    if (!normalized) {
+      continue
+    }
+
+    exact.add(normalized)
+    withoutLeadingSlash.add(stripLeadingSlash(normalized))
+  }
+
+  return { exact, withoutLeadingSlash }
+}
+
+function createRevisionLookup(
+  revisionByPath: Readonly<Record<string, string>>
+): Map<string, string> {
+  const lookup = new Map<string, string>()
+  for (const [rawPath, revision] of Object.entries(revisionByPath)) {
+    const normalized = normalizeEvidencePath(rawPath)
+    if (!normalized || !revision.trim()) {
+      continue
+    }
+
+    lookup.set(normalized, revision)
+    lookup.set(stripLeadingSlash(normalized), revision)
+  }
+
+  return lookup
+}
+
 class ContextEvidenceLedger {
   public extractToolEvidence(input: ExtractToolEvidenceInput): ChatContextEvidenceRecord[] {
     if (
@@ -187,6 +238,70 @@ class ContextEvidenceLedger {
     return selected.reverse()
   }
 
+  public reconcileEvidenceFreshness(
+    records: ChatContextEvidenceRecord[],
+    workspaceTruth?: LooseOptional<ChatCompactContextWorkspaceTruth>
+  ): ChatContextEvidenceRecord[] {
+    if (!workspaceTruth) {
+      return records
+    }
+
+    const revisionLookup = createRevisionLookup(workspaceTruth.workspaceRevisionByPath)
+    const externalTouches = createPathLookup(workspaceTruth.workspaceExternallyTouchedPaths)
+    if (!revisionLookup.size && !externalTouches.exact.size) {
+      return records
+    }
+
+    return records.map((record) => {
+      if (record.kind !== 'file-read') {
+        return record
+      }
+
+      const path = normalizeEvidencePath(record.path)
+      if (!path) {
+        return record
+      }
+
+      const pathWithoutLeadingSlash = stripLeadingSlash(path)
+      const externallyTouched =
+        externalTouches.exact.has(path) ||
+        externalTouches.withoutLeadingSlash.has(pathWithoutLeadingSlash)
+      const currentRevision = revisionLookup.get(path) ?? revisionLookup.get(pathWithoutLeadingSlash)
+      const obsoleteRevision =
+        typeof record.revision === 'string' && record.revision.trim()
+          ? record.revision
+          : null
+      const revisionAdvanced =
+        !!obsoleteRevision && !!currentRevision && obsoleteRevision !== currentRevision
+      if (!externallyTouched && !revisionAdvanced) {
+        return record
+      }
+
+      const reason = externallyTouched ? 'external-filesystem-change' : 'workspace-revision-advanced'
+      const current = externallyTouched ? 'external-filesystem-change' : currentRevision
+      return {
+        ...record,
+        lifecycle: 'reread-required',
+        freshness: 'stale',
+        excerpt: null,
+        summary: truncate(
+          `Reread required ${path}${obsoleteRevision ? ` @ ${obsoleteRevision}` : ''}${
+            current ? ` -> ${current}` : ''
+          }`,
+          MaxSummaryChars
+        ),
+        metadata: {
+          ...(record.metadata ?? {}),
+          stale: true,
+          staleReason: reason,
+          previousLifecycle: record.lifecycle,
+          obsoleteRevision,
+          currentRevision: current ?? null,
+        },
+      }
+    })
+  }
+
   public injectPinnedEvidenceMessage(
     history: ModelMessage[],
     evidenceLedger: ChatContextEvidenceRecord[]
@@ -200,7 +315,7 @@ class ContextEvidenceLedger {
     if (
       firstMessage?.role === 'assistant' &&
       typeof firstMessage.content === 'string' &&
-      firstMessage.content.includes('[Auto-Compacted Earlier Context]')
+      firstMessage.content.includes(CompactionSummaryMarker)
     ) {
       return [
         {
@@ -272,7 +387,11 @@ class ContextEvidenceLedger {
     }
 
     const record = asRecord(input.result)
-    return Boolean(record) && (
+    if (!record) {
+      return false
+    }
+
+    return (
       Array.isArray(record.changedFiles) ||
       Array.isArray(record.fileChanges) ||
       Boolean(asRecord(record.newRevisions))
@@ -439,8 +558,8 @@ class ContextEvidenceLedger {
     }
 
     const lines = [
-      '[Pinned Context Evidence]',
-      'Current-run evidence retained during compaction. Keep these facts inline; stale entries are markers only and must be re-read before use.',
+      PinnedEvidenceMarker,
+      PinnedEvidenceInstruction,
     ]
     let inlineChars = lines.join('\n').length
 

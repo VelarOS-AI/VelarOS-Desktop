@@ -20,18 +20,14 @@ import type {
   ActiveContextUpsertInput,
 } from '@shared/types'
 
+import { AppRuntimeConfig } from '../config/AppRuntimeConfig'
 import { storagePathService } from '../storage/core/PathService'
 
-const ACTIVE_CONTEXT_FILE = 'active-context-v1.json'
-const ACTIVE_CONTEXT_VERSION = 1
-const DefaultStaleAfterMs = 7 * 24 * 60 * 60 * 1000
-const DefaultCompletedArchiveAfterMs = 24 * 60 * 60 * 1000
-const DefaultMaxActiveArtifacts = 8
-const GovernanceIgnoreTtlMs = 24 * 60 * 60 * 1000
-const MaxGovernanceDecisionRecords = 24
+const activeContextStoreFile = AppRuntimeConfig.activeContext.storage
+const activeContextGovernanceDefaults = AppRuntimeConfig.activeContext.governance
 
 interface StoredActiveContextFile {
-  version: typeof ACTIVE_CONTEXT_VERSION
+  version: typeof activeContextStoreFile.schemaVersion
   savedAt: number
   artifacts: ActiveContextArtifact[]
 }
@@ -139,15 +135,15 @@ class ActiveContextStore {
     const maxActiveArtifacts =
       typeof options.maxActiveArtifacts === 'number' && options.maxActiveArtifacts > 0
         ? Math.floor(options.maxActiveArtifacts)
-        : DefaultMaxActiveArtifacts
+        : activeContextGovernanceDefaults.maxActiveArtifacts
     const staleAfterMs =
       typeof options.staleAfterMs === 'number' && options.staleAfterMs > 0
         ? options.staleAfterMs
-        : DefaultStaleAfterMs
+        : activeContextGovernanceDefaults.staleAfterMs
     const completedArchiveAfterMs =
       typeof options.completedArchiveAfterMs === 'number' && options.completedArchiveAfterMs > 0
         ? options.completedArchiveAfterMs
-        : DefaultCompletedArchiveAfterMs
+        : activeContextGovernanceDefaults.completedArchiveAfterMs
     const workspaceRoot = options.workspaceRoot?.trim() || null
     const artifacts = await this.loadArtifacts(normalizedSessionId)
     const activeArtifacts = artifacts.filter((artifact) => artifact.status === 'active')
@@ -249,7 +245,7 @@ class ActiveContextStore {
     try {
       const raw = await readFile(filePath, 'utf-8')
       const parsed = JSON.parse(raw) as Partial<StoredActiveContextFile>
-      if (parsed.version !== ACTIVE_CONTEXT_VERSION || !Array.isArray(parsed.artifacts)) {
+      if (parsed.version !== activeContextStoreFile.schemaVersion || !Array.isArray(parsed.artifacts)) {
         return []
       }
 
@@ -282,7 +278,7 @@ class ActiveContextStore {
       await writeFile(
         tmpPath,
         JSON.stringify({
-          version: ACTIVE_CONTEXT_VERSION,
+          version: activeContextStoreFile.schemaVersion,
           savedAt: Date.now(),
           artifacts: normalizedArtifacts,
         } satisfies StoredActiveContextFile),
@@ -312,7 +308,7 @@ class ActiveContextStore {
       writeFileSync(
         tmpPath,
         JSON.stringify({
-          version: ACTIVE_CONTEXT_VERSION,
+          version: activeContextStoreFile.schemaVersion,
           savedAt: Date.now(),
           artifacts: normalizedArtifacts,
         } satisfies StoredActiveContextFile),
@@ -660,7 +656,7 @@ class ActiveContextStore {
   ): ActiveContextGovernanceDecisionRecord[] {
     return [...this.getGovernanceDecisionRecords(artifact), decision]
       .filter((record) => !!record.suggestionId && !!record.action && !!record.decision)
-      .slice(-MaxGovernanceDecisionRecords)
+      .slice(-activeContextGovernanceDefaults.maxDecisionRecords)
   }
 
   private isGovernanceSuggestionSuppressed(
@@ -678,7 +674,7 @@ class ActiveContextStore {
       }
 
       if (record.decision === 'ignore' || record.decision === 'accept') {
-        return now - record.decidedAt < GovernanceIgnoreTtlMs
+        return now - record.decidedAt < activeContextGovernanceDefaults.ignoreTtlMs
       }
 
       return false
@@ -780,7 +776,7 @@ class ActiveContextStore {
   }
 
   private getFilePath(sessionId: string): string {
-    return join(storagePathService.getSessionWorkspaceDir(sessionId.trim()), ACTIVE_CONTEXT_FILE)
+    return join(storagePathService.getSessionWorkspaceDir(sessionId.trim()), activeContextStoreFile.fileName)
   }
 
   private normalizeKind(kind: unknown): ActiveContextArtifactKind | null {

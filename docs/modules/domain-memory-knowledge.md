@@ -4,7 +4,7 @@
 
 - Runtime/domain/storage package：`packages/memory-knowledge/src/**`
 - Main service façade：`src/main/memory/**`、`src/main/knowledge/**`
-- Agent runtime helpers：`packages/agent-runtime/src/agent/memory/**`、`packages/agent-runtime/src/memory/**`、`packages/agent-runtime/src/knowledge/**`
+- Agent runtime helpers：`packages/agent-runtime/src/agent/memory/**`
 - 相关测试：`src/test/domain/memory/**`、`src/test/storage/memory/**`、`src/test/services/memory/**`
 
 ## 职责
@@ -23,8 +23,8 @@
 ## 入口文件
 
 - `packages/memory-knowledge/src/Runtime.ts`
-- `packages/memory-knowledge/src/memory/domain/Service.ts`
-- `packages/memory-knowledge/src/knowledge/domain/Service.ts`
+- `packages/memory-knowledge/src/Types.ts`
+- `packages/memory-knowledge/src/KnowledgeContext.ts`
 - `packages/memory-knowledge/src/MemoryTools.ts`
 - `packages/memory-knowledge/src/KnowledgeTools.ts`
 - `packages/memory-knowledge/src/RecallTools.ts`
@@ -41,4 +41,3 @@
 - `src/test/domain/memory/MemoryMaintenanceService.test.ts`
 - `src/test/services/memory/**`
 - `src/test/tools/collections/MemoryTools.test.ts`
-

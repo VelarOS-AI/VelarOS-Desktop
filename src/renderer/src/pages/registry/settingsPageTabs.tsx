@@ -9,13 +9,14 @@ import {
   SystemSettingsSection,
   ToolSettingsPanel,
 } from '@components/settings'
-import type { TranslateParams } from '@/i18n/core/i18n.shared'
-import type { MessageKey } from '@/i18n/messages'
+import type { MessageKey, TranslateParams } from '@/i18n'
 
 type SettingsTranslate = (key: MessageKey, params?: TranslateParams) => string
+type ProviderCardRef = RefObject<LooseOptional<HTMLDivElement>>
+type ModelSettingsProviderCardRef = Parameters<typeof ModelSettingsSection>[0]['providerCardRef']
 
 export interface SettingsTabRenderContext {
-  providerCardRef: RefObject<HTMLDivElement | null>
+  providerCardRef: ProviderCardRef
   t: SettingsTranslate
 }
 
@@ -40,7 +41,9 @@ export const SettingsTabDefinitions = [
   {
     value: 'model',
     labelKey: 'settings.tabModel',
-    render: ({ providerCardRef }) => <ModelSettingsSection providerCardRef={providerCardRef} />,
+    render: ({ providerCardRef }) => (
+      <ModelSettingsSection providerCardRef={providerCardRef as ModelSettingsProviderCardRef} />
+    ),
   },
   {
     value: 'skills',
@@ -67,11 +70,11 @@ export const DefaultSettingsTab = 'system' satisfies SettingsTab
 interface SettingsFocusTargetDefinitionBase {
   value: string
   tab: SettingsTab
-  getElement: (targets: SettingsFocusTargets) => HTMLElement | null
+  getElement: (targets: SettingsFocusTargets) => LooseOptional<HTMLElement>
 }
 
 export interface SettingsFocusTargets {
-  providerCardRef: RefObject<HTMLDivElement | null>
+  providerCardRef: ProviderCardRef
 }
 
 export const SettingsFocusTargetDefinitions = [
@@ -92,7 +95,7 @@ export function getVisibleSettingsTabDefinitions(
   )
 }
 
-export function isSettingsTab(value: string | null): value is SettingsTab {
+export function isSettingsTab(value: LooseOptional<string>): value is SettingsTab {
   return (
     typeof value === 'string' &&
     SettingsTabDefinitions.some((definition) => definition.value === value)
@@ -105,7 +108,7 @@ export function isSettingsTabVisible(value: SettingsTab, debugFeaturesEnabled: b
   )
 }
 
-export function isSettingsFocusTarget(value: string | null): value is SettingsFocusTarget {
+export function isSettingsFocusTarget(value: LooseOptional<string>): value is SettingsFocusTarget {
   return (
     typeof value === 'string' &&
     SettingsFocusTargetDefinitions.some((definition) => definition.value === value)
@@ -122,10 +125,8 @@ export function getSettingsTabForFocusTarget(focus: SettingsFocusTarget): Settin
 export function getSettingsFocusElement(
   focus: SettingsFocusTarget,
   targets: SettingsFocusTargets
-): HTMLElement | null {
-  return (
-    SettingsFocusTargetDefinitions.find((definition) => definition.value === focus)?.getElement(
-      targets
-    ) ?? null
-  )
+): LooseOptional<HTMLElement> {
+  return SettingsFocusTargetDefinitions.find(
+    (definition) => definition.value === focus
+  )?.getElement(targets)
 }

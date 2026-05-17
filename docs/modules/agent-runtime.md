@@ -155,7 +155,7 @@ ExecutionService / TeamToolBroker
 - `src/test/main/agent/utils/AgentHistoryHelper.test.ts`：history sanitize / compaction，含 `keptRecentTurns` 断言。
 - `src/test/main/agent/utils/AgentTurnHelper.test.ts`：连接重试、stream onError、retry 退避范围断言。
 - `src/test/main/agent/utils/AutoVerificationHelper.test.ts`：remind / block / urgent 分支 + auto-verify gate；含 `abortSignal aborted → short-circuit` 用例。
-- `src/test/main/agent/utils/TickLoopReminders.test.ts`：reminder 路由矩阵（mode × phase × autoVerificationMode）+ per-edit-version dedup。
+- `src/test/main/agent/reminders/RuntimeReminderScheduler.test.ts`：reminder 路由矩阵与 per-edit-version dedup。
 - `src/test/services/team/**`
 
 ## 常见风险

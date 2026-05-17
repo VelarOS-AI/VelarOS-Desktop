@@ -46,7 +46,7 @@ workspace/Ipc.ts
 ```
 
 ```text
-system/ipc/Adapter.ts
+system/Ipc.ts
   -> SystemService / SystemBrowserService / WorkspaceGitService / GitBranchService
   -> SystemDomainService / WorkspaceDomainService / ElectronBrowserRuntime
 ```
@@ -57,4 +57,3 @@ system/ipc/Adapter.ts
 - `src/test/services/team/**`
 - `src/test/main/services/system/**`
 - `src/test/main/services/workbench/**`
-

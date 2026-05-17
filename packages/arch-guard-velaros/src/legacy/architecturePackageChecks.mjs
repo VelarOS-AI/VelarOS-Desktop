@@ -85,11 +85,27 @@ const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
     'bun run check:component-library && bun run check:architecture && bun run check:migrations && bun run lint && bun run typecheck && bun run test',
   ],
   ['check:component-library', 'bun run component-library:verify'],
-  ['check:architecture', 'node packages/arch-guard/bin/arch-guard.mjs run'],
-  ['check:architecture:verify', 'node packages/arch-guard/bin/arch-guard.mjs verify'],
-  ['check:architecture:list', 'node packages/arch-guard/bin/arch-guard.mjs list'],
-  ['check:architecture:explain', 'node packages/arch-guard/bin/arch-guard.mjs explain'],
-  ['check:architecture:baseline', 'node packages/arch-guard/bin/arch-guard.mjs baseline update'],
+  ['arch-guard:velaros-plugin-build', 'bun run --cwd packages/arch-guard-velaros build'],
+  [
+    'check:architecture',
+    'bun run arch-guard:velaros-plugin-build && node packages/arch-guard/bin/arch-guard.mjs run',
+  ],
+  [
+    'check:architecture:verify',
+    'bun run arch-guard:velaros-plugin-build && node packages/arch-guard/bin/arch-guard.mjs verify',
+  ],
+  [
+    'check:architecture:list',
+    'bun run arch-guard:velaros-plugin-build && node packages/arch-guard/bin/arch-guard.mjs list',
+  ],
+  [
+    'check:architecture:explain',
+    'bun run arch-guard:velaros-plugin-build && node packages/arch-guard/bin/arch-guard.mjs explain',
+  ],
+  [
+    'check:architecture:baseline',
+    'bun run arch-guard:velaros-plugin-build && node packages/arch-guard/bin/arch-guard.mjs baseline update',
+  ],
   ['check:migrations', 'node scripts/checks/migrations.mjs'],
   ['lint', 'eslint . --max-warnings=0'],
   ['lint:fix', 'eslint . --fix --max-warnings=0'],

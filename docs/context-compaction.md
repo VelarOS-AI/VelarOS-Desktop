@@ -48,8 +48,8 @@
 - 完整 Context OS 视图、source graph、pipeline、证据账本、动态检索句柄、检索索引状态、视图版本差异和 `debugTrace` 在 debug 面板中查看
 - 生成的 `ChatSessionContextView` 会记录 pipeline profile、stage 状态和 budget lanes
 - 生成的 `ChatSessionContextView` 会记录 `debugTrace`，解释估算、摘要、证据固定、handle 暴露和持久化决策
-- 压缩视图会携带 `evidenceLedger`，并把关键当前 run 证据以内联 `[Pinned Context Evidence]` 注入模型上下文
-- 压缩视图会携带 `retrievalHandles`，并以内联 `[Dynamic Context Handles]` 提供按需取回入口
+- 压缩视图会携带 `evidenceLedger`，并把关键当前 run 证据以内联 `[置顶执行证据]` 注入模型上下文
+- 压缩视图会携带 `retrievalHandles`，并以内联 `[动态检索句柄]` 提供按需取回入口
 - 历史、证据、终端日志检索会优先使用 per-session `ContextRetrievalIndex` shard；当 state/payload mtime 变化时自动重建
 - `ActiveContextStore` 会生成治理建议，提示已完成计划、旧 duplicate、过期上下文的处理方式，但不会自动归档或删除
 
@@ -212,7 +212,7 @@ flowchart TD
 
 摘要固定带前缀：
 
-- `[Auto-Compacted Earlier Context]`
+- `[自动压缩的早期上下文]`
 
 并带说明：
 
@@ -312,7 +312,7 @@ flowchart TD
 session-level 压缩不是只产出摘要。压缩入口会接收 renderer runtime 中的 `evidenceLedger`，筛出仍处于 `pinned` / `active` 或高重要级别的证据，并做三件事：
 
 1. 写入 `ChatSessionContextView.evidenceLedger`，供后续 pipeline 和调试视图追踪
-2. 在压缩后的模型消息里追加 `[Pinned Context Evidence]`
+2. 在压缩后的模型消息里追加 `[置顶执行证据]`
 3. 对 stale 文件读取只保留“需要重读”的标记，不保留旧 excerpt
 
 当前证据来源包括：
@@ -341,7 +341,7 @@ Active context 是长期计划、需求和决策的保留层，不随聊天历�
 
 这些决策写入 artifact metadata，后续报告会据此过滤建议；压缩流程本身仍不会静默删除长期上下文。
 
-## 10. Dynamic Context Handles
+## 10. 动态检索句柄
 
 `ContextRetrievalPlanner` 会从被压缩覆盖的历史消息里生成两类句柄：
 

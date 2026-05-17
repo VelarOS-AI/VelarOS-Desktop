@@ -6,7 +6,7 @@ export type {
   PagePath,
   PageRouteRenderContext,
   PageSessionKind,
-} from '@/pages/pageRegistry'
+} from '@/pages/registry/pageRegistry'
 export {
   DefaultPageId,
   DefaultPagePath,
@@ -20,4 +20,4 @@ export {
   PagePathById,
   Pages,
   renderPageRoute,
-} from '@/pages/pageRegistry'
+} from '@/pages/registry/pageRegistry'

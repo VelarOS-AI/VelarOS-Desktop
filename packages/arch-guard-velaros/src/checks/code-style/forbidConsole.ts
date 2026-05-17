@@ -3,7 +3,10 @@ import ts from 'typescript'
 
 import { collectCodeStyleFiles, getCachedSourceFile, lineOf, walk } from './_shared'
 
-const Explicitly_Allowed = new Set(['packages/core/src/logger/runtime.ts'])
+const Explicitly_Allowed = new Set([
+  'packages/core/src/logger/runtime.ts',
+  'src/renderer/src/utils/debug/runtimeInspectionBuffer.ts',
+])
 
 /**
  * 业务源码禁止直接调用 `console.*`，必须走全局 Log（Log.tag(scope).debug/info/warn/error）。

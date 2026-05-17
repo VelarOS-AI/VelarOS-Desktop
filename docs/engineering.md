@@ -23,7 +23,7 @@
 ## IPC
 
 - IPC channel 只在 `src/shared/constants/ipc.ts` 定义。
-- Feature IPC 就地放在 `src/main/*/Ipc.ts`；system IPC 体量较大，放在 `src/main/system/ipc/**`。
+- Feature IPC 就地放在 `src/main/*/Ipc.ts`；system 当前也收口在 `src/main/system/Ipc.ts`。
 - 通用基类是 `src/main/ipc/Base.ts`。
 - 新增 IPC handler 不写进 service；service 只暴露可单测方法。
 - preload 只做安全桥接，不承载业务规则。
@@ -66,7 +66,7 @@ src/main/workspace/
 | `@velaros/workspace` | workspace kernel |
 | `@velaros/core` | logger/error/types/shared utilities |
 
-开发模式通过 vite alias 走 package 源码；测试默认走 package exports/dist。
+开发模式通过 vite alias 走 package 源码；测试通过根 `tsconfig.json` paths 走 package 源码。
 
 ## Tools
 
@@ -96,4 +96,3 @@ src/main/workspace/
 ## Shared
 
 `src/shared/**` 和 `packages/core/**` 只放跨端/跨包共享的类型、常量、错误、日志和纯工具，不能依赖 main、renderer 或 Electron。
-

@@ -3,6 +3,7 @@ import type { WorkspaceRuntime } from '../bootstrap/RuntimeTypes'
 import { CommandHelper } from './storage/commands/Helpers'
 import { CommandRunner } from './storage/commands/Runner'
 import { CommandVerification } from './storage/commands/Verification'
+import { GitNewFileTracker } from './storage/git/NewFileTracker'
 import { GitParser } from './storage/git/Parser'
 import { GitStore } from './storage/git/Store'
 import { WorkspacePaths } from './storage/Paths'
@@ -36,6 +37,7 @@ function createWorkspaceRuntime(): WorkspaceRuntime {
   const commandHelper = new CommandHelper()
   const commandVerification = new CommandVerification()
   const gitParser = new GitParser()
+  const gitNewFileTracker = new GitNewFileTracker()
 
   const commandRunner = new CommandRunner(
     commandHelper,
@@ -54,6 +56,9 @@ function createWorkspaceRuntime(): WorkspaceRuntime {
     commandRunner,
     log,
     workspaceTransactionPreviewCache,
+    async (rootPath, paths) => {
+      await gitNewFileTracker.trackNewFiles(rootPath, paths)
+    },
   )
 
   const workspaceVerificationService = new WorkspaceVerificationService(

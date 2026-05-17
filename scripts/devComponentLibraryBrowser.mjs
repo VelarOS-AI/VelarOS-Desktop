@@ -63,6 +63,14 @@ const server = await createServer({
       { find: '@', replacement: resolve('src/renderer/src') },
       { find: '@shared', replacement: resolve('src/shared') },
       {
+        find: /^@velaros\/core$/,
+        replacement: resolve('packages/core/src/index.ts'),
+      },
+      {
+        find: /^@velaros\/core\/(.+)$/,
+        replacement: resolve('packages/core/src/$1'),
+      },
+      {
         find: /^@velaros\/ui-foundation$/,
         replacement: resolve('packages/ui-foundation/src/index.ts'),
       },

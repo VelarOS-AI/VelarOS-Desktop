@@ -54,6 +54,7 @@ test('CodingSessionTracker merges isolated worker snapshots into parent state', 
     verificationReminderIssuedForCurrentEdits: true,
     latestVerificationStatus: 'passed',
     activeVerificationFailure: null,
+    consecutiveVerificationFailures: 0,
   })
 })
 

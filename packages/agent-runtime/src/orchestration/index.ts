@@ -1,3 +1,4 @@
+export * from './evidence-replay'
 export * from './error-map'
 export * from './phase-driver'
 export * from './policy'

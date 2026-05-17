@@ -51,24 +51,17 @@ import type {
 import { CodingSessionTracker } from './CodingSessionTracker'
 
 /**
- * AgentRunner — Agent Loop 执行引擎
+ * AgentRunner — main 进程侧的 agent 宿主装配入口。
  *
- * 设计来源：Claude Code query.ts queryLoop + StreamingToolExecutor
+ * 把 @velaros/agent-runtime 的 QueryLoop / SoloStreamLoop、ToolRegistry 与 Desktop 域服务
+ * 组装成 Execution / IPC 可调用的门面；轮次推进、工具编排与历史写回由 agent-runtime 实现。
  *
- * 架构分层：
- *   ChatService     — IPC 桥接，协议转换
+ * 概念调用链：
+ *   ChatService / Execution — IPC、执行记录与生命周期
  *       ↓
- *   AgentRunner     — Agent Loop（while 主循环，turn 状态管理）
+ *   AgentRunner — 持有依赖并转发到 runtime loop
  *       ↓
- *   ToolExecutor    — 工具并发编排（流入即执行，sibling cancel）
- *       ↓
- *   ToolRegistry    — 工具查找 + 权限过滤
- *
- * Loop 不变式：
- *   每次迭代 = 一次 LLM 调用。
- *   如果 LLM 产生了 tool_call → 执行工具 → 把结果追加到历史 → 继续下一轮。
- *   如果 LLM 没有 tool_call → 循环结束。
- *   超过 maxSteps → 发 max-steps-reached 事件并终止。
+ *   @velaros/agent-runtime — QueryLoop / SoloStreamLoop 等
  */
 class AgentRunner {
   /**

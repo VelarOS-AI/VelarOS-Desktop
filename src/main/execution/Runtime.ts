@@ -144,7 +144,7 @@ function createExecutionRuntime(
     workspaceRuntime.workspaceAgentSignals,
   )
 
-  // TODO[主链路-16]: AgentRunner 是 LLM + tool loop 的执行引擎；solo 路径最终会调用 AgentRunner.streamSoloWorker。
+  // TODO[主链路-16]: 在此装配 AgentRunner（main 宿主入口）；solo 路径最终会委托 AgentRunner.streamSoloWorker，由 agent-runtime 推进推理轮次。
   const agentRunner = new AgentRunner(
     {
       runtimeHelper,

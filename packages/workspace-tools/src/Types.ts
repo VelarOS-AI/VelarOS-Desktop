@@ -83,7 +83,8 @@ export interface WorkspaceToolWorkspaceApi {
   findFiles: (options: WorkspaceFindFilesOptions) => Promise<WorkspaceFileEntry[]>
   getProjectInfo: () => Promise<WorkspaceProjectInfo>
   runVerificationPlan: (
-    options?: WorkspaceRunVerificationOptions
+    options?: WorkspaceRunVerificationOptions,
+    abortSignal?: AbortSignal
   ) => Promise<WorkspaceVerificationRunResult>
   searchInFiles: (options: WorkspaceSearchOptions) => Promise<WorkspaceSearchMatch[]>
   getGitStatus: () => Promise<WorkspaceGitStatusResult>

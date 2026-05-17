@@ -1,6 +1,12 @@
-import { cloneOrchestratorSnapshot, type OrchestratorRuntimeSnapshot } from '@velaros/agent-runtime'
-import { formatOrchestratorDenial } from '@velaros/agent-runtime'
-import { evaluateAndRecordOrchestratorToolPolicy } from '@velaros/agent-runtime'
+import {
+  cloneOrchestratorSnapshot,
+  evaluateAndRecordOrchestratorToolPolicy,
+  type EvidenceOperation,
+  EvidenceReplayRunner,
+  type EvidenceReplayRunResult,
+  formatOrchestratorDenial,
+  type OrchestratorRuntimeSnapshot,
+} from '@velaros/agent-runtime'
 
 import { AppError } from '@shared/error'
 
@@ -20,6 +26,15 @@ export type OrchestratorReplayToolResult =
   | { ok: true; output: unknown }
   | { ok: false; error: string }
 
+export interface OrchestratorReplayEvidenceInput {
+  operations: EvidenceOperation[]
+  toolContext: ToolContext
+  snapshot?: OrchestratorRuntimeSnapshot | null
+  abortSignal?: AbortSignal
+  maxCapsuleChars?: number
+  maxCapsulesPerOperation?: number
+}
+
 /**
  * Minimal Replay path for MVP.
  *
@@ -28,6 +43,29 @@ export type OrchestratorReplayToolResult =
  */
 export class OrchestratorReplayAudit {
   constructor(private readonly toolRegistry: ToolRegistry) {}
+
+  async executeEvidenceOperations(
+    input: OrchestratorReplayEvidenceInput
+  ): Promise<EvidenceReplayRunResult> {
+    const runner = new EvidenceReplayRunner({
+      executeTool: ({ toolCallId, toolName, args, abortSignal }) =>
+        this.executeTool({
+          toolCallId,
+          toolName,
+          args,
+          toolContext: input.toolContext,
+          snapshot: input.snapshot,
+          abortSignal: abortSignal ?? input.abortSignal,
+        }),
+    })
+
+    return runner.run({
+      operations: input.operations,
+      abortSignal: input.abortSignal,
+      maxCapsuleChars: input.maxCapsuleChars,
+      maxCapsulesPerOperation: input.maxCapsulesPerOperation,
+    })
+  }
 
   async executeTool(input: OrchestratorReplayToolInput): Promise<OrchestratorReplayToolResult> {
     const tool = this.toolRegistry.get(input.toolName)

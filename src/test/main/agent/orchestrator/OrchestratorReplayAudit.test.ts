@@ -150,3 +150,112 @@ test('OrchestratorReplayAudit rejects replay writes through the shared policy co
   assert.equal(traces[0]?.phase, 'Replay')
   assert.equal(traces[0]?.allowed, false)
 })
+
+test('OrchestratorReplayAudit turns evidence operations into compact capsules', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { OrchestratorReplayAudit } =
+    await import('../../../../main/agent/OrchestratorReplay')
+  const { OrchestratorRuntimeState } =
+    await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      permissions: ['fs:read'],
+      execute: async () => ({
+        snapshot: { path: 'src/a.ts', revision: 'rev-1' },
+        range: { startLine: 10, endLine: 20 },
+        content: 'export function targetThing() {\n  return "expected fact";\n}\n',
+      }),
+    }) as never
+  toolRegistry.getDescriptor = (toolName: string) =>
+    ({
+      name: toolName,
+      description: '',
+      permissions: ['fs:read'],
+      categoryId: 'workspace-inspect',
+      systemEnabled: true,
+    }) as never
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+
+  const orchestrator = new OrchestratorRuntimeState({
+    mode: 'on',
+    phase: 'Mutate',
+    phaseRunId: 'phase-live',
+  })
+  const replayAudit = new OrchestratorReplayAudit(toolRegistry as never)
+  const result = await replayAudit.executeEvidenceOperations({
+    operations: [
+      {
+        id: 'read-target',
+        tool: 'velaros_workspace_read',
+        args: { path: 'src/a.ts', range: { startLine: 10, endLine: 20 }, maxChars: 1000 },
+        purpose: '确认 targetThing 的返回值',
+        expectedFact: 'expected fact',
+      },
+    ],
+    toolContext: {
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: {
+        recordToolResult: () => undefined,
+      },
+      orchestrator,
+    } as never,
+  })
+
+  assert.equal(result.partial, false)
+  assert.equal(result.failures.length, 0)
+  assert.equal(result.capsules.length, 1)
+  assert.equal(result.capsules[0]?.sourceOp, 'read-target')
+  assert.equal(result.capsules[0]?.path, 'src/a.ts')
+  assert.equal(result.capsules[0]?.revision, 'rev-1')
+  assert.equal(result.capsules[0]?.expectedFactStatus, 'satisfied')
+  assert.equal(result.capsules[0]?.range?.startLine, 10)
+  assert.match(result.capsules[0]?.contentHash ?? '', /^fnv1a:/)
+  assert.deepEqual(result.replayToolCallIds, ['replay:read-target:1'])
+  assert.equal(orchestrator.listToolTraces().length, 1)
+})
+
+test('Evidence replay marks truncated capsules when expected facts fall outside the budget', async () => {
+  const { buildEvidenceCapsules, EvidenceReplayRunner } = await import('@velaros/agent-runtime')
+  const operation = {
+    id: 'read-large',
+    tool: 'velaros_workspace_read',
+    args: { path: 'src/a.ts', maxChars: 10 },
+    expectedFact: 'needle at the end',
+  }
+  const output = {
+    snapshot: { path: 'src/a.ts', revision: 'rev-1' },
+    content: `${'x'.repeat(100)} needle at the end`,
+  }
+  const [capsule] = buildEvidenceCapsules(
+    operation,
+    output,
+    {
+      maxCapsuleChars: 24,
+      maxCapsules: 1,
+    }
+  )
+
+  assert.equal(capsule?.path, 'src/a.ts')
+  assert.equal(capsule?.expectedFactStatus, 'truncated')
+  assert.equal(capsule?.truncatedReason, 'maxCapsuleChars:24')
+  assert.ok(capsule?.snippet?.includes('[truncated]'))
+
+  const runner = new EvidenceReplayRunner({
+    executeTool: async () => ({ ok: true, output }),
+  })
+  const result = await runner.run({
+    operations: [operation],
+    maxCapsuleChars: 24,
+  })
+  assert.equal(result.partial, true)
+})

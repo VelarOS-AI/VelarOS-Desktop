@@ -119,7 +119,7 @@
 文件：
 
 - `src/main/workspace/domain`
-- `src/main/storage/workspace`
+- `src/main/workspace/storage`
 - `packages/workspace-tools/src/Collection.ts`
 
 职责：

@@ -313,6 +313,8 @@ class MainBootstrap {
     windowOptions: Electron.BrowserWindowConstructorOptions,
     defaults: WindowDefaultsOptions = {},
   ): Electron.BrowserWindowConstructorOptions {
+    const includePreload = defaults.includePreload ?? true
+
     return {
       show: false,
       paintWhenInitiallyHidden: true,
@@ -320,7 +322,7 @@ class MainBootstrap {
       titleBarStyle: 'hiddenInset',
       ...windowOptions,
       webPreferences: {
-        ...(defaults.includePreload ? { preload: join(__dirname, '../preload/index.js') } : {}),
+        ...(includePreload ? { preload: join(__dirname, '../preload/index.js') } : {}),
         sandbox: false,
         backgroundThrottling: false,
         ...(windowOptions.webPreferences ?? {}),

@@ -2,7 +2,7 @@
 
 ## 模块范围
 
-- 代码目录：`src/main/storage/**`
+- 代码目录：`src/main/storage/core/**`、`src/main/storage/migrations/**`、各 feature 自有 storage 目录、以及拥有独立 runtime 的 packages。
 - 上游：domain、services、runtime factory
 - 下游：文件系统、SQLite、LanceDB、shell、平台命令
 - 相关测试：`src/test/storage/**`
@@ -10,7 +10,7 @@
 ## 职责
 
 - 提供底层数据读写。
-- 管理 config、chat payload、memory/knowledge repository、vector store、workspace file/git/command、system store、migration。
+- 管理 core path/database/http/shell 基础设施、storage migration、config store、chat state/payload store、workspace git/command、system command/process/project/log store，以及 memory/knowledge package storage。
 - 负责基础转换和平台适配。
 - 通过 helper 封装可复用的底层算法。
 
@@ -23,37 +23,34 @@
 
 ## 入口文件
 
-- `storage/core/**`
-- `storage/config/**`
-- `storage/chat/**`
-- `storage/migrations/**`
-- `storage/memory/**`
-- `storage/knowledge/**`
-- `storage/workspace/**`
-- `storage/system/**`
-- `storage/selfIteration/**`
-- `storage/runtimeTarget/**`
+- `src/main/storage/core/**`
+- `src/main/storage/migrations/**`
+- `src/main/config/{Store,Schema,Normalizer}.ts`
+- `src/main/chat/{StateStore,PayloadStore,ActiveContextStore,ContextRetrievalIndexStore}.ts`
+- `src/main/workspace/storage/**`
+- `src/main/system/storage/**`
+- `src/main/selfIteration/{RunStore,RuntimeProcess,RuntimeWorkspace,TargetProcess,TargetWorkspace}.ts`
+- `packages/memory-knowledge/src/**`
 
 ## 主流程示例
 
 ```text
 MemoryDomainService
-  -> MemoryRepository / MemoryVectorStore
-  -> Database / LanceDB / EmbeddingService
+  -> packages/memory-knowledge Runtime
+  -> SQLite / LanceDB / EmbeddingService
 ```
 
 ```text
 WorkspaceDomainService
-  -> WorkspaceFileStore
-  -> WorkspaceFileSearchService / WorkspaceFileEditService
-  -> WorkspacePathHelper / WorkspaceSearchHelper / WorkspaceEditHelper
-  -> fs/promises
+  -> WorkspaceKernelRegistry
+  -> @velaros/workspace kernel
+  -> filesystem / plugins / transaction preview cache
 ```
 
 ```text
 WorkspaceDomainService
-  -> WorkspaceGitStore
-  -> WorkspaceGitCommandRunner / WorkspaceGitLineStatsService / WorkspaceGitFileActionService
+  -> GitStore
+  -> CommandRunner / GitParser / LineStats / FileActions
   -> git CLI / shell environment
 ```
 
@@ -69,23 +66,23 @@ ConfigService / runtime factories
 - `MemoryVectorStore` 只维护当前 LanceDB memory vector schema，不再运行旧 archived 字段归一化。
 - `MemoryVectorSchemaHelper` 只保留当前 scalar index descriptor 判断工具。
 - storage migration 列表不保留已退场的旧 memory chunk FTS 清理迁移；新增 migration 时按当前 schema 和 repository 语义推进。
+- workspace 文件读写/search/symbols 已由 `@velaros/workspace` kernel 承担；Desktop storage 只保留 Git、命令、路径和 preview/cache 等宿主能力。
 
 ## 扩展点
 
 - 新增持久化表：schema、migration、repository、domain 顺序推进。
-- 新增 workspace 基础能力：store/helper 先实现，domain 再暴露业务语义。
-- 新增平台命令：system/workspace command runner 统一封装；workspace Git 命令执行优先扩展 `WorkspaceGitCommandRunner`。
-- 新增 workspace Git line stats 或文件 stage/unstage/discard 行为：优先扩展 `WorkspaceGitLineStatsService` 或 `WorkspaceGitFileActionService`，保持 `WorkspaceGitStore` façade 稳定。
-- 新增 config 字段：先同步 `configSchemas.ts` 和 shared config 类型，再扩展 `ConfigStoreNormalizer`，保持 `ConfigStore` 只做持久化 façade。
+- 新增 workspace 基础能力：优先判断属于 `@velaros/workspace` kernel 还是 Desktop 宿主 storage；Desktop 侧 store/helper 先实现，domain 再暴露业务语义。
+- 新增平台命令：system/workspace command runner 统一封装；workspace Git 命令执行优先扩展 `src/main/workspace/storage/git/**`。
+- 新增 workspace Git line stats 或文件 stage/unstage/discard 行为：优先扩展 `LineStats.ts`、`FileActions.ts` 或 `Store.ts`，保持 `GitStore` façade 稳定。
+- 新增 config 字段：先同步 `src/main/config/Schema.ts` 和 shared config 类型，再扩展 `ConfigStoreNormalizer`，保持 `ConfigStore` 只做持久化 façade。
 
 ## 测试锚点
 
 - `src/test/storage/core/**`
-- `src/test/storage/config/**`
-- `src/test/storage/memory/**`
-- `src/test/storage/workspace/**`
-- `src/test/storage/system/**`
-- `src/test/storage/selfIteration/**`
+- `src/test/storage/**`
+- `src/test/domain/**`
+- `src/test/main/**`
+- package 自有测试（例如 `packages/workspace/test/**`）
 
 ## 常见风险
 

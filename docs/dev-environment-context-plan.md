@@ -15,13 +15,13 @@
 
 - `src/main/system/domain/Service.ts`
   已经是系统级能力总入口，适合继续承接“观测 / 发现 / 推断”。
-- `src/main/storage/system/SystemCommandRunner.ts`
+- `src/main/system/storage/commands/Runner.ts`
   已经能跑系统级命令，适合承接 `ps` / `lsof` / `df` 等只读采样。
-- `src/main/storage/system/SystemSearchStore.ts`
+- `src/main/system/storage/search/Store.ts`
   已经有递归扫描、跳过大目录、限制深度等能力，适合复用到项目扫描。
-- `src/main/storage/workspace/WorkspaceProjectStore.ts`
-  已经能做单仓项目类型识别和脚本提取，适合升级成“对任意 repo root 做摘要”。
-- `src/main/storage/workspace/WorkspaceGitStore.ts`
+- `src/main/system/storage/Projects.ts` 与 `src/main/system/domain/Project.ts`
+  已经能做项目发现、项目类型识别和摘要，适合继续作为“任意 repo root 摘要”的入口。
+- `src/main/workspace/storage/git/Store.ts`
   已经能拿 branch / changed files / clean status，适合并入项目上下文。
 - `src/main/workspace/domain/Roots.ts`
   已经有 session root、active root、多工作区切换，适合把“推断出的活跃项目”接回工作区体验。
@@ -31,16 +31,17 @@
 - 第一版先继续挂在现有 `system` 域，不要为了命名先做 `system -> desktop` 大迁移。
 - 等这条链跑通后，如果你后续确定要统一改名为 `desktop`，再做一轮语义迁移更稳。
 
-## 当前缺口
+## 当前状态与缺口
 
-现有能力还缺 4 个关键底层件：
+当前实现已经具备主要底层件：
 
-1. 进程 / 端口 / 资源的结构化采样。
-2. 项目扫描结果的缓存与排序。
-3. 命令执行历史和后台任务的结构化沉淀。
-4. 证据化推断层，把系统数据和项目数据拼成结论。
+1. 进程 / 端口 / 资源的结构化采样：`src/main/system/storage/process/**`。
+2. 项目发现与排序：`src/main/system/storage/Projects.ts`、`src/main/system/domain/Project.ts`。
+3. 命令执行历史和后台任务沉淀：`src/main/system/storage/commands/{Journal,BackgroundTasks}.ts`。
 
-其中第三项最值得优先补，因为它能同时支撑：
+仍需继续增强的是证据化推断层：把系统数据和项目数据拼成可解释结论，并把结论稳定注入 Agent 运行态。
+
+命令日志与后台任务已经是后续能力的关键证据源，能支撑：
 
 - `list_background_tasks`
 - `read_recent_logs`
@@ -59,7 +60,7 @@
 - `packages/system-tools/src/Collection.ts`
 - `src/main/system/Runtime.ts`
 
-### 二、在 `src/main/storage/system` 下新增只读观测与索引模块
+### 二、在 `src/main/system/storage` 下新增只读观测与索引模块
 
 建议新增：
 
@@ -82,9 +83,9 @@
 
 建议复用而不是重写：
 
-- `WorkspaceProjectStore`
+- `ProjectDiscovery` / `SystemProjectDomain`
   提取项目类型、脚本、包管理器。
-- `WorkspaceGitStore`
+- `GitStore`
   提取 git branch、dirty 状态、改动文件。
 
 更好的做法不是把这两份逻辑复制到 `system` 域，而是把它们提炼出“给定 rootPath 做摘要”的可复用 helper，然后让 `ProjectDiscoveryStore` 和 `get_project_context` 直接调用。
@@ -130,7 +131,7 @@ interface InferenceEvidence {
 
 ### 二、SQLite 持久化建议
 
-当前 `src/main/storage/core/Schema.ts` 只有 memory 相关表。建议新增两到三个轻量表，不要一次做太重：
+当前 SQLite migration 入口在 `src/main/storage/migrations/**`，配置 schema 在 `src/main/config/Schema.ts`。建议新增两到三个轻量表，不要一次做太重：
 
 1. `command_runs`
    存命令、cwd、scope、exit code、background、pid、log path、started/finished time、verification summary。
@@ -141,7 +142,7 @@ interface InferenceEvidence {
 
 对应新增迁移：
 
-- `src/main/storage/migrations/Migration002DevEnvironment.ts`
+- 后续新增时使用下一个连续 migration 版本，例如 `src/main/storage/migrations/Migration003DevEnvironment.ts`
 
 ### 三、为什么先不把所有原始采样都落库
 
@@ -160,23 +161,22 @@ MVP 只持久化“对推断有价值的结构化事实”即可：
 
 ## API / 工具落地顺序
 
-## Phase 0：先补命令日志与后台任务底座
+## Phase 0：命令日志与后台任务底座
 
-这是最应该优先插入的一步，建议在正式做新工具前先完成。
+这一步当前已经落地，后续改动以现有 store 为入口，不另起一套并行实现。
 
 ### 产出
 
-- `SystemCommandJournalStore`
-- `SystemBackgroundTaskStore`
-- `WorkspaceCommandRunner` 和 `SystemCommandRunner` 执行后自动写入 journal
+- `systemCommandJournalStore`
+- `systemBackgroundTaskStore`
+- `WorkspaceCommandRunner` 和 `SystemCommandRunner` 执行后写入 journal
 
 ### 需要改的文件
 
-- `src/main/storage/workspace/WorkspaceCommandRunner.ts`
-- `src/main/storage/system/SystemCommandRunner.ts`
+- `src/main/workspace/storage/commands/Runner.ts`
+- `src/main/system/storage/commands/Runner.ts`
 - `src/main/system/domain/Service.ts`
 - `src/main/system/Runtime.ts`
-- `src/main/storage/core/Schema.ts`
 - `src/main/storage/migrations/index.ts`
 
 ### 这一步做成后能立刻获得
@@ -264,7 +264,7 @@ macOS 第一版建议命令：
 - 跳过 `.git`、`node_modules`、`dist`、`build`、`out`
 - 结果缓存到 `project_index`
 
-项目识别依据沿用并扩展 `WorkspaceProjectStore`：
+项目识别依据沿用并扩展 `ProjectDiscovery` / `SystemProjectDomain`：
 
 - `.git`
 - `package.json`
@@ -330,8 +330,8 @@ macOS 第一版建议命令：
 
 组合来源：
 
-- `WorkspaceProjectStore`
-- `WorkspaceGitStore`
+- `ProjectDiscovery` / `SystemProjectDomain`
+- `GitStore`
 - `SystemBackgroundTaskStore`
 - `SystemPortStore`
 - `command_runs`
@@ -445,8 +445,8 @@ macOS 第一版建议命令：
 
 - `src/shared/types/system.ts`
 - `src/shared/constants/config.ts`
-- `src/main/storage/config/configSchemas.ts`
-- `src/main/storage/config/ConfigStore.ts`
+- `src/main/config/Schema.ts`
+- `src/main/config/Store.ts`
 
 ### 设置页 UI
 

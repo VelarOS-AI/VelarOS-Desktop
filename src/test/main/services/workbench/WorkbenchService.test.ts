@@ -446,6 +446,27 @@ test('WorkbenchService rejects unsafe command inputs and reports timeouts', asyn
   })
 })
 
+test('WorkbenchService stages newly created files in git repositories', async () => {
+  await withTempProject(async (rootPath) => {
+    initGitRepository(rootPath)
+    await mkdir(join(rootPath, 'src'), { recursive: true })
+
+    const service = new WorkbenchService()
+    await service.createEntry({
+      projectRoot: rootPath,
+      parentPath: 'src',
+      name: 'tracked.ts',
+      type: 'file',
+    })
+
+    const status = execFileSync('git', ['status', '--short'], {
+      cwd: rootPath,
+      encoding: 'utf8',
+    })
+    assert.match(status, /^A {2}src\/tracked\.ts$/m)
+  })
+})
+
 test('WorkbenchService rejects unsafe entry mutations', async () => {
   await withTempProject(async (rootPath) => {
     await mkdir(join(rootPath, 'src', 'nested'), { recursive: true })

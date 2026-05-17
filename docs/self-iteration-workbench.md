@@ -309,15 +309,18 @@ promotion intent 使用专门 marker 提取，避免普通总结误触发主机�
 主进程：
 
 - `src/main/selfIteration/Domain.ts`
-- `src/main/storage/selfIteration/SelfIterationRunStore.ts`
-- `src/main/storage/selfIteration/SelfIterationTargetProcessStore.ts`
-- `src/main/storage/selfIteration/SelfIterationTargetWorkspaceStore.ts`
-- `src/main/storage/selfIteration/SelfIterationTargetInspector.ts`
+- `src/main/selfIteration/RunStore.ts`
+- `src/main/selfIteration/RuntimeProcess.ts`
+- `src/main/selfIteration/RuntimeWorkspace.ts`
+- `src/main/selfIteration/TargetProcess.ts`
+- `src/main/selfIteration/TargetWorkspace.ts`
+- `packages/agent-runtime/src/self/target-inspector.ts`
 - `src/main/selfIteration/Service.ts`
 
 渲染层：
 
-- `src/renderer/src/features/devConsole/DevConsolePage.tsx`
+- `src/renderer/src/pages/DevConsolePage.tsx`
+- `src/renderer/src/features/devConsole/DevConsolePagePresentation.tsx`
 - `src/renderer/src/features/devConsole/hooks/useSelfIterationLedger.ts`
 - `src/renderer/src/features/devConsole/hooks/useSelfIterationTarget.ts`
 - `src/renderer/src/features/devConsole/hooks/useSelfIterationTargetInspection.ts`

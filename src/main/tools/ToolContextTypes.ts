@@ -195,6 +195,8 @@ export interface CodingSessionSnapshot {
   latestVerificationStatus: WorkspaceVerificationStatus | null
   /** 当前仍需要处理的验证失败。 */
   activeVerificationFailure: CodingVerificationFailure | null
+  /** 本会话内连续验证失败次数；成功验证后清零。 */
+  consecutiveVerificationFailures?: number
 }
 
 /** Agent 执行期间的代码会话跟踪 API。 */
@@ -310,7 +312,8 @@ export interface ToolWorkspaceApi {
   getProjectInfo: () => Promise<WorkspaceProjectInfo>
   /** 执行验证计划并返回结构化结果。 */
   runVerificationPlan: (
-    options?: WorkspaceRunVerificationOptions
+    options?: WorkspaceRunVerificationOptions,
+    abortSignal?: AbortSignal
   ) => Promise<WorkspaceVerificationRunResult>
   /** 按范围读取单个文件。 */
   readFile: (

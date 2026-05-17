@@ -160,7 +160,7 @@ export function renderFailedVerificationReminder(args: {
 /**
  * 一般性验证提醒：进入收尾阶段但还未运行验证。
  *
- * 不引用具体工具名，由模型按动态能力地图自己选 workspace-execute 类工具。
+ * 不引用具体工具名，由模型按运行态工具索引提示自己选 workspace-execute 类工具。
  */
 export function renderVerificationReminder(args: {
   snapshot: CodingSessionSnapshot

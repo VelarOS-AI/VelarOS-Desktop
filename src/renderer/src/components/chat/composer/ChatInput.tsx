@@ -1,6 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 
-import { ImagePreviewDialog, Inline, Stack, Textarea } from '@velaros/ui-foundation'
+import {
+  type CascadingMenuSubmenuLayout,
+  ImagePreviewDialog,
+  Inline,
+  Stack,
+  Textarea,
+} from '@velaros/ui-foundation'
 
 import type { ChatPromptFeatureId, CodingOrchestratorMode } from '@shared/types'
 import { buildChatInputComposerAddMenuProps } from '@hooks/chat/composer/buildChatInputComposerAddMenuProps'
@@ -105,6 +111,7 @@ export interface ChatInputControl {
 interface ChatInputProps {
   control: ChatInputControl
   density?: 'default' | 'compact'
+  addMenuSubmenuLayout?: CascadingMenuSubmenuLayout
 }
 
 export type {
@@ -117,7 +124,11 @@ export type {
 const cx = StyleUtils.bindCx(styles)
 
 // ── 主组件 ──────────────────────────────────────────────────────────────────
-export function ChatInput({ control, density = 'default' }: ChatInputProps): React.ReactElement {
+export function ChatInput({
+  control,
+  density = 'default',
+  addMenuSubmenuLayout,
+}: ChatInputProps): React.ReactElement {
   const { t, locale, messageLatest: globalMessageLatest, tLatest } =
     useStableGlobalMessageTranslate()
   const { openMicrophoneSettings } = useChatMicrophoneSettingsAction()
@@ -346,6 +357,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     activeSubmenuId: composerSubmenuId,
     onActiveSubmenuChangeFromCascading: handleComposerActiveSubmenuChange,
     onCloseSubmenus: closeComposerSubmenus,
+    submenuLayout: addMenuSubmenuLayout,
     composerOfficeDetailOpen,
     setComposerOfficeDetailOpen,
     onSelectFilesClick: handleSelectFiles,

@@ -168,7 +168,7 @@
 - **防回归**：
   - `QueryLoop` 的 reminder 路径有 `QueryLoop.test.ts`（如有）覆盖；手动冒烟时观察 coding 任务是否在每次 edit 后还触发额外验证轮。
   - `AutoVerification.test.ts` 覆盖 remind/block/urgent 分支。
-  - `TickLoopReminders.test.ts` 覆盖 mode × phase × autoVerificationMode 路由矩阵；任何动 `tickLoopReminders` 的改动必须先跑这个文件。
+  - `RuntimeReminderScheduler.test.ts` 覆盖 reminder 路由矩阵；任何动 runtime reminder 调度的改动必须先跑这个文件。
   - 新增 reminder 类机制时必须确认只在收尾轮注入；新增向 system prompt 注入的上下文时问自己"这是每轮需要的，还是模型主动要时才需要"。
   - 新增写入类工具时在 description 末尾加信任声明。
 

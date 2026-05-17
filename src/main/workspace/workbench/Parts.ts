@@ -1,4 +1,5 @@
 import { CommandHelper } from '../storage/commands/Helpers'
+import { GitNewFileTracker } from '../storage/git/NewFileTracker'
 
 import { CommandRunner } from './CommandRunner'
 import { DirectoryListing } from './DirectoryListing'
@@ -22,10 +23,11 @@ function createWorkbenchParts(): WorkbenchParts {
   const paths = new PathResolver()
   const entries = new DirectoryEntries(paths)
   const commandHelper = new CommandHelper()
+  const gitNewFileTracker = new GitNewFileTracker()
 
   return {
     directories: new DirectoryListing(paths, entries),
-    files: new FileOperations(paths, entries),
+    files: new FileOperations(paths, entries, gitNewFileTracker),
     search: new SearchIndex(paths, entries),
     languageServices: new WorkbenchLanguageServices(paths),
     commands: new CommandRunner(paths, commandHelper),

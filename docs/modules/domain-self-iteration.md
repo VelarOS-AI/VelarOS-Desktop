@@ -5,7 +5,7 @@
 - Main domain/service/runtime/storage：`src/main/selfIteration/**`
 - Target inspector package：`packages/agent-runtime/src/self/**`
 - System tools：`packages/system-tools/src/SelfIteration.ts`
-- 相关测试：`src/test/domain/selfIteration/**`、`src/test/storage/selfIteration/**`、`src/test/renderer/features/devConsole/**`
+- 相关测试：`src/test/domain/selfIteration/**`、`src/test/tools/collections/SystemSelfIterationTools.test.ts`、`src/test/renderer/features/devConsole/**`
 
 ## 职责
 
@@ -34,6 +34,5 @@
 ## 测试锚点
 
 - `src/test/domain/selfIteration/SelfIterationDomainService.test.ts`
-- `src/test/storage/selfIteration/SelfIterationTargetWorkspaceStore.test.ts`
+- `src/test/tools/collections/SystemSelfIterationTools.test.ts`
 - `src/test/renderer/features/devConsole/**`
-

@@ -24,13 +24,13 @@ function createPromotion(changedFiles: string[]): SelfIterationPromotionResult {
 test('getSelfIterationHostRestartChangedFiles detects main-process restart files', () => {
   assert.deepEqual(
     getSelfIterationHostRestartChangedFiles([
-      'src/main/agent/prompts/BuiltInPromptCatalog.ts',
+      'packages/agent-runtime/src/prompts/catalog.ts',
       './src/preload/index.ts',
       'src/renderer/src/pages/DevConsolePage.tsx',
       'docs/self-iteration-workbench.md',
       'package.json',
     ]),
-    ['src/main/agent/prompts/BuiltInPromptCatalog.ts', 'src/preload/index.ts', 'package.json']
+    ['packages/agent-runtime/src/prompts/catalog.ts', 'src/preload/index.ts', 'package.json']
   )
 })
 

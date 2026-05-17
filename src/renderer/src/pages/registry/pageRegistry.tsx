@@ -1,10 +1,9 @@
 import type { ReactElement } from 'react'
 import { Navigate } from 'react-router-dom'
 
-import chatPageDefinition from './chat.page'
-import componentLibraryPageDefinition from './component-library.page'
-import devConsolePageDefinition from './dev-console.page'
-import memoryPageDefinition from './memory.page'
+import { AppError } from '@shared/error'
+
+import { PageDefinitionList } from './pageDefinitions'
 import {
   isPageVisible,
   type PageDefinition,
@@ -15,43 +14,23 @@ import {
   type PageRouteRenderContext,
   type PageSessionKind,
 } from './pageTypes'
-import settingsPageDefinition from './settings.page'
-import workbenchPageDefinition from './workbench.page'
-
-interface PageRegistrationModule {
-  default: PageDefinition
-}
-
-const fallbackPageModules: Record<string, PageRegistrationModule> = {
-  './chat.page.tsx': { default: chatPageDefinition },
-  './workbench.page.tsx': { default: workbenchPageDefinition },
-  './memory.page.tsx': { default: memoryPageDefinition },
-  './dev-console.page.tsx': { default: devConsolePageDefinition },
-  './component-library.page.tsx': { default: componentLibraryPageDefinition },
-  './settings.page.tsx': { default: settingsPageDefinition },
-}
-
-const pageModules =
-  typeof import.meta.glob === 'function'
-    ? import.meta.glob<PageRegistrationModule>('./*.page.tsx', { eager: true })
-    : fallbackPageModules
 
 function buildPageDefinitions(): readonly PageDefinition[] {
-  const definitions = Object.values(pageModules)
-    .map((module) => module.default)
-    .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id))
+  const definitions = [...PageDefinitionList].sort(
+    (left, right) => left.order - right.order || left.id.localeCompare(right.id)
+  )
   const expectedIds = new Set<PageId>(PageIds)
   const seenIds = new Set<PageId>()
   const violations: string[] = []
 
   for (const definition of definitions) {
     if (!expectedIds.has(definition.id)) {
-      violations.push(`${definition.id}: page id is not listed in PageIds.`)
+      violations.push(`${definition.id}: 页面 id 未列入 PageIds。`)
       continue
     }
 
     if (seenIds.has(definition.id)) {
-      violations.push(`${definition.id}: duplicate page id.`)
+      violations.push(`${definition.id}: 页面 id 重复。`)
       continue
     }
 
@@ -60,13 +39,14 @@ function buildPageDefinitions(): readonly PageDefinition[] {
 
   for (const pageId of PageIds) {
     if (!seenIds.has(pageId)) {
-      violations.push(`${pageId}: missing *.page.tsx registration.`)
+      violations.push(`${pageId}: 缺少页面定义。`)
     }
   }
 
-  if (violations.length) {
-    throw new Error(
-      `Invalid page registry:\n${violations.map((violation) => `- ${violation}`).join('\n')}`
+  if (violations.some((violation) => !!violation)) {
+    throw new AppError(
+      'VALIDATION',
+      `页面注册无效：\n${violations.map((violation) => `- ${violation}`).join('\n')}`
     )
   }
 
@@ -99,7 +79,9 @@ export function getPageDefinition(pageId: PageId): PageDefinition {
   return PageDefinitionById[pageId]
 }
 
-export function getPageDefinitionForSessionKind(kind: PageSessionKind): PageDefinition | undefined {
+export function getPageDefinitionForSessionKind(
+  kind: PageSessionKind
+): LooseOptional<PageDefinition> {
   return PageDefinitions.find((definition) => definition.sessionKind === kind)
 }
 
@@ -115,7 +97,7 @@ export function renderPageRoute(
   definition: PageDefinition,
   context: PageRouteRenderContext,
   gateContext: PageGateContext
-): ReactElement | null {
+): LooseOptional<ReactElement> {
   if (!isPageVisible(definition, gateContext)) {
     return <Navigate to={DefaultPagePath} replace />
   }

@@ -7,7 +7,7 @@
 | 模块 | 代码范围 | 文档 |
 | --- | --- | --- |
 | 主进程启动与装配 | `src/main/bootstrap/**` | [bootstrap.md](./bootstrap.md) |
-| IPC 与 preload 边界 | `src/main/*/Ipc.ts`、`src/main/system/ipc/**`、`src/main/ipc/**`、`src/preload/**` | [ipc.md](./ipc.md) |
+| IPC 与 preload 边界 | `src/main/*/Ipc.ts`、`src/main/ipc/**`、`src/preload/**` | [ipc.md](./ipc.md) |
 | 应用服务门面 | `src/main/{chat,config,knowledge,memory,model,selfIteration,system,tools,workspace}/**` | [services.md](./services.md) |
 | Agent runtime | `src/main/agent/**`、`packages/agent-runtime/src/**` | [agent-runtime.md](./agent-runtime.md) |
 | Agent reminders | `packages/agent-runtime/src/reminders/**` | [agent-reminders.md](./agent-reminders.md) |
@@ -42,4 +42,3 @@
 - 修改模块前先读对应文档的职责、入口和测试锚点。
 - 新增长期模块时复制 [../harness/module-doc-template.md](../harness/module-doc-template.md)。
 - 代码改变模块入口、职责、主流程、协议或测试锚点时，同步更新对应文档。
-

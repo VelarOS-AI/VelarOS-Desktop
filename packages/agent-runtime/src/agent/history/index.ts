@@ -1,3 +1,12 @@
+export type {
+  ContextUsageEstimate,
+  HistoryCompactionResult,
+  HistorySanitizationResult,
+} from './compaction'
+export {
+  AgentHistoryHelper,
+  AgentHistoryHelper as HistoryHelper,
+} from './compaction'
 export type { ParsedContextOSGeneratedMessage } from './contextOSMessage'
 export {
   buildContextOSGeneratedAssistantMessage,
@@ -12,15 +21,6 @@ export {
   PinnedEvidenceMarker,
   readCompactionSummaryBody,
 } from './contextOSMessage'
-export type {
-  ContextUsageEstimate,
-  HistoryCompactionResult,
-  HistorySanitizationResult,
-} from './compaction'
-export {
-  AgentHistoryHelper,
-  AgentHistoryHelper as HistoryHelper,
-} from './compaction'
 export {
   AgentHistorySummaryHighlightHelper,
   AgentHistorySummaryHighlightHelper as SummaryHighlights,

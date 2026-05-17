@@ -216,9 +216,12 @@ class ChatExecutionCoordinator {
       'summary-assembler',
       'persist-view',
     ]
-    const evidenceLedger = contextEvidenceLedger.selectCompactionEvidence(
-      request.evidenceLedger ?? []
+    const reconciledEvidenceLedger = contextEvidenceLedger.reconcileEvidenceFreshness(
+      request.evidenceLedger ?? [],
+      request.workspaceTruth
     )
+    const evidenceLedger =
+      contextEvidenceLedger.selectCompactionEvidence(reconciledEvidenceLedger)
     const retrievalHandles = contextRetrievalPlanner.buildHandles({
       sessionId: request.sessionId,
       messages: request.messages,
