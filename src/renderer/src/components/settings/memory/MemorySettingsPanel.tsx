@@ -89,6 +89,25 @@ function MemorySettingsPanelBody({ vm }: { vm: MemorySettingsViewModel }): React
           borderless
           rootStyle={{ flex: '1 1 0%', minHeight: 0 }}
           bodyMaxHeight={layout.bodyScrollMaxHeightPx}
+          tableFooterSlot={
+            selection.count > 0 ? (
+              <MemoryBatchActionDock
+                visible
+                count={selection.count}
+                submitting={overview.submitting}
+                canArchive={selection.canArchive}
+                onArchive={() => {
+                  void actions.runBatchArchive()
+                }}
+                onDelete={() => {
+                  actions.openBatchDeleteDialog()
+                }}
+                onClear={() => {
+                  actions.clearRowSelection()
+                }}
+              />
+            ) : undefined
+          }
         />
       </div>
 
@@ -137,22 +156,6 @@ function MemorySettingsPanelBody({ vm }: { vm: MemorySettingsViewModel }): React
         }}
         onConfirm={() => {
           void actions.confirmBatchDelete()
-        }}
-      />
-
-      <MemoryBatchActionDock
-        visible={selection.count > 0}
-        count={selection.count}
-        submitting={overview.submitting}
-        canArchive={selection.canArchive}
-        onArchive={() => {
-          void actions.runBatchArchive()
-        }}
-        onDelete={() => {
-          actions.openBatchDeleteDialog()
-        }}
-        onClear={() => {
-          actions.clearRowSelection()
         }}
       />
     </>

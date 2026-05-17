@@ -13,6 +13,7 @@ export type { AirJellySession } from './AirJellyGatewaySessionStore'
 export type { AirJellyGatewayRuntimeConfig } from './AirJellyGatewaySigner'
 export {
   AirJellyModelAdapter,
+  applyAirJellyOpenRouterReasoningRequestBody,
   createAirJellyReasoningProviderOptions,
   shouldEnableAirJellyReasoning,
 } from './AirJellyModelAdapter'

@@ -4,7 +4,10 @@ import {
   type ReactElement,
   useMemo,
 } from 'react'
-import { Prism as SyntaxHighlighter, type SyntaxHighlighterProps } from 'react-syntax-highlighter'
+import {
+  PrismAsyncLight as SyntaxHighlighter,
+  type SyntaxHighlighterProps,
+} from 'react-syntax-highlighter'
 import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
 
 import { CopyButton } from '@velaros/ui-velar'

@@ -10,9 +10,16 @@ import {
   createDevScopedName,
 } from './dev/electron-vite/rendererDevSupport'
 
+function isEnabledEnv(value: string | undefined): boolean {
+  return value === '1' || value?.toLowerCase() === 'true'
+}
+
 export default defineConfig(({ mode }) => {
-  const enableSourceMaps = mode !== 'production'
+  const enableDevSourceMaps = isEnabledEnv(process.env.VELAROS_DEV_SOURCEMAP)
+  const enableSourceMaps = mode !== 'production' && (mode !== 'development' || enableDevSourceMaps)
   const enableAirJelly = mode !== 'production'
+  const enableDevComponentBoundary =
+    mode === 'development' && isEnabledEnv(process.env.VELAROS_DEV_COMPONENT_BOUNDARY)
   const define = {
     __VELAROS_ENABLE_AIRJELLY__: JSON.stringify(enableAirJelly),
   }
@@ -40,8 +47,9 @@ export default defineConfig(({ mode }) => {
         },
         sourcemap: enableSourceMaps,
         rollupOptions: {
+          treeshake: mode === 'development' ? false : undefined,
           // @napi-rs/canvas is optional/native — keep it external
-          external: ['@napi-rs/canvas'],
+          external: ['@napi-rs/canvas', 'gpt-tokenizer/encoding/o200k_base'],
         },
       },
       resolve: {
@@ -149,7 +157,7 @@ export default defineConfig(({ mode }) => {
       },
       plugins: [
         createRendererBuildCspPlugin(),
-        createDevComponentBoundaryVitePlugin(mode),
+        ...(enableDevComponentBoundary ? [createDevComponentBoundaryVitePlugin()] : []),
         react(),
         tailwindcss(),
       ],

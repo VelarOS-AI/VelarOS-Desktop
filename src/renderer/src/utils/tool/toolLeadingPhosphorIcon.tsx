@@ -1,14 +1,20 @@
 import {
   ArchiveIcon,
+  ArrowsClockwiseIcon,
+  BinocularsIcon,
   BookOpenUserIcon,
   BrainIcon,
   BrowsersIcon,
   CodeIcon,
+  CrosshairSimpleIcon,
+  CpuIcon,
   FileDocIcon,
   FileTextIcon,
-  GearSixIcon,
+  FoldersIcon,
+  GaugeIcon,
   GitBranchIcon,
   GlobeIcon,
+  InfoIcon,
   LayoutIcon,
   ListChecksIcon,
   MagnifyingGlassIcon,
@@ -63,7 +69,19 @@ export function toolLeadingPhosphorIcon(
     case 'install':
       return <PlugsIcon size={s} weight="regular" className={cn} />
     case 'system-tools':
-      return <GearSixIcon size={s} weight="regular" className={cn} />
+      return <CpuIcon size={s} weight="regular" className={cn} />
+    case 'active-project-infer':
+      return <CrosshairSimpleIcon size={s} weight="regular" className={cn} />
+    case 'dev-environment-summary':
+      return <GaugeIcon size={s} weight="regular" className={cn} />
+    case 'project-discovery-rescan':
+      return <ArrowsClockwiseIcon size={s} weight="regular" className={cn} />
+    case 'workspace-roots-manage':
+      return <FoldersIcon size={s} weight="regular" className={cn} />
+    case 'project-catalog':
+      return <BinocularsIcon size={s} weight="regular" className={cn} />
+    case 'project-metadata':
+      return <InfoIcon size={s} weight="regular" className={cn} />
     case 'workspace-draft':
       return <TreeStructureIcon size={s} weight="regular" className={cn} />
     case 'generic':

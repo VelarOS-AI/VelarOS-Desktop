@@ -3,9 +3,9 @@ import { useMemoizedFn } from '@hooks/generic'
 import type { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { sleepMs } from '@utils/async/sleepMs'
 import type { useDevConsoleLocalState } from '@/features/devConsole/hooks/useDevConsoleLocalState'
-import type { useDevelopmentWorkspaceLock } from '@/features/devConsole/hooks/useDevelopmentWorkspaceLock'
-import type { useSelfIterationLedger } from '@/features/devConsole/hooks/useSelfIterationLedger'
-import type { useSelfIterationTarget } from '@/features/devConsole/hooks/useSelfIterationTarget'
+import type { DevelopmentWorkspaceLock } from '@/features/devConsole/hooks/useDevelopmentWorkspaceLock'
+import type { SelfIterationLedgerState } from '@/features/devConsole/hooks/useSelfIterationLedger'
+import type { SelfIterationTargetState } from '@/features/devConsole/hooks/useSelfIterationTarget'
 
 type MergeDevConsole = ReturnType<typeof useDevConsoleLocalState>[1]
 
@@ -15,14 +15,11 @@ export interface UseDevConsoleTargetRuntimeActionsInput extends MessagingRefs {
   targetIsLive: boolean
   targetCommand: string
   draftObjective: string
-  activeSelfRun: ReturnType<typeof useSelfIterationLedger>['activeRun']
+  activeSelfRun: SelfIterationLedgerState['activeRun']
   mergeDevConsole: MergeDevConsole
-  selfTarget: Pick<ReturnType<typeof useSelfIterationTarget>, 'start' | 'stop'>
-  selfIteration: Pick<
-    ReturnType<typeof useSelfIterationLedger>,
-    'ensureRun' | 'appendEvent'
-  >
-  workspaceLock: Pick<ReturnType<typeof useDevelopmentWorkspaceLock>, 'ensureActiveRoot'>
+  selfTarget: Pick<SelfIterationTargetState, 'start' | 'stop'>
+  selfIteration: Pick<SelfIterationLedgerState, 'ensureRun' | 'appendEvent'>
+  workspaceLock: Pick<DevelopmentWorkspaceLock, 'ensureActiveRoot'>
   closedLoopDefaultObjective: string
 }
 

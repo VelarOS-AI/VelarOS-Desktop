@@ -107,6 +107,7 @@
     "@types/node": "^22.0.0"
   },
   "dependencies": {
+    "diff": "^8.0.4",
     "typescript": "^5.0.0"
   }
 }

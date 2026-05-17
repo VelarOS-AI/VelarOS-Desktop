@@ -29,8 +29,10 @@ class MainServices {
   /** 应用 ready 后的预热入口：注册内置工具并恢复知识/记忆索引。 */
   public async warmup(): Promise<void> {
     this.services.toolService.warmup()
-    await this.services.knowledgeService.warmup()
-    await this.services.memoryService.warmup()
+    await Promise.all([
+      this.services.knowledgeService.warmup(),
+      this.services.memoryService.warmup(),
+    ])
   }
 
   /** 注册所有 ipcMain.handle；每个 Adapter 只负责协议入口，业务仍在 Service。 */

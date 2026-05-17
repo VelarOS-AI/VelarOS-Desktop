@@ -183,7 +183,12 @@ function DataTablePaginationBar({
   }))
 
   return (
-    <div className={'velar-data-table-pagination-bar'}>
+    <div
+      className={cn(
+        'velar-data-table-pagination-bar',
+        !summaryText && 'velar-data-table-pagination-bar-no-summary',
+      )}
+    >
       {summaryText ? (
         <p className={'velar-data-table-pagination-summary'}>{summaryText}</p>
       ) : null}
@@ -591,10 +596,24 @@ function DataTableInner<T>({
 
       {showFooter ? (
         <div className={'velar-data-table-footer-bar'}>
-          {footerSlot}
-          {pagination && !loading ? (
-            <DataTablePaginationBar config={pagination} rowCount={rowCount} />
-          ) : null}
+          <div
+            className={cn(
+              'velar-data-table-footer-row',
+              !footerSlot && pagination && !loading && 'velar-data-table-footer-row-pagination-only',
+              footerSlot &&
+                !(pagination && !loading) &&
+                'velar-data-table-footer-row-leading-only',
+            )}
+          >
+            {footerSlot ? (
+              <div className={'velar-data-table-footer-leading'}>{footerSlot}</div>
+            ) : null}
+            {pagination && !loading ? (
+              <div className={'velar-data-table-footer-pagination'}>
+                <DataTablePaginationBar config={pagination} rowCount={rowCount} />
+              </div>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </div>

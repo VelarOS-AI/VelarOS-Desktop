@@ -9,7 +9,7 @@ import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { sleepMs } from '@utils/async/sleepMs'
 import { rendererIpc } from '@/ipc'
 
-interface SelfIterationTargetInspectionState {
+export interface SelfIterationTargetInspectionState {
   snapshot: Nullable<SelfIterationTargetRuntimeSnapshot>
   isInspecting: boolean
   error: Nullable<string>

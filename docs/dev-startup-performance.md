@@ -1,0 +1,190 @@
+# Dev 启动性能优化说明
+
+## 老板版一句话
+
+这次优化把 Electron dev 启动前最慢的 main/preload 构建，从 Rollup/Vite 的全量 SSR dev 打包改成了 esbuild fast path，并把第三方依赖外置到运行时加载。启动前构建耗时从 **8.71s** 降到本机实测约 **50-110ms**，核心构建阶段提速约 **98%-99%**。
+
+## 优化前的问题
+
+`bun run dev` 之前直接执行 `electron-vite dev`。它会在启动 Electron 前先构建 main/preload，其中 main 进程走 Vite SSR build 和 Rollup 打包：
+
+```text
+vite v7.3.2 building ssr environment for development...
+✓ 791 modules transformed.
+out/main/index.js 15,130.45 kB │ map: 23,071.44 kB
+✓ built in 8.71s
+```
+
+这段慢的原因不是 renderer HMR，而是 dev 启动前每次都在做一次偏生产式的主进程 bundle：
+
+- 需要解析和转换约 791 个模块。
+- dev 默认写出 23MB 级别 sourcemap，额外增加 IO。
+- 大型数据依赖被卷进 main bundle，例如 tokenizer 表。
+- Rollup 会做比较重的模块图分析和 tree-shaking，这对 dev 冷启动不划算。
+
+## 指标对比
+
+以下数据来自本仓库本机实测，用于描述量级；不同机器会有波动。
+
+| 阶段                                   | main 构建耗时 |    main 产物 |    sourcemap | 说明                                       |
+| -------------------------------------- | ------------: | -----------: | -----------: | ------------------------------------------ |
+| 优化前 `electron-vite dev`             |         8.71s | 15,130.45 kB | 23,071.44 kB | 原始慢路径，791 modules transformed        |
+| 关闭 dev sourcemap 后                  |         5.48s | 15,130.39 kB |           无 | 少写 23MB map，启动快一截                  |
+| 外置 tokenizer + dev 禁用 tree-shaking |         3.66s | 12,941.84 kB |           无 | 仍走 Vite/Rollup，但减少分析和 bundle 内容 |
+| 当前 fast launcher                     |   约 50-110ms |    约 2.6 MB |       默认无 | esbuild 打包仓库源码，第三方依赖 external  |
+
+真实命令验证：
+
+```bash
+bun run dev:main-build
+# electron main/preload built with esbuild in 50-110ms
+
+node scripts/devElectronSmoke.mjs
+# Electron renderer loaded: http://localhost:520x/...
+# Electron dev smoke passed
+```
+
+## 做了什么
+
+### 1. 新增 fast dev launcher
+
+默认 `bun run dev` 已切到：
+
+```bash
+node scripts/devFast.mjs
+```
+
+它做三件事：
+
+1. 用 esbuild 构建 `src/main/index.ts` 和 `src/preload/index.ts`。
+2. 启动 renderer Vite dev server，保留原来的 Vite HMR。
+3. 启动 Electron，并注入 `ELECTRON_RENDERER_URL`。
+
+这样 renderer 开发体验不变，但 main/preload 不再先走完整 Rollup dev build。
+
+### 2. 第三方依赖运行时外置
+
+fast path 只打包仓库源码，第三方包保持 external：
+
+```text
+仓库源码：bundle 到 out/main/index.js
+node_modules：Electron 运行时按需 require/import
+```
+
+收益：
+
+- main bundle 从 15MB 级别降到约 2.6MB。
+- 不再在 dev 启动时解析大型第三方包。
+- tokenizer、AI SDK、Office 相关包等不再拖慢启动前构建。
+
+这个改动顺手暴露并修复了一个隐性依赖问题：`@velaros/workspace` 实际运行需要 `diff`，现在已补到依赖声明。
+
+### 3. dev 默认关闭 main/preload sourcemap
+
+普通 dev 启动不再写 `out/main/*.map`：
+
+```bash
+bun run dev
+```
+
+需要调试 main/preload sourcemap 时再显式开启：
+
+```bash
+bun run dev:sourcemap
+```
+
+收益是少掉 23MB 级别 sourcemap 写入和关联处理。
+
+### 4. 组件 DOM 标记改成按需
+
+之前开发模式默认跑 Babel 插桩，给组件根节点补 `data-component="..."`。这对调试 DOM 很有用，但对日常启动和 HMR 是额外成本。
+
+现在普通 dev 默认关闭，需要时再开：
+
+```bash
+bun run dev:component-boundary
+```
+
+### 5. 主进程运行期改动更安全
+
+考虑到“聊天页让模型改自身代码”的场景，默认 `bun run dev` 不会在 main/preload 变更后自动杀掉当前 Electron。
+
+现在行为是：
+
+- renderer 改动：Vite HMR 即时生效。
+- main/preload/`src/shared`/main 使用的 `packages/*/src` 改动：自动重建 fast bundle，但不自动重启 Electron。
+- 终端输入 `r` 回车后，才重启 Electron 并让 main/preload 变更生效。
+
+需要传统自动重启体验时：
+
+```bash
+bun run dev:auto
+```
+
+### 6. 窗口出现后的开屏等待压缩
+
+窗口出现后的等待主要来自 renderer 启动序列，而不是 main/preload 构建。原先启动 intro 至少经历：
+
+```text
+2600ms minimum intro + 1180ms ready hold + 720ms reveal = 4500ms
+```
+
+现在 dev 模式压缩为：
+
+```text
+300ms minimum intro + 80ms ready hold + 720ms reveal = 1100ms
+```
+
+并且主应用 runtime 在 `ready` 阶段就挂载到 intro 遮罩后面，不再等到 reveal 阶段才开始挂载。这样用户看到的开屏动画仍然存在，但真实 App 初始化能提前并行发生。
+
+## 常用命令
+
+| 命令                             | 使用场景                                              |
+| -------------------------------- | ----------------------------------------------------- |
+| `bun run dev`                    | 默认推荐。适合聊天页自改代码，不会自动杀当前 Electron |
+| `bun run dev:auto`               | 普通本地开发，main/preload 改动后自动重启             |
+| `bun run dev:sourcemap`          | 调试 main/preload sourcemap                           |
+| `bun run dev:component-boundary` | 调 DOM 与组件来源，开启 `data-component`              |
+| `bun run dev:vite-main`          | 回退旧 Electron Vite main/preload 构建链路            |
+| `bun run dev:main-build`         | 只构建 main/preload，用于测速                         |
+| `bun run dev:smoke`              | 跑 Electron dev smoke                                 |
+
+## 风险控制
+
+这次优化只影响 dev 启动链路，不改变生产构建：
+
+```bash
+bun run build
+```
+
+生产仍然走 `electron-vite build`，因此 release 产物不吃 fast dev launcher 的风险。
+
+同时保留旧链路兜底：
+
+```bash
+bun run dev:vite-main
+```
+
+如果怀疑某个问题只出现在 fast path，可以用旧链路对比定位。
+
+## 验证记录
+
+本次改动后已验证：
+
+```bash
+bun run dev:main-build
+bun run dev
+bun run dev:smoke
+bun run typecheck:node
+bun run typecheck:web
+bunx eslint ...
+bun run check:architecture
+```
+
+`check:architecture` 为 0 failing checks；剩余 info/warn 是仓库既有风格提示，不阻塞。
+
+## 对外表述
+
+可以这样讲：
+
+> 我们把 Electron dev 启动前的主进程构建从 Vite/Rollup 全量 SSR bundle，改成了 esbuild fast path。第三方依赖不再在 dev 阶段被卷入主进程 bundle，sourcemap 和调试插桩也改为按需开启。结果是 main/preload 预构建从 8.71 秒降到约 0.05-0.11 秒，同时保留生产构建链路不变，并提供旧链路一键回退。

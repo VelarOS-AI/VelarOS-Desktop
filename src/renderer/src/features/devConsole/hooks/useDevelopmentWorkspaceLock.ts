@@ -6,7 +6,7 @@ import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/gener
 import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
 import { rendererIpc } from '@/ipc'
 
-type DevelopmentWorkspaceLockStatus =
+export type DevelopmentWorkspaceLockStatus =
   | 'disabled'
   | 'loading'
   | 'locked'
@@ -14,7 +14,7 @@ type DevelopmentWorkspaceLockStatus =
   | 'unavailable'
   | 'error'
 
-interface DevelopmentWorkspaceLock {
+export interface DevelopmentWorkspaceLock {
   developmentRoot: Nullable<string>
   activeRoot: Nullable<string>
   desiredActiveRoot: Nullable<string>

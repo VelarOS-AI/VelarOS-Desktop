@@ -4,6 +4,7 @@ import { test } from 'bun:test'
 
 import type { AirJellyAgentModelConfig } from '@velaros/model-runtime'
 import {
+  applyAirJellyOpenRouterReasoningRequestBody,
   createAirJellyReasoningProviderOptions,
   shouldEnableAirJellyReasoning,
 } from '@velaros/model-runtime'
@@ -35,6 +36,32 @@ test('AirJelly reasoning falls back to model capability inference', () => {
       })
     ),
     true
+  )
+  assert.equal(
+    shouldEnableAirJellyReasoning(
+      createConfig({
+        provider: 'openrouter',
+        model: 'anthropic/claude-sonnet-4.6',
+      })
+    ),
+    true
+  )
+  assert.equal(
+    shouldEnableAirJellyReasoning(
+      createConfig({
+        provider: 'bedrock',
+        model: 'us.anthropic.claude-haiku-4-5-20251001-v1:0',
+      })
+    ),
+    true
+  )
+  assert.equal(
+    shouldEnableAirJellyReasoning(
+      createConfig({
+        model: 'claude-3-5-haiku-20241022',
+      })
+    ),
+    false
   )
 })
 
@@ -76,4 +103,51 @@ test('AirJelly reasoning enables Gemini thoughts when the gateway marks it suppo
     },
   })
   assert.deepEqual(providerOptions.google, providerOptions.vertex)
+})
+
+test('AirJelly reasoning adds OpenRouter reasoning effort to request bodies', () => {
+  const init = {
+    method: 'POST',
+    body: JSON.stringify({
+      model: 'anthropic/claude-sonnet-4.6',
+      messages: [],
+      reasoning: {
+        max_tokens: 2048,
+      },
+    }),
+  }
+
+  const next = applyAirJellyOpenRouterReasoningRequestBody(
+    init,
+    createConfig({
+      provider: 'openrouter',
+      model: 'anthropic/claude-sonnet-4.6',
+    })
+  ) as typeof init
+
+  assert.notEqual(next, init)
+  assert.deepEqual(JSON.parse(next.body).reasoning, {
+    max_tokens: 2048,
+    effort: 'medium',
+  })
+})
+
+test('AirJelly reasoning leaves non-reasoning OpenRouter request bodies untouched', () => {
+  const init = {
+    method: 'POST',
+    body: JSON.stringify({
+      model: 'gpt-4o-mini',
+      messages: [],
+    }),
+  }
+
+  const next = applyAirJellyOpenRouterReasoningRequestBody(
+    init,
+    createConfig({
+      provider: 'openrouter',
+      model: 'gpt-4o-mini',
+    })
+  )
+
+  assert.equal(next, init)
 })

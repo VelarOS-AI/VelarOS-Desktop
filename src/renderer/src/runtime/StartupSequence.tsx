@@ -1,4 +1,4 @@
-import { lazy, type ReactElement,Suspense, useEffect, useState } from 'react'
+import { lazy, type ReactElement, Suspense, useEffect, useState } from 'react'
 
 import { useTimerScope } from '@hooks/generic'
 
@@ -46,7 +46,7 @@ export function StartupSequence(): ReactElement {
     }
   }, [timers])
 
-  const shouldRenderRuntime = phase === 'revealing' || phase === 'runtime'
+  const shouldRenderRuntime = phase !== 'loading'
   const shouldRenderIntro = phase !== 'runtime'
 
   return (

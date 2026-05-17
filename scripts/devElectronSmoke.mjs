@@ -7,15 +7,15 @@ import { fileURLToPath } from 'node:url'
 
 const ScriptDir = dirname(fileURLToPath(import.meta.url))
 const RootDir = resolve(ScriptDir, '..')
-const ElectronViteBin = resolve(RootDir, 'node_modules/electron-vite/bin/electron-vite.js')
+const DevFastScript = resolve(RootDir, 'scripts/devFast.mjs')
 const PreferredDebugPort = Number(process.env.VELAROS_DEV_SMOKE_PORT ?? 9333)
 const StartupTimeoutMs = Number(process.env.VELAROS_DEV_SMOKE_STARTUP_TIMEOUT_MS ?? 90_000)
 const SettleMs = Number(process.env.VELAROS_DEV_SMOKE_SETTLE_MS ?? 2_000)
 const RuntimeObserveMs = Number(process.env.VELAROS_DEV_SMOKE_RUNTIME_OBSERVE_MS ?? 8_000)
 const OutputTailLimit = 160
 
-if (!existsSync(ElectronViteBin)) {
-  throw new Error('electron-vite is not installed. Run the project install step before dev smoke.')
+if (!existsSync(DevFastScript)) {
+  throw new Error('scripts/devFast.mjs is missing. Restore the dev launcher before dev smoke.')
 }
 
 const debugPort = await findAvailablePort(PreferredDebugPort)
@@ -35,8 +35,7 @@ function startDevProcess(remoteDebuggingPort) {
   const child = spawn(
     process.execPath,
     [
-      ElectronViteBin,
-      'dev',
+      DevFastScript,
       '--remoteDebuggingPort',
       String(remoteDebuggingPort),
       '--clearScreen=false',
@@ -210,7 +209,7 @@ async function waitForDevTools(remoteDebuggingPort, child) {
   while (Date.now() < deadline) {
     if (child.exitCode !== null) {
       throw new Error(
-        `electron-vite dev exited before CDP became available.\n${child.outputLines.join('\n')}`
+        `fast dev exited before CDP became available.\n${child.outputLines.join('\n')}`
       )
     }
 

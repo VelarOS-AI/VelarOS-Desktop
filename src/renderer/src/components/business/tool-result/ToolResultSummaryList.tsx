@@ -2,17 +2,23 @@ import { memo, type ReactElement, type ReactNode } from 'react'
 import {
   ArchiveIcon,
   BookOpenIcon,
+  BinocularsIcon,
   BrainIcon,
+  CrosshairIcon,
   CpuIcon,
   FileCodeIcon,
   FileTextIcon,
+  FolderTreeIcon,
+  GaugeIcon,
   GitBranchIcon,
   GlobeIcon,
+  InfoIcon,
   LaptopIcon,
   LayoutGridIcon,
   ListChecksIcon,
   MonitorIcon,
   PlugIcon,
+  RefreshCwIcon,
   SearchIcon,
   TerminalIcon,
   TreePineIcon,
@@ -83,6 +89,18 @@ function getToolResultIcon(kind: ToolResultSummaryKind): ReactElement {
       return <PlugIcon size={s} />
     case 'system-tools':
       return <CpuIcon size={s} />
+    case 'active-project-infer':
+      return <CrosshairIcon size={s} />
+    case 'dev-environment-summary':
+      return <GaugeIcon size={s} />
+    case 'project-discovery-rescan':
+      return <RefreshCwIcon size={s} />
+    case 'workspace-roots-manage':
+      return <FolderTreeIcon size={s} />
+    case 'project-catalog':
+      return <BinocularsIcon size={s} />
+    case 'project-metadata':
+      return <InfoIcon size={s} />
     case 'workspace-draft':
       return <TreePineIcon size={s} />
     case 'generic':

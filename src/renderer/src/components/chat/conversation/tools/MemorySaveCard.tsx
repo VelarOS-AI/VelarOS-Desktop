@@ -34,6 +34,7 @@ export function MemorySaveCard({
   return (
     <>
       <ActionCard
+        className={styles.memorySaveCard}
         tone="success"
         icon={<DatabaseIcon size={17} weight="duotone" />}
         title={t('chat.memoryCardTitle')}

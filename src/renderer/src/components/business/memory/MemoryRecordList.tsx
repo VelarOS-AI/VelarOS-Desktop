@@ -63,6 +63,8 @@ export interface MemoryRecordListProps {
   headerSlot?: ReactNode
   /** Toolbar row directly above the table (e.g. column filters). */
   tableToolbar?: ReactNode
+  /** Optional slot rendered in the table footer beside pagination (e.g. batch actions). */
+  tableFooterSlot?: ReactNode
   pagination?: DataTablePaginationConfig
   scrollableBody?: boolean
   /** Max height of the table scroll area (px or CSS length). Use with `scrollableBody` for in-table body scroll. */
@@ -109,6 +111,7 @@ function MemoryRecordListImpl({
   className,
   headerSlot,
   tableToolbar,
+  tableFooterSlot,
   pagination,
   scrollableBody = false,
   bodyMaxHeight,
@@ -239,6 +242,7 @@ function MemoryRecordListImpl({
         loadingSlot={loadingSlot}
         headerSlot={headerSlot}
         tableToolbar={tableToolbar}
+        footerSlot={tableFooterSlot}
         pagination={pagination}
         scrollableBody={scrollableBody}
         bodyMaxHeight={bodyMaxHeight}

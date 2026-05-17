@@ -71,7 +71,13 @@ function collectPackageDistributionFiles() {
 const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
   ['postinstall', 'bun run rebuild:native'],
   ['prepare', 'husky'],
-  ['dev', 'electron-vite dev'],
+  ['dev', 'node scripts/devFast.mjs'],
+  ['dev:auto', 'node scripts/devFast.mjs --auto-restart-main'],
+  ['dev:component-boundary', 'node scripts/devFast.mjs --component-boundary'],
+  ['dev:main-build', 'node scripts/devFast.mjs --build-only'],
+  ['dev:smoke', 'node scripts/devElectronSmoke.mjs'],
+  ['dev:sourcemap', 'node scripts/devFast.mjs --sourcemap'],
+  ['dev:vite-main', 'node scripts/devFast.mjs --vite-main'],
   ['build', 'bun run check && electron-vite build'],
   ['component-library:api', 'node scripts/generateComponentApi.mjs'],
   ['component-library:docs', 'node scripts/checks/componentLibraryDocsFreshness.mjs'],
@@ -141,11 +147,8 @@ function checkProductionSourceMapPolicy(report) {
 
   const configSource = stripCodeComments(readFileSync(ELECTRON_VITE_CONFIG_FILE, 'utf-8'))
 
-  if (
-    !/^\s*const\s+enableSourceMaps\s*=\s*mode\s*!==\s*['"]production['"]\s*;?\s*$/m.test(
-      configSource
-    )
-  ) {
+  const enableSourceMapsMatch = configSource.match(/^\s*const\s+enableSourceMaps\s*=\s*(.+)$/m)
+  if (!enableSourceMapsMatch || !enableSourceMapsMatch[1].includes("mode !== 'production'")) {
     buildSection.add(
       `${relativeConfigPath}: production sourcemaps are forbidden; keep enableSourceMaps gated by mode !== 'production'.`
     )

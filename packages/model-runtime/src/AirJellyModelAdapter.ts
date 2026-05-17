@@ -11,20 +11,32 @@ import type {
 import { AppError } from '@velaros/core/error'
 import type { ChatProviderId } from '@velaros/core/types'
 
-import { type AirJellyAgentModelConfig,airJellyGatewayClient } from './AirJellyGatewayClient'
+import { type AirJellyAgentModelConfig, airJellyGatewayClient } from './AirJellyGatewayClient'
 import type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
 import { ModelAdapter } from './ModelAdapter'
 
 type GatewayFetch = typeof fetch
+type GatewayFetchInit = Parameters<GatewayFetch>[1]
 type ProviderOptions = NonNullable<LanguageModelV3CallOptions['providerOptions']>
 
+const CLAUDE_REASONING_MODEL_MATCHERS = [
+  /claude-(?:opus|sonnet|haiku)-(?:latest|4(?:[.-]\d+)?)/i,
+  /claude-(?:4(?:[.-]\d+)?)-(?:opus|sonnet|haiku)/i,
+  /claude-(?:3[.-]7-sonnet|sonnet-3[.-]7)/i,
+]
+
+const CLAUDE_ADAPTIVE_THINKING_MATCHERS = [
+  /claude-(?:opus|sonnet)-(?:latest|4[.-](?:6|7)(?:\D|$))/i,
+  /claude-4[.-](?:6|7)(?:\D|$).*(?:opus|sonnet)/i,
+]
+
 const REASONING_MODEL_MATCHERS: Record<string, RegExp[]> = {
-  anthropic: [/claude-(?:opus|sonnet|haiku)-4/i, /claude-3[.-]7-sonnet/i],
-  bedrock: [/claude-(?:opus|sonnet|haiku)-4/i, /claude-3[.-]7-sonnet/i],
+  anthropic: CLAUDE_REASONING_MODEL_MATCHERS,
+  bedrock: CLAUDE_REASONING_MODEL_MATCHERS,
   google: [/gemini-(?:2\.5|3(?:[.-]|$))/i, /gemini-2\.0-flash-thinking/i],
   vertex: [/gemini-(?:2\.5|3(?:[.-]|$))/i, /gemini-2\.0-flash-thinking/i],
   deepseek: [/deepseek-reasoner/i],
-  openrouter: [/reasoner|reasoning|thinking/i],
+  openrouter: [...CLAUDE_REASONING_MODEL_MATCHERS, /reasoner|reasoning|thinking/i],
 }
 
 interface ResolvedAirJellyModel {
@@ -173,7 +185,7 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
 
   /** 根据 Gateway provider 创建对应 AI SDK 模型。 */
   private createProviderModel(config: AirJellyAgentModelConfig): LanguageModelV3 {
-    const gatewayFetch = this.createGatewayFetch()
+    const gatewayFetch = this.createGatewayFetch(config)
 
     switch (config.provider) {
       case 'openrouter':
@@ -226,8 +238,58 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
   }
 
   /** 所有模型请求都通过 gateway client 签名代理。 */
-  private createGatewayFetch(): GatewayFetch {
-    return (input, init) => airJellyGatewayClient.fetch(this.gatewayUrl, input, init)
+  private createGatewayFetch(config: AirJellyAgentModelConfig): GatewayFetch {
+    return (input, init) =>
+      airJellyGatewayClient.fetch(
+        this.gatewayUrl,
+        input,
+        applyAirJellyOpenRouterReasoningRequestBody(init, config)
+      )
+  }
+}
+
+/** AI SDK OpenAI provider 不会生成 OpenRouter reasoning 字段，这里在 Gateway 代理前补齐。 */
+function applyAirJellyOpenRouterReasoningRequestBody(
+  init: GatewayFetchInit,
+  config: AirJellyAgentModelConfig
+): GatewayFetchInit {
+  if (config.provider !== 'openrouter' || !shouldEnableAirJellyReasoning(config)) {
+    return init
+  }
+
+  const rawBody = (init as { body?: unknown } | undefined)?.body
+  if (typeof rawBody !== 'string') {
+    return init
+  }
+
+  try {
+    const body = JSON.parse(rawBody) as Record<string, unknown>
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return init
+    }
+
+    return {
+      ...init,
+      body: JSON.stringify({
+        ...body,
+        reasoning: mergeOpenRouterReasoning(body.reasoning),
+      }),
+    }
+  } catch {
+    return init
+  }
+}
+
+/** 合并已有 OpenRouter reasoning 配置，保留 Gateway 或上层显式传入的细节。 */
+function mergeOpenRouterReasoning(existing: unknown): Record<string, unknown> {
+  const base =
+    existing && typeof existing === 'object' && !Array.isArray(existing)
+      ? (existing as Record<string, unknown>)
+      : {}
+
+  return {
+    ...base,
+    effort: typeof base.effort === 'string' ? base.effort : 'medium',
   }
 }
 
@@ -293,9 +355,9 @@ function createAirJellyReasoningProviderOptions(
   }
 }
 
-/** Claude 4.6 系列支持 adaptive thinking。 */
+/** Claude 4.6+ 系列支持 adaptive thinking。 */
 function supportsAdaptiveAnthropicThinking(model: string): boolean {
-  return /claude-(?:opus|sonnet|haiku)-4[-.]6/i.test(model)
+  return CLAUDE_ADAPTIVE_THINKING_MATCHERS.some((matcher) => matcher.test(model))
 }
 
 /** 根据 maxTokens 推导 thinking budget，并限制在合理区间。 */
@@ -309,6 +371,7 @@ function resolveThinkingBudget(maxTokens?: number): number {
 
 export {
   AirJellyModelAdapter,
+  applyAirJellyOpenRouterReasoningRequestBody,
   createAirJellyReasoningProviderOptions,
   shouldEnableAirJellyReasoning,
 }

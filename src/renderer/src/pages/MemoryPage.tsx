@@ -640,6 +640,21 @@ export function MemoryPage(): ReactElement {
                 borderless
                 rootStyle={{ flex: '1 1 0%', minHeight: 0 }}
                 bodyMaxHeight="100%"
+                tableFooterSlot={
+                  vm.selection.count > 0 ? (
+                    <MemoryBatchActionDock
+                      visible
+                      count={vm.selection.count}
+                      submitting={vm.overview.submitting}
+                      canArchive={vm.selection.canArchive}
+                      onArchive={() => {
+                        void vm.actions.runBatchArchive()
+                      }}
+                      onDelete={vm.actions.openBatchDeleteDialog}
+                      onClear={vm.actions.clearRowSelection}
+                    />
+                  ) : undefined
+                }
               />
             </div>
           </section>
@@ -711,17 +726,6 @@ export function MemoryPage(): ReactElement {
         onConfirm={() => {
           void vm.actions.confirmBatchDelete()
         }}
-      />
-      <MemoryBatchActionDock
-        visible={vm.selection.count > 0}
-        count={vm.selection.count}
-        submitting={vm.overview.submitting}
-        canArchive={vm.selection.canArchive}
-        onArchive={() => {
-          void vm.actions.runBatchArchive()
-        }}
-        onDelete={vm.actions.openBatchDeleteDialog}
-        onClear={vm.actions.clearRowSelection}
       />
     </main>
   )

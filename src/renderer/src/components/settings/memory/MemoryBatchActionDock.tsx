@@ -41,22 +41,24 @@ export function MemoryBatchActionDock({
       <div className={styles.countBadge} aria-live="polite">
         {t('memory.batchSelectedCount', { count })}
       </div>
-      <Divider className={styles.toolbarDivider} style={dockDividerStyle} />
-      <IconButton
-        label={t('memory.batchArchive')}
-        size="icon-sm"
-        variant="ghost"
-        disabled={submitting || !canArchive}
-        onClick={onArchive}
-      >
-        <ArchiveBoxIcon size={18} />
-      </IconButton>
-      <DeleteOutlineIconButton
-        label={t('memory.batchDelete')}
-        disabled={submitting}
-        onClick={onDelete}
-      />
-      <Divider className={styles.toolbarDivider} style={dockDividerStyle} />
+      <Divider orientation="vertical" className={styles.toolbarDivider} style={dockDividerStyle} />
+      <div className={styles.actionGroup}>
+        <IconButton
+          label={t('memory.batchArchive')}
+          size="icon-sm"
+          variant="ghost"
+          disabled={submitting || !canArchive}
+          onClick={onArchive}
+        >
+          <ArchiveBoxIcon size={18} />
+        </IconButton>
+        <DeleteOutlineIconButton
+          label={t('memory.batchDelete')}
+          disabled={submitting}
+          onClick={onDelete}
+        />
+      </div>
+      <Divider orientation="vertical" className={styles.toolbarDivider} style={dockDividerStyle} />
       <IconButton
         label={t('memory.batchClearSelection')}
         size="icon-sm"

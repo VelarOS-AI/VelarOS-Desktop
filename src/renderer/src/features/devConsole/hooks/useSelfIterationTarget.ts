@@ -5,7 +5,7 @@ import type { SelfIterationTargetDiagnostic, SelfIterationTargetProcessState } f
 import { useInterval, useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 
-interface SelfIterationTargetState {
+export interface SelfIterationTargetState {
   target: Nullable<SelfIterationTargetProcessState>
   diagnostic: Nullable<SelfIterationTargetDiagnostic>
   isLoading: boolean

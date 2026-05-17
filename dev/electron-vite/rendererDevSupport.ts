@@ -1,8 +1,15 @@
 import { basename } from 'node:path'
 
-import { transformSync } from '@babel/core'
+import type { Plugin } from 'vite'
 
 // 开发环境下生成更可读的 CSS Modules 类名，并给组件根 DOM 节点自动标记组件名。
+
+let babelCorePromise: Promise<typeof import('@babel/core')> | null = null
+
+async function loadBabelCore(): Promise<typeof import('@babel/core')> {
+  babelCorePromise ??= import('@babel/core')
+  return babelCorePromise
+}
 
 export function createDevScopedName(localName: string, filename: string): string {
   const fileName = basename(filename).replace(/\.(module\.)?(css|scss|sass|less)$/, '')
@@ -189,20 +196,17 @@ function devComponentBoundaryBabelPlugin({ types: t }: any) {
   }
 }
 
-export function createDevComponentBoundaryVitePlugin(mode: string): any {
+export function createDevComponentBoundaryVitePlugin(): Plugin {
   return {
     name: 'dev-component-boundary-vite-plugin',
     enforce: 'pre',
-    transform(code: string, id: string) {
-      if (mode !== 'development') {
-        return null
-      }
-
+    async transform(code: string, id: string) {
       if (!id.includes('/src/renderer/src/') || !/\.(t|j)sx$/.test(id)) {
         return null
       }
 
-      const result = transformSync(code, {
+      const { transformAsync } = await loadBabelCore()
+      const result = await transformAsync(code, {
         filename: id,
         babelrc: false,
         configFile: false,

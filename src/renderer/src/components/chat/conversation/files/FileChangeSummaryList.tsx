@@ -18,7 +18,10 @@ import {
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
-import { Prism as SyntaxHighlighter, type SyntaxHighlighterProps } from 'react-syntax-highlighter'
+import {
+  PrismAsyncLight as SyntaxHighlighter,
+  type SyntaxHighlighterProps,
+} from 'react-syntax-highlighter'
 import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
 
 import type { TimerLease } from '@velaros/core/utils/TimerScope'

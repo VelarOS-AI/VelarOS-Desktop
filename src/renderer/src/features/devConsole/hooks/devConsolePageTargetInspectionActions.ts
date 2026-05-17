@@ -2,8 +2,8 @@ import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import { useMemoizedFn } from '@hooks/generic'
 import type { useDevConsoleLocalState } from '@/features/devConsole/hooks/useDevConsoleLocalState'
-import type { useSelfIterationLedger } from '@/features/devConsole/hooks/useSelfIterationLedger'
-import type { useSelfIterationTargetInspection } from '@/features/devConsole/hooks/useSelfIterationTargetInspection'
+import type { SelfIterationLedgerState } from '@/features/devConsole/hooks/useSelfIterationLedger'
+import type { SelfIterationTargetInspectionState } from '@/features/devConsole/hooks/useSelfIterationTargetInspection'
 import { collectDomOutline, formatDomOutline } from '@/features/devConsole/models/devConsoleInspection'
 import { rendererIpc } from '@/ipc'
 
@@ -11,8 +11,8 @@ type MergeDevConsole = ReturnType<typeof useDevConsoleLocalState>[1]
 
 export interface UseDevConsolePageTargetInspectionActionsInput {
   mergeDevConsole: MergeDevConsole
-  targetInspection: Pick<ReturnType<typeof useSelfIterationTargetInspection>, 'waitForReady'>
-  selfIteration: Pick<ReturnType<typeof useSelfIterationLedger>, 'appendEvent'>
+  targetInspection: Pick<SelfIterationTargetInspectionState, 'waitForReady'>
+  selfIteration: Pick<SelfIterationLedgerState, 'appendEvent'>
 }
 
 export function useDevConsolePageTargetInspectionActions(

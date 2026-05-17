@@ -150,8 +150,9 @@ export { OfficeDocumentProcessCapability, OfficeDocumentWriteCapability }
 /** Office 工具使用的上下文别名。 */
 type ToolContext = OfficeToolContext
 
-/** 以 officeShared 当前模块为基准创建 require，用于加载 CJS 依赖。 */
-export const requireFromOfficeModule = createRequire(import.meta.url)
+/** 以当前模块为基准创建 require，用于加载 CJS 依赖。 */
+const officeModuleRequireBase = typeof __filename === 'string' ? __filename : import.meta.url
+export const requireFromOfficeModule = createRequire(officeModuleRequireBase)
 
 // ─── Shared result helpers ─────────────────────────────────────────────────────
 

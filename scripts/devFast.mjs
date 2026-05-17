@@ -1,0 +1,603 @@
+#!/usr/bin/env node
+
+import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { basename, dirname, extname, join, resolve, sep } from 'node:path'
+
+import { resolveConfig } from 'electron-vite'
+import { build as esbuild } from 'esbuild'
+import { createLogger, createServer } from 'vite'
+
+const require = createRequire(import.meta.url)
+
+const WorkspaceAliases = {
+  '@velaros/agent-runtime': './packages/agent-runtime/src',
+  '@velaros/browser-tools': './packages/browser-tools/src',
+  '@velaros/browser-runtime': './packages/browser-runtime/src',
+  '@velaros/core': './packages/core/src',
+  '@velaros/ipc': './packages/ipc/src',
+  '@velaros/model-runtime': './packages/model-runtime/src',
+  '@velaros/memory-knowledge': './packages/memory-knowledge/src',
+  '@velaros/office-tools': './packages/office-tools/src',
+  '@velaros/system-tools': './packages/system-tools/src',
+  '@velaros/workspace': './packages/workspace/src',
+  '@velaros/workspace-tools': './packages/workspace-tools/src',
+  '@shared': './src/shared',
+}
+
+const FastDevFallbackArgs = ['node_modules/.bin/electron-vite', 'dev']
+
+function parseArgs(argv) {
+  const options = {
+    electronArgs: [],
+    mode: 'development',
+    root: process.cwd(),
+    autoRestartElectron: isEnabledEnv(process.env.VELAROS_DEV_AUTO_RESTART_MAIN),
+    sourcemap: isEnabledEnv(process.env.VELAROS_DEV_SOURCEMAP),
+    watchElectron: true,
+  }
+
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index]
+
+    if (arg === '--') {
+      options.electronArgs.push(...argv.slice(index + 1))
+      break
+    }
+
+    if (arg === '--build-only') {
+      options.buildOnly = true
+      continue
+    }
+
+    if (arg === '--vite-main') {
+      options.useViteMain = true
+      continue
+    }
+
+    if (arg === '--component-boundary') {
+      process.env.VELAROS_DEV_COMPONENT_BOUNDARY = '1'
+      continue
+    }
+
+    if (arg === '--no-component-boundary') {
+      delete process.env.VELAROS_DEV_COMPONENT_BOUNDARY
+      continue
+    }
+
+    if (arg === '--auto-restart-main') {
+      options.autoRestartElectron = true
+      continue
+    }
+
+    if (arg === '--no-auto-restart-main') {
+      options.autoRestartElectron = false
+      continue
+    }
+
+    if (arg === '--watch' || arg === '-w') {
+      options.watchElectron = true
+      continue
+    }
+
+    if (arg === '--no-main-watch') {
+      options.watchElectron = false
+      continue
+    }
+
+    if (arg === '--sourcemap') {
+      options.sourcemap = true
+      continue
+    }
+
+    if (arg === '--clearScreen') {
+      options.clearScreen = true
+      continue
+    }
+
+    if (arg === '--ignoreConfigWarning') {
+      options.ignoreConfigWarning = true
+      continue
+    }
+
+    if (arg === '--noSandbox') {
+      process.env.NO_SANDBOX = '1'
+      continue
+    }
+
+    const valueOption = parseValueOption(argv, index, arg)
+    if (valueOption) {
+      index = valueOption.nextIndex
+      applyValueOption(options, valueOption.name, valueOption.value)
+      continue
+    }
+
+    if (arg.startsWith('-')) {
+      options.useViteMain = true
+      continue
+    }
+
+    options.root = resolve(arg)
+  }
+
+  return options
+}
+
+function parseValueOption(argv, index, arg) {
+  const equalIndex = arg.indexOf('=')
+  if (arg.startsWith('--') && equalIndex !== -1) {
+    return {
+      name: arg.slice(2, equalIndex),
+      nextIndex: index,
+      value: arg.slice(equalIndex + 1),
+    }
+  }
+
+  const longOptions = new Set([
+    'config',
+    'entry',
+    'inspect',
+    'inspectBrk',
+    'logLevel',
+    'mode',
+    'outDir',
+    'remoteDebuggingPort',
+  ])
+
+  if (arg.startsWith('--') && longOptions.has(arg.slice(2))) {
+    const name = arg.slice(2)
+    const next = argv[index + 1]
+    const hasValue = next !== undefined && !next.startsWith('-')
+    return {
+      name,
+      nextIndex: hasValue ? index + 1 : index,
+      value: hasValue ? next : true,
+    }
+  }
+
+  const shortOptions = {
+    '-c': 'config',
+    '-l': 'logLevel',
+    '-m': 'mode',
+  }
+  const shortName = shortOptions[arg]
+  if (shortName) {
+    return {
+      name: shortName,
+      nextIndex: index + 1,
+      value: argv[index + 1],
+    }
+  }
+
+  return undefined
+}
+
+function applyValueOption(options, name, value) {
+  if (value === undefined) {
+    options.useViteMain = true
+    return
+  }
+
+  switch (name) {
+    case 'clearScreen':
+      options.clearScreen = parseBooleanOption(value)
+      break
+    case 'config':
+      options.configFile = String(value)
+      break
+    case 'entry':
+      process.env.ELECTRON_ENTRY = String(value)
+      break
+    case 'ignoreConfigWarning':
+      options.ignoreConfigWarning = parseBooleanOption(value)
+      break
+    case 'inspect':
+      process.env.V8_INSPECTOR_PORT = value === true ? '5858' : String(value)
+      break
+    case 'inspectBrk':
+      process.env.V8_INSPECTOR_BRK_PORT = value === true ? '5858' : String(value)
+      break
+    case 'logLevel':
+      options.logLevel = String(value)
+      break
+    case 'mode':
+      options.mode = String(value)
+      break
+    case 'outDir':
+      options.outDir = String(value)
+      break
+    case 'remoteDebuggingPort':
+      process.env.REMOTE_DEBUGGING_PORT = String(value)
+      break
+    case 'sourcemap':
+      options.sourcemap = parseBooleanOption(value)
+      break
+    default:
+      options.useViteMain = true
+  }
+}
+
+function parseBooleanOption(value) {
+  if (value === true) return true
+  if (value === false) return false
+  const normalized = String(value).toLowerCase()
+  return normalized !== 'false' && normalized !== '0'
+}
+
+function isEnabledEnv(value) {
+  return value === '1' || value?.toLowerCase() === 'true'
+}
+
+function createAliasMap(root) {
+  return Object.fromEntries(
+    Object.entries(WorkspaceAliases).map(([key, value]) => [key, resolve(root, value)])
+  )
+}
+
+function createElectronWatchRoots(root) {
+  const aliasMap = createAliasMap(root)
+  return [
+    resolve(root, 'src/main'),
+    resolve(root, 'src/preload'),
+    resolve(root, 'src/shared'),
+    ...Object.values(aliasMap),
+  ]
+}
+
+function createElectronChangeFilter(root) {
+  const watchRoots = createElectronWatchRoots(root).map((watchRoot) => resolve(watchRoot))
+
+  return (filePath) => {
+    const resolvedFilePath = resolve(root, filePath)
+    return watchRoots.some(
+      (watchRoot) => resolvedFilePath === watchRoot || resolvedFilePath.startsWith(watchRoot + sep)
+    )
+  }
+}
+
+function createAssetPlugin(outDir) {
+  return {
+    name: 'velaros-asset-path',
+    setup(build) {
+      build.onResolve({ filter: /\?asset$/ }, (args) => ({
+        namespace: 'asset-file',
+        path: resolve(args.resolveDir, args.path.slice(0, -'?asset'.length)),
+      }))
+
+      build.onLoad({ filter: /.*/, namespace: 'asset-file' }, async (args) => {
+        const bytes = await readFile(args.path)
+        const hash = createHash('sha256').update(bytes).digest('base64url').slice(0, 8)
+        const assetName = `${basename(args.path, extname(args.path))}-${hash}${extname(args.path)}`
+        const assetRelativePath = join('chunks', assetName)
+        const assetOutputPath = join(outDir, 'main', assetRelativePath)
+        await mkdir(dirname(assetOutputPath), { recursive: true })
+        await writeFile(assetOutputPath, bytes)
+
+        const runtimeRelativePath = `.${sep}${assetRelativePath}`.split(sep).join('/')
+        return {
+          contents: [
+            "import path from 'node:path'",
+            `export default path.join(__dirname, ${JSON.stringify(runtimeRelativePath)})`,
+          ].join('\n'),
+          loader: 'js',
+        }
+      })
+    },
+  }
+}
+
+async function buildElectronEntrypoints(options) {
+  const root = options.root
+  const outDir = resolve(root, options.outDir ?? 'out')
+  const alias = createAliasMap(root)
+  const enableAirJelly = options.mode !== 'production'
+  const common = {
+    absWorkingDir: root,
+    alias,
+    bundle: true,
+    conditions: ['node'],
+    define: {
+      __VELAROS_ENABLE_AIRJELLY__: JSON.stringify(enableAirJelly),
+    },
+    format: 'cjs',
+    legalComments: 'none',
+    logLevel: 'warning',
+    logOverride: {
+      'empty-import-meta': 'silent',
+    },
+    packages: 'external',
+    platform: 'node',
+    sourcemap: options.sourcemap,
+    sourcesContent: false,
+    target: 'node22',
+    tsconfig: resolve(root, 'tsconfig.node.json'),
+  }
+
+  await Promise.all([
+    rm(join(outDir, 'main'), { recursive: true, force: true }),
+    rm(join(outDir, 'preload'), { recursive: true, force: true }),
+  ])
+
+  const startedAt = performance.now()
+  await Promise.all([
+    esbuild({
+      ...common,
+      entryPoints: ['src/main/index.ts'],
+      outfile: join(outDir, 'main/index.js'),
+      plugins: [createAssetPlugin(outDir)],
+    }),
+    esbuild({
+      ...common,
+      entryPoints: ['src/preload/index.ts'],
+      outfile: join(outDir, 'preload/index.js'),
+    }),
+  ])
+
+  return Math.round(performance.now() - startedAt)
+}
+
+function toInlineConfig(options) {
+  return {
+    root: options.root,
+    mode: options.mode,
+    configFile: options.configFile,
+    logLevel: options.logLevel,
+    clearScreen: options.clearScreen,
+    ignoreConfigWarning: options.ignoreConfigWarning,
+    build: {
+      sourcemap: options.sourcemap,
+      outDir: options.outDir,
+    },
+  }
+}
+
+function resolveRendererHost(host) {
+  if (host === true || host === '0.0.0.0' || host === '::') {
+    return 'localhost'
+  }
+  return host || 'localhost'
+}
+
+function getElectronArgs() {
+  const args = []
+  if (process.env.REMOTE_DEBUGGING_PORT) {
+    args.push(`--remote-debugging-port=${process.env.REMOTE_DEBUGGING_PORT}`)
+  }
+  if (process.env.V8_INSPECTOR_PORT) {
+    args.push(`--inspect=${process.env.V8_INSPECTOR_PORT}`)
+  }
+  if (process.env.V8_INSPECTOR_BRK_PORT) {
+    args.push(`--inspect-brk=${process.env.V8_INSPECTOR_BRK_PORT}`)
+  }
+  if (process.env.NO_SANDBOX === '1') {
+    args.push('--no-sandbox')
+  }
+  return args
+}
+
+function startElectron(root, electronArgs, onClose) {
+  const electronPath = require('electron')
+  const entry = process.env.ELECTRON_ENTRY || '.'
+  const child = spawn(electronPath, [entry, ...getElectronArgs(), ...electronArgs], {
+    cwd: root,
+    stdio: 'inherit',
+  })
+
+  child.on('close', (code) => {
+    onClose?.(code)
+  })
+
+  return child
+}
+
+function stopElectron(child) {
+  return new Promise((resolveClose) => {
+    if (child.exitCode !== null || child.signalCode !== null) {
+      resolveClose()
+      return
+    }
+
+    child.once('close', () => resolveClose())
+    child.kill()
+  })
+}
+
+async function startRendererAndElectron(options) {
+  process.env.NODE_ENV_ELECTRON_VITE = 'development'
+  if (options.electronArgs.length) {
+    process.env.ELECTRON_CLI_ARGS = JSON.stringify(options.electronArgs)
+  }
+
+  const resolved = await resolveConfig(toInlineConfig(options), 'serve', options.mode)
+  const rendererConfig = resolved.config?.renderer
+  if (!rendererConfig) {
+    throw new Error('electron.vite.config.ts must define renderer config for dev.')
+  }
+
+  const server = await createServer(rendererConfig)
+  await server.listen()
+  const serverConfig = server.config.server
+  const protocol = serverConfig.https ? 'https:' : 'http:'
+  const host = resolveRendererHost(serverConfig.host)
+  const port = serverConfig.port
+  process.env.ELECTRON_RENDERER_URL = `${protocol}//${host}:${port}`
+
+  server.config.logger.info('dev server running for the electron renderer process at:\n')
+  server.printUrls()
+
+  let isClosing = false
+  let isRestarting = false
+  const onElectronClose = (code) => {
+    if (isClosing || isRestarting) {
+      return
+    }
+    process.exit(code ?? 0)
+  }
+  let child = startElectron(options.root, options.electronArgs, onElectronClose)
+  let pendingRestart = false
+  let restartChain = Promise.resolve()
+  const electronRuntime = {
+    getChild: () => child,
+    setChild: (nextChild) => {
+      child = nextChild
+    },
+    setRestarting: (value) => {
+      isRestarting = value
+    },
+    markPendingRestart: () => {
+      pendingRestart = true
+    },
+    hasPendingRestart: () => pendingRestart,
+    restart: () => {
+      pendingRestart = false
+      restartChain = restartChain.then(() => restartElectron(options, server, electronRuntime))
+      return restartChain
+    },
+    onElectronClose,
+  }
+  server.config.logger.info('\nstarting electron app...\n')
+
+  if (options.watchElectron) {
+    watchElectronEntrypoints(options, server, electronRuntime)
+    setupManualElectronRestart(server, electronRuntime)
+  }
+
+  const close = async () => {
+    isClosing = true
+    await stopElectron(child)
+    await server.close()
+  }
+
+  process.once('SIGINT', () => {
+    void close().finally(() => process.exit(0))
+  })
+  process.once('SIGTERM', () => {
+    void close().finally(() => process.exit(0))
+  })
+}
+
+function watchElectronEntrypoints(options, server, electronRuntime) {
+  const shouldRebuild = createElectronChangeFilter(options.root)
+  const watchRoots = createElectronWatchRoots(options.root)
+  server.watcher.add(watchRoots)
+
+  let timer
+  let rebuildChain = Promise.resolve()
+
+  const scheduleRebuild = (filePath) => {
+    if (!shouldRebuild(filePath)) {
+      return
+    }
+
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      rebuildChain = rebuildChain.then(() =>
+        rebuildElectronEntrypointsAfterChange(options, server, electronRuntime)
+      )
+    }, 80)
+  }
+
+  server.watcher.on('add', scheduleRebuild)
+  server.watcher.on('change', scheduleRebuild)
+  server.watcher.on('unlink', scheduleRebuild)
+}
+
+function setupManualElectronRestart(server, electronRuntime) {
+  if (!process.stdin.isTTY) {
+    return
+  }
+
+  server.config.logger.info(
+    'main/preload changes rebuild without killing the app; type "r" + Enter to restart Electron.\n'
+  )
+  process.stdin.setEncoding('utf8')
+  process.stdin.resume()
+  process.stdin.on('data', (chunk) => {
+    const command = chunk.trim().toLowerCase()
+    if (command !== 'r' && command !== 'rs' && command !== 'restart') {
+      return
+    }
+
+    void electronRuntime.restart()
+  })
+}
+
+async function rebuildElectronEntrypointsAfterChange(options, server, electronRuntime) {
+  try {
+    const elapsedMs = await buildElectronEntrypoints(options)
+    server.config.logger.info(`electron main/preload rebuilt with esbuild in ${elapsedMs}ms`)
+    if (options.autoRestartElectron) {
+      await electronRuntime.restart()
+      return
+    }
+
+    electronRuntime.markPendingRestart()
+    server.config.logger.info('restart pending; type "r" + Enter to restart Electron.\n')
+  } catch (error) {
+    server.config.logger.error(
+      `error rebuilding electron main/preload:\n${error.stack ?? error.message}`
+    )
+  }
+}
+
+async function restartElectron(options, server, electronRuntime) {
+  try {
+    electronRuntime.setRestarting(true)
+    await stopElectron(electronRuntime.getChild())
+    electronRuntime.setChild(
+      startElectron(options.root, options.electronArgs, electronRuntime.onElectronClose)
+    )
+    server.config.logger.info('restarting electron app...\n')
+  } finally {
+    electronRuntime.setRestarting(false)
+  }
+}
+
+function runViteMainFallback(argv) {
+  const child = spawn(process.execPath, [...FastDevFallbackArgs, ...toViteMainFallbackArgs(argv)], {
+    cwd: process.cwd(),
+    stdio: 'inherit',
+  })
+  child.on('close', (code) => process.exit(code ?? 0))
+}
+
+function toViteMainFallbackArgs(argv) {
+  const fastOnlyFlags = new Set([
+    '--auto-restart-main',
+    '--build-only',
+    '--component-boundary',
+    '--no-auto-restart-main',
+    '--no-component-boundary',
+    '--no-main-watch',
+    '--vite-main',
+  ])
+
+  return argv.filter((arg) => !fastOnlyFlags.has(arg))
+}
+
+async function main() {
+  const argv = process.argv.slice(2)
+  const options = parseArgs(argv)
+
+  if (options.useViteMain || isEnabledEnv(process.env.VELAROS_DEV_USE_VITE_MAIN)) {
+    runViteMainFallback(argv)
+    return
+  }
+
+  const logger = createLogger(options.logLevel)
+  const elapsedMs = await buildElectronEntrypoints(options)
+  logger.info(`electron main/preload built with esbuild in ${elapsedMs}ms`)
+
+  if (options.buildOnly) {
+    return
+  }
+
+  await startRendererAndElectron(options)
+}
+
+main().catch((error) => {
+  createLogger().error(`error during fast dev startup:\n${error.stack ?? error.message}`)
+  process.exit(1)
+})

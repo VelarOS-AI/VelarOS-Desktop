@@ -275,19 +275,28 @@
 }
 
 .toolActivityToggle {
-  @apply inline-flex max-w-full items-center gap-1 border-0 bg-transparent px-0 py-0.5 text-left;
+  @apply inline-flex max-w-full items-center gap-1 border-0 text-left;
   appearance: none;
+  padding: 5px 10px;
+  border-radius: 999px;
   color: rgb(148, 148, 148);
   cursor: pointer;
   font-size: 12px;
   font-weight: 500;
   line-height: 18px;
-  transition: color 150ms ease;
+  box-shadow: none;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease;
+  background-color: rgba(17, 17, 17, 0.04);
 }
 
 .toolActivityToggle:hover,
 .toolActivityToggle:focus-visible {
   color: var(--foreground);
+  background-color: rgba(17, 17, 17, 0.12);
+  /* velar-button 默认 hover 会上移 1px，浅色条上会像“背景没贴上” */
+  transform: none;
 }
 
 .toolActivityToggle:focus-visible {
@@ -378,6 +387,10 @@
 
 .systemToolSuggestionRejectTextarea {
   min-height: 74px;
+}
+
+.memorySaveCard {
+  box-shadow: none;
 }
 
 .memorySaveDialogBody {

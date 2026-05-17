@@ -1,5 +1,5 @@
 import { memo, type ReactElement } from 'react'
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
+import { PrismAsyncLight as SyntaxHighlighter } from 'react-syntax-highlighter'
 
 import { componentLibraryPrismStyle } from './prismComponentLibraryTheme'
 

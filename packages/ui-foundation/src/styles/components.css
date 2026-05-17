@@ -999,8 +999,34 @@
   background: var(--card);
 }
 
+.velar-data-table-footer-row {
+  @apply flex w-full flex-wrap items-center gap-x-3 gap-y-2;
+  justify-content: space-between;
+}
+
+.velar-data-table-footer-row-pagination-only {
+  justify-content: flex-end;
+}
+
+.velar-data-table-footer-row-leading-only {
+  justify-content: flex-start;
+}
+
+.velar-data-table-footer-leading {
+  @apply flex min-w-0 shrink grow items-center;
+  flex-basis: 0;
+}
+
+.velar-data-table-footer-pagination {
+  @apply flex shrink-0 items-center;
+}
+
 .velar-data-table-pagination-bar {
   @apply flex min-h-[32px] flex-wrap items-center justify-between gap-2;
+}
+
+.velar-data-table-pagination-bar-no-summary {
+  justify-content: flex-end;
 }
 
 .velar-data-table-pagination-summary {

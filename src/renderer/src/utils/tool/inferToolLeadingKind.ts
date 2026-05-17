@@ -24,6 +24,18 @@ export type ToolLeadingKind =
   | 'install'
   | 'system-tools'
   | 'workspace-draft'
+  /** infer_active_project */
+  | 'active-project-infer'
+  /** summarize_current_dev_environment */
+  | 'dev-environment-summary'
+  /** rescan_project_discovery */
+  | 'project-discovery-rescan'
+  /** manage_workspace_roots */
+  | 'workspace-roots-manage'
+  /** discover_projects、list_recent_projects */
+  | 'project-catalog'
+  /** get_project_info、get_project_context */
+  | 'project-metadata'
   | 'generic'
 
 const MEMORY_TOOL_NAMES = new Set<string>([
@@ -164,6 +176,30 @@ export function inferToolLeadingKind(toolName: string): ToolLeadingKind {
     return 'workspace-draft'
   }
 
+  if (lower === 'infer_active_project') {
+    return 'active-project-infer'
+  }
+
+  if (lower === 'summarize_current_dev_environment') {
+    return 'dev-environment-summary'
+  }
+
+  if (lower === 'rescan_project_discovery') {
+    return 'project-discovery-rescan'
+  }
+
+  if (lower === 'manage_workspace_roots') {
+    return 'workspace-roots-manage'
+  }
+
+  if (lower === 'discover_projects' || lower === 'list_recent_projects') {
+    return 'project-catalog'
+  }
+
+  if (lower === 'get_project_info' || lower === 'get_project_context') {
+    return 'project-metadata'
+  }
+
   if (
     lower === 'request_confirmation' ||
     lower === 'ask_user' ||
@@ -176,13 +212,6 @@ export function inferToolLeadingKind(toolName: string): ToolLeadingKind {
     lower === 'diagnose_self_iteration_target' ||
     lower.startsWith('diagnose_dev_runtime') ||
     lower === 'get_system_metrics' ||
-    lower === 'get_project_info' ||
-    lower === 'get_project_context' ||
-    lower === 'discover_projects' ||
-    lower === 'rescan_project_discovery' ||
-    lower === 'list_recent_projects' ||
-    lower === 'infer_active_project' ||
-    lower === 'summarize_current_dev_environment' ||
     lower === 'run_verification_plan' ||
     lower === 'open_path' ||
     lower === 'reveal_path' ||
@@ -191,7 +220,6 @@ export function inferToolLeadingKind(toolName: string): ToolLeadingKind {
     lower === 'list_background_tasks' ||
     lower === 'associate_processes_with_projects' ||
     lower === 'list_open_ports' ||
-    lower === 'manage_workspace_roots' ||
     lower === 'analyze_symbol_impact' ||
     lower === 'get_session_edit_log' ||
     lower === 'velaros_workspace_status'

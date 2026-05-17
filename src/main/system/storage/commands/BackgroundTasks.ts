@@ -188,7 +188,6 @@ class BackgroundTasks extends Singleton {
       process.kill(pid, 0)
       return 'running'
     } catch (error) {
-      log.debug('探测后台任务进程状态失败', { pid, error })
       if (typeof error === 'object' && error && 'code' in error) {
         const code = String(error.code)
         if (code === 'ESRCH') {
@@ -199,6 +198,7 @@ class BackgroundTasks extends Singleton {
         }
       }
 
+      log.debug('探测后台任务进程状态失败', { pid, error })
       return 'unknown'
     }
   }

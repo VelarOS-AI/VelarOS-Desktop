@@ -16,7 +16,7 @@ import {
 } from './selfIterationLedger.pure'
 import { useSelfIterationLedgerRuntimeSync } from './useSelfIterationLedgerRuntimeSync'
 
-interface SelfIterationLedgerInput {
+export interface SelfIterationLedgerInput {
   sessionId: string
   workspaceRoot: Nullable<string>
   runtimeStatus: LedgerRuntimeStatus
@@ -24,7 +24,7 @@ interface SelfIterationLedgerInput {
   trace: TraceEventLike[]
 }
 
-interface SelfIterationLedgerState {
+export interface SelfIterationLedgerState {
   snapshot: Nullable<SelfIterationSnapshot>
   activeRun: Nullable<SelfIterationRunRecord>
   events: SelfIterationEventRecord[]

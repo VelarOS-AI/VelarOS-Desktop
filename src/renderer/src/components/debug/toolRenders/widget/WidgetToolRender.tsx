@@ -1,6 +1,6 @@
 import React, { memo, useMemo, useState } from 'react'
 import { WarningCircleIcon } from '@phosphor-icons/react'
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
+import { PrismAsyncLight as SyntaxHighlighter } from 'react-syntax-highlighter'
 
 import { CollapsibleBlockFrame, Text } from '@velaros/ui-foundation'
 import { CopyButton } from '@velaros/ui-velar'
