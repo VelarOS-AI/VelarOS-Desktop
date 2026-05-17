@@ -1,20 +1,22 @@
-/** 全局轻量通知（Radix Toast）：单条 notice 队列式展示，失败不应阻塞业务流程。 */
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react'
-import {
-  CheckCircleIcon,
-  InfoIcon,
-  WarningCircleIcon,
-  XCircleIcon,
-  XIcon,
-} from '@phosphor-icons/react'
-import * as ToastPrimitive from '@radix-ui/react-toast'
+/**
+ * 全局轻量通知。
+ *
+ * 历史实现基于 `@radix-ui/react-toast` 自管单条 notice 队列 + 自定义 CSS module；
+ * 本版本把内核换成 `sonner`，原生支持 toast 堆叠 / swipe / a11y 焦点回归 / 键盘 (alt+T 默认热键)，
+ * `GlobalMessageApi` 与 `useGlobalMessage()` hook 保持 1:1 兼容，60+ 调用点零改动。
+ *
+ * 兼容性注意：
+ *  - `actionNode`（任意 React 节点）历史上类型存在但无任何 callsite 使用；保留字段以避免类型 break，
+ *    运行时不再渲染 —— 真正需要自定义 JSX 的场景应直接走 `sonner` 的 `toast.custom()`。
+ *  - `showClose` 全量调用都传 `true`，与新的 `<Toaster closeButton />` 默认一致，因此该字段
+ *    现在退化为「显式覆盖关闭按钮」的开关。
+ */
+import React, { createContext, useContext, useMemo } from 'react'
+import { toast,Toaster } from 'sonner'
 
-import { Button, IconButton } from '@velaros/ui-foundation'
-
-import { StyleUtils } from '@utils/style/style.utils'
-import { useI18n } from '@/i18n/core/I18nProvider'
-
-import styles from '@/styles/ui/TransientPopup.module.css'
+// sonner v2 不再自动注入样式，需要 ESM 端显式导入；放在 Provider 旁边而非全局 entry，
+// 是为了让 toast 样式与 Provider 处于同一个依赖闭包，方便后续做 lazy / scoped 加载。
+import 'sonner/dist/styles.css'
 
 export type GlobalMessageTone = 'error' | 'warning' | 'success' | 'info'
 
@@ -24,6 +26,10 @@ export interface GlobalMessageOptions {
   tone?: GlobalMessageTone
   duration?: number
   actionLabel?: string
+  /**
+   * 兼容字段：历史接口允许传入任意 React 节点作为 action 槽位；当前实现不再渲染该节点。
+   * 真正需要自定义 JSX，请直接调用 `toast.custom()`。
+   */
   actionNode?: React.ReactNode
   showClose?: boolean
   onAction?: () => void
@@ -39,32 +45,43 @@ export interface GlobalMessageApi {
   clear: () => void
 }
 
-interface GlobalMessageState extends Required<Pick<GlobalMessageOptions, 'title'>> {
-  id: number
-  description?: string
-  tone: GlobalMessageTone
-  duration?: number
-  actionLabel?: string
-  actionNode?: React.ReactNode
-  showClose: boolean
-  onAction?: () => void
-  onClose?: () => void
-}
-
 const GlobalMessageContext = createContext<GlobalMessageApi | null>(null)
 
-function getToneIcon(tone: GlobalMessageTone): React.ReactNode {
-  switch (tone) {
-    case 'success':
-      return <CheckCircleIcon size={18} weight="fill" />
-    case 'info':
-      return <InfoIcon size={18} weight="fill" />
-    case 'warning':
-      return <WarningCircleIcon size={18} weight="fill" />
-    case 'error':
-    default:
-      return <XCircleIcon size={18} weight="fill" />
-  }
+function dispatchToast(options: GlobalMessageOptions): void {
+  const tone: GlobalMessageTone = options.tone ?? 'info'
+  const toastFn =
+    tone === 'success'
+      ? toast.success
+      : tone === 'error'
+        ? toast.error
+        : tone === 'warning'
+          ? toast.warning
+          : toast.info
+
+  const action =
+    options.actionLabel && options.onAction
+      ? { label: options.actionLabel, onClick: options.onAction }
+      : undefined
+
+  toastFn(options.title, {
+    description: options.description,
+    duration: options.duration,
+    closeButton: options.showClose ?? true,
+    action,
+    onDismiss: options.onClose ? () => options.onClose?.() : undefined,
+    onAutoClose: options.onClose ? () => options.onClose?.() : undefined,
+  })
+}
+
+const globalMessageApi: GlobalMessageApi = {
+  open: dispatchToast,
+  success: (options) => dispatchToast({ ...options, tone: 'success' }),
+  info: (options) => dispatchToast({ ...options, tone: 'info' }),
+  warning: (options) => dispatchToast({ ...options, tone: 'warning' }),
+  error: (options) => dispatchToast({ ...options, tone: 'error' }),
+  clear: () => {
+    toast.dismiss()
+  },
 }
 
 export function GlobalMessageProvider({
@@ -72,111 +89,25 @@ export function GlobalMessageProvider({
 }: {
   children: React.ReactNode
 }): React.ReactElement {
-  const { t } = useI18n()
-  const [notice, setNotice] = useState<GlobalMessageState | null>(null)
-
-  const clear = useCallback((): void => {
-    setNotice(null)
-  }, [])
-
-  const handleClose = useCallback((): void => {
-    setNotice((current) => {
-      current?.onClose?.()
-      return null
-    })
-  }, [])
-
-  const open = useCallback((options: GlobalMessageOptions): void => {
-    setNotice({
-      id: Date.now() + Math.random(),
-      title: options.title,
-      description: options.description,
-      tone: options.tone ?? 'info',
-      duration: options.duration,
-      actionLabel: options.actionLabel,
-      actionNode: options.actionNode,
-      showClose: options.showClose ?? true,
-      onAction: options.onAction,
-      onClose: options.onClose,
-    })
-  }, [])
-
-  const api = useMemo<GlobalMessageApi>(
-    () => ({
-      open,
-      success: (options) => open({ ...options, tone: 'success' }),
-      info: (options) => open({ ...options, tone: 'info' }),
-      warning: (options) => open({ ...options, tone: 'warning' }),
-      error: (options) => open({ ...options, tone: 'error' }),
-      clear,
-    }),
-    [clear, open]
-  )
+  // API 是无状态的 —— sonner 通过模块级 store 派发，不需要重新绑定到 React 树。
+  // 仍包一层 Context，是为了维持 `useGlobalMessage()` 的"必须在 Provider 内"契约和测试桩点。
+  const api = useMemo(() => globalMessageApi, [])
 
   return (
     <GlobalMessageContext.Provider value={api}>
       {children}
-      <ToastPrimitive.Provider duration={notice?.duration ?? 5000} swipeDirection="up">
-        {notice && (
-          <ToastPrimitive.Root
-            key={notice.id}
-            defaultOpen
-            duration={notice.duration ?? 5000}
-            onOpenChange={(open) => {
-              if (!open) {
-                handleClose()
-              }
-            }}
-            className={StyleUtils.cx(
-              styles.root,
-              styles.sizeDefault,
-              notice.tone === 'error' && styles.error,
-              notice.tone === 'warning' && styles.warning,
-              notice.tone === 'success' && styles.success,
-              notice.tone === 'info' && styles.info
-            )}
-          >
-            <div className={styles.icon}>{getToneIcon(notice.tone)}</div>
-            <div className={styles.body}>
-              <ToastPrimitive.Title className={styles.title}>{notice.title}</ToastPrimitive.Title>
-              {!!notice.description && (
-                <ToastPrimitive.Description className={styles.description}>
-                  {notice.description}
-                </ToastPrimitive.Description>
-              )}
-              {!!notice.actionNode && <div className={styles.action}>{notice.actionNode}</div>}
-              {!notice.actionNode && !!notice.actionLabel && !!notice.onAction && (
-                <ToastPrimitive.Action asChild altText={notice.actionLabel}>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className={styles.actionButton}
-                    onClick={notice.onAction}
-                  >
-                    {notice.actionLabel}
-                  </Button>
-                </ToastPrimitive.Action>
-              )}
-            </div>
-
-            {notice.showClose && (
-              <ToastPrimitive.Close asChild>
-                <IconButton
-                  label={t('common.closeNotification')}
-                  size="icon-sm"
-                  className={styles.closeButton}
-                >
-                  <XIcon size={16} />
-                </IconButton>
-              </ToastPrimitive.Close>
-            )}
-          </ToastPrimitive.Root>
-        )}
-
-        <ToastPrimitive.Viewport
-          className={StyleUtils.cx(styles.viewport, styles.viewportTopRight)}
-        />
-      </ToastPrimitive.Provider>
+      <Toaster
+        position="top-right"
+        richColors
+        closeButton
+        duration={5000}
+        expand
+        toastOptions={{
+          classNames: {
+            toast: 'velar-toast',
+          },
+        }}
+      />
     </GlobalMessageContext.Provider>
   )
 }

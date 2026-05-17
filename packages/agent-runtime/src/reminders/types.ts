@@ -14,8 +14,20 @@ export interface CodingSessionSnapshot {
   needsVerificationCommand: boolean
   reminderIssuedForCurrentEdits: boolean
   verificationReminderIssuedForCurrentEdits?: boolean
+  // 主进程 src/main/tools/ToolContextTypes.ts 上的同名字段是 `T | null`；这里之前用 LooseOptional
+  // 引入了 undefined 的可能性，让 ToolBroker 把 agent-runtime 的 snapshot 喂给 main 的契约时
+  // 总是因为"undefined 不能 narrow 到 null"而 TS2322。统一两侧表示——内部 LooseOptional 字段在
+  // getSnapshot 里用 `?? null` 收敛。
   latestVerificationStatus: 'failed' | 'passed' | 'timed-out' | 'unknown' | null
   activeVerificationFailure: CodingVerificationFailure | null
+  /**
+   * 本会话内连续 verification 失败的次数（成功一次清零）。
+   *
+   * 用于 failedVerification reminder 在文案上升级——次数到达阈值时由 reminder
+   * 改成"建议停下来询问用户 / 拆小步 / 换思路"的提示，避免模型在 edit→verify-fail→edit
+   * 的小循环里耗尽 maxSteps。
+   */
+  consecutiveVerificationFailures?: number
 }
 
 /**
@@ -70,5 +82,5 @@ export interface RuntimeReminderProducer {
   /** 激活谓词；返回 false 时调度器跳过。 */
   when: (input: RuntimeReminderInput) => boolean
   /** 渲染提示文本；返回 null/空字符串视为不发送。 */
-  render: (input: RuntimeReminderInput) => string | null
+  render: (input: RuntimeReminderInput) => LooseOptional<string>
 }

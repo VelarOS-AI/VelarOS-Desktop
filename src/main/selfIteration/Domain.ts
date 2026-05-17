@@ -25,6 +25,8 @@ import type {
 } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 
+import { env } from '../env/schema'
+
 import type { SelfIterationRunStore } from './RunStore'
 import { RuntimeDiagnosticHelper } from './RuntimeDiagnostic'
 import type { TargetProcessStore } from './TargetProcess'
@@ -406,7 +408,7 @@ class SelfIterationDomainService {
 
   /** 限制自迭代只能在开发模式的当前工作区执行。 */
   private assertDevelopmentWorkspace(workspaceRoot: string): void {
-    if (process.env.NODE_ENV !== 'development') {
+    if (env.NODE_ENV !== 'development') {
       throw new AppError('PERMISSION', 'Self-iteration is only available in development mode.')
     }
 

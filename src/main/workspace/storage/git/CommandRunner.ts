@@ -1,18 +1,17 @@
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
+import { execa } from 'execa'
 
 import { AppError } from '@shared/error'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 import type { WorkspacePaths } from '../Paths'
 
-const execFileAsync = promisify(execFile)
-
 /**
  * 低层 Git 命令执行器。
  *
- * 所有 git 子命令都通过 execFile 参数数组执行，而不是拼接 shell 字符串；
- * 这样能减少命令注入风险，并确保 cwd 固定在工作区根目录。
+ * 所有 git 子命令都通过 `execa` 的参数数组形式执行（而非拼接 shell 字符串），减少注入风险，
+ * 并确保 cwd 固定在工作区根目录。`execa` 在非零退出 / 超时 / 信号中断时抛出 `ExecaError`，
+ * 错误对象自带 `stdout / stderr / exitCode / signal`，省去手写 promisify 后再从 NodeJS.ErrnoException
+ * 上摸字段的胶水代码。
  */
 class GitCommandRunner {
   private readonly log = Log.tag('GitCommandRunner')
@@ -26,7 +25,7 @@ class GitCommandRunner {
     this.log.debug('git command start', { args })
 
     try {
-      const { stdout, stderr } = await execFileAsync('git', args, {
+      const { stdout, stderr } = await execa('git', args, {
         cwd,
         env: shellEnv,
         maxBuffer: 1024 * 1024,
@@ -54,7 +53,7 @@ class GitCommandRunner {
     }
   }
 
-  /** 从 execFile 的错误对象里提取 stderr/stdout，作为用户可读的失败原因。 */
+  /** 从 execa 的错误对象里提取 stderr/stdout，作为用户可读的失败原因。 */
   private getGitErrorOutput(error: unknown): string | null {
     if (typeof error !== 'object' || error === null) {
       return null

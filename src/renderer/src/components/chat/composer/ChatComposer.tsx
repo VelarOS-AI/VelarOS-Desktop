@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 
-import { Select } from '@velaros/ui-foundation'
+import { type CascadingMenuSubmenuLayout,Select } from '@velaros/ui-foundation'
 
 import { ModelSelectionControl } from '@components/business/model'
 
@@ -33,9 +33,15 @@ export interface ChatComposerControl {
 interface ChatComposerProps {
   control: ChatComposerControl
   density?: 'default' | 'compact'
+  /** Passed to `ChatInput` for the + menu; defaults from `density` when omitted. */
+  addMenuSubmenuLayout?: CascadingMenuSubmenuLayout
 }
 
-export function ChatComposer({ control, density = 'default' }: ChatComposerProps): ReactElement {
+export function ChatComposer({
+  control,
+  density = 'default',
+  addMenuSubmenuLayout,
+}: ChatComposerProps): ReactElement {
   const { input, selector, leftSlot, rightSlot, bottomSlot } = control
   const leftActions = selector?.options.length ? (
     <>
@@ -77,6 +83,7 @@ export function ChatComposer({ control, density = 'default' }: ChatComposerProps
   return (
     <ChatInput
       density={density}
+      addMenuSubmenuLayout={addMenuSubmenuLayout}
       control={{
         input: input.input,
         attachments: input.attachments,

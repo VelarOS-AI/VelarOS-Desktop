@@ -1,3 +1,5 @@
+import type { CascadingMenuSubmenuLayout } from '@velaros/ui-foundation'
+
 import type { ChatPromptFeatureId } from '@shared/types'
 import {
   type ChatInputManualTestPromptOption,
@@ -14,6 +16,7 @@ export interface ChatInputComposerAddMenuBridgeInput {
   activeSubmenuId: ComposerAddMenuProps['menu']['activeSubmenuId']
   onActiveSubmenuChangeFromCascading: ComposerAddMenuProps['menu']['onActiveSubmenuChangeFromCascading']
   onCloseSubmenus: ComposerAddMenuProps['menu']['onCloseSubmenus']
+  submenuLayout?: CascadingMenuSubmenuLayout
   composerOfficeDetailOpen: boolean
   setComposerOfficeDetailOpen: (open: boolean) => void
   onSelectFilesClick: () => void
@@ -52,6 +55,7 @@ export function buildChatInputComposerAddMenuProps(
     activeSubmenuId,
     onActiveSubmenuChangeFromCascading,
     onCloseSubmenus,
+    submenuLayout = 'flyout',
     composerOfficeDetailOpen,
     setComposerOfficeDetailOpen,
     onSelectFilesClick,
@@ -86,6 +90,7 @@ export function buildChatInputComposerAddMenuProps(
       activeSubmenuId,
       onActiveSubmenuChangeFromCascading,
       onCloseSubmenus,
+      submenuLayout,
     },
     attachments: {
       showAddFilesItem: canAttachFiles,

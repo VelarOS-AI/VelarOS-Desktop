@@ -1,11 +1,10 @@
-import { execFile } from 'node:child_process'
 import { constants } from 'node:fs'
 import { access } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, isAbsolute, join } from 'node:path'
-import { promisify } from 'node:util'
 
 import { app } from 'electron'
+import { execa } from 'execa'
 
 import { VelarSailIconDataUrl } from '@shared/constants/brandIcon'
 import {
@@ -19,7 +18,6 @@ import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper
 
 import type { ShellEnvService } from '../../../storage/core/ShellEnv'
 
-const execFileAsync = promisify(execFile)
 const DarwinApplicationSearchTimeoutMs = 2_500
 
 /**
@@ -129,12 +127,11 @@ class DefaultEditorStore {
     }
 
     try {
-      const { stdout } = await execFileAsync(commandSpec.file, commandSpec.args, {
+      const { stdout } = await execa(commandSpec.file, commandSpec.args, {
         maxBuffer: 96 * 1024,
         timeout: DarwinApplicationSearchTimeoutMs,
       })
       const candidates = stdout
-        .toString()
         .split('\n')
         .map((line) => line.trim())
         .filter((line) => basename(line) === bundleName)

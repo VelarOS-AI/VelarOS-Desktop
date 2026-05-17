@@ -17,10 +17,11 @@ import { ChatRuntimeEvents } from '@velaros/core/types'
 import {
   type AutoVerificationEvents,
   type AutoVerificationToolContext,
-  buildPostToolCodingReminder,
   runAutomaticVerification,
+  tickLoopReminders,
 } from '../coding'
 import {
+  ToolExecutionPolicy,
   type ToolExecutionPolicyContext,
   type ToolExecutionPolicyRegistry,
   ToolExecutor,
@@ -39,6 +40,10 @@ import type {
   StreamTurnResult,
   StreamTurnToolContext,
 } from './StreamTurn'
+
+// 每隔多少轮触发一次 codingSignals 刷新。3 在“吐槽信号过期”和“重复 IO”之间的折中：
+// 一轮工具调用通常会动几个文件，3 轮内重新收集一次足以反映最新工作区/记忆状态。
+const CodingSignalsRefreshIntervalTurns = 3
 
 interface SoloLoopRoleRuntime {
   provider: StreamTurnProvider
@@ -172,6 +177,11 @@ interface ExecuteSoloModeStreamLoopArgs<
   resolution: AgentRoleResolution
   /** 本次任务的项目/记忆/知识召回信号。 */
   codingSignals?: CodingContextSignals | null
+  /**
+   * 在长会话中按节奏刷新 codingSignals 的回调；缺省时使用初始 codingSignals 直至 loop 结束。
+   * 返回 null 表示当前轮无法刷新（例如无项目工作区），保留上一份信号继续使用。
+   */
+  refreshCodingSignals?: (history: ModelMessage[]) => Promise<CodingContextSignals | null>
   /** 向 UI 输出 agent/state/debug 事件的总线。 */
   events: TEvents
 }
@@ -197,6 +207,11 @@ class SoloStreamLoop<
 > {
   private readonly log = logRuntime.tag('SoloStreamLoop')
   private readonly loopHistory: AgentLoopHistoryManager<TEvents, TContext>
+  /**
+   * 整个 SoloStreamLoop 生命周期共享一个 ToolExecutionPolicy，
+   * 每轮创建的 ToolExecutor 会复用它而不是重新 `new` 一份；策略本身无状态，共享即可。
+   */
+  private readonly executionPolicy: ToolExecutionPolicy
 
   constructor(
     /** 处理模型 runtime、错误、max steps 等通用运行时逻辑。 */
@@ -216,17 +231,39 @@ class SoloStreamLoop<
       toolRegistry,
       this.log
     )
+    this.executionPolicy = new ToolExecutionPolicy(toolRegistry)
   }
 
   /** 运行完整 solo loop，直到完成、失败、中断或达到 maxSteps。 */
   async execute(
     args: ExecuteSoloModeStreamLoopArgs<TContext, TEvents>
   ): Promise<SoloModeStreamLoopResult> {
+    let codingSignals = args.codingSignals ?? null
     for (let turn = 1; turn <= args.maxSteps; turn += 1) {
       // TODO[主链路-26]: 一轮模型调用从这里开始；每次循环最多发起一次 LLM 请求，tool result 可能把流程带回下一轮。
       if (args.abortController.signal.aborted) {
         this.runtimeHelper.emitAbort(args.events)
         return { status: 'aborted' }
+      }
+
+      // 长会话里按节奏刷新 codingSignals，避免 prompt 长期挂着首轮收集时的过期工作区/记忆状态。
+      if (
+        args.refreshCodingSignals &&
+        turn > 1 &&
+        (turn - 1) % CodingSignalsRefreshIntervalTurns === 0
+      ) {
+        try {
+          const refreshed = await args.refreshCodingSignals(args.history)
+          if (refreshed !== null) {
+            codingSignals = refreshed
+            this.log.debug('coding signals refreshed', { turn })
+          }
+        } catch (error) {
+          this.log.warn('failed to refresh coding signals', {
+            turn,
+            error: error instanceof Error ? error.message : String(error),
+          })
+        }
       }
 
       // TODO[主链路-27]: 调模型前先构建本轮 system prompt、上下文片段和 step budget，这是本轮请求的主要提示词来源。
@@ -242,7 +279,7 @@ class SoloStreamLoop<
         messages: args.history,
         roleResolution: args.resolution,
         toolContext: args.toolContext,
-        codingSignals: args.codingSignals ?? null,
+        codingSignals,
         promptFeatures: args.config.promptFeatures,
         stepBudget: {
           turn,
@@ -306,7 +343,8 @@ class SoloStreamLoop<
       this.log.debug('turn start', { turn })
 
       // ToolExecutor 在单轮内收集并执行 tool calls；每轮新建，避免跨轮状态污染。
-      const executor = new ToolExecutor(args.toolContext, args.events, this.toolRegistry)
+      // 注入 loop 级共享的 ExecutionPolicy，避免每轮多 new 一个无状态策略对象。
+      const executor = new ToolExecutor(args.toolContext, args.events, this.executionPolicy)
       try {
         // TODO[主链路-30]: 进入单轮流式调用；executeStreamTurn 内部会调用 AI SDK streamText。
         const turnResult = await this.turnHelper.executeStreamTurn({
@@ -325,7 +363,17 @@ class SoloStreamLoop<
         if (turnResult.hasToolUse) {
           // TODO[主链路-31]: 如果本轮模型发起工具调用，先把工具结果写回 history，然后 continue 进入下一轮 LLM。
           await this.turnHelper.appendToolResultsToHistory(args.history, executor)
-          // postToolCodingReminder 已移到无工具调用轮（收尾阶段）统一注入，避免每次写文件都触发一次。
+          // solo 模式 after-tool phase 当前不注入 reminder（验证失败由后面的 auto-verification gate 处理）；
+          // 仍然走 tickLoopReminders 是为了让"未来要不要在 solo after-tool 也加东西"成为单点决定。
+          const afterToolReminders = await tickLoopReminders({
+            mode: 'solo',
+            phase: 'after-tool',
+            toolContext: args.toolContext,
+            autoVerificationMode: args.systemConfig.autoVerificationMode,
+          })
+          for (const reminder of afterToolReminders) {
+            args.history.push({ role: 'user', content: reminder })
+          }
           args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
           this.log.debug('turn end', { turn })
           continue
@@ -333,12 +381,16 @@ class SoloStreamLoop<
 
         // TODO[主链路-32]: 如果本轮没有工具调用，通常表示模型完成回答；先注入 postEditReminder，再走自动验证 gate。
         // postEditReminder 在收尾轮统一注入：只在模型真正停下来时才提醒，不在每次写文件后都触发。
-        const postEditReminder = await buildPostToolCodingReminder(args.toolContext)
-        if (postEditReminder) {
-          args.history.push({
-            role: 'user',
-            content: postEditReminder,
-          })
+        const finishingReminders = await tickLoopReminders({
+          mode: 'solo',
+          phase: 'finishing',
+          toolContext: args.toolContext,
+          autoVerificationMode: args.systemConfig.autoVerificationMode,
+        })
+        if (finishingReminders.length > 0) {
+          for (const reminder of finishingReminders) {
+            args.history.push({ role: 'user', content: reminder })
+          }
           args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
           this.log.debug('turn end with post-edit reminder', { turn })
           continue
@@ -360,6 +412,16 @@ class SoloStreamLoop<
           args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
           this.log.debug('turn blocked by verification gate', { turn })
           continue
+        }
+
+        // 收尾路径必须 re-check abort：用户在 finishingReminders 与 runAutomaticVerification
+        // 之间（或 verification gate 的 abort 短路里）取消时，loop 头部 abort 检查要等到
+        // 下一次循环才会触发，但当前轮已经走到了"完成路径"。如果不在这里截断，UI 会把
+        // 取消显示成 'completed' 而不是 'aborted'，session 状态也会写错。
+        if (args.abortController.signal.aborted) {
+          this.runtimeHelper.emitAbort(args.events)
+          args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
+          return { status: 'aborted' }
         }
       } catch (error) {
         // runtimeHelper 会区分 abort、network、provider 等错误并发出合适事件。

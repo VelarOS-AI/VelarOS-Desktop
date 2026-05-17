@@ -493,6 +493,12 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "defaultValue": "'bottom'"
     },
     {
+      "name": "CascadingMenu.submenuLayout",
+      "description": "`flyout`: submenu panels open to the side (default). `inline`: stack submenus below the primary panel for narrow anchors.",
+      "type": "CascadingMenuSubmenuLayout",
+      "defaultValue": "'flyout'"
+    },
+    {
       "name": "CascadingMenu.widthStrategy",
       "description": "Auto-generated from TypeScript props.",
       "type": "(\"content\" | \"anchor\" | \"adaptive\")",

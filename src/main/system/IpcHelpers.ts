@@ -7,6 +7,8 @@ import type {
   SystemWindowScreenshotResult,
 } from '@shared/types'
 
+import { env } from '../env/schema'
+
 type SystemIpcSessionRequest = { sessionId?: string }
 type ResolvedSystemIpcRequest<TRequest extends SystemIpcSessionRequest> = Omit<
   TRequest,
@@ -83,7 +85,7 @@ async function relaunchDevelopmentApp(
   log: SystemIpcLog,
   request?: SystemRelaunchAppRequest
 ): Promise<void> {
-  if (process.env.NODE_ENV !== 'development') {
+  if (env.NODE_ENV !== 'development') {
     throw new Error('应用自身重启只允许在开发模式使用。')
   }
 

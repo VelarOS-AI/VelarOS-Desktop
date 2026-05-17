@@ -72,8 +72,12 @@ class HistoryHelper {
   private readonly highWatermarkPercent = ContextUsageHighWatermarkPercent
   /** compaction 目标百分比：压缩后应落到该值以下。 */
   private readonly compactionPercent = ContextUsageCompactionPercent
-  /** 至少保留的最近 turn 数（保证模型仍然能看到上一轮工具结果）。 */
-  private readonly minRecentTurnsToKeep = 1
+  /**
+   * 至少保留的最近 turn 数。设为 2 是为了在工具输出大、单轮就触发 compaction 的场景里
+   * 保留上一轮的"问题语境 + 工具结果"，避免被压缩成只剩当前轮的孤儿状态——模型很难
+   * 仅凭 summary + 当前 turn 重建出"我刚才在追的是什么"。
+   */
+  private readonly minRecentTurnsToKeep = 2
   /** compaction 二分逼近的最大次数，避免极端情况下死循环。 */
   private readonly maxCompactionPasses = 6
   private readonly messageHelper = new HistoryMessages()
@@ -102,6 +106,7 @@ class HistoryHelper {
   sanitizeHistory(
     history: ModelMessage[],
     options?: SanitizeModelHistoryOptions,
+    flags?: { skipPerMessageBudget?: boolean },
   ): HistorySanitizationResult {
     const sanitized: ModelMessage[] = []
     let removedMessages = 0
@@ -169,6 +174,16 @@ class HistoryHelper {
       collectedMessages.forEach((collectedMessage) => pushSanitized(collectedMessage))
       stableLength = sanitized.length
       index = nextIndex - 1
+    }
+
+    // 调用方（如 prepareHistory）若已确认请求时会再走 sanitizeHistoryForProvider 做 per-message 预算/截断，
+    // 可设置 skipPerMessageBudget 跳过这里的重复计算，避免每个 turn 双重 sanitize 同一份消息体。
+    if (flags?.skipPerMessageBudget) {
+      return {
+        history: sanitized,
+        removedMessages,
+        changedMessages,
+      }
     }
 
     const budgeted = sanitizeModelHistory(sanitized, options)

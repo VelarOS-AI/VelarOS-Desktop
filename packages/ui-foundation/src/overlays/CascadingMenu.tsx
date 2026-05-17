@@ -32,6 +32,8 @@ type CascadingMenuWidthStrategy =
   ComponentPropsWithoutRef<typeof AnchoredPopover>['widthStrategy']
 type CascadingMenuAnchor = ComponentPropsWithoutRef<typeof AnchoredPopover>['anchor']
 
+export type CascadingMenuSubmenuLayout = 'flyout' | 'inline'
+
 interface CascadingMenuPanelProps extends React.ComponentPropsWithoutRef<'div'> {}
 type CascadingMenuItemProps<T extends HTMLElement> = React.HTMLAttributes<T> & {
   [key: `data-${string}`]: string | undefined
@@ -75,6 +77,8 @@ export interface CascadingMenuProps {
   sideOffset?: number
   style?: CSSProperties
   submenuAlign?: 'top' | 'bottom'
+  /** `flyout`: submenu panels open to the side (default). `inline`: stack submenus below the primary panel for narrow anchors. */
+  submenuLayout?: CascadingMenuSubmenuLayout
   widthStrategy?: CascadingMenuWidthStrategy
 }
 
@@ -107,6 +111,7 @@ export function CascadingMenu({
   sideOffset = 8,
   style,
   submenuAlign = 'bottom',
+  submenuLayout = 'flyout',
   widthStrategy = 'content',
 }: CascadingMenuProps): ReactElement {
   const closeTimerRef = useRef<number | null>(null)
@@ -287,6 +292,7 @@ export function CascadingMenu({
       <div
         className={'velar-cascading-menu-grid'}
         data-submenu-align={submenuAlign}
+        data-submenu-layout={submenuLayout}
         onBlur={(event) => {
           const nextFocusedElement = event.relatedTarget
 

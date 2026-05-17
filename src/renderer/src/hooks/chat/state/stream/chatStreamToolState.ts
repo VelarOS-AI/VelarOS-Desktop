@@ -26,6 +26,48 @@ const LS_SUPPRESS_CAPABILITY_AUTO_APPROVAL_NOTICE =
 const LS_SUPPRESS_WORKSPACE_AUTO_APPROVAL_NOTICE =
   'velaros-desktop.chat.suppress-workspace-auto-approval-notice.v1'
 
+/**
+ * 单会话内 evidence ledger 的保留上限。
+ *
+ * 一次普通 chat turn 通常只产几条到十几条 evidence；保留 100 条意味着大约
+ * 5~10 个 turn 的工具历史。再多就会让 IPC 流量（每次 compaction 都全量回传给
+ * main）膨胀，也会让选证据时遍历变贵。
+ *
+ * 超出上限时按 importance / lifecycle 优先保留：pinned > high > 其它；
+ * 同档按写入顺序丢最老的。这避免了简单 FIFO 把"最关键的 read snapshot"提前
+ * 丢掉、却保留一堆 active 状态的低重要度 evidence 这种倒挂场景。
+ */
+const EvidenceLedgerRetentionLimit = 100
+
+function selectEvidencePriority(record: ChatContextEvidenceRecord): number {
+  if (record.importance === 'pinned') return 0
+  if (record.importance === 'high') return 1
+  if (record.lifecycle === 'pinned' || record.lifecycle === 'reread-required') return 2
+  return 3
+}
+
+function appendAndCapEvidenceLedger(
+  existing: ChatContextEvidenceRecord[] | undefined,
+  incoming: readonly ChatContextEvidenceRecord[]
+): ChatContextEvidenceRecord[] {
+  const merged = [...(existing ?? []), ...incoming]
+  if (merged.length <= EvidenceLedgerRetentionLimit) {
+    return merged
+  }
+  // 用 (优先级, 插入序) 复合排序找出留下的 N 条——优先级数越小越先保留，
+  // 同档按入场顺序保留最新的；然后回到原始 index 序输出，保留时间语义，
+  // 避免下游的"最近 K 条"语义被打乱。
+  const indexed = merged.map((record, index) => ({ record, index }))
+  const survivors = [...indexed]
+    .sort((left, right) => {
+      const priorityDiff = selectEvidencePriority(left.record) - selectEvidencePriority(right.record)
+      if (priorityDiff !== 0) return priorityDiff
+      return right.index - left.index
+    })
+    .slice(0, EvidenceLedgerRetentionLimit)
+  return survivors.sort((left, right) => left.index - right.index).map((entry) => entry.record)
+}
+
 function isNoticeGloballySuppressed(storageKey: string): boolean {
   if (typeof window === 'undefined') {
     return false
@@ -187,8 +229,12 @@ export function applyToolResultToSession(
   const shouldRefreshWorkspace = !payload.error && !!effects.workspaceRefresh
   const nextTurn = latestTraceMatch?.turn ?? session.runtime.activeTurn
   const turnPayload = nextTurn === null || nextTurn === undefined ? {} : { turn: nextTurn }
+  // 旧实现：`slice(-100)` 简单 FIFO，可能把 turn 早期的关键 pinned/high evidence
+  // 提前丢掉，留下后期一堆 active 状态的低重要度 evidence。
+  // 现改用 `appendAndCapEvidenceLedger`，超容量时按 importance/lifecycle 优先级
+  // 丢低位 evidence，保留 pinned/high，并保持时间序。详见同文件常量注释。
   const nextEvidenceLedger = payload.evidence?.length
-    ? [...(session.runtime.evidenceLedger ?? []), ...payload.evidence].slice(-100)
+    ? appendAndCapEvidenceLedger(session.runtime.evidenceLedger, payload.evidence)
     : (session.runtime.evidenceLedger ?? [])
 
   return clearConnectionRetryState({

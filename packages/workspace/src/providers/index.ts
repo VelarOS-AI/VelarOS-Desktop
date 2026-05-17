@@ -1,3 +1,5 @@
+import { execa } from "execa";
+
 import type { PolicyDecision, PolicyProvider } from "../types/policy.js";
 import type { CommandProvider, FileFilterProvider, SecretRedactionProvider } from "../types/provider.js";
 import { matchesAny } from "../utils/glob.js";
@@ -45,17 +47,31 @@ export function createAllowAllPolicyProvider(): PolicyProvider {
 export function createNodeCommandProvider(): CommandProvider {
   return {
     async run(input) {
-      const { execFile } = await import("node:child_process");
       const startedAt = Date.now();
-      return new Promise((resolve) => {
-        const child = execFile(input.command, input.args ?? [], { cwd: input.cwd, env: { ...process.env, ...(input.env ?? {}) }, timeout: input.timeoutMs ?? 30_000, maxBuffer: 1024 * 1024 * 8 }, (error, stdout, stderr) => {
-          const maybe: any = error;
-          resolve({ exitCode: error ? (typeof maybe?.code === "number" ? maybe.code : 1) : 0, stdout: String(stdout ?? ""), stderr: String(stderr ?? maybe?.message ?? ""), durationMs: Date.now() - startedAt });
+      try {
+        // `reject: false` 让非零退出 / 超时不抛错，与历史"始终 resolve CommandResult"语义一致；
+        // 真实的 spawn 失败（ENOENT 等）仍会抛错，由外层 catch 转成失败结果。
+        const result = await execa(input.command, input.args ?? [], {
+          cwd: input.cwd,
+          env: { ...process.env, ...(input.env ?? {}) },
+          timeout: input.timeoutMs ?? 30_000,
+          maxBuffer: 1024 * 1024 * 8,
+          reject: false,
         });
-        child.on("error", (error) => {
-          resolve({ exitCode: 1, stdout: "", stderr: error.message, durationMs: Date.now() - startedAt });
-        });
-      });
+        return {
+          exitCode: result.exitCode ?? (result.failed ? 1 : 0),
+          stdout: String(result.stdout ?? ""),
+          stderr: String(result.stderr ?? ""),
+          durationMs: Date.now() - startedAt,
+        };
+      } catch (error) {
+        return {
+          exitCode: 1,
+          stdout: "",
+          stderr: error instanceof Error ? error.message : String(error),
+          durationMs: Date.now() - startedAt,
+        };
+      }
     },
   };
 }

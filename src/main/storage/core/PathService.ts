@@ -9,6 +9,8 @@ import { WorkspaceInternalDirectoryNames } from '@shared/constants/workspaceVisi
 import { AppError } from '@shared/error'
 import { logRuntime } from '@shared/logger'
 
+import { env } from '../../env/schema'
+
 import { Singleton } from './Singleton'
 
 const { app } = electron
@@ -67,7 +69,7 @@ class StoragePathService extends Singleton {
 
   /** 判断是否处于开发环境，开发环境会把数据放到项目内的 dev storage。 */
   private isDevelopmentEnvironment(): boolean {
-    return process.env.NODE_ENV === 'development' || app?.isPackaged === false
+    return env.NODE_ENV === 'development' || app?.isPackaged === false
   }
 
   /** 获取应用数据根目录。 */
@@ -86,10 +88,7 @@ class StoragePathService extends Singleton {
    */
   private getDevelopmentBaseDataDir(): string {
     const developmentRoot = join(process.cwd(), StoragePaths.DEV_ROOT_DIR)
-    if (
-      process.env.VELAROS_SELF_ITERATION_TARGET === '1' ||
-      process.env.VELAROS_RUNTIME_TARGET === '1'
-    ) {
+    if (env.VELAROS_SELF_ITERATION_TARGET || env.VELAROS_RUNTIME_TARGET) {
       return join(developmentRoot, StoragePaths.SELF_ITERATION_TARGET_DATA_DIR)
     }
 
@@ -109,16 +108,13 @@ class StoragePathService extends Singleton {
 
   /** runtime/self-iteration target 可通过环境变量共享宿主配置目录。 */
   private getRuntimeTargetSharedConfigDir(): string {
-    if (
-      process.env.VELAROS_SELF_ITERATION_TARGET !== '1' &&
-      process.env.VELAROS_RUNTIME_TARGET !== '1'
-    ) {
+    if (!env.VELAROS_SELF_ITERATION_TARGET && !env.VELAROS_RUNTIME_TARGET) {
       return ''
     }
 
     return (
-      process.env.VELAROS_SELF_ITERATION_SHARED_CONFIG_DIR?.trim() ||
-      process.env.VELAROS_RUNTIME_TARGET_SHARED_CONFIG_DIR?.trim() ||
+      env.VELAROS_SELF_ITERATION_SHARED_CONFIG_DIR.trim() ||
+      env.VELAROS_RUNTIME_TARGET_SHARED_CONFIG_DIR.trim() ||
       ''
     )
   }

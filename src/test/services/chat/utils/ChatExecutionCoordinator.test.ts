@@ -3,7 +3,11 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 import type { BrowserWindow } from 'electron'
 
-import { ChatMessageHelper, contextPipelineFactory } from '@velaros/agent-runtime'
+import {
+  ChatMessageHelper,
+  CompactionSummaryMarker,
+  contextPipelineFactory,
+} from '@velaros/agent-runtime'
 
 import { ChatExecutionCoordinator } from '../../../../main/chat/ExecutionCoordinator'
 import type { SoloExecutionService } from '../../../../main/execution/Solo'
@@ -77,6 +81,89 @@ test('context pipeline factory records profile stages and budget lanes', () => {
   assert.ok((recentTurns?.maxPercent ?? 0) >= 42)
 })
 
+test('ChatExecutionCoordinator.compactContextView 用 workspaceTruth 把已过期的 file-read 降级，不再注回 excerpt', () => {
+  setTestLogger()
+  const coordinator = new ChatExecutionCoordinator(
+    {
+      run: async () => ({} as never),
+    } as never,
+    {
+      run: async () => ({} as never),
+    } as never,
+    new ChatMessageHelper(),
+    { resolveGrantedPermissions: () => [] } as never,
+    {
+      get chatConfig() {
+        return {
+          provider: 'openrouter',
+          model: 'deepseek/deepseek-v3.2',
+          apiKey: '',
+          baseURL: '',
+          systemPromptAppend: '',
+        }
+      },
+      get systemConfig() {
+        return createSystemConfig('solo')
+      },
+    } as never
+  )
+  const messages = Array.from({ length: 8 }, (_item, index) =>
+    createUserMessage(`older turn ${index}\n${'implementation context '.repeat(220)}`)
+  )
+  const evidenceLedger: ChatContextEvidenceRecord[] = [
+    {
+      id: 'read-stale-1',
+      toolCallId: 'read-stale-1',
+      toolName: 'velaros_workspace_read',
+      kind: 'file-read',
+      importance: 'pinned',
+      lifecycle: 'pinned',
+      createdAt: 123,
+      summary: 'Fresh read /repo/src/stale.ts @ rev-old',
+      path: '/repo/src/stale.ts',
+      revision: 'rev-old',
+      contentHash: 'fnv1a32:stale',
+      excerpt: 'const sensitiveExcerpt = "stale snapshot must not survive reconcile"',
+      freshness: 'fresh',
+      score: 0.98,
+    },
+  ]
+
+  const result = coordinator.compactContextView({
+    sessionId: 'session-workspace-truth',
+    messages,
+    sourceMessageCount: messages.length,
+    trigger: 'manual',
+    model: 'deepseek/deepseek-v3.2',
+    contextWindow: 800,
+    minPercent: 1,
+    evidenceLedger,
+    workspaceTruth: {
+      workspaceRevisionByPath: { '/repo/src/stale.ts': 'rev-new' },
+      workspaceExternallyTouchedPaths: [],
+    },
+  })
+
+  assert.equal(result.compacted, true)
+  const compactedText = result.view?.messages
+    .map((message) =>
+      typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
+    )
+    .join('\n') ?? ''
+  // 关键断言：reconcileEvidenceFreshness 必须真的生效——过期 read 的 excerpt 不能出现在最终视图里。
+  assert.equal(
+    compactedText.includes('sensitiveExcerpt'),
+    false,
+    'workspaceTruth 给到时，已过期 file-read 的 excerpt 不能仍被作为 fresh 注回'
+  )
+  const reread = result.view?.evidenceLedger.find((r) => r.path === '/repo/src/stale.ts')
+  assert.equal(
+    reread?.lifecycle,
+    'reread-required',
+    '过期 file-read 必须被降级为 reread-required'
+  )
+})
+
 test('ChatExecutionCoordinator keeps pinned evidence inline when compacting context', () => {
   setTestLogger()
   const coordinator = new ChatExecutionCoordinator(
@@ -148,8 +235,8 @@ test('ChatExecutionCoordinator keeps pinned evidence inline when compacting cont
     result.view?.debugTrace.some((entry) => entry.stage === 'dynamic-discovery'),
     true
   )
-  assert.match(compactedText ?? '', /\[Pinned Context Evidence]/)
-  assert.match(compactedText ?? '', /\[Dynamic Context Handles]/)
+  assert.match(compactedText ?? '', /\[置顶执行证据]/)
+  assert.match(compactedText ?? '', /\[动态检索句柄]/)
   assert.match(compactedText ?? '', /export const answer = 42/)
 })
 
@@ -257,7 +344,7 @@ test('ChatExecutionCoordinator uses session context view and appends newer messa
       messages: [
         {
           role: 'assistant',
-          content: '[Auto-Compacted Earlier Context]\n- Goal: keep the current task',
+          content: `${CompactionSummaryMarker}\n- 目标：保持当前任务`,
         },
       ],
     },

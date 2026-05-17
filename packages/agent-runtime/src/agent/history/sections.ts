@@ -76,7 +76,7 @@ class SummarySectionsHelper {
     private readonly highlightHelper = new SummaryHighlights(messageHelper),
   ) {}
 
-  createEmptySummarySections(): SummarySections {
+  public createEmptySummarySections(): SummarySections {
     return {
       goal: [],
       decisions: [],
@@ -87,7 +87,7 @@ class SummarySectionsHelper {
     }
   }
 
-  cloneSummarySections(sections: SummarySections): SummarySections {
+  public cloneSummarySections(sections: SummarySections): SummarySections {
     return {
       goal: [...sections.goal],
       decisions: [...sections.decisions],
@@ -98,7 +98,7 @@ class SummarySectionsHelper {
     }
   }
 
-  mergeSummarySections(target: SummarySections, incoming: SummarySections): void {
+  public mergeSummarySections(target: SummarySections, incoming: SummarySections): void {
     SummarySectionOrder.forEach((key) => {
       incoming[key].forEach((item) => {
         this.addSummaryItem(target, key, item)
@@ -106,7 +106,7 @@ class SummarySectionsHelper {
     })
   }
 
-  addSummaryItem(
+  public addSummaryItem(
     sections: SummarySections,
     key: SummarySectionKey,
     item: string,
@@ -119,11 +119,11 @@ class SummarySectionsHelper {
     sections[key].push(sanitized)
   }
 
-  hasSummarySections(sections: SummarySections): boolean {
+  public hasSummarySections(sections: SummarySections): boolean {
     return SummarySectionOrder.some((key) => sections[key].length > 0)
   }
 
-  buildCompactionSummaryText(sections: SummarySections): string | null {
+  public buildCompactionSummaryText(sections: SummarySections): LooseOptional<string> {
     const lines = this.renderSummarySections(sections)
     if (!lines.length) {
       return null
@@ -132,13 +132,13 @@ class SummarySectionsHelper {
     return [COMPACTION_PREFIX, COMPACTION_INSTRUCTION, ...lines].join('\n')
   }
 
-  parseCompactionSummary(summary: string): SummarySections {
+  public parseCompactionSummary(summary: string): SummarySections {
     const sections = this.createEmptySummarySections()
 
     summary
       .split('\n')
       .map((line) => line.trim())
-      .filter((line) => !!line && !this.isCompactionBoilerplateLine(line))
+      .filter((line) => Boolean(line) && !this.isCompactionBoilerplateLine(line))
       .forEach((line) => {
         this.consumeCompactionSummaryLine(sections, line)
       })
@@ -146,7 +146,7 @@ class SummarySectionsHelper {
     return sections
   }
 
-  extractCompactionSummaryText(message: ModelMessage): string | null {
+  public extractCompactionSummaryText(message: ModelMessage): LooseOptional<string> {
     if (message.role !== 'assistant' || typeof message.content !== 'string') {
       return null
     }
@@ -158,7 +158,7 @@ class SummarySectionsHelper {
     return null
   }
 
-  private sanitizeSummaryItem(item: string, key: SummarySectionKey): string | null {
+  private sanitizeSummaryItem(item: string, key: SummarySectionKey): LooseOptional<string> {
     const normalized = item
       .trim()
       .replace(/\s+\|\s+/g, ' / ')
@@ -179,7 +179,7 @@ class SummarySectionsHelper {
 
     SummarySectionOrder.forEach((key) => {
       const selectedItems = this.selectSummarySectionItems(key, sections[key])
-      if (!selectedItems.length) {
+      if (selectedItems.isEmpty) {
         return
       }
 
@@ -197,7 +197,7 @@ class SummarySectionsHelper {
   private buildSummarySectionValue(
     key: SummarySectionKey,
     items: string[],
-  ): string | null {
+  ): LooseOptional<string> {
     let currentItems = [...items]
 
     while (currentItems.length) {
@@ -316,7 +316,7 @@ class SummarySectionsHelper {
 
   private matchStructuredSummaryLine(
     line: string,
-  ): { key: SummarySectionKey; items: string[] } | null {
+  ): LooseOptional<{ key: SummarySectionKey; items: string[] }> {
     for (const key of SummarySectionOrder) {
       const labels = [`${SummarySectionLabels[key]}：`, `${SummarySectionLabels[key]}:`]
       const matchedLabel = labels.find((label) => line.startsWith(label))

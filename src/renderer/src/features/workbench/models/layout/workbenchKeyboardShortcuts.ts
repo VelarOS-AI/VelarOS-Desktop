@@ -1,3 +1,23 @@
+/**
+ * 工作台键盘快捷键模型。
+ *
+ * 解析与匹配两步原本是 ~50 行自研逻辑，本版本改用 `tinykeys` 的 `parseKeybinding`
+ * + `matchKeyBindingPress`：
+ *  - 我们把外部统一写法 `"Mod+P"` 翻译成 tinykeys 的 `"$mod+P"`；tinykeys 会按 `navigator.platform`
+ *    把 `$mod` 解析成 Mac 上的 `Meta`、其它平台上的 `Control`，比历史"任意一个主修饰键都算 Mod"
+ *    的实现更贴近原生 UX。
+ *  - 测试可能直接传裸字段 KeyboardEventLike（无 `getModifierState`），用一层 shim 适配 tinykeys 的
+ *    标准 KeyboardEvent 期望。
+ *
+ * 显示格式 / 持久化 / 捕获（事件 → 短串）是 app 特化逻辑，仍由本文件内部实现。
+ */
+
+import {
+  type KeyBindingPress,
+  matchKeyBindingPress,
+  parseKeybinding,
+} from 'tinykeys'
+
 export type WorkbenchKeyboardShortcutAction =
   | 'close-right-tool'
   | 'quick-open'
@@ -69,6 +89,74 @@ function eventHasPrimaryModifier(event: WorkbenchKeyboardEventLike): boolean {
   return event.metaKey || event.ctrlKey
 }
 
+/**
+ * 把外部统一写法 `"Mod+P"` 翻译为 tinykeys 的 `"$mod+P"`，让 `parseKeybinding` 直接消费。
+ *
+ * 单词边界匹配避免误伤 `"Modify"` / `"Mode"` 这类合法 key 名（虽然 keymap 不会出现，但保险起见）。
+ */
+function toTinykeysSyntax(shortcut: string): string {
+  return shortcut.replace(/\bMod\b/g, '$mod')
+}
+
+const parsedShortcutCache = new Map<string, KeyBindingPress | null>()
+
+function parseTinykeysShortcut(shortcut: string): KeyBindingPress | null {
+  if (parsedShortcutCache.has(shortcut)) {
+    return parsedShortcutCache.get(shortcut) ?? null
+  }
+  try {
+    const presses = parseKeybinding(toTinykeysSyntax(shortcut))
+    // 当前只支持单 press（"Mod+P"），不接受多键序列（"g g"）。
+    if (presses.length !== 1) {
+      parsedShortcutCache.set(shortcut, null)
+      return null
+    }
+    const press = presses[0]
+    if (!press) {
+      parsedShortcutCache.set(shortcut, null)
+      return null
+    }
+    const [, key] = press
+    if (typeof key === 'string' && !isSupportedShortcutKey(normalizeShortcutKey(key))) {
+      parsedShortcutCache.set(shortcut, null)
+      return null
+    }
+    parsedShortcutCache.set(shortcut, press)
+    return press
+  } catch {
+    parsedShortcutCache.set(shortcut, null)
+    return null
+  }
+}
+
+/**
+ * tinykeys 的 `matchKeyBindingPress` 内部用 `event.getModifierState(name)` 判断修饰键。
+ * 真实 KeyboardEvent 自带这个方法；测试用裸字段 `{ altKey, ctrlKey, key, metaKey, shiftKey }`
+ * 时缺这个方法 —— shim 一层让两种调用都能走同一路径。
+ */
+function toMatchableEvent(event: WorkbenchKeyboardEventLike): KeyboardEvent {
+  if (typeof (event as Partial<KeyboardEvent>).getModifierState === 'function') {
+    return event as KeyboardEvent
+  }
+
+  const shim = {
+    altKey: event.altKey,
+    ctrlKey: event.ctrlKey,
+    key: event.key,
+    metaKey: event.metaKey,
+    shiftKey: event.shiftKey,
+    code: '',
+    getModifierState(name: string): boolean {
+      if (name === 'Alt' || name === 'AltGraph') return event.altKey
+      if (name === 'Control') return event.ctrlKey
+      if (name === 'Meta') return event.metaKey
+      if (name === 'Shift') return event.shiftKey
+      return false
+    },
+  }
+  return shim as unknown as KeyboardEvent
+}
+
 function normalizeShortcutKey(key: string): string {
   const normalized = key.trim()
   if (!normalized) {
@@ -133,46 +221,12 @@ function isSupportedShortcutKey(key: string): boolean {
   return functionKeyNumber >= 1 && functionKeyNumber <= 24
 }
 
-function parseShortcut(shortcut: string): {
-  alt: boolean
-  key: string
-  mod: boolean
-  shift: boolean
-} | null {
-  const parts = shortcut
-    .split('+')
-    .map((part) => part.trim())
-    .filter(Boolean)
-  if (!parts.length) {
-    return null
-  }
-
-  const key = normalizeShortcutKey(parts.at(-1) ?? '')
-  if (!key || !isSupportedShortcutKey(key)) {
-    return null
-  }
-
-  const modifierParts = new Set(parts.slice(0, -1).map((part) => part.toLowerCase()))
-  return {
-    alt: modifierParts.has('alt') || modifierParts.has('option'),
-    key,
-    mod: modifierParts.has('mod') || modifierParts.has('cmd') || modifierParts.has('ctrl'),
-    shift: modifierParts.has('shift'),
-  }
-}
-
 function shortcutMatchesEvent(shortcut: string, event: WorkbenchKeyboardEventLike): boolean {
-  const parsed = parseShortcut(shortcut)
-  if (!parsed) {
+  const press = parseTinykeysShortcut(shortcut)
+  if (!press) {
     return false
   }
-
-  return (
-    parsed.mod === eventHasPrimaryModifier(event) &&
-    parsed.alt === event.altKey &&
-    parsed.shift === event.shiftKey &&
-    parsed.key.toLowerCase() === normalizeShortcutKey(event.key).toLowerCase()
-  )
+  return matchKeyBindingPress(toMatchableEvent(event), press)
 }
 
 export function shortcutFromWorkbenchKeyboardEvent(
@@ -221,7 +275,7 @@ export function normalizeWorkbenchKeyboardShortcutMap(
     (result, definition) => {
       const shortcut = map?.[definition.action]
       result[definition.action] =
-        typeof shortcut === 'string' && parseShortcut(shortcut)
+        typeof shortcut === 'string' && parseTinykeysShortcut(shortcut)
           ? shortcut
           : definition.defaultShortcut
       return result

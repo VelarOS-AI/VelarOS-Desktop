@@ -535,6 +535,21 @@ export interface ChatSessionContextViewStore {
   maxViews: number
 }
 
+/**
+ * 上次 turn 结束时的工作区真值快照。
+ *
+ * - `workspaceRevisionByPath`：路径 → 内核最新 revision。
+ * - `workspaceExternallyTouchedPaths`：内核 cooldown 之外被 fs.watch 看到的"外部 touch"路径。
+ *
+ * 手动 compaction 这条不经过 turn 内运行时的链路，必须由上层（ChatService）从
+ * `WorkspaceTruthRegistry` 主动注入，否则 `ContextEvidenceLedger.reconcileEvidenceFreshness`
+ * 会拿不到任何 truth，导致过期 read 仍以 fresh 形态被注回置顶证据块。
+ */
+export interface ChatCompactContextWorkspaceTruth {
+  workspaceRevisionByPath: Readonly<Record<string, string>>
+  workspaceExternallyTouchedPaths: readonly string[]
+}
+
 export interface ChatCompactContextRequest {
   sessionId: string
   messages: SerializedMessage[]
@@ -548,6 +563,11 @@ export interface ChatCompactContextRequest {
   systemPromptAppend?: string | null
   minPercent?: number | null
   evidenceLedger?: ChatContextEvidenceRecord[]
+  /**
+   * 由 ChatService 在 IPC 接到 compaction 请求时从 WorkspaceTruthRegistry 拉取并附上的
+   * 工作区真值；renderer 不需要也无法构造这个字段，IPC schema 不暴露它。
+   */
+  workspaceTruth?: ChatCompactContextWorkspaceTruth
 }
 
 export interface ChatCompactContextResponse {

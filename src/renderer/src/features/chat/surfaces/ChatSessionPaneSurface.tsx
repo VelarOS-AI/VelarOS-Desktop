@@ -7,6 +7,8 @@
  */
 import type { ReactElement, RefObject } from 'react'
 
+import type { CascadingMenuSubmenuLayout } from '@velaros/ui-foundation'
+
 import { ChatComposer, type ChatComposerControl } from '@components/chat/composer/ChatComposer'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type { ChatConversationState } from '@components/chat/conversation/layout/ChatConversationPane'
@@ -15,6 +17,10 @@ import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversati
 interface ChatSessionPaneSurfaceProps {
   composerControl: ChatComposerControl
   composerDensity?: 'default' | 'compact'
+  /**
+   * Overrides automatic + menu layout. When omitted: `inline` in compact density or `variant="side"` (narrow columns / browser side chat).
+   */
+  composerAddMenuSubmenuLayout?: CascadingMenuSubmenuLayout
   conversation: ChatConversationState
   isLanding: boolean
   landingSideLayout?: 'default' | 'center'
@@ -33,6 +39,7 @@ interface ChatSessionPaneSurfaceProps {
 export function ChatSessionPaneSurface({
   composerControl,
   composerDensity = 'default',
+  composerAddMenuSubmenuLayout,
   conversation,
   isLanding,
   landingSideLayout = 'default',
@@ -47,7 +54,17 @@ export function ChatSessionPaneSurface({
   onSubmitInput,
   onRewindToMessage,
 }: ChatSessionPaneSurfaceProps): ReactElement {
-  const composer = <ChatComposer control={composerControl} density={composerDensity} />
+  const addMenuSubmenuLayout =
+    composerAddMenuSubmenuLayout ??
+    (composerDensity === 'compact' || variant === 'side' ? 'inline' : 'flyout')
+
+  const composer = (
+    <ChatComposer
+      control={composerControl}
+      density={composerDensity}
+      addMenuSubmenuLayout={addMenuSubmenuLayout}
+    />
+  )
 
   return (
     <ChatConversationSurface

@@ -1,5 +1,6 @@
 import type { ToolSet } from 'ai'
 import { tool, zodSchema } from 'ai'
+import { z } from 'zod'
 
 import { type RegisteredTool,ToolRegistryHelper } from '@velaros/agent-runtime'
 
@@ -43,6 +44,11 @@ class ToolRegistry {
   private readonly providerToolNames = new Map<string, Set<string>>()
   /** 复杂的过滤/分类/概览逻辑下沉到 helper，Registry 保持薄一点。 */
   private readonly helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
+  /**
+   * toolName -> 该工具序列化进 LLM 调用时的 JSON 字节数（schema + name + description + wrapper）。
+   * Schema 在工具注册期间就固定，所以一次测量后永久缓存；register() 会在覆盖工具时清掉对应缓存项。
+   */
+  private readonly schemaSerializedCharsCache = new Map<string, number>()
 
   /** 被覆盖记录的递增 id，保证设置页 React key 不撞。 */
   private overrideSequence = 0
@@ -74,6 +80,7 @@ class ToolRegistry {
       providerKind: provider?.kind,
       registrationStatus: 'active',
     })
+    this.schemaSerializedCharsCache.delete(name)
     if (provider) {
       // provider 索引用来支持卸载整个 provider 和展示 provider 工具数量。
       const names = this.providerToolNames.get(provider.id) ?? new Set<string>()
@@ -132,6 +139,10 @@ class ToolRegistry {
       const entry = this.registry.get(toolName)
       if (entry?.providerId === providerId) {
         this.registry.delete(toolName)
+        // schema 字节缓存按 toolName 索引；这条路径不会走 register()，
+        // 必须在删除注册条目和触发可能的 restore 之前显式清缓存，
+        // 否则 restore 出来的旧 provider 工具会沿用本 provider 的字节数估算。
+        this.schemaSerializedCharsCache.delete(toolName)
         this.restoreLatestOverriddenTool(toolName)
       }
     }
@@ -207,6 +218,49 @@ class ToolRegistry {
   ): ToolDescriptor[] {
     // scope=enabled 时只列模型当前可用工具；其他 scope 可用于设置页展示禁用项。
     return this.helper.listAvailable(this.registry, ctx, allowList, scope)
+  }
+
+  /**
+   * 估算当前可见工具集发给 LLM 时的 JSON 字节数。
+   *
+   * LoopHistory 在压缩判断里会把工具占用算进上下文预算；旧版用 `工具数 × 800`，
+   * 工具多/schema 简单时会显著高估、触发不必要的 compaction，复杂 schema 又可能低估爆窗口。
+   * 这里按 zod -> JSON Schema 实测每个工具一次（结果缓存到 register()/卸载时为止），
+   * 之后每轮 loop 直接读缓存累加，开销可忽略且远比常数估计准确。
+   */
+  estimateToolsSerializedChars(ctx: ToolContext, allowList?: string[]): number {
+    let total = 0
+    for (const [name, entry] of this.helper.listAvailableEntries(
+      this.registry,
+      ctx,
+      allowList,
+      'enabled'
+    )) {
+      total += this.getOrComputeSerializedChars(name, entry.tool)
+    }
+    return total
+  }
+
+  private getOrComputeSerializedChars(name: string, vela: AnyVelaTool): number {
+    const cached = this.schemaSerializedCharsCache.get(name)
+    if (cached !== undefined) {
+      return cached
+    }
+
+    let chars = name.length + (vela.description?.length ?? 0) + 50
+    try {
+      chars += JSON.stringify(z.toJSONSchema(vela.schema as z.ZodType)).length
+    } catch (error) {
+      // 少数自定义 schema 不被 z.toJSONSchema 支持时回落到旧的 800 字节估算；
+      // 一次失败就缓存并不再重试，避免每轮都报 warn。
+      chars += 800
+      this.log.warn('failed to compute tool schema size; using fallback estimate', {
+        name,
+        error: AppError.from(error).message,
+      })
+    }
+    this.schemaSerializedCharsCache.set(name, chars)
+    return chars
   }
 
   listCategories(
@@ -337,6 +391,9 @@ class ToolRegistry {
       overriddenByProviderId: undefined,
       overriddenByProviderKind: undefined,
     })
+    // restore 不走 register()，需要显式清掉旧字节数缓存，
+    // 让下次估算重新对 restored.tool 的 schema 序列化。
+    this.schemaSerializedCharsCache.delete(name)
 
     if (restored.providerId) {
       const names = this.providerToolNames.get(restored.providerId) ?? new Set<string>()

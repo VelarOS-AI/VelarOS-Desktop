@@ -22,8 +22,16 @@ class WorkspaceVerificationService {
     private readonly getProjectScripts?: () => Promise<Record<string, string>>,
   ) {}
 
+  /**
+   * 执行验证计划。
+   *
+   * `abortSignal` 在每条命令之间被检查：父执行被取消后，剩余命令会被跳过，
+   * `stoppedEarly` 设为 true。已经在跑的命令仍会跑完
+   * （CommandRunner 暂未支持 mid-flight kill；这里只防止"取消后还在烧后续命令"）。
+   */
   async runVerificationPlan(
     options: WorkspaceRunVerificationOptions = {},
+    abortSignal?: AbortSignal,
   ): Promise<WorkspaceVerificationRunResult> {
     const plan = await this.buildPlan(options)
     const maxCommands = this.normalizeMaxCommands(options.maxCommands, plan.goal)
@@ -32,6 +40,10 @@ class WorkspaceVerificationService {
     let stoppedEarly = false
 
     for (const suggestion of plan.suggestions.slice(0, maxCommands)) {
+      if (abortSignal?.aborted ?? false) {
+        stoppedEarly = true
+        break
+      }
       const result = await this.commandRunner.runCommand(suggestion.command)
       steps.push({ suggestion, result })
       overallStatus = this.mergeStatus(overallStatus, result.verification.status)

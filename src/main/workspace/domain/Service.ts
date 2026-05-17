@@ -315,9 +315,10 @@ class WorkspaceDomainService {
   }
 
   async runVerificationPlan(
-    options?: WorkspaceRunVerificationOptions
+    options?: WorkspaceRunVerificationOptions,
+    abortSignal?: AbortSignal
   ): Promise<WorkspaceVerificationRunResult> {
-    return this.workspaceVerificationService.runVerificationPlan(options)
+    return this.workspaceVerificationService.runVerificationPlan(options, abortSignal)
   }
 
   // ── Git ────────────────────────────────────────────────────────────────

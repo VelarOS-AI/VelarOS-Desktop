@@ -1,6 +1,7 @@
 import { type TeamModelRouter } from '@velaros/agent-runtime'
 
 import { AppError } from '@shared/error'
+import { logRuntime } from '@shared/logger'
 import type {
   AgentRoleId,
   PlanTaskNode,
@@ -31,7 +32,32 @@ interface TeamWorkerQueryResult {
   trace: TeamModelSelectionTrace
 }
 
+/**
+ * route / 鉴权 / 配额 / 上下文超限类错误几乎都发生在模型连接建立或首个流块返回之前，
+ * 此时 worker 还没有触达任何工具，重试是安全的；其他错误（例如工具中途失败、流断在
+ * tool-call 之后）则可能已经在工作区里产生了非幂等副作用，禁止从原始 instruction 重跑。
+ */
+const PreExecutionFailureKeywords = [
+  'authentication',
+  'billing',
+  'context length',
+  'context_length_exceeded',
+  'forbidden',
+  'insufficient_quota',
+  'invalid api key',
+  'invalid_api_key',
+  'model_not_available',
+  'model_not_found',
+  'no allowed providers',
+  'no providers are available',
+  'rate limit',
+  'too many requests',
+  'unauthorized',
+]
+
 class WorkerQueryRunner {
+  private readonly log = logRuntime.tag('WorkerQueryRunner')
+
   constructor(
     private readonly agentRunner: AgentRunner,
     private readonly modelRouter: TeamModelRouter
@@ -60,6 +86,22 @@ class WorkerQueryRunner {
       }
     } catch (error) {
       const firstError = AppError.from(error)
+      const safeToReplay = this.isPreExecutionFailure(firstError)
+      if (!safeToReplay) {
+        // 一旦不能确认错误发生在工具触达之前，就放弃 route fallback：从原 instruction 重跑会让
+        // apply_patch / shell 等已写过磁盘的非幂等工具被重复触发。
+        this.log.warn(
+          'worker query failed mid-execution; skipping route fallback to avoid duplicating non-idempotent tool side effects',
+          {
+            workerType: args.workerType,
+            routeCategory: args.routeCategory,
+            error: firstError.message,
+          }
+        )
+        this.modelRouter.markFailure(firstRoute.runtimeOverride.provider, firstError.message)
+        throw error
+      }
+
       const relaxedRoute = this.modelRouter.createRelaxedOpenRouterRoute(
         firstRoute,
         firstError.message
@@ -126,6 +168,14 @@ class WorkerQueryRunner {
       JSON.stringify(left.runtimeOverride.modelRequestOptions ?? null) ===
         JSON.stringify(right.runtimeOverride.modelRequestOptions ?? null)
     )
+  }
+
+  private isPreExecutionFailure(error: AppError): boolean {
+    if (error.code === 'NETWORK' || error.code === 'TIMEOUT') {
+      return true
+    }
+    const message = error.message.toLowerCase()
+    return PreExecutionFailureKeywords.some((keyword) => message.includes(keyword))
   }
 }
 

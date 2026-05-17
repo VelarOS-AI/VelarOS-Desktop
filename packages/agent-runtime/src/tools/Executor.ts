@@ -36,7 +36,7 @@ export interface PendingTool {
   /** 是否可与其他工具并发执行 */
   isConcurrencySafe: boolean
   /** 模型发出工具调用时冻结的 orchestrator 快照。 */
-  orchestratorSnapshot?: OrchestratorRuntimeSnapshot | null
+  orchestratorSnapshot?: LooseOptional<OrchestratorRuntimeSnapshot>
   status: 'queued' | 'executing' | 'done'
   promise?: Promise<ToolResult>
   result?: ToolResult
@@ -70,17 +70,26 @@ export class ToolExecutor {
   private siblingAbort: AbortController
   private siblingErrored = false
   private siblingErrorName = ''
-  private terminalError: AppError | null = null
+  private terminalError: LooseOptional<AppError> = null
   private readonly executionPolicy: ToolExecutionPolicy
 
   constructor(
     ctx: ToolExecutionPolicyContext,
     events: ToolExecutorEvents,
-    toolRegistry: ToolExecutionPolicyRegistry
+    /**
+     * 第三个参数兼容两种形态：
+     * - 传入 `ToolExecutionPolicy`：直接复用宿主已有的策略实例，避免每轮 new 一个；
+     *   `SoloLoop` / `QueryTurn` 在生产路径都走这条，policy 是无状态的所以共享安全。
+     * - 传入 `ToolExecutionPolicyRegistry`：保留旧契约，主要给单测使用。
+     */
+    policyOrRegistry: ToolExecutionPolicy | ToolExecutionPolicyRegistry
   ) {
     this.ctx = ctx
     this.events = events
-    this.executionPolicy = new ToolExecutionPolicy(toolRegistry)
+    this.executionPolicy =
+      policyOrRegistry instanceof ToolExecutionPolicy
+        ? policyOrRegistry
+        : new ToolExecutionPolicy(policyOrRegistry)
     // sibling abort controller — child of parent signal
     // 当某个工具出错时只取消兄弟工具，不影响整个 agent
     this.siblingAbort = new AbortController()
@@ -89,7 +98,7 @@ export class ToolExecutor {
   /**
    * 注册一个工具并立即尝试执行
    */
-  enqueue(
+  public enqueue(
     toolCallId: string,
     toolName: string,
     args: Record<string, unknown>,
@@ -111,15 +120,33 @@ export class ToolExecutor {
   /**
    * 等待所有未完成的工具执行完毕，按顺序收集结果
    */
-  async collectAll(): Promise<ToolResult[]> {
+  public async collectAll(): Promise<ToolResult[]> {
     // TODO[主链路-48]: 本轮 stream 结束后等待所有工具收敛，结果按接收顺序返回给 history。
     while (this.hasPending) {
       this.drainQueue()
       const promises = this.tools
         .filter((tool) => tool.status === 'executing' && tool.promise)
         .map((tool) => tool.promise!)
-      if (!promises.length) {
-        break
+      if (promises.isEmpty) {
+        // 不变量：只要 hasPending=true，drainQueue 之后必定有处于 executing 的工具
+        // （否则就一直没人会 done）。走到这里意味着调度器/canRun 出现 bug，例如
+        // 队列里全是 unsafe 但被自己阻塞、或某轮 race 条件导致 promise 字段被清空。
+        // 静默 break 会带着只完成一半的 tool-result 写回 history，破坏 tool-call/result 配对，
+        // 因此宁可显式抛出让上层把这一轮判为失败，也不要让历史悄悄半截。
+        const queuedTools = this.tools
+          .filter((t) => t.status === 'queued')
+          .map((t) => ({ name: t.toolName, safe: t.isConcurrencySafe }))
+        log.error('collectAll invariant broken: hasPending but no executing tools', {
+          queued: queuedTools,
+          totalTools: this.tools.length,
+          completedTools: this.tools.filter((t) => t.status === 'done').length,
+        })
+        throw new AppError(
+          'TOOL_INVARIANT',
+          'ToolExecutor 调度异常：还有等待中的工具但调度器没启动任何 promise；终止本轮以避免历史损坏。',
+          undefined,
+          { queuedToolCount: queuedTools.length }
+        )
       }
 
       await Promise.allSettled(promises)
@@ -128,7 +155,7 @@ export class ToolExecutor {
     return this.tools.filter((t) => t.result !== undefined).map((t) => t.result!)
   }
 
-  getTerminalError(): AppError | null {
+  public getTerminalError(): LooseOptional<AppError> {
     return this.terminalError
   }
 
@@ -139,21 +166,29 @@ export class ToolExecutor {
 
   // ─── 内部 ───────────────────────────────────────────────────────────────────
 
+  // 两阶段调度：先把所有可立即并发的安全工具放出去，然后再尝试调度需要独占的非安全工具。
+  // 旧版 FIFO + break 会让 [unsafe1, safe1, safe2] 退化成全程串行（unsafe1 入流后 safe1/safe2 都被认为不可与之并发）；
+  // 拆分两遍后，无任何执行中工具时 safe1/safe2 先并发起跑，等它们空闲后 unsafe1 再独占执行。
+  // 仍保留“unsafe 工具运行期间不调度任何新工具”的不变量，因为不安全工具按合约不允许任何并发邻居。
   private drainQueue(): void {
     for (const tool of this.tools) {
       if (tool.status !== 'queued') continue
-      if (!this.canRun(tool.isConcurrencySafe)) {
-        // 非并发工具必须等前面的工具完成，阻断后续排队
-        if (!tool.isConcurrencySafe) break
-        continue
-      }
+      if (!tool.isConcurrencySafe) continue
+      if (!this.canRun(true)) continue
+      this.execute(tool)
+    }
+
+    for (const tool of this.tools) {
+      if (tool.status !== 'queued') continue
+      if (tool.isConcurrencySafe) continue
+      if (!this.canRun(false)) break
       this.execute(tool)
     }
   }
 
   private canRun(isConcurrencySafe: boolean): boolean {
     const executing = this.tools.filter((t) => t.status === 'executing')
-    if (!executing.length) return true
+    if (executing.isEmpty) return true
     return isConcurrencySafe && executing.every((t) => t.isConcurrencySafe)
   }
 
@@ -216,7 +251,7 @@ export class ToolExecutor {
     }
 
     let result: ToolResult
-    let terminalError: AppError | null = null
+    let terminalError: LooseOptional<AppError> = null
     try {
       // TODO[主链路-50]: 工具函数在这里被调用；输出会通过 emitToolDone 推给 UI，并在外层追加进下一轮模型 history。
       const output = await this.executionPolicy.executePrepared(
@@ -239,6 +274,14 @@ export class ToolExecutor {
             rawAppError
           )
         : rawAppError
+      // 把工具失败回灌到 coding session：这样 deduper 能识别"模型忽视 hint 反复
+      // 撞同样错误"的模式，下次同参数重试时直接拦截升级提示，省掉一次内核往返。
+      this.executionPolicy.recordFailure({
+        toolName: tool.toolName,
+        args: tool.args,
+        error: appError,
+        toolContext: decision.prepared.toolContext,
+      })
       result = {
         toolCallId: tool.toolCallId,
         toolName: tool.toolName,
@@ -339,7 +382,7 @@ export class ToolExecutor {
     return finalResult
   }
 
-  private captureOrchestratorSnapshot(): OrchestratorRuntimeSnapshot | null {
+  private captureOrchestratorSnapshot(): LooseOptional<OrchestratorRuntimeSnapshot> {
     const snapshot = this.ctx.orchestrator?.getSnapshot()
     return snapshot ? cloneOrchestratorSnapshot(snapshot) : null
   }

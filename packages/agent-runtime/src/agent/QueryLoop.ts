@@ -11,11 +11,7 @@ import type {
   ToolCategoryId,
 } from '@velaros/core/types'
 
-import {
-  type AutoVerificationToolContext,
-  buildPostToolCodingReminder,
-  buildUrgentPostToolCodingReminder,
-} from '../coding'
+import { type AutoVerificationToolContext, tickLoopReminders } from '../coding'
 
 import type { CodingContextSignals } from './CodingContext'
 import type { AgentHistoryHelper, AgentHistoryToolContext } from './history'
@@ -248,6 +244,7 @@ class QueryLoop<
         this.toolRegistry.getDescriptor(toolName)?.categoryId ?? null,
     })
     // 只有需要代码上下文的角色才收集信号，减少无关查询开销。
+    // TODO: 子 Agent 通常短命（默认 maxSteps=6），暂不做 incremental refresh；如未来 profile 显示长命子 Agent，可参考 SoloStreamLoop 的 refresh 节奏。
     const codingSignals = roleResolution.usesCodingContext
       ? await args.collectCodingContextSignals(history)
       : null
@@ -265,7 +262,11 @@ class QueryLoop<
       tools: allowedTools,
     })
 
-    const maxSteps = args.opts.maxSteps ?? 3
+    const maxSteps = args.opts.maxSteps ?? 6
+    // 收尾提醒不应消耗模型步数：模型已经停下来，此时注入提醒只是一次软引导，
+    // 不应让真正的工具迭代被挤压到 maxSteps 之外。最多退还 2 步以避免提醒生产者出现循环时形成无限轮询。
+    const MaxFinishingReminderRefunds = 2
+    let reminderStepsRefunded = 0
 
     for (let turn = 1; turn <= maxSteps; turn++) {
       if (args.parentCtx.abortSignal.aborted) {
@@ -319,14 +320,27 @@ class QueryLoop<
       if (!result.hasToolUse) {
         // 收尾轮：模型停止工具调用，此时才允许注入 postEditReminder。
         // 这与 SoloStreamLoop 保持一致：不在每次 edit 后触发，只在模型真正停下来时才提醒。
-        const finishingReminder = await buildPostToolCodingReminder(childCtx)
-        if (finishingReminder) {
-          history.push({
-            role: 'user',
-            content: finishingReminder,
-          })
-          // 注入后进入下一轮，让模型处理提醒再结束
+        const finishingReminders = await tickLoopReminders({
+          mode: 'sub-agent',
+          phase: 'finishing',
+          toolContext: childCtx,
+          autoVerificationMode: args.systemConfig.autoVerificationMode,
+        })
+        if (finishingReminders.length > 0) {
+          for (const reminder of finishingReminders) {
+            history.push({ role: 'user', content: reminder })
+          }
+          if (reminderStepsRefunded < MaxFinishingReminderRefunds) {
+            reminderStepsRefunded += 1
+            turn -= 1
+          }
           continue
+        }
+        // 早退路径前 re-check abort：tickLoopReminders 是异步的，期间父 Agent 可能取消；
+        // 如果不在这里截断，子 Agent 会返回 result.text 让父 Agent 继续派活，而父 Agent
+        // 已经处于 aborted 状态，整条链路状态会错位。
+        if (args.parentCtx.abortSignal.aborted) {
+          throw new AppError('EXECUTION_ABORTED', '子 Agent 运行被终止。')
         }
         this.log.debug('sub-agent done', { turns: turn })
         return result.text
@@ -334,12 +348,14 @@ class QueryLoop<
 
       // 工具调用轮：仅检查紧急提醒（验证失败），不注入 postEditReminder。
       // postEditReminder 属于收尾阶段，在每次 edit 后注入会驱使模型过早进入验证循环。
-      const urgentReminder = await buildUrgentPostToolCodingReminder(childCtx)
-      if (urgentReminder) {
-        history.push({
-          role: 'user',
-          content: urgentReminder,
-        })
+      const afterToolReminders = await tickLoopReminders({
+        mode: 'sub-agent',
+        phase: 'after-tool',
+        toolContext: childCtx,
+        autoVerificationMode: args.systemConfig.autoVerificationMode,
+      })
+      for (const reminder of afterToolReminders) {
+        history.push({ role: 'user', content: reminder })
       }
     }
 

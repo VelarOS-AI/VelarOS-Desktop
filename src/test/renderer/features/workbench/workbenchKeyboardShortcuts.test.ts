@@ -44,13 +44,18 @@ test('workbench keyboard shortcuts normalize, persist, and dispatch custom keyma
     savedKeymap['toggle-actions'],
     DEFAULT_WORKBENCH_KEYBOARD_SHORTCUT_MAP['toggle-actions']
   )
+
+  // tinykeys 按 `navigator.platform` 把 `$mod` 解析为 Mac 的 Meta、其它平台的 Control。
+  // 测试用对应平台的修饰键，断言"Mod+K"在两种环境下都能被识别。
+  const isMacPlatform =
+    typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform ?? '')
   assert.equal(
     getWorkbenchKeyboardShortcut(
       {
         altKey: false,
-        ctrlKey: true,
+        ctrlKey: !isMacPlatform,
         key: 'k',
-        metaKey: false,
+        metaKey: isMacPlatform,
         shiftKey: false,
       },
       savedKeymap

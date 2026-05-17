@@ -1,9 +1,11 @@
-import { type ClassValue,clsx } from 'clsx'
-import { twMerge } from 'tailwind-merge'
+import { cn } from '@velaros/ui-foundation'
 
 export const StyleUtils = {
-  /** Tailwind utility class 合并，自动去重冲突（用于直接写 Tailwind 的场景） */
-  cn: (...inputs: ClassValue[]): string => twMerge(clsx(inputs)),
+  /**
+   * Tailwind utility class 合并；统一委托给 `@velaros/ui-foundation` 的 `cn`，避免 renderer 维护第二份 `twMerge(clsx())` 实现。
+   * 新代码请直接 `import { cn } from '@velaros/ui-foundation'`，本字段仅为历史调用方保留入口。
+   */
+  cn,
 
   /**
    * CSS Module class 拼接，过滤 falsy 值后空格连接。

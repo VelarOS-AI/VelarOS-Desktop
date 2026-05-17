@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { DynamicHandlesMarker, PinnedEvidenceMarker } from '@velaros/agent-runtime'
+
 import { AppError } from '@shared/error'
 
 import type { VelaTool } from '../../ToolTypes'
@@ -85,7 +87,10 @@ const retrieveChatContextSchema = z.object({
   handleId: z
     .string()
     .min(1)
-    .describe('Dynamic context handle shown in [Dynamic Context Handles], such as message:12 or tool:call_abc.'),
+    .describe(
+      // 直接引用注入侧 marker 常量，确保 schema describe 跟实际产物里看到的字面量一致。
+      `${DynamicHandlesMarker} 段里展示的动态上下文句柄，例如 message:12 或 tool:call_abc。`
+    ),
   reason: z
     .string()
     .min(1)
@@ -187,7 +192,7 @@ const searchTerminalOutput: VelaTool<SearchTerminalOutputInput> = {
 
 const retrieveChatContext: VelaTool<RetrieveChatContextInput> = {
   description:
-    '按需取回已压缩的历史会话或工具结果 payload。只在 [Dynamic Context Handles] 摘要与 pinned evidence 不足时调用；不要重复检索同一个 handle。',
+    `按需取回已压缩的历史会话或工具结果 payload。只在 ${DynamicHandlesMarker} 摘要与 ${PinnedEvidenceMarker} 不足时调用；不要重复检索同一个 handle。`,
   schema: retrieveChatContextSchema,
   permissions: [],
   isConcurrencySafe: () => true,

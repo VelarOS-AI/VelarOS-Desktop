@@ -2302,7 +2302,7 @@ export const zhCNMessages = {
     toolDescriptions: {
       view_tool_map:
         '仅按需分类 id 与工具名；无说明。enable_tool_categories 加载后见完整工具 schema；可用 disable_tool_categories 收回。',
-      retrieve_chat_context: '按 Dynamic Context Handles 取回已压缩的历史消息或工具结果。',
+      retrieve_chat_context: '按 [动态检索句柄] 取回已压缩的历史消息或工具结果。',
       search_conversation_history:
         '搜索较早的可见聊天记录，返回匹配消息摘要和可读取的 message handle。',
       read_evidence:

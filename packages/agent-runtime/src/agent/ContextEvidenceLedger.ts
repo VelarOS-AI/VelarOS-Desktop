@@ -24,18 +24,18 @@ interface ExtractToolEvidenceInput {
   effects?: StreamToolResultEffects
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
+function asRecord(value: unknown): LooseOptional<Record<string, unknown>> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null
 }
 
-function readString(record: Record<string, unknown> | null, key: string): string | null {
+function readString(record: LooseOptional<Record<string, unknown>>, key: string): LooseOptional<string> {
   const value = record?.[key]
   return typeof value === 'string' && value.trim() ? value : null
 }
 
-function readNumber(record: Record<string, unknown> | null, key: string): number | null {
+function readNumber(record: LooseOptional<Record<string, unknown>>, key: string): LooseOptional<number> {
   const value = record?.[key]
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
@@ -79,9 +79,9 @@ function normalizePathList(value: unknown): string[] {
     .slice(0, MaxEvidencePerTool)
 }
 
-function readSnapshot(record: Record<string, unknown> | null): {
-  path: string | null
-  revision: string | null
+function readSnapshot(record: LooseOptional<Record<string, unknown>>): {
+  path: LooseOptional<string>
+  revision: LooseOptional<string>
 } {
   const snapshot = asRecord(record?.snapshot)
   return {
@@ -103,21 +103,21 @@ function collectWorkspaceReadItems(result: unknown): Array<Record<string, unknow
   if (Array.isArray(files)) {
     return files
       .map((item) => asRecord(item))
-      .filter((item): item is Record<string, unknown> => !!item)
+      .filter((item): item is Record<string, unknown> => Boolean(item))
       .slice(0, MaxEvidencePerTool)
   }
 
   return [record]
 }
 
-function readCommandText(record: Record<string, unknown> | null): string {
+function readCommandText(record: LooseOptional<Record<string, unknown>>): string {
   const stdout = readString(record, 'stdout') ?? ''
   const stderr = readString(record, 'stderr') ?? ''
   const output = readString(record, 'output') ?? ''
   return [stdout, stderr, output].filter((item) => item.trim()).join('\n')
 }
 
-function readCommandStatus(record: Record<string, unknown> | null, error?: string): string {
+function readCommandStatus(record: LooseOptional<Record<string, unknown>>, error?: string): string {
   if (error) {
     return 'failed'
   }
@@ -132,7 +132,7 @@ function readCommandStatus(record: Record<string, unknown> | null, error?: strin
 }
 
 class ContextEvidenceLedger {
-  extractToolEvidence(input: ExtractToolEvidenceInput): ChatContextEvidenceRecord[] {
+  public extractToolEvidence(input: ExtractToolEvidenceInput): ChatContextEvidenceRecord[] {
     if (
       input.error &&
       input.toolName !== 'run_command' &&
@@ -156,7 +156,7 @@ class ContextEvidenceLedger {
     return []
   }
 
-  selectCompactionEvidence(
+  public selectCompactionEvidence(
     records: ChatContextEvidenceRecord[]
   ): ChatContextEvidenceRecord[] {
     const selected: ChatContextEvidenceRecord[] = []
@@ -187,7 +187,7 @@ class ContextEvidenceLedger {
     return selected.reverse()
   }
 
-  injectPinnedEvidenceMessage(
+  public injectPinnedEvidenceMessage(
     history: ModelMessage[],
     evidenceLedger: ChatContextEvidenceRecord[]
   ): ModelMessage[] {
@@ -272,10 +272,10 @@ class ContextEvidenceLedger {
     }
 
     const record = asRecord(input.result)
-    return !!record && (
+    return Boolean(record) && (
       Array.isArray(record.changedFiles) ||
       Array.isArray(record.fileChanges) ||
-      !!asRecord(record.newRevisions)
+      Boolean(asRecord(record.newRevisions))
     )
   }
 
@@ -313,7 +313,7 @@ class ContextEvidenceLedger {
         score: 0.95,
         metadata: {
           status: readString(record, 'status'),
-          changedRoot: input.effects?.changedRoot ?? null,
+          changedRoot: input.effects?.changedRoot,
         },
       })
     )
@@ -335,7 +335,7 @@ class ContextEvidenceLedger {
     }
 
     const failed =
-      !!input.error || status === 'failed' || status === 'timed-out' || status.startsWith('exit ')
+      Boolean(input.error) || status === 'failed' || status === 'timed-out' || status.startsWith('exit ')
 
     return [
       this.createRecord({
@@ -375,11 +375,11 @@ class ContextEvidenceLedger {
     importance: ChatContextEvidenceImportance
     lifecycle: ChatContextEvidenceLifecycle
     summary: string
-    path: string | null
-    revision: string | null
-    excerpt: string | null
-    contentHash: string | null
-    fullPayloadRef?: string | null
+    path: LooseOptional<string>
+    revision: LooseOptional<string>
+    excerpt: LooseOptional<string>
+    contentHash: LooseOptional<string>
+    fullPayloadRef?: LooseOptional<string>
     freshness?: ChatContextEvidenceRecord['freshness']
     score: number
     metadata?: Record<string, unknown>
@@ -433,7 +433,7 @@ class ContextEvidenceLedger {
     }
   }
 
-  private buildPinnedEvidenceText(evidenceLedger: ChatContextEvidenceRecord[]): string | null {
+  private buildPinnedEvidenceText(evidenceLedger: ChatContextEvidenceRecord[]): LooseOptional<string> {
     if (!evidenceLedger.length) {
       return null
     }
@@ -451,7 +451,7 @@ class ContextEvidenceLedger {
         record.lifecycle,
         record.path ? `path=${record.path}` : null,
         record.revision ? `rev=${record.revision}` : null,
-      ].filter((item): item is string => !!item)
+      ].filter((item): item is string => Boolean(item))
       const summary = `- ${headerParts.join(' | ')}: ${record.summary}`
       const excerpt = record.excerpt
         ? `\n  excerpt:\n${this.indentEvidenceExcerpt(record.excerpt)}`

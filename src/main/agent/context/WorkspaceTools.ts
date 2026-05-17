@@ -42,7 +42,8 @@ class WorkspaceToolContext {
       listFiles: (options) => args.workspaceDomainService.listFiles(options),
       findFiles: (options) => args.workspaceDomainService.findFiles(options),
       getProjectInfo: () => args.workspaceDomainService.getProjectInfo(),
-      runVerificationPlan: (options) => args.workspaceDomainService.runVerificationPlan(options),
+      runVerificationPlan: (options, abortSignal) =>
+        args.workspaceDomainService.runVerificationPlan(options, abortSignal),
       readFile: (path, startLine, endLine, maxChars) =>
         args.workspaceDomainService.readFile(path, startLine, endLine, maxChars, args.sessionId),
       readFiles: (paths, startLine, endLine, maxChars) =>

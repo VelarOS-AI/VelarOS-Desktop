@@ -1,7 +1,12 @@
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 
-const ConnectionRetryDelayMs = 3_000
+/** 第一次重试的基础延迟。 */
+const ConnectionRetryBaseDelayMs = 3_000
+/** 退避封顶。超过这条线后不再翻倍，给瞬态故障留足缓冲又不让用户傻等。 */
+const ConnectionRetryMaxDelayMs = 30_000
+/** Jitter 上限（±）。多 worker 同时撞到 endpoint 时分散唤醒，避免羊群效应。 */
+const ConnectionRetryJitterMs = 750
 const MaxConnectionRetryAttempts = 5
 const AiSdkMaxRetries = 0
 
@@ -282,8 +287,16 @@ class RetryPolicy {
     return String(error)
   }
 
-  getRetryDelayMs(_attempt: number): number {
-    return ConnectionRetryDelayMs
+  /**
+   * 重试间隔：base × 2^(attempt-1) 指数退避，封顶 max；外加 ±jitter 分散并发请求时序。
+   * 例：base=3s / max=30s / jitter=±750ms 时第 1/2/3/4/5 次约为 3s / 6s / 12s / 24s / 30s。
+   */
+  getRetryDelayMs(attempt: number): number {
+    const exponent = Math.max(0, attempt - 1)
+    const exponential = ConnectionRetryBaseDelayMs * 2 ** exponent
+    const capped = Math.min(exponential, ConnectionRetryMaxDelayMs)
+    const jitter = Math.floor((Math.random() * 2 - 1) * ConnectionRetryJitterMs)
+    return Math.max(0, capped + jitter)
   }
 
   private hasExplicitNonConnectionApiFailure(error: unknown, depth = 0): boolean {
@@ -346,8 +359,18 @@ class RetryPolicy {
     return typeof code === 'string' && NonConnectionApiErrorCodes.has(code.trim().toLowerCase())
   }
 
+  // 5xx / 408 / 425 是网关或瞬时超时，应交给连接层重试；429 / 4xx 其它视为终止以避免对鉴权或配额错误硬撞。
   private isNonConnectionApiStatus(status: unknown): boolean {
-    return typeof status === 'number' && status >= 400 && status <= 599
+    if (typeof status !== 'number') {
+      return false
+    }
+    if (status >= 500 && status <= 599) {
+      return false
+    }
+    if (status === 408 || status === 425) {
+      return false
+    }
+    return status >= 400 && status <= 499
   }
 
   private isNonConnectionApiMessage(message: unknown): boolean {

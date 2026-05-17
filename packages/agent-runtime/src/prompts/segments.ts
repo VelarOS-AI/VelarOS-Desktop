@@ -7,6 +7,8 @@ import type {
   WorkflowType,
 } from '@velaros/core/types'
 
+import { DynamicHandlesMarker, PinnedEvidenceMarker } from '../agent/history/contextOSMessage'
+
 import type {
   PromptSegmentDefinition,
   PromptSegmentSource,
@@ -478,7 +480,10 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         '4) 工作区写改：先 velaros_workspace_read（必须 maxChars/maxBytes 或行范围）→ 用返回的 revision 作为 velaros_workspace_prepare_edit 的 baseRevision → velaros_workspace_apply_edit；遇 BASE_REVISION_MISMATCH 则重新读再准备。',
         '5) 读文件结果若含 stale:true（历史消毒占位），必须重新读取后再 prepare_edit。',
         '6) glob/列表为空时核对真实源码根（Electron/monorepo 常见 src/renderer/src）。',
-        '7) 动态上下文发现：不要一开始塞满上下文；先看 pinned evidence 与 [Dynamic Context Handles]，必要时用 search_conversation_history、read_evidence、read_tool_payload、search_terminal_output 或兼容入口 retrieve_chat_context 按需取回，再用搜索/列表/索引定位。',
+        // marker 必须跟 ContextEvidenceLedger / ContextRetrievalPlanner 实际注入的字面量
+        // 严格一致。之前这里写英文 `[Dynamic Context Handles]`，但运行时注入的是中文
+        // `[动态检索句柄]`，模型按 prompt 里说的去匹配根本找不到。统一引用 marker 常量。
+        `7) 动态上下文发现：不要一开始塞满上下文；先看 ${PinnedEvidenceMarker} 与 ${DynamicHandlesMarker}，必要时用 search_conversation_history、read_evidence、read_tool_payload、search_terminal_output 或兼容入口 retrieve_chat_context 按需取回，再用搜索/列表/索引定位。`,
         '8) 长命令输出、日志、生成物优先落文件或使用工具返回的引用；只把关键片段、结论和当前修改必需证据带进下一步。',
         '9) 当前 run 的关键文件内容、补丁依据和重要工具结果优先于旧摘要；修改依赖的内容不能只保留路径，若被截断或 stale 必须按最小范围重读。',
         '10) Context OS 检索只用于历史会话、证据、保存的工具 payload 和内部日志；工作区现状仍以搜索、列表、velaros_workspace_read 等工具为准。重复取同一 handle 前必须先使用已有返回。',

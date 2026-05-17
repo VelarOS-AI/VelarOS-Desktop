@@ -1,6 +1,8 @@
 import { AppError } from '@velaros/core/error'
 import type { ScopedLog } from '@velaros/core/logger'
 import { logRuntime } from '@velaros/core/logger'
+
+const executionPolicyLog = logRuntime.tag('ToolExecutionPolicy')
 import type {
   CapabilityAutoApprovalNotice,
   ToolAvailabilityScope,
@@ -20,6 +22,24 @@ import {
 } from '../orchestration'
 
 import { ToolCategoryDefinitions } from './catalog'
+
+/**
+ * 从 AppError 链里抽出 workspace kernel 抛出的稳定错误 reason（例如
+ * BASE_REVISION_MISMATCH）。AppError 会把原始错误包成 cause，这里逐层下钻取 reason。
+ */
+function extractWorkspaceErrorReason(error: AppError): LooseOptional<string> {
+  const seen = new Set<unknown>()
+  let current: unknown = error
+  while (current && typeof current === 'object' && !seen.has(current)) {
+    seen.add(current)
+    const candidate = current as { reason?: unknown; cause?: unknown }
+    if (typeof candidate.reason === 'string' && candidate.reason.trim()) {
+      return candidate.reason.trim()
+    }
+    current = candidate.cause
+  }
+  return null
+}
 
 type ToolSchemaResult<TInput> =
   | {
@@ -42,7 +62,7 @@ interface ToolExecutionPolicyTool<TInput = any> {
   }
   permissions?: readonly ToolPermission[]
   capabilities?: ToolCapabilitySchema
-  resolveToolEffect?: (input: TInput, ctx: any) => LooseOptional<ToolEffectDescriptor>
+  resolveToolEffect?: LooseOptional<(input: TInput, ctx: any) => LooseOptional<ToolEffectDescriptor>>
   execute(input: TInput, context: ToolExecutionPolicyContext): Promise<unknown> | unknown
   isConcurrencySafe?: (input: Record<string, unknown>) => boolean
 }
@@ -54,19 +74,24 @@ interface ToolExecutionPolicyRegistry {
     allowList?: string[],
     scope?: ToolAvailabilityScope
   ): Array<{ name: string }>
-  getDescriptor(toolName: string): LooseOptional<{ categoryId?: ToolCategoryId | null }>
+  getDescriptor(toolName: string): LooseOptional<{ categoryId?: ToolCategoryId }>
 }
 
 interface ToolExecutionPolicyCodingSession {
   recordToolResult(toolName: string, output: unknown): void
   recordToolCallResult?: (toolName: string, args: Record<string, unknown>, output: unknown) => void
-  getRedundantToolCallMessage?: (
+  recordToolCallFailure?: (
+    toolName: string,
+    args: Record<string, unknown>,
+    error: { code?: LooseOptional<string>; reason?: LooseOptional<string> }
+  ) => void
+  getRedundantToolCallMessage?: LooseOptional<(
     toolName: string,
     args: Record<string, unknown>
-  ) => string | null
-  consumePendingAutoApprovalNotice?: (
+  ) => LooseOptional<string>>
+  consumePendingAutoApprovalNotice?: LooseOptional<(
     categoryId: ToolCategoryId
-  ) => CapabilityAutoApprovalNotice | null
+  ) => LooseOptional<CapabilityAutoApprovalNotice>>
   hasSessionToolCategoryApproval?: (categoryId: ToolCategoryId) => boolean
   grantSessionToolCategoryApproval?: (categoryId: ToolCategoryId) => unknown
 }
@@ -77,7 +102,7 @@ interface ToolExecutionPolicyExecution {
     abortSignal: AbortSignal
   ): Promise<{
     approved: boolean
-    message?: string | null
+    message?: LooseOptional<string>
   }>
 }
 
@@ -85,22 +110,18 @@ interface ToolExecutionPolicyContext {
   abortSignal: AbortSignal
   log: ScopedLog
   codingSession: ToolExecutionPolicyCodingSession
-  execution?: ToolExecutionPolicyExecution | null
-  orchestrator?: ToolOrchestratorApi | null
+  execution?: LooseOptional<ToolExecutionPolicyExecution>
+  orchestrator?: LooseOptional<ToolOrchestratorApi>
 }
 
 type AnyVelaTool = ToolExecutionPolicyTool<any>
 
 function describeToolArgsValidationHint(toolName: string, _issues: string): string {
-  if (toolName === 'velaros_workspace_read') {
-    return (
+  return toolName === 'velaros_workspace_read' ? (
       'Whole-file reads must be bounded: pass maxChars and/or maxBytes, or a line range (startLine/endLine). ' +
       'Rejections here are schema/policy, not transport truncation. ' +
       'If the argument object looks syntactically incomplete (cut mid-token), retry the tool call. '
-    )
-  }
-
-  return (
+    ) : (
     'If the argument JSON looks incomplete (cut off mid-field), the model stream may have been truncated and retrying may help; ' +
     'otherwise correct parameters to satisfy the schema. '
   )
@@ -118,7 +139,7 @@ interface ToolExecutionRequest {
   /** 当前工具独立的取消信号。 */
   abortSignal: AbortSignal
   /** 模型发出调用时冻结的 orchestrator phase 快照。 */
-  orchestratorSnapshot?: OrchestratorRuntimeSnapshot | null
+  orchestratorSnapshot?: LooseOptional<OrchestratorRuntimeSnapshot>
 }
 
 interface ToolExecutionPrepared {
@@ -127,9 +148,9 @@ interface ToolExecutionPrepared {
   /** 为当前工具覆写过 log/abortSignal 的上下文。 */
   toolContext: ToolExecutionPolicyContext
   /** 运行时准入时使用的 orchestrator 快照。 */
-  orchestratorSnapshot?: OrchestratorRuntimeSnapshot | null
+  orchestratorSnapshot?: LooseOptional<OrchestratorRuntimeSnapshot>
   /** 运行时准入时解析出的工具副作用。 */
-  orchestratorEffect?: ToolEffectDescriptor | null
+  orchestratorEffect?: LooseOptional<ToolEffectDescriptor>
 }
 
 type ToolExecutionDecision =
@@ -173,7 +194,7 @@ class ToolExecutionPolicy {
   constructor(private readonly toolRegistry: ToolExecutionPolicyRegistry) {}
 
   /** 准备执行工具；返回 allowed=false 时 ToolExecutor 会把 error 作为 tool result。 */
-  prepareExecution(request: ToolExecutionRequest): ToolExecutionDecision {
+  public prepareExecution(request: ToolExecutionRequest): ToolExecutionDecision {
     const tool = this.toolRegistry.get(request.toolName)
     if (!tool) {
       return {
@@ -193,6 +214,14 @@ class ToolExecutionPolicy {
       request.args
     )
     if (redundantToolCallMessage) {
+      // 拦截事件落 log，便于线下排障：当模型卡在"反复同参重试"或"重复加载能力"时，
+      // 在 ToolExecutionPolicy 这条 tag 下能直接搜到所有被拦截的调用、message 前缀和
+      // toolName。message 截短到 200 字符以免日志膨胀。
+      executionPolicyLog.info('redundant tool call intercepted', {
+        toolName: request.toolName,
+        toolCallId: request.toolCallId,
+        message: redundantToolCallMessage.slice(0, 200),
+      })
       return {
         allowed: false,
         error: redundantToolCallMessage,
@@ -242,7 +271,7 @@ class ToolExecutionPolicy {
   }
 
   /** 执行已经准备好的工具定义。 */
-  async executePrepared(
+  public async executePrepared(
     prepared: ToolExecutionPrepared,
     args: Record<string, unknown>,
     toolName: string
@@ -294,21 +323,39 @@ class ToolExecutionPolicy {
    * 消费当前工具类别对应的 capability auto-approval notice（整会话只产生一次）。
    * 由 ToolExecutor.finalizeResult 调用，结果通过 emitNotice 推给 renderer，不再嵌入工具结果。
    */
-  consumePendingAutoApprovalNotice(
+  public consumePendingAutoApprovalNotice(
     toolName: string,
     toolContext: ToolExecutionPolicyContext
-  ): CapabilityAutoApprovalNotice | null {
+  ): LooseOptional<CapabilityAutoApprovalNotice> {
     const descriptor = this.toolRegistry.getDescriptor(toolName)
     const categoryId = descriptor?.categoryId
     if (!categoryId) return null
-    return toolContext.codingSession.consumePendingAutoApprovalNotice?.(categoryId) ?? null
+    return toolContext.codingSession.consumePendingAutoApprovalNotice?.(categoryId)
   }
 
   /** 记录成功/跳过结果，让 coding session 更新后续提醒和去重状态。 */
-  recordSuccess(input: ToolExecutionSuccessInput): void {
+  public recordSuccess(input: ToolExecutionSuccessInput): void {
     input.toolContext.codingSession.recordToolResult(input.toolName, input.output)
     input.toolContext.codingSession.recordToolCallResult?.(input.toolName, input.args, input.output)
     this.updateOrchestratorTransactionState(input)
+  }
+
+  /**
+   * 工具失败时回灌错误码到 coding session，让 deduper 能识别"模型忽视 hint 反复
+   * 撞同样错误"的模式。只关心可恢复的领域错误（BASE_REVISION_MISMATCH 等）；
+   * 系统级错误（NETWORK / EXECUTION_ABORTED）由其它机制处理。
+   */
+  public recordFailure(input: {
+    toolName: string
+    args: Record<string, unknown>
+    error: AppError
+    toolContext: ToolExecutionPolicyContext
+  }): void {
+    const reason = extractWorkspaceErrorReason(input.error)
+    input.toolContext.codingSession.recordToolCallFailure?.(input.toolName, input.args, {
+      code: input.error.code,
+      reason,
+    })
   }
 
   /**
@@ -319,20 +366,18 @@ class ToolExecutionPolicy {
    * - 普通 VALIDATION / NOT_FOUND / 工具逻辑错误 → 只报错给模型，不取消其他不相关文件的编辑。
    *   （之前的逻辑是 !isConcurrencySafe 就 abort，导致一个文件找不到目标就杀掉整批编辑。）
    */
-  shouldAbortSiblings(input: ToolExecutionFailureInput): boolean {
-    // terminal 错误：整个 session 应停止。
-    if (this.isTerminalExecutionError(input.error)) return true
-    // 非终止错误：不再因普通编辑失败级联取消兄弟工具。
-    return false
+  public shouldAbortSiblings(input: ToolExecutionFailureInput): boolean {
+    // terminal 错误：整个 session 应停止；普通编辑/校验错误不再级联取消兄弟工具。
+    return this.isTerminalExecutionError(input.error)
   }
 
   /** 这些错误表示执行应整体终止，而不是只作为普通工具错误交给模型修复。 */
-  isTerminalExecutionError(error: AppError): boolean {
+  public isTerminalExecutionError(error: AppError): boolean {
     return error.code === 'EXECUTION_ABORTED' || error.code === 'EXECUTION_DENIED'
   }
 
   /** 将 workspace/kernel 原始错误映射为 orchestrator 稳定语义，仅在 orchestrator=on 时附加。 */
-  describeOrchestratorError(error: unknown, toolContext: ToolExecutionPolicyContext): string | null {
+  public describeOrchestratorError(error: unknown, toolContext: ToolExecutionPolicyContext): LooseOptional<string> {
     if (toolContext.orchestrator?.getSnapshot().mode !== 'on') {
       return null
     }
@@ -346,12 +391,12 @@ class ToolExecutionPolicy {
   }
 
   /** 获取工具所属类别 ID，供 emitToolStart 携带 categoryId 给前端。 */
-  getToolCategoryId(toolName: string): ToolCategoryId | null {
-    return this.toolRegistry.getDescriptor(toolName)?.categoryId ?? null
+  public getToolCategoryId(toolName: string): LooseOptional<ToolCategoryId> {
+    return this.toolRegistry.getDescriptor(toolName)?.categoryId
   }
 
   /** 查询工具自己的并发安全声明；声明抛错时按不安全处理。 */
-  resolveConcurrencySafe(toolName: string, input: Record<string, unknown>): boolean {
+  public resolveConcurrencySafe(toolName: string, input: Record<string, unknown>): boolean {
     const definition = this.toolRegistry.get(toolName)
     if (!definition?.isConcurrencySafe) {
       return false
@@ -374,7 +419,7 @@ class ToolExecutionPolicy {
   private async ensureSessionToolApproval(input: {
     toolName: string
     toolContext: ToolExecutionPolicyContext
-  }): Promise<Record<string, unknown> | null> {
+  }): Promise<LooseOptional<Record<string, unknown>>> {
     const descriptor = this.toolRegistry.getDescriptor(input.toolName)
     const categoryId = descriptor?.categoryId
     if (!categoryId || !this.sessionApprovalToolCategories.has(categoryId)) {
@@ -453,7 +498,7 @@ class ToolExecutionPolicy {
   private resolveOrchestratorSnapshot(
     request: ToolExecutionRequest,
     toolContext: ToolExecutionPolicyContext
-  ): OrchestratorRuntimeSnapshot | null {
+  ): LooseOptional<OrchestratorRuntimeSnapshot> {
     const snapshot = request.orchestratorSnapshot ?? toolContext.orchestrator?.getSnapshot()
     return snapshot ? cloneOrchestratorSnapshot(snapshot) : null
   }
@@ -490,7 +535,7 @@ class ToolExecutionPolicy {
     }
   }
 
-  private extractTransactionId(value: unknown): string | null {
+  private extractTransactionId(value: unknown): LooseOptional<string> {
     if (!value || typeof value !== 'object') {
       return null
     }

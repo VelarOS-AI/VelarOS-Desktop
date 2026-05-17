@@ -1,5 +1,6 @@
 import type { SystemIntegrationDescriptor, SystemOverview, WorkspaceRootEntry } from '@shared/types'
 
+import { env } from '../../env/schema'
 import type { WorkspaceRootService } from '../../workspace/domain'
 
 /**
@@ -23,7 +24,7 @@ class WorkspaceSessions {
 
   /** 开发环境下返回当前应用仓库根，生产环境不暴露。 */
   getDevelopmentWorkspaceRoot(): string | null {
-    return process.env.NODE_ENV === 'development' ? process.cwd() : null
+    return env.NODE_ENV === 'development' ? process.cwd() : null
   }
 
   /** 列出 session 下所有 workspace roots。 */

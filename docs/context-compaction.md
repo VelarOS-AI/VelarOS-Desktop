@@ -282,7 +282,7 @@ flowchart TD
 
 规则：
 
-- 至少保留 `1` 个 recent turn
+- 至少保留 `2` 个 recent turn（`minRecentTurnsToKeep = 2`）
 - 如果当前还没有 summary，第一次压缩时必须至少折叠掉 `1` 个 older turn
 - 如果已经存在 summary，可以只重建 summary，不一定再压掉新的 recent turn
 
@@ -290,6 +290,10 @@ flowchart TD
 
 1. 历史不重时，会尽量多留最近真实对话
 2. 已经压过一次后，后续可以优先“重写 summary”而不是继续粗暴丢最近 turn
+
+> **历史变更**：之前 `minRecentTurnsToKeep = 1`，激进压缩会把"最新 tool-result + 围绕它的下一步决策"挤压成只剩单 turn，下一轮模型看到的上下文连不上 tool 输出。
+> 现在保留 2 个 recent turn 让"工具结果 → 模型基于结果做决策"这一对最少完整保留一组，显著降低 long-running coding session 中失忆型重做的概率。
+> 改这个常量需要同步 `src/test/main/agent/utils/AgentHistoryHelper.test.ts` 中的 `keptRecentTurns` 期望值与 summary 内容断言。
 
 ## 7. 空历史兜底
 

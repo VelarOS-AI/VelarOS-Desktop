@@ -1,5 +1,7 @@
 import type { ModelMessage, ToolCallPart, ToolResultPart } from 'ai'
 
+import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
+import { logRuntime } from '@velaros/core/logger'
 import {
   compactToolInputForModel,
   deserializeSerializedToolResult,
@@ -7,9 +9,22 @@ import {
   serializeToolResultForModel,
 } from '@velaros/core/utils/toolResultSerialization'
 
+const sanitizeLog = logRuntime.tag('HistorySanitize')
+
 interface ModelHistorySanitizationResult {
   history: ModelMessage[]
   changedMessages: number
+}
+
+/**
+ * 扩展自 {@link ModelHistorySanitizationResult}，仅在顶层 sanitize 入口返回时使用。
+ * 多了一组 aggregate tool-result budget 截断的诊断字段，方便上层做可观测/告警。
+ */
+interface ModelHistorySanitizationOutcome extends ModelHistorySanitizationResult {
+  /** aggregate tool-result budget 触发的截断条数（=0 表示未截断）。 */
+  toolResultsTruncated: number
+  /** 截断节省的总字节数（替换前 - 替换后）。 */
+  toolResultBytesSaved: number
 }
 
 interface ModelMessageSanitizationResult {
@@ -26,6 +41,8 @@ interface ToolResultReference {
 interface AggregateToolResultBudgetResult {
   history: ModelMessage[]
   changedMessages: number
+  truncatedCount: number
+  bytesSaved: number
 }
 
 /** Options for {@link sanitizeModelHistory}. */
@@ -359,7 +376,7 @@ function enforceAggregateToolResultBudget(
 ): AggregateToolResultBudgetResult {
   const references = collectToolResultReferences(history)
   if (!references.length) {
-    return { history, changedMessages: 0 }
+    return { history, changedMessages: 0, truncatedCount: 0, bytesSaved: 0 }
   }
 
   // 最近 MinRecentToolResultsToProtect 条结果强制豁免，确保当前轮工具输出始终可见。
@@ -372,6 +389,7 @@ function enforceAggregateToolResultBudget(
 
   let usedSerializedLength = 0
   const replacements = new Map<string, string>()
+  let bytesSaved = 0
 
   // 先把受保护的条目计入 budget（不压缩），再从最旧的开始压缩超出部分。
   for (let index = references.length - 1; index >= 0; index -= 1) {
@@ -399,11 +417,12 @@ function enforceAggregateToolResultBudget(
 
     const replacement = buildHistoryBudgetToolResultSummary(reference.value)
     usedSerializedLength += replacement.length
+    bytesSaved += reference.value.length - replacement.length
     replacements.set(`${reference.messageIndex}:${reference.partIndex}`, replacement)
   }
 
   if (!replacements.size) {
-    return { history, changedMessages: 0 }
+    return { history, changedMessages: 0, truncatedCount: 0, bytesSaved: 0 }
   }
 
   let changedMessages = 0
@@ -446,6 +465,8 @@ function enforceAggregateToolResultBudget(
   return {
     history: nextHistory,
     changedMessages,
+    truncatedCount: replacements.size,
+    bytesSaved,
   }
 }
 
@@ -595,7 +616,9 @@ function dedupeRepeatedModelContentParts(content: unknown[]): {
   }
 }
 
-const WORKSPACE_READ_TOOL_NAME = 'velaros_workspace_read'
+// 工作区读工具名以前在这里硬编码字符串字面量，工具更名时会静默失效。
+// 现在统一从 `@velaros/core/constants/workspaceToolNames` 引入，跟工具注册侧同源。
+const WORKSPACE_READ_TOOL_NAME = WorkspaceKernelToolNames.read
 
 function buildStaleWorkspaceReadReplacement(
   path: string,
@@ -869,7 +892,7 @@ export function sanitizeModelMessage(
 export function sanitizeModelHistory(
   history: ModelMessage[],
   options?: SanitizeModelHistoryOptions
-): ModelHistorySanitizationResult {
+): ModelHistorySanitizationOutcome {
   let changedMessages = 0
   const prunedHistory = pruneHistoricalBinaryPartsForProvider(history)
   changedMessages += prunedHistory.changedMessages
@@ -911,12 +934,25 @@ export function sanitizeModelHistory(
     changedMessages > 0 ? workingHistory : history
   )
 
+  if (aggregateBudget.truncatedCount > 0) {
+    // 主链路截断属于"模型已经看不到这部分历史工具输出"的不可逆事件，至少要在文件日志里留痕，
+    // 方便定位"为什么 Agent 突然忘了之前 grep 的内容"这类问题。
+    sanitizeLog.warn('aggregate tool-result budget exceeded; truncated old results', {
+      truncatedCount: aggregateBudget.truncatedCount,
+      bytesSaved: aggregateBudget.bytesSaved,
+      budgetCharsCap: MaxModelHistoryToolResultsSerializedLength,
+      protectedRecentCount: MinRecentToolResultsToProtect,
+    })
+  }
+
   return {
     history:
       changedMessages > 0 || aggregateBudget.changedMessages > 0
         ? aggregateBudget.history
         : history,
     changedMessages: changedMessages + aggregateBudget.changedMessages,
+    toolResultsTruncated: aggregateBudget.truncatedCount,
+    toolResultBytesSaved: aggregateBudget.bytesSaved,
   }
 }
 export { sanitizeModelHistory as sanitizeModelHistoryForProvider }

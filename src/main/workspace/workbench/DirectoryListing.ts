@@ -1,6 +1,7 @@
-import { spawn } from 'node:child_process'
 import { readdir, realpath, stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
+
+import { execa } from 'execa'
 
 import { AppError } from '@shared/error'
 import type {
@@ -131,30 +132,30 @@ class DirectoryListing {
       return new Set()
     }
 
-    return new Promise((resolve) => {
-      const child = spawn('git', ['-C', projectRoot, 'check-ignore', '-z', '--stdin'], {
-        stdio: ['pipe', 'pipe', 'ignore'],
-      })
-      const outputChunks: Buffer[] = []
-
-      child.stdout.on('data', (chunk: Buffer) => outputChunks.push(chunk))
-      child.on('error', () => resolve(new Set()))
-      child.on('close', (code) => {
-        if (code !== 0) {
-          resolve(new Set())
-          return
+    // `git check-ignore --stdin -z`：通过 stdin 注入 NUL 分隔的相对路径，stdout 回吐被忽略的路径子集。
+    // execa 的 `input` 选项直接处理 stdin 写入与关闭；非零退出（含 1=无任何路径被忽略）按"空集合"对待。
+    // `stderr: 'ignore'` 与历史 `stdio: ['pipe', 'pipe', 'ignore']` 行为一致。
+    try {
+      const result = await execa(
+        'git',
+        ['-C', projectRoot, 'check-ignore', '-z', '--stdin'],
+        {
+          input: `${normalizedPaths.join('\0')}\0`,
+          stderr: 'ignore',
+          reject: false,
         }
-
-        const ignoredPaths = Buffer.concat(outputChunks)
-          .toString('utf8')
-          .split('\0')
-          .filter(Boolean)
-          .map((path) => toPortableRelativePath(path))
-        resolve(new Set(ignoredPaths))
-      })
-
-      child.stdin.end(`${normalizedPaths.join('\0')}\0`)
-    })
+      )
+      if (result.exitCode !== 0) {
+        return new Set()
+      }
+      const ignoredPaths = result.stdout
+        .split('\0')
+        .filter(Boolean)
+        .map((path) => toPortableRelativePath(path))
+      return new Set(ignoredPaths)
+    } catch {
+      return new Set()
+    }
   }
 
   private normalizeLimit(value: number | undefined): number {

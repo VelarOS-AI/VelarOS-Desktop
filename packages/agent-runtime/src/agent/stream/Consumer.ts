@@ -66,7 +66,7 @@ interface ConsumeAssistantStreamArgs {
  *   保证“并发安全工具并发执行 / 非并发安全工具串行” 的策略一致。
  */
 class StreamConsumer {
-  private readonly log = logRuntime.tag('TurnRunner')
+  private readonly log = logRuntime.tag('StreamConsumer')
   private readonly streamDiagnosticHelper = new AgentStreamDiagnosticHelper()
   private readonly executionPolicy: ToolExecutionPolicy
 

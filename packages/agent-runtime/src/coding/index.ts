@@ -3,15 +3,17 @@ export type {
   AutoVerificationEvents,
   AutoVerificationGateResult,
   AutoVerificationToolContext,
+  LoopReminderMode,
+  LoopReminderPhase,
+  TickLoopRemindersArgs,
 } from './AutoVerification'
 export {
-  buildPostToolCodingReminder,
-  buildUrgentPostToolCodingReminder,
   resolveAutoVerificationGoal,
   runAutomaticVerification,
   shouldAutoRunVerification,
   shouldBlockOnVerificationState,
   shouldRequestVerificationReminder,
+  tickLoopReminders,
 } from './AutoVerification'
 export {
   CodingSessionEditResultHelper,

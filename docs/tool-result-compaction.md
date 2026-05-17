@@ -195,6 +195,42 @@
 - 工具 schema 负责“别查太大”
 - 压缩算法负责“即使结果偏大，也别把上下文和存储撑爆”
 
+## 整段历史的聚合预算
+
+单条 `serializedResult` 即使按上面的算法压回 `8000` 字符，多条堆在窗口里仍可能让 tool-result 总量突破上下文预算。这条防线由 `sanitizeModelHistory` 中的 `enforceAggregateToolResultBudget` 负责：
+
+- 默认聚合上限：`280_000` 字符（`budgetCharsCap`）。
+- 保护“最近 N 条”不参与截断：`protectedRecentCount = 20`（确保最新一轮 tool-result 完整可见）。
+- 超预算时按从旧到新逐条把 tool-result 内容替换为占位串，但**保留 tool-call 与 tool-result 的配对结构**（不破坏 provider validation）。
+
+### 截断观测
+
+发生聚合截断时，`packages/agent-runtime/src/agent/history/sanitize.ts` 会通过 `logRuntime.tag('HistorySanitize')` warn 一次，附：
+
+```text
+truncatedCount        本轮被折叠的 tool-result 条数
+bytesSaved            折叠回收的总字节数
+budgetCharsCap        当前预算上限
+protectedRecentCount  受保护不截断的最近条数
+```
+
+`sanitizeModelHistory` 的返回类型从单纯的 `ModelHistorySanitizationResult` 升级为 `ModelHistorySanitizationOutcome`，把 `toolResultsTruncated` / `toolResultBytesSaved` 两个字段透出来给上层（目前用于日志诊断；未来可挂到 telemetry）。
+
+### 触发位置
+
+- `LoopHistory.prepareHistory` 用 `sanitizeHistory({ skipPerMessageBudget: true })` 跳过 per-message budget，让聚合预算在 `sanitizeHistoryForProvider` 单一调用点统一收口，避免双次截断。
+- 真正的预算检查发生在 `request.ts → sanitizeHistoryForProvider → sanitizeModelHistory`。
+
+### 与 context-compaction 的层级
+
+```text
+单条 tool result 体积 → toolResultSerialization (8k 上限)
+整段 tool-result 总量 → enforceAggregateToolResultBudget (280k 聚合上限)
+整个 history 上下文占用 → compactHistory (按预算折叠 turns 为 summary)
+```
+
+三层互不替代。任何一层失效都会让下一层背更大压力。
+
 ## 兼容策略
 
 当前这套实现不再兼容旧的原始 `tool result` 持久化格式。

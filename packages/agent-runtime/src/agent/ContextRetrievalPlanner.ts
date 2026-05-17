@@ -37,7 +37,7 @@ function buildMessageSummary(message: SerializedMessage): string {
   const parts = [
     text ? truncate(text, MaxSummaryChars) : null,
     toolNames.length ? `tools: ${[...new Set(toolNames)].join(', ')}` : null,
-  ].filter((item): item is string => !!item)
+  ].filter((item): item is string => Boolean(item))
 
   return parts.join(' | ') || `${message.role} message`
 }
@@ -126,7 +126,7 @@ class ContextRetrievalPlanner {
       .sort((left, right) => left.priority - right.priority)
   }
 
-  private buildRetrievalIndexText(handles: ChatContextRetrievalHandle[]): string | null {
+  private buildRetrievalIndexText(handles: ChatContextRetrievalHandle[]): LooseOptional<string> {
     if (!handles.length) {
       return null
     }

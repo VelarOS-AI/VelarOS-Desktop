@@ -30,7 +30,7 @@ function renderCategoryReference(args: {
 }
 
 /** 收尾"已变更文件 N 个"行；空数组时返回 null。 */
-function formatChangedPathsLine(paths: readonly string[], maxItems = 5): string | null {
+function formatChangedPathsLine(paths: readonly string[], maxItems = 5): LooseOptional<string> {
   if (!paths.length) {
     return null
   }
@@ -90,12 +90,24 @@ export function renderPostEditReminder(args: {
     `准备收尾时，再使用${inspectReference}检查改动结果。`,
     `验证只放在最终收尾阶段运行一次，使用${executeReference}执行。`,
   ]
-    .filter((line): line is string => !!line)
+    .filter((line): line is string => Boolean(line))
     .join('\n')
 }
 
 /**
+ * 连续验证失败到这个阈值后，failed-verification reminder 升级为"建议停下来问用户"。
+ *
+ * 经验值——多数实际"模型自己修不了"的场景在 3 次失败时已经能看出来；
+ * 再继续硬撞只是在消耗 maxSteps。
+ */
+const FailedVerificationEscalationThreshold = 3
+
+/**
  * 验证失败提醒：告诉模型先检查失败原因再修复。
+ *
+ * 当连续失败次数到达 `FailedVerificationEscalationThreshold` 时，文案升级——
+ * 不再单纯催"修复→重跑"，而是建议模型停下来拆小步、回滚或询问用户。这是为了避免
+ * 模型陷入 edit→verify-fail→edit 的小循环耗尽 maxSteps（详见 docs/agent-role-execution.md）。
  */
 export function renderFailedVerificationReminder(args: {
   snapshot: CodingSessionSnapshot
@@ -114,17 +126,34 @@ export function renderFailedVerificationReminder(args: {
   })
   const changedPathLine = formatChangedPathsLine(snapshot.modifiedPaths)
   const issuePreview = failure.issues.slice(0, 3)
+  const consecutiveFailures = snapshot.consecutiveVerificationFailures ?? 0
+  const escalated = consecutiveFailures >= FailedVerificationEscalationThreshold
 
-  return [
-    '你修改后的最近一次验证没有通过。',
+  const baseLines = [
+    escalated
+      ? `已连续 ${consecutiveFailures} 次验证未通过——很可能当前思路不对，继续硬改风险更大。`
+      : '你修改后的最近一次验证没有通过。',
     `- 失败命令：\`${failure.command}\``,
     `- 状态：${formatVerificationStatus(failure.status)}`,
     changedPathLine ? `- ${changedPathLine}` : null,
     ...issuePreview.map((issue) => `- 问题：${issue}`),
-    `请使用${inspectReference}检查失败原因。`,
-    `然后要么修复问题并重新运行 \`${failure.command}\`，要么在结束前明确说明该失败与本次改动无关。`,
   ]
-    .filter((line): line is string => !!line)
+
+  const guidanceLines = escalated
+    ? [
+        `请使用${inspectReference}重新确认根因（不要重复同样的修改尝试）。`,
+        '强烈建议从以下选项里挑一个：',
+        '- 把任务拆成更小的步骤，逐步验证；',
+        '- 考虑 velaros_workspace_rollback 回到上一个稳定 transaction，换思路重做；',
+        '- 在收尾说明里把当前失败、已尝试方案、下一步建议明确写给用户，让用户介入决策。',
+      ]
+    : [
+        `请使用${inspectReference}检查失败原因。`,
+        `然后要么修复问题并重新运行 \`${failure.command}\`，要么在结束前明确说明该失败与本次改动无关。`,
+      ]
+
+  return [...baseLines, ...guidanceLines]
+    .filter((line): line is string => Boolean(line))
     .join('\n')
 }
 
@@ -146,7 +175,7 @@ export function renderVerificationReminder(args: {
     '现在请先确认 diff/变更文件，再运行一次合适的最终验证步骤，例如测试、类型检查、lint 或构建。',
     '如果没有适用且有意义的验证，请先检查改动，并明确说明为什么跳过验证。',
   ]
-    .filter((line): line is string => !!line)
+    .filter((line): line is string => Boolean(line))
     .join('\n')
 }
 
@@ -164,7 +193,7 @@ export function renderVerificationPermissionReminder(args: {
     changedPathLine,
     '请检查这些改动，并明确说明本轮为什么无法执行验证。',
   ]
-    .filter((line): line is string => !!line)
+    .filter((line): line is string => Boolean(line))
     .join('\n')
 }
 
@@ -184,7 +213,7 @@ export function renderAutoVerificationError(args: {
     changedPathLine,
     '请检查当前项目状态；如果可以，运行一次聚焦验证命令，或者明确说明为什么当前无法验证。',
   ]
-    .filter((line): line is string => !!line)
+    .filter((line): line is string => Boolean(line))
     .join('\n')
 }
 

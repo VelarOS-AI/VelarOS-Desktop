@@ -37,6 +37,11 @@ interface AgentLoopToolDescriptor {
 
 interface AgentLoopToolRegistry<TToolContext> {
   listAvailable(toolContext: TToolContext, allowedTools: string[]): AgentLoopToolDescriptor[]
+  /**
+   * 可选实现：返回当前可见工具集 JSON Schema 总字节数（含 name/description/wrapper）。
+   * 提供时 LoopHistory 用它精确扣留上下文预算；缺省时回落到 `tools.length * 800` 启发值。
+   */
+  estimateToolsSerializedChars?(toolContext: TToolContext, allowedTools: string[]): number
 }
 
 interface PrepareAgentLoopHistoryArgs<TEvents, TToolContext extends AgentHistoryToolContext> {
@@ -60,9 +65,12 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
 
   prepareHistory(args: PrepareAgentLoopHistoryArgs<TEvents, TToolContext>): void {
     const originalHistory = [...args.history]
+    // 这里只做结构性清洗（孤儿 tool-call/result 配对修复）；per-message 截断/预算交给 streamText 调用前的
+    // sanitizeHistoryForProvider 一次完成，避免每个 turn 双重 sanitize 同一份消息体。
     const sanitization = this.historyHelper.sanitizeHistory(
       args.history,
-      buildModelHistorySanitizeOptions(args.toolContext)
+      buildModelHistorySanitizeOptions(args.toolContext),
+      { skipPerMessageBudget: true }
     )
     if (sanitization.removedMessages > 0 || sanitization.changedMessages > 0) {
       args.history.splice(0, args.history.length, ...sanitization.history)
@@ -141,7 +149,11 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
       description: tool.description,
       categoryId: tool.categoryId,
     }))
-    const schemaReserveChars = tools.length * 800
+    // 优先用 registry 提供的精确测量（按 zod -> JSON Schema 实测，结果带缓存）；
+    // 缺省时回落到旧版 `工具数 × 800` 平均估算，保持兼容。
+    const schemaReserveChars =
+      this.toolRegistry.estimateToolsSerializedChars?.(toolContext, allowedTools) ??
+      tools.length * 800
 
     return {
       contextWindow,

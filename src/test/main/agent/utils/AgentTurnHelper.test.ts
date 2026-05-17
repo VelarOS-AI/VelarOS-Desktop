@@ -746,7 +746,7 @@ test('TurnRunner does not retry quota errors mixed with prior connection failure
   assert.equal(inspector.isTransientConnectionError(AppError.from(retryError)), false)
 })
 
-test('TurnRunner caps connection retries at five fixed-delay attempts', () => {
+test('TurnRunner uses exponential backoff with jitter for connection retries (cap at 30s, 5 attempts)', () => {
   const inspector = createInspector()
   const networkError = Object.assign(new Error('Cannot connect to API: Connect Timeout Error'), {
     name: 'AI_APICallError',
@@ -754,8 +754,25 @@ test('TurnRunner caps connection retries at five fixed-delay attempts', () => {
     statusCode: undefined,
   })
 
-  assert.equal(inspector.getRetryDelayMs(1), 3_000)
-  assert.equal(inspector.getRetryDelayMs(4), 3_000)
+  // base × 2^(attempt-1)，封顶 30s，外加 ±750ms jitter；
+  // 用范围断言而不是定值，避免 jitter 让用例 1/1500 概率假阳。
+  const expectRange = (attempt: number, expectedBase: number) => {
+    const samples = Array.from({ length: 16 }, () => inspector.getRetryDelayMs(attempt))
+    for (const sample of samples) {
+      assert.ok(
+        sample >= expectedBase - 750 && sample <= expectedBase + 750,
+        `attempt ${attempt} delay ${sample} should be within ±750ms of base ${expectedBase}`
+      )
+    }
+  }
+
+  expectRange(1, 3_000)
+  expectRange(2, 6_000)
+  expectRange(3, 12_000)
+  expectRange(4, 24_000)
+  // 第 5 次理论值 48s 被 cap 到 30s。
+  expectRange(5, 30_000)
+
   assert.equal(
     inspector.shouldRetryConnectionError(networkError, 5, {
       abortSignal: new AbortController().signal,

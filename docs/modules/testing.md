@@ -5,6 +5,41 @@
 - 代码目录：`src/test/**`
 - 运行命令：`bun test`、`bun run typecheck`、`bun run check:architecture`、`bun run check`
 
+## 模块解析规则（关键基础设施）
+
+`bun test` 默认通过 `node_modules/@velaros/<pkg>` 这个 workspace symlink 走 `package.json` 的 `main` 字段，会指向 `packages/<pkg>/dist/index.js`。如果 dist 不是最新构建，测试会**静默地**跑老代码——typecheck 走 src 一切正常，运行时 vite alias 也走 src，但 bun test 看到的是 stale dist，导致"测试通过 ≠ 当前源码可工作"。
+
+为了消除这条裂缝，根 `tsconfig.json` 必须把所有 workspace 包都加到 `paths`，让 bun 解析时优先走 src：
+
+```json
+{
+  "compilerOptions": {
+    "paths": {
+      "@velaros/agent-runtime": ["./packages/agent-runtime/src/index.ts"],
+      "@velaros/browser-runtime": ["./packages/browser-runtime/src/index.ts"],
+      "@velaros/browser-tools": ["./packages/browser-tools/src/index.ts"],
+      "@velaros/core": ["./packages/core/src/index.ts"],
+      "@velaros/core/*": ["./packages/core/src/*"],
+      "@velaros/memory-knowledge": ["./packages/memory-knowledge/src/index.ts"],
+      "@velaros/model-runtime": ["./packages/model-runtime/src/index.ts"],
+      "@velaros/office-tools": ["./packages/office-tools/src/index.ts"],
+      "@velaros/system-tools": ["./packages/system-tools/src/index.ts"],
+      "@velaros/ui-foundation": ["./packages/ui-foundation/src/index.ts"],
+      "@velaros/ui-foundation/*": ["./packages/ui-foundation/src/*"],
+      "@velaros/ui-velar": ["./packages/ui-velar/src/index.ts"],
+      "@velaros/ui-velar/*": ["./packages/ui-velar/src/*"],
+      "@velaros/workspace": ["./packages/workspace/src/index.ts"],
+      "@velaros/workspace/*": ["./packages/workspace/src/*"],
+      "@velaros/workspace-tools": ["./packages/workspace-tools/src/index.ts"]
+    }
+  }
+}
+```
+
+新增 workspace 包时必须同步加 path alias，否则它的测试会落到 stale dist。`tsconfig.node.json` / `tsconfig.web.json` 各自也维护 alias，但根 `tsconfig.json` 的 paths 是 bun:test 唯一吃的那一份。
+
+冒烟办法：写一个最小测试 `import * as Mod from '@velaros/<pkg>'` 后 `console.log(Object.keys(Mod).length)`，比较加 alias 前后导出数量是否变化。一旦数量变化就说明之前在跑 dist。
+
 ## 职责
 
 - 覆盖 domain、storage、agent、tools、services、renderer hooks/features、shared utils。

@@ -381,6 +381,46 @@
   top: 0;
 }
 
+/* Single-column / stacked: submenus expand downward (narrow anchors, popouts) */
+.velar-cascading-menu-grid[data-submenu-layout='inline'] {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  max-height: inherit;
+}
+
+.velar-cascading-menu-grid[data-submenu-layout='inline'] .velar-cascading-menu-primary-panel {
+  padding-bottom: var(--ui-space-control-y-sm);
+}
+
+.velar-cascading-menu-grid[data-submenu-layout='inline'] .velar-cascading-menu-submenu-panel {
+  position: static;
+  left: auto;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  margin-top: var(--ui-space-control-y-xs);
+  padding-top: var(--ui-space-control-y-sm);
+  border-top: 1px solid var(--cascading-menu-divider);
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.velar-cascading-menu-grid[data-submenu-layout='inline'] .velar-cascading-menu-nested-submenu-panel {
+  position: static;
+  left: auto;
+  width: 100%;
+  min-width: 0;
+  margin-top: var(--ui-space-control-y-sm);
+  padding-top: var(--ui-space-control-y-sm);
+  border-top: 1px solid var(--cascading-menu-divider);
+  border-radius: 0;
+  box-shadow: none;
+}
+
 .velar-cascading-menu-nested-submenu-panel {
   z-index: 2;
 }

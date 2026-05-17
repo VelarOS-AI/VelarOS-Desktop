@@ -294,6 +294,7 @@ export function DevConsolePagePresentation(): ReactElement {
     )
     const targetChatComposer = (
       <ChatInput
+        addMenuSubmenuLayout="inline"
         control={{
           input: {
             value: targetChatDraft,

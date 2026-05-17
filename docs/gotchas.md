@@ -155,7 +155,7 @@
   4. **`projectExecutionWorkflow` 含"推荐验证入口"**：每轮注入 system prompt，模型把它理解为"随时可以跑"，而不是"收尾才跑"。
   5. **验证命令描述为"可能的验证顺序"**：措辞暗示随时验证，而不是"完成后运行一次即可收尾"的明确终止条件。
 - **解决**：
-  - `QueryLoop` 翻转 reminder 注入逻辑：`hasToolUse=true` 时只注入验证失败的紧急提醒（`buildUrgentPostToolCodingReminder`），`hasToolUse=false`（收尾轮）才注入完整 postEditReminder。
+  - `QueryLoop` 翻转 reminder 注入逻辑：现在统一走 `tickLoopReminders({ mode: 'sub-agent', phase, toolContext, autoVerificationMode })`，`phase: 'after-tool'` 只注入验证失败的紧急提醒，`phase: 'finishing'`（收尾轮）才注入完整 postEdit / verification-remind 提醒。`autoVerificationMode` 必须透传，否则 'remind' 模式下专属的 verification-remind 提醒会静默命不中。
   - `PromptStateBuilder` 停止自动拉取 devEnvironment，`devEnvironmentContext` 和 `projectExecutionWorkflow` 固定返回 `null`。模型需要时主动调 `summarize_current_dev_environment` / `get_project_info`。
   - `augmentReminderWithDevEnvironment` 改为 no-op，删除所有相关死代码（cache、`getCachedDevEnvironmentSummary`、`buildDevEnvironmentReminderBlock`）。
   - `CodingMemoryContext` 的 `validationCommands` 从"可能的验证顺序"改为"任务验收标准：完成实现后运行一次以下命令，通过即可收尾"，在语义上明确这是终止条件而不是中途建议。
@@ -168,5 +168,37 @@
 - **防回归**：
   - `QueryLoop` 的 reminder 路径有 `QueryLoop.test.ts`（如有）覆盖；手动冒烟时观察 coding 任务是否在每次 edit 后还触发额外验证轮。
   - `AutoVerification.test.ts` 覆盖 remind/block/urgent 分支。
+  - `TickLoopReminders.test.ts` 覆盖 mode × phase × autoVerificationMode 路由矩阵；任何动 `tickLoopReminders` 的改动必须先跑这个文件。
   - 新增 reminder 类机制时必须确认只在收尾轮注入；新增向 system prompt 注入的上下文时问自己"这是每轮需要的，还是模型主动要时才需要"。
   - 新增写入类工具时在 description 末尾加信任声明。
+
+### 用户取消后 verification 命令还在烧
+
+- **现象**：用户在模型停下来的瞬间点了取消，但 turn 收尾的 auto-verification 还会继续跑 `typecheck`/`test` 等命令，CPU/磁盘吃满到那条命令自然结束。
+- **根因**：`runAutomaticVerification` 与 `WorkspaceVerificationService.runVerificationPlan` 历史上没有把 `abortSignal` 串到 `CommandRunner`。
+- **当前行为（部分修复）**：
+  - 入口短路：`runAutomaticVerification` 检查 `args.toolContext.abortSignal?.aborted`，已取消则不发起 plan。
+  - 命令间提前退出：`WorkspaceVerificationService.runVerificationPlan(options, abortSignal)` 在每条命令之间 re-check，剩余命令跳过、`stoppedEarly = true`。
+  - **已经在跑的那条命令仍会跑完**——`CommandRunner.runCommand` 没有把 signal 传给 `child_process.spawn`。
+- **彻底修复方向**：把 `AbortSignal` 串到 `CommandRunner.runCommand` → `spawn`，并 `signal.addEventListener('abort', () => child.kill('SIGTERM'))`。这是"小 PR 范围之外"的工作，目前没做，命令级 abort 仍是 best-effort。
+- **防回归**：新增任何"会跑用户命令"的 helper 时一定要顺手把 abort signal 接好；只接到 helper 入口、不接到底层 spawn 是半截活。
+
+### `ToolRegistry` override → 卸载 → restore 字节估算固化
+
+- **现象**：某 plugin 用 override 注册同名工具后又卸载，restore 回原始工具，但 `estimateToolsSerializedChars` 报告的工具体积仍是 plugin 工具的体积，不是原工具的。
+- **根因**：`restoreLatestOverriddenTool` 直接 `registry.set(...)`，跳过 `register()`，因此跳过了 `schemaSerializedCharsCache.delete(name)`。`unregisterProvider` 同样的问题。
+- **修复**：`unregisterProvider` 删除条目时显式清缓存；`restoreLatestOverriddenTool` 写完新条目后再清一次。两点联手保证 cache 永远只对应当前注册的工具。
+- **防回归**：所有"绕过 `register()` 直接动 `this.registry`"的入口都必须配套 `schemaSerializedCharsCache.delete(name)`。
+
+---
+
+## 测试基础设施
+
+### `bun test` 静默加载 stale `dist/`，绕过 src 改动
+
+- **现象**：改完 `packages/agent-runtime/src/...` 后 typecheck / `bun run dev` 都正常生效，运行时也确认行为已变；但 `bun test` 跑出来的"行为锁"完全不感知改动——某个明知会失败的硬期断言（如 `assert.equal(getRetryDelayMs(1), 3000)` 在指数退避+jitter 后理应失败）依然 pass。
+- **根因**：`@velaros/agent-runtime` 在 workspace 内通过 `node_modules/@velaros/agent-runtime` 这个 symlink 暴露给消费者，bun 解析这个模块名时走 `package.json` 的 `main: "./dist/index.js"`。若根 `tsconfig.json` 的 `paths` **没有**为该包挂 alias 到 `packages/<pkg>/src/index.ts`，bun:test 就回退到 `dist/`——而 dist 通常不会随 src 改动重建（gitignored、只在 `bun run --cwd packages/<pkg> build` 时刷新）。结果是 typecheck 看 src（来自 `tsconfig.node.json` 自有 paths）、Electron build 看 src（来自 `electron.vite.config.ts` 的 `resolve.alias`），唯独 bun:test 看 dist。三方语义不对齐却没有任何报错。
+- **错误排查方向**：不要先按"测试用例本身写错了"、"`assert` 行为有特殊语义"或"bun:test 缺陷"来排。先确认 bun 实际加载的是哪一份代码。
+- **解决**：根 `tsconfig.json` 的 `paths` 必须为每个 workspace 包都加 alias 指向其 `src/index.ts`。完整列表见 [modules/testing.md](./modules/testing.md) 的"模块解析规则"段。
+- **冒烟办法**：写一个最小测试 `import * as Mod from '@velaros/<pkg>'` 后 `console.log('keys:', Object.keys(Mod).length, 'has X:', 'X' in Mod)`，X 是你刚加的新导出名。如果 `has X: false` 就说明 bun 在跑 dist。
+- **防回归**：新增 workspace 包时同步 alias；任何"测试通过但行为可疑"的报告，先验证 bun 加载源是否对。

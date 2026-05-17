@@ -48,11 +48,19 @@ interface AutoVerificationCodingSession {
 interface AutoVerificationToolContext {
   codingSession: AutoVerificationCodingSession
   workspace: {
-    runVerificationPlan: (options: {
-      changedPaths: string[]
-      goal: WorkspaceVerificationGoal
-    }) => Promise<WorkspaceVerificationRunResult>
+    runVerificationPlan: (
+      options: {
+        changedPaths: string[]
+        goal: WorkspaceVerificationGoal
+      },
+      // 让 verification 计划在用户取消后能在命令之间提前退出。
+      // 当前 CommandRunner 不支持 mid-flight kill，进程在跑的命令仍会跑完，
+      // 但后续命令会被跳过；详见 docs/modules/agent-runtime.md。
+      abortSignal?: AbortSignal
+    ) => Promise<WorkspaceVerificationRunResult>
   }
+  // 父执行的取消信号；若不传则 verification gate 不参与 abort 推进。
+  abortSignal?: AbortSignal
   listTools: (
     scope?: 'all'
   ) => Array<{
@@ -261,6 +269,15 @@ export async function runAutomaticVerification(args: {
     }
   }
 
+  // 入口 abort 短路：用户在本轮模型停下来后立刻取消时，跳过整个 verification plan，
+  // 避免触发新的 shell 命令。已经在跑的工具调用由 ToolExecutor 的 abort 流程处理。
+  if (args.toolContext.abortSignal?.aborted ?? false) {
+    return {
+      followupMessage: null,
+      result: null,
+    }
+  }
+
   const toolCallId = `auto-verify-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   args.events?.emitToolStart({
     toolCallId,
@@ -272,10 +289,13 @@ export async function runAutomaticVerification(args: {
   })
 
   try {
-    const result = await args.toolContext.workspace.runVerificationPlan({
-      changedPaths: snapshot.modifiedPaths,
-      goal,
-    })
+    const result = await args.toolContext.workspace.runVerificationPlan(
+      {
+        changedPaths: snapshot.modifiedPaths,
+        goal,
+      },
+      args.toolContext.abortSignal
+    )
     args.toolContext.codingSession.recordVerificationPlanResult(result)
     args.events?.emitToolDone({
       toolCallId,
@@ -334,15 +354,35 @@ export async function runAutomaticVerification(args: {
   }
 }
 
-export async function buildPostToolCodingReminder(
-  toolContext: AutoVerificationToolContext
+/**
+ * Loop 各阶段统一的 reminder 入口。
+ *
+ * 调用方说明 turnPhase 即可，scheduler 通道 / scope 解析 / dev-env 增强等内部细节由这里集中处理。
+ * 新增提醒类别时只需要在 producers 里挂上 trigger 并在这里把 phase 映射到对应 trigger，
+ * 不必再在 SoloLoop / QueryLoop / AutoVerification 各自的调用点散落复制相同的 6 行胶水代码。
+ */
+/**
+ * 内部 reminder 触发器实际消费实现。trigger 与 reminders/producers.ts 中的 RuntimeReminderTrigger 对齐。
+ *
+ * autoVerificationMode 必须传：'remind' 模式下 verification-remind producer 与 postEditFinishing 的让位逻辑
+ * 都依赖此值；缺省会让 producers.ts 中的相关分支永远命不中，导致 remind 模式提醒退化成普通 postEdit。
+ */
+async function pickLoopReminder(
+  toolContext: AutoVerificationToolContext,
+  trigger: 'finishing' | 'post-tool',
+  options: { autoVerificationMode: AutoVerificationMode }
 ): Promise<string | null> {
   const sched = toolContext.codingSession.getReminderScheduler?.()
   if (!sched) {
     return null
   }
 
-  const out = sched.consume('finishing', toolContext.codingSession.buildReminderInput())
+  const out = sched.consume(
+    trigger,
+    toolContext.codingSession.buildReminderInput({
+      autoVerificationMode: options.autoVerificationMode,
+    })
+  )
   toolContext.codingSession.finalizeReminderConsumeResult(out)
   if (!out) {
     return null
@@ -352,26 +392,58 @@ export async function buildPostToolCodingReminder(
 }
 
 /**
- * 工具调用完成后立即检查的紧急提醒：仅包含验证失败通知。
- * postEditReminder 不在此处触发——它属于收尾阶段（模型无工具调用时）才注入。
- * 用于 QueryLoop 的 hasToolUse 分支，避免每次 edit 都触发一轮收尾提醒。
+ * Loop reminder 单一调度入口。
+ *
+ * 设计意图：让 SoloLoop / QueryLoop 在每个 turn 结尾不需要分别 `if (hasToolUse) buildXxx() else buildYyy()`，
+ * 只要把当前 mode + phase + autoVerificationMode 报上来，就能拿到这一刻应该 push 进 history 的全部 user-message。
+ *
+ * 路由矩阵（行为层面与原先散落写法一致）：
+ *
+ * | mode      | phase        | 注入                                                |
+ * |-----------|--------------|----------------------------------------------------|
+ * | solo      | after-tool   | 无（solo 由 auto-verification gate 处理验证失败）     |
+ * | solo      | finishing    | finishing reminder（postEdit / verification-remind） |
+ * | sub-agent | after-tool   | urgent post-tool reminder（仅验证失败通知）          |
+ * | sub-agent | finishing    | finishing reminder（postEdit / verification-remind） |
+ *
+ * 新增 reminder 类别 → 在 producers 加 trigger，再在这里把 phase 映射到 trigger，
+ * 不必再去翻 SoloLoop / QueryLoop 的控制流。
+ *
+ * autoVerificationMode 是必填项；不传会让 'remind' 模式下专属的 verification-remind 提醒全部静默命不中。
  */
-export async function buildUrgentPostToolCodingReminder(
+type LoopReminderMode = 'solo' | 'sub-agent'
+type LoopReminderPhase = 'after-tool' | 'finishing'
+
+interface TickLoopRemindersArgs {
+  mode: LoopReminderMode
+  phase: LoopReminderPhase
   toolContext: AutoVerificationToolContext
-): Promise<string | null> {
-  const sched = toolContext.codingSession.getReminderScheduler?.()
-  if (!sched) {
-    return null
-  }
-
-  const out = sched.consume('post-tool', toolContext.codingSession.buildReminderInput())
-  toolContext.codingSession.finalizeReminderConsumeResult(out)
-  if (!out) {
-    return null
-  }
-
-  return augmentReminderWithDevEnvironment(out.text, toolContext)
+  /** 当前 systemConfig.autoVerificationMode 的快照，决定 'remind' 模式下提醒分支是否命中。 */
+  autoVerificationMode: AutoVerificationMode
 }
+
+async function tickLoopReminders(args: TickLoopRemindersArgs): Promise<string[]> {
+  if (args.phase === 'finishing') {
+    const finishing = await pickLoopReminder(args.toolContext, 'finishing', {
+      autoVerificationMode: args.autoVerificationMode,
+    })
+    return finishing ? [finishing] : []
+  }
+
+  // after-tool：solo 走 auto-verification gate，不在这里注入；
+  // sub-agent 没有 gate，所以单独检查紧急（验证失败）提醒。
+  if (args.mode === 'sub-agent') {
+    const urgent = await pickLoopReminder(args.toolContext, 'post-tool', {
+      autoVerificationMode: args.autoVerificationMode,
+    })
+    return urgent ? [urgent] : []
+  }
+
+  return []
+}
+
+export { pickLoopReminder, tickLoopReminders }
+export type { LoopReminderMode, LoopReminderPhase, TickLoopRemindersArgs }
 
 // augmentReminderWithDevEnvironment 已禁用自动追加。
 // 环境摘要改为按需拉取：模型主动调用 summarize_current_dev_environment 获取。

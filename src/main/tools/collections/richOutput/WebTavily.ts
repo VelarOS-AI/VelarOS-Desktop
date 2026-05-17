@@ -2,6 +2,8 @@ import { airJellyGatewayClient } from '@velaros/model-runtime'
 
 import { AppError } from '@shared/error'
 
+import { env } from '../../../env/schema'
+
 import { normalizeSnippet, truncateText } from './Helpers'
 
 type TavilySearchDepth = 'basic' | 'advanced'
@@ -58,11 +60,11 @@ function resolveTavilyTransport(): TavilyTransport {
 }
 
 function getTavilyApiKey(): string {
-  return String(process.env.TAVILY_API_KEY || '').trim()
+  return env.TAVILY_API_KEY.trim()
 }
 
 function getTavilyBaseUrl(): string {
-  const configured = String(process.env.TAVILY_BASE_URL || '').trim() || TavilyDefaultBaseUrl
+  const configured = env.TAVILY_BASE_URL.trim() || TavilyDefaultBaseUrl
   return configured.endsWith('/') ? configured.slice(0, -1) : configured
 }
 

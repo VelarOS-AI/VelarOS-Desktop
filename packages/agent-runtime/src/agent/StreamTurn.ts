@@ -1,6 +1,8 @@
 import type { LanguageModel, ModelMessage, TextStreamPart, ToolSet } from 'ai'
 import { streamText } from 'ai'
 
+import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
 import type {
   AppLocale,
   ChatRuntimeEvent,
@@ -84,6 +86,7 @@ export interface StreamTurnResult {
 class StreamTurn {
   /** 逐块消费 fullStream，并把文本/tool call 分发到事件总线和 ToolExecutor。 */
   private readonly streamConsumerHelper: StreamConsumer
+  private readonly log = logRuntime.tag('StreamTurn')
 
   constructor(
     /** 用于生成当前可见 AI tools。 */
@@ -117,7 +120,11 @@ class StreamTurn {
           abortSignal: args.abortSignal,
           maxRetries: AiSdkMaxRetries,
           includeRawChunks: true,
-          onError: () => undefined,
+          onError: ({ error }) => {
+            this.log.warn('streamText error event', {
+              error: AppError.from(error).message,
+            })
+          },
         })
 
         // TODO[主链路-42]: fullStream 消费阶段会把文本增量发给 UI，并在遇到 tool-call 时立即 enqueue 工具执行。
@@ -136,6 +143,11 @@ class StreamTurn {
         },
       }
     )
+    // 取消时丢弃尚未完成的 assistantContent；否则会写入孤儿 tool-call 而后续不会再追加 tool-result，破坏 history 的成对结构。
+    if (args.abortSignal.aborted) {
+      return { hasToolUse: false }
+    }
+
     // TODO[主链路-43]: stream 结束后把 assistant 文本/tool-call 写回 history；如果有工具，外层 loop 会继续追加 tool result。
     this.turnHistoryHelper.appendAssistantMessage(args.history, assistantContent)
     args.events.emitAssistantRaw({

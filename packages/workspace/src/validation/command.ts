@@ -1,10 +1,7 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { execa } from "execa";
 
 import type { WorkspaceProviders } from "../types/provider.js";
 import type { ValidateInput, ValidationResult, WorkspaceValidator } from "../types/validation.js";
-
-const execFileAsync = promisify(execFile);
 
 export interface CommandValidationContext {
   root: string;
@@ -26,15 +23,24 @@ async function runCommand(options: CommandValidatorOptions, ctx: CommandValidati
   if (ctx.providers?.command) {
     return ctx.providers.command.run({ command: options.command, args: options.args ?? [], cwd: options.cwd ?? ctx.root, timeoutMs: options.timeoutMs });
   }
+  // execa 的 `reject: false` 让非零退出（lint/tsc 报错很常见）也直接拿到 result 对象，
+  // 把 exitCode/stdout/stderr 摆平。spawn 真失败（ENOENT 等）仍抛错，由 catch 兜底。
   try {
-    const res = await execFileAsync(options.command, options.args ?? [], {
+    const result = await execa(options.command, options.args ?? [], {
       cwd: options.cwd ?? ctx.root,
       timeout: options.timeoutMs ?? 30_000,
       maxBuffer: 1024 * 1024 * 8,
+      reject: false,
     });
-    return { exitCode: 0, stdout: String(res.stdout ?? ""), stderr: String(res.stderr ?? ""), durationMs: Date.now() - startedAt };
-  } catch (error: any) {
-    return { exitCode: typeof error.code === "number" ? error.code : 1, stdout: String(error.stdout ?? ""), stderr: String(error.stderr ?? error.message ?? ""), durationMs: Date.now() - startedAt };
+    return {
+      exitCode: result.exitCode ?? (result.failed ? 1 : 0),
+      stdout: String(result.stdout ?? ""),
+      stderr: String(result.stderr ?? ""),
+      durationMs: Date.now() - startedAt,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { exitCode: 1, stdout: "", stderr: message, durationMs: Date.now() - startedAt };
   }
 }
 

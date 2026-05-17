@@ -2,10 +2,12 @@ import type { LanguageModel, ModelMessage, ToolSet } from 'ai'
 import { streamText } from 'ai'
 
 import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
 import type {
   AgentEvent,
   ChatRuntimeEvent,
   ModelRequestOptions,
+  StreamReasoningPayload,
   StreamToolCallPayload,
   StreamToolResultPayload,
 } from '@velaros/core/types'
@@ -41,6 +43,12 @@ interface QueryTurnToolRegistry extends ToolExecutionPolicyRegistry {
 interface QueryTurnEvents {
   emitRuntime(event: ChatRuntimeEvent): void
   emitTextDelta?(text: string): void
+  /**
+   * 可选：thinking model 的推理 delta 转发入口。
+   * 子 Agent 默认不向 UI 投影 thinking，但 team / 调试面板可以注册此 listener，
+   * 否则 reasoning token 会"只付费、看不见"。
+   */
+  emitReasoningDelta?(payload: StreamReasoningPayload): void
   emitToolStart?(payload: StreamToolCallPayload): void
   emitToolDone?(payload: StreamToolResultPayload): void
   emitNotice?(event: Extract<AgentEvent, { type: 'notice' }>): void
@@ -63,10 +71,22 @@ export interface QueryTurnResult {
   text: string
 }
 
+/**
+ * 子 Agent / 团队 worker 用的"非交互式" 单轮调用 helper。
+ *
+ * 命名陷阱：尽管叫 "Query"，内部仍然走 AI SDK `streamText` + `fullStream`——
+ * 这是为了能在 stream 中实时 enqueue 工具调用、保证与 `StreamTurn` 一致的并发执行行为。
+ * 它跟 `StreamTurn` 真正的区别只有两条：
+ *   1. 不会向 UI 投影 textDelta / reasoningDelta（除非 `streamTextDeltas=true`），父 Agent 把累计文本作为工具结果使用。
+ *   2. 工具结果直接在本轮内追加进 history，调用方不需要再单独调 appendToolResultsToHistory。
+ *
+ * usage telemetry 里 `turn: null` 也是这个原因——子 Agent 没有面向 UI 的 turn 计数轴。
+ */
 class QueryTurn {
   private readonly connectionRetryHelper = new AgentConnectionRetryHelper()
   private readonly executionPolicy: ToolExecutionPolicy
   private readonly streamDiagnosticHelper = new AgentStreamDiagnosticHelper()
+  private readonly log = logRuntime.tag('QueryTurn')
 
   constructor(
     private readonly toolRegistry: QueryTurnToolRegistry,
@@ -121,13 +141,17 @@ class QueryTurn {
       abortSignal: args.toolContext.abortSignal,
       maxRetries: AiSdkMaxRetries,
       includeRawChunks: true,
-      onError: () => undefined,
+      onError: ({ error }) => {
+        this.log.warn('streamText error event', {
+          error: AppError.from(error).message,
+        })
+      },
     })
 
     const executor = new ToolExecutor(
       args.toolContext,
       this.createToolExecutorEvents(args),
-      this.toolRegistry
+      this.executionPolicy
     )
     const assistantContent: AssistantContentPart[] = []
     let currentText = ''
@@ -149,6 +173,19 @@ class QueryTurn {
         if (args.streamTextDeltas) {
           args.events?.emitTextDelta?.(part.text)
         }
+        continue
+      }
+
+      if (part.type === 'reasoning-delta') {
+        // thinking model 的推理 delta：按 listener 是否注册决定是否投影到 UI/调试面板，
+        // 但要无条件累积进 assistantContent，否则 history 里只有最终答案、
+        // 失败重放/审计时无法复盘"模型当时是怎么想的"。
+        turnState.hasVisibleOutput = true
+        assistantContent.push({ type: 'reasoning', text: part.text })
+        args.events?.emitReasoningDelta?.({
+          id: part.id,
+          text: part.text,
+        })
         continue
       }
 
@@ -194,6 +231,11 @@ class QueryTurn {
 
     if (currentText) {
       assistantContent.push({ type: 'text', text: currentText })
+    }
+
+    // 取消时丢弃尚未完成的 assistantContent，避免在 history 留下没有对应 tool-result 的孤儿 tool-call。
+    if (args.toolContext.abortSignal.aborted) {
+      return { hasToolUse: false, text: '' }
     }
 
     this.turnHistoryHelper.appendAssistantMessage(args.history, assistantContent)

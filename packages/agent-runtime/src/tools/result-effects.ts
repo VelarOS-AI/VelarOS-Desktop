@@ -1,3 +1,4 @@
+import { WorkspaceMutationToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type { AgentEvent, StreamToolResultEffects } from '@velaros/core/types'
 
 // ─── 工具名集合（原位于前端 chatStreamToolState，迁移至此） ──────────────────
@@ -5,10 +6,13 @@ import type { AgentEvent, StreamToolResultEffects } from '@velaros/core/types'
 const WorkspaceMutationTools = new Set(['manage_workspace_roots'])
 
 // @velaros/workspace kernel tools that write files
-const WorkspaceFileMutationTools = new Set([
-  'velaros_workspace_apply_edit',
-  'velaros_workspace_rollback',
-  'velaros_workspace_run_batch',
+//
+// 之前这里硬编码 `velaros_workspace_*` 字符串字面量，工具更名时会与 sanitize / dedupe
+// 各处不同步。现在工作区内核侧通过 `WorkspaceMutationToolNames` 统一暴露，本集合直接
+// 把这些常量纳入，再加上仍走旧路径的项目级 refactor 工具，避免再出现"内核改了名、
+// effects 没跟上"的隐性失效。
+const WorkspaceFileMutationTools = new Set<string>([
+  ...WorkspaceMutationToolNames,
   // Project-level refactor tools (still use legacy path but produce file changes)
   'search_replace_in_files',
   'rename_symbol',

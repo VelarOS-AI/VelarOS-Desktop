@@ -1,5 +1,6 @@
 import React from 'react'
 import {
+  CaretDownIcon,
   CaretRightIcon,
   CheckIcon,
   FileCodeIcon,
@@ -16,6 +17,8 @@ import {
   Button,
   CascadingMenu,
   type CascadingMenuRenderProps,
+  type CascadingMenuSubmenuLayout,
+  cn,
   IconButton,
   Switch,
   Text,
@@ -75,6 +78,8 @@ export interface ComposerAddMenuMenuProps {
   activeSubmenuId: ComposerSubmenuId | null
   onActiveSubmenuChangeFromCascading: (submenuId: string | null) => void
   onCloseSubmenus: () => void
+  /** `flyout`: panels open to the right. `inline`: stack below primary (compact chat / narrow popouts). */
+  submenuLayout?: CascadingMenuSubmenuLayout
 }
 
 export interface ComposerAddMenuAttachmentsProps {
@@ -124,6 +129,7 @@ export function ComposerAddMenu({
     activeSubmenuId,
     onActiveSubmenuChangeFromCascading,
     onCloseSubmenus,
+    submenuLayout = 'flyout',
   },
   attachments: { showAddFilesItem, onSelectFilesClick },
   orchestrator: {
@@ -151,6 +157,9 @@ export function ComposerAddMenu({
     handleSelectManualTestPrompt,
   },
 }: ComposerAddMenuProps): ReactElement {
+  const isInlineSubmenus = submenuLayout === 'inline'
+  const SubmenuDisclosureIcon = isInlineSubmenus ? CaretDownIcon : CaretRightIcon
+
   return (
     <CascadingMenu
       open={menuOpen}
@@ -159,7 +168,8 @@ export function ComposerAddMenu({
       onActiveSubmenuChange={onActiveSubmenuChangeFromCascading}
       onCloseSubmenus={onCloseSubmenus}
       anchorClassName={styles.composerMenuAnchor}
-      className={styles.composerMenuContent}
+      className={cn(styles.composerMenuContent, isInlineSubmenus && styles.composerMenuContentInline)}
+      submenuLayout={submenuLayout}
       side="top"
       align="start"
       sideOffset={8}
@@ -249,7 +259,7 @@ export function ComposerAddMenu({
               >
                 <PuzzlePieceIcon size={14} />
                 <Text className={menu.classes.itemLabel}>{t('chat.composerPlugins')}</Text>
-                <CaretRightIcon size={12} className={menu.classes.disclosure} />
+                <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
               </Button>
             )}
             {showSkillsSubmenu && (
@@ -263,7 +273,7 @@ export function ComposerAddMenu({
               >
                 <FileCodeIcon size={14} />
                 <Text className={menu.classes.itemLabel}>{t('chat.composerSkills')}</Text>
-                <CaretRightIcon size={12} className={menu.classes.disclosure} />
+                <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
               </Button>
             )}
             {showTestsSubmenu && (
@@ -277,7 +287,7 @@ export function ComposerAddMenu({
               >
                 <FlaskIcon size={14} />
                 <Text className={menu.classes.itemLabel}>{t('chat.composerTests')}</Text>
-                <CaretRightIcon size={12} className={menu.classes.disclosure} />
+                <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
               </Button>
             )}
           </div>
@@ -285,7 +295,7 @@ export function ComposerAddMenu({
           {activeSubmenuId === 'tests' && !!manualTestPrompts.length && (
             <ComposerAddMenuSubmenuSection
               menu={menu}
-              submenuWidth="18rem"
+              submenuWidth={isInlineSubmenus ? '100%' : '18rem'}
               header={t('chat.composerTestCount', { count: manualTestPrompts.length })}
             >
               {manualTestPrompts.map((option) => (
@@ -308,7 +318,7 @@ export function ComposerAddMenu({
           {showSkillsSubmenu && activeSubmenuId === 'skills' && (
             <ComposerAddMenuSubmenuSection
               menu={menu}
-              submenuWidth="var(--chat-input-menu-skill-width)"
+              submenuWidth={isInlineSubmenus ? '100%' : 'var(--chat-input-menu-skill-width)'}
               header={t('chat.composerSkillCount', { count: availableSkills.length })}
             >
               {availableSkills.map((skill) => {
@@ -369,7 +379,7 @@ export function ComposerAddMenu({
                     <Text className={menu.classes.itemLabel}>{t(option.labelKey)}</Text>
                     {selected && <CheckIcon size={11} className={menu.classes.check} />}
                     {option.id === 'office' && (
-                      <CaretRightIcon size={12} className={menu.classes.disclosure} />
+                      <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
                     )}
                   </Button>
                 )
@@ -379,7 +389,7 @@ export function ComposerAddMenu({
                   {...menu.getSubmenuPanelProps({
                     className: menu.classes.nestedSubmenuPanel,
                     style: {
-                      '--cascading-menu-submenu-width': '11rem',
+                      '--cascading-menu-submenu-width': isInlineSubmenus ? '100%' : '11rem',
                     } as CSSProperties,
                   })}
                 >

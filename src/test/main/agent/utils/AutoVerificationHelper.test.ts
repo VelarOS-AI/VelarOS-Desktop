@@ -284,3 +284,31 @@ test('runAutomaticVerification blocks completion while a verification failure is
   assert.match(result.followupMessage ?? '', /bun test/)
   assert.match(result.followupMessage ?? '', /expected true to be false/)
 })
+
+test('runAutomaticVerification short-circuits when abortSignal is already aborted', async () => {
+  const snapshot = createSnapshot()
+  let verificationRan = false
+  const controller = new AbortController()
+  controller.abort()
+
+  // 把 createToolContext 出来的 ToolContext 的 abortSignal 替换成已取消的，
+  // 模拟 SoloLoop 在 turn 收尾后用户取消的情况：
+  // gate 不应该再发起 verification plan（也不应该 push followupMessage）。
+  const toolContext = createToolContext({
+    snapshot,
+    runVerificationPlan: async () => {
+      verificationRan = true
+      return createPassedVerificationRun()
+    },
+  })
+  Object.assign(toolContext, { abortSignal: controller.signal })
+
+  const result = await runAutomaticVerification({
+    mode: 'quick',
+    toolContext,
+  })
+
+  assert.equal(verificationRan, false)
+  assert.equal(result.followupMessage, null)
+  assert.equal(result.result, null)
+})

@@ -1,5 +1,7 @@
 import { resolveModelContextWindow } from '../constants/chat'
 
+import { countTokensTiktoken, resolveTokenizerEngine } from './tokenizer'
+
 export interface ContextUsageEstimate {
   estimatedTokens: number
   estimatedChars: number
@@ -400,15 +402,22 @@ export function estimateContextUsage(
   const extraEstimatedTokens = Math.max(0, Math.ceil(options.extraEstimatedTokens ?? 0))
   const extraEstimatedChars = Math.max(0, Math.ceil(options.extraEstimatedChars ?? 0))
   const estimatedChars = serializedPayload.length + extraEstimatedChars
+  const engine = resolveTokenizerEngine()
   let estimatedTokens = 0
 
   try {
-    estimatedTokens = Math.max(
-      1,
-      Math.ceil(
-        estimateValueTokens(contextPayload, new Set<object>()) + extraEstimatedTokens
-      ),
-    )
+    if (engine === 'tiktoken') {
+      // 直接在序列化后的 JSON 上跑 BPE：包含了 role/content/tool-call 等 JSON 包装的真实 token 成本，
+      // 与上游 AI provider 计费口径最接近；不再额外加 MessageBase/PartBase 这类启发式常量。
+      estimatedTokens = Math.max(1, countTokensTiktoken(serializedPayload) + extraEstimatedTokens)
+    } else {
+      estimatedTokens = Math.max(
+        1,
+        Math.ceil(
+          estimateValueTokens(contextPayload, new Set<object>()) + extraEstimatedTokens
+        ),
+      )
+    }
   } catch {
     estimatedTokens = Math.ceil(estimatedChars / 4)
   }

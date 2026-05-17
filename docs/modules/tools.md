@@ -50,6 +50,34 @@ ToolService.warmup()
   -> ToolRegistry.registerProvider()
 ```
 
+## 工具调度与上下文预算
+
+### 两阶段并发派发
+
+`ToolExecutor.drainQueue` 把单轮内的工具调用分两阶段派发：
+
+1. 先把所有 `isConcurrencySafe === true` 的工具一批并发执行（典型如 `read_file` / `search_in_files` 这类幂等读取）。
+2. 再串行派发非 concurrency-safe 的工具（典型如 `velaros_workspace_edit` / `run_command` 等带写副作用的）。
+
+意图：让"读"重叠以缩短墙钟时间，但"写改"严格串行，避免相互抢占 workspace revision 或目录状态。注册新工具时要据实标记 `isConcurrencySafe`——错标 safe 会引入并发副作用风险；错标 unsafe 会无谓拖慢只读批量。
+
+### Tool-call / tool-result 配对不变量
+
+`ToolExecutor.collectAll` 在 `hasPending && promises.isEmpty` 的奇异点上**抢 throw**：`new AppError('TOOL_INVARIANT', ...)`。绝不静默 break——一旦留下没有 tool-result 的 tool-call，下一轮历史就会被 provider 端 validation 拒绝。新增 dispatch 路径时必须保证"已入队的 tool-call 一定派发出执行 promise"。
+
+### Tool schema 体积精确测量
+
+`ToolRegistry.estimateToolsSerializedChars(toolContext, allowedTools)` 用 `z.toJSONSchema(tool.schema)` 计算每个工具序列化体积，结果按 `${tool.name}@${schemaVersion}` 缓存（注册新版本会自动失效）。`LoopHistory.buildContextUsageOptions` 优先调它精确预扣 schema 占用；缺省回退到 `tools.length × 800` 启发式。
+
+实现注意：
+
+- 缓存的失效点目前只有 `register`；如果未来加 `unregister` 或 hot reload 路径，记得同步清理。
+- 当 `z.toJSONSchema` 抛出（罕见，自定义 zod 扩展时）会 warn-log 并回退启发式。
+
+### `ToolExecutionPolicy` 单实例化
+
+`ToolExecutionPolicy` 是无状态策略类，每轮 `new ToolExecutor(toolContext, events, this.executionPolicy)` 复用 loop 构造时初始化的同一份实例，避免 hot path 上无谓 GC。新增策略字段时如果引入了内部状态（如缓存、计数器），必须重新评估实例复用是否仍然安全。
+
 ## 可见性流程
 
 ```text

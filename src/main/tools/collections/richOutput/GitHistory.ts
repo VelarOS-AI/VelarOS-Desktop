@@ -1,6 +1,4 @@
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
-
+import { execa } from 'execa'
 import { z } from 'zod'
 
 import { AppError } from '@shared/error'
@@ -8,8 +6,6 @@ import { AppError } from '@shared/error'
 import type { VelaTool } from '../../ToolTypes'
 
 import { toolRequiresWorkspace } from './Helpers'
-
-const execFileAsync = promisify(execFile)
 
 /** get_git_commits 工具入参。 */
 type GitCommitsInput = {
@@ -63,12 +59,12 @@ const getGitCommits: VelaTool<GitCommitsInput> = {
     }
 
     try {
-      // execFile 避免 shell 注入，cwd 固定在 active workspace。
-      const { stdout } = await execFileAsync('git', args, {
+      // execa 默认走 file+args（不拼 shell）避免注入，cwd 固定在 active workspace；
+      // cancelSignal 把工具的中断意图直传给子进程，超出 maxBuffer 时也会抛错。
+      const { stdout } = await execa('git', args, {
         cwd: ctx.workspace.getRootPath(),
-        encoding: 'utf8',
         maxBuffer: 1024 * 1024,
-        signal: ctx.abortSignal,
+        cancelSignal: ctx.abortSignal,
       })
       // 每条提交用 \x1e 分隔，字段用 \x1f 分隔。
       const commits = stdout
