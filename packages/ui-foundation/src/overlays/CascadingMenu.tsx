@@ -8,6 +8,7 @@ import React, {
   useRef,
 } from 'react'
 import { useLatest, useUnmount } from 'ahooks'
+import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { AnchoredPopover, type AnchoredPopoverAnchorProps } from '@velaros/ui-foundation/overlays/AnchoredPopover'
 
@@ -114,17 +115,17 @@ export function CascadingMenu({
   submenuLayout = 'flyout',
   widthStrategy = 'content',
 }: CascadingMenuProps): ReactElement {
-  const closeTimerRef = useRef<number | null>(null)
+  const closeTimerRef = useRef<LooseOptional<TimerLease>>(null)
+  const timersRef = useRef<LooseOptional<TimerScope>>(null)
   const onActiveSubmenuChangeLatest = useLatest(onActiveSubmenuChange)
   const onCloseSubmenusLatest = useLatest(onCloseSubmenus)
   const onOpenChangeLatest = useLatest(onOpenChange)
+  if (!timersRef.current) {
+    timersRef.current = new TimerScope({ name: 'CascadingMenu' })
+  }
 
   const clearSubmenuCloseTimer = useCallback((): void => {
-    if (closeTimerRef.current === null) {
-      return
-    }
-
-    window.clearTimeout(closeTimerRef.current)
+    closeTimerRef.current?.cancel()
     closeTimerRef.current = null
   }, [])
 
@@ -136,11 +137,11 @@ export function CascadingMenu({
 
   const scheduleSubmenuClose = useCallback((): void => {
     clearSubmenuCloseTimer()
-    closeTimerRef.current = window.setTimeout(() => {
+    closeTimerRef.current = timersRef.current?.after(closeDelayMs, () => {
       onActiveSubmenuChangeLatest.current(null)
       onCloseSubmenusLatest.current?.()
       closeTimerRef.current = null
-    }, closeDelayMs)
+    }) ?? null
   }, [clearSubmenuCloseTimer, closeDelayMs])
 
   const openSubmenu = useCallback(
@@ -168,10 +169,10 @@ export function CascadingMenu({
 
   const scheduleMenuClose = useCallback((): void => {
     clearSubmenuCloseTimer()
-    closeTimerRef.current = window.setTimeout(() => {
+    closeTimerRef.current = timersRef.current?.after(closeDelayMs, () => {
       setMenuOpen(false)
       closeTimerRef.current = null
-    }, closeDelayMs)
+    }) ?? null
   }, [clearSubmenuCloseTimer, closeDelayMs, setMenuOpen])
 
   const handleContentPointerLeave = useCallback(
@@ -272,7 +273,9 @@ export function CascadingMenu({
     [scheduleSubmenuClose]
   )
 
-  useUnmount(clearSubmenuCloseTimer)
+  useUnmount(() => {
+    timersRef.current?.dispose()
+  })
 
   return (
     <AnchoredPopover

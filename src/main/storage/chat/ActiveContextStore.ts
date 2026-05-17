@@ -46,15 +46,16 @@ interface ActiveContextGovernanceDecisionRecord {
 }
 
 /**
- * Persists session-scoped active context that must survive history compaction.
+ * 活动上下文持久化存储。
  *
- * Chat history remains the visible transcript; this store is the durable runtime state for
- * active plans, decisions, and requirements that should be injected every turn until retired.
+ * 聊天记录仍然是可见对话源；这里负责保存需要跨上下文压缩保留的运行时状态，
+ * 包括仍需注入后续轮次的计划、决策和需求，直到它们被完成或归档。
  */
 class ActiveContextStore {
   private readonly log = Log.tag('ActiveContextStore')
 
-  async listActive(
+  /** 读取指定会话当前可用的活动上下文条目，并按查询条件过滤。 */
+  public async listActive(
     sessionId: string,
     options: ActiveContextListOptions = {}
   ): Promise<ActiveContextArtifact[]> {
@@ -62,7 +63,8 @@ class ActiveContextStore {
     return this.filterArtifacts(artifacts, options)
   }
 
-  async upsert(sessionId: string, input: ActiveContextUpsertInput): Promise<ActiveContextArtifact> {
+  /** 新增或覆盖会话活动上下文条目，保持同一职责条目的稳定标识。 */
+  public async upsert(sessionId: string, input: ActiveContextUpsertInput): Promise<ActiveContextArtifact> {
     const normalizedSessionId = sessionId.trim()
     const artifacts = await this.loadArtifacts(normalizedSessionId)
     const now = Date.now()
@@ -87,7 +89,7 @@ class ActiveContextStore {
       normalizedSessionId
     )
     if (!artifact) {
-      throw new AppError('VALIDATION', 'Invalid active context artifact')
+      throw new AppError('VALIDATION', '活动上下文条目无效')
     }
 
     if (existingIndex >= 0) {
@@ -100,7 +102,8 @@ class ActiveContextStore {
     return artifact
   }
 
-  async archive(
+  /** 按过滤条件批量归档活动上下文，并返回本次归档的条目。 */
+  public async archive(
     sessionId: string,
     filter: ActiveContextArchiveFilter
   ): Promise<ActiveContextArtifact[]> {
@@ -129,7 +132,8 @@ class ActiveContextStore {
     return archived
   }
 
-  async assessGovernance(
+  /** 评估活动上下文治理状态，生成清理、完成或复核建议。 */
+  public async assessGovernance(
     sessionId: string,
     options: ActiveContextGovernanceOptions = {}
   ): Promise<ActiveContextGovernanceReport> {
@@ -187,7 +191,8 @@ class ActiveContextStore {
     }
   }
 
-  async applyGovernanceDecision(
+  /** 应用治理建议的用户决策，并返回更新后的条目和治理报告。 */
+  public async applyGovernanceDecision(
     sessionId: string,
     input: ActiveContextApplyGovernanceDecisionInput,
     options: ActiveContextGovernanceOptions = {}
@@ -228,11 +233,13 @@ class ActiveContextStore {
     }
   }
 
-  async deleteSession(sessionId: string): Promise<void> {
+  /** 删除指定会话的活动上下文持久化文件。 */
+  public async deleteSession(sessionId: string): Promise<void> {
     await rm(this.getFilePath(sessionId), { force: true })
   }
 
-  deleteSessionSync(sessionId: string): void {
+  /** 同步删除指定会话的活动上下文持久化文件，供关闭流程使用。 */
+  public deleteSessionSync(sessionId: string): void {
     rmSync(this.getFilePath(sessionId), { force: true })
   }
 
@@ -258,7 +265,7 @@ class ActiveContextStore {
         .map((artifact) => this.normalizeArtifact(artifact, normalizedSessionId))
         .filter((artifact): artifact is ActiveContextArtifact => !!artifact)
     } catch (error) {
-      this.log.error('failed to load active context', { error, sessionId: normalizedSessionId })
+      this.log.error('读取活动上下文失败', { error, sessionId: normalizedSessionId })
       return []
     }
   }
@@ -284,7 +291,8 @@ class ActiveContextStore {
     } satisfies StoredActiveContextFile)
   }
 
-  saveArtifactsSync(sessionId: string, artifacts: ActiveContextArtifact[]): void {
+  /** 同步保存活动上下文条目，供 beforeunload 等同步通道落盘。 */
+  public saveArtifactsSync(sessionId: string, artifacts: ActiveContextArtifact[]): void {
     const filePath = this.getFilePath(sessionId)
     const normalizedArtifacts = artifacts
       .map((artifact) => this.normalizeArtifact(artifact, sessionId))
@@ -404,7 +412,7 @@ class ActiveContextStore {
           severity: 'low',
           score: 0.65,
           reason:
-            'Completed active context has aged past the archive grace period. Archive only after user/tool confirmation.',
+            '已完成的活动上下文超过归档宽限期；请在用户或工具确认后再归档。',
           metadata: {
             completedArchiveAfterMs,
           },
@@ -455,7 +463,7 @@ class ActiveContextStore {
           severity: 'medium',
           score: 0.78,
           reason:
-            'A newer active context artifact with the same kind, scope, workspace, and title exists. Review then archive the older duplicate.',
+            '存在类型、作用域、工作区和标题相同的更新条目；复核后归档较旧重复项。',
           metadata: {
             newerArtifactId: latest.artifact.id,
           },
@@ -493,7 +501,7 @@ class ActiveContextStore {
             severity: 'medium',
             score: 0.86,
             reason:
-              'Plan content appears complete. Mark completed only after confirming it still matches the user intent.',
+              '计划内容看起来已经完成；确认仍符合用户意图后再标记完成。',
           })
         )
         continue
@@ -513,7 +521,7 @@ class ActiveContextStore {
             severity: 'medium',
             score: 0.72,
             reason:
-              'Workspace-scoped active context belongs to a different active workspace. Review before injecting it into the current run.',
+              '工作区作用域的活动上下文属于另一个活动工作区；注入当前运行前需要复核。',
             metadata: {
               activeWorkspaceRoot: options.workspaceRoot,
             },
@@ -531,7 +539,7 @@ class ActiveContextStore {
             severity: 'medium',
             score: 0.68,
             reason:
-              'Active context count exceeds the configured budget. Older artifacts should be reviewed so active context does not become a new source of context pollution.',
+              '活动上下文数量超过配置预算；需要复核较旧条目，避免活动上下文本身变成新的污染源。',
             metadata: {
               maxActiveArtifacts: options.maxActiveArtifacts,
             },
@@ -549,7 +557,7 @@ class ActiveContextStore {
             severity: artifact.kind === 'requirement' ? 'low' : 'medium',
             score: artifact.kind === 'requirement' ? 0.48 : 0.62,
             reason:
-              'Active context has not been updated past the stale threshold. Review for user-intent drift before keeping it pinned.',
+              '活动上下文已超过过期阈值未更新；继续固定前需要复核用户意图是否漂移。',
             metadata: {
               staleAfterMs: options.staleAfterMs,
             },
@@ -730,18 +738,18 @@ class ActiveContextStore {
   ): string {
     if (!suggestions.length) {
       return activeCount
-        ? 'Active context is within the governance budget.'
-        : 'No active context artifacts.'
+        ? '活动上下文条目仍在治理预算内。'
+        : '没有活动上下文条目。'
     }
 
     const archiveCount = suggestions.filter((item) => item.action === 'suggest-archive').length
     const completeCount = suggestions.filter((item) => item.action === 'suggest-complete').length
     const reviewCount = suggestions.filter((item) => item.action === 'review').length
     return [
-      `${suggestions.length} governance suggestion(s).`,
-      archiveCount ? `${archiveCount} archive candidate(s).` : null,
-      completeCount ? `${completeCount} completion candidate(s).` : null,
-      reviewCount ? `${reviewCount} review candidate(s).` : null,
+      `${suggestions.length} 条治理建议。`,
+      archiveCount ? `${archiveCount} 个归档候选。` : null,
+      completeCount ? `${completeCount} 个完成候选。` : null,
+      reviewCount ? `${reviewCount} 个复核候选。` : null,
     ].filter((item): item is string => !!item).join(' ')
   }
 

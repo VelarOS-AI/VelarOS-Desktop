@@ -1,2 +1,2 @@
-// Desktop app compatibility entry. Canonical source: @velaros/core/error.
+// 桌面端兼容出口；规范定义来自 @velaros/core/error。
 export * from '@velaros/core/error'

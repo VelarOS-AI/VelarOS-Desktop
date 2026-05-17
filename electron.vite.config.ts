@@ -87,6 +87,18 @@ export default defineConfig(({ mode }) => {
       },
       resolve: {
         alias: [
+          {
+            find: /^@business$/,
+            replacement: resolve('src/renderer/src/components/business/index.ts'),
+          },
+          {
+            find: /^@business\/(.+)$/,
+            replacement: resolve('src/renderer/src/components/business/$1'),
+          },
+          {
+            find: /^@business-styles\/(.+)$/,
+            replacement: resolve('src/renderer/src/styles/components/business/$1'),
+          },
           { find: '@components', replacement: resolve('src/renderer/src/components') },
           { find: '@utils', replacement: resolve('src/renderer/src/utils') },
           { find: '@hooks', replacement: resolve('src/renderer/src/hooks') },

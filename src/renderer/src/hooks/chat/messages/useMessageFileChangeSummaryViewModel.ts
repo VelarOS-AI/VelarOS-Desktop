@@ -11,6 +11,8 @@ import {
   extractMessageFileChangeDescriptors,
 } from '@utils/chat/messageFileChangeSummary.utils'
 
+const log = Log.tag('message-file-change-summary')
+
 type MessageFileChangeSummaryModel = ReturnType<typeof buildMessageFileChangeSummaryModel>
 type MessageFileChangeSummaryEntry = MessageFileChangeSummaryModel['entries'][number] & {
   actionsDisabled: boolean
@@ -101,7 +103,12 @@ export function useMessageFileChangeSummaryViewModel({
             return Result.unwrap(
               await rendererIpc.getFileChangePreview(sessionId, descriptor.changeId)
             )
-          } catch {
+          } catch (error) {
+            log.debug('加载消息文件变更预览失败，跳过该预览', {
+              sessionId,
+              changeId: descriptor.changeId,
+              error: String(error),
+            })
             return null
           }
         })

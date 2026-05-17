@@ -215,19 +215,19 @@ class ContextPipelineFactory {
     DefaultProfileDefinitions.forEach((profile) => this.registerProfile(profile))
   }
 
-  registerStage(stage: ContextPipelineStageDefinition): void {
+  public registerStage(stage: ContextPipelineStageDefinition): void {
     this.stageRegistry.set(stage.id, stage)
   }
 
-  registerProfile(profile: ContextPipelineProfileDefinition): void {
+  public registerProfile(profile: ContextPipelineProfileDefinition): void {
     this.profileRegistry.set(profile.id, profile)
   }
 
-  listProfiles(): ContextPipelineProfileDefinition[] {
+  public listProfiles(): ContextPipelineProfileDefinition[] {
     return [...this.profileRegistry.values()]
   }
 
-  create(profile: ContextPipelineProfileId): ContextPipelineDefinition {
+  public create(profile: ContextPipelineProfileId): ContextPipelineDefinition {
     const definition = this.profileRegistry.get(profile)
     if (!definition) {
       throw new Error(`Unknown Context OS pipeline profile: ${profile}`)
@@ -243,7 +243,7 @@ class ContextPipelineFactory {
     }
   }
 
-  createRun(
+  public createRun(
     profile: ContextPipelineProfileId,
     input: {
       completedStages?: ContextPipelineStageId[]

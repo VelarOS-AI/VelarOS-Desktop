@@ -1,21 +1,24 @@
 import { useRef } from 'react'
 
-import { useLatest, useMemoizedFn, useUnmount } from '@hooks/generic'
+import type { TimerLease } from '@velaros/core/utils/TimerScope'
+
+import { useLatest, useMemoizedFn, useTimerScope, useUnmount } from '@hooks/generic'
 
 /**
  * Coalesce rapid invocations into one requestAnimationFrame callback; cancels pending work on unmount.
  */
 export function useRafSchedule(callback: () => void): () => void {
-  const frameRef = useRef(0)
+  const frameRef = useRef<LooseOptional<TimerLease>>(null)
+  const timers = useTimerScope('useRafSchedule')
   const cb = useLatest(callback)
 
   useUnmount(() => {
-    window.cancelAnimationFrame(frameRef.current)
+    frameRef.current?.cancel()
   })
 
   return useMemoizedFn((): void => {
-    window.cancelAnimationFrame(frameRef.current)
-    frameRef.current = window.requestAnimationFrame(() => {
+    frameRef.current?.cancel()
+    frameRef.current = timers.nextFrame(() => {
       cb.current()
     })
   })

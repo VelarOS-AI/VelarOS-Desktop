@@ -14,7 +14,7 @@ const MAX_VERIFICATION_ISSUES = 8
  */
 class CommandVerification {
   /** 汇总一次命令执行得到的验证信息。 */
-  summarize(
+  public summarize(
     command: string,
     stdout: string,
     stderr: string,

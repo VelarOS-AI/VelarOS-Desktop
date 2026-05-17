@@ -205,13 +205,13 @@ class WorkspaceDomainService {
   // ── Kernel access ──────────────────────────────────────────────────────
 
   /** Returns the workspace kernel for the current execution root, creating it lazily. */
-  async getKernel(): Promise<WorkspaceKernel> {
+  public async getKernel(): Promise<WorkspaceKernel> {
     return this.kernelRegistry.getOrCreate(this.getRootPath())
   }
 
   // ── Root ───────────────────────────────────────────────────────────────
 
-  getRootPath(): string {
+  public getRootPath(): string {
     // Reads the current execution root from AsyncLocalStorage context.
     // All external callers (IPC, browser, agent) must wrap calls inside
     // workspaceRootService.runWithSessionContext() to populate this context.
@@ -220,7 +220,7 @@ class WorkspaceDomainService {
 
   // ── File listing / searching — all via workspace kernel ─────────────────
 
-  async listFiles(options: WorkspaceListOptions = {}): Promise<WorkspaceFileEntry[]> {
+  public async listFiles(options: WorkspaceListOptions = {}): Promise<WorkspaceFileEntry[]> {
     const kernel = await this.getKernel()
     const limit = options.limit ?? DEFAULT_LIST_LIMIT
     const entries = await kernel.listFiles({
@@ -232,7 +232,7 @@ class WorkspaceDomainService {
     return entries.slice(0, limit).map(kernelEntryToFileEntry)
   }
 
-  async findFiles(options: WorkspaceFindFilesOptions): Promise<WorkspaceFileEntry[]> {
+  public async findFiles(options: WorkspaceFindFilesOptions): Promise<WorkspaceFileEntry[]> {
     const kernel = await this.getKernel()
     const limit = options.limit ?? DEFAULT_LIST_LIMIT
     const all = await kernel.listFiles({
@@ -264,7 +264,7 @@ class WorkspaceDomainService {
     return results
   }
 
-  async readFile(
+  public async readFile(
     filePath: string,
     startLine?: number,
     endLine?: number,
@@ -280,7 +280,7 @@ class WorkspaceDomainService {
     return kernelReadToFileResult(result, filePath)
   }
 
-  async readFiles(
+  public async readFiles(
     paths: string[],
     startLine?: number,
     endLine?: number,
@@ -290,7 +290,7 @@ class WorkspaceDomainService {
     return Promise.all(paths.map((p) => this.readFile(p, startLine, endLine, maxChars)))
   }
 
-  async searchInFiles(options: WorkspaceSearchOptions): Promise<WorkspaceSearchMatch[]> {
+  public async searchInFiles(options: WorkspaceSearchOptions): Promise<WorkspaceSearchMatch[]> {
     const kernel = await this.getKernel()
     const result = await kernel.search({
       query: options.query,
@@ -302,82 +302,96 @@ class WorkspaceDomainService {
     return result.hits.map((hit) => kernelHitToSearchMatch(hit, options.contextLines ?? 0))
   }
 
-  // ── Project info / verification ────────────────────────────────────────
+  // ── 项目信息与校验 ────────────────────────────────────────────────────
 
-  async getProjectInfo(): Promise<WorkspaceProjectInfo> {
+  /** 读取当前工作区的项目类型、包管理器和常用脚本信息。 */
+  public async getProjectInfo(): Promise<WorkspaceProjectInfo> {
     return detectProjectInfo(await this.getKernel(), this.getRootPath())
   }
 
-  async suggestVerification(
+  public async suggestVerification(
     options?: WorkspaceSuggestVerificationOptions
   ): Promise<WorkspaceVerificationPlan> {
     return this.workspaceVerificationService.suggestPlan(options)
   }
 
-  async runVerificationPlan(
+  public async runVerificationPlan(
     options?: WorkspaceRunVerificationOptions,
     abortSignal?: AbortSignal
   ): Promise<WorkspaceVerificationRunResult> {
     return this.workspaceVerificationService.runVerificationPlan(options, abortSignal)
   }
 
-  // ── Git ────────────────────────────────────────────────────────────────
+  // ── Git 状态与分支操作 ────────────────────────────────────────────────
 
-  async getGitStatus(): Promise<WorkspaceGitStatusResult> {
+  /** 读取当前工作区的 Git 状态摘要。 */
+  public async getGitStatus(): Promise<WorkspaceGitStatusResult> {
     return this.gitStore.getStatus()
   }
 
-  async listChangedFiles(): Promise<WorkspaceGitFileStatusEntry[]> {
+  /** 列出当前工作区中发生变更的 Git 文件。 */
+  public async listChangedFiles(): Promise<WorkspaceGitFileStatusEntry[]> {
     return this.gitStore.listChangedFiles()
   }
 
-  async listGitBranches(): Promise<WorkspaceGitBranch[]> {
+  /** 列出当前仓库的本地和远端分支。 */
+  public async listGitBranches(): Promise<WorkspaceGitBranch[]> {
     return this.gitStore.listBranches()
   }
 
-  async listGitCommits(options?: WorkspaceGitLogOptions): Promise<WorkspaceGitLogEntry[]> {
+  /** 按选项读取当前仓库的 Git 提交历史。 */
+  public async listGitCommits(options?: WorkspaceGitLogOptions): Promise<WorkspaceGitLogEntry[]> {
     return this.gitStore.listCommits(options)
   }
 
-  async getGitLineStats(): Promise<WorkspaceGitLineStats> {
+  /** 统计当前工作区 Git 变更的增删行数。 */
+  public async getGitLineStats(): Promise<WorkspaceGitLineStats> {
     return this.gitStore.getLineStats()
   }
 
-  async getGitDiff(options?: WorkspaceGitDiffOptions): Promise<WorkspaceGitDiffResult> {
+  /** 读取当前工作区指定范围的 Git diff。 */
+  public async getGitDiff(options?: WorkspaceGitDiffOptions): Promise<WorkspaceGitDiffResult> {
     return this.gitStore.getDiff(options)
   }
 
-  async performGitFileAction(
+  /** 对单个 Git 文件执行暂存、取消暂存或还原等操作。 */
+  public async performGitFileAction(
     path: string,
     action: WorkspaceGitFileAction
   ): Promise<WorkspaceGitFileActionResult> {
     return this.gitStore.performFileAction(path, action)
   }
 
-  async commitAllGitChanges(
+  /** 提交当前工作区的全部或指定路径变更。 */
+  public async commitAllGitChanges(
     message?: string,
     paths?: readonly string[]
   ): Promise<WorkspaceGitCommitResult> {
     return this.gitStore.commitAllChanges(message, paths)
   }
 
-  async switchGitBranch(branch: string, options?: { create?: boolean }): Promise<void> {
+  /** 切换到指定 Git 分支，必要时可创建分支。 */
+  public async switchGitBranch(branch: string, options?: { create?: boolean }): Promise<void> {
     return this.gitStore.switchBranch(branch, options)
   }
 
-  async createGitBranch(branch: string): Promise<void> {
+  /** 从当前提交创建新的 Git 分支。 */
+  public async createGitBranch(branch: string): Promise<void> {
     return this.gitStore.createBranch(branch)
   }
 
-  async updateCurrentGitBranch(): Promise<WorkspaceGitRemoteActionResult> {
+  /** 从远端更新当前 Git 分支。 */
+  public async updateCurrentGitBranch(): Promise<WorkspaceGitRemoteActionResult> {
     return this.gitStore.updateCurrentBranch()
   }
 
-  async uploadCurrentGitBranch(): Promise<WorkspaceGitRemoteActionResult> {
+  /** 将当前 Git 分支推送到远端。 */
+  public async uploadCurrentGitBranch(): Promise<WorkspaceGitRemoteActionResult> {
     return this.gitStore.uploadCurrentBranch()
   }
 
-  async restoreGitCommitToWorkingTree(
+  /** 把指定提交内容恢复到当前工作区。 */
+  public async restoreGitCommitToWorkingTree(
     commitSha: string
   ): Promise<WorkspaceGitRestoreResult | null> {
     return this.gitStore.restoreCommitToWorkingTree(commitSha)
@@ -385,7 +399,7 @@ class WorkspaceDomainService {
 
   // ── Commands ───────────────────────────────────────────────────────────
 
-  async runCommand(
+  public async runCommand(
     command: string,
     options?: WorkspaceRunCommandOptions,
     allowDangerous?: boolean
@@ -393,14 +407,14 @@ class WorkspaceDomainService {
     return this.commandRunner.runCommand(command, options, allowDangerous)
   }
 
-  // ── File write (for browser workspace and non-agent paths) ──────────────
+  // ── 文件写入（浏览器工作区和非智能体路径）───────────────────────────────
 
   /**
-   * Write a file via the workspace kernel.
-   * Used by browser workspace tools and other non-agent paths.
-   * Agent tools should use velaros_workspace_prepare_edit + apply_edit directly.
+   * 通过工作区内核写入文件。
+   * 供浏览器工作区工具和其他非智能体路径使用。
+   * 智能体工具应该直接使用工作区准备编辑和应用编辑工具。
    */
-  async writeFile(
+  public async writeFile(
     filePath: string,
     content: string,
     options?: WorkspaceWriteFileOptions,
@@ -435,19 +449,19 @@ class WorkspaceDomainService {
     }
   }
 
-  // ── File-change preview / rollback (IPC-facing) ────────────────────────
+  // ── 文件变更预览和回退（通信接口）──────────────────────────────────────
 
   /**
-   * Returns the before/after preview for a transaction.
-   * changeId == transactionId from the workspace kernel.
+   * 返回某次事务的前后变更预览。
+   * changeId 对应工作区内核返回的 transactionId。
    */
-  async getFileChangePreview(changeId: string): Promise<SystemFileChangePreviewResult> {
+  public async getFileChangePreview(changeId: string): Promise<SystemFileChangePreviewResult> {
     const entry = this.getOwnedPreviewEntry(changeId, '变更预览不存在或已失效。')
     return entry.preview
   }
 
-  /** Roll back an applied transaction. */
-  async rollbackFileChange(changeId: string): Promise<SystemRollbackFileChangeResult> {
+  /** 回退已经应用的文件变更事务。 */
+  public async rollbackFileChange(changeId: string): Promise<SystemRollbackFileChangeResult> {
     const entry = this.getOwnedPreviewEntry(changeId, '找不到回退快照。')
 
     const kernel = await this.kernelRegistry.getOrCreate(entry.rootPath)
@@ -462,7 +476,7 @@ class WorkspaceDomainService {
   }
 
   /** Re-apply a previously rolled-back transaction. */
-  async restoreFileChange(changeId: string): Promise<SystemRestoreFileChangeResult> {
+  public async restoreFileChange(changeId: string): Promise<SystemRestoreFileChangeResult> {
     const entry = this.getOwnedPreviewEntry(changeId, '找不到恢复快照。')
 
     const kernel = await this.kernelRegistry.getOrCreate(entry.rootPath)
@@ -477,13 +491,13 @@ class WorkspaceDomainService {
   }
 
   /**
-   * 拿到属于当前 session 的 transaction 预览条目；不属于则抛 NOT_FOUND。
+   * 拿到属于当前会话的事务预览条目；不属于则抛 NOT_FOUND。
    *
-   * 之前的实现碰到“entry 命中但 rootPath 与当前 sessionRoot 不同”时，会
-   * 直接用 entry.rootPath 重新初始化一个 kernel，等于让 A session 通过 B
-   * 拥有的 changeId 操作 B 的工作区。这里改成严格归属性校验：
-   *   - 如果 entry 上没记录 sessionId（旧路径写入），保持兼容；
-   *   - 如果记录了，必须等于当前调用上下文的 sessionId。
+   * 之前的实现碰到“条目命中但根目录与当前会话根不同”时，会
+   * 直接用条目根目录重新初始化内核，等于让一个会话通过另一个会话拥有的变更标识操作其工作区。
+   * 这里改成严格归属性校验：
+   *   - 如果条目上没记录会话标识（旧路径写入），保持兼容；
+   *   - 如果记录了，必须等于当前调用上下文的会话标识。
    */
   private getOwnedPreviewEntry(changeId: string, notFoundMessage: string) {
     const entry = this.txPreviewCache.get(changeId)

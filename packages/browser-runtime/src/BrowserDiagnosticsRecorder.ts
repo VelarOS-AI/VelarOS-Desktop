@@ -13,7 +13,7 @@ class BrowserDiagnosticsRecorder {
   }
 
   /** 追加诊断条目，并保持固定长度窗口。 */
-  record(session: BrowserSession, entry: BrowserPageDiagnosticEntry): void {
+  public record(session: BrowserSession, entry: BrowserPageDiagnosticEntry): void {
     session.diagnostics.push(entry)
     if (session.diagnostics.length > MAX_DIAGNOSTIC_ENTRIES) {
       session.diagnostics.splice(0, session.diagnostics.length - MAX_DIAGNOSTIC_ENTRIES)
@@ -21,7 +21,7 @@ class BrowserDiagnosticsRecorder {
   }
 
   /** 将 Electron console-message level 归一化为共享类型。 */
-  normalizeConsoleLevel(level: unknown): BrowserPageDiagnosticLevel {
+  public normalizeConsoleLevel(level: unknown): BrowserPageDiagnosticLevel {
     if (typeof level === 'string') {
       if (level === 'debug' || level === 'warning' || level === 'error') {
         return level

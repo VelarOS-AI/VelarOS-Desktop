@@ -101,7 +101,7 @@ class MemoryService {
    *
    * 会初始化 SQLite、打开向量库，并执行启动维护；维护失败只记录日志，不阻塞应用启动。
    */
-  async warmup(): Promise<void> {
+  public async warmup(): Promise<void> {
     databaseManager.getInstance()
     await this.memoryVectors.warmup()
 
@@ -118,13 +118,13 @@ class MemoryService {
   }
 
   /** 关闭向量库和 SQLite。 */
-  close(): void {
+  public close(): void {
     this.memoryVectors.close()
     databaseManager.close()
   }
 
   /** 新建或更新记忆。 */
-  async upsertMemory(input: MemoryUpsertInput): Promise<MemoryRecord> {
+  public async upsertMemory(input: MemoryUpsertInput): Promise<MemoryRecord> {
     const result = await this.memoryCurationService.upsertCuratedMemory(input, {
       curationSource: 'manual-or-ipc',
     })
@@ -132,7 +132,7 @@ class MemoryService {
   }
 
   /** 将自动编码沉淀候选确认成正式会话记忆。 */
-  async approveMemoryCandidate(id: string): Promise<MemoryRecord> {
+  public async approveMemoryCandidate(id: string): Promise<MemoryRecord> {
     const memory = await this.getMemory(id)
     if (!this.isCodingReviewCandidate(memory)) {
       throw new AppError('VALIDATION', '只能确认待审核的编码记忆候选。')
@@ -187,7 +187,7 @@ class MemoryService {
    *
    * 优先用模型提炼 JSON 草稿；生成失败时使用 fallback 摘要，保证用户操作仍能成功。
    */
-  async createMemoryFromChatQa(
+  public async createMemoryFromChatQa(
     input: MemoryCreateFromChatQaInput
   ): Promise<MemoryCreateFromChatQaResult> {
     const question = input.question.trim()
@@ -281,17 +281,17 @@ class MemoryService {
   }
 
   /** 读取记忆。 */
-  async getMemory(id: string): Promise<MemoryRecord> {
+  public async getMemory(id: string): Promise<MemoryRecord> {
     return this.memoryDomainService.getMemory(id)
   }
 
   /** 列出记忆。 */
-  async listMemories(options: MemoryListOptions = {}): Promise<MemoryRecord[]> {
+  public async listMemories(options: MemoryListOptions = {}): Promise<MemoryRecord[]> {
     return this.memoryDomainService.listMemories(options)
   }
 
   /** 搜索记忆。 */
-  async searchMemories(
+  public async searchMemories(
     query: string,
     options: MemorySearchOptions = {}
   ): Promise<MemorySearchResult[]> {
@@ -299,34 +299,34 @@ class MemoryService {
   }
 
   /** 设置归档状态。 */
-  async setMemoryArchived(id: string, archived: boolean): Promise<MemoryRecord> {
+  public async setMemoryArchived(id: string, archived: boolean): Promise<MemoryRecord> {
     return this.memoryDomainService.setMemoryArchived(id, archived)
   }
 
   /** 删除记忆。 */
-  async deleteMemory(id: string): Promise<void> {
+  public async deleteMemory(id: string): Promise<void> {
     return this.memoryDomainService.deleteMemory(id)
   }
 
   /** 删除某个 checkpoint 后产生的会话记忆。 */
-  async deleteMemoriesAfterCheckpoint(
+  public async deleteMemoriesAfterCheckpoint(
     input: MemoryDeleteAfterCheckpointInput
   ): Promise<MemoryDeleteAfterCheckpointResult> {
     return this.memoryDomainService.deleteMemoriesAfterCheckpoint(input)
   }
 
   /** 获取诊断信息。 */
-  async getDiagnostics(): Promise<MemoryDiagnostics> {
+  public async getDiagnostics(): Promise<MemoryDiagnostics> {
     return this.memoryDomainService.getDiagnostics()
   }
 
   /** 重建记忆索引。 */
-  async reindexMemories(options: MemoryReindexOptions = {}): Promise<MemoryReindexResult> {
+  public async reindexMemories(options: MemoryReindexOptions = {}): Promise<MemoryReindexResult> {
     return this.memoryDomainService.reindexMemories(options)
   }
 
   /** 优化向量库。 */
-  async optimizeVectorStore(): Promise<MemoryOptimizeResult> {
+  public async optimizeVectorStore(): Promise<MemoryOptimizeResult> {
     return this.memoryDomainService.optimizeVectorStore()
   }
 

@@ -25,7 +25,7 @@ class EmbeddingApi {
   constructor(private readonly requestFactory: EmbeddingRequestFactory) {}
 
   /** 根据 provider 配置和文本列表创建 embedding 请求。 */
-  buildEmbeddingRequest(
+  public buildEmbeddingRequest(
     config: {
       provider: ChatProviderId
       apiKey: string
@@ -49,7 +49,7 @@ class EmbeddingApi {
   }
 
   /** 解析并校验 provider embedding 响应。 */
-  parseEmbeddingResponse(payload: unknown): EmbeddingApiResponse {
+  public parseEmbeddingResponse(payload: unknown): EmbeddingApiResponse {
     if (typeof payload !== 'object' || payload === null) {
       throw new AppError('NETWORK', 'Embedding 响应格式不正确')
     }

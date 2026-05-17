@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 
 import { AppError } from '@shared/error'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { Singleton } from './Singleton'
 
@@ -27,7 +28,7 @@ class ShellEnvService extends Singleton {
   }
 
   /** 获取登录 shell 环境。 */
-  async getShellEnv(): Promise<NodeJS.ProcessEnv> {
+  public async getShellEnv(): Promise<NodeJS.ProcessEnv> {
     if (this.cachedEnv) {
       return { ...this.cachedEnv }
     }
@@ -48,12 +49,12 @@ class ShellEnvService extends Singleton {
   }
 
   /** 根据环境选择首选 POSIX shell。 */
-  getShellPath(env?: NodeJS.ProcessEnv): string {
+  public getShellPath(env?: NodeJS.ProcessEnv): string {
     return platformCompatibility.getPreferredPosixShellPath(env ?? process.env)
   }
 
   /** 清空缓存并重新加载 shell 环境。 */
-  async refreshShellEnv(): Promise<NodeJS.ProcessEnv> {
+  public async refreshShellEnv(): Promise<NodeJS.ProcessEnv> {
     this.cachedEnv = null
     this.inflight = null
     const env = await this.getShellEnv()
@@ -93,6 +94,7 @@ class ShellEnvService extends Singleton {
    * env -0 使用 NUL 分隔，可以安全处理值里包含换行的环境变量。
    */
   private captureShellEnv(shell: string): Promise<NodeJS.ProcessEnv> {
+    const timers = new TimerScope({ name: 'ShellEnv.captureShellEnv' })
     return new Promise<NodeJS.ProcessEnv>((resolve, reject) => {
       const child = spawn(shell, ['-lic', 'env -0'], {
         env: process.env,
@@ -108,22 +110,23 @@ class ShellEnvService extends Singleton {
        * （历史上见过 nvm/oh-my-zsh + 网络拉取 + i/o 阻塞导致几十秒不返回）。
        * 超时后 SIGKILL 子进程并以 SHELL_ENV_TIMEOUT 错误码 reject，便于上层 fallback 到 process.env。
        */
-      const timeoutId = setTimeout(() => {
+      const timeout = timers.after(SHELL_ENV_CAPTURE_TIMEOUT_MS, () => {
         if (settled) return
         settled = true
         try {
           child.kill('SIGKILL')
-        } catch {
+        } catch (error) {
+          log.debug('failed to kill shell env capture process after timeout', { error })
           // 子进程可能已退出；这里不需要再处理
         }
+        timers.dispose()
         reject(
           new AppError(
             'SHELL_ENV_TIMEOUT',
             `登录 shell 抓取环境变量超时（${shell}, ${SHELL_ENV_CAPTURE_TIMEOUT_MS}ms）`
           )
         )
-      }, SHELL_ENV_CAPTURE_TIMEOUT_MS)
-      timeoutId.unref?.()
+      }, { unref: true })
 
       child.stdout.on('data', (chunk: Buffer | string) => {
         stdoutChunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
@@ -136,14 +139,16 @@ class ShellEnvService extends Singleton {
       child.on('error', (error) => {
         if (settled) return
         settled = true
-        clearTimeout(timeoutId)
+        timeout.cancel()
+        timers.dispose()
         reject(error)
       })
 
       child.on('close', (code) => {
         if (settled) return
         settled = true
-        clearTimeout(timeoutId)
+        timeout.cancel()
+        timers.dispose()
         if (code && code !== 0) {
           reject(new AppError('PLATFORM', stderr.trim() || `shell exited with code ${code}`))
           return

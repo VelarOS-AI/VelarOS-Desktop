@@ -1,6 +1,7 @@
 export type WorkbenchProjectAiIndexDecision = 'skipped'
 
 const STORAGE_KEY = 'velaros.workbench.project-ai-index-decisions.v1'
+const log = typeof Log === 'undefined' ? null : Log.tag('workbench-project-ai-index-decision')
 
 function readDecisionMap(
   storage: Storage = window.localStorage
@@ -23,7 +24,10 @@ function readDecisionMap(
       }
     }
     return decisions
-  } catch {
+  } catch (error) {
+    log?.debug('读取项目 AI 索引决策失败，使用空决策表', {
+      error: String(error),
+    })
     return {}
   }
 }

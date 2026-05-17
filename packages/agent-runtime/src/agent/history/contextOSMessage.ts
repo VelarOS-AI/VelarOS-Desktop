@@ -1,32 +1,31 @@
 import type { ModelMessage } from 'ai'
 
 /**
- * 上下文系统压缩流水线产物的中文标记常量（marker）。
+ * 上下文系统压缩流水线产物的中文标记常量。
  *
- * 设计意图：把"判断一条 assistant 消息是不是压缩流水线合成的"这件事，从过去那种
- * 跨模块的"约定前缀字符串"语义改成单一定义源。任何模块（sections / 证据账本 /
- * 检索句柄）写出合成消息时都共用同一个前缀字面量，避免再出现"sections 用中文
- * 而账本里 includes 英文"那种静默不命中的 bug。
+ * 设计意图：把"判断一条助手消息是不是压缩流水线合成的"这件事，从过去那种
+ * 跨模块的"约定前缀字符串"语义改成单一定义源。任何模块（摘要分段、证据账本、
+ * 检索句柄）写出合成消息时都共用同一个前缀字面量，避免再出现不同模块字面量不一致
+ * 导致静默不命中的问题。
  *
  * 消费者：
- *  - `history/sections.ts` 写摘要前缀和拆 boilerplate 行；
- *  - `ContextEvidenceLedger.injectPinnedEvidenceMessage` 判断 history 头部是不是合成
+ *  - `history/sections.ts` 写摘要前缀和拆固定模板行；
+ *  - `ContextEvidenceLedger.injectPinnedEvidenceMessage` 判断历史头部是不是合成
  *    摘要，决定要不要合并新的置顶证据；
  *  - `ContextEvidenceLedger.buildPinnedEvidenceText` 用 `PinnedEvidenceMarker`/
  *    `PinnedEvidenceInstruction` 写置顶证据块的头部。
  *
- * 任何新的合成消息生产者都应该直接引用这里的 marker / instruction，不要再复制字面量；
- * 旧的"sections 用中文而账本里 includes 英文"那种静默不命中的 bug 就是双轨字面量
- * 造成的。
+ * 任何新的合成消息生产者都应该直接引用这里的标记和说明，不要再复制字面量；
+ * 旧的静默不命中问题就是双轨字面量造成的。
  */
 export const CompactionSummaryMarker = '[自动压缩的早期上下文]'
 export const PinnedEvidenceMarker = '[置顶执行证据]'
 export const DynamicHandlesMarker = '[动态检索句柄]'
 
 /**
- * 合成 assistant 消息允许出现的所有标记。当前只 ContextEvidenceLedger 在用第一个，
- * 后两个是给未来"组装三段合成消息"的入口预留——如果后续一直没有这个入口需求，
- * 可以连同对应的 marker 一起删掉。
+ * 合成助手消息允许出现的所有标记。当前只证据账本在用第一个，
+ * 后两个是给未来"组装三段合成消息"的入口预留；如果后续一直没有这个入口需求，
+ * 可以连同对应标记一起删掉。
  */
 export const ContextOSBlockMarkers: readonly string[] = [
   CompactionSummaryMarker,

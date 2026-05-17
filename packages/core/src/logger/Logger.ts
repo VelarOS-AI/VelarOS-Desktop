@@ -9,7 +9,7 @@ export class Logger implements ScopedLog {
     private readonly context: LogContext = {},
   ) {}
 
-  child(scope: string, context: LogContext = {}): Logger {
+  public child(scope: string, context: LogContext = {}): Logger {
     return new Logger(
       this.runtime,
       this.scope.trim() ? `${this.scope}:${scope}` : scope,
@@ -17,39 +17,39 @@ export class Logger implements ScopedLog {
     )
   }
 
-  withContext(context: LogContext): Logger {
+  public withContext(context: LogContext): Logger {
     return new Logger(this.runtime, this.scope, mergeContext(this.context, context))
   }
 
-  trace(message: string, ...args: unknown[]): void {
+  public trace(message: string, ...args: unknown[]): void {
     this.write('trace', message, args)
   }
 
-  debug(message: string, ...args: unknown[]): void {
+  public debug(message: string, ...args: unknown[]): void {
     this.write('debug', message, args)
   }
 
-  info(message: string, ...args: unknown[]): void {
+  public info(message: string, ...args: unknown[]): void {
     this.write('info', message, args)
   }
 
-  success(message: string, ...args: unknown[]): void {
+  public success(message: string, ...args: unknown[]): void {
     this.write('success', message, args)
   }
 
-  warn(message: string, ...args: unknown[]): void {
+  public warn(message: string, ...args: unknown[]): void {
     this.write('warn', message, args)
   }
 
-  error(message: string, ...args: unknown[]): void {
+  public error(message: string, ...args: unknown[]): void {
     this.write('error', message, args)
   }
 
-  fatal(message: string, ...args: unknown[]): void {
+  public fatal(message: string, ...args: unknown[]): void {
     this.write('fatal', message, args)
   }
 
-  caught(message: string, error: unknown, ...args: unknown[]): void {
+  public caught(message: string, error: unknown, ...args: unknown[]): void {
     this.runtime.writeMessage({
       level: 'error',
       scope: this.scope,
@@ -60,7 +60,7 @@ export class Logger implements ScopedLog {
     })
   }
 
-  event(name: string, payload: LogContext = {}): void {
+  public event(name: string, payload: LogContext = {}): void {
     this.runtime.writeEvent({
       scope: this.scope,
       name,
@@ -69,12 +69,12 @@ export class Logger implements ScopedLog {
     })
   }
 
-  check(condition: unknown, message: string, options: LogErrorOptions = {}): void {
+  public check(condition: unknown, message: string, options: LogErrorOptions = {}): void {
     if (condition) return
     throw this.runtime.createAssertionError(this.scope, message, mergeErrorOptions(this.context, options))
   }
 
-  ensure<T>(value: T, message: string, options: LogErrorOptions = {}): NonNullable<T> {
+  public ensure<T>(value: T, message: string, options: LogErrorOptions = {}): NonNullable<T> {
     if (value !== undefined && value !== null) {
       return value
     }
@@ -82,7 +82,7 @@ export class Logger implements ScopedLog {
     throw this.runtime.createAssertionError(this.scope, message, mergeErrorOptions(this.context, options))
   }
 
-  fail(message: string, options: LogErrorOptions = {}): never {
+  public fail(message: string, options: LogErrorOptions = {}): never {
     throw this.runtime.createFailureError(this.scope, message, mergeErrorOptions(this.context, options))
   }
 

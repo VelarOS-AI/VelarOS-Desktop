@@ -14,8 +14,8 @@ import type { ToolContext } from './Types'
 
 /** run record 中记录的 before/after snapshot artifact。 */
 interface BrowserRecipeRunSnapshotArtifacts {
-  before: BrowserWorkspaceArtifactRecord | null
-  after: BrowserWorkspaceArtifactRecord | null
+  before: LooseOptional<BrowserWorkspaceArtifactRecord>
+  after: LooseOptional<BrowserWorkspaceArtifactRecord>
 }
 
 /** 写入 runs/ 的 recipe 执行记录。 */
@@ -33,7 +33,7 @@ interface BrowserRecipeRunRecordArtifact {
   /** 执行结束时间。 */
   finishedAt: number
   /** 执行结束时的 browser context。 */
-  activeBrowserContext: BrowserSiteContext | null
+  activeBrowserContext: LooseOptional<BrowserSiteContext>
   /** 可执行步骤总数。 */
   executableStepCount: number
   /** 已执行步骤数。 */
@@ -55,10 +55,39 @@ interface BrowserRecipeRunRecordArtifact {
   /** before/after 快照 artifact。 */
   snapshotArtifacts: BrowserRecipeRunSnapshotArtifacts
   /** 快照未保存的原因。 */
-  snapshotSaveSkippedReason: string | null
+  snapshotSaveSkippedReason: LooseOptional<string>
   /** 每一步结果。 */
   stepResults: BrowserRecipeRunStepResult[]
 }
+
+type BrowserRecipeRunRecipeFields = Pick<
+  BrowserRecipeRunRecordArtifact,
+  'recipePath' | 'recipeUrl' | 'recipeTitle' | 'dryRun'
+>
+
+type BrowserRecipeRunWindowFields = Pick<
+  BrowserRecipeRunRecordArtifact,
+  'startedAt' | 'finishedAt' | 'activeBrowserContext'
+>
+
+type BrowserRecipeRunStepSummaryFields = Pick<
+  BrowserRecipeRunRecordArtifact,
+  | 'executableStepCount'
+  | 'executedStepCount'
+  | 'readyStepCount'
+  | 'missingInputCount'
+  | 'skippedStepCount'
+>
+
+type BrowserRecipeRunInputFields = Pick<
+  BrowserRecipeRunRecordArtifact,
+  'requiredInputNames' | 'optionalInputNames' | 'unusedInputNames' | 'missingInputs'
+>
+
+type BrowserRecipeRunArtifactFields = Pick<
+  BrowserRecipeRunRecordArtifact,
+  'snapshotArtifacts' | 'snapshotSaveSkippedReason' | 'stepResults'
+>
 
 /** 根据执行计划和步骤结果生成可持久化 run record。 */
 function buildBrowserRecipeRunRecord(input: {
@@ -67,20 +96,24 @@ function buildBrowserRecipeRunRecord(input: {
   dryRun: boolean
   startedAt: number
   finishedAt: number
-  activeBrowserContext: BrowserSiteContext | null
+  activeBrowserContext: LooseOptional<BrowserSiteContext>
   executionPlan: BrowserRecipeExecutionPlan
   stepResults: BrowserRecipeRunStepResult[]
   snapshotArtifacts: BrowserRecipeRunSnapshotArtifacts
-  snapshotSaveSkippedReason: string | null
+  snapshotSaveSkippedReason: LooseOptional<string>
 }): BrowserRecipeRunRecordArtifact {
-  return {
+  const recipeFields = {
     recipePath: input.recipePath,
     recipeUrl: input.recipe.url,
     recipeTitle: input.recipe.title,
     dryRun: input.dryRun,
+  } satisfies BrowserRecipeRunRecipeFields
+  const windowFields = {
     startedAt: input.startedAt,
     finishedAt: input.finishedAt,
     activeBrowserContext: input.activeBrowserContext,
+  } satisfies BrowserRecipeRunWindowFields
+  const stepSummaryFields = {
     executableStepCount: input.executionPlan.executableSteps.length,
     // 统计 executed/ready/skipped，供 UI 和模型快速判断执行质量。
     executedStepCount: input.stepResults.filter((step) => step.status === 'executed').length,
@@ -89,13 +122,25 @@ function buildBrowserRecipeRunRecord(input: {
     skippedStepCount: input.stepResults.filter(
       (step) => step.status !== 'executed' && step.status !== 'ready'
     ).length,
+  } satisfies BrowserRecipeRunStepSummaryFields
+  const inputFields = {
     requiredInputNames: input.executionPlan.inputNames.requiredInputNames,
     optionalInputNames: input.executionPlan.inputNames.optionalInputNames,
     unusedInputNames: input.executionPlan.unusedInputNames,
     missingInputs: input.executionPlan.missingInputs,
+  } satisfies BrowserRecipeRunInputFields
+  const artifactFields = {
     snapshotArtifacts: input.snapshotArtifacts,
     snapshotSaveSkippedReason: input.snapshotSaveSkippedReason,
     stepResults: input.stepResults,
+  } satisfies BrowserRecipeRunArtifactFields
+
+  return {
+    ...recipeFields,
+    ...windowFields,
+    ...stepSummaryFields,
+    ...inputFields,
+    ...artifactFields,
   }
 }
 
@@ -104,13 +149,13 @@ async function writeBrowserRecipeRunRecord(input: {
   ctx: ToolContext
   recipe: BrowserRecipeSkeleton
   runRecord: BrowserRecipeRunRecordArtifact
-  currentContext: BrowserSiteContext | null
+  currentContext: LooseOptional<BrowserSiteContext>
   dryRun: boolean
   saveRun?: boolean
   runName?: string
 }): Promise<{
-  runArtifact: BrowserWorkspaceArtifactRecord | null
-  runSaveSkippedReason: string | null
+  runArtifact: LooseOptional<BrowserWorkspaceArtifactRecord>
+  runSaveSkippedReason: LooseOptional<string>
 }> {
   // dryRun 只预检，不持久化运行记录。
   if (input.dryRun === true) {

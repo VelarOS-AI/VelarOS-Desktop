@@ -1,9 +1,12 @@
 import type { Event as ElectronEvent, WebContents } from 'electron'
 
 import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
+import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 /** Electron 导航被取消时的错误码。 */
 const BrowserNavigationAbortErrorCode = -3
+const log = logRuntime.tag('BrowserPageWaiter')
 
 /**
  * 浏览器页面等待器。
@@ -13,14 +16,15 @@ const BrowserNavigationAbortErrorCode = -3
  */
 class BrowserPageWaiter {
   /** 加载指定 URL，直到 did-finish-load 或可接受的 abort/stop。 */
-  loadUrl(webContents: WebContents, url: string, abortSignal?: AbortSignal): Promise<void> {
+  public loadUrl(webContents: WebContents, url: string, abortSignal?: AbortSignal): Promise<void> {
     return new Promise((resolveLoad, rejectLoad) => {
       if (!this.isLiveWebContents(webContents)) {
         rejectLoad(this.createWindowClosedError())
         return
       }
 
-      let timeout: ReturnType<typeof setTimeout> | null = null
+      const timers = new TimerScope({ name: 'BrowserPageWaiter.loadUrl' })
+      let timeout: TimerLease | null = null
       let settled = false
       let cleanedUp = false
       let sawNavigationAbort = false
@@ -36,6 +40,7 @@ class BrowserPageWaiter {
         this.safeWebContentsOff(webContents, 'did-stop-loading', handleStopLoading)
         this.safeWebContentsOff(webContents, 'destroyed', handleClosed)
         abortSignal?.removeEventListener('abort', handleAbort)
+        timers.dispose()
       }
 
       const resolveOnce = (): void => {
@@ -101,10 +106,10 @@ class BrowserPageWaiter {
       const handleClosed = (): void => {
         rejectOnce(this.createWindowClosedError())
       }
-      timeout = setTimeout(() => {
+      timeout = timers.after(30_000, () => {
         this.stopLoading(webContents)
         rejectOnce(new AppError('TIMEOUT', `浏览器页面加载超时：${url}`))
-      }, 30_000)
+      })
 
       try {
         webContents.once('did-finish-load', handleFinish)
@@ -127,14 +132,15 @@ class BrowserPageWaiter {
   }
 
   /** 点击/填充等动作后等待页面可能发生的导航或短暂稳定窗口。 */
-  waitForTargetActionToSettle(webContents: WebContents, abortSignal?: AbortSignal): Promise<void> {
+  public waitForTargetActionToSettle(webContents: WebContents, abortSignal?: AbortSignal): Promise<void> {
     return new Promise((resolveWait, rejectWait) => {
       if (!this.isLiveWebContents(webContents)) {
         rejectWait(this.createWindowClosedError())
         return
       }
 
-      let timeout: ReturnType<typeof setTimeout> | null = null
+      const timers = new TimerScope({ name: 'BrowserPageWaiter.targetActionSettle' })
+      let timeout: TimerLease | null = null
       let settled = false
       let cleanedUp = false
       const cleanup = (): void => {
@@ -149,6 +155,7 @@ class BrowserPageWaiter {
         this.safeWebContentsOff(webContents, 'did-navigate-in-page', handleInPageNavigate)
         this.safeWebContentsOff(webContents, 'destroyed', handleClosed)
         abortSignal?.removeEventListener('abort', handleAbort)
+        timers.dispose()
       }
 
       const settle = (): void => {
@@ -216,7 +223,7 @@ class BrowserPageWaiter {
         rejectOnce(this.createWindowClosedError())
       }
       // 不是每个点击都会导航；短暂等待后默认认为动作已完成。
-      timeout = setTimeout(settle, 1_200)
+      timeout = timers.after(1_200, settle)
 
       try {
         webContents.once('did-finish-load', handleFinish)
@@ -231,15 +238,16 @@ class BrowserPageWaiter {
   }
 
   /** 等待普通导航稳定。 */
-  waitForNavigationToSettle(webContents: WebContents, abortSignal?: AbortSignal): Promise<void> {
+  public waitForNavigationToSettle(webContents: WebContents, abortSignal?: AbortSignal): Promise<void> {
     return new Promise((resolveWait, rejectWait) => {
       if (!this.isLiveWebContents(webContents)) {
         rejectWait(this.createWindowClosedError())
         return
       }
 
-      let timeout: ReturnType<typeof setTimeout> | null = null
-      let idleTimeout: ReturnType<typeof setTimeout> | null = null
+      const timers = new TimerScope({ name: 'BrowserPageWaiter.navigationSettle' })
+      let timeout: TimerLease | null = null
+      let idleTimeout: TimerLease | null = null
       let settled = false
       let cleanedUp = false
       const cleanup = (): void => {
@@ -256,6 +264,7 @@ class BrowserPageWaiter {
         this.safeWebContentsOff(webContents, 'did-stop-loading', handleStopLoading)
         this.safeWebContentsOff(webContents, 'destroyed', handleClosed)
         abortSignal?.removeEventListener('abort', handleAbort)
+        timers.dispose()
       }
 
       const settle = (): void => {
@@ -322,8 +331,8 @@ class BrowserPageWaiter {
       const handleClosed = (): void => {
         rejectOnce(this.createWindowClosedError())
       }
-      timeout = setTimeout(settle, 30_000)
-      idleTimeout = setTimeout(() => {
+      timeout = timers.after(30_000, settle)
+      idleTimeout = timers.after(500, () => {
         if (!this.isLiveWebContents(webContents)) {
           rejectOnce(this.createWindowClosedError())
           return
@@ -333,7 +342,7 @@ class BrowserPageWaiter {
           // 如果绑定事件前页面已经完成加载，用 idle 检查兜底。
           settle()
         }
-      }, 500)
+      })
 
       try {
         webContents.once('did-finish-load', handleFinish)
@@ -349,17 +358,16 @@ class BrowserPageWaiter {
   }
 
   /** 清理定时器。 */
-  private clearTimer(timer: ReturnType<typeof setTimeout> | null): void {
-    if (timer) {
-      clearTimeout(timer)
-    }
+  private clearTimer(timer: TimerLease | null): void {
+    timer?.cancel()
   }
 
   /** 判断 WebContents 是否仍可访问。 */
   private isLiveWebContents(webContents: WebContents): boolean {
     try {
       return !webContents.isDestroyed()
-    } catch {
+    } catch (error) {
+      log.debug('failed to inspect WebContents liveness', { error })
       return false
     }
   }
@@ -376,7 +384,11 @@ class BrowserPageWaiter {
       }
 
       webContents.off(eventName as never, listener)
-    } catch {
+    } catch (error) {
+      log.debug('failed to remove WebContents listener during cleanup', {
+        eventName,
+        error,
+      })
       // The native WebContents may already be gone; cleanup must remain best-effort.
     }
   }
@@ -387,7 +399,8 @@ class BrowserPageWaiter {
       if (this.isLiveWebContents(webContents)) {
         webContents.stop()
       }
-    } catch {
+    } catch (error) {
+      log.debug('failed to stop WebContents loading during cleanup', { error })
       // Ignore native teardown races.
     }
   }
@@ -413,7 +426,7 @@ class BrowserPageWaiter {
   /** E1: network idle 等待 — SPA 渲染完成后再操作，避免报到旧 DOM
    * 在 idleMs 内没有新的网络请求，则认为 idle
    */
-  waitForNetworkIdle(webContents: WebContents, idleMs = 500): Promise<void> {
+  public waitForNetworkIdle(webContents: WebContents, idleMs = 500): Promise<void> {
     return new Promise<void>((resolve) => {
       if (!this.isLiveWebContents(webContents)) {
         resolve()
@@ -421,21 +434,20 @@ class BrowserPageWaiter {
       }
 
       let pendingRequests = 0
-      let idleTimer: ReturnType<typeof setTimeout> | null = null
+      const timers = new TimerScope({ name: 'BrowserPageWaiter.networkIdle' })
+      let idleTimer: TimerLease | null = null
 
       const scheduleIdle = (): void => {
         if (pendingRequests > 0) return
         // 没有请求持续 idleMs 后认为网络空闲。
-        idleTimer = setTimeout(() => {
+        idleTimer = timers.after(idleMs, () => {
           cleanup()
           resolve()
-        }, idleMs)
+        })
       }
       const cancelIdle = (): void => {
-        if (idleTimer) {
-          clearTimeout(idleTimer)
-          idleTimer = null
-        }
+        idleTimer?.cancel()
+        idleTimer = null
       }
       const onStart = (): void => {
         pendingRequests++
@@ -447,19 +459,23 @@ class BrowserPageWaiter {
       }
       function cleanup(): void {
         cancelIdle()
+        timers.dispose()
         try {
           webContents?.session?.webRequest?.onBeforeRequest(null as unknown as () => void)
-        } catch {
+        } catch (error) {
+          log.debug('failed to clear network-idle onBeforeRequest hook', { error })
           /* ignore */
         }
         try {
           webContents?.session?.webRequest?.onCompleted(null as unknown as () => void)
-        } catch {
+        } catch (error) {
+          log.debug('failed to clear network-idle onCompleted hook', { error })
           /* ignore */
         }
         try {
           webContents?.session?.webRequest?.onErrorOccurred(null as unknown as () => void)
-        } catch {
+        } catch (error) {
+          log.debug('failed to clear network-idle onErrorOccurred hook', { error })
           /* ignore */
         }
       }
@@ -468,7 +484,8 @@ class BrowserPageWaiter {
         webContents.session.webRequest.onBeforeRequest(() => onStart())
         webContents.session.webRequest.onCompleted(() => onEnd())
         webContents.session.webRequest.onErrorOccurred(() => onEnd())
-      } catch {
+      } catch (error) {
+        log.debug('failed to install network-idle webRequest hooks', { error })
         resolve()
         return
       }

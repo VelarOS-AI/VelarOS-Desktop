@@ -44,7 +44,7 @@ class DevEnvPrompt {
     CachedDevEnvironmentPromptState
   >()
 
-  async getDevEnvironmentContext(
+  public async getDevEnvironmentContext(
     toolContext: DevEnvironmentPromptToolContext,
     roleResolution: DevEnvironmentPromptRoleResolution,
     activeWorkspaceRoot: string | null
@@ -54,7 +54,7 @@ class DevEnvPrompt {
     ).devEnvironmentContext
   }
 
-  async getDevEnvironmentPromptState(
+  public async getDevEnvironmentPromptState(
     toolContext: DevEnvironmentPromptToolContext,
     roleResolution: DevEnvironmentPromptRoleResolution,
     activeWorkspaceRoot: string | null
@@ -108,7 +108,7 @@ class DevEnvPrompt {
     }
   }
 
-  async getSystemToolPromptHints(
+  public async getSystemToolPromptHints(
     toolContext: DevEnvironmentPromptToolContext
   ): Promise<SystemToolPromptHint[]> {
     try {

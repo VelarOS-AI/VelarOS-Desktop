@@ -51,21 +51,21 @@ import type {
 import { CodingSessionTracker } from './CodingSessionTracker'
 
 /**
- * AgentRunner — main 进程侧的 agent 宿主装配入口。
+ * 主进程侧的智能体宿主装配入口。
  *
- * 把 @velaros/agent-runtime 的 QueryLoop / SoloStreamLoop、ToolRegistry 与 Desktop 域服务
- * 组装成 Execution / IPC 可调用的门面；轮次推进、工具编排与历史写回由 agent-runtime 实现。
+ * 把运行时循环、工具注册表与桌面域服务组装成执行层和通信层可调用的门面；
+ * 轮次推进、工具编排与历史写回由智能体运行时实现。
  *
  * 概念调用链：
- *   ChatService / Execution — IPC、执行记录与生命周期
+ *   聊天服务与执行服务：通信、执行记录与生命周期
  *       ↓
- *   AgentRunner — 持有依赖并转发到 runtime loop
+ *   智能体宿主：持有依赖并转发到运行时循环
  *       ↓
- *   @velaros/agent-runtime — QueryLoop / SoloStreamLoop 等
+ *   智能体运行时：负责模型轮次和流式执行
  */
 class AgentRunner {
   /**
-   * 跨 turn 的会话级工具类别授权注册表。
+   * 跨模型轮次的会话级工具类别授权注册表。
    * key: sessionId，value: 用户已批准的工具类别集合。
    * 每次 streamSoloMode 开始时注入到 CodingSessionTracker，结束后保存最新状态。
    * AgentRunner 实例与 ChatService 同生命周期，重启应用后自动清除（不持久化）。
@@ -132,7 +132,7 @@ class AgentRunner {
 
   // ─── 主 Agent：stream 模式 ──────────────────────────────────────────────────
   /** 兼容旧入口；当前主 Agent stream 直接等价于 solo worker stream。 */
-  async stream(
+  public async stream(
     messages: ModelMessage[],
     config: AgentConfig,
     events: ExecutionEventBus
@@ -141,7 +141,7 @@ class AgentRunner {
   }
 
   /** 创建 solo worker 的执行参数快照，然后进入真正的 solo loop。 */
-  async streamSoloWorker(
+  public async streamSoloWorker(
     messages: ModelMessage[],
     config: AgentConfig,
     events: ExecutionEventBus
@@ -312,7 +312,7 @@ class AgentRunner {
    *
    * 父 Agent 的 abortSignal 透传，父被取消子自动取消。
    */
-  async query(task: string, parentCtx: ToolContext, opts: SubAgentOptions = {}): Promise<string> {
+  public async query(task: string, parentCtx: ToolContext, opts: SubAgentOptions = {}): Promise<string> {
     const systemConfig = this.configService.systemConfig
     if (systemConfig.agentExperienceMode !== 'team') {
       throw new AppError('VALIDATION', 'Solo 模式不支持子代理委派。')

@@ -103,7 +103,7 @@ interface KnowledgeIndexedFileInspection {
 class KnowledgeWorkspace {
 
   /** 扫描普通文档文件。 */
-  async listDocumentFiles(workspaceRoot: string): Promise<KnowledgeWorkspaceFileEntry[]> {
+  public async listDocumentFiles(workspaceRoot: string): Promise<KnowledgeWorkspaceFileEntry[]> {
     const resolvedRoot = resolve(workspaceRoot)
     const files: KnowledgeWorkspaceFileEntry[] = []
 
@@ -112,7 +112,7 @@ class KnowledgeWorkspace {
   }
 
   /** 读取普通文档并转换成知识写入结构。 */
-  async prepareDocument(
+  public async prepareDocument(
     file: KnowledgeWorkspaceFileEntry
   ): Promise<KnowledgeWorkspacePreparedDocument | null> {
     const contentBuffer = await readFile(file.absolutePath).catch(() => null)
@@ -142,7 +142,7 @@ class KnowledgeWorkspace {
   }
 
   /** 根据路径/符号提示选择代码候选并读取成知识文档。 */
-  async listCodeCandidates(input: CodeCandidateInput): Promise<KnowledgeWorkspaceCodeCandidate[]> {
+  public async listCodeCandidates(input: CodeCandidateInput): Promise<KnowledgeWorkspaceCodeCandidate[]> {
     const workspaceRoot = resolve(input.workspaceRoot)
     // 用户传入的路径提示统一转成工作区内 portable 相对路径。
     const pathHints = input.pathHints
@@ -182,7 +182,7 @@ class KnowledgeWorkspace {
   }
 
   /** 检查数据库里记录的文件是否仍存在且可索引。 */
-  async inspectIndexedFile(
+  public async inspectIndexedFile(
     workspaceRoot: string,
     relativePath: string,
     sourceKind: KnowledgeSourceKind

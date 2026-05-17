@@ -17,7 +17,7 @@ import type { ExecutionEventBus } from '../../execution/Events'
 class ModelRuntime extends AgentModelRuntime {
   private readonly runtimeEvents = new AgentRuntimeEvents()
 
-  handleStreamError(
+  public handleStreamError(
     error: unknown,
     turn: number,
     abortSignal: AbortSignal,
@@ -27,15 +27,15 @@ class ModelRuntime extends AgentModelRuntime {
     this.runtimeEvents.handleStreamError(error, turn, abortSignal, events, log)
   }
 
-  emitMaxStepsReached(steps: number, events: ExecutionEventBus, log: ScopedLog): void {
+  public emitMaxStepsReached(steps: number, events: ExecutionEventBus, log: ScopedLog): void {
     this.runtimeEvents.emitMaxStepsReached(steps, events, log)
   }
 
-  emitDone(events: ExecutionEventBus): void {
+  public emitDone(events: ExecutionEventBus): void {
     this.runtimeEvents.emitDone(events)
   }
 
-  emitContextCompaction(
+  public emitContextCompaction(
     input: {
       turn: number
       estimatedTokensBefore: number
@@ -51,7 +51,7 @@ class ModelRuntime extends AgentModelRuntime {
     this.runtimeEvents.emitContextCompaction(input, events)
   }
 
-  emitAbort(events: ExecutionEventBus, message = '运行被终止'): void {
+  public emitAbort(events: ExecutionEventBus, message = '运行被终止'): void {
     this.runtimeEvents.emitAbort(events, message)
   }
 }

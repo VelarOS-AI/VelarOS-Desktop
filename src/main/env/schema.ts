@@ -3,10 +3,10 @@
  *
  * 设计要点：
  *  - 启动期 `validateMainProcessEnv()` 用 envalid 校验类型 / 选项；缺失或非法值立即抛错，便于尽早发现配置问题。
- *  - 运行时通过 `env` getter 按需重新读取 `process.env.X`，**不快照**：保留测试通过 `process.env.X = ...` 改写后再触发逻辑的能力。
- *  - 这里只关心 **业务自定义 / 项目专属** env；OS 级（PATH / SHELL / TERM / USER / LOGNAME 等）继续在消费侧直接读 `process.env`，避免与系统语义混淆。
+ *  - 运行时通过 `env` 访问器按需重新读取环境变量，**不快照**：保留测试改写环境变量后再触发逻辑的能力。
+ *  - 这里只关心业务自定义或项目专属环境变量；系统级环境变量继续在消费侧直接读，避免与系统语义混淆。
  *
- * 新增 env 时请在 envalid schema 与 `env` 访问器中各加一处，保持单一真源。
+ * 新增环境变量时请在 envalid schema 与 `env` 访问器中各加一处，保持单一真源。
  */
 
 import { bool, cleanEnv, str } from 'envalid'
@@ -15,7 +15,7 @@ const NodeEnvChoices = ['development', 'production', 'test'] as const
 type NodeEnvValue = (typeof NodeEnvChoices)[number]
 
 /**
- * 启动期校验主进程 env 配置。
+ * 启动期校验主进程环境变量配置。
  *
  * 必须在 `dotenv/config` 之后、任何业务模块初始化之前调用。
  */

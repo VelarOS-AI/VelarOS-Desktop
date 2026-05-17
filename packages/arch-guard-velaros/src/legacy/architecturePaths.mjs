@@ -19,6 +19,7 @@ const ELECTRON_VITE_CONFIG_FILE = resolve(ROOT_DIR, 'electron.vite.config.ts')
 const MAIN_IPC_DIR = resolve(SRC_DIR, 'main/ipc')
 const MAIN_IPC_BASE_FILE = resolve(MAIN_IPC_DIR, 'Base.ts')
 const MAIN_IPC_REGISTRAR_FILE = resolve(MAIN_IPC_DIR, 'Registrar.ts')
+const MAIN_TYPED_IPC_FILE = resolve(MAIN_IPC_DIR, 'TypedIpc.ts')
 const MAIN_SOURCE_DIR = resolve(SRC_DIR, 'main')
 const MAIN_SERVICES_DIR = resolve(SRC_DIR, 'main/services')
 const MAIN_PROCESS_BOOTSTRAP_FILE = resolve(SRC_DIR, 'main/bootstrap/Bootstrap.ts')
@@ -216,6 +217,7 @@ export {
   MAIN_PROCESS_BOOTSTRAP_FILE,
   MAIN_SERVICES_DIR,
   MAIN_SOURCE_DIR,
+  MAIN_TYPED_IPC_FILE,
   MARKDOWN_EXTENSIONS,
   MODEL_ADAPTER_REGISTRY_FILE,
   PACKAGE_JSON_PATH,

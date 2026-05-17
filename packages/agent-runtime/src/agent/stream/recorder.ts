@@ -9,7 +9,7 @@ import type {
 const MaxRawDiagnosticSamples = 8
 
 class StreamDiagnosticRecorder {
-  createStreamDiagnostics(): StreamDiagnostics {
+  public createStreamDiagnostics(): StreamDiagnostics {
     return {
       totalChunks: 0,
       partTypes: {},
@@ -30,7 +30,7 @@ class StreamDiagnosticRecorder {
     }
   }
 
-  recordStreamPartDiagnostics(diagnostics: StreamDiagnostics, part: TextStreamPart<ToolSet>): void {
+  public recordStreamPartDiagnostics(diagnostics: StreamDiagnostics, part: TextStreamPart<ToolSet>): void {
     diagnostics.totalChunks += 1
     diagnostics.partTypes[part.type] = (diagnostics.partTypes[part.type] ?? 0) + 1
 
@@ -59,7 +59,7 @@ class StreamDiagnosticRecorder {
     }
   }
 
-  buildNonDisplayableResponseMessage(
+  public buildNonDisplayableResponseMessage(
     diagnostics: StreamDiagnostics,
     locale: 'zh-CN' | 'en-US' = 'zh-CN'
   ): string {
@@ -76,7 +76,7 @@ class StreamDiagnosticRecorder {
     return `模型返回了空响应。${zhRetryHint}`
   }
 
-  summarizeStreamDiagnostics(diagnostics: StreamDiagnostics): StreamDiagnosticsSummary {
+  public summarizeStreamDiagnostics(diagnostics: StreamDiagnostics): StreamDiagnosticsSummary {
     const rawSamples = diagnostics.rawSamples.map((sample) => ({
       ...sample,
       keys: sample.keys.slice(0, 12),

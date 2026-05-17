@@ -1,6 +1,7 @@
 import type { IpcMainInvokeEvent } from 'electron'
 
 import { IpcChannel } from '@velaros/ipc'
+
 import type {
   WorkbenchCreateEntryRequest,
   WorkbenchDeleteEntryRequest,
@@ -45,6 +46,7 @@ import type {
 } from '@shared/types'
 
 import { IpcEndpoint } from '../ipc/Base'
+import { typedIpc } from '../ipc/TypedIpc'
 
 import type { WorkbenchService } from './workbench/Service'
 
@@ -202,7 +204,7 @@ class WorkbenchIpc extends IpcEndpoint {
         this.workbenchService.runCommand(request, (outputEvent: WorkbenchRunCommandOutputEvent) => {
           if (!event.sender.isDestroyed()) {
             // 命令 stdout/stderr 分片通过单独事件推给发起方窗口。
-            event.sender.send(IpcChannel.Workbench_RunCommandOutput, outputEvent)
+            typedIpc.renderer.send(event.sender, IpcChannel.Workbench_RunCommandOutput, outputEvent)
           }
         })
     )
@@ -219,7 +221,7 @@ class WorkbenchIpc extends IpcEndpoint {
           (outputEvent: WorkbenchTerminalOutputEvent) => {
             if (!event.sender.isDestroyed()) {
               // 终端输出是持续流，必须检查 sender 是否已销毁。
-              event.sender.send(IpcChannel.Workbench_TerminalOutput, outputEvent)
+              typedIpc.renderer.send(event.sender, IpcChannel.Workbench_TerminalOutput, outputEvent)
             }
           }
         )

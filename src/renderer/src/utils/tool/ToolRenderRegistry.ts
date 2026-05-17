@@ -42,13 +42,13 @@ class ToolRenderRegistryClass {
   private fallback: ToolRenderComponent | null = null
 
   /** 注册工具对应的渲染组件 */
-  register(toolName: string, component: ToolRenderComponent): this {
+  public register(toolName: string, component: ToolRenderComponent): this {
     this.registry.set(toolName, component)
     return this
   }
 
   /** 注册一组工具渲染声明，供自动发现的 registration modules 使用。 */
-  registerRegistration(registration: ToolRenderRegistration): this {
+  public registerRegistration(registration: ToolRenderRegistration): this {
     registration.toolNames.forEach((toolName) => {
       this.register(toolName, registration.component)
     })
@@ -56,13 +56,13 @@ class ToolRenderRegistryClass {
   }
 
   /** 注册未匹配时的默认组件（由 ToolCallBlock 调用） */
-  setFallback(component: ToolRenderComponent): this {
+  public setFallback(component: ToolRenderComponent): this {
     this.fallback = component
     return this
   }
 
   /** 获取工具对应的渲染组件，未注册时返回 fallback */
-  get(toolName: string): ToolRenderComponent | null {
+  public get(toolName: string): ToolRenderComponent | null {
     return this.registry.get(toolName) ?? this.fallback
   }
 }

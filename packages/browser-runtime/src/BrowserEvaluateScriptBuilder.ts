@@ -3,7 +3,7 @@ import type { BrowserEvaluateScriptOptions } from './types'
 /** 构造页面内自定义脚本执行器。 */
 class BrowserEvaluateScriptBuilder {
   /** 构建 evaluate 脚本，并把返回值序列化成安全 JSON。 */
-  buildEvaluateScript(options: BrowserEvaluateScriptOptions): string {
+  public buildEvaluateScript(options: BrowserEvaluateScriptOptions): string {
     const payload = JSON.stringify({
       script: options.script,
       mode: options.mode ?? 'expression',

@@ -1,6 +1,6 @@
 import React, { forwardRef, memo } from 'react'
 import { Slot } from '@radix-ui/react-slot'
-import { cva,type VariantProps } from 'class-variance-authority'
+import { cva, type VariantProps } from 'class-variance-authority'
 
 import { cn } from '../lib/cn'
 const buttonVariants = cva('velar-button', {
@@ -33,14 +33,14 @@ const buttonVariants = cva('velar-button', {
 })
 
 export interface ButtonProps
-  extends React.ComponentProps<'button'>,
-    VariantProps<typeof buttonVariants> {
+  extends React.ComponentProps<'button'>, VariantProps<typeof buttonVariants> {
+  active?: boolean
   asChild?: boolean
 }
 
 export const Button = memo(
   forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-    { className, variant, size, asChild = false, type, ...props },
+    { active = false, className, variant, size, asChild = false, type, ...props },
     ref
   ): React.ReactElement {
     const Comp = asChild ? Slot : 'button'
@@ -50,13 +50,10 @@ export const Button = memo(
         data-slot="button"
         data-variant={variant}
         data-size={size}
+        data-active={active ? 'true' : undefined}
         className={cn(buttonVariants({ variant, size }), className)}
         // Default type avoids implicit submit inside <form>; pass type="submit" when needed.
-        {...(asChild
-          ? type === undefined
-            ? {}
-            : { type }
-          : { type: type ?? 'button' })}
+        {...(asChild ? (type === undefined ? {} : { type }) : { type: type ?? 'button' })}
         {...props}
       />
     )

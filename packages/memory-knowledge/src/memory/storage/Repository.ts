@@ -46,7 +46,7 @@ class MemoryRepo {
    *
    * 同一事务内同步更新 memories 表和 FTS 表，保证文本搜索不会读到旧内容。
    */
-  upsertMemory(record: MemoryRecord): void {
+  public upsertMemory(record: MemoryRecord): void {
     const statement = this.db.prepare(`
       INSERT INTO memories (
         id, kind, title, summary, content, source, tags_json, metadata_json,
@@ -120,7 +120,7 @@ class MemoryRepo {
   }
 
   /** 按 id 查询记忆。 */
-  findMemoryById(id: string): MemoryRecord | null {
+  public findMemoryById(id: string): MemoryRecord | null {
     const row = this.db.prepare('SELECT * FROM memories WHERE id = ? LIMIT 1').get(id) as
       | MemoryRow
       | undefined
@@ -129,7 +129,7 @@ class MemoryRepo {
   }
 
   /** 批量查询记忆，并按入参 id 顺序返回。 */
-  findMemoriesByIds(ids: string[]): MemoryRecord[] {
+  public findMemoriesByIds(ids: string[]): MemoryRecord[] {
     if (ids.isEmpty) return []
 
     // 先一次性查出所有行，再用 Map 恢复调用方传入的 id 顺序。
@@ -145,7 +145,7 @@ class MemoryRepo {
   }
 
   /** 列出记忆，按访问/更新时间倒序。 */
-  listMemories(options: MemoryListOptions): MemoryRecord[] {
+  public listMemories(options: MemoryListOptions): MemoryRecord[] {
     const scopeWhere = this.memoryRows.buildMemoryScopeWhereClause(options)
     const sql = `
       SELECT * FROM memories
@@ -162,7 +162,7 @@ class MemoryRepo {
   }
 
   /** 查询需要重建索引的记忆。 */
-  listMemoriesForReindex(
+  public listMemoriesForReindex(
     options: MemoryReindexOptions,
     runtime: { provider: ChatProviderId; model: string } | null = null
   ): MemoryRecord[] {
@@ -174,7 +174,7 @@ class MemoryRepo {
   }
 
   /** 查询需要自动归档的过期会话记忆。 */
-  listStaleSessionMemories(source: string, cutoffTimestamp: number, limit: number): MemoryRecord[] {
+  public listStaleSessionMemories(source: string, cutoffTimestamp: number, limit: number): MemoryRecord[] {
     const rows = this.db
       .prepare(
         `
@@ -194,7 +194,7 @@ class MemoryRepo {
   }
 
   /** 查询某个会话 checkpoint 后新增/更新的记忆。 */
-  listSessionMemoriesChangedAfterCheckpoint(
+  public listSessionMemoriesChangedAfterCheckpoint(
     sessionId: string,
     cutoffTimestamp: number
   ): MemoryRecord[] {
@@ -234,7 +234,7 @@ class MemoryRepo {
   }
 
   /** 更新归档状态。 */
-  setMemoryArchived(memoryId: string, archived: boolean, updatedAt: number): void {
+  public setMemoryArchived(memoryId: string, archived: boolean, updatedAt: number): void {
     this.db
       .prepare(
         `
@@ -247,7 +247,7 @@ class MemoryRepo {
   }
 
   /** 删除记忆、FTS 文档和 chunk 记录。 */
-  deleteMemory(memoryId: string): void {
+  public deleteMemory(memoryId: string): void {
     this.runInTransaction(() => {
       this.db.prepare('DELETE FROM memory_search_fts WHERE memory_id = ?').run(memoryId)
       this.db.prepare('DELETE FROM memory_chunks WHERE memory_id = ?').run(memoryId)
@@ -256,7 +256,7 @@ class MemoryRepo {
   }
 
   /** 更新索引状态和 chunk 数量。 */
-  updateIndexState(
+  public updateIndexState(
     memoryId: string,
     status: MemoryIndexStatus,
     errorMessage: string,
@@ -275,7 +275,7 @@ class MemoryRepo {
   }
 
   /** 替换 SQLite 中的 chunk 元数据。 */
-  replaceChunks(memoryId: string, chunks: MemoryChunkRecord[]): void {
+  public replaceChunks(memoryId: string, chunks: MemoryChunkRecord[]): void {
     this.runInTransaction(() => {
       // chunk 与 embedding 是一组快照，重建索引时整组替换，避免留下过期分块。
       this.db.prepare('DELETE FROM memory_chunks WHERE memory_id = ?').run(memoryId)
@@ -305,7 +305,7 @@ class MemoryRepo {
   }
 
   /** 使用 SQLite FTS 搜索文本候选。 */
-  searchText(query: string, options: MemorySearchOptions, limit: number): TextSearchRow[] {
+  public searchText(query: string, options: MemorySearchOptions, limit: number): TextSearchRow[] {
     // FTS MATCH 语法比较敏感，先转成安全的 OR 查询表达式。
     const ftsQuery = this.memoryRows.sanitizeFtsQuery(query)
     if (ftsQuery.isBlank) return []
@@ -339,7 +339,7 @@ class MemoryRepo {
    *
    * 只返回当前 embedding provider/model 下 READY 的未归档记忆，避免维度或模型不匹配。
    */
-  listVectorSearchCandidateIds(
+  public listVectorSearchCandidateIds(
     options: MemorySearchOptions,
     runtime: { provider: ChatProviderId; model: string },
     limit: number
@@ -372,7 +372,7 @@ class MemoryRepo {
   }
 
   /** 获取 SQLite 侧诊断统计。 */
-  getDiagnosticsBase(): Omit<MemoryDiagnostics, 'vectorStore'> {
+  public getDiagnosticsBase(): Omit<MemoryDiagnostics, 'vectorStore'> {
     // 诊断信息只统计 SQLite 侧，向量库状态由 MemoryVectors 单独补齐。
     const totalMemories = this.countMemories()
     const archivedMemories = this.countMemories('archived = 1')
@@ -392,7 +392,7 @@ class MemoryRepo {
   }
 
   /** 更新记忆访问时间。 */
-  touchMemories(ids: string[], accessedAt: number): void {
+  public touchMemories(ids: string[], accessedAt: number): void {
     if (ids.isEmpty) return
 
     const placeholders = ids.map(() => '?').join(', ')

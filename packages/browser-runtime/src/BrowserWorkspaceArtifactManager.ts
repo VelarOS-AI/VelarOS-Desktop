@@ -3,6 +3,7 @@ import {
   type BrowserRecipeTemplate,
   buildBrowserRecipeSkeleton,
 } from './BrowserRecipeSkeletonBuilder'
+import { logRuntime } from '@velaros/core/logger'
 import type {
   BrowserPageInspection,
   BrowserRecipeSkeleton,
@@ -20,6 +21,7 @@ import type {
 
 const BrowserWorkspaceManifestVersion = 1 as const
 const BrowserWorkspaceManifestPath = 'manifest.json'
+const log = logRuntime.tag('BrowserWorkspaceArtifactManager')
 
 /** browser workspace 内不同 artifact 类型的目录。 */
 const BrowserWorkspaceArtifactDirectoryMap: Record<BrowserWorkspaceArtifactKind, string> = {
@@ -92,7 +94,7 @@ class BrowserWorkspaceArtifactManager {
   constructor(private readonly access: BrowserWorkspaceArtifactAccess) {}
 
   /** 创建或刷新 manifest。 */
-  async ensureManifest(context: BrowserSiteContext): Promise<BrowserWorkspaceManifest> {
+  public async ensureManifest(context: BrowserSiteContext): Promise<BrowserWorkspaceManifest> {
     const existingManifest = await this.tryLoadManifest()
     const savedAt = Date.now()
     const manifest: BrowserWorkspaceManifest = {
@@ -118,12 +120,12 @@ class BrowserWorkspaceArtifactManager {
   }
 
   /** 读取 manifest；缺失或损坏时自动重建。 */
-  async getManifest(context: BrowserSiteContext): Promise<BrowserWorkspaceManifest> {
+  public async getManifest(context: BrowserSiteContext): Promise<BrowserWorkspaceManifest> {
     return (await this.tryLoadManifest()) ?? this.ensureManifest(context)
   }
 
   /** 列出浏览器工作区 artifact。 */
-  async listArtifacts(args: {
+  public async listArtifacts(args: {
     context: BrowserSiteContext
     kind?: BrowserWorkspaceArtifactKind
     limit: number
@@ -141,7 +143,8 @@ class BrowserWorkspaceArtifactManager {
             maxDepth: 4,
             limit: args.limit,
           })
-        } catch {
+        } catch (error) {
+          log.debug('failed to list browser workspace artifact directory', { path, error })
           return []
         }
       })
@@ -151,7 +154,7 @@ class BrowserWorkspaceArtifactManager {
   }
 
   /** 写入任意类型 artifact。 */
-  async writeArtifact(input: WriteBrowserArtifactInput): Promise<BrowserWorkspaceArtifactRecord> {
+  public async writeArtifact(input: WriteBrowserArtifactInput): Promise<BrowserWorkspaceArtifactRecord> {
     const manifest = await this.ensureManifest(input.context)
     const relativePath = buildBrowserArtifactRelativePath(input.kind, input.format, input.name)
     const result = await this.access.writeFile(relativePath, input.content, {
@@ -169,7 +172,7 @@ class BrowserWorkspaceArtifactManager {
   }
 
   /** 保存页面检查结果快照。 */
-  async savePageSnapshot(input: SaveBrowserPageSnapshotInput): Promise<{
+  public async savePageSnapshot(input: SaveBrowserPageSnapshotInput): Promise<{
     artifact: BrowserWorkspaceArtifactRecord
     page: {
       url: string
@@ -204,7 +207,7 @@ class BrowserWorkspaceArtifactManager {
   }
 
   /** 根据页面检查结果保存 recipe skeleton。 */
-  async saveRecipeSkeleton(input: SaveBrowserRecipeSkeletonInput): Promise<{
+  public async saveRecipeSkeleton(input: SaveBrowserRecipeSkeletonInput): Promise<{
     artifact: BrowserWorkspaceArtifactRecord
     recipe: {
       url: string
@@ -260,7 +263,8 @@ class BrowserWorkspaceArtifactManager {
       ) {
         return parsed as BrowserWorkspaceManifest
       }
-    } catch {
+    } catch (error) {
+      log.debug('failed to load browser workspace manifest', { error })
       // Ignore invalid or missing manifest and let ensureManifest regenerate it.
     }
 
@@ -277,7 +281,8 @@ function buildBrowserPageSnapshotName(url: string, fallbackTitle?: string): stri
       .replace(/\/+/g, '-')
     const candidate = normalizedPath || fallbackTitle || 'home'
     return slugifyArtifactName(candidate, 'page')
-  } catch {
+  } catch (error) {
+    log.debug('failed to derive browser page snapshot name from URL', { url, error })
     return slugifyArtifactName(fallbackTitle || url, 'page')
   }
 }
@@ -304,7 +309,8 @@ function getBrowserSiteOrigin(url: string): string | null {
   try {
     const parsedUrl = new URL(url)
     return parsedUrl.origin !== 'null' ? parsedUrl.origin : null
-  } catch {
+  } catch (error) {
+    log.debug('failed to derive browser site origin from URL', { url, error })
     return null
   }
 }

@@ -1,4 +1,5 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { electronAPI } from '@electron-toolkit/preload'
+import { contextBridge } from 'electron'
 
 import { type AppConfigMap, ConfigKey, type ConfigKeyValue } from '@velaros/core/constants/config'
 import type { Result } from '@velaros/core/result'
@@ -168,8 +169,6 @@ import type {
   WorkbenchTerminalStartResult,
   WorkbenchTerminalStopRequest,
 } from '@velaros/core/types'
-
-import { IpcChannel } from '@velaros/ipc'
 import type {
   IpcEventChannel,
   IpcEventPayload,
@@ -177,21 +176,21 @@ import type {
   IpcRequestChannel,
   IpcResponse,
 } from '@velaros/ipc'
-
 import type { PreloadApi } from '@velaros/ipc'
+import { IpcChannel } from '@velaros/ipc'
 
 function invokeIpc<C extends IpcRequestChannel>(
   channel: C,
   ...args: IpcRequestArgs<C>
 ): Promise<IpcResponse<C>> {
-  return ipcRenderer.invoke(channel, ...args) as Promise<IpcResponse<C>>
+  return electronAPI.ipcRenderer.invoke(channel, ...args) as Promise<IpcResponse<C>>
 }
 
 function sendSyncIpc<C extends IpcRequestChannel>(
   channel: C,
   ...args: IpcRequestArgs<C>
 ): IpcResponse<C> {
-  return ipcRenderer.sendSync(channel, ...args) as IpcResponse<C>
+  return electronAPI.ipcRenderer.sendSync(channel, ...args) as IpcResponse<C>
 }
 
 function onIpc<C extends IpcEventChannel>(
@@ -201,8 +200,7 @@ function onIpc<C extends IpcEventChannel>(
   const handler = (_event: Electron.IpcRendererEvent, payload: IpcEventPayload<C>): void => {
     listener(payload)
   }
-  ipcRenderer.on(channel, handler)
-  return () => ipcRenderer.removeListener(channel, handler)
+  return electronAPI.ipcRenderer.on(channel, handler)
 }
 
 const api = {

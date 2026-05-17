@@ -9,6 +9,9 @@ import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { WorkbenchOpenFileSnapshot } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 import { fileLanguage } from '@/features/workbench/models/shared/workbenchUtils'
+
+const log = Log.tag('workbench-project-index-controller')
+
 interface UseWorkbenchProjectIndexControllerOptions {
   activeProject: WorkbenchProject | null
 }
@@ -67,7 +70,12 @@ export function useWorkbenchProjectIndexController({
       if (result.status === 'indexing') {
         window.setTimeout(() => void refreshProjectAiIndexStatus(), 1_500)
       }
-    } catch {
+    } catch (error) {
+      log.debug('刷新项目 AI 索引状态失败，清空当前状态', {
+        projectId: owningProject.id,
+        rootPath: owningProject.rootPath,
+        error: String(error),
+      })
       if (activeProjectRef.current?.id === owningProject.id) {
         setProjectAiIndexStatus(null)
       }

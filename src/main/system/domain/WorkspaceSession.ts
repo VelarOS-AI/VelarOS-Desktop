@@ -13,7 +13,7 @@ class WorkspaceSessions {
   constructor(private readonly workspaceRootService: WorkspaceRootService) {}
 
   /** 构造系统 overview 中和 workspace/session 相关的部分。 */
-  getOverview(sessionId: string, providers: SystemIntegrationDescriptor[]): SystemOverview {
+  public getOverview(sessionId: string, providers: SystemIntegrationDescriptor[]): SystemOverview {
     return {
       providers,
       workspaceRoots: this.workspaceRootService.listRoots(sessionId),
@@ -23,32 +23,32 @@ class WorkspaceSessions {
   }
 
   /** 开发环境下返回当前应用仓库根，生产环境不暴露。 */
-  getDevelopmentWorkspaceRoot(): string | null {
+  public getDevelopmentWorkspaceRoot(): string | null {
     return env.NODE_ENV === 'development' ? process.cwd() : null
   }
 
   /** 列出 session 下所有 workspace roots。 */
-  listWorkspaceRoots(sessionId: string): WorkspaceRootEntry[] {
+  public listWorkspaceRoots(sessionId: string): WorkspaceRootEntry[] {
     return this.workspaceRootService.listRoots(sessionId)
   }
 
   /** 添加 workspace root。 */
-  addWorkspaceRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
+  public addWorkspaceRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
     return this.workspaceRootService.addRoot(sessionId, path)
   }
 
   /** 移除 workspace root。 */
-  removeWorkspaceRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
+  public removeWorkspaceRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
     return this.workspaceRootService.removeRoot(sessionId, path)
   }
 
   /** 设置当前活动 workspace root。 */
-  setActiveWorkspaceRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
+  public setActiveWorkspaceRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
     return this.workspaceRootService.setActiveRoot(sessionId, path)
   }
 
   /** 删除 session 关联的 root 和浏览器站点上下文。 */
-  async deleteSession(sessionId: string): Promise<void> {
+  public async deleteSession(sessionId: string): Promise<void> {
     await this.workspaceRootService.deleteSession(sessionId)
   }
 }

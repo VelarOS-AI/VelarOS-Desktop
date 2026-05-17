@@ -1,7 +1,7 @@
 /** 构造页面结构检查脚本。 */
 class BrowserInspectionScriptBuilder {
   /** 提取页面标题、正文、标题、链接、动作和表单字段。 */
-  buildInspectionScript(args: {
+  public buildInspectionScript(args: {
     includeHtml: boolean
     maxTextChars: number
     maxHtmlChars: number

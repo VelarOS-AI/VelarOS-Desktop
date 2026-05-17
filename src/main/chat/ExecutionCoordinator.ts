@@ -37,13 +37,50 @@ import { type TeamExecutionService } from '../execution/team/Service'
 
 import { ChatStreamBridge } from './StreamBridge'
 
+type ChatContextViewIdentityFields = Pick<
+  ChatSessionContextView,
+  'id' | 'parentViewId' | 'sessionId' | 'trigger' | 'createdAt' | 'model'
+>
+
+type ChatContextViewSourceFields = Pick<
+  ChatSessionContextView,
+  | 'sourceGraph'
+  | 'sourceMessageCount'
+  | 'sourceLastMessageId'
+  | 'sourceLastMessageTimestamp'
+  | 'coveredMessageCount'
+  | 'messages'
+>
+
+type ChatContextViewCompactionFields = Pick<
+  ChatSessionContextView,
+  | 'estimatedBefore'
+  | 'estimatedAfter'
+  | 'removedMessages'
+  | 'passes'
+  | 'keptRecentTurns'
+  | 'targetPercent'
+  | 'usageSource'
+  | 'tokenStats'
+>
+
+type ChatContextViewGovernanceFields = Pick<
+  ChatSessionContextView,
+  'pipeline' | 'protectedEvidenceIds' | 'droppedRanges' | 'rollbackMeta'
+>
+
+type ChatContextViewArtifactFields = Pick<
+  ChatSessionContextView,
+  'evidenceLedger' | 'retrievalHandles' | 'debugTrace'
+>
+
 /**
  * 聊天执行协调器。
  *
- * ChatService 到这里之后，请求会被转换成 Agent 执行参数：
- * 1. 创建 Desktop stream bridge 和事件总线，把执行状态发回 renderer。
+ * 聊天服务到这里之后，请求会被转换成智能体执行参数：
+ * 1. 创建桌面流桥和事件总线，把执行状态发回渲染端。
  * 2. 读取系统/聊天配置，合并当前请求里临时选择的模型和技能。
- * 3. 根据 agentExperienceMode 选择 solo 或 team 执行路径。
+ * 3. 根据智能体体验模式选择单智能体或团队执行路径。
  */
 class ChatExecutionCoordinator {
   private readonly log = Log.tag('ChatExecutionCoordinator')
@@ -62,15 +99,16 @@ class ChatExecutionCoordinator {
     private readonly configService: ConfigService
   ) {}
 
-  async run(window: BrowserWindow, request: ChatSendRequest): Promise<void> {
-    // TODO[主链路-11]: 协调器开始把 chat request 转成执行上下文；streamBridge 负责把模型/工具事件送回 renderer。
+  /** 执行一次聊天请求，并把智能体运行事件桥接回对应窗口。 */
+  public async run(window: BrowserWindow, request: ChatSendRequest): Promise<void> {
+    // TODO[主链路-11]: 协调器开始把聊天请求转成执行上下文；流桥负责把模型/工具事件送回渲染端。
     const streamBridge = new ChatStreamBridge({
       windowId: window.id,
       window,
       sourceSessionId: request.sessionId,
     })
     let hasStreamFailureEvent = false
-    // 事件总线把 agent 文本、工具事件、状态图和调试图统一转成 renderer stream。
+    // 事件总线把智能体文本、工具事件、状态图和调试图统一转成渲染端事件流。
     const events = new ExecutionEventBus({
       agent: (agentEvent) => {
         if (
@@ -95,7 +133,7 @@ class ChatExecutionCoordinator {
         systemConfig.agentExperienceMode === 'solo' && request.orchestratorMode === 'on'
       const orchestratorMode: CodingOrchestratorMode = useSoloCoordinator ? 'on' : 'off'
 
-      // TODO[主链路-12]: 这里形成本次模型执行快照：消息历史、provider/model、权限、技能和 session/window 信息都会透传到 AgentRunner。
+      // TODO[主链路-12]: 这里形成本次模型执行快照：消息历史、模型来源、模型、权限、技能和会话/窗口信息都会透传到智能体运行器。
       const executionParams = {
         sourceSessionId: request.sessionId,
         messages: this.buildRequestModelMessages(request),
@@ -118,7 +156,7 @@ class ChatExecutionCoordinator {
       }
 
       if (systemConfig.agentExperienceMode === 'team' || useSoloCoordinator) {
-        // team 模式或 Solo 编排器模式先规划再调度多个 worker；策略可由本次请求临时覆盖。
+        // 团队模式或单智能体编排模式先规划再调度多个执行单元；策略可由本次请求临时覆盖。
         await this.teamExecutionService.run({
           ...executionParams,
           teamStrategy: this.normalizeTeamStrategy(request.teamStrategy, systemConfig.teamStrategy),
@@ -126,14 +164,14 @@ class ChatExecutionCoordinator {
         return
       }
 
-      // TODO[主链路-13]: 本例按默认 solo 模式追踪；team 模式会先规划/调度 worker，不属于这条“一轮模型调用”示例主线。
+      // TODO[主链路-13]: 本例按默认单智能体模式追踪；团队模式会先规划/调度执行单元，不属于这条“一轮模型调用”示例主线。
       await this.soloExecutionService.run(executionParams)
     } catch (error) {
       const appError = AppError.from(error)
-      this.log.error('chat execution failed', appError)
+      this.log.error('聊天执行失败', appError)
 
       if (!hasStreamFailureEvent) {
-        // 如果下游已经发过 error/aborted，就不重复发，避免 UI 出现双错误。
+        // 如果下游已经发过失败/中止事件，就不重复发，避免界面出现双错误。
         events.emitRuntime(ChatRuntimeEvents.error(appError.message, appError.code))
       }
     }
@@ -143,13 +181,14 @@ class ChatExecutionCoordinator {
     strategy: ChatSendRequest['teamStrategy'],
     fallback: TeamStrategy
   ): TeamStrategy {
-    // 防御 renderer 传入旧值/非法值；不合法时回落到系统配置。
+    // 防御渲染端传入旧值/非法值；不合法时回落到系统配置。
     return typeof strategy === 'string' && TeamStrategyOrder.includes(strategy)
       ? (strategy)
       : fallback
   }
 
-  compactContextView(request: ChatCompactContextRequest): ChatCompactContextResponse {
+  /** 根据当前模型窗口估算上下文用量，并生成可持久化的压缩视图。 */
+  public compactContextView(request: ChatCompactContextRequest): ChatCompactContextResponse {
     const chatConfig = this.configService.chatConfig
     const model = request.model?.trim() || chatConfig.model
     const systemPrompt = request.systemPromptAppend ?? chatConfig.systemPromptAppend
@@ -253,11 +292,11 @@ class ChatExecutionCoordinator {
     const pipeline = contextPipelineFactory.createRun(profile, {
       completedStages,
       notes: [
-        'Context OS builds a derived model view; the visible transcript remains source data.',
-        'Recent turns are prioritized and old turns may be aggressively summarized or dropped.',
-        'Pinned evidence and active anchors must stay inline when needed for the current run.',
-        `${evidenceLedger.length} evidence record(s) retained for compacted context.`,
-        `${retrievalHandles.length} retrieval handle(s) exposed for dynamic context discovery.`,
+        '上下文系统会构建派生模型视图；可见聊天记录仍是源数据。',
+        '优先保留最近轮次，较旧轮次可能会被主动摘要或丢弃。',
+        '当前运行需要的固定证据和活动锚点必须保持在内联上下文里。',
+        `已为压缩上下文保留 ${evidenceLedger.length} 条证据记录。`,
+        `已开放 ${retrievalHandles.length} 个检索句柄，用于按需发现上下文。`,
       ],
     })
     const viewId = `ctx-view-${createdAt}-${Math.random().toString(36).slice(2, 8)}`
@@ -275,49 +314,64 @@ class ChatExecutionCoordinator {
     const protectedEvidenceIds = evidenceLedger
       .filter((record) => record.importance === 'pinned' || record.lifecycle === 'pinned')
       .map((record) => record.id)
+    const identityFields = {
+      id: viewId,
+      parentViewId,
+      sessionId: request.sessionId,
+      trigger: request.trigger,
+      createdAt,
+      model,
+    } satisfies ChatContextViewIdentityFields
+    const sourceFields = {
+      sourceGraph,
+      sourceMessageCount: request.sourceMessageCount,
+      sourceLastMessageId: request.sourceLastMessageId ?? null,
+      sourceLastMessageTimestamp: request.sourceLastMessageTimestamp ?? null,
+      coveredMessageCount: request.sourceMessageCount,
+      messages: this.toDebugModelMessages(compactedHistory),
+    } satisfies ChatContextViewSourceFields
+    const compactionFields = {
+      estimatedBefore: compaction.estimatedBefore,
+      estimatedAfter,
+      removedMessages: compaction.removedMessages,
+      passes: compaction.passes,
+      keptRecentTurns: compaction.keptRecentTurns,
+      targetPercent: compaction.targetPercent,
+      usageSource: 'local-estimate',
+      tokenStats: {
+        before: compaction.estimatedBefore,
+        after: estimatedAfter,
+        source: 'local-estimate',
+        confidence: 'low',
+      },
+    } satisfies ChatContextViewCompactionFields
+    const governanceFields = {
+      pipeline,
+      protectedEvidenceIds,
+      droppedRanges,
+      rollbackMeta: {
+        parentViewId,
+        sourceMessageCount: request.sourceMessageCount,
+        sourceLastMessageId: request.sourceLastMessageId ?? null,
+        sourceLastMessageTimestamp: request.sourceLastMessageTimestamp ?? null,
+        canRollback: parentViewId !== null,
+        invalidationReasons: [],
+      },
+    } satisfies ChatContextViewGovernanceFields
+    const artifactFields = {
+      evidenceLedger,
+      retrievalHandles,
+      debugTrace,
+    } satisfies ChatContextViewArtifactFields
 
     return {
       compacted: true,
       view: {
-        id: viewId,
-        parentViewId,
-        sessionId: request.sessionId,
-        trigger: request.trigger,
-        createdAt,
-        model,
-        sourceGraph,
-        sourceMessageCount: request.sourceMessageCount,
-        sourceLastMessageId: request.sourceLastMessageId ?? null,
-        sourceLastMessageTimestamp: request.sourceLastMessageTimestamp ?? null,
-        coveredMessageCount: request.sourceMessageCount,
-        messages: this.toDebugModelMessages(compactedHistory),
-        estimatedBefore: compaction.estimatedBefore,
-        estimatedAfter,
-        removedMessages: compaction.removedMessages,
-        passes: compaction.passes,
-        keptRecentTurns: compaction.keptRecentTurns,
-        targetPercent: compaction.targetPercent,
-        usageSource: 'local-estimate',
-        pipeline,
-        protectedEvidenceIds,
-        droppedRanges,
-        tokenStats: {
-          before: compaction.estimatedBefore,
-          after: estimatedAfter,
-          source: 'local-estimate',
-          confidence: 'low',
-        },
-        rollbackMeta: {
-          parentViewId,
-          sourceMessageCount: request.sourceMessageCount,
-          sourceLastMessageId: request.sourceLastMessageId ?? null,
-          sourceLastMessageTimestamp: request.sourceLastMessageTimestamp ?? null,
-          canRollback: parentViewId !== null,
-          invalidationReasons: [],
-        },
-        evidenceLedger,
-        retrievalHandles,
-        debugTrace,
+        ...identityFields,
+        ...sourceFields,
+        ...compactionFields,
+        ...governanceFields,
+        ...artifactFields,
       },
       estimatedBefore: compaction.estimatedBefore,
     }
@@ -346,35 +400,35 @@ class ChatExecutionCoordinator {
         {
           kind: 'visible-transcript',
           count: input.request.messages.length,
-          label: 'Visible chat transcript',
+          label: '可见聊天记录',
           estimatedChars: estimatedTranscriptChars,
         },
         {
           kind: 'evidence-ledger',
           count: input.evidenceCount,
-          label: 'Current-run evidence ledger',
+          label: '当前运行证据账本',
         },
         {
           kind: 'workspace-payload',
           count: input.retrievalHandleCount,
-          label: 'Saved message and tool payload handles',
+          label: '已保存的消息和工具载荷句柄',
         },
         {
           kind: 'terminal-log',
           count: terminalLogCount,
-          label: 'Referenced terminal logs',
+          label: '已引用终端日志',
         },
         {
           kind: 'workspace-revision',
           count: workspaceRevisionCount,
-          label: 'Workspace revision anchors',
+          label: '工作区版本锚点',
         },
         {
           kind: 'active-context',
           count: 0,
-          label: 'Active context anchors',
+          label: '活动上下文锚点',
           metadata: {
-            status: 'reserved-for-active-context-store',
+            status: '预留给活动上下文存储',
           },
         },
       ],
@@ -396,7 +450,7 @@ class ChatExecutionCoordinator {
         endMessageIndex,
         action: 'summarize',
         reason:
-          'Older source messages were summarized or exposed through dynamic retrieval handles while preserving recent turns and pinned evidence.',
+          '较旧的源消息在保留最近轮次和固定证据后，被摘要或通过动态检索句柄暴露。',
         retrievalHandleIds: input.retrievalHandles
           .filter((handle) =>
             handle.sourceMessageIndex !== null && handle.sourceMessageIndex <= endMessageIndex
@@ -429,7 +483,7 @@ class ChatExecutionCoordinator {
         action: 'estimate',
         target: input.request.sessionId,
         reason:
-          'Compaction used the active model context window and the best available usage accounting for this session snapshot.',
+          '上下文压缩使用当前模型窗口，并采用本次会话快照中最可靠的用量估算。',
         score: input.estimatedBefore.percent,
         metadata: {
           beforePercent: input.estimatedBefore.percent,
@@ -441,9 +495,9 @@ class ChatExecutionCoordinator {
       {
         stage: 'retention-planner',
         action: 'summarize',
-        target: `${compactedMessages} message(s)`,
+        target: `${compactedMessages} 条消息`,
         reason:
-          'Older turns were summarized or dropped after preserving the recent task boundary and active run evidence.',
+          '旧轮次在保留近期任务边界和当前运行证据后被摘要或丢弃。',
         score: recentTurnScore,
         metadata: {
           requestedTurns,
@@ -456,17 +510,17 @@ class ChatExecutionCoordinator {
       {
         stage: 'pinned-evidence',
         action: input.evidenceCount > 0 ? 'inline' : 'skip',
-        target: `${input.evidenceCount} evidence record(s)`,
+        target: `${input.evidenceCount} 条证据记录`,
         reason:
-          'Current-run file reads, edits, command outcomes, and verification signals stay inline when they are needed to avoid path-only loops.',
+          '当前运行中的文件读取、编辑、命令结果和校验信号，在避免只剩路径线索时会保持内联。',
         score: input.evidenceCount > 0 ? 1 : 0,
       },
       {
         stage: 'dynamic-discovery',
         action: input.retrievalHandleCount > 0 ? 'handle' : 'skip',
-        target: `${input.retrievalHandleCount} retrieval handle(s)`,
+        target: `${input.retrievalHandleCount} 个检索句柄`,
         reason:
-          'Compacted historical messages and tool payloads are exposed as bounded handles so the next turn can retrieve details only when the summary is insufficient.',
+          '压缩后的历史消息和工具载荷会暴露为有界检索句柄，让下一轮只在摘要不足时读取细节。',
         score: input.retrievalHandleCount > 0 ? 0.8 : 0,
       },
       {
@@ -474,7 +528,7 @@ class ChatExecutionCoordinator {
         action: 'retain',
         target: input.request.sourceLastMessageId ?? input.request.sessionId,
         reason:
-          'The compacted session-level view is persisted after the model task completes, so manual compaction does not interrupt the current run.',
+          '压缩后的会话视图会在模型任务结束后持久化，手动压缩不会打断当前运行。',
         metadata: {
           trigger: input.request.trigger,
           sourceLastMessageTimestamp: input.request.sourceLastMessageTimestamp ?? null,

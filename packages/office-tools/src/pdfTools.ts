@@ -16,6 +16,7 @@ import { degrees, PDFDocument, type PDFPage, type RGB,rgb, StandardFonts } from 
 import { z } from 'zod'
 
 import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
 import type { SystemCommandResult, SystemEnvironmentCommandAvailability } from '@velaros/core/types'
 
 import {
@@ -55,6 +56,8 @@ import {
 } from './officeShared'
 import { buildWordChildren } from './wordTool'
 
+const log = logRuntime.tag('PdfTools')
+
 // ─── Lazy import helper ────────────────────────────────────────────────────────
 // pdfjs-dist is large; only import when actually needed.
 // pdfjs-dist 体积较大且依赖浏览器全局对象，因此只在 PDF 文本提取时按需加载。
@@ -80,15 +83,15 @@ function makeDOMMatrixStub() {
     m41 = 0; m42 = 0; m43 = 0; m44 = 1
     is2D = true; isIdentity = true
     constructor(_init?: unknown) {}
-    multiply(_m: unknown) { return new DOMMatrixStub() }
-    inverse() { return new DOMMatrixStub() }
-    transformPoint(p?: unknown) { return p ?? { x: 0, y: 0, w: 0 } }
-    translate(_x?: number, _y?: number) { return new DOMMatrixStub() }
-    scale(_x?: number, _y?: number) { return new DOMMatrixStub() }
-    rotate(_r?: number) { return new DOMMatrixStub() }
-    static fromMatrix(_m?: unknown) { return new DOMMatrixStub() }
-    static fromFloat32Array(_a: Float32Array) { return new DOMMatrixStub() }
-    static fromFloat64Array(_a: Float64Array) { return new DOMMatrixStub() }
+    public multiply(_m: unknown) { return new DOMMatrixStub() }
+    public inverse() { return new DOMMatrixStub() }
+    public transformPoint(p?: unknown) { return p ?? { x: 0, y: 0, w: 0 } }
+    public translate(_x?: number, _y?: number) { return new DOMMatrixStub() }
+    public scale(_x?: number, _y?: number) { return new DOMMatrixStub() }
+    public rotate(_r?: number) { return new DOMMatrixStub() }
+    public static fromMatrix(_m?: unknown) { return new DOMMatrixStub() }
+    public static fromFloat32Array(_a: Float32Array) { return new DOMMatrixStub() }
+    public static fromFloat64Array(_a: Float64Array) { return new DOMMatrixStub() }
   }
 }
 
@@ -122,12 +125,12 @@ async function ensurePdfjsNodeGlobals(): Promise<void> {
   }
   if (!g.Path2D) {
     g.Path2D = class Path2D {
-      moveTo(_x?: number, _y?: number) {}
-      lineTo(_x?: number, _y?: number) {}
-      closePath() {}
-      rect(_x?: number, _y?: number, _w?: number, _h?: number) {}
-      arc(_x?: number, _y?: number, _r?: number, _sa?: number, _ea?: number) {}
-      addPath(_p?: unknown) {}
+      public moveTo(_x?: number, _y?: number) {}
+      public lineTo(_x?: number, _y?: number) {}
+      public closePath() {}
+      public rect(_x?: number, _y?: number, _w?: number, _h?: number) {}
+      public arc(_x?: number, _y?: number, _r?: number, _sa?: number, _ea?: number) {}
+      public addPath(_p?: unknown) {}
     }
   }
 
@@ -139,8 +142,10 @@ async function ensurePdfjsNodeGlobals(): Promise<void> {
     if (canvas.DOMMatrix) g.DOMMatrix = canvas.DOMMatrix
     if (canvas.ImageData) g.ImageData = canvas.ImageData
     if (canvas.Path2D) g.Path2D = canvas.Path2D
-  } catch {
-    // @napi-rs/canvas not installed — stubs above are sufficient for text extraction
+  } catch (error) {
+    log.debug('加载可选 canvas 依赖失败，使用 PDF 文本提取兜底全局对象', {
+      error: String(error),
+    })
   }
 }
 
@@ -354,7 +359,8 @@ function getPdfjsStandardFontDataUrl(): string | undefined {
   try {
     const packageJsonPath = requireFromOfficeModule.resolve('pdfjs-dist/package.json')
     return `${dirname(packageJsonPath).replaceAll('\\', '/')}/standard_fonts/`
-  } catch {
+  } catch (error) {
+    log.debug('failed to resolve pdfjs standard font data path', { error })
     return undefined
   }
 }

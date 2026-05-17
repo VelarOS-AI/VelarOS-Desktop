@@ -73,10 +73,12 @@ export interface EvidenceReplayRunResult {
 const DefaultCapsuleChars = 6_000
 const DefaultMaxCapsulesPerOperation = 8
 
+/** 负责按证据操作重新读取上下文，并把结果整理成可注入的证据胶囊。 */
 export class EvidenceReplayRunner {
   constructor(private readonly executor: EvidenceReplayToolExecutor) {}
 
-  async run(input: EvidenceReplayRunInput): Promise<EvidenceReplayRunResult> {
+  /** 执行一组证据回放操作，收集成功胶囊、失败记录和回放工具调用标识。 */
+  public async run(input: EvidenceReplayRunInput): Promise<EvidenceReplayRunResult> {
     const capsules: EvidenceCapsule[] = []
     const failures: EvidenceReplayFailure[] = []
     const replayToolCallIds: string[] = []
@@ -366,6 +368,7 @@ function stableStringify(value: unknown): string {
   try {
     return JSON.stringify(sortJsonValue(value), null, 2)
   } catch {
+    // arch-guard:silent-catch-ok Stable stringify intentionally falls back to String for non-serializable evidence.
     return String(value)
   }
 }

@@ -1,16 +1,18 @@
 import { join } from 'node:path'
 
 import { electronApp, is } from '@electron-toolkit/utils'
-import { app, BrowserWindow, ipcMain, nativeImage, session, shell } from 'electron'
-
-import { airJellyGatewayClient } from '@velaros/model-runtime'
+import { app, BrowserWindow, nativeImage, session, shell } from 'electron'
 
 import { IpcChannel } from '@velaros/ipc'
+import { airJellyGatewayClient } from '@velaros/model-runtime'
+import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
+
 import { BrowserChatPopoutWindowFrameName } from '@shared/constants/windows'
 import type { AppOpenWorkbenchWindowRequest } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 
 import appIconPath from '../../renderer/public/velaros-icon.png?asset'
+import { typedIpc } from '../ipc/TypedIpc'
 import { storagePathService } from '../storage/core/PathService'
 
 import { MainComposition } from './Composition'
@@ -53,7 +55,8 @@ class MainBootstrap {
   /** Light 窗口当前已请求打开的文件列表；renderer 初次加载时用它恢复 tab。 */
   private lightWindowFilePaths: Set<string> = new Set()
   /** 自迭代/runtime target 子进程用来监听父进程是否还活着。 */
-  private runtimeTargetParentWatchdog: NodeJS.Timeout | null = null
+  private runtimeTargetParentWatchdog: TimerLease | null = null
+  private readonly timers = new TimerScope({ name: 'MainBootstrap' })
   /** 防止 before-quit、信号和异常路径重复执行 shutdown。 */
   private isQuitting = false
   /** 防止 start() 被重复调用导致 IPC handler / window 重复注册。 */
@@ -67,7 +70,7 @@ class MainBootstrap {
    * 注意：Electron app ready 之前只能做命令行开关、路径和进程事件绑定；
    * 需要 Electron session/window 的工作必须放在 app.whenReady() 之后。
    */
-  async start(): Promise<void> {
+  public async start(): Promise<void> {
     if (this.hasStarted) return
 
     this.hasStarted = true
@@ -161,22 +164,21 @@ class MainBootstrap {
   private startRuntimeTargetParentWatchdog(): void {
     const parentPid = Number(
       process.env['VELAROS_SELF_ITERATION_PARENT_PID'] ||
-      process.env['VELAROS_RUNTIME_TARGET_PARENT_PID'],
+        process.env['VELAROS_RUNTIME_TARGET_PARENT_PID']
     )
     if (!Number.isInteger(parentPid) || parentPid <= 0) {
       log.warn('runtime target missing parent pid; watchdog disabled')
       return
     }
 
-    this.runtimeTargetParentWatchdog = setInterval(() => {
+    this.runtimeTargetParentWatchdog = this.timers.every(2_500, () => {
       try {
         process.kill(parentPid, 0)
       } catch {
         log.warn('runtime target parent process is gone; target exiting', { parentPid })
         void this.shutdown(0)
       }
-    }, 2_500)
-    this.runtimeTargetParentWatchdog.unref?.()
+    }, { unref: true })
   }
 
   /** 初始化日志系统，并把 warn+ 级别主进程日志写入本地文件。 */
@@ -195,7 +197,7 @@ class MainBootstrap {
         filePath: mainLogPath,
         minLevel: 'warn',
         accepts: (record) => record.kind === 'message',
-      }),
+      })
     )
     log.info('file logging enabled', { path: mainLogPath })
   }
@@ -231,10 +233,10 @@ class MainBootstrap {
   private registerReadyHandlers(): void {
     app.on('browser-window-created', this.handleBrowserWindowCreated)
     app.on('activate', this.handleAppActivate)
-    ipcMain.handle(IpcChannel.App_GetVersion, this.handleGetVersion)
-    ipcMain.handle(IpcChannel.App_OpenChatWindow, this.handleOpenChatWindow)
-    ipcMain.handle(IpcChannel.App_OpenWorkbenchWindow, this.handleOpenWorkbenchWindow)
-    ipcMain.handle(IpcChannel.App_GetLightOpenFiles, this.handleGetLightOpenFiles)
+    typedIpc.main.handle(IpcChannel.App_GetVersion, this.handleGetVersion)
+    typedIpc.main.handle(IpcChannel.App_OpenChatWindow, this.handleOpenChatWindow)
+    typedIpc.main.handle(IpcChannel.App_OpenWorkbenchWindow, this.handleOpenWorkbenchWindow)
+    typedIpc.main.handle(IpcChannel.App_GetLightOpenFiles, this.handleGetLightOpenFiles)
   }
 
   /** 创建 ServiceBundle，预热知识/记忆/工具，再注册各模块 IPC。 */
@@ -242,7 +244,7 @@ class MainBootstrap {
     const services = new MainServices(
       new MainComposition({
         openLightPath: this.openLightPath,
-      }),
+      })
     )
     this.mainProcessServices = services
 
@@ -282,19 +284,18 @@ class MainBootstrap {
 
   /** 创建带统一 Desktop 默认项的独立业务窗口。 */
   private async createManagedWindow({
-                                      allowEmbeddedWebviews = false,
-                                      showWhenReady = true,
-                                      rendererRoute,
-                                      onCreated,
-                                      onClosed,
-                                      ...windowOptions
-                                    }: ManagedWindowOptions): Promise<BrowserWindow> {
+    allowEmbeddedWebviews = false,
+    showWhenReady = true,
+    rendererRoute,
+    onCreated,
+    onClosed,
+    ...windowOptions
+  }: ManagedWindowOptions): Promise<BrowserWindow> {
     const window = new BrowserWindow(this.createWindowOptions(windowOptions))
 
     onCreated?.(window)
     window.on('ready-to-show', () => {
-      const shouldShow =
-        typeof showWhenReady === 'function' ? showWhenReady() : showWhenReady
+      const shouldShow = typeof showWhenReady === 'function' ? showWhenReady() : showWhenReady
       if (shouldShow) {
         window.show()
       }
@@ -311,7 +312,7 @@ class MainBootstrap {
 
   private createWindowOptions(
     windowOptions: Electron.BrowserWindowConstructorOptions,
-    defaults: WindowDefaultsOptions = {},
+    defaults: WindowDefaultsOptions = {}
   ): Electron.BrowserWindowConstructorOptions {
     const includePreload = defaults.includePreload ?? true
 
@@ -333,7 +334,7 @@ class MainBootstrap {
   /** 为指定项目创建 standalone Workbench 窗口。 */
   private async createWorkbenchWindow(
     projectId: string,
-    projectName?: string | null,
+    projectName?: string | null
   ): Promise<BrowserWindow> {
     const rendererRoute = this.getWorkbenchRendererRoute(projectId)
 
@@ -384,7 +385,7 @@ class MainBootstrap {
   /** 统一单例窗口的存活复用逻辑。 */
   private async getOrCreateWindow(
     window: BrowserWindow | null | undefined,
-    createWindow: () => Promise<BrowserWindow>,
+    createWindow: () => Promise<BrowserWindow>
   ): Promise<BrowserWindow> {
     return this.getAliveWindow(window) ?? createWindow()
   }
@@ -401,7 +402,7 @@ class MainBootstrap {
 
   private async getOrCreateWorkbenchWindow(
     projectId: string,
-    projectName?: string | null,
+    projectName?: string | null
   ): Promise<BrowserWindow> {
     const window = this.getAliveWindow(this.workbenchWindows.get(projectId))
     if (window) {
@@ -419,7 +420,7 @@ class MainBootstrap {
     try {
       await window.webContents.executeJavaScript(
         `window.location.hash = ${JSON.stringify(pagePath)}`,
-        true,
+        true
       )
     } catch (error) {
       log.caught('main window page navigation failed', error)
@@ -438,8 +439,7 @@ class MainBootstrap {
   private configureExternalNavigation(window: BrowserWindow): void {
     window.webContents.setWindowOpenHandler((details) => {
       const isChatPopout =
-        details.frameName === BrowserChatPopoutWindowFrameName &&
-        details.url === 'about:blank'
+        details.frameName === BrowserChatPopoutWindowFrameName && details.url === 'about:blank'
 
       if (isChatPopout) {
         return {
@@ -459,7 +459,7 @@ class MainBootstrap {
                 backgroundThrottling: false,
               },
             },
-            { includePreload: false },
+            { includePreload: false }
           ),
         }
       }
@@ -471,30 +471,24 @@ class MainBootstrap {
 
   /** 收紧 webview 权限，禁止外部页面携带 preload/node 权限进入 renderer。 */
   private configureEmbeddedWebviews(window: BrowserWindow): void {
-    window.webContents.on(
-      'will-attach-webview',
-      (event, webPreferences, params) => {
-        const src = params.src
-        if (src && src !== 'about:blank') {
-          event.preventDefault()
-          log.warn('blocked unexpected embedded browser initial src', { src })
-          return
-        }
+    window.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+      const src = params.src
+      if (src && src !== 'about:blank') {
+        event.preventDefault()
+        log.warn('blocked unexpected embedded browser initial src', { src })
+        return
+      }
 
-        delete webPreferences.preload
-        webPreferences.nodeIntegration = false
-        webPreferences.contextIsolation = true
-        webPreferences.sandbox = true
-        webPreferences.javascript = true
-      },
-    )
+      delete webPreferences.preload
+      webPreferences.nodeIntegration = false
+      webPreferences.contextIsolation = true
+      webPreferences.sandbox = true
+      webPreferences.javascript = true
+    })
   }
 
   /** 开发环境加载 Vite dev server，生产环境加载构建后的 renderer/index.html。 */
-  private async loadRendererRoute(
-    window: BrowserWindow,
-    route?: string,
-  ): Promise<void> {
+  private async loadRendererRoute(window: BrowserWindow, route?: string): Promise<void> {
     if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
       const url = route
         ? `${process.env['ELECTRON_RENDERER_URL']}#${route}`
@@ -505,7 +499,7 @@ class MainBootstrap {
 
     await window.loadFile(
       join(__dirname, '../renderer/index.html'),
-      route ? { hash: route } : undefined,
+      route ? { hash: route } : undefined
     )
   }
 
@@ -556,9 +550,10 @@ class MainBootstrap {
 
     this.isQuitting = true
     if (this.runtimeTargetParentWatchdog) {
-      clearInterval(this.runtimeTargetParentWatchdog)
+      this.runtimeTargetParentWatchdog.cancel()
       this.runtimeTargetParentWatchdog = null
     }
+    this.timers.dispose()
 
     try {
       await (this.mainProcessServices?.disposeAsync() ?? Promise.resolve())
@@ -606,7 +601,7 @@ class MainBootstrap {
   /** 每个新 BrowserWindow 都会安装同一套快捷键规则。 */
   private readonly handleBrowserWindowCreated = (
     _: Electron.Event,
-    window: BrowserWindow,
+    window: BrowserWindow
   ): void => {
     this.watchWindowShortcuts(window)
   }
@@ -645,18 +640,15 @@ class MainBootstrap {
     const window = await this.getOrCreateLightWindow()
     this.openWindow(window)
 
-    if (
-      this.getAliveWindow(this.lightWindow) &&
-      !window.webContents.isLoadingMainFrame()
-    ) {
-      window.webContents.send(IpcChannel.App_LightOpenFile, path)
+    if (this.getAliveWindow(this.lightWindow) && !window.webContents.isLoadingMainFrame()) {
+      typedIpc.renderer.send(window.webContents, IpcChannel.App_LightOpenFile, path)
     }
   }
 
   /** renderer 请求打开 Workbench：有 projectId 走独立窗口，没有则回主窗口 Workbench 页。 */
   private readonly handleOpenWorkbenchWindow = async (
     _event: Electron.IpcMainInvokeEvent,
-    request?: AppOpenWorkbenchWindowRequest,
+    request?: AppOpenWorkbenchWindowRequest
   ): Promise<void> => {
     const projectId = request?.projectId
     const projectName = request?.projectName

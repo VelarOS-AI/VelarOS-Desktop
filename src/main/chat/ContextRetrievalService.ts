@@ -39,6 +39,10 @@ interface RetrievalIndexBuildTelemetry {
   lastBuiltAt: LooseOptional<number>
 }
 
+function toNullable<T>(value: LooseOptional<T>): T | null {
+  return value === undefined ? null : value
+}
+
 /**
  * Context retrieval 的主进程门面。
  *
@@ -67,7 +71,7 @@ class ChatContextRetrievalService {
     )
   }
 
-  async retrieveContextPayload(
+  public async retrieveContextPayload(
     request: ChatContextRetrievePayloadRequest
   ): Promise<ChatContextRetrievedPayload> {
     const sessionId = request.sessionId.trim()
@@ -114,7 +118,7 @@ class ChatContextRetrievalService {
     }
   }
 
-  async searchConversationHistory(
+  public async searchConversationHistory(
     request: ChatContextSearchConversationHistoryRequest
   ): Promise<ChatContextSearchConversationHistoryResult> {
     const sessionId = request.sessionId.trim()
@@ -157,13 +161,15 @@ class ChatContextRetrievalService {
           pathHints: ranking.pathHints,
           symbolHints: ranking.symbolHints,
           recencyScore: ranking.recencyScore,
-          errorFingerprint: ranking.errorFingerprint ?? null,
+          errorFingerprint: toNullable(ranking.errorFingerprint),
           summary: truncate(message.summary, Math.min(240, maxChars)),
-          matchedText: buildSearchSnippet(
-            message.text || message.searchableText,
-            terms,
-            Math.min(900, maxChars)
-          ) ?? null,
+          matchedText: toNullable(
+            buildSearchSnippet(
+              message.text || message.searchableText,
+              terms,
+              Math.min(900, maxChars)
+            )
+          ),
           toolNames: message.toolNames,
         }
       })
@@ -202,7 +208,7 @@ class ChatContextRetrievalService {
     }
   }
 
-  async readEvidence(
+  public async readEvidence(
     request: ChatContextReadEvidenceRequest
   ): Promise<ChatContextReadEvidenceResult> {
     const sessionId = request.sessionId.trim()
@@ -251,14 +257,14 @@ class ChatContextRetrievalService {
         ...evidence,
         excerpt: evidence.excerpt ? truncate(evidence.excerpt, maxChars) : evidence.excerpt,
       },
-      payloadHandleId: payloadHandleId ?? null,
+      payloadHandleId: toNullable(payloadHandleId),
       repeated,
       retrievalCount,
-      warning: warning || null,
+      warning: warning ? warning : null,
     }
   }
 
-  async readToolPayload(
+  public async readToolPayload(
     request: ChatContextReadToolPayloadRequest
   ): Promise<ChatContextRetrievedPayload> {
     return this.retrieveContextPayload({
@@ -270,7 +276,7 @@ class ChatContextRetrievalService {
     })
   }
 
-  async searchTerminalOutput(
+  public async searchTerminalOutput(
     request: ChatContextSearchTerminalOutputRequest
   ): Promise<ChatContextSearchTerminalOutputResult> {
     const sessionId = request.sessionId.trim()
@@ -359,7 +365,7 @@ class ChatContextRetrievalService {
     }
   }
 
-  async getRetrievalIndexDiagnostics(
+  public async getRetrievalIndexDiagnostics(
     sessionId: string
   ): Promise<ChatContextRetrievalIndexDiagnostics | null> {
     const diagnostics = await (this.indexStore.getDiagnostics?.(sessionId))

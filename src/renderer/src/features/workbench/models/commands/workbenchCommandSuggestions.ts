@@ -1,6 +1,7 @@
 import type { WorkbenchDirectoryEntry } from '@shared/types'
 
 const COMMON_SCRIPT_PRIORITY = ['check', 'typecheck', 'test', 'lint', 'build', 'dev']
+const log = typeof Log === 'undefined' ? null : Log.tag('workbench-command-suggestions')
 
 type PackageManagerCommand = 'bun' | 'npm' | 'pnpm' | 'yarn'
 
@@ -54,7 +55,10 @@ export function buildPackageScriptCommandSuggestions(
   let manifest: unknown
   try {
     manifest = JSON.parse(packageJsonContent)
-  } catch {
+  } catch (error) {
+    log?.debug('解析 package.json 脚本建议失败，返回空建议', {
+      error: String(error),
+    })
     return []
   }
 

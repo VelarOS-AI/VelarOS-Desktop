@@ -16,7 +16,7 @@ import type {
  */
 class ExecPlanState {
   /** 重新计算 actionable：步骤要么待运行，要么已经在跑，且依赖都已 completed/skipped。 */
-  refreshExecutionPlan(plan: ExecutionTaskPlanStep[]): ExecutionTaskPlanStep[] {
+  public refreshExecutionPlan(plan: ExecutionTaskPlanStep[]): ExecutionTaskPlanStep[] {
     const statusById = new Map(plan.map((step) => [step.id, step.status]))
 
     return plan.map((step) => ({
@@ -30,7 +30,7 @@ class ExecPlanState {
     }))
   }
 
-  findFirstActionableSelfStep(
+  public findFirstActionableSelfStep(
     plan: ExecutionTaskPlanStep[],
     roleId: AgentRoleId | null,
   ): ExecutionTaskPlanStep | null {
@@ -46,7 +46,7 @@ class ExecPlanState {
     ) ?? null
   }
 
-  resolveRecommendedAction(task: ExecutionTaskRecord): ExecutionTaskRecommendedAction | null {
+  public resolveRecommendedAction(task: ExecutionTaskRecord): ExecutionTaskRecommendedAction | null {
     const plan = this.refreshExecutionPlan(task.executionPlan)
     if (!plan.length) {
       return null
@@ -111,7 +111,7 @@ class ExecPlanState {
     return null
   }
 
-  resolveExecutionAdvice(task: ExecutionTaskRecord): ExecutionTaskExecutionAdvice | null {
+  public resolveExecutionAdvice(task: ExecutionTaskRecord): ExecutionTaskExecutionAdvice | null {
     const recommendedAction = this.resolveRecommendedAction(task)
     if (!recommendedAction) {
       return null
@@ -161,7 +161,7 @@ class ExecPlanState {
     }
   }
 
-  selectPreferredActionableDelegatedStep(
+  public selectPreferredActionableDelegatedStep(
     plan: ExecutionTaskPlanStep[],
   ): ExecutionTaskPlanStep | null {
     const actionableSteps = plan.filter((step) =>

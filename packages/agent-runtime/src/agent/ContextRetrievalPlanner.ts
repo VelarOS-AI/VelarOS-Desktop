@@ -4,6 +4,7 @@ import type {
   ChatContextRetrievalHandle,
   SerializedMessage,
 } from '@velaros/core/types'
+import { logRuntime } from '@velaros/core/logger'
 
 import {
   DynamicHandlesInstruction,
@@ -15,6 +16,7 @@ const MaxHandles = 80
 const MaxInjectedHandles = 40
 const MaxSummaryChars = 180
 const MaxInlineChars = 8_000
+const log = logRuntime.tag('ContextRetrievalPlanner')
 
 interface BuildContextRetrievalHandlesInput {
   sessionId: string
@@ -29,7 +31,10 @@ function truncate(value: string, maxChars: number): string {
 function estimateSerializedChars(value: unknown): number {
   try {
     return JSON.stringify(value).length
-  } catch {
+  } catch (error) {
+    log.debug('估算上下文检索句柄大小失败，使用字符串长度兜底', {
+      error: String(error),
+    })
     return String(value).length
   }
 }
@@ -48,8 +53,10 @@ function buildMessageSummary(message: SerializedMessage): string {
   return parts.join(' | ') || `${message.role} message`
 }
 
+/** 负责为压缩上下文生成动态检索句柄，并把索引注入模型历史。 */
 class ContextRetrievalPlanner {
-  buildHandles(input: BuildContextRetrievalHandlesInput): ChatContextRetrievalHandle[] {
+  /** 根据会话消息构建可供后续轮次按需读取的检索句柄。 */
+  public buildHandles(input: BuildContextRetrievalHandlesInput): ChatContextRetrievalHandle[] {
     const handles: ChatContextRetrievalHandle[] = []
 
     input.messages.forEach((message, messageIndex) => {
@@ -97,7 +104,8 @@ class ContextRetrievalPlanner {
     return this.prioritizeHandles(handles)
   }
 
-  injectRetrievalIndex(
+  /** 把检索句柄索引注入模型历史，供后续轮次按需读取压缩细节。 */
+  public injectRetrievalIndex(
     history: ModelMessage[],
     handles: ChatContextRetrievalHandle[]
   ): ModelMessage[] {
@@ -165,7 +173,7 @@ class ContextRetrievalPlanner {
         `- ${handle.id} | ${handle.kind}${role}${tool} | ` +
         `${handle.estimatedChars} chars | ${handle.summary}`
       if (inlineChars + entry.length > MaxInlineChars) {
-        lines.push('- retrieval handle budget exhausted; use available handles first.')
+        lines.push('- 检索句柄内联预算已用尽；请先使用已经可见的句柄。')
         break
       }
 

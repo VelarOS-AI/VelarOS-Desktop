@@ -6,6 +6,39 @@ let msgCounter = 0
 let traceCounter = 0
 let sessionCounter = 0
 
+type ChatRuntimeProgressFields = Pick<
+  ChatRuntimeState,
+  'status' | 'teamPhase' | 'activeTurn' | 'completedTurns'
+>
+
+type ChatRuntimeContextFields = Pick<
+  ChatRuntimeState,
+  | 'isContextCompacting'
+  | 'contextCompaction'
+  | 'lastContextCompactionAt'
+  | 'lastContextUsageEstimate'
+  | 'usageTelemetry'
+  | 'evidenceLedger'
+>
+
+type ChatRuntimeConnectionFields = Pick<
+  ChatRuntimeState,
+  'lastError' | 'connectionRetryAttempt' | 'connectionRetryMaxAttempts' | 'connectionRetryMessage'
+>
+
+type ChatRuntimeRunFields = Pick<
+  ChatRuntimeState,
+  'lastRunStartedAt' | 'lastRunFinishedAt'
+>
+
+type ChatRuntimeAwaitingFields = Pick<
+  ChatRuntimeState,
+  | 'awaitingConfirmationExecutionId'
+  | 'awaitingConfirmationMessage'
+  | 'awaitingInputExecutionId'
+  | 'awaitingInputQuestion'
+>
+
 export const genId = (): string => `msg-${Date.now()}-${++msgCounter}`
 export const genTraceId = (): string => `trace-${Date.now()}-${++traceCounter}`
 export const genSessionId = (): string => `session-${Date.now()}-${++sessionCounter}`
@@ -32,11 +65,14 @@ export const createAssistantTextMessage = (
   timestamp: Date.now(),
 })
 
-export const createRuntimeState = (): ChatRuntimeState => ({
+const createRuntimeProgressFields = (): ChatRuntimeProgressFields => ({
   status: 'idle',
   teamPhase: null,
   activeTurn: null,
   completedTurns: 0,
+})
+
+const createRuntimeContextFields = (): ChatRuntimeContextFields => ({
   isContextCompacting: false,
   contextCompaction: {
     status: 'idle',
@@ -50,16 +86,33 @@ export const createRuntimeState = (): ChatRuntimeState => ({
   lastContextUsageEstimate: null,
   usageTelemetry: [],
   evidenceLedger: [],
+})
+
+const createRuntimeConnectionFields = (): ChatRuntimeConnectionFields => ({
   lastError: null,
   connectionRetryAttempt: null,
   connectionRetryMaxAttempts: null,
   connectionRetryMessage: null,
+})
+
+const createRuntimeRunFields = (): ChatRuntimeRunFields => ({
   lastRunStartedAt: null,
   lastRunFinishedAt: null,
+})
+
+const createRuntimeAwaitingFields = (): ChatRuntimeAwaitingFields => ({
   awaitingConfirmationExecutionId: null,
   awaitingConfirmationMessage: null,
   awaitingInputExecutionId: null,
   awaitingInputQuestion: null,
+})
+
+export const createRuntimeState = (): ChatRuntimeState => ({
+  ...createRuntimeProgressFields(),
+  ...createRuntimeContextFields(),
+  ...createRuntimeConnectionFields(),
+  ...createRuntimeRunFields(),
+  ...createRuntimeAwaitingFields(),
 })
 
 export function createSession(

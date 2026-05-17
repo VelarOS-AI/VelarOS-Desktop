@@ -18,10 +18,6 @@
     "./contracts": {
       "types": "./dist/contracts.d.ts",
       "import": "./dist/contracts.js"
-    },
-    "./preload-api": {
-      "types": "./dist/preload-api.d.ts",
-      "import": "./dist/preload-api.js"
     }
   },
   "files": [

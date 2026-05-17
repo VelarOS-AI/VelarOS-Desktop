@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
+import { logRuntime } from '@velaros/core/logger'
+
 import type { AirJellyGatewayRuntimeConfig } from './AirJellyGatewaySigner'
 
 export interface AirJellySession {
@@ -16,8 +18,10 @@ export interface AirJellySession {
  * 新登录/刷新后的 session 会写回桌面端 cache。
  */
 class AirJellyGatewaySessionStore {
+  private readonly log = logRuntime.tag('AirJellyGatewaySessionStore')
+
   /** 返回可用 session 候选，优先桌面端缓存，其次 AirJelly 应用缓存。 */
-  getSessionCandidates(config: AirJellyGatewayRuntimeConfig): AirJellySession[] {
+  public getSessionCandidates(config: AirJellyGatewayRuntimeConfig): AirJellySession[] {
     return [
       this.readSessionFile(config.sessionCachePath),
       this.readSessionFile(config.airJellyAuthStoragePath),
@@ -25,7 +29,7 @@ class AirJellyGatewaySessionStore {
   }
 
   /** 规范化并持久化最新 session。 */
-  rememberSession(
+  public rememberSession(
     config: AirJellyGatewayRuntimeConfig,
     session: Record<string, unknown>,
     previousRefreshToken: string
@@ -83,7 +87,8 @@ class AirJellyGatewaySessionStore {
           }
         }
       }
-    } catch {
+    } catch (error) {
+      this.log.debug('failed to read AirJelly session file', { path, error })
       return null
     }
 
@@ -99,7 +104,8 @@ class AirJellyGatewaySessionStore {
     if (typeof value === 'string') {
       try {
         return this.normalizeSession(JSON.parse(value) as unknown)
-      } catch {
+      } catch (error) {
+        this.log.debug('failed to parse nested AirJelly session JSON string', { error })
         return null
       }
     }

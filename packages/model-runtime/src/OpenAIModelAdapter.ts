@@ -5,6 +5,7 @@ import {
   OpenRouterAutoModelId,
   OpenRouterFreeModelId,
 } from '@velaros/core/constants/modelCatalog'
+import { logRuntime } from '@velaros/core/logger'
 import type {
   ChatProviderId,
   ModelRequestOptions,
@@ -31,12 +32,14 @@ interface NormalizedOpenRouterRouting {
  * auto-router 插件和 provider 偏好，因此单独做 routing 归一化。
  */
 class OpenAIModelAdapter extends ModelAdapter {
+  private readonly log = logRuntime.tag('OpenAIModelAdapter')
+
   constructor(providerIds: readonly ChatProviderId[]) {
     super(providerIds)
   }
 
   /** 创建 AI SDK LanguageModel 工厂。 */
-  createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
+  public createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
     const apiKey = this.requireApiKey(config)
     const baseURL = this.resolveBaseURL(config)
 
@@ -64,7 +67,7 @@ class OpenAIModelAdapter extends ModelAdapter {
   }
 
   /** OpenAI/OpenRouter embedding 请求。 */
-  createEmbeddingRequest(
+  public createEmbeddingRequest(
     config: ModelAdapterConfig,
     model: string,
     texts: string[]
@@ -151,7 +154,10 @@ class OpenAIModelAdapter extends ModelAdapter {
         ...init,
         body: JSON.stringify(nextBody),
       }
-    } catch {
+    } catch (error) {
+      this.log.debug('failed to inject OpenRouter routing request body; keeping original init', {
+        error,
+      })
       return init
     }
   }

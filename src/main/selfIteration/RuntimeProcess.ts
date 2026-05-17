@@ -13,6 +13,7 @@ import { shellEnvService } from '../storage/core/ShellEnv'
 
 /** 进程状态中保留的最近输出长度，完整日志仍写入文件。 */
 const MAX_RECENT_OUTPUT_CHARS = 16_000
+const log = Log.tag('RuntimeProcessStore')
 
 /** 构造运行目标环境变量时需要的上下文。 */
 interface RuntimeProcessEnvInput {
@@ -48,7 +49,7 @@ class RuntimeProcessStore {
   constructor(private readonly options: RuntimeProcessStoreOptions) {}
 
   /** 获取状态快照，并用真实子进程状态修正 running/exited。 */
-  getState(): RuntimeTargetProcessState {
+  public getState(): RuntimeTargetProcessState {
     return {
       ...this.state,
       status: this.resolveLiveStatus(),
@@ -64,7 +65,7 @@ class RuntimeProcessStore {
    *   idle -> starting -> failed   （spawn 直接异常）
    * 端口分配走 findAvailablePort，TOCTOU 风险存在但属于可接受范围。
    */
-  async start(
+  public async start(
     command: string,
     cwd: string,
     workspace: RuntimeTargetWorkspace | null = null
@@ -200,7 +201,7 @@ class RuntimeProcessStore {
   }
 
   /** 停止运行目标；force=true 时使用 SIGKILL。 */
-  stop(force = false): RuntimeTargetProcessState {
+  public stop(force = false): RuntimeTargetProcessState {
     if (
       !this.child ||
       this.resolveLiveStatus() === 'exited' ||
@@ -232,7 +233,7 @@ class RuntimeProcessStore {
   }
 
   /** 释放资源，通常在应用退出或服务销毁时调用。 */
-  dispose(): void {
+  public dispose(): void {
     this.stop(true)
     this.cleanupHandles()
   }
@@ -248,7 +249,13 @@ class RuntimeProcessStore {
     try {
       process.kill(killPid, signal)
       return
-    } catch {
+    } catch (error) {
+      log.debug('failed to terminate runtime process group; falling back to process pid', {
+        pid,
+        killPid,
+        signal,
+        error,
+      })
       // Fall back to the shell process if the process group is already gone.
     }
 

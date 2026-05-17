@@ -6,6 +6,7 @@ const RESULT_SUMMARY_LIMIT = 180
 const RESULT_DETAILS_LIMIT = 1200
 const VERIFICATION_SUMMARY_LIMIT = 500
 const MAX_CHANGED_FILES = 8
+const log = typeof Log === 'undefined' ? null : Log.tag('workbench-action-result-evidence')
 
 export interface WorkbenchActionRunVerificationEvidence {
   command: string | null
@@ -106,7 +107,10 @@ function readResultRecord(block: ToolCallBlock): Record<string, unknown> | null 
 
   try {
     return asRecord(JSON.parse(block.serializedResult))
-  } catch {
+  } catch (error) {
+    log?.debug('解析 action 工具结果失败，跳过结构化证据', {
+      error: String(error),
+    })
     return null
   }
 }

@@ -1,3 +1,8 @@
+import {
+  isInternalWorkspaceEntryName,
+  shouldSkipWorkspaceToolDirectory,
+} from '@shared/constants/workspaceVisibility'
+
 /**
  * Normalise a workspace-relative path for agent signal bookkeeping (posix slashes, safe segments).
  * Returns null when empty or path-traversal unsafe.
@@ -15,6 +20,8 @@ export function shouldIgnoreRelativeWorkspacePath(rel: string): boolean {
   const norm = rel.replace(/\\/g, '/')
   const segments = norm.split('/').filter(Boolean)
   return segments.some(
-    (s) => s === '.git' || s === 'node_modules' || s === '.velaros-chat-payloads.json',
+    (segment, index) =>
+      shouldSkipWorkspaceToolDirectory(segment) ||
+      (index === segments.length - 1 && isInternalWorkspaceEntryName(segment)),
   )
 }

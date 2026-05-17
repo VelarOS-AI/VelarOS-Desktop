@@ -29,7 +29,7 @@ Main-process code: `src/main/workspace/domain/signals/`.
 | --- | --- |
 | `WorkspaceAgentSignalsCoordinator` | Facade: `start` / `dispose`, `recordFromWorkbench` (IPC), `consumeHintsForAgentTurn` (drain touches → coding session → prompt hints). |
 | `WorkspaceAgentSignalsStore` | Per-root filesystem touch sets + Workbench editor snapshot with TTL. |
-| `WorkspaceFilesystemWatcher` | Listens to `WorkspaceRootService` root mutations; debounced recursive `fs.watch` → store. |
+| `WorkspaceFilesystemWatcher` | Watches user project roots for active execution sessions; root mutations refresh debounced recursive `fs.watch` handles → store. |
 | `constants.ts`, `workspaceAgentPathUtils.ts` | Debounce/TTL/cooldown timings and shared relative-path normalization (also used by `CodingSessionTracker`). |
 
 Renderer: `@shared/constants/workspaceAgentSignals` exports `WorkbenchAgentSignalsReportDebounceMs`; hook `useWorkbenchAgentWorkspaceSignalsReporting` batches IPC to `Workbench_ReportAgentWorkspaceSignals`. Pass **`chatSessionId`** when the sidebar active session is a **chat** session so editor focus hints align with `ToolContext.sessionId`; non-chat sessions use `chatSessionId: null` (`__none__` bucket).

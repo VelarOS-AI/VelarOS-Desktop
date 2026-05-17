@@ -71,7 +71,7 @@ export class LogRuntime implements GlobalLog {
     })
   }
 
-  init(options: boolean | Partial<LogRuntimeOptions>): void {
+  public init(options: boolean | Partial<LogRuntimeOptions>): void {
     if (typeof options === 'boolean') {
       this.configure({
         environment: options ? 'development' : 'production',
@@ -83,7 +83,7 @@ export class LogRuntime implements GlobalLog {
     this.configure(options)
   }
 
-  configure(options: Partial<LogRuntimeOptions>): void {
+  public configure(options: Partial<LogRuntimeOptions>): void {
     this.state = resolveState({
       ...this.state,
       ...options,
@@ -93,15 +93,15 @@ export class LogRuntime implements GlobalLog {
     })
   }
 
-  setLevel(level: LogLevel): void {
+  public setLevel(level: LogLevel): void {
     this.configure({ level })
   }
 
-  pause(): void {
+  public pause(): void {
     this.isPaused = true
   }
 
-  resume(): void {
+  public resume(): void {
     if (!this.isPaused) return
 
     this.isPaused = false
@@ -112,11 +112,11 @@ export class LogRuntime implements GlobalLog {
     }
   }
 
-  tag(scope: string, context: LogContext = {}): Logger {
+  public tag(scope: string, context: LogContext = {}): Logger {
     return new Logger(this, scope, context)
   }
 
-  event(name: string, payload: LogContext = {}): void {
+  public event(name: string, payload: LogContext = {}): void {
     this.writeEvent({
       scope: 'App',
       name,
@@ -125,7 +125,7 @@ export class LogRuntime implements GlobalLog {
     })
   }
 
-  addTransport(transport: LogTransport): void {
+  public addTransport(transport: LogTransport): void {
     if (this.transports.has(transport.id)) {
       throw new LogError('LogRuntime', `Transport already exists: ${transport.id}`)
     }
@@ -133,7 +133,7 @@ export class LogRuntime implements GlobalLog {
     this.transports.set(transport.id, transport)
   }
 
-  tryAddTransport(transport: LogTransport): boolean {
+  public tryAddTransport(transport: LogTransport): boolean {
     if (this.transports.has(transport.id)) {
       return false
     }
@@ -142,7 +142,7 @@ export class LogRuntime implements GlobalLog {
     return true
   }
 
-  removeTransport(id: string): boolean {
+  public removeTransport(id: string): boolean {
     const transport = this.transports.get(id)
     if (!transport) return false
 
@@ -151,15 +151,15 @@ export class LogRuntime implements GlobalLog {
     return true
   }
 
-  hasTransport(id: string): boolean {
+  public hasTransport(id: string): boolean {
     return this.transports.has(id)
   }
 
-  listTransports(): string[] {
+  public listTransports(): string[] {
     return Array.from(this.transports.keys())
   }
 
-  async flush(): Promise<void> {
+  public async flush(): Promise<void> {
     const pending = Array.from(this.pendingTasks)
     if (pending.length) {
       await Promise.allSettled(pending)
@@ -171,7 +171,7 @@ export class LogRuntime implements GlobalLog {
     }
   }
 
-  async dispose(): Promise<void> {
+  public async dispose(): Promise<void> {
     await this.flush()
 
     const disposeTasks = filterDefined(Array.from(this.transports.values(), (transport) => transport.dispose?.()))
@@ -180,15 +180,15 @@ export class LogRuntime implements GlobalLog {
     }
   }
 
-  createAssertionError(scope: string, message: string, options: LogErrorOptions = {}): LogAssertionError {
+  public createAssertionError(scope: string, message: string, options: LogErrorOptions = {}): LogAssertionError {
     return new LogAssertionError(scope, message, options)
   }
 
-  createFailureError(scope: string, message: string, options: LogErrorOptions = {}): LogError {
+  public createFailureError(scope: string, message: string, options: LogErrorOptions = {}): LogError {
     return new LogError(scope, message, options)
   }
 
-  writeMessage(options: WriteMessageOptions): void {
+  public writeMessage(options: WriteMessageOptions): void {
     const record: LogMessageRecord = {
       kind: 'message',
       scope: options.scope,
@@ -207,7 +207,7 @@ export class LogRuntime implements GlobalLog {
     this.emit(record)
   }
 
-  writeEvent(options: WriteEventOptions): void {
+  public writeEvent(options: WriteEventOptions): void {
     const record: LogEventRecord = {
       kind: 'event',
       scope: options.scope,

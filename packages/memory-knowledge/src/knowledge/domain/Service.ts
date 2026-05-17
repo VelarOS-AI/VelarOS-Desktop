@@ -28,32 +28,32 @@ class KnowledgeDomain {
   ) {}
 
   /** 预热知识向量库，通常在应用启动时调用。 */
-  async warmup(): Promise<void> {
+  public async warmup(): Promise<void> {
     await this.vectorStore.warmup()
   }
 
   /** 关闭向量库连接。 */
-  close(): void {
+  public close(): void {
     this.vectorStore.close()
   }
 
   /** 汇总知识库 SQLite、文件索引和向量库诊断。 */
-  async getDiagnostics(): Promise<KnowledgeDiagnostics> {
+  public async getDiagnostics(): Promise<KnowledgeDiagnostics> {
     return this.knowledgeMaintenanceService.getDiagnostics()
   }
 
   /** 手动重建一批知识文档索引。 */
-  async reindexKnowledge(options: KnowledgeReindexOptions = {}): Promise<KnowledgeReindexResult> {
+  public async reindexKnowledge(options: KnowledgeReindexOptions = {}): Promise<KnowledgeReindexResult> {
     return this.knowledgeMaintenanceService.reindexKnowledge(options)
   }
 
   /** 启动时维护，例如补建 pending/failed/outdated 文档索引。 */
-  async runStartupMaintenance(): Promise<KnowledgeStartupMaintenanceResult> {
+  public async runStartupMaintenance(): Promise<KnowledgeStartupMaintenanceResult> {
     return this.knowledgeMaintenanceService.runStartupMaintenance()
   }
 
   /** 确保工作区文档类知识已经同步。 */
-  async ensureWorkspaceSynced(
+  public async ensureWorkspaceSynced(
     workspaceRoot: string,
     options: KnowledgeWorkspaceSyncOptions = {}
   ): Promise<KnowledgeWorkspaceSyncResult> {
@@ -65,7 +65,7 @@ class KnowledgeDomain {
    *
    * 执行流程：判断要搜文档还是代码 -> 必要时同步文件 -> 代码搜索先筛候选文档 -> 交给 QueryService 混合搜索。
    */
-  async searchKnowledge(
+  public async searchKnowledge(
     query: string,
     options: KnowledgeSearchOptions
   ): Promise<KnowledgeSearchResult[]> {

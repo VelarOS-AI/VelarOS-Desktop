@@ -44,9 +44,9 @@ interface QueryTurnEvents {
   emitRuntime(event: ChatRuntimeEvent): void
   emitTextDelta?(text: string): void
   /**
-   * 可选：thinking model 的推理 delta 转发入口。
-   * 子 Agent 默认不向 UI 投影 thinking，但 team / 调试面板可以注册此 listener，
-   * 否则 reasoning token 会"只付费、看不见"。
+   * 可选：推理模型的增量内容转发入口。
+   * 子智能体默认不向界面投影推理内容，但团队模式或调试面板可以注册监听器，
+   * 否则推理 token 会"只付费、看不见"。
    */
   emitReasoningDelta?(payload: StreamReasoningPayload): void
   emitToolStart?(payload: StreamToolCallPayload): void
@@ -72,15 +72,15 @@ export interface QueryTurnResult {
 }
 
 /**
- * 子 Agent / 团队 worker 用的"非交互式" 单轮调用 helper。
+ * 子智能体和团队执行单元使用的非交互式单轮调用工具。
  *
- * 命名陷阱：尽管叫 "Query"，内部仍然走 AI SDK `streamText` + `fullStream`——
- * 这是为了能在 stream 中实时 enqueue 工具调用、保证与 `StreamTurn` 一致的并发执行行为。
+ * 命名陷阱：尽管叫 Query，内部仍然走流式模型调用，
+ * 这样可以在事件流中实时排入工具调用，保证与流式轮次一致的并发执行行为。
  * 它跟 `StreamTurn` 真正的区别只有两条：
- *   1. 不会向 UI 投影 textDelta / reasoningDelta（除非 `streamTextDeltas=true`），父 Agent 把累计文本作为工具结果使用。
- *   2. 工具结果直接在本轮内追加进 history，调用方不需要再单独调 appendToolResultsToHistory。
+ *   1. 不会向界面投影文本或推理增量（除非显式打开流式文本），父智能体把累计文本作为工具结果使用。
+ *   2. 工具结果直接在本轮内追加进历史，调用方不需要再单独追加工具结果。
  *
- * usage telemetry 里 `turn: null` 也是这个原因——子 Agent 没有面向 UI 的 turn 计数轴。
+ * 用量遥测里 `turn: null` 也是这个原因：子智能体没有面向界面的轮次计数轴。
  */
 class QueryTurn {
   private readonly connectionRetryHelper = new AgentConnectionRetryHelper()
@@ -95,7 +95,7 @@ class QueryTurn {
     this.executionPolicy = new ToolExecutionPolicy(toolRegistry)
   }
 
-  async executeQueryTurn(args: ExecuteQueryTurnArgs): Promise<QueryTurnResult> {
+  public async executeQueryTurn(args: ExecuteQueryTurnArgs): Promise<QueryTurnResult> {
     const turnState = {
       hasVisibleOutput: false,
       hasToolUse: false,

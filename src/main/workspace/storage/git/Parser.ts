@@ -18,7 +18,7 @@ const DEFAULT_GIT_DIFF_MAX_CHARS = 20_000
  */
 class GitParser {
   /** 解析 `git status --short --branch` 输出。 */
-  createStatusResult(rawStatus: string): WorkspaceGitStatusResult {
+  public createStatusResult(rawStatus: string): WorkspaceGitStatusResult {
     const lines = rawStatus
       .split(/\r?\n/)
       .map((line) => line.trimEnd())
@@ -62,7 +62,7 @@ class GitParser {
   }
 
   /** 包装 diff 文本并按最大字符数截断。 */
-  createDiffResult(
+  public createDiffResult(
     rawDiff: string,
     staged: boolean,
     path?: string,
@@ -81,7 +81,7 @@ class GitParser {
   }
 
   /** 解析 `git diff --numstat` 输出，二进制文件用 -/- 表示。 */
-  createLineStatsResult(rawNumstat: string): WorkspaceGitLineStats {
+  public createLineStatsResult(rawNumstat: string): WorkspaceGitLineStats {
     const initial: WorkspaceGitLineStats = {
       additions: 0,
       deletions: 0,
@@ -107,7 +107,7 @@ class GitParser {
   }
 
   /** 解析自定义格式的 branch 列表：name、当前分支标记、upstream。 */
-  createBranchListResult(rawBranches: string): WorkspaceGitBranch[] {
+  public createBranchListResult(rawBranches: string): WorkspaceGitBranch[] {
     return rawBranches
       .split(/\r?\n/)
       .map((line) => line.trimEnd())
@@ -129,7 +129,7 @@ class GitParser {
    *
    * git log 使用单元分隔符和记录分隔符输出，能减少 subject/refs 中普通字符造成的解析歧义。
    */
-  createLogResult(rawLog: string): WorkspaceGitLogEntry[] {
+  public createLogResult(rawLog: string): WorkspaceGitLogEntry[] {
     return rawLog
       .split('\x1e')
       .map((record) => record.trim())
@@ -162,7 +162,7 @@ class GitParser {
   }
 
   /** 根据当前变更生成一个简短默认提交信息。 */
-  createCommitMessage(status: WorkspaceGitStatusResult): string {
+  public createCommitMessage(status: WorkspaceGitStatusResult): string {
     const entries = status.entries
     if (!entries.length) {
       return 'Update workspace changes'

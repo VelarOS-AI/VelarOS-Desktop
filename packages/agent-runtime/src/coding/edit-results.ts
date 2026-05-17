@@ -12,11 +12,11 @@ class EditResults {
     this.officeTools = new Set(options.officeToolNames)
   }
 
-  isWorkspaceEditTool(toolName: string): boolean {
+  public isWorkspaceEditTool(toolName: string): boolean {
     return this.editTools.has(toolName)
   }
 
-  isSkippedOrUnchangedResult(result: unknown): boolean {
+  public isSkippedOrUnchangedResult(result: unknown): boolean {
     if (!result || typeof result !== 'object') {
       return false
     }
@@ -25,7 +25,7 @@ class EditResults {
     return record.skipped === true || record.changed === false
   }
 
-  isNonCodingArtifactEdit(toolName: string, result: unknown): boolean {
+  public isNonCodingArtifactEdit(toolName: string, result: unknown): boolean {
     if (this.officeTools.has(toolName)) {
       return true
     }
@@ -38,7 +38,7 @@ class EditResults {
     return modifiedPaths.length > 0 && !hasRelevantVerificationPaths(modifiedPaths)
   }
 
-  extractModifiedPaths(result: unknown): string[] {
+  public extractModifiedPaths(result: unknown): string[] {
     if (!result || typeof result !== 'object') {
       return []
     }

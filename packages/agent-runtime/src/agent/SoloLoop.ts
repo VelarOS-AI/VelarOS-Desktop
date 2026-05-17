@@ -235,7 +235,7 @@ class SoloStreamLoop<
   }
 
   /** 运行完整 solo loop，直到完成、失败、中断或达到 maxSteps。 */
-  async execute(
+  public async execute(
     args: ExecuteSoloModeStreamLoopArgs<TContext, TEvents>
   ): Promise<SoloModeStreamLoopResult> {
     let codingSignals = args.codingSignals ?? null
@@ -256,10 +256,10 @@ class SoloStreamLoop<
           const refreshed = await args.refreshCodingSignals(args.history)
           if (refreshed !== null) {
             codingSignals = refreshed
-            this.log.debug('coding signals refreshed', { turn })
+            this.log.debug('编码信号已刷新', { turn })
           }
         } catch (error) {
-          this.log.warn('failed to refresh coding signals', {
+          this.log.warn('刷新编码信号失败', {
             turn,
             error: error instanceof Error ? error.message : String(error),
           })

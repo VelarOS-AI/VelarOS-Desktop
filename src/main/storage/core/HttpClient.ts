@@ -3,6 +3,7 @@ import { AppError } from '@shared/error'
 import { Singleton } from './Singleton'
 
 const DEFAULT_TIMEOUT_MS = 30_000
+const log = Log.tag('HttpClient')
 
 /** JSON 请求参数。 */
 interface JsonRequestOptions {
@@ -25,7 +26,7 @@ class HttpClient extends Singleton {
   }
 
   /** 发送 JSON 请求并解析 JSON 响应。 */
-  async requestJson<TResponse>(options: JsonRequestOptions): Promise<TResponse> {
+  public async requestJson<TResponse>(options: JsonRequestOptions): Promise<TResponse> {
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS)
 
@@ -66,7 +67,7 @@ class HttpClient extends Singleton {
   }
 
   /** POST JSON 快捷入口。 */
-  async postJson<TResponse>(
+  public async postJson<TResponse>(
     url: string,
     options: Omit<JsonRequestOptions, 'method' | 'url'> = {}
   ): Promise<TResponse> {
@@ -82,7 +83,10 @@ class HttpClient extends Singleton {
     try {
       const text = (await response.text()).trim()
       return text ? text.slice(0, 200) : ''
-    } catch {
+    } catch (error) {
+      log.debug('读取 HTTP 错误响应正文失败，使用空详情', {
+        error: String(error),
+      })
       return ''
     }
   }

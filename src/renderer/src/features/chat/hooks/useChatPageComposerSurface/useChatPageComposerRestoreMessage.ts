@@ -8,6 +8,8 @@ import {
 } from '@utils/chat/chatComposer.utils'
 import { rendererIpc } from '@/ipc'
 
+const log = Log.tag('chat-page-composer-restore-message')
+
 async function restoreComposerAttachmentFile(
   sessionId: string,
   attachment: ChatAttachmentMeta
@@ -44,7 +46,12 @@ async function restoreComposerAttachmentFile(
     })
 
     return file
-  } catch {
+  } catch (error) {
+    log.debug('恢复消息附件文件失败，跳过该附件', {
+      sessionId,
+      path,
+      error: String(error),
+    })
     return null
   }
 }

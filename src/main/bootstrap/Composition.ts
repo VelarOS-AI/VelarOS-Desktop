@@ -48,7 +48,7 @@ class MainComposition {
   constructor(private readonly desktopActions: SystemRuntimeDesktopActions = {}) {}
 
   /** 创建完整的主进程服务包；调用方只需要 warmup/register/dispose。 */
-  createServiceBundle(): ServiceBundle {
+  public createServiceBundle(): ServiceBundle {
     // 配置和工具注册表是横向依赖，先创建，后面的运行时都会用到。
     const configStore = new ConfigStore()
     const configService = new ConfigService(configStore)

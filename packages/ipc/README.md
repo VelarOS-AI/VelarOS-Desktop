@@ -13,10 +13,10 @@ Desktop app IPC 的唯一契约包。
 - `@velaros/ipc`
 - `@velaros/ipc/channels`
 - `@velaros/ipc/contracts`
-- `@velaros/ipc/preload-api`
 
 ## Boundary
 
 - 可以依赖 `@velaros/core` 的公共类型。
+- Electron IPC 调用/注册由 `@electron-toolkit/typed-ipc` 和 `@electron-toolkit/preload` 承接。
 - 不依赖 Electron、main、preload 或 renderer 实现。
 - main/preload/renderer 只能消费这里的 IPC 契约，不再从 `src/shared` 转接。

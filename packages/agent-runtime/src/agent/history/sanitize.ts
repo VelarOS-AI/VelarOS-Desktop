@@ -89,6 +89,7 @@ function stringifyForComparison(value: unknown): string {
   try {
     return JSON.stringify(value) ?? 'undefined'
   } catch {
+    // arch-guard:silent-catch-ok JSON stringify fallback participates in equality checks and must stay allocation-light.
     return String(value)
   }
 }
@@ -367,6 +368,7 @@ function isAlreadyTruncatedSummary(value: string): boolean {
     const parsed = JSON.parse(value)
     return !!parsed && typeof parsed === 'object' && parsed.__truncated === true
   } catch {
+    // arch-guard:silent-catch-ok Non-JSON tool output is expected here; false is the explicit fallback.
     return false
   }
 }
@@ -628,7 +630,7 @@ function buildStaleWorkspaceReadReplacement(
   return {
     stale: true,
     reason:
-      'This read snapshot predates the latest revision tracked for this path (a workspace mutation or a newer read advanced the head revision).',
+      '这个读取快照早于该路径当前记录的最新版本；可能是工作区变更或更新的读取推进了版本。',
     path,
     obsoleteRevision,
     currentRevision,
@@ -643,7 +645,7 @@ function buildExternalFilesystemStaleReplacement(
   return {
     stale: true,
     reason:
-      'Filesystem activity was detected for this path outside the workspace kernel transaction stream (for example Workbench saves or external editors).',
+      '检测到该路径在工作区内核事务流之外发生文件活动，例如工作台保存或外部编辑器修改。',
     path,
     obsoleteRevision,
     currentRevision: 'external-filesystem-change',
@@ -937,7 +939,7 @@ export function sanitizeModelHistory(
   if (aggregateBudget.truncatedCount > 0) {
     // 主链路截断属于"模型已经看不到这部分历史工具输出"的不可逆事件，至少要在文件日志里留痕，
     // 方便定位"为什么 Agent 突然忘了之前 grep 的内容"这类问题。
-    sanitizeLog.warn('aggregate tool-result budget exceeded; truncated old results', {
+    sanitizeLog.warn('工具结果总预算超限，已截断旧结果', {
       truncatedCount: aggregateBudget.truncatedCount,
       bytesSaved: aggregateBudget.bytesSaved,
       budgetCharsCap: MaxModelHistoryToolResultsSerializedLength,

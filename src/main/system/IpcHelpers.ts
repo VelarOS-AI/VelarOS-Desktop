@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, type IpcMainInvokeEvent,shell } from 'electron'
 
 import { AppError } from '@shared/error'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 import type {
   SystemBrowserScreenshotRequest,
   SystemRelaunchAppRequest,
@@ -93,10 +94,10 @@ async function relaunchDevelopmentApp(
     reason: request?.reason ?? null,
   })
 
-  setTimeout(() => {
+  void TimerScope.sleep(120, { label: 'relaunchDevelopmentApp' }).then(() => {
     app.relaunch()
     app.quit()
-  }, 120)
+  })
 }
 
 async function openMicrophoneSettings(): Promise<void> {

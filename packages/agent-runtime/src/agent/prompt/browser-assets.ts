@@ -3,6 +3,9 @@ import type {
   BrowserWorkspaceArtifactKind,
   WorkspaceFileEntry,
 } from '@velaros/core/types'
+import { logRuntime } from '@velaros/core/logger'
+
+const log = logRuntime.tag('BrowserAssetsPrompt')
 
 interface BrowserWorkspaceAssetFileApi {
   listFiles(options: {
@@ -80,7 +83,13 @@ async function listBrowserArtifactGroup(
       count: filePaths.length,
       paths: filePaths,
     }
-  } catch {
+  } catch (error) {
+    log.debug('列出浏览器 workspace artifact 失败，跳过该 artifact 分组', {
+      group: group.kind,
+      directory: group.directory,
+      workspaceRoot: context.workspaceRoot,
+      error: String(error),
+    })
     return null
   }
 }

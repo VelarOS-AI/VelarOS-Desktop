@@ -8,6 +8,9 @@ import type {
   MemoryScopeOptions,
 } from '@velaros/core/types'
 import type { ChatProviderId } from '@velaros/core/types'
+import { logRuntime } from '@velaros/core/logger'
+
+const log = logRuntime.tag('MemoryRepositoryRows')
 
 /** SQLite memories 表的一行，字段名保持数据库 snake_case。 */
 export interface MemoryRow {
@@ -76,12 +79,12 @@ interface MemoryEmbeddingRuntimeSelection {
  */
 class MemoryRows {
   /** 序列化 JSON 字段。 */
-  serializeJson(value: unknown): string {
+  public serializeJson(value: unknown): string {
     return JSON.stringify(value)
   }
 
   /** 把标签转为 FTS 可索引文本。 */
-  buildSearchTagsText(tags: string[]): string {
+  public buildSearchTagsText(tags: string[]): string {
     return tags
       .map((tag) => tag.trim())
       .filter((tag) => !tag.isBlank)
@@ -89,7 +92,7 @@ class MemoryRows {
   }
 
   /** 将 SQLite 行映射成领域层 MemoryRecord。 */
-  mapMemoryRow(row: MemoryRow): MemoryRecord {
+  public mapMemoryRow(row: MemoryRow): MemoryRecord {
     const kind: MemoryKind = isMemoryKind(row.kind) ? row.kind : MemoryKinds.USER
 
     return {
@@ -115,7 +118,7 @@ class MemoryRows {
   }
 
   /** 构造通用记忆范围过滤条件。 */
-  buildMemoryScopeWhereClause(
+  public buildMemoryScopeWhereClause(
     options: MemoryScopeOptions,
     alias?: string
   ): { sql: string; params: SqlParam[] } {
@@ -166,7 +169,7 @@ class MemoryRows {
   }
 
   /** 构造 kind IN (...) 条件。 */
-  buildKindWhereClause(
+  public buildKindWhereClause(
     kinds: MemoryKind[] | undefined,
     column = 'kind'
   ): { sql: string; params: SqlParam[] } {
@@ -182,7 +185,7 @@ class MemoryRows {
   }
 
   /** 构造 index_status IN (...) 条件。 */
-  buildIndexStatusWhereClause(
+  public buildIndexStatusWhereClause(
     statuses: MemoryIndexStatus[] | undefined,
     column = 'index_status'
   ): { sql: string; params: SqlParam[] } {
@@ -198,7 +201,7 @@ class MemoryRows {
   }
 
   /** 构造重建索引候选查询。 */
-  buildMemoryReindexQuery(
+  public buildMemoryReindexQuery(
     options: MemoryReindexOptions,
     runtime: MemoryEmbeddingRuntimeSelection | null = null
   ): { sql: string; params: SqlParam[] } {
@@ -245,7 +248,7 @@ class MemoryRows {
   }
 
   /** 将用户输入转为 SQLite FTS MATCH 的安全查询表达式。 */
-  sanitizeFtsQuery(query: string): string {
+  public sanitizeFtsQuery(query: string): string {
     const normalized = query.replace(/[^\p{L}\p{N}\s_-]/gu, ' ').trim()
 
     if (normalized.isBlank) {
@@ -263,7 +266,7 @@ class MemoryRows {
   }
 
   /** 兼容读取旧版本 SQLite 中保存的 embedding JSON。 */
-  parseEmbedding(raw: string): number[] {
+  public parseEmbedding(raw: string): number[] {
     return this.parseJson<number[]>(raw, [])
   }
 
@@ -275,7 +278,10 @@ class MemoryRows {
 
     try {
       return JSON.parse(raw) as T
-    } catch {
+    } catch (error) {
+      log.debug('解析 memory JSON 字段失败，使用 fallback', {
+        error: String(error),
+      })
       return fallback
     }
   }

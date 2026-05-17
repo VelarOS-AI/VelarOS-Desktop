@@ -26,7 +26,7 @@ class AgentSkillRepository {
     this.reload()
   }
 
-  reload(): void {
+  public reload(): void {
     this.skillsById.clear()
     this.roleSkillIds.clear()
 
@@ -39,14 +39,14 @@ class AgentSkillRepository {
     this.lastProviderVersions = this.snapshotProviderVersions()
   }
 
-  listSkillsForRole(roleId: AgentRoleId, selectedSkillIds: string[] = []): AgentSkillDescriptor[] {
+  public listSkillsForRole(roleId: AgentRoleId, selectedSkillIds: string[] = []): AgentSkillDescriptor[] {
     this.reloadIfNeeded()
     return this.getDefinitionsForRole(roleId, selectedSkillIds).map((skill) =>
       this.toDescriptor(skill)
     )
   }
 
-  getSkillMarkdownForRole(roleId: AgentRoleId, selectedSkillIds: string[] = []): string {
+  public getSkillMarkdownForRole(roleId: AgentRoleId, selectedSkillIds: string[] = []): string {
     this.reloadIfNeeded()
     return this.getDefinitionsForRole(roleId, selectedSkillIds)
       .map((skill) => skill.markdown.trim())

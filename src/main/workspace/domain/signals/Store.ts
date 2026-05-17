@@ -17,11 +17,12 @@ export interface WorkbenchAgentEditorSnapshotInput {
 }
 
 /**
- * Accumulates filesystem-relative touches per workspace root and the latest Workbench editor snapshot.
- * Intentionally dumb storage — orchestration lives on {@link WorkspaceAgentSignalsCoordinator}.
+ * 工作区智能体信号存储。
+ *
+ * 按执行会话和工作区根记录文件触碰信息，并保存最近的编辑器焦点快照；编排逻辑留在协调器中。
  */
 class WorkspaceAgentSignalsStore {
-  private readonly touchesByRoot = new Map<string, Set<string>>()
+  private readonly touchesBySessionRoot = new Map<string, Set<string>>()
   private readonly editorSnapshots = new Map<
     string,
     {
@@ -35,6 +36,10 @@ class WorkspaceAgentSignalsStore {
     return resolve(rootPath.trim())
   }
 
+  private sessionRootKey(chatSessionId: string, rootResolved: string): string {
+    return `${chatSessionId.trim()}\0${rootResolved}`
+  }
+
   private editorSnapshotKey(
     chatSessionId: LooseOptional<string>,
     rootResolved: string,
@@ -44,13 +49,19 @@ class WorkspaceAgentSignalsStore {
     return `${sid}\0${rootResolved}`
   }
 
-  /** Record relative paths (posix-ish) touched under root. */
-  addTouches(rootPath: string, relativePaths: Iterable<string>): void {
+  /** 记录一次执行会话中被触碰的工作区相对路径。 */
+  public addTouches(chatSessionId: string, rootPath: string, relativePaths: Iterable<string>): void {
+    const sid = chatSessionId.trim()
+    if (!sid) {
+      return
+    }
+
     const root = this.normalizeRoot(rootPath)
-    let bucket = this.touchesByRoot.get(root)
+    const key = this.sessionRootKey(sid, root)
+    let bucket = this.touchesBySessionRoot.get(key)
     if (!bucket) {
       bucket = new Set()
-      this.touchesByRoot.set(root, bucket)
+      this.touchesBySessionRoot.set(key, bucket)
     }
     for (const raw of relativePaths) {
       const rel = normalizeWorkspaceRelativePath(raw)
@@ -60,19 +71,24 @@ class WorkspaceAgentSignalsStore {
   }
 
   /**
-   * Drain pending filesystem touches for a root (once per model turn).
-   * Clears the bucket so hints are not duplicated forever.
+   * 取出指定会话和根目录下待消费的文件触碰记录。
+   * 只清理当前会话桶，避免并发会话互相拿走提示。
    */
-  drainTouches(rootPath: string): string[] {
+  public drainTouches(chatSessionId: string, rootPath: string): string[] {
+    const sid = chatSessionId.trim()
+    if (!sid) return []
+
     const root = this.normalizeRoot(rootPath)
-    const bucket = this.touchesByRoot.get(root)
+    const key = this.sessionRootKey(sid, root)
+    const bucket = this.touchesBySessionRoot.get(key)
     if (!bucket?.size) return []
     const list = [...bucket].sort()
-    bucket.clear()
+    this.touchesBySessionRoot.delete(key)
     return list
   }
 
-  recordEditorSnapshot(
+  /** 记录当前编辑器焦点快照，供后续模型轮次生成工作区提示。 */
+  public recordEditorSnapshot(
     chatSessionId: LooseOptional<string>,
     rootPath: string,
     input: WorkbenchAgentEditorSnapshotInput,
@@ -94,8 +110,8 @@ class WorkspaceAgentSignalsStore {
     })
   }
 
-  /** Fresh editor snapshot text for prompts (drops stale entries after TTL). */
-  buildEditorHint(chatSessionId: LooseOptional<string>, rootPath: string): string | null {
+  /** 生成新鲜的编辑器焦点提示文本，过期快照会被忽略。 */
+  public buildEditorHint(chatSessionId: LooseOptional<string>, rootPath: string): string | null {
     const root = this.normalizeRoot(rootPath)
     const key = this.editorSnapshotKey(chatSessionId, root)
     const snap = this.editorSnapshots.get(key)
@@ -106,30 +122,31 @@ class WorkspaceAgentSignalsStore {
     const sel = snap.selection
     const selText =
       sel && typeof sel.startLine === 'number' && typeof sel.endLine === 'number'
-        ? ` Lines ${sel.startLine}-${sel.endLine}${
+        ? ` 第 ${sel.startLine}-${sel.endLine} 行${
           typeof sel.startColumn === 'number' && typeof sel.endColumn === 'number'
-            ? ` (columns ${sel.startColumn}-${sel.endColumn}).`
-            : '.'}`
+            ? `（第 ${sel.startColumn}-${sel.endColumn} 列）。`
+            : '。'}`
         : ''
     return (
-      `Workbench editor focus: ${snap.relativePath}.${selText} ` +
-      `Prefer velaros_workspace_read with a bounded window around this region when you need file contents.`
+      `工作台编辑器焦点：${snap.relativePath}。${selText} ` +
+      `需要文件内容时，优先使用 velaros_workspace_read 读取该区域附近的有界窗口。`
     )
   }
 
-  /** Human-readable hint listing drained filesystem touches (caller drains first). */
-  buildFilesystemHint(paths: string[]): string | null {
+  /** 生成人可读的文件触碰提示，调用方需要先取出待消费记录。 */
+  public buildFilesystemHint(paths: string[]): string | null {
     if (!paths.length) return null
     const preview = paths.slice(0, 24)
-    const extra = paths.length > preview.length ? ` (+${paths.length - preview.length} more)` : ''
+    const extra = paths.length > preview.length ? `（另有 ${paths.length - preview.length} 项）` : ''
     return (
-      `Filesystem activity detected for: ${preview.join(', ')}${extra}. ` +
-      `These paths may have newer content than older velaros_workspace_read snapshots — re-read before editing.`
+      `检测到这些路径有文件活动：${preview.join(', ')}${extra}。` +
+      `这些内容可能比旧的 velaros_workspace_read 快照更新，编辑前请重新读取。`
     )
   }
 
-  clear(): void {
-    this.touchesByRoot.clear()
+  /** 清空所有会话触碰记录和编辑器快照。 */
+  public clear(): void {
+    this.touchesBySessionRoot.clear()
     this.editorSnapshots.clear()
   }
 }

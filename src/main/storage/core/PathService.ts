@@ -96,7 +96,7 @@ class StoragePathService extends Singleton {
   }
 
   /** 配置文件目录。 */
-  getConfigDir(): string {
+  public getConfigDir(): string {
     const sharedTargetConfigDir = this.getRuntimeTargetSharedConfigDir()
 
     if (sharedTargetConfigDir) {
@@ -120,7 +120,7 @@ class StoragePathService extends Singleton {
   }
 
   /** Electron userData 目录，开发环境下使用隔离目录。 */
-  getElectronUserDataDir(): string {
+  public getElectronUserDataDir(): string {
     if (this.isDevelopmentEnvironment()) {
       return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.ELECTRON_USER_DATA_DIR))
     }
@@ -129,47 +129,47 @@ class StoragePathService extends Singleton {
   }
 
   /** 应用主存储根目录。 */
-  getRootDir(): string {
+  public getRootDir(): string {
     return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.APP_ROOT_DIR))
   }
 
   /** SQLite 数据库目录。 */
-  getDatabaseDir(): string {
+  public getDatabaseDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.DATABASE_DIR))
   }
 
   /** SQLite 数据库文件路径。 */
-  getDatabasePath(): string {
+  public getDatabasePath(): string {
     return join(this.getDatabaseDir(), StoragePaths.DATABASE_FILE)
   }
 
   /** 文件变更快照持久化路径。 */
-  getFileChangeSnapshotPath(): string {
+  public getFileChangeSnapshotPath(): string {
     return join(this.getRootDir(), StoragePaths.FILE_CHANGE_SNAPSHOT_FILE)
   }
 
   /** 执行记录目录。 */
-  getExecutionRecordsDir(): string {
+  public getExecutionRecordsDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.EXECUTION_DIR))
   }
 
   /** 执行记录文件路径。 */
-  getExecutionRecordsPath(): string {
+  public getExecutionRecordsPath(): string {
     return join(this.getExecutionRecordsDir(), StoragePaths.EXECUTION_RECORDS_FILE)
   }
 
   /** 向量存储目录。 */
-  getVectorDir(): string {
+  public getVectorDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.VECTOR_DIR))
   }
 
   /** LanceDB 数据库目录。 */
-  getLanceDatabasePath(): string {
+  public getLanceDatabasePath(): string {
     return this.ensureDir(join(this.getVectorDir(), StoragePaths.LANCE_DATABASE_DIR))
   }
 
   /** 日志目录；生产环境使用 Electron logs 目录。 */
-  getLogsDir(): string {
+  public getLogsDir(): string {
     if (this.isDevelopmentEnvironment()) {
       return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.LOGS_DIR))
     }
@@ -178,23 +178,23 @@ class StoragePathService extends Singleton {
   }
 
   /** 主进程日志路径。 */
-  getMainLogPath(): string {
+  public getMainLogPath(): string {
     return join(this.getLogsDir(), 'main.log')
   }
 
   /** session workspace 基础路径；sessionId 会哈希，避免泄露原始 id 或生成非法路径。 */
-  getSessionWorkspacePath(sessionId: string): string {
+  public getSessionWorkspacePath(sessionId: string): string {
     const digest = createHash('sha1').update(sessionId).digest('hex').slice(0, 12)
     return join(this.getRootDir(), StoragePaths.SESSION_WORKSPACE_DIR, `session-${digest}`)
   }
 
   /** 确保并返回 session workspace 目录。 */
-  getSessionWorkspaceDir(sessionId: string): string {
+  public getSessionWorkspaceDir(sessionId: string): string {
     return this.ensureDir(this.getSessionWorkspacePath(sessionId))
   }
 
   /** session 下浏览器 workspace 根路径。 */
-  getSessionBrowserWorkspacesPath(sessionId: string): string {
+  public getSessionBrowserWorkspacesPath(sessionId: string): string {
     return join(
       this.getSessionWorkspacePath(sessionId),
       WorkspaceInternalDirectoryNames.BROWSER_WORKSPACES
@@ -202,12 +202,12 @@ class StoragePathService extends Singleton {
   }
 
   /** 确保并返回 session 下浏览器 workspace 根目录。 */
-  getSessionBrowserWorkspacesDir(sessionId: string): string {
+  public getSessionBrowserWorkspacesDir(sessionId: string): string {
     return this.ensureDir(this.getSessionBrowserWorkspacesPath(sessionId))
   }
 
   /** 某个网站对应的浏览器 workspace 路径。 */
-  getSessionBrowserSiteWorkspacePath(sessionId: string, url: string): string {
+  public getSessionBrowserSiteWorkspacePath(sessionId: string, url: string): string {
     return join(
       this.getSessionBrowserWorkspacesPath(sessionId),
       this.getBrowserWorkspaceDirectoryName(url)
@@ -215,7 +215,7 @@ class StoragePathService extends Singleton {
   }
 
   /** 确保并返回某个网站对应的浏览器 workspace 目录。 */
-  getSessionBrowserSiteWorkspaceDir(sessionId: string, url: string): string {
+  public getSessionBrowserSiteWorkspaceDir(sessionId: string, url: string): string {
     return this.ensureDir(this.getSessionBrowserSiteWorkspacePath(sessionId, url))
   }
 

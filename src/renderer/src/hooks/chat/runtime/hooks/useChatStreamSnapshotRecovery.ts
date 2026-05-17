@@ -6,6 +6,8 @@ import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStor
 import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 
+const log = Log.tag('chat-stream-snapshot-recovery')
+
 interface UseChatStreamSnapshotRecoveryOptions {
   stateRef: { current: ChatState }
   applyStreamSnapshot: (snapshot: ChatStreamSnapshot) => void
@@ -40,7 +42,10 @@ export function useChatStreamSnapshotRecovery({
         for (const snapshot of snapshots) {
           applyStreamSnapshot(snapshot)
         }
-      } catch {
+      } catch (error) {
+        log.debug('恢复聊天流快照失败，等待后续流事件修正状态', {
+          error: String(error),
+        })
         return
       } finally {
         completeIfActive(generation)

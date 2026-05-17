@@ -62,26 +62,26 @@ class ChatService {
 
   // ─── IPC 处理方法（由 ChatIpc 调用） ─────────────────────────────────────
 
-  async handleSend(win: BrowserWindow, payload: ChatSendRequest): Promise<void> {
+  public async handleSend(win: BrowserWindow, payload: ChatSendRequest): Promise<void> {
     // TODO[主链路-10]: ChatService 不直接碰模型；它把窗口、会话、消息交给协调器，由协调器生成 Agent 执行参数。
     await this.executionCoordinator.run(win, payload)
   }
 
-  handleCompactContext(payload: ChatCompactContextRequest): ChatCompactContextResponse {
+  public handleCompactContext(payload: ChatCompactContextRequest): ChatCompactContextResponse {
     return this.executionCoordinator.compactContextView(payload)
   }
 
-  handleProvideInput(payload: ExecutionProvideInputRequest): void {
+  public handleProvideInput(payload: ExecutionProvideInputRequest): void {
     // 用户对“等待输入”卡片的回复按 sessionId 找到当前执行后写回。
     this.executionService.provideInputForSourceSession(payload)
   }
 
-  handleResolveConfirmation(payload: ExecutionResolveConfirmationRequest): void {
+  public handleResolveConfirmation(payload: ExecutionResolveConfirmationRequest): void {
     // 用户对确认卡片的 approve/reject 会唤醒对应的 awaitConfirmation。
     this.executionService.resolveConfirmationForSourceSession(payload)
   }
 
-  handleAbort(winId: number | null, payload: ChatAbortRequest): void {
+  public handleAbort(winId: number | null, payload: ChatAbortRequest): void {
     if (!payload?.sessionId) return
     // Abort 是 session 级别的：同一会话只允许一个活跃执行。
     this.executionService.abortSourceSession(payload.sessionId)
@@ -90,14 +90,14 @@ class ChatService {
     }
   }
 
-  handleGetStreamSnapshots(
+  public handleGetStreamSnapshots(
     payload?: ChatStreamSnapshotRequest
   ): ReturnType<typeof chatStreamSnapshotStore.getSnapshots> {
     // renderer 重连或恢复时通过 cursor 拉取尚未消费的 stream 快照。
     return chatStreamSnapshotStore.getSnapshots(payload?.cursors)
   }
 
-  async handlePersistSessionWorkspacePayloads(
+  public async handlePersistSessionWorkspacePayloads(
     payload: ChatPersistSessionWorkspacePayloadsRequest
   ): Promise<void> {
     const sessions = Array.isArray(payload?.sessions) ? payload.sessions : []
@@ -111,7 +111,7 @@ class ChatService {
    * 同步持久化：在 beforeunload sendSync 通道中调用，确保关窗前数据真正落盘。
    * 使用 writeFileSync，阻塞直到所有会话文件写入完成。
    */
-  handlePersistSessionWorkspacePayloadsSync(
+  public handlePersistSessionWorkspacePayloadsSync(
     payload: ChatPersistSessionWorkspacePayloadsRequest
   ): void {
     const sessions = Array.isArray(payload?.sessions) ? payload.sessions : []
@@ -134,7 +134,7 @@ class ChatService {
    * 注意：正常关颗路径通过 beforeunload sendSync 已确保落盘，
    * 此方法仅为异常退出场景提供额外保障。
    */
-  async flushPendingWrites(): Promise<void> {
+  public async flushPendingWrites(): Promise<void> {
     // 等待两轮 event loop，让已中的异步 IPC 写入有机会完成。
     await new Promise<void>((resolve) => setImmediate(resolve))
     await new Promise<void>((resolve) => setImmediate(resolve))
@@ -142,11 +142,11 @@ class ChatService {
 
   // ─── Session State（完整磁盘存储） ─────────────────────────────────────────
 
-  async handleSaveSessionState(payload: ChatSaveSessionStateRequest): Promise<void> {
+  public async handleSaveSessionState(payload: ChatSaveSessionStateRequest): Promise<void> {
     await this.sessionStateStore.saveSession(payload.sessionId, payload.data)
   }
 
-  handleSaveSessionStateSync(payload: ChatSaveSessionStateRequest): void {
+  public handleSaveSessionStateSync(payload: ChatSaveSessionStateRequest): void {
     try {
       this.sessionStateStore.saveSessionSync(payload.sessionId, payload.data)
     } catch (error) {
@@ -154,11 +154,11 @@ class ChatService {
     }
   }
 
-  async handleLoadAllSessionStates(): Promise<ChatSessionStateDiskEntry[]> {
+  public async handleLoadAllSessionStates(): Promise<ChatSessionStateDiskEntry[]> {
     return this.sessionStateStore.loadAllSessions()
   }
 
-  async handleLoadOlderMessages(
+  public async handleLoadOlderMessages(
     payload: ChatLoadOlderMessagesRequest
   ): Promise<ChatLoadOlderMessagesResponse> {
     return this.sessionStateStore.loadOlderMessages(
@@ -168,38 +168,38 @@ class ChatService {
     )
   }
 
-  async handleLoadSessionWorkspacePayloads(
+  public async handleLoadSessionWorkspacePayloads(
     payload: ChatLoadSessionWorkspacePayloadRequest
   ): Promise<ChatSessionWorkspacePayloadSnapshot> {
     // 空 sessionId 交给 Store 返回空结果，避免 Service 层复制兜底结构。
     return this.workspacePayloadStore.loadSessionPayloads(payload?.sessionId ?? '')
   }
 
-  async handleGetContextRetrievalIndexDiagnostics(
+  public async handleGetContextRetrievalIndexDiagnostics(
     payload: ChatContextRetrievalIndexDiagnosticsRequest
   ): Promise<ChatContextRetrievalIndexDiagnostics | null> {
     return this.contextRetrievalService.getRetrievalIndexDiagnostics(payload.sessionId)
   }
 
-  async handleListActiveContext(
+  public async handleListActiveContext(
     payload: ChatActiveContextRequest
   ): Promise<ActiveContextArtifact[]> {
     return this.activeContextStore.listActive(payload.sessionId, { status: 'active' })
   }
 
-  async handleAssessActiveContextGovernance(
+  public async handleAssessActiveContextGovernance(
     payload: ChatAssessActiveContextGovernanceRequest
   ): Promise<ActiveContextGovernanceReport> {
     return this.activeContextStore.assessGovernance(payload.sessionId, payload.options ?? {})
   }
 
-  async handleApplyActiveContextGovernance(
+  public async handleApplyActiveContextGovernance(
     payload: ChatApplyActiveContextGovernanceRequest
   ): Promise<ActiveContextGovernanceApplyResult> {
     return this.activeContextStore.applyGovernanceDecision(payload.sessionId, payload, payload.options ?? {})
   }
 
-  async handleArchiveActiveContext(
+  public async handleArchiveActiveContext(
     payload: ChatArchiveActiveContextRequest
   ): Promise<ActiveContextArtifact[]> {
     return this.activeContextStore.archive(payload.sessionId, payload.filter)

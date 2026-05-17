@@ -77,7 +77,7 @@ class ProjectMemoryLifecycle {
     private readonly configService: ConfigService
   ) {}
 
-  scheduleProjectIndex(
+  public scheduleProjectIndex(
     result: WorkbenchIndexProjectResult,
     options: ProjectMemoryIndexOptions = {}
   ): void {
@@ -115,7 +115,7 @@ class ProjectMemoryLifecycle {
       })
   }
 
-  async getProjectAiIndexStatus(projectRoot: string): Promise<WorkbenchProjectAiIndexStatus> {
+  public async getProjectAiIndexStatus(projectRoot: string): Promise<WorkbenchProjectAiIndexStatus> {
     const identity = await this.resolveProjectIdentity(projectRoot)
     const memoryId = this.memoryHelper.getProjectMemoryId(identity.workspaceRoot)
     const memory = await this.getMemoryByIdOrNull(memoryId)

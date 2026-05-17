@@ -11,7 +11,7 @@ interface BuildSelfIterationToolContextArgs {
 
 /** Adapts the self-iteration domain into the selfIteration API exposed to tools. */
 class SelfIterationToolContext {
-  buildSelfIteration(args: BuildSelfIterationToolContextArgs): ToolContext['selfIteration'] {
+  public buildSelfIteration(args: BuildSelfIterationToolContextArgs): ToolContext['selfIteration'] {
     const requireDomain = (): SelfIterationDomainService => {
       if (!args.selfIterationDomainService) {
         throw new AppError('VALIDATION', '当前运行时没有可用的分身调度能力。')

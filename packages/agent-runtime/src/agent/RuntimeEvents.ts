@@ -25,7 +25,7 @@ interface AgentRuntimeContextCompactionPayload {
  * wiring. Hosts only need to provide an event bus with emitRuntime.
  */
 class AgentRuntimeEvents {
-  handleStreamError(
+  public handleStreamError(
     error: unknown,
     turn: number,
     abortSignal: AbortSignal,
@@ -44,28 +44,28 @@ class AgentRuntimeEvents {
     events.emitRuntime(ChatRuntimeEvents.error(appError.message, appError.code))
   }
 
-  emitMaxStepsReached(steps: number, events: AgentRuntimeEventBus, log: ScopedLog): void {
+  public emitMaxStepsReached(steps: number, events: AgentRuntimeEventBus, log: ScopedLog): void {
     log.warn('max steps reached', { steps })
     events.emitRuntime(ChatRuntimeEvents.maxSteps(steps))
     this.emitDone(events)
   }
 
-  emitDone(events: AgentRuntimeEventBus): void {
+  public emitDone(events: AgentRuntimeEventBus): void {
     events.emitRuntime(ChatRuntimeEvents.done())
   }
 
-  emitContextCompaction(
+  public emitContextCompaction(
     input: AgentRuntimeContextCompactionPayload,
     events: AgentRuntimeEventBus
   ): void {
     events.emitRuntime(ChatRuntimeEvents.contextCompaction(input))
   }
 
-  emitAbort(events: AgentRuntimeEventBus, message = '运行被终止'): void {
+  public emitAbort(events: AgentRuntimeEventBus, message = '运行被终止'): void {
     events.emitRuntime(ChatRuntimeEvents.aborted(message, undefined, 'EXECUTION_ABORTED'))
   }
 
-  isAbortError(originalError: unknown, error: AppError, abortSignal: AbortSignal): boolean {
+  public isAbortError(originalError: unknown, error: AppError, abortSignal: AbortSignal): boolean {
     if (abortSignal.aborted) {
       return true
     }
@@ -89,7 +89,7 @@ class AgentRuntimeEvents {
     )
   }
 
-  getAbortMessage(error: AppError, abortSignal: AbortSignal): string {
+  public getAbortMessage(error: AppError, abortSignal: AbortSignal): string {
     const reason = abortSignal.reason
     if (typeof reason === 'string' && !isBlankText(reason)) {
       return reason

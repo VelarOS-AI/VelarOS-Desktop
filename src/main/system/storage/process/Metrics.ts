@@ -18,10 +18,12 @@ const MAX_COMMAND_BUFFER = 1024 * 1024
  * 采样 CPU、内存、swap、磁盘、负载和 top processes，并把百分比归类成 normal/warn/high。
  */
 class ProcessMetrics {
+  private readonly log = Log.tag('ProcessMetrics')
+
   constructor(private readonly processes: ProcessStore) {}
 
   /** 获取一次系统资源快照。 */
-  async getSystemMetrics(): Promise<SystemMetricsSnapshot> {
+  public async getSystemMetrics(): Promise<SystemMetricsSnapshot> {
     const shellEnv = await shellEnvService.getShellEnv()
     // CPU、磁盘、swap 和 top processes 可以并行采样，减少系统面板刷新延迟。
     const [cpuUsagePercent, diskStats, swapStats, topProcesses] = await Promise.all([
@@ -98,7 +100,8 @@ class ProcessMetrics {
         }
 
         return Number(match[1]) + Number(match[2])
-      } catch {
+      } catch (error) {
+        this.log.debug('failed to read CPU usage percent', { error })
         return null
       }
     }
@@ -136,7 +139,8 @@ class ProcessMetrics {
         usedBytes: usedBlocks * 1024,
         totalBytes: totalBlocks * 1024,
       }
-    } catch {
+    } catch (error) {
+      this.log.debug('failed to read disk stats', { error })
       return null
     }
   }
@@ -165,7 +169,8 @@ class ProcessMetrics {
         usedBytes: this.convertSizedValueToBytes(Number(usedMatch[1]), usedMatch[2]),
         totalBytes: this.convertSizedValueToBytes(Number(totalMatch[1]), totalMatch[2]),
       }
-    } catch {
+    } catch (error) {
+      this.log.debug('failed to read swap stats', { error })
       return null
     }
   }

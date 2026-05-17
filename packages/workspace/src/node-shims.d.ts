@@ -10,9 +10,9 @@ declare const process: {
 };
 declare const console: { log(...args: any[]): void; error(...args: any[]): void; warn(...args: any[]): void };
 declare class Buffer extends Uint8Array {
-  static isBuffer(value: unknown): value is Buffer;
-  static from(data: string | Uint8Array, encoding?: string): Buffer;
-  toString(encoding?: string): string;
+  public static isBuffer(value: unknown): value is Buffer;
+  public static from(data: string | Uint8Array, encoding?: string): Buffer;
+  public toString(encoding?: string): string;
 }
 
 declare module 'fs/promises' {

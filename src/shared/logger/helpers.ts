@@ -1,2 +1,2 @@
-// Desktop app compatibility entry. Canonical source: @velaros/core/logger/helpers.
+// 桌面端兼容出口；规范定义来自 @velaros/core/logger/helpers。
 export * from '@velaros/core/logger/helpers'

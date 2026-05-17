@@ -20,17 +20,17 @@ export interface AuditEvent {
 export class AuditJournal {
   private events: AuditEvent[] = [];
 
-  record(event: Omit<AuditEvent, "id" | "timestamp">): AuditEvent {
+  public record(event: Omit<AuditEvent, "id" | "timestamp">): AuditEvent {
     const full: AuditEvent = { id: id("evt"), timestamp: Date.now(), ...event };
     this.events.push(full);
     return full;
   }
 
-  list(): AuditEvent[] {
+  public list(): AuditEvent[] {
     return [...this.events];
   }
 
-  toJSONL(): string {
+  public toJSONL(): string {
     return this.events.map((event) => JSON.stringify(event)).join("\n");
   }
 }

@@ -10,6 +10,7 @@ import type {
   WorkspaceCommandResult,
   WorkspaceRunCommandOptions,
 } from '@shared/types'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 import { systemBackgroundTaskStore } from '../../../system/storage/commands/BackgroundTasks'
@@ -67,7 +68,7 @@ class CommandRunner {
    * 3. 根据 background 选择前台等待或后台启动。
    * 4. 结束时统一生成 verification 和系统工具安装建议。
    */
-  async runCommand(
+  public async runCommand(
     command: string,
     options: WorkspaceRunCommandOptions = {},
     allowDangerous = false
@@ -119,6 +120,7 @@ class CommandRunner {
     const outputLog = this.commandHelper.createOutputLog('vela-command', logBaseDir)
     const detached = this.commandHelper.shouldDetachForegroundProcess()
 
+    const timers = new TimerScope({ name: 'WorkspaceCommandRunner.runCommand' })
     return new Promise<WorkspaceCommandResult>((resolve, reject) => {
       let timedOut = false
       let settled = false
@@ -131,16 +133,16 @@ class CommandRunner {
       })
 
       // 前台命令超时后先 SIGTERM，若进程仍未关闭再延迟 SIGKILL。
-      const timeoutHandle = setTimeout(() => {
+      const timeoutHandle = timers.after(timeoutMs, () => {
         timedOut = true
         this.commandHelper.terminateForegroundProcess(child.pid, 'SIGTERM')
 
-        setTimeout(() => {
+        timers.after(this.commandHelper.getForceKillDelayMs(), () => {
           if (!settled) {
             this.commandHelper.terminateForegroundProcess(child.pid, 'SIGKILL')
           }
-        }, this.commandHelper.getForceKillDelayMs())
-      }, timeoutMs)
+        })
+      })
 
       // stdout/stderr 同时进入短缓冲和完整日志；短缓冲用于返回给模型。
       child.stdout.on('data', (chunk: Buffer | string) => {
@@ -155,7 +157,8 @@ class CommandRunner {
       child.on('error', async (error) => {
         if (settled) return
         settled = true
-        clearTimeout(timeoutHandle)
+        timeoutHandle.cancel()
+        timers.dispose()
         const truncated = this.hasTruncatedOutput(outputBuffers)
         const logPath = await this.commandHelper.closeOutputLog(outputLog, truncated)
         const result = this.buildSpawnFailureResult(
@@ -177,7 +180,8 @@ class CommandRunner {
       child.on('close', async (exitCode, signal) => {
         if (settled) return
         settled = true
-        clearTimeout(timeoutHandle)
+        timeoutHandle.cancel()
+        timers.dispose()
 
         const durationMs = Date.now() - startedAt
         const truncated = this.hasTruncatedOutput(outputBuffers)

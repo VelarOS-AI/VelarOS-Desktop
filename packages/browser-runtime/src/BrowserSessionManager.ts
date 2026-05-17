@@ -3,6 +3,7 @@ import type electron from 'electron'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type { BrowserNavigationHistoryRestore } from '@velaros/core/types'
+import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { type BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder'
 import { type BrowserPageWaiter } from './BrowserPageWaiter'
@@ -39,9 +40,10 @@ class BrowserSessionManager {
     Array<{
       resolve: (session: BrowserSession) => void
       reject: (error: AppError) => void
-      timeout: ReturnType<typeof setTimeout>
+      timeout: TimerLease
     }>
   >()
+  private readonly timers = new TimerScope({ name: 'BrowserSessionManager' })
   private readonly diagnostics: BrowserDiagnosticsRecorder
   private readonly pageWaiter: BrowserPageWaiter
   private readonly normalizeUrl: (rawUrl: string) => string
@@ -56,12 +58,12 @@ class BrowserSessionManager {
   }
 
   /** 更新运行时回调，通常在服务组合重新绑定 session 回调时调用。 */
-  setCallbacks(callbacks: ElectronBrowserRuntimeOptions): void {
+  public setCallbacks(callbacks: ElectronBrowserRuntimeOptions): void {
     this.callbacks = callbacks
   }
 
   /** 获取未销毁的会话。 */
-  getSession(sessionId: string): BrowserSession | undefined {
+  public getSession(sessionId: string): BrowserSession | undefined {
     const session = this.sessions.get(sessionId)
     if (!session || session.webContents.isDestroyed()) {
       return undefined
@@ -71,14 +73,14 @@ class BrowserSessionManager {
   }
 
   /** 等待会话 WebContents attach 完成。 */
-  waitForSession(sessionId: string, timeoutMs = 5_000): Promise<BrowserSession> {
+  public waitForSession(sessionId: string, timeoutMs = 5_000): Promise<BrowserSession> {
     const existing = this.getSession(sessionId)
     if (existing) {
       return Promise.resolve(existing)
     }
 
     return new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => {
+      const timeout = this.timers.after(timeoutMs, () => {
         const waiters = this.attachWaiters.get(sessionId) ?? []
         const remainingWaiters = waiters.filter((waiter) => waiter.resolve !== resolve)
         if (remainingWaiters.length) {
@@ -92,7 +94,7 @@ class BrowserSessionManager {
             '内嵌浏览器页面还没有准备好，请等页面区域出现后再执行浏览器操作。'
           )
         )
-      }, timeoutMs)
+      })
 
       // 同一个 session 可能有多个操作同时等页面区域出现，全部挂到 waiters。
       const waiters = this.attachWaiters.get(sessionId) ?? []
@@ -102,7 +104,7 @@ class BrowserSessionManager {
   }
 
   /** 接管 renderer 创建的 WebContents。 */
-  attachWebContents(sessionId: string, webContents: electron.WebContents): BrowserSession {
+  public attachWebContents(sessionId: string, webContents: electron.WebContents): BrowserSession {
     const existing = this.getSession(sessionId)
     if (existing?.webContents === webContents) {
       // 同一个 WebContents 重新展示，只恢复 visible。
@@ -137,7 +139,7 @@ class BrowserSessionManager {
   }
 
   /** 关闭并清理某个浏览器会话。 */
-  closeSession(sessionId: string): void {
+  public closeSession(sessionId: string): void {
     const session = this.sessions.get(sessionId)
     if (!session) {
       return
@@ -151,17 +153,18 @@ class BrowserSessionManager {
   }
 
   /** 释放全部会话和等待者。 */
-  dispose(): void {
+  public dispose(): void {
     const sessions = [...this.sessions.values()]
     this.sessions.clear()
     this.failedMainFrameNavigations.clear()
     this.attachWaiters.forEach((waiters) => {
       waiters.forEach((waiter) => {
-        clearTimeout(waiter.timeout)
+        waiter.timeout.cancel()
         waiter.reject(new AppError('VALIDATION', '浏览器页面运行时已释放。'))
       })
     })
     this.attachWaiters.clear()
+    this.timers.dispose()
 
     sessions.forEach((session) => {
       void this.clearWebContents(session.webContents)
@@ -169,7 +172,7 @@ class BrowserSessionManager {
   }
 
   /** 同步页面 URL 到上层 workspace/session context。 */
-  syncSessionSiteContext(sessionId: string, rawUrl: string): void {
+  public syncSessionSiteContext(sessionId: string, rawUrl: string): void {
     const session = this.sessions.get(sessionId)
     if (!session || !rawUrl) {
       return
@@ -178,8 +181,13 @@ class BrowserSessionManager {
     let normalizedUrl = rawUrl
     try {
       normalizedUrl = this.normalizeUrl(rawUrl)
-    } catch {
-      // Keep the raw URL for non-standard but Electron-valid navigations.
+    } catch (error) {
+      this.log.debug('浏览器会话 URL 规范化失败，保留原始地址', {
+        sessionId,
+        url: rawUrl,
+        error: AppError.from(error).message,
+      })
+      // 非标准但 Electron 仍可打开的地址保留原始值。
     }
 
     const previousUrl = session.url
@@ -197,7 +205,7 @@ class BrowserSessionManager {
         this.getNavigationHistorySnapshot(session)
       )
     } catch (error) {
-      this.log.warn('failed to sync browser site context', {
+      this.log.warn('同步浏览器站点上下文失败', {
         sessionId,
         url: normalizedUrl,
         error: AppError.from(error).message,
@@ -206,7 +214,7 @@ class BrowserSessionManager {
   }
 
   /** 通知上层页面 ready，通常触发自动快照。 */
-  notifyPageReady(sessionId: string, rawUrl: string): void {
+  public notifyPageReady(sessionId: string, rawUrl: string): void {
     if (!rawUrl) {
       return
     }
@@ -214,14 +222,19 @@ class BrowserSessionManager {
     let normalizedUrl = rawUrl
     try {
       normalizedUrl = this.normalizeUrl(rawUrl)
-    } catch {
-      // Keep the raw URL for non-standard but Electron-valid navigations.
+    } catch (error) {
+      this.log.debug('浏览器就绪 URL 规范化失败，保留原始地址', {
+        sessionId,
+        url: rawUrl,
+        error: AppError.from(error).message,
+      })
+      // 非标准但 Electron 仍可打开的地址保留原始值。
     }
 
     try {
       this.callbacks.onSessionPageReady?.(sessionId, normalizedUrl)
     } catch (error) {
-      this.log.warn('failed to notify browser page ready', {
+      this.log.warn('通知浏览器页面就绪失败', {
         sessionId,
         url: normalizedUrl,
         error: AppError.from(error).message,
@@ -460,7 +473,11 @@ class BrowserSessionManager {
   private normalizeComparableUrl(rawUrl: string): string {
     try {
       return this.normalizeUrl(rawUrl)
-    } catch {
+    } catch (error) {
+      this.log.debug('failed to normalize comparable browser URL; keeping raw URL', {
+        url: rawUrl,
+        error: AppError.from(error).message,
+      })
       return rawUrl
     }
   }
@@ -487,7 +504,11 @@ class BrowserSessionManager {
         let url = entry.url
         try {
           url = this.normalizeUrl(entry.url)
-        } catch {
+        } catch (error) {
+          this.log.debug('failed to normalize browser history entry; keeping Electron URL', {
+            url: entry.url,
+            error: AppError.from(error).message,
+          })
           // Keep Electron's URL if it is valid for the webview but outside our normalizer.
         }
 
@@ -511,7 +532,10 @@ class BrowserSessionManager {
         entries,
         index: normalizedIndex >= 0 ? normalizedIndex : entries.length - 1,
       }
-    } catch {
+    } catch (error) {
+      this.log.debug('failed to snapshot browser navigation history', {
+        error: AppError.from(error).message,
+      })
       return null
     }
   }
@@ -525,7 +549,7 @@ class BrowserSessionManager {
 
     this.attachWaiters.delete(sessionId)
     waiters.forEach((waiter) => {
-      clearTimeout(waiter.timeout)
+      waiter.timeout.cancel()
       waiter.resolve(session)
     })
   }
@@ -539,7 +563,7 @@ class BrowserSessionManager {
 
     this.attachWaiters.delete(sessionId)
     waiters.forEach((waiter) => {
-      clearTimeout(waiter.timeout)
+      waiter.timeout.cancel()
       waiter.reject(error)
     })
   }
@@ -550,7 +574,10 @@ class BrowserSessionManager {
       if (!webContents.isDestroyed()) {
         await webContents.loadURL('about:blank')
       }
-    } catch {
+    } catch (error) {
+      this.log.debug('failed to clear browser WebContents', {
+        error: AppError.from(error).message,
+      })
       // The embedded webview may already be tearing down with its React owner.
     }
   }

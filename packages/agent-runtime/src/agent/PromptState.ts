@@ -18,6 +18,7 @@ import type {
   WorkflowType,
   WorkspaceVerificationStatus,
 } from '@velaros/core/types'
+import { logRuntime } from '@velaros/core/logger'
 
 import {
   createRuntimePromptSegments,
@@ -132,6 +133,7 @@ interface RuntimeStateContextResult {
 }
 
 class PromptStateBuilder {
+  private readonly log = logRuntime.tag('PromptStateBuilder')
   private readonly projectAiRulesPrompt = new ProjectAiRulesPrompt()
   private readonly promptFeaturePolicy: RuntimePromptFeaturePolicy
 
@@ -142,7 +144,7 @@ class PromptStateBuilder {
     this.promptFeaturePolicy = promptFeaturePolicy
   }
 
-  async build({
+  public async build({
     toolContext,
     roleResolution,
     messages,
@@ -412,7 +414,8 @@ class PromptStateBuilder {
           workspaceRoot,
         })) ?? []
       )
-    } catch {
+    } catch (error) {
+      this.log.debug('active context artifacts unavailable for prompt state', { error })
       return []
     }
   }
@@ -427,7 +430,8 @@ class PromptStateBuilder {
           workspaceRoot,
         })) ?? null
       )
-    } catch {
+    } catch (error) {
+      this.log.debug('active context governance unavailable for prompt state', { error })
       return null
     }
   }

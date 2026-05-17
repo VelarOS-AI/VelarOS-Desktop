@@ -63,7 +63,7 @@ class WorkerQueryRunner {
     private readonly modelRouter: TeamModelRouter
   ) {}
 
-  async run(args: TeamWorkerQueryRunArgs): Promise<TeamWorkerQueryResult> {
+  public async run(args: TeamWorkerQueryRunArgs): Promise<TeamWorkerQueryResult> {
     const firstRoute = this.modelRouter.resolve(
       args.workerType,
       args.routeCategory,
@@ -88,10 +88,10 @@ class WorkerQueryRunner {
       const firstError = AppError.from(error)
       const safeToReplay = this.isPreExecutionFailure(firstError)
       if (!safeToReplay) {
-        // 一旦不能确认错误发生在工具触达之前，就放弃 route fallback：从原 instruction 重跑会让
-        // apply_patch / shell 等已写过磁盘的非幂等工具被重复触发。
+        // 一旦不能确认错误发生在工具触达之前，就放弃路线兜底：从原指令重跑会让
+        // 已写过磁盘的非幂等工具被重复触发。
         this.log.warn(
-          'worker query failed mid-execution; skipping route fallback to avoid duplicating non-idempotent tool side effects',
+          '执行单元查询在执行中失败，跳过路线兜底以避免重复触发非幂等工具副作用',
           {
             workerType: args.workerType,
             routeCategory: args.routeCategory,

@@ -1,8 +1,8 @@
 /**
- * Canonical IPC channel contracts.
+ * IPC 通道契约的规范定义。
  *
- * `IpcChannel` owns channel names; this file owns the request/response and event payload
- * shape for each channel. Keep the two in lockstep through `check:architecture`.
+ * `IpcChannel` 负责通道名；本文件负责每个通道的请求、响应和事件载荷结构。
+ * 两者必须通过架构检查保持同步。
  */
 
 import type { AppConfigMap, ConfigKeyValue } from '@velaros/core/constants/config'
@@ -627,8 +627,8 @@ export type IpcEventContracts = {
 }
 
 export type IpcChannelContracts = IpcRequestContracts & IpcEventContracts
-export type IpcRequestChannel = keyof IpcRequestContracts
-export type IpcEventChannel = keyof IpcEventContracts
+export type IpcRequestChannel = keyof IpcRequestContracts & string
+export type IpcEventChannel = keyof IpcEventContracts & string
 export type IpcRequest<C extends IpcRequestChannel> = IpcRequestContracts[C]['request']
 export type IpcResponse<C extends IpcRequestChannel> = IpcRequestContracts[C]['response']
 export type IpcEventPayload<C extends IpcEventChannel> = IpcEventContracts[C]['payload']
@@ -640,6 +640,20 @@ export type IpcRequestArgs<C extends IpcRequestChannel> = [IpcRequest<C>] extend
       ? IpcRequest<C>
       : [IpcRequest<C>]
 
-/** Backward-compatible alias for older type-only references. */
+export type IpcToolkitHandleEvents = {
+  [C in IpcRequestChannel]: (...args: IpcRequestArgs<C>) => IpcResponse<C>
+}
+
+export type IpcToolkitListenEvents = {
+  [C in IpcRequestChannel]: IpcRequestArgs<C>
+}
+
+export type IpcToolkitMainEvents = IpcToolkitHandleEvents | IpcToolkitListenEvents
+
+export type IpcToolkitRendererEvents = {
+  [C in IpcEventChannel]: [payload: IpcEventPayload<C>]
+}
+
+/** 兼容旧类型引用的别名。 */
 export type IpcContract<Req, Res> = IpcRequestContract<Req, Res>
 export type IpcContracts = IpcRequestContracts

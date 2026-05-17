@@ -37,7 +37,7 @@ class PortStore {
   constructor(private readonly processes: ProcessStore) {}
 
   /** 列出系统监听端口。 */
-  async listOpenPorts(options: SystemOpenPortQueryOptions = {}): Promise<SystemOpenPortInfo[]> {
+  public async listOpenPorts(options: SystemOpenPortQueryOptions = {}): Promise<SystemOpenPortInfo[]> {
     const shellEnv = await shellEnvService.getShellEnv()
     const { stdout } = await this.runOpenPortInspection(shellEnv)
     const rawEntries = this.parsePortEntries(stdout)

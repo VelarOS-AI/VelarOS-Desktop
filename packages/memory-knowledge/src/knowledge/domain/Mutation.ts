@@ -35,7 +35,7 @@ class KnowledgeMutation {
   ) {}
 
   /** 当前索引运行时，用来判断已有知识索引是否过期。 */
-  getCurrentIndexRuntime(): KnowledgeIndexRuntime {
+  public getCurrentIndexRuntime(): KnowledgeIndexRuntime {
     const embeddingRuntime = this.embeddingService.getRuntimeSelection()
     return {
       ...embeddingRuntime,
@@ -48,7 +48,7 @@ class KnowledgeMutation {
    *
    * 执行流程：校验输入 -> 生成稳定 id -> 规范字段 -> 分块/hash -> 尝试复用索引 -> 必要时重建。
    */
-  async upsertKnowledge(input: KnowledgeUpsertInput): Promise<KnowledgeRecord> {
+  public async upsertKnowledge(input: KnowledgeUpsertInput): Promise<KnowledgeRecord> {
     if (input.workspaceRoot.isBlank || input.path.isBlank) {
       throw new AppError('VALIDATION', '知识文档必须包含 workspaceRoot 和 path')
     }
@@ -116,7 +116,7 @@ class KnowledgeMutation {
   }
 
   /** 对已有知识文档重新建立 chunk/embedding/向量索引。 */
-  async reindexKnowledge(documentId: string): Promise<KnowledgeRecord> {
+  public async reindexKnowledge(documentId: string): Promise<KnowledgeRecord> {
     const existing = this.getKnowledgeOrThrow(documentId)
     const chunks = this.chunkBuilder.build(existing)
     return this.indexKnowledgeRecord(
@@ -238,7 +238,7 @@ class KnowledgeMutation {
   }
 
   /** 删除知识文档及其向量索引。 */
-  async deleteKnowledge(documentId: string): Promise<void> {
+  public async deleteKnowledge(documentId: string): Promise<void> {
     this.getKnowledgeOrThrow(documentId)
     await this.vectorStore.deleteKnowledge(documentId)
     this.repository.deleteKnowledge(documentId)

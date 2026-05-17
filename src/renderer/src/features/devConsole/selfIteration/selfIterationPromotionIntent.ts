@@ -4,6 +4,7 @@
  * and by stripSelfIterationPromotionIntentFromText for removal.
  */
 const SELF_ITERATION_PROMOTION_MARKER = 'SELF_ITERATION_PROMOTION_INTENT:'
+const log = Log.tag('self-iteration-promotion-intent')
 
 export interface SelfIterationPromotionIntent {
   ready: boolean
@@ -61,7 +62,10 @@ export function extractSelfIterationPromotionIntent(
       requiresHostRestart: parsed.requiresHostRestart === true,
       restartReason: restartReason || null,
     }
-  } catch {
+  } catch (error) {
+    log.debug('解析 self-iteration promotion intent 失败，忽略该标记', {
+      error: String(error),
+    })
     return null
   }
 }

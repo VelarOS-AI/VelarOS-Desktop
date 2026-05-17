@@ -146,16 +146,16 @@ export interface MemoryEmbeddingConfig {
 }
 
 export interface SystemMemoryConfig {
-  /** Allow the agent to proactively save reusable memories without an explicit user command. */
+  /** 允许智能体在没有显式用户命令时主动保存可复用记忆。 */
   autoMemoryEnabled: boolean
 }
 
 export interface SystemPermissionConfig {
-  /** Auto-approve confirmation prompts; this does not grant browser or tool permissions. */
+  /** 自动批准确认提示；不会额外授予浏览器或工具权限。 */
   allowFullAccess: boolean
-  /** @deprecated Always true; kept only for compatibility with persisted configs. */
+  /** @deprecated 始终为 true；仅为兼容已持久化配置保留。 */
   allowShellEnvironmentRefresh: boolean
-  /** @deprecated Always true; kept only for compatibility with persisted configs. */
+  /** @deprecated 始终为 true；仅为兼容已持久化配置保留。 */
   allowBackgroundCommandStart: boolean
 }
 
@@ -1039,13 +1039,13 @@ export interface SystemProjectRescanResult {
 export interface SystemDiscoveredProject {
   path: string
   name: string
-  /** Framework/language hints, e.g. ['react', 'typescript'] */
+  /** 框架和语言提示，例如 ['react', 'typescript']。 */
   projectKinds: string[]
-  /** @deprecated Always empty now — use projectKinds + framework from WorkspaceProjectInfo */
+  /** @deprecated 现在始终为空；请使用 projectKinds 和项目信息里的框架字段。 */
   markers: never[]
   packageManager: string | null
   packageName?: string
-  /** Available script names from package.json */
+  /** package.json 中可用的脚本名称。 */
   scripts: string[]
   hasGit: boolean
   repoRoot: string | null

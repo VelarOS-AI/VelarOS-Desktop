@@ -1,4 +1,5 @@
 import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
 import type {
   SelfIterationTargetChatRequest,
   SelfIterationTargetChatResult,
@@ -13,6 +14,9 @@ import type {
   SelfIterationTargetRuntimeSnapshot,
   SelfIterationTargetScreenshot,
 } from '@velaros/core/types'
+import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
+
+const log = logRuntime.tag('SelfIterationTargetInspector')
 
 /**
  * 在目标页面内执行的快照脚本。
@@ -197,7 +201,7 @@ interface CdpScreenshotResult {
 interface PendingCdpRequest {
   resolve: (value: unknown) => void
   reject: (error: Error) => void
-  timeout: ReturnType<typeof setTimeout>
+  timeout: TimerLease
 }
 
 /**
@@ -210,6 +214,8 @@ class CdpConnection {
   private nextId = 1
   /** 尚未返回的 CDP 请求。 */
   private readonly pending = new Map<number, PendingCdpRequest>()
+  /** CDP 连接级 timer 作用域，连接关闭时统一取消 pending 命令。 */
+  private readonly timers = new TimerScope({ name: 'CdpConnection' })
 
   private constructor(private readonly socket: WebSocket) {
     this.socket.onmessage = (event: { data: unknown }) => {
@@ -221,7 +227,7 @@ class CdpConnection {
   }
 
   /** 打开 CDP WebSocket 连接。 */
-  static open(url: string, timeoutMs = 2_500): Promise<CdpConnection> {
+  public static open(url: string, timeoutMs = 2_500): Promise<CdpConnection> {
     const WebSocketCtor = globalThis.WebSocket
     if (!WebSocketCtor) {
       return Promise.reject(
@@ -229,26 +235,30 @@ class CdpConnection {
       )
     }
 
+    const timers = new TimerScope({ name: 'CdpConnection.open' })
     return new Promise((resolve, reject) => {
       const socket = new WebSocketCtor(url)
-      const timeout = setTimeout(() => {
+      const timeout = timers.after(timeoutMs, () => {
         socket.close()
+        timers.dispose()
         reject(new AppError('TIMEOUT', 'Timed out connecting to runtime target debugger.'))
-      }, timeoutMs)
+      })
 
       socket.onopen = () => {
-        clearTimeout(timeout)
+        timeout.cancel()
+        timers.dispose()
         resolve(new CdpConnection(socket))
       }
       socket.onerror = () => {
-        clearTimeout(timeout)
+        timeout.cancel()
+        timers.dispose()
         reject(new AppError('NETWORK', 'Failed to connect to runtime target debugger.'))
       }
     })
   }
 
   /** 发送 CDP 命令并等待对应 id 的响应。 */
-  send<T>(method: string, params?: Record<string, unknown>, timeoutMs = 5_000): Promise<T> {
+  public send<T>(method: string, params?: Record<string, unknown>, timeoutMs = 5_000): Promise<T> {
     if (this.socket.readyState !== WebSocket.OPEN) {
       return Promise.reject(
         new AppError('NETWORK', 'Runtime target debugger connection is not open.')
@@ -259,10 +269,10 @@ class CdpConnection {
     this.nextId += 1
 
     return new Promise<T>((resolve, reject) => {
-      const timeout = setTimeout(() => {
+      const timeout = this.timers.after(timeoutMs, () => {
         this.pending.delete(id)
         reject(new AppError('TIMEOUT', `Runtime target debugger command timed out: ${method}`))
-      }, timeoutMs)
+      })
 
       this.pending.set(id, {
         resolve: resolve as (value: unknown) => void,
@@ -276,11 +286,13 @@ class CdpConnection {
   }
 
   /** 关闭连接并拒绝所有等待中的请求。 */
-  close(): void {
+  public close(): void {
     this.rejectPending(new AppError('NETWORK', 'Runtime target debugger connection closed.'))
+    this.timers.dispose()
     try {
       this.socket.close()
-    } catch {
+    } catch (error) {
+      log.debug('failed to close runtime target debugger connection', { error })
       // Ignore close failures while tearing down an inspection connection.
     }
   }
@@ -291,7 +303,8 @@ class CdpConnection {
     let message: unknown
     try {
       message = JSON.parse(text)
-    } catch {
+    } catch (error) {
+      log.debug('failed to parse runtime target debugger message', { error })
       return
     }
 
@@ -304,7 +317,7 @@ class CdpConnection {
       return
     }
 
-    clearTimeout(pending.timeout)
+    pending.timeout.cancel()
     this.pending.delete(message.id)
 
     const error = this.isRecord(message.error) ? message.error : null
@@ -344,7 +357,7 @@ class CdpConnection {
   /** 拒绝全部等待中的请求。 */
   private rejectPending(error: Error): void {
     for (const pending of this.pending.values()) {
-      clearTimeout(pending.timeout)
+      pending.timeout.cancel()
       pending.reject(error)
     }
     this.pending.clear()
@@ -364,7 +377,7 @@ class CdpConnection {
  */
 class TargetInspector {
   /** 采集运行目标页面快照。 */
-  async inspect(
+  public async inspect(
     target: SelfIterationTargetProcessState,
     request: SelfIterationTargetInspectRequest
   ): Promise<SelfIterationTargetRuntimeSnapshot> {
@@ -457,7 +470,7 @@ class TargetInspector {
   }
 
   /** 通过目标页面 bridge 发送聊天消息。 */
-  async chat(
+  public async chat(
     target: SelfIterationTargetProcessState,
     request: SelfIterationTargetChatRequest
   ): Promise<SelfIterationTargetChatResult> {
@@ -551,6 +564,11 @@ class TargetInspector {
         }
       } catch (error) {
         lastError = error
+        log.debug('failed to list runtime target pages during retry', {
+          port,
+          attempt,
+          error,
+        })
       }
 
       await this.delay(300)
@@ -561,13 +579,17 @@ class TargetInspector {
 
   /** 从 remote debugging HTTP 端点读取页面列表。 */
   private async listPages(port: number): Promise<SelfIterationTargetPageSummary[]> {
-    const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 1_200)
+    const timers = new TimerScope({ name: 'TargetInspector.listPages' })
 
     try {
-      const response = await fetch(`http://127.0.0.1:${port}/json/list`, {
-        signal: controller.signal,
-      })
+      const response = await timers.withTimeout(
+        1_200,
+        (signal) =>
+          fetch(`http://127.0.0.1:${port}/json/list`, {
+            signal,
+          }),
+        { timeoutMessage: 'Runtime target debugger 页面列表读取超时。' }
+      )
       if (!response.ok) {
         throw new AppError('NETWORK', `Runtime target debugger returned HTTP ${response.status}.`)
       }
@@ -579,7 +601,7 @@ class TargetInspector {
 
       return json.map((page) => this.normalizePage(page)).filter((page) => page.id)
     } finally {
-      clearTimeout(timeout)
+      timers.dispose()
     }
   }
 
@@ -897,9 +919,7 @@ class TargetInspector {
 
   /** 简单延迟工具，用于 CDP 页面列表重试。 */
   private delay(ms: number): Promise<void> {
-    return new Promise((resolve) => {
-      setTimeout(resolve, ms)
-    })
+    return TimerScope.sleep(ms, { label: 'TargetInspector.retryDelay' })
   }
 
   /** 判断未知值是否为普通对象。 */

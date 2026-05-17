@@ -27,17 +27,17 @@ class DesktopOperator {
   ) {}
 
   /** 列出系统可选默认编辑器。 */
-  async listDefaultEditors(): Promise<SystemDefaultEditorOption[]> {
+  public async listDefaultEditors(): Promise<SystemDefaultEditorOption[]> {
     return this.defaultEditor.listDefaultEditors()
   }
 
   /** 返回已注册 integration 的描述，用于系统 overview 展示能力。 */
-  listIntegrationDescriptors(): SystemIntegrationDescriptor[] {
+  public listIntegrationDescriptors(): SystemIntegrationDescriptor[] {
     return this.integrations.listDescriptors()
   }
 
   /** 用默认编辑器或系统默认方式打开路径。 */
-  async openPath(path: string): Promise<SystemOpenPathResult> {
+  public async openPath(path: string): Promise<SystemOpenPathResult> {
     const integration = this.integrations.getIntegrationFor('open-path')
     if (!integration?.openPath) {
       throw new AppError('PLATFORM', '当前没有可用的路径打开能力')
@@ -51,7 +51,7 @@ class DesktopOperator {
   }
 
   /** 在 Finder/Explorer 中定位路径。 */
-  async revealPath(path: string): Promise<SystemRevealPathResult> {
+  public async revealPath(path: string): Promise<SystemRevealPathResult> {
     const integration = this.integrations.getIntegrationFor('reveal-path')
     if (!integration?.revealPath) {
       throw new AppError('PLATFORM', '当前没有可用的路径定位能力')
@@ -61,7 +61,7 @@ class DesktopOperator {
   }
 
   /** 打开指定应用。 */
-  async openApplication(
+  public async openApplication(
     application: string,
     options?: SystemOpenApplicationOptions
   ): Promise<SystemOpenApplicationResult> {

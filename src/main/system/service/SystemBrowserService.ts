@@ -57,7 +57,7 @@ class SystemBrowserService {
   ) {}
 
   /** 把浏览器页面挂到指定 webContents 上展示。 */
-  attachBrowserPage(
+  public attachBrowserPage(
     request: SystemBrowserPagePresentationRequest
   ): Promise<BrowserPageWindowState> {
     const browserContext = this.getBrowserContext(request.sessionId)
@@ -70,12 +70,12 @@ class SystemBrowserService {
   }
 
   /** 隐藏当前 session 的浏览器页面，但不清除网站上下文。 */
-  detachBrowserPage(sessionId: string): Promise<BrowserPageWindowState> {
+  public detachBrowserPage(sessionId: string): Promise<BrowserPageWindowState> {
     return this.browserRuntime.hideSession(sessionId)
   }
 
   /** 执行浏览器导航动作，例如打开 URL、前进后退或刷新。 */
-  navigateBrowserPage(
+  public navigateBrowserPage(
     request: SystemBrowserPageNavigationRequest
   ): Promise<BrowserPageNavigationResult> {
     const browserContext = this.getBrowserContext(request.sessionId)
@@ -86,7 +86,7 @@ class SystemBrowserService {
   }
 
   /** 进入一个浏览器网站工作区，并返回最新系统 overview。 */
-  enterBrowserSite(request: SystemBrowserSiteRequest): SystemOverview {
+  public enterBrowserSite(request: SystemBrowserSiteRequest): SystemOverview {
     const url = request.url?.trim()
     if (!url) {
       throw new AppError('VALIDATION', '浏览器网站 URL 不能为空。')
@@ -97,7 +97,7 @@ class SystemBrowserService {
   }
 
   /** 截取当前浏览器页面，并把截图作为 artifact 保存。 */
-  async captureBrowserPageScreenshot(
+  public async captureBrowserPageScreenshot(
     request: SystemBrowserScreenshotRequest
   ): Promise<BrowserScreenshotArtifact> {
     const browserContext = this.getBrowserContext(request.sessionId)
@@ -105,7 +105,7 @@ class SystemBrowserService {
   }
 
   /** 离开浏览器网站：关闭浏览器 session 并清理 workspace site context。 */
-  async leaveBrowserSite(sessionId: string): Promise<SystemOverview> {
+  public async leaveBrowserSite(sessionId: string): Promise<SystemOverview> {
     await this.browserRuntime.closeSession(sessionId)
     this.workspaceRootService.clearBrowserSiteContext(sessionId)
     return this.systemDomainService.getOverview(sessionId)
@@ -117,7 +117,7 @@ class SystemBrowserService {
    * 这里会在 runWithBrowserWorkspace 中临时把 workspace root 切到网站专属目录，
    * 再用 BrowserWorkspaceArtifactManager 读取 manifest 和 artifact 列表。
    */
-  async getBrowserWorkspaceArtifacts(
+  public async getBrowserWorkspaceArtifacts(
     sessionId: string,
     kind?: BrowserWorkspaceArtifactKind,
     limit = 80
@@ -182,7 +182,7 @@ class SystemBrowserService {
    *
    * 路径只能位于当前网站 workspace 的 recipes/ 下，且 recipe URL 必须与当前浏览器 origin 一致。
    */
-  async getBrowserRecipeSkeletonPreview(
+  public async getBrowserRecipeSkeletonPreview(
     sessionId: string,
     path: string
   ): Promise<BrowserRecipeSkeletonPreview> {

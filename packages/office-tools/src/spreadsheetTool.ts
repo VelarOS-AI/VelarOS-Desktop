@@ -10,6 +10,7 @@ import { type CellValue,Workbook } from 'exceljs'
 import { z } from 'zod'
 
 import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
 
 import {
   buildWorkspaceMutationSkippedResult,
@@ -22,6 +23,8 @@ import {
   type VelaTool,
   writeOfficeBuffer,
 } from './officeShared'
+
+const log = logRuntime.tag('SpreadsheetTool')
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -299,7 +302,8 @@ function parseJsonSpreadsheetRows(content: string): ExcelCellInput[][] | null {
         return cells.slice(0, 1000).map(coerceSpreadsheetUnknownCell)
       })
       .filter((row) => row.length > 0)
-  } catch {
+  } catch (error) {
+    log.debug('failed to parse spreadsheet JSON rows', { error })
     return null
   }
 }

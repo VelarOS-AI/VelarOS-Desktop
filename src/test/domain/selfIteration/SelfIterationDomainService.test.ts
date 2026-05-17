@@ -26,7 +26,7 @@ class FakeSelfIterationRunStore {
   private runIndex = 0
   private eventIndex = 0
 
-  createRun(input: SelfIterationCreateRunRequest): SelfIterationRunRecord {
+  public createRun(input: SelfIterationCreateRunRequest): SelfIterationRunRecord {
     const now = Date.now()
     const run: SelfIterationRunRecord = {
       id: `run-${++this.runIndex}`,
@@ -45,11 +45,11 @@ class FakeSelfIterationRunStore {
     return run
   }
 
-  getRun(runId: string): SelfIterationRunRecord | null {
+  public getRun(runId: string): SelfIterationRunRecord | null {
     return this.runs.get(runId) ?? null
   }
 
-  getSnapshot(request: SelfIterationSnapshotRequest): SelfIterationSnapshot {
+  public getSnapshot(request: SelfIterationSnapshotRequest): SelfIterationSnapshot {
     const matchingRuns = [...this.runs.values()].filter(
       (run) => run.sessionId === request.sessionId && run.workspaceRoot === request.workspaceRoot
     )
@@ -65,7 +65,7 @@ class FakeSelfIterationRunStore {
     }
   }
 
-  appendEvent(input: SelfIterationAppendEventRequest): SelfIterationEventRecord {
+  public appendEvent(input: SelfIterationAppendEventRequest): SelfIterationEventRecord {
     const event: SelfIterationEventRecord = {
       id: `event-${++this.eventIndex}`,
       runId: input.runId,
@@ -79,7 +79,7 @@ class FakeSelfIterationRunStore {
     return event
   }
 
-  updateRun(input: SelfIterationUpdateRunRequest): SelfIterationRunRecord {
+  public updateRun(input: SelfIterationUpdateRunRequest): SelfIterationRunRecord {
     const run = this.runs.get(input.runId)
     if (!run) {
       throw new Error(`Missing run ${input.runId}`)

@@ -14,6 +14,7 @@ import { Singleton } from '../../../storage/core/Singleton'
 const DEFAULT_LIST_LIMIT = 20
 const MAX_LIST_LIMIT = 100
 const MAX_OUTPUT_PREVIEW_CHARS = 4_000
+const log = Log.tag('CommandJournal')
 
 type SQLiteDatabase = InstanceType<typeof BetterSqlite3>
 
@@ -58,7 +59,7 @@ class CommandJournal extends Singleton {
   }
 
   /** 命令启动时插入一条 running 记录。 */
-  recordCommandStart(input: {
+  public recordCommandStart(input: {
     id: string
     scope: SystemCommandScope
     command: string
@@ -93,7 +94,7 @@ class CommandJournal extends Singleton {
   }
 
   /** 命令结束后更新 exitCode、耗时、输出预览和验证摘要。 */
-  completeCommandRun(runId: string, result: SystemCommandResult): void {
+  public completeCommandRun(runId: string, result: SystemCommandResult): void {
     this.db
       .prepare(
         `
@@ -140,7 +141,7 @@ class CommandJournal extends Singleton {
    *
    * 支持按 scope、失败状态、是否后台过滤，默认按开始时间倒序返回。
    */
-  listCommandRuns(options: SystemCommandRunQueryOptions = {}): SystemCommandRunRecord[] {
+  public listCommandRuns(options: SystemCommandRunQueryOptions = {}): SystemCommandRunRecord[] {
     const whereParts: string[] = []
     const params: Array<number | string> = []
 
@@ -224,7 +225,10 @@ class CommandJournal extends Singleton {
       return Array.isArray(parsed)
         ? parsed.filter((item): item is string => typeof item === 'string')
         : []
-    } catch {
+    } catch (error) {
+      log.debug('解析命令验证问题列表失败，按空列表处理', {
+        error: String(error),
+      })
       return []
     }
   }

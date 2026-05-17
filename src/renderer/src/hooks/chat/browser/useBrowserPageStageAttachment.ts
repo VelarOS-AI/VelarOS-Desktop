@@ -8,6 +8,8 @@ import type { BrowserWebviewElement } from '@hooks/chat/browser/browserPageStage
 import type { BrowserPageDisplayState } from '@hooks/chat/browser/useBrowserPageStageLoadingDelays'
 import { useLatest } from '@hooks/generic'
 
+const log = Log.tag('browser-page-stage-attachment')
+
 export interface UseBrowserPageStageAttachmentOptions {
   sessionId: string
   hasBrowserContext: boolean
@@ -70,7 +72,11 @@ export function useBrowserPageStageAttachment({
         typeof candidateWebContentsId === 'number' && candidateWebContentsId > 0
           ? candidateWebContentsId
           : undefined
-    } catch {
+    } catch (error) {
+      log.debug('读取 webview webContentsId 失败，等待下一次浏览器挂载', {
+        sessionId: targetSessionId,
+        error: String(error),
+      })
       webContentsId = undefined
     }
     if (!webContentsId) {

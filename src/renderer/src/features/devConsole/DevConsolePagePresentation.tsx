@@ -15,6 +15,7 @@ import { ChatConversationSkeleton } from '@components/chat/conversation/cards/Ch
 import type { ChatConversationState } from '@components/chat/conversation/layout/ChatConversationPane'
 import { ChatLandingPane } from '@components/chat/panes/ChatLandingPane'
 import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'
+import { createRuntimeState } from '@hooks/chat/state/session/chatSessionFactories'
 import { StyleUtils } from '@utils/style/style.utils'
 import { ChatDebugPaneSurface } from '@/features/chat'
 import { BackgroundConsoleOverlay } from '@/features/devConsole/components/BackgroundConsoleOverlay'
@@ -230,39 +231,20 @@ export function DevConsolePagePresentation(): ReactElement {
     )
     const targetChatStatus = targetChatResult?.status ?? null
     const targetChatRuntime = useMemo<ChatRuntimeState>(
-      () => ({
-        status:
-          isTargetChatSending || targetChatStatus?.isStreaming
-            ? 'running'
-            : targetChatResult?.error
-              ? 'failed'
-              : 'idle',
-        teamPhase: isTargetChatSending || targetChatStatus?.isStreaming ? 'executing' : null,
-        activeTurn: null,
-        completedTurns: targetChatTranscript.filter((entry: TargetChatTranscriptEntry) => entry.role === 'user').length,
-        isContextCompacting: false,
-        contextCompaction: {
-          status: 'idle',
-          requestedAt: null,
-          startedAt: null,
-          finishedAt: null,
-          error: null,
-        },
-        lastContextCompactionAt: null,
-        lastContextUsageEstimate: null,
-        usageTelemetry: [],
-        evidenceLedger: [],
-        lastError: targetChatResult?.error ?? null,
-        connectionRetryAttempt: null,
-        connectionRetryMaxAttempts: null,
-        connectionRetryMessage: null,
-        lastRunStartedAt: null,
-        lastRunFinishedAt: targetChatResult?.generatedAt ?? null,
-        awaitingConfirmationExecutionId: null,
-        awaitingConfirmationMessage: null,
-        awaitingInputExecutionId: null,
-        awaitingInputQuestion: null,
-      }),
+      () => {
+        const isRunning = isTargetChatSending || targetChatStatus?.isStreaming
+
+        return {
+          ...createRuntimeState(),
+          status: isRunning ? 'running' : targetChatResult?.error ? 'failed' : 'idle',
+          teamPhase: isRunning ? 'executing' : null,
+          completedTurns: targetChatTranscript.filter(
+            (entry: TargetChatTranscriptEntry) => entry.role === 'user'
+          ).length,
+          lastError: targetChatResult?.error ?? null,
+          lastRunFinishedAt: targetChatResult?.generatedAt ?? null,
+        }
+      },
       [
         isTargetChatSending,
         targetChatResult?.error,

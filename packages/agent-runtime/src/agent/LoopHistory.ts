@@ -63,7 +63,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
     private readonly log: AgentLoopLogger
   ) {}
 
-  prepareHistory(args: PrepareAgentLoopHistoryArgs<TEvents, TToolContext>): void {
+  public prepareHistory(args: PrepareAgentLoopHistoryArgs<TEvents, TToolContext>): void {
     const originalHistory = [...args.history]
     // 这里只做结构性清洗（孤儿 tool-call/result 配对修复）；per-message 截断/预算交给 streamText 调用前的
     // sanitizeHistoryForProvider 一次完成，避免每个 turn 双重 sanitize 同一份消息体。
@@ -139,7 +139,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
     }
   }
 
-  buildContextUsageOptions(
+  public buildContextUsageOptions(
     toolContext: TToolContext,
     allowedTools: string[],
     contextWindow?: number

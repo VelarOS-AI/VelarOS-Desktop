@@ -16,6 +16,7 @@ import {
 
 export const SELF_ITERATION_RESTART_RESUME_STORAGE_KEY =
   'velaros.selfIteration.pendingRestartResume.v1'
+const log = Log.tag('self-iteration-restart-resume')
 
 export interface SelfIterationRestartResumeIntent {
   version: 1
@@ -122,7 +123,10 @@ export function readPendingSelfIterationRestartResume(): SelfIterationRestartRes
       autoDispatch: parsed.autoDispatch === true,
       createdAt,
     }
-  } catch {
+  } catch (error) {
+    log.debug('读取自迭代重启续接意图失败，按无待续接处理', {
+      error: String(error),
+    })
     return null
   }
 }

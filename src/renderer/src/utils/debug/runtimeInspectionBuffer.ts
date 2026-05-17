@@ -33,6 +33,7 @@ function stringifyConsoleArg(value: unknown): string {
   try {
     return JSON.stringify(value)
   } catch {
+    // arch-guard:silent-catch-ok 日志缓冲自身的序列化兜底，不能再次写日志。
     return String(value)
   }
 }

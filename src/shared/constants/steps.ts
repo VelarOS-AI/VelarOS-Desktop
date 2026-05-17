@@ -1,2 +1,2 @@
-// Desktop app compatibility entry. Canonical source: @velaros/core/constants/steps.
+// 桌面端兼容出口；规范定义来自 @velaros/core/constants/steps。
 export * from '@velaros/core/constants/steps'

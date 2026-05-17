@@ -2,6 +2,8 @@ import { MemoryIndexStatuses, MemoryKinds, MemoryMatchTypes } from '@shared/cons
 import type { MemoryKind, MemoryRecord, MemorySearchResult } from '@shared/types'
 import type { MessageKey } from '@/i18n/messages'
 
+const log = typeof Log === 'undefined' ? null : Log.tag('memory-view-models')
+
 export type MemoryFilterKind = 'all' | MemoryKind
 
 /** UI filter for list/search archive visibility — mapped to IPC MemoryScopeOptions. */
@@ -114,7 +116,10 @@ export function parseMetadata(value: string): Record<string, unknown> | null {
     }
 
     return parsed as Record<string, unknown>
-  } catch {
+  } catch (error) {
+    log?.debug('解析 memory metadata 失败，按无效 metadata 处理', {
+      error: String(error),
+    })
     return null
   }
 }

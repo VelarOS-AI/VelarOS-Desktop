@@ -1,4 +1,4 @@
-import { type ReactElement,useCallback, useState } from 'react'
+import { type ReactElement, useCallback, useState } from 'react'
 import { FunnelSimpleIcon } from '@phosphor-icons/react'
 
 import {
@@ -11,10 +11,7 @@ import {
   Text,
 } from '@velaros/ui-foundation'
 
-import type {
-  MemoryArchiveVisibilityFilter,
-  MemoryFilterKind,
-} from '@components/business/memory'
+import type { MemoryArchiveVisibilityFilter, MemoryFilterKind } from '@components/business/memory'
 import { useI18n } from '@/i18n/core/I18nProvider'
 
 import filterStyles from '@/styles/components/business/memory/MemoryTableKindFilter.module.css'
@@ -94,8 +91,8 @@ export function MemoryTableSelectionHeader({
               size="block"
               role="option"
               aria-selected={option.value === kindFilter}
+              active={option.value === kindFilter}
               className={styles.kindOption}
-              data-active={option.value === kindFilter ? 'true' : undefined}
               onClick={() => handlePickKind(option.value)}
             >
               {option.label}
@@ -111,8 +108,8 @@ export function MemoryTableSelectionHeader({
               size="block"
               role="option"
               aria-selected={option.value === archiveVisibility}
+              active={option.value === archiveVisibility}
               className={styles.kindOption}
-              data-active={option.value === archiveVisibility ? 'true' : undefined}
               onClick={() => handlePickArchive(option.value)}
             >
               {option.label}

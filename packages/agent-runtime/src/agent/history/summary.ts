@@ -36,7 +36,8 @@ class HistorySummary {
     this.sectionHelper = new SummarySectionsHelper(messageHelper, highlightHelper)
   }
 
-  buildCompactionSummary(
+  /** 根据已有摘要和较旧轮次生成新的上下文压缩摘要。 */
+  public buildCompactionSummary(
     existingSummarySections: SummarySections,
     olderTurns: AgentHistoryTurn[],
   ): string | null {
@@ -53,7 +54,8 @@ class HistorySummary {
     return this.sectionHelper.buildCompactionSummaryText(sections) ?? null
   }
 
-  extractExistingCompactionSummarySections(history: ModelMessage[]): SummarySections {
+  /** 从模型历史中提取已有压缩摘要，并合并成结构化分段。 */
+  public extractExistingCompactionSummarySections(history: ModelMessage[]): SummarySections {
     const sections = this.sectionHelper.createEmptySummarySections()
 
     history.forEach((message) => {
@@ -71,15 +73,18 @@ class HistorySummary {
     return sections
   }
 
-  hasSummarySections(sections: SummarySections): boolean {
+  /** 判断摘要分段中是否存在可渲染内容。 */
+  public hasSummarySections(sections: SummarySections): boolean {
     return this.sectionHelper.hasSummarySections(sections)
   }
 
-  isCompactionSummaryMessage(message: ModelMessage): boolean {
+  /** 判断消息是否为上下文压缩流程生成的摘要消息。 */
+  public isCompactionSummaryMessage(message: ModelMessage): boolean {
     return !!this.sectionHelper.extractCompactionSummaryText(message)
   }
 
-  previewText(text: string, maxLength = this.maxSummaryLength): string | null {
+  /** 生成指定长度以内的摘要预览文本。 */
+  public previewText(text: string, maxLength = this.maxSummaryLength): string | null {
     return this.messageHelper.previewText(text, maxLength)
   }
 

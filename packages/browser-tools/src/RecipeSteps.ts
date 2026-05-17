@@ -1,4 +1,5 @@
 import { AppError } from '@velaros/core/error'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import type { BrowserRecipeRunStepResult, BrowserRecipeStepPlan } from './RecipePlan'
 import type { ToolContext } from './Types'
@@ -45,7 +46,7 @@ async function executeBrowserRecipeSteps(
     // 首次执行失败时按 step.retryCount 做短间隔重试。
     let result = await ctx.browser.performTargetAction(action)
     for (let attempt = 1; !result.matched && attempt < maxAttempts; attempt++) {
-      await new Promise<void>((res) => setTimeout(res, 300))
+      await TimerScope.sleep(300, { signal: ctx.abortSignal })
       ctx.abortSignal.throwIfAborted()
       result = await ctx.browser.performTargetAction(action)
     }

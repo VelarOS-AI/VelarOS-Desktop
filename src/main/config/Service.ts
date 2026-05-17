@@ -62,7 +62,7 @@ class ConfigService {
    * Agent 构建 system prompt 时会读取 system.prompt.segmentOverrides：
    * enabled=false 的段会被跳过，并把 reason 展示到 prompt trace/调试面板里。
    */
-  upsertPromptSegmentOverride(input: {
+  public upsertPromptSegmentOverride(input: {
     id: string
     enabled: boolean
     reason?: string | null
@@ -91,11 +91,11 @@ class ConfigService {
     }
   }
 
-  getConfigByKeyPublic(key: string): AppConfigMap[ConfigKeyValue] {
+  public getConfigByKeyPublic(key: string): AppConfigMap[ConfigKeyValue] {
     return this.getConfigBinding(key).get()
   }
 
-  setConfigByKeyPublic(key: string, value: unknown): void {
+  public setConfigByKeyPublic(key: string, value: unknown): void {
     this.getConfigBinding(key).set(value)
 
     this.log.info('config saved', { key })

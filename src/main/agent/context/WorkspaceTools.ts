@@ -24,7 +24,7 @@ interface BuildWorkspaceToolContextArgs extends WorkspaceAuthorizationArgs {
 class WorkspaceToolContext {
   constructor(private readonly authorization = new WorkspaceAuthorization()) {}
 
-  buildWorkspace(args: BuildWorkspaceToolContextArgs): ToolWorkspaceApi {
+  public buildWorkspace(args: BuildWorkspaceToolContextArgs): ToolWorkspaceApi {
     const authorization = this.authorization.build(args)
 
     return {

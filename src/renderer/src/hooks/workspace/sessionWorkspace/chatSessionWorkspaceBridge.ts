@@ -8,6 +8,8 @@ import { rescanChatSessionProjectDiscovery } from '@hooks/chat/runtime/ipc/chatW
 import { ensureSessionWorkspaceHydrated } from './hydration'
 import { hasPersistedSessionWorkspace } from './persistedWorkspace'
 
+const log = Log.tag('chat-session-workspace-bridge')
+
 export interface ChatOutboundWorkspaceDeps {
   ensureWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
 }
@@ -77,7 +79,10 @@ export async function syncWorkspaceForActiveChatSession(
   try {
     await input.ensureWorkspacePayloadsHydrated(sessionId)
     await ensureSessionWorkspaceHydrated(sessionId)
-  } catch {
-    // 与 useChat 原实现一致：工作区同步失败不冒泡
+  } catch (error) {
+    log.debug('同步活动聊天会话工作区失败，保持会话切换流程继续', {
+      sessionId,
+      error: String(error),
+    })
   }
 }

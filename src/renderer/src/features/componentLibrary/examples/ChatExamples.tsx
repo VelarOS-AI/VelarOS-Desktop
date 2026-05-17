@@ -12,40 +12,14 @@ import {
 } from '@components/chat'
 import { ChatAwaitingInputCard } from '@components/chat/conversation/cards/ChatAwaitingInputCard'
 import { ChatConfirmationCard } from '@components/chat/conversation/cards/ChatConfirmationCard'
-import type { ChatMessageRunMarker, ChatRuntimeState } from '@hooks/chat'
+import type { ChatMessageRunMarker } from '@hooks/chat'
+import { createRuntimeState } from '@hooks/chat/state/session/chatSessionFactories'
 import { GlobalMessageProvider } from '@/contexts/GlobalMessageContext'
 import { useI18n } from '@/i18n/core/I18nProvider'
 
 const FixtureTimestamp = new Date('2026-05-07T10:30:00+08:00').getTime()
 
-const emptyRuntime: ChatRuntimeState = {
-  status: 'idle',
-  teamPhase: null,
-  activeTurn: null,
-  completedTurns: 0,
-  isContextCompacting: false,
-  contextCompaction: {
-    status: 'idle',
-    requestedAt: null,
-    startedAt: null,
-    finishedAt: null,
-    error: null,
-  },
-  lastContextCompactionAt: null,
-  lastContextUsageEstimate: null,
-  usageTelemetry: [],
-  evidenceLedger: [],
-  lastError: null,
-  connectionRetryAttempt: null,
-  connectionRetryMaxAttempts: null,
-  connectionRetryMessage: null,
-  lastRunStartedAt: null,
-  lastRunFinishedAt: null,
-  awaitingConfirmationExecutionId: null,
-  awaitingConfirmationMessage: null,
-  awaitingInputExecutionId: null,
-  awaitingInputQuestion: null,
-}
+const emptyRuntime = createRuntimeState()
 
 const completedMarker: ChatMessageRunMarker = {
   messageId: 'library-assistant-completed',

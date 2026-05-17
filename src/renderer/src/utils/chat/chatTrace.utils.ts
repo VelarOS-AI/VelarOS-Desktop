@@ -4,6 +4,8 @@ import { getToolActivityGroupSummary } from '@utils/tool/toolActivitySummary.uti
 import { getToolActivitySummary, getToolDisplayName } from '@utils/tool/toolCallSummary.utils'
 import { translateMessage } from '@/i18n/core/i18n.shared'
 
+const log = typeof Log === 'undefined' ? null : Log.tag('chat-trace-utils')
+
 export type ChatTraceTone = 'neutral' | 'running' | 'success' | 'warning' | 'error'
 type PathDisplayFormatter = (path: string) => string
 
@@ -156,7 +158,10 @@ export function formatDebugValue(value: unknown): string {
 
   try {
     return JSON.stringify(value, null, 2)
-  } catch {
+  } catch (error) {
+    log?.debug('序列化 trace 调试值失败，使用字符串兜底', {
+      error: String(error),
+    })
     return String(value)
   }
 }

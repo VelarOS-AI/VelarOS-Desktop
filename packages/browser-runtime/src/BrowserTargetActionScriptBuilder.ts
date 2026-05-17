@@ -3,7 +3,7 @@ import type { BrowserTargetActionOptions } from './types'
 /** 构造点击/填充目标元素的页面脚本。 */
 class BrowserTargetActionScriptBuilder {
   /** 根据 target 的 css/属性/文本线索定位元素并执行 click 或 fill。 */
-  buildTargetActionScript(options: BrowserTargetActionOptions): string {
+  public buildTargetActionScript(options: BrowserTargetActionOptions): string {
     const payload = JSON.stringify({
       action: options.action,
       target: options.target,

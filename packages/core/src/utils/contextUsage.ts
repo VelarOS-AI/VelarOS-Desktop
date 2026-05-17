@@ -419,6 +419,7 @@ export function estimateContextUsage(
       )
     }
   } catch {
+    // arch-guard:silent-catch-ok Token estimation falls back to a deterministic char heuristic.
     estimatedTokens = Math.ceil(estimatedChars / 4)
   }
 

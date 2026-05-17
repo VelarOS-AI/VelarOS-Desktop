@@ -88,6 +88,8 @@
     "@codemirror/language": "^6.12.3",
     "@codemirror/state": "^6.6.0",
     "@codemirror/view": "^6.41.1",
+    "@electron-toolkit/preload": "^3.0.2",
+    "@electron-toolkit/typed-ipc": "^1.0.2",
     "@lancedb/lancedb": "^0.27.2",
     "@phosphor-icons/react": "^2.1.10",
     "@radix-ui/react-dialog": "^1.1.15",

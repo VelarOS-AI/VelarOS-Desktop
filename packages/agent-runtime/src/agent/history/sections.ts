@@ -68,6 +68,7 @@ const SummarySectionItemLengths: Record<SummarySectionKey, number> = {
   progress: 220,
 }
 
+/** 上下文压缩摘要分段工具，负责创建、合并、解析和渲染摘要各栏目。 */
 class SummarySectionsHelper {
   private readonly maxSummaryLines = 12
   private readonly maxSummaryCharacters = 3_200
@@ -77,6 +78,7 @@ class SummarySectionsHelper {
     private readonly highlightHelper = new SummaryHighlights(messageHelper),
   ) {}
 
+  /** 创建一个空的摘要分段结构。 */
   public createEmptySummarySections(): SummarySections {
     return {
       goal: [],
@@ -88,6 +90,7 @@ class SummarySectionsHelper {
     }
   }
 
+  /** 深拷贝摘要分段，避免跨轮合并时修改原始对象。 */
   public cloneSummarySections(sections: SummarySections): SummarySections {
     return {
       goal: [...sections.goal],
@@ -99,6 +102,7 @@ class SummarySectionsHelper {
     }
   }
 
+  /** 把新的摘要分段合并到目标分段中，并自动去重。 */
   public mergeSummarySections(target: SummarySections, incoming: SummarySections): void {
     SummarySectionOrder.forEach((key) => {
       incoming[key].forEach((item) => {
@@ -107,6 +111,7 @@ class SummarySectionsHelper {
     })
   }
 
+  /** 向指定摘要栏目追加一条规范化后的内容。 */
   public addSummaryItem(
     sections: SummarySections,
     key: SummarySectionKey,
@@ -120,10 +125,12 @@ class SummarySectionsHelper {
     sections[key].push(sanitized)
   }
 
+  /** 判断摘要分段中是否至少包含一条有效内容。 */
   public hasSummarySections(sections: SummarySections): boolean {
     return SummarySectionOrder.some((key) => sections[key].length > 0)
   }
 
+  /** 把摘要分段渲染成可注入模型历史的压缩摘要文本。 */
   public buildCompactionSummaryText(sections: SummarySections): LooseOptional<string> {
     const lines = this.renderSummarySections(sections)
     if (!lines.length) {
@@ -133,6 +140,7 @@ class SummarySectionsHelper {
     return [COMPACTION_PREFIX, COMPACTION_INSTRUCTION, ...lines].join('\n')
   }
 
+  /** 解析已生成的压缩摘要文本，恢复为结构化摘要分段。 */
   public parseCompactionSummary(summary: string): SummarySections {
     const sections = this.createEmptySummarySections()
 
@@ -147,6 +155,7 @@ class SummarySectionsHelper {
     return sections
   }
 
+  /** 从压缩摘要消息中剥离系统前缀，返回真正的摘要正文。 */
   public extractCompactionSummaryText(message: ModelMessage): LooseOptional<string> {
     if (message.role !== 'assistant' || typeof message.content !== 'string') {
       return null

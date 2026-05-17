@@ -12,11 +12,11 @@ const TimerNames = new Set([
   'setTimeout',
 ])
 const GlobalOwners = new Set(['globalThis', 'self', 'window'])
-const TimerManagerImpl = 'packages/core/src/utils/TimerManager.ts'
+const TimerScopeImpl = 'packages/core/src/utils/TimerScope.ts'
 
 /**
  * 运行时代码不得直接调用原生 setTimeout/setInterval/requestAnimationFrame 等；
- * 必须通过 TimerManager / useTimerManager 注册和释放，避免组件卸载后内存泄漏和回调失序。
+ * 必须通过 TimerScope / useTimerScope 注册到生命周期作用域，避免卸载后内存泄漏和回调失序。
  *
  * 识别 `setTimeout(...)`、`window.setTimeout(...)`、`globalThis.setInterval(...)` 等形式；
  * 不会误伤 `myObj.setTimeout`（非全局 owner）。
@@ -27,14 +27,14 @@ const forbidRawTimers = defineCheck({
   description: '运行时禁止直调 setTimeout/clearTimeout/setInterval/requestAnimationFrame 等原生计时 API。',
   verifies: [
     '识别裸调 setTimeout(...) 或 window.setTimeout(...) 等并报告。',
-    'TimerManager 实现自身（packages/core/src/utils/TimerManager.ts）豁免。',
+    'TimerScope 实现自身（packages/core/src/utils/TimerScope.ts）豁免。',
   ],
   tags: ['code-style', 'runtime-safety'],
   defaultSeverity: 'error',
   run({ context, report }) {
     const section = report.section('Direct timer usage')
     for (const info of collectCodeStyleFiles(context)) {
-      if (info.relativePath === TimerManagerImpl) continue
+      if (info.relativePath === TimerScopeImpl) continue
       const sourceFile = getCachedSourceFile(context, info)
       walk(sourceFile, (node) => {
         if (!ts.isCallExpression(node)) return
@@ -45,9 +45,9 @@ const forbidRawTimers = defineCheck({
           ruleId: 'raw-timer-call',
           file: info.relativePath,
           line,
-          message: `${info.relativePath}:${line}: "${snippetOf(sourceFile, node)}" calls native ${timerName}. Use TimerManager / useTimerManager so timers are tracked and released.`,
+          message: `${info.relativePath}:${line}: "${snippetOf(sourceFile, node)}" calls native ${timerName}. Use TimerScope / useTimerScope so timers are tracked by lifecycle scope.`,
           fingerprintInput: `${info.relativePath}::${line}::${timerName}`,
-          suggestion: 'Replace with the project TimerManager (main/renderer) or useTimerManager hook (React).',
+          suggestion: 'Replace with TimerScope.after/every/nextFrame/sleep/withTimeout, or useTimerScope in React.',
         })
       })
     }

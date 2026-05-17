@@ -33,8 +33,10 @@ interface ParsedProcessRow {
  * 可选再用 lsof 查询每个进程的 cwd。
  */
 class ProcessStore {
+  private readonly log = Log.tag('ProcessStore')
+
   /** 查询进程列表。 */
-  async listProcesses(options: SystemProcessQueryOptions = {}): Promise<SystemProcessInfo[]> {
+  public async listProcesses(options: SystemProcessQueryOptions = {}): Promise<SystemProcessInfo[]> {
     const commandSpec = platformCompatibility.getProcessListCommandSpec()
     if (!commandSpec) {
       throw new AppError('PLATFORM', '当前暂不支持在 Windows 上列出系统进程。')
@@ -135,7 +137,8 @@ class ProcessStore {
       }
 
       return null
-    } catch {
+    } catch (error) {
+      this.log.debug('failed to read process working directory', { pid, error })
       return null
     }
   }
@@ -190,7 +193,8 @@ class ProcessStore {
 
     try {
       return userInfo().username
-    } catch {
+    } catch (error) {
+      this.log.debug('failed to resolve current system user', { error })
       return process.env.USER ?? process.env.LOGNAME ?? null
     }
   }

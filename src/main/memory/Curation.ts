@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { streamText } from 'ai'
 
 import { buildMemoryTemplateMetadata } from '@velaros/core/memory/memoryTemplateContract'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 import type { MemoryDomain } from '@velaros/memory-knowledge'
 import { AgentModelResolver } from '@velaros/model-runtime'
 
@@ -89,7 +90,7 @@ class MemoryCurationService {
     private readonly configService: ConfigService
   ) {}
 
-  async upsertCuratedMemory(
+  public async upsertCuratedMemory(
     input: MemoryUpsertInput,
     options: MemoryCurationWriteOptions = {}
   ): Promise<MemoryCurationWriteResult> {
@@ -176,27 +177,31 @@ class MemoryCurationService {
       return this.buildFallbackDrafts(input, allowSplit)
     }
 
-    const abortController = new AbortController()
-    const timeout = setTimeout(() => abortController.abort(), CurationModelTimeoutMs)
+    const timers = new TimerScope({ name: 'MemoryCurationService.curate' })
 
     try {
       const chatConfig = this.configService.chatConfig
       const systemConfig = this.configService.systemConfig
       const runtime = await this.modelResolver.resolve(chatConfig, systemConfig)
-      const text = await this.generateCurationText({
-        model: runtime.provider(runtime.model, runtime.modelRequestOptions),
-        prompt: this.buildCurationPrompt(input, allowSplit),
-        abortSignal: abortController.signal,
-      })
+      const text = await timers.withTimeout(
+        CurationModelTimeoutMs,
+        (abortSignal) =>
+          this.generateCurationText({
+            model: runtime.provider(runtime.model, runtime.modelRequestOptions),
+            prompt: this.buildCurationPrompt(input, allowSplit),
+            abortSignal,
+          }),
+        { timeoutMessage: '记忆清洗模型调用超时。' }
+      )
 
       return this.parseCuratedDrafts(text, input)
     } catch (error) {
-      log.warn('failed to curate memory with model; using deterministic fallback', {
+      log.warn('模型清洗记忆失败，使用确定性兜底', {
         error: AppError.getMessage(error),
       })
       return this.buildFallbackDrafts(input, allowSplit)
     } finally {
-      clearTimeout(timeout)
+      timers.dispose()
     }
   }
 
@@ -246,7 +251,7 @@ class MemoryCurationService {
       '- memories：数组；每个元素都是一条边界清晰的记忆。',
       '- kind：沿用输入 kind，除非输入明显放错层级；只能在 session、user、project、task 四者中调整。',
       '- memoryCategory：semantic、episodic、procedural 三选一；事实/偏好用 semantic，经历/会话用 episodic，规则/步骤用 procedural。',
-      '- memorySubtype：preference、stable_fact、project_decision、task_state、procedure、correction、entity_profile、qa_summary、coding_session 之一。',
+      '- memorySubtype：只能使用偏好、稳定事实、项目决策、任务状态、流程、纠错、实体画像、问答摘要、编码会话这些枚举值之一。',
       `- title：不超过 ${CurationMaxTitleChars} 字符，表达单一主题。`,
       `- summary：一句话摘要，不超过 ${CurationMaxSummaryChars} 字符。`,
       `- content：结构化要点或短段落，不超过 ${CurationMaxContentChars} 字符；优先包含“结论 / 使用场景 / 边界 / 失效条件”，压缩长文本，不复制原始大段内容。`,
@@ -256,7 +261,7 @@ class MemoryCurationService {
       '- metadataPatch：可选 JSON 对象，只放确实有助于范围/追溯/边界的结构化字段。',
       '',
       '返回格式：',
-      '{"memories":[{"kind":"project","memoryCategory":"semantic","memorySubtype":"project_decision","title":"...","summary":"...","content":"...","tags":["..."],"confidence":0.9,"sensitivity":"internal","metadataPatch":{"boundary":"...","evidence":[{"type":"manual-input"}]}}]}',
+      '{"memories":[{"kind":"project","memoryCategory":"semantic","memorySubtype":"project_decision","title":"示例标题","summary":"示例摘要","content":"示例内容","tags":["示例"],"confidence":0.9,"sensitivity":"internal","metadataPatch":{"boundary":"示例边界","evidence":[{"type":"manual-input"}]}}]}',
       '',
       '原始输入：',
       JSON.stringify({

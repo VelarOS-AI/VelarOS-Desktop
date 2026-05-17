@@ -55,6 +55,8 @@ import { useI18n } from '@/i18n/core/I18nProvider'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
+const log = Log.tag('workbench-action-panel')
+
 interface ActionPanelProps {
   workbenchProject: WorkbenchProjectBundle
   workbenchSelection: WorkbenchSelectionBundle
@@ -341,7 +343,12 @@ export function ActionPanel({
 
       setActionRuns(readWorkbenchActionRuns(owningProjectId))
       await rendererIpc.openChatWindow()
-    } catch {
+    } catch (error) {
+      log.debug('打开聊天窗口承接 workbench action 失败，退回页面导航', {
+        projectId: owningProjectId,
+        actionId: selectedAction.id,
+        error: String(error),
+      })
       if (activeWorkbenchProjectRef.current !== owningProjectId) {
         return
       }

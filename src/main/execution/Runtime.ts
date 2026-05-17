@@ -15,21 +15,17 @@ import {
   WriteLeaseCoordinator,
 } from '@velaros/agent-runtime'
 import { ElectronBrowserRuntime } from '@velaros/browser-runtime'
+import { IpcChannel } from '@velaros/ipc'
 import { KnowledgeContext } from '@velaros/memory-knowledge'
 
-import { IpcChannel } from '@velaros/ipc'
 import type { SystemBrowserSiteChangedEvent } from '@shared/types'
 
 import { AgentRoleEngine } from '../agent/AgentRoleEngine'
 import { AgentRunner } from '../agent/AgentRunner'
 import { RunContext } from '../agent/context/RunContext'
-import { type CodingContextSignals,ToolContextBuilder } from '../agent/context/ToolContext'
+import { type CodingContextSignals, ToolContextBuilder } from '../agent/context/ToolContext'
 import { ModelRuntime } from '../agent/runtime/ModelRuntime'
-import {
-  AgentSkillRepository,
-  BuiltinRoleProvider,
-  ConfigSkillProvider,
-} from '../agent/skills'
+import { AgentSkillRepository, BuiltinRoleProvider, ConfigSkillProvider } from '../agent/skills'
 import type {
   ExecutionRuntime,
   KnowledgeRuntime,
@@ -39,9 +35,10 @@ import type {
   WorkspaceRuntime,
 } from '../bootstrap/RuntimeTypes'
 import { BrowserAutoSnapshotService } from '../BrowserSnapshot'
-import type { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import type { ChatContextRetrievalService } from '../chat/ContextRetrievalService'
 import type { ConfigService } from '../config/Service'
+import { typedIpc } from '../ipc/TypedIpc'
+import type { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import { getToolCategoryId, getToolNamesForCategories } from '../tools/ToolCollections'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 import type { ToolContext } from '../tools/ToolTypes'
@@ -56,19 +53,19 @@ import { SoloExecutionService } from './Solo'
 function emitBrowserSiteChanged(event: SystemBrowserSiteChangedEvent): void {
   for (const window of BrowserWindow.getAllWindows()) {
     if (!window.isDestroyed()) {
-      window.webContents.send(IpcChannel.System_BrowserSiteChanged, event)
+      typedIpc.renderer.send(window.webContents, IpcChannel.System_BrowserSiteChanged, event)
     }
   }
 }
 
 /**
- * 创建 Agent 执行 runtime。
+ * 创建智能体执行运行时。
  *
  * 这是聊天请求真正开始“跑”的地方：
- * 1. 创建上下文、记忆、知识、角色、工具等 Agent helper。
- * 2. 创建 ElectronBrowserRuntime，并把浏览器状态变化同步回 workspace/system。
- * 3. 创建 AgentRunner，作为 solo 和 team worker 的底层执行引擎。
- * 4. 创建 ExecutionService，再包装出 SoloExecutionService 和 TeamExecutionService。
+ * 1. 创建上下文、记忆、知识、角色、工具等智能体辅助对象。
+ * 2. 创建浏览器运行时，并把浏览器状态变化同步回工作区和系统域。
+ * 3. 创建智能体宿主，作为单智能体和团队执行单元的底层执行引擎。
+ * 4. 创建执行服务，再包装出单智能体执行服务和团队执行服务。
  */
 function createExecutionRuntime(
   workspaceRuntime: WorkspaceRuntime,
@@ -141,7 +138,7 @@ function createExecutionRuntime(
     contextHelper,
     memoryHelper,
     knowledgeHelper,
-    workspaceRuntime.workspaceAgentSignals,
+    workspaceRuntime.workspaceAgentSignals
   )
 
   // TODO[主链路-16]: 在此装配 AgentRunner（main 宿主入口）；solo 路径最终会委托 AgentRunner.streamSoloWorker，由 agent-runtime 推进推理轮次。
@@ -185,7 +182,11 @@ function createExecutionRuntime(
   )
 
   // TODO[主链路-17]: ExecutionService 包住执行生命周期：创建记录、session 互斥、abort、debug/state 事件和收尾。
-  const executionService = new ExecutionService(agentRunner, workspaceRuntime.workspaceRootService)
+  const executionService = new ExecutionService(
+    agentRunner,
+    workspaceRuntime.workspaceRootService,
+    workspaceRuntime.workspaceAgentSignals
+  )
   const soloExecutionService = new SoloExecutionService(executionService, agentRunner)
   // team 模式需要共享一个模型路由器，以便健康状态/模型选择在 worker 间复用。
   const modelRouter = new TeamModelRouter()

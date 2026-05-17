@@ -7,6 +7,7 @@ import type {
   WorkbenchRunCommandRequest,
   WorkbenchRunCommandResult,
 } from '@shared/types'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import type { CommandHelper } from '../storage/commands/Helpers'
 
@@ -20,7 +21,7 @@ class CommandRunner {
     private readonly commandHelper: CommandHelper
   ) {}
 
-  async runCommand(
+  public async runCommand(
     request: WorkbenchRunCommandRequest,
     onOutput?: (event: WorkbenchRunCommandOutputEvent) => void
   ): Promise<WorkbenchRunCommandResult> {
@@ -51,6 +52,7 @@ class CommandRunner {
       })
     }
 
+    const timers = new TimerScope({ name: 'WorkbenchCommandRunner.runCommand' })
     return new Promise<WorkbenchRunCommandResult>((resolve, reject) => {
       let timedOut = false
       let settled = false
@@ -62,16 +64,16 @@ class CommandRunner {
         stdio: ['ignore', 'pipe', 'pipe'],
       })
 
-      const timeoutHandle = setTimeout(() => {
+      const timeoutHandle = timers.after(timeoutMs, () => {
         timedOut = true
         this.commandHelper.terminateForegroundProcess(child.pid, 'SIGTERM')
 
-        setTimeout(() => {
+        timers.after(this.commandHelper.getForceKillDelayMs(), () => {
           if (!settled) {
             this.commandHelper.terminateForegroundProcess(child.pid, 'SIGKILL')
           }
-        }, this.commandHelper.getForceKillDelayMs())
-      }, timeoutMs)
+        })
+      })
 
       child.stdout.on('data', (chunk: Buffer | string) => {
         const text = chunk.toString()
@@ -88,14 +90,16 @@ class CommandRunner {
       child.on('error', (error) => {
         if (settled) return
         settled = true
-        clearTimeout(timeoutHandle)
+        timeoutHandle.cancel()
+        timers.dispose()
         reject(new AppError('PLATFORM', `工作台命令启动失败：${error.message}`, error))
       })
 
       child.on('close', (exitCode, signal) => {
         if (settled) return
         settled = true
-        clearTimeout(timeoutHandle)
+        timeoutHandle.cancel()
+        timers.dispose()
 
         const finishedAt = Date.now()
         const truncated = stdoutBuffer.truncated || stderrBuffer.truncated

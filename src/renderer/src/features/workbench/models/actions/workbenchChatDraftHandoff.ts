@@ -2,6 +2,7 @@ import type { AgentDeveloperContext } from '@shared/types'
 
 export const WORKBENCH_CHAT_DRAFT_HANDOFF_STORAGE_KEY = 'velaros.workbench.chat-draft-handoff.v1'
 const DEFAULT_MAX_AGE_MS = 60_000
+const log = typeof Log === 'undefined' ? null : Log.tag('workbench-chat-draft-handoff')
 
 export interface WorkbenchChatDraftHandoff {
   id: string
@@ -43,7 +44,10 @@ function parseHandoff(raw: string | null): WorkbenchChatDraftHandoff | null {
       developerContext: parsed.developerContext ?? null,
       createdAt: parsed.createdAt,
     }
-  } catch {
+  } catch (error) {
+    log?.debug('解析 workbench 聊天草稿交接失败，按无交接处理', {
+      error: String(error),
+    })
     return null
   }
 }

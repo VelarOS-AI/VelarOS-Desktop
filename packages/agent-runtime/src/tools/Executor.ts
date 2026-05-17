@@ -136,7 +136,7 @@ export class ToolExecutor {
         const queuedTools = this.tools
           .filter((t) => t.status === 'queued')
           .map((t) => ({ name: t.toolName, safe: t.isConcurrencySafe }))
-        log.error('collectAll invariant broken: hasPending but no executing tools', {
+        log.error('工具收集不变量被破坏：存在待处理工具但没有执行中的工具', {
           queued: queuedTools,
           totalTools: this.tools.length,
           completedTools: this.tools.filter((t) => t.status === 'done').length,

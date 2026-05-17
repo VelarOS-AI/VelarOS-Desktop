@@ -42,6 +42,7 @@ import { WorkerQueryRunner } from './WorkerQueryRunner'
 
 const StructuredTaskResultStartTag = '<structured_task_result>'
 const StructuredTaskResultEndTag = '</structured_task_result>'
+const log = Log.tag('TeamToolBroker')
 
 type ParsedStructuredTaskResult = Partial<StructuredTaskResult>
 
@@ -126,7 +127,10 @@ function parseStructuredTaskResult(text: string): ParsedStructuredTaskResult | n
         typeof parsed.nextRecommendation === 'string' ? parsed.nextRecommendation : null,
       verificationStatus: normalizeVerificationStatus(parsed.verificationStatus) ?? 'unknown',
     }
-  } catch {
+  } catch (error) {
+    log.debug('解析 worker 结构化结果失败，继续使用原始文本兜底', {
+      error: String(error),
+    })
     return null
   }
 }
@@ -198,7 +202,7 @@ class ToolBroker {
   }
 
   /** 执行一个团队计划节点。 */
-  async executeNode(params: ExecuteTeamNodeParams): Promise<TeamWorkerExecutionResult> {
+  public async executeNode(params: ExecuteTeamNodeParams): Promise<TeamWorkerExecutionResult> {
     // 按本次 teamStrategy 覆盖系统配置，保证 UI 临时策略立即生效。
     const systemConfig = this.configService.systemConfig
     const effectiveSystemConfig =

@@ -10,10 +10,12 @@ import type {
   StreamExecutionGraphPayload,
   StreamStatePayload,
 } from '@velaros/core/types'
+import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { ExecutionDebugPayloadBuilder } from './debug-payload'
 
 const PERSIST_THROTTLE_MS = 250
+const log = logRuntime.tag('ExecutionStore')
 
 type ExecutionStateListener = (payload: StreamStatePayload) => void
 type ExecutionDebugListener = (payload: StreamExecutionGraphPayload) => void
@@ -62,7 +64,9 @@ class ExecutionStore {
   /** 当前时间函数。 */
   private readonly now: () => number
   /** 节流写盘的定时器；存在表示有挂起的 persist 任务。 */
-  private pendingPersistTimer: NodeJS.Timeout | null = null
+  private pendingPersistTimer: TimerLease | null = null
+  /** 存储级 timer 作用域，用于托管节流持久化任务。 */
+  private readonly timers = new TimerScope({ name: 'ExecutionStore' })
   /** 当前在途写盘任务，用于 disposeAsync flush。 */
   private persistPromise: Promise<void> | null = null
   /** 标记是否已 dispose；dispose 之后拒绝再排新的 persist 任务。 */
@@ -85,18 +89,18 @@ class ExecutionStore {
   }
 
   /** 保存完整执行记录。 */
-  save(execution: ExecutionRecord): void {
+  public save(execution: ExecutionRecord): void {
     this.executions.set(execution.id, execution)
     this.schedulePersist()
   }
 
   /** 可空读取执行记录。 */
-  get(executionId: string): ExecutionRecord | null {
+  public get(executionId: string): ExecutionRecord | null {
     return this.executions.get(executionId) ?? null
   }
 
   /** 必须存在的读取，不存在时抛错。 */
-  require(executionId: string): ExecutionRecord {
+  public require(executionId: string): ExecutionRecord {
     const execution = this.executions.get(executionId)
     if (!execution) {
       throw new Error(`Execution not found: ${executionId}`)
@@ -106,32 +110,32 @@ class ExecutionStore {
   }
 
   /** 注册 state listener。 */
-  setStateListener(executionId: string, listener: ExecutionStateListener): void {
+  public setStateListener(executionId: string, listener: ExecutionStateListener): void {
     this.executionStateListeners.set(executionId, listener)
   }
 
   /** 清理 state listener。 */
-  clearStateListener(executionId: string): void {
+  public clearStateListener(executionId: string): void {
     this.executionStateListeners.delete(executionId)
   }
 
   /** 注册 debug listener。 */
-  setDebugListener(executionId: string, listener: ExecutionDebugListener): void {
+  public setDebugListener(executionId: string, listener: ExecutionDebugListener): void {
     this.executionDebugListeners.set(executionId, listener)
   }
 
   /** 清理 debug listener。 */
-  clearDebugListener(executionId: string): void {
+  public clearDebugListener(executionId: string): void {
     this.executionDebugListeners.delete(executionId)
   }
 
   /** 发送 state payload。 */
-  emitState(executionId: string, payload: StreamStatePayload): void {
+  public emitState(executionId: string, payload: StreamStatePayload): void {
     this.executionStateListeners.get(executionId)?.(payload)
   }
 
   /** 构建并发送最新 debug graph。 */
-  emitDebug(executionId: string): void {
+  public emitDebug(executionId: string): void {
     const execution = this.executions.get(executionId)
     if (!execution) {
       return
@@ -141,7 +145,7 @@ class ExecutionStore {
   }
 
   /** 追加执行事件，并返回补齐 id/timestamp 后的事件记录。 */
-  appendEvent(executionId: string, input: AppendExecutionEventInput): ExecutionEventRecord {
+  public appendEvent(executionId: string, input: AppendExecutionEventInput): ExecutionEventRecord {
     executionEventCounter += 1
     const event: ExecutionEventRecord = {
       id: `execution-event-${this.now()}-${executionEventCounter}`,
@@ -165,7 +169,7 @@ class ExecutionStore {
   }
 
   /** 原子更新 execution record 并持久化。 */
-  updateExecution(
+  public updateExecution(
     executionId: string,
     updater: (execution: ExecutionRecord) => ExecutionRecord
   ): ExecutionRecord {
@@ -176,7 +180,7 @@ class ExecutionStore {
   }
 
   /** 更新指定 task；taskId 为空时保持原记录不变。 */
-  updateTask(
+  public updateTask(
     executionId: string,
     taskId: string | null,
     updater: (task: ExecutionTaskRecord) => ExecutionTaskRecord
@@ -193,7 +197,7 @@ class ExecutionStore {
   }
 
   /** 按 source session 和状态集合找最近更新的 execution。 */
-  findLatestBySourceSession(
+  public findLatestBySourceSession(
     sourceSessionId: string,
     statuses: Array<ExecutionRecord['status']>
   ): ExecutionRecord | null {
@@ -228,7 +232,8 @@ class ExecutionStore {
         .forEach((execution) => {
           this.executions.set(execution.id, execution)
         })
-    } catch {
+    } catch (error) {
+      log.warn('failed to load persisted executions; clearing in-memory records', { error })
       this.executions.clear()
     }
   }
@@ -317,7 +322,7 @@ class ExecutionStore {
    * 这里改为合并写入并通过 tmp + atomic rename 保护磁盘内容完整性。
    * disposeAsync 会 await 在途的 persistPromise，保证退出前数据落盘。
    */
-  schedulePersist(): void {
+  public schedulePersist(): void {
     if (!this.persistencePath || this.disposed) {
       return
     }
@@ -326,16 +331,13 @@ class ExecutionStore {
       return
     }
 
-    this.pendingPersistTimer = setTimeout(() => {
+    this.pendingPersistTimer = this.timers.after(PERSIST_THROTTLE_MS, () => {
       this.pendingPersistTimer = null
       this.persistPromise = this.persistExecutions().catch((error) => {
         // 持久化失败不应阻塞进程，但要让运维通过日志感知。
         logRuntime.tag('ExecutionStore').warn('failed to persist executions', { error })
       })
-    }, PERSIST_THROTTLE_MS)
-
-    // 让定时器在没有其他活动时不阻塞进程退出。
-    this.pendingPersistTimer.unref?.()
+    }, { unref: true })
   }
 
   /**
@@ -343,10 +345,10 @@ class ExecutionStore {
    *
    * 退出前必须 await：否则 250ms 定时器还没触发，磁盘上可能丢最后几条事件。
    */
-  async disposeAsync(): Promise<void> {
+  public async disposeAsync(): Promise<void> {
     this.disposed = true
     if (this.pendingPersistTimer) {
-      clearTimeout(this.pendingPersistTimer)
+      this.pendingPersistTimer.cancel()
       this.pendingPersistTimer = null
       // 节流期间已积累变更，需要在退出前立即写一次。
       this.persistPromise = this.persistExecutions().catch((error) => {
@@ -358,6 +360,7 @@ class ExecutionStore {
       await this.persistPromise
       this.persistPromise = null
     }
+    this.timers.dispose()
   }
 
   /** 真正的磁盘写入：tmp + atomic rename。 */

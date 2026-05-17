@@ -6,6 +6,7 @@ import type { WorkbenchProject } from '@/features/workbench/models/project/workb
 import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
 
 const AUTO_SAVE_DELAY_MS = 3000
+const log = Log.tag('workbench-editor-autosave')
 
 interface UseWorkbenchEditorAutosaveParams {
   activeProject: WorkbenchProject | null
@@ -67,8 +68,12 @@ export function useWorkbenchEditorAutosave({
           expectedModifiedAt: tab.file.modifiedAt,
           expectedSize: tab.file.size,
         })
-      } catch {
-        // Closing the window should continue even if the last-chance write path is unavailable.
+      } catch (error) {
+        log.debug('窗口关闭前同步保存脏标签页失败，继续关闭流程', {
+          projectRoot: project.rootPath,
+          path: tab.path,
+          error: String(error),
+        })
       }
     }
   })

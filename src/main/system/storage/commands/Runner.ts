@@ -5,6 +5,7 @@ import { join } from 'node:path'
 
 import { AppError } from '@shared/error'
 import type { SystemCommandResult, SystemRunCommandOptions } from '@shared/types'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 import type { CommandHelper } from '../../../workspace/storage/commands/Helpers'
@@ -36,7 +37,7 @@ class SystemCommands {
    * 流程：校验危险命令、解析 cwd、准备 shell 环境、记录命令开始；
    * 如果是后台命令则启动后返回 pid，否则等待进程结束并生成验证摘要和工具安装建议。
    */
-  async runCommand(
+  public async runCommand(
     command: string,
     options: SystemRunCommandOptions = {},
     allowDangerous = false
@@ -84,6 +85,7 @@ class SystemCommands {
     const outputLog = this.commandHelper.createOutputLog('vela-system-command')
     const detached = this.commandHelper.shouldDetachForegroundProcess()
 
+    const timers = new TimerScope({ name: 'SystemCommands.runCommand' })
     return new Promise<SystemCommandResult>((resolve, reject) => {
       let timedOut = false
       let settled = false
@@ -96,16 +98,16 @@ class SystemCommands {
       })
 
       // 前台命令超时后先温和终止，再按配置延迟强杀。
-      const timeoutHandle = setTimeout(() => {
+      const timeoutHandle = timers.after(timeoutMs, () => {
         timedOut = true
         this.commandHelper.terminateForegroundProcess(child.pid, 'SIGTERM')
 
-        setTimeout(() => {
+        timers.after(this.commandHelper.getForceKillDelayMs(), () => {
           if (!settled) {
             this.commandHelper.terminateForegroundProcess(child.pid, 'SIGKILL')
           }
-        }, this.commandHelper.getForceKillDelayMs())
-      }, timeoutMs)
+        })
+      })
 
       // 短缓冲用于返回给模型，完整日志只在输出被截断时保留。
       child.stdout.on('data', (chunk: Buffer | string) => {
@@ -124,7 +126,8 @@ class SystemCommands {
       child.on('error', async (error) => {
         if (settled) return
         settled = true
-        clearTimeout(timeoutHandle)
+        timeoutHandle.cancel()
+        timers.dispose()
         const truncated = stdoutBuffer.truncated || stderrBuffer.truncated
         const logPath = await this.commandHelper.closeOutputLog(outputLog, truncated)
         const result = this.buildSpawnFailureResult(
@@ -146,7 +149,8 @@ class SystemCommands {
       child.on('close', async (exitCode, signal) => {
         if (settled) return
         settled = true
-        clearTimeout(timeoutHandle)
+        timeoutHandle.cancel()
+        timers.dispose()
 
         const durationMs = Date.now() - startedAt
         const truncated = stdoutBuffer.truncated || stderrBuffer.truncated

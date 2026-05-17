@@ -30,7 +30,7 @@ class DatabaseManager extends Singleton {
    * 这意味着模块加载期内的多次调用不会出现初始化竞态，但调用方仍应通过同一个
    * 单例 `databaseManager` 访问，不要自行 new。
    */
-  getInstance(): SQLiteDatabase {
+  public getInstance(): SQLiteDatabase {
     if (this.instance) return this.instance
 
     const databasePath = storagePathService.getDatabasePath()
@@ -48,7 +48,7 @@ class DatabaseManager extends Singleton {
   }
 
   /** 关闭数据库连接，通常用于应用退出或测试清理。 */
-  close(): void {
+  public close(): void {
     if (!this.instance) return
     this.instance.close()
     this.instance = null
@@ -56,7 +56,7 @@ class DatabaseManager extends Singleton {
   }
 
   /** 查看当前迁移状态；数据库未初始化时返回 null。 */
-  getMigrationStatus(): MigrationStatus | null {
+  public getMigrationStatus(): MigrationStatus | null {
     if (!this.instance) return null
     const migrationManager = new MigrationManager(this.instance, StorageMigrations)
     return migrationManager.getStatus()

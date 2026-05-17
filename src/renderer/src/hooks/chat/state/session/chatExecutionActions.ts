@@ -7,6 +7,7 @@ import {
   appendAssistantFeedbackMessage,
   appendTraceEvent,
   buildAssistantFailureMessage,
+  createRuntimeState,
   createTraceEvent,
   deriveSessionTitle,
 } from './chatSessionState'
@@ -44,42 +45,24 @@ function applySendStartToSession(
   nextMessages: ChatMessage[],
   summary: string
 ): ChatSession {
+  const startedAt = Date.now()
+
   return {
     ...session,
     title: deriveSessionTitle(nextMessages),
-    updatedAt: Date.now(),
+    updatedAt: startedAt,
     messages: nextMessages,
     isStreaming: true,
     executionGraph: null,
     workerThreads: [],
     runtime: {
+      ...createRuntimeState(),
       status: 'running',
       teamPhase: 'understanding',
-      activeTurn: null,
-      completedTurns: 0,
-      isContextCompacting: false,
-      contextCompaction: {
-        status: 'idle',
-        trigger: null,
-        requestedAt: null,
-        startedAt: null,
-        finishedAt: null,
-        error: null,
-      },
-      lastContextCompactionAt: null,
       lastContextUsageEstimate: session.runtime.lastContextUsageEstimate,
       usageTelemetry: session.runtime.usageTelemetry,
       evidenceLedger: session.runtime.evidenceLedger,
-      lastError: null,
-      connectionRetryAttempt: null,
-      connectionRetryMaxAttempts: null,
-      connectionRetryMessage: null,
-      lastRunStartedAt: Date.now(),
-      lastRunFinishedAt: null,
-      awaitingConfirmationExecutionId: null,
-      awaitingConfirmationMessage: null,
-      awaitingInputExecutionId: null,
-      awaitingInputQuestion: null,
+      lastRunStartedAt: startedAt,
     },
     trace: appendTraceEvent(
       session.trace,

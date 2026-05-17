@@ -63,24 +63,24 @@ class WorkbenchService {
     private readonly projectMemoryLifecycle?: ProjectMemoryLifecycle
   ) {}
 
-  async listDirectory(
+  public async listDirectory(
     request: WorkbenchListDirectoryRequest
   ): Promise<WorkbenchListDirectoryResult> {
     // 列目录只走 directory service，避免文件操作服务承担树遍历职责。
     return this.parts.directories.listDirectory(request)
   }
 
-  async readFile(request: WorkbenchReadFileRequest): Promise<WorkbenchReadFileResult> {
+  public async readFile(request: WorkbenchReadFileRequest): Promise<WorkbenchReadFileResult> {
     // readFile 会处理最大读取长度、二进制判断和 mtime 信息。
     return this.parts.files.readFile(request)
   }
 
-  async indexProject(request: WorkbenchIndexProjectRequest): Promise<WorkbenchIndexProjectResult> {
+  public async indexProject(request: WorkbenchIndexProjectRequest): Promise<WorkbenchIndexProjectResult> {
     // 索引是 Workbench 内搜索的预热步骤，不改变文件内容。
     return this.parts.search.indexProject(request)
   }
 
-  async startProjectAiIndex(
+  public async startProjectAiIndex(
     request: WorkbenchStartProjectAiIndexRequest
   ): Promise<WorkbenchStartProjectAiIndexResult> {
     const projectIndex = await this.parts.search.indexProject(request)
@@ -97,7 +97,7 @@ class WorkbenchService {
     }
   }
 
-  async getProjectAiIndexStatus(
+  public async getProjectAiIndexStatus(
     request: WorkbenchProjectAiIndexStatusRequest
   ): Promise<WorkbenchProjectAiIndexStatus> {
     if (this.projectMemoryLifecycle) {
@@ -128,7 +128,7 @@ class WorkbenchService {
     }
   }
 
-  async getProjectAiRules(
+  public async getProjectAiRules(
     request: WorkbenchProjectAiRulesRequest
   ): Promise<WorkbenchProjectAiRulesResult> {
     const context = await this.projectAiRulesPrompt.getProjectAiRulesContext(request.projectRoot, {
@@ -152,69 +152,69 @@ class WorkbenchService {
     }
   }
 
-  async saveFile(request: WorkbenchSaveFileRequest): Promise<WorkbenchSaveFileResult> {
+  public async saveFile(request: WorkbenchSaveFileRequest): Promise<WorkbenchSaveFileResult> {
     // 保存文件走冲突检查，避免覆盖掉编辑器外部的改动。
     return this.parts.files.saveFile(request)
   }
 
-  saveFileSync(request: WorkbenchSaveFileRequest): WorkbenchSaveFileResult {
+  public saveFileSync(request: WorkbenchSaveFileRequest): WorkbenchSaveFileResult {
     // beforeunload 兜底路径：同步落盘，仍走同样的冲突检查。
     return this.parts.files.saveFileSync(request)
   }
 
-  async createEntry(request: WorkbenchCreateEntryRequest): Promise<WorkbenchEntryMutationResult> {
+  public async createEntry(request: WorkbenchCreateEntryRequest): Promise<WorkbenchEntryMutationResult> {
     return this.parts.files.createEntry(request)
   }
 
-  async renameEntry(request: WorkbenchRenameEntryRequest): Promise<WorkbenchEntryMutationResult> {
+  public async renameEntry(request: WorkbenchRenameEntryRequest): Promise<WorkbenchEntryMutationResult> {
     return this.parts.files.renameEntry(request)
   }
 
-  async moveEntry(request: WorkbenchMoveEntryRequest): Promise<WorkbenchMoveEntryResult> {
+  public async moveEntry(request: WorkbenchMoveEntryRequest): Promise<WorkbenchMoveEntryResult> {
     return this.parts.files.moveEntry(request)
   }
 
-  async deleteEntry(request: WorkbenchDeleteEntryRequest): Promise<WorkbenchDeleteEntryResult> {
+  public async deleteEntry(request: WorkbenchDeleteEntryRequest): Promise<WorkbenchDeleteEntryResult> {
     return this.parts.files.deleteEntry(request)
   }
 
-  async searchEntries(
+  public async searchEntries(
     request: WorkbenchSearchEntriesRequest
   ): Promise<WorkbenchSearchEntriesResult> {
     return this.parts.search.searchEntries(request)
   }
 
-  async resolveLanguageService(
+  public async resolveLanguageService(
     request: WorkbenchLanguageServiceRequest
   ): Promise<WorkbenchLanguageServiceResolveResult> {
     return this.parts.languageServices.resolveLanguageService(request)
   }
 
-  async getLanguageServiceDefinition(
+  public async getLanguageServiceDefinition(
     request: WorkbenchLanguageServicePositionRequest
   ): Promise<WorkbenchLanguageServiceDefinitionResult> {
     return this.parts.languageServices.getDefinition(request)
   }
 
-  async getLanguageServiceCompletions(
+  public async getLanguageServiceCompletions(
     request: WorkbenchLanguageServicePositionRequest
   ): Promise<WorkbenchLanguageServiceCompletionResult> {
     return this.parts.languageServices.getCompletions(request)
   }
 
-  async getLanguageServiceDiagnostics(
+  public async getLanguageServiceDiagnostics(
     request: WorkbenchLanguageServiceRequest
   ): Promise<WorkbenchLanguageServiceDiagnosticsResult> {
     return this.parts.languageServices.getDiagnostics(request)
   }
 
-  async getLanguageServiceRename(
+  public async getLanguageServiceRename(
     request: WorkbenchLanguageServiceRenameRequest
   ): Promise<WorkbenchLanguageServiceRenameResult> {
     return this.parts.languageServices.getRename(request)
   }
 
-  async runCommand(
+  public async runCommand(
     request: WorkbenchRunCommandRequest,
     onOutput?: (event: WorkbenchRunCommandOutputEvent) => void
   ): Promise<WorkbenchRunCommandResult> {
@@ -222,7 +222,7 @@ class WorkbenchService {
     return this.parts.commands.runCommand(request, onOutput)
   }
 
-  async startTerminalSession(
+  public async startTerminalSession(
     request: WorkbenchTerminalStartRequest,
     onOutput: (event: WorkbenchTerminalOutputEvent) => void
   ): Promise<WorkbenchTerminalStartResult> {
@@ -230,18 +230,18 @@ class WorkbenchService {
     return this.parts.terminal.startTerminalSession(request, onOutput)
   }
 
-  writeTerminalInput(request: WorkbenchTerminalInputRequest): void {
+  public writeTerminalInput(request: WorkbenchTerminalInputRequest): void {
     // 输入只转发到已存在的终端 session。
     this.parts.terminal.writeTerminalInput(request)
   }
 
-  stopTerminalSession(request: WorkbenchTerminalStopRequest): void {
+  public stopTerminalSession(request: WorkbenchTerminalStopRequest): void {
     // 停止终端时由 terminal service 负责 kill/cleanup。
     this.parts.terminal.stopTerminalSession(request)
   }
 
   /** Workbench UI → Agent：记录当前焦点文件与选区（绝对 root + 相对 path）。 */
-  reportAgentWorkspaceSignals(request: WorkbenchReportAgentWorkspaceSignalsRequest): void {
+  public reportAgentWorkspaceSignals(request: WorkbenchReportAgentWorkspaceSignalsRequest): void {
     if (!this.workspaceAgentSignals) {
       return
     }
@@ -252,7 +252,7 @@ class WorkbenchService {
   /**
    * 进程退出前关闭所有持久终端会话；先 SIGTERM 让 shell 自行清理，超时后 SIGKILL。
    */
-  async closeAllTerminalSessions(): Promise<void> {
+  public async closeAllTerminalSessions(): Promise<void> {
     await this.parts.terminal.closeAllSessions()
   }
 }

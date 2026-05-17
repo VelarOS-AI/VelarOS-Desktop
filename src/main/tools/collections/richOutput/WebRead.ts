@@ -1,3 +1,5 @@
+import { TimerScope } from '@velaros/core/utils/TimerScope'
+
 import { normalizeSnippet, truncateText } from './Helpers'
 import { type CachedSource,saveCachedSource } from './WebCache'
 import { tavilyExtract } from './WebTavily'
@@ -6,6 +8,7 @@ const WebReadMaxSourceChars = 80_000
 const WebReadChunkChars = 1800
 const WebReadChunkOverlap = 180
 const WebReadFetchTimeoutMs = 12_000
+const log = Log.tag('WebReadTool')
 
 /** 将 HTML 粗略剥离成可读文本片段。 */
 function stripHtmlToText(html: string): string {
@@ -52,21 +55,15 @@ async function fetchWithTimeout(
   timeoutMs: number,
   signal?: AbortSignal
 ): Promise<Response> {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
-  const onAbort = (): void => controller.abort()
-
-  // 外部取消时同步取消本次 fetch，finally 中清理监听。
-  if (signal?.aborted) {
-    controller.abort()
-  } else {
-    signal?.addEventListener('abort', onAbort, { once: true })
-  }
+  const timers = new TimerScope({ name: 'WebRead.fetchWithTimeout' })
   try {
-    return await fetch(url, { ...init, signal: controller.signal })
+    return await timers.withTimeout(
+      timeoutMs,
+      (abortSignal) => fetch(url, { ...init, signal: abortSignal }),
+      { signal, timeoutMessage: `Fetch URL 超过 ${timeoutMs}ms 未响应。` }
+    )
   } finally {
-    clearTimeout(timer)
-    signal?.removeEventListener('abort', onAbort)
+    timers.dispose()
   }
 }
 
@@ -122,7 +119,12 @@ async function loadFullSourceContent(
     // Tavily 失败时仍保留直接抓取兜底，避免单个 extract 故障阻断阅读。
     try {
       fullText = await fetchUrlPlainText(cached.url, signal)
-    } catch {
+    } catch (fetchError) {
+      log.debug('failed to fetch web source text after Tavily extract failed', {
+        url: cached.url,
+        extractError: error,
+        fetchError,
+      })
       // 抓取失败时至少保留搜索 snippet，保证 web_read 仍能返回有用内容。
       fullText = cached.snippet
     }

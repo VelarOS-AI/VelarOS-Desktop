@@ -1,17 +1,9 @@
-import { type ReactElement,useCallback, useMemo, useState } from 'react'
+import { type ReactElement, useCallback, useMemo, useState } from 'react'
 import { CaretDownIcon, SlidersHorizontalIcon } from '@phosphor-icons/react'
 
-import {
-  AnchoredPopover,
-  Button,
-  type SelectOption,
-  Text,
-} from '@velaros/ui-foundation'
+import { AnchoredPopover, Button, type SelectOption, Text } from '@velaros/ui-foundation'
 
-import type {
-  MemoryArchiveVisibilityFilter,
-  MemoryFilterKind,
-} from '@components/business/memory'
+import type { MemoryArchiveVisibilityFilter, MemoryFilterKind } from '@components/business/memory'
 import { useI18n } from '@/i18n/core/I18nProvider'
 
 import styles from '@/styles/components/business/memory/MemoryTableKindFilter.module.css'
@@ -99,8 +91,8 @@ export function MemoryTableKindFilter({
             size="block"
             role="option"
             aria-selected={option.value === value}
+            active={option.value === value}
             className={styles.kindOption}
-            data-active={option.value === value ? 'true' : undefined}
             onClick={() => handlePickKind(option.value)}
           >
             {option.label}
@@ -116,8 +108,8 @@ export function MemoryTableKindFilter({
             size="block"
             role="option"
             aria-selected={option.value === archiveVisibility}
+            active={option.value === archiveVisibility}
             className={styles.kindOption}
-            data-active={option.value === archiveVisibility ? 'true' : undefined}
             onClick={() => handlePickArchive(option.value)}
           >
             {option.label}

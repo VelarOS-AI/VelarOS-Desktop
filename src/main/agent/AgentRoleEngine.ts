@@ -22,7 +22,7 @@ class AgentRoleEngine {
   constructor(private readonly skillRepository: AgentSkillRepository) {}
 
   /** 解析完整角色运行结果。 */
-  resolve(options: ResolveAgentRoleOptions): AgentRoleResolution {
+  public resolve(options: ResolveAgentRoleOptions): AgentRoleResolution {
     // Registry 每次基于 selectedSkillIds 构建，保证技能开关实时生效。
     const registry = new AgentRoleRegistry(this.skillRepository, options.selectedSkillIds)
     const roleMap = registry.buildRoleMap()

@@ -25,6 +25,7 @@ import type { ExecutionEventBus } from '../Events'
 import { type TeamWorkerExecutionResult,type ToolBroker } from './ToolBroker'
 
 const WorkerThreadOutputMaxLength = 4000
+const log = Log.tag('TeamWorkerNodeRunner')
 
 function trimWorkerThreadOutput(text: string): string {
   const normalized = text.trim()
@@ -106,7 +107,7 @@ class WorkerNodeRunner {
   ) {}
 
   /** 按节点 retryPolicy 执行节点。 */
-  async runNodeWithRetry(
+  public async runNodeWithRetry(
     node: PlanTaskNode,
     context: TeamWorkerNodeRunContext
   ): Promise<TeamWorkerExecutionResult> {
@@ -119,6 +120,12 @@ class WorkerNodeRunner {
         return await this.runNode(node, phase, context)
       } catch (error) {
         lastError = error
+        log.debug('团队 worker 节点执行失败，准备按策略重试或抛出', {
+          nodeId: node.id,
+          attempt,
+          maxAttempts,
+          error: String(error),
+        })
         if (attempt >= maxAttempts) {
           break
         }

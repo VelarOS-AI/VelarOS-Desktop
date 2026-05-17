@@ -77,7 +77,7 @@ class ConfigNormalizer {
   }
 
   /** 归一化完整配置。 */
-  normalizeStore(input: PersistedConfigStoreInput): ConfigStoreShape {
+  public normalizeStore(input: PersistedConfigStoreInput): ConfigStoreShape {
     const chat = this.normalizeChatConfig(input.chat)
     const system = this.normalizeSystemConfig(input.system, chat)
 
@@ -88,7 +88,7 @@ class ConfigNormalizer {
   }
 
   /** 判断归一化是否改变了原始持久化数据，若改变则可以写回磁盘。 */
-  hasNormalizationChanges(
+  public hasNormalizationChanges(
     parsed: PersistedConfigStoreInput,
     normalized: ConfigStoreShape
   ): boolean {
@@ -96,12 +96,12 @@ class ConfigNormalizer {
   }
 
   /** 深拷贝配置对象，避免调用方修改内部引用。 */
-  cloneValue<T>(value: T): T {
+  public cloneValue<T>(value: T): T {
     return structuredClone(value)
   }
 
   /** 把内部配置转换成可持久化配置，并再次经过 zod 校验。 */
-  toPersistedStore(store: ConfigStoreShape): PersistedConfigStoreInput {
+  public toPersistedStore(store: ConfigStoreShape): PersistedConfigStoreInput {
     return PersistedConfigStoreSchema.parse(this.cloneValue(store))
   }
 

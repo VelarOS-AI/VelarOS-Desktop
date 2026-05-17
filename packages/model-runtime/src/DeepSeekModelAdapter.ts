@@ -12,7 +12,7 @@ class DeepSeekModelAdapter extends ModelAdapter {
   }
 
   /** 创建 DeepSeek chat model 工厂。 */
-  createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
+  public createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
     const deepseek = createOpenAI({
       apiKey: this.requireApiKey(config),
       baseURL: this.resolveBaseURL(config),

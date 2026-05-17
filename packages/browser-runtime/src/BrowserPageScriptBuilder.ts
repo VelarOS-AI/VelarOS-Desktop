@@ -30,7 +30,7 @@ class BrowserPageScriptBuilder {
   private readonly targetActionScriptBuilder = new BrowserTargetActionScriptBuilder()
   private readonly waitForSelectorScriptBuilder = new BrowserWaitForSelectorScriptBuilder()
 
-  buildInspectionScript(args: {
+  public buildInspectionScript(args: {
     includeHtml: boolean
     maxTextChars: number
     maxHtmlChars: number
@@ -39,32 +39,32 @@ class BrowserPageScriptBuilder {
     return this.inspectionScriptBuilder.buildInspectionScript(args)
   }
 
-  buildTargetActionScript(options: BrowserTargetActionOptions): string {
+  public buildTargetActionScript(options: BrowserTargetActionOptions): string {
     return this.targetActionScriptBuilder.buildTargetActionScript(options)
   }
 
-  buildScrollScript(options: BrowserPageScrollOptions): string {
+  public buildScrollScript(options: BrowserPageScrollOptions): string {
     return this.pageScrollScriptBuilder.buildScrollScript(options)
   }
 
-  buildElementQueryScript(options: BrowserElementQueryOptions): string {
+  public buildElementQueryScript(options: BrowserElementQueryOptions): string {
     return this.elementQueryScriptBuilder.buildElementQueryScript(options)
   }
 
-  buildWaitForSelectorScript(options: BrowserWaitForSelectorOptions): string {
+  public buildWaitForSelectorScript(options: BrowserWaitForSelectorOptions): string {
     return this.waitForSelectorScriptBuilder.buildWaitForSelectorScript(options)
   }
 
-  buildPageStorageScript(options: BrowserPageStorageOptions): string {
+  public buildPageStorageScript(options: BrowserPageStorageOptions): string {
     return this.pageStorageScriptBuilder.buildPageStorageScript(options)
   }
 
-  buildEvaluateScript(options: BrowserEvaluateScriptOptions): string {
+  public buildEvaluateScript(options: BrowserEvaluateScriptOptions): string {
     return this.evaluateScriptBuilder.buildEvaluateScript(options)
   }
 
   /** D1: 表格提取脚本 — 返回 headers + rows 结构，支持 CSS selector 定位目标表格 */
-  buildTableExtractionScript(args: {
+  public buildTableExtractionScript(args: {
     selector?: string
     maxRows: number
     tableIndex: number
@@ -73,7 +73,7 @@ class BrowserPageScriptBuilder {
   }
 
   /** D2: 列表提取脚本 — 提取列表项（标题 + 链接 + 描述），支持 CSS selector */
-  buildListExtractionScript(args: { selector?: string; maxItems: number }): string {
+  public buildListExtractionScript(args: { selector?: string; maxItems: number }): string {
     return this.extractionScriptBuilder.buildListExtractionScript(args)
   }
 }

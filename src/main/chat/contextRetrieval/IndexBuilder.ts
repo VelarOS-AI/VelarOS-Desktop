@@ -37,7 +37,7 @@ class ContextRetrievalIndexBuilder {
     private readonly stateStore: ChatStateStore
   ) {}
 
-  async build(sessionId: string): Promise<ChatContextRetrievalIndexSnapshot> {
+  public async build(sessionId: string): Promise<ChatContextRetrievalIndexSnapshot> {
     const [messages, payloads, contextSnapshot] = await Promise.all([
       this.stateStore.loadSessionMessages(sessionId),
       this.payloadStore.loadSessionPayloads(sessionId),

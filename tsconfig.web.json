@@ -14,7 +14,11 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "paths": {
+      "@business": ["./src/renderer/src/components/business/index.ts"],
+      "@business/*": ["./src/renderer/src/components/business/*"],
+      "@business-styles/*": ["./src/renderer/src/styles/components/business/*"],
       "@components/*": ["./src/renderer/src/components/*"],
+      "@utils": ["./src/renderer/src/utils/index.ts"],
       "@utils/*": ["./src/renderer/src/utils/*"],
       "@hooks/*": ["./src/renderer/src/hooks/*"],
       "@features/*": ["./src/renderer/src/features/*"],

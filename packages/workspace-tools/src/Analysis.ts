@@ -7,7 +7,11 @@
 
 import { z } from 'zod'
 
+import { logRuntime } from '@velaros/core/logger'
+
 import type { VelaTool } from './Types'
+
+const log = logRuntime.tag('WorkspaceAnalysisTools')
 
 // ---------------------------------------------------------------------------
 // find_unused_exports — 查找没有 importer 的导出（死代码预警）
@@ -111,7 +115,12 @@ const findUnusedExports: VelaTool<{
               const searchResult = await kernel.search({ query: sym.name, maxResults: 10 })
               const externalRefs = searchResult.hits.filter((h) => h.path !== sym.path)
               return externalRefs.length === 0 ? sym : null
-            } catch {
+            } catch (error) {
+              log.debug('搜索导出符号引用失败，跳过该符号', {
+                symbol: sym.name,
+                path: sym.path,
+                error: String(error),
+              })
               return null
             }
           })

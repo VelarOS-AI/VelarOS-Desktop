@@ -8,6 +8,7 @@ export interface WorkbenchProject {
 }
 
 const STORAGE_KEY = 'velaros.workbench.projects.v1'
+const log = typeof Log === 'undefined' ? null : Log.tag('workbench-projects')
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -81,7 +82,10 @@ export function readWorkbenchProjects(storage = window.localStorage): WorkbenchP
         }
       })
       .filter((project): project is WorkbenchProject => !!project)
-  } catch {
+  } catch (error) {
+    log?.debug('读取 workbench 项目列表失败，使用空列表', {
+      error: String(error),
+    })
     return []
   }
 }

@@ -537,7 +537,7 @@ const workbenchIndentGuideExtension = ViewPlugin.fromClass(
       this.decorations = buildIndentGuideDecorationsForViewport(view, this.columnsByLine)
     }
 
-    update(update: ViewUpdate): void {
+    public update(update: ViewUpdate): void {
       if (update.docChanged || update.viewportChanged) {
         if (update.docChanged) {
           this.columnsByLine = buildWorkbenchIdeaIndentGuideColumns(

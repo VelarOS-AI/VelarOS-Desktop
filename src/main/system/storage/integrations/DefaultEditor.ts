@@ -27,12 +27,13 @@ const DarwinApplicationSearchTimeoutMs = 2_500
  * 探测结果会缓存在 Promise 中，避免系统设置面板频繁触发磁盘/metadata 查询。
  */
 class DefaultEditorStore {
+  private readonly log = Log.tag('DefaultEditorStore')
   private cachedOptions: Promise<SystemDefaultEditorOption[]> | null = null
 
   constructor(private readonly shellEnvService: ShellEnvService) {}
 
   /** 列出可用默认编辑器选项。 */
-  async listDefaultEditors(): Promise<SystemDefaultEditorOption[]> {
+  public async listDefaultEditors(): Promise<SystemDefaultEditorOption[]> {
     if (!this.cachedOptions) {
       this.cachedOptions = this.loadDefaultEditors()
     }
@@ -93,7 +94,8 @@ class DefaultEditorStore {
   private async loadShellEnv(): Promise<NodeJS.ProcessEnv> {
     try {
       return await this.shellEnvService.getShellEnv()
-    } catch {
+    } catch (error) {
+      this.log.debug('failed to load shell env for default editor detection', { error })
       return { ...process.env }
     }
   }
@@ -141,7 +143,11 @@ class DefaultEditorStore {
           return candidate
         }
       }
-    } catch {
+    } catch (error) {
+      this.log.debug('failed to query macOS application metadata index', {
+        bundleName,
+        error,
+      })
       return null
     }
 
@@ -182,7 +188,8 @@ class DefaultEditorStore {
     try {
       const icon = await app.getFileIcon(path, { size: 'normal' })
       return icon.isEmpty() ? null : icon.toDataURL()
-    } catch {
+    } catch (error) {
+      this.log.debug('failed to load default editor icon', { path, error })
       return null
     }
   }
@@ -192,7 +199,8 @@ class DefaultEditorStore {
     try {
       await access(path, constants.F_OK)
       return true
-    } catch {
+    } catch (error) {
+      this.log.debug('failed to check default editor path existence', { path, error })
       return false
     }
   }
@@ -202,7 +210,8 @@ class DefaultEditorStore {
     try {
       await access(path, constants.X_OK)
       return true
-    } catch {
+    } catch (error) {
+      this.log.debug('failed to check default editor executable bit', { path, error })
       return false
     }
   }

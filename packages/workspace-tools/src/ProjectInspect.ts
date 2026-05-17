@@ -1,7 +1,11 @@
 import { z } from 'zod'
 
+import { logRuntime } from '@velaros/core/logger'
+
 import { runWithDirectory } from './Helpers'
 import type { VelaTool } from './Types'
+
+const log = logRuntime.tag('ProjectInspectTools')
 
 type JsonObject = Record<string, unknown>
 
@@ -13,7 +17,11 @@ async function readJsonFile(
     const kernel = await ctx.workspace.kernel()
     const result = await kernel.read({ path, maxBytes: 300_000 })
     return JSON.parse(result.content ?? '{}') as JsonObject
-  } catch {
+  } catch (error) {
+    log.debug('读取项目 JSON 文件失败，按不存在处理', {
+      path,
+      error: String(error),
+    })
     return null
   }
 }
@@ -26,7 +34,11 @@ async function fileExists(
     const kernel = await ctx.workspace.kernel()
     const result = await kernel.read({ path, maxBytes: 1 })
     return result.snapshot.exists && !result.snapshot.isDirectory
-  } catch {
+  } catch (error) {
+    log.debug('探测项目文件存在性失败，按不存在处理', {
+      path,
+      error: String(error),
+    })
     return false
   }
 }

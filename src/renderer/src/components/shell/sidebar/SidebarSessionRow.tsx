@@ -28,6 +28,7 @@ import type { SidebarSessionRowControl } from './sidebarSessionList.shared'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
+const log = Log.tag('sidebar-session-row')
 const cx = StyleUtils.bindCx(styles)
 
 interface SidebarSessionRowProps {
@@ -88,8 +89,12 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     let status: { exists: boolean; merged: boolean }
     try {
       status = await getWorktreeStatus(activeRoot, session.id)
-    } catch {
-      // 查询失败降级：直接删 session
+    } catch (error) {
+      log.debug('查询 dev session worktree 状态失败，按普通删除流程降级', {
+        sessionId: session.id,
+        rootPath: activeRoot,
+        error: String(error),
+      })
       await doDelete(false)
       return
     }

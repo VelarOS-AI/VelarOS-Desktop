@@ -1,5 +1,9 @@
 import type { ModelMessage } from 'ai'
 
+import { logRuntime } from '@velaros/core/logger'
+
+const log = logRuntime.tag('BrowserIntentPrompt')
+
 interface BrowserIntentHint {
   action:
     | 'enter-site'
@@ -31,8 +35,9 @@ function normalizeUrl(value: string): string | null {
 
   try {
     return new URL(candidate).toString()
-  } catch {
-    // Continue with protocol inference below.
+  } catch (error) {
+    log.debug('浏览器意图 URL 解析失败，继续尝试协议补全', { value: candidate, error })
+    // 继续走下面的协议补全推断。
   }
 
   try {
@@ -40,7 +45,8 @@ function normalizeUrl(value: string): string | null {
       ? `http://${candidate}`
       : `https://${candidate}`
     return new URL(withProtocol).toString()
-  } catch {
+  } catch (error) {
+    log.debug('browser intent URL parse failed after protocol inference', { value: candidate, error })
     return null
   }
 }
@@ -71,7 +77,8 @@ function getOrigin(value: LooseOptional<string>): string | null {
 
   try {
     return new URL(value).origin
-  } catch {
+  } catch (error) {
+    log.debug('browser intent origin parse failed', { value, error })
     return null
   }
 }

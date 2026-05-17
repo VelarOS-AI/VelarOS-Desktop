@@ -13,6 +13,8 @@ import {
   useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 
+const log = Log.tag('system-settings')
+
 type LanguageOptionValue = AppLocale | 'translation-keys'
 
 interface SystemSettingsSelectControl<T extends string> {
@@ -104,7 +106,10 @@ export function useSystemSettings(): UseSystemSettingsReturn {
 
         try {
           setDetectedDefaultEditors(Result.unwrap(result))
-        } catch {
+        } catch (error) {
+          log.debug('读取系统默认编辑器列表失败，使用空列表', {
+            error: String(error),
+          })
           setDetectedDefaultEditors([])
         }
       })

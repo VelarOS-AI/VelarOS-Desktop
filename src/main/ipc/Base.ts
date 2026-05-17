@@ -1,8 +1,9 @@
-import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
+import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
 
 import { Result, type Result as ResultValue } from '@velaros/core/result'
-
 import type { IpcRequestArgs, IpcRequestChannel, IpcResponse } from '@velaros/ipc'
+
+import { typedIpc } from './TypedIpc'
 
 type Awaitable<T> = T | Promise<T>
 type IpcRawHandler<C extends IpcRequestChannel> = (
@@ -43,7 +44,7 @@ export interface IpcAdapter {
 abstract class IpcEndpoint implements IpcAdapter {
   private registered = false
 
-  register(): void {
+  public register(): void {
     if (this.registered) {
       return
     }
@@ -64,8 +65,13 @@ abstract class IpcEndpoint implements IpcAdapter {
     channel: C,
     handler: IpcResultHandler<C>
   ): void {
-    ipcMain.handle(channel, (event, ...args: IpcRequestArgs<C>) =>
-      Result.wrap(async (): Promise<Awaited<IpcResultResponseValue<C>>> => handler(event, ...args) as Promise<Awaited<IpcResultResponseValue<C>>>)
+    typedIpc.main.handle(
+      channel,
+      (event, ...args: IpcRequestArgs<C>) =>
+        Result.wrap(
+          async (): Promise<Awaited<IpcResultResponseValue<C>>> =>
+            handler(event, ...args) as Promise<Awaited<IpcResultResponseValue<C>>>
+        ) as Promise<IpcResponse<C>>
     )
   }
 
@@ -85,12 +91,12 @@ abstract class IpcEndpoint implements IpcAdapter {
    * 普通查询请优先使用 handleResult 以保持错误形态一致。
    */
   protected handleRaw<C extends IpcRequestChannel>(channel: C, handler: IpcRawHandler<C>): void {
-    ipcMain.handle(channel, (event, ...args: IpcRequestArgs<C>) => handler(event, ...args))
+    typedIpc.main.handle(channel, (event, ...args: IpcRequestArgs<C>) => handler(event, ...args))
   }
 
   /** 注册同步 sendSync handler，返回值不额外包 Result。 */
   protected handleSync<C extends IpcRequestChannel>(channel: C, handler: IpcSyncHandler<C>): void {
-    ipcMain.on(channel, (event, ...args: IpcRequestArgs<C>) => {
+    typedIpc.main.on(channel, (event, ...args: IpcRequestArgs<C>) => {
       event.returnValue = handler(event, ...args)
     })
   }
@@ -100,10 +106,10 @@ abstract class IpcEndpoint implements IpcAdapter {
     channel: C,
     handler: IpcSyncResultHandler<C>
   ): void {
-    ipcMain.on(channel, (event, ...args: IpcRequestArgs<C>) => {
+    typedIpc.main.on(channel, (event, ...args: IpcRequestArgs<C>) => {
       event.returnValue = Result.wrapSync(() => handler(event, ...args))
     })
   }
 }
 
-export { IpcEndpoint as BaseIpcAdapter,IpcEndpoint }
+export { IpcEndpoint as BaseIpcAdapter, IpcEndpoint }

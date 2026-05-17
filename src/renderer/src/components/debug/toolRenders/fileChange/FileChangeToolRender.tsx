@@ -21,6 +21,8 @@ import { buildFileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
 
 import styles from '@/styles/components/debug/toolRenders/fileChange/FileChangeToolRender.module.css'
 
+const log = Log.tag('file-change-tool-render')
+
 function readChangeDescriptor(result: unknown): WorkspaceFileChangeDescriptor | null {
   const source =
     result && typeof result === 'object' && Reflect.has(result, 'change')
@@ -203,7 +205,12 @@ const FileChangeToolRender = memo(
 
       try {
         setPreview(Result.unwrap(await rendererIpc.getFileChangePreview(sessionId, change.changeId)))
-      } catch {
+      } catch (error) {
+        log.debug('加载文件变更预览失败，隐藏该预览', {
+          sessionId,
+          changeId: change.changeId,
+          error: String(error),
+        })
         setPreview(null)
       } finally {
         setIsLoadingPreview(false)

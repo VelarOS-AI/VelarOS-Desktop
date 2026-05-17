@@ -83,7 +83,7 @@ class HistoryHelper {
   private readonly messageHelper = new HistoryMessages()
   private readonly summaryHelper = new HistorySummary(this.messageHelper)
 
-  estimateContextUsage(
+  public estimateContextUsage(
     model: string,
     systemPrompt: string,
     history: ModelMessage[],
@@ -92,18 +92,18 @@ class HistoryHelper {
     return estimateContextUsage(model, systemPrompt, history, options)
   }
 
-  getHighWatermarkPercent(): number {
+  public getHighWatermarkPercent(): number {
     return this.highWatermarkPercent
   }
 
-  getCompactionTargetPercent(): number {
+  public getCompactionTargetPercent(): number {
     return Math.max(
       Math.min(this.highWatermarkPercent, this.compactionPercent - 5),
       1,
     )
   }
 
-  sanitizeHistory(
+  public sanitizeHistory(
     history: ModelMessage[],
     options?: SanitizeModelHistoryOptions,
     flags?: { skipPerMessageBudget?: boolean },
@@ -195,7 +195,7 @@ class HistoryHelper {
     }
   }
 
-  compactHistory(
+  public compactHistory(
     model: string,
     systemPrompt: string,
     history: ModelMessage[],
@@ -277,7 +277,7 @@ class HistoryHelper {
     }
   }
 
-  buildFallbackHistory(history: ModelMessage[]): ModelMessage[] {
+  public buildFallbackHistory(history: ModelMessage[]): ModelMessage[] {
     const lastUserMessage = [...history].reverse().find((message) => message.role === 'user')
     if (lastUserMessage) {
       return [lastUserMessage]

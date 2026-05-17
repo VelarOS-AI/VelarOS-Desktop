@@ -1,13 +1,13 @@
 /**
- * AgentRunnerTypes — AgentRunner 构造函数依赖聚合接口
+ * 智能体宿主构造函数依赖聚合接口。
  *
  * 将原本 14 个扁平构造参数分三组聚合，降低 AgentRunner 参数列表复杂度，
  * 同时不改变任何运行时行为。
  *
  * 分组说明：
- *  - AgentRunnerComponents   — Agent 执行引擎内部组件（循环/上下文/profile）
- *  - AgentRunnerDomainServices — 主进程域服务（memory/knowledge/system/workspace）
- *  - AgentRunnerInfrastructure — 基础设施层（browser/config/toolRegistry）
+ *  - 运行组件：智能体执行引擎内部组件（循环、上下文、角色配置）
+ *  - 领域服务：主进程记忆、知识、系统和工作区服务
+ *  - 基础设施：浏览器、配置和工具注册表
  */
 
 import type {

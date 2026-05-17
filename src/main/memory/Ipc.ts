@@ -4,6 +4,8 @@
 import { randomUUID } from 'node:crypto'
 
 import { IpcChannel } from '@velaros/ipc'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
+
 import { AppError } from '@shared/error'
 import type {
   MemoryBackgroundJobFinishedEvent,
@@ -24,10 +26,13 @@ import type {
 } from '@shared/types'
 
 import { IpcEndpoint } from '../ipc/Base'
+import { typedIpc } from '../ipc/TypedIpc'
 
 import type { MemoryService } from './Service'
 
 class MemoryIpc extends IpcEndpoint {
+  private readonly timers = new TimerScope({ name: 'MemoryIpc' })
+
   constructor(private readonly memoryService: MemoryService) {
     super()
   }
@@ -42,8 +47,7 @@ class MemoryIpc extends IpcEndpoint {
     )
     this.handleResult(
       IpcChannel.Memory_ApproveCandidate,
-      (_event, id: string): Promise<MemoryRecord> =>
-        this.memoryService.approveMemoryCandidate(id)
+      (_event, id: string): Promise<MemoryRecord> => this.memoryService.approveMemoryCandidate(id)
     )
     this.handleResult(
       IpcChannel.Memory_CreateFromChatQa,
@@ -57,13 +61,13 @@ class MemoryIpc extends IpcEndpoint {
         const jobId = randomUUID()
         const sender = event.sender
 
-        setTimeout(() => {
+        this.timers.after(0, () => {
           void this.runChatQaMemoryJob(jobId, input, (payload) => {
             if (!sender.isDestroyed()) {
-              sender.send(IpcChannel.Memory_BackgroundJobFinished, payload)
+              typedIpc.renderer.send(sender, IpcChannel.Memory_BackgroundJobFinished, payload)
             }
           })
-        }, 0)
+        })
 
         return { jobId }
       }

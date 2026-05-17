@@ -20,6 +20,51 @@ const commonGlobals = {
   ...globals.es2024,
 }
 
+const localStylePlugin = {
+  rules: {
+    'explicit-public-methods': {
+      meta: {
+        type: 'layout',
+        fixable: 'code',
+        messages: {
+          missingPublic: '类方法必须显式写 public。',
+        },
+        schema: [],
+      },
+      create(context) {
+        const sourceCode = context.sourceCode
+
+        return {
+          MethodDefinition(node) {
+            if (
+              node.kind !== 'method' ||
+              node.accessibility ||
+              node.key?.type === 'PrivateIdentifier'
+            ) {
+              return
+            }
+
+            context.report({
+              node,
+              messageId: 'missingPublic',
+              fix(fixer) {
+                const decorators = node.decorators ?? []
+                const insertBefore = decorators.length
+                  ? sourceCode.getTokenAfter(decorators.at(-1))
+                  : sourceCode.getFirstToken(node)
+
+                return insertBefore
+                  ? fixer.insertTextBefore(insertBefore, 'public ')
+                  : null
+              },
+            })
+          },
+        }
+      },
+    },
+  },
+}
+
 const commonPlugins = {
   'eslint-comments': eslintComments,
   'simple-import-sort': simpleImportSort,
@@ -145,6 +190,7 @@ export default [
     plugins: {
       ...commonPlugins,
       '@typescript-eslint': tsPlugin,
+      'velaros-style': localStylePlugin,
       'react-hooks': reactHooks,
     },
     rules: {
@@ -189,6 +235,7 @@ export default [
       '@typescript-eslint/prefer-nullish-coalescing': 'off',
       '@typescript-eslint/return-await': ['error', 'in-try-catch'],
       '@typescript-eslint/unified-signatures': 'error',
+      'velaros-style/explicit-public-methods': 'error',
       'no-redeclare': 'off',
       'unused-imports/no-unused-vars': [
         'error',

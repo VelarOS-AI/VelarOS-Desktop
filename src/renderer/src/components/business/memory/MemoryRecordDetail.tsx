@@ -60,13 +60,14 @@ export interface MemoryRecordDetailProps {
 }
 
 function sectionSurfaceVariant(tone: MemoryRecordDetailSection['tone']): 'default' | 'code' | 'danger' {
-  if (tone === 'code') {
-    return 'code'
+  switch (tone) {
+    case 'code':
+      return 'code'
+    case 'error':
+      return 'danger'
+    default:
+      return 'default'
   }
-  if (tone === 'error') {
-    return 'danger'
-  }
-  return 'default'
 }
 
 function MemoryRecordDetailImpl({
@@ -105,6 +106,11 @@ function MemoryRecordDetailImpl({
     )
   }
 
+  const badges = value.badges
+  const actions = value.actions
+  const tagSection = value.tagSection
+  const tags = tagSection?.tags
+
   const body = (
     <div className={styles.frame}>
       <div
@@ -117,9 +123,9 @@ function MemoryRecordDetailImpl({
         <div className={styles.header}>
           <div className={styles.heading}>
             {!hideTitle && <p className={styles.title}>{value.title}</p>}
-            {!!value.badges?.length && (
+            {!!badges && !badges.isEmpty && (
               <div className={StyleUtils.cx(styles.badges, hideTitle && styles.badgesTitleless)}>
-                {value.badges.map((badge) => (
+                {badges.map((badge) => (
                   <Badge key={badge.id} variant={badge.variant ?? 'outline'}>
                     {badge.label}
                   </Badge>
@@ -129,9 +135,9 @@ function MemoryRecordDetailImpl({
           </div>
         </div>
 
-        {!hideActions && !!value.actions?.length && (
+        {!hideActions && !!actions && !actions.isEmpty && (
           <div className={styles.actions}>
-            {value.actions.map((action) => (
+            {actions.map((action) => (
               <Button
                 key={action.id}
                 size="sm"
@@ -167,11 +173,11 @@ function MemoryRecordDetailImpl({
           </div>
         ))}
 
-        {!!value.tagSection?.tags.length && (
+        {!!tags && !tags.isEmpty && !!tagSection && (
           <div className={styles.section}>
-            <p className={styles.sectionLabel}>{value.tagSection.label}</p>
+            <p className={styles.sectionLabel}>{tagSection.label}</p>
             <div className={styles.tagWrap}>
-              {value.tagSection.tags.map((tag) => (
+              {tags.map((tag) => (
                 <Badge key={tag} variant="outline">
                   {tag}
                 </Badge>

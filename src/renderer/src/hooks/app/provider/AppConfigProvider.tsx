@@ -41,24 +41,7 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
     },
     [updateRendererPreferences]
   )
-  const {
-    setAgentExperienceMode,
-    setTeamStrategy,
-    setAutoVerificationMode,
-    setDefaultEditor,
-    setMaxSteps,
-    setProjectDiscoveryConfig,
-    setSkillsConfig,
-    setOpenRouterConfig,
-    setMemoryEmbeddingConfig,
-    setMemoryConfig,
-    setTeamModelMatrix,
-    setTeamWorkerModelConfig,
-    setPermission,
-    setProviderRuntimeConfig,
-    isToolEnabled,
-    setToolEnabled,
-  } = useSystemConfigActions({
+  const systemConfigActions = useSystemConfigActions({
     runtimeConfig,
     persistConfig,
   })
@@ -72,36 +55,52 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
     setShowTranslationKeys,
   }
   const systemConfigValue: SystemConfigContextValue = {
-    agentExperienceMode: runtimeConfig.agentExperienceMode,
-    teamStrategy: runtimeConfig.teamStrategy,
-    autoVerificationMode: runtimeConfig.autoVerificationMode,
-    defaultEditor: runtimeConfig.defaultEditor,
-    maxSteps: runtimeConfig.maxSteps,
-    teamModelMatrix: runtimeConfig.teamModelMatrix,
-    permissions: runtimeConfig.permissions,
-    projectDiscovery: runtimeConfig.projectDiscovery,
-    skills: runtimeConfig.skills,
-    openRouter: runtimeConfig.openRouter,
-    memoryEmbedding: runtimeConfig.memoryEmbedding,
-    memory: runtimeConfig.memory,
-    providerRuntimeConfigs: runtimeConfig.providerRuntimeConfigs,
-    disabledToolNames: runtimeConfig.disabledToolNames,
-    setAgentExperienceMode,
-    setTeamStrategy,
-    setAutoVerificationMode,
-    setDefaultEditor,
-    setMaxSteps,
-    setProjectDiscoveryConfig,
-    setSkillsConfig,
-    setOpenRouterConfig,
-    setMemoryEmbeddingConfig,
-    setMemoryConfig,
-    setTeamModelMatrix,
-    setTeamWorkerModelConfig,
-    setPermission,
-    setProviderRuntimeConfig,
-    isToolEnabled,
-    setToolEnabled,
+    execution: {
+      agentExperienceMode: runtimeConfig.agentExperienceMode,
+      teamStrategy: runtimeConfig.teamStrategy,
+      autoVerificationMode: runtimeConfig.autoVerificationMode,
+      defaultEditor: runtimeConfig.defaultEditor,
+      maxSteps: runtimeConfig.maxSteps,
+      setAgentExperienceMode: systemConfigActions.setAgentExperienceMode,
+      setTeamStrategy: systemConfigActions.setTeamStrategy,
+      setAutoVerificationMode: systemConfigActions.setAutoVerificationMode,
+      setDefaultEditor: systemConfigActions.setDefaultEditor,
+      setMaxSteps: systemConfigActions.setMaxSteps,
+    },
+    teamModel: {
+      teamModelMatrix: runtimeConfig.teamModelMatrix,
+      setTeamModelMatrix: systemConfigActions.setTeamModelMatrix,
+      setTeamWorkerModelConfig: systemConfigActions.setTeamWorkerModelConfig,
+    },
+    permission: {
+      permissions: runtimeConfig.permissions,
+      setPermission: systemConfigActions.setPermission,
+    },
+    projectDiscovery: {
+      config: runtimeConfig.projectDiscovery,
+      setConfig: systemConfigActions.setProjectDiscoveryConfig,
+    },
+    skills: {
+      config: runtimeConfig.skills,
+      setConfig: systemConfigActions.setSkillsConfig,
+    },
+    modelProvider: {
+      providerRuntimeConfigs: runtimeConfig.providerRuntimeConfigs,
+      openRouter: runtimeConfig.openRouter,
+      memoryEmbedding: runtimeConfig.memoryEmbedding,
+      setOpenRouterConfig: systemConfigActions.setOpenRouterConfig,
+      setMemoryEmbeddingConfig: systemConfigActions.setMemoryEmbeddingConfig,
+      setProviderRuntimeConfig: systemConfigActions.setProviderRuntimeConfig,
+    },
+    memory: {
+      config: runtimeConfig.memory,
+      setConfig: systemConfigActions.setMemoryConfig,
+    },
+    tools: {
+      disabledToolNames: runtimeConfig.disabledToolNames,
+      isEnabled: systemConfigActions.isToolEnabled,
+      setEnabled: systemConfigActions.setToolEnabled,
+    },
   }
 
   return (

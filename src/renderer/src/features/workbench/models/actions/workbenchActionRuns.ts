@@ -4,6 +4,7 @@ import type { WorkbenchActionRunVerificationEvidence } from '@/features/workbenc
 export const WORKBENCH_ACTION_RUNS_STORAGE_KEY = 'velaros.workbench.action-runs.v1'
 const MAX_RUNS_PER_PROJECT = 20
 const MAX_CHANGED_FILES_PER_RUN = 8
+const log = typeof Log === 'undefined' ? null : Log.tag('workbench-action-runs')
 
 export type WorkbenchActionRunStatus = 'drafted' | 'dispatched' | 'completed' | 'failed'
 
@@ -89,7 +90,10 @@ function readWorkbenchActionRunStore(storage: Storage = localStorage): Workbench
     }
 
     return parsed
-  } catch {
+  } catch (error) {
+    log?.debug('读取 workbench action 运行记录失败，使用空记录', {
+      error: String(error),
+    })
     return {}
   }
 }

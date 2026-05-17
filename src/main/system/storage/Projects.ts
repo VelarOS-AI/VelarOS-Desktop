@@ -69,7 +69,7 @@ class ProjectDiscovery {
   private readonly cache = new Map<string, ProjectDiscoveryCacheEntry>()
 
   /** 执行项目发现。 */
-  async discoverProjects(
+  public async discoverProjects(
     options: ProjectDiscoveryOptions = {}
   ): Promise<ProjectDiscoveryCandidate[]> {
     const roots = await this.resolveRoots(options.rootPaths)

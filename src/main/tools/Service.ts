@@ -16,12 +16,12 @@ class ToolService {
     private readonly configService: ConfigService
   ) {}
 
-  warmup(): void {
+  public warmup(): void {
     this.toolBootstrap.registerDefaults()
   }
 
   /** 供 ToolIpc 调用的纯业务方法 */
-  getOverview(): ToolOverview {
+  public getOverview(): ToolOverview {
     const systemConfig = this.configService.systemConfig
     const disabledToolNames = systemConfig.disabledToolNames
     const categories = this.toolRegistry.getOverviewWithDisabledTools(disabledToolNames)

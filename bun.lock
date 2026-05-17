@@ -23,6 +23,8 @@
         "@codemirror/language": "^6.12.3",
         "@codemirror/state": "^6.6.0",
         "@codemirror/view": "^6.41.1",
+        "@electron-toolkit/preload": "^3.0.2",
+        "@electron-toolkit/typed-ipc": "^1.0.2",
         "@lancedb/lancedb": "^0.27.2",
         "@phosphor-icons/react": "^2.1.10",
         "@radix-ui/react-dialog": "^1.1.15",
@@ -38,6 +40,7 @@
         "@velaros/browser-runtime": "workspace:*",
         "@velaros/browser-tools": "workspace:*",
         "@velaros/core": "workspace:*",
+        "@velaros/ipc": "workspace:*",
         "@velaros/memory-knowledge": "workspace:*",
         "@velaros/model-runtime": "workspace:*",
         "@velaros/office-tools": "workspace:*",
@@ -186,6 +189,17 @@
       "dependencies": {
         "gpt-tokenizer": "^3.0.1",
         "zod": "^4.3.6",
+      },
+      "devDependencies": {
+        "@types/node": "^22.19.17",
+        "typescript": "^5.7.0",
+      },
+    },
+    "packages/ipc": {
+      "name": "@velaros/ipc",
+      "version": "0.1.0",
+      "dependencies": {
+        "@velaros/core": "workspace:*",
       },
       "devDependencies": {
         "@types/node": "^22.19.17",
@@ -417,6 +431,10 @@
     "@codemirror/state": ["@codemirror/state@6.6.0", "", { "dependencies": { "@marijn/find-cluster-break": "^1.0.0" } }, "sha512-4nbvra5R5EtiCzr9BTHiTLc+MLXK2QGiAVYMyi8PkQd3SR+6ixar/Q/01Fa21TBIDOZXgeWV4WppsQolSreAPQ=="],
 
     "@codemirror/view": ["@codemirror/view@6.41.1", "", { "dependencies": { "@codemirror/state": "^6.6.0", "crelt": "^1.0.6", "style-mod": "^4.1.0", "w3c-keyname": "^2.2.4" } }, "sha512-ToDnWKbBnke+ZLrP6vgTTDScGi5H37YYuZGniQaBzxMVdtCxMrslsmtnOvbPZk4RX9bvkQqnWR/WS/35tJA0qg=="],
+
+    "@electron-toolkit/preload": ["@electron-toolkit/preload@3.0.2", "", { "peerDependencies": { "electron": ">=13.0.0" } }, "sha512-TWWPToXd8qPRfSXwzf5KVhpXMfONaUuRAZJHsKthKgZR/+LqX1dZVSSClQ8OTAEduvLGdecljCsoT2jSshfoUg=="],
+
+    "@electron-toolkit/typed-ipc": ["@electron-toolkit/typed-ipc@1.0.2", "", { "peerDependencies": { "@electron-toolkit/preload": ">=3.0.0", "electron": ">=13.0.0" } }, "sha512-N5yV5PzoAQDI4pLRBguY/8qwS7C7b84g2XQHPNqmp5KJTiYGeaQVfglI3979tzIqpSEV8Nmwdlw3ADmYE44WvQ=="],
 
     "@electron-toolkit/utils": ["@electron-toolkit/utils@3.0.0", "", { "peerDependencies": { "electron": ">=13.0.0" } }, "sha512-GaXHDhiT7KCvMJjXdp/QqpYinq69T/Pdl49Z1XLf8mKGf63dnsODMWyrmIjEQ0z/vG7dO8qF3fvmI6Eb2lUNZA=="],
 
@@ -865,6 +883,8 @@
     "@velaros/browser-tools": ["@velaros/browser-tools@workspace:packages/browser-tools"],
 
     "@velaros/core": ["@velaros/core@workspace:packages/core"],
+
+    "@velaros/ipc": ["@velaros/ipc@workspace:packages/ipc"],
 
     "@velaros/memory-knowledge": ["@velaros/memory-knowledge@workspace:packages/memory-knowledge"],
 

@@ -5,7 +5,7 @@ import type { AgentEvent, StreamToolResultEffects } from '@velaros/core/types'
 
 const WorkspaceMutationTools = new Set(['manage_workspace_roots'])
 
-// @velaros/workspace kernel tools that write files
+// 会写文件的工作区内核工具。
 //
 // 之前这里硬编码 `velaros_workspace_*` 字符串字面量，工具更名时会与 sanitize / dedupe
 // 各处不同步。现在工作区内核侧通过 `WorkspaceMutationToolNames` 统一暴露，本集合直接
@@ -13,13 +13,13 @@ const WorkspaceMutationTools = new Set(['manage_workspace_roots'])
 // effects 没跟上"的隐性失效。
 const WorkspaceFileMutationTools = new Set<string>([
   ...WorkspaceMutationToolNames,
-  // Project-level refactor tools (still use legacy path but produce file changes)
+  // 项目级重构工具仍走旧路径，但同样会产生文件变更。
   'search_replace_in_files',
   'rename_symbol',
   'move_file',
 ])
 
-// Legacy tool names kept for sessions stored before the kernel migration
+// 保留内核迁移前已有会话中的旧工具名。
 const LegacyWorkspaceFileMutationTools = new Set([
   'write_file',
   'edit_file',

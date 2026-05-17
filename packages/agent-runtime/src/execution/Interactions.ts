@@ -52,7 +52,7 @@ class ExecutionInteractions {
   ) {}
 
   /** 执行失败/中断时，拒绝所有等待中的用户交互。 */
-  failPending(executionId: string, error: string): void {
+  public failPending(executionId: string, error: string): void {
     const pendingConfirmationResolver = this.pendingConfirmationResolvers.get(executionId)
     if (pendingConfirmationResolver) {
       this.pendingConfirmationResolvers.delete(executionId)
@@ -67,7 +67,7 @@ class ExecutionInteractions {
   }
 
   /** 等待用户确认；拒绝会终止执行。 */
-  async awaitConfirmation(
+  public async awaitConfirmation(
     executionId: string,
     message: string,
     abortSignal?: AbortSignal
@@ -78,7 +78,7 @@ class ExecutionInteractions {
   }
 
   /** 等待用户确认，并可配置拒绝是否终止执行。 */
-  async awaitConfirmationDecision(
+  public async awaitConfirmationDecision(
     executionId: string,
     message: string,
     abortSignal?: AbortSignal,
@@ -130,7 +130,7 @@ class ExecutionInteractions {
   }
 
   /** 等待用户输入文本。 */
-  async awaitUserInput(
+  public async awaitUserInput(
     executionId: string,
     question: string,
     abortSignal?: AbortSignal
@@ -177,7 +177,7 @@ class ExecutionInteractions {
   }
 
   /** renderer 提交确认结果。 */
-  resolveConfirmation(
+  public resolveConfirmation(
     executionId: string,
     approved: boolean,
     rejectionMessage?: string | null
@@ -238,7 +238,7 @@ class ExecutionInteractions {
   }
 
   /** renderer 提交用户输入文本。 */
-  provideInput(executionId: string, answer: string): ExecutionRecord {
+  public provideInput(executionId: string, answer: string): ExecutionRecord {
     const resolver = this.pendingInputResolvers.get(executionId)
     if (resolver) {
       this.pendingInputResolvers.delete(executionId)

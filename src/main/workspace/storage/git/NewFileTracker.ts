@@ -20,16 +20,16 @@ interface GitNewFileTrackResult {
 }
 
 /**
- * Best-effort protection for newly created project files.
+ * Git 新文件追踪器。
  *
- * The tracker only stages files that Git already sees as untracked and
- * non-ignored. Existing tracked files, ignored files, directories and
- * non-repository roots are skipped so ordinary file creation keeps working.
+ * 只暂存 Git 已识别为未追踪且未被忽略的新文件；已跟踪文件、忽略文件、目录和非仓库根目录都会跳过，
+ * 避免普通文件创建流程被意外改变。
  */
 class GitNewFileTracker {
   private readonly log = Log.tag('GitNewFileTracker')
 
-  async trackNewFiles(rootPath: string, paths: readonly string[]): Promise<GitNewFileTrackResult> {
+  /** 检查候选路径并把仓库内可追踪的新文件加入暂存区。 */
+  public async trackNewFiles(rootPath: string, paths: readonly string[]): Promise<GitNewFileTrackResult> {
     const normalizedRoot = resolve(rootPath)
     const requestedPaths = this.normalizeCandidatePaths(normalizedRoot, paths)
     const result: GitNewFileTrackResult = {

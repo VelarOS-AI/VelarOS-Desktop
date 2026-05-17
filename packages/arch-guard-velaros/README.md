@@ -61,7 +61,7 @@ The old monolithic `velaros/code-style-guardrails` was split into 16 focused che
 | id | what it forbids / requires |
 |---|---|
 | `velaros/code-style/forbid-console` | direct `console.*` outside the logger implementation |
-| `velaros/code-style/forbid-raw-timers` | direct `setTimeout` / `setInterval` / `requestAnimationFrame` outside `TimerManager` |
+| `velaros/code-style/forbid-raw-timers` | direct `setTimeout` / `setInterval` / `requestAnimationFrame` outside `TimerScope` |
 | `velaros/code-style/forbid-double-as-any` | `as any as T` double assertions (use `as unknown as T`) |
 | `velaros/code-style/forbid-nullish-churn` | `?? null`, `?? undefined`, `x == null ? null : x` and friends |
 | `velaros/code-style/prefer-loose-optional` | inline `T \| null` / `T \| undefined` (use `LooseOptional<T>`) |

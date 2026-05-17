@@ -182,7 +182,9 @@ function createRevisionLookup(
   return lookup
 }
 
+/** 维护模型运行中的证据账本，负责抽取、筛选和注入关键上下文证据。 */
 class ContextEvidenceLedger {
+  /** 从工具调用结果中抽取可持久化的上下文证据记录。 */
   public extractToolEvidence(input: ExtractToolEvidenceInput): ChatContextEvidenceRecord[] {
     if (
       input.error &&
@@ -207,6 +209,7 @@ class ContextEvidenceLedger {
     return []
   }
 
+  /** 为上下文压缩挑选仍需保留的高价值证据记录。 */
   public selectCompactionEvidence(
     records: ChatContextEvidenceRecord[]
   ): ChatContextEvidenceRecord[] {
@@ -238,6 +241,7 @@ class ContextEvidenceLedger {
     return selected.reverse()
   }
 
+  /** 根据工作区当前事实标记已经过期、需要重新读取的文件证据。 */
   public reconcileEvidenceFreshness(
     records: ChatContextEvidenceRecord[],
     workspaceTruth?: LooseOptional<ChatCompactContextWorkspaceTruth>
@@ -302,6 +306,7 @@ class ContextEvidenceLedger {
     })
   }
 
+  /** 把固定证据注入模型消息历史，确保压缩后仍能保留关键运行事实。 */
   public injectPinnedEvidenceMessage(
     history: ModelMessage[],
     evidenceLedger: ChatContextEvidenceRecord[]
@@ -577,7 +582,7 @@ class ContextEvidenceLedger {
         : ''
       const entry = `${summary}${excerpt}`
       if (inlineChars + entry.length > MaxCompactionEvidenceInlineChars) {
-        lines.push('- evidence budget exhausted; remaining evidence stays in the ledger for retrieval.')
+        lines.push('- 证据内联预算已用尽；剩余证据仍保留在账本中，后续可按需检索。')
         break
       }
 

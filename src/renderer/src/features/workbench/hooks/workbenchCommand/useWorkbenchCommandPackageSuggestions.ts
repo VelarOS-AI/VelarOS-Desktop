@@ -11,6 +11,8 @@ import {
 } from '@/features/workbench/models/commands/workbenchCommandSuggestions'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 
+const log = Log.tag('workbench-command-package-suggestions')
+
 interface UseWorkbenchCommandPackageSuggestionsOptions {
   activeProject: WorkbenchProject | null
   rootEntries: WorkbenchDirectoryEntry[]
@@ -60,7 +62,12 @@ export function useWorkbenchCommandPackageSuggestions({
 
         setCommandSuggestions(suggestions)
         setCommandInput((current) => current || suggestions[0]?.command || '')
-      } catch {
+      } catch (error) {
+        log.debug('读取 package.json 命令建议失败，清空建议列表', {
+          projectId: owningProjectId,
+          rootPath: activeProject.rootPath,
+          error: String(error),
+        })
         if (activeProjectRef.current?.id !== owningProjectId) {
           return
         }

@@ -12,6 +12,8 @@ import { type DisclosureItem,renderBlocks, renderSection } from '../panel/ChatDe
 
 import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 
+const log = Log.tag('chat-debug-model-context-builders')
+
 function renderValueBlock(value: unknown): ReactElement {
   return <pre className={styles.code}>{formatDebugValue(value)}</pre>
 }
@@ -19,7 +21,10 @@ function renderValueBlock(value: unknown): ReactElement {
 function countSerializedChars(value: unknown): number {
   try {
     return JSON.stringify(value)?.length ?? 0
-  } catch {
+  } catch (error) {
+    log.debug('序列化调试上下文失败，使用字符串长度估算', {
+      error: String(error),
+    })
     return String(value).length
   }
 }

@@ -22,7 +22,7 @@ class ContextRetrievalQueryTraceStore {
   private readonly queryCounts = new Map<string, number>()
   private readonly recentQueryTracesBySession = new Map<string, ChatContextRetrievalQueryTraceEntry[]>()
 
-  register(input: {
+  public register(input: {
     sessionId: string
     retrievalScopeId: string
     kind: ChatContextRetrievalQueryKind
@@ -47,7 +47,7 @@ class ContextRetrievalQueryTraceStore {
     }
   }
 
-  record(input: {
+  public record(input: {
     sessionId: string
     retrievalScopeId: string
     kind: ChatContextRetrievalQueryKind
@@ -94,7 +94,7 @@ class ContextRetrievalQueryTraceStore {
     return trace
   }
 
-  getRecent(sessionId: string): ChatContextRetrievalQueryTraceEntry[] {
+  public getRecent(sessionId: string): ChatContextRetrievalQueryTraceEntry[] {
     return this.recentQueryTracesBySession.get(sessionId.trim()) ?? []
   }
 }

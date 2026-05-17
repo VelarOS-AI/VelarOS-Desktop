@@ -56,6 +56,8 @@ import { useChatSupportedModelsGateEffect } from './useChatSupportedModelsGate'
 import { useChatWorkspaceSessionSyncEffect } from './useChatWorkspaceSessionSync'
 import { useEnsureSessionWorkspacePayloadsHydrated } from './useWorkspacePayloadHydration'
 
+const log = Log.tag('use-chat')
+
 interface UseChatReturn {
   sessions: ChatSession[]
   activeSessionId: string
@@ -275,6 +277,11 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       }))
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
+      log.debug('上下文压缩失败，已写入会话运行态', {
+        sessionId,
+        trigger,
+        error: message,
+      })
       updateSession(sessionId, (session) => ({
         ...session,
         runtime: {

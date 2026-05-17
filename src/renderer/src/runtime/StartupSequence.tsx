@@ -7,6 +7,7 @@ import {
   StartupRevealDurationMs,
 } from './startupConstants'
 import { StartupIntro } from './StartupIntro'
+import { useTimerScope } from '@hooks/generic'
 
 const LazyAppRuntime = lazy(async () => getAppRuntimeModulePromise())
 
@@ -14,14 +15,12 @@ type StartupPhase = 'loading' | 'ready' | 'revealing' | 'runtime'
 
 export function StartupSequence(): ReactElement {
   const [phase, setPhase] = useState<StartupPhase>('loading')
+  const timers = useTimerScope('StartupSequence')
 
   useEffect(() => {
     let isMounted = true
-    const timers: number[] = []
 
-    const minimumIntroPromise = new Promise<void>((resolve) => {
-      timers.push(window.setTimeout(resolve, StartupIntroMinimumMs))
-    })
+    const minimumIntroPromise = timers.sleep(StartupIntroMinimumMs)
 
     void Promise.all([getAppRuntimeModulePromise(), minimumIntroPromise]).then(() => {
       if (!isMounted) {
@@ -29,27 +28,22 @@ export function StartupSequence(): ReactElement {
       }
 
       setPhase('ready')
-      timers.push(
-        window.setTimeout(() => {
-          if (isMounted) {
-            setPhase('revealing')
-          }
-        }, StartupReadyHoldMs)
-      )
-      timers.push(
-        window.setTimeout(() => {
-          if (isMounted) {
-            setPhase('runtime')
-          }
-        }, StartupReadyHoldMs + StartupRevealDurationMs)
-      )
+      timers.after(StartupReadyHoldMs, () => {
+        if (isMounted) {
+          setPhase('revealing')
+        }
+      })
+      timers.after(StartupReadyHoldMs + StartupRevealDurationMs, () => {
+        if (isMounted) {
+          setPhase('runtime')
+        }
+      })
     })
 
     return () => {
       isMounted = false
-      timers.forEach((timer) => window.clearTimeout(timer))
     }
-  }, [])
+  }, [timers])
 
   const shouldRenderRuntime = phase === 'revealing' || phase === 'runtime'
   const shouldRenderIntro = phase !== 'runtime'

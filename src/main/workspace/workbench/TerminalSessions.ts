@@ -10,6 +10,7 @@ import type {
   WorkbenchTerminalStartResult,
   WorkbenchTerminalStopRequest,
 } from '@shared/types'
+import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import type { CommandHelper } from '../storage/commands/Helpers'
 
@@ -20,6 +21,8 @@ interface WorkbenchTerminalSession {
   child: ChildProcessWithoutNullStreams
   /** renderer 端回调，按 sessionId 把 stdout/stderr/system 事件转发回去。 */
   onOutput: (event: WorkbenchTerminalOutputEvent) => void
+  /** 该终端会话的延迟强杀和兜底收口任务作用域。 */
+  timers: TimerScope
   /**
    * 标记该会话是否已经走过 stop/close 流程；用于防止 setTimeout SIGKILL 回调
    * 在 PID 复用场景下误伤新进程。一旦 child 'close' 触发，整个会话从 map 删除，
@@ -47,7 +50,7 @@ class TerminalSessions {
     private readonly commandHelper: CommandHelper
   ) {}
 
-  async startTerminalSession(
+  public async startTerminalSession(
     request: WorkbenchTerminalStartRequest,
     onOutput: (event: WorkbenchTerminalOutputEvent) => void
   ): Promise<WorkbenchTerminalStartResult> {
@@ -61,6 +64,7 @@ class TerminalSessions {
     const shell = process.env.SHELL || (process.platform === 'win32' ? 'cmd.exe' : '/bin/zsh')
     const shellArgs = process.platform === 'win32' ? [] : ['-l']
     const sessionId = `terminal-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    const timers = new TimerScope({ name: 'WorkbenchTerminalSession' })
     const child = spawn(shell, shellArgs, {
       cwd: cwdPath.realPath,
       detached: this.commandHelper.shouldDetachForegroundProcess(),
@@ -94,6 +98,7 @@ class TerminalSessions {
       const session = this.terminalSessions.get(sessionId)
       if (session) {
         session.disposed = true
+        session.timers.dispose()
       }
       this.terminalSessions.delete(sessionId)
     })
@@ -108,6 +113,7 @@ class TerminalSessions {
       const session = this.terminalSessions.get(sessionId)
       if (session) {
         session.disposed = true
+        session.timers.dispose()
       }
       this.terminalSessions.delete(sessionId)
     })
@@ -115,6 +121,7 @@ class TerminalSessions {
     this.terminalSessions.set(sessionId, {
       child,
       onOutput,
+      timers,
       disposed: false,
     })
 
@@ -127,7 +134,7 @@ class TerminalSessions {
     }
   }
 
-  writeTerminalInput(request: WorkbenchTerminalInputRequest): void {
+  public writeTerminalInput(request: WorkbenchTerminalInputRequest): void {
     const session = this.terminalSessions.get(request.sessionId)
     if (!session || session.child.killed || !session.child.stdin.writable) {
       throw new AppError('VALIDATION', '终端会话已结束。')
@@ -148,14 +155,14 @@ class TerminalSessions {
    * sessionId 上，第二次 stop 调用就会用旧 pid 误杀新进程。当前没有占用
    * 模式因为 sessionId 是单调随机生成不会复用。
    */
-  stopTerminalSession(request: WorkbenchTerminalStopRequest): void {
+  public stopTerminalSession(request: WorkbenchTerminalStopRequest): void {
     const session = this.terminalSessions.get(request.sessionId)
     if (!session) {
       return
     }
 
     this.commandHelper.terminateForegroundProcess(session.child.pid, 'SIGTERM')
-    setTimeout(() => {
+    session.timers.after(this.commandHelper.getForceKillDelayMs(), () => {
       // 双重保护：1) sessionId 已被新会话替换或自然结束时不再 kill；
       // 2) session.disposed 为 true（child close 已触发）说明进程已退出，
       //    避免 PID 复用导致误杀新进程；3) child.exitCode === null 表明进程仍存活。
@@ -168,7 +175,7 @@ class TerminalSessions {
       ) {
         this.commandHelper.terminateForegroundProcess(session.child.pid, 'SIGKILL')
       }
-    }, this.commandHelper.getForceKillDelayMs())
+    })
   }
 
   /**
@@ -177,7 +184,7 @@ class TerminalSessions {
    * 流程：先对每个会话发 SIGTERM，等待短超时后若 'close' 未触发，统一 SIGKILL。
    * 用 SIGTERM → SIGKILL 二步策略给 shell 留下处理 trap 的窗口。
    */
-  async closeAllSessions(): Promise<void> {
+  public async closeAllSessions(): Promise<void> {
     const sessions = [...this.terminalSessions.entries()]
     if (!sessions.length) {
       return
@@ -191,17 +198,20 @@ class TerminalSessions {
             if (session.disposed || session.child.exitCode !== null) {
               session.disposed = true
               this.terminalSessions.delete(sessionId)
+              session.timers.dispose()
               resolve()
               return
             }
 
             let settled = false
+            let killTimer: LooseOptional<TimerLease> = null
             const finish = (): void => {
               if (settled) return
               settled = true
               session.disposed = true
-              clearTimeout(killTimer)
+              killTimer?.cancel()
               this.terminalSessions.delete(sessionId)
+              session.timers.dispose()
               resolve()
             }
 
@@ -209,7 +219,7 @@ class TerminalSessions {
             session.child.once('exit', finish)
 
             this.commandHelper.terminateForegroundProcess(session.child.pid, 'SIGTERM')
-            const killTimer = setTimeout(() => {
+            killTimer = session.timers.after(forceKillDelayMs, () => {
               if (
                 !settled &&
                 session.child.exitCode === null &&
@@ -218,9 +228,8 @@ class TerminalSessions {
                 this.commandHelper.terminateForegroundProcess(session.child.pid, 'SIGKILL')
               }
               // 即便 SIGKILL，仍等待 'close' 触发 finish；下方兜底超时强制结算。
-              setTimeout(finish, 1_000).unref?.()
-            }, forceKillDelayMs)
-            killTimer.unref?.()
+              session.timers.after(1_000, finish, { unref: true })
+            }, { unref: true })
           })
       )
     )

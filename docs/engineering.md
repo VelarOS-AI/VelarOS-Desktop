@@ -24,7 +24,8 @@
 
 - IPC channel 只在 `packages/ipc/src/channels.ts` 定义，并通过 `@velaros/ipc` 引用。
 - Feature IPC 就地放在 `src/main/*/Ipc.ts`；system 当前也收口在 `src/main/system/Ipc.ts`。
-- 通用基类是 `src/main/ipc/Base.ts`。
+- 通用基类是 `src/main/ipc/Base.ts`，底层注册使用 `@electron-toolkit/typed-ipc`。
+- preload 侧调用统一使用 `@electron-toolkit/preload`。
 - 新增 IPC handler 不写进 service；service 只暴露可单测方法。
 - preload 只做安全桥接，不承载业务规则。
 
@@ -53,18 +54,18 @@ src/main/workspace/
 
 当前主要包：
 
-| 包 | 职责 |
-| --- | --- |
-| `@velaros/agent-runtime` | agent loop、history、prompt、execution helpers、tool executor、team helpers |
-| `@velaros/model-runtime` | model resolver、provider adapter、AirJelly gateway、embedding factory |
-| `@velaros/memory-knowledge` | memory/knowledge domain、storage、runtime、tools |
-| `@velaros/browser-runtime` | Electron browser session、脚本构建、artifact 管理 |
-| `@velaros/browser-tools` | browser LLM tools |
-| `@velaros/workspace-tools` | workspace inspect/edit/execute/refactor tools |
-| `@velaros/system-tools` | system-control tools |
-| `@velaros/office-tools` | office/document tools |
-| `@velaros/workspace` | workspace kernel |
-| `@velaros/core` | logger/error/types/shared utilities |
+| 包                          | 职责                                                                        |
+| --------------------------- | --------------------------------------------------------------------------- |
+| `@velaros/agent-runtime`    | agent loop、history、prompt、execution helpers、tool executor、team helpers |
+| `@velaros/model-runtime`    | model resolver、provider adapter、AirJelly gateway、embedding factory       |
+| `@velaros/memory-knowledge` | memory/knowledge domain、storage、runtime、tools                            |
+| `@velaros/browser-runtime`  | Electron browser session、脚本构建、artifact 管理                           |
+| `@velaros/browser-tools`    | browser LLM tools                                                           |
+| `@velaros/workspace-tools`  | workspace inspect/edit/execute/refactor tools                               |
+| `@velaros/system-tools`     | system-control tools                                                        |
+| `@velaros/office-tools`     | office/document tools                                                       |
+| `@velaros/workspace`        | workspace kernel                                                            |
+| `@velaros/core`             | logger/error/types/shared utilities                                         |
 
 开发模式通过 vite alias 走 package 源码；测试通过根 `tsconfig.json` paths 走 package 源码。
 

@@ -15,6 +15,7 @@ import { storagePathService } from '../core/PathService'
 import { ChatSessionStateFileName } from './StateStore'
 
 const ChatContextRetrievalIndexVersion = 1
+const log = Log.tag('ChatContextRetrievalIndexStore')
 
 interface ChatContextRetrievalIndexMessageEntry {
   handleId: string
@@ -159,8 +160,14 @@ function fingerprintsEqual(
   return left.stateMtimeMs === right.stateMtimeMs && left.payloadMtimeMs === right.payloadMtimeMs
 }
 
+/**
+ * 聊天上下文检索索引文件存储。
+ *
+ * 负责把检索索引快照写入会话工作区，并通过会话状态文件和载荷文件指纹判断索引是否仍然新鲜。
+ */
 class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexStore {
-  async getDiagnostics(sessionId: string): Promise<ChatContextRetrievalIndexDiagnostics> {
+  /** 返回索引文件的存在性、有效性和相对当前会话载荷的新鲜度诊断。 */
+  public async getDiagnostics(sessionId: string): Promise<ChatContextRetrievalIndexDiagnostics> {
     const normalizedSessionId = sessionId.trim()
     const indexPath = this.getIndexFilePath(normalizedSessionId)
     const currentFingerprint = await this.readSourceFingerprint(normalizedSessionId)
@@ -199,7 +206,8 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
     })
   }
 
-  async loadFresh(sessionId: string): Promise<ChatContextRetrievalIndexSnapshot | null> {
+  /** 只读取与当前会话消息和载荷指纹匹配的检索索引快照。 */
+  public async loadFresh(sessionId: string): Promise<ChatContextRetrievalIndexSnapshot | null> {
     const normalizedSessionId = sessionId.trim()
     if (!normalizedSessionId) {
       return null
@@ -222,7 +230,8 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
       : null
   }
 
-  async save(sessionId: string, snapshot: ChatContextRetrievalIndexSnapshot): Promise<void> {
+  /** 保存检索索引快照，并在写入前刷新版本号、会话号和源指纹。 */
+  public async save(sessionId: string, snapshot: ChatContextRetrievalIndexSnapshot): Promise<void> {
     const normalizedSessionId = sessionId.trim()
     if (!normalizedSessionId) {
       return
@@ -321,7 +330,8 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
               .filter((item): item is ChatContextEvidenceRecord => !!item)
           : [],
       }
-    } catch {
+    } catch (error) {
+      log.debug('failed to parse chat context retrieval index snapshot', { error })
       return null
     }
   }

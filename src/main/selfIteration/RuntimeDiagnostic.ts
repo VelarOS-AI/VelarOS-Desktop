@@ -18,7 +18,7 @@ const TARGET_SILENT_STARTUP_WARNING_MS = 90_000
  */
 class RuntimeDiagnosticHelper {
   /** 构建完整运行目标诊断。 */
-  buildTargetDiagnostic(target: RuntimeTargetProcessState): RuntimeTargetDiagnostic {
+  public buildTargetDiagnostic(target: RuntimeTargetProcessState): RuntimeTargetDiagnostic {
     const health = this.resolveTargetHealth(target)
     const watchdog = this.buildTargetWatchdogReport(target)
     const risks = this.resolveTargetRisks(target, health, watchdog)

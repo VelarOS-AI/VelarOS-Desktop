@@ -28,7 +28,7 @@ class KnowledgeQuery {
   ) {}
 
   /** 搜索知识文档。 */
-  async searchKnowledge(
+  public async searchKnowledge(
     query: string,
     options: KnowledgeSearchOptions
   ): Promise<KnowledgeSearchResult[]> {

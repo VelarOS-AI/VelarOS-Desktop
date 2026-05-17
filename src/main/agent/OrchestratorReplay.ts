@@ -36,15 +36,15 @@ export interface OrchestratorReplayEvidenceInput {
 }
 
 /**
- * Minimal Replay path for MVP.
+ * 编排器证据回放审计器。
  *
- * This intentionally bypasses ToolExecutor so replay reads can be audited without
- * becoming model-visible tool results or UI tool events.
+ * 回放读取会绕过常规模型工具执行链路，让读取动作可被审计，同时避免变成模型可见的工具结果或界面事件。
  */
 export class OrchestratorReplayAudit {
   constructor(private readonly toolRegistry: ToolRegistry) {}
 
-  async executeEvidenceOperations(
+  /** 执行证据操作回放，并返回整理后的证据胶囊结果。 */
+  public async executeEvidenceOperations(
     input: OrchestratorReplayEvidenceInput
   ): Promise<EvidenceReplayRunResult> {
     const runner = new EvidenceReplayRunner({
@@ -67,10 +67,11 @@ export class OrchestratorReplayAudit {
     })
   }
 
-  async executeTool(input: OrchestratorReplayToolInput): Promise<OrchestratorReplayToolResult> {
+  /** 在回放上下文中执行单个工具，并套用编排器工具策略校验。 */
+  public async executeTool(input: OrchestratorReplayToolInput): Promise<OrchestratorReplayToolResult> {
     const tool = this.toolRegistry.get(input.toolName)
     if (!tool) {
-      return { ok: false, error: `No such replay tool: ${input.toolName}` }
+      return { ok: false, error: `没有找到可回放工具：${input.toolName}` }
     }
 
     const replaySnapshot = this.resolveReplaySnapshot(input)
@@ -82,7 +83,7 @@ export class OrchestratorReplayAudit {
     if (!available.some((entry) => entry.name === input.toolName)) {
       return {
         ok: false,
-        error: `Replay tool is not available in the current context: ${input.toolName}`,
+        error: `当前上下文不可使用该回放工具：${input.toolName}`,
       }
     }
 
@@ -115,7 +116,7 @@ export class OrchestratorReplayAudit {
         .join('; ')
       return {
         ok: false,
-        error: `Replay tool arguments validation failed for "${input.toolName}". Schema errors: ${issues}`,
+        error: `回放工具参数校验失败：${input.toolName}。结构错误：${issues}`,
       }
     }
 

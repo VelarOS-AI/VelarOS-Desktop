@@ -167,6 +167,7 @@ function stringifyToolResult(value: unknown): string | null {
     const serialized = JSON.stringify(value)
     return typeof serialized === 'string' ? serialized : 'null'
   } catch {
+    // arch-guard:silent-catch-ok Serialization fallback is represented by null for callers to handle.
     return null
   }
 }
@@ -329,6 +330,7 @@ function compactToolResult(
 
     return buildTruncatedToolResult(serialized, limits.maxSerializedLength)
   } catch {
+    // arch-guard:silent-catch-ok Tool result compaction falls back to String(result) below.
     const fallback = typeof result === 'string' ? result : JSON.stringify(String(result))
     if (fallback.length > limits.maxSerializedLength) {
       return buildTruncatedToolResult(fallback, limits.maxSerializedLength)
@@ -345,6 +347,7 @@ export function deserializeSerializedToolResult(serialized: string): unknown {
   try {
     return JSON.parse(serialized)
   } catch {
+    // arch-guard:silent-catch-ok Plain strings are valid serialized tool results.
     return serialized
   }
 }

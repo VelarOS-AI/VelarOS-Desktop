@@ -6,6 +6,8 @@ import type {
 } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 
+const log = Log.tag('RecipePreview')
+
 /**
  * 标准化 recipe 路径。
  *
@@ -36,7 +38,11 @@ function getBrowserUrlOrigin(url: string): string | null {
   try {
     const origin = new URL(url).origin
     return origin === 'null' ? null : origin
-  } catch {
+  } catch (error) {
+    log.debug('解析 recipe URL origin 失败，按未知来源处理', {
+      url,
+      error: String(error),
+    })
     return null
   }
 }

@@ -1,4 +1,7 @@
 import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
+
+const log = logRuntime.tag('BrowserRecipePaths')
 
 /** 校验并规范化 recipes/ 下的 JSON recipe 路径。 */
 function requireRecipePath(path: string): string {
@@ -52,7 +55,12 @@ function requireRunPath(path: string): string {
 function isSameBrowserOrigin(leftUrl: string, rightUrl: string): boolean {
   try {
     return new URL(leftUrl).origin === new URL(rightUrl).origin
-  } catch {
+  } catch (error) {
+    log.debug('解析浏览器 artifact URL origin 失败，退化为字符串比较', {
+      leftUrl,
+      rightUrl,
+      error: String(error),
+    })
     return leftUrl === rightUrl
   }
 }

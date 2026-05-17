@@ -100,7 +100,7 @@ class StreamTurn {
   }
 
   /** 执行单个 stream turn。 */
-  async executeStreamTurn(args: ExecuteStreamTurnArgs): Promise<StreamTurnResult> {
+  public async executeStreamTurn(args: ExecuteStreamTurnArgs): Promise<StreamTurnResult> {
     const turnState = this.createTurnState(args.turn)
     // TODO[主链路-40]: 连接重试包住真正的模型请求；只有还没产生可见输出/工具副作用时才允许重试。
     const assistantContent = await this.connectionRetryHelper.runWithConnectionRetry(
@@ -159,7 +159,7 @@ class StreamTurn {
   }
 
   /** 对外暴露给 TurnRunner 的 stream 消费入口。 */
-  async consumeAssistantStream(
+  public async consumeAssistantStream(
     fullStream: AsyncIterable<TextStreamPart<ToolSet>>,
     turnState: StreamConsumerTurnState,
     args: ConsumeAssistantStreamArgs

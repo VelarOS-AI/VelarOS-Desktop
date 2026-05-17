@@ -4,7 +4,9 @@ import { createServer } from 'node:http'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
+import { logRuntime } from '@velaros/core/logger'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { AirJellyGatewaySessionStore, type AirJellySession } from './AirJellyGatewaySessionStore'
 import {
@@ -63,17 +65,18 @@ class AirJellyGatewayClient {
   private embeddingInfoGatewayUrl = ''
   private readonly signer = new AirJellyGatewaySigner()
   private readonly sessionStore = new AirJellyGatewaySessionStore()
+  private readonly log = logRuntime.tag('AirJellyGatewayClient')
 
   constructor(hostBridge: Partial<AirJellyGatewayHostBridge> = {}) {
     this.configureHost(hostBridge)
   }
 
-  configureHost(hostBridge: Partial<AirJellyGatewayHostBridge>): void {
+  public configureHost(hostBridge: Partial<AirJellyGatewayHostBridge>): void {
     this.hostBridge = { ...this.hostBridge, ...hostBridge }
   }
 
   /** 解析 Gateway URL，空配置使用默认线上 Gateway。 */
-  resolveGatewayUrl(baseURL?: string): string {
+  public resolveGatewayUrl(baseURL?: string): string {
     const configured = baseURL || DefaultGatewayURL
     return this.trimTrailingSlash(configured.trim())
   }
@@ -83,7 +86,7 @@ class AirJellyGatewayClient {
    *
    * 请求前确保 access token 可用；遇到 401 时尝试刷新 token 并重放一次请求。
    */
-  async fetch(gatewayUrl: string, input: FetchInput, init?: FetchInit): Promise<Response> {
+  public async fetch(gatewayUrl: string, input: FetchInput, init?: FetchInit): Promise<Response> {
     const config = this.getRuntimeConfig(gatewayUrl)
     const token = await this.ensureAccessToken(config)
     const response = await globalThis.fetch(
@@ -141,7 +144,7 @@ class AirJellyGatewayClient {
   }
 
   /** 读取并缓存 Gateway 当前 agent 模型配置。 */
-  async getAgentModelConfig(gatewayUrl: string): Promise<AirJellyAgentModelConfig> {
+  public async getAgentModelConfig(gatewayUrl: string): Promise<AirJellyAgentModelConfig> {
     const normalizedGatewayUrl = this.resolveGatewayUrl(gatewayUrl)
     if (!this.agentModelPromise || this.agentModelGatewayUrl !== normalizedGatewayUrl) {
       this.agentModelGatewayUrl = normalizedGatewayUrl
@@ -156,7 +159,7 @@ class AirJellyGatewayClient {
   }
 
   /** 读取并缓存 Gateway embedding 模型信息。 */
-  async getEmbeddingInfo(gatewayUrl: string): Promise<AirJellyEmbeddingInfo> {
+  public async getEmbeddingInfo(gatewayUrl: string): Promise<AirJellyEmbeddingInfo> {
     const normalizedGatewayUrl = this.resolveGatewayUrl(gatewayUrl)
     if (!this.embeddingInfoPromise || this.embeddingInfoGatewayUrl !== normalizedGatewayUrl) {
       this.embeddingInfoGatewayUrl = normalizedGatewayUrl
@@ -419,16 +422,15 @@ class AirJellyGatewayClient {
         resolve(code)
       })
 
-      const timeout = setTimeout(
-        () => {
-          cleanup()
-          reject(new Error('等待 AirJelly Google 登录超时'))
-        },
-        5 * 60 * 1000
-      )
+      const timers = new TimerScope({ name: 'AirJellyGatewayClient.login' })
+      const timeout = timers.after(5 * 60 * 1000, () => {
+        cleanup()
+        reject(new Error('等待 AirJelly Google 登录超时'))
+      })
 
       const cleanup = (): void => {
-        clearTimeout(timeout)
+        timeout.cancel()
+        timers.dispose()
         server.close()
       }
 
@@ -451,7 +453,8 @@ class AirJellyGatewayClient {
         await this.hostBridge.openExternal(url)
         return
       }
-    } catch {
+    } catch (error) {
+      this.log.debug('host openExternal failed; using platform fallback', { url, error })
       // Fall back to a platform command below.
     }
 
@@ -466,7 +469,8 @@ class AirJellyGatewayClient {
       if (userDataPath) {
         return userDataPath
       }
-    } catch {
+    } catch (error) {
+      this.log.debug('host userData path unavailable; using default path', { error })
       // Fall back to the package default below.
     }
 
@@ -479,7 +483,8 @@ class AirJellyGatewayClient {
   private getAppVersion(): string {
     try {
       return this.hostBridge.getAppVersion?.() || '0.1.0'
-    } catch {
+    } catch (error) {
+      this.log.debug('host app version unavailable; using default version', { error })
       return '0.1.0'
     }
   }

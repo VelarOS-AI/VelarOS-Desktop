@@ -25,6 +25,7 @@ const MAX_RUN_LIMIT = 30
 const DEFAULT_EVENT_LIMIT = 80
 /** 事件列表最大返回数量。 */
 const MAX_EVENT_LIMIT = 200
+const log = Log.tag('SelfIterationRunStore')
 
 type SQLiteDatabase = InstanceType<typeof BetterSqlite3>
 
@@ -71,7 +72,7 @@ class SelfIterationRunStore extends Singleton {
   }
 
   /** 创建新的自迭代 run。 */
-  createRun(input: SelfIterationCreateRunRequest): SelfIterationRunRecord {
+  public createRun(input: SelfIterationCreateRunRequest): SelfIterationRunRecord {
     const now = Date.now()
     const run: SelfIterationRunRecord = {
       id: randomUUID(),
@@ -116,7 +117,7 @@ class SelfIterationRunStore extends Singleton {
   }
 
   /** 按 id 查询 run。 */
-  getRun(runId: string): SelfIterationRunRecord | null {
+  public getRun(runId: string): SelfIterationRunRecord | null {
     const row = this.db
       .prepare(
         `
@@ -131,7 +132,7 @@ class SelfIterationRunStore extends Singleton {
   }
 
   /** 获取当前自迭代快照：activeRun、recentRuns、events 和 resumeBrief。 */
-  getSnapshot(request: SelfIterationSnapshotRequest): SelfIterationSnapshot {
+  public getSnapshot(request: SelfIterationSnapshotRequest): SelfIterationSnapshot {
     const activeRun = request.runId
       ? this.getRun(request.runId)
       : this.getLatestRun(request.sessionId, request.workspaceRoot)
@@ -156,7 +157,7 @@ class SelfIterationRunStore extends Singleton {
   }
 
   /** 追加事件，并同步刷新 run.updated_at。 */
-  appendEvent(input: SelfIterationAppendEventRequest): SelfIterationEventRecord {
+  public appendEvent(input: SelfIterationAppendEventRequest): SelfIterationEventRecord {
     const now = Date.now()
     const event: SelfIterationEventRecord = {
       id: randomUUID(),
@@ -198,7 +199,7 @@ class SelfIterationRunStore extends Singleton {
   }
 
   /** 更新 run 状态、阶段、当前步骤和 continuation brief。 */
-  updateRun(input: SelfIterationUpdateRunRequest): SelfIterationRunRecord {
+  public updateRun(input: SelfIterationUpdateRunRequest): SelfIterationRunRecord {
     const run = this.getRun(input.runId)
     if (!run) {
       throw new AppError('NOT_FOUND', `Self-iteration run not found: ${input.runId}`, undefined, {
@@ -341,7 +342,8 @@ class SelfIterationRunStore extends Singleton {
     try {
       const parsed = JSON.parse(value)
       return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
-    } catch {
+    } catch (error) {
+      log.debug('failed to parse self-iteration event payload', { error })
       return {}
     }
   }

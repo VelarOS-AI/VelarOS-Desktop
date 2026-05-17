@@ -1,6 +1,8 @@
 import { normalizeInline } from '@utils/tool/toolCallSummary.utils'
 import type { MessageKey } from '@/i18n/messages'
 
+const log = Log.tag('rich-output-render-model')
+
 export interface SearchResultItem {
   title: string
   url: string
@@ -95,7 +97,11 @@ export function formatDate(value: unknown, locale: string): string | null {
 export function getUrlHost(url: string): string | null {
   try {
     return new URL(url).hostname
-  } catch {
+  } catch (error) {
+    log.debug('解析富输出 URL host 失败，隐藏 host 标签', {
+      url,
+      error: String(error),
+    })
     return null
   }
 }

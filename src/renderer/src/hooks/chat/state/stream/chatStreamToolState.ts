@@ -25,6 +25,7 @@ const LS_SUPPRESS_CAPABILITY_AUTO_APPROVAL_NOTICE =
   'velaros-desktop.chat.suppress-capability-auto-approval-notice.v1'
 const LS_SUPPRESS_WORKSPACE_AUTO_APPROVAL_NOTICE =
   'velaros-desktop.chat.suppress-workspace-auto-approval-notice.v1'
+const log = Log.tag('chat-stream-tool-state')
 
 /**
  * 单会话内 evidence ledger 的保留上限。
@@ -71,7 +72,11 @@ function appendAndCapEvidenceLedger(
 function isNoticeGloballySuppressed(storageKey: string): boolean {
   try {
     return window.localStorage.getItem(storageKey) === '1'
-  } catch {
+  } catch (error) {
+    log.debug('读取自动批准提示抑制状态失败，按未抑制处理', {
+      storageKey,
+      error: String(error),
+    })
     return false
   }
 }
@@ -79,8 +84,11 @@ function isNoticeGloballySuppressed(storageKey: string): boolean {
 function markNoticeGloballyShown(storageKey: string): void {
   try {
     window.localStorage.setItem(storageKey, '1')
-  } catch {
-    // ignore quota / private mode
+  } catch (error) {
+    log.debug('写入自动批准提示抑制状态失败，忽略浏览器存储异常', {
+      storageKey,
+      error: String(error),
+    })
   }
 }
 

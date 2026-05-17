@@ -2,6 +2,7 @@ import {
   BrowserWorkspaceArtifactManager,
   buildBrowserPageSnapshotName,
 } from '@velaros/browser-runtime'
+import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { AppError } from '@shared/error'
 import type { BrowserInspectPageOptions, BrowserSiteContext } from '@shared/types'
@@ -31,7 +32,8 @@ class BrowserAutoSnapshotService {
   private readonly debounceMs: number
   private readonly inspectOptions: BrowserInspectPageOptions
   /** 每个 session 的 debounce timer。 */
-  private readonly timers = new Map<string, ReturnType<typeof setTimeout>>()
+  private readonly timers = new TimerScope({ name: 'BrowserAutoSnapshotService' })
+  private readonly pendingSnapshots = new Map<string, TimerLease>()
   /** 每次 schedule 递增，用于识别过期快照任务。 */
   private readonly generations = new Map<string, number>()
 
@@ -52,30 +54,29 @@ class BrowserAutoSnapshotService {
   }
 
   /** 安排一次页面自动快照。 */
-  schedule(sessionId: string, url: string): void {
+  public schedule(sessionId: string, url: string): void {
     const nextGeneration = (this.generations.get(sessionId) ?? 0) + 1
     this.generations.set(sessionId, nextGeneration)
     this.clearTimer(sessionId)
 
-    const timer = setTimeout(() => {
-      this.timers.delete(sessionId)
+    const timer = this.timers.after(this.debounceMs, () => {
+      this.pendingSnapshots.delete(sessionId)
       void this.captureIfCurrent(sessionId, url, nextGeneration)
-    }, this.debounceMs)
+    })
 
-    this.timers.set(sessionId, timer)
+    this.pendingSnapshots.set(sessionId, timer)
   }
 
   /** 清理某个 session 的自动快照状态。 */
-  clearSession(sessionId: string): void {
+  public clearSession(sessionId: string): void {
     this.clearTimer(sessionId)
     this.generations.delete(sessionId)
   }
 
   /** 释放全部 timer。 */
-  dispose(): void {
-    for (const sessionId of this.timers.keys()) {
-      this.clearTimer(sessionId)
-    }
+  public dispose(): void {
+    this.timers.dispose()
+    this.pendingSnapshots.clear()
     this.generations.clear()
   }
 
@@ -170,7 +171,11 @@ class BrowserAutoSnapshotService {
       }
 
       return parsedUrl.toString()
-    } catch {
+    } catch (error) {
+      this.log.debug('failed to normalize browser snapshot URL; keeping raw value', {
+        url,
+        error: AppError.from(error).message,
+      })
       return value
     }
   }
@@ -222,10 +227,10 @@ class BrowserAutoSnapshotService {
 
   /** 清除指定 session 的 debounce timer。 */
   private clearTimer(sessionId: string): void {
-    const timer = this.timers.get(sessionId)
+    const timer = this.pendingSnapshots.get(sessionId)
     if (timer) {
-      clearTimeout(timer)
-      this.timers.delete(sessionId)
+      timer.cancel()
+      this.pendingSnapshots.delete(sessionId)
     }
   }
 }

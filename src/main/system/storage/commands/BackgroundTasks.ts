@@ -16,6 +16,7 @@ import { Singleton } from '../../../storage/core/Singleton'
 const DEFAULT_LIST_LIMIT = 20
 const MAX_LIST_LIMIT = 100
 const MAX_RECENT_OUTPUT_BYTES = 4_000
+const log = Log.tag('BackgroundTasks')
 
 type SQLiteDatabase = InstanceType<typeof BetterSqlite3>
 
@@ -57,7 +58,7 @@ class BackgroundTasks extends Singleton {
   }
 
   /** 记录一次成功启动的后台命令。 */
-  recordBackgroundTask(input: {
+  public recordBackgroundTask(input: {
     runId: string
     scope: SystemCommandScope
     startedAt: number
@@ -126,7 +127,7 @@ class BackgroundTasks extends Singleton {
    *
    * 先多取一些候选，再根据 onlyRunning 做运行态过滤，避免数据库里无法直接判断进程是否还活着。
    */
-  async listBackgroundTasks(
+  public async listBackgroundTasks(
     options: SystemBackgroundTaskQueryOptions = {}
   ): Promise<SystemBackgroundTaskRecord[]> {
     const limit = this.normalizeLimit(options.limit)
@@ -187,6 +188,7 @@ class BackgroundTasks extends Singleton {
       process.kill(pid, 0)
       return 'running'
     } catch (error) {
+      log.debug('failed to probe background task process status', { pid, error })
       if (typeof error === 'object' && error && 'code' in error) {
         const code = String(error.code)
         if (code === 'ESRCH') {
@@ -252,7 +254,8 @@ class BackgroundTasks extends Singleton {
       return Array.isArray(parsed)
         ? parsed.filter((item): item is number => Number.isInteger(item) && item > 0)
         : []
-    } catch {
+    } catch (error) {
+      log.debug('failed to parse background task ports', { error })
       return []
     }
   }

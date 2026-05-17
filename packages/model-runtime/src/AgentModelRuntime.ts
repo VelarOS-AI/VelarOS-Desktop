@@ -26,11 +26,11 @@ class AgentModelRuntime {
   private readonly defaultMaxSteps = MaxExecutionStepCount
   private readonly modelResolver = new AgentModelResolver()
 
-  getMaxSteps(config: AgentModelRuntimeConfig): number {
+  public getMaxSteps(config: AgentModelRuntimeConfig): number {
     return config.maxSteps ?? this.defaultMaxSteps
   }
 
-  createAgentProvider(
+  public createAgentProvider(
     config: Pick<ChatConfig, 'apiKey' | 'baseURL'> & {
       provider?: ChatProviderId
       adapter?: AgentProviderAdapterConfig | null
@@ -44,7 +44,7 @@ class AgentModelRuntime {
     })
   }
 
-  async resolveRoleRuntime(
+  public async resolveRoleRuntime(
     config: Pick<ChatConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>,
     systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter'>
   ) {

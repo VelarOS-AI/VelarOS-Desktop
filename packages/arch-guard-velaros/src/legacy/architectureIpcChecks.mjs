@@ -16,6 +16,7 @@ import {
   MAIN_IPC_REGISTRAR_FILE,
   MAIN_SERVICES_DIR,
   MAIN_SOURCE_DIR,
+  MAIN_TYPED_IPC_FILE,
   PRELOAD_API_CONTRACT_FILE,
   PRELOAD_API_FILE,
   PRELOAD_TYPES_FILE,
@@ -76,9 +77,7 @@ function checkMainIpcRegistrationShape(context, report) {
 function checkIpcContractCoverage(report) {
   const contractSection = report.section('IPC contract coverage')
   const ipcMembers = collectStringEnumMembers(IPC_CHANNEL_FILE, 'IpcChannel')
-  const sharedIpcContractsSource = stripCodeComments(
-    readFileSync(IPC_CONTRACTS_FILE, 'utf-8')
-  )
+  const sharedIpcContractsSource = stripCodeComments(readFileSync(IPC_CONTRACTS_FILE, 'utf-8'))
   const sharedIpcContractMembers = collectIpcContractMembers(IPC_CONTRACTS_FILE)
 
   if (
@@ -89,7 +88,9 @@ function checkIpcContractCoverage(report) {
     !sharedIpcContractsSource.includes('type IpcRequest<') ||
     !sharedIpcContractsSource.includes('type IpcResponse<') ||
     !sharedIpcContractsSource.includes('type IpcEventPayload<') ||
-    !sharedIpcContractsSource.includes('type IpcRequestArgs<')
+    !sharedIpcContractsSource.includes('type IpcRequestArgs<') ||
+    !sharedIpcContractsSource.includes('type IpcToolkitMainEvents') ||
+    !sharedIpcContractsSource.includes('type IpcToolkitRendererEvents')
   ) {
     contractSection.add(
       'packages/ipc/src/contracts.ts must expose request/event contracts and typed channel helper aliases.'
@@ -137,9 +138,23 @@ function checkMainIpcBaseBindings(report) {
   const bindingSection = report.section('Main IPC contract bindings')
   const mainIpcBaseSource = stripCodeComments(readFileSync(MAIN_IPC_BASE_FILE, 'utf-8'))
   const mainIpcRegistrarSource = stripCodeComments(readFileSync(MAIN_IPC_REGISTRAR_FILE, 'utf-8'))
+  const mainTypedIpcSource = stripCodeComments(readFileSync(MAIN_TYPED_IPC_FILE, 'utf-8'))
+
+  if (
+    !mainTypedIpcSource.includes("from '@electron-toolkit/typed-ipc/main'") ||
+    !mainTypedIpcSource.includes('new IpcListener<IpcToolkitMainEvents>') ||
+    !mainTypedIpcSource.includes('new IpcEmitter<IpcToolkitRendererEvents>')
+  ) {
+    bindingSection.add(
+      'src/main/ipc/TypedIpc.ts must create the canonical @electron-toolkit/typed-ipc listener/emitter table.'
+    )
+  }
 
   if (
     !mainIpcBaseSource.includes("from '@velaros/ipc'") ||
+    !mainIpcBaseSource.includes("from './TypedIpc'") ||
+    !mainIpcBaseSource.includes('typedIpc.main.handle') ||
+    !mainIpcBaseSource.includes('typedIpc.main.on') ||
     !mainIpcBaseSource.includes('IpcRequestArgs<C>') ||
     !mainIpcBaseSource.includes('IpcResponse<C>') ||
     !mainIpcBaseSource.includes('IpcResultHandler<C>') ||
@@ -147,6 +162,12 @@ function checkMainIpcBaseBindings(report) {
   ) {
     bindingSection.add(
       'src/main/ipc/Base.ts must derive handler args/responses from app-private IPC contracts.'
+    )
+  }
+
+  if (/(?:\bipcMain|\belectron\.ipcMain)\.(?:handle|on)\s*\(/.test(mainIpcBaseSource)) {
+    bindingSection.add(
+      'src/main/ipc/Base.ts must register through typedIpc.main from @electron-toolkit/typed-ipc, not raw ipcMain.'
     )
   }
 
@@ -174,16 +195,18 @@ function checkPreloadApiBindings(report) {
     readFileSync(PRELOAD_API_CONTRACT_FILE, 'utf-8')
   )
   const preloadTypesSource = stripCodeComments(readFileSync(PRELOAD_TYPES_FILE, 'utf-8'))
-  const rawPreloadIpcCounts = new Map([
-    ['ipcRenderer.invoke', [...preloadApiSource.matchAll(/\bipcRenderer\.invoke\s*\(/g)].length],
+  const preloadIpcCounts = new Map([
     [
-      'ipcRenderer.sendSync',
-      [...preloadApiSource.matchAll(/\bipcRenderer\.sendSync\s*\(/g)].length,
+      'electronAPI.ipcRenderer.invoke',
+      [...preloadApiSource.matchAll(/\belectronAPI\.ipcRenderer\.invoke\s*\(/g)].length,
     ],
-    ['ipcRenderer.on', [...preloadApiSource.matchAll(/\bipcRenderer\.on\s*\(/g)].length],
     [
-      'ipcRenderer.removeListener',
-      [...preloadApiSource.matchAll(/\bipcRenderer\.removeListener\s*\(/g)].length,
+      'electronAPI.ipcRenderer.sendSync',
+      [...preloadApiSource.matchAll(/\belectronAPI\.ipcRenderer\.sendSync\s*\(/g)].length,
+    ],
+    [
+      'electronAPI.ipcRenderer.on',
+      [...preloadApiSource.matchAll(/\belectronAPI\.ipcRenderer\.on\s*\(/g)].length,
     ],
   ])
 
@@ -204,6 +227,7 @@ function checkPreloadApiBindings(report) {
   }
 
   if (
+    !preloadApiSource.includes("from '@electron-toolkit/preload'") ||
     !preloadApiSource.includes("import type { PreloadApi } from '@velaros/ipc'") ||
     !preloadApiSource.includes('satisfies PreloadApi')
   ) {
@@ -223,7 +247,19 @@ function checkPreloadApiBindings(report) {
     )
   }
 
-  for (const [apiName, count] of rawPreloadIpcCounts) {
+  if (/import\s*\{[^}]*\bipcRenderer\b[^}]*\}\s*from\s*['"]electron['"]/.test(preloadApiSource)) {
+    preloadSection.add(
+      'src/preload/index.ts must use @electron-toolkit/preload electronAPI.ipcRenderer instead of importing raw ipcRenderer from electron.'
+    )
+  }
+
+  if (/\bipcRenderer\.removeListener\s*\(/.test(preloadApiSource)) {
+    preloadSection.add(
+      'src/preload/index.ts must use the unsubscribe function returned by electronAPI.ipcRenderer.on.'
+    )
+  }
+
+  for (const [apiName, count] of preloadIpcCounts) {
     if (count !== 1) {
       preloadSection.add(
         `src/preload/index.ts must use ${apiName} exactly once inside its typed helper, found ${count}.`

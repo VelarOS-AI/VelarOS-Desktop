@@ -6,6 +6,7 @@ import type {
   ChatStreamSnapshotCursor,
   ChatStreamSnapshotItem,
 } from '@shared/types'
+import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 interface BufferedStreamSession {
   /** chat session id（renderer 侧 sourceSessionId）。 */
@@ -17,7 +18,7 @@ interface BufferedStreamSession {
   /** 缓冲的 delta/event，按 sequence 升序。 */
   items: ChatStreamSnapshotItem[]
   /** end/error 触发的延迟清理 timer。 */
-  cleanupTimer: ReturnType<typeof setTimeout> | null
+  cleanupTimer: TimerLease | null
 }
 
 /** stream 终止后保留 buffer 的时间，让 renderer 重连仍可获取末尾内容。 */
@@ -36,11 +37,12 @@ const MaxBufferedItems = 10_000
  */
 class ChatStreamSnapshotStore {
   private readonly sessions = new Map<string, BufferedStreamSession>()
+  private readonly timers = new TimerScope({ name: 'ChatStreamSnapshotStore' })
 
-  start(sourceSessionId: string): void {
+  public start(sourceSessionId: string): void {
     const existing = this.sessions.get(sourceSessionId)
     if (existing?.cleanupTimer) {
-      clearTimeout(existing.cleanupTimer)
+      existing.cleanupTimer.cancel()
     }
 
     this.sessions.set(sourceSessionId, {
@@ -52,7 +54,7 @@ class ChatStreamSnapshotStore {
     })
   }
 
-  recordDelta(sourceSessionId: string, text: string): ChatStreamDeltaEnvelope {
+  public recordDelta(sourceSessionId: string, text: string): ChatStreamDeltaEnvelope {
     const session = this.getOrCreateSession(sourceSessionId)
     const sequence = this.nextSequence(session)
     session.items.push({
@@ -69,7 +71,7 @@ class ChatStreamSnapshotStore {
     }
   }
 
-  recordEvent(sourceSessionId: string, event: ChatStreamEvent): ChatStreamEventEnvelope {
+  public recordEvent(sourceSessionId: string, event: ChatStreamEvent): ChatStreamEventEnvelope {
     const session = this.getOrCreateSession(sourceSessionId)
     const sequence = this.nextSequence(session)
     session.items.push({
@@ -90,7 +92,7 @@ class ChatStreamSnapshotStore {
     }
   }
 
-  getSnapshots(cursors?: ChatStreamSnapshotCursor[]): ChatStreamSnapshot[] {
+  public getSnapshots(cursors?: ChatStreamSnapshotCursor[]): ChatStreamSnapshot[] {
     const cursorMap = new Map<string, number>()
     for (const cursor of cursors ?? []) {
       cursorMap.set(cursor.sessionId, Math.max(0, cursor.afterSequence ?? 0))
@@ -119,7 +121,7 @@ class ChatStreamSnapshotStore {
     const existing = this.sessions.get(sourceSessionId)
     if (existing) {
       if (existing.cleanupTimer) {
-        clearTimeout(existing.cleanupTimer)
+        existing.cleanupTimer.cancel()
         existing.cleanupTimer = null
       }
       return existing
@@ -153,16 +155,16 @@ class ChatStreamSnapshotStore {
     session.isStreaming = false
 
     if (session.cleanupTimer) {
-      clearTimeout(session.cleanupTimer)
+      session.cleanupTimer.cancel()
     }
 
-    session.cleanupTimer = setTimeout(() => {
+    session.cleanupTimer = this.timers.after(TerminalSnapshotTtlMs, () => {
       const current = this.sessions.get(session.sourceSessionId)
       if (current !== session || current.isStreaming) {
         return
       }
       this.sessions.delete(session.sourceSessionId)
-    }, TerminalSnapshotTtlMs)
+    })
   }
 }
 

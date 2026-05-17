@@ -3,6 +3,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { useUnmount } from 'ahooks'
+import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 export const DEFAULT_DISCLOSURE_PRESENCE_DURATION_MS = 220
 
@@ -22,33 +23,31 @@ export function useDisclosurePresence(
   const durationMs = options.durationMs ?? DEFAULT_DISCLOSURE_PRESENCE_DURATION_MS
   const [mounted, setMounted] = useState(open)
   const [visible, setVisible] = useState(open)
-  const closeTimerRef = useRef<number | null>(null)
-  const frameRef = useRef<number | null>(null)
+  const closeTimerRef = useRef<LooseOptional<TimerLease>>(null)
+  const frameRef = useRef<LooseOptional<TimerLease>>(null)
+  const timersRef = useRef<LooseOptional<TimerScope>>(null)
+  if (!timersRef.current) {
+    timersRef.current = new TimerScope({ name: 'useDisclosurePresence' })
+  }
 
   useUnmount(() => {
-    if (closeTimerRef.current !== null) {
-      window.clearTimeout(closeTimerRef.current)
-    }
-    if (frameRef.current !== null) {
-      window.cancelAnimationFrame(frameRef.current)
-    }
+    timersRef.current?.dispose()
   })
 
   useEffect(() => {
-    if (closeTimerRef.current !== null) {
-      window.clearTimeout(closeTimerRef.current)
-      closeTimerRef.current = null
-    }
-    if (frameRef.current !== null) {
-      window.cancelAnimationFrame(frameRef.current)
-      frameRef.current = null
-    }
+    const timers = timersRef.current
+    if (!timers) return
+
+    closeTimerRef.current?.cancel()
+    closeTimerRef.current = null
+    frameRef.current?.cancel()
+    frameRef.current = null
 
     if (open) {
       setMounted(true)
       // 双重 rAF：保证先提交 DOM 再将 visible 置 true，从而稳定触发入场过渡。
-      frameRef.current = window.requestAnimationFrame(() => {
-        frameRef.current = window.requestAnimationFrame(() => {
+      frameRef.current = timers.nextFrame(() => {
+        frameRef.current = timers.nextFrame(() => {
           setVisible(true)
           frameRef.current = null
         })
@@ -57,10 +56,10 @@ export function useDisclosurePresence(
     }
 
     setVisible(false)
-    closeTimerRef.current = window.setTimeout(() => {
+    closeTimerRef.current = timers.after(durationMs, () => {
       setMounted(false)
       closeTimerRef.current = null
-    }, durationMs)
+    })
   }, [durationMs, open])
 
   return {

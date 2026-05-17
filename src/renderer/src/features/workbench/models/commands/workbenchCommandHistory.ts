@@ -8,6 +8,7 @@ export interface WorkbenchCommandHistoryItem {
 
 const STORAGE_KEY = 'velaros.workbench.command-history.v1'
 const MAX_HISTORY_ITEMS = 8
+const log = typeof Log === 'undefined' ? null : Log.tag('workbench-command-history')
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -69,7 +70,10 @@ function readCommandHistoryMap(
     }
 
     return result
-  } catch {
+  } catch (error) {
+    log?.debug('读取 workbench 命令历史失败，使用空历史', {
+      error: String(error),
+    })
     return {}
   }
 }

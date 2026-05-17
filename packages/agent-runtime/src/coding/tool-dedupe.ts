@@ -93,8 +93,8 @@ function buildWorkspaceEditFailureFingerprint(
 }
 
 /**
- * 把工具入参里出现的工作区相对路径规范化为同一形态，便于"失败记忆 path 集合"和
- * "成功 read 返回的 path 集合"双向匹配。
+ * 把工具入参里出现的工作区相对路径规范化为同一形态，便于"失败记忆路径集合"和
+ * "成功读取返回的路径集合"双向匹配。
  *
  * 与 `CodingSessionTracker.normalizeWorkspaceRelativePath` 的实现保持一致：
  *  - 反斜杠（Windows 风格）转成正斜杠；
@@ -102,7 +102,7 @@ function buildWorkspaceEditFailureFingerprint(
  *  - trim 多余空白；
  *  - 含 `..` 的路径直接丢弃，避免穿越段干扰匹配。
  *
- * 这里在 dedupe 包里再写一份，是为了让 tool-dedupe 不依赖 tracker 内部实现细节，
+ * 这里在去重包里再写一份，是为了让工具去重逻辑不依赖追踪器内部实现细节，
  * 同时保证双侧 normalize 语义对齐——任何一侧改这套规则都得两边一起改。
  */
 function normalizeWorkspacePathForDedupe(raw: string): LooseOptional<string> {

@@ -29,8 +29,8 @@ interface BranchTrieNode {
 }
 
 function insertBranchTrie(root: Map<string, BranchTrieNode>, branch: WorkspaceGitBranch): void {
-  const parts = branch.name.split('/').filter((p) => p.length > 0)
-  if (parts.length === 0) {
+  const parts = branch.name.split('/').filter((p) => !p.isEmpty)
+  if (parts.isEmpty) {
     return
   }
 
@@ -148,18 +148,17 @@ export function WorkspaceGitBranchMenu({
   const branch = status?.branch ?? t('common.unknown')
 
   const branches =
-    summary.branches.length || !status?.branch
+    !summary.branches.isEmpty || !status?.branch
       ? summary.branches
       : [{ name: status.branch, current: true, upstream: status.upstream }]
 
   const normalizedSearch = branchSearch.trim()
-  const filteredBranches = normalizedSearch
+  const searching = !normalizedSearch.isBlank
+  const filteredBranches = searching
     ? branches.filter((e) => e.name.toLowerCase().includes(normalizedSearch.toLowerCase()))
     : branches
 
   const branchTrie = buildBranchTrie(filteredBranches)
-
-  const searching = normalizedSearch !== ''
 
   function renderBranchRow(entry: WorkspaceGitBranch, paddingLeft: number): ReactElement {
     const isCurrentBranch = entry.current || entry.name === status?.branch
@@ -190,7 +189,7 @@ export function WorkspaceGitBranchMenu({
     const leafPad = LIST_ROW_PADDING_PX + depth * BRANCH_TREE_INDENT_STEP_PX
 
     const childKeys = sortedTrieKeys(node.children)
-    const hasChildren = childKeys.length > 0
+    const hasChildren = !childKeys.isEmpty
 
     if (!hasChildren) {
       if (!node.branch) {

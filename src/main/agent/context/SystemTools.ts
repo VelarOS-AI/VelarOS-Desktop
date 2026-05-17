@@ -6,9 +6,10 @@ interface BuildSystemToolContextArgs {
   systemDomainService: SystemDomainService
 }
 
-/** Adapts SystemDomainService into the system API exposed to tools. */
+/** 将系统领域服务适配为工具上下文可调用的系统能力。 */
 class SystemToolContext {
-  buildSystem(args: BuildSystemToolContextArgs): ToolContext['system'] {
+  /** 构建暴露给工具层的系统 API，并自动绑定当前会话。 */
+  public buildSystem(args: BuildSystemToolContextArgs): ToolContext['system'] {
     const { sessionId, systemDomainService } = args
     return {
       getOverview: () => systemDomainService.getOverview(sessionId),

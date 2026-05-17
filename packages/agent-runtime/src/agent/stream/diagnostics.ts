@@ -13,30 +13,30 @@ class StreamDiagnosticsHelper {
     private readonly textExtractor = new RawStreamText(),
   ) {}
 
-  createStreamDiagnostics(): StreamDiagnostics {
+  public createStreamDiagnostics(): StreamDiagnostics {
     return this.recorder.createStreamDiagnostics()
   }
 
-  recordStreamPartDiagnostics(diagnostics: StreamDiagnostics, part: TextStreamPart<ToolSet>): void {
+  public recordStreamPartDiagnostics(diagnostics: StreamDiagnostics, part: TextStreamPart<ToolSet>): void {
     this.recorder.recordStreamPartDiagnostics(diagnostics, part)
   }
 
-  buildNonDisplayableResponseMessage(
+  public buildNonDisplayableResponseMessage(
     diagnostics: StreamDiagnostics,
     locale: 'zh-CN' | 'en-US' = 'zh-CN'
   ): string {
     return this.recorder.buildNonDisplayableResponseMessage(diagnostics, locale)
   }
 
-  summarizeStreamDiagnostics(diagnostics: StreamDiagnostics): StreamDiagnosticsSummary {
+  public summarizeStreamDiagnostics(diagnostics: StreamDiagnostics): StreamDiagnosticsSummary {
     return this.recorder.summarizeStreamDiagnostics(diagnostics)
   }
 
-  extractReasoningDeltaFromRawChunk(rawValue: unknown): string {
+  public extractReasoningDeltaFromRawChunk(rawValue: unknown): string {
     return this.textExtractor.extractReasoningDeltaFromRawChunk(rawValue)
   }
 
-  extractVisibleTextFromRawChunk(rawValue: unknown): string {
+  public extractVisibleTextFromRawChunk(rawValue: unknown): string {
     return this.textExtractor.extractVisibleTextFromRawChunk(rawValue)
   }
 }

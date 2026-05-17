@@ -104,7 +104,7 @@ class CodingContextCoordinator {
     private readonly workspaceDomainService: CodingContextWorkspaceDomain,
   ) {}
 
-  async collectSignals(messages: ModelMessage[]): Promise<CodingContextSignals | null> {
+  public async collectSignals(messages: ModelMessage[]): Promise<CodingContextSignals | null> {
     const workspaceRoot = this.workspaceDomainService.getRootPath()
     const projectMemoryId = this.memoryHelper.getProjectMemoryId(workspaceRoot)
     const taskMemoryId = this.memoryHelper.getTaskMemoryId(messages, workspaceRoot)
@@ -182,7 +182,7 @@ class CodingContextCoordinator {
     }
   }
 
-  async persistMemories({
+  public async persistMemories({
     initialMessages,
     history,
     codingSession,
@@ -351,7 +351,10 @@ class CodingContextCoordinator {
     try {
       const entries = await this.workspaceDomainService.listChangedFiles()
       return entries.map((entry) => entry.path).slice(0, 12)
-    } catch {
+    } catch (error) {
+      this.log.debug('changed-path signals unavailable', {
+        error: AppError.getMessage(error),
+      })
       return []
     }
   }
@@ -411,7 +414,11 @@ class CodingContextCoordinator {
   private async getMemoryByIdOrNull(id: string): Promise<MemoryRecord | null> {
     try {
       return await this.memoryDomainService.getMemory(id)
-    } catch {
+    } catch (error) {
+      this.log.debug('memory unavailable for coding context', {
+        id,
+        error: AppError.getMessage(error),
+      })
       return null
     }
   }

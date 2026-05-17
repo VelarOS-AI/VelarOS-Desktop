@@ -24,7 +24,7 @@ const MAX_LOG_BYTES = 24_000
  */
 class LogStore {
   /** 读取最近日志条目，并按来源、runId/taskId、错误级别过滤。 */
-  async readRecentLogs(options: SystemRecentLogQueryOptions = {}): Promise<SystemRecentLogEntry[]> {
+  public async readRecentLogs(options: SystemRecentLogQueryOptions = {}): Promise<SystemRecentLogEntry[]> {
     const limit = this.normalizeLimit(options.limit)
     const sources = new Set(
       options.sources?.length

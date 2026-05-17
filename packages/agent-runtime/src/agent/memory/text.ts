@@ -5,22 +5,23 @@ import type { ModelMessage } from 'ai'
 
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
+/** 负责提取和规范化会话记忆里的文本线索。 */
 class MemoryText {
-  hashKey(value: string): string {
+  public hashKey(value: string): string {
     return createHash('sha1')
       .update(value)
       .digest('hex')
   }
 
-  normalizeTaskKey(task: string): string {
+  public normalizeTaskKey(task: string): string {
     return task.trim().replace(/\s+/g, ' ').toLowerCase()
   }
 
-  getTaskKey(task: string): string {
+  public getTaskKey(task: string): string {
     return this.normalizeTaskKey(task)
   }
 
-  getTaskPathHints(messages: ModelMessage[]): string[] {
+  public getTaskPathHints(messages: ModelMessage[]): string[] {
     const task = this.extractLatestUserText(messages)
     if (!task) {
       return []
@@ -36,7 +37,7 @@ class MemoryText {
       .slice(0, 8)
   }
 
-  getTaskSymbolHints(messages: ModelMessage[]): string[] {
+  public getTaskSymbolHints(messages: ModelMessage[]): string[] {
     const task = this.extractLatestUserText(messages)
     if (!task) {
       return []
@@ -50,7 +51,7 @@ class MemoryText {
       .slice(0, 8)
   }
 
-  buildRecallQuery(messages: ModelMessage[], workspaceRoot: string): string {
+  public buildRecallQuery(messages: ModelMessage[], workspaceRoot: string): string {
     const task = this.extractLatestUserText(messages)
     if (task) {
       return task
@@ -64,7 +65,7 @@ class MemoryText {
     return basename(workspaceRoot) || 'coding'
   }
 
-  extractLatestUserText(messages: ModelMessage[]): string | null {
+  public extractLatestUserText(messages: ModelMessage[]): string | null {
     for (let index = messages.length - 1; index >= 0; index -= 1) {
       const message = messages[index]
       if (message.role !== 'user') continue
@@ -75,7 +76,7 @@ class MemoryText {
     return null
   }
 
-  extractLatestAssistantText(messages: ModelMessage[]): string | null {
+  public extractLatestAssistantText(messages: ModelMessage[]): string | null {
     for (let index = messages.length - 1; index >= 0; index -= 1) {
       const message = messages[index]
       if (message.role !== 'assistant') continue
@@ -86,11 +87,11 @@ class MemoryText {
     return null
   }
 
-  truncate(value: string, maxLength: number): string {
+  public truncate(value: string, maxLength: number): string {
     return value.length > maxLength ? `${value.slice(0, maxLength - 1)}…` : value
   }
 
-  normalizeComparablePath(value: string): string {
+  public normalizeComparablePath(value: string): string {
     return platformCompatibility.toPortablePathText(value.trim()).replace(/^\.?\//, '')
   }
 

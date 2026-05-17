@@ -26,4 +26,5 @@ export {
   useUnmount,
 } from '@hooks/ahooks'
 export { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
+export { useTimerScope } from '@hooks/ui/useTimerScope'
 export { useMonotonicAsyncRequest } from '@hooks/useMonotonicAsyncRequest'

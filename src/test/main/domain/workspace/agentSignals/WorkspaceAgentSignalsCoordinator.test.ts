@@ -1,12 +1,22 @@
 import assert from 'node:assert/strict'
-import { resolve } from 'node:path'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 
 import { test } from 'bun:test'
 
+import { storagePathService } from '../../../../../main/storage/core/PathService'
 import { WorkspaceRootService } from '../../../../../main/workspace/domain'
-import { WorkspaceAgentSignalsCoordinator } from '../../../../../main/workspace/domain/signals'
+import {
+  WorkspaceAgentSignalsCoordinator,
+  WorkspaceFilesystemWatcherDebounceMs,
+} from '../../../../../main/workspace/domain/signals'
 
 import '@shared/extensions'
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolveDelay) => setTimeout(resolveDelay, ms))
+}
 
 test('WorkspaceAgentSignalsCoordinator returns null hints without active workspace root', () => {
   const coordinator = new WorkspaceAgentSignalsCoordinator(new WorkspaceRootService())
@@ -22,6 +32,168 @@ test('WorkspaceAgentSignalsCoordinator returns null hints without active workspa
   assert.equal(hints.workspaceActiveEditorHint, null)
 
   coordinator.dispose()
+})
+
+test('WorkspaceAgentSignalsCoordinator watches filesystem only during execution sessions', async () => {
+  const rootService = new WorkspaceRootService()
+  const coordinator = new WorkspaceAgentSignalsCoordinator(rootService)
+  const projectRoot = await mkdtemp(join(tmpdir(), 'velaros-agent-signals-watch-'))
+  const sessionId = 'sess-watch'
+  const touched: string[][] = []
+  let release: LooseOptional<() => void> = null
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (nextSessionId: string) =>
+      join(projectRoot, '.sessions', nextSessionId)
+    storagePathService.getSessionWorkspaceDir = (nextSessionId: string) =>
+      join(projectRoot, '.sessions', nextSessionId)
+
+    coordinator.start()
+    rootService.addRoot(sessionId, projectRoot)
+
+    await writeFile(join(projectRoot, 'before.txt'), 'before')
+    await delay(WorkspaceFilesystemWatcherDebounceMs + 120)
+
+    const before = coordinator.consumeHintsForAgentTurn(
+      { notifyExternalFilesystemTouches: (paths) => touched.push([...paths]) },
+      projectRoot,
+      sessionId,
+    )
+    assert.equal(before.workspaceFilesystemTouchHint, null)
+    assert.deepEqual(touched.at(-1), [])
+
+    release = coordinator.beginExecutionSession(sessionId)
+    await mkdir(join(projectRoot, '.data'), { recursive: true })
+    await writeFile(join(projectRoot, '.data', 'internal.txt'), 'internal')
+    await writeFile(join(projectRoot, 'during.txt'), 'during')
+    await delay(WorkspaceFilesystemWatcherDebounceMs + 120)
+
+    const during = coordinator.consumeHintsForAgentTurn(
+      { notifyExternalFilesystemTouches: (paths) => touched.push([...paths]) },
+      projectRoot,
+      sessionId,
+    )
+    assert.ok(during.workspaceFilesystemTouchHint?.includes('during.txt'))
+    assert.equal(during.workspaceFilesystemTouchHint?.includes('.data/internal.txt'), false)
+    assert.deepEqual(touched.at(-1), ['during.txt'])
+
+    release()
+    release = null
+    await writeFile(join(projectRoot, 'after.txt'), 'after')
+    await delay(WorkspaceFilesystemWatcherDebounceMs + 120)
+
+    const after = coordinator.consumeHintsForAgentTurn(
+      { notifyExternalFilesystemTouches: (paths) => touched.push([...paths]) },
+      projectRoot,
+      sessionId,
+    )
+    assert.equal(after.workspaceFilesystemTouchHint, null)
+    assert.deepEqual(touched.at(-1), [])
+  } finally {
+    release?.()
+    coordinator.dispose()
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(projectRoot, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceAgentSignalsCoordinator keeps same-root touches isolated per execution session', async () => {
+  const rootService = new WorkspaceRootService()
+  const coordinator = new WorkspaceAgentSignalsCoordinator(rootService)
+  const projectRoot = await mkdtemp(join(tmpdir(), 'velaros-agent-signals-shared-root-'))
+  const sessionA = 'sess-shared-a'
+  const sessionB = 'sess-shared-b'
+  let releaseA: LooseOptional<() => void> = null
+  let releaseB: LooseOptional<() => void> = null
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (nextSessionId: string) =>
+      join(projectRoot, '.sessions', nextSessionId)
+    storagePathService.getSessionWorkspaceDir = (nextSessionId: string) =>
+      join(projectRoot, '.sessions', nextSessionId)
+
+    coordinator.start()
+    rootService.addRoot(sessionA, projectRoot)
+    rootService.addRoot(sessionB, projectRoot)
+    releaseA = coordinator.beginExecutionSession(sessionA)
+    releaseB = coordinator.beginExecutionSession(sessionB)
+
+    await writeFile(join(projectRoot, 'shared.txt'), 'shared')
+    await delay(WorkspaceFilesystemWatcherDebounceMs + 120)
+
+    const sessionAHints = coordinator.consumeHintsForAgentTurn(
+      { notifyExternalFilesystemTouches: () => undefined },
+      projectRoot,
+      sessionA,
+    )
+    const sessionBHints = coordinator.consumeHintsForAgentTurn(
+      { notifyExternalFilesystemTouches: () => undefined },
+      projectRoot,
+      sessionB,
+    )
+
+    assert.ok(sessionAHints.workspaceFilesystemTouchHint?.includes('shared.txt'))
+    assert.ok(sessionBHints.workspaceFilesystemTouchHint?.includes('shared.txt'))
+  } finally {
+    releaseA?.()
+    releaseB?.()
+    coordinator.dispose()
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(projectRoot, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceAgentSignalsCoordinator ignores session-only workspace roots', async () => {
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'velaros-agent-signals-session-only-'))
+  const sessionId = 'sess-session-only'
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+  let release: LooseOptional<() => void> = null
+  let coordinator: LooseOptional<WorkspaceAgentSignalsCoordinator> = null
+
+  try {
+    storagePathService.getSessionWorkspacePath = (nextSessionId: string) =>
+      join(workspaceRoot, nextSessionId)
+    storagePathService.getSessionWorkspaceDir = (nextSessionId: string) =>
+      join(workspaceRoot, nextSessionId)
+
+    const rootService = new WorkspaceRootService()
+    coordinator = new WorkspaceAgentSignalsCoordinator(rootService)
+    const sessionRoot = rootService.getSessionRootPath(sessionId)
+    assert.ok(sessionRoot)
+
+    await mkdir(sessionRoot, { recursive: true })
+    coordinator.start()
+    release = coordinator.beginExecutionSession(sessionId)
+
+    await writeFile(join(sessionRoot, 'session-only.txt'), 'session')
+    await delay(WorkspaceFilesystemWatcherDebounceMs + 120)
+
+    const hints = coordinator.consumeHintsForAgentTurn(
+      { notifyExternalFilesystemTouches: () => undefined },
+      sessionRoot,
+      sessionId,
+    )
+    assert.equal(hints.workspaceFilesystemTouchHint, null)
+  } finally {
+    release?.()
+    coordinator?.dispose()
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(workspaceRoot, { recursive: true, force: true })
+  }
 })
 
 test('Workbench editor snapshots surface through consumeHintsForAgentTurn', () => {

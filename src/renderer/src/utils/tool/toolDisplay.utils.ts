@@ -2,6 +2,8 @@ import type { AppLocale } from '@shared/types'
 import { normalizeInline } from '@utils/tool/toolCallSummary.utils'
 import { translateMessage } from '@/i18n/core/i18n.shared'
 
+const log = typeof Log === 'undefined' ? null : Log.tag('tool-display-utils')
+
 /** Default max chars before truncation in command stdout/stderr and related debug views. */
 export const DEFAULT_COMMAND_TOOL_DISPLAY_MAX_CHARS = 6000
 
@@ -13,7 +15,10 @@ export function formatUnknownPayload(value: unknown): string {
   if (typeof value === 'string') return value
   try {
     return JSON.stringify(value, null, 2)
-  } catch {
+  } catch (error) {
+    log?.debug('序列化工具展示 payload 失败，使用字符串兜底', {
+      error: String(error),
+    })
     return String(value)
   }
 }

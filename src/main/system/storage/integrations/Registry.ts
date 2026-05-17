@@ -28,18 +28,18 @@ class IntegrationRegistry {
   private readonly integrations = new Map<string, SystemIntegration>()
 
   /** 注册一个系统集成实现。 */
-  register(integration: SystemIntegration): this {
+  public register(integration: SystemIntegration): this {
     this.integrations.set(integration.descriptor.id, integration)
     return this
   }
 
   /** 返回所有 integration 描述。 */
-  listDescriptors(): SystemIntegrationDescriptor[] {
+  public listDescriptors(): SystemIntegrationDescriptor[] {
     return [...this.integrations.values()].map((integration) => integration.descriptor)
   }
 
   /** 根据能力查找第一个支持该 capability 的 integration。 */
-  getIntegrationFor(capability: SystemCapabilityId): SystemIntegration | null {
+  public getIntegrationFor(capability: SystemCapabilityId): SystemIntegration | null {
     return (
       [...this.integrations.values()].find((integration) =>
         integration.descriptor.capabilities.includes(capability)

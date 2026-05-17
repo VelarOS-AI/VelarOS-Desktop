@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { BrowserPageScriptBuilder } from '@velaros/browser-runtime'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import {
   BrowserArtifactWriteCapability,
@@ -195,7 +196,7 @@ const browserPaginateExtract: VelaTool<{
         mode: 'expression',
         timeoutMs: 5000,
       })
-      await new Promise<void>((res) => setTimeout(res, 1200))
+      await TimerScope.sleep(1_200, { signal: ctx.abortSignal })
     }
 
     const summary = { pagesVisited, totalItems: allItems.length, items: allItems }

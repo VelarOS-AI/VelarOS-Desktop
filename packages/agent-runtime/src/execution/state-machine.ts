@@ -27,11 +27,11 @@ const AllowedTransitions: Record<ExecutionStatus, ExecutionStatus[]> = {
  * 或跳过必要中间态（如直接从 pending 跳到 completed）。
  */
 class ExecStateMachine {
-  canTransition(from: ExecutionStatus, to: ExecutionStatus): boolean {
+  public canTransition(from: ExecutionStatus, to: ExecutionStatus): boolean {
     return AllowedTransitions[from].includes(to)
   }
 
-  assertCanTransition(from: ExecutionStatus, to: ExecutionStatus): void {
+  public assertCanTransition(from: ExecutionStatus, to: ExecutionStatus): void {
     if (!this.canTransition(from, to)) {
       throw new AppError(
         'VALIDATION',

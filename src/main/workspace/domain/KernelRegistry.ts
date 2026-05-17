@@ -53,7 +53,7 @@ class WorkspaceKernelRegistry {
    * Returns the kernel for rootPath, creating it if needed.
    * Concurrent calls for the same root are deduplicated.
    */
-  async getOrCreate(rootPath: string): Promise<WorkspaceKernel> {
+  public async getOrCreate(rootPath: string): Promise<WorkspaceKernel> {
     const existing = this.bridges.get(rootPath)
     if (existing) return existing.workspace
 
@@ -79,7 +79,7 @@ class WorkspaceKernelRegistry {
    * Synchronous get — throws if kernel has not been initialised yet.
    * Always call getOrCreate on first access.
    */
-  get(rootPath: string): WorkspaceKernel {
+  public get(rootPath: string): WorkspaceKernel {
     const bridge = this.bridges.get(rootPath)
     if (!bridge) {
       throw new AppError(
@@ -94,12 +94,12 @@ class WorkspaceKernelRegistry {
   }
 
   /** True if a kernel has already been created for this root. */
-  has(rootPath: string): boolean {
+  public has(rootPath: string): boolean {
     return this.bridges.has(rootPath)
   }
 
   /** Returns the full bridge (workspace + agent tools + mcp) for a root. */
-  getBridge(rootPath: string): VelarosWorkspaceBridge | undefined {
+  public getBridge(rootPath: string): VelarosWorkspaceBridge | undefined {
     return this.bridges.get(rootPath)
   }
 
@@ -210,7 +210,7 @@ class WorkspaceKernelRegistry {
     })
   }
 
-  /** Detect files that did not exist when a create_file transaction was prepared. */
+  /** 检测创建文件事务准备时尚不存在的文件。 */
   private getNewFilePaths(tx: PreparedTransaction): string[] {
     const baseSnapshotExistsByPath = new Map(
       tx.baseSnapshots.map((snapshot) => [snapshot.path, snapshot.exists])

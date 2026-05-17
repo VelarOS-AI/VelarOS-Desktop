@@ -25,7 +25,8 @@
 - IPC 业务 DTO 优先放在 `@velaros/core` 或对应能力 package，`@velaros/ipc` 只负责跨进程 contract 聚合。
 - Feature IPC handler 放在 `src/main/*/Ipc.ts`；system 当前使用 `src/main/system/Ipc.ts`。
 - Service 不新增 `ipcMain.handle`。
-- IPC adapter 继承 `IpcEndpoint`（`src/main/ipc/Base.ts`）。
+- IPC adapter 继承 `IpcEndpoint`（`src/main/ipc/Base.ts`），底层统一走 `@electron-toolkit/typed-ipc`。
+- preload 侧 Electron IPC 原语统一走 `@electron-toolkit/preload` 的 `electronAPI.ipcRenderer`。
 - 主进程 IPC adapter 的创建和注册顺序由 `src/main/bootstrap/IpcAdapters.ts` 维护。
 - preload 只做安全桥接。
 - renderer 不直接依赖 `main`。
@@ -42,16 +43,16 @@
 
 ## 归属速查
 
-| 问题 | 应落层级 |
-| --- | --- |
-| 跨端 IPC 协议、事件 | `packages/ipc/src/**` |
-| 跨端常量、DTO、纯工具 | `src/shared/**`、`packages/core/**` 或对应能力 package |
-| Electron IPC、窗口/session 解析 | `src/main/*/Ipc.ts`、`src/preload/**` |
-| 应用服务编排 | `src/main/{chat,config,execution,knowledge,memory,model,selfIteration,system,tools,workspace}/**` |
-| 通用 agent loop/history/tool policy/team helper | `packages/agent-runtime/src/**` |
-| 模型 provider/gateway/resolver | `packages/model-runtime/src/**` |
-| memory/knowledge domain/storage/tools | `packages/memory-knowledge/src/**` |
-| browser runtime | `packages/browser-runtime/src/**` |
-| browser/workspace/system/office 工具 | 对应 `packages/*-tools/src/**` |
-| 文件、命令、数据库等 main 基础设施 | `src/main/storage/**` 或 feature storage |
-| 页面、组件、hooks、渲染状态 | `src/renderer/src/**` |
+| 问题                                            | 应落层级                                                                                          |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| 跨端 IPC 协议、事件                             | `packages/ipc/src/**`                                                                             |
+| 跨端常量、DTO、纯工具                           | `src/shared/**`、`packages/core/**` 或对应能力 package                                            |
+| Electron IPC、窗口/session 解析                 | `src/main/*/Ipc.ts`、`src/preload/**`                                                             |
+| 应用服务编排                                    | `src/main/{chat,config,execution,knowledge,memory,model,selfIteration,system,tools,workspace}/**` |
+| 通用 agent loop/history/tool policy/team helper | `packages/agent-runtime/src/**`                                                                   |
+| 模型 provider/gateway/resolver                  | `packages/model-runtime/src/**`                                                                   |
+| memory/knowledge domain/storage/tools           | `packages/memory-knowledge/src/**`                                                                |
+| browser runtime                                 | `packages/browser-runtime/src/**`                                                                 |
+| browser/workspace/system/office 工具            | 对应 `packages/*-tools/src/**`                                                                    |
+| 文件、命令、数据库等 main 基础设施              | `src/main/storage/**` 或 feature storage                                                          |
+| 页面、组件、hooks、渲染状态                     | `src/renderer/src/**`                                                                             |

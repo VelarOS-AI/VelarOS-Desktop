@@ -25,6 +25,8 @@ import type { SystemPaths } from '../Path'
 
 import type { SystemIntegration } from './Registry'
 
+const log = Log.tag('BuiltInIntegration')
+
 interface BuiltInIntegrationOptions {
   openLightPath?: (path: string) => Promise<void>
 }
@@ -53,7 +55,7 @@ class BuiltInIntegration implements SystemIntegration {
    *
    * editor 为 system 时走 Electron shell.openPath；否则使用配置里的编辑器命令/应用打开。
    */
-  async openPath(path: string, options: SystemOpenPathOptions = {}): Promise<SystemOpenPathResult> {
+  public async openPath(path: string, options: SystemOpenPathOptions = {}): Promise<SystemOpenPathResult> {
     const resolvedPath = this.systemPaths.resolvePath(path)
     const editor = options.editor ?? SystemDefaultEditorSystemId
 
@@ -110,13 +112,17 @@ class BuiltInIntegration implements SystemIntegration {
     try {
       const stats = await stat(path)
       return stats.isFile()
-    } catch {
+    } catch (error) {
+      log.debug('检测路径文件类型失败，按非文件路径处理', {
+        path,
+        error: String(error),
+      })
       return false
     }
   }
 
   /** 在系统文件管理器中定位路径，定位前先确认路径存在。 */
-  async revealPath(path: string): Promise<SystemRevealPathResult> {
+  public async revealPath(path: string): Promise<SystemRevealPathResult> {
     const resolvedPath = this.systemPaths.resolvePath(path)
     await access(resolvedPath, constants.F_OK)
     shell.showItemInFolder(resolvedPath)
@@ -127,7 +133,7 @@ class BuiltInIntegration implements SystemIntegration {
   }
 
   /** 启动系统应用，可附带 targetPath 和额外参数。 */
-  async openApplication(
+  public async openApplication(
     application: string,
     options: SystemOpenApplicationOptions = {}
   ): Promise<SystemOpenApplicationResult> {
