@@ -2,7 +2,7 @@
  * 设置页：分段 Tabs + Deep link（查询串驱动 tab/focus）。
  * `requestedKey` 用时间戳避免相同 tab 重复跳转时不触发滚动复位。
  */
-import { type ReactElement,useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 
 import { TabsContent } from '@velaros/ui-foundation'
 
@@ -19,9 +19,9 @@ import {
   isSettingsTabVisible,
   type SettingsFocusTarget,
   type SettingsTab,
-} from './settingsPageTabs'
+} from './registry/settingsPageTabs'
 
-export type { SettingsFocusTarget, SettingsTab } from './settingsPageTabs'
+export type { SettingsFocusTarget, SettingsTab } from './registry/settingsPageTabs'
 
 interface SettingsPageProps {
   requestedTab?: SettingsTab
@@ -37,7 +37,7 @@ export function SettingsPage({
   const { t } = useI18n()
   const { debugFeaturesEnabled } = useRendererPreferences()
   const [activeTab, setActiveTab] = useState<SettingsTab>(DefaultSettingsTab)
-  const providerCardRef = useRef<HTMLDivElement | null>(null)
+  const providerCardRef = useRef<LooseOptional<HTMLDivElement>>(null)
 
   const visibleTabDefinitions = useMemo(
     () => getVisibleSettingsTabDefinitions(debugFeaturesEnabled),
