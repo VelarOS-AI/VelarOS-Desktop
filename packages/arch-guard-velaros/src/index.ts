@@ -58,8 +58,8 @@ interface VelarosPluginOptions {
  *  2. 注册 VelarOS 历史 14 项架构检查（IPC / Renderer registries / Object assembly /
  *     Renderer styles / Model provider / Centralized runtime config / Shared-core single source /
  *     Package boundaries / Source boundaries / Code-style guardrails / Comment drift /
- *     Code duplication / I18n parity / Docs harness），通过 legacy-bridge 适配自旧
- *     scripts/checks/architecture*.mjs，行为 1:1 一致。
+ *     Code duplication / I18n parity / Docs harness），通过 legacy-bridge 适配自迁移到本包
+ *     src/legacy/architecture*.mjs 的实现（原 scripts/checks/architecture*.mjs 已删除），行为 1:1 一致。
  *
  * 用户在 arch-guard.config 中:
  *   ```ts

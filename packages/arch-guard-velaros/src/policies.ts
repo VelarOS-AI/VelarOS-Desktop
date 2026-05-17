@@ -112,7 +112,7 @@ const VelarosAliases: ReadonlyArray<{ prefix: string; target: string }> = [
 ]
 
 /**
- * VelarOS 注释漂移规则集（迁自现有 scripts/checks/architectureCommentDriftChecks.mjs）。
+ * VelarOS 注释漂移规则集（迁自历史 scripts/checks/architectureCommentDriftChecks.mjs，原文件已删除）。
  *
  * 这是注入到通用 `comments/responsibility-comment-drift` 规则的数据；
  * 项目内有新的"已迁移走的旧职责"需要禁止时，在这里追加即可。

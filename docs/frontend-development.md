@@ -19,7 +19,7 @@
 | `bun run component-library:browser` | 仅拉起组件库用的 renderer dev server（默认 `http://127.0.0.1:5201/#/component-library`），不启动 Electron 主窗口 |
 | `bun run typecheck:web` | Renderer + ui-foundation + ui-velar + 相关 shared（`tsconfig.web.json`） |
 | `bun test src/test/renderer` | Renderer 单测 |
-| `node scripts/checks/index.mjs` | 导入边界、IPC、业务组件 catalog、settings/component-library 约束、**样式主文件名唯一**、`--ui-*` / `--workbench-*` 作用域、docs harness 等 |
+| `bun run check:architecture` | 导入边界、IPC、业务组件 catalog、settings/component-library 约束、**样式主文件名唯一**、`--ui-*` / `--workbench-*` 作用域、docs harness 等（走 `@velaros/arch-guard` 引擎，配置在根 `arch-guard.config.mjs`） |
 
 全量 `bun run check` / `bun test` 在提交前按需执行（含 main 与其它包）。
 

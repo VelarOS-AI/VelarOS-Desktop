@@ -1,40 +1,31 @@
 # Checks
 
-这个目录统一管理仓库级检查脚本。
+这个目录现在只放仓库级的两个轻量检查脚本——**架构检查已经全部迁到 `@velaros/arch-guard` 包里**，不要再往这里加 architecture 相关的 `.mjs`。
 
-## 入口
+## 当前入口
 
-- `index.mjs`：架构检查入口，支持 `--list` 查看当前检查目录。
-- `architecture.mjs`：兼容旧路径的轻量转发入口。
-- `componentLibraryDocsFreshness.mjs`：组件库公开组件变更后的文档/API 新鲜度检查。
-- `migrations.mjs`：数据库 migration 版本连续性检查。
+| 脚本 | 用途 |
+| --- | --- |
+| `componentLibraryDocsFreshness.mjs` | 组件库公开组件变更后，校验 README/API/示例文档是否同步刷新。由 `bun run component-library:docs` 调用。 |
+| `migrations.mjs` | 数据库 migration 版本号连续性 + 命名规范校验。由 `bun run check:migrations` 调用。 |
 
-## Architecture 组织方式
+## 架构检查在哪里
 
-架构检查由 `architectureChecks.mjs` 作为顶部配置表统一装配。每个检查项直接绑定函数：
+仓库的全部架构 / 代码风格 / 包边界检查已经统一到 `@velaros/arch-guard` 引擎 + `@velaros/arch-guard-velaros` 项目插件，配置入口是根目录的 [`arch-guard.config.mjs`](../../arch-guard.config.mjs)。
 
-```js
-defineArchitectureCheck({
-  title: 'IPC Strong Bindings',
-  description: '...',
-  verifies: ['...'],
-  run: checkIpcStrongBindings,
-})
+不要再在 `scripts/checks/` 下新增 `architecture*.mjs`——历史上的 monolithic 入口 (`index.mjs` / `architectureRunner.mjs` / 19 个 `architecture*Checks.mjs`) 已经在迁移完成后整体删除。新增 / 修改架构检查请去：
+
+- 通用、可复用规则 → [`packages/arch-guard/src/checks/`](../../packages/arch-guard/src/checks)（写成 `defineCheck` 单元，跟着 generic pack 走）
+- VelarOS 项目专属规则 → [`packages/arch-guard-velaros/src/checks/`](../../packages/arch-guard-velaros/src/checks)（VelarOS 私有目录结构、IPC 契约、renderer 注册中心等）
+
+CLI 入口（已在根 `package.json` 暴露为 npm scripts）：
+
+```bash
+bun run check:architecture          # 完整跑，输出所有违规
+bun run check:architecture:verify   # CI / AI agent 友好的一行总结
+bun run check:architecture:list     # 列出所有已注册 check
+bun run check:architecture:explain  # 解释某条 check 的判定逻辑
+bun run check:architecture:baseline # 把当前违规全部写入 .arch-guard/baseline.json
 ```
 
-维护规则：
-
-- 不用字符串 id 关联检查和违规结果，`run` 必须直接引用检查函数。
-- 同一领域的规则合并成一个检查入口，例如 IPC 相关规则统一放在 `checkIpcStrongBindings`。
-- 一个检查入口内部用 `report.section('...')` 细分具体违规类型。
-- `verifies` 必须写清楚这个检查到底如何判断，`node scripts/checks/index.mjs --list` 会直接展示这些说明。
-- 新增领域检查时，优先新增一个 `architecture*Checks.mjs` 模块，并在 `architectureChecks.mjs` 中登记。
-
-## 文件分区
-
-- `architectureRunner.mjs`：检查模型、目录校验、输出格式。
-- `architectureContext.mjs`：运行时共享上下文。
-- `architecturePaths.mjs`：仓库路径常量。
-- `architecturePolicies.mjs`：跨检查共享的策略表。
-- `architectureFileUtils.mjs` / `architectureImportUtils.mjs` / `architectureTsUtils.mjs`：按能力分组的工具函数。
-- `architecture*Checks.mjs`：按领域分组的具体检查逻辑。
+完整的迁移记录见 [`packages/arch-guard-velaros/README.md`](../../packages/arch-guard-velaros/README.md) 的 _Migration status_ 表。
