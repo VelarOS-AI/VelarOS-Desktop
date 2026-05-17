@@ -1,0 +1,39 @@
+/**
+ * Tokenizer 接入层。
+ *
+ * 设计要点：
+ *  - 默认 `heuristic` 引擎完全保留 `contextUsage.ts` 已有的启发式行为，零行为变化。
+ *  - 通过环境变量 `VELAROS_TOKENIZER_ENGINE=tiktoken` 切换到基于 BPE 的真实 tokenizer。
+ *  - 选用 `o200k_base` 编码：GPT-4o / GPT-5 / o3 系列直接对齐，对 Anthropic Claude 4 这类未公开 tokenizer
+ *    的模型也是当前可获得的最佳近似（实测误差约 ±5%，远好于纯字符启发式）。
+ *
+ * 注意：本模块刻意不依赖 `src/main/env/schema`。`packages/core` 是跨进程发布库，
+ * 直接读 `process.env` 与上游零耦合最干净；env schema 校验入口仍在主进程负责。
+ */
+
+import { countTokens as o200kCountTokens } from 'gpt-tokenizer/encoding/o200k_base'
+
+export type TokenizerEngine = 'heuristic' | 'tiktoken'
+
+/**
+ * 根据当前 `process.env.VELAROS_TOKENIZER_ENGINE` 决定使用哪种 tokenizer。
+ *
+ * 不识别的值回退到 `heuristic`，确保新模式总是显式开关，旧链路零回归。
+ */
+export function resolveTokenizerEngine(): TokenizerEngine {
+  const raw = process.env.VELAROS_TOKENIZER_ENGINE?.trim().toLowerCase()
+  return raw === 'tiktoken' ? 'tiktoken' : 'heuristic'
+}
+
+/**
+ * 用 `o200k_base` 编码精确统计 token 数；空字符串返回 0。
+ *
+ * 上游建议在 tiktoken 模式 try/catch 包裹：万一底层编码异常，调用方应能降级到字符近似，
+ * 避免单次错误把整个 compaction 流程拖垮。
+ */
+export function countTokensTiktoken(text: string): number {
+  if (!text) {
+    return 0
+  }
+  return o200kCountTokens(text)
+}

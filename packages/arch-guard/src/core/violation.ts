@@ -1,0 +1,53 @@
+import { createHash } from 'node:crypto'
+
+import type { SeverityLevel } from './severity'
+
+/**
+ * 单条违规记录。
+ *
+ * fingerprint 用于 baseline 对齐：同一条违规即使在文件中行号变动，
+ * 只要文件、规则 id 和关键内容稳定，就被识别为同一项。
+ */
+interface Violation {
+  ruleId: string
+  checkId: string
+  sectionTitle: string
+  severity: SeverityLevel
+  message: string
+  file?: string
+  line?: number
+  column?: number
+  suggestion?: string
+  fingerprint: string
+  data?: Readonly<Record<string, unknown>>
+}
+
+interface ViolationInput {
+  ruleId: string
+  message: string
+  file?: string
+  line?: number
+  column?: number
+  suggestion?: string
+  /** 用于 fingerprint hash 的关键内容（如代码片段、特征值）。不传时使用 message。 */
+  fingerprintInput?: string
+  data?: Readonly<Record<string, unknown>>
+}
+
+/** 生成 fingerprint：稳定的短 hash，用于 baseline 比对。 */
+function computeFingerprint(parts: ReadonlyArray<string | undefined>): string {
+  const hash = createHash('sha1')
+  for (const part of parts) {
+    hash.update(part ?? '')
+    hash.update('\u0000')
+  }
+  return hash.digest('hex').slice(0, 16)
+}
+
+/** 序列化 violation 为 baseline 友好的字符串 key。 */
+function violationKey(violation: Violation): string {
+  return `${violation.checkId}::${violation.ruleId}::${violation.fingerprint}`
+}
+
+export { computeFingerprint, violationKey }
+export type { Violation, ViolationInput }

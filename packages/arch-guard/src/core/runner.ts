@@ -1,0 +1,228 @@
+import { resolve } from 'node:path'
+
+import type { ResolvedConfig } from '../config/types'
+import type { Reporter } from '../reporters/types'
+
+import { type Baseline,loadBaselineFile } from './baseline'
+import { createSharedContext } from './context'
+import type { Check, CheckRunContext } from './defineCheck'
+import { buildCheckFilter, type CheckFilterInput,passesFilter } from './filter'
+import { createLogger, type LogLevel } from './logger'
+import { CheckReport, ReportAggregate, resolveSeverityOverride } from './report'
+import type { SeverityLevel } from './severity'
+
+/**
+ * Runner 选项。
+ *
+ * 由 CLI 或编程入口构造，把配置 + 过滤器 + reporter + baseline 路径传进来。
+ */
+interface RunOptions {
+  config: ResolvedConfig
+  filter?: CheckFilterInput
+  reporters: readonly Reporter[]
+  logLevel?: LogLevel
+  baselinePath?: string
+  /** 调用方覆盖：忽略 baseline（用于 --no-baseline 模式或 baseline:update）。 */
+  ignoreBaseline?: boolean
+  /** 是否打印 baseline 失效条目提醒。默认 true。 */
+  warnStaleBaseline?: boolean
+}
+
+/**
+ * 单次 run 的产出。
+ *
+ * `exitCode` 给 CLI 用，0 表示成功，1 表示有 failing violations。
+ * `aggregate` 给编程入口 / 编辑器集成用。
+ */
+interface RunResult {
+  aggregate: ReportAggregate
+  baseline?: Baseline
+  exitCode: number
+}
+
+/**
+ * 主调度函数。
+ *
+ * 流程：
+ *  1. 合并 plugin checks + filter，得到本次要跑的 checks
+ *  2. 为每个 check 计算有效 severity（config.rules 覆盖 defaultSeverity）
+ *  3. 构造共享 context，串行调用 check.run
+ *  4. baseline 过滤、reporter 输出、exitCode 判定
+ *
+ * 串行执行的理由：单仓库规模下文件 IO 和 AST 解析已经被 SharedCache 复用，
+ * 并行带来的复杂度（错误聚合、stdout 顺序）目前不值得引入。后续可加 workerPool。
+ */
+async function runArchGuard(options: RunOptions): Promise<RunResult> {
+  const { config } = options
+  const logger = createLogger(options.logLevel ?? 'warn')
+  const filter = buildCheckFilter(options.filter)
+
+  const allChecks = collectAllChecks(config)
+  assertCheckIdUniqueness(allChecks)
+
+  const checksToRun = allChecks.filter((check) => {
+    const severity = effectiveSeverity(check, config)
+    if (severity === 'off') return false
+    return passesFilter(check, filter)
+  })
+
+  const sharedContext = createSharedContext({
+    rootDir: config.rootDir,
+    excludeDirNames: config.excludeDirNames,
+    logger,
+  })
+
+  const baseline = options.ignoreBaseline
+    ? undefined
+    : loadBaselineFile(resolveBaselinePath(config.rootDir, options.baselinePath))
+
+  const aggregate = new ReportAggregate()
+
+  for (const check of checksToRun) {
+    const severity = effectiveSeverity(check, config)
+    const report = new CheckReport(check, severity)
+    const checkOptions = mergeCheckOptions(check, config)
+    const runContext: CheckRunContext = {
+      rootDir: config.rootDir,
+      options: checkOptions,
+      files: sharedContext.files,
+      cache: sharedContext.cache,
+      log: logger,
+    }
+    try {
+      await check.run({ context: runContext, report })
+    } catch (error) {
+      report
+        .section('Internal error')
+        .add({
+          ruleId: 'internal-error',
+          message: `Check threw: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        })
+      logger.error(`check ${check.id} threw`, error)
+    }
+
+    applySuppressedSections(report, config)
+
+    if (baseline) {
+      filterViolationsAgainstBaseline(report, baseline)
+    }
+
+    aggregate.add(report)
+  }
+
+  for (const reporter of options.reporters) {
+    await reporter.report(aggregate, { rootDir: config.rootDir })
+  }
+
+  if (baseline && (options.warnStaleBaseline ?? true)) {
+    // 当 only/skip/tag 过滤启用时，未跑的 check 对应的 baseline 必然 "stale"，
+    // 那只是过滤副作用，不是真正的过时条目，因此跳过提示。
+    const filterActive =
+      (options.filter?.only?.length ?? 0) > 0 ||
+      (options.filter?.skip?.length ?? 0) > 0 ||
+      (options.filter?.tags?.length ?? 0) > 0
+    if (!filterActive) {
+      const stale = baseline.staleEntries
+      if (stale.length > 0) {
+        logger.warn(
+          `${stale.length} baseline entr${stale.length === 1 ? 'y is' : 'ies are'} stale (no longer matched). ` +
+            'Run `arch-guard baseline update` to regenerate.'
+        )
+      }
+    }
+  }
+
+  return {
+    aggregate,
+    baseline: baseline ?? undefined,
+    exitCode: aggregate.hasFailures ? 1 : 0,
+  }
+}
+
+function collectAllChecks(config: ResolvedConfig): Check[] {
+  const fromPlugins = config.plugins.flatMap((plugin) => plugin.checks ?? [])
+  return [...config.checks, ...fromPlugins]
+}
+
+function assertCheckIdUniqueness(checks: readonly Check[]): void {
+  const seen = new Map<string, string>()
+  for (const check of checks) {
+    if (seen.has(check.id)) {
+      throw new Error(
+        `arch-guard: duplicate check id "${check.id}" (titles: ${seen.get(check.id)} / ${check.title}). ` +
+          'Each check id must be unique across plugins and config.'
+      )
+    }
+    seen.set(check.id, check.title)
+  }
+}
+
+function effectiveSeverity(check: Check, config: ResolvedConfig): SeverityLevel {
+  let fromPluginSeverities: SeverityLevel | undefined
+  for (const plugin of config.plugins) {
+    const override = plugin.severities?.[check.id]
+    if (override !== undefined) {
+      fromPluginSeverities = override
+      break
+    }
+  }
+
+  return resolveSeverityOverride(
+    fromPluginSeverities ?? check.defaultSeverity ?? 'error',
+    config.rules?.[check.id]
+  )
+}
+
+function mergeCheckOptions(check: Check, config: ResolvedConfig): Readonly<Record<string, unknown>> {
+  const fromPluginDefaults: Record<string, unknown> = {}
+  for (const plugin of config.plugins) {
+    const defaults = plugin.defaults?.[check.id]
+    if (defaults) Object.assign(fromPluginDefaults, defaults)
+  }
+
+  const userRule = config.rules?.[check.id]
+  const fromUserOptions =
+    typeof userRule === 'object' && userRule !== null && 'options' in userRule
+      ? (userRule as { options?: Record<string, unknown> }).options ?? {}
+      : {}
+
+  return Object.freeze({ ...fromPluginDefaults, ...fromUserOptions })
+}
+
+function applySuppressedSections(report: CheckReport, config: ResolvedConfig): void {
+  const override = config.rules?.[report.check.id]
+  if (typeof override !== 'object' || override === null) return
+  const suppressed = (override as { suppressSections?: readonly string[] }).suppressSections
+  if (!Array.isArray(suppressed) || suppressed.length === 0) return
+  const suppressedSet = new Set(suppressed)
+  for (const title of [...report.sections.keys()]) {
+    if (suppressedSet.has(title)) {
+      report.sections.delete(title)
+    }
+  }
+}
+
+function filterViolationsAgainstBaseline(report: CheckReport, baseline: Baseline): void {
+  for (const section of report.sections.values()) {
+    let writeIndex = 0
+    for (let readIndex = 0; readIndex < section.violations.length; readIndex += 1) {
+      const violation = section.violations[readIndex]!
+      if (baseline.isWaived(violation)) continue
+      section.violations[writeIndex] = violation
+      writeIndex += 1
+    }
+    section.violations.length = writeIndex
+  }
+}
+
+function resolveBaselinePath(rootDir: string, override?: string): string {
+  if (override) {
+    return resolve(rootDir, override)
+  }
+  return resolve(rootDir, '.arch-guard/baseline.json')
+}
+
+export { resolveBaselinePath, runArchGuard }
+export type { RunOptions, RunResult }

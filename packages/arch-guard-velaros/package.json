@@ -1,0 +1,41 @@
+{
+  "name": "@velaros/arch-guard-velaros",
+  "version": "0.1.0",
+  "description": "VelarOS-specific arch-guard plugin: injects project paths, layer rules, forbidden imports, comment-drift rules and project-specific checks.",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./paths": {
+      "types": "./dist/paths.d.ts",
+      "import": "./dist/paths.js"
+    },
+    "./policies": {
+      "types": "./dist/policies.d.ts",
+      "import": "./dist/policies.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "clean": "rm -rf dist",
+    "build": "bun run clean && tsc -p tsconfig.build.json && node ../arch-guard/scripts/fix-esm-extensions.mjs && bun run copy:legacy",
+    "copy:legacy": "mkdir -p dist/legacy && cp src/legacy/*.mjs dist/legacy/",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "prepack": "bun run --cwd ../arch-guard build && bun run build"
+  },
+  "dependencies": {
+    "@velaros/arch-guard": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.17",
+    "typescript": "^5.7.0"
+  }
+}

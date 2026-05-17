@@ -1,3 +1,17 @@
+export type { ParsedContextOSGeneratedMessage } from './contextOSMessage'
+export {
+  buildContextOSGeneratedAssistantMessage,
+  CompactionSummaryInstruction,
+  CompactionSummaryMarker,
+  ContextOSBlockMarkers,
+  DynamicHandlesInstruction,
+  DynamicHandlesMarker,
+  isContextOSGeneratedAssistantMessage,
+  parseContextOSGeneratedMessage,
+  PinnedEvidenceInstruction,
+  PinnedEvidenceMarker,
+  readCompactionSummaryBody,
+} from './contextOSMessage'
 export type {
   ContextUsageEstimate,
   HistoryCompactionResult,

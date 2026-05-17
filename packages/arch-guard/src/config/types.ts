@@ -1,0 +1,45 @@
+import type { Check } from '../core/defineCheck'
+import type { Plugin } from '../core/definePlugin'
+import type { SeverityLevel } from '../core/severity'
+
+/**
+ * 用户 arch-guard.config 的入参形态（可省字段较多）。
+ *
+ * `rootDir` 不传时由 loader 推断为 config 文件所在目录。
+ * `plugins` 是注入项目特有规则的主通道。
+ * `checks` 用于注入临时/局部的 check（不需要单独包装成 plugin）。
+ * `rules` 用于覆盖任意 check 的 severity / options。
+ */
+interface UserConfig {
+  rootDir?: string
+  plugins?: readonly Plugin[]
+  checks?: readonly Check[]
+  rules?: Readonly<Record<string, RuleOverride>>
+  excludeDirNames?: readonly string[]
+}
+
+type RuleOverride =
+  | SeverityLevel
+  | {
+      severity?: SeverityLevel
+      options?: Readonly<Record<string, unknown>>
+      /**
+       * 抑制 check 内部指定的 section（按 section title 完全匹配）。
+       *
+       * 用于在 monolithic check 中只关闭其中某个子规则。
+       * 例如 `velaros/code-style-guardrails` 内有 15 个 section，
+       * 配置 `suppressSections: ['Unhandled catch blocks']` 即可只关闭这一段。
+       */
+      suppressSections?: readonly string[]
+    }
+
+/** Runner 接收的归一化配置。 */
+interface ResolvedConfig {
+  rootDir: string
+  plugins: readonly Plugin[]
+  checks: readonly Check[]
+  rules?: Readonly<Record<string, RuleOverride>>
+  excludeDirNames?: ReadonlySet<string>
+}
+
+export type { ResolvedConfig, RuleOverride, UserConfig }

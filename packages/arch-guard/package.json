@@ -1,0 +1,103 @@
+{
+  "name": "@velaros/arch-guard",
+  "version": "0.1.0",
+  "description": "Portable, configurable, extensible architecture guardrail engine. Define layer boundaries, forbidden imports, package contracts, i18n parity, docs integrity and code-style policies for any TS/JS codebase.",
+  "keywords": [
+    "architecture",
+    "boundary",
+    "lint",
+    "monorepo",
+    "guardrail",
+    "imports",
+    "i18n",
+    "docs",
+    "code-style"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "arch-guard": "./bin/arch-guard.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js"
+    },
+    "./utils": {
+      "types": "./dist/utils/index.d.ts",
+      "import": "./dist/utils/index.js"
+    },
+    "./config": {
+      "types": "./dist/config/index.d.ts",
+      "import": "./dist/config/index.js"
+    },
+    "./reporters": {
+      "types": "./dist/reporters/index.d.ts",
+      "import": "./dist/reporters/index.js"
+    },
+    "./checks": {
+      "types": "./dist/checks/index.d.ts",
+      "import": "./dist/checks/index.js"
+    },
+    "./checks/imports": {
+      "types": "./dist/checks/imports/index.d.ts",
+      "import": "./dist/checks/imports/index.js"
+    },
+    "./checks/packages": {
+      "types": "./dist/checks/packages/index.d.ts",
+      "import": "./dist/checks/packages/index.js"
+    },
+    "./checks/i18n": {
+      "types": "./dist/checks/i18n/index.d.ts",
+      "import": "./dist/checks/i18n/index.js"
+    },
+    "./checks/docs": {
+      "types": "./dist/checks/docs/index.d.ts",
+      "import": "./dist/checks/docs/index.js"
+    },
+    "./checks/code-style": {
+      "types": "./dist/checks/code-style/index.d.ts",
+      "import": "./dist/checks/code-style/index.js"
+    },
+    "./checks/comments": {
+      "types": "./dist/checks/comments/index.d.ts",
+      "import": "./dist/checks/comments/index.js"
+    },
+    "./checks/duplication": {
+      "types": "./dist/checks/duplication/index.d.ts",
+      "import": "./dist/checks/duplication/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "bin",
+    "scripts",
+    "README.md"
+  ],
+  "scripts": {
+    "clean": "rm -rf dist",
+    "build": "bun run clean && tsc -p tsconfig.build.json && node scripts/fix-esm-extensions.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "prepack": "bun run build"
+  },
+  "dependencies": {
+    "typescript": "^5.7.0"
+  },
+  "peerDependencies": {
+    "picomatch": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.17",
+    "@types/picomatch": "^3.0.1",
+    "picomatch": "^4.0.3"
+  },
+  "engines": {
+    "node": ">=18.18"
+  }
+}
