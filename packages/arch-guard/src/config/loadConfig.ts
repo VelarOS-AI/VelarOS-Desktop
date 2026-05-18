@@ -21,7 +21,7 @@ interface LoadConfigOptions {
 }
 
 /** 在指定目录按 DefaultConfigFileNames 顺序查找首个存在的配置文件。 */
-function findConfigPath(searchFrom: string): Nullable<string> {
+function findConfigPath(searchFrom: string): string | null {
   for (const name of DefaultConfigFileNames) {
     const candidate = resolve(searchFrom, name)
     if (existsSync(candidate)) return candidate
@@ -87,6 +87,15 @@ function finalizeConfig(user: UserConfig, rootDir: string): ResolvedConfig {
   }
   if (user.excludeDirNames) {
     resolved.excludeDirNames = new Set(user.excludeDirNames)
+  }
+  if (user.files) {
+    resolved.files = Object.freeze({
+      ...(user.files.roots ? { roots: Object.freeze([...user.files.roots]) } : {}),
+      ...(user.files.extensions ? { extensions: Object.freeze([...user.files.extensions]) } : {}),
+      ...(user.files.excludePatterns
+        ? { excludePatterns: Object.freeze([...user.files.excludePatterns]) }
+        : {}),
+    })
   }
   return resolved
 }

@@ -23,9 +23,12 @@ const requirePublicMethodComment = defineCheck({
       const sourceFile = getCachedSourceFile(context, info)
       walk(sourceFile, (node) => {
         if (!isPublicMethod(node)) return
+        const classNode = node.parent
+        if (!ts.isClassDeclaration(classNode)) return
+        if (!isDocumentedSurfaceClass(classNode)) return
         const comment = leadingCommentText(sourceFile, node)
         if (comment && CjkTextPattern.test(comment)) return
-        const className = (node.parent as ts.ClassDeclaration).name?.text ?? '<anonymous-class>'
+        const className = classNode.name?.text ?? '<anonymous-class>'
         const methodName = readMemberName(sourceFile, node) ?? '<anonymous>'
         const reason = comment ? '上方注释没有中文说明' : '缺少上方说明注释'
         const line = lineOf(sourceFile, node)
@@ -61,6 +64,20 @@ function readMemberName(sourceFile: ts.SourceFile, node: ts.MethodDeclaration): 
   const name = node.name
   if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)) return name.text
   return name.getText(sourceFile)
+}
+
+function isDocumentedSurfaceClass(node: ts.ClassDeclaration): boolean {
+  if (isExported(node)) return true
+  const name = node.name?.text
+  return Boolean(name && /(?:Api|API|Client|Controller|Facade|Factory|Manager|Provider|Registry|Repository|Runtime|Service|Store)$/.test(name))
+}
+
+function isExported(node: ts.ClassDeclaration): boolean {
+  return (
+    node.modifiers?.some(
+      (mod) => mod.kind === ts.SyntaxKind.ExportKeyword || mod.kind === ts.SyntaxKind.DefaultKeyword
+    ) ?? false
+  )
 }
 
 function leadingCommentText(sourceFile: ts.SourceFile, node: ts.Node): string | undefined {

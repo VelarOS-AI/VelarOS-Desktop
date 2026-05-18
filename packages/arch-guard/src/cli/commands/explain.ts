@@ -1,4 +1,5 @@
 import { loadConfig } from '../../config/loadConfig'
+import { collectAllChecks, effectiveSeverity } from '../../core/runner'
 import { type ParsedArgs,toString } from '../argv'
 
 /**
@@ -16,7 +17,7 @@ async function explainCommand(args: ParsedArgs): Promise<number> {
     rootDir: toString(args.options.root),
   })
 
-  const all = [...config.checks, ...config.plugins.flatMap((plugin) => plugin.checks ?? [])]
+  const all = collectAllChecks(config)
   const found = all.find((check) => check.id === checkId)
   if (!found) {
     console.error(`arch-guard: no check with id "${checkId}".`)
@@ -28,7 +29,7 @@ async function explainCommand(args: ParsedArgs): Promise<number> {
   if (found.tags && found.tags.length > 0) {
     console.info(`tags: ${found.tags.join(', ')}`)
   }
-  console.info(`severity: ${found.defaultSeverity ?? 'error'}`)
+  console.info(`severity: ${effectiveSeverity(found, config)}`)
   console.info('')
   console.info(found.description)
   console.info('')

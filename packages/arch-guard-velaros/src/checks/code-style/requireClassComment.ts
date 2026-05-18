@@ -25,6 +25,7 @@ const requireClassComment = defineCheck({
       const sourceFile = getCachedSourceFile(context, info)
       walk(sourceFile, (node) => {
         if (!ts.isClassDeclaration(node)) return
+        if (!isDocumentedSurfaceClass(node)) return
         const comment = leadingCommentText(sourceFile, node)
         if (comment && CjkTextPattern.test(comment)) return
         const className = node.name?.text ?? '<anonymous>'
@@ -57,6 +58,20 @@ function normalizeComment(raw: string): string {
     .split('\n')
     .map((line) => line.replace(/^\s*\*\s?/, '').trim())
     .join(' ')
+}
+
+function isDocumentedSurfaceClass(node: ts.ClassDeclaration): boolean {
+  if (isExported(node)) return true
+  const name = node.name?.text
+  return Boolean(name && /(?:Api|API|Client|Controller|Facade|Factory|Manager|Provider|Registry|Repository|Runtime|Service|Store)$/.test(name))
+}
+
+function isExported(node: ts.ClassDeclaration): boolean {
+  return (
+    node.modifiers?.some(
+      (mod) => mod.kind === ts.SyntaxKind.ExportKeyword || mod.kind === ts.SyntaxKind.DefaultKeyword
+    ) ?? false
+  )
 }
 
 export { requireClassComment }

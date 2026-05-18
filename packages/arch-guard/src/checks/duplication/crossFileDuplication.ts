@@ -66,7 +66,7 @@ const crossFileDuplication = defineCheck({
       const lines = source.split('\n')
       const significant: Array<{ text: string; line: number }> = []
       for (let i = 0; i < lines.length; i += 1) {
-        const text = lines[i]
+        const text = lines[i] ?? ''
         const trimmed = text.trim()
         if (trimmed.length < minLineLength) continue
         if (DefaultIgnorePatterns.some((pattern) => pattern.test(text))) continue
@@ -78,7 +78,9 @@ const crossFileDuplication = defineCheck({
         const window = significant.slice(i, i + windowSize).map((entry) => entry.text)
         const hash = shortHash(window.join('\n'), 16)
         const occurrences = windowOccurrences.get(hash) ?? []
-        occurrences.push({ file, line: significant[i].line })
+        const firstEntry = significant[i]
+        if (!firstEntry) continue
+        occurrences.push({ file, line: firstEntry.line })
         windowOccurrences.set(hash, occurrences)
       }
     }

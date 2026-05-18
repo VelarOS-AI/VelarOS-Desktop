@@ -1,0 +1,73 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+
+import { defineCheck } from '@velaros/arch-guard/core'
+import { collectFiles } from '@velaros/arch-guard/utils'
+import { isAbsoluteLikePath, toRelativePosix } from '@velaros/arch-guard/utils'
+
+/**
+ * 通用规则：Markdown 内部链接必须可解析到真实文件。
+ *
+ * options:
+ *   - `docsDirs`: 待扫描的文档目录列表，默认 `["docs"]`。
+ *   - `markdownExtensions`: 文件后缀，默认 `[".md"]`。
+ */
+const markdownLinkIntegrity = defineCheck({
+  id: 'docs/markdown-link-integrity',
+  title: 'Markdown Link Integrity',
+  description: 'Markdown 内部链接必须能从当前文件解析到真实存在的目标。',
+  verifies: [
+    '不允许使用机器本地绝对路径（C:\\... / /Users/...）。',
+    '相对路径必须能从当前文件解析到存在的文件。',
+    '忽略 http/https/mailto 等外链。',
+  ],
+  tags: ['docs'],
+  defaultSeverity: 'error',
+  run({ context, report }) {
+    const docsDirs = (context.options.docsDirs as readonly string[] | undefined) ?? ['docs']
+    const extensions = new Set(
+      (context.options.markdownExtensions as readonly string[] | undefined) ?? ['.md']
+    )
+    const section = report.section('Docs links')
+
+    for (const dir of docsDirs) {
+      const absoluteDir = resolve(context.rootDir, dir)
+      for (const file of collectFiles(absoluteDir, extensions)) {
+        const source = readFileSync(file, 'utf-8')
+        for (const match of source.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)) {
+          const rawTarget = match[1]!.trim()
+          const targetPath = rawTarget.split('#')[0]!
+          if (
+            targetPath.length === 0 ||
+            targetPath.startsWith('http://') ||
+            targetPath.startsWith('https://') ||
+            targetPath.startsWith('mailto:')
+          ) {
+            continue
+          }
+          const relFile = toRelativePosix(context.rootDir, file)
+          if (isAbsoluteLikePath(targetPath)) {
+            section.add({
+              ruleId: 'absolute-path',
+              message: `${relFile} -> ${rawTarget}: use a repository-relative link, not a machine-local absolute path.`,
+              file: relFile,
+              fingerprintInput: `${relFile}::abs::${rawTarget}`,
+            })
+            continue
+          }
+          const resolved = resolve(dirname(file), targetPath)
+          if (!existsSync(resolved)) {
+            section.add({
+              ruleId: 'broken-link',
+              message: `${relFile} -> ${rawTarget}: target does not exist.`,
+              file: relFile,
+              fingerprintInput: `${relFile}::miss::${rawTarget}`,
+            })
+          }
+        }
+      }
+    }
+  },
+})
+
+export { markdownLinkIntegrity }

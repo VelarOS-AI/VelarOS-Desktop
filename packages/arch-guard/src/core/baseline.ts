@@ -60,6 +60,17 @@ class Baseline {
     }
     return result
   }
+
+  /** 本次 run 仍然命中的 baseline 条目，可用于移除已解决的 stale entries。 */
+  public get matchedEntries(): BaselineEntry[] {
+    const result: BaselineEntry[] = []
+    for (const [key, entry] of this.entries) {
+      if (this.hits.has(key)) {
+        result.push(entry)
+      }
+    }
+    return result
+  }
 }
 
 function keyFromBaselineEntry(entry: BaselineEntry): string {
@@ -92,15 +103,22 @@ function writeBaselineFile(filePath: string, violations: readonly Violation[]): 
       if (violation.file !== undefined) entry.file = violation.file
       return entry
     })
-    .sort((a, b) => keyFromBaselineEntry(a).localeCompare(keyFromBaselineEntry(b)))
+  writeBaselineEntriesFile(filePath, entries)
+}
+
+/** 把 baseline entries 原样写回，保留现有 message / file / addedAt 元数据。 */
+function writeBaselineEntriesFile(filePath: string, entries: readonly BaselineEntry[]): void {
+  const sortedEntries = [...entries].sort((a, b) =>
+    keyFromBaselineEntry(a).localeCompare(keyFromBaselineEntry(b))
+  )
 
   const payload: BaselineFile = {
     version: 1,
-    entries,
+    entries: sortedEntries,
   }
 
   writeFileAtomically(filePath, `${JSON.stringify(payload, null, 2)}\n`)
 }
 
-export { Baseline, loadBaselineFile, writeBaselineFile }
+export { Baseline, loadBaselineFile, writeBaselineEntriesFile, writeBaselineFile }
 export type { BaselineEntry, BaselineFile }

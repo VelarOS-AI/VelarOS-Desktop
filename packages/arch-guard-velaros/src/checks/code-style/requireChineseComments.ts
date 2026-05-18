@@ -33,10 +33,13 @@ const requireChineseComments = defineCheck({
   defaultSeverity: 'warning',
   run({ context, report }) {
     const section = report.section('Chinese explanatory text')
+    const scanStrings = context.options.scanStrings === true
     for (const info of collectChineseTextFiles(context)) {
       const sourceFile = getCachedSourceFile(context, info)
       scanComments(sourceFile, info.relativePath, section)
-      walk(sourceFile, (node) => scanStringLiteralNode(sourceFile, info.relativePath, node, section))
+      if (scanStrings) {
+        walk(sourceFile, (node) => scanStringLiteralNode(sourceFile, info.relativePath, node, section))
+      }
     }
   },
 })

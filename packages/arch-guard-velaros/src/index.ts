@@ -1,18 +1,18 @@
 import { definePlugin } from '@velaros/arch-guard'
-import { codeStyleChecks } from '@velaros/arch-guard/checks/code-style'
-import { commentsChecks, responsibilityCommentDrift } from '@velaros/arch-guard/checks/comments'
+import { crossFileDuplication, duplicationChecks } from '@velaros/arch-guard/checks/duplication'
+
+import { velarosCodeStyleChecks } from './checks/code-style'
+import { codeStyleChecks } from './checks/generic/code-style'
+import { commentsChecks, responsibilityCommentDrift } from './checks/generic/comments'
 import {
   docsChecks,
   markdownLinkIntegrity,
   markdownPathLowercase,
   moduleDocsIndex,
-} from '@velaros/arch-guard/checks/docs'
-import { crossFileDuplication, duplicationChecks } from '@velaros/arch-guard/checks/duplication'
-import { i18nChecks, localeKeyParity } from '@velaros/arch-guard/checks/i18n'
-import { importsChecks } from '@velaros/arch-guard/checks/imports'
-import { dependencyVersionConsistency, packagesChecks } from '@velaros/arch-guard/checks/packages'
-
-import { velarosCodeStyleChecks } from './checks/code-style'
+} from './checks/generic/docs'
+import { i18nChecks, localeKeyParity } from './checks/generic/i18n'
+import { importsChecks } from './checks/generic/imports'
+import { dependencyVersionConsistency, packagesChecks } from './checks/generic/packages'
 import { velarosPromptChecks } from './checks/prompts'
 import { legacyVelarosChecks } from './legacy-bridge'
 import { VelarosPaths } from './paths'
@@ -29,7 +29,7 @@ import {
 interface VelarosPluginOptions {
   /**
    * 是否注册 VelarOS 剩余的历史架构检查（IPC / renderer registries / object assembly / model providers 等）。
-   * 默认 true。关掉后只剩 generic pack + 新版 code-style 拆分。
+   * 默认 true。关掉后只剩 VelarOS-hosted policy pack + 新版 code-style 拆分。
    */
   includeLegacyVelarosChecks?: boolean
   /**
@@ -38,14 +38,14 @@ interface VelarosPluginOptions {
    */
   includeVelarosCodeStyleChecks?: boolean
   /**
-   * 是否把 arch-guard 通用 check pack 全部一并注册到 plugin.checks。
-   * 默认 false——多数 generic pack 与历史检查覆盖面重叠，同时启用会重复报告。
-   * 若你只想启用部分 generic check，请用下方的精细化开关。
+   * 是否把 VelarOS-hosted policy check pack 全部一并注册到 plugin.checks。
+   * 默认 false——多数 policy pack 与历史检查覆盖面重叠，同时启用会重复报告。
+   * 若你只想启用部分 policy check，请用下方的精细化开关。
    */
   bundleBuiltinChecks?: boolean
   /**
    * 是否注册 packages/dependency-version-consistency check。默认 true。
-   * 这条 generic check 与 legacy 检查不重叠，直接享受其价值。
+   * 这条 policy check 与 legacy 检查不重叠，直接享受其价值。
    */
   enableDependencyVersionConsistency?: boolean
 }
@@ -54,8 +54,8 @@ interface VelarosPluginOptions {
  * VelarOS arch-guard plugin 工厂。
  *
  * 该 plugin 的核心任务：
- *  1. 把项目坐标、forbidden imports、layer 规则、注释漂移规则等"配置"注入到通用规则的 defaults
- *     （供未来开启通用 pack 时使用）。
+ *  1. 把项目坐标、forbidden imports、layer 规则、注释漂移规则等"配置"注入到 VelarOS-hosted policy checks 的 defaults
+ *     （供未来开启完整 policy pack 时使用）。
  *  2. 注册 VelarOS 历史 14 项架构检查（IPC / Renderer registries / Object assembly /
  *     Renderer styles / Model provider / Centralized runtime config / Shared-core single source /
  *     Package boundaries / Source boundaries / Code-style guardrails / Comment drift /
@@ -78,7 +78,7 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
     ...(includeLegacyChecks ? legacyVelarosChecks : []),
     ...(includeVelarosCodeStyle ? velarosCodeStyleChecks : []),
     ...velarosPromptChecks,
-    // 这些 generic checks 与 VelarOS 旧 legacy 检查行为等价，已正式迁移过来取代之：
+    // 这些 policy checks 与 VelarOS 旧 legacy 检查行为等价，已正式迁移过来取代之：
     //  - 旧 velaros/docs-harness   → docs/* 三件套
     //  - 旧 velaros/renderer-i18n-parity → i18n/locale-key-parity
     //  - 旧 velaros/responsibility-comment-drift → comments/responsibility-comment-drift
@@ -91,6 +91,7 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
     responsibilityCommentDrift,
     crossFileDuplication,
   ]
+  const projectCheckIds = new Set(projectChecks.map((check) => check.id))
 
   const builtinChecks = bundleBuiltins
     ? [
@@ -101,10 +102,10 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
         ...codeStyleChecks,
         ...commentsChecks,
         ...duplicationChecks,
-      ]
+      ].filter((check) => !projectCheckIds.has(check.id))
     : []
 
-  // 即使不开 bundleBuiltinChecks，也可以单独启用与 legacy 不重叠的高价值 generic check。
+  // 即使不开 bundleBuiltinChecks，也可以单独启用与 legacy 不重叠的高价值 policy check。
   const standaloneChecks = !bundleBuiltins && enableDepVersions ? [dependencyVersionConsistency] : []
 
   return definePlugin({
@@ -155,7 +156,7 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
         indexFile: VelarosPaths.modulesDocsIndexFile,
         moduleDir: VelarosPaths.modulesDocsDir,
       },
-      // 注：generic 的 code-style/* 不在 defaults 中注入；
+      // 注：VelarOS-hosted generic/code-style/* 不在 defaults 中注入；
       // VelarOS 走自研的 velaros/code-style/* 拆分（packages/arch-guard-velaros/src/checks/code-style）。
       'comments/responsibility-comment-drift': {
         rules: VelarosResponsibilityCommentDriftRules,

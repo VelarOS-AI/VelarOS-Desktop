@@ -20,6 +20,7 @@ import { type ParsedArgs,toBoolean, toString, toStringArray } from '../argv'
  *   --out <path>              json/sarif 输出文件
  *   --no-baseline             忽略 baseline 文件
  *   --baseline-path <path>    自定义 baseline 文件
+ *   --no-prune-stale-baseline 不自动移除已解决的 baseline 项
  *   --log-level error|warn|info|debug
  */
 async function runCommand(args: ParsedArgs): Promise<number> {
@@ -42,6 +43,7 @@ async function runCommand(args: ParsedArgs): Promise<number> {
     ignoreBaseline: toBoolean(args.options['no-baseline']),
     baselinePath: toString(args.options['baseline-path']) ?? resolveBaselinePath(config.rootDir),
     warnStaleBaseline: !toBoolean(args.options['no-warn-stale-baseline']),
+    pruneStaleBaseline: !toBoolean(args.options['no-prune-stale-baseline']),
   })
   return result.exitCode
 }

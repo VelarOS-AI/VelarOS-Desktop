@@ -20,5 +20,7 @@ Thumbs.db
 .data
 .idea
 .velaros
-qodana.yaml
 .cursor
+.arch-guard/*
+!.arch-guard/
+!.arch-guard/baseline.json

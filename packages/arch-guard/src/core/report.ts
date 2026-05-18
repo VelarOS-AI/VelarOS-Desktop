@@ -165,6 +165,9 @@ function resolveSeverityOverride(
   if (override === undefined || override === null) {
     return defaultSeverity
   }
+  if (override === false) {
+    return 'off'
+  }
   if (typeof override === 'string') {
     return coerceSeverity(override, defaultSeverity)
   }

@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { extname, resolve } from 'node:path'
 
+import type { FileScopeConfig } from '../config/types'
 import { matchesAnyGlob } from '../utils/glob'
 import { normalizePathSeparators } from '../utils/paths'
 
@@ -15,24 +16,36 @@ import type { ArchGuardLogger } from './logger'
 class FileCollections {
   private readonly rootDir: string
   private readonly excludeDirNames: ReadonlySet<string>
+  private readonly fileScope?: FileScopeConfig
   private readonly cache: Map<string, string[]> = new Map()
 
-  constructor(rootDir: string, excludeDirNames: ReadonlySet<string>) {
+  constructor(
+    rootDir: string,
+    excludeDirNames: ReadonlySet<string>,
+    fileScope?: FileScopeConfig
+  ) {
     this.rootDir = rootDir
     this.excludeDirNames = excludeDirNames
+    this.fileScope = fileScope
   }
 
   /** 收集所有匹配后缀的文件（按 roots 路径递归）。结果按文件 fullPath 升序。 */
   public collect(roots: readonly string[], extensions: ReadonlySet<string>): string[] {
-    const cacheKey = `${[...roots].sort().join('|')}::${[...extensions].sort().join(',')}`
+    const scopedRoots = restrictRoots(roots, this.fileScope?.roots)
+    const scopedExtensions = restrictExtensions(extensions, this.fileScope?.extensions)
+    const cacheKey = `${scopedRoots.sort().join('|')}::${[...scopedExtensions].sort().join(',')}`
     const cached = this.cache.get(cacheKey)
     if (cached) return cached
+    if (scopedRoots.length === 0 || scopedExtensions.size === 0) {
+      this.cache.set(cacheKey, [])
+      return []
+    }
 
     const files: string[] = []
-    for (const root of roots) {
+    for (const root of scopedRoots) {
       const absoluteRoot = resolve(this.rootDir, root)
       if (!existsSync(absoluteRoot)) continue
-      this.walk(absoluteRoot, extensions, files)
+      this.walk(absoluteRoot, scopedExtensions, files)
     }
     files.sort()
     this.cache.set(cacheKey, files)
@@ -53,6 +66,12 @@ class FileCollections {
         return false
       }
       if (exclude && exclude.length > 0 && matchesAnyGlob(relative, exclude)) {
+        return false
+      }
+      if (
+        this.fileScope?.excludePatterns &&
+        matchesAnyGlob(relative, this.fileScope.excludePatterns)
+      ) {
         return false
       }
       return true
@@ -80,7 +99,15 @@ class FileCollections {
         continue
       }
       if (extensions.has(extname(fullPath))) {
-        out.push(fullPath)
+        const relative = normalizePathSeparators(fullPath).slice(
+          normalizePathSeparators(this.rootDir).length + 1
+        )
+        if (
+          !this.fileScope?.excludePatterns ||
+          !matchesAnyGlob(relative, this.fileScope.excludePatterns)
+        ) {
+          out.push(fullPath)
+        }
       }
     }
   }
@@ -123,6 +150,7 @@ class SharedCache {
 interface CreateContextOptions {
   rootDir: string
   excludeDirNames?: ReadonlySet<string>
+  fileScope?: FileScopeConfig
   logger: ArchGuardLogger
 }
 
@@ -150,10 +178,47 @@ function createSharedContext(options: CreateContextOptions): ArchGuardSharedCont
   const excludeDirNames = options.excludeDirNames ?? DefaultExcludeDirNames
   return {
     rootDir: options.rootDir,
-    files: new FileCollections(options.rootDir, excludeDirNames),
+    files: new FileCollections(options.rootDir, excludeDirNames, options.fileScope),
     cache: new SharedCache(),
     log: options.logger,
   }
+}
+
+function restrictRoots(
+  requestedRoots: readonly string[],
+  configuredRoots?: readonly string[]
+): string[] {
+  if (!configuredRoots || configuredRoots.length === 0) return [...requestedRoots]
+  const result = new Set<string>()
+  for (const requested of requestedRoots.map(normalizeRelativeRoot)) {
+    for (const configured of configuredRoots.map(normalizeRelativeRoot)) {
+      if (requested === configured) {
+        result.add(requested)
+      } else if (isPathWithin(configured, requested)) {
+        result.add(configured)
+      } else if (isPathWithin(requested, configured)) {
+        result.add(requested)
+      }
+    }
+  }
+  return [...result]
+}
+
+function restrictExtensions(
+  requestedExtensions: ReadonlySet<string>,
+  configuredExtensions?: readonly string[]
+): ReadonlySet<string> {
+  if (!configuredExtensions || configuredExtensions.length === 0) return requestedExtensions
+  const allowed = new Set(configuredExtensions)
+  return new Set([...requestedExtensions].filter((extension) => allowed.has(extension)))
+}
+
+function normalizeRelativeRoot(root: string): string {
+  return normalizePathSeparators(root).replace(/^\.?\//, '').replace(/\/+$/, '')
+}
+
+function isPathWithin(candidate: string, parent: string): boolean {
+  return candidate === parent || candidate.startsWith(`${parent}/`)
 }
 
 export { createSharedContext, DefaultExcludeDirNames, FileCollections, SharedCache }

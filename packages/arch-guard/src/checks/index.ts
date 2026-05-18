@@ -1,25 +1,8 @@
 /**
  * 内置规则总入口。
  *
- * 该 barrel 不强制激活任何规则；要按需启用，请通过 plugin 或 user config 注册：
- *
- * ```ts
- * import { importsChecks } from '@velaros/arch-guard/checks/imports'
- * import { definePlugin } from '@velaros/arch-guard'
- *
- * export default definePlugin({ name: 'my-plugin', checks: importsChecks })
- * ```
- *
- * 也可以直接 import 单条规则：
- *
- * ```ts
- * import { layerBoundaries } from '@velaros/arch-guard/checks/imports'
- * ```
+ * `@velaros/arch-guard` 只内置所有 JS/TS 项目都可直接复用的基础规则；
+ * 项目策略型规则（imports / packages / i18n / docs / comments / code-style）
+ * 放在对应项目插件中维护。
  */
-export { codeStyleChecks } from './code-style'
-export { commentsChecks } from './comments'
-export { docsChecks } from './docs'
-export { duplicationChecks } from './duplication'
-export { i18nChecks } from './i18n'
-export { importsChecks } from './imports'
-export { packagesChecks } from './packages'
+export { crossFileDuplication, duplicationChecks } from './duplication'

@@ -2,17 +2,14 @@
 
 ## Responsibility
 
-`@velaros/arch-guard` 是一个**与项目无关、可配置、可扩展**的架构守护引擎（architecture guardrail engine）。把架构约束沉淀成可机器验证的规则，跑在 CI / 本地 check 流里：
+`@velaros/arch-guard` 是一个**与项目无关、可配置、可扩展**的架构守护引擎（architecture guardrail engine）。它负责：
 
-- **层边界**（layer boundaries）：声明 `src/main` / `src/renderer` / `src/shared` 等分层并禁止反向 / 跨层 import。
-- **import 黑白名单**：禁用项目策略已下线的外部入口，强制走规范的 barrel。
-- **包契约**（package contracts）：发布包必须有 README（含本节列出的章节）、`package.json` 的 `name/main/types/exports/files/scripts` 满足规范、`@scope/*` 间的 import 必须由目标包 `exports` 暴露并在依赖表中声明。
-- **i18n parity**：多 locale 文件 key 集合与插值参数一致。
-- **docs harness**：docs 路径稳定、Markdown 内部链接可解析、模块文档索引完整。
-- **code-style guardrails**：项目级表达统一约束（例如禁止 `?? undefined` nullish churn、禁止业务文件里手写大段同源同名字段拷贝、禁止双重 `as` 断言）。
-- **comments / duplication**：注释（中文注释基线等）与重复结构识别。
+- 定义 check / plugin / config 的公共模型。
+- 加载配置、调度 checks、应用 baseline 与 inline suspend。
+- 输出 console / JSON / SARIF / GitHub reporter。
+- 内置极少量所有 JS/TS 项目都可直接复用的基础规则，例如跨文件重复代码块检测。
 
-引擎本身**不带任何业务硬编码**：所有规则、layer 划分、baseline、严重级覆盖都通过 `defineConfig` 装配。VelarOS 自己的项目规则在仓库根的 `arch-guard.config.mjs` / `.arch-guard/baseline.json` 维护。
+引擎本身**不承载项目策略**：层边界、import 黑白名单、包契约、i18n、docs、comments、项目 code-style 等都应放进项目插件。VelarOS 自己的项目规则在 `@velaros/arch-guard-velaros` 与仓库根的 `arch-guard.config.mjs` / `.arch-guard/baseline.json` 维护。
 
 ## Public Imports
 
@@ -21,14 +18,8 @@
 - `@velaros/arch-guard/utils` —— 通用工具：文件 / 路径 / glob / TS AST helper。
 - `@velaros/arch-guard/config` —— `defineConfig` / `loadConfig` / `ResolvedConfig` / `UserConfig`，宿主项目用来声明 config 文件。
 - `@velaros/arch-guard/reporters` —— 内置 reporter 集合（console / JSON / baseline-diff 等）。
-- `@velaros/arch-guard/checks` —— 内置 check 套件 barrel；通常用下面更细粒度的子入口按需引入。
-- `@velaros/arch-guard/checks/imports` —— 层边界、forbidden import、cyclic import 等 import 维度规则。
-- `@velaros/arch-guard/checks/packages` —— Publishable Package Boundaries：发布包 manifest / README / artifact / 跨包 import 契约。
-- `@velaros/arch-guard/checks/i18n` —— 多 locale key 集 / 插值参数一致性。
-- `@velaros/arch-guard/checks/docs` —— docs 路径稳定、Markdown 链接、docs 索引完整。
-- `@velaros/arch-guard/checks/code-style` —— 项目级表达约束（`?? undefined` / 双 `as` / object literal field churn …）。
-- `@velaros/arch-guard/checks/comments` —— 注释规范（含中文注释基线）。
-- `@velaros/arch-guard/checks/duplication` —— 重复结构 / 拷贝粘贴识别。
+- `@velaros/arch-guard/checks` —— 内置通用 check 套件 barrel。
+- `@velaros/arch-guard/checks/duplication` —— 跨文件重复代码块识别。
 
 `bin/arch-guard` CLI 也走同样的入口加载 config，做 `bun run arch-guard --config arch-guard.config.mjs`。
 
@@ -39,32 +30,21 @@
 - 不得在源码里硬编码 VelarOS 的目录结构、包名、layer 名、prompt feature、tool name 或任何业务术语，全部由 `defineConfig` 注入。
 - 不得依赖 Electron、Node 之外的运行时（如 renderer / DOM），check 必须在 Node 子进程里能跑起来。
 - 不得依赖业务包（`@velaros/core` / `@velaros/agent-runtime` 等）—— 那是宿主一侧的协议，引擎只负责验证。
-- 内置 check 套件必须按"领域子入口"暴露，单条 check 即使不被使用也不能引入额外副作用或全局状态。
+- 内置 check 只能是所有 JS/TS 项目都适用的基础检查；项目策略型 checks 放入对应 plugin。
 - baseline 文件路径、严重级映射、reporter 选择由调用方决定，引擎不约定单一全局位置。
+- 普通 `run` 在完整检查时会自动移除已经不再命中的 baseline 条目；`--only` / `--skip` / `--tag` 过滤运行不会清理，避免误删未执行规则的历史项。
+- `rules['check/id'] = false` 与 `severity: 'off'` 等价，都会从本次运行中关闭该 check；`list` / `explain` 展示的是合并 plugin defaults 与用户配置后的有效 severity。
 
 ## Example
 
 ```ts
 // arch-guard.config.mjs
 import { defineConfig } from '@velaros/arch-guard'
-import { layerBoundaryChecks, forbiddenImportsCheck } from '@velaros/arch-guard/checks/imports'
-import { packageContractChecks } from '@velaros/arch-guard/checks/packages'
+import { crossFileDuplication } from '@velaros/arch-guard/checks/duplication'
 
 export default defineConfig({
-  root: process.cwd(),
-  baseline: '.arch-guard/baseline.json',
-  checks: [
-    ...layerBoundaryChecks({
-      layers: {
-        main: ['src/main/**'],
-        renderer: ['src/renderer/**'],
-        shared: ['src/shared/**', 'packages/core/**'],
-      },
-      forbidden: [{ from: 'shared', to: ['main', 'renderer'] }],
-    }),
-    forbiddenImportsCheck({ from: 'src/renderer/**', forbidden: ['fs', 'path'] }),
-    ...packageContractChecks(),
-  ],
+  rootDir: process.cwd(),
+  checks: [crossFileDuplication],
 })
 ```
 

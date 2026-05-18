@@ -1,17 +1,13 @@
 {
   "name": "@velaros/arch-guard",
   "version": "0.1.0",
-  "description": "Portable, configurable, extensible architecture guardrail engine. Define layer boundaries, forbidden imports, package contracts, i18n parity, docs integrity and code-style policies for any TS/JS codebase.",
+  "description": "Portable architecture guardrail engine and a tiny set of generic JS/TS checks. Project-specific policies live in project plugins.",
   "keywords": [
     "architecture",
-    "boundary",
     "lint",
-    "monorepo",
     "guardrail",
-    "imports",
-    "i18n",
-    "docs",
-    "code-style"
+    "duplication",
+    "plugin"
   ],
   "license": "MIT",
   "type": "module",
@@ -44,30 +40,6 @@
     "./checks": {
       "types": "./dist/checks/index.d.ts",
       "import": "./dist/checks/index.js"
-    },
-    "./checks/imports": {
-      "types": "./dist/checks/imports/index.d.ts",
-      "import": "./dist/checks/imports/index.js"
-    },
-    "./checks/packages": {
-      "types": "./dist/checks/packages/index.d.ts",
-      "import": "./dist/checks/packages/index.js"
-    },
-    "./checks/i18n": {
-      "types": "./dist/checks/i18n/index.d.ts",
-      "import": "./dist/checks/i18n/index.js"
-    },
-    "./checks/docs": {
-      "types": "./dist/checks/docs/index.d.ts",
-      "import": "./dist/checks/docs/index.js"
-    },
-    "./checks/code-style": {
-      "types": "./dist/checks/code-style/index.d.ts",
-      "import": "./dist/checks/code-style/index.js"
-    },
-    "./checks/comments": {
-      "types": "./dist/checks/comments/index.d.ts",
-      "import": "./dist/checks/comments/index.js"
     },
     "./checks/duplication": {
       "types": "./dist/checks/duplication/index.d.ts",

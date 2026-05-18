@@ -1,4 +1,5 @@
 import { loadConfig } from '../../config/loadConfig'
+import { collectAllChecks, effectiveSeverity } from '../../core/runner'
 import { type ParsedArgs, toBoolean, toString } from '../argv'
 
 /**
@@ -16,10 +17,7 @@ async function listCommand(args: ParsedArgs): Promise<number> {
     rootDir: toString(args.options.root),
   })
 
-  const allChecks = [
-    ...config.checks,
-    ...config.plugins.flatMap((plugin) => plugin.checks ?? []),
-  ].slice().sort((a, b) => a.id.localeCompare(b.id))
+  const allChecks = collectAllChecks(config).slice().sort((a, b) => a.id.localeCompare(b.id))
 
   if (allChecks.length === 0) {
     if (toBoolean(args.options.json)) {
@@ -46,7 +44,7 @@ async function listCommand(args: ParsedArgs): Promise<number> {
         description: check.description,
         verifies: [...check.verifies],
         tags: check.tags ? [...check.tags] : [],
-        severity: check.defaultSeverity ?? 'error',
+        severity: effectiveSeverity(check, config),
       })),
     }
     console.info(JSON.stringify(payload, null, 2))
@@ -82,7 +80,7 @@ async function listCommand(args: ParsedArgs): Promise<number> {
     if (check.tags && check.tags.length > 0) {
       console.info(`  tags: ${check.tags.join(', ')}`)
     }
-    console.info(`  severity: ${check.defaultSeverity ?? 'error'}`)
+    console.info(`  severity: ${effectiveSeverity(check, config)}`)
     console.info(`  description: ${check.description}`)
     console.info('  verifies:')
     for (const item of check.verifies) {

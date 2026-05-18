@@ -16,9 +16,11 @@ interface UserConfig {
   checks?: readonly Check[]
   rules?: Readonly<Record<string, RuleOverride>>
   excludeDirNames?: readonly string[]
+  files?: FileScopeConfig
 }
 
 type RuleOverride =
+  | false
   | SeverityLevel
   | {
       severity?: SeverityLevel
@@ -33,6 +35,15 @@ type RuleOverride =
       suppressSections?: readonly string[]
     }
 
+interface FileScopeConfig {
+  /** 全局扫描根目录。check 自身传入 roots 时会与这里取交集。 */
+  roots?: readonly string[]
+  /** 全局允许的扩展名。check 自身传入 extensions 时会与这里取交集。 */
+  extensions?: readonly string[]
+  /** 全局排除 glob。无论 check 是否传入 exclude 都会生效。 */
+  excludePatterns?: readonly string[]
+}
+
 /** Runner 接收的归一化配置。 */
 interface ResolvedConfig {
   rootDir: string
@@ -40,6 +51,7 @@ interface ResolvedConfig {
   checks: readonly Check[]
   rules?: Readonly<Record<string, RuleOverride>>
   excludeDirNames?: ReadonlySet<string>
+  files?: FileScopeConfig
 }
 
-export type { ResolvedConfig, RuleOverride, UserConfig }
+export type { FileScopeConfig, ResolvedConfig, RuleOverride, UserConfig }

@@ -2,6 +2,7 @@ export type { BaselineEntry, BaselineFile } from './baseline'
 export {
   Baseline,
   loadBaselineFile,
+  writeBaselineEntriesFile,
   writeBaselineFile,
 } from './baseline'
 export type { ArchGuardSharedContext } from './context'
@@ -23,7 +24,7 @@ export { createLogger } from './logger'
 export type { ReportSummary } from './report'
 export { CheckReport, CheckReportSection, ReportAggregate, resolveSeverityOverride } from './report'
 export type { RunOptions, RunResult } from './runner'
-export { resolveBaselinePath, runArchGuard } from './runner'
+export { collectAllChecks, effectiveSeverity, resolveBaselinePath, runArchGuard } from './runner'
 export type { SeverityLevel } from './severity'
 export { coerceSeverity, isFailingSeverity, maxSeverity, SeverityRank } from './severity'
 export type { Violation, ViolationInput } from './violation'

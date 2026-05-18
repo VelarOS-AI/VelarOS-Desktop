@@ -3,11 +3,11 @@ import { resolve } from 'node:path'
 import type { ResolvedConfig } from '../config/types'
 import type { Reporter } from '../reporters/types'
 
-import { type Baseline,loadBaselineFile } from './baseline'
+import { type Baseline,loadBaselineFile, writeBaselineEntriesFile } from './baseline'
 import { createSharedContext } from './context'
-import { applyInlineSuspendMarkers } from './inlineSuspendMarkers'
 import type { Check, CheckRunContext } from './defineCheck'
 import { buildCheckFilter, type CheckFilterInput,passesFilter } from './filter'
+import { applyInlineSuspendMarkers } from './inlineSuspendMarkers'
 import { createLogger, type LogLevel } from './logger'
 import { CheckReport, ReportAggregate, resolveSeverityOverride } from './report'
 import type { SeverityLevel } from './severity'
@@ -27,6 +27,8 @@ interface RunOptions {
   ignoreBaseline?: boolean
   /** 是否打印 baseline 失效条目提醒。默认 true。 */
   warnStaleBaseline?: boolean
+  /** 完整运行时是否自动移除已经不再命中的 baseline 条目。 */
+  pruneStaleBaseline?: boolean
 }
 
 /**
@@ -70,12 +72,12 @@ async function runArchGuard(options: RunOptions): Promise<RunResult> {
   const sharedContext = createSharedContext({
     rootDir: config.rootDir,
     excludeDirNames: config.excludeDirNames,
+    fileScope: config.files,
     logger,
   })
 
-  const baseline = options.ignoreBaseline
-    ? undefined
-    : loadBaselineFile(resolveBaselinePath(config.rootDir, options.baselinePath))
+  const baselinePath = resolveBaselinePath(config.rootDir, options.baselinePath)
+  const baseline = options.ignoreBaseline ? undefined : loadBaselineFile(baselinePath)
 
   const aggregate = new ReportAggregate()
 
@@ -118,18 +120,22 @@ async function runArchGuard(options: RunOptions): Promise<RunResult> {
     await reporter.report(aggregate, { rootDir: config.rootDir })
   }
 
-  if (baseline && (options.warnStaleBaseline ?? true)) {
+  if (baseline) {
     // 当 only/skip/tag 过滤启用时，未跑的 check 对应的 baseline 必然 "stale"，
-    // 那只是过滤副作用，不是真正的过时条目，因此跳过提示。
-    const filterActive =
-      (options.filter?.only?.length ?? 0) > 0 ||
-      (options.filter?.skip?.length ?? 0) > 0 ||
-      (options.filter?.tags?.length ?? 0) > 0
+    // 那只是过滤副作用，不是真正的过时条目，因此跳过提示和自动清理。
+    const filterActive = isFilterActive(options.filter)
     if (!filterActive) {
-      const stale = baseline.staleEntries
-      if (stale.length > 0) {
+      const staleEntries = baseline.staleEntries
+      if (staleEntries.length > 0 && options.pruneStaleBaseline) {
+        writeBaselineEntriesFile(baselinePath, baseline.matchedEntries)
+        if (options.warnStaleBaseline ?? true) {
+          logger.warn(
+            `${staleEntries.length} stale baseline entr${staleEntries.length === 1 ? 'y was' : 'ies were'} pruned from ${baselinePath}.`
+          )
+        }
+      } else if (staleEntries.length > 0 && (options.warnStaleBaseline ?? true)) {
         logger.warn(
-          `${stale.length} baseline entr${stale.length === 1 ? 'y is' : 'ies are'} stale (no longer matched). ` +
+          `${staleEntries.length} baseline entr${staleEntries.length === 1 ? 'y is' : 'ies are'} stale (no longer matched). ` +
             'Run `arch-guard baseline update` to regenerate.'
         )
       }
@@ -146,6 +152,14 @@ async function runArchGuard(options: RunOptions): Promise<RunResult> {
 function collectAllChecks(config: ResolvedConfig): Check[] {
   const fromPlugins = config.plugins.flatMap((plugin) => plugin.checks ?? [])
   return [...config.checks, ...fromPlugins]
+}
+
+function isFilterActive(filter?: CheckFilterInput): boolean {
+  return (
+    (filter?.only?.length ?? 0) > 0 ||
+    (filter?.skip?.length ?? 0) > 0 ||
+    (filter?.tags?.length ?? 0) > 0
+  )
 }
 
 function assertCheckIdUniqueness(checks: readonly Check[]): void {
@@ -226,5 +240,5 @@ function resolveBaselinePath(rootDir: string, override?: string): string {
   return resolve(rootDir, '.arch-guard/baseline.json')
 }
 
-export { resolveBaselinePath, runArchGuard }
+export { collectAllChecks, effectiveSeverity, resolveBaselinePath, runArchGuard }
 export type { RunOptions, RunResult }

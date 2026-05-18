@@ -40,7 +40,7 @@ interface AliasResolverOptions {
 function createAliasResolver(options: AliasResolverOptions) {
   const sortedAliases = [...options.aliases].sort((a, b) => b.prefix.length - a.prefix.length)
 
-  return function resolveImportSpecifier(fromFile: string, specifier: string): Nullable<string> {
+  return function resolveImportSpecifier(fromFile: string, specifier: string): string | null {
     if (specifier.startsWith('.')) {
       return resolve(dirname(fromFile), specifier)
     }
@@ -57,7 +57,7 @@ function createAliasResolver(options: AliasResolverOptions) {
 }
 
 /** 解析"@scope/pkg/sub/path" → "@scope/pkg"；非 scoped 包返回 `pkg`。 */
-function getPackageNameFromSpecifier(specifier: string): Nullable<string> {
+function getPackageNameFromSpecifier(specifier: string): string | null {
   const scoped = specifier.match(/^(@[^/]+\/[^/]+)(?:\/|$)/)
   if (scoped?.[1]) return scoped[1]
   const bare = specifier.match(/^([^./@][^/]*)(?:\/|$)/)
