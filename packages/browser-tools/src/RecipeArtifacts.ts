@@ -97,7 +97,7 @@ async function generateBrowserRecipeSkeleton(
   const artifactManager = createArtifactManager(ctx)
   // 默认保存 source snapshot，方便后续从固定页面结构复现 recipe 生成。
   const sourceSnapshot =
-    input.saveSnapshot === false
+    Object.is(input.saveSnapshot, false)
       ? null
       : await artifactManager.savePageSnapshot({
           context,

@@ -221,7 +221,7 @@ class WorkspaceKernelRegistry {
     patch: PreparedPatch,
     baseSnapshotExistsByPath: ReadonlyMap<string, boolean>
   ): boolean {
-    if (patch.oldContent === undefined) {
+    if (!isPresent(patch.oldContent)) {
       return true
     }
 
@@ -230,7 +230,7 @@ class WorkspaceKernelRegistry {
       return false
     }
 
-    return baseSnapshotExistsByPath.get(patch.path) === false
+    return Object.is(baseSnapshotExistsByPath.get(patch.path), false)
   }
 
   // ---------------------------------------------------------------------------

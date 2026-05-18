@@ -81,7 +81,7 @@
   ],
   "scripts": {
     "clean": "rm -rf dist .tmp velaros-workspace-*.tgz",
-    "build": "rm -rf dist && tsc -p tsconfig.json && chmod +x dist/cli.js",
+    "build": "rm -rf dist && tsc -p tsconfig.json && chmod +x dist/cli.js && node ../../scripts/copy-velaros-globals-to-dist.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run build && node --test test/*.mjs",
     "prepack": "npm run build",

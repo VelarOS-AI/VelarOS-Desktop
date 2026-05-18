@@ -306,11 +306,11 @@ function isParallelCommandSafe(input: {
   background?: unknown
   parallel?: unknown
 }): boolean {
-  if (input.parallel !== true || typeof input.command !== 'string' || !input.command.trim()) {
+  if (!Object.is(input.parallel, true) || typeof input.command !== 'string' || !input.command.trim()) {
     return false
   }
 
-  if (input.background === true) {
+  if (Object.is(input.background, true)) {
     return false
   }
 

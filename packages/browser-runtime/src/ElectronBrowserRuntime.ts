@@ -223,7 +223,7 @@ class ElectronBrowserRuntime {
       if (options.waitForNetworkIdle) {
         await this.pageWaiter.waitForNetworkIdle(
           session.webContents,
-          options.waitForNetworkIdle === true ? 500 : options.waitForNetworkIdle
+          typeof options.waitForNetworkIdle === 'number' ? options.waitForNetworkIdle : 500
         )
       }
       const maxTextChars = options.maxTextChars ?? 20_000
@@ -446,7 +446,7 @@ class ElectronBrowserRuntime {
       const limit = this.clampInteger(options.limit, 1, this.diagnostics.maxEntries, 100)
       const entries = session.diagnostics.slice(-limit)
 
-      if (options.clear === true) {
+      if (options.clear) {
         // clear=true 用于 UI 读取后清空本次诊断窗口。
         session.diagnostics = []
       }
@@ -508,7 +508,7 @@ class ElectronBrowserRuntime {
         })
       }
 
-      if (options.waitForNavigation === true) {
+      if (options.waitForNavigation) {
         // Enter 等按键可能提交表单，按需等待页面稳定。
         await this.pageWaiter.waitForTargetActionToSettle(session.webContents, abortSignal)
       }
@@ -567,7 +567,7 @@ class ElectronBrowserRuntime {
       })
       await this.updateVirtualPointer(session, x, y, false)
 
-      if (options.waitForNavigation !== false) {
+      if (options.waitForNavigation ?? true) {
         await this.pageWaiter.waitForTargetActionToSettle(session.webContents, abortSignal)
       }
 

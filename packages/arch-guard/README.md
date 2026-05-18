@@ -35,6 +35,14 @@
 - 普通 `run` 在完整检查时会自动移除已经不再命中的 baseline 条目；`--only` / `--skip` / `--tag` 过滤运行不会清理，避免误删未执行规则的历史项。
 - `rules['check/id'] = false` 与 `severity: 'off'` 等价，都会从本次运行中关闭该 check；`list` / `explain` 展示的是合并 plugin defaults 与用户配置后的有效 severity。
 
+## 自动修复（autofix）
+
+- 在 `arch-guard.config` 顶层可设 `fix: true`，对**已实现 `ViolationInput.applyFix`** 的违规在 `run` 结束后尝试改写源码；默认不写配置即为关闭。
+- CLI：`arch-guard run --fix` 强制开启，`--no-fix` 强制关闭（均覆盖配置文件）。
+- 可按 check 关闭：`rules: { 'some/check-id': { fix: false } }`。
+- `baseline update` / `baseline check` **不会**运行 autofix，避免在生成基线时改动工作区。
+- 各条规则是否提供修复由插件实现；无 `applyFix` 的违规不受影响。
+
 ## Example
 
 ```ts

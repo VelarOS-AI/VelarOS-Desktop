@@ -53,7 +53,7 @@ export const Button = memo(
         data-active={active ? 'true' : undefined}
         className={cn(buttonVariants({ variant, size }), className)}
         // Default type avoids implicit submit inside <form>; pass type="submit" when needed.
-        {...(asChild ? (type === undefined ? {} : { type }) : { type: type ?? 'button' })}
+        {...(asChild ? (!isPresent(type) ? {} : { type }) : { type: type ?? 'button' })}
         {...props}
       />
     )

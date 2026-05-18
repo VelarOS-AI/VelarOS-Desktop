@@ -100,7 +100,7 @@ Commands:
     if (!file) throw new Error("replace requires <path>");
     const oldText = arg("--old");
     const newText = arg("--new");
-    if (oldText === undefined || newText === undefined) throw new Error("replace requires --old and --new");
+    if (!isPresent(oldText) || !isPresent(newText)) throw new Error("replace requires --old and --new");
     const resolved = await workspace.resolveTarget({ path: file, target: { exactSnippet: oldText }, expectedMatches: 1 });
     if (resolved.status !== "resolved") {
       print(resolved);
@@ -127,7 +127,7 @@ Commands:
     if (!operation || !jsonPath) throw new Error("json-patch requires --op and --json-path");
     const target = await workspace.resolveTarget({ path: file, target: { lineHint: { startLine: 1, endLine: 1 } } });
     const targetId = target.status === "resolved" ? target.target.targetId : undefined;
-    const value = valueRaw === undefined ? undefined : JSON.parse(valueRaw);
+    const value = !isPresent(valueRaw) ? undefined : JSON.parse(valueRaw);
     const tx = await workspace.prepareEdit({ operations: [{ targetId, operation: { type: "json_patch", patches: [{ op: operation, path: jsonPath, value }] } }] });
     if (has("--apply")) {
       print({ transaction: tx, applied: await workspace.applyEdit({ transactionId: tx.transactionId }) });

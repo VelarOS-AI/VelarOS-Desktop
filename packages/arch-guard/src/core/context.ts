@@ -145,6 +145,12 @@ class SharedCache {
     this.anyCache.set(key, value)
     return value
   }
+
+  /** autofix 改写磁盘后丢弃缓存，下一轮 check pass 会重新读盘。 */
+  public clear(): void {
+    this.sourceCache.clear()
+    this.anyCache.clear()
+  }
 }
 
 interface CreateContextOptions {

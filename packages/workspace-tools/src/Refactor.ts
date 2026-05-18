@@ -372,7 +372,7 @@ const moveFileUpdateImports: VelaTool<{
       const skipped: string[] = []
       const kernel = await ctx.workspace.kernel()
 
-      if (input.updateImports !== false) {
+      if (input.updateImports ?? true) {
         for (const [filePath] of byFile) {
           const readResult = await kernel.read({ path: filePath })
           const originalContent = readResult.content ?? ''

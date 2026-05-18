@@ -556,7 +556,7 @@ h3 { font-size: 19px; margin: 22px 0 8px; }
 
 function buildSummaryHtml(summary: Record<string, unknown>): string {
   const items = Object.entries(summary)
-    .filter(([, value]) => value !== undefined && value != null)
+    .filter(([, value]) => isPresent(value))
     .map(([key, value]) => `<span>${escapeHtml(humanizeKey(key))}: ${escapeHtml(String(value))}</span>`)
     .join('')
   return items ? `<div class="summary">${items}</div>` : ''
@@ -610,11 +610,11 @@ function extractDrawingText(xml: string): string[] {
 }
 
 function cellValueToText(value: CellValue): string {
-  if (value == null || value === undefined) return ''
+  if (value == null || !isPresent(value)) return ''
   if (value instanceof Date) return value.toISOString().slice(0, 10)
   if (typeof value !== 'object') return String(value)
   if ('text' in value && typeof value.text === 'string') return value.text
-  if ('result' in value && value.result !== undefined) return cellValueToText(value.result)
+  if ('result' in value && isPresent(value.result)) return cellValueToText(value.result)
   if ('formula' in value && typeof value.formula === 'string') return `=${value.formula}`
   if ('richText' in value && Array.isArray(value.richText)) {
     return value.richText.map((part) => String(part.text ?? '')).join('')

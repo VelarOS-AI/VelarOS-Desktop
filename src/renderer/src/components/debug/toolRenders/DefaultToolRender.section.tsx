@@ -46,8 +46,8 @@ export const DefaultToolRender = memo(
     formatPathForDisplay,
   }: DefaultToolRenderProps): React.ReactElement => {
     const { locale, t } = useI18n()
-    const hasResult = !block.isRunning && block.result !== undefined
-    const hasError = !block.isRunning && block.error !== undefined
+    const hasResult = !block.isRunning && isPresent(block.result)
+    const hasError = !block.isRunning && isPresent(block.error)
     const tone = block.isRunning ? 'running' : hasError ? 'error' : 'success'
     const description = getToolDescription(block, locale, formatPathForDisplay)
     const detailSummary = getToolDetailSummary(block, formatPathForDisplay, locale)

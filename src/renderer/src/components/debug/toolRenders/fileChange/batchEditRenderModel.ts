@@ -97,7 +97,7 @@ export function buildBatchEditModel(
   const entries = readBatchEditEntries(args)
   const resultFiles = readRecordsArray(result, 'files')
   const editCount = readNumber(result, 'editCount') ?? entries.length
-  const dryRun = readBoolean(result, 'dryRun') ?? readBoolean(args, 'dryRun') === true
+  const dryRun = readBoolean(result, 'dryRun') ?? !!readBoolean(args, 'dryRun')
   const changedFiles = readNumber(result, 'changedFiles')
 
   if (resultFiles.length) {

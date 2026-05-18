@@ -89,7 +89,7 @@ const findUnusedExports: VelaTool<{
           range?: { startLine?: number }
           metadata?: Record<string, unknown>
         }>) {
-          if (sym.exported === true || sym.metadata?.exported === true) {
+          if (sym.exported || Object.is(sym.metadata?.exported, true)) {
             allExports.push({
               name: sym.name,
               kind: sym.kind ?? 'unknown',

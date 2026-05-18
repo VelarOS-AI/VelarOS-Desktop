@@ -45,7 +45,7 @@ export function createTextAdapter(): FileAdapter {
       if (!content) return [];
       const hits: AdapterSearchHit[] = [];
       const regex = input.regex
-        ? new RegExp(input.query, input.caseSensitive === false ? "gi" : "g")
+        ? new RegExp(input.query, Object.is(input.caseSensitive, false) ? "gi" : "g")
         : undefined;
       if (regex) {
         let match: Nullable<RegExpExecArray>;
@@ -65,8 +65,8 @@ export function createTextAdapter(): FileAdapter {
       }
       let from = 0;
       const q = input.query;
-      const haystack = input.caseSensitive === false ? content.toLowerCase() : content;
-      const needle = input.caseSensitive === false ? q.toLowerCase() : q;
+      const haystack = Object.is(input.caseSensitive, false) ? content.toLowerCase() : content;
+      const needle = Object.is(input.caseSensitive, false) ? q.toLowerCase() : q;
       while (hits.length < (input.maxResults ?? 20)) {
         const index = haystack.indexOf(needle, from);
         if (index === -1) break;

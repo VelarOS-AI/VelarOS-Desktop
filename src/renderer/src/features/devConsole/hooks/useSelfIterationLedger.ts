@@ -2,8 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { Result } from '@shared/result'
 import type {
-  SelfIterationEventRecord, SelfIterationRunPhase, SelfIterationRunRecord, SelfIterationRunStatus, SelfIterationSnapshot, } from '@shared/types'
-import { useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+  SelfIterationAbortRunRequest,
+  SelfIterationAbortRunResult,
+  SelfIterationEventRecord,
+  SelfIterationRunPhase,
+  SelfIterationRunRecord,
+  SelfIterationRunStatus,
+  SelfIterationSnapshot,
+  SelfIterationSnapshotRequest,
+} from '@shared/types'
+import { useInterval, useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 
 import {
@@ -22,6 +30,8 @@ export interface SelfIterationLedgerInput {
   runtimeStatus: LedgerRuntimeStatus
   runtimePhase: LedgerRuntimePhase
   trace: TraceEventLike[]
+  scope?: SelfIterationSnapshotRequest['scope']
+  syncRuntime?: boolean
 }
 
 export interface SelfIterationLedgerState {
@@ -42,6 +52,9 @@ export interface SelfIterationLedgerState {
     currentStep?: string
     continuationBrief?: string
   }) => Promise<Nullable<SelfIterationRunRecord>>
+  abortRun: (
+    input?: Omit<SelfIterationAbortRunRequest, 'runId' | 'workspaceRoot'>
+  ) => Promise<Nullable<SelfIterationAbortRunResult>>
 }
 
 export function useSelfIterationLedger({
@@ -50,6 +63,8 @@ export function useSelfIterationLedger({
   runtimeStatus,
   runtimePhase,
   trace,
+  scope = 'session',
+  syncRuntime = true,
 }: SelfIterationLedgerInput): SelfIterationLedgerState {
   const [snapshot, setSnapshot] = useState<Nullable<SelfIterationSnapshot>>(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -76,10 +91,11 @@ export function useSelfIterationLedger({
           runId,
           eventLimit: 120,
           runLimit: 10,
+          scope,
         })
       )
     },
-    [sessionId, workspaceRoot]
+    [scope, sessionId, workspaceRoot]
   )
 
   const applyLedgerSnapshot = useMemoizedFn((next: Nullable<SelfIterationSnapshot>) => {
@@ -109,7 +125,8 @@ export function useSelfIterationLedger({
     try {
       setIsLoading(true)
       setError(null)
-      const next = await fetchLedgerSnapshot(activeRun?.id)
+      const refreshRunId = scope === 'session' ? activeRun?.id : undefined
+      const next = await fetchLedgerSnapshot(refreshRunId)
       if (!isActive(gen)) {
         return
       }
@@ -129,6 +146,7 @@ export function useSelfIterationLedger({
     completeIfActive,
     fetchLedgerSnapshot,
     isActive,
+    scope,
     start,
     workspaceRoot,
   ])
@@ -136,6 +154,14 @@ export function useSelfIterationLedger({
   useEffect(() => {
     void refresh()
   }, [refresh])
+
+  const refreshLatest = useLatest(refresh)
+  useInterval(
+    () => {
+      void refreshLatest.current()
+    },
+    workspaceRoot ? 2000 : undefined
+  )
 
   const appendEvent = useCallback<SelfIterationLedgerState['appendEvent']>(
     async (input) => {
@@ -241,8 +267,51 @@ export function useSelfIterationLedger({
     [activeRun]
   )
 
+  const abortRun = useCallback<SelfIterationLedgerState['abortRun']>(
+    async (input = {}) => {
+      if (!activeRun || !workspaceRoot) {
+        return null
+      }
+
+      try {
+        setIsMutating(true)
+        setError(null)
+        const result = Result.unwrap(
+          await rendererIpc.selfIteration.abortSelfIterationRun({
+            runId: activeRun.id,
+            workspaceRoot,
+            ...input,
+          })
+        )
+
+        setSnapshot((current) =>
+          current
+            ? {
+                ...current,
+                activeRun: result.run,
+                recentRuns: [
+                  result.run,
+                  ...current.recentRuns.filter((run) => run.id !== result.run.id),
+                ],
+                events: result.event
+                  ? [result.event, ...current.events].slice(0, 120)
+                  : current.events,
+              }
+            : current
+        )
+        return result
+      } catch (nextError) {
+        setError(nextError instanceof Error ? nextError.message : 'Failed to abort run')
+        throw nextError
+      } finally {
+        setIsMutating(false)
+      }
+    },
+    [activeRun, workspaceRoot]
+  )
+
   useSelfIterationLedgerRuntimeSync({
-    activeRun,
+    activeRun: syncRuntime ? activeRun : null,
     runtimeStatus,
     runtimePhase,
     trace,
@@ -263,9 +332,11 @@ export function useSelfIterationLedger({
       refresh,
       ensureRun,
       appendEvent,
+      abortRun,
       updateRun,
     }),
     [
+      abortRun,
       activeRun,
       appendEvent,
       ensureRun,

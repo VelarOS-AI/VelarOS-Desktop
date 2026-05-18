@@ -90,5 +90,21 @@ function toString(value: string | boolean | string[] | undefined): string | unde
   return undefined
 }
 
-export { parseArgs, toBoolean, toString, toStringArray }
+function toOptionalFixFlag(value: string | boolean | string[] | undefined): boolean | undefined {
+  if (value === true || value === 'true') return true
+  if (value === false || value === 'false') return false
+  return undefined
+}
+
+/**
+ * CLI：`--no-fix` 优先于 `--fix`；均未传时返回 `undefined`（沿用配置文件 `fix`）。
+ */
+function resolveCliFix(args: ParsedArgs): boolean | undefined {
+  if (toBoolean(args.options['no-fix'])) return false
+  const explicit = toOptionalFixFlag(args.options.fix)
+  if (explicit !== undefined) return explicit
+  return undefined
+}
+
+export { parseArgs, resolveCliFix, toBoolean, toString, toStringArray }
 export type { ParsedArgs }

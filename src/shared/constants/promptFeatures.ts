@@ -205,11 +205,11 @@ function isOfficeChildPromptFeature(feature: PromptFeatureManifest): boolean {
 }
 
 function isPluginPromptFeatureManifest(feature: PromptFeatureManifest): boolean {
-  return feature.pluginFeature === true
+  return !!feature.pluginFeature
 }
 
 function isDefaultCategoryPromptFeature(feature: PromptFeatureManifest): boolean {
-  return feature.categoryDefault === true
+  return !!feature.categoryDefault
 }
 
 export const PromptFeatureOrder = PromptFeatureManifests.map((feature) => feature.id)

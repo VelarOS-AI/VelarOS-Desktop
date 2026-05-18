@@ -209,7 +209,7 @@ const createPresentationSchema = z
   })
   .refine(
     (input) =>
-      input.slides !== undefined || (typeof input.content === 'string' && input.content.trim()),
+      isPresent(input.slides) || (typeof input.content === 'string' && input.content.trim()),
     { path: ['slides'], message: 'slides 或 content 至少提供一个。' }
   )
 
@@ -755,7 +755,7 @@ export const createPresentation: VelaTool<CreatePresentationInput> = {
       pptx.company = 'VelarOS'
       pptx.title = input.title ?? output.path
       pptx.subject = input.title ?? 'Generated presentation'
-      if (input.rtlMode !== undefined) pptx.rtlMode = input.rtlMode
+      if (isPresent(input.rtlMode)) pptx.rtlMode = input.rtlMode
       pptx.theme = (input.theme) ?? buildPresentationTheme(input.template ?? 'modern')
 
       for (const slideInput of slides) {

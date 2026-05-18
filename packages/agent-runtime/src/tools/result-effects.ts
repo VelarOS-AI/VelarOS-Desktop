@@ -130,13 +130,13 @@ function computeEffects(
 
   // 写文件工具（需判断是否实际有改动）
   if (WorkspaceFileMutationTools.has(toolName)) {
-    if (readBoolean(record, 'dryRun') === true || readBoolean(record, 'changed') === false) {
+    if (!!readBoolean(record, 'dryRun') || Object.is(readBoolean(record, 'changed'), false)) {
       return {}
     }
     const changed = readBoolean(record, 'changed')
-    if (changed === false) return {}
+    if (Object.is(changed, false)) return {}
     const fileChanged =
-      changed === true ||
+      Object.is(changed, true) ||
       // @velaros/workspace kernel: changedFiles is string[]
       (Array.isArray(record?.changedFiles) && (record.changedFiles as unknown[]).length > 0) ||
       // Legacy: changedFiles was a number
@@ -152,7 +152,7 @@ function computeEffects(
     if (!record) return {}
     const action = record['action']
     const switched = readBoolean(record, 'switched')
-    if ((action === 'add' || action === 'switch') && switched === false) return {}
+    if ((action === 'add' || action === 'switch') && Object.is(switched, false)) return {}
     return action === 'list' ? {} : { workspaceRefresh: true, workspaceMutated: true }
   }
 

@@ -1,7 +1,13 @@
+import { AppError } from '@shared/error'
+import { logRuntime } from '@shared/logger'
+
 import type { IpcAdapter } from '../ipc/Base'
+import { SelfIterationAppTaskServer } from '../selfIteration/AppTaskServer'
 
 import { type MainComposition, type ServiceBundle } from './Composition'
 import { createIpcAdapters } from './IpcAdapters'
+
+const log = logRuntime.tag('MainServices')
 
 /**
  * MainServices — 主进程服务生命周期管理器
@@ -20,10 +26,14 @@ class MainServices {
   private readonly services: ServiceBundle
   /** IPC endpoint 实例需要复用，才能让 IpcEndpoint 的重复注册保护生效。 */
   private readonly ipcAdapters: IpcAdapter[]
+  private readonly selfIterationAppTaskServer: SelfIterationAppTaskServer
 
   constructor(private readonly composition: MainComposition) {
     this.services = this.composition.createServiceBundle()
     this.ipcAdapters = createIpcAdapters(this.services)
+    this.selfIterationAppTaskServer = new SelfIterationAppTaskServer(
+      this.services.selfIterationService
+    )
   }
 
   /** 应用 ready 后的预热入口：注册内置工具并恢复知识/记忆索引。 */
@@ -33,6 +43,7 @@ class MainServices {
       this.services.knowledgeService.warmup(),
       this.services.memoryService.warmup(),
     ])
+    await this.startSelfIterationAppTaskServer()
   }
 
   /** 注册所有 ipcMain.handle；每个 Adapter 只负责协议入口，业务仍在 Service。 */
@@ -53,15 +64,36 @@ class MainServices {
     await this.services.chatService.flushPendingWrites()
     await this.services.executionService.disposeAsync()
     await this.services.workbenchService.closeAllTerminalSessions()
+    await this.selfIterationAppTaskServer.stop()
     this.dispose()
   }
 
   /** 应用退出时释放所有长期资源。 */
   public dispose(): void {
+    void this.selfIterationAppTaskServer.stop()
     this.disposeBrowserSessions()
     this.services.selfIterationService.dispose()
     this.services.knowledgeService.close()
     this.services.memoryService.close()
+  }
+
+  private async startSelfIterationAppTaskServer(): Promise<void> {
+    if (!this.selfIterationAppTaskServer.enabled) {
+      return
+    }
+
+    try {
+      const state = await this.selfIterationAppTaskServer.start()
+      if (state.status === 'listening') {
+        log.info('self-iteration app task gateway listening', {
+          url: state.url,
+        })
+      }
+    } catch (error) {
+      log.warn('self-iteration app task gateway failed to start', {
+        error: AppError.getMessage(error),
+      })
+    }
   }
 }
 

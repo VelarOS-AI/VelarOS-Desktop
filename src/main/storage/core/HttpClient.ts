@@ -39,10 +39,10 @@ class HttpClient extends Singleton {
             method: options.method ?? 'GET',
             headers: {
               Accept: 'application/json',
-              ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+              ...(!isPresent(options.body) ? {} : { 'Content-Type': 'application/json' }),
               ...(options.headers ?? {}),
             },
-            body: options.body === undefined ? undefined : JSON.stringify(options.body),
+            body: mapDefined(options.body, JSON.stringify),
             signal,
           }),
         {

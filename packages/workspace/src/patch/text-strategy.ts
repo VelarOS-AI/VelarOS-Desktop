@@ -109,7 +109,7 @@ export function textPatchStrategy(): PatchStrategy {
             }
           }
         }
-        if (start === undefined || end === undefined) {
+        if (!isPresent(start) || !isPresent(end)) {
           throw new WorkspaceError("TARGET_NOT_FOUND", "replace_text requires a resolved target range or oldText");
         }
         const newContent = content.slice(0, start) + op.newText + content.slice(end);
@@ -117,7 +117,7 @@ export function textPatchStrategy(): PatchStrategy {
       }
 
       if (op.type === "insert_text") {
-        if (start === undefined || end === undefined) throw new WorkspaceError("TARGET_NOT_FOUND", "insert_text requires a resolved target range");
+        if (!isPresent(start) || !isPresent(end)) throw new WorkspaceError("TARGET_NOT_FOUND", "insert_text requires a resolved target range");
         const at = op.position === "before" ? start : end;
         const newContent = content.slice(0, at) + op.text + content.slice(at);
         return [patch(snap.path, snap.revision, content, newContent, "core.text-patch", { op: "insert_text", startOffset: at, endOffset: at })];
@@ -168,7 +168,7 @@ export function textPatchStrategy(): PatchStrategy {
           start = found.index;
           end = found.index + op.oldText.length;
         }
-        if (start === undefined || end === undefined) throw new WorkspaceError("TARGET_NOT_FOUND", "delete_text requires a resolved target range or oldText");
+        if (!isPresent(start) || !isPresent(end)) throw new WorkspaceError("TARGET_NOT_FOUND", "delete_text requires a resolved target range or oldText");
         const newContent = content.slice(0, start) + content.slice(end);
         return [patch(snap.path, snap.revision, content, newContent, "core.text-patch", { op: "delete_text", startOffset: start, endOffset: end })];
       }

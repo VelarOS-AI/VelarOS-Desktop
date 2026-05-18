@@ -146,8 +146,8 @@ function resolveCapabilityEffect(
     : undefined
   const preApplyValidation =
     workspaceMutation === 'transaction-validate' &&
-    transactionScoped === true &&
-    capabilities.transaction?.preApplyValidationWhenScoped === true &&
+    transactionScoped &&
+    capabilities.transaction?.preApplyValidationWhenScoped &&
     !hasPathScope(args)
   const effectKind = preApplyValidation ? 'transaction_inspect' : capabilities.effectKind
 
@@ -165,7 +165,7 @@ function resolveCapabilityEffect(
     preApplyValidation,
     nonTransactionalWorkspaceWrite: workspaceMutation === 'non-transactional',
     disabledInOrchestrator:
-      capabilities.disabledInOrchestrator === true || workspaceMutation === 'transaction-batch',
+      capabilities.disabledInOrchestrator || workspaceMutation === 'transaction-batch',
     phaseHints: capabilities.phaseHints ? [...capabilities.phaseHints] : undefined,
     reason: capabilities.reason ?? describeCapabilityReason(capabilities),
   }
@@ -183,7 +183,7 @@ function resolveCapabilityArbitraryRead(
   if (
     capabilities.filesystem?.read === 'any' ||
     capabilities.readScopes?.includes('any') ||
-    capabilities.workspace?.arbitraryRead === true
+    capabilities.workspace?.arbitraryRead
   ) {
     return true
   }

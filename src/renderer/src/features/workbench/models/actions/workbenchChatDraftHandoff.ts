@@ -2,7 +2,7 @@ import type { AgentDeveloperContext } from '@shared/types'
 
 export const WORKBENCH_CHAT_DRAFT_HANDOFF_STORAGE_KEY = 'velaros.workbench.chat-draft-handoff.v1'
 const DEFAULT_MAX_AGE_MS = 60_000
-const log = typeof Log === 'undefined' ? null : Log.tag('workbench-chat-draft-handoff')
+const log = globalThis.Log != null ? globalThis.Log.tag('workbench-chat-draft-handoff') : null
 
 export interface WorkbenchChatDraftHandoff {
   id: string
@@ -27,10 +27,10 @@ function parseHandoff(raw: Nullable<string>): Nullable<WorkbenchChatDraftHandoff
       typeof parsed.id !== 'string' ||
       typeof parsed.prompt !== 'string' ||
       (parsed.actionRunId != null &&
-        parsed.actionRunId !== undefined &&
+        isPresent(parsed.actionRunId) &&
         typeof parsed.actionRunId !== 'string') ||
       (parsed.developerContext != null &&
-        parsed.developerContext !== undefined &&
+        isPresent(parsed.developerContext) &&
         parsed.developerContext !== 'self-iteration-workbench') ||
       typeof parsed.createdAt !== 'number'
     ) {

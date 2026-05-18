@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import '../../../shared/extensions'
+
 import { widgetTools } from '../../../main/tools/collections/Widget'
 
 test('visualize_read_me returns selected widget guidance', async () => {

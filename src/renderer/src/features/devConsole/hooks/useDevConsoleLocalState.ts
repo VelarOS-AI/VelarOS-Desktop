@@ -1,18 +1,12 @@
-import { type MutableRefObject,useEffect, useRef } from 'react'
+import { type MutableRefObject, useEffect, useRef } from 'react'
 
 import type { SelfIterationTargetChatResult } from '@shared/types'
 import type { SystemWindowScreenshotResult,SystemWorkspaceGitSummary } from '@shared/types'
 import type { SetState } from '@hooks/ahooks'
 import { useSetState } from '@hooks/generic'
 import type { ClosedLoopPreparationMessageKey, DevConsoleTab, TargetChatTranscriptEntry } from '@/features/devConsole/models/devConsolePageState.types'
-import {
-  readSelfIterationHostRestartRequest,
-  type SelfIterationHostRestartRequest,
-} from '@/features/devConsole/selfIteration/selfIterationHostRestart'
-import {
-  readSelfIterationSupervisorLoopPlan,
-  type SelfIterationSupervisorLoopPlan,
-} from '@/features/devConsole/selfIteration/selfIterationSupervisorLoop'
+import type { SelfIterationHostRestartRequest } from '@/features/devConsole/selfIteration/selfIterationHostRestart'
+import type { SelfIterationSupervisorLoopPlan } from '@/features/devConsole/selfIteration/selfIterationSupervisorLoop'
 
 export interface DevConsoleMutableRefs {
   recordedVerificationTraceIdsRef: MutableRefObject<Set<string>>
@@ -42,6 +36,7 @@ export interface DevConsoleLocalStateSnapshot {
   targetChatResult: Nullable<SelfIterationTargetChatResult>
   targetChatTranscript: TargetChatTranscriptEntry[]
   isTargetChatSending: boolean
+  isExternalTaskRepairDispatching: boolean
   targetOverlayStopPending: boolean
   screenshot: Nullable<SystemWindowScreenshotResult>
   domOutline: string
@@ -52,24 +47,22 @@ export interface DevConsoleLocalStateSnapshot {
 }
 
 export function createDevConsoleInitialLocalState(
-  sessionId: string,
+  _sessionId: string,
 ): DevConsoleLocalStateSnapshot {
-  const hostRequest = readSelfIterationHostRestartRequest()
-
   return {
-    activeTab: 'self-lab',
+    activeTab: 'observer',
     draft: { input: '', files: [] },
     targetCommand: '',
     iterationWorkspaceRoot: null,
     isSendingSelfCommand: false,
     isPreparingClosedLoop: false,
     isRestartingSelf: false,
-    hostRestartRequest: hostRequest?.sessionId === sessionId ? hostRequest : null,
+    hostRestartRequest: null,
     topBarControlsHost: null,
     isSupervisorLoopDispatching: false,
     loopMaxRounds: 1,
     supervisorLoopTick: 0,
-    supervisorLoopPlan: readSelfIterationSupervisorLoopPlan(),
+    supervisorLoopPlan: null,
     closedLoopPreparationKey: null,
     backgroundConsoleOpen: false,
     targetChatOpen: false,
@@ -78,6 +71,7 @@ export function createDevConsoleInitialLocalState(
     targetChatResult: null,
     targetChatTranscript: [],
     isTargetChatSending: false,
+    isExternalTaskRepairDispatching: false,
     targetOverlayStopPending: false,
     screenshot: null,
     domOutline: '',
@@ -95,8 +89,16 @@ export function useDevConsoleLocalState(
   const [state, setState] = useSetState(() => createDevConsoleInitialLocalState(sessionId))
 
   useEffect(() => {
-    const request = readSelfIterationHostRestartRequest()
-    setState({ hostRestartRequest: request?.sessionId === sessionId ? request : null })
+    setState({
+      hostRestartRequest: null,
+      supervisorLoopPlan: null,
+      isSendingSelfCommand: false,
+      isPreparingClosedLoop: false,
+      isRestartingSelf: false,
+      isSupervisorLoopDispatching: false,
+      isExternalTaskRepairDispatching: false,
+      closedLoopPreparationKey: null,
+    })
   }, [sessionId, setState])
 
   const recordedVerificationTraceIdsRef = useRef<Set<string>>(new Set())

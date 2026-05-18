@@ -221,7 +221,7 @@ function buildSearchSnippet(text: string, terms: string[], maxChars: number): Lo
     .map((term) => lower.indexOf(term))
     .filter((index) => index >= 0)
     .sort((left, right) => left - right)[0]
-  const start = firstMatch === undefined ? 0 : Math.max(0, firstMatch - Math.floor(maxChars / 3))
+  const start = !isPresent(firstMatch) ? 0 : Math.max(0, firstMatch - Math.floor(maxChars / 3))
   return truncate(trimmed.slice(start, start + maxChars), maxChars)
 }
 

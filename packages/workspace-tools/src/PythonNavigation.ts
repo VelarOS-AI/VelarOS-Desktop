@@ -446,7 +446,7 @@ async function findImports(
     if (content == null) continue
     for (const record of parsePythonImports(file, content)) {
       if (input.kind && record.kind !== input.kind) continue
-      if (input.includeExternal === false && !record.isRelative) continue
+      if (Object.is(input.includeExternal, false) && !record.isRelative) continue
       if (input.specifier && record.specifier !== input.specifier) continue
       records.push(record)
     }
@@ -551,7 +551,7 @@ async function findReferences(
   ctx: LanguageToolContext,
   input: FindReferencesInput
 ): Promise<LanguageReferenceResult> {
-  const exactWord = input.exactWord !== false
+  const exactWord = input.exactWord ?? true
   const limit = input.limit ?? DefaultLimit
   const selection = await collectPythonFiles(ctx, {
     path: input.path,

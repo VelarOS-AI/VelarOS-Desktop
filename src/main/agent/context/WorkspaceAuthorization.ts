@@ -78,7 +78,7 @@ class WorkspaceAuthorization {
       this.formatWorkspaceSwitchMessage(rootPath, reason, action),
       args.abortSignal
     )
-    autoApproved = decision.autoApproved === true
+    autoApproved = Object.is(decision.autoApproved, true)
 
     if (!decision.approved) {
       return this.buildWorkspaceAuthorizationDecision({

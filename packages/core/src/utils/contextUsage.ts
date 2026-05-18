@@ -1,5 +1,6 @@
 import { resolveModelContextWindow } from '../constants/chat'
 
+import { mapDefined } from './mapDefined'
 import { countTokensTiktoken, resolveTokenizerEngine } from './tokenizer'
 
 export interface ContextUsageEstimate {
@@ -385,10 +386,9 @@ export function estimateContextUsage(
   options: EstimateContextUsageOptions = {}
 ): ContextUsageEstimate {
   const sanitizedHistory = sanitizeContextValue(history)
-  const sanitizedExtraContext =
-    options.extraContext === undefined ? undefined : sanitizeContextValue(options.extraContext)
+  const sanitizedExtraContext = mapDefined(options.extraContext, sanitizeContextValue)
   const contextPayload =
-    sanitizedExtraContext === undefined
+    !isPresent(sanitizedExtraContext)
       ? {
           systemPrompt,
           history: sanitizedHistory,

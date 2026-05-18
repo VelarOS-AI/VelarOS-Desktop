@@ -14,7 +14,7 @@ export function formatTargetDomOutline(
         entry.id ? `#${entry.id}` : null,
         entry.className ? `.${entry.className.replace(/\s+/g, '.')}` : null,
         entry.clickable ? 'clickable' : null,
-        entry.visible === false ? 'hidden' : null,
+        Object.is(entry.visible, false) ? 'hidden' : null,
         entry.label ? `"${entry.label}"` : null,
       ]
         .filter((value) => !!value)
@@ -33,7 +33,7 @@ export function formatTargetRuntimeSnapshotForPrompt(
   }
 
   const visibleDom = snapshot.domOutline
-    .filter((entry) => entry.visible !== false)
+    .filter((entry) => !Object.is(entry.visible, false))
     .slice(0, 70)
     .map((entry) => {
       const meta = [

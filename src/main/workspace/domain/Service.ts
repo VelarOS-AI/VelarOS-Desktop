@@ -277,7 +277,7 @@ class WorkspaceDomainService {
     const kernel = await this.getKernel()
     const result = await kernel.read({
       path: filePath,
-      range: startLine !== undefined ? { startLine, endLine } : undefined,
+      range: isPresent(startLine) ? { startLine, endLine } : undefined,
       maxBytes: maxChars,
     })
     return kernelReadToFileResult(result, filePath)
@@ -447,7 +447,7 @@ class WorkspaceDomainService {
       path: patch?.path ?? filePath,
       bytes: patch?.newContent ? new TextEncoder().encode(patch.newContent).length : 0,
       // 修复语义：patch.oldContent === undefined 才表示文件是新建的；空字符串只是空文件覆盖。
-      created: patch?.oldContent === undefined,
+      created: !isPresent(patch?.oldContent),
       changed: true,
     }
   }

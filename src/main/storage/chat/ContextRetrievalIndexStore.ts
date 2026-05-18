@@ -18,9 +18,9 @@ import { ChatSessionStateFileName } from './StateStore'
 
 const ChatContextRetrievalIndexVersion = 1
 const log =
-  typeof Log === 'undefined'
-    ? { debug: (): void => undefined }
-    : Log.tag('ChatContextRetrievalIndexStore')
+  globalThis.Log != null
+    ? globalThis.Log.tag('ChatContextRetrievalIndexStore')
+    : { debug: (): void => undefined }
 
 interface ChatContextRetrievalIndexMessageEntry {
   handleId: string

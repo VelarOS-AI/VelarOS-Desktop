@@ -143,7 +143,7 @@ export function useBrowserPageStageAttachFlow({
         return
       }
 
-      if (options.showLoading === true) {
+      if (options.showLoading) {
         beginPagePresenting()
       }
 

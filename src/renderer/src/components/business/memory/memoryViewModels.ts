@@ -2,7 +2,7 @@ import { MemoryIndexStatuses, MemoryKinds, MemoryMatchTypes } from '@shared/cons
 import type { MemoryKind, MemoryRecord, MemorySearchResult } from '@shared/types'
 import type { MessageKey } from '@/i18n'
 
-const log = typeof Log === 'undefined' ? null : Log.tag('memory-view-models')
+const log = globalThis.Log != null ? globalThis.Log.tag('memory-view-models') : null
 
 export type MemoryFilterKind = 'all' | MemoryKind
 

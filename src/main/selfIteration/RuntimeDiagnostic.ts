@@ -1,3 +1,4 @@
+
 import type {
   RuntimeTargetDiagnostic,
   RuntimeTargetHealth,
@@ -64,7 +65,7 @@ class RuntimeDiagnosticHelper {
       return `Runtime target is running${target.pid ? ` with pid ${target.pid}` : ''}.`
     }
     if (health === 'failed') {
-      return `Runtime target failed${target.exitCode !== null ? ` with exit code ${target.exitCode}` : ''}.`
+      return `Runtime target failed${isNotNull(target.exitCode) ? ` with exit code ${target.exitCode}` : ''}.`
     }
     if (health === 'exited') {
       return 'Runtime target exited cleanly.'
@@ -151,7 +152,7 @@ class RuntimeDiagnosticHelper {
 
     if (
       (target.status === 'starting' || target.status === 'stopping') &&
-      processAgeMs !== null &&
+      isNotNull(processAgeMs) &&
       processAgeMs > TARGET_TRANSITION_STALE_MS
     ) {
       issues.push(
@@ -163,7 +164,7 @@ class RuntimeDiagnosticHelper {
 
     if (
       target.status === 'running' &&
-      processAgeMs !== null &&
+      isNotNull(processAgeMs) &&
       processAgeMs > TARGET_SILENT_STARTUP_WARNING_MS &&
       !target.recentOutput.trim()
     ) {

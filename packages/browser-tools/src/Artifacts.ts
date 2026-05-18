@@ -108,7 +108,7 @@ const browserWriteFile: VelaTool<{ path: string; content: string; overwrite?: bo
     // overwrite 默认 false，防止误覆盖已有站点产物。
     requireActiveBrowserSite(ctx)
 
-    return ctx.browser.writeFile(path, content, { overwrite: overwrite === true })
+    return ctx.browser.writeFile(path, content, { overwrite: !!overwrite })
   },
 }
 

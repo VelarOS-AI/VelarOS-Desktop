@@ -1,7 +1,7 @@
 import { loadConfig } from '../../config/loadConfig'
 import { resolveBaselinePath, runArchGuard } from '../../core/runner'
 import type { Reporter } from '../../reporters/types'
-import { type ParsedArgs, toBoolean, toString, toStringArray } from '../argv'
+import { type ParsedArgs, resolveCliFix, toBoolean, toString, toStringArray } from '../argv'
 
 /**
  * `arch-guard verify`：CI / AI agent 友好的短输出。
@@ -39,6 +39,7 @@ async function verifyCommand(args: ParsedArgs): Promise<number> {
     ignoreBaseline: toBoolean(args.options['no-baseline']),
     baselinePath: toString(args.options['baseline-path']) ?? resolveBaselinePath(config.rootDir),
     warnStaleBaseline: false,
+    fix: resolveCliFix(args),
   })
 
   const summary = result.aggregate.summary()

@@ -97,7 +97,7 @@ export async function searchWithRipgrep(ctx: RipgrepSearchContext): Promise<Null
   }
 
   if (!ctx.regex) args.push("--fixed-strings");
-  if (ctx.caseSensitive === false) args.push("--ignore-case");
+  if (Object.is(ctx.caseSensitive, false)) args.push("--ignore-case");
 
   args.push("--max-count", String(Math.min(400, maxResults * 8)));
 

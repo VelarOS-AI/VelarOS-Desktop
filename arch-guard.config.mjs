@@ -13,9 +13,14 @@ import velaros from '@velaros/arch-guard-velaros'
  *
  * 常用命令（已在 root package.json 中暴露为 npm scripts；执行前会先 build @velaros/arch-guard-velaros，保证 dist/legacy 与 src/legacy 同步）：
  *   bun run check:architecture            # 完整跑，输出每条违规
+ *   bun run check:architecture:fix        # 同上并尝试自动修复（亦可用 CLI `--fix` 或配置项 `fix: true`）
  *   bun run check:architecture:verify     # CI / AI agent 友好的一行总结
  *   bun run check:architecture:list       # 列出所有已注册 check
  *   bun run check:architecture:baseline   # 跑一遍并把所有违规写入 .arch-guard/baseline.json
+ *
+ * 自动修复（可选，默认关闭）：
+ *   fix: true
+ *   // 或仅关闭某条的 autofix：rules: { 'imports/require-barrel-imports': { fix: false } }
  *
  * 按需关闭某条 check：
  *   rules: {

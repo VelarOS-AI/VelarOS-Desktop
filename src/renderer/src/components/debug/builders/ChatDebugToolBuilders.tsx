@@ -27,7 +27,7 @@ function buildToolContent(record: ToolTraceRecord, locale: AppLocale): ReactNode
     )
   }
 
-  if (!record.error && record.result !== undefined) {
+  if (!record.error && isPresent(record.result)) {
     blocks.push(
       renderSection(
         translateMessage(locale, 'debug.toolResult'),

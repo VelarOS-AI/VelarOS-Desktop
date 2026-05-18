@@ -1,6 +1,7 @@
 import React, { memo, useMemo } from 'react'
 import { CodeIcon, SpinnerGapIcon, WarningCircleIcon } from '@phosphor-icons/react'
 
+
 import { Flex, Paragraph, Stack, Text } from '@velaros/ui-foundation'
 import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui-velar'
 
@@ -51,7 +52,7 @@ const BatchEditToolRender = memo(
       !block.error &&
       !block.isRunning &&
       !model.dryRun &&
-      model.changedFiles !== null &&
+      isNotNull(model.changedFiles) &&
       model.changedFiles === 0
     const tone = block.isRunning
       ? 'running'
@@ -166,7 +167,7 @@ const WorkspacePrepareEditRender = memo(
         : patches.reduce((sum, p) => sum + (p.changedLines ?? 0), 0)
 
     const risk = typeof result?.risk === 'string' ? result.risk : 'low'
-    const isDryRun = result?.dryRun === true
+    const isDryRun = Object.is(result?.dryRun, true)
     const transactionId = typeof result?.transactionId === 'string' ? result.transactionId : null
     const errorMessage = block.error ? String(block.error) : null
 
@@ -216,7 +217,7 @@ const WorkspacePrepareEditRender = memo(
                     className={styles.prepareFeedbackRow}
                   >
                     <Text className={styles.prepareFeedbackPath}>{path}</Text>
-                    {patch?.changedLines !== undefined ? (
+                    {isPresent(patch?.changedLines) ? (
                       <Text tone="caption" className={styles.prepareFeedbackMeta}>
                         {patch.changedLines} lines · {patch.risk ?? 'low'}
                       </Text>

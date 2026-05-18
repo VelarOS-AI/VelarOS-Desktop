@@ -27,7 +27,7 @@ function patch(path: string, baseRevision: string | undefined, oldContent: strin
 function findSymbolRange(input: PatchStrategyInput): { start: number; end: number } {
   const content = input.snapshot?.content ?? "";
   const op: any = input.intent.operation;
-  if (input.target?.range?.startOffset !== undefined && input.target.range.endOffset !== undefined) {
+  if (isPresent(input.target?.range?.startOffset) && isPresent(input.target.range.endOffset)) {
     return { start: input.target.range.startOffset, end: input.target.range.endOffset };
   }
   const symbolRef = op.symbol;

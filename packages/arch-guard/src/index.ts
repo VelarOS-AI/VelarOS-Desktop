@@ -32,6 +32,8 @@ export type {
   CheckRunner,
 } from './core/defineCheck'
 export { defineCheck, isCheck } from './core/defineCheck'
+export type { FixContext } from './core/fixContext'
+export { createFixContext } from './core/fixContext'
 export type { Plugin, PluginInput, PluginValidateContext } from './core/definePlugin'
 export { definePlugin } from './core/definePlugin'
 export {

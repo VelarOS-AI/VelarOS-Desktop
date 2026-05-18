@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 
+import type { FixContext } from './fixContext'
 import type { SeverityLevel } from './severity'
 
 /**
@@ -20,6 +21,8 @@ interface Violation {
   suggestion?: string
   fingerprint: string
   data?: Readonly<Record<string, unknown>>
+  /** 若存在且全局/按规则允许 fix，runner 可在一次 run 内调用以改写源码。 */
+  applyFix?: (context: FixContext) => void | Promise<void>
 }
 
 interface ViolationInput {
@@ -32,6 +35,7 @@ interface ViolationInput {
   /** 用于 fingerprint hash 的关键内容（如代码片段、特征值）。不传时使用 message。 */
   fingerprintInput?: string
   data?: Readonly<Record<string, unknown>>
+  applyFix?: (context: FixContext) => void | Promise<void>
 }
 
 /** 生成 fingerprint：稳定的短 hash，用于 baseline 比对。 */

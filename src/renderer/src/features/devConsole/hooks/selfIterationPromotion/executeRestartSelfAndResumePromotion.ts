@@ -144,7 +144,7 @@ export async function executeRestartSelfAndResumePromotion(
     sessionId,
     runId: run.id,
     promotion,
-    modelRequiresRestart: options.modelRequiresHostRestart === true,
+    modelRequiresRestart: !!options.modelRequiresHostRestart,
     modelRestartReason: options.modelRestartReason,
     promotionReason,
   })

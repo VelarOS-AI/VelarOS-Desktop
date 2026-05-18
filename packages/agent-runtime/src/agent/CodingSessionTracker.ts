@@ -212,7 +212,7 @@ class CodingSessionTracker {
       this.recentFileChanges.push({
         toolName,
         path: change['path'],
-        created: change['created'] === true,
+        created: Object.is(change['created'], true),
         added: typeof change['added'] === 'number' ? (change['added']) : 0,
         removed: typeof change['removed'] === 'number' ? (change['removed']) : 0,
         changeId: change['changeId'],
@@ -455,7 +455,7 @@ class CodingSessionTracker {
       return null
     }
 
-    if (args.allowRepeat === true) {
+    if (Object.is(args.allowRepeat, true)) {
       return null
     }
 

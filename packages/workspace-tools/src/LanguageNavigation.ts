@@ -195,7 +195,7 @@ async function analyzeImpactWithService(
     relatedTestPaths,
     truncated:
       definitions.truncated ||
-      references.truncated === true ||
+      references.truncated ||
       definitions.fileListTruncated ||
       importers.length > limit,
   }

@@ -79,7 +79,7 @@ class BrowserPageWaiter {
         _validatedURL?: string,
         isMainFrame?: boolean
       ): void => {
-        if (isMainFrame === false) {
+        if (Object.is(isMainFrame, false)) {
           // 子资源失败不代表页面导航失败。
           return
         }
@@ -188,7 +188,7 @@ class BrowserPageWaiter {
         validatedURL?: string,
         isMainFrame?: boolean
       ): void => {
-        if (isMainFrame === false) {
+        if (Object.is(isMainFrame, false)) {
           return
         }
 
@@ -309,7 +309,7 @@ class BrowserPageWaiter {
         validatedURL?: string,
         isMainFrame?: boolean
       ): void => {
-        if (isMainFrame === false) {
+        if (Object.is(isMainFrame, false)) {
           return
         }
 

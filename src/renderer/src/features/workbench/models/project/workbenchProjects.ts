@@ -14,7 +14,7 @@ export interface WorkbenchProject {
 }
 
 const STORAGE_KEY = 'velaros.workbench.projects.v1'
-const log = typeof Log === 'undefined' ? null : Log.tag('workbench-projects')
+const log = globalThis.Log != null ? globalThis.Log.tag('workbench-projects') : null
 
 function getProjectName(rootPath: string): string {
   const normalized = rootPath.replace(/[\\/]+$/g, '')
@@ -72,7 +72,7 @@ export function readWorkbenchProjects(storage = window.localStorage): WorkbenchP
           rootPath,
           createdAt,
           lastOpenedAt: readNumber(item.lastOpenedAt),
-          pinned: item.pinned === true,
+          pinned: Object.is(item.pinned, true),
         }
       })
       .filter((project): project is WorkbenchProject => !!project)

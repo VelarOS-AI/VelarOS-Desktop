@@ -1,17 +1,36 @@
 import { type GlobalLog,logRuntime } from './logger'
+import { TypeGuards as velarTypeGuards } from './typeGuards'
+import { mapDefined } from './utils/mapDefined'
 
 declare global {
   var Log: GlobalLog
 }
 
-function isPresentValue<T>(value: T): value is NonNullable<T> {
-  return value != null
+function toNullableValue<T>(value: LooseOptional<T>): Nullable<T> {
+  return value ?? null
 }
 
 Object.assign(globalThis, {
   Log: logRuntime,
-  isPresent: isPresentValue,
+  TypeGuards: velarTypeGuards,
+  toNullable: toNullableValue,
+  mapDefined,
 })
+
+globalThis.isNull = velarTypeGuards.isNull
+globalThis.isNotNull = velarTypeGuards.isNotNull
+globalThis.isUndefined = velarTypeGuards.isUndefined
+globalThis.isNotUndefined = velarTypeGuards.isNotUndefined
+globalThis.isPresent = velarTypeGuards.isPresent
+globalThis.isBoolean = velarTypeGuards.isBoolean
+globalThis.isString = velarTypeGuards.isString
+globalThis.isNumber = velarTypeGuards.isNumber
+globalThis.isFunction = velarTypeGuards.isFunction
+globalThis.isBigInt = velarTypeGuards.isBigInt
+globalThis.isSymbol = velarTypeGuards.isSymbol
+globalThis.isObject = velarTypeGuards.isObject
+globalThis.isPlainObject = velarTypeGuards.isPlainObject
+globalThis.isArray = velarTypeGuards.isArray
 
 /**
  * JS 原型链语义化扩展（全局共享）
@@ -20,6 +39,9 @@ Object.assign(globalThis, {
  * 主进程：  在 src/main/index.ts 顶部 import '@velaros/core/extensions'
  *
  * AI 编写业务代码时优先使用这里定义的方法，避免重复实现。
+ *
+ * 挂载在 `globalThis` 的还有与 **`TypeGuards`** 同实现的 **`isPresent` / `isNull` / `isNotNull` / `isUndefined` / `isNotUndefined` / `isBoolean` / `isString` / `isNumber` / `isFunction` / `isBigInt` / `isSymbol` / `isObject` / `isPlainObject` / `isArray`**（宜直调全局函数）、**`TypeGuards`** 对象本体、**`toNullable`**、**`mapDefined`**
+ *（其中 `mapDefined` 的规范实现在 `packages/core/src/utils/mapDefined.ts`，`packages/core` 内请直接 import 该模块，以免未加载扩展的运行时缺少全局）。
  */
 
 // ─── Array ───────────────────────────────────────────────────────────────────

@@ -35,14 +35,15 @@ export function useIntersectionObserver<T extends Element>({
       return undefined
     }
 
-    if (typeof window === 'undefined' || !window.IntersectionObserver) {
+    const win = globalThis.window
+    if (!win?.IntersectionObserver) {
       setEntry(null)
       // 旧浏览器或测试环境无 IO 时避免抛错，由调用方决定默认是否视为「在视口内」。
       setIsIntersecting(fallbackIsIntersecting)
       return undefined
     }
 
-    const observer = new IntersectionObserver(
+    const observer = new win.IntersectionObserver(
       (entries) => {
         const nextEntry = (isPresent(entries[0]) ? entries[0] : null)
         setEntry(nextEntry)

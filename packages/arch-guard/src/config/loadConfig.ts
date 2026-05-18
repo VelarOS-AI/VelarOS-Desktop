@@ -97,6 +97,9 @@ function finalizeConfig(user: UserConfig, rootDir: string): ResolvedConfig {
         : {}),
     })
   }
+  if (user.fix !== undefined) {
+    resolved.fix = user.fix
+  }
   return resolved
 }
 

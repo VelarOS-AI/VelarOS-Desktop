@@ -383,14 +383,14 @@ class FileOperations {
     const expectedModifiedAt = request.expectedModifiedAt
     const expectedSize = request.expectedSize
 
-    if (expectedModifiedAt === undefined && expectedSize === undefined) {
+    if (!isPresent(expectedModifiedAt) && !isPresent(expectedSize)) {
       return
     }
 
     const modifiedAtChanged =
-      expectedModifiedAt !== undefined &&
+      isPresent(expectedModifiedAt) &&
       Math.abs(fileStats.mtimeMs - expectedModifiedAt) > FILE_CONFLICT_MTIME_TOLERANCE_MS
-    const sizeChanged = expectedSize !== undefined && fileStats.size !== expectedSize
+    const sizeChanged = isPresent(expectedSize) && fileStats.size !== expectedSize
 
     if (modifiedAtChanged || sizeChanged) {
       throw new AppError('CONFLICT', '文件已在外部修改，请重新加载后再保存。')

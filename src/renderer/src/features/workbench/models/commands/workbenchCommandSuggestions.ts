@@ -1,7 +1,7 @@
 import type { WorkbenchDirectoryEntry } from '@shared/types'
 
 const COMMON_SCRIPT_PRIORITY = ['check', 'typecheck', 'test', 'lint', 'build', 'dev']
-const log = typeof Log === 'undefined' ? null : Log.tag('workbench-command-suggestions')
+const log = globalThis.Log != null ? globalThis.Log.tag('workbench-command-suggestions') : null
 
 type PackageManagerCommand = 'bun' | 'npm' | 'pnpm' | 'yarn'
 

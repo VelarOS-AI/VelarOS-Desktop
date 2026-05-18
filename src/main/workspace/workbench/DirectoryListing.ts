@@ -40,7 +40,7 @@ class DirectoryListing {
     }
 
     const limit = this.normalizeLimit(request.limit)
-    const includeHidden = request.includeHidden === true
+    const includeHidden = !!request.includeHidden
     const dirents = await readdir(directoryPath.realPath, { withFileTypes: true })
     const visibleDirents = dirents.filter((entry) =>
       this.entryHelper.shouldIncludeDirectoryListingEntry(

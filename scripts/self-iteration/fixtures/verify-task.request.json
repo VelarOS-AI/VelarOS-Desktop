@@ -1,0 +1,9 @@
+{
+  "objective": "Verify the self-iteration task gateway contract.",
+  "mode": "verify",
+  "workspaceRoot": ".",
+  "maxRounds": 1,
+  "qualityPolicy": "changed",
+  "allowPromotion": false,
+  "requiredEvidence": ["diff", "tests", "docs", "quality-report"]
+}

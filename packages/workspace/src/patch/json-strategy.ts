@@ -17,7 +17,7 @@ function setAt(root: any, pointer: string, value: any, mode: "add" | "replace" |
   let cur = root;
   for (let i = 0; i < parts.length - 1; i++) {
     const key = parts[i];
-    if (cur[key] === undefined) cur[key] = /^\d+$/.test(parts[i + 1]) ? [] : {};
+    if (!isPresent(cur[key])) cur[key] = /^\d+$/.test(parts[i + 1]) ? [] : {};
     cur = cur[key];
   }
   const last = parts[parts.length - 1];

@@ -13,6 +13,8 @@ export type { Plugin, PluginInput, PluginValidateContext } from './definePlugin'
 export { definePlugin } from './definePlugin'
 export type { CheckFilter, CheckFilterInput } from './filter'
 export { buildCheckFilter, passesFilter } from './filter'
+export type { FixContext } from './fixContext'
+export { createFixContext } from './fixContext'
 export {
   applyInlineSuspendMarkers,
   ARCH_GUARD_SUSPEND_ALL,

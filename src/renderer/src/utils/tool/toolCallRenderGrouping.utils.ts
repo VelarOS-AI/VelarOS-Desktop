@@ -42,14 +42,13 @@ export interface ToolRenderGroupingOptions {
 export function isToolActivitySummaryExcludedToolCall(
   block: Pick<ToolCallBlockType, 'toolName' | 'isRunning' | 'error'>
 ): boolean {
-  if (block.isRunning !== true && block.error !== undefined) {
+  if (!block.isRunning && isPresent(block.error)) {
     return false
   }
 
   return (
     ToolActivitySummaryExcludedToolNameSet.has(block.toolName) ||
-    (block.isRunning === true &&
-      ToolActivitySummaryPendingInteractionToolNameSet.has(block.toolName))
+    !!(block.isRunning && ToolActivitySummaryPendingInteractionToolNameSet.has(block.toolName))
   )
 }
 

@@ -85,7 +85,7 @@ class WorkbenchService {
   ): Promise<WorkbenchStartProjectAiIndexResult> {
     const projectIndex = await this.parts.search.indexProject(request)
     this.projectMemoryLifecycle?.scheduleProjectIndex(projectIndex, {
-      force: request.force === true,
+      force: !!request.force,
     })
     const status = await this.getProjectAiIndexStatus({
       projectRoot: request.projectRoot,

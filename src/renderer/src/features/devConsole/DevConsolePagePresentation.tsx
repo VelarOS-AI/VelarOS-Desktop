@@ -3,10 +3,10 @@
  */
 import { lazy, type ReactElement, Suspense, useMemo } from 'react'
 import { createPortal } from 'react-dom'
-import { WarningCircleIcon } from '@phosphor-icons/react'
+import { TerminalWindowIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
 
-import { Paragraph, Text } from '@velaros/ui-foundation'
+import { IconButton, Inline, Paragraph, Text } from '@velaros/ui-foundation'
 
 import type { ChatMessage } from '@shared/types'
 import { ChatWindow } from '@components/chat/ChatWindow'
@@ -20,9 +20,7 @@ import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'
 import { createRuntimeState } from '@hooks/chat/state/session/chatSessionFactories'
 import { ChatDebugPaneSurface } from '@/features/chat'
 import { BackgroundConsoleOverlay } from '@/features/devConsole/components/BackgroundConsoleOverlay'
-import { ComposerClosedLoopToolbar } from '@/features/devConsole/components/ComposerClosedLoopToolbar'
-import { HostRestartRequestCard } from '@/features/devConsole/components/HostRestartRequestCard'
-import { PromotionIntentMergeCard } from '@/features/devConsole/components/PromotionIntentMergeCard'
+import { ExternalTaskDecisionCard } from '@/features/devConsole/components/ExternalTaskDecisionCard'
 import { TargetChatSidePane } from '@/features/devConsole/components/TargetChatSidePane'
 import { TargetRuntimeStreamCard } from '@/features/devConsole/components/TargetRuntimeStreamCard'
 import { TopBarPortalContent } from '@/features/devConsole/components/TopBarPortalContent'
@@ -43,63 +41,32 @@ const LazyChatConversationPane = lazy(async () => {
 const cx = StyleUtils.bindCx(styles)
 
 export function DevConsolePagePresentation(): ReactElement {
-    const objectAssemblySource45 = useDevConsolePageContext()
+  const objectAssemblySource45 = useDevConsolePageContext()
   const { dismissStickyDockItem } = useChat()
-  const { debugOpen, onDebugOpenChange, mergeDevConsole, t, backgroundConsoleDrag, latestClosedLoopStage, backgroundConsoleItems, topBarControlsHost, isSendingSelfCommand, isPreparingClosedLoop } = objectAssemblySource45
-  const { isSupervisorLoopDispatching, isStreaming, supervisorLoopIsActive, hasDraftObjective, devControlBusy, loopMaxRounds, handleStopSupervisorLoop, handleAbortSelfRun, handleStartSupervisorLoop, handleRunClosedLoopOnce } = objectAssemblySource45
-  const { targetState, targetWorkspaceRoot, worktreeGitSummary, latestPromotionIntent, activeSelfRun, canShowPromotionIntentMerge, isRestartingSelf, handleConfirmPromotionIntentMerge, targetChatOpen, toggleTargetChat } = objectAssemblySource45
+  const { debugOpen, onDebugOpenChange, mergeDevConsole, t, backgroundConsoleDrag, latestClosedLoopStage, backgroundConsoleItems, topBarControlsHost } = objectAssemblySource45
+  const { latestExternalTaskDecision, isExternalTaskRepairDispatching, handleExecuteExternalTaskRepair } = objectAssemblySource45
+  const { isStreaming, devControlBusy, handleSendDevConsoleMessage, handleStopDevConsoleRun } = objectAssemblySource45
+  const { targetState, targetWorkspaceRoot, worktreeGitSummary, targetChatOpen, toggleTargetChat } = objectAssemblySource45
   const { composerSelector, draft, isAwaitingInteraction, devComposerBusy, isAwaitingInput, backgroundConsoleOpen, targetChatResult, targetChatDraft, targetChatTranscript, isTargetChatSending } = objectAssemblySource45
   const { targetIsLive, currentSession, targetChatFullscreen, targetChatScrollRef, turnContexts, workspaceLock, formatTargetWatchdogStatus, formatTargetProcessStatus, targetDiagnostic, selfTarget } = objectAssemblySource45
-  const { targetOverlayStopPending, handleStopTargetFromOverlay, hostRestartRequest, handleApproveHostRestartRequest, showPromotionIntentMergeCard, messages, devConsoleChatMessages, queuedMessages, runtime, streamingAssistantMessage } = objectAssemblySource45
+  const { targetOverlayStopPending, handleStopTargetFromOverlay, messages, devConsoleChatMessages, queuedMessages, runtime, streamingAssistantMessage } = objectAssemblySource45
   const { hasStreamingThinkingBlock, liveTraceSummary, resolveConfirmation, handleAwaitingInputSubmit, scrollRef, targetRuntimeSnapshot, shouldShowTargetRuntimeOverlay, handleSendTargetChat, restoreContextView } = objectAssemblySource45
 
-  const closedLoopActionIsSending =
-    isSendingSelfCommand || isPreparingClosedLoop || isSupervisorLoopDispatching
-  const closedLoopActionCanStop = isStreaming || closedLoopActionIsSending || supervisorLoopIsActive
-  const canRunClosedLoopAction = hasDraftObjective && !devControlBusy && !supervisorLoopIsActive
-  const shouldRunSupervisorLoop = loopMaxRounds > 1
-  const closedLoopActionLabel = closedLoopActionIsSending
-    ? t('devConsole.preparingClosedLoop')
-    : closedLoopActionCanStop
-      ? t('devConsole.abortRun')
-      : shouldRunSupervisorLoop
-        ? t('devConsole.startSupervisorLoop')
-        : t('devConsole.runClosedLoopPass')
-
   const composerDevControls = (
-    <ComposerClosedLoopToolbar
-      backgroundConsoleAriaLabel={t('devConsole.backgroundConsoleTitle')}
-      supervisorLoopBudgetAriaLabel={t('devConsole.supervisorLoopBudget')}
-      supervisorLoopBudgetTitle={t('devConsole.supervisorLoopBudget')}
-      backgroundConsoleActive={backgroundConsoleOpen}
-      onToggleBackgroundConsole={() => {
-        mergeDevConsole((prev: DevConsoleLocalStateSnapshot) => ({
-          backgroundConsoleOpen: !prev.backgroundConsoleOpen,
-        }))
-      }}
-      closedLoopActionLabel={closedLoopActionLabel}
-      closedLoopActionIsSending={closedLoopActionIsSending}
-      closedLoopActionCanStop={closedLoopActionCanStop}
-      canRunClosedLoopAction={canRunClosedLoopAction}
-      loopMaxRounds={loopMaxRounds}
-      loopBudgetDisabled={closedLoopActionCanStop || devControlBusy}
-      onLoopMaxRoundsChange={(rounds: number) => mergeDevConsole({ loopMaxRounds: rounds })}
-      onClosedLoopPrimaryClick={() => {
-        if (supervisorLoopIsActive) {
-          void handleStopSupervisorLoop()
-          return
-        }
-        if (closedLoopActionCanStop) {
-          void handleAbortSelfRun()
-          return
-        }
-        if (shouldRunSupervisorLoop) {
-          void handleStartSupervisorLoop()
-          return
-        }
-        void handleRunClosedLoopOnce()
-      }}
-    />
+    <Inline className={styles.composerDevControls} gap="xs">
+      <IconButton
+        variant={backgroundConsoleOpen ? 'secondary' : 'outline'}
+        size="icon-sm"
+        label={t('devConsole.backgroundConsoleTitle')}
+        onClick={() => {
+          mergeDevConsole((prev: DevConsoleLocalStateSnapshot) => ({
+            backgroundConsoleOpen: !prev.backgroundConsoleOpen,
+          }))
+        }}
+      >
+        <TerminalWindowIcon size={14} />
+      </IconButton>
+    </Inline>
   )
   const topBarPortalContent = (
     <TopBarPortalContent
@@ -108,15 +75,7 @@ export function DevConsolePagePresentation(): ReactElement {
           ? { rootPath: targetWorkspaceRoot, summary: worktreeGitSummary }
           : null
       }
-      promotionMerge={
-        latestPromotionIntent && activeSelfRun
-          ? {
-              canMerge: canShowPromotionIntentMerge,
-              isWorking: isRestartingSelf,
-              onMerge: handleConfirmPromotionIntentMerge,
-            }
-          : null
-      }
+      promotionMerge={null}
       targetChatOpen={targetChatOpen}
       onToggleTargetChat={toggleTargetChat}
     />
@@ -138,7 +97,7 @@ export function DevConsolePagePresentation(): ReactElement {
                 },
               }))
             },
-            onSend: handleRunClosedLoopOnce,
+            onSend: handleSendDevConsoleMessage,
           },
           attachments: {
             files: draft.files,
@@ -156,11 +115,8 @@ export function DevConsolePagePresentation(): ReactElement {
           streaming: {
             isStreaming: devComposerBusy,
             onStop: () => {
-              void handleAbortSelfRun()
+              void handleStopDevConsoleRun()
             },
-          },
-          chrome: {
-            hideSubmit: true,
           },
         },
         selector: composerSelector,
@@ -350,29 +306,40 @@ export function DevConsolePagePresentation(): ReactElement {
       }}
     />
   ) : null
-  const hostRestartRequestCard = hostRestartRequest ? (
-    <HostRestartRequestCard
-      request={hostRestartRequest}
-      isRestartingSelf={isRestartingSelf}
-      onApprove={handleApproveHostRestartRequest}
+  const externalTaskDecisionCard = latestExternalTaskDecision ? (
+    <ExternalTaskDecisionCard
+      decision={latestExternalTaskDecision}
+      title={t('devConsole.externalTaskDecisionTitle')}
+      actionLabel={t('devConsole.externalTaskDecisionAction')}
+      summaryLabel={t('devConsole.externalTaskDecisionSummary')}
+      repairButtonLabel={t('devConsole.externalTaskUseRepairRequest')}
+      executeRepairButtonLabel={
+        isExternalTaskRepairDispatching
+          ? t('devConsole.externalTaskRepairDispatching')
+          : t('devConsole.externalTaskRunRepairRequest')
+      }
+      isExecutingRepair={isExternalTaskRepairDispatching}
+      executeRepairDisabled={devControlBusy}
+      onUseRepairRequest={() => {
+        if (!latestExternalTaskDecision.repairRequest) return
+        mergeDevConsole((prev: DevConsoleLocalStateSnapshot) => ({
+          draft: {
+            ...prev.draft,
+            input: JSON.stringify(latestExternalTaskDecision.repairRequest, null, 2),
+          },
+        }))
+      }}
+      onExecuteRepairRequest={() => {
+        void handleExecuteExternalTaskRepair()
+      }}
     />
   ) : null
-  const promotionIntentMergeCard =
-    showPromotionIntentMergeCard && latestPromotionIntent ? (
-      <PromotionIntentMergeCard
-        intent={latestPromotionIntent.intent}
-        isRestartingSelf={isRestartingSelf}
-        onMerge={handleConfirmPromotionIntentMerge}
-      />
-    ) : null
-  const devChatStreamSlot =
-    promotionIntentMergeCard || targetRuntimeFlowCard || hostRestartRequestCard ? (
-      <div className={styles.streamSlotStack}>
-        {promotionIntentMergeCard}
-        {hostRestartRequestCard}
-        {targetRuntimeFlowCard}
-      </div>
-    ) : null
+  const devChatStreamSlot = externalTaskDecisionCard || targetRuntimeFlowCard ? (
+    <div className={styles.streamSlotStack}>
+      {externalTaskDecisionCard}
+      {targetRuntimeFlowCard}
+    </div>
+  ) : null
   const devChatPane =
     messages.length === 0 && !isStreaming ? (
       <ChatLandingPane

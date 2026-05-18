@@ -75,7 +75,7 @@ export class Logger implements ScopedLog {
   }
 
   public ensure<T>(value: T, message: string, options: LogErrorOptions = {}): NonNullable<T> {
-    if (value !== undefined && value !== null) {
+    if (isPresent(value)) {
       return value
     }
 

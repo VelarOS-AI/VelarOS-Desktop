@@ -242,12 +242,63 @@ export interface SelfIterationCreateRunRequest {
   objective: string
 }
 
+export type SelfIterationSnapshotScope = 'session' | 'workspace'
+
 export interface SelfIterationSnapshotRequest {
   sessionId: string
   workspaceRoot: string
   runId?: string
   eventLimit?: number
   runLimit?: number
+  scope?: SelfIterationSnapshotScope
+}
+
+export interface SelfIterationRunEventTailRequest extends SelfIterationSnapshotRequest {
+  afterEventCreatedAt?: number
+}
+
+export interface SelfIterationRunEventTail {
+  schemaVersion: 1
+  kind: 'velaros.selfIterationRunEventTail'
+  generatedAt: string
+  request: SelfIterationRunEventTailRequest
+  activeRun: Nullable<SelfIterationRunRecord>
+  recentRuns: SelfIterationRunRecord[]
+  events: SelfIterationEventRecord[]
+  eventCount: number
+  latestEventCreatedAt: Nullable<number>
+  resumeBrief: Nullable<string>
+  nextPollRequest: SelfIterationRunEventTailRequest
+}
+
+export interface SelfIterationAbortRunRequest {
+  runId: string
+  workspaceRoot: string
+  reason?: LooseOptional<string>
+  requestedBy?: LooseOptional<string>
+  stopTarget?: boolean
+  forceTarget?: boolean
+}
+
+export interface SelfIterationAbortRunTargetResult {
+  requested: boolean
+  attempted: boolean
+  stopped: boolean
+  before: Nullable<SelfIterationTargetProcessState>
+  after: Nullable<SelfIterationTargetProcessState>
+  skippedReason: Nullable<string>
+  error: Nullable<string>
+}
+
+export interface SelfIterationAbortRunResult {
+  schemaVersion: 1
+  kind: 'velaros.selfIterationRunAbortResult'
+  generatedAt: string
+  aborted: boolean
+  run: SelfIterationRunRecord
+  event: Nullable<SelfIterationEventRecord>
+  targetStop: SelfIterationAbortRunTargetResult
+  nextActions: string[]
 }
 
 export interface SelfIterationAppendEventRequest {
@@ -303,4 +354,294 @@ export interface SelfIterationTargetStopRequest extends SelfIterationTargetReque
 export interface SelfIterationPromoteTargetRequest extends SelfIterationTargetRequest {
   runId?: string
   commitMessage?: string
+}
+
+export type SelfIterationTaskEvidenceKind =
+  | 'diff'
+  | 'tests'
+  | 'runtime'
+  | 'target-chat'
+  | 'screenshot'
+  | 'docs'
+  | 'log'
+  | 'quality-report'
+
+export type SelfIterationTaskMode = 'analyze' | 'edit' | 'verify' | 'repair' | 'full-loop'
+
+export type SelfIterationTaskQualityPolicy = 'changed' | 'focused' | 'full'
+
+export type SelfIterationTaskResultStatus =
+  | 'passed'
+  | 'failed'
+  | 'blocked'
+  | 'needs-input'
+  | 'promoted'
+
+export interface SelfIterationTaskRequest {
+  objective: string
+  mode: SelfIterationTaskMode
+  workspaceRoot: string
+  targetBranch?: string
+  maxRounds: number
+  qualityPolicy: SelfIterationTaskQualityPolicy
+  allowPromotion: boolean
+  requiredEvidence?: SelfIterationTaskEvidenceKind[]
+}
+
+export interface SelfIterationTaskEvidence {
+  kind: SelfIterationTaskEvidenceKind
+  summary: string
+  status?: 'passed' | 'failed' | 'warning' | 'info' | 'blocked'
+  path?: string
+  url?: string
+  suiteId?: string
+  createdAt?: string
+  metadata?: Record<string, unknown>
+}
+
+export interface SelfIterationTaskRunnerReference {
+  sessionId: string
+  runId: Nullable<string>
+  dispatchStatus: SelfIterationTaskRunnerDispatchStatus
+  executionStatus: Nullable<SelfIterationTaskRunnerExecutionStatus>
+  observeScope: 'workspace'
+  taskStatusCommand: string
+  appIpcMethod: 'selfIteration.executeSelfIterationTaskRun'
+  abortIpcMethod: 'selfIteration.abortSelfIterationRun'
+  abortRunRequest: Nullable<SelfIterationAbortRunRequest>
+  ledgerSnapshotRequest: {
+    sessionId: string
+    workspaceRoot: string
+    runId: Nullable<string>
+    scope: 'workspace'
+  }
+}
+
+export interface SelfIterationTaskResult {
+  taskId: string
+  status: SelfIterationTaskResultStatus
+  runner: SelfIterationTaskRunnerReference
+  changedFiles: string[]
+  qualityRunIds: string[]
+  evidence: SelfIterationTaskEvidence[]
+  evaluation: SelfIterationTaskEvaluation
+  failureSummary?: string
+  nextActions: string[]
+  startedAt?: string
+  completedAt?: string
+  promotion?: {
+    requested?: boolean
+    completed?: boolean
+    branch?: string
+    commit?: string
+    requiresHostRestart?: boolean
+  }
+}
+
+export interface SelfIterationTaskStatusArtifacts {
+  inputJson?: string
+  taskJson: string
+  requestJson: string
+  adapterPlanJson: string
+  runnerDispatchJson: string
+  resultJson: string
+  appExecutionJson?: LooseOptional<string>
+  runnerExecutionJson?: LooseOptional<string>
+  qualityEvidenceJson?: LooseOptional<string>
+  evaluationJson?: LooseOptional<string>
+  qualityRunJson: Nullable<string>
+  qualitySummary: Nullable<string>
+  qualityHtml: Nullable<string>
+}
+
+export interface SelfIterationTaskStatus {
+  schemaVersion: 1
+  kind: 'velaros.selfIterationTaskStatus'
+  generatedAt: string
+  taskId: string
+  status: SelfIterationTaskResultStatus
+  request: SelfIterationTaskRequest
+  runner: SelfIterationTaskRunnerReference
+  result: SelfIterationTaskResult
+  evaluation: SelfIterationTaskEvaluation
+  qualityEvidence: Nullable<{
+    runId: string
+    status: string
+    runJsonPath: string
+    summaryPath: Nullable<string>
+    htmlPath: Nullable<string>
+  }>
+  artifacts: SelfIterationTaskStatusArtifacts
+  nextActions: string[]
+}
+
+export type SelfIterationTaskGatewayPlanStatus = 'ready' | 'requires-internal-runner'
+
+export type SelfIterationTaskGatewayPlanStepOwner =
+  | 'task-gateway-cli'
+  | 'quality-cli'
+  | 'main-service'
+  | 'agent-runtime'
+
+export type SelfIterationTaskGatewayPlanStepStatus =
+  | 'implemented'
+  | 'planned'
+  | 'not-required'
+
+export interface SelfIterationTaskGatewayPlanStep {
+  id: string
+  owner: SelfIterationTaskGatewayPlanStepOwner
+  status: SelfIterationTaskGatewayPlanStepStatus
+  summary: string
+  method?: string
+  command?: string
+  condition?: string
+}
+
+export interface SelfIterationTaskGatewayPlan {
+  schemaVersion: 1
+  kind: 'velaros.selfIterationTaskGatewayPlan'
+  generatedAt: string
+  mode: SelfIterationTaskMode
+  qualityPolicy: SelfIterationTaskQualityPolicy
+  supported: boolean
+  status: SelfIterationTaskGatewayPlanStatus
+  supportedModes: SelfIterationTaskMode[]
+  plannedRunnerModes: SelfIterationTaskMode[]
+  steps: SelfIterationTaskGatewayPlanStep[]
+  blockingReasons: string[]
+}
+
+export type SelfIterationTaskRunnerDispatchStatus = 'not-required' | 'prepared' | 'blocked'
+
+export interface SelfIterationTaskRunnerDispatch {
+  schemaVersion: 1
+  kind: 'velaros.selfIterationTaskRunnerDispatch'
+  generatedAt: string
+  taskId: string
+  runId: Nullable<string>
+  sessionId: string
+  status: SelfIterationTaskRunnerDispatchStatus
+  developerContext: 'self-iteration-workbench'
+  mode: SelfIterationTaskMode
+  objective: string
+  workspaceRoot: string
+  qualityPolicy: SelfIterationTaskQualityPolicy
+  qualityCommand: string
+  maxRounds: number
+  allowPromotion: boolean
+  requiredEvidence: SelfIterationTaskEvidenceKind[]
+  prompt: Nullable<string>
+  blockingReasons: string[]
+  nextActions: string[]
+}
+
+export type SelfIterationTaskRunnerExecutionStatus =
+  | 'not-required'
+  | 'running'
+  | 'completed'
+  | 'failed'
+  | 'aborted'
+  | 'awaiting-input'
+  | 'awaiting-confirmation'
+  | 'blocked'
+
+export interface SelfIterationTaskRunnerExecution {
+  schemaVersion: 1
+  kind: 'velaros.selfIterationTaskRunnerExecution'
+  generatedAt: string
+  taskId: string
+  runId: Nullable<string>
+  sessionId: string
+  status: SelfIterationTaskRunnerExecutionStatus
+  dispatchStatus: SelfIterationTaskRunnerDispatchStatus
+  executionId: Nullable<string>
+  startedAt: Nullable<string>
+  completedAt: Nullable<string>
+  textPreview: Nullable<string>
+  eventCounts: Record<string, number>
+  error: Nullable<string>
+  nextActions: string[]
+}
+
+export type SelfIterationTaskQualityEvidenceStatus = 'available' | 'missing' | 'stale'
+
+export interface SelfIterationTaskQualityEvidence {
+  schemaVersion: 1
+  kind: 'velaros.selfIterationTaskQualityEvidence'
+  generatedAt: string
+  taskId: string
+  runId: Nullable<string>
+  source: 'latest-quality-run'
+  status: SelfIterationTaskQualityEvidenceStatus
+  qualityRunId: Nullable<string>
+  qualityStatus: Nullable<string>
+  qualityCommand: string
+  completedAt: Nullable<string>
+  isFreshForRunner: boolean
+  freshnessReason: string
+  runJsonPath: Nullable<string>
+  summaryPath: Nullable<string>
+  htmlPath: Nullable<string>
+  requiredSuites: string[]
+  testSummary: Nullable<Record<string, unknown>>
+  qualityAssessment: Nullable<Record<string, unknown>>
+  nextActions: string[]
+  error: Nullable<string>
+}
+
+export type SelfIterationTaskEvaluationOutcome = 'passed' | 'needs-repair' | 'blocked'
+
+export type SelfIterationTaskEvaluationCategory =
+  | 'none'
+  | 'internal-runner-failure'
+  | 'quality-evidence-missing'
+  | 'quality-evidence-stale'
+  | 'test-failure'
+  | 'implementation-failure'
+  | 'tool-failure'
+  | 'permission-blocked'
+  | 'runtime-issue'
+  | 'documentation-gap'
+  | 'prompt-issue'
+  | 'unknown'
+
+export interface SelfIterationTaskEvaluation {
+  schemaVersion: 1
+  kind: 'velaros.selfIterationTaskEvaluation'
+  generatedAt: string
+  taskId: string
+  runId: Nullable<string>
+  outcome: SelfIterationTaskEvaluationOutcome
+  primaryCategory: SelfIterationTaskEvaluationCategory
+  confidence: 'low' | 'medium' | 'high'
+  summary: string
+  signals: string[]
+  nextActions: string[]
+}
+
+export interface SelfIterationTaskRunPreparation {
+  taskId: string
+  status: 'ready' | 'blocked'
+  run: SelfIterationRunRecord
+  plan: SelfIterationTaskGatewayPlan
+  dispatch: SelfIterationTaskRunnerDispatch
+  nextActions: string[]
+}
+
+export interface SelfIterationTaskRunPreparationRequest {
+  request: SelfIterationTaskRequest
+  taskId?: string
+  sessionId?: string
+}
+
+export interface SelfIterationTaskExecutionRequest extends SelfIterationTaskRunPreparationRequest {
+  timeoutMs?: number
+}
+
+export interface SelfIterationTaskExecutionResult {
+  preparation: SelfIterationTaskRunPreparation
+  runnerExecution: SelfIterationTaskRunnerExecution
+  qualityEvidence: SelfIterationTaskQualityEvidence
+  evaluation: SelfIterationTaskEvaluation
 }

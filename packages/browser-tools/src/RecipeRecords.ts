@@ -158,7 +158,7 @@ async function writeBrowserRecipeRunRecord(input: {
   runSaveSkippedReason: LooseOptional<string>
 }> {
   // dryRun 只预检，不持久化运行记录。
-  if (input.dryRun === true) {
+  if (input.dryRun) {
     return {
       runArtifact: null,
       runSaveSkippedReason: 'dryRun=true，仅预检，不写入运行记录。',
@@ -166,7 +166,7 @@ async function writeBrowserRecipeRunRecord(input: {
   }
 
   // 调用方可显式关闭 run 保存。
-  if (input.saveRun === false) {
+  if (Object.is(input.saveRun, false)) {
     return {
       runArtifact: null,
       runSaveSkippedReason: null,

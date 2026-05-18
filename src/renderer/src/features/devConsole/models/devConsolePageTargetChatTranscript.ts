@@ -1,3 +1,4 @@
+
 import type { SelfIterationTargetChatResult } from '@shared/types'
 import { createTargetChatEntryId } from '@/features/devConsole/devConsoleClosedLoopStage.utils'
 import { type TargetChatTranscriptEntry } from '@/features/devConsole/models/devConsolePageState.types'
@@ -76,5 +77,5 @@ export function targetChatDetailLines(
       : null,
   ]
 
-  return detail.filter((line): line is string => line !== null).join('\n')
+  return detail.filter((line): line is string => isNotNull(line)).join('\n')
 }

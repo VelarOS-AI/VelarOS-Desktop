@@ -50,7 +50,7 @@ class EmbeddingApi {
 
   /** 解析并校验 provider embedding 响应。 */
   public parseEmbeddingResponse(payload: unknown): EmbeddingApiResponse {
-    if (typeof payload !== 'object' || payload === null) {
+    if (typeof payload !== 'object' || isNull(payload)) {
       throw new AppError('NETWORK', 'Embedding 响应格式不正确')
     }
 
@@ -84,7 +84,7 @@ class EmbeddingApi {
 
     // OpenAI 兼容格式：{ data: [{ embedding: number[] }] }。
     const items = data.map((item) => {
-      if (typeof item !== 'object' || item === null || !('embedding' in item)) {
+      if (typeof item !== 'object' || isNull(item) || !('embedding' in item)) {
         throw new AppError('NETWORK', 'Embedding 响应项格式不正确')
       }
 

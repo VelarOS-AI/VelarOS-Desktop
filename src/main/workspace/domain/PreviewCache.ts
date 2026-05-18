@@ -58,7 +58,7 @@ class WorkspaceTransactionPreviewCache {
         rootPath,
         path: firstPatch.path,
         // 与 WorkspaceDomainService.writeFile 保持一致：undefined ⇒ 新建文件。
-        created: firstPatch.oldContent === undefined,
+        created: !isPresent(firstPatch.oldContent),
         rolledBack: false,
         beforeContent: firstPatch.oldContent ?? '',
         afterContent: firstPatch.newContent ?? '',
@@ -92,7 +92,7 @@ class WorkspaceTransactionPreviewCache {
       return
     }
     const firstKey = this.cache.keys().next().value
-    if (firstKey !== undefined) {
+    if (isPresent(firstKey)) {
       this.cache.delete(firstKey)
     }
   }

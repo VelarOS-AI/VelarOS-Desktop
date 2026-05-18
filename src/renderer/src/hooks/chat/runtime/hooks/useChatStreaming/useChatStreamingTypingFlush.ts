@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 
+
 import { useMemoizedFn } from '@hooks/ahooks'
 import { STREAM_TYPING_INTERVAL_MS } from '@hooks/chat/runtime/models/chatStreamingPendingState'
 import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
@@ -96,7 +97,7 @@ export function useChatStreamingTypingFlush({
   const flushPendingTextDelta = useMemoizedFn((sessionId: string, immediate = false): void => {
     const pending = getPendingStreamState(sessionId)
 
-    if (pending.textFlushFrame != null) {
+    if (isPresent(pending.textFlushFrame)) {
       pending.textFlushFrame.cancel()
       pending.textFlushFrame = null
     }
@@ -162,7 +163,7 @@ export function useChatStreamingTypingFlush({
 
   const schedulePendingTextFlush = useMemoizedFn((sessionId: string): void => {
     const pending = getPendingStreamState(sessionId)
-    if (pending.textFlushFrame !== null) {
+    if (isPresent(pending.textFlushFrame)) {
       return
     }
 
@@ -184,7 +185,7 @@ export function useChatStreamingTypingFlush({
     for (const [sessionId, pending] of s.streamSessions) {
       if (
         pending.pendingTextDelta &&
-        pending.textFlushFrame === null &&
+        !isPresent(pending.textFlushFrame) &&
         isSessionStreaming(sessionId)
       ) {
         schedulePendingTextFlush(sessionId)
@@ -198,7 +199,7 @@ export function useChatStreamingTypingFlush({
 
     return () => {
       for (const pending of s.streamSessions.values()) {
-        if (pending.textFlushFrame != null) {
+        if (isPresent(pending.textFlushFrame)) {
           pending.textFlushFrame.cancel()
           pending.textFlushFrame = null
         }

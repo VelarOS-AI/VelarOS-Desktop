@@ -223,7 +223,7 @@ export function applyToolResultToSession(
 
   const shouldRefreshWorkspace = !payload.error && !!effects.workspaceRefresh
   const nextTurn = latestTraceMatch?.turn ?? session.runtime.activeTurn
-  const turnPayload = nextTurn == null || nextTurn === undefined ? {} : { turn: nextTurn }
+  const turnPayload = nextTurn == null || !isPresent(nextTurn) ? {} : { turn: nextTurn }
   // 旧实现：`slice(-100)` 简单 FIFO，可能把 turn 早期的关键 pinned/high evidence
   // 提前丢掉，留下后期一堆 active 状态的低重要度 evidence。
   // 现改用 `appendAndCapEvidenceLedger`，超容量时按 importance/lifecycle 优先级

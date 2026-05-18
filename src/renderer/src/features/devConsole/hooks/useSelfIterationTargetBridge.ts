@@ -194,7 +194,7 @@ export function useSelfIterationTargetBridge(): void {
         }
         await currentChat.sendMessage(submission)
 
-        const shouldWait = request.waitForCompletion !== false
+        const shouldWait = !Object.is(request.waitForCompletion, false)
         return {
           sent: true,
           status: shouldWait

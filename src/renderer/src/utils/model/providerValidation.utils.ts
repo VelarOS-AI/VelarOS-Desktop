@@ -13,7 +13,7 @@ export type ProviderRuntimeValidationMessages = {
 }
 
 const ProviderValidationCacheStorageKey = 'velaros.provider-validation-cache.v1'
-const log = typeof Log === 'undefined' ? null : Log.tag('provider-validation-cache')
+const log = globalThis.Log != null ? globalThis.Log.tag('provider-validation-cache') : null
 
 export function normalizeBaseURL(baseURL: string): string {
   return baseURL.endsWith('/') ? baseURL.slice(0, -1) : baseURL

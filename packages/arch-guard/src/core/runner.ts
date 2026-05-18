@@ -3,10 +3,13 @@ import { resolve } from 'node:path'
 import type { ResolvedConfig } from '../config/types'
 import type { Reporter } from '../reporters/types'
 
-import { type Baseline,loadBaselineFile, writeBaselineEntriesFile } from './baseline'
+import { applyScheduledFixes, collectFixableViolations, resolveFixEnabled } from './applyFixes'
+import { type Baseline, loadBaselineFile, writeBaselineEntriesFile } from './baseline'
+import type { ArchGuardSharedContext } from './context'
 import { createSharedContext } from './context'
 import type { Check, CheckRunContext } from './defineCheck'
-import { buildCheckFilter, type CheckFilterInput,passesFilter } from './filter'
+import { buildCheckFilter, type CheckFilterInput, passesFilter } from './filter'
+import { createFixContext } from './fixContext'
 import { applyInlineSuspendMarkers } from './inlineSuspendMarkers'
 import { createLogger, type LogLevel } from './logger'
 import { CheckReport, ReportAggregate, resolveSeverityOverride } from './report'
@@ -29,6 +32,13 @@ interface RunOptions {
   warnStaleBaseline?: boolean
   /** 完整运行时是否自动移除已经不再命中的 baseline 条目。 */
   pruneStaleBaseline?: boolean
+  /**
+   * 是否对带 `Violation.applyFix` 的违规尝试自动修复。
+   * `true`/`false` 覆盖配置文件 `fix`；省略则使用 `config.fix`（默认 false）。
+   */
+  fix?: boolean
+  /** 自动修复后重复检查的最大轮数（防抖动）。默认 5。 */
+  maxFixIterations?: number
 }
 
 /**
@@ -50,7 +60,7 @@ interface RunResult {
  *  1. 合并 plugin checks + filter，得到本次要跑的 checks
  *  2. 为每个 check 计算有效 severity（config.rules 覆盖 defaultSeverity）
  *  3. 构造共享 context，串行调用 check.run
- *  4. baseline 过滤、reporter 输出、exitCode 判定
+ *  4. baseline 过滤、（可选）多轮 applyFix + 复跑、reporter 输出、exitCode 判定
  *
  * 串行执行的理由：单仓库规模下文件 IO 和 AST 解析已经被 SharedCache 复用，
  * 并行带来的复杂度（错误聚合、stdout 顺序）目前不值得引入。后续可加 workerPool。
@@ -79,6 +89,77 @@ async function runArchGuard(options: RunOptions): Promise<RunResult> {
   const baselinePath = resolveBaselinePath(config.rootDir, options.baselinePath)
   const baseline = options.ignoreBaseline ? undefined : loadBaselineFile(baselinePath)
 
+  let aggregate = await executeChecksPass({
+    checksToRun,
+    config,
+    sharedContext,
+    baseline,
+    logger,
+  })
+
+  const fixGloballyEnabled = resolveFixEnabled(options.fix, config)
+  const maxFixIterations = options.maxFixIterations ?? 5
+  if (fixGloballyEnabled && maxFixIterations > 0) {
+    const fixContext = createFixContext(config.rootDir, logger)
+    for (let iteration = 0; iteration < maxFixIterations; iteration += 1) {
+      const candidates = collectFixableViolations(aggregate, config, fixGloballyEnabled)
+      if (candidates.length === 0) break
+      const applied = await applyScheduledFixes(candidates, fixContext, logger)
+      if (applied === 0) break
+      sharedContext.cache.clear()
+      aggregate = await executeChecksPass({
+        checksToRun,
+        config,
+        sharedContext,
+        baseline,
+        logger,
+      })
+    }
+  }
+
+  for (const reporter of options.reporters) {
+    await reporter.report(aggregate, { rootDir: config.rootDir })
+  }
+
+  if (baseline) {
+    // 当 only/skip/tag 过滤启用时，未跑的 check 对应的 baseline 必然 "stale"，
+    // 那只是过滤副作用，不是真正的过时条目，因此跳过提示和自动清理。
+    const filterActive = isFilterActive(options.filter)
+    if (!filterActive) {
+      const staleEntries = baseline.staleEntries
+      if (staleEntries.length > 0 && options.pruneStaleBaseline) {
+        writeBaselineEntriesFile(baselinePath, baseline.matchedEntries)
+        if (options.warnStaleBaseline ?? true) {
+          logger.warn(
+            `${staleEntries.length} stale baseline entr${staleEntries.length === 1 ? 'y was' : 'ies were'} pruned from ${baselinePath}.`
+          )
+        }
+      } else if (staleEntries.length > 0 && (options.warnStaleBaseline ?? true)) {
+        logger.warn(
+          `${staleEntries.length} baseline entr${staleEntries.length === 1 ? 'y is' : 'ies are'} stale (no longer matched). ` +
+            'Run `arch-guard baseline update` to regenerate.'
+        )
+      }
+    }
+  }
+
+  return {
+    aggregate,
+    baseline,
+    exitCode: aggregate.hasFailures ? 1 : 0,
+  }
+}
+
+interface ExecuteChecksPassInput {
+  checksToRun: readonly Check[]
+  config: ResolvedConfig
+  sharedContext: ArchGuardSharedContext
+  baseline: Baseline | undefined
+  logger: ReturnType<typeof createLogger>
+}
+
+async function executeChecksPass(input: ExecuteChecksPassInput): Promise<ReportAggregate> {
+  const { checksToRun, config, sharedContext, baseline, logger } = input
   const aggregate = new ReportAggregate()
 
   for (const check of checksToRun) {
@@ -116,37 +197,7 @@ async function runArchGuard(options: RunOptions): Promise<RunResult> {
     aggregate.add(report)
   }
 
-  for (const reporter of options.reporters) {
-    await reporter.report(aggregate, { rootDir: config.rootDir })
-  }
-
-  if (baseline) {
-    // 当 only/skip/tag 过滤启用时，未跑的 check 对应的 baseline 必然 "stale"，
-    // 那只是过滤副作用，不是真正的过时条目，因此跳过提示和自动清理。
-    const filterActive = isFilterActive(options.filter)
-    if (!filterActive) {
-      const staleEntries = baseline.staleEntries
-      if (staleEntries.length > 0 && options.pruneStaleBaseline) {
-        writeBaselineEntriesFile(baselinePath, baseline.matchedEntries)
-        if (options.warnStaleBaseline ?? true) {
-          logger.warn(
-            `${staleEntries.length} stale baseline entr${staleEntries.length === 1 ? 'y was' : 'ies were'} pruned from ${baselinePath}.`
-          )
-        }
-      } else if (staleEntries.length > 0 && (options.warnStaleBaseline ?? true)) {
-        logger.warn(
-          `${staleEntries.length} baseline entr${staleEntries.length === 1 ? 'y is' : 'ies are'} stale (no longer matched). ` +
-            'Run `arch-guard baseline update` to regenerate.'
-        )
-      }
-    }
-  }
-
-  return {
-    aggregate,
-    baseline: baseline ?? undefined,
-    exitCode: aggregate.hasFailures ? 1 : 0,
-  }
+  return aggregate
 }
 
 function collectAllChecks(config: ResolvedConfig): Check[] {

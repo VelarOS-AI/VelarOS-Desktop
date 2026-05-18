@@ -3,6 +3,7 @@ import type { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { ChatTraceTone, TraceTurnActivitySummary } from '@utils/chat/chatTrace.utils'
 import type { BackgroundConsoleItem, BackgroundConsoleTone } from '@/features/devConsole/components/BackgroundConsoleOverlay'
 import type { ClosedLoopPreparationMessageKey } from '@/features/devConsole/models/devConsolePageState.types'
+import type { SelfIterationExternalTaskDecision } from '@/features/devConsole/selfIteration/selfIterationExternalTaskDecision'
 
 function toneForTraceActivity(tone: ChatTraceTone): BackgroundConsoleTone {
   switch (tone) {
@@ -69,6 +70,22 @@ function toneForWatchdog(status: SelfIterationTargetDiagnostic['watchdog']['stat
   }
 }
 
+function toneForExternalTaskDecision(
+  action: SelfIterationExternalTaskDecision['recommendedAction']
+): BackgroundConsoleTone {
+  switch (action) {
+    case 'stop-passed':
+      return 'success'
+    case 'repair':
+    case 'inspect-blocker':
+      return 'warning'
+    case 'provide-input':
+      return 'active'
+    default:
+      return 'default'
+  }
+}
+
 function labelForEventKind(kind: SelfIterationEventRecord['kind'], translate: Translate): string {
   switch (kind) {
     case 'verification':
@@ -98,6 +115,7 @@ export interface DevConsoleBackgroundConsoleDeps {
   targetState: Nullable<SelfIterationTargetProcessState>
   targetDiagnostic: Nullable<SelfIterationTargetDiagnostic>
   latestTraceTurnSummary?: TraceTurnActivitySummary
+  latestExternalTaskDecision: Nullable<SelfIterationExternalTaskDecision>
   isStreaming: boolean
   selfIterationEvents: readonly SelfIterationEventRecord[]
   formatTargetProcessStatus: (status: string | undefined) => string
@@ -132,6 +150,18 @@ export function buildDevConsoleBackgroundConsoleItems(
       label: t('devConsole.backgroundConsoleExecution'),
       title: latestTurn.title,
       summary: (isPresent(latestTurn.detail) ? latestTurn.detail : null),
+    })
+  }
+
+  const externalTaskDecision = deps.latestExternalTaskDecision
+  if (externalTaskDecision) {
+    items.push({
+      id: `dev-console.external-task.${externalTaskDecision.taskId}.${externalTaskDecision.createdAt}`,
+      tone: toneForExternalTaskDecision(externalTaskDecision.recommendedAction),
+      createdAt: externalTaskDecision.createdAt,
+      label: t('devConsole.backgroundConsoleExternalTask'),
+      title: externalTaskDecision.recommendedAction,
+      summary: `${externalTaskDecision.outcome} / ${externalTaskDecision.primaryCategory}: ${externalTaskDecision.summary}`,
     })
   }
 

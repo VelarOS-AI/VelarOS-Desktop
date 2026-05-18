@@ -90,7 +90,7 @@ async function runDag(kernel: BatchKernelLike, input: BatchInput, only?: (task: 
   }
 
   while (remaining.size > 0) {
-    if (failed && input.stopOnError !== false) break;
+    if (failed && (input.stopOnError ?? true)) break;
     const ready = [...remaining.values()].filter((task) => !running.has(task.id) && depsDone(task, done)).slice(0, Math.max(0, concurrency - running.size));
     if (ready.length === 0 && running.size === 0) {
       for (const task of [...remaining.values()]) {
@@ -117,9 +117,9 @@ export async function runBatch(kernel: BatchKernelLike, input: BatchInput): Prom
     allResults = allResults.concat(nonApply.results);
     failed = nonApply.failed;
     preparedTransactions.push(...nonApply.prepared.map((p) => p.tx));
-    const conflicts = input.conflictCheck === false ? [] : detectBatchConflicts(nonApply.prepared);
+    const conflicts = Object.is(input.conflictCheck, false) ? [] : detectBatchConflicts(nonApply.prepared);
     if (conflicts.length) return { ok: false, results: allResults, conflicts, rolledBackTransactions, preparedTransactions };
-    if (!failed || input.stopOnError === false) {
+    if (!failed || Object.is(input.stopOnError, false)) {
       const apply = await runDag(kernel, input, (task) => (task.op as any).kind === "apply");
       allResults = allResults.concat(apply.results);
       appliedTransactions = appliedTransactions.concat(apply.appliedTransactions);

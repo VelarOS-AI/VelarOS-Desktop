@@ -59,7 +59,7 @@ export interface UseDevConsoleSupervisorLoopDriveInput {
   dispatchSelfIterationPrompt: ReturnType<typeof createDispatchSelfIterationPrompt>
   selfIteration: Pick<
     ReturnType<typeof useSelfIterationLedger>,
-    'appendEvent' | 'updateRun' | 'refresh'
+    'abortRun' | 'refresh'
   >
   stopTargetAfterInterruption: (
     reason: string
@@ -332,22 +332,23 @@ export function useDevConsoleSupervisorLoopDrive(
 
   const handleAbortSelfRun = useMemoizedFn(async (): Promise<void> => {
     stopStreaming()
+    clearSelfIterationSupervisorLoopPlan()
+    mergeDevConsole({
+      supervisorLoopPlan: null,
+      isSupervisorLoopDispatching: false,
+      isPreparingClosedLoop: false,
+      isTargetChatSending: false,
+      closedLoopPreparationKey: null,
+    })
     await selfIteration
-      .appendEvent({
-        kind: 'abort',
-        title: 'Abort requested',
-        summary: 'User interrupted this self-iteration run.',
-        payload: {},
+      .abortRun({
+        reason: 'User interrupted this self-iteration run.',
+        requestedBy: 'dev-console',
+        stopTarget: true,
+        forceTarget: true,
       })
       .catch(() => null)
-    await selfIteration
-      .updateRun({
-        status: 'aborted',
-        phase: 'paused',
-        currentStep: 'aborted by user',
-      })
-      .catch(() => null)
-    await stopTargetAfterInterruption('self-iteration-aborted')
+    await selfIteration.refresh().catch(() => null)
   })
 
   return {

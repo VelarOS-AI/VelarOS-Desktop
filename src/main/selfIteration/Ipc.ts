@@ -4,11 +4,15 @@
 import { IpcChannel } from '@velaros/ipc'
 
 import type {
+  SelfIterationAbortRunRequest,
+  SelfIterationAbortRunResult,
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
   SelfIterationEventRecord,
   SelfIterationPromoteTargetRequest,
   SelfIterationPromotionResult,
+  SelfIterationRunEventTail,
+  SelfIterationRunEventTailRequest,
   SelfIterationRunRecord,
   SelfIterationSnapshot,
   SelfIterationSnapshotRequest,
@@ -21,6 +25,12 @@ import type {
   SelfIterationTargetRuntimeSnapshot,
   SelfIterationTargetStartRequest,
   SelfIterationTargetStopRequest,
+  SelfIterationTaskExecutionRequest,
+  SelfIterationTaskExecutionResult,
+  SelfIterationTaskGatewayPlan,
+  SelfIterationTaskRequest,
+  SelfIterationTaskRunPreparation,
+  SelfIterationTaskRunPreparationRequest,
   SelfIterationUpdateRunRequest,
 } from '@shared/types'
 
@@ -42,10 +52,41 @@ class SelfIterationIpc extends IpcEndpoint {
         this.selfIterationService.createRun(request)
     )
     this.handleResult(
+      IpcChannel.SelfIteration_BuildTaskGatewayPlan,
+      (_event, request: SelfIterationTaskRequest): SelfIterationTaskGatewayPlan =>
+        this.selfIterationService.buildTaskGatewayPlan(request)
+    )
+    this.handleResult(
+      IpcChannel.SelfIteration_PrepareTaskRun,
+      (_event, request: SelfIterationTaskRunPreparationRequest): SelfIterationTaskRunPreparation =>
+        this.selfIterationService.prepareTaskRun(request.request, {
+          taskId: request.taskId,
+          sessionId: request.sessionId,
+        })
+    )
+    this.handleResult(
+      IpcChannel.SelfIteration_ExecuteTaskRun,
+      (
+        _event,
+        request: SelfIterationTaskExecutionRequest
+      ): Promise<SelfIterationTaskExecutionResult> =>
+        this.selfIterationService.executeTaskRun(request)
+    )
+    this.handleResult(
       IpcChannel.SelfIteration_GetSnapshot,
       (_event, request: SelfIterationSnapshotRequest): SelfIterationSnapshot =>
         // snapshot 包含 activeRun、recentRuns、events 和恢复 brief。
         this.selfIterationService.getSnapshot(request)
+    )
+    this.handleResult(
+      IpcChannel.SelfIteration_GetRunEventTail,
+      (_event, request: SelfIterationRunEventTailRequest): SelfIterationRunEventTail =>
+        this.selfIterationService.getRunEventTail(request)
+    )
+    this.handleResult(
+      IpcChannel.SelfIteration_AbortRun,
+      (_event, request: SelfIterationAbortRunRequest): SelfIterationAbortRunResult =>
+        this.selfIterationService.abortRun(request)
     )
     this.handleResult(
       IpcChannel.SelfIteration_AppendEvent,

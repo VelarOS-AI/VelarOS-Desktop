@@ -71,10 +71,10 @@ function collectEditPaths(block: ToolCallBlock, target: Set<string>): boolean {
 
   const args = asRecord(block.args)
   const result = asRecord(block.result)
-  const isDryRun = readBoolean(args, 'dryRun') === true || readBoolean(result, 'dryRun') === true
+  const isDryRun = !!readBoolean(args, 'dryRun') || !!readBoolean(result, 'dryRun')
   const changed = readBoolean(result, 'changed')
 
-  if (isDryRun || changed === false) {
+  if (isDryRun || Object.is(changed, false)) {
     return false
   }
 

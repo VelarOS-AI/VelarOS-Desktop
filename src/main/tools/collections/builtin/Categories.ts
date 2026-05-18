@@ -249,7 +249,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
       requestedCategories.includes('office') || requestedFeatureMarkers.some(isOfficePromptFeature)
     const hasOfficeApproval =
       !requestsOfficeApproval ||
-      ctx.codingSession.hasSessionToolCategoryApproval?.('office') === true
+      ctx.codingSession.hasSessionToolCategoryApproval?.('office')
     // 若类别和 feature 都已启用，直接返回，避免重复弹确认。
     const alreadyEnabled =
       (!!requestedCategories.length || !!requestedFeatureMarkers.length) &&
@@ -285,7 +285,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
         }),
         ctx.abortSignal,
       )
-      autoApproved = decision.autoApproved === true
+      autoApproved = Object.is(decision.autoApproved, true)
       capabilityAutoApprovalNotice = autoApproved
         ? buildCapabilityAutoApprovalNotice({
           categories: requestedCategories,

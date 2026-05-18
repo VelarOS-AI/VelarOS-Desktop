@@ -280,7 +280,7 @@ class BrowserSessionManager {
       void this.installSameViewNavigationBridge(sessionId, webContents)
     })
     webContents.on('did-start-navigation', (_event, url, _isInPlace, isMainFrame) => {
-      if (!isCurrentWebContents() || isMainFrame === false) {
+      if (!isCurrentWebContents() || !isMainFrame) {
         return
       }
 
@@ -325,7 +325,7 @@ class BrowserSessionManager {
           }
         }
 
-        if (isMainFrame === false) {
+        if (!isMainFrame) {
           return
         }
 

@@ -38,7 +38,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "clean": "rm -rf dist",
-    "build": "bun run clean && tsc -p tsconfig.build.json && mkdir -p dist/styles && cp -R src/styles/*.css dist/styles/",
+    "build": "bun run clean && tsc -p tsconfig.build.json && mkdir -p dist/styles && cp -R src/styles/*.css dist/styles/ && node ../../scripts/copy-velaros-globals-to-dist.mjs",
     "prepack": "bun run --cwd ../ui-foundation build && bun run build"
   }
 }

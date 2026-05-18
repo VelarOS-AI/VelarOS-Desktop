@@ -432,7 +432,7 @@ class TargetInspector {
 
       const runtimeSnapshot = await this.captureRuntimeSnapshot(connection, request)
       const screenshot =
-        request.includeScreenshot === false
+        Object.is(request.includeScreenshot, false)
           ? null
           : await this.captureScreenshot(connection, runtimeSnapshot.viewport)
 
@@ -447,11 +447,11 @@ class TargetInspector {
         readyState: runtimeSnapshot.readyState,
         viewport: runtimeSnapshot.viewport,
         screenshot,
-        domOutline: request.includeDom === false ? [] : runtimeSnapshot.domOutline,
+        domOutline: Object.is(request.includeDom, false) ? [] : runtimeSnapshot.domOutline,
         consoleEntries:
-          request.includeConsole === false ? [] : runtimeSnapshot.consoleEntries.slice(-120),
+          Object.is(request.includeConsole, false) ? [] : runtimeSnapshot.consoleEntries.slice(-120),
         runtimeErrors:
-          request.includeConsole === false ? [] : runtimeSnapshot.runtimeErrors.slice(-40),
+          Object.is(request.includeConsole, false) ? [] : runtimeSnapshot.runtimeErrors.slice(-40),
         error: null,
       }
     } catch (error) {
@@ -527,7 +527,7 @@ class TargetInspector {
       await connection.send('Page.bringToFront').catch(() => null)
       const payload = await this.evaluateTargetChatBridge(connection, {
         message,
-        waitForCompletion: request.waitForCompletion !== false,
+        waitForCompletion: request.waitForCompletion ?? true,
         timeoutMs: this.normalizeTargetChatTimeout(request.timeoutMs),
         workspaceRoot: (<T,>(value: T) => (isPresent(value) ? value : null))(target.workspace?.targetRoot ?? target.cwd),
       })
@@ -677,11 +677,11 @@ class TargetInspector {
       url: readStringScalar(payload.url),
       readyState: readStringScalar(payload.readyState),
       viewport: this.readBounds(payload.viewport),
-      domOutline: request.includeDom === false ? [] : this.readDomOutline(payload.domOutline),
+      domOutline: Object.is(request.includeDom, false) ? [] : this.readDomOutline(payload.domOutline),
       consoleEntries:
-        request.includeConsole === false ? [] : this.readConsoleEntries(payload.consoleEntries),
+        Object.is(request.includeConsole, false) ? [] : this.readConsoleEntries(payload.consoleEntries),
       runtimeErrors:
-        request.includeConsole === false ? [] : this.readRuntimeErrors(payload.runtimeErrors),
+        Object.is(request.includeConsole, false) ? [] : this.readRuntimeErrors(payload.runtimeErrors),
     }
   }
 
@@ -756,8 +756,8 @@ class TargetInspector {
         label: readStringScalar(record.label),
         id: readStringScalar(record.id),
         className: readStringScalar(record.className),
-        clickable: record.clickable === true,
-        visible: record.visible !== false,
+        clickable: Object.is(record.clickable, true),
+        visible: !Object.is(record.visible, false),
         bounds: this.readBounds(record.bounds),
       }
     })
@@ -819,7 +819,7 @@ class TargetInspector {
 
   /** 读取布尔值。 */
   private readBoolean(value: unknown): boolean {
-    return value === true
+    return Object.is(value, true)
   }
 
   /** 解析目标 chat bridge 状态。 */
@@ -829,12 +829,12 @@ class TargetInspector {
     }
 
     return {
-      available: value.available === true,
+      available: Object.is(value.available, true),
       version: readNumberScalar(value.version),
       sessionId: readStringScalar(value.sessionId),
       sessionKind: readStringScalar(value.sessionKind),
       runtimeStatus: readStringScalar(value.runtimeStatus) ?? 'unknown',
-      isStreaming: value.isStreaming === true,
+      isStreaming: Object.is(value.isStreaming, true),
       messageCount: readNumberScalar(value.messageCount) ?? 0,
       lastUserText: readStringScalar(value.lastUserText),
       lastAssistantText: readStringScalar(value.lastAssistantText),

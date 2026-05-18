@@ -4,7 +4,7 @@ import type { WorkbenchActionRunVerificationEvidence } from '@/features/workbenc
 export const WORKBENCH_ACTION_RUNS_STORAGE_KEY = 'velaros.workbench.action-runs.v1'
 const MAX_RUNS_PER_PROJECT = 20
 const MAX_CHANGED_FILES_PER_RUN = 8
-const log = typeof Log === 'undefined' ? null : Log.tag('workbench-action-runs')
+const log = globalThis.Log != null ? globalThis.Log.tag('workbench-action-runs') : null
 
 export type WorkbenchActionRunStatus = 'drafted' | 'dispatched' | 'completed' | 'failed'
 
@@ -110,9 +110,7 @@ function isActionRunRecord(value: unknown): value is WorkbenchActionRunRecord {
     typeof candidate.actionId === 'string' &&
     (candidate.targetPath == null || typeof candidate.targetPath === 'string') &&
     (candidate.command == null || typeof candidate.command === 'string') &&
-    (candidate.sessionId === undefined ||
-      candidate.sessionId == null ||
-      typeof candidate.sessionId === 'string') &&
+    (!isPresent(candidate.sessionId) || typeof candidate.sessionId === 'string') &&
     typeof candidate.promptPreview === 'string' &&
     (candidate.status === 'drafted' ||
       candidate.status === 'dispatched' ||
@@ -120,26 +118,15 @@ function isActionRunRecord(value: unknown): value is WorkbenchActionRunRecord {
       candidate.status === 'failed') &&
     typeof candidate.createdAt === 'number' &&
     typeof candidate.updatedAt === 'number' &&
-    (candidate.dispatchedAt === undefined ||
-      candidate.dispatchedAt == null ||
-      typeof candidate.dispatchedAt === 'number') &&
-    (candidate.completedAt === undefined ||
-      candidate.completedAt == null ||
-      typeof candidate.completedAt === 'number') &&
-    (candidate.resultStatus === undefined ||
-      candidate.resultStatus == null ||
-      typeof candidate.resultStatus === 'string') &&
-    (candidate.resultSummary === undefined ||
-      candidate.resultSummary == null ||
-      typeof candidate.resultSummary === 'string') &&
-    (candidate.resultDetails === undefined ||
-      candidate.resultDetails == null ||
-      typeof candidate.resultDetails === 'string') &&
-    (candidate.changedFiles === undefined ||
+    (!isPresent(candidate.dispatchedAt) || typeof candidate.dispatchedAt === 'number') &&
+    (!isPresent(candidate.completedAt) || typeof candidate.completedAt === 'number') &&
+    (!isPresent(candidate.resultStatus) || typeof candidate.resultStatus === 'string') &&
+    (!isPresent(candidate.resultSummary) || typeof candidate.resultSummary === 'string') &&
+    (!isPresent(candidate.resultDetails) || typeof candidate.resultDetails === 'string') &&
+    (!isPresent(candidate.changedFiles) ||
       (Array.isArray(candidate.changedFiles) &&
         candidate.changedFiles.every((path) => typeof path === 'string'))) &&
-    (candidate.verificationEvidence === undefined ||
-      candidate.verificationEvidence == null ||
+    (!isPresent(candidate.verificationEvidence) ||
       isVerificationEvidence(candidate.verificationEvidence))
   )
 }

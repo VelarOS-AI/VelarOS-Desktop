@@ -20,7 +20,7 @@ export function typescriptPlugin(options: TypeScriptPluginOptions = {}): Workspa
     setup(ctx) {
       ctx.registerAdapterFactory(typescriptAdapterFactory());
       ctx.registerPatchStrategy(typescriptPatchStrategy());
-      if (options.syntaxValidator !== false) ctx.registerValidator(typescriptSyntaxValidator());
+      if (options.syntaxValidator ?? true) ctx.registerValidator(typescriptSyntaxValidator());
     },
   };
 }

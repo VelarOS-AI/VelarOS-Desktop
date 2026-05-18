@@ -157,11 +157,11 @@ function extractActionItemsFromTool(block: ToolCallBlock): ChatActionItem[] {
         return []
       }
 
-      if (deleted === true) {
+      if (Object.is(deleted, true)) {
         return [buildFileActionItem(`generic-delete:${genericPath}`, 'deleted', genericPath)]
       }
 
-      if (opened === true) {
+      if (Object.is(opened, true)) {
         return [
           buildFileActionItem(`generic-open:${genericPath}`, 'opened', genericPath, genericPath),
         ]

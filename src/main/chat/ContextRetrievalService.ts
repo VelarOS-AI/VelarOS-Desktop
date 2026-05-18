@@ -39,10 +39,6 @@ interface RetrievalIndexBuildTelemetry {
   lastBuiltAt: LooseOptional<number>
 }
 
-function toNullable<T>(value: LooseOptional<T>): Nullable<T> {
-  return isPresent(value) ? value : null
-}
-
 /**
  * Context retrieval 的主进程门面。
  *

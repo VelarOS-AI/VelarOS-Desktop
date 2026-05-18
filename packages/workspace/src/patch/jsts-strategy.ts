@@ -80,7 +80,7 @@ export function jsTsPatchStrategy(): PatchStrategy {
         }
         if (!rawImport) throw new WorkspaceError("INVALID_INPUT", "add_import requires importStatement or module");
         const stmt = normalizeImport(rawImport);
-        if (op.dedupe !== false && content.includes(stmt)) return [];
+        if (!Object.is(op.dedupe, false) && content.includes(stmt)) return [];
         const at = importInsertOffset(content);
         const prefix = at > 0 && !content.slice(0, at).endsWith("\n") ? "\n" : "";
         const suffix = content.slice(at).startsWith("\n") || at === content.length ? "" : "\n";

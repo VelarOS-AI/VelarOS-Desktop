@@ -56,11 +56,15 @@ import type {
   MemorySearchResult,
   MemoryUpsertInput,
   ProviderModelCatalog,
+  SelfIterationAbortRunRequest,
+  SelfIterationAbortRunResult,
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
   SelfIterationEventRecord,
   SelfIterationPromoteTargetRequest,
   SelfIterationPromotionResult,
+  SelfIterationRunEventTail,
+  SelfIterationRunEventTailRequest,
   SelfIterationRunRecord,
   SelfIterationSnapshot,
   SelfIterationSnapshotRequest,
@@ -73,6 +77,12 @@ import type {
   SelfIterationTargetRuntimeSnapshot,
   SelfIterationTargetStartRequest,
   SelfIterationTargetStopRequest,
+  SelfIterationTaskExecutionRequest,
+  SelfIterationTaskExecutionResult,
+  SelfIterationTaskGatewayPlan,
+  SelfIterationTaskRequest,
+  SelfIterationTaskRunPreparation,
+  SelfIterationTaskRunPreparationRequest,
   SelfIterationUpdateRunRequest,
   SystemBrowserSiteChangedEvent,
   SystemConfig,
@@ -255,9 +265,24 @@ export interface RendererIpcMethodTable {
   createSelfIterationRun: (
     request: SelfIterationCreateRunRequest
   ) => Promise<Result<SelfIterationRunRecord>>
+  buildSelfIterationTaskGatewayPlan: (
+    request: SelfIterationTaskRequest
+  ) => Promise<Result<SelfIterationTaskGatewayPlan>>
+  prepareSelfIterationTaskRun: (
+    request: SelfIterationTaskRunPreparationRequest
+  ) => Promise<Result<SelfIterationTaskRunPreparation>>
+  executeSelfIterationTaskRun: (
+    request: SelfIterationTaskExecutionRequest
+  ) => Promise<Result<SelfIterationTaskExecutionResult>>
   getSelfIterationSnapshot: (
     request: SelfIterationSnapshotRequest
   ) => Promise<Result<SelfIterationSnapshot>>
+  getSelfIterationRunEventTail: (
+    request: SelfIterationRunEventTailRequest
+  ) => Promise<Result<SelfIterationRunEventTail>>
+  abortSelfIterationRun: (
+    request: SelfIterationAbortRunRequest
+  ) => Promise<Result<SelfIterationAbortRunResult>>
   appendSelfIterationEvent: (
     request: SelfIterationAppendEventRequest
   ) => Promise<Result<SelfIterationEventRecord>>
@@ -598,8 +623,13 @@ export interface RendererIpcApi {
     | 'getDevelopmentWorkspaceRoot'
     | 'captureWindow'
     | 'getSelfIterationSnapshot'
+    | 'getSelfIterationRunEventTail'
+    | 'abortSelfIterationRun'
     | 'appendSelfIterationEvent'
     | 'createSelfIterationRun'
+    | 'buildSelfIterationTaskGatewayPlan'
+    | 'prepareSelfIterationTaskRun'
+    | 'executeSelfIterationTaskRun'
     | 'updateSelfIterationRun'
     | 'getSelfIterationTargetState'
     | 'diagnoseSelfIterationTarget'

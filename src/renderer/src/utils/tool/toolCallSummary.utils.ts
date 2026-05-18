@@ -208,7 +208,7 @@ function buildResultSummary(
       : translateMessage(locale, 'toolSummary.resultCount', { count })
   }
 
-  return readBoolean(result, 'found') === false
+  return Object.is(readBoolean(result, 'found'), false)
     ? translateMessage(locale, 'toolSummary.noResults')
     : null
 }

@@ -271,8 +271,8 @@ export function buildMemoryTemplateMetadata(input: MemoryTemplateMetadataInput):
     confidence,
     sensitivity,
     ...(evidence.isEmpty ? {} : { evidence }),
-    ...(expiresAt !== undefined ? { expiresAt } : {}),
-    ...(reviewAfter !== undefined ? { reviewAfter } : {}),
+    ...(isPresent(expiresAt) ? { expiresAt } : {}),
+    ...(isPresent(reviewAfter) ? { reviewAfter } : {}),
     ...(mergeKey ? { mergeKey } : {}),
   }
 }
@@ -295,7 +295,7 @@ function normalizeEvidenceItem(value: unknown): Nullable<MemoryTemplateEvidence>
     }
 
     const nextValue = normalizeEvidenceFieldValue(itemValue)
-    if (nextValue !== undefined) {
+    if (isPresent(nextValue)) {
       normalized[key] = nextValue
     }
   }

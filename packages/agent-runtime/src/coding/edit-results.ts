@@ -22,7 +22,7 @@ class EditResults {
     }
 
     const record = result as { skipped?: unknown; changed?: unknown }
-    return record.skipped === true || record.changed === false
+    return Object.is(record.skipped, true) || Object.is(record.changed, false)
   }
 
   public isNonCodingArtifactEdit(toolName: string, result: unknown): boolean {

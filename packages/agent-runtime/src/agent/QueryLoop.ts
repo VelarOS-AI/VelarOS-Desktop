@@ -314,7 +314,7 @@ class QueryLoop<
         toolContext: childCtx,
         allowedTools,
         events: args.opts.events,
-        streamTextDeltas: args.opts.streamTextDeltas === true,
+        streamTextDeltas: !!args.opts.streamTextDeltas,
       })
 
       if (!result.hasToolUse) {

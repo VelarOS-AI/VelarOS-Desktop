@@ -7,8 +7,11 @@ import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } f
 /**
  * 禁止"内联 null/undefined 归一化"——`x ?? null`、`x ?? undefined`、`x == null ? null : x` 这类。
  *
- * 原则：absence 语义应该在边界 helper（如 normalizer/adapter/mapper）里一次处理掉，
- * 不要在业务逻辑中反复转换；同时也禁止把 undefined 偷偷换成 null 之类的"语义漂移"。
+ * 需要把 `null | undefined` 收成 **`Nullable<T>`（`T | null`）** 时，不要写裸 `?? null`：
+ * 使用全局 **`toNullable(expr)`**（在进程入口加载 `@velaros/core/extensions` 后可用，实现于 `packages/core/src/extensions.ts`）。
+ *
+ * 其它 absence 语义仍应在专用边界 helper（normalizer / adapter / mapper）里一次处理，
+ * 避免在业务逻辑里反复转换或把 `undefined` 偷偷换成 `null` 的语义漂移。
  *
  * 合并了旧的两段子规则：
  *  - nullish-fallback churn （`x ?? null/undefined`）
@@ -17,9 +20,10 @@ import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } f
 const forbidNullishChurn = defineCheck({
   id: 'velaros/code-style/forbid-nullish-churn',
   title: 'Forbid inline null/undefined normalization churn',
-  description: '业务代码不要内联做 null/undefined 转换；让 absence 语义在边界 helper 一次处理。',
+  description:
+    '业务代码不要内联做 null/undefined 转换；归一到 `null` 时用全局 toNullable（extensions），其余在边界 helper 处理。',
   verifies: [
-    '识别 `?? null`、`?? undefined` 这种 fallback churn。',
+    '识别 `?? null`、`?? undefined` 这种 fallback churn（`?? null` 的修复面：toNullable）。',
     '识别 `x == null ? null : x` 这种 nullish ternary churn。',
   ],
   tags: ['code-style', 'nullish-discipline'],
@@ -32,11 +36,15 @@ const forbidNullishChurn = defineCheck({
         const fallback = readNullishFallback(node)
         if (fallback) {
           const line = lineOf(sourceFile, node)
+          const fixHint =
+            fallback === 'null'
+              ? ' Use global toNullable(...) instead (process entry must load @velaros/core/extensions).'
+              : ' Keep the existing value or normalize at a boundary helper.'
           section.add({
             ruleId: 'fallback-to-nullish',
             file: info.relativePath,
             line,
-            message: `${info.relativePath}:${line}: "${snippetOf(sourceFile, node)}" falls back to ${fallback}. Keep the existing value or normalize at a boundary helper.`,
+            message: `${info.relativePath}:${line}: "${snippetOf(sourceFile, node)}" falls back to ${fallback}.${fixHint}`,
             fingerprintInput: `${info.relativePath}::${line}::fallback::${fallback}`,
           })
           return
@@ -48,7 +56,7 @@ const forbidNullishChurn = defineCheck({
             ruleId: 'ternary-nullish-churn',
             file: info.relativePath,
             line,
-            message: `${info.relativePath}:${line}: "${snippetOf(sourceFile, node)}" converts ${ternary.from} to ${ternary.to}. Keep absence stable or isolate the conversion in a boundary helper.`,
+            message: `${info.relativePath}:${line}: "${snippetOf(sourceFile, node)}" converts ${ternary.from} to ${ternary.to}. If the goal is Nullable<T>, use global toNullable(...); otherwise isolate conversion in a boundary helper.`,
             fingerprintInput: `${info.relativePath}::${line}::ternary::${ternary.from}->${ternary.to}`,
           })
         }

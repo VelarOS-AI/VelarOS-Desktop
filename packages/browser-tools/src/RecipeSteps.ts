@@ -55,7 +55,7 @@ async function executeBrowserRecipeSteps(
     if (!result.matched) {
       const retryNote = maxAttempts > 1 ? `（重试 ${maxAttempts - 1} 次后仍失败）` : ''
       const message = `target 未命中：${step.id}（尝试的 selector: ${selectorDesc}）${retryNote}`
-      if (input.stopOnMiss !== false) {
+      if (input.stopOnMiss ?? true) {
         throw new AppError('VALIDATION', message)
       }
 

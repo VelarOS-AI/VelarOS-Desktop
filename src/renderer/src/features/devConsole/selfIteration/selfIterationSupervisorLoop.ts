@@ -172,7 +172,7 @@ export function markSelfIterationSupervisorLoopDispatched(
     updatedAt: input.now,
     lastDispatchAt: input.now,
     lastVerificationTraceId:
-      input.lastVerificationTraceId === undefined
+      !isPresent(input.lastVerificationTraceId)
         ? plan.lastVerificationTraceId
         : input.lastVerificationTraceId,
     stopReason: null,
@@ -191,7 +191,7 @@ export function finishSelfIterationSupervisorLoop(
     status,
     updatedAt: now,
     lastVerificationTraceId:
-      latestVerificationTraceId === undefined
+      !isPresent(latestVerificationTraceId)
         ? plan.lastVerificationTraceId
         : latestVerificationTraceId,
     stopReason: reason,

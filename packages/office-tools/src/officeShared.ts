@@ -284,7 +284,7 @@ export async function prepareOfficeOutputPath(
     throw new AppError('VALIDATION', `目标路径不是文件：${outputPath}`)
   }
   // 覆盖必须显式声明。
-  if (existing && overwrite !== true) {
+  if (existing && !overwrite) {
     throw new AppError(
       'VALIDATION',
       `文件已存在，覆盖写入需要显式设置 overwrite=true：${outputPath}`

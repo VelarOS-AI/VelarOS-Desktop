@@ -234,7 +234,7 @@ class ConfigNormalizer {
       provider,
       model: provider === 'auto' ? '' : (input?.model?.trim() ?? fallback.model),
       allowedModels:
-        input?.allowedModels === undefined
+        !isPresent(input?.allowedModels)
           ? [...fallback.allowedModels]
           : this.normalizeStringList(input.allowedModels),
       maxSteps: normalizeExecutionStepCount(input?.maxSteps, fallback.maxSteps),

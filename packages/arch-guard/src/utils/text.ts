@@ -31,4 +31,25 @@ function stripCodeComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
 }
 
-export { escapeRegExp, formatShortList, kebabToPascalCase, shortHash, stripCodeComments }
+/**
+ * 按 1-based 行号删除一整行（用于机械删行类 autofix）。
+ * 尽量保留末尾换行；换行风格统一为 `\n`（与多数格式化工具一致）。
+ */
+function deleteLineAt(source: string, lineOneBased: number): string {
+  const hadTrailing = source.endsWith('\n')
+  const lines = source.split(/\r?\n/)
+  if (lineOneBased < 1 || lineOneBased > lines.length) return source
+  lines.splice(lineOneBased - 1, 1)
+  const body = lines.join('\n')
+  if (lines.length === 0) return hadTrailing ? '\n' : ''
+  return hadTrailing ? `${body}\n` : body
+}
+
+export {
+  deleteLineAt,
+  escapeRegExp,
+  formatShortList,
+  kebabToPascalCase,
+  shortHash,
+  stripCodeComments,
+}

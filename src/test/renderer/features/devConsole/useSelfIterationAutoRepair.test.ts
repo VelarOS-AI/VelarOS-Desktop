@@ -7,7 +7,7 @@ import {
   buildSelfIterationRepairPrompt,
   hasSelfIterationRunSettled,
   shouldSkipArmedAutoRepairPlan,
-} from '../../../../renderer/src/features/devConsole/hooks/useSelfIterationAutoRepair'
+} from '../../../../renderer/src/features/devConsole/hooks/selfIterationAutoRepair/selfIterationAutoRepair.pure'
 import type { SelfIterationVerificationEvidence } from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationVerification'
 import type { SelfIterationRunRecord } from '../../../../shared/types'
 

@@ -11,6 +11,7 @@ import { KnowledgeService } from '../knowledge/Service'
 import { createMemoryRuntime } from '../memory/Runtime'
 import { MemoryService } from '../memory/Service'
 import { ModelService } from '../model/Service'
+import { SelfIterationHeadlessRunnerAdapter } from '../selfIteration/InternalRunner'
 import { createSelfIterationRuntime } from '../selfIteration/Runtime'
 import { SelfIterationService } from '../selfIteration/Service'
 import { ActiveContextStore } from '../storage/chat/ActiveContextStore'
@@ -114,7 +115,13 @@ class MainComposition {
         )
       ),
       selfIterationService: new SelfIterationService(
-        selfIterationRuntime.selfIterationDomainService
+        selfIterationRuntime.selfIterationDomainService,
+        new SelfIterationHeadlessRunnerAdapter(
+          executionRuntime.soloExecutionService,
+          executionRuntime.executionService,
+          workspaceRuntime.workspaceRootService,
+          configService
+        )
       ),
       knowledgeService: new KnowledgeService(knowledgeRuntime.knowledgeDomainService),
       memoryService: new MemoryService(

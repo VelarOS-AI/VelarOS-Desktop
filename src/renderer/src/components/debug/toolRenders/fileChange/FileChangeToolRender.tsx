@@ -96,8 +96,8 @@ function readKernelTransactionDescriptor(result: unknown): Nullable<WorkspaceFil
   const hadNoOldRevision =
     oldRevisions &&
     typeof oldRevisions === 'object' &&
-    Reflect.get(oldRevisions as Record<string, unknown>, path) === undefined
-  const created = !isDeleted && hadNoOldRevision === true
+    !isPresent(Reflect.get(oldRevisions as Record<string, unknown>, path))
+  const created = !isDeleted && Object.is(hadNoOldRevision, true)
 
   return {
     changeId: transactionId,

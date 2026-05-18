@@ -191,7 +191,7 @@ export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] 
           (block): block is ToolCallBlock =>
             block.type === 'tool-call' &&
             !block.isRunning &&
-            (block.result !== undefined || typeof block.serializedResult === 'string')
+            (isPresent(block.result) || typeof block.serializedResult === 'string')
         )
         .map((block) => ({
           toolCallId: block.toolCallId,

@@ -20,6 +20,8 @@ import type {
   SelfIterationUpdateRunRequest,
 } from '../../../shared/types'
 
+import '../../../shared/extensions'
+
 class FakeSelfIterationRunStore {
   readonly runs = new Map<string, SelfIterationRunRecord>()
   readonly events = new Map<string, SelfIterationEventRecord[]>()
@@ -51,11 +53,13 @@ class FakeSelfIterationRunStore {
 
   public getSnapshot(request: SelfIterationSnapshotRequest): SelfIterationSnapshot {
     const matchingRuns = [...this.runs.values()].filter(
-      (run) => run.sessionId === request.sessionId && run.workspaceRoot === request.workspaceRoot
+      (run) =>
+        run.workspaceRoot === request.workspaceRoot &&
+        (request.scope === 'workspace' || run.sessionId === request.sessionId)
     )
     const activeRun = request.runId
       ? (this.runs.get(request.runId) ?? null)
-      : (matchingRuns.last ?? null)
+      : (matchingRuns[matchingRuns.length - 1] ?? null)
 
     return {
       activeRun,
@@ -225,6 +229,80 @@ test('SelfIterationDomainService rejects workspaces outside the current project 
         error.code === 'PERMISSION' &&
         error.message.includes('locked to the current development workspace')
     )
+  })
+})
+
+test('SelfIterationDomainService can observe latest workspace runs across sessions', () => {
+  withNodeEnv('development', () => {
+    const store = new FakeSelfIterationRunStore()
+    const service = createService(store)
+    const localRun = service.createRun({
+      sessionId: 'session-1',
+      workspaceRoot: process.cwd(),
+      objective: 'Observe local run',
+    })
+    const gatewayRun = service.createRun({
+      sessionId: 'gateway:task-1',
+      workspaceRoot: process.cwd(),
+      objective: 'External AI task',
+    })
+
+    const sessionSnapshot = service.getSnapshot({
+      sessionId: 'session-1',
+      workspaceRoot: process.cwd(),
+    })
+    const workspaceSnapshot = service.getSnapshot({
+      sessionId: 'session-1',
+      workspaceRoot: process.cwd(),
+      scope: 'workspace',
+    })
+
+    assert.equal(sessionSnapshot.activeRun?.id, localRun.id)
+    assert.equal(workspaceSnapshot.activeRun?.id, gatewayRun.id)
+    assert.deepEqual(
+      workspaceSnapshot.recentRuns.map((run) => run.id),
+      [gatewayRun.id, localRun.id]
+    )
+  })
+})
+
+test('SelfIterationDomainService aborts runs through an auditable control result', () => {
+  withNodeEnv('development', () => {
+    const store = new FakeSelfIterationRunStore()
+    const service = createService(store)
+    const run = service.createRun({
+      sessionId: 'gateway:self-task-1',
+      workspaceRoot: process.cwd(),
+      objective: 'Repair failed quality run',
+    })
+
+    const result = service.abortRun({
+      runId: run.id,
+      workspaceRoot: process.cwd(),
+      reason: 'External evaluator stopped this run.',
+      requestedBy: 'external-ai',
+      stopTarget: false,
+    })
+    const abortEvent = store.events.get(run.id)?.[0]
+
+    assert.equal(result.kind, 'velaros.selfIterationRunAbortResult')
+    assert.equal(result.aborted, true)
+    assert.equal(result.run.status, 'aborted')
+    assert.equal(result.run.phase, 'paused')
+    assert.equal(result.targetStop.requested, false)
+    assert.equal(abortEvent?.kind, 'abort')
+    assert.equal(abortEvent?.summary, 'External evaluator stopped this run.')
+    assert.equal(abortEvent?.payload.requestedBy, 'external-ai')
+
+    const repeated = service.abortRun({
+      runId: run.id,
+      workspaceRoot: process.cwd(),
+      reason: 'Second abort should be idempotent.',
+    })
+
+    assert.equal(repeated.aborted, false)
+    assert.equal(repeated.event, null)
+    assert.equal(store.events.get(run.id)?.filter((event) => event.kind === 'abort').length, 1)
   })
 })
 

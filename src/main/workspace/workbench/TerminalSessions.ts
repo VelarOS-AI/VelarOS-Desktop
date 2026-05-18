@@ -171,7 +171,7 @@ class TerminalSessions {
       if (
         current === session &&
         !session.disposed &&
-        session.child.exitCode === null &&
+        isNull(session.child.exitCode) &&
         !session.child.killed
       ) {
         this.commandHelper.terminateForegroundProcess(session.child.pid, 'SIGKILL')
@@ -196,7 +196,7 @@ class TerminalSessions {
       sessions.map(
         ([sessionId, session]) =>
           new Promise<void>((resolve) => {
-            if (session.disposed || session.child.exitCode !== null) {
+            if (session.disposed || isNotNull(session.child.exitCode)) {
               session.disposed = true
               this.terminalSessions.delete(sessionId)
               session.timers.dispose()
@@ -223,7 +223,7 @@ class TerminalSessions {
             killTimer = session.timers.after(
               forceKillDelayMs,
               () => {
-                if (!settled && session.child.exitCode === null && !session.child.killed) {
+                if (!settled && isNull(session.child.exitCode) && !session.child.killed) {
                   this.commandHelper.terminateForegroundProcess(session.child.pid, 'SIGKILL')
                 }
                 // 即便 SIGKILL，仍等待 'close' 触发 finish；下方兜底超时强制结算。

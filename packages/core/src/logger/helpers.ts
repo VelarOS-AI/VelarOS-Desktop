@@ -66,10 +66,10 @@ export function detectPlatform(): LogPlatform {
   if (processRef?.versions?.electron) {
     return processRef.type === 'renderer' ? 'electron-renderer' : 'electron-main'
   }
-  if (globalRef.window !== undefined && globalRef.document !== undefined) {
+  if (globalRef.window != null && globalRef.document != null) {
     return 'browser'
   }
-  if (globalRef.self !== undefined && globalRef.window === undefined) {
+  if (globalRef.self != null && globalRef.window == null) {
     return 'worker'
   }
   if (processRef?.versions?.node) {
@@ -83,7 +83,7 @@ export function detectLevel(environment: LogEnvironment): LogLevel {
 }
 
 export function shouldDispatch(record: LogRecord, transport: LogTransport): boolean {
-  if (transport.enabled === false) return false
+  if (Object.is(transport.enabled, false)) return false
   if (transport.accepts && !transport.accepts(record)) return false
   if (record.kind === 'message' && transport.minLevel) {
     return LEVEL_TO_NUMERIC[record.level] >= LEVEL_TO_NUMERIC[transport.minLevel]
@@ -109,7 +109,7 @@ export function buildConsolePayload(record: LogMessageRecord): unknown[] {
     payload.push(...record.args)
   }
 
-  if (record.error !== undefined) {
+  if (isPresent(record.error)) {
     payload.push(record.error)
   }
 
@@ -130,15 +130,15 @@ export function getGlobalProcess():
       versions?: Record<string, string>
       type?: string
     }> {
-  return typeof globalThis === 'undefined'
-    ? undefined
-    : (globalThis as {
-        process?: {
-          env?: Record<string, string>
-          versions?: Record<string, string>
-          type?: string
-        }
-      }).process
+  return (
+    globalThis as {
+      process?: {
+        env?: Record<string, string>
+        versions?: Record<string, string>
+        type?: string
+      }
+    }
+  ).process
 }
 
 export function isPromiseLike(value: unknown): value is PromiseLike<void> {
@@ -148,5 +148,5 @@ export function isPromiseLike(value: unknown): value is PromiseLike<void> {
 }
 
 export function filterDefined<T>(values: Array<T | undefined>): T[] {
-  return values.filter((value): value is T => value !== undefined)
+  return values.filter((value): value is T => isPresent(value))
 }

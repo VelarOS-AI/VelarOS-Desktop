@@ -4,6 +4,9 @@ import type { SelfIterationTargetInspector } from '@velaros/agent-runtime'
 
 import { AppError } from '@shared/error'
 import type {
+  SelfIterationAbortRunRequest,
+  SelfIterationAbortRunResult,
+  SelfIterationAbortRunTargetResult,
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
   SelfIterationEventRecord,
@@ -124,6 +127,85 @@ class SelfIterationDomainService {
     return updated
   }
 
+  /** 外部控制面安全中止 run；可选停止该 run 所属会话的运行目标。 */
+  public abortRun(input: SelfIterationAbortRunRequest): SelfIterationAbortRunResult {
+    const run = this.requireRun(input.runId)
+    this.assertDevelopmentWorkspace(input.workspaceRoot)
+    if (resolve(input.workspaceRoot) !== resolve(run.workspaceRoot)) {
+      throw new AppError('VALIDATION', 'Abort request workspace does not match the run workspace.')
+    }
+
+    const trimmedReason =
+      typeof input.reason === 'string' ? input.reason.trim() : input.reason ?? ''
+    const reason = trimmedReason || 'Run aborted by external control request.'
+    const rawRequestedBy =
+      typeof input.requestedBy === 'string'
+        ? input.requestedBy.trim()
+        : input.requestedBy
+    const requestedBy =
+      typeof rawRequestedBy === 'string' && rawRequestedBy.length === 0
+        ? null
+        : toNullable(rawRequestedBy)
+
+    if (this.isTerminalRunStatus(run.status)) {
+      return {
+        schemaVersion: 1,
+        kind: 'velaros.selfIterationRunAbortResult',
+        generatedAt: new Date().toISOString(),
+        aborted: false,
+        run,
+        event: null,
+        targetStop: {
+          requested: !!input.stopTarget,
+          attempted: false,
+          stopped: false,
+          before: null,
+          after: null,
+          skippedReason: 'Run was already terminal; target stop was not attempted.',
+          error: null,
+        },
+        nextActions: [
+          'Run was already terminal; use selfIteration.getSelfIterationRunEventTail to inspect its final events.',
+        ],
+      }
+    }
+
+    const targetStop = this.maybeStopTargetForAbort(input, run)
+    const updated = this.store.updateRun({
+      runId: run.id,
+      status: 'aborted',
+      phase: 'paused',
+      currentStep: reason,
+      continuationBrief: `Aborted: ${reason}`,
+    })
+    const event = this.store.appendEvent({
+      runId: run.id,
+      kind: 'abort',
+      title: 'Run aborted',
+      summary: reason,
+      payload: {
+        requestedBy,
+        stopTarget: !!input.stopTarget,
+        forceTarget: !!input.forceTarget,
+        targetStop,
+      },
+    })
+
+    return {
+      schemaVersion: 1,
+      kind: 'velaros.selfIterationRunAbortResult',
+      generatedAt: new Date().toISOString(),
+      aborted: true,
+      run: updated,
+      event,
+      targetStop,
+      nextActions: [
+        'Poll selfIteration.getSelfIterationRunEventTail with the returned run id to observe any remaining events.',
+        'Inspect targetStop before retrying or starting another internal AI task.',
+      ],
+    }
+  }
+
   /** 启动自迭代运行目标。 */
   public async startTarget(
     input: SelfIterationTargetStartRequest
@@ -134,19 +216,19 @@ class SelfIterationDomainService {
     const incomingOwner = this.resolveIncomingOwnerSessionId(input)
     this.assertTargetSlotAllowsIncomingOwner(incomingOwner)
 
-    const resolvedWorkspaceSessionId =
-      (<T,>(value: T) => (isPresent(value) ? value : null))(incomingOwner ??
-      (input.runId ? this.store.getRun(input.runId)?.sessionId : null))
+    const resolvedWorkspaceSessionId = toNullable(
+      incomingOwner ?? (input.runId ? this.store.getRun(input.runId)?.sessionId : null)
+    )
 
     const workspace =
-      input.useWorktree === false
+      Object.is(input.useWorktree, false)
         ? // source 模式直接运行当前工作区，主要用于手动调试；默认走隔离 worktree。
           this.targetWorkspaceStore.createSourceWorkspace(input.workspaceRoot)
         : await this.targetWorkspaceStore.prepare({
             sourceRoot: input.workspaceRoot,
             sessionId: resolvedWorkspaceSessionId,
-            runId: (isPresent(input.runId) ? input.runId : null),
-            objective: (isPresent(input.objective) ? input.objective : null),
+            runId: toNullable(input.runId),
+            objective: toNullable(input.objective),
           })
 
     const nextState = await this.targetProcessStore.start(
@@ -157,7 +239,7 @@ class SelfIterationDomainService {
     )
 
     if (!this.isTerminalSelfIterationTargetStatus(nextState.status)) {
-      this.targetOwnerChatSessionId = (isPresent(incomingOwner) ? incomingOwner : null)
+      this.targetOwnerChatSessionId = toNullable(incomingOwner)
     }
 
     return nextState
@@ -167,7 +249,7 @@ class SelfIterationDomainService {
   public stopTarget(input: SelfIterationTargetStopRequest): SelfIterationTargetProcessState {
     this.assertDevelopmentWorkspace(input.workspaceRoot)
     this.assertForeignViewerBlocked(input)
-    const next = this.targetProcessStore.stop(input.force === true)
+    const next = this.targetProcessStore.stop(!!input.force)
     this.reconcileTargetOwnership()
     return next
   }
@@ -177,14 +259,14 @@ class SelfIterationDomainService {
     this.assertDevelopmentWorkspace(request.workspaceRoot)
     this.reconcileTargetOwnership()
     const raw = this.targetProcessStore.getState()
-    return this.maskTargetForViewer(raw, (isPresent(request.chatSessionId) ? request.chatSessionId : null))
+    return this.maskTargetForViewer(raw, toNullable(request.chatSessionId))
   }
 
   /** 生成运行目标诊断。 */
   public diagnoseTarget(input: SelfIterationTargetRequest): SelfIterationTargetDiagnostic {
     this.assertDevelopmentWorkspace(input.workspaceRoot)
     this.reconcileTargetOwnership()
-    const masked = this.maskTargetForViewer(this.targetProcessStore.getState(), (isPresent(input.chatSessionId) ? input.chatSessionId : null))
+    const masked = this.maskTargetForViewer(this.targetProcessStore.getState(), toNullable(input.chatSessionId))
     return this.targetDiagnosticHelper.buildTargetDiagnostic(masked)
   }
 
@@ -233,8 +315,8 @@ class SelfIterationDomainService {
     const result = await this.targetWorkspaceStore.promote({
       sourceRoot: input.workspaceRoot,
       workspace,
-      runId: (isPresent(input.runId) ? input.runId : null),
-      commitMessage: (isPresent(input.commitMessage) ? input.commitMessage : null),
+      runId: toNullable(input.runId),
+      commitMessage: toNullable(input.commitMessage),
     })
 
     if (input.runId) {
@@ -274,7 +356,7 @@ class SelfIterationDomainService {
   public async getTargetWorktreeHasPendingChanges(request: SelfIterationTargetRequest): Promise<boolean> {
     this.assertDevelopmentWorkspace(request.workspaceRoot)
     this.reconcileTargetOwnership()
-    const target = this.maskTargetForViewer(this.targetProcessStore.getState(), (isPresent(request.chatSessionId) ? request.chatSessionId : null))
+    const target = this.maskTargetForViewer(this.targetProcessStore.getState(), toNullable(request.chatSessionId))
     const workspace = target.workspace
     if (!workspace || workspace.mode !== 'worktree') {
       return false
@@ -304,6 +386,72 @@ class SelfIterationDomainService {
     return status === 'idle' || status === 'exited' || status === 'failed'
   }
 
+  private isTerminalRunStatus(status: SelfIterationRunRecord['status']): boolean {
+    return status === 'aborted' || status === 'completed' || status === 'failed'
+  }
+
+  private maybeStopTargetForAbort(
+    input: SelfIterationAbortRunRequest,
+    run: SelfIterationRunRecord
+  ): SelfIterationAbortRunTargetResult {
+    if (!input.stopTarget) {
+      return {
+        requested: false,
+        attempted: false,
+        stopped: false,
+        before: null,
+        after: null,
+        skippedReason: 'Target stop was not requested.',
+        error: null,
+      }
+    }
+
+    this.reconcileTargetOwnership()
+    const before = this.targetProcessStore.getState()
+    if (this.isTerminalSelfIterationTargetStatus(before.status)) {
+      return {
+        requested: true,
+        attempted: false,
+        stopped: false,
+        before,
+        after: before,
+        skippedReason: 'No live self-iteration target is running.',
+        error: null,
+      }
+    }
+
+    try {
+      const after = this.stopTarget({
+        workspaceRoot: run.workspaceRoot,
+        chatSessionId: run.sessionId,
+        force: !!input.forceTarget,
+      })
+      return {
+        requested: true,
+        attempted: true,
+        stopped: true,
+        before,
+        after,
+        skippedReason: null,
+        error: null,
+      }
+    } catch (error) {
+      if (error instanceof AppError && error.code === 'PERMISSION') {
+        return {
+          requested: true,
+          attempted: false,
+          stopped: false,
+          before,
+          after: before,
+          skippedReason: error.message,
+          error: null,
+        }
+      }
+
+      throw error
+    }
+  }
+
   /** 进程已结束时丢弃归属会话，避免下一次 idle 状态误绑定旧 session。 */
   private reconcileTargetOwnership(): void {
     const raw = this.targetProcessStore.getState()
@@ -320,7 +468,7 @@ class SelfIterationDomainService {
     }
 
     if (input.runId) {
-      return (<T,>(value: T) => (isPresent(value) ? value : null))(this.store.getRun(input.runId)?.sessionId)
+      return toNullable(this.store.getRun(input.runId)?.sessionId)
     }
 
     return null

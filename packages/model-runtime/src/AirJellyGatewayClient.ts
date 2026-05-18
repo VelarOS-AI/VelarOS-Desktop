@@ -126,7 +126,7 @@ class AirJellyGatewayClient {
     if (!init) return true
     if ((init as { bodyFactory?: () => unknown }).bodyFactory) return true
     const body = (init as { body?: unknown }).body
-    if (body === undefined || body == null) return true
+    if (!isPresent(body)) return true
     if (typeof body === 'string') return true
     if (body instanceof URLSearchParams) return true
     if (body instanceof ArrayBuffer) return true

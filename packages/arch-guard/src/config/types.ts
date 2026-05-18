@@ -17,6 +17,11 @@ interface UserConfig {
   rules?: Readonly<Record<string, RuleOverride>>
   excludeDirNames?: readonly string[]
   files?: FileScopeConfig
+  /**
+   * 是否允许在 `arch-guard run` 中对带 `applyFix` 的违规尝试自动修复。
+   * CLI `--fix` / `--no-fix` 优先于本字段。
+   */
+  fix?: boolean
 }
 
 type RuleOverride =
@@ -25,6 +30,8 @@ type RuleOverride =
   | {
       severity?: SeverityLevel
       options?: Readonly<Record<string, unknown>>
+      /** `false`：该 check 报告的违规不允许自动修复（即使全局 `fix: true`）。 */
+      fix?: boolean
       /**
        * 抑制 check 内部指定的 section（按 section title 完全匹配）。
        *
@@ -52,6 +59,7 @@ interface ResolvedConfig {
   rules?: Readonly<Record<string, RuleOverride>>
   excludeDirNames?: ReadonlySet<string>
   files?: FileScopeConfig
+  fix?: boolean
 }
 
 export type { FileScopeConfig, ResolvedConfig, RuleOverride, UserConfig }

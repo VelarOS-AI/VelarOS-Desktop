@@ -68,23 +68,23 @@ export function typescriptAdapterFactory(): FileAdapterFactory {
         },
         search({ snapshot, query, maxResults, caseSensitive }) {
           const parsed = parseTs(snapshot.path, snapshot.content ?? "");
-          const ql = caseSensitive === false ? query.toLowerCase() : query;
+          const ql = Object.is(caseSensitive, false) ? query.toLowerCase() : query;
           return parsed.symbols
             .filter((symbol) => {
-              const name = caseSensitive === false ? symbol.name.toLowerCase() : symbol.name;
-              const kind = caseSensitive === false ? symbol.kind.toLowerCase() : symbol.kind;
+              const name = Object.is(caseSensitive, false) ? symbol.name.toLowerCase() : symbol.name;
+              const kind = Object.is(caseSensitive, false) ? symbol.kind.toLowerCase() : symbol.kind;
               const container = symbol.container ?? "";
-              const c = caseSensitive === false ? container.toLowerCase() : container;
+              const c = Object.is(caseSensitive, false) ? container.toLowerCase() : container;
               return name.includes(ql) || kind.includes(ql) || c.includes(ql);
             })
             .slice(0, maxResults ?? 50)
             .map((symbol) => {
               const exact =
-                caseSensitive === false
+                Object.is(caseSensitive, false)
                   ? symbol.name.toLowerCase() === query.toLowerCase()
                   : symbol.name === query;
               const partial =
-                caseSensitive === false
+                Object.is(caseSensitive, false)
                   ? symbol.name.toLowerCase().includes(query.toLowerCase())
                   : symbol.name.includes(query);
               return {

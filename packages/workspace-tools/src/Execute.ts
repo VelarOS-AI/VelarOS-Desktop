@@ -173,7 +173,7 @@ const runCommand: VelaTool<{
     // 先做策略分析，判断是否危险、是否可能长期运行、涉及哪些端口。
     const plan = analyzeCommandExecution(command)
     const shouldRunInBackground =
-      background === true || (background !== false && plan.shouldStartInBackground)
+      background || ((background ?? true) && plan.shouldStartInBackground)
 
     // 如果要后台启动，必须确认当前系统运行时允许 background commands。
     if (shouldRunInBackground && !ctx.system.canStartBackgroundCommands()) {
@@ -226,7 +226,7 @@ const runCommand: VelaTool<{
         ...result.backgroundProcess,
         ports: plan.ports,
         reason: plan.reason,
-        autoStarted: plan.shouldStartInBackground && background !== true,
+        autoStarted: plan.shouldStartInBackground && !background,
       },
     }
   },

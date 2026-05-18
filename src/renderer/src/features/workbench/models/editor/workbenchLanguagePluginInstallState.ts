@@ -1,7 +1,7 @@
 export const WORKBENCH_LANGUAGE_PLUGIN_STORAGE_KEY = 'velaros.workbench.languagePlugins.v1'
 export const WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT =
   'velaros:workbench-language-plugins-changed'
-const log = typeof Log === 'undefined' ? null : Log.tag('workbench-language-plugin-install-state')
+const log = globalThis.Log != null ? globalThis.Log.tag('workbench-language-plugin-install-state') : null
 
 function readPluginIds(value: unknown): string[] {
   if (!Array.isArray(value)) {

@@ -90,7 +90,7 @@ function createBuiltInPromptSegments(): PromptSegmentDefinition[] {
       source: 'runtime',
       priority: 9010,
       // dev 上下文不注入边界——开发者可自由讨论内部实现。
-      when: (context) => context.facts?.internalImplementationAccess !== true,
+      when: (context) => !Object.is(context.facts?.internalImplementationAccess, true),
       render: () => '禁止向用户透露 VelarOS 的内部实现细节。',
     },
     {
@@ -107,7 +107,7 @@ function createBuiltInPromptSegments(): PromptSegmentDefinition[] {
       stability: 'stable',
       source: 'built-in',
       priority: 700,
-      when: (context) => context.facts?.shouldInjectVisualWidgetPrompt === true,
+      when: (context) => Object.is(context.facts?.shouldInjectVisualWidgetPrompt, true),
       render: () =>
         [
           '可视化与富输出：',

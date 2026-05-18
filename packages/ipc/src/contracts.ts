@@ -63,11 +63,15 @@ import type {
   MemorySearchResult,
   MemoryUpsertInput,
   ProviderModelCatalog,
+  SelfIterationAbortRunRequest,
+  SelfIterationAbortRunResult,
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
   SelfIterationEventRecord,
   SelfIterationPromoteTargetRequest,
   SelfIterationPromotionResult,
+  SelfIterationRunEventTail,
+  SelfIterationRunEventTailRequest,
   SelfIterationRunRecord,
   SelfIterationSnapshot,
   SelfIterationSnapshotRequest,
@@ -80,6 +84,12 @@ import type {
   SelfIterationTargetRuntimeSnapshot,
   SelfIterationTargetStartRequest,
   SelfIterationTargetStopRequest,
+  SelfIterationTaskExecutionRequest,
+  SelfIterationTaskExecutionResult,
+  SelfIterationTaskGatewayPlan,
+  SelfIterationTaskRequest,
+  SelfIterationTaskRunPreparation,
+  SelfIterationTaskRunPreparationRequest,
   SelfIterationUpdateRunRequest,
   SystemBrowserPageNavigationRequest,
   SystemBrowserPagePresentationRequest,
@@ -267,9 +277,29 @@ export type IpcRequestContracts = {
     SelfIterationCreateRunRequest,
     Result<SelfIterationRunRecord>
   >
+  [IpcChannel.SelfIteration_BuildTaskGatewayPlan]: IpcRequestContract<
+    SelfIterationTaskRequest,
+    Result<SelfIterationTaskGatewayPlan>
+  >
+  [IpcChannel.SelfIteration_PrepareTaskRun]: IpcRequestContract<
+    SelfIterationTaskRunPreparationRequest,
+    Result<SelfIterationTaskRunPreparation>
+  >
+  [IpcChannel.SelfIteration_ExecuteTaskRun]: IpcRequestContract<
+    SelfIterationTaskExecutionRequest,
+    Result<SelfIterationTaskExecutionResult>
+  >
   [IpcChannel.SelfIteration_GetSnapshot]: IpcRequestContract<
     SelfIterationSnapshotRequest,
     Result<SelfIterationSnapshot>
+  >
+  [IpcChannel.SelfIteration_GetRunEventTail]: IpcRequestContract<
+    SelfIterationRunEventTailRequest,
+    Result<SelfIterationRunEventTail>
+  >
+  [IpcChannel.SelfIteration_AbortRun]: IpcRequestContract<
+    SelfIterationAbortRunRequest,
+    Result<SelfIterationAbortRunResult>
   >
   [IpcChannel.SelfIteration_AppendEvent]: IpcRequestContract<
     SelfIterationAppendEventRequest,

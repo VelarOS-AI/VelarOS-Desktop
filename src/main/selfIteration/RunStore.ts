@@ -133,14 +133,17 @@ class SelfIterationRunStore extends Singleton {
 
   /** 获取当前自迭代快照：activeRun、recentRuns、events 和 resumeBrief。 */
   public getSnapshot(request: SelfIterationSnapshotRequest): SelfIterationSnapshot {
+    const scope = request.scope ?? 'session'
+    const runLimit = this.normalizeLimit(request.runLimit, DEFAULT_RUN_LIMIT, MAX_RUN_LIMIT)
     const activeRun = request.runId
       ? this.getRun(request.runId)
-      : this.getLatestRun(request.sessionId, request.workspaceRoot)
-    const recentRuns = this.listRuns(
-      request.sessionId,
-      request.workspaceRoot,
-      this.normalizeLimit(request.runLimit, DEFAULT_RUN_LIMIT, MAX_RUN_LIMIT)
-    )
+      : scope === 'workspace'
+        ? this.getLatestWorkspaceRun(request.workspaceRoot)
+        : this.getLatestRun(request.sessionId, request.workspaceRoot)
+    const recentRuns =
+      scope === 'workspace'
+        ? this.listWorkspaceRuns(request.workspaceRoot, runLimit)
+        : this.listRuns(request.sessionId, request.workspaceRoot, runLimit)
     const events = activeRun
       ? this.listEvents(
           activeRun.id,
@@ -247,11 +250,28 @@ class SelfIterationRunStore extends Singleton {
       SELECT *
       FROM self_iteration_runs
       WHERE session_id = ? AND workspace_root = ?
-      ORDER BY updated_at DESC
+      ORDER BY updated_at DESC, created_at DESC
       LIMIT 1
     `
       )
       .get(sessionId, workspaceRoot) as SelfIterationRunRow | undefined
+
+    return row ? this.mapRunRow(row) : null
+  }
+
+  /** 查询当前工作区最近一个 run，不限制发起会话。 */
+  private getLatestWorkspaceRun(workspaceRoot: string): Nullable<SelfIterationRunRecord> {
+    const row = this.db
+      .prepare(
+        `
+      SELECT *
+      FROM self_iteration_runs
+      WHERE workspace_root = ?
+      ORDER BY updated_at DESC, created_at DESC
+      LIMIT 1
+    `
+      )
+      .get(workspaceRoot) as SelfIterationRunRow | undefined
 
     return row ? this.mapRunRow(row) : null
   }
@@ -268,11 +288,28 @@ class SelfIterationRunStore extends Singleton {
       SELECT *
       FROM self_iteration_runs
       WHERE session_id = ? AND workspace_root = ?
-      ORDER BY updated_at DESC
+      ORDER BY updated_at DESC, created_at DESC
       LIMIT ?
     `
       )
       .all(sessionId, workspaceRoot, limit) as unknown as SelfIterationRunRow[]
+
+    return rows.map((row) => this.mapRunRow(row))
+  }
+
+  /** 列出当前工作区最近 run，不限制发起会话。 */
+  private listWorkspaceRuns(workspaceRoot: string, limit: number): SelfIterationRunRecord[] {
+    const rows = this.db
+      .prepare(
+        `
+      SELECT *
+      FROM self_iteration_runs
+      WHERE workspace_root = ?
+      ORDER BY updated_at DESC, created_at DESC
+      LIMIT ?
+    `
+      )
+      .all(workspaceRoot, limit) as unknown as SelfIterationRunRow[]
 
     return rows.map((row) => this.mapRunRow(row))
   }

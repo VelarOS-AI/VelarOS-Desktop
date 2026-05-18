@@ -101,7 +101,7 @@ function refineRecursiveTraversalInput(
   value: RecursiveTraversalInput,
   refinementContext: z.RefinementCtx
 ): void {
-  if (value.recursive === true && typeof value.maxDepth !== 'number') {
+  if (value.recursive && typeof value.maxDepth !== 'number') {
     addCustomIssue(
       refinementContext,
       ['maxDepth'],

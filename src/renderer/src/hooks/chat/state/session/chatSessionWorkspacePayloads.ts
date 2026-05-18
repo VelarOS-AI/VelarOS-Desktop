@@ -105,8 +105,8 @@ function stripToolResultBlock(block: ToolCallBlock): ToolCallBlock {
   }
 
   if (
-    block.result === undefined &&
-    block.serializedResult === undefined &&
+    !isPresent(block.result) &&
+    !isPresent(block.serializedResult) &&
     !block.resultStoredInWorkspace
   ) {
     return sanitizedBlock
@@ -128,7 +128,7 @@ function hydrateToolResultBlock(
     return block
   }
 
-  if (block.result !== undefined || block.serializedResult !== undefined) {
+  if (isPresent(block.result) || isPresent(block.serializedResult)) {
     return {
       ...block,
       resultStoredInWorkspace: undefined,
@@ -157,7 +157,7 @@ function stripToolResultEvent(event: ChatTraceEvent): ChatTraceEvent {
     return event
   }
 
-  if (event.result === undefined && !event.resultStoredInWorkspace) {
+  if (!isPresent(event.result) && !event.resultStoredInWorkspace) {
     return event
   }
 
@@ -176,7 +176,7 @@ function hydrateToolResultEvent(
     return event
   }
 
-  if (event.result !== undefined) {
+  if (isPresent(event.result)) {
     return {
       ...event,
       resultStoredInWorkspace: undefined,
@@ -244,7 +244,7 @@ function collectToolResults(
 
   session.messages.forEach((message) => {
     message.blocks.forEach((block) => {
-      if (block.type !== 'tool-call' || block.result === undefined) {
+      if (block.type !== 'tool-call' || !isPresent(block.result)) {
         return
       }
 
@@ -257,7 +257,7 @@ function collectToolResults(
   })
 
   session.trace.forEach((event) => {
-    if (event.kind !== 'tool-finish' || event.result === undefined || !event.toolCallId) {
+    if (event.kind !== 'tool-finish' || !isPresent(event.result) || !event.toolCallId) {
       return
     }
 
@@ -300,12 +300,12 @@ export function sessionNeedsWorkspacePayloadHydration(session: ChatSession): boo
           (block) =>
             block.type === 'tool-call' &&
             block.resultStoredInWorkspace &&
-            block.result === undefined
+            !isPresent(block.result)
         )
     ) ||
     session.trace.some(
       (event) =>
-        event.kind === 'tool-finish' && event.resultStoredInWorkspace && event.result === undefined
+        event.kind === 'tool-finish' && event.resultStoredInWorkspace && !isPresent(event.result)
     )
   )
 }

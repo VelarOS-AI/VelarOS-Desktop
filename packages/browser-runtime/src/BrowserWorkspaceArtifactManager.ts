@@ -159,7 +159,7 @@ class BrowserWorkspaceArtifactManager {
     const manifest = await this.ensureManifest(input.context)
     const relativePath = buildBrowserArtifactRelativePath(input.kind, input.format, input.name)
     const result = await this.access.writeFile(relativePath, input.content, {
-      overwrite: input.overwrite === true,
+      overwrite: !!input.overwrite,
     })
 
     return {

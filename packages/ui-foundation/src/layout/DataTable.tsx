@@ -123,10 +123,10 @@ export interface DataTableProps<T> {
 
 function colStyle(width?: number | string, minWidth?: number | string) {
   const style: CSSProperties = {}
-  if (width !== undefined) {
+  if (isPresent(width)) {
     style.width = typeof width === 'number' ? `${width}px` : width
   }
-  if (minWidth !== undefined) {
+  if (isPresent(minWidth)) {
     style.minWidth = typeof minWidth === 'number' ? `${minWidth}px` : minWidth
   }
   return !Object.keys(style).isEmpty ? style : undefined
@@ -259,7 +259,7 @@ function DataTableInner<T>({
   rowSelection,
 }: DataTableProps<T>): ReactElement {
   const hasSelection = !!rowSelection
-  const selectionFit = !!(rowSelection && rowSelection.columnWidth === undefined)
+  const selectionFit = !!(rowSelection && !isPresent(rowSelection.columnWidth))
   const selectionColWidth = rowSelection?.columnWidth ?? 36
   const selectionNarrow = !selectionFit && selectionColWidth <= 32
   const colCount = columns.length + (hasSelection ? 1 : 0)
@@ -365,7 +365,7 @@ function DataTableInner<T>({
   const showFooter = !!(footerSlot ?? (pagination && !loading))
 
   const tableScrollStyle = useMemo(() => {
-    if (bodyMaxHeight === undefined) {
+    if (!isPresent(bodyMaxHeight)) {
       return undefined
     }
 
@@ -394,7 +394,7 @@ function DataTableInner<T>({
         className={cn(
           'velar-data-table-table-scroll',
           scrollableBody && 'velar-data-table-table-scroll-scroll-body',
-          bodyMaxHeight !== undefined && !scrollableBody && 'velar-data-table-table-scroll-capped',
+          isPresent(bodyMaxHeight) && !scrollableBody && 'velar-data-table-table-scroll-capped',
         )}
         style={tableScrollStyle}
       >
@@ -520,7 +520,7 @@ function DataTableInner<T>({
                           aria-hidden
                         />
                       )}
-                      {emptySlot != null && emptySlot !== false ? (
+                      {emptySlot != null && !Object.is(emptySlot, false) ? (
                         <div className={'velar-data-table-empty-slot-wrap'}>{emptySlot}</div>
                       ) : null}
                     </div>

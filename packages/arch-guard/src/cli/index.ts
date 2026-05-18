@@ -28,6 +28,8 @@ Common options:
   --no-baseline                Ignore baseline file.
   --baseline-path <path>       Override baseline file path.
   --no-prune-stale-baseline    Keep stale baseline entries during run.
+  --fix                        Apply supported auto-fixes after checks (overrides config fix flag).
+  --no-fix                     Disable auto-fix (overrides config when fix is enabled).
   --log-level <error|warn|info|debug>
   --json                       (verify / list) Emit machine-readable JSON output.
   --by-tag                     (list) Group checks by tag instead of listing each one.

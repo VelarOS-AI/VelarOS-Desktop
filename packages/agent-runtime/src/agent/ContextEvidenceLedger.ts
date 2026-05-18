@@ -336,8 +336,8 @@ class ContextEvidenceLedger {
       }
 
       const content = readString(item, 'content') ?? readString(item, 'text') ?? ''
-      const stale = item.stale === true
-      const truncated = item.truncated === true
+      const stale = Object.is(item.stale, true)
+      const truncated = Object.is(item.truncated, true)
       const totalChars = readNumber(item, 'totalChars')
       const returnedChars = readNumber(item, 'returnedChars')
       const sizeHint =

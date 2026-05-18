@@ -539,6 +539,10 @@
   line-height: var(--ui-line-compact);
 }
 
+.externalTaskDecisionActions {
+  @apply flex shrink-0 flex-wrap items-center justify-end gap-2;
+}
+
 .targetRuntimeLocation {
   @apply min-w-0 max-w-[18rem] truncate font-mono;
 }
@@ -809,7 +813,8 @@
     width: auto;
   }
 
-  .targetRuntimeStreamCard > button {
+  .targetRuntimeStreamCard > button,
+  .externalTaskDecisionActions {
     @apply shrink-0;
   }
 

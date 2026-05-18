@@ -152,7 +152,7 @@ export class ToolExecutor {
       await Promise.allSettled(promises)
     }
 
-    return this.tools.filter((t) => t.result !== undefined).map((t) => t.result!)
+    return this.tools.filter((t) => isPresent(t.result)).map((t) => t.result!)
   }
 
   public getTerminalError(): LooseOptional<AppError> {

@@ -7,7 +7,7 @@ class BrowserWaitForSelectorScriptBuilder {
   public buildWaitForSelectorScript(options: BrowserWaitForSelectorOptions): string {
     const payload = JSON.stringify({
       selector: options.selector,
-      visible: options.visible === true,
+      visible: !!options.visible,
       timeoutMs: this.clampInteger(options.timeoutMs, 1, 60_000, 5_000),
     })
 

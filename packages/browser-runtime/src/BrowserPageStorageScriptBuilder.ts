@@ -5,9 +5,9 @@ class BrowserPageStorageScriptBuilder {
   /** 根据选项读取 localStorage、sessionStorage 和 document.cookie。 */
   public buildPageStorageScript(options: BrowserPageStorageOptions): string {
     const payload = JSON.stringify({
-      includeLocalStorage: options.includeLocalStorage !== false,
-      includeSessionStorage: options.includeSessionStorage !== false,
-      includeCookies: options.includeCookies === true,
+      includeLocalStorage: options.includeLocalStorage ?? true,
+      includeSessionStorage: options.includeSessionStorage ?? true,
+      includeCookies: !!options.includeCookies,
       limit: this.clampInteger(options.limit, 1, 300, 100),
       maxValueChars: this.clampInteger(options.maxValueChars, 1, 50_000, 4_000),
     })

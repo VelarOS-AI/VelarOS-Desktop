@@ -48,7 +48,7 @@ export function extractSelfIterationPromotionIntent(
 
   try {
     const parsed: unknown = JSON.parse(rawJson)
-    if (!isRecord(parsed) || parsed.ready !== true) {
+    if (!isRecord(parsed) || !Object.is(parsed.ready, true)) {
       return null
     }
 
@@ -57,7 +57,7 @@ export function extractSelfIterationPromotionIntent(
     return {
       ready: true,
       reason: reason || '模型在分身验证后请求提升分支。',
-      requiresHostRestart: parsed.requiresHostRestart === true,
+      requiresHostRestart: Object.is(parsed.requiresHostRestart, true),
       restartReason: restartReason || null,
     }
   } catch (error) {

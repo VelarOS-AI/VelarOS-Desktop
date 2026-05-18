@@ -363,7 +363,7 @@ function collectToolResultReferences(history: ModelMessage[]): ToolResultReferen
 function isAlreadyTruncatedSummary(value: string): boolean {
   try {
     const parsed = JSON.parse(value)
-    return !!parsed && typeof parsed === 'object' && parsed.__truncated === true
+    return !!parsed && typeof parsed === 'object' && Object.is(parsed.__truncated, true)
   } catch {
     // arch-guard:silent-catch-ok 这里预期会遇到非 JSON 工具输出，false 是显式兜底值。
     return false

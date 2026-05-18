@@ -147,7 +147,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       !options?.skipHighRiskUserApproval;
     if (providerDecision?.requireApproval || needsHighRiskApproval) {
       const approved = await this.providers.approval?.approve({ action, paths, risk, reason: providerDecision?.reason ?? `Approval required for ${action}`, data });
-      if (approved === false) throw new WorkspaceError("PERMISSION_DENIED", `Approval denied for ${action}`);
+      if (Object.is(approved, false)) throw new WorkspaceError("PERMISSION_DENIED", `Approval denied for ${action}`);
     }
   }
 
@@ -195,8 +195,8 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     let truncated = false;
 
     const allowRg =
-      this.policy.enableRipgrepSearch !== false &&
-      processed.useRipgrep !== false &&
+      this.policy.enableRipgrepSearch &&
+      (processed.useRipgrep ?? true) &&
       !!this.providers.command;
 
     if (allowRg) {
@@ -729,7 +729,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
 
 export async function createWorkspace(options: CreateWorkspaceOptions): Promise<Workspace> {
   const workspace = new Workspace(options);
-  if (options.includeBuiltinPlugins !== false) await workspace.install(corePlugin());
+  if (options.includeBuiltinPlugins ?? true) await workspace.install(corePlugin());
   for (const plugin of options.plugins ?? []) await workspace.install(plugin);
   return workspace;
 }

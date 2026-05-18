@@ -62,7 +62,7 @@ function buildRecipeStepPlan(
   inputs: Record<string, string>
 ): BrowserRecipeStepPlan {
   // condition 支持 {{inputName}} 占位；解析后为空则跳过该步骤。
-  if (step.condition !== undefined && step.condition != null) {
+  if (isPresent(step.condition)) {
     const resolved = step.condition.replace(/\{\{(\w+)\}\}/g, (_m, key) => inputs[key] ?? '')
     if (!resolved.trim()) {
       return {

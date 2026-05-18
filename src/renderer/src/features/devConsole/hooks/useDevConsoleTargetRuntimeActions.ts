@@ -1,9 +1,7 @@
 import { AppError } from '@shared/error'
 import { useMemoizedFn } from '@hooks/generic'
 import type { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import { sleepMs } from '@utils/async/sleepMs'
 import type { useDevConsoleLocalState } from '@/features/devConsole/hooks/useDevConsoleLocalState'
-import type { DevelopmentWorkspaceLock } from '@/features/devConsole/hooks/useDevelopmentWorkspaceLock'
 import type { SelfIterationLedgerState } from '@/features/devConsole/hooks/useSelfIterationLedger'
 import type { SelfIterationTargetState } from '@/features/devConsole/hooks/useSelfIterationTarget'
 
@@ -13,14 +11,9 @@ type MessagingRefs = Pick<ReturnType<typeof useStableGlobalMessageTranslate>, 'm
 
 export interface UseDevConsoleTargetRuntimeActionsInput extends MessagingRefs {
   targetIsLive: boolean
-  targetCommand: string
-  draftObjective: string
-  activeSelfRun: SelfIterationLedgerState['activeRun']
   mergeDevConsole: MergeDevConsole
-  selfTarget: Pick<SelfIterationTargetState, 'start' | 'stop'>
-  selfIteration: Pick<SelfIterationLedgerState, 'ensureRun' | 'appendEvent'>
-  workspaceLock: Pick<DevelopmentWorkspaceLock, 'ensureActiveRoot'>
-  closedLoopDefaultObjective: string
+  selfTarget: Pick<SelfIterationTargetState, 'stop'>
+  selfIteration: Pick<SelfIterationLedgerState, 'appendEvent'>
 }
 
 export interface UseDevConsoleTargetRuntimeActionsResult {
@@ -28,8 +21,6 @@ export interface UseDevConsoleTargetRuntimeActionsResult {
     reason: string,
   ) => Promise<{ ok: boolean; skipped: boolean; message?: string }>
   handleStopTargetFromOverlay: () => Promise<void>
-  handleStartTarget: () => Promise<void>
-  handleRestartTarget: () => Promise<void>
 }
 
 export function useDevConsoleTargetRuntimeActions(
@@ -37,16 +28,11 @@ export function useDevConsoleTargetRuntimeActions(
 ): UseDevConsoleTargetRuntimeActionsResult {
   const {
     targetIsLive,
-    targetCommand,
-    draftObjective,
-    activeSelfRun,
     mergeDevConsole,
     selfTarget,
     selfIteration,
-    workspaceLock,
     messageLatest,
     tLatest,
-    closedLoopDefaultObjective,
   } = input
 
   const stopTargetAfterInterruption = useMemoizedFn(async function stopTargetAfterInterruption(
@@ -114,90 +100,8 @@ export function useDevConsoleTargetRuntimeActions(
     }
   })
 
-  const handleStartTarget = useMemoizedFn(async (): Promise<void> => {
-    try {
-      const objective =
-        draftObjective.trim() || activeSelfRun?.objective || closedLoopDefaultObjective
-      const run = activeSelfRun ?? (await selfIteration.ensureRun(objective))
-      const target = await selfTarget.start(targetCommand.trim() || undefined, {
-        runId: run.id,
-        objective,
-        useWorktree: true,
-      })
-      if (target) {
-        if (target.workspace?.targetRoot) {
-          mergeDevConsole({ iterationWorkspaceRoot: target.workspace.targetRoot })
-          await workspaceLock.ensureActiveRoot(target.workspace.targetRoot)
-        }
-        await selfIteration
-          .appendEvent({
-            kind: 'note',
-            title: '分身已启动',
-            summary: target.command,
-            payload: {
-              pid: target.pid,
-              logPath: target.logPath,
-              remoteDebuggingPort: target.remoteDebuggingPort,
-              targetWorkspace: target.workspace,
-            },
-          })
-          .catch(() => null)
-      }
-    } catch (error) {
-      messageLatest.current.open({
-        title: tLatest.current('devConsole.targetStartFailedTitle'),
-        description: AppError.from(error).message,
-        tone: 'error',
-        showClose: true,
-      })
-    }
-  })
-
-  const handleRestartTarget = useMemoizedFn(async (): Promise<void> => {
-    try {
-      const objective =
-        draftObjective.trim() || activeSelfRun?.objective || closedLoopDefaultObjective
-      const run = activeSelfRun ?? (await selfIteration.ensureRun(objective))
-      await selfTarget.stop(true)
-      await sleepMs(800)
-      const target = await selfTarget.start(targetCommand.trim() || undefined, {
-        runId: run.id,
-        objective,
-        useWorktree: true,
-      })
-      if (target) {
-        if (target.workspace?.targetRoot) {
-          mergeDevConsole({ iterationWorkspaceRoot: target.workspace.targetRoot })
-          await workspaceLock.ensureActiveRoot(target.workspace.targetRoot)
-        }
-        await selfIteration
-          .appendEvent({
-            kind: 'note',
-            title: '分身已重启',
-            summary: target.command,
-            payload: {
-              pid: target.pid,
-              logPath: target.logPath,
-              remoteDebuggingPort: target.remoteDebuggingPort,
-              targetWorkspace: target.workspace,
-            },
-          })
-          .catch(() => null)
-      }
-    } catch (error) {
-      messageLatest.current.open({
-        title: tLatest.current('devConsole.targetRestartFailedTitle'),
-        description: AppError.from(error).message,
-        tone: 'error',
-        showClose: true,
-      })
-    }
-  })
-
   return {
     stopTargetAfterInterruption,
     handleStopTargetFromOverlay,
-    handleStartTarget,
-    handleRestartTarget,
   }
 }

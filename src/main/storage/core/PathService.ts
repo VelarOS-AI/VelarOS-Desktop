@@ -69,7 +69,7 @@ class StoragePathService extends Singleton {
 
   /** 判断是否处于开发环境，开发环境会把数据放到项目内的 dev storage。 */
   private isDevelopmentEnvironment(): boolean {
-    return env.NODE_ENV === 'development' || app?.isPackaged === false
+    return env.NODE_ENV === 'development' || !app?.isPackaged
   }
 
   /** 获取应用数据根目录。 */

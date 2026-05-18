@@ -131,8 +131,17 @@ export const rendererIpc = {
     getDevelopmentWorkspaceRoot: () => invokeIpc(IpcChannel.System_GetDevelopmentWorkspaceRoot),
     captureWindow: () => invokeIpc(IpcChannel.System_CaptureWindow),
     getSelfIterationSnapshot: (request) => invokeIpc(IpcChannel.SelfIteration_GetSnapshot, request),
+    getSelfIterationRunEventTail: (request) =>
+      invokeIpc(IpcChannel.SelfIteration_GetRunEventTail, request),
+    abortSelfIterationRun: (request) => invokeIpc(IpcChannel.SelfIteration_AbortRun, request),
     appendSelfIterationEvent: (request) => invokeIpc(IpcChannel.SelfIteration_AppendEvent, request),
     createSelfIterationRun: (request) => invokeIpc(IpcChannel.SelfIteration_CreateRun, request),
+    buildSelfIterationTaskGatewayPlan: (request) =>
+      invokeIpc(IpcChannel.SelfIteration_BuildTaskGatewayPlan, request),
+    prepareSelfIterationTaskRun: (request) =>
+      invokeIpc(IpcChannel.SelfIteration_PrepareTaskRun, request),
+    executeSelfIterationTaskRun: (request) =>
+      invokeIpc(IpcChannel.SelfIteration_ExecuteTaskRun, request),
     updateSelfIterationRun: (request) => invokeIpc(IpcChannel.SelfIteration_UpdateRun, request),
     getSelfIterationTargetState: (request) =>
       invokeIpc(IpcChannel.SelfIteration_GetTargetState, request),

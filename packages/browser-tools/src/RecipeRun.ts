@@ -47,7 +47,7 @@ async function runBrowserRecipeSkeleton(input: RunBrowserRecipeSkeletonInput, ct
   const providedInputs = inputs ?? {}
   // 真实执行和 dryRun 都先构建计划，统一处理输入缺失、条件和 maxSteps。
   const executionPlan = buildRecipeExecutionPlan(recipe, providedInputs, maxSteps)
-  if (!executionPlan.missingInputs.isEmpty && dryRun !== true) {
+  if (!executionPlan.missingInputs.isEmpty && !dryRun) {
     throw new AppError(
       'VALIDATION',
       `recipe 输入缺失：${executionPlan.missingInputs.map((missingInput) => missingInput.name).join(', ')}`
@@ -56,7 +56,7 @@ async function runBrowserRecipeSkeleton(input: RunBrowserRecipeSkeletonInput, ct
   let beforeSnapshot = null
   let afterSnapshot = null
   let snapshotSaveSkippedReason: Nullable<string> = null
-  const shouldSaveSnapshots = dryRun !== true && saveSnapshots !== false
+  const shouldSaveSnapshots = !dryRun && (saveSnapshots ?? true)
 
   // 真实执行前保存 before snapshot，方便比较自动化前后页面。
   if (shouldSaveSnapshots) {
@@ -74,7 +74,7 @@ async function runBrowserRecipeSkeleton(input: RunBrowserRecipeSkeletonInput, ct
 
   // dryRun 只返回预览；真实执行才会逐步调用 browser.performTargetAction。
   const stepResults: BrowserRecipeRunStepResult[] =
-    dryRun === true
+    dryRun
       ? [...executionPlan.previewStepResults]
       : await executeBrowserRecipeSteps(
           {
@@ -116,7 +116,7 @@ async function runBrowserRecipeSkeleton(input: RunBrowserRecipeSkeletonInput, ct
   const runRecord = buildBrowserRecipeRunRecord({
     recipePath,
     recipe,
-    dryRun: dryRun === true,
+    dryRun: !!dryRun,
     startedAt,
     finishedAt,
     activeBrowserContext: currentContext,
@@ -131,7 +131,7 @@ async function runBrowserRecipeSkeleton(input: RunBrowserRecipeSkeletonInput, ct
     recipe,
     runRecord,
     currentContext,
-    dryRun: dryRun === true,
+    dryRun: !!dryRun,
     saveRun,
     runName,
   })
@@ -149,7 +149,7 @@ async function runBrowserRecipeSkeleton(input: RunBrowserRecipeSkeletonInput, ct
     optionalInputNames: runRecord.optionalInputNames,
     unusedInputNames: runRecord.unusedInputNames,
     missingInputs: runRecord.missingInputs,
-    dryRun: dryRun === true,
+    dryRun: !!dryRun,
     snapshotArtifacts: runRecord.snapshotArtifacts,
     snapshotSaveSkippedReason,
     runArtifact,

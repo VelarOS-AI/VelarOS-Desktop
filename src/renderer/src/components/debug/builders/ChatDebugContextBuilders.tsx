@@ -25,7 +25,7 @@ function buildModelRequestPayload(snapshot: ChatTurnContextSnapshot): Record<str
 }
 
 function extractChangedValue(current: unknown, previous: unknown): unknown | undefined {
-  if (previous === undefined) {
+  if (!isPresent(previous)) {
     return current
   }
 
@@ -52,7 +52,7 @@ function extractChangedValue(current: unknown, previous: unknown): unknown | und
 
   Object.keys(currentRecord).forEach((key) => {
     const changed = extractChangedValue(currentRecord[key], previousRecord[key])
-    if (changed !== undefined) {
+    if (isPresent(changed)) {
       diff[key] = changed
     }
   })
@@ -128,7 +128,7 @@ function buildContextContent(
   blocks.push(
     renderSection(
       translateMessage(locale, 'debug.contextModelRequest'),
-      requestDiff !== undefined ? (
+      isPresent(requestDiff) ? (
         <pre className={styles.code}>{formatDebugValue(requestDiff)}</pre>
       ) : (
         <Paragraph spacing="none" className={styles.empty}>
@@ -141,7 +141,7 @@ function buildContextContent(
   blocks.push(
     renderSection(
       translateMessage(locale, 'debug.contextModelResponse'),
-      responseDiff !== undefined ? (
+      isPresent(responseDiff) ? (
         <pre className={styles.code}>{formatDebugValue(responseDiff)}</pre>
       ) : (
         <Paragraph spacing="none" className={styles.empty}>

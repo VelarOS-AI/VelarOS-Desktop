@@ -33,7 +33,6 @@ import {
   type PageRouteRenderContext,
   renderPageRoute,
 } from '@/config/pages.config'
-import { readPendingSelfIterationRestartResumeIds } from '@/features/devConsole/selfIteration/selfIterationRestartResume'
 import { useI18n } from '@/i18n'
 
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
@@ -115,11 +114,8 @@ function MainApp(): ReactElement {
     conversationVersion,
     isStreaming,
     runtime,
-    selectSession,
-    sessions,
     ensureSessionKind,
   } = useChat()
-  const handledRestartResumeRef = useRef<string>(null)
   const browserLayoutWasActiveRef = useRef(false)
   const page = getPageIdFromPath(location.pathname)
   const pageDefinition = getPageDefinition(page)
@@ -219,26 +215,6 @@ function MainApp(): ReactElement {
     pageDefinition,
     requestedTabParam,
   ])
-
-  // 宿主机重启后若 localStorage 中有待恢复的运行，则选中对应会话并导航到 Dev Console。
-  useEffect(() => {
-    if (!devConsoleEnabled) {
-      return
-    }
-
-    const pendingResume = readPendingSelfIterationRestartResumeIds()
-    if (!pendingResume || handledRestartResumeRef.current === pendingResume.runId) {
-      return
-    }
-
-    handledRestartResumeRef.current = pendingResume.runId
-    if (sessions.some((session) => session.id === pendingResume.sessionId)) {
-      selectSession(pendingResume.sessionId)
-    }
-    if (location.pathname !== getPagePath('devConsole')) {
-      void navigate(getPagePath('devConsole'), { replace: true })
-    }
-  }, [devConsoleEnabled, location.pathname, navigate, selectSession, sessions])
 
   const latestUserMessage = [...messages].reverse().find((message) => message.role === 'user')
   const gitSummaryRefreshKey = [

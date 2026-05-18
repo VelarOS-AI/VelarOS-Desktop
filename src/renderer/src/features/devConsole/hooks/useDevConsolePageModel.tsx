@@ -1,51 +1,42 @@
 /**
- * Dev Console 页面 model：自我迭代闭环、监督循环、目标 chat 等 state 与 handlers；布局由 `DevConsolePagePresentation` 消费 context。
+ * Dev Console 页面 model：外部任务观察、内部 AI debug chat、目标 chat 与运行账本；布局由 `DevConsolePagePresentation` 消费 context。
  */
 import { useEffect, useMemo } from 'react'
 
+import { AppError } from '@shared/error'
+import { Result } from '@shared/result'
 import type { TeamStrategy } from '@shared/types'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChat, useChatConfig, useChatPreflight } from '@hooks/chat'
+import { useChatPreflightNoticeToast } from '@hooks/chat/conversation/useChatPreflightNoticeToast'
 import { useDraggableOverlay } from '@hooks/ui/useDraggableOverlay'
 import { useScrollToBottom } from '@hooks/ui/useScrollToBottom'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
 import { getLatestTraceTurnActivitySummary, getLiveTraceSummary } from '@utils/chat/chatTrace.utils'
 import { buildDevConsoleBackgroundConsoleItems } from '@/features/devConsole/buildDevConsoleBackgroundConsoleItems'
-import { createDevConsoleRunClosedLoopPass } from '@/features/devConsole/devConsoleRunClosedLoopPass'
-import { createDispatchSelfIterationPrompt } from '@/features/devConsole/devConsoleSelfIterationDispatch'
-import { createDevConsoleSupervisorLoopHandlers } from '@/features/devConsole/devConsoleSupervisorLoopHandlers'
 import { useDevConsolePageTargetInspectionActions } from '@/features/devConsole/hooks/devConsolePageTargetInspectionActions'
 import { useDevConsoleDraftActions } from '@/features/devConsole/hooks/useDevConsoleDraftActions'
 import { useDevConsoleLocalState } from '@/features/devConsole/hooks/useDevConsoleLocalState'
-import { useDevConsoleSelfIterationPromotionActions } from '@/features/devConsole/hooks/useDevConsoleSelfIterationPromotionActions'
-import { useDevConsoleSupervisorLoopDrive } from '@/features/devConsole/hooks/useDevConsoleSupervisorLoopDrive'
 import { useDevConsoleTargetChatExchange } from '@/features/devConsole/hooks/useDevConsoleTargetChatExchange'
 import { useDevConsoleTargetRuntimeActions } from '@/features/devConsole/hooks/useDevConsoleTargetRuntimeActions'
 import { useDevConsoleVerificationLedgerEffect } from '@/features/devConsole/hooks/useDevConsoleVerificationLedgerEffect'
 import { useDevConsoleWorktreeGitSyncEffects } from '@/features/devConsole/hooks/useDevConsoleWorktreeGitSyncEffects'
 import { useDevelopmentWorkspaceLock } from '@/features/devConsole/hooks/useDevelopmentWorkspaceLock'
-import { useSelfIterationAutoRepair } from '@/features/devConsole/hooks/useSelfIterationAutoRepair'
 import { useSelfIterationLedger } from '@/features/devConsole/hooks/useSelfIterationLedger'
 import { useSelfIterationTarget } from '@/features/devConsole/hooks/useSelfIterationTarget'
 import { useSelfIterationTargetInspection } from '@/features/devConsole/hooks/useSelfIterationTargetInspection'
 import { pickLatestClosedLoopStageFromEvents } from '@/features/devConsole/models/devConsolePageClosedLoopDerived'
-import {
-  pickLatestAssistantPromotionIntent,
-  stripPromotionIntentFromAssistantMessages,
-} from '@/features/devConsole/models/devConsolePagePromotionMessages'
 import { conversationScrollKey } from '@/features/devConsole/models/devConsolePageScrollKeys'
 import { createDevConsoleTargetStatusFormatters } from '@/features/devConsole/models/devConsolePageStatusFormatters'
 import { worktreeGitRefreshKey as buildDevConsoleWorktreeGitRefreshKey } from '@/features/devConsole/models/devConsolePageWorktreeGitDerived'
 import { DEV_CONSOLE_TOPBAR_CONTROLS_ID } from '@/features/devConsole/models/devConsoleTopBar'
-import {
-  hasSelfIterationRuntimeSettled,
-  isSelfIterationSupervisorLoopActive,
-} from '@/features/devConsole/selfIteration/selfIterationSupervisorLoop'
+import { pickLatestExternalTaskDecision } from '@/features/devConsole/selfIteration/selfIterationExternalTaskDecision'
 import {
   getLatestVerificationEvidence,
   isFailedVerificationEvidence,
 } from '@/features/devConsole/selfIteration/selfIterationVerification'
+import { rendererIpc } from '@/ipc'
 
 export interface DevConsolePageProps {
   debugOpen?: boolean
@@ -62,27 +53,27 @@ export function useDevConsolePageModel({
   const { execution } = useSystemConfig()
   const agentExperienceMode = execution.agentExperienceMode
   const { config, modelOptions, isSaving: isModelSaving } = useChatConfig()
-    const objectAssemblySource65 = useChat()
+  const objectAssemblySource65 = useChat()
   const { currentSession, messages, queuedMessages, runtime, trace, turnContexts, sendMessage, restoreContextView, stopStreaming, resolveConfirmation } = objectAssemblySource65
   const { isStreaming, setSessionTeamStrategy, setSessionModel } = objectAssemblySource65
-  const { preflightNotice, clearPreflightNotice, validateBeforeSend } = useChatPreflight(
-    runtime.status
-  )
+  const {
+    preflightNotice,
+    preflightFocus,
+    preflightNoticeKey,
+    clearPreflightNotice,
+    validateBeforeSend,
+  } = useChatPreflight(runtime.status)
+  useChatPreflightNoticeToast({
+    clearPreflightNotice,
+    notice: preflightNotice,
+    noticeFocus: preflightFocus,
+    noticeKey: preflightNoticeKey,
+  })
   const [devConsole, mergeDevConsole, devConsoleRefs] = useDevConsoleLocalState(currentSession.id)
   const {
     draft,
-    targetCommand,
     iterationWorkspaceRoot,
-    isSendingSelfCommand,
-    isPreparingClosedLoop,
-    isRestartingSelf,
-    hostRestartRequest,
     topBarControlsHost,
-    isSupervisorLoopDispatching,
-    loopMaxRounds,
-    supervisorLoopTick,
-    supervisorLoopPlan,
-    closedLoopPreparationKey,
     backgroundConsoleOpen,
     targetChatOpen,
     targetChatFullscreen,
@@ -90,16 +81,11 @@ export function useDevConsolePageModel({
     targetChatResult,
     targetChatTranscript,
     isTargetChatSending,
+    isExternalTaskRepairDispatching,
     targetOverlayStopPending,
-    promotionMergeHandledForKey,
-    worktreeGitHasPendingChanges,
     worktreeGitSummary,
   } = devConsole
-  const {
-    recordedVerificationTraceIdsRef,
-    consumedRestartResumeRef,
-    handledSupervisorLoopDecisionRef,
-  } = devConsoleRefs
+  const { recordedVerificationTraceIdsRef } = devConsoleRefs
   const workspaceLock = useDevelopmentWorkspaceLock(
     currentSession.id,
     currentSession.workspaceVersion,
@@ -115,29 +101,29 @@ export function useDevConsolePageModel({
     runtimeStatus: runtime.status,
     runtimePhase: runtime.teamPhase,
     trace,
+    scope: 'workspace',
+    syncRuntime: false,
   })
-  const selfTarget = useSelfIterationTarget(lockedWorkspaceRoot, currentSession.id)
-  const targetInspection = useSelfIterationTargetInspection(lockedWorkspaceRoot, currentSession.id)
   const activeSelfRun = selfIteration.activeRun
+  const observedSelfIterationSessionId = activeSelfRun?.sessionId ?? currentSession.id
+  const selfTarget = useSelfIterationTarget(lockedWorkspaceRoot, observedSelfIterationSessionId)
+  const targetInspection = useSelfIterationTargetInspection(
+    lockedWorkspaceRoot,
+    observedSelfIterationSessionId
+  )
   const targetState = selfTarget.target
   const targetDiagnostic = selfTarget.diagnostic
   const targetRuntimeSnapshot = targetInspection.snapshot
   const targetWorkspaceRoot = (isPresent(targetState?.workspace?.targetRoot) ? targetState?.workspace?.targetRoot : null)
   const latestVerification = useMemo(() => getLatestVerificationEvidence(trace), [trace])
   const latestVerificationFailed = isFailedVerificationEvidence(latestVerification)
-  const currentSupervisorLoopPlan =
-    supervisorLoopPlan?.sessionId === currentSession.id ? supervisorLoopPlan : null
-  const supervisorLoopIsActive =
-    !!currentSupervisorLoopPlan &&
-    isSelfIterationSupervisorLoopActive(currentSupervisorLoopPlan) &&
-    currentSupervisorLoopPlan.runId === activeSelfRun?.id
   const targetIsLive =
     targetState?.status === 'starting' ||
     targetState?.status === 'running' ||
     targetState?.status === 'stopping'
   const { handleSendTargetChat, toggleTargetChat, targetChatScrollRef } =
     useDevConsoleTargetChatExchange({
-      sessionId: currentSession.id,
+      sessionId: observedSelfIterationSessionId,
       lockedWorkspaceRoot,
       targetIsLive,
       targetChatDraft,
@@ -158,16 +144,11 @@ export function useDevConsolePageModel({
   })
   const devConsoleTargetRuntime = useDevConsoleTargetRuntimeActions({
     targetIsLive,
-    targetCommand,
-    draftObjective: draft.input,
-    activeSelfRun,
     mergeDevConsole,
     selfTarget,
     selfIteration,
-    workspaceLock,
     messageLatest,
     tLatest,
-    closedLoopDefaultObjective: t('devConsole.closedLoopDefaultObjective'),
   })
   useDevConsoleDraftActions({
     mergeDevConsole,
@@ -182,10 +163,6 @@ export function useDevConsolePageModel({
       mergeDevConsole({ iterationWorkspaceRoot: targetWorkspaceRoot })
     }
   }, [targetState?.workspace?.mode, targetWorkspaceRoot])
-
-  useEffect(() => {
-    mergeDevConsole({ promotionMergeHandledForKey: null })
-  }, [activeSelfRun?.id])
 
   const lastMessage = messages.last
   const lastBlock = lastMessage?.blocks.last
@@ -217,23 +194,13 @@ export function useDevConsolePageModel({
   const isAwaitingConfirmation = runtime.status === 'awaiting-confirmation'
   const isAwaitingInput = runtime.status === 'awaiting-input'
   const isAwaitingInteraction = isAwaitingConfirmation || isAwaitingInput
-  const devComposerBusy =
-    isStreaming ||
-    isSendingSelfCommand ||
-    isPreparingClosedLoop ||
-    isSupervisorLoopDispatching ||
-    isRestartingSelf ||
-    isTargetChatSending
+  const devComposerBusy = isStreaming || isTargetChatSending
   const devControlBusy =
     isStreaming ||
-    isSendingSelfCommand ||
-    isPreparingClosedLoop ||
-    isSupervisorLoopDispatching ||
-    isRestartingSelf ||
     isTargetChatSending ||
+    isExternalTaskRepairDispatching ||
     selfTarget.isMutating ||
     targetInspection.isInspecting
-  const hasDraftObjective = !draft.input.trim().isEmpty
   const shouldShowTargetRuntimeOverlay =
     !!targetState && (targetState.status !== 'idle' || !!targetState.workspace || !!targetState.cwd)
   const streamingAssistantMessage =
@@ -244,15 +211,20 @@ export function useDevConsolePageModel({
     () => pickLatestClosedLoopStageFromEvents(selfIteration.events),
     [selfIteration.events]
   )
+  const latestExternalTaskDecision = useMemo(
+    () => pickLatestExternalTaskDecision(selfIteration.events),
+    [selfIteration.events]
+  )
   const backgroundConsoleItems = useMemo(
     () =>
       buildDevConsoleBackgroundConsoleItems({
         translate: t,
-        closedLoopPreparationKey,
+        closedLoopPreparationKey: null,
         activeSelfRunObjective: (isPresent(activeSelfRun?.objective) ? activeSelfRun?.objective : null),
         targetState,
         targetDiagnostic,
         latestTraceTurnSummary,
+        latestExternalTaskDecision,
         isStreaming,
         selfIterationEvents: selfIteration.events,
         formatTargetProcessStatus,
@@ -261,65 +233,17 @@ export function useDevConsolePageModel({
     [
       t,
       activeSelfRun?.objective,
-      closedLoopPreparationKey,
       formatTargetProcessStatus,
       formatTargetWatchdogStatus,
       isStreaming,
       latestTraceTurnSummary,
+      latestExternalTaskDecision,
       selfIteration.events,
       targetDiagnostic,
       targetState,
     ]
   )
-  const latestPromotionIntent = useMemo(
-    () => pickLatestAssistantPromotionIntent(messages),
-    [messages]
-  )
-
-  const devConsoleChatMessages = useMemo(
-    () => stripPromotionIntentFromAssistantMessages(messages),
-    [messages]
-  )
-
-  const promotionIntentMergeBaseEligible = useMemo(
-    () =>
-      !!(
-        activeSelfRun &&
-          latestPromotionIntent &&
-          latestVerification &&
-          !latestVerificationFailed &&
-          targetState?.workspace?.mode === 'worktree' &&
-          hasSelfIterationRuntimeSettled(runtime.status) &&
-          !isStreaming &&
-          !isSendingSelfCommand &&
-          !isPreparingClosedLoop &&
-          !isSupervisorLoopDispatching &&
-          !isRestartingSelf &&
-          !selfIteration.isMutating &&
-          !selfTarget.isMutating &&
-          !targetInspection.isInspecting
-      ),
-    [
-      activeSelfRun,
-      latestPromotionIntent,
-      latestVerification,
-      latestVerificationFailed,
-      targetState?.workspace?.mode,
-      runtime.status,
-      isStreaming,
-      isSendingSelfCommand,
-      isPreparingClosedLoop,
-      isSupervisorLoopDispatching,
-      isRestartingSelf,
-      selfIteration.isMutating,
-      selfTarget.isMutating,
-      targetInspection.isInspecting,
-    ],
-  )
-
-  const canShowPromotionIntentMerge =
-    promotionIntentMergeBaseEligible && worktreeGitHasPendingChanges === true
-
+  const devConsoleChatMessages = messages
   const latestUserMessageForWorktreeGit = useMemo(
     () => [...messages].reverse().find((entry) => entry.role === 'user'),
     [messages]
@@ -327,7 +251,7 @@ export function useDevConsolePageModel({
   const worktreeGitRefreshKey = useMemo(
     () =>
       buildDevConsoleWorktreeGitRefreshKey({
-        sessionId: currentSession.id,
+        sessionId: observedSelfIterationSessionId,
         workspaceVersion: currentSession.workspaceVersion,
         latestUserMessageId: latestUserMessageForWorktreeGit?.id ?? '',
         lastRunFinishedAt: runtime.lastRunFinishedAt ?? '',
@@ -337,11 +261,11 @@ export function useDevConsolePageModel({
         targetBranchName: targetState?.workspace?.branchName ?? '',
       }),
     [
-      currentSession.id,
       currentSession.workspaceVersion,
       latestUserMessageForWorktreeGit?.id,
       runtime.lastRunFinishedAt,
       runtime.status,
+      observedSelfIterationSessionId,
       targetWorkspaceRoot,
       targetState?.workspace?.mode,
       targetState?.workspace?.branchName,
@@ -350,26 +274,15 @@ export function useDevConsolePageModel({
 
   useDevConsoleWorktreeGitSyncEffects({
     mergeDevConsole,
-    sessionId: currentSession.id,
+    sessionId: observedSelfIterationSessionId,
     lockedWorkspaceRoot,
-    promotionIntentMergeBaseEligible,
-    latestPromotionIntentMessageId: latestPromotionIntent?.messageId,
+    promotionIntentMergeBaseEligible: false,
     targetBranchName: targetState?.workspace?.branchName,
     targetRoot: targetState?.workspace?.targetRoot,
     targetWorkspaceRoot,
     targetWorkspaceMode: targetState?.workspace?.mode,
     worktreeGitRefreshKey,
   })
-
-  const promotionIntentMergeActionKey =
-    latestPromotionIntent && activeSelfRun
-      ? `${activeSelfRun.id}:${latestPromotionIntent.messageId}`
-      : null
-
-  const showPromotionIntentMergeCard =
-    !!promotionIntentMergeActionKey &&
-    canShowPromotionIntentMerge &&
-    promotionMergeHandledForKey !== promotionIntentMergeActionKey
 
   const teamStrategyOptions = [
     { value: 'fast' as const, label: t('settings.teamStrategyFast') },
@@ -401,165 +314,40 @@ export function useDevConsolePageModel({
         : undefined
 
   useDevConsoleVerificationLedgerEffect({
-    activeSelfRun,
+    activeSelfRun: activeSelfRun?.sessionId === currentSession.id ? activeSelfRun : null,
     latestVerification,
     latestVerificationFailed,
     recordedVerificationTraceIdsRef,
     selfIteration,
   })
 
-  const dispatchSelfIterationPrompt = createDispatchSelfIterationPrompt({
-    isSendingSelfCommand,
-    validateBeforeSend,
-    preflightNotice,
-    messageLatest,
-    mergeDevConsole,
-    selfIteration,
-    locale,
-    sendMessage,
-    sessionId: currentSession.id,
-    clearPreflightNotice,
-  })
+  async function handleSendDevConsoleMessage(
+    nextDraft?: { value?: string; files?: File[] }
+  ): Promise<void> {
+    const input = nextDraft?.value ?? draft.input
+    const files = nextDraft?.files ?? draft.files
 
-  const autoRepair = useSelfIterationAutoRepair({
-    activeRun: activeSelfRun,
-    runtimeStatus: runtime.status,
-    isStreaming,
-    isBusy: isSendingSelfCommand || isPreparingClosedLoop || selfIteration.isMutating,
-    latestVerification,
-    latestVerificationFailed,
-    lockedWorkspaceRoot,
-    resumeBrief: (<T,>(value: T) => (isPresent(value) ? value : null))(activeSelfRun?.continuationBrief ?? selfIteration.snapshot?.resumeBrief),
-    targetDiagnostic,
-    targetRuntimeSnapshot,
-    ensureRun: selfIteration.ensureRun,
-    dispatchPrompt: dispatchSelfIterationPrompt,
-    refreshLedger: selfIteration.refresh,
-    onAutoRepairError: (error) => {
-      messageLatest.current.open({
-        title: tLatest.current('devConsole.repairFailedTitle'),
-        description: error.message,
-        tone: 'error',
-        showClose: true,
-      })
-    },
-  })
+    if (input.trim().isBlank && files.isEmpty) {
+      return
+    }
 
-  const runClosedLoopPass = createDevConsoleRunClosedLoopPass({
-    sessionId: currentSession.id,
-    locale,
-    mergeDevConsole,
-    draftFiles: draft.files,
-    draftObjective: draft.input,
-    targetCommand,
-    lockedWorkspaceRoot,
-    latestClosedLoopStage,
-    latestVerification,
-    latestVerificationFailed,
-    selfIteration,
-    selfTarget,
-    targetInspection,
-    targetRuntimeSnapshot,
-    workspaceLock,
-    dispatchSelfIterationPrompt,
-    autoRepair,
-    messageLatest,
-    tLatest,
-  })
+    if (!(await validateBeforeSend())) {
+      return
+    }
 
-  const {
-    commitSupervisorLoopPlan,
-    finishSupervisorLoop,
-    dispatchSupervisorLoopRound,
-    handleStartSupervisorLoop,
-  } = createDevConsoleSupervisorLoopHandlers({
-    sessionId: currentSession.id,
-    lockedWorkspaceRoot,
-    loopMaxRounds,
-    draftObjective: draft.input,
-    mergeDevConsole,
-    selfIteration: {
-      activeRun: activeSelfRun,
-      ensureRun: selfIteration.ensureRun,
-      refresh: selfIteration.refresh,
-      snapshot: selfIteration.snapshot,
-    },
-    latestVerification,
-    runClosedLoopPass,
-    messageLatest,
-    tLatest,
-  })
+    const submission = {
+      ...(await buildComposerMessage(input, files, locale)),
+      developerContext: 'self-iteration-workbench' as const,
+    }
 
-  const { handleConfirmPromotionIntentMerge, handleApproveHostRestartRequest } =
-    useDevConsoleSelfIterationPromotionActions({
-    mergeDevConsole,
-    sessionId: currentSession.id,
-    draftObjective: draft.input,
-    targetCommand,
-    lockedWorkspaceRoot,
-    activeSelfRun,
-    latestVerification,
-    latestVerificationFailed,
-    ledgerSnapshot: selfIteration.snapshot,
-    targetDiagnostic,
-    targetRuntimeSnapshot,
-    selfTarget,
-    targetInspection,
-    workspaceLock,
-    selfIteration: {
-      ensureRun: selfIteration.ensureRun,
-      appendEvent: selfIteration.appendEvent,
-    },
-    t,
-    tLatest,
-    messageLatest,
-    hostRestartRequest,
-    promotionMergeHandledForKey,
-    latestPromotionIntent,
-    promotionIntentMergeBaseEligible,
-    targetWorkspaceMode: targetState?.workspace?.mode,
-    finishSupervisorLoop,
-    supervisorLoopIsActive,
-    currentSupervisorLoopPlan,
-  })
-
-  const { handleStopSupervisorLoop, handleAbortSelfRun } = useDevConsoleSupervisorLoopDrive({
-    currentSessionId: currentSession.id,
-    mergeDevConsole,
-    supervisorLoopIsActive,
-    currentSupervisorLoopPlan,
-    activeSelfRun,
-    supervisorLoopTick,
-    canShowPromotionIntentMerge,
-    runtimeStatus: runtime.status,
-    isStreaming,
-    isSendingSelfCommand,
-    isPreparingClosedLoop,
-    isSupervisorLoopDispatching,
-    isRestartingSelf,
-    selfIterationIsMutating: selfIteration.isMutating,
-    selfTargetIsMutating: selfTarget.isMutating,
-    targetInspectionIsInspecting: targetInspection.isInspecting,
-    latestVerification,
-    latestVerificationFailed,
-    latestPromotionIntent,
-    autoRepairPlanStatus: (isPresent(autoRepair.plan?.status) ? autoRepair.plan?.status : null),
-    handledSupervisorLoopDecisionRef,
-    consumedRestartResumeRef,
-    dispatchSupervisorLoopRound,
-    finishSupervisorLoop,
-    commitSupervisorLoopPlan,
-    dispatchSelfIterationPrompt,
-    selfIteration,
-    stopTargetAfterInterruption: devConsoleTargetRuntime.stopTargetAfterInterruption,
-    stopStreaming,
-  })
-
-  async function handleRunClosedLoopOnce(): Promise<void> {
-    await runClosedLoopPass({
-      clearComposer: true,
-      armAutoRepair: true,
+    mergeDevConsole({
+      draft: {
+        input: '',
+        files: [],
+      },
     })
+    await sendMessage(submission)
+    clearPreflightNotice()
   }
 
   async function handleAwaitingInputSubmit(answer: string): Promise<void> {
@@ -569,6 +357,50 @@ export function useDevConsolePageModel({
     }
 
     await sendMessage(submission)
+  }
+
+  async function handleExecuteExternalTaskRepair(): Promise<void> {
+    const repairRequest = latestExternalTaskDecision?.repairRequest
+    if (!repairRequest) {
+      return
+    }
+
+    mergeDevConsole({
+      backgroundConsoleOpen: true,
+      isExternalTaskRepairDispatching: true,
+    })
+
+    try {
+      const execution = Result.unwrap(
+        await rendererIpc.selfIteration.executeSelfIterationTaskRun({
+          request: repairRequest,
+          sessionId: observedSelfIterationSessionId,
+        })
+      )
+      await selfIteration.refresh()
+      const tone =
+        execution.evaluation.outcome === 'passed'
+          ? 'success'
+          : execution.evaluation.outcome === 'blocked'
+            ? 'warning'
+            : 'info'
+
+      messageLatest.current.open({
+        title: tLatest.current('devConsole.externalTaskRepairCompletedTitle'),
+        description: execution.evaluation.summary,
+        tone,
+        showClose: true,
+      })
+    } catch (error) {
+      messageLatest.current.open({
+        title: tLatest.current('devConsole.externalTaskRepairFailedTitle'),
+        description: AppError.from(error).message,
+        tone: 'error',
+        showClose: true,
+      })
+    } finally {
+      mergeDevConsole({ isExternalTaskRepairDispatching: false })
+    }
   }
 
   useEffect(() => {
@@ -597,28 +429,19 @@ export function useDevConsolePageModel({
     t,
     backgroundConsoleDrag,
     latestClosedLoopStage,
+    latestExternalTaskDecision,
+    isExternalTaskRepairDispatching,
     backgroundConsoleItems,
     topBarControlsHost,
-    isSendingSelfCommand,
-    isPreparingClosedLoop,
-    isSupervisorLoopDispatching,
     isStreaming,
-    supervisorLoopIsActive,
-    hasDraftObjective,
     devControlBusy,
-    loopMaxRounds,
-    handleStopSupervisorLoop,
-    handleAbortSelfRun,
-    handleStartSupervisorLoop,
-    handleRunClosedLoopOnce,
+    handleSendDevConsoleMessage,
+    handleStopDevConsoleRun: stopStreaming,
+    handleExecuteExternalTaskRepair,
     targetState,
     targetWorkspaceRoot,
     worktreeGitSummary,
-    latestPromotionIntent,
     activeSelfRun,
-    canShowPromotionIntentMerge,
-    isRestartingSelf,
-    handleConfirmPromotionIntentMerge,
     targetChatOpen,
     toggleTargetChat,
     composerSelector,
@@ -643,9 +466,6 @@ export function useDevConsolePageModel({
     selfTarget,
     targetOverlayStopPending,
     handleStopTargetFromOverlay: devConsoleTargetRuntime.handleStopTargetFromOverlay,
-    hostRestartRequest,
-    handleApproveHostRestartRequest,
-    showPromotionIntentMergeCard,
     messages,
     devConsoleChatMessages,
     queuedMessages,

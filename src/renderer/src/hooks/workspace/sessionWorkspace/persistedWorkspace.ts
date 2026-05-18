@@ -12,9 +12,9 @@ import type {
 import { getBrowserSiteKey, normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 
 const log =
-  typeof Log === 'undefined'
-    ? { warn: (): void => undefined }
-    : Log.tag('session-workspace-persistence')
+  globalThis.Log != null
+    ? globalThis.Log.tag('session-workspace-persistence')
+    : { warn: (): void => undefined }
 
 export const SESSION_WORKSPACE_STORAGE_KEY = 'velaros-desktop.chat.session-workspaces.v1'
 

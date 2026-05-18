@@ -10,9 +10,9 @@ import type { MessageKey } from '@/i18n'
 export { readNumber, readRecord, readString }
 
 const log =
-  typeof Log === 'undefined'
-    ? { debug: (): void => undefined }
-    : Log.tag('rich-output-render-model')
+  globalThis.Log != null
+    ? globalThis.Log.tag('rich-output-render-model')
+    : { debug: (): void => undefined }
 
 export interface SearchResultItem {
   title: string

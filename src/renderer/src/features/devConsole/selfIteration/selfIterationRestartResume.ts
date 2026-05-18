@@ -115,7 +115,7 @@ export function readPendingSelfIterationRestartResume(): Nullable<SelfIterationR
       workspaceRoot,
       objective,
       prompt,
-      autoDispatch: parsed.autoDispatch === true,
+      autoDispatch: Object.is(parsed.autoDispatch, true),
       createdAt,
     }
   } catch (error) {

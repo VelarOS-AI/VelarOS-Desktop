@@ -298,7 +298,7 @@ const createWordDocumentSchema = z
   })
   .refine(
     (input) =>
-      input.blocks !== undefined || (typeof input.content === 'string' && input.content.trim()),
+      isPresent(input.blocks) || (typeof input.content === 'string' && input.content.trim()),
     { path: ['blocks'], message: 'blocks 或 content 至少提供一个。' }
   )
 
@@ -615,7 +615,7 @@ function buildWordTable(block: Extract<WordBlock, { kind: 'table' }>): Table {
       (row, ri) =>
         new TableRow({
           children: row.map((cell) =>
-            buildWordTableCell(cell, block.header === true && ri === 0, block.headerBgColor)
+            buildWordTableCell(cell, !!(block.header && ri === 0), block.headerBgColor)
           ),
         })
     ),
@@ -747,7 +747,7 @@ function isAcademicWordProfile(profile?: WordDocumentProfile): boolean {
 function shouldIncludeAcademicToc(
   input: Pick<CreateWordDocumentInput, 'profile' | 'includeTableOfContents'>
 ): boolean {
-  return isAcademicWordProfile(input.profile) && input.includeTableOfContents !== false
+  return isAcademicWordProfile(input.profile) && (input.includeTableOfContents ?? true)
 }
 
 function getWordLanguage(input: Pick<CreateWordDocumentInput, 'language'>): 'zh-CN' | 'en-US' {
@@ -1075,9 +1075,9 @@ async function prepareWordDocumentOutputPath(
     throw new AppError('VALIDATION', `目标路径不是文件：${input.outputPath}`)
   await mkdir(dirname(resolvedPath), { recursive: true })
   // appendMode 只在目标文件已存在时生效。
-  if (input.appendMode === true && existing)
+  if (input.appendMode && existing)
     return { path: resolvedPath, created: false, append: true }
-  if (existing && input.overwrite !== true)
+  if (existing && !input.overwrite)
     throw new AppError(
       'VALIDATION',
       `文件已存在，覆盖写入需要显式设置 overwrite=true：${input.outputPath}`

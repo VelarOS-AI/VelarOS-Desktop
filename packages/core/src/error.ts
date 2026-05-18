@@ -266,7 +266,7 @@ export class AppError extends Error {
       typeof (value as { message: unknown }).message === 'string' &&
       (!('context' in value) ||
         typeof (value as { context: unknown }).context === 'object' ||
-        (value as { context: unknown }).context === undefined ||
+        !isPresent((value as { context: unknown }).context) ||
         (value as { context: unknown }).context == null)
     )
   }

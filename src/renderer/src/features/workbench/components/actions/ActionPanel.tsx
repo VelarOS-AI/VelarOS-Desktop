@@ -303,9 +303,9 @@ export function ActionPanel({
     }
 
     if (run.verificationEvidence) {
-      if (run.verificationEvidence.success === true) {
+      if (Object.is(run.verificationEvidence.success, true)) {
         parts.push(t('workbench.actionRunVerificationPassed'))
-      } else if (run.verificationEvidence.success === false) {
+      } else if (Object.is(run.verificationEvidence.success, false)) {
         parts.push(t('workbench.actionRunVerificationFailed'))
       } else {
         parts.push(t('workbench.actionRunVerificationUnknown'))

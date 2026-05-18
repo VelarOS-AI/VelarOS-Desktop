@@ -182,7 +182,7 @@ export function applyMaxStepsState(
   const turnMeta = getRunMarkerTurnMeta(session, 'max-steps')
 
   const maxStepsTracePayload: Omit<ChatTraceEvent, 'id' | 'kind' | 'timestamp'> = {}
-  if (summary !== undefined) {
+  if (isPresent(summary)) {
     maxStepsTracePayload.summary = summary
   }
 
@@ -260,7 +260,7 @@ export function applyDoneState(
       : stoppedSession
 
   const doneTracePayload: Omit<ChatTraceEvent, 'id' | 'kind' | 'timestamp'> = {}
-  if (payload.message !== undefined) {
+  if (isPresent(payload.message)) {
     doneTracePayload.summary = payload.message
   }
 

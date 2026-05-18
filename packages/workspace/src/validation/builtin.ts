@@ -62,7 +62,7 @@ export function postconditionValidator(): WorkspaceValidator {
           const needle = String(post.value);
           for (const file of tx.changedFiles) {
             const content = await ctx.readFile(file);
-            if (content === undefined) continue;
+            if (!isPresent(content)) continue;
             if (post.type === "must_contain" && !content.includes(needle)) diagnostics.push({ severity: "error", message: `File must contain: ${needle}`, path: file, source: "core.postcondition" });
             if (post.type === "must_not_contain" && content.includes(needle)) diagnostics.push({ severity: "error", message: `File must not contain: ${needle}`, path: file, source: "core.postcondition" });
           }

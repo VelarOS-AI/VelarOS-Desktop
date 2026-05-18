@@ -74,12 +74,12 @@ export function treeSitterAdapterFactory(options: TreeSitterPluginOptions): File
         },
         async search({ snapshot, query, maxResults, caseSensitive }) {
           const parsed = await adapter.parse!({ snapshot });
-          const ql = caseSensitive === false ? query.toLowerCase() : query;
+          const ql = Object.is(caseSensitive, false) ? query.toLowerCase() : query;
           return (parsed.symbols ?? [])
             .filter((s) => {
-              const name = caseSensitive === false ? s.name.toLowerCase() : s.name;
+              const name = Object.is(caseSensitive, false) ? s.name.toLowerCase() : s.name;
               const container = s.container ?? "";
-              const c = caseSensitive === false ? container.toLowerCase() : container;
+              const c = Object.is(caseSensitive, false) ? container.toLowerCase() : container;
               return name.includes(ql) || c.includes(ql);
             })
             .slice(0, maxResults ?? 20)

@@ -113,7 +113,7 @@ export function useSystemConfigActions({
           ...current.projectDiscovery,
           ...patch,
           scanRoots:
-            patch.scanRoots === undefined
+            !isPresent(patch.scanRoots)
               ? current.projectDiscovery.scanRoots
               : normalizeStringList(patch.scanRoots),
           maxDepth:
@@ -121,7 +121,7 @@ export function useSystemConfigActions({
               ? Math.max(0, Math.min(Math.round(patch.maxDepth), 12))
               : current.projectDiscovery.maxDepth,
           excludeNames:
-            patch.excludeNames === undefined
+            !isPresent(patch.excludeNames)
               ? current.projectDiscovery.excludeNames
               : normalizeStringList(patch.excludeNames),
         },
@@ -155,7 +155,7 @@ export function useSystemConfigActions({
           ...current.memoryEmbedding,
           ...patch,
           provider: 'auto',
-          model: patch.model === undefined ? current.memoryEmbedding.model : patch.model.trim(),
+          model: !isPresent(patch.model) ? current.memoryEmbedding.model : patch.model.trim(),
         },
       })),
     [persistConfig]

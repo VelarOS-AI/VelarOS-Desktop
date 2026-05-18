@@ -1,0 +1,9 @@
+{
+  "objective": "Repair the latest failing quality evidence through the internal runner.",
+  "mode": "repair",
+  "workspaceRoot": ".",
+  "maxRounds": 2,
+  "qualityPolicy": "focused",
+  "allowPromotion": false,
+  "requiredEvidence": ["diff", "tests", "docs", "quality-report"]
+}

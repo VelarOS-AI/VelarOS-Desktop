@@ -179,7 +179,7 @@ class ProjectMemoryLifecycle {
     const isFirstScan = !previousFingerprint
 
     await this.knowledgeDomainService.ensureWorkspaceSynced(identity.workspaceRoot, {
-      force: isFirstScan || options.force === true,
+      force: isFirstScan || options.force,
     })
 
     if (!this.configService.systemConfig.memory.autoMemoryEnabled) {

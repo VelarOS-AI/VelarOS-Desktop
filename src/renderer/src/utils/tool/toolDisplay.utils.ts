@@ -1,7 +1,7 @@
 import type { AppLocale } from '@shared/types'
 import { translateMessage } from '@/i18n'
 
-const log = typeof Log === 'undefined' ? null : Log.tag('tool-display-utils')
+const log = globalThis.Log != null ? globalThis.Log.tag('tool-display-utils') : null
 
 /** Default max chars before truncation in command stdout/stderr and related debug views. */
 export const DEFAULT_COMMAND_TOOL_DISPLAY_MAX_CHARS = 6000
@@ -10,7 +10,7 @@ export const DEFAULT_COMMAND_TOOL_DISPLAY_MAX_CHARS = 6000
 export const DEFAULT_TOOL_JSON_PREVIEW_MAX_CHARS = 8000
 
 export function formatUnknownPayload(value: unknown): string {
-  if (value === null || value === undefined) return '—'
+  if (!isPresent(value)) return '—'
   if (typeof value === 'string') return value
   try {
     return JSON.stringify(value, null, 2)

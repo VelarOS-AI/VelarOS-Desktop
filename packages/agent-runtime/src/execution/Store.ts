@@ -81,7 +81,7 @@ class ExecutionStore {
     if (this.persistencePath) {
       // 先加载历史记录，再把未完成记录统一恢复成 aborted。
       this.loadPersistedExecutions()
-      if (options.recoverInterruptedExecutions !== false) {
+      if (options.recoverInterruptedExecutions ?? true) {
         this.recoverInterruptedExecutions()
       }
     }

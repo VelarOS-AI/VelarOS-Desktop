@@ -4,7 +4,7 @@ import { getToolActivityGroupSummary } from '@utils/tool/toolActivitySummary.uti
 import { getToolActivitySummary, getToolDisplayName } from '@utils/tool/toolCallSummary.utils'
 import { translateMessage } from '@/i18n'
 
-const log = typeof Log === 'undefined' ? null : Log.tag('chat-trace-utils')
+const log = globalThis.Log != null ? globalThis.Log.tag('chat-trace-utils') : null
 
 export type ChatTraceTone = 'neutral' | 'running' | 'success' | 'warning' | 'error'
 type PathDisplayFormatter = (path: string) => string
@@ -148,7 +148,7 @@ export function getLatestAssistantOutput(messages: ChatMessage[]): Nullable<stri
 }
 
 export function formatDebugValue(value: unknown): string {
-  if (value === undefined) {
+  if (!isPresent(value)) {
     return ''
   }
 

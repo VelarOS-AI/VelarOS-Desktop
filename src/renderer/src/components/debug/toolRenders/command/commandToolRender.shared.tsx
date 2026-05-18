@@ -29,7 +29,7 @@ export function normalizeArgs(value: unknown): CommandToolArgs {
     command: typeof record.command === 'string' ? record.command : undefined,
     cwd: typeof record.cwd === 'string' ? record.cwd : undefined,
     timeoutMs: typeof record.timeoutMs === 'number' ? record.timeoutMs : undefined,
-    background: record.background === true,
+    background: Object.is(record.background, true),
   }
 }
 

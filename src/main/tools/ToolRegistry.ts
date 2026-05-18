@@ -63,7 +63,7 @@ class ToolRegistry {
   ): this {
     const existing = this.registry.get(name)
     if (existing) {
-      if (options.override !== true) {
+      if (!options.override) {
         this.throwImplicitOverrideError(name, existing, provider)
       }
 
@@ -243,7 +243,7 @@ class ToolRegistry {
 
   private getOrComputeSerializedChars(name: string, vela: AnyVelaTool): number {
     const cached = this.schemaSerializedCharsCache.get(name)
-    if (cached !== undefined) {
+    if (isPresent(cached)) {
       return cached
     }
 
@@ -300,7 +300,7 @@ class ToolRegistry {
     provider: ToolProvider,
     registrations: readonly ToolRegistration[]
   ): void {
-    if (this.providers.has(provider.id) && provider.override !== true) {
+    if (this.providers.has(provider.id) && !provider.override) {
       throw new AppError('VALIDATION', `工具 provider 已被注册：${provider.id}`, undefined, {
         providerId: provider.id,
       })
@@ -317,11 +317,11 @@ class ToolRegistry {
       names.add(registration.name)
 
       const existing = this.registry.get(registration.name)
-      if (existing?.providerId === provider.id && provider.override === true) {
+      if (existing?.providerId === provider.id && provider.override) {
         continue
       }
 
-      if (existing && registration.override !== true) {
+      if (existing && !registration.override) {
         this.throwImplicitOverrideError(registration.name, existing, {
           id: provider.id,
           kind: provider.kind,

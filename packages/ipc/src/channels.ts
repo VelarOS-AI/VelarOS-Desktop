@@ -40,7 +40,12 @@ export enum IpcChannel {
 
   // Self Iteration
   SelfIteration_CreateRun = 'self-iteration:create-run',
+  SelfIteration_BuildTaskGatewayPlan = 'self-iteration:build-task-gateway-plan',
+  SelfIteration_PrepareTaskRun = 'self-iteration:prepare-task-run',
+  SelfIteration_ExecuteTaskRun = 'self-iteration:execute-task-run',
   SelfIteration_GetSnapshot = 'self-iteration:get-snapshot',
+  SelfIteration_GetRunEventTail = 'self-iteration:get-run-event-tail',
+  SelfIteration_AbortRun = 'self-iteration:abort-run',
   SelfIteration_AppendEvent = 'self-iteration:append-event',
   SelfIteration_UpdateRun = 'self-iteration:update-run',
   SelfIteration_StartTarget = 'self-iteration:start-target',

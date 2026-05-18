@@ -19,6 +19,7 @@ import {
   targetChatReplyText,
 } from '../../../../renderer/src/features/devConsole/models/devConsolePageTargetChatTranscript'
 import { worktreeGitRefreshKey } from '../../../../renderer/src/features/devConsole/models/devConsolePageWorktreeGitDerived'
+import { pickLatestExternalTaskDecision } from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationExternalTaskDecision'
 import type { MessageKey } from '../../../../renderer/src/i18n'
 import type { ChatMessage, SelfIterationEventRecord, SelfIterationTargetChatResult } from '../../../../shared/types'
 
@@ -165,6 +166,86 @@ test('createDevConsoleTargetStatusFormatters maps known runtime and process enum
   assert.equal(fmt.formatTargetRuntimeStatus('awaiting-input'), 'status.awaitingInput')
   assert.equal(fmt.formatTargetWatchdogStatus('stale'), 'devConsole.targetWatchdogStatus.stale')
   assert.equal(fmt.formatTargetProcessStatus('custom-unknown'), 'custom unknown')
+})
+
+test('pickLatestExternalTaskDecision builds a repair handoff from gateway ledger events', () => {
+  const accepted = event({
+    id: 'accepted',
+    createdAt: 1,
+    kind: 'user-command',
+    payload: {
+      taskId: 'self-task-1',
+      request: {
+        objective: 'Fix failing self iteration task.',
+        mode: 'verify',
+        workspaceRoot: '/repo',
+        maxRounds: 1,
+        qualityPolicy: 'changed',
+        allowPromotion: false,
+        requiredEvidence: ['tests'],
+      },
+    },
+  })
+  const checked = event({
+    id: 'checked',
+    createdAt: 2,
+    kind: 'verification',
+    payload: {
+      taskId: 'self-task-1',
+      evaluation: {
+        schemaVersion: 1,
+        kind: 'velaros.selfIterationTaskEvaluation',
+        generatedAt: '2026-05-19T00:00:00.000Z',
+        taskId: 'self-task-1',
+        runId: 'run-1',
+        outcome: 'needs-repair',
+        primaryCategory: 'test-failure',
+        confidence: 'high',
+        summary: 'Focused test failed.',
+        signals: [],
+        nextActions: ['Repair and rerun focused tests.'],
+      },
+    },
+  })
+
+  const decision = pickLatestExternalTaskDecision([accepted, checked])
+  assert.equal(decision?.recommendedAction, 'repair')
+  assert.equal(decision?.repairRequest?.mode, 'repair')
+  assert.equal(decision?.repairRequest?.workspaceRoot, '/repo')
+  assert.match(decision?.repairRequest?.objective ?? '', /Focused test failed/)
+  assert.deepEqual(decision?.repairRequest?.requiredEvidence, [
+    'tests',
+    'diff',
+    'quality-report',
+  ])
+})
+
+test('pickLatestExternalTaskDecision reports passed external tasks as stopped', () => {
+  const decision = pickLatestExternalTaskDecision([
+    event({
+      createdAt: 3,
+      kind: 'verification',
+      payload: {
+        taskId: 'self-task-pass',
+        evaluation: {
+          schemaVersion: 1,
+          kind: 'velaros.selfIterationTaskEvaluation',
+          generatedAt: '2026-05-19T00:00:00.000Z',
+          taskId: 'self-task-pass',
+          runId: 'run-1',
+          outcome: 'passed',
+          primaryCategory: 'none',
+          confidence: 'high',
+          summary: 'Quality gate passed.',
+          signals: [],
+          nextActions: [],
+        },
+      },
+    }),
+  ])
+
+  assert.equal(decision?.recommendedAction, 'stop-passed')
+  assert.equal(decision?.repairRequest, null)
 })
 
 test('stripPromotionIntentFromAssistantMessages strips marker lines from assistant text blocks', () => {

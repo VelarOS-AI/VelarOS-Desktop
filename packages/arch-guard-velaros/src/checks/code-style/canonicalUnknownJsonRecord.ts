@@ -1,6 +1,7 @@
 import ts from 'typescript'
 
-import { type CheckReportSection,defineCheck } from '@velaros/arch-guard'
+import { type CheckReportSection, defineCheck } from '@velaros/arch-guard'
+import { replaceModuleSpecifierLiterals } from '@velaros/arch-guard/utils'
 
 import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from './_shared'
 
@@ -98,6 +99,11 @@ function reportRendererCoreDirectImport(
     message: `${relativePath}:${line}: renderer code must import from "@utils" (utils/index.ts re-export) instead of "${CoreUnknownJsonRecordSpecifier}".`,
     fingerprintInput: `${relativePath}::${line}::direct-core-unknown-json-record`,
     suggestion: `Change the module specifier to "@utils".`,
+    applyFix: (fixCtx) => {
+      const text = fixCtx.readTextFile(relativePath)
+      const next = replaceModuleSpecifierLiterals(text, CoreUnknownJsonRecordSpecifier, '@utils')
+      if (next !== text) fixCtx.writeTextFile(relativePath, next)
+    },
   })
 }
 

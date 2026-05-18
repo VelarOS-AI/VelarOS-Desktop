@@ -26,6 +26,9 @@ export function validateMainProcessEnv(): void {
     VELAROS_RUNTIME_TARGET: bool({ default: false }),
     VELAROS_RUNTIME_TARGET_CONFIG_READONLY: bool({ default: false }),
     VELAROS_SELF_ITERATION_SHARED_CONFIG_DIR: str({ default: '' }),
+    VELAROS_SELF_ITERATION_APP_GATEWAY: str({ default: 'auto' }),
+    VELAROS_SELF_ITERATION_APP_GATEWAY_HOST: str({ default: '127.0.0.1' }),
+    VELAROS_SELF_ITERATION_APP_GATEWAY_PORT: str({ default: '8788' }),
     VELAROS_RUNTIME_TARGET_SHARED_CONFIG_DIR: str({ default: '' }),
     TAVILY_API_KEY: str({ default: '' }),
     TAVILY_BASE_URL: str({ default: '' }),
@@ -72,6 +75,15 @@ export const env = {
   },
   get VELAROS_SELF_ITERATION_SHARED_CONFIG_DIR(): string {
     return readStringEnv(process.env.VELAROS_SELF_ITERATION_SHARED_CONFIG_DIR)
+  },
+  get VELAROS_SELF_ITERATION_APP_GATEWAY(): string {
+    return readStringEnv(process.env.VELAROS_SELF_ITERATION_APP_GATEWAY || 'auto')
+  },
+  get VELAROS_SELF_ITERATION_APP_GATEWAY_HOST(): string {
+    return readStringEnv(process.env.VELAROS_SELF_ITERATION_APP_GATEWAY_HOST || '127.0.0.1')
+  },
+  get VELAROS_SELF_ITERATION_APP_GATEWAY_PORT(): string {
+    return readStringEnv(process.env.VELAROS_SELF_ITERATION_APP_GATEWAY_PORT || '8788')
   },
   get VELAROS_RUNTIME_TARGET_SHARED_CONFIG_DIR(): string {
     return readStringEnv(process.env.VELAROS_RUNTIME_TARGET_SHARED_CONFIG_DIR)

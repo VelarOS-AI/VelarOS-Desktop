@@ -32,13 +32,6 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
-      "fingerprint": "0dd6173d209cd2b1",
-      "message": "packages/core/src/utils/contextUsage.ts:329: \"typeof value\" maps 3 outcomes through repeated if branches ('string', 'number', 'boolean'). Use switch for three or four outcomes.",
-      "file": "packages/core/src/utils/contextUsage.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
       "fingerprint": "1f9a427d8ab9dba9",
       "message": "src/renderer/src/hooks/settings/model/useTeamModelMatrixSettings.ts:59: \"providerTarget\" maps 3 outcomes through repeated if branches ('auto', 'chat-config'). Use switch for three or four outcomes.",
       "file": "src/renderer/src/hooks/settings/model/useTeamModelMatrixSettings.ts"
@@ -88,20 +81,6 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
-      "fingerprint": "6dba867562b29574",
-      "message": "packages/agent-runtime/src/agent/stream/raw-text.ts:186: \"type\" maps 3 outcomes through repeated if branches ('content_block_delta', 'content_block_start'). Use switch for three or four outcomes.",
-      "file": "packages/agent-runtime/src/agent/stream/raw-text.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
-      "fingerprint": "73a00d3164273e81",
-      "message": "src/main/bootstrap/FileLog.ts:78: \"typeof value\" maps 3 outcomes through repeated if branches ('bigint', 'function', 'symbol'). Use switch for three or four outcomes.",
-      "file": "src/main/bootstrap/FileLog.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
       "fingerprint": "7b891fc6b7e246b4",
       "message": "src/renderer/src/features/workbench/components/actions/ActionPanel.tsx:268: \"status\" maps 4 outcomes through repeated if branches ('completed', 'failed', 'dispatched'). Use switch for three or four outcomes.",
       "file": "src/renderer/src/features/workbench/components/actions/ActionPanel.tsx"
@@ -126,13 +105,6 @@
       "fingerprint": "8dba65b1cc27c994",
       "message": "src/renderer/src/components/chat/conversation/models/messageBubbleRenderModel.ts:144: \"segment.kind\" maps 3 outcomes through repeated if branches ('tool-group', 'merged-tool'). Use switch for three or four outcomes.",
       "file": "src/renderer/src/components/chat/conversation/models/messageBubbleRenderModel.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
-      "fingerprint": "95b1a21462bccd24",
-      "message": "src/main/selfIteration/RuntimeDiagnostic.ts:236: \"health\" maps 4 outcomes through repeated if branches ('healthy', 'starting', 'stopping'). Use switch for three or four outcomes.",
-      "file": "src/main/selfIteration/RuntimeDiagnostic.ts"
     },
     {
       "checkId": "velaros/code-style/prefer-table-branching",
@@ -214,9 +186,9 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
-      "fingerprint": "e9c88f793d862c69",
-      "message": "packages/agent-runtime/src/agent/stream/raw-text.ts:86: \"record.type\" maps 3 outcomes through repeated if branches ('response.reasoning_summary_text.delta', 'response.output_item.done'). Use switch for three or four outcomes.",
-      "file": "packages/agent-runtime/src/agent/stream/raw-text.ts"
+      "fingerprint": "e09ba802ca931570",
+      "message": "packages/core/src/utils/contextUsage.ts:330: \"typeof value\" maps 3 outcomes through repeated if branches ('string', 'number', 'boolean'). Use switch for three or four outcomes.",
+      "file": "packages/core/src/utils/contextUsage.ts"
     },
     {
       "checkId": "velaros/code-style/prefer-table-branching",
@@ -332,31 +304,10 @@
     },
     {
       "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/table-instead-of-if-chain",
-      "fingerprint": "e8b5362cce92dc98",
-      "message": "src/main/selfIteration/RuntimeDiagnostic.ts:63: \"health\" maps 6 outcomes through repeated if branches ('healthy', 'failed', 'exited', 'starting', 'stopping'). Use a table-driven lookup for five or more outcomes.",
-      "file": "src/main/selfIteration/RuntimeDiagnostic.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
-      "fingerprint": "04b17736c31027b4",
-      "message": "packages/agent-runtime/src/agent/stream/raw-text.ts:152: \"type\" maps 2 outcomes through repeated if branches ('response.output_item.done'). Use a ternary expression for two-outcome mappings.",
-      "file": "packages/agent-runtime/src/agent/stream/raw-text.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
       "fingerprint": "061b5ff9726e6389",
       "message": "src/renderer/src/components/business/memory/MemoryRecordDetail.tsx:183: \"surface\" maps 2 outcomes through repeated if branches ('plain'). Use a ternary expression for two-outcome mappings.",
       "file": "src/renderer/src/components/business/memory/MemoryRecordDetail.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
-      "fingerprint": "075e566a08b81a84",
-      "message": "src/main/tools/collections/richOutput/WebTavily.ts:52: \"configured\" maps 2 outcomes through repeated if branches ('tavily'). Use a ternary expression for two-outcome mappings.",
-      "file": "src/main/tools/collections/richOutput/WebTavily.ts"
     },
     {
       "checkId": "velaros/code-style/prefer-table-branching",
@@ -424,13 +375,6 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
-      "fingerprint": "42d7f1455fb12151",
-      "message": "src/renderer/src/components/debug/toolRenders/systemToolInstall/SystemToolInstallToolRender.tsx:164: \"result?.approved\" maps 2 outcomes through repeated if branches (false). Use a ternary expression for two-outcome mappings.",
-      "file": "src/renderer/src/components/debug/toolRenders/systemToolInstall/SystemToolInstallToolRender.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
       "fingerprint": "4be21333d9d8a870",
       "message": "packages/agent-runtime/src/agent/prompt/browser-intent.ts:106: \"type\" maps 2 outcomes through repeated if branches ('text'). Use a ternary expression for two-outcome mappings.",
       "file": "packages/agent-runtime/src/agent/prompt/browser-intent.ts"
@@ -448,13 +392,6 @@
       "fingerprint": "5806d4da9b98c820",
       "message": "packages/agent-runtime/src/orchestration/tool-effects.ts:413: \"effect.effectKind\" maps 2 outcomes through repeated if branches ('plan'). Use a ternary expression for two-outcome mappings.",
       "file": "packages/agent-runtime/src/orchestration/tool-effects.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
-      "fingerprint": "589c4c2b127da985",
-      "message": "src/main/tools/collections/richOutput/WebTavily.ts:78: \"transport\" maps 2 outcomes through repeated if branches ('tavily'). Use a ternary expression for two-outcome mappings.",
-      "file": "src/main/tools/collections/richOutput/WebTavily.ts"
     },
     {
       "checkId": "velaros/code-style/prefer-table-branching",
@@ -543,9 +480,9 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
-      "fingerprint": "8d46980db91522dc",
-      "message": "src/renderer/src/utils/chat/chatActionItems.utils.ts:164: \"opened\" maps 2 outcomes through repeated if branches (true). Use a ternary expression for two-outcome mappings.",
-      "file": "src/renderer/src/utils/chat/chatActionItems.utils.ts"
+      "fingerprint": "8c85d50494f3fe61",
+      "message": "src/renderer/src/features/devConsole/buildDevConsoleBackgroundConsoleItems.ts:37: \"status\" maps 2 outcomes through repeated if branches ('exited'). Use a ternary expression for two-outcome mappings.",
+      "file": "src/renderer/src/features/devConsole/buildDevConsoleBackgroundConsoleItems.ts"
     },
     {
       "checkId": "velaros/code-style/prefer-table-branching",
@@ -616,13 +553,6 @@
       "fingerprint": "d0a959382b952edc",
       "message": "packages/agent-runtime/src/team/PlanScheduler.ts:78: \"target.kind\" maps 2 outcomes through repeated if branches ('system'). Use a ternary expression for two-outcome mappings.",
       "file": "packages/agent-runtime/src/team/PlanScheduler.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
-      "fingerprint": "db8cd93589116583",
-      "message": "src/renderer/src/features/devConsole/buildDevConsoleBackgroundConsoleItems.ts:36: \"status\" maps 2 outcomes through repeated if branches ('exited'). Use a ternary expression for two-outcome mappings.",
-      "file": "src/renderer/src/features/devConsole/buildDevConsoleBackgroundConsoleItems.ts"
     },
     {
       "checkId": "velaros/code-style/prefer-table-branching",
@@ -845,7 +775,7 @@
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "0e4b000a66ab6135",
-      "message": "src/main/bootstrap/Services.ts:6: 注释包含英文说明文案 \"MainServices — 主进程服务生命周期管理器 职责： 1. 通过 MainComposition 创建全部 Service 实例 2. warmup() — 启动预热（toolBootstrap、knowledge、memory）\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
+      "message": "src/main/bootstrap/Services.ts:12: 注释包含英文说明文案 \"MainServices — 主进程服务生命周期管理器 职责： 1. 通过 MainComposition 创建全部 Service 实例 2. warmup() — 启动预热（toolBootstrap、knowledge、memory）\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/main/bootstrap/Services.ts"
     },
     {
@@ -1188,7 +1118,7 @@
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "34bee9eb99724f67",
-      "message": "src/renderer/src/features/devConsole/buildDevConsoleBackgroundConsoleItems.ts:107: 注释包含英文说明文案 \"Aggregate closed-loop bookkeeping into background console rows shown in Dev Console overlay.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
+      "message": "src/renderer/src/features/devConsole/buildDevConsoleBackgroundConsoleItems.ts:125: 注释包含英文说明文案 \"Aggregate closed-loop bookkeeping into background console rows shown in Dev Console overlay.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/features/devConsole/buildDevConsoleBackgroundConsoleItems.ts"
     },
     {
@@ -1426,7 +1356,7 @@
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "504092799f413b97",
-      "message": "src/renderer/src/i18n/messages/zh-CN.ts:2644: 注释包含英文说明文案 \"legacy descriptions kept for back-compat\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
+      "message": "src/renderer/src/i18n/messages/zh-CN.ts:2653: 注释包含英文说明文案 \"legacy descriptions kept for back-compat\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/i18n/messages/zh-CN.ts"
     },
     {
@@ -1699,7 +1629,7 @@
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "6fafbbacbc4296cd",
-      "message": "src/renderer/src/features/devConsole/hooks/useDevConsoleLocalState.ts:91: 注释包含英文说明文案 \"Page-local Dev Console UI + side-effect bookkeeping in one ahooks-managed object.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
+      "message": "src/renderer/src/features/devConsole/hooks/useDevConsoleLocalState.ts:85: 注释包含英文说明文案 \"Page-local Dev Console UI + side-effect bookkeeping in one ahooks-managed object.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/features/devConsole/hooks/useDevConsoleLocalState.ts"
     },
     {
@@ -1860,7 +1790,7 @@
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "82e06c8bb2715103",
-      "message": "src/renderer/src/i18n/messages/zh-CN.ts:2138: 注释包含英文说明文案 \"Table pagination footer (bottom-left total).\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
+      "message": "src/renderer/src/i18n/messages/zh-CN.ts:2147: 注释包含英文说明文案 \"Table pagination footer (bottom-left total).\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/i18n/messages/zh-CN.ts"
     },
     {
@@ -2224,7 +2154,7 @@
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "a2b5f1d382dd0388",
-      "message": "src/renderer/src/i18n/messages/zh-CN.ts:2625: 注释包含英文说明文案 \"@velaros/workspace kernel tool descriptions\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
+      "message": "src/renderer/src/i18n/messages/zh-CN.ts:2634: 注释包含英文说明文案 \"@velaros/workspace kernel tool descriptions\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/i18n/messages/zh-CN.ts"
     },
     {
@@ -2476,7 +2406,7 @@
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "bf86894a144ea7ca",
-      "message": "src/renderer/src/i18n/messages/zh-CN.ts:2482: 注释包含英文说明文案 \"legacy names kept for back-compat with stored sessions\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
+      "message": "src/renderer/src/i18n/messages/zh-CN.ts:2491: 注释包含英文说明文案 \"legacy names kept for back-compat with stored sessions\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/i18n/messages/zh-CN.ts"
     },
     {
@@ -3281,7 +3211,7 @@
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "1f3f76c8a4b7dc42",
-      "message": "src/main/chat/ContextRetrievalService.ts:121: ChatContextRetrievalService.searchConversationHistory public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
+      "message": "src/main/chat/ContextRetrievalService.ts:117: ChatContextRetrievalService.searchConversationHistory public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/chat/ContextRetrievalService.ts"
     },
     {
@@ -3428,14 +3358,14 @@
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "37c1df3a1b867618",
-      "message": "src/main/chat/ContextRetrievalService.ts:279: ChatContextRetrievalService.searchTerminalOutput public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
+      "message": "src/main/chat/ContextRetrievalService.ts:275: ChatContextRetrievalService.searchTerminalOutput public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/chat/ContextRetrievalService.ts"
     },
     {
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "38fcd155296b7332",
-      "message": "src/main/chat/ContextRetrievalService.ts:267: ChatContextRetrievalService.readToolPayload public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
+      "message": "src/main/chat/ContextRetrievalService.ts:263: ChatContextRetrievalService.readToolPayload public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/chat/ContextRetrievalService.ts"
     },
     {
@@ -3848,7 +3778,7 @@
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "7198bb922131abb9",
-      "message": "src/main/chat/ContextRetrievalService.ts:368: ChatContextRetrievalService.getRetrievalIndexDiagnostics public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
+      "message": "src/main/chat/ContextRetrievalService.ts:364: ChatContextRetrievalService.getRetrievalIndexDiagnostics public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/chat/ContextRetrievalService.ts"
     },
     {
@@ -4485,7 +4415,7 @@
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "e4c2edec058f311f",
-      "message": "src/main/chat/ContextRetrievalService.ts:211: ChatContextRetrievalService.readEvidence public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
+      "message": "src/main/chat/ContextRetrievalService.ts:207: ChatContextRetrievalService.readEvidence public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/chat/ContextRetrievalService.ts"
     },
     {
@@ -4527,7 +4457,7 @@
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "e727667da6f78f71",
-      "message": "src/main/chat/ContextRetrievalService.ts:74: ChatContextRetrievalService.retrieveContextPayload public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
+      "message": "src/main/chat/ContextRetrievalService.ts:70: ChatContextRetrievalService.retrieveContextPayload public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/chat/ContextRetrievalService.ts"
     },
     {

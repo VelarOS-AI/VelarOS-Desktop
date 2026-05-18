@@ -43,7 +43,7 @@ export function useChatPersistence(
     const nextStreaming: Record<string, boolean> = {}
     const justFinished = state.sessions.filter((s) => {
       nextStreaming[s.id] = s.isStreaming
-      return !s.isStreaming && prevStreaming[s.id] === true
+      return !s.isStreaming && prevStreaming[s.id]
     })
     prevStreamingRef.current = nextStreaming
 

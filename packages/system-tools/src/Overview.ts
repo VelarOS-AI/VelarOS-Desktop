@@ -16,7 +16,7 @@ const getSystemOverview: VelaTool<{ compact?: boolean }> = {
   isConcurrencySafe: () => true,
   execute: async ({ compact }, ctx) =>
     // 默认走紧凑模式，只有调用方明确 compact=false 时才返回完整 provider/root 列表。
-     buildSystemOverview(ctx, compact !== false)
+     buildSystemOverview(ctx, compact ?? true)
   ,
 }
 

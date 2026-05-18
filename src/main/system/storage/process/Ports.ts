@@ -41,7 +41,7 @@ class PortStore {
     const shellEnv = await shellEnvService.getShellEnv()
     const { stdout } = await this.runOpenPortInspection(shellEnv)
     const rawEntries = this.parsePortEntries(stdout)
-    const processInfoByPid = await this.loadProcessInfo(rawEntries, options.includeCwd === true)
+    const processInfoByPid = await this.loadProcessInfo(rawEntries, !!options.includeCwd)
     const portSet = this.normalizePortSet(options)
     const rangeStart = (isPresent(options.rangeStart) ? options.rangeStart : null)
     const rangeEnd = (isPresent(options.rangeEnd) ? options.rangeEnd : null)

@@ -2,7 +2,7 @@ const BrowserPlaceholderUrls = new Set(['about:blank', 'about:srcdoc'])
 const BrowserInvalidUrlLiterals = new Set(['null', 'undefined'])
 const BrowserExplicitSchemePattern = /^[a-z][a-z0-9+.-]*:\/\//i
 const BrowserLocalAddressPattern = /^(?:localhost|127(?:\.\d{1,3}){3}|\[?::1\]?)(?::|\/|$)/i
-const log = typeof Log === 'undefined' ? null : Log.tag('browser-address-utils')
+const log = globalThis.Log != null ? globalThis.Log.tag('browser-address-utils') : null
 const BrowserMultiPartPublicSuffixes = new Set([
   'co.uk',
   'com.au',

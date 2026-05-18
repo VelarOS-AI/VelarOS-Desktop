@@ -84,7 +84,7 @@ export function MarkdownCodeBlock({
   const { t } = useI18n()
   const code = useMemo(() => String(children ?? '').replace(/\n$/, ''), [children])
   const language = extractLanguage(className)
-  const isBlock = block || inline === false
+  const isBlock = block || Object.is(inline, false)
 
   if (!isBlock) {
     return (

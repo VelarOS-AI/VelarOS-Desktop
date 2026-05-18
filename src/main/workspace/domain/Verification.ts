@@ -48,7 +48,7 @@ class WorkspaceVerificationService {
       steps.push({ suggestion, result })
       overallStatus = this.mergeStatus(overallStatus, result.verification.status)
       if (
-        options.stopOnFailure !== false &&
+        (options.stopOnFailure ?? true) &&
         (result.verification.status === 'failed' || result.verification.status === 'timed-out')
       ) {
         stoppedEarly = true

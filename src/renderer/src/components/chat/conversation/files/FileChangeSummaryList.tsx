@@ -445,7 +445,7 @@ function FileChangeSummaryRow({
 }): ReactElement {
   const { t } = useI18n()
   const displayPath = formatPathForDisplay ? formatPathForDisplay(entry.path) : entry.path
-  const disabled = entry.disabled === true
+  const disabled = !!entry.disabled
   const language = getCodeLanguage(entry.path)
   const canToggleChanges = !!onToggleChanges && (entry.changeIds?.length ?? 0) > 0
   const toggleChangeLabel = entry.rolledBack
@@ -478,7 +478,7 @@ function FileChangeSummaryRow({
               size="icon-sm"
               className={styles.fileActionButton}
               disabled={
-                !canToggleChanges || entry.isToggling === true || entry.actionsDisabled === true
+                !canToggleChanges || entry.isToggling || entry.actionsDisabled
               }
               onClick={onToggleChanges}
             >

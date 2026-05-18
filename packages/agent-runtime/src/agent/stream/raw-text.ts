@@ -1,3 +1,4 @@
+
 class RawStreamText {
   public extractReasoningDeltaFromRawChunk(rawValue: unknown): string {
     if (!rawValue || typeof rawValue !== 'object') {
@@ -184,13 +185,13 @@ class RawStreamText {
     const contentBlockType = typeof contentBlock?.type === 'string' ? contentBlock.type : null
 
     if (type === 'content_block_delta') {
-      return deltaType === 'text_delta' || deltaType === null
+      return deltaType === 'text_delta' || isNull(deltaType)
         ? this.readVisibleText(delta?.text)
         : ''
     }
 
     if (type === 'content_block_start') {
-      return contentBlockType === 'text' || contentBlockType === null
+      return contentBlockType === 'text' || isNull(contentBlockType)
         ? this.readVisibleText(contentBlock?.text)
         : ''
     }

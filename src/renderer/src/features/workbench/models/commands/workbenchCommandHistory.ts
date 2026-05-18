@@ -10,7 +10,7 @@ export interface WorkbenchCommandHistoryItem {
 
 const STORAGE_KEY = 'velaros.workbench.command-history.v1'
 const MAX_HISTORY_ITEMS = 8
-const log = typeof Log === 'undefined' ? null : Log.tag('workbench-command-history')
+const log = globalThis.Log != null ? globalThis.Log.tag('workbench-command-history') : null
 
 function readCommandHistoryMap(
   storage = window.localStorage
@@ -49,7 +49,7 @@ function readCommandHistoryMap(
           return {
             command,
             lastRunAt,
-            lastSuccess: item.lastSuccess === true,
+            lastSuccess: Object.is(item.lastSuccess, true),
             durationMs,
             exitCode,
           }

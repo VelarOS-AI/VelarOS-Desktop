@@ -91,14 +91,14 @@ class CommandRunner {
       normalizedCommand,
       absoluteCwd,
       startedAt,
-      options.background === true
+      !!options.background
     )
 
     log.info('workspace command start', {
       command: normalizedCommand.truncate(120),
       cwd: absoluteCwd,
       timeoutMs,
-      background: options.background === true,
+      background: !!options.background,
     })
 
     // 后台命令走独立路径：返回 pid、日志路径和终止命令，而不是长时间占住请求。
@@ -372,12 +372,12 @@ class CommandRunner {
       signal,
       stdout,
       stderr,
-      ...(logPath !== undefined ? { logPath } : {}),
+      ...(isPresent(logPath) ? { logPath } : {}),
       durationMs,
       timedOut,
       truncated,
       success,
-      ...(backgroundProcess !== undefined ? { backgroundProcess } : {}),
+      ...(isPresent(backgroundProcess) ? { backgroundProcess } : {}),
       verification: this.commandVerification.summarize(
         command,
         stdout,

@@ -84,7 +84,7 @@ function createReplacer(seen: WeakSet<object>) {
     if (typeof value === 'symbol') {
       return value.toString()
     }
-    if (typeof value === 'object' && value !== null) {
+    if (typeof value === 'object' && isNotNull(value)) {
       if (seen.has(value)) {
         return '[Circular]'
       }

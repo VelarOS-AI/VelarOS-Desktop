@@ -1,3 +1,4 @@
+
 import type {
   ChatContextEvidenceRecord,
   ChatContextRetrievedPayload,
@@ -124,7 +125,7 @@ class ContextRetrievalPayloadReader {
           filename: artifact.filename,
           type: artifact.type,
           size: artifact.size,
-          hasPreview: artifact.preview !== null,
+          hasPreview: isNotNull(artifact.preview),
           warning: artifact.warning,
         })),
       },

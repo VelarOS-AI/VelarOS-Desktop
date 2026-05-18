@@ -228,7 +228,7 @@ function normalizeTavilySearchResults(results: unknown): TavilySearchResult[] {
         score,
       }
     })
-    .filter((item): item is TavilySearchResult => item !== null)
+    .filter((item): item is TavilySearchResult => isNotNull(item))
 }
 
 export {

@@ -1,3 +1,4 @@
+
 import type { ModelMessage } from 'ai'
 
 class IntentTextExtractor {
@@ -20,7 +21,7 @@ class IntentTextExtractor {
         .filter(
           (part): part is { type: 'text'; text: string } =>
             typeof part === 'object' &&
-            part !== null &&
+            isNotNull(part) &&
             'type' in part &&
             part.type === 'text' &&
             'text' in part &&

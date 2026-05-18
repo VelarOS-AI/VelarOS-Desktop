@@ -1,5 +1,5 @@
 import { defineCheck } from '@velaros/arch-guard/core'
-import { extractImports } from '@velaros/arch-guard/utils'
+import { extractImports, replaceModuleSpecifierLiterals } from '@velaros/arch-guard/utils'
 
 import { collectSourceFilesForCheck, isStringRecord, readOption, rel } from '../_helpers'
 
@@ -34,6 +34,7 @@ const requireBarrelImports = defineCheck({
     const section = report.section('Barrel import enforcement')
 
     for (const file of files) {
+      const relPath = rel(context, file)
       const source = context.cache.readSource(file)
       const imports = extractImports(source)
       for (const specifier of imports) {
@@ -41,10 +42,15 @@ const requireBarrelImports = defineCheck({
         if (!barrel) continue
         section.add({
           ruleId: 'deep-import',
-          message: `${rel(context, file)} imports deep "${specifier}". Use barrel "${barrel}" instead.`,
-          file: rel(context, file),
+          message: `${relPath} imports deep "${specifier}". Use barrel "${barrel}" instead.`,
+          file: relPath,
           suggestion: `import from "${barrel}"`,
-          fingerprintInput: `${rel(context, file)}::${specifier}`,
+          fingerprintInput: `${relPath}::${specifier}`,
+          applyFix: (fixCtx) => {
+            const text = fixCtx.readTextFile(relPath)
+            const next = replaceModuleSpecifierLiterals(text, specifier, barrel)
+            if (next !== text) fixCtx.writeTextFile(relPath, next)
+          },
         })
       }
     }

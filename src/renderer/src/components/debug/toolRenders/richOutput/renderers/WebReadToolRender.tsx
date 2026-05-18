@@ -43,7 +43,7 @@ export const WebReadToolRender = memo(function WebReadToolRender({
   const url = readString(result?.url)
   const content = readString(result?.content)
   const message = readString(result?.message)
-  const hasToolError = result?.error === true
+  const hasToolError = Object.is(result?.error, true)
   const chunkIndex = readNumber(result?.chunk_index)
   const totalChunks = readNumber(result?.total_chunks)
   let badge: string | undefined

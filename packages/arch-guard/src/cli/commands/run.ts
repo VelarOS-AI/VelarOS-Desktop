@@ -5,7 +5,7 @@ import { jsonReporter } from '../../reporters/json'
 import { sarifReporter } from '../../reporters/sarif'
 import { stylishReporter } from '../../reporters/stylish'
 import type { Reporter } from '../../reporters/types'
-import { type ParsedArgs,toBoolean, toString, toStringArray } from '../argv'
+import { type ParsedArgs, resolveCliFix, toBoolean, toString, toStringArray } from '../argv'
 
 /**
  * `arch-guard run`：执行所有（或过滤后）的 checks，按 reporter 输出。
@@ -19,6 +19,8 @@ import { type ParsedArgs,toBoolean, toString, toStringArray } from '../argv'
  *   --format stylish|json|sarif|github  选择 reporter（可重复，多 reporter 串联）
  *   --out <path>              json/sarif 输出文件
  *   --no-baseline             忽略 baseline 文件
+ *   --fix                     对支持自动修复的违规尝试修复（覆盖配置里的 fix；见 README）
+ *   --no-fix                  关闭自动修复（覆盖配置里的 fix: true）
  *   --baseline-path <path>    自定义 baseline 文件
  *   --no-prune-stale-baseline 不自动移除已解决的 baseline 项
  *   --log-level error|warn|info|debug
@@ -44,6 +46,7 @@ async function runCommand(args: ParsedArgs): Promise<number> {
     baselinePath: toString(args.options['baseline-path']) ?? resolveBaselinePath(config.rootDir),
     warnStaleBaseline: !toBoolean(args.options['no-warn-stale-baseline']),
     pruneStaleBaseline: !toBoolean(args.options['no-prune-stale-baseline']),
+    fix: resolveCliFix(args),
   })
   return result.exitCode
 }

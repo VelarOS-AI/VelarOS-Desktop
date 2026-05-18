@@ -1,3 +1,5 @@
+import { mapDefined } from './mapDefined'
+
 interface ToolResultCompactionLimits {
   maxSerializedLength: number
   maxStringLength: number
@@ -450,11 +452,11 @@ export function extractSerializationHintsFromToolInput(
         ? input.maxBytes
         : undefined
 
-  if (maxOutputChars !== undefined) {
+  if (isPresent(maxOutputChars)) {
     return { maxOutputChars }
   }
 
-  return maxChars === undefined ? undefined : { maxChars }
+  return mapDefined(maxChars, (n) => ({ maxChars: n }))
 }
 
 /**

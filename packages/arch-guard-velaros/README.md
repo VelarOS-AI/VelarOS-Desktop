@@ -34,7 +34,7 @@ export default defineConfig({
 
 That single-line wiring contributes:
 
-- **VelarOS code-style pack** (21 granular checks under `velaros/code-style/*`) — see below.
+- **VelarOS code-style pack** (22 granular checks under `velaros/code-style/*`) — see below.
 - **Prompt/tool-schema guardrails** for model-facing tool descriptions.
 - **4 native project architecture checks**: `velaros/model-provider-bindings`, `velaros/centralized-runtime-config`, `velaros/shared-core-single-source`, `velaros/renderer-styles`.
 - **5 remaining legacy project architecture checks** (IPC, renderer registries, object assembly, publishable package boundaries, source layer boundaries) — still bridged from `src/legacy/architecture*.mjs` until those are also split.
@@ -50,7 +50,7 @@ That single-line wiring contributes:
 velaros({
   includeProjectArchitectureChecks: true, // 4 native project architecture checks
   includeLegacyVelarosChecks: true, // 5 remaining historical project-specific checks
-  includeVelarosCodeStyleChecks: true, // 21 granular velaros/code-style/* checks
+  includeVelarosCodeStyleChecks: true, // 22 granular velaros/code-style/* checks
   bundleBuiltinChecks: false, // turn on the rest of the VelarOS-hosted policy packs
   enableDependencyVersionConsistency: true, // monorepo dependency version drift
 })
@@ -60,14 +60,16 @@ Defaults are deliberately conservative: only the checks we KNOW carry their weig
 
 ## VelarOS code-style pack
 
-The old monolithic `velaros/code-style-guardrails` was split into 21 focused checks, each with its own id, baseline entries, and severity level — so you can disable / configure / explain them individually via `arch-guard explain <id>`.
+The old monolithic `velaros/code-style-guardrails` was split into 22 focused checks, each with its own id, baseline entries, and severity level — so you can disable / configure / explain them individually via `arch-guard explain <id>`.
 
 | id                                                      | what it forbids / requires                                                                 |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | `velaros/code-style/forbid-console`                     | direct `console.*` outside the logger implementation                                       |
 | `velaros/code-style/forbid-raw-timers`                  | direct `setTimeout` / `setInterval` / `requestAnimationFrame` outside `TimerScope`         |
 | `velaros/code-style/forbid-double-as-any`               | `as any as T` double assertions (use `as unknown as T`)                                    |
-| `velaros/code-style/forbid-nullish-churn`               | `?? null`, `?? undefined`, `x == null ? null : x` and friends                              |
+| `velaros/code-style/forbid-nullish-churn`               | inline `?? null` / `?? undefined` / nullish ternary churn；归一成 `Nullable<T>` 时用全局 **`toNullable`**（全局 code-style 过滤会跳过 extensions 实现文件） |
+| `velaros/code-style/forbid-redundant-strict-literal-comparison` | `===` / `!==` 与 `undefined` / **`null`** / `true` / `false`；**以及 `typeof x ===/!== 'undefined'`（字符串）**；优先 **`isNull` / `isNotNull` / `isPresent`**（与 **`TypeGuards`** 同实现）、`Object.is` / `globalThis.*` / `??` / `!!`（`packages/core/src/typeGuards.ts` 豁免底层实现） |
+| `velaros/code-style/forbid-raw-runtime-type-guards`     | 手写 `typeof … ===/!== 'string'\|'number'\|…`（除已由上条覆盖的 `'undefined'`）、`Array.isArray`、`typeof x === 'object' && x !== null`；**后者优先合并为 `isObject(x)`**（不要单独把 `!== null` 改成 `isNotNull`）；`arch-guard run --fix` 可自动替换可判定场景（单独的 `typeof === 'object'` 仅报错、不修） |
 | `velaros/code-style/prefer-loose-optional`              | inline `T \| null` / `T \| undefined` (use `LooseOptional<T>`)                             |
 | `velaros/code-style/canonical-coercion`                 | enforce front-end `!!` / `+` vs back-end `Boolean()` / `Number()`                          |
 | `velaros/code-style/canonical-unknown-json-record`      | forbid local `asRecord`/`readRecord` clones; renderer imports these helpers via `@utils` barrel (`utils/index.ts` re-export only) |
@@ -88,7 +90,9 @@ The old monolithic `velaros/code-style-guardrails` was split into 21 focused che
 
 All checks live in `src/checks/code-style/` as plain TypeScript `defineCheck` units. They share AST parsing through `_shared.ts` (cached via `context.cache.memo`), so total cost is one parse per file regardless of how many code-style rules are active.
 
-## Prompt guardrails
+### Global helpers from `extensions.ts`
+
+After the app entry imports `@velaros/core/extensions` (or `@shared/extensions`), `globalThis` exposes **`isPresent` / `isNull` / `isNotNull` / …**（与 **`TypeGuards`** 指向同一组函数）、**`TypeGuards`** 命名空间对象、**`toNullable`**, and **`mapDefined`** (nullish vs. `undefined`-only mapping; see `packages/core/src/utils/mapDefined.ts` for the canonical implementation and when to import instead of relying on the global).
 
 `velaros/prompts/workspace-tool-name-references` protects workspace kernel tool descriptions from hard-coded tool ids and retired aliases such as `list_files`. Model-facing tool text should inject names from `WorkspaceKernelToolNames`, so the prompt surface follows the registry's single source of truth.
 

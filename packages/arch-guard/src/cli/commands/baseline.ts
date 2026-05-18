@@ -29,6 +29,7 @@ async function baselineCommand(args: ParsedArgs): Promise<number> {
     ignoreBaseline: true,
     baselinePath,
     warnStaleBaseline: false,
+    fix: false,
   })
 
   if (action === 'update') {

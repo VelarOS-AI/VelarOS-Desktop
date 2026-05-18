@@ -108,6 +108,7 @@ class CheckReportSection {
     if (input.column !== undefined) violation.column = input.column
     if (input.suggestion !== undefined) violation.suggestion = input.suggestion
     if (input.data !== undefined) violation.data = input.data
+    if (input.applyFix !== undefined) violation.applyFix = input.applyFix
     return violation
   }
 }

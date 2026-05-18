@@ -1,7 +1,7 @@
 export type WorkbenchProjectAiIndexDecision = 'skipped'
 
 const STORAGE_KEY = 'velaros.workbench.project-ai-index-decisions.v1'
-const log = typeof Log === 'undefined' ? null : Log.tag('workbench-project-ai-index-decision')
+const log = globalThis.Log != null ? globalThis.Log.tag('workbench-project-ai-index-decision') : null
 
 function readDecisionMap(
   storage: Storage = window.localStorage

@@ -8,8 +8,8 @@ export interface JsTsPluginOptions {
 }
 
 export function jsTsPlugin(options: JsTsPluginOptions = {}): WorkspacePlugin {
-  const registerAdapter = options.registerAdapter !== false;
-  const registerPatchStrategy = options.registerPatchStrategy !== false;
+  const registerAdapter = options.registerAdapter ?? true;
+  const registerPatchStrategy = options.registerPatchStrategy ?? true;
   return {
     name: "@velaros/workspace/jsts",
     version: "0.9.0",

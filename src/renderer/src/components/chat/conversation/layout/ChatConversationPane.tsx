@@ -129,7 +129,7 @@ function useQueuedLiveStatusText(
 
     const elapsed = Date.now() - lastChangeAtRef.current
     const delay =
-      displayValueRef.current === undefined ? 0 : Math.max(0, LiveStatusMinVisibleMs - elapsed)
+      !isPresent(displayValueRef.current) ? 0 : Math.max(0, LiveStatusMinVisibleMs - elapsed)
     if (delay > 0) {
       timerRef.current = timers.after(delay, flushQueue, { label: 'chat.liveStatus.flush' })
       return

@@ -18,6 +18,10 @@
       "types": "./dist/extensions.d.ts",
       "import": "./dist/extensions.js"
     },
+    "./typeGuards": {
+      "types": "./dist/typeGuards.d.ts",
+      "import": "./dist/typeGuards.js"
+    },
     "./result": {
       "types": "./dist/result.d.ts",
       "import": "./dist/result.js"
@@ -49,7 +53,7 @@
   ],
   "scripts": {
     "clean": "rm -rf dist",
-    "build": "bun run clean && tsc -p tsconfig.build.json",
+    "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/copy-velaros-globals-to-dist.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "prepack": "bun run build"
   },

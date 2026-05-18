@@ -142,7 +142,7 @@ export function useBrowserPageStageAttachment({
         return
       }
 
-      if (options.showLoading === true) {
+      if (options.showLoading) {
         beginPagePresenting()
       }
 

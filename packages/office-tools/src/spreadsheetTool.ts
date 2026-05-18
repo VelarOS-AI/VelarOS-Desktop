@@ -236,7 +236,7 @@ const createSpreadsheetSchema = z
   })
   .refine(
     (input) =>
-      input.sheets !== undefined || (typeof input.content === 'string' && input.content.trim()),
+      isPresent(input.sheets) || (typeof input.content === 'string' && input.content.trim()),
     { path: ['sheets'], message: 'sheets 或 content 至少提供一个。' }
   )
 
@@ -638,7 +638,7 @@ export const createSpreadsheet: VelaTool<CreateSpreadsheetInput> = {
                 tooltip: link.tooltip,
               }
             Object.assign(cell, cellStyle)
-            if (rowHeight !== undefined && firstRowHeight === undefined) firstRowHeight = rowHeight
+            if (isPresent(rowHeight) && !isPresent(firstRowHeight)) firstRowHeight = rowHeight
             if ((colSpan && colSpan > 1) || (rowSpan && rowSpan > 1))
               mergeOps.push({
                 startCol: colIdx + 1,

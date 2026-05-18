@@ -14,7 +14,7 @@ const RESULT_SUMMARY_LIMIT = 180
 const RESULT_DETAILS_LIMIT = 1200
 const VERIFICATION_SUMMARY_LIMIT = 500
 const MAX_CHANGED_FILES = 8
-const log = typeof Log === 'undefined' ? null : Log.tag('workbench-action-result-evidence')
+const log = globalThis.Log != null ? globalThis.Log.tag('workbench-action-result-evidence') : null
 
 export interface WorkbenchActionRunVerificationEvidence {
   command: Nullable<string>
@@ -163,7 +163,7 @@ function buildVerificationPlanEvidence(
   const explicitSuccess = readBoolean(result, 'success')
   const stepSuccess =
     steps.length > 0
-      ? steps.every((step) => readBoolean(readStepResult(step), 'success') === true)
+      ? steps.every((step) => !!readBoolean(readStepResult(step), 'success'))
       : null
   const success =
     explicitSuccess ??

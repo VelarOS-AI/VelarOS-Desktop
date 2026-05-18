@@ -88,7 +88,7 @@ function collectLogPathsFromValue(
 
   if (typeof value === 'string') {
     const parsed = maybeParseJson(value)
-    if (parsed !== null) {
+    if (isNotNull(parsed)) {
       collectLogPathsFromValue(parsed, source, paths)
       return paths
     }
@@ -163,7 +163,7 @@ function collectArtifactPathsFromValue(
 
   if (typeof value === 'string') {
     const parsed = maybeParseJson(value)
-    if (parsed !== null) {
+    if (isNotNull(parsed)) {
       collectArtifactPathsFromValue(parsed, source, paths)
       return paths
     }

@@ -390,7 +390,7 @@ function extractExportsFromContent(path: string, content: string): JsTsExportRec
 }
 
 function isSymbolExported(symbol: KernelSymbol, content: string): boolean {
-  if (symbol.exported === true || symbol.metadata?.exported === true) return true
+  if (symbol.exported || Object.is(symbol.metadata?.exported, true)) return true
   if (symbol.kind === 'import') return false
 
   const exports = extractExportsFromContent(symbol.path ?? '', content)
@@ -532,7 +532,7 @@ async function collectImportRecords(
     if (content == null) continue
     for (const record of extractImportsFromContent(file, content)) {
       if (input.kind && record.kind !== input.kind) continue
-      if (input.includeExternal === false && !record.isRelative) continue
+      if (Object.is(input.includeExternal, false) && !record.isRelative) continue
       if (input.specifier && record.specifier !== input.specifier) continue
       records.push(record)
     }
@@ -568,7 +568,7 @@ async function collectExportRecords(
     if (content == null) continue
     const syntaxExports = extractExportsFromContent(file, content)
     for (const record of syntaxExports) {
-      if (input.includeReExports === false && record.reExport) continue
+      if (Object.is(input.includeReExports, false) && record.reExport) continue
       if (input.query && !record.name.toLowerCase().includes(input.query.toLowerCase())) continue
       records.push(record)
     }
@@ -705,7 +705,7 @@ async function collectReferences(
   ctx: LanguageToolContext,
   input: FindReferencesInput
 ): Promise<LanguageReferenceResult> {
-  const exactWord = input.exactWord !== false
+  const exactWord = input.exactWord ?? true
   const limit = input.limit ?? DefaultLimit
   const selection = await collectJsTsFiles(ctx, {
     path: input.path,

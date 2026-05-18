@@ -124,7 +124,7 @@ class ExecutionInteractions {
           abortSignal?.removeEventListener('abort', onAbort)
           reject(error)
         },
-        rejectTerminatesExecution: options.rejectTerminatesExecution !== false,
+        rejectTerminatesExecution: options.rejectTerminatesExecution ?? true,
       })
     })
   }

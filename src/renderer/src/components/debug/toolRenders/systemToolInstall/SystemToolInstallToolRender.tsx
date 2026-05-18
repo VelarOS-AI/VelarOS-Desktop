@@ -105,7 +105,7 @@ function getStatus(
     }
   }
 
-  if (result?.approved === false) {
+  if (isPresent(result) && Object.is(result.approved, false)) {
     const rejectionMessage = result.rejectionMessage?.trim()
 
     return {
@@ -133,7 +133,11 @@ function getStatus(
     }
   }
 
-  if (result?.suggested === false && result.available === false) {
+  if (
+    isPresent(result) &&
+    Object.is(result.suggested, false) &&
+    Object.is(result.available, false)
+  ) {
     return {
       tone: 'warning',
       label: t('systemToolInstall.notCompleted'),
@@ -157,11 +161,11 @@ function getStatusIcon(block: ToolCallBlock, result: Nullable<InstallToolResult>
     return <span className={styles.runningStatusDot} aria-hidden="true" />
   }
 
-  if (block.error || result?.error || (result?.approved && !result.installed)) {
+  if (block.error || result?.error || (!!result?.approved && !result.installed)) {
     return <XCircleIcon size={13} weight="fill" />
   }
 
-  if (result?.approved === false) {
+  if (isPresent(result) && Object.is(result.approved, false)) {
     return <WarningCircleIcon size={13} weight="fill" />
   }
 

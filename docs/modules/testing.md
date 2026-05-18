@@ -65,6 +65,28 @@
 
 ## 默认验证策略
 
+AI 修改代码时的长期目标架构见 [AI 开发质量管线](../harness/ai-dev-quality-pipeline.md)。该管线会把测试按模块注册，按 changed files 和风险选择最小验证闭环，并把验证结果写成机器可读报告。当前手动验证策略仍按下文执行。
+
+当前 P0 入口：
+
+```text
+bun run quality:select   # 只根据当前 git changes 输出将要运行的 suite
+bun run quality:changed  # 运行 changed-files 选择出的 suite，并写入 .velaros/test-runs/<run-id>/
+bun run quality:all      # 按资源锁调度注册器中的全部 suite
+bun run quality:report   # 重建最近一次质量报告的 summary / html
+bun run quality:status   # 读取 latest.json，输出给外部 AI 使用的质量状态
+bun run quality:explain  # 输出最近一次质量运行的 Markdown brief
+bun run quality:task-template # 生成自我迭代任务请求 JSON 草稿
+```
+
+最近一次运行的稳定入口是 `.velaros/test-runs/latest.json`。外部 AI、Dev Console 或 CI 应优先读取它，再跳转到对应 `<run-id>/run.json`。
+
+`quality:changed` 已支持基础资源锁调度：独占 suite 先单独运行，允许并发且没有共享锁的 suite 会在 `quality.config.mjs` 的 `maxConcurrency` 限制内并发运行。
+
+声明了 JUnit 报告的 `bun test` suite 会把 XML 产物写入 `.velaros/test-runs/<run-id>/junit/`，并在 `summary.md` 与 `run.json` 中记录路径、测试总数、失败数、跳过数和失败用例摘要。
+
+失败报告会额外写入 `failureCategory`、`diagnostic.summary`、`nextActions` 和 run 级 `qualityAssessment`。AI 处理失败时先读 `qualityAssessment.nextActions`，再打开对应 suite log / JUnit 失败用例。
+
 小改动默认跑最小闭环：
 
 ```text

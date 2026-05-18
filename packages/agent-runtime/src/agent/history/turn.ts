@@ -80,7 +80,7 @@ class TurnHistory {
 
     assistantContent.forEach((part) => {
       if (part.type === 'text') {
-        if (part.replayable === false) {
+        if (Object.is(part.replayable, false)) {
           return
         }
         modelContent.push({ type: 'text', text: part.text! })

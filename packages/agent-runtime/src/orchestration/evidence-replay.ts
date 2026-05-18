@@ -157,7 +157,7 @@ function buildEvidenceCapsule(
   const symbol = record ? readString(record, 'symbol') ?? readString(record, 'name') : null
   const rawSnippet = readSnippet(item)
   const truncatedSnippet = truncate(rawSnippet, maxCapsuleChars)
-  const outputTruncated = record ? readBoolean(record, 'truncated') === true : false
+  const outputTruncated = record ? !!readBoolean(record, 'truncated') : false
   const truncatedReason =
     truncatedSnippet.truncated || outputTruncated
       ? truncatedSnippet.truncated

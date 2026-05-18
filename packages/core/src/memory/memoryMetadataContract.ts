@@ -101,7 +101,7 @@ export function parseMemoryPromotionMeta(
   }
 
   let workspaceRoot: string | undefined
-  if (obj.workspaceRoot !== undefined) {
+  if (isPresent(obj.workspaceRoot)) {
     if (typeof obj.workspaceRoot !== 'string') {
       return null
     }
@@ -113,7 +113,7 @@ export function parseMemoryPromotionMeta(
   }
 
   let updatedAt: number | undefined
-  if (obj.updatedAt !== undefined) {
+  if (isPresent(obj.updatedAt)) {
     if (typeof obj.updatedAt !== 'number' || !Number.isFinite(obj.updatedAt)) {
       return null
     }
@@ -121,7 +121,7 @@ export function parseMemoryPromotionMeta(
   }
 
   let note: string | undefined
-  if (obj.note !== undefined) {
+  if (isPresent(obj.note)) {
     if (typeof obj.note !== 'string') {
       return null
     }
@@ -179,7 +179,7 @@ export function normalizeMemoryPromotionMetaForWrite(
   }
 
   let workspaceRoot: string | undefined
-  if (input.workspaceRoot !== undefined) {
+  if (isPresent(input.workspaceRoot)) {
     const wr = input.workspaceRoot.trim()
     if (wr.length > MaxWorkspaceRootLength) {
       throw new Error('MemoryPromotionMeta.workspaceRoot 过长')
@@ -188,7 +188,7 @@ export function normalizeMemoryPromotionMetaForWrite(
   }
 
   let note: string | undefined
-  if (input.note !== undefined) {
+  if (isPresent(input.note)) {
     const n = input.note.trim()
     if (n.length > MaxPromotionNoteLength) {
       throw new Error('MemoryPromotionMeta.note 过长')
@@ -197,7 +197,7 @@ export function normalizeMemoryPromotionMetaForWrite(
   }
 
   let updatedAt: number | undefined
-  if (input.updatedAt !== undefined) {
+  if (isPresent(input.updatedAt)) {
     if (typeof input.updatedAt !== 'number' || !Number.isFinite(input.updatedAt)) {
       throw new Error('MemoryPromotionMeta.updatedAt 非法')
     }

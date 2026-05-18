@@ -9,6 +9,8 @@ import { forbidFieldRemap } from './forbidFieldRemap'
 import { forbidIsZhLocaleCopyTernary } from './forbidIsZhLocaleCopyTernary'
 import { forbidManualCoreExtensionsImport } from './forbidManualCoreExtensionsImport'
 import { forbidNullishChurn } from './forbidNullishChurn'
+import { forbidRawRuntimeTypeGuards } from './forbidRawRuntimeTypeGuards'
+import { forbidRedundantStrictLiteralComparison } from './forbidRedundantStrictLiteralComparison'
 import { forbidRawTimers } from './forbidRawTimers'
 import { forbidRedundantElse } from './forbidRedundantElse'
 import { forbidTrivialFunctionWrapper } from './forbidTrivialFunctionWrapper'
@@ -37,6 +39,8 @@ const velarosCodeStyleChecks: readonly Check[] = [
   forbidRawTimers,
   forbidDoubleAsAny,
   forbidNullishChurn,
+  forbidRawRuntimeTypeGuards,
+  forbidRedundantStrictLiteralComparison,
   preferLooseOptional,
   canonicalCoercion,
   canonicalUnknownJsonRecord,
@@ -67,6 +71,8 @@ export {
   forbidIsZhLocaleCopyTernary,
   forbidManualCoreExtensionsImport,
   forbidNullishChurn,
+  forbidRawRuntimeTypeGuards,
+  forbidRedundantStrictLiteralComparison,
   forbidRawTimers,
   forbidRedundantElse,
   forbidTrivialFunctionWrapper,

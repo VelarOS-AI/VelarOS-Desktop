@@ -1,6 +1,7 @@
 import ts from 'typescript'
 
 import { defineCheck } from '@velaros/arch-guard'
+import { deleteLineAt } from '@velaros/arch-guard/utils'
 
 import { getCachedSourceFile, lineOf, toRelative, walk } from './_shared'
 
@@ -70,6 +71,8 @@ const forbidManualCoreExtensionsImport = defineCheck({
         }
 
         const line = lineOf(sourceFile, mod)
+        const isSideEffectOnly =
+          ts.isImportDeclaration(node) && node.importClause === undefined
         section.add({
           ruleId: 'manual-core-extensions-import',
           file: relativePath,
@@ -77,6 +80,15 @@ const forbidManualCoreExtensionsImport = defineCheck({
           message: `${relativePath}:${line}: 禁止在此文件导入 "${spec}" — 扩展应由 src/main/index.ts、src/renderer/src/main.tsx 或经 src/shared/extensions 唯一入口装载。`,
           fingerprintInput: `${relativePath}::${spec}`,
           suggestion: `删除该 import；宿主进程入口应先完成扩展装载。`,
+          ...(isSideEffectOnly
+            ? {
+                applyFix: (fixCtx) => {
+                  const text = fixCtx.readTextFile(relativePath)
+                  const next = deleteLineAt(text, line)
+                  fixCtx.writeTextFile(relativePath, next)
+                },
+              }
+            : {}),
         })
       })
     }

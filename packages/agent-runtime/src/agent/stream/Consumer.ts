@@ -235,11 +235,11 @@ class StreamConsumer {
     args: ConsumeAssistantStreamArgs
   ): void {
     const hasProviderUsage =
-      diagnostics.inputTokens !== null ||
-      diagnostics.outputTokens !== null ||
-      diagnostics.totalTokens !== null ||
-      diagnostics.reasoningTokens !== null ||
-      diagnostics.costUsd !== null
+      isNotNull(diagnostics.inputTokens) ||
+      isNotNull(diagnostics.outputTokens) ||
+      isNotNull(diagnostics.totalTokens) ||
+      isNotNull(diagnostics.reasoningTokens) ||
+      isNotNull(diagnostics.costUsd)
 
     if (!hasProviderUsage) {
       return
@@ -255,7 +255,7 @@ class StreamConsumer {
         reasoningTokens: diagnostics.reasoningTokens,
         cachedInputTokens: diagnostics.cachedInputTokens,
         costUsd: diagnostics.costUsd,
-        source: diagnostics.costUsd === null ? 'provider' : 'gateway-cost',
+        source: isNull(diagnostics.costUsd) ? 'provider' : 'gateway-cost',
         confidence: 'high',
       })
     )

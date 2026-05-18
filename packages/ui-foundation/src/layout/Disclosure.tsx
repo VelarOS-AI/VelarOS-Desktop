@@ -45,7 +45,7 @@ export interface DisclosureProps
 }
 
 function toCssSize(value: number | string | undefined): string | undefined {
-  if (value === undefined) {
+  if (!isPresent(value)) {
     return undefined
   }
 
@@ -101,11 +101,12 @@ export const Disclosure = memo(
 
       updateContentHeight()
 
-      if (typeof window === 'undefined' || !window.ResizeObserver) {
+      const win = globalThis.window
+      if (!win?.ResizeObserver) {
         return undefined
       }
 
-      const observer = new ResizeObserver(updateContentHeight)
+      const observer = new win.ResizeObserver(updateContentHeight)
       observer.observe(content)
 
       return () => observer.disconnect()

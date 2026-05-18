@@ -278,7 +278,7 @@ class WorkbenchLanguageServices {
       )
       return completions.items.slice(0, 120).map((item) => ({
         label: item.label,
-        kind: item.kind === undefined ? undefined : String(item.kind),
+        kind: mapDefined(item.kind, String),
         detail: item.detail,
         insertText: item.textEdit ? item.textEdit.newText : item.insertText,
       }))
@@ -295,7 +295,7 @@ class WorkbenchLanguageServices {
       )
       return completions.items.slice(0, 120).map((item) => ({
         label: item.label,
-        kind: item.kind === undefined ? undefined : String(item.kind),
+        kind: mapDefined(item.kind, String),
         detail: item.detail,
         insertText: item.textEdit ? item.textEdit.newText : item.insertText,
       }))

@@ -190,7 +190,7 @@ const browserGetPageDiagnostics: VelaTool<{
   capabilities: BrowserObserveCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   // clear=true 会修改诊断缓存，因此不能并发。
-  isConcurrencySafe: ({ clear }) => clear !== true,
+  isConcurrencySafe: ({ clear }) => !clear,
   execute: async ({ limit, clear }, ctx): Promise<BrowserPageDiagnostics> => {
     ctx.abortSignal.throwIfAborted()
     // 诊断事件绑定当前受控页面。

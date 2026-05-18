@@ -70,7 +70,7 @@ export function FileTreeRow({
   const showExpandDisclosure = canExpandDirectory && !isWorkbenchTreeRoot(entry)
   const expanded = canExpandDirectory && expandedPaths.has(entry.path)
   const gitDecoration = gitDecorations.get(entry.path)
-  const isGitIgnored = entry.gitIgnored === true
+  const isGitIgnored = !!entry.gitIgnored
   const fileKind = entry.type === 'file' ? getFilePresentationKind({ fileName: entry.name }) : null
 
   useEffect(() => {

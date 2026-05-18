@@ -41,7 +41,7 @@ const browserPerformTargetAction: VelaTool<{
     })
     .superRefine((input, issueCtx) => {
       // fill 必须有 value，否则页面操作没有明确输入内容。
-      if (input.action === 'fill' && input.value === undefined) {
+      if (input.action === 'fill' && !isPresent(input.value)) {
         issueCtx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['value'],

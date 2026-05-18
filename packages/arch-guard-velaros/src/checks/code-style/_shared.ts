@@ -53,10 +53,16 @@ const PortableLibraryPrefixes: readonly string[] = [
   'packages/workspace/',
 ]
 
-/** 不应被任何 code-style 扫描覆盖的文件（自动生成/测试/夹具/类型声明）。 */
+/**
+ * 不应被任何 code-style 扫描覆盖的文件（自动生成/测试/夹具/类型声明/全局语义扩展实现）。
+ *
+ * extensions.ts 是进程级原型/全局 helper 装配入口，内部实现需要使用被业务代码禁止的底层写法。
+ */
 const SkippedFilePatterns: readonly RegExp[] = [
   /\.d\.ts$/,
   /\.generated\./,
+  /^packages\/core\/src\/extensions\.ts$/,
+  /^src\/shared\/extensions\.ts$/,
   /\/generated\//,
   /\/fixtures?\//,
   /\/mocks?\//,

@@ -24,7 +24,7 @@ class BrowserElementQueryScriptBuilder {
         0,
         20
       ),
-      includeHtml: options.includeHtml === true,
+      includeHtml: !!options.includeHtml,
       limit: this.clampInteger(options.limit, 1, 100, 50),
       maxTextChars: this.clampInteger(options.maxTextChars, 1, 20000, 2000),
       maxHtmlChars: this.clampInteger(options.maxHtmlChars, 1, 50000, 5000),

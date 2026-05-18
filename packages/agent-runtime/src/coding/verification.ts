@@ -77,7 +77,7 @@ class Verification {
         changedPaths: this.normalizeChangedPathArgs(args.changedPaths),
         goal: typeof args.goal === 'string' ? args.goal : 'standard',
         maxCommands: typeof args.maxCommands === 'number' ? args.maxCommands : null,
-        stopOnFailure: args.stopOnFailure !== false,
+        stopOnFailure: !Object.is(args.stopOnFailure, false),
       })}`
     }
 
