@@ -27,7 +27,7 @@ function buildDynamicApprovalProvider(): ApprovalProvider {
 
       const riskLabel =
         request.risk === 'high' ? 'High-risk operation' : 'Approval required'
-      const pathList = request.paths?.length
+      const pathList = request.paths && !request.paths.isEmpty
         ? `\n${  request.paths.map((p) => `  - ${p}`).join('\n')}`
         : ''
 

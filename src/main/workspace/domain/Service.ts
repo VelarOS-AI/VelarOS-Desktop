@@ -247,11 +247,12 @@ class WorkspaceDomainService {
     for (const entry of all) {
       if (results.length >= limit) break
       if (
-        options.entryTypes?.length &&
+        !!options.entryTypes &&
+        !options.entryTypes.isEmpty &&
         !options.entryTypes.includes(entry.type)
       )
         continue
-      if (options.extensions?.length && entry.type === 'file') {
+      if (!!options.extensions && !options.extensions.isEmpty && entry.type === 'file') {
         const ext = entry.path.split('.').pop() ?? ''
         if (!options.extensions.includes(ext)) continue
       }

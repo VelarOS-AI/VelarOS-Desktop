@@ -127,13 +127,13 @@ class SummarySectionsHelper {
 
   /** 判断摘要分段中是否至少包含一条有效内容。 */
   public hasSummarySections(sections: SummarySections): boolean {
-    return SummarySectionOrder.some((key) => sections[key].length > 0)
+    return SummarySectionOrder.some((key) => !sections[key].isEmpty)
   }
 
   /** 把摘要分段渲染成可注入模型历史的压缩摘要文本。 */
   public buildCompactionSummaryText(sections: SummarySections): LooseOptional<string> {
     const lines = this.renderSummarySections(sections)
-    if (!lines.length) {
+    if (lines.isEmpty) {
       return null
     }
 
@@ -210,7 +210,7 @@ class SummarySectionsHelper {
   ): LooseOptional<string> {
     let currentItems = [...items]
 
-    while (currentItems.length) {
+    while (!currentItems.isEmpty) {
       const joined = currentItems.join(' | ')
       if (joined.length <= SummarySectionLineLengths[key]) {
         return joined
@@ -278,7 +278,7 @@ class SummarySectionsHelper {
       item.includes('/') || /\.[A-Za-z0-9]{1,10}$/.test(item)
     const explicitFiles = items.filter(looksLikeExplicitFile)
     const moduleNames = items.filter((item) => !looksLikeExplicitFile(item))
-    const selected = explicitFiles.length
+    const selected = !explicitFiles.isEmpty
       ? explicitFiles.slice(0, maxItems)
       : []
 

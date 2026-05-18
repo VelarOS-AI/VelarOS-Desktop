@@ -153,7 +153,7 @@ class ProjectDiscovery {
         PROJECT_MARKER_NAMES.has(entry.name) ||
         PROJECT_MARKER_SUFFIXES.some((suffix) => entry.name.endsWith(suffix))
     )
-    const isProject = markerEntries.length > 0
+    const isProject = !markerEntries.isEmpty
 
     if (isProject && !args.seenPaths.has(args.currentPath)) {
       args.seenPaths.add(args.currentPath)
@@ -209,7 +209,7 @@ class ProjectDiscovery {
       .map((entry) => (isPresent(entry?.mtimeMs) ? entry?.mtimeMs : null))
       .filter((value): value is number => value != null && Number.isFinite(value))
 
-    return values.length ? Math.max(...values) : null
+    return !values.isEmpty ? Math.max(...values) : null
   }
 
   /** 判断目录是否应跳过，例如 node_modules、构建产物或用户排除项。 */
@@ -219,7 +219,7 @@ class ProjectDiscovery {
 
   /** 解析扫描根目录，只保留存在的目录并去重。 */
   private async resolveRoots(rootPaths?: string[]): Promise<string[]> {
-    const roots = rootPaths?.length ? rootPaths : []
+    const roots = !!rootPaths && !rootPaths.isEmpty ? rootPaths : []
     const resolvedRoots = await Promise.all(
       roots.map(async (rootPath) => {
         const absolutePath = resolve(rootPath)

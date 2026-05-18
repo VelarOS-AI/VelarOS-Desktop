@@ -86,7 +86,7 @@ class CodingMemoryPersistence {
   }
 
   public buildCodingReviewCandidate(options: BuildCodingMemoryBundleOptions): Nullable<MemoryUpsertInput> {
-    if (this.shouldPersistCandidate(options.candidate) || !options.candidate.changedPaths.length) {
+    if (this.shouldPersistCandidate(options.candidate) || options.candidate.changedPaths.isEmpty) {
       return null
     }
 
@@ -97,7 +97,7 @@ class CodingMemoryPersistence {
     const verificationNotes = options.candidate.verificationNotes.slice(-6)
     const hasReviewableSignal = (
       !!assistantOutcome
-      || verificationNotes.length > 0
+      || !verificationNotes.isEmpty
       || options.candidate.inspectedAfterLatestEdit
     )
     if (!hasReviewableSignal) {
@@ -132,10 +132,10 @@ class CodingMemoryPersistence {
       `任务\n${userTask}`,
       `需要确认的原因\n${reviewReasonText.join('\n')}`,
       `变更路径\n${changedPaths.join('\n')}`,
-      structuralPaths.length ? `结构路径\n${structuralPaths.join('\n')}` : null,
-      symbolHints.length ? `相关符号\n${symbolHints.join('\n')}` : null,
-      suggestedToolFlow.length ? `建议工具流\n${suggestedToolFlow.join('\n')}` : null,
-      verificationNotes.length ? `验证记录\n${verificationNotes.join('\n')}` : null,
+      !structuralPaths.isEmpty ? `结构路径\n${structuralPaths.join('\n')}` : null,
+      !symbolHints.isEmpty ? `相关符号\n${symbolHints.join('\n')}` : null,
+      !suggestedToolFlow.isEmpty ? `建议工具流\n${suggestedToolFlow.join('\n')}` : null,
+      !verificationNotes.isEmpty ? `验证记录\n${verificationNotes.join('\n')}` : null,
       assistantOutcome ? `结果\n${this.textHelper.truncate(assistantOutcome, this.maxOutcomeLength)}` : null,
       '处理建议\n确认准确后再提升为正式项目/任务/会话记忆；如果不准确，可以删除该候选。',
     ].filter((part): part is string => !!part)
@@ -169,7 +169,7 @@ class CodingMemoryPersistence {
 
   private shouldPersistCandidate(candidate: CodingSessionMemoryCandidate): boolean {
     return (
-      !!candidate.changedPaths.length
+      !candidate.changedPaths.isEmpty
       && candidate.inspectedAfterLatestEdit
       && candidate.verifiedAfterLatestEdit
       && candidate.verificationStatus === 'passed'
@@ -193,7 +193,7 @@ class CodingMemoryPersistence {
       reasons.push('verification_not_passed')
     }
 
-    return reasons.length ? reasons : ['low_confidence']
+    return !reasons.isEmpty ? reasons : ['low_confidence']
   }
 
   private formatReviewReason(reason: CodingMemoryCandidateReviewReason): string {
@@ -245,10 +245,10 @@ class CodingMemoryPersistence {
     const contentParts = [
       `任务\n${userTask}`,
       `变更路径\n${changedPaths.join('\n')}`,
-      structuralPaths.length ? `结构路径\n${structuralPaths.join('\n')}` : null,
-      symbolHints.length ? `相关符号\n${symbolHints.join('\n')}` : null,
-      suggestedToolFlow.length ? `建议工具流\n${suggestedToolFlow.join('\n')}` : null,
-      verificationNotes.length ? `验证记录\n${verificationNotes.join('\n')}` : null,
+      !structuralPaths.isEmpty ? `结构路径\n${structuralPaths.join('\n')}` : null,
+      !symbolHints.isEmpty ? `相关符号\n${symbolHints.join('\n')}` : null,
+      !suggestedToolFlow.isEmpty ? `建议工具流\n${suggestedToolFlow.join('\n')}` : null,
+      !verificationNotes.isEmpty ? `验证记录\n${verificationNotes.join('\n')}` : null,
       assistantOutcome ? `结果\n${this.textHelper.truncate(assistantOutcome, this.maxOutcomeLength)}` : null,
     ].filter((part): part is string => !!part)
 
@@ -323,14 +323,14 @@ class CodingMemoryPersistence {
       content: [
         `工作区\n${workspaceRoot}`,
         `最近已验证的编码会话\n${recentEntries.map((entry) => `- ${entry}`).join('\n')}`,
-        focusPaths.length ? `高频关注路径\n${focusPaths.map((path) => `- ${path}`).join('\n')}` : null,
-        verificationCommands.length
+        !focusPaths.isEmpty ? `高频关注路径\n${focusPaths.map((path) => `- ${path}`).join('\n')}` : null,
+        !verificationCommands.isEmpty
           ? `偏好的验证命令\n${verificationCommands.map((command) => `- ${command}`).join('\n')}`
           : null,
-        preferredToolFlow.length
+        !preferredToolFlow.isEmpty
           ? `偏好的工具流\n${preferredToolFlow.map((tool) => `- ${tool}`).join('\n')}`
           : null,
-        rememberedSymbols.length
+        !rememberedSymbols.isEmpty
           ? `记住的符号\n${rememberedSymbols.map((symbol) => `- ${symbol}`).join('\n')}`
           : null,
         assistantOutcome ? `最新结果\n${this.textHelper.truncate(assistantOutcome, this.maxOutcomeLength)}` : null,
@@ -411,17 +411,17 @@ class CodingMemoryPersistence {
         `任务\n${userTask}`,
         `最近已验证的实现路径\n${recentEntries.map((entry) => `- ${entry}`).join('\n')}`,
         `最新变更路径\n${changedPaths.join('\n')}`,
-        focusPaths.length ? `任务关注路径\n${focusPaths.map((path) => `- ${path}`).join('\n')}` : null,
-        verificationCommands.length
+        !focusPaths.isEmpty ? `任务关注路径\n${focusPaths.map((path) => `- ${path}`).join('\n')}` : null,
+        !verificationCommands.isEmpty
           ? `任务验证命令\n${verificationCommands.map((command) => `- ${command}`).join('\n')}`
           : null,
-        preferredToolFlow.length
+        !preferredToolFlow.isEmpty
           ? `任务偏好工具流\n${preferredToolFlow.map((tool) => `- ${tool}`).join('\n')}`
           : null,
-        rememberedSymbols.length
+        !rememberedSymbols.isEmpty
           ? `任务符号\n${rememberedSymbols.map((symbol) => `- ${symbol}`).join('\n')}`
           : null,
-        verificationNotes.length ? `验证记录\n${verificationNotes.join('\n')}` : null,
+        !verificationNotes.isEmpty ? `验证记录\n${verificationNotes.join('\n')}` : null,
         assistantOutcome ? `最新结果\n${this.textHelper.truncate(assistantOutcome, this.maxOutcomeLength)}` : null,
       ].filter((part): part is string => !!part).join('\n\n'),
       source: 'agent:task-memory',

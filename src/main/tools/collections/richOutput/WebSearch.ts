@@ -183,7 +183,7 @@ const webSearch: VelaTool<WebSearchInput> = {
     try {
       // Tavily basic 成本低；如果没有结果，再升级到 advanced。
       let payload = await tavilySearch(query, 'basic', limit, ctx.abortSignal)
-      if (payload.results.length === 0) {
+      if (payload.results.isEmpty) {
         payload = await tavilySearch(query, 'advanced', limit, ctx.abortSignal)
       }
 
@@ -209,7 +209,7 @@ const webSearch: VelaTool<WebSearchInput> = {
         read_hint:
           'If you need fuller details from a source, call web_read with that result source_id.',
         message:
-          related.length || compactAnswer
+          !related.isEmpty || compactAnswer
             ? undefined
             : 'No web results were returned by the search provider.',
       }

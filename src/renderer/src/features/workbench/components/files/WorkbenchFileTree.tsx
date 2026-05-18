@@ -1,36 +1,27 @@
-import { type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactElement,useCallback, useEffect, useMemo, useRef, useState,  } from 'react'
-import { CaretDownIcon, CaretRightIcon, FolderIcon, FolderOpenIcon } from '@phosphor-icons/react'
+import { type MouseEvent, type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { type NodeApi, type NodeRendererProps, Tree, type TreeApi } from 'react-arborist'
-
-import { FileTypeIcon, IconButton, Input, Text } from '@velaros/ui-foundation'
 
 import type { WorkbenchDirectoryEntry } from '@shared/types'
 import { useLatest, useMemoizedFn } from '@hooks/generic'
+import { FileTreeRow } from '@/features/workbench/components/files/FileTreeRow'
+import {
+  buildTreeNodes,
+  createOpenState,
+  DEFAULT_TREE_WIDTH,
+  type FileTreeNodeData,
+  getDefaultCreateName,
+  ROW_HEIGHT,
+  TREE_INDENT,
+} from '@/features/workbench/models/files/fileTree.model'
 import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/workbenchGitModel'
-import { isWorkbenchTreeRoot,ROOT_PATH } from '@/features/workbench/models/shared/workbenchUtils'
-import { StyleUtils } from '@/utils/style/style.utils'
-import { getFilePresentationKind } from '@/utils/workspace/fileTypePresentation.utils'
+import { isWorkbenchTreeRoot, ROOT_PATH } from '@/features/workbench/models/shared/workbenchUtils'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
-const cx = StyleUtils.bindCx(styles)
-const ROW_HEIGHT = 23
-const TREE_INDENT = 16
-/** 树缩进后的额外内边距；会被内容左移量向面板边缘抵消。 */
-const TREE_ROW_SIDE_GUTTER = 4
-const TREE_ROW_ROOT_SIDE_GUTTER = 2
-/** 将目录行继续向左拉，只减少前导间距，保留尾部间距。 */
-const TREE_ROW_CONTENT_LEFT_TRIM_PX = 4
-const DEFAULT_TREE_WIDTH = 280
+/** @deprecated 新代码请使用 {@link FileTreeNodeData}；此类型仅保留给现有导入。 */
+export type WorkbenchFileTreeNodeData = FileTreeNodeData
 
-export interface WorkbenchFileTreeNodeData {
-  id: string
-  name: string
-  entry: WorkbenchDirectoryEntry
-  children?: WorkbenchFileTreeNodeData[]
-}
-
-export type WorkbenchFileTreeApi = TreeApi<WorkbenchFileTreeNodeData>
+export type WorkbenchFileTreeApi = TreeApi<FileTreeNodeData>
 
 interface WorkbenchFileTreeProps {
   entries: WorkbenchDirectoryEntry[]
@@ -62,59 +53,6 @@ interface WorkbenchFileTreeProps {
   ) => Promise<void>
 }
 
-interface TreeNodeRendererExtraProps {
-  expandedPaths: Set<string>
-  gitDecorations: WorkbenchGitDecorationMap
-  isMutatingTree: boolean
-  onContextMenuEntry: (entry: WorkbenchDirectoryEntry, event: MouseEvent) => void
-}
-
-/** 合并树组件传入的行内缩进和面板横向留白。 */
-function arboristTreeRowOuterStyle(
-  style: CSSProperties | undefined,
-  entry: Pick<WorkbenchDirectoryEntry, 'path'>
-): CSSProperties {
-  const base = style ?? {}
-  const indent =
-    typeof base.paddingLeft === 'number'
-      ? base.paddingLeft
-      : Number.parseFloat(String(base.paddingLeft ?? '0')) || 0
-
-  const rawLeading = isWorkbenchTreeRoot(entry) ? TREE_ROW_ROOT_SIDE_GUTTER : TREE_ROW_SIDE_GUTTER
-  const leadingGutter = Math.max(0, rawLeading - TREE_ROW_CONTENT_LEFT_TRIM_PX)
-
-  return {
-    ...base,
-    paddingLeft: indent + leadingGutter,
-    paddingRight: TREE_ROW_SIDE_GUTTER,
-  }
-}
-
-function buildTreeNodes(
-  entries: WorkbenchDirectoryEntry[],
-  childrenByPath: Map<string, WorkbenchDirectoryEntry[]>
-): WorkbenchFileTreeNodeData[] {
-  return entries.map((entry) => {
-    const isDirectory = entry.type === 'directory'
-    const childEntries = isDirectory ? (childrenByPath.get(entry.path) ?? []) : []
-
-    return {
-      id: entry.path,
-      name: entry.name,
-      entry,
-      children: isDirectory ? buildTreeNodes(childEntries, childrenByPath) : undefined,
-    }
-  })
-}
-
-function createOpenState(expandedPaths: Set<string>): Record<string, boolean> {
-  const openState: Record<string, boolean> = {}
-  expandedPaths.forEach((path) => {
-    openState[path] = true
-  })
-  return openState
-}
-
 function useElementSize(): [
   (node: Nullable<HTMLDivElement>) => void,
   { width: number; height: number },
@@ -142,155 +80,6 @@ function useElementSize(): [
   }, [node])
 
   return [setNode, size]
-}
-
-function getDefaultCreateName(
-  type: WorkbenchDirectoryEntry['type'],
-  parentEntry: Nullable<WorkbenchDirectoryEntry>,
-  childrenByPath: Map<string, WorkbenchDirectoryEntry[]>
-): string {
-  const parentPath = parentEntry?.path ?? ROOT_PATH
-  const siblingNames = new Set((childrenByPath.get(parentPath) ?? []).map((entry) => entry.name))
-  const baseName = type === 'file' ? 'untitled' : 'new-folder'
-  const extension = type === 'file' ? '.txt' : ''
-  const firstName = `${baseName}${extension}`
-
-  if (!siblingNames.has(firstName)) {
-    return firstName
-  }
-
-  for (let index = 2; index < 1000; index += 1) {
-    const candidate = `${baseName}-${index}${extension}`
-    if (!siblingNames.has(candidate)) {
-      return candidate
-    }
-  }
-
-  return `${baseName}-${Date.now()}${extension}`
-}
-
-function WorkbenchTreeNode({
-  expandedPaths,
-  gitDecorations,
-  isMutatingTree,
-  node,
-  onContextMenuEntry,
-  style,
-  dragHandle,
-}: NodeRendererProps<WorkbenchFileTreeNodeData> & TreeNodeRendererExtraProps): ReactElement {
-  const inputRef = useRef<HTMLInputElement>(null)
-  const entry = node.data.entry
-  const canExpandDirectory = entry.type === 'directory' && entry.hasChildren
-  /** Project root stays expanded; hide caret and non-toggle activate. */
-  const showExpandDisclosure = canExpandDirectory && !isWorkbenchTreeRoot(entry)
-  const expanded = canExpandDirectory && expandedPaths.has(entry.path)
-  const gitDecoration = gitDecorations.get(entry.path)
-  const isGitIgnored = entry.gitIgnored === true
-  const fileKind = entry.type === 'file' ? getFilePresentationKind({ fileName: entry.name }) : null
-
-  useEffect(() => {
-    if (!node.isEditing) {
-      return
-    }
-
-    inputRef.current?.focus()
-    inputRef.current?.select()
-  }, [node.isEditing])
-
-  function submitEdit(): void {
-    const nextName = inputRef.current?.value ?? ''
-    node.submit(nextName)
-  }
-
-  function handleEditKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      node.reset()
-      return
-    }
-
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      submitEdit()
-    }
-  }
-
-  return (
-    <div
-      ref={dragHandle}
-      className={cx(
-        'treeRow',
-        'arboristTreeRow',
-        node.isSelected && 'treeRowSelected',
-        node.isFocused && 'arboristTreeRowFocused',
-        node.isDragging && 'arboristTreeRowDragging',
-        node.willReceiveDrop && 'arboristTreeRowDropTarget',
-        isGitIgnored && 'treeRowIgnored'
-      )}
-      data-tree-path={entry.path}
-      data-tree-kind={entry.type}
-      style={arboristTreeRowOuterStyle(style, entry)}
-      onContextMenu={(event) => onContextMenuEntry(entry, event)}
-    >
-      {entry.type === 'directory' ? (
-        <>
-          {showExpandDisclosure ? (
-            <IconButton
-              type="button"
-              size="icon-sm"
-              className={styles.treeDisclosureButton}
-              label={expanded ? 'Collapse folder' : 'Expand folder'}
-              title={expanded ? 'Collapse folder' : 'Expand folder'}
-              disabled={isMutatingTree}
-              onClick={(event) => {
-                event.stopPropagation()
-                node.toggle()
-              }}
-            >
-              {expanded ? <CaretDownIcon size={13} /> : <CaretRightIcon size={13} />}
-            </IconButton>
-          ) : isWorkbenchTreeRoot(entry) ? null : (
-            <span className={styles.treeSpacer} />
-          )}
-          <span className={styles.treeFolderIcon}>
-            {expanded ? (
-              <FolderOpenIcon size={15} weight="duotone" />
-            ) : (
-              <FolderIcon size={15} weight="duotone" />
-            )}
-          </span>
-        </>
-      ) : (
-        <>
-          <span className={styles.treeSpacer} />
-          <span className={styles.treeFileIcon} data-kind={fileKind}>
-            <FileTypeIcon fileName={entry.name} size={15} />
-          </span>
-        </>
-      )}
-      {node.isEditing ? (
-        <Input
-          ref={inputRef}
-          variant="ghost"
-          size="sm"
-          className={styles.treeInlineInput}
-          defaultValue={entry.name}
-          disabled={isMutatingTree}
-          onBlur={() => node.reset()}
-          onKeyDown={handleEditKeyDown}
-          onMouseDown={(event) => event.stopPropagation()}
-        />
-      ) : (
-        <Text
-          truncate
-          className={styles.treeName}
-          data-git-tone={entry.type === 'file' ? gitDecoration?.tone : undefined}
-        >
-          {entry.name}
-        </Text>
-      )}
-    </div>
-  )
 }
 
 export function WorkbenchFileTree({
@@ -479,7 +268,7 @@ export function WorkbenchFileTree({
 
   const renderTreeNode = useCallback(
     (props: NodeRendererProps<WorkbenchFileTreeNodeData>) => (
-      <WorkbenchTreeNode
+      <FileTreeRow
         {...props}
         expandedPaths={expandedPaths}
         gitDecorations={gitDecorations}
@@ -570,7 +359,7 @@ export function deleteSelectedWorkbenchTreeEntries(tree: Nullable<WorkbenchFileT
   }
 
   const selectedIds = [...tree.selectedIds].filter((id) => id !== ROOT_PATH)
-  if (!selectedIds.length) {
+  if (selectedIds.isEmpty) {
     return
   }
 

@@ -173,7 +173,7 @@ function buildSummary(input: string, attachments: ChatAttachmentMeta[]): string 
     return input.truncate(160)
   }
 
-  if (!attachments.length) {
+  if (attachments.isEmpty) {
     return ''
   }
 
@@ -194,7 +194,7 @@ export async function buildComposerMessage(
 
   let messageText = normalizedInput
 
-  if (files.length) {
+  if (!files.isEmpty) {
     const attachmentSections = await Promise.all(
       files.map((file) => buildAttachmentSection(file, locale))
     )

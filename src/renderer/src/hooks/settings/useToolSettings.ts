@@ -38,7 +38,7 @@ function formatToolMeta(
       : undefined,
   ].filter((item): item is string => !!item)
 
-  return items.length ? items.join(' · ') : undefined
+  return !items.isEmpty ? items.join(' · ') : undefined
 }
 
 function formatCategoryCount(

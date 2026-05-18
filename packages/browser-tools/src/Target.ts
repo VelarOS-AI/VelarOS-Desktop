@@ -23,7 +23,7 @@ const browserTargetHintSchema = z
   .superRefine((value, issueCtx) => {
     // 至少要有一种定位线索，否则 runtime 无法可靠找到目标元素。
     const hasTarget =
-      !!value.css || !!value.text || !!value.name || Object.keys(value.attributes ?? {}).length > 0
+      !!value.css || !!value.text || !!value.name || !Object.keys(value.attributes ?? {}).isEmpty
 
     if (!hasTarget) {
       issueCtx.addIssue({

@@ -361,7 +361,7 @@ class ToolRegistry {
   private removeOverriddenToolsForProvider(providerId: string): void {
     for (const [name, entries] of this.overriddenRegistry) {
       const remaining = entries.filter((entry) => entry.providerId !== providerId)
-      if (remaining.length) {
+      if (!remaining.isEmpty) {
         this.overriddenRegistry.set(name, remaining)
       } else {
         this.overriddenRegistry.delete(name)

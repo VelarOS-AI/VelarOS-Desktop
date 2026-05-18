@@ -76,7 +76,7 @@ function formatConfirmationDescription({
 }): string {
   const lines = getMessageLines(message)
 
-  if (!lines.length) {
+  if (lines.isEmpty) {
     return fallback
   }
 
@@ -191,7 +191,7 @@ export function ChatConfirmationCard({
             <code className={styles.installCommand}>{installDetail.installCommand}</code>
           ) : null}
 
-          {installDetail.notes.length ? (
+          {!installDetail.notes.isEmpty ? (
             <div className={styles.installNotes}>
               {installDetail.notes.map((note) => (
                 <Paragraph key={note} spacing="none">

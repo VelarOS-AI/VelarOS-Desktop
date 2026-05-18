@@ -101,7 +101,7 @@ const RENDERER_COMPONENT_LIBRARY_BUSINESS_EXAMPLES_FILE = resolve(
   RENDERER_COMPONENT_LIBRARY_DIR,
   'examples/BusinessExamples.tsx'
 )
-const RENDERER_ROOT_RUNTIME_FILE = resolve(RENDERER_ALIAS_DIR, 'RootRuntime.tsx')
+const RENDERER_ROOT_RUNTIME_FILE = resolve(RENDERER_ALIAS_DIR, 'runtime/RootRuntime.tsx')
 const RENDERER_COMPONENT_LIBRARY_PREVIEW_RUNTIME_FILE = resolve(
   RENDERER_ALIAS_DIR,
   'runtime/componentLibraryPreviewRuntime.tsx'

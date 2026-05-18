@@ -94,7 +94,7 @@ const ModuleGuidelines: Record<GuidelineModule, string> = {
 
 /** 拼装 widget 使用说明；未指定模块时默认给 interactive，适配最常见控件类组件。 */
 function getGuidelines(modules: GuidelineModule[]): string {
-  const selectedModules: GuidelineModule[] = modules.length ? modules : ['interactive']
+  const selectedModules: GuidelineModule[] = !modules.isEmpty ? modules : ['interactive']
   const seen = new Set<GuidelineModule>()
   // 去重保序，避免模型重复请求同一模块导致说明膨胀。
   const sections = selectedModules.flatMap((module) => {

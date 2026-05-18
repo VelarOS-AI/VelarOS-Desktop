@@ -126,7 +126,7 @@ class ActiveContextStore {
       return nextArtifact
     })
 
-    if (archived.length) {
+    if (!archived.isEmpty) {
       await this.saveArtifacts(normalizedSessionId, nextArtifacts)
     }
 
@@ -280,7 +280,7 @@ class ActiveContextStore {
       .map((artifact) => this.normalizeArtifact(artifact, sessionId))
       .filter((artifact): artifact is ActiveContextArtifact => !!artifact)
 
-    if (!normalizedArtifacts.length) {
+    if (normalizedArtifacts.isEmpty) {
       await rm(filePath, { force: true })
       return
     }
@@ -299,7 +299,7 @@ class ActiveContextStore {
       .map((artifact) => this.normalizeArtifact(artifact, sessionId))
       .filter((artifact): artifact is ActiveContextArtifact => !!artifact)
 
-    if (!normalizedArtifacts.length) {
+    if (normalizedArtifacts.isEmpty) {
       rmSync(filePath, { force: true })
       return
     }
@@ -720,7 +720,7 @@ class ActiveContextStore {
       .map((line) => line.trim().toLowerCase())
       .filter(Boolean)
     const statusLines = lines.filter((line) => /^\d+\.\s*\[/.test(line) || line.includes(']'))
-    if (!statusLines.length) {
+    if (statusLines.isEmpty) {
       return false
     }
 
@@ -737,7 +737,7 @@ class ActiveContextStore {
     activeCount: number,
     suggestions: ActiveContextGovernanceSuggestion[]
   ): string {
-    if (!suggestions.length) {
+    if (suggestions.isEmpty) {
       return activeCount
         ? '活动上下文条目仍在治理预算内。'
         : '没有活动上下文条目。'

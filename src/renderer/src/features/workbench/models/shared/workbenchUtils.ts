@@ -68,7 +68,7 @@ export function getParentPath(path: string): string {
 
   const segments = path.split('/').filter((value) => !!value)
   segments.pop()
-  return segments.length ? segments.join('/') : ROOT_PATH
+  return !segments.isEmpty ? segments.join('/') : ROOT_PATH
 }
 
 export function isSameOrChildPath(path: string, parentPath: string): boolean {

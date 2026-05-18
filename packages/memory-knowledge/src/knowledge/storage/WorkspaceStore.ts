@@ -387,7 +387,7 @@ class KnowledgeWorkspace {
     const relativePath = relative(workspaceRoot, absolutePath).replaceAll('\\', '/')
     const pathScore = this.scorePathHints(relativePath, absolutePath, pathHints)
     const relationScore = this.scoreRelationHints(relativePath, signalContext)
-    const needsSymbolInspection = symbolHints.length > 0 || pathScore > 0 || relationScore > 0
+    const needsSymbolInspection = !symbolHints.isEmpty || pathScore > 0 || relationScore > 0
     if (!needsSymbolInspection) {
       // 和本次搜索线索完全无关的代码文件不读内容，减少 I/O。
       return null
@@ -578,11 +578,11 @@ class KnowledgeWorkspace {
   ): string {
     const exportedSymbols = symbols.filter((symbol) => symbol.exported)
     // 导出符号通常更能代表模块能力，优先展示。
-    const preferredSymbols = (exportedSymbols.length ? exportedSymbols : symbols)
+    const preferredSymbols = (!exportedSymbols.isEmpty ? exportedSymbols : symbols)
       .slice(0, 6)
       .map((symbol) => `${symbol.name}:${symbol.kind}`)
 
-    if (preferredSymbols.length) {
+    if (!preferredSymbols.isEmpty) {
       return `代码符号：${preferredSymbols.join(', ')}`.truncate(220)
     }
 

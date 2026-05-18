@@ -44,11 +44,11 @@ class ExecPlanLedger {
     currentPlan: ExecutionTaskPlanStep[],
     nextPlan: ExecutionTaskPlanStep[],
   ): ExecutionTaskPlanStep[] {
-    if (!currentPlan.length) {
+    if (currentPlan.isEmpty) {
       return nextPlan
     }
 
-    if (!nextPlan.length) {
+    if (nextPlan.isEmpty) {
       return currentPlan
     }
 

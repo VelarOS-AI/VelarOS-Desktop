@@ -56,7 +56,7 @@ export function getVisibleSections({
         return getEntrySearchText(entry, section.title).includes(normalizedQuery)
       }),
     }))
-    .filter((section) => section.entries.length > 0)
+    .filter((section) => !section.entries.isEmpty)
 }
 
 export function flattenSections(sections: ComponentLibrarySection[]): ComponentLibraryListEntry[] {

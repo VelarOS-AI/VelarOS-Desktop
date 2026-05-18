@@ -12,35 +12,12 @@ import { ChatConversationSkeleton } from '@components/chat/conversation/cards/Ch
 
 import { definePage, type PageDefinition } from './pageTypes'
 
-const LazyChatPage = lazy(async () => {
-  const module = await import('../ChatPage')
-  return { default: module.ChatPage }
-})
-
-const LazyWorkbenchPage = lazy(async () => {
-  const module = await import('../WorkbenchPage')
-  return { default: module.WorkbenchPage }
-})
-
-const LazyMemoryPage = lazy(async () => {
-  const module = await import('../MemoryPage')
-  return { default: module.MemoryPage }
-})
-
-const LazyDevConsolePage = lazy(async () => {
-  const module = await import('../DevConsolePage')
-  return { default: module.default }
-})
-
-const LazyComponentLibraryPage = lazy(async () => {
-  const module = await import('../ComponentLibraryPage')
-  return { default: module.ComponentLibraryPage }
-})
-
-const LazySettingsPage = lazy(async () => {
-  const module = await import('../SettingsPage')
-  return { default: module.SettingsPage }
-})
+const LazyChatPage = lazy(() => import('../ChatPage'))
+const LazyWorkbenchPage = lazy(() => import('../WorkbenchPage'))
+const LazyMemoryPage = lazy(() => import('../MemoryPage'))
+const LazyDevConsolePage = lazy(() => import('../DevConsolePage'))
+const LazyComponentLibraryPage = lazy(() => import('../ComponentLibraryPage'))
+const LazySettingsPage = lazy(() => import('../SettingsPage'))
 
 export const PageDefinitionList = [
   definePage({

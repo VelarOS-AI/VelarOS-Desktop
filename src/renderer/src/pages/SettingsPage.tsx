@@ -29,7 +29,7 @@ interface SettingsPageProps {
   requestedKey?: number
 }
 
-export function SettingsPage({
+function SettingsPage({
   requestedTab,
   requestedFocus,
   requestedKey = 0,
@@ -86,3 +86,5 @@ export function SettingsPage({
     </SettingsTabsFrame>
   )
 }
+
+export default SettingsPage

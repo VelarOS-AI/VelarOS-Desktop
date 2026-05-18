@@ -100,7 +100,7 @@ function extractPorts(command: string): number[] {
 function resolveLongRunningReason(command: string): Nullable<string> {
   const tokens = tokenizeShellCommand(command)
   const normalizedTokens = tokens.map((token) => token.toLowerCase())
-  if (!normalizedTokens.length) {
+  if (normalizedTokens.isEmpty) {
     return null
   }
 
@@ -184,7 +184,7 @@ function resolveLongRunningReason(command: string): Nullable<string> {
 /** 判断命令是否命中明显危险模式，需要用户显式确认。 */
 function resolveDangerousReason(command: string): Nullable<string> {
   const normalizedTokens = tokenizeShellCommand(command).map((token) => token.toLowerCase())
-  if (!normalizedTokens.length) {
+  if (normalizedTokens.isEmpty) {
     return null
   }
 
@@ -230,7 +230,7 @@ function resolveDangerousReason(command: string): Nullable<string> {
 
 /** 精确匹配 token 序列；用于 ssh -L 这类大小写不能随意归一化的判断。 */
 function containsExactSequence(tokens: string[], sequence: string[]): boolean {
-  if (!sequence.length || sequence.length > tokens.length) {
+  if (sequence.isEmpty || sequence.length > tokens.length) {
     return false
   }
 
@@ -326,7 +326,7 @@ function buildBackgroundCommandNotice(
   willRunInBackground: boolean
 ): string {
   // 端口只在能解析出来时提示，避免给用户噪声。
-  const portSuffix = plan.ports.length ? ` 可能涉及端口：${plan.ports.join(', ')}。` : ''
+  const portSuffix = !plan.ports.isEmpty ? ` 可能涉及端口：${plan.ports.join(', ')}。` : ''
 
   // 危险命令优先解释风险；如果同时长期运行，再补充后台任务说明。
   if (plan.isDangerous) {

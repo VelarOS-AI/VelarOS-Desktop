@@ -236,7 +236,7 @@ export function useMemorySettingsActions({
 
   const batchArchive = useCallback(
     async (ids: string[]): Promise<void> => {
-      if (!ids.length) {
+      if (ids.isEmpty) {
         return
       }
       await runSubmittingTask(async () => {
@@ -262,7 +262,7 @@ export function useMemorySettingsActions({
 
   const batchRestore = useCallback(
     async (ids: string[]): Promise<void> => {
-      if (!ids.length) {
+      if (ids.isEmpty) {
         return
       }
       await runSubmittingTask(async () => {
@@ -288,7 +288,7 @@ export function useMemorySettingsActions({
 
   const batchReindex = useCallback(
     async (ids: string[]): Promise<void> => {
-      if (!ids.length) {
+      if (ids.isEmpty) {
         return
       }
       await runSubmittingTask(async () => {
@@ -318,7 +318,7 @@ export function useMemorySettingsActions({
 
   const batchDeleteMemories = useCallback(
     async (ids: string[]): Promise<void> => {
-      if (!ids.length) {
+      if (ids.isEmpty) {
         return
       }
       await runSubmittingTask(async () => {

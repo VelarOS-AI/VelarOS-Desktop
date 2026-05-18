@@ -381,7 +381,7 @@ export function getLatestTraceTurnActivitySummary(
   pathFormatter?: PathDisplayFormatter,
   connectionRetryAttempt?: LooseOptional<number>
 ): TraceTurnActivitySummary | undefined {
-  if (!trace.length) {
+  if (trace.isEmpty) {
     return undefined
   }
 

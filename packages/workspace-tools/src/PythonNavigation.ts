@@ -54,7 +54,7 @@ function normalizeExtension(input: string): string {
 }
 
 function normalizeExtensions(input?: string[]): string[] {
-  const source = input?.length ? input : [...DefaultPythonExtensions]
+  const source = input && !input.isEmpty ? input : [...DefaultPythonExtensions]
   return [...new Set(source.map(normalizeExtension).filter(Boolean))]
 }
 
@@ -143,7 +143,7 @@ function parseAllNames(content: string): Nullable<Set<string>> {
     }
   }
 
-  return names.length ? new Set(names) : null
+  return !names.isEmpty ? new Set(names) : null
 }
 
 async function collectPythonFiles(
@@ -249,13 +249,13 @@ function splitImportGroups(content: string, tokens: PythonSyntaxNode[]): PythonS
     const text = importTokenText(content, token)
     if (text === '(' || text === ')') continue
     if (text === ',') {
-      if (current.length) groups.push(current)
+      if (!current.isEmpty) groups.push(current)
       current = []
       continue
     }
     current.push(token)
   }
-  if (current.length) groups.push(current)
+  if (!current.isEmpty) groups.push(current)
   return groups
 }
 

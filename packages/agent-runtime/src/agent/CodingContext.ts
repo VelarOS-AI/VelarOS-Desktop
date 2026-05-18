@@ -388,9 +388,9 @@ class CodingContextCoordinator {
     structuralPaths: string[],
     taskPathHints: string[],
   ): Promise<Nullable<WorkspaceVerificationPlan>> {
-    const changedPaths = currentPaths.length
+    const changedPaths = !currentPaths.isEmpty
       ? currentPaths
-      : structuralPaths.length
+      : !structuralPaths.isEmpty
         ? structuralPaths
         : taskPathHints
 

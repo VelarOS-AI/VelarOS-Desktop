@@ -91,7 +91,7 @@ export function useSelfIterationLedgerRuntimeSync({
       (event) =>
         event.timestamp >= activeRun.createdAt && !recordedTraceIdsRef.current.has(event.id)
     )
-    if (!nextEvents.length) {
+    if (nextEvents.isEmpty) {
       return
     }
 

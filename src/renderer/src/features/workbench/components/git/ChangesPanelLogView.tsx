@@ -131,7 +131,7 @@ export const ChangesPanelLogView = memo(function ChangesPanelLogView({
                 <dt>{t('workbench.gitCommitDate')}</dt>
                 <dd>{formatWorkbenchGitCommitDate(locale, selectedCommit)}</dd>
               </div>
-              {selectedCommit.refs.length ? (
+              {!selectedCommit.refs.isEmpty ? (
                 <div>
                   <dt>{t('workbench.gitCommitRefs')}</dt>
                   <dd>{selectedCommit.refs.join(', ')}</dd>

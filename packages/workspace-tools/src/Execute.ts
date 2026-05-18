@@ -296,7 +296,7 @@ function isLikelyProjectDirectory(path: string): boolean {
 function isSameOrChild(rootPath: string, targetPath: string): boolean {
   const relativePath = relative(resolve(rootPath), resolve(targetPath))
   return (
-    relativePath === '' ||
+    relativePath.isEmpty ||
     (relativePath !== '..' && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath))
   )
 }
@@ -322,7 +322,7 @@ function isLikelyReadOnlyCommand(command: string): boolean {
 
 function isLikelyReadOnlyCommandSegment(segment: string): boolean {
   const tokens = segment.split(/\s+/).filter(Boolean)
-  if (!tokens.length) {
+  if (tokens.isEmpty) {
     return false
   }
 

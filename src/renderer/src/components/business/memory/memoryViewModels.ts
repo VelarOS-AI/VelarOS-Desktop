@@ -105,7 +105,7 @@ export function parseTags(value: string): string[] {
 }
 
 export function parseMetadata(value: string): Nullable<Record<string, unknown>> {
-  if (value.trim().length === 0) {
+  if (value.trim().isEmpty) {
     return {}
   }
 

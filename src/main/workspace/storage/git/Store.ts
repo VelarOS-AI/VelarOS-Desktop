@@ -132,7 +132,7 @@ class GitStore {
     }
 
     const pathspecs = this.normalizeGitFilePaths([options.originalPath, options.path])
-    if (pathspecs.length) {
+    if (!pathspecs.isEmpty) {
       args.push('--', ...pathspecs)
     }
 
@@ -152,7 +152,7 @@ class GitStore {
 
     const args = ['show', '--format=', '--patch', commitSha]
     const pathspecs = this.normalizeGitFilePaths([options.originalPath, options.path])
-    if (pathspecs.length) {
+    if (!pathspecs.isEmpty) {
       args.push('--', ...pathspecs)
     }
 
@@ -184,7 +184,7 @@ class GitStore {
     }
 
     const commitPaths = this.normalizeCommitPaths(paths)
-    if (commitPaths.length) {
+    if (!commitPaths.isEmpty) {
       await this.gitCommandRunner.runGit(['reset', '--'])
       await this.gitCommandRunner.runGit(['add', '-A', '--', ...commitPaths])
     } else {
@@ -211,7 +211,7 @@ class GitStore {
 
   /** 把用户路径标准化成 git 相对路径，并去重。 */
   private normalizeCommitPaths(paths?: readonly string[]): string[] {
-    if (!paths?.length) {
+    if (!paths || paths.isEmpty) {
       return []
     }
 

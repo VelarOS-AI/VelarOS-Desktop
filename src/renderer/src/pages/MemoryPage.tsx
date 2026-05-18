@@ -92,7 +92,7 @@ function buildMemoryPageStats(
   const readyCount = active.filter(
     (memory) => memory.indexStatus === MemoryIndexStatuses.READY
   ).length
-  const healthPercent = active.length ? Math.round((readyCount / active.length) * 100) : 100
+  const healthPercent = !active.isEmpty ? Math.round((readyCount / active.length) * 100) : 100
   const chunkCount = active.reduce((total, memory) => total + Math.max(0, memory.chunkCount), 0)
   const countsByKind: Record<MemoryRecord['kind'], number> = {
     [MemoryKinds.SESSION]: 0,
@@ -127,7 +127,7 @@ function buildMemoryPageStats(
     kind,
     label: kindLabels[kind],
     count: countsByKind[kind],
-    percent: active.length ? Math.round((countsByKind[kind] / active.length) * 100) : 0,
+    percent: !active.isEmpty ? Math.round((countsByKind[kind] / active.length) * 100) : 0,
   }))
   const collator = new Intl.Collator(locale, { sensitivity: 'base' })
   const projectScopes = Array.from(projectScopeCounts.entries())
@@ -301,7 +301,7 @@ function MemoryScopePanel({
         ) : null}
       </div>
       <div className={styles.scopeList}>
-        {stats.projectScopes.length ? (
+        {!stats.projectScopes.isEmpty ? (
           stats.projectScopes.map((scope) => (
             <button
               key={scope.id}
@@ -501,7 +501,7 @@ function MemoryAssistantDrawer({ onClose }: { onClose: () => void }): ReactEleme
   )
 }
 
-export function MemoryPage(): ReactElement {
+function MemoryPage(): ReactElement {
   const { locale, t } = useI18n()
   const [searchParams, setSearchParams] = useSearchParams()
   const [assistantOpen, setAssistantOpen] = useState(false)
@@ -731,3 +731,5 @@ export function MemoryPage(): ReactElement {
     </main>
   )
 }
+
+export default MemoryPage

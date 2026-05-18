@@ -40,7 +40,7 @@ export function collectDomOutline(limit = 160): DomOutlineEntry[] {
   const entries: DomOutlineEntry[] = []
   const queue: Array<{ element: Element; depth: number }> = [{ element: body, depth: 0 }]
 
-  while (queue.length && entries.length < limit) {
+  while (!queue.isEmpty && entries.length < limit) {
     const { element, depth } = queue.shift()!
     if (shouldSkipElement(element)) {
       continue

@@ -89,7 +89,7 @@ async function prepareWorkspaceAccess(
 function isSameOrChild(rootPath: string, targetPath: string): boolean {
   const relativePath = relative(resolve(rootPath), resolve(targetPath))
   return (
-    relativePath === '' ||
+    relativePath.isEmpty ||
     (relativePath !== '..' && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath))
   )
 }

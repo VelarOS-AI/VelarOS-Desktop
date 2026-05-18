@@ -202,7 +202,7 @@ class ChatExecutionCoordinator {
       contextUsageOptions
     )
     const minPercent = request.minPercent ?? ContextUsageManualCompactionPercent
-    if (!history.length) {
+    if (history.isEmpty) {
       return {
         compacted: false,
         view: null,
@@ -558,7 +558,7 @@ class ChatExecutionCoordinator {
   ): contextView is ChatSendContextView {
     return !!contextView
       && Array.isArray(contextView.messages)
-      && contextView.messages.length > 0
+      && !contextView.messages.isEmpty
       && Number.isInteger(contextView.coveredMessageCount)
       && contextView.coveredMessageCount >= 0
       && contextView.coveredMessageCount <= messageCount

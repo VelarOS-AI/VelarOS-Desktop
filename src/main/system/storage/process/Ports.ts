@@ -182,7 +182,7 @@ class PortStore {
     const pids = [
       ...new Set(entries.map((entry) => entry.pid).filter((pid): pid is number => pid != null)),
     ]
-    if (!pids.length) {
+    if (pids.isEmpty) {
       return new Map()
     }
 
@@ -263,7 +263,7 @@ class PortStore {
   /** 归一化 ports 过滤集合。 */
   private normalizePortSet(options: SystemOpenPortQueryOptions): Nullable<Set<number>> {
     const values = (options.ports ?? []).filter((port) => Number.isInteger(port) && port > 0)
-    return values.length ? new Set(values) : null
+    return !values.isEmpty ? new Set(values) : null
   }
 
   /** 限制端口列表长度。 */

@@ -431,17 +431,19 @@ class ProjectAnalyzer {
 
     return {
       ...options,
-      rootPaths: options?.rootPaths?.length
-        ? options.rootPaths
-        : projectDiscoveryConfig.scanRoots.length
-          ? projectDiscoveryConfig.scanRoots
-          : workspaceRoots.length
-            ? workspaceRoots
-            : undefined,
+      rootPaths:
+        options?.rootPaths && !options.rootPaths.isEmpty
+          ? options.rootPaths
+          : !projectDiscoveryConfig.scanRoots.isEmpty
+            ? projectDiscoveryConfig.scanRoots
+            : !workspaceRoots.isEmpty
+              ? workspaceRoots
+              : undefined,
       maxDepth: options?.maxDepth ?? projectDiscoveryConfig.maxDepth,
-      excludeNames: options?.excludeNames?.length
-        ? options.excludeNames
-        : projectDiscoveryConfig.excludeNames,
+      excludeNames:
+        options?.excludeNames && !options.excludeNames.isEmpty
+          ? options.excludeNames
+          : projectDiscoveryConfig.excludeNames,
     }
   }
 

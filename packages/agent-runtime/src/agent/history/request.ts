@@ -56,8 +56,8 @@ function workspaceSanitizeOptions(
 ): SanitizeModelHistoryOptions | undefined {
   const revisionHints = codingSession.getWorkspaceRevisionHints?.()
   const externalTouches = codingSession.getWorkspaceExternallyTouchedPaths?.()
-  const hasRev = revisionHints && Object.keys(revisionHints).length > 0
-  const hasExt = externalTouches && externalTouches.length > 0
+  const hasRev = revisionHints && !Object.keys(revisionHints).isEmpty
+  const hasExt = externalTouches && !externalTouches.isEmpty
   if (!hasRev && !hasExt) {
     return undefined
   }
@@ -103,13 +103,13 @@ function modelSanitizeOptions(
 ): SanitizeModelHistoryOptions | undefined {
   const workspaceOptions = workspaceSanitizeOptions(toolContext.codingSession)
   const redactedToolCallIds = collectOrchestratorRedactedToolCallIds(toolContext)
-  if (!workspaceOptions && !redactedToolCallIds.length) {
+  if (!workspaceOptions && redactedToolCallIds.isEmpty) {
     return undefined
   }
 
   return {
     ...(workspaceOptions ?? {}),
-    ...(redactedToolCallIds.length ? { orchestratorRedactedToolCallIds: redactedToolCallIds } : {}),
+    ...(!redactedToolCallIds.isEmpty ? { orchestratorRedactedToolCallIds: redactedToolCallIds } : {}),
   }
 }
 

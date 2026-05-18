@@ -4,7 +4,7 @@ let appRuntimeModulePromise: Nullable<Promise<{ default: ComponentType }>> = nul
 
 /** Cached dynamic import for the AppRuntime code-split chunk. */
 export function getAppRuntimeModulePromise(): Promise<{ default: ComponentType }> {
-  appRuntimeModulePromise ??= import('../AppRuntime').then((module) => ({
+  appRuntimeModulePromise ??= import('./AppRuntime').then((module) => ({
     default: module.AppRuntime,
   }))
 

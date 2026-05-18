@@ -47,7 +47,7 @@ export const MessageFileChangeSummary = memo(
       )
     }
 
-    if (summary.model.entries.length === 0) {
+    if (summary.model.entries.isEmpty) {
       return summary.isUnavailable ? (
         <div className={styles.root}>
           <div className={styles.feedback}>{t('chat.fileChangeSummaryUnavailable')}</div>
@@ -71,7 +71,7 @@ export const MessageFileChangeSummary = memo(
             variant="ghost"
             size="sm"
             className={styles.toggleAllButton}
-            disabled={summary.isTogglingChanges || !summary.model.changeIds.length}
+            disabled={summary.isTogglingChanges || summary.model.changeIds.isEmpty}
             onClick={() => {
               void summary.toggleAllChanges()
             }}

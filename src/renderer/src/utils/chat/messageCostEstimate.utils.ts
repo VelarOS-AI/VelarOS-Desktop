@@ -349,11 +349,11 @@ function estimateRuntimeTelemetryCost(input: {
   usageTelemetry: StreamUsageTelemetryPayload[]
   turnContexts?: LooseOptional<ChatTurnContextSnapshot[]>
 }): Nullable<SessionCostEstimate> {
-  if (!input.usageTelemetry.length) {
+  if (input.usageTelemetry.isEmpty) {
     return null
   }
 
-  const runtimeCostModel = input.turnContexts?.length
+  const runtimeCostModel = input.turnContexts && !input.turnContexts.isEmpty
     ? resolveRuntimeCostModel({
         provider: input.provider,
         model: input.model,
@@ -429,7 +429,7 @@ export function estimateAssistantMessageCost(input: {
     return null
   }
 
-  const runtimeCostModel = input.turnContexts?.length
+  const runtimeCostModel = input.turnContexts && !input.turnContexts.isEmpty
     ? resolveRuntimeCostModel({
         provider: input.provider,
         model: input.model,
@@ -461,7 +461,7 @@ export function estimateSessionCost(input: {
     return runtimeEstimate
   }
 
-  const runtimeCostModel = input.turnContexts?.length
+  const runtimeCostModel = input.turnContexts && !input.turnContexts.isEmpty
     ? resolveRuntimeCostModel({
         provider: input.provider,
         model: input.model,

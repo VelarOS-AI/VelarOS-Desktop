@@ -44,7 +44,8 @@ class KnowledgeQuery {
       return this.repository
         .listKnowledgeByWorkspaceRoot(options.workspaceRoot, options.sourceKinds)
         .filter(
-          (knowledge) => !options.documentIds?.length || options.documentIds.includes(knowledge.id)
+          (knowledge) =>
+            !options.documentIds || options.documentIds.isEmpty || options.documentIds.includes(knowledge.id)
         )
         .slice(0, limit)
         .map((knowledge) => knowledgeQueryHelper.buildRecentKnowledgeResult(knowledge, now))

@@ -148,7 +148,7 @@ export function setLastAssistantMessageRunMarker(
     return session
   }
 
-  const normalizedDetail = typeof detail === 'string' && detail.trim().length > 0 ? detail.trim() : null
+  const normalizedDetail = typeof detail === 'string' && !detail.trim().isEmpty ? detail.trim() : null
   const nextMarker = {
     messageId: lastAssistantMessage.id,
     status,

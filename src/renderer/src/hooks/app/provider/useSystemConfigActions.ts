@@ -316,7 +316,7 @@ function normalizeSkillsConfig(skills: SystemSkillsConfig): SystemSkillsConfig {
         ...skill,
         label: skill.label.trim(),
         description: skill.description.trim(),
-        roleIds: roleIds.length ? roleIds : [DefaultAgentSkillRoleId],
+        roleIds: !roleIds.isEmpty ? roleIds : [DefaultAgentSkillRoleId],
         priority:
           Number.isFinite(skill.priority) && Number.isInteger(skill.priority)
             ? skill.priority

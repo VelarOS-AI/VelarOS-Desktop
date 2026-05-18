@@ -391,16 +391,16 @@ class ProjectMemoryLifecycle {
       `工作区\n${identity.workspaceRoot}`,
       scanProfile.packageName ? `包名\n${scanProfile.packageName}` : null,
       scanProfile.packageManager ? `包管理器\n${scanProfile.packageManager}` : null,
-      scanProfile.languages.length
+      !scanProfile.languages.isEmpty
         ? `主要文件类型\n${scanProfile.languages.join(', ')}`
         : null,
-      scanProfile.sourceRoots.length
+      !scanProfile.sourceRoots.isEmpty
         ? `关键目录\n${scanProfile.sourceRoots.map((path) => `- ${path}`).join('\n')}`
         : null,
-      scanProfile.keyFiles.length
+      !scanProfile.keyFiles.isEmpty
         ? `关键文件\n${scanProfile.keyFiles.map((path) => `- ${path}`).join('\n')}`
         : null,
-      scanProfile.likelyCommands.length
+      !scanProfile.likelyCommands.isEmpty
         ? `常用命令\n${scanProfile.likelyCommands.map((command) => `- ${command}`).join('\n')}`
         : null,
     ].filter((part): part is string => !!part).join('\n\n')
@@ -460,7 +460,7 @@ class ProjectMemoryLifecycle {
   }
 
   private buildLikelyCommands(packageManager: Nullable<string>, scripts: string[]): string[] {
-    if (!packageManager || scripts.length === 0) {
+    if (!packageManager || scripts.isEmpty) {
       return []
     }
 

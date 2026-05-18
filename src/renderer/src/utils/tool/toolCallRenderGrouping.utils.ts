@@ -103,7 +103,7 @@ export function buildToolRenderSegments(
     options.isToolActivitySummaryExcludedToolCall ?? isToolActivitySummaryExcludedToolCall
 
   const flushPendingToolBlocks = (): void => {
-    if (!pendingToolBlocks.length) {
+    if (pendingToolBlocks.isEmpty) {
       return
     }
 

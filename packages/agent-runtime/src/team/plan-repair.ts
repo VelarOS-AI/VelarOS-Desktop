@@ -32,7 +32,7 @@ class TeamPlanRepair {
       objective: [
         `上一轮验证未通过，请先修复问题再继续。`,
         `失败摘要：${failedResult.summary}`,
-        failedResult.openIssues.length ? `已知问题：${failedResult.openIssues.join('；')}` : null,
+        !failedResult.openIssues.isEmpty ? `已知问题：${failedResult.openIssues.join('；')}` : null,
       ]
         .filter(Boolean)
         .join('\n'),

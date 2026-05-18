@@ -9,9 +9,8 @@ import {
   Stack,
 } from '@velaros/ui-foundation'
 
-import { useI18n } from '@/i18n'
-
 import { areBrowserSiteUrlsEquivalent } from '@utils/browser/browserAddress.utils'
+import { useI18n } from '@/i18n'
 
 import {
   getBrowserWorkspaceLabel,
@@ -58,6 +57,9 @@ export function WorkspaceSessionFlyout({
   const projectRoots = workspaceRoots.filter((root) => root.source === 'user')
   const sessionRoots = workspaceRoots.filter((root) => root.source === 'session')
   const activeSessionRoot = (<T,>(value: T) => (isPresent(value) ? value : null))(sessionRoots.find((root) => root.active) ?? sessionRoots[0])
+  const hasProjectRoots = !projectRoots.isEmpty
+  const hasBrowserSiteUrls = !browserSiteUrls.isEmpty
+  const shouldShowEmptyState = !activeSessionRoot && !hasProjectRoots && !hasBrowserSiteUrls
   const isBrowserModeActive = !!activeBrowserSiteContext
   const workspaceItemCount =
     (activeSessionRoot ? 1 : 0) + projectRoots.length + browserSiteUrls.length
@@ -73,7 +75,7 @@ export function WorkspaceSessionFlyout({
       : selectedDetailKind === 'project'
         ? projectRoots
         : []
-  const shouldShowDetailPanel = !!selectedDetailKind && selectedDetailItems.length > 0
+  const shouldShowDetailPanel = !!selectedDetailKind && !selectedDetailItems.isEmpty
   const detailPanelLabel =
     selectedDetailKind === 'browser'
       ? t('workspace.browserSite')
@@ -279,7 +281,7 @@ export function WorkspaceSessionFlyout({
         {(menu) => (
           <div {...menu.getPrimaryPanelProps({ role: 'menu', className: styles.flatPanel })}>
             {renderFlatWorkspaceItems(menu)}
-            {!activeSessionRoot && !projectRoots.length && !browserSiteUrls.length && (
+            {shouldShowEmptyState && (
               <p className={styles.emptyText}>{t('workspace.empty')}</p>
             )}
             {error && <p className={styles.errorText}>{error}</p>}
@@ -322,7 +324,7 @@ export function WorkspaceSessionFlyout({
           <div {...menu.getPrimaryPanelProps({ role: 'menu' })}>
             {renderSessionRootItem(menu)}
 
-            {!!projectRoots.length && (
+            {hasProjectRoots && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -338,7 +340,7 @@ export function WorkspaceSessionFlyout({
               </Button>
             )}
 
-            {!!browserSiteUrls.length && (
+            {hasBrowserSiteUrls && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -354,7 +356,7 @@ export function WorkspaceSessionFlyout({
               </Button>
             )}
 
-            {!activeSessionRoot && !projectRoots.length && !browserSiteUrls.length && (
+            {shouldShowEmptyState && (
               <p className={styles.emptyText}>{t('workspace.empty')}</p>
             )}
             {error && <p className={styles.errorText}>{error}</p>}

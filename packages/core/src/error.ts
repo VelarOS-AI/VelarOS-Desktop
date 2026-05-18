@@ -77,7 +77,7 @@ export class AppError extends Error {
     return {
       code: this.code,
       message: this.message,
-      context: Object.keys(this.context).length ? this.context : undefined,
+      context: !Object.keys(this.context).isEmpty ? this.context : undefined,
     }
   }
 

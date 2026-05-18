@@ -5,7 +5,7 @@ import { test } from 'bun:test'
 import {
   getFileExtension,
   getFilePresentationKind,
-} from '../../../renderer/src/utils/workspace/fileTypePresentation.utils'
+} from '@velaros/ui-foundation/utils/filePresentation'
 
 import '../../../shared/extensions'
 

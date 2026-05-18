@@ -104,7 +104,7 @@ async function loadFullSourceContent(
   cached: CachedSource,
   signal?: AbortSignal
 ): Promise<void> {
-  if (cached.fullContent && cached.chunks && cached.chunks.length > 0) {
+  if (cached.fullContent && cached.chunks && !cached.chunks.isEmpty) {
     return
   }
 

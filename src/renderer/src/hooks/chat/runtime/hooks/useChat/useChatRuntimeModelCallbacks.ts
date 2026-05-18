@@ -97,7 +97,7 @@ export function useChatRuntimeModelSyncCallbacks(params: {
   )
 
   const emitPromptFeaturesEnabled = useMemoizedFn((features: ChatPromptFeatureId[], sessionId: string): void => {
-    if (!features.length) {
+    if (features.isEmpty) {
       return
     }
 

@@ -42,11 +42,11 @@ class HistorySummary {
     olderTurns: AgentHistoryTurn[],
   ): Nullable<string> {
     const sections = this.sectionHelper.cloneSummarySections(existingSummarySections)
-    let shouldCaptureGoal = sections.goal.length === 0
+    let shouldCaptureGoal = sections.goal.isEmpty
     olderTurns.forEach((turn) => {
       const turnSections = this.summarizeTurnSections(turn, shouldCaptureGoal)
       this.sectionHelper.mergeSummarySections(sections, turnSections)
-      if (turnSections.goal.length) {
+      if (!turnSections.goal.isEmpty) {
         shouldCaptureGoal = false
       }
     })
@@ -147,7 +147,7 @@ class HistorySummary {
       segments.push(`状态：${assistantPreview}`)
     }
 
-    if (toolNames.length) {
+    if (!toolNames.isEmpty) {
       segments.push(`工具：${toolNames.join(', ')}`)
     }
 
@@ -160,7 +160,7 @@ class HistorySummary {
       }
     }
 
-    return segments.length
+    return !segments.isEmpty
       ? this.previewText(segments.join(' | '), this.maxSummaryLength + 80)
       : null
   }

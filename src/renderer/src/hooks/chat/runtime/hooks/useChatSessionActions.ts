@@ -243,7 +243,7 @@ export function useChatSessionActions({
         setState((prev) => {
           const remainingSessions = prev.sessions.filter((session) => session.id !== sessionId)
 
-          if (!remainingSessions.length) {
+          if (remainingSessions.isEmpty) {
             const nextSession = createSession(undefined, undefined, defaultTeamStrategy)
             return {
               sessions: [nextSession],

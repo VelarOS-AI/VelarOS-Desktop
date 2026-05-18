@@ -96,7 +96,7 @@ function buildSubAgentInstruction(contract: AgentDelegationContract): string {
     '你只能基于下方授权上下文和授权工具分类完成任务，不要自行扩展边界。',
     `目标角色：${contract.targetRoleId}`,
     `期望产出：${contract.expectedOutput}`,
-    contract.authorizedToolCategories.length
+    !contract.authorizedToolCategories.isEmpty
       ? `授权工具分类：${contract.authorizedToolCategories.join(', ')}`
       : '授权工具分类：未额外收缩，使用该角色默认可用能力',
     contract.authorizedContext ? `授权上下文：\n${contract.authorizedContext}` : null,
@@ -108,7 +108,7 @@ function buildSubAgentInstruction(contract: AgentDelegationContract): string {
 
 /** 根据委派合约和目标角色收窄子 Agent 的工具及类别边界。 */
 function resolveSubAgentToolScope(args: ResolveSubAgentToolScopeArgs): SubAgentToolScope {
-  const baseAllowedTools = args.delegation.authorizedToolCategories.length
+  const baseAllowedTools = !args.delegation.authorizedToolCategories.isEmpty
     ? args.getAllowedSubAgentTools(
         args.getToolNamesForCategories(args.delegation.authorizedToolCategories)
       )
@@ -117,7 +117,7 @@ function resolveSubAgentToolScope(args: ResolveSubAgentToolScopeArgs): SubAgentT
   const allowedTools = baseAllowedTools.filter((toolName) =>
     args.roleResolution.allowedTools.includes(toolName)
   )
-  if (args.delegation.authorizedToolCategories.length && !allowedTools.length) {
+  if (!args.delegation.authorizedToolCategories.isEmpty && allowedTools.isEmpty) {
     throw new AppError(
       'VALIDATION',
       `目标角色 ${args.roleResolution.label} 当前拿不到请求的工具分类：${args.delegation.authorizedToolCategories.join(', ')}`

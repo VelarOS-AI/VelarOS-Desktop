@@ -431,7 +431,7 @@ class TeamRouter {
         return primaryHealthy
       }
 
-      if (args.healthy.length) {
+      if (!args.healthy.isEmpty) {
         return this.pickHighestScoredCandidate(args.healthy)
       }
 
@@ -442,18 +442,18 @@ class TeamRouter {
         return primaryAvailable
       }
 
-      if (args.available.length) {
+      if (!args.available.isEmpty) {
         return this.pickHighestScoredCandidate(args.available)
       }
 
       return this.pickHighestScoredCandidate(args.fallback)
     }
 
-    if (args.healthy.length) {
+    if (!args.healthy.isEmpty) {
       return this.pickHighestScoredCandidate(args.healthy)
     }
 
-    if (args.available.length) {
+    if (!args.available.isEmpty) {
       return this.pickHighestScoredCandidate(args.available)
     }
 
@@ -567,7 +567,8 @@ class TeamRouter {
     const modelLabel = workerConfig.model.isBlank
       ? selection.reason
       : `custom model ${workerConfig.model}`
-    const allowedModelLabel = selection.allowedModels?.length
+    const allowedModelLabel =
+      selection.allowedModels && !selection.allowedModels.isEmpty
       ? `, allowed models: ${selection.allowedModels.slice(0, 5).join(', ')}${selection.allowedModels.length > 5 ? ', ...' : ''}`
       : ''
     return `${strategy} strategy ranked ${workerType}/${category} via ${targetLabel} and selected ${selection.runtimeConfig.provider} / ${selection.model} (route score ${selection.score.toFixed(2)}, model score ${selection.modelScore.toFixed(2)}, ${modelLabel}, ${cooldownState}${allowedModelLabel}).`

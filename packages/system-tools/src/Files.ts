@@ -158,11 +158,11 @@ function truncateToChars(
   let usedChars = 0
 
   for (const line of lines) {
-    const separatorChars = outputLines.length > 0 ? 1 : 0
+    const separatorChars = !outputLines.isEmpty ? 1 : 0
     const nextChars = usedChars + separatorChars + line.length
 
     if (nextChars > maxChars) {
-      if (!outputLines.length) {
+      if (outputLines.isEmpty) {
         return { content: line.slice(0, maxChars), lineCount: 1, firstLineTruncated: true }
       }
       return { content: outputLines.join('\n'), lineCount: outputLines.length, firstLineTruncated: false }

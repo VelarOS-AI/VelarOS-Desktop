@@ -30,11 +30,11 @@ function mergeApiRows(
   generatedRows: ComponentLibraryApiRow[],
   overrideRows: ComponentLibraryApiRow[] = []
 ): ComponentLibraryApiRow[] {
-  if (!generatedRows.length) {
+  if (generatedRows.isEmpty) {
     return overrideRows
   }
 
-  if (!overrideRows.length) {
+  if (overrideRows.isEmpty) {
     return generatedRows
   }
 
@@ -55,11 +55,11 @@ export function getDefaultApiRows(
 ): ComponentLibraryApiRow[] {
   const generatedRows = getGeneratedApiRows(entry)
 
-  if (entry.api?.length) {
+  if (entry.api && !entry.api.isEmpty) {
     return mergeApiRows(generatedRows, entry.api)
   }
 
-  if (generatedRows.length) {
+  if (!generatedRows.isEmpty) {
     return generatedRows
   }
 

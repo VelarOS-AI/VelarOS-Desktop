@@ -142,7 +142,7 @@ function resolveCapabilityEffect(
   const transactionIds = extractCapabilityTransactionIds(capabilities, args)
   const workspaceMutation = capabilities.workspace?.mutation ?? 'none'
   const transactionScoped = hasTransactionCapability(capabilities)
-    ? transactionIds.length > 0
+    ? !transactionIds.isEmpty
     : undefined
   const preApplyValidation =
     workspaceMutation === 'transaction-validate' &&
@@ -161,7 +161,7 @@ function resolveCapabilityEffect(
     ),
     canMutateWorkspace: resolveCapabilityWorkspaceMutation(capabilities, workspaceMutation),
     transactionScoped,
-    scopedTransactionIds: transactionIds.length ? transactionIds : undefined,
+    scopedTransactionIds: !transactionIds.isEmpty ? transactionIds : undefined,
     preApplyValidation,
     nonTransactionalWorkspaceWrite: workspaceMutation === 'non-transactional',
     disabledInOrchestrator:
@@ -192,7 +192,7 @@ function resolveCapabilityArbitraryRead(
     capabilities.effectKind === 'transaction_inspect' &&
     (workspaceMutation === 'transaction-inspect' || workspaceMutation === 'transaction-validate')
   ) {
-    return transactionIds.length === 0
+    return transactionIds.isEmpty
   }
 
   return false
@@ -225,7 +225,8 @@ function resolveCapabilityWorkspaceMutation(
 }
 
 function hasTransactionCapability(capabilities: ToolCapabilitySchema): boolean {
-  return !!capabilities.transaction?.scopeFields?.length
+  const scopeFields = capabilities.transaction?.scopeFields
+  return Boolean(scopeFields && !scopeFields.isEmpty)
 }
 
 function extractCapabilityTransactionIds(
@@ -482,11 +483,11 @@ function resolveWorkspaceEffect(
     const scopedTransactionIds = extractTransactionIds(args)
     return {
       effectKind: 'transaction_inspect',
-      canReadArbitrarySource: !scopedTransactionIds.length,
+      canReadArbitrarySource: scopedTransactionIds.isEmpty,
       canMutateWorkspace: false,
-      transactionScoped: scopedTransactionIds.length > 0,
+      transactionScoped: !scopedTransactionIds.isEmpty,
       scopedTransactionIds,
-      reason: scopedTransactionIds.length
+      reason: !scopedTransactionIds.isEmpty
         ? 'scoped workspace transaction diff'
         : 'unscoped workspace diff would inspect all transactions',
       phaseHints: ['Mutate', 'Verify'],
@@ -498,7 +499,7 @@ function resolveWorkspaceEffect(
     const hasPathScope =
       Array.isArray(args.paths) &&
       args.paths.some((path) => typeof path === 'string' && path.trim())
-    if (scopedTransactionIds.length && !hasPathScope) {
+    if (!scopedTransactionIds.isEmpty && !hasPathScope) {
       return {
         effectKind: 'transaction_inspect',
         canReadArbitrarySource: false,
@@ -559,7 +560,7 @@ function extractTransactionIds(args: Record<string, unknown>): string[] {
 }
 
 function hasTransactionScope(args: Record<string, unknown>): boolean {
-  return extractTransactionIds(args).length > 0
+  return !extractTransactionIds(args).isEmpty
 }
 
 function addString(target: Set<string>, value: unknown): void {

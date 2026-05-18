@@ -129,7 +129,7 @@ function colStyle(width?: number | string, minWidth?: number | string) {
   if (minWidth !== undefined) {
     style.minWidth = typeof minWidth === 'number' ? `${minWidth}px` : minWidth
   }
-  return Object.keys(style).length ? style : undefined
+  return !Object.keys(style).isEmpty ? style : undefined
 }
 
 function applySort<T>(

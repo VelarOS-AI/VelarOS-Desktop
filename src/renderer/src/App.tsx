@@ -43,7 +43,7 @@ import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
 import { useChat } from './hooks/chat'
 import { LightEditorPage } from './pages/LightEditorPage'
 import type { SettingsFocusTarget, SettingsTab } from './pages/registry/settingsPageTabs'
-import { WorkbenchPage } from './pages/WorkbenchPage'
+import WorkbenchPage from './pages/WorkbenchPage'
 
 import styles from '@/styles/app/App.module.css'
 

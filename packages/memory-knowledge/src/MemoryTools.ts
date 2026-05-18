@@ -382,10 +382,10 @@ function mergeMemoryContent(existingContent: string, incomingContent: string): s
     .map((line) => line.trim())
     .filter((line) => {
       const key = normalizeMemoryKeyText(line)
-      return key.length > 0 && !existingLineKeys.has(key)
+      return !key.isEmpty && !existingLineKeys.has(key)
     })
 
-  if (!incomingLines.length) {
+  if (incomingLines.isEmpty) {
     return existing
   }
 

@@ -17,7 +17,7 @@ function normalizeQuery(query: string): string[] {
     .trim()
     .toLowerCase()
     .split(/\s+/)
-    .filter((token) => token.length > 0)
+    .filter((token) => !token.isEmpty)
 }
 
 function isSubsequence(needle: string, haystack: string): boolean {
@@ -33,7 +33,7 @@ function isSubsequence(needle: string, haystack: string): boolean {
     }
   }
 
-  return needle.length === 0
+  return needle.isEmpty
 }
 
 function scoreToken(token: string, name: string, path: string): number {

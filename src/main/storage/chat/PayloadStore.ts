@@ -54,9 +54,9 @@ class ChatPayloadStore {
     const filePath = this.getPayloadFilePath(normalized.sessionId)
 
     if (
-      !Object.keys(normalized.userMessages).length &&
-      !Object.keys(normalized.assistantMessages).length &&
-      !Object.keys(normalized.toolResults).length
+      Object.keys(normalized.userMessages).isEmpty &&
+      Object.keys(normalized.assistantMessages).isEmpty &&
+      Object.keys(normalized.toolResults).isEmpty
     ) {
       await rm(filePath, { force: true })
       return
@@ -77,9 +77,9 @@ class ChatPayloadStore {
     const filePath = this.getPayloadFilePath(normalized.sessionId)
 
     if (
-      !Object.keys(normalized.userMessages).length &&
-      !Object.keys(normalized.assistantMessages).length &&
-      !Object.keys(normalized.toolResults).length
+      Object.keys(normalized.userMessages).isEmpty &&
+      Object.keys(normalized.assistantMessages).isEmpty &&
+      Object.keys(normalized.toolResults).isEmpty
     ) {
       rmSync(filePath, { force: true })
       return

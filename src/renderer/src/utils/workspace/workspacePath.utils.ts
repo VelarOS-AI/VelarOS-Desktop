@@ -76,7 +76,7 @@ function resolveCompactPathFromRoot(path: string, workspaceRoot?: string): Nulla
       const root = platformCompatibility.trimTrailingPathTextSeparators(normalizedRoot)
       const separator = platformCompatibility.choosePathTextSeparator(root)
 
-      return remainder.length ? `${root}${separator}${remainder.join(separator)}` : root
+      return !remainder.isEmpty ? `${root}${separator}${remainder.join(separator)}` : root
     }
   }
 
@@ -149,11 +149,7 @@ function getRelativePath(path: string, root: string): string {
 }
 
 function getWorkspaceRootName(root: WorkspaceRootEntry): string {
-  if (root.source === 'session') {
-    return 'session'
-  }
-
-  return platformCompatibility.getPathTextBaseName(root.path)
+  return root.source === 'session' ? 'session' : platformCompatibility.getPathTextBaseName(root.path)
 }
 
 function formatWorkspacePath(path: string, root: WorkspaceRootEntry): string {

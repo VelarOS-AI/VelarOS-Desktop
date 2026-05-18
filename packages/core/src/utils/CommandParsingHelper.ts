@@ -99,7 +99,7 @@ function tokenizeShellCommand(command: string): string[] {
 }
 
 function containsTokenSequence(tokens: string[], sequence: string[]): boolean {
-  if (!sequence.length || sequence.length > tokens.length) {
+  if (sequence.isEmpty || sequence.length > tokens.length) {
     return false
   }
 

@@ -173,7 +173,7 @@ class KnowledgeChunks {
       })
     }
 
-    return sections.length ? sections : this.buildFallbackCodeSections(lines)
+    return !sections.isEmpty ? sections : this.buildFallbackCodeSections(lines)
   }
 
   /** 固定行数切分代码，作为符号分块的兜底。 */
@@ -238,7 +238,7 @@ class KnowledgeChunks {
       const line = rawLine.trimEnd()
       const trimmed = line.trim()
 
-      if (!inCodeFence && trimmed.startsWith('#') && currentLines.length) {
+      if (!inCodeFence && trimmed.startsWith('#') && !currentLines.isEmpty) {
         // 新标题开始时结束上一段，保留章节边界。
         pushCurrent()
       }

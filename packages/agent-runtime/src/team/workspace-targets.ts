@@ -21,7 +21,7 @@ class WorkspaceTargets {
     const text = input.taskSummary.toLowerCase()
     const roots = this.listSelectableRoots(input.workspaceRoots)
 
-    if (this.mentionsAllWorkspaces(text) && roots.length) {
+    if (this.mentionsAllWorkspaces(text) && !roots.isEmpty) {
       return this.createTargets(roots.map((root) => root.path))
     }
 

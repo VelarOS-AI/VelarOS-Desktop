@@ -24,7 +24,7 @@ class GitParser {
       .map((line) => line.trimEnd())
       .filter(Boolean)
 
-    if (!lines.length) {
+    if (lines.isEmpty) {
       return {
         branch: null,
         upstream: null,
@@ -47,7 +47,7 @@ class GitParser {
       upstream,
       ahead,
       behind,
-      isClean: !entries.length,
+      isClean: entries.isEmpty,
       changedFiles: entries.length,
       stagedFiles: entries.filter((entry) => entry.indexStatus !== ' ' && entry.indexStatus !== '?')
         .length,
@@ -164,7 +164,7 @@ class GitParser {
   /** 根据当前变更生成一个简短默认提交信息。 */
   public createCommitMessage(status: WorkspaceGitStatusResult): string {
     const entries = status.entries
-    if (!entries.length) {
+    if (entries.isEmpty) {
       return 'Update workspace changes'
     }
 

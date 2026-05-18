@@ -35,7 +35,7 @@ class EditResults {
     }
 
     const modifiedPaths = this.extractModifiedPaths(result)
-    return modifiedPaths.length > 0 && !hasRelevantVerificationPaths(modifiedPaths)
+    return !modifiedPaths.isEmpty && !hasRelevantVerificationPaths(modifiedPaths)
   }
 
   public extractModifiedPaths(result: unknown): string[] {

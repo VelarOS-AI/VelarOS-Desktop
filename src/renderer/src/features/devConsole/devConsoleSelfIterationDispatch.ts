@@ -77,7 +77,8 @@ export function createDispatchSelfIterationPrompt(
       const visibleText = options.displayText ?? selfIterationPrompt
       const visibleSubmission = await buildComposerMessage(visibleText, options.files ?? [], input.locale)
       const composerContent = visibleSubmission.serialized.textBlocks.join('\n\n')
-      const modelTextBlocks = options.files?.length
+      const hasFiles = !!options.files && !options.files.isEmpty
+      const modelTextBlocks = hasFiles
         ? [selfIterationPrompt, '', '[Composer content and attachments]', composerContent || 'none'].join(
             '\n'
           )

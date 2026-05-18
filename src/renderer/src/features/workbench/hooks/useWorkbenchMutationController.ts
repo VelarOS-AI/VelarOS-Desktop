@@ -261,7 +261,7 @@ export function useWorkbenchMutationController({
               candidate.path !== entry.path && isSameOrChildPath(entry.path, candidate.path)
           )
       )
-    if (!movableEntries.length) {
+    if (movableEntries.isEmpty) {
       return
     }
 
@@ -338,7 +338,7 @@ export function useWorkbenchMutationController({
     const owningProjectId = owningProject.id
 
     const deletableEntries = entries.filter((entry) => entry.path !== ROOT_PATH)
-    if (!deletableEntries.length) {
+    if (deletableEntries.isEmpty) {
       return
     }
 

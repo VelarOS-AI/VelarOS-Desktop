@@ -143,7 +143,7 @@ class TeamModelSelection {
       args.strategy,
       args.category
     )
-    const scoredModels = allowedModels.length
+    const scoredModels = !allowedModels.isEmpty
       ? this.expandOpenRouterAllowedModelPatterns(allowedModels, args.supportedModels)
       : args.supportedModels
     const score = this.scoreBestModel(args.category, args.strategy, 'openrouter', scoredModels)
@@ -159,7 +159,7 @@ class TeamModelSelection {
       allowedModels,
       score,
       mode: 'openrouter-auto',
-      reason: allowedModels.length
+      reason: !allowedModels.isEmpty
         ? `OpenRouter auto-router constrained to ${allowedModels.length} allowed models`
         : 'OpenRouter auto-router can choose from its full model pool',
     }
@@ -213,7 +213,7 @@ class TeamModelSelection {
         const matches = supportedModels.filter((supportedModel) =>
           this.matchesOpenRouterPattern(supportedModel, model)
         )
-        return matches.length ? matches : [model]
+        return !matches.isEmpty ? matches : [model]
       })
     )
   }
@@ -254,7 +254,7 @@ class TeamModelSelection {
     models: string[]
   ): number {
     const scoredModels = models.filter((model) => !this.isOpenRouterRoutingModel(model))
-    if (!scoredModels.length) {
+    if (scoredModels.isEmpty) {
       return scoreTeamModelCandidate(provider, '', category, strategy)
     }
 

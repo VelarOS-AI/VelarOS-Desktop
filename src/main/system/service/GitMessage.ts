@@ -124,7 +124,7 @@ class GitMessageGenerator {
   private async getCommitMessageDiff(paths?: readonly string[]): Promise<string> {
     try {
       const scopedPaths = this.normalizeCommitMessagePaths(paths)
-      if (scopedPaths.length) {
+      if (!scopedPaths.isEmpty) {
         const maxCharsPerFile = Math.max(
           1000,
           Math.floor(GitCommitMessageDiffMaxChars / scopedPaths.length)
@@ -171,7 +171,7 @@ class GitMessageGenerator {
     paths?: readonly string[]
   ): WorkspaceGitStatusResult {
     const scopedPaths = this.normalizeCommitMessagePaths(paths)
-    if (!scopedPaths.length) {
+    if (scopedPaths.isEmpty) {
       return status
     }
 
@@ -179,7 +179,7 @@ class GitMessageGenerator {
     const entries = status.entries.filter((entry) => pathSet.has(entry.path))
     return {
       ...status,
-      isClean: entries.length === 0,
+      isClean: entries.isEmpty,
       changedFiles: entries.length,
       stagedFiles: entries.filter((entry) => entry.indexStatus !== ' ' && entry.indexStatus !== '?')
         .length,

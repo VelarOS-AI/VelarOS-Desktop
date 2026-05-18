@@ -110,7 +110,7 @@ function createSystemRecentProjectEntry(
   const matchingWorkspaceRoots = workspaceRoots.filter((rootPath) =>
     isSystemPathWithinProject(project.path, rootPath)
   )
-  if (matchingWorkspaceRoots.length > 0) {
+  if (!matchingWorkspaceRoots.isEmpty) {
     score += 20
     evidence.push('当前工作区已关联到该项目')
   }

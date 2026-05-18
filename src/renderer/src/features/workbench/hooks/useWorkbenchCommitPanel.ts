@@ -149,7 +149,7 @@ export function useWorkbenchCommitPanel({
   }
 
   function toggleGroupSelection(items: WorkbenchGitChangeItem[]): void {
-    if (!items.length) {
+    if (items.isEmpty) {
       return
     }
 
@@ -202,7 +202,7 @@ export function useWorkbenchCommitPanel({
   }
 
   async function rollbackItems(items: WorkbenchGitChangeItem[]): Promise<void> {
-    if (!items.length || pendingFileAction) {
+    if (items.isEmpty || pendingFileAction) {
       return
     }
 

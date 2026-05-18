@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactElement, useEffect, useRef, useState } from 'react'
 import {
   CaretDownIcon,
   CaretUpIcon,
@@ -13,10 +13,7 @@ import {
 import { Button, Input, Paragraph, ScrollArea, Text } from '@velaros/ui-foundation'
 
 import { useTimerScope } from '@hooks/generic'
-import {
-  applyWorkbenchTerminalCompletion,
-  buildWorkbenchTerminalCompletionSuggestions,
-} from '@/features/workbench/models/commands/workbenchTerminalCompletion'
+import { useWorkbenchTerminalCompletionInteractions } from '@/features/workbench/components/terminal/useWorkbenchTerminalCompletionInteractions'
 import type {
   WorkbenchRunToolBundle,
   WorkbenchTerminalToolBundle,
@@ -63,25 +60,21 @@ export function CommandPanel({
   const runOutputRef = useRef<HTMLDivElement>(null)
   const terminalOutputRef = useRef<HTMLDivElement>(null)
   const [terminalInputFocused, setTerminalInputFocused] = useState(false)
-  const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(0)
-  const activeTerminalSession =
-    (<T,>(value: T) => (isPresent(value) ? value : null))(terminalSessions.find((session) => session.id === activeTerminalSessionId) ??
-    terminalSessions[0])
-  const terminalSuggestions = useMemo(
-    () =>
-      activeTerminalSession
-        ? buildWorkbenchTerminalCompletionSuggestions({
-            commandHistory,
-            files: projectFiles,
-            input: activeTerminalSession.input,
-            runConfigurations,
-          })
-        : [],
-    [activeTerminalSession, commandHistory, projectFiles, runConfigurations]
-  )
-  useEffect(() => {
-    setActiveSuggestionIndex(0)
-  }, [activeTerminalSession?.input, activeTerminalSession?.id])
+  const {
+    activeTerminalSession,
+    terminalSuggestions,
+    activeSuggestionIndex,
+    chooseTerminalSuggestion,
+    handleTerminalKeyDown,
+  } = useWorkbenchTerminalCompletionInteractions({
+      terminalSessions,
+      activeTerminalSessionId,
+      commandHistory,
+      projectFiles,
+      runConfigurations,
+      onTerminalInputChange,
+      onRunTerminalInput,
+    })
 
   useEffect(() => {
     if (activeTool !== 'run') {
@@ -114,55 +107,6 @@ export function CommandPanel({
       { label: 'workbench.terminal.scrollToBottom' }
     )
   }, [activeTerminalSession?.lines.length, activeTool, timers])
-
-  function chooseTerminalSuggestion(index: number): void {
-    if (!activeTerminalSession || !terminalSuggestions.length) {
-      return
-    }
-
-    const suggestion = terminalSuggestions[index] ?? terminalSuggestions[0]
-    if (!suggestion) {
-      return
-    }
-
-    onTerminalInputChange(
-      activeTerminalSession.id,
-      applyWorkbenchTerminalCompletion(activeTerminalSession.input, suggestion)
-    )
-  }
-
-  function handleTerminalKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
-    if (!activeTerminalSession) {
-      return
-    }
-
-    if (event.key === 'Tab') {
-      if (terminalSuggestions.length) {
-        event.preventDefault()
-        chooseTerminalSuggestion(activeSuggestionIndex)
-      }
-      return
-    }
-
-    if (event.key === 'ArrowDown' && terminalSuggestions.length) {
-      event.preventDefault()
-      setActiveSuggestionIndex((index) => (index + 1) % terminalSuggestions.length)
-      return
-    }
-
-    if (event.key === 'ArrowUp' && terminalSuggestions.length) {
-      event.preventDefault()
-      setActiveSuggestionIndex(
-        (index) => (index - 1 + terminalSuggestions.length) % terminalSuggestions.length
-      )
-      return
-    }
-
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      onRunTerminalInput(activeTerminalSession.id)
-    }
-  }
 
   const activeToolTitle =
     activeTool === 'problems'

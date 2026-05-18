@@ -33,7 +33,7 @@ export function applyDebugPayloadToSession(
   const model = payload.roleRuntimeModel?.model ?? session.selectedModel
   const toolSchemaReserveChars = payload.allowedTools.length * 800
   const contextUsageToolOptions =
-    payload.allowedTools.length > 0 || payload.enabledToolCategories.length > 0
+    !payload.allowedTools.isEmpty || !payload.enabledToolCategories.isEmpty
       ? {
           extraContext: {
             allowedTools: payload.allowedTools,

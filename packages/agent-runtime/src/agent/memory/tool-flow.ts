@@ -9,21 +9,21 @@ class CodingMemoryToolFlow {
   ): string[] {
     const flow: string[] = []
 
-    if (focusPaths.length) {
+    if (!focusPaths.isEmpty) {
       flow.push('读文件（可批量 paths）')
     } else {
       flow.push('路径列出与发现')
     }
 
-    if (symbolHints.length) {
+    if (!symbolHints.isEmpty) {
       flow.push('符号列表')
     }
 
-    if (structuralPaths.length) {
+    if (!structuralPaths.isEmpty) {
       flow.push('正文搜索')
     }
 
-    if (validationCommands.length) {
+    if (!validationCommands.isEmpty) {
       flow.push('验证命令')
     }
 
@@ -35,21 +35,21 @@ class CodingMemoryToolFlow {
   public buildConcreteToolMoves(snapshot: CodingStrategySnapshot): string[] {
     const moves: string[] = []
 
-    if (snapshot.focusPaths.length) {
+    if (!snapshot.focusPaths.isEmpty) {
       moves.push(`读文件（可传 paths 批量）：${snapshot.focusPaths.slice(0, 3).join(', ')}`)
     } else {
       moves.push('先用路径列出与过滤缩小目标路径')
     }
 
-    if (snapshot.hintedSymbols.length) {
+    if (!snapshot.hintedSymbols.isEmpty) {
       moves.push(`列出符号：${snapshot.hintedSymbols.slice(0, 3).join(', ')}`)
     }
 
-    if (snapshot.structuralPaths.length) {
+    if (!snapshot.structuralPaths.isEmpty) {
       moves.push(`结合正文搜索理解关联：${snapshot.structuralPaths.slice(0, 3).join(', ')}`)
     }
 
-    if (snapshot.validationCommands.length) {
+    if (!snapshot.validationCommands.isEmpty) {
       moves.push(`收尾时用 Shell 运行验证：${snapshot.validationCommands.slice(0, 2).join(' && ')}`)
     }
 

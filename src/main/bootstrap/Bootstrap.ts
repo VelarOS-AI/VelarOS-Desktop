@@ -608,7 +608,7 @@ class MainBootstrap {
 
   /** macOS Dock 激活但没有窗口时需要重新拉起主窗口。 */
   private readonly handleAppActivate = (): void => {
-    if (!BrowserWindow.getAllWindows().length) {
+    if (BrowserWindow.getAllWindows().isEmpty) {
       void this.createMainWindow().catch((error) => {
         log.caught('main window recreate failed', error)
       })

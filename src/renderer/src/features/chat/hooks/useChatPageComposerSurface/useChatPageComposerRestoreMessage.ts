@@ -98,7 +98,7 @@ export function useChatPageComposerRestoreMessage({
         )
       ).filter((file): file is File => !!file)
 
-      if (!restoredFiles.length || !isActive(generation)) {
+      if (restoredFiles.isEmpty || !isActive(generation)) {
         return
       }
 

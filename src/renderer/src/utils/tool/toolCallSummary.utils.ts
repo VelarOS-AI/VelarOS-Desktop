@@ -14,7 +14,6 @@ import {
   getToolCategoryLabel,
   getToolDescriptionText,
   getToolDisplayName,
-  humanizeToolName,
 } from './toolPresentation.utils'
 
 export { getToolDisplayName, humanizeToolName } from './toolPresentation.utils'
@@ -209,11 +208,9 @@ function buildResultSummary(
       : translateMessage(locale, 'toolSummary.resultCount', { count })
   }
 
-  if (readBoolean(result, 'found') === false) {
-    return translateMessage(locale, 'toolSummary.noResults')
-  }
-
-  return null
+  return readBoolean(result, 'found') === false
+    ? translateMessage(locale, 'toolSummary.noResults')
+    : null
 }
 
 function readDurationFromResult(result: unknown): Nullable<number> {

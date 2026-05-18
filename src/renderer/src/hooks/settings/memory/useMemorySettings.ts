@@ -221,7 +221,7 @@ export function useMemorySettings({
     memories: visibleMemories,
     selectedId: visibleSelectedId,
     loading,
-    emptyLabel: query.trim().length ? t('memory.emptySearch') : (emptyLabel ?? t('memory.empty')),
+    emptyLabel: !query.trim().isEmpty ? t('memory.emptySearch') : (emptyLabel ?? t('memory.empty')),
     locale,
     t,
     onSelect: selectAndInspect,

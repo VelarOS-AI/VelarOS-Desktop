@@ -3,7 +3,7 @@ import type { SelfIterationTargetRuntimeSnapshot } from '@shared/types'
 export function formatTargetDomOutline(
   snapshot: Nullable<SelfIterationTargetRuntimeSnapshot>
 ): string {
-  if (!snapshot?.domOutline.length) {
+  if (!snapshot || snapshot.domOutline.isEmpty) {
     return ''
   }
 

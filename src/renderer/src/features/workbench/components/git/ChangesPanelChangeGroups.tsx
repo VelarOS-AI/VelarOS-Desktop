@@ -44,7 +44,7 @@ export const ChangesPanelChangeGroups = memo(function ChangesPanelChangeGroups({
     <>
       {WORKBENCH_GIT_CHANGE_GROUPS.map((group) => {
         const items = changeItems.filter((item) => item.group === group)
-        if (!items.length) {
+        if (items.isEmpty) {
           return null
         }
 

@@ -279,7 +279,7 @@ class AgentRunner {
 
       // 执行结束后（无论完成/中断/出错）将最新授权状态存回 registry，供下次 turn 恢复。
       const approvedNow = codingSession.getSessionApprovedToolCategories()
-      if (approvedNow.length > 0) {
+      if (!approvedNow.isEmpty) {
         this.sessionApprovalRegistry.set(sessionId, new Set<ToolCategoryId>(approvedNow))
       }
 

@@ -58,7 +58,7 @@ class MemoryText {
     }
 
     const pathHints = this.getTaskPathHints(messages)
-    if (pathHints.length) {
+    if (!pathHints.isEmpty) {
       return pathHints.join(' ')
     }
 

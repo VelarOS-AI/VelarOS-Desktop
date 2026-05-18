@@ -187,7 +187,7 @@ class TeamExecutionService {
     while (args.results.size < args.plan.taskNodes.length) {
       // 每轮只取依赖已满足、且尚未执行的节点。
       const readyNodes = this.schedulingHelper.getReadyNodes(args.plan, args.results)
-      if (!readyNodes.length) {
+      if (readyNodes.isEmpty) {
         this.schedulingHelper.throwBlockedPlanError(args.plan, args.results)
       }
 

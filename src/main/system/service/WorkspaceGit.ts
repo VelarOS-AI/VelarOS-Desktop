@@ -66,7 +66,7 @@ class WorkspaceGitService {
     const overview = this.systemDomainService.getOverview(sessionId)
     const userRoots = overview.workspaceRoots.filter((r) => r.source === 'user' && r.exists)
 
-    if (!userRoots.length) {
+    if (userRoots.isEmpty) {
       return { summaries: [], activeSummary: null }
     }
 

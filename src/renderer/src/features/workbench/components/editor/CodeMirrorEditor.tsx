@@ -449,7 +449,7 @@ function createWorkbenchCompletionSource({
       content: context.state.doc.toString(),
       position: positionLineColumnFromState(context.state, selection.head),
     })
-    if (!lspResult.ok || !lspResult.data.items.length) {
+    if (!lspResult.ok || lspResult.data.items.isEmpty) {
       return localResult || null
     }
 
@@ -739,7 +739,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         identifier.text,
         nextName
       )
-      if (changes.length === 0) {
+      if (changes.isEmpty) {
         return
       }
 
@@ -759,7 +759,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       }
 
       const ranges = buildIdentifierSelectionRanges(view.state.doc.toString(), identifier.text)
-      if (ranges.length === 0) {
+      if (ranges.isEmpty) {
         return
       }
 

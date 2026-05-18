@@ -161,7 +161,7 @@ export class LogRuntime implements GlobalLog {
 
   public async flush(): Promise<void> {
     const pending = Array.from(this.pendingTasks)
-    if (pending.length) {
+    if (!pending.isEmpty) {
       await Promise.allSettled(pending)
     }
 

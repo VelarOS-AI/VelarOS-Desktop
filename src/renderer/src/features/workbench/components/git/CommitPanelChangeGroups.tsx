@@ -9,8 +9,8 @@ import {
 } from '@phosphor-icons/react'
 
 import { FileTypeIcon } from '@velaros/ui-foundation'
+import { getFilePresentationKind } from '@velaros/ui-foundation/utils/filePresentation'
 
-import { getFilePresentationKind } from '@utils/workspace/fileTypePresentation.utils'
 import {
   type CommitPanelGroupId,
   commitPanelStatusTitle,

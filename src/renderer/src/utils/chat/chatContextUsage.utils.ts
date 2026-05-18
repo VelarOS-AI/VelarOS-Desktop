@@ -46,8 +46,8 @@ export function buildChatContextUsageSnapshot({
     : 0
   const contextUsageToolOptions =
     latestTurnContext &&
-    (latestTurnContext.allowedTools.length > 0 ||
-      latestTurnContext.enabledToolCategories.length > 0)
+    (!latestTurnContext.allowedTools.isEmpty ||
+      !latestTurnContext.enabledToolCategories.isEmpty)
       ? {
           extraContext: {
             allowedTools: latestTurnContext.allowedTools,

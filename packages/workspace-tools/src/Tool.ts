@@ -8,14 +8,14 @@ class CodingToolHelper {
     changedPaths?: string[],
     cwd?: string
   ): Promise<string[]> {
-    if (changedPaths?.length) {
+    if (changedPaths && !changedPaths.isEmpty) {
       // 去重后返回，避免验证计划重复处理同一路径。
       return Array.from(new Set(changedPaths))
     }
 
     const snapshot = ctx.codingSession.getSnapshot()
     // 没有 cwd 时可以直接信任当前 coding session 记录的修改路径。
-    if (!cwd && snapshot.modifiedPaths.length) {
+    if (!cwd && !snapshot.modifiedPaths.isEmpty) {
       return snapshot.modifiedPaths
     }
 

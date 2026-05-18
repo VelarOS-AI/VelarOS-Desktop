@@ -219,7 +219,7 @@ export function WorkspaceGitCommitControl({
 
   // active root 没有 git 时，仅渲染其他工作区 pill
   if (!summary?.repository || !status) {
-    if (!otherDirtySummaries.length) return null
+    if (otherDirtySummaries.isEmpty) return null
     return (
       <div className={styles.gitMultiRoot}>
         {otherDirtySummaries.map((s) => (
@@ -239,7 +239,7 @@ export function WorkspaceGitCommitControl({
   const branch = status.branch ?? t('common.unknown')
 
   const branches: WorkspaceGitBranch[] =
-    summary.branches.length || !status.branch
+    !summary.branches.isEmpty || !status.branch
       ? summary.branches
       : [{ name: status.branch, current: true, upstream: status.upstream }]
 
@@ -318,7 +318,7 @@ export function WorkspaceGitCommitControl({
 
   return (
     <>
-      {otherDirtySummaries.length > 0 && (
+      {!otherDirtySummaries.isEmpty && (
         <div className={styles.gitMultiRoot}>
           {otherDirtySummaries.map((s) => (
             <WorkspaceGitDirtyPill key={s.rootPath} summary={s} onSwitch={panel.handleSwitchRoot} />

@@ -14,7 +14,7 @@ function buildExecutionWaves(
       node.dependsOn.every((dependencyId) => satisfiedDependencies.has(dependencyId))
     )
 
-    if (!readyNodes.length) {
+    if (readyNodes.isEmpty) {
       const blocked = [...remaining.values()].map((node) => ({
         id: node.id,
         dependsOn: node.dependsOn,

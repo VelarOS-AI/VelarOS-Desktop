@@ -70,7 +70,7 @@ export function useMessageFileChangeSummaryViewModel({
   const [isTogglingChanges, setIsTogglingChanges] = useState(false)
   const [togglingEntryKey, setTogglingEntryKey] = useState<Nullable<string>>(null)
   const model = useMemo(() => buildMessageFileChangeSummaryModel(previews), [previews])
-  const allRolledBack = model.entries.length > 0 && model.entries.every((entry) => entry.rolledBack)
+  const allRolledBack = !model.entries.isEmpty && model.entries.every((entry) => entry.rolledBack)
   const entries = useMemo<MessageFileChangeSummaryEntry[]>(
     () =>
       model.entries.map((entry) => ({
@@ -138,7 +138,7 @@ export function useMessageFileChangeSummaryViewModel({
   }, [abandonInFlightRequests, descriptorKey, loadPreviews])
 
   const toggleAllChanges = useCallback(async (): Promise<void> => {
-    if (!sessionId || !model.changeIds.length || isTogglingChanges) {
+    if (!sessionId || model.changeIds.isEmpty || isTogglingChanges) {
       return
     }
 
@@ -185,14 +185,21 @@ export function useMessageFileChangeSummaryViewModel({
 
   const toggleEntryChanges = useCallback(
     async (entry: MessageFileChangeToggleTarget): Promise<void> => {
-      if (!sessionId || !entry.changeIds?.length || togglingEntryKey || isTogglingChanges) {
+      if (
+        !sessionId ||
+        !entry.changeIds ||
+        entry.changeIds.isEmpty ||
+        togglingEntryKey ||
+        isTogglingChanges
+      ) {
         return
       }
 
       setTogglingEntryKey(entry.key)
 
       try {
-        const changeIds = entry.rolledBack ? entry.changeIds : [...entry.changeIds].reverse()
+        const rawIds = entry.changeIds
+        const changeIds = entry.rolledBack ? rawIds : [...rawIds].reverse()
 
         for (const changeId of changeIds) {
           if (entry.rolledBack) {
@@ -236,7 +243,7 @@ export function useMessageFileChangeSummaryViewModel({
     hasDescriptors: descriptors.length > 0,
     isLoadingInitial: loading && previews.length === 0,
     isTogglingChanges,
-    isUnavailable: model.entries.length === 0 && loadFailed,
+    isUnavailable: model.entries.isEmpty && loadFailed,
     model,
     openEntry,
     toggleAllChanges,

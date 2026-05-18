@@ -22,7 +22,7 @@ function buildProjectDiscoveryPreheatKey(overview: SystemOverview): Nullable<str
     .map((root) => root.path)
     .sort((left, right) => left.localeCompare(right, 'en'))
 
-  if (!userRoots.length) {
+  if (userRoots.isEmpty) {
     return null
   }
 

@@ -104,10 +104,12 @@ class DevEnvironmentAnalyzer {
         )
       : null
     // 有项目上下文时优先展示项目相关任务；否则退回全局运行中后台任务。
-    const runningTasks = projectContext?.runningTasks.length
+    const runningTasks =
+      projectContext && !projectContext.runningTasks.isEmpty
       ? projectContext.runningTasks
       : snapshot.backgroundTasks.filter((task) => task.status === 'running').slice(0, 10)
-    const openPorts = projectContext?.openPorts.length
+    const openPorts =
+      projectContext && !projectContext.openPorts.isEmpty
       ? projectContext.openPorts
       : (snapshot.openPorts ?? []).slice(0, portLimit)
     const recentLogs = await this.readRecentLogs(sessionId, {
@@ -236,7 +238,8 @@ class DevEnvironmentAnalyzer {
 
         return association.project != null
       })
-    const runningTasks = projectContext?.runningTasks.length
+    const runningTasks =
+      projectContext && !projectContext.runningTasks.isEmpty
       ? projectContext.runningTasks
       : snapshot.backgroundTasks.filter((task) => {
           if (targetPid != null && task.pid === targetPid) {
@@ -251,7 +254,8 @@ class DevEnvironmentAnalyzer {
             ? this.projectAnalyzer.isPathWithinProject(projectContext.project.path, task.cwd)
             : false
         })
-    const openPorts = projectContext?.openPorts.length ? projectContext.openPorts : relatedPorts
+    const openPorts =
+      projectContext && !projectContext.openPorts.isEmpty ? projectContext.openPorts : relatedPorts
     const recentLogs = await this.readRecentLogs(sessionId, {
       ...(projectContext?.project.path ? { projectPath: projectContext.project.path } : {}),
       limit: 8,
@@ -299,10 +303,10 @@ class DevEnvironmentAnalyzer {
       const branchText = projectContext.gitStatus?.branch
         ? `，分支 ${projectContext.gitStatus.branch}`
         : ''
-      const portText = openPorts.length
+      const portText = !openPorts.isEmpty
         ? `，监听端口 ${openPorts.map((port) => port.port).join(', ')}`
         : ''
-      const taskText = runningTasks.length ? `，有 ${runningTasks.length} 个相关后台任务` : ''
+      const taskText = !runningTasks.isEmpty ? `，有 ${runningTasks.length} 个相关后台任务` : ''
 
       return `当前最可能活跃项目是 ${projectContext.project.name}${branchText}${taskText}${portText}。`
     }
@@ -311,7 +315,7 @@ class DevEnvironmentAnalyzer {
       return `当前最可能活跃项目是 ${activeProject.project.name}，但还没有收集到完整项目上下文。`
     }
 
-    if (runningTasks.length || openPorts.length) {
+    if (!runningTasks.isEmpty || !openPorts.isEmpty) {
       return `当前没有明确推断出活跃项目，但机器上还有 ${runningTasks.length} 个后台任务和 ${openPorts.length} 个监听端口。`
     }
 
@@ -338,7 +342,7 @@ class DevEnvironmentAnalyzer {
       risks.push('磁盘使用率较高，可能影响安装依赖和构建产物写入。')
     }
 
-    if (projectContext?.recentFailedCommandRuns.length) {
+    if (projectContext && !projectContext.recentFailedCommandRuns.isEmpty) {
       risks.push(
         `最近有 ${projectContext.recentFailedCommandRuns.length} 条失败命令，建议先查看失败输出。`
       )
@@ -346,8 +350,8 @@ class DevEnvironmentAnalyzer {
 
     if (
       projectContext &&
-      projectContext.runningTasks.length > 0 &&
-      projectContext.openPorts.length === 0
+      !projectContext.runningTasks.isEmpty &&
+      projectContext.openPorts.isEmpty
     ) {
       risks.push('检测到项目相关后台任务仍在运行，但还没有关联到监听端口。')
     }
@@ -374,11 +378,11 @@ class DevEnvironmentAnalyzer {
       risks.push(`目标端口 ${targetPort} 当前没有处于监听状态。`)
     }
 
-    if (runningTasks.length > 0 && openPorts.length === 0) {
+    if (!runningTasks.isEmpty && openPorts.isEmpty) {
       risks.push('发现了相关后台任务，但还没有匹配到监听端口。')
     }
 
-    if (projectContext?.recentFailedCommandRuns.length) {
+    if (projectContext && !projectContext.recentFailedCommandRuns.isEmpty) {
       risks.push('最近有失败命令，优先查看最近一次 stderr 或日志摘要。')
     }
 

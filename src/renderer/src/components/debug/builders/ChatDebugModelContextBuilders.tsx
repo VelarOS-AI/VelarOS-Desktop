@@ -69,7 +69,7 @@ function formatDownloadMessageSections(
   snapshot: ChatTurnContextSnapshot,
   locale: AppLocale
 ): string {
-  if (!snapshot.messages.length) {
+  if (snapshot.messages.isEmpty) {
     return translateMessage(locale, 'debug.noData')
   }
 
@@ -147,7 +147,7 @@ function renderRuntime(snapshot: ChatTurnContextSnapshot): ReactNode {
 }
 
 function renderMessages(snapshot: ChatTurnContextSnapshot, locale: AppLocale): ReactNode {
-  if (!snapshot.messages.length) {
+  if (snapshot.messages.isEmpty) {
     return (
       <Paragraph spacing="none" className={styles.empty}>
         {translateMessage(locale, 'debug.noData')}
@@ -176,7 +176,7 @@ function renderMessages(snapshot: ChatTurnContextSnapshot, locale: AppLocale): R
 }
 
 function renderBadgeList(values: string[]): ReactNode {
-  if (!values.length) {
+  if (values.isEmpty) {
     return (
       <Paragraph spacing="none" className={styles.empty}>
         -
@@ -291,7 +291,7 @@ export function buildModelContextDownloadText(
   locale: AppLocale
 ): string {
   const sorted = [...turnContexts].sort((left, right) => left.timestamp - right.timestamp)
-  if (!sorted.length) {
+  if (sorted.isEmpty) {
     return ''
   }
 

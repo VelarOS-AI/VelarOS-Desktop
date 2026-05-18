@@ -3,9 +3,9 @@ import { FolderOpenIcon, TerminalWindowIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
 
 import { FileTypeIcon, IconButton, Text } from '@velaros/ui-foundation'
+import { getFilePresentationKind } from '@velaros/ui-foundation/utils/filePresentation'
 
 import type { ChatActionItem } from '@utils/chat/chatActionItems.utils'
-import { getFilePresentationKind } from '@utils/workspace/fileTypePresentation.utils'
 
 import styles from '@/styles/components/chat/conversation/actions/MessageActionRow.module.css'
 

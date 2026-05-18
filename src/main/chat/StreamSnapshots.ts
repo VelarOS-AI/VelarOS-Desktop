@@ -99,7 +99,7 @@ class ChatStreamSnapshotStore {
       cursorMap.set(cursor.sessionId, Math.max(0, cursor.afterSequence ?? 0))
     }
 
-    const sessions = cursors?.length
+    const sessions = !!cursors && !cursors.isEmpty
       ? cursors
           .map((cursor) => this.sessions.get(cursor.sessionId))
           .filter((session): session is BufferedStreamSession => !!session)
@@ -115,7 +115,7 @@ class ChatStreamSnapshotStore {
           items: session.items.filter((item) => item.sequence > afterSequence),
         } satisfies ChatStreamSnapshot
       })
-      .filter((snapshot) => snapshot.isStreaming || snapshot.items.length > 0)
+      .filter((snapshot) => snapshot.isStreaming || !snapshot.items.isEmpty)
   }
 
   private getOrCreateSession(sourceSessionId: string): BufferedStreamSession {

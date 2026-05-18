@@ -495,7 +495,7 @@ export function useWorkbenchEditorController({
   const refreshOpenFilesFromDisk = useMemoizedFn(async (): Promise<void> => {
     const project = activeProjectRef.current
     const tabs = [...openTabsByPathLatest.current.values()]
-    if (!project || !tabs.length) {
+    if (!project || tabs.isEmpty) {
       return
     }
 
@@ -851,7 +851,7 @@ export function useWorkbenchEditorController({
     const owningProject = activeProject
     const owningProjectId = owningProject.id
     const dirtyTabs = [...openTabsByPath.values()].filter((tab) => tab.content !== tab.file.content)
-    if (!dirtyTabs.length) {
+    if (dirtyTabs.isEmpty) {
       return
     }
 

@@ -96,7 +96,7 @@ function normalizeBrowserNavigationHistoryEntries(
 }
 
 function normalizeBrowserNavigationHistoryIndex(index: number | undefined, entries: BrowserNavigationHistoryEntry[]): number {
-  if (!entries.length) {
+  if (entries.isEmpty) {
     return -1
   }
 
@@ -246,11 +246,11 @@ export function loadPersistedSessionWorkspace(sessionId: string): PersistedSessi
 export function hasPersistedSessionWorkspace(sessionId: string): boolean {
   const workspace = loadPersistedSessionWorkspace(sessionId)
   return (
-    workspace.roots.length > 0 ||
+    !workspace.roots.isEmpty ||
     workspace.activeRoot != null ||
     workspace.browserSiteUrl != null ||
-    workspace.browserSiteUrls.length > 0 ||
-    workspace.browserNavigationHistory.length > 0
+    !workspace.browserSiteUrls.isEmpty ||
+    !workspace.browserNavigationHistory.isEmpty
   )
 }
 
@@ -319,11 +319,11 @@ export function persistSessionWorkspace(sessionId: string, workspace: PersistedS
   } satisfies PersistedSessionWorkspace
 
   if (
-    !normalizedWorkspace.roots.length &&
+    normalizedWorkspace.roots.isEmpty &&
     normalizedWorkspace.activeRoot == null &&
     normalizedWorkspace.browserSiteUrl == null &&
-    normalizedWorkspace.browserSiteUrls.length === 0 &&
-    normalizedWorkspace.browserNavigationHistory.length === 0
+    normalizedWorkspace.browserSiteUrls.isEmpty &&
+    normalizedWorkspace.browserNavigationHistory.isEmpty
   ) {
     clearPersistedSessionWorkspace(sessionId)
     return

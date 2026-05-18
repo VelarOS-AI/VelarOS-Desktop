@@ -31,7 +31,7 @@ export function LanguagePluginRecommendations({
       downloadingPluginId === recommendation.plugin.id
   )
 
-  if (!visibleRecommendations.length) {
+  if (visibleRecommendations.isEmpty) {
     return null
   }
 

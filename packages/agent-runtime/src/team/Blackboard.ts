@@ -60,14 +60,14 @@ class TeamBlackboard {
     const relevantRecords = this.records.filter(
       (record) => this.isRelevantRecord(node, record) && !this.isSupersededFailure(record)
     )
-    if (!relevantRecords.length) {
+    if (relevantRecords.isEmpty) {
       return null
     }
 
     return relevantRecords
       .map((record) => {
         const artifactLines = this.formatArtifacts(record.artifacts)
-        const issueLine = record.openIssues.length
+        const issueLine = !record.openIssues.isEmpty
           ? `  阻塞/问题：${record.openIssues.join('；')}`
           : null
         return [
@@ -116,7 +116,7 @@ class TeamBlackboard {
 
   /** 格式化节点产物列表。 */
   private formatArtifacts(artifacts: TaskResultArtifact[]): Nullable<string> {
-    if (!artifacts.length) {
+    if (artifacts.isEmpty) {
       return null
     }
 

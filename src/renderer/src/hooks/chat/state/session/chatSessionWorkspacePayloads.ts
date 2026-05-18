@@ -25,7 +25,7 @@ type SessionStorageShape =
   | ChatSession
 
 function sanitizeSerializedMessageToolInputs(message: SerializedMessage): SerializedMessage {
-  if (!message.toolCalls.length) {
+  if (message.toolCalls.isEmpty) {
     return message
   }
 

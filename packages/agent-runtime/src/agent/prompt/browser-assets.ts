@@ -73,7 +73,7 @@ async function listBrowserArtifactGroup(
       .filter((path) => path.startsWith(`${group.directory}/`))
       .slice(0, limitPerGroup)
 
-    if (!filePaths.length) {
+    if (filePaths.isEmpty) {
       return null
     }
 
@@ -110,7 +110,7 @@ async function summarizeBrowserAssets(
     )
   ).filter((group): group is BrowserWorkspaceAssetGroup => !!group)
 
-  if (!groups.length) {
+  if (groups.isEmpty) {
     return null
   }
 

@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client'
 
 import { installRuntimeInspectionBuffer } from '@utils/debug/runtimeInspectionBuffer'
 
-import { RootRuntime } from './RootRuntime'
+import { RootRuntime } from './runtime/RootRuntime'
 
 import './index.css'
 

@@ -194,7 +194,7 @@ class RuntimeDiagnosticHelper {
     // stale 优先级最高，其次是 warning，完全无 issue 才是 ok。
     const status: RuntimeTargetWatchdogReport['status'] = stale
       ? 'stale'
-      : hasHardFailure || issues.length
+      : hasHardFailure || !issues.isEmpty
         ? 'warning'
         : 'ok'
 
@@ -230,7 +230,7 @@ class RuntimeDiagnosticHelper {
     if (health === 'failed') {
       return 'Read the recent target log, identify the first actionable error, patch it, and restart the target.'
     }
-    if (health === 'healthy' && risks.length) {
+    if (health === 'healthy' && !risks.isEmpty) {
       return 'Inspect the warnings in the recent log, then decide whether a targeted fix or smoke test is needed.'
     }
     if (health === 'healthy') {
@@ -271,7 +271,7 @@ class RuntimeDiagnosticHelper {
       `Log path: ${target.logPath ?? '-'}`,
       `Exit: ${target.exitCode ?? target.signal ?? '-'}`,
       `Watchdog: ${this.buildTargetWatchdogReport(target).status}`,
-      risks.length ? `Risks:\n${risks.map((risk) => `- ${risk}`).join('\n')}` : 'Risks: none',
+      !risks.isEmpty ? `Risks:\n${risks.map((risk) => `- ${risk}`).join('\n')}` : 'Risks: none',
       `Suggested next step: ${suggestedNextStep}`,
       recentOutput ? `Recent output:\n${recentOutput}` : 'Recent output: none',
     ].join('\n')

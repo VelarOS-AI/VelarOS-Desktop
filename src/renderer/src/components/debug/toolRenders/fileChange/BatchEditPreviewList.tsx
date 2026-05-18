@@ -36,7 +36,7 @@ export const BatchEditPreviewList = memo(
     isRunning,
     t,
   }: BatchEditPreviewListProps): ReactElement => {
-    if (!model.files.length) {
+    if (model.files.isEmpty) {
       return (
         <div className={styles.feedbackCard}>
           {isRunning ? t('chat.fileChangeBatchApplying') : t('chat.fileChangePreviewUnavailable')}

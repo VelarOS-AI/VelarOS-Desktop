@@ -567,7 +567,7 @@ function buildSlidePreviewHtml(slide: PreviewSlide): string {
     '<article class="slide-preview">',
     `<div class="slide-number">Slide ${slide.index}</div>`,
     `<h2>${escapeHtml(slide.title)}</h2>`,
-    slide.bullets.length
+    !slide.bullets.isEmpty
       ? `<ul>${slide.bullets.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`
       : '',
     '</article>',

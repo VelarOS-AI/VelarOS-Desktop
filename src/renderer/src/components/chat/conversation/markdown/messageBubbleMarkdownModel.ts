@@ -145,7 +145,7 @@ export function splitStreamingMarkdownChunks(text: string): StreamingMarkdownChu
         }
       } else if (isPotentialMarkdownTableRow(line) || isMarkdownTableDelimiterRow(line)) {
         tableLineCount += 1
-      } else if (strippedLine.length === 0) {
+      } else if (strippedLine.isEmpty) {
         if (tableLineCount >= 2) {
           closeTableBeforeLine(lineStartOffset)
         }

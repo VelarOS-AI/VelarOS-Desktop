@@ -138,19 +138,19 @@ class MemoryMetadata {
   public buildProfileLines(profile: CodingRecallProfile): string[] {
     const lines: string[] = []
 
-    if (profile.focusPaths.length) {
+    if (!profile.focusPaths.isEmpty) {
       lines.push(`- 关注路径：${profile.focusPaths.join(', ')}`)
     }
 
-    if (profile.verificationCommands.length) {
+    if (!profile.verificationCommands.isEmpty) {
       lines.push(`- 验证偏好：${profile.verificationCommands.join(' | ')}`)
     }
 
-    if (profile.preferredToolFlow.length) {
+    if (!profile.preferredToolFlow.isEmpty) {
       lines.push(`- 偏好工具流：${profile.preferredToolFlow.join(' -> ')}`)
     }
 
-    if (profile.symbolHints.length) {
+    if (!profile.symbolHints.isEmpty) {
       lines.push(`- 记住的符号：${profile.symbolHints.join(', ')}`)
     }
 
@@ -175,7 +175,7 @@ class MemoryMetadata {
   }
 
   private countPathOverlap(memoryPaths: string[], targetPaths: string[]): number {
-    if (!memoryPaths.length || !targetPaths.length) {
+    if (memoryPaths.isEmpty || targetPaths.isEmpty) {
       return 0
     }
 
@@ -212,7 +212,7 @@ class MemoryMetadata {
   }
 
   private countSymbolMentions(memory: MemoryRecord, symbolHints: string[]): number {
-    if (!symbolHints.length) {
+    if (symbolHints.isEmpty) {
       return 0
     }
 

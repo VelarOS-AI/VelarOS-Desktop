@@ -126,7 +126,7 @@ export function useSkillSettings(): UseSkillSettingsReturn {
       if (!draft.markdown.trim()) {
         return t('settings.skillCreateFileRequired')
       }
-      if (!draft.roleIds.length) {
+      if (draft.roleIds.isEmpty) {
         return t('settings.skillRoleRequired')
       }
       return null
@@ -136,7 +136,7 @@ export function useSkillSettings(): UseSkillSettingsReturn {
       return t('settings.skillNameRequired')
     }
 
-    if (!draft.roleIds.length) {
+    if (draft.roleIds.isEmpty) {
       return t('settings.skillRoleRequired')
     }
 
@@ -275,7 +275,7 @@ export function useSkillSettings(): UseSkillSettingsReturn {
 
   const emptyLabel = useMemo(() => {
     const q = skillSearchQuery.trim()
-    if (q.length > 0 && skills.entries.length > 0 && filteredEntries.length === 0) {
+    if (!q.isEmpty && !skills.entries.isEmpty && filteredEntries.length === 0) {
       return t('settings.skillEmptySearch')
     }
     return t('settings.skillEmpty')

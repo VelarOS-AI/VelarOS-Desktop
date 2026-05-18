@@ -250,7 +250,7 @@ function normalizeSpreadsheetSheets(input: CreateSpreadsheetInput): SpreadsheetS
   const content = typeof input.sheets === 'string' ? input.sheets : input.content
   if (typeof content !== 'string') return []
   const rows = parseSpreadsheetContentRows(content)
-  if (!rows.length) return []
+  if (rows.isEmpty) return []
   // 文本输入默认生成单张工作表，并在有表头时冻结第一行。
   return [
     {
@@ -325,7 +325,7 @@ function parseMarkdownSpreadsheetRows(content: string): Nullable<ExcelCellInput[
       (parseMarkdownTableRowLine(line) ?? []).slice(0, 1000).map(coerceSpreadsheetTextCell)
     )
     .filter((row) => row.length > 0)
-  return rows.length ? rows : null
+  return !rows.isEmpty ? rows : null
 }
 
 // 解析单行 Markdown 表格，保留中间空单元格并去掉首尾管道。
@@ -496,7 +496,7 @@ function buildExcelCellValue(cell: ExcelCellInput): ExcelCellBuildResult {
   if (obj.numFmt) cellStyle.numFmt = obj.numFmt
 
   let excelValue: CellValue
-  if (obj.richText?.length) {
+  if (!!obj.richText && !obj.richText.isEmpty) {
     // 富文本会把每段文字及其字体单独传给 ExcelJS。
     excelValue = {
       richText: obj.richText.map((rt) => ({
@@ -558,7 +558,7 @@ export const createSpreadsheet: VelaTool<CreateSpreadsheetInput> = {
   execute: async (input: CreateSpreadsheetInput, ctx: OfficeToolContext) => {
     // 先把所有输入规整为工作表数组，后续生成逻辑只关心 sheets。
     const sheets = normalizeSpreadsheetSheets(input)
-    if (!sheets.length)
+    if (sheets.isEmpty)
       throw new AppError(
         'VALIDATION',
         'create_spreadsheet: sheets/content 为空或缺失。请传入结构化 sheets 数组，或传入 CSV/TSV/Markdown 表格字符串。'
@@ -604,7 +604,7 @@ export const createSpreadsheet: VelaTool<CreateSpreadsheetInput> = {
             : undefined,
         })
 
-        if (sheetInput.columns?.length) {
+        if (!!sheetInput.columns && !sheetInput.columns.isEmpty) {
           // 列定义主要负责表头、key、宽度和默认列样式。
           sheet.columns = sheetInput.columns.map((col) =>
             typeof col === 'string'

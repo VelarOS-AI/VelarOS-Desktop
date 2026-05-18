@@ -119,7 +119,7 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
     }
 
     const loadedPaths = [...childrenByPathRef.current.keys()]
-    if (!loadedPaths.length) {
+    if (loadedPaths.isEmpty) {
       await loadDirectory(activeProject, ROOT_PATH)
       return
     }

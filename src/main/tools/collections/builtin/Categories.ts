@@ -88,7 +88,7 @@ const enableToolCategoriesSchema = z
   })
   .superRefine((value, issueCtx) => {
     // categories 和 promptFeatures 至少要申请一个，否则工具调用没有意义。
-    if (value.categories.length || value.promptFeatures.length) {
+    if (!value.categories.isEmpty || !value.promptFeatures.isEmpty) {
       return
     }
 
@@ -121,7 +121,7 @@ const disableToolCategoriesSchema = z
     reason: z.string().min(1).describe('为什么不再需要这些能力的简短说明'),
   })
   .superRefine((value, issueCtx) => {
-    if (value.categories.length || value.promptFeatures.length) {
+    if (!value.categories.isEmpty || !value.promptFeatures.isEmpty) {
       return
     }
 
@@ -136,7 +136,7 @@ type DisableToolCategoriesInput = z.infer<typeof disableToolCategoriesSchema>
 
 /** 用户确认卡片中的工具分类一行；含 workspace 虚拟总开关时用人话描述。 */
 function formatCategoryLineForConfirmation(rawCategories: ToolCategoryId[]): Nullable<string> {
-  if (!rawCategories.length) {
+  if (rawCategories.isEmpty) {
     return null
   }
 
@@ -146,7 +146,7 @@ function formatCategoryLineForConfirmation(rawCategories: ToolCategoryId[]): Nul
   if (hasWorkspaceBundle) {
     segments.push('工作区（检索、修改、验证与执行，一键全部）')
   }
-  if (rest.length) {
+  if (!rest.isEmpty) {
     segments.push(...rest)
   }
 
@@ -160,7 +160,7 @@ function formatEnableToolConfirmationMessage(input: {
   reason: string
 }): string {
   // 插件和类别都可能为空，用 filter 去掉未命中的行。
-  const pluginText = input.promptFeatures.length
+  const pluginText = !input.promptFeatures.isEmpty
     ? `插件：${input.promptFeatures.map(getPromptFeatureLabel).join('、')}`
     : null
   const categoryText = formatCategoryLineForConfirmation(input.rawCategoryRequest)
@@ -369,7 +369,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
     }
 
     return {
-      enabled: !!enabledNow.length || !!promptFeaturesToEnable.length,
+      enabled: !enabledNow.isEmpty || !promptFeaturesToEnable.isEmpty,
       approved: true,
       autoApproved,
       capabilityAutoApprovalNotice,
@@ -379,7 +379,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
       enabledPromptFeatures,
       categories: summarizeToolCategoriesForModel(ctx),
       toolMapHint: ENABLE_TOOL_CATEGORIES_SCHEMA_HINT,
-      message: skippedCategories.length
+      message: !skippedCategories.isEmpty
         ? skippedReasons.has('browser-mode-isolation')
           ? '部分分类未启用：当前角色处于 browser mode，系统控制与普通工作区分类已隔离。'
           : '部分分类未启用：当前还没有激活工作区，请先添加或切换工作区。'
@@ -424,7 +424,7 @@ const disableToolCategories: VelaTool<DisableToolCategoriesInput> = {
       (f) => !enabledPromptFeaturesBefore.has(f),
     )
 
-    if (categoriesRemoved.length) {
+    if (!categoriesRemoved.isEmpty) {
       ctx.codingSession.disableToolCategories(categoriesRemoved, reason)
     }
     const enabledPromptFeaturesAfter =
@@ -432,7 +432,7 @@ const disableToolCategories: VelaTool<DisableToolCategoriesInput> = {
         ? ctx.codingSession.disablePromptFeatures(requestedPromptFeatures, reason)
         : (ctx.codingSession.getEnabledPromptFeatures?.() ?? [])
 
-    const disabledSomething = categoriesRemoved.length > 0 || featuresRemoved.length > 0
+    const disabledSomething = !categoriesRemoved.isEmpty || !featuresRemoved.isEmpty
 
     return {
       disabled: disabledSomething,
@@ -449,7 +449,7 @@ const disableToolCategories: VelaTool<DisableToolCategoriesInput> = {
         : skippedProtectedCategories.length === expandedCategories.length &&
         !requestedPromptFeatures.length
           ? '请求的分类均为默认受保护类别，未卸载任何工具分类；若还需收回插件能力请填写 promptFeatures。'
-          : !categoriesToDisable.length && !requestedPromptFeatures.length
+          : categoriesToDisable.isEmpty && !requestedPromptFeatures.length
             ? '没有可卸载的分类或插件项。'
             : '请求的类别或插件当前本就未启用，无需卸载。',
     }

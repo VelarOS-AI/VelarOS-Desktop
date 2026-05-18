@@ -61,7 +61,7 @@ function serviceMatchesExtensions(
   service: LanguageNavigationService,
   extensions?: string[]
 ): boolean {
-  if (!extensions?.length) return true
+  if (!extensions || extensions.isEmpty) return true
   const requested = new Set(extensions.map(normalizeExtension))
   return service.extensions.some((extension) => requested.has(normalizeExtension(extension)))
 }
@@ -84,7 +84,7 @@ function selectLanguageServices(input: {
     const matched = services.filter((service) =>
       service.extensions.map(normalizeExtension).includes(extension)
     )
-    if (matched.length) return matched
+    if (!matched.isEmpty) return matched
   }
 
   return services.filter((service) => serviceMatchesExtensions(service, input.extensions))

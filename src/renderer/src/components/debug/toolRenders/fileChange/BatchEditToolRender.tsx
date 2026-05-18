@@ -174,7 +174,7 @@ const WorkspacePrepareEditRender = memo(
       ? errorMessage
       : block.isRunning
         ? 'Preparing…'
-        : changedFiles.length > 0
+        : !changedFiles.isEmpty
           ? `${changedFiles.length} file${changedFiles.length !== 1 ? 's' : ''} · ${totalChangedLines} line${totalChangedLines !== 1 ? 's' : ''} · ${risk} risk${isDryRun ? ' · dry run' : ''}`
           : status
 
@@ -203,7 +203,7 @@ const WorkspacePrepareEditRender = memo(
               tx: {transactionId}
             </Text>
           ) : null}
-          {changedFiles.length > 0 ? (
+          {!changedFiles.isEmpty ? (
             <Stack gap="none" className="w-full min-w-0">
               {changedFiles.map((path, i) => {
                 const patch = patches.find((p) => p.path === path)

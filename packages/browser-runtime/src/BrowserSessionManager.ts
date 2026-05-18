@@ -83,7 +83,7 @@ class BrowserSessionManager {
       const timeout = this.timers.after(timeoutMs, () => {
         const waiters = this.attachWaiters.get(sessionId) ?? []
         const remainingWaiters = waiters.filter((waiter) => waiter.resolve !== resolve)
-        if (remainingWaiters.length) {
+        if (!remainingWaiters.isEmpty) {
           this.attachWaiters.set(sessionId, remainingWaiters)
         } else {
           this.attachWaiters.delete(sessionId)
@@ -524,7 +524,7 @@ class BrowserSessionManager {
         })
       })
 
-      if (!entries.length) {
+      if (entries.isEmpty) {
         return null
       }
 

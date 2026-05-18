@@ -96,7 +96,7 @@ class RuntimeWorkspaceStore {
     const currentBranch = (await this.git(targetRoot, ['branch', '--show-current'])).trim()
     if (currentBranch !== runBranchName) {
       const runBranchExists = await this.git(targetRoot, ['branch', '--list', runBranchName])
-        .then((out) => out.trim().length > 0)
+        .then((out) => !out.trim().isEmpty)
         .catch(() => false)
       if (runBranchExists) {
         await this.git(targetRoot, ['checkout', runBranchName])
@@ -120,7 +120,7 @@ class RuntimeWorkspaceStore {
       sessionBranchName,
       baseBranch: baseBranch.trim() || null,
       baseCommit: baseCommitRef || null,
-      dirtySource: status.trim().length > 0,
+      dirtySource: !status.trim().isEmpty,
       reused: existed,
       createdAt: Date.now(),
     }

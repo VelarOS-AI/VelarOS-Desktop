@@ -161,7 +161,7 @@ export function buildContextOSGeneratedAssistantMessage(parts: {
     .map((value) => (typeof value === 'string' ? value.trim() : ''))
     .filter((value) => value.length > 0)
 
-  if (blocks.length === 0) {
+  if (blocks.isEmpty) {
     return null
   }
 

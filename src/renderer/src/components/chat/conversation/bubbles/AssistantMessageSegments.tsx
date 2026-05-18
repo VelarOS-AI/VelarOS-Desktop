@@ -143,7 +143,7 @@ export function AssistantMessageSegments({
     let inlineActivityKey: Nullable<string> = null
 
     const flushInlineActivitySegments = (): void => {
-      if (!inlineActivitySegments.length) {
+      if (inlineActivitySegments.isEmpty) {
         return
       }
 

@@ -773,7 +773,8 @@ class ElectronBrowserRuntime {
   ): Promise<void> {
     abortSignal?.throwIfAborted()
     if (
-      !navigationHistory?.entries.length ||
+      !navigationHistory ||
+      navigationHistory.entries.isEmpty ||
       webContents.isDestroyed() ||
       !this.isPlaceholderUrl(webContents.getURL())
     ) {

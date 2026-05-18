@@ -2,14 +2,11 @@ import { lazy, type ReactElement, Suspense } from 'react'
 
 import { rendererIpcAvailable } from '@/ipc'
 
-import { GlobalMessageProvider } from '../contexts/GlobalMessageContext'
-import { AppConfigProvider } from '../hooks/app/provider/AppConfigProvider'
-import { I18nProvider } from '../i18n'
+import { GlobalMessageProvider } from '@/contexts/GlobalMessageContext'
+import { AppConfigProvider } from '@hooks/app/provider/AppConfigProvider'
+import { I18nProvider } from '@/i18n'
 
-const LazyComponentLibraryPage = lazy(async () => {
-  const module = await import('../pages/ComponentLibraryPage')
-  return { default: module.ComponentLibraryPage }
-})
+const LazyComponentLibraryPage = lazy(() => import('../pages/ComponentLibraryPage'))
 
 /** 本地开发缺少 preload IPC 时，单独打开组件库供设计走查。 */
 export function isComponentLibraryPreviewRuntime(): boolean {

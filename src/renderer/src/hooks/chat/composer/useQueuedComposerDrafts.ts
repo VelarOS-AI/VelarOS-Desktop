@@ -54,7 +54,7 @@ export function useQueuedComposerDrafts({
       const nextItems = updater(currentItems)
       const nextBySession = { ...previous }
 
-      if (nextItems.length) {
+      if (!nextItems.isEmpty) {
         nextBySession[sessionId] = nextItems
       } else {
         delete nextBySession[sessionId]

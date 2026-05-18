@@ -114,7 +114,7 @@ function mergeTone(
 }
 
 function hasOnlyGroup(items: WorkbenchGitChangeItem[], group: WorkbenchGitChangeGroupId): boolean {
-  return items.length > 0 && items.every((item) => item.group === group)
+  return !items.isEmpty && items.every((item) => item.group === group)
 }
 
 export function buildWorkbenchGitChangeItems(
@@ -139,7 +139,7 @@ export function buildWorkbenchGitCommitDraft(
   locale: AppLocale
 ): string {
   const isChinese = locale.startsWith('zh')
-  if (!items.length) {
+  if (items.isEmpty) {
     return ''
   }
 

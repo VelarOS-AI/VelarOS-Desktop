@@ -130,7 +130,7 @@ async function isSafeRelativePath(
   expectedKind: 'directory' | 'file'
 ): Promise<boolean> {
   const segments = normalizeRelativePath(relativePath).split('/').filter(Boolean)
-  if (!segments.length) {
+  if (segments.isEmpty) {
     return false
   }
 
@@ -303,7 +303,7 @@ async function scanProjectAiRules(
     totalChars += content.length
   }
 
-  if (!files.length) {
+  if (files.isEmpty) {
     return null
   }
 
@@ -360,7 +360,7 @@ class ProjectAiRulesPrompt {
   }
 
   public formatProjectAiRulesContext(context: Nullable<ProjectAiRulesContext>): Nullable<string> {
-    if (!context?.files.length) {
+    if (!context || context.files.isEmpty) {
       return null
     }
 

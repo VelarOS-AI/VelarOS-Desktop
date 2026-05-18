@@ -22,7 +22,7 @@ export function buildSelfIterationPromotionSummaryBlock(input: {
     `Branch: ${promotion.branchName}`,
     `Commit: ${promotion.commitSha ?? '-'}`,
     `Merged into: ${promotion.sourceBranch ?? 'current branch'}`,
-    promotion.changedFiles.length
+    !promotion.changedFiles.isEmpty
       ? `Changed files:\n${promotion.changedFiles.map((file) => `- ${file}`).join('\n')}`
       : 'Changed files: none',
     promotion.mergeOutput ? `Merge output:\n${promotion.mergeOutput}` : null,

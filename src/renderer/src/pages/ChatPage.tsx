@@ -20,7 +20,7 @@ interface ChatPageProps {
   onDebugOpenChange?: (open: boolean) => void
 }
 
-export function ChatPage({
+function ChatPage({
   onOpenSettingsLocation,
   onBrowserLayoutActiveChange,
   debugOpen = false,
@@ -80,3 +80,5 @@ export function ChatPage({
     />
   )
 }
+
+export default ChatPage

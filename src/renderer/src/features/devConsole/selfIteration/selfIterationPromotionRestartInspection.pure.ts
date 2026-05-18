@@ -16,10 +16,11 @@ export function assertSelfIterationPromotionRestartInspectionOk(input: {
       `Cannot promote because target restart inspection failed: ${restartSnapshot.error}`
     )
   }
-  if (restartSnapshot?.runtimeErrors.length) {
+  const restartRuntimeErrors = restartSnapshot?.runtimeErrors
+  if (restartRuntimeErrors && !restartRuntimeErrors.isEmpty) {
     throw new AppError(
       'VALIDATION',
-      `Cannot promote because target restart reported runtime errors: ${restartSnapshot.runtimeErrors
+      `Cannot promote because target restart reported runtime errors: ${restartRuntimeErrors
         .map((entry) => entry.message)
         .slice(0, 3)
         .join('; ')}`

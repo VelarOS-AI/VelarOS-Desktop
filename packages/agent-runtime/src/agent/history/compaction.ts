@@ -140,7 +140,7 @@ class HistoryHelper {
       }
 
       const toolCallIds = this.messageHelper.extractAssistantToolCallIds(message)
-      if (!toolCallIds.length) {
+      if (toolCallIds.isEmpty) {
         pushSanitized(message)
         stableLength = sanitized.length
         continue
@@ -311,7 +311,7 @@ class HistoryHelper {
     let currentMessages: ModelMessage[] = []
 
     history.forEach((message) => {
-      if (message.role === 'user' && currentMessages.length) {
+      if (message.role === 'user' && !currentMessages.isEmpty) {
         turns.push({ messages: currentMessages })
         currentMessages = []
       }
@@ -319,7 +319,7 @@ class HistoryHelper {
       currentMessages.push(message)
     })
 
-    if (currentMessages.length) {
+    if (!currentMessages.isEmpty) {
       turns.push({ messages: currentMessages })
     }
 
@@ -339,7 +339,7 @@ class HistoryHelper {
     const turns = this.splitHistoryIntoTurns(
       history.filter((message) => !this.summaryHelper.isCompactionSummaryMessage(message))
     )
-    if (!turns.length) {
+    if (turns.isEmpty) {
       return null
     }
 
@@ -358,7 +358,7 @@ class HistoryHelper {
       keepRecentTurns -= 1
     ) {
       const olderTurns = turns.slice(0, Math.max(turns.length - keepRecentTurns, 0))
-      if (!olderTurns.length && !this.summaryHelper.hasSummarySections(existingSummarySections)) {
+      if (olderTurns.isEmpty && !this.summaryHelper.hasSummarySections(existingSummarySections)) {
         continue
       }
 

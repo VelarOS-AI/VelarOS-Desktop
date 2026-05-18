@@ -485,7 +485,7 @@ export function ChatInput({
               .map((item) => (item.kind === 'file' ? item.getAsFile() : null))
               .filter((file): file is File => file != null)
 
-            if (!pastedFiles.length) {
+            if (pastedFiles.isEmpty) {
               return
             }
 
@@ -549,7 +549,7 @@ export function ChatInput({
               'sendButton',
               isSubmitting ? 'submitting' : canSend ? 'active' : 'disabled'
             ),
-            sendShowsPaperPlaneIcon: value.isBlank && !files.length,
+            sendShowsPaperPlaneIcon: value.isBlank && files.isEmpty,
             onSendClick: () => {
               void requestSend()
             },

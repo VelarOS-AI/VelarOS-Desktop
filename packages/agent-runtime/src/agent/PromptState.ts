@@ -234,7 +234,7 @@ class PromptStateBuilder {
         ...entry,
         tools: entry.tools.filter((tool) => !enabledToolNames.has(tool.name)),
       }))
-      .filter((entry) => entry.category.requiresExplicitEnable && entry.tools.length > 0)
+      .filter((entry) => entry.category.requiresExplicitEnable && !entry.tools.isEmpty)
     const autoPromptFeatures = [
       userRequestedPlan ? 'plan' : null,
       browserIntentHint ? 'browser' : null,
@@ -340,7 +340,7 @@ class PromptStateBuilder {
         canUpdatePlan,
         userRequestedPlan,
         selectedPromptFeatures: enabledPromptFeatures,
-        hasSelectedPromptFeatures: enabledPromptFeatures.length > 0,
+        hasSelectedPromptFeatures: !enabledPromptFeatures.isEmpty,
         shouldInjectVisualWidgetPrompt:
           selectedPromptFeatureSet.has('widget') || detectedWidgetRequest,
         hasExecutionPlan: !!executionPlanPreview,
@@ -386,7 +386,7 @@ class PromptStateBuilder {
   }
 
   private formatExecutionPlanPreview(plan: ExecutionTaskPlanStep[]): Nullable<string> {
-    if (!plan.length) {
+    if (plan.isEmpty) {
       return null
     }
 

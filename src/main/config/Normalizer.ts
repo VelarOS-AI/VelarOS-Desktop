@@ -407,7 +407,7 @@ class ConfigNormalizer {
       }
 
       const roleIds = this.normalizeSkillRoleIds(item.roleIds)
-      if (!roleIds.length) {
+      if (roleIds.isEmpty) {
         continue
       }
 
@@ -445,7 +445,7 @@ class ConfigNormalizer {
       knownRoleIds.has(roleId as AgentRoleId)
     )
 
-    return roleIds.length ? roleIds : [DefaultAgentSkillRoleId]
+    return !roleIds.isEmpty ? roleIds : [DefaultAgentSkillRoleId]
   }
 
   /** 归一化技能 id；没有 id 时从 label 生成可读 id。 */

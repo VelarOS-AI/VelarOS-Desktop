@@ -36,7 +36,7 @@ export function useChatDiskHydrateEffect(
         setState((prev) => {
           const diskIds = new Set(diskState.sessions.map((s) => s.id))
           const onlyInMemory = prev.sessions.filter(
-            (s) => !diskIds.has(s.id) && s.messages.length > 0,
+            (s) => !diskIds.has(s.id) && !s.messages.isEmpty,
           )
           const merged = sortSessions([...diskState.sessions, ...onlyInMemory])
           const hasActive = merged.some((s) => s.id === prev.activeSessionId)

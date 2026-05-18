@@ -57,7 +57,7 @@ function extractChangedValue(current: unknown, previous: unknown): unknown | und
     }
   })
 
-  return Object.keys(diff).length ? diff : current
+  return !Object.keys(diff).isEmpty ? diff : current
 }
 
 function buildContextDescription(
@@ -82,7 +82,7 @@ function buildContextDescription(
   }
 
   if (!requestDiff && !responseDiff) {
-    return changedLabels.length
+    return !changedLabels.isEmpty
       ? changedLabels.join(' · ')
       : translateMessage(locale, 'debug.contextNoChanges')
   }

@@ -25,6 +25,15 @@ Object.assign(globalThis, {
 // ─── Array ───────────────────────────────────────────────────────────────────
 
 declare global {
+  interface ReadonlyArray<T> {
+    /** 是否为空数组 */
+    readonly isEmpty: boolean
+    /** 第一个元素，不存在返回 undefined */
+    readonly first?: T
+    /** 最后一个元素，不存在返回 undefined */
+    readonly last?: T
+  }
+
   interface Array<T> {
     /** 是否为空数组 */
     readonly isEmpty: boolean

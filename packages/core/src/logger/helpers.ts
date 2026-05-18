@@ -105,7 +105,7 @@ export function mergeErrorOptions(baseContext: LogContext, options: LogErrorOpti
 export function buildConsolePayload(record: LogMessageRecord): unknown[] {
   const payload: unknown[] = [record.message]
 
-  if (record.args.length) {
+  if (!record.args.isEmpty) {
     payload.push(...record.args)
   }
 
@@ -113,7 +113,7 @@ export function buildConsolePayload(record: LogMessageRecord): unknown[] {
     payload.push(record.error)
   }
 
-  if (Object.keys(record.context).length) {
+  if (!Object.keys(record.context).isEmpty) {
     payload.push({ context: record.context })
   }
 

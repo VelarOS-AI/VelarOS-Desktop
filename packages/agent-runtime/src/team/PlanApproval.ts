@@ -65,7 +65,7 @@ class PlanApproval {
       (node) => context.plan.approvalPoints.includes(node.id) &&
         !context.approvedNodeIds.has(node.id)
     )
-    if (!pendingApprovalNodes.length) {
+    if (pendingApprovalNodes.isEmpty) {
       return
     }
 

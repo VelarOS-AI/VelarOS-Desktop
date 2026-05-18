@@ -17,7 +17,7 @@ import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/componentLibrary/ComponentLibraryPage.module.css'
 
-export const ComponentLibraryPage = memo((): ReactElement => {
+const ComponentLibraryPage = memo((): ReactElement => {
   const { locale, t } = useI18n()
   const [query, setQuery] = useState('')
   const [selectedEntryId, setSelectedEntryId] = useState<Nullable<string>>(
@@ -87,3 +87,5 @@ export const ComponentLibraryPage = memo((): ReactElement => {
 })
 
 ComponentLibraryPage.displayName = 'ComponentLibraryPage'
+
+export default ComponentLibraryPage

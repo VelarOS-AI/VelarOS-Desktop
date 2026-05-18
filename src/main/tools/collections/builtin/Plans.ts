@@ -135,7 +135,7 @@ function resolvePlanLifecycle(input: UpdatePlanInput): 'active' | 'completed' | 
     return input.lifecycle
   }
 
-  const hasSteps = input.plan.length > 0
+  const hasSteps = !input.plan.isEmpty
   const allTerminal =
     hasSteps && input.plan.every((step) => step.status === 'completed' || step.status === 'skipped')
   return allTerminal ? 'completed' : 'active'

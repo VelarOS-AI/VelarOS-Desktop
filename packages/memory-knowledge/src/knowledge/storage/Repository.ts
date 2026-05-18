@@ -219,7 +219,7 @@ class KnowledgeRepo {
     const filters = ['workspace_root = ?']
     const params: unknown[] = [workspaceRoot]
 
-    if (sourceKinds?.length) {
+    if (sourceKinds && !sourceKinds.isEmpty) {
       filters.push(`source_kind IN (${sourceKinds.map(() => '?').join(', ')})`)
       params.push(...sourceKinds)
     }
@@ -245,7 +245,7 @@ class KnowledgeRepo {
     const filters = ['workspace_root = ?']
     const params: unknown[] = [workspaceRoot]
 
-    if (sourceKinds?.length) {
+    if (sourceKinds && !sourceKinds.isEmpty) {
       filters.push(`source_kind IN (${sourceKinds.map(() => '?').join(', ')})`)
       params.push(...sourceKinds)
     }
@@ -271,7 +271,7 @@ class KnowledgeRepo {
     const filters: string[] = []
     const params: unknown[] = []
 
-    if (options.ids?.length) {
+    if (options.ids && !options.ids.isEmpty) {
       filters.push(`d.id IN (${options.ids.map(() => '?').join(', ')})`)
       params.push(...options.ids)
     }
@@ -281,13 +281,13 @@ class KnowledgeRepo {
       params.push(options.workspaceRoot)
     }
 
-    if (options.sourceKinds?.length) {
+    if (options.sourceKinds && !options.sourceKinds.isEmpty) {
       filters.push(`d.source_kind IN (${options.sourceKinds.map(() => '?').join(', ')})`)
       params.push(...options.sourceKinds)
     }
 
     const candidateFilters: string[] = []
-    if (options.statuses?.length) {
+    if (options.statuses && !options.statuses.isEmpty) {
       candidateFilters.push(`d.index_status IN (${options.statuses.map(() => '?').join(', ')})`)
       params.push(...options.statuses)
     }
@@ -309,7 +309,7 @@ class KnowledgeRepo {
       params.push(MemoryIndexStatuses.READY, runtime.indexRuntimeKey)
     }
 
-    if (candidateFilters.length) {
+    if (!candidateFilters.isEmpty) {
       filters.push(`(${candidateFilters.join(' OR ')})`)
     }
 
@@ -317,7 +317,7 @@ class KnowledgeRepo {
       SELECT d.*
       FROM knowledge_documents d
       LEFT JOIN knowledge_file_index fi ON fi.knowledge_id = d.id
-      ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}
+      ${!filters.isEmpty ? `WHERE ${filters.join(' AND ')}` : ''}
       ORDER BY d.updated_at DESC
       LIMIT ?
     `
@@ -401,12 +401,12 @@ class KnowledgeRepo {
     ]
     const params: unknown[] = [workspaceRoot, runtime.provider, runtime.model]
 
-    if (options.sourceKinds?.length) {
+    if (options.sourceKinds && !options.sourceKinds.isEmpty) {
       filters.push(`source_kind IN (${options.sourceKinds.map(() => '?').join(', ')})`)
       params.push(...options.sourceKinds)
     }
 
-    if (options.documentIds?.length) {
+    if (options.documentIds && !options.documentIds.isEmpty) {
       // 代码搜索会先同步候选文档，再用 documentIds 缩小向量搜索范围。
       filters.push(`id IN (${options.documentIds.map(() => '?').join(', ')})`)
       params.push(...options.documentIds)
@@ -440,12 +440,12 @@ class KnowledgeRepo {
     const filters = ['d.workspace_root = ?']
     const params: unknown[] = [options.workspaceRoot]
 
-    if (options.sourceKinds?.length) {
+    if (options.sourceKinds && !options.sourceKinds.isEmpty) {
       filters.push(`d.source_kind IN (${options.sourceKinds.map(() => '?').join(', ')})`)
       params.push(...options.sourceKinds)
     }
 
-    if (options.documentIds?.length) {
+    if (options.documentIds && !options.documentIds.isEmpty) {
       filters.push(`d.id IN (${options.documentIds.map(() => '?').join(', ')})`)
       params.push(...options.documentIds)
     }

@@ -1,7 +1,7 @@
 import type { MemoryRecord } from '@shared/types'
 
 export function readMemoryMetaString(value: unknown): Nullable<string> {
-  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null
+  return typeof value === 'string' && !value.trim().isEmpty ? value.trim() : null
 }
 
 function readNestedWorkspaceRoot(metadata: MemoryRecord['metadata']): Nullable<string> {

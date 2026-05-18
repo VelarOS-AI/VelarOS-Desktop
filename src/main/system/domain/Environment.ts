@@ -254,7 +254,7 @@ class EnvironmentAnalyzer {
       .map((commandName) => commandName.trim())
       .filter(Boolean)
 
-    if (normalizedCommands.length) {
+    if (!normalizedCommands.isEmpty) {
       return [...new Set(normalizedCommands)]
     }
 

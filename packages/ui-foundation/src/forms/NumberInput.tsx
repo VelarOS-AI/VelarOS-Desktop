@@ -53,7 +53,7 @@ export const NumberInput = memo(
 
     const commitValue = useCallback(
       (raw: string): void => {
-        if (raw.trim() === '') {
+        if (raw.trim().isBlank) {
           setDraft(String(value))
           return
         }
@@ -116,7 +116,7 @@ export const NumberInput = memo(
             const nextDraft = event.target.value
             setDraft(nextDraft)
 
-            if (nextDraft.trim() === '') {
+            if (nextDraft.trim().isBlank) {
               return
             }
 

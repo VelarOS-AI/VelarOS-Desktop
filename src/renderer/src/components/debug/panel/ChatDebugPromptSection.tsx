@@ -68,7 +68,7 @@ export function ChatDebugPromptSection({ snapshot }: ChatDebugPromptSectionProps
                   {t('debug.resolutionSource')} ·{' '}
                   {getRuntimeSourceLabel(snapshot.roleRuntimeModel.resolutionSource, locale)}
                 </Paragraph>
-                {!!snapshot.roleRuntimeModel.resolutionTrace.length && (
+                {!snapshot.roleRuntimeModel.resolutionTrace.isEmpty && (
                   <pre className={styles.code}>
                     {formatDebugValue(snapshot.roleRuntimeModel.resolutionTrace)}
                   </pre>
@@ -102,7 +102,7 @@ export function ChatDebugPromptSection({ snapshot }: ChatDebugPromptSectionProps
         </section>
       )}
 
-      {!!snapshot.promptSegments.length && (
+      {!snapshot.promptSegments.isEmpty && (
         <section className={styles.block}>
           <Paragraph spacing="none" className={styles.blockTitle}>
             {t('debug.promptSegments')}
@@ -111,7 +111,7 @@ export function ChatDebugPromptSection({ snapshot }: ChatDebugPromptSectionProps
         </section>
       )}
 
-      {!!snapshot.skippedPromptSegments.length && (
+      {!snapshot.skippedPromptSegments.isEmpty && (
         <section className={styles.block}>
           <Paragraph spacing="none" className={styles.blockTitle}>
             {t('debug.skippedPromptSegments')}

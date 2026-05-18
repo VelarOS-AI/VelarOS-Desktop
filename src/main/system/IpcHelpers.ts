@@ -30,7 +30,7 @@ function getSystemIpcSenderWindowId(event: IpcMainInvokeEvent): number | undefin
 }
 
 function resolveSystemIpcSessionId(event: IpcMainInvokeEvent, sessionId?: string): string {
-  if (typeof sessionId === 'string' && sessionId.trim().length > 0) {
+  if (typeof sessionId === 'string' && !sessionId.trim().isEmpty) {
     return sessionId
   }
 

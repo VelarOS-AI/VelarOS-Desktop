@@ -283,7 +283,7 @@ export function useWorkbenchChatChangePreview({
   ])
 
   return {
-    active: enabled && items.length > 0,
+    active: enabled && !items.isEmpty,
     items,
     runKey,
   }

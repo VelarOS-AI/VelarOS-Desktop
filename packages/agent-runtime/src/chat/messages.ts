@@ -110,7 +110,7 @@ class ChatMessages {
         modelMessages.push({ role: 'assistant', content: assistantContent })
       }
 
-      if (message.toolCalls.length) {
+      if (!message.toolCalls.isEmpty) {
         modelMessages.push({ role: 'tool', content: this.buildToolResults(message) })
       }
     }
@@ -142,7 +142,7 @@ class ChatMessages {
       })
     }
 
-    return content.length ? content : null
+    return !content.isEmpty ? content : null
   }
 
   private buildAssistantContent(message: SerializedMessage): AssistantModelContentPart[] {

@@ -237,9 +237,9 @@ class StreamDiagnosticRecorder {
       `keys=${sample.keys.join('|') || 'n/a'}`,
       sample.choiceCount == null ? null : `choices=${sample.choiceCount}`,
       sample.deltaType ? `deltaType=${sample.deltaType}` : null,
-      sample.deltaKeys.length ? `deltaKeys=${sample.deltaKeys.join('|')}` : null,
+      !sample.deltaKeys.isEmpty ? `deltaKeys=${sample.deltaKeys.join('|')}` : null,
       sample.contentBlockType ? `contentBlockType=${sample.contentBlockType}` : null,
-      sample.contentBlockKeys.length
+      !sample.contentBlockKeys.isEmpty
         ? `contentBlockKeys=${sample.contentBlockKeys.join('|')}`
         : null,
       sample.messageStopReason ? `messageStopReason=${sample.messageStopReason}` : null,
@@ -253,12 +253,12 @@ class StreamDiagnosticRecorder {
       sample.messageUsageOutputTokens == null
         ? null
         : `messageUsageOutputTokens=${sample.messageUsageOutputTokens}`,
-      sample.messageKeys.length ? `messageKeys=${sample.messageKeys.join('|')}` : null,
-      sample.messageContentTypes.length
+      !sample.messageKeys.isEmpty ? `messageKeys=${sample.messageKeys.join('|')}` : null,
+      !sample.messageContentTypes.isEmpty
         ? `messageContentTypes=${sample.messageContentTypes.join('|')}`
         : null,
       sample.itemType ? `itemType=${sample.itemType}` : null,
-      sample.itemKeys.length ? `itemKeys=${sample.itemKeys.join('|')}` : null,
+      !sample.itemKeys.isEmpty ? `itemKeys=${sample.itemKeys.join('|')}` : null,
     ]
       .filter((part): part is string => !!part)
       .join(' ')

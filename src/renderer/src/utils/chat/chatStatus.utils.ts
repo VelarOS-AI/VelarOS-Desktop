@@ -259,7 +259,7 @@ function buildRunningInlineNoticeText(
     return values.indexOf(value) === index
   })
 
-  return (parts.length ? parts.join(' · ') : t('status.running')).truncate(140)
+  return (!parts.isEmpty ? parts.join(' · ') : t('status.running')).truncate(140)
 }
 
 export function getChatInlineNoticeMeta(

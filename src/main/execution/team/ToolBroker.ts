@@ -407,7 +407,7 @@ class ToolBroker {
     available: ToolCategoryId[]
   ): ToolCategoryId[] {
     const filtered = requested.filter((categoryId) => available.includes(categoryId))
-    return requested.length ? filtered : available
+    return !requested.isEmpty ? filtered : available
   }
 
   /** 生成 worker 派生 session id。 */
@@ -437,7 +437,7 @@ class ToolBroker {
         label: 'Model route',
         value: `${trace.provider} / ${trace.model}`,
       },
-      ...(changedPaths.length
+      ...(!changedPaths.isEmpty
         ? [
             {
               kind: 'changed-paths',

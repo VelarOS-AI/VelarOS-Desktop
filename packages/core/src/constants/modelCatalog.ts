@@ -785,7 +785,7 @@ function buildModelLookupCandidates(model: string): string[] {
   const seen = new Set<string>()
   const queue = [trimmed]
 
-  while (queue.length) {
+  while (!queue.isEmpty) {
     const candidate = queue.shift()
     if (!candidate || seen.has(candidate)) {
       continue
@@ -849,7 +849,7 @@ export function resolveOpenRouterCompatibleModelContextWindow(
 
 function resolveKnownModelContextWindow(model: string): Nullable<number> {
   const lookupCandidates = buildModelLookupCandidates(model)
-  if (!lookupCandidates.length) {
+  if (lookupCandidates.isEmpty) {
     return null
   }
 

@@ -41,7 +41,7 @@ class GitNewFileTracker {
       error: null,
     }
 
-    if (!requestedPaths.length) {
+    if (requestedPaths.isEmpty) {
       return result
     }
 
@@ -139,7 +139,7 @@ class GitNewFileTracker {
     gitRoot: string,
     relativePaths: readonly string[]
   ): Promise<string[]> {
-    if (!relativePaths.length) {
+    if (relativePaths.isEmpty) {
       return []
     }
 

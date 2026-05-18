@@ -99,7 +99,7 @@ function normalizeExtension(input: string): string {
 }
 
 function normalizeExtensions(input?: string[]): string[] {
-  const source = input?.length ? input : [...DefaultJsTsExtensions]
+  const source = input && !input.isEmpty ? input : [...DefaultJsTsExtensions]
   return [...new Set(source.map(normalizeExtension).filter(Boolean))]
 }
 

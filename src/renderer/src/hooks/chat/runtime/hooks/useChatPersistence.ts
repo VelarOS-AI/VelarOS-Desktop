@@ -47,7 +47,7 @@ export function useChatPersistence(
     })
     prevStreamingRef.current = nextStreaming
 
-    if (!justFinished.length) return
+    if (justFinished.isEmpty) return
 
     for (const session of justFinished) {
       saveSessionToDisk(session)

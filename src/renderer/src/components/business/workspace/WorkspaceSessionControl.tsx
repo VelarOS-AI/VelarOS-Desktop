@@ -136,7 +136,7 @@ export function WorkspaceSessionControl({
   const shouldRenderAddOnly =
     !readOnly &&
     mode === 'add-only' &&
-    userWorkspaceRoots.length === 0 &&
+    userWorkspaceRoots.isEmpty &&
     !browserSiteContext &&
     browserSiteUrls.length === 0
 

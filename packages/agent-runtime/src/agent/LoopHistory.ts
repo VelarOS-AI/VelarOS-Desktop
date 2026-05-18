@@ -171,7 +171,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
     mode: 'query' | 'solo',
     turn: number
   ): void {
-    if (history.length) {
+    if (!history.isEmpty) {
       return
     }
 

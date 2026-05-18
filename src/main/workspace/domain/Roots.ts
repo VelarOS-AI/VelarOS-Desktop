@@ -282,7 +282,7 @@ class WorkspaceRootService {
 
   /** 判断当前 session 是否已有用户添加的 root（不含 session root）。 */
   public hasUserRoot(sessionId: string): boolean {
-    return this.ensureSessionState(sessionId).roots.length > 0
+    return !this.ensureSessionState(sessionId).roots.isEmpty
   }
 
   /** 判断路径是否已经作为当前 session 的工作区 root 加入。 */

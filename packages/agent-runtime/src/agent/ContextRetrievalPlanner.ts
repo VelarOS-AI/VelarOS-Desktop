@@ -47,7 +47,7 @@ function buildMessageSummary(message: SerializedMessage): string {
   const toolNames = message.toolCalls.map((toolCall) => toolCall.toolName)
   const parts = [
     text ? truncate(text, MaxSummaryChars) : null,
-    toolNames.length ? `tools: ${[...new Set(toolNames)].join(', ')}` : null,
+    !toolNames.isEmpty ? `tools: ${[...new Set(toolNames)].join(', ')}` : null,
   ].filter((item): item is string => Boolean(item))
 
   return parts.join(' | ') || `${message.role} message`
@@ -60,7 +60,7 @@ class ContextRetrievalPlanner {
     const handles: ChatContextRetrievalHandle[] = []
 
     input.messages.forEach((message, messageIndex) => {
-      if (message.textBlocks.length || message.toolCalls.length) {
+      if (!message.textBlocks.isEmpty || !message.toolCalls.isEmpty) {
         handles.push({
           id: `message:${messageIndex}`,
           kind: 'message',
@@ -156,7 +156,7 @@ class ContextRetrievalPlanner {
   }
 
   private buildRetrievalIndexText(handles: ChatContextRetrievalHandle[]): LooseOptional<string> {
-    if (!handles.length) {
+    if (handles.isEmpty) {
       return null
     }
 

@@ -59,9 +59,9 @@ function looksLikeUnlabeledCode(code: string): boolean {
   const lines = code
     .split('\n')
     .map((line) => line.trimEnd())
-    .filter((line) => line.trim().length > 0)
+    .filter((line) => !line.trim().isEmpty)
 
-  if (lines.length === 0) {
+  if (lines.isEmpty) {
     return false
   }
 

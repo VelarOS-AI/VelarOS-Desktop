@@ -47,7 +47,7 @@ class ExecRouting {
   public validateDelegation(args: ValidateDelegationArgs): DelegationValidationResult {
     const allowedNextRoles = this.resolveAllowedNextRoles(args.currentTask, args.currentRoleId)
     const fallbackAllowedRoles = args.fallbackAllowedRoles ?? []
-    const effectiveAllowedRoles = allowedNextRoles.length
+    const effectiveAllowedRoles = !allowedNextRoles.isEmpty
       ? allowedNextRoles
       : fallbackAllowedRoles
 
@@ -85,7 +85,7 @@ class ExecRouting {
       return [...taskSuggestedRoles]
     }
 
-    if (!taskSuggestedRoles.length) {
+    if (taskSuggestedRoles.isEmpty) {
       return [...roleAllowedRoles]
     }
 
@@ -128,7 +128,7 @@ class ExecRouting {
   private resolveActionableDelegationRoles(
     currentTask: Nullable<ExecutionTaskRecord>,
   ): AgentRoleId[] {
-    if (!currentTask?.executionPlan.length) {
+    if (!currentTask || currentTask.executionPlan.isEmpty) {
       return currentTask?.suggestedNextRoles ?? []
     }
 
@@ -136,7 +136,7 @@ class ExecRouting {
       .filter((step) => step.mode === 'delegated' && step.actionable && step.status === 'pending')
       .map((step) => step.roleId)
 
-    return actionableRoles.length
+    return !actionableRoles.isEmpty
       ? actionableRoles
       : currentTask.suggestedNextRoles
   }

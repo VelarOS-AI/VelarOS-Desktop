@@ -302,7 +302,7 @@ function parsePresentationContentToSlides(
   const sections = splitPresentationContent(content).slice(0, 200)
   return sections
     .map((section, index) => buildPresentationSlideFromLines(section, index, deckTitle, template))
-    .filter((slide) => slide.elements.length > 0)
+    .filter((slide) => !slide.elements.isEmpty)
 }
 
 /** 按 Markdown 一级标题或 --- 分隔内容块。 */
@@ -431,7 +431,7 @@ function buildTemplatePresentationSlide(input: {
             breakLine: false,
           },
         },
-        ...(bodyLines.length
+        ...(!bodyLines.isEmpty
           ? [
               {
                 kind: 'text' as const,
@@ -732,7 +732,7 @@ export const createPresentation: VelaTool<CreatePresentationInput> = {
   isConcurrencySafe: () => false,
   execute: async (input: CreatePresentationInput, ctx: OfficeToolContext) => {
     const slides = normalizePresentationSlides(input)
-    if (!slides.length)
+    if (slides.isEmpty)
       throw new AppError(
         'VALIDATION',
         'create_presentation: slides/content 为空或缺失。请传入结构化 slides 数组，或传入 Markdown/纯文本字符串。'

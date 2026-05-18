@@ -163,11 +163,11 @@ export function WorkbenchTopTrailing({
       <select
         className={styles.topRunSelect}
         value={topRun.activeCommand}
-        disabled={!topRun.options.length || isRunningCommand}
+        disabled={topRun.options.isEmpty || isRunningCommand}
         aria-label={t('workbench.runConfigurationPlaceholder')}
         onChange={(event) => topRun.setSelectedCommand(event.currentTarget.value)}
       >
-        {!topRun.options.length ? (
+        {topRun.options.isEmpty ? (
           <option value="">{t('workbench.runConfigurationPlaceholder')}</option>
         ) : null}
         {topRun.options.map((option) => (

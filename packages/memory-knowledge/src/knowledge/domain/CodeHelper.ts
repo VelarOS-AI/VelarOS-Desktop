@@ -42,7 +42,7 @@ export function isLikelyTextFile(buffer: Buffer): boolean {
 // ---------------------------------------------------------------------------
 
 export function getCodeExtensions(filter?: string[]): string[] {
-  if (filter?.length) return filter.filter((e) => CODE_EXTENSIONS.has(e))
+  if (filter && !filter.isEmpty) return filter.filter((e) => CODE_EXTENSIONS.has(e))
   return [...CODE_EXTENSIONS]
 }
 
@@ -151,7 +151,7 @@ export function createImportTargetCandidates(
 // ---------------------------------------------------------------------------
 
 export function scorePathMatch(filePath: string, hints: string[]): number {
-  if (!hints.length) return 0
+  if (hints.isEmpty) return 0
   const lower = filePath.toLowerCase()
   let score = 0
   for (const hint of hints) {

@@ -46,9 +46,9 @@ class ExecDebugPayload {
     const taskById = new Map(execution.tasks.map((task) => [task.id, task]))
     const planOwnerTask =
       (<T,>(value: T) => (isPresent(value) ? value : null))(this.resolvePlanOwnerTask(currentTask, taskById) ??
-      execution.tasks.find((task) => task.executionPlan.length > 0))
+      execution.tasks.find((task) => !task.executionPlan.isEmpty))
 
-    if (!planOwnerTask?.executionPlan.length) {
+    if (!planOwnerTask || planOwnerTask.executionPlan.isEmpty) {
       return null
     }
 
@@ -96,14 +96,14 @@ class ExecDebugPayload {
     let cursor = currentTask
     while (cursor) {
       const isLinkedCurrentTask = currentTask?.linkedPlanStepId && cursor.id === currentTask.id
-      if (cursor.executionPlan.length > 0 && !isLinkedCurrentTask) {
+      if (!cursor.executionPlan.isEmpty && !isLinkedCurrentTask) {
         return cursor
       }
 
       cursor = cursor.parentTaskId ? ((<T,>(value: T) => (isPresent(value) ? value : null))(taskById.get(cursor.parentTaskId))) : null
     }
 
-    return currentTask?.executionPlan.length ? currentTask : null
+    return currentTask && !currentTask.executionPlan.isEmpty ? currentTask : null
   }
 
   private resolveActiveStepId(

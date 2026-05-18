@@ -158,7 +158,7 @@ export function buildDevConsoleBackgroundConsoleItems(
       title: deps.formatTargetWatchdogStatus(diagnostic.watchdog.status),
       summary:
         diagnostic.headline ||
-        (diagnostic.watchdog.issues.length ? diagnostic.watchdog.issues.slice(0, 2).join('; ') : null),
+        (!diagnostic.watchdog.issues.isEmpty ? diagnostic.watchdog.issues.slice(0, 2).join('; ') : null),
     })
   }
 

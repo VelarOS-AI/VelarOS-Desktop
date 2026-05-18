@@ -10,7 +10,7 @@ function isLikelyTextFile(buffer: Buffer): boolean {
 }
 
 function scorePathMatch(filePath: string, hints: string[]): number {
-  if (!hints.length) return 0
+  if (hints.isEmpty) return 0
   const lower = filePath.toLowerCase()
   let score = 0
 

@@ -100,7 +100,7 @@ class ToolRegistry {
       const missing = entry.tool.permissions.filter(
         (permission) => !ctx.grantedPermissions.has(permission)
       )
-      if (missing.length) {
+      if (!missing.isEmpty) {
         continue
       }
 
@@ -189,11 +189,11 @@ class ToolRegistry {
         )
         return {
           category,
-          enabled: !!tools.length && ctx.codingSession.hasToolCategoryAccess(category.id),
+          enabled: !tools.isEmpty && ctx.codingSession.hasToolCategoryAccess(category.id),
           tools,
         }
       })
-      .filter((entry) => !!entry.tools.length)
+      .filter((entry) => !entry.tools.isEmpty)
   }
 
   /**

@@ -27,9 +27,9 @@ export const ComponentDocument = memo(function ComponentDocument({
   const { section, entry } = listEntry
   const recommendedExamples = getRecommendedUsageExamples(entry)
   const generalExamples = getGeneralUsageExamples(entry)
-  const hasRecommendations = !!entry.recommendations?.length
-  const showRecommendedSection = hasRecommendations || recommendedExamples.length > 0
-  const showGeneralSection = generalExamples.length > 0
+  const hasRecommendations = !!entry.recommendations && !entry.recommendations.isEmpty
+  const showRecommendedSection = hasRecommendations || !recommendedExamples.isEmpty
+  const showGeneralSection = !generalExamples.isEmpty
 
   return (
     <article className={styles.doc} aria-label={entry.name}>

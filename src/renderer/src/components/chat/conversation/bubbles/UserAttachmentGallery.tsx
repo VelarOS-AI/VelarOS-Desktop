@@ -42,7 +42,7 @@ export function UserAttachmentGallery({
 
   return (
     <div className={styles.userAttachmentStack}>
-      {!!previewImages.length && (
+      {!previewImages.isEmpty && (
         <div className={styles.userAttachmentGrid}>
           {previewImages.map(({ attachment, imageAttachment }, imageIndex) => {
             const src = buildImageAttachmentSrc(imageAttachment)
@@ -74,7 +74,7 @@ export function UserAttachmentGallery({
         </div>
       )}
 
-      {!!fileLikeAttachments.length && (
+      {!fileLikeAttachments.isEmpty && (
         <div className={styles.userFileList}>
           {fileLikeAttachments.map((attachment) => (
             <div key={attachment.id} className={styles.userFileChip}>

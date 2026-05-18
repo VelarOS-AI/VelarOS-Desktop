@@ -40,7 +40,7 @@ export function HostRestartRequestCard({
           <div className={styles.targetRuntimeTitle}>{t('devConsole.hostRestartRequestTitle')}</div>
           <div className={styles.targetRuntimeMeta}>
             <Text title={request.reason}>{request.reason}</Text>
-            {request.changedFiles.length ? (
+            {!request.changedFiles.isEmpty ? (
               <Text title={request.changedFiles.join('\n')}>
                 {t('devConsole.hostRestartChangedFiles', {
                   count: request.changedFiles.length,

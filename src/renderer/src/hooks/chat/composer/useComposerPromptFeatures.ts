@@ -45,7 +45,7 @@ export function useComposerPromptFeatures({
       selectedPromptFeatures.has(featureId),
     )
 
-    if (selectedPromptFeatures.has('office') || selectedOfficeFeatures.length) {
+    if (selectedPromptFeatures.has('office') || !selectedOfficeFeatures.isEmpty) {
       const officeOption = ChatPromptFeatureOptions.find((option) => option.id === 'office')
       if (officeOption) {
         options.push({

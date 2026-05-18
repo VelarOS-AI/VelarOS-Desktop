@@ -159,7 +159,7 @@ class CommandJournal extends Singleton {
       params.push(options.background ? 1 : 0)
     }
 
-    const whereClause = whereParts.length ? `WHERE ${whereParts.join(' AND ')}` : ''
+    const whereClause = !whereParts.isEmpty ? `WHERE ${whereParts.join(' AND ')}` : ''
     const limit = this.normalizeLimit(options.limit)
     const rows = this.db
       .prepare(

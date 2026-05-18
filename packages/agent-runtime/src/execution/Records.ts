@@ -538,7 +538,7 @@ class ExecutionRecords {
     const planChange = this.planLedgerHelper.buildPlanChangePayload(previousPlan, nextPlan)
     this.store.appendEvent(executionId, {
       kind: 'plan-updated',
-      severity: planChange.removedStepIds.length ? 'warning' : 'info',
+      severity: !planChange.removedStepIds.isEmpty ? 'warning' : 'info',
       title: '执行计划已更新',
       message: input.explanation ?? `当前计划包含 ${nextPlan.length} 个步骤。`,
       taskId: task.id,

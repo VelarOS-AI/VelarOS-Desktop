@@ -30,19 +30,19 @@ class CodingMemoryContext {
     const projectProfile = this.metadataHelper.buildRecallProfile(projectMemory, recentSessions)
     const taskProfile = this.metadataHelper.buildRecallProfile(taskMemory, recentSessions)
 
-    if (currentPaths.length || taskPathHints.length) {
+    if (!currentPaths.isEmpty || !taskPathHints.isEmpty) {
       sections.push([
         '当前信号',
-        taskPathHints.length ? `- 任务路径提示：${taskPathHints.join(', ')}` : null,
-        currentPaths.length ? `- 当前变更路径：${currentPaths.join(', ')}` : null,
+        !taskPathHints.isEmpty ? `- 任务路径提示：${taskPathHints.join(', ')}` : null,
+        !currentPaths.isEmpty ? `- 当前变更路径：${currentPaths.join(', ')}` : null,
       ].filter((line): line is string => !!line).join('\n'))
     }
 
-    if (structuralPaths.length || symbolHints.length) {
+    if (!structuralPaths.isEmpty || !symbolHints.isEmpty) {
       sections.push([
         '结构信号',
-        symbolHints.length ? `- 符号提示：${symbolHints.join(', ')}` : null,
-        structuralPaths.length ? `- 相关结构路径：${structuralPaths.join(', ')}` : null,
+        !symbolHints.isEmpty ? `- 符号提示：${symbolHints.join(', ')}` : null,
+        !structuralPaths.isEmpty ? `- 相关结构路径：${structuralPaths.join(', ')}` : null,
       ].filter((line): line is string => !!line).join('\n'))
     }
 
@@ -62,14 +62,14 @@ class CodingMemoryContext {
       ].join('\n'))
     }
 
-    if (recentSessions.length) {
+    if (!recentSessions.isEmpty) {
       sections.push([
         '相关已验证会话',
         ...recentSessions.map((memory) => `- ${memory.title}: ${memory.summary}`),
       ].join('\n'))
     }
 
-    if (!sections.length) {
+    if (sections.isEmpty) {
       return null
     }
 
@@ -92,19 +92,19 @@ class CodingMemoryContext {
     const concreteMoves = this.toolFlowHelper.buildConcreteToolMoves(snapshot)
 
     const lines = [
-      snapshot.focusPaths.length
+      !snapshot.focusPaths.isEmpty
         ? `- 优先检查：${snapshot.focusPaths.join(', ')}`
         : null,
-      snapshot.hintedSymbols.length
+      !snapshot.hintedSymbols.isEmpty
         ? `- 尽早检查相关符号：${snapshot.hintedSymbols.join(', ')}`
         : null,
-      snapshot.structuralPaths.length
+      !snapshot.structuralPaths.isEmpty
         ? `- 审查相关结构与导入影响：${snapshot.structuralPaths.join(', ')}`
         : null,
-      snapshot.suggestedToolFlow.length
+      !snapshot.suggestedToolFlow.isEmpty
         ? `- 建议的首轮工具流：${snapshot.suggestedToolFlow.join(' -> ')}`
         : null,
-      snapshot.validationCommands.length
+      !snapshot.validationCommands.isEmpty
         ? `- 任务验收标准：完成实现后运行一次以下命令，通过即可收尾——${snapshot.validationCommands.join(' && ')}`
         : null,
       snapshot.verificationNote
@@ -113,7 +113,7 @@ class CodingMemoryContext {
       ...concreteMoves.map((move) => `- 具体起手动作：${move}`),
     ].filter((line): line is string => !!line)
 
-    if (!lines.length) {
+    if (lines.isEmpty) {
       return null
     }
 
@@ -159,7 +159,7 @@ class CodingMemoryContext {
     return [
       '编码执行护栏',
       '- 只要这些信号仍然相关，就不要在至少进行一次真实工作区检查之前结束这次编码任务。',
-      snapshot.suggestedToolFlow.length
+      !snapshot.suggestedToolFlow.isEmpty
         ? `- 默认起手顺序：${snapshot.suggestedToolFlow.join(' -> ')}`
         : null,
       ...concreteMoves.slice(0, 3).map((move) => `- 起手动作：${move}`),
@@ -246,11 +246,11 @@ class CodingMemoryContext {
     const verificationNote = (isPresent(options.verificationPlan?.notes?.[0]) ? options.verificationPlan?.notes?.[0] : null)
 
     if (
-      !focusPaths.length
-      && !hintedSymbols.length
-      && !structuralPaths.length
-      && !suggestedToolFlow.length
-      && !validationCommands.length
+      focusPaths.isEmpty
+      && hintedSymbols.isEmpty
+      && structuralPaths.isEmpty
+      && suggestedToolFlow.isEmpty
+      && validationCommands.isEmpty
       && !verificationNote
     ) {
       return null

@@ -93,7 +93,7 @@ interface WorkbenchPageProps {
   lockedProjectId?: LooseOptional<string>
 }
 
-export function WorkbenchPage({
+function WorkbenchPage({
   standalone = false,
   lockedProjectId = null,
 }: WorkbenchPageProps): ReactElement {
@@ -103,6 +103,8 @@ export function WorkbenchPage({
 
   return <StandaloneWorkbenchPage lockedProjectId={lockedProjectId} />
 }
+
+export default WorkbenchPage
 
 function WorkbenchProjectManagerRoute(): ReactElement {
   const project = useWorkbenchProjectController()
@@ -257,7 +259,7 @@ function ProjectAiIndexDetailsDialog({
     },
     {
       label: t('workbench.aiIndexDetailsLanguages'),
-      value: status?.languages.length ? status.languages.join(', ') : null,
+      value: status && !status.languages.isEmpty ? status.languages.join(', ') : null,
     },
   ]
 
@@ -328,25 +330,19 @@ function getProjectAiIndexDetailsStatusLabel(
     return t('workbench.aiIndexPending')
   }
 
-  if (status.status === 'indexing') {
-    return t('workbench.aiIndexing')
-  }
-
   if (status.status === 'ready') {
     return status.autoMemoryEnabled
       ? t('workbench.aiIndexReady')
       : t('workbench.aiIndexReadyReadonly')
   }
 
-  if (status.status === 'failed') {
-    return t('workbench.aiIndexFailed')
+  const statusLabelByStatus: Partial<Record<WorkbenchProjectAiIndexStatus['status'], string>> = {
+    disabled: t('workbench.aiIndexOff'),
+    failed: t('workbench.aiIndexFailed'),
+    indexing: t('workbench.aiIndexing'),
   }
 
-  if (status.status === 'disabled') {
-    return t('workbench.aiIndexOff')
-  }
-
-  return skipped ? t('workbench.aiIndexSkipped') : t('workbench.aiIndexPending')
+  return statusLabelByStatus[status.status] ?? (skipped ? t('workbench.aiIndexSkipped') : t('workbench.aiIndexPending'))
 }
 
 function getProjectAiIndexDetailsPhaseLabel(
@@ -376,19 +372,16 @@ function getProjectAiIndexDetailsActionLabel(
   skipped: boolean,
   t: ReturnType<typeof useI18n>['t']
 ): string {
-  if (status?.status === 'ready') {
-    return t('workbench.aiIndexRewarm')
+  switch (status?.status) {
+    case 'ready':
+      return t('workbench.aiIndexRewarm')
+    case 'failed':
+      return t('workbench.aiIndexRetry')
+    case 'disabled':
+      return t('workbench.aiIndexOff')
+    default:
+      return skipped ? t('workbench.aiIndexWarmSkipped') : t('workbench.aiIndexWarm')
   }
-
-  if (status?.status === 'failed') {
-    return t('workbench.aiIndexRetry')
-  }
-
-  if (status?.status === 'disabled') {
-    return t('workbench.aiIndexOff')
-  }
-
-  return skipped ? t('workbench.aiIndexWarmSkipped') : t('workbench.aiIndexWarm')
 }
 
 function StandaloneWorkbenchPage({

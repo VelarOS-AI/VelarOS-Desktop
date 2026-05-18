@@ -47,7 +47,7 @@ async function runBrowserRecipeSkeleton(input: RunBrowserRecipeSkeletonInput, ct
   const providedInputs = inputs ?? {}
   // 真实执行和 dryRun 都先构建计划，统一处理输入缺失、条件和 maxSteps。
   const executionPlan = buildRecipeExecutionPlan(recipe, providedInputs, maxSteps)
-  if (executionPlan.missingInputs.length && dryRun !== true) {
+  if (!executionPlan.missingInputs.isEmpty && dryRun !== true) {
     throw new AppError(
       'VALIDATION',
       `recipe 输入缺失：${executionPlan.missingInputs.map((missingInput) => missingInput.name).join(', ')}`

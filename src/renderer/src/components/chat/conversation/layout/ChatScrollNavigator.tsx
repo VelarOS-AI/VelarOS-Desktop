@@ -161,7 +161,7 @@ function ChatScrollNavigatorInner({ scrollRef }: ChatScrollNavigatorProps): Null
       }
 
       const metrics = collectSectionMetrics(scrollEl)
-      if (!metrics.length) {
+      if (metrics.isEmpty) {
         return
       }
 

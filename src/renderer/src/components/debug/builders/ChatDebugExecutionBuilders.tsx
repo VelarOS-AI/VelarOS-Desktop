@@ -104,7 +104,7 @@ function buildExecutionContent(task: ExecutionTask, depth: number, locale: AppLo
     )
   }
 
-  if (task.suggestedNextRoles?.length) {
+  if (!task.suggestedNextRoles.isEmpty) {
     blocks.push(
       renderSection(
         translateMessage(locale, 'debug.executionSuggestedNextRoles'),
@@ -115,7 +115,7 @@ function buildExecutionContent(task: ExecutionTask, depth: number, locale: AppLo
     )
   }
 
-  if (task.executionPlan?.length) {
+  if (!task.executionPlan.isEmpty) {
     blocks.push(
       renderSection(
         translateMessage(locale, 'debug.executionRecommendedPlan'),
@@ -263,7 +263,7 @@ function buildPlanViewContent(planView: ExecutionPlanView, locale: AppLocale): R
                       {step.objective}
                     </Paragraph>
                   ) : null}
-                  {step.blockedBy.length ? (
+                  {!step.blockedBy.isEmpty ? (
                     <Paragraph spacing="none" className={styles.planStepMeta}>
                       {translateMessage(locale, 'debug.executionBlockingSteps')}:{' '}
                       {step.blockedBy.join(' · ')}
@@ -366,7 +366,7 @@ function buildExecutionEventContent(event: ExecutionEventRecord, locale: AppLoca
             </Paragraph>
           )
         : null,
-      Object.keys(event.payload).length
+      !Object.keys(event.payload).isEmpty
         ? renderSection(
             translateMessage(locale, 'debug.executionEventPayload'),
             <pre className={styles.code}>{formatDebugValue(event.payload)}</pre>
@@ -465,7 +465,7 @@ export function buildExecutionItems(
                     </Paragraph>
                   )
                 : null,
-              executionAdvice.blockingStepIds.length
+              !executionAdvice.blockingStepIds.isEmpty
                 ? renderSection(
                     translateMessage(locale, 'debug.executionBlockingSteps'),
                     <Paragraph spacing="none" className={styles.empty}>

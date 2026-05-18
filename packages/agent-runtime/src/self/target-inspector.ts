@@ -416,7 +416,7 @@ class TargetInspector {
       return {
         ...fallback,
         pages,
-        error: pages.length
+        error: !pages.isEmpty
           ? 'No inspectable page was found in the runtime target.'
           : 'Runtime target debugger returned no pages yet.',
       }
@@ -514,7 +514,7 @@ class TargetInspector {
     if (!page?.webSocketDebuggerUrl) {
       return {
         ...fallback,
-        error: pages.length
+        error: !pages.isEmpty
           ? 'No chat-capable page was found in the runtime target.'
           : 'Runtime target debugger returned no pages yet.',
       }
@@ -559,7 +559,7 @@ class TargetInspector {
     for (let attempt = 0; attempt < 6; attempt += 1) {
       try {
         const pages = await this.listPages(port)
-        if (pages.length || attempt === 5) {
+        if (!pages.isEmpty || attempt === 5) {
           return pages
         }
       } catch (error) {

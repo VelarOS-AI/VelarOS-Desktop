@@ -341,7 +341,7 @@ function parseWordContentToBlocks(content: string): WordBlock[] {
 
   /** 输出当前累积项目符号列表。 */
   const flushBullets = (): void => {
-    if (!bulletItems.length) return
+    if (bulletItems.isEmpty) return
     blocks.push({ kind: 'bullets', items: bulletItems })
     bulletItems = []
   }
@@ -540,7 +540,7 @@ function buildParagraphChildren(
   text?: string,
   runs?: WordTextRun[]
 ): Array<TextRun | ExternalHyperlink> {
-  if (runs?.length) return runs.map(buildTextRun)
+  if (!!runs && !runs.isEmpty) return runs.map(buildTextRun)
   if (text) return [new TextRun({ text })]
   return [new TextRun({ text: '' })]
 }
@@ -567,7 +567,7 @@ function buildWordTableCell(
     children: [
       new Paragraph({
         alignment: alignToDocx(cell.align),
-        children: cell.runs?.length
+        children: !!cell.runs && !cell.runs.isEmpty
           ? cell.runs.map(buildTextRun)
           : [
               new TextRun({
@@ -683,7 +683,7 @@ export function buildWordChildren(
         break
       }
       case 'paragraph': {
-        if (!block.runs?.length && block.text) {
+        if ((!block.runs || block.runs.isEmpty) && block.text) {
           // 纯文本段落按换行拆成多个 Word 段落，保留可读排版。
           for (const line of block.text.split(/\r?\n/)) {
             children.push(
@@ -718,7 +718,7 @@ export function buildWordChildren(
               new Paragraph({
                 bullet: { level: item.level ?? 0 },
                 spacing: { after: 80 },
-                children: item.runs?.length
+                children: !!item.runs && !item.runs.isEmpty
                   ? item.runs.map(buildTextRun)
                   : [new TextRun({ text: item.text })],
               })
@@ -802,7 +802,7 @@ function buildAcademicWordFrontMatter(
           organization: '单位',
         }
   const metadataRows = buildAcademicMetadataRows(input, labels)
-  const hasCoverContent = !!input.title || !!input.metadata?.subtitle || metadataRows.length > 0
+  const hasCoverContent = !!input.title || !!input.metadata?.subtitle || !metadataRows.isEmpty
 
   if (input.title) {
     children.push(
@@ -849,7 +849,7 @@ function buildAcademicWordFrontMatter(
 
   if (
     hasCoverContent &&
-    (shouldIncludeAcademicToc(input) || input.abstract || input.keywords?.length)
+    (shouldIncludeAcademicToc(input) || input.abstract || (!!input.keywords && !input.keywords.isEmpty))
   ) {
     children.push(new Paragraph({ text: '', pageBreakBefore: true }))
   }
@@ -869,12 +869,12 @@ function buildAcademicWordFrontMatter(
         beginDirty: true,
       })
     )
-    if (input.abstract || input.keywords?.length) {
+    if (input.abstract || (!!input.keywords && !input.keywords.isEmpty)) {
       children.push(new Paragraph({ text: '', pageBreakBefore: true }))
     }
   }
 
-  if (input.abstract || input.keywords?.length) {
+  if (input.abstract || (!!input.keywords && !input.keywords.isEmpty)) {
     children.push(
       new Paragraph({
         alignment: AlignmentType.CENTER,
@@ -891,7 +891,7 @@ function buildAcademicWordFrontMatter(
         })
       )
     }
-    if (input.keywords?.length) {
+    if (!!input.keywords && !input.keywords.isEmpty) {
       children.push(
         new Paragraph({
           alignment: AlignmentType.BOTH,
@@ -926,7 +926,7 @@ function buildAcademicMetadataRows(
   ]
 
   return pairs
-    .filter(([, value]) => typeof value === 'string' && value.trim().length > 0)
+    .filter(([, value]) => typeof value === 'string' && !value.trim().isEmpty)
     .map(([label, value]) => `${label}: ${value?.trim()}`)
 }
 
@@ -1184,7 +1184,7 @@ function mergeWordDocumentRelationships(
     additions.push(replaceWordRelationshipElementId(relationshipXml, oldId, newId))
     remappedChildrenXml = replaceWordChildRelationshipReferences(remappedChildrenXml, oldId, newId)
   }
-  if (!additions.length)
+  if (additions.isEmpty)
     return { relationshipsXml: existingRelsXml, fragmentChildrenXml: remappedChildrenXml }
   const closeIndex = existingRelsXml.lastIndexOf('</Relationships>')
   if (closeIndex < 0)
@@ -1267,7 +1267,7 @@ export const createWordDocument: VelaTool<CreateWordDocumentInput> = {
   isConcurrencySafe: () => false,
   execute: async (input: CreateWordDocumentInput, ctx: OfficeToolContext) => {
     const blocks = normalizeWordBlocks(input)
-    if (!blocks.length)
+    if (blocks.isEmpty)
       throw new AppError(
         'VALIDATION',
         'create_word_document: blocks/content 为空或缺失。请传入结构化 blocks 数组，或传入 Markdown/纯文本字符串。'

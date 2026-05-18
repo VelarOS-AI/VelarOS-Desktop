@@ -99,7 +99,7 @@ class TurnHistory {
       })
     })
 
-    if (!modelContent.length) {
+    if (modelContent.isEmpty) {
       return
     }
 

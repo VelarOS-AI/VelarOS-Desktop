@@ -42,7 +42,7 @@ function createUserMessage(
     id: genId(),
     role: 'user',
     blocks: normalizedText.isBlank ? [] : [makeTextBlock(normalizedText)],
-    attachments: submission.attachments.length ? submission.attachments : undefined,
+    attachments: !submission.attachments.isEmpty ? submission.attachments : undefined,
     serialized: submission.serialized,
     guidanceStatus,
     timestamp: Date.now(),
@@ -112,7 +112,8 @@ export function useChatExecutionSendMessage({
     const sessionId = currentSession.id
     const normalizedText = submission.displayText.trim()
     const hasAttachments =
-      submission.attachments.length > 0 || !!submission.serialized.imageAttachments?.length
+      !submission.attachments.isEmpty ||
+      (!!submission.serialized.imageAttachments && !submission.serialized.imageAttachments.isEmpty)
 
     const orphanStreamClaim =
       currentSession.isStreaming &&

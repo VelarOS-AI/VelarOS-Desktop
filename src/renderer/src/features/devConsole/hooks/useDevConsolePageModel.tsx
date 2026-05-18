@@ -233,7 +233,7 @@ export function useDevConsolePageModel({
     isTargetChatSending ||
     selfTarget.isMutating ||
     targetInspection.isInspecting
-  const hasDraftObjective = draft.input.trim().length > 0
+  const hasDraftObjective = !draft.input.trim().isEmpty
   const shouldShowTargetRuntimeOverlay =
     !!targetState && (targetState.status !== 'idle' || !!targetState.workspace || !!targetState.cwd)
   const streamingAssistantMessage =
@@ -281,42 +281,41 @@ export function useDevConsolePageModel({
     [messages]
   )
 
-  const promotionIntentMergeBaseEligible = useMemo(() => {
-    if (
-      !activeSelfRun ||
-      !latestPromotionIntent ||
-      !latestVerification ||
-      latestVerificationFailed ||
-      targetState?.workspace?.mode !== 'worktree' ||
-      !hasSelfIterationRuntimeSettled(runtime.status) ||
-      isStreaming ||
-      isSendingSelfCommand ||
-      isPreparingClosedLoop ||
-      isSupervisorLoopDispatching ||
-      isRestartingSelf ||
-      selfIteration.isMutating ||
-      selfTarget.isMutating ||
-      targetInspection.isInspecting
-    ) {
-      return false
-    }
-    return true
-  }, [
-    activeSelfRun,
-    latestPromotionIntent,
-    latestVerification,
-    latestVerificationFailed,
-    targetState?.workspace?.mode,
-    runtime.status,
-    isStreaming,
-    isSendingSelfCommand,
-    isPreparingClosedLoop,
-    isSupervisorLoopDispatching,
-    isRestartingSelf,
-    selfIteration.isMutating,
-    selfTarget.isMutating,
-    targetInspection.isInspecting,
-  ])
+  const promotionIntentMergeBaseEligible = useMemo(
+    () =>
+      !!(
+        activeSelfRun &&
+          latestPromotionIntent &&
+          latestVerification &&
+          !latestVerificationFailed &&
+          targetState?.workspace?.mode === 'worktree' &&
+          hasSelfIterationRuntimeSettled(runtime.status) &&
+          !isStreaming &&
+          !isSendingSelfCommand &&
+          !isPreparingClosedLoop &&
+          !isSupervisorLoopDispatching &&
+          !isRestartingSelf &&
+          !selfIteration.isMutating &&
+          !selfTarget.isMutating &&
+          !targetInspection.isInspecting
+      ),
+    [
+      activeSelfRun,
+      latestPromotionIntent,
+      latestVerification,
+      latestVerificationFailed,
+      targetState?.workspace?.mode,
+      runtime.status,
+      isStreaming,
+      isSendingSelfCommand,
+      isPreparingClosedLoop,
+      isSupervisorLoopDispatching,
+      isRestartingSelf,
+      selfIteration.isMutating,
+      selfTarget.isMutating,
+      targetInspection.isInspecting,
+    ],
+  )
 
   const canShowPromotionIntentMerge =
     promotionIntentMergeBaseEligible && worktreeGitHasPendingChanges === true
@@ -573,7 +572,7 @@ export function useDevConsolePageModel({
   }
 
   useEffect(() => {
-    if (!isAwaitingInput || draft.files.length === 0) {
+    if (!isAwaitingInput || draft.files.isEmpty) {
       return
     }
 

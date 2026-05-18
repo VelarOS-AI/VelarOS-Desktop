@@ -41,10 +41,10 @@ export function buildCommitPanelGroups(
 ): CommitPanelGroupItems[] {
   const { tracked, untracked } = partitionCommitPanelChangeItems(items)
   const groups: CommitPanelGroupItems[] = []
-  if (tracked.length) {
+  if (!tracked.isEmpty) {
     groups.push({ id: 'changed', items: tracked })
   }
-  if (untracked.length) {
+  if (!untracked.isEmpty) {
     groups.push({ id: 'untracked', items: untracked })
   }
   return groups

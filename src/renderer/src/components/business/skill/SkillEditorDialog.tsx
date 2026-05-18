@@ -46,7 +46,7 @@ const SKILL_FILE_STRIP_EXT =
 function basenameLabel(fileName: string): string {
   const base = fileName.replace(/\\/g, '/').split('/').pop() ?? fileName
   const stripped = base.replace(SKILL_FILE_STRIP_EXT, '').trim()
-  return stripped.length > 0 ? stripped : base
+  return !stripped.isEmpty ? stripped : base
 }
 
 export interface SkillEditorDialogProps {
@@ -178,7 +178,7 @@ function SkillEditorDialogImpl({
                 {copy.createPickFile}
               </Button>
               <p className={dialogStyles.createDropHint}>{copy.createFileHint}</p>
-              {editor.markdown.trim().length > 0 && (
+              {!editor.markdown.trim().isEmpty && (
                 <p className={dialogStyles.createFileName} title={editor.label}>
                   {editor.label}
                 </p>

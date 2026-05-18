@@ -187,7 +187,7 @@ class TerminalSessions {
    */
   public async closeAllSessions(): Promise<void> {
     const sessions = [...this.terminalSessions.entries()]
-    if (!sessions.length) {
+    if (sessions.isEmpty) {
       return
     }
 

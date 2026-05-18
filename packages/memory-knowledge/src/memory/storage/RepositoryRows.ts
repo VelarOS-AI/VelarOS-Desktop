@@ -231,7 +231,7 @@ class MemoryRows {
       params.push('ready', runtime.provider, runtime.model)
     }
 
-    if (candidateFilters.length) {
+    if (!candidateFilters.isEmpty) {
       filters.push(`(${candidateFilters.join(' OR ')})`)
     }
 

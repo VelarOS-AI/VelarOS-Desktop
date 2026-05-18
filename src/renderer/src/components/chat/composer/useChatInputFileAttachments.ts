@@ -45,7 +45,7 @@ export function useChatInputFileAttachments({
       normalizeIncomingFile(file, index)
     )
 
-    if (!normalizedFiles.length) {
+    if (normalizedFiles.isEmpty) {
       return
     }
 

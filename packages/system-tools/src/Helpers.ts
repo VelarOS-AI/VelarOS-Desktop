@@ -147,7 +147,7 @@ function filterProjectContextSummary(
   summary: SystemProjectContextSummary,
   include?: ProjectContextInclude[]
 ): SystemProjectContextSummary | Partial<SystemProjectContextSummary> {
-  if (!include?.length || include.includes('all')) {
+  if (!include || include.isEmpty || include.includes('all')) {
     // 未指定 include 或显式 all 时返回完整摘要。
     return summary
   }
@@ -191,7 +191,8 @@ function filterDevEnvironmentSummary(
   }
 
   // 没传 sections 时使用保守默认值，降低普通调用的噪声和 token 占用。
-  const includedSections = sections?.length ? sections : DEFAULT_DEV_ENVIRONMENT_SECTIONS
+  const includedSections =
+    sections && !sections.isEmpty ? sections : DEFAULT_DEV_ENVIRONMENT_SECTIONS
   const sectionSet = new Set(includedSections)
   const output: Partial<SystemDevEnvironmentSummary> & {
     generatedAt: number

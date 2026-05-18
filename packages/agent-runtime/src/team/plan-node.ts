@@ -98,7 +98,7 @@ class TeamPlanNodes {
           `可读范围：${input.readScopes.join(', ') || '无'}`,
           `可写范围：${input.writeScope ?? '无'}`,
           `授权能力：${input.allowedCapabilities.join(', ') || '无'}`,
-          input.dependsOn.length
+          !input.dependsOn.isEmpty
             ? `依赖节点：${input.dependsOn.join(', ')}`
             : '依赖节点：无',
         ],

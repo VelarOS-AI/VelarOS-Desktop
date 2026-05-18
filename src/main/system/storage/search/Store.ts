@@ -42,7 +42,7 @@ class SystemSearch {
     options: SystemGlobalSearchOptions & { rootPath: string }
   ): Promise<SystemGlobalSearchResult> {
     const normalizedQuery = options.query.trim()
-    if (normalizedQuery.length === 0) {
+    if (normalizedQuery.isEmpty) {
       throw new AppError('VALIDATION', '全局搜索内容不能为空')
     }
 
@@ -462,7 +462,7 @@ class SystemSearch {
   private normalizeEntryTypes(
     entryTypes?: Array<WorkspaceFileEntry['type']>
   ): ReadonlySet<WorkspaceFileEntry['type']> {
-    const values = entryTypes?.length ? entryTypes : DEFAULT_PATH_ENTRY_TYPES
+    const values = !!entryTypes && !entryTypes.isEmpty ? entryTypes : DEFAULT_PATH_ENTRY_TYPES
     return new Set(values)
   }
 

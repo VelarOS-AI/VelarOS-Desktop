@@ -124,7 +124,7 @@ class OpenAIModelAdapter extends ModelAdapter {
     routing: NormalizedOpenRouterRouting
   ): OpenAIFetchInit | undefined {
     const shouldInjectAutoRouterPlugin =
-      routing.model === OpenRouterAutoModelId && routing.allowedModels.length > 0
+      routing.model === OpenRouterAutoModelId && !routing.allowedModels.isEmpty
     const shouldInjectProviderPreferences = !!routing.providerPreferences
 
     if (!shouldInjectAutoRouterPlugin && !shouldInjectProviderPreferences) {

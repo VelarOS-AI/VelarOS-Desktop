@@ -135,7 +135,7 @@ class WorkspaceAgentSignalsStore {
 
   /** 生成人可读的文件触碰提示，调用方需要先取出待消费记录。 */
   public buildFilesystemHint(paths: string[]): Nullable<string> {
-    if (!paths.length) return null
+    if (paths.isEmpty) return null
     const preview = paths.slice(0, 24)
     const extra = paths.length > preview.length ? `（另有 ${paths.length - preview.length} 项）` : ''
     return (

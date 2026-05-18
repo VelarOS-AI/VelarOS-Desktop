@@ -244,7 +244,7 @@ export function deleteSelectedTreeEntries(tree: Nullable<FileTreeApi>): void {
   }
 
   const selectedIds = [...tree.selectedIds].filter((id) => id !== ROOT_PATH)
-  if (!selectedIds.length) {
+  if (selectedIds.isEmpty) {
     return
   }
 

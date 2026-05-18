@@ -243,7 +243,7 @@ export class PlatformCompatibility {
           '-a',
           application,
           ...(targetPath ? [targetPath] : []),
-          ...(args.length ? ['--args', ...args] : []),
+          ...(!args.isEmpty ? ['--args', ...args] : []),
         ],
       }
     }

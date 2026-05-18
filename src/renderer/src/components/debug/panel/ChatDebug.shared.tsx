@@ -172,7 +172,7 @@ export function getRuntimeSourceLabel(source: string, locale: AppLocale): string
 }
 
 export function renderBlocks(blocks: ReactNode[], locale: AppLocale): ReactNode {
-  return blocks.length ? (
+  return !blocks.isEmpty ? (
     <Stack gap="sm">{Children.toArray(blocks)}</Stack>
   ) : (
     <Paragraph spacing="none" className={styles.empty}>

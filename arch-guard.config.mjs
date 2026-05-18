@@ -34,6 +34,10 @@ import velaros from '@velaros/arch-guard-velaros'
 export default defineConfig({
   // 分支风格等为建议级别（引擎里仅 severity: error 会 fail；此处显式写出便于查阅）
   rules: {
+    'comments/responsibility-comment-drift': { severity: 'warning' },
+    'velaros/code-style/require-chinese-comments': { severity: 'warning' },
+    'velaros/code-style/require-class-comment': { severity: 'warning' },
+    'velaros/code-style/require-public-method-comment': { severity: 'warning' },
     'velaros/code-style/prefer-table-branching': { severity: 'info' },
   },
   files: {

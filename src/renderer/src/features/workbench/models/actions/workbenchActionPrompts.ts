@@ -143,13 +143,13 @@ function formatContextSummary(
       `根目录：${input.projectRoot}`,
       formatTarget(input),
       `上下文：已索引 ${input.projectContextIndex.indexedFileCount} 个文件，抽取 ${input.projectContextIndex.symbols.length} 个符号，已加载 ${input.projectContextIndex.loadedDirectoryCount} 个目录。`,
-      sampleFiles.length ? `代表文件：${sampleFiles.join('、')}` : null,
-      sampleSymbols.length ? `代表符号：${sampleSymbols.join('、')}` : null,
-      openFileLines.length ? `已打开文件：${openFileLines.join('、')}` : null,
-      outlineLines.length ? `当前文件大纲：${outlineLines.join('、')}` : null,
-      problemLines.length ? `当前文件 Problems：${problemLines.join('；')}` : null,
-      problemLocationLines.length ? `工程 Problems：${problemLocationLines.join('；')}` : null,
-      runConfigLines.length ? `可用运行配置：${runConfigLines.join('；')}` : null,
+      !sampleFiles.isEmpty ? `代表文件：${sampleFiles.join('、')}` : null,
+      !sampleSymbols.isEmpty ? `代表符号：${sampleSymbols.join('、')}` : null,
+      !openFileLines.isEmpty ? `已打开文件：${openFileLines.join('、')}` : null,
+      !outlineLines.isEmpty ? `当前文件大纲：${outlineLines.join('、')}` : null,
+      !problemLines.isEmpty ? `当前文件 Problems：${problemLines.join('；')}` : null,
+      !problemLocationLines.isEmpty ? `工程 Problems：${problemLocationLines.join('；')}` : null,
+      !runConfigLines.isEmpty ? `可用运行配置：${runConfigLines.join('；')}` : null,
       validationCommand
         ? `建议验证命令：${validationCommand}`
         : '建议验证命令：请先识别项目验证入口',
@@ -165,13 +165,13 @@ function formatContextSummary(
     `Root: ${input.projectRoot}`,
     formatTarget(input),
     `Context: indexed ${input.projectContextIndex.indexedFileCount} files, extracted ${input.projectContextIndex.symbols.length} symbols, loaded ${input.projectContextIndex.loadedDirectoryCount} directories.`,
-    sampleFiles.length ? `Representative files: ${sampleFiles.join(', ')}` : null,
-    sampleSymbols.length ? `Representative symbols: ${sampleSymbols.join(', ')}` : null,
-    openFileLines.length ? `Open files: ${openFileLines.join(', ')}` : null,
-    outlineLines.length ? `Current file outline: ${outlineLines.join(', ')}` : null,
-    problemLines.length ? `Current file Problems: ${problemLines.join('; ')}` : null,
-    problemLocationLines.length ? `Project Problems: ${problemLocationLines.join('; ')}` : null,
-    runConfigLines.length ? `Run configurations: ${runConfigLines.join('; ')}` : null,
+    !sampleFiles.isEmpty ? `Representative files: ${sampleFiles.join(', ')}` : null,
+    !sampleSymbols.isEmpty ? `Representative symbols: ${sampleSymbols.join(', ')}` : null,
+    !openFileLines.isEmpty ? `Open files: ${openFileLines.join(', ')}` : null,
+    !outlineLines.isEmpty ? `Current file outline: ${outlineLines.join(', ')}` : null,
+    !problemLines.isEmpty ? `Current file Problems: ${problemLines.join('; ')}` : null,
+    !problemLocationLines.isEmpty ? `Project Problems: ${problemLocationLines.join('; ')}` : null,
+    !runConfigLines.isEmpty ? `Run configurations: ${runConfigLines.join('; ')}` : null,
     validationCommand
       ? `Suggested check command: ${validationCommand}`
       : 'Suggested check command: identify the project check entry first',
@@ -369,7 +369,8 @@ export function buildWorkbenchActionPrompts(
 ): WorkbenchActionPrompt[] {
   const validationCommand = getValidationCommand(input)
   const hasFixableProblems =
-    input.selectedFileProblems.length > 0 || !!input.problemLocations?.length
+    !input.selectedFileProblems.isEmpty ||
+    (!!input.problemLocations && !input.problemLocations.isEmpty)
 
   return [
     {

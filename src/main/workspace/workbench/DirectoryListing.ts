@@ -130,7 +130,7 @@ class DirectoryListing {
 
   private async getGitIgnoredPaths(projectRoot: string, paths: string[]): Promise<Set<string>> {
     const normalizedPaths = paths.filter((path) => path && path !== '.')
-    if (!normalizedPaths.length) {
+    if (normalizedPaths.isEmpty) {
       return new Set()
     }
 

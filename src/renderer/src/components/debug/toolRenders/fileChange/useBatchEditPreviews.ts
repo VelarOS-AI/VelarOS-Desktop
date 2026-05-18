@@ -66,7 +66,7 @@ export function useBatchEditPreviews({
     try {
       const changeIds = previewChangeIdKey.split('\n').filter((changeId) => !changeId.isBlank)
 
-      if (!sessionId || !changeIds.length) {
+      if (!sessionId || changeIds.isEmpty) {
         if (!isBatchEditPreviewGenerationActive(generation)) {
           return
         }
@@ -163,14 +163,15 @@ export function useBatchEditPreviews({
 
   const handleToggleEntryChanges = useCallback(
     async (entry: FileChangeSummaryListEntry): Promise<void> => {
-      if (!sessionId || !entry.changeIds?.length || togglingEntryKey) {
+      if (!sessionId || !entry.changeIds || entry.changeIds.isEmpty || togglingEntryKey) {
         return
       }
 
       setTogglingEntryKey(entry.key)
 
       try {
-        const changeIds = entry.rolledBack ? entry.changeIds : [...entry.changeIds].reverse()
+        const rawIds = entry.changeIds
+        const changeIds = entry.rolledBack ? rawIds : [...rawIds].reverse()
 
         for (const changeId of changeIds) {
           if (entry.rolledBack) {

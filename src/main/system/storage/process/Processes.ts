@@ -178,7 +178,7 @@ class ProcessStore {
       (pid) => Number.isInteger(pid) && pid > 0
     )
 
-    return values.length ? new Set(values) : null
+    return !values.isEmpty ? new Set(values) : null
   }
 
   /** 解析用户过滤条件；onlyCurrentUser 会回退到当前系统用户。 */

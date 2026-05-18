@@ -43,7 +43,7 @@ export function ChatComposer({
   addMenuSubmenuLayout,
 }: ChatComposerProps): ReactElement {
   const { input, selector, leftSlot, rightSlot, bottomSlot } = control
-  const leftActions = selector?.options.length ? (
+  const leftActions = selector && !selector.options.isEmpty ? (
     <>
       {selector.kind === 'model' ? (
         <ModelSelectionControl

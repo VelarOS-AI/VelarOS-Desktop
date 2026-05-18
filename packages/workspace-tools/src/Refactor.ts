@@ -139,7 +139,7 @@ const searchReplaceInFiles: VelaTool<{
         }
       }
 
-      if (operations.length === 0) {
+      if (operations.isEmpty) {
         return { changed: false, matchCount: matches.length, fileCount: 0, message: 'No files changed after replacement' }
       }
 
@@ -155,7 +155,7 @@ const searchReplaceInFiles: VelaTool<{
         totalReplacements,
         changedPaths: result.changedFiles.slice(0, 30),
         transactionId: result.transactionId,
-        skipped: skipped.length > 0 ? skipped : undefined,
+        skipped: !skipped.isEmpty ? skipped : undefined,
         message: `Replaced in ${result.changedFiles.length} files (${totalReplacements} replacements)`,
       }
     }
@@ -257,7 +257,7 @@ const renameSymbol: VelaTool<{
         }
       }
 
-      if (operations.length === 0) {
+      if (operations.isEmpty) {
         return { changed: false, matchCount: matches.length, fileCount: 0, message: 'No files changed' }
       }
 
@@ -273,7 +273,7 @@ const renameSymbol: VelaTool<{
         totalReplacements,
         changedFileList: result.changedFiles.slice(0, 30),
         transactionId: result.transactionId,
-        skipped: skipped.length > 0 ? skipped : undefined,
+        skipped: !skipped.isEmpty ? skipped : undefined,
         message: `Renamed "${input.oldName}" → "${input.newName}" in ${result.changedFiles.length} files (${totalReplacements} occurrences)`,
       }
     }
@@ -412,7 +412,7 @@ const moveFileUpdateImports: VelaTool<{
         toPath: input.toPath,
         updatedImporters: result.changedFiles.filter((f) => f !== input.toPath),
         transactionId: result.transactionId,
-        skipped: skipped.length > 0 ? skipped : undefined,
+        skipped: !skipped.isEmpty ? skipped : undefined,
         message: `Moved "${input.fromPath}" → "${input.toPath}", updated ${result.changedFiles.length - 1} importer(s)`,
       }
     }

@@ -89,7 +89,7 @@ export function ChatInputQueuePanel({
       return text
     }
 
-    if (item.files.length) {
+    if (!item.files.isEmpty) {
       return item.files.map((file) => file.name).join(', ')
     }
 
@@ -139,7 +139,7 @@ export function ChatInputQueuePanel({
                 <div className={styles.queueCopy}>
                   <div className={styles.queueMetaRow}>
                     <Text className={styles.queueStatus}>{renderQueuedDraftStatus(index)}</Text>
-                    {!!item.files.length && (
+                    {!item.files.isEmpty && (
                       <Text className={styles.queueAttachmentCount}>
                         {t('chat.composerQueueAttachmentCount', {
                           count: item.files.length,

@@ -21,7 +21,7 @@ function isRelativePathInsideRoot(
   platform: PathContainmentPlatform = DefaultPathPlatform
 ): boolean {
   return (
-    relativePath === ''
+    relativePath.isEmpty
     || relativePath === '.'
     || (
       relativePath !== '..'

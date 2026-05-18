@@ -265,7 +265,7 @@ class CommandHelper {
    */
   private isDangerousCommand(command: string): boolean {
     const normalizedTokens = tokenizeShellCommand(command).map((token) => token.toLowerCase())
-    if (!normalizedTokens.length) {
+    if (normalizedTokens.isEmpty) {
       return false
     }
 

@@ -50,7 +50,7 @@ export function getPlanToolBlockExplanation(
 }
 
 export function arePlanToolStepsCompleted(steps: readonly PlanToolStepPreview[]): boolean {
-  return steps.length > 0 && steps.every((step) => step.status === 'completed')
+  return !steps.isEmpty && steps.every((step) => step.status === 'completed')
 }
 
 export function isPlanToolBlockComplete(block: Pick<ToolCallBlock, 'args' | 'result'>): boolean {

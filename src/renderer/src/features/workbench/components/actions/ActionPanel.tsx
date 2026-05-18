@@ -283,7 +283,7 @@ export function ActionPanel({
   function actionRunTitle(run: WorkbenchActionRunRecord): string {
     const lines = [
       run.resultDetails ?? run.resultSummary ?? run.promptPreview,
-      run.changedFiles.length
+      !run.changedFiles.isEmpty
         ? `${t('workbench.actionRunChangedFiles', { count: run.changedFiles.length })}: ${run.changedFiles.join(', ')}`
         : null,
       run.verificationEvidence?.command
@@ -298,7 +298,7 @@ export function ActionPanel({
   function actionRunMeta(run: WorkbenchActionRunRecord): string {
     const parts: string[] = []
 
-    if (run.changedFiles.length) {
+    if (!run.changedFiles.isEmpty) {
       parts.push(t('workbench.actionRunChangedFiles', { count: run.changedFiles.length }))
     }
 

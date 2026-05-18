@@ -48,7 +48,7 @@ class ExecPlanState {
 
   public resolveRecommendedAction(task: ExecutionTaskRecord): Nullable<ExecutionTaskRecommendedAction> {
     const plan = this.refreshExecutionPlan(task.executionPlan)
-    if (!plan.length) {
+    if (plan.isEmpty) {
       return null
     }
 
@@ -170,7 +170,7 @@ class ExecPlanState {
       && step.status === 'pending'
     )
 
-    if (!actionableSteps.length) {
+    if (actionableSteps.isEmpty) {
       return null
     }
 

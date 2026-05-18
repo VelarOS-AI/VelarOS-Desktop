@@ -18,7 +18,7 @@ export function removeQueuedSubmission(
   const nextQueue = existing.filter((item) => item.id !== queuedId)
   const nextBySession = { ...queue }
 
-  if (nextQueue.length) {
+  if (!nextQueue.isEmpty) {
     nextBySession[sessionId] = nextQueue
   } else {
     delete nextBySession[sessionId]

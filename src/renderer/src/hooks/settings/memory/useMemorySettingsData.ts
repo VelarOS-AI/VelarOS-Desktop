@@ -81,7 +81,7 @@ export function useMemorySettingsData({
       const filters = memoryFetchFilters(archiveVisibility, 100)
 
       try {
-        const memoriesResult = query.trim().length
+        const memoriesResult = !query.trim().isEmpty
           ? await rendererIpc.settings.searchMemories(query.trim(), filters)
           : await rendererIpc.settings.listMemories(filters)
 
@@ -123,7 +123,7 @@ export function useMemorySettingsData({
 
   useEffect(() => {
     cancelDebouncedLoad()
-    const queryTrimmed = query.trim().length > 0
+    const queryTrimmed = !query.trim().isEmpty
     if (!queryTrimmed) {
       void loadDataLatest.current()
       return cancelDebouncedLoad

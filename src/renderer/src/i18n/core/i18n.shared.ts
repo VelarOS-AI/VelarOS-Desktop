@@ -23,7 +23,7 @@ export function isTranslationKeyDebugModeEnabled(): boolean {
 }
 
 export function readMessage(locale: AppLocale, key: MessageKey): string {
-  if (typeof key !== 'string' || !key.length) {
+  if (typeof key !== 'string' || key.isEmpty) {
     return ''
   }
 

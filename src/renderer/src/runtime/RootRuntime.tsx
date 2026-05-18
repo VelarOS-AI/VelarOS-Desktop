@@ -4,14 +4,14 @@
 import { type ReactElement } from 'react'
 import { HashRouter } from 'react-router-dom'
 
-import { I18nProvider } from '@/i18n'
+import { I18nProvider } from 'src/renderer/src/i18n'
 
-import { AppConfigProvider } from './hooks/app/provider/AppConfigProvider'
+import { AppConfigProvider } from '../hooks/app/provider/AppConfigProvider'
 import {
   ComponentLibraryPreviewRuntime,
   isComponentLibraryPreviewRuntime,
-} from './runtime/componentLibraryPreviewRuntime'
-import { StartupSequence } from './runtime/StartupSequence'
+} from './componentLibraryPreviewRuntime'
+import { StartupSequence } from './StartupSequence'
 
 function RootRuntime(): ReactElement {
   if (isComponentLibraryPreviewRuntime()) {

@@ -346,11 +346,11 @@ function resolvePdfPageNumbers(
   removePages?: number[]
 ): number[] {
   const removed = new Set(removePages ?? [])
-  const rawPages = selection?.length
+  const rawPages = !!selection && !selection.isEmpty
     ? selection
     : Array.from({ length: pageCount }, (_, index) => index + 1)
   const pages = rawPages.filter((page) => page >= 1 && page <= pageCount && !removed.has(page))
-  if (!pages.length) throw new AppError('VALIDATION', 'PDF 处理后没有剩余页面。')
+  if (pages.isEmpty) throw new AppError('VALIDATION', 'PDF 处理后没有剩余页面。')
   return pages
 }
 
@@ -405,7 +405,7 @@ function applyPdfMetadata(document: PDFDocument, metadata?: PdfMetadataInput): v
   if (metadata.title) document.setTitle(metadata.title)
   if (metadata.author) document.setAuthor(metadata.author)
   if (metadata.subject) document.setSubject(metadata.subject)
-  if (metadata.keywords?.length) document.setKeywords(metadata.keywords)
+  if (!!metadata.keywords && !metadata.keywords.isEmpty) document.setKeywords(metadata.keywords)
 }
 
 // 在指定页面绘制一段文字戳，默认放在页面左下角附近。

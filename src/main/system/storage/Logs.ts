@@ -27,7 +27,7 @@ class LogStore {
   public async readRecentLogs(options: SystemRecentLogQueryOptions = {}): Promise<SystemRecentLogEntry[]> {
     const limit = this.normalizeLimit(options.limit)
     const sources = new Set(
-      options.sources?.length
+      !options.sources || options.sources.isEmpty
         ? options.sources
         : (['background-task', 'command-run', 'application'] as const)
     )

@@ -172,7 +172,7 @@ function renderRetrievalDiagnostics(
                 returned {trace.returnedCount} · top {formatScore(trace.topScore)}
               </Text>
               <Text className={styles.contextRecordSummary}>
-                {trace.matchReasons.length ? trace.matchReasons.join(', ') : trace.query}
+                {!trace.matchReasons.isEmpty ? trace.matchReasons.join(', ') : trace.query}
               </Text>
               {trace.warning ? (
                 <Text className={styles.contextRecordSummary}>{trace.warning}</Text>
@@ -187,7 +187,7 @@ function renderRetrievalDiagnostics(
 }
 
 function renderEvidenceCards(contextView: ChatSessionContextView, locale: AppLocale): ReactNode {
-  if (!contextView.evidenceLedger.length) {
+  if (contextView.evidenceLedger.isEmpty) {
     return (
       <Paragraph spacing="none" className={styles.empty}>
         {translateMessage(locale, 'debug.noData')}
@@ -221,7 +221,7 @@ function renderRetrievalCards(
   locale: AppLocale,
   retrievalIndexDiagnostics: Nullable<ChatContextRetrievalIndexDiagnostics>
 ): ReactNode {
-  const handles = contextView.retrievalHandles.length ? (
+  const handles = !contextView.retrievalHandles.isEmpty ? (
     <div className={styles.contextRecordList}>
       {contextView.retrievalHandles.slice(0, 12).map((handle) => (
         <div key={handle.id} className={styles.contextRecordCard}>
@@ -257,7 +257,7 @@ function renderContextViewVersions(
   locale: AppLocale,
   restoreControls: ContextViewRestoreControls = {}
 ): ReactNode {
-  if (!contextViews.length) {
+  if (contextViews.isEmpty) {
     return (
       <Paragraph spacing="none" className={styles.empty}>
         {translateMessage(locale, 'debug.noData')}
@@ -371,7 +371,7 @@ function renderGovernanceSuggestions(
         },
       ])}
 
-      {actionableSuggestions.length ? (
+      {!actionableSuggestions.isEmpty ? (
         <div className={styles.contextRecordList}>
           {actionableSuggestions.map((suggestion) => {
             const isPending = pendingIds.has(suggestion.id)
@@ -576,7 +576,7 @@ function buildContextViewContent(
     ),
     renderSection(
       translateMessage(locale, 'debug.contextViewDroppedRanges'),
-      contextView.droppedRanges.length ? (
+      !contextView.droppedRanges.isEmpty ? (
         renderValueBlock(contextView.droppedRanges)
       ) : (
         <Paragraph spacing="none" className={styles.empty}>
@@ -587,7 +587,7 @@ function buildContextViewContent(
     ),
     renderSection(
       translateMessage(locale, 'debug.contextViewDebugTrace'),
-      contextView.debugTrace.length ? (
+      !contextView.debugTrace.isEmpty ? (
         renderValueBlock(contextView.debugTrace)
       ) : (
         <Paragraph spacing="none" className={styles.empty}>
@@ -715,7 +715,7 @@ function buildContextOSDiagnosticsItem(
   return {
     id: `context-os-live-${timestamp}`,
     timestamp,
-    tone: activeContextGovernanceReport?.suggestions.length ? 'warning' : 'neutral',
+    tone: !activeContextGovernanceReport?.suggestions.isEmpty ? 'warning' : 'neutral',
     title: translateMessage(locale, 'debug.contextOSLiveTitle'),
     description: translateMessage(locale, 'debug.contextOSLiveDescription', {
       suggestions: activeContextGovernanceReport?.suggestions.length ?? 0,

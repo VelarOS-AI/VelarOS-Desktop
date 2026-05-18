@@ -104,7 +104,7 @@ class AgentRuntimeEvents {
 }
 
 function isBlankText(value: string): boolean {
-  return value.trim().length === 0
+  return value.trim().isEmpty
 }
 
 export { AgentRuntimeEvents }

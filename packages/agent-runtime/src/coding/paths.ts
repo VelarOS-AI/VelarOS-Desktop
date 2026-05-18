@@ -99,7 +99,7 @@ function isVerificationPath(path: string): boolean {
 }
 
 function hasRelevantVerificationPaths(paths: string[]): boolean {
-  if (!paths.length) {
+  if (paths.isEmpty) {
     return true
   }
 

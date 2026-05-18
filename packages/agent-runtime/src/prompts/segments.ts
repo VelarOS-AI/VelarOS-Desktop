@@ -124,7 +124,7 @@ interface BrowserIntentHint {
 }
 
 function formatLabelList(labels: string[]): string {
-  return labels.length ? labels.join('、') : '无'
+  return !labels.isEmpty ? labels.join('、') : '无'
 }
 
 function hasPromptFeatureLabel(snapshot: RuntimePromptSnapshot, label: string): boolean {
@@ -556,7 +556,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 32,
-      when: () => snapshot.selectedPromptFeatureLabels.length > 0,
+      when: () => !snapshot.selectedPromptFeatureLabels.isEmpty,
       render: () =>
         [
           '本轮已选能力：',
@@ -601,7 +601,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 35,
-      when: () => snapshot.systemToolHints.length > 0,
+      when: () => !snapshot.systemToolHints.isEmpty,
       render: () =>
         [
           '已确认可用的系统命令提示：',
@@ -636,7 +636,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtimeAdvice - 10,
-      when: () => snapshot.activeContextArtifacts.length > 0,
+      when: () => !snapshot.activeContextArtifacts.isEmpty,
       render: () => formatActiveContextArtifacts(snapshot.activeContextArtifacts),
     },
     {

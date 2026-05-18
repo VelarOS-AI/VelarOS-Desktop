@@ -509,7 +509,7 @@ export function createMemoryRecordDetailProps({
           : []),
         ...(() => {
           const lines = buildTemplateDetailLines(memory, t)
-          return lines.length
+          return !lines.isEmpty
             ? [
                 {
                   id: 'template',
@@ -591,7 +591,7 @@ export function createMemoryRecordDetailProps({
           },
         ],
         sections,
-        tagSection: memory.tags.length
+        tagSection: !memory.tags.isEmpty
           ? {
               label: t('memory.tags'),
               tags: memory.tags,

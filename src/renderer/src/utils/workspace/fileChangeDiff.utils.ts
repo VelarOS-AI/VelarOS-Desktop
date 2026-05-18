@@ -74,7 +74,7 @@ function normalizeLines(content: string): string[] {
   const normalized = content.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
   const lines = normalized.split('\n')
 
-  if (lines.length === 1 && lines[0] === '') {
+  if (lines.length === 1 && lines[0].isEmpty) {
     return []
   }
 
@@ -82,11 +82,11 @@ function normalizeLines(content: string): string[] {
 }
 
 function buildDiffOperations(beforeLines: string[], afterLines: string[]): DiffOperation[] {
-  if (!beforeLines.length) {
+  if (beforeLines.isEmpty) {
     return afterLines.map((text) => ({ kind: 'add', text }))
   }
 
-  if (!afterLines.length) {
+  if (afterLines.isEmpty) {
     return beforeLines.map((text) => ({ kind: 'remove', text }))
   }
 

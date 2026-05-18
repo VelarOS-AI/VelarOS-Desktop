@@ -43,7 +43,7 @@ export function usePromptFeaturesEnabledBridge({
         )
       : []
 
-    if (!promptFeatures.length) {
+    if (promptFeatures.isEmpty) {
       return
     }
 
