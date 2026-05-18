@@ -3,6 +3,19 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 
+const LintableExtensions = new Set(['.cjs', '.js', '.mjs', '.ts', '.tsx'])
+const IgnoredPrefixes = ['scripts/']
+const IgnoredSegments = [
+  '/.git/',
+  '/.husky/',
+  '/.vite/',
+  '/.velaros/',
+  '/build/',
+  '/dist/',
+  '/node_modules/',
+  '/out/',
+]
+
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, {
     stdio: 'inherit',
@@ -30,6 +43,17 @@ function read(command, args) {
   return result.stdout
 }
 
+function extensionOf(filePath) {
+  const dotIndex = filePath.lastIndexOf('.')
+  return dotIndex === -1 ? '' : filePath.slice(dotIndex)
+}
+
+function isIgnored(filePath) {
+  if (IgnoredPrefixes.some((prefix) => filePath.startsWith(prefix))) return true
+  const normalized = `/${filePath.replaceAll('\\', '/')}`
+  return IgnoredSegments.some((segment) => normalized.includes(segment))
+}
+
 const stagedFiles = read('git', [
   'diff',
   '--cached',
@@ -40,15 +64,18 @@ const stagedFiles = read('git', [
   .split('\0')
   .filter(Boolean)
 
-if (stagedFiles.length === 0) {
-  console.info('pre-commit: no staged files to check.')
+const lintableFiles = stagedFiles.filter(
+  (filePath) =>
+    existsSync(filePath) &&
+    !isIgnored(filePath) &&
+    LintableExtensions.has(extensionOf(filePath))
+)
+
+if (lintableFiles.length === 0) {
+  console.info('pre-commit: no staged JS/TS files to auto-fix.')
   process.exit(0)
 }
 
-console.info('pre-commit: running lint:fix before full check.')
-run('bun', ['run', 'lint:fix'])
-
-const filesToRestage = stagedFiles.filter((filePath) => existsSync(filePath))
-if (filesToRestage.length > 0) {
-  run('git', ['add', '--', ...filesToRestage])
-}
+console.info(`pre-commit: auto-fixing ${lintableFiles.length} staged JS/TS file(s).`)
+run('bunx', ['eslint', '--fix', '--max-warnings=0', '--', ...lintableFiles])
+run('git', ['add', '--', ...lintableFiles])

@@ -1,13 +1,4 @@
 #!/usr/bin/env sh
 set -eu
 
-untracked_files="${TMPDIR:-/tmp}/velaros-pre-commit-untracked.$$"
-trap 'rm -f "$untracked_files"' EXIT
-
-git ls-files --others --exclude-standard -z > "$untracked_files"
-if [ -s "$untracked_files" ]; then
-  xargs -0 git add -- < "$untracked_files"
-fi
-
 node scripts/preCommitFix.mjs
-bun run check

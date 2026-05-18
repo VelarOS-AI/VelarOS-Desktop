@@ -130,7 +130,9 @@ function adaptLegacyCheck(spec: LegacyCheckSpec): Check {
         )
       }
 
-      const legacyContext = buildLegacyArchitectureContext(context.rootDir)
+      const legacyContext = context.cache.memo('velaros:legacy-architecture-context', () =>
+        buildLegacyArchitectureContext(context.rootDir)
+      )
       const legacyReport: LegacyArchitectureReport = {
         section(title) {
           const section = report.section(title)
