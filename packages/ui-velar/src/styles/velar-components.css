@@ -55,6 +55,11 @@
   backdrop-filter: blur(16px);
 }
 
+/** 聊天内轻量提示条：无上浮阴影，避免与气泡背景抢层次 */
+.velar-action-card-flat {
+  box-shadow: none;
+}
+
 .velar-action-card-tone-neutral {
   --action-card-accent: var(--foreground-tertiary);
   --action-card-accent-soft: var(--surface-subtle);

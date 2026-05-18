@@ -12,6 +12,12 @@ export type { Plugin, PluginInput, PluginValidateContext } from './definePlugin'
 export { definePlugin } from './definePlugin'
 export type { CheckFilter, CheckFilterInput } from './filter'
 export { buildCheckFilter, passesFilter } from './filter'
+export {
+  applyInlineSuspendMarkers,
+  ARCH_GUARD_SUSPEND_ALL,
+  ARCH_GUARD_SUSPEND_FILE,
+  ARCH_GUARD_SUSPEND_LINE,
+} from './inlineSuspendMarkers'
 export type { ArchGuardLogger, LogLevel } from './logger'
 export { createLogger } from './logger'
 export type { ReportSummary } from './report'

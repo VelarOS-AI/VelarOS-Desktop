@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
-import { isActiveChatRunStatus } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+import { ACTIVE_CHAT_RUN_STATUSES } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
 import type { ChatContextCompactionUiStatus } from '@hooks/chat/runtime/models/chatTypes'
 import type { ChatRunStatus } from '@hooks/chat/runtime/models/chatTypes'
@@ -38,7 +38,7 @@ export function useChatQueuedSubmissionDrainEffect(params: {
     if (
       !nextQueuedSubmission ||
       isDrainingQueuedSubmissionRef.current ||
-      isActiveChatRunStatus(runtimeStatus) ||
+      ACTIVE_CHAT_RUN_STATUSES.has(runtimeStatus) ||
       contextCompactionStatus === 'pending-after-run' ||
       contextCompactionStatus === 'auto-armed' ||
       contextCompactionStatus === 'compacting'

@@ -1,3 +1,9 @@
+import {
+  isRecord,
+  readNumberScalar as readNumber,
+  readStringScalar as readString,
+} from '@utils'
+
 import type {
   SelfIterationRunRecord,
   SelfIterationTargetDiagnostic,
@@ -102,17 +108,7 @@ function getLocalStorage(): Nullable<SelfIterationSupervisorLoopStorage> {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value != null
-}
 
-function readString(value: unknown): Nullable<string> {
-  return typeof value === 'string' && value.trim() ? value : null
-}
-
-function readNumber(value: unknown): Nullable<number> {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
-}
 
 function readStatus(value: unknown): Nullable<SelfIterationSupervisorLoopStatus> {
   return value === 'waiting-run' ||

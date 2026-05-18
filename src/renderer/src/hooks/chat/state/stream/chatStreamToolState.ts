@@ -24,8 +24,6 @@ import { clearConnectionRetryState } from './chatStreamRuntime.shared'
 /** 自动批准类提示卡片全局只展示一次（跨会话），后续静默丢弃对应 notice。 */
 const LS_SUPPRESS_CAPABILITY_AUTO_APPROVAL_NOTICE =
   'velaros-desktop.chat.suppress-capability-auto-approval-notice.v1'
-const LS_SUPPRESS_WORKSPACE_AUTO_APPROVAL_NOTICE =
-  'velaros-desktop.chat.suppress-workspace-auto-approval-notice.v1'
 const log = Log.tag('chat-stream-tool-state')
 
 /**
@@ -122,12 +120,6 @@ function hasShownWorkspaceSwitchSuggestion(
       (block) =>
         block.type === 'workspace-switch-suggestion' && block.suggestion.id === suggestion.id
     )
-  )
-}
-
-function hasShownWorkspaceAutoApprovalNotice(session: ChatSession): boolean {
-  return session.messages.some((message) =>
-    message.blocks.some((block) => block.type === 'workspace-auto-approval')
   )
 }
 
@@ -236,7 +228,7 @@ export function applyToolResultToSession(
   // 提前丢掉，留下后期一堆 active 状态的低重要度 evidence。
   // 现改用 `appendAndCapEvidenceLedger`，超容量时按 importance/lifecycle 优先级
   // 丢低位 evidence，保留 pinned/high，并保持时间序。详见同文件常量注释。
-  const nextEvidenceLedger = payload.evidence?.length
+  const nextEvidenceLedger = payload.evidence && !payload.evidence.isEmpty
     ? appendAndCapEvidenceLedger(session.runtime.evidenceLedger, payload.evidence)
     : (session.runtime.evidenceLedger ?? [])
 
@@ -289,8 +281,7 @@ export function applyToolResultToSession(
 
 /**
  * 处理独立 notice 事件（capability-auto-approval / workspace-auto-approval /
- * workspace-switch / system-tool-install），将对应 block 追加到 session。
- * 全部去重逻辑集中于此，各 notice 只渲染一次。
+ * workspace-switch / system-tool-install），将对应 block 或 runtime 更新写入 session。
  */
 export function applyNoticeToSession(
   session: ChatSession,
@@ -310,15 +301,31 @@ export function applyNoticeToSession(
     }
 
     case 'workspace-auto-approval': {
-      if (isNoticeGloballySuppressed(LS_SUPPRESS_WORKSPACE_AUTO_APPROVAL_NOTICE)) {
-        return session
-      }
       const notice = event.payload as WorkspaceAutoApprovalNotice
-      if (!notice?.id || hasShownWorkspaceAutoApprovalNotice(session)) {
+      if (!notice?.id) {
         return session
       }
-      markNoticeGloballyShown(LS_SUPPRESS_WORKSPACE_AUTO_APPROVAL_NOTICE)
-      return appendAssistantBlock(session, { type: 'workspace-auto-approval', notice })
+      if (
+        session.runtime.stickyDockItems.some((item) => item.kind === 'workspace-auto-approval')
+      ) {
+        return session
+      }
+      return {
+        ...session,
+        updatedAt: Date.now(),
+        runtime: {
+          ...session.runtime,
+          stickyDockItems: [
+            ...session.runtime.stickyDockItems,
+            {
+              kind: 'workspace-auto-approval',
+              id: `workspace-auto-approval:${notice.id}`,
+              createdAt: notice.approvedAt,
+              notice,
+            },
+          ],
+        },
+      }
     }
 
     case 'workspace-switch': {

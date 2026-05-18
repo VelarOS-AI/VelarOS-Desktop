@@ -38,6 +38,7 @@ export interface UseChatPageSurfaceResult {
     rewindToMessage: ReturnType<typeof useChat>['rewindToMessage']
     restoreContextView: ReturnType<typeof useChat>['restoreContextView']
     isWorkspaceMutating: boolean
+    dismissStickyDockItem: ReturnType<typeof useChat>['dismissStickyDockItem']
   }
   debug: {
     open: boolean
@@ -88,6 +89,7 @@ export function useChatPageSurface({
       rewindToMessage: chatContext.chatRuntime.rewindToMessage,
       restoreContextView: chatContext.chatRuntime.restoreContextView,
       isWorkspaceMutating: workspaceBrowser.isWorkspaceMutating,
+      dismissStickyDockItem: chatContext.chatRuntime.dismissStickyDockItem,
     },
     debug: {
       open: debugOpen,

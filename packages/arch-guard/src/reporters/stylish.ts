@@ -42,7 +42,8 @@ const stylishReporter: Reporter = {
 
 function printReportHeader(report: CheckReport): void {
   console.info('')
-  const failingMark = report.hasFailures ? '✖' : '!'
+  // 仅 error 级别 check 用 ✖；warning/info 等非阻断违规用较轻标记，避免与失败混淆。
+  const failingMark = report.hasFailures ? '✖' : '·'
   console.info(`${failingMark} ${report.check.title} [${report.check.id}]`)
   console.info(`  ${report.check.description}`)
 }

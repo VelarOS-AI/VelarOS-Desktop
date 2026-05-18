@@ -12,6 +12,12 @@ import { Paragraph, Text } from '@velaros/ui-foundation'
 import { ToolDisclosureCard } from '@velaros/ui-velar'
 
 import type { ToolCallBlock } from '@shared/types'
+import {
+  arePlanToolStepsCompleted,
+  getPlanToolBlockExplanation,
+  getPlanToolBlockSteps,
+  type PlanToolStepPreview,
+} from '@utils/tool/planToolBlock.utils'
 import { getToolDisplayName, normalizeInline } from '@utils/tool/toolCallSummary.utils'
 import { useI18n } from '@/i18n'
 
@@ -20,72 +26,16 @@ import styles from '@/styles/components/debug/toolRenders/plan/PlanToolRender.mo
 type PlanToolTone = 'running' | 'success' | 'error'
 type PlanStepTone = 'pending' | 'running' | 'completed' | 'failed' | 'skipped'
 
-interface PlanStepPreview {
-  id: Nullable<string>
-  title: string
-  objective: Nullable<string>
-  status: string
-}
+type PlanStepPreview = PlanToolStepPreview
 
 const cx = StyleUtils.bindCx(styles)
 
-function asRecord(value: unknown): Nullable<Record<string, unknown>> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
-function readString(record: Nullable<Record<string, unknown>>, key: string): Nullable<string> {
-  if (!record || typeof record[key] !== 'string') {
-    return null
+function getToolTone(block: ToolCallBlock, steps: readonly PlanToolStepPreview[]): PlanToolTone {
+  if (block.error) {
+    return 'error'
   }
 
-  const value = String(record[key]).trim()
-  return value.isBlank ? null : value
-}
-
-function readPlanSteps(value: unknown): PlanStepPreview[] {
-  if (!Array.isArray(value)) {
-    return []
-  }
-
-  return value.flatMap((item): PlanStepPreview[] => {
-    const record = asRecord(item)
-    const title = readString(record, 'title') ?? readString(record, 'step')
-
-    if (!title) {
-      return []
-    }
-
-    return [
-      {
-        id: readString(record, 'id'),
-        title,
-        objective: readString(record, 'objective'),
-        status: readString(record, 'status') ?? 'pending',
-      },
-    ]
-  })
-}
-
-function getPlanSteps(block: ToolCallBlock): PlanStepPreview[] {
-  const resultRecord = asRecord(block.result)
-  const resultSteps = readPlanSteps(resultRecord?.plan)
-
-  return resultSteps.length ? resultSteps : readPlanSteps(block.args.plan)
-}
-
-function getPlanExplanation(block: ToolCallBlock): Nullable<string> {
-  const resultRecord = asRecord(block.result)
-  return readString(resultRecord, 'explanation') ?? readString(block.args, 'explanation')
-}
-
-function getToolTone(block: ToolCallBlock): PlanToolTone {
-  if (block.isRunning) {
-    return 'running'
-  }
-
-  return block.error ? 'error' : 'success'
+  return arePlanToolStepsCompleted(steps) ? 'success' : 'running'
 }
 
 function getStepTone(status: string): PlanStepTone {
@@ -217,7 +167,7 @@ function PlanStepsPreview({
 }): Nullable<React.ReactElement> {
   const { t } = useI18n()
 
-  if (!steps.length) {
+  if (steps.isEmpty) {
     return (
       <Paragraph spacing="none" className={styles.empty}>
         {t('toolSummary.planNoSteps')}
@@ -270,9 +220,9 @@ const PlanToolRender = memo(
     planUpdateIndex?: number
   }): React.ReactElement => {
     const { locale } = useI18n()
-    const steps = getPlanSteps(block)
-    const explanation = getPlanExplanation(block)
-    const tone = getToolTone(block)
+    const steps = getPlanToolBlockSteps(block)
+    const explanation = getPlanToolBlockExplanation(block)
+    const tone = getToolTone(block, steps)
     const displayName = getToolDisplayName(block.toolName, locale)
     const hasError = !!block.error
     const currentStep = hasError ? null : getCurrentPlanStep(steps)

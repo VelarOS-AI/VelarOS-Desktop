@@ -1,5 +1,7 @@
 import { basename, extname, isAbsolute } from 'node:path'
 
+import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
+
 import {
   MaxReferencedArtifacts,
   MaxReferencedLogs,
@@ -39,12 +41,6 @@ interface ArtifactManifestSnippet {
   size: LooseOptional<number>
   preview: LooseOptional<string>
   warning: LooseOptional<string>
-}
-
-function asRecord(value: unknown): LooseOptional<Record<string, unknown>> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
 }
 
 function maybeParseJson(value: string): unknown {

@@ -12,6 +12,7 @@ import {
   MemoryRecordList,
   ModelSelectionControl,
   ProjectDiscoveryRootsPanel,
+  SessionStickyDock,
   SkillManagementPanel,
   ToolCatalogPanel,
   WorkspaceGitCommitControl,
@@ -27,6 +28,7 @@ import { WorkspaceGitCommitControl } from '@/components/business/git'
 import { MemoryRecordList } from '@/components/business/memory'
 import { ModelSelectionControl } from '@/components/business/model'
 import { ProjectDiscoveryRootsPanel } from '@/components/business/system'
+import { SessionStickyDock } from '@/components/business/session'
 import { SkillManagementPanel } from '@/components/business/skill'
 import { ToolCatalogPanel } from '@/components/business/tool'
 import { ToolResultSummaryList } from '@/components/business/tool-result'
@@ -46,6 +48,7 @@ import { ToolResultSummaryList } from '@/components/business/tool-result'
 - `git`: shared branch, commit, update and upload affordance.
 - `memory`: memory overview panels, record lists, detail panes and future memory affordances.
 - `model`: model selection surfaces for chat, dev console and settings.
+- `session`: insertable session-level cards and docks for conversation surfaces.
 - `skill`: skill management list and editor surfaces for settings.
 - `system`: project discovery and renderer preference setup surfaces.
 - `tool`: grouped tool catalog and enabled-state surfaces for settings.

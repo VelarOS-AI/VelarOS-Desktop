@@ -2,7 +2,7 @@ import {
   ChatProviderPresets,
   DefaultChatConfig,
   getChatProviderApiKeyEnv,
-  getChatProviderPreset,
+  getModelProviderManifest,
   getDefaultProviderRuntimeConfig,
   getResolvedProviderModel,
   resolveChatBaseURL,
@@ -555,7 +555,7 @@ class ConfigNormalizer {
       return apiKey
     }
 
-    const preset = getChatProviderPreset(provider)
+    const preset = getModelProviderManifest(provider)
     const envName = getChatProviderApiKeyEnv(provider)
     return envName ? process.env[envName] || preset.defaultApiKey || '' : preset.defaultApiKey || ''
   }

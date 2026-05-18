@@ -2,7 +2,7 @@ import type { LanguageModel } from 'ai'
 
 import {
   getChatProviderApiKeyEnv,
-  getChatProviderPreset,
+  getModelProviderManifest,
   resolveChatBaseURL,
 } from '@velaros/core/constants/chat'
 import { AppError } from '@velaros/core/error'
@@ -81,7 +81,7 @@ abstract class ModelAdapter {
       return apiKey
     }
 
-    const preset = getChatProviderPreset(config.provider)
+    const preset = getModelProviderManifest(config.provider)
     if (preset.apiKeyOptional) {
       return ''
     }

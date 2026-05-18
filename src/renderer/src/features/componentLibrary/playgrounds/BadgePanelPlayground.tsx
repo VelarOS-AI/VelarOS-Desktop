@@ -36,8 +36,7 @@ export const badgePanelPlaygroundCode = `
 `.trim()
 
 export function BadgePanelPlayground(): ReactElement {
-  const { locale } = useI18n()
-  const isZh = locale === 'zh-CN'
+  const { t } = useI18n()
   const [badgeVariant, setBadgeVariant] = useState<BadgeVariant>('default')
   const [panelVariant, setPanelVariant] = useState<PanelVariant>('inset')
   const [showDot, setShowDot] = useState(false)
@@ -45,7 +44,10 @@ export function BadgePanelPlayground(): ReactElement {
   return (
     <Stack gap="md">
       <SettingsCard>
-        <SettingsRow title="Badge.variant" description={isZh ? '徽标语气' : 'Badge tone'}>
+        <SettingsRow
+          title="Badge.variant"
+          description={t('componentLibrary.badgePanelPlayground.variantDescription')}
+        >
           <SegmentedControl
             value={badgeVariant}
             options={badgeVariantOptions}
@@ -54,7 +56,7 @@ export function BadgePanelPlayground(): ReactElement {
         </SettingsRow>
         <SettingsRow
           title="Panel.variant"
-          description={isZh ? '面板底色与边框' : 'Panel surface + border'}
+          description={t('componentLibrary.badgePanelPlayground.panelDescription')}
         >
           <SegmentedControl
             value={panelVariant}
@@ -63,10 +65,8 @@ export function BadgePanelPlayground(): ReactElement {
           />
         </SettingsRow>
         <SettingsRow
-          title={isZh ? '内层布局' : 'Inner layout'}
-          description={
-            isZh ? '开：Inline 并排；关：Stack 纵向' : 'On: Inline row; off: Stack column'
-          }
+          title={t('componentLibrary.badgePanelPlayground.innerLayoutTitle')}
+          description={t('componentLibrary.badgePanelPlayground.innerLayoutDescription')}
         >
           <Switch size="sm" tone="neutral" checked={showDot} onCheckedChange={setShowDot} />
         </SettingsRow>
@@ -74,14 +74,14 @@ export function BadgePanelPlayground(): ReactElement {
       <Panel variant={panelVariant}>
         {showDot ? (
           <Inline gap="sm" align="center" wrap="wrap">
-            <Badge variant={badgeVariant}>{isZh ? '就绪' : 'Ready'}</Badge>
-            <Text tone="secondary">{isZh ? '次要说明文案' : 'Secondary caption'}</Text>
+            <Badge variant={badgeVariant}>{t('componentLibrary.badgePanelPlayground.ready')}</Badge>
+            <Text tone="secondary">{t('componentLibrary.badgePanelPlayground.secondaryCaption')}</Text>
           </Inline>
         ) : (
           <Stack gap="xs">
-            <Badge variant={badgeVariant}>{isZh ? '就绪' : 'Ready'}</Badge>
+            <Badge variant={badgeVariant}>{t('componentLibrary.badgePanelPlayground.ready')}</Badge>
             <Paragraph tone="secondary" spacing="none">
-              {isZh ? 'Stack 内垂直排布' : 'Stacked layout'}
+              {t('componentLibrary.badgePanelPlayground.stackedLayout')}
             </Paragraph>
           </Stack>
         )}

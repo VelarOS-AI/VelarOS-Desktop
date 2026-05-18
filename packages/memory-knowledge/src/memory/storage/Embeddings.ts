@@ -1,4 +1,4 @@
-import { getChatProviderPreset, getDefaultProviderRuntimeConfig } from '@velaros/core/constants/chat'
+import { getModelProviderManifest, getDefaultProviderRuntimeConfig } from '@velaros/core/constants/chat'
 import { DevOnlyGatewayProviderEnabled } from '@velaros/core/constants/features'
 import { MemoryConfig } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
@@ -152,7 +152,7 @@ class Embeddings {
       return false
     }
 
-    const preset = getChatProviderPreset(runtime.provider)
+    const preset = getModelProviderManifest(runtime.provider)
     if (preset.apiKeyOptional || !runtime.apiKey.isBlank) {
       return true
     }

@@ -1,4 +1,4 @@
-import { type ReactElement,useState } from 'react'
+import { type ReactElement, useState } from 'react'
 import { WrenchIcon } from '@phosphor-icons/react'
 import { CheckIcon, TerminalIcon } from 'lucide-react'
 
@@ -12,27 +12,23 @@ import {
 } from '@velaros/ui-foundation'
 import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui-velar'
 
-import { useIsChinese } from '@/features/componentLibrary/examples/foundationExampleHooks'
+import { useI18n } from '@/i18n'
 
 export function DisclosureExamples(): ReactElement {
   const [frameOpen, setFrameOpen] = useState(true)
   const [catalogToolOn, setCatalogToolOn] = useState(true)
-  const isZh = useIsChinese()
+  const { t } = useI18n()
 
   return (
     <Stack gap="lg" className="min-w-0">
       <Stack gap="xs" className="min-w-0">
-        <Text tone="caption">
-          {isZh
-            ? 'Disclosure：ToolCatalogPanel 使用 surface="muted" 分组工具。'
-            : 'Disclosure: ToolCatalogPanel uses surface="muted" for grouped tools.'}
-        </Text>
+        <Text tone="caption">{t('componentLibrary.overlayExample.disclosureCatalogHint')}</Text>
         <Disclosure
           surface="muted"
           defaultOpen
           showDot={false}
-          title={isZh ? '文件系统' : 'Filesystem'}
-          description={isZh ? '绑定工作区的工具' : 'Workspace-bound tools'}
+          title={t('componentLibrary.overlayExample.disclosureFilesystemTitle')}
+          description={t('componentLibrary.overlayExample.disclosureFilesystemDescription')}
           meta="12"
         >
           <Stack gap="xs" className="py-2">
@@ -41,7 +37,7 @@ export function DisclosureExamples(): ReactElement {
               <Checkbox
                 checked={catalogToolOn}
                 size="sm"
-                aria-label={isZh ? '启用工具' : 'Enable tool'}
+                aria-label={t('componentLibrary.overlayExample.enableToolAria')}
                 onCheckedChange={setCatalogToolOn}
               />
             </Inline>
@@ -50,36 +46,28 @@ export function DisclosureExamples(): ReactElement {
       </Stack>
 
       <Stack gap="xs" className="min-w-0">
-        <Text tone="caption">
-          {isZh
-            ? 'Disclosure + CompactToolRow：轻量折叠行（成功态示例）。'
-            : 'Disclosure + CompactToolRow: lightweight fold (success tone demo).'}
-        </Text>
+        <Text tone="caption">{t('componentLibrary.overlayExample.disclosureCompactHint')}</Text>
         <Disclosure
           tone="success"
-          title={isZh ? '计划已更新' : 'Plan updated'}
+          title={t('componentLibrary.overlayExample.planUpdatedTitle')}
           meta="3"
-          description={isZh ? '适合轻量折叠信息。' : 'Good for lightweight collapsible detail.'}
+          description={t('componentLibrary.overlayExample.planUpdatedDescription')}
           defaultOpen
         >
           <CompactToolRow
             icon={<CheckIcon size={14} />}
-            label={isZh ? '完成组件库检查' : 'Checked component library'}
-            detail={isZh ? '无阻塞问题' : 'No blocking issue'}
+            label={t('componentLibrary.overlayExample.compactRowLabel')}
+            detail={t('componentLibrary.overlayExample.compactRowDetail')}
             tone="success"
           />
         </Disclosure>
       </Stack>
 
       <Stack gap="xs" className="min-w-0">
-        <Text tone="caption">
-          {isZh
-            ? 'ToolDisclosureCard：对话内工具块（ToolCallBlock 默认渲染）。'
-            : 'ToolDisclosureCard: chat tool blocks (ToolCallBlock default render).'}
-        </Text>
+        <Text tone="caption">{t('componentLibrary.overlayExample.toolCardHint')}</Text>
         <ToolDisclosureCard
-          title={isZh ? '工具调用' : 'Tool call'}
-          subtitle={isZh ? '参数与结果折叠展示' : 'Args and results fold away'}
+          title={t('componentLibrary.overlayExample.toolCallTitle')}
+          subtitle={t('componentLibrary.overlayExample.toolCallSubtitle')}
           statusTone="running"
           statusIcon={
             <span aria-hidden className="inline-block size-2 rounded-full bg-[var(--status-blue)]" />
@@ -91,27 +79,23 @@ export function DisclosureExamples(): ReactElement {
           <CompactToolRow
             icon={<TerminalIcon size={14} />}
             label="tsc --noEmit"
-            detail={isZh ? '运行中' : 'Running'}
+            detail={t('componentLibrary.overlayExample.runningDetail')}
             tone="running"
           />
         </ToolDisclosureCard>
       </Stack>
 
       <Stack gap="xs" className="min-w-0">
-        <Text tone="caption">
-          {isZh
-            ? 'CollapsibleBlockFrame：Widget 工具等调试块（可带 actions）。'
-            : 'CollapsibleBlockFrame: debug blocks such as widget tools (optional actions).'}
-        </Text>
+        <Text tone="caption">{t('componentLibrary.overlayExample.collapsibleHint')}</Text>
         <CollapsibleBlockFrame
           open={frameOpen}
-          title={isZh ? '调试片段' : 'Debug section'}
+          title={t('componentLibrary.overlayExample.debugSectionTitle')}
           meta="trace"
-          expandLabel={isZh ? '展开调试片段' : 'Expand debug section'}
-          collapseLabel={isZh ? '折叠调试片段' : 'Collapse debug section'}
+          expandLabel={t('componentLibrary.overlayExample.expandDebug')}
+          collapseLabel={t('componentLibrary.overlayExample.collapseDebug')}
           onOpenChange={setFrameOpen}
         >
-          <Text tone="secondary">{isZh ? '适合代码、Widget 或 Debug 详情。' : 'Useful for code, widget or debug detail.'}</Text>
+          <Text tone="secondary">{t('componentLibrary.overlayExample.debugBody')}</Text>
         </CollapsibleBlockFrame>
       </Stack>
     </Stack>
@@ -122,7 +106,8 @@ export const disclosureRecommendations = [
   {
     id: 'tool-catalog-category',
     title: 'Tool catalog categories',
-    description: 'ToolCatalogPanel stacks Disclosure with surface="muted", meta counts, and tool rows with trailing Checkbox.',
+    description:
+      'ToolCatalogPanel stacks Disclosure with surface="muted", meta counts, and tool rows with trailing Checkbox.',
     preview: (
       <Disclosure surface="muted" defaultOpen showDot={false} title="Filesystem" description="Scoped tools" meta="8">
         <Stack className="py-2">

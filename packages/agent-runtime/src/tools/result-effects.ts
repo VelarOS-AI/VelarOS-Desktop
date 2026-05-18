@@ -1,5 +1,6 @@
 import { WorkspaceMutationToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type { AgentEvent, StreamToolResultEffects } from '@velaros/core/types'
+import { asRecord, readBoolean } from '@velaros/core/utils/unknownJsonRecord'
 
 // ─── 工具名集合（原位于前端 chatStreamToolState，迁移至此） ──────────────────
 
@@ -54,27 +55,9 @@ export function isWorkspaceFileSuccessfulMutationTool(toolName: string): boolean
   return WorkspaceFileMutationTools.has(toolName) || LegacyWorkspaceFileMutationTools.has(toolName)
 }
 
-export function isWorkspaceMutationTool(toolName: string): boolean {
-  return WorkspaceMutationTools.has(toolName)
-}
-
-export function isBrowserContextMutationTool(toolName: string): boolean {
-  return BrowserContextMutationTools.has(toolName)
-}
-
 // ─── 内部工具函数 ─────────────────────────────────────────────────────────────
 
 type NoticeLike = Extract<AgentEvent, { type: 'notice' }>
-
-function asRecord(value: unknown): Nullable<Record<string, unknown>> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
-function readBoolean(record: Nullable<Record<string, unknown>>, key: string): Nullable<boolean> {
-  return record && typeof record[key] === 'boolean' ? (record[key]) : null
-}
 
 function readChangedRoot(record: Nullable<Record<string, unknown>>): Nullable<string> {
   if (!record) return null
@@ -170,8 +153,7 @@ function computeEffects(
     const action = record['action']
     const switched = readBoolean(record, 'switched')
     if ((action === 'add' || action === 'switch') && switched === false) return {}
-    if (action === 'list') return {}
-    return { workspaceRefresh: true, workspaceMutated: true }
+    return action === 'list' ? {} : { workspaceRefresh: true, workspaceMutated: true }
   }
 
   return {}

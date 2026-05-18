@@ -1,4 +1,4 @@
-import { getChatProviderPreset, getModelProviderManifest } from '@shared/constants/chat'
+import { getModelProviderManifest } from '@shared/constants/chat'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@shared/types'
 import { rendererIpc } from '@/ipc'
 
@@ -33,7 +33,7 @@ export async function validateProviderRuntimeConfig(
     }
   }
 
-  const preset = getChatProviderPreset(runtimeConfig.provider)
+  const preset = getModelProviderManifest(runtimeConfig.provider)
   if (!runtimeConfig.enabled || (runtimeConfig.apiKey.isBlank && !preset.apiKeyOptional)) {
     return { ok: false, message: null }
   }

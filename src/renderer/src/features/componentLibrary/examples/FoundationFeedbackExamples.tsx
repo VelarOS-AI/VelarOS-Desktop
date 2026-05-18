@@ -11,7 +11,6 @@ import {
   SettingsSection,
 } from '@velaros/ui-velar'
 
-import { useIsChinese } from '@/features/componentLibrary/examples/foundationExampleHooks'
 import {
   BadgePanelPlayground,
   badgePanelPlaygroundCode,
@@ -42,35 +41,33 @@ function MemorySaveActionCardPreview(): ReactElement {
 }
 
 export function BadgeExamples(): ReactElement {
-  const isZh = useIsChinese()
+  const { t } = useI18n()
 
   return (
     <Inline gap="sm" wrap="wrap">
-      <Badge>{isZh ? '就绪' : 'Ready'}</Badge>
-      <Badge variant="secondary">{isZh ? '草稿' : 'Draft'}</Badge>
-      <Badge variant="outline">{isZh ? '预览' : 'Preview'}</Badge>
-      <Badge variant="destructive">{isZh ? '阻塞' : 'Blocked'}</Badge>
+      <Badge>{t('componentLibrary.feedbackExample.badgeReady')}</Badge>
+      <Badge variant="secondary">{t('componentLibrary.feedbackExample.badgeDraft')}</Badge>
+      <Badge variant="outline">{t('componentLibrary.feedbackExample.badgePreview')}</Badge>
+      <Badge variant="destructive">{t('componentLibrary.feedbackExample.badgeBlocked')}</Badge>
     </Inline>
   )
 }
 
 export function PanelExamples(): ReactElement {
-  const isZh = useIsChinese()
+  const { t } = useI18n()
 
   return (
     <Stack gap="sm">
       <Panel variant="strong">
         <Stack gap="xs">
-          <Title level={5}>{isZh ? '强面板' : 'Strong panel'}</Title>
-          <Text>{isZh ? '用于主要分组内容。' : 'Use for primary grouped content.'}</Text>
+          <Title level={5}>{t('componentLibrary.feedbackExample.strongTitle')}</Title>
+          <Text>{t('componentLibrary.feedbackExample.strongText')}</Text>
         </Stack>
       </Panel>
       <Panel variant="inset">
         <Inline gap="sm" wrap="wrap">
           <CheckIcon size={15} />
-          <Text>
-            {isZh ? '内嵌表面让次级状态保持安静。' : 'Inset surfaces keep secondary states quiet.'}
-          </Text>
+          <Text>{t('componentLibrary.feedbackExample.insetText')}</Text>
         </Inline>
       </Panel>
     </Stack>
@@ -79,19 +76,17 @@ export function PanelExamples(): ReactElement {
 
 export function SettingsLayoutExamples(): ReactElement {
   const [enabled, setEnabled] = useState(true)
-  const isZh = useIsChinese()
+  const { t } = useI18n()
 
   return (
     <SettingsSection
-      title={isZh ? '模型设置' : 'Model settings'}
-      description={
-        isZh ? '设置页使用统一 section、card 和 row。' : 'Settings use section, card and row.'
-      }
+      title={t('componentLibrary.feedbackExample.settingsSectionTitle')}
+      description={t('componentLibrary.feedbackExample.settingsSectionDescription')}
     >
       <SettingsCard>
         <SettingsRow
-          title={isZh ? '自动保存' : 'Auto save'}
-          description={isZh ? '运行完成后保存会话状态。' : 'Persist session state after runs.'}
+          title={t('componentLibrary.feedbackExample.autoSaveTitle')}
+          description={t('componentLibrary.feedbackExample.autoSaveDescription')}
         >
           <Switch size="sm" tone="neutral" checked={enabled} onCheckedChange={setEnabled} />
         </SettingsRow>

@@ -32,6 +32,10 @@ import velaros from '@velaros/arch-guard-velaros'
  * 详细规则列表见 packages/arch-guard-velaros/README.md。
  */
 export default defineConfig({
+  // 分支风格等为建议级别（引擎里仅 severity: error 会 fail；此处显式写出便于查阅）
+  rules: {
+    'velaros/code-style/prefer-table-branching': { severity: 'info' },
+  },
   files: {
     roots: ['src', 'packages', 'scripts'],
     extensions: ['.ts', '.tsx', '.js', '.mjs'],

@@ -9,7 +9,7 @@ import type { GlobalMessageApiRef } from '@/contexts/globalMessageRef.types'
 import type { DevConsoleLocalStateSnapshot } from '@/features/devConsole/hooks/useDevConsoleLocalState'
 import { rendererIpc } from '@/ipc'
 
-/** Narrow slice of chat ledger hooks used when dispatching self-iteration prompts. */
+/** 派发 self-iteration 提示时所需的聊天台账钩子窄接口。 */
 interface SelfIterationLedgerDispatchSlice {
   ensureRun: (objective: string) => Promise<SelfIterationRunRecord>
   refresh: () => Promise<void>

@@ -4,8 +4,8 @@ import { rm } from 'node:fs/promises'
 import { isAbsolute, resolve, sep } from 'node:path'
 
 import {
-  isInternalWorkspaceDirectoryName,
-  isInternalWorkspaceEntryName,
+  WorkspaceInternalDirectoryNameSet,
+  WorkspaceInternalEntryNameSet,
 } from '@shared/constants/workspaceVisibility'
 import { AppError } from '@shared/error'
 import type { BrowserSiteContext, WorkspaceRootEntry } from '@shared/types'
@@ -532,7 +532,7 @@ class WorkspaceRootService {
     if (
       segments.some(
         (segment) =>
-          isInternalWorkspaceEntryName(segment) || isInternalWorkspaceDirectoryName(segment)
+          WorkspaceInternalEntryNameSet.has(segment) || WorkspaceInternalDirectoryNameSet.has(segment)
       )
     ) {
       throw new AppError('PERMISSION', '内部浏览器工作区只能在浏览器模式下单独访问。')

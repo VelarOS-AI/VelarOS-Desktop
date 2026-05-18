@@ -1,17 +1,17 @@
 import { isCommandToolName, isFileChangeToolName } from '@shared/constants/toolRendering'
 
 /**
- * Visual category for compact tool rows / default tool renders (leading icon).
- * Driven by canonical tool ids from the backend catalog.
+ * 紧凑工具行 / 默认工具渲染主图标的视觉分类。
+ * 由后端工具目录中的规范 tool id 驱动。
  */
 export type ToolLeadingKind =
   | 'command'
   | 'file-change'
   | 'plan'
   | 'search'
-  /** Read remote page / URL content (e.g. web_read). */
+  /** 读取远端页面 / URL 内容（如 web_read）。 */
   | 'browse-remote'
-  /** In-app browser automation + browser workspace tooling. */
+  /** 应用内浏览器自动化与工作区浏览器类工具。 */
   | 'browser'
   | 'memory'
   | 'knowledge'
@@ -19,7 +19,7 @@ export type ToolLeadingKind =
   | 'office-doc'
   | 'artifact'
   | 'widget'
-  /** read_file, velaros_workspace_read, read_symbol, etc. */
+  /** 本地读取：read_file、velaros_workspace_read、read_symbol 等。 */
   | 'read-local'
   | 'install'
   | 'system-tools'
@@ -32,9 +32,9 @@ export type ToolLeadingKind =
   | 'project-discovery-rescan'
   /** manage_workspace_roots */
   | 'workspace-roots-manage'
-  /** discover_projects、list_recent_projects */
+  /** 项目目录类工具：discover_projects、list_recent_projects 等。 */
   | 'project-catalog'
-  /** get_project_info、get_project_context */
+  /** 项目元数据类工具：get_project_info、get_project_context 等。 */
   | 'project-metadata'
   | 'generic'
 

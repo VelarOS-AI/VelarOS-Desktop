@@ -1,3 +1,5 @@
+import { isRecord, readNumberScalar as readNumber } from '@utils'
+
 export interface WorkbenchCommandHistoryItem {
   command: string
   lastRunAt: number
@@ -9,14 +11,6 @@ export interface WorkbenchCommandHistoryItem {
 const STORAGE_KEY = 'velaros.workbench.command-history.v1'
 const MAX_HISTORY_ITEMS = 8
 const log = typeof Log === 'undefined' ? null : Log.tag('workbench-command-history')
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value != null
-}
-
-function readNumber(value: unknown): Nullable<number> {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
-}
 
 function readCommandHistoryMap(
   storage = window.localStorage
@@ -63,7 +57,7 @@ function readCommandHistoryMap(
         .filter((item): item is WorkbenchCommandHistoryItem => !!item)
         .slice(0, MAX_HISTORY_ITEMS)
 
-      if (items.length) {
+      if (!items.isEmpty) {
         result[projectId] = items
       }
     }

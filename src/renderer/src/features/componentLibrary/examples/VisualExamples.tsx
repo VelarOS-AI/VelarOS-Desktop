@@ -4,25 +4,21 @@ import { Badge, Button, Inline, Panel, Stack } from '@velaros/ui-foundation'
 
 import { useI18n } from '@/i18n'
 
-function useIsChinese(): boolean {
-  return useI18n().locale === 'zh-CN'
-}
-
 export function MainWindowDomainExamples(): ReactElement {
-  const isZh = useIsChinese()
+  const { t } = useI18n()
 
   return (
     <Panel variant="muted">
       <Stack gap="sm">
         <Inline gap="sm" wrap="wrap">
-          <Badge variant="secondary">{isZh ? '主窗口' : 'Main window'}</Badge>
+          <Badge variant="secondary">{t('componentLibrary.visualExample.badgeMainWindow')}</Badge>
           <Badge variant="outline">--ui-*</Badge>
         </Inline>
         <Inline gap="sm" wrap="wrap">
           <Button size="sm" variant="outline">
-            {isZh ? '审阅' : 'Review'}
+            {t('componentLibrary.visualExample.review')}
           </Button>
-          <Button size="sm">{isZh ? '应用' : 'Apply'}</Button>
+          <Button size="sm">{t('componentLibrary.visualExample.apply')}</Button>
         </Inline>
       </Stack>
     </Panel>
@@ -30,13 +26,13 @@ export function MainWindowDomainExamples(): ReactElement {
 }
 
 export function EditorDomainExamples(): ReactElement {
-  const isZh = useIsChinese()
+  const { t } = useI18n()
 
   return (
     <div data-library-editor-sample>
       <div data-library-editor-toolbar>
         <span>main.tsx</span>
-        <span>{isZh ? 'Git：3 个文件' : 'Git: 3 files'}</span>
+        <span>{t('componentLibrary.visualExample.gitFiles')}</span>
       </div>
       <div data-library-editor-body>
         <span>src/renderer</span>

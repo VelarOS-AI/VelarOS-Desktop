@@ -21,7 +21,8 @@ const TableBranchCount = 5
 const preferTableBranching = defineCheck({
   id: 'velaros/code-style/prefer-table-branching',
   title: 'Prefer table/switch/ternary over repeated equality if-branches',
-  description: '同一 discriminant 的多个分支：2 用 ternary、3~4 用 switch、≥5 用 table lookup。',
+  description:
+    '（建议）同一 discriminant 的多个分支：2 用 ternary、3~4 用 switch、≥5 用 table lookup。非阻断，仅 readability。',
   verifies: [
     '识别 if-else-if 链全部为 `discriminant === literal` 的形态并报告。',
     '识别同层连续多个 `if (discriminant === literal)` 的形态并报告。',

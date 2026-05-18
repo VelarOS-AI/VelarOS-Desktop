@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+
 import {
   formatWorkspacePathForDisplay,
-  isAbsoluteWorkspacePath,
   resolveWorkspacePath,
 } from '../../../renderer/src/utils/workspace/workspacePath.utils'
 
@@ -24,7 +25,7 @@ test('resolveWorkspacePath leaves absolute paths unchanged', () => {
 
 test('resolveWorkspacePath falls back to the original path without a workspace root', () => {
   assert.equal(resolveWorkspacePath('assets/demo.mp4', null), 'assets/demo.mp4')
-  assert.equal(isAbsoluteWorkspacePath('assets/demo.mp4'), false)
+  assert.equal(platformCompatibility.isAbsolutePathText('assets/demo.mp4'), false)
 })
 
 test('resolveWorkspacePath does not join shell command text to the workspace root', () => {

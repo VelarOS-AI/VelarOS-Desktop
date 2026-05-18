@@ -4,7 +4,7 @@ import { test } from 'bun:test'
 
 import { TeamModelRouter } from '@velaros/agent-runtime'
 
-import { DefaultChatConfig, getChatProviderPreset } from '../../../shared/constants/chat'
+import { DefaultChatConfig, getModelProviderManifest } from '../../../shared/constants/chat'
 import { DefaultSystemConfig } from '../../../shared/constants/config'
 import {
   OpenRouterAutoModelId,
@@ -17,7 +17,7 @@ const OpenRouterChatConfig = {
   ...DefaultChatConfig,
   provider: 'openrouter',
   apiKey: '',
-  baseURL: getChatProviderPreset('openrouter').defaultBaseURL,
+  baseURL: getModelProviderManifest('openrouter').defaultBaseURL,
   model: OpenRouterAutoModelId,
 } satisfies ChatConfig
 
@@ -148,7 +148,7 @@ test('TeamModelRouter reuses one chat model for non-OpenRouter providers in Team
       ...DefaultChatConfig,
       provider: 'deepseek',
       apiKey: 'test-deepseek-key',
-      baseURL: getChatProviderPreset('deepseek').defaultBaseURL,
+      baseURL: getModelProviderManifest('deepseek').defaultBaseURL,
       model: 'deepseek-chat',
     },
     createSystemConfig()

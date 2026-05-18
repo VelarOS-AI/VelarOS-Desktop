@@ -22,7 +22,6 @@ import {
 } from '@velaros/ui-foundation'
 import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
 
-import { useIsChinese } from '@/features/componentLibrary/examples/foundationExampleHooks'
 import {
   ChoiceControlsPlayground,
   choiceControlsPlaygroundCode,
@@ -50,18 +49,14 @@ function MemoryKindSelectFieldPreview(): ReactElement {
 }
 
 function MemoryNotesTextareaPreview(): ReactElement {
-  const isZh = useIsChinese()
+  const { t } = useI18n()
 
   return (
     <Textarea
       rows={3}
       size="sm"
-      aria-label={isZh ? '备注' : 'Notes'}
-      defaultValue={
-        isZh
-          ? '与 MemoryEditDialog 相同：长说明使用独立 Textarea 字段。'
-          : 'Same as MemoryEditDialog: long copy lives in a dedicated Textarea field.'
-      }
+      aria-label={t('componentLibrary.formExample.notesAria')}
+      defaultValue={t('componentLibrary.formExample.notesDefault')}
     />
   )
 }
@@ -140,14 +135,14 @@ function MemorySearchInputPreview(): ReactElement {
 
 export function ChoiceGeneralComposerMenuSwitchPreview(): ReactElement {
   const [plan, setPlan] = useState(true)
-  const isZh = useIsChinese()
+  const { t } = useI18n()
 
   return (
     <Panel variant="inset" className="max-w-[320px]">
       <Flex align="center" gap="sm">
         <ListChecksIcon size={14} />
         <Text className="min-w-0 flex-1">
-          {isZh ? '规划模式（ChatInput 菜单行）' : 'Plan mode (ChatInput menu row)'}
+          {t('componentLibrary.formExample.planModeCaption')}
         </Text>
         <Switch size="sm" tone="neutral" checked={plan} onCheckedChange={setPlan} />
       </Flex>
@@ -158,12 +153,12 @@ export function ChoiceGeneralComposerMenuSwitchPreview(): ReactElement {
 export function InputExtensionExamples(): ReactElement {
   const [count, setCount] = useState(3)
   const [editor, setEditor] = useState('vscode')
-  const isZh = useIsChinese()
+  const { t } = useI18n()
 
   return (
     <Stack gap="sm">
       <Inline gap="sm" wrap="wrap">
-        <Label htmlFor="library-number-input">{isZh ? '步数' : 'Steps'}</Label>
+        <Label htmlFor="library-number-input">{t('componentLibrary.formExample.stepsLabel')}</Label>
         <NumberInput
           id="library-number-input"
           size="sm"
@@ -174,7 +169,7 @@ export function InputExtensionExamples(): ReactElement {
         />
         <Picker
           value={editor}
-          title={isZh ? '默认编辑器' : 'Default editor'}
+          title={t('componentLibrary.formExample.defaultEditorTitle')}
           icon={<FileTypeIcon fileName="app.tsx" size={14} />}
           options={[
             { value: 'vscode', label: 'Visual Studio Code' },
@@ -226,8 +221,9 @@ export const fieldRecommendations = [
   },
   {
     id: 'textarea-notes',
-    title: 'Long-form field',
-    description: 'Same as MemoryEditDialog body: Textarea size="sm" for multi-line user content.',
+    title: '长文本字段',
+    description:
+      '与 MemoryEditDialog 正文一致：Textarea 使用 size="sm"，承载多行用户输入。',
     preview: <MemoryNotesTextareaPreview />,
     code: `// components/settings/memory/MemoryEditDialog.tsx
 <Textarea
@@ -238,16 +234,10 @@ export const fieldRecommendations = [
   },
   {
     id: 'settings-memory-and-model-forms',
-    title: 'Settings memory, model and system form wiring',
+    title: '设置页：记忆 / 模型 / 系统表单串联',
     description:
-      'MemoryOverviewPanel, ModelSelectionControl, ModelProviderConfigCard, ModelSettingsStatusBlock, DefaultEditorSelectRow, and SystemPromptAppendField stack the same Input / Select / Textarea / SettingsRow primitives documented in this section—use them as reference implementations for dense settings instead of separate catalog leaves.',
-    code: `// Reference implementations
-// components/business/memory/MemoryOverviewPanel.tsx
-// components/business/model/ModelSelectionControl.tsx
-// components/business/model/ModelProviderConfigCard.tsx
-// components/business/model/ModelSettingsStatusBlock.tsx
-// components/business/system/DefaultEditorSelectRow.tsx
-// components/business/system/SystemPromptAppendField.tsx`,
+      'MemoryOverviewPanel、ModelSelectionControl、ModelProviderConfigCard、ModelSettingsStatusBlock、DefaultEditorSelectRow、SystemPromptAppendField 等在同一段设置密度下复用本节登记的 Input / Select / Textarea / SettingsRow，可作为密集设置参考实现，无需再拆额外目录叶子节点。',
+    code: `// 详见 components/business 下 MemoryOverviewPanel、ModelSelectionControl、ModelProviderConfigCard 等参考实现。`,
   },
 ]
 
@@ -256,7 +246,7 @@ export const choiceRecommendations = [
     id: 'quiet-switch',
     title: 'Permission row switch',
     description:
-      'Same as PermissionToggleCard: SettingsRow + Switch size="sm" without tone override for grouped settings.',
+      '与 PermissionToggleCard 一致：SettingsRow + Switch size="sm"，成组设置场景不覆写 tone。',
     preview: <PermissionSwitchRowPreview />,
     code: `// components/business/system/PermissionToggleCard.tsx
 <SettingsRow title={item.title} description={item.description}>
@@ -265,9 +255,9 @@ export const choiceRecommendations = [
   },
   {
     id: 'segmented-local-mode',
-    title: 'Strategy picker in settings card',
+    title: '设置卡片内的策略切换',
     description:
-      'Same as TeamModelMatrixCard: SegmentedControl in the card header next to dense typography, not app navigation.',
+      '与 TeamModelMatrixCard 一致：标题旁放 SegmentedControl，搭配紧凑排版；不要当成应用级导航。',
     preview: <TeamStrategySegmentPreview />,
     code: `// components/business/model/TeamModelMatrixCard.tsx
 <SegmentedControl
@@ -280,7 +270,7 @@ export const choiceRecommendations = [
     id: 'tool-catalog-checkbox',
     title: 'Tool row checkbox',
     description:
-      'Same as ToolCatalogPanel: Checkbox size="sm" at the end of a dense tool row with stacked copy.',
+      '与 ToolCatalogPanel 一致：密集工具行末尾放 Checkbox size="sm"，与堆叠文案对齐。',
     preview: <ToolCatalogCheckboxRowPreview />,
     code: `// components/business/tool/ToolCatalogPanel.tsx
 <Checkbox

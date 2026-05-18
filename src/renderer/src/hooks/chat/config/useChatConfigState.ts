@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import {
-  DefaultChatConfig, getChatProviderPreset, getVisibleProviderModels, } from '@shared/constants/chat'
+  DefaultChatConfig, getModelProviderManifest, getVisibleProviderModels, } from '@shared/constants/chat'
 import {
-  allowsCustomProviderModel, isOpenRouterCompatibleProvider, OpenRouterFreeModelId, } from '@shared/constants/modelCatalog'
+  CustomModelProviderIds,
+  isOpenRouterCompatibleProvider,
+  OpenRouterFreeModelId,
+} from '@shared/constants/modelCatalog'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { ChatConfig } from '@shared/types'
@@ -156,9 +159,9 @@ export function useChatConfigState({
   }, [refresh])
 
   const modelOptions = useMemo(() => {
-    const preset = getChatProviderPreset(config.provider)
+    const preset = getModelProviderManifest(config.provider)
     const values = [
-      allowsCustomProviderModel(config.provider) ? config.model : '',
+      CustomModelProviderIds.includes(config.provider) ? config.model : '',
       ...getVisibleProviderModels(config.provider, preset.modelSuggestions),
     ].filter((model, index, list) => !model.isBlank && list.indexOf(model) === index)
 

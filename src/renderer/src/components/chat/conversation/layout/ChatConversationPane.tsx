@@ -12,13 +12,24 @@ import { StyleUtils } from '@utils'
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
 import { Paragraph, ScrollArea, Stack } from '@velaros/ui-foundation'
 
-import type { ChatMessage, ChatProviderId, WorkspaceRootEntry } from '@shared/types'
+import type {
+  ChatMessage,
+  ChatProviderId,
+  ToolCallBlock as ToolCallBlockType,
+  WorkspaceRootEntry,
+} from '@shared/types'
+import {
+  SessionStickyDock,
+  type SessionStickyDockItem,
+  WorkspaceAutoApprovalNoticeCard,
+} from '@components/business/session'
 import { MessageBubble } from '@components/chat/conversation/bubbles/MessageBubble'
 import { ChatAwaitingInputCard } from '@components/chat/conversation/cards/ChatAwaitingInputCard'
 import { ChatConfirmationCard } from '@components/chat/conversation/cards/ChatConfirmationCard'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { ChatScrollNavigator } from '@components/chat/conversation/layout/ChatScrollNavigator'
 import { ChatTranscript } from '@components/chat/conversation/layout/ChatTranscript'
+import { ToolCallBlock } from '@components/debug'
 import type {
   ChatMessageRunMarker,
   ChatRuntimeState,
@@ -27,6 +38,10 @@ import type {
 } from '@hooks/chat'
 import { useInterval, useLatest, useTimerScope, useUnmount } from '@hooks/generic'
 import { getChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
+import {
+  getPlanToolBlockSignature,
+  isPlanToolBlockComplete,
+} from '@utils/tool/planToolBlock.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/ChatWindow.module.css'
@@ -74,11 +89,12 @@ export interface ChatConversationPaneProps {
   onResolveConfirmation?: (approved: boolean, rejectionMessage?: LooseOptional<string>) => void
   onSubmitInput?: (answer: string) => void | Promise<void>
   onRewindToMessage?: (messageId: string) => Promise<void>
+  onDismissStickyDockItem?: (itemId: string) => void
 }
 
 function normalizeLiveStatusText(value: string | undefined): string | undefined {
   const normalized = value?.trim()
-  return normalized && normalized.length > 0 ? normalized : undefined
+  return normalized && !normalized.isEmpty ? normalized : undefined
 }
 
 function useQueuedLiveStatusText(
@@ -107,7 +123,7 @@ function useQueuedLiveStatusText(
   const flushQueue = useCallback((): void => {
     clearTimer()
 
-    if (!enabledLatest.current || queueRef.current.length === 0) {
+    if (!enabledLatest.current || queueRef.current.isEmpty) {
       return
     }
 
@@ -120,7 +136,7 @@ function useQueuedLiveStatusText(
     }
 
     let queuedValue = queueRef.current.shift()
-    while (queueRef.current.length > 0 && Object.is(queuedValue, displayValueRef.current)) {
+    while (!queueRef.current.isEmpty && Object.is(queuedValue, displayValueRef.current)) {
       queuedValue = queueRef.current.shift()
     }
 
@@ -130,7 +146,7 @@ function useQueuedLiveStatusText(
       setDisplayValue(queuedValue)
     }
 
-    if (queueRef.current.length > 0) {
+    if (!queueRef.current.isEmpty) {
       timerRef.current = timers.after(LiveStatusMinVisibleMs, flushQueue, {
         label: 'chat.liveStatus.minVisible',
       })
@@ -163,14 +179,12 @@ function useQueuedLiveStatusText(
       return
     }
 
-    if (Object.is(nextValue, displayValueRef.current) && queueRef.current.length === 0) {
+    if (Object.is(nextValue, displayValueRef.current) && queueRef.current.isEmpty) {
       return
     }
 
-    const hasQueuedValue = queueRef.current.length > 0
-    const lastQueuedValue = hasQueuedValue
-      ? queueRef.current[queueRef.current.length - 1]
-      : undefined
+    const hasQueuedValue = !queueRef.current.isEmpty
+    const lastQueuedValue = hasQueuedValue ? queueRef.current.last : undefined
 
     if (!hasQueuedValue || !Object.is(nextValue, lastQueuedValue)) {
       queueRef.current.push(nextValue)
@@ -184,45 +198,63 @@ function useQueuedLiveStatusText(
   return displayValue
 }
 
+function getLatestPlanToolBlock(messages: ChatMessage[]): Nullable<ToolCallBlockType> {
+  for (let messageIndex = messages.length - 1; messageIndex >= 0; messageIndex -= 1) {
+    const message = messages[messageIndex]
+
+    if (message.role !== 'assistant') {
+      continue
+    }
+
+    for (let blockIndex = message.blocks.length - 1; blockIndex >= 0; blockIndex -= 1) {
+      const block = message.blocks[blockIndex]
+
+      if (block.type === 'tool-call' && block.toolName === 'update_plan') {
+        return block
+      }
+    }
+  }
+
+  return null
+}
+
 function formatWorkerThreadTarget(thread: ChatWorkerThread): Nullable<string> {
   const target = thread.workspaceTarget
   if (!target) {
     return null
   }
 
-  if (target.kind === 'project' || target.kind === 'session') {
-    const rootPath = target.rootPath?.trim()
-    if (!rootPath) {
-      return target.kind === 'project' ? 'project' : 'session'
+  switch (target.kind) {
+    case 'project':
+    case 'session': {
+      const rootPath = target.rootPath?.trim()
+      if (!rootPath) {
+        return target.kind === 'project' ? 'project' : 'session'
+      }
+
+      const parts = rootPath.split(/[\\/]/).filter((value) => !!value)
+      return parts[parts.length - 1] ?? rootPath
     }
-
-    const parts = rootPath.split(/[\\/]/).filter((value) => !!value)
-    return parts[parts.length - 1] ?? rootPath
+    case 'browser-site':
+      return target.browserUrl?.trim() || 'browser'
+    default:
+      return 'system'
   }
-
-  if (target.kind === 'browser-site') {
-    return target.browserUrl?.trim() || 'browser'
-  }
-
-  return 'system'
 }
 
 function WorkerThreadStatusText({ thread }: { thread: ChatWorkerThread }): ReactElement {
   const { t } = useI18n()
 
-  if (thread.status === 'completed') {
-    return <>{t('chat.workerThreadCompleted')}</>
+  switch (thread.status) {
+    case 'completed':
+      return <>{t('chat.workerThreadCompleted')}</>
+    case 'failed':
+      return <>{t('chat.workerThreadFailed')}</>
+    case 'pending':
+      return <>{t('chat.workerThreadPending')}</>
+    default:
+      return <>{t('chat.workerThreadRunning')}</>
   }
-
-  if (thread.status === 'failed') {
-    return <>{t('chat.workerThreadFailed')}</>
-  }
-
-  if (thread.status === 'pending') {
-    return <>{t('chat.workerThreadPending')}</>
-  }
-
-  return <>{t('chat.workerThreadRunning')}</>
 }
 
 function formatWorkerThreadList(
@@ -230,7 +262,7 @@ function formatWorkerThreadList(
   items: readonly string[],
   emptyLabel: string
 ): string {
-  if (!items.length) {
+  if ((items as string[]).isEmpty) {
     return `${label}: ${emptyLabel}`
   }
 
@@ -242,7 +274,7 @@ function createWorkerThreadMessages(
   t: ReturnType<typeof useI18n>['t']
 ): ChatMessage[] {
   const dag = thread.dag
-  const dependencyLines = dag?.dependencySummaries.length
+  const dependencyLines = dag && !dag.dependencySummaries.isEmpty
     ? dag.dependencySummaries.map((entry) => `${entry.nodeId}: ${entry.summary}`)
     : (dag?.dependencies ?? [])
   const coordinatorText = [
@@ -303,27 +335,28 @@ function createWorkerThreadMessages(
 type WorkerThreadLayoutKind = 'single' | 'two' | 'three' | 'grid'
 
 function resolveWorkerThreadLayoutKind(count: number): WorkerThreadLayoutKind {
-  if (count <= 1) {
-    return 'single'
+  switch (count) {
+    case 0:
+    case 1:
+      return 'single'
+    case 2:
+      return 'two'
+    case 3:
+      return 'three'
+    default:
+      return 'grid'
   }
-  if (count === 2) {
-    return 'two'
-  }
-  if (count === 3) {
-    return 'three'
-  }
-  return 'grid'
 }
 
 function formatWorkerThreadDagList(items: string[], emptyLabel: string): string {
-  return items.length ? items.join(', ') : emptyLabel
+  return !items.isEmpty ? items.join(', ') : emptyLabel
 }
 
 function WorkerThreadDagView({ threads }: { threads: ChatWorkerThread[] }): Nullable<ReactElement> {
   const { t } = useI18n()
   const dagThreads = threads.filter((thread) => !!thread.dag)
 
-  if (!dagThreads.length) {
+  if (dagThreads.isEmpty) {
     return null
   }
 
@@ -382,7 +415,7 @@ function WorkerThreadDagView({ threads }: { threads: ChatWorkerThread[] }): Null
                   {formatWorkerThreadDagList(expectedOutputs, t('chat.workerThreadDagEmptyValue'))}
                 </span>
               </div>
-              {dependencySummaries.length ? (
+              {!dependencySummaries.isEmpty ? (
                 <div className={styles.workerThreadDagNodeDetail}>
                   <span className={styles.workerThreadDagNodeLabel}>
                     {t('chat.workerThreadDagUpstream')}
@@ -519,6 +552,7 @@ export function ChatConversationPane({
   onResolveConfirmation,
   onSubmitInput,
   onRewindToMessage,
+  onDismissStickyDockItem,
 }: ChatConversationPaneProps): ReactElement {
   const { t } = useI18n()
     const objectAssemblySource524 = conversation
@@ -701,11 +735,61 @@ export function ChatConversationPane({
 
     return queuedMessages.length ? [...baseMessages, ...queuedMessages] : baseMessages
   }, [activeAwaitingInputMessageId, messages, queuedMessages])
+  const activeDockPlanBlock = useMemo(() => {
+    const latestPlanBlock = getLatestPlanToolBlock(messages)
+
+    return latestPlanBlock && !isPlanToolBlockComplete(latestPlanBlock) ? latestPlanBlock : null
+  }, [messages])
+  const activeDockPlanItemId = activeDockPlanBlock
+    ? `plan-update:${activeDockPlanBlock.toolCallId}`
+    : undefined
+  const activeDockPlanRevealKey = activeDockPlanBlock
+    ? getPlanToolBlockSignature(activeDockPlanBlock)
+    : undefined
+  const activeDockPlanSpotlightItemIds = useMemo(
+    () => (activeDockPlanItemId ? [activeDockPlanItemId] : []),
+    [activeDockPlanItemId]
+  )
   const inlineNoticeMessageId = isStreaming
     ? streamingAssistantMessageId
     : visibleMessages.last?.role === 'assistant'
       ? visibleMessages.last.id
       : undefined
+  const stickyDockItems = useMemo<SessionStickyDockItem[]>(
+    () => {
+      const dockItems = runtime.stickyDockItems.flatMap((item): SessionStickyDockItem[] => {
+        if (item.kind !== 'workspace-auto-approval') {
+          return []
+        }
+
+        return [
+          {
+            id: item.id,
+            createdAt: item.createdAt,
+            content: (
+              <WorkspaceAutoApprovalNoticeCard
+                notice={item.notice}
+                onDismiss={
+                  onDismissStickyDockItem ? () => onDismissStickyDockItem(item.id) : undefined
+                }
+              />
+            ),
+          },
+        ]
+      })
+
+      if (activeDockPlanBlock && activeDockPlanItemId) {
+        dockItems.push({
+          id: activeDockPlanItemId,
+          createdAt: activeDockPlanBlock.finishedAt ?? activeDockPlanBlock.startedAt,
+          content: <ToolCallBlock block={activeDockPlanBlock} compact />,
+        })
+      }
+
+      return dockItems
+    },
+    [activeDockPlanBlock, activeDockPlanItemId, onDismissStickyDockItem, runtime.stickyDockItems]
+  )
 
   return (
     <section className={cx('chatPane', variant === 'side' && 'chatPaneSide')}>
@@ -724,6 +808,13 @@ export function ChatConversationPane({
               {isLoadingOlderMessages ? '...' : null}
             </div>
           ) : null}
+          <SessionStickyDock
+            variant={variant}
+            items={stickyDockItems}
+            autoRevealKey={activeDockPlanRevealKey}
+            autoRevealDurationMs={2000}
+            spotlightItemIds={activeDockPlanSpotlightItemIds}
+          />
           <ChatTranscript
             messages={visibleMessages}
             sessionId={sessionId}
@@ -737,6 +828,7 @@ export function ChatConversationPane({
               message.id === inlineNoticeMessageId ? inlineNotice : null
             }
             showToolDetails
+            hidePlanToolBlocks={!!activeDockPlanBlock}
             planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
             latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
             activeWorkspaceRoot={activeWorkspaceRoot}
@@ -771,6 +863,7 @@ export function ChatConversationPane({
               sessionId={sessionId}
               inlineNotice={inlineNotice}
               showToolDetails
+              hidePlanToolBlocks={!!activeDockPlanBlock}
               planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
               latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
               activeWorkspaceRoot={activeWorkspaceRoot}

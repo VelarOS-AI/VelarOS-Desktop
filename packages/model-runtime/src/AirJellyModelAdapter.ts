@@ -9,6 +9,7 @@ import type {
 } from '@ai-sdk/provider'
 
 import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
 import type { ChatProviderId } from '@velaros/core/types'
 
 import { type AirJellyAgentModelConfig, airJellyGatewayClient } from './AirJellyGatewayClient'
@@ -18,6 +19,8 @@ import { ModelAdapter } from './ModelAdapter'
 type GatewayFetch = typeof fetch
 type GatewayFetchInit = Parameters<GatewayFetch>[1]
 type ProviderOptions = NonNullable<LanguageModelV3CallOptions['providerOptions']>
+
+const openRouterReasoningMergeLog = logRuntime.tag('AirJellyOpenRouterReasoningMerge')
 
 const CLAUDE_REASONING_MODEL_MATCHERS = [
   /claude-(?:opus|sonnet|haiku)-(?:latest|4(?:[.-]\d+)?)/i,
@@ -275,7 +278,10 @@ function applyAirJellyOpenRouterReasoningRequestBody(
         reasoning: mergeOpenRouterReasoning(body.reasoning),
       }),
     }
-  } catch {
+  } catch (error) {
+    openRouterReasoningMergeLog.debug('解析 Gateway OpenRouter body 失败，跳过 reasoning 合并', {
+      error: String(error),
+    })
     return init
   }
 }

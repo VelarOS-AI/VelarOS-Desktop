@@ -1,7 +1,6 @@
 import type { BrowserSiteContext, WorkspaceRootEntry } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import {
-  areBrowserSiteUrlsEquivalent,
   formatBrowserAddressLabel,
   getBrowserSiteKey,
   normalizeBrowserDisplayUrl,
@@ -41,13 +40,6 @@ export function getWorkspaceRootDisplayName(root: WorkspaceRootEntry): string {
 
 export function getBrowserWorkspaceLabel(url: string): string {
   return formatBrowserAddressLabel(url, url)
-}
-
-export function isBrowserWorkspaceUrlActive(
-  activeUrl: string | undefined,
-  candidateUrl: string | undefined
-): boolean {
-  return areBrowserSiteUrlsEquivalent(activeUrl, candidateUrl)
 }
 
 export function normalizeBrowserWorkspaceUrls(urls: Array<string | undefined>): string[] {

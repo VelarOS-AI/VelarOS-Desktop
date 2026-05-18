@@ -1,3 +1,9 @@
+import {
+  isRecord,
+  readNumberScalar as readNumber,
+  readStringScalar as readString,
+} from '@utils'
+
 export interface WorkbenchProject {
   id: string
   name: string
@@ -9,18 +15,6 @@ export interface WorkbenchProject {
 
 const STORAGE_KEY = 'velaros.workbench.projects.v1'
 const log = typeof Log === 'undefined' ? null : Log.tag('workbench-projects')
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value != null
-}
-
-function readString(value: unknown): Nullable<string> {
-  return typeof value === 'string' && value.trim() ? value : null
-}
-
-function readNumber(value: unknown): Nullable<number> {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
-}
 
 function getProjectName(rootPath: string): string {
   const normalized = rootPath.replace(/[\\/]+$/g, '')

@@ -82,11 +82,11 @@
 
 .planStepRunning .stepIcon,
 .planStepRunning .stepStatus {
-  color: var(--status-green);
+  color: var(--status-blue);
 }
 
 .planStepRunning .stepStatus {
-  background: rgba(21, 128, 61, 0.1);
+  background: var(--status-blue-soft);
 }
 
 .planStepCompleted .stepIcon,
@@ -121,8 +121,8 @@
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: var(--status-green);
-  box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.18);
+  background: var(--status-blue);
+  box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.18);
   animation: plan-running-dot 1.8s ease-in-out infinite;
 }
 
@@ -134,12 +134,12 @@
 @keyframes plan-running-dot {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.18);
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.18);
     opacity: 0.76;
   }
 
   50% {
-    box-shadow: 0 0 0 8px rgba(21, 128, 61, 0);
+    box-shadow: 0 0 0 8px rgba(37, 99, 235, 0);
     opacity: 1;
   }
 }

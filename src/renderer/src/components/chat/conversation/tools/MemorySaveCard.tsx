@@ -86,7 +86,7 @@ export function MemorySaveCard({
                 <div className={styles.memorySaveDialogValue}>{memory.source}</div>
               </div>
             ) : null}
-            {memory.tags.length ? (
+            {!memory.tags.isEmpty ? (
               <div>
                 <div className={styles.memorySaveDialogLabel}>{t('chat.memoryCardTags')}</div>
                 <div className={styles.memorySaveTagRow}>

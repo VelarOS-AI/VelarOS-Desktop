@@ -14,6 +14,7 @@ import type {
   StreamTurnContextPayload,
   StreamUsageTelemetryPayload,
   StreamWorkerThreadPayload,
+  WorkspaceAutoApprovalNotice,
 } from '@shared/types'
 import type { TeamExecutionPhase, TeamStrategy } from '@shared/types'
 
@@ -68,6 +69,22 @@ export interface ChatRuntimeContextCompactionState {
   error: Nullable<string>
 }
 
+export interface StickyDockWorkspaceAutoApprovalItem {
+  kind: 'workspace-auto-approval'
+  id: string
+  createdAt: number
+  notice: WorkspaceAutoApprovalNotice
+}
+
+export interface StickyDockPlanUpdateItem {
+  kind: 'plan-update'
+  id: string
+  createdAt: number
+  summary: string
+}
+
+export type StickyDockItem = StickyDockWorkspaceAutoApprovalItem | StickyDockPlanUpdateItem
+
 export interface ChatRuntimeState {
   status: ChatRunStatus
   teamPhase: Nullable<TeamExecutionPhase>
@@ -89,6 +106,10 @@ export interface ChatRuntimeState {
   awaitingConfirmationMessage: Nullable<string>
   awaitingInputExecutionId: Nullable<string>
   awaitingInputQuestion: Nullable<string>
+  /**
+   * 会话顶栏提醒队列（工作区全局批准、计划更新等），不进入消息流。
+   */
+  stickyDockItems: StickyDockItem[]
 }
 
 export type ChatTraceEventKind =

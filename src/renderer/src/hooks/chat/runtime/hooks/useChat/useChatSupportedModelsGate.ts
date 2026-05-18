@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 
-import { getChatProviderPreset, getVisibleProviderModels } from '@shared/constants/chat'
+import { getModelProviderManifest, getVisibleProviderModels } from '@shared/constants/chat'
 import type { ChatProviderId } from '@shared/types'
 import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
 
@@ -18,7 +18,7 @@ export function useChatSupportedModelsGateEffect(params: {
     }
 
     const supportedModels = new Set(
-      getVisibleProviderModels(chatProvider, getChatProviderPreset(chatProvider).modelSuggestions)
+      getVisibleProviderModels(chatProvider, getModelProviderManifest(chatProvider).modelSuggestions)
     )
 
     setState((prev) => {

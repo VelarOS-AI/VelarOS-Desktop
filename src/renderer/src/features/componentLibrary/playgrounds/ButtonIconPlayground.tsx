@@ -92,8 +92,7 @@ export function ButtonIconPlayground() {
 `.trim()
 
 export function ButtonIconPlayground(): ReactElement {
-  const { locale } = useI18n()
-  const isZh = locale === 'zh-CN'
+  const { t } = useI18n()
   const [variant, setVariant] = useState<ButtonVariant>('default')
   const [size, setSize] = useState<ButtonSize>('sm')
   const [disabled, setDisabled] = useState(false)
@@ -107,8 +106,8 @@ export function ButtonIconPlayground(): ReactElement {
     <Stack gap="md">
       <SettingsCard>
         <SettingsRow
-          title={isZh ? 'Button.variant' : 'Button.variant'}
-          description={isZh ? '主按钮视觉语气' : 'Primary button visual tone'}
+          title={t('componentLibrary.buttonIconPlayground.variantTitle')}
+          description={t('componentLibrary.buttonIconPlayground.variantDescription')}
         >
           <SegmentedControl
             value={variant}
@@ -117,20 +116,20 @@ export function ButtonIconPlayground(): ReactElement {
           />
         </SettingsRow>
         <SettingsRow
-          title={isZh ? 'Button.size' : 'Button.size'}
-          description={isZh ? 'sm · default · lg' : 'sm · default · lg'}
+          title={t('componentLibrary.buttonIconPlayground.sizeTitle')}
+          description={t('componentLibrary.buttonIconPlayground.sizeDescription')}
         >
           <SegmentedControl value={size} options={buttonSizeOptions} onChange={(v) => setSize(v)} />
         </SettingsRow>
         <SettingsRow
-          title={isZh ? '禁用' : 'disabled'}
-          description={isZh ? '同时作用于两个控件' : 'Applies to both controls'}
+          title={t('componentLibrary.buttonIconPlayground.disabledTitle')}
+          description={t('componentLibrary.buttonIconPlayground.disabledDescription')}
         >
           <Switch size="sm" tone="neutral" checked={disabled} onCheckedChange={setDisabled} />
         </SettingsRow>
         <SettingsRow
           title="IconButton.variant"
-          description={isZh ? '工具栏常用 ghost / outline' : 'Toolbar ghost / outline'}
+          description={t('componentLibrary.buttonIconPlayground.toolbarHint')}
         >
           <SegmentedControl
             value={iconVariant}
@@ -149,10 +148,10 @@ export function ButtonIconPlayground(): ReactElement {
       <Panel variant="inset">
         <Inline gap="sm" wrap="wrap" align="center">
           <Button variant={variant} size={buttonSizeProp} disabled={disabled}>
-            {isZh ? '保存' : 'Save'}
+            {t('componentLibrary.buttonIconPlayground.save')}
           </Button>
           <IconButton
-            label={isZh ? '设置' : 'Settings'}
+            label={t('componentLibrary.buttonIconPlayground.settings')}
             variant={iconVariant}
             size={iconSizeProp}
             disabled={disabled}

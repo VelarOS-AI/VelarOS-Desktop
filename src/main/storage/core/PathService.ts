@@ -62,7 +62,7 @@ class StoragePathService extends Singleton {
     try {
       mkdirSync(path, { recursive: true })
     } catch (error) {
-      this.log.warn('failed to ensure directory; returning path anyway', { path, error })
+      this.log.warn('创建目录失败，仍返回原路径', { path, error })
     }
     return path
   }

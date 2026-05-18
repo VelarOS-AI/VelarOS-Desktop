@@ -2,12 +2,12 @@ import { useCallback, useEffect } from 'react'
 
 import {
   ChatProviderPresets,
-  getChatProviderPreset,
+  getModelProviderManifest,
   getDefaultProviderRuntimeConfig,
   getResolvedProviderModel,
   getVisibleProviderModels,
 } from '@shared/constants/chat'
-import { allowsCustomProviderModel } from '@shared/constants/modelCatalog'
+import { CustomModelProviderIds } from '@shared/constants/modelCatalog'
 import type { AgentProviderRuntimeConfig, ChatConfig, ChatProviderId } from '@shared/types'
 import {
   type ProviderValidationState,
@@ -49,7 +49,7 @@ export function useProviderModelSettings({
   updateConfig,
   t,
 }: UseProviderModelSettingsOptions): UseProviderModelSettingsReturn {
-  const providerPreset = getChatProviderPreset(config.provider)
+  const providerPreset = getModelProviderManifest(config.provider)
   const {
     getProviderValidationState,
     applyProviderValidationState,
@@ -86,7 +86,7 @@ export function useProviderModelSettings({
 
   const applyProviderPreset = useCallback(
     (provider: ChatProviderId): void => {
-      const nextPreset = getChatProviderPreset(provider)
+      const nextPreset = getModelProviderManifest(provider)
       const nextRuntimeConfig =
         providerRuntimeConfigs.find((item) => item.provider === provider) ??
         getDefaultProviderRuntimeConfig(provider)
@@ -124,7 +124,7 @@ export function useProviderModelSettings({
   const modelValues = [
     ...new Set(
       [
-        allowsCustomProviderModel(config.provider) ? config.model : '',
+        CustomModelProviderIds.includes(config.provider) ? config.model : '',
         ...getVisibleProviderModels(config.provider, providerPreset.modelSuggestions),
       ].filter((value) => !!value)
     ),

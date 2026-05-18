@@ -29,7 +29,7 @@ export interface TopBarPortalContentProps {
   onToggleTargetChat: () => void
 }
 
-/** Right-side controls ported into `DEV_CONSOLE_TOPBAR_CONTROLS_ID` via `createPortal`. */
+/** 通过 `createPortal` 注入到 `DEV_CONSOLE_TOPBAR_CONTROLS_ID` 的右侧控件区。 */
 export function TopBarPortalContent({
   worktreeGit,
   promotionMerge,

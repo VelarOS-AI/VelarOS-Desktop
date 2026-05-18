@@ -4,6 +4,7 @@ import { streamText } from 'ai'
 
 import { buildMemoryTemplateMetadata } from '@velaros/core/memory/memoryTemplateContract'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
+import { isRecord } from '@velaros/core/utils/unknownJsonRecord'
 import type { MemoryDomain } from '@velaros/memory-knowledge'
 import { AgentModelResolver } from '@velaros/model-runtime'
 
@@ -335,7 +336,7 @@ class MemoryCurationService {
     input: NormalizedMemoryInput,
     allowSplit: boolean
   ): CuratedMemoryDraft[] {
-    const sourceDrafts = drafts.length ? drafts : this.buildFallbackDrafts(input, allowSplit)
+    const sourceDrafts = !drafts.isEmpty ? drafts : this.buildFallbackDrafts(input, allowSplit)
     const normalized: CuratedMemoryDraft[] = []
 
     for (const draft of sourceDrafts) {
@@ -363,7 +364,7 @@ class MemoryCurationService {
     }
 
     const limited = normalized.slice(0, allowSplit ? CurationMaxMemories : 1)
-    return limited.length ? limited : this.buildFallbackDrafts(input, allowSplit)
+    return !limited.isEmpty ? limited : this.buildFallbackDrafts(input, allowSplit)
   }
 
   private buildFallbackDrafts(
@@ -442,7 +443,7 @@ class MemoryCurationService {
       chunks.push(current)
     }
 
-    return chunks.length ? chunks : [this.truncateText(content, maxLength)]
+    return !chunks.isEmpty ? chunks : [this.truncateText(content, maxLength)]
   }
 
   private splitOversizedBlock(block: string, maxLength: number): string[] {
@@ -701,7 +702,7 @@ class MemoryCurationService {
         return key.length > 0 && !existingLineKeys.has(key)
       })
 
-    return incomingLines.length
+    return !incomingLines.isEmpty
       ? [existing, '补充更新', incomingLines.join('\n')].join('\n\n')
       : existing
   }
@@ -783,7 +784,7 @@ class MemoryCurationService {
   }
 
   private isJsonObject(value: unknown): value is JsonObject {
-    return !!value && typeof value === 'object' && !Array.isArray(value)
+    return isRecord(value)
   }
 
   private readString(value: unknown, fallback: string): string {

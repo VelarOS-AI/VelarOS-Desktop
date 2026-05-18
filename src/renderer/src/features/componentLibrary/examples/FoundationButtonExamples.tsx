@@ -4,7 +4,6 @@ import { MagnifyingGlassIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
 import { Button, Inline, Stack, Switch, Text } from '@velaros/ui-foundation'
 import { CopyButton, DeleteOutlineIconButton } from '@velaros/ui-velar'
 
-import { useIsChinese } from '@/features/componentLibrary/examples/foundationExampleHooks'
 import {
   GhostIconSmPreview,
   TwoButtonDialogFooterPreview,
@@ -58,19 +57,19 @@ function CreateSkillIconPreview(): ReactElement {
 
 export function ButtonAuxiliaryExamples(): ReactElement {
   const [deleteBordered, setDeleteBordered] = useState(false)
-  const isZh = useIsChinese()
+  const { t } = useI18n()
 
   return (
     <Stack gap="sm">
       <Inline gap="sm" align="center" wrap="wrap">
         <CopyButton
           value="bun run typecheck:web"
-          label={isZh ? '复制命令' : 'Copy command'}
-          copiedLabel={isZh ? '已复制' : 'Copied'}
+          label={t('componentLibrary.buttonAuxiliaryExample.copyLabel')}
+          copiedLabel={t('componentLibrary.buttonAuxiliaryExample.copiedLabel')}
           variant="outline"
         />
         <DeleteOutlineIconButton
-          label={isZh ? '删除' : 'Delete'}
+          label={t('componentLibrary.buttonAuxiliaryExample.deleteLabel')}
           bordered={deleteBordered}
           onClick={() => undefined}
         />
@@ -79,13 +78,9 @@ export function ButtonAuxiliaryExamples(): ReactElement {
           tone="neutral"
           checked={deleteBordered}
           onCheckedChange={setDeleteBordered}
-          aria-label={isZh ? '删除按钮描边' : 'Delete button bordered'}
+          aria-label={t('componentLibrary.buttonAuxiliaryExample.deleteBorderedAria')}
         />
-        <Text tone="caption">
-          {isZh
-            ? '切换 DeleteOutlineIconButton 的 bordered（MemoryBatchActionDock）。'
-            : 'Toggle DeleteOutlineIconButton bordered (MemoryBatchActionDock).'}
-        </Text>
+        <Text tone="caption">{t('componentLibrary.buttonAuxiliaryExample.borderedToggleHint')}</Text>
       </Inline>
     </Stack>
   )

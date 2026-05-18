@@ -1,6 +1,7 @@
 import type { ModelMessage } from 'ai'
 
 import { AppError } from '@velaros/core/error'
+import { coerceTrimmedString, isRecord } from '@velaros/core/utils/unknownJsonRecord'
 
 interface ToolCallReference {
   messageIndex: number
@@ -22,14 +23,6 @@ export interface ModelHistoryValidationResult {
 export interface AssertValidModelHistoryOptions {
   phase: 'stream' | 'query'
   turn: Nullable<number>
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
-}
-
-function readString(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : ''
 }
 
 function addIssue(
@@ -99,8 +92,8 @@ export function validateModelHistory(
           return
         }
 
-        const toolCallId = readString(part.toolCallId)
-        const toolName = readString(part.toolName)
+        const toolCallId = coerceTrimmedString(part.toolCallId)
+        const toolName = coerceTrimmedString(part.toolName)
         if (!toolCallId) {
           addIssue(issues, messageIndex, role, 'tool-call 缺少 toolCallId')
           return
@@ -130,7 +123,7 @@ export function validateModelHistory(
       return
     }
 
-    if (!message.content.length) {
+    if (message.content.isEmpty) {
       addIssue(issues, messageIndex, role, 'tool 消息不能为空')
       return
     }
@@ -146,8 +139,8 @@ export function validateModelHistory(
         return
       }
 
-      const toolCallId = readString(part.toolCallId)
-      const toolName = readString(part.toolName)
+      const toolCallId = coerceTrimmedString(part.toolCallId)
+      const toolName = coerceTrimmedString(part.toolName)
       if (!toolCallId) {
         addIssue(issues, messageIndex, role, 'tool-result 缺少 toolCallId')
         return
@@ -197,7 +190,7 @@ export function validateModelHistory(
   }
 
   return {
-    valid: !issues.length,
+    valid: issues.isEmpty,
     issues,
   }
 }

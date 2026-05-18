@@ -6,8 +6,8 @@ import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { syncWorkspaceForActiveChatSession } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 
 import {
-  hasPendingSessionWorkspacePayloadHydration,
-  hydrateSessionWorkspacePayload,
+  applyWorkspacePayloadSnapshotToSession,
+  sessionNeedsWorkspacePayloadHydration,
 } from '../../../state/session/chatSessionState'
 
 export function useEnsureSessionWorkspacePayloadsHydrated(
@@ -25,7 +25,7 @@ export function useEnsureSessionWorkspacePayloadsHydrated(
       }
 
       const session = stateRef.current.sessions.find((entry) => entry.id === sessionId)
-      if (!session || !hasPendingSessionWorkspacePayloadHydration(session)) {
+      if (!session || !sessionNeedsWorkspacePayloadHydration(session)) {
         return
       }
 
@@ -35,7 +35,7 @@ export function useEnsureSessionWorkspacePayloadsHydrated(
         setState((prev) => ({
           ...prev,
           sessions: prev.sessions.map((entry) =>
-            entry.id === sessionId ? hydrateSessionWorkspacePayload(entry, snapshot) : entry
+            entry.id === sessionId ? applyWorkspacePayloadSnapshotToSession(entry, snapshot) : entry
           ),
         }))
       })().finally(() => {

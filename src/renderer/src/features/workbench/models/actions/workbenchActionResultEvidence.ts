@@ -1,3 +1,11 @@
+import {
+  asRecord,
+  readBoolean,
+  readNumber,
+  readRecordsArray,
+  readString,
+} from '@utils'
+
 import { isCommandToolName } from '@shared/constants/toolRendering'
 import type { ChatMessage, ContentBlock, ToolCallBlock } from '@shared/types'
 import { extractMessageFileChangeDescriptors } from '@utils/chat/messageFileChangeSummary.utils'
@@ -20,44 +28,6 @@ export interface WorkbenchActionRunResultEvidence {
   resultDetails: Nullable<string>
   changedFiles: string[]
   verificationEvidence: Nullable<WorkbenchActionRunVerificationEvidence>
-}
-
-function asRecord(value: unknown): Nullable<Record<string, unknown>> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
-function readString(record: Nullable<Record<string, unknown>>, key: string): Nullable<string> {
-  const value = record?.[key]
-  if (typeof value !== 'string') {
-    return null
-  }
-
-  const trimmed = value.trim()
-  return trimmed.length ? trimmed : null
-}
-
-function readNumber(record: Nullable<Record<string, unknown>>, key: string): Nullable<number> {
-  const value = record?.[key]
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
-}
-
-function readBoolean(record: Nullable<Record<string, unknown>>, key: string): Nullable<boolean> {
-  const value = record?.[key]
-  return typeof value === 'boolean' ? value : null
-}
-
-function readRecordsArray(
-  record: Nullable<Record<string, unknown>>,
-  key: string
-): Array<Record<string, unknown>> {
-  const value = record?.[key]
-  if (!Array.isArray(value)) {
-    return []
-  }
-
-  return value.map(asRecord).filter((item): item is Record<string, unknown> => !!item)
 }
 
 function normalizeText(value: string): string {
@@ -90,7 +60,7 @@ function extractMessageText(message: ChatMessage | undefined): string {
   return message.blocks
     .filter((block): block is Extract<ContentBlock, { type: 'text' }> => block.type === 'text')
     .map((block) => block.text.trimEnd())
-    .filter((text) => text.trim().length > 0)
+    .filter((text) => !text.trim().isBlank)
     .join('\n\n')
     .trim()
 }
@@ -140,7 +110,7 @@ function readCommandOutputSummary(
     error,
   ].filter((part): part is string => !!part)
 
-  if (!parts.length) {
+  if (parts.isEmpty) {
     return null
   }
 
@@ -211,7 +181,7 @@ function buildVerificationPlanEvidence(
     command: lastStep ? readStepCommand(lastStep) : readCommand(block, result),
     success,
     exitCode: readNumber(lastStepResult, 'exitCode'),
-    summary: summaryParts.length
+    summary: !summaryParts.isEmpty
       ? truncate(summaryParts.join('\n'), VERIFICATION_SUMMARY_LIMIT)
       : null,
   }

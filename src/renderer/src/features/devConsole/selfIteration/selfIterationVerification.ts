@@ -1,3 +1,10 @@
+import {
+  isRecord,
+  readBooleanScalar as readBoolean,
+  readNumberScalar as readNumber,
+  readStringScalar as readString,
+} from '@utils'
+
 import type { WorkspaceVerificationKind, WorkspaceVerificationStatus } from '@shared/types'
 import type { ChatTraceEvent } from '@hooks/chat'
 
@@ -24,21 +31,7 @@ export interface SelfIterationVerificationEvidence {
 const VERIFICATION_COMMAND_PATTERN =
   /\b(check|test|typecheck|tsc|lint|eslint|biome|build|vitest|jest|playwright|cypress)\b/i
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value != null
-}
 
-function readString(value: unknown): Nullable<string> {
-  return typeof value === 'string' && value.trim() ? value : null
-}
-
-function readNumber(value: unknown): Nullable<number> {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
-}
-
-function readBoolean(value: unknown): Nullable<boolean> {
-  return typeof value === 'boolean' ? value : null
-}
 
 function readVerificationKind(value: unknown): WorkspaceVerificationKind {
   return value === 'build' ||
@@ -182,7 +175,7 @@ export function formatVerificationEvidenceForPrompt(
     return '验证证据：不可用'
   }
 
-  const issues = evidence.issues.length
+  const issues = !evidence.issues.isEmpty
     ? evidence.issues.map((issue) => `- ${issue}`).join('\n')
     : '无'
 

@@ -43,7 +43,7 @@
 ## 聊天状态与持久化（摘要）
 
 - 会话正文与渲染状态的 **权威存储** 为主进程写入的 **`{sessionWorkspaceDir}/chat-state-v1.json`**（见 `src/main/storage/chat/StateStore.ts`）。
-- Renderer 侧 `loadInitialState()` **只同步返回占位状态**；真实会话列表由 `loadAllSessionsFromDisk()` 等异步路径注入（见 `useChatDiskHydrate` 与 `chatSessionPersistence.ts`）。
+- Renderer 侧 `createInitialState()` **只同步返回占位状态**；真实会话列表由 `loadAllSessionsFromDisk()` 等异步路径注入（见 `useChatDiskHydrate` 与 `chatSessionPersistence.ts`）。
 - **不再**使用浏览器 `localStorage` / `sessionStorage` 保存整份会话列表；仅有少量全局 UI 提示类 key 可能仍用 `localStorage`。
 - 大 payload（工具结果摘要、需回放的用户 `serialized` 等）走 workspace 下的 `.velaros-chat-payloads.json` 等机制，详见 [chat-session-persistence.md](./chat-session-persistence.md)。
 

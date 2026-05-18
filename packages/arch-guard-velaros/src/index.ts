@@ -13,6 +13,7 @@ import { importsChecks } from '@velaros/arch-guard/checks/imports'
 import { dependencyVersionConsistency, packagesChecks } from '@velaros/arch-guard/checks/packages'
 
 import { velarosCodeStyleChecks } from './checks/code-style'
+import { velarosPromptChecks } from './checks/prompts'
 import { legacyVelarosChecks } from './legacy-bridge'
 import { VelarosPaths } from './paths'
 import {
@@ -76,6 +77,7 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
   const projectChecks = [
     ...(includeLegacyChecks ? legacyVelarosChecks : []),
     ...(includeVelarosCodeStyle ? velarosCodeStyleChecks : []),
+    ...velarosPromptChecks,
     // 这些 generic checks 与 VelarOS 旧 legacy 检查行为等价，已正式迁移过来取代之：
     //  - 旧 velaros/docs-harness   → docs/* 三件套
     //  - 旧 velaros/renderer-i18n-parity → i18n/locale-key-parity

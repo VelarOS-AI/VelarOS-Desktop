@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
+import { isRecord } from '@utils'
 
 import { normalizeExecutionStepCount } from '@shared/constants/steps'
 import {
@@ -29,10 +30,6 @@ type OpenRouterTeamWorkerTemplate = {
 type OpenRouterTeamConfigTemplate = {
   version: typeof TeamModelConfigTemplateVersion
   strategies: Record<TeamStrategy, Record<TeamWorkerType, OpenRouterTeamWorkerTemplate>>
-}
-
-function isRecord(value: unknown): value is UnknownRecord {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
 }
 
 function normalizeStringList(value: unknown, fallback: string[]): string[] {

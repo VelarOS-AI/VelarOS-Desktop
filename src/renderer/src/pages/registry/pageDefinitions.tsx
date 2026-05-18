@@ -8,6 +8,8 @@ import {
   SquaresFourIcon,
 } from '@phosphor-icons/react'
 
+import { ChatConversationSkeleton } from '@components/chat/conversation/cards/ChatConversationSkeleton'
+
 import { definePage, type PageDefinition } from './pageTypes'
 
 const LazyChatPage = lazy(async () => {
@@ -50,7 +52,7 @@ export const PageDefinitionList = [
     showInSidebar: true,
     sessionKind: 'chat',
     render: ({ chat }) => (
-      <Suspense fallback={null}>
+      <Suspense fallback={<ChatConversationSkeleton />}>
         <LazyChatPage
           key={chat.conversationVersion}
           onOpenSettingsLocation={chat.onOpenSettingsLocation}
@@ -97,7 +99,7 @@ export const PageDefinitionList = [
     devGate: 'debugFeatures',
     sessionKind: 'dev',
     render: ({ devConsole }) => (
-      <Suspense fallback={null}>
+      <Suspense fallback={<ChatConversationSkeleton />}>
         <LazyDevConsolePage
           debugOpen={devConsole.debugOpen}
           onDebugOpenChange={devConsole.onDebugOpenChange}

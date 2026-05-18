@@ -8,6 +8,7 @@ import {
   MemoryTemplateSensitivityLevels,
   normalizeMemoryTemplateConfidence,
 } from '@velaros/core/memory/memoryTemplateContract'
+import { isRecord } from '@velaros/core/utils/unknownJsonRecord'
 import type { MemoryDomain, MemoryVectors } from '@velaros/memory-knowledge'
 import { AgentModelResolver } from '@velaros/model-runtime'
 
@@ -456,7 +457,7 @@ class MemoryService {
       title,
       summary,
       content,
-      tags: tags.length ? tags : fallback.tags,
+      tags: !tags.isEmpty ? tags : fallback.tags,
       memoryCategory: parsed.memoryCategory ?? fallback.memoryCategory,
       memorySubtype: parsed.memorySubtype ?? fallback.memorySubtype,
       confidence: parsed.confidence ?? fallback.confidence,
@@ -519,9 +520,7 @@ class MemoryService {
   }
 
   private normalizeJsonObject(value: unknown): JsonObject {
-    return !!value && typeof value === 'object' && !Array.isArray(value)
-      ? (value as JsonObject)
-      : {}
+    return isRecord(value) ? value : {}
   }
 
   /** 取回答首句或前一段作为 fallback 摘要。 */
@@ -742,16 +741,16 @@ class MemoryService {
     const content = [
       `工作区\n${snapshot.workspaceRoot}`,
       `最近已确认的编码会话\n${recentSessions.map((entry) => `- ${entry}`).join('\n')}`,
-      focusPaths.length
+      !focusPaths.isEmpty
         ? `高频关注路径\n${focusPaths.map((path) => `- ${path}`).join('\n')}`
         : null,
-      verificationCommands.length
+      !verificationCommands.isEmpty
         ? `偏好的验证命令\n${verificationCommands.map((command) => `- ${command}`).join('\n')}`
         : null,
-      preferredToolFlow.length
+      !preferredToolFlow.isEmpty
         ? `偏好的工具流\n${preferredToolFlow.map((tool) => `- ${tool}`).join('\n')}`
         : null,
-      symbolHints.length
+      !symbolHints.isEmpty
         ? `记住的符号\n${symbolHints.map((symbol) => `- ${symbol}`).join('\n')}`
         : null,
       snapshot.assistantOutcome
@@ -849,20 +848,20 @@ class MemoryService {
     const content = [
       `任务\n${snapshot.task}`,
       `最近已确认的实现路径\n${recentSessions.map((entry) => `- ${entry}`).join('\n')}`,
-      snapshot.changedPaths.length ? `最新变更路径\n${snapshot.changedPaths.join('\n')}` : null,
-      focusPaths.length
+      !snapshot.changedPaths.isEmpty ? `最新变更路径\n${snapshot.changedPaths.join('\n')}` : null,
+      !focusPaths.isEmpty
         ? `任务关注路径\n${focusPaths.map((path) => `- ${path}`).join('\n')}`
         : null,
-      verificationCommands.length
+      !verificationCommands.isEmpty
         ? `任务验证命令\n${verificationCommands.map((command) => `- ${command}`).join('\n')}`
         : null,
-      preferredToolFlow.length
+      !preferredToolFlow.isEmpty
         ? `任务偏好工具流\n${preferredToolFlow.map((tool) => `- ${tool}`).join('\n')}`
         : null,
-      symbolHints.length
+      !symbolHints.isEmpty
         ? `任务符号\n${symbolHints.map((symbol) => `- ${symbol}`).join('\n')}`
         : null,
-      snapshot.verificationNotes.length
+      !snapshot.verificationNotes.isEmpty
         ? `验证记录\n${snapshot.verificationNotes.join('\n')}`
         : null,
       snapshot.assistantOutcome
@@ -921,11 +920,8 @@ class MemoryService {
     try {
       return await this.memoryDomainService.getMemory(id)
     } catch (error) {
-      if (AppError.from(error).code === 'NOT_FOUND') {
-        return null
-      }
-
-      throw error
+      const code = AppError.from(error).code
+      return code === 'NOT_FOUND' ? null : ((): never => { throw error })()
     }
   }
 

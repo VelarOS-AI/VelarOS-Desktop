@@ -16,8 +16,8 @@ import { basename, dirname, extname, isAbsolute, join, resolve, sep } from 'node
 import { z } from 'zod'
 
 import {
-  isInternalWorkspaceDirectoryName,
-  isInternalWorkspaceEntryName,
+  WorkspaceInternalDirectoryNameSet,
+  WorkspaceInternalEntryNameSet,
 } from '@velaros/core/constants/workspaceVisibility'
 import { AppError } from '@velaros/core/error'
 import type {
@@ -264,7 +264,7 @@ export function assertOfficePathInsideWorkspace(
   const segments = relativePath.split(sep).filter(Boolean)
   // .velaros、内部隐藏入口等目录由系统管理，工具不可写入或读取。
   if (
-    segments.some((s) => isInternalWorkspaceEntryName(s) || isInternalWorkspaceDirectoryName(s))
+    segments.some((s) => WorkspaceInternalEntryNameSet.has(s) || WorkspaceInternalDirectoryNameSet.has(s))
   ) {
     throw new AppError('PERMISSION', `路径属于内部保留工作区，模型不可访问：${originalPath}`)
   }
@@ -386,15 +386,8 @@ export async function copyOfficeOutput(
 }
 
 // ─── System command helpers ────────────────────────────────────────────────────
-
-/** shell 参数引用，按当前平台兼容规则处理。 */
-export function quoteShellArg(value: string): string {
-  return platformCompatibility.quoteShellArg(value)
-}
-
-/** 优先使用探测到的绝对命令路径，否则回退命令名。 */
 export function commandExecutable(command: SystemEnvironmentCommandAvailability): string {
-  return command.path ? quoteShellArg(command.path) : command.name
+  return command.path ? platformCompatibility.quoteShellArg(command.path) : command.name
 }
 
 /** 按顺序查找第一个可用系统命令。 */
@@ -559,8 +552,8 @@ export async function normalizeWordInputToDocx(input: {
     '--convert-to',
     'docx',
     '--outdir',
-    quoteShellArg(tempDir),
-    quoteShellArg(input.inputPath),
+    platformCompatibility.quoteShellArg(tempDir),
+    platformCompatibility.quoteShellArg(input.inputPath),
   ].join(' ')
   const commandResult = await runOfficeSystemCommand(
     input.ctx,

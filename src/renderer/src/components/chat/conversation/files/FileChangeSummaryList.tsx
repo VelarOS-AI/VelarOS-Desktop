@@ -289,7 +289,7 @@ function DiffTable({
     }
   }, [items])
   const visibleWindow = useMemo(() => {
-    if (!items.length) {
+    if (items.isEmpty) {
       return {
         startIndex: 0,
         endIndex: 0,

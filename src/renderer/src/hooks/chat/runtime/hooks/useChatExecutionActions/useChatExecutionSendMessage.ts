@@ -6,9 +6,9 @@ import {
 } from '@hooks/chat/runtime/ipc/chatExecutionIpcEffects'
 import { triggerInitSessionBranch } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import {
+  ACTIVE_CHAT_RUN_STATUSES,
   clearInactiveStreamingFlag,
   hasStaleStreamClaim,
-  isActiveChatRunStatus,
   isAwaitingInputRunStatus,
   repairOrphanStreamingClaim,
 } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
@@ -116,7 +116,7 @@ export function useChatExecutionSendMessage({
 
     const orphanStreamClaim =
       currentSession.isStreaming &&
-      isActiveChatRunStatus(currentSession.runtime.status) &&
+      ACTIVE_CHAT_RUN_STATUSES.has(currentSession.runtime.status) &&
       !chatStreamingStore.activeStreamingSessionIds.has(sessionId) &&
       !chatStreamingStore.streamSessions.has(sessionId)
 

@@ -1,10 +1,6 @@
 import type { WorkspaceRootEntry } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 
-export function isAbsoluteWorkspacePath(path: string): boolean {
-  return platformCompatibility.isAbsolutePathText(path)
-}
-
 function normalizePathForMatch(path: string): string {
   return platformCompatibility.normalizePathTextForComparison(path)
 }
@@ -63,7 +59,7 @@ function resolveCompactPathFromRoot(path: string, workspaceRoot?: string): Nulla
   const suffix = readCompactPathSuffix(path)
   const normalizedRoot = workspaceRoot?.trim()
 
-  if (!suffix || !normalizedRoot || !isAbsoluteWorkspacePath(normalizedRoot)) {
+  if (!suffix || !normalizedRoot || !platformCompatibility.isAbsolutePathText(normalizedRoot)) {
     return null
   }
 
@@ -107,7 +103,7 @@ export function resolveWorkspacePath(
 
   if (
     !normalizedPath ||
-    isAbsoluteWorkspacePath(normalizedPath) ||
+    platformCompatibility.isAbsolutePathText(normalizedPath) ||
     /^~[\\/]/.test(normalizedPath) ||
     looksLikeShellCommandText(normalizedPath) ||
     !normalizedRoot
@@ -242,7 +238,7 @@ export function formatWorkspacePathForDisplay(
   if (
     !normalizedPath ||
     looksLikeShellCommandText(normalizedPath) ||
-    !isAbsoluteWorkspacePath(normalizedPath)
+    !platformCompatibility.isAbsolutePathText(normalizedPath)
   ) {
     return formatEmbeddedWorkspacePathsForDisplay(normalizedPath, workspaceRoots)
   }

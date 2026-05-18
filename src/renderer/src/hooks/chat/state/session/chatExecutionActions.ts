@@ -62,6 +62,7 @@ function applySendStartToSession(
       lastContextUsageEstimate: session.runtime.lastContextUsageEstimate,
       usageTelemetry: session.runtime.usageTelemetry,
       evidenceLedger: session.runtime.evidenceLedger,
+      stickyDockItems: session.runtime.stickyDockItems,
       lastRunStartedAt: startedAt,
     },
     trace: appendTraceEvent(

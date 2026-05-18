@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 
-import { getChatProviderPreset, getResolvedProviderModel } from '@shared/constants/chat'
+import { getModelProviderManifest, getResolvedProviderModel } from '@shared/constants/chat'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@shared/types'
 import { useStableGlobalMessageWithProvidedT } from '@hooks/useStableMessaging'
 import {
@@ -77,7 +77,7 @@ export function useProviderValidation(t: Translate): UseProviderValidationReturn
 
       if (
         runtimeConfig.apiKey.isBlank &&
-        !getChatProviderPreset(runtimeConfig.provider).apiKeyOptional
+        !getModelProviderManifest(runtimeConfig.provider).apiKeyOptional
       ) {
         setProviderValidationStates((previous) => ({
           ...previous,
@@ -159,7 +159,7 @@ export function useProviderValidation(t: Translate): UseProviderValidationReturn
     ): void => {
       const signature = getProviderValidationSignature(provider, apiKey, baseURL)
 
-      if (apiKey.isBlank && !getChatProviderPreset(provider).apiKeyOptional) {
+      if (apiKey.isBlank && !getModelProviderManifest(provider).apiKeyOptional) {
         applyProviderValidationState(provider, apiKey, baseURL, {
           status: 'idle',
           message: null,

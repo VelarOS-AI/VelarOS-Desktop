@@ -108,20 +108,14 @@ function extensionFromPath(path: Nullable<string>): string {
   return path?.split('.').at(-1)?.toLowerCase() ?? ''
 }
 
+export { extensionFromPath as getWorkbenchPathExtension, normalizeToken as normalizeWorkbenchLanguage }
+
 function matchesLanguageService(
   descriptor: WorkbenchLanguageServiceDescriptor,
   token: string
 ): boolean {
   const normalized = normalizeToken(token)
   return descriptor.extensions.includes(normalized) || descriptor.languages.includes(normalized)
-}
-
-export function getWorkbenchPathExtension(path: Nullable<string>): string {
-  return extensionFromPath(path)
-}
-
-export function normalizeWorkbenchLanguage(language: string): string {
-  return normalizeToken(language)
 }
 
 export function getBuiltinWorkbenchLanguageServices(): readonly WorkbenchLanguageServiceDescriptor[] {

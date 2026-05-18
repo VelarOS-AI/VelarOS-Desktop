@@ -11,11 +11,12 @@ import {
 
 import { useI18n } from '@/i18n'
 
+import { areBrowserSiteUrlsEquivalent } from '@utils/browser/browserAddress.utils'
+
 import {
   getBrowserWorkspaceLabel,
   getWorkspaceRootDisplayName,
   getWorkspaceSourceLabel,
-  isBrowserWorkspaceUrlActive,
   type WorkspaceSessionControlVariant,
   type WorkspaceSessionFlyoutWorkspaceState,
 } from './workspaceSessionControl.shared'
@@ -205,7 +206,7 @@ export function WorkspaceSessionFlyout({
       })}
 
       {browserSiteUrls.map((url) => {
-        const active = isBrowserWorkspaceUrlActive(activeBrowserSiteContext?.url, url)
+        const active = areBrowserSiteUrlsEquivalent(activeBrowserSiteContext?.url, url)
 
         return (
           <Button
@@ -369,7 +370,7 @@ export function WorkspaceSessionFlyout({
                 <Stack gap="xs">
                   {selectedDetailKind === 'browser'
                     ? browserSiteUrls.map((url) => {
-                        const active = isBrowserWorkspaceUrlActive(
+                        const active = areBrowserSiteUrlsEquivalent(
                           activeBrowserSiteContext?.url,
                           url
                         )

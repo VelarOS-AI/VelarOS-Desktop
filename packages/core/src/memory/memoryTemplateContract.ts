@@ -1,6 +1,8 @@
 import { MemoryKinds } from '@velaros/core/constants/storage'
 import type { JsonObject, MemoryKind } from '@velaros/core/types'
 
+import { coerceTrimmedString } from '../utils/unknownJsonRecord'
+
 export const MEMORY_TEMPLATE_VERSION = 1 as const
 
 export const MemoryTemplateCategories = {
@@ -268,7 +270,7 @@ export function buildMemoryTemplateMetadata(input: MemoryTemplateMetadataInput):
     ),
     confidence,
     sensitivity,
-    ...(evidence.length ? { evidence } : {}),
+    ...(evidence.isEmpty ? {} : { evidence }),
     ...(expiresAt !== undefined ? { expiresAt } : {}),
     ...(reviewAfter !== undefined ? { reviewAfter } : {}),
     ...(mergeKey ? { mergeKey } : {}),
@@ -281,7 +283,7 @@ function normalizeEvidenceItem(value: unknown): Nullable<MemoryTemplateEvidence>
   }
 
   const raw = value as Record<string, unknown>
-  const type = readString(raw.type)
+  const type = coerceTrimmedString(raw.type)
   if (!type) {
     return null
   }
@@ -321,7 +323,7 @@ function normalizeEvidenceFieldValue(value: unknown): unknown {
       .filter((item) => !!item)
       .slice(0, MaxEvidenceArrayItems)
 
-    return normalized.length ? normalized : undefined
+    return normalized.isEmpty ? undefined : normalized
   }
 
   return undefined
@@ -358,8 +360,8 @@ function buildDefaultMergeKey(kind: MemoryKind, title: string, metadata: JsonObj
     return ''
   }
 
-  const workspaceRoot = readString(metadata.workspaceRoot)
-  const taskKey = readString(metadata.taskKey)
+  const workspaceRoot = coerceTrimmedString(metadata.workspaceRoot)
+  const taskKey = coerceTrimmedString(metadata.taskKey)
   const scope = [workspaceRoot, taskKey].filter((part) => !!part).join(':')
   const key = [kind, scope, normalizedTitle].filter((part) => !!part).join(':')
 
@@ -384,10 +386,6 @@ function inferSensitivityFromMetadata(
   }
 
   return fallback
-}
-
-function readString(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : ''
 }
 
 function normalizeKeyText(value: string): string {

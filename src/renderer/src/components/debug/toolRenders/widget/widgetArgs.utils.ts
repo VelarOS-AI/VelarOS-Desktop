@@ -1,27 +1,17 @@
+import {
+  readNumberScalar as readNumber,
+  readRecord,
+  readStringScalar as readString,
+} from '@utils'
+
 import type { AppLocale } from '@shared/types'
 
 import { MAX_WIDGET_HEIGHT, MIN_WIDGET_HEIGHT } from './widgetToolConstants'
 
+export { readNumber, readRecord, readString }
+
 export function clampHeight(value: number): number {
   return Math.min(Math.max(Math.ceil(value), MIN_WIDGET_HEIGHT), MAX_WIDGET_HEIGHT)
-}
-
-export function readString(value: unknown): Nullable<string> {
-  if (typeof value !== 'string') {
-    return null
-  }
-  const trimmed = value.trim()
-  return trimmed.length > 0 ? trimmed : null
-}
-
-export function readNumber(value: unknown): Nullable<number> {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
-}
-
-export function readRecord(value: unknown): Nullable<Record<string, unknown>> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
 }
 
 export function formatWidgetIdentifier(value: unknown): Nullable<string> {

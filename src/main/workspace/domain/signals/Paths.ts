@@ -1,5 +1,5 @@
 import {
-  isInternalWorkspaceEntryName,
+  WorkspaceInternalEntryNameSet,
   shouldSkipWorkspaceToolDirectory,
 } from '@shared/constants/workspaceVisibility'
 
@@ -22,6 +22,6 @@ export function shouldIgnoreRelativeWorkspacePath(rel: string): boolean {
   return segments.some(
     (segment, index) =>
       shouldSkipWorkspaceToolDirectory(segment) ||
-      (index === segments.length - 1 && isInternalWorkspaceEntryName(segment)),
+      (index === segments.length - 1 && WorkspaceInternalEntryNameSet.has(segment)),
   )
 }

@@ -1,3 +1,11 @@
+import {
+  asRecord,
+  readBoolean,
+  readNumber,
+  readRecordsArray,
+  readString,
+} from '@utils'
+
 import { type SystemFileChangePreviewResult, type ToolCallBlock } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
@@ -30,45 +38,6 @@ export interface BatchEditModel {
   editCount: number
   changedFiles: Nullable<number>
   files: BatchEditFileRow[]
-}
-
-function asRecord(value: unknown): Nullable<Record<string, unknown>> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
-function readString(record: Nullable<Record<string, unknown>>, key: string): Nullable<string> {
-  if (!record || typeof record[key] !== 'string') {
-    return null
-  }
-
-  const value = String(record[key]).trim()
-  return value.isBlank ? null : value
-}
-
-function readNumber(record: Nullable<Record<string, unknown>>, key: string): Nullable<number> {
-  return record && typeof record[key] === 'number' && Number.isFinite(record[key])
-    ? record[key]
-    : null
-}
-
-function readBoolean(record: Nullable<Record<string, unknown>>, key: string): Nullable<boolean> {
-  return record && typeof record[key] === 'boolean' ? record[key] : null
-}
-
-function readRecordsArray(
-  record: Nullable<Record<string, unknown>>,
-  key: string
-): Array<Record<string, unknown>> {
-  if (!record || !Array.isArray(record[key])) {
-    return []
-  }
-
-  return (record[key] as unknown[]).flatMap((item) => {
-    const itemRecord = asRecord(item)
-    return itemRecord ? [itemRecord] : []
-  })
 }
 
 function normalizePath(path: string): string {
@@ -210,13 +179,13 @@ export function buildSummaryParts(model: BatchEditModel, t: Translate): string[]
 }
 
 export function getErrorMessage(error: unknown, fallback: string): string {
-  if (typeof error === 'string' && error.trim().length > 0) {
+  if (typeof error === 'string' && !error.trim().isBlank) {
     return error
   }
 
   if (typeof error === 'object' && error != null && 'message' in error) {
     const message = Reflect.get(error, 'message')
-    if (typeof message === 'string' && message.trim().length > 0) {
+    if (typeof message === 'string' && !message.trim().isBlank) {
       return message
     }
   }

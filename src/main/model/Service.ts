@@ -1,7 +1,6 @@
 import { airJellyGatewayClient } from '@velaros/model-runtime'
 
 import {
-  getChatProviderPreset,
   getModelProviderManifest,
   getVisibleProviderModels,
   type ModelProviderValidationKind,
@@ -98,7 +97,7 @@ class ModelService {
   /** 读取 preset 模型并去重、补齐 contextWindow。 */
   private getPresetModels(provider: ChatProviderId) {
     return this.normalizeModels(
-      getVisibleProviderModels(provider, getChatProviderPreset(provider).modelSuggestions)
+      getVisibleProviderModels(provider, getModelProviderManifest(provider).modelSuggestions)
     )
   }
 
@@ -165,7 +164,7 @@ class ModelService {
     status: number,
     rawText: string
   ): string {
-    const invalidLabel = `${getChatProviderPreset(provider).label} API Key 不可用`
+    const invalidLabel = `${getModelProviderManifest(provider).label} API Key 不可用`
     const text = rawText.trim()
 
     try {

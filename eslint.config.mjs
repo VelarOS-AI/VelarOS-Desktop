@@ -294,5 +294,33 @@ export default [
       '@typescript-eslint/no-implied-eval': 'off',
     },
   },
+  {
+    files: ['**/*.{ts,tsx}'],
+    ignores: [
+      'src/main/index.ts',
+      'src/renderer/src/main.tsx',
+      'src/shared/extensions.ts',
+      'src/test/**',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@velaros/core/extensions',
+              message:
+                '原型扩展由各进程入口统一装载（src/main/index.ts、src/renderer/src/main.tsx）；业务与库包勿 side-effect 导入。',
+            },
+            {
+              name: '@shared/extensions',
+              message:
+                '勿直接导入 @shared/extensions；由上述应用入口统一加载（测试目录除外）。',
+            },
+          ],
+        },
+      ],
+    },
+  },
   prettierConfig,
 ]

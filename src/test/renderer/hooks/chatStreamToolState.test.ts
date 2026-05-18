@@ -13,13 +13,11 @@ import type { ChatContextEvidenceRecord, ContentBlock, ToolCallBlock } from '../
 import '../../../shared/extensions'
 
 const LS_SUPPRESS_CAPABILITY = 'velaros-desktop.chat.suppress-capability-auto-approval-notice.v1'
-const LS_SUPPRESS_WORKSPACE = 'velaros-desktop.chat.suppress-workspace-auto-approval-notice.v1'
 
 beforeEach(() => {
   const win = globalThis as { window?: { localStorage?: Storage } }
   try {
     win.window?.localStorage?.removeItem(LS_SUPPRESS_CAPABILITY)
-    win.window?.localStorage?.removeItem(LS_SUPPRESS_WORKSPACE)
   } catch {
     // ignore
   }
@@ -268,7 +266,7 @@ test('workspace switch suggestions append once without refreshing workspace stat
   assert.equal(suggestionBlocks[0]?.suggestion.path, '/repo-b')
 })
 
-test('workspace auto approval notices append once and refresh workspace state', () => {
+test('workspace auto approval is stored in session runtime once; not in message blocks', () => {
   const session = applyToolCallToSession(createSession('session-workspace-auto-approval', 1), {
     toolCallId: 'tool-1',
     toolName: 'manage_workspace_roots',
@@ -292,10 +290,11 @@ test('workspace auto approval notices append once and refresh workspace state', 
     kind: 'workspace-auto-approval',
     payload: notice,
   })
+  const otherNotice = { ...notice, id: 'workspace-auto-approval:add:/other:999', path: '/other' }
   const repeatedSession = applyNoticeToSession(nextSession, {
     type: 'notice',
     kind: 'workspace-auto-approval',
-    payload: notice,
+    payload: otherNotice,
   })
   const noticeBlocks = repeatedSession.messages
     .flatMap((message) => message.blocks)
@@ -305,8 +304,41 @@ test('workspace auto approval notices append once and refresh workspace state', 
     )
 
   assert.equal(nextSession.workspaceVersion, toolResult.workspaceVersion)
-  assert.equal(noticeBlocks.length, 1)
-  assert.equal(noticeBlocks[0]?.notice.path, '/repo-b')
+  assert.equal(noticeBlocks.length, 0)
+  assert.equal(repeatedSession.runtime.stickyDockItems.find((i) => i.kind === 'workspace-auto-approval')?.notice.path, '/repo-b')
+})
+
+test('workspace auto approval can appear again in a different session', () => {
+  const noticeA = {
+    id: 'workspace-auto-approval:add:/a:1',
+    path: '/a',
+    reason: 'a',
+    action: 'add' as const,
+    message: 'msg',
+    approvedAt: 1,
+  }
+  const noticeB = {
+    id: 'workspace-auto-approval:add:/b:2',
+    path: '/b',
+    reason: 'b',
+    action: 'add' as const,
+    message: 'msg',
+    approvedAt: 2,
+  }
+
+  const first = applyNoticeToSession(createSession('session-ws-a', 1), {
+    type: 'notice',
+    kind: 'workspace-auto-approval',
+    payload: noticeA,
+  })
+  const second = applyNoticeToSession(createSession('session-ws-b', 1), {
+    type: 'notice',
+    kind: 'workspace-auto-approval',
+    payload: noticeB,
+  })
+
+  assert.equal(first.runtime.stickyDockItems.find((i) => i.kind === 'workspace-auto-approval')?.notice.path, '/a')
+  assert.equal(second.runtime.stickyDockItems.find((i) => i.kind === 'workspace-auto-approval')?.notice.path, '/b')
 })
 
 test('capability auto approval notices append once', () => {
@@ -347,45 +379,4 @@ test('capability auto approval notices append once', () => {
   assert.equal(nextSession.workspaceVersion, session.workspaceVersion)
   assert.equal(noticeBlocks.length, 1)
   assert.deepEqual(noticeBlocks[0]?.notice.categories, ['workspace-execute'])
-})
-
-test('workspace auto approval notice only persists globally once when localStorage is available', () => {
-  const win = globalThis as { window?: { localStorage?: Storage } }
-  if (!win.window?.localStorage) {
-    return
-  }
-
-  const notice = {
-    id: 'workspace-auto-approval:add:/repo-once:99',
-    path: '/repo-once',
-    reason: 'test',
-    action: 'add' as const,
-    message: '全局自动批准',
-    approvedAt: 99,
-  }
-
-  const first = applyNoticeToSession(createSession('session-ws-global-a', 1), {
-    type: 'notice',
-    kind: 'workspace-auto-approval',
-    payload: notice,
-  })
-  assert.equal(win.window.localStorage.getItem(LS_SUPPRESS_WORKSPACE), '1')
-  assert.equal(
-    first.messages
-      .flatMap((message) => message.blocks)
-      .filter((block) => block.type === 'workspace-auto-approval').length,
-    1
-  )
-
-  const second = applyNoticeToSession(createSession('session-ws-global-b', 1), {
-    type: 'notice',
-    kind: 'workspace-auto-approval',
-    payload: { ...notice, id: 'workspace-auto-approval:add:/other:100' },
-  })
-  assert.equal(
-    second.messages
-      .flatMap((message) => message.blocks)
-      .filter((block) => block.type === 'workspace-auto-approval').length,
-    0
-  )
 })

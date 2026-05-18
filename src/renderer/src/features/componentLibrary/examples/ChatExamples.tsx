@@ -15,7 +15,10 @@ import { ChatConfirmationCard } from '@components/chat/conversation/cards/ChatCo
 import type { ChatMessageRunMarker } from '@hooks/chat'
 import { createRuntimeState } from '@hooks/chat/state/session/chatSessionFactories'
 import { GlobalMessageProvider } from '@/contexts/GlobalMessageContext'
+import type { I18nContextValue } from '@/i18n'
 import { useI18n } from '@/i18n'
+
+type Translate = I18nContextValue['t']
 
 const FixtureTimestamp = new Date('2026-05-07T10:30:00+08:00').getTime()
 
@@ -30,11 +33,7 @@ const completedMarker: ChatMessageRunMarker = {
   timestamp: FixtureTimestamp + 74_000,
 }
 
-function useIsChinese(): boolean {
-  return useI18n().locale === 'zh-CN'
-}
-
-function buildUserMessage(isZh: boolean): ChatMessage {
+function buildUserMessage(t: Translate): ChatMessage {
   return {
     id: 'library-user-refactor-request',
     role: 'user',
@@ -51,15 +50,13 @@ function buildUserMessage(isZh: boolean): ChatMessage {
     blocks: [
       {
         type: 'text',
-        text: isZh
-          ? '继续前端重构，把消息展示拆得更清楚，也放进组件库示例里。'
-          : 'Continue the frontend refactor, split message rendering more clearly, and add it to the component-library examples.',
+        text: t('componentLibrary.chatExample.userRefactorBody'),
       },
     ],
   }
 }
 
-function buildCompletedAssistantMessage(isZh: boolean): ChatMessage {
+function buildCompletedAssistantMessage(t: Translate): ChatMessage {
   return {
     id: 'library-assistant-completed',
     role: 'assistant',
@@ -79,15 +76,13 @@ function buildCompletedAssistantMessage(isZh: boolean): ChatMessage {
       },
       {
         type: 'text',
-        text: isZh
-          ? '完成：消息气泡现在由角色 surface、segment 渲染、footer 和 action view model 分别负责。'
-          : 'Done: message bubbles are now split across role surfaces, segment rendering, footers, and action view models.',
+        text: t('componentLibrary.chatExample.assistantCompletedBody'),
       },
     ],
   }
 }
 
-function buildStreamingAssistantMessage(isZh: boolean): ChatMessage {
+function buildStreamingAssistantMessage(t: Translate): ChatMessage {
   return {
     id: 'library-assistant-streaming',
     role: 'assistant',
@@ -95,9 +90,7 @@ function buildStreamingAssistantMessage(isZh: boolean): ChatMessage {
     blocks: [
       {
         type: 'thinking',
-        text: isZh
-          ? '先确认组件库入口和 fixture 规则，再只接入不会触发真实 IPC 的状态。'
-          : 'First confirm the component-library entry points and fixture rules, then wire only states that do not trigger real IPC.',
+        text: t('componentLibrary.chatExample.thinkingGateBody'),
       },
       {
         type: 'tool-call',
@@ -110,26 +103,24 @@ function buildStreamingAssistantMessage(isZh: boolean): ChatMessage {
       },
       {
         type: 'text',
-        text: isZh
-          ? '正在把 Chat conversation 的关键状态显性化到组件库。'
-          : 'Making the key Chat conversation states visible in the component library.',
+        text: t('componentLibrary.chatExample.assistantStreamBody'),
       },
     ],
   }
 }
 
 export function ChatConversationMessageStatesExample(): ReactElement {
-  const isZh = useIsChinese()
-  const userMessage = buildUserMessage(isZh)
-  const completedAssistantMessage = buildCompletedAssistantMessage(isZh)
-  const streamingAssistantMessage = buildStreamingAssistantMessage(isZh)
+  const { t } = useI18n()
+  const userMessage = buildUserMessage(t)
+  const completedAssistantMessage = buildCompletedAssistantMessage(t)
+  const streamingAssistantMessage = buildStreamingAssistantMessage(t)
 
   return (
     <div data-library-chat-sample>
       <div data-library-chat-toolbar>
         <Inline gap="sm" wrap="wrap">
-          <Badge variant="secondary">{isZh ? '对话' : 'Conversation'}</Badge>
-          <Badge variant="outline">{isZh ? '仅样例' : 'fixture-only'}</Badge>
+          <Badge variant="secondary">{t('componentLibrary.chatExample.badgeConversation')}</Badge>
+          <Badge variant="outline">{t('componentLibrary.chatExample.badgeFixtureOnly')}</Badge>
         </Inline>
       </div>
       <div data-library-chat-frame>
@@ -150,7 +141,7 @@ export function ChatConversationMessageStatesExample(): ReactElement {
           isStreaming
           inlineNotice={{
             tone: 'running',
-            text: isZh ? '正在运行架构检查' : 'Running architecture check',
+            text: t('componentLibrary.chatExample.noticeRunningArch'),
           }}
         />
       </div>
@@ -160,7 +151,7 @@ export function ChatConversationMessageStatesExample(): ReactElement {
 
 export function ChatInputExample(): ReactElement {
   const [value, setValue] = useState('')
-  const isZh = useIsChinese()
+  const { t } = useI18n()
 
   return (
     <GlobalMessageProvider>
@@ -169,7 +160,7 @@ export function ChatInputExample(): ReactElement {
           control={{
             input: {
               value,
-              placeholder: isZh ? '向 VelarOS 提问或描述任务' : 'Ask VelarOS or describe a task',
+              placeholder: t('componentLibrary.chatExample.chatInputPlaceholder'),
               onValueChange: setValue,
               onSend: () => undefined,
             },
@@ -182,18 +173,16 @@ export function ChatInputExample(): ReactElement {
               availableSkills: [
                 {
                   id: 'browser',
-                  label: isZh ? '浏览器' : 'Browser',
-                  description: isZh ? '浏览器自动化能力' : 'Browser automation',
+                  label: t('componentLibrary.chatExample.skillBrowserLabel'),
+                  description: t('componentLibrary.chatExample.skillBrowserDescription'),
                 },
               ],
               manualTestPrompts: [
                 {
                   id: 'workspace-list',
-                  title: isZh ? '工作区列表' : 'Workspace list',
-                  description: isZh ? '列出当前工作区' : 'List current workspaces',
-                  prompt: isZh
-                    ? '请列出当前会话工作区。'
-                    : 'Please list the current session workspaces.',
+                  title: t('componentLibrary.chatExample.manualWorkspaceListTitle'),
+                  description: t('componentLibrary.chatExample.manualWorkspaceListDescription'),
+                  prompt: t('componentLibrary.chatExample.manualWorkspaceListPrompt'),
                 },
               ],
               onPromptFeaturesChange: () => undefined,
@@ -210,7 +199,7 @@ export function ChatInputExample(): ReactElement {
 }
 
 export function ChatConversationRuntimeStatesExample(): ReactElement {
-  const isZh = useIsChinese()
+  const { t } = useI18n()
 
   return (
     <Stack gap="sm">
@@ -220,9 +209,7 @@ export function ChatConversationRuntimeStatesExample(): ReactElement {
             ...emptyRuntime,
             status: 'awaiting-input',
             awaitingInputExecutionId: 'execution-awaiting-input',
-            awaitingInputQuestion: isZh
-              ? '接下来是否继续处理组件库样例？'
-              : 'Should I continue with component-library fixtures next?',
+            awaitingInputQuestion: t('componentLibrary.chatExample.awaitingInputQuestion'),
           }}
         />
       </div>
@@ -231,7 +218,7 @@ export function ChatConversationRuntimeStatesExample(): ReactElement {
           runtime={{
             ...emptyRuntime,
             status: 'failed',
-            lastError: isZh ? 'Renderer 样例校验失败' : 'Renderer fixture validation failed',
+            lastError: t('componentLibrary.chatExample.lastErrorValidation'),
           }}
         />
       </div>
@@ -240,16 +227,16 @@ export function ChatConversationRuntimeStatesExample(): ReactElement {
 }
 
 export function ChatInteractionCardsExample(): ReactElement {
-  const isZh = useIsChinese()
+  const { t } = useI18n()
 
   return (
     <Stack gap="sm">
       <ChatAwaitingInputCard
-        question={isZh ? '是否继续生成组件库条目？' : 'Continue generating component entries?'}
+        question={t('componentLibrary.chatExample.awaitingGenEntriesQuestion')}
         onSubmit={() => undefined}
       />
       <ChatConfirmationCard
-        message={isZh ? '模型请求确认组件库改动。' : 'Model requests confirmation.'}
+        message={t('componentLibrary.chatExample.confirmationCardMessage')}
         onApprove={() => undefined}
         onReject={() => undefined}
       />

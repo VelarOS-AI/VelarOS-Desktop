@@ -21,7 +21,7 @@ import { useChatMessagePaging } from '@hooks/chat/runtime/hooks/useChatMessagePa
 import { useChatPersistence } from '@hooks/chat/runtime/hooks/useChatPersistence'
 import { useChatSessionActions } from '@hooks/chat/runtime/hooks/useChatSessionActions'
 import { useChatStreaming } from '@hooks/chat/runtime/hooks/useChatStreaming'
-import { isActiveChatRunStatus } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+import { ACTIVE_CHAT_RUN_STATUSES } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type {
   ChatComposerSubmission,
   ChatRuntimeState,
@@ -40,7 +40,7 @@ import {
   appendTraceEvent,
   createTraceEvent,
   getActiveSession,
-  loadInitialState,
+  createInitialState,
   serializeMessages,
   sortSessions,
   updateActiveSession,
@@ -90,6 +90,7 @@ interface UseChatReturn {
   hasOlderMessages: boolean
   isLoadingOlderMessages: boolean
   loadOlderMessages: () => Promise<void>
+  dismissStickyDockItem: (itemId: string) => void
 }
 
 const ChatContext = createContext<Nullable<UseChatReturn>>(null)
@@ -129,7 +130,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const { providerRuntimeConfigs } = modelProvider
   const defaultTeamStrategy = execution.teamStrategy
   const { config: chatConfig, isReady: isChatConfigReady, replaceConfig } = useChatConfig()
-  const [state, setState] = useState<ChatState>(() => loadInitialState(defaultTeamStrategy))
+  const [state, setState] = useState<ChatState>(() => createInitialState(defaultTeamStrategy))
 
   const isDiskSessionHydrated = useChatDiskHydrateEffect(defaultTeamStrategy, setState)
 
@@ -176,6 +177,17 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     }
   )
 
+  const dismissStickyDockItem = useMemoizedFn((itemId: string) => {
+    const sessionId = stateRef.current.activeSessionId
+    updateSession(sessionId, (session) => ({
+      ...session,
+      runtime: {
+        ...session.runtime,
+        stickyDockItems: session.runtime.stickyDockItems.filter((item) => item.id !== itemId),
+      },
+    }))
+  })
+
   const compactSessionContext = useMemoizedFn(
     async (sessionId: string, trigger: ChatContextCompactionTrigger = 'manual'): Promise<void> => {
       if (compactingSessionIdsRef.current.has(sessionId)) {
@@ -203,7 +215,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       try {
         await ensureSessionWorkspacePayloadsHydrated(sessionId)
         const session = stateRef.current.sessions.find((entry) => entry.id === sessionId)
-        if (!session || !session.messages.length) {
+        if (!session || session.messages.isEmpty) {
           throw new RendererError('当前会话没有可压缩的上下文。')
         }
 
@@ -307,7 +319,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       return
     }
 
-    if (session.isStreaming || isActiveChatRunStatus(session.runtime.status)) {
+    if (session.isStreaming || ACTIVE_CHAT_RUN_STATUSES.has(session.runtime.status)) {
       updateSession(session.id, (current) => ({
         ...current,
         runtime: {
@@ -435,7 +447,8 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   const clearQueuedSubmissionsForSession = useMemoizedFn((sessionId: string): void => {
     setQueuedSubmissionsBySession((prev) => {
-      if (!prev[sessionId]?.length) {
+      const pending = prev[sessionId]
+      if (!pending || pending.isEmpty) {
         return prev
       }
 
@@ -579,7 +592,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
         (session.runtime.contextCompaction.status !== 'pending-after-run' &&
           session.runtime.contextCompaction.status !== 'auto-armed') ||
         session.isStreaming ||
-        isActiveChatRunStatus(session.runtime.status)
+        ACTIVE_CHAT_RUN_STATUSES.has(session.runtime.status)
       ) {
         continue
       }
@@ -645,7 +658,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
         continue
       }
 
-      if (session.isStreaming || isActiveChatRunStatus(session.runtime.status)) {
+      if (session.isStreaming || ACTIVE_CHAT_RUN_STATUSES.has(session.runtime.status)) {
         updateSession(session.id, (current) => ({
           ...current,
           runtime: {
@@ -705,6 +718,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     hasOlderMessages: (currentSession.messagePaging?.loadedFromIndex ?? 0) > 0,
     isLoadingOlderMessages,
     loadOlderMessages,
+    dismissStickyDockItem,
   })
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>

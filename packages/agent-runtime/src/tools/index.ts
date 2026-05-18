@@ -57,10 +57,8 @@ export {
 } from './prompt-features'
 export { ToolRegistryHelper as ToolRegistry,ToolRegistryHelper } from './registry'
 export {
-  isBrowserContextMutationTool,
   isWorkspaceFileMutationTool,
   isWorkspaceFileSuccessfulMutationTool,
-  isWorkspaceMutationTool,
   resolveToolResultMeta,
   type ToolResultMeta,
 } from './result-effects'

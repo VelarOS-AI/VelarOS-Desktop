@@ -113,6 +113,7 @@ export const createRuntimeState = (): ChatRuntimeState => ({
   ...createRuntimeConnectionFields(),
   ...createRuntimeRunFields(),
   ...createRuntimeAwaitingFields(),
+  stickyDockItems: [],
 })
 
 export function createSession(

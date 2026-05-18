@@ -10,8 +10,8 @@ import { ToolResultSummaryList } from '@components/business/tool-result'
 import {
   getMergedCommandCopyValue,
   getMergedToolDetails,
-  getToolResultSummaryKind,
 } from '@components/chat/conversation/models/messageBubbleToolModel'
+import { inferToolLeadingKind } from '@utils/tool/inferToolLeadingKind'
 import { ToolCallBlock } from '@components/debug'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
 import { getToolActivityGroupSummary } from '@utils/tool/toolActivitySummary.utils'
@@ -154,7 +154,7 @@ export function MergedToolCallRow({
       items={[
         {
           id: group.representative.toolCallId,
-          kind: getToolResultSummaryKind(group.toolName),
+          kind: inferToolLeadingKind(group.toolName),
           tone: 'success',
           title,
           label: displayName,

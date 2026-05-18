@@ -2,9 +2,9 @@ import { readdir, realpath, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
 
 import {
-  isInternalWorkspaceDirectoryName,
-  isInternalWorkspaceEntryName,
   shouldSkipWorkspaceToolDirectory,
+  WorkspaceInternalDirectoryNameSet,
+  WorkspaceInternalEntryNameSet,
 } from '@shared/constants/workspaceVisibility'
 import type { WorkbenchDirectoryEntry } from '@shared/types'
 
@@ -36,7 +36,7 @@ class DirectoryEntries {
   }
 
   public shouldIncludeEntry(name: string, isDirectory: boolean, includeHidden: boolean): boolean {
-    if (isInternalWorkspaceEntryName(name)) {
+    if (WorkspaceInternalEntryNameSet.has(name)) {
       return false
     }
 
@@ -56,7 +56,7 @@ class DirectoryEntries {
     isDirectory: boolean,
     includeHidden: boolean
   ): boolean {
-    if (isInternalWorkspaceEntryName(name) || isInternalWorkspaceDirectoryName(name)) {
+    if (WorkspaceInternalEntryNameSet.has(name) || WorkspaceInternalDirectoryNameSet.has(name)) {
       return false
     }
 

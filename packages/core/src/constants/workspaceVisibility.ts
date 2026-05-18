@@ -44,22 +44,14 @@ export const WorkspaceDiscoverySkippedDirectoryNames: string[] = [
 
 export const WorkspaceHiddenDirectoryAllowlist: string[] = ['.xcodeproj', '.xcworkspace']
 
-const WorkspaceInternalEntryNameSet = new Set(WorkspaceInternalFileNameList)
-const WorkspaceInternalDirectoryNameSet = new Set(WorkspaceInternalDirectoryNameList)
+export const WorkspaceInternalEntryNameSet = new Set(WorkspaceInternalFileNameList)
+export const WorkspaceInternalDirectoryNameSet = new Set(WorkspaceInternalDirectoryNameList)
 const WorkspaceToolExcludedDirectoryNameSet = new Set(WorkspaceToolExcludedDirectoryNames)
 const WorkspaceDiscoverySkippedDirectoryNameSet = new Set(WorkspaceDiscoverySkippedDirectoryNames)
 const WorkspaceHiddenDirectoryAllowlistSet = new Set(WorkspaceHiddenDirectoryAllowlist)
 
-export function isInternalWorkspaceEntryName(name: string): boolean {
-  return WorkspaceInternalEntryNameSet.has(name)
-}
-
-export function isInternalWorkspaceDirectoryName(name: string): boolean {
-  return WorkspaceInternalDirectoryNameSet.has(name)
-}
-
 export function shouldSkipWorkspaceToolDirectory(name: string): boolean {
-  return isInternalWorkspaceDirectoryName(name) || WorkspaceToolExcludedDirectoryNameSet.has(name)
+  return WorkspaceInternalDirectoryNameSet.has(name) || WorkspaceToolExcludedDirectoryNameSet.has(name)
 }
 
 export function shouldSkipProjectDiscoveryDirectory(
@@ -87,11 +79,11 @@ export function shouldSkipSystemSearchEntry(
     return false
   }
 
-  if (!isDirectory && isInternalWorkspaceEntryName(name)) {
+  if (!isDirectory && WorkspaceInternalEntryNameSet.has(name)) {
     return true
   }
 
-  if (isDirectory && isInternalWorkspaceDirectoryName(name)) {
+  if (isDirectory && WorkspaceInternalDirectoryNameSet.has(name)) {
     return true
   }
 

@@ -5,7 +5,7 @@ import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
 
 import type { VelarSailMarkMotion, VelarSailMarkSize } from '@components/brand'
 import { VelarSailMark } from '@components/brand'
-import { useIsChinese } from '@/features/componentLibrary/examples/foundationExampleHooks'
+import { useI18n } from '@/i18n'
 
 const velarSailSizeOptions: Array<{ value: VelarSailMarkSize; label: string }> = [
   { value: 'tiny', label: 'tiny' },
@@ -79,18 +79,14 @@ export function VelarSailMarkPlayground(): ReactElement {
   const [motion, setMotion] = useState<VelarSailMarkMotion>('steady')
   const [animated, setAnimated] = useState(true)
   const [decorative, setDecorative] = useState(true)
-  const isZh = useIsChinese()
+  const { t } = useI18n()
 
   return (
     <Stack gap="md">
       <SettingsCard>
         <SettingsRow
-          title={isZh ? '尺寸' : 'Size'}
-          description={
-            isZh
-              ? 'tiny：侧栏收起；small：空状态；large：开屏与大型留白。'
-              : 'tiny: collapsed rail; small: empty states; large: splash surfaces.'
-          }
+          title={t('componentLibrary.brandExample.sizeTitle')}
+          description={t('componentLibrary.brandExample.sizeDescription')}
         >
           <SegmentedControl
             value={size}
@@ -99,12 +95,8 @@ export function VelarSailMarkPlayground(): ReactElement {
           />
         </SettingsRow>
         <SettingsRow
-          title={isZh ? '动画形态' : 'Motion'}
-          description={
-            isZh
-              ? '仅在 animated 为 true 时生效；关闭动画后内部固定为 still。'
-              : 'Applied when animated is true; turning animation off pins still frames.'
-          }
+          title={t('componentLibrary.brandExample.motionTitle')}
+          description={t('componentLibrary.brandExample.motionDescription')}
         >
           <SegmentedControl
             value={motion}
@@ -113,20 +105,14 @@ export function VelarSailMarkPlayground(): ReactElement {
           />
         </SettingsRow>
         <SettingsRow
-          title={isZh ? '启用动画' : 'Animated'}
-          description={
-            isZh ? '对应 VelarSailMark 的 animated prop。' : 'Maps to the animated prop.'
-          }
+          title={t('componentLibrary.brandExample.animatedTitle')}
+          description={t('componentLibrary.brandExample.animatedDescription')}
         >
           <Switch size="sm" tone="neutral" checked={animated} onCheckedChange={setAnimated} />
         </SettingsRow>
         <SettingsRow
-          title={isZh ? '仅装饰（隐藏读屏）' : 'Decorative'}
-          description={
-            isZh
-              ? '关闭后以 role="img" 与 aria-label 暴露给辅助技术。'
-              : 'When false, exposes role="img" and aria-label for assistive tech.'
-          }
+          title={t('componentLibrary.brandExample.decorativeTitle')}
+          description={t('componentLibrary.brandExample.decorativeDescription')}
         >
           <Switch size="sm" tone="neutral" checked={decorative} onCheckedChange={setDecorative} />
         </SettingsRow>

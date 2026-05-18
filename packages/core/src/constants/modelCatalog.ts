@@ -30,7 +30,7 @@ export function isDirectOpenAICompatibleProvider(providerId: ChatProviderId): bo
   )
 }
 
-const CustomModelProviderIds = [
+export const CustomModelProviderIds = [
   'openrouter',
   'openai',
   'anthropic',
@@ -40,10 +40,6 @@ const CustomModelProviderIds = [
   'custom',
   ...(DevOnlyGatewayProviderEnabled ? ['airjelly' as const] : []),
 ] as const satisfies readonly ChatProviderId[]
-
-export function allowsCustomProviderModel(providerId: ChatProviderId): boolean {
-  return CustomModelProviderIds.includes(providerId)
-}
 
 export interface ModelCapabilityProfile {
   quality: number
@@ -964,7 +960,7 @@ export function resolveProviderModelSelection(
   const requestedModel = currentModel?.trim() ?? ''
   const suggestions = getVisibleProviderModels(providerId, getSharedProviderModels(providerId))
 
-  if (allowsCustomProviderModel(providerId) && !requestedModel.isBlank) {
+  if (CustomModelProviderIds.includes(providerId) && !requestedModel.isBlank) {
     return {
       model: requestedModel,
       didFallback: false,

@@ -1,4 +1,3 @@
-import '@velaros/core/extensions'
 export { BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder'
 export { BrowserElementQueryScriptBuilder } from './BrowserElementQueryScriptBuilder'
 export { BrowserEvaluateScriptBuilder } from './BrowserEvaluateScriptBuilder'

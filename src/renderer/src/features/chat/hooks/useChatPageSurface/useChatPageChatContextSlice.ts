@@ -42,6 +42,7 @@ type ChatRuntimePick = Pick<
   | 'loadOlderMessages'
   | 'resolveConfirmation'
   | 'rewindToMessage'
+  | 'dismissStickyDockItem'
 >
 
 export interface UseChatPageChatContextSliceResult {
@@ -66,7 +67,7 @@ export function useChatPageChatContextSlice({
 
     const objectAssemblySource67 = useChat()
   const { isStreaming, messages, queuedMessages, runtime, sendMessage, restoreContextView, resolveConfirmation, stopStreaming, rewindToMessage, currentSession } = objectAssemblySource67
-  const { setSessionTeamStrategy, setSessionModel, trace, conversationVersion, hasOlderMessages, isLoadingOlderMessages, loadOlderMessages } = objectAssemblySource67
+  const { setSessionTeamStrategy, setSessionModel, trace, conversationVersion, hasOlderMessages, isLoadingOlderMessages, loadOlderMessages, dismissStickyDockItem } = objectAssemblySource67
 
   const preflight = useChatPagePreflightSlice({
     onOpenSettingsLocation,
@@ -104,6 +105,7 @@ export function useChatPageChatContextSlice({
       isLoadingOlderMessages,
       loadOlderMessages,
       resolveConfirmation,
+      dismissStickyDockItem,
     },
     preflight,
     chatConfig: { config, modelOptions, isSaving: isModelSaving },

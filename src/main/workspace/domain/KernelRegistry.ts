@@ -129,19 +129,16 @@ class WorkspaceKernelRegistry {
         secretRedaction: createSecretRedactionProvider(),
         command: this.buildCommandProvider(),
         logger: this.buildLoggerProvider(log),
-        // approval + policy are wired per-execution via providers object mutation
-        // (see WorkspaceExecutionContext) so they carry the live abortSignal
-        // and execution API for the specific agent turn.
+        // 审批与策略按每次执行通过 providers 对象注入（见 WorkspaceExecutionContext），
+        // 以便携带当轮 agent 的 abortSignal 与执行 API。
       },
       plugins: [
         corePlugin(),
         typescriptPlugin({ syntaxValidator: true }),
         validationPlugin({
-          // Only run tsc — it provides the most signal for TS/JS changes.
-          // ESLint and Prettier are too slow for per-transaction validation;
-          // agents can run them explicitly via run_command when needed.
-          // tsc is scoped to TypeScript/TSX files only to avoid running on
-          // unrelated changes (markdown, JSON, etc.).
+          // 校验仅跑 tsc：对 TS/JS 改动信息量最大；ESLint/Prettier 单次事务成本过高，
+          // 需要时可由智能体显式通过 run_command 运行。
+          // tsc 仅作用于 TypeScript/TSX 等扩展，避免在无关变更（Markdown/JSON 等）上浪费。
           tsc: ['ts', 'tsx', 'mts', 'cts'],
         }),
         // Placeholder adapters: no-op until native bindings are provided.
@@ -173,7 +170,7 @@ class WorkspaceKernelRegistry {
         }
         this.txPreviewCache.recordPrepared(rootPath, tx)
         const newFiles = this.getNewFilePaths(tx)
-        if (newFiles.length) {
+        if (!newFiles.isEmpty) {
           this.newFilesByTransactionId.set(tx.transactionId, newFiles)
         }
       },
@@ -190,7 +187,7 @@ class WorkspaceKernelRegistry {
         this.txPreviewCache.markApplied(result.transactionId)
         const newFiles = this.newFilesByTransactionId.get(result.transactionId) ?? []
         this.newFilesByTransactionId.delete(result.transactionId)
-        if (newFiles.length) {
+        if (!newFiles.isEmpty) {
           await this.trackNewFiles?.(rootPath, newFiles)
         }
       },

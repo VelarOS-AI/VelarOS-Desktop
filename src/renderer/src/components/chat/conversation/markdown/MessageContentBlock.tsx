@@ -10,10 +10,63 @@ import { shouldRenderToolBlockCompact } from '@components/chat/conversation/mode
 import { CapabilityAutoApprovalNoticeCard } from '@components/chat/conversation/tools/CapabilityAutoApprovalNoticeCard'
 import { MemorySaveCard } from '@components/chat/conversation/tools/MemorySaveCard'
 import { SystemToolInstallSuggestionCard } from '@components/chat/conversation/tools/SystemToolInstallSuggestionCard'
-import { WorkspaceAutoApprovalNoticeCard } from '@components/chat/conversation/tools/WorkspaceAutoApprovalNoticeCard'
 import { WorkspaceSwitchSuggestionCard } from '@components/chat/conversation/tools/WorkspaceSwitchSuggestionCard'
 import { ToolCallBlock } from '@components/debug'
 import type { ChatMessageRunMarker } from '@hooks/chat'
+
+type MessageContentBlockRenderContext = {
+  isStreaming: boolean
+  autoCollapseThinking: boolean
+  showStreamingCaret: boolean
+  sessionId: string
+  runMarker: LooseOptional<ChatMessageRunMarker>
+  planUpdateIndex?: number
+  formatPathForDisplay?: (path: string) => string
+  onOpenBrowserLink?: (url: string) => void | Promise<void>
+}
+
+const STRUCTURED_BLOCK_RENDERERS: {
+  [K in Exclude<ContentBlock['type'], 'text'>]: (
+    block: ContentBlock,
+    ctx: MessageContentBlockRenderContext
+  ) => Nullable<ReactElement>
+} = {
+  'tool-call': (block, ctx) => (
+    <ToolCallBlock
+      block={block as Extract<ContentBlock, { type: 'tool-call' }>}
+      compact={shouldRenderToolBlockCompact(
+        (block as Extract<ContentBlock, { type: 'tool-call' }>).toolName
+      )}
+      sessionId={ctx.sessionId}
+      planUpdateIndex={ctx.planUpdateIndex}
+      formatPathForDisplay={ctx.formatPathForDisplay}
+    />
+  ),
+  thinking: (block, ctx) => (
+    <ThinkingBlock
+      text={(block as Extract<ContentBlock, { type: 'thinking' }>).text}
+      isStreaming={ctx.isStreaming}
+      autoCollapse={ctx.autoCollapseThinking}
+    />
+  ),
+  'system-tool-install-suggestion': (block) => (
+    <SystemToolInstallSuggestionCard block={block as Extract<ContentBlock, { type: 'system-tool-install-suggestion' }>} />
+  ),
+  'capability-auto-approval': (block) => (
+    <CapabilityAutoApprovalNoticeCard block={block as Extract<ContentBlock, { type: 'capability-auto-approval' }>} />
+  ),
+  'workspace-switch-suggestion': (block, ctx) => (
+    <WorkspaceSwitchSuggestionCard
+      block={block as Extract<ContentBlock, { type: 'workspace-switch-suggestion' }>}
+      sessionId={ctx.sessionId}
+      formatPathForDisplay={ctx.formatPathForDisplay}
+    />
+  ),
+  'workspace-auto-approval': () => null,
+  'memory-save-card': (block) => (
+    <MemorySaveCard block={block as Extract<ContentBlock, { type: 'memory-save-card' }>} />
+  ),
+}
 
 export function MessageContentBlock({
   block,
@@ -36,54 +89,17 @@ export function MessageContentBlock({
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
 }): Nullable<ReactElement> {
-  if (block.type === 'tool-call') {
-    return (
-      <ToolCallBlock
-        block={block}
-        compact={shouldRenderToolBlockCompact(block.toolName)}
-        sessionId={sessionId}
-        planUpdateIndex={planUpdateIndex}
-        formatPathForDisplay={formatPathForDisplay}
-      />
-    )
-  }
-
-  if (block.type === 'thinking') {
-    return (
-      <ThinkingBlock
-        text={block.text}
-        isStreaming={isStreaming}
-        autoCollapse={autoCollapseThinking}
-      />
-    )
-  }
-
-  if (block.type === 'system-tool-install-suggestion') {
-    return <SystemToolInstallSuggestionCard block={block} />
-  }
-
-  if (block.type === 'capability-auto-approval') {
-    return <CapabilityAutoApprovalNoticeCard block={block} />
-  }
-
-  if (block.type === 'workspace-switch-suggestion') {
-    return (
-      <WorkspaceSwitchSuggestionCard
-        block={block}
-        sessionId={sessionId}
-        formatPathForDisplay={formatPathForDisplay}
-      />
-    )
-  }
-
-  if (block.type === 'workspace-auto-approval') {
-    return (
-      <WorkspaceAutoApprovalNoticeCard block={block} formatPathForDisplay={formatPathForDisplay} />
-    )
-  }
-
-  if (block.type === 'memory-save-card') {
-    return <MemorySaveCard block={block} />
+  if (block.type !== 'text') {
+    return STRUCTURED_BLOCK_RENDERERS[block.type](block, {
+      isStreaming,
+      autoCollapseThinking,
+      showStreamingCaret,
+      sessionId,
+      runMarker,
+      planUpdateIndex,
+      formatPathForDisplay,
+      onOpenBrowserLink,
+    })
   }
 
   if (block.text.isBlank) {

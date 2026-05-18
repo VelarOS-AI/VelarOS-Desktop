@@ -33,6 +33,12 @@ alwaysApply: true
 - 不得为了"消除副作用"而拒绝在入口顶层 import 它们。
 - 不得在审查 / 检查脚本中把这些标记为"反模式"。
 
+## 装载约定（副作用 import）
+
+- 由各进程**唯一入口**执行一次 side-effect 装载即可：`src/main/index.ts`（`@shared/extensions`）、`src/renderer/src/main.tsx`（同上）、以及 `src/shared/extensions.ts` 对 `@velaros/core/extensions` 的 re-export。
+- **禁止**在普通业务文件与 `packages/*/src/**` 库包入口再写 `import '@velaros/core/extensions'` / `import '@shared/extensions'`；测试目录与上述白名单除外。
+- 强制手段：`velaros/code-style/forbid-manual-core-extensions-import`（arch-guard）与 ESLint `no-restricted-imports`。
+
 ## 当你想动它们时
 
 - 先停下。

@@ -29,6 +29,10 @@ export interface MessageRenderSegmentOptions {
   isToolActivitySummaryExcludedToolCall?: ToolActivitySummaryExclusionPredicate
 }
 
+export interface VisibleMessageBlockOptions {
+  hidePlanToolBlocks?: boolean
+}
+
 export function extractMessageText(message: ChatMessage): string {
   return message.blocks
     .filter((block): block is Extract<ContentBlock, { type: 'text' }> => block.type === 'text')
@@ -70,11 +74,19 @@ export function buildImageAttachmentSrc(attachment: SerializedImageAttachment): 
 
 export function getVisibleMessageBlocks(
   message: ChatMessage,
-  showToolDetails: boolean
+  showToolDetails: boolean,
+  options: VisibleMessageBlockOptions = {}
 ): ContentBlock[] {
   return message.blocks.filter((block) => {
+    if (block.type === 'workspace-auto-approval') {
+      return false
+    }
     if (block.type !== 'tool-call') {
       return true
+    }
+
+    if (options.hidePlanToolBlocks && block.toolName === 'update_plan') {
+      return false
     }
 
     return showToolDetails && !HiddenToolCallNames.has(block.toolName)
@@ -83,11 +95,11 @@ export function getVisibleMessageBlocks(
 
 export function hasVisibleSegmentContent(segment: ToolRenderSegment): boolean {
   if (segment.kind === 'tool-group') {
-    return segment.blocks.length > 0
+    return !segment.blocks.isEmpty
   }
 
   if (segment.kind === 'merged-tool') {
-    return segment.group.blocks.length > 0
+    return !segment.group.blocks.isEmpty
   }
 
   if (segment.block.type === 'tool-call') {
@@ -106,12 +118,12 @@ export function hasVisibleSegmentContent(segment: ToolRenderSegment): boolean {
     return true
   }
 
-  if (segment.block.type === 'workspace-auto-approval') {
+  if (segment.block.type === 'memory-save-card') {
     return true
   }
 
-  if (segment.block.type === 'memory-save-card') {
-    return true
+  if (segment.block.type === 'workspace-auto-approval') {
+    return false
   }
 
   return !segment.block.text.isBlank
@@ -153,7 +165,7 @@ export function buildMessageRenderSegments(
     options.isToolActivitySummaryExcludedToolCall ?? isToolActivitySummaryExcludedToolCall
 
   const flushPendingSegments = (): void => {
-    if (!pendingSegments.length) {
+    if (pendingSegments.isEmpty) {
       return
     }
 
@@ -170,7 +182,7 @@ export function buildMessageRenderSegments(
   segments.forEach((segment) => {
     const toolBlocks = getToolBlocksFromRenderSegment(segment, isExcludedToolCall)
 
-    if (toolBlocks.length) {
+    if (!toolBlocks.isEmpty) {
       pendingSegments.push(segment)
       pendingBlocks.push(...toolBlocks)
       return

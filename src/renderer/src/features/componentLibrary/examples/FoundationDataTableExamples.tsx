@@ -1,9 +1,9 @@
-import { type ReactElement,useMemo, useState } from 'react'
+import { type ReactElement, useMemo, useState } from 'react'
 
 import { type DataTableColumn, type DataTablePaginationConfig, Stack, Text } from '@velaros/ui-foundation'
 import { BusinessDataTable } from '@velaros/ui-velar'
 
-import { useIsChinese } from '@/features/componentLibrary/examples/foundationExampleHooks'
+import { useI18n } from '@/i18n'
 
 interface DataTableDemoRow {
   id: string
@@ -15,37 +15,37 @@ interface DataTableDemoRow {
 }
 
 export function DataTableExamples(): ReactElement {
-  const isZh = useIsChinese()
+  const { t, locale } = useI18n()
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(2)
   const rows = useMemo<DataTableDemoRow[]>(
     () => [
       {
         id: '1',
-        title: isZh ? 'VelarOS 会话工作区' : 'VelarOS session workspace',
-        subtitle: isZh ? 'Hydration 与 runtime 对齐' : 'Hydration and runtime alignment',
-        role: isZh ? '知识' : 'Knowledge',
-        updated: isZh ? '2026年5月6日' : 'May 6, 2026',
+        title: t('componentLibrary.dataTableExample.row1Title'),
+        subtitle: t('componentLibrary.dataTableExample.row1Subtitle'),
+        role: t('componentLibrary.dataTableExample.row1Role'),
+        updated: t('componentLibrary.dataTableExample.row1Updated'),
         sortTs: 1_717_766_400_000,
       },
       {
         id: '2',
-        title: isZh ? '偏好：交付节奏' : 'Preference: delivery cadence',
-        subtitle: isZh ? '多步推进、少全量检查' : 'Ship in steps, avoid full sweeps',
-        role: isZh ? '用户' : 'User',
-        updated: isZh ? '2026年5月5日' : 'May 5, 2026',
+        title: t('componentLibrary.dataTableExample.row2Title'),
+        subtitle: t('componentLibrary.dataTableExample.row2Subtitle'),
+        role: t('componentLibrary.dataTableExample.row2Role'),
+        updated: t('componentLibrary.dataTableExample.row2Updated'),
         sortTs: 1_717_680_000_000,
       },
       {
         id: '3',
-        title: isZh ? '索引重建策略' : 'Reindex strategy',
-        subtitle: isZh ? '失败批次与单条修复' : 'Batch repair vs single row',
-        role: isZh ? '任务' : 'Task',
-        updated: isZh ? '2026年5月4日' : 'May 4, 2026',
+        title: t('componentLibrary.dataTableExample.row3Title'),
+        subtitle: t('componentLibrary.dataTableExample.row3Subtitle'),
+        role: t('componentLibrary.dataTableExample.row3Role'),
+        updated: t('componentLibrary.dataTableExample.row3Updated'),
         sortTs: 1_717_593_600_000,
       },
     ],
-    [isZh]
+    [t]
   )
 
   const pagination = useMemo((): DataTablePaginationConfig => {
@@ -64,22 +64,22 @@ export function DataTableExamples(): ReactElement {
         setPage(1)
       },
       pageSizeOptions: [2, 5, 10],
-      summaryText: isZh ? `第 ${from}–${to} 条，共 ${total} 条` : `${from}–${to} of ${total}`,
-      previousPageLabel: isZh ? '上一页' : 'Previous',
-      nextPageLabel: isZh ? '下一页' : 'Next',
-      pageSizeLabel: isZh ? '每页条数' : 'Rows per page',
+      summaryText: t('componentLibrary.dataTableExample.pageSummary', { from, to, total }),
+      previousPageLabel: t('componentLibrary.dataTableExample.previousPageLabel'),
+      nextPageLabel: t('componentLibrary.dataTableExample.nextPageLabel'),
+      pageSizeLabel: t('componentLibrary.dataTableExample.pageSizeLabel'),
     }
-  }, [isZh, page, pageSize, rows])
+  }, [t, page, pageSize, rows])
 
   const columns = useMemo<Array<DataTableColumn<DataTableDemoRow>>>(
     () => [
       {
         key: 'primary',
-        title: isZh ? '记录' : 'Record',
+        title: t('componentLibrary.dataTableExample.colRecord'),
         minWidth: 200,
         ellipsis: true,
         sortable: true,
-        sorter: (a, b) => a.title.localeCompare(b.title, isZh ? 'zh-CN' : 'en-US', { sensitivity: 'base' }),
+        sorter: (a, b) => a.title.localeCompare(b.title, locale, { sensitivity: 'base' }),
         render: (r) => (
           <Stack gap="xs" className="min-w-0">
             <Text tone="strong" className="[overflow-wrap:anywhere]">
@@ -93,13 +93,13 @@ export function DataTableExamples(): ReactElement {
       },
       {
         key: 'role',
-        title: isZh ? '类型' : 'Kind',
+        title: t('componentLibrary.dataTableExample.colKind'),
         width: 96,
         render: (r) => r.role,
       },
       {
         key: 'updated',
-        title: isZh ? '更新' : 'Updated',
+        title: t('componentLibrary.dataTableExample.colUpdated'),
         width: 132,
         align: 'right',
         sortable: true,
@@ -108,16 +108,12 @@ export function DataTableExamples(): ReactElement {
         render: (r) => r.updated,
       },
     ],
-    [isZh]
+    [t, locale]
   )
 
   return (
     <Stack gap="xs" className="min-w-0">
-      <Text tone="caption">
-        {isZh
-          ? 'DataTable 提供外框与条纹；BusinessDataTable 为默认 borderless 薄封装（Memory / Skill 设置列表）。下方为后者示例。'
-          : 'DataTable adds framed striped chrome; BusinessDataTable defaults to borderless for settings lists (Memory, Skill). Shown below: business list variant.'}
-      </Text>
+      <Text tone="caption">{t('componentLibrary.dataTableExample.leadCaption')}</Text>
       <div className="min-w-0">
         <BusinessDataTable
           borderless

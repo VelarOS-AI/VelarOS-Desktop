@@ -1,5 +1,6 @@
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type { ChatPromptFeatureId, ToolCategoryId } from '@velaros/core/types'
+import { normalizeUnknownStringArray as readStringArray } from '@velaros/core/utils/unknownJsonRecord'
 
 import {
   defaultRuntimePromptFeaturePolicy,
@@ -34,12 +35,6 @@ interface CodingToolCallDeduperOptions {
   getEnabledPromptFeatures: () => ReadonlySet<ChatPromptFeatureId>
   getSessionApprovedToolCategories: () => ReadonlySet<ToolCategoryId>
   promptFeaturePolicy?: RuntimePromptFeaturePolicy
-}
-
-function readStringArray(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((entry): entry is string => typeof entry === 'string')
-    : []
 }
 
 function normalizeToolCallFingerprintValue(value: unknown): unknown {
@@ -296,10 +291,7 @@ class ToolCallDeduper {
    * 失败记忆里存的是 `./foo.ts` 这种"形态不一致导致匹配失败"的隐性 bug。
    */
   public notifyWorkspaceReadSucceeded(paths: readonly string[]): void {
-    // 参数类型是 readonly string[]，TS 没把 Array.prototype.isEmpty 扩展声明到 ReadonlyArray，
-    // 所以这里只能退回 length 判空——和扩展语义完全等价，不影响"全局扩展不准被等价替换"规则
-    // （规则保护的是 *Array<T>* 上已有 isEmpty 调用方，不强制 readonly 视图也走扩展）。
-    if (paths.length === 0 || this.lastWorkspaceEditFailures.size === 0) return
+    if ((paths as string[]).isEmpty || this.lastWorkspaceEditFailures.size === 0) return
     const touched = new Set<string>()
     for (const raw of paths) {
       if (typeof raw !== 'string') continue

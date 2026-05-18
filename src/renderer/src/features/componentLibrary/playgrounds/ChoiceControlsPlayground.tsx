@@ -16,8 +16,7 @@ export const choiceControlsPlaygroundCode = `
 `.trim()
 
 export function ChoiceControlsPlayground(): ReactElement {
-  const { locale } = useI18n()
-  const isZh = locale === 'zh-CN'
+  const { t } = useI18n()
   const [plan, setPlan] = useState(true)
   const [notify, setNotify] = useState(false)
   const [density, setDensity] = useState('compact')
@@ -26,36 +25,32 @@ export function ChoiceControlsPlayground(): ReactElement {
     <Stack gap="md">
       <SettingsCard>
         <SettingsRow
-          title={isZh ? 'Switch（规划）' : 'Switch (plan)'}
-          description={
-            isZh ? '对应 ChatInput 菜单行等 neutral Switch' : 'e.g. ChatInput menu neutral Switch'
-          }
+          title={t('componentLibrary.choiceControlsPlayground.switchPlanTitle')}
+          description={t('componentLibrary.choiceControlsPlayground.switchPlanDescription')}
         >
           <Switch size="sm" tone="neutral" checked={plan} onCheckedChange={setPlan} />
         </SettingsRow>
         <SettingsRow
-          title={isZh ? 'Checkbox' : 'Checkbox'}
-          description={isZh ? 'ToolCatalogPanel 行尾 size="sm"' : 'ToolCatalogPanel row, size="sm"'}
+          title={t('componentLibrary.choiceControlsPlayground.checkboxTitle')}
+          description={t('componentLibrary.choiceControlsPlayground.checkboxDescription')}
         >
           <Checkbox
             size="sm"
             checked={notify}
             onCheckedChange={setNotify}
-            aria-label={isZh ? '通知' : 'Notify'}
+            aria-label={t('componentLibrary.choiceControlsPlayground.notifyAria')}
           />
         </SettingsRow>
         <SettingsRow
-          title={isZh ? 'SegmentedControl' : 'SegmentedControl'}
-          description={
-            isZh ? 'TeamModelMatrixCard 策略头等' : 'TeamModelMatrixCard strategy header'
-          }
+          title={t('componentLibrary.choiceControlsPlayground.segmentedTitle')}
+          description={t('componentLibrary.choiceControlsPlayground.segmentedDescription')}
         >
           <SegmentedControl value={density} options={densityOptions} onChange={setDensity} />
         </SettingsRow>
       </SettingsCard>
       <Panel variant="inset">
         <Text tone="caption">
-          {isZh ? '当前：' : 'State: '}
+          {t('componentLibrary.choiceControlsPlayground.statePrefix')}
           plan={String(plan)} · notify={String(notify)} · density={density}
         </Text>
       </Panel>

@@ -8,6 +8,7 @@ import {
   ModelToolResultMaxSerializedLength,
   serializeToolResultForModel,
 } from '@velaros/core/utils/toolResultSerialization'
+import { isRecord } from '@velaros/core/utils/unknownJsonRecord'
 
 const sanitizeLog = logRuntime.tag('HistorySanitize')
 
@@ -80,10 +81,6 @@ const MinRecentToolResultsToProtect = 20
 const HistoricalImagePlaceholder = '[historical image omitted before provider replay]'
 const HistoricalFilePlaceholder = '[historical file omitted before provider replay]'
 const EmptyResponseReplayPrefixes = ['模型返回了空响应。', 'Model returned an empty response.']
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
-}
 
 function stringifyForComparison(value: unknown): string {
   try {
@@ -195,7 +192,7 @@ export function isReplayUnsafeAssistantMessage(message: ModelMessage): boolean {
     return !text || isDisplayOnlyEmptyResponseText(text)
   }
 
-  if (!Array.isArray(content) || !content.length) {
+  if (!Array.isArray(content) || content.isEmpty) {
     return true
   }
 
@@ -377,7 +374,7 @@ function enforceAggregateToolResultBudget(
   history: ModelMessage[]
 ): AggregateToolResultBudgetResult {
   const references = collectToolResultReferences(history)
-  if (!references.length) {
+  if (references.isEmpty) {
     return { history, changedMessages: 0, truncatedCount: 0, bytesSaved: 0 }
   }
 
@@ -723,7 +720,7 @@ function rewriteStaleWorkspaceReadsInMessages(
   revisionMap: Readonly<Record<string, string>>,
   externallyTouchedPaths?: ReadonlySet<string>
 ): ModelHistorySanitizationResult {
-  const hasRevisionHints = Object.keys(revisionMap).length > 0
+  const hasRevisionHints = !Object.keys(revisionMap).isEmpty
   const hasExternalTouches = !!externallyTouchedPaths?.size
   if (!hasRevisionHints && !hasExternalTouches) {
     return { history, changedMessages: 0 }
@@ -911,8 +908,8 @@ export function sanitizeModelHistory(
   const revisionMap = options?.workspaceRevisionByPath ?? {}
   const externalList = options?.workspaceExternallyTouchedPaths
   const externallyTouched =
-    externalList && externalList.length > 0 ? new Set(externalList) : undefined
-  if (Object.keys(revisionMap).length > 0 || externallyTouched?.size) {
+    externalList && !(externalList as string[]).isEmpty ? new Set(externalList) : undefined
+  if (!Object.keys(revisionMap).isEmpty || externallyTouched?.size) {
     const staleRewrite = rewriteStaleWorkspaceReadsInMessages(
       workingHistory,
       revisionMap,
@@ -923,7 +920,7 @@ export function sanitizeModelHistory(
   }
 
   const redactedToolCallIds = options?.orchestratorRedactedToolCallIds
-  if (redactedToolCallIds?.length) {
+  if (redactedToolCallIds && !(redactedToolCallIds as string[]).isEmpty) {
     const redaction = redactOrchestratorToolResultsInMessages(
       workingHistory,
       new Set(redactedToolCallIds)

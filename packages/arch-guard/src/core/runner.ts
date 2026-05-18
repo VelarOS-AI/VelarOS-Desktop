@@ -5,6 +5,7 @@ import type { Reporter } from '../reporters/types'
 
 import { type Baseline,loadBaselineFile } from './baseline'
 import { createSharedContext } from './context'
+import { applyInlineSuspendMarkers } from './inlineSuspendMarkers'
 import type { Check, CheckRunContext } from './defineCheck'
 import { buildCheckFilter, type CheckFilterInput,passesFilter } from './filter'
 import { createLogger, type LogLevel } from './logger'
@@ -104,6 +105,7 @@ async function runArchGuard(options: RunOptions): Promise<RunResult> {
     }
 
     applySuppressedSections(report, config)
+    applyInlineSuspendMarkers(report, config.rootDir, sharedContext.cache)
 
     if (baseline) {
       filterViolationsAgainstBaseline(report, baseline)

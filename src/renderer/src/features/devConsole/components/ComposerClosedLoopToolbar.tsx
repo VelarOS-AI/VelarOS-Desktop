@@ -26,7 +26,7 @@ export interface ComposerClosedLoopToolbarProps {
   onLoopMaxRoundsChange: (next: number) => void
 }
 
-/** Closed-loop / supervisor controls shown to the right of the dev console composer. */
+/** 开发台 Composer 右侧的闭环 / 监督控制区。 */
 export function ComposerClosedLoopToolbar({
   backgroundConsoleAriaLabel,
   supervisorLoopBudgetAriaLabel,

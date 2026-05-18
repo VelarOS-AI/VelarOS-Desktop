@@ -94,7 +94,7 @@ function mergeGroup(
   return StatusOrder[incoming] > StatusOrder[current] ? incoming : current
 }
 
-function getDecorationTone(item: WorkbenchGitChangeItem): WorkbenchGitDecorationTone {
+export function getWorkbenchGitChangeItemTone(item: WorkbenchGitChangeItem): WorkbenchGitDecorationTone {
   if (item.group === 'untracked') {
     return 'untracked'
   }
@@ -104,13 +104,6 @@ function getDecorationTone(item: WorkbenchGitChangeItem): WorkbenchGitDecoration
   }
 
   return 'modified'
-}
-
-/** Tone for styling change rows (commit sidebar, changes panel). */
-export function getWorkbenchGitChangeItemTone(
-  item: WorkbenchGitChangeItem
-): WorkbenchGitDecorationTone {
-  return getDecorationTone(item)
 }
 
 function mergeTone(
@@ -186,7 +179,7 @@ export function buildWorkbenchGitDecorationMap(
   const decorations: WorkbenchGitDecorationMap = new Map()
 
   for (const item of items) {
-    const tone = getDecorationTone(item)
+    const tone = getWorkbenchGitChangeItemTone(item)
     decorations.set(item.path, {
       group: item.group,
       statusCode: item.statusCode,

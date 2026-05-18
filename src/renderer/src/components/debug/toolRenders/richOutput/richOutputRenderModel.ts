@@ -1,5 +1,13 @@
+import {
+  readNumberScalar as readNumber,
+  readRecord,
+  readStringScalar as readString,
+} from '@utils'
+
 import { normalizeInline } from '@utils/tool/toolCallSummary.utils'
 import type { MessageKey } from '@/i18n'
+
+export { readNumber, readRecord, readString }
 
 const log =
   typeof Log === 'undefined'
@@ -36,20 +44,6 @@ export interface GitCommitItem {
   date: string
   subject: string
   refs?: string
-}
-
-export function readRecord(value: unknown): Nullable<Record<string, unknown>> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
-export function readString(value: unknown): Nullable<string> {
-  return typeof value === 'string' && !value.trim().isBlank ? value.trim() : null
-}
-
-export function readNumber(value: unknown): Nullable<number> {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
 export function readArray(value: unknown): unknown[] {

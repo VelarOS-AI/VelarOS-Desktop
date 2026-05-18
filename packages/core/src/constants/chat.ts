@@ -58,12 +58,8 @@ export function getModelProviderManifest(providerId: ChatProviderId): ChatProvid
   return ModelProviderManifestMap.get(providerId) ?? ModelProviderManifests[0]
 }
 
-export function getChatProviderPreset(providerId: ChatProviderId): ChatProviderPreset {
-  return getModelProviderManifest(providerId)
-}
-
 export function getChatProviderApiKeyEnv(providerId: ChatProviderId): string {
-  return getChatProviderPreset(providerId).defaultApiKeyEnv ?? ''
+  return getModelProviderManifest(providerId).defaultApiKeyEnv ?? ''
 }
 
 export function normalizeChatBaseURLValue(baseURL: string): string {
@@ -72,7 +68,7 @@ export function normalizeChatBaseURLValue(baseURL: string): string {
 
 export function resolveChatBaseURL(config: Pick<ChatConfig, 'provider' | 'baseURL'>): string {
   const raw = config.baseURL.isBlank
-    ? getChatProviderPreset(config.provider).defaultBaseURL
+    ? getModelProviderManifest(config.provider).defaultBaseURL
     : config.baseURL
 
   return normalizeChatBaseURLValue(raw)
@@ -85,7 +81,7 @@ const DefaultChatProviderId: ChatProviderId = DevOnlyGatewayProviderEnabled
 export const DefaultChatConfig: ChatConfig = {
   provider: DefaultChatProviderId,
   apiKey: '',
-  baseURL: getChatProviderPreset(DefaultChatProviderId).defaultBaseURL,
+  baseURL: getModelProviderManifest(DefaultChatProviderId).defaultBaseURL,
   model: DefaultProviderModels[DefaultChatProviderId],
   systemPromptAppend: '',
 }
@@ -103,7 +99,7 @@ export function createDefaultProviderRuntimeConfigs(): AgentProviderRuntimeConfi
 export function getDefaultProviderRuntimeConfig(
   providerId: ChatProviderId
 ): AgentProviderRuntimeConfig {
-  const preset = getChatProviderPreset(providerId)
+  const preset = getModelProviderManifest(providerId)
   return (
     createDefaultProviderRuntimeConfigs().find((config) => config.provider === preset.id) ?? {
       provider: preset.id,

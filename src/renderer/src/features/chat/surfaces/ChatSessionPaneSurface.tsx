@@ -34,6 +34,7 @@ interface ChatSessionPaneSurfaceProps {
   onResolveConfirmation?: (approved: boolean, rejectionMessage?: LooseOptional<string>) => void
   onSubmitInput?: (answer: string) => void | Promise<void>
   onRewindToMessage?: (messageId: string) => Promise<void>
+  onDismissStickyDockItem?: (itemId: string) => void
 }
 
 export function ChatSessionPaneSurface({
@@ -53,6 +54,7 @@ export function ChatSessionPaneSurface({
   onResolveConfirmation,
   onSubmitInput,
   onRewindToMessage,
+  onDismissStickyDockItem,
 }: ChatSessionPaneSurfaceProps): ReactElement {
   const addMenuSubmenuLayout =
     composerAddMenuSubmenuLayout ??
@@ -82,6 +84,7 @@ export function ChatSessionPaneSurface({
       onResolveConfirmation={onResolveConfirmation}
       onSubmitInput={onSubmitInput}
       onRewindToMessage={onRewindToMessage}
+      onDismissStickyDockItem={onDismissStickyDockItem}
     />
   )
 }

@@ -1,3 +1,5 @@
+import { asRecord, readBoolean, readNumber, readString } from '@velaros/core/utils/unknownJsonRecord'
+
 export type ExpectedFactStatus = 'satisfied' | 'uncertain' | 'contradicted' | 'truncated'
 
 export interface EvidenceOperation {
@@ -116,7 +118,7 @@ export class EvidenceReplayRunner {
       capsules,
       failures,
       partial:
-        failures.length > 0 ||
+        !failures.isEmpty ||
         capsules.length < input.operations.length ||
         capsules.some((capsule) => isExpectedFactIncomplete(capsule)),
       replayToolCallIds,
@@ -244,7 +246,7 @@ function readRange(record: Record<string, unknown>): Nullable<EvidenceCapsuleRan
   addNumber(capsuleRange, 'endLine', readNumber(source, 'endLine'))
   addNumber(capsuleRange, 'startOffset', readNumber(source, 'startOffset'))
   addNumber(capsuleRange, 'endOffset', readNumber(source, 'endOffset'))
-  return Object.keys(capsuleRange).length ? capsuleRange : null
+  return !Object.keys(capsuleRange).isEmpty ? capsuleRange : null
 }
 
 function readSnippet(item: unknown): string {
@@ -306,27 +308,6 @@ function buildFactSummary(
 function buildReplayToolCallId(operation: EvidenceOperation, index: number): string {
   const safeId = operation.id.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-|-$/g, '')
   return `replay:${safeId || 'op'}:${index + 1}`
-}
-
-function asRecord(value: unknown): Nullable<Record<string, unknown>> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
-function readString(record: Record<string, unknown>, key: string): Nullable<string> {
-  const value = record[key]
-  return typeof value === 'string' && value.trim() ? value : null
-}
-
-function readNumber(record: Record<string, unknown>, key: string): Nullable<number> {
-  const value = record[key]
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
-}
-
-function readBoolean(record: Record<string, unknown>, key: string): Nullable<boolean> {
-  const value = record[key]
-  return typeof value === 'boolean' ? value : null
 }
 
 function addNumber(

@@ -1,3 +1,5 @@
+import { readNumberScalar as readNumber } from '@utils'
+
 export type WorkbenchResizablePane = 'command' | 'file' | 'right'
 
 export interface WorkbenchLayoutSizes {
@@ -20,10 +22,6 @@ const PANE_SIZE_LIMITS: Record<WorkbenchResizablePane, { max: number; min: numbe
   command: { min: 132, max: 380 },
   file: { min: 200, max: 380 },
   right: { min: 360, max: 720 },
-}
-
-function readNumber(value: unknown): Nullable<number> {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
 export function clampWorkbenchPaneSize(pane: WorkbenchResizablePane, size: number): number {

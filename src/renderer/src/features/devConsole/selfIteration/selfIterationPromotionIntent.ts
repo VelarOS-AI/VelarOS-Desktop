@@ -3,6 +3,8 @@
  * Used by extractSelfIterationPromotionIntent for parsing
  * and by stripSelfIterationPromotionIntentFromText for removal.
  */
+import { isRecord } from '@utils'
+
 const SELF_ITERATION_PROMOTION_MARKER = 'SELF_ITERATION_PROMOTION_INTENT:'
 const log = Log.tag('self-iteration-promotion-intent')
 
@@ -19,10 +21,6 @@ export const SELF_ITERATION_PROMOTION_INTENT_INSTRUCTION = [
   '- 如果改动涉及主进程、preload、shared 类型、启动配置或需要冷启动才能生效的能力，将 requiresHostRestart 设为 true，并可附带 restartReason。',
   `- 如果还需要继续迭代，不要输出 ${SELF_ITERATION_PROMOTION_MARKER}；继续说明下一步分身分支工作。`,
 ].join('\n')
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value != null
-}
 
 /** 从助手正文中移除 promotion intent 行，避免在聊天气泡里展示内部协议。 */
 export function stripSelfIterationPromotionIntentFromText(text: string): string {

@@ -1,11 +1,11 @@
 import { memo, type ReactElement, type ReactNode } from 'react'
 import {
   ArchiveIcon,
-  BookOpenIcon,
   BinocularsIcon,
+  BookOpenIcon,
   BrainIcon,
-  CrosshairIcon,
   CpuIcon,
+  CrosshairIcon,
   FileCodeIcon,
   FileTextIcon,
   FolderTreeIcon,

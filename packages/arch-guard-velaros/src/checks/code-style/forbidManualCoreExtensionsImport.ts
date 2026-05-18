@@ -1,0 +1,86 @@
+import ts from 'typescript'
+
+import { defineCheck } from '@velaros/arch-guard'
+
+import { getCachedSourceFile, lineOf, toRelative, walk } from './_shared'
+
+const Specifiers = new Set(['@velaros/core/extensions', '@shared/extensions'])
+
+/** 仅允许在这些文件内出现上述 specifier（含 re-export from）。 */
+const AllowlistedCanonicalPath = new Set([
+  'src/main/index.ts',
+  'src/renderer/src/main.tsx',
+  'src/shared/extensions.ts',
+])
+
+function isAllowlisted(relativePath: string): boolean {
+  if (AllowlistedCanonicalPath.has(relativePath)) {
+    return true
+  }
+
+  if (relativePath.startsWith('src/test/')) {
+    return true
+  }
+
+  return false
+}
+
+/**
+ * 禁止业务/库源码 side-effect 导入 `@velaros/core/extensions` 与 `@shared/extensions`。
+ * 原型扩展应由各进程唯一入口（或测试/兼容出口）加载，避免包入口重复装载。
+ */
+const forbidManualCoreExtensionsImport = defineCheck({
+  id: 'velaros/code-style/forbid-manual-core-extensions-import',
+  title: 'Forbid manual core extensions imports',
+  description:
+    '禁止在库包与普通业务文件中 import `@velaros/core/extensions` 或 `@shared/extensions`；由各进程应用入口或 `src/shared/extensions` 统一加载。',
+  verifies: [
+    '除白名单路径外，AST 中的 import / export-from 不得使用 @velaros/core/extensions、@shared/extensions',
+    'src/test/ 下测试可导入（与 ESLint 一致）。',
+  ],
+  tags: ['code-style', 'imports', 'architecture'],
+  defaultSeverity: 'error',
+  run({ context, report }) {
+    const extensions = new Set(['.ts', '.tsx', '.js', '.mjs', '.cjs', '.jsx'])
+    const collected = context.files.collect(['src', 'packages', 'scripts'], extensions)
+    const section = report.section('Manual core extensions import')
+
+    for (const absolutePath of collected) {
+      const relativePath = toRelative(context, absolutePath)
+      if (isAllowlisted(relativePath)) {
+        continue
+      }
+
+      const info = { absolutePath, relativePath }
+      const sourceFile = getCachedSourceFile(context, info)
+
+      walk(sourceFile, (node) => {
+        if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) {
+          return
+        }
+
+        const mod = node.moduleSpecifier
+        if (!mod || !ts.isStringLiteral(mod)) {
+          return
+        }
+
+        const spec = mod.text
+        if (!Specifiers.has(spec)) {
+          return
+        }
+
+        const line = lineOf(sourceFile, mod)
+        section.add({
+          ruleId: 'manual-core-extensions-import',
+          file: relativePath,
+          line,
+          message: `${relativePath}:${line}: 禁止在此文件导入 "${spec}" — 扩展应由 src/main/index.ts、src/renderer/src/main.tsx 或经 src/shared/extensions 唯一入口装载。`,
+          fingerprintInput: `${relativePath}::${spec}`,
+          suggestion: `删除该 import；宿主进程入口应先完成扩展装载。`,
+        })
+      })
+    }
+  },
+})
+
+export { forbidManualCoreExtensionsImport }

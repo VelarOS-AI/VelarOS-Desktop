@@ -1,3 +1,5 @@
+import { isRecord, readStringScalar as readString } from '@utils'
+
 import type {
   SelfIterationRunRecord,
   SelfIterationTargetDiagnostic,
@@ -38,13 +40,6 @@ export interface BuildSelfIterationRestartResumePromptInput {
   targetRuntimeSnapshot: Nullable<SelfIterationTargetRuntimeSnapshot>
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value != null
-}
-
-function readString(value: unknown): Nullable<string> {
-  return typeof value === 'string' && value.trim() ? value : null
-}
 
 export function buildSelfIterationRestartResumePrompt({
   run,

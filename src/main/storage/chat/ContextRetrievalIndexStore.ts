@@ -2,6 +2,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { writeJsonFileAtomically } from '@velaros/core/utils/FilePersistence'
+import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
 
 import { WorkspaceInternalEntryNames } from '../../../shared/constants/workspaceVisibility'
 import type {
@@ -60,12 +61,6 @@ interface ChatContextRetrievalIndexStore {
   loadFresh(sessionId: string): Promise<Nullable<ChatContextRetrievalIndexSnapshot>>
   save(sessionId: string, snapshot: ChatContextRetrievalIndexSnapshot): Promise<void>
   getDiagnostics?(sessionId: string): Promise<ChatContextRetrievalIndexDiagnostics>
-}
-
-function asRecord(value: unknown): Nullable<Record<string, unknown>> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null
 }
 
 function normalizeReferencedPath(value: unknown): Nullable<ChatContextRetrievalIndexReferencedPath> {

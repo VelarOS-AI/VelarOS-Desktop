@@ -1,4 +1,12 @@
 import {
+  asRecord,
+  readBoolean,
+  readRecordsArray,
+  readString,
+  readStringArray,
+} from '@utils'
+
+import {
   isCommandToolName,
   isDirectFileReadActivityToolName,
   isFileChangeToolName,
@@ -23,36 +31,6 @@ interface ToolActivityCounts {
   genericCount: number
 }
 
-function asRecord(value: unknown): Nullable<Record<string, unknown>> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
-function readString(record: Nullable<Record<string, unknown>>, key: string): Nullable<string> {
-  if (!record || typeof record[key] !== 'string') {
-    return null
-  }
-
-  const value = String(record[key]).trim()
-  return value.isBlank ? null : value
-}
-
-function readBoolean(record: Nullable<Record<string, unknown>>, key: string): Nullable<boolean> {
-  return record && typeof record[key] === 'boolean' ? record[key] : null
-}
-
-function readStringArray(record: Nullable<Record<string, unknown>>, key: string): string[] {
-  if (!record || !Array.isArray(record[key])) {
-    return []
-  }
-
-  return (record[key] as unknown[])
-    .filter((value): value is string => typeof value === 'string')
-    .map((value) => value.trim())
-    .filter((value) => !value.isBlank)
-}
-
 function addPath(target: Set<string>, path: LooseOptional<string>): void {
   if (path == null || path.trim().isBlank) {
     return
@@ -63,20 +41,6 @@ function addPath(target: Set<string>, path: LooseOptional<string>): void {
 
 function addPaths(target: Set<string>, paths: string[]): void {
   paths.forEach((path) => addPath(target, path))
-}
-
-function readRecordsArray(
-  record: Nullable<Record<string, unknown>>,
-  key: string
-): Array<Record<string, unknown>> {
-  if (!record || !Array.isArray(record[key])) {
-    return []
-  }
-
-  return (record[key] as unknown[]).flatMap((item) => {
-    const itemRecord = asRecord(item)
-    return itemRecord ? [itemRecord] : []
-  })
 }
 
 function collectPathsFromResultFiles(block: ToolCallBlock, target: Set<string>): void {
@@ -289,7 +253,7 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
     )
   }
 
-  if (!parts.length && counts.genericCount) {
+  if (parts.isEmpty && counts.genericCount) {
     parts.push(
       translateMessage(
         locale,

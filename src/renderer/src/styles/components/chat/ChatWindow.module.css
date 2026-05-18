@@ -134,7 +134,7 @@
 }
 
 .messageList {
-  @apply flex-1 overflow-y-auto overflow-x-hidden;
+  @apply flex-1 overflow-y-auto overflow-x-hidden bg-neutral-50;
 }
 
 .messageListInner {

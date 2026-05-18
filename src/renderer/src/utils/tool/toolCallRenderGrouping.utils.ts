@@ -12,7 +12,7 @@ export const TOOL_ACTIVITY_SUMMARY_PENDING_INTERACTION_TOOL_NAMES = [
   'request_confirmation',
 ] as const
 
-const ToolActivitySummaryExcludedToolNameSet = new Set<string>(
+export const ToolActivitySummaryExcludedToolNameSet = new Set<string>(
   TOOL_ACTIVITY_SUMMARY_EXCLUDED_TOOL_NAMES
 )
 const ToolActivitySummaryPendingInteractionToolNameSet = new Set<string>(
@@ -39,10 +39,6 @@ export interface ToolRenderGroupingOptions {
   isToolActivitySummaryExcludedToolCall?: ToolActivitySummaryExclusionPredicate
 }
 
-export function isToolActivitySummaryExcludedToolName(toolName: string): boolean {
-  return ToolActivitySummaryExcludedToolNameSet.has(toolName)
-}
-
 export function isToolActivitySummaryExcludedToolCall(
   block: Pick<ToolCallBlockType, 'toolName' | 'isRunning' | 'error'>
 ): boolean {
@@ -51,7 +47,7 @@ export function isToolActivitySummaryExcludedToolCall(
   }
 
   return (
-    isToolActivitySummaryExcludedToolName(block.toolName) ||
+    ToolActivitySummaryExcludedToolNameSet.has(block.toolName) ||
     (block.isRunning === true &&
       ToolActivitySummaryPendingInteractionToolNameSet.has(block.toolName))
   )

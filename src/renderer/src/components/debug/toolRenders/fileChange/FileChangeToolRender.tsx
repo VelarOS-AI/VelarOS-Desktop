@@ -1,5 +1,6 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { CodeIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import { asRecord, readStringPreserveOuterWhitespace } from '@utils'
 
 import { Text } from '@velaros/ui-foundation'
 import { CompactToolRow } from '@velaros/ui-velar'
@@ -107,23 +108,16 @@ function readKernelTransactionDescriptor(result: unknown): Nullable<WorkspaceFil
   }
 }
 
-function readString(result: unknown, key: string): Nullable<string> {
-  if (!result || typeof result !== 'object') {
-    return null
-  }
 
-  const value = Reflect.get(result, key)
-  return typeof value === 'string' && !value.trim().isBlank ? value : null
-}
 
 function getErrorMessage(error: unknown, fallback = ''): string {
-  if (typeof error === 'string' && error.trim().length > 0) {
+  if (typeof error === 'string' && !error.trim().isBlank) {
     return error
   }
 
   if (typeof error === 'object' && error != null && 'message' in error) {
     const message = Reflect.get(error, 'message')
-    if (typeof message === 'string' && message.trim().length > 0) {
+    if (typeof message === 'string' && !message.trim().isBlank) {
       return message
     }
   }
@@ -152,8 +146,8 @@ const FileChangeToolRender = memo(
       readChangeDescriptor(block.result) ?? readKernelTransactionDescriptor(block.result)
     const path =
       change?.path ??
-      readString(block.result, 'path') ??
-      readString(block.args, 'path') ??
+      readStringPreserveOuterWhitespace(asRecord(block.result), 'path') ??
+      readStringPreserveOuterWhitespace(asRecord(block.args), 'path') ??
       t('chat.fileChangeUnknownFile')
     const [preview, setPreview] = useState<Nullable<SystemFileChangePreviewResult>>(null)
     const [isLoadingPreview, setIsLoadingPreview] = useState(false)
@@ -241,7 +235,7 @@ const FileChangeToolRender = memo(
     async function handleToggleEntryChanges(
       entryToToggle: FileChangeSummaryListEntry
     ): Promise<void> {
-      if (!sessionId || !entryToToggle.changeIds?.length || isTogglingChange) {
+      if (!sessionId || !entryToToggle.changeIds || entryToToggle.changeIds.isEmpty || isTogglingChange) {
         return
       }
 

@@ -8,6 +8,7 @@ import type {
   ChatContextEvidenceRecord,
   StreamToolResultEffects,
 } from '@velaros/core/types'
+import { asRecord, readNumber, readString } from '@velaros/core/utils/unknownJsonRecord'
 
 import {
   CompactionSummaryMarker,
@@ -29,22 +30,6 @@ interface ExtractToolEvidenceInput {
   result: unknown
   error?: string
   effects?: StreamToolResultEffects
-}
-
-function asRecord(value: unknown): LooseOptional<Record<string, unknown>> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
-function readString(record: LooseOptional<Record<string, unknown>>, key: string): LooseOptional<string> {
-  const value = record?.[key]
-  return typeof value === 'string' && value.trim() ? value : null
-}
-
-function readNumber(record: LooseOptional<Record<string, unknown>>, key: string): LooseOptional<number> {
-  const value = record?.[key]
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
 function truncate(value: string, maxChars: number): string {
@@ -558,7 +543,7 @@ class ContextEvidenceLedger {
   }
 
   private buildPinnedEvidenceText(evidenceLedger: ChatContextEvidenceRecord[]): LooseOptional<string> {
-    if (!evidenceLedger.length) {
+    if (evidenceLedger.isEmpty) {
       return null
     }
 

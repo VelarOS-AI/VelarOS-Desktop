@@ -53,6 +53,7 @@ export function AssistantMessageBubble({
   runMarker = null,
   inlineNotice = null,
   showToolDetails = true,
+  hidePlanToolBlocks = false,
   planUpdateIndexByToolCallId,
   latestPlanUpdateToolCallId,
   activeWorkspaceRoot = null,
@@ -69,6 +70,7 @@ export function AssistantMessageBubble({
   runMarker?: LooseOptional<ChatMessageRunMarker>
   inlineNotice?: LooseOptional<ChatInlineNoticeMeta>
   showToolDetails?: boolean
+  hidePlanToolBlocks?: boolean
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
   latestPlanUpdateToolCallId?: LooseOptional<string>
   activeWorkspaceRoot?: LooseOptional<string>
@@ -117,7 +119,9 @@ export function AssistantMessageBubble({
     lastTextSegmentKey,
     streamingTextSegmentKey,
   } = useMemo(() => {
-    const visibleBlocks = getVisibleMessageBlocks(message, showToolDetails)
+    const visibleBlocks = getVisibleMessageBlocks(message, showToolDetails, {
+      hidePlanToolBlocks,
+    })
     const isPlanAwareToolActivityExcluded = createPlanAwareToolActivityExclusionPredicate(
       latestPlanUpdateToolCallId
     )
@@ -139,7 +143,7 @@ export function AssistantMessageBubble({
             segment.kind === 'block' && segment.block.type === 'text'
         )?.key,
     }
-  }, [latestPlanUpdateToolCallId, message, showToolDetails])
+  }, [hidePlanToolBlocks, latestPlanUpdateToolCallId, message, showToolDetails])
   const showInlineNotice =
     !!inlineNotice && (!hasRenderableContent || inlineNotice.tone === 'running')
 

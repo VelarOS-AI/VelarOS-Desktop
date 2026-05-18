@@ -1,7 +1,6 @@
 import {
   ChatProviderPresets,
   getChatProviderApiKeyEnv,
-  getChatProviderPreset,
   getDefaultProviderRuntimeConfig,
   getModelProviderManifest,
   getResolvedProviderModel,
@@ -250,7 +249,7 @@ class AgentModelResolver {
       return !(runtimeConfig?.adapter?.source ?? '').isBlank
     }
 
-    const preset = getChatProviderPreset(providerId)
+    const preset = getModelProviderManifest(providerId)
     if (preset.apiKeyOptional) {
       return true
     }
@@ -281,7 +280,7 @@ class AgentModelResolver {
     const resolvedModel = this.resolveRuntimeModel(providerId, model, openRouterConfig)
     const fallbackModel = !resolvedModel.model.isBlank
       ? resolvedModel.model
-      : (getChatProviderPreset(providerId).modelSuggestions.first ?? '')
+      : (getModelProviderManifest(providerId).modelSuggestions.first ?? '')
     const airJellyMetadata = await this.resolveAirJellyRuntimeMetadata(
       providerId,
       fallbackModel,

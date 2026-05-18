@@ -2,11 +2,11 @@ import { homedir } from 'node:os'
 import { dirname, isAbsolute, resolve } from 'node:path'
 
 import {
-  isInternalWorkspaceDirectoryName,
-  isInternalWorkspaceEntryName,
   shouldSkipWorkspaceToolDirectory,
+  WorkspaceInternalDirectoryNameSet,
   WorkspaceInternalDirectoryNames,
   WorkspaceInternalEntryNameList,
+  WorkspaceInternalEntryNameSet,
 } from '@shared/constants/workspaceVisibility'
 import { AppError } from '@shared/error'
 import {
@@ -99,7 +99,7 @@ class WorkspacePaths {
 
   /** 判断文件名是否属于内部保留入口。 */
   public shouldSkipFile(name: string): boolean {
-    return isInternalWorkspaceEntryName(name)
+    return WorkspaceInternalEntryNameSet.has(name)
   }
 
   /**
@@ -147,7 +147,7 @@ class WorkspacePaths {
       normalizedRelativePath.some(
         (segment) =>
           this.shouldSkipFile(segment) ||
-          isInternalWorkspaceDirectoryName(segment) ||
+          WorkspaceInternalDirectoryNameSet.has(segment) ||
           shouldSkipWorkspaceToolDirectory(segment)
       )
     ) {
@@ -174,7 +174,7 @@ class WorkspacePaths {
     return platformCompatibility
       .toPortablePathText(relativePath)
       .split('/')
-      .some((segment) => isInternalWorkspaceDirectoryName(segment))
+      .some((segment) => WorkspaceInternalDirectoryNameSet.has(segment))
   }
 }
 

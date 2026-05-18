@@ -104,7 +104,7 @@ export function useSelfIterationAutoRepairPlanEffects(params: {
     void rendererIpc.selfIteration.appendSelfIterationEvent({
         runId: skippedPlan.runId,
         kind: 'note',
-        title: 'Auto repair skipped after passing verification',
+        title: '验证已通过，跳过自动修复',
         summary: summarizeVerificationEvidence(verification),
         payload: {
           traceId: verification.traceId,
@@ -149,8 +149,8 @@ export function useSelfIterationAutoRepairPlanEffects(params: {
         runId: plan.runId,
         kind: isFailedVerificationEvidence(latestVerification) ? 'error' : 'note',
         title: isFailedVerificationEvidence(latestVerification)
-          ? 'Auto repair verification still failed'
-          : 'Auto repair verification passed',
+          ? '自动修复后验证仍失败'
+          : '自动修复后验证通过',
         summary: summarizeVerificationEvidence(latestVerification),
         payload: {
           traceId: latestVerification.traceId,

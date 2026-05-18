@@ -43,6 +43,7 @@ function createRuntime(input: Partial<ChatRuntimeState> = {}): ChatRuntimeState 
     awaitingInputExecutionId: null,
     awaitingInputQuestion: null,
     ...runtimeInput,
+    stickyDockItems: runtimeInput.stickyDockItems ?? [],
     contextCompaction: {
       status: 'idle',
       requestedAt: null,

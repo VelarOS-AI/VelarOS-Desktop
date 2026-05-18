@@ -72,20 +72,20 @@ class ShellEnvService extends Singleton {
     for (const shell of shells) {
       try {
         const env = await this.captureShellEnv(shell)
-        log.info('loaded login shell environment', {
+        log.info('已加载登录 shell 环境', {
           shell,
           keys: Object.keys(env).length,
         })
         return env
       } catch (error) {
-        log.warn('failed to load login shell environment', {
+        log.warn('加载登录 shell 环境失败', {
           shell,
           error,
         })
       }
     }
 
-    log.warn('falling back to process.env for shell environment')
+    log.warn('回退为使用 process.env 作为 shell 环境')
     return { ...process.env }
   }
 
@@ -107,9 +107,9 @@ class ShellEnvService extends Singleton {
       let settled = false
 
       /**
-       * 防止用户 .bashrc / .zshrc 里阻塞型脚本拖死整个登录 shell 抓取流程
-       * （历史上见过 nvm/oh-my-zsh + 网络拉取 + i/o 阻塞导致几十秒不返回）。
-       * 超时后 SIGKILL 子进程并以 SHELL_ENV_TIMEOUT 错误码 reject，便于上层 fallback 到 process.env。
+       * 防止用户 .bashrc / .zshrc 中阻塞脚本拖慢或卡死整条登录 shell 环境抓取流程；
+       * 曾遇到 nvm/oh-my-zsh 等在网络拉取与大量 I/O 时长时间不返回。
+       * 超时后对子进程 SIGKILL，并以 SHELL_ENV_TIMEOUT 拒绝 Promise，供上层回退到 process.env。
        */
       const timeout = timers.after(SHELL_ENV_CAPTURE_TIMEOUT_MS, () => {
         if (settled) return

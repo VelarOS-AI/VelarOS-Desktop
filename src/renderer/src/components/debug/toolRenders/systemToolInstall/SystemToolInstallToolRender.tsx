@@ -1,6 +1,11 @@
 import React, { memo } from 'react'
 import { CheckCircleIcon, WarningCircleIcon, WrenchIcon, XCircleIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import {
+  peekLooseBoolean,
+  peekLooseString,
+  readRecord,
+  StyleUtils,
+} from '@utils'
 
 import { Paragraph, Stack, Text } from '@velaros/ui-foundation'
 import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui-velar'
@@ -32,22 +37,6 @@ interface InstallToolResult {
   commandResult?: LooseOptional<WorkspaceCommandResult>
 }
 
-function readRecord(value: unknown): Nullable<Record<string, unknown>> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
-function readString(record: LooseOptional<Record<string, unknown>>, key: string): LooseOptional<string> {
-  const value = record?.[key]
-  return typeof value === 'string' ? value : undefined
-}
-
-function readBoolean(record: LooseOptional<Record<string, unknown>>, key: string): LooseOptional<boolean> {
-  const value = record?.[key]
-  return typeof value === 'boolean' ? value : undefined
-}
-
 function isWorkspaceCommandResult(value: unknown): value is WorkspaceCommandResult {
   const record = readRecord(value)
   return (
@@ -67,18 +56,18 @@ function readInstallResult(value: unknown): Nullable<InstallToolResult> {
   const commandResult = isWorkspaceCommandResult(record.commandResult) ? record.commandResult : null
 
   return {
-    suggested: readBoolean(record, 'suggested'),
-    available: readBoolean(record, 'available'),
-    approved: readBoolean(record, 'approved'),
-    installed: readBoolean(record, 'installed'),
-    command: readString(record, 'command'),
-    label: readString(record, 'label'),
-    installCommand: readString(record, 'installCommand'),
-    reason: readString(record, 'reason'),
-    rejectionMessage: (<T,>(value: T) => (isPresent(value) ? value : null))(readString(record, 'rejectionMessage')),
-    path: (<T,>(value: T) => (isPresent(value) ? value : null))(readString(record, 'path')),
-    message: readString(record, 'message'),
-    error: readString(record, 'error'),
+    suggested: peekLooseBoolean(record, 'suggested'),
+    available: peekLooseBoolean(record, 'available'),
+    approved: peekLooseBoolean(record, 'approved'),
+    installed: peekLooseBoolean(record, 'installed'),
+    command: peekLooseString(record, 'command'),
+    label: peekLooseString(record, 'label'),
+    installCommand: peekLooseString(record, 'installCommand'),
+    reason: peekLooseString(record, 'reason'),
+    rejectionMessage: (<T,>(value: T) => (isPresent(value) ? value : null))(peekLooseString(record, 'rejectionMessage')),
+    path: (<T,>(value: T) => (isPresent(value) ? value : null))(peekLooseString(record, 'path')),
+    message: peekLooseString(record, 'message'),
+    error: peekLooseString(record, 'error'),
     commandResult,
   }
 }
@@ -184,9 +173,10 @@ const SystemToolInstallToolRender = memo(
     const { locale, t } = useI18n()
     const result = readInstallResult(block.result)
     const args = readRecord(block.args)
-    const label = result?.label ?? readString(args, 'command') ?? t('systemToolInstall.defaultTool')
-    const command = result?.command ?? readString(args, 'command') ?? ''
-    const reason = result?.reason ?? readString(args, 'reason') ?? ''
+    const label =
+      result?.label ?? peekLooseString(args, 'command') ?? t('systemToolInstall.defaultTool')
+    const command = result?.command ?? peekLooseString(args, 'command') ?? ''
+    const reason = result?.reason ?? peekLooseString(args, 'reason') ?? ''
     const installCommand = result?.installCommand ?? ''
     const commandResult = (isPresent(result?.commandResult) ? result?.commandResult : null)
     const status = getStatus(block, result, t)

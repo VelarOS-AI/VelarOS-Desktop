@@ -1,5 +1,5 @@
 import {
-  getChatProviderPreset,
+  getModelProviderManifest,
   getResolvedProviderModel,
   getVisibleProviderModels,
 } from '@velaros/core/constants/chat'
@@ -92,7 +92,7 @@ class TeamModelSelection {
   ): string[] {
     const presetDefault = getResolvedProviderModel(
       provider,
-      getChatProviderPreset(provider).modelSuggestions.first || undefined
+      getModelProviderManifest(provider).modelSuggestions.first || undefined
     )
     const runtimeDefault = getResolvedProviderModel(
       provider,
@@ -104,7 +104,7 @@ class TeamModelSelection {
     return getVisibleProviderModels(provider, [
       sharedModel,
       runtimeDefault,
-      ...getChatProviderPreset(provider).modelSuggestions,
+      ...getModelProviderManifest(provider).modelSuggestions,
     ])
   }
 
@@ -275,7 +275,7 @@ class TeamModelSelection {
   }): RankedModelSelection {
     const presetDefault = getResolvedProviderModel(
       args.provider,
-      getChatProviderPreset(args.provider).modelSuggestions.first || undefined
+      getModelProviderManifest(args.provider).modelSuggestions.first || undefined
     )
     const runtimeDefault = getResolvedProviderModel(
       args.provider,

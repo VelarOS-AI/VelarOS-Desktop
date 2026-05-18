@@ -1,12 +1,17 @@
 import type { Check } from '@velaros/arch-guard'
 
 import { canonicalCoercion } from './canonicalCoercion'
+import { canonicalUnknownJsonRecord } from './canonicalUnknownJsonRecord'
+import { forbidClassNameJoinArrays } from './forbidClassNameJoinArrays'
 import { forbidConsole } from './forbidConsole'
 import { forbidDoubleAsAny } from './forbidDoubleAsAny'
 import { forbidFieldRemap } from './forbidFieldRemap'
+import { forbidIsZhLocaleCopyTernary } from './forbidIsZhLocaleCopyTernary'
+import { forbidManualCoreExtensionsImport } from './forbidManualCoreExtensionsImport'
 import { forbidNullishChurn } from './forbidNullishChurn'
 import { forbidRawTimers } from './forbidRawTimers'
 import { forbidRedundantElse } from './forbidRedundantElse'
+import { forbidTrivialFunctionWrapper } from './forbidTrivialFunctionWrapper'
 import { forbidUselessConditional } from './forbidUselessConditional'
 import { preferEarlyReturn } from './preferEarlyReturn'
 import { preferLooseOptional } from './preferLooseOptional'
@@ -34,10 +39,15 @@ const velarosCodeStyleChecks: readonly Check[] = [
   forbidNullishChurn,
   preferLooseOptional,
   canonicalCoercion,
+  canonicalUnknownJsonRecord,
+  forbidClassNameJoinArrays,
+  forbidManualCoreExtensionsImport,
+  forbidIsZhLocaleCopyTernary,
   preferTableBranching,
   preferPrototypeExtensions,
   requireErrorLogging,
   forbidFieldRemap,
+  forbidTrivialFunctionWrapper,
   requireChineseComments,
   requireClassComment,
   requirePublicMethodComment,
@@ -49,9 +59,14 @@ const velarosCodeStyleChecks: readonly Check[] = [
 
 export {
   canonicalCoercion,
+  canonicalUnknownJsonRecord,
+  forbidClassNameJoinArrays,
   forbidConsole,
   forbidDoubleAsAny,
   forbidFieldRemap,
+  forbidTrivialFunctionWrapper,
+  forbidIsZhLocaleCopyTernary,
+  forbidManualCoreExtensionsImport,
   forbidNullishChurn,
   forbidRawTimers,
   forbidRedundantElse,

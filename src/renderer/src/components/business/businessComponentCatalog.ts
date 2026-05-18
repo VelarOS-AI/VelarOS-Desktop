@@ -55,4 +55,14 @@ export const businessComponentCatalog: BusinessComponentCatalogEntry[] = [
     usage: 'Promote stable renderers that are user-facing outside debug panes.',
     avoid: 'Do not leak debug-only event shapes into normal conversation UI.',
   },
+  {
+    id: 'session-sticky-dock',
+    name: 'Session Sticky Dock',
+    domain: 'Chat Conversation',
+    status: 'active',
+    source: 'components/business/session',
+    publicImport: '@components/business/session',
+    usage: '用于在对话顶部固定一组可插入的会话级业务卡片，并支持整体折叠。',
+    avoid: '不要把 dock 绑定到某一种卡片；通过 item view model 传入可插入的卡片内容。',
+  },
 ]

@@ -10,13 +10,13 @@ import {
   getToolDescription,
   getToolDetailSummary,
   getToolDisplayName,
-  getToolEnglishName,
   getToolResultSummary,
   getToolStatusLabel,
+  humanizeToolName,
+  normalizeInline,
 } from '@utils/tool/toolCallSummary.utils'
 import {
   DEFAULT_TOOL_JSON_PREVIEW_MAX_CHARS,
-  formatCompactToolText,
   formatUnknownPayload,
   truncateForDisplay,
 } from '@utils/tool/toolDisplay.utils'
@@ -75,7 +75,7 @@ export const DefaultToolRender = memo(
       ? (detailSummary ?? description)
       : [
           detailSummary,
-          hasError ? formatCompactToolText(formattedError) : getToolResultSummary(block, locale),
+          hasError ? normalizeInline(formattedError) : getToolResultSummary(block, locale),
         ]
           .filter((value) => !!value)
           .join(' · ') || description
@@ -108,7 +108,7 @@ export const DefaultToolRender = memo(
         leadingIcon={toolLeadingPhosphorIconForTool(block.toolName, 12, styles.toolIcon)}
         title={displayName}
         meta={
-          displayName === getToolEnglishName(block.toolName) ? undefined : (
+          displayName === humanizeToolName(block.toolName) ? undefined : (
             <code className={styles.toolName}>{block.toolName}</code>
           )
         }

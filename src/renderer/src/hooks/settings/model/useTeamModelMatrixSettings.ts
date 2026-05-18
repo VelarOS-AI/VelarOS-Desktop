@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 
 import {
   ChatProviderPresets,
-  getChatProviderPreset,
+  getModelProviderManifest,
   getVisibleProviderModels,
 } from '@shared/constants/chat'
 import { isOpenRouterCompatibleProvider } from '@shared/constants/modelCatalog'
@@ -146,7 +146,7 @@ function resolveModelOptions(
       )?.defaultModel
       return getVisibleProviderModels(providerId, [
         runtimeDefaultModel ?? '',
-        ...getChatProviderPreset(providerId).modelSuggestions,
+        ...getModelProviderManifest(providerId).modelSuggestions,
       ])
     }),
   ])

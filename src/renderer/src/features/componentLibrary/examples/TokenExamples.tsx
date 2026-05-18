@@ -222,12 +222,8 @@ const workbenchTokens: readonly TokenMeta[] = [
   },
 ]
 
-function useIsChinese(): boolean {
-  return useI18n().locale === 'zh-CN'
-}
-
 function TokenRow({ token, resolved }: { token: TokenMeta; resolved: string }): ReactElement {
-  const isZh = useIsChinese()
+  const { locale } = useI18n()
   const display = resolved.length ? resolved : '—'
   const swatchStyle = token.hasSwatch
     ? ({ '--library-token-swatch': `var(${token.name})` } as CSSProperties)
@@ -244,7 +240,7 @@ function TokenRow({ token, resolved }: { token: TokenMeta; resolved: string }): 
       ) : null}
       <code>{token.name}</code>
       <span>{display}</span>
-      <span>{isZh ? token.role.zh : token.role.en}</span>
+      <span>{locale === 'zh-CN' ? token.role.zh : token.role.en}</span>
     </div>
   )
 }
@@ -258,7 +254,7 @@ function TokenMatrix({
   tokens: readonly TokenMeta[]
   scope: 'root' | 'workbench'
 }): ReactElement {
-  const isZh = useIsChinese()
+  const { t } = useI18n()
   const [resolved, setResolved] = useState<Record<string, string>>({})
   const [workbenchHost, setWorkbenchHost] = useState<Nullable<HTMLDivElement>>(null)
 
@@ -286,7 +282,7 @@ function TokenMatrix({
       <Badge variant="secondary">{label}</Badge>
       <Badge variant="outline">
         {tokens.length}
-        {isZh ? ' 个变量' : ' tokens'}
+        {t('componentLibrary.tokenExample.tokensSuffix')}
       </Badge>
     </Inline>
   )
@@ -299,25 +295,21 @@ function TokenMatrix({
     </div>
   )
 
-  if (scope === 'workbench') {
-    return (
-      <div data-library-token-group>
-        <div
-          ref={setWorkbenchHostRef}
-          className={workbenchPageStyles.root}
-          data-library-workbench-token-host
-          style={{ height: 'auto', minHeight: 0 }}
-        >
-          <Stack gap="sm" style={{ padding: 'var(--ui-space-card-compact)' }}>
-            {header}
-            {list}
-          </Stack>
-        </div>
+  return scope === 'workbench' ? (
+    <div data-library-token-group>
+      <div
+        ref={setWorkbenchHostRef}
+        className={workbenchPageStyles.root}
+        data-library-workbench-token-host
+        style={{ height: 'auto', minHeight: 0 }}
+      >
+        <Stack gap="sm" style={{ padding: 'var(--ui-space-card-compact)' }}>
+          {header}
+          {list}
+        </Stack>
       </div>
-    )
-  }
-
-  return (
+    </div>
+  ) : (
     <div data-library-token-group>
       {header}
       {list}
@@ -326,12 +318,12 @@ function TokenMatrix({
 }
 
 export function UiTokenExamples(): ReactElement {
-  const isZh = useIsChinese()
+  const { t } = useI18n()
 
   return (
     <div data-library-token-sample>
       <TokenMatrix
-        label={isZh ? '字体、密度和圆角' : 'Type, density and radius'}
+        label={t('componentLibrary.tokenExample.typeDensityLabel')}
         tokens={uiScaleTokens}
         scope="root"
       />
@@ -340,12 +332,12 @@ export function UiTokenExamples(): ReactElement {
 }
 
 export function SurfaceTokenExamples(): ReactElement {
-  const isZh = useIsChinese()
+  const { t } = useI18n()
 
   return (
     <div data-library-token-sample>
       <TokenMatrix
-        label={isZh ? '表面和状态' : 'Surface and status'}
+        label={t('componentLibrary.tokenExample.surfaceStatusLabel')}
         tokens={surfaceTokens}
         scope="root"
       />
@@ -354,20 +346,16 @@ export function SurfaceTokenExamples(): ReactElement {
 }
 
 export function WorkbenchTokenExamples(): ReactElement {
-  const isZh = useIsChinese()
+  const { t } = useI18n()
 
   return (
     <div data-library-token-sample data-domain="workbench">
       <div data-library-token-scope>
-        <Badge variant="secondary">{isZh ? '作用域' : 'Scoped'}</Badge>
-        <span>
-          {isZh
-            ? '与真实 Workbench 根节点相同类名，变量值由 getComputedStyle 从该作用域读取。'
-            : 'Uses the real Workbench root class; values are read via getComputedStyle on that scope.'}
-        </span>
+        <Badge variant="secondary">{t('componentLibrary.tokenExample.scopedBadge')}</Badge>
+        <span>{t('componentLibrary.tokenExample.workbenchScopeHint')}</span>
       </div>
       <TokenMatrix
-        label={isZh ? 'Workbench 视觉域' : 'Workbench visual domain'}
+        label={t('componentLibrary.tokenExample.workbenchVisualLabel')}
         tokens={workbenchTokens}
         scope="workbench"
       />

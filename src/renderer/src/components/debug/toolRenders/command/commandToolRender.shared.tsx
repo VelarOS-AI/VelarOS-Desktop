@@ -1,14 +1,13 @@
 import { CheckCircleIcon, ClockCountdownIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
-import {
-  type AppLocale,
-  type ToolCallBlock,
-  type WorkspaceBackgroundProcessInfo,
-  type WorkspaceCommandResult,
-  type WorkspaceVerificationSummary,
+import type {
+  AppLocale,
+  ToolCallBlock,
+  WorkspaceBackgroundProcessInfo,
+  WorkspaceCommandResult,
+  WorkspaceVerificationSummary,
 } from '@shared/types'
-import { getToolDisplayName } from '@utils/tool/toolCallSummary.utils'
 import { translateMessage } from '@/i18n'
 
 import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
@@ -18,10 +17,6 @@ export interface CommandToolArgs {
   cwd?: string
   timeoutMs?: number
   background?: boolean
-}
-
-export function isCommandResult(value: unknown): value is WorkspaceCommandResult {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
 }
 
 export function normalizeArgs(value: unknown): CommandToolArgs {
@@ -36,10 +31,6 @@ export function normalizeArgs(value: unknown): CommandToolArgs {
     timeoutMs: typeof record.timeoutMs === 'number' ? record.timeoutMs : undefined,
     background: record.background === true,
   }
-}
-
-export function getCommandScopeLabel(toolName: string, locale: AppLocale): string {
-  return getToolDisplayName(toolName, locale)
 }
 
 export function getStatusLabel(
@@ -196,7 +187,7 @@ export function summarizeOutput(
   }
 
   if (result.backgroundProcess) {
-    const portDetail = result.backgroundProcess.ports.length
+    const portDetail = !result.backgroundProcess.ports.isEmpty
       ? ` ${translateMessage(locale, 'commandTool.backgroundPorts', {
           ports: result.backgroundProcess.ports.join(', '),
         })}`

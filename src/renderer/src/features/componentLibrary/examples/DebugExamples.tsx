@@ -1,8 +1,8 @@
-import { CheckCircleIcon, ClockIcon, WrenchIcon } from '@phosphor-icons/react'
+import { CheckCircleIcon, ClockIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
 import { Stack } from '@velaros/ui-foundation'
-import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui-velar'
+import { CompactToolRow } from '@velaros/ui-velar'
 
 import { type ToolCallBlock as ToolCallBlockType } from '@shared/types'
 import { ToolCallBlock } from '@components/debug'
@@ -22,6 +22,46 @@ const toolBlock: ToolCallBlockType = {
   result: {
     exitCode: 0,
     stdout: 'tsc --noEmit -p tsconfig.web.json --composite false',
+  },
+}
+
+const planToolBlock: ToolCallBlockType = {
+  type: 'tool-call',
+  toolCallId: 'component-library-plan',
+  toolName: 'update_plan',
+  args: {
+    explanation: '把计划工具输出收进组件库，后续对话栏直接复用原渲染器。',
+    plan: [
+      {
+        step: '复用 PlanToolRender',
+        status: 'completed',
+      },
+      {
+        step: '补组件库条目',
+        status: 'in_progress',
+      },
+      {
+        step: '跑组件库校验',
+        status: 'pending',
+      },
+    ],
+  },
+  result: {
+    explanation: '计划卡片复用 update_plan 工具渲染器。',
+    plan: [
+      {
+        step: '复用 PlanToolRender',
+        status: 'completed',
+      },
+      {
+        step: '补组件库条目',
+        status: 'in_progress',
+      },
+      {
+        step: '跑组件库校验',
+        status: 'pending',
+      },
+    ],
   },
 }
 
@@ -67,25 +107,18 @@ export function DebugTimelineExample(): ReactElement {
 }
 
 export function ToolRendererExample(): ReactElement {
-  const { t } = useI18n()
-
   return (
     <Stack gap="sm">
       <ToolCallBlock block={toolBlock} compact />
-      <ToolDisclosureCard
-        title={t('componentLibrary.exampleDebugPlanUpdate')}
-        subtitle={t('componentLibrary.exampleDebugStepCount')}
-        statusTone="success"
-        leadingIcon={<WrenchIcon size={14} />}
-        defaultOpen
-      >
-        <CompactToolRow
-          icon={<CheckCircleIcon size={14} />}
-          label={t('componentLibrary.exampleDebugExtractNavigation')}
-          detail={t('chat.workerThreadCompleted')}
-          tone="success"
-        />
-      </ToolDisclosureCard>
+      <ToolCallBlock block={planToolBlock} compact />
+    </Stack>
+  )
+}
+
+export function PlanToolRenderExample(): ReactElement {
+  return (
+    <Stack gap="sm">
+      <ToolCallBlock block={planToolBlock} compact />
     </Stack>
   )
 }

@@ -61,17 +61,17 @@ export interface MemoryRecordListProps {
   loadingSlot?: ReactNode
   className?: string
   headerSlot?: ReactNode
-  /** Toolbar row directly above the table (e.g. column filters). */
+  /** 表格正上方的工具条区（如列筛选）。 */
   tableToolbar?: ReactNode
-  /** Optional slot rendered in the table footer beside pagination (e.g. batch actions). */
+  /** 分页旁表格页脚插槽（可选），如批量操作区。 */
   tableFooterSlot?: ReactNode
   pagination?: DataTablePaginationConfig
   scrollableBody?: boolean
-  /** Max height of the table scroll area (px or CSS length). Use with `scrollableBody` for in-table body scroll. */
+  /** 表体滚动区最大高度（px 或 CSS 长度）；与 `scrollableBody` 联用实现表内滚动。 */
   bodyMaxHeight?: number | string
-  /** Flat table: no outer/cell borders, vertically centered rows, slightly taller cells. */
+  /** 扁平表格：无外框/单元格边框，行垂直居中，行高略增。 */
   borderless?: boolean
-  /** Merged onto the list root wrapper (e.g. flex sizing inside a capped region). */
+  /** 合并到列表根包装器（如固定高度区域内的 flex 尺寸）。 */
   rootStyle?: CSSProperties
   rowSelection?: DataTableRowSelection<MemoryRecordListItem>
   onSelect: (id: string) => void
@@ -145,7 +145,7 @@ function MemoryRecordListImpl({
       width: '30%',
       minWidth: 120,
       render: (item) =>
-        item.badges?.length ? (
+        item.badges && !item.badges.isEmpty ? (
           <div className={styles.badgeWrap}>
             {item.badges.map((badge) => (
               <Badge
@@ -180,7 +180,7 @@ function MemoryRecordListImpl({
         const tooltipLines = [rec || null, item.sourceWorkspaceTitle ?? (ws || null)].filter(
           (line): line is string => !!line?.trim()
         )
-        const titleAttr = tooltipLines.length ? tooltipLines.join('\n') : undefined
+        const titleAttr = !tooltipLines.isEmpty ? tooltipLines.join('\n') : undefined
         return (
           <div className={styles.cellSourceStack} title={titleAttr}>
             {rec ? (
@@ -211,7 +211,7 @@ function MemoryRecordListImpl({
       defaultSortOrder: 'desc',
       sorter: (a, b) => a.sortUpdatedAt - b.sortUpdatedAt,
       render: (item) =>
-        item.footerItems?.length ? (
+        item.footerItems && !item.footerItems.isEmpty ? (
           <div className={styles.footerStack}>
             {item.footerItems.map((footerItem, index) => (
               <span key={index} className={styles.footerLine}>

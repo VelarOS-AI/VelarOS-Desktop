@@ -20,6 +20,7 @@ interface MessageBubbleProps {
   runMarker?: LooseOptional<ChatMessageRunMarker>
   inlineNotice?: LooseOptional<ChatInlineNoticeMeta>
   showToolDetails?: boolean
+  hidePlanToolBlocks?: boolean
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
   latestPlanUpdateToolCallId?: LooseOptional<string>
   activeWorkspaceRoot?: LooseOptional<string>
@@ -36,18 +37,14 @@ interface MessageBubbleProps {
 }
 
 function MessageBubbleInner(props: MessageBubbleProps): Nullable<ReactElement> {
-  if (props.message.role === 'user') {
-    return (
-      <UserMessageBubble
-        message={props.message}
-        isGuidedInput={props.isGuidedInput}
-        onRewindToMessage={props.onRewindToMessage}
-        canRewindToMessage={props.canRewindToMessage}
-      />
-    )
-  }
-
-  return (
+  return props.message.role === 'user' ? (
+    <UserMessageBubble
+      message={props.message}
+      isGuidedInput={props.isGuidedInput}
+      onRewindToMessage={props.onRewindToMessage}
+      canRewindToMessage={props.canRewindToMessage}
+    />
+  ) : (
     <AssistantMessageBubble
       message={props.message}
       sessionId={props.sessionId}
@@ -56,6 +53,7 @@ function MessageBubbleInner(props: MessageBubbleProps): Nullable<ReactElement> {
       runMarker={props.runMarker}
       inlineNotice={props.inlineNotice}
       showToolDetails={props.showToolDetails}
+      hidePlanToolBlocks={props.hidePlanToolBlocks}
       planUpdateIndexByToolCallId={props.planUpdateIndexByToolCallId}
       latestPlanUpdateToolCallId={props.latestPlanUpdateToolCallId}
       activeWorkspaceRoot={props.activeWorkspaceRoot}
@@ -79,6 +77,7 @@ function areMessageBubblePropsEqual(
     prev.isGuidedInput === next.isGuidedInput &&
     prev.isStreaming === next.isStreaming &&
     prev.showToolDetails === next.showToolDetails &&
+    prev.hidePlanToolBlocks === next.hidePlanToolBlocks &&
     prev.planUpdateIndexByToolCallId === next.planUpdateIndexByToolCallId &&
     prev.latestPlanUpdateToolCallId === next.latestPlanUpdateToolCallId &&
     prev.activeWorkspaceRoot === next.activeWorkspaceRoot &&

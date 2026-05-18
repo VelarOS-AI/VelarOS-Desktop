@@ -18,6 +18,7 @@ import { z } from 'zod'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type { SystemCommandResult, SystemEnvironmentCommandAvailability } from '@velaros/core/types'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 import {
   basename,
@@ -40,7 +41,6 @@ import {
   type OfficeToolContext,
   outputPathSchema,
   prepareOfficeOutputPath,
-  quoteShellArg,
   requireFromOfficeModule,
   resolveLibreOfficeCommand,
   resolveOfficeInputPath,
@@ -611,8 +611,8 @@ export const convertWordToPdf: VelaTool<ConvertWordToPdfInput> = {
           '--convert-to',
           'pdf',
           '--outdir',
-          quoteShellArg(tempDir),
-          quoteShellArg(normalizedInputPath),
+          platformCompatibility.quoteShellArg(tempDir),
+          platformCompatibility.quoteShellArg(normalizedInputPath),
         ].join(' ')
         const commandResult = await runOfficeSystemCommand(
           ctx,

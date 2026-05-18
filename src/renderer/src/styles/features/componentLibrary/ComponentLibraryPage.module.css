@@ -516,6 +516,17 @@
   background: rgba(255, 255, 255, 0.86);
 }
 
+.demoCanvas [data-library-session-sticky-dock] {
+  @apply min-w-0 overflow-hidden border;
+  height: 188px;
+  padding: 44px 12px 12px;
+  border-color: rgba(15, 15, 15, 0.08);
+  border-radius: var(--ui-radius-control);
+  background:
+    linear-gradient(180deg, rgba(250, 250, 250, 0.95), rgba(255, 255, 255, 1)),
+    #ffffff;
+}
+
 .demoCanvas [data-library-chat-sample] {
   @apply min-w-0 overflow-hidden border;
   border-color: rgba(15, 15, 15, 0.08);

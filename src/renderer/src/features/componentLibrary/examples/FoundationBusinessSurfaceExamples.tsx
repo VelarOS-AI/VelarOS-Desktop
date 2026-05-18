@@ -3,15 +3,15 @@ import { type ReactElement } from 'react'
 import { Stack, Text } from '@velaros/ui-foundation'
 import { BusinessSurface } from '@velaros/ui-velar'
 
-import { useIsChinese } from '@/features/componentLibrary/examples/foundationExampleHooks'
+import { useI18n } from '@/i18n'
 
 export function BusinessSurfaceExamples(): ReactElement {
-  const isZh = useIsChinese()
+  const { t } = useI18n()
 
   return (
     <Stack gap="sm">
       <BusinessSurface variant="default" padded>
-        {isZh ? 'default：MemoryRecordDetail 区块、Skill 编辑器等只读/表单块。' : 'default: MemoryRecordDetail sections, Skill editor blocks.'}
+        {t('componentLibrary.businessSurfaceExample.defaultBody')}
       </BusinessSurface>
       <BusinessSurface variant="code" padded>
         <Text tone="caption" asChild>
@@ -19,7 +19,7 @@ export function BusinessSurfaceExamples(): ReactElement {
         </Text>
       </BusinessSurface>
       <BusinessSurface variant="danger" padded>
-        {isZh ? 'danger：强调破坏性或不一致状态。' : 'danger: destructive or inconsistent state emphasis.'}
+        {t('componentLibrary.businessSurfaceExample.dangerBody')}
       </BusinessSurface>
     </Stack>
   )

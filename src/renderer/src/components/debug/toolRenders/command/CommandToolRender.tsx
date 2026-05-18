@@ -1,22 +1,20 @@
 import React, { memo } from 'react'
 import { TerminalWindowIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils'
+import { isRecord, StyleUtils } from '@utils'
 
 import { Paragraph, Stack, Text } from '@velaros/ui-foundation'
 import { CompactToolRow, CopyButton, ToolDisclosureCard } from '@velaros/ui-velar'
 
-import type { ToolCallBlock } from '@shared/types'
-import { getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
+import type { ToolCallBlock, WorkspaceCommandResult } from '@shared/types'
+import { getToolDisplayName, getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
 import { truncateLocalizedCommandOutput } from '@utils/tool/toolDisplay.utils'
 import { useI18n } from '@/i18n'
 
 import {
-  getCommandScopeLabel,
   getStatusIcon,
   getStatusLabel,
   getStatusTone,
   inferCommandPurpose,
-  isCommandResult,
   normalizeArgs,
   summarizeOutput,
 } from './commandToolRender.shared'
@@ -39,7 +37,9 @@ const CommandToolRender = memo(
   }): React.ReactElement => {
     const { locale, t } = useI18n()
     const args = normalizeArgs(block.args)
-    const result = isCommandResult(block.result) ? block.result : null
+    const result = isRecord(block.result)
+      ? (block.result as unknown as WorkspaceCommandResult)
+      : null
     const command = result?.command ?? args.command ?? ''
     const cwd = (<T,>(value: T) => (isPresent(value) ? value : null))(result?.cwd ?? args.cwd)
     const tone = getStatusTone(block, result)
@@ -74,7 +74,7 @@ const CommandToolRender = memo(
         <CompactToolRow
           tone={tone}
           icon={<TerminalWindowIcon size={12} />}
-          label={getCommandScopeLabel(block.toolName, locale)}
+          label={getToolDisplayName(block.toolName, locale)}
           detail={compactLine}
           detailTitle={compactLine}
           count={statusLabel}
@@ -98,7 +98,7 @@ const CommandToolRender = memo(
         defaultOpen={false}
         statusIcon={getStatusIcon(block, result)}
         leadingIcon={<TerminalWindowIcon size={12} className={styles.terminalIcon} />}
-        title={getCommandScopeLabel(block.toolName, locale)}
+        title={getToolDisplayName(block.toolName, locale)}
         meta={
           <Text className={cx('statusBadge', tone)}>{getStatusLabel(block, result, locale)}</Text>
         }

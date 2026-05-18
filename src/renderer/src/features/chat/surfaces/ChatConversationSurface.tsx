@@ -33,6 +33,7 @@ interface ChatConversationSurfaceProps {
   onResolveConfirmation?: (approved: boolean, rejectionMessage?: LooseOptional<string>) => void
   onSubmitInput?: (answer: string) => void | Promise<void>
   onRewindToMessage?: (messageId: string) => Promise<void>
+  onDismissStickyDockItem?: (itemId: string) => void
 }
 
 export function ChatConversationSurface({
@@ -50,6 +51,7 @@ export function ChatConversationSurface({
   onResolveConfirmation,
   onSubmitInput,
   onRewindToMessage,
+  onDismissStickyDockItem,
 }: ChatConversationSurfaceProps): ReactElement {
   const ChatConversationPaneComponent = useChatConversationPaneLazyLoad()
 
@@ -77,6 +79,7 @@ export function ChatConversationSurface({
       onResolveConfirmation={onResolveConfirmation}
       onSubmitInput={onSubmitInput}
       onRewindToMessage={onRewindToMessage}
+      onDismissStickyDockItem={onDismissStickyDockItem}
     />
   ) : (
     <ChatConversationSkeleton variant={variant} composer={composer as Nullable<ReactElement>} />

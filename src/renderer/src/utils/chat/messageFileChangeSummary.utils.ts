@@ -1,3 +1,5 @@
+import { asRecord } from '@utils'
+
 import type { ChatMessage, SystemFileChangePreviewResult, ToolCallBlock } from '@shared/types'
 import { buildFileDiffSummary, type FileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
 
@@ -26,12 +28,6 @@ export interface MessageFileChangeSummaryModel {
   changeIds: string[]
   totalAdded: number
   totalRemoved: number
-}
-
-function asRecord(value: unknown): Nullable<Record<string, unknown>> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
 }
 
 function readChangeDescriptor(
@@ -82,7 +78,7 @@ function readFileChangeDescriptors(block: ToolCallBlock): MessageFileChangeDescr
         })
       }
     })
-    if (descriptors.length > 0) {
+    if (!descriptors.isEmpty) {
       return descriptors
     }
   }
@@ -95,7 +91,7 @@ function readFileChangeDescriptors(block: ToolCallBlock): MessageFileChangeDescr
         descriptors.push(descriptor)
       }
     })
-    if (descriptors.length > 0) {
+    if (!descriptors.isEmpty) {
       return descriptors
     }
   }

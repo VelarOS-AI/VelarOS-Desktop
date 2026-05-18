@@ -1,15 +1,24 @@
-import { isFileChangeToolName as isRenderedFileChangeToolName } from '@shared/constants/toolRendering'
+import {
+  asRecord,
+  readBoolean,
+  readNumber,
+  readString,
+  readStringArray,
+} from '@utils'
+
 import type { AppLocale, ToolCallBlock, ToolCategoryId } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
-import { isAbsoluteWorkspacePath } from '@utils/workspace/workspacePath.utils'
 import { translateMessage } from '@/i18n'
 
 import {
   getToolCategoryLabel,
   getToolDescriptionText,
-  getToolDisplayName as getLocalizedToolDisplayName,
+  getToolDisplayName,
   humanizeToolName,
 } from './toolPresentation.utils'
+
+export { getToolDisplayName, humanizeToolName } from './toolPresentation.utils'
+export { isFileChangeToolName } from '@shared/constants/toolRendering'
 
 type PathDisplayFormatter = (path: string) => string
 
@@ -21,7 +30,7 @@ function wrapFormatterWithCwd(
   formatter: PathDisplayFormatter | undefined,
   cwd: LooseOptional<string>
 ): PathDisplayFormatter | undefined {
-  if (!formatter || cwd == null || !cwd.trim() || !isAbsoluteWorkspacePath(cwd.trim())) {
+  if (!formatter || cwd == null || !cwd.trim() || !platformCompatibility.isAbsolutePathText(cwd.trim())) {
     return formatter
   }
 
@@ -30,7 +39,7 @@ function wrapFormatterWithCwd(
   return (path: string) => {
     const normalizedPath = path.trim()
     const resolved =
-      !normalizedPath || isAbsoluteWorkspacePath(normalizedPath) || /^~[\\/]/.test(normalizedPath)
+      !normalizedPath || platformCompatibility.isAbsolutePathText(normalizedPath) || /^~[\\/]/.test(normalizedPath)
         ? normalizedPath
         : platformCompatibility.joinPathText(
             normalizedCwd,
@@ -39,42 +48,6 @@ function wrapFormatterWithCwd(
 
     return formatter(resolved)
   }
-}
-
-function asRecord(value: unknown): Nullable<Record<string, unknown>> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
-function readString(record: Nullable<Record<string, unknown>>, key: string): Nullable<string> {
-  if (!record || typeof record[key] !== 'string') {
-    return null
-  }
-
-  const value = String(record[key]).trim()
-  return value.isBlank ? null : value
-}
-
-function readNumber(record: Nullable<Record<string, unknown>>, key: string): Nullable<number> {
-  return record && typeof record[key] === 'number' && Number.isFinite(record[key])
-    ? record[key]
-    : null
-}
-
-function readBoolean(record: Nullable<Record<string, unknown>>, key: string): Nullable<boolean> {
-  return record && typeof record[key] === 'boolean' ? record[key] : null
-}
-
-function readStringArray(record: Nullable<Record<string, unknown>>, key: string): string[] {
-  if (!record || !Array.isArray(record[key])) {
-    return []
-  }
-
-  return (record[key] as unknown[])
-    .filter((value): value is string => typeof value === 'string')
-    .map((value) => value.trim())
-    .filter((value) => !value.isBlank)
 }
 
 function truncateInline(text: string, maxLength = 64): string {
@@ -95,7 +68,7 @@ function compactPath(path: string, maxSegments = 2): string {
   const normalized = platformCompatibility.normalizePathTextForComparison(path)
   const segments = normalized.split('/').filter((value) => !!value)
 
-  if (!segments.length) {
+  if (segments.isEmpty) {
     return path
   }
 
@@ -119,7 +92,7 @@ function formatCategory(categoryId: string, locale?: AppLocale): string {
 }
 
 function formatCategories(categories: string[], locale?: AppLocale): Nullable<string> {
-  if (!categories.length) {
+  if (categories.isEmpty) {
     return null
   }
 
@@ -212,7 +185,7 @@ export function getToolDetailItems(
     pushDetail(formatCategory(category, locale))
   )
 
-  if (details.length) {
+  if (!details.isEmpty) {
     return details
   }
 
@@ -313,7 +286,7 @@ export function getToolGroupStatusLabel(
     .map((block) => getToolDurationMs(block))
     .filter((duration): duration is number => duration != null)
 
-  if (!durations.length) {
+  if (durations.isEmpty) {
     return null
   }
 
@@ -323,17 +296,7 @@ export function getToolGroupStatusLabel(
   )
 }
 
-export function getToolEnglishName(toolName: string): string {
-  return humanizeToolName(toolName)
-}
 
-export function getToolDisplayName(toolName: string, locale: AppLocale): string {
-  return getLocalizedToolDisplayName(toolName, locale)
-}
-
-export function isFileChangeToolName(toolName: string): boolean {
-  return isRenderedFileChangeToolName(toolName)
-}
 
 export function getToolActivitySummary(
   block: Pick<ToolCallBlock, 'toolName' | 'args' | 'isRunning'>,
@@ -407,7 +370,7 @@ export function getToolGroupPreview(
     .filter((value): value is string => typeof value === 'string' && !value.isBlank)
     .filter((value, index, items) => items.indexOf(value) === index)
 
-  if (!previews.length) {
+  if (previews.isEmpty) {
     return undefined
   }
 

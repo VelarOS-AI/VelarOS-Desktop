@@ -22,6 +22,7 @@ interface ChatTranscriptProps {
   getRunMarker?: (message: ChatMessage) => Nullable<ChatMessageRunMarker>
   getInlineNotice?: (message: ChatMessage) => Nullable<ChatInlineNoticeMeta>
   showToolDetails?: boolean
+  hidePlanToolBlocks?: boolean
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
   latestPlanUpdateToolCallId?: LooseOptional<string>
   activeWorkspaceRoot?: LooseOptional<string>
@@ -48,6 +49,7 @@ function ChatTranscript({
   getRunMarker,
   getInlineNotice,
   showToolDetails = true,
+  hidePlanToolBlocks = false,
   planUpdateIndexByToolCallId,
   latestPlanUpdateToolCallId,
   activeWorkspaceRoot,
@@ -75,6 +77,7 @@ function ChatTranscript({
             runMarker={(<T,>(value: T) => (isPresent(value) ? value : null))(getRunMarker?.(message))}
             inlineNotice={(<T,>(value: T) => (isPresent(value) ? value : null))(getInlineNotice?.(message))}
             showToolDetails={showToolDetails}
+            hidePlanToolBlocks={hidePlanToolBlocks}
             planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
             latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
             activeWorkspaceRoot={activeWorkspaceRoot}

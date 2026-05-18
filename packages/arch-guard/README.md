@@ -68,6 +68,43 @@ export default defineConfig({
 })
 ```
 
+## 行内暂缓标记（专有，与 ESLint / ts-ignore 分离）
+
+对与某条 violation 绑定的报错（报表含 `file`；行级暂缓还需 `line`），可在源码中使用 **arch-guard 自有注释**临时过滤该条报告（在 **baseline 比对之前**执行）。仍需在团队协作中 **对白说明** 与 **可追溯还债**——见宿主项目的 Cursor 禁令。
+
+每条标记 **必须** 含 **`理由：`** 或 **`理由:`**，且定向暂缓理由不少于 **8 个 Unicode 码点**；scope 中含 **`*`** 时理由不少于 **24** 码点。禁止无理由的裸 token。
+
+### `@arch-guard:suspend-file`
+
+仅扫描文件 **前 120 行**。暂缓 **整文件** 内所列 check 的报告（可多选，`//` 或单行 `/* */`）。
+
+```text
+// @arch-guard:suspend-file velaros/code-style/require-chinese-comments 理由：此为生成源码，还请债见工单 #123。
+```
+
+**不得**在 `suspend-file` 中使用 `*`。
+
+### `@arch-guard:suspend`
+
+在报错行 **向上至多 36 行**（含该行）查找 `suspend`，匹配 scope 后即暂缓该 violation。
+
+```text
+// @arch-guard:suspend velaros/code-style/forbid-console 理由：过渡期包装层，迁至 TimerScope 后删除。
+// @arch-guard:suspend rule:duplicate-unknown-json-helper 理由：与权威 helper 误报，跟进 issue。
+```
+
+scope 语义：
+
+| 写法 | 匹配 |
+| --- | --- |
+| 完整 `checkId`（如 `velaros/code-style/…`） | `Violation.checkId` |
+| `rule:<suffix>` | `Violation.ruleId` 与该串全等或以 `/<suffix>` 结尾 |
+| `*`（慎用） | 任意 check ，理由须更长 |
+
+逗号分隔多 scope。
+
+主入口导出符号名供引用：`ARCH_GUARD_SUSPEND_LINE`、`ARCH_GUARD_SUSPEND_FILE`、`ARCH_GUARD_SUSPEND_ALL`。
+
 ## License
 
 MIT

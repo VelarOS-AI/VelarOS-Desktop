@@ -450,6 +450,7 @@ function MemoryAssistantSessionPanel(): ReactElement {
             const rewoundMessage = await execution.rewindToMessage(messageId)
             await composer.restoreMessageToInput(rewoundMessage)
           }}
+          onDismissStickyDockItem={execution.dismissStickyDockItem}
         />
       </div>
     </div>
@@ -662,7 +663,7 @@ export function MemoryPage(): ReactElement {
           <aside className={styles.sideColumn}>
             <MemoryOverviewBars stats={stats} />
             <MemoryKindBars stats={stats} />
-            {projectStats.projectScopes.length > 0 ? (
+            {!projectStats.projectScopes.isEmpty ? (
               <MemoryScopePanel
                 stats={projectStats}
                 selectedWorkspaceRoot={selectedWorkspaceRoot}

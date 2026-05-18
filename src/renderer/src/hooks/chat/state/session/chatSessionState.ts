@@ -17,18 +17,18 @@ export {
   serializeMessages,
 } from './chatSessionMessageState'
 export {
+  applyWorkspacePayloadSnapshotToSession,
   buildPersistableSessionWorkspacePayloads,
   buildSessionWorkspacePayloadStateFingerprint,
+  createInitialState,
   getActiveSession,
   getMostRecentSessionByKind,
-  hasPendingSessionWorkspacePayloadHydration,
-  hydrateSessionWorkspacePayload,
-  loadInitialState,
   MESSAGE_FULL_LOAD_THRESHOLD,
   MESSAGE_INITIAL_WINDOW,
   MESSAGE_LOAD_CHUNK,
   restoreSessionFromDisk,
   serializeSessionForDisk,
+  sessionNeedsWorkspacePayloadHydration,
   sortSessions,
   updateActiveSession,
 } from './chatSessionPersistence'

@@ -50,3 +50,9 @@ export type { SeverityLevel } from './core/severity'
 export { coerceSeverity, isFailingSeverity, maxSeverity } from './core/severity'
 export type { Violation, ViolationInput } from './core/violation'
 export { computeFingerprint, violationKey } from './core/violation'
+export {
+  applyInlineSuspendMarkers,
+  ARCH_GUARD_SUSPEND_ALL,
+  ARCH_GUARD_SUSPEND_FILE,
+  ARCH_GUARD_SUSPEND_LINE,
+} from './core/inlineSuspendMarkers'

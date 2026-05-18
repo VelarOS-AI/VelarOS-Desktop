@@ -15,6 +15,7 @@ import { ChatInput } from '@components/chat/composer/ChatInput'
 import { ChatConversationSkeleton } from '@components/chat/conversation/cards/ChatConversationSkeleton'
 import type { ChatConversationState } from '@components/chat/conversation/layout/ChatConversationPane'
 import { ChatLandingPane } from '@components/chat/panes/ChatLandingPane'
+import { useChat } from '@hooks/chat'
 import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'
 import { createRuntimeState } from '@hooks/chat/state/session/chatSessionFactories'
 import { ChatDebugPaneSurface } from '@/features/chat'
@@ -43,6 +44,7 @@ const cx = StyleUtils.bindCx(styles)
 
 export function DevConsolePagePresentation(): ReactElement {
     const objectAssemblySource45 = useDevConsolePageContext()
+  const { dismissStickyDockItem } = useChat()
   const { debugOpen, onDebugOpenChange, mergeDevConsole, t, backgroundConsoleDrag, latestClosedLoopStage, backgroundConsoleItems, topBarControlsHost, isSendingSelfCommand, isPreparingClosedLoop } = objectAssemblySource45
   const { isSupervisorLoopDispatching, isStreaming, supervisorLoopIsActive, hasDraftObjective, devControlBusy, loopMaxRounds, handleStopSupervisorLoop, handleAbortSelfRun, handleStartSupervisorLoop, handleRunClosedLoopOnce } = objectAssemblySource45
   const { targetState, targetWorkspaceRoot, worktreeGitSummary, latestPromotionIntent, activeSelfRun, canShowPromotionIntentMerge, isRestartingSelf, handleConfirmPromotionIntentMerge, targetChatOpen, toggleTargetChat } = objectAssemblySource45
@@ -305,7 +307,7 @@ export function DevConsolePagePresentation(): ReactElement {
         t('status.failed'))
       : null) ??
     targetRuntimeSnapshot?.error ??
-    (targetRuntimeSnapshot?.runtimeErrors.length
+    (targetRuntimeSnapshot && !targetRuntimeSnapshot.runtimeErrors.isEmpty
       ? targetRuntimeSnapshot.runtimeErrors
           .map((entry: { message: string }) => entry.message)
           .slice(0, 2)
@@ -405,6 +407,7 @@ export function DevConsolePagePresentation(): ReactElement {
             void resolveConfirmation(approved, rejectionMessage)
           }}
           onSubmitInput={handleAwaitingInputSubmit}
+          onDismissStickyDockItem={dismissStickyDockItem}
         />
       </Suspense>
     )

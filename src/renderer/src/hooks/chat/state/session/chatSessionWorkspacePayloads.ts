@@ -471,16 +471,3 @@ export function buildSessionWorkspacePayloadStateFingerprint(sessions: ChatSessi
     .map((session) => buildSessionWorkspacePayloadFingerprint(session))
     .join('||')
 }
-
-/** 将 workspace payload 快照应用到 session（从磁盘恢复大体积数据）。 */
-export function hydrateSessionWorkspacePayload(
-  session: ChatSession,
-  snapshot: ChatSessionWorkspacePayloadSnapshot
-): ChatSession {
-  return applyWorkspacePayloadSnapshotToSession(session, snapshot)
-}
-
-/** 判断 session 是否有待 hydration 的 workspace payload。 */
-export function hasPendingSessionWorkspacePayloadHydration(session: ChatSession): boolean {
-  return sessionNeedsWorkspacePayloadHydration(session)
-}

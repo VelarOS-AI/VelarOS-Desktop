@@ -12,12 +12,14 @@
  */
 
 import { DefaultSystemConfig } from '@shared/constants/config'
+import type { WorkspaceAutoApprovalNotice } from '@shared/types'
 
 import type {
   ChatSession,
   ChatSessionKind,
   ChatState,
   ChatWorkerThread,
+  StickyDockItem,
   StoredChatSession,
 } from '../../runtime/models/chatTypes'
 
@@ -56,38 +58,110 @@ function normalizeSessionKind(value: unknown): ChatSessionKind {
   return value === 'dev' ? 'dev' : 'chat'
 }
 
-function createInitialState(defaultTeamStrategy = DefaultSystemConfig.teamStrategy): ChatState {
+/** 启动时同步返回空初始状态；真正的数据由 loadAllSessionsFromDisk 异步填充。 */
+export function createInitialState(defaultTeamStrategy = DefaultSystemConfig.teamStrategy): ChatState {
   const initialSession = createSession(undefined, undefined, defaultTeamStrategy)
   return { sessions: [initialSession], activeSessionId: initialSession.id }
+}
+
+type LegacyRuntimeSource = {
+  workspaceAutoApprovalNotice?: LooseOptional<WorkspaceAutoApprovalNotice>
+  stickyDockItems?: unknown
+}
+
+function sanitizeStickyDockItems(raw: unknown): StickyDockItem[] {
+  if (!Array.isArray(raw)) {
+    return []
+  }
+
+  const next: StickyDockItem[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') {
+      continue
+    }
+    const rec = item as Record<string, unknown>
+    if (rec.kind === 'workspace-auto-approval' && typeof rec.id === 'string' && rec.notice) {
+      const notice = rec.notice as WorkspaceAutoApprovalNotice
+      if (typeof notice.id === 'string' && typeof notice.path === 'string') {
+        next.push({
+          kind: 'workspace-auto-approval',
+          id: rec.id,
+          createdAt: typeof rec.createdAt === 'number' ? rec.createdAt : notice.approvedAt,
+          notice,
+        })
+      }
+      continue
+    }
+    if (
+      rec.kind === 'plan-update' &&
+      typeof rec.id === 'string' &&
+      typeof rec.summary === 'string'
+    ) {
+      next.push({
+        kind: 'plan-update',
+        id: rec.id,
+        createdAt: typeof rec.createdAt === 'number' ? rec.createdAt : Date.now(),
+        summary: rec.summary,
+      })
+    }
+  }
+  return next
+}
+
+function mergeStickyDockFromLegacySource(raw: LegacyRuntimeSource): StickyDockItem[] {
+  let items = sanitizeStickyDockItems(raw.stickyDockItems)
+  const legacy = raw.workspaceAutoApprovalNotice
+  if (
+    legacy &&
+    typeof legacy.id === 'string' &&
+    !items.some((entry) => entry.kind === 'workspace-auto-approval')
+  ) {
+    items = [
+      ...items,
+      {
+        kind: 'workspace-auto-approval',
+        id: `workspace-auto-approval:${legacy.id}`,
+        createdAt: legacy.approvedAt,
+        notice: legacy,
+      },
+    ]
+  }
+  return items
 }
 
 function normalizeRestoredRuntime(
   session: Pick<StoredChatSession, 'isStreaming' | 'runtime'>
 ): ChatSession['runtime'] {
-  const runtime = session.runtime ?? createRuntimeState()
+  const rawRuntime = (session.runtime ?? createRuntimeState()) as LegacyRuntimeSource &
+    Partial<ChatSession['runtime']>
   const defaultRuntime = createRuntimeState()
+  const { workspaceAutoApprovalNotice: _legacy, ...runtimeSpread } = rawRuntime as LegacyRuntimeSource &
+    Record<string, unknown>
+  const stickyDockItems = mergeStickyDockFromLegacySource(rawRuntime)
+
   const isEphemeral =
-    runtime.status === 'running' ||
-    runtime.status === 'awaiting-confirmation' ||
-    runtime.status === 'awaiting-input' ||
+    rawRuntime.status === 'running' ||
+    rawRuntime.status === 'awaiting-confirmation' ||
+    rawRuntime.status === 'awaiting-input' ||
     session.isStreaming
 
   return {
     ...defaultRuntime,
-    ...runtime,
+    ...(runtimeSpread as Partial<ChatSession['runtime']>),
+    stickyDockItems,
     contextCompaction: {
       ...defaultRuntime.contextCompaction,
-      ...runtime.contextCompaction,
+      ...rawRuntime.contextCompaction,
       status:
-        runtime.contextCompaction?.status === 'pending-after-run' ||
-        runtime.contextCompaction?.status === 'compacting' ||
-        runtime.contextCompaction?.status === 'auto-armed'
+        rawRuntime.contextCompaction?.status === 'pending-after-run' ||
+        rawRuntime.contextCompaction?.status === 'compacting' ||
+        rawRuntime.contextCompaction?.status === 'auto-armed'
           ? 'idle'
-          : (runtime.contextCompaction?.status ?? defaultRuntime.contextCompaction.status),
+          : (rawRuntime.contextCompaction?.status ?? defaultRuntime.contextCompaction.status),
     },
-    usageTelemetry: Array.isArray(runtime.usageTelemetry) ? runtime.usageTelemetry : [],
-    evidenceLedger: Array.isArray(runtime.evidenceLedger) ? runtime.evidenceLedger : [],
-    status: isEphemeral ? 'idle' : runtime.status,
+    usageTelemetry: Array.isArray(rawRuntime.usageTelemetry) ? rawRuntime.usageTelemetry : [],
+    evidenceLedger: Array.isArray(rawRuntime.evidenceLedger) ? rawRuntime.evidenceLedger : [],
+    status: isEphemeral ? 'idle' : rawRuntime.status ?? defaultRuntime.status,
     activeTurn: null,
     isContextCompacting: false,
     connectionRetryAttempt: null,
@@ -269,6 +343,63 @@ function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
     }))
 }
 
+// ─── 工作区自动批准：从旧版消息块提升到 runtime，避免重复渲染与进入模型上下文 ───
+
+function extractFirstWorkspaceAutoApprovalNotice(
+  messages: ChatSession['messages']
+): Nullable<WorkspaceAutoApprovalNotice> {
+  for (const message of messages) {
+    for (const block of message.blocks) {
+      if (block.type === 'workspace-auto-approval') {
+        return block.notice
+      }
+    }
+  }
+  return null
+}
+
+/**
+ * 历史会话可能把 auto-approval 存在 assistant blocks 中；统一到 runtime 顶栏队列，并剥离消息。
+ */
+function liftWorkspaceAutoApprovalNoticeFromMessages(session: ChatSession): ChatSession {
+  const lifted = extractFirstWorkspaceAutoApprovalNotice(session.messages)
+  const nextMessages = session.messages.map((message) => ({
+    ...message,
+    blocks: message.blocks.filter((block) => block.type !== 'workspace-auto-approval'),
+  }))
+
+  const hasWorkspaceDock = session.runtime.stickyDockItems.some(
+    (item) => item.kind === 'workspace-auto-approval'
+  )
+
+  if (hasWorkspaceDock) {
+    return nextMessages === session.messages ? session : { ...session, messages: nextMessages }
+  }
+
+  if (!lifted) {
+    return nextMessages === session.messages ? session : { ...session, messages: nextMessages }
+  }
+
+  const notice = lifted
+
+  return {
+    ...session,
+    messages: nextMessages,
+    runtime: {
+      ...session.runtime,
+      stickyDockItems: [
+        ...session.runtime.stickyDockItems,
+        {
+          kind: 'workspace-auto-approval',
+          id: `workspace-auto-approval:${notice.id}`,
+          createdAt: notice.approvedAt,
+          notice,
+        },
+      ],
+    },
+  }
+}
+
 // ─── 磁盘恢复 ─────────────────────────────────────────────────────────────────
 
 export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
@@ -293,24 +424,26 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
   }
   const contextView = normalizeRestoredContextView(stored.contextView)
 
-  return sanitizeSessionModelPayloads({
-    ...stored,
-    kind: normalizeSessionKind(stored.kind),
-    title: (stored.title ?? '').trim() || deriveSessionTitle(messages),
-    selectedModel: (stored.selectedModel ?? '').trim(),
-    turnContexts: stored.turnContexts ?? [],
-    executionGraph: null,
-    workerThreads: normalizeStoredWorkerThreads(stored.workerThreads),
-    isStreaming: false,
-    runtime: normalizeRestoredRuntime(stored),
-    contextView,
-    contextViewStore: normalizeRestoredContextViewStore(stored, contextView),
-    messages,
-    messagePaging,
-    messageRunMarkers: stored.messageRunMarkers ?? [],
-    trace: stored.trace ?? [],
-    workspaceVersion: stored.workspaceVersion ?? 0,
-  }) as ChatSession
+  return liftWorkspaceAutoApprovalNoticeFromMessages(
+    sanitizeSessionModelPayloads({
+      ...stored,
+      kind: normalizeSessionKind(stored.kind),
+      title: (stored.title ?? '').trim() || deriveSessionTitle(messages),
+      selectedModel: (stored.selectedModel ?? '').trim(),
+      turnContexts: stored.turnContexts ?? [],
+      executionGraph: null,
+      workerThreads: normalizeStoredWorkerThreads(stored.workerThreads),
+      isStreaming: false,
+      runtime: normalizeRestoredRuntime(stored),
+      contextView,
+      contextViewStore: normalizeRestoredContextViewStore(stored, contextView),
+      messages,
+      messagePaging,
+      messageRunMarkers: stored.messageRunMarkers ?? [],
+      trace: stored.trace ?? [],
+      workspaceVersion: stored.workspaceVersion ?? 0,
+    }) as ChatSession
+  )
 }
 
 // ─── 磁盘序列化 ───────────────────────────────────────────────────────────────
@@ -319,17 +452,6 @@ export function serializeSessionForDisk(session: ChatSession): string {
   const { executionGraph: _executionGraph, ...stored } = session
   return JSON.stringify(stored)
 }
-
-// ─── 初始状态 ─────────────────────────────────────────────────────────────────
-
-/** 启动时同步返回空初始状态；真正的数据由 loadAllSessionsFromDisk 异步填充。 */
-export function loadInitialState(
-  defaultTeamStrategy = DefaultSystemConfig.teamStrategy
-): ChatState {
-  return createInitialState(defaultTeamStrategy)
-}
-
-// ─── 以下供 useChat / useChatPersistence 等外部使用 ──────────────────────────
 
 export function getActiveSession(state: ChatState): ChatSession {
   return state.sessions.find((s) => s.id === state.activeSessionId) ?? state.sessions[0]
@@ -357,7 +479,6 @@ export function updateActiveSession(
 export {
   buildPersistableSessionWorkspacePayloads,
   buildSessionWorkspacePayloadStateFingerprint,
-  hasPendingSessionWorkspacePayloadHydration,
-  hydrateSessionWorkspacePayload,
+  applyWorkspacePayloadSnapshotToSession,
   sessionNeedsWorkspacePayloadHydration,
 } from './chatSessionWorkspacePayloads'

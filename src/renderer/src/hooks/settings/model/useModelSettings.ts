@@ -3,7 +3,6 @@ import { useEffect } from 'react'
 import type { SelectOption } from '@velaros/ui-foundation'
 
 import {
-  getChatProviderPreset,
   getModelProviderIdsByAdapterKind,
   getModelProviderManifest,
 } from '@shared/constants/chat'
@@ -97,7 +96,7 @@ export function useModelSettings(): UseModelSettingsReturn {
     saveState,
     updateConfig,
   } = useChatConfig()
-  const providerPreset = getChatProviderPreset(cfg.provider)
+  const providerPreset = getModelProviderManifest(cfg.provider)
   const {
     providerOptions,
     apiKeyHint,

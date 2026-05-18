@@ -34,7 +34,8 @@ export default defineConfig({
 
 That single-line wiring contributes:
 
-- **VelarOS code-style pack** (15 granular checks under `velaros/code-style/*`) — see below.
+- **VelarOS code-style pack** (21 granular checks under `velaros/code-style/*`) — see below.
+- **Prompt/tool-schema guardrails** for model-facing tool descriptions.
 - **9 project-specific architecture checks** (IPC, renderer registries, object assembly, renderer styles, model provider bindings, centralized runtime config, shared/core single source, publishable package boundaries, source layer boundaries) — still bridged from `src/legacy/architecture*.mjs` until those are also split.
 - **6 generic check pack instances** with VelarOS-tuned defaults: `docs/markdown-link-integrity`, `docs/markdown-path-lowercase`, `docs/module-docs-index`, `i18n/locale-key-parity`, `comments/responsibility-comment-drift`, `duplication/cross-file`.
 - **1 generic monorepo health check**: `packages/dependency-version-consistency`.
@@ -46,7 +47,7 @@ That single-line wiring contributes:
 ```ts
 velaros({
   includeLegacyVelarosChecks: true, // 9 remaining historical project-specific checks
-  includeVelarosCodeStyleChecks: true, // 15 granular velaros/code-style/* checks
+  includeVelarosCodeStyleChecks: true, // 21 granular velaros/code-style/* checks
   bundleBuiltinChecks: false, // turn on the rest of the arch-guard generic packs
   enableDependencyVersionConsistency: true, // monorepo dependency version drift
 })
@@ -56,7 +57,7 @@ Defaults are deliberately conservative: only the checks we KNOW carry their weig
 
 ## VelarOS code-style pack
 
-The old monolithic `velaros/code-style-guardrails` was split into 16 focused checks, each with its own id, baseline entries, and severity level — so you can disable / configure / explain them individually via `arch-guard explain <id>`.
+The old monolithic `velaros/code-style-guardrails` was split into 21 focused checks, each with its own id, baseline entries, and severity level — so you can disable / configure / explain them individually via `arch-guard explain <id>`.
 
 | id                                                      | what it forbids / requires                                                                 |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
@@ -66,10 +67,15 @@ The old monolithic `velaros/code-style-guardrails` was split into 16 focused che
 | `velaros/code-style/forbid-nullish-churn`               | `?? null`, `?? undefined`, `x == null ? null : x` and friends                              |
 | `velaros/code-style/prefer-loose-optional`              | inline `T \| null` / `T \| undefined` (use `LooseOptional<T>`)                             |
 | `velaros/code-style/canonical-coercion`                 | enforce front-end `!!` / `+` vs back-end `Boolean()` / `Number()`                          |
-| `velaros/code-style/prefer-table-branching`             | `if (x === 'a') ... else if (x === 'b') ...` chains → ternary / switch / table lookup      |
+| `velaros/code-style/canonical-unknown-json-record`      | forbid local `asRecord`/`readRecord` clones; renderer imports these helpers via `@utils` barrel (`utils/index.ts` re-export only) |
+| `velaros/code-style/forbid-classname-join-array`        | JSX `className={[\`a\`,\`b\`].join(' ')}` — use CSS Module / shared styles instead          |
+| `velaros/code-style/forbid-manual-core-extensions-import` | forbid `@velaros/core/extensions` / `@shared/extensions` outside app entry allowlist — load once from canonical entry |
+| `velaros/code-style/forbid-iszh-locale-copy-ternary`   | `isZh ? '…' : '…'` copy — use `useI18n().t(...)` + message tables                          |
+| `velaros/code-style/prefer-table-branching`             | （建议 / `info`）`if (x === 'a') ... else if ...` → ternary / switch / table lookup      |
 | `velaros/code-style/prefer-prototype-extensions`        | `xs.length === 0` etc → `xs.isEmpty` from `extensions.ts`                                  |
 | `velaros/code-style/require-error-logging`              | silent `catch {}` blocks (must log, rethrow, or return an `ErrorResult`)                   |
 | `velaros/code-style/forbid-field-remap`                 | manually copying ≥8 same-name fields from one object literal (use spread / a mapper file)  |
+| `velaros/code-style/forbid-trivial-function-wrapper`     | （建议 / `info`）`export function f(x) { return g(x) }` 式纯透传 — 直调 `g` 或 `export { g as f }` |
 | `velaros/code-style/require-chinese-comments`           | English prose in comments / string literals must be Chinese                                |
 | `velaros/code-style/require-class-comment`              | every `class` declaration needs a Chinese doc-comment above                                |
 | `velaros/code-style/require-public-method-comment`      | every public class method needs a Chinese doc-comment above                                |
@@ -78,6 +84,10 @@ The old monolithic `velaros/code-style-guardrails` was split into 16 focused che
 | `velaros/code-style/prefer-early-return`                | function bodies with deeply nested `if` (>4 levels) — refactor to guards                   |
 
 All checks live in `src/checks/code-style/` as plain TypeScript `defineCheck` units. They share AST parsing through `_shared.ts` (cached via `context.cache.memo`), so total cost is one parse per file regardless of how many code-style rules are active.
+
+## Prompt guardrails
+
+`velaros/prompts/workspace-tool-name-references` protects workspace kernel tool descriptions from hard-coded tool ids and retired aliases such as `list_files`. Model-facing tool text should inject names from `WorkspaceKernelToolNames`, so the prompt surface follows the registry's single source of truth.
 
 ### Disabling a single code-style check
 

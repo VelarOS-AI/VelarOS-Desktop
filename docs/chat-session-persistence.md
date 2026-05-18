@@ -15,7 +15,7 @@
 
 ## Renderer 启动与恢复路径
 
-1. **`loadInitialState()`**（`chatSessionPersistence.ts`）同步返回 **空壳** `ChatState`（含一个初始 session），用于首帧渲染。
+1. **`createInitialState()`**（`chatSessionPersistence.ts`）同步返回 **空壳** `ChatState`（含一个初始 session），用于首帧渲染。
 2. **`loadAllSessionsFromDisk()`** 通过 `rendererIpc.chat.loadAllSessionStates` 扫描磁盘上的 `chat-state-v1.json`，解析后 `restoreSessionFromDisk()` 归一化（例如清空流式中的临时 runtime、关闭 `isStreaming`）。
 3. Hydration hook（`useChatDiskHydrate.ts`）在用户代码路径中合并磁盘结果与当前默认策略。
 

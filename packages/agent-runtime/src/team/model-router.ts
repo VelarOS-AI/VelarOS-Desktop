@@ -1,7 +1,7 @@
 import {
   ChatProviderPresets,
   getChatProviderApiKeyEnv,
-  getChatProviderPreset,
+  getModelProviderManifest,
   getDefaultProviderRuntimeConfig,
   getResolvedProviderModel,
 } from '@velaros/core/constants/chat'
@@ -489,7 +489,7 @@ class TeamRouter {
       return false
     }
 
-    const preset = getChatProviderPreset(candidate.provider)
+    const preset = getModelProviderManifest(candidate.provider)
     if (preset.apiKeyOptional) {
       return true
     }

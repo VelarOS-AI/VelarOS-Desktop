@@ -11,7 +11,6 @@
 import { useCallback } from 'react'
 
 import {
-  getChatProviderPreset,
   getModelProviderManifest,
   getResolvedProviderModel,
 } from '@shared/constants/chat'
@@ -43,7 +42,7 @@ export function useProviderPreflightValidation(): {
 
   const validateProviderPreflight = useCallback(async (): Promise<ProviderPreflightResult> => {
     const runtimeConfig = providerRuntimeConfigs.find((item) => item.provider === config.provider)
-    const providerPreset = getChatProviderPreset(config.provider)
+    const providerPreset = getModelProviderManifest(config.provider)
     const providerManifest = getModelProviderManifest(config.provider)
     const effectiveApiKey =
       config.apiKey || runtimeConfig?.apiKey || providerPreset.defaultApiKey || ''

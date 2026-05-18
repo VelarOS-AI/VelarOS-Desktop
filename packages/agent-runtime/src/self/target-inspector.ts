@@ -15,6 +15,11 @@ import type {
   SelfIterationTargetScreenshot,
 } from '@velaros/core/types'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
+import {
+  isRecord,
+  readNumberScalar,
+  readStringScalar,
+} from '@velaros/core/utils/unknownJsonRecord'
 
 const log = logRuntime.tag('SelfIterationTargetInspector')
 
@@ -308,7 +313,7 @@ class CdpConnection {
       return
     }
 
-    if (!this.isRecord(message) || typeof message.id !== 'number') {
+    if (!isRecord(message) || typeof message.id !== 'number') {
       return
     }
 
@@ -320,7 +325,7 @@ class CdpConnection {
     pending.timeout.cancel()
     this.pending.delete(message.id)
 
-    const error = this.isRecord(message.error) ? message.error : null
+    const error = isRecord(message.error) ? message.error : null
     if (error) {
       // CDP error 也包装成 AppError，方便上层统一展示。
       pending.reject(
@@ -361,11 +366,6 @@ class CdpConnection {
       pending.reject(error)
     }
     this.pending.clear()
-  }
-
-  /** 判断未知值是否为普通对象。 */
-  private isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value != null
   }
 }
 
@@ -540,7 +540,7 @@ class TargetInspector {
         pageId: page.id,
         sent: this.readBoolean(payload.sent),
         status: this.readTargetChatStatus(payload.status),
-        error: this.readString(payload.error),
+        error: readStringScalar(payload.error),
       }
     } catch (error) {
       return {
@@ -607,7 +607,7 @@ class TargetInspector {
 
   /** 标准化 CDP 页面信息。 */
   private normalizePage(page: unknown): SelfIterationTargetPageSummary {
-    const record = this.isRecord(page) ? (page as CdpPageInfo) : {}
+    const record = isRecord(page) ? (page as CdpPageInfo) : {}
 
     return {
       id: typeof record.id === 'string' ? record.id : '',
@@ -669,13 +669,13 @@ class TargetInspector {
       )
     }
 
-    const payload = this.isRecord(evaluation.result?.value) ? evaluation.result?.value : {}
+    const payload = isRecord(evaluation.result?.value) ? evaluation.result?.value : {}
 
     // 页面脚本返回未知结构，下面全部用 read* 做容错解析。
     return {
-      title: this.readString(payload.title),
-      url: this.readString(payload.url),
-      readyState: this.readString(payload.readyState),
+      title: readStringScalar(payload.title),
+      url: readStringScalar(payload.url),
+      readyState: readStringScalar(payload.readyState),
       viewport: this.readBounds(payload.viewport),
       domOutline: request.includeDom === false ? [] : this.readDomOutline(payload.domOutline),
       consoleEntries:
@@ -715,7 +715,7 @@ class TargetInspector {
       )
     }
 
-    return this.isRecord(evaluation.result?.value) ? evaluation.result.value : {}
+    return isRecord(evaluation.result?.value) ? evaluation.result.value : {}
   }
 
   /** 截取当前页面截图。 */
@@ -748,14 +748,14 @@ class TargetInspector {
     }
 
     return value.slice(0, 180).map((entry) => {
-      const record = this.isRecord(entry) ? entry : {}
+      const record = isRecord(entry) ? entry : {}
       return {
-        depth: this.readNumber(record.depth) ?? 0,
-        tag: this.readString(record.tag) ?? 'unknown',
-        role: this.readString(record.role),
-        label: this.readString(record.label),
-        id: this.readString(record.id),
-        className: this.readString(record.className),
+        depth: readNumberScalar(record.depth) ?? 0,
+        tag: readStringScalar(record.tag) ?? 'unknown',
+        role: readStringScalar(record.role),
+        label: readStringScalar(record.label),
+        id: readStringScalar(record.id),
+        className: readStringScalar(record.className),
         clickable: record.clickable === true,
         visible: record.visible !== false,
         bounds: this.readBounds(record.bounds),
@@ -770,14 +770,14 @@ class TargetInspector {
     }
 
     return value.slice(-120).map((entry, index) => {
-      const record = this.isRecord(entry) ? entry : {}
-      const level = this.readString(record.level)
+      const record = isRecord(entry) ? entry : {}
+      const level = readStringScalar(record.level)
 
       return {
-        id: this.readString(record.id) ?? `target-console-${index}`,
+        id: readStringScalar(record.id) ?? `target-console-${index}`,
         level: this.isConsoleLevel(level) ? level : 'log',
-        message: this.readString(record.message) ?? '(empty)',
-        timestamp: this.readNumber(record.timestamp) ?? Date.now(),
+        message: readStringScalar(record.message) ?? '(empty)',
+        timestamp: readNumberScalar(record.timestamp) ?? Date.now(),
       }
     })
   }
@@ -789,37 +789,32 @@ class TargetInspector {
     }
 
     return value.slice(-40).map((entry) => {
-      const record = this.isRecord(entry) ? entry : {}
+      const record = isRecord(entry) ? entry : {}
       return {
-        message: this.readString(record.message) ?? '(unknown runtime error)',
-        timestamp: this.readNumber(record.timestamp) ?? Date.now(),
+        message: readStringScalar(record.message) ?? '(unknown runtime error)',
+        timestamp: readNumberScalar(record.timestamp) ?? Date.now(),
       }
     })
   }
 
   /** 解析 DOM bounds。 */
   private readBounds(value: unknown): Nullable<SelfIterationTargetDomBounds> {
-    if (!this.isRecord(value)) {
+    if (!isRecord(value)) {
       return null
     }
 
-    const width = this.readNumber(value.width)
-    const height = this.readNumber(value.height)
+    const width = readNumberScalar(value.width)
+    const height = readNumberScalar(value.height)
     if (width == null || height == null) {
       return null
     }
 
     return {
-      x: this.readNumber(value.x) ?? 0,
-      y: this.readNumber(value.y) ?? 0,
+      x: readNumberScalar(value.x) ?? 0,
+      y: readNumberScalar(value.y) ?? 0,
       width,
       height,
     }
-  }
-
-  /** 读取非空字符串。 */
-  private readString(value: unknown): Nullable<string> {
-    return typeof value === 'string' && value.trim() ? value : null
   }
 
   /** 读取布尔值。 */
@@ -827,35 +822,30 @@ class TargetInspector {
     return value === true
   }
 
-  /** 读取有限数字。 */
-  private readNumber(value: unknown): Nullable<number> {
-    return typeof value === 'number' && Number.isFinite(value) ? value : null
-  }
-
   /** 解析目标 chat bridge 状态。 */
   private readTargetChatStatus(value: unknown): Nullable<SelfIterationTargetChatStatus> {
-    if (!this.isRecord(value)) {
+    if (!isRecord(value)) {
       return null
     }
 
     return {
       available: value.available === true,
-      version: this.readNumber(value.version),
-      sessionId: this.readString(value.sessionId),
-      sessionKind: this.readString(value.sessionKind),
-      runtimeStatus: this.readString(value.runtimeStatus) ?? 'unknown',
+      version: readNumberScalar(value.version),
+      sessionId: readStringScalar(value.sessionId),
+      sessionKind: readStringScalar(value.sessionKind),
+      runtimeStatus: readStringScalar(value.runtimeStatus) ?? 'unknown',
       isStreaming: value.isStreaming === true,
-      messageCount: this.readNumber(value.messageCount) ?? 0,
-      lastUserText: this.readString(value.lastUserText),
-      lastAssistantText: this.readString(value.lastAssistantText),
-      lastTraceSummary: this.readString(value.lastTraceSummary),
-      updatedAt: this.readNumber(value.updatedAt) ?? Date.now(),
+      messageCount: readNumberScalar(value.messageCount) ?? 0,
+      lastUserText: readStringScalar(value.lastUserText),
+      lastAssistantText: readStringScalar(value.lastAssistantText),
+      lastTraceSummary: readStringScalar(value.lastTraceSummary),
+      updatedAt: readNumberScalar(value.updatedAt) ?? Date.now(),
     }
   }
 
   /** 规范化目标 chat 等待超时。 */
   private normalizeTargetChatTimeout(value: unknown): number {
-    const parsed = this.readNumber(value)
+    const parsed = readNumberScalar(value)
     if (parsed == null) {
       return 90_000
     }
@@ -919,11 +909,6 @@ class TargetInspector {
   /** 简单延迟工具，用于 CDP 页面列表重试。 */
   private delay(ms: number): Promise<void> {
     return TimerScope.sleep(ms, { label: 'TargetInspector.retryDelay' })
-  }
-
-  /** 判断未知值是否为普通对象。 */
-  private isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value != null
   }
 }
 

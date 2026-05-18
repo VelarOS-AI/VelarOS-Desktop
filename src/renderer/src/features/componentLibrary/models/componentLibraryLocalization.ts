@@ -46,6 +46,8 @@ const zhExampleLabels: Record<string, string> = {
   'workspace-git-fixture': '样例：有改动的分支',
   'tool-result-fixture': '样例：分组工具结果',
   'tool-result-states': '样例：提升状态',
+  'session-sticky-dock-fixture': '样例：会话级卡片停靠栏',
+  'plan-tool-render-fixture': '样例：update_plan 计划卡片',
   'composer-neutral-switch': '通用：对话 composer 菜单内的 neutral Switch',
   'buttons-playground': 'Button / IconButton 属性',
   'feedback-playground': 'Badge / Panel 属性',
@@ -243,6 +245,16 @@ const zhEntryPatches: Record<string, LocalizedEntryPatch> = {
     domain: '工具结果',
     usage: '用于提升可在调试面板外面向用户展示的稳定渲染器。',
     avoid: '不要把仅用于调试的事件形状泄漏到普通对话 UI。',
+  },
+  'session-sticky-dock': {
+    domain: '对话展示',
+    usage: '用于在对话顶部固定一组可插入的会话级业务卡片，并支持整体折叠。',
+    avoid: '不要把 dock 绑定到某一种卡片；通过 item view model 传入可插入的卡片内容。',
+  },
+  'plan-tool-render': {
+    domain: '调试 / 工具输出',
+    usage: '用于渲染 update_plan 等计划工具输出；对话 dock 需要计划卡片时也通过 ToolCallBlock 复用它。',
+    avoid: '不要为计划更新新建一次性卡片；保持计划数据走工具渲染注册表。',
   },
   'chat-message-bubble': {
     domain: '对话展示',

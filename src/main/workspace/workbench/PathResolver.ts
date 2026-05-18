@@ -5,8 +5,8 @@ import { basename, resolve } from 'node:path'
 import { LoggerFactory } from '@velaros/core/logger'
 
 import {
-  isInternalWorkspaceDirectoryName,
-  isInternalWorkspaceEntryName,
+  WorkspaceInternalDirectoryNameSet,
+  WorkspaceInternalEntryNameSet,
   shouldSkipWorkspaceToolDirectory,
 } from '@shared/constants/workspaceVisibility'
 import { AppError } from '@shared/error'
@@ -90,7 +90,7 @@ class PathResolver {
       .filter((segment) => segment && segment !== '.')
     const blocked = segments.find(
       (segment) =>
-        isInternalWorkspaceDirectoryName(segment) || isInternalWorkspaceEntryName(segment)
+        WorkspaceInternalDirectoryNameSet.has(segment) || WorkspaceInternalEntryNameSet.has(segment)
     )
     if (blocked) {
       throw new AppError('PERMISSION', `工作台不直接读取内部目录：${blocked}`)
@@ -144,7 +144,7 @@ class PathResolver {
 
     if (
       shouldSkipWorkspaceToolDirectory(trimmedName) ||
-      isInternalWorkspaceEntryName(trimmedName)
+      WorkspaceInternalEntryNameSet.has(trimmedName)
     ) {
       throw new AppError('VALIDATION', '当前名称属于内部或重型目录，不能在工作台中直接管理。')
     }

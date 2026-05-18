@@ -135,6 +135,7 @@ function WorkbenchChatSessionPanel({
         const rewoundMessage = await execution.rewindToMessage(messageId)
         await composer.restoreMessageToInput(rewoundMessage)
       }}
+      onDismissStickyDockItem={execution.dismissStickyDockItem}
     />
   )
 }

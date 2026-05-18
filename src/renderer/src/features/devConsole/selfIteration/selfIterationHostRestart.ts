@@ -1,3 +1,5 @@
+import { isRecord, readNumberScalar as readNumber, readStringScalar as readString } from '@utils'
+
 import type { SelfIterationPromotionResult } from '@shared/types'
 
 const STORAGE_KEY = 'velaros.selfIteration.hostRestartRequest.v1'
@@ -48,18 +50,6 @@ function getLocalStorage(): Nullable<SelfIterationHostRestartStorage> {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value != null
-}
-
-function readString(value: unknown): Nullable<string> {
-  return typeof value === 'string' && value.trim() ? value : null
-}
-
-function readNumber(value: unknown): Nullable<number> {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
-}
-
 function normalizePath(path: string): string {
   return path.replace(/\\/g, '/').replace(/^\.\//, '').trim()
 }
@@ -74,13 +64,13 @@ export function createSelfIterationHostRestartRequest(
   input: SelfIterationHostRestartRequestInput
 ): Nullable<SelfIterationHostRestartRequest> {
   const restartFiles = getSelfIterationHostRestartChangedFiles(input.promotion.changedFiles)
-  if (!input.modelRequiresRestart && !restartFiles.length) {
+  if (!input.modelRequiresRestart && restartFiles.isEmpty) {
     return null
   }
 
   const reason =
     input.modelRestartReason?.trim() ||
-    (restartFiles.length
+    (!restartFiles.isEmpty
       ? `检测到需要重启宿主才能生效的改动：${restartFiles.slice(0, 4).join('、')}`
       : input.promotionReason?.trim()) ||
     '模型请求重启宿主以加载自我迭代后的改动。'
