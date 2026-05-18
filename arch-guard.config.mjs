@@ -6,7 +6,8 @@ import velaros from '@velaros/arch-guard-velaros'
  *
  * 一行 plugin 接管全部检查：
  *   - 21 条 velaros/code-style/*（拆自旧的 monolithic code-style-guardrails，并新增 prefer-early-return / forbid-redundant-else-after-return / forbid-useless-conditional 三条优雅性规则）
- *   - 9 条剩余 velaros 业务规则（IPC、source layer boundaries、object assembly、renderer registries、model provider bindings、centralized runtime config、shared-core single source、publishable package boundaries、renderer styles）
+ *   - 4 条原生 velaros 架构规则（model provider bindings、centralized runtime config、shared-core single source、renderer styles）
+ *   - 5 条剩余 velaros legacy 业务规则（IPC、source layer boundaries、object assembly、renderer registries、publishable package boundaries）
  *   - docs / i18n / comments / packages 等 VelarOS-hosted 策略型 checks
  *   - 1 条 core 通用重复代码块检查 duplication/cross-file
  *
@@ -22,7 +23,10 @@ import velaros from '@velaros/arch-guard-velaros'
  *     'velaros/code-style/forbid-raw-timers':   { severity: 'warning' },  // 降级
  *   },
  *
- * 还想临时屏蔽某条 monolithic legacy check 内的一段时（剩余 9 条 legacy）：
+ * 需要整体关闭项目专属架构规则时：
+ *   plugins: [velaros({ includeProjectArchitectureChecks: false, includeLegacyVelarosChecks: false })],
+ *
+ * 还想临时屏蔽某条 monolithic legacy check 内的一段时（剩余 5 条 legacy）：
  *   rules: {
  *     'velaros/source-layer-boundaries': {
  *       suppressSections: ['Renderer IPC discipline'],

@@ -36,7 +36,8 @@ That single-line wiring contributes:
 
 - **VelarOS code-style pack** (21 granular checks under `velaros/code-style/*`) — see below.
 - **Prompt/tool-schema guardrails** for model-facing tool descriptions.
-- **9 project-specific architecture checks** (IPC, renderer registries, object assembly, renderer styles, model provider bindings, centralized runtime config, shared/core single source, publishable package boundaries, source layer boundaries) — still bridged from `src/legacy/architecture*.mjs` until those are also split.
+- **4 native project architecture checks**: `velaros/model-provider-bindings`, `velaros/centralized-runtime-config`, `velaros/shared-core-single-source`, `velaros/renderer-styles`.
+- **5 remaining legacy project architecture checks** (IPC, renderer registries, object assembly, publishable package boundaries, source layer boundaries) — still bridged from `src/legacy/architecture*.mjs` until those are also split.
 - **5 VelarOS-hosted generic-policy check instances** with VelarOS-tuned defaults: `docs/markdown-link-integrity`, `docs/markdown-path-lowercase`, `docs/module-docs-index`, `i18n/locale-key-parity`, `comments/responsibility-comment-drift`.
 - **1 core generic check instance**: `duplication/cross-file`.
 - **1 VelarOS-hosted monorepo health check**: `packages/dependency-version-consistency`.
@@ -47,14 +48,15 @@ That single-line wiring contributes:
 
 ```ts
 velaros({
-  includeLegacyVelarosChecks: true, // 9 remaining historical project-specific checks
+  includeProjectArchitectureChecks: true, // 4 native project architecture checks
+  includeLegacyVelarosChecks: true, // 5 remaining historical project-specific checks
   includeVelarosCodeStyleChecks: true, // 21 granular velaros/code-style/* checks
   bundleBuiltinChecks: false, // turn on the rest of the VelarOS-hosted policy packs
   enableDependencyVersionConsistency: true, // monorepo dependency version drift
 })
 ```
 
-Defaults are deliberately conservative: only the checks we KNOW carry their weight are turned on by default; the rest stay opt-in to avoid double-reporting.
+Defaults are deliberately conservative: only the checks we KNOW carry their weight are turned on by default; the rest stay opt-in to avoid double-reporting. For backward compatibility, `includeProjectArchitectureChecks` follows `includeLegacyVelarosChecks` when omitted, so older configs that disable the legacy pack do not unexpectedly keep the migrated project-architecture rules enabled.
 
 ## VelarOS code-style pack
 
@@ -107,7 +109,7 @@ export default defineConfig({
 
 ### Suppressing one section in a remaining monolithic legacy check
 
-For the 9 legacy checks still bridged from `src/legacy/architecture*.mjs`, you can disable a single `report.section(...)` without touching the whole check:
+For the 5 legacy checks still bridged from `src/legacy/architecture*.mjs`, you can disable a single `report.section(...)` without touching the whole check:
 
 ```ts
 rules: {
@@ -131,4 +133,5 @@ Section titles match the strings passed to `report.section(...)` inside the corr
 | `scripts/checks/architectureCommentDriftChecks.mjs`                                                                                                                                                                                                                                                                      | **deleted** — replaced by `src/checks/generic/comments/responsibility-comment-drift` (rule table now declared in `policies.ts`)                                   |
 | `scripts/checks/architectureDuplicationChecks.mjs`                                                                                                                                                                                                                                                                       | **deleted** — replaced by core generic `duplication/cross-file` with VelarOS thresholds                                                                            |
 | `architectureChecks.mjs` / `architectureRunner.mjs` / `architectureContext.mjs` / `architecture.mjs`                                                                                                                                                                                                                     | **deleted** — orchestration replaced by `@velaros/arch-guard` runner                                                                                              |
-| `architectureIpcChecks.mjs`, `architectureSourceChecks.mjs`, `architecturePackageChecks.mjs`, `architectureRendererObjectAssemblyChecks.mjs`, `architectureRendererRegistryChecks.mjs`, `architectureModelChecks.mjs`, `architectureConfigChecks.mjs`, `architectureSharedCoreChecks.mjs`, `architectureStyleChecks.mjs` | still bridged via `src/legacy-bridge.ts` — these are project-specific business rules with no generic equivalent (~3500 lines) and are queued for their own splits |
+| `architectureModelChecks.mjs`, `architectureConfigChecks.mjs`, `architectureSharedCoreChecks.mjs`, `architectureStyleChecks.mjs`                                                                                                                                                                                         | **deleted** — replaced by native `src/checks/architecture/*` checks with the same rule ids                                                                         |
+| `architectureIpcChecks.mjs`, `architectureSourceChecks.mjs`, `architecturePackageChecks.mjs`, `architectureRendererObjectAssemblyChecks.mjs`, `architectureRendererRegistryChecks.mjs`                                                                                                                                    | still bridged via `src/legacy-bridge.ts` — these are project-specific business rules with no generic equivalent and are queued for their own splits                |

@@ -10,6 +10,8 @@ const VelarosForbiddenImports: Readonly<Record<string, string>> = {
     'Use `@velaros/ui-foundation` Popover primitives. Radix Popover is intentionally banned.',
 }
 
+const VelarosNoTailwindMarker = '@velaros-no-tailwind'
+
 const VelarosBarrelImports: Readonly<Record<string, string>> = {
   '@/i18n/core/I18nProvider': '@/i18n',
   '@/i18n/core/i18n.shared': '@/i18n',
@@ -21,6 +23,77 @@ const VelarosCanonicalCoreDirectImports: Readonly<Record<string, string>> = {
   '@shared/memory/memoryMetadataContract': '@velaros/core/memory/memoryMetadataContract',
   '@shared/utils/CommandParsingHelper': '@velaros/core/utils/CommandParsingHelper',
 }
+
+const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
+  'bun-test.d.ts',
+  'constants/brandIcon.ts',
+  'constants/defaultEditor.ts',
+  'constants/promptFeatures.ts',
+  'constants/toolRendering.ts',
+  'constants/workspaceAgentSignals.ts',
+  'constants/windows.ts',
+  'types/globals.d.ts',
+  'workbenchLanguageServices.ts',
+] as const)
+
+const VelarosSharedCoreCompatibilityReexports: ReadonlyMap<string, string> = new Map(
+  [
+    'constants/agentRoles.ts',
+    'constants/chat.ts',
+    'constants/config.ts',
+    'constants/features.ts',
+    'constants/modelCatalog.ts',
+    'constants/modelProviderManifest.ts',
+    'constants/skills.ts',
+    'constants/steps.ts',
+    'constants/storage.ts',
+    'constants/team.ts',
+    'constants/teamModelScores.ts',
+    'constants/workspaceVisibility.ts',
+    'error.ts',
+    'extensions.ts',
+    'logger/Logger.ts',
+    'logger/errors.ts',
+    'logger/helpers.ts',
+    'logger/index.ts',
+    'logger/manager.ts',
+    'logger/runtime.ts',
+    'logger/transports.ts',
+    'logger/types.ts',
+    'memory/memoryMetadataContract.ts',
+    'result.ts',
+    'types/agent.ts',
+    'types/chatRuntime.ts',
+    'types/execution.ts',
+    'types/index.ts',
+    'types/knowledge.ts',
+    'types/runtimeTarget.ts',
+    'types/selfIteration.ts',
+    'types/skill.ts',
+    'types/storage.ts',
+    'types/system.ts',
+    'types/systemTool.ts',
+    'types/team.ts',
+    'types/tool.ts',
+    'types/workbench.ts',
+    'types/workspace.ts',
+    'utils/CommandParsingHelper.ts',
+    'utils/PathContainmentHelper.ts',
+    'utils/PlatformCompatibilityHelper.ts',
+    'utils/contextUsage.ts',
+    'utils/toolResultSerialization.ts',
+  ].map((relativePath) => {
+    const modulePath = relativePath.replace(/\/index\.tsx?$/, '').replace(/\.tsx?$/, '')
+    const specifier =
+      modulePath === 'logger'
+        ? '@velaros/core/logger'
+        : modulePath === 'types'
+          ? '@velaros/core/types'
+          : `@velaros/core/${modulePath}`
+
+    return [relativePath, specifier] as const
+  })
+)
 
 const VelarosPackageReadmeRequiredSections: readonly string[] = [
   '## Responsibility',
@@ -135,11 +208,14 @@ const VelarosResponsibilityCommentDriftRules = [
 
 export {
   VelarosAliases,
+  VelarosAppSharedImplementationAllowlist,
   VelarosBarrelImports,
   VelarosCanonicalCoreDirectImports,
   VelarosForbiddenImports,
   VelarosLayerRules,
   VelarosLayers,
+  VelarosNoTailwindMarker,
   VelarosPackageReadmeRequiredSections,
   VelarosResponsibilityCommentDriftRules,
+  VelarosSharedCoreCompatibilityReexports,
 }

@@ -1,6 +1,7 @@
 import { definePlugin } from '@velaros/arch-guard'
 import { crossFileDuplication, duplicationChecks } from '@velaros/arch-guard/checks/duplication'
 
+import { architectureChecks } from './checks/architecture'
 import { velarosCodeStyleChecks } from './checks/code-style'
 import { codeStyleChecks } from './checks/generic/code-style'
 import { commentsChecks, responsibilityCommentDrift } from './checks/generic/comments'
@@ -28,7 +29,12 @@ import {
 
 interface VelarosPluginOptions {
   /**
-   * 是否注册 VelarOS 剩余的历史架构检查（IPC / renderer registries / object assembly / model providers 等）。
+   * 是否注册已拆成原生 defineCheck 的 VelarOS 项目架构检查。
+   * 默认跟随 includeLegacyVelarosChecks；这样旧配置里把 legacy 关掉时，不会突然留下迁出的同源规则。
+   */
+  includeProjectArchitectureChecks?: boolean
+  /**
+   * 是否注册 VelarOS 剩余的历史架构检查（IPC / renderer registries / object assembly 等）。
    * 默认 true。关掉后只剩 VelarOS-hosted policy pack + 新版 code-style 拆分。
    */
   includeLegacyVelarosChecks?: boolean
@@ -56,11 +62,8 @@ interface VelarosPluginOptions {
  * 该 plugin 的核心任务：
  *  1. 把项目坐标、forbidden imports、layer 规则、注释漂移规则等"配置"注入到 VelarOS-hosted policy checks 的 defaults
  *     （供未来开启完整 policy pack 时使用）。
- *  2. 注册 VelarOS 历史 14 项架构检查（IPC / Renderer registries / Object assembly /
- *     Renderer styles / Model provider / Centralized runtime config / Shared-core single source /
- *     Package boundaries / Source boundaries / Code-style guardrails / Comment drift /
- *     Code duplication / I18n parity / Docs harness），通过 legacy-bridge 适配自迁移到本包
- *     src/legacy/architecture*.mjs 的实现（原 scripts/checks/architecture*.mjs 已删除），行为 1:1 一致。
+ *  2. 注册 VelarOS 项目架构检查。已拆出的原生 checks 直接位于 src/checks/architecture；
+ *     尚未拆完的历史检查通过 legacy-bridge 适配 src/legacy/architecture*.mjs。
  *
  * 用户在 arch-guard.config 中:
  *   ```ts
@@ -70,11 +73,14 @@ interface VelarosPluginOptions {
  */
 function velarosPlugin(options: VelarosPluginOptions = {}) {
   const includeLegacyChecks = options.includeLegacyVelarosChecks !== false
+  const includeProjectArchitecture =
+    options.includeProjectArchitectureChecks ?? includeLegacyChecks
   const includeVelarosCodeStyle = options.includeVelarosCodeStyleChecks !== false
   const bundleBuiltins = options.bundleBuiltinChecks === true
   const enableDepVersions = options.enableDependencyVersionConsistency !== false
 
   const projectChecks = [
+    ...(includeProjectArchitecture ? architectureChecks : []),
     ...(includeLegacyChecks ? legacyVelarosChecks : []),
     ...(includeVelarosCodeStyle ? velarosCodeStyleChecks : []),
     ...velarosPromptChecks,
@@ -189,13 +195,23 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
 }
 
 export default velarosPlugin
-export { VelarosPaths,velarosPlugin }
+export { VelarosPaths, velarosPlugin }
+export {
+  architectureChecks,
+  centralizedRuntimeConfig,
+  modelProviderBindings,
+  rendererStyles,
+  sharedCoreSingleSource,
+} from './checks/architecture'
 export {
   VelarosAliases,
+  VelarosAppSharedImplementationAllowlist,
   VelarosBarrelImports,
   VelarosForbiddenImports,
   VelarosLayerRules,
   VelarosLayers,
+  VelarosNoTailwindMarker,
   VelarosPackageReadmeRequiredSections,
   VelarosResponsibilityCommentDriftRules,
+  VelarosSharedCoreCompatibilityReexports,
 } from './policies'

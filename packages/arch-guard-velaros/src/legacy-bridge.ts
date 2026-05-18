@@ -161,7 +161,12 @@ function adaptLegacyCheck(spec: LegacyCheckSpec): Check {
  * 每一项的 id / title / description / verifies 都直接来自旧 `architectureChecks.mjs`，
  * 保证 list / explain CLI 输出在迁移前后一致。
  *
- * 已迁移走的：`velaros/code-style-guardrails` → 拆成 packages/arch-guard-velaros/src/checks/code-style/*。
+ * 已迁移走的：
+ *  - `velaros/code-style-guardrails` → 拆成 packages/arch-guard-velaros/src/checks/code-style/*。
+ *  - `velaros/centralized-runtime-config`
+ *  - `velaros/model-provider-bindings`
+ *  - `velaros/renderer-styles`
+ *  - `velaros/shared-core-single-source`
  */
 const LEGACY_VELAROS_CHECK_SPECS: readonly LegacyCheckSpec[] = [
   {
@@ -201,20 +206,6 @@ const LEGACY_VELAROS_CHECK_SPECS: readonly LegacyCheckSpec[] = [
     tags: ['velaros', 'source'],
     moduleSpecifier: './legacy/architectureSourceChecks.mjs',
     exportName: 'checkSourceBoundaries',
-  },
-  {
-    id: 'velaros/centralized-runtime-config',
-    title: 'Centralized Runtime Config',
-    description:
-      '运行时默认值必须收敛到分类配置对象，避免同一阈值、文件名和版本号在业务文件中重复定义。',
-    verifies: [
-      'src/main/config/AppRuntimeConfig.ts 是否暴露 AppRuntimeConfig.activeContext.storage/governance 分组。',
-      'active context 文件名、schema version、治理阈值和默认预算是否只从集中配置读取。',
-      '源码中是否重新定义历史 active context 配置常量或硬编码默认预算。',
-    ],
-    tags: ['velaros', 'config'],
-    moduleSpecifier: './legacy/architectureConfigChecks.mjs',
-    exportName: 'checkCentralizedRuntimeConfig',
   },
   {
     id: 'velaros/object-assembly',
@@ -262,48 +253,6 @@ const LEGACY_VELAROS_CHECK_SPECS: readonly LegacyCheckSpec[] = [
     tags: ['velaros', 'renderer'],
     moduleSpecifier: './legacy/architectureRendererRegistryChecks.mjs',
     exportName: 'checkRendererRegistries',
-  },
-  {
-    id: 'velaros/model-provider-bindings',
-    title: 'Model Provider Bindings',
-    description:
-      '模型 provider、adapter 和 validation 规则必须从 core manifest 派生，避免散落 provider 字符串。',
-    verifies: [
-      'core modelProviderManifest 是否绑定 adapterKind 和 validationKind。',
-      'core chat provider presets 是否从 provider manifest 和 model catalog 默认值派生。',
-      'model-runtime adapter registry 是否从 getModelProviderIdsByAdapterKind 装配 provider。',
-      'main ModelService 是否按 validationKind 分支，而不是 switch raw provider literal。',
-    ],
-    tags: ['velaros', 'model'],
-    moduleSpecifier: './legacy/architectureModelChecks.mjs',
-    exportName: 'checkModelProviderBindings',
-  },
-  {
-    id: 'velaros/shared-core-single-source',
-    title: 'Shared/Core Single Source',
-    description: '通用核心实现以 @velaros/core 为源，src/shared 只保留兼容转发或 app 私有协议。',
-    verifies: [
-      'shared 兼容文件是否只 re-export 对应 @velaros/core public import。',
-      '新增 src/shared 文件是否属于 app-only allowlist，避免通用实现继续沉积在 app shared。',
-    ],
-    tags: ['velaros', 'shared'],
-    moduleSpecifier: './legacy/architectureSharedCoreChecks.mjs',
-    exportName: 'checkSharedCoreSingleSource',
-  },
-  {
-    id: 'velaros/renderer-styles',
-    title: 'Renderer Styles',
-    description: 'renderer 样式文件、Tailwind 禁用标记和设计 token 使用范围必须可追踪。',
-    verifies: [
-      'renderer styles 中是否存在重复 basename 导致 CSS module 归属不清。',
-      '标记 @velaros-no-tailwind 的文件是否仍使用 @reference 或 @apply。',
-      '--workbench-* token 是否只出现在 workbench 或组件库视觉域。',
-      '所有 var(--ui-*) token 是否在 renderer index.css 或 ui-foundation design-tokens.css 中声明。',
-      'CSS module class 组合是否统一通过 const cx = StyleUtils.bindCx(styles) 完成。',
-    ],
-    tags: ['velaros', 'styles'],
-    moduleSpecifier: './legacy/architectureStyleChecks.mjs',
-    exportName: 'checkRendererStyles',
   },
 ] as const
 
