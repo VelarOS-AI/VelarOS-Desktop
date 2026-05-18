@@ -3,8 +3,8 @@ import { dirname, isAbsolute, resolve } from 'node:path'
 
 import {
   shouldSkipWorkspaceToolDirectory,
-  WorkspaceInternalDirectoryNameSet,
   WorkspaceInternalDirectoryNames,
+  WorkspaceInternalDirectoryNameSet,
   WorkspaceInternalEntryNameList,
   WorkspaceInternalEntryNameSet,
 } from '@shared/constants/workspaceVisibility'

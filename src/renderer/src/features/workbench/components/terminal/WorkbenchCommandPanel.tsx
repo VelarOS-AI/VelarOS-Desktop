@@ -13,13 +13,13 @@ import {
 import { Button, IconButton, Input, Paragraph, ScrollArea, Text } from '@velaros/ui-foundation'
 
 import { useTimerScope } from '@hooks/generic'
+import { useWorkbenchTerminalCompletionInteractions } from '@/features/workbench/components/terminal/useWorkbenchTerminalCompletionInteractions'
 import type {
   WorkbenchRunOutputLine,
   WorkbenchTerminalSessionView,
 } from '@/features/workbench/hooks/useWorkbenchCommandController'
 import type { WorkbenchCommandHistoryItem } from '@/features/workbench/models/commands/workbenchCommandHistory'
 import type { WorkbenchRunConfiguration } from '@/features/workbench/models/commands/workbenchRunConfigurations'
-import { useWorkbenchTerminalCompletionInteractions } from '@/features/workbench/components/terminal/useWorkbenchTerminalCompletionInteractions'
 import type { WorkbenchProjectContextFile } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import { useI18n } from '@/i18n'
 

@@ -9,4 +9,5 @@ if [ -s "$untracked_files" ]; then
   xargs -0 git add -- < "$untracked_files"
 fi
 
+node scripts/preCommitFix.mjs
 bun run check

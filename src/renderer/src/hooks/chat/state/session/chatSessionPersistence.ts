@@ -477,8 +477,8 @@ export function updateActiveSession(
 }
 
 export {
+  applyWorkspacePayloadSnapshotToSession,
   buildPersistableSessionWorkspacePayloads,
   buildSessionWorkspacePayloadStateFingerprint,
-  applyWorkspacePayloadSnapshotToSession,
   sessionNeedsWorkspacePayloadHydration,
 } from './chatSessionWorkspacePayloads'

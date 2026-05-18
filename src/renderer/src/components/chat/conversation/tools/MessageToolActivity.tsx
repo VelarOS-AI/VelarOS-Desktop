@@ -11,9 +11,9 @@ import {
   getMergedCommandCopyValue,
   getMergedToolDetails,
 } from '@components/chat/conversation/models/messageBubbleToolModel'
-import { inferToolLeadingKind } from '@utils/tool/inferToolLeadingKind'
 import { ToolCallBlock } from '@components/debug'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
+import { inferToolLeadingKind } from '@utils/tool/inferToolLeadingKind'
 import { getToolActivityGroupSummary } from '@utils/tool/toolActivitySummary.utils'
 import {
   type MergedToolCallGroup,

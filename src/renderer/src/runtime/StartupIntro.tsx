@@ -1,9 +1,8 @@
 import { type ReactElement } from 'react'
-
-import { useI18n } from '@/i18n'
+import { StyleUtils } from '@utils'
 
 import { VelarSailMark } from '@/components'
-import { StyleUtils } from '@utils'
+import { useI18n } from '@/i18n'
 
 export type StartupIntroProps = {
   isReady: boolean

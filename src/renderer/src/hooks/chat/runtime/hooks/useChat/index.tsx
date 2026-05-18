@@ -38,9 +38,9 @@ import { rendererIpc } from '@/ipc'
 
 import {
   appendTraceEvent,
+  createInitialState,
   createTraceEvent,
   getActiveSession,
-  createInitialState,
   serializeMessages,
   sortSessions,
   updateActiveSession,

@@ -1,6 +1,6 @@
 import {
-  WorkspaceInternalEntryNameSet,
   shouldSkipWorkspaceToolDirectory,
+  WorkspaceInternalEntryNameSet,
 } from '@shared/constants/workspaceVisibility'
 
 /**

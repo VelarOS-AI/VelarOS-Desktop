@@ -1,10 +1,9 @@
 import { lazy, type ReactElement, Suspense } from 'react'
 
-import { rendererIpcAvailable } from '@/ipc'
-
-import { GlobalMessageProvider } from '@/contexts/GlobalMessageContext'
 import { AppConfigProvider } from '@hooks/app/provider/AppConfigProvider'
+import { GlobalMessageProvider } from '@/contexts/GlobalMessageContext'
 import { I18nProvider } from '@/i18n'
+import { rendererIpcAvailable } from '@/ipc'
 
 const LazyComponentLibraryPage = lazy(() => import('../pages/ComponentLibraryPage'))
 

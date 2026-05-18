@@ -5,9 +5,9 @@ import { basename, resolve } from 'node:path'
 import { LoggerFactory } from '@velaros/core/logger'
 
 import {
+  shouldSkipWorkspaceToolDirectory,
   WorkspaceInternalDirectoryNameSet,
   WorkspaceInternalEntryNameSet,
-  shouldSkipWorkspaceToolDirectory,
 } from '@shared/constants/workspaceVisibility'
 import { AppError } from '@shared/error'
 import {

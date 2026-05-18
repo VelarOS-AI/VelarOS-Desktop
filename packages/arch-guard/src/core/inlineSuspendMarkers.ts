@@ -115,7 +115,7 @@ function scopeMatchesViolation(scope: string, violation: Violation): boolean {
 
   if (scope.startsWith('rule:')) {
     const suffix = scope.slice('rule:'.length)
-    return ruleCompound === suffix || ruleCompound.endsWith('/' + suffix)
+    return ruleCompound === suffix || ruleCompound.endsWith(`/${  suffix}`)
   }
 
   return violation.checkId === scope
@@ -132,7 +132,7 @@ function parseLineScopesSuspends(lines: readonly string[], lineOneBased: number)
   const end = Math.min(lines.length - 1, lineOneBased - 1)
 
   for (let i = start; i <= end; i += 1) {
-    for (const p of collectSuspendsFromSourceLine(lines[i]!)) {
+    for (const p of collectSuspendsFromSourceLine(lines[i])) {
       if (p.fileScope) continue
       out.push(p)
     }
@@ -144,7 +144,7 @@ function parseFileHeadFileSuspends(lines: readonly string[]): ParsedSuspend[] {
   const limit = Math.min(lines.length, FILE_HEAD_SCAN_LINES)
   const head: ParsedSuspend[] = []
   for (let i = 0; i < limit; i += 1) {
-    for (const p of collectSuspendsFromSourceLine(lines[i]!)) {
+    for (const p of collectSuspendsFromSourceLine(lines[i])) {
       if (!p.fileScope) continue
       head.push(p)
     }
