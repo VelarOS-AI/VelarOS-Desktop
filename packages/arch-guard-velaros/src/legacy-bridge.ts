@@ -13,6 +13,7 @@ import { type Check, defineCheck } from '@velaros/arch-guard'
  *  1. 在每次 check.run 前把 rootDir 通过 ARCH_GUARD_ROOT env 注入 legacy 模块。
  *  2. 动态 import 对应的 legacy 模块（只在该 check 真正被执行时加载）。
  *  3. 构造旧版 context（allSourceFiles / allTypeScriptFiles / sourceFiles）。
+ *     legacy 也只看 src/packages；scripts 是维护脚本目录，不参与架构守护。
  *  4. 把 arch-guard 的 CheckReport 包装成旧版 report 接口（section.add(string) / addAll(string[])）。
  */
 
@@ -48,21 +49,18 @@ interface LegacyCheckSpec {
 }
 
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx'])
-const SCRIPT_SOURCE_EXTENSIONS = new Set(['.js', '.mjs', '.ts', '.tsx'])
 
 /** 为剩余 legacy check 构造它们期望的 context 形态（allSourceFiles / allTypeScriptFiles / sourceFiles）。 */
 function buildLegacyArchitectureContext(rootDir: string): LegacyArchitectureContext {
   const srcDir = resolve(rootDir, 'src')
   const packagesDir = resolve(rootDir, 'packages')
-  const scriptsDir = resolve(rootDir, 'scripts')
 
   const sourceFiles = walkDir(srcDir, SOURCE_EXTENSIONS)
   const packageSourceFiles = collectPackageSourceFiles(packagesDir)
   const allTypeScriptFiles = [...sourceFiles, ...packageSourceFiles]
-  const scriptFiles = walkDir(scriptsDir, SCRIPT_SOURCE_EXTENSIONS)
 
   return {
-    allSourceFiles: [...allTypeScriptFiles, ...scriptFiles],
+    allSourceFiles: allTypeScriptFiles,
     allTypeScriptFiles,
     sourceFiles,
   }

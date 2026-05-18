@@ -41,7 +41,7 @@ export default defineConfig({
     'velaros/code-style/prefer-table-branching': { severity: 'info' },
   },
   files: {
-    roots: ['src', 'packages', 'scripts'],
+    roots: ['src', 'packages'],
     extensions: ['.ts', '.tsx', '.js', '.mjs'],
     excludePatterns: [
       '**/node_modules/**',

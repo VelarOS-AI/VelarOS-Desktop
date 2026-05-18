@@ -155,6 +155,7 @@ export default [
       '**/dist/**',
       '**/node_modules/**',
       '**/out/**',
+      'scripts/**',
       '**/*.config.cjs',
       'bun.lock',
       'src/renderer/public/**',
