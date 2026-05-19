@@ -24,7 +24,7 @@ class ExecTaskLedger {
   ) {}
 
   public findTask(executionId: string, taskId: string): Nullable<ExecutionTaskRecord> {
-    return (<T,>(value: T) => (isPresent(value) ? value : null))(this.store.require(executionId).tasks.find((task) => task.id === taskId))
+    return toNullable(this.store.require(executionId).tasks.find((task) => task.id === taskId))
   }
 
   public updateTask(
@@ -38,7 +38,7 @@ class ExecTaskLedger {
       this.hydrateTaskWorkflow(updater(task))
     )
     const nextTask = taskId
-      ? (<T,>(value: T) => (isPresent(value) ? value : null))(nextExecution.tasks.find((task) => task.id === taskId))
+      ? toNullable(nextExecution.tasks.find((task) => task.id === taskId))
       : null
 
     if (previousTask && nextTask && previousTask.status !== nextTask.status) {
@@ -76,7 +76,7 @@ class ExecTaskLedger {
     },
     promoteSelfStep = true,
   ): void {
-    const previousStep = (<T,>(value: T) => (isPresent(value) ? value : null))(this.findTask(executionId, taskId)
+    const previousStep = toNullable(this.findTask(executionId, taskId)
       ?.executionPlan.find((step) => step.id === planStepId))
     this.updateTask(executionId, taskId, (task) => ({
       ...task,
@@ -94,7 +94,7 @@ class ExecTaskLedger {
       ),
       updatedAt: Date.now(),
     }), false)
-    const nextStep = (<T,>(value: T) => (isPresent(value) ? value : null))(this.findTask(executionId, taskId)
+    const nextStep = toNullable(this.findTask(executionId, taskId)
       ?.executionPlan.find((step) => step.id === planStepId))
     if (
       nextStep
@@ -112,9 +112,9 @@ class ExecTaskLedger {
         planStepId,
         payload: {
           title: nextStep.title,
-          previousStatus: (isPresent(previousStep?.status) ? previousStep?.status : null),
+          previousStatus: (toNullable(previousStep?.status)),
           status: nextStep.status,
-          previousLinkedTaskId: (isPresent(previousStep?.taskId) ? previousStep?.taskId : null),
+          previousLinkedTaskId: (toNullable(previousStep?.taskId)),
           linkedTaskId: nextStep.taskId,
         },
       })
@@ -226,7 +226,7 @@ class ExecTaskLedger {
   }
 
   private findCurrentSelfStep(task: ExecutionTaskRecord): Nullable<ExecutionTaskPlanStep> {
-    return (<T,>(value: T) => (isPresent(value) ? value : null))(task.executionPlan.find((item) =>
+    return toNullable(task.executionPlan.find((item) =>
       item.mode === 'self'
       && item.roleId === task.roleId
       && (item.status === 'running' || (item.status === 'pending' && item.actionable))

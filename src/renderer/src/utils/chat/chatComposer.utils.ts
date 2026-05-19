@@ -80,7 +80,7 @@ function isImageFile(file: File): boolean {
 
 function getLocalFilePath(file: File): Nullable<string> {
   const path = (file as { path?: unknown }).path
-  return typeof path === 'string' && !path.trim().isBlank ? path.trim() : null
+  return isNonBlankString(path) ? path.trim() : null
 }
 
 function getAttachmentId(file: File, index: number): string {
@@ -161,7 +161,7 @@ function buildAttachmentMetas(files: File[]): ChatAttachmentMeta[] {
       lastModified: Number.isFinite(file.lastModified) ? file.lastModified : undefined,
     }
     const path = getLocalFilePath(file)
-    if (path != null) {
+    if (isPresent(path)) {
       entry.path = path
     }
     return entry

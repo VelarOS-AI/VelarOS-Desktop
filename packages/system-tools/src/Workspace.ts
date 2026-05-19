@@ -62,7 +62,7 @@ const manageWorkspaceRoots: VelaTool<{
       // 用户拒绝时不改变 roots，只把当前状态和拒绝信息返回给调用方。
       return {
         action,
-        path: (isPresent(trimmedPath) ? trimmedPath : null),
+        path: (toNullable(trimmedPath)),
         approved: false,
         switched: false,
         rejectionMessage: authorization.rejectionMessage,
@@ -97,14 +97,14 @@ const manageWorkspaceRoots: VelaTool<{
     // 返回 activeRoot，方便调用方确认后续命令会在哪个项目里执行。
     return {
       action,
-      path: (isPresent(trimmedPath) ? trimmedPath : null),
+      path: (toNullable(trimmedPath)),
       approved: authorization?.approved ?? true,
-      switched: authorization?.switched ?? false,
-      deferred: authorization?.deferred ?? false,
-      autoApproved: authorization?.autoApproved ?? false,
-      authorizationMessage: (isPresent(authorization?.message) ? authorization?.message : null),
-      workspaceSwitchSuggestion: (isPresent(authorization?.workspaceSwitchSuggestion) ? authorization?.workspaceSwitchSuggestion : null),
-      workspaceAutoApprovalNotice: (isPresent(authorization?.workspaceAutoApprovalNotice) ? authorization?.workspaceAutoApprovalNotice : null),
+      switched:!!authorization?.switched,
+      deferred:!!authorization?.deferred,
+      autoApproved:!!authorization?.autoApproved,
+      authorizationMessage: (toNullable(authorization?.message)),
+      workspaceSwitchSuggestion: (toNullable(authorization?.workspaceSwitchSuggestion)),
+      workspaceAutoApprovalNotice: (toNullable(authorization?.workspaceAutoApprovalNotice)),
       autoEnabledWorkspaceCategories,
       roots,
       activeRoot: ctx.system.getOverview().activeWorkspaceRoot,

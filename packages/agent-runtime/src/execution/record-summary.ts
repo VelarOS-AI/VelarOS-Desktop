@@ -15,22 +15,21 @@ class ExecRecordSummary {
         continue
       }
 
-      if (typeof message.content === 'string') {
+      if (isString(message.content)) {
         return message.content.trim().truncate(80) || '执行任务'
       }
 
-      if (!Array.isArray(message.content)) {
+      if (!isArray(message.content)) {
         continue
       }
 
       const text = message.content
-        .filter((part): part is { type: 'text'; text: string } =>
-          typeof part === 'object'
+        .filter((part): part is { type: 'text'; text: string } =>isObject(part)
           && isNotNull(part)
           && 'type' in part
           && part.type === 'text'
           && 'text' in part
-          && typeof part.text === 'string',
+          &&isString(part.text),
         )
         .map((part) => part.text.trim())
         .filter(Boolean)

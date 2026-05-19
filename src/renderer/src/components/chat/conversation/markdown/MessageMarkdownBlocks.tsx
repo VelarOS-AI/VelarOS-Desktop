@@ -107,15 +107,15 @@ export function ThinkingBlock({
 }
 
 function isTailMarkdownNode(node: unknown, sourceText: string): boolean {
-  if (!node || typeof node !== 'object') {
+  if (!node || !isObject(node)) {
     return false
   }
 
   const position = Reflect.get(node, 'position')
-  const end = position && typeof position === 'object' ? Reflect.get(position, 'end') : undefined
-  const endOffset = end && typeof end === 'object' ? Reflect.get(end, 'offset') : undefined
+  const end = position &&isObject(position) ? Reflect.get(position, 'end') : undefined
+  const endOffset = end &&isObject(end) ? Reflect.get(end, 'offset') : undefined
 
-  return typeof endOffset === 'number' && endOffset >= sourceText.trimEnd().length
+  return isNumber(endOffset) && endOffset >= sourceText.trimEnd().length
 }
 
 function useTailAwareMarkdownComponents(
@@ -144,7 +144,7 @@ function useTailAwareMarkdownComponents(
             target,
             ...props
           }: React.ComponentPropsWithoutRef<'a'>): ReactElement => {
-            const link = typeof href === 'string' ? href : ''
+            const link =isString(href) ? href : ''
             const shouldOpenInBrowser = WebLinkPattern.test(link)
             const shouldOpenExternally = ExternalNonWebLinkPattern.test(link)
 
@@ -178,7 +178,7 @@ function useTailAwareMarkdownComponents(
         tag,
         ({ node, children, ...props }: React.HTMLAttributes<HTMLElement> & { node?: unknown }) => {
           const atTail = isTailMarkdownNode(node, sourceText)
-          const tailUiSlot = (isPresent(tailUiSlotRef?.current) ? tailUiSlotRef?.current : null)
+          const tailUiSlot = (toNullable(tailUiSlotRef?.current))
           let showTail = false
           if (tailUiSlot) {
             if (atTail && !tailUiSlot.consumed) {

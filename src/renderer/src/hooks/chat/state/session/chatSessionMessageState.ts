@@ -85,7 +85,7 @@ function dedupeToolCallsById(
 
   toolCalls.forEach((toolCall) => {
     const existingIndex = seenIndexes.get(toolCall.toolCallId)
-    if (typeof existingIndex === 'number') {
+    if (isNumber(existingIndex)) {
       deduped[existingIndex] = toolCall
       return
     }
@@ -191,7 +191,7 @@ export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] 
           (block): block is ToolCallBlock =>
             block.type === 'tool-call' &&
             !block.isRunning &&
-            (isPresent(block.result) || typeof block.serializedResult === 'string')
+            (isPresent(block.result) ||isString(block.serializedResult))
         )
         .map((block) => ({
           toolCallId: block.toolCallId,

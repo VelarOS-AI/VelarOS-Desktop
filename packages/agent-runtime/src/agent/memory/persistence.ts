@@ -66,7 +66,7 @@ class CodingMemoryPersistence {
         symbolHints,
         suggestedToolFlow,
         options.workspaceRoot,
-        (isPresent(options.existingProjectMemory) ? options.existingProjectMemory : null),
+        (toNullable(options.existingProjectMemory)),
       ),
       taskMemory: detectedUserTask
         ? this.buildTaskMemory(
@@ -79,7 +79,7 @@ class CodingMemoryPersistence {
             symbolHints,
             suggestedToolFlow,
             options.workspaceRoot,
-            (isPresent(options.existingTaskMemory) ? options.existingTaskMemory : null),
+            (toNullable(options.existingTaskMemory)),
           )
         : null,
     }

@@ -23,27 +23,14 @@ declare function isNotUndefined<T>(value: T | undefined): value is T
 declare function isPresent<T>(value: T): value is NonNullable<T>
 declare function isBoolean(value: unknown): value is boolean
 declare function isString(value: unknown): value is string
+declare function isNonBlankString(value: unknown): value is string
+declare function trimmedStringOrEmpty(value: unknown): string
 declare function isNumber(value: unknown): value is number
+declare function numberOrNull(value: unknown): Nullable<number>
+declare function isFiniteNumber(value: unknown): value is number
 declare function isFunction(value: unknown): value is Function
 declare function isBigInt(value: unknown): value is bigint
 declare function isSymbol(value: unknown): value is symbol
 declare function isObject(value: unknown): value is object
 declare function isPlainObject(value: unknown): value is Record<string, unknown>
 declare function isArray(value: unknown): value is unknown[]
-
-declare const TypeGuards: {
-  readonly isNull: (value: unknown) => value is null
-  readonly isNotNull: <T>(value: Nullable<T>) => value is T
-  readonly isUndefined: (value: unknown) => value is undefined
-  readonly isNotUndefined: <T>(value: T | undefined) => value is T
-  readonly isPresent: <T>(value: T) => value is NonNullable<T>
-  readonly isBoolean: (value: unknown) => value is boolean
-  readonly isString: (value: unknown) => value is string
-  readonly isNumber: (value: unknown) => value is number
-  readonly isFunction: (value: unknown) => value is Function
-  readonly isBigInt: (value: unknown) => value is bigint
-  readonly isSymbol: (value: unknown) => value is symbol
-  readonly isObject: (value: unknown) => value is object
-  readonly isPlainObject: (value: unknown) => value is Record<string, unknown>
-  readonly isArray: (value: unknown) => value is unknown[]
-}

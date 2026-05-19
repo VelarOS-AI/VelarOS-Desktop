@@ -95,7 +95,7 @@ class GitNewFileTracker {
       const absolutePath = isAbsolute(trimmedPath)
         ? resolve(trimmedPath)
         : resolve(rootPath, trimmedPath)
-      if (getRelativePathInsideRoot(rootPath, absolutePath) == null) {
+      if (!isPresent(getRelativePathInsideRoot(rootPath, absolutePath))) {
         continue
       }
       normalized.add(absolutePath)
@@ -165,7 +165,7 @@ class GitNewFileTracker {
   }
 
   private getErrorMessage(error: unknown): string {
-    if (typeof error !== 'object' || error == null) {
+    if (!isPresent(error) || !isObject(error)) {
       return String(error)
     }
 

@@ -91,11 +91,11 @@ class ChatStateStore {
         try {
           const raw = await readFile(filePath, 'utf-8')
           const parsed = JSON.parse(raw) as Partial<DiskPayload>
-          if (parsed.version === SESSION_STATE_VERSION && typeof parsed.data === 'string') {
+          if (parsed.version === SESSION_STATE_VERSION &&isString(parsed.data)) {
             // data 里面有 sessionId，从 data 里解析出来
             const sessionData = JSON.parse(parsed.data) as { id?: string }
             const sessionId = sessionData?.id
-            if (typeof sessionId === 'string' && sessionId.trim()) {
+            if (isNonBlankString(sessionId)) {
               results.push({ sessionId: sessionId.trim(), data: parsed.data })
             }
           }
@@ -166,20 +166,20 @@ class ChatStateStore {
 
   public async loadSessionMessages(sessionId: string): Promise<ChatMessage[]> {
     const sessionData = await this.loadSessionData(sessionId)
-    return Array.isArray(sessionData?.messages) ? sessionData.messages : []
+    return isArray(sessionData?.messages) ? (sessionData.messages as ChatMessage[]) : []
   }
 
   public async loadSessionContextSnapshot(sessionId: string): Promise<StoredSessionContextSnapshot> {
     const sessionData = await this.loadSessionData(sessionId)
-    const runtime = sessionData?.runtime && typeof sessionData.runtime === 'object'
+    const runtime = sessionData?.runtime &&isObject(sessionData.runtime)
       ? sessionData.runtime as { evidenceLedger?: unknown }
       : null
-    const evidenceLedger = Array.isArray(runtime?.evidenceLedger)
+    const evidenceLedger =isArray(runtime?.evidenceLedger)
       ? runtime.evidenceLedger.filter((item): item is ChatContextEvidenceRecord =>
-          !!item && typeof item === 'object' && typeof (item as { id?: unknown }).id === 'string'
+          !!item &&isObject(item) &&isString((item as { id?: unknown }).id)
         )
       : []
-    const contextView = sessionData?.contextView && typeof sessionData.contextView === 'object'
+    const contextView = sessionData?.contextView &&isObject(sessionData.contextView)
       ? sessionData.contextView as ChatSessionContextView
       : null
 
@@ -200,12 +200,12 @@ class ChatStateStore {
 
     const raw = await readFile(filePath, 'utf-8')
     const parsed = JSON.parse(raw) as Partial<DiskPayload>
-    if (parsed.version !== SESSION_STATE_VERSION || typeof parsed.data !== 'string') {
+    if (parsed.version !== SESSION_STATE_VERSION ||!isString(parsed.data)) {
       return null
     }
 
     const sessionData = JSON.parse(parsed.data) as unknown
-    return sessionData && typeof sessionData === 'object'
+    return sessionData &&isObject(sessionData)
       ? sessionData as Record<string, unknown>
       : null
   }

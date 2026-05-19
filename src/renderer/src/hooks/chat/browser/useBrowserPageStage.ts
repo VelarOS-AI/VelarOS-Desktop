@@ -82,8 +82,8 @@ export function useBrowserPageStage({
   } = useBrowserPageStageLoadingDelays()
 
   const hasBrowserContext = !!browserContext
-  const browserUrl = (isPresent(browserContext?.url) ? browserContext?.url : null)
-  const isNavigating = navigationAction != null
+  const browserUrl = (toNullable(browserContext?.url))
+  const isNavigating = isPresent(navigationAction)
   const pageAddressUrl = resolveBrowserAddressUrl(pageState.url, browserUrl)
   const browserAddressUrl = resolveBrowserAddressUrl(browserUrl, pageState.url)
   const pageNavigationUrl = resolveBrowserNavigationInput(pageAddressUrl)

@@ -67,7 +67,7 @@ export function formatTargetChatResultForPrompt(result: Nullable<SelfIterationTa
     status?.lastAssistantText ? `分身最近回复：\n${status.lastAssistantText}` : null,
     status?.lastTraceSummary ? `分身最近执行：${status.lastTraceSummary}` : null,
   ]
-    .filter((line): line is string => line != null)
+    .filter((line): line is string => isPresent(line))
     .join('\n')
 }
 

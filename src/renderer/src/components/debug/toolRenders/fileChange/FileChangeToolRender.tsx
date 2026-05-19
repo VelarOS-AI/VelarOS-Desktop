@@ -26,11 +26,11 @@ const log = Log.tag('file-change-tool-render')
 
 function readChangeDescriptor(result: unknown): Nullable<WorkspaceFileChangeDescriptor> {
   const source =
-    result && typeof result === 'object' && Reflect.has(result, 'change')
+    result &&isObject(result) && Reflect.has(result, 'change')
       ? Reflect.get(result, 'change')
       : result
 
-  if (!source || typeof source !== 'object') {
+  if (!isPresent(source) || !isObject(source)) {
     return null
   }
 
@@ -38,7 +38,7 @@ function readChangeDescriptor(result: unknown): Nullable<WorkspaceFileChangeDesc
   const path = Reflect.get(source, 'path')
   const created = Reflect.get(source, 'created')
 
-  if (typeof changeId !== 'string' || typeof path !== 'string' || typeof created !== 'boolean') {
+  if (!isString(changeId) || !isString(path) || !isBoolean(created)) {
     return null
   }
 
@@ -49,8 +49,8 @@ function readChangeDescriptor(result: unknown): Nullable<WorkspaceFileChangeDesc
     changeId,
     path,
     created,
-    added: typeof added === 'number' ? added : 0,
-    removed: typeof removed === 'number' ? removed : 0,
+    added:isNumber(added) ? added : 0,
+    removed:isNumber(removed) ? removed : 0,
   }
 }
 
@@ -58,28 +58,28 @@ function readChangeDescriptor(result: unknown): Nullable<WorkspaceFileChangeDesc
 // instead of the legacy { changeId, path, created } descriptor. Treat the transactionId as
 // the changeId and pick a representative path from changedFiles/patches.
 function readKernelTransactionDescriptor(result: unknown): Nullable<WorkspaceFileChangeDescriptor> {
-  if (!result || typeof result !== 'object') {
+  if (!result || !isObject(result)) {
     return null
   }
 
   const transactionId = Reflect.get(result, 'transactionId')
-  if (typeof transactionId !== 'string' || transactionId.trim().isBlank) {
+  if (!isString(transactionId) || transactionId.trim().isBlank) {
     return null
   }
 
   const changedFiles = Reflect.get(result, 'changedFiles')
-  const firstFromChanged = Array.isArray(changedFiles)
-    ? changedFiles.find((entry): entry is string => typeof entry === 'string')
+  const firstFromChanged =isArray(changedFiles)
+    ? changedFiles.find((entry): entry is string =>isString(entry))
     : undefined
 
   const patches = Reflect.get(result, 'patches')
-  const firstPatch = Array.isArray(patches)
+  const firstPatch =isArray(patches)
     ? patches.find(
-        (entry): entry is Record<string, unknown> => !!entry && typeof entry === 'object'
+        (entry): entry is Record<string, unknown> => !!entry &&isObject(entry)
       )
     : undefined
   const firstFromPatches =
-    firstPatch && typeof firstPatch.path === 'string' ? firstPatch.path : undefined
+    firstPatch &&isString(firstPatch.path) ? firstPatch.path : undefined
 
   const path = firstFromChanged ?? firstFromPatches
   if (!path) {
@@ -88,14 +88,12 @@ function readKernelTransactionDescriptor(result: unknown): Nullable<WorkspaceFil
 
   const newRevisions = Reflect.get(result, 'newRevisions')
   const isDeleted =
-    newRevisions &&
-    typeof newRevisions === 'object' &&
+    newRevisions &&isObject(newRevisions) &&
     Reflect.get(newRevisions as Record<string, unknown>, path) === 'deleted'
 
   const oldRevisions = Reflect.get(result, 'oldRevisions')
   const hadNoOldRevision =
-    oldRevisions &&
-    typeof oldRevisions === 'object' &&
+    oldRevisions &&isObject(oldRevisions) &&
     !isPresent(Reflect.get(oldRevisions as Record<string, unknown>, path))
   const created = !isDeleted && Object.is(hadNoOldRevision, true)
 
@@ -111,13 +109,13 @@ function readKernelTransactionDescriptor(result: unknown): Nullable<WorkspaceFil
 
 
 function getErrorMessage(error: unknown, fallback = ''): string {
-  if (typeof error === 'string' && !error.trim().isBlank) {
+  if (isNonBlankString(error)) {
     return error
   }
 
-  if (typeof error === 'object' && error != null && 'message' in error) {
+  if (isObject(error) && isPresent(error) && 'message' in error) {
     const message = Reflect.get(error, 'message')
-    if (typeof message === 'string' && !message.trim().isBlank) {
+    if (isNonBlankString(message)) {
       return message
     }
   }
@@ -167,7 +165,7 @@ const FileChangeToolRender = memo(
         diffSummaries: diffSummary ? [diffSummary] : [],
         changeIds: change?.changeId ? [change.changeId] : [],
         disabled: !diffSummary,
-        rolledBack: preview?.rolledBack ?? false,
+        rolledBack:!!preview?.rolledBack,
         isToggling: isTogglingChange,
         addedLabel: isLoadingPreview && change?.changeId && !diffSummary ? '+...' : undefined,
         removedLabel: isLoadingPreview && change?.changeId && !diffSummary ? '-...' : undefined,

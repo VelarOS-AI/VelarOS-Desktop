@@ -236,7 +236,7 @@ const createSpreadsheetSchema = z
   })
   .refine(
     (input) =>
-      isPresent(input.sheets) || (typeof input.content === 'string' && input.content.trim()),
+      isPresent(input.sheets) || (isNonBlankString(input.content)),
     { path: ['sheets'], message: 'sheets 或 content 至少提供一个。' }
   )
 
@@ -245,10 +245,10 @@ const createSpreadsheetSchema = z
 // 将工具入口的 sheets/content 统一整理成 SpreadsheetSheetInput[]，执行阶段只处理这一种结构。
 function normalizeSpreadsheetSheets(input: CreateSpreadsheetInput): SpreadsheetSheetInput[] {
   // 结构化 sheets 已经包含完整工作表信息，直接返回。
-  if (Array.isArray(input.sheets)) return input.sheets
+  if (isArray(input.sheets)) return input.sheets
   // 字符串 sheets 优先于 content，二者都会走自动表格解析。
-  const content = typeof input.sheets === 'string' ? input.sheets : input.content
-  if (typeof content !== 'string') return []
+  const content =isString(input.sheets) ? input.sheets : input.content
+  if (!isString(content)) return []
   const rows = parseSpreadsheetContentRows(content)
   if (rows.isEmpty) return []
   // 文本输入默认生成单张工作表，并在有表头时冻结第一行。
@@ -285,16 +285,16 @@ function parseJsonSpreadsheetRows(content: string): Nullable<ExcelCellInput[][]>
   if (!/^(?:\[|{)/.test(content)) return null
   try {
     const parsed = JSON.parse(content) as unknown
-    const rows = Array.isArray(parsed)
+    const rows =isArray(parsed)
       ? parsed
-      : typeof parsed === 'object' && parsed != null && 'rows' in parsed
+      :isObject(parsed) && isPresent(parsed) && 'rows' in parsed
         ? (parsed as { rows?: unknown }).rows
         : null
-    if (!Array.isArray(rows)) return null
+    if (!isArray(rows)) return null
     return rows
       .slice(0, 100_000)
       .map((row) => {
-        const cells = Array.isArray(row) ? row : [row]
+        const cells =isArray(row) ? row : [row]
         return cells.slice(0, 1000).map(coerceSpreadsheetUnknownCell)
       })
       .filter((row) => row.length > 0)
@@ -314,7 +314,7 @@ function parseMarkdownSpreadsheetRows(content: string): Nullable<ExcelCellInput[
   if (separatorIndex <= 0) return null
   const tableLines: string[] = []
   for (let index = separatorIndex - 1; index < lines.length; index += 1) {
-    const line = lines[index] ?? ''
+    const line = trimmedStringOrEmpty(lines[index])
     if (isMarkdownTableSeparatorLine(line)) continue
     if (!parseMarkdownTableRowLine(line)) break
     tableLines.push(line)
@@ -374,15 +374,12 @@ function parseDelimitedSpreadsheetLine(line: string, delimiter: string): string[
 
 // JSON 输入里的未知值会被尽量转换成 Excel 可接受的简单值或对象单元格。
 function coerceSpreadsheetUnknownCell(value: unknown): ExcelCellInput {
-  if (
-    typeof value === 'string' ||
-    typeof value === 'number' ||
-    typeof value === 'boolean' ||
-    value == null
+  if (isString(value) ||isNumber(value) ||isBoolean(value) ||
+    !isPresent(value)
   )
     return value
   if (value instanceof Date) return { dateValue: value.toISOString() }
-  if (typeof value === 'object' && value != null) return value
+  if (isObject(value) && isPresent(value)) return value
   return String(value ?? '')
 }
 
@@ -480,9 +477,9 @@ type ExcelCellBuildResult = {
 
 // 将一个工具层单元格转换为 ExcelJS 能写入的值和样式。
 function buildExcelCellValue(cell: ExcelCellInput): ExcelCellBuildResult {
-  if (cell == null || typeof cell !== 'object') {
+  if (!isPresent(cell) || !isObject(cell)) {
     // 简单字符串以 = 开头时按公式写入，保持用户常见的 Excel 输入习惯。
-    if (typeof cell === 'string' && cell.startsWith('=') && cell.length > 1)
+    if (isString(cell) && cell.startsWith('=') && cell.length > 1)
       return { excelValue: { formula: cell.slice(1) }, cellStyle: {} }
     return { excelValue: cell, cellStyle: {} }
   }
@@ -517,7 +514,7 @@ function buildExcelCellValue(cell: ExcelCellInput): ExcelCellBuildResult {
   } else if (obj.dateValue) {
     excelValue = new Date(obj.dateValue)
   } else {
-    excelValue = ((isPresent(obj.value) ? obj.value : null))
+    excelValue = ((toNullable(obj.value)))
   }
   const link = obj.link ? { hyperlink: obj.link, tooltip: obj.tooltip } : undefined
   return {
@@ -535,8 +532,7 @@ function applyAutoWidths(sheet: ReturnType<Workbook['addWorksheet']>): void {
   sheet.columns.forEach((column) => {
     let maxLength = 10
     column.eachCell?.({ includeEmpty: true }, (cell) => {
-      const text =
-        typeof cell.value === 'object' && cell.value != null && 'formula' in cell.value
+      const text =isObject(cell.value) && isPresent(cell.value) && 'formula' in cell.value
           ? `=${String((cell.value as { formula: string }).formula)}`
           : String(cell.value ?? '')
       maxLength = Math.max(maxLength, Math.min(60, text.length + 2))
@@ -606,8 +602,7 @@ export const createSpreadsheet: VelaTool<CreateSpreadsheetInput> = {
 
         if (!!sheetInput.columns && !sheetInput.columns.isEmpty) {
           // 列定义主要负责表头、key、宽度和默认列样式。
-          sheet.columns = sheetInput.columns.map((col) =>
-            typeof col === 'string'
+          sheet.columns = sheetInput.columns.map((col) =>isString(col)
               ? { header: col }
               : { header: col.header, key: col.key, width: col.width, style: col.style as object }
           )

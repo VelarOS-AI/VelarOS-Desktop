@@ -16,7 +16,7 @@ export const DEFAULT_WORKBENCH_LAYOUT_SIZES: WorkbenchLayoutSizes = {
 
 const STORAGE_KEY = 'velaros.workbench.layout.v1'
 const LEGACY_DEFAULT_RIGHT_PANE_WIDTH = 308
-const log = globalThis.Log != null ? globalThis.Log.tag('workbench-layout-model') : null
+const log = Log.tag('workbench-layout-model')
 
 const PANE_SIZE_LIMITS: Record<WorkbenchResizablePane, { max: number; min: number }> = {
   command: { min: 132, max: 380 },
@@ -61,7 +61,7 @@ export function readWorkbenchLayoutSizes(storage = window.localStorage): Workben
     const parsed = JSON.parse(raw) as Partial<WorkbenchLayoutSizes>
     return normalizeWorkbenchLayoutSizes(parsed)
   } catch (error) {
-    log?.debug('读取 workbench 布局尺寸失败，使用默认尺寸', {
+    log.debug('读取 workbench 布局尺寸失败，使用默认尺寸', {
       error: String(error),
     })
     return DEFAULT_WORKBENCH_LAYOUT_SIZES

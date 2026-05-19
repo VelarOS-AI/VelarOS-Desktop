@@ -27,7 +27,7 @@ export function useWorkbenchProjectController() {
   const projectsRef = useLatest(projects)
 
   const sortedProjects = useMemo(() => sortProjects(projects), [projects])
-  const activeProject = (<T,>(value: T) => (isPresent(value) ? value : null))(projects.find((project) => project.id === activeProjectId))
+  const activeProject = toNullable(projects.find((project) => project.id === activeProjectId))
 
   function persistProjects(nextProjects: WorkbenchProject[]): void {
     setProjects(nextProjects)

@@ -99,7 +99,7 @@ class AgentModelResolver {
         chatConfig.apiKey,
         chatConfig.baseURL,
         openRouterConfig,
-        (isPresent(chatRuntimeConfig?.adapter) ? chatRuntimeConfig?.adapter : null),
+        (toNullable(chatRuntimeConfig?.adapter)),
         'chat-config',
         chatModelResolution.didFallback
           ? [
@@ -137,7 +137,7 @@ class AgentModelResolver {
         fallback.apiKey,
         fallback.baseURL,
         openRouterConfig,
-        (isPresent(fallback.adapter) ? fallback.adapter : null),
+        (toNullable(fallback.adapter)),
         'provider-pool',
         [
           {
@@ -162,7 +162,7 @@ class AgentModelResolver {
       chatConfig.apiKey,
       chatConfig.baseURL,
       openRouterConfig,
-      (isPresent(chatRuntimeConfig?.adapter) ? chatRuntimeConfig?.adapter : null),
+      (toNullable(chatRuntimeConfig?.adapter)),
       'chat-config',
       chatModelResolution.didFallback
         ? [
@@ -195,7 +195,7 @@ class AgentModelResolver {
     providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   ): Nullable<AgentProviderRuntimeConfig> {
     return (
-      (<T,>(value: T) => (isPresent(value) ? value : null))(this.getNormalizedProviderRuntimeConfigs(providerRuntimeConfigs).find((config) =>
+      toNullable(this.getNormalizedProviderRuntimeConfigs(providerRuntimeConfigs).find((config) =>
         this.isProviderAvailable(
           config.provider,
           config.apiKey,
@@ -211,7 +211,7 @@ class AgentModelResolver {
     providerId: ChatProviderId
   ): Nullable<AgentProviderRuntimeConfig> {
     return (
-      (<T,>(value: T) => (isPresent(value) ? value : null))(this.getNormalizedProviderRuntimeConfigs(providerRuntimeConfigs).find(
+      toNullable(this.getNormalizedProviderRuntimeConfigs(providerRuntimeConfigs).find(
         (config) => config.provider === providerId
       ))
     )

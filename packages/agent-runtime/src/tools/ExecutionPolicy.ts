@@ -30,10 +30,10 @@ import { ToolCategoryDefinitions } from './catalog'
 function extractWorkspaceErrorReason(error: AppError): LooseOptional<string> {
   const seen = new Set<unknown>()
   let current: unknown = error
-  while (current && typeof current === 'object' && !seen.has(current)) {
+  while (current &&isObject(current) && !seen.has(current)) {
     seen.add(current)
     const candidate = current as { reason?: unknown; cause?: unknown }
-    if (typeof candidate.reason === 'string' && candidate.reason.trim()) {
+    if (isNonBlankString(candidate.reason)) {
       return candidate.reason.trim()
     }
     current = candidate.cause
@@ -536,11 +536,11 @@ class ToolExecutionPolicy {
   }
 
   private extractTransactionId(value: unknown): LooseOptional<string> {
-    if (!value || typeof value !== 'object') {
+    if (!value || !isObject(value)) {
       return null
     }
     const transactionId = (value as { transactionId?: unknown }).transactionId
-    return typeof transactionId === 'string' && transactionId.trim() ? transactionId.trim() : null
+    return isNonBlankString(transactionId) ? transactionId.trim() : null
   }
 }
 

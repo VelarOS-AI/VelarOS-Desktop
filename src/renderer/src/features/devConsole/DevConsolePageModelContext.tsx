@@ -11,7 +11,7 @@ export const DevConsolePageModelContext = createContext<Nullable<DevConsolePageS
 export function useDevConsolePageContext(): DevConsolePageSnapshot {
   const ctx = useContext(DevConsolePageModelContext)
 
-  if (ctx == null || typeof ctx !== 'object') {
+  if (!isPresent(ctx) || !isObject(ctx)) {
     throw new RendererError('DevConsolePageModelContext: missing Provider')
   }
 

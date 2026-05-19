@@ -83,15 +83,15 @@ function optionalReadMaxChars(max: number, description: string) {
 function refineBoundedReadInput(value: BoundedReadInput, refinementContext: z.RefinementCtx): void {
   // 行号范围倒置时直接指出 endLine，方便模型修正参数。
   if (
-    typeof value.startLine === 'number' &&
-    typeof value.endLine === 'number' &&
+    isNumber(value.startLine) &&
+    isNumber(value.endLine) &&
     value.startLine > value.endLine
   ) {
     addCustomIssue(refinementContext, ['endLine'], ToolInputBoundMessages.lineRangeOrder)
   }
 
   // endLine 或 maxChars 至少要有一个，防止无边界读取大文件。
-  if (typeof value.endLine !== 'number' && typeof value.maxChars !== 'number') {
+  if (!isNumber(value.endLine) && !isNumber(value.maxChars)) {
     addCustomIssue(refinementContext, ['endLine'], ToolInputBoundMessages.readUpperBoundRequired)
   }
 }
@@ -101,7 +101,7 @@ function refineRecursiveTraversalInput(
   value: RecursiveTraversalInput,
   refinementContext: z.RefinementCtx
 ): void {
-  if (value.recursive && typeof value.maxDepth !== 'number') {
+  if (value.recursive && !isNumber(value.maxDepth)) {
     addCustomIssue(
       refinementContext,
       ['maxDepth'],
@@ -115,7 +115,7 @@ function refineContentSearchInput(
   value: ContentSearchInput,
   refinementContext: z.RefinementCtx
 ): void {
-  if ((value.mode ?? 'paths') === 'content' && typeof value.maxResultsPerFile !== 'number') {
+  if ((value.mode ?? 'paths') === 'content' &&!isNumber(value.maxResultsPerFile)) {
     addCustomIssue(
       refinementContext,
       ['maxResultsPerFile'],

@@ -79,7 +79,7 @@ const updatePlan: VelaTool<UpdatePlanInput> = {
     const plan = ctx.execution.updateCurrentPlan(input)
     const lifecycle = resolvePlanLifecycle(input)
     const overview = ctx.system.getOverview()
-    const workspaceRoot = ctx.hasWorkspaceRoot() ? ((isPresent(overview.activeWorkspaceRoot) ? overview.activeWorkspaceRoot : null)) : null
+    const workspaceRoot = ctx.hasWorkspaceRoot() ? ((toNullable(overview.activeWorkspaceRoot))) : null
 
     await ctx.activeContext.upsertActiveContextArtifact({
       id: 'active-plan',
@@ -88,7 +88,7 @@ const updatePlan: VelaTool<UpdatePlanInput> = {
       status: lifecycle === 'archived' ? 'archived' : lifecycle,
       workspaceRoot,
       title: input.explanation?.trim() || '当前执行计划',
-      content: formatActivePlanContent((isPresent(input.explanation) ? input.explanation : null), plan),
+      content: formatActivePlanContent((toNullable(input.explanation)), plan),
       metadata: {
         source: 'update_plan',
         executionId: ctx.execution.executionId,
@@ -100,7 +100,7 @@ const updatePlan: VelaTool<UpdatePlanInput> = {
       updated: true,
       isInitialPlan: previousPlan.length === 0,
       activeContextStatus: lifecycle,
-      explanation: (isPresent(input.explanation) ? input.explanation : null),
+      explanation: (toNullable(input.explanation)),
       plan,
     }
   },

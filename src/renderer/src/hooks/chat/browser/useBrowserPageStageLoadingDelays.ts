@@ -48,7 +48,7 @@ export function useBrowserPageStageLoadingDelays(): BrowserPageStageLoadingMask 
   const [isWebviewLoading, setIsWebviewLoading] = useState(false)
 
   const clearPagePresentingTimer = useCallback((): void => {
-    if (pagePresentingClearTimerRef.current == null) {
+    if (!isPresent(pagePresentingClearTimerRef.current)) {
       return
     }
 
@@ -57,7 +57,7 @@ export function useBrowserPageStageLoadingDelays(): BrowserPageStageLoadingMask 
   }, [])
 
   const clearWebviewLoadingTimer = useCallback((): void => {
-    if (webviewLoadingClearTimerRef.current == null) {
+    if (!isPresent(webviewLoadingClearTimerRef.current)) {
       return
     }
 

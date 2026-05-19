@@ -65,7 +65,7 @@ class Verification {
   ): Nullable<string> {
     if (toolName === 'run_command') {
       const command = args.command
-      if (typeof command !== 'string' || !this.isVerificationCommand(command)) {
+      if (!isString(command) || !this.isVerificationCommand(command)) {
         return null
       }
 
@@ -75,8 +75,8 @@ class Verification {
     if (toolName === 'run_verification_plan') {
       return `run_verification_plan:${this.stringifyStable({
         changedPaths: this.normalizeChangedPathArgs(args.changedPaths),
-        goal: typeof args.goal === 'string' ? args.goal : 'standard',
-        maxCommands: typeof args.maxCommands === 'number' ? args.maxCommands : null,
+        goal:isString(args.goal) ? args.goal : 'standard',
+        maxCommands:numberOrNull(args.maxCommands),
         stopOnFailure: !Object.is(args.stopOnFailure, false),
       })}`
     }
@@ -135,7 +135,7 @@ class Verification {
   }
 
   private asWorkspaceCommandResult(result: unknown): Nullable<WorkspaceCommandResult> {
-    if (!result || typeof result !== 'object') {
+    if (!result || !isObject(result)) {
       return null
     }
 
@@ -147,7 +147,7 @@ class Verification {
   }
 
   private asWorkspaceVerificationRunResult(result: unknown): Nullable<WorkspaceVerificationRunResult> {
-    if (!result || typeof result !== 'object') {
+    if (!result || !isObject(result)) {
       return null
     }
 
@@ -209,12 +209,12 @@ class Verification {
   }
 
   private normalizeChangedPathArgs(value: unknown): string[] {
-    if (!Array.isArray(value)) {
+    if (!isArray(value)) {
       return []
     }
 
     return value
-      .filter((path): path is string => typeof path === 'string' && !!path.trim())
+      .filter((path): path is string =>isNonBlankString(path))
       .map((path) => platformCompatibility.toPortablePathText(path).trim())
       .sort((left, right) => left.localeCompare(right, 'en'))
   }

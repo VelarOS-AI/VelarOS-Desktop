@@ -21,7 +21,7 @@ export interface ChatActionItem {
 }
 
 function normalizePathCandidate(value: unknown): Nullable<string> {
-  if (typeof value !== 'string') {
+  if (!isString(value)) {
     return null
   }
 
@@ -107,11 +107,11 @@ function mergeActionItemsForSamePath(
 }
 
 function extractActionItemsFromTool(block: ToolCallBlock): ChatActionItem[] {
-  if (!block.result || typeof block.result !== 'object' || Array.isArray(block.result)) {
+  if (!isPlainObject(block.result)) {
     return []
   }
 
-  const result = block.result as Record<string, unknown>
+  const result = block.result
 
   // move_file 需要在 isFileChangeToolName 判断前先处理：
   // 它属于 FileChangeTool（工作区文件渲染器需要），但同时也要生成 "moved" action item。
@@ -153,7 +153,7 @@ function extractActionItemsFromTool(block: ToolCallBlock): ChatActionItem[] {
       const opened = readObjectValue(result, 'opened')
       const deleted = readObjectValue(result, 'deleted')
 
-      if (!genericPath || ![created, opened, deleted].some((value) => typeof value === 'boolean')) {
+      if (!genericPath || ![created, opened, deleted].some((value) =>isBoolean(value))) {
         return []
       }
 

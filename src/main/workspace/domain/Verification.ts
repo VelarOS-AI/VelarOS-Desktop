@@ -40,7 +40,7 @@ class WorkspaceVerificationService {
     let stoppedEarly = false
 
     for (const suggestion of plan.suggestions.slice(0, maxCommands)) {
-      if (abortSignal?.aborted ?? false) {
+      if (abortSignal?.aborted) {
         stoppedEarly = true
         break
       }

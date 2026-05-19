@@ -14,7 +14,7 @@ export interface WorkbenchProject {
 }
 
 const STORAGE_KEY = 'velaros.workbench.projects.v1'
-const log = globalThis.Log != null ? globalThis.Log.tag('workbench-projects') : null
+const log = Log.tag('workbench-projects')
 
 function getProjectName(rootPath: string): string {
   const normalized = rootPath.replace(/[\\/]+$/g, '')
@@ -48,7 +48,7 @@ export function readWorkbenchProjects(storage = window.localStorage): WorkbenchP
     }
 
     const parsed = JSON.parse(raw) as unknown
-    if (!Array.isArray(parsed)) {
+    if (!isArray(parsed)) {
       return []
     }
 
@@ -77,7 +77,7 @@ export function readWorkbenchProjects(storage = window.localStorage): WorkbenchP
       })
       .filter((project): project is WorkbenchProject => !!project)
   } catch (error) {
-    log?.debug('读取 workbench 项目列表失败，使用空列表', {
+    log.debug('读取 workbench 项目列表失败，使用空列表', {
       error: String(error),
     })
     return []

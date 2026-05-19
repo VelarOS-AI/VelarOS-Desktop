@@ -112,7 +112,7 @@ class GitFileActions {
     status: WorkspaceGitStatusResult,
     relativePath: string
   ): Nullable<WorkspaceGitFileStatusEntry> {
-    return (<T,>(value: T) => (isPresent(value) ? value : null))(status.entries.find((entry) => entry.path === relativePath))
+    return toNullable(status.entries.find((entry) => entry.path === relativePath))
   }
 
   /** 把用户路径转换为 git 可接受的工作区相对路径。 */

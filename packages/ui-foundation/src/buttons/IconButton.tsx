@@ -12,7 +12,7 @@ export type IconButtonShape = 'default' | 'round'
 const IconButtonPresetSizes = new Set<IconButtonPresetSize>(['icon', 'icon-sm', 'icon-lg'])
 
 function isIconButtonPresetSize(size: IconButtonSize): size is IconButtonPresetSize {
-  return typeof size === 'string' && IconButtonPresetSizes.has(size as IconButtonPresetSize)
+  return isString(size) && IconButtonPresetSizes.has(size as IconButtonPresetSize)
 }
 
 export interface IconButtonProps extends Omit<

@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-
 import type {
   SelfIterationTaskQualityEvidence,
   SelfIterationTaskRunnerDispatch,
@@ -34,18 +33,18 @@ function readJsonFile(filePath: string): unknown {
 }
 
 function toOptionalString(value: unknown): Nullable<string> {
-  return typeof value === 'string' && value.length > 0 ? value : null
+  return isString(value) && value.length > 0 ? value : null
 }
 
 function toStringArray(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((entry): entry is string => typeof entry === 'string')
+  return isArray(value)
+    ? value.filter((entry): entry is string =>isString(entry))
     : []
 }
 
 function toRecord(value: unknown): Nullable<Record<string, unknown>> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
+  return isPlainObject(value)
+    ? (value)
     : null
 }
 

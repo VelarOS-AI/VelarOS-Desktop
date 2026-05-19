@@ -234,7 +234,7 @@ PromptFeatureManifests.forEach((feature: PromptFeatureManifest) => {
 export function getPromptFeatureManifest(
   featureId: ChatPromptFeatureId
 ): Nullable<PromptFeatureManifest> {
-  return (<T,>(value: T) => (isPresent(value) ? value : null))(PromptFeatureManifestMap.get(featureId))
+  return toNullable(PromptFeatureManifestMap.get(featureId))
 }
 
 export function isOfficePromptFeature(feature: ChatPromptFeatureId): boolean {
@@ -284,7 +284,7 @@ export function getRequiredPromptFeatureForTool(
     return 'browser'
   }
 
-  return (<T,>(value: T) => (isPresent(value) ? value : null))(PromptFeatureToolRequirementMap.get(toolName))
+  return toNullable(PromptFeatureToolRequirementMap.get(toolName))
 }
 
 export function getPromptFeatureLabel(feature: ChatPromptFeatureId): string {

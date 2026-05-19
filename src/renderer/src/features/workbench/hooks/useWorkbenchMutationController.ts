@@ -308,7 +308,7 @@ export function useWorkbenchMutationController({
         [...parentsToRefresh].map((parentPath) => refreshMutationParentLatest.current(parentPath))
       )
       const lastMovedEntry = movedResults.at(-1)?.result.entry
-      setSelectedEntryPathLatest.current((isPresent(lastMovedEntry?.path) ? lastMovedEntry?.path : null))
+      setSelectedEntryPathLatest.current((toNullable(lastMovedEntry?.path)))
       resetTreeAction()
       resetSearchLatest.current()
       messageLatest.current.success({

@@ -73,7 +73,7 @@ export function LightEditorPage(): ReactElement {
   const tabsLatest = useLatest(tabs)
 
   const activeTab = useMemo(
-    () => (<T,>(value: T) => (isPresent(value) ? value : null))(tabs.find((tab) => tab.id === activeTabId) ?? tabs.at(-1)),
+    () => toNullable(tabs.find((tab) => tab.id === activeTabId) ?? tabs.at(-1)),
     [activeTabId, tabs]
   )
 

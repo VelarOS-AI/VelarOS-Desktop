@@ -112,7 +112,7 @@ export function useQueuedComposerDrafts({
   }
 
   function takeDraftToInput(id: string): Nullable<QueuedComposerDraft> {
-    const draft = (<T,>(value: T) => (isPresent(value) ? value : null))(drafts.find((item) => item.id === id))
+    const draft = toNullable(drafts.find((item) => item.id === id))
     if (!draft) {
       return null
     }
@@ -153,7 +153,7 @@ export function useQueuedComposerDrafts({
   }
 
   useEffect(() => {
-    const nextDraft = (isPresent(drafts[0]) ? drafts[0] : null)
+    const nextDraft = (toNullable(drafts[0]))
     const owningSessionId = sessionId
 
     if (!nextDraft || isRunBlocked || drainingDraftId || blockedDraftId === nextDraft.id) {

@@ -79,8 +79,7 @@ export function isContextCompactionVisible(
     return true
   }
 
-  return (
-    typeof runtime.lastContextCompactionAt === 'number' &&
+  return (isNumber(runtime.lastContextCompactionAt) &&
     now - runtime.lastContextCompactionAt < ContextCompactionVisualDurationMs
   )
 }
@@ -88,7 +87,7 @@ export function isContextCompactionVisible(
 function getReconnectingLabel(runtime: ChatRuntimeState, t: Translate): string {
   const attempt = runtime.connectionRetryAttempt ?? 1
 
-  if (runtime.connectionRetryMaxAttempts != null) {
+  if (isPresent(runtime.connectionRetryMaxAttempts)) {
     return t('status.reconnecting', {
       attempt,
       count: runtime.connectionRetryMaxAttempts,
@@ -108,7 +107,7 @@ export function getChatStatusMeta(runtime: ChatRuntimeState, t: Translate): Chat
 }
 
 function getChatStatusDetail(runtime: ChatRuntimeState, t: Translate): string | undefined {
-  if (runtime.status === 'running' && runtime.connectionRetryAttempt != null) {
+  if (runtime.status === 'running' && isPresent(runtime.connectionRetryAttempt)) {
     return getReconnectingLabel(runtime, t)
   }
 
@@ -154,11 +153,11 @@ function getChatStatusDetail(runtime: ChatRuntimeState, t: Translate): string | 
 }
 
 export function getChatNoticeMeta(runtime: ChatRuntimeState, t: Translate): Nullable<ChatNoticeMeta> {
-  if (runtime.status === 'running' && runtime.connectionRetryAttempt != null) {
+  if (runtime.status === 'running' && isPresent(runtime.connectionRetryAttempt)) {
     return {
       title: t('status.reconnectingTitle'),
       description:
-        runtime.connectionRetryMaxAttempts != null
+        isPresent(runtime.connectionRetryMaxAttempts)
           ? t('status.reconnectingDescription', {
               attempt: runtime.connectionRetryAttempt,
               count: runtime.connectionRetryMaxAttempts,
@@ -267,7 +266,7 @@ export function getChatInlineNoticeMeta(
   t: Translate,
   options?: ChatInlineNoticeOptions
 ): Nullable<ChatInlineNoticeMeta> {
-  if (runtime.status === 'running' && runtime.connectionRetryAttempt != null) {
+  if (runtime.status === 'running' && isPresent(runtime.connectionRetryAttempt)) {
     return {
       tone: 'running',
       text: getReconnectingLabel(runtime, t),

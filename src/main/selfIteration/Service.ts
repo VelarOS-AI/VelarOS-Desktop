@@ -32,7 +32,6 @@ import type {
   SelfIterationUpdateRunRequest,
 } from '@shared/types'
 
-
 import type { SelfIterationDomainService } from './Domain'
 import { evaluateSelfIterationTaskResult } from './Evaluation'
 import type { SelfIterationTaskRunnerPort } from './InternalRunner'
@@ -155,8 +154,7 @@ class SelfIterationService {
   public getRunEventTail(request: SelfIterationRunEventTailRequest): SelfIterationRunEventTail {
     const snapshot = this.getSnapshot(request)
     const afterEventCreatedAt = request.afterEventCreatedAt
-    const events =
-      typeof afterEventCreatedAt === 'number'
+    const events =isNumber(afterEventCreatedAt)
         ? snapshot.events.filter((event) => event.createdAt > afterEventCreatedAt)
         : snapshot.events
     const latestEventCreatedAt = snapshot.events.reduce<Nullable<number>>(

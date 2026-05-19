@@ -33,6 +33,7 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'constants/workspaceAgentSignals.ts',
   'constants/windows.ts',
   'types/globals.d.ts',
+  'types/velaros-globals.d.ts',
   'workbenchLanguageServices.ts',
 ] as const)
 

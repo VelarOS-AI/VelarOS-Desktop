@@ -32,7 +32,7 @@ interface ToolActivityCounts {
 }
 
 function addPath(target: Set<string>, path: LooseOptional<string>): void {
-  if (path == null || path.trim().isBlank) {
+  if (!isPresent(path) || path.trim().isBlank) {
     return
   }
 
@@ -82,9 +82,9 @@ function collectEditPaths(block: ToolCallBlock, target: Set<string>): boolean {
 
   // @velaros/workspace kernel: applyEdit / rollback returns { changedFiles, newRevisions };
   // prepareEdit 也带 changedFiles 但仅 staged，未真正写盘，不计入「已编辑」统计。
-  if (Array.isArray(result?.changedFiles) && asRecord(result?.newRevisions) != null) {
-    ;(result.changedFiles as unknown[]).forEach((item) => {
-      addPath(target, typeof item === 'string' ? item : readString(asRecord(item), 'path'))
+  if (isArray(result?.changedFiles) && isPresent(asRecord(result?.newRevisions))) {
+    ;(result.changedFiles).forEach((item) => {
+      addPath(target,isString(item) ? item : readString(asRecord(item), 'path'))
     })
     if (target.size > sizeBefore) {
       return true
@@ -92,8 +92,8 @@ function collectEditPaths(block: ToolCallBlock, target: Set<string>): boolean {
   }
 
   // 优先读规范字段 fileChanges
-  if (Array.isArray(result?.fileChanges)) {
-    ;(result.fileChanges as unknown[]).forEach((item) => {
+  if (isArray(result?.fileChanges)) {
+    ;(result.fileChanges).forEach((item) => {
       const rec = asRecord(item)
       addPath(target, readString(rec, 'path'))
     })

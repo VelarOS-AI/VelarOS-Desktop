@@ -63,7 +63,7 @@ class StreamDiagnosticRecorder {
     diagnostics: StreamDiagnostics,
     locale: 'zh-CN' | 'en-US' = 'zh-CN'
   ): string {
-    const finishReason = (<T,>(value: T) => (isPresent(value) ? value : null))(diagnostics.finishReasons[0] ?? diagnostics.rawFinishReasons[0])
+    const finishReason = toNullable(diagnostics.finishReasons[0] ?? diagnostics.rawFinishReasons[0])
     const zhRetryHint =
       finishReason === 'length'
         ? '请求可能到达了输出 token 上限，也可能遇到服务商高峰、限流或临时网关问题。请稍后重试，或适当提高输出 token 上限。'
@@ -98,15 +98,13 @@ class StreamDiagnosticRecorder {
     diagnostics: StreamDiagnostics,
     part: Extract<TextStreamPart<ToolSet>, { type: 'finish' | 'finish-step' }>
   ): void {
-    if (
-      typeof part.finishReason === 'string' &&
+    if (isString(part.finishReason) &&
       !diagnostics.finishReasons.includes(part.finishReason)
     ) {
       diagnostics.finishReasons.push(part.finishReason)
     }
 
-    if (
-      typeof part.rawFinishReason === 'string' &&
+    if (isString(part.rawFinishReason) &&
       !diagnostics.rawFinishReasons.includes(part.rawFinishReason)
     ) {
       diagnostics.rawFinishReasons.push(part.rawFinishReason)
@@ -155,7 +153,7 @@ class StreamDiagnosticRecorder {
       return
     }
 
-    if (!rawValue || typeof rawValue !== 'object') {
+    if (!rawValue || !isObject(rawValue)) {
       diagnostics.rawSamples.push({
         type: null,
         keys: [],
@@ -178,55 +176,49 @@ class StreamDiagnosticRecorder {
     }
 
     const record = rawValue as Record<string, unknown>
-    const choices = Array.isArray(record.choices) ? record.choices : []
+    const choices =isArray(record.choices) ? record.choices : []
     const firstChoice = choices.find(
-      (choice): choice is Record<string, unknown> =>
-        !!choice && typeof choice === 'object' && !Array.isArray(choice)
+      (choice): choice is Record<string, unknown> =>isPlainObject(choice)
     )
     const delta =
-      firstChoice?.delta && typeof firstChoice.delta === 'object'
+      firstChoice?.delta &&isObject(firstChoice.delta)
         ? (firstChoice.delta as Record<string, unknown>)
-        : record.delta && typeof record.delta === 'object' && !Array.isArray(record.delta)
-          ? (record.delta as Record<string, unknown>)
+        :isPlainObject(record.delta)
+          ? (record.delta)
           : null
-    const contentBlock =
-      record.content_block &&
-      typeof record.content_block === 'object' &&
-      !Array.isArray(record.content_block)
-        ? (record.content_block as Record<string, unknown>)
+    const contentBlock =isPlainObject(record.content_block)
+        ? (record.content_block)
         : null
     const message =
-      firstChoice?.message && typeof firstChoice.message === 'object'
+      firstChoice?.message &&isObject(firstChoice.message)
         ? (firstChoice.message as Record<string, unknown>)
-        : record.message && typeof record.message === 'object' && !Array.isArray(record.message)
-          ? (record.message as Record<string, unknown>)
+        :isPlainObject(record.message)
+          ? (record.message)
           : null
-    const item =
-      record.item && typeof record.item === 'object' && !Array.isArray(record.item)
-        ? (record.item as Record<string, unknown>)
+    const item =isPlainObject(record.item)
+        ? (record.item)
         : null
-    const messageUsage =
-      message?.usage && typeof message.usage === 'object' && !Array.isArray(message.usage)
-        ? (message.usage as Record<string, unknown>)
+    const messageUsage =message?.usage && isPlainObject(message.usage)
+        ? (message.usage)
         : null
     const messageContent = message?.content
 
     diagnostics.rawSamples.push({
-      type: typeof record.type === 'string' ? record.type : null,
+      type:isString(record.type) ? record.type : null,
       keys: this.safeObjectKeys(record),
-      choiceCount: Array.isArray(record.choices) ? record.choices.length : null,
-      deltaType: typeof delta?.type === 'string' ? delta.type : null,
+      choiceCount:isArray(record.choices) ? record.choices.length : null,
+      deltaType:isString(delta?.type) ? delta.type : null,
       deltaKeys: delta ? this.safeObjectKeys(delta) : [],
-      contentBlockType: typeof contentBlock?.type === 'string' ? contentBlock.type : null,
+      contentBlockType:isString(contentBlock?.type) ? contentBlock.type : null,
       contentBlockKeys: contentBlock ? this.safeObjectKeys(contentBlock) : [],
-      messageStopReason: typeof message?.stop_reason === 'string' ? message.stop_reason : null,
-      messageModel: typeof message?.model === 'string' ? message.model : null,
-      messageContentCount: Array.isArray(messageContent) ? messageContent.length : null,
+      messageStopReason:isString(message?.stop_reason) ? message.stop_reason : null,
+      messageModel:isString(message?.model) ? message.model : null,
+      messageContentCount:isArray(messageContent) ? messageContent.length : null,
       messageUsageInputTokens: this.readNumber(messageUsage?.input_tokens),
       messageUsageOutputTokens: this.readNumber(messageUsage?.output_tokens),
       messageKeys: message ? this.safeObjectKeys(message) : [],
       messageContentTypes: this.readContentTypes(messageContent),
-      itemType: typeof item?.type === 'string' ? item.type : null,
+      itemType:isString(item?.type) ? item.type : null,
       itemKeys: item ? this.safeObjectKeys(item) : [],
     })
   }
@@ -235,7 +227,7 @@ class StreamDiagnosticRecorder {
     return [
       `type=${sample.type ?? 'n/a'}`,
       `keys=${sample.keys.join('|') || 'n/a'}`,
-      sample.choiceCount == null ? null : `choices=${sample.choiceCount}`,
+      !isPresent(sample.choiceCount) ? null : `choices=${sample.choiceCount}`,
       sample.deltaType ? `deltaType=${sample.deltaType}` : null,
       !sample.deltaKeys.isEmpty ? `deltaKeys=${sample.deltaKeys.join('|')}` : null,
       sample.contentBlockType ? `contentBlockType=${sample.contentBlockType}` : null,
@@ -244,13 +236,13 @@ class StreamDiagnosticRecorder {
         : null,
       sample.messageStopReason ? `messageStopReason=${sample.messageStopReason}` : null,
       sample.messageModel ? `messageModel=${sample.messageModel}` : null,
-      sample.messageContentCount == null
+      !isPresent(sample.messageContentCount)
         ? null
         : `messageContentCount=${sample.messageContentCount}`,
-      sample.messageUsageInputTokens == null
+      !isPresent(sample.messageUsageInputTokens)
         ? null
         : `messageUsageInputTokens=${sample.messageUsageInputTokens}`,
-      sample.messageUsageOutputTokens == null
+      !isPresent(sample.messageUsageOutputTokens)
         ? null
         : `messageUsageOutputTokens=${sample.messageUsageOutputTokens}`,
       !sample.messageKeys.isEmpty ? `messageKeys=${sample.messageKeys.join('|')}` : null,
@@ -265,13 +257,13 @@ class StreamDiagnosticRecorder {
   }
 
   private readNumber(value: unknown): Nullable<number> {
-    return typeof value === 'number' && Number.isFinite(value) ? value : null
+    return isFiniteNumber(value) ? value : null
   }
 
   private readNestedNumber(value: unknown, path: string[]): Nullable<number> {
     let current = value
     for (const key of path) {
-      if (!current || typeof current !== 'object') {
+      if (!current || !isObject(current)) {
         return null
       }
 
@@ -282,11 +274,11 @@ class StreamDiagnosticRecorder {
   }
 
   private maxNullableNumber(left: Nullable<number>, right: Nullable<number>): Nullable<number> {
-    if (left == null) {
+    if (!isPresent(left)) {
       return right
     }
 
-    if (right == null) {
+    if (!isPresent(right)) {
       return left
     }
 
@@ -294,18 +286,18 @@ class StreamDiagnosticRecorder {
   }
 
   private readContentTypes(value: unknown): string[] {
-    if (!Array.isArray(value)) {
+    if (!isArray(value)) {
       return []
     }
 
     return value
       .map((item) => {
-        if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        if (!isPlainObject(item)) {
           return null
         }
 
-        const type = (item as Record<string, unknown>).type
-        return typeof type === 'string' ? type : null
+        const type = (item).type
+        return isString(type) ? type : null
       })
       .filter((type): type is string => !!type)
   }

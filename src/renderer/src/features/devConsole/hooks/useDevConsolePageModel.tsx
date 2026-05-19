@@ -114,7 +114,7 @@ export function useDevConsolePageModel({
   const targetState = selfTarget.target
   const targetDiagnostic = selfTarget.diagnostic
   const targetRuntimeSnapshot = targetInspection.snapshot
-  const targetWorkspaceRoot = (isPresent(targetState?.workspace?.targetRoot) ? targetState?.workspace?.targetRoot : null)
+  const targetWorkspaceRoot = (toNullable(targetState?.workspace?.targetRoot))
   const latestVerification = useMemo(() => getLatestVerificationEvidence(trace), [trace])
   const latestVerificationFailed = isFailedVerificationEvidence(latestVerification)
   const targetIsLive =
@@ -205,8 +205,7 @@ export function useDevConsolePageModel({
     !!targetState && (targetState.status !== 'idle' || !!targetState.workspace || !!targetState.cwd)
   const streamingAssistantMessage =
     isStreaming && messages.last?.role === 'assistant' ? messages.last : undefined
-  const hasStreamingThinkingBlock =
-    streamingAssistantMessage?.blocks.some((block) => block.type === 'thinking') ?? false
+  const hasStreamingThinkingBlock =!!streamingAssistantMessage?.blocks.some((block) => block.type === 'thinking')
   const latestClosedLoopStage = useMemo(
     () => pickLatestClosedLoopStageFromEvents(selfIteration.events),
     [selfIteration.events]
@@ -220,7 +219,7 @@ export function useDevConsolePageModel({
       buildDevConsoleBackgroundConsoleItems({
         translate: t,
         closedLoopPreparationKey: null,
-        activeSelfRunObjective: (isPresent(activeSelfRun?.objective) ? activeSelfRun?.objective : null),
+        activeSelfRunObjective: (toNullable(activeSelfRun?.objective)),
         targetState,
         targetDiagnostic,
         latestTraceTurnSummary,

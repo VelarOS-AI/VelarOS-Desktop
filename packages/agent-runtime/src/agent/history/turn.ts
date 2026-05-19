@@ -64,7 +64,7 @@ class TurnHistory {
           ? { type: 'error-text' as const, value: result.error }
           : {
               type: 'text' as const,
-              value: agentToolResultHelper.serializeForModel((isPresent(result.result) ? result.result : null), result.args),
+              value: agentToolResultHelper.serializeForModel((toNullable(result.result)), result.args),
             },
       })),
     })

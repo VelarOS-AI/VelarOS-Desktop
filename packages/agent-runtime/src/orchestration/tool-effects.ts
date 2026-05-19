@@ -176,7 +176,7 @@ function resolveCapabilityArbitraryRead(
   transactionIds: string[],
   workspaceMutation: string
 ): boolean {
-  if (typeof capabilities.canReadArbitrarySource === 'boolean') {
+  if (isBoolean(capabilities.canReadArbitrarySource)) {
     return capabilities.canReadArbitrarySource
   }
 
@@ -202,7 +202,7 @@ function resolveCapabilityWorkspaceMutation(
   capabilities: ToolCapabilitySchema,
   workspaceMutation: string
 ): boolean {
-  if (typeof capabilities.canMutateWorkspace === 'boolean') {
+  if (isBoolean(capabilities.canMutateWorkspace)) {
     return capabilities.canMutateWorkspace
   }
 
@@ -247,9 +247,8 @@ function extractCapabilityTransactionIds(
 }
 
 function hasPathScope(args: Record<string, unknown>): boolean {
-  return (
-    Array.isArray(args.paths) &&
-    args.paths.some((path) => typeof path === 'string' && path.trim())
+  return (isArray(args.paths) &&
+    args.paths.some((path) =>isNonBlankString(path))
   )
 }
 
@@ -496,9 +495,8 @@ function resolveWorkspaceEffect(
 
   if (toolName === 'velaros_workspace_validate') {
     const scopedTransactionIds = extractTransactionIds(args)
-    const hasPathScope =
-      Array.isArray(args.paths) &&
-      args.paths.some((path) => typeof path === 'string' && path.trim())
+    const hasPathScope =isArray(args.paths) &&
+      args.paths.some((path) =>isNonBlankString(path))
     if (!scopedTransactionIds.isEmpty && !hasPathScope) {
       return {
         effectKind: 'transaction_inspect',
@@ -564,13 +562,13 @@ function hasTransactionScope(args: Record<string, unknown>): boolean {
 }
 
 function addString(target: Set<string>, value: unknown): void {
-  if (typeof value === 'string' && value.trim()) {
+  if (isNonBlankString(value)) {
     target.add(value.trim())
   }
 }
 
 function addStringArray(target: Set<string>, value: unknown): void {
-  if (!Array.isArray(value)) return
+  if (!isArray(value)) return
   for (const item of value) {
     addString(target, item)
   }

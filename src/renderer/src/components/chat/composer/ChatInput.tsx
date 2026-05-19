@@ -323,7 +323,7 @@ export function ChatInput({
   }, [value])
 
   useEffect(() => {
-    if (previewOpenIndex == null) {
+    if (!isPresent(previewOpenIndex)) {
       return
     }
 
@@ -483,7 +483,7 @@ export function ChatInput({
 
             const pastedFiles = Array.from(event.clipboardData.items)
               .map((item) => (item.kind === 'file' ? item.getAsFile() : null))
-              .filter((file): file is File => file != null)
+              .filter((file): file is File => isPresent(file))
 
             if (pastedFiles.isEmpty) {
               return

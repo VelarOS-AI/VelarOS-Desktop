@@ -61,7 +61,7 @@ export function useBrowserPageStageAttachFlow({
   const lastAttachKeyRef = useRef<string>(null)
 
   const clearAttachRetry = useCallback((): void => {
-    if (attachRetryTimerRef.current == null) {
+    if (!isPresent(attachRetryTimerRef.current)) {
       return
     }
 
@@ -80,8 +80,7 @@ export function useBrowserPageStageAttachFlow({
     let webContentsId: number | undefined
     try {
       const candidateWebContentsId = webviewRef.current?.getWebContentsId()
-      webContentsId =
-        typeof candidateWebContentsId === 'number' && candidateWebContentsId > 0
+      webContentsId =isNumber(candidateWebContentsId) && candidateWebContentsId > 0
           ? candidateWebContentsId
           : undefined
     } catch (error) {
@@ -147,7 +146,7 @@ export function useBrowserPageStageAttachFlow({
         beginPagePresenting()
       }
 
-      if (attachRetryTimerRef.current != null) {
+      if (isPresent(attachRetryTimerRef.current)) {
         return
       }
 

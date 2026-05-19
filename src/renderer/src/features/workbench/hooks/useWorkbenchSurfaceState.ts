@@ -65,7 +65,7 @@ export function useWorkbenchSurfaceState(): WorkbenchSurfaceState {
     activeRightTool,
     isCommandPanelCollapsed,
     isQuickOpenOpen,
-    isRightToolOpen: activeRightTool != null,
+    isRightToolOpen: isPresent(activeRightTool),
     closeQuickOpen,
     closeRightTool,
     openBottomTool,

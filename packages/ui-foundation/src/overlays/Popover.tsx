@@ -70,7 +70,7 @@ function assignRef<T>(ref: LooseOptional<Ref<T>>, value: Nullable<T>): void {
     return
   }
 
-  if (typeof ref === 'function') {
+  if (isFunction(ref)) {
     ref(value)
     return
   }

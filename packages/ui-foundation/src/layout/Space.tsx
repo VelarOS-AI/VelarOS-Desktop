@@ -39,7 +39,7 @@ export const Space = memo(
     children,
     ...props
   }: SpaceProps): React.ReactElement => {
-    const items = Children.toArray(children).filter((c) => c != null)
+    const items = Children.toArray(children).filter((c) => isPresent(c))
 
     return (
       <div
@@ -53,7 +53,7 @@ export const Space = memo(
               {child}
             </span>,
           ]
-          if (split != null && index < items.length - 1) {
+          if (isPresent(split) && index < items.length - 1) {
             nodes.push(
               <span key={`space-split-${index}`} className={'velar-space-split'} aria-hidden>
                 {split}

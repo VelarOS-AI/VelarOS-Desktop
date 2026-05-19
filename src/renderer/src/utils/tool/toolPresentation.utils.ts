@@ -19,7 +19,7 @@ function readToolMessage(
 
   const sectionMessages = messages[locale].tools[section] as Record<string, unknown> | undefined
   const value = sectionMessages?.[id]
-  return typeof value === 'string' ? value : null
+  return isString(value) ? value : null
 }
 
 export function humanizeToolName(toolName: string): string {
@@ -35,7 +35,7 @@ export function getToolDescriptionText(
   locale: AppLocale,
   fallback?: LooseOptional<string>
 ): Nullable<string> {
-  return (<T,>(value: T) => (isPresent(value) ? value : null))(readToolMessage(locale, 'toolDescriptions', toolName) ?? fallback)
+  return toNullable(readToolMessage(locale, 'toolDescriptions', toolName) ?? fallback)
 }
 
 export function getToolCategoryLabel(
@@ -51,7 +51,7 @@ export function getToolCategoryDescription(
   locale: AppLocale,
   fallback?: LooseOptional<string>
 ): Nullable<string> {
-  return (<T,>(value: T) => (isPresent(value) ? value : null))(readToolMessage(locale, 'categoryDescriptions', categoryId) ?? fallback)
+  return toNullable(readToolMessage(locale, 'categoryDescriptions', categoryId) ?? fallback)
 }
 
 export function getToolPermissionDisplayName(

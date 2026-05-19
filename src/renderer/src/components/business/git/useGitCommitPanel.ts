@@ -80,7 +80,7 @@ export function useGitCommitPanel(
   const branchSearchInputRef = useRef<HTMLInputElement>(null)
   const openCreateDialogAfterMenuCloseRef = useRef(false)
 
-  const isBusy = pendingAction != null
+  const isBusy = isPresent(pendingAction)
   const isCommitting = pendingAction === 'commit'
   const isSwitching = pendingAction === 'switch'
   const isCreatingBranch = pendingAction === 'create'

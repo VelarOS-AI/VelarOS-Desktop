@@ -69,7 +69,7 @@ function extractMessageText(message: LooseOptional<ChatMessage>): LooseOptional<
 }
 
 function normalizeTimeoutMs(value: unknown): number {
-  const parsed = typeof value === 'number' ? value : +(value as string | boolean)
+  const parsed =isNumber(value) ? value : +(value as string | boolean)
   const finite = Number.isFinite(parsed) ? Math.round(parsed) : 90_000
 
   return Math.min(180_000, Math.max(10_000, finite))
@@ -90,7 +90,7 @@ async function activateBridgeWorkspaceRoot(
   sessionId: string,
   workspaceRoot: unknown
 ): Promise<void> {
-  const root = typeof workspaceRoot === 'string' ? workspaceRoot.trim() : ''
+  const root =trimmedStringOrEmpty(workspaceRoot)
   if (!root) {
     return
   }
@@ -137,7 +137,7 @@ export function useSelfIterationTargetBridge(): void {
         lastUserText: extractMessageText(lastUser) || null,
         lastAssistantText: extractMessageText(lastAssistant) || null,
         lastTraceSummary:
-          (<T,>(value: T) => (isPresent(value) ? value : null))(latestTraceTurnSummary?.title ??
+          toNullable(latestTraceTurnSummary?.title ??
           lastTrace?.summary ??
           lastTrace?.error ??
           lastTrace?.toolName),
@@ -163,7 +163,7 @@ export function useSelfIterationTargetBridge(): void {
       version: 1,
       getStatus,
       sendMessage: async (request) => {
-        const message = typeof request?.message === 'string' ? request.message.trim() : ''
+        const message =isString(request?.message) ? request.message.trim() : ''
         if (!message) {
           return {
             sent: false,

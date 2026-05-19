@@ -63,7 +63,7 @@ export function definePage<const TDefinition extends PageDefinition>(
 
 function isDevRuntime(): boolean {
   const env = (import.meta as ImportMeta & { env?: { DEV?: boolean } }).env
-  return env?.DEV ?? false
+  return !!env?.DEV
 }
 
 export function isPageVisible(

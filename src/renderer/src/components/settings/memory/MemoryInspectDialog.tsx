@@ -42,7 +42,7 @@ function iconButtonVariant(
 }
 
 function actionAriaLabel(action: MemoryRecordDetailAction): string {
-  if (typeof action.label === 'string') {
+  if (isString(action.label)) {
     return action.label
   }
   return action.id
@@ -107,7 +107,7 @@ export function MemoryInspectDialog({
       size="viewport60"
       bodyClassName={cx("dialogBody")}
       footer={
-        (<T,>(value: T) => (isPresent(value) ? value : null))(value?.actions?.map((action) => (
+        toNullable(value?.actions?.map((action) => (
           <IconButton
             key={action.id}
             size="icon-sm"

@@ -215,8 +215,8 @@ export function buildLocalWorkbenchEditorSuggestions(
   request: WorkbenchEditorSuggestionRequest,
   options: WorkbenchEditorSuggestionOptions | number = {}
 ): WorkbenchEditorSuggestion[] {
-  const limit = typeof options === 'number' ? options : (options.limit ?? SUGGESTION_LIMIT)
-  const projectContext = typeof options === 'number' ? undefined : options.projectContext
+  const limit =isNumber(options) ? options : (options.limit ?? SUGGESTION_LIMIT)
+  const projectContext =isNumber(options) ? undefined : options.projectContext
   const counts = new Map<string, number>()
 
   for (const match of request.content.matchAll(IDENTIFIER_PATTERN)) {

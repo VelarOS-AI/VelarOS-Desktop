@@ -337,7 +337,7 @@ export function useMemorySettingsActions({
           message: t('memory.batchDeleteSuccess', { count: ids.length }),
         })
         const sid = selectedIdRef.current
-        const nextSelected = sid != null && ids.includes(sid) ? null : sid
+        const nextSelected = isPresent(sid) && ids.includes(sid) ? null : sid
         await loadDataLatest.current(nextSelected)
       })
     },

@@ -26,7 +26,7 @@ export function useSkillSettings(): UseSkillSettingsReturn {
   const [skillSearchQuery, setSkillSearchQuery] = useState('')
   const [mode, setMode] = useState<'existing' | 'creating'>('existing')
   const [editorOpen, setEditorOpen] = useState(false)
-  const [selectedId, setSelectedId] = useState<Nullable<string>>((isPresent(skills.entries[0]?.id) ? skills.entries[0]?.id : null))
+  const [selectedId, setSelectedId] = useState<Nullable<string>>((toNullable(skills.entries[0]?.id)))
   const [draft, setDraft] = useState<AgentSkillConfig>(() => createSkillDraft(skills.entries[0]))
   const [feedback, setFeedback] = useState<LooseOptional<{
     tone: 'success' | 'error'
@@ -57,7 +57,7 @@ export function useSkillSettings(): UseSkillSettingsReturn {
   } = useSkillSettingsPagination(skillSearchQuery, filteredEntries.length)
 
   const selectedSkill = useMemo(
-    () => (<T,>(value: T) => (isPresent(value) ? value : null))(skills.entries.find((skill) => skill.id === selectedId)),
+    () => toNullable(skills.entries.find((skill) => skill.id === selectedId)),
     [selectedId, skills.entries]
   )
 
@@ -72,7 +72,7 @@ export function useSkillSettings(): UseSkillSettingsReturn {
     }
 
     const firstSkill = skills.entries[0]
-    setSelectedId((isPresent(firstSkill?.id) ? firstSkill?.id : null))
+    setSelectedId((toNullable(firstSkill?.id)))
     setDraft(createSkillDraft(firstSkill))
   }, [mode, selectedSkill, skills.entries])
 
@@ -88,7 +88,7 @@ export function useSkillSettings(): UseSkillSettingsReturn {
       if (!open && mode === 'creating') {
         setMode('existing')
         const firstSkill = skills.entries[0]
-        setSelectedId((isPresent(firstSkill?.id) ? firstSkill?.id : null))
+        setSelectedId((toNullable(firstSkill?.id)))
         setDraft(createSkillDraft(firstSkill))
         setFeedback(null)
       }
@@ -192,7 +192,7 @@ export function useSkillSettings(): UseSkillSettingsReturn {
     if (mode === 'creating') {
       setMode('existing')
       const firstSkill = skillsLatest.current.entries[0]
-      setSelectedId((isPresent(firstSkill?.id) ? firstSkill?.id : null))
+      setSelectedId((toNullable(firstSkill?.id)))
       setDraft(createSkillDraft(firstSkill))
       setEditorOpen(false)
       return
@@ -214,7 +214,7 @@ export function useSkillSettings(): UseSkillSettingsReturn {
     }
 
     const firstSkill = nextEntries[0]
-    setSelectedId((isPresent(firstSkill?.id) ? firstSkill?.id : null))
+    setSelectedId((toNullable(firstSkill?.id)))
     setDraft(createSkillDraft(firstSkill))
     setFeedback({ tone: 'success', message: tLatest.current('settings.skillDeleted') })
     setEditorOpen(false)

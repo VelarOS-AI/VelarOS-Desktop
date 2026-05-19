@@ -359,7 +359,7 @@ export function stripSessionForStorage(session: SessionStorageShape): SessionSto
   })
 
   const turnContexts =
-    'turnContexts' in session && Array.isArray(session.turnContexts)
+    'turnContexts' in session &&isArray(session.turnContexts)
       ? session.turnContexts.map(stripTurnContextForStorage)
       : undefined
 

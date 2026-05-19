@@ -77,7 +77,7 @@ class TurnPayload {
   }
 
   private summarizeBinaryValue(value: unknown): unknown {
-    if (typeof value === 'string') {
+    if (isString(value)) {
       return `[base64 ${Math.ceil((value.length * 3) / 4)} bytes]`
     }
 
@@ -97,16 +97,16 @@ class TurnPayload {
   }
 
   private serializeDebugContent(content: ModelMessage['content']): unknown {
-    if (typeof content === 'string') {
+    if (isString(content)) {
       return content
     }
 
-    if (!Array.isArray(content)) {
+    if (!isArray(content)) {
       return content
     }
 
     return content.map((part) => {
-      if (typeof part !== 'object' || part == null) {
+      if (!isPresent(part) || !isObject(part)) {
         return part
       }
 

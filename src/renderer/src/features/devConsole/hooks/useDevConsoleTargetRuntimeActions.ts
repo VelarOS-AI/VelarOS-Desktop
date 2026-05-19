@@ -51,8 +51,8 @@ export function useDevConsoleTargetRuntimeActions(
           summary: reason,
           payload: {
             reason,
-            pid: (isPresent(target?.pid) ? target?.pid : null),
-            status: (isPresent(target?.status) ? target?.status : null),
+            pid: (toNullable(target?.pid)),
+            status: (toNullable(target?.status)),
           },
         })
         .catch(() => null)

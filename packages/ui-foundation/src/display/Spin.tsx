@@ -31,7 +31,7 @@ export const Spin = memo(
   }: SpinProps): React.ReactElement => {
     const iconClass = cn('velar-spin-icon', size === 'sm' && 'velar-spin-icon-sm')
 
-    if (children == null) {
+    if (!isPresent(children)) {
       return (
         <div
           data-slot="spin"
@@ -40,7 +40,7 @@ export const Spin = memo(
           {...props}
         >
           {spinning ? <SpinnerGapIcon className={iconClass} aria-hidden /> : null}
-          {tip != null ? <span className={'velar-spin-tip'}>{tip}</span> : null}
+          {isPresent(tip) ? <span className={'velar-spin-tip'}>{tip}</span> : null}
         </div>
       )
     }
@@ -50,7 +50,7 @@ export const Spin = memo(
         {spinning ? (
           <div className={'velar-spin-mask'} aria-live="polite">
             <SpinnerGapIcon className={iconClass} aria-hidden />
-            {tip != null ? <span className={'velar-spin-tip'}>{tip}</span> : null}
+            {isPresent(tip) ? <span className={'velar-spin-tip'}>{tip}</span> : null}
           </div>
         ) : null}
         <div className={spinning ? 'velar-spin-content-dim' : undefined}>{children}</div>

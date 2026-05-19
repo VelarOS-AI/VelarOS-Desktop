@@ -40,7 +40,7 @@ function readChangeDescriptor(
   const path = source?.path
   const created = source?.created
 
-  if (typeof changeId !== 'string' || typeof path !== 'string' || typeof created !== 'boolean') {
+  if (!isString(changeId) || !isString(path) || !isBoolean(created)) {
     return null
   }
 
@@ -63,13 +63,11 @@ function readFileChangeDescriptors(block: ToolCallBlock): MessageFileChangeDescr
   // @velaros/workspace kernel: applyEdit returns { transactionId, changedFiles, newRevisions }；
   // prepareEdit 也带 transactionId + changedFiles，但只是 staged，没有真正写盘，UI 不应展示。
   // 用 newRevisions（仅 apply 才有）来区分两者。
-  if (
-    typeof result.transactionId === 'string' &&
-    Array.isArray(result.changedFiles) &&
-    asRecord(result.newRevisions) != null
+  if (isString(result.transactionId) &&isArray(result.changedFiles) &&
+    isPresent(asRecord(result.newRevisions))
   ) {
     result.changedFiles.forEach((path) => {
-      if (typeof path === 'string') {
+      if (isString(path)) {
         descriptors.push({
           changeId: result.transactionId as string,
           path,
@@ -84,7 +82,7 @@ function readFileChangeDescriptors(block: ToolCallBlock): MessageFileChangeDescr
   }
 
   // 优先读规范字段 fileChanges（后端所有写文件工具统一暴露）
-  if (Array.isArray(result.fileChanges)) {
+  if (isArray(result.fileChanges)) {
     result.fileChanges.forEach((item) => {
       const descriptor = readChangeDescriptor(item, block.toolCallId)
       if (descriptor) {
@@ -102,7 +100,7 @@ function readFileChangeDescriptors(block: ToolCallBlock): MessageFileChangeDescr
     descriptors.push(primaryDescriptor)
   }
 
-  if (Array.isArray(result.files)) {
+  if (isArray(result.files)) {
     result.files.forEach((file) => {
       const descriptor = readChangeDescriptor(file, block.toolCallId)
       if (descriptor) {
@@ -157,7 +155,7 @@ export function buildMessageFileChangeSummaryModel(
       entriesByPath.get(entryKey) ??
       ({
         key: entryKey,
-        rootPath: (isPresent(preview.rootPath) ? preview.rootPath : null),
+        rootPath: (toNullable(preview.rootPath)),
         path: preview.path,
         changeIds: [],
         previews: [],
@@ -171,7 +169,7 @@ export function buildMessageFileChangeSummaryModel(
     existing.changeIds.push(preview.changeId)
     existing.previews.push(preview)
     existing.diffSummaries.push(diffSummary)
-    existing.rootPath = (<T,>(value: T) => (isPresent(value) ? value : null))(existing.rootPath ?? preview.rootPath)
+    existing.rootPath = toNullable(existing.rootPath ?? preview.rootPath)
     existing.added += diffSummary.added
     existing.removed += diffSummary.removed
     existing.created = existing.created || preview.created

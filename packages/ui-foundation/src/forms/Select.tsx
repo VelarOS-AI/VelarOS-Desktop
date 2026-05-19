@@ -53,14 +53,14 @@ function SelectImpl<T extends string>({
   onChange,
 }: SelectProps<T>): ReactElement {
   let normalizedValue: T | undefined
-  if (value == null) {
+  if (!isPresent(value)) {
     normalizedValue = undefined
   } else {
     normalizedValue = value
   }
 
   const selected = useMemo(
-    () => (<T,>(value: T) => (isPresent(value) ? value : null))(options.find((option) => option.value === normalizedValue)),
+    () => toNullable(options.find((option) => option.value === normalizedValue)),
     [options, normalizedValue],
   )
 

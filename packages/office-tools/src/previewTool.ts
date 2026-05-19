@@ -147,7 +147,7 @@ export const previewOfficeDocument: VelaTool<PreviewOfficeDocumentInput> = {
         const html = buildOfficePreviewHtml({
           parsed,
           inputPath,
-          normalizedInput: (isPresent(normalized.wordInput) ? normalized.wordInput : null),
+          normalizedInput: (toNullable(normalized.wordInput)),
           autoRefresh: input.autoRefresh ?? true,
         })
         const output = input.outputPath
@@ -155,7 +155,7 @@ export const previewOfficeDocument: VelaTool<PreviewOfficeDocumentInput> = {
           : null
 
         return {
-          changed: output?.changed ?? false,
+          changed:!!output?.changed,
           inputPath,
           kind: normalized.kind,
           normalizedInput: normalized.wordInput
@@ -164,7 +164,7 @@ export const previewOfficeDocument: VelaTool<PreviewOfficeDocumentInput> = {
                 sourceExtension: normalized.wordInput.sourceExtension,
                 convertedFromLegacyDoc: normalized.wordInput.convertedFromLegacyDoc,
                 intermediateFormat: 'docx',
-                converter: (isPresent(normalized.wordInput.converter) ? normalized.wordInput.converter : null),
+                converter: (toNullable(normalized.wordInput.converter)),
               }
             : null,
           preview: {
@@ -610,13 +610,13 @@ function extractDrawingText(xml: string): string[] {
 }
 
 function cellValueToText(value: CellValue): string {
-  if (value == null || !isPresent(value)) return ''
+  if (!isPresent(value) || !isPresent(value)) return ''
   if (value instanceof Date) return value.toISOString().slice(0, 10)
-  if (typeof value !== 'object') return String(value)
-  if ('text' in value && typeof value.text === 'string') return value.text
+  if (!isObject(value)) return String(value)
+  if ('text' in value &&isString(value.text)) return value.text
   if ('result' in value && isPresent(value.result)) return cellValueToText(value.result)
-  if ('formula' in value && typeof value.formula === 'string') return `=${value.formula}`
-  if ('richText' in value && Array.isArray(value.richText)) {
+  if ('formula' in value &&isString(value.formula)) return `=${value.formula}`
+  if ('richText' in value &&isArray(value.richText)) {
     return value.richText.map((part) => String(part.text ?? '')).join('')
   }
   return JSON.stringify(value)

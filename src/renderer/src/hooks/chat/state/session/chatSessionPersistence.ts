@@ -70,37 +70,35 @@ type LegacyRuntimeSource = {
 }
 
 function sanitizeStickyDockItems(raw: unknown): StickyDockItem[] {
-  if (!Array.isArray(raw)) {
+  if (!isArray(raw)) {
     return []
   }
 
   const next: StickyDockItem[] = []
   for (const item of raw) {
-    if (!item || typeof item !== 'object') {
+    if (!item || !isObject(item)) {
       continue
     }
     const rec = item as Record<string, unknown>
-    if (rec.kind === 'workspace-auto-approval' && typeof rec.id === 'string' && rec.notice) {
+    if (rec.kind === 'workspace-auto-approval' && isString(rec.id) && rec.notice) {
       const notice = rec.notice as WorkspaceAutoApprovalNotice
-      if (typeof notice.id === 'string' && typeof notice.path === 'string') {
+      if (isString(notice.id) && isString(notice.path)) {
         next.push({
           kind: 'workspace-auto-approval',
           id: rec.id,
-          createdAt: typeof rec.createdAt === 'number' ? rec.createdAt : notice.approvedAt,
+          createdAt: isNumber(rec.createdAt) ? rec.createdAt : notice.approvedAt,
           notice,
         })
       }
       continue
     }
     if (
-      rec.kind === 'plan-update' &&
-      typeof rec.id === 'string' &&
-      typeof rec.summary === 'string'
+      rec.kind === 'plan-update' &&isString(rec.id) &&isString(rec.summary)
     ) {
       next.push({
         kind: 'plan-update',
         id: rec.id,
-        createdAt: typeof rec.createdAt === 'number' ? rec.createdAt : Date.now(),
+        createdAt:isNumber(rec.createdAt) ? rec.createdAt : Date.now(),
         summary: rec.summary,
       })
     }
@@ -112,8 +110,7 @@ function mergeStickyDockFromLegacySource(raw: LegacyRuntimeSource): StickyDockIt
   let items = sanitizeStickyDockItems(raw.stickyDockItems)
   const legacy = raw.workspaceAutoApprovalNotice
   if (
-    legacy &&
-    typeof legacy.id === 'string' &&
+    legacy &&isString(legacy.id) &&
     !items.some((entry) => entry.kind === 'workspace-auto-approval')
   ) {
     items = [
@@ -159,8 +156,8 @@ function normalizeRestoredRuntime(
           ? 'idle'
           : (rawRuntime.contextCompaction?.status ?? defaultRuntime.contextCompaction.status),
     },
-    usageTelemetry: Array.isArray(rawRuntime.usageTelemetry) ? rawRuntime.usageTelemetry : [],
-    evidenceLedger: Array.isArray(rawRuntime.evidenceLedger) ? rawRuntime.evidenceLedger : [],
+    usageTelemetry:isArray(rawRuntime.usageTelemetry) ? rawRuntime.usageTelemetry : [],
+    evidenceLedger:isArray(rawRuntime.evidenceLedger) ? rawRuntime.evidenceLedger : [],
     status: isEphemeral ? 'idle' : rawRuntime.status ?? defaultRuntime.status,
     activeTurn: null,
     isContextCompacting: false,
@@ -201,7 +198,7 @@ function normalizeRestoredContextView(
   const usageSource = contextView.usageSource ?? 'local-estimate'
   return {
     ...contextView,
-    parentViewId: (isPresent(contextView.parentViewId) ? contextView.parentViewId : null),
+    parentViewId: (toNullable(contextView.parentViewId)),
     sourceGraph,
     evidenceLedger: contextView.evidenceLedger ?? [],
     retrievalHandles: contextView.retrievalHandles ?? [],
@@ -216,7 +213,7 @@ function normalizeRestoredContextView(
       confidence: usageSource === 'local-estimate' ? 'low' : 'high',
     },
     rollbackMeta: contextView.rollbackMeta ?? {
-      parentViewId: (isPresent(contextView.parentViewId) ? contextView.parentViewId : null),
+      parentViewId: (toNullable(contextView.parentViewId)),
       sourceMessageCount: contextView.sourceMessageCount,
       sourceLastMessageId: contextView.sourceLastMessageId,
       sourceLastMessageTimestamp: contextView.sourceLastMessageTimestamp,
@@ -239,7 +236,7 @@ function normalizeRestoredContextViewStore(
   activeView: ChatSession['contextView']
 ): ChatSession['contextViewStore'] {
   const store = stored.contextViewStore ?? createEmptyContextViewStore()
-  const normalizedViews = (Array.isArray(store.views) ? store.views : [])
+  const normalizedViews = (isArray(store.views) ? store.views : [])
     .map((view) => normalizeRestoredContextView(view))
     .filter((view): view is NonNullable<ChatSession['contextView']> => !!view)
   const views =
@@ -258,7 +255,7 @@ function normalizeRestoredContextViewStore(
 const StoredWorkerThreadOutputMaxChars = 8000
 
 function normalizeStoredWorkerThreadOutput(value: unknown) {
-  if (typeof value !== 'string') {
+  if (!isString(value)) {
     return null
   }
 
@@ -268,29 +265,29 @@ function normalizeStoredWorkerThreadOutput(value: unknown) {
 }
 
 function normalizeStringArray(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === 'string')
+  return isArray(value)
+    ? value.filter((item): item is string =>isString(item))
     : []
 }
 
 function normalizeStoredWorkerThreadDag(value: unknown): ChatWorkerThread['dag'] {
-  if (!value || typeof value !== 'object') {
+  if (!value || !isObject(value)) {
     return null
   }
 
   const candidate = value as Partial<NonNullable<ChatWorkerThread['dag']>>
-  if (typeof candidate.nodeId !== 'string') {
+  if (!isString(candidate.nodeId)) {
     return null
   }
 
-  const dependencySummaries = Array.isArray(candidate.dependencySummaries)
+  const dependencySummaries =isArray(candidate.dependencySummaries)
     ? candidate.dependencySummaries
         .map((entry) => {
-          if (!entry || typeof entry !== 'object') {
+          if (!entry || !isObject(entry)) {
             return null
           }
           const item = entry as { nodeId?: unknown; summary?: unknown }
-          return typeof item.nodeId === 'string' && typeof item.summary === 'string'
+          return isString(item.nodeId) && isString(item.summary)
             ? { nodeId: item.nodeId, summary: item.summary }
             : null
         })
@@ -302,44 +299,43 @@ function normalizeStoredWorkerThreadDag(value: unknown): ChatWorkerThread['dag']
     inputs: normalizeStringArray(candidate.inputs),
     expectedOutputs: normalizeStringArray(candidate.expectedOutputs),
     dependencies: normalizeStringArray(candidate.dependencies),
-    artifactSchema:
-      typeof candidate.artifactSchema === 'string'
+    artifactSchema:isString(candidate.artifactSchema)
         ? candidate.artifactSchema
         : 'structured-task-result@v1',
-    summaryPrompt: typeof candidate.summaryPrompt === 'string' ? candidate.summaryPrompt : '',
+    summaryPrompt:isString(candidate.summaryPrompt) ? candidate.summaryPrompt : '',
     dependencySummaries,
-    latestSummary: typeof candidate.latestSummary === 'string' ? candidate.latestSummary : null,
+    latestSummary:isString(candidate.latestSummary) ? candidate.latestSummary : null,
   }
 }
 
 function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
-  if (!Array.isArray(value)) {
+  if (!isArray(value)) {
     return []
   }
 
   return value
     .filter((thread): thread is Partial<ChatWorkerThread> & { threadId: string; title: string } => {
-      if (!thread || typeof thread !== 'object') {
+      if (!thread || !isObject(thread)) {
         return false
       }
       const candidate = thread as Partial<ChatWorkerThread>
-      return typeof candidate.threadId === 'string' && typeof candidate.title === 'string'
+      return isString(candidate.threadId) && isString(candidate.title)
     })
     .map((thread) => ({
       threadId: thread.threadId,
-      taskId: typeof thread.taskId === 'string' ? thread.taskId : null,
-      nodeId: typeof thread.nodeId === 'string' ? thread.nodeId : null,
+      taskId: isString(thread.taskId) ? thread.taskId : null,
+      nodeId: isString(thread.nodeId) ? thread.nodeId : null,
       title: thread.title,
-      roleId: (isPresent(thread.roleId) ? thread.roleId : null),
+      roleId: toNullable(thread.roleId),
       phase: thread.phase || null,
       status: thread.status || null,
       workspaceTarget: thread.workspaceTarget || null,
       dag: normalizeStoredWorkerThreadDag(thread.dag),
-      startedAt: typeof thread.startedAt === 'number' ? thread.startedAt : 0,
-      updatedAt: typeof thread.updatedAt === 'number' ? thread.updatedAt : 0,
+      startedAt: isNumber(thread.startedAt) ? thread.startedAt : 0,
+      updatedAt: isNumber(thread.updatedAt) ? thread.updatedAt : 0,
       output: normalizeStoredWorkerThreadOutput(thread.output),
-      summary: typeof thread.summary === 'string' ? thread.summary : null,
-      error: typeof thread.error === 'string' ? thread.error : null,
+      summary: isString(thread.summary) ? thread.summary : null,
+      error: isString(thread.error) ? thread.error : null,
     }))
 }
 

@@ -25,7 +25,7 @@ export function mapOrchestratorError(error: unknown): Nullable<OrchestratorError
 }
 
 function extractReason(error: unknown, depth = 0): Nullable<string> {
-  if (!error || typeof error !== 'object' || depth > 3) {
+  if (!error || !isObject(error) || depth > 3) {
     return null
   }
 
@@ -35,11 +35,11 @@ function extractReason(error: unknown, depth = 0): Nullable<string> {
     cause?: unknown
   }
 
-  if (typeof candidate.reason === 'string' && candidate.reason.trim()) {
+  if (isNonBlankString(candidate.reason)) {
     return candidate.reason.trim()
   }
 
-  if (typeof candidate.code === 'string' && candidate.code.trim()) {
+  if (isNonBlankString(candidate.code)) {
     return candidate.code.trim()
   }
 

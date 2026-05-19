@@ -1,7 +1,8 @@
 import type { ResolvedConfig } from '../config/types'
+
 import type { FixContext } from './fixContext'
-import type { ReportAggregate } from './report'
 import type { ArchGuardLogger } from './logger'
+import type { ReportAggregate } from './report'
 import type { Violation } from './violation'
 
 /** CLI `fix` 优先于配置文件 `config.fix`；`undefined` 表示沿用配置。 */
@@ -35,8 +36,21 @@ function collectFixableViolations(
   return out
 }
 
+function fixSortKey(violation: Violation): number {
+  if (violation.fixStartOffset !== undefined) {
+    return violation.fixStartOffset
+  }
+  const line = violation.line ?? 0
+  const column = violation.column ?? 0
+  return line * 1_000_000 + column
+}
+
+/** 未声明 {@link Violation.fixPhase} 的修复：排在所有显式阶段之后。 */
+const DEFAULT_FIX_PHASE = 1000
+
 /**
- * 同一文件内先处理较大行号，降低删行类修复对后续行号的干扰。
+ * 同一文件内：先按 {@link Violation.fixPhase} 升序（数值越小越早），
+ * 再按 fixStartOffset 降序（靠后的编辑先执行，减少替换错位）。
  */
 function sortViolationsForFixOrder(violations: readonly Violation[]): Violation[] {
   const withFile = violations.filter((v): v is Violation & { file: string } => Boolean(v.file))
@@ -48,7 +62,12 @@ function sortViolationsForFixOrder(violations: readonly Violation[]): Violation[
   }
   const result: Violation[] = []
   for (const list of grouped.values()) {
-    list.sort((a, b) => (b.line ?? 0) - (a.line ?? 0))
+    list.sort((a, b) => {
+      const pa = a.fixPhase ?? DEFAULT_FIX_PHASE
+      const pb = b.fixPhase ?? DEFAULT_FIX_PHASE
+      if (pa !== pb) return pa - pb
+      return fixSortKey(b) - fixSortKey(a)
+    })
     result.push(...list)
   }
   return result

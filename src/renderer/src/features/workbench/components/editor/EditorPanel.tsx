@@ -211,7 +211,7 @@ export function EditorPanel({
     [openTabs]
   )
   const selectedExternalChange = useMemo(
-    () => (<T,>(value: T) => (isPresent(value) ? value : null))(openTabs.find((tab) => tab.path === selectedFilePath)?.externalChange),
+    () => toNullable(openTabs.find((tab) => tab.path === selectedFilePath)?.externalChange),
     [openTabs, selectedFilePath]
   )
   const selectedExternalConflictKey = useMemo(() => {
@@ -371,7 +371,7 @@ export function EditorPanel({
     onResolveExternalFileConflict(resolution)
   }
 
-  const tabMenuOpen = tabContextMenu != null
+  const tabMenuOpen = isPresent(tabContextMenu)
   useDismissOnWindowInteract({
     enabled: tabMenuOpen,
     onDismiss: () => setTabContextMenu(null),

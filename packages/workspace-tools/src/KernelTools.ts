@@ -336,9 +336,7 @@ const workspaceRead: VelaTool<{
         })
       }
       const endLine = value.range?.endLine
-      if (
-        typeof value.range?.startLine === 'number' &&
-        typeof endLine === 'number' &&
+      if (isNumber(value.range?.startLine) &&isNumber(endLine) &&
         value.range.startLine > endLine
       ) {
         ctx.addIssue({
@@ -347,10 +345,7 @@ const workspaceRead: VelaTool<{
           message: ToolInputBoundMessages.lineRangeOrder,
         })
       }
-      const hasBound =
-        typeof endLine === 'number' ||
-        typeof value.maxBytes === 'number' ||
-        typeof value.maxChars === 'number'
+      const hasBound =isNumber(endLine) ||isNumber(value.maxBytes) ||isNumber(value.maxChars)
       if (!hasBound) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -570,7 +565,7 @@ const workspaceListFiles: VelaTool<{
     .superRefine(refineRecursiveTraversalInput)
     .superRefine((value, ctx) => {
       const hasFilters = !!(value.query?.trim() || value.glob?.trim() || value.extensions?.length)
-      if (hasFilters && typeof value.maxDepth !== 'number') {
+      if (hasFilters &&!isNumber(value.maxDepth)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['maxDepth'],

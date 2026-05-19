@@ -75,8 +75,8 @@ function kernelReadToFileResult(
     totalLines,
     totalChars,
     returnedChars: fileContent.length,
-    truncated: result.truncated ?? false,
-    hasMore: result.hasMore ?? false,
+    truncated:!!result.truncated,
+    hasMore:!!result.hasMore,
     nextStartLine: result.nextStartLine,
     remainingLines: result.remainingLines,
   }
@@ -84,8 +84,7 @@ function kernelReadToFileResult(
 
 function kernelHitToSearchMatch(hit: SearchHit, _contextLines: number): WorkspaceSearchMatch {
   const line = hit.range?.startLine ?? 0
-  const column =
-    typeof hit.range?.startColumn === 'number' && hit.range.startColumn > 0
+  const column =isNumber(hit.range?.startColumn) && hit.range.startColumn > 0
       ? hit.range.startColumn
       : 0
   return {
@@ -116,8 +115,8 @@ async function detectProjectInfo(
     const pkg = JSON.parse(result.content ?? '{}')
     const scripts = Object.keys(pkg.scripts ?? {})
     return {
-      name: (isPresent(pkg.name) ? pkg.name : null),
-      version: (isPresent(pkg.version) ? pkg.version : null),
+      name: (toNullable(pkg.name)),
+      version: (toNullable(pkg.version)),
       packageManager: detectPackageManager(rootPath),
       framework: detectFramework(pkg),
       language: detectJavaScriptLanguage(rootPath, pkg),
@@ -227,7 +226,7 @@ class WorkspaceDomainService {
     const limit = options.limit ?? DEFAULT_LIST_LIMIT
     const entries = await kernel.listFiles({
       path: options.path ?? '.',
-      recursive: options.recursive ?? false,
+      recursive:!!options.recursive,
       maxDepth: options.maxDepth ?? DEFAULT_LIST_MAX_DEPTH,
       maxFiles: limit + 1,
     })
@@ -299,8 +298,8 @@ class WorkspaceDomainService {
       query: options.query,
       include: options.glob ? [options.glob] : options.extensions?.map((e) => `**/*.${e}`),
       maxResults: options.limit ?? 100,
-      regex: options.regex ?? false,
-      caseSensitive: options.caseSensitive ?? false,
+      regex:!!options.regex,
+      caseSensitive:!!options.caseSensitive,
     })
     return result.hits.map((hit) => kernelHitToSearchMatch(hit, options.contextLines ?? 0))
   }
@@ -431,7 +430,7 @@ class WorkspaceDomainService {
             type: 'create_file',
             path: filePath,
             content,
-            overwrite: options?.overwrite ?? false,
+            overwrite:!!options?.overwrite,
           },
         },
       ],

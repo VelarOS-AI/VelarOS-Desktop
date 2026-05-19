@@ -148,7 +148,7 @@ class TeamRouter {
         modelRequestOptions: selected.modelRequestOptions,
         apiKey: selected.runtimeConfig.apiKey,
         baseURL: selected.runtimeConfig.baseURL,
-        adapter: (isPresent(selected.runtimeConfig.adapter) ? selected.runtimeConfig.adapter : null),
+        adapter: (toNullable(selected.runtimeConfig.adapter)),
       },
       trace: {
         category,
@@ -193,7 +193,7 @@ class TeamRouter {
         model,
         apiKey: runtimeConfig.apiKey,
         baseURL: runtimeConfig.baseURL,
-        adapter: (isPresent(runtimeConfig.adapter) ? runtimeConfig.adapter : null),
+        adapter: (toNullable(runtimeConfig.adapter)),
       },
       trace: {
         category,

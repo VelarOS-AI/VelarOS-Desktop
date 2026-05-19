@@ -17,7 +17,7 @@ class EditResults {
   }
 
   public isSkippedOrUnchangedResult(result: unknown): boolean {
-    if (!result || typeof result !== 'object') {
+    if (!result || !isObject(result)) {
       return false
     }
 
@@ -39,7 +39,7 @@ class EditResults {
   }
 
   public extractModifiedPaths(result: unknown): string[] {
-    if (!result || typeof result !== 'object') {
+    if (!result || !isObject(result)) {
       return []
     }
 
@@ -47,30 +47,30 @@ class EditResults {
 
     // @velaros/workspace kernel: applyEdit / rollback / run_batch returns changedFiles: string[]
     const changedFiles = (result as { changedFiles?: unknown }).changedFiles
-    if (Array.isArray(changedFiles)) {
+    if (isArray(changedFiles)) {
       changedFiles.forEach((p) => {
-        if (typeof p === 'string' && p) paths.push(p)
+        if (isString(p) && p) paths.push(p)
       })
     }
 
     // Legacy result shapes: path, fromPath, toPath
     for (const key of ['path', 'fromPath', 'toPath'] as const) {
       const value = (result as Record<string, unknown>)[key]
-      if (typeof value === 'string' && value) {
+      if (isString(value) && value) {
         paths.push(value)
       }
     }
 
     const files = (result as { files?: unknown }).files
-    if (Array.isArray(files)) {
+    if (isArray(files)) {
       files.forEach((file) => {
-        if (!file || typeof file !== 'object') {
+        if (!file || !isObject(file)) {
           return
         }
 
         for (const key of ['path', 'fromPath', 'toPath'] as const) {
           const value = (file as Record<string, unknown>)[key]
-          if (typeof value === 'string' && value) {
+          if (isString(value) && value) {
             paths.push(value)
           }
         }

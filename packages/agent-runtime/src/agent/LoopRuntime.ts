@@ -182,19 +182,18 @@ function extractAssistantText(message?: ModelMessage): string {
     return ''
   }
 
-  if (typeof message.content === 'string') {
+  if (isString(message.content)) {
     return message.content
   }
 
-  if (!Array.isArray(message.content)) {
+  if (!isArray(message.content)) {
     return ''
   }
 
   return message.content
     .filter(
-      (part): part is { type: 'text'; text: string } =>
-        typeof part === 'object' &&
-        part != null &&
+      (part): part is { type: 'text'; text: string } =>isObject(part) &&
+        isPresent(part) &&
         'type' in part &&
         (part as { type?: string }).type === 'text' &&
         'text' in part

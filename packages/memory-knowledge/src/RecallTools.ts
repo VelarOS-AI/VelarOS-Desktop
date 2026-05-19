@@ -74,8 +74,8 @@ function compactMemory(memory: MemoryRecord | MemorySearchResult): RichMemoryRec
     tags: memory.tags,
     createdAt: memory.createdAt,
     updatedAt: memory.updatedAt,
-    score: typeof search.score === 'number' ? search.score : undefined,
-    snippet: typeof search.snippet === 'string' ? search.snippet : undefined,
+    score:isNumber(search.score) ? search.score : undefined,
+    snippet:isString(search.snippet) ? search.snippet : undefined,
   }
 }
 
@@ -136,8 +136,8 @@ const recallMemory: VelaTool<MemoryRecallInput> = {
     })
     return {
       query,
-      workspaceRoot: (isPresent(scope.workspaceRoot) ? scope.workspaceRoot : null),
-      taskKey: (isPresent(scope.taskKey) ? scope.taskKey : null),
+      workspaceRoot: (toNullable(scope.workspaceRoot)),
+      taskKey: (toNullable(scope.taskKey)),
       count: results.length,
       memories: results.map(compactMemory),
     }
@@ -173,8 +173,8 @@ const browseMemory: VelaTool<BrowseMemoryInput> = {
       taskKey: scope.taskKey,
     })
     return {
-      workspaceRoot: (isPresent(scope.workspaceRoot) ? scope.workspaceRoot : null),
-      taskKey: (isPresent(scope.taskKey) ? scope.taskKey : null),
+      workspaceRoot: (toNullable(scope.workspaceRoot)),
+      taskKey: (toNullable(scope.taskKey)),
       count: memories.length,
       memories: memories.map(compactMemory),
     }
@@ -210,9 +210,9 @@ const lookupEntity: VelaTool<LookupEntityInput> = {
     })
     return {
       entity: name,
-      entityType: (isPresent(entity_type) ? entity_type : null),
-      workspaceRoot: (isPresent(scope.workspaceRoot) ? scope.workspaceRoot : null),
-      taskKey: (isPresent(scope.taskKey) ? scope.taskKey : null),
+      entityType: (toNullable(entity_type)),
+      workspaceRoot: (toNullable(scope.workspaceRoot)),
+      taskKey: (toNullable(scope.taskKey)),
       count: results.length,
       memories: results.map(compactMemory),
     }

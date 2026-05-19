@@ -1,3 +1,5 @@
+import '../extensions'
+
 import type { ChatProviderId } from '@velaros/core/types'
 
 import { DevOnlyGatewayProviderEnabled } from './features'
@@ -5,8 +7,6 @@ import {
   DirectOpenAICompatibleProviderIds,
   OpenRouterCompatibleProviderIds,
 } from './modelProviderManifest'
-
-import '../extensions'
 
 export {
   DirectOpenAICompatibleProviderIds,
@@ -738,13 +738,13 @@ export const KnownTeamModelCapabilityOverrides: Record<string, Partial<ModelCapa
 export const KnownModelContextWindows = new Map(
   SharedProviderCatalogs.flatMap((catalog) =>
     catalog.models
-      .filter((model) => typeof model.contextWindow === 'number')
+      .filter((model) =>isNumber(model.contextWindow))
       .map((model) => [model.id, model.contextWindow!] as const)
   )
 )
 
 const OpenRouterCompatibleModelContextWindows = new Map(
-  OpenRouterCompatibleModelCatalog.filter((model) => typeof model.contextWindow === 'number').map(
+  OpenRouterCompatibleModelCatalog.filter((model) =>isNumber(model.contextWindow)).map(
     (model) => [model.id, model.contextWindow!] as const
   )
 )
@@ -839,7 +839,7 @@ export function resolveOpenRouterCompatibleModelContextWindow(
 
   for (const candidate of candidates) {
     const contextWindow = OpenRouterCompatibleModelContextWindows.get(candidate)
-    if (typeof contextWindow === 'number') {
+    if (isNumber(contextWindow)) {
       return contextWindow
     }
   }
@@ -855,7 +855,7 @@ function resolveKnownModelContextWindow(model: string): Nullable<number> {
 
   for (const candidate of lookupCandidates) {
     const exactMatch = KnownModelContextWindows.get(candidate)
-    if (typeof exactMatch === 'number') {
+    if (isNumber(exactMatch)) {
       return exactMatch
     }
   }
@@ -895,7 +895,7 @@ function buildAirJellyModelLookupCandidates(model: string, provider?: LooseOptio
 function normalizeAirJellyBedrockAnthropicModel(candidate: string): Nullable<string> {
   const normalized = candidate.trim().toLowerCase()
   const match = /^(?:global|us|eu|apac)\.anthropic\.(.+)$/u.exec(normalized)
-  return (isPresent(match?.[1]) ? match?.[1] : null)
+  return (toNullable(match?.[1]))
 }
 
 function resolveAirJellySpecificModelContextWindow(
@@ -911,7 +911,7 @@ function resolveAirJellySpecificModelContextWindow(
     }
 
     const contextWindow = resolveKnownModelContextWindow(bedrockAnthropicModel)
-    if (typeof contextWindow === 'number') {
+    if (isNumber(contextWindow)) {
       return contextWindow
     }
   }

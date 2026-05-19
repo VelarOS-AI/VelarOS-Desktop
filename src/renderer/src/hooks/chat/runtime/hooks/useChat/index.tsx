@@ -108,13 +108,12 @@ function getContextViewRestoreBlocker(
     return null
   }
 
-  const boundaryMessage = (isPresent(session.messages[view.sourceMessageCount - 1]) ? session.messages[view.sourceMessageCount - 1] : null)
+  const boundaryMessage = (toNullable(session.messages[view.sourceMessageCount - 1]))
   if (view.sourceLastMessageId && boundaryMessage?.id !== view.sourceLastMessageId) {
     return '视图源消息边界已经变化。'
   }
 
-  if (
-    typeof view.sourceLastMessageTimestamp === 'number' &&
+  if (isNumber(view.sourceLastMessageTimestamp) &&
     boundaryMessage?.timestamp !== view.sourceLastMessageTimestamp
   ) {
     return '视图源消息时间戳已经变化。'
@@ -219,14 +218,14 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
           throw new RendererError('当前会话没有可压缩的上下文。')
         }
 
-        const lastMessage = (<T,>(value: T) => (isPresent(value) ? value : null))(session.messages.at(-1))
+        const lastMessage = toNullable(session.messages.at(-1))
         const result = await rendererIpc.chat.compactChatContext({
           sessionId,
           messages: serializeMessages(session.messages),
           sourceMessageCount: session.messages.length,
-          sourceLastMessageId: (isPresent(lastMessage?.id) ? lastMessage?.id : null),
-          sourceLastMessageTimestamp: (isPresent(lastMessage?.timestamp) ? lastMessage?.timestamp : null),
-          parentViewId: (isPresent(session.contextView?.id) ? session.contextView?.id : null),
+          sourceLastMessageId: (toNullable(lastMessage?.id)),
+          sourceLastMessageTimestamp: (toNullable(lastMessage?.timestamp)),
+          parentViewId: (toNullable(session.contextView?.id)),
           trigger,
           model: session.selectedModel || chatConfigRef.current.model,
           systemPromptAppend: chatConfigRef.current.systemPromptAppend,
@@ -550,7 +549,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const currentSession = getActiveSession(state)
   const queuedSubmissions = queuedSubmissionsBySession[currentSession.id] ?? EmptyQueuedSubmissions
   const queuedMessages = queuedSubmissions.map((item) => item.message)
-  const nextQueuedSubmission = (isPresent(queuedSubmissions[0]) ? queuedSubmissions[0] : null)
+  const nextQueuedSubmission = (toNullable(queuedSubmissions[0]))
 
   const { isLoading: isLoadingOlderMessages, loadOlderMessages } = useChatMessagePaging({
     sessionId: currentSession.id,
@@ -635,7 +634,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
         continue
       }
 
-      const lastMessage = (<T,>(value: T) => (isPresent(value) ? value : null))(session.messages.at(-1))
+      const lastMessage = toNullable(session.messages.at(-1))
       if (!lastMessage) {
         continue
       }

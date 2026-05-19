@@ -182,7 +182,7 @@ function parsePortMappingToken(token: string): number[] {
 
   const left = parsePortValue(token.slice(0, separatorIndex))
   const right = parsePortValue(token.slice(separatorIndex + 1))
-  return [left, right].filter((value): value is number => value != null)
+  return [left, right].filter((value): value is number => isPresent(value))
 }
 
 function isWhitespace(char: string): boolean {

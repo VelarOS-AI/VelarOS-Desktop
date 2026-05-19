@@ -1,8 +1,10 @@
 import ts from 'typescript'
 
 import { defineCheck } from '@velaros/arch-guard'
+import type { FixContext } from '@velaros/arch-guard/core'
 
 import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from './_shared'
+import { VelarosCodeStyleFixPhase } from './fixPhases'
 
 /**
  * 禁止"内联 null/undefined 归一化"——`x ?? null`、`x ?? undefined`、`x == null ? null : x` 这类。
@@ -15,7 +17,7 @@ import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } f
  *
  * 合并了旧的两段子规则：
  *  - nullish-fallback churn （`x ?? null/undefined`）
- *  - nullish-ternary churn  （`cond == null ? null : x` 之类）
+ *  - **`isPresent(x) ? x : null`** 与 **`(<T,>(v: T) => (isPresent(v) ? v : null))(expr)`** → **`toNullable(expr)`**（**`arch-guard run --fix`**）。
  */
 const forbidNullishChurn = defineCheck({
   id: 'velaros/code-style/forbid-nullish-churn',
@@ -25,6 +27,7 @@ const forbidNullishChurn = defineCheck({
   verifies: [
     '识别 `?? null`、`?? undefined` 这种 fallback churn（`?? null` 的修复面：toNullable）。',
     '识别 `x == null ? null : x` 这种 nullish ternary churn。',
+    '识别 **`isPresent(x) ? x : null`** 及 **单参 IIFE** 等价式 → **`toNullable(x)`**（可 **`arch-guard run --fix`**）。',
   ],
   tags: ['code-style', 'nullish-discipline'],
   defaultSeverity: 'error',
@@ -33,6 +36,54 @@ const forbidNullishChurn = defineCheck({
     for (const info of collectCodeStyleFiles(context)) {
       const sourceFile = getCachedSourceFile(context, info)
       walk(sourceFile, (node) => {
+        if (ts.isConditionalExpression(node)) {
+          const enclosingIife = enclosingIsPresentNullIifeCall(node)
+          if (enclosingIife && readIsPresentNullIifeToNullable(enclosingIife, sourceFile)) return
+          const presentCoalesce = readIsPresentNullCoalesce(node, sourceFile)
+          if (presentCoalesce) {
+            const line = lineOf(sourceFile, node)
+            const snippet = snippetOf(sourceFile, node)
+            const innerText = presentCoalesce.inner.getText(sourceFile)
+            const replacement = `toNullable(${innerText})`
+            section.add({
+              ruleId: 'is-present-null-ternary-to-nullable',
+              file: info.relativePath,
+              line,
+              message: `${info.relativePath}:${line}: "${snippet}" — \`isPresent(x) ? x : null\` 请写成 **\`${replacement}\`**（与 \`?? null\` 同语义）。`,
+              fingerprintInput: `${info.relativePath}::${line}::is-present-to-nullable`,
+              fixPhase: VelarosCodeStyleFixPhase.preferToNullableOverIsPresentNullTernary,
+              fixStartOffset: node.getStart(sourceFile),
+              applyFix: fixReplaceText(
+                info.relativePath,
+                sourceFile,
+                node,
+                replacement
+              ),
+            })
+            return
+          }
+        }
+
+        if (ts.isCallExpression(node)) {
+          const iifeArg = readIsPresentNullIifeToNullable(node, sourceFile)
+          if (iifeArg) {
+            const line = lineOf(sourceFile, node)
+            const snippet = snippetOf(sourceFile, node)
+            const replacement = `toNullable(${iifeArg.getText(sourceFile)})`
+            section.add({
+              ruleId: 'is-present-null-iife-to-nullable',
+              file: info.relativePath,
+              line,
+              message: `${info.relativePath}:${line}: "${snippet}" — IIFE 形式的 \`(v)=>(isPresent(v)?v:null)(expr)\` 请写成 **\`${replacement}\`**。`,
+              fingerprintInput: `${info.relativePath}::${line}::is-present-iife-to-nullable`,
+              fixPhase: VelarosCodeStyleFixPhase.preferToNullableOverIsPresentNullTernary,
+              fixStartOffset: node.getStart(sourceFile),
+              applyFix: fixReplaceText(info.relativePath, sourceFile, node, replacement),
+            })
+            return
+          }
+        }
+
         const fallback = readNullishFallback(node)
         if (fallback) {
           const line = lineOf(sourceFile, node)
@@ -100,6 +151,82 @@ function readNullishComparison(sourceFile: ts.SourceFile, node: ts.Node): Nullis
     expressionText: expressionNode.getText(sourceFile),
     isEquality: isEqualityOp,
     nullishKind: (leftNullish ?? rightNullish)!,
+  }
+}
+
+function unwrapExpr(expr: ts.Expression): ts.Expression {
+  let e = expr
+  while (ts.isParenthesizedExpression(e)) {
+    e = e.expression
+  }
+  return e
+}
+
+function readIsPresentNullCoalesce(
+  node: ts.ConditionalExpression,
+  sourceFile: ts.SourceFile
+): { inner: ts.Expression } | undefined {
+  if (getNullishKind(unwrapExpr(node.whenFalse)) !== 'null') return undefined
+  const cond = unwrapExpr(node.condition)
+  if (!ts.isCallExpression(cond)) return undefined
+  const callee = unwrapExpr(cond.expression)
+  if (!ts.isIdentifier(callee) || callee.text !== 'isPresent') return undefined
+  if (cond.arguments.length !== 1) return undefined
+  const condArg = cond.arguments[0]
+  if (!condArg) return undefined
+  const inner = unwrapExpr(condArg)
+  const whenTrue = unwrapExpr(node.whenTrue)
+  if (inner.getText(sourceFile) !== whenTrue.getText(sourceFile)) return undefined
+  return { inner }
+}
+
+function enclosingIsPresentNullIifeCall(node: ts.ConditionalExpression): ts.CallExpression | undefined {
+  let p: ts.Node = node.parent
+  while (ts.isParenthesizedExpression(p)) p = p.parent
+  if (!ts.isArrowFunction(p)) return undefined
+  const arrow = p
+  if (!ts.isExpression(arrow.body)) return undefined
+  if (unwrapExpr(arrow.body) !== node) return undefined
+  let outer: ts.Node = arrow.parent
+  while (ts.isParenthesizedExpression(outer)) outer = outer.parent
+  if (!ts.isCallExpression(outer)) return undefined
+  if (unwrapExpr(outer.expression) !== arrow) return undefined
+  if (outer.arguments.length !== 1) return undefined
+  return outer
+}
+
+function readIsPresentNullIifeToNullable(
+  call: ts.CallExpression,
+  sourceFile: ts.SourceFile
+): ts.Expression | undefined {
+  if (call.arguments.length !== 1) return undefined
+  const callee = unwrapExpr(call.expression)
+  if (!ts.isArrowFunction(callee)) return undefined
+  if (callee.parameters.length !== 1) return undefined
+  const param = callee.parameters[0]
+  if (!param || !ts.isIdentifier(param.name)) return undefined
+  if (!ts.isExpression(callee.body)) return undefined
+  const body = unwrapExpr(callee.body)
+  if (!ts.isConditionalExpression(body)) return undefined
+  const coalesce = readIsPresentNullCoalesce(body, sourceFile)
+  if (!coalesce) return undefined
+  const innerId = unwrapExpr(coalesce.inner)
+  if (!ts.isIdentifier(innerId) || innerId.text !== param.name.text) return undefined
+  const callArg = call.arguments[0]
+  return callArg ? unwrapExpr(callArg) : undefined
+}
+
+function fixReplaceText(
+  relativePath: string,
+  sourceFile: ts.SourceFile,
+  node: ts.Node,
+  replacement: string
+): (ctx: FixContext) => void {
+  return (ctx) => {
+    const text = ctx.readTextFile(relativePath)
+    const start = node.getStart(sourceFile)
+    const end = node.getEnd()
+    ctx.writeTextFile(relativePath, `${text.slice(0, start)}${replacement}${text.slice(end)}`)
   }
 }
 

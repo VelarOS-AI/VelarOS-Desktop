@@ -37,7 +37,7 @@ export function useChatPageWorkspaceBrowserSlice({
   } = useSessionWorkspace(sessionId, workspaceRefreshKey)
 
   const browserSurface = useChatBrowserWorkspaceSurface({
-    browserContext: (isPresent(workspaceOverview?.browserSiteContext) ? workspaceOverview?.browserSiteContext : null),
+    browserContext: (toNullable(workspaceOverview?.browserSiteContext)),
     enterBrowserSite,
     leaveBrowserSite,
     persistedBrowserNavigationHistory: persistedWorkspace.browserNavigationHistory,

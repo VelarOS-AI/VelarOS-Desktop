@@ -70,7 +70,7 @@ export function BrowserChatPopoutWindow({
   })
 
   useEventListener('beforeunload', handlePopoutBeforeUnload, {
-    enable: container != null,
+    enable: isPresent(container),
     target: (): Window | undefined => {
       const w = popoutWindowRef.current
       if (!w) {

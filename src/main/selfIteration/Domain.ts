@@ -135,15 +135,12 @@ class SelfIterationDomainService {
       throw new AppError('VALIDATION', 'Abort request workspace does not match the run workspace.')
     }
 
-    const trimmedReason =
-      typeof input.reason === 'string' ? input.reason.trim() : input.reason ?? ''
+    const trimmedReason =isString(input.reason) ? input.reason.trim() : input.reason ?? ''
     const reason = trimmedReason || 'Run aborted by external control request.'
-    const rawRequestedBy =
-      typeof input.requestedBy === 'string'
+    const rawRequestedBy =isString(input.requestedBy)
         ? input.requestedBy.trim()
         : input.requestedBy
-    const requestedBy =
-      typeof rawRequestedBy === 'string' && rawRequestedBy.length === 0
+    const requestedBy =isString(rawRequestedBy) && rawRequestedBy.length === 0
         ? null
         : toNullable(rawRequestedBy)
 
@@ -461,8 +458,7 @@ class SelfIterationDomainService {
   }
 
   private resolveIncomingOwnerSessionId(input: SelfIterationTargetStartRequest): Nullable<string> {
-    const fromChat =
-      typeof input.chatSessionId === 'string' ? input.chatSessionId.trim() : input.chatSessionId ?? ''
+    const fromChat =isString(input.chatSessionId) ? input.chatSessionId.trim() : input.chatSessionId ?? ''
     if (fromChat) {
       return fromChat
     }
@@ -498,8 +494,7 @@ class SelfIterationDomainService {
     raw: SelfIterationTargetProcessState,
     viewerChatSessionId: LooseOptional<string>
   ): SelfIterationTargetProcessState {
-    const viewerId =
-      typeof viewerChatSessionId === 'string' ? viewerChatSessionId.trim() : viewerChatSessionId ?? ''
+    const viewerId =isString(viewerChatSessionId) ? viewerChatSessionId.trim() : viewerChatSessionId ?? ''
     const ownerId = this.targetOwnerChatSessionId
 
     if (
@@ -518,8 +513,7 @@ class SelfIterationDomainService {
   private assertForeignViewerBlocked(request: SelfIterationTargetRequest): void {
     this.reconcileTargetOwnership()
 
-    const viewerId =
-      typeof request.chatSessionId === 'string'
+    const viewerId =isString(request.chatSessionId)
         ? request.chatSessionId.trim()
         : request.chatSessionId ?? ''
 

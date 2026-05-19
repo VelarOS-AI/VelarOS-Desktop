@@ -49,7 +49,7 @@ export const WebReadToolRender = memo(function WebReadToolRender({
   let badge: string | undefined
   if (chunkIndex && totalChunks) {
     badge = `${chunkIndex}/${totalChunks}`
-  } else if (sourceId != null) {
+  } else if (isPresent(sourceId)) {
     badge = sourceId
   }
 

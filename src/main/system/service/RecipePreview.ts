@@ -59,22 +59,18 @@ function assertSameBrowserOrigin(recipeUrl: string, contextUrl: string): void {
 
 /** 从 recipe skeleton 中解析用户输入定义，格式不完整的 input 会被忽略。 */
 function parseRecipeInputs(value: unknown): BrowserRecipeSkeletonStepInput[] {
-  if (!Array.isArray(value)) {
+  if (!isArray(value)) {
     return []
   }
 
   return value
     .map((input): Nullable<BrowserRecipeSkeletonStepInput> => {
-      if (!input || typeof input !== 'object') {
+      if (!input || !isObject(input)) {
         return null
       }
 
       const record = input as Partial<BrowserRecipeSkeletonStepInput>
-      if (
-        typeof record.name !== 'string' ||
-        typeof record.label !== 'string' ||
-        typeof record.type !== 'string' ||
-        typeof record.required !== 'boolean'
+      if (!isString(record.name) ||!isString(record.label) ||!isString(record.type) ||!isBoolean(record.required)
       ) {
         return null
       }
@@ -93,10 +89,7 @@ function parseRecipeInputs(value: unknown): BrowserRecipeSkeletonStepInput[] {
 function buildRecipeSkeletonPreview(path: string, content: string): BrowserRecipeSkeletonPreview {
   const parsed = JSON.parse(content) as Partial<BrowserRecipeSkeleton>
   if (
-    parsed.version !== 1 ||
-    typeof parsed.url !== 'string' ||
-    typeof parsed.title !== 'string' ||
-    typeof parsed.summary !== 'string'
+    parsed.version !== 1 ||!isString(parsed.url) ||!isString(parsed.title) ||!isString(parsed.summary)
   ) {
     throw new AppError('VALIDATION', 'recipe skeleton 格式无效。')
   }
@@ -111,10 +104,10 @@ function buildRecipeSkeletonPreview(path: string, content: string): BrowserRecip
     title: parsed.title,
     summary: parsed.summary,
     inputs,
-    stepCount: Array.isArray(parsed.suggestedSteps) ? parsed.suggestedSteps.length : 0,
+    stepCount:isArray(parsed.suggestedSteps) ? parsed.suggestedSteps.length : 0,
     requiredInputNames,
     optionalInputNames,
-    generatedAt: typeof parsed.generatedAt === 'number' ? parsed.generatedAt : 0,
+    generatedAt:isNumber(parsed.generatedAt) ? parsed.generatedAt : 0,
   }
 }
 

@@ -39,9 +39,7 @@ export class AppError extends Error {
 
     return (
       value instanceof Error &&
-      value.name === 'AppError' &&
-      typeof (value as { code?: unknown }).code === 'string' &&
-      typeof (value as { message?: unknown }).message === 'string'
+      value.name === 'AppError' &&isString((value as { code?: unknown }).code) &&isString((value as { message?: unknown }).message)
     )
   }
 
@@ -86,15 +84,15 @@ export class AppError extends Error {
   }
 
   private static findMessage(value: unknown, depth = 0): Nullable<string> {
-    if (depth > 5 || value == null) {
+    if (depth > 5 || !isPresent(value)) {
       return null
     }
 
-    if (typeof value === 'string') {
+    if (isString(value)) {
       return this.normalizeMessage(value)
     }
 
-    if (typeof value === 'number' || typeof value === 'boolean') {
+    if (isNumber(value) || isBoolean(value)) {
       return String(value)
     }
 
@@ -105,7 +103,7 @@ export class AppError extends Error {
       )
     }
 
-    if (Array.isArray(value)) {
+    if (isArray(value)) {
       for (const item of value) {
         const message = this.findMessage(item, depth + 1)
         if (message) {
@@ -115,7 +113,7 @@ export class AppError extends Error {
       return null
     }
 
-    if (typeof value === 'object') {
+    if (isObject(value)) {
       const record = value as Record<string, unknown>
       return (
         this.readStringField(record, 'message') ??
@@ -130,7 +128,7 @@ export class AppError extends Error {
   }
 
   private static getCode(value: unknown, depth = 0): Nullable<ErrorCode> {
-    if (depth > 5 || value == null) {
+    if (depth > 5 || !isPresent(value)) {
       return null
     }
 
@@ -147,7 +145,7 @@ export class AppError extends Error {
       return this.normalizeCode(error.code) ?? this.getCode(error.cause, depth + 1)
     }
 
-    if (Array.isArray(value)) {
+    if (isArray(value)) {
       for (const item of value) {
         const code = this.getCode(item, depth + 1)
         if (code) {
@@ -157,7 +155,7 @@ export class AppError extends Error {
       return null
     }
 
-    if (typeof value !== 'object') {
+    if (!isObject(value)) {
       return null
     }
 
@@ -173,7 +171,7 @@ export class AppError extends Error {
 
   private static readStringField(record: Record<string, unknown>, key: string): Nullable<string> {
     const value = record[key]
-    return typeof value === 'string' ? this.normalizeMessage(value) : null
+    return isString(value) ? this.normalizeMessage(value) : null
   }
 
   private static normalizeMessage(message: string): Nullable<string> {
@@ -191,7 +189,7 @@ export class AppError extends Error {
   }
 
   private static normalizeCode(code: unknown): Nullable<ErrorCode> {
-    if (typeof code !== 'string') {
+    if (!isString(code)) {
       return null
     }
 
@@ -204,11 +202,11 @@ export class AppError extends Error {
   }
 
   private static stringifyUnknown(value: unknown): string {
-    if (value == null) {
+    if (!isPresent(value)) {
       return String(value)
     }
 
-    if (typeof value !== 'object') {
+    if (!isObject(value)) {
       return String(value)
     }
 
@@ -219,7 +217,7 @@ export class AppError extends Error {
           return '[redacted]'
         }
 
-        if (typeof nestedValue === 'object' && nestedValue != null) {
+        if (isObject(nestedValue) && isPresent(nestedValue)) {
           if (seen.has(nestedValue)) {
             return '[circular]'
           }
@@ -257,17 +255,13 @@ export class AppError extends Error {
   }
 
   private static isSerializedError(value: unknown): value is SerializedError {
-    return (
-      typeof value === 'object' &&
-      value != null &&
+    return (isObject(value) &&
+      isPresent(value) &&
       'code' in value &&
-      'message' in value &&
-      typeof (value as { code: unknown }).code === 'string' &&
-      typeof (value as { message: unknown }).message === 'string' &&
-      (!('context' in value) ||
-        typeof (value as { context: unknown }).context === 'object' ||
+      'message' in value &&isString((value as { code: unknown }).code) &&isString((value as { message: unknown }).message) &&
+      (!('context' in value) ||isObject((value as { context: unknown }).context) ||
         !isPresent((value as { context: unknown }).context) ||
-        (value as { context: unknown }).context == null)
+        !isPresent((value as { context: unknown }).context))
     )
   }
 }

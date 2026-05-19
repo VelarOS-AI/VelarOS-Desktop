@@ -33,8 +33,7 @@ function arboristTreeRowOuterStyle(
   entry: Pick<WorkbenchDirectoryEntry, 'path'>
 ): CSSProperties {
   const base = style ?? {}
-  const indent =
-    typeof base.paddingLeft === 'number'
+  const indent =isNumber(base.paddingLeft)
       ? base.paddingLeft
       : Number.parseFloat(String(base.paddingLeft ?? '0')) || 0
 

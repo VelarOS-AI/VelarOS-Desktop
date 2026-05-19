@@ -95,7 +95,7 @@ class ExecutionStore {
 
   /** 可空读取执行记录。 */
   public get(executionId: string): Nullable<ExecutionRecord> {
-    return (<T,>(value: T) => (isPresent(value) ? value : null))(this.executions.get(executionId))
+    return toNullable(this.executions.get(executionId))
   }
 
   /** 必须存在的读取，不存在时抛错。 */
@@ -201,7 +201,7 @@ class ExecutionStore {
     statuses: Array<ExecutionRecord['status']>
   ): Nullable<ExecutionRecord> {
     return (
-      (<T,>(value: T) => (isPresent(value) ? value : null))([...this.executions.values()]
+      toNullable([...this.executions.values()]
         .filter(
           (record) => record.sourceSessionId === sourceSessionId && statuses.includes(record.status)
         )
@@ -222,7 +222,7 @@ class ExecutionStore {
       }
 
       const parsed = JSON.parse(raw) as Partial<PersistedExecutionStoreFile>
-      if (!Array.isArray(parsed.executions)) {
+      if (!isArray(parsed.executions)) {
         return
       }
 
@@ -378,14 +378,8 @@ class ExecutionStore {
 
   /** 粗略校验持久化对象是否像 ExecutionRecord。 */
   private isExecutionRecord(value: unknown): value is ExecutionRecord {
-    return (
-      typeof value === 'object' &&
-      value != null &&
-      typeof Reflect.get(value, 'id') === 'string' &&
-      typeof Reflect.get(value, 'sourceSessionId') === 'string' &&
-      typeof Reflect.get(value, 'status') === 'string' &&
-      Array.isArray(Reflect.get(value, 'tasks')) &&
-      Array.isArray(Reflect.get(value, 'events'))
+    return (isObject(value) &&
+      isPresent(value) &&isString((Reflect.get(value, 'id'))) &&isString((Reflect.get(value, 'sourceSessionId'))) &&isString((Reflect.get(value, 'status'))) &&isArray((Reflect.get(value, 'tasks'))) &&isArray((Reflect.get(value, 'events')))
     )
   }
 

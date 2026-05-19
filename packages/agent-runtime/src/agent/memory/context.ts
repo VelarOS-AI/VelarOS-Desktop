@@ -20,8 +20,8 @@ class CodingMemoryContext {
   public buildCodingRecallContext(options: BuildCodingRecallContextOptions): Nullable<string> {
     const sections: string[] = []
     const userTask = this.textHelper.extractLatestUserText(options.initialMessages)
-    const projectMemory = (isPresent(options.projectMemory) ? options.projectMemory : null)
-    const taskMemory = (isPresent(options.taskMemory) ? options.taskMemory : null)
+    const projectMemory = (toNullable(options.projectMemory))
+    const taskMemory = (toNullable(options.taskMemory))
     const recentSessions = (options.recentSessions ?? []).slice(0, 3)
     const currentPaths = (options.currentPaths ?? []).slice(0, 6)
     const taskPathHints = (options.taskPathHints ?? []).slice(0, 6)
@@ -209,8 +209,8 @@ class CodingMemoryContext {
     options: BuildCodingStrategyContextOptions,
   ): Nullable<CodingStrategySnapshot> {
     const recentSessions = options.recentSessions ?? []
-    const projectProfile = this.metadataHelper.buildRecallProfile((isPresent(options.projectMemory) ? options.projectMemory : null), recentSessions)
-    const taskProfile = this.metadataHelper.buildRecallProfile((isPresent(options.taskMemory) ? options.taskMemory : null), recentSessions)
+    const projectProfile = this.metadataHelper.buildRecallProfile((toNullable(options.projectMemory)), recentSessions)
+    const taskProfile = this.metadataHelper.buildRecallProfile((toNullable(options.taskMemory)), recentSessions)
     const pathSignals: string[] = [
       ...(options.currentPaths ?? []),
       ...(options.taskPathHints ?? []),
@@ -243,7 +243,7 @@ class CodingMemoryContext {
       this.metadataHelper.mergeStringValues(taskProfile.preferredToolFlow, projectProfile.preferredToolFlow, 6),
       6,
     )
-    const verificationNote = (isPresent(options.verificationPlan?.notes?.[0]) ? options.verificationPlan?.notes?.[0] : null)
+    const verificationNote = (toNullable(options.verificationPlan?.notes?.[0]))
 
     if (
       focusPaths.isEmpty

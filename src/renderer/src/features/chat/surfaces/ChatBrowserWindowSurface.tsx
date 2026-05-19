@@ -117,7 +117,7 @@ function ChatBrowserMainPane({
     <BrowserWorkspaceStage
       viewportRef={stage.viewportRef}
       webviewRef={stage.webviewRef}
-      currentUrl={(<T,>(value: T) => (isPresent(value) ? value : null))(stage.addressUrl ?? browserSurface.browserContext?.url)}
+      currentUrl={toNullable(stage.addressUrl ?? browserSurface.browserContext?.url)}
       currentUrlLabel={stage.addressLabel}
       isNavigating={stage.isNavigating}
       isPagePending={stage.isPagePending}

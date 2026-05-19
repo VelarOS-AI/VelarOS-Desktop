@@ -9,8 +9,8 @@ class BrowserPageScrollScriptBuilder {
       amount: this.clampInteger(options.amount, 1, 5000, 600),
       x: this.clampInteger(options.x, -10000, 10000, 0),
       y: this.clampInteger(options.y, -10000, 10000, 0),
-      hasExplicitX: typeof options.x === 'number',
-      hasExplicitY: typeof options.y === 'number',
+      hasExplicitX:isNumber(options.x),
+      hasExplicitY:isNumber(options.y),
     })
 
     return `(() => {

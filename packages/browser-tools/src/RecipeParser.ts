@@ -52,10 +52,9 @@ function parseRecipeSkeleton(path: string, content: string): BrowserRecipeSkelet
 
   // 最小结构校验：version=1 且包含 suggestedSteps。
   if (
-    !parsed ||
-    typeof parsed !== 'object' ||
+    !parsed || !isObject(parsed) ||
     (parsed as { version?: unknown }).version !== 1 ||
-    !Array.isArray((parsed as { suggestedSteps?: unknown }).suggestedSteps)
+    !isArray((parsed as { suggestedSteps?: unknown }).suggestedSteps)
   ) {
     throw new AppError('VALIDATION', `无效的 recipe skeleton：${path}`)
   }
@@ -74,15 +73,11 @@ function parseBrowserPageSnapshot(path: string, content: string): BrowserPageIns
 
   // 快照必须包含 inspectPage 产出的核心字段。
   if (
-    !parsed ||
-    typeof parsed !== 'object' ||
-    typeof (parsed as { url?: unknown }).url !== 'string' ||
-    typeof (parsed as { title?: unknown }).title !== 'string' ||
-    !Array.isArray((parsed as { headings?: unknown }).headings) ||
-    !Array.isArray((parsed as { links?: unknown }).links) ||
-    !Array.isArray((parsed as { actions?: unknown }).actions) ||
-    !Array.isArray((parsed as { formFields?: unknown }).formFields) ||
-    typeof (parsed as { capturedAt?: unknown }).capturedAt !== 'number'
+    !parsed || !isObject(parsed) ||!isString((parsed as { url?: unknown }).url) ||!isString((parsed as { title?: unknown }).title) ||
+    !isArray((parsed as { headings?: unknown }).headings) ||
+    !isArray((parsed as { links?: unknown }).links) ||
+    !isArray((parsed as { actions?: unknown }).actions) ||
+    !isArray((parsed as { formFields?: unknown }).formFields) ||!isNumber((parsed as { capturedAt?: unknown }).capturedAt)
   ) {
     throw new AppError('VALIDATION', `无效的页面快照：${path}`)
   }
@@ -101,14 +96,8 @@ function parseBrowserRecipeRunRecord(path: string, content: string): BrowserReci
 
   // run record 只做必要字段校验，兼容未来追加字段。
   if (
-    !parsed ||
-    typeof parsed !== 'object' ||
-    typeof (parsed as { recipePath?: unknown }).recipePath !== 'string' ||
-    typeof (parsed as { recipeUrl?: unknown }).recipeUrl !== 'string' ||
-    typeof (parsed as { recipeTitle?: unknown }).recipeTitle !== 'string' ||
-    typeof (parsed as { startedAt?: unknown }).startedAt !== 'number' ||
-    typeof (parsed as { finishedAt?: unknown }).finishedAt !== 'number' ||
-    !Array.isArray((parsed as { stepResults?: unknown }).stepResults)
+    !parsed || !isObject(parsed) ||!isString((parsed as { recipePath?: unknown }).recipePath) ||!isString((parsed as { recipeUrl?: unknown }).recipeUrl) ||!isString((parsed as { recipeTitle?: unknown }).recipeTitle) ||!isNumber((parsed as { startedAt?: unknown }).startedAt) ||!isNumber((parsed as { finishedAt?: unknown }).finishedAt) ||
+    !isArray((parsed as { stepResults?: unknown }).stepResults)
   ) {
     throw new AppError('VALIDATION', `无效的运行记录：${path}`)
   }

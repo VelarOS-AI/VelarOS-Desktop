@@ -69,8 +69,8 @@ class SystemSearch {
   ): Promise<SystemGlobalSearchResult> {
     const limit = this.normalizeLimit(options.limit)
     const maxDepth = this.normalizeMaxDepth(options.maxDepth, DEFAULT_PATH_MAX_DEPTH)
-    const includeHidden = options.includeHidden ?? false
-    const unrestricted = options.unrestricted ?? false
+    const includeHidden =!!options.includeHidden
+    const unrestricted =!!options.unrestricted
     const extensions = this.createExtensionSet(options.extensions)
     const entryTypes = this.normalizeEntryTypes(options.entryTypes)
     const pathMatchMode = options.pathMatchMode ?? DEFAULT_PATH_MATCH_MODE
@@ -122,15 +122,15 @@ class SystemSearch {
   ): Promise<SystemGlobalSearchResult> {
     const limit = this.normalizeLimit(options.limit)
     const maxDepth = this.normalizeMaxDepth(options.maxDepth, DEFAULT_CONTENT_MAX_DEPTH)
-    const includeHidden = options.includeHidden ?? false
-    const unrestricted = options.unrestricted ?? false
+    const includeHidden =!!options.includeHidden
+    const unrestricted =!!options.unrestricted
     const extensions = this.createExtensionSet(options.extensions)
     const maxResultsPerFile = Math.max(
       1,
       Math.min(options.maxResultsPerFile ?? DEFAULT_MAX_RESULTS_PER_FILE, 20)
     )
-    const caseSensitive = options.caseSensitive ?? false
-    const regex = options.regex ?? false
+    const caseSensitive =!!options.caseSensitive
+    const regex =!!options.regex
     const matcher = regex ? new RegExp(query, caseSensitive ? 'g' : 'gi') : null
     const matches: WorkspaceSearchMatch[] = []
 
@@ -270,7 +270,7 @@ class SystemSearch {
     )
     const rawScore = scorePathMatch(relativePath, [args.query])
     const score = rawScore > 0 ? rawScore : null
-    if (score == null) {
+    if (!isPresent(score)) {
       return
     }
 

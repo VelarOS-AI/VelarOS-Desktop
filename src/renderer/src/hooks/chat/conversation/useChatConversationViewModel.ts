@@ -96,8 +96,7 @@ export function useChatConversationViewModel({
   )
   const streamingAssistantMessage =
     isStreaming && messages.last?.role === 'assistant' ? messages.last : undefined
-  const hasStreamingThinkingBlock =
-    streamingAssistantMessage?.blocks.some((block) => block.type === 'thinking') ?? false
+  const hasStreamingThinkingBlock =!!streamingAssistantMessage?.blocks.some((block) => block.type === 'thinking')
   const conversationState = useMemo<ChatConversationState>(
     () => ({
       sessionId: currentSession.id,

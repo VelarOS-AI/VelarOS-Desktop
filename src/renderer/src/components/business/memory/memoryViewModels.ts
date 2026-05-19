@@ -2,7 +2,7 @@ import { MemoryIndexStatuses, MemoryKinds, MemoryMatchTypes } from '@shared/cons
 import type { MemoryKind, MemoryRecord, MemorySearchResult } from '@shared/types'
 import type { MessageKey } from '@/i18n'
 
-const log = globalThis.Log != null ? globalThis.Log.tag('memory-view-models') : null
+const log = Log.tag('memory-view-models')
 
 export type MemoryFilterKind = 'all' | MemoryKind
 
@@ -75,7 +75,7 @@ export function formatDateTime(locale: string, timestamp: number): string {
 }
 
 export function formatScore(score?: number): Nullable<string> {
-  if (typeof score !== 'number' || Number.isNaN(score)) {
+  if (!isNumber(score) || Number.isNaN(score)) {
     return null
   }
 
@@ -111,13 +111,13 @@ export function parseMetadata(value: string): Nullable<Record<string, unknown>> 
 
   try {
     const parsed = JSON.parse(value)
-    if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
+    if (!isPlainObject(parsed)) {
       return null
     }
 
-    return parsed as Record<string, unknown>
+    return parsed
   } catch (error) {
-    log?.debug('解析 memory metadata 失败，按无效 metadata 处理', {
+    log.debug('解析 memory metadata 失败，按无效 metadata 处理', {
       error: String(error),
     })
     return null

@@ -56,7 +56,7 @@ export function deriveCommitPanelSelectedItem(
   selectedFilePath: Nullable<string>
 ): Nullable<WorkbenchGitChangeItem> {
   return (
-    (<T,>(value: T) => (isPresent(value) ? value : null))((selectedChangePath
+    toNullable((selectedChangePath
       ? changeItems.find((item) => item.path === selectedChangePath)
       : undefined) ??
     (selectedFilePath ? changeItems.find((item) => item.path === selectedFilePath) : undefined) ??
@@ -133,7 +133,7 @@ export function resolveRelativeCommitPanelPath(
         : visibleChangeItems.length - 1
       : Math.min(Math.max(selectedIndex + offset, 0), visibleChangeItems.length - 1)
 
-  return (isPresent(visibleChangeItems[nextIndex]?.path) ? visibleChangeItems[nextIndex]?.path : null)
+  return (toNullable(visibleChangeItems[nextIndex]?.path))
 }
 
 export function isCommitPanelEditableKeyboardTarget(

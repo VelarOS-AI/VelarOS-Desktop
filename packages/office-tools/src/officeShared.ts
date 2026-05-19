@@ -151,7 +151,7 @@ export { OfficeDocumentProcessCapability, OfficeDocumentWriteCapability }
 type ToolContext = OfficeToolContext
 
 /** 以当前模块为基准创建 require，用于加载 CJS 依赖。 */
-const officeModuleRequireBase = typeof __filename === 'string' ? __filename : import.meta.url
+const officeModuleRequireBase =isString(__filename) ? __filename : import.meta.url
 export const requireFromOfficeModule = createRequire(officeModuleRequireBase)
 
 // ─── Shared result helpers ─────────────────────────────────────────────────────
@@ -339,9 +339,8 @@ export async function getFileStats(path: string): Promise<Nullable<Awaited<Retur
   try {
     return await stat(path)
   } catch (error) {
-    if (
-      typeof error === 'object' &&
-      error != null &&
+    if (isObject(error) &&
+      isPresent(error) &&
       'code' in error &&
       (error as { code?: string }).code === 'ENOENT'
     ) {

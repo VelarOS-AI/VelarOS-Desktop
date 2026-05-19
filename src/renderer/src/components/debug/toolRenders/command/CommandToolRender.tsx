@@ -41,19 +41,19 @@ const CommandToolRender = memo(
       ? (block.result as unknown as WorkspaceCommandResult)
       : null
     const command = result?.command ?? args.command ?? ''
-    const cwd = (<T,>(value: T) => (isPresent(value) ? value : null))(result?.cwd ?? args.cwd)
+    const cwd = toNullable(result?.cwd ?? args.cwd)
     const tone = getStatusTone(block, result)
     const purpose = inferCommandPurpose(
       command,
       locale,
       result?.verification,
-      (isPresent(result?.backgroundProcess) ? result?.backgroundProcess : null)
+      (toNullable(result?.backgroundProcess))
     )
     const summary = block.error ?? summarizeOutput(result, locale)
     const statusLabel = getToolStatusLabel(block, locale)
     const stdout = result?.stdout ? truncateLocalizedCommandOutput(result.stdout, locale) : ''
     const stderr = result?.stderr ? truncateLocalizedCommandOutput(result.stderr, locale) : ''
-    const backgroundProcess = (isPresent(result?.backgroundProcess) ? result?.backgroundProcess : null)
+    const backgroundProcess = (toNullable(result?.backgroundProcess))
     const displayCommand = command && formatPathForDisplay ? formatPathForDisplay(command) : command
     const displayCwd = cwd && formatPathForDisplay ? formatPathForDisplay(cwd) : cwd
     const displayBackgroundProcess =
@@ -66,7 +66,7 @@ const CommandToolRender = memo(
           }
         : backgroundProcess
     const compactLine = [purpose.trim().replace(/[。.]$/, ''), displayCommand, summary]
-      .filter((value): value is string => typeof value === 'string' && !value.isBlank)
+      .filter((value): value is string => isNonBlankString(value))
       .join(' · ')
 
     if (compact) {

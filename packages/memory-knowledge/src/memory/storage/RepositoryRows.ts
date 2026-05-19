@@ -140,23 +140,23 @@ class MemoryRows {
       params.push(...kindWhere.params)
     }
 
-    if (typeof options.source === 'string' && !options.source.isBlank) {
+    if (isNonBlankString(options.source)) {
       filters.push(`${prefix}source = ?`)
       params.push(options.source.trim())
     }
 
-    if (typeof options.workspaceRoot === 'string' && !options.workspaceRoot.isBlank) {
+    if (isNonBlankString(options.workspaceRoot)) {
       // workspaceRoot/taskKey 存在 metadata_json 中，用 json_extract 做精确过滤。
       filters.push(`json_extract(${prefix}metadata_json, '$.workspaceRoot') = ?`)
       params.push(options.workspaceRoot.trim())
     }
 
-    if (typeof options.taskKey === 'string' && !options.taskKey.isBlank) {
+    if (isNonBlankString(options.taskKey)) {
       filters.push(`json_extract(${prefix}metadata_json, '$.taskKey') = ?`)
       params.push(options.taskKey.trim())
     }
 
-    if (typeof options.createdAfter === 'number' && options.createdAfter > 0) {
+    if (isNumber(options.createdAfter) && options.createdAfter > 0) {
       filters.push(`${prefix}created_at > ?`)
       params.push(options.createdAfter)
     }
@@ -223,7 +223,7 @@ class MemoryRows {
       params.push(...statusWhere.params)
     }
 
-    if ((options.includeOutdated ?? false) && runtime) {
+    if ((!!options.includeOutdated) && runtime) {
       // runtime 变化或历史 hash 缺失时，即使状态是 ready 也需要重建索引。
       candidateFilters.push(
         `(index_status = ? AND (embedding_provider <> ? OR embedding_model <> ? OR index_text_hash = ''))`

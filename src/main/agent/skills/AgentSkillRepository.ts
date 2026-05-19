@@ -74,7 +74,7 @@ class AgentSkillRepository {
     for (let i = 0; i < current.length; i += 1) {
       // 任一 provider 没实现 getVersion 时（null），强制 reload；
       // 这样新增 provider 的接入方默认是“即时生效”的保守语义。
-      if (current[i] == null || current[i] !== this.lastProviderVersions[i]) {
+      if (!isPresent(current[i]) || current[i] !== this.lastProviderVersions[i]) {
         this.reload()
         return
       }
@@ -82,7 +82,7 @@ class AgentSkillRepository {
   }
 
   private snapshotProviderVersions(): Array<Nullable<string>> {
-    return this.providers.map((provider) => (<T,>(value: T) => (isPresent(value) ? value : null))(provider.getVersion?.()))
+    return this.providers.map((provider) => toNullable(provider.getVersion?.()))
   }
 
   private register(skill: AgentSkillDefinition): void {

@@ -74,7 +74,7 @@ function normalizeChatStreamingStore(candidate?: Partial<ChatStreamingStore>): C
   }
 
   return {
-    streaming: candidate.streaming ?? false,
+    streaming:!!candidate.streaming,
     activeStreamingSessionIds:
       candidate.activeStreamingSessionIds instanceof Set
         ? candidate.activeStreamingSessionIds

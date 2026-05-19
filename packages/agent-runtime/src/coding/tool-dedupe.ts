@@ -38,11 +38,11 @@ interface CodingToolCallDeduperOptions {
 }
 
 function normalizeToolCallFingerprintValue(value: unknown): unknown {
-  if (Array.isArray(value)) {
+  if (isArray(value)) {
     return value.map(normalizeToolCallFingerprintValue)
   }
 
-  if (!value || typeof value !== 'object') {
+  if (!value || !isObject(value)) {
     return value
   }
 
@@ -112,19 +112,19 @@ function normalizeWorkspacePathForDedupe(raw: string): LooseOptional<string> {
 function collectWorkspaceEditFailurePaths(args: Record<string, unknown>): string[] {
   const paths: string[] = []
   const operations = args.operations
-  if (Array.isArray(operations)) {
+  if (isArray(operations)) {
     for (const operation of operations) {
-      if (!operation || typeof operation !== 'object') continue
+      if (!operation || !isObject(operation)) continue
       const op = operation as Record<string, unknown>
       const candidate = op.path ?? op.from
-      if (typeof candidate === 'string' && candidate.trim()) {
+      if (isNonBlankString(candidate)) {
         const normalized = normalizeWorkspacePathForDedupe(candidate)
         if (normalized) paths.push(normalized)
       }
     }
   }
   const transactionId = args.transactionId
-  if (typeof transactionId === 'string' && transactionId.trim()) {
+  if (isNonBlankString(transactionId)) {
     // transactionId 是 kernel 给的 opaque ID，不走路径 normalize；前缀区分避免和真实路径冲突。
     paths.push(`tx:${transactionId.trim()}`)
   }
@@ -294,7 +294,7 @@ class ToolCallDeduper {
     if ((paths as string[]).isEmpty || this.lastWorkspaceEditFailures.size === 0) return
     const touched = new Set<string>()
     for (const raw of paths) {
-      if (typeof raw !== 'string') continue
+      if (!isString(raw)) continue
       const normalized = normalizeWorkspacePathForDedupe(raw)
       if (normalized) touched.add(normalized)
     }

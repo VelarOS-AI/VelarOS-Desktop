@@ -89,7 +89,7 @@ class OpenAIModelAdapter extends ModelAdapter {
     options?: ModelRequestOptions
   ): NormalizedOpenRouterRouting {
     const routing = options?.openRouter
-    const useFreeModelsForDebug = routing?.useFreeModelsForDebug ?? false
+    const useFreeModelsForDebug =!!routing?.useFreeModelsForDebug
 
     if (useFreeModelsForDebug) {
       return {
@@ -132,7 +132,7 @@ class OpenAIModelAdapter extends ModelAdapter {
     }
 
     const rawBody = init?.body
-    if (typeof rawBody !== 'string') {
+    if (!isString(rawBody)) {
       return init
     }
 
@@ -168,13 +168,9 @@ class OpenAIModelAdapter extends ModelAdapter {
     plugins: unknown,
     allowedModels: string[]
   ): Array<Record<string, unknown>> {
-    const existingPlugins = Array.isArray(plugins)
+    const existingPlugins =isArray(plugins)
       ? plugins.filter(
-          (plugin): plugin is Record<string, unknown> =>
-            !!plugin &&
-            typeof plugin === 'object' &&
-            !Array.isArray(plugin) &&
-            plugin.id !== 'auto-router'
+          (plugin): plugin is Record<string, unknown> =>isPlainObject(plugin) && (plugin).id !== 'auto-router'
         )
       : []
 
@@ -192,9 +188,8 @@ class OpenAIModelAdapter extends ModelAdapter {
     provider: unknown,
     providerPreferences: OpenRouterProviderRoutingPreferences
   ): Record<string, unknown> {
-    const existingProvider =
-      !!provider && typeof provider === 'object' && !Array.isArray(provider)
-        ? (provider as Record<string, unknown>)
+    const existingProvider =isPlainObject(provider)
+        ? (provider)
         : {}
 
     return {

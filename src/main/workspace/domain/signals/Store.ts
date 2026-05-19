@@ -121,12 +121,12 @@ class WorkspaceAgentSignalsStore {
 
     const sel = snap.selection
     const selText =
-      sel && typeof sel.startLine === 'number' && typeof sel.endLine === 'number'
+      sel && isNumber(sel.startLine) && isNumber(sel.endLine)
         ? ` 第 ${sel.startLine}-${sel.endLine} 行${
-          typeof sel.startColumn === 'number' && typeof sel.endColumn === 'number'
-            ? `（第 ${sel.startColumn}-${sel.endColumn} 列）。`
-            : '。'}`
-        : ''
+            isNumber(sel.startColumn) && isNumber(sel.endColumn)
+              ? `（第 ${sel.startColumn}-${sel.endColumn} 列）。`
+              : '。'}`
+          : ''
     return (
       `工作台编辑器焦点：${snap.relativePath}。${selText} ` +
       `需要文件内容时，优先使用 velaros_workspace_read 读取该区域附近的有界窗口。`

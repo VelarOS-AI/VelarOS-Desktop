@@ -12,7 +12,7 @@ import { getToolDetailItems, normalizeInline } from '@utils/tool/toolCallSummary
 
 function getCurrentPlanDetailStep(steps: PlanToolStepPreview[]): Nullable<PlanToolStepPreview> {
   return (
-    (<T,>(value: T) => (isPresent(value) ? value : null))(steps.find((step) => ['delegated', 'running', 'in_progress'].includes(step.status)) ??
+    toNullable(steps.find((step) => ['delegated', 'running', 'in_progress'].includes(step.status)) ??
     steps.find((step) => step.status === 'pending') ??
     steps[steps.length - 1])
   )
@@ -51,7 +51,7 @@ function getPlanMergedDetail(block: ToolCallBlockType): Nullable<string> {
 
   const objective = getVisiblePlanObjective(currentStep)
   return [currentStep.title, objective ?? visibleExplanation]
-    .filter((value): value is string => typeof value === 'string' && !value.isBlank)
+    .filter((value): value is string => isNonBlankString(value))
     .join(' · ')
 }
 
@@ -67,7 +67,7 @@ export function getMergedToolDetails(
     const blockDetails =
       block.toolName === 'update_plan'
         ? [getPlanMergedDetail(block)].filter(
-            (detail): detail is string => typeof detail === 'string' && !detail.isBlank
+            (detail): detail is string => isNonBlankString(detail)
           )
         : getToolDetailItems(block, formatPathForDisplay, locale)
 

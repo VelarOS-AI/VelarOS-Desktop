@@ -75,16 +75,16 @@ function createReplacer(seen: WeakSet<object>) {
     if (value instanceof Error) {
       return serializeError(value)
     }
-    if (typeof value === 'bigint') {
+    if (isBigInt(value)) {
       return value.toString()
     }
-    if (typeof value === 'function') {
+    if (isFunction(value)) {
       return `[Function ${value.name || 'anonymous'}]`
     }
-    if (typeof value === 'symbol') {
+    if (isSymbol(value)) {
       return value.toString()
     }
-    if (typeof value === 'object' && isNotNull(value)) {
+    if (isObject(value) && isNotNull(value)) {
       if (seen.has(value)) {
         return '[Circular]'
       }

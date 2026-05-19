@@ -282,12 +282,12 @@ class ExecutionRecords {
       roleId: input.roleId,
       workflowType: input.workflowType ?? resolvedWorkflow.workflowType,
       expectedOutput: input.expectedOutput ?? resolvedWorkflow.expectedOutput,
-      delegatedByRoleId: (isPresent(input.delegatedByRoleId) ? input.delegatedByRoleId : null),
-      delegation: (isPresent(input.delegation) ? input.delegation : null),
+      delegatedByRoleId: (toNullable(input.delegatedByRoleId)),
+      delegation: (toNullable(input.delegation)),
       suggestedNextRoles: resolvedWorkflow.suggestedNextRoles,
       executionPlan: resolvedWorkflow.executionPlan,
       recommendedAction: null,
-      linkedPlanStepId: (isPresent(input.linkedPlanStepId) ? input.linkedPlanStepId : null),
+      linkedPlanStepId: (toNullable(input.linkedPlanStepId)),
       parentTaskId: input.parentTaskId ?? execution.currentTaskId,
       status: 'pending',
       createdAt: now,
@@ -548,7 +548,7 @@ class ExecutionRecords {
     this.log.debug('execution plan updated', {
       executionId,
       taskId: task.id,
-      explanation: (isPresent(input.explanation) ? input.explanation : null),
+      explanation: (toNullable(input.explanation)),
       stepCount: nextPlan.length,
     })
     this.store.emitDebug(executionId)

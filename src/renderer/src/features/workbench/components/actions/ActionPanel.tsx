@@ -149,7 +149,7 @@ export function ActionPanel({
       })),
     [openTabs]
   )
-  const suggestedCommand = (<T,>(value: T) => (isPresent(value) ? value : null))(runConfigurations[0]?.command ?? commandSuggestions[0]?.command)
+  const suggestedCommand = toNullable(runConfigurations[0]?.command ?? commandSuggestions[0]?.command)
   const languagePluginRecommendations = useMemo(
     () =>
       recommendWorkbenchLanguagePlugins({
@@ -289,7 +289,7 @@ export function ActionPanel({
       run.verificationEvidence?.command
         ? `${t('workbench.actionRunVerificationCommand')}: ${run.verificationEvidence.command}`
         : null,
-      (isPresent(run.verificationEvidence?.summary) ? run.verificationEvidence?.summary : null),
+      (toNullable(run.verificationEvidence?.summary)),
     ].filter((line): line is string => !!line)
 
     return lines.join('\n')
@@ -328,8 +328,8 @@ export function ActionPanel({
       const run = createWorkbenchActionRun({
         projectId: owningProjectId,
         actionId: selectedAction.id,
-        targetPath: (<T,>(value: T) => (isPresent(value) ? value : null))(selectedFilePath ?? selectedEntry?.path),
-        command: (isPresent(selectedAction.command) ? selectedAction.command : null),
+        targetPath: toNullable(selectedFilePath ?? selectedEntry?.path),
+        command: (toNullable(selectedAction.command)),
         prompt: actionPrompt,
       })
       const handoff = writeWorkbenchChatDraftHandoff(

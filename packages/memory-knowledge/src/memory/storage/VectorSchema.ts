@@ -13,7 +13,7 @@ function findSingleColumnIndex(
   indices: ScalarIndexDescriptor[],
   column: string
 ): Nullable<ScalarIndexDescriptor> {
-  return (<T,>(value: T) => (isPresent(value) ? value : null))(indices.find((index) => index.columns.length === 1 && index.columns[0] === column))
+  return toNullable(indices.find((index) => index.columns.length === 1 && index.columns[0] === column))
 }
 
 /** 判断现有索引类型是否满足期望；LanceDB 返回值大小写可能不完全稳定。 */

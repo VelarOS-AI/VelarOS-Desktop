@@ -125,7 +125,7 @@ class DevEnvironmentAnalyzer {
       .filter((association) =>
         projectContext?.project.path
           ? association.project?.path === projectContext.project.path
-          : association.project != null
+          : isPresent(association.project)
       )
       .slice(0, processLimit)
     const risks = this.collectEnvironmentRisks(systemMetrics, projectContext, recentLogs)
@@ -160,8 +160,8 @@ class DevEnvironmentAnalyzer {
     sessionId: string,
     options: SystemDevRuntimeDiagnosisOptions = {}
   ): Promise<SystemDevRuntimeDiagnosis> {
-    const targetPort = (isPresent(options.port) ? options.port : null)
-    const targetPid = (isPresent(options.pid) ? options.pid : null)
+    const targetPort = (toNullable(options.port))
+    const targetPid = (toNullable(options.pid))
     const explicitProjectPath = options.path?.trim()
       ? this.projectAnalyzer.resolveProjectPath(sessionId, options.path)
       : null
@@ -179,7 +179,7 @@ class DevEnvironmentAnalyzer {
         openPortLimit: 120,
         processQuery: {
           limit: 24,
-          ...(targetPid == null ? {} : { pid: targetPid }),
+          ...(!isPresent(targetPid) ? {} : { pid: targetPid }),
           includeCwd: true,
           onlyCurrentUser: true,
         },
@@ -192,39 +192,39 @@ class DevEnvironmentAnalyzer {
       )
     )
     const relatedPorts = (snapshot.openPorts ?? []).filter((entry) => {
-      if (targetPid != null && entry.pid === targetPid) {
+      if (isPresent(targetPid) && entry.pid === targetPid) {
         return true
       }
 
-      return targetPort != null ? entry.port === targetPort : false
+      return isPresent(targetPort) ? entry.port === targetPort : false
     })
 
     // 解析项目优先级：显式路径 > 端口进程 cwd > 活跃项目。
     const resolvedProjectPath =
-      (<T,>(value: T) => (isPresent(value) ? value : null))(explicitProjectPath ??
+      toNullable(explicitProjectPath ??
       relatedPorts.find((entry) => entry.cwd)?.cwd ??
       activeProject.project?.path)
     const projectContext = resolvedProjectPath
       ? await this.projectAnalyzer.buildProjectContextFromProject(
           sessionId,
-          (<T,>(value: T) => (isPresent(value) ? value : null))((await this.projectAnalyzer.resolveProjectForContext(
+          toNullable(await this.projectAnalyzer.resolveProjectForContext(
             sessionId,
             { path: resolvedProjectPath },
             snapshot
-          ))),
+          )),
           snapshot
         )
       : null
     const relatedProcesses = this.projectAnalyzer
       .buildProcessProjectAssociationsFromSnapshot(snapshot, {
         ...options,
-        ...(targetPid == null ? {} : { pid: targetPid }),
+        ...(!isPresent(targetPid) ? {} : { pid: targetPid }),
         limit: 8,
         includeUnmatched: true,
         onlyCurrentUser: true,
       })
       .filter((association) => {
-        if (targetPid != null) {
+        if (isPresent(targetPid)) {
           return association.process.pid === targetPid
         }
 
@@ -232,21 +232,21 @@ class DevEnvironmentAnalyzer {
           return association.project?.path === projectContext.project.path
         }
 
-        if (targetPort != null) {
+        if (isPresent(targetPort)) {
           return association.ports.some((port) => port.port === targetPort)
         }
 
-        return association.project != null
+        return isPresent(association.project)
       })
     const runningTasks =
       projectContext && !projectContext.runningTasks.isEmpty
       ? projectContext.runningTasks
       : snapshot.backgroundTasks.filter((task) => {
-          if (targetPid != null && task.pid === targetPid) {
+          if (isPresent(targetPid) && task.pid === targetPid) {
             return true
           }
 
-          if (targetPort != null && task.ports.includes(targetPort)) {
+          if (isPresent(targetPort) && task.ports.includes(targetPort)) {
             return true
           }
 
@@ -374,7 +374,7 @@ class DevEnvironmentAnalyzer {
   ): string[] {
     const risks = this.collectEnvironmentRisks(systemMetrics, projectContext, recentLogs)
 
-    if (targetPort != null && !openPorts.some((port) => port.port === targetPort)) {
+    if (isPresent(targetPort) && !openPorts.some((port) => port.port === targetPort)) {
       risks.push(`目标端口 ${targetPort} 当前没有处于监听状态。`)
     }
 

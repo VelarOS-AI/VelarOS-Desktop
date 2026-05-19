@@ -271,7 +271,7 @@ export async function runAutomaticVerification(args: {
 
   // 入口 abort 短路：用户在本轮模型停下来后立刻取消时，跳过整个 verification plan，
   // 避免触发新的 shell 命令。已经在跑的工具调用由 ToolExecutor 的 abort 流程处理。
-  if (args.toolContext.abortSignal?.aborted ?? false) {
+  if (args.toolContext.abortSignal?.aborted) {
     return {
       followupMessage: null,
       result: null,

@@ -118,8 +118,8 @@ export function buildTargetSnapshotLedgerPayload(
     consoleCount: snapshot.consoleEntries.length,
     runtimeErrorCount: snapshot.runtimeErrors.length,
     hasScreenshot: !!snapshot.screenshot,
-    screenshotWidth: (isPresent(snapshot.screenshot?.width) ? snapshot.screenshot?.width : null),
-    screenshotHeight: (isPresent(snapshot.screenshot?.height) ? snapshot.screenshot?.height : null),
+    screenshotWidth: (toNullable(snapshot.screenshot?.width)),
+    screenshotHeight: (toNullable(snapshot.screenshot?.height)),
     error: snapshot.error,
   }
 }

@@ -13,7 +13,7 @@ export interface UseIntersectionObserverResult<T extends Element> {
 }
 
 function getThresholdKey(threshold: IntersectionObserverInit['threshold']): string {
-  return Array.isArray(threshold) ? threshold.join(',') : String(threshold ?? 0)
+  return isArray(threshold) ? threshold.join(',') : String(threshold ?? 0)
 }
 
 export function useIntersectionObserver<T extends Element>({
@@ -45,9 +45,9 @@ export function useIntersectionObserver<T extends Element>({
 
     const observer = new win.IntersectionObserver(
       (entries) => {
-        const nextEntry = (isPresent(entries[0]) ? entries[0] : null)
+        const nextEntry = (toNullable(entries[0]))
         setEntry(nextEntry)
-        setIsIntersecting(nextEntry?.isIntersecting ?? false)
+        setIsIntersecting(!!nextEntry?.isIntersecting)
       },
       { root, rootMargin, threshold }
     )

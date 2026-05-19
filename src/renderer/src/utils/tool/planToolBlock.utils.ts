@@ -10,7 +10,7 @@ export interface PlanToolStepPreview {
 }
 
 function readPlanSteps(value: unknown): PlanToolStepPreview[] {
-  if (!Array.isArray(value)) {
+  if (!isArray(value)) {
     return []
   }
 

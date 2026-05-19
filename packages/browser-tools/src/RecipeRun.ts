@@ -109,8 +109,8 @@ async function runBrowserRecipeSkeleton(input: RunBrowserRecipeSkeletonInput, ct
   }
 
   const snapshotArtifacts = {
-    before: (isPresent(beforeSnapshot?.artifact) ? beforeSnapshot?.artifact : null),
-    after: (isPresent(afterSnapshot?.artifact) ? afterSnapshot?.artifact : null),
+    before: (toNullable(beforeSnapshot?.artifact)),
+    after: (toNullable(afterSnapshot?.artifact)),
   }
   // 汇总执行计划、步骤结果和 snapshot 元数据，作为 runs/ 的持久化内容。
   const runRecord = buildBrowserRecipeRunRecord({

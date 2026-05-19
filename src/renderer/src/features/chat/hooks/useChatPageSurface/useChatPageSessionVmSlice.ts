@@ -71,7 +71,7 @@ export function useChatPageSessionVmSlice({
   })
 
   const conversation = useChatConversationViewModel({
-    activeWorkspaceRoot: (isPresent(workspaceOverview?.activeWorkspaceRoot) ? workspaceOverview?.activeWorkspaceRoot : null),
+    activeWorkspaceRoot: (toNullable(workspaceOverview?.activeWorkspaceRoot)),
     billingModel: {
       provider: chat.chatConfig.config.provider,
       model: chat.chatRuntime.currentSession.selectedModel || chat.chatConfig.config.model,

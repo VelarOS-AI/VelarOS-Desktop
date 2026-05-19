@@ -220,7 +220,7 @@ class SearchIndex {
         options.includeHidden
       )
       const score = this.scoreSearchEntry(directoryEntry, options.query, options.queryTokens)
-      if (score != null) {
+      if (isPresent(score)) {
         options.candidates.push({
           entry: directoryEntry,
           score,

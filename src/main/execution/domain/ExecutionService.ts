@@ -402,7 +402,7 @@ class ExecutionService {
   /** 取当前正在执行的任务。 */
   public getCurrentTask(executionId: string): Nullable<ExecutionTaskRecord> {
     const execution = this.getExecution(executionId)
-    return (<T,>(value: T) => (isPresent(value) ? value : null))(execution.tasks.find((task) => task.id === execution.currentTaskId))
+    return toNullable(execution.tasks.find((task) => task.id === execution.currentTaskId))
   }
 
   /** 取当前计划图。 */
@@ -417,7 +417,7 @@ class ExecutionService {
 
   /** 当前任务推荐的下一步动作，主要用于工具/角色路由。 */
   public getCurrentRecommendedAction(executionId: string): ExecutionTaskRecord['recommendedAction'] {
-    return (<T,>(value: T) => (isPresent(value) ? value : null))(this.getCurrentTask(executionId)?.recommendedAction)
+    return toNullable(this.getCurrentTask(executionId)?.recommendedAction)
   }
 
   /** 根据当前任务解析执行建议。 */

@@ -102,14 +102,14 @@ export function buildSelfIterationContinuationBrief(
     recentTrace ? `Recent trace:\n${recentTrace}` : 'Recent trace: none',
     'Resume by checking the current diff, continuing the smallest useful next step, and running relevant verification before reporting completion.',
   ]
-    .filter((line): line is string => line != null)
+    .filter((line): line is string => isPresent(line))
     .join('\n')
 }
 
 export function collectRecordedLedgerTraceIds(events: SelfIterationEventRecord[]): Set<string> {
   return new Set(
     events
-      .map((event) => (typeof event.payload.traceId === 'string' ? event.payload.traceId : null))
+      .map((event) => (isString(event.payload.traceId) ? event.payload.traceId : null))
       .filter((traceId): traceId is string => !!traceId)
   )
 }

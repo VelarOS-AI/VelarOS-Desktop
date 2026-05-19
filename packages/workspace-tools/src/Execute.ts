@@ -270,8 +270,7 @@ function isKnownUserWorkspacePath(ctx: WorkspaceToolContext, targetPath: string)
     .listWorkspaceRoots()
     .some(
       (entry) =>
-        entry.source === 'user' &&
-        typeof entry.path === 'string' &&
+        entry.source === 'user' &&isString(entry.path) &&
         isSameOrChild(entry.path, targetPath)
     )
 }

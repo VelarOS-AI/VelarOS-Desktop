@@ -76,9 +76,9 @@ export function createStoppedSession(
 export function clearConnectionRetryState(session: ChatSession): ChatSession {
   if (
     !session.runtime.isContextCompacting &&
-    session.runtime.connectionRetryAttempt == null &&
-    session.runtime.connectionRetryMaxAttempts == null &&
-    session.runtime.connectionRetryMessage == null
+    !isPresent(session.runtime.connectionRetryAttempt) &&
+    !isPresent(session.runtime.connectionRetryMaxAttempts) &&
+    !isPresent(session.runtime.connectionRetryMessage)
   ) {
     return session
   }
@@ -148,16 +148,15 @@ export function setLastAssistantMessageRunMarker(
     return session
   }
 
-  const normalizedDetail = typeof detail === 'string' && !detail.trim().isEmpty ? detail.trim() : null
+  const normalizedDetail = isNonBlankString(detail) ? detail.trim() : null
   const nextMarker = {
     messageId: lastAssistantMessage.id,
     status,
     detail: normalizedDetail,
-    turnCount:
-      typeof turnMeta.turnCount === 'number' && Number.isFinite(turnMeta.turnCount)
+    turnCount:isFiniteNumber(turnMeta.turnCount)
         ? turnMeta.turnCount
         : null,
-    turnKind: (isPresent(turnMeta.turnKind) ? turnMeta.turnKind : null),
+    turnKind: (toNullable(turnMeta.turnKind)),
     timestamp: Date.now(),
   }
   const existingIndex = session.messageRunMarkers.findIndex(

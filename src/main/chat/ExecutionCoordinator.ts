@@ -149,7 +149,7 @@ class ChatExecutionCoordinator {
           promptFeatures: request.promptFeatures,
           orchestratorMode,
           selectedSkillIds: request.selectedSkillIds,
-          developerContext: (isPresent(request.developerContext) ? request.developerContext : null),
+          developerContext: (toNullable(request.developerContext)),
           grantedPermissions: this.permissionPolicy.resolveGrantedPermissions(),
         },
         events,
@@ -182,7 +182,7 @@ class ChatExecutionCoordinator {
     fallback: TeamStrategy
   ): TeamStrategy {
     // 防御渲染端传入旧值/非法值；不合法时回落到系统配置。
-    return typeof strategy === 'string' && TeamStrategyOrder.includes(strategy)
+    return isString(strategy) && TeamStrategyOrder.includes(strategy)
       ? (strategy)
       : fallback
   }
@@ -193,7 +193,7 @@ class ChatExecutionCoordinator {
     const model = request.model?.trim() || chatConfig.model
     const systemPrompt = request.systemPromptAppend ?? chatConfig.systemPromptAppend
     const contextUsageOptions =
-      request.contextWindow == null ? {} : { contextWindow: request.contextWindow }
+      !isPresent(request.contextWindow) ? {} : { contextWindow: request.contextWindow }
     const history = this.messageHelper.toModelMessages(request.messages)
     const estimatedBefore = this.historyHelper.estimateContextUsage(
       model,
@@ -300,7 +300,7 @@ class ChatExecutionCoordinator {
       ],
     })
     const viewId = `ctx-view-${createdAt}-${Math.random().toString(36).slice(2, 8)}`
-    const parentViewId = (isPresent(request.parentViewId) ? request.parentViewId : null)
+    const parentViewId = (toNullable(request.parentViewId))
     const sourceGraph = this.buildContextSourceGraph({
       request,
       capturedAt: createdAt,
@@ -325,8 +325,8 @@ class ChatExecutionCoordinator {
     const sourceFields = {
       sourceGraph,
       sourceMessageCount: request.sourceMessageCount,
-      sourceLastMessageId: (isPresent(request.sourceLastMessageId) ? request.sourceLastMessageId : null),
-      sourceLastMessageTimestamp: (isPresent(request.sourceLastMessageTimestamp) ? request.sourceLastMessageTimestamp : null),
+      sourceLastMessageId: (toNullable(request.sourceLastMessageId)),
+      sourceLastMessageTimestamp: (toNullable(request.sourceLastMessageTimestamp)),
       coveredMessageCount: request.sourceMessageCount,
       messages: this.toDebugModelMessages(compactedHistory),
     } satisfies ChatContextViewSourceFields
@@ -352,9 +352,9 @@ class ChatExecutionCoordinator {
       rollbackMeta: {
         parentViewId,
         sourceMessageCount: request.sourceMessageCount,
-        sourceLastMessageId: (isPresent(request.sourceLastMessageId) ? request.sourceLastMessageId : null),
-        sourceLastMessageTimestamp: (isPresent(request.sourceLastMessageTimestamp) ? request.sourceLastMessageTimestamp : null),
-        canRollback: parentViewId != null,
+        sourceLastMessageId: (toNullable(request.sourceLastMessageId)),
+        sourceLastMessageTimestamp: (toNullable(request.sourceLastMessageTimestamp)),
+        canRollback: isPresent(parentViewId),
         invalidationReasons: [],
       },
     } satisfies ChatContextViewGovernanceFields
@@ -388,8 +388,7 @@ class ChatExecutionCoordinator {
       0
     )
     const evidenceLedger = input.request.evidenceLedger ?? []
-    const terminalLogCount = evidenceLedger.filter((record) =>
-      typeof record.metadata?.logPath === 'string'
+    const terminalLogCount = evidenceLedger.filter((record) =>isString(record.metadata?.logPath)
     ).length
     const workspaceRevisionCount = evidenceLedger.filter((record) => !!record.revision).length
 
@@ -453,7 +452,7 @@ class ChatExecutionCoordinator {
           '较旧的源消息在保留最近轮次和固定证据后，被摘要或通过动态检索句柄暴露。',
         retrievalHandleIds: input.retrievalHandles
           .filter((handle) =>
-            handle.sourceMessageIndex != null && handle.sourceMessageIndex <= endMessageIndex
+            isPresent(handle.sourceMessageIndex) && handle.sourceMessageIndex <= endMessageIndex
           )
           .map((handle) => handle.id),
       },
@@ -531,7 +530,7 @@ class ChatExecutionCoordinator {
           '压缩后的会话视图会在模型任务结束后持久化，手动压缩不会打断当前运行。',
         metadata: {
           trigger: input.request.trigger,
-          sourceLastMessageTimestamp: (isPresent(input.request.sourceLastMessageTimestamp) ? input.request.sourceLastMessageTimestamp : null),
+          sourceLastMessageTimestamp: (toNullable(input.request.sourceLastMessageTimestamp)),
         },
       },
     ]
@@ -557,7 +556,7 @@ class ChatExecutionCoordinator {
     messageCount: number
   ): contextView is ChatSendContextView {
     return !!contextView
-      && Array.isArray(contextView.messages)
+      &&isArray(contextView.messages)
       && !contextView.messages.isEmpty
       && Number.isInteger(contextView.coveredMessageCount)
       && contextView.coveredMessageCount >= 0

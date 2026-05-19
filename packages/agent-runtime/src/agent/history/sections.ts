@@ -157,7 +157,7 @@ class SummarySectionsHelper {
 
   /** 从压缩摘要消息中剥离系统前缀，返回真正的摘要正文。 */
   public extractCompactionSummaryText(message: ModelMessage): LooseOptional<string> {
-    if (message.role !== 'assistant' || typeof message.content !== 'string') {
+    if (message.role !== 'assistant' ||!isString(message.content)) {
       return null
     }
 

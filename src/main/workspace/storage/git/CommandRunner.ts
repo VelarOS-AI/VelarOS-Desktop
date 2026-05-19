@@ -54,7 +54,7 @@ class GitCommandRunner {
 
   /** 从 execa 的错误对象里提取 stderr/stdout，作为用户可读的失败原因。 */
   private getGitErrorOutput(error: unknown): Nullable<string> {
-    if (typeof error !== 'object' || error == null) {
+    if (!isPresent(error) || !isObject(error)) {
       return null
     }
 

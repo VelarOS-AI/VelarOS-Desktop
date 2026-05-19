@@ -22,7 +22,7 @@ function getPrimaryQualityFailureCategory(
   qualityEvidence: SelfIterationTaskQualityEvidence
 ): Nullable<string> {
   const category = qualityEvidence.qualityAssessment?.primaryFailureCategory
-  return typeof category === 'string' && !category.isBlank ? category : null
+  return isNonBlankString(category) ? category : null
 }
 
 function mapQualityFailureCategory(

@@ -22,7 +22,7 @@ class BrowserDiagnosticsRecorder {
 
   /** 将 Electron console-message level 归一化为共享类型。 */
   public normalizeConsoleLevel(level: unknown): BrowserPageDiagnosticLevel {
-    if (typeof level === 'string') {
+    if (isString(level)) {
       if (level === 'debug' || level === 'warning' || level === 'error') {
         return level
       }

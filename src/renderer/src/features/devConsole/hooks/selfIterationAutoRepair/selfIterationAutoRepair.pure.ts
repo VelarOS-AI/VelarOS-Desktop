@@ -79,7 +79,7 @@ export function buildSelfIterationRepairPrompt(input: SelfIterationRepairPromptI
     '',
     `修复目标：让 ${command} 通过，并通过 ${SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND}，避免大范围重构。`,
   ]
-    .filter((line): line is string => line != null)
+    .filter((line): line is string => isPresent(line))
     .join('\n')
 }
 

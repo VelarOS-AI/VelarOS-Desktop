@@ -26,7 +26,7 @@ const toolRenderRegistrationModules = import.meta.glob<ToolRenderRegistrationMod
 )
 
 Object.values(toolRenderRegistrationModules)
-  .flatMap((module) => (Array.isArray(module.default) ? module.default : [module.default]))
+  .flatMap((module) => (isArray(module.default) ? module.default : [module.default]))
   .forEach((registration) => {
     ToolRenderRegistry.registerRegistration(registration)
   })

@@ -147,12 +147,12 @@ function memoryTemplateSensitivityKey(value: unknown): Nullable<MessageKey> {
 }
 
 function readMemoryMetaNumber(value: unknown): Nullable<number> {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
+  return isFiniteNumber(value) ? value : null
 }
 
 function formatMemoryConfidence(value: unknown): Nullable<string> {
   const confidence = readMemoryMetaNumber(value)
-  if (confidence == null) {
+  if (!isPresent(confidence)) {
     return null
   }
 
@@ -160,11 +160,11 @@ function formatMemoryConfidence(value: unknown): Nullable<string> {
 }
 
 function readMemoryMetaTimestamp(value: unknown): Nullable<number> {
-  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+  if (isFiniteNumber(value) && value > 0) {
     return value
   }
 
-  if (typeof value === 'string' && value.trim()) {
+  if (isNonBlankString(value)) {
     const timestamp = new Date(value.trim()).getTime()
     return Number.isFinite(timestamp) ? timestamp : null
   }
@@ -174,7 +174,7 @@ function readMemoryMetaTimestamp(value: unknown): Nullable<number> {
 
 function formatMemoryMetaTimestamp(value: unknown): Nullable<string> {
   const timestamp = readMemoryMetaTimestamp(value)
-  if (timestamp == null) {
+  if (!isPresent(timestamp)) {
     return null
   }
 
@@ -185,8 +185,8 @@ function formatMemoryMetaTimestamp(value: unknown): Nullable<string> {
 }
 
 function countMemoryEvidence(value: unknown): number {
-  return Array.isArray(value)
-    ? value.filter((item) => !!item && typeof item === 'object' && !Array.isArray(item)).length
+  return isArray(value)
+    ? value.filter((item) =>isPlainObject(item)).length
     : 0
 }
 

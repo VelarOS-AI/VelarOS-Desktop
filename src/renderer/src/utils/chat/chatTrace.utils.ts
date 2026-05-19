@@ -4,7 +4,7 @@ import { getToolActivityGroupSummary } from '@utils/tool/toolActivitySummary.uti
 import { getToolActivitySummary, getToolDisplayName } from '@utils/tool/toolCallSummary.utils'
 import { translateMessage } from '@/i18n'
 
-const log = globalThis.Log != null ? globalThis.Log.tag('chat-trace-utils') : null
+const log = Log.tag('chat-trace-utils')
 
 export type ChatTraceTone = 'neutral' | 'running' | 'success' | 'warning' | 'error'
 type PathDisplayFormatter = (path: string) => string
@@ -152,14 +152,14 @@ export function formatDebugValue(value: unknown): string {
     return ''
   }
 
-  if (typeof value === 'string') {
+  if (isString(value)) {
     return value
   }
 
   try {
     return JSON.stringify(value, null, 2)
   } catch (error) {
-    log?.debug('序列化 trace 调试值失败，使用字符串兜底', {
+    log.debug('序列化 trace 调试值失败，使用字符串兜底', {
       error: String(error),
     })
     return String(value)
@@ -167,7 +167,7 @@ export function formatDebugValue(value: unknown): string {
 }
 
 function formatTurnLabel(turn: Nullable<number>, locale: AppLocale): string {
-  if (turn == null) {
+  if (!isPresent(turn)) {
     return translateMessage(locale, 'trace.currentTurn')
   }
 
@@ -176,7 +176,7 @@ function formatTurnLabel(turn: Nullable<number>, locale: AppLocale): string {
 
 function findLatestTraceTurn(trace: ChatTraceEvent[]): Nullable<number> {
   for (const event of [...trace].reverse()) {
-    if (typeof event.turn === 'number') {
+    if (isNumber(event.turn)) {
       return event.turn
     }
   }
@@ -202,7 +202,7 @@ function buildToolBlocksForTurn(trace: ChatTraceEvent[], turn: Nullable<number>)
       return
     }
 
-    if (((isPresent(event.turn) ? event.turn : null)) !== turn) {
+    if (((toNullable(event.turn))) !== turn) {
       return
     }
 
@@ -240,7 +240,7 @@ function isStaleReconnectTrace(
   attempt: LooseOptional<number>,
   eventKind: ChatTraceEvent['kind']
 ): boolean {
-  return eventKind === 'reconnecting' && attempt == null
+  return eventKind === 'reconnecting' && !isPresent(attempt)
 }
 
 function findLatestTurnTraceEvent(
@@ -250,7 +250,7 @@ function findLatestTurnTraceEvent(
 ): ChatTraceEvent | undefined {
   for (let index = trace.length - 1; index >= 0; index -= 1) {
     const event = trace[index]
-    if (turn != null && (event.turn ?? turn) !== turn) {
+    if (isPresent(turn) && (event.turn ?? turn) !== turn) {
       continue
     }
     if (isStaleReconnectTrace(connectionRetryAttempt, event.kind)) {

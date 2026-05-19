@@ -94,10 +94,10 @@ export const ImagePreviewDialog = memo(
     const [position, setPosition] = useState<PreviewPosition>(DEFAULT_POSITION)
     const [isDragging, setIsDragging] = useState(false)
     const dragStateRef = useRef<DragState>(null)
-    const isOpen = openIndex != null && items.length > 0
+    const isOpen = isPresent(openIndex) && items.length > 0
     const currentIndex = getClampedIndex(openIndex ?? 0, items.length)
     const currentItem = items[currentIndex]
-    const currentItemId = (isPresent(currentItem?.id) ? currentItem?.id : null)
+    const currentItemId = (toNullable(currentItem?.id))
     const hasMultipleItems = items.length > 1
     const zoomLabel = `${Math.round(scale * 100)}%`
 
@@ -168,7 +168,7 @@ export const ImagePreviewDialog = memo(
     }
 
     useEffect(() => {
-      if (openIndex == null) {
+      if (!isPresent(openIndex)) {
         return
       }
 

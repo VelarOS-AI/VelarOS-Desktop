@@ -110,7 +110,7 @@ export function EditorTabBar({
     action()
   }
 
-  const menuOpenKind = openMenu != null
+  const menuOpenKind = isPresent(openMenu)
 
   useDismissOnWindowInteract({
     enabled: menuOpenKind,

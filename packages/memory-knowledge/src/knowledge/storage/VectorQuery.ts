@@ -72,12 +72,7 @@ class KnowledgeVectorQuery {
   public parseSearchRows(rows: Array<Record<string, unknown>>): KnowledgeVectorMatch[] {
     return rows
       .map((row) => {
-        if (
-          typeof row.document_id !== 'string' ||
-          typeof row.chunk_id !== 'string' ||
-          typeof row.content !== 'string' ||
-          typeof row._distance !== 'number' ||
-          !Number.isFinite(row._distance)
+        if (!isString(row.document_id) || !isString(row.chunk_id) || !isString(row.content) || !isFiniteNumber(row._distance)
         ) {
           return null
         }

@@ -28,13 +28,11 @@ function buildSessionMemoryMetadata(
   return {
     ...metadata,
     // 如果调用方已经传了有效 sessionId，就尊重调用方；否则填当前 session。
-    sessionId:
-      typeof metadata?.sessionId === 'string' && !metadata.sessionId.isBlank
+    sessionId:isNonBlankString(metadata?.sessionId)
         ? metadata.sessionId
         : normalizedSessionId,
     // sourceSessionId 用于保留最初产生这条记忆的会话。
-    sourceSessionId:
-      typeof metadata?.sourceSessionId === 'string' && !metadata.sourceSessionId.isBlank
+    sourceSessionId:isNonBlankString(metadata?.sourceSessionId)
         ? metadata.sourceSessionId
         : normalizedSessionId,
   }
@@ -85,7 +83,7 @@ function readStringMetadata(
   key: string
 ): string {
   const value = metadata?.[key]
-  return typeof value === 'string' ? value.trim() : ''
+  return trimmedStringOrEmpty(value)
 }
 
 function getActiveWorkspaceRoot(ctx: MemoryToolContext): string {
@@ -403,8 +401,7 @@ function mergeMemoryMetadata(
   return {
     ...existingMetadata,
     ...incomingMetadata,
-    sourceSessionId:
-      typeof existingSourceSessionId === 'string' && !existingSourceSessionId.isBlank
+    sourceSessionId:isNonBlankString(existingSourceSessionId)
         ? existingSourceSessionId
         : incomingSourceSessionId,
     lastMergedSessionId: sessionId,
@@ -579,12 +576,12 @@ const saveMemory: VelaTool<SaveMemoryInput> = {
       saved: true,
       action: decision?.action ?? 'created',
       searchedBeforeWrite: searched,
-      mergedMemoryId: (isPresent(decision?.existing.id) ? decision?.existing.id : null),
-      mergeReason: (isPresent(decision?.reason) ? decision?.reason : null),
-      mergeConfidence: (isPresent(decision?.confidence) ? decision?.confidence : null),
+      mergedMemoryId: (toNullable(decision?.existing.id)),
+      mergeReason: (toNullable(decision?.reason)),
+      mergeConfidence: (toNullable(decision?.confidence)),
       relatedCandidates: candidates.slice(0, 3).map(compactRelatedMemory),
-      workspaceRoot: (isPresent(scope.workspaceRoot) ? scope.workspaceRoot : null),
-      taskKey: (isPresent(scope.taskKey) ? scope.taskKey : null),
+      workspaceRoot: (toNullable(scope.workspaceRoot)),
+      taskKey: (toNullable(scope.taskKey)),
       memory,
     }
   },
@@ -629,8 +626,8 @@ const searchMemories: VelaTool<SearchMemoriesInput> = {
     })
     return {
       count: results.length,
-      workspaceRoot: (isPresent(scope.workspaceRoot) ? scope.workspaceRoot : null),
-      taskKey: (isPresent(scope.taskKey) ? scope.taskKey : null),
+      workspaceRoot: (toNullable(scope.workspaceRoot)),
+      taskKey: (toNullable(scope.taskKey)),
       results,
     }
   },

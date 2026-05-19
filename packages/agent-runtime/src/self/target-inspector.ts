@@ -313,7 +313,7 @@ class CdpConnection {
       return
     }
 
-    if (!isRecord(message) || typeof message.id !== 'number') {
+    if (!isRecord(message) ||!isNumber(message.id)) {
       return
     }
 
@@ -330,8 +330,7 @@ class CdpConnection {
       // CDP error 也包装成 AppError，方便上层统一展示。
       pending.reject(
         new AppError(
-          'NETWORK',
-          typeof error.message === 'string'
+          'NETWORK',isString(error.message)
             ? error.message
             : 'Runtime target debugger command failed.',
           undefined,
@@ -346,7 +345,7 @@ class CdpConnection {
 
   /** 把 WebSocket data 转成字符串。 */
   private readMessageData(data: unknown): string {
-    if (typeof data === 'string') {
+    if (isString(data)) {
       return data
     }
     if (data instanceof ArrayBuffer) {
@@ -529,7 +528,7 @@ class TargetInspector {
         message,
         waitForCompletion: request.waitForCompletion ?? true,
         timeoutMs: this.normalizeTargetChatTimeout(request.timeoutMs),
-        workspaceRoot: (<T,>(value: T) => (isPresent(value) ? value : null))(target.workspace?.targetRoot ?? target.cwd),
+        workspaceRoot: toNullable(target.workspace?.targetRoot ?? target.cwd),
       })
 
       // bridge 返回值来自页面环境，所有字段都做宽松读取。
@@ -595,7 +594,7 @@ class TargetInspector {
       }
 
       const json = (await response.json()) as unknown
-      if (!Array.isArray(json)) {
+      if (!isArray(json)) {
         return []
       }
 
@@ -610,12 +609,11 @@ class TargetInspector {
     const record = isRecord(page) ? (page as CdpPageInfo) : {}
 
     return {
-      id: typeof record.id === 'string' ? record.id : '',
-      type: typeof record.type === 'string' ? record.type : 'unknown',
-      title: typeof record.title === 'string' ? record.title : '',
-      url: typeof record.url === 'string' ? record.url : '',
-      webSocketDebuggerUrl:
-        typeof record.webSocketDebuggerUrl === 'string' ? record.webSocketDebuggerUrl : null,
+      id:isString(record.id) ? record.id : '',
+      type:isString(record.type) ? record.type : 'unknown',
+      title:isString(record.title) ? record.title : '',
+      url:isString(record.url) ? record.url : '',
+      webSocketDebuggerUrl:isString(record.webSocketDebuggerUrl) ? record.webSocketDebuggerUrl : null,
     }
   }
 
@@ -630,7 +628,7 @@ class TargetInspector {
     }
 
     return (
-      (<T,>(value: T) => (isPresent(value) ? value : null))(pages.find(
+      toNullable(pages.find(
         (page) =>
           page.type === 'page' &&
           Boolean(page.webSocketDebuggerUrl) &&
@@ -743,7 +741,7 @@ class TargetInspector {
 
   /** 解析 DOM 大纲。 */
   private readDomOutline(value: unknown): SelfIterationTargetDomOutlineEntry[] {
-    if (!Array.isArray(value)) {
+    if (!isArray(value)) {
       return []
     }
 
@@ -765,7 +763,7 @@ class TargetInspector {
 
   /** 解析 console entries。 */
   private readConsoleEntries(value: unknown): SelfIterationTargetConsoleEntry[] {
-    if (!Array.isArray(value)) {
+    if (!isArray(value)) {
       return []
     }
 
@@ -784,7 +782,7 @@ class TargetInspector {
 
   /** 解析 runtime error 列表。 */
   private readRuntimeErrors(value: unknown): SelfIterationTargetRuntimeError[] {
-    if (!Array.isArray(value)) {
+    if (!isArray(value)) {
       return []
     }
 
@@ -805,7 +803,7 @@ class TargetInspector {
 
     const width = readNumberScalar(value.width)
     const height = readNumberScalar(value.height)
-    if (width == null || height == null) {
+    if (!isPresent(width) || !isPresent(height)) {
       return null
     }
 
@@ -846,7 +844,7 @@ class TargetInspector {
   /** 规范化目标 chat 等待超时。 */
   private normalizeTargetChatTimeout(value: unknown): number {
     const parsed = readNumberScalar(value)
-    if (parsed == null) {
+    if (!isPresent(parsed)) {
       return 90_000
     }
 

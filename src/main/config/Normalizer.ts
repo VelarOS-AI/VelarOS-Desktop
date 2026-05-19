@@ -306,7 +306,7 @@ class ConfigNormalizer {
       enabled:
         fallback.provider === chatConfig.provider
           ? true
-          : typeof input?.enabled === 'boolean'
+          :isBoolean(input?.enabled)
             ? input.enabled
             : fallback.enabled,
       apiKey: input?.apiKey ?? fallback.apiKey,
@@ -330,7 +330,7 @@ class ConfigNormalizer {
         baseConfig.provider,
         chatConfig.model || baseConfig.defaultModel
       ),
-      adapter: (isPresent(baseConfig.adapter) ? baseConfig.adapter : null),
+      adapter: (toNullable(baseConfig.adapter)),
     })
   }
 
@@ -363,7 +363,7 @@ class ConfigNormalizer {
 
   /** 只接受已知 provider id。 */
   private normalizeProviderId(providerId?: LooseOptional<string>): Nullable<ChatProviderId> {
-    if (typeof providerId !== 'string' || providerId.isBlank) {
+    if (!isString(providerId) || providerId.isBlank) {
       return null
     }
 
@@ -422,8 +422,7 @@ class ConfigNormalizer {
         description: item.description.trim(),
         enabled: item.enabled,
         roleIds,
-        priority:
-          typeof item.priority === 'number' && Number.isFinite(item.priority)
+        priority:isFiniteNumber(item.priority)
             ? item.priority
             : DefaultAgentSkillPriority,
         markdown,
@@ -522,7 +521,7 @@ class ConfigNormalizer {
 
   /** 限制项目发现深度。 */
   private normalizeProjectDiscoveryMaxDepth(maxDepth?: number): number {
-    if (typeof maxDepth !== 'number' || !Number.isFinite(maxDepth)) {
+    if (!isFiniteNumber(maxDepth)) {
       return DefaultSystemConfig.projectDiscovery.maxDepth
     }
 

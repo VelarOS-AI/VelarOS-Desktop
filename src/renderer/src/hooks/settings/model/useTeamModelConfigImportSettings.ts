@@ -33,16 +33,16 @@ type OpenRouterTeamConfigTemplate = {
 }
 
 function normalizeStringList(value: unknown, fallback: string[]): string[] {
-  const source = Array.isArray(value)
+  const source =isArray(value)
     ? value
-    : typeof value === 'string'
+    :isString(value)
       ? value.split(/[\n,]+/)
       : fallback
   const seen = new Set<string>()
   const normalized: string[] = []
 
   source.forEach((item) => {
-    if (typeof item !== 'string') {
+    if (!isString(item)) {
       return
     }
 
@@ -59,11 +59,11 @@ function normalizeStringList(value: unknown, fallback: string[]): string[] {
 }
 
 function normalizeStepCount(value: unknown, fallback: number): number {
-  if (typeof value === 'number') {
+  if (isNumber(value)) {
     return normalizeExecutionStepCount(value, fallback)
   }
 
-  if (typeof value === 'string' && !value.trim().isBlank) {
+  if (isNonBlankString(value)) {
     return normalizeExecutionStepCount(+value, fallback)
   }
 

@@ -59,7 +59,7 @@ export function useChatComposerSubmission({
         orchestratorMode,
         promptFeatures,
         selectedSkillIds: [...selectedSkillIds],
-        developerContext: (isPresent(developerContext) ? developerContext : null),
+        developerContext: (toNullable(developerContext)),
         isGuidance,
       }
       if (

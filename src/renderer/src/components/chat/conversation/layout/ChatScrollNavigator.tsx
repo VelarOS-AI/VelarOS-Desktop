@@ -184,7 +184,7 @@ function ChatScrollNavigatorInner({ scrollRef }: ChatScrollNavigatorProps): Null
               ?.top
           : metrics.find((metric) => metric.top > anchorTop + SECTION_SNAP_THRESHOLD)?.top
 
-      if (typeof targetTop !== 'number') {
+      if (!isNumber(targetTop)) {
         return
       }
 

@@ -10,7 +10,7 @@ export function chatBrowserStageDisplayUrls(
   browserContext: Nullable<BrowserSiteContext>
 ): { currentUrl: Nullable<string>; currentUrlLabel: string } {
   return {
-    currentUrl: (<T,>(value: T) => (isPresent(value) ? value : null))(stage.addressUrl ?? browserContext?.url),
+    currentUrl: toNullable(stage.addressUrl ?? browserContext?.url),
     currentUrlLabel: stage.addressLabel,
   }
 }

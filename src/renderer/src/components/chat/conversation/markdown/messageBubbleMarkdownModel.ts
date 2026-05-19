@@ -57,21 +57,21 @@ export function hasOpenMarkdownFence(text: string): boolean {
 
 export function endsWithMarkdownFenceLine(text: string): boolean {
   const lastLine = splitMarkdownLines(text.trimEnd()).last
-  return typeof lastLine === 'string' && !!readMarkdownFenceMarker(lastLine)
+  return isString(lastLine) && !!readMarkdownFenceMarker(lastLine)
 }
 
 function findTableStartLineIndex(lines: string[], index: number): number {
   if (
-    isPotentialMarkdownTableRow(lines[index] ?? '') &&
-    isMarkdownTableDelimiterRow(lines[index + 1] ?? '')
+    isPotentialMarkdownTableRow(trimmedStringOrEmpty(lines[index])) &&
+    isMarkdownTableDelimiterRow(trimmedStringOrEmpty(lines[index + 1]))
   ) {
     return index
   }
 
   if (
     index > 0 &&
-    isMarkdownTableDelimiterRow(lines[index] ?? '') &&
-    isPotentialMarkdownTableRow(lines[index - 1] ?? '')
+    isMarkdownTableDelimiterRow(trimmedStringOrEmpty(lines[index])) &&
+    isPotentialMarkdownTableRow(trimmedStringOrEmpty(lines[index - 1]))
   ) {
     return index - 1
   }
@@ -103,7 +103,7 @@ export function splitStreamingMarkdownChunks(text: string): StreamingMarkdownChu
   }
 
   const closeTableBeforeLine = (lineStartOffset: number): void => {
-    if (tableStartOffset == null) {
+    if (!isPresent(tableStartOffset)) {
       return
     }
 
@@ -135,7 +135,7 @@ export function splitStreamingMarkdownChunks(text: string): StreamingMarkdownChu
     }
 
     if (!fenceMarker) {
-      if (tableStartOffset == null) {
+      if (!isPresent(tableStartOffset)) {
         const tableStartLineIndex = findTableStartLineIndex(lines, index)
         if (tableStartLineIndex >= 0) {
           tableStartOffset =

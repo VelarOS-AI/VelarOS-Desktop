@@ -98,7 +98,7 @@ function childrenOf(node: PythonSyntaxNode): PythonSyntaxNode[] {
 }
 
 function findChild(node: PythonSyntaxNode, name: string): Nullable<PythonSyntaxNode> {
-  return (<T,>(value: T) => (isPresent(value) ? value : null))(childrenOf(node).find((child) => child.name === name))
+  return toNullable(childrenOf(node).find((child) => child.name === name))
 }
 
 function collectDescendants(node: PythonSyntaxNode, name: string): PythonSyntaxNode[] {
@@ -275,11 +275,11 @@ function importGroupFromTokens(
   const aliasToken =
     asIndex === -1
       ? null
-      : ((<T,>(value: T) => (isPresent(value) ? value : null))(group.slice(asIndex + 1).find((token) => token.name === 'VariableName')))
+      : (toNullable(group.slice(asIndex + 1).find((token) => token.name === 'VariableName')))
   const specifier = compactImportSpecifier(content, specifierTokens)
   if (!specifier) return null
   const lastName =
-    (<T,>(value: T) => (isPresent(value) ? value : null))([...specifierTokens].reverse().find((token) => token.name === 'VariableName'))
+    toNullable([...specifierTokens].reverse().find((token) => token.name === 'VariableName'))
   return {
     specifier,
     importedName: aliasToken
@@ -370,7 +370,7 @@ async function findSymbols(
 
   for (const file of selection.files) {
     const content = await readSourceFile(ctx, file)
-    if (content == null) continue
+    if (!isPresent(content)) continue
     for (const symbol of parsePythonSymbols(file, content)) {
       scannedSymbols += 1
       if (input.exportedOnly && !symbol.exported) continue
@@ -443,7 +443,7 @@ async function findImports(
 
   for (const file of selection.files) {
     const content = await readSourceFile(ctx, file)
-    if (content == null) continue
+    if (!isPresent(content)) continue
     for (const record of parsePythonImports(file, content)) {
       if (input.kind && record.kind !== input.kind) continue
       if (Object.is(input.includeExternal, false) && !record.isRelative) continue
@@ -528,11 +528,11 @@ async function findImporters(
 
   for (const file of selection.files) {
     const content = await readSourceFile(ctx, file)
-    if (content == null) continue
+    if (!isPresent(content)) continue
     for (const record of parsePythonImports(file, content)) {
       if (!importMatchesTarget(record, input, fileSet)) continue
       const resolvedPath =
-        (<T,>(value: T) => (isPresent(value) ? value : null))(pythonImportTargetCandidates(record).find((candidate) => fileSet.has(candidate)))
+        toNullable(pythonImportTargetCandidates(record).find((candidate) => fileSet.has(candidate)))
       importers.push({ ...record, resolvedPath })
     }
   }
@@ -563,7 +563,7 @@ async function findReferences(
 
   for (const file of selection.files) {
     const content = await readSourceFile(ctx, file)
-    if (content == null) continue
+    if (!isPresent(content)) continue
 
     const root = parsePythonSource(content)
     const visit = (node: PythonSyntaxNode): void => {

@@ -444,9 +444,9 @@ class MemoryService {
     const summary = this.normalizeGeneratedText(parsed.summary, fallback.summary, 180)
     const content = this.normalizeGeneratedText(parsed.content, fallback.content, 1_600)
     const metadataPatch = this.normalizeJsonObject(parsed.metadataPatch)
-    const tags = Array.isArray(parsed.tags)
+    const tags =isArray(parsed.tags)
       ? parsed.tags
-          .filter((tag): tag is string => typeof tag === 'string')
+          .filter((tag): tag is string =>isString(tag))
           .map((tag) => this.normalizeTag(tag))
           .filter((tag) => !!tag)
           .slice(0, 5)
@@ -515,7 +515,7 @@ class MemoryService {
 
   /** 清洗模型生成文本字段。 */
   private normalizeGeneratedText(value: unknown, fallback: string, maxLength: number): string {
-    const text = typeof value === 'string' ? value.trim() : ''
+    const text =trimmedStringOrEmpty(value)
     return this.truncateText(text || fallback, maxLength)
   }
 
@@ -927,16 +927,16 @@ class MemoryService {
 
   private readStringMetadata(memory: MemoryRecord, key: string): string {
     const value = memory.metadata[key]
-    return typeof value === 'string' ? value.trim() : ''
+    return trimmedStringOrEmpty(value)
   }
 
   private readStringArrayMetadata(memory: Nullable<MemoryRecord>, key: string): string[] {
     const value = memory?.metadata?.[key]
-    if (!Array.isArray(value)) {
+    if (!isArray(value)) {
       return []
     }
 
-    return value.filter((entry): entry is string => typeof entry === 'string' && !entry.isBlank)
+    return value.filter((entry): entry is string => isNonBlankString(entry))
   }
 
   private readContentSection(content: string, label: string): string {

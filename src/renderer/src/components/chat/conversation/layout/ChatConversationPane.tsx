@@ -112,7 +112,7 @@ function useQueuedLiveStatusText(
   const enabledLatest = useLatest(enabled)
 
   const clearTimer = useCallback((): void => {
-    if (timerRef.current == null) {
+    if (!isPresent(timerRef.current)) {
       return
     }
 
@@ -627,16 +627,15 @@ export function ChatConversationPane({
     }
 
     const marker = messageRunMarkerMap.get(latestAssistantMessage.id)
-    const maxTurn =
-      typeof marker?.turnCount === 'number' && Number.isFinite(marker.turnCount)
+    const maxTurn =isNumber(marker?.turnCount) && Number.isFinite(marker.turnCount)
         ? marker.turnCount
-        : typeof runtime.completedTurns === 'number' && runtime.completedTurns > 0
+        :isNumber(runtime.completedTurns) && runtime.completedTurns > 0
           ? runtime.completedTurns
-          : typeof runtime.activeTurn === 'number' && runtime.activeTurn > 0
+          :isNumber(runtime.activeTurn) && runtime.activeTurn > 0
             ? runtime.activeTurn
             : null
     const latestRunContexts =
-      maxTurn == null ? turnContexts : turnContexts.filter((context) => context.turn <= maxTurn)
+      !isPresent(maxTurn) ? turnContexts : turnContexts.filter((context) => context.turn <= maxTurn)
 
     if (latestRunContexts.length > 0) {
       nextMap.set(latestAssistantMessage.id, latestRunContexts)
@@ -706,7 +705,7 @@ export function ChatConversationPane({
       return null
     }
 
-    const expectedQuestion = (<T,>(value: T) => (isPresent(value) ? value : null))(runtime.awaitingInputQuestion?.trim())
+    const expectedQuestion = toNullable(runtime.awaitingInputQuestion?.trim())
 
     for (let index = messages.length - 1; index >= 0; index -= 1) {
       const message = messages[index]
@@ -820,10 +819,10 @@ export function ChatConversationPane({
             sessionId={sessionId}
             className={styles.messageSequence}
             itemClassName={styles.messageListItemContain}
-            getQuestionMessage={(message) => (<T,>(value: T) => (isPresent(value) ? value : null))(assistantQuestionMap.get(message.id))}
+            getQuestionMessage={(message) => toNullable(assistantQuestionMap.get(message.id))}
             getIsGuidedInput={(message) => guidedInputMessageIds.has(message.id)}
             getIsStreaming={(message) => isStreaming && message.id === streamingAssistantMessageId}
-            getRunMarker={(message) => (<T,>(value: T) => (isPresent(value) ? value : null))(messageRunMarkerMap.get(message.id))}
+            getRunMarker={(message) => toNullable(messageRunMarkerMap.get(message.id))}
             getInlineNotice={(message) =>
               message.id === inlineNoticeMessageId ? inlineNotice : null
             }

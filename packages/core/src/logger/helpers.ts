@@ -1,3 +1,5 @@
+import { isFunction, isObject, isPresent, isString } from '../typeGuards'
+
 import type {
   LogContext,
   LogEnvironment,
@@ -47,7 +49,7 @@ type ImportMetaEnv = {
 
 export function detectEnvironment(): LogEnvironment {
   const metaEnv = (import.meta as ImportMeta & { env?: ImportMetaEnv }).env
-  const mode = typeof metaEnv?.MODE === 'string' ? metaEnv.MODE : undefined
+  const mode = isString(metaEnv?.MODE) ? metaEnv.MODE : undefined
   const nodeEnv = getGlobalProcess()?.env?.NODE_ENV
 
   if (mode === 'test' || nodeEnv === 'test') return 'test'
@@ -66,10 +68,10 @@ export function detectPlatform(): LogPlatform {
   if (processRef?.versions?.electron) {
     return processRef.type === 'renderer' ? 'electron-renderer' : 'electron-main'
   }
-  if (globalRef.window != null && globalRef.document != null) {
+  if (isPresent(globalRef.window) && isPresent(globalRef.document)) {
     return 'browser'
   }
-  if (globalRef.self != null && globalRef.window == null) {
+  if (isPresent(globalRef.self) && !isPresent(globalRef.window)) {
     return 'worker'
   }
   if (processRef?.versions?.node) {
@@ -142,9 +144,9 @@ export function getGlobalProcess():
 }
 
 export function isPromiseLike(value: unknown): value is PromiseLike<void> {
-  return typeof value === 'object'
-    && value != null
-    && typeof (value as PromiseLike<void>).then === 'function'
+  return isObject(value)
+    && isPresent(value)
+    && isFunction((value as PromiseLike<void>).then)
 }
 
 export function filterDefined<T>(values: Array<T | undefined>): T[] {

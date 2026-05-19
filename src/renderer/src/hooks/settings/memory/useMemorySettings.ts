@@ -129,8 +129,8 @@ export function useMemorySettings({
     () => (memoryFilter ? kindFilteredMemories.filter(memoryFilter) : kindFilteredMemories),
     [kindFilteredMemories, memoryFilter]
   )
-  const visibleSelectedMemory = (<T,>(value: T) => (isPresent(value) ? value : null))(visibleMemories.find((memory) => memory.id === selectedId))
-  const visibleSelectedId = (isPresent(visibleSelectedMemory?.id) ? visibleSelectedMemory?.id : null)
+  const visibleSelectedMemory = toNullable(visibleMemories.find((memory) => memory.id === selectedId))
+  const visibleSelectedId = (toNullable(visibleSelectedMemory?.id))
 
     const objectAssemblySource146 = useMemorySettingsActions({
     selectedId,
@@ -159,11 +159,11 @@ export function useMemorySettings({
       return
     }
 
-    setSelectedId((isPresent(visibleMemories[0]?.id) ? visibleMemories[0]?.id : null))
+    setSelectedId((toNullable(visibleMemories[0]?.id)))
   }, [selectedId, setSelectedId, visibleMemories])
 
   useEffect(() => {
-    if (filterResetKey == null) {
+    if (!isPresent(filterResetKey)) {
       return
     }
 

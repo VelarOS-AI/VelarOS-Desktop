@@ -36,14 +36,14 @@ export const Card = memo(
     children,
     ...props
   }: CardProps): React.ReactElement => {
-    const showHead = title != null || extra != null
+    const showHead = isPresent(title) || isPresent(extra)
 
     return (
       <div data-slot="card" className={cn(cardVariants({ bordered, size }), className)} {...props}>
         {showHead ? (
           <div className={'velar-card-header'}>
-            {title != null ? <div className={'velar-card-title'}>{title}</div> : null}
-            {extra != null ? <div className={'velar-card-extra'}>{extra}</div> : null}
+            {isPresent(title) ? <div className={'velar-card-title'}>{title}</div> : null}
+            {isPresent(extra) ? <div className={'velar-card-extra'}>{extra}</div> : null}
           </div>
         ) : null}
         <div className={cn('velar-card-body', !showHead ? 'velar-card-body-no-header' : undefined)}>{children}</div>

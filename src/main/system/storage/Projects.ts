@@ -206,8 +206,8 @@ class ProjectDiscovery {
       )
     )
     const values = stats
-      .map((entry) => (isPresent(entry?.mtimeMs) ? entry?.mtimeMs : null))
-      .filter((value): value is number => value != null && Number.isFinite(value))
+      .map((entry) => (toNullable(entry?.mtimeMs)))
+      .filter((value): value is number => isPresent(value) && Number.isFinite(value))
 
     return !values.isEmpty ? Math.max(...values) : null
   }

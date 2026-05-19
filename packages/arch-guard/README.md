@@ -41,6 +41,8 @@
 - CLI：`arch-guard run --fix` 强制开启，`--no-fix` 强制关闭（均覆盖配置文件）。
 - 可按 check 关闭：`rules: { 'some/check-id': { fix: false } }`。
 - `baseline update` / `baseline check` **不会**运行 autofix，避免在生成基线时改动工作区。
+- **同轮、同文件内**的多个修复先按 `ViolationInput.fixPhase` **升序**（数值**越小越早**），再按 `fixStartOffset` **降序**（源码偏移靠后先改，减少错位）。未设置 `fixPhase` 的修复视为默认大阶段（排在后）。
+- `run` 在开启修复时仍会**多轮复跑** checks（默认最多 5 轮，见 `RunOptions.maxFixIterations`），直到本轮没有可修复项或达到上限，吸收「上一轮改写后才出现」的下游简化。
 - 各条规则是否提供修复由插件实现；无 `applyFix` 的违规不受影响。
 
 ## Example

@@ -120,11 +120,10 @@ function parseStructuredTaskResult(text: string): Nullable<ParsedStructuredTaskR
   try {
     const parsed = JSON.parse(rawJson) as Record<string, unknown>
     return {
-      summary: typeof parsed.summary === 'string' ? parsed.summary : undefined,
+      summary:isString(parsed.summary) ? parsed.summary : undefined,
       artifacts: normalizeStructuredTaskArtifacts(parsed.artifacts),
       openIssues: normalizeStringArray(parsed.openIssues),
-      nextRecommendation:
-        typeof parsed.nextRecommendation === 'string' ? parsed.nextRecommendation : null,
+      nextRecommendation:isString(parsed.nextRecommendation) ? parsed.nextRecommendation : null,
       verificationStatus: normalizeVerificationStatus(parsed.verificationStatus) ?? 'unknown',
     }
   } catch (error) {
@@ -136,19 +135,17 @@ function parseStructuredTaskResult(text: string): Nullable<ParsedStructuredTaskR
 }
 
 function normalizeStructuredTaskArtifacts(value: unknown): StructuredTaskResult['artifacts'] {
-  if (!Array.isArray(value)) {
+  if (!isArray(value)) {
     return []
   }
 
   return value
     .map((artifact) => {
-      if (!artifact || typeof artifact !== 'object') {
+      if (!artifact || !isObject(artifact)) {
         return null
       }
       const candidate = artifact as Record<string, unknown>
-      return typeof candidate.kind === 'string' &&
-        typeof candidate.label === 'string' &&
-        typeof candidate.value === 'string'
+      return isString(candidate.kind) &&isString(candidate.label) &&isString(candidate.value)
         ? {
             kind: candidate.kind,
             label: candidate.label,
@@ -160,8 +157,8 @@ function normalizeStructuredTaskArtifacts(value: unknown): StructuredTaskResult[
 }
 
 function normalizeStringArray(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === 'string')
+  return isArray(value)
+    ? value.filter((item): item is string =>isString(item))
     : []
 }
 
@@ -448,20 +445,18 @@ class ToolBroker {
         : []),
       ...(parsedResult?.artifacts ?? []),
     ]
-    const parsedOpenIssues = Array.isArray(parsedResult?.openIssues)
-      ? parsedResult.openIssues.filter((issue): issue is string => typeof issue === 'string')
+    const parsedOpenIssues =isArray(parsedResult?.openIssues)
+      ? parsedResult.openIssues.filter((issue): issue is string =>isString(issue))
       : []
     const snapshotOpenIssues = snapshot.activeVerificationFailure?.issues ?? []
 
     return {
-      summary:
-        typeof parsedResult?.summary === 'string' && parsedResult.summary.trim()
+      summary:isString(parsedResult?.summary) && parsedResult.summary.trim()
           ? parsedResult.summary.trim()
           : visibleText || `${node.title} 已完成。`,
       artifacts,
       openIssues: [...parsedOpenIssues, ...snapshotOpenIssues],
-      nextRecommendation:
-        typeof parsedResult?.nextRecommendation === 'string'
+      nextRecommendation:isString(parsedResult?.nextRecommendation)
           ? parsedResult.nextRecommendation
           : snapshot.activeVerificationFailure
             ? '需要回到规划阶段补充修复子图。'
@@ -484,7 +479,7 @@ class ToolBroker {
       allowedTools: workerRuntime.allowedTools,
       readScopes: node.readScopes,
       writeScope: node.writeScope,
-      workspaceTarget: (isPresent(node.workspaceTarget) ? node.workspaceTarget : null),
+      workspaceTarget: (toNullable(node.workspaceTarget)),
       modifiedPaths: snapshot.modifiedPaths,
       hasWorkspaceEdits: snapshot.hasWorkspaceEdits,
       needsChangeInspection: snapshot.needsChangeInspection,

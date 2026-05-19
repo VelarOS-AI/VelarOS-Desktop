@@ -33,4 +33,4 @@ import { TimerScope } from '@velaros/core/utils/TimerScope'
 intervals, animation frames, debounce callbacks, sleeps, and async timeouts through a scope so
 callers can cancel or dispose related work together.
 
-`TypeGuards` 命名空间与全局 **`isPresent` / `isNull` / `isNotNull` / `isUndefined` / `isNotUndefined` / `isBoolean` / `isString` / `isNumber` / `isObject` / `isPlainObject` / `isArray`** 同源；业务代码宜直写全局函数。入口加载 `@velaros/core/extensions` 后上述均挂到 `globalThis`；亦可 `import { isPresent, TypeGuards, … } from '@velaros/core/typeGuards'`。
+`TypeGuards` 命名空间与全局 **`isPresent` / `isNull` / …`** 同源；业务代码宜直写全局函数。入口加载 `@velaros/core/extensions` 后上述函数挂到 `globalThis`；**`TypeGuards` 本体**请 **`import { TypeGuards } from '@velaros/core/typeGuards'`**；亦可 `import { isPresent, … } from '@velaros/core/typeGuards'`。

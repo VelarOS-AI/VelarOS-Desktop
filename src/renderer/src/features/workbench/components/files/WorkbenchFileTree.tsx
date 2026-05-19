@@ -118,8 +118,8 @@ export function WorkbenchFileTree({
   const onMoveEntriesLatest = useLatest(onMoveEntries)
 
   const setTreeRef = useCallback((api: LooseOptional<WorkbenchFileTreeApi>): void => {
-    treeRef.current = (isPresent(api) ? api : null)
-    onTreeApiChangeLatest.current?.((isPresent(api) ? api : null))
+    treeRef.current = (toNullable(api))
+    onTreeApiChangeLatest.current?.((toNullable(api)))
   }, [])
 
   useEffect(() => {
@@ -183,7 +183,7 @@ export function WorkbenchFileTree({
 
   const handleTreeSelect = useMemoizedFn((nodes: Array<NodeApi<WorkbenchFileTreeNodeData>>): void => {
     selectionOriginRef.current = 'tree'
-    onSelectEntryPathLatest.current((<T,>(value: T) => (isPresent(value) ? value : null))(nodes.at(-1)?.data.entry.path))
+    onSelectEntryPathLatest.current(toNullable(nodes.at(-1)?.data.entry.path))
   })
 
   const handleTreeToggle = useMemoizedFn((id: string): void => {
@@ -218,7 +218,7 @@ export function WorkbenchFileTree({
       parentNode?: LooseOptional<NodeApi<WorkbenchFileTreeNodeData>>
       type: 'internal' | 'leaf'
     }): Promise<Nullable<{ id: string }>> => {
-      const parentEntry = (isPresent(parentNode?.data.entry) ? parentNode?.data.entry : null)
+      const parentEntry = (toNullable(parentNode?.data.entry))
       const entryType = type === 'internal' ? 'directory' : 'file'
       const createdEntry = await onCreateEntryLatest.current(
         entryType,
@@ -260,7 +260,7 @@ export function WorkbenchFileTree({
     }): Promise<void> => {
       await onMoveEntriesLatest.current(
         dragNodes.map((dragNode) => dragNode.data.entry),
-        (isPresent(parentNode?.data.entry) ? parentNode?.data.entry : null),
+        (toNullable(parentNode?.data.entry)),
         index
       )
     }

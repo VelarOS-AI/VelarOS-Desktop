@@ -74,7 +74,7 @@ export class ReminderScheduler {
 
   /** 不标记已发，仅返回当前是否有匹配；用于"先看再决定"。 */
   public peek(trigger: ReminderTrigger, input: RuntimeReminderInput): Nullable<string> {
-    return (<T,>(value: T) => (isPresent(value) ? value : null))(this.selectCandidate(trigger, input)?.text)
+    return toNullable(this.selectCandidate(trigger, input)?.text)
   }
 
   /** 与 consume 相同的选择逻辑，但不标记已发；返回 producerId 供调用方比对。 */
@@ -159,7 +159,7 @@ export class ReminderScheduler {
       return false
     }
 
-    return this.issued.get(producerId)?.has(scopeKey) ?? false
+    return !!this.issued.get(producerId)?.has(scopeKey)
   }
 
   private markIssued(producer: RuntimeReminderProducer, scopeKey: string): void {

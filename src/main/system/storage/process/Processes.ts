@@ -50,8 +50,8 @@ class ProcessStore {
 
     const pidSet = this.normalizePidSet(options)
     const expectedUser = this.resolveExpectedUser(options)
-    const normalizedName = (<T,>(value: T) => (isPresent(value) ? value : null))(options.name?.trim().toLowerCase())
-    const normalizedCommand = (<T,>(value: T) => (isPresent(value) ? value : null))(options.commandContains?.trim().toLowerCase())
+    const normalizedName = toNullable(options.name?.trim().toLowerCase())
+    const normalizedCommand = toNullable(options.commandContains?.trim().toLowerCase())
     const minCpuPercent = options.minCpuPercent ?? 0
     const minMemoryBytes = options.minMemoryBytes ?? 0
     const limit = this.normalizeLimit(options.limit, pidSet?.size)
@@ -59,7 +59,7 @@ class ProcessStore {
     const rows = stdout
       .split(/\r?\n/)
       .map((line) => this.parseProcessLine(line))
-      .filter((row): row is ParsedProcessRow => row != null)
+      .filter((row): row is ParsedProcessRow => isPresent(row))
       .filter((row) => {
         if (pidSet && !pidSet.has(row.pid)) {
           return false
@@ -102,7 +102,7 @@ class ProcessStore {
 
     return rows.map((row) => ({
       ...row,
-      cwd: options.includeCwd ? ((<T,>(value: T) => (isPresent(value) ? value : null))(cwdByPid.get(row.pid))) : null,
+      cwd: options.includeCwd ? (toNullable(cwdByPid.get(row.pid))) : null,
     }))
   }
 
@@ -195,7 +195,7 @@ class ProcessStore {
       return userInfo().username
     } catch (error) {
       this.log.debug('解析当前系统用户失败', { error })
-      return (<T,>(value: T) => (isPresent(value) ? value : null))(process.env.USER ?? process.env.LOGNAME)
+      return toNullable(process.env.USER ?? process.env.LOGNAME)
     }
   }
 

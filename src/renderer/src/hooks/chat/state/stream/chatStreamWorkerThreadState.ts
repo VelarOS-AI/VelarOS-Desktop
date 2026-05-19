@@ -5,7 +5,7 @@ const WorkerThreadOutputMaxChars = 8000
 const WorkerThreadOutputTruncatedSuffix = '\n...'
 
 function limitWorkerThreadOutput(value: Nullable<string>): Nullable<string> {
-  if (value == null || value.length <= WorkerThreadOutputMaxChars) {
+  if (!isPresent(value) || value.length <= WorkerThreadOutputMaxChars) {
     return value
   }
 
@@ -15,19 +15,19 @@ function limitWorkerThreadOutput(value: Nullable<string>): Nullable<string> {
 function createWorkerThread(payload: StreamWorkerThreadPayload): ChatWorkerThread {
   return {
     threadId: payload.threadId,
-    taskId: (isPresent(payload.taskId) ? payload.taskId : null),
-    nodeId: (isPresent(payload.nodeId) ? payload.nodeId : null),
+    taskId: (toNullable(payload.taskId)),
+    nodeId: (toNullable(payload.nodeId)),
     title: payload.title,
-    roleId: (isPresent(payload.roleId) ? payload.roleId : null),
-    phase: (isPresent(payload.phase) ? payload.phase : null),
-    status: (isPresent(payload.status) ? payload.status : null),
-    workspaceTarget: (isPresent(payload.workspaceTarget) ? payload.workspaceTarget : null),
-    dag: (isPresent(payload.dag) ? payload.dag : null),
+    roleId: (toNullable(payload.roleId)),
+    phase: (toNullable(payload.phase)),
+    status: (toNullable(payload.status)),
+    workspaceTarget: (toNullable(payload.workspaceTarget)),
+    dag: (toNullable(payload.dag)),
     startedAt: payload.timestamp,
     updatedAt: payload.timestamp,
-    output: limitWorkerThreadOutput((isPresent(payload.text) ? payload.text : null)),
-    summary: (isPresent(payload.summary) ? payload.summary : null),
-    error: (isPresent(payload.error) ? payload.error : null),
+    output: limitWorkerThreadOutput((toNullable(payload.text))),
+    summary: (toNullable(payload.summary)),
+    error: (toNullable(payload.error)),
   }
 }
 

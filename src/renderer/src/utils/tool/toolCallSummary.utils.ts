@@ -29,7 +29,7 @@ function wrapFormatterWithCwd(
   formatter: PathDisplayFormatter | undefined,
   cwd: LooseOptional<string>
 ): PathDisplayFormatter | undefined {
-  if (!formatter || cwd == null || !cwd.trim() || !platformCompatibility.isAbsolutePathText(cwd.trim())) {
+  if (!formatter || !isPresent(cwd) || !cwd.trim() || !platformCompatibility.isAbsolutePathText(cwd.trim())) {
     return formatter
   }
 
@@ -202,7 +202,7 @@ function buildResultSummary(
   }
 
   const count = readNumber(result, 'count')
-  if (count != null) {
+  if (isPresent(count)) {
     return count === 0
       ? translateMessage(locale, 'toolSummary.noResults')
       : translateMessage(locale, 'toolSummary.resultCount', { count })
@@ -219,7 +219,7 @@ function readDurationFromResult(result: unknown): Nullable<number> {
 }
 
 function isFiniteTimestamp(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+  return isFiniteNumber(value) && value >= 0
 }
 
 export function getToolDurationMs(
@@ -268,7 +268,7 @@ export function getToolStatusLabel(
   }
 
   const durationMs = getToolDurationMs(block)
-  return durationMs == null ? null : formatToolDurationMs(durationMs, locale)
+  return !isPresent(durationMs) ? null : formatToolDurationMs(durationMs, locale)
 }
 
 export function getToolGroupStatusLabel(
@@ -281,7 +281,7 @@ export function getToolGroupStatusLabel(
 
   const durations = blocks
     .map((block) => getToolDurationMs(block))
-    .filter((duration): duration is number => duration != null)
+    .filter((duration): duration is number => isPresent(duration))
 
   if (durations.isEmpty) {
     return null
@@ -351,7 +351,7 @@ export function getToolDescription(
   if (!description.isBlank) {
     return description
   }
-  if (staticDescription == null) {
+  if (!isPresent(staticDescription)) {
     return undefined
   }
   return staticDescription
@@ -364,7 +364,7 @@ export function getToolGroupPreview(
 ): string | undefined {
   const previews = blocks
     .map((block) => getToolActivitySummary(block, locale, pathFormatter))
-    .filter((value): value is string => typeof value === 'string' && !value.isBlank)
+    .filter((value): value is string => isNonBlankString(value))
     .filter((value, index, items) => items.indexOf(value) === index)
 
   if (previews.isEmpty) {

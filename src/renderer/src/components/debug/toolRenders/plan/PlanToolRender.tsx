@@ -127,7 +127,7 @@ function getVisiblePlanDetail(detail: Nullable<string>): Nullable<string> {
 
 function getCurrentPlanStep(steps: PlanStepPreview[]): Nullable<PlanStepPreview> {
   return (
-    (<T,>(value: T) => (isPresent(value) ? value : null))(steps.find((step) => getStepTone(step.status) === 'running') ??
+    toNullable(steps.find((step) => getStepTone(step.status) === 'running') ??
     steps.find((step) => getStepTone(step.status) === 'pending'))
   )
 }

@@ -124,10 +124,10 @@ export interface DataTableProps<T> {
 function colStyle(width?: number | string, minWidth?: number | string) {
   const style: CSSProperties = {}
   if (isPresent(width)) {
-    style.width = typeof width === 'number' ? `${width}px` : width
+    style.width =isNumber(width) ? `${width}px` : width
   }
   if (isPresent(minWidth)) {
-    style.minWidth = typeof minWidth === 'number' ? `${minWidth}px` : minWidth
+    style.minWidth =isNumber(minWidth) ? `${minWidth}px` : minWidth
   }
   return !Object.keys(style).isEmpty ? style : undefined
 }
@@ -264,7 +264,7 @@ function DataTableInner<T>({
   const selectionNarrow = !selectionFit && selectionColWidth <= 32
   const colCount = columns.length + (hasSelection ? 1 : 0)
   const interactive = !!onRowClick
-  const [sortState, setSortState] = useState<Nullable<DataTableSortState>>(() => (isPresent(defaultSort) ? defaultSort : null))
+  const [sortState, setSortState] = useState<Nullable<DataTableSortState>>(() => (toNullable(defaultSort)))
 
   const sortedData = useMemo(
     () => applySort(data, columns, sortState),
@@ -370,7 +370,7 @@ function DataTableInner<T>({
     }
 
     return {
-      maxHeight: typeof bodyMaxHeight === 'number' ? `${bodyMaxHeight}px` : bodyMaxHeight,
+      maxHeight:isNumber(bodyMaxHeight) ? `${bodyMaxHeight}px` : bodyMaxHeight,
       minHeight: 0,
     }
   }, [bodyMaxHeight])
@@ -510,7 +510,7 @@ function DataTableInner<T>({
             ) : data.length === 0 ? (
               <tr className={'velar-data-table-empty-row'}>
                 <td colSpan={colCount} className={'velar-data-table-empty-cell'}>
-                  {emptyIcon != null ? (
+                  {isPresent(emptyIcon) ? (
                     <div className={'velar-data-table-empty-state'}>
                       {emptyIcon ?? (
                         <Table2
@@ -520,7 +520,7 @@ function DataTableInner<T>({
                           aria-hidden
                         />
                       )}
-                      {emptySlot != null && !Object.is(emptySlot, false) ? (
+                      {isPresent(emptySlot) && !Object.is(emptySlot, false) ? (
                         <div className={'velar-data-table-empty-slot-wrap'}>{emptySlot}</div>
                       ) : null}
                     </div>
@@ -532,7 +532,7 @@ function DataTableInner<T>({
             ) : (
               visibleRows.map((record, rowIndex) => {
                 const rowKey = getRowKey(record, rowIndex)
-                const selected = selectedRowKey != null && selectedRowKey === rowKey
+                const selected = isPresent(selectedRowKey) && selectedRowKey === rowKey
                 const batchSelected = hasSelection && selectionKeySet.has(rowKey)
                 const checkboxProps = rowSelection?.getCheckboxProps?.(record, rowIndex) ?? {}
 

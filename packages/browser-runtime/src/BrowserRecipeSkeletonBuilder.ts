@@ -170,7 +170,7 @@ function collectPrimaryRecipeLinks(
     results.push({
       text,
       href,
-      target: (isPresent(entry.target) ? entry.target : null),
+      target: (toNullable(entry.target)),
     })
 
     if (results.length >= 8) {
@@ -218,7 +218,7 @@ function buildBrowserRecipeSteps(
       kind: 'fill_field',
       title: index === 0 ? 'Fill primary field' : `Fill ${field.label}`,
       text: field.label,
-      target: (isPresent(field.target) ? field.target : null),
+      target: (toNullable(field.target)),
       input: {
         name: inputName,
         label: field.label,
@@ -236,7 +236,7 @@ function buildBrowserRecipeSteps(
       kind: 'click_action',
       title: 'Click primary action',
       text: action.text,
-      target: (isPresent(action.target) ? action.target : null),
+      target: (toNullable(action.target)),
       instruction: `在确认前置条件后，点击主要动作“${action.text}”，并记录触发后的页面变化。`,
     })
   }
@@ -248,7 +248,7 @@ function buildBrowserRecipeSteps(
       title: 'Follow primary link',
       href: primaryLinks[0].href,
       text: primaryLinks[0].text,
-      target: (isPresent(primaryLinks[0].target) ? primaryLinks[0].target : null),
+      target: (toNullable(primaryLinks[0].target)),
       instruction: `如果需要继续探索流程，优先跟进链接“${primaryLinks[0].text}”。`,
     })
   }

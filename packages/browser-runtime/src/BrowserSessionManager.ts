@@ -125,7 +125,7 @@ class BrowserSessionManager {
       : {
           webContents,
           visible: true,
-          url: (isPresent(sessionUrl) ? sessionUrl : null),
+          url: (toNullable(sessionUrl)),
           diagnostics: [],
           lastNavigation: null,
           lastNavigationError: null,
@@ -297,7 +297,7 @@ class BrowserSessionManager {
       // B2: 记录导航历史
       session.lastNavigation = { url, type: 'load' }
       // B3: HTTP 4xx/5xx 记录为错误
-      if (typeof httpResponseCode === 'number' && httpResponseCode >= 400) {
+      if (isNumber(httpResponseCode) && httpResponseCode >= 400) {
         session.lastNavigationError = {
           url,
           errorCode: httpResponseCode,
@@ -389,7 +389,7 @@ class BrowserSessionManager {
         level: this.diagnostics.normalizeConsoleLevel(details.level),
         message: details.message,
         url: details.sourceId || webContents.getURL() || null,
-        line: typeof details.lineNumber === 'number' ? details.lineNumber : null,
+        line:numberOrNull(details.lineNumber),
         column: null,
         code: null,
         capturedAt: Date.now(),
@@ -520,7 +520,7 @@ class BrowserSessionManager {
         entries.push({
           url,
           title: entry.title || null,
-          pageState: typeof entry.pageState === 'string' ? entry.pageState : null,
+          pageState:isString(entry.pageState) ? entry.pageState : null,
         })
       })
 

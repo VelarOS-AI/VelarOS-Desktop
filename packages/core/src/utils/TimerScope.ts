@@ -71,7 +71,7 @@ function readHostMethod<Host extends object, Key extends keyof Host>(
   key: Key
 ): Host[Key] {
   const value = host[key]
-  return typeof value === 'function' ? value.bind(host) : value
+  return isFunction(value) ? value.bind(host) : value
 }
 
 function buildTimerHost(override?: Partial<TimerHost>): TimerHost {
@@ -109,7 +109,7 @@ function normalizeDelay(delayMs: number): number {
 }
 
 function maybeUnref(handle: unknown, enabled?: boolean): void {
-  if (!enabled || typeof handle !== 'object' || handle == null) {
+  if (!enabled || !isPresent(handle) || !isObject(handle)) {
     return
   }
 
@@ -353,7 +353,7 @@ class TimerScope {
 
     const cancel = (): boolean => {
       latestArgs = null
-      const cancelled = lease?.cancel() ?? false
+      const cancelled =!!lease?.cancel()
       lease = null
       return cancelled
     }
@@ -375,7 +375,7 @@ class TimerScope {
     }) as DebouncedTimerCallback<Args>
 
     Object.defineProperty(debounced, 'pending', {
-      get: () => lease?.active ?? false,
+      get: () =>!!lease?.active,
     })
     debounced.cancel = cancel
     debounced.dispose = () => {

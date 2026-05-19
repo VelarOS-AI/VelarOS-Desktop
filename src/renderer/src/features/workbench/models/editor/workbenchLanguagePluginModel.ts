@@ -45,7 +45,7 @@ export function resolveDownloadableWorkbenchLanguagePlugin(
   }
 
   return (
-    (<T,>(value: T) => (isPresent(value) ? value : null))(DownloadableLanguagePlugins.find(
+    toNullable(DownloadableLanguagePlugins.find(
       (plugin) => plugin.id === resolvePluginWorkbenchLanguageService(token)?.id
     ))
   )

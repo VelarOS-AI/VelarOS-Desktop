@@ -295,7 +295,7 @@ class MainBootstrap {
 
     onCreated?.(window)
     window.on('ready-to-show', () => {
-      const shouldShow = typeof showWhenReady === 'function' ? showWhenReady() : showWhenReady
+      const shouldShow =isFunction(showWhenReady) ? showWhenReady() : showWhenReady
       if (shouldShow) {
         window.show()
       }

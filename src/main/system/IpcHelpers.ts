@@ -30,7 +30,7 @@ function getSystemIpcSenderWindowId(event: IpcMainInvokeEvent): number | undefin
 }
 
 function resolveSystemIpcSessionId(event: IpcMainInvokeEvent, sessionId?: string): string {
-  if (typeof sessionId === 'string' && !sessionId.trim().isEmpty) {
+  if (isNonBlankString(sessionId)) {
     return sessionId
   }
 
@@ -64,7 +64,7 @@ function normalizeSystemBrowserScreenshotRequest(
 }
 
 function normalizeOptionalScreenshotDimension(value: unknown) {
-  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+  return isFiniteNumber(value) ? value : undefined
 }
 
 async function captureSenderWindow(
@@ -95,7 +95,7 @@ async function relaunchDevelopmentApp(
   }
 
   log.info('development app relaunch requested', {
-    reason: (isPresent(request?.reason) ? request?.reason : null),
+    reason: (toNullable(request?.reason)),
   })
 
   void TimerScope.sleep(120, { label: 'relaunchDevelopmentApp' }).then(() => {
@@ -120,7 +120,7 @@ async function pickDirectory(log: SystemIpcLog): Promise<Nullable<string>> {
     properties: ['openDirectory', 'createDirectory'],
   })
 
-  const selectedPath = result.canceled ? null : ((isPresent(result.filePaths[0]) ? result.filePaths[0] : null))
+  const selectedPath = result.canceled ? null : ((toNullable(result.filePaths[0])))
   log.info('system directory picker completed', {
     canceled: result.canceled,
     selectedPath,

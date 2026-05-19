@@ -51,7 +51,7 @@ function parseInstallConfirmationMessage(message: Nullable<string>): Nullable<In
   const installLabelIndex = lines.findIndex((line) => line === '安装命令：')
   const installCommand =
     installLabelIndex >= 0
-      ? ((<T,>(value: T) => (isPresent(value) ? value : null))(lines.slice(installLabelIndex + 1).find((line) => !line.isBlank)))
+      ? (toNullable(lines.slice(installLabelIndex + 1).find((line) => !line.isBlank)))
       : null
 
   return {

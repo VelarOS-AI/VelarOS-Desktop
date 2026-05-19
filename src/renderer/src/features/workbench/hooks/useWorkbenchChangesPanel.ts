@@ -51,7 +51,7 @@ export function useWorkbenchChangesPanel(
   const [logSearch, setLogSearch] = useState('')
   const [selectedLogBranch, setSelectedLogBranch] = useState<Nullable<string>>(null)
 
-  const status = (isPresent(summary?.status) ? summary?.status : null)
+  const status = (toNullable(summary?.status))
 
   const {
     pendingFileAction,
@@ -120,7 +120,7 @@ export function useWorkbenchChangesPanel(
 
   const selectedItem = useMemo(
     () =>
-      (<T,>(value: T) => (isPresent(value) ? value : null))(changeItems.find((item) => item.path === selectedChangePath) ??
+      toNullable(changeItems.find((item) => item.path === selectedChangePath) ??
       changeItems.find((item) => item.path === selectedFilePath) ??
       changeItems[0]),
     [changeItems, selectedChangePath, selectedFilePath]
@@ -142,7 +142,7 @@ export function useWorkbenchChangesPanel(
   )
 
   const selectedCommit = useMemo(
-    () => (<T,>(value: T) => (isPresent(value) ? value : null))(filteredCommits.find((commit) => commit.sha === selectedCommitSha)),
+    () => toNullable(filteredCommits.find((commit) => commit.sha === selectedCommitSha)),
     [filteredCommits, selectedCommitSha]
   )
 
@@ -156,7 +156,7 @@ export function useWorkbenchChangesPanel(
       return
     }
 
-    setSelectedLogBranch((<T,>(value: T) => (isPresent(value) ? value : null))(status?.branch ?? branches[0]?.name))
+    setSelectedLogBranch(toNullable(status?.branch ?? branches[0]?.name))
   }, [branchNamesKey, branches, selectedLogBranch, status?.branch])
 
   useEffect(() => {
@@ -221,7 +221,7 @@ export function useWorkbenchChangesPanel(
     }
 
     if (!selectedCommitSha || !filteredCommits.some((commit) => commit.sha === selectedCommitSha)) {
-      setSelectedCommitSha((isPresent(filteredCommits[0]?.sha) ? filteredCommits[0]?.sha : null))
+      setSelectedCommitSha((toNullable(filteredCommits[0]?.sha)))
     }
   }, [filteredCommits, selectedCommitSha])
 

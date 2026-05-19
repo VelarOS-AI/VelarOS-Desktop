@@ -145,12 +145,12 @@ class ProjectMemoryLifecycle {
       autoMemoryEnabled,
       memoryId: memory ? memory.id : null,
       indexedAt: this.readNumber(initialIndex?.indexedAt),
-      startedAt: (<T,>(value: T) => (isPresent(value) ? value : null))(progress?.startedAt ?? failure?.startedAt),
+      startedAt: toNullable(progress?.startedAt ?? failure?.startedAt),
       updatedAt: progress?.updatedAt ?? failure?.updatedAt ?? this.readNumber(initialIndex?.indexedAt),
       scannedFiles: progress?.scannedFiles ?? failure?.scannedFiles ?? 0,
       indexedFiles: progress?.indexedFiles ?? failure?.indexedFiles ?? 0,
       skippedFiles: progress?.skippedFiles ?? failure?.skippedFiles ?? 0,
-      error: progress ? null : (isPresent(failure?.error) ? failure?.error : null),
+      error: progress ? null : (toNullable(failure?.error)),
       packageName: this.readString(initialIndex?.packageName),
       packageManager: this.readString(initialIndex?.packageManager),
       keyFileCount: this.readStringArray(initialIndex?.keyFiles).length,
@@ -275,7 +275,7 @@ class ProjectMemoryLifecycle {
     identity: ProjectIdentity,
     result: WorkbenchIndexProjectResult
   ): ProjectScanProfile {
-    const packageFile = (<T,>(value: T) => (isPresent(value) ? value : null))(result.files.find((file) => file.path === 'package.json'))
+    const packageFile = toNullable(result.files.find((file) => file.path === 'package.json'))
     const packageJson = this.parsePackageJson(packageFile)
     const scripts = this.readPackageScripts(packageJson)
     const packageManager = this.detectPackageManager(result.files)
@@ -299,7 +299,7 @@ class ProjectMemoryLifecycle {
       fingerprint,
       projectName: identity.projectName,
       packageName:
-        packageJson && typeof packageJson.name === 'string' && packageJson.name.trim()
+        packageJson && isNonBlankString(packageJson.name)
           ? packageJson.name.trim()
           : null,
       packageManager,
@@ -429,7 +429,7 @@ class ProjectMemoryLifecycle {
 
     try {
       const parsed = JSON.parse(file.content) as unknown
-      return typeof parsed === 'object' && parsed != null
+      return isObject(parsed) && isPresent(parsed)
         ? parsed as Record<string, unknown>
         : null
     } catch (error) {
@@ -440,12 +440,12 @@ class ProjectMemoryLifecycle {
 
   private readPackageScripts(packageJson: Nullable<Record<string, unknown>>): string[] {
     const scripts = packageJson?.scripts
-    if (!scripts || typeof scripts !== 'object') {
+    if (!scripts || !isObject(scripts)) {
       return []
     }
 
     return Object.keys(scripts)
-      .filter((script) => typeof (scripts as Record<string, unknown>)[script] === 'string')
+      .filter((script) =>isString((scripts as Record<string, unknown>)[script]))
       .sort((left, right) => left.localeCompare(right, 'en'))
       .slice(0, 16)
   }
@@ -534,27 +534,27 @@ class ProjectMemoryLifecycle {
     }
 
     const fingerprint = projectInitialIndex.fingerprint
-    return typeof fingerprint === 'string' && fingerprint.trim() ? fingerprint : null
+    return isNonBlankString(fingerprint) ? fingerprint : null
   }
 
   private readInitialIndexMetadata(memory: Nullable<MemoryRecord>): Nullable<Record<string, unknown>> {
     const projectInitialIndex = memory?.metadata?.projectInitialIndex
-    return projectInitialIndex && typeof projectInitialIndex === 'object'
+    return projectInitialIndex &&isObject(projectInitialIndex)
       ? projectInitialIndex as Record<string, unknown>
       : null
   }
 
   private readStringArrayMetadata(memory: Nullable<MemoryRecord>, key: string): string[] {
     const value = memory?.metadata?.[key]
-    if (!Array.isArray(value)) {
+    if (!isArray(value)) {
       return []
     }
 
-    return value.filter((item): item is string => typeof item === 'string' && !!item.trim())
+    return value.filter((item): item is string =>isNonBlankString(item))
   }
 
   private readExistingMetadata(memory: Nullable<MemoryRecord>): JsonObject {
-    return memory?.metadata && typeof memory.metadata === 'object'
+    return memory?.metadata &&isObject(memory.metadata)
       ? { ...memory.metadata }
       : {}
   }
@@ -571,16 +571,16 @@ class ProjectMemoryLifecycle {
   }
 
   private readString(value: unknown): Nullable<string> {
-    return typeof value === 'string' && value.trim() ? value : null
+    return isNonBlankString(value) ? value : null
   }
 
   private readNumber(value: unknown): Nullable<number> {
-    return typeof value === 'number' && Number.isFinite(value) ? value : null
+    return isFiniteNumber(value) ? value : null
   }
 
   private readStringArray(value: unknown): string[] {
-    return Array.isArray(value)
-      ? value.filter((item): item is string => typeof item === 'string' && !!item.trim())
+    return isArray(value)
+      ? value.filter((item): item is string =>isNonBlankString(item))
       : []
   }
 

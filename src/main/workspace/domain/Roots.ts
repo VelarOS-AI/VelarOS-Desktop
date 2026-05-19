@@ -99,7 +99,7 @@ class WorkspaceRootService {
    * 大部分领域逻辑请走 getExecutionRootPath 等明确语义方法。
    */
   public getCurrentSessionId(): Nullable<string> {
-    return (<T,>(value: T) => (isPresent(value) ? value : null))(this.contextStorage.getStore()?.sessionId)
+    return toNullable(this.contextStorage.getStore()?.sessionId)
   }
 
   /** 从父 session 派生子 session，常用于子 Agent 或独立执行继承工作区上下文。 */
@@ -267,7 +267,7 @@ class WorkspaceRootService {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
     return (
-      (<T,>(value: T) => (isPresent(value) ? value : null))(state.roots
+      toNullable(state.roots
         .map((rootPath) => resolve(rootPath))
         .filter((rootPath, index, allRoots) => allRoots.indexOf(rootPath) === index)
         .filter((rootPath) => this.isSameOrChild(rootPath, resolvedPath))

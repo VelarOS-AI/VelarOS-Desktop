@@ -92,7 +92,7 @@ export function containsMarkdownTable(text: string): boolean {
 
   return lines.some(
     (line, index) =>
-      isPotentialMarkdownTableRow(line) && isMarkdownTableDelimiterRow(lines[index + 1] ?? '')
+      isPotentialMarkdownTableRow(line) && isMarkdownTableDelimiterRow(trimmedStringOrEmpty(lines[index + 1]))
   )
 }
 
@@ -115,7 +115,7 @@ export function isCompleteMarkdownTableBlock(text: string): boolean {
 
   const tableStartIndex = lines.findIndex(
     (line, index) =>
-      isPotentialMarkdownTableRow(line) && isMarkdownTableDelimiterRow(lines[index + 1] ?? '')
+      isPotentialMarkdownTableRow(line) && isMarkdownTableDelimiterRow(trimmedStringOrEmpty(lines[index + 1]))
   )
 
   if (tableStartIndex < 0) {

@@ -2,7 +2,7 @@ import type { AgentDeveloperContext } from '@shared/types'
 
 export const WORKBENCH_CHAT_DRAFT_HANDOFF_STORAGE_KEY = 'velaros.workbench.chat-draft-handoff.v1'
 const DEFAULT_MAX_AGE_MS = 60_000
-const log = globalThis.Log != null ? globalThis.Log.tag('workbench-chat-draft-handoff') : null
+const log = Log.tag('workbench-chat-draft-handoff')
 
 export interface WorkbenchChatDraftHandoff {
   id: string
@@ -23,16 +23,9 @@ function parseHandoff(raw: Nullable<string>): Nullable<WorkbenchChatDraftHandoff
 
   try {
     const parsed = JSON.parse(raw) as Partial<WorkbenchChatDraftHandoff>
-    if (
-      typeof parsed.id !== 'string' ||
-      typeof parsed.prompt !== 'string' ||
-      (parsed.actionRunId != null &&
-        isPresent(parsed.actionRunId) &&
-        typeof parsed.actionRunId !== 'string') ||
-      (parsed.developerContext != null &&
-        isPresent(parsed.developerContext) &&
-        parsed.developerContext !== 'self-iteration-workbench') ||
-      typeof parsed.createdAt !== 'number'
+    if (!isString(parsed.id) ||!isString(parsed.prompt) ||
+      (isPresent(parsed.actionRunId) &&!isString(parsed.actionRunId)) ||
+      (isPresent(parsed.developerContext) && parsed.developerContext !== 'self-iteration-workbench') ||!isNumber(parsed.createdAt)
     ) {
       return null
     }
@@ -40,12 +33,12 @@ function parseHandoff(raw: Nullable<string>): Nullable<WorkbenchChatDraftHandoff
     return {
       id: parsed.id,
       prompt: parsed.prompt,
-      actionRunId: (isPresent(parsed.actionRunId) ? parsed.actionRunId : null),
-      developerContext: (isPresent(parsed.developerContext) ? parsed.developerContext : null),
+      actionRunId: toNullable(parsed.actionRunId),
+      developerContext: toNullable(parsed.developerContext),
       createdAt: parsed.createdAt,
     }
   } catch (error) {
-    log?.debug('解析 workbench 聊天草稿交接失败，按无交接处理', {
+    log.debug('解析 workbench 聊天草稿交接失败，按无交接处理', {
       error: String(error),
     })
     return null

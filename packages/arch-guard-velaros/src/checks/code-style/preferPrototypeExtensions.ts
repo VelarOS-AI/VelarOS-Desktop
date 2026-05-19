@@ -1,8 +1,10 @@
 import ts from 'typescript'
 
 import { defineCheck } from '@velaros/arch-guard'
+import type { FixContext } from '@velaros/arch-guard/core'
 
 import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from './_shared'
+import { VelarosCodeStyleFixPhase } from './fixPhases'
 
 const ExtensionsImplFile = 'packages/core/src/extensions.ts'
 
@@ -24,9 +26,10 @@ const preferPrototypeExtensions = defineCheck({
   title: 'Prefer prototype extensions (.isEmpty / .isBlank)',
   description: '业务代码用 .isEmpty / .isBlank 表达空检查，避免 .length === 0 / "" 比较等样板。',
   verifies: [
-    '识别 `xs.length === 0` / `xs.length > 0` / `!xs.length` 等检查并提示用 .isEmpty。',
+    '识别 `xs.length === 0` / `> 0` / `!xs.length` 等；空 → **`.isEmpty`**，非空 → **`!.isEmpty`**（与 `> 0` 常见写法一致）。',
+    '无 **可选链** 的此类比较可 **`arch-guard run --fix`**（可选链保留手写：`!!x && !x.isEmpty`）。',
     '识别 `s === ""` / `s.trim() === ""` 等检查并提示用 .isEmpty / .isBlank。',
-    'extensions.ts 实现自身豁免；可发布的 portable 包整体豁免。',
+    'extensions.ts 实现自身豁免；**`SkippedFilePatterns`** 另含 **logger** / **typeGuards** / **constants/features** 等（见 `_shared`）；portable 包整体豁免。',
   ],
   tags: ['code-style', 'extensions'],
   defaultSeverity: 'info',
@@ -46,6 +49,18 @@ const preferPrototypeExtensions = defineCheck({
           line,
           message: `${info.relativePath}:${line}: "${snippetOf(sourceFile, node)}" ${violation.text}`,
           fingerprintInput: `${info.relativePath}::${line}::${violation.ruleId}`,
+          ...(violation.fix
+            ? {
+                fixPhase: VelarosCodeStyleFixPhase.preferPrototypeIsEmpty,
+                fixStartOffset: violation.fix.replaceNode.getStart(sourceFile),
+                applyFix: fixReplaceLengthCheck(
+                  info.relativePath,
+                  sourceFile,
+                  violation.fix.replaceNode,
+                  violation.fix.replacement
+                ),
+              }
+            : {}),
         })
       })
     }
@@ -61,6 +76,7 @@ interface RuntimeHints {
 interface DetectedViolation {
   ruleId: string
   text: string
+  fix?: { replaceNode: ts.Node; replacement: string }
 }
 
 function detectViolation(
@@ -77,19 +93,29 @@ function detectViolation(
     }
   }
 
-  const lengthAccess = readLengthBooleanContext(node)
-  if (!lengthAccess) return undefined
+  const pattern = readLengthIsEmptyPattern(node)
+  if (!pattern) return undefined
 
-  const helper = helperFor(lengthAccess.expression, hints)
+  const helper = helperFor(pattern.lengthAccess.expression, hints)
   if (!helper) return undefined
 
-  const optionalGuidance = lengthAccess.getText(sourceFile).includes('?.')
-    ? ` For optional values, preserve absent-as-false semantics with "!!items && !items.${helper}".`
+  const optionalGuidance = pattern.lengthAccess.getText(sourceFile).includes('?.')
+    ? ` For optional values, preserve absent-as-false semantics with "!!base && !base.${helper}".`
     : ''
+
+  const wantsNonEmpty = pattern.preferNonEmpty
+  const example = wantsNonEmpty ? `!base.${helper}` : `base.${helper}`
+  const baseText = pattern.lengthAccess.expression.getText(sourceFile)
+  const replacement = wantsNonEmpty ? `!${baseText}.${helper}` : `${baseText}.${helper}`
+  const fix =
+    pattern.lengthAccess.questionDotToken === undefined
+      ? { replaceNode: pattern.replaceNode, replacement }
+      : undefined
 
   return {
     ruleId: 'length-empty-check',
-    text: `checks emptiness through .length. Use .${helper} from the prototype extension.${optionalGuidance}`,
+    text: `checks emptiness through .length. Prefer **\`${example}\`** (replace base with the real receiver).${optionalGuidance}`,
+    fix,
   }
 }
 
@@ -128,6 +154,86 @@ function isZeroLiteral(node: ts.Node): boolean {
   return ts.isNumericLiteral(node) && Number(node.text) === 0
 }
 
+function isOneLiteral(node: ts.Node): boolean {
+  return ts.isNumericLiteral(node) && Number(node.text) === 1
+}
+
+interface LengthIsEmptyPattern {
+  lengthAccess: ts.PropertyAccessExpression
+  replaceNode: ts.Node
+  /** `true` → 非空（`!.isEmpty`）；`false` → 空（`.isEmpty`） */
+  preferNonEmpty: boolean
+}
+
+function readLengthIsEmptyPattern(node: ts.Node): LengthIsEmptyPattern | undefined {
+  if (ts.isBinaryExpression(node) && isLengthOperator(node.operatorToken.kind)) {
+    const L = node.left
+    const R = node.right
+    const op = node.operatorToken.kind
+    const lenL = isLengthAccess(L)
+    const lenR = isLengthAccess(R)
+    const zL = isZeroLiteral(L)
+    const zR = isZeroLiteral(R)
+    const oL = isOneLiteral(L)
+    const oR = isOneLiteral(R)
+
+    if (lenL && zR) {
+      if (op === ts.SyntaxKind.EqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsEqualsToken) {
+        return { lengthAccess: L, replaceNode: node, preferNonEmpty: false }
+      }
+      if (op === ts.SyntaxKind.ExclamationEqualsToken || op === ts.SyntaxKind.ExclamationEqualsEqualsToken) {
+        return { lengthAccess: L, replaceNode: node, preferNonEmpty: true }
+      }
+      if (op === ts.SyntaxKind.GreaterThanToken) {
+        return { lengthAccess: L, replaceNode: node, preferNonEmpty: true }
+      }
+      if (op === ts.SyntaxKind.LessThanEqualsToken) {
+        return { lengthAccess: L, replaceNode: node, preferNonEmpty: false }
+      }
+      return undefined
+    }
+    if (lenL && oR) {
+      if (op === ts.SyntaxKind.GreaterThanEqualsToken) {
+        return { lengthAccess: L, replaceNode: node, preferNonEmpty: true }
+      }
+      if (op === ts.SyntaxKind.LessThanToken) {
+        return { lengthAccess: L, replaceNode: node, preferNonEmpty: false }
+      }
+      return undefined
+    }
+    if (zL && lenR) {
+      if (op === ts.SyntaxKind.EqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsEqualsToken) {
+        return { lengthAccess: R, replaceNode: node, preferNonEmpty: false }
+      }
+      if (op === ts.SyntaxKind.ExclamationEqualsToken || op === ts.SyntaxKind.ExclamationEqualsEqualsToken) {
+        return { lengthAccess: R, replaceNode: node, preferNonEmpty: true }
+      }
+      if (op === ts.SyntaxKind.LessThanToken) {
+        return { lengthAccess: R, replaceNode: node, preferNonEmpty: true }
+      }
+      if (op === ts.SyntaxKind.GreaterThanEqualsToken) {
+        return { lengthAccess: R, replaceNode: node, preferNonEmpty: false }
+      }
+      return undefined
+    }
+    if (oL && lenR && op === ts.SyntaxKind.LessThanEqualsToken) {
+      return { lengthAccess: R, replaceNode: node, preferNonEmpty: true }
+    }
+    return undefined
+  }
+  if (
+    ts.isPrefixUnaryExpression(node) &&
+    node.operator === ts.SyntaxKind.ExclamationToken &&
+    isLengthAccess(node.operand)
+  ) {
+    return { lengthAccess: node.operand, replaceNode: node, preferNonEmpty: false }
+  }
+  if (isLengthAccess(node) && isBooleanContextNode(node)) {
+    return { lengthAccess: node, replaceNode: node, preferNonEmpty: true }
+  }
+  return undefined
+}
+
 function isLengthAccess(node: ts.Node): node is ts.PropertyAccessExpression {
   return ts.isPropertyAccessExpression(node) && node.name.text === 'length'
 }
@@ -139,23 +245,6 @@ function isTrimCall(node: ts.Node): boolean {
     ts.isPropertyAccessExpression(node.expression) &&
     node.expression.name.text === 'trim'
   )
-}
-
-function readLengthBooleanContext(node: ts.Node): ts.PropertyAccessExpression | undefined {
-  if (ts.isBinaryExpression(node) && isLengthOperator(node.operatorToken.kind)) {
-    if (isLengthAccess(node.left) && isZeroLiteral(node.right)) return node.left
-    if (isZeroLiteral(node.left) && isLengthAccess(node.right)) return node.right
-    return undefined
-  }
-  if (
-    ts.isPrefixUnaryExpression(node) &&
-    node.operator === ts.SyntaxKind.ExclamationToken &&
-    isLengthAccess(node.operand)
-  ) {
-    return node.operand
-  }
-  if (isLengthAccess(node) && isBooleanContextNode(node)) return node
-  return undefined
 }
 
 function isBooleanContextNode(node: ts.Node): boolean {
@@ -277,6 +366,20 @@ function collectRuntimeHints(sourceFile: ts.SourceFile): RuntimeHints {
   collectNames(sourceFile)
 
   return hints
+}
+
+function fixReplaceLengthCheck(
+  relativePath: string,
+  sourceFile: ts.SourceFile,
+  node: ts.Node,
+  replacement: string
+): (ctx: FixContext) => void {
+  return (ctx) => {
+    const text = ctx.readTextFile(relativePath)
+    const start = node.getStart(sourceFile)
+    const end = node.getEnd()
+    ctx.writeTextFile(relativePath, `${text.slice(0, start)}${replacement}${text.slice(end)}`)
+  }
 }
 
 export { preferPrototypeExtensions }

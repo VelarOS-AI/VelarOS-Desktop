@@ -203,7 +203,7 @@ function pushImportRecord(
     kind,
     specifier,
     isRelative: specifier.startsWith('.'),
-    isTypeOnly: options.isTypeOnly ?? false,
+    isTypeOnly:!!options.isTypeOnly,
     importedNames: options.importedNames ?? [],
     raw: compactStatement(node.getText(sourceFile)),
   })
@@ -218,7 +218,7 @@ function extractImportsFromContent(path: string, content: string): JsTsImportRec
       const specifier = stringLiteralText(node.moduleSpecifier)
       if (specifier) {
         pushImportRecord(records, sourceFile, path, node, 'import', specifier, {
-          isTypeOnly: node.importClause?.isTypeOnly ?? false,
+          isTypeOnly:!!node.importClause?.isTypeOnly,
           importedNames: importClauseNames(node.importClause),
         })
       }
@@ -273,7 +273,7 @@ function pushExportRecord(
     kind,
     localName: options.localName,
     source: options.source,
-    reExport: options.reExport ?? false,
+    reExport:!!options.reExport,
   })
 }
 
@@ -479,7 +479,7 @@ async function collectSymbolRecords(
 
   for (const file of selection.files) {
     const content = await readSourceFile(ctx, file)
-    if (content == null) continue
+    if (!isPresent(content)) continue
     const rawSymbols = (await kernel.listSymbols(file)) as KernelSymbol[]
     for (const raw of rawSymbols) {
       if (!raw.name) continue
@@ -529,7 +529,7 @@ async function collectImportRecords(
 
   for (const file of selection.files) {
     const content = await readSourceFile(ctx, file)
-    if (content == null) continue
+    if (!isPresent(content)) continue
     for (const record of extractImportsFromContent(file, content)) {
       if (input.kind && record.kind !== input.kind) continue
       if (Object.is(input.includeExternal, false) && !record.isRelative) continue
@@ -565,7 +565,7 @@ async function collectExportRecords(
 
   for (const file of selection.files) {
     const content = await readSourceFile(ctx, file)
-    if (content == null) continue
+    if (!isPresent(content)) continue
     const syntaxExports = extractExportsFromContent(file, content)
     for (const record of syntaxExports) {
       if (Object.is(input.includeReExports, false) && record.reExport) continue
@@ -676,7 +676,7 @@ async function collectImporters(
 
   for (const file of selection.files) {
     const content = await readSourceFile(ctx, file)
-    if (content == null) continue
+    if (!isPresent(content)) continue
     for (const record of extractImportsFromContent(file, content)) {
       if (!input.includeReExports && record.kind === 'export-from') continue
       if (!importMatchesTarget(record, input, fileSet)) continue
@@ -717,7 +717,7 @@ async function collectReferences(
 
   for (const file of selection.files) {
     const content = await readSourceFile(ctx, file)
-    if (content == null) continue
+    if (!isPresent(content)) continue
 
     const sourceFile = parseJsTsSource(file, content)
     const visit = (node: ts.Node): void => {

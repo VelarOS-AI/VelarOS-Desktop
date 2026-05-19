@@ -101,7 +101,7 @@ const parsedShortcutCache = new Map<string, Nullable<KeyBindingPress>>()
 
 function parseTinykeysShortcut(shortcut: string): Nullable<KeyBindingPress> {
   if (parsedShortcutCache.has(shortcut)) {
-    return (<T,>(value: T) => (isPresent(value) ? value : null))(parsedShortcutCache.get(shortcut))
+    return toNullable(parsedShortcutCache.get(shortcut))
   }
   try {
     const presses = parseKeybinding(toTinykeysSyntax(shortcut))
@@ -116,7 +116,7 @@ function parseTinykeysShortcut(shortcut: string): Nullable<KeyBindingPress> {
       return null
     }
     const [, key] = press
-    if (typeof key === 'string' && !isSupportedShortcutKey(normalizeShortcutKey(key))) {
+    if (isString(key) && !isSupportedShortcutKey(normalizeShortcutKey(key))) {
       parsedShortcutCache.set(shortcut, null)
       return null
     }
@@ -134,7 +134,7 @@ function parseTinykeysShortcut(shortcut: string): Nullable<KeyBindingPress> {
  * 真实键盘事件自带这个方法；测试用裸字段对象时缺这个方法，因此这里适配一层让两种调用都能走同一路径。
  */
 function toMatchableEvent(event: WorkbenchKeyboardEventLike): KeyboardEvent {
-  if (typeof (event as Partial<KeyboardEvent>).getModifierState === 'function') {
+  if (isFunction((event as Partial<KeyboardEvent>).getModifierState)) {
     return event as KeyboardEvent
   }
 
@@ -273,8 +273,7 @@ export function normalizeWorkbenchKeyboardShortcutMap(
   return WORKBENCH_KEYBOARD_SHORTCUT_DEFINITIONS.reduce<WorkbenchKeyboardShortcutMap>(
     (result, definition) => {
       const shortcut = map?.[definition.action]
-      result[definition.action] =
-        typeof shortcut === 'string' && parseTinykeysShortcut(shortcut)
+      result[definition.action] =isString(shortcut) && parseTinykeysShortcut(shortcut)
           ? shortcut
           : definition.defaultShortcut
       return result
@@ -323,5 +322,5 @@ export function getWorkbenchKeyboardShortcut(
     shortcutMatchesEvent(keymap[definition.action], event)
   )?.action
 
-  return (isPresent(action) ? action : null)
+  return (toNullable(action))
 }

@@ -34,15 +34,15 @@ function extractChangedValue(current: unknown, previous: unknown): unknown | und
   }
 
   if (
-    typeof current !== 'object' ||
-    current == null ||
-    typeof previous !== 'object' ||
-    previous == null
+    !isPresent(current) ||
+    !isObject(current) ||
+    !isPresent(previous) ||
+    !isObject(previous)
   ) {
     return current
   }
 
-  if (Array.isArray(current) || Array.isArray(previous)) {
+  if (isArray(current) || isArray(previous)) {
     return current
   }
 

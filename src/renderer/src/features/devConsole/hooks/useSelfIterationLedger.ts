@@ -75,7 +75,7 @@ export function useSelfIterationLedger({
 
   const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
 
-  const activeRun = (isPresent(snapshot?.activeRun) ? snapshot?.activeRun : null)
+  const activeRun = (toNullable(snapshot?.activeRun))
   const events = snapshot?.events ?? []
 
   const fetchLedgerSnapshot = useCallback(

@@ -1,16 +1,16 @@
 import type { MemoryRecord } from '@shared/types'
 
 export function readMemoryMetaString(value: unknown): Nullable<string> {
-  return typeof value === 'string' && !value.trim().isEmpty ? value.trim() : null
+  return isNonBlankString(value) ? value.trim() : null
 }
 
 function readNestedWorkspaceRoot(metadata: MemoryRecord['metadata']): Nullable<string> {
   const promotion = metadata.memoryPromotion
-  if (!promotion || typeof promotion !== 'object' || Array.isArray(promotion)) {
+  if (!isPlainObject(promotion)) {
     return null
   }
 
-  return readMemoryMetaString((promotion as Record<string, unknown>).workspaceRoot)
+  return readMemoryMetaString((promotion).workspaceRoot)
 }
 
 /** Resolved workspace / repo directory stored on metadata or promotions. */

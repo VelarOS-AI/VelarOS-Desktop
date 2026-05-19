@@ -72,9 +72,9 @@ class MemoryMaintenance {
           MemoryIndexStatuses.PARTIAL,
           MemoryIndexStatuses.FAILED,
         ],
-        includeOutdated: options.includeOutdated ?? false,
+        includeOutdated:!!options.includeOutdated,
         limit: options.limit ?? MemoryConfig.MAX_LIST_LIMIT,
-        includeArchived: options.includeArchived ?? false,
+        includeArchived:!!options.includeArchived,
       },
       embeddingRuntime
     )

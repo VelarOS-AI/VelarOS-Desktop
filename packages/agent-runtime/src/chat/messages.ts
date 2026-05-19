@@ -62,7 +62,7 @@ function dedupeSerializedToolCalls(
 
   toolCalls.forEach((toolCall) => {
     const existingIndex = seenIndexes.get(toolCall.toolCallId)
-    if (typeof existingIndex === 'number') {
+    if (isNumber(existingIndex)) {
       deduped[existingIndex] = toolCall
       return
     }
@@ -181,7 +181,7 @@ class ChatMessages {
   private requireSerializedResult(
     toolCall: SerializedMessage['toolCalls'][number]
   ): string {
-    if (typeof toolCall.serializedResult === 'string' && !toolCall.serializedResult.isBlank) {
+    if (isNonBlankString(toolCall.serializedResult)) {
       return toolCall.serializedResult
     }
 

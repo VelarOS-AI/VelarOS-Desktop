@@ -109,7 +109,7 @@ export function WorkspaceGitCommitControlPreview({
 }: WorkspaceGitCommitControlPreviewProps): ReactElement {
   const { t } = useI18n()
   const isDirty = dirty ?? (changedFiles > 0 || additions > 0 || deletions > 0)
-  const isBusy = pendingAction != null
+  const isBusy = isPresent(pendingAction)
   const isCommitting = pendingAction === 'commit'
   const isSwitching = pendingAction === 'switch'
   const isGitRemoteActionPending = pendingAction === 'update' || pendingAction === 'upload'
@@ -210,7 +210,7 @@ export function WorkspaceGitCommitControl({
 
   const panel = useGitCommitPanel(sessionId, refresh, onRepositoryChanged)
 
-  const status = (isPresent(summary?.status) ? summary?.status : null)
+  const status = (toNullable(summary?.status))
 
   // 非活跃工作区中有未提交改动的摘要（排除当前 active root）
   const otherDirtySummaries = summaries.filter(

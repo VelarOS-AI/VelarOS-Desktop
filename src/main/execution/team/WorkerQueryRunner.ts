@@ -165,8 +165,8 @@ class WorkerQueryRunner {
     return (
       left.runtimeOverride.provider === right.runtimeOverride.provider &&
       left.runtimeOverride.model === right.runtimeOverride.model &&
-      JSON.stringify((isPresent(left.runtimeOverride.modelRequestOptions) ? left.runtimeOverride.modelRequestOptions : null)) ===
-        JSON.stringify((isPresent(right.runtimeOverride.modelRequestOptions) ? right.runtimeOverride.modelRequestOptions : null))
+      JSON.stringify((toNullable(left.runtimeOverride.modelRequestOptions))) ===
+        JSON.stringify((toNullable(right.runtimeOverride.modelRequestOptions)))
     )
   }
 

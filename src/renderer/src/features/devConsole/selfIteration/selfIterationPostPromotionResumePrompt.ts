@@ -27,7 +27,7 @@ export function buildSelfIterationPromotionSummaryBlock(input: {
       : 'Changed files: none',
     promotion.mergeOutput ? `Merge output:\n${promotion.mergeOutput}` : null,
   ]
-    .filter((line): line is string => line != null)
+    .filter((line): line is string => isPresent(line))
     .join('\n')
 }
 

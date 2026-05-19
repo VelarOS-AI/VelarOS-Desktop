@@ -4,7 +4,7 @@ import type { WorkbenchActionRunVerificationEvidence } from '@/features/workbenc
 export const WORKBENCH_ACTION_RUNS_STORAGE_KEY = 'velaros.workbench.action-runs.v1'
 const MAX_RUNS_PER_PROJECT = 20
 const MAX_CHANGED_FILES_PER_RUN = 8
-const log = globalThis.Log != null ? globalThis.Log.tag('workbench-action-runs') : null
+const log = Log.tag('workbench-action-runs')
 
 export type WorkbenchActionRunStatus = 'drafted' | 'dispatched' | 'completed' | 'failed'
 
@@ -49,14 +49,14 @@ function normalizePromptPreview(prompt: string): string {
 }
 
 function normalizeChangedFiles(value: unknown): string[] {
-  if (!Array.isArray(value)) {
+  if (!isArray(value)) {
     return []
   }
 
   return [
     ...new Set(
       value
-        .filter((path): path is string => typeof path === 'string')
+        .filter((path): path is string =>isString(path))
         .map((path) => path.trim())
         .filter((path) => path.length > 0)
     ),
@@ -64,16 +64,16 @@ function normalizeChangedFiles(value: unknown): string[] {
 }
 
 function isVerificationEvidence(value: unknown): value is WorkbenchActionRunVerificationEvidence {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+  if (!isPlainObject(value)) {
     return false
   }
 
   const candidate = value as Partial<WorkbenchActionRunVerificationEvidence>
   return (
-    (candidate.command == null || typeof candidate.command === 'string') &&
-    (candidate.success == null || typeof candidate.success === 'boolean') &&
-    (candidate.exitCode == null || typeof candidate.exitCode === 'number') &&
-    (candidate.summary == null || typeof candidate.summary === 'string')
+    (!isPresent(candidate.command) ||isString(candidate.command)) &&
+    (!isPresent(candidate.success) ||isBoolean(candidate.success)) &&
+    (!isPresent(candidate.exitCode) ||isNumber(candidate.exitCode)) &&
+    (!isPresent(candidate.summary) ||isString(candidate.summary))
   )
 }
 
@@ -85,13 +85,13 @@ function readWorkbenchActionRunStore(storage: Storage = localStorage): Workbench
 
   try {
     const parsed = JSON.parse(raw) as WorkbenchActionRunStore
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    if (!isPlainObject(parsed)) {
       return {}
     }
 
     return parsed
   } catch (error) {
-    log?.debug('读取 workbench action 运行记录失败，使用空记录', {
+    log.debug('读取 workbench action 运行记录失败，使用空记录', {
       error: String(error),
     })
     return {}
@@ -99,33 +99,27 @@ function readWorkbenchActionRunStore(storage: Storage = localStorage): Workbench
 }
 
 function isActionRunRecord(value: unknown): value is WorkbenchActionRunRecord {
-  if (!value || typeof value !== 'object') {
+  if (!value || !isObject(value)) {
     return false
   }
 
   const candidate = value as Partial<WorkbenchActionRunRecord>
-  return (
-    typeof candidate.id === 'string' &&
-    typeof candidate.projectId === 'string' &&
-    typeof candidate.actionId === 'string' &&
-    (candidate.targetPath == null || typeof candidate.targetPath === 'string') &&
-    (candidate.command == null || typeof candidate.command === 'string') &&
-    (!isPresent(candidate.sessionId) || typeof candidate.sessionId === 'string') &&
-    typeof candidate.promptPreview === 'string' &&
+  return (isString(candidate.id) &&isString(candidate.projectId) &&isString(candidate.actionId) &&
+    (!isPresent(candidate.targetPath) ||isString(candidate.targetPath)) &&
+    (!isPresent(candidate.command) ||isString(candidate.command)) &&
+    (!isPresent(candidate.sessionId) ||isString(candidate.sessionId)) &&isString(candidate.promptPreview) &&
     (candidate.status === 'drafted' ||
       candidate.status === 'dispatched' ||
       candidate.status === 'completed' ||
-      candidate.status === 'failed') &&
-    typeof candidate.createdAt === 'number' &&
-    typeof candidate.updatedAt === 'number' &&
-    (!isPresent(candidate.dispatchedAt) || typeof candidate.dispatchedAt === 'number') &&
-    (!isPresent(candidate.completedAt) || typeof candidate.completedAt === 'number') &&
-    (!isPresent(candidate.resultStatus) || typeof candidate.resultStatus === 'string') &&
-    (!isPresent(candidate.resultSummary) || typeof candidate.resultSummary === 'string') &&
-    (!isPresent(candidate.resultDetails) || typeof candidate.resultDetails === 'string') &&
+      candidate.status === 'failed') &&isNumber(candidate.createdAt) &&isNumber(candidate.updatedAt) &&
+    (!isPresent(candidate.dispatchedAt) ||isNumber(candidate.dispatchedAt)) &&
+    (!isPresent(candidate.completedAt) ||isNumber(candidate.completedAt)) &&
+    (!isPresent(candidate.resultStatus) ||isString(candidate.resultStatus)) &&
+    (!isPresent(candidate.resultSummary) ||isString(candidate.resultSummary)) &&
+    (!isPresent(candidate.resultDetails) ||isString(candidate.resultDetails)) &&
     (!isPresent(candidate.changedFiles) ||
-      (Array.isArray(candidate.changedFiles) &&
-        candidate.changedFiles.every((path) => typeof path === 'string'))) &&
+      (isArray(candidate.changedFiles) &&
+        candidate.changedFiles.every((path) =>isString(path)))) &&
     (!isPresent(candidate.verificationEvidence) ||
       isVerificationEvidence(candidate.verificationEvidence))
   )
@@ -134,12 +128,12 @@ function isActionRunRecord(value: unknown): value is WorkbenchActionRunRecord {
 function normalizeActionRunRecord(run: WorkbenchActionRunRecord): WorkbenchActionRunRecord {
   return {
     ...run,
-    sessionId: (isPresent(run.sessionId) ? run.sessionId : null),
-    dispatchedAt: (isPresent(run.dispatchedAt) ? run.dispatchedAt : null),
-    completedAt: (isPresent(run.completedAt) ? run.completedAt : null),
-    resultStatus: (isPresent(run.resultStatus) ? run.resultStatus : null),
-    resultSummary: (isPresent(run.resultSummary) ? run.resultSummary : null),
-    resultDetails: (isPresent(run.resultDetails) ? run.resultDetails : null),
+    sessionId: (toNullable(run.sessionId)),
+    dispatchedAt: (toNullable(run.dispatchedAt)),
+    completedAt: (toNullable(run.completedAt)),
+    resultStatus: (toNullable(run.resultStatus)),
+    resultSummary: (toNullable(run.resultSummary)),
+    resultDetails: (toNullable(run.resultDetails)),
     changedFiles: normalizeChangedFiles(run.changedFiles),
     verificationEvidence: isVerificationEvidence(run.verificationEvidence)
       ? run.verificationEvidence
@@ -159,7 +153,7 @@ export function readWorkbenchActionRuns(
   storage: Storage = localStorage
 ): WorkbenchActionRunRecord[] {
   const store = readWorkbenchActionRunStore(storage)
-  const runs = Array.isArray(store[projectId]) ? store[projectId] : []
+  const runs =isArray(store[projectId]) ? store[projectId] : []
 
   return runs
     .filter(isActionRunRecord)
@@ -219,8 +213,7 @@ export function markWorkbenchActionRunDispatched(
   let updatedRun: Nullable<WorkbenchActionRunRecord> = null
   const nextStore = Object.fromEntries(
     Object.entries(store).map(([projectId, runs]) => [
-      projectId,
-      Array.isArray(runs)
+      projectId,isArray(runs)
         ? runs.map((run) => {
             if (!isActionRunRecord(run) || run.id !== runId) {
               return run
@@ -269,8 +262,7 @@ export function markWorkbenchActionRunFinished(
     : null
   const nextStore = Object.fromEntries(
     Object.entries(store).map(([projectId, runs]) => [
-      projectId,
-      Array.isArray(runs)
+      projectId,isArray(runs)
         ? runs.map((run) => {
             if (!isActionRunRecord(run) || run.id !== runId) {
               return run

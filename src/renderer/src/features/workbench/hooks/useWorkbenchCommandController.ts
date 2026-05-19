@@ -323,7 +323,7 @@ export function useWorkbenchCommandController({
     setTerminalSessions((current) => {
       const next = current.filter((session) => session.id !== sessionId)
       setActiveTerminalSessionId((currentActive) =>
-        currentActive === sessionId ? ((<T,>(value: T) => (isPresent(value) ? value : null))(next.at(-1)?.id)) : currentActive
+        currentActive === sessionId ? (toNullable(next.at(-1)?.id)) : currentActive
       )
       return next
     })

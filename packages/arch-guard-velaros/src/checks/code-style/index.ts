@@ -6,19 +6,28 @@ import { forbidClassNameJoinArrays } from './forbidClassNameJoinArrays'
 import { forbidConsole } from './forbidConsole'
 import { forbidDoubleAsAny } from './forbidDoubleAsAny'
 import { forbidFieldRemap } from './forbidFieldRemap'
+import { forbidGlobalThisVelarosGlobals } from './forbidGlobalThisVelarosGlobals'
 import { forbidIsZhLocaleCopyTernary } from './forbidIsZhLocaleCopyTernary'
 import { forbidManualCoreExtensionsImport } from './forbidManualCoreExtensionsImport'
 import { forbidNullishChurn } from './forbidNullishChurn'
 import { forbidRawRuntimeTypeGuards } from './forbidRawRuntimeTypeGuards'
-import { forbidRedundantStrictLiteralComparison } from './forbidRedundantStrictLiteralComparison'
 import { forbidRawTimers } from './forbidRawTimers'
 import { forbidRedundantElse } from './forbidRedundantElse'
+import { forbidRedundantIsNullAfterObjectGuard } from './forbidRedundantIsNullAfterObjectGuard'
+import { forbidRedundantStrictLiteralComparison } from './forbidRedundantStrictLiteralComparison'
 import { forbidTrivialFunctionWrapper } from './forbidTrivialFunctionWrapper'
 import { forbidUselessConditional } from './forbidUselessConditional'
+import { preferDoubleBangOverNullishFalse } from './preferDoubleBangOverNullishFalse'
 import { preferEarlyReturn } from './preferEarlyReturn'
+import { preferIsFiniteNumberGuard } from './preferIsFiniteNumberGuard'
+import { preferIsNonBlankStringGuard } from './preferIsNonBlankStringGuard'
+import { preferIsPlainObjectOverObjectArrayGuard } from './preferIsPlainObjectOverObjectArrayGuard'
+import { preferIsPresentLooseNullish } from './preferIsPresentLooseNullish'
 import { preferLooseOptional } from './preferLooseOptional'
+import { preferNumberOrNullTernary } from './preferNumberOrNullTernary'
 import { preferPrototypeExtensions } from './preferPrototypeExtensions'
 import { preferTableBranching } from './preferTableBranching'
+import { preferTrimmedStringOrEmptyTernary } from './preferTrimmedStringOrEmptyTernary'
 import { requireChineseComments } from './requireChineseComments'
 import { requireClassComment } from './requireClassComment'
 import { requireErrorLogging } from './requireErrorLogging'
@@ -39,7 +48,16 @@ const velarosCodeStyleChecks: readonly Check[] = [
   forbidRawTimers,
   forbidDoubleAsAny,
   forbidNullishChurn,
+  preferDoubleBangOverNullishFalse,
   forbidRawRuntimeTypeGuards,
+  forbidGlobalThisVelarosGlobals,
+  preferIsPresentLooseNullish,
+  forbidRedundantIsNullAfterObjectGuard,
+  preferIsPlainObjectOverObjectArrayGuard,
+  preferIsFiniteNumberGuard,
+  preferIsNonBlankStringGuard,
+  preferTrimmedStringOrEmptyTernary,
+  preferNumberOrNullTernary,
   forbidRedundantStrictLiteralComparison,
   preferLooseOptional,
   canonicalCoercion,
@@ -68,19 +86,28 @@ export {
   forbidConsole,
   forbidDoubleAsAny,
   forbidFieldRemap,
+  forbidGlobalThisVelarosGlobals,
   forbidIsZhLocaleCopyTernary,
   forbidManualCoreExtensionsImport,
   forbidNullishChurn,
   forbidRawRuntimeTypeGuards,
-  forbidRedundantStrictLiteralComparison,
   forbidRawTimers,
   forbidRedundantElse,
+  forbidRedundantIsNullAfterObjectGuard,
+  forbidRedundantStrictLiteralComparison,
   forbidTrivialFunctionWrapper,
   forbidUselessConditional,
+  preferDoubleBangOverNullishFalse,
   preferEarlyReturn,
+  preferIsFiniteNumberGuard,
+  preferIsNonBlankStringGuard,
+  preferIsPlainObjectOverObjectArrayGuard,
+  preferIsPresentLooseNullish,
   preferLooseOptional,
+  preferNumberOrNullTernary,
   preferPrototypeExtensions,
   preferTableBranching,
+  preferTrimmedStringOrEmptyTernary,
   requireChineseComments,
   requireClassComment,
   requireErrorLogging,

@@ -47,7 +47,7 @@ export function evaluateOrchestratorToolPolicy(
     snapshot: input.snapshot,
   })
   return {
-    snapshot: (isPresent(input.snapshot) ? input.snapshot : null),
+    snapshot: (toNullable(input.snapshot)),
     effect,
     decision,
   }

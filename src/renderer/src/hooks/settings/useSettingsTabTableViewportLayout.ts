@@ -28,7 +28,7 @@ function computeLayout(
   const dynamicCap = Math.round(Math.min(vh * DYNAMIC_FRAC, vh - RESERVED_VIEWPORT_PX))
   const baselineCandidate = Math.round(Math.min(vh * BASELINE_FRAC, vh - BASELINE_SUBTRACT))
 
-  if (baselineFloorRef.current == null) {
+  if (!isPresent(baselineFloorRef.current)) {
     baselineFloorRef.current = Math.min(baselineCandidate, dynamicCap)
   }
 

@@ -104,7 +104,7 @@ class ContextRetrievalIndexBuilder {
     const maybeStateStore = this.stateStore as {
       loadSessionContextSnapshot?: (sessionId: string) => Promise<SessionContextSnapshotForIndex>
     }
-    if (typeof maybeStateStore.loadSessionContextSnapshot !== 'function') {
+    if (!isFunction(maybeStateStore.loadSessionContextSnapshot)) {
       return {
         contextView: null,
         evidenceLedger: [],
@@ -114,7 +114,7 @@ class ContextRetrievalIndexBuilder {
     const snapshot = await maybeStateStore.loadSessionContextSnapshot(sessionId)
     return {
       contextView: snapshot.contextView,
-      evidenceLedger: Array.isArray(snapshot.evidenceLedger) ? snapshot.evidenceLedger : [],
+      evidenceLedger:isArray(snapshot.evidenceLedger) ? snapshot.evidenceLedger : [],
     }
   }
 

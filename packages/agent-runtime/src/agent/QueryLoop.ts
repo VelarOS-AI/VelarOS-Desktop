@@ -241,7 +241,7 @@ class QueryLoop<
       getToolNamesForCategories: this.getToolNamesForCategories,
       getAllowedSubAgentTools: (tools) => this.turnHelper.getAllowedSubAgentTools(tools),
       getToolCategoryId: (toolName) =>
-        (<T,>(value: T) => (isPresent(value) ? value : null))(this.toolRegistry.getDescriptor(toolName)?.categoryId),
+        toNullable(this.toolRegistry.getDescriptor(toolName)?.categoryId),
     })
     // 只有需要代码上下文的角色才收集信号，减少无关查询开销。
     // TODO: 子 Agent 通常短命（默认 maxSteps=6），暂不做 incremental refresh；如未来 profile 显示长命子 Agent，可参考 SoloStreamLoop 的 refresh 节奏。

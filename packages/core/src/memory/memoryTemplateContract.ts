@@ -76,15 +76,15 @@ const MaxEvidenceStringLength = 500
 const MaxMergeKeyLength = 256
 
 export function isMemoryTemplateCategory(value: unknown): value is MemoryTemplateCategory {
-  return typeof value === 'string' && CATEGORY_SET.has(value)
+  return isString(value) && CATEGORY_SET.has(value)
 }
 
 export function isMemoryTemplateSubtype(value: unknown): value is MemoryTemplateSubtype {
-  return typeof value === 'string' && SUBTYPE_SET.has(value)
+  return isString(value) && SUBTYPE_SET.has(value)
 }
 
 export function isMemoryTemplateSensitivity(value: unknown): value is MemoryTemplateSensitivity {
-  return typeof value === 'string' && SENSITIVITY_SET.has(value)
+  return isString(value) && SENSITIVITY_SET.has(value)
 }
 
 export function normalizeMemoryTemplateCategory(
@@ -109,10 +109,9 @@ export function normalizeMemoryTemplateSensitivity(
 }
 
 export function normalizeMemoryTemplateConfidence(value: unknown, fallback = 0.78): number {
-  const numericValue =
-    typeof value === 'number'
+  const numericValue =isNumber(value)
       ? value
-      : typeof value === 'string'
+      :isString(value)
         ? Number.parseFloat(value)
         : Number.NaN
   const normalized = Number.isFinite(numericValue) ? numericValue : fallback
@@ -215,7 +214,7 @@ export function inferMemoryTemplateDefaults(input: {
 }
 
 export function normalizeMemoryTemplateEvidence(value: unknown): MemoryTemplateEvidence[] {
-  if (!Array.isArray(value)) {
+  if (!isArray(value)) {
     return []
   }
 
@@ -278,11 +277,11 @@ export function buildMemoryTemplateMetadata(input: MemoryTemplateMetadataInput):
 }
 
 function normalizeEvidenceItem(value: unknown): Nullable<MemoryTemplateEvidence> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+  if (!isPlainObject(value)) {
     return null
   }
 
-  const raw = value as Record<string, unknown>
+  const raw = value
   const type = coerceTrimmedString(raw.type)
   if (!type) {
     return null
@@ -304,21 +303,21 @@ function normalizeEvidenceItem(value: unknown): Nullable<MemoryTemplateEvidence>
 }
 
 function normalizeEvidenceFieldValue(value: unknown): unknown {
-  if (typeof value === 'string') {
+  if (isString(value)) {
     return truncateText(value.trim(), MaxEvidenceStringLength)
   }
 
-  if (typeof value === 'number' && Number.isFinite(value)) {
+  if (isFiniteNumber(value)) {
     return value
   }
 
-  if (typeof value === 'boolean' || value == null) {
+  if (isBoolean(value) || !isPresent(value)) {
     return value
   }
 
-  if (Array.isArray(value)) {
+  if (isArray(value)) {
     const normalized = value
-      .filter((item): item is string => typeof item === 'string')
+      .filter((item): item is string =>isString(item))
       .map((item) => truncateText(item.trim(), MaxEvidenceStringLength))
       .filter((item) => !!item)
       .slice(0, MaxEvidenceArrayItems)
@@ -330,15 +329,15 @@ function normalizeEvidenceFieldValue(value: unknown): unknown {
 }
 
 function normalizeOptionalTimestamp(value: unknown): LooseOptional<number> {
-  if (value == null) {
+  if (!isPresent(value)) {
     return null
   }
 
-  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+  if (isFiniteNumber(value) && value > 0) {
     return Math.floor(value)
   }
 
-  if (typeof value === 'string' && value.trim()) {
+  if (isNonBlankString(value)) {
     const timestamp = new Date(value.trim()).getTime()
     return Number.isFinite(timestamp) ? timestamp : undefined
   }
@@ -347,7 +346,7 @@ function normalizeOptionalTimestamp(value: unknown): LooseOptional<number> {
 }
 
 function normalizeMergeKey(value: unknown): string {
-  if (typeof value !== 'string') {
+  if (!isString(value)) {
     return ''
   }
 
@@ -375,10 +374,10 @@ function inferSensitivityFromMetadata(
 ): MemoryTemplateSensitivity {
   const searchableContent = [
     content ?? '',
-    ...Object.values(metadata).filter((value): value is string => typeof value === 'string'),
+    ...Object.values(metadata).filter((value): value is string =>isString(value)),
   ]
     .filter((value) => !!value)
-    .filter((value): value is string => typeof value === 'string')
+    .filter((value): value is string =>isString(value))
     .join('\n')
 
   if (searchableContent.includes('[redacted')) {

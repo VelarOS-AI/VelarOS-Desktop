@@ -21,7 +21,7 @@ const ComponentLibraryPage = memo((): ReactElement => {
   const { locale, t } = useI18n()
   const [query, setQuery] = useState('')
   const [selectedEntryId, setSelectedEntryId] = useState<Nullable<string>>(
-    (isPresent(componentLibrarySections[0]?.entries[0]?.id) ? componentLibrarySections[0]?.entries[0]?.id : null)
+    (toNullable(componentLibrarySections[0]?.entries[0]?.id))
   )
   const localizedSections = useMemo(
     () => getLocalizedComponentLibrarySections(componentLibrarySections, locale),
@@ -35,7 +35,7 @@ const ComponentLibraryPage = memo((): ReactElement => {
   const visibleListEntries = useMemo(() => flattenSections(visibleSections), [visibleSections])
   const selectedListEntry =
     visibleListEntries.find(({ entry }) => entry.id === selectedEntryId) ?? visibleListEntries[0]
-  const selectedId = (isPresent(selectedListEntry?.entry.id) ? selectedListEntry?.entry.id : null)
+  const selectedId = (toNullable(selectedListEntry?.entry.id))
 
   return (
     <main className={styles.root}>

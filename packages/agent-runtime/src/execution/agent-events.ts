@@ -45,9 +45,9 @@ class ExecAgentEvents {
             roleId: event.payload.roleId,
             roleLabel: event.payload.roleLabel,
             workflowType: event.payload.workflowType,
-            provider: (isPresent(event.payload.roleRuntimeModel?.provider) ? event.payload.roleRuntimeModel?.provider : null),
-            model: (isPresent(event.payload.roleRuntimeModel?.model) ? event.payload.roleRuntimeModel?.model : null),
-            contextWindow: (isPresent(event.payload.roleRuntimeModel?.contextWindow) ? event.payload.roleRuntimeModel?.contextWindow : null),
+            provider: (toNullable(event.payload.roleRuntimeModel?.provider)),
+            model: (toNullable(event.payload.roleRuntimeModel?.model)),
+            contextWindow: (toNullable(event.payload.roleRuntimeModel?.contextWindow)),
             allowedTools: event.payload.allowedTools,
             enabledToolCategories: event.payload.enabledToolCategories,
             promptSegmentCount: event.payload.promptSegments.length,
@@ -109,7 +109,7 @@ class ExecAgentEvents {
           planStepId: null,
           payload: {
             toolCallId: event.toolCallId,
-            error: (isPresent(event.error) ? event.error : null),
+            error: (toNullable(event.error)),
             result: compactToolResultForDisplay(event.result),
           },
         })
@@ -133,7 +133,7 @@ class ExecAgentEvents {
   }
 
   private describeAssistantRawContent(content: unknown): Record<string, unknown> {
-    if (!Array.isArray(content)) {
+    if (!isArray(content)) {
       return {
         type: typeof content,
       }
@@ -144,7 +144,7 @@ class ExecAgentEvents {
       count: content.length,
       itemTypes: content
         .map((item) =>
-          item && typeof item === 'object' && 'type' in item
+          item &&isObject(item) && 'type' in item
             ? String((item as { type?: unknown }).type)
             : typeof item
         )

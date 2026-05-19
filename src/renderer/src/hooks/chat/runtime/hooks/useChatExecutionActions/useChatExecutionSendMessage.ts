@@ -59,7 +59,7 @@ function buildModelContextViewPayload(
   }
 
   if (view.coveredMessageCount === 0) {
-    return view.sourceLastMessageId == null
+    return !isPresent(view.sourceLastMessageId)
       ? {
           viewId: view.id,
           messages: view.messages,
@@ -230,7 +230,7 @@ export function useChatExecutionSendMessage({
       promptFeatures: submission.promptFeatures,
       orchestratorMode: submission.orchestratorMode,
       selectedSkillIds: submission.selectedSkillIds,
-      developerContext: (isPresent(submission.developerContext) ? submission.developerContext : null),
+      developerContext: (toNullable(submission.developerContext)),
     }).catch((error) => {
       setPendingClientRequest(sessionId, null)
       handleExecutionFailureForSession(sessionId, error)

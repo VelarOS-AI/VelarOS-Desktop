@@ -203,8 +203,8 @@ export const ChatRuntimeEvents = {
     return {
       kind: 'reconnecting',
       attempt,
-      maxAttempts: (isPresent(maxAttempts) ? maxAttempts : null),
-      message: (isPresent(message) ? message : null),
+      maxAttempts: (toNullable(maxAttempts)),
+      message: (toNullable(message)),
     }
   },
 

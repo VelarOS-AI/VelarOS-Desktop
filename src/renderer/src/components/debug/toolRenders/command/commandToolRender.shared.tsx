@@ -20,15 +20,15 @@ export interface CommandToolArgs {
 }
 
 export function normalizeArgs(value: unknown): CommandToolArgs {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+  if (!isPlainObject(value)) {
     return {}
   }
 
-  const record = value as Record<string, unknown>
+  const record = value
   return {
-    command: typeof record.command === 'string' ? record.command : undefined,
-    cwd: typeof record.cwd === 'string' ? record.cwd : undefined,
-    timeoutMs: typeof record.timeoutMs === 'number' ? record.timeoutMs : undefined,
+    command:isString(record.command) ? record.command : undefined,
+    cwd:isString(record.cwd) ? record.cwd : undefined,
+    timeoutMs:isNumber(record.timeoutMs) ? record.timeoutMs : undefined,
     background: Object.is(record.background, true),
   }
 }

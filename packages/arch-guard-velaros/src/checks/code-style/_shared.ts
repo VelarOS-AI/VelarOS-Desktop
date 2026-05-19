@@ -56,13 +56,18 @@ const PortableLibraryPrefixes: readonly string[] = [
 /**
  * 不应被任何 code-style 扫描覆盖的文件（自动生成/测试/夹具/类型声明/全局语义扩展实现）。
  *
- * extensions.ts 是进程级原型/全局 helper 装配入口，内部实现需要使用被业务代码禁止的底层写法。
+ * - **extensions**：装配入口，内部允许被业务禁止的底层写法。
+ * - **logger**：`logRuntime` 在 `extensions` 完成 `globalThis` 注入前即被求值，实现层显式 `import` typeGuards；不参与依赖「已注入全局」的 code-style。
+ * - **typeGuards / constants/features**：守卫与顶层常量定义本体，语义上不能套用若干 autofix（与 README 中「豁免」表述一致，统一在此名单维护）。
  */
 const SkippedFilePatterns: readonly RegExp[] = [
   /\.d\.ts$/,
   /\.generated\./,
   /^packages\/core\/src\/extensions\.ts$/,
   /^src\/shared\/extensions\.ts$/,
+  /^packages\/core\/src\/logger\//,
+  /^packages\/core\/src\/typeGuards\.ts$/,
+  /^packages\/core\/src\/constants\/features\.ts$/,
   /\/generated\//,
   /\/fixtures?\//,
   /\/mocks?\//,
@@ -182,6 +187,35 @@ function snippetOf(sourceFile: ts.SourceFile, node: ts.Node, max = 80): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
 
+function unwrapParensExpression(expr: ts.Expression): ts.Expression {
+  let e = expr
+  while (ts.isParenthesizedExpression(e)) {
+    e = e.expression
+  }
+  return e
+}
+
+/** 自条件子式向上：找到以该子式（去括号后）为 **整段 condition** 的三元。 */
+function enclosingConditionalIfDirectCondition(expr: ts.Node): ts.ConditionalExpression | undefined {
+  let cur: ts.Node | undefined = expr
+  while (cur) {
+    const p: ts.Node | undefined = cur.parent
+    if (!p) return undefined
+    if (
+      ts.isConditionalExpression(p) &&
+      unwrapParensExpression(p.condition) === unwrapParensExpression(cur as ts.Expression)
+    ) {
+      return p
+    }
+    if (ts.isParenthesizedExpression(p) && p.expression === cur) {
+      cur = p
+      continue
+    }
+    return undefined
+  }
+  return undefined
+}
+
 /** 遍历整棵 AST，对每个节点回调 visitor。 */
 function walk(node: ts.Node, visitor: (n: ts.Node) => void): void {
   visitor(node)
@@ -205,6 +239,7 @@ export {
   collectChineseTextFiles,
   collectCodeStyleFiles,
   columnOf,
+  enclosingConditionalIfDirectCondition,
   FrontendSourceRoots,
   getCachedSourceFile,
   isPortableLibraryFile,
@@ -214,6 +249,7 @@ export {
   SkippedFilePatterns,
   snippetOf,
   toRelative,
+  unwrapParensExpression,
   walk,
 }
 export type { SourceFileInfo }

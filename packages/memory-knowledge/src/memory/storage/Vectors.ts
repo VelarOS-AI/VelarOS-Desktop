@@ -432,7 +432,7 @@ class MemoryVectors {
     expectedDimensions: number
   ): Promise<void> {
     const actualDimensions = await this.getVectorDimensions(table)
-    if (actualDimensions == null || actualDimensions === expectedDimensions) return
+    if (!isPresent(actualDimensions) || actualDimensions === expectedDimensions) return
 
     throw new AppError(
       'VALIDATION',

@@ -149,7 +149,7 @@ export function buildDevConsoleBackgroundConsoleItems(
       createdAt: latestTurn.timestamp,
       label: t('devConsole.backgroundConsoleExecution'),
       title: latestTurn.title,
-      summary: (isPresent(latestTurn.detail) ? latestTurn.detail : null),
+      summary: (toNullable(latestTurn.detail)),
     })
   }
 
@@ -174,7 +174,7 @@ export function buildDevConsoleBackgroundConsoleItems(
       createdAt: deps.targetState.updatedAt ?? deps.targetState.startedAt ?? now,
       label: t('devConsole.backgroundConsoleTarget'),
       title: deps.formatTargetProcessStatus(deps.targetState.status),
-      summary: (isPresent(deps.targetState.command) ? deps.targetState.command : null),
+      summary: (toNullable(deps.targetState.command)),
     })
   }
 

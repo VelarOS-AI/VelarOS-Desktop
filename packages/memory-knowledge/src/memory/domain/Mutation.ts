@@ -77,7 +77,7 @@ class MemoryMutation {
       indexTextHash: existing?.indexTextHash ?? '',
       embeddingProvider: existing?.embeddingProvider ?? '',
       embeddingModel: existing?.embeddingModel ?? '',
-      archived: existing?.archived ?? false,
+      archived:!!existing?.archived,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
       lastAccessedAt: existing?.lastAccessedAt ?? now,

@@ -16,7 +16,7 @@ class WorkerInstructions {
     intent: IntentEnvelope,
     taskSummary: string
   ): string {
-    const approvalNodes = Array.isArray(nodes) ? nodes : [nodes]
+    const approvalNodes =isArray(nodes) ? nodes : [nodes]
     const nodeLines = approvalNodes.map((node) =>
       [
         `节点：${node.title}`,

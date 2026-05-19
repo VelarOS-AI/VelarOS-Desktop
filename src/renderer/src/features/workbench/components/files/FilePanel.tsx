@@ -174,9 +174,9 @@ export function FilePanel({
     () => buildWorkbenchFileSearchNavigationItems(searchEntries, contentSearchMatches),
     [contentSearchMatches, searchEntries]
   )
-  const activeSearchResultId = (isPresent(searchNavigationItems[activeSearchResultIndex]?.id) ? searchNavigationItems[activeSearchResultIndex]?.id : null)
+  const activeSearchResultId = (toNullable(searchNavigationItems[activeSearchResultIndex]?.id))
 
-  const overlayOpen = contextMenu != null
+  const overlayOpen = isPresent(contextMenu)
   useDismissOnWindowInteract({
     enabled: overlayOpen,
     onDismiss: () => {

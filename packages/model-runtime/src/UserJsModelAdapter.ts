@@ -45,7 +45,7 @@ class UserJsModelAdapter extends ModelAdapter {
     const createFactory =
       adapter.createLanguageModelFactory ?? adapter.default?.createLanguageModelFactory
 
-    if (typeof createFactory !== 'function') {
+    if (!isFunction(createFactory)) {
       throw new AppError(
         'VALIDATION',
         'Custom adapter must export createLanguageModelFactory({ config, helpers }).'
@@ -57,7 +57,7 @@ class UserJsModelAdapter extends ModelAdapter {
       helpers: this.createHelpers(),
     })
 
-    if (typeof factory !== 'function') {
+    if (!isFunction(factory)) {
       throw new AppError(
         'VALIDATION',
         'Custom adapter createLanguageModelFactory must return a function.'
@@ -76,7 +76,7 @@ class UserJsModelAdapter extends ModelAdapter {
     const createEmbeddingRequest =
       adapter.createEmbeddingRequest ?? adapter.default?.createEmbeddingRequest
 
-    if (typeof createEmbeddingRequest !== 'function') {
+    if (!isFunction(createEmbeddingRequest)) {
       return super.createEmbeddingRequest(config, model, texts)
     }
 
@@ -111,7 +111,7 @@ class UserJsModelAdapter extends ModelAdapter {
       ) => UserAdapterExports
 
       const result = execute(module, exports, this.createHelpers())
-      return result && typeof result === 'object' ? result : module.exports
+      return result &&isObject(result) ? result : module.exports
     } catch (error) {
       throw new AppError('VALIDATION', `Custom adapter 加载失败：${AppError.getMessage(error)}`)
     }

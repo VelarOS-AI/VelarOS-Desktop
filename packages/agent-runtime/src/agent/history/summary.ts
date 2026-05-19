@@ -51,7 +51,7 @@ class HistorySummary {
       }
     })
 
-    return (<T,>(value: T) => (isPresent(value) ? value : null))(this.sectionHelper.buildCompactionSummaryText(sections))
+    return toNullable(this.sectionHelper.buildCompactionSummaryText(sections))
   }
 
   /** 从模型历史中提取已有压缩摘要，并合并成结构化分段。 */
@@ -93,9 +93,9 @@ class HistorySummary {
     const userPreviews = this.collectTurnMessagePreviews(turn, 'user')
     const assistantPreviews = this.collectTurnMessagePreviews(turn, 'assistant')
     const toolResultPreviews = this.collectTurnToolResultPreviews(turn)
-    const userPreview = (isPresent(userPreviews[0]) ? userPreviews[0] : null)
-    const assistantPreview = (<T,>(value: T) => (isPresent(value) ? value : null))(assistantPreviews.at(-1))
-    const toolResultPreview = (<T,>(value: T) => (isPresent(value) ? value : null))(toolResultPreviews.at(-1))
+    const userPreview = (toNullable(userPreviews[0]))
+    const assistantPreview = toNullable(assistantPreviews.at(-1))
+    const toolResultPreview = toNullable(toolResultPreviews.at(-1))
     const toolNames = this.getTurnToolNames(turn)
     const allTextSources = [...userPreviews, ...assistantPreviews, ...toolResultPreviews]
 
@@ -187,7 +187,7 @@ class HistorySummary {
     const seen = new Set<string>()
 
     turn.messages.forEach((message) => {
-      if (message.role === 'assistant' && Array.isArray(message.content)) {
+      if (message.role === 'assistant' &&isArray(message.content)) {
         message.content
           .filter((part): part is ToolCallPart => this.messageHelper.isToolCallPart(part))
           .forEach((part) => {
@@ -198,7 +198,7 @@ class HistorySummary {
           })
       }
 
-      if (message.role === 'tool' && Array.isArray(message.content)) {
+      if (message.role === 'tool' &&isArray(message.content)) {
         message.content
           .filter((part): part is ToolResultPart => this.messageHelper.isToolResultPart(part))
           .forEach((part) => {
@@ -218,7 +218,7 @@ class HistorySummary {
 
     for (let messageIndex = turn.messages.length - 1; messageIndex >= 0; messageIndex -= 1) {
       const message = turn.messages[messageIndex]
-      if (message.role !== 'tool' || !Array.isArray(message.content)) {
+      if (message.role !== 'tool' || !isArray(message.content)) {
         continue
       }
 

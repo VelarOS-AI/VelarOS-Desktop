@@ -47,17 +47,17 @@ function hashText(value: string): string {
 }
 
 function normalizePathList(value: unknown): string[] {
-  if (typeof value === 'string' && value.trim()) {
+  if (isNonBlankString(value)) {
     return [value]
   }
 
-  if (!Array.isArray(value)) {
+  if (!isArray(value)) {
     return []
   }
 
   return value
     .flatMap((item) => {
-      if (typeof item === 'string') {
+      if (isString(item)) {
         return item.trim() ? [item] : []
       }
 
@@ -92,7 +92,7 @@ function collectWorkspaceReadItems(result: unknown): Array<Record<string, unknow
   }
 
   const files = record.files
-  if (Array.isArray(files)) {
+  if (isArray(files)) {
     return files
       .map((item) => asRecord(item))
       .filter((item): item is Record<string, unknown> => Boolean(item))
@@ -120,7 +120,7 @@ function readCommandStatus(record: LooseOptional<Record<string, unknown>>, error
   }
 
   const exitCode = readNumber(record, 'exitCode')
-  return exitCode == null || exitCode === 0 ? 'completed' : `exit ${exitCode}`
+  return !isPresent(exitCode) || exitCode === 0 ? 'completed' : `exit ${exitCode}`
 }
 
 function normalizeEvidencePath(value: LooseOptional<string>): LooseOptional<string> {
@@ -256,8 +256,7 @@ class ContextEvidenceLedger {
         externalTouches.exact.has(path) ||
         externalTouches.withoutLeadingSlash.has(pathWithoutLeadingSlash)
       const currentRevision = revisionLookup.get(path) ?? revisionLookup.get(pathWithoutLeadingSlash)
-      const obsoleteRevision =
-        typeof record.revision === 'string' && record.revision.trim()
+      const obsoleteRevision =isNonBlankString(record.revision)
           ? record.revision
           : null
       const revisionAdvanced =
@@ -285,7 +284,7 @@ class ContextEvidenceLedger {
           staleReason: reason,
           previousLifecycle: record.lifecycle,
           obsoleteRevision,
-          currentRevision: (isPresent(current) ? current : null),
+          currentRevision: (toNullable(current)),
         },
       }
     })
@@ -303,8 +302,7 @@ class ContextEvidenceLedger {
 
     const firstMessage = history[0]
     if (
-      firstMessage?.role === 'assistant' &&
-      typeof firstMessage.content === 'string' &&
+      firstMessage?.role === 'assistant' &&isString(firstMessage.content) &&
       firstMessage.content.includes(CompactionSummaryMarker)
     ) {
       return [
@@ -341,7 +339,7 @@ class ContextEvidenceLedger {
       const totalChars = readNumber(item, 'totalChars')
       const returnedChars = readNumber(item, 'returnedChars')
       const sizeHint =
-        totalChars != null && returnedChars != null
+        isPresent(totalChars) && isPresent(returnedChars)
           ? ` ${returnedChars}/${totalChars} chars`
           : ''
 
@@ -381,9 +379,7 @@ class ContextEvidenceLedger {
       return false
     }
 
-    return (
-      Array.isArray(record.changedFiles) ||
-      Array.isArray(record.fileChanges) ||
+    return (isArray(record.changedFiles) ||isArray(record.fileChanges) ||
       Boolean(asRecord(record.newRevisions))
     )
   }
@@ -415,7 +411,7 @@ class ContextEvidenceLedger {
         lifecycle: 'pinned',
         summary: `Changed ${path}`,
         path,
-        revision: typeof newRevisions?.[path] === 'string' ? newRevisions[path] : null,
+        revision:isString(newRevisions?.[path]) ? newRevisions[path] : null,
         excerpt: null,
         contentHash: null,
         freshness: 'fresh',

@@ -414,10 +414,10 @@ class ToolRegistry {
       undefined,
       {
         toolName: name,
-        existingProviderId: (isPresent(existing.providerId) ? existing.providerId : null),
-        existingProviderKind: (isPresent(existing.providerKind) ? existing.providerKind : null),
-        providerId: (isPresent(provider?.id) ? provider?.id : null),
-        providerKind: (isPresent(provider?.kind) ? provider?.kind : null),
+        existingProviderId: (toNullable(existing.providerId)),
+        existingProviderKind: (toNullable(existing.providerKind)),
+        providerId: (toNullable(provider?.id)),
+        providerKind: (toNullable(provider?.kind)),
       }
     )
   }

@@ -140,7 +140,7 @@ function getTextSize(content: string): number {
 function getLatestFileChangePreview(
   entry: FileChangeSummaryListEntry
 ): Nullable<SystemFileChangePreviewResult> {
-  return (<T,>(value: T) => (isPresent(value) ? value : null))(entry.previews?.at(-1))
+  return toNullable(entry.previews?.at(-1))
 }
 
 function buildLightTabFromChangePreview(
@@ -502,7 +502,7 @@ function StandaloneWorkbenchPage({
     sessionId: gitState.sessionId,
     locale,
     hasUnsavedOpenTabs: workbench.hasUnsavedOpenTabs,
-    status: (isPresent(gitState.summary?.status) ? gitState.summary?.status : null),
+    status: (toNullable(gitState.summary?.status)),
     onRefresh: refreshWorkspaceChangesAndGit,
     onRepositoryChanged: handleRepositoryChanged,
     setSelectedChangePath: (path) => {

@@ -136,7 +136,7 @@ export function CascadingMenu({
   const scheduleSubmenuClose = useCallback((): void => {
     clearSubmenuCloseTimer()
     closeTimerRef.current =
-      (<T,>(value: T) => (isPresent(value) ? value : null))(timersRef.current?.after(closeDelayMs, () => {
+      toNullable(timersRef.current?.after(closeDelayMs, () => {
         onActiveSubmenuChangeLatest.current(null)
         onCloseSubmenusLatest.current?.()
         closeTimerRef.current = null
@@ -169,7 +169,7 @@ export function CascadingMenu({
   const scheduleMenuClose = useCallback((): void => {
     clearSubmenuCloseTimer()
     closeTimerRef.current =
-      (<T,>(value: T) => (isPresent(value) ? value : null))(timersRef.current?.after(closeDelayMs, () => {
+      toNullable(timersRef.current?.after(closeDelayMs, () => {
         setMenuOpen(false)
         closeTimerRef.current = null
       }))

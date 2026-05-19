@@ -10,7 +10,7 @@ export interface WorkbenchCommandHistoryItem {
 
 const STORAGE_KEY = 'velaros.workbench.command-history.v1'
 const MAX_HISTORY_ITEMS = 8
-const log = globalThis.Log != null ? globalThis.Log.tag('workbench-command-history') : null
+const log = Log.tag('workbench-command-history')
 
 function readCommandHistoryMap(
   storage = window.localStorage
@@ -28,7 +28,7 @@ function readCommandHistoryMap(
 
     const result: Record<string, WorkbenchCommandHistoryItem[]> = {}
     for (const [projectId, value] of Object.entries(parsed)) {
-      if (!Array.isArray(value)) {
+      if (!isArray(value)) {
         continue
       }
 
@@ -38,11 +38,11 @@ function readCommandHistoryMap(
             return null
           }
 
-          const command = typeof item.command === 'string' ? item.command.trim() : ''
+          const command =trimmedStringOrEmpty(item.command)
           const lastRunAt = readNumber(item.lastRunAt)
           const durationMs = readNumber(item.durationMs)
-          const exitCode = typeof item.exitCode === 'number' ? item.exitCode : null
-          if (!command || !lastRunAt || durationMs == null) {
+          const exitCode =numberOrNull(item.exitCode)
+          if (!command || !lastRunAt || !isPresent(durationMs)) {
             return null
           }
 
@@ -64,7 +64,7 @@ function readCommandHistoryMap(
 
     return result
   } catch (error) {
-    log?.debug('读取 workbench 命令历史失败，使用空历史', {
+    log.debug('读取 workbench 命令历史失败，使用空历史', {
       error: String(error),
     })
     return {}

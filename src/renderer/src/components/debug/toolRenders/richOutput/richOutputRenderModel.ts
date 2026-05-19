@@ -9,10 +9,7 @@ import type { MessageKey } from '@/i18n'
 
 export { readNumber, readRecord, readString }
 
-const log =
-  globalThis.Log != null
-    ? globalThis.Log.tag('rich-output-render-model')
-    : { debug: (): void => undefined }
+const log = Log.tag('rich-output-render-model')
 
 export interface SearchResultItem {
   title: string
@@ -47,7 +44,7 @@ export interface GitCommitItem {
 }
 
 export function readArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : []
+  return isArray(value) ? value : []
 }
 
 export function compactText(text: string, maxLength: number): string {
@@ -60,7 +57,7 @@ export function formatCount(count: Nullable<number>, fallback: number): string {
 }
 
 export function formatBytes(value: Nullable<number>): Nullable<string> {
-  if (value == null) {
+  if (!isPresent(value)) {
     return null
   }
 
@@ -76,8 +73,7 @@ export function formatBytes(value: Nullable<number>): Nullable<string> {
 }
 
 export function formatDate(value: unknown, locale: string): Nullable<string> {
-  const date =
-    typeof value === 'number' ? new Date(value) : typeof value === 'string' ? new Date(value) : null
+  const date = isNumber(value) ? new Date(value) : isString(value) ? new Date(value) : null
 
   if (!date || Number.isNaN(date.getTime())) {
     return null
@@ -117,8 +113,8 @@ export function normalizeSearchResultItems(
         title: readString(item.title) ?? readString(item.url) ?? untitledLabel,
         url: readString(item.url) ?? '',
         content: readString(item.content) ?? '',
-        ...(score != null ? { score } : {}),
-        ...(sourceId != null ? { sourceId } : {}),
+        ...(isPresent(score) ? { score } : {}),
+        ...(isPresent(sourceId) ? { sourceId } : {}),
       }
     })
     .filter((item) => item.url || item.content)
@@ -140,14 +136,14 @@ export function readMemoryItems(result: Nullable<Record<string, unknown>>): Memo
         id: readString(item.id) ?? '',
         kind: readString(item.kind) ?? 'memory',
         title: readString(item.title) ?? 'Memory',
-        ...(summary != null ? { summary } : {}),
-        ...(content != null ? { content } : {}),
-        ...(source != null ? { source } : {}),
-        tags: readArray(item.tags).filter((tag): tag is string => typeof tag === 'string'),
-        ...(createdAt != null ? { createdAt } : {}),
-        ...(updatedAt != null ? { updatedAt } : {}),
-        ...(score != null ? { score } : {}),
-        ...(snippet != null ? { snippet } : {}),
+        ...(isPresent(summary) ? { summary } : {}),
+        ...(isPresent(content) ? { content } : {}),
+        ...(isPresent(source) ? { source } : {}),
+        tags: readArray(item.tags).filter((tag): tag is string =>isString(tag)),
+        ...(isPresent(createdAt) ? { createdAt } : {}),
+        ...(isPresent(updatedAt) ? { updatedAt } : {}),
+        ...(isPresent(score) ? { score } : {}),
+        ...(isPresent(snippet) ? { snippet } : {}),
       }
     })
 }
@@ -163,10 +159,10 @@ export function readGitCommits(result: Nullable<Record<string, unknown>>): GitCo
         hash: readString(item.hash) ?? '',
         shortHash: readString(item.shortHash) ?? readString(item.hash)?.slice(0, 7) ?? '',
         authorName: readString(item.authorName) ?? '',
-        ...(authorEmail != null ? { authorEmail } : {}),
+        ...(isPresent(authorEmail) ? { authorEmail } : {}),
         date: readString(item.date) ?? '',
         subject: readString(item.subject) ?? '',
-        ...(refs != null ? { refs } : {}),
+        ...(isPresent(refs) ? { refs } : {}),
       }
     })
 }

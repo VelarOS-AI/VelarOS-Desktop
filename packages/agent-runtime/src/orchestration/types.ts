@@ -125,9 +125,9 @@ export class OrchestratorRuntimeState implements ToolOrchestratorApi {
       workUnitId: initial.workUnitId,
       status: initial.status ?? 'active',
       lastStablePhase: initial.lastStablePhase ?? initial.phase ?? 'Discovery',
-      lastError: (isPresent(initial.lastError) ? initial.lastError : null),
-      pendingUserAction: (isPresent(initial.pendingUserAction) ? initial.pendingUserAction : null),
-      activeTransactionId: (isPresent(initial.activeTransactionId) ? initial.activeTransactionId : null),
+      lastError: (toNullable(initial.lastError)),
+      pendingUserAction: (toNullable(initial.pendingUserAction)),
+      activeTransactionId: (toNullable(initial.activeTransactionId)),
       sessionTransactionIds: cloneStringArray(initial.sessionTransactionIds) ?? [],
       rolledBackTransactionIds: cloneStringArray(initial.rolledBackTransactionIds) ?? [],
     }
@@ -159,7 +159,7 @@ export class OrchestratorRuntimeState implements ToolOrchestratorApi {
       ...this.snapshot,
       status: 'paused',
       lastStablePhase: this.snapshot.phase,
-      pendingUserAction: (isPresent(pendingUserAction) ? pendingUserAction : null),
+      pendingUserAction: (toNullable(pendingUserAction)),
     }
   }
 

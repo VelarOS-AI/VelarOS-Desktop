@@ -56,8 +56,8 @@ export function useWorkbenchCommitPanel({
     () => new Set()
   )
 
-  const status = (isPresent(summary?.status) ? summary?.status : null)
-  const isCommitting = commitAction != null
+  const status = (toNullable(summary?.status))
+  const isCommitting = isPresent(commitAction)
 
   const groupItems = useMemo(() => buildCommitPanelGroups(changeItems), [changeItems])
   const commitGroups = useMemo(
@@ -170,7 +170,7 @@ export function useWorkbenchCommitPanel({
     if (shouldDeselect && selectedChangePath && paths.includes(selectedChangePath)) {
       setSelectedChangePath(null)
     } else if (!shouldDeselect && !selectedChangePath) {
-      setSelectedChangePath((isPresent(paths[0]) ? paths[0] : null))
+      setSelectedChangePath((toNullable(paths[0])))
     }
   }
 
@@ -189,7 +189,7 @@ export function useWorkbenchCommitPanel({
 
   function selectRelativeChange(offset: number): void {
     const nextPath = resolveRelativeCommitPanelPath(visibleChangeItems, selectedItem, offset)
-    if (nextPath != null) {
+    if (isPresent(nextPath)) {
       setSelectedChangePath(nextPath)
     }
   }
@@ -197,7 +197,7 @@ export function useWorkbenchCommitPanel({
   function selectAllChanges(): void {
     setSelectedCommitPaths(new Set(changeItems.map((item) => item.path)))
     if (!selectedChangePath) {
-      setSelectedChangePath((isPresent(changeItems[0]?.path) ? changeItems[0]?.path : null))
+      setSelectedChangePath((toNullable(changeItems[0]?.path)))
     }
   }
 

@@ -642,9 +642,9 @@ export const convertWordToPdf: VelaTool<ConvertWordToPdfInput> = {
             sourceExtension: normalizedWord.input.sourceExtension,
             convertedFromLegacyDoc: normalizedWord.input.convertedFromLegacyDoc,
             intermediateFormat: 'docx',
-            converter: (isPresent(normalizedWord.input.converter) ? normalizedWord.input.converter : null),
+            converter: (toNullable(normalizedWord.input.converter)),
           },
-          legacyConversionCommandResult: (isPresent(normalizedWord.input.conversionCommandResult) ? normalizedWord.input.conversionCommandResult : null),
+          legacyConversionCommandResult: (toNullable(normalizedWord.input.conversionCommandResult)),
           commandResult,
         }
       } finally {

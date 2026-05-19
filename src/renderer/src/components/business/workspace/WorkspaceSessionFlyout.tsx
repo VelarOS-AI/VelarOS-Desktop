@@ -56,7 +56,7 @@ export function WorkspaceSessionFlyout({
   } = workspace
   const projectRoots = workspaceRoots.filter((root) => root.source === 'user')
   const sessionRoots = workspaceRoots.filter((root) => root.source === 'session')
-  const activeSessionRoot = (<T,>(value: T) => (isPresent(value) ? value : null))(sessionRoots.find((root) => root.active) ?? sessionRoots[0])
+  const activeSessionRoot = toNullable(sessionRoots.find((root) => root.active) ?? sessionRoots[0])
   const hasProjectRoots = !projectRoots.isEmpty
   const hasBrowserSiteUrls = !browserSiteUrls.isEmpty
   const shouldShowEmptyState = !activeSessionRoot && !hasProjectRoots && !hasBrowserSiteUrls

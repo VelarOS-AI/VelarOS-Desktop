@@ -99,6 +99,7 @@ function reportRendererCoreDirectImport(
     message: `${relativePath}:${line}: renderer code must import from "@utils" (utils/index.ts re-export) instead of "${CoreUnknownJsonRecordSpecifier}".`,
     fingerprintInput: `${relativePath}::${line}::direct-core-unknown-json-record`,
     suggestion: `Change the module specifier to "@utils".`,
+    fixStartOffset: node.getFullStart(),
     applyFix: (fixCtx) => {
       const text = fixCtx.readTextFile(relativePath)
       const next = replaceModuleSpecifierLiterals(text, CoreUnknownJsonRecordSpecifier, '@utils')

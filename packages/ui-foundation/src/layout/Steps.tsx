@@ -29,7 +29,7 @@ export interface StepsProps extends React.ComponentProps<'div'>, VariantProps<ty
 }
 
 function resolveStatus(item: StepItem, index: number, current: number): StepStatus {
-  if (item.status != null) {
+  if (isPresent(item.status)) {
     return item.status
   }
   if (index < current) {
@@ -76,7 +76,7 @@ export const Steps = memo(
                 </div>
                 <div className={'velar-steps-vertical-body'}>
                   <div className={'velar-steps-title'}>{item.title}</div>
-                  {item.description != null ? (
+                  {isPresent(item.description) ? (
                     <div className={'velar-steps-description'}>{item.description}</div>
                   ) : null}
                 </div>
@@ -127,7 +127,7 @@ export const Steps = memo(
               </div>
               <div className={'velar-steps-copy'}>
                 <div className={'velar-steps-title'}>{item.title}</div>
-                {item.description != null ? (
+                {isPresent(item.description) ? (
                   <div className={'velar-steps-description'}>{item.description}</div>
                 ) : null}
               </div>

@@ -44,10 +44,10 @@ async function fileExists(
 }
 
 function asStringRecord(value: unknown): Record<string, string> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  if (!isPlainObject(value)) return {}
   return Object.fromEntries(
-    Object.entries(value as Record<string, unknown>).filter(
-      (entry): entry is [string, string] => typeof entry[1] === 'string'
+    Object.entries(value).filter(
+      (entry): entry is [string, string] =>isString(entry[1])
     )
   )
 }
@@ -129,15 +129,12 @@ async function buildJsTsProjectProfile(
     await Promise.all(
       configCandidates.map(async (path) => ((await fileExists(ctx, path)) ? path : null))
     )
-  ).filter((path): path is string => path != null)
+  ).filter((path): path is string => isPresent(path))
   const compilerOptions =
-    tsconfig?.compilerOptions && typeof tsconfig.compilerOptions === 'object'
+    tsconfig?.compilerOptions &&isObject(tsconfig.compilerOptions)
       ? (tsconfig.compilerOptions as JsonObject)
       : {}
-  const paths =
-    compilerOptions.paths &&
-    typeof compilerOptions.paths === 'object' &&
-    !Array.isArray(compilerOptions.paths)
+  const paths =isPlainObject(compilerOptions.paths)
       ? Object.keys(compilerOptions.paths)
       : []
   const scriptGroups = detectScriptGroups(scripts)
@@ -145,8 +142,8 @@ async function buildJsTsProjectProfile(
   return {
     package: pkg
       ? {
-          type: typeof pkg.type === 'string' ? pkg.type : null,
-          workspaces: Array.isArray(pkg.workspaces) ? pkg.workspaces : null,
+          type:isString(pkg.type) ? pkg.type : null,
+          workspaces:isArray(pkg.workspaces) ? pkg.workspaces : null,
           notablePackages: detectNotablePackages(pkg),
           dependencyCount: Object.keys(asStringRecord(pkg.dependencies)).length,
           devDependencyCount: Object.keys(asStringRecord(pkg.devDependencies)).length,
@@ -161,11 +158,11 @@ async function buildJsTsProjectProfile(
     configFiles,
     tsconfig: tsconfig
       ? {
-          strict: (isPresent(compilerOptions.strict) ? compilerOptions.strict : null),
-          jsx: (isPresent(compilerOptions.jsx) ? compilerOptions.jsx : null),
-          module: (isPresent(compilerOptions.module) ? compilerOptions.module : null),
-          moduleResolution: (isPresent(compilerOptions.moduleResolution) ? compilerOptions.moduleResolution : null),
-          baseUrl: (isPresent(compilerOptions.baseUrl) ? compilerOptions.baseUrl : null),
+          strict: (toNullable(compilerOptions.strict)),
+          jsx: (toNullable(compilerOptions.jsx)),
+          module: (toNullable(compilerOptions.module)),
+          moduleResolution: (toNullable(compilerOptions.moduleResolution)),
+          baseUrl: (toNullable(compilerOptions.baseUrl)),
           pathAliases: paths,
         }
       : null,

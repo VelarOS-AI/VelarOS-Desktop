@@ -4,16 +4,29 @@ import { defineCheck } from '@velaros/arch-guard'
 import type { FixContext } from '@velaros/arch-guard/core'
 
 import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from './_shared'
+import {
+  shouldSkipTypeofNumberEqForFiniteAndPair,
+  shouldSkipTypeofNumberEqForNumberOrNullTernary,
+  shouldSkipTypeofNumberNeForFiniteOrPair,
+} from './finiteNumberGuardChains'
+import { VelarosCodeStyleFixPhase } from './fixPhases'
+import { shouldSkipTypeofStringEqForNonBlankAndPair, shouldSkipTypeofStringEqForTrimmedStringOrEmptyTernary } from './nonBlankStringGuardChains'
+import {
+  shouldSkipBareArrayIsArrayCall,
+  shouldSkipMergeTypeofObjectNotNull,
+  shouldSkipTypeofObjectNotEqForRejectTriple,
+  shouldSkipTypeofObjectStrictEqBinary,
+} from './plainObjectRawAndTriple'
 
 /**
  * 禁止业务代码用手写 `typeof … === '…'`（除 `'undefined'` 由 forbid-redundant-strict-literal-comparison 覆盖）、
- * `Array.isArray`，以及可合并的 `typeof x === 'object' && x !== null`；统一用全局 `isString` / `isObject` / `isArray` 等。
+ * `Array.isArray`，以及可合并的 `typeof x === 'object' && x !== null`；**整段**可交给 **`prefer-is-plain-object`**（`&&`/`||` 三连等）、**`prefer-is-finite-number-guard`**（`typeof 'number'` 与 **`Number.isFinite`** 的二连）、**`prefer-number-or-null-ternary`**（`typeof 'number'` / **`isNumber`** 与 **同式 + `null` 三元**）、**`prefer-is-non-blank-string-guard`**（`typeof 'string'` / **`isString`** 与 **trim 真值** 的二连）、或 **`prefer-trimmed-string-or-empty-ternary`**（`typeof 'string'` / **`isString`** 与 **trim + `''` 三元**）时，本条对相应子式 **跳过**，避免先被拆成中间态。
  *
  * 自动修复：`arch-guard run --fix` 或配置 `fix: true`（仍遵守按 rule 关闭 `fix: false`）。
  */
 const forbidRawRuntimeTypeGuards = defineCheck({
   id: 'velaros/code-style/forbid-raw-runtime-type-guards',
-  title: 'Forbid raw typeof / Array.isArray (use global TypeGuards)',
+  title: 'Forbid raw typeof / Array.isArray (use global isString / isArray / …)',
   description:
     '手写 `typeof` 与 string literal 比较（object 合并形态除外由本规则收拢为 isObject）、`Array.isArray` 应改为全局 isString/isNumber/…/isArray/isObject。',
   verifies: [
@@ -26,14 +39,15 @@ const forbidRawRuntimeTypeGuards = defineCheck({
   run({ context, report }) {
     const section = report.section('Raw runtime type guards')
     for (const info of collectCodeStyleFiles(context)) {
-      if (info.relativePath === 'packages/core/src/typeGuards.ts') continue
-
       const sourceFile = getCachedSourceFile(context, info)
 
       walk(sourceFile, (node) => {
         if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
           const merged = readTypeofObjectStrictNotNullMerge(node, sourceFile)
           if (merged) {
+            if (shouldSkipMergeTypeofObjectNotNull(node, sourceFile)) {
+              return
+            }
             const line = lineOf(sourceFile, node)
             const replacement = `isObject(${formatGuardOperand(merged.expr, sourceFile)})`
             section.add({
@@ -42,13 +56,17 @@ const forbidRawRuntimeTypeGuards = defineCheck({
               line,
               message: `${info.relativePath}:${line}: "${snippetOf(sourceFile, node)}" — \`!== null\` 与 \`typeof … === 'object'\` 联写时冗余；同一值应整体写成 isObject(${formatGuardOperand(merged.expr, sourceFile)})（等价于 typeof === 'object' 且排除 null）。`,
               fingerprintInput: `${info.relativePath}::${line}::merge-typeof-object`,
-              applyFix: fixReplaceRange(info.relativePath, sourceFile, node, replacement),
+              ...fixReplaceRange(info.relativePath, sourceFile, node, replacement),
+              fixPhase: VelarosCodeStyleFixPhase.rawRuntimeTypeGuards,
             })
             return
           }
         }
 
         if (ts.isCallExpression(node) && isBareArrayIsArrayCall(node)) {
+          if (shouldSkipBareArrayIsArrayCall(node, sourceFile)) {
+            return
+          }
           const arg = node.arguments[0]
           if (!arg) return
           const line = lineOf(sourceFile, node)
@@ -60,14 +78,16 @@ const forbidRawRuntimeTypeGuards = defineCheck({
             line,
             message: `${info.relativePath}:${line}: "${snippetOf(sourceFile, node)}" — use ${replacement}.`,
             fingerprintInput: `${info.relativePath}::${line}::array-is-array`,
-            applyFix: fixReplaceRange(info.relativePath, sourceFile, node, replacement),
+            ...fixReplaceRange(info.relativePath, sourceFile, node, replacement),
+            fixPhase: VelarosCodeStyleFixPhase.rawRuntimeTypeGuards,
           })
           return
         }
 
         if (!ts.isBinaryExpression(node)) return
         const op = node.operatorToken.kind
-        if (op !== ts.SyntaxKind.EqualsEqualsEqualsToken && op !== ts.SyntaxKind.ExclamationEqualsEqualsToken) {
+        if (op !== ts.SyntaxKind.EqualsEqualsEqualsToken && op !== ts.SyntaxKind.ExclamationEqualsEqualsToken &&
+            op !== ts.SyntaxKind.EqualsEqualsToken && op !== ts.SyntaxKind.ExclamationEqualsToken) {
           return
         }
         if (isUnderTypeofObjectMerge(node)) return
@@ -80,12 +100,27 @@ const forbidRawRuntimeTypeGuards = defineCheck({
         const line = lineOf(sourceFile, node)
 
         if (typeofPrim.primitive === 'object') {
+          const inner = formatGuardOperand(typeofPrim.operand, sourceFile)
+          const negated =
+            op === ts.SyntaxKind.ExclamationEqualsEqualsToken || op === ts.SyntaxKind.ExclamationEqualsToken
+          if (!negated && shouldSkipTypeofObjectStrictEqBinary(node, sourceFile)) {
+            return
+          }
+          if (negated && shouldSkipTypeofObjectNotEqForRejectTriple(node, sourceFile)) {
+            return
+          }
+          // `typeof x === 'object'` is true for `null`; `isObject(x)` matches `typeof === 'object' && x !== null`.
+          // `typeof x !== 'object'`（无 null 前置条件时）须保留 `null` 与 `typeof` 一致：用 `!isObject(x) && !isNull(x)`。
+          // 若同一表达式前已有 `!x` / `x == null` 等已排除 null，则多余 `&& !isNull(x)` 应删，见仓库内同类简化。
+          const replacement = negated ? `!isObject(${inner}) && !isNull(${inner})` : `isObject(${inner})`
           section.add({
             ruleId: 'typeof-object-raw',
             file: info.relativePath,
             line,
-            message: `${info.relativePath}:${line}: "${snippetOf(sourceFile, node)}" — typeof null is also 'object'. Use isObject(...) after excluding null, or combine checks; add @arch-guard:suspend if you truly need raw typeof.`,
+            message: `${info.relativePath}:${line}: "${snippetOf(sourceFile, node)}" — use ${replacement} (avoids treating \`null\` like a non-null object). @arch-guard:suspend if you truly need raw typeof.`,
             fingerprintInput: `${info.relativePath}::${line}::typeof-object`,
+            ...fixReplaceRange(info.relativePath, sourceFile, node, replacement),
+            fixPhase: VelarosCodeStyleFixPhase.rawRuntimeTypeGuards,
           })
           return
         }
@@ -93,8 +128,31 @@ const forbidRawRuntimeTypeGuards = defineCheck({
         const guardFn = typeofPrimitiveToGuard(typeofPrim.primitive)
         if (!guardFn) return
 
+        const negated =
+          op === ts.SyntaxKind.ExclamationEqualsEqualsToken || op === ts.SyntaxKind.ExclamationEqualsToken
+
+        if (typeofPrim.primitive === 'number') {
+          if (!negated && shouldSkipTypeofNumberEqForFiniteAndPair(node, sourceFile)) {
+            return
+          }
+          if (!negated && shouldSkipTypeofNumberEqForNumberOrNullTernary(node, sourceFile)) {
+            return
+          }
+          if (negated && shouldSkipTypeofNumberNeForFiniteOrPair(node, sourceFile)) {
+            return
+          }
+        }
+
+        if (typeofPrim.primitive === 'string') {
+          if (!negated && shouldSkipTypeofStringEqForNonBlankAndPair(node, sourceFile)) {
+            return
+          }
+          if (!negated && shouldSkipTypeofStringEqForTrimmedStringOrEmptyTernary(node, sourceFile)) {
+            return
+          }
+        }
+
         const inner = formatGuardOperand(typeofPrim.operand, sourceFile)
-        const negated = op === ts.SyntaxKind.ExclamationEqualsEqualsToken
         const replacement = negated ? `!${guardFn}(${inner})` : `${guardFn}(${inner})`
         section.add({
           ruleId: `typeof-${typeofPrim.primitive}`,
@@ -102,7 +160,8 @@ const forbidRawRuntimeTypeGuards = defineCheck({
           line,
           message: `${info.relativePath}:${line}: "${snippetOf(sourceFile, node)}" — use ${replacement}.`,
           fingerprintInput: `${info.relativePath}::${line}::typeof-${typeofPrim.primitive}`,
-          applyFix: fixReplaceRange(info.relativePath, sourceFile, node, replacement),
+          ...fixReplaceRange(info.relativePath, sourceFile, node, replacement),
+          fixPhase: VelarosCodeStyleFixPhase.rawRuntimeTypeGuards,
         })
       })
     }
@@ -133,12 +192,16 @@ function fixReplaceRange(
   sourceFile: ts.SourceFile,
   node: ts.Node,
   replacement: string
-): (ctx: FixContext) => void {
-  return (ctx) => {
-    const text = ctx.readTextFile(relativePath)
-    const start = node.getFullStart()
-    const end = node.getEnd()
-    ctx.writeTextFile(relativePath, `${text.slice(0, start)}${replacement}${text.slice(end)}`)
+): { applyFix: (ctx: FixContext) => void; fixStartOffset: number } {
+  const fixStartOffset = node.getFullStart()
+  return {
+    fixStartOffset,
+    applyFix: (ctx) => {
+      const text = ctx.readTextFile(relativePath)
+      const start = node.getFullStart()
+      const end = node.getEnd()
+      ctx.writeTextFile(relativePath, `${text.slice(0, start)}${replacement}${text.slice(end)}`)
+    },
   }
 }
 
@@ -171,7 +234,8 @@ function tryParseTypeofEqualsPrimitive(
   primitive: string
 ): ts.Expression | undefined {
   if (!ts.isBinaryExpression(node)) return undefined
-  if (node.operatorToken.kind !== ts.SyntaxKind.EqualsEqualsEqualsToken) return undefined
+  const op = node.operatorToken.kind
+  if (op !== ts.SyntaxKind.EqualsEqualsEqualsToken && op !== ts.SyntaxKind.EqualsEqualsToken) return undefined
   if (ts.isTypeOfExpression(node.left) && ts.isStringLiteral(node.right) && node.right.text === primitive) {
     return node.left.expression
   }
@@ -207,7 +271,12 @@ function isUnderTypeofObjectMerge(node: ts.BinaryExpression): boolean {
 
 function readTypeofComparedToNonUndefinedString(node: ts.BinaryExpression): { operand: ts.Expression; primitive: string } | undefined {
   const op = node.operatorToken.kind
-  if (op !== ts.SyntaxKind.EqualsEqualsEqualsToken && op !== ts.SyntaxKind.ExclamationEqualsEqualsToken) {
+  if (
+    op !== ts.SyntaxKind.EqualsEqualsEqualsToken &&
+    op !== ts.SyntaxKind.ExclamationEqualsEqualsToken &&
+    op !== ts.SyntaxKind.EqualsEqualsToken &&
+    op !== ts.SyntaxKind.ExclamationEqualsToken
+  ) {
     return undefined
   }
 

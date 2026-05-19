@@ -115,11 +115,11 @@ export function WidgetFrame({
       prompt?: unknown
       url?: unknown
     }
-    if (!data || typeof data !== 'object') {
+    if (!data || !isObject(data)) {
       return
     }
 
-    if (data.type === WIDGET_MSG_RESIZE && typeof data.height === 'number') {
+    if (data.type === WIDGET_MSG_RESIZE &&isNumber(data.height)) {
       const nextHeight = clampHeight(data.height)
       heightRef.current = nextHeight
       setHeight(nextHeight)

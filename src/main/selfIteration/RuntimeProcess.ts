@@ -156,7 +156,7 @@ class RuntimeProcessStore {
     this.state = {
       ...this.state,
       status: 'running',
-      pid: (isPresent(this.child.pid) ? this.child.pid : null),
+      pid: (toNullable(this.child.pid)),
       updatedAt: Date.now(),
     }
 
@@ -275,7 +275,7 @@ class RuntimeProcessStore {
       server.once('error', reject)
       server.listen(0, '127.0.0.1', () => {
         const address = server.address()
-        const port = typeof address === 'object' && address ? address.port : null
+        const port = isObject(address) ? address.port : null
         server.close((error) => {
           if (error) {
             reject(error)
@@ -314,7 +314,7 @@ class RuntimeProcessStore {
       return 'stopping'
     }
 
-    return this.child.exitCode == null && this.child.signalCode == null
+    return !isPresent(this.child.exitCode) && !isPresent(this.child.signalCode)
       ? 'running'
       : this.state.status
   }

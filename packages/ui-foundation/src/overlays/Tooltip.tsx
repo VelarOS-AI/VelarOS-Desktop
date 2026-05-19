@@ -46,7 +46,7 @@ export const TooltipContent = forwardRef<
     ref
   ): ReactElement => (
     <TooltipPrimitive.Portal
-      {...(portalContainer != null ? { container: portalContainer } : {})}
+      {...(isPresent(portalContainer) ? { container: portalContainer } : {})}
     >
       <TooltipPrimitive.Content
         ref={ref}
@@ -75,7 +75,7 @@ function assignRef<T>(ref: LooseOptional<Ref<T>>, value: Nullable<T>): void {
     return
   }
 
-  if (typeof ref === 'function') {
+  if (isFunction(ref)) {
     ref(value)
     return
   }

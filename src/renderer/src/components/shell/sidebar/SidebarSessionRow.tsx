@@ -48,12 +48,12 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     session.title.trim() ||
     (session.kind === 'dev' ? t('sidebar.newDevSession') : t('sidebar.newChat'))
   const isDeletingThisSession = deletingSessionId === session.id
-  const isDeleteActionDisabled = isDeleteDisabled || deletingSessionId != null
+  const isDeleteActionDisabled = isDeleteDisabled || isPresent(deletingSessionId)
 
   const doDelete = async (deleteWorktree: boolean, force?: boolean): Promise<void> => {
     try {
       if (deleteWorktree && worktreeRoot) {
-        await deleteSessionWorktree(worktreeRoot, session.id, force ?? false)
+        await deleteSessionWorktree(worktreeRoot, session.id,!!force)
       }
       await actionsLatest.current.onDeleteSession(session.id)
       setDeleteDialogOpen(false)

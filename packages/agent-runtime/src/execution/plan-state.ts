@@ -38,7 +38,7 @@ class ExecPlanState {
       return null
     }
 
-    return (<T,>(value: T) => (isPresent(value) ? value : null))(this.refreshExecutionPlan(plan).find((step) =>
+    return toNullable(this.refreshExecutionPlan(plan).find((step) =>
       step.mode === 'self'
       && step.roleId === roleId
       && step.actionable
@@ -174,7 +174,7 @@ class ExecPlanState {
       return null
     }
 
-    return (<T,>(value: T) => (isPresent(value) ? value : null))(actionableSteps
+    return toNullable(actionableSteps
       .sort((left, right) => {
         if (left.required !== right.required) {
           return left.required ? -1 : 1

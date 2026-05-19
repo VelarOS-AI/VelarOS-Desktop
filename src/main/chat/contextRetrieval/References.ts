@@ -86,7 +86,7 @@ function collectLogPathsFromValue(
     return paths
   }
 
-  if (typeof value === 'string') {
+  if (isString(value)) {
     const parsed = maybeParseJson(value)
     if (isNotNull(parsed)) {
       collectLogPathsFromValue(parsed, source, paths)
@@ -105,7 +105,7 @@ function collectLogPathsFromValue(
     return paths
   }
 
-  if (Array.isArray(value)) {
+  if (isArray(value)) {
     for (const item of value) {
       collectLogPathsFromValue(item, source, paths)
       if (paths.length >= MaxReferencedLogs) {
@@ -121,7 +121,7 @@ function collectLogPathsFromValue(
   }
 
   for (const [key, nestedValue] of Object.entries(record)) {
-    if (key === 'logPath' && typeof nestedValue === 'string' && isInternalCommandLogPath(nestedValue)) {
+    if (key === 'logPath' &&isString(nestedValue) && isInternalCommandLogPath(nestedValue)) {
       paths.push({ path: nestedValue, source: `${source}.${key}` })
       if (paths.length >= MaxReferencedLogs) {
         break
@@ -161,7 +161,7 @@ function collectArtifactPathsFromValue(
     return paths
   }
 
-  if (typeof value === 'string') {
+  if (isString(value)) {
     const parsed = maybeParseJson(value)
     if (isNotNull(parsed)) {
       collectArtifactPathsFromValue(parsed, source, paths)
@@ -174,7 +174,7 @@ function collectArtifactPathsFromValue(
     return paths
   }
 
-  if (Array.isArray(value)) {
+  if (isArray(value)) {
     for (const item of value) {
       collectArtifactPathsFromValue(item, source, paths)
       if (paths.length >= MaxReferencedArtifacts) {
@@ -191,8 +191,7 @@ function collectArtifactPathsFromValue(
 
   for (const [key, nestedValue] of Object.entries(record)) {
     if (
-      (key === 'path' || key === 'artifactPath') &&
-      typeof nestedValue === 'string' &&
+      (key === 'path' || key === 'artifactPath') &&isString(nestedValue) &&
       isInternalArtifactPath(nestedValue)
     ) {
       paths.push({ path: nestedValue, source: `${source}.${key}` })

@@ -17,10 +17,7 @@ import { storagePathService } from '../core/PathService'
 import { ChatSessionStateFileName } from './StateStore'
 
 const ChatContextRetrievalIndexVersion = 1
-const log =
-  globalThis.Log != null
-    ? globalThis.Log.tag('ChatContextRetrievalIndexStore')
-    : { debug: (): void => undefined }
+const log = Log.tag('ChatContextRetrievalIndexStore')
 
 interface ChatContextRetrievalIndexMessageEntry {
   handleId: string
@@ -65,7 +62,7 @@ interface ChatContextRetrievalIndexStore {
 
 function normalizeReferencedPath(value: unknown): Nullable<ChatContextRetrievalIndexReferencedPath> {
   const record = asRecord(value)
-  if (!record || typeof record.path !== 'string' || typeof record.source !== 'string') {
+  if (!record || !isString(record.path) || !isString(record.source)) {
     return null
   }
 
@@ -78,15 +75,7 @@ function normalizeReferencedPath(value: unknown): Nullable<ChatContextRetrievalI
 function normalizeMessageEntry(value: unknown): Nullable<ChatContextRetrievalIndexMessageEntry> {
   const record = asRecord(value)
   if (
-    !record ||
-    typeof record.handleId !== 'string' ||
-    typeof record.messageId !== 'string' ||
-    typeof record.messageIndex !== 'number' ||
-    typeof record.role !== 'string' ||
-    typeof record.timestamp !== 'number' ||
-    typeof record.text !== 'string' ||
-    typeof record.searchableText !== 'string' ||
-    typeof record.summary !== 'string'
+    !record ||!isString(record.handleId) ||!isString(record.messageId) ||!isNumber(record.messageIndex) ||!isString(record.role) ||!isNumber(record.timestamp) ||!isString(record.text) ||!isString(record.searchableText) ||!isString(record.summary)
   ) {
     return null
   }
@@ -100,8 +89,8 @@ function normalizeMessageEntry(value: unknown): Nullable<ChatContextRetrievalInd
     text: record.text,
     searchableText: record.searchableText,
     summary: record.summary,
-    toolNames: Array.isArray(record.toolNames)
-      ? record.toolNames.filter((item): item is string => typeof item === 'string')
+    toolNames:isArray(record.toolNames)
+      ? record.toolNames.filter((item): item is string =>isString(item))
       : [],
   }
 }
@@ -109,10 +98,7 @@ function normalizeMessageEntry(value: unknown): Nullable<ChatContextRetrievalInd
 function normalizeToolPayloadEntry(value: unknown): Nullable<ChatContextRetrievalIndexToolPayloadEntry> {
   const record = asRecord(value)
   if (
-    !record ||
-    typeof record.handleId !== 'string' ||
-    typeof record.toolCallId !== 'string' ||
-    typeof record.searchableText !== 'string'
+    !record ||!isString(record.handleId) ||!isString(record.toolCallId) ||!isString(record.searchableText)
   ) {
     return null
   }
@@ -121,12 +107,12 @@ function normalizeToolPayloadEntry(value: unknown): Nullable<ChatContextRetrieva
     handleId: record.handleId,
     toolCallId: record.toolCallId,
     searchableText: record.searchableText,
-    logReferences: Array.isArray(record.logReferences)
+    logReferences:isArray(record.logReferences)
       ? record.logReferences
           .map(normalizeReferencedPath)
           .filter((item): item is ChatContextRetrievalIndexReferencedPath => !!item)
       : [],
-    artifactReferences: Array.isArray(record.artifactReferences)
+    artifactReferences:isArray(record.artifactReferences)
       ? record.artifactReferences
           .map(normalizeReferencedPath)
           .filter((item): item is ChatContextRetrievalIndexReferencedPath => !!item)
@@ -136,7 +122,7 @@ function normalizeToolPayloadEntry(value: unknown): Nullable<ChatContextRetrieva
 
 function normalizeEvidence(value: unknown): Nullable<ChatContextEvidenceRecord> {
   const record = asRecord(value)
-  return record && typeof record.id === 'string'
+  return record &&isString(record.id)
     ? record as unknown as ChatContextEvidenceRecord
     : null
 }
@@ -147,8 +133,8 @@ function normalizeFingerprint(value: unknown): Nullable<ChatContextRetrievalInde
     return null
   }
 
-  const stateMtimeMs = typeof record.stateMtimeMs === 'number' ? record.stateMtimeMs : null
-  const payloadMtimeMs = typeof record.payloadMtimeMs === 'number' ? record.payloadMtimeMs : null
+  const stateMtimeMs =numberOrNull(record.stateMtimeMs)
+  const payloadMtimeMs =numberOrNull(record.payloadMtimeMs)
   return { stateMtimeMs, payloadMtimeMs }
 }
 
@@ -156,10 +142,10 @@ function fingerprintsEqual(
   left: ChatContextRetrievalIndexSourceFingerprint,
   right: ChatContextRetrievalIndexSourceFingerprint
 ): boolean {
-  if (left.stateMtimeMs == null && left.payloadMtimeMs == null) {
+  if (!isPresent(left.stateMtimeMs) && !isPresent(left.payloadMtimeMs)) {
     return false
   }
-  if (right.stateMtimeMs == null && right.payloadMtimeMs == null) {
+  if (!isPresent(right.stateMtimeMs) && !isPresent(right.payloadMtimeMs)) {
     return false
   }
 
@@ -277,10 +263,10 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
       sessionId: input.sessionId,
       indexPath: input.indexPath,
       exists: input.exists,
-      fresh: input.exists && input.staleReason == null,
+      fresh: input.exists && !isPresent(input.staleReason),
       staleReason: input.staleReason,
-      builtAt: (isPresent(snapshot?.builtAt) ? snapshot?.builtAt : null),
-      sourceFingerprint: (isPresent(snapshot?.sourceFingerprint) ? snapshot?.sourceFingerprint : null),
+      builtAt: (toNullable(snapshot?.builtAt)),
+      sourceFingerprint: (toNullable(snapshot?.sourceFingerprint)),
       currentFingerprint: input.currentFingerprint,
       messageCount: snapshot?.messages.length ?? 0,
       toolPayloadCount: snapshot?.toolPayloads.length ?? 0,
@@ -288,14 +274,14 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
       logReferenceCount,
       artifactReferenceCount,
       lastLoadSource: input.exists
-        ? input.staleReason == null
+        ? !isPresent(input.staleReason)
           ? 'fresh-index'
           : input.staleReason === 'invalid-index'
             ? 'invalid-index'
             : 'stale-index'
         : 'missing-index',
       lastBuildDurationMs: null,
-      lastBuiltAt: (isPresent(snapshot?.builtAt) ? snapshot?.builtAt : null),
+      lastBuiltAt: (toNullable(snapshot?.builtAt)),
       recentQueries: [],
     }
   }
@@ -307,9 +293,7 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
       const sourceFingerprint = normalizeFingerprint(record?.sourceFingerprint)
       if (
         !record ||
-        record.version !== ChatContextRetrievalIndexVersion ||
-        typeof record.sessionId !== 'string' ||
-        typeof record.builtAt !== 'number' ||
+        record.version !== ChatContextRetrievalIndexVersion ||!isString(record.sessionId) ||!isNumber(record.builtAt) ||
         !sourceFingerprint
       ) {
         return null
@@ -320,17 +304,17 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
         sessionId: record.sessionId,
         builtAt: record.builtAt,
         sourceFingerprint,
-        messages: Array.isArray(record.messages)
+        messages:isArray(record.messages)
           ? record.messages
               .map(normalizeMessageEntry)
               .filter((item): item is ChatContextRetrievalIndexMessageEntry => !!item)
           : [],
-        toolPayloads: Array.isArray(record.toolPayloads)
+        toolPayloads:isArray(record.toolPayloads)
           ? record.toolPayloads
               .map(normalizeToolPayloadEntry)
               .filter((item): item is ChatContextRetrievalIndexToolPayloadEntry => !!item)
           : [],
-        evidence: Array.isArray(record.evidence)
+        evidence:isArray(record.evidence)
           ? record.evidence
               .map(normalizeEvidence)
               .filter((item): item is ChatContextEvidenceRecord => !!item)

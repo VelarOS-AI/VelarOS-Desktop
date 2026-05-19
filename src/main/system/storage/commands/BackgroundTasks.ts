@@ -188,7 +188,7 @@ class BackgroundTasks extends Singleton {
       process.kill(pid, 0)
       return 'running'
     } catch (error) {
-      if (typeof error === 'object' && error && 'code' in error) {
+      if (isObject(error) && error && 'code' in error) {
         const code = String(error.code)
         if (code === 'ESRCH') {
           return 'exited'
@@ -251,8 +251,10 @@ class BackgroundTasks extends Singleton {
   private parsePorts(value: string): number[] {
     try {
       const parsed = JSON.parse(value)
-      return Array.isArray(parsed)
-        ? parsed.filter((item): item is number => Number.isInteger(item) && item > 0)
+      return isArray(parsed)
+        ? parsed.filter((item: unknown): item is number =>
+            isNumber(item) && Number.isInteger(item) && item > 0
+          )
         : []
     } catch (error) {
       log.debug('解析后台任务端口失败', { error })

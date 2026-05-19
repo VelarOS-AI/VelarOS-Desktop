@@ -172,14 +172,8 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
 
     Object.entries(next).forEach(([key, value]) => {
       const current = merged[key]
-      merged[key] =
-        current &&
-        typeof current === 'object' &&
-        !Array.isArray(current) &&
-        value &&
-        typeof value === 'object' &&
-        !Array.isArray(value)
-          ? { ...(current as Record<string, unknown>), ...(value as Record<string, unknown>) }
+      merged[key] =isPlainObject(current) && isPlainObject(value)
+          ? { ...(current), ...(value as Record<string, unknown>) }
           : value
     })
 
@@ -261,13 +255,13 @@ function applyAirJellyOpenRouterReasoningRequestBody(
   }
 
   const rawBody = (init as { body?: unknown } | undefined)?.body
-  if (typeof rawBody !== 'string') {
+  if (!isString(rawBody)) {
     return init
   }
 
   try {
     const body = JSON.parse(rawBody) as Record<string, unknown>
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    if (!isPlainObject(body)) {
       return init
     }
 
@@ -288,20 +282,19 @@ function applyAirJellyOpenRouterReasoningRequestBody(
 
 /** 合并已有 OpenRouter reasoning 配置，保留 Gateway 或上层显式传入的细节。 */
 function mergeOpenRouterReasoning(existing: unknown): Record<string, unknown> {
-  const base =
-    existing && typeof existing === 'object' && !Array.isArray(existing)
-      ? (existing as Record<string, unknown>)
+  const base =isPlainObject(existing)
+      ? (existing)
       : {}
 
   return {
     ...base,
-    effort: typeof base.effort === 'string' ? base.effort : 'medium',
+    effort:isString(base.effort) ? base.effort : 'medium',
   }
 }
 
 /** 根据显式 reasoning 开关或模型名判断是否开启推理参数。 */
 function shouldEnableAirJellyReasoning(config: AirJellyAgentModelConfig): boolean {
-  if (typeof config.reasoning === 'boolean') {
+  if (isBoolean(config.reasoning)) {
     return config.reasoning
   }
 

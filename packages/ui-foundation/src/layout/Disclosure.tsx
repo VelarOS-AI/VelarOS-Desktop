@@ -49,7 +49,7 @@ function toCssSize(value: number | string | undefined): string | undefined {
     return undefined
   }
 
-  return typeof value === 'number' ? `${value}px` : value
+  return isNumber(value) ? `${value}px` : value
 }
 
 export const Disclosure = memo(
@@ -77,7 +77,7 @@ export const Disclosure = memo(
       rootMargin: lazyRootMargin,
       initialIsIntersecting: !lazyContent,
     })
-    const isControlled = typeof open === 'boolean'
+    const isControlled =isBoolean(open)
     const [internalOpen, setInternalOpen] = useState(defaultOpen)
     const expanded = isControlled ? open : internalOpen
     const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)

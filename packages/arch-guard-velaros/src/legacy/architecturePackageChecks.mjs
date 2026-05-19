@@ -109,6 +109,10 @@ const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
     'bun run arch-guard:velaros-plugin-build && node packages/arch-guard/bin/arch-guard.mjs explain',
   ],
   [
+    'check:architecture:fix',
+    'bun run arch-guard:velaros-plugin-build && node packages/arch-guard/bin/arch-guard.mjs run --fix --log-level info',
+  ],
+  [
     'check:architecture:baseline',
     'bun run arch-guard:velaros-plugin-build && node packages/arch-guard/bin/arch-guard.mjs baseline update',
   ],

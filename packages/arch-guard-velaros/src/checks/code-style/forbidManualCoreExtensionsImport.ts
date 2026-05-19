@@ -82,6 +82,7 @@ const forbidManualCoreExtensionsImport = defineCheck({
           suggestion: `删除该 import；宿主进程入口应先完成扩展装载。`,
           ...(isSideEffectOnly
             ? {
+                fixStartOffset: mod.getFullStart(),
                 applyFix: (fixCtx) => {
                   const text = fixCtx.readTextFile(relativePath)
                   const next = deleteLineAt(text, line)

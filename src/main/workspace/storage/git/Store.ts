@@ -138,8 +138,7 @@ class GitStore {
 
     const output = await this.gitCommandRunner.runGit(args)
     return this.gitParser.createDiffResult(
-      output,
-      options.staged ?? false,
+      output,!!options.staged,
       options.path,
       options.maxChars
     )

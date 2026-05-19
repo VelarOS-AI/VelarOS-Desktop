@@ -19,7 +19,7 @@ export function claimInsertChatDraftText(event: Event): Nullable<string> {
     return null
   }
 
-  const text = typeof detail.text === 'string' ? detail.text : ''
+  const text =isString(detail.text) ? detail.text : ''
   if (text.isBlank) {
     return null
   }

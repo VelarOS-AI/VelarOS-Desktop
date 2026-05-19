@@ -123,13 +123,6 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
-      "fingerprint": "afc7824e81138712",
-      "message": "packages/agent-runtime/src/orchestration/tool-effects.ts:448: \"toolName\" maps 3 outcomes through repeated if branches ('velaros_workspace_prepare_edit', 'velaros_workspace_apply_edit', 'velaros_workspace_rollback'). Use switch for three or four outcomes.",
-      "file": "packages/agent-runtime/src/orchestration/tool-effects.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
       "fingerprint": "ba2b64afe127778c",
       "message": "packages/system-tools/src/Files.ts:78: \"code\" maps 4 outcomes through repeated if branches ('ENOENT', 'EACCES', 'EISDIR'). Use switch for three or four outcomes.",
       "file": "packages/system-tools/src/Files.ts"
@@ -186,13 +179,6 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
-      "fingerprint": "e09ba802ca931570",
-      "message": "packages/core/src/utils/contextUsage.ts:330: \"typeof value\" maps 3 outcomes through repeated if branches ('string', 'number', 'boolean'). Use switch for three or four outcomes.",
-      "file": "packages/core/src/utils/contextUsage.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
       "fingerprint": "e9f589cdabcb5cdc",
       "message": "src/main/workspace/workbench/LanguageServices.ts:382: \"languageId\" maps 3 outcomes through repeated if branches ('less', 'scss'). Use switch for three or four outcomes.",
       "file": "src/main/workspace/workbench/LanguageServices.ts"
@@ -231,13 +217,6 @@
       "fingerprint": "3f02c7951481ed3f",
       "message": "src/renderer/src/features/componentLibrary/page/componentLibraryApiRows.ts:66: \"entry.layer\" maps 5 outcomes through repeated if branches ('UI', 'Business', 'Feature', 'Token'). Use a table-driven lookup for five or more outcomes.",
       "file": "src/renderer/src/features/componentLibrary/page/componentLibraryApiRows.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/table-instead-of-if-chain",
-      "fingerprint": "41fa8fd7025f0a39",
-      "message": "src/renderer/src/utils/chat/chatStatus.utils.ts:134: \"runtime.status\" maps 5 outcomes through repeated if branches ('aborted', 'awaiting-confirmation', 'awaiting-input', 'failed'). Use a table-driven lookup for five or more outcomes.",
-      "file": "src/renderer/src/utils/chat/chatStatus.utils.ts"
     },
     {
       "checkId": "velaros/code-style/prefer-table-branching",
@@ -389,13 +368,6 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
-      "fingerprint": "5806d4da9b98c820",
-      "message": "packages/agent-runtime/src/orchestration/tool-effects.ts:413: \"effect.effectKind\" maps 2 outcomes through repeated if branches ('plan'). Use a ternary expression for two-outcome mappings.",
-      "file": "packages/agent-runtime/src/orchestration/tool-effects.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
       "fingerprint": "59390046cb6ba57b",
       "message": "src/renderer/src/utils/app/layout.utils.ts:12: \"normalizedPathname.length\" maps 2 outcomes through repeated if branches (1). Use a ternary expression for two-outcome mappings.",
       "file": "src/renderer/src/utils/app/layout.utils.ts"
@@ -466,13 +438,6 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
-      "fingerprint": "8b2320934a57acba",
-      "message": "src/main/execution/team/ToolBroker.ts:383: \"target.kind\" maps 2 outcomes through repeated if branches ('session'). Use a ternary expression for two-outcome mappings.",
-      "file": "src/main/execution/team/ToolBroker.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
       "fingerprint": "8b8b869e469efab2",
       "message": "src/renderer/src/features/workbench/models/actions/workbenchActionPrompts.ts:293: \"input.locale\" maps 2 outcomes through repeated if branches ('zh-CN'). Use a ternary expression for two-outcome mappings.",
       "file": "src/renderer/src/features/workbench/models/actions/workbenchActionPrompts.ts"
@@ -483,13 +448,6 @@
       "fingerprint": "8c85d50494f3fe61",
       "message": "src/renderer/src/features/devConsole/buildDevConsoleBackgroundConsoleItems.ts:37: \"status\" maps 2 outcomes through repeated if branches ('exited'). Use a ternary expression for two-outcome mappings.",
       "file": "src/renderer/src/features/devConsole/buildDevConsoleBackgroundConsoleItems.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
-      "fingerprint": "950ea24f27ab5efc",
-      "message": "src/renderer/src/components/settings/memory/MemoryInspectDialog.tsx:45: \"typeof action.label\" maps 2 outcomes through repeated if branches ('string'). Use a ternary expression for two-outcome mappings.",
-      "file": "src/renderer/src/components/settings/memory/MemoryInspectDialog.tsx"
     },
     {
       "checkId": "velaros/code-style/prefer-table-branching",
@@ -616,13 +574,6 @@
       "fingerprint": "f84c43ff647f5296",
       "message": "src/renderer/src/hooks/chat/state/stream/chatStreamTextState.ts:87: \"lastBlock?.type\" maps 2 outcomes through repeated if branches ('text'). Use a ternary expression for two-outcome mappings.",
       "file": "src/renderer/src/hooks/chat/state/stream/chatStreamTextState.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
-      "fingerprint": "fb1c248eb7e7c7f1",
-      "message": "packages/agent-runtime/src/orchestration/tool-effects.ts:397: \"effect.effectKind\" maps 2 outcomes through repeated if branches ('transaction_inspect'). Use a ternary expression for two-outcome mappings.",
-      "file": "packages/agent-runtime/src/orchestration/tool-effects.ts"
     },
     {
       "checkId": "velaros/code-style/prefer-table-branching",
@@ -2916,23 +2867,9 @@
     {
       "checkId": "velaros/code-style/require-class-comment",
       "ruleId": "velaros/code-style/require-class-comment/class-missing-chinese-doc",
-      "fingerprint": "23cb4566b18a4be6",
-      "message": "packages/core/src/logger/errors.ts:22: class LogAssertionError 缺少上方说明注释。每个 class 声明上方必须写中文注释说明整体职责。",
-      "file": "packages/core/src/logger/errors.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-class-comment",
-      "ruleId": "velaros/code-style/require-class-comment/class-missing-chinese-doc",
       "fingerprint": "398a560de2e90c03",
       "message": "src/main/agent/skills/ConfigSkillProvider.ts:9: class ConfigSkillProvider 缺少上方说明注释。每个 class 声明上方必须写中文注释说明整体职责。",
       "file": "src/main/agent/skills/ConfigSkillProvider.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-class-comment",
-      "ruleId": "velaros/code-style/require-class-comment/class-missing-chinese-doc",
-      "fingerprint": "497d63e0aac2c0d0",
-      "message": "packages/core/src/logger/runtime.ts:59: class LogRuntime 缺少上方说明注释。每个 class 声明上方必须写中文注释说明整体职责。",
-      "file": "packages/core/src/logger/runtime.ts"
     },
     {
       "checkId": "velaros/code-style/require-class-comment",
@@ -2954,13 +2891,6 @@
       "fingerprint": "7099edca8fc4e3f8",
       "message": "src/main/workspace/domain/Verification.ts:19: class WorkspaceVerificationService 上方注释没有中文说明。每个 class 声明上方必须写中文注释说明整体职责。",
       "file": "src/main/workspace/domain/Verification.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-class-comment",
-      "ruleId": "velaros/code-style/require-class-comment/class-missing-chinese-doc",
-      "fingerprint": "78af376298cabde1",
-      "message": "packages/core/src/logger/Logger.ts:5: class Logger 缺少上方说明注释。每个 class 声明上方必须写中文注释说明整体职责。",
-      "file": "packages/core/src/logger/Logger.ts"
     },
     {
       "checkId": "velaros/code-style/require-class-comment",
@@ -3028,30 +2958,9 @@
     {
       "checkId": "velaros/code-style/require-class-comment",
       "ruleId": "velaros/code-style/require-class-comment/class-missing-chinese-doc",
-      "fingerprint": "dbab08aad4ca5e83",
-      "message": "packages/core/src/logger/errors.ts:5: class LogError 缺少上方说明注释。每个 class 声明上方必须写中文注释说明整体职责。",
-      "file": "packages/core/src/logger/errors.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-class-comment",
-      "ruleId": "velaros/code-style/require-class-comment/class-missing-chinese-doc",
       "fingerprint": "ebc3ea2e6dcd718e",
       "message": "src/main/tools/Service.ts:10: class ToolService 缺少上方说明注释。每个 class 声明上方必须写中文注释说明整体职责。",
       "file": "src/main/tools/Service.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-class-comment",
-      "ruleId": "velaros/code-style/require-class-comment/class-missing-chinese-doc",
-      "fingerprint": "f8af92bbc2b9961b",
-      "message": "packages/core/src/logger/Logger.ts:129: class Loggable 缺少上方说明注释。每个 class 声明上方必须写中文注释说明整体职责。",
-      "file": "packages/core/src/logger/Logger.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "0018fd84182cda8d",
-      "message": "packages/core/src/logger/Logger.ts:32: Logger.info public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/Logger.ts"
     },
     {
       "checkId": "velaros/code-style/require-public-method-comment",
@@ -3140,13 +3049,6 @@
     {
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "128a44ac7b330d4c",
-      "message": "packages/core/src/logger/Logger.ts:63: Logger.event public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/Logger.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "147317a2180c3613",
       "message": "packages/agent-runtime/src/tools/Executor.ts:158: ToolExecutor.getTerminalError public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "packages/agent-runtime/src/tools/Executor.ts"
@@ -3171,13 +3073,6 @@
       "fingerprint": "163c81685b9d35c8",
       "message": "src/main/agent/runtime/ModelRuntime.ts:38: ModelRuntime.emitContextCompaction public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/agent/runtime/ModelRuntime.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "171ae3ffab3d8e0e",
-      "message": "packages/core/src/logger/runtime.ts:162: LogRuntime.flush public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/runtime.ts"
     },
     {
       "checkId": "velaros/code-style/require-public-method-comment",
@@ -3259,13 +3154,6 @@
     {
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "231446f64336b355",
-      "message": "packages/core/src/logger/Logger.ts:36: Logger.success public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/Logger.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "2531465e73d06cc7",
       "message": "src/main/agent/skills/AgentSkillRepository.ts:42: AgentSkillRepository.listSkillsForRole public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/agent/skills/AgentSkillRepository.ts"
@@ -3322,13 +3210,6 @@
     {
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "34d45d38c85e2627",
-      "message": "packages/core/src/logger/runtime.ts:74: LogRuntime.init public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/runtime.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "36828debbbde054c",
       "message": "src/main/agent/skills/ConfigSkillProvider.ts:16: ConfigSkillProvider.listSkills public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/agent/skills/ConfigSkillProvider.ts"
@@ -3343,20 +3224,6 @@
     {
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "3770ee96f1a4fde7",
-      "message": "packages/core/src/logger/runtime.ts:136: LogRuntime.tryAddTransport public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/runtime.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "37a68cc485b7abc4",
-      "message": "packages/core/src/logger/Logger.ts:12: Logger.child public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/Logger.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "37c1df3a1b867618",
       "message": "src/main/chat/ContextRetrievalService.ts:275: ChatContextRetrievalService.searchTerminalOutput public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/chat/ContextRetrievalService.ts"
@@ -3367,20 +3234,6 @@
       "fingerprint": "38fcd155296b7332",
       "message": "src/main/chat/ContextRetrievalService.ts:263: ChatContextRetrievalService.readToolPayload public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/chat/ContextRetrievalService.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "399290b531d3818c",
-      "message": "packages/core/src/logger/Logger.ts:40: Logger.warn public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/Logger.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "3abbe438dcb863d4",
-      "message": "packages/core/src/logger/Logger.ts:72: Logger.check public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/Logger.ts"
     },
     {
       "checkId": "velaros/code-style/require-public-method-comment",
@@ -3567,20 +3420,6 @@
     {
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "53cfa51d48165ecb",
-      "message": "packages/core/src/logger/runtime.ts:145: LogRuntime.removeTransport public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/runtime.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "53e1e935bf224f31",
-      "message": "packages/core/src/logger/runtime.ts:183: LogRuntime.createAssertionError public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/runtime.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "557352813398fa70",
       "message": "src/main/workspace/domain/Service.ts:315: WorkspaceDomainService.suggestVerification public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/workspace/domain/Service.ts"
@@ -3637,23 +3476,9 @@
     {
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "5f3f4e06c52c924f",
-      "message": "packages/core/src/logger/runtime.ts:119: LogRuntime.event public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/runtime.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "5f43f4dd6b4e3161",
       "message": "src/main/chat/Service.ts:156: ChatService.handleLoadAllSessionStates public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/chat/Service.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "5fd5d5e880baa3a3",
-      "message": "packages/core/src/logger/runtime.ts:187: LogRuntime.createFailureError public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/runtime.ts"
     },
     {
       "checkId": "velaros/code-style/require-public-method-comment",
@@ -3665,23 +3490,9 @@
     {
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "60d78abfdf2fb7bf",
-      "message": "packages/core/src/logger/Logger.ts:52: Logger.caught public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/Logger.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "627a3d6d51ee3016",
       "message": "src/main/workspace/workbench/Service.ts:199: WorkbenchService.getLanguageServiceCompletions public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/workspace/workbench/Service.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "62c5be6641f8a4e9",
-      "message": "packages/core/src/logger/Logger.ts:48: Logger.fatal public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/Logger.ts"
     },
     {
       "checkId": "velaros/code-style/require-public-method-comment",
@@ -3700,23 +3511,9 @@
     {
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "66174620ae8ef7fa",
-      "message": "packages/core/src/logger/runtime.ts:191: LogRuntime.writeMessage public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/runtime.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "6756d8ce44fb43bb",
       "message": "packages/core/src/utils/PlatformCompatibilityHelper.ts:59: PlatformCompatibility.getPlatform public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "packages/core/src/utils/PlatformCompatibilityHelper.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "6ad1f15c91cd8e71",
-      "message": "packages/core/src/logger/runtime.ts:174: LogRuntime.dispose public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/runtime.ts"
     },
     {
       "checkId": "velaros/code-style/require-public-method-comment",
@@ -3875,13 +3672,6 @@
     {
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "7d0a33d752a14fb8",
-      "message": "packages/core/src/logger/runtime.ts:86: LogRuntime.configure public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/runtime.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "7e1edb5d81d87b7d",
       "message": "src/main/system/service/SystemService.ts:134: SystemService.leaveBrowserSite public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/system/service/SystemService.ts"
@@ -3903,13 +3693,6 @@
     {
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "807efbbc93ad38b1",
-      "message": "packages/core/src/logger/runtime.ts:158: LogRuntime.listTransports public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/runtime.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "823bde28463e3216",
       "message": "src/main/workspace/domain/Service.ts:321: WorkspaceDomainService.runVerificationPlan public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/workspace/domain/Service.ts"
@@ -3924,23 +3707,9 @@
     {
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "8313c9e3c72bffb0",
-      "message": "packages/core/src/logger/Logger.ts:24: Logger.trace public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/Logger.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "83a255d99b2dff34",
       "message": "src/main/chat/StreamSnapshots.ts:58: ChatStreamSnapshotStore.recordDelta public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/chat/StreamSnapshots.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "85a31672795fa6ee",
-      "message": "packages/core/src/logger/Logger.ts:28: Logger.debug public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/Logger.ts"
     },
     {
       "checkId": "velaros/code-style/require-public-method-comment",
@@ -4015,13 +3784,6 @@
     {
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "9680b4cc983aaac0",
-      "message": "packages/core/src/logger/runtime.ts:128: LogRuntime.addTransport public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/runtime.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "97dcd85ec851aec0",
       "message": "src/main/system/service/SystemService.ts:152: SystemService.getFileChangePreview public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/system/service/SystemService.ts"
@@ -4032,13 +3794,6 @@
       "fingerprint": "9869e9f5e5a42608",
       "message": "src/main/storage/chat/StateStore.ts:172: ChatStateStore.loadSessionContextSnapshot public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/storage/chat/StateStore.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "98d0f98657879ac5",
-      "message": "packages/core/src/logger/runtime.ts:96: LogRuntime.setLevel public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/runtime.ts"
     },
     {
       "checkId": "velaros/code-style/require-public-method-comment",
@@ -4120,13 +3875,6 @@
     {
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "a519e58c5c654874",
-      "message": "packages/core/src/logger/runtime.ts:104: LogRuntime.resume public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/runtime.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "a5963e525b4d9f00",
       "message": "packages/agent-runtime/src/orchestration/types.ts:176: OrchestratorRuntimeState.complete public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "packages/agent-runtime/src/orchestration/types.ts"
@@ -4183,23 +3931,9 @@
     {
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "b2ab0853083972d2",
-      "message": "packages/core/src/logger/runtime.ts:115: LogRuntime.tag public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/runtime.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "b31f68c4cfc339ea",
       "message": "src/main/system/service/SystemService.ts:268: SystemService.getWorkspaceGitSummary public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/system/service/SystemService.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "b341a46f321136d1",
-      "message": "packages/core/src/logger/Logger.ts:77: Logger.ensure public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/Logger.ts"
     },
     {
       "checkId": "velaros/code-style/require-public-method-comment",
@@ -4253,13 +3987,6 @@
     {
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "c1ec3e4975997140",
-      "message": "packages/core/src/logger/runtime.ts:154: LogRuntime.hasTransport public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/runtime.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "c25dfa1a0c5c3aaf",
       "message": "src/main/execution/Solo.ts:30: SoloExecutionService.run public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/execution/Solo.ts"
@@ -4288,13 +4015,6 @@
     {
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "cbf72a3342e04707",
-      "message": "packages/core/src/logger/Logger.ts:20: Logger.withContext public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/Logger.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "cc358e0fda35f689",
       "message": "src/main/chat/Service.ts:78: ChatService.handleResolveConfirmation public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/chat/Service.ts"
@@ -4312,13 +4032,6 @@
       "fingerprint": "ccf24421cc629800",
       "message": "src/main/workspace/domain/Service.ts:237: WorkspaceDomainService.findFiles public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/workspace/domain/Service.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "cd7a7b8d0c01f59c",
-      "message": "packages/core/src/logger/Logger.ts:85: Logger.fail public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/Logger.ts"
     },
     {
       "checkId": "velaros/code-style/require-public-method-comment",
@@ -4477,20 +4190,6 @@
     {
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "e7c80444678a8a7f",
-      "message": "packages/core/src/logger/runtime.ts:100: LogRuntime.pause public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/runtime.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "e82e67809715f4a6",
-      "message": "packages/core/src/logger/runtime.ts:210: LogRuntime.writeEvent public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/runtime.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "e8684d5957c9f82d",
       "message": "src/main/system/service/SystemService.ts:344: SystemService.getBrowserWorkspaceArtifacts public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/system/service/SystemService.ts"
@@ -4508,13 +4207,6 @@
       "fingerprint": "e98a541886602b56",
       "message": "packages/core/src/utils/PlatformCompatibilityHelper.ts:192: PlatformCompatibility.getPreferredPosixShellPath public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "packages/core/src/utils/PlatformCompatibilityHelper.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "ea4303f68e97bdc8",
-      "message": "packages/core/src/logger/Logger.ts:44: Logger.error public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/core/src/logger/Logger.ts"
     },
     {
       "checkId": "velaros/code-style/require-public-method-comment",

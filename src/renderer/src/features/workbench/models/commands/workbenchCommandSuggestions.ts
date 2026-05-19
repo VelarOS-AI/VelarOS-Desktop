@@ -1,7 +1,7 @@
 import type { WorkbenchDirectoryEntry } from '@shared/types'
 
 const COMMON_SCRIPT_PRIORITY = ['check', 'typecheck', 'test', 'lint', 'build', 'dev']
-const log = globalThis.Log != null ? globalThis.Log.tag('workbench-command-suggestions') : null
+const log = Log.tag('workbench-command-suggestions')
 
 type PackageManagerCommand = 'bun' | 'npm' | 'pnpm' | 'yarn'
 
@@ -56,23 +56,23 @@ export function buildPackageScriptCommandSuggestions(
   try {
     manifest = JSON.parse(packageJsonContent)
   } catch (error) {
-    log?.debug('解析 package.json 脚本建议失败，返回空建议', {
+    log.debug('解析 package.json 脚本建议失败，返回空建议', {
       error: String(error),
     })
     return []
   }
 
-  if (!manifest || typeof manifest !== 'object') {
+  if (!manifest || !isObject(manifest)) {
     return []
   }
 
   const scripts = (manifest as { scripts?: unknown }).scripts
-  if (!scripts || typeof scripts !== 'object' || Array.isArray(scripts)) {
+  if (!isPlainObject(scripts)) {
     return []
   }
 
   return Object.entries(scripts)
-    .filter(([, value]) => typeof value === 'string' && value.trim())
+    .filter(([, value]) =>isNonBlankString(value))
     .map(([name]) => name)
     .sort(compareScriptNames)
     .slice(0, limit)

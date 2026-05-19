@@ -213,7 +213,7 @@ function buildRecipeExecutionPlan(
     id: entry.step.id,
     kind: entry.step.kind,
     status: entry.status,
-    action: (isPresent(entry.action?.action) ? entry.action?.action : null),
+    action: (toNullable(entry.action?.action)),
     message: entry.message,
     inputName: entry.inputName,
   }))

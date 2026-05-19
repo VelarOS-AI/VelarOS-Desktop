@@ -14,17 +14,17 @@ const GENERATED_USER_MESSAGE_PREFIXES = [
 ]
 
 function extractTextFromModelContent(content: ModelMessage['content']): string {
-  if (typeof content === 'string') {
+  if (isString(content)) {
     return content
   }
 
-  if (!Array.isArray(content)) {
+  if (!isArray(content)) {
     return ''
   }
 
   return content
     .map((part) => {
-      if (!part || typeof part !== 'object') {
+      if (!part || !isObject(part)) {
         return ''
       }
 

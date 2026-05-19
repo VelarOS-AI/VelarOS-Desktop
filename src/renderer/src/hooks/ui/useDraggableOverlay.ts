@@ -182,7 +182,7 @@ export function useDraggableOverlay<TElement extends HTMLElement = HTMLElement>(
   useEventListener(
     'resize',
     handleViewportResize,
-    { enable: position != null }
+    { enable: isPresent(position) }
   )
 
   const style = useMemo<CSSProperties | undefined>(() => {

@@ -84,7 +84,7 @@ class ChatService {
     if (!payload?.sessionId) return
     // Abort 是 session 级别的：同一会话只允许一个活跃执行。
     this.executionService.abortSourceSession(payload.sessionId)
-    if (winId != null) {
+    if (isPresent(winId)) {
       this.log.info('stream abort requested', { winId, sessionId: payload.sessionId })
     }
   }
@@ -99,7 +99,7 @@ class ChatService {
   public async handlePersistSessionWorkspacePayloads(
     payload: ChatPersistSessionWorkspacePayloadsRequest
   ): Promise<void> {
-    const sessions = Array.isArray(payload?.sessions) ? payload.sessions : []
+    const sessions =isArray(payload?.sessions) ? payload.sessions : []
     // 多个会话 payload 独立保存，某个会话失败会让整体请求失败，便于 UI 感知。
     await Promise.all(
       sessions.map((session) => this.workspacePayloadStore.saveSessionPayloads(session))
@@ -113,7 +113,7 @@ class ChatService {
   public handlePersistSessionWorkspacePayloadsSync(
     payload: ChatPersistSessionWorkspacePayloadsRequest
   ): void {
-    const sessions = Array.isArray(payload?.sessions) ? payload.sessions : []
+    const sessions =isArray(payload?.sessions) ? payload.sessions : []
     for (const session of sessions) {
       try {
         this.workspacePayloadStore.saveSessionPayloadsSync(session)

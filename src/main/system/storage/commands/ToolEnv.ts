@@ -281,8 +281,8 @@ class ToolEnvironment extends Singleton {
       command,
       path: available ? path : null,
       lastCheckedAt: now,
-      lastMissingAt: available ? ((isPresent(existing?.lastMissingAt) ? existing?.lastMissingAt : null)) : now,
-      lastInstalledAt: (isPresent(existing?.lastInstalledAt) ? existing?.lastInstalledAt : null),
+      lastMissingAt: available ? ((toNullable(existing?.lastMissingAt))) : now,
+      lastInstalledAt: (toNullable(existing?.lastInstalledAt)),
       updatedAt: now,
     })
   }
@@ -297,7 +297,7 @@ class ToolEnvironment extends Singleton {
       command,
       path,
       lastCheckedAt: now,
-      lastMissingAt: (isPresent(existing?.lastMissingAt) ? existing?.lastMissingAt : null),
+      lastMissingAt: (toNullable(existing?.lastMissingAt)),
       lastInstalledAt: now,
       updatedAt: now,
     })
@@ -311,13 +311,13 @@ class ToolEnvironment extends Singleton {
     }
 
     return (
-      (<T,>(value: T) => (isPresent(value) ? value : null))(SystemToolDefinitions.find((definition) => definition.commands.includes(normalized)))
+      toNullable(SystemToolDefinitions.find((definition) => definition.commands.includes(normalized)))
     )
   }
 
   /** 获取当前平台的安装命令。 */
   public getInstallCommand(definition: SystemToolDefinition): Nullable<string> {
-    return (<T,>(value: T) => (isPresent(value) ? value : null))(definition.installCommands[platformCompatibility.getPlatform()])
+    return toNullable(definition.installCommands[platformCompatibility.getPlatform()])
   }
 
   /** 判断命令失败是否由某个已知工具缺失导致。 */
@@ -439,7 +439,7 @@ class ToolEnvironment extends Singleton {
   /** 读取持久化工具记录。 */
   private readRecords(): Record<string, SystemToolStatusRecord> {
     const raw = this.store.store.tools
-    return raw && typeof raw === 'object' ? raw : {}
+    return raw &&isObject(raw) ? raw : {}
   }
 
   /** 写回单个工具记录，保留其他工具状态。 */

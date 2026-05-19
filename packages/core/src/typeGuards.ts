@@ -1,12 +1,14 @@
 /**
  * 集中实现常用运行时类型判断（含 null / undefined 与 **boolean / string / number / function / bigint / symbol / object / 数组**）。
  *
- * - 宿主在 `extensions.ts` 中把**同名函数**挂到 `globalThis`（如 **`isPresent` / `isNull`**）；业务代码**优先直写全局函数**，避免 `TypeGuards.xxx(...)` 的对象调用形式。
- * - **`TypeGuards` 对象仍保留**，便于把整个命名空间当值传递；与全局函数指向**同一实现**，并非拷贝。
+ * - 宿主在 `extensions.ts` 中把**同名函数**挂到 `globalThis`（如 **`isPresent` / `isString`**）；业务代码**优先直写全局函数**。
+ * - **`TypeGuards`** 命名空间仅作模块导出；需要当值传递时请 **`import { TypeGuards } from '…'`**。**不**再通过全局变量暴露。
  * - 未加载 extensions 的包内测试可 **`import { isPresent, … } from '@velaros/core/typeGuards'`**。
  * - 业务代码禁止直接写 `=== null` / `!== null` / `=== undefined` / `!== undefined`（见 arch-guard），应使用上述守卫。
+ * - 宽松 **`== null`** / **`!= null`** / **`== undefined`** / **`!= undefined`**（nullish）：分别用 **`!isPresent(...)`** / **`isPresent(...)`**；仅在**严格只要识别 `null`** 时用 **`isNull`** / **`isNotNull`**。
  *
  * **`isPlainObject`**：`typeof value === 'object'` 且非 `null`、非数组（常用于 JSON/Record 形态）；**`isObject`**：含数组、`Date` 等一切非 null 的 object。
+ * **`isFiniteNumber`**：`typeof value === 'number' && Number.isFinite(value)`（排除 `NaN` / `±Infinity`）。
  */
 export const TypeGuards = {
   isNull(value: unknown): value is null {
@@ -40,6 +42,26 @@ export const TypeGuards = {
 
   isNumber(value: unknown): value is number {
     return typeof value === 'number'
+  },
+
+  /** `typeof value === 'number'` 时返回自身，否则 `null`（与 `isNumber(value) ? value : null`、`typeof value === 'number' ? value : null` 等价；含 `NaN`）。 */
+  numberOrNull(value: unknown): Nullable<number> {
+    return typeof value === 'number' ? value : null
+  },
+
+  /** `typeof value === 'string'` 且 **trim 后非空**（与 `isString(value) && !!value.trim()`、`typeof value === 'string' && !!value.trim()` 等价）。 */
+  isNonBlankString(value: unknown): value is string {
+    return typeof value === 'string' && value.trim().length > 0
+  },
+
+  /** 为 string 时 **trim**，否则 **`''`**（与 `isString(value) ? value.trim() : ''`、`typeof value === 'string' ? value.trim() : ''` 等价）。 */
+  trimmedStringOrEmpty(value: unknown): string {
+    return typeof value === 'string' ? value.trim() : ''
+  },
+
+  /** `typeof value === 'number' && Number.isFinite(value)`（排除 `NaN` / `±Infinity`）。 */
+  isFiniteNumber(value: unknown): value is number {
+    return typeof value === 'number' && Number.isFinite(value)
   },
 
   isFunction(value: unknown): value is Function {
@@ -76,7 +98,11 @@ export const isNotUndefined = TypeGuards.isNotUndefined
 export const isPresent = TypeGuards.isPresent
 export const isBoolean = TypeGuards.isBoolean
 export const isString = TypeGuards.isString
+export const isNonBlankString = TypeGuards.isNonBlankString
+export const trimmedStringOrEmpty = TypeGuards.trimmedStringOrEmpty
 export const isNumber = TypeGuards.isNumber
+export const numberOrNull = TypeGuards.numberOrNull
+export const isFiniteNumber = TypeGuards.isFiniteNumber
 export const isFunction = TypeGuards.isFunction
 export const isBigInt = TypeGuards.isBigInt
 export const isSymbol = TypeGuards.isSymbol

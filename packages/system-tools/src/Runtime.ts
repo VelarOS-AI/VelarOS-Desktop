@@ -40,9 +40,7 @@ const listOpenPorts: VelaTool<{
       includeCwd: z.boolean().optional().describe('是否补充端口所属进程的 cwd'),
     })
     .superRefine((value, refinementContext) => {
-      if (
-        typeof value.rangeStart === 'number' &&
-        typeof value.rangeEnd === 'number' &&
+      if (isNumber(value.rangeStart) &&isNumber(value.rangeEnd) &&
         value.rangeStart > value.rangeEnd
       ) {
         // 范围查询必须是从小到大，避免 provider 层收到无效区间。

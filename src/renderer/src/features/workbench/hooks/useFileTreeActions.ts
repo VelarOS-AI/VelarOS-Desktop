@@ -117,8 +117,8 @@ export function useFileTreeActions({
   const childrenByPathLatest = useLatest(childrenByPath)
 
   const setTreeRef = useCallback((api: LooseOptional<TreeApi<FileTreeNodeData>>): void => {
-    treeRef.current = (isPresent(api) ? api : null)
-    onTreeApiChangeLatest.current?.((isPresent(api) ? api : null))
+    treeRef.current = (toNullable(api))
+    onTreeApiChangeLatest.current?.((toNullable(api)))
   }, [])
 
   const handleTreeContextMenuEntry = useMemoizedFn(
@@ -142,7 +142,7 @@ export function useFileTreeActions({
 
   const handleTreeSelect = useMemoizedFn((nodes: Array<NodeApi<FileTreeNodeData>>): void => {
     selectionOriginRef.current = 'tree'
-    onSelectEntryPathLatest.current((<T,>(value: T) => (isPresent(value) ? value : null))(nodes.at(-1)?.data.entry.path))
+    onSelectEntryPathLatest.current(toNullable(nodes.at(-1)?.data.entry.path))
   })
 
   const handleTreeToggle = useMemoizedFn((id: string): void => {
@@ -177,7 +177,7 @@ export function useFileTreeActions({
       parentNode?: LooseOptional<NodeApi<FileTreeNodeData>>
       type: 'internal' | 'leaf'
     }): Promise<Nullable<{ id: string }>> => {
-      const parentEntry = (isPresent(parentNode?.data.entry) ? parentNode?.data.entry : null)
+      const parentEntry = (toNullable(parentNode?.data.entry))
       const entryType = type === 'internal' ? 'directory' : 'file'
       const createdEntry = await onCreateEntryLatest.current(
         entryType,
@@ -219,7 +219,7 @@ export function useFileTreeActions({
     }): Promise<void> => {
       await onMoveEntriesLatest.current(
         dragNodes.map((dragNode) => dragNode.data.entry),
-        (isPresent(parentNode?.data.entry) ? parentNode?.data.entry : null),
+        (toNullable(parentNode?.data.entry)),
         index
       )
     }

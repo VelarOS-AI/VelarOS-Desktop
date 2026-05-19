@@ -350,7 +350,7 @@ class ProjectAnalyzer {
           ),
         })
       )
-      .filter((association) => options.includeUnmatched || association.project != null)
+      .filter((association) => options.includeUnmatched || isPresent(association.project))
       .sort(
         (left, right) =>
           right.confidence - left.confidence ||
@@ -460,7 +460,7 @@ class ProjectAnalyzer {
 
     const cache = snapshot?.gitStatusByRootPath
     if (cache?.has(gitRootPath)) {
-      return (<T,>(value: T) => (isPresent(value) ? value : null))(cache.get(gitRootPath))
+      return toNullable(cache.get(gitRootPath))
     }
 
     const gitStatus = await this.workspaceRootService.runWithRootOverride(
@@ -568,7 +568,7 @@ class ProjectAnalyzer {
     return {
       path: resolvedPath,
       name: basename(resolvedPath),
-      hasGit: repoRoot != null,
+      hasGit: isPresent(repoRoot),
       repoRoot,
       lastModifiedAt: null,
     }

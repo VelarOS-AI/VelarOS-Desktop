@@ -71,11 +71,11 @@ function ChatTranscript({
           <MessageBubble
             message={message}
             sessionId={sessionId}
-            questionMessage={(<T,>(value: T) => (isPresent(value) ? value : null))(getQuestionMessage?.(message))}
-            isGuidedInput={getIsGuidedInput?.(message) ?? false}
-            isStreaming={getIsStreaming?.(message) ?? false}
-            runMarker={(<T,>(value: T) => (isPresent(value) ? value : null))(getRunMarker?.(message))}
-            inlineNotice={(<T,>(value: T) => (isPresent(value) ? value : null))(getInlineNotice?.(message))}
+            questionMessage={toNullable(getQuestionMessage?.(message))}
+            isGuidedInput={!!getIsGuidedInput?.(message)}
+            isStreaming={!!getIsStreaming?.(message)}
+            runMarker={toNullable(getRunMarker?.(message))}
+            inlineNotice={toNullable(getInlineNotice?.(message))}
             showToolDetails={showToolDetails}
             hidePlanToolBlocks={hidePlanToolBlocks}
             planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}

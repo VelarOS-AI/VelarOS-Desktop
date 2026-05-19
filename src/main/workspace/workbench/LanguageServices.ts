@@ -108,7 +108,7 @@ class WorkbenchLanguageServices {
         .map((definition) =>
           this.locationFromTextSpan(snapshot, definition.fileName, definition.textSpan)
         )
-        .filter((location): location is WorkbenchLanguageServiceLocation => location != null),
+        .filter((location): location is WorkbenchLanguageServiceLocation => isPresent(location)),
     }
   }
 
@@ -123,7 +123,7 @@ class WorkbenchLanguageServices {
         items: this.getBuiltinLanguageServiceCompletions(
           request,
           resolved.projectRoot,
-          (isPresent(resolved.service?.runtime) ? resolved.service?.runtime : null)
+          (toNullable(resolved.service?.runtime))
         ),
       }
     }
@@ -167,7 +167,7 @@ class WorkbenchLanguageServices {
         diagnostics: this.getBuiltinLanguageServiceDiagnostics(
           request,
           resolved.projectRoot,
-          (isPresent(resolved.service?.runtime) ? resolved.service?.runtime : null)
+          (toNullable(resolved.service?.runtime))
         ),
       }
     }
@@ -185,7 +185,7 @@ class WorkbenchLanguageServices {
       diagnostics: diagnostics
         .map((diagnostic) => this.diagnosticFromTypeScript(snapshot, diagnostic))
         .filter(
-          (diagnostic): diagnostic is WorkbenchLanguageServiceDiagnostic => diagnostic != null
+          (diagnostic): diagnostic is WorkbenchLanguageServiceDiagnostic => isPresent(diagnostic)
         ),
     }
   }
@@ -440,7 +440,7 @@ class WorkbenchLanguageServices {
       getScriptVersion: () => '0',
       getScriptSnapshot: (fileName) => {
         const content = files.get(fileName) ?? this.safeReadFile(fileName)
-        return content == null ? undefined : ts.ScriptSnapshot.fromString(content)
+        return !isPresent(content) ? undefined : ts.ScriptSnapshot.fromString(content)
       },
       getCurrentDirectory: () => projectRoot,
       getDefaultLibFileName: (options) => ts.getDefaultLibFilePath(options),
@@ -491,7 +491,7 @@ class WorkbenchLanguageServices {
         }
 
         const content = this.safeReadFile(absolutePath)
-        if (content != null) {
+        if (isPresent(content)) {
           files.set(absolutePath, content)
         }
       }
@@ -525,7 +525,7 @@ class WorkbenchLanguageServices {
   }
 
   private offsetFromPosition(content: string, position: WorkbenchLanguageServicePosition): number {
-    if (typeof position.offset === 'number') {
+    if (isNumber(position.offset)) {
       return Math.min(Math.max(0, position.offset), content.length)
     }
 
@@ -541,7 +541,7 @@ class WorkbenchLanguageServices {
     textSpan: ts.TextSpan
   ): Nullable<WorkbenchLanguageServiceRange> {
     const content = snapshot.files.get(fileName) ?? this.safeReadFile(fileName)
-    if (content == null) {
+    if (!isPresent(content)) {
       return null
     }
 
@@ -580,7 +580,7 @@ class WorkbenchLanguageServices {
     snapshot: TypeScriptProjectSnapshot,
     diagnostic: ts.Diagnostic
   ): Nullable<WorkbenchLanguageServiceDiagnostic> {
-    if (!diagnostic.file || typeof diagnostic.start !== 'number') {
+    if (!diagnostic.file ||!isNumber(diagnostic.start)) {
       return null
     }
 

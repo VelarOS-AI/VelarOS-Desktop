@@ -67,9 +67,9 @@ function readBatchEditEntries(args: Nullable<Record<string, unknown>>): BatchEdi
     return {
       kind,
       path,
-      ...(startLine != null ? { startLine } : {}),
-      ...(endLine != null ? { endLine } : {}),
-      ...(replaceAll != null ? { replaceAll } : {}),
+      ...(isPresent(startLine) ? { startLine } : {}),
+      ...(isPresent(endLine) ? { endLine } : {}),
+      ...(isPresent(replaceAll) ? { replaceAll } : {}),
     }
   })
 }
@@ -164,7 +164,7 @@ export function buildSummaryParts(model: BatchEditModel, t: Translate): string[]
 
   if (model.dryRun) {
     parts.push(t('chat.fileChangeBatchDryRun'))
-  } else if (model.changedFiles != null) {
+  } else if (isPresent(model.changedFiles)) {
     parts.push(
       t(
         model.changedFiles === 1
@@ -179,13 +179,13 @@ export function buildSummaryParts(model: BatchEditModel, t: Translate): string[]
 }
 
 export function getErrorMessage(error: unknown, fallback: string): string {
-  if (typeof error === 'string' && !error.trim().isBlank) {
+  if (isNonBlankString(error)) {
     return error
   }
 
-  if (typeof error === 'object' && error != null && 'message' in error) {
+  if (isObject(error) && isPresent(error) && 'message' in error) {
     const message = Reflect.get(error, 'message')
-    if (typeof message === 'string' && !message.trim().isBlank) {
+    if (isNonBlankString(message)) {
       return message
     }
   }
@@ -236,7 +236,7 @@ export function buildFileChangeSummaryEntries(
       diffSummaries: diffSummary ? [diffSummary] : [],
       changeIds: file.changeId ? [file.changeId] : [],
       disabled: !diffSummary,
-      rolledBack: preview?.rolledBack ?? false,
+      rolledBack:!!preview?.rolledBack,
       isToggling: togglingEntryKey === key,
       addedLabel: isLoading ? '+…' : undefined,
       removedLabel: isLoading ? '-…' : undefined,

@@ -5,7 +5,7 @@ export function normalizeExecutionStepCount(
   value: LooseOptional<number>,
   fallback: number
 ): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
+  if (!isFiniteNumber(value)) {
     return clampExecutionStepCount(fallback)
   }
 

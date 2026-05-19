@@ -2,8 +2,8 @@ import ts from 'typescript'
 
 import { defineCheck } from '@velaros/arch-guard'
 
-import { readTypeofObjectStrictNotNullMerge } from './forbidRawRuntimeTypeGuards'
 import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from './_shared'
+import { readTypeofObjectStrictNotNullMerge } from './forbidRawRuntimeTypeGuards'
 
 /**
  * 标记与 `undefined` / **`null`** / `true` / `false` 的 `===` / `!==`，以及 **`typeof expr ===/!== 'undefined'`**（字符串字面量）。
@@ -31,7 +31,6 @@ const forbidRedundantStrictLiteralComparison = defineCheck({
   run({ context, report }) {
     const section = report.section('Strict literal comparison')
     for (const info of collectCodeStyleFiles(context)) {
-      if (info.relativePath === 'packages/core/src/typeGuards.ts') continue
       const sourceFile = getCachedSourceFile(context, info)
       walk(sourceFile, (node) => {
         if (!ts.isBinaryExpression(node)) return

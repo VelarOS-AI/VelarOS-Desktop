@@ -105,7 +105,7 @@ export function useSelfIterationLedgerRuntimeSync({
           runId: activeRun.id,
           kind: 'trace',
           title: event.kind,
-          summary: (<T,>(value: T) => (isPresent(value) ? value : null))(event.summary ?? event.toolName ?? event.error),
+          summary: toNullable(event.summary ?? event.toolName ?? event.error),
           payload: {
             traceId: event.id,
             traceKind: event.kind,

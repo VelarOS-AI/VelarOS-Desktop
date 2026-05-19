@@ -117,7 +117,7 @@ class ElectronBrowserRuntime {
       const url = this.getLoadedPageUrl(session) ?? session.url ?? ''
       const title = wc.getTitle() || ''
       const loadState = session.lastNavigationError ? 'error' : url ? 'loaded' : 'unknown'
-      return { url, title, loadState, lastNavigationError: (isPresent(session.lastNavigationError) ? session.lastNavigationError : null) }
+      return { url, title, loadState, lastNavigationError: (toNullable(session.lastNavigationError)) }
     })
   }
 
@@ -222,8 +222,7 @@ class ElectronBrowserRuntime {
       // E1: network idle 等待 — SPA 渲染完成后再抓取，避免拿到旧内容
       if (options.waitForNetworkIdle) {
         await this.pageWaiter.waitForNetworkIdle(
-          session.webContents,
-          typeof options.waitForNetworkIdle === 'number' ? options.waitForNetworkIdle : 500
+          session.webContents,isNumber(options.waitForNetworkIdle) ? options.waitForNetworkIdle : 500
         )
       }
       const maxTextChars = options.maxTextChars ?? 20_000

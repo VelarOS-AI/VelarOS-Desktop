@@ -563,7 +563,7 @@ class KnowledgeWorkspace {
       'workspace-knowledge',
       sourceKind,
       extension || null,
-      (isPresent(segments.first) ? segments.first : null),
+      (toNullable(segments.first)),
       filename.replace(extname(filename), '').toLowerCase(),
     ]
       .compact()
@@ -612,7 +612,7 @@ class KnowledgeWorkspace {
       'workspace-knowledge',
       'code',
       extension || null,
-      (isPresent(segments.first) ? segments.first : null),
+      (toNullable(segments.first)),
       filename.replace(extname(filename), '').toLowerCase(),
       ...symbolTags,
     ]

@@ -191,7 +191,7 @@ export function getSpeechRecognitionConstructor(): Nullable<BrowserSpeechRecogni
   const ctor =
     (win['SpeechRecognition'] as BrowserSpeechRecognitionConstructor | undefined) ??
     (win['webkitSpeechRecognition'] as BrowserSpeechRecognitionConstructor | undefined)
-  return (isPresent(ctor) ? ctor : null)
+  return (toNullable(ctor))
 }
 
 export function normalizeVoiceCommandText(text: string): string {

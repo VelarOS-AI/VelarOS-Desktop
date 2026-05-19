@@ -201,20 +201,20 @@ class CodingSessionTracker {
 
   /** 从工具结果中提取 fileChanges 描述符并追加到 recentFileChanges。 */
   private collectFileChanges(toolName: string, result: unknown): void {
-    if (!result || typeof result !== 'object') return
+    if (!result || !isObject(result)) return
     const record = result as Record<string, unknown>
     const raw = record['fileChanges']
-    if (!Array.isArray(raw)) return
+    if (!isArray(raw)) return
     for (const item of raw) {
-      if (!item || typeof item !== 'object') continue
+      if (!item || !isObject(item)) continue
       const change = item as Record<string, unknown>
-      if (typeof change['changeId'] !== 'string' || typeof change['path'] !== 'string') continue
+      if (!isString(change['changeId']) || !isString(change['path'])) continue
       this.recentFileChanges.push({
         toolName,
         path: change['path'],
         created: Object.is(change['created'], true),
-        added: typeof change['added'] === 'number' ? (change['added']) : 0,
-        removed: typeof change['removed'] === 'number' ? (change['removed']) : 0,
+        added: isNumber(change['added']) ? change['added'] : 0,
+        removed: isNumber(change['removed']) ? change['removed'] : 0,
         changeId: change['changeId'],
       })
     }
@@ -229,13 +229,13 @@ class CodingSessionTracker {
    * 供模型历史清洗阶段丢弃过期读结果。
    */
   private mergeWorkspaceRevisionHints(toolName: string, result: unknown): void {
-    if (!result || typeof result !== 'object') return
+    if (!result || !isObject(result)) return
     const record = result as Record<string, unknown>
 
     const nr = record['newRevisions']
-    if (nr && typeof nr === 'object' && !Array.isArray(nr)) {
-      for (const [path, rev] of Object.entries(nr as Record<string, unknown>)) {
-        if (typeof path !== 'string' || typeof rev !== 'string') continue
+    if (isPlainObject(nr)) {
+      for (const [path, rev] of Object.entries(nr)) {
+        if (!isString(path) || !isString(rev)) continue
         if (rev === 'deleted') {
           this.workspaceHeadRevisionByPath.delete(path)
           this.externallyTouchedPaths.delete(path)
@@ -255,9 +255,9 @@ class CodingSessionTracker {
     const refreshedPaths: string[] = []
 
     const snapSingle = record['snapshot']
-    if (snapSingle && typeof snapSingle === 'object') {
+    if (snapSingle && isObject(snapSingle)) {
       const s = snapSingle as Record<string, unknown>
-      if (typeof s.path === 'string' && typeof s.revision === 'string') {
+      if (isString(s.path) && isString(s.revision)) {
         this.workspaceHeadRevisionByPath.set(s.path, s.revision)
         this.externallyTouchedPaths.delete(s.path)
         refreshedPaths.push(s.path)
@@ -265,13 +265,13 @@ class CodingSessionTracker {
     }
 
     const files = record['files']
-    if (Array.isArray(files)) {
+    if (isArray(files)) {
       for (const item of files) {
-        if (!item || typeof item !== 'object') continue
+        if (!item || !isObject(item)) continue
         const snap = (item as Record<string, unknown>)['snapshot']
-        if (!snap || typeof snap !== 'object') continue
+        if (!snap || !isObject(snap)) continue
         const s = snap as Record<string, unknown>
-        if (typeof s.path === 'string' && typeof s.revision === 'string') {
+        if (isString(s.path) && isString(s.revision)) {
           this.workspaceHeadRevisionByPath.set(s.path, s.revision)
           this.externallyTouchedPaths.delete(s.path)
           refreshedPaths.push(s.path)
@@ -318,7 +318,7 @@ class CodingSessionTracker {
     const { workspaceRevisionByPath, workspaceExternallyTouchedPaths } = snapshot
     if (workspaceRevisionByPath) {
       for (const [path, revision] of Object.entries(workspaceRevisionByPath)) {
-        if (typeof path !== 'string' || typeof revision !== 'string') continue
+        if (!isString(path) || !isString(revision)) continue
         if (!path || !revision) continue
         // seed 期间不动 deduper 的失败记忆——tracker 刚建好还没有任何记忆，
         // 这里直接写 map 即可，避免无谓 dedupe 副作用。
@@ -575,8 +575,8 @@ class CodingSessionTracker {
         this.verificationReminderIssuedForVersion === this.editVersion,
       // 内部存的是 LooseOptional<>（允许 undefined），但 snapshot 公共契约只暴露 `T | null`；
       // 这里用 `?? null` 把 undefined 收敛掉，下游消费就不用同时处理两种空值形态。
-      latestVerificationStatus: (isPresent(this.latestVerificationStatus) ? this.latestVerificationStatus : null),
-      activeVerificationFailure: (isPresent(this.activeVerificationFailure) ? this.activeVerificationFailure : null),
+      latestVerificationStatus: (toNullable(this.latestVerificationStatus)),
+      activeVerificationFailure: (toNullable(this.activeVerificationFailure)),
       consecutiveVerificationFailures: this.consecutiveVerificationFailures,
     }
   }
@@ -621,8 +621,7 @@ class CodingSessionTracker {
       )
     }
 
-    if (
-      typeof snapshot.consecutiveVerificationFailures === 'number' &&
+    if (isNumber(snapshot.consecutiveVerificationFailures) &&
       snapshot.consecutiveVerificationFailures > this.consecutiveVerificationFailures
     ) {
       this.consecutiveVerificationFailures = snapshot.consecutiveVerificationFailures
@@ -680,7 +679,7 @@ class CodingSessionTracker {
   // 返回 `T | null`（而非 LooseOptional）与 ToolCodingSessionApi 契约对齐——既然 pending 的存值就是
   // `T | null`，对外暴露 undefined 没必要，反而会让消费方在 `??` / `===` 之间二选一时纠结。
   public consumePendingAutoApprovalNotice(_category: ToolCategoryId): Nullable<CapabilityAutoApprovalNotice> {
-    const notice = (isPresent(this.pendingGlobalAutoApprovalNotice) ? this.pendingGlobalAutoApprovalNotice : null)
+    const notice = (toNullable(this.pendingGlobalAutoApprovalNotice))
     if (notice) {
       this.pendingGlobalAutoApprovalNotice = null
     }
@@ -722,7 +721,7 @@ class CodingSessionTracker {
       verifiedAfterLatestEdit: !snapshot.needsVerificationCommand,
       // 候选 candidate 的契约只允许 `status | null`；内部 LooseOptional 里 undefined 与 null 等价，
       // 这里显式收敛成 null 让消费端不必再去判空两种形态。
-      verificationStatus: (isPresent(this.latestVerificationStatus) ? this.latestVerificationStatus : null),
+      verificationStatus: (toNullable(this.latestVerificationStatus)),
       verificationNotes: [...this.verificationNotes],
     }
   }

@@ -96,18 +96,17 @@ class MemoryText {
   }
 
   private extractTextContent(message: ModelMessage): Nullable<string> {
-    if (typeof message.content === 'string') {
+    if (isString(message.content)) {
       return this.normalizeText(message.content)
     }
 
-    if (!Array.isArray(message.content)) {
+    if (!isArray(message.content)) {
       return null
     }
 
     const text = message.content
-      .filter((part): part is { type: 'text'; text: string } =>
-        typeof part === 'object'
-        && part != null
+      .filter((part): part is { type: 'text'; text: string } =>isObject(part)
+        && isPresent(part)
         && 'type' in part
         && (part as { type?: string }).type === 'text'
         && 'text' in part,

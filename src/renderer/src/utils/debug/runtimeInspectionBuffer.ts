@@ -22,7 +22,7 @@ declare global {
 const MAX_CONSOLE_ENTRIES = 160
 
 function stringifyConsoleArg(value: unknown): string {
-  if (typeof value === 'string') {
+  if (isString(value)) {
     return value
   }
 

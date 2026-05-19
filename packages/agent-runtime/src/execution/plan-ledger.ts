@@ -97,7 +97,7 @@ class ExecPlanLedger {
         mode: item.mode ?? existingStep?.mode ?? 'self',
         required: item.required ?? existingStep?.required ?? true,
         dependsOn: item.dependsOn ?? existingStep?.dependsOn ?? [],
-        actionable: existingStep?.actionable ?? false,
+        actionable:!!existingStep?.actionable,
         status: this.toExecutionPlanStepStatus(item.status),
         taskId: null,
         updatedAt: defaults.now,

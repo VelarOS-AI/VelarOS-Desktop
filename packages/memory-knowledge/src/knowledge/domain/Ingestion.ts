@@ -107,8 +107,8 @@ class KnowledgeIngestion {
 
     for (const file of scannedFiles) {
       // 通过 path 对齐文件系统、知识文档和文件快照。
-      const existing = (<T,>(value: T) => (isPresent(value) ? value : null))(existingByPath.get(file.path))
-      const snapshot = (<T,>(value: T) => (isPresent(value) ? value : null))(snapshotsByPath.get(file.path))
+      const existing = toNullable(existingByPath.get(file.path))
+      const snapshot = toNullable(snapshotsByPath.get(file.path))
 
       try {
         const outcome = await this.syncDocumentFile(file, existing, snapshot, currentRuntime)
@@ -161,7 +161,7 @@ class KnowledgeIngestion {
       reindexed,
       removed,
       skipped,
-      forced: options.force ?? false,
+      forced:!!options.force,
     }
   }
 
@@ -200,8 +200,8 @@ class KnowledgeIngestion {
     let skipped = 0
 
     for (const candidate of candidateDocuments) {
-      const existing = (<T,>(value: T) => (isPresent(value) ? value : null))(existingByPath.get(candidate.document.path))
-      const snapshot = (<T,>(value: T) => (isPresent(value) ? value : null))(snapshotsByPath.get(candidate.document.path))
+      const existing = toNullable(existingByPath.get(candidate.document.path))
+      const snapshot = toNullable(snapshotsByPath.get(candidate.document.path))
 
       try {
         const synced = await this.syncPreparedDocument(

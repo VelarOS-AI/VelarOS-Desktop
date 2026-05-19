@@ -72,7 +72,7 @@ export class LogRuntime implements GlobalLog {
   }
 
   public init(options: boolean | Partial<LogRuntimeOptions>): void {
-    if (typeof options === 'boolean') {
+    if (isBoolean(options)) {
       this.configure({
         environment: options ? 'development' : 'production',
         level: options ? 'debug' : 'info',

@@ -182,7 +182,7 @@ class MemoryQuery {
       .filter((index) => index >= 0)
       .sort((left, right) => left - right).first
 
-    if (typeof firstMatchIndex !== 'number') {
+    if (!isNumber(firstMatchIndex)) {
       return value.truncate(MemoryConfig.TEXT_SNIPPET_LENGTH)
     }
 

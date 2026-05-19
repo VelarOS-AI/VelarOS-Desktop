@@ -192,11 +192,11 @@ class WorkspaceAuthorization {
       rootPath: input.rootPath,
       switched: input.switched,
       alreadyAuthorized: input.alreadyAuthorized,
-      rejectionMessage: (isPresent(input.rejectionMessage) ? input.rejectionMessage : null),
-      deferred: input.deferred ?? false,
+      rejectionMessage: (toNullable(input.rejectionMessage)),
+      deferred:!!input.deferred,
       message: input.message,
-      workspaceAutoApprovalNotice: (isPresent(input.workspaceAutoApprovalNotice) ? input.workspaceAutoApprovalNotice : null),
-      autoApproved: input.autoApproved ?? false,
+      workspaceAutoApprovalNotice: (toNullable(input.workspaceAutoApprovalNotice)),
+      autoApproved:!!input.autoApproved,
       authorizationScope: input.authorizationScope,
     }
   }

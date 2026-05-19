@@ -166,8 +166,8 @@ class PromptStateBuilder {
     }
     const workspaceFilesystemTouchHint = hints.workspaceFilesystemTouchHint
     const workspaceActiveEditorHint = hints.workspaceActiveEditorHint
-    const sessionRoot = (<T,>(value: T) => (isPresent(value) ? value : null))(roots.find((entry) => entry.source === 'session')?.path)
-    const activeRootEntry = (<T,>(value: T) => (isPresent(value) ? value : null))(roots.find((entry) => entry.active))
+    const sessionRoot = toNullable(roots.find((entry) => entry.source === 'session')?.path)
+    const activeRootEntry = toNullable(roots.find((entry) => entry.active))
     const hasUserWorkspace = roots.some((entry) => entry.source === 'user')
     const visibleRoots = roots.slice(0, 4).map((entry) => `[${entry.source}] ${entry.path}`)
     const snapshot = toolContext.codingSession.getSnapshot()
@@ -175,7 +175,7 @@ class PromptStateBuilder {
     const modifiedCount = snapshot.modifiedPaths.length
     const currentExecutionPlan = toolContext.execution?.getCurrentPlan() ?? []
     const executionPlanPreview = this.formatExecutionPlanPreview(currentExecutionPlan)
-    const currentExecutionAdvice = (<T,>(value: T) => (isPresent(value) ? value : null))(toolContext.execution?.getCurrentExecutionAdvice())
+    const currentExecutionAdvice = toNullable(toolContext.execution?.getCurrentExecutionAdvice())
     const canUpdatePlan = roleResolution.allowedTools.includes('update_plan')
     const promptFeatures = this.promptFeaturePolicy.normalize(selectedPromptFeatures ?? [])
     const enabledPromptFeatures = [
@@ -200,7 +200,7 @@ class PromptStateBuilder {
         roleResolution.allowedTools.includes('enter_browser_site') &&
         (roleResolution.allowedTools.includes('enable_tool_categories') ||
           roleResolution.allowedTools.includes('disable_tool_categories')),
-      currentBrowserUrl: (isPresent(browserContext?.url) ? browserContext?.url : null),
+      currentBrowserUrl: (toNullable(browserContext?.url)),
     })
     const browserAssetSummary =
       browserModeActive && browserContext
@@ -239,7 +239,7 @@ class PromptStateBuilder {
       userRequestedPlan ? 'plan' : null,
       browserIntentHint ? 'browser' : null,
       detectedWidgetRequest ? 'widget' : null,
-    ].filter((feature): feature is ChatPromptFeatureId => feature != null)
+    ].filter((feature): feature is ChatPromptFeatureId => isPresent(feature))
     const hasInternalImplementationAccess =
       toolContext.developerContext === 'self-iteration-workbench'
     const projectAiRulesContext =
@@ -261,15 +261,15 @@ class PromptStateBuilder {
       locale: toolContext.locale,
       roleLabel: roleResolution.label,
       workflowType: roleResolution.workflowType,
-      developerContext: (isPresent(toolContext.developerContext) ? toolContext.developerContext : null),
+      developerContext: (toNullable(toolContext.developerContext)),
       browserModeActive,
-      browserUrl: (isPresent(browserContext?.url) ? browserContext?.url : null),
-      browserWorkspaceRoot: (isPresent(browserContext?.workspaceRoot) ? browserContext?.workspaceRoot : null),
+      browserUrl: (toNullable(browserContext?.url)),
+      browserWorkspaceRoot: (toNullable(browserContext?.workspaceRoot)),
       browserIntentHint,
       browserAssetSummary,
       sessionRoot,
       activeWorkspaceRoot: overview.activeWorkspaceRoot,
-      activeWorkspaceRootSource: (isPresent(activeRootEntry?.source) ? activeRootEntry?.source : null),
+      activeWorkspaceRootSource: (toNullable(activeRootEntry?.source)),
       visibleRoots,
       hiddenRootCount: Math.max(roots.length - visibleRoots.length, 0),
       toolCategories: toolContext.getEnabledToolCategories(),
@@ -313,7 +313,7 @@ class PromptStateBuilder {
       browserModeProjectActivityCount: browserModeActive
         ? this.countRecentNonBrowserWorkspaceActivity(
             messages,
-            (isPresent(browserContext?.workspaceRoot) ? browserContext?.workspaceRoot : null)
+            (toNullable(browserContext?.workspaceRoot))
           )
         : null,
       workspaceFilesystemTouchHint,
@@ -329,7 +329,7 @@ class PromptStateBuilder {
         hasBrowserContext: !!browserContext,
         hasBrowserIntent: !!browserIntentHint,
         hasBrowserAssets: !!browserAssetSummary,
-        browserIntentTargetUrl: (isPresent(browserIntentHint?.targetUrl) ? browserIntentHint?.targetUrl : null),
+        browserIntentTargetUrl: (toNullable(browserIntentHint?.targetUrl)),
         hasUserWorkspace,
         hasActiveWorkspace: !!overview.activeWorkspaceRoot,
         activeWorkspaceRootSource: runtimeSnapshot.activeWorkspaceRootSource,
@@ -352,7 +352,7 @@ class PromptStateBuilder {
         hasDevEnvironmentContext: !!devEnvironmentContext,
         hasProjectAiRules: !!projectAiRulesPrompt,
         internalImplementationAccess: hasInternalImplementationAccess,
-        developerContext: (isPresent(toolContext.developerContext) ? toolContext.developerContext : null),
+        developerContext: (toNullable(toolContext.developerContext)),
         hasWorkbenchWorkspaceSignals: !!workspaceFilesystemTouchHint || !!workspaceActiveEditorHint,
       },
       segments: createRuntimePromptSegments(runtimeSnapshot),
@@ -426,9 +426,9 @@ class PromptStateBuilder {
   ): Promise<Nullable<ActiveContextGovernanceReport>> {
     try {
       return (
-        (<T,>(value: T) => (isPresent(value) ? value : null))((await toolContext.activeContext?.assessActiveContextGovernance?.({
+        toNullable(await toolContext.activeContext?.assessActiveContextGovernance?.({
           workspaceRoot,
-        })))
+        }))
       )
     } catch (error) {
       this.log.debug('提示词状态的活动上下文治理不可用', { error })
@@ -441,7 +441,7 @@ class PromptStateBuilder {
 
     for (let index = messages.length - 1; index >= 0 && failures.length < 4; index -= 1) {
       const message = messages[index]
-      if (message.role !== 'tool' || !Array.isArray(message.content)) {
+      if (message.role !== 'tool' || !isArray(message.content)) {
         continue
       }
 
@@ -452,11 +452,11 @@ class PromptStateBuilder {
 
         const output = part.output
         const value =
-          output && typeof output === 'object' && 'value' in output
+          output &&isObject(output) && 'value' in output
             ? String(output.value ?? '')
             : ''
         const isErrorOutput =
-          output && typeof output === 'object' && Reflect.get(output, 'type') === 'error-text'
+          output &&isObject(output) && Reflect.get(output, 'type') === 'error-text'
         const looksLikeFailure =
           isErrorOutput ||
           /^Error:/i.test(value) ||
@@ -504,7 +504,7 @@ class PromptStateBuilder {
     const recentAssistantMessages = messages.filter((m) => m.role === 'assistant').slice(-6)
 
     for (const message of recentAssistantMessages) {
-      if (!Array.isArray(message.content)) {
+      if (!isArray(message.content)) {
         continue
       }
       for (const part of message.content) {
@@ -512,14 +512,13 @@ class PromptStateBuilder {
           continue
         }
         const toolArgs = (part as { args?: unknown }).args
-        const argsRecord =
-          toolArgs && typeof toolArgs === 'object' && !Array.isArray(toolArgs)
-            ? (toolArgs as Record<string, unknown>)
+        const argsRecord =isPlainObject(toolArgs)
+            ? (toolArgs)
             : null
         if (!argsRecord) {
           continue
         }
-        const cwd = typeof argsRecord.cwd === 'string' ? argsRecord.cwd.trim() : null
+        const cwd =isString(argsRecord.cwd) ? argsRecord.cwd.trim() : null
         if (!cwd) {
           continue
         }

@@ -50,12 +50,12 @@ function readVerificationStatus(value: unknown): WorkspaceVerificationStatus {
 }
 
 function readIssues(value: unknown): string[] {
-  if (!Array.isArray(value)) {
+  if (!isArray(value)) {
     return []
   }
 
   return value
-    .filter((item): item is string => typeof item === 'string' && !!item.trim())
+    .filter((item): item is string =>isNonBlankString(item))
     .slice(0, 8)
 }
 
@@ -103,8 +103,8 @@ function readCommandResultEvidence(
 
   return {
     traceId: event.id,
-    toolCallId: (isPresent(event.toolCallId) ? event.toolCallId : null),
-    toolName: (isPresent(event.toolName) ? event.toolName : null),
+    toolCallId: (toNullable(event.toolCallId)),
+    toolName: (toNullable(event.toolName)),
     command,
     cwd: readString(result?.cwd) ?? readString(startArgs?.cwd),
     exitCode: readNumber(result?.exitCode),
@@ -117,7 +117,7 @@ function readCommandResultEvidence(
     issues: readIssues(verification?.issues),
     stdoutTail: tail(result?.stdout),
     stderrTail: tail(result?.stderr),
-    error: (isPresent(event.error) ? event.error : null),
+    error: (toNullable(event.error)),
     timestamp: event.timestamp,
   }
 }
@@ -136,7 +136,7 @@ export function extractVerificationEvidence(
 export function getLatestVerificationEvidence(
   trace: ChatTraceEvent[]
 ): Nullable<SelfIterationVerificationEvidence> {
-  return (<T,>(value: T) => (isPresent(value) ? value : null))(extractVerificationEvidence(trace).last)
+  return toNullable(extractVerificationEvidence(trace).last)
 }
 
 export function isFailedVerificationEvidence(

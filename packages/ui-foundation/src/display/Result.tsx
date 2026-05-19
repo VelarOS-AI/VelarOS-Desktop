@@ -64,11 +64,11 @@ export const Result = memo(
 
     return (
       <div data-slot="result" className={cn(resultVariants({ tone }), className)} {...props}>
-        {leading != null ? <div className={'velar-result-icon-wrap'}>{leading}</div> : null}
+        {isPresent(leading) ? <div className={'velar-result-icon-wrap'}>{leading}</div> : null}
         <div className={'velar-result-title'}>{title}</div>
-        {subTitle != null ? <div className={'velar-result-subtitle'}>{subTitle}</div> : null}
+        {isPresent(subTitle) ? <div className={'velar-result-subtitle'}>{subTitle}</div> : null}
         {children}
-        {extra != null ? <div className={'velar-result-extra'}>{extra}</div> : null}
+        {isPresent(extra) ? <div className={'velar-result-extra'}>{extra}</div> : null}
       </div>
     )
   }

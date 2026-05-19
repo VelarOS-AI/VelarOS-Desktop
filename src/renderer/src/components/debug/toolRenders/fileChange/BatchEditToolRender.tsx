@@ -1,7 +1,6 @@
 import React, { memo, useMemo } from 'react'
 import { CodeIcon, SpinnerGapIcon, WarningCircleIcon } from '@phosphor-icons/react'
 
-
 import { Flex, Paragraph, Stack, Text } from '@velaros/ui-foundation'
 import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui-velar'
 
@@ -114,7 +113,7 @@ const BatchEditToolRender = memo(
             onToggleEntryChanges={(entry) => {
               void handleToggleEntryChanges(entry)
             }}
-            isRunning={block.isRunning ?? false}
+            isRunning={!!block.isRunning}
             t={t}
           />
         </Stack>
@@ -142,33 +141,30 @@ const WorkspacePrepareEditRender = memo(
     const { locale } = useI18n()
     const displayName = getToolDisplayName(block.toolName, locale)
     const result =
-      block.result && typeof block.result === 'object'
+      block.result &&isObject(block.result)
         ? (block.result as Record<string, unknown>)
         : null
     const status = getToolStatusLabel(block, locale)
 
-    const patches: Array<{ path?: string; changedLines?: number; risk?: string }> = Array.isArray(
-      result?.patches
-    )
+    const patches: Array<{ path?: string; changedLines?: number; risk?: string }> =isArray(result?.patches)
       ? (result.patches as Array<Record<string, unknown>>).map((p) => ({
-          path: typeof p.path === 'string' ? p.path : undefined,
-          changedLines: typeof p.changedLines === 'number' ? p.changedLines : undefined,
-          risk: typeof p.risk === 'string' ? p.risk : undefined,
+          path:isString(p.path) ? p.path : undefined,
+          changedLines:isNumber(p.changedLines) ? p.changedLines : undefined,
+          risk:isString(p.risk) ? p.risk : undefined,
         }))
       : []
 
-    const changedFiles: string[] = Array.isArray(result?.changedFiles)
-      ? (result.changedFiles as unknown[]).filter((f): f is string => typeof f === 'string')
+    const changedFiles: string[] =isArray(result?.changedFiles)
+      ? (result.changedFiles).filter((f): f is string =>isString(f))
       : patches.map((p) => p.path ?? '').filter((value) => !!value)
 
-    const totalChangedLines =
-      typeof result?.changedLines === 'number'
+    const totalChangedLines =isNumber(result?.changedLines)
         ? result.changedLines
         : patches.reduce((sum, p) => sum + (p.changedLines ?? 0), 0)
 
-    const risk = typeof result?.risk === 'string' ? result.risk : 'low'
+    const risk =isString(result?.risk) ? result.risk : 'low'
     const isDryRun = Object.is(result?.dryRun, true)
-    const transactionId = typeof result?.transactionId === 'string' ? result.transactionId : null
+    const transactionId =isString(result?.transactionId) ? result.transactionId : null
     const errorMessage = block.error ? String(block.error) : null
 
     const summaryText = errorMessage

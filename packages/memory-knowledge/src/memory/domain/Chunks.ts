@@ -147,7 +147,7 @@ function buildSectionPrefix(memory: MemoryRecord, heading: Nullable<string>): st
 function buildMetadataContextLines(metadata: JsonObject): string[] {
   return CONTEXT_METADATA_LABELS.flatMap(([key, label]) => {
     const value = metadata[key]
-    return typeof value === 'string' && !value.isBlank
+    return isNonBlankString(value)
       ? [`${label}: ${value.trim().truncate(180)}`]
       : []
   })
@@ -167,7 +167,7 @@ function parseContentSections(content: string): MemoryContentSection[] {
         bodyLines,
       }
     })
-    .filter((section) => !section.body.isBlank || section.heading != null)
+    .filter((section) => !section.body.isBlank || isPresent(section.heading))
 }
 
 /** 按空行切一级区块，同时保护代码块内部空行不被误切。 */

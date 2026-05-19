@@ -32,7 +32,7 @@ function shouldHydrateSessionWorkspace(
 ): boolean {
   const configuredRoots = overview.workspaceRoots.filter((root) => root.source === 'user')
   return (
-    configuredRoots.isEmpty && (!workspace.roots.isEmpty || workspace.activeRoot != null)
+    configuredRoots.isEmpty && (!workspace.roots.isEmpty || isPresent(workspace.activeRoot))
   )
 }
 

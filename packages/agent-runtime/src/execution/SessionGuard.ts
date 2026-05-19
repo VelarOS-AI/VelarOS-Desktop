@@ -44,7 +44,7 @@ class SourceSessionGuard {
     return {
       abortController,
       generation,
-      supersededExecutionId: (isPresent(current?.executionId) ? current?.executionId : null),
+      supersededExecutionId: (toNullable(current?.executionId)),
     }
   }
 
@@ -72,7 +72,7 @@ class SourceSessionGuard {
 
   /** 获取当前活跃 execution id。 */
   public getActiveExecutionId(sourceSessionId: string): Nullable<string> {
-    return (<T,>(value: T) => (isPresent(value) ? value : null))(this.activeExecutions.get(sourceSessionId)?.executionId)
+    return toNullable(this.activeExecutions.get(sourceSessionId)?.executionId)
   }
 }
 

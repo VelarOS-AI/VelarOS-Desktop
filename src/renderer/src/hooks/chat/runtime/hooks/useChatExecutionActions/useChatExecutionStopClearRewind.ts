@@ -67,7 +67,7 @@ export function useChatExecutionStopClearRewind({
     if (!checkpoint) {
       throw new AppError('NOT_FOUND', readMessage(locale, 'chat.rewindMessageNotFound'))
     }
-    const rewoundMessage = (isPresent(checkpoint.removedMessages[0]) ? checkpoint.removedMessages[0] : null)
+    const rewoundMessage = (toNullable(checkpoint.removedMessages[0]))
 
     await rollbackRemovedMessageFileChanges(currentSession.id, checkpoint.removedMessages)
     await deleteMemoriesAfterCheckpoint(currentSession.id, checkpoint.cutoffTimestamp)

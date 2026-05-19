@@ -37,8 +37,8 @@ export function appendTurnContext(
   const existing = turnContexts.find((context) => context.turn === payload.turn)
   const snapshot = {
     ...createTurnContextSnapshot(payload),
-    clientRequest: (<T,>(value: T) => (isPresent(value) ? value : null))(clientRequest ?? existing?.clientRequest),
-    assistantResponse: (isPresent(existing?.assistantResponse) ? existing?.assistantResponse : null),
+    clientRequest: toNullable(clientRequest ?? existing?.clientRequest),
+    assistantResponse: (toNullable(existing?.assistantResponse)),
   }
   const next = turnContexts.filter((context) => context.turn !== payload.turn)
   next.push(snapshot)

@@ -425,7 +425,7 @@ class HistoryHelper {
   }
 
   private resolveCompactionTargetPercent(policy: HistoryCompactionPolicy): number {
-    if (typeof policy.targetPercent === 'number' && Number.isFinite(policy.targetPercent)) {
+    if (isFiniteNumber(policy.targetPercent)) {
       return Math.max(1, Math.min(policy.targetPercent, 100))
     }
 

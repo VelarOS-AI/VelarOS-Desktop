@@ -102,7 +102,7 @@ export function readPendingSelfIterationRestartResume(): Nullable<SelfIterationR
     const workspaceRoot = readString(parsed.workspaceRoot)
     const objective = readString(parsed.objective)
     const prompt = readString(parsed.prompt)
-    const createdAt = typeof parsed.createdAt === 'number' ? parsed.createdAt : null
+    const createdAt =numberOrNull(parsed.createdAt)
 
     if (!sessionId || !runId || !workspaceRoot || !objective || !prompt || !createdAt) {
       return null
@@ -139,5 +139,5 @@ export function clearPendingSelfIterationRestartResume(): void {
 }
 
 export function hasPendingSelfIterationRestartResume(): boolean {
-  return readPendingSelfIterationRestartResume() != null
+  return isPresent(readPendingSelfIterationRestartResume())
 }

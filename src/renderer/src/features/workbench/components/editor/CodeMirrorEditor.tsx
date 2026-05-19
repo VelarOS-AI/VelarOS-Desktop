@@ -260,7 +260,7 @@ function findWorkbenchDefinitionTarget({
 }): Nullable<{ path: string; line: number; column: number }> {
   const candidates = projectContextIndex.symbols.filter((symbol) => symbol.label === word)
   const target =
-    (<T,>(value: T) => (isPresent(value) ? value : null))(candidates.find((symbol) => symbol.kind === 'declaration' && symbol.path === path) ??
+    toNullable(candidates.find((symbol) => symbol.kind === 'declaration' && symbol.path === path) ??
     candidates.find((symbol) => symbol.kind === 'declaration' && symbol.path !== path) ??
     candidates.find((symbol) => symbol.path === path) ??
     candidates.find((symbol) => symbol.path !== path))
@@ -322,7 +322,7 @@ function findImportFoldRange(state: EditorState): Nullable<{ from: number; to: n
     lineNumber += 1
   }
 
-  if (firstImportLine == null || lastImportLine == null || lastImportLine <= firstImportLine) {
+  if (!isPresent(firstImportLine) || !isPresent(lastImportLine) || lastImportLine <= firstImportLine) {
     return null
   }
 
@@ -885,19 +885,19 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
       event.preventDefault()
       const position = view.posAtCoords({ x: event.clientX, y: event.clientY })
-      const word = position == null ? null : getIdentifierAt(view.state, position)
+      const word = !isPresent(position) ? null : getIdentifierAt(view.state, position)
       const x = Math.min(event.clientX, window.innerWidth - 188)
       const y = Math.min(event.clientY, window.innerHeight - 344)
       setContextMenu({
         x: Math.max(8, x),
         y: Math.max(8, y),
         word,
-        canGoToDefinition: word != null || getDefinitionTarget(word) != null,
+        canGoToDefinition: isPresent(word) || isPresent(getDefinitionTarget(word)),
       })
     }
 
     useDismissOnWindowInteract({
-      enabled: contextMenu != null,
+      enabled: isPresent(contextMenu),
       onDismiss: () => setContextMenu(null),
       ignoreMouseDown: (event) =>
         event.target instanceof Node && !!contextMenuRef.current?.contains(event.target),
@@ -1118,7 +1118,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
           }
 
           const position = view.posAtCoords({ x: event.clientX, y: event.clientY })
-          const word = position == null ? null : getIdentifierAt(view.state, position)
+          const word = !isPresent(position) ? null : getIdentifierAt(view.state, position)
           if (!word && !getDefinitionTarget(word)) {
             return false
           }

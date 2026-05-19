@@ -79,8 +79,7 @@ export function ChatContextUsageIndicator({
     const lastCompactionAt = currentSession.runtime.lastContextCompactionAt
 
     if (
-      currentSession.runtime.status !== 'running' ||
-      typeof lastCompactionAt !== 'number' ||
+      currentSession.runtime.status !== 'running' ||!isNumber(lastCompactionAt) ||
       currentSession.runtime.isContextCompacting
     ) {
       return undefined

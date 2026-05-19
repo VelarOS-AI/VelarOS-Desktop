@@ -1,9 +1,9 @@
+import '../extensions'
+
 import type { ChatProviderId, TeamModelRouteCategory, TeamStrategy } from '@velaros/core/types'
 
 import { DevOnlyGatewayProviderEnabled } from './features'
 import { KnownTeamModelCapabilityOverrides, type ModelCapabilityProfile } from './modelCatalog'
-
-import '../extensions'
 
 type TeamModelCapabilityProfile = ModelCapabilityProfile
 
@@ -115,7 +115,7 @@ function applyPatch(
   const nextProfile = { ...profile }
   ;(Object.keys(patch) as Array<keyof TeamModelCapabilityProfile>).forEach((key) => {
     const value = patch[key]
-    if (typeof value !== 'number') {
+    if (!isNumber(value)) {
       return
     }
 

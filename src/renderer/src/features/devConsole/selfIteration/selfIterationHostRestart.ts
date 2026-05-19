@@ -115,11 +115,11 @@ export function readSelfIterationHostRestartRequest(
     const sessionId = readString(parsed.sessionId)
     const reason = readString(parsed.reason)
     const requestedAt = readNumber(parsed.requestedAt)
-    const changedFiles = Array.isArray(parsed.changedFiles)
-      ? parsed.changedFiles.filter((item): item is string => typeof item === 'string')
+    const changedFiles =isArray(parsed.changedFiles)
+      ? parsed.changedFiles.filter((item): item is string =>isString(item))
       : []
 
-    if (!sessionId || !runId || !reason || requestedAt == null) {
+    if (!sessionId || !runId || !reason || !isPresent(requestedAt)) {
       return null
     }
 

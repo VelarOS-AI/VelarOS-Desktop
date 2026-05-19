@@ -120,7 +120,7 @@ function readStatus(value: unknown): Nullable<SelfIterationSupervisorLoopStatus>
 }
 
 export function normalizeSelfIterationLoopMaxRounds(value: unknown): number {
-  const parsed = typeof value === 'number' ? value : +(value as string | boolean)
+  const parsed =isNumber(value) ? value : +(value as string | boolean)
   const finite = Number.isFinite(parsed) ? Math.round(parsed) : DEFAULT_MAX_ROUNDS
 
   return Math.min(MAX_MAX_ROUNDS, Math.max(MIN_MAX_ROUNDS, finite))
@@ -231,9 +231,9 @@ export function readSelfIterationSupervisorLoopPlan(
       !workspaceRoot ||
       !objective ||
       !status ||
-      startedAt == null ||
-      updatedAt == null ||
-      lastDispatchAt == null
+      !isPresent(startedAt) ||
+      !isPresent(updatedAt) ||
+      !isPresent(lastDispatchAt)
     ) {
       return null
     }

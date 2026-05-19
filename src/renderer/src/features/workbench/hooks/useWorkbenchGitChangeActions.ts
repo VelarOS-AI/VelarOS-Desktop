@@ -42,7 +42,7 @@ export function useWorkbenchGitChangeActions({
   const [newBranchName, setNewBranchName] = useState('')
   const [pendingBranchAction, setPendingBranchAction] = useState<Nullable<string>>(null)
 
-  const isBranchBusy = pendingBranchAction != null
+  const isBranchBusy = isPresent(pendingBranchAction)
 
   function warnUnsavedOpenTabs(): boolean {
     if (!hasUnsavedOpenTabs) {

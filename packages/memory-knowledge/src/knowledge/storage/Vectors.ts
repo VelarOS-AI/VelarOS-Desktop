@@ -272,7 +272,7 @@ class KnowledgeVectors {
   /** 校验查询/写入向量维度是否与表 schema 匹配。 */
   private async assertVectorDimensions(table: lancedb.Table, dimensions: number): Promise<void> {
     const tableDimensions = await this.getVectorDimensions(table)
-    if (tableDimensions == null || tableDimensions === dimensions) {
+    if (!isPresent(tableDimensions) || tableDimensions === dimensions) {
       return
     }
 

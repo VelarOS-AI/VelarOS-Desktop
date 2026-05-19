@@ -49,7 +49,7 @@ function summarizeBase64(data: string): string {
 }
 
 function summarizeBinaryValue(value: unknown): unknown {
-  if (typeof value === 'string') {
+  if (isString(value)) {
     return summarizeBase64(value)
   }
 
@@ -69,11 +69,11 @@ function summarizeBinaryValue(value: unknown): unknown {
 }
 
 function sanitizeContextValue(value: unknown): unknown {
-  if (Array.isArray(value)) {
+  if (isArray(value)) {
     return value.map((entry) => sanitizeContextValue(entry))
   }
 
-  if (!value || typeof value !== 'object') {
+  if (!value || !isObject(value)) {
     return value
   }
 
@@ -93,11 +93,11 @@ function sanitizeContextValue(value: unknown): unknown {
 
   return Object.fromEntries(
     Object.entries(value).map(([key, entry]) => {
-      if (key === 'imageAttachments' && Array.isArray(entry)) {
+      if (key === 'imageAttachments' &&isArray(entry)) {
         return [
           key,
           entry.map((attachment) =>
-            attachment && typeof attachment === 'object'
+            attachment &&isObject(attachment)
               ? {
                   ...attachment,
                   data: summarizeBinaryValue(Reflect.get(attachment, 'data')),
@@ -205,7 +205,7 @@ function estimateStringTokens(text: string): number {
 
   for (const char of text) {
     const codePoint = char.codePointAt(0)
-    if (typeof codePoint !== 'number') {
+    if (!isNumber(codePoint)) {
       continue
     }
 
@@ -251,10 +251,10 @@ function estimateStringTokens(text: string): number {
 }
 
 function isModelMessageLike(value: unknown): value is { role: string; content: unknown } {
-  return typeof value === 'object'
-    && value != null
+  return isObject(value)
+    && isPresent(value)
     && 'role' in value
-    && typeof Reflect.get(value, 'role') === 'string'
+    &&isString((Reflect.get(value, 'role')))
     && 'content' in value
 }
 
@@ -287,7 +287,7 @@ function estimateTypedPartTokens(
   value: Record<string, unknown>,
   seen: Set<object>,
 ): number {
-  const type = typeof value.type === 'string' ? value.type : ''
+  const type =isString(value.type) ? value.type : ''
   switch (type) {
     case 'text':
       return (
@@ -327,19 +327,19 @@ function estimateTypedPartTokens(
 }
 
 function estimateValueTokens(value: unknown, seen: Set<object>): number {
-  if (typeof value === 'string') {
+  if (isString(value)) {
     return estimateStringTokens(value)
   }
 
-  if (typeof value === 'number') {
+  if (isNumber(value)) {
     return estimateStringTokens(String(value))
   }
 
-  if (typeof value === 'boolean') {
+  if (isBoolean(value)) {
     return 1
   }
 
-  if (value == null) {
+  if (!isPresent(value)) {
     return 1
   }
 
@@ -351,14 +351,14 @@ function estimateValueTokens(value: unknown, seen: Set<object>): number {
     return estimateStringTokens(String(summarizeBinaryValue(value)))
   }
 
-  if (Array.isArray(value)) {
-    return value.reduce(
+  if (isArray(value)) {
+    return value.reduce<number>(
       (total, entry) => total + estimateValueTokens(entry, seen),
       ArrayBoundaryTokenCost,
     )
   }
 
-  if (typeof value !== 'object') {
+  if (!isObject(value)) {
     return estimateStringTokens(String(value))
   }
 
@@ -372,7 +372,7 @@ function estimateValueTokens(value: unknown, seen: Set<object>): number {
     return estimateMessageTokens(value, seen)
   }
 
-  if ('type' in value && typeof Reflect.get(value, 'type') === 'string') {
+  if ('type' in value &&isString((Reflect.get(value, 'type')))) {
     return estimateTypedPartTokens(value, seen)
   }
 
@@ -423,8 +423,7 @@ export function estimateContextUsage(
     estimatedTokens = Math.ceil(estimatedChars / 4)
   }
 
-  const contextWindow =
-    typeof options.contextWindow === 'number' && Number.isFinite(options.contextWindow)
+  const contextWindow =isFiniteNumber(options.contextWindow)
       ? Math.max(1, Math.floor(options.contextWindow))
       : resolveModelContextWindow(model)
   const tokenPercent = Number(((estimatedTokens / contextWindow) * 100).toFixed(2))

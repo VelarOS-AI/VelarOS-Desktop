@@ -279,7 +279,7 @@ class MemoryCurationService {
 
   private parseCuratedDrafts(rawText: string, input: NormalizedMemoryInput): CuratedMemoryDraft[] {
     const parsed = JSON.parse(this.extractJsonObjectText(rawText)) as Record<string, unknown>
-    const rawMemories = Array.isArray(parsed.memories) ? parsed.memories : [parsed]
+    const rawMemories =isArray(parsed.memories) ? parsed.memories : [parsed]
     const drafts: CuratedMemoryDraft[] = []
 
     for (const rawMemory of rawMemories) {
@@ -788,15 +788,15 @@ class MemoryCurationService {
   }
 
   private readString(value: unknown, fallback: string): string {
-    return typeof value === 'string' ? value.trim() : fallback
+    return isString(value) ? value.trim() : fallback
   }
 
   private readStringArray(value: unknown): string[] {
-    if (!Array.isArray(value)) {
+    if (!isArray(value)) {
       return []
     }
 
-    return value.filter((item): item is string => typeof item === 'string')
+    return value.filter((item): item is string =>isString(item))
   }
 
   private normalizeTags(tags: string[]): string[] {

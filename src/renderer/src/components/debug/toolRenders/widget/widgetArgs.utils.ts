@@ -15,7 +15,7 @@ export function clampHeight(value: number): number {
 }
 
 export function formatWidgetIdentifier(value: unknown): Nullable<string> {
-  return (<T,>(value: T) => (isPresent(value) ? value : null))(readString(value)?.replaceAll('_', ' ').trim())
+  return toNullable(readString(value)?.replaceAll('_', ' ').trim())
 }
 
 export function readLocalizedWidgetTitle(args: Record<string, unknown>, locale: AppLocale): Nullable<string> {
@@ -50,7 +50,7 @@ export function resolveWidgetTitle(args: Record<string, unknown>, locale: AppLoc
 
   const isAsciiTitle = [...identifierTitle].every((char) => {
     const codePoint = char.codePointAt(0)
-    return typeof codePoint === 'number' && codePoint <= 0x7f
+    return isNumber(codePoint) && codePoint <= 0x7f
   })
 
   if (locale === 'zh-CN' && isAsciiTitle) {

@@ -187,7 +187,7 @@ function buildEvidenceCapsule(
     ...(truncatedReason ? { truncatedReason } : {}),
     metadata: {
       replayTool: operation.tool,
-      purpose: (isPresent(operation.purpose) ? operation.purpose : null),
+      purpose: (toNullable(operation.purpose)),
     },
   }
 }
@@ -200,7 +200,7 @@ function collectEvidenceItems(output: unknown): unknown[] {
 
   for (const key of ['files', 'matches', 'results', 'items', 'entries']) {
     const value = record[key]
-    if (Array.isArray(value) && value.length) {
+    if (isArray(value) && value.length) {
       return value
     }
   }
@@ -252,7 +252,7 @@ function readRange(record: Record<string, unknown>): Nullable<EvidenceCapsuleRan
 function readSnippet(item: unknown): string {
   const record = asRecord(item)
   if (!record) {
-    return typeof item === 'string' ? item : stableStringify(item)
+    return isString(item) ? item : stableStringify(item)
   }
 
   return (
@@ -315,7 +315,7 @@ function addNumber(
   key: keyof EvidenceCapsuleRange,
   value: Nullable<number>
 ): void {
-  if (value != null) {
+  if (isPresent(value)) {
     target[key] = value
   }
 }
@@ -342,7 +342,7 @@ function hashText(text: string): string {
 }
 
 function stableStringify(value: unknown): string {
-  if (typeof value === 'string') {
+  if (isString(value)) {
     return value
   }
 
@@ -355,7 +355,7 @@ function stableStringify(value: unknown): string {
 }
 
 function sortJsonValue(value: unknown): unknown {
-  if (Array.isArray(value)) {
+  if (isArray(value)) {
     return value.map(sortJsonValue)
   }
 

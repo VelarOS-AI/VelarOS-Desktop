@@ -69,7 +69,7 @@ function extractLanguage(className?: string): Nullable<string> {
   }
 
   const match = className.match(/language-([a-z0-9#+.-]+)/i)
-  return (<T,>(value: T) => (isPresent(value) ? value : null))(match?.[1]?.toLowerCase())
+  return toNullable(match?.[1]?.toLowerCase())
 }
 
 export function MarkdownCodeBlock({

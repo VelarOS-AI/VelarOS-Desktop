@@ -13,7 +13,7 @@ export type ProviderRuntimeValidationMessages = {
 }
 
 const ProviderValidationCacheStorageKey = 'velaros.provider-validation-cache.v1'
-const log = globalThis.Log != null ? globalThis.Log.tag('provider-validation-cache') : null
+const log = Log.tag('provider-validation-cache')
 
 export function normalizeBaseURL(baseURL: string): string {
   return baseURL.endsWith('/') ? baseURL.slice(0, -1) : baseURL
@@ -75,9 +75,9 @@ function readProviderValidationCache(): Record<string, CachedProviderValidation>
     }
 
     const parsed = JSON.parse(raw) as Record<string, CachedProviderValidation>
-    return parsed && typeof parsed === 'object' ? parsed : {}
+    return parsed &&isObject(parsed) ? parsed : {}
   } catch (error) {
-    log?.debug('读取 provider 校验缓存失败，使用空缓存', {
+    log.debug('读取 provider 校验缓存失败，使用空缓存', {
       error: String(error),
     })
     return {}
@@ -89,7 +89,7 @@ function writeProviderValidationCache(cache: Record<string, CachedProviderValida
 }
 
 export function getCachedProviderValidation(signature: string): Nullable<CachedProviderValidation> {
-  return (<T,>(value: T) => (isPresent(value) ? value : null))(readProviderValidationCache()[signature])
+  return toNullable(readProviderValidationCache()[signature])
 }
 
 export function rememberProviderValidation(

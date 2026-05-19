@@ -35,10 +35,9 @@ export function usePromptFeaturesEnabledBridge({
       return
     }
 
-    const promptFeatures = Array.isArray(event.detail?.promptFeatures)
+    const promptFeatures =isArray(event.detail?.promptFeatures)
       ? event.detail.promptFeatures.filter(
-          (feature: unknown): feature is ChatPromptFeatureId =>
-            typeof feature === 'string' &&
+          (feature: unknown): feature is ChatPromptFeatureId =>isString(feature) &&
             PluginPromptFeatureIds.has(feature as ChatPromptFeatureId)
         )
       : []

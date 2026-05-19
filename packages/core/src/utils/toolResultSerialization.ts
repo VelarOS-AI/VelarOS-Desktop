@@ -60,11 +60,11 @@ function cloneToolResult(
     return '[Depth limit reached]'
   }
 
-  if (value == null || typeof value !== 'object') {
+  if (!isPresent(value) || !isObject(value)) {
     return value
   }
 
-  if (Array.isArray(value)) {
+  if (isArray(value)) {
     const items = value
       .slice(0, limits.maxArrayItems)
       .map((item) => cloneToolResult(item, depth + 1, limits))
@@ -125,7 +125,7 @@ function trimToolResultStrings(
     return value
   }
 
-  if (typeof value === 'string') {
+  if (isString(value)) {
     // 大内容字段豁免 maxStringLength，不在此处截断
     if (preserveLargeContent && parentKey && LARGE_CONTENT_KEYS.has(parentKey)) {
       return value
@@ -133,11 +133,11 @@ function trimToolResultStrings(
     return value.length > maxStringLength ? `${value.slice(0, maxStringLength)}…` : value
   }
 
-  if (value == null || typeof value !== 'object') {
+  if (!isPresent(value) || !isObject(value)) {
     return value
   }
 
-  if (Array.isArray(value)) {
+  if (isArray(value)) {
     return value.map((item) =>
       trimToolResultStrings(
         item,
@@ -167,7 +167,7 @@ function trimToolResultStrings(
 function stringifyToolResult(value: unknown): Nullable<string> {
   try {
     const serialized = JSON.stringify(value)
-    return typeof serialized === 'string' ? serialized : 'null'
+    return isString(serialized) ? serialized : 'null'
   } catch {
     // arch-guard:silent-catch-ok Serialization fallback is represented by null for callers to handle.
     return null
@@ -240,7 +240,7 @@ function compactToolInputValue(value: unknown, depth: number, parentKey?: string
     return '[Depth limit reached]'
   }
 
-  if (typeof value === 'string') {
+  if (isString(value)) {
     const isLikelyLargeToolField =
       !!parentKey &&
       LARGE_TOOL_INPUT_KEYS.has(parentKey) &&
@@ -257,7 +257,7 @@ function compactToolInputValue(value: unknown, depth: number, parentKey?: string
     return value
   }
 
-  if (value == null || typeof value !== 'object') {
+  if (!isPresent(value) || !isObject(value)) {
     return value
   }
 
@@ -269,7 +269,7 @@ function compactToolInputValue(value: unknown, depth: number, parentKey?: string
     return `[omitted binary ${value.constructor.name}: ${value.byteLength} bytes]`
   }
 
-  if (Array.isArray(value)) {
+  if (isArray(value)) {
     const items = value
       .slice(0, ModelToolInputLimits.maxArrayItems)
       .map((item) => compactToolInputValue(item, depth + 1))
@@ -333,7 +333,7 @@ function compactToolResult(
     return buildTruncatedToolResult(serialized, limits.maxSerializedLength)
   } catch {
     // arch-guard:silent-catch-ok Tool result compaction falls back to String(result) below.
-    const fallback = typeof result === 'string' ? result : JSON.stringify(String(result))
+    const fallback =isString(result) ? result : JSON.stringify(String(result))
     if (fallback.length > limits.maxSerializedLength) {
       return buildTruncatedToolResult(fallback, limits.maxSerializedLength)
     }
@@ -370,11 +370,11 @@ function calcReadFileContentBudget(maxSerializedLength: number): number {
  * 修复：如果 content 超出模型内容预算，按完整行截断并同步更新 truncated / hasMore / returnedChars / nextStartLine。
  */
 function fixReadFileMetadata(result: unknown, contentBudget: number): unknown {
-  if (!result || typeof result !== 'object' || Array.isArray(result)) {
+  if (!isPlainObject(result)) {
     return result
   }
-  const r = result as Record<string, unknown>
-  if (typeof r['content'] !== 'string' || typeof r['totalLines'] !== 'number') {
+  const r = result
+  if (!isString(r['content']) || !isNumber(r['totalLines'])) {
     return result
   }
   const content = r['content']
@@ -394,7 +394,7 @@ function fixReadFileMetadata(result: unknown, contentBudget: number): unknown {
   keptLines = Math.max(keptLines, 1)
 
   const truncatedContent = lines.slice(0, keptLines).join('\n')
-  const startLine = typeof r['startLine'] === 'number' ? r['startLine'] : 1
+  const startLine = isNumber(r['startLine']) ? r['startLine'] : 1
   const nextStartLine = startLine + keptLines
 
   return {
@@ -411,11 +411,11 @@ function fixReadFileMetadata(result: unknown, contentBudget: number): unknown {
  * 对 read_files 批量结果的 files 数组递归应用 fixReadFileMetadata。
  */
 function fixReadFilesMetadata(result: unknown, contentBudget: number): unknown {
-  if (!result || typeof result !== 'object' || Array.isArray(result)) {
+  if (!isPlainObject(result)) {
     return result
   }
-  const r = result as Record<string, unknown>
-  if (!Array.isArray(r['files'])) {
+  const r = result
+  if (!isArray(r['files'])) {
     return result
   }
   return { ...r, files: r['files'].map((f) => fixReadFileMetadata(f, contentBudget)) }
@@ -439,16 +439,15 @@ export interface SerializationHints {
 export function extractSerializationHintsFromToolInput(
   toolInput?: unknown
 ): SerializationHints | undefined {
-  if (!toolInput || typeof toolInput !== 'object' || Array.isArray(toolInput)) {
+  if (!isPlainObject(toolInput)) {
     return undefined
   }
 
-  const input = toolInput as Record<string, unknown>
-  const maxOutputChars = typeof input.maxOutputChars === 'number' ? input.maxOutputChars : undefined
-  const maxChars =
-    typeof input.maxChars === 'number'
+  const input = toolInput
+  const maxOutputChars = isNumber(input.maxOutputChars) ? input.maxOutputChars : undefined
+  const maxChars = isNumber(input.maxChars)
       ? input.maxChars
-      : typeof input.maxBytes === 'number'
+      : isNumber(input.maxBytes)
         ? input.maxBytes
         : undefined
 
@@ -496,9 +495,8 @@ export function serializeToolResultForModel(result: unknown, hints?: Serializati
 
 export function compactToolInputForModel(input: Record<string, unknown>): Record<string, unknown> {
   const compacted = compactToolInputValue(input, 0)
-  const record =
-    compacted && typeof compacted === 'object' && !Array.isArray(compacted)
-      ? (compacted as Record<string, unknown>)
+  const record =isPlainObject(compacted)
+      ? (compacted)
       : { input: compacted }
   const serialized = stringifyToolResult(record)
 

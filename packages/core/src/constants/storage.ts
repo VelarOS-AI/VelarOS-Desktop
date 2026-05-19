@@ -31,7 +31,7 @@ const MEMORY_KIND_VALUE_SET = new Set<string>(Object.values(MemoryKinds))
 
 /** 校验 IPC / 工具写入的 kind，拒绝历史或幻觉中的非法取值。 */
 export function isMemoryKind(value: unknown): value is (typeof MemoryKinds)[keyof typeof MemoryKinds] {
-  return typeof value === 'string' && MEMORY_KIND_VALUE_SET.has(value)
+  return isString(value) && MEMORY_KIND_VALUE_SET.has(value)
 }
 
 /**
@@ -54,7 +54,7 @@ export type MemoryPromotionState =
   (typeof MemoryPromotionStates)[keyof typeof MemoryPromotionStates]
 
 export function isMemoryPromotionState(value: unknown): value is MemoryPromotionState {
-  return typeof value === 'string' && MEMORY_PROMOTION_STATE_SET.has(value)
+  return isString(value) && MEMORY_PROMOTION_STATE_SET.has(value)
 }
 
 /** metadata.memoryPromotion 当前写入版本；升级解析逻辑时递增。 */

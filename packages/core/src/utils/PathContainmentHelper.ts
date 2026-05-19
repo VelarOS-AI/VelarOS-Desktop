@@ -48,7 +48,7 @@ function isPathInsideRoot(
   candidatePath: string,
   platform: PathContainmentPlatform = DefaultPathPlatform
 ): boolean {
-  return getRelativePathInsideRoot(rootPath, candidatePath, platform) != null
+  return isPresent(getRelativePathInsideRoot(rootPath, candidatePath, platform))
 }
 
 function toPortableRelativePath(

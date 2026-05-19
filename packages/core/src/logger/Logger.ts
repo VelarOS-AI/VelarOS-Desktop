@@ -115,7 +115,7 @@ function createNoopScopedLog(scope: string): ScopedLog {
       if (!condition) throw new Error(message)
     },
     ensure: (value, message) => {
-      if (value == null) throw new Error(message)
+      if (!isPresent(value)) throw new Error(message)
       return value
     },
     fail: (message) => {

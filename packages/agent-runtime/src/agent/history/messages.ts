@@ -6,7 +6,7 @@ const log = logRuntime.tag('AgentHistoryMessages')
 
 class HistoryMessages {
   public extractAssistantToolCallIds(message: ModelMessage): string[] {
-    if (message.role !== 'assistant' || !Array.isArray(message.content)) {
+    if (message.role !== 'assistant' || !isArray(message.content)) {
       return []
     }
 
@@ -16,7 +16,7 @@ class HistoryMessages {
   }
 
   public extractToolResultIds(message: ModelMessage): string[] {
-    if (message.role !== 'tool' || !Array.isArray(message.content)) {
+    if (message.role !== 'tool' || !isArray(message.content)) {
       return []
     }
 
@@ -26,18 +26,17 @@ class HistoryMessages {
   }
 
   public extractTextContent(message: ModelMessage): string {
-    if (typeof message.content === 'string') {
+    if (isString(message.content)) {
       return message.content
     }
 
-    if (!Array.isArray(message.content)) {
+    if (!isArray(message.content)) {
       return ''
     }
 
     return message.content
-      .filter((part): part is { type: 'text'; text: string } =>
-        typeof part === 'object'
-        && part != null
+      .filter((part): part is { type: 'text'; text: string } =>isObject(part)
+        && isPresent(part)
         && 'type' in part
         && (part as { type?: string }).type === 'text'
         && 'text' in part,
@@ -47,8 +46,8 @@ class HistoryMessages {
   }
 
   public isToolCallPart(part: unknown): part is ToolCallPart {
-    return typeof part === 'object'
-      && part != null
+    return isObject(part)
+      && isPresent(part)
       && 'type' in part
       && (part as { type?: string }).type === 'tool-call'
       && 'toolCallId' in part
@@ -57,8 +56,8 @@ class HistoryMessages {
   }
 
   public isToolResultPart(part: unknown): part is ToolResultPart {
-    return typeof part === 'object'
-      && part != null
+    return isObject(part)
+      && isPresent(part)
       && 'type' in part
       && (part as { type?: string }).type === 'tool-result'
       && 'toolCallId' in part
@@ -67,15 +66,15 @@ class HistoryMessages {
   }
 
   public previewUnknown(value: unknown, maxLength: number): Nullable<string> {
-    if (typeof value === 'string') {
+    if (isString(value)) {
       return this.previewText(value, maxLength)
     }
 
-    if (typeof value === 'number' || typeof value === 'boolean') {
+    if (isNumber(value) || isBoolean(value)) {
       return this.previewText(String(value), maxLength)
     }
 
-    if (value == null) {
+    if (!isPresent(value)) {
       return null
     }
 

@@ -124,7 +124,7 @@ export function useModelSettings(): UseModelSettingsReturn {
   const customRuntimeConfig = providerRuntimeConfigs.find(
     (item) => item.provider === customAdapterProviderId
   )
-  const customAdapter = (isPresent(customRuntimeConfig?.adapter) ? customRuntimeConfig?.adapter : null)
+  const customAdapter = (toNullable(customRuntimeConfig?.adapter))
 
   useEffect(() => {
     if (memoryEmbedding.provider !== 'auto') {

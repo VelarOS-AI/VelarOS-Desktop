@@ -43,9 +43,9 @@ class PortStore {
     const rawEntries = this.parsePortEntries(stdout)
     const processInfoByPid = await this.loadProcessInfo(rawEntries, !!options.includeCwd)
     const portSet = this.normalizePortSet(options)
-    const rangeStart = (isPresent(options.rangeStart) ? options.rangeStart : null)
-    const rangeEnd = (isPresent(options.rangeEnd) ? options.rangeEnd : null)
-    const normalizedProcessName = (<T,>(value: T) => (isPresent(value) ? value : null))(options.processName?.trim().toLowerCase())
+    const rangeStart = (toNullable(options.rangeStart))
+    const rangeEnd = (toNullable(options.rangeEnd))
+    const normalizedProcessName = toNullable(options.processName?.trim().toLowerCase())
     const limit = this.normalizeLimit(options.limit)
 
     return rawEntries
@@ -63,11 +63,11 @@ class PortStore {
           return false
         }
 
-        if (rangeStart != null && entry.port < rangeStart) {
+        if (isPresent(rangeStart) && entry.port < rangeStart) {
           return false
         }
 
-        if (rangeEnd != null && entry.port > rangeEnd) {
+        if (isPresent(rangeEnd) && entry.port > rangeEnd) {
           return false
         }
 
@@ -180,7 +180,7 @@ class PortStore {
     includeCwd: boolean
   ): Promise<Map<number, SystemProcessInfo>> {
     const pids = [
-      ...new Set(entries.map((entry) => entry.pid).filter((pid): pid is number => pid != null)),
+      ...new Set(entries.map((entry) => entry.pid).filter((pid): pid is number => isPresent(pid))),
     ]
     if (pids.isEmpty) {
       return new Map()
@@ -200,17 +200,17 @@ class PortStore {
     entry: RawPortEntry,
     processInfoByPid: Map<number, SystemProcessInfo>
   ): SystemOpenPortInfo {
-    const processInfo = entry.pid ? ((<T,>(value: T) => (isPresent(value) ? value : null))(processInfoByPid.get(entry.pid))) : null
+    const processInfo = entry.pid ? (toNullable(processInfoByPid.get(entry.pid))) : null
 
     return {
       port: entry.port,
       protocol: 'tcp',
       pid: entry.pid,
       processName: processInfo?.name ?? entry.processName,
-      command: (isPresent(processInfo?.command) ? processInfo?.command : null),
+      command: (toNullable(processInfo?.command)),
       address: entry.address,
       state: entry.state,
-      cwd: (isPresent(processInfo?.cwd) ? processInfo?.cwd : null),
+      cwd: (toNullable(processInfo?.cwd)),
     }
   }
 
@@ -228,7 +228,7 @@ class PortStore {
       }
 
       const port = this.parsePositiveInteger(trimmed.slice(separatorIndex + 2))
-      if (port == null) {
+      if (!isPresent(port)) {
         return null
       }
 
@@ -244,7 +244,7 @@ class PortStore {
     }
 
     const port = this.parsePositiveInteger(trimmed.slice(separatorIndex + 1))
-    if (port == null) {
+    if (!isPresent(port)) {
       return null
     }
 

@@ -110,7 +110,7 @@ class AirJellyGatewaySigner {
 
   /** 从 fetch input 中提取 URL 字符串。 */
   private getRequestUrl(input: FetchInput): string {
-    if (typeof input === 'string') {
+    if (isString(input)) {
       return input
     }
 

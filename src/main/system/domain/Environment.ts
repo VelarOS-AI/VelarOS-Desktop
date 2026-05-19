@@ -95,7 +95,7 @@ class EnvironmentAnalyzer {
     const pathEntries = this.resolvePathEntries(shellEnv)
     const definition = systemToolEnvironmentStore.findDefinitionByCommand(suggestion.command)
     const availability = definition
-      ? ((<T,>(value: T) => (isPresent(value) ? value : null))(definition.commands
+      ? (toNullable(definition.commands
           .map((commandName) => this.inspectCommand(commandName, pathEntries, shellEnv.PATHEXT))
           .find((entry) => entry.available)))
       : this.inspectCommand(suggestion.command, pathEntries, shellEnv.PATHEXT)
@@ -121,7 +121,7 @@ class EnvironmentAnalyzer {
       installCommand: suggestion.installCommand,
       commandResult,
       installed,
-      path: (isPresent(availability?.path) ? availability?.path : null),
+      path: (toNullable(availability?.path)),
       message: installed
         ? `${suggestion.label} 已安装并可用。`
         : `${suggestion.label} 安装命令已执行，但当前 shell 仍未找到对应命令。`,

@@ -272,7 +272,7 @@ class GitParser {
   private createCommitScopeLabel(entries: WorkspaceGitFileStatusEntry[]): string {
     const paths = entries.map((entry) => this.getCommitTargetPath(entry.path)).filter(Boolean)
     const [firstPath] = paths
-    const firstSegment = (<T,>(value: T) => (isPresent(value) ? value : null))(firstPath?.split('/')[0])
+    const firstSegment = toNullable(firstPath?.split('/')[0])
     const sharedTopLevel =
       firstSegment && paths.every((path) => path.split('/')[0] === firstSegment)
         ? firstSegment

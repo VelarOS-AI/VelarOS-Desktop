@@ -31,11 +31,11 @@ import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 
 function getTaskDepth(taskId: Nullable<string>, taskById: Map<string, ExecutionTask>): number {
   let depth = 0
-  let cursor = taskId ? ((<T,>(value: T) => (isPresent(value) ? value : null))(taskById.get(taskId))) : null
+  let cursor = taskId ? (toNullable(taskById.get(taskId))) : null
 
   while (cursor?.parentTaskId) {
     depth += 1
-    cursor = (<T,>(value: T) => (isPresent(value) ? value : null))(taskById.get(cursor.parentTaskId))
+    cursor = toNullable(taskById.get(cursor.parentTaskId))
   }
 
   return depth
@@ -96,7 +96,7 @@ function buildExecutionContent(task: ExecutionTask, depth: number, locale: AppLo
             delegatedByRoleId: task.delegation.delegatedByRoleId,
             expectedOutput: task.delegation.expectedOutput,
             authorizedToolCategories: task.delegation.authorizedToolCategories,
-            authorizedContext: (isPresent(task.delegation.authorizedContext) ? task.delegation.authorizedContext : null),
+            authorizedContext: (toNullable(task.delegation.authorizedContext)),
             canDelegateFurther: task.delegation.canDelegateFurther,
           })}
         </pre>
@@ -387,7 +387,7 @@ export function buildExecutionItems(
 
   const taskById = new Map(executionGraph.tasks.map((task) => [task.id, task]))
   const currentTask = executionGraph.currentTaskId
-    ? ((<T,>(value: T) => (isPresent(value) ? value : null))(taskById.get(executionGraph.currentTaskId)))
+    ? (toNullable(taskById.get(executionGraph.currentTaskId)))
     : null
   const executionAdvice = executionGraph.currentExecutionAdvice
   const recommendedAction = executionGraph.currentRecommendedAction

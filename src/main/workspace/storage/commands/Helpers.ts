@@ -299,7 +299,7 @@ class CommandHelper {
       return true
     }
 
-    if (normalizedTokens[0] === 'diskutil' && (normalizedTokens[1]?.startsWith('erase') ?? false)) {
+    if (normalizedTokens[0] === 'diskutil' && (!!normalizedTokens[1]?.startsWith('erase'))) {
       return true
     }
 

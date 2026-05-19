@@ -385,7 +385,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
           `- 当前网站：${snapshot.browserUrl ?? '未知'}`,
           `- 当前网站工区：${snapshot.browserWorkspaceRoot ?? '未知'}`,
           '- 网站工区只供浏览器能力访问；页面稳定后保存状态和可复用流程；执行前先预演，再执行受控动作。',
-          snapshot.browserModeProjectActivityCount != null &&
+          isPresent(snapshot.browserModeProjectActivityCount) &&
           snapshot.browserModeProjectActivityCount > 0
             ? `- 当前已在浏览器工作区外持续执行了 ${snapshot.browserModeProjectActivityCount} 次项目操作；如果不再需要浏览器能力，用 manage_workspace_roots 直接切换回项目工作区。`
             : null,

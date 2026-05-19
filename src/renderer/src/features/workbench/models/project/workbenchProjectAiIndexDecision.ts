@@ -1,7 +1,7 @@
 export type WorkbenchProjectAiIndexDecision = 'skipped'
 
 const STORAGE_KEY = 'velaros.workbench.project-ai-index-decisions.v1'
-const log = globalThis.Log != null ? globalThis.Log.tag('workbench-project-ai-index-decision') : null
+const log = Log.tag('workbench-project-ai-index-decision')
 
 function readDecisionMap(
   storage: Storage = window.localStorage
@@ -13,7 +13,7 @@ function readDecisionMap(
     }
 
     const parsed = JSON.parse(raw) as unknown
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    if (!isPlainObject(parsed)) {
       return {}
     }
 
@@ -25,7 +25,7 @@ function readDecisionMap(
     }
     return decisions
   } catch (error) {
-    log?.debug('读取项目 AI 索引决策失败，使用空决策表', {
+    log.debug('读取项目 AI 索引决策失败，使用空决策表', {
       error: String(error),
     })
     return {}
@@ -43,7 +43,7 @@ export function getWorkbenchProjectAiIndexDecision(
   projectId: string,
   storage?: Storage
 ): Nullable<WorkbenchProjectAiIndexDecision> {
-  return (<T,>(value: T) => (isPresent(value) ? value : null))(readDecisionMap(storage)[projectId])
+  return toNullable(readDecisionMap(storage)[projectId])
 }
 
 export function setWorkbenchProjectAiIndexDecision(

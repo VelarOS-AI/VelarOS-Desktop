@@ -127,7 +127,7 @@ class AirJellyGatewayClient {
     if ((init as { bodyFactory?: () => unknown }).bodyFactory) return true
     const body = (init as { body?: unknown }).body
     if (!isPresent(body)) return true
-    if (typeof body === 'string') return true
+    if (isString(body)) return true
     if (body instanceof URLSearchParams) return true
     if (body instanceof ArrayBuffer) return true
     if (ArrayBuffer.isView(body)) return true
@@ -223,7 +223,7 @@ class AirJellyGatewayClient {
     }
 
     const info = (await response.json()) as Partial<AirJellyEmbeddingInfo>
-    if (!info.model || typeof info.dimensions !== 'number') {
+    if (!info.model ||!isNumber(info.dimensions)) {
       throw new Error('AirJelly embedding-info 响应缺少 model/dimensions')
     }
 

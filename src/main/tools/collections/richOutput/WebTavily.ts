@@ -174,8 +174,8 @@ async function tavilySearch(
   )
 
   return {
-    query: normalizeSnippet(typeof payload.query === 'string' ? payload.query : query),
-    answer: typeof payload.answer === 'string' ? normalizeSnippet(payload.answer) : undefined,
+    query: normalizeSnippet(isString(payload.query) ? payload.query : query),
+    answer:isString(payload.answer) ? normalizeSnippet(payload.answer) : undefined,
     source: transport === 'tavily' ? 'tavily' : 'airjelly_tavily',
     results: normalizeTavilySearchResults(payload.results),
   }
@@ -200,21 +200,21 @@ async function tavilyExtract(
 }
 
 function normalizeTavilySearchResults(results: unknown): TavilySearchResult[] {
-  if (!Array.isArray(results)) {
+  if (!isArray(results)) {
     return []
   }
 
   return results
     .map((item) => {
-      if (!item || typeof item !== 'object') {
+      if (!item || !isObject(item)) {
         return null
       }
 
       const record = item as Record<string, unknown>
-      const title = typeof record.title === 'string' ? normalizeSnippet(record.title) : ''
-      const url = typeof record.url === 'string' ? record.url.trim() : ''
-      const content = typeof record.content === 'string' ? normalizeSnippet(record.content) : ''
-      const rawScore = typeof record.score === 'number' ? record.score : 0
+      const title =isString(record.title) ? normalizeSnippet(record.title) : ''
+      const url =trimmedStringOrEmpty(record.url)
+      const content =isString(record.content) ? normalizeSnippet(record.content) : ''
+      const rawScore =isNumber(record.score) ? record.score : 0
       const score = Number.isFinite(rawScore) ? rawScore : 0
 
       if (!url || !content) {

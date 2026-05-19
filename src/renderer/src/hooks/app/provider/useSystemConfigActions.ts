@@ -116,8 +116,7 @@ export function useSystemConfigActions({
             !isPresent(patch.scanRoots)
               ? current.projectDiscovery.scanRoots
               : normalizeStringList(patch.scanRoots),
-          maxDepth:
-            typeof patch.maxDepth === 'number'
+          maxDepth:isNumber(patch.maxDepth)
               ? Math.max(0, Math.min(Math.round(patch.maxDepth), 12))
               : current.projectDiscovery.maxDepth,
           excludeNames:
@@ -196,11 +195,11 @@ export function useSystemConfigActions({
           nextConfig.model = ''
         }
 
-        if (Array.isArray(nextConfig.allowedModels)) {
+        if (isArray(nextConfig.allowedModels)) {
           nextConfig.allowedModels = normalizeStringList(nextConfig.allowedModels)
         }
 
-        if (typeof nextConfig.maxSteps === 'number') {
+        if (isNumber(nextConfig.maxSteps)) {
           nextConfig.maxSteps = clampExecutionStepCount(nextConfig.maxSteps)
         }
 

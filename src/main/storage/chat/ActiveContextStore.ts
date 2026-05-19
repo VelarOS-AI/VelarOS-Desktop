@@ -79,10 +79,10 @@ class ActiveContextStore {
         scope: input.scope ?? existing?.scope ?? 'session',
         status: input.status ?? existing?.status ?? 'active',
         sessionId: normalizedSessionId,
-        workspaceRoot: (<T,>(value: T) => (isPresent(value) ? value : null))(input.workspaceRoot ?? existing?.workspaceRoot),
+        workspaceRoot: toNullable(input.workspaceRoot ?? existing?.workspaceRoot),
         title: input.title,
         content: input.content,
-        sourceMessageId: (<T,>(value: T) => (isPresent(value) ? value : null))(input.sourceMessageId ?? existing?.sourceMessageId),
+        sourceMessageId: toNullable(input.sourceMessageId ?? existing?.sourceMessageId),
         metadata: input.metadata ?? existing?.metadata ?? {},
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,
@@ -139,19 +139,16 @@ class ActiveContextStore {
     options: ActiveContextGovernanceOptions = {}
   ): Promise<ActiveContextGovernanceReport> {
     const normalizedSessionId = sessionId.trim()
-    const now = typeof options.now === 'number' && Number.isFinite(options.now)
+    const now =isFiniteNumber(options.now)
       ? options.now
       : Date.now()
-    const maxActiveArtifacts =
-      typeof options.maxActiveArtifacts === 'number' && options.maxActiveArtifacts > 0
+    const maxActiveArtifacts =isNumber(options.maxActiveArtifacts) && options.maxActiveArtifacts > 0
         ? Math.floor(options.maxActiveArtifacts)
         : activeContextGovernanceDefaults.maxActiveArtifacts
-    const staleAfterMs =
-      typeof options.staleAfterMs === 'number' && options.staleAfterMs > 0
+    const staleAfterMs =isNumber(options.staleAfterMs) && options.staleAfterMs > 0
         ? options.staleAfterMs
         : activeContextGovernanceDefaults.staleAfterMs
-    const completedArchiveAfterMs =
-      typeof options.completedArchiveAfterMs === 'number' && options.completedArchiveAfterMs > 0
+    const completedArchiveAfterMs =isNumber(options.completedArchiveAfterMs) && options.completedArchiveAfterMs > 0
         ? options.completedArchiveAfterMs
         : activeContextGovernanceDefaults.completedArchiveAfterMs
     const workspaceRoot = options.workspaceRoot?.trim() || null
@@ -258,7 +255,7 @@ class ActiveContextStore {
     try {
       const raw = await readFile(filePath, 'utf-8')
       const parsed = JSON.parse(raw) as Partial<StoredActiveContextFile>
-      if (parsed.version !== activeContextStoreFile.schemaVersion || !Array.isArray(parsed.artifacts)) {
+      if (parsed.version !== activeContextStoreFile.schemaVersion || !isArray(parsed.artifacts)) {
         return []
       }
 
@@ -315,16 +312,16 @@ class ActiveContextStore {
     artifact: LooseOptional<Partial<ActiveContextArtifact>>,
     sessionId: string
   ): Nullable<ActiveContextArtifact> {
-    if (!artifact || typeof artifact !== 'object') {
+    if (!artifact || !isObject(artifact)) {
       return null
     }
 
-    const id = typeof artifact.id === 'string' ? artifact.id.trim() : ''
+    const id =trimmedStringOrEmpty(artifact.id)
     const kind = this.normalizeKind(artifact.kind)
     const scope = this.normalizeScope(artifact.scope)
     const status = this.normalizeStatus(artifact.status)
-    const title = typeof artifact.title === 'string' ? artifact.title.trim() : ''
-    const content = typeof artifact.content === 'string' ? artifact.content.trim() : ''
+    const title =trimmedStringOrEmpty(artifact.title)
+    const content =trimmedStringOrEmpty(artifact.content)
 
     if (!id || !kind || !scope || !status || !title || !content) {
       return null
@@ -336,20 +333,15 @@ class ActiveContextStore {
       scope,
       status,
       sessionId,
-      workspaceRoot:
-        typeof artifact.workspaceRoot === 'string' && artifact.workspaceRoot.trim()
+      workspaceRoot:isNonBlankString(artifact.workspaceRoot)
           ? artifact.workspaceRoot.trim()
           : null,
       title,
       content,
-      sourceMessageId:
-        typeof artifact.sourceMessageId === 'string' && artifact.sourceMessageId.trim()
+      sourceMessageId:isNonBlankString(artifact.sourceMessageId)
           ? artifact.sourceMessageId.trim()
           : null,
-      metadata:
-        artifact.metadata &&
-        typeof artifact.metadata === 'object' &&
-        !Array.isArray(artifact.metadata)
+      metadata:isPlainObject(artifact.metadata)
           ? artifact.metadata
           : {},
       createdAt: this.normalizeTimestamp(artifact.createdAt),
@@ -675,13 +667,13 @@ class ActiveContextStore {
     artifact: ActiveContextArtifact
   ): ActiveContextGovernanceDecisionRecord[] {
     const raw = artifact.metadata?.contextGovernanceDecisions
-    if (!Array.isArray(raw)) {
+    if (!isArray(raw)) {
       return []
     }
 
     const records: ActiveContextGovernanceDecisionRecord[] = []
     for (const entry of raw) {
-      if (!entry || typeof entry !== 'object') {
+      if (!entry || !isObject(entry)) {
         continue
       }
 
@@ -692,12 +684,7 @@ class ActiveContextStore {
       const reason = Reflect.get(entry, 'reason')
       const normalizedAction = this.normalizeGovernanceAction(action)
       const normalizedDecision = this.normalizeGovernanceDecision(decision)
-      if (
-        typeof suggestionId !== 'string' ||
-        !normalizedAction ||
-        !normalizedDecision ||
-        typeof decidedAt !== 'number' ||
-        !Number.isFinite(decidedAt)
+      if (!isString(suggestionId) || !normalizedAction || !normalizedDecision || !isFiniteNumber(decidedAt)
       ) {
         continue
       }
@@ -707,7 +694,7 @@ class ActiveContextStore {
         action: normalizedAction,
         decision: normalizedDecision,
         decidedAt,
-        reason: typeof reason === 'string' ? reason : null,
+        reason:isString(reason) ? reason : null,
       })
     }
 
@@ -795,7 +782,7 @@ class ActiveContextStore {
   }
 
   private normalizeTimestamp(value: unknown): number {
-    return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : Date.now()
+    return isFiniteNumber(value) && value > 0 ? value : Date.now()
   }
 
   private slugify(value: string): string {

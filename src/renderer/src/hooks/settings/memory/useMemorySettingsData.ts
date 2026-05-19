@@ -56,7 +56,7 @@ export function useMemorySettingsData({
   const mono = useMonotonicAsyncRequest()
   const onErrorLatest = useLatest(onError)
 
-  const selectedMemory = (<T,>(value: T) => (isPresent(value) ? value : null))(memories.find((memory) => memory.id === selectedId))
+  const selectedMemory = toNullable(memories.find((memory) => memory.id === selectedId))
 
   const applyLoadResult = useCallback(
     (nextMemories: MemoryListItem[], preferredSelectedId?: LooseOptional<string>): void => {
@@ -67,7 +67,7 @@ export function useMemorySettingsData({
           return nextSelectedId
         }
 
-        return (isPresent(nextMemories[0]?.id) ? nextMemories[0]?.id : null)
+        return (toNullable(nextMemories[0]?.id))
       })
     },
     []

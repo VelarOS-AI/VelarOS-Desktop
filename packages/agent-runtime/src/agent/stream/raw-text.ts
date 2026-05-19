@@ -1,7 +1,7 @@
 
 class RawStreamText {
   public extractReasoningDeltaFromRawChunk(rawValue: unknown): string {
-    if (!rawValue || typeof rawValue !== 'object') {
+    if (!rawValue || !isObject(rawValue)) {
       return ''
     }
 
@@ -17,18 +17,18 @@ class RawStreamText {
     }
 
     const choices = record.choices
-    if (!Array.isArray(choices)) {
+    if (!isArray(choices)) {
       return ''
     }
 
     return choices
       .map((choice) => {
-        if (!choice || typeof choice !== 'object') {
+        if (!choice || !isObject(choice)) {
           return ''
         }
 
         const delta = (choice as { delta?: unknown }).delta
-        if (!delta || typeof delta !== 'object') {
+        if (!delta || !isObject(delta)) {
           return ''
         }
 
@@ -48,7 +48,7 @@ class RawStreamText {
   }
 
   public extractVisibleTextFromRawChunk(rawValue: unknown): string {
-    if (!rawValue || typeof rawValue !== 'object') {
+    if (!rawValue || !isObject(rawValue)) {
       return ''
     }
 
@@ -64,13 +64,13 @@ class RawStreamText {
     }
 
     const choices = record.choices
-    if (!Array.isArray(choices)) {
+    if (!isArray(choices)) {
       return ''
     }
 
     return choices
       .map((choice) => {
-        if (!choice || typeof choice !== 'object') {
+        if (!choice || !isObject(choice)) {
           return ''
         }
 
@@ -101,18 +101,14 @@ class RawStreamText {
       return ''
     }
 
-    const delta =
-      record.delta && typeof record.delta === 'object' && !Array.isArray(record.delta)
-        ? (record.delta as Record<string, unknown>)
+    const delta =isPlainObject(record.delta)
+        ? (record.delta)
         : null
-    const contentBlock =
-      record.content_block &&
-      typeof record.content_block === 'object' &&
-      !Array.isArray(record.content_block)
-        ? (record.content_block as Record<string, unknown>)
+    const contentBlock =isPlainObject(record.content_block)
+        ? (record.content_block)
         : null
-    const deltaType = typeof delta?.type === 'string' ? delta.type : null
-    const contentBlockType = typeof contentBlock?.type === 'string' ? contentBlock.type : null
+    const deltaType =isString(delta?.type) ? delta.type : null
+    const contentBlockType =isString(contentBlock?.type) ? contentBlock.type : null
 
     if (deltaType === 'thinking_delta') {
       return (
@@ -132,7 +128,7 @@ class RawStreamText {
   }
 
   private extractResponseReasoningItemText(item: unknown): string {
-    if (!item || typeof item !== 'object') {
+    if (!item || !isObject(item)) {
       return ''
     }
 
@@ -167,22 +163,17 @@ class RawStreamText {
       return ''
     }
 
-    const delta =
-      record.delta && typeof record.delta === 'object' && !Array.isArray(record.delta)
-        ? (record.delta as Record<string, unknown>)
+    const delta =isPlainObject(record.delta)
+        ? (record.delta)
         : null
-    const contentBlock =
-      record.content_block &&
-      typeof record.content_block === 'object' &&
-      !Array.isArray(record.content_block)
-        ? (record.content_block as Record<string, unknown>)
+    const contentBlock =isPlainObject(record.content_block)
+        ? (record.content_block)
         : null
-    const message =
-      record.message && typeof record.message === 'object' && !Array.isArray(record.message)
-        ? (record.message as Record<string, unknown>)
+    const message =isPlainObject(record.message)
+        ? (record.message)
         : null
-    const deltaType = typeof delta?.type === 'string' ? delta.type : null
-    const contentBlockType = typeof contentBlock?.type === 'string' ? contentBlock.type : null
+    const deltaType =isString(delta?.type) ? delta.type : null
+    const contentBlockType =isString(contentBlock?.type) ? contentBlock.type : null
 
     if (type === 'content_block_delta') {
       return deltaType === 'text_delta' || isNull(deltaType)
@@ -200,7 +191,7 @@ class RawStreamText {
   }
 
   private extractResponseOutputItemText(item: unknown): string {
-    if (!item || typeof item !== 'object') {
+    if (!item || !isObject(item)) {
       return ''
     }
 
@@ -213,7 +204,7 @@ class RawStreamText {
   }
 
   private extractChoiceVisibleText(value: unknown): string {
-    if (!value || typeof value !== 'object') {
+    if (!value || !isObject(value)) {
       return ''
     }
 
@@ -222,15 +213,15 @@ class RawStreamText {
   }
 
   private readVisibleText(value: unknown): string {
-    if (typeof value === 'string') {
+    if (isString(value)) {
       return value
     }
 
-    if (Array.isArray(value)) {
+    if (isArray(value)) {
       return value.map((item) => this.readVisibleText(item)).join('')
     }
 
-    if (!value || typeof value !== 'object') {
+    if (!value || !isObject(value)) {
       return ''
     }
 
@@ -239,15 +230,15 @@ class RawStreamText {
   }
 
   private readReasoningText(value: unknown): string {
-    if (typeof value === 'string') {
+    if (isString(value)) {
       return value
     }
 
-    if (Array.isArray(value)) {
+    if (isArray(value)) {
       return value.map((item) => this.readReasoningText(item)).join('')
     }
 
-    if (!value || typeof value !== 'object') {
+    if (!value || !isObject(value)) {
       return ''
     }
 

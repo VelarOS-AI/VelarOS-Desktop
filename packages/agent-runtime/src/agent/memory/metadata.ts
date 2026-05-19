@@ -32,16 +32,16 @@ class MemoryMetadata {
   }
 
   public readStringArrayMetadata(memory: Nullable<MemoryRecord>, key: string): string[] {
-    if (!memory?.metadata || typeof memory.metadata !== 'object') {
+    if (!memory?.metadata || !isObject(memory.metadata)) {
       return []
     }
 
     const value = (memory.metadata as Record<string, unknown>)[key]
-    if (!Array.isArray(value)) {
+    if (!isArray(value)) {
       return []
     }
 
-    return value.filter((entry): entry is string => typeof entry === 'string')
+    return value.filter((entry): entry is string =>isString(entry))
   }
 
   public extractVerificationCommands(verificationNotes: string[]): string[] {

@@ -125,8 +125,8 @@ const searchConversationHistory: VelaTool<SearchConversationHistoryInput> = {
     return ctx.conversation.searchConversationHistory({
       sessionId: ctx.sessionId,
       query: input.query,
-      maxResults: (isPresent(input.maxResults) ? input.maxResults : null),
-      maxChars: (isPresent(input.maxChars) ? input.maxChars : null),
+      maxResults: (toNullable(input.maxResults)),
+      maxChars: (toNullable(input.maxChars)),
     })
   },
 }
@@ -145,7 +145,7 @@ const readEvidence: VelaTool<ReadEvidenceInput> = {
     return ctx.conversation.readEvidence({
       sessionId: ctx.sessionId,
       evidenceId: input.evidenceId,
-      maxChars: (isPresent(input.maxChars) ? input.maxChars : null),
+      maxChars: (toNullable(input.maxChars)),
     })
   },
 }
@@ -165,7 +165,7 @@ const readToolPayload: VelaTool<ReadToolPayloadInput> = {
       sessionId: ctx.sessionId,
       toolCallId: input.toolCallId,
       reason: input.reason,
-      maxChars: (isPresent(input.maxChars) ? input.maxChars : null),
+      maxChars: (toNullable(input.maxChars)),
     })
   },
 }
@@ -184,8 +184,8 @@ const searchTerminalOutput: VelaTool<SearchTerminalOutputInput> = {
     return ctx.conversation.searchTerminalOutput({
       sessionId: ctx.sessionId,
       query: input.query,
-      maxResults: (isPresent(input.maxResults) ? input.maxResults : null),
-      maxChars: (isPresent(input.maxChars) ? input.maxChars : null),
+      maxResults: (toNullable(input.maxResults)),
+      maxChars: (toNullable(input.maxChars)),
     })
   },
 }
@@ -205,7 +205,7 @@ const retrieveChatContext: VelaTool<RetrieveChatContextInput> = {
       sessionId: ctx.sessionId,
       handleId: input.handleId,
       reason: input.reason,
-      maxChars: (isPresent(input.maxChars) ? input.maxChars : null),
+      maxChars: (toNullable(input.maxChars)),
     })
   },
 }

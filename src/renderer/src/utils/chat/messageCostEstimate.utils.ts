@@ -363,7 +363,7 @@ function estimateRuntimeTelemetryCost(input: {
   const estimate = createEmptySessionCostEstimate(true)
 
   for (const usage of input.usageTelemetry) {
-    if (typeof usage.costUsd === 'number' && Number.isFinite(usage.costUsd)) {
+    if (isFiniteNumber(usage.costUsd)) {
       addCostEstimate(estimate, {
         usd: usage.costUsd,
         inputTokens: usage.inputTokens ?? 0,
@@ -380,7 +380,7 @@ function estimateRuntimeTelemetryCost(input: {
     if (!price) {
       continue
     }
-    if (usage.inputTokens == null && usage.outputTokens == null) {
+    if (!isPresent(usage.inputTokens) && !isPresent(usage.outputTokens)) {
       continue
     }
 

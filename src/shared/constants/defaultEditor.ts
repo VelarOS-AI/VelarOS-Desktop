@@ -68,7 +68,7 @@ const SystemDefaultEditorIdSet = new Set<string>(
 )
 
 export function isSystemDefaultEditorId(value: unknown): value is SystemDefaultEditorId {
-  return typeof value === 'string' && SystemDefaultEditorIdSet.has(value)
+  return isString(value) && SystemDefaultEditorIdSet.has(value)
 }
 
 export function getSystemDefaultEditorDefinition(

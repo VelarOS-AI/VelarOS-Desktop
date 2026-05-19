@@ -34,7 +34,7 @@ export function BrowserWorkspaceStage({
   const errorSiteLabel = currentUrl
     ? formatBrowserAddressLabel(currentUrl, currentUrl)
     : currentUrlLabel || t('browser.stageTitle')
-  const errorCode = (<T,>(value: T) => (isPresent(value) ? value : null))(presentationError?.match(/\b[A-Z][A-Z0-9_]{2,}\b/)?.[0])
+  const errorCode = toNullable(presentationError?.match(/\b[A-Z][A-Z0-9_]{2,}\b/)?.[0])
   const showLoading = isPagePending && !presentationError
   const attachWebviewRef = (element: Nullable<HTMLWebViewElement>): void => {
     const webview = element as Nullable<BrowserWebviewElement>

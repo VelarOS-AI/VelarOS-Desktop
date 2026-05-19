@@ -91,20 +91,16 @@ class AgentRuntimeEvents {
 
   public getAbortMessage(error: AppError, abortSignal: AbortSignal): string {
     const reason = abortSignal.reason
-    if (typeof reason === 'string' && !isBlankText(reason)) {
+    if (isNonBlankString(reason)) {
       return reason
     }
 
-    return isBlankText(error.message) ? '运行被终止' : error.message
+    return !isNonBlankString(error.message) ? '运行被终止' : error.message
   }
 
   private readErrorName(error: unknown): Nullable<string> {
     return error instanceof Error ? error.name : null
   }
-}
-
-function isBlankText(value: string): boolean {
-  return value.trim().isEmpty
 }
 
 export { AgentRuntimeEvents }

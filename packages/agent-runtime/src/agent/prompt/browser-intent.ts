@@ -84,21 +84,21 @@ function getOrigin(value: LooseOptional<string>): Nullable<string> {
 }
 
 function extractTextFromContent(content: ModelMessage['content']): string {
-  if (typeof content === 'string') {
+  if (isString(content)) {
     return content
   }
 
-  if (!Array.isArray(content)) {
+  if (!isArray(content)) {
     return ''
   }
 
   return content
     .map((part) => {
-      if (typeof part === 'string') {
+      if (isString(part)) {
         return part
       }
 
-      if (!part || typeof part !== 'object') {
+      if (!part || !isObject(part)) {
         return ''
       }
 
@@ -163,7 +163,7 @@ function detectBrowserIntent(
 
     if (
       options.browserModeActive &&
-      getOrigin(targetUrl) != null &&
+      isPresent(getOrigin(targetUrl)) &&
       getOrigin(targetUrl) === getOrigin(options.currentBrowserUrl)
     ) {
       return {

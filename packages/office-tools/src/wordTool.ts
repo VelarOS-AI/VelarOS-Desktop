@@ -298,7 +298,7 @@ const createWordDocumentSchema = z
   })
   .refine(
     (input) =>
-      isPresent(input.blocks) || (typeof input.content === 'string' && input.content.trim()),
+      isPresent(input.blocks) || (isNonBlankString(input.content)),
     { path: ['blocks'], message: 'blocks 或 content 至少提供一个。' }
   )
 
@@ -316,9 +316,9 @@ const WordAcademicProfiles = new Set<WordDocumentProfile>(['academic-paper', 'th
 
 /** 将工具输入统一转成结构化 WordBlock 列表。 */
 function normalizeWordBlocks(input: CreateWordDocumentInput): WordBlock[] {
-  if (Array.isArray(input.blocks)) return input.blocks
-  const content = typeof input.blocks === 'string' ? input.blocks : input.content
-  if (typeof content !== 'string') return []
+  if (isArray(input.blocks)) return input.blocks
+  const content =isString(input.blocks) ? input.blocks : input.content
+  if (!isString(content)) return []
   return parseWordContentToBlocks(content)
 }
 
@@ -456,7 +456,7 @@ function parseMarkdownTableAt(
   lines: string[],
   index: number
 ): Nullable<{ block: Extract<WordBlock, { kind: 'table' }>; nextIndex: number }> {
-  const firstRow = parseMarkdownTableRow(lines[index] ?? '')
+  const firstRow = parseMarkdownTableRow(trimmedStringOrEmpty(lines[index]))
   const separatorLine = lines[index + 1]?.trim() ?? ''
   if (!firstRow || !isMarkdownTableSeparator(separatorLine)) return null
   const rows = [firstRow]
@@ -638,7 +638,7 @@ export function buildWordChildren(
   >
 ): FileChild[] {
   const children: FileChild[] = []
-  const blocks = Array.isArray(input.blocks) ? input.blocks : []
+  const blocks =isArray(input.blocks) ? input.blocks : []
   if (isAcademicWordProfile(input.profile)) {
     buildAcademicWordFrontMatter(children, input)
   } else if (input.title) {
@@ -709,7 +709,7 @@ export function buildWordChildren(
       }
       case 'bullets': {
         for (const item of block.items) {
-          if (typeof item === 'string') {
+          if (isString(item)) {
             children.push(
               new Paragraph({ text: item, bullet: { level: 0 }, spacing: { after: 80 } })
             )
@@ -926,7 +926,7 @@ function buildAcademicMetadataRows(
   ]
 
   return pairs
-    .filter(([, value]) => typeof value === 'string' && !value.trim().isEmpty)
+    .filter(([, value]) => isNonBlankString(value))
     .map(([label, value]) => `${label}: ${value?.trim()}`)
 }
 

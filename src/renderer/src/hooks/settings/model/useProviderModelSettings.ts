@@ -155,7 +155,7 @@ export function useProviderModelSettings({
       apiKey: effectiveApiKey,
       baseURL: config.baseURL,
       defaultModel: config.model,
-      adapter: (isPresent(runtimeConfig?.adapter) ? runtimeConfig?.adapter : null),
+      adapter: (toNullable(runtimeConfig?.adapter)),
     })
   }, [
     config.baseURL,

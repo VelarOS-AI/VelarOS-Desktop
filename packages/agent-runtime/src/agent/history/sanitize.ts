@@ -136,11 +136,11 @@ function readTextLikePart(part: unknown): Nullable<string> {
   }
 
   const type = part.type
-  if ((type === 'text' || type === 'reasoning') && typeof part.text === 'string') {
+  if ((type === 'text' || type === 'reasoning') &&isString(part.text)) {
     return part.text
   }
 
-  if (type === 'thinking' && typeof part.thinking === 'string') {
+  if (type === 'thinking' &&isString(part.thinking)) {
     return part.thinking
   }
 
@@ -151,14 +151,14 @@ function isToolCallLikePart(part: unknown): boolean {
   return (
     isRecord(part) &&
     (part.type === 'tool-call' || part.type === 'toolCall') &&
-    (typeof part.toolCallId === 'string' || typeof part.id === 'string') &&
-    (typeof part.toolName === 'string' || typeof part.name === 'string')
+    (isString(part.toolCallId) || isString(part.id)) &&
+    (isString(part.toolName) || isString(part.name))
   )
 }
 
 function hasEffectiveAssistantPart(part: unknown): boolean {
   const text = readTextLikePart(part)
-  if (typeof text === 'string' && text.trim()) {
+  if (isNonBlankString(text)) {
     return true
   }
 
@@ -166,13 +166,13 @@ function hasEffectiveAssistantPart(part: unknown): boolean {
 }
 
 function isTextOnlyAssistantContent(content: unknown[]): boolean {
-  return content.every((part) => readTextLikePart(part) != null)
+  return content.every((part) => isPresent(readTextLikePart(part)))
 }
 
 function extractTextOnlyAssistantContent(content: unknown[]): string {
   return content
     .map((part) => readTextLikePart(part))
-    .filter((text): text is string => typeof text === 'string')
+    .filter((text): text is string =>isString(text))
     .join('\n')
 }
 
@@ -187,12 +187,12 @@ export function isReplayUnsafeAssistantMessage(message: ModelMessage): boolean {
   }
 
   const content = message.content
-  if (typeof content === 'string') {
+  if (isString(content)) {
     const text = content.trim()
     return !text || isDisplayOnlyEmptyResponseText(text)
   }
 
-  if (!Array.isArray(content) || content.isEmpty) {
+  if (!isArray(content) || content.isEmpty) {
     return true
   }
 
@@ -276,7 +276,7 @@ function pruneHistoricalBinaryPartsForProvider(
 
   for (let index = 0; index < lastAssistantBeforeTurn; index += 1) {
     const message = history[index]
-    if (message.role !== 'user' || !Array.isArray(message.content)) {
+    if (message.role !== 'user' || !isArray(message.content)) {
       continue
     }
 
@@ -332,7 +332,7 @@ function readTextToolResultValue(part: unknown): Nullable<string> {
 
   const outputType = part.output.type
   const outputValue = part.output.value
-  if ((outputType !== 'text' && outputType !== 'error-text') || typeof outputValue !== 'string') {
+  if ((outputType !== 'text' && outputType !== 'error-text') ||!isString(outputValue)) {
     return null
   }
 
@@ -343,13 +343,13 @@ function collectToolResultReferences(history: ModelMessage[]): ToolResultReferen
   const references: ToolResultReference[] = []
 
   history.forEach((message, messageIndex) => {
-    if (!Array.isArray(message.content)) {
+    if (!isArray(message.content)) {
       return
     }
 
     message.content.forEach((part, partIndex) => {
       const value = readTextToolResultValue(part)
-      if (value == null) {
+      if (!isPresent(value)) {
         return
       }
 
@@ -363,7 +363,7 @@ function collectToolResultReferences(history: ModelMessage[]): ToolResultReferen
 function isAlreadyTruncatedSummary(value: string): boolean {
   try {
     const parsed = JSON.parse(value)
-    return !!parsed && typeof parsed === 'object' && Object.is(parsed.__truncated, true)
+    return !!parsed && isObject(parsed) && Object.is((parsed as Record<string, unknown>).__truncated, true)
   } catch {
     // arch-guard:silent-catch-ok 这里预期会遇到非 JSON 工具输出，false 是显式兜底值。
     return false
@@ -426,7 +426,7 @@ function enforceAggregateToolResultBudget(
 
   let changedMessages = 0
   const nextHistory = history.map((message, messageIndex) => {
-    if (!Array.isArray(message.content)) {
+    if (!isArray(message.content)) {
       return message
     }
 
@@ -481,7 +481,7 @@ function sanitizeToolResultPart(part: ToolResultPart): {
   const outputRecord = output as Record<string, unknown>
   const outputType = outputRecord.type
   const outputValue = outputRecord.value
-  if ((outputType !== 'text' && outputType !== 'error-text') || typeof outputValue !== 'string') {
+  if ((outputType !== 'text' && outputType !== 'error-text') ||!isString(outputValue)) {
     return { part, changed: false }
   }
 
@@ -542,11 +542,11 @@ function getToolPartKey(part: unknown): Nullable<string> {
     return null
   }
 
-  return typeof part.toolCallId === 'string' ? `${part.type}:${part.toolCallId}` : null
+  return isString(part.toolCallId) ? `${part.type}:${part.toolCallId}` : null
 }
 
 function isTextPart(part: unknown): part is { type: 'text'; text: string } {
-  return isRecord(part) && part.type === 'text' && typeof part.text === 'string'
+  return isRecord(part) && part.type === 'text' &&isString(part.text)
 }
 
 function dedupeRepeatedTextParts(content: unknown[]): {
@@ -589,7 +589,7 @@ function dedupeToolParts(content: unknown[]): {
     }
 
     const existingIndex = seenIndexes.get(toolPartKey)
-    if (typeof existingIndex === 'number') {
+    if (isNumber(existingIndex)) {
       deduped[existingIndex] = part
       changed = true
       return
@@ -657,7 +657,10 @@ function pickWorkspaceReadSnapshot(
   if (!isRecord(snapshot)) return null
   const path = snapshot.path
   const revision = snapshot.revision
-  if (typeof path !== 'string' || typeof revision !== 'string') return null
+  if (!isString(path) || !isString(revision)) {
+    return null
+  }
+
   return { path, revision }
 }
 
@@ -669,7 +672,7 @@ function rewriteParsedWorkspaceReadToolPayload(
   if (!isRecord(parsed)) return null
 
   const files = parsed.files
-  if (Array.isArray(files)) {
+  if (isArray(files)) {
     let changed = false
     const nextFiles = files.map((item) => {
       if (!isRecord(item)) return item
@@ -728,7 +731,7 @@ function rewriteStaleWorkspaceReadsInMessages(
 
   let changedMessages = 0
   const nextHistory = history.map((message) => {
-    if (!Array.isArray(message.content)) {
+    if (!isArray(message.content)) {
       return message
     }
 
@@ -746,8 +749,7 @@ function rewriteStaleWorkspaceReadsInMessages(
       const outputType = outputRaw.type
       const outputValue = outputRaw.value
       if (
-        (outputType !== 'text' && outputType !== 'error-text') ||
-        typeof outputValue !== 'string'
+        (outputType !== 'text' && outputType !== 'error-text') ||!isString(outputValue)
       ) {
         return part
       }
@@ -806,7 +808,7 @@ function redactOrchestratorToolResultsInMessages(
 
   let changedMessages = 0
   const nextHistory = history.map((message) => {
-    if (!Array.isArray(message.content)) {
+    if (!isArray(message.content)) {
       return message
     }
 
@@ -819,10 +821,8 @@ function redactOrchestratorToolResultsInMessages(
       const toolCallId = part.toolCallId
       const toolName = part.toolName
       const outputRaw = part.output
-      if (
-        typeof toolCallId !== 'string' ||
-        !toolCallIds.has(toolCallId) ||
-        typeof toolName !== 'string' ||
+      if (!isString(toolCallId) ||
+        !toolCallIds.has(toolCallId) ||!isString(toolName) ||
         !isRecord(outputRaw)
       ) {
         return part
@@ -831,8 +831,7 @@ function redactOrchestratorToolResultsInMessages(
       const outputType = outputRaw.type
       const outputValue = outputRaw.value
       if (
-        (outputType !== 'text' && outputType !== 'error-text') ||
-        typeof outputValue !== 'string'
+        (outputType !== 'text' && outputType !== 'error-text') ||!isString(outputValue)
       ) {
         return part
       }
@@ -870,7 +869,7 @@ function redactOrchestratorToolResultsInMessages(
 export function sanitizeModelMessage(
   message: ModelMessage
 ): ModelMessageSanitizationResult {
-  if (!Array.isArray(message.content)) {
+  if (!isArray(message.content)) {
     return { message, changed: false }
   }
 

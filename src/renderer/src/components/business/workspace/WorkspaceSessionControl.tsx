@@ -101,7 +101,7 @@ export function WorkspaceSessionControl({
   const allWorkspaceRoots = sortWorkspaceRoots(overview?.workspaceRoots ?? [])
   const userWorkspaceRoots = allWorkspaceRoots.filter((root) => root.source === 'user')
   const workspaceRoots = allWorkspaceRoots
-  const browserSiteContext = (isPresent(overview?.browserSiteContext) ? overview?.browserSiteContext : null)
+  const browserSiteContext = (toNullable(overview?.browserSiteContext))
   const browserSiteUrls = normalizeBrowserWorkspaceUrls([
     browserSiteContext?.url,
     ...persistedWorkspace.browserSiteUrls,
@@ -109,7 +109,7 @@ export function WorkspaceSessionControl({
 
   const { debugFeaturesEnabled } = useRendererPreferences()
 
-  const activeRootEntry = (<T,>(value: T) => (isPresent(value) ? value : null))(workspaceRoots.find((root) => root.active))
+  const activeRootEntry = toNullable(workspaceRoots.find((root) => root.active))
   const activeRootLabel = browserSiteContext
     ? getBrowserWorkspaceLabel(browserSiteContext.url)
     : activeRootEntry

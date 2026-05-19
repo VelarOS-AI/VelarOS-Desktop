@@ -37,7 +37,7 @@ interface CreateSystemProcessProjectAssociationInput {
 function createSystemActiveProjectInference(
   recentProjects: SystemRecentProjectEntry[]
 ): SystemActiveProjectInference {
-  const project = (isPresent(recentProjects[0]) ? recentProjects[0] : null)
+  const project = (toNullable(recentProjects[0]))
   const alternativeProjects = recentProjects.slice(1, 4)
   const confidence = project
     ? Math.max(
@@ -75,11 +75,11 @@ function createSystemRecentProjectEntry(
     isSystemPathWithinProject(project.path, run.cwd)
   )
   const newestCommandAt = matchedCommandRuns.reduce<Nullable<number>>(
-    (latest, run) => (latest == null || run.startedAt > latest ? run.startedAt : latest),
+    (latest, run) => (!isPresent(latest) || run.startedAt > latest ? run.startedAt : latest),
     null
   )
-  if (newestCommandAt != null) {
-    lastActiveAt = lastActiveAt == null ? newestCommandAt : Math.max(lastActiveAt, newestCommandAt)
+  if (isPresent(newestCommandAt)) {
+    lastActiveAt = !isPresent(lastActiveAt) ? newestCommandAt : Math.max(lastActiveAt, newestCommandAt)
     const ageMs = Date.now() - newestCommandAt
     if (ageMs <= 30 * 60 * 1000) {
       score += 40
@@ -96,11 +96,11 @@ function createSystemRecentProjectEntry(
   )
   const runningTaskCount = matchedTasks.filter((task) => task.status === 'running').length
   const latestTaskAt = matchedTasks.reduce<Nullable<number>>(
-    (latest, task) => (latest == null || task.startedAt > latest ? task.startedAt : latest),
+    (latest, task) => (!isPresent(latest) || task.startedAt > latest ? task.startedAt : latest),
     null
   )
-  if (latestTaskAt != null) {
-    lastActiveAt = lastActiveAt == null ? latestTaskAt : Math.max(lastActiveAt, latestTaskAt)
+  if (isPresent(latestTaskAt)) {
+    lastActiveAt = !isPresent(lastActiveAt) ? latestTaskAt : Math.max(lastActiveAt, latestTaskAt)
   }
   if (runningTaskCount > 0) {
     score += 35 + Math.min((runningTaskCount - 1) * 5, 10)
@@ -115,7 +115,7 @@ function createSystemRecentProjectEntry(
     evidence.push('当前工作区已关联到该项目')
   }
 
-  if (project.lastModifiedAt != null) {
+  if (isPresent(project.lastModifiedAt)) {
     const ageMs = Date.now() - project.lastModifiedAt
     if (ageMs <= 2 * 60 * 60 * 1000) {
       score += 15
@@ -139,7 +139,7 @@ function createSystemRecentProjectEntry(
     evidence,
     runningTaskCount,
     hasUncommittedChanges: !!gitStatus && !gitStatus.isClean,
-    gitBranch: (isPresent(gitStatus?.branch) ? gitStatus?.branch : null),
+    gitBranch: (toNullable(gitStatus?.branch)),
   }
 }
 

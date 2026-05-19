@@ -77,7 +77,7 @@ export function isContextOSGeneratedAssistantMessage(message: ModelMessage): boo
     return false
   }
   const content = message.content
-  if (typeof content !== 'string') {
+  if (!isString(content)) {
     return false
   }
   return ContextOSBlockMarkers.some((marker) => content.includes(marker))
@@ -95,7 +95,7 @@ export function parseContextOSGeneratedMessage(
   if (!isContextOSGeneratedAssistantMessage(message)) {
     return null
   }
-  const content = typeof message.content === 'string' ? message.content : ''
+  const content =isString(message.content) ? message.content : ''
   if (!content) {
     return null
   }
@@ -158,7 +158,7 @@ export function buildContextOSGeneratedAssistantMessage(parts: {
   handlesText: LooseOptional<string>
 }): Nullable<ModelMessage> {
   const blocks = [parts.summaryText, parts.evidenceText, parts.handlesText]
-    .map((value) => (typeof value === 'string' ? value.trim() : ''))
+    .map((value) => (trimmedStringOrEmpty(value)))
     .filter((value) => value.length > 0)
 
   if (blocks.isEmpty) {

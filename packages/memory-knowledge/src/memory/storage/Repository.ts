@@ -367,7 +367,7 @@ class MemoryRepo {
 
     return rows
       .map((row) => row.id)
-      .filter((id): id is string => typeof id === 'string' && !id.isBlank)
+      .filter((id): id is string => isNonBlankString(id))
   }
 
   /** 获取 SQLite 侧诊断统计。 */

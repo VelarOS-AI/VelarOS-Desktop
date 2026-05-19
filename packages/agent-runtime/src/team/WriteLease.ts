@@ -66,7 +66,7 @@ class WriteLeaseCoordinator {
       return null
     }
 
-    return (<T,>(value: T) => (isPresent(value) ? value : null))(this.leases.get(`${workspaceRoot}::${scope}`))
+    return toNullable(this.leases.get(`${workspaceRoot}::${scope}`))
   }
 }
 

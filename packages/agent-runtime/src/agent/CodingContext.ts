@@ -204,7 +204,7 @@ class CodingContextCoordinator {
       taskPathHints: codingSignals?.taskPathHints,
       structuralPaths: codingSignals?.structuralPaths,
       symbolHints: codingSignals?.symbolHints,
-      verificationPlan: (isPresent(codingSignals?.verificationPlan) ? codingSignals?.verificationPlan : null),
+      verificationPlan: (toNullable(codingSignals?.verificationPlan)),
       existingProjectMemory,
       existingTaskMemory,
     }
@@ -425,7 +425,7 @@ class CodingContextCoordinator {
 
   private getWorkspaceRootFromMemory(memory: MemoryRecord): Nullable<string> {
     const workspaceRoot = (memory.metadata as Record<string, unknown>)?.workspaceRoot
-    return typeof workspaceRoot === 'string' ? workspaceRoot : null
+    return isString(workspaceRoot) ? workspaceRoot : null
   }
 }
 

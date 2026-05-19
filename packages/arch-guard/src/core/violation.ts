@@ -18,6 +18,13 @@ interface Violation {
   file?: string
   line?: number
   column?: number
+  /**
+   * 自动修复阶段：越小越先应用；未设置时视为默认阶段（靠后）。
+   * 同阶段内仍按 {@link Violation.fixStartOffset} 从大到小应用。
+   */
+  fixPhase?: number
+  /** 自动修复顺序：按偏移从大到小应用，避免同文件多次替换错位。 */
+  fixStartOffset?: number
   suggestion?: string
   fingerprint: string
   data?: Readonly<Record<string, unknown>>
@@ -31,6 +38,9 @@ interface ViolationInput {
   file?: string
   line?: number
   column?: number
+  /** 越小越先应用；见 {@link Violation.fixPhase}。 */
+  fixPhase?: number
+  fixStartOffset?: number
   suggestion?: string
   /** 用于 fingerprint hash 的关键内容（如代码片段、特征值）。不传时使用 message。 */
   fingerprintInput?: string

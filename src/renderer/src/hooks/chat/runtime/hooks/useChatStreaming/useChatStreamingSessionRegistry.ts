@@ -32,7 +32,7 @@ export function useChatStreamingSessionRegistry({
       .find((message) => message.role === 'assistant')
     const text = lastAssistantMessage?.blocks
       .map((block) => (block.type === 'text' ? block.text : null))
-      .filter((t): t is string => typeof t === 'string')
+      .filter((t): t is string =>isString(t))
       .join('\n\n')
 
     if (!text) {
@@ -102,7 +102,7 @@ export function useChatStreamingSessionRegistry({
   })
 
   const acceptStreamSequence = useMemoizedFn((sessionId: string, sequence?: number): boolean => {
-    if (typeof sequence !== 'number' || !Number.isFinite(sequence)) {
+    if (!isFiniteNumber(sequence)) {
       return true
     }
 
@@ -117,7 +117,7 @@ export function useChatStreamingSessionRegistry({
 
   const cancelPendingTextFlush = useMemoizedFn((sessionId: string): void => {
     const pending = s.streamSessions.get(sessionId)
-    if (!pending || pending.textFlushFrame == null) {
+    if (!pending || !isPresent(pending.textFlushFrame)) {
       return
     }
 
@@ -132,7 +132,7 @@ export function useChatStreamingSessionRegistry({
 
   const getPendingClientRequest = useMemoizedFn(
     (sessionId: string): Nullable<SerializedMessage[]> =>
-      (<T,>(value: T) => (isPresent(value) ? value : null))(s.pendingClientRequests.get(sessionId))
+      toNullable(s.pendingClientRequests.get(sessionId))
   )
 
   const setPendingClientRequest = useMemoizedFn(

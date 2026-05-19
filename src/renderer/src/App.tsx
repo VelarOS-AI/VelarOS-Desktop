@@ -155,7 +155,7 @@ function MainApp(): ReactElement {
 
   const setChatDebugPanelOpen = useCallback((next: boolean | ((open: boolean) => boolean)) => {
     setChatDebugPanelOpenState((previous) => {
-      const value = typeof next === 'function' ? next(previous) : next
+      const value =isFunction(next) ? next(previous) : next
       persistChatDebugPanelOpen(value)
       return value
     })

@@ -9,7 +9,7 @@ const scrollTimers = new TimerScope({ name: 'scroll.utils' })
 type ScrollIntoViewTarget = LooseOptional<Element> | (() => LooseOptional<Element>)
 
 function resolveScrollTarget(target: ScrollIntoViewTarget): LooseOptional<Element> {
-  return typeof target === 'function' ? target() : target
+  return isFunction(target) ? target() : target
 }
 
 /** 在下一帧调度滚动到可见区域。 */

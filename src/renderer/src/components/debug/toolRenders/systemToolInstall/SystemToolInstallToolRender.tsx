@@ -40,10 +40,7 @@ interface InstallToolResult {
 function isWorkspaceCommandResult(value: unknown): value is WorkspaceCommandResult {
   const record = readRecord(value)
   return (
-    !!record &&
-    typeof record.command === 'string' &&
-    typeof record.stdout === 'string' &&
-    typeof record.stderr === 'string'
+    !!record &&isString(record.command) &&isString(record.stdout) &&isString(record.stderr)
   )
 }
 
@@ -64,8 +61,8 @@ function readInstallResult(value: unknown): Nullable<InstallToolResult> {
     label: peekLooseString(record, 'label'),
     installCommand: peekLooseString(record, 'installCommand'),
     reason: peekLooseString(record, 'reason'),
-    rejectionMessage: (<T,>(value: T) => (isPresent(value) ? value : null))(peekLooseString(record, 'rejectionMessage')),
-    path: (<T,>(value: T) => (isPresent(value) ? value : null))(peekLooseString(record, 'path')),
+    rejectionMessage: toNullable(peekLooseString(record, 'rejectionMessage')),
+    path: toNullable(peekLooseString(record, 'path')),
     message: peekLooseString(record, 'message'),
     error: peekLooseString(record, 'error'),
     commandResult,
@@ -182,10 +179,10 @@ const SystemToolInstallToolRender = memo(
     const command = result?.command ?? peekLooseString(args, 'command') ?? ''
     const reason = result?.reason ?? peekLooseString(args, 'reason') ?? ''
     const installCommand = result?.installCommand ?? ''
-    const commandResult = (isPresent(result?.commandResult) ? result?.commandResult : null)
+    const commandResult = (toNullable(result?.commandResult))
     const status = getStatus(block, result, t)
     const compactLine = [label, installCommand || command, status.summary]
-      .filter((value): value is string => typeof value === 'string' && !value.isBlank)
+      .filter((value): value is string => isNonBlankString(value))
       .join(' · ')
 
     if (compact) {

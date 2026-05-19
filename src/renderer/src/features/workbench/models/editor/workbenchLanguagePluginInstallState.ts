@@ -1,14 +1,14 @@
 export const WORKBENCH_LANGUAGE_PLUGIN_STORAGE_KEY = 'velaros.workbench.languagePlugins.v1'
 export const WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT =
   'velaros:workbench-language-plugins-changed'
-const log = globalThis.Log != null ? globalThis.Log.tag('workbench-language-plugin-install-state') : null
+const log = Log.tag('workbench-language-plugin-install-state')
 
 function readPluginIds(value: unknown): string[] {
-  if (!Array.isArray(value)) {
+  if (!isArray(value)) {
     return []
   }
 
-  return value.filter((item): item is string => typeof item === 'string' && !!item.trim())
+  return value.filter((item): item is string =>isNonBlankString(item))
 }
 
 export function readDownloadedWorkbenchLanguagePluginIds(
@@ -22,7 +22,7 @@ export function readDownloadedWorkbenchLanguagePluginIds(
 
     return new Set(readPluginIds(JSON.parse(raw)))
   } catch (error) {
-    log?.debug('读取已下载语言插件状态失败，使用空集合', {
+    log.debug('读取已下载语言插件状态失败，使用空集合', {
       error: String(error),
     })
     return new Set()

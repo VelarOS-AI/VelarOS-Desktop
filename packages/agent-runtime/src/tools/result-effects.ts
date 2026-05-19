@@ -62,7 +62,7 @@ type NoticeLike = Extract<AgentEvent, { type: 'notice' }>
 function readChangedRoot(record: Nullable<Record<string, unknown>>): Nullable<string> {
   if (!record) return null
   const v = record['_changedRoot']
-  return typeof v === 'string' && v.trim() ? v : null
+  return isNonBlankString(v) ? v : null
 }
 
 /**
@@ -96,7 +96,7 @@ function extractNoticeFields(result: unknown): {
   const cleanRecord: Record<string, unknown> = {}
   for (const [key, val] of Object.entries(record)) {
     if ((noticeKeys as readonly string[]).includes(key)) {
-      if (val && typeof val === 'object') {
+      if (val &&isObject(val)) {
         notices.push({ type: 'notice', kind: kindMap[key], payload: val })
       }
     } else {
@@ -138,9 +138,9 @@ function computeEffects(
     const fileChanged =
       Object.is(changed, true) ||
       // @velaros/workspace kernel: changedFiles is string[]
-      (Array.isArray(record?.changedFiles) && (record.changedFiles as unknown[]).length > 0) ||
+      (isArray(record?.changedFiles) && (record.changedFiles).length > 0) ||
       // Legacy: changedFiles was a number
-      (typeof record?.changedFiles === 'number' && record.changedFiles > 0)
+      (isNumber(record?.changedFiles) && record.changedFiles > 0)
     if (!fileChanged) return {}
     const changedRoot = readChangedRoot(record)
     return { workspaceRefresh: true, fileChanged: true, ...(changedRoot ? { changedRoot } : {}) }

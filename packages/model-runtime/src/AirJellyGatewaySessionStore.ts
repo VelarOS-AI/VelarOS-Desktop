@@ -79,7 +79,7 @@ class AirJellyGatewaySessionStore {
         return direct
       }
 
-      if (raw && typeof raw === 'object') {
+      if (raw &&isObject(raw)) {
         for (const value of Object.values(raw)) {
           const nested = this.normalizeSession(value)
           if (nested) {
@@ -101,7 +101,7 @@ class AirJellyGatewaySessionStore {
       return null
     }
 
-    if (typeof value === 'string') {
+    if (isString(value)) {
       try {
         return this.normalizeSession(JSON.parse(value) as unknown)
       } catch (error) {
@@ -110,7 +110,7 @@ class AirJellyGatewaySessionStore {
       }
     }
 
-    if (typeof value !== 'object') {
+    if (!isObject(value)) {
       return null
     }
 

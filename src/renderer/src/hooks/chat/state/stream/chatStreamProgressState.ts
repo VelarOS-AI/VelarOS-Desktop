@@ -143,19 +143,18 @@ export function applyReconnectingState(
   payload: StreamReconnectingPayload
 ): ChatStreamSessionUpdateResult {
   const attempt = payload.attempt ?? session.runtime.connectionRetryAttempt ?? 1
-  const maxAttempts =
-    typeof payload.maxAttempts === 'number'
+  const maxAttempts =isNumber(payload.maxAttempts)
       ? payload.maxAttempts
-      : payload.maxAttempts == null
+      : !isPresent(payload.maxAttempts)
         ? null
         : session.runtime.connectionRetryMaxAttempts
   const errorMessage = payload.message?.trim() || null
 
   const reconnectingTracePayload: Omit<ChatTraceEvent, 'id' | 'kind' | 'timestamp'> = {}
-  if (session.runtime.activeTurn != null) {
+  if (isPresent(session.runtime.activeTurn)) {
     reconnectingTracePayload.turn = session.runtime.activeTurn
   }
-  if (errorMessage != null) {
+  if (isPresent(errorMessage)) {
     reconnectingTracePayload.summary = errorMessage
   }
 
@@ -165,7 +164,7 @@ export function applyReconnectingState(
         status: 'running',
         isContextCompacting: false,
         connectionRetryAttempt: attempt,
-        connectionRetryMaxAttempts: (isPresent(maxAttempts) ? maxAttempts : null),
+        connectionRetryMaxAttempts: (toNullable(maxAttempts)),
         connectionRetryMessage: errorMessage,
       }),
       'reconnecting',

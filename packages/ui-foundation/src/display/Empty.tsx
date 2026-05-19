@@ -37,10 +37,10 @@ export const Empty = memo(
     ...props
   }: EmptyProps): React.ReactElement => (
     <div data-slot="empty" className={cn('velar-empty', className)} {...props}>
-      {image != null ? <div className={emptyVariants({ imageSize })}>{image}</div> : null}
-      {title != null ? <div className={'velar-empty-title'}>{title}</div> : null}
-      {description != null ? <div className={'velar-empty-description'}>{description}</div> : null}
-      {extra != null || children != null ? (
+      {isPresent(image) ? <div className={emptyVariants({ imageSize })}>{image}</div> : null}
+      {isPresent(title) ? <div className={'velar-empty-title'}>{title}</div> : null}
+      {isPresent(description) ? <div className={'velar-empty-description'}>{description}</div> : null}
+      {isPresent(extra) || isPresent(children) ? (
         <div className={'velar-empty-footer'}>
           {extra}
           {children}

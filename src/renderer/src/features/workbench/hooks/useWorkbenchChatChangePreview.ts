@@ -80,7 +80,7 @@ function pickPreviewItem(
     }
   }
 
-  return (isPresent(items[0]) ? items[0] : null)
+  return (toNullable(items[0]))
 }
 
 export function useWorkbenchChatChangePreview({
@@ -104,7 +104,7 @@ export function useWorkbenchChatChangePreview({
   >(() => new Map())
   const runStartedAt = session.runtime.lastRunStartedAt
   const runKey = session.kind === 'chat' && runStartedAt ? `${session.id}:${runStartedAt}` : null
-  const baselineItems = runKey ? ((<T,>(value: T) => (isPresent(value) ? value : null))(baselineItemsByRunKey.get(runKey))) : null
+  const baselineItems = runKey ? (toNullable(baselineItemsByRunKey.get(runKey))) : null
   const baselineMap = useMemo(
     () => (baselineItems ? buildChangeBaselineMap(baselineItems) : null),
     [baselineItems]

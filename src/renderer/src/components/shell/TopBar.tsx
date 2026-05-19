@@ -80,7 +80,7 @@ export function TopBar({ meta, actions }: TopBarProps): ReactElement {
   const status = meta?.status
   const onClearChat = actions?.onClearChat
   const onClearChatLatest = useLatest(onClearChat)
-  const isClearDisabled = actions?.isClearDisabled ?? false
+  const isClearDisabled =!!actions?.isClearDisabled
   const rightSlot = actions?.rightSlot
 
   const statusTooltip = status?.detail ? `${status.label}: ${status.detail}` : status?.label

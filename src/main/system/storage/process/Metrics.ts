@@ -52,11 +52,11 @@ class ProcessMetrics {
       memoryUsedBytes,
       memoryTotalBytes,
       memoryUsagePercent,
-      swapUsedBytes: (isPresent(swapStats?.usedBytes) ? swapStats?.usedBytes : null),
-      swapTotalBytes: (isPresent(swapStats?.totalBytes) ? swapStats?.totalBytes : null),
+      swapUsedBytes: (toNullable(swapStats?.usedBytes)),
+      swapTotalBytes: (toNullable(swapStats?.totalBytes)),
       swapUsagePercent,
-      diskUsedBytes: (isPresent(diskStats?.usedBytes) ? diskStats?.usedBytes : null),
-      diskTotalBytes: (isPresent(diskStats?.totalBytes) ? diskStats?.totalBytes : null),
+      diskUsedBytes: (toNullable(diskStats?.usedBytes)),
+      diskTotalBytes: (toNullable(diskStats?.totalBytes)),
       diskUsagePercent:
         diskStats && diskStats.totalBytes > 0
           ? (diskStats.usedBytes / diskStats.totalBytes) * 100
@@ -194,7 +194,7 @@ class ProcessMetrics {
     warnThreshold: number,
     highThreshold: number
   ): SystemMetricLevel {
-    if (value == null || !Number.isFinite(value)) {
+    if (!isPresent(value) || !Number.isFinite(value)) {
       return 'unknown'
     }
 

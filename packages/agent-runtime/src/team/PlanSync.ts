@@ -45,7 +45,7 @@ class PlanSync {
     const repairNodeIds = new Set(repairPlan.taskNodes.map((node) => node.id))
     const insertIndex = plan.taskNodes.findIndex((node) => node.id === failedNode.id)
     const safeInsertIndex = insertIndex >= 0 ? insertIndex + 1 : plan.taskNodes.length
-    const latestRepairNodeId = (<T,>(value: T) => (isPresent(value) ? value : null))(repairPlan.taskNodes.at(-1)?.id)
+    const latestRepairNodeId = toNullable(repairPlan.taskNodes.at(-1)?.id)
     // 原本依赖 failedNode 的后续节点，改为依赖修复计划最后一个节点。
     const remainingNodes = plan.taskNodes.slice(safeInsertIndex).map((node) => {
       if (

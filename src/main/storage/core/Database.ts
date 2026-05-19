@@ -71,7 +71,7 @@ class DatabaseManager extends Singleton {
     database.pragma('temp_store = MEMORY')
 
     log.info('database connection configured', {
-      journalMode: typeof journalMode === 'string' ? journalMode : 'unknown',
+      journalMode:isString(journalMode) ? journalMode : 'unknown',
     })
   }
 }

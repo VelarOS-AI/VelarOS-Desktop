@@ -124,7 +124,7 @@ export function DevConsolePagePresentation(): ReactElement {
       }}
     />
   )
-  const targetChatStatus = (isPresent(targetChatResult?.status) ? targetChatResult?.status : null)
+  const targetChatStatus = (toNullable(targetChatResult?.status))
   const targetChatRuntime = useMemo<ChatRuntimeState>(() => {
     const isRunning = isTargetChatSending || targetChatStatus?.isStreaming
 
@@ -135,8 +135,8 @@ export function DevConsolePagePresentation(): ReactElement {
       completedTurns: targetChatTranscript.filter(
         (entry: TargetChatTranscriptEntry) => entry.role === 'user'
       ).length,
-      lastError: (isPresent(targetChatResult?.error) ? targetChatResult?.error : null),
-      lastRunFinishedAt: (isPresent(targetChatResult?.generatedAt) ? targetChatResult?.generatedAt : null),
+      lastError: (toNullable(targetChatResult?.error)),
+      lastRunFinishedAt: (toNullable(targetChatResult?.generatedAt)),
     }
   }, [
     isTargetChatSending,

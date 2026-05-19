@@ -27,7 +27,7 @@ export function createDefaultMemoryPromotionMeta(): MemoryPromotionMeta {
 }
 
 function normalizeKnowledgeDocumentIds(value: unknown): Nullable<string[]> {
-  if (!Array.isArray(value)) {
+  if (!isArray(value)) {
     return null
   }
 
@@ -35,7 +35,7 @@ function normalizeKnowledgeDocumentIds(value: unknown): Nullable<string[]> {
   const seen = new Set<string>()
 
   for (const item of value) {
-    if (typeof item !== 'string') {
+    if (!isString(item)) {
       return null
     }
 
@@ -64,16 +64,16 @@ function normalizeKnowledgeDocumentIds(value: unknown): Nullable<string[]> {
 export function parseMemoryPromotionMeta(
   metadata: LooseOptional<JsonObject>
 ): Nullable<MemoryPromotionMeta> {
-  if (!metadata || typeof metadata !== 'object') {
+  if (!metadata || !isObject(metadata)) {
     return null
   }
 
   const raw = metadata[MEMORY_PROMOTION_METADATA_KEY]
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+  if (!isPlainObject(raw)) {
     return null
   }
 
-  const obj = raw as Record<string, unknown>
+  const obj = raw
   if (obj.schemaVersion !== MEMORY_PROMOTION_META_SCHEMA_VERSION) {
     return null
   }
@@ -83,7 +83,7 @@ export function parseMemoryPromotionMeta(
   }
 
   const knowledgeDocumentIds = normalizeKnowledgeDocumentIds(obj.knowledgeDocumentIds)
-  if (knowledgeDocumentIds == null) {
+  if (!isPresent(knowledgeDocumentIds)) {
     return null
   }
 
@@ -102,7 +102,7 @@ export function parseMemoryPromotionMeta(
 
   let workspaceRoot: string | undefined
   if (isPresent(obj.workspaceRoot)) {
-    if (typeof obj.workspaceRoot !== 'string') {
+    if (!isString(obj.workspaceRoot)) {
       return null
     }
     const wr = obj.workspaceRoot.trim()
@@ -114,7 +114,7 @@ export function parseMemoryPromotionMeta(
 
   let updatedAt: number | undefined
   if (isPresent(obj.updatedAt)) {
-    if (typeof obj.updatedAt !== 'number' || !Number.isFinite(obj.updatedAt)) {
+    if (!isFiniteNumber(obj.updatedAt)) {
       return null
     }
     updatedAt = obj.updatedAt
@@ -122,7 +122,7 @@ export function parseMemoryPromotionMeta(
 
   let note: string | undefined
   if (isPresent(obj.note)) {
-    if (typeof obj.note !== 'string') {
+    if (!isString(obj.note)) {
       return null
     }
     const n = obj.note.trim()
@@ -137,7 +137,7 @@ export function parseMemoryPromotionMeta(
     state: obj.state,
     knowledgeDocumentIds,
     ...(workspaceRoot ? { workspaceRoot } : {}),
-    ...(updatedAt != null ? { updatedAt } : {}),
+    ...(isPresent(updatedAt) ? { updatedAt } : {}),
     ...(note ? { note } : {}),
   }
 }
@@ -150,7 +150,7 @@ export function normalizeMemoryPromotionMetaForWrite(
   input: MemoryPromotionMeta
 ): MemoryPromotionMeta {
   const knowledgeDocumentIds = normalizeKnowledgeDocumentIds(input.knowledgeDocumentIds)
-  if (knowledgeDocumentIds == null) {
+  if (!isPresent(knowledgeDocumentIds)) {
     throw new Error('MemoryPromotionMeta.knowledgeDocumentIds 必须为字符串数组')
   }
 
@@ -198,7 +198,7 @@ export function normalizeMemoryPromotionMetaForWrite(
 
   let updatedAt: number | undefined
   if (isPresent(input.updatedAt)) {
-    if (typeof input.updatedAt !== 'number' || !Number.isFinite(input.updatedAt)) {
+    if (!isFiniteNumber(input.updatedAt)) {
       throw new Error('MemoryPromotionMeta.updatedAt 非法')
     }
     updatedAt = input.updatedAt
@@ -209,7 +209,7 @@ export function normalizeMemoryPromotionMetaForWrite(
     state: input.state,
     knowledgeDocumentIds,
     ...(workspaceRoot ? { workspaceRoot } : {}),
-    ...(updatedAt != null ? { updatedAt } : {}),
+    ...(isPresent(updatedAt) ? { updatedAt } : {}),
     ...(note ? { note } : {}),
   }
 }

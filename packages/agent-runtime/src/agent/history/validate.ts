@@ -82,7 +82,7 @@ export function validateModelHistory(
     }
 
     if (role === 'assistant') {
-      if (!Array.isArray(message.content)) {
+      if (!isArray(message.content)) {
         return
       }
 
@@ -118,7 +118,7 @@ export function validateModelHistory(
       return
     }
 
-    if (!Array.isArray(message.content)) {
+    if (!isArray(message.content)) {
       addIssue(issues, messageIndex, role, 'tool 消息 content 必须是 tool-result 数组')
       return
     }

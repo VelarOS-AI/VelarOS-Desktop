@@ -32,7 +32,7 @@ export const Divider = memo(
       )
     }
 
-    if (children == null) {
+    if (!isPresent(children)) {
       return (
         <div
           data-slot="divider"

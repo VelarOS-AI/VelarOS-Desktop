@@ -124,7 +124,7 @@ const showWidget: VelaTool<ShowWidgetInput> = {
       // title 用 snake_case，这里替换下划线得到用户可读形式；display_title 已是
       // 本地化文案，保留原样以免误改用户提供的标题。
       title: title.replaceAll('_', ' '),
-      displayTitle: (isPresent(display_title) ? display_title : null),
+      displayTitle: (toNullable(display_title)),
       width: width ?? 800,
       height: height ?? 400,
     }

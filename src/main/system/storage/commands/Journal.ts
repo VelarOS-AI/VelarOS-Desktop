@@ -124,8 +124,8 @@ class CommandJournal extends Singleton {
         result.signal,
         result.timedOut ? 1 : 0,
         result.success ? 1 : 0,
-        (isPresent(result.backgroundProcess?.pid) ? result.backgroundProcess?.pid : null),
-        (<T,>(value: T) => (isPresent(value) ? value : null))(result.backgroundProcess?.logPath ?? result.logPath),
+        (toNullable(result.backgroundProcess?.pid)),
+        toNullable(result.backgroundProcess?.logPath ?? result.logPath),
         this.truncatePreview(result.stdout),
         this.truncatePreview(result.stderr),
         result.truncated ? 1 : 0,
@@ -154,7 +154,7 @@ class CommandJournal extends Singleton {
       whereParts.push('(success = 0 OR timed_out = 1)')
     }
 
-    if (typeof options.background === 'boolean') {
+    if (isBoolean(options.background)) {
       whereParts.push('background = ?')
       params.push(options.background ? 1 : 0)
     }
@@ -207,7 +207,7 @@ class CommandJournal extends Singleton {
 
   /** 根据 finished/timedOut/success 推导命令状态。 */
   private resolveStatus(row: CommandRunRow): SystemCommandRunStatus {
-    if (row.finished_at == null) {
+    if (!isPresent(row.finished_at)) {
       return 'running'
     }
 
@@ -222,8 +222,8 @@ class CommandJournal extends Singleton {
   private parseIssues(value: string): string[] {
     try {
       const parsed = JSON.parse(value)
-      return Array.isArray(parsed)
-        ? parsed.filter((item): item is string => typeof item === 'string')
+      return isArray(parsed)
+        ? parsed.filter((item): item is string =>isString(item))
         : []
     } catch (error) {
       log.debug('解析命令验证问题列表失败，按空列表处理', {

@@ -6,13 +6,13 @@ import {
 } from './Limits'
 
 function clampMaxChars(value: LooseOptional<number>): number {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0
+  return isFiniteNumber(value) && value > 0
     ? Math.min(Math.floor(value), MaxRetrieveChars)
     : DefaultMaxRetrieveChars
 }
 
 function clampMaxResults(value: LooseOptional<number>): number {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0
+  return isFiniteNumber(value) && value > 0
     ? Math.min(Math.floor(value), MaxSearchResults)
     : DefaultSearchResults
 }
@@ -23,7 +23,7 @@ function truncate(value: string, maxChars: number): string {
 }
 
 function stringifyPayload(value: unknown, maxChars: number): string {
-  if (typeof value === 'string') {
+  if (isString(value)) {
     return truncate(value, maxChars)
   }
 

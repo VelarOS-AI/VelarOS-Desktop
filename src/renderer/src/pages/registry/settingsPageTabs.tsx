@@ -96,8 +96,7 @@ export function getVisibleSettingsTabDefinitions(
 }
 
 export function isSettingsTab(value: LooseOptional<string>): value is SettingsTab {
-  return (
-    typeof value === 'string' &&
+  return (isString(value) &&
     SettingsTabDefinitions.some((definition) => definition.value === value)
   )
 }
@@ -109,8 +108,7 @@ export function isSettingsTabVisible(value: SettingsTab, debugFeaturesEnabled: b
 }
 
 export function isSettingsFocusTarget(value: LooseOptional<string>): value is SettingsFocusTarget {
-  return (
-    typeof value === 'string' &&
+  return (isString(value) &&
     SettingsFocusTargetDefinitions.some((definition) => definition.value === value)
   )
 }

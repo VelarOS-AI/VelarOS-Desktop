@@ -22,7 +22,7 @@ export class OrchestratorPhaseDriver {
 
   public advance(to: OrchestratorPhase, phaseRunId: string, reason?: string): OrchestratorPhaseTransition {
     const snapshot = this.runtime.getSnapshot()
-    const allowed = LEGAL_FORWARD_TRANSITIONS[snapshot.phase]?.includes(to) ?? false
+    const allowed =!!LEGAL_FORWARD_TRANSITIONS[snapshot.phase]?.includes(to)
     if (!allowed) {
       throw new AppError(
         'VALIDATION',

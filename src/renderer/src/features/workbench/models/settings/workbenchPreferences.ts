@@ -31,7 +31,7 @@ const WorkbenchDensities = new Set<WorkbenchDensity>(['compact', 'balanced', 'co
 const WorkbenchAccents = new Set<WorkbenchAccent>(['blue', 'teal', 'amber', 'violet'])
 
 function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
+  if (!isFiniteNumber(value)) {
     return fallback
   }
 
@@ -43,7 +43,7 @@ function normalizeChoice<T extends string>(
   allowed: ReadonlySet<T>,
   fallback: T
 ): T {
-  return typeof value === 'string' && allowed.has(value as T) ? (value as T) : fallback
+  return isString(value) && allowed.has(value as T) ? (value as T) : fallback
 }
 
 export function normalizeWorkbenchPreferences(

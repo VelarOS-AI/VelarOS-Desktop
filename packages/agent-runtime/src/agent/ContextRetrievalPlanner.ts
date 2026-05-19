@@ -95,7 +95,7 @@ class ContextRetrievalPlanner {
           estimatedChars: estimateSerializedChars(toolCall.serializedResult ?? toolCall.args),
           priority: messageIndex * 10 + toolIndex,
           metadata: {
-            hasSerializedResult: typeof toolCall.serializedResult === 'string',
+            hasSerializedResult:isString(toolCall.serializedResult),
           },
         })
       })
@@ -116,8 +116,7 @@ class ContextRetrievalPlanner {
 
     const firstMessage = history[0]
     if (
-      firstMessage?.role === 'assistant' &&
-      typeof firstMessage.content === 'string' &&
+      firstMessage?.role === 'assistant' &&isString(firstMessage.content) &&
       isContextOSGeneratedAssistantMessage(firstMessage)
     ) {
       return [

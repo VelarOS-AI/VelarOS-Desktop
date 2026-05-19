@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 
 import type BetterSqlite3 from 'better-sqlite3'
 
+import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
+
 import { AppError } from '@shared/error'
 import type {
   SelfIterationAppendEventRequest,
@@ -167,7 +169,7 @@ class SelfIterationRunStore extends Singleton {
       runId: input.runId,
       kind: input.kind,
       title: input.title,
-      summary: (isPresent(input.summary) ? input.summary : null),
+      summary: (toNullable(input.summary)),
       payload: input.payload ?? {},
       createdAt: now,
     }
@@ -378,7 +380,7 @@ class SelfIterationRunStore extends Singleton {
   private parsePayload(value: string): Record<string, unknown> {
     try {
       const parsed = JSON.parse(value)
-      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+      return asRecord(parsed) ?? {}
     } catch (error) {
       log.debug('解析自迭代事件载荷失败', { error })
       return {}

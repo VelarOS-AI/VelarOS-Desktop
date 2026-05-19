@@ -292,7 +292,7 @@ class KnowledgeRepo {
       params.push(...options.statuses)
     }
 
-    if ((options.includeOutdated ?? false) && runtime) {
+    if ((!!options.includeOutdated) && runtime) {
       // ready 文档也可能因为 chunk 策略或 embedding runtime 变化而过期。
       candidateFilters.push(
         `

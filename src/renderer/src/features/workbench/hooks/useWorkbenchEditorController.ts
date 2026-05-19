@@ -338,7 +338,7 @@ export function useWorkbenchEditorController({
       return
     }
 
-    const nextSelectedTab = (isPresent(remainingTabs[0]) ? remainingTabs[0] : null)
+    const nextSelectedTab = (toNullable(remainingTabs[0]))
     if (!nextSelectedTab) {
       setSelectedFilePath(null)
       setSelectedFile(null)
@@ -376,7 +376,7 @@ export function useWorkbenchEditorController({
       return
     }
 
-    const nextSelectedTab = (<T,>(value: T) => (isPresent(value) ? value : null))(remainingTabs[Math.max(0, closingIndex - 1)] ?? remainingTabs[0])
+    const nextSelectedTab = toNullable(remainingTabs[Math.max(0, closingIndex - 1)] ?? remainingTabs[0])
     if (!nextSelectedTab) {
       setSelectedFilePath(null)
       setSelectedFile(null)
@@ -414,7 +414,7 @@ export function useWorkbenchEditorController({
       return
     }
 
-    const nextSelectedTab = (isPresent(dirtyTabs[0]) ? dirtyTabs[0] : null)
+    const nextSelectedTab = (toNullable(dirtyTabs[0]))
     if (!nextSelectedTab) {
       setSelectedFilePath(null)
       setSelectedFile(null)

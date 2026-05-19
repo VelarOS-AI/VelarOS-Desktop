@@ -147,11 +147,11 @@ function readJsonBody(request: IncomingMessage): Promise<Record<string, unknown>
       try {
         const raw = Buffer.concat(chunks).toString('utf-8').trim()
         const value = raw ? JSON.parse(raw) : {}
-        if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        if (!isPlainObject(value)) {
           rejectBody(new AppError('VALIDATION', 'JSON request body must be an object.'))
           return
         }
-        resolveBody(value as Record<string, unknown>)
+        resolveBody(value)
       } catch (error) {
         log.warn('invalid self-iteration app gateway JSON request body', {
           error: AppError.getMessage(error),
@@ -185,7 +185,7 @@ function matchTaskId(pathname: string): Nullable<string> {
 
 function normalizeExecutionRequest(body: Record<string, unknown>): SelfIterationTaskExecutionRequest {
   const maybeRequest = body.request
-  if (maybeRequest && typeof maybeRequest === 'object' && !Array.isArray(maybeRequest)) {
+  if (isPlainObject(maybeRequest)) {
     return body as unknown as SelfIterationTaskExecutionRequest
   }
 
@@ -198,7 +198,7 @@ function normalizePreparationRequest(
   body: Record<string, unknown>
 ): SelfIterationTaskRunPreparationRequest {
   const maybeRequest = body.request
-  if (maybeRequest && typeof maybeRequest === 'object' && !Array.isArray(maybeRequest)) {
+  if (isPlainObject(maybeRequest)) {
     return body as unknown as SelfIterationTaskRunPreparationRequest
   }
 
@@ -271,7 +271,7 @@ class SelfIterationAppTaskServer {
       server.once('error', rejectListen)
       server.listen(this.options.port, this.options.host, () => {
         const address = server.address()
-        this.actualPort = typeof address === 'object' && address ? address.port : this.options.port
+        this.actualPort = isObject(address) ? address.port : this.options.port
         resolveListen()
       })
     })

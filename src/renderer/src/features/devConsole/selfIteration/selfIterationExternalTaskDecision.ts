@@ -30,23 +30,17 @@ export interface SelfIterationExternalTaskDecision {
 }
 
 function asString(value: unknown): Nullable<string> {
-  return typeof value === 'string' ? value : null
+  return isString(value) ? value : null
 }
 
 function asStringArray(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []
+  return isArray(value) ? value.filter((entry): entry is string => isString(entry)) : []
 }
 
 function isTaskRequest(value: unknown): value is SelfIterationTaskRequest {
   const request = asRecord(value)
   return (
-    !!request &&
-    typeof request.objective === 'string' &&
-    typeof request.mode === 'string' &&
-    typeof request.workspaceRoot === 'string' &&
-    typeof request.maxRounds === 'number' &&
-    typeof request.qualityPolicy === 'string' &&
-    typeof request.allowPromotion === 'boolean'
+    !!request &&isString(request.objective) &&isString(request.mode) &&isString(request.workspaceRoot) &&isNumber(request.maxRounds) &&isString(request.qualityPolicy) &&isBoolean(request.allowPromotion)
   )
 }
 
@@ -54,11 +48,7 @@ function isTaskEvaluation(value: unknown): value is SelfIterationTaskEvaluation 
   const evaluation = asRecord(value)
   return (
     !!evaluation &&
-    evaluation.kind === 'velaros.selfIterationTaskEvaluation' &&
-    typeof evaluation.outcome === 'string' &&
-    typeof evaluation.primaryCategory === 'string' &&
-    typeof evaluation.confidence === 'string' &&
-    typeof evaluation.summary === 'string'
+    evaluation.kind === 'velaros.selfIterationTaskEvaluation' &&isString(evaluation.outcome) &&isString(evaluation.primaryCategory) &&isString(evaluation.confidence) &&isString(evaluation.summary)
   )
 }
 
@@ -75,7 +65,7 @@ function requestFromDispatch(value: unknown): Nullable<SelfIterationTaskRequest>
     objective,
     mode: mode as SelfIterationTaskRequest['mode'],
     workspaceRoot,
-    maxRounds: typeof dispatch.maxRounds === 'number' ? dispatch.maxRounds : 1,
+    maxRounds:isNumber(dispatch.maxRounds) ? dispatch.maxRounds : 1,
     qualityPolicy: qualityPolicy as SelfIterationTaskRequest['qualityPolicy'],
     allowPromotion: !!dispatch.allowPromotion,
     requiredEvidence: asStringArray(dispatch.requiredEvidence) as SelfIterationTaskRequest['requiredEvidence'],

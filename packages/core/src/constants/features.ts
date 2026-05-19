@@ -1,3 +1,5 @@
+import { isBoolean } from '../typeGuards'
+
 declare const __VELAROS_ENABLE_AIRJELLY__: boolean | undefined
 
 function getNodeEnv(): string | undefined {
@@ -8,10 +10,9 @@ export function resolveDevOnlyGatewayProviderEnabled(
   defineValue: unknown,
   nodeEnv?: string
 ): boolean {
-  return typeof defineValue === 'boolean' ? defineValue : nodeEnv !== 'production'
+  return isBoolean(defineValue) ? defineValue : nodeEnv !== 'production'
 }
 
-export const DevOnlyGatewayProviderEnabled = resolveDevOnlyGatewayProviderEnabled(
-  typeof __VELAROS_ENABLE_AIRJELLY__ === 'boolean' ? __VELAROS_ENABLE_AIRJELLY__ : undefined,
+export const DevOnlyGatewayProviderEnabled = resolveDevOnlyGatewayProviderEnabled(isBoolean(__VELAROS_ENABLE_AIRJELLY__) ? __VELAROS_ENABLE_AIRJELLY__ : undefined,
   getNodeEnv() || undefined
 )

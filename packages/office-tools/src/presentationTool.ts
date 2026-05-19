@@ -209,7 +209,7 @@ const createPresentationSchema = z
   })
   .refine(
     (input) =>
-      isPresent(input.slides) || (typeof input.content === 'string' && input.content.trim()),
+      isPresent(input.slides) || (isNonBlankString(input.content)),
     { path: ['slides'], message: 'slides 或 content 至少提供一个。' }
   )
 
@@ -287,9 +287,9 @@ const PresentationTemplatePalettes: Record<PresentationTemplate, PresentationTem
 
 /** 将输入统一转成 PresentationSlideInput 列表。 */
 function normalizePresentationSlides(input: CreatePresentationInput): PresentationSlideInput[] {
-  if (Array.isArray(input.slides)) return input.slides
-  const content = typeof input.slides === 'string' ? input.slides : input.content
-  if (typeof content !== 'string') return []
+  if (isArray(input.slides)) return input.slides
+  const content =isString(input.slides) ? input.slides : input.content
+  if (!isString(content)) return []
   return parsePresentationContentToSlides(content, input.title, input.template ?? 'modern')
 }
 
@@ -665,8 +665,7 @@ function addSlideElements(slide: PptxGenJS.Slide, elements: PptElement[]): void 
     switch (el.kind) {
       case 'text': {
         // value 可以是普通字符串，也可以是 pptxgenjs rich text 数组。
-        const textValue =
-          typeof el.value === 'string'
+        const textValue =isString(el.value)
             ? el.value
             : (el.value).map((p) => ({ text: p.text, options: p.options ?? {} }))
         slide.addText(textValue, {

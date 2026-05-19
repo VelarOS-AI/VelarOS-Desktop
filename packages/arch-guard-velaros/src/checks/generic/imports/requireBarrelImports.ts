@@ -40,12 +40,14 @@ const requireBarrelImports = defineCheck({
       for (const specifier of imports) {
         const barrel = entries[specifier]
         if (!barrel) continue
+        const fixStartOffset = lastQuotedSpecifierOffset(source, specifier)
         section.add({
           ruleId: 'deep-import',
           message: `${relPath} imports deep "${specifier}". Use barrel "${barrel}" instead.`,
           file: relPath,
           suggestion: `import from "${barrel}"`,
           fingerprintInput: `${relPath}::${specifier}`,
+          fixStartOffset,
           applyFix: (fixCtx) => {
             const text = fixCtx.readTextFile(relPath)
             const next = replaceModuleSpecifierLiterals(text, specifier, barrel)
@@ -58,3 +60,9 @@ const requireBarrelImports = defineCheck({
 })
 
 export { requireBarrelImports }
+
+function lastQuotedSpecifierOffset(source: string, specifier: string): number {
+  const a = source.lastIndexOf(`'${specifier}'`)
+  const b = source.lastIndexOf(`"${specifier}"`)
+  return Math.max(a, b)
+}

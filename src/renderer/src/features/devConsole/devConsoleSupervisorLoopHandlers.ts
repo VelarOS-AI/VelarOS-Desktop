@@ -119,7 +119,7 @@ export function createDevConsoleSupervisorLoopHandlers(
           maxRounds: plan.maxRounds,
           reason,
         },
-        clearComposer: opts.clearComposer ?? false,
+        clearComposer:!!opts.clearComposer,
         armAutoRepair: true,
       })
 

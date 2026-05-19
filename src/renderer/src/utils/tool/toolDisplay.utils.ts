@@ -1,7 +1,7 @@
 import type { AppLocale } from '@shared/types'
 import { translateMessage } from '@/i18n'
 
-const log = globalThis.Log != null ? globalThis.Log.tag('tool-display-utils') : null
+const log = Log.tag('tool-display-utils')
 
 /** Default max chars before truncation in command stdout/stderr and related debug views. */
 export const DEFAULT_COMMAND_TOOL_DISPLAY_MAX_CHARS = 6000
@@ -11,11 +11,11 @@ export const DEFAULT_TOOL_JSON_PREVIEW_MAX_CHARS = 8000
 
 export function formatUnknownPayload(value: unknown): string {
   if (!isPresent(value)) return '—'
-  if (typeof value === 'string') return value
+  if (isString(value)) return value
   try {
     return JSON.stringify(value, null, 2)
   } catch (error) {
-    log?.debug('序列化工具展示 payload 失败，使用字符串兜底', {
+    log.debug('序列化工具展示 payload 失败，使用字符串兜底', {
       error: String(error),
     })
     return String(value)

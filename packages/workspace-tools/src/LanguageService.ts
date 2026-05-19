@@ -163,7 +163,7 @@ class LanguageServiceRegistry {
   }
 
   public getService(id: string): Nullable<LanguageNavigationService> {
-    return (<T,>(value: T) => (isPresent(value) ? value : null))(this.services.get(id))
+    return toNullable(this.services.get(id))
   }
 }
 

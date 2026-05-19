@@ -64,8 +64,8 @@ class TeamPlanNodes {
       allowedCapabilities: input.allowedCapabilities,
       readScopes,
       writeScope: input.writeScope,
-      workspaceTarget: (isPresent(input.workspaceTarget) ? input.workspaceTarget : null),
-      repairWorkspaceTarget: (isPresent(input.repairWorkspaceTarget) ? input.repairWorkspaceTarget : null),
+      workspaceTarget: (toNullable(input.workspaceTarget)),
+      repairWorkspaceTarget: (toNullable(input.repairWorkspaceTarget)),
       artifactSchema,
       contract,
       retryPolicy: {
@@ -94,7 +94,7 @@ class TeamPlanNodes {
         input.contract?.inputs ??
         [
           `任务目标：${input.objective}`,
-          `目标工作区：${this.formatWorkspaceTarget((isPresent(input.workspaceTarget) ? input.workspaceTarget : null))}`,
+          `目标工作区：${this.formatWorkspaceTarget((toNullable(input.workspaceTarget)))}`,
           `可读范围：${input.readScopes.join(', ') || '无'}`,
           `可写范围：${input.writeScope ?? '无'}`,
           `授权能力：${input.allowedCapabilities.join(', ') || '无'}`,
@@ -168,8 +168,8 @@ class TeamPlanNodes {
       writeScope: 'browser',
       workspaceTarget: {
         kind: 'browser-site',
-        rootPath: (isPresent(browserSiteContext?.workspaceRoot) ? browserSiteContext?.workspaceRoot : null),
-        browserUrl: (isPresent(browserSiteContext?.url) ? browserSiteContext?.url : null),
+        rootPath: (toNullable(browserSiteContext?.workspaceRoot)),
+        browserUrl: (toNullable(browserSiteContext?.url)),
       },
       retryMaxAttempts: 1,
       replanOnFailure: false,
@@ -202,8 +202,8 @@ class TeamPlanNodes {
       writeScope: 'browser',
       workspaceTarget: {
         kind: 'browser-site',
-        rootPath: (isPresent(input.browserSiteContext?.workspaceRoot) ? input.browserSiteContext?.workspaceRoot : null),
-        browserUrl: (isPresent(input.browserSiteContext?.url) ? input.browserSiteContext?.url : null),
+        rootPath: (toNullable(input.browserSiteContext?.workspaceRoot)),
+        browserUrl: (toNullable(input.browserSiteContext?.url)),
       },
       repairWorkspaceTarget: input.repairWorkspaceTarget,
       retryMaxAttempts: 1,

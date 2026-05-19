@@ -14,7 +14,7 @@ const RESULT_SUMMARY_LIMIT = 180
 const RESULT_DETAILS_LIMIT = 1200
 const VERIFICATION_SUMMARY_LIMIT = 500
 const MAX_CHANGED_FILES = 8
-const log = globalThis.Log != null ? globalThis.Log.tag('workbench-action-result-evidence') : null
+const log = Log.tag('workbench-action-result-evidence')
 
 export interface WorkbenchActionRunVerificationEvidence {
   command: Nullable<string>
@@ -71,14 +71,14 @@ function readResultRecord(block: ToolCallBlock): Nullable<Record<string, unknown
     return result
   }
 
-  if (typeof block.serializedResult !== 'string' || !block.serializedResult.trim()) {
+  if (!isNonBlankString(block.serializedResult)) {
     return null
   }
 
   try {
     return asRecord(JSON.parse(block.serializedResult))
   } catch (error) {
-    log?.debug('解析 action 工具结果失败，跳过结构化证据', {
+    log.debug('解析 action 工具结果失败，跳过结构化证据', {
       error: String(error),
     })
     return null
@@ -124,7 +124,7 @@ function buildCommandEvidence(block: ToolCallBlock): Nullable<WorkbenchActionRun
   }
 
   const exitCode = readNumber(result, 'exitCode')
-  const success = readBoolean(result, 'success') ?? (exitCode == null ? null : exitCode === 0)
+  const success = readBoolean(result, 'success') ?? (!isPresent(exitCode) ? null : exitCode === 0)
 
   return {
     command: readCommand(block, result),
@@ -157,7 +157,7 @@ function buildVerificationPlanEvidence(
 
   const result = readResultRecord(block)
   const steps = readRecordsArray(result, 'steps')
-  const lastStep = (isPresent(steps[steps.length - 1]) ? steps[steps.length - 1] : null)
+  const lastStep = (toNullable(steps[steps.length - 1]))
   const lastStepResult = lastStep ? readStepResult(lastStep) : null
   const overallStatus = readString(result, 'overallStatus')
   const explicitSuccess = readBoolean(result, 'success')

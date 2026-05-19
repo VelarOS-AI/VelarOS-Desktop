@@ -176,8 +176,7 @@ const webSearch: VelaTool<WebSearchInput> = {
     pruneSourceCache()
 
     const autoCount = decideSearchResultCount(query)
-    const hintedCount =
-      typeof max_results === 'number' ? Math.max(1, Math.floor(max_results)) : autoCount
+    const hintedCount =isNumber(max_results) ? Math.max(1, Math.floor(max_results)) : autoCount
     const limit = Math.min(WebSearchMaxResultsHardLimit, Math.max(1, hintedCount))
 
     try {

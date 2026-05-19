@@ -32,7 +32,7 @@ async function runWithDirectory<T>(
   const result = await ctx.workspace.runInDirectory(cwd, wrappedAction)
 
   // 把实际写入根路径注入结果，供 ToolResultEffectsHelper 提取 changedRoot。
-  if (capturedRoot && result != null && typeof result === 'object' && !Array.isArray(result)) {
+  if (capturedRoot && isPresent(result) && isPlainObject(result)) {
     ;(result as Record<string, unknown>)['_changedRoot'] = capturedRoot
   }
 

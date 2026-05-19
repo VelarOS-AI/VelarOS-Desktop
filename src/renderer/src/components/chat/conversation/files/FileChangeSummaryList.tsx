@@ -327,7 +327,7 @@ function DiffTable({
     (event: UIEvent<HTMLDivElement>) => {
       pendingScrollTopRef.current = event.currentTarget.scrollTop
 
-      if (scrollFrameRef.current != null) {
+      if (isPresent(scrollFrameRef.current)) {
         return
       }
 
@@ -374,7 +374,7 @@ function DiffTable({
 
   useEffect(
     () => () => {
-      if (scrollFrameRef.current != null) {
+      if (isPresent(scrollFrameRef.current)) {
         scrollFrameRef.current.cancel()
       }
     },

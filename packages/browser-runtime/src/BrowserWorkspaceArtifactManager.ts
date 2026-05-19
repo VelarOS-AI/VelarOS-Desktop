@@ -220,7 +220,7 @@ class BrowserWorkspaceArtifactManager {
   }> {
     const baseSkeleton = buildBrowserRecipeSkeleton(
       input.inspection,
-      (isPresent(input.sourceSnapshotPath) ? input.sourceSnapshotPath : null)
+      (toNullable(input.sourceSnapshotPath))
     )
     // C3: 模板步骤插入 — 将预设模板步骤合并到推导步骤前面，避免模型重复推导常见流程
     const skeleton = input.template
@@ -254,13 +254,8 @@ class BrowserWorkspaceArtifactManager {
       const file = await this.access.readFile(BrowserWorkspaceManifestPath, 1, undefined, 200000)
       const parsed = JSON.parse(file.content) as Partial<BrowserWorkspaceManifest>
       if (
-        parsed.version === BrowserWorkspaceManifestVersion &&
-        typeof parsed.siteUrl === 'string' &&
-        typeof parsed.workspaceRoot === 'string' &&
-        typeof parsed.createdAt === 'number' &&
-        typeof parsed.lastActivatedAt === 'number' &&
-        parsed.directories &&
-        typeof parsed.directories === 'object'
+        parsed.version === BrowserWorkspaceManifestVersion &&isString(parsed.siteUrl) &&isString(parsed.workspaceRoot) &&isNumber(parsed.createdAt) &&isNumber(parsed.lastActivatedAt) &&
+        parsed.directories &&isObject(parsed.directories)
       ) {
         return parsed as BrowserWorkspaceManifest
       }

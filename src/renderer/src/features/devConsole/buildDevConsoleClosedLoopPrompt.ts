@@ -87,6 +87,6 @@ export function buildDevConsoleClosedLoopPrompt(input: BuildDevConsoleClosedLoop
     '',
     formatTargetChatResultForPrompt(targetChatResult),
   ]
-    .filter((line): line is string => line != null)
+    .filter((line): line is string => isPresent(line))
     .join('\n')
 }

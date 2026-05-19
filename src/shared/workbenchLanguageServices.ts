@@ -133,7 +133,7 @@ export function resolveBuiltinWorkbenchLanguageService(
     return null
   }
 
-  return (<T,>(value: T) => (isPresent(value) ? value : null))(BuiltinLanguageServices.find((service) => matchesLanguageService(service, token)))
+  return toNullable(BuiltinLanguageServices.find((service) => matchesLanguageService(service, token)))
 }
 
 export function resolvePluginWorkbenchLanguageService(
@@ -143,5 +143,5 @@ export function resolvePluginWorkbenchLanguageService(
     return null
   }
 
-  return (<T,>(value: T) => (isPresent(value) ? value : null))(PluginLanguageServices.find((service) => matchesLanguageService(service, token)))
+  return toNullable(PluginLanguageServices.find((service) => matchesLanguageService(service, token)))
 }

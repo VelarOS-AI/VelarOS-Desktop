@@ -160,13 +160,13 @@ class RetryPolicy {
     // stream would duplicate tool-use entries and corrupt the conversation.
     // Therefore the `hasToolUse` check always wins, regardless of validation
     // failures.
-    if (options.hasToolUse?.() ?? false) {
+    if (options.hasToolUse?.()) {
       return false
     }
 
     const isArgsValidationFailure = appError.message.includes('Tool arguments validation failed')
 
-    if (!isArgsValidationFailure && (options.hasVisibleOutput?.() ?? false)) {
+    if (!isArgsValidationFailure && (!!options.hasVisibleOutput?.())) {
         return false
       }
 
@@ -226,15 +226,15 @@ class RetryPolicy {
   }
 
   public buildErrorFingerprint(error: unknown, depth = 0): string {
-    if (depth > 4 || error == null) {
+    if (depth > 4 || !isPresent(error)) {
       return ''
     }
 
-    if (typeof error === 'string') {
+    if (isString(error)) {
       return error
     }
 
-    if (typeof error === 'number' || typeof error === 'boolean') {
+    if (isNumber(error) || isBoolean(error)) {
       return String(error)
     }
 
@@ -247,11 +247,9 @@ class RetryPolicy {
       }
       return [
         error.name,
-        error.message,
-        typeof withCause.code === 'string' ? withCause.code : null,
+        error.message,isString(withCause.code) ? withCause.code : null,
         this.buildErrorFingerprint(withCause.cause, depth + 1),
-        this.buildErrorFingerprint(withCause.lastError, depth + 1),
-        Array.isArray(withCause.errors)
+        this.buildErrorFingerprint(withCause.lastError, depth + 1),isArray(withCause.errors)
           ? withCause.errors
               .map((nestedError) => this.buildErrorFingerprint(nestedError, depth + 1))
               .filter(Boolean)
@@ -262,19 +260,12 @@ class RetryPolicy {
         .join(' ')
     }
 
-    if (typeof error === 'object') {
+    if (isObject(error)) {
       const record = error as Record<string, unknown>
-      return [
-        typeof record.name === 'string' ? record.name : null,
-        typeof record.type === 'string' ? record.type : null,
-        typeof record.code === 'string' ? record.code : null,
-        typeof record.message === 'string' ? record.message : null,
-        typeof record.status === 'number' ? String(record.status) : null,
-        typeof record.statusCode === 'number' ? String(record.statusCode) : null,
+      return [isString(record.name) ? record.name : null,isString(record.type) ? record.type : null,isString(record.code) ? record.code : null,isString(record.message) ? record.message : null,isNumber(record.status) ? String(record.status) : null,isNumber(record.statusCode) ? String(record.statusCode) : null,
         this.buildErrorFingerprint(record.cause, depth + 1),
         this.buildErrorFingerprint(record.error, depth + 1),
-        this.buildErrorFingerprint(record.lastError, depth + 1),
-        Array.isArray(record.errors)
+        this.buildErrorFingerprint(record.lastError, depth + 1),isArray(record.errors)
           ? record.errors
               .map((nestedError) => this.buildErrorFingerprint(nestedError, depth + 1))
               .filter(Boolean)
@@ -301,19 +292,19 @@ class RetryPolicy {
   }
 
   private hasExplicitNonConnectionApiFailure(error: unknown, depth = 0): boolean {
-    if (depth > 5 || error == null) {
+    if (depth > 5 || !isPresent(error)) {
       return false
     }
 
-    if (typeof error === 'string') {
+    if (isString(error)) {
       return this.isNonConnectionApiMessage(error)
     }
 
-    if (typeof error !== 'object') {
+    if (!isObject(error)) {
       return false
     }
 
-    if (Array.isArray(error)) {
+    if (isArray(error)) {
       return error.some((item) => this.hasExplicitNonConnectionApiFailure(item, depth + 1))
     }
 
@@ -357,12 +348,12 @@ class RetryPolicy {
   }
 
   private isNonConnectionApiCode(code: unknown): boolean {
-    return typeof code === 'string' && NonConnectionApiErrorCodes.has(code.trim().toLowerCase())
+    return isString(code) && NonConnectionApiErrorCodes.has(code.trim().toLowerCase())
   }
 
   // 5xx / 408 / 425 是网关或瞬时超时，应交给连接层重试；429 / 4xx 其它视为终止以避免对鉴权或配额错误硬撞。
   private isNonConnectionApiStatus(status: unknown): boolean {
-    if (typeof status !== 'number') {
+    if (!isNumber(status)) {
       return false
     }
     if (status >= 500 && status <= 599) {
@@ -375,7 +366,7 @@ class RetryPolicy {
   }
 
   private isNonConnectionApiMessage(message: unknown): boolean {
-    if (typeof message !== 'string') {
+    if (!isString(message)) {
       return false
     }
 

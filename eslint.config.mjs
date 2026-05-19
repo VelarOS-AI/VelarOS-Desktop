@@ -109,6 +109,11 @@ const commonRules = {
     'error',
     {
       groups: [
+        // Side-effect imports 在插件内以 \\u0000 为前缀参与匹配（见 eslint-plugin-simple-import-sort）。
+        // 扩展入口须全局最先；勿删此组以免 autofix 把 @shared/extensions 排到 ./ 相对 import 之后。
+        ['^\\u0000@shared/extensions$', '^\\u0000@velaros/core/extensions$'],
+        ['^\\u0000dotenv/'],
+        ['^\\u0000'],
         ['^node:'],
         ['^react$', '^react-dom', '^@?\\w'],
         ['^@velaros/'],

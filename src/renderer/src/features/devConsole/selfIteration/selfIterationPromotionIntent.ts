@@ -52,8 +52,8 @@ export function extractSelfIterationPromotionIntent(
       return null
     }
 
-    const reason = typeof parsed.reason === 'string' ? parsed.reason.trim() : ''
-    const restartReason = typeof parsed.restartReason === 'string' ? parsed.restartReason.trim() : ''
+    const reason =trimmedStringOrEmpty(parsed.reason)
+    const restartReason =trimmedStringOrEmpty(parsed.restartReason)
     return {
       ready: true,
       reason: reason || '模型在分身验证后请求提升分支。',

@@ -38,7 +38,7 @@ function extractPorts(command: string): number[] {
       }
 
       const singlePort = parsePortValue(nextToken)
-      if (singlePort != null) {
+      if (isPresent(singlePort)) {
         ports.add(singlePort)
         return
       }
@@ -50,7 +50,7 @@ function extractPorts(command: string): number[] {
     // CLI 常见写法：--port=3000。
     if (normalized.startsWith('--port=')) {
       const parsed = parsePortValue(token.slice('--port='.length))
-      if (parsed != null) {
+      if (isPresent(parsed)) {
         ports.add(parsed)
       }
       return
@@ -63,7 +63,7 @@ function extractPorts(command: string): number[] {
     if (normalized === 'http.server') {
       const nextToken = tokens[index + 1]
       const parsed = nextToken ? parsePortValue(nextToken) : null
-      if (parsed != null) {
+      if (isPresent(parsed)) {
         ports.add(parsed)
       }
       return
@@ -74,7 +74,7 @@ function extractPorts(command: string): number[] {
       for (let cursor = index + 1; cursor < tokens.length; cursor += 1) {
         const candidate = tokens[cursor]
         const singlePort = parsePortValue(candidate)
-        if (singlePort != null) {
+        if (isPresent(singlePort)) {
           ports.add(singlePort)
           break
         }
@@ -221,7 +221,7 @@ function resolveDangerousReason(command: string): Nullable<string> {
     return '命令看起来会抹除磁盘或卷。'
   }
 
-  if (normalizedTokens[0] === 'diskutil' && (normalizedTokens[1]?.startsWith('erase') ?? false)) {
+  if (normalizedTokens[0] === 'diskutil' && (!!normalizedTokens[1]?.startsWith('erase'))) {
     return '命令看起来会抹除磁盘或卷。'
   }
 
@@ -306,7 +306,7 @@ function isParallelCommandSafe(input: {
   background?: unknown
   parallel?: unknown
 }): boolean {
-  if (!Object.is(input.parallel, true) || typeof input.command !== 'string' || !input.command.trim()) {
+  if (!Object.is(input.parallel, true) ||!isString(input.command) || !input.command.trim()) {
     return false
   }
 

@@ -168,7 +168,7 @@ class ChatPayloadStore {
     messages: Record<string, SerializedMessage> | undefined,
     expectedRole: 'user' | 'assistant'
   ): Record<string, SerializedMessage> {
-    if (!messages || typeof messages !== 'object') {
+    if (!messages || !isObject(messages)) {
       return {}
     }
 
@@ -176,11 +176,8 @@ class ChatPayloadStore {
       Object.entries(messages).filter(
         ([messageId, message]) =>
           !!messageId.trim() &&
-          !!message &&
-          typeof message === 'object' &&
-          message.role === expectedRole &&
-          Array.isArray(message.textBlocks) &&
-          Array.isArray(message.toolCalls)
+          !!message &&isObject(message) &&
+          message.role === expectedRole &&isArray(message.textBlocks) &&isArray(message.toolCalls)
       )
     )
   }
@@ -194,7 +191,7 @@ class ChatPayloadStore {
   private normalizeToolResults(
     toolResults: Record<string, unknown> | undefined
   ): Record<string, ChatSessionWorkspaceToolResultPayload> {
-    if (!toolResults || typeof toolResults !== 'object') {
+    if (!toolResults || !isObject(toolResults)) {
       return {}
     }
 
@@ -213,12 +210,11 @@ class ChatPayloadStore {
   private normalizeToolResultPayload(
     payload: unknown
   ): Nullable<ChatSessionWorkspaceToolResultPayload> {
-    if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
+    if (isPlainObject(payload)) {
       const serializedResult = Reflect.get(payload, 'serializedResult')
       const displayResult = Reflect.get(payload, 'displayResult')
 
-      if (
-        typeof serializedResult === 'string' &&
+      if (isString(serializedResult) &&
         !serializedResult.isBlank &&
         Object.prototype.hasOwnProperty.call(payload, 'displayResult')
       ) {

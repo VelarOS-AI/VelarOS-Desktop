@@ -38,13 +38,13 @@ interface ContextViewRestoreControls {
 }
 
 function formatDebugTimestamp(locale: AppLocale, timestamp: LooseOptional<number>): string {
-  return typeof timestamp === 'number' && Number.isFinite(timestamp)
+  return isFiniteNumber(timestamp)
     ? new Date(timestamp).toLocaleString(locale)
     : '-'
 }
 
 function formatScore(value: LooseOptional<number>): string {
-  return typeof value === 'number' && Number.isFinite(value) ? value.toFixed(3) : '-'
+  return isFiniteNumber(value) ? value.toFixed(3) : '-'
 }
 
 function renderMetricGrid(
@@ -137,7 +137,7 @@ function renderRetrievalDiagnostics(
           label: translateMessage(locale, 'debug.contextRetrievalLoadSource'),
           value: retrievalIndexDiagnostics.lastLoadSource ?? '-',
           detail:
-            retrievalIndexDiagnostics.lastBuildDurationMs == null
+            !isPresent(retrievalIndexDiagnostics.lastBuildDurationMs)
               ? null
               : `${retrievalIndexDiagnostics.lastBuildDurationMs} ms`,
         },
@@ -460,7 +460,7 @@ function buildContextViewDiff(
   contextViews: ChatSessionContextView[]
 ): Record<string, unknown> {
   const previousView =
-    (<T,>(value: T) => (isPresent(value) ? value : null))((contextView.parentViewId
+    toNullable((contextView.parentViewId
       ? contextViews.find((view) => view.id === contextView.parentViewId)
       : null) ??
     contextViews

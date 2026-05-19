@@ -122,7 +122,7 @@ class ExecRouting {
       && step.actionable
     )
 
-    return (isPresent(pendingStep?.id) ? pendingStep?.id : null)
+    return (toNullable(pendingStep?.id))
   }
 
   private resolveActionableDelegationRoles(
