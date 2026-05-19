@@ -31,17 +31,19 @@ function collectInternalDependencyNames(packageManifest) {
   return dependencyNames
 }
 
-function exportsReferenceSourceFiles(exportsValue) {
+function exportsReferenceSourceFiles(exportsValue, conditionKey = null) {
   if (typeof exportsValue === 'string') {
-    return exportsValue.startsWith('./src') || exportsValue.includes('/src/')
+    return conditionKey !== 'source' && (exportsValue.startsWith('./src') || exportsValue.includes('/src/'))
   }
 
   if (Array.isArray(exportsValue)) {
-    return exportsValue.some((item) => exportsReferenceSourceFiles(item))
+    return exportsValue.some((item) => exportsReferenceSourceFiles(item, conditionKey))
   }
 
   if (exportsValue && typeof exportsValue === 'object') {
-    return Object.values(exportsValue).some((value) => exportsReferenceSourceFiles(value))
+    return Object.entries(exportsValue).some(([key, value]) =>
+      exportsReferenceSourceFiles(value, key)
+    )
   }
 
   return false

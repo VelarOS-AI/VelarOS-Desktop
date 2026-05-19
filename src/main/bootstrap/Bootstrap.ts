@@ -3,6 +3,12 @@ import { join } from 'node:path'
 import { electronApp, is } from '@electron-toolkit/utils'
 import { app, BrowserWindow, nativeImage, session, shell } from 'electron'
 
+import {
+  DEFAULT_AUX_WINDOW_SIZE,
+  DEFAULT_VELAROS_WINDOW_SIZE,
+  DEFAULT_WORKSPACE_WINDOW_SIZE,
+} from '../window/vscodeDefaultWindowSizes'
+
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 import { IpcChannel } from '@velaros/ipc'
 import { airJellyGatewayClient } from '@velaros/model-runtime'
@@ -256,8 +262,7 @@ class MainBootstrap {
   /** 创建主窗口；实际显示等待 renderer ready-to-show，避免用户看到白屏。 */
   private async createMainWindow(): Promise<BrowserWindow> {
     return this.createManagedWindow({
-      width: 1440,
-      height: 900,
+      ...DEFAULT_VELAROS_WINDOW_SIZE,
       skipTaskbar: this.isRuntimeTargetInstance(),
       webPreferences: {
         webviewTag: true,
@@ -339,8 +344,7 @@ class MainBootstrap {
     const rendererRoute = this.getWorkbenchRendererRoute(projectId)
 
     return this.createManagedWindow({
-      width: 1360,
-      height: 860,
+      ...DEFAULT_WORKSPACE_WINDOW_SIZE,
       minWidth: 1040,
       minHeight: 680,
       title: this.getWorkbenchWindowTitle(projectName),
@@ -357,8 +361,7 @@ class MainBootstrap {
   /** 创建独立 Light 文件窗口。 */
   private async createLightWindow(): Promise<BrowserWindow> {
     return this.createManagedWindow({
-      width: 1040,
-      height: 720,
+      ...DEFAULT_AUX_WINDOW_SIZE,
       minWidth: 720,
       minHeight: 480,
       title: 'VelarOS Light',

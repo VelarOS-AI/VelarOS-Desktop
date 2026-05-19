@@ -77,7 +77,7 @@ function PermissionSwitchRowPreview(): ReactElement {
   )
 }
 
-function TeamStrategySegmentPreview(): ReactElement {
+function ThinkingDepthSegmentPreview(): ReactElement {
   const [strategy, setStrategy] = useState<'cost' | 'speed'>('cost')
   const { t } = useI18n()
 
@@ -258,7 +258,7 @@ export const choiceRecommendations = [
     title: '设置卡片内的策略切换',
     description:
       '与 TeamModelMatrixCard 一致：标题旁放 SegmentedControl，搭配紧凑排版；不要当成应用级导航。',
-    preview: <TeamStrategySegmentPreview />,
+    preview: <ThinkingDepthSegmentPreview />,
     code: `// components/business/model/TeamModelMatrixCard.tsx
 <SegmentedControl
   value={strategy}

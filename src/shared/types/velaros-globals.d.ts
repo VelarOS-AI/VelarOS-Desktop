@@ -10,7 +10,6 @@
 type Nullish = undefined | null
 type Nullable<T> = T | null
 
-/** `T` 与 {@link Nullish}（等价手写 `T | undefined | null`）。 */
 type LooseOptional<T> = T | Nullish
 
 declare function toNullable<T>(value: LooseOptional<T>): Nullable<T>

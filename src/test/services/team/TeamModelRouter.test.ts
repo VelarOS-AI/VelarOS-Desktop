@@ -56,7 +56,7 @@ test('TeamModelRouter applies fast OpenRouter provider sorting preferences', () 
     'writer',
     OpenRouterChatConfig,
     createSystemConfig({
-      teamStrategy: 'fast',
+      thinkingDepth: 'fast',
     })
   )
   const classifierRoute = router.resolve(
@@ -64,7 +64,7 @@ test('TeamModelRouter applies fast OpenRouter provider sorting preferences', () 
     'classifier',
     OpenRouterChatConfig,
     createSystemConfig({
-      teamStrategy: 'fast',
+      thinkingDepth: 'fast',
     })
   )
 

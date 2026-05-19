@@ -204,7 +204,8 @@ function extractIsNullOrUndefinedCallSubject(expr: ts.Expression): ts.Expression
   if (!ts.isCallExpression(u) || u.arguments.length !== 1) return undefined
   if (!ts.isIdentifier(u.expression)) return undefined
   if (u.expression.text !== 'isNull' && u.expression.text !== 'isUndefined') return undefined
-  return unwrapParens(u.arguments[0])
+  const arg = u.arguments[0]
+  return arg ? unwrapParens(arg) : undefined
 }
 
 /**
@@ -230,7 +231,8 @@ function extractFalsySlotSubject(expr: ts.Expression, _sourceFile: ts.SourceFile
       ts.isIdentifier(op.expression) &&
       op.expression.text === 'isPresent'
     ) {
-      return unwrapParens(op.arguments[0])
+      const arg = op.arguments[0]
+      return arg ? unwrapParens(arg) : undefined
     }
     return op
   }
@@ -309,7 +311,12 @@ function matchRejectPlainObjectOrTriple(parts: ts.Expression[], sourceFile: ts.S
     let ok = true
     for (let i = 0; i < 3; i += 1) {
       const role = perm[i]
-      const subj = extractSubjectForRejectOrRole(parts[i], role, sourceFile)
+      const part = parts[i]
+      if (!role || !part) {
+        ok = false
+        break
+      }
+      const subj = extractSubjectForRejectOrRole(part, role, sourceFile)
       if (!subj) {
         ok = false
         break
@@ -317,8 +324,9 @@ function matchRejectPlainObjectOrTriple(parts: ts.Expression[], sourceFile: ts.S
       subjects.push(subj)
     }
     if (!ok || subjects.length !== 3) continue
-    const s0 = subjects[0]!
-    if (expressionsTextEqual(s0, subjects[1], sourceFile) && expressionsTextEqual(s0, subjects[2], sourceFile)) {
+    const [s0, s1, s2] = subjects
+    if (!s0 || !s1 || !s2) continue
+    if (expressionsTextEqual(s0, s1, sourceFile) && expressionsTextEqual(s0, s2, sourceFile)) {
       return s0
     }
   }
@@ -327,13 +335,16 @@ function matchRejectPlainObjectOrTriple(parts: ts.Expression[], sourceFile: ts.S
 
 function matchRejectPlainObjectOrDeMorganPair(parts: ts.Expression[], sourceFile: ts.SourceFile): ts.Expression | undefined {
   if (parts.length !== 2) return undefined
-  const twoRoleOrders: RejectPlainOrRole[][] = [
+  const first = parts[0]
+  const second = parts[1]
+  if (!first || !second) return undefined
+  const twoRoleOrders = [
     ['notObject', 'array'],
     ['array', 'notObject'],
-  ]
-  for (const perm of twoRoleOrders) {
-    const s0 = extractSubjectForRejectOrRole(parts[0], perm[0], sourceFile)
-    const s1 = extractSubjectForRejectOrRole(parts[1], perm[1], sourceFile)
+  ] as const satisfies ReadonlyArray<readonly [RejectPlainOrRole, RejectPlainOrRole]>
+  for (const [firstRole, secondRole] of twoRoleOrders) {
+    const s0 = extractSubjectForRejectOrRole(first, firstRole, sourceFile)
+    const s1 = extractSubjectForRejectOrRole(second, secondRole, sourceFile)
     if (s0 && s1 && expressionsTextEqual(s0, s1, sourceFile)) return s0
   }
   return undefined

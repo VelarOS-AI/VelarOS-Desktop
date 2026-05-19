@@ -92,7 +92,7 @@ export const PersistedChatConfigSchema = z.object({
 export const PersistedSystemConfigSchema = z
   .object({
     agentExperienceMode: z.string().trim().optional(),
-    teamStrategy: z.enum(['fast', 'balanced', 'deep']).optional(),
+    thinkingDepth: z.enum(['fast', 'balanced', 'deep']).optional(),
     autoVerificationMode: z.enum(['off', 'remind', 'quick', 'standard']).optional(),
     defaultEditor: z
       .enum(
@@ -100,6 +100,8 @@ export const PersistedSystemConfigSchema = z
       )
       .optional(),
     maxSteps: z.number().int().positive().optional(),
+    teamMaxSteps: z.number().int().positive().optional(),
+    teamWorkerMaxSteps: z.number().int().positive().optional(),
     teamModelMatrix: z
       .object({
         fast: z.record(z.string(), PersistedTeamWorkerModelConfigSchema).optional(),
@@ -108,14 +110,6 @@ export const PersistedSystemConfigSchema = z
       })
       .optional(),
     disabledToolNames: z.array(z.string()).optional(),
-    permissions: z
-      .object({
-        allowFullAccess: z.boolean().optional(),
-        allowShellEnvironmentRefresh: z.boolean().optional(),
-        allowBackgroundCommandStart: z.boolean().optional(),
-      })
-      .partial()
-      .optional(),
     projectDiscovery: z
       .object({
         scanRoots: z.array(z.string().trim()).optional(),

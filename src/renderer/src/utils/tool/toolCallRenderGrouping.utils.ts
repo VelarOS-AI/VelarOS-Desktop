@@ -159,6 +159,8 @@ export function buildToolRenderSegments(
               ? `system-tool:${block.suggestion.id}`
               : block.type === 'capability-auto-approval'
                 ? `capability-auto-approval:${block.notice.id}`
+                : block.type === 'plugin-enable-suggestion'
+                  ? `plugin-enable:${block.suggestion.id}`
                 : block.type === 'workspace-switch-suggestion'
                   ? `workspace-switch:${block.suggestion.id}`
                   : block.type === 'workspace-auto-approval'

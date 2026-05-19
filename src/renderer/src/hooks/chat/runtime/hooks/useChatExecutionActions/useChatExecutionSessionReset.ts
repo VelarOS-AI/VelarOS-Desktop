@@ -33,9 +33,11 @@ export function useChatExecutionSessionReset({
       const clearedSession = createSession(
         session.id,
         session.createdAt,
-        session.teamStrategy,
+        session.thinkingDepth,
         session.selectedModel,
-        session.kind
+        session.kind,
+        session.agentExperienceMode,
+        session.selectedProvider
       )
 
       return {

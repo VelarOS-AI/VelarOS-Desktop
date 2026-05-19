@@ -36,6 +36,11 @@ class PlanApproval {
       return
     }
 
+    if (context.config.permissionApprovalMode === 'full-access') {
+      context.approvedNodeIds.add(node.id)
+      return
+    }
+
     context.events.emitState(ChatRuntimeEvents.phase('waiting-confirmation'))
     const decision = await context.executionApi.awaitConfirmationDecision(
       this.instructionBuilder.buildPlanNodeApprovalMessage(
@@ -43,7 +48,8 @@ class PlanApproval {
         context.intent,
         context.taskSummary,
       ),
-      context.config.abortController?.signal
+      context.config.abortController?.signal,
+      { approvalRisk: 'high' }
     )
 
     if (!decision.approved) {
@@ -69,6 +75,11 @@ class PlanApproval {
       return
     }
 
+    if (context.config.permissionApprovalMode === 'full-access') {
+      pendingApprovalNodes.forEach((node) => context.approvedNodeIds.add(node.id))
+      return
+    }
+
     if (pendingApprovalNodes.length === 1) {
       await this.awaitNodeApprovalIfNeeded(pendingApprovalNodes[0], context)
       return
@@ -81,7 +92,8 @@ class PlanApproval {
         context.intent,
         context.taskSummary,
       ),
-      context.config.abortController?.signal
+      context.config.abortController?.signal,
+      { approvalRisk: 'high' }
     )
 
     if (!decision.approved) {

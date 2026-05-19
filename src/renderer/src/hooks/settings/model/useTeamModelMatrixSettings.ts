@@ -6,14 +6,14 @@ import {
   getVisibleProviderModels,
 } from '@shared/constants/chat'
 import { isOpenRouterCompatibleProvider } from '@shared/constants/modelCatalog'
-import { MaxExecutionStepCount, MinExecutionStepCount } from '@shared/constants/steps'
-import { TeamStrategyOrder, TeamWorkerOrder } from '@shared/constants/team'
+import { MaxTeamStepCount, MinExecutionStepCount } from '@shared/constants/steps'
+import { TeamWorkerOrder,ThinkingDepthOrder } from '@shared/constants/team'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
   TeamModelProviderTarget,
-  TeamStrategy,
   TeamWorkerType,
+  ThinkingDepth,
 } from '@shared/types'
 import type {
   TeamModelMatrixCardProps,
@@ -115,14 +115,14 @@ function resolveWorkerDescription(
   }
 }
 
-function resolveStrategyLabel(strategy: TeamStrategy, t: ReturnType<typeof useI18n>['t']): string {
+function resolveStrategyLabel(strategy: ThinkingDepth, t: ReturnType<typeof useI18n>['t']): string {
   switch (strategy) {
     case 'fast':
-      return t('settings.teamStrategyFast')
+      return t('settings.thinkingDepthFast')
     case 'deep':
-      return t('settings.teamStrategyDeep')
+      return t('settings.thinkingDepthDeep')
     default:
-      return t('settings.teamStrategyBalanced')
+      return t('settings.thinkingDepthBalanced')
   }
 }
 
@@ -164,13 +164,13 @@ export function useTeamModelMatrixSettings(): TeamModelMatrixCardProps {
   const { t } = useI18n()
   const { modelProvider, teamModel } = useSystemConfig()
   const { providerRuntimeConfigs } = modelProvider
-  const { teamModelMatrix, setTeamWorkerModelConfig } = teamModel
+  const { teamModelMatrix, teamWorkerMaxSteps, setTeamWorkerModelConfig } = teamModel
   const { config: chatConfig } = useChatConfig()
-  const [editingStrategy, setEditingStrategy] = useState<TeamStrategy>('balanced')
+  const [editingStrategy, setEditingStrategy] = useState<ThinkingDepth>('balanced')
 
   const strategyOptions = useMemo(
     (): TeamModelMatrixStrategyOption[] =>
-      TeamStrategyOrder.map((strategy) => ({
+      ThinkingDepthOrder.map((strategy) => ({
         value: strategy,
         label: resolveStrategyLabel(strategy, t),
       })),
@@ -250,9 +250,9 @@ export function useTeamModelMatrixSettings(): TeamModelMatrixCardProps {
                 },
               },
           maxSteps: {
-            value: workerConfig.maxSteps,
+            value: workerConfig.maxSteps ?? teamWorkerMaxSteps,
             min: MinExecutionStepCount,
-            max: MaxExecutionStepCount,
+            max: MaxTeamStepCount,
             onChange: (value) => {
               void setTeamWorkerModelConfig(editingStrategy, workerType, {
                 maxSteps: value,
@@ -269,6 +269,7 @@ export function useTeamModelMatrixSettings(): TeamModelMatrixCardProps {
       setTeamWorkerModelConfig,
       t,
       teamModelMatrix,
+      teamWorkerMaxSteps,
     ]
   )
 

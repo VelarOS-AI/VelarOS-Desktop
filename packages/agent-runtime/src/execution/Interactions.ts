@@ -1,5 +1,9 @@
 import { AppError } from '@velaros/core/error'
-import type { ExecutionRecord, StreamStatePayload } from '@velaros/core/types'
+import type {
+  ExecutionRecord,
+  StreamStatePayload,
+  ToolConfirmationDecisionOptions,
+} from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
 
 import { type ExecutionRecords } from './Records'
@@ -70,9 +74,11 @@ class ExecutionInteractions {
   public async awaitConfirmation(
     executionId: string,
     message: string,
-    abortSignal?: AbortSignal
+    abortSignal?: AbortSignal,
+    options?: ToolConfirmationDecisionOptions
   ): Promise<void> {
     await this.awaitConfirmationDecision(executionId, message, abortSignal, {
+      ...options,
       rejectTerminatesExecution: true,
     })
   }
@@ -82,7 +88,7 @@ class ExecutionInteractions {
     executionId: string,
     message: string,
     abortSignal?: AbortSignal,
-    options: { rejectTerminatesExecution?: boolean } = {}
+    options: ToolConfirmationDecisionOptions & { rejectTerminatesExecution?: boolean } = {}
   ): Promise<ConfirmationDecision> {
     // 切换 execution/task 状态，并把等待确认事件发给 UI。
     const execution = this.records.transition(executionId, 'awaiting_confirmation')

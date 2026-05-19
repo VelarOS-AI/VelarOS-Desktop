@@ -24,6 +24,7 @@ import type {
   ExecutionTaskRecord,
   StreamStatePayload,
   StreamTurnContextPayload,
+  ToolConfirmationDecisionOptions,
   ToolExecutionApi,
   ToolExecutionPlanUpdate,
   WorkflowType,
@@ -282,18 +283,21 @@ class ExecutionService {
   public async awaitConfirmation(
     executionId: string,
     message: string,
-    abortSignal?: AbortSignal
+    abortSignal?: AbortSignal,
+    options?: ToolConfirmationDecisionOptions
   ): Promise<void> {
-    return this.interactions.awaitConfirmation(executionId, message, abortSignal)
+    return this.interactions.awaitConfirmation(executionId, message, abortSignal, options)
   }
 
   /** 和 awaitConfirmation 类似，但返回 approve/reject 结果，不一定终止执行。 */
   public async awaitConfirmationDecision(
     executionId: string,
     message: string,
-    abortSignal?: AbortSignal
+    abortSignal?: AbortSignal,
+    options?: ToolConfirmationDecisionOptions
   ): Promise<{ approved: boolean; message: Nullable<string> }> {
     return this.interactions.awaitConfirmationDecision(executionId, message, abortSignal, {
+      ...options,
       rejectTerminatesExecution: false,
     })
   }
@@ -483,10 +487,10 @@ class ExecutionService {
   private createToolExecutionApi(execution: ExecutionRecord): ToolExecutionApi {
     return {
       executionId: execution.id,
-      awaitConfirmation: (message, abortSignal) =>
-        this.awaitConfirmation(execution.id, message, abortSignal),
-      awaitConfirmationDecision: (message, abortSignal) =>
-        this.awaitConfirmationDecision(execution.id, message, abortSignal),
+      awaitConfirmation: (message, abortSignal, options) =>
+        this.awaitConfirmation(execution.id, message, abortSignal, options),
+      awaitConfirmationDecision: (message, abortSignal, options) =>
+        this.awaitConfirmationDecision(execution.id, message, abortSignal, options),
       awaitUserInput: (question, abortSignal) =>
         this.awaitUserInput(execution.id, question, abortSignal),
       createTask: (input) => this.createTask(execution.id, input),

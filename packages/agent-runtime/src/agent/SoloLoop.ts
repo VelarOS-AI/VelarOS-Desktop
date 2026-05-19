@@ -75,7 +75,7 @@ type SoloLoopToolContext = StreamTurnToolContext &
 
 interface SoloLoopRuntime<TEvents extends SoloLoopEvents> extends AgentLoopRuntime<TEvents> {
   resolveRoleRuntime(
-    config: Pick<AgentConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>,
+    config: Pick<AgentConfig, 'provider' | 'model' | 'apiKey' | 'baseURL' | 'thinkingDepth'>,
     systemRuntimeConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter'>
   ): Promise<SoloLoopRoleRuntime>
   handleStreamError(
@@ -110,6 +110,7 @@ interface SoloLoopRunContext<TContext extends SoloLoopToolContext> {
     roleResolution: AgentRoleResolution
     toolContext: TContext
     codingSignals?: LooseOptional<CodingContextSignals>
+    thinkingDepth?: LooseOptional<SystemConfig['thinkingDepth']>
     stepBudget?: {
       turn: number
       maxSteps: number
@@ -179,7 +180,7 @@ interface ExecuteSoloModeStreamLoopArgs<
   codingSignals?: LooseOptional<CodingContextSignals>
   /**
    * 在长会话中按节奏刷新 codingSignals 的回调；缺省时使用初始 codingSignals 直至 loop 结束。
-   * 返回 null 表示当前轮无法刷新（例如无项目工作区），保留上一份信号继续使用。
+   * 当前轮无法刷新时保留上一份信号继续使用。
    */
   refreshCodingSignals?: (history: ModelMessage[]) => Promise<Nullable<CodingContextSignals>>
   /** 向 UI 输出 agent/state/debug 事件的总线。 */
@@ -280,6 +281,7 @@ class SoloStreamLoop<
         roleResolution: args.resolution,
         toolContext: args.toolContext,
         codingSignals,
+        thinkingDepth: args.config.thinkingDepth ?? args.systemConfig.thinkingDepth,
         promptFeatures: args.config.promptFeatures,
         stepBudget: {
           turn,

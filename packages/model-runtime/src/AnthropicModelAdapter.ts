@@ -4,6 +4,7 @@ import type { ChatProviderId } from '@velaros/core/types'
 
 import type { LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
 import { ModelAdapter } from './ModelAdapter'
+import { applyThinkingDepthProviderOptions } from './ThinkingDepthModelOptions'
 
 /** Anthropic provider 适配器。 */
 class AnthropicModelAdapter extends ModelAdapter {
@@ -18,7 +19,13 @@ class AnthropicModelAdapter extends ModelAdapter {
       baseURL: this.resolveBaseURL(config),
     })
 
-    return (modelId) => anthropic(modelId)
+    return (modelId) =>
+      applyThinkingDepthProviderOptions(
+        anthropic(modelId),
+        config.provider,
+        modelId,
+        config.thinkingDepth
+      )
   }
 }
 

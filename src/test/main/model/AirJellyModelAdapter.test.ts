@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import type { ThinkingDepth } from '@velaros/core/types'
 import type { AirJellyAgentModelConfig } from '@velaros/model-runtime'
 import {
   applyAirJellyOpenRouterReasoningRequestBody,
@@ -9,7 +10,9 @@ import {
   shouldEnableAirJellyReasoning,
 } from '@velaros/model-runtime'
 
-function createConfig(overrides: Partial<AirJellyAgentModelConfig> = {}): AirJellyAgentModelConfig {
+function createConfig(
+  overrides: Partial<AirJellyAgentModelConfig> & { thinkingDepth?: ThinkingDepth } = {}
+): AirJellyAgentModelConfig & { thinkingDepth?: ThinkingDepth } {
   return {
     provider: 'anthropic',
     model: 'anthropic/us.anthropic.claude-sonnet-4-6',
@@ -129,6 +132,29 @@ test('AirJelly reasoning adds OpenRouter reasoning effort to request bodies', ()
   assert.deepEqual(JSON.parse(next.body).reasoning, {
     max_tokens: 2048,
     effort: 'medium',
+  })
+})
+
+test('AirJelly reasoning maps thinking depth to OpenRouter effort', () => {
+  const init = {
+    method: 'POST',
+    body: JSON.stringify({
+      model: 'anthropic/claude-sonnet-4.6',
+      messages: [],
+    }),
+  }
+
+  const next = applyAirJellyOpenRouterReasoningRequestBody(
+    init,
+    createConfig({
+      provider: 'openrouter',
+      model: 'anthropic/claude-sonnet-4.6',
+      thinkingDepth: 'deep',
+    })
+  ) as typeof init
+
+  assert.deepEqual(JSON.parse(next.body).reasoning, {
+    effort: 'high',
   })
 })
 

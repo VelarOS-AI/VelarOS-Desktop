@@ -334,7 +334,7 @@ export async function resolveOfficeInputPath(
   return resolveOfficeInputPathWithExtensions(ctx, inputPath, [extension])
 }
 
-/** stat 包装；文件不存在时返回 null，其他错误继续抛出。 */
+/** stat 包装；文件不存在时不抛错，其他错误继续抛出。 */
 export async function getFileStats(path: string): Promise<Nullable<Awaited<ReturnType<typeof stat>>>> {
   try {
     return await stat(path)

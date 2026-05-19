@@ -3,6 +3,7 @@ import type {
   AutoVerificationMode,
   CapabilityAutoApprovalNotice,
   ChatPromptFeatureId,
+  ThinkingDepth,
   ToolCategoryId,
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
@@ -46,6 +47,8 @@ interface CodingSessionToolContext {
 interface CodingSessionTrackerOptions {
   toolCategoryToolNames?: CodingSessionToolCategoryToolNames
   promptFeaturePolicy?: RuntimePromptFeaturePolicy
+  memoryAutonomyEnabled?: boolean
+  thinkingDepth?: ThinkingDepth
   workspaceKernelExternalTouchCooldownMs?: number
   normalizeWorkspaceRelativePath?: LooseOptional<(raw: string) => LooseOptional<string>>
 }
@@ -108,6 +111,8 @@ class CodingSessionTracker {
   private readonly inspectionTools: Set<string>
   private readonly verificationTools: Set<string>
   private readonly promptFeaturePolicy: RuntimePromptFeaturePolicy
+  private readonly memoryAutonomyEnabled: boolean
+  private readonly thinkingDepth: ThinkingDepth
   private readonly workspaceKernelExternalTouchCooldownMs: number
   private readonly normalizeWorkspaceRelativePath: (raw: string) => LooseOptional<string>
   /** auto-approve 时预置的全局一次性 notice，第一个工具调用消费后清空，整会话只展示一次。 */
@@ -143,6 +148,8 @@ class CodingSessionTracker {
   ) {
     this.toolCategoryToolNames = options.toolCategoryToolNames ?? {}
     this.promptFeaturePolicy = options.promptFeaturePolicy ?? defaultRuntimePromptFeaturePolicy
+    this.memoryAutonomyEnabled = !!options.memoryAutonomyEnabled
+    this.thinkingDepth = options.thinkingDepth ?? 'balanced'
     this.inspectionTools = new Set(this.toolCategoryToolNames['workspace-inspect'] ?? [])
     this.verificationTools = new Set(this.toolCategoryToolNames['workspace-execute'] ?? [])
     this.workspaceKernelExternalTouchCooldownMs =
@@ -161,7 +168,7 @@ class CodingSessionTracker {
     for (const category of initialApprovedCategories) {
       this.sessionApprovedToolCategories.add(category)
     }
-    // 为本次新增的 auto-approve 类别预置全局唯一 notice；整个会话只展示一次，第一个工具调用消费。
+    // 为本次新增的 auto-approve 类别预置唯一 notice；整个会话只展示一次，第一个工具调用消费。
     for (const category of freshAutoApprovedCategories) {
       this.sessionApprovedToolCategories.add(category)
     }
@@ -171,8 +178,8 @@ class CodingSessionTracker {
         id: `session-auto-approval:global:${approvedAt}`,
         categories: freshAutoApprovedCategories,
         promptFeatures: [],
-        reason: '全局自动批准已开启',
-        message: '已开启自动批准，所有工具均无需手动授权。可在设置页关闭此功能。',
+        reason: '会话权限已自动批准',
+        message: '当前会话权限已允许本次能力请求。',
         approvedAt,
       }
     }
@@ -421,10 +428,6 @@ class CodingSessionTracker {
     this.getPassedVerificationFingerprintsForCurrentVersion().add(fingerprint)
   }
 
-  // 返回 `string | null`（而不是 LooseOptional）是有意为之：消费方 ToolCodingSessionApi 的契约就是
-  // "没拦截就是 null"，dedupe 各分支的实际返回也只会是 string 或 null。把签名收窄之后，main 进程那侧
-  // 把 CodingSessionTracker 直接 assign 给 ToolCodingSessionApi 就不会再因为 undefined 不能 narrow 到
-  // null 而炸 TS2322。
   public getRedundantToolCallMessage(toolName: string, args: Record<string, unknown>): Nullable<string> {
     const redundantPromptFeatureMessage = this.toolCallDeduper.getRedundantPromptFeatureMessage(
       toolName,
@@ -524,8 +527,11 @@ class CodingSessionTracker {
     return {
       toolContext: this.boundToolContext,
       snapshot: this.getSnapshot(),
+      enabledToolCategories: this.getEnabledToolCategories(),
+      memoryAutonomyEnabled: this.memoryAutonomyEnabled,
       editVersion: this.editVersion,
       autoVerificationMode: options?.autoVerificationMode,
+      thinkingDepth: this.thinkingDepth,
       capabilityToolNames: this.capabilityToolNamesResolver,
     }
   }
@@ -573,8 +579,6 @@ class CodingSessionTracker {
       reminderIssuedForCurrentEdits: this.reminderIssuedForVersion === this.editVersion,
       verificationReminderIssuedForCurrentEdits:
         this.verificationReminderIssuedForVersion === this.editVersion,
-      // 内部存的是 LooseOptional<>（允许 undefined），但 snapshot 公共契约只暴露 `T | null`；
-      // 这里用 `?? null` 把 undefined 收敛掉，下游消费就不用同时处理两种空值形态。
       latestVerificationStatus: (toNullable(this.latestVerificationStatus)),
       activeVerificationFailure: (toNullable(this.activeVerificationFailure)),
       consecutiveVerificationFailures: this.consecutiveVerificationFailures,
@@ -674,10 +678,8 @@ class CodingSessionTracker {
 
   /**
    * 消费全局 auto-approve notice（忽略 category 参数，兼容现有调用签名）。
-   * 整会话只消费一次；消费后置 null，后续调用均返回 null。
+   * 整会话只消费一次。
    */
-  // 返回 `T | null`（而非 LooseOptional）与 ToolCodingSessionApi 契约对齐——既然 pending 的存值就是
-  // `T | null`，对外暴露 undefined 没必要，反而会让消费方在 `??` / `===` 之间二选一时纠结。
   public consumePendingAutoApprovalNotice(_category: ToolCategoryId): Nullable<CapabilityAutoApprovalNotice> {
     const notice = (toNullable(this.pendingGlobalAutoApprovalNotice))
     if (notice) {
@@ -719,8 +721,6 @@ class CodingSessionTracker {
       changedPaths: snapshot.modifiedPaths,
       inspectedAfterLatestEdit: !snapshot.needsChangeInspection,
       verifiedAfterLatestEdit: !snapshot.needsVerificationCommand,
-      // 候选 candidate 的契约只允许 `status | null`；内部 LooseOptional 里 undefined 与 null 等价，
-      // 这里显式收敛成 null 让消费端不必再去判空两种形态。
       verificationStatus: (toNullable(this.latestVerificationStatus)),
       verificationNotes: [...this.verificationNotes],
     }

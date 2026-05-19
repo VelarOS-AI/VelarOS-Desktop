@@ -9,6 +9,7 @@ import {
 import { shouldRenderToolBlockCompact } from '@components/chat/conversation/models/messageBubbleToolModel'
 import { CapabilityAutoApprovalNoticeCard } from '@components/chat/conversation/tools/CapabilityAutoApprovalNoticeCard'
 import { MemorySaveCard } from '@components/chat/conversation/tools/MemorySaveCard'
+import { PluginEnableSuggestionCard } from '@components/chat/conversation/tools/PluginEnableSuggestionCard'
 import { SystemToolInstallSuggestionCard } from '@components/chat/conversation/tools/SystemToolInstallSuggestionCard'
 import { WorkspaceSwitchSuggestionCard } from '@components/chat/conversation/tools/WorkspaceSwitchSuggestionCard'
 import { ToolCallBlock } from '@components/debug'
@@ -54,6 +55,12 @@ const STRUCTURED_BLOCK_RENDERERS: {
   ),
   'capability-auto-approval': (block) => (
     <CapabilityAutoApprovalNoticeCard block={block as Extract<ContentBlock, { type: 'capability-auto-approval' }>} />
+  ),
+  'plugin-enable-suggestion': (block, ctx) => (
+    <PluginEnableSuggestionCard
+      block={block as Extract<ContentBlock, { type: 'plugin-enable-suggestion' }>}
+      sessionId={ctx.sessionId}
+    />
   ),
   'workspace-switch-suggestion': (block, ctx) => (
     <WorkspaceSwitchSuggestionCard

@@ -13,8 +13,7 @@ interface UsePermissionSettingsReturn {
 
 export function usePermissionSettings(): UsePermissionSettingsReturn {
   const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
-  const { memory: memoryConfig, permission } = useSystemConfig()
-  const { permissions, setPermission } = permission
+  const { memory: memoryConfig } = useSystemConfig()
   const { config: memory, setConfig: setMemoryConfig } = memoryConfig
   const { debugFeaturesEnabled, setDebugFeaturesEnabled } = useRendererPreferences()
   const [memoryPolicySaving, setMemoryPolicySaving] = useState(false)
@@ -63,15 +62,6 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
     title: t('settings.tabPermissions'),
     description: t('settings.permissionSectionDescription'),
     items: [
-      {
-        id: 'allowFullAccess',
-        title: t('settings.permissionFullAccessLabel'),
-        description: t('settings.permissionFullAccessHint'),
-        checked: permissions.allowFullAccess,
-        onChange: (checked) => {
-          void setPermission('allowFullAccess', checked)
-        },
-      },
       {
         id: 'autoMemory',
         title: t('memory.autoMemoryLabel'),

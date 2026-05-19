@@ -83,6 +83,7 @@ function cloneToolResult(
     if (
       key === 'systemToolSuggestion' ||
       key === 'capabilityAutoApprovalNotice' ||
+      key === 'pluginEnableSuggestion' ||
       key === 'workspaceSwitchSuggestion' ||
       key === 'workspaceAutoApprovalNotice'
     ) {

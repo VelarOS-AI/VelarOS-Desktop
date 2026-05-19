@@ -1,18 +1,20 @@
 import {
   type ChangeEvent,
-  type DragEvent,
+  type MouseEvent,
   memo,
   type ReactElement,
   useCallback,
-  useId,
   useRef,
-  useState,
 } from 'react'
-import { DownloadSimpleIcon, UploadSimpleIcon } from '@phosphor-icons/react'
+import {
+  ArrowsClockwiseIcon,
+  CaretDownIcon,
+  DownloadSimpleIcon,
+  UploadSimpleIcon,
+} from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
 
-import { Button, Text } from '@velaros/ui-foundation'
-import { SettingsCard } from '@velaros/ui-velar'
+import { Button } from '@velaros/ui-foundation'
 
 import styles from '@/styles/components/business/model/TeamModelConfigImportCard.module.css'
 
@@ -23,9 +25,9 @@ const TEAM_MODEL_CONFIG_ACCEPT = '.json,application/json'
 export interface TeamModelConfigImportCardCopy {
   title: string
   hint: string
+  useBuiltinLabel: string
   downloadTemplateLabel: string
   uploadLabel: string
-  fileHint: string
 }
 
 export interface TeamModelConfigImportFeedback {
@@ -36,7 +38,9 @@ export interface TeamModelConfigImportFeedback {
 export interface TeamModelConfigImportCardProps {
   className?: string
   copy: TeamModelConfigImportCardCopy
+  previewJsonText: string
   feedback: Nullable<TeamModelConfigImportFeedback>
+  onUseBuiltin: () => void
   onDownloadTemplate: () => void
   onImportFile: (file: File) => void
 }
@@ -44,13 +48,13 @@ export interface TeamModelConfigImportCardProps {
 function TeamModelConfigImportCardImpl({
   className,
   copy,
+  previewJsonText,
   feedback,
+  onUseBuiltin,
   onDownloadTemplate,
   onImportFile,
 }: TeamModelConfigImportCardProps): ReactElement {
-  const inputId = useId()
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const [dragActive, setDragActive] = useState(false)
 
   const importFile = useCallback(
     (file: File | undefined): void => {
@@ -71,74 +75,64 @@ function TeamModelConfigImportCardImpl({
     [importFile]
   )
 
-  const handleDrop = useCallback(
-    (event: DragEvent<HTMLDivElement>): void => {
-      event.preventDefault()
-      setDragActive(false)
-      importFile(event.dataTransfer.files?.[0])
-    },
-    [importFile]
-  )
+  const stopSummaryToggle = useCallback((event: MouseEvent<HTMLSpanElement>): void => {
+    event.preventDefault()
+    event.stopPropagation()
+  }, [])
 
   return (
-    <SettingsCard
+    <details
       data-business-team-model-config-import-card
-      className={StyleUtils.cn(cx("root"), className)}
-    >
-      <div className={styles.header}>
-        <div className={styles.copy}>
-          <p className={styles.title}>{copy.title}</p>
-          <p className={styles.hint}>{copy.hint}</p>
-        </div>
-        <Button variant="outline" size="sm" onClick={onDownloadTemplate}>
-          <DownloadSimpleIcon size={16} />
-          {copy.downloadTemplateLabel}
-        </Button>
-      </div>
-
-      <div
-        className={cx("dropZone", dragActive && "dropZoneActive")}
-        onDragEnter={(event) => {
-          event.preventDefault()
-          setDragActive(true)
-        }}
-        onDragOver={(event) => {
-          event.preventDefault()
-        }}
-        onDragLeave={(event) => {
-          event.preventDefault()
-          if (event.currentTarget === event.target) {
-            setDragActive(false)
-          }
-        }}
-        onDrop={handleDrop}
-      >
-        <input
-          id={inputId}
-          ref={fileInputRef}
-          type="file"
-          accept={TEAM_MODEL_CONFIG_ACCEPT}
-          className={styles.hiddenInput}
-          aria-label={copy.uploadLabel}
-          onChange={handleInputChange}
-        />
-        <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
-          <UploadSimpleIcon size={16} />
-          {copy.uploadLabel}
-        </Button>
-        <Text tone="secondary" className={styles.fileHint}>
-          {copy.fileHint}
-        </Text>
-      </div>
-
-      {feedback && (
-        <p
-          className={cx("feedback", feedback.tone === 'success' ? "feedbackSuccess" : "feedbackError")}
-        >
-          {feedback.message}
-        </p>
+      className={StyleUtils.cn(
+        'velar-settings-card',
+        cx("root"),
+        "velar-settings-card-overflow-visible",
+        className
       )}
-    </SettingsCard>
+    >
+      <summary className={styles.header}>
+        <span className={styles.copy}>
+          <span className={styles.titleRow}>
+            <CaretDownIcon aria-hidden size={14} weight="bold" className={styles.caret} />
+            <span className={styles.title}>{copy.title}</span>
+          </span>
+          <span className={styles.hint}>{copy.hint}</span>
+        </span>
+        <span className={styles.headerActions} onClick={stopSummaryToggle}>
+          <Button variant="outline" size="sm" onClick={onUseBuiltin}>
+            <ArrowsClockwiseIcon size={16} />
+            {copy.useBuiltinLabel}
+          </Button>
+          <Button variant="outline" size="sm" onClick={onDownloadTemplate}>
+            <DownloadSimpleIcon size={16} />
+            {copy.downloadTemplateLabel}
+          </Button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept={TEAM_MODEL_CONFIG_ACCEPT}
+            className={styles.hiddenInput}
+            aria-label={copy.uploadLabel}
+            onChange={handleInputChange}
+          />
+          <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
+            <UploadSimpleIcon size={16} />
+            {copy.uploadLabel}
+          </Button>
+        </span>
+      </summary>
+
+      <div className={styles.body}>
+        {feedback && (
+          <p
+            className={cx("feedback", feedback.tone === 'success' ? "feedbackSuccess" : "feedbackError")}
+          >
+            {feedback.message}
+          </p>
+        )}
+        <pre className={styles.jsonPreview}>{previewJsonText}</pre>
+      </div>
+    </details>
   )
 }
 

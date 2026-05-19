@@ -27,6 +27,7 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     locale: 'zh-CN',
     roleLabel: 'Solo worker',
     workflowType: 'coding-task',
+    thinkingDepth: 'balanced',
     developerContext: null,
     browserModeActive: false,
     browserUrl: null,

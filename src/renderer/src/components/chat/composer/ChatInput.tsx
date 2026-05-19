@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { StyleUtils } from '@utils'
 
 import {
@@ -9,14 +9,24 @@ import {
   Textarea,
 } from '@velaros/ui-foundation'
 
-import type { ChatPromptFeatureId, CodingOrchestratorMode } from '@shared/types'
+import type {
+  AgentExperienceMode,
+  ChatPromptFeatureId,
+  CodingOrchestratorMode,
+  SessionPermissionApprovalMode,
+  ThinkingDepth,
+} from '@shared/types'
 import { buildChatInputComposerAddMenuProps } from '@hooks/chat/composer/buildChatInputComposerAddMenuProps'
+import {
+  isComposerAddMenuEligibleForSubmenuInline,
+} from '@hooks/chat/composer/composerAddMenuInlineEligibility'
 import { useChatInputVoiceRecognition } from '@hooks/chat/composer/useChatInputVoiceRecognition'
 import { useChatMicrophoneSettingsAction } from '@hooks/chat/composer/useChatMicrophoneSettingsAction'
 import { useComposerAddMenuState } from '@hooks/chat/composer/useComposerAddMenuState'
 import { useComposerOrchestratorMode } from '@hooks/chat/composer/useComposerOrchestratorMode'
 import { useComposerPromptFeatures } from '@hooks/chat/composer/useComposerPromptFeatures'
 import { useComposerSkillSelection } from '@hooks/chat/composer/useComposerSkillSelection'
+import { useResponsiveCascadingSubmenuLayout } from '@hooks/chat/composer/useResponsiveCascadingSubmenuLayout'
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { useAutoFocus } from '@hooks/ui/useAutoFocus'
 import { useAutoResize } from '@hooks/ui/useAutoResize'
@@ -77,6 +87,18 @@ export interface ChatInputOrchestratorControl {
   onOrchestratorModeChange?: (mode: CodingOrchestratorMode) => void
 }
 
+export interface ChatInputExecutionControl {
+  agentExperienceMode?: AgentExperienceMode
+  teamModeAvailable?: boolean
+  teamModeUnavailableReason?: string
+  thinkingDepth?: ThinkingDepth
+  thinkingDepthOptions?: Array<{ value: ThinkingDepth; label: string }>
+  permissionApprovalMode?: SessionPermissionApprovalMode
+  onAgentExperienceModeChange?: (mode: AgentExperienceMode) => void
+  onPermissionApprovalModeChange?: (mode: SessionPermissionApprovalMode) => void
+  onThinkingDepthChange?: (strategy: ThinkingDepth) => void
+}
+
 export interface ChatInputFeaturesControl {
   promptFeatures?: ChatPromptFeatureId[]
   onPromptFeaturesChange?: (features: ChatPromptFeatureId[]) => void
@@ -89,6 +111,7 @@ export interface ChatInputFeaturesControl {
 export interface ChatInputChromeControl {
   leftActions?: React.ReactNode
   rightActions?: React.ReactNode
+  submitSlot?: React.ReactNode
   bottomSlot?: React.ReactNode
   hideSubmit?: boolean
 }
@@ -102,6 +125,7 @@ export interface ChatInputControl {
   input: ChatInputFieldControl
   attachments: ChatInputAttachmentsControl
   queue?: ChatInputQueueControl
+  execution?: ChatInputExecutionControl
   orchestrator?: ChatInputOrchestratorControl
   features?: ChatInputFeaturesControl
   chrome?: ChatInputChromeControl
@@ -112,6 +136,12 @@ interface ChatInputProps {
   control: ChatInputControl
   density?: 'default' | 'compact'
   addMenuSubmenuLayout?: CascadingMenuSubmenuLayout
+  /**
+   * 与 {@link onResolvedCascadingSubmenuLayout} 搭配：仅作用于**模型级联**等辅助控件的「内容较少」信号（如模型列表规模），不影响加号菜单。
+   */
+  cascadingMenuAuxiliaryLightContent?: boolean
+  /** 收到**模型侧**解析后的子菜单布局（flyout / inline），供 `ProviderModelSelectionControl` 等与加号菜单解耦。 */
+  onResolvedCascadingSubmenuLayout?: (layout: CascadingMenuSubmenuLayout) => void
 }
 
 export type {
@@ -128,6 +158,8 @@ export function ChatInput({
   control,
   density = 'default',
   addMenuSubmenuLayout,
+  cascadingMenuAuxiliaryLightContent = false,
+  onResolvedCascadingSubmenuLayout,
 }: ChatInputProps): React.ReactElement {
   const {
     t,
@@ -160,6 +192,17 @@ export function ChatInput({
     onOrchestratorModeChange,
   } = control.orchestrator ?? {}
   const {
+    agentExperienceMode = 'solo',
+    teamModeAvailable = false,
+    teamModeUnavailableReason,
+    thinkingDepth = 'balanced',
+    thinkingDepthOptions = [],
+    permissionApprovalMode = 'low-risk',
+    onAgentExperienceModeChange,
+    onPermissionApprovalModeChange,
+    onThinkingDepthChange,
+  } = control.execution ?? {}
+  const {
     promptFeatures = [],
     availableSkills = [],
     selectedSkillIds = [],
@@ -167,8 +210,36 @@ export function ChatInput({
     onPromptFeaturesChange,
     onSelectedSkillIdsChange,
   } = control.features ?? {}
-  const { leftActions, rightActions, bottomSlot, hideSubmit = false } = control.chrome ?? {}
+  const { leftActions, rightActions, submitSlot, bottomSlot, hideSubmit = false } =
+    control.chrome ?? {}
   const { isStreaming = false, onStop } = control.streaming ?? {}
+
+  const composerAddMenuSubmenuInlineEligible = useMemo(
+    () =>
+      isComposerAddMenuEligibleForSubmenuInline({
+        onFilesChange,
+        onPromptFeaturesChange,
+        onAgentExperienceModeChange,
+        onOrchestratorModeChange,
+        onPermissionApprovalModeChange,
+        onSelectedSkillIdsChange,
+        availableSkills,
+        manualTestPrompts,
+        thinkingDepthOptions,
+      }),
+    [
+      onFilesChange,
+      onPromptFeaturesChange,
+      onAgentExperienceModeChange,
+      onOrchestratorModeChange,
+      onPermissionApprovalModeChange,
+      onSelectedSkillIdsChange,
+      availableSkills,
+      manualTestPrompts,
+      thinkingDepthOptions,
+    ]
+  )
+
   const isComposing = useRef(false)
   const dragDepthRef = useRef(0)
   const valueRef = useRef(value)
@@ -178,6 +249,21 @@ export function ChatInput({
   const isCompact = density === 'compact'
   const textareaRef = useAutoResize(value, { maxHeight: isCompact ? 104 : undefined })
   useAutoFocus(textareaRef)
+  const composerRootRef = useRef<HTMLDivElement>(null)
+  const effectiveAddMenuSubmenuLayout = useResponsiveCascadingSubmenuLayout(
+    composerRootRef,
+    addMenuSubmenuLayout,
+    composerAddMenuSubmenuInlineEligible
+  )
+  const effectiveModelSubmenuLayout = useResponsiveCascadingSubmenuLayout(
+    composerRootRef,
+    addMenuSubmenuLayout,
+    cascadingMenuAuxiliaryLightContent
+  )
+  const onResolvedCascadingSubmenuLayoutLatest = useLatest(onResolvedCascadingSubmenuLayout)
+  useLayoutEffect(() => {
+    onResolvedCascadingSubmenuLayoutLatest.current?.(effectiveModelSubmenuLayout)
+  }, [effectiveModelSubmenuLayout, onResolvedCascadingSubmenuLayoutLatest])
   const [isDragActive, setIsDragActive] = useState(false)
   const [previewOpenIndex, setPreviewOpenIndex] = useState<Nullable<number>>(null)
   const imagePreviewMessages = useImagePreviewDialogMessages()
@@ -301,6 +387,9 @@ export function ChatInput({
     !!onFilesChange ||
     !!onPromptFeaturesChange ||
     hasOrchestratorControl ||
+    !!onAgentExperienceModeChange ||
+    !!onPermissionApprovalModeChange ||
+    !!onThinkingDepthChange ||
     (!!onSelectedSkillIdsChange && !!availableSkills.length) ||
     !!manualTestPrompts.length
   const showVoiceInput = !hideSubmit
@@ -350,39 +439,75 @@ export function ChatInput({
     ]
   })
 
-  const composerAddMenuProps = buildChatInputComposerAddMenuProps(canShowComposerMenu, {
+  const composerAddMenuChromeInput = {
     disabled,
     t,
+  }
+  const composerAddMenuNavigationInput = {
     menuOpen: composerMenuOpen,
     onMenuOpenChange: setComposerMenuOpenState,
     activeSubmenuId: composerSubmenuId,
     onActiveSubmenuChangeFromCascading: handleComposerActiveSubmenuChange,
     onCloseSubmenus: closeComposerSubmenus,
-    submenuLayout: addMenuSubmenuLayout,
-    composerOfficeDetailOpen,
-    setComposerOfficeDetailOpen,
+    submenuLayout: effectiveAddMenuSubmenuLayout,
+  }
+  const composerAddMenuAttachmentInput = {
     onSelectFilesClick: handleSelectFiles,
+    canAttachFiles: !!onFilesChange,
+  }
+  const composerAddMenuExecutionInput = {
+    hasExecutionModeControl: !!onAgentExperienceModeChange,
+    hasPermissionControl: !!onPermissionApprovalModeChange,
+    agentExperienceMode,
+    teamModeAvailable,
+    teamModeUnavailableReason,
+    thinkingDepth,
+    thinkingDepthOptions,
+    permissionApprovalMode,
+    updateAgentExperienceMode: (mode: AgentExperienceMode) => {
+      onAgentExperienceModeChange?.(mode)
+    },
+    updateThinkingDepth: (strategy: ThinkingDepth) => {
+      onThinkingDepthChange?.(strategy)
+    },
+    updatePermissionApprovalMode: (mode: SessionPermissionApprovalMode) => {
+      onPermissionApprovalModeChange?.(mode)
+    },
+  }
+  const composerAddMenuOrchestratorInput = {
     hasOrchestratorControl,
     canUseOrchestrator,
-    canAttachFiles: !!onFilesChange,
-    canTogglePromptFeatures: !!onPromptFeaturesChange,
-    canToggleSkills: !!onSelectedSkillIdsChange && !!availableSkills.length,
-    manualTestPrompts,
     isOrchestratorModeActive,
+    updateOrchestratorMode,
+  }
+  const composerAddMenuFeatureInput = {
+    composerOfficeDetailOpen,
+    setComposerOfficeDetailOpen,
+    canTogglePromptFeatures: !!onPromptFeaturesChange,
+    canToggleSkills: !!onSelectedSkillIdsChange && !availableSkills.isEmpty,
+    manualTestPrompts,
     selectedPromptFeatures,
     hasOfficeFeatureSelected,
     availableSkills,
     selectedSkillIdSet,
-    updateOrchestratorMode,
     updatePromptFeature,
     updatePromptFeatureGroup,
     updateSelectedSkill,
     handleTogglePluginFeature,
     handleSelectManualTestPrompt,
+  }
+  const composerAddMenuProps = buildChatInputComposerAddMenuProps(canShowComposerMenu, {
+    ...composerAddMenuChromeInput,
+    ...composerAddMenuNavigationInput,
+    ...composerAddMenuAttachmentInput,
+    ...composerAddMenuExecutionInput,
+    ...composerAddMenuOrchestratorInput,
+    ...composerAddMenuFeatureInput,
   })
 
   return (
     <Stack
+      ref={composerRootRef}
       className={cx('root', isDragActive && 'dragActive', isCompact && 'rootCompact')}
       gap="none"
       onDragEnter={(event) => {
@@ -457,7 +582,19 @@ export function ChatInput({
         <ComposerActiveChipsBar
           t={t}
           disabled={disabled}
+          canTogglePlanFeature={!!onPromptFeaturesChange}
+          planModeActive={selectedPromptFeatures.has('plan')}
+          onClearPlanMode={() => updatePromptFeature('plan', false)}
+          hasExecutionModeControl={!!onAgentExperienceModeChange}
+          agentExperienceMode={agentExperienceMode}
+          onClearTeamMode={() => onAgentExperienceModeChange?.('solo')}
           isOrchestratorModeActive={isOrchestratorModeActive}
+          showThinkingDepthChip={!!onThinkingDepthChange}
+          thinkingDepth={thinkingDepth}
+          thinkingDepthOptions={thinkingDepthOptions}
+          hasPermissionControl={!!onPermissionApprovalModeChange}
+          permissionApprovalMode={permissionApprovalMode}
+          onResetPermissionToLowRisk={() => onPermissionApprovalModeChange?.('low-risk')}
           activePluginOptions={activePluginOptions}
           activeSkillOptions={activeSkillOptions}
           updateOrchestratorMode={updateOrchestratorMode}
@@ -530,6 +667,7 @@ export function ChatInput({
 
         <ComposerToolbarRight
           chrome={{ rightActions }}
+          submitSlot={submitSlot}
           voice={{
             showVoiceInput,
             voiceInputLabel,

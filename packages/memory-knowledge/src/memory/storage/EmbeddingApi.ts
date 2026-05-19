@@ -1,4 +1,3 @@
-import { DevOnlyGatewayProviderEnabled } from '@velaros/core/constants/features'
 import { MemoryConfig } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
 import type { ChatProviderId } from '@velaros/core/types'
@@ -41,7 +40,7 @@ class EmbeddingApi {
         baseURL: config.baseURL,
       },
       // AirJelly Gateway 自己选择 embedding 模型，传空字符串避免覆盖网关策略。
-      DevOnlyGatewayProviderEnabled && config.provider === 'airjelly'
+      config.provider === 'airjelly'
         ? ''
         : config.model?.trim() || MemoryConfig.DEFAULT_EMBEDDING_MODEL,
       texts

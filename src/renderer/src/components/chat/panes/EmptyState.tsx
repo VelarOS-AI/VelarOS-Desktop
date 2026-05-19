@@ -24,7 +24,12 @@ export const EmptyState = ({
   workspaceControl,
 }: EmptyStateProps): ReactElement => (
     <Stack className={styles.root} align="center" gap="lg">
-      <VelarSailMark className={styles.brandMark} motion="steady" size="small" />
+      <VelarSailMark
+        className={styles.brandMark}
+        motion="steady"
+        showWindLines={false}
+        size="small"
+      />
       {showWorkspaceControl ? (
         <WorkspaceSessionControl
           sessionId={sessionId}

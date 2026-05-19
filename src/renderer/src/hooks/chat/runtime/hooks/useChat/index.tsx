@@ -6,6 +6,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import type {
   ChatContextCompactionTrigger,
   ChatMessage,
+  ChatProviderId,
   ChatSessionContextView,
   MemoryBackgroundJobFinishedEvent,
   StreamExecutionGraphPayload,
@@ -47,7 +48,6 @@ import {
 } from '../../../state/session/chatSessionState'
 
 import { buildMemorySaveCardBlock } from './pure'
-import { useChatAutoMemoryFromAssistantEffect } from './useChatAutoMemory'
 import { useChatDiskHydrateEffect } from './useChatDiskHydrate'
 import { useMemoryBackgroundJobSubscription } from './useChatMemoryBridge'
 import { useChatQueuedSubmissionDrainEffect } from './useChatQueuedSubmissionDrain'
@@ -82,8 +82,18 @@ interface UseChatReturn {
   startNewDevSession: () => void
   ensureSessionKind: (kind: ChatSession['kind']) => void
   selectSession: (sessionId: string) => void
-  setSessionTeamStrategy: (strategy: ChatSession['teamStrategy']) => void
+  setSessionThinkingDepth: (strategy: ChatSession['thinkingDepth']) => void
+  setSessionAgentExperienceMode: (mode: ChatSession['agentExperienceMode']) => void
+  setSessionPermissionApprovalMode: (mode: ChatSession['permissionApprovalMode']) => void
   setSessionModel: (model: string, defaultModel: string) => void
+  setSessionModelSelection: (
+    provider: ChatProviderId,
+    model: string,
+    defaultSelection: {
+      provider: ChatProviderId
+      model: string
+    }
+  ) => void
   renameSession: (sessionId: string, title: string) => void
   deletingSessionId: Nullable<string>
   deleteSession: (sessionId: string) => Promise<void>
@@ -124,14 +134,15 @@ function getContextViewRestoreBlocker(
 
 function ChatProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { locale } = useI18n()
-  const { execution, memory, modelProvider } = useSystemConfig()
-  const memoryConfig = memory.config
-  const { providerRuntimeConfigs } = modelProvider
-  const defaultTeamStrategy = execution.teamStrategy
-  const { config: chatConfig, isReady: isChatConfigReady, replaceConfig } = useChatConfig()
-  const [state, setState] = useState<ChatState>(() => createInitialState(defaultTeamStrategy))
+  const { execution } = useSystemConfig()
+  const defaultThinkingDepth = execution.thinkingDepth
+  const defaultAgentExperienceMode = execution.agentExperienceMode
+  const { config: chatConfig, isReady: isChatConfigReady } = useChatConfig()
+  const [state, setState] = useState<ChatState>(() =>
+    createInitialState(defaultThinkingDepth, defaultAgentExperienceMode)
+  )
 
-  const isDiskSessionHydrated = useChatDiskHydrateEffect(defaultTeamStrategy, setState)
+  const isDiskSessionHydrated = useChatDiskHydrateEffect(defaultThinkingDepth, setState)
 
   const [conversationVersion, setConversationVersion] = useState(0)
   const [queueDrainVersion, setQueueDrainVersion] = useState(0)
@@ -140,7 +151,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   >({})
   const stateRef = useLatest(state)
   const chatConfigRef = useLatest(chatConfig)
-  const autoMemoryCompletedAssistantIdsRef = useRef<Nullable<Set<string>>>(null)
   const compactingSessionIdsRef = useRef(new Set<string>())
 
   const bumpConversationVersion = useMemoizedFn((): void => {
@@ -426,12 +436,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   useMemoryBackgroundJobSubscription(appendMemorySaveCard)
 
-  useChatAutoMemoryFromAssistantEffect({
-    autoMemoryEnabled: memoryConfig.autoMemoryEnabled,
-    sessions: state.sessions,
-    completedAssistantIdsRef: autoMemoryCompletedAssistantIdsRef,
-  })
-
   const ensureSessionWorkspacePayloadsHydrated = useEnsureSessionWorkspacePayloadsHydrated(
     stateRef,
     setState
@@ -459,8 +463,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   const { syncFallbackRuntimeModel, emitPromptFeaturesEnabled } = useChatRuntimeModelSyncCallbacks({
     chatConfigRef,
-    providerRuntimeConfigs,
-    replaceConfig,
     updateSession,
   })
 
@@ -527,21 +529,12 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     [clearQueuedSubmissionsForSession, rewindSessionToMessage, stateRef]
   )
 
-  const {
-    startNewChat,
-    startNewDevSession,
-    ensureSessionKind,
-    selectSession,
-    setSessionTeamStrategy,
-    setSessionModel,
-    renameSession,
-    deletingSessionId,
-    deleteSession,
-  } = useChatSessionActions({
+  const sessionActions = useChatSessionActions({
     locale,
     setState,
     stateRef,
-    defaultTeamStrategy,
+    defaultThinkingDepth,
+    defaultAgentExperienceMode,
     flushSessionCache,
     bumpConversationVersion,
   })
@@ -705,15 +698,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     clearMessages,
     rewindToMessage,
     appendMemorySaveCard,
-    startNewChat,
-    startNewDevSession,
-    ensureSessionKind,
-    selectSession,
-    setSessionTeamStrategy,
-    setSessionModel,
-    renameSession,
-    deletingSessionId,
-    deleteSession,
+    ...sessionActions,
     hasOlderMessages: (currentSession.messagePaging?.loadedFromIndex ?? 0) > 0,
     isLoadingOlderMessages,
     loadOlderMessages,

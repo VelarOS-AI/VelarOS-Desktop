@@ -10,6 +10,8 @@
  *    运行时不再渲染；真正需要自定义 JSX 的场景应直接走 `sonner` 的自定义通知。
  *  - `showClose` 全量调用都传 `true`，与新的 `<Toaster closeButton />` 默认一致，因此该字段
  *    现在退化为「显式覆盖关闭按钮」的开关。
+ *  - 视觉：关闭 `richColors`，类型语义主要由左侧图标表达；卡片仍使用 sonner 默认中性底/描边/阴影。
+ *    短时间（`DEDUPE_WINDOW_MS`）内相同指纹的通知会合并为一次展示。
  */
 import React, { createContext, useContext, useMemo } from 'react'
 import { toast, Toaster } from 'sonner'
@@ -47,7 +49,50 @@ export interface GlobalMessageApi {
 
 const GlobalMessageContext = createContext<Nullable<GlobalMessageApi>>(null)
 
+/** 同一指纹在窗口内重复唤起时忽略，避免连点或轮询导致刷屏 */
+const DEDUPE_WINDOW_MS = 4000
+const DEDUPE_PRUNE_MIN_INTERVAL_MS = 30_000
+let dedupeLastPruneAt = 0
+const dedupeRecent = new Map<string, number>()
+
+function makeToastDedupeFingerprint(options: GlobalMessageOptions): string {
+  const tone: GlobalMessageTone = options.tone ?? 'info'
+  return JSON.stringify([
+    tone,
+    options.title,
+    options.description ?? '',
+    options.actionLabel ?? '',
+  ])
+}
+
+function pruneStaleDedupeEntries(now: number): void {
+  if (now - dedupeLastPruneAt < DEDUPE_PRUNE_MIN_INTERVAL_MS && dedupeRecent.size < 80) {
+    return
+  }
+  dedupeLastPruneAt = now
+  for (const [key, at] of dedupeRecent) {
+    if (now - at > DEDUPE_WINDOW_MS) {
+      dedupeRecent.delete(key)
+    }
+  }
+}
+
+function shouldSkipDuplicateToast(options: GlobalMessageOptions, now: number): boolean {
+  const key = makeToastDedupeFingerprint(options)
+  const last = dedupeRecent.get(key)
+  if (isPresent(last) && now - last < DEDUPE_WINDOW_MS) {
+    return true
+  }
+  dedupeRecent.set(key, now)
+  pruneStaleDedupeEntries(now)
+  return false
+}
+
 function dispatchToast(options: GlobalMessageOptions): void {
+  if (shouldSkipDuplicateToast(options, Date.now())) {
+    return
+  }
+
   const tone: GlobalMessageTone = options.tone ?? 'info'
   const toastFn =
     tone === 'success'
@@ -98,7 +143,6 @@ export function GlobalMessageProvider({
       {children}
       <Toaster
         position="top-right"
-        richColors
         closeButton
         duration={5000}
         expand

@@ -3,6 +3,7 @@ export {
   createBuiltInCodingReminderProducers,
   createCodingReminderProducers,
 } from './producers'
+export { shouldSuppressRuntimeReminder } from './policy'
 export type { CodingReminderCategoryResolver } from './renderers'
 export {
   buildCategoryResolver,
@@ -10,6 +11,7 @@ export {
   renderAutomaticVerificationErrorReminder,
   renderAutoVerificationError,
   renderFailedVerificationReminder,
+  renderMemoryFinishingReminder,
   renderPostEditFinishingReminder,
   renderPostEditReminder,
   renderVerificationPermissionReminder,

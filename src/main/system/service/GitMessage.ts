@@ -17,7 +17,7 @@ const CommitSubjectMaxChars = 72
  * Git 提交信息生成器。
  *
  * 使用当前模型根据 Git status、行数统计和 diff 生成一行提交标题。
- * 任何模型或 Git diff 错误都会吞掉并返回 null，让提交流程回退到本地默认信息。
+ * 任何模型或 Git diff 错误都会吞掉，让提交流程回退到本地默认信息。
  */
 class GitMessageGenerator {
   private readonly log = Log.tag('GitMessageGenerator')
@@ -32,7 +32,7 @@ class GitMessageGenerator {
   /**
    * 生成提交信息。
    *
-   * paths 存在时只根据这些文件的状态和 diff 生成；工作区没有相关改动时返回 null。
+   * paths 存在时只根据这些文件的状态和 diff 生成。
    */
   public async generate(
     sessionId: string,

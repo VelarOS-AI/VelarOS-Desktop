@@ -3,9 +3,10 @@
  */
 import { useEffect, useMemo } from 'react'
 
+import { normalizeTeamStepCount } from '@shared/constants/steps'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
-import type { TeamStrategy } from '@shared/types'
+import type { AgentExperienceMode, ChatProviderId, ThinkingDepth } from '@shared/types'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChat, useChatConfig, useChatPreflight } from '@hooks/chat'
 import { useChatPreflightNoticeToast } from '@hooks/chat/conversation/useChatPreflightNoticeToast'
@@ -14,6 +15,10 @@ import { useScrollToBottom } from '@hooks/ui/useScrollToBottom'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
 import { getLatestTraceTurnActivitySummary, getLiveTraceSummary } from '@utils/chat/chatTrace.utils'
+import {
+  buildAvailableProviderModelOptions,
+  resolveEffectiveProviderModelSelection,
+} from '@utils/model/modelOptions.utils'
 import { buildDevConsoleBackgroundConsoleItems } from '@/features/devConsole/buildDevConsoleBackgroundConsoleItems'
 import { useDevConsolePageTargetInspectionActions } from '@/features/devConsole/hooks/devConsolePageTargetInspectionActions'
 import { useDevConsoleDraftActions } from '@/features/devConsole/hooks/useDevConsoleDraftActions'
@@ -26,7 +31,6 @@ import { useDevelopmentWorkspaceLock } from '@/features/devConsole/hooks/useDeve
 import { useSelfIterationLedger } from '@/features/devConsole/hooks/useSelfIterationLedger'
 import { useSelfIterationTarget } from '@/features/devConsole/hooks/useSelfIterationTarget'
 import { useSelfIterationTargetInspection } from '@/features/devConsole/hooks/useSelfIterationTargetInspection'
-import { pickLatestClosedLoopStageFromEvents } from '@/features/devConsole/models/devConsolePageClosedLoopDerived'
 import { conversationScrollKey } from '@/features/devConsole/models/devConsolePageScrollKeys'
 import { createDevConsoleTargetStatusFormatters } from '@/features/devConsole/models/devConsolePageStatusFormatters'
 import { worktreeGitRefreshKey as buildDevConsoleWorktreeGitRefreshKey } from '@/features/devConsole/models/devConsolePageWorktreeGitDerived'
@@ -50,12 +54,14 @@ export function useDevConsolePageModel({
   const { t, locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const { formatTargetProcessStatus, formatTargetRuntimeStatus, formatTargetWatchdogStatus } =
     useMemo(() => createDevConsoleTargetStatusFormatters(t), [t])
-  const { execution } = useSystemConfig()
-  const agentExperienceMode = execution.agentExperienceMode
-  const { config, modelOptions, isSaving: isModelSaving } = useChatConfig()
+  const { execution, modelProvider, teamModel } = useSystemConfig()
+  const { config, isSaving: isModelSaving } = useChatConfig()
   const objectAssemblySource65 = useChat()
   const { currentSession, messages, queuedMessages, runtime, trace, turnContexts, sendMessage, restoreContextView, stopStreaming, resolveConfirmation } = objectAssemblySource65
-  const { isStreaming, setSessionTeamStrategy, setSessionModel } = objectAssemblySource65
+  const { isStreaming, setSessionThinkingDepth, setSessionAgentExperienceMode, setSessionModelSelection } = objectAssemblySource65
+  const agentExperienceMode = currentSession.agentExperienceMode
+  const globalRunMaxSteps =
+    agentExperienceMode === 'team' ? teamModel.teamMaxSteps : execution.maxSteps
   const {
     preflightNotice,
     preflightFocus,
@@ -86,6 +92,10 @@ export function useDevConsolePageModel({
     worktreeGitSummary,
   } = devConsole
   const { recordedVerificationTraceIdsRef } = devConsoleRefs
+  const devConsoleMaxSteps = useMemo(
+    () => normalizeTeamStepCount(devConsole.maxStepsOverride ?? globalRunMaxSteps, globalRunMaxSteps),
+    [devConsole.maxStepsOverride, globalRunMaxSteps]
+  )
   const workspaceLock = useDevelopmentWorkspaceLock(
     currentSession.id,
     currentSession.workspaceVersion,
@@ -206,10 +216,6 @@ export function useDevConsolePageModel({
   const streamingAssistantMessage =
     isStreaming && messages.last?.role === 'assistant' ? messages.last : undefined
   const hasStreamingThinkingBlock =!!streamingAssistantMessage?.blocks.some((block) => block.type === 'thinking')
-  const latestClosedLoopStage = useMemo(
-    () => pickLatestClosedLoopStageFromEvents(selfIteration.events),
-    [selfIteration.events]
-  )
   const latestExternalTaskDecision = useMemo(
     () => pickLatestExternalTaskDecision(selfIteration.events),
     [selfIteration.events]
@@ -218,8 +224,6 @@ export function useDevConsolePageModel({
     () =>
       buildDevConsoleBackgroundConsoleItems({
         translate: t,
-        closedLoopPreparationKey: null,
-        activeSelfRunObjective: (toNullable(activeSelfRun?.objective)),
         targetState,
         targetDiagnostic,
         latestTraceTurnSummary,
@@ -231,7 +235,6 @@ export function useDevConsolePageModel({
       }),
     [
       t,
-      activeSelfRun?.objective,
       formatTargetProcessStatus,
       formatTargetWatchdogStatus,
       isStreaming,
@@ -274,43 +277,73 @@ export function useDevConsolePageModel({
   useDevConsoleWorktreeGitSyncEffects({
     mergeDevConsole,
     sessionId: observedSelfIterationSessionId,
-    lockedWorkspaceRoot,
-    promotionIntentMergeBaseEligible: false,
-    targetBranchName: targetState?.workspace?.branchName,
-    targetRoot: targetState?.workspace?.targetRoot,
     targetWorkspaceRoot,
     targetWorkspaceMode: targetState?.workspace?.mode,
     worktreeGitRefreshKey,
   })
 
-  const teamStrategyOptions = [
-    { value: 'fast' as const, label: t('settings.teamStrategyFast') },
-    { value: 'balanced' as const, label: t('settings.teamStrategyBalanced') },
-    { value: 'deep' as const, label: t('settings.teamStrategyDeep') },
-  ] satisfies Array<{ value: TeamStrategy; label: string }>
-  const composerSelector =
-    agentExperienceMode === 'team'
-      ? {
-          label: t('settings.teamStrategyLabel'),
-          value: currentSession.teamStrategy,
-          options: teamStrategyOptions,
-          disabled: isStreaming || isAwaitingInteraction,
-          onChange: (strategy: string) => {
-            setSessionTeamStrategy(strategy as TeamStrategy)
-          },
-        }
-      : agentExperienceMode === 'solo' && !!modelOptions.length
-        ? {
-            kind: 'model' as const,
-            label: t('chat.selectModel'),
-            value: currentSession.selectedModel || config.model,
-            options: modelOptions,
-            disabled: isStreaming || isModelSaving || isAwaitingInteraction,
-            onChange: (model: string) => {
-              setSessionModel(model, config.model)
-            },
-          }
-        : undefined
+  const thinkingDepthOptions = [
+    { value: 'fast' as const, label: t('settings.thinkingDepthFast') },
+    { value: 'balanced' as const, label: t('settings.thinkingDepthBalanced') },
+    { value: 'deep' as const, label: t('settings.thinkingDepthDeep') },
+  ] satisfies Array<{ value: ThinkingDepth; label: string }>
+  const providerModelOptions = useMemo(
+    () =>
+      buildAvailableProviderModelOptions({
+        config,
+        providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
+        selectedProvider: currentSession.selectedProvider,
+        selectedModel: currentSession.selectedModel,
+        t,
+      }),
+    [
+      config,
+      currentSession.selectedModel,
+      currentSession.selectedProvider,
+      modelProvider.providerRuntimeConfigs,
+      t,
+    ]
+  )
+  const effectiveModelSelection = useMemo(
+    () =>
+      resolveEffectiveProviderModelSelection({
+        config,
+        providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
+        selectedProvider: currentSession.selectedProvider,
+        selectedModel: currentSession.selectedModel,
+      }),
+    [
+      config,
+      currentSession.selectedModel,
+      currentSession.selectedProvider,
+      modelProvider.providerRuntimeConfigs,
+    ]
+  )
+  const handleDevConsoleModelSelectionChange = (provider: ChatProviderId, model: string): void => {
+    setSessionModelSelection(provider, model, {
+      provider: config.provider,
+      model: config.model,
+    })
+  }
+  const composerExecution = {
+    agentExperienceMode,
+    teamModeAvailable: !providerModelOptions.isEmpty,
+    teamModeUnavailableReason: t('chat.composerTeamProviderRequired'),
+    thinkingDepth: currentSession.thinkingDepth,
+    thinkingDepthOptions,
+    onAgentExperienceModeChange: (mode: AgentExperienceMode) => setSessionAgentExperienceMode(mode),
+    onThinkingDepthChange: setSessionThinkingDepth,
+  }
+  const composerModelSelector = providerModelOptions.isEmpty
+    ? undefined
+    : {
+        label: t('chat.selectModel'),
+        provider: effectiveModelSelection.provider,
+        model: effectiveModelSelection.model,
+        providers: providerModelOptions,
+        disabled: isStreaming || isModelSaving || isAwaitingInteraction,
+        onChange: handleDevConsoleModelSelectionChange,
+      }
 
   useDevConsoleVerificationLedgerEffect({
     activeSelfRun: activeSelfRun?.sessionId === currentSession.id ? activeSelfRun : null,
@@ -337,6 +370,7 @@ export function useDevConsolePageModel({
     const submission = {
       ...(await buildComposerMessage(input, files, locale)),
       developerContext: 'self-iteration-workbench' as const,
+      maxSteps: devConsoleMaxSteps,
     }
 
     mergeDevConsole({
@@ -353,6 +387,7 @@ export function useDevConsolePageModel({
     const submission = {
       ...(await buildComposerMessage(answer, [], locale)),
       developerContext: 'self-iteration-workbench' as const,
+      maxSteps: devConsoleMaxSteps,
     }
 
     await sendMessage(submission)
@@ -427,13 +462,13 @@ export function useDevConsolePageModel({
     mergeDevConsole,
     t,
     backgroundConsoleDrag,
-    latestClosedLoopStage,
     latestExternalTaskDecision,
     isExternalTaskRepairDispatching,
     backgroundConsoleItems,
     topBarControlsHost,
     isStreaming,
     devControlBusy,
+    devConsoleMaxSteps,
     handleSendDevConsoleMessage,
     handleStopDevConsoleRun: stopStreaming,
     handleExecuteExternalTaskRepair,
@@ -443,7 +478,8 @@ export function useDevConsolePageModel({
     activeSelfRun,
     targetChatOpen,
     toggleTargetChat,
-    composerSelector,
+    composerExecution,
+    composerModelSelector,
     draft,
     isAwaitingInteraction,
     devComposerBusy,

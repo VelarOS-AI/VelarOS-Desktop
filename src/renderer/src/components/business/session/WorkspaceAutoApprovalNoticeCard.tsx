@@ -15,7 +15,7 @@ export interface WorkspaceAutoApprovalNoticeCardProps {
   className?: string
 }
 
-/** 工作区全局自动批准说明卡：入口进授权设置。 */
+/** 工作区会话权限自动批准说明卡：保留用于旧消息兼容。 */
 export function WorkspaceAutoApprovalNoticeCard({
   className,
   formatPathForDisplay,

@@ -1,0 +1,83 @@
+import { type ChangeEvent, memo, type ReactElement, useCallback } from 'react'
+import { StyleUtils } from '@utils'
+
+import { Input, Select, type SelectOption } from '@velaros/ui-foundation'
+import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
+
+import type { EmbeddingProviderTarget } from '@shared/types'
+
+import styles from '@/styles/components/business/model/EmbeddingModelSettingsCard.module.css'
+
+export interface EmbeddingModelSettingsCardCopy {
+  embeddingProviderLabel: string
+  embeddingProviderHint: string
+  embeddingModelLabel: string
+  embeddingModelHint: string
+  embeddingModelPlaceholder: string
+}
+
+export interface EmbeddingModelSettingsCardProps {
+  className?: string
+  copy: EmbeddingModelSettingsCardCopy
+  /** Normalized embedding provider for the picker (fallback `auto`). */
+  providerSelection: EmbeddingProviderTarget
+  providerOptions: Array<SelectOption<EmbeddingProviderTarget>>
+  modelDraft: string
+  setModelDraft: (value: string) => void
+  onProviderChange: (value: EmbeddingProviderTarget) => void
+  onModelDraftCommit: () => void
+}
+
+function EmbeddingModelSettingsCardImpl({
+  className,
+  copy,
+  providerSelection,
+  providerOptions,
+  modelDraft,
+  setModelDraft,
+  onProviderChange,
+  onModelDraftCommit,
+}: EmbeddingModelSettingsCardProps): ReactElement {
+  const handleModelChange = useCallback(
+    (event: ChangeEvent<HTMLInputElement>): void => {
+      setModelDraft(event.target.value)
+    },
+    [setModelDraft]
+  )
+
+  return (
+    <SettingsCard
+      data-business-embedding-model-settings-card
+      className={StyleUtils.cn('velar-settings-card-overflow-visible', className)}
+    >
+      <SettingsRow title={copy.embeddingProviderLabel} description={copy.embeddingProviderHint}>
+        <div className={styles.controlAnchor}>
+          <Select<EmbeddingProviderTarget>
+            className={styles.selectControl}
+            size="sm"
+            value={providerSelection}
+            options={providerOptions}
+            onChange={onProviderChange}
+          />
+        </div>
+      </SettingsRow>
+
+      <SettingsRow title={copy.embeddingModelLabel} description={copy.embeddingModelHint}>
+        <div className={styles.controlAnchor}>
+          <Input
+            className={styles.modelInput}
+            size="sm"
+            value={modelDraft}
+            placeholder={copy.embeddingModelPlaceholder}
+            aria-label={copy.embeddingModelLabel}
+            onChange={handleModelChange}
+            onBlur={onModelDraftCommit}
+          />
+        </div>
+      </SettingsRow>
+    </SettingsCard>
+  )
+}
+
+export const EmbeddingModelSettingsCard = memo(EmbeddingModelSettingsCardImpl)
+EmbeddingModelSettingsCard.displayName = 'EmbeddingModelSettingsCard'

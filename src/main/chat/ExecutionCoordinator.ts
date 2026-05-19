@@ -13,11 +13,16 @@ import {
 import { type AgentPermissionPolicy } from '@velaros/agent-runtime'
 import { ContextUsageManualCompactionPercent } from '@velaros/core/utils/contextUsage'
 
-import { TeamStrategyOrder } from '@shared/constants/team'
+import { getDefaultProviderRuntimeConfig, getResolvedProviderModel } from '@shared/constants/chat'
+import { DefaultSessionPermissionApprovalMode } from '@shared/constants/config'
+import { normalizeTeamStepCount } from '@shared/constants/steps'
+import { ThinkingDepthOrder } from '@shared/constants/team'
 import { AppError } from '@shared/error'
 import type {
+  AgentExperienceMode,
   ChatCompactContextRequest,
   ChatCompactContextResponse,
+  ChatConfig,
   ChatContextDebugTraceEntry,
   ChatContextDroppedRange,
   ChatContextOSSourceGraphSnapshot,
@@ -26,7 +31,9 @@ import type {
   ChatSessionContextView,
   CodingOrchestratorMode,
   DebugModelMessage,
-  TeamStrategy,
+  SessionPermissionApprovalMode,
+  SystemConfig,
+  ThinkingDepth,
 } from '@shared/types'
 import { ChatRuntimeEvents } from '@shared/types'
 
@@ -128,26 +135,46 @@ class ChatExecutionCoordinator {
       // 配置在执行开始时取快照，避免一次执行过程中 UI 改配置造成行为漂移。
       const chatConfig = this.configService.chatConfig
       const systemConfig = this.configService.systemConfig
-      const requestModel = request.model?.trim() ?? ''
+      const effectiveChatConfig = this.resolveRequestChatConfig(chatConfig, systemConfig, request)
+      const requestAgentExperienceMode = this.normalizeAgentExperienceMode(
+        request.agentExperienceMode,
+        systemConfig.agentExperienceMode
+      )
       const useSoloCoordinator =
-        systemConfig.agentExperienceMode === 'solo' && request.orchestratorMode === 'on'
+        requestAgentExperienceMode === 'solo' && request.orchestratorMode === 'on'
       const orchestratorMode: CodingOrchestratorMode = useSoloCoordinator ? 'on' : 'off'
+      const thinkingDepth = this.normalizeThinkingDepth(
+        request.thinkingDepth,
+        systemConfig.thinkingDepth
+      )
+      const optionalTeamStepConfig = systemConfig as SystemConfig & { teamMaxSteps?: number }
+      const maxSteps = this.normalizeRequestMaxSteps(
+        request.maxSteps,
+        requestAgentExperienceMode === 'team'
+          ? optionalTeamStepConfig.teamMaxSteps ?? systemConfig.maxSteps
+          : systemConfig.maxSteps
+      )
+      const permissionApprovalMode = this.normalizePermissionApprovalMode(
+        request.permissionApprovalMode
+      )
 
       // TODO[主链路-12]: 这里形成本次模型执行快照：消息历史、模型来源、模型、权限、技能和会话/窗口信息都会透传到智能体运行器。
       const executionParams = {
         sourceSessionId: request.sessionId,
         messages: this.buildRequestModelMessages(request),
         config: {
-          maxSteps: systemConfig.maxSteps,
-          provider: chatConfig.provider,
-          model: requestModel || chatConfig.model,
-          apiKey: chatConfig.apiKey,
-          baseURL: chatConfig.baseURL,
+          maxSteps,
+          provider: effectiveChatConfig.provider,
+          model: effectiveChatConfig.model,
+          apiKey: effectiveChatConfig.apiKey,
+          baseURL: effectiveChatConfig.baseURL,
           locale: request.locale,
           sessionId: request.sessionId,
           windowId: window.id,
           promptFeatures: request.promptFeatures,
           orchestratorMode,
+          thinkingDepth,
+          permissionApprovalMode,
           selectedSkillIds: request.selectedSkillIds,
           developerContext: (toNullable(request.developerContext)),
           grantedPermissions: this.permissionPolicy.resolveGrantedPermissions(),
@@ -155,12 +182,9 @@ class ChatExecutionCoordinator {
         events,
       }
 
-      if (systemConfig.agentExperienceMode === 'team' || useSoloCoordinator) {
-        // 团队模式或单智能体编排模式先规划再调度多个执行单元；策略可由本次请求临时覆盖。
-        await this.teamExecutionService.run({
-          ...executionParams,
-          teamStrategy: this.normalizeTeamStrategy(request.teamStrategy, systemConfig.teamStrategy),
-        })
+      if (requestAgentExperienceMode === 'team' || useSoloCoordinator) {
+        // 团队模式或单智能体编排模式先规划再调度多个执行单元。
+        await this.teamExecutionService.run(executionParams)
         return
       }
 
@@ -177,14 +201,62 @@ class ChatExecutionCoordinator {
     }
   }
 
-  private normalizeTeamStrategy(
-    strategy: ChatSendRequest['teamStrategy'],
-    fallback: TeamStrategy
-  ): TeamStrategy {
+  private normalizeThinkingDepth(
+    depth: ChatSendRequest['thinkingDepth'],
+    fallback: ThinkingDepth
+  ): ThinkingDepth {
     // 防御渲染端传入旧值/非法值；不合法时回落到系统配置。
-    return isString(strategy) && TeamStrategyOrder.includes(strategy)
-      ? (strategy)
+    return isString(depth) && ThinkingDepthOrder.includes(depth)
+      ? (depth)
       : fallback
+  }
+
+  private normalizeAgentExperienceMode(
+    mode: ChatSendRequest['agentExperienceMode'],
+    fallback: AgentExperienceMode
+  ): AgentExperienceMode {
+    return mode === 'team' || mode === 'solo' ? mode : fallback
+  }
+
+  private normalizePermissionApprovalMode(
+    mode: ChatSendRequest['permissionApprovalMode']
+  ): SessionPermissionApprovalMode {
+    return mode === 'full-access' ? 'full-access' : DefaultSessionPermissionApprovalMode
+  }
+
+  private normalizeRequestMaxSteps(value: ChatSendRequest['maxSteps'], fallback: number): number {
+    // DEV Console 可以临时把 Solo/Team 的总步数预算抬到 Team 上限；普通请求不传时仍使用对应全局值。
+    return normalizeTeamStepCount(value, fallback)
+  }
+
+  private resolveRequestChatConfig(
+    chatConfig: ChatConfig,
+    systemConfig: SystemConfig,
+    request: ChatSendRequest
+  ): ChatConfig {
+    const requestProvider = request.provider
+    const requestModel = request.model?.trim() ?? ''
+
+    if (!requestProvider || requestProvider === chatConfig.provider) {
+      return {
+        ...chatConfig,
+        model: requestModel || chatConfig.model,
+      }
+    }
+
+    const runtimeConfig =
+      systemConfig.providerRuntimeConfigs.find((item) => item.provider === requestProvider) ??
+      getDefaultProviderRuntimeConfig(requestProvider)
+
+    return {
+      ...chatConfig,
+      provider: requestProvider,
+      model:
+        requestModel ||
+        getResolvedProviderModel(requestProvider, runtimeConfig.defaultModel || undefined),
+      apiKey: runtimeConfig.apiKey,
+      baseURL: runtimeConfig.baseURL,
+    }
   }
 
   /** 根据当前模型窗口估算上下文用量，并生成可持久化的压缩视图。 */

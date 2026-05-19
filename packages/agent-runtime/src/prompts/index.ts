@@ -28,6 +28,7 @@ export {
   createRolePromptSegment,
   createRuntimePromptSegments,
   createSkillPromptSegment,
+  createThinkingDepthPromptSegment,
   createTextPromptSegment,
   PromptSegmentPriority,
 } from './segments'

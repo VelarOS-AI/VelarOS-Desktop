@@ -1,6 +1,5 @@
 import { getModelProviderManifest } from '@shared/constants/chat'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@shared/types'
-import { rendererIpc } from '@/ipc'
 
 export type CachedProviderValidation = {
   status: 'valid' | 'invalid'
@@ -38,6 +37,7 @@ export async function validateProviderRuntimeConfig(
     return { ok: false, message: null }
   }
 
+  const { rendererIpc } = await import('@/ipc')
   const result = await rendererIpc.settings.validateProviderRuntime({
     provider: runtimeConfig.provider,
     apiKey: runtimeConfig.apiKey,

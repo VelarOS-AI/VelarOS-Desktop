@@ -61,24 +61,23 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
   const systemConfigValue: SystemConfigContextValue = {
     execution: {
       agentExperienceMode: runtimeConfig.agentExperienceMode,
-      teamStrategy: runtimeConfig.teamStrategy,
+      thinkingDepth: runtimeConfig.thinkingDepth,
       autoVerificationMode: runtimeConfig.autoVerificationMode,
       defaultEditor: runtimeConfig.defaultEditor,
       maxSteps: runtimeConfig.maxSteps,
       setAgentExperienceMode: systemConfigActions.setAgentExperienceMode,
-      setTeamStrategy: systemConfigActions.setTeamStrategy,
+      setThinkingDepth: systemConfigActions.setThinkingDepth,
       setAutoVerificationMode: systemConfigActions.setAutoVerificationMode,
       setDefaultEditor: systemConfigActions.setDefaultEditor,
       setMaxSteps: systemConfigActions.setMaxSteps,
     },
     teamModel: {
+      teamMaxSteps: runtimeConfig.teamMaxSteps,
+      teamWorkerMaxSteps: runtimeConfig.teamWorkerMaxSteps,
       teamModelMatrix: runtimeConfig.teamModelMatrix,
+      setTeamStepConfig: systemConfigActions.setTeamStepConfig,
       setTeamModelMatrix: systemConfigActions.setTeamModelMatrix,
       setTeamWorkerModelConfig: systemConfigActions.setTeamWorkerModelConfig,
-    },
-    permission: {
-      permissions: runtimeConfig.permissions,
-      setPermission: systemConfigActions.setPermission,
     },
     projectDiscovery: {
       config: runtimeConfig.projectDiscovery,

@@ -106,6 +106,7 @@ export function getManualTestPromptIcon(promptId: string): React.ReactNode {
     case 'workspace-package-read':
       return <FileTextIcon size={14} />
     case 'confirmation-card':
+    case 'high-risk-permission':
       return <ShieldCheckIcon size={14} />
     default:
       return <FlaskIcon size={14} />
@@ -257,7 +258,13 @@ export function normalizeIncomingFile(file: File, index: number): File {
 
 // ─── Submenu helpers ──────────────────────────────────────────────────────────
 
-export const ComposerSubmenuIds: ComposerSubmenuId[] = ['plugins', 'skills', 'tests']
+export const ComposerSubmenuIds: ComposerSubmenuId[] = [
+  'plugins',
+  'skills',
+  'thinking-depth',
+  'permissions',
+  'tests',
+]
 
 // ─── Skill helpers ────────────────────────────────────────────────────────────
 

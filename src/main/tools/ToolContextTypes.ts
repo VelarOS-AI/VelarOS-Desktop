@@ -91,6 +91,7 @@ import type {
   SystemToolInstallResult,
   SystemToolInstallSuggestion,
   SystemToolPromptHint,
+  ThinkingDepth,
   ToolAvailabilityScope,
   ToolCategoryId,
   ToolCategoryOverview,
@@ -383,9 +384,9 @@ export interface WorkspaceAuthorizationDecision {
   deferred?: boolean
   /** 非阻塞工作区切换建议；用户可在 UI 上选择是否执行。 */
   workspaceSwitchSuggestion?: LooseOptional<WorkspaceSwitchSuggestion>
-  /** 全局自动批准触发时的可见 UI 记录。 */
+  /** 会话权限自动批准触发时的可见 UI 记录。 */
   workspaceAutoApprovalNotice?: LooseOptional<WorkspaceAutoApprovalNotice>
-  /** 本次确认是否由全局自动批准开关完成。 */
+  /** 本次确认是否由会话权限策略完成。 */
   autoApproved?: boolean
   /** 授权范围。当前策略进入工作区后统一为 workspace。 */
   authorizationScope?: WorkspaceMutationAuthorizationScope
@@ -697,6 +698,10 @@ export interface SubAgentOptions {
   events?: ExecutionEventBus
   /** 内部 worker 使用：把子 Agent 文本增量发给事件总线。 */
   streamTextDeltas?: boolean
+  /** 内部预算钩子：每轮模型调用前扣减外层 Team 总步数。 */
+  onStep?: (turn: number) => void
+  /** 内部预算钩子：子 Agent 达到自身 maxSteps 时，从外层预算申请额外步数。 */
+  requestAdditionalSteps?: (usedSteps: number, maxSteps: number) => number
 }
 
 /** 子 Agent 可临时覆盖的模型运行时配置。 */
@@ -707,6 +712,8 @@ export interface SubAgentRuntimeOverride {
   model: string
   /** 模型请求参数。 */
   modelRequestOptions?: ModelRequestOptions
+  /** 本次子 Agent 模型思考深度。 */
+  thinkingDepth?: ThinkingDepth
   /** 临时 API key。 */
   apiKey: string
   /** 临时 base URL。 */

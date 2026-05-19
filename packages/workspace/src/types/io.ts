@@ -1,4 +1,5 @@
 import type { Range, TrustLabel } from "./common.js";
+import type { CommandToolRequirement } from "./provider.js";
 import type { FileSnapshot, WorkspaceSnapshot } from "./snapshot.js";
 
 export interface ObserveInput {
@@ -75,6 +76,8 @@ export interface SearchResult {
   backend?: "ripgrep" | "adapters";
   /** Files scanned (adapter backend only; best-effort). */
   scannedFiles?: number;
+  /** Command-backed backend requirements surfaced for host-specific handling. */
+  toolRequirements?: CommandToolRequirement[];
 }
 
 export interface ObserveResult extends WorkspaceSnapshot {}

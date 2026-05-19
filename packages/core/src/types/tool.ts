@@ -209,3 +209,17 @@ export interface CapabilityAutoApprovalNoticeBlock {
   type: 'capability-auto-approval'
   notice: CapabilityAutoApprovalNotice
 }
+
+export interface PluginEnableSuggestion {
+  id: string
+  promptFeatures: string[]
+  labels: string[]
+  title: string
+  description: string
+  createdAt: number
+}
+
+export interface PluginEnableSuggestionBlock {
+  type: 'plugin-enable-suggestion'
+  suggestion: PluginEnableSuggestion
+}

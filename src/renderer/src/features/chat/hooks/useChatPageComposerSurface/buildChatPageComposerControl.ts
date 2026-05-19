@@ -71,6 +71,7 @@ export function buildChatPageComposerControl({
         onQueuedDraftReturnToInput: returnQueuedComposerDraftToInput,
         onQueuedDraftRunNow: queuedComposerDrafts.runDraftNow,
       },
+      execution: composerOptions.execution,
       orchestrator: {
         orchestratorMode: draft.orchestratorMode,
         canUseOrchestrator,
@@ -89,6 +90,6 @@ export function buildChatPageComposerControl({
         onStop: stopStreaming,
       },
     },
-    selector: composerOptions.selector,
+    modelSelector: composerOptions.modelSelector,
   }
 }

@@ -47,10 +47,15 @@ function mapTeamWorkerRouteCategory(
 }
 
 function resolveTeamWorkerModelConfig(
-  systemConfig: Pick<SystemConfig, 'teamStrategy' | 'teamModelMatrix'>,
+  systemConfig: Pick<SystemConfig, 'thinkingDepth' | 'teamModelMatrix' | 'teamWorkerMaxSteps'>,
   workerType: TeamWorkerType
 ): TeamWorkerModelConfig {
-  return systemConfig.teamModelMatrix[systemConfig.teamStrategy][workerType]
+  const workerConfig = systemConfig.teamModelMatrix[systemConfig.thinkingDepth][workerType]
+
+  return {
+    ...workerConfig,
+    maxSteps: workerConfig.maxSteps ?? systemConfig.teamWorkerMaxSteps,
+  }
 }
 
 export { mapTeamWorkerRole, mapTeamWorkerRouteCategory, resolveTeamWorkerModelConfig }

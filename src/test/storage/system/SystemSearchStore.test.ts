@@ -5,6 +5,7 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
+import '../../../shared/extensions'
 import { SystemSearchStore } from '../../../main/system/storage/search/Store'
 
 function createStore(): SystemSearchStore {

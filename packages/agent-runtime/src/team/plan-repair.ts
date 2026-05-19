@@ -3,7 +3,7 @@ import type {
   PlanGraphPatch,
   PlanTaskNode,
   StructuredTaskResult,
-  TeamStrategy,
+  ThinkingDepth,
 } from '@velaros/core/types'
 
 import type { TeamPlanNodes } from './plan-node'
@@ -15,7 +15,7 @@ class TeamPlanRepair {
     intent: IntentEnvelope,
     failedNode: PlanTaskNode,
     failedResult: StructuredTaskResult,
-    budgetClass: TeamStrategy
+    budgetClass: ThinkingDepth
   ): PlanGraphPatch {
     const repairTarget = failedNode.repairWorkspaceTarget ?? failedNode.workspaceTarget
     const repairWorker = intent.workflowType === 'system-task' ? 'executor' : 'coder'

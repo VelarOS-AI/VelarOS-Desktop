@@ -119,7 +119,7 @@ export class ReminderScheduler {
     return null
   }
 
-  /** 评估单个 producer 是否可注入；返回 null 表示跳过。 */
+  /** 评估单个 producer 是否可注入。 */
   private evaluateProducer(
     producer: RuntimeReminderProducer,
     input: RuntimeReminderInput

@@ -5,6 +5,7 @@ import type {
   ToolEffectDescriptor,
   ToolExecutionApi,
   ToolPermission,
+  SystemToolInstallSuggestion,
   WorkspaceCommandResult,
   WorkspaceFileEntry,
   WorkspaceFindFilesOptions,
@@ -100,6 +101,11 @@ export interface WorkspaceToolWorkspaceApi {
 export interface WorkspaceToolSystemApi {
   listWorkspaceRoots: () => Array<{ path?: string; active: boolean; source?: string }>
   canStartBackgroundCommands: () => boolean
+  createSystemToolInstallSuggestion?: (input: {
+    command: string
+    reason: string
+    scope: 'workspace' | 'system'
+  }) => Nullable<SystemToolInstallSuggestion>
 }
 
 export interface WorkspaceToolContext {

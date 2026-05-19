@@ -22,7 +22,7 @@ export interface SettingsPanelDialogProps {
    * `standard`: hairline dividers between chrome regions.
    */
   chroming?: 'standard' | 'soft'
-  /** Default `lg` — wide forms use `xl` or `wide` */
+  /** 默认 `md`；宽表单应显式使用 `lg`、`xl` 或 `wide`。 */
   size?: 'md' | 'lg' | 'xl' | 'wide' | 'viewport60'
   children: ReactNode
   footer?: ReactNode
@@ -46,7 +46,7 @@ export function SettingsPanelDialog({
   titleAddon,
   description,
   chroming = 'standard',
-  size = 'lg',
+  size = 'md',
   children,
   footer,
   className,

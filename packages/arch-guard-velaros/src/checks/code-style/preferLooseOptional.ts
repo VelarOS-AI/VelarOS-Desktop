@@ -7,11 +7,10 @@ import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } f
 const ContractTypeNames = new Set(['Nullish', 'Nullable', 'LooseOptional', 'LooseOption'])
 
 /**
- * 类型层禁止手写 `T | null` / `T | undefined`；只允许 null 时用 `Nullable<T>`，
- * 只允许 undefined 时字段用 `?`，同时允许 null/undefined 时才用 `LooseOptional<T>`。
+ * 类型层按真实缺席语义使用项目约定的辅助类型。
  *
  * 范围：所有 TS 文件中的 union type node。
- * 例外：定义 `Nullable` / `LooseOptional` / `Nullish` / `LooseOption` 本身的位置。
+ * 例外：定义缺席类型别名本身的位置。
  */
 const preferLooseOptional = defineCheck({
   id: 'velaros/code-style/prefer-loose-optional',

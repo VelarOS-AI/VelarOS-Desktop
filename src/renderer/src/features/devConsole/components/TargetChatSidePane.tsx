@@ -28,7 +28,7 @@ const LazyChatConversationPane = lazy(async () => {
 export interface TargetChatSidePaneProps {
   fullscreen: boolean
   onToggleFullscreen: () => void
-  subtitleBranchName?: LooseOptional<string>
+  subtitle?: LooseOptional<string>
   conversation: ChatConversationState
   composer: ReactElement
   scrollRef: RefObject<Nullable<HTMLDivElement>>
@@ -37,7 +37,7 @@ export interface TargetChatSidePaneProps {
 export function TargetChatSidePane({
   fullscreen,
   onToggleFullscreen,
-  subtitleBranchName,
+  subtitle,
   conversation,
   composer,
   scrollRef,
@@ -50,7 +50,7 @@ export function TargetChatSidePane({
         <div className={styles.targetChatHeaderCopy}>
           <h2 className={styles.targetChatTitle}>{t('devConsole.targetChatTitle')}</h2>
           <Paragraph spacing="none" className={styles.targetChatSubtitle}>
-            {subtitleBranchName ?? t('devConsole.targetChatTargetUnavailable')}
+            {subtitle ?? t('devConsole.targetChatTargetUnavailable')}
           </Paragraph>
         </div>
         <IconButton

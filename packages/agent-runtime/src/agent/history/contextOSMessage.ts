@@ -148,7 +148,7 @@ export function readCompactionSummaryBody(summarySegment: string): string {
 /**
  * 用三段文本组装一条合成助手消息。
  *
- * - 三段全空时返回 null，由调用方决定要不要继续插入。
+ * - 三段全空时由调用方决定要不要继续插入。
  * - 摘要 text 必须由 sections 模块产出，已包含首行标记和说明，调用者不要手工拼前缀。
  * - 证据 / 句柄 text 由各自模块产出，已包含自己的标记和说明。
  */

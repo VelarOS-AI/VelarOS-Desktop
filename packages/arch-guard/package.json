@@ -18,30 +18,37 @@
   },
   "exports": {
     ".": {
+      "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
     "./core": {
+      "source": "./src/core/index.ts",
       "types": "./dist/core/index.d.ts",
       "import": "./dist/core/index.js"
     },
     "./utils": {
+      "source": "./src/utils/index.ts",
       "types": "./dist/utils/index.d.ts",
       "import": "./dist/utils/index.js"
     },
     "./config": {
+      "source": "./src/config/index.ts",
       "types": "./dist/config/index.d.ts",
       "import": "./dist/config/index.js"
     },
     "./reporters": {
+      "source": "./src/reporters/index.ts",
       "types": "./dist/reporters/index.d.ts",
       "import": "./dist/reporters/index.js"
     },
     "./checks": {
+      "source": "./src/checks/index.ts",
       "types": "./dist/checks/index.d.ts",
       "import": "./dist/checks/index.js"
     },
     "./checks/duplication": {
+      "source": "./src/checks/duplication/index.ts",
       "types": "./dist/checks/duplication/index.d.ts",
       "import": "./dist/checks/duplication/index.js"
     }

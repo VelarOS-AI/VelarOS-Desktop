@@ -24,10 +24,12 @@ export function useChatSupportedModelsGateEffect(params: {
     setState((prev) => {
       let didChange = false
       const sessions = prev.sessions.map((session) => {
+        const provider = session.selectedProvider ?? chatProvider
         if (
           session.selectedModel.isBlank ||
+          provider !== chatProvider ||
           supportedModels.has(session.selectedModel) ||
-          chatProvider === 'airjelly'
+          provider === 'airjelly'
         ) {
           return session
         }

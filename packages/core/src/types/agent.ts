@@ -12,9 +12,16 @@ import type {
   AgentRoleId,
   AppLocale,
   ChatProviderId,
+  SessionPermissionApprovalMode,
+  ToolApprovalRiskLevel,
   WorkflowType,
 } from './system'
-import type { PlanTaskDagContract, TeamExecutionPhase, WorkspaceTaskTarget } from './team'
+import type {
+  PlanTaskDagContract,
+  TeamExecutionPhase,
+  ThinkingDepth,
+  WorkspaceTaskTarget,
+} from './team'
 import type { ToolCategoryId, ToolPermission } from './tool'
 
 export interface DebugModelMessage {
@@ -140,13 +147,19 @@ export interface ToolExecutionPlanUpdate {
 }
 
 export interface ToolConfirmationDecisionOptions {
-  /** 需要用户亲自点击确认；不能被全局自动批准开关短路。 */
+  /** 需要用户亲自点击确认；不能被会话权限自动批准短路。 */
   requireManualApproval?: boolean
+  /** 本次确认的风险等级；默认按低风险处理。 */
+  approvalRisk?: ToolApprovalRiskLevel
 }
 
 export interface ToolExecutionApi {
   executionId: Nullable<string>
-  awaitConfirmation: (message: string, abortSignal?: AbortSignal) => Promise<void>
+  awaitConfirmation: (
+    message: string,
+    abortSignal?: AbortSignal,
+    options?: ToolConfirmationDecisionOptions
+  ) => Promise<void>
   awaitConfirmationDecision: (
     message: string,
     abortSignal?: AbortSignal,
@@ -197,6 +210,8 @@ export interface AgentConfig {
   sessionId?: string
   tools?: string[]
   maxSteps?: number
+  thinkingDepth?: ThinkingDepth
+  permissionApprovalMode?: SessionPermissionApprovalMode
   grantedPermissions?: ToolPermission[]
   promptFeatures?: ChatPromptFeatureId[]
   windowId?: number
@@ -260,6 +275,7 @@ export type AgentEvent =
         | 'capability-auto-approval'
         | 'workspace-auto-approval'
         | 'workspace-switch'
+        | 'plugin-enable-suggestion'
         | 'system-tool-install'
       /** notice 载荷，根据 kind 取不同类型 */
       payload: unknown

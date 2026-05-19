@@ -5,6 +5,7 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
+import '../../../shared/extensions'
 import type { ChatSessionWorkspacePayloadSnapshot } from '@shared/types'
 
 import { ChatPayloadStore } from '../../../main/storage/chat/PayloadStore'

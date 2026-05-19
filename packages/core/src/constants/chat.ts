@@ -1,6 +1,5 @@
 import type { AgentProviderRuntimeConfig, ChatConfig, ChatProviderId } from '@velaros/core/types'
 
-import { DevOnlyGatewayProviderEnabled } from './features'
 import {
   DefaultProviderModels,
   getResolvedProviderModel,
@@ -74,9 +73,7 @@ export function resolveChatBaseURL(config: Pick<ChatConfig, 'provider' | 'baseUR
   return normalizeChatBaseURLValue(raw)
 }
 
-const DefaultChatProviderId: ChatProviderId = DevOnlyGatewayProviderEnabled
-  ? 'airjelly'
-  : 'openrouter'
+const DefaultChatProviderId: ChatProviderId = 'airjelly'
 
 export const DefaultChatConfig: ChatConfig = {
   provider: DefaultChatProviderId,

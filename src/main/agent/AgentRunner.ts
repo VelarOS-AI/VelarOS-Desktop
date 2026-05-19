@@ -9,7 +9,6 @@ import {
   type SoloStreamLoop,
 } from '@velaros/agent-runtime'
 import {
-  AllToolCategories,
   DefaultEnabledToolCategories,
   WorkspaceBundleMemberIds,
 } from '@velaros/agent-runtime'
@@ -179,7 +178,6 @@ class AgentRunner {
     return this.workspaceRootService.runWithSessionContext(sessionId, async () => {
       // promptFeatures 会打开额外工具类别，例如 browser/workspace/office 等能力。
       const initialPromptFeatures = normalizePromptFeatures(config.promptFeatures ?? [])
-      const autoApproveEnabled = systemConfig.permissions.allowFullAccess
       const hasProjectWorkspace =
         this.workspaceRootService.hasActiveProjectRoot(sessionId) &&
         !this.workspaceRootService.isBrowserModeActive(sessionId)
@@ -193,6 +191,7 @@ class AgentRunner {
         ...new Set([
           ...DefaultEnabledToolCategories,
           ...(hasProjectWorkspace ? WorkspaceBundleMemberIds : []),
+          ...(systemConfig.memory.autoMemoryEnabled ? (['memory'] as const) : []),
           ...(config.developerContext === 'memory-manager'
             ? (['memory', 'knowledge'] as const)
             : []),
@@ -201,16 +200,15 @@ class AgentRunner {
           ...restoredApprovedCategories,
         ]),
       ]
-      // 全局自动批准开启时，把所有 requiresExplicitEnable 类别标记为「本次新增 auto-approve」。
-      // 已在上一轮恢复过的类别不重复生成 notice（用户已见过一次卡片了）。
-      const freshAutoApprovedCategories = autoApproveEnabled
-        ? AllToolCategories.filter((cat) => !restoredApprovedCategories.includes(cat))
-        : []
       const codingSession = new CodingSessionTracker(
         initialToolCategories,
         initialPromptFeatures,
         restoredApprovedCategories,
-        freshAutoApprovedCategories
+        undefined,
+        {
+          memoryAutonomyEnabled: systemConfig.memory.autoMemoryEnabled,
+          thinkingDepth: config.thinkingDepth ?? systemConfig.thinkingDepth,
+        }
       )
       const orchestrator =
         config.orchestratorMode === 'on'
@@ -232,7 +230,6 @@ class AgentRunner {
       const toolContext = this.contextHelper.buildToolContext({
         abortController,
         config: { ...config, sessionId },
-        permissions: systemConfig.permissions,
         codingSession,
         roleState: {
           getAllowedToolNames: () => resolution.allowedTools,
@@ -284,20 +281,6 @@ class AgentRunner {
       }
 
       if (loopResult.status === 'completed') {
-        if (hasProjectWorkspace && systemConfig.memory.autoMemoryEnabled) {
-          try {
-            await this.codingContextCoordinator.persistMemories({
-              initialMessages: messages,
-              history,
-              codingSession,
-              codingSignals,
-            })
-          } catch (error) {
-            this.log.warn('failed to persist coding memories', {
-              error: AppError.getMessage(error),
-            })
-          }
-        }
         // loop 正常结束后补一个 done，ExecutionService 会据此完成 execution。
         events.emitRuntime(ChatRuntimeEvents.done())
       }
@@ -314,9 +297,6 @@ class AgentRunner {
    */
   public async query(task: string, parentCtx: ToolContext, opts: SubAgentOptions = {}): Promise<string> {
     const systemConfig = this.configService.systemConfig
-    if (systemConfig.agentExperienceMode !== 'team') {
-      throw new AppError('VALIDATION', 'Solo 模式不支持子代理委派。')
-    }
 
     // 子 Agent 不直接向 renderer 推流，最终文本作为父工具调用的结果返回。
     return this.queryLoop.execute({

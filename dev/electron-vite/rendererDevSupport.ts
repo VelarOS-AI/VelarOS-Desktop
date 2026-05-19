@@ -2,7 +2,7 @@ import { basename } from 'node:path'
 
 import type { Plugin } from 'vite'
 
-// 开发环境下生成更可读的 CSS Modules 类名，并给组件根 DOM 节点自动标记组件名。
+// 开发环境下生成更可读的 CSS Modules 类名，并可按需给组件根 DOM 节点绑定 data-component。
 
 let babelCorePromise: Promise<typeof import('@babel/core')> | null = null
 
@@ -118,9 +118,9 @@ function annotateReturnedExpression(path: any, componentName: string, t: any): v
   }
 }
 
-function devComponentBoundaryBabelPlugin({ types: t }: any) {
+function devBindDataComponentBabelPlugin({ types: t }: any) {
   return {
-    name: 'dev-component-boundary-plugin',
+    name: 'dev-bind-data-component-plugin',
     visitor: {
       FunctionDeclaration(path: any) {
         const componentName = getComponentNameFromFunctionPath(path)
@@ -196,9 +196,9 @@ function devComponentBoundaryBabelPlugin({ types: t }: any) {
   }
 }
 
-export function createDevComponentBoundaryVitePlugin(): Plugin {
+export function createDevBindDataComponentVitePlugin(): Plugin {
   return {
-    name: 'dev-component-boundary-vite-plugin',
+    name: 'dev-bind-data-component-vite-plugin',
     enforce: 'pre',
     async transform(code: string, id: string) {
       if (!id.includes('/src/renderer/src/') || !/\.(t|j)sx$/.test(id)) {
@@ -215,7 +215,7 @@ export function createDevComponentBoundaryVitePlugin(): Plugin {
           sourceType: 'module',
           plugins: ['jsx', 'typescript'],
         },
-        plugins: [devComponentBoundaryBabelPlugin],
+        plugins: [devBindDataComponentBabelPlugin],
       })
 
       if (!result?.code) {

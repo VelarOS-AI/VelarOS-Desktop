@@ -8,7 +8,11 @@ import { test } from 'bun:test'
 import { createWorkspace, type WorkspaceKernel } from '@velaros/workspace'
 import { workspaceInspectTools } from '@velaros/workspace-tools'
 
-function createToolContext(rootPath: string, kernel: WorkspaceKernel): never {
+function createToolContext(
+  rootPath: string,
+  kernel: WorkspaceKernel,
+  systemOverrides: Record<string, unknown> = {}
+): never {
   return {
     abortSignal: new AbortController().signal,
     codingSession: {
@@ -43,10 +47,61 @@ function createToolContext(rootPath: string, kernel: WorkspaceKernel): never {
     system: {
       listWorkspaceRoots: () => [],
       canStartBackgroundCommands: () => false,
+      ...systemOverrides,
     },
     execution: null,
   } as never
 }
+
+test('workspace search converts missing command requirements into install suggestions', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'velaros-search-tools-'))
+  try {
+    const kernel = {
+      search: async () => ({
+        query: 'needle',
+        hits: [],
+        backend: 'adapters',
+        toolRequirements: [{
+          kind: 'missing-command',
+          command: 'rg',
+          reason: 'rg 当前不在 shell PATH 中。',
+          sourceCommand: 'rg --json -- needle .',
+        }],
+      }),
+    } as unknown as WorkspaceKernel
+    const ctx = createToolContext(root, kernel, {
+      createSystemToolInstallSuggestion: ({ command, reason, scope }: {
+        command: string
+        reason: string
+        scope: 'workspace' | 'system'
+      }) => ({
+        id: 'system-tool:ripgrep',
+        toolId: 'ripgrep',
+        label: 'ripgrep (rg)',
+        command,
+        packageName: 'ripgrep',
+        reason,
+        installCommand: 'brew install ripgrep',
+        installAvailable: true,
+        detectedAt: 1,
+        triggeredBy: {
+          scope,
+          command: reason,
+        },
+      }),
+    })
+
+    const result = (await workspaceInspectTools.velaros_workspace_search.execute(
+      { query: 'needle' },
+      ctx
+    )) as { systemToolSuggestion?: { command: string; installCommand: string } }
+
+    assert.equal(result.systemToolSuggestion?.command, 'rg')
+    assert.equal(result.systemToolSuggestion?.installCommand, 'brew install ripgrep')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
 
 test('language navigation tools auto-activate JS/TS and Python built-in services', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'velaros-jsts-tools-'))

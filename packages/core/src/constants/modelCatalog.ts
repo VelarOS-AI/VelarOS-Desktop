@@ -2,7 +2,6 @@ import '../extensions'
 
 import type { ChatProviderId } from '@velaros/core/types'
 
-import { DevOnlyGatewayProviderEnabled } from './features'
 import {
   DirectOpenAICompatibleProviderIds,
   OpenRouterCompatibleProviderIds,
@@ -38,7 +37,7 @@ export const CustomModelProviderIds = [
   'deepseek',
   ...DirectOpenAICompatibleProviderIds,
   'custom',
-  ...(DevOnlyGatewayProviderEnabled ? ['airjelly' as const] : []),
+  'airjelly',
 ] as const satisfies readonly ChatProviderId[]
 
 export interface ModelCapabilityProfile {
@@ -354,7 +353,7 @@ const sharedProviderCatalogs = [
   OllamaProviderCatalog,
   LmStudioProviderCatalog,
   CustomProviderCatalog,
-  ...(DevOnlyGatewayProviderEnabled ? [AirJellySharedProviderCatalog] : []),
+  AirJellySharedProviderCatalog,
 ] as const satisfies readonly SharedProviderCatalog[]
 
 export const SharedProviderCatalogs: SharedProviderCatalog[] = sharedProviderCatalogs.map(

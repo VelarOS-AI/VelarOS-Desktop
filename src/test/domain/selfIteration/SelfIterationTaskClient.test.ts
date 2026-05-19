@@ -313,3 +313,195 @@ test('self-iteration task-client turns failed evaluations into repair handoff re
     rmSync(workspaceRoot, { recursive: true, force: true })
   }
 })
+
+test('self-iteration task-client observe joins task status with internal run events', async () => {
+  const workspaceRoot = createWorkspaceRoot()
+  const eventRequests: Array<Record<string, unknown>> = []
+  const status = createTaskStatus(workspaceRoot, 'passed', 'passed')
+
+  const server = createServer((request, response) => {
+    void (async () => {
+      const url = new URL(request.url ?? '/', 'http://127.0.0.1')
+      if (request.method === 'GET' && url.pathname === '/tasks/self-task-client') {
+        writeJsonResponse(response, {
+          ok: true,
+          status,
+          result: status.result,
+          evaluation: status.evaluation,
+          artifacts: status.artifacts,
+        })
+        return
+      }
+      if (request.method === 'POST' && url.pathname === '/runs/events') {
+        const body = await readJsonBody(request)
+        eventRequests.push(body)
+        writeJsonResponse(response, {
+          ok: true,
+          tail: {
+            schemaVersion: 1,
+            kind: 'velaros.selfIterationRunEventTail',
+            generatedAt: '2026-05-19T00:00:02.000Z',
+            request: body,
+            activeRun: null,
+            recentRuns: [],
+            events: [
+              {
+                id: 'event-1',
+                runId: 'run-client',
+                sessionId: 'gateway:self-task-client',
+                type: 'runner.completed',
+                createdAt: 1,
+                payload: {
+                  status: 'completed',
+                },
+              },
+            ],
+            eventCount: 1,
+            latestEventCreatedAt: 1,
+            resumeBrief: 'Internal runner completed with fresh quality evidence.',
+            nextPollRequest: {
+              ...body,
+              afterEventCreatedAt: 1,
+            },
+          },
+        })
+        return
+      }
+      response.writeHead(404)
+      response.end()
+    })()
+  })
+
+  await new Promise<void>((resolveListen) => {
+    server.listen(0, '127.0.0.1', resolveListen)
+  })
+
+  try {
+    const address = server.address()
+    assert.equal(typeof address, 'object')
+    assert.ok(address)
+    const output = await runTaskClient([
+      'observe',
+      '--url',
+      `http://127.0.0.1:${(address as AddressInfo).port}`,
+      '--workspace-root',
+      workspaceRoot,
+      '--task-id',
+      'self-task-client',
+      '--event-limit',
+      '25',
+      '--json',
+    ])
+    const payload = JSON.parse(output) as {
+      kind: string
+      roles: {
+        externalAi: string
+        internalAi: string
+      }
+      decision: { recommendedAction: string }
+      eventTail: {
+        eventCount: number
+        resumeBrief: string
+      }
+    }
+
+    assert.equal(payload.kind, 'velaros.selfIterationSupervisorObservation')
+    assert.equal(payload.roles.externalAi, 'developer-supervisor')
+    assert.equal(payload.roles.internalAi, 'velaros-product-runtime-under-test')
+    assert.equal(payload.decision.recommendedAction, 'stop-passed')
+    assert.equal(payload.eventTail.eventCount, 1)
+    assert.match(payload.eventTail.resumeBrief, /Internal runner completed/)
+    assert.equal(eventRequests.length, 1)
+    assert.equal(eventRequests[0].runId, 'run-client')
+    assert.equal(eventRequests[0].eventLimit, 25)
+  } finally {
+    await new Promise<void>((resolveClose) => {
+      server.close(() => resolveClose())
+    })
+    rmSync(workspaceRoot, { recursive: true, force: true })
+  }
+})
+
+test('self-iteration task-client repair submits the generated repair request', async () => {
+  const workspaceRoot = createWorkspaceRoot()
+  const seenBodies: Array<Record<string, unknown>> = []
+  const failedStatus = createTaskStatus(workspaceRoot, 'failed', 'needs-repair')
+  const passedStatus = createTaskStatus(workspaceRoot, 'passed', 'passed')
+
+  const server = createServer((request, response) => {
+    void (async () => {
+      const url = new URL(request.url ?? '/', 'http://127.0.0.1')
+      if (request.method === 'GET' && url.pathname === '/tasks/self-task-client') {
+        writeJsonResponse(response, {
+          ok: true,
+          status: failedStatus,
+          result: failedStatus.result,
+          evaluation: failedStatus.evaluation,
+          artifacts: failedStatus.artifacts,
+        })
+        return
+      }
+      if (request.method === 'POST' && url.pathname === '/tasks/execute') {
+        const body = await readJsonBody(request)
+        seenBodies.push(body)
+        writeJsonResponse(response, {
+          ok: true,
+          status: {
+            ...passedStatus,
+            request: body,
+          },
+          result: passedStatus.result,
+          evaluation: passedStatus.evaluation,
+          artifacts: passedStatus.artifacts,
+        })
+        return
+      }
+      response.writeHead(404)
+      response.end()
+    })()
+  })
+
+  await new Promise<void>((resolveListen) => {
+    server.listen(0, '127.0.0.1', resolveListen)
+  })
+
+  try {
+    const address = server.address()
+    assert.equal(typeof address, 'object')
+    assert.ok(address)
+    const output = await runTaskClient([
+      'repair',
+      '--url',
+      `http://127.0.0.1:${(address as AddressInfo).port}`,
+      '--workspace-root',
+      workspaceRoot,
+      '--task-id',
+      'self-task-client',
+      '--json',
+    ])
+    const payload = JSON.parse(output) as {
+      kind: string
+      source: { decision: { recommendedAction: string } }
+      repair: {
+        request: {
+          mode: string
+          objective: string
+        }
+      }
+      decision: { recommendedAction: string }
+    }
+
+    assert.equal(payload.kind, 'velaros.selfIterationTaskClientRepairRun')
+    assert.equal(payload.source.decision.recommendedAction, 'repair')
+    assert.equal(payload.repair.request.mode, 'repair')
+    assert.match(payload.repair.request.objective, /Repair self-iteration task/)
+    assert.equal(payload.decision.recommendedAction, 'stop-passed')
+    assert.equal(seenBodies.length, 1)
+    assert.equal(seenBodies[0].mode, 'repair')
+  } finally {
+    await new Promise<void>((resolveClose) => {
+      server.close(() => resolveClose())
+    })
+    rmSync(workspaceRoot, { recursive: true, force: true })
+  }
+})

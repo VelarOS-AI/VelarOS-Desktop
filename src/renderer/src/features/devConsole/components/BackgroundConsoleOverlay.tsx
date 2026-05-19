@@ -26,7 +26,6 @@ interface BackgroundConsoleOverlayProps {
   >
   overlayAriaLabel: string
   titleText: string
-  stageLine: Nullable<string>
   closeAriaLabel: string
   emptyText: string
   items: BackgroundConsoleItem[]
@@ -49,7 +48,6 @@ export function BackgroundConsoleOverlay({
   headerDragProps,
   overlayAriaLabel,
   titleText,
-  stageLine,
   closeAriaLabel,
   emptyText,
   items,
@@ -67,7 +65,6 @@ export function BackgroundConsoleOverlay({
           <TerminalWindowIcon size={14} />
           <Text>{titleText}</Text>
         </div>
-        {stageLine ? <Text className={styles.backgroundConsoleStage}>{stageLine}</Text> : null}
         <IconButton
           variant="ghost"
           size="icon-sm"

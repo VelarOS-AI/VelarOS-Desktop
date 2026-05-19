@@ -1,3 +1,5 @@
+@reference "../../../index.css";
+
 /* AppShell 示例：utility 类集中在模块内，避免在 TSX 中拼接长 className。 */
 
 .shellPreview {

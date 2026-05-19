@@ -287,7 +287,7 @@ class MemoryVectors {
     log.info('memory vector database ready', { path: databasePath })
   }
 
-  /** 获取当前表；表尚未创建时返回 null。 */
+  /** 获取当前表。 */
   private async getTable(): Promise<Nullable<lancedb.Table>> {
     await this.ensureInitialized()
     return this.table

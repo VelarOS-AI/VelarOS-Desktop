@@ -16,7 +16,6 @@ import {
   DialogHeader,
   DialogTitle,
   IconButton,
-  Text,
 } from '@velaros/ui-foundation'
 import { CopyButton } from '@velaros/ui-velar'
 
@@ -206,9 +205,9 @@ export function MessageCostEstimate({
   const title = `${formatExactNumber(locale, estimate.inputTokens)} input tokens · ${formatExactNumber(locale, estimate.outputTokens)} output tokens`
 
   return (
-    <Text className={styles.messageCostEstimate} title={title}>
+    <span className={styles.messageCostEstimate} title={title}>
       {label}
-    </Text>
+    </span>
   )
 }
 

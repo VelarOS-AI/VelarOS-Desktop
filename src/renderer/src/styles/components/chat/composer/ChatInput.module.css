@@ -11,15 +11,17 @@
   --chat-input-menu-icon-size: calc(
     var(--ui-icon-button-sm) - var(--ui-space-control-y-sm) - var(--ui-space-control-y-sm)
   );
-  --chat-input-menu-primary-width: 10rem;
-  --chat-input-menu-plugin-width: 10rem;
+  --chat-input-menu-primary-width: 13rem;
+  --chat-input-menu-plugin-width: 13rem;
   --chat-input-menu-skill-width: 12rem;
   --chat-input-menu-flyout-gap: 2px;
   --chat-input-menu-item-gap: calc(var(--ui-space-control-y-sm) - 2px);
   --chat-input-chip-bg: var(--status-blue-soft);
   --chat-input-chip-fg: var(--status-blue);
   --chat-input-chip-max-width: 10rem;
-  --chat-input-toolbar-button-size: calc(var(--ui-icon-button-sm) - var(--ui-space-control-y-sm));
+  --chat-input-toolbar-button-size: var(--ui-icon-button-sm);
+  /** 芯片行、文本区、底栏共用，保证左侧与文本起点对齐 */
+  --chat-input-content-pad-x: var(--ui-space-control-x);
   border-radius: var(--chat-input-radius);
   border-color: var(--border);
   transition:
@@ -40,7 +42,7 @@
 }
 
 .rootCompact {
-  --chat-input-toolbar-button-size: calc(var(--ui-icon-button-sm) - 10px);
+  --chat-input-toolbar-button-size: var(--ui-icon-button-sm);
 }
 
 .dropOverlay {
@@ -294,24 +296,37 @@
 }
 
 .activePluginBar {
-  @apply flex items-center;
-  gap: var(--ui-space-control-y-sm);
-  padding-inline: var(--ui-space-control-x);
+  padding-inline: var(--chat-input-content-pad-x);
   padding-top: var(--ui-space-control-y-sm);
 }
 
 .activePluginChip {
-  @apply inline-flex min-w-0 items-center border font-medium outline-none;
+  @apply inline-flex min-w-0 items-center font-medium outline-none;
   gap: var(--chat-input-menu-item-gap);
   max-width: var(--chat-input-chip-max-width);
   height: calc(var(--ui-control-height-xs) - var(--ui-space-control-y-sm));
   padding-inline: var(--ui-space-control-x-sm);
   border-radius: var(--ui-radius-chip);
-  border-color: var(--border);
+  border: 0;
   color: var(--composer-plugin-fg, var(--chat-input-chip-fg));
   background: var(--composer-plugin-bg, var(--chat-input-chip-bg));
   font-size: var(--ui-font-caption);
   cursor: default;
+}
+
+.activePluginChip[data-plugin-id='plan'] {
+  --composer-plugin-fg: #1d4ed8;
+  --composer-plugin-bg: rgba(29, 78, 216, 0.1);
+}
+
+.activePluginChip[data-plugin-id='team'] {
+  --composer-plugin-fg: #6d28d9;
+  --composer-plugin-bg: rgba(109, 40, 217, 0.1);
+}
+
+.activePluginChip[data-plugin-id='permissions'] {
+  --composer-plugin-fg: #c2410c;
+  --composer-plugin-bg: rgba(194, 65, 12, 0.12);
 }
 
 .activePluginChip[data-plugin-id='office'] {
@@ -359,6 +374,11 @@
   --composer-plugin-bg: rgba(15, 118, 110, 0.11);
 }
 
+.activePluginChip[data-plugin-id='thinking-depth'] {
+  --composer-plugin-fg: #3f5f97;
+  --composer-plugin-bg: rgba(63, 95, 151, 0.12);
+}
+
 .activeSkillChip {
   --composer-plugin-fg: #0f766e;
   --composer-plugin-bg: rgba(15, 118, 110, 0.11);
@@ -381,6 +401,7 @@
   @apply inline-flex shrink-0 items-center justify-center border-0 bg-transparent p-0;
   color: inherit;
   cursor: pointer;
+  margin-right: -2px;
 }
 
 :global(.velar-button).activePluginRemoveButton:hover,
@@ -406,7 +427,7 @@
 /* Nest under .textareaWrapper so padding wins over .velar-textarea-variant-bare (px-0 py-0) */
 .textareaWrapper .textarea {
   @apply min-h-[54px] w-full resize-none bg-transparent text-foreground outline-none placeholder:text-muted-foreground;
-  padding-inline: 14px;
+  padding-inline: var(--chat-input-content-pad-x);
   padding-top: 10px;
   padding-bottom: 0;
   font-size: var(--ui-font-body);
@@ -426,7 +447,7 @@
 
 .toolbar {
   @apply flex items-center justify-between gap-3;
-  padding-inline: 10px;
+  padding-inline: var(--chat-input-content-pad-x);
   padding-bottom: 8px;
   position: relative;
   z-index: 1;
@@ -444,7 +465,30 @@
   @apply flex items-center gap-2;
 }
 
-.attachButton {
+.toolbarLeft :global(.velar-button-size-icon),
+.toolbarLeft :global(.velar-button-size-icon-sm),
+.toolbarRight :global(.velar-button-size-icon),
+.toolbarRight :global(.velar-button-size-icon-sm) {
+  border-radius: var(--ui-radius-round);
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.toolbarLeft :global(.velar-button-size-icon:hover:not(:disabled)),
+.toolbarLeft :global(.velar-button-size-icon-sm:hover:not(:disabled)),
+.toolbarRight :global(.velar-button-size-icon:hover:not(:disabled)),
+.toolbarRight :global(.velar-button-size-icon-sm:hover:not(:disabled)) {
+  background: rgba(17, 17, 17, 0.045);
+  border-color: transparent;
+  box-shadow: none;
+  transform: none;
+}
+
+.attachButton,
+.voiceButton,
+.sendButton,
+.stopButton {
   @apply flex items-center justify-center text-muted-foreground shadow-none transition-all;
   width: var(--chat-input-toolbar-button-size);
   height: var(--chat-input-toolbar-button-size);
@@ -453,13 +497,21 @@
   border: 1px solid transparent;
 }
 
-.attachButton:hover {
+.attachButton:hover:not(:disabled),
+.voiceButton:hover:not(:disabled),
+.sendButton:hover:not(:disabled),
+.stopButton:hover:not(:disabled) {
   @apply text-foreground;
   background: rgba(17, 17, 17, 0.045);
+  border-color: transparent;
+  transform: none;
 }
 
-.attachButton:disabled {
-  @apply opacity-40;
+.attachButton:disabled,
+.voiceButton:disabled,
+.sendButton:disabled,
+.stopButton:disabled {
+  @apply opacity-45;
 }
 
 .composerMenuAnchor {
@@ -475,21 +527,23 @@
   --chat-input-menu-icon-size: calc(
     var(--ui-icon-button-sm) - var(--ui-space-control-y-sm) - var(--ui-space-control-y-sm)
   );
-  --chat-input-menu-primary-width: 10rem;
-  --chat-input-menu-plugin-width: 10rem;
+  --chat-input-menu-primary-width: 13rem;
+  --chat-input-menu-plugin-width: 13rem;
   --chat-input-menu-skill-width: 12rem;
   --chat-input-menu-flyout-gap: 2px;
   --chat-input-menu-item-gap: calc(var(--ui-space-control-y-sm) - 2px);
   --cascading-menu-divider: var(--chat-input-menu-divider);
   --cascading-menu-primary-width: var(--chat-input-menu-primary-width);
   --cascading-menu-submenu-width: var(--chat-input-menu-plugin-width);
+  --cascading-menu-primary-min-width: var(--chat-input-menu-primary-width);
+  --cascading-menu-primary-max-width: min(22rem, calc(100vw - 32px));
+  --cascading-menu-submenu-min-width: var(--chat-input-menu-plugin-width);
+  --cascading-menu-submenu-max-width: min(22rem, calc(100vw - 32px));
   --cascading-menu-flyout-gap: var(--chat-input-menu-flyout-gap);
   --cascading-menu-icon-size: var(--chat-input-menu-icon-size);
   --cascading-menu-icon-bg: var(--chat-input-menu-icon-bg);
   --cascading-menu-icon-fg: var(--chat-input-menu-icon-fg);
   --cascading-menu-item-gap: var(--chat-input-menu-item-gap);
-  width: var(--chat-input-menu-primary-width);
-  min-width: var(--chat-input-menu-primary-width);
   color: var(--foreground);
   border: 1px solid var(--chat-input-menu-divider);
   border-radius: var(--ui-radius-overlay);
@@ -498,49 +552,6 @@
   animation: none;
   overflow: visible;
   padding: 0;
-}
-
-.composerMenuContent [data-plugin-id='office'],
-.composerMenuContent [data-plugin-id='office-document'],
-.composerMenuContent [data-plugin-id='office-pdf'] {
-  --cascading-menu-item-fg: #dc2626;
-  --cascading-menu-item-bg: rgba(220, 38, 38, 0.1);
-}
-
-.composerMenuContent [data-plugin-id='browser'] {
-  --cascading-menu-item-fg: #3f5f97;
-  --cascading-menu-item-bg: rgba(63, 95, 151, 0.12);
-}
-
-.composerMenuContent [data-plugin-id='widget'],
-.composerMenuContent [data-plugin-id='office-latex-pdf'] {
-  --cascading-menu-item-fg: #7c3aed;
-  --cascading-menu-item-bg: rgba(124, 58, 237, 0.11);
-}
-
-.composerMenuContent [data-plugin-id='office-spreadsheet'] {
-  --cascading-menu-item-fg: #15803d;
-  --cascading-menu-item-bg: rgba(21, 128, 61, 0.1);
-}
-
-.composerMenuContent [data-plugin-id='office-presentation'] {
-  --cascading-menu-item-fg: #d97706;
-  --cascading-menu-item-bg: rgba(217, 119, 6, 0.12);
-}
-
-.composerMenuContent [data-skill-item='true'] {
-  --cascading-menu-item-fg: #0f766e;
-  --cascading-menu-item-bg: rgba(15, 118, 110, 0.11);
-}
-
-.composerMenuContent [data-plugin-id='orchestrator'] {
-  --cascading-menu-item-fg: #0f766e;
-  --cascading-menu-item-bg: rgba(15, 118, 110, 0.11);
-}
-
-.composerMenuContent [aria-disabled='true'] {
-  cursor: not-allowed;
-  opacity: 0.45;
 }
 
 .composerMenuGrid {
@@ -610,6 +621,20 @@
 
 .composerMenuSwitch {
   margin-left: var(--ui-space-control-x-sm);
+}
+
+.composerMenuHelpButton {
+  @apply flex shrink-0 items-center justify-center text-muted-foreground transition-colors;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--ui-radius-round);
+  outline: none;
+}
+
+.composerMenuHelpButton:hover,
+.composerMenuHelpButton:focus-visible {
+  color: var(--foreground);
+  background: rgba(17, 17, 17, 0.055);
 }
 
 .composerMenuSwitch[data-slot='switch'] {
@@ -862,74 +887,53 @@
   color: var(--composer-skill-fg);
 }
 
-.voiceButton {
-  @apply flex items-center justify-center text-muted-foreground shadow-none transition-all;
-  width: var(--chat-input-toolbar-button-size);
-  height: var(--chat-input-toolbar-button-size);
-  border-radius: var(--ui-radius-round);
-  background: transparent;
-  border: 1px solid transparent;
-}
-
-.voiceButton:hover {
-  @apply text-foreground;
-  background: rgba(17, 17, 17, 0.045);
-}
-
 .voiceButton.listening {
   color: #ffffff;
   background: var(--status-red);
-  box-shadow: 0 8px 18px rgba(220, 38, 38, 0.18);
+  border-color: rgba(220, 38, 38, 0.3);
+  box-shadow: none;
 }
 
-.voiceButton.listening:hover {
+.voiceButton.listening:hover:not(:disabled) {
   color: #ffffff;
   background: #b91c1c;
+  border-color: rgba(185, 28, 28, 0.34);
   transform: none;
 }
 
-.voiceButton:disabled {
-  @apply opacity-40;
-}
-
-.sendButton,
-.stopButton {
-  @apply flex items-center justify-center shadow-none transition-all;
-  width: var(--ui-icon-button-sm);
-  height: var(--ui-icon-button-sm);
-  border-radius: var(--ui-radius-round);
-}
-
 .sendButton.active {
-  @apply text-white;
-  background: #111111;
-  box-shadow: 0 10px 24px rgba(15, 15, 15, 0.12);
+  @apply text-foreground;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 
-.sendButton.active:hover {
-  background: #222222;
+.sendButton.active:hover:not(:disabled) {
+  background: rgba(17, 17, 17, 0.045);
   transform: none;
 }
 
 .sendButton.submitting {
-  @apply text-white;
-  background: #404040;
+  @apply text-muted-foreground;
+  background: transparent;
+  border-color: transparent;
   cursor: wait;
 }
 
 .sendButton.disabled {
-  @apply text-white/70;
-  background: #d4d4d4;
+  @apply text-muted-foreground;
+  background: transparent;
+  border-color: transparent;
 }
 
 .stopButton {
   @apply text-foreground;
-  background: rgba(17, 17, 17, 0.045);
-  border: 1px solid rgba(15, 15, 15, 0.04);
+  background: transparent;
+  border-color: transparent;
 }
 
-.stopButton:hover {
-  background: rgba(17, 17, 17, 0.065);
+.stopButton:hover:not(:disabled) {
+  background: rgba(17, 17, 17, 0.045);
   transform: none;
 }
 

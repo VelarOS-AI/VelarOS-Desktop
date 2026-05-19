@@ -193,7 +193,8 @@ const runCommand: VelaTool<{
           '当前工作区',
           shouldRunInBackground
         ),
-        ctx.abortSignal
+        ctx.abortSignal,
+        { approvalRisk: plan.isDangerous ? 'high' : 'low' }
       )
     }
 

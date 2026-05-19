@@ -40,6 +40,7 @@ import {
   runWithDirectory,
 } from './Helpers'
 import { codingToolHelper } from './Tool'
+import { attachSystemToolSuggestion } from './ToolRequirements'
 import type { VelaTool } from './Types'
 
 const wsTool = WorkspaceKernelToolNames
@@ -476,12 +477,13 @@ const workspaceSearch: VelaTool<{
         root: input.path,
         caseSensitive: input.caseSensitive,
       })
-      return result.truncated
+      const decorated = attachSystemToolSuggestion(result, ctx)
+      return decorated.truncated
         ? {
-            ...result,
+            ...decorated,
             hint: '结果已截断（触达条数上限）；请收窄 glob/path/extensions 或增大 maxResults，优先缩小范围再分页手工搜。',
           }
-        : result
+        : decorated
     })
   },
 }
@@ -964,7 +966,8 @@ const workspaceValidate: VelaTool<{
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
     const kernel = await requireKernel(ctx)
-    return kernel.validate(input as ValidateInput)
+    const result = await kernel.validate(input as ValidateInput)
+    return attachSystemToolSuggestion(result, ctx)
   },
 }
 

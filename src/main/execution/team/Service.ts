@@ -12,13 +12,13 @@ import {
   type WriteLeaseCoordinator,
 } from '@velaros/agent-runtime'
 
+import { normalizePromptFeatures } from '@shared/constants/promptFeatures'
 import { AppError } from '@shared/error'
 import type {
   AgentConfig,
   ExecutionRecord,
   PlanGraphPatch,
   PlanTaskNode,
-  TeamStrategy,
 } from '@shared/types'
 import { ChatRuntimeEvents } from '@shared/types'
 
@@ -28,7 +28,7 @@ import type { WorkspaceRootService } from '../../workspace/domain'
 import { type ExecutionService } from '../domain/ExecutionService'
 import type { ExecutionEventBus } from '../Events'
 
-import { type TeamWorkerExecutionResult,type ToolBroker } from './ToolBroker'
+import { type TeamStepBudget, type TeamWorkerExecutionResult,type ToolBroker } from './ToolBroker'
 import { type TeamWorkerNodeRunContext,WorkerNodeRunner } from './WorkerNodeRunner'
 
 interface RunTeamExecutionParams {
@@ -38,8 +38,6 @@ interface RunTeamExecutionParams {
   messages: ModelMessage[]
   /** 所有 worker 共享的基础 Agent 配置。 */
   config: AgentConfig
-  /** 本次请求可覆盖系统默认 team 策略。 */
-  teamStrategy?: TeamStrategy
   /** 输出 team 计划、worker 状态和最终文本的事件总线。 */
   events: ExecutionEventBus
 }
@@ -49,6 +47,43 @@ interface TeamExecutionContext extends TeamWorkerNodeRunContext {
   results: Map<string, TeamWorkerExecutionResult>
   /** 已经通过用户确认的节点，避免 retry/replan 时重复弹确认。 */
   approvedNodeIds: Set<string>
+}
+
+class SharedTeamStepBudget implements TeamStepBudget {
+  private usedSteps = 0
+
+  constructor(public readonly maxSteps: number) {}
+
+  public getRemainingSteps(): number {
+    return Math.max(this.maxSteps - this.usedSteps, 0)
+  }
+
+  public consumeStep(): void {
+    if (this.usedSteps >= this.maxSteps) {
+      throw new AppError(
+        'MAX_STEPS',
+        `Team 模式达到总步数预算（${this.maxSteps}），未能完成任务。`
+      )
+    }
+
+    this.usedSteps += 1
+  }
+}
+
+function buildBrowserPluginSuggestion(locale: AgentConfig['locale']) {
+  const createdAt = Date.now()
+  const isEnglish = locale === 'en-US'
+
+  return {
+    id: `plugin-enable:browser:${createdAt}`,
+    promptFeatures: ['browser'],
+    labels: ['Browser Use'],
+    title: isEnglish ? 'Enable Browser Use' : '开启 Browser Use',
+    description: isEnglish
+      ? 'This task needs the browser plugin. Click to add it to the composer; it takes effect on the next message.'
+      : '当前任务需要浏览器插件。点击后会把插件加入输入框，下一条消息生效。',
+    createdAt,
+  }
 }
 
 /**
@@ -98,13 +133,17 @@ class TeamExecutionService {
   }
 
   public async run(params: RunTeamExecutionParams): Promise<ExecutionRecord> {
-    // team 策略和意图分类在创建 ExecutionRecord 之前完成，便于后续 run 回调只关注执行。
+    // 思考深度和意图分类在创建 ExecutionRecord 之前完成，便于后续 run 回调只关注执行。
     const systemConfig = this.configService.systemConfig
-    const teamStrategy = params.teamStrategy ?? systemConfig.teamStrategy
+    const thinkingDepth = params.config.thinkingDepth ?? systemConfig.thinkingDepth
+    const teamMaxSteps = params.config.maxSteps ?? systemConfig.teamMaxSteps
     const hasWorkspaceRoot =
       this.workspaceRootService.hasActiveProjectRoot(params.sourceSessionId) &&
       !this.workspaceRootService.isBrowserModeActive(params.sourceSessionId)
-    const intent = this.intentClassifier.classify(params.messages, { hasWorkspaceRoot })
+    const initialPromptFeatures = normalizePromptFeatures(params.config.promptFeatures ?? [])
+    const browserPluginEnabled = initialPromptFeatures.includes('browser')
+    const rawIntent = this.intentClassifier.classify(params.messages, { hasWorkspaceRoot })
+    const intent = browserPluginEnabled ? rawIntent : { ...rawIntent, needsBrowser: false }
     const taskSummary = this.intentClassifier.extractLatestUserText(params.messages)
 
     return this.executionService.runManagedExecution({
@@ -113,9 +152,16 @@ class TeamExecutionService {
       events: params.events,
       run: async ({ execution, abortController, executionApi, events }) => {
         // 每次 team 执行都有独立的 coding session，用来记录工具类别和上下文信号。
-        const codingSession = new CodingSessionTracker(AllToolCategories)
+        const codingSession = new CodingSessionTracker(
+          AllToolCategories,
+          initialPromptFeatures,
+          [],
+          [],
+          { thinkingDepth }
+        )
         const workerConfig: AgentConfig = {
           ...params.config,
+          thinkingDepth,
           sessionId: execution.sourceSessionId,
           abortController,
           execution: executionApi,
@@ -125,9 +171,16 @@ class TeamExecutionService {
           // UI 先看到 understanding/planning，再看到同步后的计划图。
           events.emitState(ChatRuntimeEvents.phase('understanding'))
           events.emitState(ChatRuntimeEvents.phase('planning'))
+          if (rawIntent.needsBrowser && !browserPluginEnabled) {
+            events.emitNotice({
+              type: 'notice',
+              kind: 'plugin-enable-suggestion',
+              payload: buildBrowserPluginSuggestion(params.config.locale),
+            })
+          }
 
           // 初始计划会把 active workspace、browser site 和多 root 信息一起纳入决策。
-          const plan = this.planBuilder.buildPlan(intent, taskSummary, teamStrategy, {
+          const plan = this.planBuilder.buildPlan(intent, taskSummary, thinkingDepth, {
             activeWorkspaceRoot: this.workspaceRootService.getActiveRootPath(
               execution.sourceSessionId
             ),
@@ -137,6 +190,7 @@ class TeamExecutionService {
             workspaceRoots: this.workspaceRootService.listRoots(execution.sourceSessionId),
           })
           const results = new Map<string, TeamWorkerExecutionResult>()
+          const teamStepBudget = new SharedTeamStepBudget(teamMaxSteps)
           // executePlan 会持续消费 ready nodes，直到每个计划节点都有结果。
           await this.executePlan({
             plan,
@@ -146,12 +200,12 @@ class TeamExecutionService {
             rootTaskId: toNullable(execution.currentTaskId ?? execution.tasks[0]?.id),
             executionApi,
             config: workerConfig,
-            teamStrategy,
             codingSession,
             events,
             results,
             approvedNodeIds: new Set<string>(),
             blackboard: new TeamBlackboard(),
+            teamStepBudget,
           })
 
           // synthesize 节点负责最终汇总；没有结果时使用 fallback，把各节点结果拼成答复。
@@ -168,6 +222,13 @@ class TeamExecutionService {
           events.emitRuntime(ChatRuntimeEvents.done())
         } catch (error) {
           const appError = AppError.from(error)
+          if (appError.code === 'MAX_STEPS') {
+            events.emitRuntime(
+              ChatRuntimeEvents.maxSteps(teamMaxSteps, appError.message)
+            )
+            events.emitRuntime(ChatRuntimeEvents.done())
+            return
+          }
           events.emitRuntime(ChatRuntimeEvents.error(appError.message, appError.code))
           throw error
         }
@@ -248,7 +309,7 @@ class TeamExecutionService {
         args.intent,
         node,
         result.result,
-        args.teamStrategy
+        args.config.thinkingDepth ?? 'balanced'
       )
       this.planSyncHelper.mergeRepairPlan(args.plan, node, repairPlan)
       this.planSyncHelper.syncExecutionPlan(

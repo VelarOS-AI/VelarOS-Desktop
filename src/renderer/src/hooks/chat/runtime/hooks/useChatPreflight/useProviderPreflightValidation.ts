@@ -41,18 +41,27 @@ export function useProviderPreflightValidation(): {
   const { currentSession } = useChat()
 
   const validateProviderPreflight = useCallback(async (): Promise<ProviderPreflightResult> => {
-    const runtimeConfig = providerRuntimeConfigs.find((item) => item.provider === config.provider)
-    const providerPreset = getModelProviderManifest(config.provider)
-    const providerManifest = getModelProviderManifest(config.provider)
+    const effectiveProvider = currentSession.selectedProvider ?? config.provider
+    const isCurrentChatProvider = effectiveProvider === config.provider
+    const runtimeConfig = providerRuntimeConfigs.find((item) => item.provider === effectiveProvider)
+    const providerPreset = getModelProviderManifest(effectiveProvider)
+    const providerManifest = getModelProviderManifest(effectiveProvider)
     const effectiveApiKey =
-      config.apiKey || runtimeConfig?.apiKey || providerPreset.defaultApiKey || ''
-    const effectiveBaseURL = config.baseURL || runtimeConfig?.baseURL || ''
+      (isCurrentChatProvider ? config.apiKey : '') ||
+      runtimeConfig?.apiKey ||
+      providerPreset.defaultApiKey ||
+      ''
+    const effectiveBaseURL =
+      (isCurrentChatProvider ? config.baseURL : '') || runtimeConfig?.baseURL || ''
     const effectiveModel = getResolvedProviderModel(
-      config.provider,
-      currentSession.selectedModel || config.model || runtimeConfig?.defaultModel || ''
+      effectiveProvider,
+      currentSession.selectedModel ||
+        (isCurrentChatProvider ? config.model : '') ||
+        runtimeConfig?.defaultModel ||
+        ''
     )
     const signature = getProviderValidationSignature(
-      config.provider,
+      effectiveProvider,
       effectiveApiKey,
       effectiveBaseURL
     )
@@ -93,7 +102,7 @@ export function useProviderPreflightValidation(): {
     if (!cachedValidation) {
       const result = await validateProviderRuntimeConfig(
         {
-          provider: config.provider,
+          provider: effectiveProvider,
           enabled: true,
           apiKey: effectiveApiKey,
           baseURL: effectiveBaseURL,
@@ -131,6 +140,7 @@ export function useProviderPreflightValidation(): {
     config.model,
     config.provider,
     currentSession.selectedModel,
+    currentSession.selectedProvider,
     providerRuntimeConfigs,
     t,
   ])

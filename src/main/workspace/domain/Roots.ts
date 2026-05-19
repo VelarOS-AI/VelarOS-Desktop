@@ -93,7 +93,7 @@ class WorkspaceRootService {
   }
 
   /**
-   * 读取当前 AsyncLocalStorage 上下文中的 sessionId；不在 session 上下文时返回 null。
+   * 读取当前 AsyncLocalStorage 上下文中的 sessionId。
    *
    * 仅用于跨 session 归属性校验（如 WorkspaceTransactionPreviewCache rollback/preview）；
    * 大部分领域逻辑请走 getExecutionRootPath 等明确语义方法。
@@ -262,7 +262,7 @@ class WorkspaceRootService {
     return !!sessionRoot && this.isSameOrChild(sessionRoot, resolve(path))
   }
 
-  /** 找到覆盖某路径的最具体用户项目 root；找不到时返回 null。 */
+  /** 找到覆盖某路径的最具体用户项目 root。 */
   public findUserRootForPath(sessionId: string, path: string): Nullable<string> {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)

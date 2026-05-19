@@ -15,6 +15,11 @@ import type { ChatProviderId } from '@velaros/core/types'
 import { type AirJellyAgentModelConfig, airJellyGatewayClient } from './AirJellyGatewayClient'
 import type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
 import { ModelAdapter } from './ModelAdapter'
+import {
+  mergeOpenRouterReasoning,
+  resolveThinkingBudget,
+  resolveThinkingDepthEffort,
+} from './ThinkingDepthModelOptions'
 
 type GatewayFetch = typeof fetch
 type GatewayFetchInit = Parameters<GatewayFetch>[1]
@@ -44,8 +49,11 @@ const REASONING_MODEL_MATCHERS: Record<string, RegExp[]> = {
 
 interface ResolvedAirJellyModel {
   model: LanguageModelV3
-  config: AirJellyAgentModelConfig
+  config: AirJellyRuntimeModelConfig
 }
+
+type AirJellyRuntimeModelConfig = AirJellyAgentModelConfig &
+  Pick<ModelAdapterConfig, 'thinkingDepth'>
 
 /**
  * AirJelly Gateway 模型适配器。
@@ -61,7 +69,7 @@ class AirJellyModelAdapter extends ModelAdapter {
   /** 创建动态 LanguageModel。 */
   public createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
     const gatewayUrl = airJellyGatewayClient.resolveGatewayUrl(this.resolveBaseURL(config))
-    return () => new AirJellyDynamicLanguageModel(gatewayUrl)
+    return () => new AirJellyDynamicLanguageModel(gatewayUrl, config.thinkingDepth)
   }
 
   /** AirJelly embedding 走 Gateway 自定义接口，并可提供 execute 直接执行。 */
@@ -116,7 +124,10 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
   readonly modelId = 'airjelly/agent-model'
   readonly supportedUrls = {}
 
-  constructor(private readonly gatewayUrl: string) {}
+  constructor(
+    private readonly gatewayUrl: string,
+    private readonly thinkingDepth: ModelAdapterConfig['thinkingDepth']
+  ) {}
 
   /** 非流式生成入口。 */
   public async doGenerate(options: LanguageModelV3CallOptions): Promise<LanguageModelV3GenerateResult> {
@@ -133,9 +144,13 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
   /** 从 Gateway 读取实际 provider/model 配置并创建底层模型。 */
   private async resolveModel(): Promise<ResolvedAirJellyModel> {
     const config = await airJellyGatewayClient.getAgentModelConfig(this.gatewayUrl)
+    const runtimeConfig = {
+      ...config,
+      thinkingDepth: this.thinkingDepth,
+    }
     return {
-      model: this.createProviderModel(config),
-      config,
+      model: this.createProviderModel(runtimeConfig),
+      config: runtimeConfig,
     }
   }
 
@@ -146,7 +161,7 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
    */
   private applyRuntimeOptions(
     options: LanguageModelV3CallOptions,
-    config: AirJellyAgentModelConfig
+    config: AirJellyRuntimeModelConfig
   ): LanguageModelV3CallOptions {
     const reasoningOptions = createAirJellyReasoningProviderOptions(config)
 
@@ -181,7 +196,7 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
   }
 
   /** 根据 Gateway provider 创建对应 AI SDK 模型。 */
-  private createProviderModel(config: AirJellyAgentModelConfig): LanguageModelV3 {
+  private createProviderModel(config: AirJellyRuntimeModelConfig): LanguageModelV3 {
     const gatewayFetch = this.createGatewayFetch(config)
 
     switch (config.provider) {
@@ -235,7 +250,7 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
   }
 
   /** 所有模型请求都通过 gateway client 签名代理。 */
-  private createGatewayFetch(config: AirJellyAgentModelConfig): GatewayFetch {
+  private createGatewayFetch(config: AirJellyRuntimeModelConfig): GatewayFetch {
     return (input, init) =>
       airJellyGatewayClient.fetch(
         this.gatewayUrl,
@@ -248,7 +263,7 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
 /** AI SDK OpenAI provider 不会生成 OpenRouter reasoning 字段，这里在 Gateway 代理前补齐。 */
 function applyAirJellyOpenRouterReasoningRequestBody(
   init: GatewayFetchInit,
-  config: AirJellyAgentModelConfig
+  config: AirJellyAgentModelConfig & Pick<ModelAdapterConfig, 'thinkingDepth'>
 ): GatewayFetchInit {
   if (config.provider !== 'openrouter' || !shouldEnableAirJellyReasoning(config)) {
     return init
@@ -269,7 +284,7 @@ function applyAirJellyOpenRouterReasoningRequestBody(
       ...init,
       body: JSON.stringify({
         ...body,
-        reasoning: mergeOpenRouterReasoning(body.reasoning),
+        reasoning: mergeOpenRouterReasoning(body.reasoning, config.thinkingDepth),
       }),
     }
   } catch (error) {
@@ -277,18 +292,6 @@ function applyAirJellyOpenRouterReasoningRequestBody(
       error: String(error),
     })
     return init
-  }
-}
-
-/** 合并已有 OpenRouter reasoning 配置，保留 Gateway 或上层显式传入的细节。 */
-function mergeOpenRouterReasoning(existing: unknown): Record<string, unknown> {
-  const base =isPlainObject(existing)
-      ? (existing)
-      : {}
-
-  return {
-    ...base,
-    effort:isString(base.effort) ? base.effort : 'medium',
   }
 }
 
@@ -304,7 +307,7 @@ function shouldEnableAirJellyReasoning(config: AirJellyAgentModelConfig): boolea
 
 /** 为支持 reasoning 的 provider 构造对应 providerOptions。 */
 function createAirJellyReasoningProviderOptions(
-  config: AirJellyAgentModelConfig
+  config: AirJellyAgentModelConfig & Pick<ModelAdapterConfig, 'thinkingDepth'>
 ): Nullable<ProviderOptions> {
   if (!shouldEnableAirJellyReasoning(config)) {
     return null
@@ -320,13 +323,13 @@ function createAirJellyReasoningProviderOptions(
               type: 'adaptive',
               display: 'summarized',
             },
-            effort: 'medium',
+            effort: resolveThinkingDepthEffort(config.thinkingDepth),
           }
         : {
             sendReasoning: true,
             thinking: {
               type: 'enabled',
-              budgetTokens: resolveThinkingBudget(config.maxTokens),
+              budgetTokens: resolveThinkingBudget(config.maxTokens, config.thinkingDepth),
             },
           }
 
@@ -340,7 +343,7 @@ function createAirJellyReasoningProviderOptions(
       const googleOptions = {
         thinkingConfig: {
           includeThoughts: true,
-          thinkingBudget: resolveThinkingBudget(config.maxTokens),
+          thinkingBudget: resolveThinkingBudget(config.maxTokens, config.thinkingDepth),
         },
       }
 
@@ -357,15 +360,6 @@ function createAirJellyReasoningProviderOptions(
 /** Claude 4.6+ 系列支持 adaptive thinking。 */
 function supportsAdaptiveAnthropicThinking(model: string): boolean {
   return CLAUDE_ADAPTIVE_THINKING_MATCHERS.some((matcher) => matcher.test(model))
-}
-
-/** 根据 maxTokens 推导 thinking budget，并限制在合理区间。 */
-function resolveThinkingBudget(maxTokens?: number): number {
-  if (!maxTokens || !Number.isFinite(maxTokens)) {
-    return 4096
-  }
-
-  return Math.max(1024, Math.min(8192, Math.floor(maxTokens * 0.35)))
 }
 
 export {

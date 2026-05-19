@@ -55,7 +55,7 @@ class DatabaseManager extends Singleton {
     log.info('local database closed')
   }
 
-  /** 查看当前迁移状态；数据库未初始化时返回 null。 */
+  /** 查看当前迁移状态。 */
   public getMigrationStatus(): Nullable<MigrationStatus> {
     if (!this.instance) return null
     const migrationManager = new MigrationManager(this.instance, StorageMigrations)

@@ -73,7 +73,8 @@ function readGlobalIsNumberCallArg(expr: ts.Expression): ts.Expression | undefin
   const u = unwrapParens(expr)
   if (!ts.isCallExpression(u) || u.arguments.length !== 1) return undefined
   if (!ts.isIdentifier(u.expression) || u.expression.text !== 'isNumber') return undefined
-  return unwrapParens(u.arguments[0])
+  const arg = u.arguments[0]
+  return arg ? unwrapParens(arg) : undefined
 }
 
 function readNumberDotIsFiniteCallArg(expr: ts.Expression): ts.Expression | undefined {
@@ -82,7 +83,8 @@ function readNumberDotIsFiniteCallArg(expr: ts.Expression): ts.Expression | unde
   const ex = u.expression
   if (!ts.isPropertyAccessExpression(ex) || ex.name.text !== 'isFinite') return undefined
   if (!ts.isIdentifier(ex.expression) || ex.expression.text !== 'Number') return undefined
-  return unwrapParens(u.arguments[0])
+  const arg = u.arguments[0]
+  return arg ? unwrapParens(arg) : undefined
 }
 
 type AndFiniteRole = 'numGuard' | 'finite'
@@ -98,13 +100,16 @@ function extractAndFiniteSubject(part: ts.Expression, role: AndFiniteRole): ts.E
 /** `&&` 上二元：`isNumber`/`typeof==='number'` 与 `Number.isFinite`，顺序任意。 */
 function matchFiniteNumberPositiveAndPair(parts: ts.Expression[], sourceFile: ts.SourceFile): ts.Expression | undefined {
   if (parts.length !== 2) return undefined
-  const orders: AndFiniteRole[][] = [
+  const first = parts[0]
+  const second = parts[1]
+  if (!first || !second) return undefined
+  const orders = [
     ['numGuard', 'finite'],
     ['finite', 'numGuard'],
-  ]
-  for (const perm of orders) {
-    const s0 = extractAndFiniteSubject(parts[0], perm[0])
-    const s1 = extractAndFiniteSubject(parts[1], perm[1])
+  ] as const satisfies ReadonlyArray<readonly [AndFiniteRole, AndFiniteRole]>
+  for (const [firstRole, secondRole] of orders) {
+    const s0 = extractAndFiniteSubject(first, firstRole)
+    const s1 = extractAndFiniteSubject(second, secondRole)
     if (s0 && s1 && expressionsTextEqual(s0, s1, sourceFile)) return s0
   }
   return undefined
@@ -135,19 +140,22 @@ function extractOrRejectFiniteSubject(part: ts.Expression, role: OrRejectFiniteR
 /** `||` 上二元：`!isNumber`/`typeof !== 'number'` 与 `!Number.isFinite`，顺序任意。 */
 function matchFiniteNumberRejectOrPair(parts: ts.Expression[], sourceFile: ts.SourceFile): ts.Expression | undefined {
   if (parts.length !== 2) return undefined
-  const orders: OrRejectFiniteRole[][] = [
+  const first = parts[0]
+  const second = parts[1]
+  if (!first || !second) return undefined
+  const orders = [
     ['notNum', 'notFinite'],
     ['notFinite', 'notNum'],
-  ]
-  for (const perm of orders) {
-    const s0 = extractOrRejectFiniteSubject(parts[0], perm[0])
-    const s1 = extractOrRejectFiniteSubject(parts[1], perm[1])
+  ] as const satisfies ReadonlyArray<readonly [OrRejectFiniteRole, OrRejectFiniteRole]>
+  for (const [firstRole, secondRole] of orders) {
+    const s0 = extractOrRejectFiniteSubject(first, firstRole)
+    const s1 = extractOrRejectFiniteSubject(second, secondRole)
     if (s0 && s1 && expressionsTextEqual(s0, s1, sourceFile)) return s0
   }
   return undefined
 }
 
-function sliceContainsNode(slice: ts.Expression[], node: ts.Node): boolean {
+function sliceContainsNode(slice: ts.Expression[], node: ts.Expression): boolean {
   return slice.includes(node)
 }
 

@@ -4,7 +4,7 @@ import { test } from 'bun:test'
 
 import { ToolContextBuilder } from '../../../../main/agent/context/ToolContext'
 import type { ToolExecutionApi } from '../../../../main/tools/ToolTypes'
-import type { SystemPermissionConfig } from '../../../../shared/types'
+import type { SessionPermissionApprovalMode } from '../../../../shared/types'
 
 Reflect.set(globalThis, 'Log', {
   tag: (scope: string) => ({
@@ -16,7 +16,10 @@ Reflect.set(globalThis, 'Log', {
   }),
 })
 
-function createToolContext(permissions: SystemPermissionConfig, execution?: ToolExecutionApi) {
+function createToolContext(
+  permissionApprovalMode: SessionPermissionApprovalMode,
+  execution?: ToolExecutionApi
+) {
   const helper = new ToolContextBuilder({
     listAvailable: () => [],
     listCategories: () => [],
@@ -29,8 +32,8 @@ function createToolContext(permissions: SystemPermissionConfig, execution?: Tool
       windowId: 1,
       sessionId: 'session-1',
       locale: 'zh-CN',
+      permissionApprovalMode,
     },
-    permissions,
     codingSession: {
       getEnabledToolCategories: () => [],
       hasToolCategoryAccess: () => true,
@@ -68,14 +71,10 @@ function createToolContext(permissions: SystemPermissionConfig, execution?: Tool
   })
 }
 
-test('full access only auto-approves confirmations', async () => {
+test('session full access auto-approves high-risk confirmations', async () => {
   let askedUser = false
   const context = createToolContext(
-    {
-      allowFullAccess: true,
-      allowShellEnvironmentRefresh: false,
-      allowBackgroundCommandStart: false,
-    },
+    'full-access',
     {
       executionId: 'execution-1',
       awaitConfirmation: async () => {
@@ -91,12 +90,17 @@ test('full access only auto-approves confirmations', async () => {
     } as unknown as ToolExecutionApi
   )
 
-  await context.execution?.awaitConfirmation('dangerous action')
-  assert.deepEqual(await context.execution?.awaitConfirmationDecision('dangerous action'), {
-    approved: true,
-    message: null,
-    autoApproved: true,
-  })
+  await context.execution?.awaitConfirmation('dangerous action', undefined, { approvalRisk: 'high' })
+  assert.deepEqual(
+    await context.execution?.awaitConfirmationDecision('dangerous action', undefined, {
+      approvalRisk: 'high',
+    }),
+    {
+      approved: true,
+      message: null,
+      autoApproved: false,
+    }
+  )
   assert.equal(await context.execution?.awaitUserInput('actual question'), 'user answer')
   assert.equal(askedUser, true)
   assert.equal(context.system.canRefreshShellEnvironment(), true)
@@ -106,11 +110,7 @@ test('full access only auto-approves confirmations', async () => {
 test('full access does not auto-approve manual confirmation decisions', async () => {
   let manualConfirmationMessage: Nullable<string> = null
   const context = createToolContext(
-    {
-      allowFullAccess: true,
-      allowShellEnvironmentRefresh: false,
-      allowBackgroundCommandStart: false,
-    },
+    'full-access',
     {
       executionId: 'execution-1',
       awaitConfirmation: async () => undefined,
@@ -132,7 +132,7 @@ test('full access does not auto-approve manual confirmation decisions', async ()
   assert.equal(manualConfirmationMessage, 'dev-only confirmation')
 })
 
-test('workspace root admission returns an auto-approval notice when full access is enabled', async () => {
+test('workspace root admission is auto-approved without a global notice in full access mode', async () => {
   const helper = new ToolContextBuilder({
     listAvailable: () => [],
     listCategories: () => [],
@@ -145,11 +145,7 @@ test('workspace root admission returns an auto-approval notice when full access 
       windowId: 1,
       sessionId: 'session-1',
       locale: 'zh-CN',
-    },
-    permissions: {
-      allowFullAccess: true,
-      allowShellEnvironmentRefresh: false,
-      allowBackgroundCommandStart: false,
+      permissionApprovalMode: 'full-access',
     },
     codingSession: {
       getEnabledToolCategories: () => [],
@@ -179,6 +175,7 @@ test('workspace root admission returns an auto-approval notice when full access 
       getActiveRootPath: () => '/repo-a',
       isWorkspaceRootRegistered: () => false,
       hasWorkspaceSwitchAuthorization: () => false,
+      isPathInSessionWorkspace: () => false,
       setActiveRoot: () => calls.push('set-active'),
     } as never,
     workspaceDomainService: {} as never,
@@ -204,19 +201,14 @@ test('workspace root admission returns an auto-approval notice when full access 
   })
 
   assert.equal(decision.approved, true)
-  assert.equal(decision.autoApproved, true)
+  assert.equal(decision.autoApproved, false)
   assert.equal(decision.switched, true)
-  assert.equal(decision.workspaceAutoApprovalNotice?.path, '/repo-b')
-  assert.match(decision.workspaceAutoApprovalNotice?.message ?? '', /全局自动批准/)
+  assert.equal(decision.workspaceAutoApprovalNotice ?? null, null)
   assert.deepEqual(calls, ['set-active'])
 })
 
 test('shell refresh and background commands are always allowed', () => {
-  const context = createToolContext({
-    allowFullAccess: false,
-    allowShellEnvironmentRefresh: false,
-    allowBackgroundCommandStart: false,
-  })
+  const context = createToolContext('low-risk')
 
   assert.equal(context.system.canRefreshShellEnvironment(), true)
   assert.equal(context.system.canStartBackgroundCommands(), true)
@@ -235,11 +227,7 @@ test('explicit cwd mutation enters the target workspace before running', async (
       windowId: 1,
       sessionId: 'session-1',
       locale: 'zh-CN',
-    },
-    permissions: {
-      allowFullAccess: false,
-      allowShellEnvironmentRefresh: false,
-      allowBackgroundCommandStart: false,
+      permissionApprovalMode: 'low-risk',
     },
     codingSession: {
       getEnabledToolCategories: () => [],
@@ -319,11 +307,7 @@ test('explicit cwd mutation ignores legacy single-operation scope', async () => 
       windowId: 1,
       sessionId: 'session-1',
       locale: 'zh-CN',
-    },
-    permissions: {
-      allowFullAccess: false,
-      allowShellEnvironmentRefresh: false,
-      allowBackgroundCommandStart: false,
+      permissionApprovalMode: 'low-risk',
     },
     codingSession: {
       getEnabledToolCategories: () => [],
@@ -403,11 +387,7 @@ test('workspace switch to an authorized existing root switches directly', async 
       windowId: 1,
       sessionId: 'session-1',
       locale: 'zh-CN',
-    },
-    permissions: {
-      allowFullAccess: true,
-      allowShellEnvironmentRefresh: false,
-      allowBackgroundCommandStart: false,
+      permissionApprovalMode: 'full-access',
     },
     codingSession: {
       getEnabledToolCategories: () => [],

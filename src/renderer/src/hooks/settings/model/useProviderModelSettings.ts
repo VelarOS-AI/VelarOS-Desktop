@@ -1,64 +1,87 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import {
   ChatProviderPresets,
   getDefaultProviderRuntimeConfig,
   getModelProviderManifest,
   getResolvedProviderModel,
-  getVisibleProviderModels,
 } from '@shared/constants/chat'
-import { CustomModelProviderIds } from '@shared/constants/modelCatalog'
-import type { AgentProviderRuntimeConfig, ChatConfig, ChatProviderId } from '@shared/types'
+import type { Result } from '@shared/result'
+import type { AgentProviderRuntimeConfig, ChatProviderId } from '@shared/types'
 import {
   type ProviderValidationState,
   useProviderValidation,
 } from '@hooks/settings/model/useProviderValidation'
-import { createModelSelectOption, type ModelSelectOption } from '@utils/model/modelOptions.utils'
 import type { MessageKey } from '@/i18n'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
 interface UseProviderModelSettingsOptions {
-  config: ChatConfig
-  isChatConfigReady: boolean
+  initialProvider: ChatProviderId
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
-  updateConfig: (
-    patch: Partial<ChatConfig>,
-    options?: { persist?: 'debounced' | 'immediate' }
-  ) => Promise<void>
+  setProviderRuntimeConfig: (
+    provider: AgentProviderRuntimeConfig['provider'],
+    patch: Partial<AgentProviderRuntimeConfig>
+  ) => Promise<Result<void>>
   t: Translate
 }
 
 interface UseProviderModelSettingsReturn {
+  selectedProvider: ChatProviderId
   providerOptions: Array<{ value: ChatProviderId; label: string; description: string }>
   apiKeyHint: string
-  modelOptions: ModelSelectOption[]
+  apiKeyValue: string
+  baseURLValue: string
   currentProviderValidationState?: ProviderValidationState
   providerValidationActionLabel: string
   providerValidationActionDisabled: boolean
   applyProviderPreset: (provider: ChatProviderId) => void
   updateApiKey: (nextApiKey: string) => void
+  updateBaseURL: (nextBaseURL: string) => void
   handleApiKeyBlur: () => void
   handleProviderValidationAction: () => void
 }
 
+function resolveRuntimeConfig(
+  provider: ChatProviderId,
+  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
+): AgentProviderRuntimeConfig {
+  return (
+    providerRuntimeConfigs.find((item) => item.provider === provider) ??
+    getDefaultProviderRuntimeConfig(provider)
+  )
+}
+
+function resolveRuntimeDefaultModel(
+  provider: ChatProviderId,
+  runtimeConfig: AgentProviderRuntimeConfig
+): string {
+  return getResolvedProviderModel(provider, runtimeConfig.defaultModel || undefined)
+}
+
 export function useProviderModelSettings({
-  config,
-  isChatConfigReady,
+  initialProvider,
   providerRuntimeConfigs,
-  updateConfig,
+  setProviderRuntimeConfig,
   t,
 }: UseProviderModelSettingsOptions): UseProviderModelSettingsReturn {
-  const providerPreset = getModelProviderManifest(config.provider)
+  const [selectedProvider, setSelectedProvider] = useState<ChatProviderId>(initialProvider)
+  const providerPreset = getModelProviderManifest(selectedProvider)
+  const runtimeConfig = useMemo(
+    () => resolveRuntimeConfig(selectedProvider, providerRuntimeConfigs),
+    [providerRuntimeConfigs, selectedProvider]
+  )
   const {
     getProviderValidationState,
     applyProviderValidationState,
     hydrateProviderValidationState,
     runProviderValidation,
   } = useProviderValidation(t)
-  const currentProviderValidationState = getProviderValidationState(config.provider)
+  const currentProviderValidationState = getProviderValidationState(selectedProvider)
   const shouldUsePassiveProviderValidation = !providerPreset.apiKeyOptional
-  const effectiveApiKey = config.apiKey || providerPreset.defaultApiKey || ''
+  const apiKeyValue = runtimeConfig.apiKey || providerPreset.defaultApiKey || ''
+  const baseURLValue = runtimeConfig.baseURL || providerPreset.defaultBaseURL
+  const defaultModel = resolveRuntimeDefaultModel(selectedProvider, runtimeConfig)
 
   const providerOptions = ChatProviderPresets.map((preset) => ({
     value: preset.id,
@@ -67,50 +90,49 @@ export function useProviderModelSettings({
   }))
 
   useEffect(() => {
-    if (!isChatConfigReady) {
-      return
-    }
+    setSelectedProvider(initialProvider)
+  }, [initialProvider])
 
-    hydrateProviderValidationState(config.provider, effectiveApiKey, config.baseURL, {
+  useEffect(() => {
+    hydrateProviderValidationState(selectedProvider, apiKeyValue, baseURLValue, {
       autoValidate: shouldUsePassiveProviderValidation,
       useCache: shouldUsePassiveProviderValidation,
     })
   }, [
-    config.baseURL,
-    config.provider,
-    effectiveApiKey,
+    apiKeyValue,
+    baseURLValue,
     hydrateProviderValidationState,
-    isChatConfigReady,
+    selectedProvider,
     shouldUsePassiveProviderValidation,
   ])
 
   const applyProviderPreset = useCallback(
     (provider: ChatProviderId): void => {
       const nextPreset = getModelProviderManifest(provider)
-      const nextRuntimeConfig =
-        providerRuntimeConfigs.find((item) => item.provider === provider) ??
-        getDefaultProviderRuntimeConfig(provider)
+      const nextRuntimeConfig = resolveRuntimeConfig(provider, providerRuntimeConfigs)
       const nextApiKey = nextRuntimeConfig.apiKey || nextPreset.defaultApiKey || ''
       const nextBaseURL = nextRuntimeConfig.baseURL || nextPreset.defaultBaseURL
-      const nextModel = getResolvedProviderModel(
-        provider,
-        nextRuntimeConfig.defaultModel || nextPreset.modelSuggestions.first || undefined
-      )
       const shouldUsePassiveValidation = !nextPreset.apiKeyOptional
 
-      void updateConfig({
-        provider,
-        apiKey: nextApiKey,
-        baseURL: nextBaseURL,
-        model: nextModel,
-      })
-
+      setSelectedProvider(provider)
       hydrateProviderValidationState(provider, nextApiKey, nextBaseURL, {
         autoValidate: shouldUsePassiveValidation,
         useCache: shouldUsePassiveValidation,
       })
     },
-    [hydrateProviderValidationState, providerRuntimeConfigs, updateConfig]
+    [hydrateProviderValidationState, providerRuntimeConfigs]
+  )
+
+  const persistCurrentRuntimeConfig = useCallback(
+    (patch: Partial<AgentProviderRuntimeConfig>): void => {
+      void setProviderRuntimeConfig(selectedProvider, {
+        enabled: true,
+        defaultModel,
+        baseURL: baseURLValue,
+        ...patch,
+      })
+    },
+    [baseURLValue, defaultModel, selectedProvider, setProviderRuntimeConfig]
   )
 
   const apiKeyHint = providerPreset.defaultApiKey
@@ -120,18 +142,6 @@ export function useProviderModelSettings({
       : providerPreset.defaultApiKeyEnv
         ? t('settings.apiKeyHintFallback', { env: providerPreset.defaultApiKeyEnv })
         : t('settings.apiKeyHintDefault')
-
-  const modelValues = [
-    ...new Set(
-      [
-        CustomModelProviderIds.includes(config.provider) ? config.model : '',
-        ...getVisibleProviderModels(config.provider, providerPreset.modelSuggestions),
-      ].filter((value) => !!value)
-    ),
-  ]
-  const modelOptions = modelValues.map((model) =>
-    createModelSelectOption(config.provider, model, t)
-  )
 
   const providerValidationActionLabel =
     currentProviderValidationState?.status === 'checking'
@@ -143,44 +153,53 @@ export function useProviderModelSettings({
   const providerValidationActionDisabled =
     currentProviderValidationState?.status === 'checking' ||
     (currentProviderValidationState?.status !== 'valid' &&
-      effectiveApiKey.isBlank &&
+      apiKeyValue.isBlank &&
       !providerPreset.apiKeyOptional)
 
   const validateCurrentProvider = useCallback((): void => {
-    const runtimeConfig = providerRuntimeConfigs.find((item) => item.provider === config.provider)
-
     void runProviderValidation({
-      provider: config.provider,
+      ...runtimeConfig,
+      provider: selectedProvider,
       enabled: true,
-      apiKey: effectiveApiKey,
-      baseURL: config.baseURL,
-      defaultModel: config.model,
-      adapter: (toNullable(runtimeConfig?.adapter)),
+      apiKey: apiKeyValue,
+      baseURL: baseURLValue,
+      defaultModel,
     })
   }, [
-    config.baseURL,
-    config.model,
-    config.provider,
-    effectiveApiKey,
-    providerRuntimeConfigs,
+    apiKeyValue,
+    baseURLValue,
+    defaultModel,
     runProviderValidation,
+    runtimeConfig,
+    selectedProvider,
   ])
 
   const updateApiKey = useCallback(
     (nextApiKey: string): void => {
-      void updateConfig({ apiKey: nextApiKey })
-      applyProviderValidationState(config.provider, nextApiKey, config.baseURL, {
+      persistCurrentRuntimeConfig({ apiKey: nextApiKey })
+      applyProviderValidationState(selectedProvider, nextApiKey, baseURLValue, {
         status: 'idle',
         message: null,
       })
     },
-    [applyProviderValidationState, config.baseURL, config.provider, updateConfig]
+    [applyProviderValidationState, baseURLValue, persistCurrentRuntimeConfig, selectedProvider]
+  )
+
+  const updateBaseURL = useCallback(
+    (nextBaseURL: string): void => {
+      persistCurrentRuntimeConfig({ baseURL: nextBaseURL })
+      applyProviderValidationState(selectedProvider, apiKeyValue, nextBaseURL, {
+        status: 'idle',
+        message: null,
+      })
+    },
+    [apiKeyValue, applyProviderValidationState, persistCurrentRuntimeConfig, selectedProvider]
   )
 
   const handleApiKeyBlur = useCallback((): void => {
     if (
       providerPreset.apiKeyOptional ||
-      effectiveApiKey.isBlank ||
+      apiKeyValue.isBlank ||
       currentProviderValidationState?.status === 'valid'
     ) {
       return
@@ -188,8 +207,8 @@ export function useProviderModelSettings({
 
     validateCurrentProvider()
   }, [
+    apiKeyValue,
     currentProviderValidationState?.status,
-    effectiveApiKey,
     providerPreset.apiKeyOptional,
     validateCurrentProvider,
   ])
@@ -197,8 +216,9 @@ export function useProviderModelSettings({
   const handleProviderValidationAction = useCallback((): void => {
     if (currentProviderValidationState?.status === 'valid') {
       const resetApiKey = providerPreset.defaultApiKey || ''
-      void updateConfig({ apiKey: resetApiKey })
-      applyProviderValidationState(config.provider, resetApiKey, config.baseURL, {
+
+      persistCurrentRuntimeConfig({ apiKey: resetApiKey })
+      applyProviderValidationState(selectedProvider, resetApiKey, baseURLValue, {
         status: 'idle',
         message: null,
       })
@@ -208,23 +228,26 @@ export function useProviderModelSettings({
     validateCurrentProvider()
   }, [
     applyProviderValidationState,
-    config.baseURL,
-    config.provider,
+    baseURLValue,
     currentProviderValidationState?.status,
+    persistCurrentRuntimeConfig,
     providerPreset.defaultApiKey,
-    updateConfig,
+    selectedProvider,
     validateCurrentProvider,
   ])
 
   return {
+    selectedProvider,
     providerOptions,
     apiKeyHint,
-    modelOptions,
+    apiKeyValue,
+    baseURLValue,
     currentProviderValidationState,
     providerValidationActionLabel,
     providerValidationActionDisabled,
     applyProviderPreset,
     updateApiKey,
+    updateBaseURL,
     handleApiKeyBlur,
     handleProviderValidationAction,
   }

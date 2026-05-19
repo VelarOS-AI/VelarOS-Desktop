@@ -11,8 +11,17 @@
  *  不再使用 localStorage / sessionStorage / warmup 缓存。
  */
 
-import { DefaultSystemConfig } from '@shared/constants/config'
-import type { WorkspaceAutoApprovalNotice } from '@shared/types'
+import {
+  DefaultSessionPermissionApprovalMode,
+  DefaultSystemConfig,
+} from '@shared/constants/config'
+import type {
+  AgentExperienceMode,
+  ChatProviderId,
+  SessionPermissionApprovalMode,
+  ThinkingDepth,
+  WorkspaceAutoApprovalNotice,
+} from '@shared/types'
 
 import type {
   ChatSession,
@@ -59,9 +68,37 @@ function normalizeSessionKind(value: unknown): ChatSessionKind {
 }
 
 /** 启动时同步返回空初始状态；真正的数据由 loadAllSessionsFromDisk 异步填充。 */
-export function createInitialState(defaultTeamStrategy = DefaultSystemConfig.teamStrategy): ChatState {
-  const initialSession = createSession(undefined, undefined, defaultTeamStrategy)
+export function createInitialState(
+  defaultThinkingDepth = DefaultSystemConfig.thinkingDepth,
+  defaultAgentExperienceMode: AgentExperienceMode = DefaultSystemConfig.agentExperienceMode
+): ChatState {
+  const initialSession = createSession(
+    undefined,
+    undefined,
+    defaultThinkingDepth,
+    '',
+    'chat',
+    defaultAgentExperienceMode
+  )
   return { sessions: [initialSession], activeSessionId: initialSession.id }
+}
+
+function normalizeStoredAgentExperienceMode(value: unknown): AgentExperienceMode {
+  return value === 'team' ? 'team' : 'solo'
+}
+
+function normalizeStoredChatProvider(value: unknown): Nullable<ChatProviderId> {
+  return isString(value) && !value.isBlank ? (value as ChatProviderId) : null
+}
+
+function normalizeStoredThinkingDepth(value: unknown): ThinkingDepth {
+  return value === 'fast' || value === 'deep' || value === 'balanced'
+    ? value
+    : DefaultSystemConfig.thinkingDepth
+}
+
+function normalizeStoredPermissionApprovalMode(value: unknown): SessionPermissionApprovalMode {
+  return value === 'full-access' ? 'full-access' : DefaultSessionPermissionApprovalMode
 }
 
 type LegacyRuntimeSource = {
@@ -425,6 +462,10 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
       ...stored,
       kind: normalizeSessionKind(stored.kind),
       title: (stored.title ?? '').trim() || deriveSessionTitle(messages),
+      agentExperienceMode: normalizeStoredAgentExperienceMode(stored.agentExperienceMode),
+      thinkingDepth: normalizeStoredThinkingDepth(stored.thinkingDepth),
+      permissionApprovalMode: normalizeStoredPermissionApprovalMode(stored.permissionApprovalMode),
+      selectedProvider: normalizeStoredChatProvider(stored.selectedProvider),
       selectedModel: (stored.selectedModel ?? '').trim(),
       turnContexts: stored.turnContexts ?? [],
       executionGraph: null,

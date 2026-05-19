@@ -6,6 +6,7 @@ const executionPolicyLog = logRuntime.tag('ToolExecutionPolicy')
 import type {
   CapabilityAutoApprovalNotice,
   ToolAvailabilityScope,
+  ToolConfirmationDecisionOptions,
   ToolCapabilitySchema,
   ToolCategoryId,
   ToolPermission,
@@ -99,7 +100,8 @@ interface ToolExecutionPolicyCodingSession {
 interface ToolExecutionPolicyExecution {
   awaitConfirmationDecision(
     message: string,
-    abortSignal: AbortSignal
+    abortSignal: AbortSignal,
+    options?: ToolConfirmationDecisionOptions
   ): Promise<{
     approved: boolean
     message?: LooseOptional<string>

@@ -14,6 +14,10 @@ import type {
 
 import type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
 import { ModelAdapter } from './ModelAdapter'
+import {
+  applyThinkingDepthProviderOptions,
+  mergeOpenRouterReasoning,
+} from './ThinkingDepthModelOptions'
 
 type OpenAIFetch = NonNullable<OpenAIProviderSettings['fetch']>
 type OpenAIFetchInit = Parameters<OpenAIFetch>[1]
@@ -23,7 +27,18 @@ interface NormalizedOpenRouterRouting {
   allowedModels: string[]
   providerPreferences?: OpenRouterProviderRoutingPreferences
   useFreeModelsForDebug: boolean
+  thinkingDepth: ModelAdapterConfig['thinkingDepth']
 }
+
+const OPENROUTER_REASONING_MODEL_MATCHERS = [
+  /claude-(?:opus|sonnet|haiku)-(?:latest|4(?:[.-]\d+)?)/i,
+  /claude-(?:4(?:[.-]\d+)?)-(?:opus|sonnet|haiku)/i,
+  /claude-(?:3[.-]7-sonnet|sonnet-3[.-]7)/i,
+  /gemini-(?:2\.5|3(?:[.-]|$))/i,
+  /(?:^|\/)o[34](?:-|$)/i,
+  /gpt-[45]|gpt-oss/i,
+  /reasoner|reasoning|thinking/i,
+]
 
 /**
  * OpenAI / OpenRouter 模型适配器。
@@ -51,10 +66,15 @@ class OpenAIModelAdapter extends ModelAdapter {
           baseURL,
         })
 
-        return openai(modelId)
+        return applyThinkingDepthProviderOptions(
+          openai(modelId),
+          config.provider,
+          modelId,
+          config.thinkingDepth
+        )
       }
 
-      const routing = this.normalizeOpenRouterRouting(modelId, options)
+      const routing = this.normalizeOpenRouterRouting(modelId, options, config.thinkingDepth)
       const openrouter = createOpenAI({
         apiKey,
         baseURL,
@@ -86,16 +106,18 @@ class OpenAIModelAdapter extends ModelAdapter {
   /** 归一化 OpenRouter 路由配置。 */
   private normalizeOpenRouterRouting(
     modelId: string,
-    options?: ModelRequestOptions
+    options: ModelRequestOptions | undefined,
+    thinkingDepth: ModelAdapterConfig['thinkingDepth']
   ): NormalizedOpenRouterRouting {
     const routing = options?.openRouter
-    const useFreeModelsForDebug =!!routing?.useFreeModelsForDebug
+    const useFreeModelsForDebug = !!routing?.useFreeModelsForDebug
 
     if (useFreeModelsForDebug) {
       return {
         model: OpenRouterFreeModelId,
         allowedModels: [],
         useFreeModelsForDebug,
+        thinkingDepth,
       }
     }
 
@@ -104,6 +126,7 @@ class OpenAIModelAdapter extends ModelAdapter {
       allowedModels: this.normalizeAllowedModels(routing?.allowedModels ?? []),
       providerPreferences: routing?.providerPreferences,
       useFreeModelsForDebug,
+      thinkingDepth,
     }
   }
 
@@ -126,8 +149,9 @@ class OpenAIModelAdapter extends ModelAdapter {
     const shouldInjectAutoRouterPlugin =
       routing.model === OpenRouterAutoModelId && !routing.allowedModels.isEmpty
     const shouldInjectProviderPreferences = !!routing.providerPreferences
+    const shouldInjectReasoning = this.shouldInjectOpenRouterReasoning(routing)
 
-    if (!shouldInjectAutoRouterPlugin && !shouldInjectProviderPreferences) {
+    if (!shouldInjectAutoRouterPlugin && !shouldInjectProviderPreferences && !shouldInjectReasoning) {
       return init
     }
 
@@ -149,6 +173,10 @@ class OpenAIModelAdapter extends ModelAdapter {
           body.provider,
           routing.providerPreferences
         )
+      }
+
+      if (shouldInjectReasoning) {
+        nextBody.reasoning = mergeOpenRouterReasoning(body.reasoning, routing.thinkingDepth)
       }
 
       return {
@@ -196,6 +224,26 @@ class OpenAIModelAdapter extends ModelAdapter {
       ...existingProvider,
       ...providerPreferences,
     }
+  }
+
+  /** 仅在 OpenRouter 支持或可能自动路由到 reasoning 模型时注入 thinking depth。 */
+  private shouldInjectOpenRouterReasoning(routing: NormalizedOpenRouterRouting): boolean {
+    if (!routing.thinkingDepth || routing.useFreeModelsForDebug) {
+      return false
+    }
+
+    if (routing.model === OpenRouterAutoModelId) {
+      return (
+        routing.allowedModels.isEmpty ||
+        routing.allowedModels.some((model) => this.matchesReasoningModel(model))
+      )
+    }
+
+    return this.matchesReasoningModel(routing.model)
+  }
+
+  private matchesReasoningModel(model: string): boolean {
+    return OPENROUTER_REASONING_MODEL_MATCHERS.some((matcher) => matcher.test(model))
   }
 
   /** 过滤空模型、auto/free 特殊模型并去重。 */

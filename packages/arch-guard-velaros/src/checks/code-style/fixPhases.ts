@@ -11,11 +11,11 @@ const VelarosCodeStyleFixPhase = {
   preferBareVelarosGlobals: 5,
   /** **`expr != null`** / **`expr == null`**（宽松）→ **`isPresent`** / **`!isPresent`** */
   preferIsPresentLooseNullish: 6,
-  /** **`isPresent(x) ? x : null`** / IIFE → **`toNullable(x)`** */
+  /** presence ternary / IIFE → **`toNullable(x)`** */
   preferToNullableOverIsPresentNullTernary: 7,
   /** `||` 链上已排除 null 后的冗余 `!isNull` 合取 */
   redundantIsNullAfterObjectGuard: 10,
-  /** `T | null` / `T | undefined` / … → `Nullable` / `LooseOptional` / `?:` */
+  /** 缺席类型 contract 统一化 */
   preferLooseOptional: 15,
   /** `isObject(x) && !isArray(x)`（及可吸收的前置 truthy 守卫）→ `isPlainObject(x)` */
   preferIsPlainObject: 20,

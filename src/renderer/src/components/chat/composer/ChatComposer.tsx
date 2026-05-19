@@ -1,30 +1,33 @@
-import type { ReactElement } from 'react'
+import { type ReactElement, useLayoutEffect, useMemo, useState } from 'react'
 
-import { type CascadingMenuSubmenuLayout, Select } from '@velaros/ui-foundation'
+import { type CascadingMenuSubmenuLayout } from '@velaros/ui-foundation'
 
-import { ModelSelectionControl } from '@components/business/model'
+import type { ChatProviderId } from '@shared/types'
+import { ProviderModelSelectionControl } from '@components/business/model'
+import { isModelSelectionMenuEligibleForSubmenuInline } from '@hooks/chat/composer/composerAddMenuInlineEligibility'
+import type { ProviderModelSelectOption } from '@utils/model/modelOptions.utils'
 
 import { ChatContextUsageIndicator } from '../ChatContextUsageIndicator'
 
 import { ChatInput, type ChatInputChromeControl, type ChatInputControl } from './ChatInput'
 
-export interface ChatComposerSelectControl {
-  kind?: 'model' | 'generic'
+export interface ChatComposerModelSelectorControl {
   label: string
-  value: string
-  options: Array<{ value: string; label: string; description?: string }>
+  provider: ChatProviderId
+  model: string
+  providers: ProviderModelSelectOption[]
   disabled?: boolean
-  onChange: (value: string) => void
+  onChange: (provider: ChatProviderId, model: string) => void
 }
 
 /** Same shape as `ChatInputControl` except shell chrome merges in from `ChatComposerControl`. */
 export type ChatComposerInputControl = Omit<ChatInputControl, 'chrome'> & {
-  chrome?: Pick<ChatInputChromeControl, 'hideSubmit'>
+  chrome?: Pick<ChatInputChromeControl, 'hideSubmit' | 'submitSlot'>
 }
 
 export interface ChatComposerControl {
   input: ChatComposerInputControl
-  selector?: ChatComposerSelectControl
+  modelSelector?: ChatComposerModelSelectorControl
   leftSlot?: React.ReactNode
   rightSlot?: React.ReactNode
   bottomSlot?: React.ReactNode
@@ -42,57 +45,68 @@ export function ChatComposer({
   density = 'default',
   addMenuSubmenuLayout,
 }: ChatComposerProps): ReactElement {
-  const { input, selector, leftSlot, rightSlot, bottomSlot } = control
-  const leftActions = selector && !selector.options.isEmpty ? (
-    <>
-      {selector.kind === 'model' ? (
-        <ModelSelectionControl
-          variant="bare"
-          size="sm"
-          label={selector.label}
-          value={selector.value}
-          options={selector.options}
-          disabled={selector.disabled}
-          onChange={selector.onChange}
-        />
-      ) : (
-        <Select
-          variant="bare"
-          size="sm"
-          placeholder={selector.label}
-          value={selector.value}
-          options={selector.options}
-          disabled={selector.disabled}
-          onChange={selector.onChange}
-        />
-      )}
-      {leftSlot}
-    </>
-  ) : (
-    leftSlot
+  const { input, modelSelector, leftSlot, rightSlot, bottomSlot } = control
+  const modelMenuLightContent = useMemo(
+    () =>
+      modelSelector
+        ? isModelSelectionMenuEligibleForSubmenuInline(modelSelector.providers)
+        : false,
+    [modelSelector]
   )
-  const rightActions = rightSlot ? (
+
+  const [resolvedCascadingSubmenuLayout, setResolvedCascadingSubmenuLayout] =
+    useState<Nullable<CascadingMenuSubmenuLayout>>(null)
+
+  useLayoutEffect(() => {
+    setResolvedCascadingSubmenuLayout(null)
+  }, [addMenuSubmenuLayout, modelMenuLightContent])
+
+  const modelSubmenuLayout =
+    resolvedCascadingSubmenuLayout ?? addMenuSubmenuLayout ?? 'flyout'
+
+  const modelSelectorAction = modelSelector ? (
+    <ProviderModelSelectionControl
+      label={modelSelector.label}
+      provider={modelSelector.provider}
+      model={modelSelector.model}
+      providers={modelSelector.providers}
+      disabled={modelSelector.disabled}
+      onChange={modelSelector.onChange}
+      submenuLayout={modelSubmenuLayout}
+    />
+  ) : null
+  const leftActions = (
+    <>
+      {leftSlot}
+      {modelSelectorAction}
+    </>
+  )
+  const rightActions = (
     <>
       {rightSlot}
       <ChatContextUsageIndicator variant="icon" />
     </>
-  ) : (
-    <ChatContextUsageIndicator variant="icon" />
   )
 
   return (
     <ChatInput
       density={density}
       addMenuSubmenuLayout={addMenuSubmenuLayout}
+      cascadingMenuAuxiliaryLightContent={modelMenuLightContent}
+      onResolvedCascadingSubmenuLayout={
+        modelSelector ? setResolvedCascadingSubmenuLayout : undefined
+      }
       control={{
         input: input.input,
         attachments: input.attachments,
         queue: input.queue,
+        execution: input.execution,
         orchestrator: input.orchestrator,
         features: input.features,
         streaming: input.streaming,
         chrome: {
           hideSubmit: input.chrome?.hideSubmit,
+          submitSlot: input.chrome?.submitSlot,
           leftActions,
           rightActions,
           bottomSlot,

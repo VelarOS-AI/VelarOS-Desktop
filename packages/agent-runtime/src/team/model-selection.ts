@@ -34,7 +34,7 @@ class TeamModelSelection {
   public pickModel(
     workerConfig: TeamWorkerModelConfig,
     category: TeamModelRouteCategory,
-    strategy: SystemConfig['teamStrategy'],
+    strategy: SystemConfig['thinkingDepth'],
     provider: ChatProviderId,
     chatConfig: ChatConfig,
     runtimeConfig: AgentProviderRuntimeConfig,
@@ -111,7 +111,7 @@ class TeamModelSelection {
   private pickOpenRouterRoutedModel(args: {
     workerConfig: TeamWorkerModelConfig
     category: TeamModelRouteCategory
-    strategy: SystemConfig['teamStrategy']
+    strategy: SystemConfig['thinkingDepth']
     supportedModels: string[]
     explicitModel: string
     defaultModel: string
@@ -175,7 +175,7 @@ class TeamModelSelection {
   }
 
   private resolveOpenRouterProviderPreferences(
-    strategy: SystemConfig['teamStrategy'],
+    strategy: SystemConfig['thinkingDepth'],
     category: TeamModelRouteCategory
   ): OpenRouterProviderRoutingPreferences | undefined {
     if (strategy !== 'fast') {
@@ -249,7 +249,7 @@ class TeamModelSelection {
 
   private scoreBestModel(
     category: TeamModelRouteCategory,
-    strategy: SystemConfig['teamStrategy'],
+    strategy: SystemConfig['thinkingDepth'],
     provider: ChatProviderId,
     models: string[]
   ): number {
@@ -268,7 +268,7 @@ class TeamModelSelection {
   private pickBestSupportedModel(args: {
     provider: ChatProviderId
     category: TeamModelRouteCategory
-    strategy: SystemConfig['teamStrategy']
+    strategy: SystemConfig['thinkingDepth']
     chatConfig: ChatConfig
     runtimeConfig: AgentProviderRuntimeConfig
     supportedModels: string[]
@@ -313,7 +313,7 @@ class TeamModelSelection {
       model: selectedModel,
       score: selectedScore === Number.NEGATIVE_INFINITY ? 0 : selectedScore,
       mode: 'auto',
-      reason: `auto-selected best scored model for ${args.strategy}/${args.category}`,
+      reason: `auto-selected best scored model for ${args.strategy} thinking depth/${args.category}`,
     }
   }
 }

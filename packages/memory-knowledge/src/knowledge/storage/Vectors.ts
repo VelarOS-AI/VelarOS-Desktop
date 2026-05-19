@@ -201,7 +201,7 @@ class KnowledgeVectors {
     }
   }
 
-  /** 获取当前表；表还没创建时返回 null。 */
+  /** 获取当前表。 */
   private async getTable(): Promise<Nullable<lancedb.Table>> {
     await this.ensureInitialized()
     return this.table

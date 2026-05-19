@@ -221,7 +221,7 @@ const qualityConfig = {
       title: 'Self-iteration tests',
       domain: 'self-iteration',
       tier: 'focused',
-      command: 'bun test src/test/domain/selfIteration src/test/tools/collections/SystemSelfIterationTools.test.ts src/test/renderer/features/devConsole/devConsolePageModel.pure.test.ts src/test/renderer/features/devConsole/selfIterationHostRestart.test.ts src/test/renderer/features/devConsole/selfIterationPromotionIntent.test.ts src/test/renderer/features/devConsole/selfIterationRestartResume.test.ts src/test/renderer/features/devConsole/selfIterationRuntimeSnapshot.test.ts src/test/renderer/features/devConsole/selfIterationSupervisorLoop.test.ts src/test/renderer/features/devConsole/selfIterationVerification.test.ts',
+      command: 'bun test src/test/domain/selfIteration src/test/tools/collections/SystemSelfIterationTools.test.ts src/test/renderer/features/devConsole/devConsolePageModel.pure.test.ts src/test/renderer/features/devConsole/selfIterationRuntimeSnapshot.test.ts src/test/renderer/features/devConsole/selfIterationVerification.test.ts',
       paths: [
         'src/main/selfIteration/**',
         'src/renderer/src/features/devConsole/**',

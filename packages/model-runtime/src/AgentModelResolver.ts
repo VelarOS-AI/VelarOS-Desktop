@@ -23,11 +23,13 @@ import type {
   ModelRequestOptions,
   OpenRouterRoutingConfig,
   SystemConfig,
+  ThinkingDepth,
 } from '@velaros/core/types'
 
 import { airJellyGatewayClient } from './AirJellyGatewayClient'
 import type { LanguageModelFactory } from './ModelAdapter'
 import { modelAdapterRegistry } from './ModelAdapterRegistry'
+import { createThinkingDepthProviderOptions } from './ThinkingDepthModelOptions'
 
 interface ResolvedAgentModelRuntime {
   provider: LanguageModelFactory
@@ -69,7 +71,9 @@ class AgentModelResolver {
   private readonly log = logRuntime.tag('AgentModelResolver')
 
   public async resolve(
-    chatConfig: Pick<ChatConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>,
+    chatConfig: Pick<ChatConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'> & {
+      thinkingDepth?: LooseOptional<ThinkingDepth>
+    },
     systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter'>
   ): Promise<ResolvedAgentModelRuntime> {
     return this.resolveSingleRuntime(
@@ -80,7 +84,9 @@ class AgentModelResolver {
   }
 
   private async resolveSingleRuntime(
-    chatConfig: Pick<ChatConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>,
+    chatConfig: Pick<ChatConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'> & {
+      thinkingDepth?: LooseOptional<ThinkingDepth>
+    },
     providerRuntimeConfigs: AgentProviderRuntimeConfig[],
     openRouterConfig: OpenRouterRoutingConfig
   ): Promise<ResolvedAgentModelRuntime> {
@@ -98,6 +104,7 @@ class AgentModelResolver {
         chatModelResolution.model,
         chatConfig.apiKey,
         chatConfig.baseURL,
+        chatConfig.thinkingDepth,
         openRouterConfig,
         (toNullable(chatRuntimeConfig?.adapter)),
         'chat-config',
@@ -136,6 +143,7 @@ class AgentModelResolver {
         fallbackModel,
         fallback.apiKey,
         fallback.baseURL,
+        chatConfig.thinkingDepth,
         openRouterConfig,
         (toNullable(fallback.adapter)),
         'provider-pool',
@@ -161,6 +169,7 @@ class AgentModelResolver {
       chatModelResolution.model,
       chatConfig.apiKey,
       chatConfig.baseURL,
+      chatConfig.thinkingDepth,
       openRouterConfig,
       (toNullable(chatRuntimeConfig?.adapter)),
       'chat-config',
@@ -271,6 +280,7 @@ class AgentModelResolver {
     model: string,
     apiKey: string,
     baseURL: string,
+    thinkingDepth: LooseOptional<ThinkingDepth>,
     openRouterConfig: OpenRouterRoutingConfig,
     adapter: LooseOptional<AgentProviderAdapterConfig>,
     resolutionSource: ResolvedAgentModelRuntime['resolutionSource'],
@@ -287,6 +297,10 @@ class AgentModelResolver {
       baseURL
     )
     const runtimeModel = airJellyMetadata?.model ?? fallbackModel
+    const modelRequestOptions = this.mergeModelRequestOptions(
+      resolvedModel.requestOptions,
+      createThinkingDepthProviderOptions(providerId, runtimeModel, thinkingDepth)
+    )
     const runtimeTrace = resolutionTrace.map((entry) =>
       entry.status === 'selected' && entry.provider === providerId
         ? {
@@ -303,14 +317,32 @@ class AgentModelResolver {
         apiKey,
         baseURL,
         adapter,
+        thinkingDepth,
       }),
       providerId,
       model: runtimeModel,
       contextWindow: airJellyMetadata?.contextWindow,
-      modelRequestOptions: resolvedModel.requestOptions,
+      modelRequestOptions,
       resolutionSource,
       resolutionTrace: runtimeTrace,
       fallbackReason,
+    }
+  }
+
+  private mergeModelRequestOptions(
+    requestOptions: ModelRequestOptions | undefined,
+    providerOptions: Nullable<Record<string, unknown>>
+  ): ModelRequestOptions | undefined {
+    if (!providerOptions) {
+      return requestOptions
+    }
+
+    return {
+      ...(requestOptions ?? {}),
+      providerOptions: {
+        ...(requestOptions?.providerOptions ?? {}),
+        ...providerOptions,
+      },
     }
   }
 

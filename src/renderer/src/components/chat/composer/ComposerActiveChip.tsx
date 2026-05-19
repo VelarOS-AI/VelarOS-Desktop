@@ -14,8 +14,9 @@ export interface ComposerActiveChipProps {
   label: ReactNode
   icon: ReactNode
   disabled?: boolean
-  onRemove: () => void
+  onRemove?: () => void
   removeAriaLabel?: string
+  showRemoveButton?: boolean
 }
 
 export function ComposerActiveChip({
@@ -28,26 +29,32 @@ export function ComposerActiveChip({
   disabled,
   onRemove,
   removeAriaLabel,
+  showRemoveButton,
 }: ComposerActiveChipProps): ReactElement {
+  const canShowRemoveButton = (showRemoveButton ?? !!onRemove) && !!onRemove
+
   return (
     <div
       className={className ?? styles.activePluginChip}
       data-plugin-id={chipDataPluginId}
       data-skill-id={chipDataSkillId}
+      data-removable={canShowRemoveButton ? 'true' : 'false'}
       title={title}
     >
       <span className={styles.activePluginIcon}>{icon}</span>
       <Text className={styles.activePluginLabel}>{label}</Text>
-      <IconButton
-        size={16}
-        className={styles.activePluginRemoveButton}
-        title={removeAriaLabel ?? title}
-        onClick={onRemove}
-        disabled={disabled}
-        label={removeAriaLabel ?? title}
-      >
-        <XIcon size={10} className={styles.activePluginRemove} />
-      </IconButton>
+      {canShowRemoveButton && (
+        <IconButton
+          size={14}
+          className={styles.activePluginRemoveButton}
+          title={removeAriaLabel ?? title}
+          onClick={onRemove}
+          disabled={disabled}
+          label={removeAriaLabel ?? title}
+        >
+          <XIcon size={8} className={styles.activePluginRemove} />
+        </IconButton>
+      )}
     </div>
   )
 }

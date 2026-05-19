@@ -1,13 +1,13 @@
 import type {
   TeamModelMatrix,
   TeamModelProviderTarget,
-  TeamStrategy,
-  TeamStrategyModelConfig,
   TeamWorkerModelConfig,
   TeamWorkerType,
+  ThinkingDepth,
+  ThinkingDepthModelConfig,
 } from '@velaros/core/types'
 
-export const TeamStrategyOrder: TeamStrategy[] = ['fast', 'balanced', 'deep']
+export const ThinkingDepthOrder: ThinkingDepth[] = ['fast', 'balanced', 'deep']
 export const TeamWorkerOrder: TeamWorkerType[] = [
   'intake',
   'planner',
@@ -45,7 +45,6 @@ export const DefaultOpenRouterAllowedModelsByWorker: Record<TeamWorkerType, stri
 function createWorkerConfig(
   workerType: TeamWorkerType,
   provider: TeamModelProviderTarget,
-  maxSteps: number,
   model = '',
   allowedModels = DefaultOpenRouterAllowedModelsByWorker[workerType]
 ): TeamWorkerModelConfig {
@@ -53,22 +52,21 @@ function createWorkerConfig(
     provider,
     model,
     allowedModels: [...allowedModels],
-    maxSteps,
   }
 }
 
 function createStrategyConfig(
   overrides: Partial<Record<TeamWorkerType, Partial<TeamWorkerModelConfig>>>
-): TeamStrategyModelConfig {
-  const defaults: TeamStrategyModelConfig = {
-    intake: createWorkerConfig('intake', 'chat-config', 4),
-    planner: createWorkerConfig('planner', 'auto', 5),
-    scout: createWorkerConfig('scout', 'auto', 4),
-    browser: createWorkerConfig('browser', 'auto', 5),
-    executor: createWorkerConfig('executor', 'chat-config', 8),
-    coder: createWorkerConfig('coder', 'chat-config', 12),
-    verifier: createWorkerConfig('verifier', 'chat-config', 6),
-    synthesizer: createWorkerConfig('synthesizer', 'auto', 5),
+): ThinkingDepthModelConfig {
+  const defaults: ThinkingDepthModelConfig = {
+    intake: createWorkerConfig('intake', 'chat-config'),
+    planner: createWorkerConfig('planner', 'auto'),
+    scout: createWorkerConfig('scout', 'auto'),
+    browser: createWorkerConfig('browser', 'auto'),
+    executor: createWorkerConfig('executor', 'chat-config'),
+    coder: createWorkerConfig('coder', 'chat-config'),
+    verifier: createWorkerConfig('verifier', 'chat-config'),
+    synthesizer: createWorkerConfig('synthesizer', 'auto'),
   }
 
   TeamWorkerOrder.forEach((workerType) => {
@@ -89,25 +87,25 @@ function createStrategyConfig(
 export function createDefaultTeamModelMatrix(): TeamModelMatrix {
   return {
     fast: createStrategyConfig({
-      intake: { provider: 'chat-config', maxSteps: 3 },
-      planner: { provider: 'chat-config', maxSteps: 3 },
-      scout: { provider: 'chat-config', maxSteps: 3 },
-      browser: { provider: 'chat-config', maxSteps: 4 },
-      executor: { provider: 'chat-config', maxSteps: 6 },
-      coder: { provider: 'chat-config', maxSteps: 8 },
-      verifier: { provider: 'chat-config', maxSteps: 4 },
-      synthesizer: { provider: 'chat-config', maxSteps: 4 },
+      intake: { provider: 'chat-config' },
+      planner: { provider: 'chat-config' },
+      scout: { provider: 'chat-config' },
+      browser: { provider: 'chat-config' },
+      executor: { provider: 'chat-config' },
+      coder: { provider: 'chat-config' },
+      verifier: { provider: 'chat-config' },
+      synthesizer: { provider: 'chat-config' },
     }),
     balanced: createStrategyConfig({}),
     deep: createStrategyConfig({
-      intake: { provider: 'chat-config', maxSteps: 5 },
-      planner: { provider: 'auto', maxSteps: 8 },
-      scout: { provider: 'auto', maxSteps: 6 },
-      browser: { provider: 'auto', maxSteps: 8 },
-      executor: { provider: 'chat-config', maxSteps: 10 },
-      coder: { provider: 'chat-config', maxSteps: 16 },
-      verifier: { provider: 'auto', maxSteps: 10 },
-      synthesizer: { provider: 'auto', maxSteps: 6 },
+      intake: { provider: 'chat-config' },
+      planner: { provider: 'auto' },
+      scout: { provider: 'auto' },
+      browser: { provider: 'auto' },
+      executor: { provider: 'chat-config' },
+      coder: { provider: 'chat-config' },
+      verifier: { provider: 'auto' },
+      synthesizer: { provider: 'auto' },
     }),
   }
 }

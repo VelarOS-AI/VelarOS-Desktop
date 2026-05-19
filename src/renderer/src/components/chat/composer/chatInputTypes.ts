@@ -11,7 +11,7 @@ export interface ChatInputSendDraft {
 
 // ─── Composer submenu ────────────────────────────────────────────────────────
 
-export type ComposerSubmenuId = 'plugins' | 'skills' | 'tests'
+export type ComposerSubmenuId = 'plugins' | 'skills' | 'thinking-depth' | 'permissions' | 'tests'
 
 // ─── Prompt feature label keys ───────────────────────────────────────────────
 

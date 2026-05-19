@@ -80,7 +80,9 @@ function planNonBlankAndReplacement(parts: ts.Expression[], sourceFile: ts.Sourc
     const subj = matchNonBlankStringPositiveAndPair(slice, sourceFile)
     if (!subj) continue
     let left = start - 1
-    while (left >= 0 && isRedundantTruthyGuardOn(parts[left], subj, sourceFile)) {
+    while (left >= 0) {
+      const guard = parts[left]
+      if (!guard || !isRedundantTruthyGuardOn(guard, subj, sourceFile)) break
       left -= 1
     }
     const inner = formatNonBlankOperand(subj, sourceFile)

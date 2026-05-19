@@ -20,8 +20,6 @@ import { SettingsCard, SettingsRow } from '@velaros/ui-velar'
 
 import type { ChatProviderId } from '@shared/types'
 
-import type { ModelSelectionOption } from './ModelSelectionControl'
-
 import styles from '@/styles/components/business/model/ModelProviderConfigCard.module.css'
 
 const cx = StyleUtils.bindCx(styles)
@@ -37,8 +35,6 @@ export interface ModelProviderConfigCardCopy {
   apiKeyLabel: string
   baseUrlLabel: string
   baseUrlHint: string
-  modelLabel: string
-  modelHint: string
   adapterProviderIdLabel: string
   adapterProviderIdHint: string
   adapterFileLabel: string
@@ -72,12 +68,6 @@ export interface ModelProviderConfigCardControl {
     visible: boolean
     onChange: (value: string) => void
   }
-  model: {
-    value: string
-    options: ModelSelectionOption[]
-    invalid: boolean
-    onChange: (model: string) => void
-  }
   adapter?: {
     providerId: string
     filename: string
@@ -100,10 +90,9 @@ function ModelProviderConfigCardImpl({
   copy,
   control,
 }: ModelProviderConfigCardProps): ReactElement {
-  const { provider, apiKey, baseURL, model, adapter } = control
+  const { provider, apiKey, baseURL, adapter } = control
   const fileInputRef = useRef<HTMLInputElement>(null)
   const fileInputId = useId()
-  const modelListId = useId()
   const isApiKeyInvalid = apiKey.validationState?.status === 'invalid'
   const apiKeyValidationStatus = apiKey.validationState?.status
   const shouldShowApiKeyStatusIcon =
@@ -230,28 +219,6 @@ function ModelProviderConfigCardImpl({
           />
         </SettingsRow>
       )}
-
-      <SettingsRow
-        title={copy.modelLabel}
-        description={copy.modelHint}
-        className={styles.multiControlRow}
-      >
-        <Input
-          className={cx("selectControl", model.invalid && "controlInvalid")}
-          size="sm"
-          value={model.value}
-          list={modelListId}
-          placeholder={copy.modelLabel}
-          onChange={(event) => model.onChange(event.target.value)}
-        />
-        <datalist id={modelListId}>
-          {model.options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </datalist>
-      </SettingsRow>
     </SettingsCard>
   )
 }

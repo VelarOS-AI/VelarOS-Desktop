@@ -359,8 +359,8 @@ class ToolCallDeduper {
     }
 
     return [
-      '请求的插件或工具分类已经启用，无需重复加载。',
-      '请停止申请插件，直接调用已开放的具体工具继续执行；例如 Office Word 任务应调用 create_word_document。',
+      '请求的工具分类或用户已手动开启的插件已经可用，无需重复加载。',
+      '请直接调用已开放的具体工具继续执行；例如 Office Word 任务应调用 create_word_document。',
     ].join('\n')
   }
 }

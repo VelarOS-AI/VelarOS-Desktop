@@ -193,6 +193,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     let backend: SearchResult["backend"];
     let hits: SearchHit[] = [];
     let truncated = false;
+    let toolRequirements: SearchResult["toolRequirements"];
 
     const allowRg =
       this.policy.enableRipgrepSearch &&
@@ -201,7 +202,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
 
     if (allowRg) {
       try {
-        const rgHits = await searchWithRipgrep({
+        const rgResult = await searchWithRipgrep({
           rootAbs: this.root,
           subdirRel: processed.root,
           query: processed.query,
@@ -212,10 +213,13 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
           command: this.providers.command!,
           policy: this.policy,
         });
-        if (rgHits !== null) {
+        if (rgResult.toolRequirements?.length) {
+          toolRequirements = rgResult.toolRequirements;
+        }
+        if (rgResult.hits !== null) {
           backend = "ripgrep";
           const enriched: SearchHit[] = [];
-          for (const hit of rgHits) {
+          for (const hit of rgResult.hits) {
             if (matchesAny(hit.path, this.policy.readDeny)) continue;
             try {
               const snap = await this.store.snapshot(hit.path, false);
@@ -241,13 +245,14 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
             if (enriched.length >= maxResults) break;
           }
           enriched.sort((a, b) => b.score - a.score);
-          truncated = rgHits.length >= maxResults || enriched.length >= maxResults;
+          truncated = rgResult.hits.length >= maxResults || enriched.length >= maxResults;
           hits = enriched.slice(0, maxResults);
           const result: SearchResult = {
             query: processed.query,
             hits,
             truncated,
             backend,
+            toolRequirements,
           };
           await this.hooks.emit("AfterSearch", this, result);
           this.journal.record({
@@ -275,6 +280,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       truncated,
       backend,
       scannedFiles,
+      toolRequirements,
     };
     await this.hooks.emit("AfterSearch", this, result);
     this.journal.record({

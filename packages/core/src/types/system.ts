@@ -3,7 +3,7 @@ import type {
   AgentExperienceMode,
   AutoVerificationMode,
   TeamModelMatrix,
-  TeamStrategy,
+  ThinkingDepth,
 } from './team'
 import type { ToolCategoryId } from './tool'
 import type {
@@ -138,6 +138,7 @@ export interface OpenRouterModelRequestOptions {
 
 export interface ModelRequestOptions {
   openRouter?: OpenRouterModelRequestOptions
+  providerOptions?: Record<string, unknown>
 }
 
 export interface MemoryEmbeddingConfig {
@@ -150,14 +151,8 @@ export interface SystemMemoryConfig {
   autoMemoryEnabled: boolean
 }
 
-export interface SystemPermissionConfig {
-  /** 自动批准确认提示；不会额外授予浏览器或工具权限。 */
-  allowFullAccess: boolean
-  /** @deprecated 始终为 true；仅为兼容已持久化配置保留。 */
-  allowShellEnvironmentRefresh: boolean
-  /** @deprecated 始终为 true；仅为兼容已持久化配置保留。 */
-  allowBackgroundCommandStart: boolean
-}
+export type SessionPermissionApprovalMode = 'low-risk' | 'full-access'
+export type ToolApprovalRiskLevel = 'low' | 'high'
 
 export interface SystemProjectDiscoveryConfig {
   scanRoots: string[]
@@ -192,13 +187,14 @@ export interface SystemPromptConfig {
 
 export interface SystemConfig {
   agentExperienceMode: AgentExperienceMode
-  teamStrategy: TeamStrategy
+  thinkingDepth: ThinkingDepth
   autoVerificationMode: AutoVerificationMode
   defaultEditor: SystemDefaultEditorId
   maxSteps: number
+  teamMaxSteps: number
+  teamWorkerMaxSteps: number
   teamModelMatrix: TeamModelMatrix
   disabledToolNames: string[]
-  permissions: SystemPermissionConfig
   projectDiscovery: SystemProjectDiscoveryConfig
   skills: SystemSkillsConfig
   prompt: SystemPromptConfig

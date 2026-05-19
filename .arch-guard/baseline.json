@@ -102,13 +102,6 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
-      "fingerprint": "8dba65b1cc27c994",
-      "message": "src/renderer/src/components/chat/conversation/models/messageBubbleRenderModel.ts:144: \"segment.kind\" maps 3 outcomes through repeated if branches ('tool-group', 'merged-tool'). Use switch for three or four outcomes.",
-      "file": "src/renderer/src/components/chat/conversation/models/messageBubbleRenderModel.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
       "fingerprint": "9b2ad2bc6b1abbee",
       "message": "src/renderer/src/features/workbench/components/chrome/TopToolbar.tsx:223: \"status?.status\" maps 4 outcomes through repeated if branches ('ready', 'failed', 'disabled'). Use switch for three or four outcomes.",
       "file": "src/renderer/src/features/workbench/components/chrome/TopToolbar.tsx"
@@ -203,13 +196,6 @@
       "fingerprint": "11e2879b6cd71d78",
       "message": "src/renderer/src/features/workbench/models/files/workbenchFileSearchNavigationModel.ts:51: \"key\" maps 6 outcomes through repeated if branches ('ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter'). Use a table-driven lookup for five or more outcomes.",
       "file": "src/renderer/src/features/workbench/models/files/workbenchFileSearchNavigationModel.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/table-instead-of-if-chain",
-      "fingerprint": "231349fa3e11b707",
-      "message": "src/renderer/src/components/chat/conversation/models/messageBubbleRenderModel.ts:105: \"segment.block.type\" maps 7 outcomes through repeated if branches ('tool-call', 'system-tool-install-suggestion', 'capability-auto-approval', 'workspace-switch-suggestion', 'memory-save-card', 'workspace-auto-approval'). Use a table-driven lookup for five or more outcomes.",
-      "file": "src/renderer/src/components/chat/conversation/models/messageBubbleRenderModel.ts"
     },
     {
       "checkId": "velaros/code-style/prefer-table-branching",
@@ -326,13 +312,6 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
-      "fingerprint": "2adbcdd6554a191b",
-      "message": "src/renderer/src/features/devConsole/selfIteration/selfIterationSupervisorLoop.ts:91: \"input.autoRepairStatus\" maps 2 outcomes through repeated if branches ('repairing'). Use a ternary expression for two-outcome mappings.",
-      "file": "src/renderer/src/features/devConsole/selfIteration/selfIterationSupervisorLoop.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
       "fingerprint": "315682e0733b197c",
       "message": "src/renderer/src/features/componentLibrary/page/componentLibraryExampleSections.ts:6: \"entry.layer\" maps 2 outcomes through repeated if branches ('Business'). Use a ternary expression for two-outcome mappings.",
       "file": "src/renderer/src/features/componentLibrary/page/componentLibraryExampleSections.ts"
@@ -445,13 +424,6 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
-      "fingerprint": "8c85d50494f3fe61",
-      "message": "src/renderer/src/features/devConsole/buildDevConsoleBackgroundConsoleItems.ts:37: \"status\" maps 2 outcomes through repeated if branches ('exited'). Use a ternary expression for two-outcome mappings.",
-      "file": "src/renderer/src/features/devConsole/buildDevConsoleBackgroundConsoleItems.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
       "fingerprint": "98b356d08f0efa8c",
       "message": "src/main/agent/OrchestratorReplay.ts:145: \"snapshot.mode\" maps 2 outcomes through repeated if branches ('on'). Use a ternary expression for two-outcome mappings.",
       "file": "src/main/agent/OrchestratorReplay.ts"
@@ -473,23 +445,9 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
-      "fingerprint": "ac96fc0b87fbc405",
-      "message": "packages/agent-runtime/src/coding/AutoVerification.ts:145: \"mode\" maps 2 outcomes through repeated if branches ('off'). Use a ternary expression for two-outcome mappings.",
-      "file": "packages/agent-runtime/src/coding/AutoVerification.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
       "fingerprint": "aed7e34dbc181a98",
       "message": "src/main/workspace/workbench/FileOperations.ts:269: \"relativePath\" maps 2 outcomes through repeated if branches ('.'). Use a ternary expression for two-outcome mappings.",
       "file": "src/main/workspace/workbench/FileOperations.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
-      "fingerprint": "b141712ecc0e91e9",
-      "message": "src/renderer/src/components/brand/VelarSailMark.tsx:41: \"size\" maps 2 outcomes through repeated if branches ('tiny'). Use a ternary expression for two-outcome mappings.",
-      "file": "src/renderer/src/components/brand/VelarSailMark.tsx"
     },
     {
       "checkId": "velaros/code-style/prefer-table-branching",
@@ -557,13 +515,6 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
-      "fingerprint": "f4ed0558419789cb",
-      "message": "packages/agent-runtime/src/team/model-router.ts:410: \"strategy\" maps 2 outcomes through repeated if branches ('fast'). Use a ternary expression for two-outcome mappings.",
-      "file": "packages/agent-runtime/src/team/model-router.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
       "fingerprint": "f72c63f3fb038ac4",
       "message": "src/renderer/src/features/workbench/models/actions/workbenchActionPrompts.ts:140: \"input.locale\" maps 2 outcomes through repeated if branches ('zh-CN'). Use a ternary expression for two-outcome mappings.",
       "file": "src/renderer/src/features/workbench/models/actions/workbenchActionPrompts.ts"
@@ -574,13 +525,6 @@
       "fingerprint": "f84c43ff647f5296",
       "message": "src/renderer/src/hooks/chat/state/stream/chatStreamTextState.ts:87: \"lastBlock?.type\" maps 2 outcomes through repeated if branches ('text'). Use a ternary expression for two-outcome mappings.",
       "file": "src/renderer/src/hooks/chat/state/stream/chatStreamTextState.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
-      "fingerprint": "ff35089f06ea47af",
-      "message": "src/shared/constants/promptFeatures.ts:283: \"categoryId\" maps 2 outcomes through repeated if branches ('browser'). Use a ternary expression for two-outcome mappings.",
-      "file": "src/shared/constants/promptFeatures.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -830,13 +774,6 @@
     {
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "1d5b975865a82e88",
-      "message": "src/renderer/src/features/devConsole/hooks/useDevConsoleSupervisorLoopDrive.ts:75: 注释包含英文说明文案 \"Supervisor plan restore/tick/decision effects plus stop/abort handlers that cooperate with target runtime teardown.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/features/devConsole/hooks/useDevConsoleSupervisorLoopDrive.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "1d759c55677cdd74",
       "message": "src/main/workspace/domain/PreviewCache.ts:5: 注释包含英文说明文案 \"内存中的已 prepare/apply 工作区事务索引。 渲染层通过 transactionId 查询 diff 预览或调用回滚/重放接口。该缓存独立于 WorkspaceDomainService 存在，便于 WorkspaceKerne\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/main/workspace/domain/PreviewCache.ts"
@@ -1068,13 +1005,6 @@
     {
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "34bee9eb99724f67",
-      "message": "src/renderer/src/features/devConsole/buildDevConsoleBackgroundConsoleItems.ts:125: 注释包含英文说明文案 \"Aggregate closed-loop bookkeeping into background console rows shown in Dev Console overlay.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/features/devConsole/buildDevConsoleBackgroundConsoleItems.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "352d44655755c42b",
       "message": "packages/ui-foundation/src/layout/Disclosure.tsx:17: 注释包含英文说明文案 \"`muted` matches settings-style panels: no border, soft gray fill.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "packages/ui-foundation/src/layout/Disclosure.tsx"
@@ -1204,13 +1134,6 @@
       "fingerprint": "40743c4e6c431773",
       "message": "packages/ui-foundation/src/layout/DataTable.tsx:44: 注释包含英文说明文案 \"Client-side pagination: sorts full `data`, then shows one page.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "packages/ui-foundation/src/layout/DataTable.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "415107d19e5d62c1",
-      "message": "packages/ui-foundation/src/overlays/SettingsPanelDialog.tsx:25: 注释包含英文说明文案 \"Default `lg` — wide forms use `xl` or `wide`\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "packages/ui-foundation/src/overlays/SettingsPanelDialog.tsx"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -1764,13 +1687,6 @@
       "fingerprint": "84fe4c322a49e68c",
       "message": "src/renderer/src/components/business/memory/MemoryRecordDetail.tsx:57: 注释包含英文说明文案 \"When true, omit the title line (badges still show). Use when a dialog header repeats the same title.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/components/business/memory/MemoryRecordDetail.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "8520f7ffec9e47f3",
-      "message": "src/main/config/Normalizer.ts:176: 注释包含英文说明文案 \"These legacy fields are kept for config compatibility, but the capabilities are now always allowed.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/main/config/Normalizer.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -2835,13 +2751,6 @@
       "fingerprint": "fe266fea18083c32",
       "message": "packages/agent-runtime/src/reminders/producers.ts:17: 注释包含英文说明文案 \"内置 coding 类提醒 producer 集合。 这些 producer 是声明式的： - 自己声明触发器（finishing / post-tool / verification-failed）。 - 自己声明优先级（数字越小越靠前）\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "packages/agent-runtime/src/reminders/producers.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "ffe310fc9150f4ff",
-      "message": "src/renderer/src/features/devConsole/selfIteration/selfIterationPromotionIntent.ts:1: 注释包含英文说明文案 \"Marker for identifying promotion intent lines in chat messages. Used by extractSelfIterationPromotionIntent for parsing \"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/features/devConsole/selfIteration/selfIterationPromotionIntent.ts"
     },
     {
       "checkId": "velaros/code-style/require-class-comment",

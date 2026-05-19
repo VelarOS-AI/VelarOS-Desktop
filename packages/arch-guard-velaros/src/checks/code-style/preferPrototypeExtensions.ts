@@ -29,7 +29,7 @@ const preferPrototypeExtensions = defineCheck({
     '识别 `xs.length === 0` / `> 0` / `!xs.length` 等；空 → **`.isEmpty`**，非空 → **`!.isEmpty`**（与 `> 0` 常见写法一致）。',
     '无 **可选链** 的此类比较可 **`arch-guard run --fix`**（可选链保留手写：`!!x && !x.isEmpty`）。',
     '识别 `s === ""` / `s.trim() === ""` 等检查并提示用 .isEmpty / .isBlank。',
-    'extensions.ts 实现自身豁免；**`SkippedFilePatterns`** 另含 **logger** / **typeGuards** / **constants/features** 等（见 `_shared`）；portable 包整体豁免。',
+    'extensions.ts 实现自身豁免；**`SkippedFilePatterns`** 另含 **logger** / **typeGuards** 等（见 `_shared`）；portable 包整体豁免。',
   ],
   tags: ['code-style', 'extensions'],
   defaultSeverity: 'info',

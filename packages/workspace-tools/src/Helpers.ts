@@ -54,7 +54,7 @@ function buildWorkspaceMutationSkippedResult(
   }
 }
 
-/** 写入/删除/移动前统一请求工作区授权；通过时返回 null。 */
+/** 写入/删除/移动前统一请求工作区授权。 */
 async function prepareWorkspaceMutation(
   ctx: CodingToolContext,
   input: {

@@ -4,6 +4,7 @@ import type { ChatProviderId } from '@velaros/core/types'
 
 import type { LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
 import { ModelAdapter } from './ModelAdapter'
+import { applyThinkingDepthProviderOptions } from './ThinkingDepthModelOptions'
 
 /** Google Generative AI provider 适配器。 */
 class GoogleModelAdapter extends ModelAdapter {
@@ -18,7 +19,13 @@ class GoogleModelAdapter extends ModelAdapter {
       baseURL: this.resolveBaseURL(config),
     })
 
-    return (modelId) => google(modelId)
+    return (modelId) =>
+      applyThinkingDepthProviderOptions(
+        google(modelId),
+        config.provider,
+        modelId,
+        config.thinkingDepth
+      )
   }
 }
 

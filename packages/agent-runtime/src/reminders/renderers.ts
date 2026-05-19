@@ -29,7 +29,7 @@ function renderCategoryReference(args: {
   return `${label}（例如 ${samples.join('、')}）`
 }
 
-/** 收尾"已变更文件 N 个"行；空数组时返回 null。 */
+/** 收尾"已变更文件 N 个"行。 */
 function formatChangedPathsLine(paths: readonly string[], maxItems = 5): LooseOptional<string> {
   if (!paths.length) {
     return null
@@ -177,6 +177,27 @@ export function renderVerificationReminder(args: {
   ]
     .filter((line): line is string => Boolean(line))
     .join('\n')
+}
+
+/** 收尾轮记忆提醒：只提醒模型自行判断，不由系统后台写入。 */
+export function renderMemoryFinishingReminder(args: {
+  capabilityToolNames: ReminderCapabilityResolver
+}): string {
+  const memoryTools = args.capabilityToolNames('memory')
+  const hasSearch = memoryTools.includes('search_memories')
+  const hasSave = memoryTools.includes('save_memory')
+  const toolHint =
+    hasSearch && hasSave
+      ? 'memory 工具已开放，可直接先用 `search_memories` 查重，再用 `save_memory` 保存或合并。'
+      : 'memory 工具已开放；若工具 schema 中可见检索/保存能力，先查重再保存或合并。'
+
+  return [
+    '当前任务看起来已经进入收尾阶段。',
+    toolHint,
+    '如果本轮出现未来会复用的稳定信息，可以在最终答复前选择性沉淀为记忆：用户偏好/profile 用 user，项目事实/长期约束用 project，当前任务决策/路线/验证结论用 task，本会话后续才需要的上下文用 session。',
+    '只保存稳定、明确、低敏的信息；不要保存寒暄、一次性过程、未确认猜测、临时状态、密钥/凭据或敏感原文。',
+    '没有明显长期价值就不要保存，直接给用户最终答复。',
+  ].join('\n')
 }
 
 /**

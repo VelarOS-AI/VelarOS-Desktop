@@ -1,5 +1,16 @@
-import { DefaultSystemConfig } from '@shared/constants/config'
-import type { ChatMessage, TeamStrategy,TextBlock, ThinkingBlock } from '@shared/types'
+import {
+  DefaultSessionPermissionApprovalMode,
+  DefaultSystemConfig,
+} from '@shared/constants/config'
+import type {
+  AgentExperienceMode,
+  ChatMessage,
+  ChatProviderId,
+  SessionPermissionApprovalMode,
+  ThinkingDepth,
+  TextBlock,
+  ThinkingBlock,
+} from '@shared/types'
 import type { ChatRuntimeState, ChatSession, ChatSessionKind } from '@hooks/chat'
 
 let msgCounter = 0
@@ -119,21 +130,33 @@ export const createRuntimeState = (): ChatRuntimeState => ({
 export function createSession(
   id = genSessionId(),
   createdAt = Date.now(),
-  teamStrategy: TeamStrategy = DefaultSystemConfig.teamStrategy,
+  thinkingDepth: ThinkingDepth = DefaultSystemConfig.thinkingDepth,
   selectedModel = '',
-  kind: ChatSessionKind = 'chat'
+  kind: ChatSessionKind = 'chat',
+  agentExperienceMode: AgentExperienceMode = DefaultSystemConfig.agentExperienceMode,
+  selectedProvider: Nullable<ChatProviderId> = null,
+  permissionApprovalMode: SessionPermissionApprovalMode = DefaultSessionPermissionApprovalMode
 ): ChatSession {
-  return {
+  const sessionIdentity = {
     id,
     kind,
     title: '',
     createdAt,
     updatedAt: createdAt,
-    teamStrategy,
+  }
+  const sessionConfiguration = {
+    agentExperienceMode,
+    thinkingDepth,
+    permissionApprovalMode,
+    selectedProvider,
     selectedModel,
     workspaceVersion: 0,
+  }
+  const sessionConversation = {
     messages: [],
     messageRunMarkers: [],
+  }
+  const sessionRuntime = {
     isStreaming: false,
     runtime: createRuntimeState(),
     contextView: null,
@@ -150,5 +173,12 @@ export function createSession(
       loadedFromIndex: 0,
       totalCount: 0,
     },
+  }
+
+  return {
+    ...sessionIdentity,
+    ...sessionConfiguration,
+    ...sessionConversation,
+    ...sessionRuntime,
   }
 }

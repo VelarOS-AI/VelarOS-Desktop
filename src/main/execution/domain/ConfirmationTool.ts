@@ -25,7 +25,9 @@ function createRequestConfirmationTool(): VelaTool<{ message: string }> {
         throw new AppError('EXECUTION_CONTEXT_MISSING', '当前执行上下文不可用，无法请求确认。')
       }
 
-      await ctx.execution.awaitConfirmation(message, ctx.abortSignal)
+      await ctx.execution.awaitConfirmation(message, ctx.abortSignal, {
+        requireManualApproval: true,
+      })
       return { approved: true }
     },
   }

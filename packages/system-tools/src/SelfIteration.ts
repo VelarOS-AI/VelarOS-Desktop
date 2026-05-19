@@ -31,7 +31,7 @@ function formatTargetChatConfirmationMessage(input: { message: string; purpose?:
     '自我迭代开发确认',
     '类型：主机与分身对话验证',
     `目的：${input.purpose?.trim() || '验证分身运行目标中的改动是否生效。'}`,
-    '批准后，主机才会把下面的验证指令发送给隔离分身；该批准不会被全局自动批准设置代替。',
+    '批准后，主机才会把下面的验证指令发送给隔离分身；该批准不会被会话权限自动批准代替。',
     '',
     '分身验证指令：',
     input.message,
@@ -126,7 +126,7 @@ const chatWithSelfIterationTarget: VelaTool<{
   description:
     '向已启动的分身聊天运行时发送验证或复现问题，并返回分身回复与运行摘要。' +
     '用于让分身在隔离分支中执行验证、说明结果，再把结果交还给主模型决策下一步。' +
-    '调用前会弹出自我迭代专属确认卡片，必须由开发者人工批准，不能被全局自动批准设置代替。',
+    '调用前会弹出自我迭代专属确认卡片，必须由开发者人工批准，不能被会话权限自动批准代替。',
   schema: z.object({
     message: z.string().min(1).describe('要发给分身的验证、复现或检查指令。'),
     purpose: z.string().optional().describe('本次主机-分身对话验证的简短目的。'),

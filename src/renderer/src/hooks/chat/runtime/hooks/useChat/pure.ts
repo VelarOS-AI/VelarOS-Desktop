@@ -1,5 +1,5 @@
-import type { ChatMessage, MemoryBackgroundJobFinishedEvent, MemorySaveCardBlock } from '@shared/types'
-import type { ChatSession, QueuedChatSubmission } from '@hooks/chat/runtime/models/chatTypes'
+import type { MemoryBackgroundJobFinishedEvent, MemorySaveCardBlock } from '@shared/types'
+import type { QueuedChatSubmission } from '@hooks/chat/runtime/models/chatTypes'
 
 export const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'
 
@@ -47,40 +47,4 @@ export function buildMemorySaveCardBlock(event: MemoryBackgroundJobFinishedEvent
       updatedAt: event.memory.updatedAt,
     },
   }
-}
-
-export function readMessageText(message: ChatMessage): string {
-  return message.blocks
-    .map((block) => (block.type === 'text' ? block.text : ''))
-    .filter((text) => !!text.trim())
-    .join('\n\n')
-}
-
-export function hasMemorySaveCard(message: ChatMessage): boolean {
-  return message.blocks.some((block) => block.type === 'memory-save-card')
-}
-
-export function collectCompletedAssistantMessageIds(sessions: ChatSession[]): Set<string> {
-  const ids = new Set<string>()
-
-  for (const session of sessions) {
-    for (const marker of session.messageRunMarkers) {
-      if (marker.status === 'completed') {
-        ids.add(marker.messageId)
-      }
-    }
-  }
-
-  return ids
-}
-
-export function findQuestionForAssistant(messages: ChatMessage[], assistantIndex: number): Nullable<ChatMessage> {
-  for (let index = assistantIndex - 1; index >= 0; index -= 1) {
-    const message = messages[index]
-    if (message?.role === 'user') {
-      return message
-    }
-  }
-
-  return null
 }

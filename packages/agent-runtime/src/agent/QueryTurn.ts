@@ -138,6 +138,8 @@ class QueryTurn {
         buildModelHistorySanitizeOptions(args.toolContext)
       ),
       tools: this.toolRegistry.toAiTools(args.toolContext, args.allowedTools),
+      providerOptions: args.modelRequestOptions
+        ?.providerOptions as Parameters<typeof streamText>[0]['providerOptions'],
       abortSignal: args.toolContext.abortSignal,
       maxRetries: AiSdkMaxRetries,
       includeRawChunks: true,

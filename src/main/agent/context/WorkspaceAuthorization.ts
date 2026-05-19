@@ -10,7 +10,6 @@ type WorkspaceMutationAuthorizationScope = 'operation' | 'workspace'
 
 interface WorkspaceAuthorizationArgs {
   abortSignal: AbortSignal
-  autoApproveHighImpactActions: boolean
   execution: Nullable<ToolExecutionApi>
   sessionId: string
   workspaceRootService: WorkspaceRootService
@@ -45,6 +44,7 @@ class WorkspaceAuthorization {
       args.sessionId,
       rootPath
     )
+    const approvalRisk = this.resolveWorkspaceApprovalRisk(args, rootPath)
 
     if (wasActive) {
       return this.buildWorkspaceAuthorizationDecision({
@@ -76,7 +76,8 @@ class WorkspaceAuthorization {
     const action = options.action ?? (isRegistered ? 'switch' : 'add')
     const decision = await args.execution.awaitConfirmationDecision(
       this.formatWorkspaceSwitchMessage(rootPath, reason, action),
-      args.abortSignal
+      args.abortSignal,
+      { approvalRisk }
     )
     autoApproved = Object.is(decision.autoApproved, true)
 
@@ -101,16 +102,7 @@ class WorkspaceAuthorization {
       alreadyAuthorized: hasSwitchAuthorization,
       autoApproved,
       authorizationScope: 'workspace',
-      workspaceAutoApprovalNotice: autoApproved
-        ? this.buildWorkspaceAutoApprovalNotice({
-            action,
-            rootPath,
-            reason,
-            message: isRegistered
-              ? '全局自动批准已允许切换到该工作区。'
-              : '全局自动批准已允许加入并切换该工作区。',
-          })
-        : null,
+      workspaceAutoApprovalNotice: null,
       message: isRegistered
         ? '工作区切换已获批准，并已切换为当前激活工作区。'
         : '工作区已获批准、加入并切换为当前激活工作区。',
@@ -201,6 +193,22 @@ class WorkspaceAuthorization {
     }
   }
 
+  private resolveWorkspaceApprovalRisk(
+    args: WorkspaceAuthorizationArgs,
+    rootPath: string
+  ): 'low' | 'high' {
+    if (
+      args.workspaceRootService.isWorkspaceRootRegistered(args.sessionId, rootPath) ||
+      args.workspaceRootService.hasWorkspaceSwitchAuthorization(args.sessionId, rootPath)
+    ) {
+      return 'low'
+    }
+
+    return args.workspaceRootService.isPathInSessionWorkspace(args.sessionId, rootPath)
+      ? 'low'
+      : 'high'
+  }
+
   private resolveMutationAuthorizationPath(
     args: WorkspaceAuthorizationArgs,
     input: Parameters<ToolWorkspaceApi['prepareMutationWorkspace']>[0]
@@ -228,23 +236,6 @@ class WorkspaceAuthorization {
       args.workspaceRootService.resolveWorkspaceRootPath(args.sessionId, cwd),
       targetPath
     )
-  }
-
-  private buildWorkspaceAutoApprovalNotice(input: {
-    rootPath: string
-    reason: string
-    action: WorkspaceAutoApprovalNotice['action']
-    message: string
-  }): WorkspaceAutoApprovalNotice {
-    const approvedAt = Date.now()
-    return {
-      id: `workspace-auto-approval:${input.action}:${input.rootPath}:${approvedAt}`,
-      path: input.rootPath,
-      reason: input.reason,
-      action: input.action,
-      message: input.message,
-      approvedAt,
-    }
   }
 
   private formatWorkspaceSwitchMessage(

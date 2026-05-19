@@ -1,4 +1,7 @@
 import type { AppLocale } from '@shared/types'
+import type { ComponentLibraryTranslate } from '@/features/componentLibrary/page/componentLibraryPageTypes'
+import type { MessageKey } from '@/i18n'
+
 import type { ComponentLibraryEntry, ComponentLibrarySection } from '@/features/componentLibrary/models/componentLibraryTypes'
 
 interface LocalizedEntryPatch {
@@ -11,18 +14,6 @@ interface LocalizedEntryPatch {
 interface LocalizedRecommendationPatch {
   title?: string
   description?: string
-}
-
-const zhSectionTitles: Record<string, string> = {
-  foundation: '基础组件',
-  overlays: '弹出层',
-  'business-candidates': '业务组件',
-  shell: '应用框架',
-  'chat-conversation': '对话展示',
-  'debug-tools': '调试与工具',
-  workbench: '工作台',
-  tokens: '设计变量',
-  'visual-domains': '视觉域',
 }
 
 const zhExampleLabels: Record<string, string> = {
@@ -47,7 +38,7 @@ const zhExampleLabels: Record<string, string> = {
   'tool-result-fixture': '样例：分组工具结果',
   'tool-result-states': '样例：提升状态',
   'session-sticky-dock-fixture': '样例：会话级卡片停靠栏',
-  'plan-tool-render-fixture': '样例：update_plan 计划卡片',
+  'tool-renderers-fixture': '样例：命令输出与 update_plan 计划卡片',
   'composer-neutral-switch': '通用：对话 composer 菜单内的 neutral Switch',
   'buttons-playground': 'Button / IconButton 属性',
   'feedback-playground': 'Badge / Panel 属性',
@@ -251,10 +242,11 @@ const zhEntryPatches: Record<string, LocalizedEntryPatch> = {
     usage: '用于在对话顶部固定一组可插入的会话级业务卡片，并支持整体折叠。',
     avoid: '不要把 dock 绑定到某一种卡片；通过 item view model 传入可插入的卡片内容。',
   },
-  'plan-tool-render': {
+  'tool-renderers': {
     domain: '调试 / 工具输出',
-    usage: '用于渲染 update_plan 等计划工具输出；对话 dock 需要计划卡片时也通过 ToolCallBlock 复用它。',
-    avoid: '不要为计划更新新建一次性卡片；保持计划数据走工具渲染注册表。',
+    usage:
+      '用于 run_command / update_plan 等工具输出的折叠与紧凑行：`ToolRendererExample` fixtures 内需同时预览命令输出与「计划卡片」两种 ToolCallBlock 形状。',
+    avoid: '更新计划时不要新建一次性卡片；通过 ToolCallBlock 复用内置工具渲染注册。',
   },
   'chat-message-bubble': {
     domain: '对话展示',
@@ -320,6 +312,39 @@ function getLocalizedRecommendations(entry: ComponentLibraryEntry): ComponentLib
   })
 }
 
+function translateRegistryFacet(
+  t: ComponentLibraryTranslate,
+  facet: 'registrySections' | 'registryEntries',
+  facetId: string,
+  fallback: string
+): string {
+  const key = `componentLibrary.${facet}.${facetId}` as MessageKey
+  const translated = t(key)
+
+  return translated === key ? fallback : translated
+}
+
+/** Section nav / doc breadcrumb titles — follows current UI locale (`t`). */
+export function resolveComponentLibrarySectionTitleDisplay(
+  t: ComponentLibraryTranslate,
+  sectionId: string,
+  registryFallbackTitle: string
+): string {
+  return translateRegistryFacet(t, 'registrySections', sectionId, registryFallbackTitle)
+}
+
+/**
+ * Sidebar + document heading label. Registry keeps English `entry.name` for codegen & API merging;
+ * this is user-facing display only.
+ */
+export function resolveComponentLibraryEntryDisplayName(
+  t: ComponentLibraryTranslate,
+  entryId: string,
+  registryFallbackName: string
+): string {
+  return translateRegistryFacet(t, 'registryEntries', entryId, registryFallbackName)
+}
+
 function getLocalizedEntry(entry: ComponentLibraryEntry): ComponentLibraryEntry {
   const patch = zhEntryPatches[entry.id]
 
@@ -357,15 +382,13 @@ function getLocalizedEntry(entry: ComponentLibraryEntry): ComponentLibraryEntry 
 
 export function getLocalizedComponentLibrarySections(
   sections: ComponentLibrarySection[],
-  locale: AppLocale
+  locale: AppLocale,
+  t: ComponentLibraryTranslate
 ): ComponentLibrarySection[] {
-  if (locale !== 'zh-CN') {
-    return sections
-  }
-
   return sections.map((section) => ({
     ...section,
-    title: zhSectionTitles[section.id] ?? section.title,
-    entries: section.entries.map(getLocalizedEntry),
+    title: resolveComponentLibrarySectionTitleDisplay(t, section.id, section.title),
+    entries:
+      locale === 'zh-CN' ? section.entries.map(getLocalizedEntry) : section.entries,
   }))
 }

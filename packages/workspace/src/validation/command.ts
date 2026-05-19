@@ -1,5 +1,6 @@
 import { execa } from "execa";
 
+import { detectCommandRunToolRequirements } from "../providers/command-requirements.js";
 import type { WorkspaceProviders } from "../types/provider.js";
 import type { ValidateInput, ValidationResult, WorkspaceValidator } from "../types/validation.js";
 
@@ -40,7 +41,20 @@ async function runCommand(options: CommandValidatorOptions, ctx: CommandValidati
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    return { exitCode: 1, stdout: "", stderr: message, durationMs: Date.now() - startedAt };
+    const run = {
+      command: options.command,
+      args: options.args ?? [],
+      cwd: options.cwd ?? ctx.root,
+      timeoutMs: options.timeoutMs,
+    };
+    const toolRequirements = detectCommandRunToolRequirements({ run, stderr: message, error });
+    return {
+      exitCode: toolRequirements ? 127 : 1,
+      stdout: "",
+      stderr: message,
+      durationMs: Date.now() - startedAt,
+      toolRequirements,
+    };
   }
 }
 
@@ -59,7 +73,12 @@ export function commandValidator(options: CommandValidatorOptions): WorkspaceVal
       const ok = result.exitCode === 0;
       const message = [result.stdout, result.stderr].filter(Boolean).join("\n").trim();
       const diagnostic = ok ? [] : [{ severity: "error" as const, message: message || `${options.command} failed with exit code ${result.exitCode}`, source: options.id }];
-      return { ok, diagnostics: diagnostic, checks: [{ id: options.id, ok, diagnostics: diagnostic }] };
+      return {
+        ok,
+        diagnostics: diagnostic,
+        checks: [{ id: options.id, ok, diagnostics: diagnostic }],
+        toolRequirements: result.toolRequirements,
+      };
     },
   };
 }

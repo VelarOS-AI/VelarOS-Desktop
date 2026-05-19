@@ -28,7 +28,7 @@ function listViolations() {
   let output = ''
   try {
     output = execSync(
-      'node packages/arch-guard/bin/arch-guard.mjs run --no-baseline --only velaros/code-style/prefer-table-branching',
+      'bun --conditions=source packages/arch-guard/src/bin.ts run --no-baseline --only velaros/code-style/prefer-table-branching',
       { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 32 * 1024 * 1024 }
     ).toString()
   } catch (error) {
@@ -122,7 +122,6 @@ function isElseIfStatement(node) {
 
 /**
  * 收集 else-if 链：返回 cases + 可选 defaultExit + 整个 ifStatement 的 (start,end)。
- * 失败返回 null。
  */
 function collectElseIfChain(sourceFile, ifStatement) {
   const cases = []

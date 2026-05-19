@@ -26,6 +26,7 @@ interface BuildChatContextUsageArgs {
   lastRuntimeEstimate?: LooseOptional<ChatRuntimeContextUsageEstimate>
   selectedModel: string
   systemPromptAppend: string
+  includeEmpty?: boolean
 }
 
 export function buildChatContextUsageSnapshot({
@@ -34,8 +35,9 @@ export function buildChatContextUsageSnapshot({
   lastRuntimeEstimate = null,
   selectedModel,
   systemPromptAppend,
+  includeEmpty = false,
 }: BuildChatContextUsageArgs): Nullable<ChatContextUsageSnapshot> {
-  if (!messages.length) {
+  if (!messages.length && !includeEmpty) {
     return null
   }
 

@@ -7,10 +7,12 @@
 import type {
   AgentDeveloperContext,
   AgentExperienceMode,
+  AgentProviderRuntimeConfig,
   AgentSkillConfig,
   AppLocale,
   ChatConfig,
   ChatMessage,
+  ChatProviderId,
 } from '@shared/types'
 import type { ChatInputManualTestPromptOption } from '@components/chat/composer/chatInputTypes'
 import type {
@@ -18,7 +20,6 @@ import type {
   ChatRuntimeState,
   ChatSession,
 } from '@hooks/chat/runtime/models/chatTypes'
-import type { ModelSelectOption } from '@utils/model/modelOptions.utils'
 
 export interface UseChatPageComposerSurfaceParams {
   agentExperienceMode: AgentExperienceMode
@@ -30,14 +31,23 @@ export interface UseChatPageComposerSurfaceParams {
   locale: AppLocale
   manualTestPrompts?: ChatInputManualTestPromptOption[]
   messages: ChatMessage[]
-  modelOptions: ModelSelectOption[]
   placeholder: string
+  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   queuedMessages: ChatMessage[]
   runtime: ChatRuntimeState
   sendMessage: (submission: ChatComposerSubmission) => Promise<void>
   developerContext?: LooseOptional<AgentDeveloperContext>
-  setSessionModel: (model: string, defaultModel: string) => void
-  setSessionTeamStrategy: (strategy: ChatSession['teamStrategy']) => void
+  setSessionModelSelection: (
+    provider: ChatProviderId,
+    model: string,
+    defaultSelection: {
+      provider: ChatProviderId
+      model: string
+    }
+  ) => void
+  setSessionAgentExperienceMode: (mode: ChatSession['agentExperienceMode']) => void
+  setSessionPermissionApprovalMode: (mode: ChatSession['permissionApprovalMode']) => void
+  setSessionThinkingDepth: (strategy: ChatSession['thinkingDepth']) => void
   skills: AgentSkillConfig[]
   stopStreaming: () => void
   validateBeforeSend: () => Promise<boolean>

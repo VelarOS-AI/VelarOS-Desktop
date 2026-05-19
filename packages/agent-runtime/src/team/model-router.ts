@@ -29,6 +29,7 @@ export interface SubAgentRuntimeOverride {
   provider: ChatProviderId
   model: string
   modelRequestOptions?: ModelRequestOptions
+  thinkingDepth?: SystemConfig['thinkingDepth']
   apiKey: string
   baseURL: string
   adapter?: LooseOptional<AgentProviderAdapterConfig>
@@ -70,7 +71,7 @@ interface EvaluatedRouteCandidate {
 /**
  * Team 模型路由器。
  *
- * 每个 worker 可以按 teamStrategy/workerType/category 选择不同 provider/model。
+ * 每个 worker 可以按思考深度、worker 类型和路由类别选择不同 provider/model。
  * 这里会综合用户配置、provider 健康状态、OpenRouter 限制和模型评分，输出 runtimeOverride。
  */
 class TeamRouter {
@@ -88,7 +89,7 @@ class TeamRouter {
     chatConfig: ChatConfig,
     systemConfig: Pick<
       SystemConfig,
-      'providerRuntimeConfigs' | 'teamStrategy' | 'teamModelMatrix' | 'openRouter'
+      'providerRuntimeConfigs' | 'thinkingDepth' | 'teamModelMatrix' | 'openRouter'
     >
   ): TeamModelRouteResult {
     if (!isOpenRouterCompatibleProvider(chatConfig.provider)) {
@@ -96,14 +97,14 @@ class TeamRouter {
     }
 
     const workerConfig = this.createOpenRouterWorkerConfig(
-      systemConfig.teamModelMatrix[systemConfig.teamStrategy][workerType]
+      systemConfig.teamModelMatrix[systemConfig.thinkingDepth][workerType]
     )
-    // 先按策略和 worker 配置得到 provider 优先级。
+    // 先按思考深度和 worker 配置得到 provider 优先级。
     const orderedProviders = this.buildOrderedProviders(
       workerConfig,
       category,
       chatConfig.provider,
-      systemConfig.teamStrategy
+      systemConfig.thinkingDepth
     )
     // 再把聊天配置和 providerRuntimeConfigs 合并成候选 runtime。
     const candidates = this.buildCandidates(
@@ -116,7 +117,7 @@ class TeamRouter {
       this.evaluateCandidate({
         workerConfig,
         category,
-        strategy: systemConfig.teamStrategy,
+        strategy: systemConfig.thinkingDepth,
         chatConfig,
         runtimeConfig: candidate,
         orderIndex: index,
@@ -146,6 +147,7 @@ class TeamRouter {
         provider: selected.runtimeConfig.provider,
         model: selected.model,
         modelRequestOptions: selected.modelRequestOptions,
+        thinkingDepth: systemConfig.thinkingDepth,
         apiKey: selected.runtimeConfig.apiKey,
         baseURL: selected.runtimeConfig.baseURL,
         adapter: (toNullable(selected.runtimeConfig.adapter)),
@@ -158,7 +160,7 @@ class TeamRouter {
         reason: this.describeSelection(
           workerType,
           category,
-          systemConfig.teamStrategy,
+          systemConfig.thinkingDepth,
           workerConfig,
           selected
         ),
@@ -174,7 +176,7 @@ class TeamRouter {
     chatConfig: ChatConfig,
     systemConfig: Pick<
       SystemConfig,
-      'providerRuntimeConfigs' | 'teamStrategy' | 'teamModelMatrix' | 'openRouter'
+      'providerRuntimeConfigs' | 'thinkingDepth' | 'teamModelMatrix' | 'openRouter'
     >
   ): TeamModelRouteResult {
     const runtimeConfig = this.buildChatRuntimeConfig(
@@ -191,6 +193,7 @@ class TeamRouter {
       runtimeOverride: {
         provider: chatConfig.provider,
         model,
+        thinkingDepth: systemConfig.thinkingDepth,
         apiKey: runtimeConfig.apiKey,
         baseURL: runtimeConfig.baseURL,
         adapter: (toNullable(runtimeConfig.adapter)),
@@ -199,7 +202,7 @@ class TeamRouter {
         category,
         provider: chatConfig.provider,
         model,
-        reason: `${systemConfig.teamStrategy} strategy uses shared chat model for ${workerType}/${category}; provider-level Team configuration is only enabled for OpenRouter.`,
+        reason: `${systemConfig.thinkingDepth} thinking depth uses shared chat model for ${workerType}/${category}; provider-level Team configuration is only enabled for OpenRouter.`,
         timestamp: now,
       },
     }
@@ -322,7 +325,7 @@ class TeamRouter {
   private evaluateCandidate(args: {
     workerConfig: TeamWorkerModelConfig
     category: TeamModelRouteCategory
-    strategy: SystemConfig['teamStrategy']
+    strategy: SystemConfig['thinkingDepth']
     chatConfig: ChatConfig
     runtimeConfig: AgentProviderRuntimeConfig
     orderIndex: number
@@ -372,7 +375,7 @@ class TeamRouter {
     workerConfig: TeamWorkerModelConfig,
     category: TeamModelRouteCategory,
     chatProvider: ChatProviderId,
-    strategy: SystemConfig['teamStrategy']
+    strategy: SystemConfig['thinkingDepth']
   ): ChatProviderId[] {
     const others = ChatProviderPresets.map((preset) => preset.id).filter(
       (provider): provider is ChatProviderId => provider !== chatProvider
@@ -510,7 +513,7 @@ class TeamRouter {
   /** provider 排序偏好加分。 */
   private getProviderPreferenceBonus(args: {
     workerConfig: TeamWorkerModelConfig
-    strategy: SystemConfig['teamStrategy']
+    strategy: SystemConfig['thinkingDepth']
     category: TeamModelRouteCategory
     chatProvider: ChatProviderId
     provider: ChatProviderId
@@ -552,7 +555,7 @@ class TeamRouter {
   private describeSelection(
     workerType: TeamWorkerType,
     category: TeamModelRouteCategory,
-    strategy: SystemConfig['teamStrategy'],
+    strategy: SystemConfig['thinkingDepth'],
     workerConfig: TeamWorkerModelConfig,
     selection: EvaluatedRouteCandidate
   ): string {
@@ -571,7 +574,7 @@ class TeamRouter {
       selection.allowedModels && !selection.allowedModels.isEmpty
       ? `, allowed models: ${selection.allowedModels.slice(0, 5).join(', ')}${selection.allowedModels.length > 5 ? ', ...' : ''}`
       : ''
-    return `${strategy} strategy ranked ${workerType}/${category} via ${targetLabel} and selected ${selection.runtimeConfig.provider} / ${selection.model} (route score ${selection.score.toFixed(2)}, model score ${selection.modelScore.toFixed(2)}, ${modelLabel}, ${cooldownState}${allowedModelLabel}).`
+    return `${strategy} thinking depth ranked ${workerType}/${category} via ${targetLabel} and selected ${selection.runtimeConfig.provider} / ${selection.model} (route score ${selection.score.toFixed(2)}, model score ${selection.modelScore.toFixed(2)}, ${modelLabel}, ${cooldownState}${allowedModelLabel}).`
   }
 }
 

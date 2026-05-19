@@ -8,13 +8,12 @@ import type {
   OpenRouterRoutingConfig,
   SystemDefaultEditorId,
   SystemMemoryConfig,
-  SystemPermissionConfig,
   SystemProjectDiscoveryConfig,
   SystemSkillsConfig,
   TeamModelMatrix,
-  TeamStrategy,
   TeamWorkerModelConfig,
   TeamWorkerType,
+  ThinkingDepth,
 } from '@shared/types'
 
 export interface RendererPreferencesContextValue {
@@ -28,32 +27,30 @@ export interface RendererPreferencesContextValue {
 
 export interface SystemConfigExecutionContextValue {
   agentExperienceMode: AgentExperienceMode
-  teamStrategy: TeamStrategy
+  thinkingDepth: ThinkingDepth
   autoVerificationMode: AutoVerificationMode
   defaultEditor: SystemDefaultEditorId
   maxSteps: number
   setAgentExperienceMode: (mode: AgentExperienceMode) => Promise<Result<void>>
-  setTeamStrategy: (strategy: TeamStrategy) => Promise<Result<void>>
+  setThinkingDepth: (strategy: ThinkingDepth) => Promise<Result<void>>
   setAutoVerificationMode: (mode: AutoVerificationMode) => Promise<Result<void>>
   setDefaultEditor: (editor: SystemDefaultEditorId) => Promise<Result<void>>
   setMaxSteps: (maxSteps: number) => Promise<Result<void>>
 }
 
 export interface SystemConfigTeamModelContextValue {
+  teamMaxSteps: number
+  teamWorkerMaxSteps: number
   teamModelMatrix: TeamModelMatrix
+  setTeamStepConfig: (patch: {
+    teamMaxSteps?: number
+    teamWorkerMaxSteps?: number
+  }) => Promise<Result<void>>
   setTeamModelMatrix: (teamModelMatrix: TeamModelMatrix) => Promise<Result<void>>
   setTeamWorkerModelConfig: (
-    strategy: TeamStrategy,
+    strategy: ThinkingDepth,
     workerType: TeamWorkerType,
     patch: Partial<TeamWorkerModelConfig>
-  ) => Promise<Result<void>>
-}
-
-export interface SystemConfigPermissionContextValue {
-  permissions: SystemPermissionConfig
-  setPermission: <K extends keyof SystemPermissionConfig>(
-    key: K,
-    enabled: SystemPermissionConfig[K]
   ) => Promise<Result<void>>
 }
 
@@ -93,7 +90,6 @@ export interface SystemConfigToolsContextValue {
 export interface SystemConfigContextValue {
   execution: SystemConfigExecutionContextValue
   teamModel: SystemConfigTeamModelContextValue
-  permission: SystemConfigPermissionContextValue
   projectDiscovery: SystemConfigProjectDiscoveryContextValue
   skills: SystemConfigSkillsContextValue
   modelProvider: SystemConfigModelProviderContextValue

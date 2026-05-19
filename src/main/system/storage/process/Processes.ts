@@ -116,7 +116,7 @@ class ProcessStore {
     return new Map(entries)
   }
 
-  /** 用 lsof 查询单个进程当前工作目录；失败时返回 null。 */
+  /** 用 lsof 查询单个进程当前工作目录。 */
   private async lookupCwd(pid: number): Promise<Nullable<string>> {
     const shellEnv = await shellEnvService.getShellEnv()
 

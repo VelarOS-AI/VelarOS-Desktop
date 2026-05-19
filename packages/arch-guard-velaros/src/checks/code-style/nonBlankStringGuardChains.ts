@@ -40,7 +40,8 @@ function readGlobalIsStringCallArg(expr: ts.Expression): ts.Expression | undefin
   const u = unwrapParens(expr)
   if (!ts.isCallExpression(u) || u.arguments.length !== 1) return undefined
   if (!ts.isIdentifier(u.expression) || u.expression.text !== 'isString') return undefined
-  return unwrapParens(u.arguments[0])
+  const arg = u.arguments[0]
+  return arg ? unwrapParens(arg) : undefined
 }
 
 function extractStringGuardSubject(part: ts.Expression): ts.Expression | undefined {
@@ -64,7 +65,8 @@ function unwrapBooleanCall(expr: ts.Expression): ts.Expression | undefined {
   if (!ts.isCallExpression(e) || e.arguments.length !== 1) return undefined
   const callee = unwrapParens(e.expression)
   if (!ts.isIdentifier(callee) || callee.text !== 'Boolean') return undefined
-  return unwrapParens(e.arguments[0])
+  const arg = e.arguments[0]
+  return arg ? unwrapParens(arg) : undefined
 }
 
 function parseTrimCallSubject(expr: ts.Expression): ts.Expression | undefined {
@@ -89,13 +91,16 @@ function readTrimTruthySubject(expr: ts.Expression): ts.Expression | undefined {
 /** `&&` 上二元：`isString` / **`typeof === 'string'`** 与 trim 真值子式，顺序任意。 */
 function matchNonBlankStringPositiveAndPair(parts: ts.Expression[], sourceFile: ts.SourceFile): ts.Expression | undefined {
   if (parts.length !== 2) return undefined
+  const first = parts[0]
+  const second = parts[1]
+  if (!first || !second) return undefined
   const orders = [
-    [0, 1],
-    [1, 0],
+    [first, second],
+    [second, first],
   ] as const
-  for (const [i, j] of orders) {
-    const subjStr = extractStringGuardSubject(parts[i])
-    const subjTrim = readTrimTruthySubject(parts[j])
+  for (const [guardPart, trimPart] of orders) {
+    const subjStr = extractStringGuardSubject(guardPart)
+    const subjTrim = readTrimTruthySubject(trimPart)
     if (subjStr && subjTrim && expressionsTextEqual(subjStr, subjTrim, sourceFile)) return subjStr
   }
   return undefined
@@ -127,7 +132,7 @@ function shouldSkipTypeofStringEqForTrimmedStringOrEmptyTernary(node: ts.BinaryE
   return matchTrimmedStringOrEmptyTernary(ce, sourceFile) !== undefined
 }
 
-function sliceContainsNode(slice: ts.Expression[], node: ts.Node): boolean {
+function sliceContainsNode(slice: ts.Expression[], node: ts.Expression): boolean {
   return slice.includes(node)
 }
 

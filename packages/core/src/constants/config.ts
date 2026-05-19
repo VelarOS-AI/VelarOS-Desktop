@@ -1,22 +1,30 @@
 import { createDefaultProviderRuntimeConfigs } from '@velaros/core/constants/chat'
-import { MaxExecutionStepCount } from '@velaros/core/constants/steps'
+import {
+  DefaultTeamMaxStepCount,
+  DefaultTeamWorkerStepCount,
+  MaxExecutionStepCount,
+} from '@velaros/core/constants/steps'
 import { createDefaultTeamModelMatrix } from '@velaros/core/constants/team'
 import { WorkspaceInternalEntryNameList } from '@velaros/core/constants/workspaceVisibility'
-import type { ChatConfig, RendererPreferences, SystemConfig } from '@velaros/core/types'
+import type {
+  ChatConfig,
+  RendererPreferences,
+  SessionPermissionApprovalMode,
+  SystemConfig,
+} from '@velaros/core/types'
+
+export const DefaultSessionPermissionApprovalMode: SessionPermissionApprovalMode = 'low-risk'
 
 export const DefaultSystemConfig: SystemConfig = {
   agentExperienceMode: 'solo',
-  teamStrategy: 'balanced',
+  thinkingDepth: 'balanced',
   autoVerificationMode: 'quick',
   defaultEditor: 'velaros-light',
   maxSteps: MaxExecutionStepCount,
+  teamMaxSteps: DefaultTeamMaxStepCount,
+  teamWorkerMaxSteps: DefaultTeamWorkerStepCount,
   teamModelMatrix: createDefaultTeamModelMatrix(),
   disabledToolNames: [],
-  permissions: {
-    allowFullAccess: false,
-    allowShellEnvironmentRefresh: true,
-    allowBackgroundCommandStart: true,
-  },
   projectDiscovery: {
     scanRoots: [],
     maxDepth: 5,

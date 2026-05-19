@@ -323,6 +323,10 @@
   --cascading-menu-divider: var(--border);
   --cascading-menu-primary-width: 10rem;
   --cascading-menu-submenu-width: 10rem;
+  --cascading-menu-primary-min-width: var(--cascading-menu-primary-width);
+  --cascading-menu-primary-max-width: min(22rem, calc(100vw - 32px));
+  --cascading-menu-submenu-min-width: var(--cascading-menu-submenu-width);
+  --cascading-menu-submenu-max-width: min(22rem, calc(100vw - 32px));
   --cascading-menu-flyout-gap: 2px;
   --cascading-menu-icon-size: calc(
     var(--ui-icon-button-sm) - var(--ui-space-control-y-sm) - var(--ui-space-control-y-sm)
@@ -331,10 +335,15 @@
   --cascading-menu-icon-bg: var(--background-muted);
   --cascading-menu-icon-fg: var(--foreground-secondary);
   --cascading-menu-item-hover-bg: var(--background-muted);
-  --cascading-menu-selected-bg: var(--cascading-menu-item-bg, var(--status-blue-soft));
-  --cascading-menu-selected-fg: var(--cascading-menu-item-fg, var(--status-blue));
-  width: var(--cascading-menu-primary-width);
-  min-width: var(--cascading-menu-primary-width);
+  --cascading-menu-selected-bg: var(--background-muted);
+  --cascading-menu-selected-fg: var(--foreground);
+  --cascading-menu-panel-padding-x: calc(var(--ui-space-control-y-sm) - 2px);
+  --cascading-menu-panel-padding-y: var(--ui-space-control-y-sm);
+  --cascading-menu-item-padding-x: calc(var(--ui-space-control-x-sm) - 4px);
+  --cascading-menu-item-padding-y: var(--cascading-menu-item-gap);
+  width: max-content;
+  min-width: var(--cascading-menu-primary-min-width);
+  max-width: var(--cascading-menu-primary-max-width);
   color: var(--foreground);
   border: 0;
   border-radius: var(--ui-radius-overlay);
@@ -347,24 +356,30 @@
 
 .velar-cascading-menu-grid {
   position: relative;
-  width: 100%;
+  width: max-content;
+  min-width: 100%;
+  max-width: 100%;
 }
 
 .velar-cascading-menu-primary-panel,
 .velar-cascading-menu-submenu-panel {
   @apply flex flex-col gap-1;
-  padding: var(--ui-space-control-y-sm);
+  padding: var(--cascading-menu-panel-padding-y) var(--cascading-menu-panel-padding-x);
 }
 
 .velar-cascading-menu-primary-panel {
-  width: 100%;
+  width: max-content;
+  min-width: 100%;
+  max-width: 100%;
 }
 
 .velar-cascading-menu-submenu-panel {
   position: absolute;
   left: calc(100% + var(--cascading-menu-flyout-gap));
   z-index: 1;
-  width: var(--cascading-menu-submenu-width);
+  width: max-content;
+  min-width: var(--cascading-menu-submenu-min-width);
+  max-width: var(--cascading-menu-submenu-max-width);
   max-height: min(20rem, calc(100vh - 32px));
   overflow-y: auto;
   border: 0;
@@ -390,7 +405,7 @@
 }
 
 .velar-cascading-menu-grid[data-submenu-layout='inline'] .velar-cascading-menu-primary-panel {
-  padding-bottom: var(--ui-space-control-y-sm);
+  padding-bottom: var(--cascading-menu-panel-padding-y);
 }
 
 .velar-cascading-menu-grid[data-submenu-layout='inline'] .velar-cascading-menu-submenu-panel {
@@ -402,7 +417,7 @@
   max-height: none;
   margin: 0;
   margin-top: var(--ui-space-control-y-xs);
-  padding-top: var(--ui-space-control-y-sm);
+  padding-top: var(--cascading-menu-panel-padding-y);
   border-top: 1px solid var(--cascading-menu-divider);
   border-radius: 0;
   box-shadow: none;
@@ -415,7 +430,7 @@
   width: 100%;
   min-width: 0;
   margin-top: var(--ui-space-control-y-sm);
-  padding-top: var(--ui-space-control-y-sm);
+  padding-top: var(--cascading-menu-panel-padding-y);
   border-top: 1px solid var(--cascading-menu-divider);
   border-radius: 0;
   box-shadow: none;
@@ -434,15 +449,17 @@
   color: var(--foreground-tertiary);
   font-size: var(--ui-font-caption);
   line-height: var(--ui-line-compact);
-  padding: var(--cascading-menu-item-gap) var(--ui-space-control-x-sm);
+  padding: var(--cascading-menu-item-padding-y) var(--cascading-menu-item-padding-x);
 }
 
 .velar-cascading-menu-item {
   @apply flex w-full items-center border bg-transparent text-left font-medium transition-colors;
-  min-width: 0;
+  width: max-content;
+  min-width: 100%;
+  max-width: 100%;
   min-height: calc(var(--ui-control-height-xs) - 2px);
   gap: var(--cascading-menu-item-gap);
-  padding: var(--cascading-menu-item-gap) var(--ui-space-control-x-sm);
+  padding: var(--cascading-menu-item-padding-y) var(--cascading-menu-item-padding-x);
   border-radius: var(--ui-radius-control-sm);
   border-color: transparent;
   color: var(--foreground);
@@ -466,16 +483,25 @@
   background: var(--cascading-menu-selected-bg);
 }
 
+/* ghost 菜单行：避免 variant hover 背景盖住选中态 */
+.velar-button.velar-cascading-menu-item[data-selected='true'],
+.velar-button.velar-cascading-menu-item[data-selected='true']:hover {
+  background: var(--cascading-menu-selected-bg);
+  color: var(--cascading-menu-selected-fg);
+}
+
 .velar-cascading-menu-item:disabled {
   @apply cursor-not-allowed opacity-45;
 }
 
 .velar-cascading-menu-item[aria-disabled='true'] {
-  cursor: default;
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 .velar-cascading-menu-item-label {
-  @apply min-w-0 flex-1 truncate;
+  @apply min-w-0 truncate;
+  flex: 1 1 auto;
 }
 
 .velar-cascading-menu-icon {
@@ -488,8 +514,8 @@
 }
 
 .velar-cascading-menu-item[data-selected='true'] .velar-cascading-menu-icon {
-  color: #ffffff;
-  background: var(--cascading-menu-item-fg, var(--status-blue));
+  color: var(--cascading-menu-item-fg, var(--cascading-menu-icon-fg));
+  background: transparent;
 }
 
 .velar-cascading-menu-count {
@@ -508,10 +534,62 @@
   font-weight: 650;
 }
 
-.velar-cascading-menu-check,
+.velar-cascading-menu-check {
+  @apply shrink-0;
+  color: var(--muted-foreground);
+}
+
 .velar-cascading-menu-disclosure {
   @apply shrink-0;
   color: var(--cascading-menu-item-fg, var(--muted-foreground));
+}
+
+/* 带展开箭头的行由箭头表示子菜单，不叠加对勾 */
+.velar-cascading-menu-item:has(.velar-cascading-menu-disclosure) .velar-cascading-menu-check {
+  display: none;
+}
+
+/* Optional row accents (data-plugin-id / data-skill-item on menu items) */
+.velar-cascading-menu-content [data-plugin-id='office'],
+.velar-cascading-menu-content [data-plugin-id='office-pdf'] {
+  --cascading-menu-item-fg: #dc2626;
+  --cascading-menu-item-bg: rgba(220, 38, 38, 0.1);
+}
+
+.velar-cascading-menu-content [data-plugin-id='office-document'] {
+  --cascading-menu-item-fg: var(--status-blue);
+  --cascading-menu-item-bg: var(--status-blue-soft);
+}
+
+.velar-cascading-menu-content [data-plugin-id='browser'] {
+  --cascading-menu-item-fg: #3f5f97;
+  --cascading-menu-item-bg: rgba(63, 95, 151, 0.12);
+}
+
+.velar-cascading-menu-content [data-plugin-id='widget'],
+.velar-cascading-menu-content [data-plugin-id='office-latex-pdf'] {
+  --cascading-menu-item-fg: #7c3aed;
+  --cascading-menu-item-bg: rgba(124, 58, 237, 0.11);
+}
+
+.velar-cascading-menu-content [data-plugin-id='office-spreadsheet'] {
+  --cascading-menu-item-fg: #15803d;
+  --cascading-menu-item-bg: rgba(21, 128, 61, 0.1);
+}
+
+.velar-cascading-menu-content [data-plugin-id='office-presentation'] {
+  --cascading-menu-item-fg: #d97706;
+  --cascading-menu-item-bg: rgba(217, 119, 6, 0.12);
+}
+
+.velar-cascading-menu-content [data-skill-item='true'] {
+  --cascading-menu-item-fg: #0f766e;
+  --cascading-menu-item-bg: rgba(15, 118, 110, 0.11);
+}
+
+.velar-cascading-menu-content [data-plugin-id='orchestrator'] {
+  --cascading-menu-item-fg: #0f766e;
+  --cascading-menu-item-bg: rgba(15, 118, 110, 0.11);
 }
 
 .velar-cascading-menu-section-list {
@@ -2747,10 +2825,10 @@
 }
 
 .velar-select-item {
-  @apply relative flex min-h-9 cursor-pointer items-center justify-between text-foreground outline-none transition-colors duration-150;
+  @apply relative flex min-h-9 shrink-0 cursor-pointer items-start justify-between gap-2 text-foreground outline-none transition-colors duration-150;
   border-radius: var(--ui-radius-control-sm);
   padding-inline: var(--ui-space-control-x-sm);
-  padding-block: 6px;
+  padding-block: 8px;
   font-size: var(--ui-font-body);
 }
 
@@ -2760,24 +2838,32 @@
 }
 
 .velar-select-item-content {
-  @apply flex min-w-0 items-center gap-2;
+  @apply flex min-w-0 items-start gap-2;
 }
 
 .velar-select-item-icon {
   @apply flex shrink-0 items-center justify-center text-foreground;
+  margin-top: 2px;
 }
 
 .velar-select-item-meta {
-  @apply flex min-w-0 flex-col;
+  @apply flex min-w-0 flex-col gap-1.5;
+}
+
+.velar-select-item-label {
+  @apply block font-medium text-foreground;
+  line-height: 1.35;
 }
 
 .velar-select-item-description {
-  @apply text-muted-foreground;
+  @apply block text-muted-foreground;
   font-size: var(--ui-font-caption);
+  line-height: 1.45;
 }
 
 .velar-select-item-indicator {
-  @apply shrink-0 text-foreground;
+  @apply shrink-0 self-start text-foreground;
+  margin-top: 3px;
 }
 
 /* ---- Separator.module.css → velar-separator ---- */
@@ -2818,7 +2904,7 @@
 }
 
 .velar-settings-panel-dialog-size-md {
-  width: min(92vw, 34rem);
+  width: min(92vw, 30rem);
 }
 
 .velar-settings-panel-dialog-size-lg {
@@ -2854,6 +2940,20 @@
 
 .velar-settings-panel-dialog-footer-inner {
   @apply flex flex-wrap items-center justify-end gap-2;
+}
+
+.velar-settings-panel-dialog-footer-inner .velar-button-variant-destructive {
+  background: transparent;
+  color: var(--destructive);
+  border: 1px solid rgba(220, 38, 38, 0.42);
+  box-shadow: none;
+}
+
+.velar-settings-panel-dialog-footer-inner .velar-button-variant-destructive:hover {
+  background: rgba(220, 38, 38, 0.06);
+  color: var(--destructive);
+  border-color: rgba(220, 38, 38, 0.55);
+  box-shadow: none;
 }
 
 .velar-settings-panel-dialog-title-row {

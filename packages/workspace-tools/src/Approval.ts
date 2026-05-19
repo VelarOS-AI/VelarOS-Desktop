@@ -39,7 +39,9 @@ function buildDynamicApprovalProvider(): ApprovalProvider {
         .filter(Boolean)
         .join('\n')
 
-      const decision = await ctx.execution.awaitConfirmationDecision(message, ctx.abortSignal)
+      const decision = await ctx.execution.awaitConfirmationDecision(message, ctx.abortSignal, {
+        approvalRisk: request.risk === 'high' ? 'high' : 'low',
+      })
       return decision.approved
     },
   }

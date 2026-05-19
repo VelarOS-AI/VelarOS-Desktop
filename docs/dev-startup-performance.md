@@ -102,7 +102,7 @@ bun run dev:sourcemap
 现在普通 dev 默认关闭，需要时再开：
 
 ```bash
-bun run dev:component-boundary
+bun run dev:bind-data-component
 ```
 
 ### 5. 主进程运行期改动更安全
@@ -144,7 +144,7 @@ bun run dev:auto
 | `bun run dev`                    | 默认推荐。适合聊天页自改代码，不会自动杀当前 Electron |
 | `bun run dev:auto`               | 普通本地开发，main/preload 改动后自动重启             |
 | `bun run dev:sourcemap`          | 调试 main/preload sourcemap                           |
-| `bun run dev:component-boundary` | 调 DOM 与组件来源，开启 `data-component`              |
+| `bun run dev:bind-data-component` | 低频调试 DOM 与组件来源，开启 `data-component`        |
 | `bun run dev:vite-main`          | 回退旧 Electron Vite main/preload 构建链路            |
 | `bun run dev:main-build`         | 只构建 main/preload，用于测速                         |
 | `bun run dev:smoke`              | 跑 Electron dev smoke                                 |

@@ -4,6 +4,7 @@ import type {
   AgentDeveloperContext,
   AppLocale,
   SystemToolPromptHint,
+  ThinkingDepth,
   WorkflowType,
 } from '@velaros/core/types'
 
@@ -49,6 +50,7 @@ interface RuntimePromptSnapshot {
   locale: AppLocale
   roleLabel: string
   workflowType: WorkflowType
+  thinkingDepth: ThinkingDepth
   developerContext: Nullable<AgentDeveloperContext>
   browserModeActive: boolean
   browserUrl: Nullable<string>
@@ -270,6 +272,61 @@ function createSkillPromptSegment(id: string, text: string): PromptSegmentDefini
   })
 }
 
+function describeThinkingDepth(depth?: LooseOptional<ThinkingDepth>): string {
+  switch (depth) {
+    case 'fast':
+      return '低'
+    case 'deep':
+      return '高'
+    default:
+      return '中'
+  }
+}
+
+function buildThinkingDepthPrompt(depth?: LooseOptional<ThinkingDepth>): string {
+  switch (depth) {
+    case 'fast':
+      return [
+        `当前思考深度：${describeThinkingDepth(depth)}。`,
+        '- 只补足完成当前请求必需的上下文，避免横向扩散。',
+        '- 优先选择最直接可交付路径；不为低风险细节停住。',
+        '- 回复保持简洁，聚焦结果和必要依据。',
+      ].join('\n')
+    case 'deep':
+      return [
+        `当前思考深度：${describeThinkingDepth(depth)}。`,
+        '- 在落定方案前主动扩大上下文，检查上下游约束、隐藏依赖和潜在副作用。',
+        '- 对初始判断保持怀疑，必要时比较多个可行方案并说明取舍。',
+        '- 更偏向正确性、鲁棒性和长期可维护性，而不是最小编辑量。',
+        '- 验证尽量覆盖主路径、边界条件和高风险回归点，剩余不确定性要明确指出。',
+      ].join('\n')
+    default:
+      return [
+        `当前思考深度：${describeThinkingDepth(depth)}。`,
+        '- 先补足避免明显误判所需的上下文，但不要做无边界调研。',
+        '- 在速度、正确性和改动范围之间做稳妥折中。',
+        '- 只有当取舍会影响结果时才展开方案比较，其余情况下直接推进。',
+        '- 验证覆盖核心路径和直接受影响模块，并说明仍未覆盖的部分。',
+      ].join('\n')
+  }
+}
+
+function createThinkingDepthPromptSegment(
+  depth?: LooseOptional<ThinkingDepth>
+): PromptSegmentDefinition {
+  return createTextPromptSegment({
+    id: 'runtime.thinking-depth',
+    label: 'Thinking Depth',
+    stability: 'dynamic',
+    source: 'runtime',
+    priority: PromptSegmentPriority.runtimeAdvice - 30,
+    text: [
+      buildThinkingDepthPrompt(depth),
+      '该约束用于控制执行方式和验证力度；不要暴露隐藏思考过程，最终回复按用户需要简洁呈现。',
+    ].join('\n'),
+  })
+}
+
 /** 根据当前运行态快照生成动态 runtime prompt 段。 */
 function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSegmentDefinition[] {
   return [
@@ -350,7 +407,10 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
 
         switch (hint.action) {
           case 'request-browser-plugin':
-            lines.push('- 先申请浏览器能力；获批后使用内部浏览器进入目标网站。')
+            lines.push(
+              '- 浏览器插件尚未手动开启；不要调用 enable_tool_categories 尝试启动。',
+              '- 如当前任务确实必须检查网页，先用 list_inactive_plugins 查询 browser，并生成手动开启卡片或简短提醒用户开启；开启后下一条消息再使用内部浏览器。'
+            )
             break
           case 'enter-site':
             lines.push(
@@ -475,18 +535,19 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       text: [
         'Agent 工具执行链路（具体字段、枚举与约束只看各工具 schema 与单次工具返回；不要在系统提示词里找复制粘贴的参数样板）：',
         '1) 索引：调用 view_tool_map，获取按需分类 categoryId、各分类 toolNames、requestableCategoryIds（无描述）。',
-        '2) 加载：插件和非工作区按需能力通过 enable_tool_categories 申请；项目 workspace 能力在进入项目工作区后自动可用。',
-        '3) 卸载：disable_tool_categories 可收回已加载的分类或 promptFeatures（general 等默认类不可卸，详见 skippedProtectedCategories）；卸载后对应工具从本轮列表移除，避免与加载不对称。',
-        '4) 工作区写改：先 velaros_workspace_read（必须 maxChars/maxBytes 或行范围）→ 用返回的 revision 作为 velaros_workspace_prepare_edit 的 baseRevision → velaros_workspace_apply_edit；遇 BASE_REVISION_MISMATCH 则重新读再准备。',
-        '5) 读文件结果若含 stale:true（历史消毒占位），必须重新读取后再 prepare_edit。',
-        '6) glob/列表为空时核对真实源码根（Electron/monorepo 常见 src/renderer/src）。',
+        '2) 插件：Office、Browser Use、Widget 只能由用户在聊天页手动开启；未开启时不会暴露对应工具或插件提示词。必要时用 list_inactive_plugins 查询未开启插件并给用户手动开启卡片；不要用 enable_tool_categories 开插件，也不要依赖自动批准。',
+        '3) 加载：非插件按需能力通过 enable_tool_categories 申请；项目 workspace 能力在进入项目工作区后自动可用。',
+        '4) 卸载：disable_tool_categories 可收回已加载的非插件分类或历史 promptFeatures（general 等默认类不可卸，详见 skippedProtectedCategories）；卸载后对应工具从本轮列表移除。',
+        '5) 工作区写改：先 velaros_workspace_read（必须 maxChars/maxBytes 或行范围）→ 用返回的 revision 作为 velaros_workspace_prepare_edit 的 baseRevision → velaros_workspace_apply_edit；遇 BASE_REVISION_MISMATCH 则重新读再准备。',
+        '6) 读文件结果若含 stale:true（历史消毒占位），必须重新读取后再 prepare_edit。',
+        '7) glob/列表为空时核对真实源码根（Electron/monorepo 常见 src/renderer/src）。',
         // marker 必须跟 ContextEvidenceLedger / ContextRetrievalPlanner 实际注入的字面量
         // 严格一致；统一引用 marker 常量，避免 prompt 和运行时注入内容再次漂移。
-        `7) 动态上下文发现：不要一开始塞满上下文；先看 ${PinnedEvidenceMarker} 与 ${DynamicHandlesMarker}，必要时用 search_conversation_history、read_evidence、read_tool_payload、search_terminal_output 或兼容入口 retrieve_chat_context 按需取回，再用搜索/列表/索引定位。`,
-        '8) 长命令输出、日志、生成物优先落文件或使用工具返回的引用；只把关键片段、结论和当前修改必需证据带进下一步。',
-        '9) 当前 run 的关键文件内容、补丁依据和重要工具结果优先于旧摘要；修改依赖的内容不能只保留路径，若被截断或 stale 必须按最小范围重读。',
-        '10) Context OS 检索只用于历史会话、证据、保存的工具 payload 和内部日志；工作区现状仍以搜索、列表、velaros_workspace_read 等工具为准。重复取同一 handle 前必须先使用已有返回。',
-        '11) 需要处理其它项目时先切换工作区；不要用显式 cwd 绕过当前激活工作区。',
+        `8) 动态上下文发现：不要一开始塞满上下文；先看 ${PinnedEvidenceMarker} 与 ${DynamicHandlesMarker}，必要时用 search_conversation_history、read_evidence、read_tool_payload、search_terminal_output 或兼容入口 retrieve_chat_context 按需取回，再用搜索/列表/索引定位。`,
+        '9) 长命令输出、日志、生成物优先落文件或使用工具返回的引用；只把关键片段、结论和当前修改必需证据带进下一步。',
+        '10) 当前 run 的关键文件内容、补丁依据和重要工具结果优先于旧摘要；修改依赖的内容不能只保留路径，若被截断或 stale 必须按最小范围重读。',
+        '11) Context OS 检索只用于历史会话、证据、保存的工具 payload 和内部日志；工作区现状仍以搜索、列表、velaros_workspace_read 等工具为准。重复取同一 handle 前必须先使用已有返回。',
+        '12) 需要处理其它项目时先切换工作区；不要用显式 cwd 绕过当前激活工作区。',
       ].join('\n'),
     }),
     {
@@ -495,19 +556,17 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'memory',
       priority: PromptSegmentPriority.memory - 20,
-      // 只在验证通过时才注入——这是“问题已确认解决”最明确的信号，与 memory-knowledge-routing 保持一致。
       when: () =>
         snapshot.toolCategories.includes('memory') &&
-        snapshot.autoMemoryEnabled &&
-        snapshot.verificationStatus === '通过',
+        snapshot.autoMemoryEnabled,
       render: () =>
         [
           '记忆自治策略：',
-          '- 用户不需要显式说“记住”。回复后后台会选择性维护记忆；主循环先完成用户任务，不为自动记忆打断当前目标。',
-          '- 只保存未来会复用的稳定信息：偏好、profile、项目事实、约束、决策、纠错和反复出现的任务上下文。没把握就跳过。',
-          '- 用户明确要求“记住/保存/更新记忆”时，才把写入记忆作为当前任务。',
+          '- 当前允许模型自主记忆，但系统不会在回复完成后替你后台写入；只有你判断值得长期复用时，才主动调用 memory 工具。',
+          '- 默认跳过。只保存稳定、明确、未来会复用的信息：偏好、profile、项目事实、约束、决策、纠错和反复出现的任务上下文。',
+          '- 不要为记忆打断当前目标；除非用户明确要求“记住/保存/更新记忆”，否则先完成用户任务，再在确有价值时写入。',
           '- 不保存寒暄、一次性过程、未确认猜测、临时状态、密钥/凭据/敏感原文，或用户表示不要记住的内容。',
-          '- 写入前先检索已有记忆；同主题合并旧记录，不要新建平行重复记忆。',
+          '- 写入前先用 search_memories 检索已有记忆；同主题用 save_memory 合并旧记录，不要新建平行重复记忆。',
           '- kind：user 放偏好/profile；project 放项目事实；task 放可复用决策和路线；session 放本会话后续可能需要的信息。',
         ].join('\n'),
     },
@@ -519,8 +578,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       priority: PromptSegmentPriority.memory - 20,
       when: () =>
         snapshot.toolCategories.includes('memory') &&
-        !snapshot.autoMemoryEnabled &&
-        snapshot.verificationStatus === '通过',
+        !snapshot.autoMemoryEnabled,
       render: () =>
         [
           '记忆写入策略：',
@@ -561,7 +619,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         [
           '本轮已选能力：',
           `- ${formatLabelList(snapshot.selectedPromptFeatureLabels)}`,
-          '- 工具名与索引：view_tool_map；参数与完整定义：本轮工具 schema（缺能力时用 enable_tool_categories 申请，用完可 disable_tool_categories 收回）。',
+          '- 工具名与索引：view_tool_map；参数与完整定义：本轮工具 schema。缺少插件时用 list_inactive_plugins 提醒用户手动开启；非插件分类才用 enable_tool_categories 申请。',
         ].join('\n'),
     },
     {
@@ -619,11 +677,11 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       when: () => hasActiveProject(snapshot) || snapshot.modifiedCount > 0,
       text: [
         snapshot.modifiedCount > 0
-          ? snapshot.modifiedCountIsAcknowledged
+          ? snapshot.thinkingDepth !== 'fast' && snapshot.modifiedCountIsAcknowledged
             ? `编码状态：已有未检查改动 ${snapshot.modifiedCount} 个，最近验证 ${snapshot.verificationStatus}`
             : `编码状态：已修改文件 ${snapshot.modifiedCount} 个，最近验证 ${snapshot.verificationStatus}`
           : `编码状态：已修改文件 0 个，最近验证 ${snapshot.verificationStatus}`,
-        snapshot.verificationStatus === '通过'
+        snapshot.thinkingDepth !== 'fast' && snapshot.verificationStatus === '通过'
           ? '最近验证已通过；除非新增编辑或用户明确要求更广覆盖，不要重复运行相同验证，优先检查 diff 并收尾。'
           : null,
       ]
@@ -768,6 +826,7 @@ export {
   createRuntimePromptSegments,
   createSkillPromptSegment,
   createTextPromptSegment,
+  createThinkingDepthPromptSegment,
   PromptSegmentPriority,
 }
 export type { BrowserIntentHint, RuntimePromptSnapshot, RuntimePromptToolCategorySummary }

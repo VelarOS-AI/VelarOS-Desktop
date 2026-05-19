@@ -13,6 +13,7 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     locale: 'zh-CN',
     roleLabel: 'Solo worker',
     workflowType: 'chat',
+    thinkingDepth: 'balanced',
     developerContext: null,
     browserModeActive: false,
     browserUrl: null,
@@ -140,12 +141,12 @@ test('createRuntimePromptSegments injects selected capability labels from compos
   assert.doesNotMatch(capabilityHints.text, /create_word_document/)
 })
 
-test('createRuntimePromptSegments injects memory segments after verification passes', () => {
+test('createRuntimePromptSegments lets model decide memory writes when memory tools are enabled', () => {
   const registry = new PromptRegistry(
     createRuntimePromptSegments(
       createSnapshot({
         toolCategories: ['general', 'memory', 'knowledge'],
-        verificationStatus: '通过',
+        verificationStatus: '无',
       })
     )
   )
@@ -159,10 +160,30 @@ test('createRuntimePromptSegments injects memory segments after verification pas
   )
 
   assert.ok(memoryAutonomy)
-  assert.match(memoryAutonomy.text, /用户不需要显式说“记住”/)
+  assert.match(memoryAutonomy.text, /系统不会在回复完成后替你后台写入/)
+  assert.match(memoryAutonomy.text, /只有你判断值得长期复用/)
+  assert.match(memoryAutonomy.text, /默认跳过/)
   assert.match(memoryAutonomy.text, /检索已有记忆/)
   assert.match(memoryAutonomy.text, /合并旧记录/)
   assert.match(memoryAutonomy.text, /不要新建平行重复记忆/)
+  assert.equal(routing, undefined)
+})
+
+test('createRuntimePromptSegments injects memory knowledge routing after verification passes', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCategories: ['general', 'memory', 'knowledge'],
+        verificationStatus: '通过',
+      })
+    )
+  )
+
+  const composition = registry.compose()
+  const routing = composition.dynamicParts.find(
+    (part) => part.id === 'runtime.memory-knowledge-routing'
+  )
+
   assert.ok(routing)
   assert.match(routing.text, /记忆上升为知识/)
   assert.match(routing.text, /对应工作区文档/)
@@ -170,7 +191,7 @@ test('createRuntimePromptSegments injects memory segments after verification pas
   assert.match(routing.text, /先找路线和坑/)
 })
 
-test('createRuntimePromptSegments does not inject memory segments before task is verified', () => {
+test('createRuntimePromptSegments keeps knowledge routing gated before task is verified', () => {
   const registry = new PromptRegistry(
     createRuntimePromptSegments(
       createSnapshot({
@@ -183,18 +204,14 @@ test('createRuntimePromptSegments does not inject memory segments before task is
   )
   const composition = registry.compose()
 
-  assert.equal(
-    composition.dynamicParts.find((part) => part.id === 'runtime.memory-autonomy'),
-    undefined
-  )
+  assert.ok(composition.dynamicParts.find((part) => part.id === 'runtime.memory-autonomy'))
   assert.equal(
     composition.dynamicParts.find((part) => part.id === 'runtime.memory-knowledge-routing'),
-    undefined,
-    'routing 应与 autonomy 保持一致的触发时机'
+    undefined
   )
 })
 
-test('createRuntimePromptSegments injects both memory segments consistently on verification pass', () => {
+test('createRuntimePromptSegments keeps memory autonomy independent from verification status', () => {
   const withVerification = new PromptRegistry(
     createRuntimePromptSegments(
       createSnapshot({
@@ -212,11 +229,9 @@ test('createRuntimePromptSegments injects both memory segments consistently on v
     )
   ).compose()
 
-  // 通过时两个段同时出现
   assert.ok(withVerification.dynamicParts.find((p) => p.id === 'runtime.memory-autonomy'))
   assert.ok(withVerification.dynamicParts.find((p) => p.id === 'runtime.memory-knowledge-routing'))
-  // 未通过时两个段同时不出现
-  assert.equal(withoutVerification.dynamicParts.find((p) => p.id === 'runtime.memory-autonomy'), undefined)
+  assert.ok(withoutVerification.dynamicParts.find((p) => p.id === 'runtime.memory-autonomy'))
   assert.equal(withoutVerification.dynamicParts.find((p) => p.id === 'runtime.memory-knowledge-routing'), undefined)
 })
 
@@ -325,9 +340,10 @@ test('createRuntimePromptSegments asks to load browser capability before interna
     .dynamicParts.find((part) => part.id === 'runtime.browser-intent')
 
   assert.ok(browserIntent)
-  assert.match(browserIntent.text, /申请浏览器能力/)
+  assert.match(browserIntent.text, /手动开启/)
+  assert.match(browserIntent.text, /list_inactive_plugins/)
   assert.match(browserIntent.text, /内部浏览器/)
-  assert.doesNotMatch(browserIntent.text, /enable_tool_categories/)
+  assert.match(browserIntent.text, /不要调用 enable_tool_categories/)
 })
 
 test('createRuntimePromptSegments injects current browser workspace assets', () => {
@@ -445,6 +461,7 @@ test('createRuntimePromptSegments encourages batched work and final-only validat
         activeWorkspaceRoot: '/tmp/project',
         activeWorkspaceRootSource: 'user',
         modifiedCount: 2,
+        modifiedCountIsAcknowledged: true,
         verificationStatus: '通过',
       })
     )
@@ -458,6 +475,30 @@ test('createRuntimePromptSegments encourages batched work and final-only validat
   assert.ok(toolMap)
   assert.match(toolMap.text, /工作区写改/)
   assert.match(toolMap.text, /BASE_REVISION_MISMATCH/)
+})
+
+test('createRuntimePromptSegments keeps low-depth coding status free of verification nudges', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        thinkingDepth: 'fast',
+        toolCategories: ['general', 'workspace-inspect', 'workspace-edit'],
+        sessionRoot: '/tmp/session',
+        activeWorkspaceRoot: '/tmp/project',
+        activeWorkspaceRootSource: 'user',
+        modifiedCount: 2,
+        verificationStatus: '通过',
+      })
+    )
+  )
+  const coding = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.coding-session')
+
+  assert.ok(coding)
+  assert.doesNotMatch(coding.text, /未检查/)
+  assert.doesNotMatch(coding.text, /不要重复运行相同验证/)
+  assert.doesNotMatch(coding.text, /检查 diff/)
 })
 
 test('createRuntimePromptSegments injects a general execution workflow for coding tasks', () => {

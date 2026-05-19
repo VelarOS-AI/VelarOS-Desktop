@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -5,8 +7,6 @@ import { test } from 'bun:test'
 import { CodingSessionTracker } from '../../../main/agent/CodingSessionTracker'
 import type { CodingSessionSnapshot } from '../../../main/tools/ToolTypes'
 import type { AutoVerificationMode, WorkspaceCommandResult } from '../../../shared/types'
-
-import '../../../shared/extensions'
 
 function consumeFinishingReminder(
   tracker: CodingSessionTracker,
@@ -305,6 +305,55 @@ test('CodingSessionTracker post-edit reminder defers verification to final clean
   assert.match(reminder, /验证只放在最终收尾阶段运行一次/)
 })
 
+test('CodingSessionTracker suppresses coding reminders at low thinking depth', () => {
+  const tracker = new CodingSessionTracker(
+    ['workspace-edit', 'workspace-inspect', 'workspace-execute'],
+    [],
+    [],
+    [],
+    { thinkingDepth: 'fast' }
+  )
+  tracker.recordToolResult('velaros_workspace_apply_edit', {
+    status: 'applied',
+    transactionId: 'tx-test',
+    changedFiles: ['src/main.ts'],
+    oldRevisions: {},
+    newRevisions: {},
+  })
+
+  assert.equal(consumeFinishingReminder(tracker), null)
+})
+
+test('CodingSessionTracker emits one-shot memory finishing reminder when autonomy is enabled', () => {
+  const tracker = new CodingSessionTracker(['general', 'memory'], [], [], [], {
+    memoryAutonomyEnabled: true,
+  })
+
+  const reminder = consumeFinishingReminder(tracker) ?? ''
+
+  assert.match(reminder, /memory 工具已开放/)
+  assert.match(reminder, /search_memories/)
+  assert.match(reminder, /save_memory/)
+  assert.match(reminder, /用户偏好\/profile 用 user/)
+  assert.match(reminder, /没有明显长期价值就不要保存/)
+  assert.equal(consumeFinishingReminder(tracker), null)
+})
+
+test('CodingSessionTracker suppresses memory finishing reminder at low thinking depth', () => {
+  const tracker = new CodingSessionTracker(['general', 'memory'], [], [], [], {
+    memoryAutonomyEnabled: true,
+    thinkingDepth: 'fast',
+  })
+
+  assert.equal(consumeFinishingReminder(tracker), null)
+})
+
+test('CodingSessionTracker skips memory finishing reminder when autonomy is disabled', () => {
+  const tracker = new CodingSessionTracker(['general', 'memory'])
+
+  assert.equal(consumeFinishingReminder(tracker), null)
+})
+
 test('CodingSessionTracker post-edit reminder is one per edit version', () => {
   const tracker = new CodingSessionTracker([
     'workspace-edit',
@@ -320,7 +369,7 @@ test('CodingSessionTracker post-edit reminder is one per edit version', () => {
   })
 
   assert.ok(consumeFinishingReminder(tracker))
-  // 第二次消费同一个版本应返回 null（声明式 scope: per-edit-version）。
+  // 第二次消费同一个版本应为空（声明式 scope: per-edit-version）。
   assert.equal(consumeFinishingReminder(tracker), null)
 
   // 新一批编辑事务进入后，调度器允许同一 producer 再次触发。
@@ -350,6 +399,26 @@ test('CodingSessionTracker failed-verification reminder is delivered once per ed
   assert.match(reminder, /bun test/)
   assert.match(reminder, /expected true to be false/)
   // 同一批改动不再二次提醒。
+  assert.equal(consumeVerificationFailedReminder(tracker), null)
+})
+
+test('CodingSessionTracker suppresses failed-verification reminders at low thinking depth', () => {
+  const tracker = new CodingSessionTracker(
+    ['workspace-edit', 'workspace-execute'],
+    [],
+    [],
+    [],
+    { thinkingDepth: 'fast' }
+  )
+  tracker.recordToolResult('velaros_workspace_apply_edit', {
+    status: 'applied',
+    transactionId: 'tx-test',
+    changedFiles: ['src/main.ts'],
+    oldRevisions: {},
+    newRevisions: {},
+  })
+  tracker.recordVerificationFailure('bun test', 'failed', ['expected true to be false'])
+
   assert.equal(consumeVerificationFailedReminder(tracker), null)
 })
 

@@ -24,3 +24,11 @@ export type { ModelAdapterRegistry } from './ModelAdapterRegistry'
 export { modelAdapterRegistry } from './ModelAdapterRegistry'
 export { OpenAICompatibleModelAdapter } from './OpenAICompatibleModelAdapter'
 export { OpenAIModelAdapter } from './OpenAIModelAdapter'
+export {
+  applyThinkingDepthProviderOptions,
+  createThinkingDepthProviderOptions,
+  mergeOpenRouterReasoning,
+  normalizeThinkingDepth,
+  resolveThinkingBudget,
+  resolveThinkingDepthEffort,
+} from './ThinkingDepthModelOptions'

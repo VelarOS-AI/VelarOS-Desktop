@@ -6,7 +6,7 @@ import {
   DefaultAgentSkillPriority,
   DefaultAgentSkillRoleId,
 } from '@shared/constants/skills'
-import { clampExecutionStepCount } from '@shared/constants/steps'
+import { clampExecutionStepCount, clampTeamStepCount } from '@shared/constants/steps'
 import type { Result } from '@shared/result'
 import type {
   AgentExperienceMode,
@@ -18,13 +18,12 @@ import type {
   SystemConfig,
   SystemDefaultEditorId,
   SystemMemoryConfig,
-  SystemPermissionConfig,
   SystemProjectDiscoveryConfig,
   SystemSkillsConfig,
   TeamModelMatrix,
-  TeamStrategy,
   TeamWorkerModelConfig,
   TeamWorkerType,
+  ThinkingDepth,
 } from '@shared/types'
 import type { SystemConfigUpdater } from '@hooks/app/provider/appConfig.shared'
 
@@ -35,7 +34,7 @@ interface UseSystemConfigActionsOptions {
 
 interface UseSystemConfigActionsReturn {
   setAgentExperienceMode: (mode: AgentExperienceMode) => Promise<Result<void>>
-  setTeamStrategy: (strategy: TeamStrategy) => Promise<Result<void>>
+  setThinkingDepth: (strategy: ThinkingDepth) => Promise<Result<void>>
   setAutoVerificationMode: (mode: AutoVerificationMode) => Promise<Result<void>>
   setDefaultEditor: (editor: SystemDefaultEditorId) => Promise<Result<void>>
   setMaxSteps: (maxSteps: number) => Promise<Result<void>>
@@ -44,15 +43,15 @@ interface UseSystemConfigActionsReturn {
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
   setMemoryEmbeddingConfig: (patch: Partial<MemoryEmbeddingConfig>) => Promise<Result<void>>
   setMemoryConfig: (patch: Partial<SystemMemoryConfig>) => Promise<Result<void>>
+  setTeamStepConfig: (patch: {
+    teamMaxSteps?: number
+    teamWorkerMaxSteps?: number
+  }) => Promise<Result<void>>
   setTeamModelMatrix: (teamModelMatrix: TeamModelMatrix) => Promise<Result<void>>
   setTeamWorkerModelConfig: (
-    strategy: TeamStrategy,
+    strategy: ThinkingDepth,
     workerType: TeamWorkerType,
     patch: Partial<TeamWorkerModelConfig>
-  ) => Promise<Result<void>>
-  setPermission: <K extends keyof SystemPermissionConfig>(
-    key: K,
-    enabled: SystemPermissionConfig[K]
   ) => Promise<Result<void>>
   setProviderRuntimeConfig: (
     provider: AgentProviderRuntimeConfig['provider'],
@@ -74,10 +73,10 @@ export function useSystemConfigActions({
     [persistConfig]
   )
 
-  const setTeamStrategy = useCallback(
-    async (teamStrategy: TeamStrategy): Promise<Result<void>> => persistConfig((current) => ({
+  const setThinkingDepth = useCallback(
+    async (thinkingDepth: ThinkingDepth): Promise<Result<void>> => persistConfig((current) => ({
         ...current,
-        teamStrategy,
+        thinkingDepth,
       })),
     [persistConfig]
   )
@@ -153,8 +152,10 @@ export function useSystemConfigActions({
         memoryEmbedding: {
           ...current.memoryEmbedding,
           ...patch,
-          provider: 'auto',
-          model: !isPresent(patch.model) ? current.memoryEmbedding.model : patch.model.trim(),
+          model:
+            patch.model === undefined
+              ? current.memoryEmbedding.model
+              : patch.model.trim(),
         },
       })),
     [persistConfig]
@@ -171,6 +172,22 @@ export function useSystemConfigActions({
     [persistConfig]
   )
 
+  const setTeamStepConfig = useCallback(
+    async (patch: {
+      teamMaxSteps?: number
+      teamWorkerMaxSteps?: number
+    }): Promise<Result<void>> => persistConfig((current) => ({
+        ...current,
+        teamMaxSteps:isNumber(patch.teamMaxSteps)
+          ? clampTeamStepCount(patch.teamMaxSteps)
+          : current.teamMaxSteps,
+        teamWorkerMaxSteps:isNumber(patch.teamWorkerMaxSteps)
+          ? clampTeamStepCount(patch.teamWorkerMaxSteps)
+          : current.teamWorkerMaxSteps,
+      })),
+    [persistConfig]
+  )
+
   const setTeamModelMatrix = useCallback(
     async (teamModelMatrix: TeamModelMatrix): Promise<Result<void>> => persistConfig((current) => ({
         ...current,
@@ -181,7 +198,7 @@ export function useSystemConfigActions({
 
   const setTeamWorkerModelConfig = useCallback(
     async (
-      strategy: TeamStrategy,
+      strategy: ThinkingDepth,
       workerType: TeamWorkerType,
       patch: Partial<TeamWorkerModelConfig>
     ): Promise<Result<void>> => persistConfig((current) => {
@@ -200,7 +217,7 @@ export function useSystemConfigActions({
         }
 
         if (isNumber(nextConfig.maxSteps)) {
-          nextConfig.maxSteps = clampExecutionStepCount(nextConfig.maxSteps)
+          nextConfig.maxSteps = clampTeamStepCount(nextConfig.maxSteps)
         }
 
         return {
@@ -214,20 +231,6 @@ export function useSystemConfigActions({
           },
         }
       }),
-    [persistConfig]
-  )
-
-  const setPermission = useCallback(
-    async <K extends keyof SystemPermissionConfig>(
-      key: K,
-      enabled: SystemPermissionConfig[K]
-    ): Promise<Result<void>> => persistConfig((current) => ({
-        ...current,
-        permissions: {
-          ...current.permissions,
-          [key]: enabled,
-        },
-      })),
     [persistConfig]
   )
 
@@ -281,7 +284,7 @@ export function useSystemConfigActions({
 
   return {
     setAgentExperienceMode,
-    setTeamStrategy,
+    setThinkingDepth,
     setAutoVerificationMode,
     setDefaultEditor,
     setMaxSteps,
@@ -290,9 +293,9 @@ export function useSystemConfigActions({
     setOpenRouterConfig,
     setMemoryEmbeddingConfig,
     setMemoryConfig,
+    setTeamStepConfig,
     setTeamModelMatrix,
     setTeamWorkerModelConfig,
-    setPermission,
     setProviderRuntimeConfig,
     isToolEnabled,
     setToolEnabled,

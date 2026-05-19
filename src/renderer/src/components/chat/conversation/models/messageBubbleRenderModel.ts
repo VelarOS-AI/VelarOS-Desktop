@@ -114,6 +114,10 @@ export function hasVisibleSegmentContent(segment: ToolRenderSegment): boolean {
     return true
   }
 
+  if (segment.block.type === 'plugin-enable-suggestion') {
+    return true
+  }
+
   if (segment.block.type === 'workspace-switch-suggestion') {
     return true
   }

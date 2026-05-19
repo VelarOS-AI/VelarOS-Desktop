@@ -4,31 +4,18 @@ import type { SelfIterationTargetChatResult } from '@shared/types'
 import type { SystemWindowScreenshotResult,SystemWorkspaceGitSummary } from '@shared/types'
 import type { SetState } from '@hooks/ahooks'
 import { useSetState } from '@hooks/generic'
-import type { ClosedLoopPreparationMessageKey, DevConsoleTab, TargetChatTranscriptEntry } from '@/features/devConsole/models/devConsolePageState.types'
-import type { SelfIterationHostRestartRequest } from '@/features/devConsole/selfIteration/selfIterationHostRestart'
-import type { SelfIterationSupervisorLoopPlan } from '@/features/devConsole/selfIteration/selfIterationSupervisorLoop'
+import type { DevConsoleTab, TargetChatTranscriptEntry } from '@/features/devConsole/models/devConsolePageState.types'
 
 export interface DevConsoleMutableRefs {
   recordedVerificationTraceIdsRef: MutableRefObject<Set<string>>
-  consumedRestartResumeRef: MutableRefObject<Nullable<string>>
-  handledSupervisorLoopDecisionRef: MutableRefObject<Nullable<string>>
 }
 
 export interface DevConsoleLocalStateSnapshot {
   activeTab: DevConsoleTab
   draft: { input: string; files: File[] }
-  targetCommand: string
   iterationWorkspaceRoot: Nullable<string>
-  isSendingSelfCommand: boolean
-  isPreparingClosedLoop: boolean
-  isRestartingSelf: boolean
-  hostRestartRequest: Nullable<SelfIterationHostRestartRequest>
   topBarControlsHost: Nullable<HTMLElement>
-  isSupervisorLoopDispatching: boolean
-  loopMaxRounds: number
-  supervisorLoopTick: number
-  supervisorLoopPlan: Nullable<SelfIterationSupervisorLoopPlan>
-  closedLoopPreparationKey: Nullable<ClosedLoopPreparationMessageKey>
+  maxStepsOverride: Nullable<number>
   backgroundConsoleOpen: boolean
   targetChatOpen: boolean
   targetChatFullscreen: boolean
@@ -41,8 +28,6 @@ export interface DevConsoleLocalStateSnapshot {
   screenshot: Nullable<SystemWindowScreenshotResult>
   domOutline: string
   inspectorError: Nullable<string>
-  promotionMergeHandledForKey: Nullable<string>
-  worktreeGitHasPendingChanges: Nullable<boolean>
   worktreeGitSummary: Nullable<SystemWorkspaceGitSummary>
 }
 
@@ -52,18 +37,9 @@ export function createDevConsoleInitialLocalState(
   return {
     activeTab: 'observer',
     draft: { input: '', files: [] },
-    targetCommand: '',
     iterationWorkspaceRoot: null,
-    isSendingSelfCommand: false,
-    isPreparingClosedLoop: false,
-    isRestartingSelf: false,
-    hostRestartRequest: null,
     topBarControlsHost: null,
-    isSupervisorLoopDispatching: false,
-    loopMaxRounds: 1,
-    supervisorLoopTick: 0,
-    supervisorLoopPlan: null,
-    closedLoopPreparationKey: null,
+    maxStepsOverride: null,
     backgroundConsoleOpen: false,
     targetChatOpen: false,
     targetChatFullscreen: false,
@@ -76,8 +52,6 @@ export function createDevConsoleInitialLocalState(
     screenshot: null,
     domOutline: '',
     inspectorError: null,
-    promotionMergeHandledForKey: null,
-    worktreeGitHasPendingChanges: null,
     worktreeGitSummary: null,
   }
 }
@@ -90,25 +64,14 @@ export function useDevConsoleLocalState(
 
   useEffect(() => {
     setState({
-      hostRestartRequest: null,
-      supervisorLoopPlan: null,
-      isSendingSelfCommand: false,
-      isPreparingClosedLoop: false,
-      isRestartingSelf: false,
-      isSupervisorLoopDispatching: false,
       isExternalTaskRepairDispatching: false,
-      closedLoopPreparationKey: null,
     })
   }, [sessionId, setState])
 
   const recordedVerificationTraceIdsRef = useRef<Set<string>>(new Set())
-  const consumedRestartResumeRef = useRef<string>(null)
-  const handledSupervisorLoopDecisionRef = useRef<string>(null)
 
   const refs: DevConsoleMutableRefs = {
     recordedVerificationTraceIdsRef,
-    consumedRestartResumeRef,
-    handledSupervisorLoopDecisionRef,
   }
 
   return [state, setState, refs] as const

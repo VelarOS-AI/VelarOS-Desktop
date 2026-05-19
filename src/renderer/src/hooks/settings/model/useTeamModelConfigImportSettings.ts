@@ -1,13 +1,17 @@
 import { useCallback, useMemo, useState } from 'react'
 import { isRecord } from '@utils'
 
-import { normalizeExecutionStepCount } from '@shared/constants/steps'
+import {
+  DefaultTeamMaxStepCount,
+  DefaultTeamWorkerStepCount,
+  normalizeTeamStepCount,
+} from '@shared/constants/steps'
 import {
   createDefaultTeamModelMatrix,
-  TeamStrategyOrder,
   TeamWorkerOrder,
+  ThinkingDepthOrder,
 } from '@shared/constants/team'
-import type { TeamModelMatrix, TeamStrategy, TeamWorkerType } from '@shared/types'
+import type { TeamModelMatrix, TeamWorkerType,ThinkingDepth } from '@shared/types'
 import type {
   TeamModelConfigImportCardProps,
   TeamModelConfigImportFeedback,
@@ -16,7 +20,7 @@ import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { downloadTextFile } from '@utils/dom/download.utils'
 import { useI18n } from '@/i18n'
 
-const TeamModelConfigTemplateVersion = 1
+const TeamModelConfigTemplateVersion = 2
 const TeamModelConfigTemplateFilename = 'velaros-openrouter-team-template.json'
 const InvalidTeamConfigMessage = 'invalid-team-model-config'
 
@@ -24,12 +28,27 @@ type UnknownRecord = Record<string, unknown>
 
 type OpenRouterTeamWorkerTemplate = {
   allowedModels: string[]
-  maxSteps: number
+  maxSteps?: number
 }
 
 type OpenRouterTeamConfigTemplate = {
   version: typeof TeamModelConfigTemplateVersion
-  strategies: Record<TeamStrategy, Record<TeamWorkerType, OpenRouterTeamWorkerTemplate>>
+  comments: {
+    'zh-CN': string[]
+    'en-US': string[]
+  }
+  teamWorkerMaxSteps: number
+  teamMaxSteps: number
+  strategies: Record<ThinkingDepth, Record<TeamWorkerType, OpenRouterTeamWorkerTemplate>>
+}
+
+interface TeamStepConfig {
+  teamWorkerMaxSteps: number
+  teamMaxSteps: number
+}
+
+interface ParsedOpenRouterTeamConfig extends TeamStepConfig {
+  teamModelMatrix: TeamModelMatrix
 }
 
 function normalizeStringList(value: unknown, fallback: string[]): string[] {
@@ -60,39 +79,79 @@ function normalizeStringList(value: unknown, fallback: string[]): string[] {
 
 function normalizeStepCount(value: unknown, fallback: number): number {
   if (isNumber(value)) {
-    return normalizeExecutionStepCount(value, fallback)
+    return normalizeTeamStepCount(value, fallback)
   }
 
   if (isNonBlankString(value)) {
-    return normalizeExecutionStepCount(+value, fallback)
+    return normalizeTeamStepCount(+value, fallback)
   }
 
-  return normalizeExecutionStepCount(fallback, fallback)
+  return normalizeTeamStepCount(fallback, fallback)
 }
 
-function createOpenRouterTeamConfigTemplate(): OpenRouterTeamConfigTemplate {
-  const matrix = createDefaultTeamModelMatrix()
+function normalizeOptionalStepCount(value: unknown): number | undefined {
+  if (isNumber(value)) {
+    return normalizeTeamStepCount(value, DefaultTeamWorkerStepCount)
+  }
 
+  if (isNonBlankString(value)) {
+    return normalizeTeamStepCount(+value, DefaultTeamWorkerStepCount)
+  }
+
+  return undefined
+}
+
+function buildOpenRouterTeamExport(
+  matrix: TeamModelMatrix,
+  stepConfig: TeamStepConfig
+): OpenRouterTeamConfigTemplate {
   return {
     version: TeamModelConfigTemplateVersion,
+    comments: {
+      'zh-CN': [
+        'teamWorkerMaxSteps 是每个子线程/worker 的默认最大步数；不需要在每个角色里重复配置。',
+        'teamMaxSteps 是一次 Team 模式运行的总步数预算；所有子线程会共享这个预算。',
+        'strategies.<depth>.<role>.maxSteps 是可选字段；填写后只覆盖该角色，否则使用 teamWorkerMaxSteps。',
+      ],
+      'en-US': [
+        'teamWorkerMaxSteps is the default per-worker sub-thread step budget; you do not need to repeat it on every role.',
+        'teamMaxSteps is the total step budget for one Team-mode run; all worker threads share it.',
+        'strategies.<depth>.<role>.maxSteps is optional; when present it overrides only that role, otherwise teamWorkerMaxSteps is used.',
+      ],
+    },
+    teamWorkerMaxSteps: stepConfig.teamWorkerMaxSteps,
+    teamMaxSteps: stepConfig.teamMaxSteps,
     strategies: Object.fromEntries(
-      TeamStrategyOrder.map((strategy) => [
+      ThinkingDepthOrder.map((strategy) => [
         strategy,
         Object.fromEntries(
           TeamWorkerOrder.map((workerType) => {
             const workerConfig = matrix[strategy][workerType]
             return [
               workerType,
-              {
+              stripUndefinedFields({
                 allowedModels: [...workerConfig.allowedModels],
                 maxSteps: workerConfig.maxSteps,
-              },
+              }),
             ]
           })
         ),
       ])
     ) as OpenRouterTeamConfigTemplate['strategies'],
   }
+}
+
+function createOpenRouterTeamConfigTemplate(): OpenRouterTeamConfigTemplate {
+  return buildOpenRouterTeamExport(createDefaultTeamModelMatrix(), {
+    teamWorkerMaxSteps: DefaultTeamWorkerStepCount,
+    teamMaxSteps: DefaultTeamMaxStepCount,
+  })
+}
+
+function stripUndefinedFields<T extends UnknownRecord>(value: T): T {
+  return Object.fromEntries(
+    Object.entries(value).filter(([, entryValue]) => entryValue !== undefined)
+  ) as T
 }
 
 function resolveStrategySource(value: unknown): UnknownRecord {
@@ -108,19 +167,26 @@ function resolveStrategySource(value: unknown): UnknownRecord {
     return value.teamModelMatrix
   }
 
-  if (TeamStrategyOrder.every((strategy) => isRecord(value[strategy]))) {
+  if (ThinkingDepthOrder.every((strategy) => isRecord(value[strategy]))) {
     return value
   }
 
   throw new RendererError(InvalidTeamConfigMessage)
 }
 
-function parseOpenRouterTeamConfig(value: unknown): TeamModelMatrix {
+function parseOpenRouterTeamConfig(
+  value: unknown,
+  fallbackStepConfig: TeamStepConfig
+): ParsedOpenRouterTeamConfig {
+  if (!isRecord(value)) {
+    throw new RendererError(InvalidTeamConfigMessage)
+  }
+
   const source = resolveStrategySource(value)
   const defaults = createDefaultTeamModelMatrix()
   const next = createDefaultTeamModelMatrix()
 
-  TeamStrategyOrder.forEach((strategy) => {
+  ThinkingDepthOrder.forEach((strategy) => {
     const strategySource = isRecord(source[strategy]) ? source[strategy] : {}
 
     TeamWorkerOrder.forEach((workerType) => {
@@ -131,12 +197,21 @@ function parseOpenRouterTeamConfig(value: unknown): TeamModelMatrix {
         provider: 'chat-config',
         model: '',
         allowedModels: normalizeStringList(workerSource.allowedModels, fallback.allowedModels),
-        maxSteps: normalizeStepCount(workerSource.maxSteps, fallback.maxSteps),
+        ...stripUndefinedFields({
+          maxSteps: normalizeOptionalStepCount(workerSource.maxSteps),
+        }),
       }
     })
   })
 
-  return next
+  return {
+    teamModelMatrix: next,
+    teamWorkerMaxSteps: normalizeStepCount(
+      value.teamWorkerMaxSteps,
+      fallbackStepConfig.teamWorkerMaxSteps
+    ),
+    teamMaxSteps: normalizeStepCount(value.teamMaxSteps, fallbackStepConfig.teamMaxSteps),
+  }
 }
 
 function getImportErrorMessage(error: unknown, fallback: string): string {
@@ -157,8 +232,24 @@ function getImportErrorMessage(error: unknown, fallback: string): string {
 export function useTeamModelConfigImportSettings(): TeamModelConfigImportCardProps {
   const { t } = useI18n()
   const { teamModel } = useSystemConfig()
-  const { setTeamModelMatrix } = teamModel
+  const {
+    teamMaxSteps,
+    teamModelMatrix,
+    teamWorkerMaxSteps,
+    setTeamModelMatrix,
+    setTeamStepConfig,
+  } = teamModel
   const [feedback, setFeedback] = useState<Nullable<TeamModelConfigImportFeedback>>(null)
+
+  const previewJsonText = useMemo(
+    () =>
+      `${JSON.stringify(
+        buildOpenRouterTeamExport(teamModelMatrix, { teamWorkerMaxSteps, teamMaxSteps }),
+        null,
+        2
+      )}\n`,
+    [teamMaxSteps, teamModelMatrix, teamWorkerMaxSteps]
+  )
 
   const templateText = useMemo(
     () => `${JSON.stringify(createOpenRouterTeamConfigTemplate(), null, 2)}\n`,
@@ -171,14 +262,57 @@ export function useTeamModelConfigImportSettings(): TeamModelConfigImportCardPro
     })
   }, [templateText])
 
+  const handleUseBuiltin = useCallback((): void => {
+    void (async () => {
+      try {
+        const stepResult = await setTeamStepConfig({
+          teamWorkerMaxSteps: DefaultTeamWorkerStepCount,
+          teamMaxSteps: DefaultTeamMaxStepCount,
+        })
+
+        if (!stepResult.ok) {
+          throw new RendererError(stepResult.error.message)
+        }
+
+        const result = await setTeamModelMatrix(createDefaultTeamModelMatrix())
+
+        if (!result.ok) {
+          throw new RendererError(result.error.message)
+        }
+
+        setFeedback({
+          tone: 'success',
+          message: t('settings.teamConfigBuiltinSuccess'),
+        })
+      } catch (error) {
+        setFeedback({
+          tone: 'error',
+          message: error instanceof Error ? error.message : t('settings.teamConfigImportInvalid'),
+        })
+      }
+    })()
+  }, [setTeamModelMatrix, setTeamStepConfig, t])
+
   const handleImportFile = useCallback(
     (file: File): void => {
       void (async () => {
         try {
           const text = await file.text()
           const parsed = JSON.parse(text) as unknown
-          const matrix = parseOpenRouterTeamConfig(parsed)
-          const result = await setTeamModelMatrix(matrix)
+          const config = parseOpenRouterTeamConfig(parsed, {
+            teamWorkerMaxSteps,
+            teamMaxSteps,
+          })
+          const stepResult = await setTeamStepConfig({
+            teamWorkerMaxSteps: config.teamWorkerMaxSteps,
+            teamMaxSteps: config.teamMaxSteps,
+          })
+
+          if (!stepResult.ok) {
+            throw new RendererError(stepResult.error.message)
+          }
+
+          const result = await setTeamModelMatrix(config.teamModelMatrix)
 
           if (!result.ok) {
             throw new RendererError(result.error.message)
@@ -196,18 +330,20 @@ export function useTeamModelConfigImportSettings(): TeamModelConfigImportCardPro
         }
       })()
     },
-    [setTeamModelMatrix, t]
+    [setTeamModelMatrix, setTeamStepConfig, t, teamMaxSteps, teamWorkerMaxSteps]
   )
 
   return {
     copy: {
       title: t('settings.teamConfigImportTitle'),
       hint: t('settings.teamConfigImportHint'),
+      useBuiltinLabel: t('settings.teamConfigUseBuiltin'),
       downloadTemplateLabel: t('settings.teamConfigDownloadTemplate'),
       uploadLabel: t('settings.teamConfigUpload'),
-      fileHint: t('settings.teamConfigUploadHint'),
     },
+    previewJsonText,
     feedback,
+    onUseBuiltin: handleUseBuiltin,
     onDownloadTemplate: handleDownloadTemplate,
     onImportFile: handleImportFile,
   }

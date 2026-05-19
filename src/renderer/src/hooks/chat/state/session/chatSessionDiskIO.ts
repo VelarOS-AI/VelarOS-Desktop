@@ -24,7 +24,7 @@ export function saveSessionToDiskSync(session: ChatSession): void {
 }
 
 export async function loadAllSessionsFromDisk(
-  _defaultTeamStrategy = DefaultSystemConfig.teamStrategy
+  _defaultThinkingDepth = DefaultSystemConfig.thinkingDepth
 ) {
   try {
     const result = await rendererIpc.chat.loadAllSessionStates()

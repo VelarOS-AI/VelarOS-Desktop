@@ -4,6 +4,7 @@ import { CollapsibleNav } from '@velaros/ui-velar'
 
 import type { ComponentLibrarySection } from '../models/componentLibraryTypes'
 
+import { resolveComponentLibraryEntryDisplayName } from '../models/componentLibraryLocalization'
 import { formatLayer } from './componentLibraryFormatters'
 import type { ComponentLibraryTranslate } from './componentLibraryPageTypes'
 
@@ -28,7 +29,7 @@ export const ComponentLibraryNav = memo(function ComponentLibraryNav({
     count: section.entries.length,
     items: section.entries.map((entry) => ({
       id: entry.id,
-      label: entry.name,
+      label: resolveComponentLibraryEntryDisplayName(t, entry.id, entry.name),
       description: formatLayer(entry.layer, t),
     })),
   }))

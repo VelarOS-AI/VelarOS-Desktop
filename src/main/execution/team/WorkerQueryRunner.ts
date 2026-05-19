@@ -25,6 +25,8 @@ interface TeamWorkerQueryRunArgs {
   systemConfig: SystemConfig
   workerContext: ReturnType<ToolContextBuilder['buildToolContext']>
   events: ExecutionEventBus
+  onStep?: (turn: number) => void
+  requestAdditionalSteps?: (usedSteps: number, maxSteps: number) => number
 }
 
 interface TeamWorkerQueryResult {
@@ -78,6 +80,8 @@ class WorkerQueryRunner {
         runtimeOverride: firstRoute.runtimeOverride,
         events: args.events,
         streamTextDeltas: true,
+        onStep: args.onStep,
+        requestAdditionalSteps: args.requestAdditionalSteps,
       })
       this.modelRouter.markSuccess(firstRoute.runtimeOverride.provider)
       return {
@@ -114,6 +118,8 @@ class WorkerQueryRunner {
             runtimeOverride: relaxedRoute.runtimeOverride,
             events: args.events,
             streamTextDeltas: true,
+            onStep: args.onStep,
+            requestAdditionalSteps: args.requestAdditionalSteps,
           })
           this.modelRouter.markSuccess(relaxedRoute.runtimeOverride.provider)
           return {
@@ -149,6 +155,8 @@ class WorkerQueryRunner {
         runtimeOverride: retryRoute.runtimeOverride,
         events: args.events,
         streamTextDeltas: true,
+        onStep: args.onStep,
+        requestAdditionalSteps: args.requestAdditionalSteps,
       })
       this.modelRouter.markSuccess(retryRoute.runtimeOverride.provider)
       return {

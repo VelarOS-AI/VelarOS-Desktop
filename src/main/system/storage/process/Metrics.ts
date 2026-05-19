@@ -83,7 +83,7 @@ class ProcessMetrics {
     }
   }
 
-  /** 读取 CPU 使用率；当前平台不支持或解析失败时返回 null。 */
+  /** 读取 CPU 使用率。 */
   private async readCpuUsagePercent(shellEnv: NodeJS.ProcessEnv): Promise<Nullable<number>> {
     const commandSpec = platformCompatibility.getDarwinCpuUsageCommandSpec()
     if (commandSpec) {
@@ -145,7 +145,7 @@ class ProcessMetrics {
     }
   }
 
-  /** 读取 swap 使用情况；平台不支持时返回 null。 */
+  /** 读取 swap 使用情况。 */
   private async readSwapStats(
     shellEnv: NodeJS.ProcessEnv
   ): Promise<Nullable<{ usedBytes: number; totalBytes: number }>> {

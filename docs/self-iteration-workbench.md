@@ -2,21 +2,23 @@
 
 > 当前文档记录自我迭代工作台这一版已经落地的产品能力、运行边界和调试流程。
 > 该能力只面向开发模式，不作为普通用户功能暴露。
+> 2026-05 定位校准：这块不再作为页面自驱的“自己跟自己聊天”闭环主入口；主线改为外部 AI / 人类开发者通过任务网关创建内部 AI 任务，Dev Console 作为观测台、debug 聊天页、打断和补充消息入口。
 
 ## 定位
 
-自我迭代工作台是 VelarOS Desktop 的开发模式闭环调试界面。它让控制端应用作为“主机”，把目标交给主模型；主模型只有在需要隔离复现、冷启动检查或分身验证时，才按需启动一个运行实例。一次闭环围绕一个明确目标完成：
+自我迭代工作台是 VelarOS Desktop 的开发模式观测和调试界面。外部 AI（例如 Codex、Cursor、Claude Code）或人类开发者是“老师 / 开发者”，VelarOS 内部 AI 是被观察、被评估、被优化的产品能力。任务创建、执行、repair 和质量评估主线应通过 `SelfIterationTaskGateway`、app-local HTTP gateway 或 main-process IPC runner 完成；Dev Console 负责展示内部 AI 的 run ledger、运行证据、外部任务 decision，并允许开发者随时打断或补充 debug 消息。
 
-1. 准备持久账本。
-2. 检查当前是否已有可用分身，但不默认启动。
-3. 派发主模型制定计划、分析、修改和验证；提示词会附带项目文档与规范路线，帮助模型恢复当前项目上下文。
-4. 主模型需要分身时，通过工具创建或复用隔离分支 worktree，并后台启动被测实例。
-5. 采集分身运行证据；需要主机-分身对话验证时，由模型调用分身聊天工具并先展示开发者批准卡片。
-6. 主模型根据分身回传结果决定继续修复、重跑验证或收尾。
-7. 在验证通过且模型明确给出 promotion intent 后，将分身分支合并回主机工作区。
-8. 如果 promotion 影响主进程、preload、shared、启动配置或模型显式要求重启，页面显示“重启并继续”卡片；开发者点击后主机重启并接住上下文。
+当前主线围绕一个外部任务完成：
 
-它不是无限自动进化系统，而是受控、可观察、可中止、可恢复的开发闭环。
+1. 外部 AI / 开发者通过任务网关提交目标。
+2. 内部 AI 在受控 runner 和必要的隔离 worktree 中执行。
+3. app-local gateway 写入 task artifact、run ledger、quality evidence 和 evaluation。
+4. Dev Console 读取同一份 workspace 级账本，展示内部 AI 行为、事件、证据和 decision。
+5. 外部 AI 根据 observation、质量报告和事件尾部判断问题归因。
+6. repair request 由外部 AI 或开发者显式触发；页面不自动续跑下一轮。
+7. 修改自身代码仍保留 worktree 隔离和显式 promotion handoff 边界，禁止无监督自 promotion。
+
+它不是无限自动进化系统，也不是内部 AI 自己接管自己的入口，而是外部 AI 带着内部 AI 做产品能力迭代的观测台。
 
 ## 入口
 
@@ -25,7 +27,7 @@
 - 只在 `import.meta.env.DEV` 下启用。
 - 需要启动设置中的 debug 功能开关开启。
 
-入口显示为侧边栏中的“自我迭代工作台”。进入后会强制使用 dev session，普通聊天 session 和 dev session 分离，不能在同一个 session 中混用普通聊天和开发闭环。
+入口显示为侧边栏中的“自我迭代工作台”。进入后会强制使用 dev session，普通聊天 session 和 dev session 分离，不能在同一个 session 中混用普通聊天和内部 AI 调试观测。
 
 新增会话时，创建普通聊天还是开发会话由当前顶部模式决定。
 
@@ -39,20 +41,20 @@
 
 ## 页面结构
 
-工作台仍以聊天页为主界面，不是独立的调试页。
+工作台仍以聊天页为主界面，但定位是 debug 版本的聊天观测页，不是任务调度器。
 
 顶部控制区：
 
-- `启动一次闭环`：基于输入框目标运行一轮受控闭环。
-- `启动监督闭环` / `停止闭环`：按轮次预算连续运行多轮闭环。
-- `轮次`：监督闭环最大派发轮数。
-- `分身对话`：打开主机与分身的并排聊天区。
+- 外部任务观测：展示 gateway 创建的最新任务、decision、evaluation 和 repair request。
+- 打断 / 停止：受控中止当前 run 或被测运行实例。
+- 补充消息：开发者可以向当前内部 AI debug 会话发送消息。
+- 分身对话：保留为 debug 面板，可用于观察和手动补充，不再作为页面自动验证主线。
 
 聊天区：
 
 - 主聊天仍是模型执行主线。
-- 输入框只收集目标，不显示发送按钮。
-- 用户必须输入目标，工作台不会发送默认任务。
+- 输入框用于 debug 补充消息或把外部任务 repair request 注入当前会话。
+- 外部任务的创建应由 gateway / app-local API 驱动，工作台不发送默认任务。
 - 聊天框中的停止行为用于终止当前运行和清理分身。
 
 后台控制台：
@@ -69,9 +71,9 @@
 - 分身侧状态会以内嵌思考/详情块展示，包括运行状态、分支、PID、调试端口、消息数和最近执行摘要。
 - 手动在分身对话面板发送消息本身就是开发者显式操作；模型通过工具发起主机-分身验证时必须先走自我迭代专属批准卡片，该卡片不会被设置页全局自动批准绕过。
 
-## 闭环语义
+## 旧闭环语义
 
-这一版中，“一次闭环”不是简单发一条模型消息，而是以下受控过程：
+旧的“一次闭环 / 监督闭环”语义保留为迁移背景，不再是主线入口。相关 UI 文案和 action 正在收口到外部任务观测、debug 消息和显式 repair handoff 上。旧流程中仍可复用的部分是账本、运行证据、target worktree、分身聊天和 promotion 边界：
 
 1. 使用当前用户输入作为闭环目标。
 2. 创建或恢复 self-iteration run 账本。
@@ -82,14 +84,11 @@
 7. 需要分身验证时，主模型通过分身聊天工具生成开发者批准卡片；开发者批准后才发送验证问题，等待分身执行并回传结果。
 8. 主模型把账本摘要、运行证据、已有分身回复和用户目标组合起来继续判断下一步。
 9. 模型在隔离 worktree 中分析、修改、验证。
-10. 验证失败时，可触发一次受限自动修复；修复提示同样带项目文档路线和文档同步要求。
-11. 验证通过后，模型可以继续迭代，也可以输出明确 promotion intent。
-12. promotion 前会重启分身并重新检查运行状态。
-13. promotion 成功后，提交分身分支并快进合并到主机当前分支。
-14. 如果 changed files 或模型 intent 表明需要宿主重启，主机持久化恢复提示并显示重启卡片。
-15. 开发者点击重启后，从 pending resume 恢复同一个 run，并继续聊天执行。
+10. 验证失败时，只生成失败证据和 repair handoff；是否触发修复由外部 AI 或开发者显式决定。
+11. 验证通过后，内部 AI 只输出证据、合入准备度、剩余风险和是否需要宿主重启。
+12. promotion 是否执行由外部 AI / 开发者根据质量证据显式决定；页面不再解析聊天 marker 自动合入或自动重启宿主。
 
-监督闭环是在上述“一次闭环”基础上增加轮次预算和自动续跑策略。它不会绕过验证，也不会绕过用户可中止能力。
+监督闭环不应再由页面自行自动续跑；长期监督闭环属于外部 AI 主导的开发流程，页面只展示状态、证据和可中止能力。
 
 ## 主机与分身
 
@@ -123,9 +122,9 @@
 自我迭代只是在这些通用能力之上增加：
 
 - self-iteration run ledger。
-- 主模型监督契约。
+- 外部 AI 监督契约。
 - 分身聊天 bridge。
-- promotion intent 和重启恢复。
+- promotion handoff 和重启需求记录。
 
 后续其他项目可以只复用 runtime target 的某一部分，例如只要“启动目标 + 采集运行证据”，不需要 self-iteration ledger、分身聊天或 promotion。
 
@@ -140,12 +139,11 @@
 - run status / phase / currentStep
 - continuation brief
 - verification evidence
-- closed-loop stage
 - target diagnostic
 - target runtime snapshot
-- promotion / restart resume event
+- promotion handoff / restart requirement
 
-重启恢复时，主机读取 pending resume intent 和 run ledger，把恢复提示重新派发给同一个 dev session。
+重启恢复不再由 renderer 聊天 marker 自动触发；外部 AI / 开发者根据 run ledger 和任务报告决定是否重启后继续任务。
 
 ## 分支与工作区隔离
 
@@ -164,7 +162,7 @@ promotion 规则：
 - 源工作区如果有未提交改动，会拒绝 promotion。
 - 分身 worktree 有改动时，会先自动提交。
 - 自动提交会排除复用依赖链接，例如 `node_modules`。
-- promotion result 会携带 changed files，renderer 用它判断是否需要宿主重启卡片。
+- promotion result 会携带 changed files，供外部 AI / 开发者判断是否需要宿主重启。
 - 合并回源工作区使用 `git merge --ff-only`。
 
 这保证主机工作区不会被分身直接写坏，也避免非快进合并悄悄发生。
@@ -206,7 +204,7 @@ promotion 规则：
 
 ## 项目文档路线与自维护
 
-自我迭代不能依赖模型上一轮记忆来判断项目结构。每次闭环、监督续接、失败修复、重启恢复和运行快照续接，都会把一条完整项目路线注入提示词，让模型先恢复上下文，再决定如何修改。
+自我迭代不能依赖模型上一轮记忆来判断项目结构。外部 AI 创建任务、观察失败、准备 repair 或恢复运行快照时，都应能拿到完整项目路线，让外部 AI 先恢复上下文，再判断内部 AI 的问题应落到产品代码、提示词、工具、权限、测试还是文档。
 
 当前路线按职责分组：
 
@@ -228,7 +226,7 @@ promotion 规则：
 
 ## 验证基线
 
-自我迭代收尾前必须运行完整架构测试：
+内部 AI 产品开发任务收尾前必须运行与改动范围匹配的质量门禁；早期最低边界是完整架构测试：
 
 ```bash
 bun run check:architecture
@@ -238,7 +236,7 @@ bun run check:architecture
 
 ## 模型提示约束
 
-闭环提示会明确要求模型：
+外部 AI 下发给内部 AI 的任务提示会明确要求模型：
 
 - 先检查 git diff 和相关文件。
 - 按项目文档路线恢复当前架构、模块、测试和文档同步上下文，避免依赖过期记忆。
@@ -249,9 +247,9 @@ bun run check:architecture
 - 涉及 fresh-start 行为时重启分身验证。
 - 主机-分身对话验证必须通过开发者批准卡片后才能发送，不能被全局自动批准绕过。
 - 破坏性命令或不可逆 git 操作必须等待确认。
-- 只有准备 promotion 时才输出明确 promotion intent；如果 main/preload/shared/启动配置或冷启动行为需要宿主重启，intent 中设置 `requiresHostRestart=true`。
+- 只有外部 AI / 开发者明确准备 promotion 时，才进入 promotion handoff；如果 main/preload/shared/启动配置或冷启动行为需要宿主重启，内部 AI 只在任务报告中说明原因和风险。
 
-promotion intent 使用专门 marker 提取，避免普通总结误触发主机重启合并。renderer 也会用 changed files 兜底识别主进程相关改动，并显示重启卡片。
+renderer 不再解析聊天 marker 自动触发合入或宿主重启；Dev Console 只展示 evidence、decision、worktree 摘要和人工可操作的 debug 入口。
 
 ## 思考过程显示
 
@@ -274,10 +272,10 @@ promotion intent 使用专门 marker 提取，避免普通总结误触发主机�
 - 顶部闭环控制。
 - 用户必须输入目标，不发送默认目标。
 - 一次闭环。
-- 监督闭环。
+- 外部任务 decision 展示。
 - 每轮自我迭代提示注入项目文档路线和自维护规则。
 - 最大轮次预算。
-- 自动修复一次失败验证。
+- 失败验证 repair handoff。
 - 持久 self-iteration ledger。
 - pending restart resume。
 - 隔离分支 worktree。
@@ -293,15 +291,16 @@ promotion intent 使用专门 marker 提取，避免普通总结误触发主机�
 - 分身对话并排 UI。
 - 后台控制台事件流。
 - promotion 前分身重启验证。
-- promotion 后按 changed files / intent 显示宿主重启卡片并恢复。
+- promotion 后由外部 AI / 开发者根据 changed files 和质量证据决定是否重启宿主。
 
 仍需继续增强：
 
+- 外部 AI supervisor observation 的展示还需要进一步产品化，包括 task status、event tail、quality evidence、evaluation 和 repair handoff 的组合视图。
 - 分身侧完整 execution graph 还没有以专门可视组件展示，只展示最近 trace summary 和对话结果。
 - DOM / console / screenshot 现在主要进入 snapshot 和提示，后续可以进一步做成消息流卡片。
 - 分身进程日志还没有做成可展开消息组件。
 - promotion 冲突只支持 ff-only，遇到非快进需要人工处理。
-- 一次闭环的“完成质量”仍依赖模型是否正确执行验证和总结；系统已加约束，但不是形式化证明。
+- 内部 AI 任务的“完成质量”仍依赖外部 AI 读取 quality evidence 和 evaluation 后判断；系统已加结构化证据，但不是形式化证明。
 - reasoning 显示依赖模型供应商返回真实 reasoning delta。
 
 ## 关键文件
@@ -325,9 +324,7 @@ promotion intent 使用专门 marker 提取，避免普通总结误触发主机�
 - `src/renderer/src/features/devConsole/hooks/useSelfIterationTarget.ts`
 - `src/renderer/src/features/devConsole/hooks/useSelfIterationTargetInspection.ts`
 - `src/renderer/src/features/devConsole/hooks/useSelfIterationTargetBridge.ts`
-- `src/renderer/src/features/devConsole/selfIteration/selfIterationRestartResume.ts`
-- `src/renderer/src/features/devConsole/selfIteration/selfIterationSupervisorLoop.ts`
-- `src/renderer/src/features/devConsole/selfIteration/selfIterationPromotionIntent.ts`
+- `src/renderer/src/features/devConsole/selfIteration/selfIterationExternalTaskDecision.ts`
 
 共享类型：
 

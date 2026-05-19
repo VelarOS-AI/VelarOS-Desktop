@@ -4,6 +4,7 @@ import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStor
 import type { ChatMessageRunMarker, ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 
 import { appendTraceEvent, createTraceEvent } from '../../../state/session/chatSessionState'
+import { markRunningToolCallsFinishedOnInterrupt } from '../../../state/stream/chatStreamToolState'
 import { getRunMarkerTurnMeta } from '../../../state/stream/chatStreamRuntime.shared'
 
 import type { ChatStreamingSessionRegistry } from './types'
@@ -61,26 +62,29 @@ export function useChatStreamingLifecycle({
           ]
         : session.messageRunMarkers
 
-      return {
-        ...session,
-        isStreaming: false,
-        updatedAt: Date.now(),
-        messageRunMarkers: nextMarkers,
-        runtime: {
-          ...session.runtime,
-          status: 'aborted',
-          teamPhase: null,
-          activeTurn: null,
-          isContextCompacting: false,
-          lastError: summary,
-          lastRunFinishedAt: Date.now(),
-          awaitingConfirmationExecutionId: null,
-          awaitingConfirmationMessage: null,
-          awaitingInputExecutionId: null,
-          awaitingInputQuestion: null,
+      return markRunningToolCallsFinishedOnInterrupt(
+        {
+          ...session,
+          isStreaming: false,
+          updatedAt: Date.now(),
+          messageRunMarkers: nextMarkers,
+          runtime: {
+            ...session.runtime,
+            status: 'aborted',
+            teamPhase: null,
+            activeTurn: null,
+            isContextCompacting: false,
+            lastError: summary,
+            lastRunFinishedAt: Date.now(),
+            awaitingConfirmationExecutionId: null,
+            awaitingConfirmationMessage: null,
+            awaitingInputExecutionId: null,
+            awaitingInputQuestion: null,
+          },
+          trace: appendTraceEvent(session.trace, createTraceEvent('aborted', { summary })),
         },
-        trace: appendTraceEvent(session.trace, createTraceEvent('aborted', { summary })),
-      }
+        summary
+      )
     })
 
     s.locallyInterruptedSessionIds.add(activeSessionId)

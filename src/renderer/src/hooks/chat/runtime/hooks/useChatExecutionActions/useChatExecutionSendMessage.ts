@@ -1,4 +1,4 @@
-import type { AppLocale, ChatMessage, ChatSendContextView } from '@shared/types'
+import type { AppLocale, ChatMessage, ChatProviderId, ChatSendContextView } from '@shared/types'
 import { useMemoizedFn } from '@hooks/ahooks'
 import {
   provideChatExecutionInput,
@@ -78,6 +78,10 @@ function buildModelContextViewPayload(
     messages: view.messages,
     coveredMessageCount: view.coveredMessageCount,
   }
+}
+
+function toOptionalProvider(provider: Nullable<ChatProviderId>): ChatProviderId | undefined {
+  return isPresent(provider) ? provider : undefined
 }
 
 interface UseChatExecutionSendMessageParams {
@@ -225,8 +229,12 @@ export function useChatExecutionSendMessage({
       messages: requestPayload,
       modelContextView: buildModelContextViewPayload(currentSession, nextMessages),
       locale,
-      teamStrategy: currentSession.teamStrategy,
+      agentExperienceMode: currentSession.agentExperienceMode,
+      provider: toOptionalProvider(currentSession.selectedProvider),
+      thinkingDepth: currentSession.thinkingDepth,
+      permissionApprovalMode: currentSession.permissionApprovalMode,
       model: currentSession.selectedModel || undefined,
+      maxSteps: submission.maxSteps,
       promptFeatures: submission.promptFeatures,
       orchestratorMode: submission.orchestratorMode,
       selectedSkillIds: submission.selectedSkillIds,

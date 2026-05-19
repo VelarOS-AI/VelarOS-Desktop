@@ -18,7 +18,7 @@ interface ChatSessionPaneSurfaceProps {
   composerControl: ChatComposerControl
   composerDensity?: 'default' | 'compact'
   /**
-   * 覆盖加号菜单自动布局；未传时紧凑密度或侧栏场景使用内联布局。
+   * 覆盖加号菜单布局；未传时紧凑密度或侧栏为 inline。窄条与 `dialog` 内在 `ChatInput` 内与模型菜单一并自动 inline。
    */
   composerAddMenuSubmenuLayout?: CascadingMenuSubmenuLayout
   conversation: ChatConversationState

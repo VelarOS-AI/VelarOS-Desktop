@@ -11,7 +11,15 @@ export { corePlugin } from "./plugins/core.js";
 export { typescriptPlugin } from "./plugins/typescript/index.js";
 export { commandValidator, eslintValidator, prettierValidator, tscValidator,validationPlugin } from "./plugins/validation.js";
 export { createRecommendedWorkspace } from "./presets/index.js";
-export { createAllowAllPolicyProvider,createFileFilterProvider, createSecretRedactionProvider } from "./providers/index.js";
+export {
+  createAllowAllPolicyProvider,
+  createFileFilterProvider,
+  createMissingCommandRequirement,
+  createSecretRedactionProvider,
+  detectCommandRunToolRequirements,
+  detectMissingCommandRequirement,
+  formatCommandRunInput,
+} from "./providers/index.js";
 export type { WorkspaceResult } from "./result.js";
 export { asWorkspaceResult } from "./result.js";
 export type * from "./types/adapter.js";

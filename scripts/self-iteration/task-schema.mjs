@@ -99,7 +99,11 @@ const selfIterationTaskSchema = {
       additionalProperties: false,
       properties: {
         objective: { type: 'string', minLength: 1 },
-        mode: enumSchema(TaskModes),
+        mode: {
+          ...enumSchema(TaskModes),
+          description:
+            'full-loop means an externally supervised full pass; it is not permission for the internal AI to self-schedule or self-promote.',
+        },
         workspaceRoot: { type: 'string', minLength: 1 },
         targetBranch: { type: 'string', minLength: 1 },
         maxRounds: { type: 'integer', minimum: 1, maximum: 20 },
@@ -711,6 +715,61 @@ const selfIterationTaskSchema = {
         nextActions: arrayOf({ type: 'string' }),
       },
     },
+    SelfIterationSupervisorObservation: {
+      type: 'object',
+      required: [
+        'schemaVersion',
+        'kind',
+        'generatedAt',
+        'gateway',
+        'roles',
+        'source',
+        'decision',
+        'tailRequest',
+        'eventTail',
+      ],
+      additionalProperties: false,
+      properties: {
+        schemaVersion: { const: SchemaVersion },
+        kind: { const: 'velaros.selfIterationSupervisorObservation' },
+        generatedAt: { type: 'string', format: 'date-time' },
+        gateway: {
+          type: 'object',
+          required: ['mode', 'url', 'submitPath', 'eventPath'],
+          additionalProperties: false,
+          properties: {
+            mode: enumSchema(['app']),
+            url: { type: 'string', minLength: 1 },
+            submitPath: { type: 'null' },
+            eventPath: { const: '/runs/events' },
+          },
+        },
+        roles: {
+          type: 'object',
+          required: ['externalAi', 'internalAi'],
+          additionalProperties: false,
+          properties: {
+            externalAi: { const: 'developer-supervisor' },
+            internalAi: { const: 'velaros-product-runtime-under-test' },
+          },
+        },
+        source: {
+          type: 'object',
+          additionalProperties: true,
+        },
+        decision: {
+          anyOf: [
+            { type: 'null' },
+            {
+              type: 'object',
+              additionalProperties: true,
+            },
+          ],
+        },
+        tailRequest: { $ref: '#/$defs/SelfIterationRunEventTailRequest' },
+        eventTail: { $ref: '#/$defs/SelfIterationRunEventTail' },
+      },
+    },
     SelfIterationTaskTemplate: {
       type: 'object',
       required: ['schemaVersion', 'kind', 'generatedAt', 'source', 'request', 'qualityContext', 'guardrails'],
@@ -730,6 +789,7 @@ const selfIterationTaskSchema = {
     { $ref: '#/$defs/SelfIterationTaskRequest' },
     { $ref: '#/$defs/SelfIterationTaskResult' },
     { $ref: '#/$defs/SelfIterationTaskStatus' },
+    { $ref: '#/$defs/SelfIterationSupervisorObservation' },
     { $ref: '#/$defs/SelfIterationRunEventTail' },
     { $ref: '#/$defs/SelfIterationAbortRunRequest' },
     { $ref: '#/$defs/SelfIterationAbortRunResult' },
@@ -1158,7 +1218,7 @@ function schemaForType(type) {
           'bun run self-iteration:task-dispatch',
           'bun run self-iteration:task-run',
           'bun run self-iteration:task-status',
-          'bun run self-iteration:task-client',
+          'bun run self-iteration:task-client -- observe',
           'bun run self-iteration:task-server',
           'app IPC: selfIteration.executeSelfIterationTaskRun',
           'app IPC: selfIteration.getSelfIterationRunEventTail',
@@ -1170,7 +1230,7 @@ function schemaForType(type) {
           'app HTTP: POST /runs/abort',
         ],
         nextIntegrationStep:
-          'Wire the external AI task-client decisions into Dev Console observation and repair UX.',
+          'Use supervisor observation as the primary external AI view; keep repair explicit and externally triggered.',
       },
       schema: selfIterationTaskSchema,
       examples,
@@ -1181,6 +1241,7 @@ function schemaForType(type) {
     request: 'SelfIterationTaskRequest',
     result: 'SelfIterationTaskResult',
     status: 'SelfIterationTaskStatus',
+    observation: 'SelfIterationSupervisorObservation',
     events: 'SelfIterationRunEventTail',
     'abort-request': 'SelfIterationAbortRunRequest',
     abort: 'SelfIterationAbortRunResult',

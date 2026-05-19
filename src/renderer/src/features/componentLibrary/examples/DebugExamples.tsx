@@ -114,11 +114,3 @@ export function ToolRendererExample(): ReactElement {
     </Stack>
   )
 }
-
-export function PlanToolRenderExample(): ReactElement {
-  return (
-    <Stack gap="sm">
-      <ToolCallBlock block={planToolBlock} compact />
-    </Stack>
-  )
-}

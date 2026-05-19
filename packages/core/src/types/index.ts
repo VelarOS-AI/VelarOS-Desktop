@@ -25,10 +25,19 @@ import type {
   ExecutionTaskRecord,
 } from './execution'
 import type { MemorySaveCardBlock } from './storage'
-import type { AgentRoleId, AppLocale, ChatProviderId } from './system'
+import type {
+  AgentRoleId,
+  AppLocale,
+  ChatProviderId,
+  SessionPermissionApprovalMode,
+} from './system'
 import type { SystemToolInstallSuggestionBlock } from './systemTool'
-import type { TeamStrategy } from './team'
-import type { CapabilityAutoApprovalNoticeBlock, ToolCategoryId } from './tool'
+import type { AgentExperienceMode, ThinkingDepth } from './team'
+import type {
+  CapabilityAutoApprovalNoticeBlock,
+  PluginEnableSuggestionBlock,
+  ToolCategoryId,
+} from './tool'
 import type { WorkspaceAutoApprovalNoticeBlock, WorkspaceSwitchSuggestionBlock } from './workspace'
 
 export * from './agent'
@@ -91,6 +100,7 @@ export type ContentBlock =
   | ToolCallBlock
   | SystemToolInstallSuggestionBlock
   | CapabilityAutoApprovalNoticeBlock
+  | PluginEnableSuggestionBlock
   | WorkspaceSwitchSuggestionBlock
   | WorkspaceAutoApprovalNoticeBlock
   | MemorySaveCardBlock
@@ -159,8 +169,12 @@ export interface ChatSendRequest {
   messages: SerializedMessage[]
   modelContextView?: LooseOptional<ChatSendContextView>
   locale?: AppLocale
-  teamStrategy?: TeamStrategy
+  agentExperienceMode?: AgentExperienceMode
+  provider?: ChatProviderId
+  thinkingDepth?: ThinkingDepth
+  permissionApprovalMode?: SessionPermissionApprovalMode
   model?: string
+  maxSteps?: number
   promptFeatures?: ChatPromptFeatureId[]
   orchestratorMode?: CodingOrchestratorMode
   selectedSkillIds?: string[]
@@ -831,6 +845,7 @@ export type ChatStreamNoticeEvent = {
     | 'capability-auto-approval'
     | 'workspace-auto-approval'
     | 'workspace-switch'
+    | 'plugin-enable-suggestion'
     | 'system-tool-install'
   payload: unknown
 }

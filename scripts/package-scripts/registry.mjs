@@ -1,0 +1,449 @@
+const CATEGORY_LABELS = {
+  dev: 'dev',
+  quality: 'quality',
+  architecture: 'architecture',
+  componentLibrary: 'component-library',
+  selfIteration: 'self-iteration',
+  typecheck: 'typecheck',
+  test: 'test',
+  build: 'build',
+  packaging: 'packaging',
+  maintenance: 'maintenance',
+  install: 'install',
+  docs: 'docs',
+}
+
+const AUDIENCE_LABELS = {
+  daily: 'daily',
+  ai: 'ai',
+  release: 'release',
+  packageMaintainer: 'package-maintainer',
+  internal: 'internal',
+  rare: 'rare',
+}
+
+const PACKAGE_ROLE_HINTS = {
+  'velaros-desktop': 'Electron 桌面应用根包。日常开发和质量验证优先走这里的根命令。',
+  '@velaros/agent-runtime': '与宿主无关的 Agent 循环、提示词、Team、执行和工具运行时。',
+  '@velaros/arch-guard': '可移植架构守卫引擎，以及少量通用 JS/TS 检查。',
+  '@velaros/arch-guard-velaros': 'VelarOS 项目专属 arch-guard 插件和旧入口兼容桥。',
+  '@velaros/browser-runtime': '基于 Electron 的浏览器自动化运行时基础能力。',
+  '@velaros/browser-tools': '浏览器 Agent 工具集合。',
+  '@velaros/core': '共享契约、错误、常量和运行时工具。',
+  '@velaros/ipc': '桌面 IPC channel、类型契约和 renderer IPC surface。',
+  '@velaros/memory-knowledge': '记忆、知识召回和上下文工具集合。',
+  '@velaros/model-runtime': '模型供应商适配器和运行时模型解析。',
+  '@velaros/office-tools': '文档、表格、演示、LaTeX/PDF 和 PDF 编辑工具。',
+  '@velaros/system-tools': '系统控制、项目发现、运行诊断、workspace root 和自我迭代工具。',
+  '@velaros/ui-foundation': '与 VelarOS 无关的 UI primitives、全局类和设计 token。',
+  '@velaros/ui-velar': 'VelarOS 专属 app shell、工具行和业务 UI surfaces。',
+  '@velaros/workspace': '面向 AI Agent 的事务安全 workspace kernel。',
+  '@velaros/workspace-tools': 'workspace 检查、编辑、执行、git 和重构工具集合。',
+}
+
+const ROOT_SCRIPT_METADATA = {
+  postinstall: {
+    category: CATEGORY_LABELS.install,
+    audience: AUDIENCE_LABELS.internal,
+    summary: '安装依赖后重建 Electron native 依赖。',
+  },
+  prepare: {
+    category: CATEGORY_LABELS.install,
+    audience: AUDIENCE_LABELS.internal,
+    summary: '安装 Husky git hooks。',
+  },
+  dev: {
+    category: CATEGORY_LABELS.dev,
+    audience: AUDIENCE_LABELS.daily,
+    summary: '启动常规 Electron 开发环境。',
+  },
+  'dev:auto': {
+    category: CATEGORY_LABELS.dev,
+    audience: AUDIENCE_LABELS.daily,
+    summary: '启动开发环境，并开启 main 进程自动重启。',
+  },
+  'dev:bind-data-component': {
+    category: CATEGORY_LABELS.dev,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '启动开发环境，并给组件根节点绑定 data-component 方便 DOM 排查。',
+  },
+  'dev:main-build': {
+    category: CATEGORY_LABELS.dev,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '只通过快速开发启动器构建 Electron main 进程。',
+  },
+  'dev:smoke': {
+    category: CATEGORY_LABELS.dev,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '运行 Electron 开发环境冒烟检查。',
+  },
+  'dev:sourcemap': {
+    category: CATEGORY_LABELS.dev,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '启动开发环境，并开启 sourcemap 诊断。',
+  },
+  'dev:vite-main': {
+    category: CATEGORY_LABELS.dev,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '启动 Vite main 进程开发路径。',
+  },
+  build: {
+    category: CATEGORY_LABELS.build,
+    audience: AUDIENCE_LABELS.release,
+    summary: '先跑完整根门禁，再构建 Electron 应用。',
+  },
+  'scripts:help': {
+    category: CATEGORY_LABELS.docs,
+    audience: AUDIENCE_LABELS.daily,
+    summary: '查看 root 和 package scripts 的用途、分类、受众和执行命令。',
+  },
+  'component-library:api': {
+    category: CATEGORY_LABELS.componentLibrary,
+    audience: AUDIENCE_LABELS.packageMaintainer,
+    summary: '重新生成组件库公开 API 清单。',
+  },
+  'component-library:docs': {
+    category: CATEGORY_LABELS.componentLibrary,
+    audience: AUDIENCE_LABELS.packageMaintainer,
+    summary: '检查组件库文档和 API 清单是否同步。',
+  },
+  'component-library:verify': {
+    category: CATEGORY_LABELS.componentLibrary,
+    audience: AUDIENCE_LABELS.packageMaintainer,
+    summary: '重新生成组件 API，并验证组件库文档是否同步。',
+  },
+  'component-library:browser': {
+    category: CATEGORY_LABELS.componentLibrary,
+    audience: AUDIENCE_LABELS.packageMaintainer,
+    summary: '先验证组件库文档，再打开本地组件浏览器。',
+  },
+  check: {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.release,
+    summary: '运行完整仓库验证门禁。',
+  },
+  'check:component-library': {
+    category: CATEGORY_LABELS.componentLibrary,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '只运行组件库验证门禁。',
+  },
+  'arch-guard:velaros-plugin-build': {
+    category: CATEGORY_LABELS.architecture,
+    audience: AUDIENCE_LABELS.release,
+    summary: '为打包或发布流程构建 VelarOS arch-guard 插件包。',
+  },
+  'check:architecture': {
+    category: CATEGORY_LABELS.architecture,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '直接从源码运行架构检查。',
+  },
+  'check:architecture:fix': {
+    category: CATEGORY_LABELS.architecture,
+    audience: AUDIENCE_LABELS.packageMaintainer,
+    summary: '以写入模式运行可自动修复的架构检查。',
+  },
+  'check:architecture:verify': {
+    category: CATEGORY_LABELS.architecture,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '运行架构检查，并输出适合 CI/AI agent 的紧凑结果。',
+  },
+  'check:architecture:list': {
+    category: CATEGORY_LABELS.architecture,
+    audience: AUDIENCE_LABELS.packageMaintainer,
+    summary: '列出已注册的架构检查。',
+  },
+  'check:architecture:explain': {
+    category: CATEGORY_LABELS.architecture,
+    audience: AUDIENCE_LABELS.packageMaintainer,
+    summary: '解释架构检查的判定逻辑。',
+  },
+  'check:architecture:baseline': {
+    category: CATEGORY_LABELS.architecture,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '刷新架构检查 baseline 文件。',
+  },
+  'check:migrations': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '验证数据库 migration 编号和命名。',
+  },
+  'quality:select': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '展示当前 changed files 会选中的验证 suite。',
+  },
+  'quality:changed': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '按 changed files 运行质量管线并写入报告。',
+  },
+  'quality:verify': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary: 'changed-files 质量管线的别名。',
+  },
+  'quality:all': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.release,
+    summary: '按资源锁调度运行所有已注册质量 suite。',
+  },
+  'quality:report': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '重建最近一次质量运行的 summary 和 HTML 报告。',
+  },
+  'quality:status': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '输出最近一次质量运行的机器可读状态。',
+  },
+  'quality:explain': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '输出最近一次质量运行的 Markdown 简报。',
+  },
+  'quality:task-template': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '根据质量上下文生成外部 AI 监督内部 AI 的任务请求草稿。',
+  },
+  'self-iteration:task-schema': {
+    category: CATEGORY_LABELS.selfIteration,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '导出外部 AI 监督内部 AI 的任务、观测和证据 schema。',
+  },
+  'self-iteration:task-plan': {
+    category: CATEGORY_LABELS.selfIteration,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '规划外部 AI 下发给内部 AI 的任务，但不执行实现。',
+  },
+  'self-iteration:task-dispatch': {
+    category: CATEGORY_LABELS.selfIteration,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '把外部 AI 监督任务派发到任务网关。',
+  },
+  'self-iteration:task-run': {
+    category: CATEGORY_LABELS.selfIteration,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '通过任务网关运行内部 AI 任务并生成证据。',
+  },
+  'self-iteration:task-status': {
+    category: CATEGORY_LABELS.selfIteration,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '查看任务网关状态。',
+  },
+  'self-iteration:task-client': {
+    category: CATEGORY_LABELS.selfIteration,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '运行外部 AI supervisor client，支持 submit/status/watch/observe/repair。',
+  },
+  'self-iteration:task-server': {
+    category: CATEGORY_LABELS.selfIteration,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '运行任务网关 server 辅助入口。',
+  },
+  lint: {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '运行全仓库 ESLint。',
+  },
+  'lint:fix': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.packageMaintainer,
+    summary: '以自动修复模式运行 ESLint。',
+  },
+  'typecheck:node': {
+    category: CATEGORY_LABELS.typecheck,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '检查 Node、Electron main、preload 和 packages 代码类型。',
+  },
+  'typecheck:web': {
+    category: CATEGORY_LABELS.typecheck,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '检查 renderer 代码类型。',
+  },
+  typecheck: {
+    category: CATEGORY_LABELS.typecheck,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '同时运行 Node 和 renderer 类型检查。',
+  },
+  test: {
+    category: CATEGORY_LABELS.test,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '运行 Bun 测试套件。',
+  },
+  'rebuild:native': {
+    category: CATEGORY_LABELS.install,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '为 Electron 强制重建 better-sqlite3。',
+  },
+  'cleanup:tailwind': {
+    category: CATEGORY_LABELS.maintenance,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '停止异常增多的 Tailwind language-server 辅助进程。',
+  },
+  'cleanup:i18n': {
+    category: CATEGORY_LABELS.maintenance,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '报告未使用的 i18n key。',
+  },
+  'cleanup:i18n:write': {
+    category: CATEGORY_LABELS.maintenance,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '删除未使用的 i18n key。',
+  },
+  'watch:tailwind': {
+    category: CATEGORY_LABELS.maintenance,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '监控 Tailwind 进程风暴。',
+  },
+  format: {
+    category: CATEGORY_LABELS.maintenance,
+    audience: AUDIENCE_LABELS.packageMaintainer,
+    summary: '对全仓库运行 Prettier 写入格式化。',
+  },
+}
+
+const COMMON_PACKAGE_SCRIPT_METADATA = {
+  clean: {
+    category: CATEGORY_LABELS.build,
+    audience: AUDIENCE_LABELS.packageMaintainer,
+    summary: '删除该 package 的生成产物。',
+  },
+  build: {
+    category: CATEGORY_LABELS.build,
+    audience: AUDIENCE_LABELS.release,
+    summary: '为 dist 消费路径或打包流程编译该 package。',
+  },
+  typecheck: {
+    category: CATEGORY_LABELS.typecheck,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '只检查该 package 的 TypeScript 类型。',
+  },
+  prepack: {
+    category: CATEGORY_LABELS.packaging,
+    audience: AUDIENCE_LABELS.release,
+    summary: '打包前构建该 package 及必要的本地依赖。',
+  },
+  test: {
+    category: CATEGORY_LABELS.test,
+    audience: AUDIENCE_LABELS.packageMaintainer,
+    summary: '运行该 package 自己维护的测试。',
+  },
+  'test:eval': {
+    category: CATEGORY_LABELS.test,
+    audience: AUDIENCE_LABELS.packageMaintainer,
+    summary: '运行该 package 的评估测试。',
+  },
+  preflight: {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.release,
+    summary: '运行该 package 的 build、测试和评估检查。',
+  },
+  'pack:local': {
+    category: CATEGORY_LABELS.packaging,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '创建本地 package tarball，用于手动安装验证。',
+  },
+  'copy:legacy': {
+    category: CATEGORY_LABELS.packaging,
+    audience: AUDIENCE_LABELS.release,
+    summary: '构建后把旧入口兼容文件复制到 dist。',
+  },
+}
+
+const PACKAGE_SCRIPT_OVERRIDES = {
+  '@velaros/workspace': {
+    clean: {
+      category: CATEGORY_LABELS.build,
+      audience: AUDIENCE_LABELS.packageMaintainer,
+      summary: '删除 dist、临时文件和本地 workspace tarball。',
+    },
+    build: {
+      category: CATEGORY_LABELS.build,
+      audience: AUDIENCE_LABELS.release,
+      summary: '编译 workspace CLI/kernel package，并设置 CLI 可执行权限。',
+    },
+    test: {
+      category: CATEGORY_LABELS.test,
+      audience: AUDIENCE_LABELS.packageMaintainer,
+      summary: '先构建 workspace package，再运行 Node 测试。',
+    },
+    'test:eval': {
+      category: CATEGORY_LABELS.test,
+      audience: AUDIENCE_LABELS.packageMaintainer,
+      summary: '先构建 workspace package，再运行评估测试。',
+    },
+    preflight: {
+      category: CATEGORY_LABELS.quality,
+      audience: AUDIENCE_LABELS.release,
+      summary: '运行 build、package 测试和评估测试，验证 workspace 发布就绪状态。',
+    },
+  },
+  '@velaros/ui-foundation': {
+    build: {
+      category: CATEGORY_LABELS.build,
+      audience: AUDIENCE_LABELS.release,
+      summary: '编译 UI primitives，并把发布用 CSS 复制到 dist。',
+    },
+  },
+  '@velaros/ui-velar': {
+    build: {
+      category: CATEGORY_LABELS.build,
+      audience: AUDIENCE_LABELS.release,
+      summary: '编译 VelarOS UI surfaces，并把发布用 CSS 复制到 dist。',
+    },
+  },
+  '@velaros/arch-guard-velaros': {
+    build: {
+      category: CATEGORY_LABELS.build,
+      audience: AUDIENCE_LABELS.release,
+      summary: '编译 VelarOS arch-guard 插件，修正 ESM 扩展名并复制旧入口兼容文件。',
+    },
+  },
+  '@velaros/arch-guard': {
+    build: {
+      category: CATEGORY_LABELS.build,
+      audience: AUDIENCE_LABELS.release,
+      summary: '编译可移植 arch-guard package，并修正生成文件的 ESM 扩展名。',
+    },
+  },
+}
+
+function getPackageRole(packageName) {
+  return PACKAGE_ROLE_HINTS[packageName] ?? ''
+}
+
+function getScriptMetadata(packageName, scriptName) {
+  if (packageName === 'velaros-desktop') {
+    return {
+      ...ROOT_SCRIPT_METADATA[scriptName],
+      source: ROOT_SCRIPT_METADATA[scriptName] ? 'root' : 'missing',
+    }
+  }
+
+  const packageOverride = PACKAGE_SCRIPT_OVERRIDES[packageName]?.[scriptName]
+  if (packageOverride) {
+    return {
+      ...packageOverride,
+      source: 'package-override',
+    }
+  }
+
+  const commonMetadata = COMMON_PACKAGE_SCRIPT_METADATA[scriptName]
+  if (commonMetadata) {
+    return {
+      ...commonMetadata,
+      source: 'common',
+    }
+  }
+
+  return {
+    category: 'unknown',
+    audience: 'unknown',
+    summary: '该脚本还没有登记中文说明。',
+    source: 'missing',
+  }
+}
+
+export { AUDIENCE_LABELS, CATEGORY_LABELS, getPackageRole, getScriptMetadata }

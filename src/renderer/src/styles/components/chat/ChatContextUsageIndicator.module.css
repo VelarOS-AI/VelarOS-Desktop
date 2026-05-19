@@ -50,18 +50,20 @@
 }
 
 .root.iconOnly {
-  width: var(--ui-icon-button-md);
-  height: var(--ui-icon-button-md);
+  width: var(--ui-icon-button-sm);
+  height: var(--ui-icon-button-sm);
   padding: 0;
   justify-content: center;
   gap: 0;
   border-color: transparent;
+  border-radius: var(--ui-radius-round);
   background: transparent;
   box-shadow: none;
 }
 
 .root.iconOnly:hover {
   background: rgba(17, 17, 17, 0.045);
+  border-color: transparent;
   box-shadow: none;
   transform: none;
 }

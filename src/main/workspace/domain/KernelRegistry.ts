@@ -1,3 +1,4 @@
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 import type {
   ApplyResult,
   PreparedPatch,
@@ -259,16 +260,28 @@ class WorkspaceKernelRegistry {
     const runner = this.commandRunner
     return {
       async run(input) {
-        const cmd = [input.command, ...(input.args ?? [])].join(' ')
+        const cmd = [
+          input.command,
+          ...(input.args ?? []).map((arg) => platformCompatibility.quoteShellArg(arg)),
+        ].join(' ')
         const result = await runner.runCommand(cmd, {
           cwd: input.cwd,
           timeoutMs: input.timeoutMs,
         })
+        const toolRequirements = result.systemToolSuggestion
+          ? [{
+              kind: 'missing-command' as const,
+              command: result.systemToolSuggestion.command,
+              reason: result.systemToolSuggestion.reason,
+              sourceCommand: cmd,
+            }]
+          : undefined
         return {
           exitCode: result.exitCode ?? 1,
           stdout: result.stdout,
           stderr: result.stderr,
           durationMs: result.durationMs,
+          toolRequirements,
         }
       },
     }

@@ -4,6 +4,8 @@ import remarkGfm from 'remark-gfm'
 
 import { List } from '@velaros/ui-foundation'
 
+import { resolveComponentLibraryEntryDisplayName } from '../models/componentLibraryLocalization'
+
 import { CodeSnippet } from './CodeSnippet'
 import { ComponentApiTable } from './ComponentApiTable'
 import { getImportCode } from './componentLibraryCodegen'
@@ -30,12 +32,13 @@ export const ComponentDocument = memo(function ComponentDocument({
   const hasRecommendations = !!entry.recommendations && !entry.recommendations.isEmpty
   const showRecommendedSection = hasRecommendations || !recommendedExamples.isEmpty
   const showGeneralSection = !generalExamples.isEmpty
+  const entryDisplayLabel = resolveComponentLibraryEntryDisplayName(t, entry.id, entry.name)
 
   return (
-    <article className={styles.doc} aria-label={entry.name}>
+    <article className={styles.doc} aria-label={entryDisplayLabel}>
       <header className={styles.docHeader}>
         <span className={styles.docCategory}>{section.title}</span>
-        <h1 className={styles.docTitle}>{entry.name}</h1>
+        <h1 className={styles.docTitle}>{entryDisplayLabel}</h1>
         <p className={styles.docMetaLine}>
           <span>{entry.domain}</span>
           <span aria-hidden> · </span>

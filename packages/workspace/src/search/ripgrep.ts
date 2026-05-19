@@ -1,6 +1,6 @@
 import type { SearchHit } from "../types/io.js";
 import type { CorePolicy } from "../types/policy.js";
-import type { CommandProvider } from "../types/provider.js";
+import type { CommandProvider, CommandToolRequirement } from "../types/provider.js";
 import { matchesAny } from "../utils/glob.js";
 
 export interface RipgrepSearchContext {
@@ -26,6 +26,11 @@ interface RgMatchPayload {
 interface RgMessage {
   type?: string;
   data?: RgMatchPayload;
+}
+
+interface RipgrepSearchResult {
+  hits: SearchHit[] | null;
+  toolRequirements?: CommandToolRequirement[];
 }
 
 /** Exported for tests (`dist/search/ripgrep.js`). */
@@ -76,10 +81,10 @@ export function parseRipgrepJsonLines(stdout: string, maxResults: number): Searc
 }
 
 /**
- * Run ripgrep via CommandProvider. Returns null on failure so callers can fall back.
+ * Run ripgrep via CommandProvider. Returns hits=null on failure so callers can fall back.
  * Exit code 1 = no matches (empty hit list).
  */
-export async function searchWithRipgrep(ctx: RipgrepSearchContext): Promise<Nullable<SearchHit[]>> {
+export async function searchWithRipgrep(ctx: RipgrepSearchContext): Promise<RipgrepSearchResult> {
   const maxResults = Math.min(Math.max(1, ctx.maxResults), 500);
   const args: string[] = [
     "--json",
@@ -115,13 +120,28 @@ export async function searchWithRipgrep(ctx: RipgrepSearchContext): Promise<Null
       timeoutMs: ctx.policy.ripgrepTimeoutMs,
     });
 
-    if (result.exitCode === 2) return null;
+    if (result.toolRequirements?.some((item) => item.kind === "missing-command")) {
+      return {
+        hits: null,
+        toolRequirements: result.toolRequirements,
+      };
+    }
+
+    if (result.exitCode !== 0 && result.exitCode !== 1) {
+      return {
+        hits: null,
+        toolRequirements: result.toolRequirements,
+      };
+    }
 
     const hits = parseRipgrepJsonLines(result.stdout, maxResults);
     const deny = ctx.policy.readDeny;
     const filtered = hits.filter((h) => !matchesAny(h.path, deny));
-    return filtered.length <= maxResults ? filtered : filtered.slice(0, maxResults);
+    return {
+      hits: filtered.length <= maxResults ? filtered : filtered.slice(0, maxResults),
+      toolRequirements: result.toolRequirements,
+    };
   } catch {
-    return null;
+    return { hits: null };
   }
 }

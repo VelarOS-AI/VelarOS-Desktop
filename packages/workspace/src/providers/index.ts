@@ -3,6 +3,7 @@ import { execa } from "execa";
 import type { PolicyDecision, PolicyProvider } from "../types/policy.js";
 import type { CommandProvider, FileFilterProvider, SecretRedactionProvider } from "../types/provider.js";
 import { matchesAny } from "../utils/glob.js";
+import { detectCommandRunToolRequirements } from "./command-requirements.js";
 
 export function createFileFilterProvider(options: { include?: Array<string | RegExp>; exclude?: Array<string | RegExp> } = {}): FileFilterProvider {
   return {
@@ -65,13 +66,23 @@ export function createNodeCommandProvider(): CommandProvider {
           durationMs: Date.now() - startedAt,
         };
       } catch (error) {
+        const stderr = error instanceof Error ? error.message : String(error);
+        const toolRequirements = detectCommandRunToolRequirements({ run: input, stderr, error });
         return {
-          exitCode: 1,
+          exitCode: toolRequirements ? 127 : 1,
           stdout: "",
-          stderr: error instanceof Error ? error.message : String(error),
+          stderr,
           durationMs: Date.now() - startedAt,
+          toolRequirements,
         };
       }
     },
   };
 }
+
+export {
+  createMissingCommandRequirement,
+  detectCommandRunToolRequirements,
+  detectMissingCommandRequirement,
+  formatCommandRunInput,
+} from "./command-requirements.js";

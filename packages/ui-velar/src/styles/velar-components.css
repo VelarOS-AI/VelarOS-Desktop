@@ -535,6 +535,11 @@
   box-shadow: none;
 }
 
+/** Opt-in escape hatch when row controls/popovers shouldn’t be clipped horizontally. */
+.velar-settings-card-overflow-visible {
+  overflow: visible;
+}
+
 .velar-settings-row {
   @apply relative grid;
   gap: var(--settings-card-gap);
@@ -578,12 +583,16 @@
 }
 
 .velar-settings-row-control {
-  @apply flex items-center justify-end;
+  @apply flex min-w-0 items-center justify-end;
 }
 
 .velar-settings-row-control > [data-slot='select-trigger'],
 .velar-settings-row-control > [data-slot='input'],
-.velar-settings-row-control > [data-slot='textarea'] {
+.velar-settings-row-control > [data-slot='textarea'],
+/* Radix Select / wrappers: trigger is not always a direct child of the control shell. */
+.velar-settings-row-control [data-slot='select-trigger'],
+.velar-settings-row-control [data-slot='input'],
+.velar-settings-row-control [data-slot='textarea'] {
   width: var(--settings-row-control-width);
 }
 
@@ -604,7 +613,10 @@
 
   .velar-settings-row-control > [data-slot='select-trigger'],
   .velar-settings-row-control > [data-slot='input'],
-  .velar-settings-row-control > [data-slot='textarea'] {
+  .velar-settings-row-control > [data-slot='textarea'],
+  .velar-settings-row-control [data-slot='select-trigger'],
+  .velar-settings-row-control [data-slot='input'],
+  .velar-settings-row-control [data-slot='textarea'] {
     width: 100%;
   }
 

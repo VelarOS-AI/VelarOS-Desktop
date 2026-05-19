@@ -1,4 +1,5 @@
 import type { Diagnostic } from "./common.js";
+import type { CommandToolRequirement } from "./provider.js";
 
 export interface ValidateInput {
   transactionId?: string;
@@ -18,6 +19,7 @@ export interface ValidationResult {
   ok: boolean;
   diagnostics: Diagnostic[];
   checks: ValidationCheckResult[];
+  toolRequirements?: CommandToolRequirement[];
 }
 
 export interface Postcondition {

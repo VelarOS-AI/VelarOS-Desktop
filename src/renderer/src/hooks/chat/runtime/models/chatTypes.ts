@@ -1,14 +1,17 @@
 import type {
   AgentDeveloperContext,
+  AgentExperienceMode,
   ChatAttachmentMeta,
   ChatContextCompactionTrigger,
   ChatContextEvidenceRecord,
   ChatMessage,
   ChatPromptFeatureId,
+  ChatProviderId,
   ChatSessionContextView,
   ChatSessionContextViewStore,
   CodingOrchestratorMode,
   SerializedMessage,
+  SessionPermissionApprovalMode,
   StreamAssistantRawPayload,
   StreamExecutionGraphPayload,
   StreamTurnContextPayload,
@@ -16,7 +19,7 @@ import type {
   StreamWorkerThreadPayload,
   WorkspaceAutoApprovalNotice,
 } from '@shared/types'
-import type { TeamExecutionPhase, TeamStrategy } from '@shared/types'
+import type { TeamExecutionPhase, ThinkingDepth } from '@shared/types'
 
 export type ChatRunStatus =
   | 'idle'
@@ -190,7 +193,10 @@ export interface ChatSession {
   title: string
   createdAt: number
   updatedAt: number
-  teamStrategy: TeamStrategy
+  agentExperienceMode: AgentExperienceMode
+  thinkingDepth: ThinkingDepth
+  permissionApprovalMode: SessionPermissionApprovalMode
+  selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
   workspaceVersion: number
   messages: ChatMessage[]
@@ -228,6 +234,7 @@ export interface ChatComposerSubmission {
   isGuidance?: boolean
   promptFeatures?: ChatPromptFeatureId[]
   orchestratorMode?: CodingOrchestratorMode
+  maxSteps?: number
   selectedSkillIds?: string[]
   developerContext?: LooseOptional<AgentDeveloperContext>
 }

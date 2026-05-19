@@ -4,6 +4,7 @@ import type {
   ChatConfig,
   ChatProviderId,
   SystemConfig,
+  ThinkingDepth,
 } from '@velaros/core/types'
 
 import { AgentModelResolver } from './AgentModelResolver'
@@ -34,6 +35,7 @@ class AgentModelRuntime {
     config: Pick<ChatConfig, 'apiKey' | 'baseURL'> & {
       provider?: ChatProviderId
       adapter?: LooseOptional<AgentProviderAdapterConfig>
+      thinkingDepth?: LooseOptional<ThinkingDepth>
     }
   ): AgentProvider {
     return modelAdapterRegistry.createLanguageModelFactory({
@@ -41,11 +43,14 @@ class AgentModelRuntime {
       apiKey: config.apiKey,
       baseURL: config.baseURL,
       adapter: config.adapter,
+      thinkingDepth: config.thinkingDepth,
     })
   }
 
   public async resolveRoleRuntime(
-    config: Pick<ChatConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>,
+    config: Pick<ChatConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'> & {
+      thinkingDepth?: LooseOptional<ThinkingDepth>
+    },
     systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter'>
   ) {
     return this.modelResolver.resolve(config, systemConfig)

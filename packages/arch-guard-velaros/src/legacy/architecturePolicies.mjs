@@ -55,7 +55,6 @@ const SHARED_CORE_COMPATIBILITY_REEXPORTS = new Map(
     'constants/agentRoles.ts',
     'constants/chat.ts',
     'constants/config.ts',
-    'constants/features.ts',
     'constants/modelCatalog.ts',
     'constants/modelProviderManifest.ts',
     'constants/skills.ts',

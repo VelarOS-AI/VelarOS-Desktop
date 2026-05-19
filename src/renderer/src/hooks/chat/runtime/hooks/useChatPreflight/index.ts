@@ -57,6 +57,7 @@ export function useChatPreflight(runtimeStatus: ChatRunStatus): UseChatPreflight
     config.model,
     config.provider,
     currentSession.selectedModel,
+    currentSession.selectedProvider,
   ])
 
   return {

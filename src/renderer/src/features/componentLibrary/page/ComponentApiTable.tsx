@@ -2,6 +2,7 @@ import { memo, type ReactElement } from 'react'
 
 import type { ComponentLibraryEntry } from '../models/componentLibraryTypes'
 
+import { resolveComponentLibraryEntryDisplayName } from '../models/componentLibraryLocalization'
 import { getDefaultApiRows } from './componentLibraryApiRows'
 import type { ComponentLibraryTranslate } from './componentLibraryPageTypes'
 
@@ -17,11 +18,12 @@ export const ComponentApiTable = memo(function ComponentApiTable({
   t,
 }: ComponentApiTableProps): ReactElement {
   const rows = getDefaultApiRows(entry, t)
+  const entryDisplayLabel = resolveComponentLibraryEntryDisplayName(t, entry.id, entry.name)
 
   return (
     <div
       className={styles.apiTable}
-      aria-label={t('componentLibrary.propsAriaLabel', { name: entry.name })}
+      aria-label={t('componentLibrary.propsAriaLabel', { name: entryDisplayLabel })}
     >
       <div className={styles.apiHeader}>
         <span>{t('componentLibrary.apiProperty')}</span>

@@ -1,12 +1,15 @@
 
 import type { SelfIterationTargetChatResult } from '@shared/types'
-import { createTargetChatEntryId } from '@/features/devConsole/devConsoleClosedLoopStage.utils'
 import { type TargetChatTranscriptEntry } from '@/features/devConsole/models/devConsolePageState.types'
 import { type DevConsoleTargetStatusFormatters } from '@/features/devConsole/models/devConsolePageStatusFormatters'
 import type { MessageKey } from '@/i18n'
 
 /** Manual 目标 Chat IPC 超时：与原先 `useDevConsolePageModel` 内联常量一致。 */
 export const DEV_CONSOLE_MANUAL_TARGET_CHAT_TIMEOUT_MS = 90_000
+
+function createTargetChatEntryId(prefix: string): string {
+  return `target-chat-${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+}
 
 export function appendTargetChatSlice(
   prev: readonly TargetChatTranscriptEntry[],

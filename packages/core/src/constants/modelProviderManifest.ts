@@ -1,7 +1,5 @@
 import type { ChatProviderId } from '@velaros/core/types'
 
-import { DevOnlyGatewayProviderEnabled } from './features'
-
 export const AirJellyGatewayBaseURL = 'https://airjelly-server-production.up.railway.app'
 
 export const OpenRouterCompatibleProviderIds = [
@@ -205,9 +203,6 @@ const BaseModelProviderOperationalManifests = [
     adapterKind: 'custom-js',
     validationKind: 'custom-adapter-source',
   },
-] as const satisfies readonly ModelProviderOperationalManifest[]
-
-const DevOnlyModelProviderOperationalManifests = [
   {
     id: 'airjelly',
     label: 'AirJelly',
@@ -221,10 +216,8 @@ const DevOnlyModelProviderOperationalManifests = [
   },
 ] as const satisfies readonly ModelProviderOperationalManifest[]
 
-export const ModelProviderOperationalManifests: readonly ModelProviderOperationalManifest[] = [
-  ...BaseModelProviderOperationalManifests,
-  ...(DevOnlyGatewayProviderEnabled ? DevOnlyModelProviderOperationalManifests : []),
-]
+export const ModelProviderOperationalManifests: readonly ModelProviderOperationalManifest[] =
+  BaseModelProviderOperationalManifests
 
 const ModelProviderOperationalManifestMap = new Map(
   ModelProviderOperationalManifests.map((manifest) => [manifest.id, manifest])

@@ -18,7 +18,7 @@
 | `bun run dev`                       | 安全默认：esbuild 快速构建 main/preload，启动 renderer Vite dev server 与 Electron；main 改动只重建，手动输入 `r` 后重启                                                                                      |
 | `bun run dev:auto`                  | 普通本地开发：main/preload 变更后自动重建并重启 Electron                                                                                                                                                      |
 | `bun run dev:sourcemap`             | 调试 main/preload sourcemap                                                                                                                                                                                   |
-| `bun run dev:component-boundary`    | 调试 DOM 与组件来源：开启 `data-component="..."` 插桩                                                                                                                                                         |
+| `bun run dev:bind-data-component`   | 低频调试 DOM 与组件来源：开启 `data-component="..."` 插桩                                                                                                                                                     |
 | `bun run dev:vite-main`             | 兼容回退：使用原始 Electron Vite main/preload 构建链路                                                                                                                                                        |
 | `bun run dev:main-build`            | 只跑 fast main/preload 构建，用于测速或验证产物                                                                                                                                                               |
 | `bun run dev:smoke`                 | 启动 Electron dev smoke，检查 dev app 能否加载                                                                                                                                                                |
@@ -59,7 +59,7 @@
 - dev 启动性能优化的指标与实现说明见 [dev-startup-performance.md](./dev-startup-performance.md)。
 - 普通 `bun run dev` 使用 fast dev launcher：main/preload 只打包仓库源码、第三方包保持外置，避免启动前走完整 Rollup dev build；运行中修改 main/preload、`src/shared` 或被 main 使用的 `packages/*/src` 会自动重建但不杀掉当前 Electron，终端输入 `r` 回车后再重启生效。需要自动重启时用 `VELAROS_DEV_AUTO_RESTART_MAIN=1 bun run dev` 或 `bun run dev -- --auto-restart-main`；需要回到原始 Electron Vite 主进程构建时使用 `VELAROS_DEV_USE_VITE_MAIN=1 bun run dev` 或 `bun run dev -- --vite-main`。
 - 普通 `bun run dev` 默认不生成 main/preload sourcemap，避免每次启动写出巨大的 `out/main/*.map`；需要调试主进程源码映射时使用 `VELAROS_DEV_SOURCEMAP=1 bun run dev`。
-- 需要在 Elements 面板对照源码时，可用 `VELAROS_DEV_COMPONENT_BOUNDARY=1 bun run dev` 为组件根节点生成 `data-component="..."`；默认关闭该 Babel 插桩以加快普通 dev 启动和 HMR。
+- 需要在 Elements 面板对照源码时，可用 `VELAROS_DEV_BIND_DATA_COMPONENT=1 bun run dev` 为组件根节点生成 `data-component="..."`；默认关闭该 Babel 插桩以加快普通 dev 启动和 HMR。
 - `src/renderer/src/styles/` **下全域不得出现同名** `*.module.css` / `*.module.scss` **主文件名**（与目录深度无关），由 architecture 脚本校验。
 
 ## 页面与 Shell（与 `engineering.md` 对齐）

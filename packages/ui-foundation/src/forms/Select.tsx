@@ -100,7 +100,9 @@ function SelectImpl<T extends string>({
                 <span className={'velar-select-item-content'}>
                   {!!option.icon && <span className={'velar-select-item-icon'}>{option.icon}</span>}
                   <span className={'velar-select-item-meta'}>
-                    <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
+                    <SelectPrimitive.ItemText asChild>
+                      <span className={'velar-select-item-label'}>{option.label}</span>
+                    </SelectPrimitive.ItemText>
                     {!!option.description && (
                       <span className={'velar-select-item-description'}>{option.description}</span>
                     )}

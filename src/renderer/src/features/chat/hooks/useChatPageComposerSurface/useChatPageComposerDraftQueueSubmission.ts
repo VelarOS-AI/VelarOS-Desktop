@@ -13,7 +13,7 @@
  *   ├─ useChatPageComposerDraftInteractions
  *   └─ useChatPageComposerRestoreMessage
  */
-import type { ChatMessage } from '@shared/types'
+import type { ChatMessage, ChatProviderId } from '@shared/types'
 import { usePromptFeaturesEnabledBridge } from '@hooks/chat/bridges/usePromptFeaturesEnabledBridge'
 import { useWidgetPromptBridge } from '@hooks/chat/bridges/useWidgetPromptBridge'
 import { useChatComposerDraftState } from '@hooks/chat/composer/useChatComposerDraftState'
@@ -56,13 +56,15 @@ export function useChatPageComposerDraftQueueSubmission({
   isStreaming,
   locale,
   messages,
-  modelOptions,
+  providerRuntimeConfigs,
   queuedMessages,
   runtime,
   sendMessage,
   developerContext = null,
-  setSessionModel,
-  setSessionTeamStrategy,
+  setSessionAgentExperienceMode,
+  setSessionModelSelection,
+  setSessionPermissionApprovalMode,
+  setSessionThinkingDepth,
   skills,
   validateBeforeSend,
 }: UseChatPageComposerSurfaceParams): UseChatPageComposerDraftQueueSubmissionReturn {
@@ -78,23 +80,29 @@ export function useChatPageComposerDraftQueueSubmission({
   const canQueueComposerDraft = hasActiveRun && !isAwaitingInteraction
   const canUseOrchestrator = agentExperienceMode === 'solo'
 
-  const handleComposerModelChange = useMemoizedFn((model: string): void => {
-    setSessionModel(model, config.model)
+  const handleComposerModelSelectionChange = useMemoizedFn((provider: ChatProviderId, model: string): void => {
+    setSessionModelSelection(provider, model, {
+      provider: config.provider,
+      model: config.model,
+    })
   })
 
   const composerOptions = useChatComposerOptions({
     agentExperienceMode,
-    defaultModel: config.model,
+    config,
     isAwaitingInteraction,
     isModelSaving,
     isStreaming,
-    modelOptions,
-    onModelChange: handleComposerModelChange,
-    onTeamStrategyChange: setSessionTeamStrategy,
-    provider: config.provider,
+    onAgentExperienceModeChange: setSessionAgentExperienceMode,
+    onModelSelectionChange: handleComposerModelSelectionChange,
+    onPermissionApprovalModeChange: setSessionPermissionApprovalMode,
+    onThinkingDepthChange: setSessionThinkingDepth,
+    providerRuntimeConfigs,
+    selectedProvider: currentSession.selectedProvider,
     selectedModel: currentSession.selectedModel,
     skills,
-    teamStrategy: currentSession.teamStrategy,
+    permissionApprovalMode: currentSession.permissionApprovalMode,
+    thinkingDepth: currentSession.thinkingDepth,
   })
 
   const composerDraft = useChatComposerDraftState({

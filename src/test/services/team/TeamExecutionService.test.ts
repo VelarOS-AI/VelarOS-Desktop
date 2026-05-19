@@ -222,6 +222,7 @@ function createConfig(): AgentConfig {
     apiKey: '',
     baseURL: '',
     sessionId: 'session-test',
+    thinkingDepth: 'balanced',
   }
 }
 
@@ -294,7 +295,7 @@ test('TeamExecutionService asks for approval before running approval point nodes
     {
       get systemConfig() {
         return {
-          teamStrategy: 'balanced',
+          thinkingDepth: 'balanced',
         }
       },
     } as never
@@ -304,7 +305,6 @@ test('TeamExecutionService asks for approval before running approval point nodes
     sourceSessionId: 'session-test',
     messages: [{ role: 'user', content: '执行危险命令' }] as ModelMessage[],
     config: createConfig(),
-    teamStrategy: 'balanced',
     events: new ExecutionEventBus({
       state: (payload) => {
         if (payload.kind === 'phase') {
@@ -367,7 +367,7 @@ test('TeamExecutionService routes synthesize through repair reverify result afte
     {
       get systemConfig() {
         return {
-          teamStrategy: 'balanced',
+          thinkingDepth: 'balanced',
         }
       },
     } as never
@@ -377,7 +377,6 @@ test('TeamExecutionService routes synthesize through repair reverify result afte
     sourceSessionId: 'session-test',
     messages: [{ role: 'user', content: '修改当前项目代码' }] as ModelMessage[],
     config: createConfig(),
-    teamStrategy: 'balanced',
     events: ExecutionEventBus.noop(),
   })
 
@@ -454,7 +453,7 @@ test('TeamExecutionService leases mutate nodes by workspace target root', async 
     {
       get systemConfig() {
         return {
-          teamStrategy: 'balanced',
+          thinkingDepth: 'balanced',
         }
       },
     } as never
@@ -464,7 +463,6 @@ test('TeamExecutionService leases mutate nodes by workspace target root', async 
     sourceSessionId: 'session-test',
     messages: [{ role: 'user', content: '修改前端项目' }] as ModelMessage[],
     config: createConfig(),
-    teamStrategy: 'balanced',
     events: ExecutionEventBus.noop(),
   })
 
@@ -551,7 +549,7 @@ test('TeamExecutionService can run independent workspace mutations in parallel',
     {
       get systemConfig() {
         return {
-          teamStrategy: 'balanced',
+          thinkingDepth: 'balanced',
         }
       },
     } as never
@@ -561,7 +559,6 @@ test('TeamExecutionService can run independent workspace mutations in parallel',
     sourceSessionId: 'session-test',
     messages: [{ role: 'user', content: '修改前端和后端项目' }] as ModelMessage[],
     config: createConfig(),
-    teamStrategy: 'balanced',
     events: ExecutionEventBus.noop(),
   })
 
@@ -648,7 +645,7 @@ test('TeamExecutionService lets same-root workspace mutations reach kernel file 
     {
       get systemConfig() {
         return {
-          teamStrategy: 'balanced',
+          thinkingDepth: 'balanced',
         }
       },
     } as never
@@ -658,7 +655,6 @@ test('TeamExecutionService lets same-root workspace mutations reach kernel file 
     sourceSessionId: 'session-test',
     messages: [{ role: 'user', content: '修改同一个项目里的不同文件' }] as ModelMessage[],
     config: createConfig(),
-    teamStrategy: 'balanced',
     events: ExecutionEventBus.noop(),
   })
 
@@ -745,7 +741,7 @@ test('TeamExecutionService batches approval before parallel workspace mutations'
     {
       get systemConfig() {
         return {
-          teamStrategy: 'balanced',
+          thinkingDepth: 'balanced',
         }
       },
     } as never
@@ -755,7 +751,6 @@ test('TeamExecutionService batches approval before parallel workspace mutations'
     sourceSessionId: 'session-test',
     messages: [{ role: 'user', content: '修改前端和后端项目' }] as ModelMessage[],
     config: createConfig(),
-    teamStrategy: 'balanced',
     events: ExecutionEventBus.noop(),
   })
 
@@ -832,7 +827,7 @@ test('TeamExecutionService retries transient node errors up to retry policy', as
     {
       get systemConfig() {
         return {
-          teamStrategy: 'balanced',
+          thinkingDepth: 'balanced',
         }
       },
     } as never
@@ -842,7 +837,6 @@ test('TeamExecutionService retries transient node errors up to retry policy', as
     sourceSessionId: 'session-test',
     messages: [{ role: 'user', content: '修改当前项目' }] as ModelMessage[],
     config: createConfig(),
-    teamStrategy: 'balanced',
     events: ExecutionEventBus.noop(),
   })
 
@@ -923,7 +917,7 @@ test('TeamExecutionService routes failed browser verification repairs back to th
     {
       get systemConfig() {
         return {
-          teamStrategy: 'balanced',
+          thinkingDepth: 'balanced',
         }
       },
     } as never
@@ -933,7 +927,6 @@ test('TeamExecutionService routes failed browser verification repairs back to th
     sourceSessionId: 'session-test',
     messages: [{ role: 'user', content: '修复页面登录流程' }] as ModelMessage[],
     config: createConfig(),
-    teamStrategy: 'balanced',
     events: ExecutionEventBus.noop(),
   })
 
@@ -1040,7 +1033,7 @@ test('TeamExecutionService shares browser artifacts through the team blackboard'
     {
       get systemConfig() {
         return {
-          teamStrategy: 'balanced',
+          thinkingDepth: 'balanced',
         }
       },
     } as never
@@ -1050,7 +1043,6 @@ test('TeamExecutionService shares browser artifacts through the team blackboard'
     sourceSessionId: 'session-test',
     messages: [{ role: 'user', content: '根据页面修改当前项目' }] as ModelMessage[],
     config: createConfig(),
-    teamStrategy: 'balanced',
     events: ExecutionEventBus.noop(),
   })
 

@@ -8,14 +8,17 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
     "./paths": {
+      "source": "./src/paths.ts",
       "types": "./dist/paths.d.ts",
       "import": "./dist/paths.js"
     },
     "./policies": {
+      "source": "./src/policies.ts",
       "types": "./dist/policies.d.ts",
       "import": "./dist/policies.js"
     }

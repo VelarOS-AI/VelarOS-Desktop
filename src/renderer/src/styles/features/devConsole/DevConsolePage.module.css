@@ -30,19 +30,6 @@
   box-shadow: var(--shadow-xs);
 }
 
-.promotionMergeTopBarButton {
-  font-weight: 600;
-  color: var(--status-green);
-  border-color: rgba(21, 128, 61, 0.34);
-  background: var(--status-green-soft);
-  box-shadow: none;
-}
-
-.promotionMergeTopBarButton:hover:not(:disabled) {
-  border-color: rgba(21, 128, 61, 0.5);
-  background: rgba(21, 128, 61, 0.14);
-}
-
 .topBarPortalRow {
   @apply min-w-0 shrink-0;
 }
@@ -135,7 +122,7 @@
 }
 
 .loopRoundsControl [data-slot='input'] {
-  @apply h-9 w-12 bg-transparent text-center font-medium text-foreground outline-none;
+  @apply h-9 w-16 bg-transparent text-center font-medium text-foreground outline-none;
   font-size: var(--ui-font-body-sm);
   line-height: var(--ui-line-compact);
 }
@@ -406,12 +393,6 @@
   @apply shrink-0 text-muted-foreground;
 }
 
-.backgroundConsoleStage {
-  @apply min-w-0 flex-1 truncate text-muted-foreground;
-  font-size: var(--ui-font-caption);
-  line-height: var(--ui-line-compact);
-}
-
 .backgroundConsoleClose {
   @apply ml-auto shrink-0 cursor-pointer;
 }
@@ -481,16 +462,6 @@
 
 .streamSlotStack {
   @apply flex w-full min-w-0 flex-col gap-2;
-}
-
-.hostRestartRequestCard {
-  border-color: rgba(217, 119, 6, 0.2);
-  background: rgba(255, 251, 235, 0.96);
-}
-
-.promotionIntentMergeCard {
-  border-color: rgba(37, 99, 235, 0.22);
-  background: rgba(239, 246, 255, 0.96);
 }
 
 .targetRuntimeInfo {
@@ -639,12 +610,6 @@
   line-height: var(--ui-line-default);
 }
 
-.targetCommandInput {
-  @apply mt-3;
-  min-height: 5.5rem;
-  resize: vertical;
-}
-
 .ledgerSummary {
   @apply min-w-0 px-3 py-3;
 }
@@ -660,45 +625,8 @@
   max-height: 13rem;
 }
 
-.targetLogScroll {
-  @apply mt-3 min-h-0;
-  max-height: 12rem;
-}
-
 .targetDiagnostic {
   @apply mt-3 flex flex-col gap-3 px-3 py-3;
-}
-
-.commandActions {
-  @apply flex-wrap;
-  margin-top: 12px;
-}
-
-.verificationSummary {
-  @apply px-3 py-3;
-}
-
-.autoRepairStatus {
-  @apply px-3 py-3;
-}
-
-.supervisorLoopStatus {
-  @apply px-3 py-3;
-}
-
-.loopControls {
-  @apply flex-wrap items-end;
-  margin-top: 12px;
-}
-
-.loopBudgetLabel {
-  @apply flex min-w-0 items-center gap-2 text-muted-foreground;
-  font-size: var(--ui-font-caption);
-  line-height: var(--ui-line-compact);
-}
-
-.loopBudgetLabel [data-slot='input'] {
-  width: 4.5rem;
 }
 
 .guardrailList {

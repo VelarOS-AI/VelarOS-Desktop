@@ -210,7 +210,7 @@ class ExecutionEventBus {
 
   /**
    * 向 UI 推送独立 notice 事件（capability-auto-approval / workspace-auto-approval /
-   * workspace-switch / system-tool-install），不再嵌入工具结果。
+   * workspace-switch / system-tool-install / plugin-enable-suggestion），不再嵌入工具结果。
    */
   public emitNotice(event: Extract<AgentEvent, { type: 'notice' }>): void {
     this.emitAgent(event)

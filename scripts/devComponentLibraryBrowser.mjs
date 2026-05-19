@@ -43,9 +43,6 @@ const server = await createServer({
   root: resolve('src/renderer'),
   configFile: false,
   mode: 'development',
-  define: {
-    __VELAROS_ENABLE_AIRJELLY__: JSON.stringify(true),
-  },
   server: {
     host: '127.0.0.1',
     port: readPort(),

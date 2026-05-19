@@ -1,8 +1,8 @@
-import { ChatCircleTextIcon, GitBranchIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import { ChatCircleTextIcon, GitBranchIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
 import type { ReactElement } from 'react'
 
-import { Button, IconButton, Inline, Text } from '@velaros/ui-foundation'
+import { IconButton, Inline, Text } from '@velaros/ui-foundation'
 
 import { type SystemWorkspaceGitSummary } from '@shared/types'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
@@ -16,15 +16,8 @@ export interface WorktreeGitChipProps {
   summary: Nullable<SystemWorkspaceGitSummary>
 }
 
-export interface TopBarPromotionMergeProps {
-  canMerge: boolean
-  isWorking: boolean
-  onMerge: () => void | Promise<void>
-}
-
 export interface TopBarPortalContentProps {
   worktreeGit: Nullable<WorktreeGitChipProps>
-  promotionMerge: Nullable<TopBarPromotionMergeProps>
   targetChatOpen: boolean
   onToggleTargetChat: () => void
 }
@@ -32,7 +25,6 @@ export interface TopBarPortalContentProps {
 /** 通过 `createPortal` 注入到 `DEV_CONSOLE_TOPBAR_CONTROLS_ID` 的右侧控件区。 */
 export function TopBarPortalContent({
   worktreeGit,
-  promotionMerge,
   targetChatOpen,
   onToggleTargetChat,
 }: TopBarPortalContentProps): ReactElement {
@@ -56,36 +48,15 @@ export function TopBarPortalContent({
     )
   ) : null
 
-  const promotionMergeButton = promotionMerge ? (
-    <Button
-      variant="outline"
-      size="sm"
-      className={cx('promotionMergeTopBarButton')}
-      disabled={!promotionMerge.canMerge || promotionMerge.isWorking}
-      title={promotionMerge.canMerge ? undefined : t('devConsole.topBarPromotionMergeDisabledHint')}
-      onClick={() => {
-        void promotionMerge.onMerge()
-      }}
-    >
-      {promotionMerge.isWorking ? (
-        <SpinnerGapIcon size={14} className={styles.spinIcon} />
-      ) : (
-        <GitBranchIcon size={14} />
-      )}
-      {promotionMerge.isWorking
-        ? t('devConsole.promotionIntentMergeWorking')
-        : t('devConsole.promotionIntentMergeButton')}
-    </Button>
-  ) : null
-
   return (
     <Inline gap="sm" align="center" className={cx('topBarPortalRow')}>
       {worktreeGitStats}
-      {promotionMergeButton}
       <IconButton
-        variant={targetChatOpen ? 'secondary' : 'outline'}
+        variant="outline"
         size="icon-sm"
         label={t('devConsole.targetChatToggle')}
+        aria-pressed={targetChatOpen}
+        className={targetChatOpen ? 'bg-muted/55 shadow-none' : 'shadow-none'}
         onClick={onToggleTargetChat}
       >
         <ChatCircleTextIcon size={14} />

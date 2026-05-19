@@ -58,7 +58,7 @@ const PortableLibraryPrefixes: readonly string[] = [
  *
  * - **extensions**：装配入口，内部允许被业务禁止的底层写法。
  * - **logger**：`logRuntime` 在 `extensions` 完成 `globalThis` 注入前即被求值，实现层显式 `import` typeGuards；不参与依赖「已注入全局」的 code-style。
- * - **typeGuards / constants/features**：守卫与顶层常量定义本体，语义上不能套用若干 autofix（与 README 中「豁免」表述一致，统一在此名单维护）。
+ * - **typeGuards**：守卫与顶层常量定义本体，语义上不能套用若干 autofix（与 README 中「豁免」表述一致，统一在此名单维护）。
  */
 const SkippedFilePatterns: readonly RegExp[] = [
   /\.d\.ts$/,
@@ -67,7 +67,6 @@ const SkippedFilePatterns: readonly RegExp[] = [
   /^src\/shared\/extensions\.ts$/,
   /^packages\/core\/src\/logger\//,
   /^packages\/core\/src\/typeGuards\.ts$/,
-  /^packages\/core\/src\/constants\/features\.ts$/,
   /\/generated\//,
   /\/fixtures?\//,
   /\/mocks?\//,

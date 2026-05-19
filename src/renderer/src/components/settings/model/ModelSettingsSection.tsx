@@ -1,11 +1,12 @@
 import type { ReactElement, RefObject } from 'react'
 
-import { Input, NumberInput, Select } from '@velaros/ui-foundation'
-import { SettingsCard, SettingsRow, SettingsSection } from '@velaros/ui-velar'
+import { SettingsSection } from '@velaros/ui-velar'
 
 import {
+  EmbeddingModelSettingsCard,
   ModelProviderConfigCard,
   ModelSettingsStatusBlock,
+  TeamExecutionBudgetCard,
   TeamModelConfigImportCard,
 } from '@components/business/model'
 import { useModelSettings } from '@hooks/settings/model/useModelSettings'
@@ -17,37 +18,11 @@ interface ModelSettingsSectionProps {
 
 export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionProps): ReactElement {
   const { t } = useI18n()
-  const { experienceCard, providerCard, embeddingCard, teamConfigImport, footer } =
+  const { providerCard, embeddingCard, teamExecutionBudget, teamConfigImport, footer } =
     useModelSettings()
 
   return (
     <SettingsSection title={t('settings.tabModel')}>
-      <SettingsCard>
-        <SettingsRow
-          title={t('settings.agentExperienceLabel')}
-          description={t('settings.agentExperienceHint')}
-        >
-          <Select
-            size="sm"
-            value={experienceCard.mode}
-            options={experienceCard.modeOptions}
-            onChange={experienceCard.onModeChange}
-          />
-        </SettingsRow>
-
-        {experienceCard.maxSteps.visible && (
-          <SettingsRow title={t('settings.maxStepsLabel')} description={t('settings.maxStepsHint')}>
-            <NumberInput
-              size="sm"
-              min={experienceCard.maxSteps.min}
-              max={experienceCard.maxSteps.max}
-              value={experienceCard.maxSteps.value}
-              onChange={experienceCard.maxSteps.onChange}
-            />
-          </SettingsRow>
-        )}
-      </SettingsCard>
-
       <ModelProviderConfigCard
         cardRef={providerCardRef}
         control={providerCard.control}
@@ -57,8 +32,6 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
           apiKeyLabel: t('settings.apiKeyLabel'),
           baseUrlLabel: t('settings.baseUrlLabel'),
           baseUrlHint: t('settings.baseUrlHint'),
-          modelLabel: t('settings.modelLabel'),
-          modelHint: t('settings.modelHint'),
           adapterProviderIdLabel: t('settings.adapterProviderIdLabel'),
           adapterProviderIdHint: t('settings.adapterProviderIdHint'),
           adapterFileLabel: t('settings.adapterFileLabel'),
@@ -71,33 +44,9 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
         }}
       />
 
-      <SettingsCard>
-        <SettingsRow
-          title={t('settings.embeddingProviderLabel')}
-          description={t('settings.embeddingProviderHint')}
-        >
-          <Select
-            size="sm"
-            value={embeddingCard.provider.value}
-            options={embeddingCard.provider.options}
-            disabled={embeddingCard.provider.disabled}
-            onChange={embeddingCard.provider.onChange}
-          />
-        </SettingsRow>
+      <EmbeddingModelSettingsCard {...embeddingCard} />
 
-        <SettingsRow
-          title={t('settings.embeddingModelLabel')}
-          description={t('settings.embeddingModelHint')}
-        >
-          <Input
-            size="sm"
-            value={embeddingCard.model.value}
-            disabled={embeddingCard.model.disabled}
-            placeholder={embeddingCard.model.placeholder}
-            onChange={(event) => embeddingCard.model.onChange(event.target.value)}
-          />
-        </SettingsRow>
-      </SettingsCard>
+      <TeamExecutionBudgetCard {...teamExecutionBudget} />
 
       {teamConfigImport && <TeamModelConfigImportCard {...teamConfigImport} />}
 

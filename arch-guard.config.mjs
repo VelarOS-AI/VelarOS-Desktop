@@ -11,7 +11,8 @@ import velaros from '@velaros/arch-guard-velaros'
  *   - docs / i18n / comments / packages 等 VelarOS-hosted 策略型 checks
  *   - 1 条 core 通用重复代码块检查 duplication/cross-file
  *
- * 常用命令（已在 root package.json 中暴露为 npm scripts；执行前会先 build @velaros/arch-guard-velaros，保证 dist/legacy 与 src/legacy 同步）：
+ * 常用命令（已在 root package.json 中暴露为 npm scripts；开发期通过 `bun --conditions=source`
+ * 直接加载 packages/arch-guard 与 packages/arch-guard-velaros 源码；打包/发布时再构建 dist）：
  *   bun run check:architecture            # 完整跑，输出每条违规
  *   bun run check:architecture:fix        # 同上并尝试自动修复（亦可用 CLI `--fix` 或配置项 `fix: true`）
  *   bun run check:architecture:verify     # CI / AI agent 友好的一行总结

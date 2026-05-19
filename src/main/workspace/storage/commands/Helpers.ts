@@ -210,7 +210,7 @@ class CommandHelper {
     }
   }
 
-  /** 生成后台启动包装命令；不支持的平台返回 null。 */
+  /** 生成后台启动包装命令。 */
   public createBackgroundLaunchCommand(
     command: string,
     shellPath: string,

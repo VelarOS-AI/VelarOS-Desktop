@@ -8,6 +8,7 @@ import type {
   ChatProviderId,
   ModelRequestOptions,
   SystemConfig,
+  ThinkingDepth,
   ToolCategoryId,
 } from '@velaros/core/types'
 
@@ -42,6 +43,7 @@ interface QueryLoopSubAgentRuntimeOverride {
   provider: ChatProviderId
   model: string
   modelRequestOptions?: ModelRequestOptions
+  thinkingDepth?: LooseOptional<ThinkingDepth>
   apiKey: string
   baseURL: string
   adapter?: LooseOptional<AgentProviderAdapterConfig>
@@ -51,6 +53,8 @@ interface QueryLoopSubAgentOptions<TEvents extends QueryTurnEvents> extends SubA
   maxSteps?: number
   runtimeOverride?: QueryLoopSubAgentRuntimeOverride
   events?: TEvents
+  onStep?: (turn: number) => void
+  requestAdditionalSteps?: (usedSteps: number, maxSteps: number) => number
 }
 
 type QueryLoopToolContext = QueryTurnToolContext &
@@ -75,6 +79,7 @@ interface QueryLoopRunContext<TContext extends QueryLoopToolContext, TSignals> {
     toolContext: TContext
     identity?: string
     codingSignals: Nullable<TSignals>
+    thinkingDepth?: LooseOptional<SystemConfig['thinkingDepth']>
     stepBudget: {
       turn: number
       maxSteps: number
@@ -104,6 +109,7 @@ interface QueryLoopRuntime<TEvents extends QueryTurnEvents> extends AgentLoopRun
     apiKey: string
     baseURL: string
     adapter?: LooseOptional<AgentProviderAdapterConfig>
+    thinkingDepth?: LooseOptional<ThinkingDepth>
   }): QueryTurnProvider
   resolveRoleRuntime(
     chatConfig: ChatConfig,
@@ -217,6 +223,7 @@ class QueryLoop<
             apiKey: args.opts.runtimeOverride.apiKey,
             baseURL: args.opts.runtimeOverride.baseURL,
             adapter: args.opts.runtimeOverride.adapter,
+            thinkingDepth: args.opts.runtimeOverride.thinkingDepth,
           }),
           providerId: args.opts.runtimeOverride.provider,
           model: args.opts.runtimeOverride.model,
@@ -262,16 +269,29 @@ class QueryLoop<
       tools: allowedTools,
     })
 
-    const maxSteps = args.opts.maxSteps ?? 6
+    let maxSteps = args.opts.maxSteps ?? 6
     // 收尾提醒不应消耗模型步数：模型已经停下来，此时注入提醒只是一次软引导，
     // 不应让真正的工具迭代被挤压到 maxSteps 之外。最多退还 2 步以避免提醒生产者出现循环时形成无限轮询。
     const MaxFinishingReminderRefunds = 2
     let reminderStepsRefunded = 0
 
-    for (let turn = 1; turn <= maxSteps; turn++) {
+    for (let turn = 1; ; turn++) {
+      if (turn > maxSteps) {
+        const additionalSteps = Math.max(
+          0,
+          Math.floor(args.opts.requestAdditionalSteps?.(turn - 1, maxSteps) ?? 0)
+        )
+        if (additionalSteps > 0) {
+          maxSteps += additionalSteps
+          continue
+        }
+        break
+      }
+
       if (args.parentCtx.abortSignal.aborted) {
         throw new AppError('EXECUTION_ABORTED', '子 Agent 运行被终止。')
       }
+      args.opts.onStep?.(turn)
 
       const { systemPrompt } = await this.runContextHelper.buildSystemPrompt({
         chatConfig: args.chatConfig,
@@ -281,6 +301,7 @@ class QueryLoop<
         toolContext: childCtx,
         identity: delegation.identity,
         codingSignals,
+        thinkingDepth: args.opts.runtimeOverride?.thinkingDepth ?? args.systemConfig.thinkingDepth,
         stepBudget: {
           turn,
           maxSteps,

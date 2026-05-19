@@ -364,11 +364,19 @@
 }
 
 .steady {
+  contain: layout paint style;
+  isolation: isolate;
   opacity: 1;
-  animation: velar-sail-steady-float var(--velar-sail-steady-duration) ease-in-out infinite both;
+  overflow: hidden;
+}
+
+.steadyActive {
+  animation: velar-sail-steady-float 3600ms cubic-bezier(0.37, 0, 0.63, 1) both;
+  will-change: transform;
 }
 
 .steady .body {
+  filter: none;
   animation: velar-vessel-steady-bob var(--velar-sail-steady-duration) ease-in-out infinite both;
 }
 
@@ -438,6 +446,41 @@
 
 .steady .tinyWaveFront {
   animation: velar-tiny-wave-front 3600ms ease-in-out 520ms infinite both;
+}
+
+.steady .body,
+.steady .mast,
+.steady .mainSail,
+.steady .mainSail::before,
+.steady .mainSail::after,
+.steady .hull,
+.steady .sea,
+.steady .waveBack,
+.steady .waveFront,
+.steady .tinyBoat,
+.steady .tinySail,
+.steady .tinySailLine,
+.steady .tinyWaveBack,
+.steady .tinyWaveFront {
+  animation: none;
+}
+
+.steady .body {
+  transform: scale(var(--velar-sail-scale));
+}
+
+.still .body {
+  filter: none;
+}
+
+.still {
+  contain: layout paint style;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.still .windLine {
+  display: none;
 }
 
 @keyframes velar-sail-scene {
@@ -775,13 +818,15 @@
 
 @keyframes velar-sail-steady-float {
   0%,
+  16%,
   100% {
     transform: translateY(0) rotate(0deg);
-    filter: blur(0);
   }
-  50% {
-    transform: translateY(-3px) rotate(-0.4deg);
-    filter: blur(0);
+  52% {
+    transform: translateY(-4px) rotate(-0.42deg);
+  }
+  76% {
+    transform: translateY(0.8px) rotate(0.12deg);
   }
 }
 
@@ -799,17 +844,9 @@
   0%,
   100% {
     transform: scaleX(1) skewY(0deg);
-    border-radius: 6px 24px 20px 5px;
-    background-position:
-      0 0,
-      2% 0;
   }
   50% {
     transform: scaleX(1.06) skewY(-3deg);
-    border-radius: 6px 29px 22px 5px;
-    background-position:
-      0 0,
-      14% 0;
   }
 }
 

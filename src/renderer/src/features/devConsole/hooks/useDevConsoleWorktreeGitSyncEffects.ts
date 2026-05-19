@@ -11,11 +11,6 @@ const log = Log.tag('dev-console-worktree-git-sync')
 export interface UseDevConsoleWorktreeGitSyncEffectsInput {
   mergeDevConsole: MergeDevConsole
   sessionId: string
-  lockedWorkspaceRoot: Nullable<string>
-  promotionIntentMergeBaseEligible: boolean
-  latestPromotionIntentMessageId?: string
-  targetBranchName: LooseOptional<string>
-  targetRoot: LooseOptional<string>
   targetWorkspaceRoot: Nullable<string>
   targetWorkspaceMode?: string
   worktreeGitRefreshKey: string
@@ -28,22 +23,10 @@ export function useDevConsoleWorktreeGitSyncEffects(
   const {
     mergeDevConsole,
     sessionId,
-    lockedWorkspaceRoot,
-    promotionIntentMergeBaseEligible,
-    latestPromotionIntentMessageId,
-    targetBranchName,
-    targetRoot,
     targetWorkspaceRoot,
     targetWorkspaceMode,
     worktreeGitRefreshKey,
   } = input
-
-  const {
-    abandonInFlightRequests: abandonWorktreeGitPendingQuery,
-    completeIfActive: completeWorktreeGitPendingQueryIfActive,
-    isActive: isWorktreeGitPendingQueryActive,
-    start: startWorktreeGitPendingQuery,
-  } = useMonotonicAsyncRequest()
 
   const {
     abandonInFlightRequests: abandonWorktreeGitSummaryQuery,
@@ -51,62 +34,6 @@ export function useDevConsoleWorktreeGitSyncEffects(
     isActive: isWorktreeGitSummaryQueryActive,
     start: startWorktreeGitSummaryQuery,
   } = useMonotonicAsyncRequest()
-
-  useEffect(() => {
-    if (!promotionIntentMergeBaseEligible || !lockedWorkspaceRoot) {
-      abandonWorktreeGitPendingQuery()
-      mergeDevConsole({ worktreeGitHasPendingChanges: null })
-      return
-    }
-
-    const generation = startWorktreeGitPendingQuery()
-
-    void (async () => {
-      try {
-        const pending = Result.unwrap(
-          await rendererIpc.selfIteration.getSelfIterationTargetWorktreeHasPendingChanges({
-            workspaceRoot: lockedWorkspaceRoot,
-            chatSessionId: sessionId,
-          }),
-        )
-
-        if (!isWorktreeGitPendingQueryActive(generation)) {
-          return
-        }
-
-        mergeDevConsole({ worktreeGitHasPendingChanges: pending })
-      } catch (error) {
-        log.debug('读取自迭代工作树待处理变更标记失败', {
-          sessionId,
-          workspaceRoot: lockedWorkspaceRoot,
-          error,
-        })
-        if (!isWorktreeGitPendingQueryActive(generation)) {
-          return
-        }
-
-        mergeDevConsole({ worktreeGitHasPendingChanges: false })
-      } finally {
-        completeWorktreeGitPendingQueryIfActive(generation)
-      }
-    })()
-
-    return () => {
-      abandonWorktreeGitPendingQuery()
-    }
-  }, [
-    abandonWorktreeGitPendingQuery,
-    completeWorktreeGitPendingQueryIfActive,
-    isWorktreeGitPendingQueryActive,
-    latestPromotionIntentMessageId,
-    lockedWorkspaceRoot,
-    mergeDevConsole,
-    promotionIntentMergeBaseEligible,
-    sessionId,
-    startWorktreeGitPendingQuery,
-    targetBranchName,
-    targetRoot,
-  ])
 
   useEffect(() => {
     if (!targetWorkspaceRoot || targetWorkspaceMode !== 'worktree') {

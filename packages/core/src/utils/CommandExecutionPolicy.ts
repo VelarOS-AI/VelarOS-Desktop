@@ -1,3 +1,5 @@
+import { isPresent, isString } from '../typeGuards'
+
 import {
   containsTokenSequence,
   hasStandaloneBackgroundOperator,
@@ -205,12 +207,35 @@ function resolveDangerousReason(command: string): Nullable<string> {
     return '命令可能会格式化磁盘或破坏现有文件系统。'
   }
 
-  if (
-    normalizedTokens.includes('rm') &&
-    normalizedTokens.some((token) => token === '-rf' || token === '-fr') &&
-    normalizedTokens.includes('/')
-  ) {
+  if (hasRecursiveForceRemove(normalizedTokens)) {
     return '命令包含高风险的递归删除模式。'
+  }
+
+  if (hasAbsolutePathMutation(normalizedTokens)) {
+    return '命令会修改绝对路径；如果目标不在当前工作区内，可能影响项目外文件。'
+  }
+
+  if (containsTokenSequence(normalizedTokens, ['git', 'reset'])) {
+    return '命令会重置 Git 状态，可能丢弃或覆盖当前工作区变更。'
+  }
+
+  if (containsTokenSequence(normalizedTokens, ['git', 'clean'])) {
+    return '命令会清理未跟踪文件，可能删除尚未提交的工作内容。'
+  }
+
+  if (containsTokenSequence(normalizedTokens, ['git', 'restore'])) {
+    return '命令会恢复文件内容，可能覆盖当前工作区变更。'
+  }
+
+  if (containsTokenSequence(normalizedTokens, ['git', 'checkout', '--'])) {
+    return '命令会从 Git 恢复文件，可能覆盖当前工作区变更。'
+  }
+
+  if (
+    containsTokenSequence(normalizedTokens, ['git', 'push']) &&
+    normalizedTokens.some((token) => token === '-f' || token.startsWith('--force'))
+  ) {
+    return '命令会强制推送 Git 分支，可能覆盖远端历史。'
   }
 
   if (normalizedTokens[0] === 'dd' && normalizedTokens.some((token) => token.startsWith('if='))) {
@@ -226,6 +251,56 @@ function resolveDangerousReason(command: string): Nullable<string> {
   }
 
   return null
+}
+
+function hasRecursiveForceRemove(normalizedTokens: string[]): boolean {
+  const rmIndex = normalizedTokens.indexOf('rm')
+  if (rmIndex < 0) {
+    return false
+  }
+
+  const rmArgs = normalizedTokens.slice(rmIndex + 1)
+  let hasRecursiveFlag = false
+  let hasForceFlag = false
+
+  for (const token of rmArgs) {
+    if (!token.startsWith('-') || token === '--') {
+      continue
+    }
+
+    hasRecursiveFlag = hasRecursiveFlag || token.includes('r')
+    hasForceFlag = hasForceFlag || token.includes('f')
+  }
+
+  return hasRecursiveFlag && hasForceFlag
+}
+
+function hasAbsolutePathMutation(normalizedTokens: string[]): boolean {
+  const mutatingCommands = new Set([
+    'rm',
+    'mv',
+    'cp',
+    'chmod',
+    'chown',
+    'truncate',
+    'touch',
+    'mkdir',
+    'rmdir',
+  ])
+
+  return normalizedTokens.some((token, index) => {
+    if (!mutatingCommands.has(token)) {
+      return false
+    }
+
+    return normalizedTokens.slice(index + 1).some((candidate) => {
+      if (!candidate || candidate.startsWith('-')) {
+        return false
+      }
+
+      return candidate.startsWith('/')
+    })
+  })
 }
 
 /** 精确匹配 token 序列；用于 ssh -L 这类大小写不能随意归一化的判断。 */

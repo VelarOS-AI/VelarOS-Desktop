@@ -5,6 +5,8 @@ import { pathToFileURL } from 'node:url'
 import { findProjectRoot, writeJsonFile } from '../quality/common.mjs'
 
 const ClientKind = 'velaros.selfIterationTaskClientRun'
+const ClientRepairKind = 'velaros.selfIterationTaskClientRepairRun'
+const ObservationKind = 'velaros.selfIterationSupervisorObservation'
 const DecisionKind = 'velaros.selfIterationTaskClientDecision'
 const DefaultAppGatewayUrl = 'http://127.0.0.1:8788'
 const DefaultStandaloneGatewayUrl = 'http://127.0.0.1:8787'
@@ -27,6 +29,9 @@ function parseArgs(argv) {
     maxIntervalMs: 5_000,
     pollTimeoutMs: 600_000,
     requestTimeoutMs: 120_000,
+    afterEventCreatedAt: null,
+    eventLimit: null,
+    runLimit: null,
     help: command === 'help',
   }
 
@@ -81,6 +86,18 @@ function parseArgs(argv) {
       options.requestTimeoutMs = Number(argv[++index])
     } else if (arg.startsWith('--request-timeout-ms=')) {
       options.requestTimeoutMs = Number(arg.slice('--request-timeout-ms='.length))
+    } else if (arg === '--after-event-created-at') {
+      options.afterEventCreatedAt = Number(argv[++index])
+    } else if (arg.startsWith('--after-event-created-at=')) {
+      options.afterEventCreatedAt = Number(arg.slice('--after-event-created-at='.length))
+    } else if (arg === '--event-limit') {
+      options.eventLimit = Number(argv[++index])
+    } else if (arg.startsWith('--event-limit=')) {
+      options.eventLimit = Number(arg.slice('--event-limit='.length))
+    } else if (arg === '--run-limit') {
+      options.runLimit = Number(argv[++index])
+    } else if (arg.startsWith('--run-limit=')) {
+      options.runLimit = Number(arg.slice('--run-limit='.length))
     } else {
       throw new Error(`Unknown self-iteration task-client argument: ${arg}`)
     }
@@ -96,6 +113,18 @@ function parseArgs(argv) {
     }
   }
 
+  if (
+    options.afterEventCreatedAt !== null &&
+    (!Number.isFinite(options.afterEventCreatedAt) || options.afterEventCreatedAt < 0)
+  ) {
+    throw new Error('--after-event-created-at must be a non-negative number.')
+  }
+  for (const key of ['eventLimit', 'runLimit']) {
+    if (options[key] !== null && (!Number.isFinite(options[key]) || options[key] <= 0)) {
+      throw new Error(`--${key.replaceAll(/[A-Z]/g, (char) => `-${char.toLowerCase()}`)} must be a positive number.`)
+    }
+  }
+
   return options
 }
 
@@ -104,6 +133,8 @@ function printHelp() {
   console.info('  node scripts/self-iteration/task-client.mjs submit --file <request.json> [--url <app-url>] [--poll] [--json]')
   console.info('  node scripts/self-iteration/task-client.mjs status --workspace-root <path> [--task-id <id>|--latest] [--json]')
   console.info('  node scripts/self-iteration/task-client.mjs watch --workspace-root <path> [--task-id <id>|--latest] [--json]')
+  console.info('  node scripts/self-iteration/task-client.mjs observe --workspace-root <path> [--task-id <id>|--latest] [--json]')
+  console.info('  node scripts/self-iteration/task-client.mjs repair --workspace-root <path> [--task-id <id>|--latest] [--poll] [--json]')
   console.info('  node scripts/self-iteration/task-client.mjs health [--url <gateway-url>] [--json]')
   console.info('')
   console.info('Defaults:')
@@ -312,8 +343,7 @@ async function waitForTaskStatus(gatewayUrl, options, taskId, workspaceRoot) {
   )
 }
 
-async function submitTask(rootDir, gatewayUrl, options) {
-  const input = readJsonInput(rootDir, options.file)
+async function submitTaskPayload(gatewayUrl, options, input) {
   const request = taskRequestFromInput(input)
   const submitPath = options.gateway === 'standalone' ? '/tasks/run' : '/tasks/execute'
   const submit = await readHttpJson(new URL(submitPath, `${gatewayUrl}/`).toString(), {
@@ -334,19 +364,33 @@ async function submitTask(rootDir, gatewayUrl, options) {
         }
 
   return {
+    request,
+    submit,
+    status: observed.status,
+    decision: observed.decision,
+    poll: observed.poll,
+    submitPath,
+  }
+}
+
+async function submitTask(rootDir, gatewayUrl, options) {
+  const input = readJsonInput(rootDir, options.file)
+  const submitted = await submitTaskPayload(gatewayUrl, options, input)
+
+  return {
     schemaVersion: 1,
     kind: ClientKind,
     generatedAt: new Date().toISOString(),
     gateway: {
       mode: options.gateway,
       url: gatewayUrl,
-      submitPath,
+      submitPath: submitted.submitPath,
     },
-    request,
-    submit,
-    status: observed.status,
-    decision: observed.decision,
-    poll: observed.poll,
+    request: submitted.request,
+    submit: submitted.submit,
+    status: submitted.status,
+    decision: submitted.decision,
+    poll: submitted.poll,
   }
 }
 
@@ -376,6 +420,90 @@ async function statusTask(gatewayUrl, options, wait) {
   }
 }
 
+async function repairTask(gatewayUrl, options) {
+  const source = await statusTask(gatewayUrl, options, false)
+  const repairRequest = source.decision?.repairRequest
+  if (!repairRequest) {
+    throw new Error(
+      `Current task decision is "${source.decision?.recommendedAction ?? 'unknown'}"; no repairRequest is available.`
+    )
+  }
+
+  const repair = await submitTaskPayload(gatewayUrl, options, repairRequest)
+  return {
+    schemaVersion: 1,
+    kind: ClientRepairKind,
+    generatedAt: new Date().toISOString(),
+    gateway: {
+      mode: options.gateway,
+      url: gatewayUrl,
+      submitPath: repair.submitPath,
+    },
+    source,
+    repair: {
+      request: repair.request,
+      submit: repair.submit,
+      status: repair.status,
+      decision: repair.decision,
+      poll: repair.poll,
+    },
+    decision: repair.decision,
+  }
+}
+
+function buildRunEventTailRequest(status, options) {
+  const request =
+    status.runner?.ledgerSnapshotRequest ?? status.result?.runner?.ledgerSnapshotRequest
+  if (!request || typeof request !== 'object') {
+    throw new Error(
+      'Current task status does not include runner.ledgerSnapshotRequest; cannot observe internal AI events.'
+    )
+  }
+
+  return {
+    ...request,
+    ...(options.afterEventCreatedAt === null
+      ? {}
+      : { afterEventCreatedAt: options.afterEventCreatedAt }),
+    ...(options.eventLimit === null ? {} : { eventLimit: options.eventLimit }),
+    ...(options.runLimit === null ? {} : { runLimit: options.runLimit }),
+  }
+}
+
+async function observeTask(gatewayUrl, options) {
+  if (options.gateway !== 'app') {
+    throw new Error('observe requires the app gateway because run events live inside the VelarOS main process.')
+  }
+
+  const source = await statusTask(gatewayUrl, options, false)
+  const tailRequest = buildRunEventTailRequest(source.status, options)
+  const tailPayload = await readHttpJson(new URL('/runs/events', `${gatewayUrl}/`).toString(), {
+    method: 'POST',
+    body: tailRequest,
+    timeoutMs: options.requestTimeoutMs,
+  })
+
+  return {
+    schemaVersion: 1,
+    kind: ObservationKind,
+    generatedAt: new Date().toISOString(),
+    gateway: {
+      mode: options.gateway,
+      url: gatewayUrl,
+      submitPath: null,
+      eventPath: '/runs/events',
+    },
+    roles: {
+      externalAi: 'developer-supervisor',
+      internalAi: 'velaros-product-runtime-under-test',
+    },
+    source,
+    decision: source.decision,
+    tailRequest,
+    eventTail: tailPayload.tail ?? tailPayload,
+  }
+}
+
 async function runClient(rootDir, options) {
   const gatewayUrl = resolveGatewayUrl(options)
   if (options.command === 'health') {
@@ -392,11 +520,38 @@ async function runClient(rootDir, options) {
   if (options.command === 'watch') {
     return statusTask(gatewayUrl, options, true)
   }
+  if (options.command === 'observe') {
+    return observeTask(gatewayUrl, options)
+  }
+  if (options.command === 'repair') {
+    return repairTask(gatewayUrl, options)
+  }
 
   throw new Error(`Unknown self-iteration task-client command: ${options.command}`)
 }
 
 function printTextResult(result) {
+  if (result.kind === ObservationKind) {
+    console.info(`Self-iteration supervisor observation: ${result.source.status?.taskId ?? 'unknown'}`)
+    console.info(`Gateway: ${result.gateway.mode} ${result.gateway.url}`)
+    console.info(`Decision: ${result.decision?.recommendedAction ?? 'unknown'}`)
+    console.info(`Internal events: ${result.eventTail?.eventCount ?? result.eventTail?.events?.length ?? 'unknown'}`)
+    if (result.eventTail?.resumeBrief) {
+      console.info('')
+      console.info(result.eventTail.resumeBrief)
+    }
+    return
+  }
+
+  if (result.kind === ClientRepairKind) {
+    console.info(`Self-iteration repair task client: ${result.source.status?.taskId ?? 'unknown'}`)
+    console.info(`Gateway: ${result.gateway.mode} ${result.gateway.url}`)
+    console.info(`Source decision: ${result.source.decision?.recommendedAction ?? 'unknown'}`)
+    console.info(`Repair status: ${result.repair.status?.status ?? 'unknown'}`)
+    console.info(`Repair decision: ${result.repair.decision?.recommendedAction ?? 'unknown'}`)
+    return
+  }
+
   if (result.kind !== ClientKind) {
     console.info(JSON.stringify(result, null, 2))
     return

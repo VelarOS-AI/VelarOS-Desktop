@@ -45,13 +45,13 @@ const snapshot: SelfIterationTargetRuntimeSnapshot = {
   viewport: {
     x: 0,
     y: 0,
-    width: 1440,
-    height: 900,
+    width: 1200,
+    height: 800,
   },
   screenshot: {
     dataUrl: 'data:image/png;base64,abc123',
-    width: 1440,
-    height: 900,
+    width: 1200,
+    height: 800,
     capturedAt: 3,
   },
   domOutline: [
@@ -132,7 +132,7 @@ test('formatTargetRuntimeSnapshotForPrompt includes runtime evidence and hides i
 test('target snapshot summary and ledger payload keep compact counts', () => {
   assert.equal(
     buildTargetSnapshotSummary(snapshot),
-    'url: http://localhost:5200/ · ready：complete · 页面：1 · DOM：3 · 控制台：1 · 错误：1 · 截图：1440x900'
+    'url: http://localhost:5200/ · ready：complete · 页面：1 · DOM：3 · 控制台：1 · 错误：1 · 截图：1200x800'
   )
 
   assert.deepEqual(buildTargetSnapshotLedgerPayload(snapshot), {
@@ -148,8 +148,8 @@ test('target snapshot summary and ledger payload keep compact counts', () => {
     consoleCount: 1,
     runtimeErrorCount: 1,
     hasScreenshot: true,
-    screenshotWidth: 1440,
-    screenshotHeight: 900,
+    screenshotWidth: 1200,
+    screenshotHeight: 800,
     error: null,
   })
 })

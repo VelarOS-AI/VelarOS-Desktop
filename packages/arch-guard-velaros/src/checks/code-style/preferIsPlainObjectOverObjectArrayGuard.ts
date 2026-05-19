@@ -120,7 +120,9 @@ function planPlainObjectReplacement(parts: ts.Expression[], sourceFile: ts.Sourc
     const subj = matchPlainObjectPositiveRawTriple(parts.slice(start, start + 3), sourceFile)
     if (!subj) continue
     let left = start - 1
-    while (left >= 0 && isRedundantTruthyGuardOn(parts[left], subj, sourceFile)) {
+    while (left >= 0) {
+      const guard = parts[left]
+      if (!guard || !isRedundantTruthyGuardOn(guard, subj, sourceFile)) break
       left -= 1
     }
     const inner = formatPlainObjectOperand(subj, sourceFile)
@@ -134,15 +136,20 @@ function planPlainObjectReplacement(parts: ts.Expression[], sourceFile: ts.Sourc
 
   const n = parts.length
   for (let i = 0; i < n - 1; i += 1) {
-    const objCall = readGlobalUnaryCall(parts[i], 'isObject', sourceFile)
-    const arrArg = readNegatedGlobalCallArg(parts[i + 1], 'isArray', sourceFile)
+    const part = parts[i]
+    const nextPart = parts[i + 1]
+    if (!part || !nextPart) continue
+    const objCall = readGlobalUnaryCall(part, 'isObject', sourceFile)
+    const arrArg = readNegatedGlobalCallArg(nextPart, 'isArray', sourceFile)
     if (!objCall || !arrArg || !expressionsTextEqual(objCall.arg, arrArg, sourceFile)) continue
 
     const inner = formatPlainObjectOperand(objCall.arg, sourceFile)
     const plainCall = `isPlainObject(${inner})`
 
     let start = i - 1
-    while (start >= 0 && isRedundantTruthyGuardOn(parts[start], objCall.arg, sourceFile)) {
+    while (start >= 0) {
+      const guard = parts[start]
+      if (!guard || !isRedundantTruthyGuardOn(guard, objCall.arg, sourceFile)) break
       start -= 1
     }
     const prefixTexts = parts.slice(0, start + 1).map((p) => p.getText(sourceFile))

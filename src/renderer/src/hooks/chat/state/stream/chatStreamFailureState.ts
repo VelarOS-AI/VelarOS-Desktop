@@ -13,6 +13,7 @@ import {
   getRunMarkerTurnMeta,
   setLastAssistantMessageRunMarker,
 } from './chatStreamRuntime.shared'
+import { markRunningToolCallsFinishedOnInterrupt } from './chatStreamToolState'
 
 export function applyErrorState(
   session: ChatSession,
@@ -28,27 +29,32 @@ export function applyErrorState(
     lastRunFinishedAt: Date.now(),
   })
 
+  const traceSession = appendSessionTrace(
+    setLastAssistantMessageRunMarker(
+      {
+        ...nextSession,
+        messages: appendAssistantFeedbackMessage(
+          session.messages,
+          buildAssistantFailureMessage(message),
+          'error'
+        ),
+      },
+      'failed',
+      message,
+      turnMeta
+    ),
+    'error',
+    {
+      summary: message,
+      error: payload.message,
+    }
+  )
+
   return {
     shouldStopStreaming: true,
-    session: appendSessionTrace(
-      setLastAssistantMessageRunMarker(
-        {
-          ...nextSession,
-          messages: appendAssistantFeedbackMessage(
-            session.messages,
-            buildAssistantFailureMessage(message),
-            'error'
-          ),
-        },
-        'failed',
-        message,
-        turnMeta
-      ),
-      'error',
-      {
-        summary: message,
-        error: payload.message,
-      }
+    session: markRunningToolCallsFinishedOnInterrupt(
+      traceSession,
+      message ?? session.runtime.lastError ?? ''
     ),
   }
 }
@@ -63,7 +69,7 @@ export function applyStreamErrorToSession(session: ChatSession, message: string)
     lastRunFinishedAt: Date.now(),
   })
 
-  return appendSessionTrace(
+  const traceSession = appendSessionTrace(
     setLastAssistantMessageRunMarker(
       {
         ...nextSession,
@@ -83,4 +89,6 @@ export function applyStreamErrorToSession(session: ChatSession, message: string)
       error: message,
     }
   )
+
+  return markRunningToolCallsFinishedOnInterrupt(traceSession, message ?? session.runtime.lastError ?? '')
 }

@@ -1,5 +1,4 @@
-import { getDefaultProviderRuntimeConfig,getModelProviderManifest } from '@velaros/core/constants/chat'
-import { DevOnlyGatewayProviderEnabled } from '@velaros/core/constants/features'
+import { getDefaultProviderRuntimeConfig, getModelProviderManifest } from '@velaros/core/constants/chat'
 import { MemoryConfig } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
@@ -123,7 +122,7 @@ class Embeddings {
       return target
     }
 
-    if (DevOnlyGatewayProviderEnabled && chatProvider === 'airjelly') {
+    if (chatProvider === 'airjelly') {
       return 'airjelly'
     }
 
@@ -163,7 +162,7 @@ class Embeddings {
 
   /** 解析 embedding model；AirJelly 由 Gateway 决定模型，所以返回空字符串。 */
   private resolveEmbeddingModel(provider: ChatProviderId, requestedModel: string): string {
-    if (DevOnlyGatewayProviderEnabled && provider === 'airjelly') {
+    if (provider === 'airjelly') {
       return ''
     }
 

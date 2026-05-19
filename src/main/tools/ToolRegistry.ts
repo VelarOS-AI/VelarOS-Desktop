@@ -166,7 +166,7 @@ class ToolRegistry {
     return this.registry.get(name)?.tool
   }
 
-  /** 获取单个工具的展示描述；工具不存在时返回 null。 */
+  /** 获取单个工具的展示描述。 */
   public getDescriptor(name: string): Nullable<ToolDescriptor> {
     const entry = this.registry.get(name)
     if (!entry) {

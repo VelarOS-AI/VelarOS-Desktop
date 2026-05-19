@@ -50,6 +50,6 @@ AI 修改本仓库时默认走四步：
 ## 本目录文件
 
 - [ai-change-protocol.md](./ai-change-protocol.md)：AI 修改代码的完整协议。
-- [ai-dev-quality-pipeline.md](./ai-dev-quality-pipeline.md)：AI 开发质量管线目标架构，覆盖模块化测试注册、验证调度、报告、文档同步和外部 AI 调内部 AI 的自我迭代任务网关。
+- [ai-dev-quality-pipeline.md](./ai-dev-quality-pipeline.md)：AI 开发质量管线目标架构，覆盖模块化测试注册、验证调度、报告、文档同步，以及外部 AI 监督和优化 VelarOS 内部 AI 的任务网关。
 - [documentation-sync.md](./documentation-sync.md)：代码变化后如何判断要更新哪份文档。
 - [module-doc-template.md](./module-doc-template.md)：新增模块文档模板。

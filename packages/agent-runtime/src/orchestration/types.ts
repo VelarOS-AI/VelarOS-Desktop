@@ -64,10 +64,7 @@ export interface OrchestratorPolicyToolContext {
 export interface OrchestratorPolicyTool {
   permissions?: readonly ToolPermission[]
   capabilities?: ToolCapabilitySchema
-  // `resolveToolEffect` 在调用侧的实现（ToolExecutionPolicy / system-tools 的 Tool 定义）允许 LooseOptional：
-  // 既可能完全不实现（undefined），也可能实现后偶尔返回 null。这里如果只允许 `undefined`，
-  // 在 ExecutionPolicy 把 `tool` 转交给 evaluator 时会因 Type 'null' is not assignable... 而 TS2322。
-  // 让 policy 视图侧也允许 LooseOptional，等价于"调用方该字段可缺省 / 该函数可返回空"。
+  // 保持 policy 视图和工具定义的缺省语义一致。
   resolveToolEffect?: LooseOptional<(input: unknown, ctx: any) => LooseOptional<ToolEffectDescriptor>>
 }
 

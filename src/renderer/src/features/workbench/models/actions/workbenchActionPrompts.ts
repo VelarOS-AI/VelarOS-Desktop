@@ -348,7 +348,7 @@ ${projectGuidance}
 3. 如果需要分支/分身验证，保持当前 dev session 的隔离 worktree 分支；先说明要验证什么，再触发分身对话验证，并等待开发者批准卡片通过后发送。
 4. 修改完成后优先运行：\`${SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND}\`。
 5. 改动影响行为、架构、提示词、验证策略或长期约束时，同步更新对应文档。
-6. 验证失败就根据证据继续修复并重跑；验证通过后说明可合入程度和剩余风险。若需要宿主重启，在 promotion intent 中设置 requiresHostRestart=true。`
+6. 验证失败就根据证据继续修复并重跑；验证通过后说明可合入程度、剩余风险，以及是否需要宿主重启；promotion 由外部监督者或开发者显式处理。`
   }
 
   return `${header}
@@ -361,7 +361,7 @@ Run one focused VelarOS self-iteration loop from the current workbench context:
 3. If branch or target verification is needed, keep work in the dev session's isolated worktree branch; state what will be verified, then wait for the developer approval card before sending target chat verification.
 4. After editing, prefer: \`${SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND}\`.
 5. When the change affects behavior, architecture, prompts, verification policy, or long-lived constraints, update the corresponding docs.
-6. If verification fails, repair from the evidence and rerun; if it passes, summarize merge readiness and remaining risk. If host restart is needed, set requiresHostRestart=true in the promotion intent.`
+6. If verification fails, repair from the evidence and rerun; if it passes, summarize merge readiness, remaining risk, and whether a host restart is needed; promotion is handled explicitly by the external supervisor or developer.`
 }
 
 export function buildWorkbenchActionPrompts(

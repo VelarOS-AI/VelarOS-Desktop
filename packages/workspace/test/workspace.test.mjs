@@ -44,6 +44,40 @@ test('read/search/resolve/prepare/apply/validate/rollback text transaction', asy
   assert.match(await fs.readFile(path.join(root, 'src/a.ts'), 'utf8'), /x = 1/)
 })
 
+test('search falls back when ripgrep command is missing and reports requirement', async () => {
+  const root = await tmp()
+  await fs.mkdir(path.join(root, 'src'), { recursive: true })
+  await fs.writeFile(path.join(root, 'src/a.ts'), 'export const needle = "found"\n')
+  const workspace = await createWorkspace({
+    root,
+    providers: {
+      command: {
+        async run(input) {
+          return {
+            exitCode: 127,
+            stdout: '',
+            stderr: 'zsh: command not found: rg',
+            toolRequirements: [{
+              kind: 'missing-command',
+              command: input.command,
+              reason: `${input.command} is not available on PATH.`,
+              sourceCommand: input.command,
+            }],
+          }
+        },
+      },
+    },
+  })
+
+  const search = await workspace.search({ query: 'needle' })
+
+  assert.equal(search.backend, 'adapters')
+  assert.equal(search.hits.length, 1)
+  assert.equal(search.hits[0].path, 'src/a.ts')
+  assert.equal(search.toolRequirements?.[0]?.kind, 'missing-command')
+  assert.equal(search.toolRequirements?.[0]?.command, 'rg')
+})
+
 test('json patch strategy updates structured data', async () => {
   const root = await tmp()
   await fs.writeFile(path.join(root, 'package.json'), '{"name":"demo","version":"0.0.1"}\n')

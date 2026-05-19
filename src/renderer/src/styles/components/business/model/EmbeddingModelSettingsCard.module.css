@@ -1,0 +1,12 @@
+@reference "../../../../index.css";
+
+.controlAnchor {
+  @apply flex min-w-0 justify-end;
+  width: 100%;
+}
+
+.selectControl,
+.modelInput {
+  width: 100%;
+  max-width: 420px;
+}

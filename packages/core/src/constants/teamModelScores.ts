@@ -1,8 +1,7 @@
 import '../extensions'
 
-import type { ChatProviderId, TeamModelRouteCategory, TeamStrategy } from '@velaros/core/types'
+import type { ChatProviderId, TeamModelRouteCategory, ThinkingDepth } from '@velaros/core/types'
 
-import { DevOnlyGatewayProviderEnabled } from './features'
 import { KnownTeamModelCapabilityOverrides, type ModelCapabilityProfile } from './modelCatalog'
 
 type TeamModelCapabilityProfile = ModelCapabilityProfile
@@ -47,17 +46,13 @@ const ProviderCapabilityAdjustments: Partial<
     reasoning: 0.76,
     coding: 0.76,
   },
-  ...(DevOnlyGatewayProviderEnabled
-    ? {
-        airjelly: {
-          efficiency: 0.66,
-          speed: 0.67,
-        },
-      }
-    : {}),
+  airjelly: {
+    efficiency: 0.66,
+    speed: 0.67,
+  },
 }
 
-const StrategyWeights: Record<TeamStrategy, TeamModelStrategyWeights> = {
+const StrategyWeights: Record<ThinkingDepth, TeamModelStrategyWeights> = {
   fast: {
     quality: 0.12,
     speed: 0.32,
@@ -229,7 +224,7 @@ export function scoreTeamModelCandidate(
   providerId: ChatProviderId,
   model: string,
   category: TeamModelRouteCategory,
-  strategy: TeamStrategy
+  strategy: ThinkingDepth
 ): number {
   const profile = getTeamModelCapabilityProfile(providerId, model)
   const weights = StrategyWeights[strategy]

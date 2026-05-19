@@ -12,8 +12,10 @@ import {
 import type { ExecutionEventBus } from '../../../../main/execution/Events'
 import type { CodingSessionSnapshot, ToolContext } from '../../../../main/tools/ToolTypes'
 import type {
+  AutoVerificationMode,
   StreamToolCallPayload,
   StreamToolResultPayload,
+  ThinkingDepth,
   ToolCategoryId,
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
@@ -39,6 +41,7 @@ function createSnapshot(overrides: Partial<CodingSessionSnapshot> = {}): CodingS
 function createToolContext(args: {
   snapshot: CodingSessionSnapshot
   hasExecuteAccess?: boolean
+  thinkingDepth?: ThinkingDepth
   runVerificationPlan?: () => Promise<WorkspaceVerificationRunResult>
   onRecordVerificationPlanResult?: (result: WorkspaceVerificationRunResult) => void
 }): ToolContext {
@@ -55,6 +58,14 @@ function createToolContext(args: {
     isToolSystemEnabled: () => true,
     codingSession: {
       getSnapshot: () => args.snapshot,
+      buildReminderInput: (options?: { autoVerificationMode?: AutoVerificationMode }) => ({
+        toolContext: null as unknown as ToolContext,
+        snapshot: args.snapshot,
+        editVersion: 1,
+        autoVerificationMode: options?.autoVerificationMode,
+        thinkingDepth: args.thinkingDepth,
+        capabilityToolNames: () => [],
+      }),
       hasToolCategoryAccess: (category: ToolCategoryId) =>
         category === 'workspace-execute' ? (args.hasExecuteAccess ?? true) : true,
       recordVerificationPlanResult: (result: WorkspaceVerificationRunResult) => {
@@ -186,6 +197,27 @@ test('runAutomaticVerification returns a follow-up reminder in remind mode', asy
   assert.match(result.followupMessage ?? '', /src\/main\.ts/)
 })
 
+test('runAutomaticVerification suppresses remind-mode follow-up at low thinking depth', async () => {
+  const snapshot = createSnapshot()
+  let verificationRan = false
+  const result = await runAutomaticVerification({
+    mode: 'remind',
+    toolContext: createToolContext({
+      snapshot,
+      thinkingDepth: 'fast',
+      runVerificationPlan: async () => {
+        verificationRan = true
+        return createPassedVerificationRun()
+      },
+    }),
+  })
+
+  assert.equal(verificationRan, false)
+  assert.equal(result.result, null)
+  assert.equal(result.followupMessage, null)
+  assert.equal(snapshot.verificationReminderIssuedForCurrentEdits, false)
+})
+
 test('runAutomaticVerification only emits the remind-mode follow-up once per edit version', async () => {
   const snapshot = createSnapshot()
   const toolContext = createToolContext({ snapshot })
@@ -283,6 +315,34 @@ test('runAutomaticVerification blocks completion while a verification failure is
   assert.match(result.followupMessage ?? '', /最近一次验证没有通过/)
   assert.match(result.followupMessage ?? '', /bun test/)
   assert.match(result.followupMessage ?? '', /expected true to be false/)
+})
+
+test('runAutomaticVerification suppresses active failure follow-up at low thinking depth', async () => {
+  const snapshot = createSnapshot({
+    needsVerificationCommand: false,
+    latestVerificationStatus: 'failed',
+    activeVerificationFailure: {
+      command: 'bun test',
+      status: 'failed',
+      issues: ['expected true to be false'],
+    },
+  })
+  let verificationRan = false
+  const result = await runAutomaticVerification({
+    mode: 'standard',
+    toolContext: createToolContext({
+      snapshot,
+      thinkingDepth: 'fast',
+      runVerificationPlan: async () => {
+        verificationRan = true
+        return createPassedVerificationRun()
+      },
+    }),
+  })
+
+  assert.equal(verificationRan, false)
+  assert.equal(result.result, null)
+  assert.equal(result.followupMessage, null)
 })
 
 test('runAutomaticVerification short-circuits when abortSignal is already aborted', async () => {

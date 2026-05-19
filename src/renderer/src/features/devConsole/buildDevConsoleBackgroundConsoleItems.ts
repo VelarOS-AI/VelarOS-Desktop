@@ -2,7 +2,6 @@ import type { SelfIterationEventRecord, SelfIterationTargetDiagnostic, SelfItera
 import type { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { ChatTraceTone, TraceTurnActivitySummary } from '@utils/chat/chatTrace.utils'
 import type { BackgroundConsoleItem, BackgroundConsoleTone } from '@/features/devConsole/components/BackgroundConsoleOverlay'
-import type { ClosedLoopPreparationMessageKey } from '@/features/devConsole/models/devConsolePageState.types'
 import type { SelfIterationExternalTaskDecision } from '@/features/devConsole/selfIteration/selfIterationExternalTaskDecision'
 
 function toneForTraceActivity(tone: ChatTraceTone): BackgroundConsoleTone {
@@ -110,8 +109,6 @@ function labelForEventKind(kind: SelfIterationEventRecord['kind'], translate: Tr
 
 export interface DevConsoleBackgroundConsoleDeps {
   translate: Translate
-  closedLoopPreparationKey: Nullable<ClosedLoopPreparationMessageKey>
-  activeSelfRunObjective: Nullable<string>
   targetState: Nullable<SelfIterationTargetProcessState>
   targetDiagnostic: Nullable<SelfIterationTargetDiagnostic>
   latestTraceTurnSummary?: TraceTurnActivitySummary
@@ -122,24 +119,13 @@ export interface DevConsoleBackgroundConsoleDeps {
   formatTargetWatchdogStatus: (status: string | undefined) => string
 }
 
-/** Aggregate closed-loop bookkeeping into background console rows shown in Dev Console overlay. */
+/** 汇总可观测运行状态，渲染为 Dev Console 后台控制台条目。 */
 export function buildDevConsoleBackgroundConsoleItems(
   deps: DevConsoleBackgroundConsoleDeps,
 ): BackgroundConsoleItem[] {
   const items: BackgroundConsoleItem[] = []
   const now = Date.now()
   const t = deps.translate
-
-  if (deps.closedLoopPreparationKey) {
-    items.push({
-      id: 'dev-console.closed-loop.prepare',
-      tone: deps.isStreaming ? 'active' : 'default',
-      createdAt: now,
-      label: t('devConsole.backgroundConsoleActive'),
-      title: t(deps.closedLoopPreparationKey),
-      summary: deps.activeSelfRunObjective,
-    })
-  }
 
   const latestTurn = deps.latestTraceTurnSummary
   if (latestTurn) {

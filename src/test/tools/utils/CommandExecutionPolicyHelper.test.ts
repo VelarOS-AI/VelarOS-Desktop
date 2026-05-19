@@ -16,6 +16,22 @@ test('analyzeCommandExecution marks dangerous commands for confirmation', () => 
   assert.match(plan.dangerousReason ?? '', /sudo|高风险|提权/)
 })
 
+test('analyzeCommandExecution treats destructive git and rm commands as high risk', () => {
+  const resetPlan = analyzeCommandExecution('git reset HEAD')
+  const removePlan = analyzeCommandExecution('rm -rf dist')
+  const absoluteMutationPlan = analyzeCommandExecution('rm /tmp/outside-workspace.txt')
+
+  assert.equal(resetPlan.isDangerous, true)
+  assert.equal(resetPlan.shouldRequestConfirmation, true)
+  assert.match(resetPlan.dangerousReason ?? '', /Git|重置/)
+  assert.equal(removePlan.isDangerous, true)
+  assert.equal(removePlan.shouldRequestConfirmation, true)
+  assert.match(removePlan.dangerousReason ?? '', /递归删除/)
+  assert.equal(absoluteMutationPlan.isDangerous, true)
+  assert.equal(absoluteMutationPlan.shouldRequestConfirmation, true)
+  assert.match(absoluteMutationPlan.dangerousReason ?? '', /绝对路径/)
+})
+
 test('analyzeCommandExecution detects long-running background commands and ports', () => {
   const plan = analyzeCommandExecution('npm run dev -- --port 3000')
   const message = buildBackgroundCommandConfirmationMessage(

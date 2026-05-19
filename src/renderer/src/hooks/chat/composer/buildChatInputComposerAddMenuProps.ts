@@ -1,6 +1,11 @@
 import type { CascadingMenuSubmenuLayout } from '@velaros/ui-foundation'
 
-import type { ChatPromptFeatureId } from '@shared/types'
+import type {
+  AgentExperienceMode,
+  ChatPromptFeatureId,
+  SessionPermissionApprovalMode,
+  ThinkingDepth,
+} from '@shared/types'
 import {
   type ChatInputManualTestPromptOption,
   type ChatInputSkillOption,
@@ -21,6 +26,14 @@ export interface ChatInputComposerAddMenuBridgeInput {
   setComposerOfficeDetailOpen: (open: boolean) => void
   onSelectFilesClick: () => void
   hasOrchestratorControl: boolean
+  hasExecutionModeControl: boolean
+  hasPermissionControl: boolean
+  agentExperienceMode: AgentExperienceMode
+  teamModeAvailable: boolean
+  teamModeUnavailableReason?: string
+  thinkingDepth: ThinkingDepth
+  thinkingDepthOptions: Array<{ value: ThinkingDepth; label: string }>
+  permissionApprovalMode: SessionPermissionApprovalMode
   canUseOrchestrator: boolean
   canAttachFiles: boolean
   canTogglePromptFeatures: boolean
@@ -32,6 +45,9 @@ export interface ChatInputComposerAddMenuBridgeInput {
   availableSkills: ChatInputSkillOption[]
   selectedSkillIdSet: ReadonlySet<string>
   updateOrchestratorMode: ComposerAddMenuProps['orchestrator']['updateOrchestratorMode']
+  updateAgentExperienceMode: ComposerAddMenuProps['execution']['updateAgentExperienceMode']
+  updatePermissionApprovalMode: ComposerAddMenuProps['execution']['updatePermissionApprovalMode']
+  updateThinkingDepth: ComposerAddMenuProps['execution']['updateThinkingDepth']
   updatePromptFeature: ComposerAddMenuProps['features']['updatePromptFeature']
   updatePromptFeatureGroup: ComposerAddMenuProps['features']['updatePromptFeatureGroup']
   updateSelectedSkill: ComposerAddMenuProps['features']['updateSelectedSkill']
@@ -47,52 +63,41 @@ export function buildChatInputComposerAddMenuProps(
     return null
   }
 
-    const objectAssemblySource50 = input
-  const { disabled, t, menuOpen, onMenuOpenChange, activeSubmenuId, onActiveSubmenuChangeFromCascading, onCloseSubmenus, submenuLayout = 'flyout', composerOfficeDetailOpen, setComposerOfficeDetailOpen } = objectAssemblySource50
-  const { onSelectFilesClick, hasOrchestratorControl, canUseOrchestrator, canAttachFiles, canTogglePromptFeatures, canToggleSkills, manualTestPrompts, isOrchestratorModeActive, selectedPromptFeatures, hasOfficeFeatureSelected } = objectAssemblySource50
-  const { availableSkills, selectedSkillIdSet, updateOrchestratorMode, updatePromptFeature, updatePromptFeatureGroup, updateSelectedSkill, handleTogglePluginFeature, handleSelectManualTestPrompt } = objectAssemblySource50
-
   return {
     chrome: {
-      disabled,
-      t,
-      anchorMenuLabel: t('chat.composerAddMenu'),
+      disabled: input.disabled,
+      t: input.t,
+      anchorMenuLabel: input.t('chat.composerAddMenu'),
     },
     menu: {
-      menuOpen,
-      onMenuOpenChange,
-      activeSubmenuId,
-      onActiveSubmenuChangeFromCascading,
-      onCloseSubmenus,
-      submenuLayout,
+      menuOpen: input.menuOpen,
+      onMenuOpenChange: input.onMenuOpenChange,
+      activeSubmenuId: input.activeSubmenuId,
+      onActiveSubmenuChangeFromCascading: input.onActiveSubmenuChangeFromCascading,
+      onCloseSubmenus: input.onCloseSubmenus,
+      submenuLayout: input.submenuLayout ?? 'flyout',
     },
     attachments: {
-      showAddFilesItem: canAttachFiles,
-      onSelectFilesClick,
+      showAddFilesItem: input.canAttachFiles,
+      onSelectFilesClick: input.onSelectFilesClick,
+    },
+    execution: {
+      ...input,
+      showExecutionModeControl: input.hasExecutionModeControl,
+      showPermissionControl: input.hasPermissionControl,
     },
     orchestrator: {
-      showOrchestratorToggle: hasOrchestratorControl,
-      canUseOrchestrator,
-      isOrchestratorModeActive,
-      updateOrchestratorMode,
+      showOrchestratorToggle: input.hasOrchestratorControl,
+      canUseOrchestrator: input.canUseOrchestrator,
+      isOrchestratorModeActive: input.isOrchestratorModeActive,
+      updateOrchestratorMode: input.updateOrchestratorMode,
     },
     features: {
-      showPromptFeatureToggles: canTogglePromptFeatures,
-      showPluginsSubmenu: canTogglePromptFeatures,
-      showSkillsSubmenu: canToggleSkills,
-      showTestsSubmenu: manualTestPrompts.length > 0,
-      composerOfficeDetailOpen,
-      setComposerOfficeDetailOpen,
-      selectedPromptFeatures,
-      hasOfficeFeatureSelected,
-      availableSkills,
-      manualTestPrompts,
-      selectedSkillIdSet,
-      updatePromptFeature,
-      updatePromptFeatureGroup,
-      updateSelectedSkill,
-      handleTogglePluginFeature,
-      handleSelectManualTestPrompt,
+      ...input,
+      showPromptFeatureToggles: input.canTogglePromptFeatures,
+      showPluginsSubmenu: input.canTogglePromptFeatures,
+      showSkillsSubmenu: input.canToggleSkills,
+      showTestsSubmenu: !input.manualTestPrompts.isEmpty,
     },
   }
 }

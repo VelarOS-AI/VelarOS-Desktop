@@ -1,13 +1,16 @@
 /**
  * i18n-backed label formatters for Dev Console target / runtime / watchdog status enums.
  */
-import { toStatusLabel } from '@/features/devConsole/devConsoleClosedLoopStage.utils'
 import type { MessageKey } from '@/i18n'
 
 export interface DevConsoleTargetStatusFormatters {
   formatTargetProcessStatus: (status: string | undefined) => string
   formatTargetRuntimeStatus: (status: string | undefined) => string
   formatTargetWatchdogStatus: (status: string | undefined) => string
+}
+
+function toStatusLabel(status: string): string {
+  return status.replace(/-/g, ' ')
 }
 
 export function createDevConsoleTargetStatusFormatters(

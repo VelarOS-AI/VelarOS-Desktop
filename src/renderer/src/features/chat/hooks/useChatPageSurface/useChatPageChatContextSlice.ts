@@ -33,8 +33,10 @@ type ChatRuntimePick = Pick<
   | 'restoreContextView'
   | 'stopStreaming'
   | 'currentSession'
-  | 'setSessionTeamStrategy'
-  | 'setSessionModel'
+  | 'setSessionThinkingDepth'
+  | 'setSessionAgentExperienceMode'
+  | 'setSessionPermissionApprovalMode'
+  | 'setSessionModelSelection'
   | 'trace'
   | 'conversationVersion'
   | 'hasOlderMessages'
@@ -48,13 +50,15 @@ type ChatRuntimePick = Pick<
 export interface UseChatPageChatContextSliceResult {
   i18n: Pick<ReturnType<typeof useI18n>, 't' | 'locale'>
   system: {
-    agentExperienceMode: ReturnType<typeof useSystemConfig>['execution']['agentExperienceMode']
     skillsEntries: ReturnType<typeof useSystemConfig>['skills']['config']['entries']
+    providerRuntimeConfigs: ReturnType<
+      typeof useSystemConfig
+    >['modelProvider']['providerRuntimeConfigs']
   }
   rendererPrefs: Pick<ReturnType<typeof useRendererPreferences>, 'debugFeaturesEnabled'>
   chatRuntime: ChatRuntimePick
   preflight: UseChatPagePreflightSliceResult
-  chatConfig: Pick<ReturnType<typeof useChatConfig>, 'config' | 'modelOptions' | 'isSaving'>
+  chatConfig: Pick<ReturnType<typeof useChatConfig>, 'config' | 'isSaving'>
   workspaceRefreshKey: number
 }
 
@@ -62,53 +66,32 @@ export function useChatPageChatContextSlice({
   onOpenSettingsLocation,
 }: UseChatPageChatContextSliceParams): UseChatPageChatContextSliceResult {
   const i18n = useI18n()
-  const { execution, skills } = useSystemConfig()
+  const { skills, modelProvider } = useSystemConfig()
   const { debugFeaturesEnabled } = useRendererPreferences()
 
-    const objectAssemblySource67 = useChat()
-  const { isStreaming, messages, queuedMessages, runtime, sendMessage, restoreContextView, resolveConfirmation, stopStreaming, rewindToMessage, currentSession } = objectAssemblySource67
-  const { setSessionTeamStrategy, setSessionModel, trace, conversationVersion, hasOlderMessages, isLoadingOlderMessages, loadOlderMessages, dismissStickyDockItem } = objectAssemblySource67
+  const chatRuntime = useChat()
 
   const preflight = useChatPagePreflightSlice({
     onOpenSettingsLocation,
-    runtimeStatus: runtime.status,
+    runtimeStatus: chatRuntime.runtime.status,
   })
 
-  const { config, modelOptions, isSaving: isModelSaving } = useChatConfig()
+  const { config, isSaving: isModelSaving } = useChatConfig()
   const workspaceRefreshKey = chatPageWorkspaceRefreshKey(
-    currentSession.workspaceVersion,
-    conversationVersion
+    chatRuntime.currentSession.workspaceVersion,
+    chatRuntime.conversationVersion
   )
 
   return {
     i18n: { t: i18n.t, locale: i18n.locale },
     system: {
-      agentExperienceMode: execution.agentExperienceMode,
       skillsEntries: skills.config.entries,
+      providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
     },
     rendererPrefs: { debugFeaturesEnabled },
-    chatRuntime: {
-      isStreaming,
-      messages,
-      queuedMessages,
-      runtime,
-      sendMessage,
-      restoreContextView,
-      stopStreaming,
-      rewindToMessage,
-      currentSession,
-      setSessionTeamStrategy,
-      setSessionModel,
-      trace,
-      conversationVersion,
-      hasOlderMessages,
-      isLoadingOlderMessages,
-      loadOlderMessages,
-      resolveConfirmation,
-      dismissStickyDockItem,
-    },
+    chatRuntime,
     preflight,
-    chatConfig: { config, modelOptions, isSaving: isModelSaving },
+    chatConfig: { config, isSaving: isModelSaving },
     workspaceRefreshKey,
   }
 }

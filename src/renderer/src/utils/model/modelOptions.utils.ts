@@ -1,15 +1,36 @@
 import {
+  ChatProviderPresets,
+  getDefaultProviderRuntimeConfig,
+  getModelProviderManifest,
+  getResolvedProviderModel,
+  getVisibleProviderModels,
+} from '@shared/constants/chat'
+import {
   AirJellyAutoModelId,
+  CustomModelProviderIds,
   isOpenRouterCompatibleProvider,
   OpenRouterFreeModelId,
 } from '@shared/constants/modelCatalog'
-import type { ChatProviderId } from '@shared/types'
+import type { AgentProviderRuntimeConfig, ChatConfig, ChatProviderId } from '@shared/types'
 import type { MessageKey } from '@/i18n'
+
+import {
+  getCachedProviderValidation,
+  getProviderValidationSignature,
+} from './providerValidation.utils'
 
 export interface ModelSelectOption {
   value: string
   label: string
   description?: string
+}
+
+export interface ProviderModelSelectOption {
+  value: ChatProviderId
+  label: string
+  description?: string
+  defaultModel: string
+  models: ModelSelectOption[]
 }
 
 export interface BuildComposerModelOptionsArgs {
@@ -66,4 +87,139 @@ export function buildComposerModelOptions({
       (option) => option.value !== resolvedSelectedModel && option.value !== AirJellyAutoModelId
     ),
   ]
+}
+
+function mergeChatConfigRuntime(
+  runtimeConfig: AgentProviderRuntimeConfig,
+  config: ChatConfig
+): AgentProviderRuntimeConfig {
+  if (runtimeConfig.provider !== config.provider) {
+    return runtimeConfig
+  }
+
+  return {
+    ...runtimeConfig,
+    enabled: true,
+    apiKey: config.apiKey || runtimeConfig.apiKey,
+    baseURL: config.baseURL || runtimeConfig.baseURL,
+    defaultModel: config.model || runtimeConfig.defaultModel,
+  }
+}
+
+function resolveRuntimeConfig(
+  provider: ChatProviderId,
+  config: ChatConfig,
+  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
+): AgentProviderRuntimeConfig {
+  const runtimeConfig =
+    providerRuntimeConfigs.find((item) => item.provider === provider) ??
+    getDefaultProviderRuntimeConfig(provider)
+
+  return mergeChatConfigRuntime(runtimeConfig, config)
+}
+
+export function isProviderRuntimeVisibleInChat(
+  runtimeConfig: AgentProviderRuntimeConfig
+): boolean {
+  if (!runtimeConfig.enabled) {
+    return false
+  }
+
+  const manifest = getModelProviderManifest(runtimeConfig.provider)
+  if (manifest.adapterKind === 'custom-js') {
+    return !(runtimeConfig.adapter?.source ?? '').isBlank
+  }
+
+  const effectiveApiKey = runtimeConfig.apiKey || manifest.defaultApiKey || ''
+  if (effectiveApiKey.isBlank) {
+    return false
+  }
+
+  const signature = getProviderValidationSignature(
+    runtimeConfig.provider,
+    effectiveApiKey,
+    runtimeConfig.baseURL || manifest.defaultBaseURL
+  )
+
+  return getCachedProviderValidation(signature)?.status === 'valid'
+}
+
+export function resolveEffectiveProviderModelSelection({
+  config,
+  providerRuntimeConfigs,
+  selectedProvider,
+  selectedModel,
+}: {
+  config: ChatConfig
+  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
+  selectedProvider: Nullable<ChatProviderId>
+  selectedModel: string
+}): { provider: ChatProviderId; model: string } {
+  const provider = selectedProvider ?? config.provider
+  const runtimeConfig = resolveRuntimeConfig(provider, config, providerRuntimeConfigs)
+  const defaultModel = provider === config.provider ? config.model : runtimeConfig.defaultModel
+
+  return {
+    provider,
+    model: getResolvedProviderModel(provider, selectedModel || defaultModel || undefined),
+  }
+}
+
+export function buildAvailableProviderModelOptions({
+  config,
+  providerRuntimeConfigs,
+  selectedProvider,
+  selectedModel,
+  t,
+}: {
+  config: ChatConfig
+  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
+  selectedProvider: Nullable<ChatProviderId>
+  selectedModel: string
+  t: Translate
+}): ProviderModelSelectOption[] {
+  const effectiveSelection = resolveEffectiveProviderModelSelection({
+    config,
+    providerRuntimeConfigs,
+    selectedProvider,
+    selectedModel,
+  })
+
+  return ChatProviderPresets.flatMap((preset): ProviderModelSelectOption[] => {
+    const runtimeConfig = resolveRuntimeConfig(preset.id, config, providerRuntimeConfigs)
+    if (!isProviderRuntimeVisibleInChat(runtimeConfig)) {
+      return []
+    }
+
+    const defaultModel = getResolvedProviderModel(
+      preset.id,
+      runtimeConfig.defaultModel || preset.defaultModel || undefined
+    )
+    const modelValues = [
+      CustomModelProviderIds.includes(preset.id) ? defaultModel : '',
+      ...getVisibleProviderModels(preset.id, preset.modelSuggestions),
+    ].filter((model, index, list) => !model.isBlank && list.indexOf(model) === index)
+    const baseOptions = modelValues.map((model) => createModelSelectOption(preset.id, model, t))
+    const models = buildComposerModelOptions({
+      provider: preset.id,
+      defaultModel,
+      selectedModel:
+        effectiveSelection.provider === preset.id ? effectiveSelection.model : defaultModel,
+      options: baseOptions,
+    })
+
+    if (models.isEmpty) {
+      return []
+    }
+
+    return [
+      {
+        value: preset.id,
+        label: preset.label,
+        description: preset.description,
+        defaultModel,
+        models,
+      },
+    ]
+  })
 }

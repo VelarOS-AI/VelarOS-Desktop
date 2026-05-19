@@ -10,6 +10,7 @@ VelarOS 的长期目标是成为面向 AI 产品的 Agent OS Kernel。当前阶�
 - 通用规则：[docs/rules.md](./docs/rules.md)
 - 渲染层规则：[docs/renderer-rules.md](./docs/renderer-rules.md)
 - 服务层规则：[docs/service-rules.md](./docs/service-rules.md)
+- 命令说明：[docs/package-scripts.md](./docs/package-scripts.md)
 - 桌面验证产品专项：[docs/desktop-runtime.md](./docs/desktop-runtime.md)
 - WebStorm Tailwind 进程风暴处置：[docs/webstorm-tailwind-process-storm.md](./docs/webstorm-tailwind-process-storm.md)
 
@@ -59,6 +60,7 @@ WebStorm 里优先把 Tailwind 入口显式配置为 `src/renderer/src/index.css
 - 构建：`bun run build`
 - 类型检查：`bun run typecheck`
 - 完整检查：`bun run check`
+- 查询命令用途：`bun run scripts:help`
 - 格式化：`bun run format`
 
 不要使用 `npm`、`pnpm` 或 `yarn` 作为日常开发入口。
@@ -69,8 +71,9 @@ WebStorm 里优先把 Tailwind 入口显式配置为 `src/renderer/src/index.css
 bun install
 bun run dev
 bun run typecheck
+bun run scripts:help
+bun run quality:changed
 bun run check
-bun run dev
 ```
 
 ## 开发约定

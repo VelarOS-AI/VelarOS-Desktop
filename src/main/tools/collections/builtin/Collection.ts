@@ -1,7 +1,12 @@
 import { createAskUserTool } from '../../../execution/domain/AskUserTool'
 import { createRequestConfirmationTool } from '../../../execution/domain/ConfirmationTool'
 
-import { disableToolCategories, enableToolCategories, viewToolMap } from './Categories'
+import {
+  disableToolCategories,
+  enableToolCategories,
+  listInactivePlugins,
+  viewToolMap,
+} from './Categories'
 import {
   readEvidence,
   readToolPayload,
@@ -21,6 +26,8 @@ import { suggestSystemToolInstall } from './SystemUtility'
 export const builtinTools = {
   /** 查看当前对话可用工具的完整地图。 */
   view_tool_map: viewToolMap,
+  /** 查询当前未开启插件，并可生成用户手动开启卡片。 */
+  list_inactive_plugins: listInactivePlugins,
   /** 按需取回压缩历史中的会话/工具 payload。 */
   retrieve_chat_context: retrieveChatContext,
   /** 搜索较早的可见聊天记录。 */

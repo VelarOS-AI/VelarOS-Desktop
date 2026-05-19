@@ -3,7 +3,7 @@ import type { ToolCategoryId } from './tool'
 import type { WorkspaceVerificationStatus } from './workspace'
 
 export type AgentExperienceMode = 'solo' | 'team'
-export type TeamStrategy = 'fast' | 'balanced' | 'deep'
+export type ThinkingDepth = 'fast' | 'balanced' | 'deep'
 export type AutoVerificationMode = 'off' | 'remind' | 'quick' | 'standard'
 export type TeamExecutionPhase =
   | 'understanding'
@@ -31,11 +31,11 @@ export interface TeamWorkerModelConfig {
   provider: TeamModelProviderTarget
   model: string
   allowedModels: string[]
-  maxSteps: number
+  maxSteps?: number
 }
 
-export type TeamStrategyModelConfig = Record<TeamWorkerType, TeamWorkerModelConfig>
-export type TeamModelMatrix = Record<TeamStrategy, TeamStrategyModelConfig>
+export type ThinkingDepthModelConfig = Record<TeamWorkerType, TeamWorkerModelConfig>
+export type TeamModelMatrix = Record<ThinkingDepth, ThinkingDepthModelConfig>
 
 export type TeamTaskKind = 'discover' | 'prepare' | 'mutate' | 'verify' | 'synthesize'
 
@@ -109,7 +109,7 @@ export interface PlanGraphPatch {
   writeScope: Nullable<string>
   successCriteria: string[]
   approvalPoints: string[]
-  budgetClass: TeamStrategy
+  budgetClass: ThinkingDepth
 }
 
 export interface WorkspaceWriteLease {

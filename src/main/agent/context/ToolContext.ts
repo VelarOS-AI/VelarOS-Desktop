@@ -5,10 +5,13 @@ import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 import { AppError } from '@shared/error'
 import type {
   MemoryRecord,
-  SystemPermissionConfig,
+  SessionPermissionApprovalMode,
+  ToolApprovalRiskLevel,
   ToolCategoryId,
+  ToolConfirmationDecisionOptions,
   WorkspaceVerificationPlan,
 } from '@shared/types'
+import { DefaultSessionPermissionApprovalMode } from '@shared/constants/config'
 import type { ToolAvailabilityScope } from '@shared/types'
 import type { KnowledgeSearchResult } from '@shared/types'
 
@@ -78,14 +81,13 @@ interface BuildToolContextArgs {
     | 'windowId'
     | 'sessionId'
     | 'locale'
+    | 'permissionApprovalMode'
     | 'selectedSkillIds'
     | 'developerContext'
   > &
     Partial<Pick<AgentConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>> & {
       browserSessionId?: LooseOptional<string>
     }
-  /** 系统权限配置。 */
-  permissions: SystemPermissionConfig
   /** 代码会话追踪器。 */
   codingSession: ToolCodingSessionApi
   /** 角色状态延迟读取器，允许工具上下文看到最新角色解析。 */
@@ -150,6 +152,52 @@ class ToolContextBuilder {
     private readonly selfIterationContextHelper = new SelfIterationToolContext()
   ) {}
 
+  private normalizePermissionApprovalMode(
+    mode: LooseOptional<SessionPermissionApprovalMode>
+  ): SessionPermissionApprovalMode {
+    return mode === 'full-access' ? 'full-access' : DefaultSessionPermissionApprovalMode
+  }
+
+  private resolveApprovalRisk(options?: ToolConfirmationDecisionOptions): ToolApprovalRiskLevel {
+    return options?.approvalRisk === 'high' ? 'high' : 'low'
+  }
+
+  private shouldAutoApproveConfirmation(
+    mode: SessionPermissionApprovalMode,
+    options?: ToolConfirmationDecisionOptions
+  ): boolean {
+    if (options?.requireManualApproval) {
+      return false
+    }
+
+    return mode === 'full-access' || this.resolveApprovalRisk(options) === 'low'
+  }
+
+  private buildSessionExecutionApi(
+    execution: LooseOptional<ToolExecutionApi>,
+    mode: SessionPermissionApprovalMode
+  ): Nullable<ToolExecutionApi> {
+    if (!execution) {
+      return null
+    }
+
+    return {
+      ...execution,
+      awaitConfirmation: async (message, abortSignal, options) =>
+        this.shouldAutoApproveConfirmation(mode, options)
+          ? undefined
+          : execution.awaitConfirmation(message, abortSignal, options),
+      awaitConfirmationDecision: async (message, abortSignal, options) =>
+        this.shouldAutoApproveConfirmation(mode, options)
+          ? {
+              approved: true,
+              message: null,
+              autoApproved: false,
+            }
+          : execution.awaitConfirmationDecision(message, abortSignal, options),
+    }
+  }
+
   /** 构建完整 ToolContext。 */
   public buildToolContext(args: BuildToolContextArgs): ToolContext {
     // Set 化权限和禁用工具，后续过滤时 O(1) 查询。
@@ -161,6 +209,9 @@ class ToolContextBuilder {
     const locale = args.config.locale ?? ('zh-CN')
     const selectedSkillIds = args.config.selectedSkillIds ?? []
     const developerContext = args.config.developerContext
+    const permissionApprovalMode = this.normalizePermissionApprovalMode(
+      args.config.permissionApprovalMode
+    )
     const runtime = args.config.provider
       ? ({
           provider: args.config.provider,
@@ -175,27 +226,10 @@ class ToolContextBuilder {
       args.workspaceRootService.getBrowserSiteContext(browserSessionId)
     const hasWorkspaceRoot = (): boolean =>
       args.workspaceRootService.hasActiveProjectRoot(sessionId) && !isBrowserModeActive()
-    const autoApproveHighImpactActions = args.permissions.allowFullAccess
-    // full access 模式下普通确认会自动批准；显式人工确认仍必须等待用户点击。
-    const execution: Nullable<ToolExecutionApi> =
-      args.execution && autoApproveHighImpactActions
-        ? {
-            ...args.execution,
-            awaitConfirmation: async () => undefined,
-            awaitConfirmationDecision: async (message, abortSignal, options) =>
-              options?.requireManualApproval
-                ? args.execution!.awaitConfirmationDecision(message, abortSignal, options)
-                : {
-                    approved: true,
-                    message: null,
-                    autoApproved: true,
-                  },
-          }
-        : args.execution || null
+    const execution = this.buildSessionExecutionApi(args.execution, permissionApprovalMode)
     // workspace/browser API 分别由专门 helper 负责，减少本类继续膨胀。
     const workspace = this.workspaceContextHelper.buildWorkspace({
       abortSignal: args.abortController.signal,
-      autoApproveHighImpactActions,
       execution,
       sessionId,
       workspaceRootService: args.workspaceRootService,

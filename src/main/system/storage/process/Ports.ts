@@ -254,7 +254,7 @@ class PortStore {
     }
   }
 
-  /** 解析正整数，失败返回 null。 */
+  /** 解析正整数。 */
   private parsePositiveInteger(value: string): Nullable<number> {
     const parsed = Number(value.trim())
     return Number.isInteger(parsed) && parsed > 0 ? parsed : null

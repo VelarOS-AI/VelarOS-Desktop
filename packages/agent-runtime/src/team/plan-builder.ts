@@ -4,7 +4,7 @@ import type {
   PlanGraphPatch,
   PlanTaskNode,
   StructuredTaskResult,
-  TeamStrategy,
+  ThinkingDepth,
   WorkspaceRootEntry,
 } from '@velaros/core/types'
 
@@ -36,7 +36,7 @@ class TeamPlanner {
   public buildPlan(
     intent: IntentEnvelope,
     taskSummary: string,
-    budgetClass: TeamStrategy,
+    budgetClass: ThinkingDepth,
     context: TeamPlanBuildContext = {}
   ): PlanGraphPatch {
     // workflow 是顶层分流：不同任务类型对应不同节点拓扑。
@@ -69,7 +69,7 @@ class TeamPlanner {
     intent: IntentEnvelope,
     failedNode: PlanTaskNode,
     failedResult: StructuredTaskResult,
-    budgetClass: TeamStrategy
+    budgetClass: ThinkingDepth
   ): PlanGraphPatch {
     return this.repairHelper.buildRepairPatch(intent, failedNode, failedResult, budgetClass)
   }
@@ -77,7 +77,7 @@ class TeamPlanner {
   /** 轻量 chat 计划：可选 browser 节点 + synthesize。 */
   private buildChatPlan(
     taskSummary: string,
-    budgetClass: TeamStrategy,
+    budgetClass: ThinkingDepth,
     needsBrowser: boolean,
     context: TeamPlanBuildContext
   ): PlanGraphPatch {
@@ -117,7 +117,7 @@ class TeamPlanner {
   /** 架构计划：收集上下文/可选浏览器检查，然后综合输出方案。 */
   private buildArchitecturePlan(
     taskSummary: string,
-    budgetClass: TeamStrategy,
+    budgetClass: ThinkingDepth,
     needsBrowser: boolean,
     context: TeamPlanBuildContext
   ): PlanGraphPatch {
@@ -171,7 +171,7 @@ class TeamPlanner {
   /** 代码计划：发现 -> 修改 -> 验证 -> 可选浏览器验证 -> 汇总。 */
   private buildCodingPlan(
     taskSummary: string,
-    budgetClass: TeamStrategy,
+    budgetClass: ThinkingDepth,
     requiresApproval: boolean,
     needsBrowser: boolean,
     context: TeamPlanBuildContext
@@ -299,7 +299,7 @@ class TeamPlanner {
   /** 多项目代码计划：每个项目独立 discover/mutate/verify，最后统一 synthesize。 */
   private buildMultiProjectCodingPlan(
     taskSummary: string,
-    budgetClass: TeamStrategy,
+    budgetClass: ThinkingDepth,
     requiresApproval: boolean,
     needsBrowser: boolean,
     context: TeamPlanBuildContext,
@@ -435,7 +435,7 @@ class TeamPlanner {
   /** 系统任务计划：准备上下文 -> 执行系统操作 -> 汇总。 */
   private buildSystemPlan(
     taskSummary: string,
-    budgetClass: TeamStrategy,
+    budgetClass: ThinkingDepth,
     requiresApproval: boolean,
     needsBrowser: boolean,
     context: TeamPlanBuildContext

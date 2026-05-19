@@ -2,12 +2,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { pickLatestClosedLoopStageFromEvents } from '../../../../renderer/src/features/devConsole/models/devConsolePageClosedLoopDerived'
 import { draftResumeBrief, draftTargetDiagnostic } from '../../../../renderer/src/features/devConsole/models/devConsolePageComposerDrafts'
-import {
-  pickLatestAssistantPromotionIntent,
-  stripPromotionIntentFromAssistantMessages,
-} from '../../../../renderer/src/features/devConsole/models/devConsolePagePromotionMessages'
 import {
   conversationScrollKey,
   targetChatScrollKey,
@@ -21,7 +16,7 @@ import {
 import { worktreeGitRefreshKey } from '../../../../renderer/src/features/devConsole/models/devConsolePageWorktreeGitDerived'
 import { pickLatestExternalTaskDecision } from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationExternalTaskDecision'
 import type { MessageKey } from '../../../../renderer/src/i18n'
-import type { ChatMessage, SelfIterationEventRecord, SelfIterationTargetChatResult } from '../../../../shared/types'
+import type { SelfIterationEventRecord, SelfIterationTargetChatResult } from '../../../../shared/types'
 
 function minimalTargetChatResult(overrides: Partial<SelfIterationTargetChatResult> = {}): SelfIterationTargetChatResult {
   return {
@@ -86,29 +81,6 @@ function event(overrides: Partial<SelfIterationEventRecord> = {}): SelfIteration
     ...overrides,
   }
 }
-
-test('pickLatestClosedLoopStageFromEvents returns first event with a closed-loop stage payload', () => {
-  const snapshot = pickLatestClosedLoopStageFromEvents([
-    event({ payload: { stage: 'unknown' }, createdAt: 1 }),
-    event({ payload: { stage: 'prepare-target' }, summary: 'prep', createdAt: 2 }),
-    event({ payload: { stage: 'dispatch-model' }, summary: 'late', createdAt: 3 }),
-  ])
-  assert.deepEqual(snapshot, {
-    stage: 'prepare-target',
-    summary: 'prep',
-    createdAt: 2,
-  })
-})
-
-test('pickLatestClosedLoopStageFromEvents returns null when no stage matches', () => {
-  assert.equal(
-    pickLatestClosedLoopStageFromEvents([
-      event({ payload: { stage: 'not-a-stage' } }),
-      event({ payload: {} }),
-    ]),
-    null
-  )
-})
 
 test('conversationScrollKey joins all parts in fixed order', () => {
   assert.equal(
@@ -246,64 +218,6 @@ test('pickLatestExternalTaskDecision reports passed external tasks as stopped', 
 
   assert.equal(decision?.recommendedAction, 'stop-passed')
   assert.equal(decision?.repairRequest, null)
-})
-
-test('stripPromotionIntentFromAssistantMessages strips marker lines from assistant text blocks', () => {
-  const messages: ChatMessage[] = [
-    {
-      id: 'u1',
-      role: 'user',
-      blocks: [{ type: 'text', text: 'hi' }],
-      timestamp: 1,
-    },
-    {
-      id: 'a1',
-      role: 'assistant',
-      blocks: [
-        {
-          type: 'text',
-          text: [
-            'ok',
-            'SELF_ITERATION_PROMOTION_INTENT: {"ready":true,"reason":"merge when ready"}',
-          ].join('\n'),
-        },
-      ],
-      timestamp: 2,
-    },
-  ]
-  const stripped = stripPromotionIntentFromAssistantMessages(messages)
-  assert.equal(stripped[0], messages[0])
-  assert.equal(stripped[1]?.blocks[0]?.type === 'text' ? stripped[1].blocks[0].text : '', 'ok')
-})
-
-test('pickLatestAssistantPromotionIntent prefers the latest assistant message', () => {
-  const messages: ChatMessage[] = [
-    {
-      id: 'a-old',
-      role: 'assistant',
-      blocks: [
-        {
-          type: 'text',
-          text: 'SELF_ITERATION_PROMOTION_INTENT: {"ready":true,"reason":"old"}',
-        },
-      ],
-      timestamp: 1,
-    },
-    {
-      id: 'a-new',
-      role: 'assistant',
-      blocks: [
-        {
-          type: 'text',
-          text: 'SELF_ITERATION_PROMOTION_INTENT: {"ready":true,"reason":"new"}',
-        },
-      ],
-      timestamp: 2,
-    },
-  ]
-  const latest = pickLatestAssistantPromotionIntent(messages)
-  assert.equal(latest?.messageId, 'a-new')
-  assert.equal(latest?.intent.reason, 'new')
 })
 
 test('appendTargetChatSlice appends user and assistant rows', () => {

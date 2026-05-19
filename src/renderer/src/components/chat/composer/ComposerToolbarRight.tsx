@@ -46,6 +46,7 @@ export interface ComposerToolbarRightStopProps {
 
 export interface ComposerToolbarRightProps {
   chrome: ComposerToolbarRightChromeProps
+  submitSlot?: ReactNode
   voice: ComposerToolbarRightVoiceProps
   send: ComposerToolbarRightSendProps
   stop: ComposerToolbarRightStopProps
@@ -53,6 +54,7 @@ export interface ComposerToolbarRightProps {
 
 export function ComposerToolbarRight({
   chrome: { rightActions },
+  submitSlot,
   voice: {
     showVoiceInput,
     voiceInputLabel,
@@ -94,7 +96,8 @@ export function ComposerToolbarRight({
           )}
         </IconButton>
       )}
-      {showSendButton && (
+      {submitSlot}
+      {!submitSlot && showSendButton && (
         <IconButton
           label={sendButtonTitle}
           title={sendButtonTitle}
@@ -112,7 +115,7 @@ export function ComposerToolbarRight({
           )}
         </IconButton>
       )}
-      {showStopButton && onStop && (
+      {!submitSlot && showStopButton && onStop && (
         <IconButton
           variant="outline"
           size="icon"

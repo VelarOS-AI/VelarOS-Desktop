@@ -6,7 +6,7 @@ import { defineConfig } from 'electron-vite'
 
 import { createRendererBuildCspPlugin, rendererDevCsp } from './dev/electron-vite/rendererCsp'
 import {
-  createDevComponentBoundaryVitePlugin,
+  createDevBindDataComponentVitePlugin,
   createDevScopedName,
 } from './dev/electron-vite/rendererDevSupport'
 
@@ -17,16 +17,11 @@ function isEnabledEnv(value: string | undefined): boolean {
 export default defineConfig(({ mode }) => {
   const enableDevSourceMaps = isEnabledEnv(process.env.VELAROS_DEV_SOURCEMAP)
   const enableSourceMaps = mode !== 'production' && (mode !== 'development' || enableDevSourceMaps)
-  const enableAirJelly = mode !== 'production'
-  const enableDevComponentBoundary =
-    mode === 'development' && isEnabledEnv(process.env.VELAROS_DEV_COMPONENT_BOUNDARY)
-  const define = {
-    __VELAROS_ENABLE_AIRJELLY__: JSON.stringify(enableAirJelly),
-  }
+  const enableDevBindDataComponent =
+    mode === 'development' && isEnabledEnv(process.env.VELAROS_DEV_BIND_DATA_COMPONENT)
 
   return {
     main: {
-      define,
       build: {
         // Exclude internal ESM workspaces from externalization so Vite bundles
         // them as CJS-compatible code for Electron's main-process require.
@@ -70,7 +65,6 @@ export default defineConfig(({ mode }) => {
       },
     },
     preload: {
-      define,
       build: {
         externalizeDeps: {
           exclude: ['@velaros/core', '@velaros/ipc'],
@@ -86,7 +80,6 @@ export default defineConfig(({ mode }) => {
       },
     },
     renderer: {
-      define,
       server: {
         headers: {
           'Content-Security-Policy': rendererDevCsp,
@@ -157,7 +150,7 @@ export default defineConfig(({ mode }) => {
       },
       plugins: [
         createRendererBuildCspPlugin(),
-        ...(enableDevComponentBoundary ? [createDevComponentBoundaryVitePlugin()] : []),
+        ...(enableDevBindDataComponent ? [createDevBindDataComponentVitePlugin()] : []),
         react(),
         tailwindcss(),
       ],

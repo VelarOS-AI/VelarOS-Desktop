@@ -26,7 +26,7 @@ function listViolations() {
   let output = ''
   try {
     output = execSync(
-      'node packages/arch-guard/bin/arch-guard.mjs run --no-baseline --only velaros/code-style/prefer-prototype-extensions',
+      'bun --conditions=source packages/arch-guard/src/bin.ts run --no-baseline --only velaros/code-style/prefer-prototype-extensions',
       { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 32 * 1024 * 1024 }
     ).toString()
   } catch (error) {

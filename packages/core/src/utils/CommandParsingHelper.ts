@@ -1,3 +1,5 @@
+import { isPresent } from '../typeGuards'
+
 function tokenizeShellCommand(command: string): string[] {
   const tokens: string[] = []
   let current = ''

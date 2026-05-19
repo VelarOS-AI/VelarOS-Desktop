@@ -84,6 +84,7 @@ function extractNoticeFields(result: unknown): {
     'workspaceAutoApprovalNotice',
     'workspaceSwitchSuggestion',
     'capabilityAutoApprovalNotice',
+    'pluginEnableSuggestion',
   ] as const
 
   const kindMap: Record<string, NoticeLike['kind']> = {
@@ -91,6 +92,7 @@ function extractNoticeFields(result: unknown): {
     workspaceAutoApprovalNotice: 'workspace-auto-approval',
     workspaceSwitchSuggestion: 'workspace-switch',
     capabilityAutoApprovalNotice: 'capability-auto-approval',
+    pluginEnableSuggestion: 'plugin-enable-suggestion',
   }
 
   const cleanRecord: Record<string, unknown> = {}

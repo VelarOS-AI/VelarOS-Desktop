@@ -1,10 +1,46 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
-import { test } from 'bun:test'
+import { afterEach, beforeEach, test } from 'bun:test'
 
-import { buildComposerModelOptions } from '../../../renderer/src/utils/model/modelOptions.utils'
+import {
+  buildAvailableProviderModelOptions,
+  buildComposerModelOptions,
+} from '../../../renderer/src/utils/model/modelOptions.utils'
+import {
+  getProviderValidationSignature,
+  rememberProviderValidation,
+} from '../../../renderer/src/utils/model/providerValidation.utils'
+import type { AgentProviderRuntimeConfig, ChatConfig } from '../../../shared/types'
 
-import '../../../shared/extensions'
+const fakeStorage = new Map<string, string>()
+const fakeLocalStorage = {
+  getItem: (key: string) => fakeStorage.get(key) ?? null,
+  setItem: (key: string, value: string) => {
+    fakeStorage.set(key, value)
+  },
+  removeItem: (key: string) => {
+    fakeStorage.delete(key)
+  },
+  clear: () => fakeStorage.clear(),
+}
+const globals = globalThis as Record<string, unknown>
+const t = (key: string) => key
+
+beforeEach(() => {
+  fakeStorage.clear()
+  if (!globals.window) {
+    globals.window = { localStorage: fakeLocalStorage }
+    return
+  }
+
+  ;(globals.window as Record<string, unknown>).localStorage = fakeLocalStorage
+})
+
+afterEach(() => {
+  fakeStorage.clear()
+})
 
 test('composer model options replace AirJelly auto with resolved runtime model', () => {
   assert.deepEqual(
@@ -30,4 +66,50 @@ test('composer model options keep non-AirJelly options unchanged', () => {
     }),
     options
   )
+})
+
+test('available provider model options only expose validated runtime providers', () => {
+  const config: ChatConfig = {
+    provider: 'openrouter',
+    apiKey: 'openrouter-key',
+    baseURL: 'https://openrouter.ai/api/v1',
+    model: 'openrouter/auto',
+    systemPromptAppend: '',
+  }
+  const providerRuntimeConfigs: AgentProviderRuntimeConfig[] = [
+    {
+      provider: 'openrouter',
+      enabled: true,
+      apiKey: 'openrouter-key',
+      baseURL: 'https://openrouter.ai/api/v1',
+      defaultModel: 'openrouter/auto',
+    },
+    {
+      provider: 'openai',
+      enabled: true,
+      apiKey: 'openai-key',
+      baseURL: 'https://api.openai.com/v1',
+      defaultModel: 'gpt-5.5',
+    },
+  ]
+
+  rememberProviderValidation(
+    getProviderValidationSignature('openrouter', 'openrouter-key', 'https://openrouter.ai/api/v1'),
+    'valid',
+    null
+  )
+
+  const options = buildAvailableProviderModelOptions({
+    config,
+    providerRuntimeConfigs,
+    selectedProvider: null,
+    selectedModel: '',
+    t,
+  })
+
+  assert.deepEqual(
+    options.map((option) => option.value),
+    ['openrouter']
+  )
+  assert.equal(options[0]?.defaultModel, 'openrouter/auto')
 })

@@ -157,20 +157,6 @@ const PromptFeatureGroupManifestDefinitions = [
     parentId: 'office',
   },
   {
-    id: 'office-pdf-convert',
-    featureIds: ['office-pdf-convert'],
-    labelKey: 'chat.composerPluginPdfConvert',
-    iconId: 'pdf',
-    parentId: 'office',
-  },
-  {
-    id: 'office-pdf-edit',
-    featureIds: ['office-pdf-edit'],
-    labelKey: 'chat.composerPluginPdfEdit',
-    iconId: 'pdf',
-    parentId: 'office',
-  },
-  {
     id: 'office-latex-pdf',
     featureIds: ['office-latex-pdf'],
     labelKey: 'chat.composerPluginLatexPdf',

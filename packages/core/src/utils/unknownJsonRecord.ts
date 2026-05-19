@@ -14,7 +14,7 @@ export function asRecord(value: unknown): Nullable<Record<string, unknown>> {
 /** 别名，语义同 {@link asRecord}。 */
 export { asRecord as readRecord }
 
-/** 裁剪后非空字符串；缺失、非 string、或裁剪后为空白时返回 null。 */
+/** 读取裁剪后的非空字符串。 */
 export function readString(record: LooseOptional<Record<string, unknown>>, key: string): Nullable<string> {
   if (!record ||!isString(record[key])) {
     return null

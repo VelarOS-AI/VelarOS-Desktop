@@ -1,4 +1,4 @@
-import type { AutoVerificationMode, ToolCategoryId } from '@velaros/core/types'
+import type { AutoVerificationMode, ThinkingDepth, ToolCategoryId } from '@velaros/core/types'
 
 export interface CodingVerificationFailure {
   command: string
@@ -14,10 +14,7 @@ export interface CodingSessionSnapshot {
   needsVerificationCommand: boolean
   reminderIssuedForCurrentEdits: boolean
   verificationReminderIssuedForCurrentEdits?: boolean
-  // 主进程 src/main/tools/ToolContextTypes.ts 上的同名字段是 `T | null`；这里之前用 LooseOptional
-  // 引入了 undefined 的可能性，让 ToolBroker 把 agent-runtime 的 snapshot 喂给 main 的契约时
-  // 总是因为"undefined 不能 narrow 到 null"而 TS2322。统一两侧表示——内部 LooseOptional 字段在
-  // getSnapshot 里用 `?? null` 收敛。
+  // 与主进程 snapshot 契约保持一致，避免跨包赋值时丢失收敛边界。
   latestVerificationStatus: Nullable<'failed' | 'passed' | 'timed-out' | 'unknown'>
   activeVerificationFailure: Nullable<CodingVerificationFailure>
   /**
@@ -59,10 +56,16 @@ export interface RuntimeReminderInput {
   toolContext: unknown
   /** 当前 coding session 快照。 */
   snapshot: CodingSessionSnapshot
+  /** 当前 run 已开放的工具类别。 */
+  enabledToolCategories?: readonly ToolCategoryId[]
+  /** 允许模型自主决定是否沉淀记忆；为 false 时 finishing reminder 不提示主动写入。 */
+  memoryAutonomyEnabled?: boolean
   /** 当前编辑事务版本号；同一版本只允许 per-edit-version producer 发一次。 */
   editVersion: number
   /** 自动验证模式；仅部分 producer（如 verification-remind）在 when 中读取。 */
   autoVerificationMode?: AutoVerificationMode
+  /** 当前会话思考深度；低档位用于压制检查/验证/记忆类软提醒。 */
+  thinkingDepth?: ThinkingDepth
   /** 从 ToolCategory 派生工具名；reminder 文案应优先用它代替硬编码工具名。 */
   capabilityToolNames: ReminderCapabilityResolver
 }
@@ -81,6 +84,6 @@ export interface RuntimeReminderProducer {
   capabilities?: readonly ToolCategoryId[]
   /** 激活谓词；返回 false 时调度器跳过。 */
   when: (input: RuntimeReminderInput) => boolean
-  /** 渲染提示文本；返回 null/空字符串视为不发送。 */
+  /** 渲染提示文本；空文案视为不发送。 */
   render: (input: RuntimeReminderInput) => LooseOptional<string>
 }

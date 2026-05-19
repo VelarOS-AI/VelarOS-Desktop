@@ -13,6 +13,7 @@ import type {
   SystemMemoryConfig,
   SystemOverview,
   SystemToolPromptHint,
+  ThinkingDepth,
   ToolAvailabilityScope,
   ToolCategoryOverview,
   ToolDescriptor,
@@ -33,7 +34,6 @@ import {
 import {
   detectBrowserIntentHint,
   detectPlanRequestFromMessages,
-  detectWidgetRequestFromMessages,
   ProjectAiRulesPrompt,
   summarizeBrowserWorkspaceAssets,
 } from './prompt'
@@ -119,6 +119,7 @@ interface BuildRuntimePromptStateArgs {
   roleResolution: PromptStateRoleResolution
   messages: ModelMessage[]
   selectedPromptFeatures?: ChatPromptFeatureId[]
+  thinkingDepth?: LooseOptional<ThinkingDepth>
   stepBudget?: {
     turn: number
     maxSteps: number
@@ -149,6 +150,7 @@ class PromptStateBuilder {
     roleResolution,
     messages,
     selectedPromptFeatures,
+    thinkingDepth,
     stepBudget,
     memoryConfig,
   }: BuildRuntimePromptStateArgs): Promise<RuntimeStateContextResult> {
@@ -185,7 +187,6 @@ class PromptStateBuilder {
       ]),
     ]
     const selectedPromptFeatureSet = new Set(enabledPromptFeatures)
-    const detectedWidgetRequest = detectWidgetRequestFromMessages(messages)
     const userRequestedPlan =
       selectedPromptFeatureSet.has('plan') || detectPlanRequestFromMessages(messages)
     const browserModeActive = toolContext.isBrowserModeActive()
@@ -198,8 +199,7 @@ class PromptStateBuilder {
       browserToolsAvailable: browserToolsLoaded,
       browserToolsRequestable:
         roleResolution.allowedTools.includes('enter_browser_site') &&
-        (roleResolution.allowedTools.includes('enable_tool_categories') ||
-          roleResolution.allowedTools.includes('disable_tool_categories')),
+        roleResolution.allowedTools.includes('list_inactive_plugins'),
       currentBrowserUrl: (toNullable(browserContext?.url)),
     })
     const browserAssetSummary =
@@ -237,8 +237,6 @@ class PromptStateBuilder {
       .filter((entry) => entry.category.requiresExplicitEnable && !entry.tools.isEmpty)
     const autoPromptFeatures = [
       userRequestedPlan ? 'plan' : null,
-      browserIntentHint ? 'browser' : null,
-      detectedWidgetRequest ? 'widget' : null,
     ].filter((feature): feature is ChatPromptFeatureId => isPresent(feature))
     const hasInternalImplementationAccess =
       toolContext.developerContext === 'self-iteration-workbench'
@@ -261,6 +259,7 @@ class PromptStateBuilder {
       locale: toolContext.locale,
       roleLabel: roleResolution.label,
       workflowType: roleResolution.workflowType,
+      thinkingDepth: thinkingDepth ?? 'balanced',
       developerContext: (toNullable(toolContext.developerContext)),
       browserModeActive,
       browserUrl: (toNullable(browserContext?.url)),
@@ -341,8 +340,7 @@ class PromptStateBuilder {
         userRequestedPlan,
         selectedPromptFeatures: enabledPromptFeatures,
         hasSelectedPromptFeatures: !enabledPromptFeatures.isEmpty,
-        shouldInjectVisualWidgetPrompt:
-          selectedPromptFeatureSet.has('widget') || detectedWidgetRequest,
+        shouldInjectVisualWidgetPrompt: selectedPromptFeatureSet.has('widget'),
         hasExecutionPlan: !!executionPlanPreview,
         hasActiveContextArtifacts: activeContextArtifacts.length > 0,
         hasActiveContextGovernanceSuggestions:

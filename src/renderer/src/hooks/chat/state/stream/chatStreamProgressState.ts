@@ -20,6 +20,7 @@ import {
   getRunMarkerTurnMeta,
   setLastAssistantMessageRunMarker,
 } from './chatStreamRuntime.shared'
+import { markRunningToolCallsFinishedOnInterrupt } from './chatStreamToolState'
 
 export function applyPhaseState(
   session: ChatSession,
@@ -185,22 +186,27 @@ export function applyMaxStepsState(
     maxStepsTracePayload.summary = summary
   }
 
+  const traceSession = appendSessionTrace(
+    setLastAssistantMessageRunMarker(
+      createStoppedSession(session, {
+        status: 'max-steps',
+        teamPhase: null,
+        activeTurn: null,
+        lastRunFinishedAt: Date.now(),
+      }),
+      'max-steps',
+      summary,
+      turnMeta
+    ),
+    'max-steps',
+    maxStepsTracePayload,
+  )
+
   return {
     shouldStopStreaming: true,
-    session: appendSessionTrace(
-      setLastAssistantMessageRunMarker(
-        createStoppedSession(session, {
-          status: 'max-steps',
-          teamPhase: null,
-          activeTurn: null,
-          lastRunFinishedAt: Date.now(),
-        }),
-        'max-steps',
-        summary,
-        turnMeta
-      ),
-      'max-steps',
-      maxStepsTracePayload,
+    session: markRunningToolCallsFinishedOnInterrupt(
+      traceSession,
+      summary ?? session.runtime.lastError ?? ''
     ),
   }
 }
@@ -220,19 +226,19 @@ export function applyAbortedState(
     lastRunFinishedAt: Date.now(),
   })
 
+  const traceSession = appendSessionTrace(
+    setLastAssistantMessageRunMarker(stoppedSession, 'aborted', summary, turnMeta),
+    'aborted',
+    {
+      summary,
+    }
+  )
+
   return {
     shouldStopStreaming: true,
-    session: appendSessionTrace(
-      setLastAssistantMessageRunMarker(
-        stoppedSession,
-        'aborted',
-        summary,
-        turnMeta
-      ),
-      'aborted',
-      {
-        summary,
-      }
+    session: markRunningToolCallsFinishedOnInterrupt(
+      traceSession,
+      summary ?? session.runtime.lastError ?? ''
     ),
   }
 }

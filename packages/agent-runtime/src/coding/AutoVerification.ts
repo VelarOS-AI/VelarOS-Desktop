@@ -14,6 +14,7 @@ import type {
   RuntimeReminderConsumeResult,
   RuntimeReminderInput,
 } from '../reminders'
+import { shouldSuppressRuntimeReminder } from '../reminders/policy'
 import {
   renderAutomaticVerificationErrorReminder,
   renderFailedVerificationReminder,
@@ -31,7 +32,7 @@ interface AutoVerificationCodingSession {
       input: RuntimeReminderInput
     ) => Nullable<RuntimeReminderConsumeResult>
   }
-  buildReminderInput: (options?: {
+  buildReminderInput?: (options?: {
     autoVerificationMode?: AutoVerificationMode
   }) => RuntimeReminderInput
   finalizeReminderConsumeResult: (result: Nullable<RuntimeReminderConsumeResult>) => void
@@ -86,6 +87,27 @@ function buildCapabilityResolver(toolContext: AutoVerificationToolContext): Remi
 }
 
 const AUTO_VERIFY_TOOL_NAME = 'auto_verify'
+
+function buildAutoVerificationReminderInput(
+  toolContext: AutoVerificationToolContext,
+  mode: AutoVerificationMode,
+  capabilityToolNames: ReminderCapabilityResolver
+): RuntimeReminderInput {
+  const input = toolContext.codingSession.buildReminderInput?.({
+    autoVerificationMode: mode,
+  })
+  if (input) {
+    return input
+  }
+
+  return {
+    toolContext,
+    snapshot: toolContext.codingSession.getSnapshot(),
+    editVersion: 0,
+    autoVerificationMode: mode,
+    capabilityToolNames,
+  }
+}
 
 /**
  * 自动验证 (Auto-Verification) 模块说明
@@ -175,15 +197,20 @@ export async function runAutomaticVerification(args: {
   const capabilityToolNames = buildCapabilityResolver(args.toolContext)
   const sched = args.toolContext.codingSession.getReminderScheduler?.()
 
+  const buildInput = (mode: AutoVerificationMode): RuntimeReminderInput =>
+    buildAutoVerificationReminderInput(args.toolContext, mode, capabilityToolNames)
+
   const finishWithScheduler = (
     mode: AutoVerificationMode
   ): Nullable<AutoVerificationGateResult> => {
+    const input = buildInput(mode)
+    if (shouldSuppressRuntimeReminder(input)) {
+      return null
+    }
+
     if (!sched) {
       return null
     }
-    const input = args.toolContext.codingSession.buildReminderInput({
-      autoVerificationMode: mode,
-    })
     const out = sched.consume('finishing', input)
     args.toolContext.codingSession.finalizeReminderConsumeResult(out)
     if (!out) {
@@ -206,6 +233,12 @@ export async function runAutomaticVerification(args: {
         result: null,
       }
     }
+    if (shouldSuppressRuntimeReminder(buildInput(args.mode))) {
+      return {
+        followupMessage: null,
+        result: null,
+      }
+    }
     return {
       followupMessage: await augmentReminderWithDevEnvironment(
         renderFailedVerificationReminder({ snapshot, capabilityToolNames }),
@@ -223,6 +256,12 @@ export async function runAutomaticVerification(args: {
           fromScheduler.followupMessage ?? '',
           args.toolContext
         ),
+        result: null,
+      }
+    }
+    if (shouldSuppressRuntimeReminder(buildInput(args.mode))) {
+      return {
+        followupMessage: null,
         result: null,
       }
     }
@@ -251,6 +290,12 @@ export async function runAutomaticVerification(args: {
       }
     }
 
+    if (shouldSuppressRuntimeReminder(buildInput(args.mode))) {
+      return {
+        followupMessage: null,
+        result: null,
+      }
+    }
     args.toolContext.codingSession.recordVerificationReminderIssued?.()
     return {
       followupMessage: await augmentReminderWithDevEnvironment(
@@ -314,6 +359,12 @@ export async function runAutomaticVerification(args: {
           result,
         }
       }
+      if (shouldSuppressRuntimeReminder(buildInput(args.mode))) {
+        return {
+          followupMessage: null,
+          result,
+        }
+      }
       return {
         followupMessage: await augmentReminderWithDevEnvironment(
           renderFailedVerificationReminder({
@@ -340,6 +391,13 @@ export async function runAutomaticVerification(args: {
       result: null,
       error: appError.message,
     })
+
+    if (shouldSuppressRuntimeReminder(buildInput(args.mode))) {
+      return {
+        followupMessage: null,
+        result: null,
+      }
+    }
 
     return {
       followupMessage: await augmentReminderWithDevEnvironment(
@@ -372,17 +430,22 @@ async function pickLoopReminder(
   trigger: 'finishing' | 'post-tool',
   options: { autoVerificationMode: AutoVerificationMode }
 ): Promise<Nullable<string>> {
+  const capabilityToolNames = buildCapabilityResolver(toolContext)
+  const input = buildAutoVerificationReminderInput(
+    toolContext,
+    options.autoVerificationMode,
+    capabilityToolNames
+  )
+  if (shouldSuppressRuntimeReminder(input)) {
+    return null
+  }
+
   const sched = toolContext.codingSession.getReminderScheduler?.()
   if (!sched) {
     return null
   }
 
-  const out = sched.consume(
-    trigger,
-    toolContext.codingSession.buildReminderInput({
-      autoVerificationMode: options.autoVerificationMode,
-    })
-  )
+  const out = sched.consume(trigger, input)
   toolContext.codingSession.finalizeReminderConsumeResult(out)
   if (!out) {
     return null

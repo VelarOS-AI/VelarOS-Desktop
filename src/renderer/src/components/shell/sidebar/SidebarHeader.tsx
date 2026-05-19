@@ -32,6 +32,7 @@ export function SidebarHeader({ control }: SidebarHeaderProps): ReactElement {
       >
         {collapsed ? (
           <VelarSailMark
+            animated={false}
             className={styles.collapsedBrandMark}
             motion="steady"
             showWaves={false}

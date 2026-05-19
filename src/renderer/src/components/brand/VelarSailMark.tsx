@@ -1,9 +1,12 @@
 import { StyleUtils } from '@utils'
-import type { ReactElement } from 'react'
+import { useEffect, useState, type ReactElement } from 'react'
 
 import styles from '@/styles/components/brand/VelarSailMark.module.css'
 
 const cx = StyleUtils.bindCx(styles)
+
+const STEADY_PULSE_DURATION_MS = 3600
+const STEADY_PULSE_INTERVAL_MS = 6200
 
 type VelarSailMarkSize = 'tiny' | 'small' | 'large'
 type VelarSailMarkMotion = 'intro' | 'steady' | 'still'
@@ -31,18 +34,60 @@ function VelarSailMark({
 }: VelarSailMarkProps): ReactElement {
   const resolvedMotion: VelarSailMarkMotion = animated ? motion : 'still'
   const shouldAnimate = resolvedMotion !== 'still'
+  const shouldMorphWaves = resolvedMotion === 'intro'
+  const shouldPulseSteady = resolvedMotion === 'steady'
   const shouldShowWaves = showWaves ?? true
+  const [isSteadyPulseActive, setIsSteadyPulseActive] = useState(false)
   const rootProps = {
     'aria-hidden': decorative ? true : undefined,
     'aria-label': decorative ? undefined : 'VelarOS',
     role: decorative ? undefined : 'img',
   } as const
 
+  useEffect(() => {
+    if (!shouldPulseSteady) {
+      setIsSteadyPulseActive(false)
+      return
+    }
+
+    let stopTimer = 0
+    let animationFrame = 0
+
+    const playPulse = (): void => {
+      window.clearTimeout(stopTimer)
+      window.cancelAnimationFrame(animationFrame)
+      setIsSteadyPulseActive(false)
+      animationFrame = window.requestAnimationFrame(() => {
+        setIsSteadyPulseActive(true)
+        stopTimer = window.setTimeout(() => setIsSteadyPulseActive(false), STEADY_PULSE_DURATION_MS)
+      })
+    }
+
+    playPulse()
+    const interval = window.setInterval(playPulse, STEADY_PULSE_INTERVAL_MS)
+
+    return () => {
+      window.clearInterval(interval)
+      window.clearTimeout(stopTimer)
+      window.cancelAnimationFrame(animationFrame)
+    }
+  }, [shouldPulseSteady])
+
   if (size === 'tiny') {
     return (
       <div
         {...rootProps}
-        className={StyleUtils.cn(cx("root", "tiny", resolvedMotion === 'intro' && "intro", resolvedMotion === 'steady' && "steady"), className)}
+        className={StyleUtils.cn(
+          cx(
+            'root',
+            'tiny',
+            resolvedMotion === 'intro' && 'intro',
+            resolvedMotion === 'steady' && 'steady',
+            shouldPulseSteady && isSteadyPulseActive && 'steadyActive',
+            resolvedMotion === 'still' && 'still'
+          ),
+          className
+        )}
       >
         <svg
           className={styles.tinySvg}
@@ -76,7 +121,17 @@ function VelarSailMark({
   return (
     <div
       {...rootProps}
-      className={StyleUtils.cn(cx("root", size === 'small' && "small", resolvedMotion === 'intro' && "intro", resolvedMotion === 'steady' && "steady"), className)}
+      className={StyleUtils.cn(
+        cx(
+          'root',
+          size === 'small' && 'small',
+          resolvedMotion === 'intro' && 'intro',
+          resolvedMotion === 'steady' && 'steady',
+          shouldPulseSteady && isSteadyPulseActive && 'steadyActive',
+          resolvedMotion === 'still' && 'still'
+        ),
+        className
+      )}
     >
       {showWindLines ? (
         <>
@@ -97,7 +152,7 @@ function VelarSailMark({
               className={cx("wavePath", "waveBack")}
               d="M3 20 C18 11 30 27 46 19 C62 10 73 9 89 18 C105 27 118 27 133 15"
             >
-              {shouldAnimate ? (
+              {shouldMorphWaves ? (
                 <animate
                   attributeName="d"
                   dur="4.6s"
@@ -114,7 +169,7 @@ function VelarSailMark({
               className={cx("wavePath", "waveFront")}
               d="M1 7 C16 17 29 -1 45 8 C62 18 73 19 90 6 C107 -6 120 4 135 14"
             >
-              {shouldAnimate ? (
+              {shouldMorphWaves ? (
                 <animate
                   attributeName="d"
                   dur="3.9s"

@@ -43,6 +43,15 @@ export interface CommandProvider {
   run(input: CommandRunInput): Promise<CommandRunResult> | CommandRunResult;
 }
 
+export type CommandToolRequirementKind = "missing-command";
+
+export interface CommandToolRequirement {
+  kind: CommandToolRequirementKind;
+  command: string;
+  reason?: string;
+  sourceCommand?: string;
+}
+
 export interface CommandRunInput {
   command: string;
   args?: string[];
@@ -56,6 +65,7 @@ export interface CommandRunResult {
   stdout: string;
   stderr: string;
   durationMs?: number;
+  toolRequirements?: CommandToolRequirement[];
 }
 
 export interface TelemetryProvider {

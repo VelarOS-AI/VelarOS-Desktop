@@ -46,7 +46,7 @@ export function useChatPageSessionVmSlice({
   })
 
   const composer = useChatPageComposerSurface({
-    agentExperienceMode: chat.system.agentExperienceMode,
+    agentExperienceMode: chat.chatRuntime.currentSession.agentExperienceMode,
     clearPreflightNotice: chat.preflight.clearPreflightNotice,
     config: chat.chatConfig.config,
     currentSession: chat.chatRuntime.currentSession,
@@ -57,14 +57,16 @@ export function useChatPageSessionVmSlice({
       ? buildChatManualTestPrompts(chat.i18n.t)
       : undefined,
     messages: chat.chatRuntime.messages,
-    modelOptions: chat.chatConfig.modelOptions,
     placeholder: composerPlaceholder ?? chat.i18n.t('chat.placeholder'),
+    providerRuntimeConfigs: chat.system.providerRuntimeConfigs,
     queuedMessages: chat.chatRuntime.queuedMessages,
     runtime: chat.chatRuntime.runtime,
     sendMessage: chat.chatRuntime.sendMessage,
     developerContext,
-    setSessionModel: chat.chatRuntime.setSessionModel,
-    setSessionTeamStrategy: chat.chatRuntime.setSessionTeamStrategy,
+    setSessionModelSelection: chat.chatRuntime.setSessionModelSelection,
+    setSessionAgentExperienceMode: chat.chatRuntime.setSessionAgentExperienceMode,
+    setSessionPermissionApprovalMode: chat.chatRuntime.setSessionPermissionApprovalMode,
+    setSessionThinkingDepth: chat.chatRuntime.setSessionThinkingDepth,
     skills: chat.system.skillsEntries,
     stopStreaming: chat.chatRuntime.stopStreaming,
     validateBeforeSend: chat.preflight.validateBeforeSend,
@@ -73,7 +75,7 @@ export function useChatPageSessionVmSlice({
   const conversation = useChatConversationViewModel({
     activeWorkspaceRoot: (toNullable(workspaceOverview?.activeWorkspaceRoot)),
     billingModel: {
-      provider: chat.chatConfig.config.provider,
+      provider: chat.chatRuntime.currentSession.selectedProvider ?? chat.chatConfig.config.provider,
       model: chat.chatRuntime.currentSession.selectedModel || chat.chatConfig.config.model,
     },
     currentSession: chat.chatRuntime.currentSession,

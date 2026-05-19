@@ -1,21 +1,23 @@
-import { useEffect } from 'react'
-
-import type { SelectOption } from '@velaros/ui-foundation'
-
 import {
   getModelProviderIdsByAdapterKind,
   getModelProviderManifest,
 } from '@shared/constants/chat'
 import { isOpenRouterCompatibleProvider } from '@shared/constants/modelCatalog'
-import { MaxExecutionStepCount, MinExecutionStepCount } from '@shared/constants/steps'
+import {
+  MaxExecutionStepCount,
+  MaxTeamStepCount,
+  MinExecutionStepCount,
+} from '@shared/constants/steps'
 import type { AgentProviderAdapterConfig } from '@shared/types'
-import type { AgentExperienceMode } from '@shared/types'
 import type {
+  EmbeddingModelSettingsCardProps,
   ModelProviderConfigCardControl,
+  TeamExecutionBudgetCardProps,
   TeamModelConfigImportCardProps,
 } from '@components/business/model'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat'
+import { useEmbeddingModelSettings } from '@hooks/settings/model/useEmbeddingModelSettings'
 import {
   type ProviderValidationState,
   useProviderModelSettings,
@@ -42,36 +44,12 @@ function createCustomAdapterTemplate(): string {
 }
 
 interface UseModelSettingsReturn {
-  experienceCard: {
-    mode: AgentExperienceMode
-    modeOptions: Array<{ value: AgentExperienceMode; label: string }>
-    maxSteps: {
-      visible: boolean
-      value: number
-      min: number
-      max: number
-      onChange: (value: number) => void
-    }
-    onModeChange: (value: AgentExperienceMode) => void
-  }
   providerCard: {
     control: ModelProviderConfigCardControl
     compatibilityNote?: string
   }
-  embeddingCard: {
-    provider: {
-      value: 'auto'
-      options: Array<SelectOption<'auto'>>
-      disabled: boolean
-      onChange: (value: 'auto') => void
-    }
-    model: {
-      value: string
-      disabled: boolean
-      placeholder: string
-      onChange: (value: string) => void
-    }
-  }
+  embeddingCard: EmbeddingModelSettingsCardProps
+  teamExecutionBudget: TeamExecutionBudgetCardProps
   teamConfigImport: Nullable<TeamModelConfigImportCardProps>
   footer: {
     saveState: ReturnType<typeof useChatConfig>['saveState']
@@ -81,44 +59,27 @@ interface UseModelSettingsReturn {
 
 export function useModelSettings(): UseModelSettingsReturn {
   const { t } = useI18n()
-  const { execution, modelProvider } = useSystemConfig()
-  const { agentExperienceMode, maxSteps, setAgentExperienceMode, setMaxSteps } = execution
-  const {
-    memoryEmbedding,
-    providerRuntimeConfigs,
-    setMemoryEmbeddingConfig,
-    setProviderRuntimeConfig,
-  } = modelProvider
+  const { execution, modelProvider, teamModel } = useSystemConfig()
+  const { providerRuntimeConfigs, setProviderRuntimeConfig } = modelProvider
+  const { maxSteps, setMaxSteps } = execution
+  const { teamMaxSteps, teamWorkerMaxSteps, setTeamStepConfig } = teamModel
   const {
     config: cfg,
     error: chatConfigError,
-    isReady: isChatConfigReady,
     saveState,
-    updateConfig,
   } = useChatConfig()
-  const providerPreset = getModelProviderManifest(cfg.provider)
-  const {
-    providerOptions,
-    apiKeyHint,
-    modelOptions,
-    currentProviderValidationState,
-    providerValidationActionLabel,
-    providerValidationActionDisabled,
-    applyProviderPreset,
-    updateApiKey,
-    handleApiKeyBlur,
-    handleProviderValidationAction,
-  } = useProviderModelSettings({
-    config: cfg,
-    isChatConfigReady,
+  const providerSettings = useProviderModelSettings({
+    initialProvider: cfg.provider,
     providerRuntimeConfigs,
-    updateConfig,
+    setProviderRuntimeConfig,
     t,
   })
+  const embeddingCard = useEmbeddingModelSettings()
   const teamConfigImport = useTeamModelConfigImportSettings()
-  const providerManifest = getModelProviderManifest(cfg.provider)
-  const isDevOnlyGatewayProvider = providerManifest.adapterKind === 'airjelly-gateway'
-  const canConfigureTeamModel = isOpenRouterCompatibleProvider(cfg.provider)
+  const providerPreset = getModelProviderManifest(providerSettings.selectedProvider)
+  const providerManifest = getModelProviderManifest(providerSettings.selectedProvider)
+  const isAirJellyGatewayAdapter = providerManifest.adapterKind === 'airjelly-gateway'
+  const canConfigureTeamModel = isOpenRouterCompatibleProvider(providerSettings.selectedProvider)
   const customAdapterProviderId = getModelProviderIdsByAdapterKind('custom-js').first ?? 'custom'
   const isCustomAdapterProvider = providerManifest.adapterKind === 'custom-js'
   const customRuntimeConfig = providerRuntimeConfigs.find(
@@ -126,55 +87,27 @@ export function useModelSettings(): UseModelSettingsReturn {
   )
   const customAdapter = (toNullable(customRuntimeConfig?.adapter))
 
-  useEffect(() => {
-    if (memoryEmbedding.provider !== 'auto') {
-      void setMemoryEmbeddingConfig({ provider: 'auto' })
-    }
-  }, [memoryEmbedding.provider, setMemoryEmbeddingConfig])
-
-  const agentExperienceOptions = [
-    { value: 'team' as const, label: t('settings.agentExperienceTeam') },
-    { value: 'solo' as const, label: t('settings.agentExperienceSolo') },
-  ] satisfies Array<{ value: AgentExperienceMode; label: string }>
-  const embeddingProviderOptions = [
-    {
-      value: 'auto' as const,
-      label: t('settings.embeddingProviderAuto'),
-      description: t('settings.embeddingProviderAutoHint'),
-    },
-  ] satisfies Array<SelectOption<'auto'>>
-
   const providerCardControl: ModelProviderConfigCardControl = {
     provider: {
-      value: cfg.provider,
-      options: providerOptions,
-      onChange: applyProviderPreset,
+      value: providerSettings.selectedProvider,
+      options: providerSettings.providerOptions,
+      onChange: providerSettings.applyProviderPreset,
     },
     apiKey: {
-      value: cfg.apiKey || providerPreset.defaultApiKey || '',
-      hint: apiKeyHint,
-      disabled: isDevOnlyGatewayProvider,
-      validationState: currentProviderValidationState || undefined,
-      actionLabel: providerValidationActionLabel,
-      actionDisabled: providerValidationActionDisabled,
-      onChange: updateApiKey,
-      onBlur: handleApiKeyBlur,
-      onValidate: handleProviderValidationAction,
+      value: providerSettings.apiKeyValue,
+      hint: providerSettings.apiKeyHint,
+      disabled: isAirJellyGatewayAdapter,
+      validationState: providerSettings.currentProviderValidationState || undefined,
+      actionLabel: providerSettings.providerValidationActionLabel,
+      actionDisabled: providerSettings.providerValidationActionDisabled,
+      onChange: providerSettings.updateApiKey,
+      onBlur: providerSettings.handleApiKeyBlur,
+      onValidate: providerSettings.handleProviderValidationAction,
     },
     baseURL: {
-      value: cfg.baseURL,
+      value: providerSettings.baseURLValue,
       visible: isCustomAdapterProvider,
-      onChange: (baseURL: string) => {
-        void updateConfig({ baseURL })
-      },
-    },
-    model: {
-      value: cfg.model,
-      options: modelOptions,
-      invalid: false,
-      onChange: (model: string) => {
-        void updateConfig({ model })
-      },
+      onChange: providerSettings.updateBaseURL,
     },
     adapter: isCustomAdapterProvider
       ? {
@@ -216,48 +149,51 @@ export function useModelSettings(): UseModelSettingsReturn {
         }
       : undefined,
   }
-
-  return {
-    experienceCard: {
-      mode: agentExperienceMode,
-      modeOptions: agentExperienceOptions,
-      maxSteps: {
-        visible: agentExperienceMode === 'solo',
-        value: maxSteps,
-        min: MinExecutionStepCount,
-        max: MaxExecutionStepCount,
-        onChange: (value) => {
-          void setMaxSteps(value)
-        },
-      },
-      onModeChange: (value) => {
-        void setAgentExperienceMode(value)
+  const teamExecutionBudget: TeamExecutionBudgetCardProps = {
+    copy: {
+      title: t('settings.teamExecutionBudgetTitle'),
+      hint: t('settings.teamExecutionBudgetHint'),
+      soloStepsLabel: t('settings.maxStepsLabel'),
+      soloStepsHint: t('settings.maxStepsHint'),
+      workerStepsLabel: t('settings.teamWorkerMaxStepsLabel'),
+      workerStepsHint: t('settings.teamWorkerMaxStepsHint'),
+      totalStepsLabel: t('settings.teamMaxStepsLabel'),
+      totalStepsHint: t('settings.teamMaxStepsHint'),
+    },
+    soloSteps: {
+      value: maxSteps,
+      min: MinExecutionStepCount,
+      max: MaxExecutionStepCount,
+      onChange: (value) => {
+        void setMaxSteps(value)
       },
     },
+    workerSteps: {
+      value: teamWorkerMaxSteps,
+      min: MinExecutionStepCount,
+      max: MaxTeamStepCount,
+      onChange: (value) => {
+        void setTeamStepConfig({ teamWorkerMaxSteps: value })
+      },
+    },
+    totalSteps: {
+      value: teamMaxSteps,
+      min: MinExecutionStepCount,
+      max: MaxTeamStepCount,
+      onChange: (value) => {
+        void setTeamStepConfig({ teamMaxSteps: value })
+      },
+    },
+  }
+
+  return {
     providerCard: {
       control: providerCardControl,
       compatibilityNote: providerPreset.compatibilityNote,
     },
-    embeddingCard: {
-      provider: {
-        value: 'auto',
-        options: embeddingProviderOptions,
-        disabled: true,
-        onChange: (provider) => {
-          void setMemoryEmbeddingConfig({ provider })
-        },
-      },
-      model: {
-        value: isDevOnlyGatewayProvider ? '' : memoryEmbedding.model,
-        disabled: isDevOnlyGatewayProvider,
-        placeholder: t('settings.embeddingModelPlaceholder'),
-        onChange: (model) => {
-          void setMemoryEmbeddingConfig({ model })
-        },
-      },
-    },
-    teamConfigImport:
-      agentExperienceMode === 'team' && canConfigureTeamModel ? teamConfigImport : null,
+    embeddingCard,
+    teamExecutionBudget,
+    teamConfigImport: canConfigureTeamModel ? teamConfigImport : null,
     footer: {
       saveState,
       error: chatConfigError,

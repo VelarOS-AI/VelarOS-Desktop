@@ -35,7 +35,7 @@ interface AliasResolverOptions {
  *
  * - `./xx` `../xx` 类相对路径会基于 fromFile 解析。
  * - 命中 alias 时返回拼接后的绝对路径（注意：不强制 `.ts` 后缀，调用方自行尝试解析）。
- * - 其它情况返回 null（视为外部包导入）。
+ * - 其它情况视为外部包导入。
  */
 function createAliasResolver(options: AliasResolverOptions) {
   const sortedAliases = [...options.aliases].sort((a, b) => b.prefix.length - a.prefix.length)

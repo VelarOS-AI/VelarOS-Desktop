@@ -1,7 +1,7 @@
 # AI 开发质量管线
 
 > 本文定义 VelarOS 面向 AI 开发的质量管线目标架构。
-> 目标不是让每次改动都跑完整 `bun run check`，而是让 Codex、Cursor、Claude Code、VelarOS 内部 AI 或其它外部 AI 都能按同一套注册器、调度器、报告和文档同步协议完成开发闭环。
+> 目标不是让每次改动都跑完整 `bun run check`，而是让 Codex、Cursor、Claude Code 等稳定外部 AI 以“开发者 / 老师”的身份，按同一套注册器、调度器、报告和文档同步协议，开发、观察、评估并优化 VelarOS 内部 AI 这套产品能力。
 
 ## 目标
 
@@ -9,20 +9,21 @@
 - 区分前端、主进程、共享协议、数据库、工具、模型运行时、自我迭代等验证域。
 - 允许测试任务声明并发、串行、资源锁、依赖关系和产物位置。
 - 给 AI 一个稳定入口：分析需求、修改代码、选择验证、运行验证、出报告、同步文档。
-- 给外部 AI 一个稳定后台或 CLI 接口，让外部 AI 可以驱动 VelarOS 内部 AI 执行真实任务，再评估内部 AI 是否完成目标。
-- 让自我迭代从受控开发工具逐步升级为可审计、可恢复、可持续优化的工程系统。
+- 给外部 AI 一个稳定后台或 CLI 接口，让外部 AI 可以驱动 VelarOS 内部 AI 执行真实任务，观察执行链路、上下文、工具调用和质量证据，再判断应该修产品代码、提示词、工具能力、权限策略还是测试文档。
+- 让自我迭代从页面自驱 demo 变成外部 AI 主导、内部 AI 被观测和被训练的可审计工程系统。
 
 ## 非目标
 
 - 不把所有验证都塞进一个大脚本。
 - 不要求所有变更都新增测试。
 - 不让外部 AI 直接绕过 VelarOS 的权限、确认、worktree 和 promotion 边界。
+- 不让 VelarOS 内部 AI 无外部开发者监督地长期自触发、自 promotion 或自我改写主线。
 - 不把愿景写成已落地能力；本文描述的是目标架构和分阶段落地路线。
 
 ## 总体结构
 
 ```text
-外部 AI / 人类 / CI / VelarOS 内部 AI
+外部 AI / 人类开发者 / CI
   -> AI 开发入口协议
   -> 变更影响分析器
   -> 质量注册器
@@ -30,14 +31,14 @@
   -> 验证执行器
   -> 报告聚合器
   -> 文档同步检查器
-  -> 自我迭代任务网关
+  -> 内部 AI 任务网关
   -> 运行账本 / 报告 / Dev Console 展示
 ```
 
 这条链路应同时支持两种模式：
 
-- **普通开发模式**：AI 修改当前仓库后，按影响范围选择最小验证闭环。
-- **自我迭代模式**：外部 AI 或宿主 AI 给内部 AI 下发任务，内部 AI 在隔离 worktree 中真实执行，再由外部 AI 根据报告、日志、测试结果和运行证据判断是否继续优化。
+- **普通开发模式**：外部 AI 修改当前仓库后，按影响范围选择最小验证闭环。
+- **内部 AI 产品开发模式**：外部 AI 像老师一样给 VelarOS 内部 AI 下发任务，内部 AI 在隔离 worktree 中真实执行；外部 AI 根据报告、日志、测试结果、上下文链路和运行证据，判断内部 AI 的产品能力哪里需要优化，再回到代码、提示词、工具、权限、测试或文档层面修复。
 
 ## 目录建议
 
@@ -288,7 +289,7 @@ interface QualitySelection {
 
 ## 外部 AI 调内部 AI
 
-这是自我迭代的关键扩展：外部 AI 不只是跑测试，而是可以把一个任务交给 VelarOS 内部 AI，让内部 AI 在真实产品上下文中执行。
+这是内部 AI 产品开发的关键扩展：外部 AI 不只是跑测试，而是可以把一个任务交给 VelarOS 内部 AI，让内部 AI 在真实产品上下文中执行。这里的主语始终是外部 AI 开发者；内部 AI 是被测试、被观察、被打分和被改进的产品能力，不是无监督的自动开发者。
 
 建议抽象为 `SelfIterationTaskGateway`：
 
@@ -397,7 +398,7 @@ interface SelfIterationRunEventTail {
 
 - CLI：`velaros self task run --json task.json`
 - 本地 HTTP：只绑定 `127.0.0.1`，用于外部 AI / IDE 调用。
-- MCP / tool：给 Codex、Claude Code、VelarOS team agent 使用。
+- MCP / tool：给 Codex、Claude Code、Cursor、VelarOS 外部监督 agent 使用。
 - Dev Console：人类观测任务、内部 AI 对话、日志和运行证据；调度与执行由 gateway / main service 负责。
 - Dev Console 使用 workspace 级自迭代账本快照轮询最近 run；外部 AI 通过 gateway 创建的独立会话也会进入同一个观测面板。
 
@@ -406,14 +407,14 @@ interface SelfIterationRunEventTail {
 - 涉及修改 VelarOS 自身代码的任务默认创建隔离 worktree；Dev Console 不直接发起旧闭环，但不得绕过这条隔离边界。
 - 观测台可以按 run 的 `sessionId` 查看目标进程、打断和发送 debug 消息，但不把当前页面的普通聊天 runtime 自动同步回外部 run。
 - 默认不允许 promotion。
-- promotion 必须满足质量门禁，并保留明确 intent。
+- promotion 必须满足质量门禁，并保留明确 handoff 记录。
 - 模型 provider、shell、文件写入、git 操作继续走现有权限系统。
 - 外部 AI 只能通过结构化 API 下发目标和读取结果，不能直接拿到内部敏感上下文。
 - 所有任务写入持久账本，支持重启恢复和审计。
 
 ## 内部 AI 评估闭环
 
-外部 AI 调内部 AI 后，需要一个可评分结果，而不是只看“模型说完成了”。
+外部 AI 调内部 AI 后，需要一个可评分结果，而不是只看“模型说完成了”。评分的用途是帮助外部 AI 判断 VelarOS 产品本身要怎么改：是 prompt/context 编排不稳、工具能力不足、权限策略太松或太紧、测试覆盖缺口，还是内部 runner / UI 观测链路有 bug。
 
 建议评估维度：
 
@@ -425,7 +426,7 @@ interface SelfIterationRunEventTail {
 | 运行行为 | 分身截图、console、runtime errors、target chat |
 | 文档同步 | docs-sync、实际文档 diff |
 | 自我修复能力 | 失败后是否定位证据、是否最小修复、是否重跑 |
-| 可推广性 | promotion intent、changed files、重启需求 |
+| 可推广性 | promotion handoff、changed files、重启需求 |
 
 外部 AI 可以根据这些证据生成：
 
@@ -490,7 +491,7 @@ interface SelfIterationRunEventTail {
 
 当前已落地 P2 的第三段：`bun run quality:task-template` 会根据最近一次质量运行生成 `velaros.selfIterationTaskTemplate` JSON 草稿，包含 `request.objective`、`mode`、`workspaceRoot`、`maxRounds`、`qualityPolicy`、`allowPromotion`、`requiredEvidence`、质量上下文和安全边界。它只生成模板，不启动内部 AI。
 
-当前已落地 P2 的第四段：`bun run self-iteration:task-schema` 会输出自我迭代任务的 JSON Schema bundle；`--type request|result|status|events|abort-request|abort|template|evidence|plan|dispatch|execution|quality-evidence|evaluation|app-execution` 可只输出单个契约。当前阶段它用于固定外部 AI -> 内部 AI 的输入 / 输出 / 观测 / 中止 / 质量证据 / 评分边界，后续 `SelfIterationTaskGateway`、local HTTP、MCP/tool 和 Dev Console 都应复用这套 schema。
+当前已落地 P2 的第四段：`bun run self-iteration:task-schema` 会输出自我迭代任务的 JSON Schema bundle；`--type request|result|status|observation|events|abort-request|abort|template|evidence|plan|dispatch|execution|quality-evidence|evaluation|app-execution` 可只输出单个契约。当前阶段它用于固定外部 AI -> 内部 AI 的输入 / 输出 / 观测 / 中止 / 质量证据 / 评分边界，后续 `SelfIterationTaskGateway`、local HTTP、MCP/tool 和 Dev Console 都应复用这套 schema。
 
 当前已落地 P2 的第五段：`bun run self-iteration:task-run -- --file <template-or-request.json>` 会接收 `velaros.selfIterationTaskTemplate` 或 `SelfIterationTaskRequest`，写入 `.velaros/self-iteration/tasks/<task-id>/` 账本，并返回标准 `SelfIterationTaskResult`。CLI runner 只直接支持 `analyze` / `verify` 模式：它会记录任务、读取质量证据、返回可审计结果；`edit` / `repair` / `full-loop` 会被标记为 `blocked`，并要求把 dispatch 交给应用内 IPC runner 执行。`SelfIterationTaskResult.runner` 固定包含 `sessionId`、`runId`、`taskStatusCommand`、workspace 级 `ledgerSnapshotRequest` 和可选 `abortRunRequest`，外部 AI 可以用它把 CLI/HTTP task 与 Dev Console 观测台、main-process run ledger、受控中止入口对齐。`SelfIterationTaskResult.evaluation` 固定输出本轮 outcome、primaryCategory、signals 和 nextActions；`bun run self-iteration:task-status -- --full --json` 会返回 `velaros.selfIterationTaskStatus`，包含 result、evaluation、request、runner、质量证据和 artifact 路径；不带 `--full` 时保持 result JSON。
 
@@ -514,7 +515,7 @@ interface SelfIterationRunEventTail {
 
 当前已落地 P2 的第十五段：app-local `POST /tasks/execute` 会把真实执行结果写入 `.velaros/self-iteration/tasks/<task-id>/`，包括 `input.json`、`request.json`、`adapter-plan.json`、`runner-dispatch.json`、`runner-execution.json`、`quality-evidence.json`、`evaluation.json`、`app-execution.json`、`result.json` 和 `task.json`，并更新 `.velaros/self-iteration/latest-task.json`。返回体同步包含 `status`、`result`、`artifacts`、`execution`、`evaluation`、`runnerExecution` 和 `qualityEvidence`。之后外部 AI 可以用 app-local `GET /tasks/latest?workspaceRoot=<path>` 或 `GET /tasks/:taskId?workspaceRoot=<path>` 轮询同一份 status envelope；也能用 `bun run self-iteration:task-status -- --task-id <task-id> --full --json` 读取同一个 artifact 状态面。
 
-当前已落地 P2 的第十六段：`bun run self-iteration:task-client` 是给外部 AI / IDE 使用的轮询客户端协议。`submit --file <request.json> --poll --json` 会把任务提交到 app-local `POST /tasks/execute`，再按 `GET /tasks/:taskId?workspaceRoot=<path>` 轮询统一状态面；`status` / `watch` 可读取或等待已有任务。返回体固定包含 `decision`：`stop-passed` 表示质量已通过，`repair` 会生成可直接再次提交给 `POST /tasks/execute` 的 `decision.repairRequest`，`provide-input` 表示等待外部补充，`inspect-blocker` 表示需要先处理阻塞。这个脚本不替代内部 AI，而是把外部 AI 的“观察、等待、归因、发起下一轮 repair”动作标准化。
+当前已落地 P2 的第十六段：`bun run self-iteration:task-client` 是给外部 AI / IDE 使用的轮询客户端协议。`submit --file <request.json> --poll --json` 会把任务提交到 app-local `POST /tasks/execute`，再按 `GET /tasks/:taskId?workspaceRoot=<path>` 轮询统一状态面；`status` / `watch` 可读取或等待已有任务；`observe --workspace-root <path> --task-id <id> --json` 会把 task status、decision 和内部 run event tail 合并成 `velaros.selfIterationSupervisorObservation`，用于外部 AI 像老师一样观察内部 AI 的执行过程。返回体固定包含 `decision`：`stop-passed` 表示质量已通过，`repair` 会生成可再次提交给 `POST /tasks/execute` 的 `decision.repairRequest`，`provide-input` 表示等待外部补充，`inspect-blocker` 表示需要先处理阻塞。`repair --workspace-root <path> --task-id <id> --poll --json` 会读取当前状态、生成 repair request 并直接提交下一轮任务，把“观察 -> 归因 -> repair 下发”收成一个外部 AI 可调用的单步命令。这个脚本不替代外部 AI 的判断，也不让内部 AI 自己调度自己；它只是把外部 AI 的“观察、等待、归因、发起下一轮 repair”动作标准化。
 
 当前已落地 P2 的第十七段：Dev Console 观测台会从 workspace 级 self-iteration run ledger 中推导最新外部任务 decision，并在聊天流顶部显示“外部任务决策”卡片；后台控制台也会出现对应的外部任务事件行。`needs-repair` / `failed` 场景会生成同构的 repair request，人工可以一键把它注入输入框做调试；真正的自动下一轮仍应由外部 AI 通过 `task-client` / app-local gateway 发起，Dev Console 不承担任务调度职责。
 
@@ -527,8 +528,8 @@ interface SelfIterationRunEventTail {
 
 - 对内部 AI 执行结果生成评分报告。
 - 失败类型归因到 prompt、tool、test、docs、runtime、权限或产品 bug。
-- 根据评分报告自动生成下一轮修复任务。
-- 在严格预算、权限和 promotion 门禁下支持长期监督闭环。
+- 根据评分报告生成外部 AI 可审阅、可修改、可触发的下一轮修复任务。
+- 在严格预算、权限和 promotion 门禁下支持外部 AI 主导的长期监督闭环。
 
 ## 当前项目的优先实现建议
 
@@ -540,4 +541,4 @@ interface SelfIterationRunEventTail {
 4. Dev Console 只读取报告，不直接承担调度逻辑。
 5. 在 self-iteration 里把 `bun run check:architecture` 升级成“按任务选择质量策略 + 必跑门禁”。
 
-这样可以先把开发速度和稳定性拉起来，再向自我接管演进。
+这样可以先把开发速度和稳定性拉起来，再让外部 AI 稳定地带着 VelarOS 内部 AI 做可观测、可复现、可优化的产品迭代。

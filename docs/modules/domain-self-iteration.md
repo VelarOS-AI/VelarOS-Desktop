@@ -14,6 +14,7 @@
 - 提供 self-iteration service 和 IPC。
 - 为系统工具提供 developer-context gated 的 target 控制能力。
 - 固定外部 AI 调内部 AI 的任务 request / result / evidence schema，供后续 gateway、CLI、MCP/tool 和 Dev Console 复用。
+- 明确外部 AI 是开发者 / 老师，内部 AI 是被观察、被评估、被优化的 VelarOS 产品能力；本模块提供观测、证据和受控执行边界，不把内部 AI 升级成无监督的自驱开发者。
 - 涉及修改 VelarOS 自身代码时，继续通过 target workspace/worktree 隔离执行，再由质量门禁和 promotion 决定是否合回源工作区。
 - 为 Dev Console 提供 workspace 级 run 观测视图：外部 AI 通过 gateway 创建的 `gateway:<taskId>` 会话，也应能在同一 workspace 的观测台中被看到、检查、打断和补充消息。
 - Dev Console 可展示外部任务 decision 和 repair request 调试入口，但不直接接管外部任务调度。
@@ -25,6 +26,7 @@
 - 不管理普通 workspace domain 的文件写入规则。
 - 不把 Dev Console 当作任务调度器；Dev Console 只做外部任务观测、debug chat、打断和补充消息。
 - 不让 Dev Console 的本地聊天 runtime 自动改写外部 run 状态；外部任务的状态、事件和证据应由 gateway / 内部 runner 写入账本。
+- 不做无外部 AI / 人类开发者监督的长期自触发、自 promotion 或自我改写主线。
 
 ## 入口文件
 
@@ -56,6 +58,8 @@
 - `bun run self-iteration:task-plan`
 - `bun run self-iteration:task-dispatch`
 - `bun run self-iteration:task-client`
+- `bun run self-iteration:task-client -- observe --workspace-root <path> --task-id <id>`
+- `bun run self-iteration:task-client -- repair --workspace-root <path> --task-id <id>`
 - app IPC：`selfIteration.executeSelfIterationTaskRun`
 - app HTTP：`POST /tasks/execute`、`GET /tasks/latest`、`GET /tasks/:taskId`、`POST /runs/events`、`POST /runs/abort`
 - `bun run self-iteration:task-run`

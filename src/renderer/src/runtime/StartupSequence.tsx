@@ -23,23 +23,31 @@ export function StartupSequence(): ReactElement {
 
     const minimumIntroPromise = timers.sleep(StartupIntroMinimumMs)
 
-    void Promise.all([getAppRuntimeModulePromise(), minimumIntroPromise]).then(() => {
-      if (!isMounted) {
-        return
-      }
+    void Promise.all([getAppRuntimeModulePromise(), minimumIntroPromise])
+      .then(() => {
+        if (!isMounted) {
+          return
+        }
 
-      setPhase('ready')
-      timers.after(StartupReadyHoldMs, () => {
-        if (isMounted) {
-          setPhase('revealing')
-        }
+        setPhase('ready')
+        timers.after(StartupReadyHoldMs, () => {
+          if (isMounted) {
+            setPhase('revealing')
+          }
+        })
+        timers.after(StartupReadyHoldMs + StartupRevealDurationMs, () => {
+          if (isMounted) {
+            setPhase('runtime')
+          }
+        })
       })
-      timers.after(StartupReadyHoldMs + StartupRevealDurationMs, () => {
-        if (isMounted) {
-          setPhase('runtime')
+      .catch((reason: unknown) => {
+        // TimerScope.dispose()（Strict Mode / HMR 卸载）会中止 sleep，避免未处理 rejection 卡住热更新.
+        if (reason instanceof Error && reason.name === 'AbortError') {
+          return
         }
+        throw reason
       })
-    })
 
     return () => {
       isMounted = false

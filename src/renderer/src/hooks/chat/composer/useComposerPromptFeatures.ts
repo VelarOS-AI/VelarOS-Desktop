@@ -64,6 +64,15 @@ export function useComposerPromptFeatures({
       ),
     )
 
+    options.sort((a, b) => {
+      const rank = (id: string): number => {
+        const index = ChatPromptFeatureOrder.indexOf(id as ChatPromptFeatureId)
+        return index === -1 ? 999_999 : index
+      }
+
+      return rank(a.id) - rank(b.id)
+    })
+
     return options
   }, [selectedPromptFeatures])
 

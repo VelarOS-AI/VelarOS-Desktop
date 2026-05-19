@@ -58,9 +58,7 @@ function normalizeKnowledgeDocumentIds(value: unknown): Nullable<string[]> {
   return ids
 }
 
-/**
- * 从 metadata 解析 `memoryPromotion`；不合法或版本不匹配时返回 null（调用方使用默认契约）。
- */
+/** 从 metadata 解析 `memoryPromotion`，不合法或版本不匹配时由调用方使用默认契约。 */
 export function parseMemoryPromotionMeta(
   metadata: LooseOptional<JsonObject>
 ): Nullable<MemoryPromotionMeta> {

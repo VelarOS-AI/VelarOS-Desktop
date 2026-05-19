@@ -1,7 +1,7 @@
 import { type Dispatch, type SetStateAction, useCallback, useState } from 'react'
 
 import { AppError } from '@shared/error'
-import type { AppLocale } from '@shared/types'
+import type { AgentExperienceMode, AppLocale, ChatProviderId } from '@shared/types'
 import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import type { ChatSession, ChatSessionKind, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { clearPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspacePersistence'
@@ -14,13 +14,16 @@ import {
   sortSessions,
 } from '../../state/session/chatSessionState'
 
-type ChatSessionTeamStrategy = ChatSession['teamStrategy']
+type ChatSessionThinkingDepth = ChatSession['thinkingDepth']
+type ChatSessionAgentExperienceMode = ChatSession['agentExperienceMode']
+type ChatSessionPermissionApprovalMode = ChatSession['permissionApprovalMode']
 
 interface UseChatSessionActionsOptions {
   locale: AppLocale
   setState: Dispatch<SetStateAction<ChatState>>
   stateRef: { current: ChatState }
-  defaultTeamStrategy: ChatSessionTeamStrategy
+  defaultThinkingDepth: ChatSessionThinkingDepth
+  defaultAgentExperienceMode: ChatSessionAgentExperienceMode
   /**
    * 将某个 session 积压的后台事件全部 flush 到 UI。
    * 在 selectSession 切回时调用，重放切换期间缓存的 delta/event。
@@ -34,8 +37,15 @@ interface UseChatSessionActionsReturn {
   startNewDevSession: () => void
   ensureSessionKind: (kind: ChatSessionKind) => void
   selectSession: (sessionId: string) => void
-  setSessionTeamStrategy: (teamStrategy: ChatSessionTeamStrategy) => void
+  setSessionThinkingDepth: (thinkingDepth: ChatSessionThinkingDepth) => void
+  setSessionAgentExperienceMode: (mode: ChatSessionAgentExperienceMode) => void
+  setSessionPermissionApprovalMode: (mode: ChatSessionPermissionApprovalMode) => void
   setSessionModel: (model: string, defaultModel: string) => void
+  setSessionModelSelection: (
+    provider: ChatProviderId,
+    model: string,
+    defaultSelection: { provider: ChatProviderId; model: string }
+  ) => void
   renameSession: (sessionId: string, title: string) => void
   deletingSessionId: Nullable<string>
   deleteSession: (sessionId: string) => Promise<void>
@@ -45,7 +55,8 @@ export function useChatSessionActions({
   locale,
   setState,
   stateRef,
-  defaultTeamStrategy,
+  defaultThinkingDepth,
+  defaultAgentExperienceMode,
   flushSessionCache,
   bumpConversationVersion,
 }: UseChatSessionActionsOptions): UseChatSessionActionsReturn {
@@ -68,9 +79,12 @@ export function useChatSessionActions({
         const nextSession = createSession(
           undefined,
           undefined,
-          currentSession.teamStrategy,
+          currentSession.thinkingDepth,
           '',
-          kind
+          kind,
+          currentSession.agentExperienceMode,
+          null,
+          currentSession.permissionApprovalMode
         )
 
         return {
@@ -106,7 +120,16 @@ export function useChatSessionActions({
       const currentSession = getActiveSession(currentState)
       const nextSession =
         existingSession ??
-        createSession(undefined, undefined, currentSession.teamStrategy, '', kind)
+        createSession(
+          undefined,
+          undefined,
+          currentSession.thinkingDepth,
+          '',
+          kind,
+          currentSession.agentExperienceMode,
+          null,
+          currentSession.permissionApprovalMode
+        )
       const nextSessionId = nextSession.id
 
       setState((prev) => {
@@ -151,15 +174,52 @@ export function useChatSessionActions({
     [bumpConversationVersion, flushSessionCache, setState, stateRef]
   )
 
-  const setSessionTeamStrategy = useCallback(
-    (teamStrategy: ChatSessionTeamStrategy): void => {
+  const setSessionThinkingDepth = useCallback(
+    (thinkingDepth: ChatSessionThinkingDepth): void => {
       setState((prev) => ({
         ...prev,
         sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId && session.teamStrategy !== teamStrategy
+          session.id === prev.activeSessionId && session.thinkingDepth !== thinkingDepth
             ? {
                 ...session,
-                teamStrategy,
+                thinkingDepth,
+                updatedAt: Date.now(),
+              }
+            : session
+        ),
+      }))
+    },
+    [setState]
+  )
+
+  const setSessionAgentExperienceMode = useCallback(
+    (agentExperienceMode: AgentExperienceMode): void => {
+      setState((prev) => ({
+        ...prev,
+        sessions: prev.sessions.map((session) =>
+          session.id === prev.activeSessionId && session.agentExperienceMode !== agentExperienceMode
+            ? {
+                ...session,
+                agentExperienceMode,
+                updatedAt: Date.now(),
+              }
+            : session
+        ),
+      }))
+    },
+    [setState]
+  )
+
+  const setSessionPermissionApprovalMode = useCallback(
+    (permissionApprovalMode: ChatSessionPermissionApprovalMode): void => {
+      setState((prev) => ({
+        ...prev,
+        sessions: prev.sessions.map((session) =>
+          session.id === prev.activeSessionId &&
+          session.permissionApprovalMode !== permissionApprovalMode
+            ? {
+                ...session,
+                permissionApprovalMode,
                 updatedAt: Date.now(),
               }
             : session
@@ -178,10 +238,57 @@ export function useChatSessionActions({
 
       setState((prev) => ({
         ...prev,
-        sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId && session.selectedModel !== nextSelectedModel
+        sessions: prev.sessions.map((session) => {
+          const shouldUpdateSession =
+            session.id === prev.activeSessionId &&
+            (isPresent(session.selectedProvider) || session.selectedModel !== nextSelectedModel)
+
+          return shouldUpdateSession
             ? {
                 ...session,
+                selectedProvider: null,
+                selectedModel: nextSelectedModel,
+                contextView: null,
+                contextViewStore: {
+                  ...session.contextViewStore,
+                  activeViewId: null,
+                  views: [],
+                },
+                updatedAt: Date.now(),
+              }
+            : session
+        }),
+      }))
+    },
+    [setState]
+  )
+
+  const setSessionModelSelection = useCallback(
+    (
+      provider: ChatProviderId,
+      model: string,
+      defaultSelection: { provider: ChatProviderId; model: string }
+    ): void => {
+      const normalizedModel = model.trim()
+      const normalizedDefaultModel = defaultSelection.model.trim()
+      const nextSelectedProvider =
+        provider === defaultSelection.provider && normalizedModel === normalizedDefaultModel
+          ? null
+          : provider
+      const nextSelectedModel =
+        normalizedModel.isBlank || (!nextSelectedProvider && normalizedModel === normalizedDefaultModel)
+          ? ''
+          : normalizedModel
+
+      setState((prev) => ({
+        ...prev,
+        sessions: prev.sessions.map((session) =>
+          session.id === prev.activeSessionId &&
+          (session.selectedProvider !== nextSelectedProvider ||
+            session.selectedModel !== nextSelectedModel)
+            ? {
+                ...session,
+                selectedProvider: nextSelectedProvider,
                 selectedModel: nextSelectedModel,
                 contextView: null,
                 contextViewStore: {
@@ -244,7 +351,14 @@ export function useChatSessionActions({
           const remainingSessions = prev.sessions.filter((session) => session.id !== sessionId)
 
           if (remainingSessions.isEmpty) {
-            const nextSession = createSession(undefined, undefined, defaultTeamStrategy)
+            const nextSession = createSession(
+              undefined,
+              undefined,
+              defaultThinkingDepth,
+              '',
+              'chat',
+              defaultAgentExperienceMode
+            )
             return {
               sessions: [nextSession],
               activeSessionId: nextSession.id,
@@ -266,7 +380,15 @@ export function useChatSessionActions({
         setDeletingSessionId((current) => (current === sessionId ? null : current))
       }
     },
-    [bumpConversationVersion, deletingSessionId, defaultTeamStrategy, locale, setState, stateRef]
+    [
+      bumpConversationVersion,
+      deletingSessionId,
+      defaultAgentExperienceMode,
+      defaultThinkingDepth,
+      locale,
+      setState,
+      stateRef,
+    ]
   )
 
   return {
@@ -274,8 +396,11 @@ export function useChatSessionActions({
     startNewDevSession,
     ensureSessionKind,
     selectSession,
-    setSessionTeamStrategy,
+    setSessionThinkingDepth,
+    setSessionAgentExperienceMode,
+    setSessionPermissionApprovalMode,
     setSessionModel,
+    setSessionModelSelection,
     renameSession,
     deletingSessionId,
     deleteSession,

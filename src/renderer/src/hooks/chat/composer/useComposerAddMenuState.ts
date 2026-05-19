@@ -33,7 +33,13 @@ export function useComposerAddMenuState(): UseComposerAddMenuStateResult {
 
   const handleComposerActiveSubmenuChange = useMemoizedFn((submenuId: Nullable<string>): void => {
     const nextSubmenuId: Nullable<ComposerSubmenuId> =
-      submenuId === 'plugins' || submenuId === 'skills' || submenuId === 'tests' ? submenuId : null
+      submenuId === 'plugins' ||
+      submenuId === 'skills' ||
+      submenuId === 'thinking-depth' ||
+      submenuId === 'permissions' ||
+      submenuId === 'tests'
+        ? submenuId
+        : null
 
     setComposerSubmenuId(nextSubmenuId)
 

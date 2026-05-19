@@ -14,7 +14,6 @@ import type {
   PlanTaskDagContract,
   PlanTaskNode,
   TeamExecutionPhase,
-  TeamStrategy,
   ToolExecutionApi,
 } from '@shared/types'
 import { ChatRuntimeEvents } from '@shared/types'
@@ -22,7 +21,7 @@ import { ChatRuntimeEvents } from '@shared/types'
 import type { CodingSessionTracker } from '../../agent/CodingSessionTracker'
 import type { ExecutionEventBus } from '../Events'
 
-import { type TeamWorkerExecutionResult,type ToolBroker } from './ToolBroker'
+import { type TeamStepBudget, type TeamWorkerExecutionResult,type ToolBroker } from './ToolBroker'
 
 const WorkerThreadOutputMaxLength = 4000
 const log = Log.tag('TeamWorkerNodeRunner')
@@ -81,8 +80,6 @@ interface TeamWorkerNodeRunContext {
   executionApi: ToolExecutionApi
   /** worker 共享 Agent 配置。 */
   config: AgentConfig
-  /** 当前 team 策略。 */
-  teamStrategy: TeamStrategy
   /** 父级 coding session，worker 完成后会 merge snapshot。 */
   codingSession: CodingSessionTracker
   /** 事件总线。 */
@@ -91,6 +88,8 @@ interface TeamWorkerNodeRunContext {
   results: Map<string, TeamWorkerExecutionResult>
   /** 节点间共享摘要黑板。 */
   blackboard: TeamBlackboard
+  /** 本次 Team 执行共享的总步数预算。 */
+  teamStepBudget: TeamStepBudget
 }
 
 /** 负责运行单个计划节点，并处理 retry、执行任务记录和写锁。 */
@@ -143,13 +142,14 @@ class WorkerNodeRunner {
     phase: TeamExecutionPhase,
     context: TeamWorkerNodeRunContext
   ): Promise<TeamWorkerExecutionResult> {
-    // 指令里会包含上游节点摘要、任务目标、策略和黑板信息。
+    // 指令里会包含上游节点摘要、任务目标、思考深度和黑板信息。
+    const thinkingDepth = context.config.thinkingDepth ?? 'balanced'
     const taskInstruction = this.instructionBuilder.buildNodeInstruction(
       node,
       context.intent,
       context.taskSummary,
       context.results,
-      context.teamStrategy,
+      thinkingDepth,
       context.blackboard
     )
     const workerRoleId = mapTeamWorkerRole(node.workerType)
@@ -200,10 +200,10 @@ class WorkerNodeRunner {
         node,
         instruction: taskInstruction,
         config: context.config,
-        teamStrategy: context.teamStrategy,
         intent: context.intent,
         executionApi: context.executionApi,
         events: workerEvents,
+        teamStepBudget: context.teamStepBudget,
       })
       // worker 对代码会话的修改/验证状态需要回并到父级 session。
       context.codingSession.mergeSnapshot(result.codingSnapshot)

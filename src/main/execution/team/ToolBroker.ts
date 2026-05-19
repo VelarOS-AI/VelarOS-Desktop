@@ -7,6 +7,7 @@ import {
 } from '@velaros/agent-runtime'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
+import { normalizePromptFeatures } from '@shared/constants/promptFeatures'
 import { AppError } from '@shared/error'
 import type {
   AgentConfig,
@@ -53,14 +54,20 @@ interface ExecuteTeamNodeParams {
   instruction: string
   /** worker 基础 Agent 配置。 */
   config: AgentConfig
-  /** 当前 team 策略。 */
-  teamStrategy: SystemConfig['teamStrategy']
   /** 团队任务意图。 */
   intent: IntentEnvelope
   /** 执行 API。 */
   executionApi: ToolExecutionApi
   /** 事件总线。 */
   events: ExecutionEventBus
+  /** 本次 Team 执行共享的总步数预算；直接调用时可省略并使用系统默认预算。 */
+  teamStepBudget?: TeamStepBudget
+}
+
+interface TeamStepBudget {
+  maxSteps: number
+  getRemainingSteps(): number
+  consumeStep(): void
 }
 
 interface TeamWorkerExecutionResult {
@@ -76,6 +83,25 @@ interface TeamWorkerExecutionResult {
   codingSnapshot: CodingSessionSnapshot
   /** worker 隔离摘要。 */
   isolation: TeamWorkerIsolationSummary
+}
+
+function createStandaloneTeamStepBudget(maxSteps: number): TeamStepBudget {
+  let usedSteps = 0
+
+  return {
+    maxSteps,
+    getRemainingSteps: () => Math.max(maxSteps - usedSteps, 0),
+    consumeStep: () => {
+      if (usedSteps >= maxSteps) {
+        throw new AppError(
+          'MAX_STEPS',
+          `Team 模式达到总步数预算（${maxSteps}），未能完成任务。`
+        )
+      }
+
+      usedSteps += 1
+    },
+  }
 }
 
 interface TeamWorkerRuntimeContext {
@@ -200,16 +226,25 @@ class ToolBroker {
 
   /** 执行一个团队计划节点。 */
   public async executeNode(params: ExecuteTeamNodeParams): Promise<TeamWorkerExecutionResult> {
-    // 按本次 teamStrategy 覆盖系统配置，保证 UI 临时策略立即生效。
+    // 按本次思考深度覆盖系统配置，保证 UI 临时选择立即生效。
     const systemConfig = this.configService.systemConfig
-    const effectiveSystemConfig =
-      systemConfig.teamStrategy === params.teamStrategy
+    const thinkingDepth = params.config.thinkingDepth ?? systemConfig.thinkingDepth
+    const depthSystemConfig =
+      systemConfig.thinkingDepth === thinkingDepth
         ? systemConfig
         : {
             ...systemConfig,
-            teamStrategy: params.teamStrategy,
+            thinkingDepth,
           }
-    const chatConfig = this.configService.chatConfig
+    const effectiveSystemConfig = depthSystemConfig
+    const persistedChatConfig = this.configService.chatConfig
+    const chatConfig = {
+      ...persistedChatConfig,
+      provider: params.config.provider,
+      model: params.config.model,
+      apiKey: params.config.apiKey,
+      baseURL: params.config.baseURL,
+    }
     const workerRoleId = mapTeamWorkerRole(params.node.workerType)
     const routeCategory = mapTeamWorkerRouteCategory(params.node.workerType)
     // 每类 worker 可配置不同模型/步数。
@@ -217,6 +252,17 @@ class ToolBroker {
       effectiveSystemConfig,
       params.node.workerType
     )
+    const teamStepBudget =
+      params.teamStepBudget ?? createStandaloneTeamStepBudget(effectiveSystemConfig.teamMaxSteps)
+    const remainingSteps = teamStepBudget.getRemainingSteps()
+    if (remainingSteps <= 0) {
+      throw new AppError(
+        'MAX_STEPS',
+        `Team 模式达到总步数预算（${teamStepBudget.maxSteps}），未能完成任务。`
+      )
+    }
+    const baseWorkerMaxSteps = workerModelConfig.maxSteps ?? effectiveSystemConfig.teamWorkerMaxSteps
+    const workerMaxSteps = Math.min(baseWorkerMaxSteps, remainingSteps)
     const workerRuntime = this.buildWorkerContext(
       params.node,
       params.config,
@@ -230,11 +276,14 @@ class ToolBroker {
       workerRoleId,
       routeCategory,
       workerType: params.node.workerType,
-      maxSteps: workerModelConfig.maxSteps,
+      maxSteps: workerMaxSteps,
       chatConfig,
       systemConfig: effectiveSystemConfig,
       workerContext: workerRuntime.toolContext,
       events: params.events,
+      onStep: () => teamStepBudget.consumeStep(),
+      requestAdditionalSteps: () =>
+        Math.min(baseWorkerMaxSteps, teamStepBudget.getRemainingSteps()),
     })
     const verificationGate =
       params.node.kind === 'verify'
@@ -318,7 +367,13 @@ class ToolBroker {
       enabledToolCategories,
       nextAllowedRoles: [],
     }
-    const codingSession = new CodingSessionTracker(enabledToolCategories)
+    const codingSession = new CodingSessionTracker(
+      enabledToolCategories,
+      normalizePromptFeatures(config.promptFeatures ?? []),
+      [],
+      [],
+      { thinkingDepth: systemConfig.thinkingDepth }
+    )
     const workerConfig = {
       ...config,
       sessionId,
@@ -329,7 +384,6 @@ class ToolBroker {
     const toolContext = this.contextHelper.buildToolContext({
       abortController: config.abortController ?? new AbortController(),
       config: workerConfig,
-      permissions: systemConfig.permissions,
       codingSession,
       roleState: {
         getAllowedToolNames: () => allowedTools,
@@ -497,5 +551,5 @@ class ToolBroker {
 }
 
 export { ToolBroker }
-export type { TeamWorkerExecutionResult }
+export type { TeamStepBudget, TeamWorkerExecutionResult }
 export { ToolBroker as TeamToolBroker }

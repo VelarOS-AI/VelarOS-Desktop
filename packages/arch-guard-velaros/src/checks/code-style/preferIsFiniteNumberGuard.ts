@@ -109,7 +109,9 @@ function planFiniteAndReplacement(parts: ts.Expression[], sourceFile: ts.SourceF
     const subj = matchFiniteNumberPositiveAndPair(slice, sourceFile)
     if (!subj) continue
     let left = start - 1
-    while (left >= 0 && isRedundantTruthyGuardOn(parts[left], subj, sourceFile)) {
+    while (left >= 0) {
+      const guard = parts[left]
+      if (!guard || !isRedundantTruthyGuardOn(guard, subj, sourceFile)) break
       left -= 1
     }
     const inner = formatFiniteOperand(subj, sourceFile)

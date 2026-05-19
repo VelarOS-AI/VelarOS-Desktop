@@ -20,11 +20,11 @@ import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'
 import { createRuntimeState } from '@hooks/chat/state/session/chatSessionFactories'
 import { ChatDebugPaneSurface } from '@/features/chat'
 import { BackgroundConsoleOverlay } from '@/features/devConsole/components/BackgroundConsoleOverlay'
+import { ComposerClosedLoopToolbar } from '@/features/devConsole/components/ComposerClosedLoopToolbar'
 import { ExternalTaskDecisionCard } from '@/features/devConsole/components/ExternalTaskDecisionCard'
 import { TargetChatSidePane } from '@/features/devConsole/components/TargetChatSidePane'
 import { TargetRuntimeStreamCard } from '@/features/devConsole/components/TargetRuntimeStreamCard'
 import { TopBarPortalContent } from '@/features/devConsole/components/TopBarPortalContent'
-import { translateClosedLoopStageTitle } from '@/features/devConsole/devConsoleClosedLoopStage.utils'
 import { useDevConsolePageContext } from '@/features/devConsole/DevConsolePageModelContext'
 import type { DevConsoleLocalStateSnapshot } from '@/features/devConsole/hooks/useDevConsoleLocalState'
 import type { TargetChatTranscriptEntry } from '@/features/devConsole/models/devConsolePageState.types'
@@ -43,21 +43,48 @@ const cx = StyleUtils.bindCx(styles)
 export function DevConsolePagePresentation(): ReactElement {
   const objectAssemblySource45 = useDevConsolePageContext()
   const { dismissStickyDockItem } = useChat()
-  const { debugOpen, onDebugOpenChange, mergeDevConsole, t, backgroundConsoleDrag, latestClosedLoopStage, backgroundConsoleItems, topBarControlsHost } = objectAssemblySource45
+  const { debugOpen, onDebugOpenChange, mergeDevConsole, t, backgroundConsoleDrag, backgroundConsoleItems, topBarControlsHost } = objectAssemblySource45
   const { latestExternalTaskDecision, isExternalTaskRepairDispatching, handleExecuteExternalTaskRepair } = objectAssemblySource45
-  const { isStreaming, devControlBusy, handleSendDevConsoleMessage, handleStopDevConsoleRun } = objectAssemblySource45
+  const { isStreaming, devControlBusy, devConsoleMaxSteps, handleSendDevConsoleMessage, handleStopDevConsoleRun } = objectAssemblySource45
   const { targetState, targetWorkspaceRoot, worktreeGitSummary, targetChatOpen, toggleTargetChat } = objectAssemblySource45
-  const { composerSelector, draft, isAwaitingInteraction, devComposerBusy, isAwaitingInput, backgroundConsoleOpen, targetChatResult, targetChatDraft, targetChatTranscript, isTargetChatSending } = objectAssemblySource45
+  const { composerExecution, composerModelSelector, draft, isAwaitingInteraction, devComposerBusy, isAwaitingInput, backgroundConsoleOpen, targetChatResult, targetChatDraft, targetChatTranscript, isTargetChatSending } = objectAssemblySource45
   const { targetIsLive, currentSession, targetChatFullscreen, targetChatScrollRef, turnContexts, workspaceLock, formatTargetWatchdogStatus, formatTargetProcessStatus, targetDiagnostic, selfTarget } = objectAssemblySource45
   const { targetOverlayStopPending, handleStopTargetFromOverlay, messages, devConsoleChatMessages, queuedMessages, runtime, streamingAssistantMessage } = objectAssemblySource45
   const { hasStreamingThinkingBlock, liveTraceSummary, resolveConfirmation, handleAwaitingInputSubmit, scrollRef, targetRuntimeSnapshot, shouldShowTargetRuntimeOverlay, handleSendTargetChat, restoreContextView } = objectAssemblySource45
 
+  const canRunDevConsoleAction =
+    !devControlBusy && !isAwaitingInteraction && (!draft.input.trim().isBlank || !draft.files.isEmpty)
+  const composerDevSubmitControl = (
+    <ComposerClosedLoopToolbar
+      maxStepsAriaLabel={t('devConsole.maxStepsOverrideAriaLabel')}
+      maxStepsTitle={t('devConsole.maxStepsOverrideTitle')}
+      closedLoopActionLabel={isStreaming ? t('chat.stopStreaming') : t('chat.sendMessage')}
+      closedLoopActionIsSending={devControlBusy && !isStreaming}
+      closedLoopActionCanStop={isStreaming}
+      canRunClosedLoopAction={canRunDevConsoleAction}
+      maxSteps={devConsoleMaxSteps}
+      maxStepsDisabled={devControlBusy || isAwaitingInteraction}
+      onClosedLoopPrimaryClick={async () => {
+        if (isStreaming) {
+          await handleStopDevConsoleRun()
+          return
+        }
+
+        await handleSendDevConsoleMessage()
+      }}
+      onMaxStepsChange={(next: number) => {
+        mergeDevConsole({ maxStepsOverride: next })
+      }}
+    />
+  )
   const composerDevControls = (
     <Inline className={styles.composerDevControls} gap="xs">
       <IconButton
-        variant={backgroundConsoleOpen ? 'secondary' : 'outline'}
+        variant="outline"
         size="icon-sm"
         label={t('devConsole.backgroundConsoleTitle')}
+        aria-pressed={backgroundConsoleOpen}
+        className="shadow-none"
         onClick={() => {
           mergeDevConsole((prev: DevConsoleLocalStateSnapshot) => ({
             backgroundConsoleOpen: !prev.backgroundConsoleOpen,
@@ -75,7 +102,6 @@ export function DevConsolePagePresentation(): ReactElement {
           ? { rootPath: targetWorkspaceRoot, summary: worktreeGitSummary }
           : null
       }
-      promotionMerge={null}
       targetChatOpen={targetChatOpen}
       onToggleTargetChat={toggleTargetChat}
     />
@@ -118,8 +144,12 @@ export function DevConsolePagePresentation(): ReactElement {
               void handleStopDevConsoleRun()
             },
           },
+          execution: composerExecution,
+          chrome: {
+            submitSlot: composerDevSubmitControl,
+          },
         },
-        selector: composerSelector,
+        modelSelector: composerModelSelector,
         rightSlot: composerDevControls,
       }}
     />
@@ -217,7 +247,13 @@ export function DevConsolePagePresentation(): ReactElement {
           targetChatFullscreen: !prev.targetChatFullscreen,
         }))
       }}
-      subtitleBranchName={targetState?.workspace?.branchName}
+      subtitle={
+        targetState?.workspace?.branchName
+          ? `${t('devConsole.targetChatBranch')}: ${targetState.workspace.branchName}`
+          : targetIsLive
+            ? t('devConsole.targetChatSubtitle')
+            : t('devConsole.targetChatTargetUnavailable')
+      }
       conversation={targetChatConversation}
       composer={targetChatComposer}
       scrollRef={targetChatScrollRef}
@@ -385,9 +421,6 @@ export function DevConsolePagePresentation(): ReactElement {
       headerDragProps={backgroundConsoleDrag.handleProps}
       overlayAriaLabel={t('devConsole.backgroundConsoleTitle')}
       titleText={t('devConsole.backgroundConsoleTitle')}
-      stageLine={
-        latestClosedLoopStage ? translateClosedLoopStageTitle(latestClosedLoopStage.stage, t) : null
-      }
       closeAriaLabel={t('devConsole.hideBackgroundConsole')}
       emptyText={t('devConsole.backgroundConsoleEmpty')}
       items={backgroundConsoleItems}

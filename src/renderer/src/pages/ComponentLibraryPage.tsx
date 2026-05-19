@@ -24,13 +24,13 @@ const ComponentLibraryPage = memo((): ReactElement => {
     (toNullable(componentLibrarySections[0]?.entries[0]?.id))
   )
   const localizedSections = useMemo(
-    () => getLocalizedComponentLibrarySections(componentLibrarySections, locale),
-    [locale]
+    () => getLocalizedComponentLibrarySections(componentLibrarySections, locale, t),
+    [locale, t]
   )
   const normalizedQuery = query.trim().toLowerCase()
   const visibleSections = useMemo(
-    () => getVisibleSections({ normalizedQuery, sections: localizedSections }),
-    [localizedSections, normalizedQuery]
+    () => getVisibleSections({ normalizedQuery, sections: localizedSections, t }),
+    [localizedSections, normalizedQuery, t]
   )
   const visibleListEntries = useMemo(() => flattenSections(visibleSections), [visibleSections])
   const selectedListEntry =

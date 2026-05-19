@@ -1,100 +1,82 @@
 import { type ReactElement } from 'react'
-import { PlayIcon, SpinnerGapIcon, StopCircleIcon, TerminalWindowIcon } from '@phosphor-icons/react'
+import { PlayIcon, SpinnerGapIcon, StopCircleIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
 
-import { IconButton, Inline, Input } from '@velaros/ui-foundation'
+import { IconButton, Input } from '@velaros/ui-foundation'
 
-import { normalizeSelfIterationLoopMaxRounds } from '@/features/devConsole/selfIteration/selfIterationSupervisorLoop'
+import { MaxTeamStepCount, normalizeTeamStepCount } from '@shared/constants/steps'
 
 import styles from '@/styles/features/devConsole/DevConsolePage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
 export interface ComposerClosedLoopToolbarProps {
-  backgroundConsoleAriaLabel: string
-  supervisorLoopBudgetAriaLabel: string
-  supervisorLoopBudgetTitle: string
-  backgroundConsoleActive: boolean
-  onToggleBackgroundConsole: () => void
+  maxStepsAriaLabel: string
+  maxStepsTitle: string
   closedLoopActionLabel: string
   closedLoopActionIsSending: boolean
   closedLoopActionCanStop: boolean
   canRunClosedLoopAction: boolean
-  loopMaxRounds: number
-  loopBudgetDisabled: boolean
+  maxSteps: number
+  maxStepsDisabled: boolean
   onClosedLoopPrimaryClick: () => void | Promise<void>
-  onLoopMaxRoundsChange: (next: number) => void
+  onMaxStepsChange: (next: number) => void
 }
 
-/** 开发台 Composer 右侧的闭环 / 监督控制区。 */
+/** 开发台 Composer 的发送替身：发送 / 停止和本次 MaxStep。 */
 export function ComposerClosedLoopToolbar({
-  backgroundConsoleAriaLabel,
-  supervisorLoopBudgetAriaLabel,
-  supervisorLoopBudgetTitle,
-  backgroundConsoleActive,
-  onToggleBackgroundConsole,
+  maxStepsAriaLabel,
+  maxStepsTitle,
   closedLoopActionLabel,
   closedLoopActionIsSending,
   closedLoopActionCanStop,
   canRunClosedLoopAction,
-  loopMaxRounds,
-  loopBudgetDisabled,
+  maxSteps,
+  maxStepsDisabled,
   onClosedLoopPrimaryClick,
-  onLoopMaxRoundsChange,
+  onMaxStepsChange,
 }: ComposerClosedLoopToolbarProps): ReactElement {
   return (
-    <Inline className={styles.composerDevControls} gap="xs">
+    <div className={styles.loopRoundsControl}>
       <IconButton
-        variant={backgroundConsoleActive ? 'secondary' : 'outline'}
+        variant="ghost"
         size="icon-sm"
-        label={backgroundConsoleAriaLabel}
-        onClick={onToggleBackgroundConsole}
+        className={cx(
+          'closedLoopPassAction',
+          closedLoopActionIsSending && 'closedLoopPassActionSending',
+          closedLoopActionCanStop && !closedLoopActionIsSending && 'closedLoopPassActionStop',
+          !closedLoopActionCanStop && canRunClosedLoopAction && 'closedLoopPassActionReady'
+        )}
+        label={closedLoopActionLabel}
+        title={closedLoopActionLabel}
+        disabled={closedLoopActionIsSending || (!closedLoopActionCanStop && !canRunClosedLoopAction)}
+        onClick={() => {
+          void onClosedLoopPrimaryClick()
+        }}
       >
-        <TerminalWindowIcon size={14} />
+        {closedLoopActionIsSending ? (
+          <SpinnerGapIcon size={14} className={styles.spinIcon} />
+        ) : closedLoopActionCanStop ? (
+          <StopCircleIcon size={14} />
+        ) : (
+          <PlayIcon size={14} />
+        )}
       </IconButton>
-      <div className={styles.loopRoundsControl}>
-        <IconButton
-          variant="ghost"
-          size="icon-sm"
-          className={cx(
-            'closedLoopPassAction',
-            closedLoopActionIsSending && 'closedLoopPassActionSending',
-            closedLoopActionCanStop && !closedLoopActionIsSending && 'closedLoopPassActionStop',
-            !closedLoopActionCanStop && canRunClosedLoopAction && 'closedLoopPassActionReady'
-          )}
-          label={closedLoopActionLabel}
-          title={closedLoopActionLabel}
-          disabled={
-            closedLoopActionIsSending || (!closedLoopActionCanStop && !canRunClosedLoopAction)
-          }
-          onClick={() => {
-            void onClosedLoopPrimaryClick()
-          }}
-        >
-          {closedLoopActionIsSending ? (
-            <SpinnerGapIcon size={14} className={styles.spinIcon} />
-          ) : closedLoopActionCanStop ? (
-            <StopCircleIcon size={14} />
-          ) : (
-            <PlayIcon size={14} />
-          )}
-        </IconButton>
-        <Input
-          aria-label={supervisorLoopBudgetAriaLabel}
-          title={supervisorLoopBudgetTitle}
-          type="number"
-          variant="ghost"
-          size="sm"
-          min={1}
-          max={8}
-          step={1}
-          value={loopMaxRounds}
-          disabled={loopBudgetDisabled}
-          onChange={(event) => {
-            onLoopMaxRoundsChange(normalizeSelfIterationLoopMaxRounds(event.currentTarget.value))
-          }}
-        />
-      </div>
-    </Inline>
+      <Input
+        aria-label={maxStepsAriaLabel}
+        title={maxStepsTitle}
+        type="number"
+        variant="ghost"
+        size="sm"
+        min={1}
+        max={MaxTeamStepCount}
+        step={1}
+        value={maxSteps}
+        disabled={maxStepsDisabled}
+        onChange={(event) => {
+          onMaxStepsChange(normalizeTeamStepCount(+event.currentTarget.value, maxSteps))
+        }}
+      />
+    </div>
   )
 }

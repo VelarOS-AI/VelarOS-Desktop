@@ -42,7 +42,6 @@ const VelarosSharedCoreCompatibilityReexports: ReadonlyMap<string, string> = new
     'constants/agentRoles.ts',
     'constants/chat.ts',
     'constants/config.ts',
-    'constants/features.ts',
     'constants/modelCatalog.ts',
     'constants/modelProviderManifest.ts',
     'constants/skills.ts',

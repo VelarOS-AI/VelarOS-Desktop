@@ -91,7 +91,19 @@ function createSystemConfig(): SystemConfig {
 
 test('ToolBroker executes workers with isolated session and coding tracker', async () => {
   const node = createNode()
-  const systemConfig = createSystemConfig()
+  const systemConfig: SystemConfig = {
+    ...createSystemConfig(),
+    teamMaxSteps: 52,
+    providerRuntimeConfigs: [
+      {
+        provider: 'deepseek',
+        enabled: true,
+        apiKey: 'deepseek-key',
+        baseURL: 'https://api.deepseek.com',
+        defaultModel: 'deepseek-chat',
+      },
+    ],
+  }
   const trace: TeamModelSelectionTrace = {
     category: 'writer',
     provider: 'openrouter',
@@ -102,11 +114,27 @@ test('ToolBroker executes workers with isolated session and coding tracker', asy
   const forkedSessions: Array<[string, string, unknown]> = []
   let contextArgs: Nullable<BuildToolContextArgs> = null
   let queryContext: Nullable<ToolContext> = null
+  let queryMaxSteps: Nullable<number> = null
+  let borrowedSteps: Nullable<number> = null
+  let routedSystemConfig: Nullable<SystemConfig> = null
 
   const broker = new ToolBroker(
     {
-      query: async (_task: string, ctx: ToolContext) => {
+      query: async (
+        _task: string,
+        ctx: ToolContext,
+        opts?: {
+          maxSteps?: number
+          onStep?: (turn: number) => void
+          requestAdditionalSteps?: (usedSteps: number, maxSteps: number) => number
+        }
+      ) => {
         queryContext = ctx
+        queryMaxSteps = opts?.maxSteps ?? null
+        for (let turn = 1; turn <= (opts?.maxSteps ?? 0); turn += 1) {
+          opts?.onStep?.(turn)
+        }
+        borrowedSteps = opts?.requestAdditionalSteps?.(opts?.maxSteps ?? 0, opts?.maxSteps ?? 0) ?? null
         ctx.codingSession.recordToolResult('velaros_workspace_apply_edit', {
           status: 'applied',
           transactionId: 'tx-1',
@@ -195,15 +223,19 @@ test('ToolBroker executes workers with isolated session and coding tracker', asy
     } as never,
     {} as never,
     {
-      resolve: () => ({
-        runtimeOverride: {
-          provider: 'openrouter',
-          model: 'test-model',
-          apiKey: '',
-          baseURL: '',
-        },
-        trace,
-      }),
+      resolve: (...args: [unknown, unknown, unknown, SystemConfig]) => {
+        routedSystemConfig = args[3]
+
+        return {
+          runtimeOverride: {
+            provider: 'openrouter',
+            model: 'test-model',
+            apiKey: '',
+            baseURL: '',
+          },
+          trace,
+        }
+      },
       markSuccess: () => undefined,
       markFailure: () => undefined,
     } as never,
@@ -240,8 +272,8 @@ test('ToolBroker executes workers with isolated session and coding tracker', asy
       baseURL: '',
       sessionId: 'parent-session',
       grantedPermissions: ['fs:write', 'fs:read'],
+      thinkingDepth: 'balanced',
     },
-    teamStrategy: 'balanced',
     intent: {
       workflowType: 'coding-task',
       riskLevel: 'medium',
@@ -264,6 +296,10 @@ test('ToolBroker executes workers with isolated session and coding tracker', asy
   ])
   const capturedContextArgs = contextArgs as unknown as BuildToolContextArgs
   const capturedQueryContext = queryContext as unknown as ToolContext
+  const capturedRoutedSystemConfig = routedSystemConfig as unknown as SystemConfig
+  assert.equal(capturedRoutedSystemConfig.providerRuntimeConfigs[0]?.provider, 'deepseek')
+  assert.equal(queryMaxSteps, systemConfig.teamWorkerMaxSteps)
+  assert.equal(borrowedSteps, 2)
   assert.equal(capturedContextArgs.config.sessionId, 'parent-session::team-worker::mutate')
   assert.equal(capturedContextArgs.config.browserSessionId, null)
   assert.equal(capturedQueryContext.sessionId, 'parent-session::team-worker::mutate')
@@ -433,8 +469,8 @@ test('ToolBroker executes browser workers with browser-only tool scope', async (
       baseURL: '',
       sessionId: 'parent-session',
       grantedPermissions: ['network', 'fs:write', 'fs:read'],
+      thinkingDepth: 'balanced',
     },
-    teamStrategy: 'balanced',
     intent: {
       workflowType: 'architecture-task',
       riskLevel: 'medium',

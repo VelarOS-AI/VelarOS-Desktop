@@ -2,12 +2,20 @@ import type {
   ComponentLibraryEntry,
   ComponentLibrarySection,
 } from '../models/componentLibraryTypes'
+import { resolveComponentLibraryEntryDisplayName } from '../models/componentLibraryLocalization'
 
-import type { ComponentLibraryListEntry } from './componentLibraryPageTypes'
+import type { ComponentLibraryListEntry, ComponentLibraryTranslate } from './componentLibraryPageTypes'
 
-export function getEntrySearchText(entry: ComponentLibraryEntry, sectionTitle: string): string {
+export function getEntrySearchText(
+  entry: ComponentLibraryEntry,
+  sectionTitle: string,
+  t: ComponentLibraryTranslate
+): string {
+  const entryDisplayLocale = resolveComponentLibraryEntryDisplayName(t, entry.id, entry.name)
+
   return [
     sectionTitle,
+    entryDisplayLocale,
     entry.name,
     entry.layer,
     entry.status,
@@ -41,9 +49,11 @@ export function getEntrySearchText(entry: ComponentLibraryEntry, sectionTitle: s
 export function getVisibleSections({
   normalizedQuery,
   sections,
+  t,
 }: {
   normalizedQuery: string
   sections: ComponentLibrarySection[]
+  t: ComponentLibraryTranslate
 }): ComponentLibrarySection[] {
   return sections
     .map((section) => ({
@@ -53,7 +63,7 @@ export function getVisibleSections({
           return true
         }
 
-        return getEntrySearchText(entry, section.title).includes(normalizedQuery)
+        return getEntrySearchText(entry, section.title, t).includes(normalizedQuery)
       }),
     }))
     .filter((section) => !section.entries.isEmpty)

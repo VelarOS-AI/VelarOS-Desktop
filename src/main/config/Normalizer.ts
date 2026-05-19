@@ -14,11 +14,11 @@ import {
   DefaultAgentSkillPriority,
   DefaultAgentSkillRoleId,
 } from '@shared/constants/skills'
-import { normalizeExecutionStepCount } from '@shared/constants/steps'
+import { normalizeExecutionStepCount, normalizeTeamStepCount } from '@shared/constants/steps'
 import {
   createDefaultTeamModelMatrix,
-  TeamStrategyOrder,
   TeamWorkerOrder,
+  ThinkingDepthOrder,
 } from '@shared/constants/team'
 import type {
   AgentExperienceMode,
@@ -162,21 +162,22 @@ class ConfigNormalizer {
   ): SystemConfig {
     return {
       agentExperienceMode: this.normalizeAgentExperienceMode(input?.agentExperienceMode),
-      teamStrategy: input?.teamStrategy ?? DefaultSystemConfig.teamStrategy,
+      thinkingDepth: input?.thinkingDepth ?? DefaultSystemConfig.thinkingDepth,
       autoVerificationMode: input?.autoVerificationMode ?? DefaultSystemConfig.autoVerificationMode,
       defaultEditor: isSystemDefaultEditorId(input?.defaultEditor)
         ? input.defaultEditor
         : DefaultSystemConfig.defaultEditor,
       maxSteps: normalizeExecutionStepCount(input?.maxSteps, DefaultSystemConfig.maxSteps),
+      teamMaxSteps: normalizeTeamStepCount(
+        input?.teamMaxSteps,
+        DefaultSystemConfig.teamMaxSteps
+      ),
+      teamWorkerMaxSteps: normalizeTeamStepCount(
+        input?.teamWorkerMaxSteps,
+        DefaultSystemConfig.teamWorkerMaxSteps
+      ),
       teamModelMatrix: this.normalizeTeamModelMatrix(input?.teamModelMatrix),
       disabledToolNames: this.normalizeStringList(input?.disabledToolNames),
-      permissions: {
-        allowFullAccess:
-          input?.permissions?.allowFullAccess ?? DefaultSystemConfig.permissions.allowFullAccess,
-        // These legacy fields are kept for config compatibility, but the capabilities are now always allowed.
-        allowShellEnvironmentRefresh: true,
-        allowBackgroundCommandStart: true,
-      },
       projectDiscovery: this.normalizeProjectDiscoveryConfig(input?.projectDiscovery),
       skills: this.normalizeSkillsConfig(input?.skills),
       prompt: this.normalizePromptConfig(input?.prompt),
@@ -207,7 +208,7 @@ class ConfigNormalizer {
     const defaults = createDefaultTeamModelMatrix()
     const matrix = {} as TeamModelMatrix
 
-    TeamStrategyOrder.forEach((strategy) => {
+    ThinkingDepthOrder.forEach((strategy) => {
       const strategyInput = input?.[strategy]
       matrix[strategy] = {} as TeamModelMatrix[typeof strategy]
 
@@ -237,7 +238,21 @@ class ConfigNormalizer {
         !isPresent(input?.allowedModels)
           ? [...fallback.allowedModels]
           : this.normalizeStringList(input.allowedModels),
-      maxSteps: normalizeExecutionStepCount(input?.maxSteps, fallback.maxSteps),
+      ...(isPresent(input?.maxSteps)
+        ? {
+            maxSteps: normalizeTeamStepCount(
+              input.maxSteps,
+              fallback.maxSteps ?? DefaultSystemConfig.teamWorkerMaxSteps
+            ),
+          }
+        : isPresent(fallback.maxSteps)
+          ? {
+              maxSteps: normalizeTeamStepCount(
+                fallback.maxSteps,
+                DefaultSystemConfig.teamWorkerMaxSteps
+              ),
+            }
+          : {}),
     }
   }
 
@@ -501,10 +516,22 @@ class ConfigNormalizer {
   private normalizeMemoryEmbeddingConfig(
     input: PersistedMemoryEmbeddingConfigInput
   ): SystemConfig['memoryEmbedding'] {
-    return {
-      provider: DefaultSystemConfig.memoryEmbedding.provider,
-      model: input?.model?.trim() ?? DefaultSystemConfig.memoryEmbedding.model,
+    const model = input?.model?.trim() ?? DefaultSystemConfig.memoryEmbedding.model
+    const fallback = DefaultSystemConfig.memoryEmbedding.provider
+    const raw = input?.provider?.trim()
+    if (!raw) {
+      return { provider: fallback, model }
     }
+
+    if (raw === 'auto' || raw === 'chat-config') {
+      return { provider: raw, model }
+    }
+
+    if (KnownProviderIds.has(raw as ChatProviderId)) {
+      return { provider: raw as ChatProviderId, model }
+    }
+
+    return { provider: fallback, model }
   }
 
   /** 归一化记忆策略配置。 */

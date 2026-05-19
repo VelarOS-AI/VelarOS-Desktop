@@ -6,7 +6,7 @@ const ExplicitNullableUnionPattern =
   /:\s*\w[\w<>\u005B\u005D,\s|]*?\|\s*(?:null|undefined)\b|:\s*(?:null|undefined)\s*\|\s*\w/
 
 /**
- * 通用规则：契约类型禁止手写 `T | null` / `T | undefined`。
+ * 通用规则：契约类型统一使用项目约定的缺席类型。
  *
  * options:
  *   - `include` / `exclude` / `roots` / `extensions`: 标准扫描过滤。

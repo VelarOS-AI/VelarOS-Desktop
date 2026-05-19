@@ -329,7 +329,7 @@ export class ToolExecutor {
   }
 
   private finalizeResult(tool: PendingTool, result: ToolResult): ToolResult {
-    // 提取 notice（workspace-auto-approval / workspace-switch / system-tool-install 嵌在结果里）、
+    // 提取 notice（workspace-auto-approval / workspace-switch / system-tool-install / plugin-enable 嵌在结果里）、
     // 计算 effects，清理结果字段
     const meta = resolveToolResultMeta(result.toolName, result.result, result.error)
 

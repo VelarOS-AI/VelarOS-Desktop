@@ -38,8 +38,8 @@ Reflect.set(globalThis, 'Log', {
   }),
 })
 
-test('enable_tool_categories grants session approval for Office plugins', async () => {
-  const enabledCategories = new Set<ToolCategoryId>(['general', 'office'])
+test('enable_tool_categories refuses plugin startup and returns a manual enable suggestion', async () => {
+  const enabledCategories = new Set<ToolCategoryId>(['general'])
   const approvedCategories = new Set<ToolCategoryId>()
   const confirmationMessages: string[] = []
 
@@ -63,8 +63,10 @@ test('enable_tool_categories grants session approval for Office plugins', async 
           return [...enabledCategories]
         },
         hasToolCategoryAccess: (category: ToolCategoryId) => enabledCategories.has(category),
-        getEnabledPromptFeatures: () => ['office-document'],
-        enablePromptFeatures: () => ['office-document'],
+        getEnabledPromptFeatures: () => [],
+        enablePromptFeatures: () => {
+          throw new Error('plugins must not be enabled by enable_tool_categories')
+        },
         hasSessionToolCategoryApproval: (category: ToolCategoryId) =>
           approvedCategories.has(category),
         grantSessionToolCategoryApproval: (category: ToolCategoryId) => {
@@ -91,12 +93,46 @@ test('enable_tool_categories grants session approval for Office plugins', async 
       },
       listToolCategories: () => [],
     } as never
-  )) as { approved: boolean; enabledPromptFeatures: string[] }
+  )) as {
+    approved: boolean
+    pluginActivationRequired: boolean
+    pluginEnableSuggestion?: LooseOptional<{ promptFeatures: string[] }>
+    message: string
+  }
 
-  assert.equal(result.approved, true)
-  assert.deepEqual([...approvedCategories], ['office'])
-  assert.equal(confirmationMessages.length, 1)
-  assert.match(confirmationMessages[0] ?? '', /Office|Word|办公/)
+  assert.equal(result.approved, false)
+  assert.equal(result.pluginActivationRequired, true)
+  assert.deepEqual(result.pluginEnableSuggestion?.promptFeatures, ['office-document'])
+  assert.deepEqual([...approvedCategories], [])
+  assert.equal(confirmationMessages.length, 0)
+  assert.match(result.message, /手动开启/)
+})
+
+test('list_inactive_plugins returns descriptions and optional enable card payload', async () => {
+  const result = (await builtinTools.list_inactive_plugins.execute(
+    {
+      intent: 'browser',
+      includeEnabled: false,
+      suggestToUser: true,
+      reason: 'Need to inspect a webpage',
+    },
+    {
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+      },
+    } as never
+  )) as {
+    plugins: Array<{ id: string; description: string; enabled: boolean }>
+    inactivePluginIds: string[]
+    pluginEnableSuggestion?: LooseOptional<{ promptFeatures: string[] }>
+    message: string
+  }
+
+  assert.deepEqual(result.inactivePluginIds, ['browser'])
+  assert.equal(result.plugins[0]?.enabled, false)
+  assert.match(result.plugins[0]?.description ?? '', /网页|browser|页面/i)
+  assert.deepEqual(result.pluginEnableSuggestion?.promptFeatures, ['browser'])
+  assert.match(result.message, /手动开启/)
 })
 
 test('enable_tool_categories returns an auto approval notice when full access approves', async () => {

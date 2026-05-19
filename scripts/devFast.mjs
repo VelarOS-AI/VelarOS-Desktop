@@ -57,13 +57,13 @@ function parseArgs(argv) {
       continue
     }
 
-    if (arg === '--component-boundary') {
-      process.env.VELAROS_DEV_COMPONENT_BOUNDARY = '1'
+    if (arg === '--bind-data-component') {
+      process.env.VELAROS_DEV_BIND_DATA_COMPONENT = '1'
       continue
     }
 
-    if (arg === '--no-component-boundary') {
-      delete process.env.VELAROS_DEV_COMPONENT_BOUNDARY
+    if (arg === '--no-bind-data-component') {
+      delete process.env.VELAROS_DEV_BIND_DATA_COMPONENT
       continue
     }
 
@@ -292,15 +292,11 @@ async function buildElectronEntrypoints(options) {
   const root = options.root
   const outDir = resolve(root, options.outDir ?? 'out')
   const alias = createAliasMap(root)
-  const enableAirJelly = options.mode !== 'production'
   const common = {
     absWorkingDir: root,
     alias,
     bundle: true,
     conditions: ['node'],
-    define: {
-      __VELAROS_ENABLE_AIRJELLY__: JSON.stringify(enableAirJelly),
-    },
     format: 'cjs',
     legalComments: 'none',
     logLevel: 'warning',
@@ -567,9 +563,9 @@ function toViteMainFallbackArgs(argv) {
   const fastOnlyFlags = new Set([
     '--auto-restart-main',
     '--build-only',
-    '--component-boundary',
+    '--bind-data-component',
     '--no-auto-restart-main',
-    '--no-component-boundary',
+    '--no-bind-data-component',
     '--no-main-watch',
     '--vite-main',
   ])

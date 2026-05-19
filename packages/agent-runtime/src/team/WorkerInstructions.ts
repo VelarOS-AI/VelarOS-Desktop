@@ -1,4 +1,4 @@
-import type { IntentEnvelope, PlanTaskNode, TeamStrategy } from '@velaros/core/types'
+import type { IntentEnvelope, PlanTaskNode, ThinkingDepth } from '@velaros/core/types'
 
 import type { TeamBlackboard } from './Blackboard'
 
@@ -42,7 +42,7 @@ class WorkerInstructions {
     intent: IntentEnvelope,
     taskSummary: string,
     results: ReadonlyMap<string, TeamWorkerInstructionResult>,
-    strategy: TeamStrategy,
+    strategy: ThinkingDepth,
     blackboard: TeamBlackboard
   ): string {
     // 上游依赖结果以摘要形式传入，避免 worker 读取不必要内部状态。
@@ -54,7 +54,7 @@ class WorkerInstructions {
 
     return [
       '你正在团队代理的本地调度器中执行一个受约束工作节点。',
-      `当前策略：${this.describeStrategy(strategy)}`,
+      `当前思考深度：${this.describeThinkingDepth(strategy)}`,
       `工作流类型：${intent.workflowType}`,
       `节点标题：${node.title}`,
       `节点类型：${node.kind}`,
@@ -66,7 +66,7 @@ class WorkerInstructions {
       `隔离边界：\n${this.buildIsolationInstruction(node)}`,
       `线程通信协议：\n${this.buildThreadProtocolInstruction(node)}`,
       `机器可解析结果：\n${this.buildStructuredResultInstruction(node)}`,
-      `策略要求：\n${this.buildStrategyInstruction(strategy, node.kind)}`,
+      `思考深度要求：\n${this.buildThinkingDepthInstruction(strategy, node.kind)}`,
       `节点重点：\n${this.buildNodeFocusInstruction(node.kind)}`,
       '要求：只在授权能力范围内完成当前节点，不要扩展边界，也不要派生新的子代理。',
       node.kind === 'verify' ? '请优先检查改动并运行必要验证，明确给出验证状态。' : null,
@@ -200,20 +200,23 @@ class WorkerInstructions {
     }
   }
 
-  /** Team 策略中文说明。 */
-  private describeStrategy(strategy: TeamStrategy): string {
+  /** Team 思考深度中文说明（与界面「低 / 中 / 高」一致）。 */
+  private describeThinkingDepth(strategy: ThinkingDepth): string {
     switch (strategy) {
       case 'fast':
-        return '快'
+        return '低'
       case 'deep':
-        return '深入'
+        return '高'
       default:
-        return '均衡'
+        return '中'
     }
   }
 
-  /** 根据 fast/balanced/deep 生成不同执行策略提示。 */
-  private buildStrategyInstruction(strategy: TeamStrategy, nodeKind: PlanTaskNode['kind']): string {
+  /** 根据 fast/balanced/deep 生成不同思考深度提示。 */
+  private buildThinkingDepthInstruction(
+    strategy: ThinkingDepth,
+    nodeKind: PlanTaskNode['kind']
+  ): string {
     switch (strategy) {
       case 'fast':
         return [

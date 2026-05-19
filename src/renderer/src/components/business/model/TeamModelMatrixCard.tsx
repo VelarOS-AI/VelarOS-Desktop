@@ -11,14 +11,14 @@ import {
 } from '@velaros/ui-foundation'
 import { SettingsCard } from '@velaros/ui-velar'
 
-import type { TeamModelProviderTarget, TeamStrategy } from '@shared/types'
+import type { TeamModelProviderTarget, ThinkingDepth } from '@shared/types'
 
 import styles from '@/styles/components/business/model/TeamModelMatrixCard.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
 export type TeamModelMatrixStrategyOption = {
-  value: TeamStrategy
+  value: ThinkingDepth
   label: string
 }
 
@@ -71,10 +71,10 @@ export interface TeamModelMatrixRowViewModel {
 export interface TeamModelMatrixCardProps {
   className?: string
   copy: TeamModelMatrixCopy
-  strategy: TeamStrategy
+  strategy: ThinkingDepth
   strategyOptions: TeamModelMatrixStrategyOption[]
   rows: TeamModelMatrixRowViewModel[]
-  onStrategyChange: (strategy: TeamStrategy) => void
+  onStrategyChange: (strategy: ThinkingDepth) => void
 }
 
 function TeamModelMatrixCardImpl({

@@ -35,7 +35,7 @@ const browserTargetHintSchema = z
 
 type BrowserTargetHintInput = z.infer<typeof browserTargetHintSchema>
 
-/** 把可选/nullable 输入归一化成 runtime 统一使用的 target hint。 */
+/** 把外部输入归一化成 runtime 统一使用的 target hint。 */
 function normalizeBrowserTargetHint(target: BrowserTargetHintInput): BrowserElementTargetHint {
   return {
     css: (toNullable(target.css)),

@@ -2,49 +2,63 @@ import { useMemo } from 'react'
 
 import type {
   AgentExperienceMode,
+  AgentProviderRuntimeConfig,
   AgentSkillConfig,
+  ChatConfig,
   ChatProviderId,
-  TeamStrategy,
+  SessionPermissionApprovalMode,
+  ThinkingDepth,
 } from '@shared/types'
-import type { ChatComposerSelectControl } from '@components/chat/composer/ChatComposer'
+import type { ChatComposerModelSelectorControl } from '@components/chat/composer/ChatComposer'
+import type { ChatInputExecutionControl } from '@components/chat/composer/ChatInput'
 import type { ChatInputSkillOption } from '@components/chat/composer/chatInputTypes'
-import { buildComposerModelOptions, type ModelSelectOption } from '@utils/model/modelOptions.utils'
+import {
+  buildAvailableProviderModelOptions,
+  resolveEffectiveProviderModelSelection,
+} from '@utils/model/modelOptions.utils'
 import { useI18n } from '@/i18n'
 
 interface UseChatComposerOptionsInput {
   agentExperienceMode: AgentExperienceMode
-  defaultModel: string
+  config: ChatConfig
   isAwaitingInteraction: boolean
   isModelSaving: boolean
   isStreaming: boolean
-  modelOptions: ModelSelectOption[]
-  onModelChange: (model: string) => void
-  onTeamStrategyChange: (strategy: TeamStrategy) => void
-  provider: ChatProviderId
+  onAgentExperienceModeChange: (mode: AgentExperienceMode) => void
+  onModelSelectionChange: (provider: ChatProviderId, model: string) => void
+  onPermissionApprovalModeChange: (mode: SessionPermissionApprovalMode) => void
+  onThinkingDepthChange: (strategy: ThinkingDepth) => void
+  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
+  selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
   skills: AgentSkillConfig[]
-  teamStrategy: TeamStrategy
+  permissionApprovalMode: SessionPermissionApprovalMode
+  thinkingDepth: ThinkingDepth
 }
 
 interface UseChatComposerOptionsReturn {
   availableSkillOptions: ChatInputSkillOption[]
   enabledSkillIds: string[]
-  selector?: ChatComposerSelectControl
+  execution: ChatInputExecutionControl
+  modelSelector?: ChatComposerModelSelectorControl
 }
 
 export function useChatComposerOptions({
   agentExperienceMode,
-  defaultModel,
+  config,
   isAwaitingInteraction,
   isModelSaving,
   isStreaming,
-  modelOptions,
-  onModelChange,
-  onTeamStrategyChange,
-  provider,
+  onAgentExperienceModeChange,
+  onModelSelectionChange,
+  onPermissionApprovalModeChange,
+  onThinkingDepthChange,
+  providerRuntimeConfigs,
+  selectedProvider,
   selectedModel,
   skills,
-  teamStrategy,
+  permissionApprovalMode,
+  thinkingDepth,
 }: UseChatComposerOptionsInput): UseChatComposerOptionsReturn {
   const { t } = useI18n()
   const enabledSkills = useMemo(() => skills.filter((skill) => skill.enabled), [skills])
@@ -58,68 +72,89 @@ export function useChatComposerOptions({
       })),
     [enabledSkills]
   )
-  const teamStrategyOptions = useMemo(
+  const thinkingDepthOptions = useMemo(
     () =>
       [
-        { value: 'fast' as const, label: t('settings.teamStrategyFast') },
-        { value: 'balanced' as const, label: t('settings.teamStrategyBalanced') },
-        { value: 'deep' as const, label: t('settings.teamStrategyDeep') },
-      ] satisfies Array<{ value: TeamStrategy; label: string }>,
+        { value: 'fast' as const, label: t('settings.thinkingDepthFast') },
+        { value: 'balanced' as const, label: t('settings.thinkingDepthBalanced') },
+        { value: 'deep' as const, label: t('settings.thinkingDepthDeep') },
+      ] satisfies Array<{ value: ThinkingDepth; label: string }>,
     [t]
   )
-  const composerModelOptions = useMemo(
+  const providerModelOptions = useMemo(
     () =>
-      buildComposerModelOptions({
-        provider,
-        defaultModel,
+      buildAvailableProviderModelOptions({
+        config,
+        providerRuntimeConfigs,
+        selectedProvider,
         selectedModel,
-        options: modelOptions,
+        t,
       }),
-    [defaultModel, modelOptions, provider, selectedModel]
+    [config, providerRuntimeConfigs, selectedModel, selectedProvider, t]
   )
-  const selector = useMemo((): ChatComposerSelectControl | undefined => {
-    if (agentExperienceMode === 'team') {
-      return {
-        label: t('settings.teamStrategyLabel'),
-        value: teamStrategy,
-        options: teamStrategyOptions,
-        disabled: isStreaming || isAwaitingInteraction,
-        onChange: (strategy: string) => {
-          onTeamStrategyChange(strategy as TeamStrategy)
-        },
-      }
-    }
-
-    if (agentExperienceMode !== 'solo' || !composerModelOptions.length) {
+  const effectiveSelection = useMemo(
+    () =>
+      resolveEffectiveProviderModelSelection({
+        config,
+        providerRuntimeConfigs,
+        selectedProvider,
+        selectedModel,
+      }),
+    [config, providerRuntimeConfigs, selectedModel, selectedProvider]
+  )
+  const teamModeAvailable = !providerModelOptions.isEmpty
+  const execution = useMemo(
+    (): ChatInputExecutionControl => ({
+      agentExperienceMode,
+      teamModeAvailable,
+      teamModeUnavailableReason: t('chat.composerTeamProviderRequired'),
+      thinkingDepth,
+      thinkingDepthOptions,
+      permissionApprovalMode,
+      onAgentExperienceModeChange,
+      onPermissionApprovalModeChange,
+      onThinkingDepthChange,
+    }),
+    [
+      agentExperienceMode,
+      onAgentExperienceModeChange,
+      onPermissionApprovalModeChange,
+      onThinkingDepthChange,
+      permissionApprovalMode,
+      t,
+      teamModeAvailable,
+      thinkingDepth,
+      thinkingDepthOptions,
+    ]
+  )
+  const modelSelector = useMemo((): ChatComposerModelSelectorControl | undefined => {
+    if (providerModelOptions.isEmpty) {
       return undefined
     }
 
     return {
-      kind: 'model',
       label: t('chat.selectModel'),
-      value: selectedModel || defaultModel,
-      options: composerModelOptions,
+      provider: effectiveSelection.provider,
+      model: effectiveSelection.model,
+      providers: providerModelOptions,
       disabled: isStreaming || isModelSaving || isAwaitingInteraction,
-      onChange: onModelChange,
+      onChange: onModelSelectionChange,
     }
   }, [
-    agentExperienceMode,
-    composerModelOptions,
-    defaultModel,
+    effectiveSelection.model,
+    effectiveSelection.provider,
     isAwaitingInteraction,
     isModelSaving,
     isStreaming,
-    onModelChange,
-    onTeamStrategyChange,
-    selectedModel,
+    onModelSelectionChange,
+    providerModelOptions,
     t,
-    teamStrategy,
-    teamStrategyOptions,
   ])
 
   return {
     availableSkillOptions,
     enabledSkillIds,
-    selector,
+    execution,
+    modelSelector,
   }
 }

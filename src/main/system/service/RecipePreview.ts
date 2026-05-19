@@ -33,7 +33,7 @@ function normalizeBrowserRecipePath(path: string): string {
   return normalizedPath
 }
 
-/** 获取 URL origin；非法 URL 或 file/data 等 null origin 返回 null。 */
+/** 获取 URL origin。 */
 function getBrowserUrlOrigin(url: string): Nullable<string> {
   try {
     const origin = new URL(url).origin

@@ -3,6 +3,7 @@ import type {
   ChatContextEvidenceRecord,
   ChatStreamNoticeEvent,
   ContentBlock,
+  PluginEnableSuggestion,
   StreamToolResultEffects,
   SystemToolInstallSuggestion,
   ToolCallBlock,
@@ -111,6 +112,18 @@ function hasShownCapabilityAutoApprovalNotice(session: ChatSession): boolean {
   )
 }
 
+function hasShownPluginEnableSuggestion(
+  session: ChatSession,
+  suggestion: PluginEnableSuggestion
+): boolean {
+  return session.messages.some((message) =>
+    message.blocks.some(
+      (block) =>
+        block.type === 'plugin-enable-suggestion' && block.suggestion.id === suggestion.id
+    )
+  )
+}
+
 function hasShownWorkspaceSwitchSuggestion(
   session: ChatSession,
   suggestion: WorkspaceSwitchSuggestion
@@ -200,6 +213,39 @@ export function applyToolCallToSession(
         args: payload.args,
       })
     ),
+  }
+}
+
+/**
+ * 用户中断或上游中止流时，将仍标记为进行中的工具块收尾，避免 UI 长期显示「执行中」绿点。
+ * 不覆盖已有 `error`；无说明时不强行写入 `error`，以免误标为失败（仅清除运行态）。
+ */
+export function markRunningToolCallsFinishedOnInterrupt(
+  session: ChatSession,
+  interruptDetail: string
+): ChatSession {
+  const finishedAt = Date.now()
+  const detail = interruptDetail.trim()
+
+  return {
+    ...session,
+    messages: session.messages.map((message) => ({
+      ...message,
+      blocks: dedupeToolCallBlocks(
+        message.blocks.map((block): ContentBlock => {
+          if (block.type !== 'tool-call' || !block.isRunning) {
+            return block
+          }
+
+          return {
+            ...block,
+            isRunning: false,
+            finishedAt,
+            ...(block.error || !detail ? {} : { error: detail }),
+          }
+        })
+      ),
+    })),
   }
 }
 
@@ -334,6 +380,17 @@ export function applyNoticeToSession(
         return session
       }
       return appendAssistantBlock(session, { type: 'workspace-switch-suggestion', suggestion })
+    }
+
+    case 'plugin-enable-suggestion': {
+      const suggestion = event.payload as PluginEnableSuggestion
+      if (!suggestion?.id || hasShownPluginEnableSuggestion(session, suggestion)) {
+        return session
+      }
+      return appendAssistantBlock(session, {
+        type: 'plugin-enable-suggestion',
+        suggestion,
+      })
     }
 
     case 'system-tool-install': {

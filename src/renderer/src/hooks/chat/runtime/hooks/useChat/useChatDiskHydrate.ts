@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 
-import type { TeamStrategy } from '@shared/types'
+import type { ThinkingDepth } from '@shared/types'
 import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 
@@ -9,7 +9,7 @@ import { loadAllSessionsFromDisk } from '../../../state/session/chatSessionDiskI
 import { sortSessions } from '../../../state/session/chatSessionPersistence'
 
 export function useChatDiskHydrateEffect(
-  defaultTeamStrategy: TeamStrategy,
+  defaultThinkingDepth: ThinkingDepth,
   setState: Dispatch<SetStateAction<ChatState>>
 ): boolean {
   const [isHydrated, setIsHydrated] = useState(false)
@@ -23,7 +23,7 @@ export function useChatDiskHydrateEffect(
   useEffect(() => {
     const generation = startDiskSessionHydrate()
 
-    void loadAllSessionsFromDisk(defaultTeamStrategy)
+    void loadAllSessionsFromDisk(defaultThinkingDepth)
       .then((diskState) => {
         if (!isDiskSessionHydrateGenerationActive(generation)) {
           return

@@ -37,7 +37,6 @@ const modifiedFiles = sh('git diff --name-only HEAD -- "*.ts" "*.tsx"')
 
 /**
  * 模拟"破坏性 codemod"把 `x?.y.length` 误转成 `x.y.isEmpty` 的产物。
- * 返回 null 表示该行没有可能受影响的模式。
  */
 function simulateBrokenCodemodLine(headLine) {
   // 关键 bug：bad codemod 把 `<expr>?.length` 的 `?.` 丢掉了。

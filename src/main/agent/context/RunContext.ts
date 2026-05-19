@@ -7,6 +7,7 @@ import {
   createMemoryPromptSegment,
   createRolePromptSegment,
   createSkillPromptSegment,
+  createThinkingDepthPromptSegment,
   PromptStateBuilder,
 } from '@velaros/agent-runtime'
 import { type AgentMemoryHelper } from '@velaros/agent-runtime'
@@ -50,6 +51,8 @@ interface BuildSystemPromptArgs {
   codingSignals: Nullable<CodingContextSignals>
   /** 用户选择的 prompt feature。 */
   promptFeatures?: ChatPromptFeatureId[]
+  /** 本次请求选择的思考深度。 */
+  thinkingDepth?: LooseOptional<SystemConfig['thinkingDepth']>
   /** 当前 turn/maxSteps，用于 prompt 中提示剩余预算。 */
   stepBudget?: {
     turn: number
@@ -96,6 +99,7 @@ class RunContext {
     identity,
     codingSignals,
     promptFeatures,
+    thinkingDepth,
     stepBudget,
   }: BuildSystemPromptArgs): Promise<{
     systemPrompt: string
@@ -110,6 +114,7 @@ class RunContext {
       roleResolution,
       messages,
       selectedPromptFeatures: promptFeatures,
+      thinkingDepth: thinkingDepth ?? systemConfig.thinkingDepth,
       stepBudget,
       memoryConfig: systemConfig.memory,
     })
@@ -120,6 +125,9 @@ class RunContext {
     )
     builder = builder.registerPromptSegment(
       createSkillPromptSegment(roleResolution.id, roleResolution.skillMarkdown)
+    )
+    builder = builder.registerPromptSegment(
+      createThinkingDepthPromptSegment(thinkingDepth ?? systemConfig.thinkingDepth)
     )
     for (const segment of runtimeState.segments) {
       builder = builder.registerPromptSegment(segment)
@@ -197,6 +205,7 @@ class RunContext {
     toolContext,
     codingSignals,
     promptFeatures,
+    thinkingDepth,
     stepBudget,
   }: {
     chatConfig: ChatConfig
@@ -205,6 +214,7 @@ class RunContext {
     roleResolution: AgentRoleResolution
     toolContext: ToolContext
     codingSignals?: LooseOptional<CodingContextSignals>
+    thinkingDepth?: LooseOptional<SystemConfig['thinkingDepth']>
     stepBudget?: {
       turn: number
       maxSteps: number
@@ -222,6 +232,7 @@ class RunContext {
       roleResolution,
       messages,
       selectedPromptFeatures: promptFeatures,
+      thinkingDepth: thinkingDepth ?? systemConfig.thinkingDepth,
       stepBudget,
       memoryConfig: systemConfig.memory,
     })
@@ -231,6 +242,9 @@ class RunContext {
     )
     builder = builder.registerPromptSegment(
       createSkillPromptSegment(roleResolution.id, roleResolution.skillMarkdown)
+    )
+    builder = builder.registerPromptSegment(
+      createThinkingDepthPromptSegment(thinkingDepth ?? systemConfig.thinkingDepth)
     )
     for (const segment of runtimeState.segments) {
       builder = builder.registerPromptSegment(segment)

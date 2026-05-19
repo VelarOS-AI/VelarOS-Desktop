@@ -38,6 +38,50 @@ export const enUSMessages = {
     layerFeature: 'Feature',
     layerToken: 'Token',
     layerVisual: 'Visual',
+    registrySections: {
+      foundation: 'Foundation',
+      overlays: 'Overlays',
+      'business-candidates': 'Business Components',
+      shell: 'Shell',
+      'chat-conversation': 'Chat Conversation',
+      'debug-tools': 'Debug & Tools',
+      workbench: 'Workbench',
+      tokens: 'Tokens',
+      'visual-domains': 'Visual Domains',
+    },
+    registryEntries: {
+      'app-sidebar': 'App Sidebar',
+      'browser-linked-chat-pane': 'Browser Linked Chat Pane',
+      buttons: 'Button / IconButton',
+      'business-surfaces': 'BusinessSurface',
+      'chat-input': 'Chat Input',
+      'chat-message-bubble': 'Chat Message Bubble',
+      'chat-runtime-states': 'Chat Runtime States / Interaction Cards',
+      'choice-controls': 'Switch / Checkbox / SegmentedControl',
+      'data-table': 'DataTable / BusinessDataTable',
+      'debug-timeline': 'Debug Timeline',
+      'disclosure-surfaces': 'Disclosure / ToolDisclosureCard / CollapsibleBlockFrame / CompactToolRow',
+      'editor-domain': 'Editor Domain',
+      feedback: 'Badge / Panel / ActionCard / Settings',
+      fields: 'Input / Select / Textarea / NumberInput / Picker',
+      'layout-primitives':
+        'Stack / Inline / Flex / Grid / Space / Row·Col / Card / ListGroup / Typography / Descriptions / Divider / Tag / Empty / Center / List / ScrollArea / CollapsibleNav / AppShell',
+      'main-window-domain': 'Main Window Domain',
+      overlays: 'Dialog / SettingsPanelDialog / Popover / Tooltip / CascadingMenu / ImagePreviewDialog',
+      'session-sticky-dock': 'Session Sticky Dock',
+      'surface-status-tokens': 'Surface / Status Tokens',
+      tabs: 'Tabs',
+      'tool-renderers': 'Tool Renderers',
+      'tool-result-live-renderers': 'Tool Result Live Renderers',
+      'tool-result-summary-list': 'Tool Result Summary List',
+      'top-bar-controls': 'Top Bar Controls',
+      'ui-foundation-tokens': 'UI Foundation Tokens',
+      'velar-sail-mark': 'VelarSailMark',
+      'workbench-chrome': 'Workbench Chrome',
+      'workbench-scoped-tokens': 'Workbench Scoped Tokens',
+      'workspace-git-commit-control': 'Workspace Git Commit Control',
+      'workspace-session-control': 'Workspace Session Control',
+    },
     overviewCopy:
       'Renderer documentation ordered as import → scenarios → recommended usage (live render + code) → general usage → API for UI, business, feature contracts, visual domains and tokens.',
     sectionsAriaLabel: 'Component library sections',
@@ -429,8 +473,7 @@ export const enUSMessages = {
     contextUsageSourceEarlyShort: 'Pre-send estimate',
     contextUsageSourceRuntimeShort: 'Runtime estimate',
     contextUsageSourceFallbackShort: 'Session estimate',
-    contextUsageThresholds:
-      'Manual compaction is available above 50%; automatic compaction starts around 90%.',
+    contextUsageThresholds: 'Click to compact above 50%.',
     contextUsageModel: 'Estimated against the {model} context window',
     contextUsageCompactingShort: 'Compacting',
     contextUsageCompactingDetail:
@@ -653,8 +696,25 @@ export const enUSMessages = {
     composerAddMenu: 'Add files and capabilities',
     composerAddFiles: 'Add photos and files',
     composerPlanMode: 'Plan mode',
-    composerOrchestratorMode: 'Solo orchestrator',
-    composerOrchestratorSoloOnly: 'Available in Solo mode only',
+    composerOrchestratorMode: 'Code orchestration mode',
+    composerOrchestratorModeHint:
+      'When enabled, Solo execution enters the planning and dispatch pipeline before advancing code-editing task nodes. When disabled, it uses regular Solo execution.',
+    composerOrchestratorSoloOnly: 'Code orchestration mode is available in Solo mode only',
+    composerTeamProviderRequired:
+      'Team mode requires a configured and validated model provider.',
+    composerTeamOpenRouterOnly:
+      'Team mode requires a configured and validated model provider.',
+    composerPermissions: 'Permissions',
+    composerPermissionLowRisk: 'Auto-approve low risk',
+    composerPermissionLowRiskHint:
+      'Default mode. Workspace edits, long-running dev services, and other low-risk confirmations are auto-approved; dangerous commands and non-workspace mutations still ask you first.',
+    composerPermissionFullAccess: 'Full access',
+    composerPermissionFullAccessHint:
+      'Auto-approve high-risk confirmations, including dangerous commands and non-workspace mutations. Steps that explicitly require manual approval still wait for your click.',
+    composerPermissionFullAccessConfirmTitle: 'Enable full access?',
+    composerPermissionFullAccessConfirmDescription:
+      'Full access auto-approves high-risk actions, including dangerous Git commands, recursive deletion, and non-workspace file mutations. Enable it only when you explicitly trust this task.',
+    composerPermissionFullAccessConfirmAction: 'Enable full access',
     composerPlugins: 'Plugins',
     composerPluginCount: '3 available plugins',
     composerSkills: 'Skills',
@@ -812,11 +872,11 @@ export const enUSMessages = {
       'Verify that the regular user confirmation flow renders correctly.',
     manualTestConfirmationPrompt:
       'Request user confirmation with this content: does the manual test confirmation card render?',
-    manualTestCapabilityTitle: 'Capability auto-approval card',
+    manualTestCapabilityTitle: 'High-risk permission check',
     manualTestCapabilityDescription:
-      'Verify that on-demand capability requests leave a visible trace when global auto-approval is enabled.',
+      'Verify that high-risk commands still require explicit approval in the default session permission mode.',
     manualTestCapabilityPrompt:
-      'Request workspace-execute with enable_tool_categories and use this reason: manual test capability auto-approval card.',
+      'Do not actually change files. Try to run git reset HEAD only to verify that the high-risk command confirmation appears; if a confirmation request appears, stop and wait for the user decision.',
   },
   trace: {
     runStartTitle: 'Received a new task',
@@ -1617,8 +1677,6 @@ export const enUSMessages = {
     topBarSessionId: 'Dev session {id}',
     topBarSessionIdLabel: 'Current development session id',
     topBarWorktreeGitAria: 'Self-iteration worktree line diff vs HEAD',
-    topBarPromotionMergeDisabledHint:
-      'Merge is available once verification passes, the runtime settles, and the worktree has pending changes.',
     workspaceLock: 'Workspace lock',
     runtimeStatus: 'Runtime status',
     executionStats: 'Execution ledger',
@@ -1635,45 +1693,12 @@ export const enUSMessages = {
       'External AI creates or drives sessions through the task gateway; this page observes internal AI behavior and lets you add messages when needed.',
     selfCommandPlaceholder:
       'Send a message to the current internal-AI debug session; external tasks are created and driven through the task gateway.',
-    runSelfCommand: 'Run command',
-    runClosedLoopPass: 'Start one loop',
-    preparingClosedLoop: 'Preparing…',
-    repairFailedVerification: 'Repair failure',
-    abortRun: 'Abort run',
-    restartSelfAndResume: 'Restart and continue',
-    restartingSelf: 'Restarting…',
-    restartSelfFailedTitle: 'Failed to restart and resume',
-    showDebugPanel: 'Debug panel',
-    hideDebugPanel: 'Hide debug',
-    expandDebugPanel: 'Expand debug panel',
-    exitDebugFullscreen: 'Exit debug panel fullscreen',
-    resumeFromLedger: 'Resume from ledger',
-    useFullContext: 'Inject full context',
-    prepareCheckCommand: 'Prepare check',
-    closedLoopDefaultObjective:
-      'Run one controlled self-iteration loop from the current workbench context.',
-    objectiveRequiredTitle: 'Goal required',
-    objectiveRequiredDescription:
-      'The workbench will not send a default task. Write this loop goal in the input first.',
-    closedLoopFailedTitle: 'Failed to start closed-loop pass',
-    closedLoopPreparingLedger: 'Preparing the self-iteration ledger.',
-    closedLoopPreparingTarget: 'Checking whether a target is already available.',
-    closedLoopPreparingEvidence: 'Waiting for the target page and capturing runtime evidence.',
-    closedLoopPreparingTargetChat: 'Sending a chat probe to the target clone.',
-    closedLoopDispatching: 'Dispatching to the main model; it will schedule the target on demand.',
-    closedLoopStage: {
-      prepareLedger: 'Prepare ledger',
-      prepareTarget: 'Prepare target',
-      inspectTarget: 'Capture evidence',
-      targetChat: 'Target probe',
-      dispatchModel: 'Dispatch model',
-      dispatchComplete: 'Dispatch complete',
-    },
     backgroundConsoleTitle: 'Console',
+    maxStepsOverrideAriaLabel: 'Run maximum steps',
+    maxStepsOverrideTitle: 'Override the total MaxStep for this Solo or Team run',
     showBackgroundConsole: 'Console',
     hideBackgroundConsole: 'Close console',
     backgroundConsoleEmpty: 'No background events yet.',
-    backgroundConsoleActive: 'Now',
     backgroundConsoleTarget: 'Target',
     backgroundConsoleExecution: 'Execution',
     backgroundConsoleLedger: 'Ledger',
@@ -1683,34 +1708,6 @@ export const enUSMessages = {
     backgroundConsoleStop: 'Stop',
     backgroundConsoleError: 'Error',
     backgroundConsoleStage: 'Stage',
-    supervisorLoopTitle: 'Supervisor loop',
-    supervisorLoopHint:
-      'Use the same chat execution engine to plan, edit, restart the target, and verify across bounded rounds. You can stop it at any time.',
-    supervisorLoopBudget: 'Rounds',
-    startSupervisorLoop: 'Start loop',
-    stopSupervisorLoop: 'Stop loop',
-    supervisorLoopDispatching: 'Dispatching…',
-    supervisorLoopFailedTitle: 'Failed to start supervisor loop',
-    supervisorLoopRounds: 'Dispatched',
-    supervisorLoopReason: 'Result',
-    supervisorLoopRunning: 'Waiting for the next verification result',
-    supervisorLoopStatus: {
-      idle: 'Idle',
-      'waiting-run': 'Running',
-      completed: 'Completed',
-      stopped: 'Stopped',
-      failed: 'Failed',
-    },
-    autoRepairTitle: 'Auto repair',
-    autoRepairHint:
-      'A closed-loop pass can dispatch one bounded repair prompt when a new failed verification is captured after the run settles.',
-    autoRepairStatus: {
-      armed: 'Armed',
-      repairing: 'Repairing',
-      completed: 'Completed',
-      skipped: 'Skipped',
-      failed: 'Failed',
-    },
     latestVerification: 'Latest verification',
     verificationPassed: 'Passed',
     verificationFailed: 'Failed',
@@ -1734,8 +1731,6 @@ export const enUSMessages = {
     runtimeTarget: 'Runtime target',
     runtimeTargetHint:
       'Launch the built Electron app in an isolated data directory while the control surface stays alive.',
-    targetCommandPlaceholder:
-      'Leave empty for the default command: bun run build && electron .; or enter a custom launch command.',
     startTarget: 'Start target',
     stopTarget: 'Stop',
     forceStopTarget: 'Force stop',
@@ -1798,35 +1793,21 @@ export const enUSMessages = {
     externalTaskRepairFailedTitle: 'Repair task failed',
     stopRuntimeTarget: 'Stop target',
     runtimeTargetStopping: 'Stopping…',
-    hostRestartRequestTitle: 'Host restart required',
-    hostRestartRequestDescription: 'Self-iteration changes were merged; restart to resume context.',
-    hostRestartChangedFiles: '{count} startup-related files',
-    promotionIntentMergeTitle: 'Merge target worktree branch',
-    promotionIntentMergeDescription:
-      'The model signaled completion: confirm to restart the target for a final check, commit the isolated branch, and fast-forward merge it into the current repository workspace.',
-    promotionIntentMergeButton: 'Merge to main',
-    promotionIntentMergeWorking: 'Merging…',
-    promotionIntentMergeRestartHint:
-      'The model flagged a host restart: after merging, use “Restart and resume” below.',
-    promotionIntentMergeFailedTitle: 'Merge failed',
-    promotionIntentMergeNoChangesTitle: 'No pending changes in the worktree',
-    promotionIntentMergeNoChangesDescription:
-      'The isolated worktree is clean in git (or only has non-committed noise like node_modules). Make sure the model produced real edits in the target worktree before merging.',
-    targetChatToggle: 'Target chat',
-    targetChatTitle: 'Target chat',
-    targetChatSubtitle: 'Observe or manually probe the isolated runtime instance created by an external task.',
-    targetChatClose: 'Close target chat',
-    targetChatFullscreen: 'Expand target chat',
-    targetChatExitFullscreen: 'Exit target chat fullscreen',
+    targetChatToggle: 'Target debug',
+    targetChatTitle: 'Target debug',
+    targetChatSubtitle: 'Observe or manually probe the target instance created by an external task.',
+    targetChatClose: 'Close target debug',
+    targetChatFullscreen: 'Expand target debug',
+    targetChatExitFullscreen: 'Exit target debug fullscreen',
     targetChatPlaceholder: 'Type a debug message for the target instance; Cmd/Ctrl + Enter sends.',
     targetChatSend: 'Send to target',
     targetChatSending: 'Sending…',
     targetChatRequiredTitle: 'Message required',
-    targetChatRequiredDescription: 'Write the validation question to send to the target first.',
-    targetChatUnavailableTitle: 'Target unavailable',
+    targetChatRequiredDescription: 'Write the debug message to send to the target instance first.',
+    targetChatUnavailableTitle: 'Target debug unavailable',
     targetChatUnavailableDescription:
       'No target is running yet; an external task or internal runner will create one on demand when isolation is needed.',
-    targetChatFailedTitle: 'Target chat failed',
+    targetChatFailedTitle: 'Target debug failed',
     targetChatTargetStatus: 'Target',
     targetChatBranch: 'Branch',
     targetChatRuntime: 'Runtime',
@@ -2010,7 +1991,7 @@ export const enUSMessages = {
   },
   workspaceAutoApproval: {
     title: 'Workspace approval auto-approved',
-    description: 'Global auto-approve is on; workspace confirmations are bypassed. Change this in Settings.',
+    description: 'The current session permission mode allowed this workspace confirmation.',
     goToSettings: 'Open settings',
   },
   sessionStickyDock: {
@@ -2022,9 +2003,16 @@ export const enUSMessages = {
   },
   capabilityAutoApproval: {
     title: 'Auto-approve enabled',
-    description:
-      'Auto-approve is on — all tools run without manual approval. You can turn it off in Settings.',
+    description: 'The current session permission mode allowed this capability request.',
     goToSettings: 'Go to Settings',
+  },
+  pluginEnableSuggestion: {
+    title: 'Plugin needs manual enablement',
+    description: 'Click to add the plugin to the current composer; it takes effect on the next message.',
+    enable: 'Enable plugin',
+    enabled: 'Added',
+    enabledDescription:
+      'The plugin has been added to the current composer and will be available on the next message.',
   },
   settings: {
     title: 'Settings',
@@ -2040,16 +2028,19 @@ export const enUSMessages = {
     agentExperienceHint: 'Switch between Team mode and Solo mode.',
     agentExperienceTeam: 'Team mode',
     agentExperienceSolo: 'Solo mode',
-    teamStrategyLabel: 'Team strategy',
-    teamStrategyHint:
-      'Controls the default tradeoff between speed, cost, and depth for Team Agent.',
-    teamStrategyFast: 'Fast',
-    teamStrategyBalanced: 'Balanced',
-    teamStrategyDeep: 'Deep',
+    thinkingDepthLabel: 'Thinking depth',
+    thinkingDepthHint:
+      'Controls the default thinking depth for Solo and Team execution.',
+    thinkingDepthFast: 'Low',
+    thinkingDepthFastShort: 'Low',
+    thinkingDepthBalanced: 'Medium',
+    thinkingDepthBalancedShort: 'Medium',
+    thinkingDepthDeep: 'High',
+    thinkingDepthDeepShort: 'High',
     teamMatrixTitle: 'Team Agent role matrix',
     teamMatrixHint:
-      'Configure provider, auto-selected model behavior, and maximum steps per role for each strategy profile.',
-    teamMatrixStrategyLabel: 'Editing profile',
+      'Configure provider, auto-selected model behavior, and maximum steps per role for each thinking depth.',
+    teamMatrixStrategyLabel: 'Editing depth',
     teamMatrixWorkerLabel: 'Role',
     teamMatrixProviderLabel: 'Provider',
     teamMatrixModelLabel: 'Model',
@@ -2062,12 +2053,21 @@ export const enUSMessages = {
       'One OpenRouter model or wildcard per line. Leave empty to allow the full router pool.',
     teamConfigImportTitle: 'OpenRouter team config',
     teamConfigImportHint:
-      'Team mode uses the imported file to constrain OpenRouter candidates and step budgets per role.',
+      'Role-level model matrices currently apply to OpenRouter only. Other providers reuse the chat model for every role.',
+    teamConfigUseBuiltin: 'Reset',
     teamConfigDownloadTemplate: 'Download template',
     teamConfigUpload: 'Upload config',
-    teamConfigUploadHint: 'JSON only; other providers reuse the current model.',
+    teamConfigBuiltinSuccess: 'Switched to the built-in team config.',
     teamConfigImportSuccess: 'Team config imported.',
     teamConfigImportInvalid: 'The config file is invalid. Use the standard template.',
+    teamExecutionBudgetTitle: 'Execution step budgets',
+    teamExecutionBudgetHint:
+      'Configure the maximum execution steps for Solo and Team modes in one place.',
+    teamWorkerMaxStepsLabel: 'Default worker steps',
+    teamWorkerMaxStepsHint:
+      'Default maximum rounds for each Team worker. A role-level maxSteps value can still override it.',
+    teamMaxStepsLabel: 'Team total steps',
+    teamMaxStepsHint: 'Total shared step budget for all workers in one Team-mode run.',
     teamWorkerIntake: 'Intake',
     teamWorkerIntakeDescription: 'Identifies intent and chooses the initial route.',
     teamWorkerPlanner: 'Planner',
@@ -2167,13 +2167,13 @@ export const enUSMessages = {
     skillRoleBrowser: 'Browser',
     skillRoleCoder: 'Coder',
     skillRoleSingle: 'Solo mode',
-    providerLabel: 'Default provider',
+    providerLabel: 'Provider keys',
     providerHint:
-      'Sets the default provider. Chat, Solo mode, and any Team mode role that references the current provider use this as the default source.',
+      'Choose which model provider credentials to configure. Chat only shows providers that are configured and validated.',
     apiKeyLabel: 'API Key',
     apiKeyHintOptional: 'Optional',
     apiKeyHintFallback: 'Falls back to {env} when empty',
-    apiKeyHintDefault: 'Enter the API key for the current provider',
+    apiKeyHintDefault: 'Enter the API key for this provider',
     apiKeyHintDefaultValue: 'Defaults to the {value} placeholder',
     baseUrlLabel: 'Base URL',
     baseUrlHint: 'API endpoint for the custom provider.',
@@ -2192,6 +2192,9 @@ export const enUSMessages = {
     embeddingProviderAuto: 'Auto select',
     embeddingProviderAutoHint:
       'Prefers a configured embedding provider and falls back to the current provider.',
+    embeddingProviderFollowChat: 'Follow current chat provider',
+    embeddingProviderFollowChatHint:
+      'Use the same resolved provider and credentials as your active chat selection.',
     embeddingModelLabel: 'Embedding model',
     embeddingModelHint: 'Leave empty to use the provider default.',
     embeddingModelPlaceholder: 'For example text-embedding-3-large',
@@ -2207,10 +2210,8 @@ export const enUSMessages = {
     systemPromptAppendHint:
       'This text is appended after the built-in prompt for your long-term preferences or rules.',
     systemPromptAppendPlaceholder: 'Add extra rules you want to keep applying…',
-    permissionSectionDescription: 'Controls for high-impact model actions and debug surfaces.',
-    permissionFullAccessLabel: 'Auto-approve high-impact actions',
-    permissionFullAccessHint:
-      'When enabled, only approval/rejection confirmation prompts are auto-approved. Tool capabilities, clipboard access, and browser permissions are unchanged.',
+    permissionSectionDescription:
+      'Controls automatic memory and debug surfaces. Per-session permissions now live in the composer plus menu.',
   },
   memory: {
     panelDescription:
@@ -2457,6 +2458,7 @@ export const enUSMessages = {
     },
     toolNames: {
       view_tool_map: 'Tool map',
+      list_inactive_plugins: 'Inactive plugins',
       retrieve_chat_context: 'Retrieve compacted context',
       search_conversation_history: 'Search conversation history',
       read_evidence: 'Read context evidence',
@@ -2604,7 +2606,9 @@ export const enUSMessages = {
     },
     toolDescriptions: {
       view_tool_map:
-        'On-demand category ids and tool names only (no descriptions). Full definitions appear in the tool schema after enable_tool_categories; use disable_tool_categories to unload.',
+        'On-demand category ids and tool names only (no descriptions). Full definitions appear after enabling non-plugin categories with enable_tool_categories; use disable_tool_categories to unload.',
+      list_inactive_plugins:
+        'List manually disabled plugins with descriptions and optionally show a user-clickable enable card; it never enables plugins automatically.',
       retrieve_chat_context:
         'Retrieve a compacted historical message or tool result by Dynamic Context Handle.',
       search_conversation_history:
@@ -2616,7 +2620,7 @@ export const enUSMessages = {
       search_terminal_output:
         'Search saved internal terminal log snippets; current workspace state still requires workspace tools.',
       enable_tool_categories:
-        'Ask the user to load Office/Browser/Widget plugins or enable tool categories; approved tools become directly available later in the run.',
+        'Ask the user to enable non-plugin tool categories. Office/Browser/Widget must be enabled manually from the chat UI.',
       disable_tool_categories:
         'Unload on-demand tool categories or plugin markers opened via enable_tool_categories; default categories stay protected and tools drop from the active tool list.',
       update_plan: 'Create or update the visible plan for a multi-step task.',

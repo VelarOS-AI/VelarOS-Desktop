@@ -13,7 +13,7 @@ export interface ContextSegment {
   name: string
   /** stable: 很少变动，适合 prompt cache；dynamic: 每次可能不同 */
   stability: 'stable' | 'dynamic'
-  /** 返回 null 则不包含此段 */
+  /** 构建段内容 */
   build: () => Nullable<string>
 }
 
