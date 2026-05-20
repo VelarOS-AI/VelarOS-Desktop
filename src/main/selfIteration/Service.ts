@@ -1,4 +1,7 @@
 import type {
+  ExecutionProvideInputRequest,
+  ExecutionRecord,
+  ExecutionResolveConfirmationRequest,
   SelfIterationAbortRunRequest,
   SelfIterationAbortRunResult,
   SelfIterationAppendEventRequest,
@@ -11,6 +14,11 @@ import type {
   SelfIterationRunRecord,
   SelfIterationSnapshot,
   SelfIterationSnapshotRequest,
+  SelfIterationSupervisorControlAction,
+  SelfIterationSupervisorEventStream,
+  SelfIterationSupervisorEventStreamRequest,
+  SelfIterationSupervisorEventSummary,
+  SelfIterationSupervisorProbeToolRequest,
   SelfIterationTargetChatRequest,
   SelfIterationTargetChatResult,
   SelfIterationTargetDiagnostic,
@@ -29,9 +37,12 @@ import type {
   SelfIterationTaskRunnerDispatch,
   SelfIterationTaskRunnerExecution,
   SelfIterationTaskRunPreparation,
+  SelfIterationToolProbeResult,
   SelfIterationUpdateRunRequest,
 } from '@shared/types'
+import { AppError } from '@shared/error'
 
+import type { ExecutionService } from '../execution/domain/ExecutionService'
 import type { SelfIterationDomainService } from './Domain'
 import { evaluateSelfIterationTaskResult } from './Evaluation'
 import type { SelfIterationTaskRunnerPort } from './InternalRunner'
@@ -41,6 +52,52 @@ import {
   type PrepareSelfIterationTaskRunOptions,
   SelfIterationTaskGatewayAdapter,
 } from './TaskGateway'
+import type { SelfIterationToolProbeService } from './ToolProbe'
+
+const SupervisorControlActions: readonly SelfIterationSupervisorControlAction[] = [
+  'abort-run',
+  'append-message',
+  'probe-tool',
+  'provide-approval',
+  'record-supervisor-turn',
+  'record-supervisor-evaluation',
+  'request-promotion',
+  'run-quality',
+  'set-execution-profile',
+  'set-permission-profile',
+  'set-plugin-profile',
+]
+
+function isSupervisorControlAction(value: unknown): value is SelfIterationSupervisorControlAction {
+  return (
+    isString(value) &&
+    SupervisorControlActions.includes(value as SelfIterationSupervisorControlAction)
+  )
+}
+
+function extractSupervisorEventSummaries(
+  events: readonly SelfIterationEventRecord[]
+): SelfIterationSupervisorEventSummary[] {
+  return events.flatMap((event) => {
+    const payload = isPlainObject(event.payload) ? event.payload : {}
+    const action = payload.action
+    if (!isSupervisorControlAction(action)) return []
+
+    return [
+      {
+        eventId: toNullable(event.id),
+        runId: toNullable(event.runId),
+        action,
+        title: event.title,
+        summary: toNullable(event.summary),
+        requestedBy: isString(payload.requestedBy) ? payload.requestedBy : null,
+        delivery: isString(payload.delivery) ? payload.delivery : null,
+        createdAt: Number.isFinite(event.createdAt) ? event.createdAt : null,
+        payload,
+      },
+    ]
+  })
+}
 
 /**
  * 自迭代应用服务。
@@ -51,6 +108,8 @@ class SelfIterationService {
   constructor(
     private readonly selfIterationDomainService: SelfIterationDomainService,
     private readonly taskRunner?: SelfIterationTaskRunnerPort,
+    private readonly executionService?: ExecutionService,
+    private readonly toolProbeService?: SelfIterationToolProbeService,
     private readonly taskArtifactStore = new SelfIterationTaskArtifactStore()
   ) {}
 
@@ -154,14 +213,18 @@ class SelfIterationService {
   public getRunEventTail(request: SelfIterationRunEventTailRequest): SelfIterationRunEventTail {
     const snapshot = this.getSnapshot(request)
     const afterEventCreatedAt = request.afterEventCreatedAt
-    const events =isNumber(afterEventCreatedAt)
-        ? snapshot.events.filter((event) => event.createdAt > afterEventCreatedAt)
-        : snapshot.events
+    const events = isNumber(afterEventCreatedAt)
+      ? snapshot.events.filter((event) => event.createdAt > afterEventCreatedAt)
+      : snapshot.events
     const latestEventCreatedAt = snapshot.events.reduce<Nullable<number>>(
       (latest, event) =>
         isNull(latest) || event.createdAt > latest ? event.createdAt : latest,
       null
     )
+    const nextPollRequest: SelfIterationRunEventTailRequest = {
+      ...request,
+      afterEventCreatedAt: toOptional(latestEventCreatedAt ?? afterEventCreatedAt),
+    }
 
     return {
       schemaVersion: 1,
@@ -174,12 +237,85 @@ class SelfIterationService {
       eventCount: events.length,
       latestEventCreatedAt,
       resumeBrief: snapshot.resumeBrief,
-      nextPollRequest: {
-        ...request,
-        afterEventCreatedAt:
-          latestEventCreatedAt ?? afterEventCreatedAt,
-      },
+      nextPollRequest,
     }
+  }
+
+  /** 获取 Dev Console 和外部 AI 共用的 supervisor 事件流。 */
+  public getSupervisorEventStream(
+    request: SelfIterationSupervisorEventStreamRequest
+  ): SelfIterationSupervisorEventStream {
+    const probeSessionId = request.sessionId ?? `supervisor:${request.taskId}`
+    const probeRequest: SelfIterationSnapshotRequest = {
+      sessionId: probeSessionId,
+      workspaceRoot: request.workspaceRoot,
+      runId: toOptional(request.runId),
+      scope: 'workspace',
+      eventLimit: toOptional(request.eventLimit),
+      runLimit: toOptional(request.runLimit),
+    }
+
+    const probeSnapshot = this.getSnapshot(probeRequest)
+    const sessionId = request.sessionId ?? probeSnapshot.activeRun?.sessionId ?? probeSessionId
+    const runId = request.runId ?? probeSnapshot.activeRun?.id
+    const streamRequest: SelfIterationSupervisorEventStreamRequest = {
+      taskId: request.taskId,
+      workspaceRoot: request.workspaceRoot,
+      sessionId,
+      runId: toOptional(runId),
+      afterEventCreatedAt: toOptional(request.afterEventCreatedAt),
+      eventLimit: toOptional(request.eventLimit),
+      runLimit: toOptional(request.runLimit),
+    }
+
+    const eventTailRequest: SelfIterationRunEventTailRequest = {
+      sessionId,
+      workspaceRoot: request.workspaceRoot,
+      runId: toOptional(runId),
+      scope: 'workspace',
+      afterEventCreatedAt: toOptional(request.afterEventCreatedAt),
+      eventLimit: toOptional(request.eventLimit),
+      runLimit: toOptional(request.runLimit),
+    }
+
+    const eventTail = this.getRunEventTail(eventTailRequest)
+    const controls = extractSupervisorEventSummaries(eventTail.events)
+    const nextPollRequest: SelfIterationSupervisorEventStreamRequest = {
+      taskId: request.taskId,
+      workspaceRoot: request.workspaceRoot,
+      sessionId,
+      runId: toOptional(runId),
+      eventLimit: toOptional(request.eventLimit),
+      runLimit: toOptional(request.runLimit),
+      afterEventCreatedAt: toOptional(eventTail.latestEventCreatedAt),
+    }
+
+    return {
+      schemaVersion: 1,
+      kind: 'velaros.selfIterationSupervisorEventStream',
+      generatedAt: new Date().toISOString(),
+      taskId: request.taskId,
+      workspaceRoot: request.workspaceRoot,
+      runId: toNullable(runId),
+      sessionId,
+      request: streamRequest,
+      eventTail,
+      controls,
+      controlCount: controls.length,
+      latestEventCreatedAt: eventTail.latestEventCreatedAt,
+      nextPollRequest,
+    }
+  }
+
+  /** 外部 AI 以内部 Agent 的工具上下文真实试调用一个工具。 */
+  public async probeTool(
+    request: SelfIterationSupervisorProbeToolRequest
+  ): Promise<SelfIterationToolProbeResult> {
+    if (!this.toolProbeService) {
+      throw new AppError('NOT_FOUND', 'Internal tool probe service is not configured.')
+    }
+
+    return this.toolProbeService.probeTool(request)
   }
 
   private recordRunnerQualityEvidence(
@@ -242,6 +378,26 @@ class SelfIterationService {
   /** 外部 AI 控制面安全中止 run。 */
   public abortRun(request: SelfIterationAbortRunRequest): SelfIterationAbortRunResult {
     return this.selfIterationDomainService.abortRun(request)
+  }
+
+  /** 外部 supervisor 向正在等待输入的内部执行补充文本。 */
+  public provideExecutionInput(request: ExecutionProvideInputRequest): ExecutionRecord {
+    if (!this.executionService) {
+      throw new AppError('NOT_FOUND', 'Internal execution service is not configured.')
+    }
+
+    return this.executionService.provideInputForSourceSession(request)
+  }
+
+  /** 外部 supervisor 批准或拒绝正在等待确认的内部执行。 */
+  public resolveExecutionConfirmation(
+    request: ExecutionResolveConfirmationRequest
+  ): ExecutionRecord {
+    if (!this.executionService) {
+      throw new AppError('NOT_FOUND', 'Internal execution service is not configured.')
+    }
+
+    return this.executionService.resolveConfirmationForSourceSession(request)
   }
 
   /** 追加账本事件。 */

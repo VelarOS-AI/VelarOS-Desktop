@@ -218,6 +218,8 @@ function createExecutionRuntime(
       new WriteLeaseCoordinator(),
       configService
     ),
+    contextHelper,
+    soloModeProfile,
     browserRuntime,
     dispose: () => {
       workspaceRuntime.workspaceAgentSignals.dispose()

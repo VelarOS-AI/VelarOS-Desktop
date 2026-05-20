@@ -63,8 +63,8 @@ function workspaceSanitizeOptions(
   }
 
   return {
-    ...(hasRev ? { workspaceRevisionByPath: revisionHints } : {}),
-    ...(hasExt ? { workspaceExternallyTouchedPaths: externalTouches } : {}),
+    workspaceRevisionByPath: toOptional(hasRev ? revisionHints : undefined),
+    workspaceExternallyTouchedPaths: toOptional(hasExt ? externalTouches : undefined),
   }
 }
 
@@ -109,7 +109,7 @@ function modelSanitizeOptions(
 
   return {
     ...(workspaceOptions ?? {}),
-    ...(!redactedToolCallIds.isEmpty ? { orchestratorRedactedToolCallIds: redactedToolCallIds } : {}),
+    orchestratorRedactedToolCallIds: toOptional(!redactedToolCallIds.isEmpty ? redactedToolCallIds : undefined),
   }
 }
 

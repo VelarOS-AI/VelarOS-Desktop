@@ -269,10 +269,10 @@ export function buildMemoryTemplateMetadata(input: MemoryTemplateMetadataInput):
     ),
     confidence,
     sensitivity,
-    ...(evidence.isEmpty ? {} : { evidence }),
-    ...(isPresent(expiresAt) ? { expiresAt } : {}),
-    ...(isPresent(reviewAfter) ? { reviewAfter } : {}),
-    ...(mergeKey ? { mergeKey } : {}),
+    evidence: toOptional(evidence.isEmpty ? undefined : evidence),
+    expiresAt: toOptional(expiresAt),
+    reviewAfter: toOptional(reviewAfter),
+    mergeKey: toOptional(mergeKey),
   }
 }
 

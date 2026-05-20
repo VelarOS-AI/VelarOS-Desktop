@@ -29,6 +29,7 @@ import { useDevConsoleVerificationLedgerEffect } from '@/features/devConsole/hoo
 import { useDevConsoleWorktreeGitSyncEffects } from '@/features/devConsole/hooks/useDevConsoleWorktreeGitSyncEffects'
 import { useDevelopmentWorkspaceLock } from '@/features/devConsole/hooks/useDevelopmentWorkspaceLock'
 import { useSelfIterationLedger } from '@/features/devConsole/hooks/useSelfIterationLedger'
+import { useSelfIterationSupervisorEventStream } from '@/features/devConsole/hooks/useSelfIterationSupervisorEventStream'
 import { useSelfIterationTarget } from '@/features/devConsole/hooks/useSelfIterationTarget'
 import { useSelfIterationTargetInspection } from '@/features/devConsole/hooks/useSelfIterationTargetInspection'
 import { conversationScrollKey } from '@/features/devConsole/models/devConsolePageScrollKeys'
@@ -36,7 +37,10 @@ import { createDevConsoleTargetStatusFormatters } from '@/features/devConsole/mo
 import { worktreeGitRefreshKey as buildDevConsoleWorktreeGitRefreshKey } from '@/features/devConsole/models/devConsolePageWorktreeGitDerived'
 import { DEV_CONSOLE_TOPBAR_CONTROLS_ID } from '@/features/devConsole/models/devConsoleTopBar'
 import { pickLatestExternalTaskDecision } from '@/features/devConsole/selfIteration/selfIterationExternalTaskDecision'
-import { buildSupervisorLaneItems } from '@/features/devConsole/selfIteration/selfIterationSupervisorLane'
+import {
+  buildSupervisorLaneItems,
+  buildSupervisorLaneItemsFromEventSummaries,
+} from '@/features/devConsole/selfIteration/selfIterationSupervisorLane'
 import {
   getLatestVerificationEvidence,
   isFailedVerificationEvidence,
@@ -222,9 +226,41 @@ export function useDevConsolePageModel({
     () => pickLatestExternalTaskDecision(selfIteration.events),
     [selfIteration.events]
   )
+  const supervisorEventStream = useSelfIterationSupervisorEventStream({
+    workspaceRoot: lockedWorkspaceRoot,
+    taskId: toNullable(latestExternalTaskDecision?.taskId),
+    runId: toNullable(latestExternalTaskDecision?.runId ?? activeSelfRun?.id),
+    sessionId: toNullable(activeSelfRun?.sessionId),
+    enabled: supervisorLaneOpen || !!latestExternalTaskDecision,
+  })
   const supervisorLaneItems = useMemo(
-    () => buildSupervisorLaneItems(selfIteration.events),
-    [selfIteration.events]
+    () =>
+      supervisorEventStream.stream
+        ? buildSupervisorLaneItemsFromEventSummaries(supervisorEventStream.stream.controls)
+        : buildSupervisorLaneItems(selfIteration.events),
+    [selfIteration.events, supervisorEventStream.stream]
+  )
+  const supervisorLaneStatus = useMemo(
+    () => ({
+      source: supervisorEventStream.stream ? 'stream' as const : 'ledger' as const,
+      isLoading: supervisorEventStream.isLoading,
+      error: supervisorEventStream.error,
+      taskId: toNullable(supervisorEventStream.stream?.taskId ?? latestExternalTaskDecision?.taskId),
+      runId: toNullable(
+        supervisorEventStream.stream?.runId ?? latestExternalTaskDecision?.runId ?? activeSelfRun?.id
+      ),
+      controlCount: supervisorEventStream.stream?.controlCount ?? supervisorLaneItems.length,
+      latestEventCreatedAt: toNullable(supervisorEventStream.stream?.latestEventCreatedAt),
+    }),
+    [
+      activeSelfRun?.id,
+      latestExternalTaskDecision?.runId,
+      latestExternalTaskDecision?.taskId,
+      supervisorEventStream.error,
+      supervisorEventStream.isLoading,
+      supervisorEventStream.stream,
+      supervisorLaneItems.length,
+    ]
   )
   const toggleSupervisorLane = (): void => {
     mergeDevConsole((prev) => {
@@ -480,6 +516,8 @@ export function useDevConsolePageModel({
     backgroundConsoleDrag,
     latestExternalTaskDecision,
     supervisorLaneItems,
+    supervisorLaneStatus,
+    supervisorLaneRefresh: supervisorEventStream.refresh,
     supervisorLaneOpen,
     toggleSupervisorLane,
     isExternalTaskRepairDispatching,

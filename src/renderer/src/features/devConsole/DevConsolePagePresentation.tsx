@@ -45,7 +45,7 @@ export function DevConsolePagePresentation(): ReactElement {
   const objectAssemblySource45 = useDevConsolePageContext()
   const { dismissStickyDockItem } = useChat()
   const { debugOpen, onDebugOpenChange, mergeDevConsole, t, backgroundConsoleDrag, backgroundConsoleItems, topBarControlsHost } = objectAssemblySource45
-  const { latestExternalTaskDecision, supervisorLaneItems, supervisorLaneOpen, toggleSupervisorLane, isExternalTaskRepairDispatching, handleExecuteExternalTaskRepair } = objectAssemblySource45
+  const { latestExternalTaskDecision, supervisorLaneItems, supervisorLaneStatus, supervisorLaneOpen, toggleSupervisorLane, isExternalTaskRepairDispatching, handleExecuteExternalTaskRepair } = objectAssemblySource45
   const { isStreaming, devControlBusy, devConsoleMaxSteps, handleSendDevConsoleMessage, handleStopDevConsoleRun } = objectAssemblySource45
   const { targetState, targetWorkspaceRoot, worktreeGitSummary, targetChatOpen, toggleTargetChat } = objectAssemblySource45
   const { composerExecution, composerModelSelector, draft, isAwaitingInteraction, devComposerBusy, isAwaitingInput, backgroundConsoleOpen, targetChatResult, targetChatDraft, targetChatTranscript, isTargetChatSending } = objectAssemblySource45
@@ -266,6 +266,8 @@ export function DevConsolePagePresentation(): ReactElement {
   const supervisorLanePane = supervisorLaneOpen ? (
     <SupervisorLaneSidePane
       items={supervisorLaneItems}
+      status={supervisorLaneStatus}
+      onRefresh={objectAssemblySource45.supervisorLaneRefresh}
       onRequestClose={() => {
         mergeDevConsole({ supervisorLaneOpen: false })
       }}

@@ -247,9 +247,9 @@ class WorkbenchLanguageServices {
       label: service.label,
       installKind: service.installKind,
       runtime: service.runtime,
-      ...(service.packageName ? { packageName: service.packageName } : {}),
-      ...(service.command ? { command: service.command } : {}),
-      ...(service.args ? { args: service.args } : {}),
+      packageName: toOptional(service.packageName),
+      command: toOptional(service.command),
+      args: toOptional(service.args),
     }
   }
 

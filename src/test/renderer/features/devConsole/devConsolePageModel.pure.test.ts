@@ -15,9 +15,17 @@ import {
 } from '../../../../renderer/src/features/devConsole/models/devConsolePageTargetChatTranscript'
 import { worktreeGitRefreshKey } from '../../../../renderer/src/features/devConsole/models/devConsolePageWorktreeGitDerived'
 import { pickLatestExternalTaskDecision } from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationExternalTaskDecision'
-import { buildSupervisorLaneItems } from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationSupervisorLane'
+import {
+  buildSupervisorLaneItems,
+  buildSupervisorLaneItemsFromEventSummaries,
+  buildSupervisorLaneOverview,
+} from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationSupervisorLane'
 import type { MessageKey } from '../../../../renderer/src/i18n'
-import type { SelfIterationEventRecord, SelfIterationTargetChatResult } from '../../../../shared/types'
+import type {
+  SelfIterationEventRecord,
+  SelfIterationSupervisorEventSummary,
+  SelfIterationTargetChatResult,
+} from '../../../../shared/types'
 
 function minimalTargetChatResult(overrides: Partial<SelfIterationTargetChatResult> = {}): SelfIterationTargetChatResult {
   return {
@@ -267,7 +275,67 @@ test('pickLatestExternalTaskDecision reports passed external tasks as stopped', 
 })
 
 test('buildSupervisorLaneItems extracts auditable external supervisor controls', () => {
-  const items = buildSupervisorLaneItems([
+  const supervisorEvents = [
+    event({
+      id: 'evaluation',
+      createdAt: 8,
+      kind: 'note',
+      title: 'Supervisor evaluation recorded',
+      summary: '外部 supervisor 多轮监督已通过。',
+      payload: {
+        action: 'record-supervisor-evaluation',
+        taskId: 'self-task-1',
+        requestedBy: 'external-ai',
+        delivery: 'ledger-only',
+        outcome: 'passed',
+        stopReason: 'passed',
+        repairActions: 2,
+        qualityRuns: 1,
+        latestQualityStatus: 'passed',
+        latestQualityRunId: 'quality-2',
+        evaluation: {
+          outcome: 'passed',
+          summary: '外部 supervisor 多轮监督已通过。',
+          qualityRuns: 1,
+          latestQualityStatus: 'passed',
+          latestQualityRunId: 'quality-2',
+        },
+      },
+    }),
+    event({
+      id: 'append-runtime',
+      createdAt: 7,
+      kind: 'user-command',
+      title: 'Supervisor message delivered to runtime',
+      payload: {
+        action: 'append-message',
+        taskId: 'self-task-1',
+        requestedBy: 'external-ai',
+        delivery: 'runtime-applied',
+        message: '继续检查阻塞点。',
+        runtimeExecution: {
+          executionId: 'execution-1',
+          status: 'running',
+        },
+      },
+    }),
+    event({
+      id: 'promotion',
+      createdAt: 6,
+      kind: 'note',
+      title: 'Supervisor promotion executed',
+      payload: {
+        action: 'request-promotion',
+        taskId: 'self-task-1',
+        requestedBy: 'external-ai',
+        delivery: 'external-executed',
+        decision: 'promote',
+        reason: '质量门禁通过，允许推广。',
+        promotion: {
+          commitSha: 'abc123',
+        },
+      },
+    }),
     event({
       id: 'abort',
       createdAt: 5,
@@ -314,6 +382,23 @@ test('buildSupervisorLaneItems extracts auditable external supervisor controls',
       },
     }),
     event({
+      id: 'probe-tool',
+      createdAt: 2.5,
+      kind: 'verification',
+      title: 'Tool probe passed: read_file',
+      payload: {
+        action: 'probe-tool',
+        taskId: 'self-task-1',
+        requestedBy: 'external-ai',
+        delivery: 'external-executed',
+        toolName: 'read_file',
+        status: 'passed',
+        visible: true,
+        categoryId: 'workspace-inspect',
+        outputPreview: '{"ok":true}',
+      },
+    }),
+    event({
       id: 'noise',
       createdAt: 2,
       kind: 'note',
@@ -336,20 +421,67 @@ test('buildSupervisorLaneItems extracts auditable external supervisor controls',
         target: 'workspace-edit',
       },
     }),
-  ])
+  ]
+  const items = buildSupervisorLaneItems(supervisorEvents)
 
-  assert.equal(items.length, 4)
-  assert.equal(items[0]?.action, 'abort-run')
-  assert.equal(items[0]?.tone, 'warning')
-  assert.equal(items[0]?.details.some((detail) => detail.key === 'stopTarget'), true)
-  assert.equal(items[1]?.action, 'record-supervisor-turn')
+  assert.equal(items.length, 8)
+  assert.equal(items[0]?.action, 'record-supervisor-evaluation')
+  assert.equal(items[0]?.tone, 'success')
+  assert.equal(items[0]?.details.some((detail) => detail.key === 'outcome'), true)
+  assert.equal(items[0]?.details.some((detail) => detail.key === 'repairs'), true)
+  assert.equal(items[0]?.details.some((detail) => detail.key === 'qualityRuns'), true)
+  assert.equal(items[0]?.details.some((detail) => detail.key === 'qualityStatus'), true)
+  assert.equal(items[0]?.details.some((detail) => detail.value === 'quality-2'), true)
+  assert.equal(items[1]?.action, 'append-message')
   assert.equal(items[1]?.tone, 'active')
-  assert.equal(items[1]?.details.some((detail) => detail.key === 'observed'), true)
-  assert.equal(items[2]?.action, 'run-quality')
-  assert.equal(items[2]?.tone, 'error')
-  assert.equal(items[2]?.details.some((detail) => detail.key === 'qualityRun'), true)
-  assert.equal(items[3]?.action, 'provide-approval')
-  assert.equal(items[3]?.tone, 'success')
+  assert.equal(items[1]?.details.some((detail) => detail.key === 'runtime'), true)
+  assert.equal(items[2]?.action, 'request-promotion')
+  assert.equal(items[2]?.tone, 'success')
+  assert.equal(items[2]?.details.some((detail) => detail.key === 'promotion'), true)
+  assert.equal(items[3]?.action, 'abort-run')
+  assert.equal(items[3]?.tone, 'warning')
+  assert.equal(items[3]?.details.some((detail) => detail.key === 'stopTarget'), true)
+  assert.equal(items[4]?.action, 'record-supervisor-turn')
+  assert.equal(items[4]?.tone, 'active')
+  assert.equal(items[4]?.details.some((detail) => detail.key === 'observed'), true)
+  assert.equal(items[5]?.action, 'run-quality')
+  assert.equal(items[5]?.tone, 'error')
+  assert.equal(items[5]?.details.some((detail) => detail.key === 'qualityRun'), true)
+  assert.equal(items[6]?.action, 'probe-tool')
+  assert.equal(items[6]?.tone, 'success')
+  assert.equal(items[6]?.details.some((detail) => detail.key === 'tool'), true)
+  assert.equal(items[7]?.action, 'provide-approval')
+  assert.equal(items[7]?.tone, 'success')
+
+  const overview = buildSupervisorLaneOverview(items)
+  assert.equal(overview?.tone, 'success')
+  assert.equal(overview?.summary, '外部 supervisor 多轮监督已通过。')
+  assert.equal(overview?.details.some((detail) => detail.key === 'qualityStatus'), true)
+  assert.equal(overview?.details.some((detail) => detail.key === 'nextWatch'), true)
+
+  const streamSummaries = supervisorEvents
+    .filter((entry) => typeof entry.payload.action === 'string')
+    .map((entry): SelfIterationSupervisorEventSummary => ({
+      eventId: entry.id,
+      runId: entry.runId,
+      action: entry.payload.action as SelfIterationSupervisorEventSummary['action'],
+      title: entry.title,
+      summary: entry.summary,
+      requestedBy:
+        typeof entry.payload.requestedBy === 'string' ? entry.payload.requestedBy : null,
+      delivery: typeof entry.payload.delivery === 'string' ? entry.payload.delivery : null,
+      createdAt: entry.createdAt,
+      payload: entry.payload,
+    }))
+  const streamItems = buildSupervisorLaneItemsFromEventSummaries(streamSummaries)
+  assert.deepEqual(
+    streamItems.map((item) => item.action),
+    items.map((item) => item.action)
+  )
+  assert.deepEqual(
+    streamItems.map((item) => item.details.map((detail) => detail.key)),
+    items.map((item) => item.details.map((detail) => detail.key))
+  )
 })
 
 test('appendTargetChatSlice appends user and assistant rows', () => {

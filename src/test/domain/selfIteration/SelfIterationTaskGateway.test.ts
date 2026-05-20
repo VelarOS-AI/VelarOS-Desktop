@@ -280,6 +280,78 @@ test('SelfIterationService exposes cursor-friendly run event tails', () => {
   assert.equal(tail.nextPollRequest.afterEventCreatedAt, 220)
 })
 
+test('SelfIterationService exposes dedicated supervisor event streams', () => {
+  const run: SelfIterationRunRecord = {
+    id: 'run-supervisor',
+    sessionId: 'gateway:self-task-supervisor',
+    workspaceRoot: process.cwd(),
+    objective: 'Observe supervisor controls',
+    status: 'paused',
+    phase: 'review',
+    currentStep: 'Waiting for external supervisor.',
+    continuationBrief: 'brief',
+    createdAt: 100,
+    updatedAt: 240,
+    completedAt: null,
+  }
+  const controlEvent: SelfIterationEventRecord = {
+    id: 'event-control',
+    runId: run.id,
+    kind: 'verification',
+    title: 'Supervisor quality run recorded',
+    summary: 'quality passed',
+    payload: {
+      action: 'run-quality',
+      taskId: 'self-task-supervisor',
+      requestedBy: 'external-ai',
+      delivery: 'external-executed',
+      qualityRunId: 'quality-supervisor',
+      status: 'passed',
+    },
+    createdAt: 240,
+  }
+  const noiseEvent: SelfIterationEventRecord = {
+    id: 'event-noise',
+    runId: run.id,
+    kind: 'note',
+    title: 'Internal note',
+    summary: null,
+    payload: {
+      status: 'completed',
+    },
+    createdAt: 120,
+  }
+  const service = new SelfIterationService({
+    getSnapshot: (request: SelfIterationSnapshotRequest): SelfIterationSnapshot => {
+      assert.equal(request.scope, 'workspace')
+      return {
+        activeRun: run,
+        recentRuns: [run],
+        events: [controlEvent, noiseEvent],
+        resumeBrief: 'brief',
+      }
+    },
+  } as never)
+
+  const stream = service.getSupervisorEventStream({
+    taskId: 'self-task-supervisor',
+    workspaceRoot: run.workspaceRoot,
+    runId: run.id,
+    eventLimit: 25,
+  })
+
+  assert.equal(stream.kind, 'velaros.selfIterationSupervisorEventStream')
+  assert.equal(stream.sessionId, run.sessionId)
+  assert.equal(stream.runId, run.id)
+  assert.equal(stream.eventTail.eventCount, 2)
+  assert.equal(stream.controlCount, 1)
+  assert.equal(stream.controls[0].eventId, 'event-control')
+  assert.equal(stream.controls[0].action, 'run-quality')
+  assert.equal(stream.controls[0].delivery, 'external-executed')
+  assert.equal(stream.latestEventCreatedAt, 240)
+  assert.equal(stream.nextPollRequest.afterEventCreatedAt, 240)
+})
+
 test('SelfIterationService attaches fresh quality evidence after runner execution', async () => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'velaros-quality-evidence-'))
   try {

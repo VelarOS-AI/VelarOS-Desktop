@@ -149,7 +149,7 @@ export function useBrowserPageStage({
         const result = Result.unwrap(
           await rendererIpc.browser.navigateBrowserPage(targetSessionId, {
             action,
-            ...(action === 'goto' ? { url: nextUrl } : {}),
+            url: toOptional(action === 'goto' ? nextUrl : undefined),
           })
         )
 

@@ -214,7 +214,7 @@ class GitParser {
       indexStatus: status[0] ?? ' ',
       workTreeStatus: status[1] ?? ' ',
       path: renamePath?.path ?? rawPath,
-      ...(renamePath ? { originalPath: renamePath.originalPath } : {}),
+      originalPath: toOptional(renamePath ? renamePath.originalPath : undefined),
     }
   }
 

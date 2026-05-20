@@ -247,7 +247,7 @@ class ProjectMemoryLifecycle {
       workspaceRoot,
       canonicalRoot,
       identityRoot,
-      ...(gitRoot ? { gitRoot } : {}),
+      gitRoot: toOptional(gitRoot),
     }
   }
 
@@ -329,7 +329,7 @@ class ProjectMemoryLifecycle {
       workspaceRoot: identity.workspaceRoot,
       canonicalRoot: identity.canonicalRoot,
       identityRoot: identity.identityRoot,
-      ...(identity.gitRoot ? { gitRoot: identity.gitRoot } : {}),
+      gitRoot: toOptional(identity.gitRoot),
     }
 
     return {

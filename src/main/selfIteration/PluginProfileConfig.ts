@@ -172,7 +172,13 @@ function applyPluginProfile(
 function resolvePluginPromptFeatures(
   dispatch: SelfIterationTaskRunnerDispatch
 ): ChatPromptFeatureId[] {
-  const profile = dispatch.pluginProfile
+  return resolvePluginPromptFeaturesForProfile(dispatch.workspaceRoot, dispatch.pluginProfile)
+}
+
+function resolvePluginPromptFeaturesForProfile(
+  workspaceRoot: string,
+  profile: LooseOptional<SelfIterationTaskPluginProfile>
+): ChatPromptFeatureId[] {
   if (!profile) {
     return []
   }
@@ -181,15 +187,15 @@ function resolvePluginPromptFeatures(
   const disabled = new Set<ChatPromptFeatureId>()
 
   normalizeStringList(profile.pluginConfigRefs).forEach((pluginConfigRef) => {
-    applyPluginProfile(
-      enabled,
-      disabled,
-      resolvePluginConfigRef(dispatch.workspaceRoot, pluginConfigRef)
-    )
+    applyPluginProfile(enabled, disabled, resolvePluginConfigRef(workspaceRoot, pluginConfigRef))
   })
   applyPluginProfile(enabled, disabled, profile)
 
   return normalizePromptFeatures([...enabled].filter((pluginId) => !disabled.has(pluginId)))
 }
 
-export { parsePluginProfileConfig, resolvePluginPromptFeatures }
+export {
+  parsePluginProfileConfig,
+  resolvePluginPromptFeatures,
+  resolvePluginPromptFeaturesForProfile,
+}

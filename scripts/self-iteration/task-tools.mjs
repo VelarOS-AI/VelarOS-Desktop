@@ -7,7 +7,9 @@ import { findProjectRoot, writeJsonFile } from '../quality/common.mjs'
 import {
   appendMessage,
   observeTask,
+  probeTool,
   provideApproval,
+  promoteOrHandoff,
   readHttpJson,
   recordSupervisorTurn,
   repairTask,
@@ -17,6 +19,9 @@ import {
   setPermissionProfile,
   setPluginProfile,
   statusTask,
+  supervisorEvents,
+  superviseLoopTask,
+  superviseTask,
   submitTaskPayload,
 } from './task-client.mjs'
 import { schemaForType } from './task-schema.mjs'
@@ -30,10 +35,15 @@ const ToolNames = {
   statusTask: 'velaros_self_iteration_status_task',
   watchTask: 'velaros_self_iteration_watch_task',
   observeTask: 'velaros_self_iteration_observe_task',
+  supervisorEvents: 'velaros_self_iteration_supervisor_events',
+  superviseTask: 'velaros_self_iteration_supervise_task',
+  superviseLoop: 'velaros_self_iteration_supervise_loop',
   appendMessage: 'velaros_self_iteration_append_message',
+  probeTool: 'velaros_self_iteration_probe_tool',
   provideApproval: 'velaros_self_iteration_provide_approval',
   recordSupervisorTurn: 'velaros_self_iteration_record_supervisor_turn',
   runQuality: 'velaros_self_iteration_run_quality',
+  promoteOrHandoff: 'velaros_self_iteration_promote_or_handoff',
   setExecutionProfile: 'velaros_self_iteration_set_execution_profile',
   setPermissionProfile: 'velaros_self_iteration_set_permission_profile',
   setPluginProfile: 'velaros_self_iteration_set_plugin_profile',
@@ -154,6 +164,46 @@ function pollProperties() {
       minimum: 1,
       default: 600_000,
     },
+  }
+}
+
+function supervisorLoopProperties() {
+  return {
+    act: {
+      type: 'boolean',
+      default: false,
+      description:
+        'When true, perform the safe automatic action allowed by loopPolicy. The first supported action is repair-task.',
+    },
+    recordTurn: {
+      type: 'boolean',
+      default: true,
+      description:
+        'When true, record the observe-decision-act turn to the internal run ledger.',
+    },
+    loopTurnLimit: {
+      type: 'integer',
+      minimum: 1,
+      default: 3,
+      description:
+        'Maximum number of external supervisor loop turns for supervise_loop. Ignored by one-shot supervise_task.',
+    },
+  }
+}
+
+function supervisorLoopVerificationProperties() {
+  const properties = { ...qualityProperties() }
+  delete properties.workspaceRoot
+  delete properties.taskId
+  delete properties.requestedBy
+  return {
+    verifyAfterAction: {
+      type: 'boolean',
+      default: false,
+      description:
+        'When true, run the modular quality pipeline after each automatic repair action and attach the result to the external supervisor evaluation.',
+    },
+    ...properties,
   }
 }
 
@@ -331,6 +381,39 @@ function qualityProperties() {
   }
 }
 
+function promotionProperties() {
+  return {
+    workspaceRoot: {
+      type: 'string',
+      minLength: 1,
+    },
+    taskId: {
+      type: 'string',
+      minLength: 1,
+    },
+    decision: {
+      type: 'string',
+      enum: ['promote', 'handoff', 'reject'],
+      description:
+        'promote executes the app-controlled worktree promotion only after task allowPromotion and passed status checks; handoff/reject record a ledger decision only.',
+    },
+    reason: {
+      type: 'string',
+      minLength: 1,
+      description: 'Short auditable reason shown in the supervisor lane and run ledger.',
+    },
+    commitMessage: {
+      type: 'string',
+      minLength: 1,
+      description: 'Optional commit message used only when decision=promote.',
+    },
+    requestedBy: {
+      type: 'string',
+      default: 'external-ai',
+    },
+  }
+}
+
 function profileControlProperties(profileSchema) {
   return {
     workspaceRoot: {
@@ -346,6 +429,15 @@ function profileControlProperties(profileSchema) {
       type: 'string',
       default: 'external-ai',
     },
+  }
+}
+
+function profileOverrideProperties(taskRequestSchema) {
+  return {
+    executionProfile: taskRequestSchema.properties.executionProfile,
+    pluginProfile: taskRequestSchema.properties.pluginProfile,
+    permissionProfile: taskRequestSchema.properties.permissionProfile,
+    supervisorProfile: taskRequestSchema.properties.supervisorProfile,
   }
 }
 
@@ -387,13 +479,14 @@ function buildManifest(generatedAt = new Date().toISOString()) {
       {
         name: ToolNames.submitTask,
         description:
-          'Submit a supervised task for the VelarOS internal AI product runtime and optionally poll for a terminal decision.',
+          'Submit a supervised task for the VelarOS internal AI product runtime and optionally overlay one-shot execution/plugin/permission/supervisor profiles.',
         inputSchema: {
           type: 'object',
           required: ['request'],
           additionalProperties: false,
           properties: {
             request: taskRequestSchema,
+            ...profileOverrideProperties(taskRequestSchema),
             ...gatewayProperties(),
             ...pollProperties(),
           },
@@ -453,9 +546,94 @@ function buildManifest(generatedAt = new Date().toISOString()) {
         },
       },
       {
+        name: ToolNames.supervisorEvents,
+        description:
+          'Read the dedicated external-supervisor event stream for one task, including only auditable supervisor controls plus the underlying event tail.',
+        inputSchema: {
+          type: 'object',
+          required: ['workspaceRoot'],
+          additionalProperties: false,
+          properties: {
+            ...taskLocatorProperties(),
+            ...gatewayProperties(),
+            afterEventCreatedAt: {
+              type: 'integer',
+              minimum: 0,
+            },
+            eventLimit: {
+              type: 'integer',
+              minimum: 1,
+            },
+            runLimit: {
+              type: 'integer',
+              minimum: 1,
+            },
+          },
+        },
+      },
+      {
+        name: ToolNames.superviseTask,
+        description:
+          'Run one external supervisor loop: observe the internal AI task, record an auditable supervisor turn, and optionally submit a policy-allowed repair action.',
+        inputSchema: {
+          type: 'object',
+          required: ['workspaceRoot'],
+          additionalProperties: false,
+          properties: {
+            ...taskLocatorProperties(),
+            ...supervisorLoopProperties(),
+            ...profileOverrideProperties(taskRequestSchema),
+            ...gatewayProperties(),
+            ...pollProperties(),
+            afterEventCreatedAt: {
+              type: 'integer',
+              minimum: 0,
+            },
+            eventLimit: {
+              type: 'integer',
+              minimum: 1,
+            },
+            runLimit: {
+              type: 'integer',
+              minimum: 1,
+            },
+          },
+        },
+      },
+      {
+        name: ToolNames.superviseLoop,
+        description:
+          'Run a bounded external supervisor loop over the internal AI task, producing an ExternalSupervisorEvaluation with stop reason, issues, and next actions.',
+        inputSchema: {
+          type: 'object',
+          required: ['workspaceRoot'],
+          additionalProperties: false,
+          properties: {
+            ...taskLocatorProperties(),
+            ...supervisorLoopProperties(),
+            ...supervisorLoopVerificationProperties(),
+            ...profileOverrideProperties(taskRequestSchema),
+            ...gatewayProperties(),
+            ...pollProperties(),
+            afterEventCreatedAt: {
+              type: 'integer',
+              minimum: 0,
+            },
+            eventLimit: {
+              type: 'integer',
+              minimum: 1,
+            },
+            runLimit: {
+              type: 'integer',
+              minimum: 1,
+            },
+          },
+        },
+      },
+      {
         name: ToolNames.appendMessage,
         description:
-          'Append an auditable external-supervisor message to the internal AI run ledger. Live runner injection is not wired yet.',
+          'Append an auditable external-supervisor message and deliver it to the internal AI runtime when the task runner is awaiting input.',
         inputSchema: {
           type: 'object',
           required: ['workspaceRoot', 'taskId', 'message'],
@@ -467,9 +645,47 @@ function buildManifest(generatedAt = new Date().toISOString()) {
         },
       },
       {
+        name: ToolNames.probeTool,
+        description:
+          'Directly execute one VelarOS internal tool through the same app-local ToolRegistry and session profiles the internal AI would use, so an external AI can verify tool availability, permissions, parameters, output, and blocker reasons before optimizing the internal agent.',
+        inputSchema: {
+          type: 'object',
+          required: ['workspaceRoot', 'taskId', 'toolName'],
+          additionalProperties: false,
+          properties: {
+            ...taskLocatorProperties(),
+            toolName: {
+              type: 'string',
+              minLength: 1,
+            },
+            args: {
+              type: 'object',
+              additionalProperties: true,
+            },
+            runId: {
+              type: 'string',
+            },
+            sessionId: {
+              type: 'string',
+            },
+            requestedBy: {
+              type: 'string',
+            },
+            allowHighRisk: {
+              type: 'boolean',
+            },
+            recordEvent: {
+              type: 'boolean',
+            },
+            ...profileOverrideProperties(taskRequestSchema),
+            ...gatewayProperties(),
+          },
+        },
+      },
+      {
         name: ToolNames.provideApproval,
         description:
-          'Record an auditable external-supervisor approval or denial for a pending internal AI permission request. Live permission release is not wired yet.',
+          'Approve or deny a pending internal AI confirmation, applying it to the runtime when the task runner is awaiting confirmation.',
         inputSchema: {
           type: 'object',
           required: ['workspaceRoot', 'taskId', 'decision'],
@@ -504,6 +720,20 @@ function buildManifest(generatedAt = new Date().toISOString()) {
           additionalProperties: false,
           properties: {
             ...qualityProperties(),
+            ...gatewayProperties(),
+          },
+        },
+      },
+      {
+        name: ToolNames.promoteOrHandoff,
+        description:
+          'Make the external supervisor promotion decision for a passed internal AI task: promote the isolated worktree result, hand off, or reject.',
+        inputSchema: {
+          type: 'object',
+          required: ['workspaceRoot', 'taskId', 'decision'],
+          additionalProperties: false,
+          properties: {
+            ...promotionProperties(),
             ...gatewayProperties(),
           },
         },
@@ -553,13 +783,14 @@ function buildManifest(generatedAt = new Date().toISOString()) {
       {
         name: ToolNames.repairTask,
         description:
-          'Create and submit the next explicit repair task from a failed supervised task decision.',
+          'Create and submit the next explicit repair task from a failed supervised task decision, with optional one-shot profile overrides.',
         inputSchema: {
           type: 'object',
           required: ['workspaceRoot'],
           additionalProperties: false,
           properties: {
             ...taskLocatorProperties(),
+            ...profileOverrideProperties(taskRequestSchema),
             ...gatewayProperties(),
             ...pollProperties(),
           },
@@ -609,6 +840,8 @@ function createClientOptions(command, input) {
     url: input.url ?? null,
     workspaceRoot: input.workspaceRoot ?? input.request?.workspaceRoot ?? null,
     taskId: input.taskId ?? null,
+    runId: input.runId ?? null,
+    sessionId: input.sessionId ?? null,
     latest: Boolean(input.latest),
     poll: Boolean(input.poll),
     json: true,
@@ -621,12 +854,16 @@ function createClientOptions(command, input) {
     eventLimit: nullableNumberInput(input, 'eventLimit'),
     runLimit: nullableNumberInput(input, 'runLimit'),
     message: input.message ?? null,
+    toolName: input.toolName ?? input.tool ?? null,
+    toolArgsJson: input.args ? JSON.stringify(input.args) : null,
+    toolArgsFile: null,
     requestedBy: input.requestedBy ?? null,
     decision: input.decision ?? null,
     riskLevel: input.riskLevel ?? null,
     approvalId: input.approvalId ?? null,
     target: input.target ?? null,
     reason: input.reason ?? null,
+    commitMessage: input.commitMessage ?? null,
     observed: input.observed ?? null,
     actionSummary: input.actionSummary ?? null,
     reasonSummary: input.reasonSummary ?? null,
@@ -643,6 +880,42 @@ function createClientOptions(command, input) {
     profile: input.profile ?? null,
     profileJson: null,
     profileFile: null,
+    executionProfileJson: null,
+    executionProfileFile: null,
+    pluginProfileJson: null,
+    pluginProfileFile: null,
+    permissionProfileJson: null,
+    permissionProfileFile: null,
+    supervisorProfileJson: null,
+    supervisorProfileFile: null,
+    agentMode: null,
+    providerId: null,
+    modelId: null,
+    teamProfileId: null,
+    thinkingDepth: null,
+    maxSteps: null,
+    runnerTimeoutMs: null,
+    enabledPluginIds: [],
+    disabledPluginIds: [],
+    pluginConfigRefs: [],
+    allowInactivePluginSuggestions: null,
+    permissionMode: null,
+    allowHighRiskTools: input.allowHighRisk === true ? true : null,
+    allowDestructiveGit: null,
+    allowOutsideWorkspaceWrite: null,
+    requireHumanConfirmationFor: [],
+    supervisorLoopMode: null,
+    maxSupervisorTurns: null,
+    stopOnFirstFailure: null,
+    appendStrategy: null,
+    loopTurnLimit: numberInput(input, 'loopTurnLimit', 3),
+    act: Boolean(input.act),
+    recordTurn: input.recordTurn === false ? false : true,
+    recordEvent: input.recordEvent === false ? false : true,
+    executionProfile: input.executionProfile ?? null,
+    pluginProfile: input.pluginProfile ?? null,
+    permissionProfile: input.permissionProfile ?? null,
+    supervisorProfile: input.supervisorProfile ?? null,
     help: false,
   }
 }
@@ -653,10 +926,15 @@ async function callTool(name, input) {
     [ToolNames.statusTask]: 'status',
     [ToolNames.watchTask]: 'watch',
     [ToolNames.observeTask]: 'observe',
+    [ToolNames.supervisorEvents]: 'supervisor-events',
+    [ToolNames.superviseTask]: 'supervise',
+    [ToolNames.superviseLoop]: 'supervise-loop',
     [ToolNames.appendMessage]: 'append-message',
+    [ToolNames.probeTool]: 'probe-tool',
     [ToolNames.provideApproval]: 'provide-approval',
     [ToolNames.recordSupervisorTurn]: 'record-supervisor-turn',
     [ToolNames.runQuality]: 'run-quality',
+    [ToolNames.promoteOrHandoff]: 'promote-or-handoff',
     [ToolNames.setExecutionProfile]: 'set-execution-profile',
     [ToolNames.setPermissionProfile]: 'set-permission-profile',
     [ToolNames.setPluginProfile]: 'set-plugin-profile',
@@ -688,14 +966,24 @@ async function callTool(name, input) {
     output = await statusTask(gatewayUrl, clientOptions, true)
   } else if (name === ToolNames.observeTask) {
     output = await observeTask(gatewayUrl, clientOptions)
+  } else if (name === ToolNames.supervisorEvents) {
+    output = await supervisorEvents(gatewayUrl, clientOptions)
+  } else if (name === ToolNames.superviseTask) {
+    output = await superviseTask(findProjectRoot(), gatewayUrl, clientOptions)
+  } else if (name === ToolNames.superviseLoop) {
+    output = await superviseLoopTask(findProjectRoot(), gatewayUrl, clientOptions)
   } else if (name === ToolNames.appendMessage) {
     output = await appendMessage(gatewayUrl, clientOptions)
+  } else if (name === ToolNames.probeTool) {
+    output = await probeTool(findProjectRoot(), gatewayUrl, clientOptions)
   } else if (name === ToolNames.provideApproval) {
     output = await provideApproval(gatewayUrl, clientOptions)
   } else if (name === ToolNames.recordSupervisorTurn) {
     output = await recordSupervisorTurn(findProjectRoot(), gatewayUrl, clientOptions)
   } else if (name === ToolNames.runQuality) {
     output = await runQuality(findProjectRoot(), gatewayUrl, clientOptions)
+  } else if (name === ToolNames.promoteOrHandoff) {
+    output = await promoteOrHandoff(gatewayUrl, clientOptions)
   } else if (name === ToolNames.setExecutionProfile) {
     output = await setExecutionProfile(gatewayUrl, clientOptions)
   } else if (name === ToolNames.setPermissionProfile) {

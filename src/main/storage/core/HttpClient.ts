@@ -7,6 +7,8 @@ import { Singleton } from './Singleton'
 const DEFAULT_TIMEOUT_MS = 30_000
 const log = Log.tag('HttpClient')
 
+type HeaderEntry = [string, string]
+
 /** JSON 请求参数。 */
 interface JsonRequestOptions {
   url: string
@@ -15,6 +17,10 @@ interface JsonRequestOptions {
   body?: unknown
   timeoutMs?: number
   errorContext?: string
+}
+
+function optionalHeader(name: string, value: LooseOptional<string>): HeaderEntry[] {
+  return isPresent(value) ? [[name, value]] : []
 }
 
 /**
@@ -37,11 +43,14 @@ class HttpClient extends Singleton {
         (signal) =>
           fetch(options.url, {
             method: options.method ?? 'GET',
-            headers: {
-              Accept: 'application/json',
-              ...(!isPresent(options.body) ? {} : { 'Content-Type': 'application/json' }),
-              ...(options.headers ?? {}),
-            },
+            headers: [
+              ['Accept', 'application/json'],
+              ...optionalHeader(
+                'Content-Type',
+                toOptional(!isPresent(options.body) ? undefined : 'application/json')
+              ),
+              ...Object.entries(options.headers ?? {}),
+            ],
             body: mapDefined(options.body, JSON.stringify),
             signal,
           }),

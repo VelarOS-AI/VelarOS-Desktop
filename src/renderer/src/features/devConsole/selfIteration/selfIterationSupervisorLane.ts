@@ -1,32 +1,49 @@
 import { asRecord } from '@utils'
 
-import type { SelfIterationEventRecord, SelfIterationSupervisorControlAction } from '@shared/types'
+import type {
+  SelfIterationEventRecord,
+  SelfIterationSupervisorControlAction,
+  SelfIterationSupervisorEventSummary,
+} from '@shared/types'
 
 export type SelfIterationSupervisorLaneTone = 'active' | 'default' | 'error' | 'success' | 'warning'
 
 export type SelfIterationSupervisorLaneDetailKey =
   | 'actionSummary'
+  | 'appliesTo'
   | 'approval'
   | 'command'
+  | 'category'
   | 'decision'
   | 'delivery'
+  | 'effectiveScope'
   | 'forceTarget'
   | 'message'
   | 'nextWatch'
   | 'observed'
+  | 'outcome'
+  | 'output'
+  | 'promotion'
   | 'profile'
   | 'qualityPolicy'
   | 'qualityRun'
+  | 'qualityRuns'
+  | 'qualityStatus'
   | 'reason'
+  | 'repairs'
   | 'requestedBy'
   | 'risk'
   | 'run'
+  | 'runtime'
   | 'status'
+  | 'stopReason'
   | 'stopTarget'
   | 'suites'
   | 'turnResult'
   | 'target'
   | 'task'
+  | 'tool'
+  | 'visible'
 
 export interface SelfIterationSupervisorLaneDetail {
   key: SelfIterationSupervisorLaneDetailKey
@@ -48,11 +65,22 @@ export interface SelfIterationSupervisorLaneItem {
   details: SelfIterationSupervisorLaneDetail[]
 }
 
+export interface SelfIterationSupervisorLaneOverview {
+  id: string
+  title: string
+  summary: Nullable<string>
+  tone: SelfIterationSupervisorLaneTone
+  details: SelfIterationSupervisorLaneDetail[]
+}
+
 const SupervisorLaneActions = [
   'abort-run',
   'append-message',
+  'probe-tool',
   'provide-approval',
+  'record-supervisor-evaluation',
   'record-supervisor-turn',
+  'request-promotion',
   'run-quality',
   'set-execution-profile',
   'set-permission-profile',
@@ -103,6 +131,23 @@ function appendDetail(
   })
 }
 
+function appendUniqueDetail(
+  details: SelfIterationSupervisorLaneDetail[],
+  key: SelfIterationSupervisorLaneDetailKey,
+  value: unknown
+): void {
+  if (details.some((detail) => detail.key === key)) return
+
+  appendDetail(details, key, value)
+}
+
+function detailByKey(
+  item: Nullable<SelfIterationSupervisorLaneItem>,
+  key: SelfIterationSupervisorLaneDetailKey
+): Nullable<string> {
+  return toNullable(item?.details.find((detail) => detail.key === key)?.value)
+}
+
 function toneFor(
   action: SelfIterationSupervisorControlAction,
   payload: Record<string, unknown>
@@ -112,6 +157,11 @@ function toneFor(
       return 'warning'
     case 'provide-approval':
       return payload.decision === 'denied' ? 'error' : 'success'
+    case 'request-promotion':
+      if (payload.blockedReason || payload.decision === 'reject') return 'error'
+      return payload.decision === 'promote' && payload.delivery === 'external-executed'
+        ? 'success'
+        : 'active'
     case 'run-quality':
       switch (payload.status) {
         case 'passed':
@@ -123,6 +173,18 @@ function toneFor(
         default:
           return 'active'
       }
+    case 'record-supervisor-evaluation':
+      switch (payload.outcome) {
+        case 'passed':
+          return 'success'
+        case 'needs-repair':
+          return 'error'
+        case 'blocked':
+        case 'review-required':
+          return 'warning'
+        default:
+          return 'active'
+      }
     case 'set-execution-profile':
     case 'set-permission-profile':
     case 'set-plugin-profile':
@@ -130,31 +192,55 @@ function toneFor(
     case 'record-supervisor-turn':
       return 'active'
     case 'append-message':
+      return payload.delivery === 'runtime-applied' ? 'active' : 'default'
+    case 'probe-tool':
+      switch (payload.status) {
+        case 'passed':
+          return 'success'
+        case 'blocked':
+          return 'warning'
+        case 'failed':
+          return 'error'
+        default:
+          return 'active'
+      }
     default:
       return 'default'
   }
 }
 
 function detailsFor(
-  event: SelfIterationEventRecord,
+  runId: Nullable<string>,
+  eventSummary: Nullable<string>,
   action: SelfIterationSupervisorControlAction,
   payload: Record<string, unknown>
 ): SelfIterationSupervisorLaneDetail[] {
   const details: SelfIterationSupervisorLaneDetail[] = []
   appendDetail(details, 'task', payload.taskId)
-  appendDetail(details, 'run', event.runId)
+  appendDetail(details, 'run', runId)
   appendDetail(details, 'requestedBy', payload.requestedBy)
   appendDetail(details, 'delivery', payload.delivery)
 
   switch (action) {
     case 'abort-run':
-      appendDetail(details, 'reason', event.summary)
+      appendDetail(details, 'reason', eventSummary)
       appendDetail(details, 'stopTarget', payload.stopTarget)
       appendDetail(details, 'forceTarget', payload.forceTarget)
       appendDetail(details, 'turnResult', payload.targetStop)
       break
     case 'append-message':
       appendDetail(details, 'message', payload.message)
+      appendDetail(details, 'runtime', payload.runtimeExecution)
+      appendDetail(details, 'status', payload.runtimeDeliverySkippedReason)
+      break
+    case 'probe-tool':
+      appendDetail(details, 'tool', payload.toolName)
+      appendDetail(details, 'status', payload.status)
+      appendDetail(details, 'visible', payload.visible)
+      appendDetail(details, 'category', payload.categoryId)
+      appendDetail(details, 'risk', payload.riskReasons)
+      appendDetail(details, 'output', payload.outputPreview)
+      appendDetail(details, 'reason', payload.error)
       break
     case 'provide-approval':
       appendDetail(details, 'decision', payload.decision)
@@ -162,6 +248,8 @@ function detailsFor(
       appendDetail(details, 'approval', payload.approvalId)
       appendDetail(details, 'target', payload.target)
       appendDetail(details, 'reason', payload.reason)
+      appendDetail(details, 'runtime', payload.runtimeExecution)
+      appendDetail(details, 'status', payload.runtimeDeliverySkippedReason)
       break
     case 'record-supervisor-turn':
       appendDetail(details, 'observed', payload.observed)
@@ -170,6 +258,32 @@ function detailsFor(
       appendDetail(details, 'reason', payload.reasonSummary)
       appendDetail(details, 'turnResult', payload.result)
       appendDetail(details, 'nextWatch', payload.nextWatch)
+      break
+    case 'record-supervisor-evaluation': {
+      const evaluation = asRecord(payload.evaluation)
+      appendDetail(details, 'outcome', payload.outcome)
+      appendDetail(details, 'stopReason', payload.stopReason)
+      appendDetail(details, 'repairs', payload.repairActions)
+      appendDetail(details, 'qualityRuns', payload.qualityRuns ?? evaluation?.qualityRuns)
+      appendDetail(
+        details,
+        'qualityStatus',
+        payload.latestQualityStatus ?? evaluation?.latestQualityStatus
+      )
+      appendDetail(
+        details,
+        'qualityRun',
+        payload.latestQualityRunId ?? evaluation?.latestQualityRunId
+      )
+      appendDetail(details, 'turnResult', payload.evaluation)
+      appendDetail(details, 'nextWatch', payload.nextActions)
+      break
+    }
+    case 'request-promotion':
+      appendDetail(details, 'decision', payload.decision)
+      appendDetail(details, 'status', payload.blockedReason)
+      appendDetail(details, 'reason', payload.reason)
+      appendDetail(details, 'promotion', payload.promotion)
       break
     case 'run-quality':
       appendDetail(details, 'status', payload.status)
@@ -182,10 +296,83 @@ function detailsFor(
     case 'set-permission-profile':
     case 'set-plugin-profile':
       appendDetail(details, 'profile', payload.profile)
+      appendDetail(details, 'appliesTo', payload.appliesTo)
+      appendDetail(details, 'effectiveScope', payload.effectiveScope)
+      appendDetail(details, 'status', payload.runtimeDeliverySkippedReason)
       break
   }
 
   return details
+}
+
+function eventToSupervisorSummary(
+  event: SelfIterationEventRecord
+): Nullable<SelfIterationSupervisorEventSummary> {
+  const payload = asRecord(event.payload)
+  if (!payload) return null
+  const action = actionFromPayload(payload.action)
+  if (!action) return null
+
+  return {
+    eventId: event.id,
+    runId: event.runId,
+    action,
+    title: event.title,
+    summary: event.summary,
+    requestedBy: asStringValue(payload.requestedBy),
+    delivery: asStringValue(payload.delivery),
+    createdAt: event.createdAt,
+    payload,
+  }
+}
+
+function stableSummaryId(
+  summary: SelfIterationSupervisorEventSummary,
+  index: number
+): string {
+  return (
+    summary.eventId ??
+    [
+      summary.action,
+      summary.runId ?? 'no-run',
+      summary.createdAt ?? 'no-time',
+      index,
+    ].join(':')
+  )
+}
+
+export function buildSupervisorLaneItemsFromEventSummaries(
+  controls: readonly SelfIterationSupervisorEventSummary[],
+  limit = 24
+): SelfIterationSupervisorLaneItem[] {
+  return [...controls]
+    .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
+    .flatMap((summary, index): SelfIterationSupervisorLaneItem[] => {
+      const payload = asRecord(summary.payload)
+      if (!payload) return []
+
+      const eventId = stableSummaryId(summary, index)
+      const requestedBy = summary.requestedBy ?? asStringValue(payload.requestedBy)
+      const delivery = summary.delivery ?? asStringValue(payload.delivery)
+      const taskId = asStringValue(payload.taskId)
+      return [
+        {
+          id: `supervisor-lane:${eventId}`,
+          eventId,
+          taskId,
+          runId: summary.runId ?? '',
+          action: summary.action,
+          title: summary.title,
+          summary: summary.summary,
+          requestedBy,
+          delivery,
+          tone: toneFor(summary.action, payload),
+          createdAt: summary.createdAt ?? 0,
+          details: detailsFor(summary.runId, summary.summary, summary.action, payload),
+        },
+      ]
+    })
+    .slice(0, limit)
 }
 
 /** 从 workspace 级自迭代账本中提取外部 supervisor 控制事件。 */
@@ -193,33 +380,54 @@ export function buildSupervisorLaneItems(
   events: readonly SelfIterationEventRecord[],
   limit = 24
 ): SelfIterationSupervisorLaneItem[] {
-  return [...events]
-    .sort((a, b) => b.createdAt - a.createdAt)
-    .flatMap((event): SelfIterationSupervisorLaneItem[] => {
-      const payload = asRecord(event.payload)
-      if (!payload) return []
-      const action = actionFromPayload(payload.action)
-      if (!action) return []
+  const summaries = events
+    .map((event) => eventToSupervisorSummary(event))
+    .filter((summary): summary is SelfIterationSupervisorEventSummary => !!summary)
+  return buildSupervisorLaneItemsFromEventSummaries(summaries, limit)
+}
 
-      const requestedBy = asStringValue(payload.requestedBy)
-      const delivery = asStringValue(payload.delivery)
-      const taskId = asStringValue(payload.taskId)
-      return [
-        {
-          id: `supervisor-lane:${event.id}`,
-          eventId: event.id,
-          taskId,
-          runId: event.runId,
-          action,
-          title: event.title,
-          summary: event.summary,
-          requestedBy,
-          delivery,
-          tone: toneFor(action, payload),
-          createdAt: event.createdAt,
-          details: detailsFor(event, action, payload),
-        },
-      ]
-    })
-    .slice(0, limit)
+export function buildSupervisorLaneOverview(
+  items: readonly SelfIterationSupervisorLaneItem[]
+): Nullable<SelfIterationSupervisorLaneOverview> {
+  const latestItem = items[0]
+  if (!latestItem) return null
+
+  const latestEvaluation = toNullable(
+    items.find((item) => item.action === 'record-supervisor-evaluation')
+  )
+  const latestTurn = toNullable(items.find((item) => item.action === 'record-supervisor-turn'))
+  const latestQuality = toNullable(items.find((item) => item.action === 'run-quality'))
+  const source = latestEvaluation ?? latestTurn ?? latestItem
+  const details: SelfIterationSupervisorLaneDetail[] = []
+
+  appendUniqueDetail(details, 'task', source.taskId)
+  appendUniqueDetail(details, 'outcome', detailByKey(latestEvaluation, 'outcome'))
+  appendUniqueDetail(details, 'stopReason', detailByKey(latestEvaluation, 'stopReason'))
+  appendUniqueDetail(details, 'repairs', detailByKey(latestEvaluation, 'repairs'))
+  appendUniqueDetail(details, 'qualityRuns', detailByKey(latestEvaluation, 'qualityRuns'))
+  appendUniqueDetail(
+    details,
+    'qualityStatus',
+    detailByKey(latestEvaluation, 'qualityStatus') ?? detailByKey(latestQuality, 'status')
+  )
+  appendUniqueDetail(
+    details,
+    'qualityRun',
+    detailByKey(latestEvaluation, 'qualityRun') ?? detailByKey(latestQuality, 'qualityRun')
+  )
+  appendUniqueDetail(details, 'suites', detailByKey(latestQuality, 'suites'))
+  appendUniqueDetail(details, 'decision', detailByKey(latestTurn, 'decision'))
+  appendUniqueDetail(
+    details,
+    'nextWatch',
+    detailByKey(latestEvaluation, 'nextWatch') ?? detailByKey(latestTurn, 'nextWatch')
+  )
+
+  return {
+    id: `supervisor-lane-overview:${source.eventId}`,
+    title: source.title,
+    summary: source.summary,
+    tone: latestEvaluation?.tone ?? latestQuality?.tone ?? latestItem.tone,
+    details,
+  }
 }

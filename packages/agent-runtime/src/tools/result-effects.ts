@@ -145,7 +145,7 @@ function computeEffects(
       (isNumber(record?.changedFiles) && record.changedFiles > 0)
     if (!fileChanged) return {}
     const changedRoot = readChangedRoot(record)
-    return { workspaceRefresh: true, fileChanged: true, ...(changedRoot ? { changedRoot } : {}) }
+    return { workspaceRefresh: true, fileChanged: true, changedRoot: toOptional(changedRoot) }
   }
 
   // manage_workspace_roots

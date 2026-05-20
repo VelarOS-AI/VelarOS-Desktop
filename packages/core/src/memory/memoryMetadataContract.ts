@@ -134,9 +134,9 @@ export function parseMemoryPromotionMeta(
     schemaVersion: MEMORY_PROMOTION_META_SCHEMA_VERSION,
     state: obj.state,
     knowledgeDocumentIds,
-    ...(workspaceRoot ? { workspaceRoot } : {}),
-    ...(isPresent(updatedAt) ? { updatedAt } : {}),
-    ...(note ? { note } : {}),
+    workspaceRoot: toOptional(workspaceRoot),
+    updatedAt: toOptional(updatedAt),
+    note: toOptional(note),
   }
 }
 
@@ -206,9 +206,9 @@ export function normalizeMemoryPromotionMetaForWrite(
     schemaVersion: MEMORY_PROMOTION_META_SCHEMA_VERSION,
     state: input.state,
     knowledgeDocumentIds,
-    ...(workspaceRoot ? { workspaceRoot } : {}),
-    ...(isPresent(updatedAt) ? { updatedAt } : {}),
-    ...(note ? { note } : {}),
+    workspaceRoot: toOptional(workspaceRoot),
+    updatedAt: toOptional(updatedAt),
+    note: toOptional(note),
   }
 }
 

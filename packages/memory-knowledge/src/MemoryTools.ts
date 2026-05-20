@@ -142,8 +142,8 @@ function applyMemoryScopeMetadata(
 ): Record<string, unknown> {
   return {
     ...metadata,
-    ...(scope.workspaceRoot ? { workspaceRoot: scope.workspaceRoot } : {}),
-    ...(scope.taskKey ? { taskKey: scope.taskKey } : {}),
+    workspaceRoot: toOptional(scope.workspaceRoot),
+    taskKey: toOptional(scope.taskKey),
   }
 }
 

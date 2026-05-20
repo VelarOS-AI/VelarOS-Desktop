@@ -36,7 +36,7 @@ function addIssue(
     messageIndex,
     role,
     message,
-    ...(toolCallId ? { toolCallId } : {}),
+    toolCallId: toOptional(toolCallId),
   })
 }
 

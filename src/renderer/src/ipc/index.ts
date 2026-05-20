@@ -133,6 +133,8 @@ export const rendererIpc = {
     getSelfIterationSnapshot: (request) => invokeIpc(IpcChannel.SelfIteration_GetSnapshot, request),
     getSelfIterationRunEventTail: (request) =>
       invokeIpc(IpcChannel.SelfIteration_GetRunEventTail, request),
+    getSelfIterationSupervisorEventStream: (request) =>
+      invokeIpc(IpcChannel.SelfIteration_GetSupervisorEventStream, request),
     abortSelfIterationRun: (request) => invokeIpc(IpcChannel.SelfIteration_AbortRun, request),
     appendSelfIterationEvent: (request) => invokeIpc(IpcChannel.SelfIteration_AppendEvent, request),
     createSelfIterationRun: (request) => invokeIpc(IpcChannel.SelfIteration_CreateRun, request),

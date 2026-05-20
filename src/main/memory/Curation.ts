@@ -506,7 +506,7 @@ class MemoryCurationService {
       ...draft.metadata,
       curatedAt: Date.now(),
       curationVersion: 1,
-      ...(curationSource ? { curationSource } : {}),
+      curationSource: toOptional(curationSource),
       ...(count > 1
         ? {
             curationGroupId: splitGroupId,

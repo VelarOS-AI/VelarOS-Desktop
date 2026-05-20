@@ -25,8 +25,11 @@ const SupervisorAppendStrategies = ['none', 'on-blocker', 'on-drift', 'on-qualit
 const SupervisorControlActions = [
   'abort-run',
   'append-message',
+  'probe-tool',
   'provide-approval',
   'record-supervisor-turn',
+  'record-supervisor-evaluation',
+  'request-promotion',
   'run-quality',
   'set-execution-profile',
   'set-permission-profile',
@@ -34,6 +37,7 @@ const SupervisorControlActions = [
 ]
 const SupervisorApprovalDecisions = ['approved', 'denied']
 const SupervisorApprovalRiskLevels = ['low', 'high']
+const SupervisorPromotionDecisions = ['promote', 'handoff', 'reject']
 const SupervisorQualityStatuses = ['passed', 'failed', 'skipped', 'unknown']
 const ResultStatuses = ['passed', 'failed', 'blocked', 'needs-input', 'promoted']
 const RunStatuses = ['running', 'awaiting-confirmation', 'paused', 'aborted', 'completed', 'failed']
@@ -74,6 +78,12 @@ function arrayOf(items, extra = {}) {
     type: 'array',
     items,
     ...extra,
+  }
+}
+
+function nullable(schema) {
+  return {
+    anyOf: [{ type: 'null' }, schema],
   }
 }
 
@@ -403,6 +413,88 @@ const selfIterationTaskSchema = {
         target: { enum: ['internal-ai-debug-session', 'supervisor-note'] },
       },
     },
+    SelfIterationSupervisorProbeToolRequest: {
+      type: 'object',
+      required: ['taskId', 'workspaceRoot', 'toolName'],
+      additionalProperties: false,
+      properties: {
+        taskId: { type: 'string', minLength: 1 },
+        workspaceRoot: { type: 'string', minLength: 1 },
+        runId: { type: 'string', minLength: 1 },
+        sessionId: { type: 'string', minLength: 1 },
+        requestedBy: { type: 'string', minLength: 1 },
+        toolName: { type: 'string', minLength: 1 },
+        args: {
+          type: 'object',
+          additionalProperties: true,
+        },
+        executionProfile: { $ref: '#/$defs/SelfIterationTaskExecutionProfile' },
+        pluginProfile: { $ref: '#/$defs/SelfIterationTaskPluginProfile' },
+        permissionProfile: { $ref: '#/$defs/SelfIterationTaskPermissionProfile' },
+        allowHighRisk: { type: 'boolean' },
+        recordEvent: { type: 'boolean' },
+      },
+    },
+    SelfIterationToolProbeResult: {
+      type: 'object',
+      required: [
+        'schemaVersion',
+        'kind',
+        'generatedAt',
+        'taskId',
+        'workspaceRoot',
+        'runId',
+        'sessionId',
+        'requestedBy',
+        'toolName',
+        'status',
+        'visible',
+        'categoryId',
+        'permissions',
+        'promptFeatures',
+        'enabledToolCategories',
+        'availableToolCount',
+        'allowHighRisk',
+        'startedAt',
+        'completedAt',
+        'durationMs',
+        'output',
+        'outputPreview',
+        'error',
+        'event',
+        'nextActions',
+      ],
+      additionalProperties: false,
+      properties: {
+        schemaVersion: { const: SchemaVersion },
+        kind: { const: 'velaros.selfIterationToolProbe' },
+        generatedAt: { type: 'string', format: 'date-time' },
+        taskId: { type: 'string', minLength: 1 },
+        workspaceRoot: { type: 'string', minLength: 1 },
+        runId: nullable({ type: 'string', minLength: 1 }),
+        sessionId: { type: 'string', minLength: 1 },
+        requestedBy: nullable({ type: 'string', minLength: 1 }),
+        toolName: { type: 'string', minLength: 1 },
+        status: enumSchema(['passed', 'failed', 'blocked']),
+        visible: { type: 'boolean' },
+        categoryId: nullable({ type: 'string', minLength: 1 }),
+        permissions: arrayOf({ type: 'string', minLength: 1 }, { uniqueItems: true }),
+        promptFeatures: arrayOf({ type: 'string', minLength: 1 }, { uniqueItems: true }),
+        enabledToolCategories: arrayOf({ type: 'string', minLength: 1 }, { uniqueItems: true }),
+        availableToolCount: { type: 'integer', minimum: 0 },
+        allowHighRisk: { type: 'boolean' },
+        startedAt: { type: 'string', format: 'date-time' },
+        completedAt: { type: 'string', format: 'date-time' },
+        durationMs: { type: 'integer', minimum: 0 },
+        output: nullable({}),
+        outputPreview: nullable({ type: 'string' }),
+        error: nullable({ type: 'string' }),
+        event: {
+          anyOf: [{ type: 'null' }, { $ref: '#/$defs/SelfIterationEventRecord' }],
+        },
+        nextActions: arrayOf({ type: 'string' }),
+      },
+    },
     SelfIterationSupervisorProvideApprovalRequest: {
       type: 'object',
       required: ['taskId', 'workspaceRoot', 'decision', 'riskLevel'],
@@ -458,6 +550,20 @@ const selfIterationTaskSchema = {
         reasonSummary: { type: 'string', minLength: 1 },
         result: { type: 'string', minLength: 1 },
         nextWatch: { type: 'string', minLength: 1 },
+      },
+    },
+    SelfIterationSupervisorRequestPromotionRequest: {
+      type: 'object',
+      required: ['taskId', 'workspaceRoot', 'decision'],
+      additionalProperties: false,
+      properties: {
+        taskId: { type: 'string', minLength: 1 },
+        workspaceRoot: { type: 'string', minLength: 1 },
+        runId: { type: 'string', minLength: 1 },
+        requestedBy: { type: 'string', minLength: 1 },
+        decision: enumSchema(SupervisorPromotionDecisions),
+        reason: { type: 'string', minLength: 1 },
+        commitMessage: { type: 'string', minLength: 1 },
       },
     },
     SelfIterationSupervisorSetExecutionProfileRequest: {
@@ -519,7 +625,7 @@ const selfIterationTaskSchema = {
         taskId: { type: 'string', minLength: 1 },
         runId: { type: 'string', minLength: 1 },
         status: { enum: ['recorded', 'blocked'] },
-        delivery: { enum: ['ledger-only', 'external-executed'] },
+        delivery: { enum: ['ledger-only', 'external-executed', 'runtime-applied'] },
         event: {
           anyOf: [{ type: 'null' }, { $ref: '#/$defs/SelfIterationEventRecord' }],
         },
@@ -1038,8 +1144,11 @@ const selfIterationTaskSchema = {
     { $ref: '#/$defs/SelfIterationAbortRunRequest' },
     { $ref: '#/$defs/SelfIterationAbortRunResult' },
     { $ref: '#/$defs/SelfIterationSupervisorAppendMessageRequest' },
+    { $ref: '#/$defs/SelfIterationSupervisorProbeToolRequest' },
+    { $ref: '#/$defs/SelfIterationToolProbeResult' },
     { $ref: '#/$defs/SelfIterationSupervisorProvideApprovalRequest' },
     { $ref: '#/$defs/SelfIterationSupervisorRecordTurnRequest' },
+    { $ref: '#/$defs/SelfIterationSupervisorRequestPromotionRequest' },
     { $ref: '#/$defs/SelfIterationSupervisorRunQualityRequest' },
     { $ref: '#/$defs/SelfIterationSupervisorSetExecutionProfileRequest' },
     { $ref: '#/$defs/SelfIterationSupervisorSetPermissionProfileRequest' },
@@ -1326,6 +1435,33 @@ const examples = {
     result: '质量门禁通过，页面 supervisor lane 可继续核对事件。',
     nextWatch: '观察下一轮内部 AI 是否消费了质量结果和补充上下文。',
   },
+  recordSupervisorEvaluationRequest: {
+    taskId: 'self-task-20260518T100000Z',
+    workspaceRoot: '/path/to/VelarOS-Desktop',
+    runId: 'run-1',
+    requestedBy: 'external-ai',
+    summary: '外部 supervisor 多轮监督已通过。',
+    evaluation: {
+      kind: 'velaros.selfIterationExternalSupervisorEvaluation',
+      outcome: 'passed',
+      stopReason: 'passed',
+      loopTurns: 2,
+      repairActions: 1,
+      qualityRuns: 1,
+      latestQualityStatus: 'passed',
+      latestQualityRunId: 'supervisor-quality-self-task-20260518T100000Z-turn-1',
+      finalTaskId: 'self-task-20260518T100000Z',
+      issues: [],
+      nextActions: ['Review final quality evidence and decide whether promotion handoff is appropriate.'],
+    },
+    loop: {
+      turnLimit: 3,
+      executedTurns: 2,
+      stopReason: 'passed',
+      qualityRunCount: 1,
+      verifyAfterAction: true,
+    },
+  },
   runQualityRequest: {
     taskId: 'self-task-20260518T100000Z',
     workspaceRoot: '/path/to/VelarOS-Desktop',
@@ -1346,6 +1482,15 @@ const examples = {
       requiredSuites: ['self-iteration:task-schema'],
       failedSuites: [],
     },
+  },
+  requestPromotionRequest: {
+    taskId: 'self-task-20260518T100000Z',
+    workspaceRoot: '/path/to/VelarOS-Desktop',
+    runId: 'run-1',
+    requestedBy: 'external-ai',
+    decision: 'promote',
+    reason: '外部 supervisor 已观察到内部 AI 结果和 focused 质量门禁均通过。',
+    commitMessage: 'Promote supervised self-iteration task result',
   },
   setExecutionProfileRequest: {
     taskId: 'self-task-20260518T100000Z',
@@ -1594,10 +1739,15 @@ function schemaForType(type) {
           'bun run self-iteration:task-run',
           'bun run self-iteration:task-status',
           'bun run self-iteration:task-client -- observe',
+          'bun run self-iteration:task-client -- supervisor-events',
+          'bun run self-iteration:task-client -- probe-tool',
+          'bun run self-iteration:task-client -- supervise',
+          'bun run self-iteration:task-client -- supervise-loop',
           'bun run self-iteration:task-client -- append-message',
           'bun run self-iteration:task-client -- provide-approval',
           'bun run self-iteration:task-client -- record-supervisor-turn',
           'bun run self-iteration:task-client -- run-quality',
+          'bun run self-iteration:task-client -- promote-or-handoff',
           'bun run self-iteration:task-client -- set-execution-profile',
           'bun run self-iteration:task-client -- set-permission-profile',
           'bun run self-iteration:task-client -- set-plugin-profile',
@@ -1606,14 +1756,19 @@ function schemaForType(type) {
           'bun run self-iteration:task-server',
           'app IPC: selfIteration.executeSelfIterationTaskRun',
           'app IPC: selfIteration.getSelfIterationRunEventTail',
+          'app IPC: selfIteration.getSelfIterationSupervisorEventStream',
           'app IPC: selfIteration.abortSelfIterationRun',
           'app HTTP: GET /tasks/latest',
           'app HTTP: GET /tasks/:taskId',
+          'app HTTP: GET /tasks/:taskId/supervisor-events',
           'app HTTP: POST /tasks/execute',
           'app HTTP: POST /tasks/:taskId/append-message',
+          'app HTTP: POST /tasks/:taskId/tool-probe',
           'app HTTP: POST /tasks/:taskId/approval',
           'app HTTP: POST /tasks/:taskId/supervisor-turn',
+          'app HTTP: POST /tasks/:taskId/supervisor-evaluation',
           'app HTTP: POST /tasks/:taskId/quality',
+          'app HTTP: POST /tasks/:taskId/promotion',
           'app HTTP: POST /tasks/:taskId/execution-profile',
           'app HTTP: POST /tasks/:taskId/permission-profile',
           'app HTTP: POST /tasks/:taskId/plugin-profile',
@@ -1637,8 +1792,11 @@ function schemaForType(type) {
     'abort-request': 'SelfIterationAbortRunRequest',
     abort: 'SelfIterationAbortRunResult',
     'append-message-request': 'SelfIterationSupervisorAppendMessageRequest',
+    'probe-tool-request': 'SelfIterationSupervisorProbeToolRequest',
+    'probe-tool': 'SelfIterationToolProbeResult',
     'provide-approval-request': 'SelfIterationSupervisorProvideApprovalRequest',
     'record-supervisor-turn-request': 'SelfIterationSupervisorRecordTurnRequest',
+    'request-promotion-request': 'SelfIterationSupervisorRequestPromotionRequest',
     'run-quality-request': 'SelfIterationSupervisorRunQualityRequest',
     'set-execution-profile-request': 'SelfIterationSupervisorSetExecutionProfileRequest',
     'set-permission-profile-request': 'SelfIterationSupervisorSetPermissionProfileRequest',
@@ -1656,7 +1814,7 @@ function schemaForType(type) {
   const definitionName = mapping[type]
   if (!definitionName) {
     throw new Error(
-      'Invalid --type. Expected bundle, request, result, status, events, abort-request, abort, append-message-request, provide-approval-request, record-supervisor-turn-request, run-quality-request, set-execution-profile-request, set-permission-profile-request, set-plugin-profile-request, supervisor-control, template, evidence, plan, dispatch, execution, quality-evidence, evaluation, or app-execution.'
+      'Invalid --type. Expected bundle, request, result, status, events, abort-request, abort, append-message-request, probe-tool-request, probe-tool, provide-approval-request, record-supervisor-turn-request, request-promotion-request, run-quality-request, set-execution-profile-request, set-permission-profile-request, set-plugin-profile-request, supervisor-control, template, evidence, plan, dispatch, execution, quality-evidence, evaluation, or app-execution.'
     )
   }
 
@@ -1671,7 +1829,7 @@ function schemaForType(type) {
 
 function printHelp() {
   console.info(
-    'Usage: node scripts/self-iteration/task-schema.mjs [--type bundle|request|result|status|events|abort-request|abort|append-message-request|provide-approval-request|record-supervisor-turn-request|run-quality-request|set-execution-profile-request|set-permission-profile-request|set-plugin-profile-request|supervisor-control|template|evidence|plan|dispatch|execution|quality-evidence|evaluation|app-execution] [--output <path>]'
+    'Usage: node scripts/self-iteration/task-schema.mjs [--type bundle|request|result|status|events|abort-request|abort|append-message-request|probe-tool-request|probe-tool|provide-approval-request|record-supervisor-turn-request|request-promotion-request|run-quality-request|set-execution-profile-request|set-permission-profile-request|set-plugin-profile-request|supervisor-control|template|evidence|plan|dispatch|execution|quality-evidence|evaluation|app-execution] [--output <path>]'
   )
 }
 

@@ -373,7 +373,7 @@ export function stripSessionForStorage(session: SessionStorageShape): SessionSto
     ...storedSession,
     messages,
     trace: session.trace.map((event) => stripToolResultEvent(sanitizeTraceEventToolInput(event))),
-    ...(turnContexts ? { turnContexts } : {}),
+    turnContexts: toOptional(turnContexts),
   }
 }
 

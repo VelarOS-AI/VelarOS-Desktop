@@ -1,5 +1,7 @@
+import type { ChatPromptFeatureId } from './agent'
 import type { ChatProviderId } from './system'
 import type { ThinkingDepth } from './team'
+import type { ToolCategoryId, ToolPermission } from './tool'
 
 export type SelfIterationRunStatus =
   | 'running'
@@ -307,8 +309,11 @@ export interface SelfIterationAbortRunResult {
 export type SelfIterationSupervisorControlAction =
   | 'abort-run'
   | 'append-message'
+  | 'probe-tool'
   | 'provide-approval'
   | 'record-supervisor-turn'
+  | 'record-supervisor-evaluation'
+  | 'request-promotion'
   | 'run-quality'
   | 'set-execution-profile'
   | 'set-permission-profile'
@@ -320,6 +325,46 @@ export type SelfIterationSupervisorApprovalRiskLevel = 'low' | 'high'
 
 export type SelfIterationSupervisorQualityStatus = 'passed' | 'failed' | 'skipped' | 'unknown'
 
+export type SelfIterationSupervisorPromotionDecision = 'promote' | 'handoff' | 'reject'
+
+export interface SelfIterationSupervisorEventStreamRequest {
+  taskId: string
+  workspaceRoot: string
+  sessionId?: string
+  runId?: string
+  afterEventCreatedAt?: number
+  eventLimit?: number
+  runLimit?: number
+}
+
+export interface SelfIterationSupervisorEventSummary {
+  eventId: Nullable<string>
+  runId: Nullable<string>
+  action: SelfIterationSupervisorControlAction
+  title: string
+  summary: Nullable<string>
+  requestedBy: Nullable<string>
+  delivery: Nullable<string>
+  createdAt: Nullable<number>
+  payload: Record<string, unknown>
+}
+
+export interface SelfIterationSupervisorEventStream {
+  schemaVersion: 1
+  kind: 'velaros.selfIterationSupervisorEventStream'
+  generatedAt: string
+  taskId: string
+  workspaceRoot: string
+  runId: Nullable<string>
+  sessionId: Nullable<string>
+  request: SelfIterationSupervisorEventStreamRequest
+  eventTail: SelfIterationRunEventTail
+  controls: SelfIterationSupervisorEventSummary[]
+  controlCount: number
+  latestEventCreatedAt: Nullable<number>
+  nextPollRequest: SelfIterationSupervisorEventStreamRequest
+}
+
 export interface SelfIterationSupervisorAppendMessageRequest {
   taskId: string
   workspaceRoot: string
@@ -327,6 +372,51 @@ export interface SelfIterationSupervisorAppendMessageRequest {
   message: string
   requestedBy?: LooseOptional<string>
   target?: LooseOptional<'internal-ai-debug-session' | 'supervisor-note'>
+}
+
+export interface SelfIterationSupervisorProbeToolRequest {
+  taskId: string
+  workspaceRoot: string
+  runId?: string
+  sessionId?: string
+  requestedBy?: LooseOptional<string>
+  toolName: string
+  args?: Record<string, unknown>
+  executionProfile?: SelfIterationTaskExecutionProfile
+  pluginProfile?: SelfIterationTaskPluginProfile
+  permissionProfile?: SelfIterationTaskPermissionProfile
+  allowHighRisk?: boolean
+  recordEvent?: boolean
+}
+
+export type SelfIterationToolProbeStatus = 'passed' | 'failed' | 'blocked'
+
+export interface SelfIterationToolProbeResult {
+  schemaVersion: 1
+  kind: 'velaros.selfIterationToolProbe'
+  generatedAt: string
+  taskId: string
+  workspaceRoot: string
+  runId: Nullable<string>
+  sessionId: string
+  requestedBy: Nullable<string>
+  toolName: string
+  status: SelfIterationToolProbeStatus
+  visible: boolean
+  categoryId: Nullable<ToolCategoryId>
+  permissions: ToolPermission[]
+  promptFeatures: ChatPromptFeatureId[]
+  enabledToolCategories: ToolCategoryId[]
+  availableToolCount: number
+  allowHighRisk: boolean
+  startedAt: string
+  completedAt: string
+  durationMs: number
+  output: Nullable<unknown>
+  outputPreview: Nullable<string>
+  error: Nullable<string>
+  event: Nullable<SelfIterationEventRecord>
+  nextActions: string[]
 }
 
 export interface SelfIterationSupervisorProvideApprovalRequest {
@@ -368,6 +458,26 @@ export interface SelfIterationSupervisorRecordTurnRequest {
   nextWatch?: LooseOptional<string>
 }
 
+export interface SelfIterationSupervisorRecordEvaluationRequest {
+  taskId: string
+  workspaceRoot: string
+  runId?: string
+  requestedBy?: LooseOptional<string>
+  summary?: LooseOptional<string>
+  evaluation: Record<string, unknown>
+  loop?: Record<string, unknown>
+}
+
+export interface SelfIterationSupervisorRequestPromotionRequest {
+  taskId: string
+  workspaceRoot: string
+  runId?: string
+  requestedBy?: LooseOptional<string>
+  decision: SelfIterationSupervisorPromotionDecision
+  reason?: LooseOptional<string>
+  commitMessage?: LooseOptional<string>
+}
+
 export interface SelfIterationSupervisorSetExecutionProfileRequest {
   taskId: string
   workspaceRoot: string
@@ -400,7 +510,7 @@ export interface SelfIterationSupervisorControlResult {
   taskId: string
   runId: string
   status: 'recorded' | 'blocked'
-  delivery: 'ledger-only' | 'external-executed'
+  delivery: 'ledger-only' | 'external-executed' | 'runtime-applied'
   event: Nullable<SelfIterationEventRecord>
   nextActions: string[]
 }

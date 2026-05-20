@@ -9,7 +9,7 @@ declare global {
 /**
  * JS 原型链语义化扩展（全局共享）
  *
- * **加载顺序**：先安装 Array / String / Number 原型扩展，再向 `globalThis` 挂载 `Log`、`toNullable`、`mapDefined`
+ * **加载顺序**：先安装 Array / String / Number 原型扩展，再向 `globalThis` 挂载 `Log`、`toNullable`、`toOptional`、`mapDefined`
  * 与各 type-guard 函数。避免装配阶段里 `Log`（或后续依赖链）用到 `.isEmpty` / `.isBlank` 等时尚未就绪。
  *
  * **`TypeGuards` 命名空间对象不挂 `globalThis`**：需要整包当值传递时请
@@ -278,9 +278,14 @@ function toNullableValue<T>(value: LooseOptional<T>): Nullable<T> {
   return value ?? null
 }
 
+function toOptionalValue<T>(value: LooseOptional<T>): T | undefined {
+  return value ?? undefined
+}
+
 Object.assign(globalThis, {
   Log: logRuntime,
   toNullable: toNullableValue,
+  toOptional: toOptionalValue,
   mapDefined,
 })
 

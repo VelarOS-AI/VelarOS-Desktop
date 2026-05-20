@@ -15,6 +15,7 @@ import { forbidRawTimers } from './forbidRawTimers'
 import { forbidRedundantElse } from './forbidRedundantElse'
 import { forbidRedundantIsNullAfterObjectGuard } from './forbidRedundantIsNullAfterObjectGuard'
 import { forbidRedundantStrictLiteralComparison } from './forbidRedundantStrictLiteralComparison'
+import { forbidSinglePropertyConditionalSpread } from './forbidSinglePropertyConditionalSpread'
 import { forbidTrivialFunctionWrapper } from './forbidTrivialFunctionWrapper'
 import { forbidUselessConditional } from './forbidUselessConditional'
 import { preferDoubleBangOverNullishFalse } from './preferDoubleBangOverNullishFalse'
@@ -70,6 +71,7 @@ const velarosCodeStyleChecks: readonly Check[] = [
   requireErrorLogging,
   forbidFieldRemap,
   forbidTrivialFunctionWrapper,
+  forbidSinglePropertyConditionalSpread,
   requireChineseComments,
   requireClassComment,
   requirePublicMethodComment,
@@ -95,6 +97,7 @@ export {
   forbidRedundantElse,
   forbidRedundantIsNullAfterObjectGuard,
   forbidRedundantStrictLiteralComparison,
+  forbidSinglePropertyConditionalSpread,
   forbidTrivialFunctionWrapper,
   forbidUselessConditional,
   preferDoubleBangOverNullishFalse,

@@ -68,6 +68,8 @@ import type {
   SelfIterationRunRecord,
   SelfIterationSnapshot,
   SelfIterationSnapshotRequest,
+  SelfIterationSupervisorEventStream,
+  SelfIterationSupervisorEventStreamRequest,
   SelfIterationTargetChatRequest,
   SelfIterationTargetChatResult,
   SelfIterationTargetDiagnostic,
@@ -280,6 +282,9 @@ export interface RendererIpcMethodTable {
   getSelfIterationRunEventTail: (
     request: SelfIterationRunEventTailRequest
   ) => Promise<Result<SelfIterationRunEventTail>>
+  getSelfIterationSupervisorEventStream: (
+    request: SelfIterationSupervisorEventStreamRequest
+  ) => Promise<Result<SelfIterationSupervisorEventStream>>
   abortSelfIterationRun: (
     request: SelfIterationAbortRunRequest
   ) => Promise<Result<SelfIterationAbortRunResult>>
@@ -624,6 +629,7 @@ export interface RendererIpcApi {
     | 'captureWindow'
     | 'getSelfIterationSnapshot'
     | 'getSelfIterationRunEventTail'
+    | 'getSelfIterationSupervisorEventStream'
     | 'abortSelfIterationRun'
     | 'appendSelfIterationEvent'
     | 'createSelfIterationRun'

@@ -67,9 +67,9 @@ function readBatchEditEntries(args: Nullable<Record<string, unknown>>): BatchEdi
     return {
       kind,
       path,
-      ...(isPresent(startLine) ? { startLine } : {}),
-      ...(isPresent(endLine) ? { endLine } : {}),
-      ...(isPresent(replaceAll) ? { replaceAll } : {}),
+      startLine: toOptional(startLine),
+      endLine: toOptional(endLine),
+      replaceAll: toOptional(replaceAll),
     }
   })
 }

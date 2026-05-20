@@ -3,10 +3,15 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { AppError } from '@shared/error'
 import { logRuntime } from '@shared/logger'
 import type {
+  ExecutionProvideInputRequest,
+  ExecutionRecord,
+  ExecutionResolveConfirmationRequest,
   SelfIterationAbortRunRequest,
   SelfIterationAbortRunResult,
   SelfIterationAppendEventRequest,
   SelfIterationEventRecord,
+  SelfIterationPromoteTargetRequest,
+  SelfIterationPromotionResult,
   SelfIterationRunEventTail,
   SelfIterationRunEventTailRequest,
   SelfIterationSupervisorAppendMessageRequest,
@@ -14,9 +19,15 @@ import type {
   SelfIterationSupervisorApprovalRiskLevel,
   SelfIterationSupervisorControlAction,
   SelfIterationSupervisorControlResult,
+  SelfIterationSupervisorEventStream,
+  SelfIterationSupervisorEventStreamRequest,
   SelfIterationSupervisorProvideApprovalRequest,
+  SelfIterationSupervisorProbeToolRequest,
+  SelfIterationSupervisorPromotionDecision,
   SelfIterationSupervisorQualityStatus,
+  SelfIterationSupervisorRecordEvaluationRequest,
   SelfIterationSupervisorRecordTurnRequest,
+  SelfIterationSupervisorRequestPromotionRequest,
   SelfIterationSupervisorRunQualityRequest,
   SelfIterationSupervisorSetExecutionProfileRequest,
   SelfIterationSupervisorSetPermissionProfileRequest,
@@ -28,6 +39,8 @@ import type {
   SelfIterationTaskRequest,
   SelfIterationTaskRunPreparation,
   SelfIterationTaskRunPreparationRequest,
+  SelfIterationTaskStatus,
+  SelfIterationToolProbeResult,
 } from '@shared/types'
 
 import { env } from '../env/schema'
@@ -42,7 +55,13 @@ const log = logRuntime.tag('SelfIterationAppTaskServer')
 
 type SelfIterationSupervisorProfileControlAction = Exclude<
   SelfIterationSupervisorControlAction,
-  'abort-run' | 'append-message' | 'provide-approval' | 'record-supervisor-turn' | 'run-quality'
+  | 'abort-run'
+  | 'append-message'
+  | 'provide-approval'
+  | 'record-supervisor-evaluation'
+  | 'record-supervisor-turn'
+  | 'request-promotion'
+  | 'run-quality'
 >
 
 type SelfIterationSupervisorProfileControlRequest =
@@ -55,6 +74,12 @@ interface SelfIterationSupervisorProfileControlRoute {
   pathSegment: string
   title: string
   summary: string
+  profileKind: 'execution' | 'permission' | 'plugin'
+}
+
+interface SelfIterationSupervisorRuntimeDelivery {
+  execution: Nullable<ExecutionRecord>
+  skippedReason: Nullable<string>
 }
 
 const SupervisorProfileControlRoutes: SelfIterationSupervisorProfileControlRoute[] = [
@@ -63,20 +88,34 @@ const SupervisorProfileControlRoutes: SelfIterationSupervisorProfileControlRoute
     pathSegment: 'execution-profile',
     title: 'Supervisor execution profile updated',
     summary: 'Execution profile recorded for the supervised task.',
+    profileKind: 'execution',
   },
   {
     action: 'set-permission-profile',
     pathSegment: 'permission-profile',
     title: 'Supervisor permission profile updated',
     summary: 'Permission profile recorded for the supervised task.',
+    profileKind: 'permission',
   },
   {
     action: 'set-plugin-profile',
     pathSegment: 'plugin-profile',
     title: 'Supervisor plugin profile updated',
     summary: 'Plugin profile recorded for the supervised task.',
+    profileKind: 'plugin',
   },
 ]
+
+function profileControlRuntimeSkippedReason(route: SelfIterationSupervisorProfileControlRoute): string {
+  switch (route.profileKind) {
+    case 'execution':
+      return 'Execution profile changes are applied when the next internal AI runner is dispatched; the active model loop cannot be safely hot-swapped.'
+    case 'permission':
+      return 'Permission profile changes are applied to the next internal AI runner; active tool confirmations keep their current execution policy.'
+    case 'plugin':
+      return 'Plugin profile changes are applied to the next internal AI runner prompt/tool snapshot; active tool exposure is not hot-swapped.'
+  }
+}
 
 interface SelfIterationAppTaskServerServicePort {
   buildTaskGatewayPlan(request: SelfIterationTaskRequest): SelfIterationTaskGatewayPlan
@@ -90,9 +129,16 @@ interface SelfIterationAppTaskServerServicePort {
   executeTaskRun(
     request: SelfIterationTaskExecutionRequest
   ): Promise<SelfIterationTaskExecutionResult>
+  provideExecutionInput(request: ExecutionProvideInputRequest): ExecutionRecord
+  resolveExecutionConfirmation(request: ExecutionResolveConfirmationRequest): ExecutionRecord
   appendEvent(request: SelfIterationAppendEventRequest): SelfIterationEventRecord
   getRunEventTail(request: SelfIterationRunEventTailRequest): SelfIterationRunEventTail
+  getSupervisorEventStream(
+    request: SelfIterationSupervisorEventStreamRequest
+  ): SelfIterationSupervisorEventStream
+  probeTool(request: SelfIterationSupervisorProbeToolRequest): Promise<SelfIterationToolProbeResult>
   abortRun(request: SelfIterationAbortRunRequest): SelfIterationAbortRunResult
+  promoteTarget(request: SelfIterationPromoteTargetRequest): Promise<SelfIterationPromotionResult>
 }
 
 interface SelfIterationAppTaskServerOptions {
@@ -227,6 +273,17 @@ function requireQueryString(url: URL, key: string): string {
   return value
 }
 
+function optionalQueryInteger(url: URL, key: string, minimum: number): Nullable<number> {
+  const raw = optionalStringValue(url.searchParams.get(key), key)
+  if (!raw) return null
+
+  const value = Number(raw)
+  if (!Number.isInteger(value) || value < minimum) {
+    throw new AppError('VALIDATION', `Query parameter "${key}" must be an integer >= ${minimum}.`)
+  }
+  return value
+}
+
 function requireStringValue(value: unknown, field: string): string {
   if (!isString(value) || value.trim().isEmpty) {
     throw new AppError('VALIDATION', `${field} must be a non-empty string.`)
@@ -241,6 +298,14 @@ function optionalStringValue(value: unknown, field: string): Nullable<string> {
   }
   const trimmed = value.trim()
   return trimmed.isEmpty ? null : trimmed
+}
+
+function optionalBooleanValue(value: unknown, field: string): Nullable<boolean> {
+  if (!isPresent(value)) return null
+  if (!isBoolean(value)) {
+    throw new AppError('VALIDATION', `${field} must be a boolean when provided.`)
+  }
+  return value
 }
 
 function requirePlainObjectValue(value: unknown, field: string): Record<string, unknown> {
@@ -285,6 +350,23 @@ function messagePreview(message: string): string {
     : message
 }
 
+function summarizeRuntimeExecution(execution: ExecutionRecord): Record<string, unknown> {
+  return {
+    executionId: execution.id,
+    sourceSessionId: execution.sourceSessionId,
+    status: execution.status,
+    roleId: execution.roleId,
+    currentTaskId: execution.currentTaskId,
+    awaitingConfirmation: execution.awaitingConfirmation,
+    awaitingInput: execution.awaitingInput,
+  }
+}
+
+function notFoundAppError(error: unknown): Nullable<AppError> {
+  const appError = AppError.from(error)
+  return appError.code === 'NOT_FOUND' ? appError : null
+}
+
 function matchTaskId(pathname: string): Nullable<string> {
   const match = /^\/tasks\/([^/]+)$/.exec(pathname)
   if (!match) return null
@@ -298,6 +380,17 @@ function matchTaskId(pathname: string): Nullable<string> {
 
 function matchTaskAppendMessage(pathname: string): Nullable<string> {
   const match = /^\/tasks\/([^/]+)\/append-message$/.exec(pathname)
+  if (!match) return null
+
+  try {
+    return decodeURIComponent(match[1])
+  } catch (error) {
+    throw new AppError('VALIDATION', 'Invalid URL encoded task id.', error)
+  }
+}
+
+function matchTaskToolProbe(pathname: string): Nullable<string> {
+  const match = /^\/tasks\/([^/]+)\/tool-probe$/.exec(pathname)
   if (!match) return null
 
   try {
@@ -331,6 +424,39 @@ function matchTaskQuality(pathname: string): Nullable<string> {
 
 function matchTaskSupervisorTurn(pathname: string): Nullable<string> {
   const match = /^\/tasks\/([^/]+)\/supervisor-turn$/.exec(pathname)
+  if (!match) return null
+
+  try {
+    return decodeURIComponent(match[1])
+  } catch (error) {
+    throw new AppError('VALIDATION', 'Invalid URL encoded task id.', error)
+  }
+}
+
+function matchTaskSupervisorEvaluation(pathname: string): Nullable<string> {
+  const match = /^\/tasks\/([^/]+)\/supervisor-evaluation$/.exec(pathname)
+  if (!match) return null
+
+  try {
+    return decodeURIComponent(match[1])
+  } catch (error) {
+    throw new AppError('VALIDATION', 'Invalid URL encoded task id.', error)
+  }
+}
+
+function matchTaskSupervisorEvents(pathname: string): Nullable<string> {
+  const match = /^\/tasks\/([^/]+)\/supervisor-events$/.exec(pathname)
+  if (!match) return null
+
+  try {
+    return decodeURIComponent(match[1])
+  } catch (error) {
+    throw new AppError('VALIDATION', 'Invalid URL encoded task id.', error)
+  }
+}
+
+function matchTaskPromotion(pathname: string): Nullable<string> {
+  const match = /^\/tasks\/([^/]+)\/promotion$/.exec(pathname)
   if (!match) return null
 
   try {
@@ -496,9 +622,13 @@ class SelfIterationAppTaskServer {
           { method: 'POST', path: '/tasks/prepare' },
           { method: 'POST', path: '/tasks/execute' },
           { method: 'POST', path: '/tasks/:taskId/append-message' },
+          { method: 'POST', path: '/tasks/:taskId/tool-probe' },
           { method: 'POST', path: '/tasks/:taskId/approval' },
+          { method: 'GET', path: '/tasks/:taskId/supervisor-events' },
           { method: 'POST', path: '/tasks/:taskId/supervisor-turn' },
+          { method: 'POST', path: '/tasks/:taskId/supervisor-evaluation' },
           { method: 'POST', path: '/tasks/:taskId/quality' },
+          { method: 'POST', path: '/tasks/:taskId/promotion' },
           { method: 'POST', path: '/tasks/:taskId/execution-profile' },
           { method: 'POST', path: '/tasks/:taskId/permission-profile' },
           { method: 'POST', path: '/tasks/:taskId/plugin-profile' },
@@ -582,6 +712,18 @@ class SelfIterationAppTaskServer {
       return
     }
 
+    const toolProbeTaskId = matchTaskToolProbe(url.pathname)
+    if (toolProbeTaskId) {
+      if (request.method !== 'POST') return methodNotAllowed(response, ['POST'])
+      const body = await readJsonBody(request)
+      const probe = await this.probeTool(url, toolProbeTaskId, body)
+      jsonResponse(response, 200, {
+        ok: true,
+        probe,
+      })
+      return
+    }
+
     const approvalTaskId = matchTaskApproval(url.pathname)
     if (approvalTaskId) {
       if (request.method !== 'POST') return methodNotAllowed(response, ['POST'])
@@ -590,6 +732,18 @@ class SelfIterationAppTaskServer {
       jsonResponse(response, 200, {
         ok: true,
         control,
+      })
+      return
+    }
+
+    const supervisorEventsTaskId = matchTaskSupervisorEvents(url.pathname)
+    if (supervisorEventsTaskId) {
+      if (request.method !== 'GET') return methodNotAllowed(response, ['GET'])
+      const stream = this.readSupervisorEventStream(url, supervisorEventsTaskId)
+      jsonResponse(response, 200, {
+        ok: true,
+        stream,
+        controls: stream.controls,
       })
       return
     }
@@ -606,11 +760,39 @@ class SelfIterationAppTaskServer {
       return
     }
 
+    const supervisorEvaluationTaskId = matchTaskSupervisorEvaluation(url.pathname)
+    if (supervisorEvaluationTaskId) {
+      if (request.method !== 'POST') return methodNotAllowed(response, ['POST'])
+      const body = await readJsonBody(request)
+      const control = this.appendSupervisorEvaluation(
+        url,
+        supervisorEvaluationTaskId,
+        body
+      )
+      jsonResponse(response, 200, {
+        ok: true,
+        control,
+      })
+      return
+    }
+
     const qualityTaskId = matchTaskQuality(url.pathname)
     if (qualityTaskId) {
       if (request.method !== 'POST') return methodNotAllowed(response, ['POST'])
       const body = await readJsonBody(request)
       const control = this.appendSupervisorQualityRun(url, qualityTaskId, body)
+      jsonResponse(response, 200, {
+        ok: true,
+        control,
+      })
+      return
+    }
+
+    const promotionTaskId = matchTaskPromotion(url.pathname)
+    if (promotionTaskId) {
+      if (request.method !== 'POST') return methodNotAllowed(response, ['POST'])
+      const body = await readJsonBody(request)
+      const control = await this.appendSupervisorPromotion(url, promotionTaskId, body)
       jsonResponse(response, 200, {
         ok: true,
         control,
@@ -683,6 +865,90 @@ class SelfIterationAppTaskServer {
     })
   }
 
+  private readSupervisorEventStream(
+    url: URL,
+    taskId: string
+  ): SelfIterationSupervisorEventStream {
+    const workspaceRoot = requireQueryString(url, 'workspaceRoot')
+    const status = this.readTaskStatusIfAvailable(workspaceRoot, taskId)
+    const ledgerSnapshotRequest = status?.runner.ledgerSnapshotRequest
+    const querySessionId = optionalStringValue(url.searchParams.get('sessionId'), 'sessionId')
+    const queryRunId = optionalStringValue(url.searchParams.get('runId'), 'runId')
+    const sessionId =
+      querySessionId ??
+      toNullable(ledgerSnapshotRequest?.sessionId) ??
+      toNullable(status?.runner.sessionId)
+    const runId =
+      queryRunId ??
+      toNullable(ledgerSnapshotRequest?.runId) ??
+      toNullable(status?.runner.runId)
+
+    const afterEventCreatedAt = optionalQueryInteger(url, 'afterEventCreatedAt', 0)
+    const eventLimit = optionalQueryInteger(url, 'eventLimit', 1)
+    const runLimit = optionalQueryInteger(url, 'runLimit', 1)
+    const requestEnvelope: SelfIterationSupervisorEventStreamRequest = {
+      taskId,
+      workspaceRoot,
+      sessionId: toOptional(sessionId),
+      runId: toOptional(runId),
+      afterEventCreatedAt: toOptional(afterEventCreatedAt),
+      eventLimit: toOptional(eventLimit),
+      runLimit: toOptional(runLimit),
+    }
+
+    return this.service.getSupervisorEventStream(requestEnvelope)
+  }
+
+  private async probeTool(
+    url: URL,
+    taskId: string,
+    body: Record<string, unknown>
+  ): Promise<SelfIterationToolProbeResult> {
+    const workspaceRoot =
+      optionalStringValue(body.workspaceRoot, 'workspaceRoot') ??
+      requireQueryString(url, 'workspaceRoot')
+    const taskStatus = this.readTaskStatusIfAvailable(workspaceRoot, taskId)
+    const requestedBy = optionalStringValue(body.requestedBy, 'requestedBy') ?? 'external-ai'
+    const toolName = requireStringValue(body.toolName ?? body.tool, 'toolName')
+    const runId =
+      optionalStringValue(body.runId, 'runId') ??
+      toNullable(taskStatus?.runner.runId)
+    const sessionId =
+      optionalStringValue(body.sessionId, 'sessionId') ??
+      toNullable(taskStatus?.runner.sessionId)
+    const allowHighRisk = optionalBooleanValue(body.allowHighRisk, 'allowHighRisk')
+    const recordEvent = optionalBooleanValue(body.recordEvent, 'recordEvent')
+    const args = optionalPlainObjectValue(body.args, 'args') ?? {}
+    const executionProfile = optionalPlainObjectValue(
+      body.executionProfile,
+      'executionProfile'
+    ) as unknown as SelfIterationSupervisorProbeToolRequest['executionProfile']
+    const pluginProfile = optionalPlainObjectValue(
+      body.pluginProfile,
+      'pluginProfile'
+    ) as unknown as SelfIterationSupervisorProbeToolRequest['pluginProfile']
+    const permissionProfile = optionalPlainObjectValue(
+      body.permissionProfile,
+      'permissionProfile'
+    ) as unknown as SelfIterationSupervisorProbeToolRequest['permissionProfile']
+    const probeRequest: SelfIterationSupervisorProbeToolRequest = {
+      taskId,
+      workspaceRoot,
+      runId: toOptional(runId),
+      sessionId: toOptional(sessionId),
+      requestedBy,
+      toolName,
+      args,
+      executionProfile: toOptional(executionProfile),
+      pluginProfile: toOptional(pluginProfile),
+      permissionProfile: toOptional(permissionProfile),
+      allowHighRisk: toOptional(allowHighRisk),
+      recordEvent: toOptional(recordEvent),
+    }
+
+    return this.service.probeTool(probeRequest)
+  }
+
   private appendSupervisorTurn(
     url: URL,
     taskId: string,
@@ -716,11 +982,12 @@ class SelfIterationAppTaskServer {
       requestedBy,
       observed,
       decision,
-      ...(actionSummary ? { actionSummary } : {}),
-      ...(reasonSummary ? { reasonSummary } : {}),
-      ...(result ? { result } : {}),
-      ...(nextWatch ? { nextWatch } : {}),
+      actionSummary: toOptional(actionSummary),
+      reasonSummary: toOptional(reasonSummary),
+      result: toOptional(result),
+      nextWatch: toOptional(nextWatch),
     }
+
     const event = this.service.appendEvent({
       runId,
       kind: 'note',
@@ -758,6 +1025,171 @@ class SelfIterationAppTaskServer {
     }
   }
 
+  private appendSupervisorEvaluation(
+    url: URL,
+    taskId: string,
+    body: Record<string, unknown>
+  ): SelfIterationSupervisorControlResult {
+    const workspaceRoot =
+      optionalStringValue(body.workspaceRoot, 'workspaceRoot') ??
+      requireQueryString(url, 'workspaceRoot')
+    const requestedBy = optionalStringValue(body.requestedBy, 'requestedBy') ?? 'external-ai'
+    const evaluation = requirePlainObjectValue(body.evaluation, 'evaluation')
+    const loop = optionalPlainObjectValue(body.loop, 'loop') ?? {}
+    const summary =
+      optionalStringValue(body.summary, 'summary') ??
+      optionalStringValue(evaluation.summary, 'evaluation.summary') ??
+      `Supervisor evaluation: ${optionalStringValue(evaluation.outcome, 'evaluation.outcome') ?? 'unknown'}`
+    const runId =
+      optionalStringValue(body.runId, 'runId') ??
+      this.artifactStore.readTaskStatus(workspaceRoot, taskId).runner.runId
+
+    if (!runId) {
+      throw new AppError(
+        'VALIDATION',
+        'Task has no runId; cannot record a supervisor evaluation in the run ledger.'
+      )
+    }
+
+    const evaluationRequest: SelfIterationSupervisorRecordEvaluationRequest = {
+      taskId,
+      workspaceRoot,
+      runId,
+      requestedBy,
+      summary,
+      evaluation,
+      loop,
+    }
+    const event = this.service.appendEvent({
+      runId,
+      kind: 'note',
+      title: 'Supervisor evaluation recorded',
+      summary: messagePreview(summary),
+      payload: {
+        action: 'record-supervisor-evaluation',
+        taskId,
+        workspaceRoot,
+        requestedBy,
+        delivery: 'ledger-only',
+        evaluation: evaluationRequest.evaluation,
+        loop: evaluationRequest.loop ?? {},
+        outcome: toNullable(evaluation.outcome),
+        stopReason: toNullable(evaluation.stopReason),
+        repairActions: toNullable(evaluation.repairActions),
+        qualityRuns: toNullable(evaluation.qualityRuns),
+        latestQualityStatus: toNullable(evaluation.latestQualityStatus),
+        latestQualityRunId: toNullable(evaluation.latestQualityRunId),
+        finalTaskId: toNullable(evaluation.finalTaskId),
+        issues: toNullable(evaluation.issues),
+        nextActions: toNullable(evaluation.nextActions),
+      },
+    })
+
+    return {
+      schemaVersion: 1,
+      kind: 'velaros.selfIterationSupervisorControlResult',
+      generatedAt: new Date().toISOString(),
+      action: 'record-supervisor-evaluation',
+      taskId,
+      runId,
+      status: 'recorded',
+      delivery: 'ledger-only',
+      event,
+      nextActions: [
+        'Use the Supervisor Lane or observe_task to review the external supervisor evaluation.',
+        'Use the recorded outcome, stop reason, and issues to decide the next control action.',
+      ],
+    }
+  }
+
+  private readTaskStatusIfAvailable(
+    workspaceRoot: string,
+    taskId: string
+  ): Nullable<SelfIterationTaskStatus> {
+    try {
+      return this.artifactStore.readTaskStatus(workspaceRoot, taskId)
+    } catch (error) {
+      if (notFoundAppError(error)) {
+        return null
+      }
+      throw error
+    }
+  }
+
+  private tryProvideRuntimeInput(
+    taskStatus: Nullable<SelfIterationTaskStatus>,
+    request: SelfIterationSupervisorAppendMessageRequest
+  ): SelfIterationSupervisorRuntimeDelivery {
+    if (request.target !== 'internal-ai-debug-session') {
+      return {
+        execution: null,
+        skippedReason: 'Supervisor note target does not deliver into the internal AI runtime.',
+      }
+    }
+
+    if (!taskStatus) {
+      return {
+        execution: null,
+        skippedReason: 'Task status artifact is not available, so the internal session cannot be resolved.',
+      }
+    }
+
+    try {
+      return {
+        execution: this.service.provideExecutionInput({
+          sessionId: taskStatus.runner.sessionId,
+          answer: request.message,
+        }),
+        skippedReason: null,
+      }
+    } catch (error) {
+      const appError = notFoundAppError(error)
+      if (appError) {
+        return {
+          execution: null,
+          skippedReason: appError.message,
+        }
+      }
+      throw error
+    }
+  }
+
+  private tryResolveRuntimeConfirmation(
+    taskStatus: Nullable<SelfIterationTaskStatus>,
+    request: SelfIterationSupervisorProvideApprovalRequest
+  ): SelfIterationSupervisorRuntimeDelivery {
+    if (!taskStatus) {
+      return {
+        execution: null,
+        skippedReason: 'Task status artifact is not available, so the internal session cannot be resolved.',
+      }
+    }
+
+    try {
+      const confirmationRequest: ExecutionResolveConfirmationRequest = {
+        sessionId: taskStatus.runner.sessionId,
+        approved: request.decision === 'approved',
+      }
+      if (request.reason) {
+        confirmationRequest.rejectionMessage = request.reason
+      }
+
+      return {
+        execution: this.service.resolveExecutionConfirmation(confirmationRequest),
+        skippedReason: null,
+      }
+    } catch (error) {
+      const appError = notFoundAppError(error)
+      if (appError) {
+        return {
+          execution: null,
+          skippedReason: appError.message,
+        }
+      }
+      throw error
+    }
+  }
+
   private appendSupervisorMessage(
     url: URL,
     taskId: string,
@@ -770,9 +1202,11 @@ class SelfIterationAppTaskServer {
     const requestedBy = optionalStringValue(body.requestedBy, 'requestedBy') ?? 'external-ai'
     const target =
       optionalStringValue(body.target, 'target') ?? 'internal-ai-debug-session'
-    const runId =
-      optionalStringValue(body.runId, 'runId') ??
-      this.artifactStore.readTaskStatus(workspaceRoot, taskId).runner.runId
+    const explicitRunId = optionalStringValue(body.runId, 'runId')
+    const taskStatus = explicitRunId
+      ? this.readTaskStatusIfAvailable(workspaceRoot, taskId)
+      : this.artifactStore.readTaskStatus(workspaceRoot, taskId)
+    const runId = explicitRunId ?? taskStatus?.runner.runId
 
     if (!runId) {
       throw new AppError(
@@ -789,10 +1223,16 @@ class SelfIterationAppTaskServer {
       requestedBy,
       target: target === 'supervisor-note' ? 'supervisor-note' : 'internal-ai-debug-session',
     }
+    const runtimeDelivery = this.tryProvideRuntimeInput(taskStatus, appendRequest)
+    const delivery: SelfIterationSupervisorControlResult['delivery'] = runtimeDelivery.execution
+      ? 'runtime-applied'
+      : 'ledger-only'
     const event = this.service.appendEvent({
       runId,
       kind: 'user-command',
-      title: 'Supervisor message appended',
+      title: runtimeDelivery.execution
+        ? 'Supervisor message delivered to runtime'
+        : 'Supervisor message appended',
       summary: messagePreview(message),
       payload: {
         action: 'append-message',
@@ -800,8 +1240,12 @@ class SelfIterationAppTaskServer {
         workspaceRoot,
         requestedBy,
         target: appendRequest.target,
-        delivery: 'ledger-only',
+        delivery,
         message,
+        runtimeExecution: runtimeDelivery.execution
+          ? summarizeRuntimeExecution(runtimeDelivery.execution)
+          : null,
+        runtimeDeliverySkippedReason: toNullable(runtimeDelivery.skippedReason),
       },
     })
 
@@ -813,12 +1257,17 @@ class SelfIterationAppTaskServer {
       taskId,
       runId,
       status: 'recorded',
-      delivery: 'ledger-only',
+      delivery,
       event,
-      nextActions: [
-        'Use observe_task or POST /runs/events to confirm the message is visible in the run ledger.',
-        'Live injection into an already-running internal AI execution is not wired yet; this message is an auditable supervisor event for the next control turn.',
-      ],
+      nextActions: runtimeDelivery.execution
+        ? [
+            'Use observe_task or POST /runs/events to confirm the runtime-applied supervisor message is visible in the run ledger.',
+            'Continue observing the internal AI execution; it should resume from the external supervisor input.',
+          ]
+        : [
+            'Use observe_task or POST /runs/events to confirm the message is visible in the run ledger.',
+            'No internal execution was waiting for input, so this message remains an auditable supervisor event for the next repair or control turn.',
+          ],
     }
   }
 
@@ -851,6 +1300,7 @@ class SelfIterationAppTaskServer {
       requestedBy,
       profile,
     }
+    const runtimeDeliverySkippedReason = profileControlRuntimeSkippedReason(route)
     const event = this.service.appendEvent({
       runId,
       kind: 'user-command',
@@ -863,6 +1313,11 @@ class SelfIterationAppTaskServer {
         requestedBy,
         delivery: 'ledger-only',
         profile: controlRequest.profile,
+        profileKind: route.profileKind,
+        hotUpdateSupported: false,
+        appliesTo: 'next-repair-task',
+        effectiveScope: 'next-dispatched-internal-run',
+        runtimeDeliverySkippedReason,
       },
     })
 
@@ -878,7 +1333,8 @@ class SelfIterationAppTaskServer {
       event,
       nextActions: [
         'Use observe_task or POST /runs/events to confirm the profile control is visible in the run ledger.',
-        'Live mutation of an already-running internal AI execution is not wired yet; the next dispatched control turn should consume this profile event.',
+        'The next repair or dispatched internal AI runner will consume this profile event; active executions are not hot-swapped.',
+        runtimeDeliverySkippedReason,
       ],
     }
   }
@@ -929,11 +1385,12 @@ class SelfIterationAppTaskServer {
       qualityRunId,
       status,
       suiteIds,
-      ...(policy ? { qualityPolicy: policy } : {}),
-      ...(command ? { command } : {}),
       artifacts,
       result,
+      qualityPolicy: toOptional(policy),
+      command: toOptional(command),
     }
+
     const event = this.service.appendEvent({
       runId,
       kind: 'verification',
@@ -972,6 +1429,168 @@ class SelfIterationAppTaskServer {
     }
   }
 
+  private async appendSupervisorPromotion(
+    url: URL,
+    taskId: string,
+    body: Record<string, unknown>
+  ): Promise<SelfIterationSupervisorControlResult> {
+    const workspaceRoot =
+      optionalStringValue(body.workspaceRoot, 'workspaceRoot') ??
+      requireQueryString(url, 'workspaceRoot')
+    const requestedBy = optionalStringValue(body.requestedBy, 'requestedBy') ?? 'external-ai'
+    const decision = requireStringEnumValue<SelfIterationSupervisorPromotionDecision>(
+      body.decision,
+      'decision',
+      ['promote', 'handoff', 'reject']
+    )
+    const reason = optionalStringValue(body.reason, 'reason')
+    const commitMessage = optionalStringValue(body.commitMessage, 'commitMessage')
+    const taskStatus = this.artifactStore.readTaskStatus(workspaceRoot, taskId)
+    const runId = optionalStringValue(body.runId, 'runId') ?? taskStatus.runner.runId
+
+    if (!runId) {
+      throw new AppError(
+        'VALIDATION',
+        'Task has no runId; cannot record or execute supervisor promotion control.'
+      )
+    }
+
+    const promotionRequest: SelfIterationSupervisorRequestPromotionRequest = {
+      taskId,
+      workspaceRoot,
+      runId,
+      requestedBy,
+      decision,
+      reason: toOptional(reason),
+      commitMessage: toOptional(commitMessage),
+    }
+
+    const blockedReason = this.resolvePromotionBlockReason(taskStatus, decision)
+
+    if (decision !== 'promote' || blockedReason) {
+      const status: SelfIterationSupervisorControlResult['status'] = blockedReason
+        ? 'blocked'
+        : 'recorded'
+      const title = blockedReason
+        ? 'Supervisor promotion blocked'
+        : decision === 'handoff'
+          ? 'Supervisor promotion handed off'
+          : 'Supervisor promotion rejected'
+      const summary =
+        blockedReason ??
+        reason ??
+        (decision === 'handoff'
+          ? 'External supervisor handed promotion back to a human or another controller.'
+          : 'External supervisor rejected promotion for this task.')
+      const event = this.service.appendEvent({
+        runId,
+        kind: 'user-command',
+        title,
+        summary,
+        payload: {
+          action: 'request-promotion',
+          taskId,
+          workspaceRoot,
+          requestedBy,
+          delivery: 'ledger-only',
+          decision: promotionRequest.decision,
+          reason: toNullable(promotionRequest.reason),
+          commitMessage: toNullable(promotionRequest.commitMessage),
+          blockedReason: toNullable(blockedReason),
+          allowPromotion: taskStatus.request.allowPromotion,
+          taskStatus: taskStatus.status,
+          evaluationOutcome: taskStatus.evaluation.outcome,
+        },
+      })
+
+      return {
+        schemaVersion: 1,
+        kind: 'velaros.selfIterationSupervisorControlResult',
+        generatedAt: new Date().toISOString(),
+        action: 'request-promotion',
+        taskId,
+        runId,
+        status,
+        delivery: 'ledger-only',
+        event,
+        nextActions: blockedReason
+          ? [
+              'Do not promote this task yet; inspect the blockedReason in the supervisor control event.',
+              'Run a repair or quality control turn, then request promotion again only after the task passes and allowPromotion is true.',
+            ]
+          : [
+              'Use observe_task or POST /runs/events to confirm the promotion decision is visible in the run ledger.',
+              'Continue with an explicit repair, handoff, or new task; the internal AI did not promote itself.',
+            ],
+      }
+    }
+
+    const promoteRequest: SelfIterationPromoteTargetRequest = {
+      workspaceRoot,
+      runId,
+      chatSessionId: taskStatus.runner.sessionId,
+      commitMessage: toOptional(commitMessage),
+    }
+
+    const promotion = await this.service.promoteTarget(promoteRequest)
+    const event = this.service.appendEvent({
+      runId,
+      kind: 'note',
+      title: 'Supervisor promotion executed',
+      summary: `${promotion.branchName} -> ${promotion.sourceBranch ?? 'current branch'}`,
+      payload: {
+        action: 'request-promotion',
+        taskId,
+        workspaceRoot,
+        requestedBy,
+        delivery: 'external-executed',
+        decision: promotionRequest.decision,
+        reason: toNullable(promotionRequest.reason),
+        commitMessage: toNullable(promotionRequest.commitMessage),
+        allowPromotion: taskStatus.request.allowPromotion,
+        taskStatus: taskStatus.status,
+        evaluationOutcome: taskStatus.evaluation.outcome,
+        promotion,
+      },
+    })
+
+    return {
+      schemaVersion: 1,
+      kind: 'velaros.selfIterationSupervisorControlResult',
+      generatedAt: new Date().toISOString(),
+      action: 'request-promotion',
+      taskId,
+      runId,
+      status: 'recorded',
+      delivery: 'external-executed',
+      event,
+      nextActions: [
+        'Review the promotion commit and changedFiles before continuing the next self-iteration loop.',
+        'Record a supervisor turn with the promotion result so the Dev Console lane can show why the external AI accepted the internal AI output.',
+      ],
+    }
+  }
+
+  private resolvePromotionBlockReason(
+    taskStatus: SelfIterationTaskStatus,
+    decision: SelfIterationSupervisorPromotionDecision
+  ): Nullable<string> {
+    if (decision !== 'promote') return null
+    if (!taskStatus.request.allowPromotion) {
+      return 'Task request does not allow promotion.'
+    }
+    if (taskStatus.status !== 'passed') {
+      return `Task status is ${taskStatus.status}; promotion requires passed.`
+    }
+    if (taskStatus.result.status !== 'passed') {
+      return `Task result status is ${taskStatus.result.status}; promotion requires passed.`
+    }
+    if (taskStatus.evaluation.outcome !== 'passed') {
+      return `Task evaluation outcome is ${taskStatus.evaluation.outcome}; promotion requires passed.`
+    }
+    return null
+  }
+
   private appendSupervisorApproval(
     url: URL,
     taskId: string,
@@ -994,9 +1613,11 @@ class SelfIterationAppTaskServer {
     const reason = optionalStringValue(body.reason, 'reason')
     const approvalId = optionalStringValue(body.approvalId, 'approvalId')
     const target = optionalStringValue(body.target, 'target')
-    const runId =
-      optionalStringValue(body.runId, 'runId') ??
-      this.artifactStore.readTaskStatus(workspaceRoot, taskId).runner.runId
+    const explicitRunId = optionalStringValue(body.runId, 'runId')
+    const taskStatus = explicitRunId
+      ? this.readTaskStatusIfAvailable(workspaceRoot, taskId)
+      : this.artifactStore.readTaskStatus(workspaceRoot, taskId)
+    const runId = explicitRunId ?? taskStatus?.runner.runId
 
     if (!runId) {
       throw new AppError(
@@ -1012,26 +1633,41 @@ class SelfIterationAppTaskServer {
       requestedBy,
       decision,
       riskLevel,
-      ...(approvalId ? { approvalId } : {}),
-      ...(target ? { target } : {}),
-      ...(reason ? { reason } : {}),
+      approvalId: toOptional(approvalId),
+      target: toOptional(target),
+      reason: toOptional(reason),
     }
+
+    const runtimeDelivery = this.tryResolveRuntimeConfirmation(taskStatus, approvalRequest)
+    const delivery: SelfIterationSupervisorControlResult['delivery'] = runtimeDelivery.execution
+      ? 'runtime-applied'
+      : 'ledger-only'
     const event = this.service.appendEvent({
       runId,
       kind: 'user-command',
-      title: decision === 'approved' ? 'Supervisor approval granted' : 'Supervisor approval denied',
+      title: runtimeDelivery.execution
+        ? decision === 'approved'
+          ? 'Supervisor approval applied to runtime'
+          : 'Supervisor denial applied to runtime'
+        : decision === 'approved'
+          ? 'Supervisor approval granted'
+          : 'Supervisor approval denied',
       summary: reason ?? `${decision} ${riskLevel} risk request`,
       payload: {
         action: 'provide-approval',
         taskId,
         workspaceRoot,
         requestedBy,
-        delivery: 'ledger-only',
+        delivery,
         decision: approvalRequest.decision,
         riskLevel: approvalRequest.riskLevel,
         approvalId: toNullable(approvalRequest.approvalId),
         target: toNullable(approvalRequest.target),
         reason: toNullable(approvalRequest.reason),
+        runtimeExecution: runtimeDelivery.execution
+          ? summarizeRuntimeExecution(runtimeDelivery.execution)
+          : null,
+        runtimeDeliverySkippedReason: toNullable(runtimeDelivery.skippedReason),
       },
     })
 
@@ -1043,12 +1679,17 @@ class SelfIterationAppTaskServer {
       taskId,
       runId,
       status: 'recorded',
-      delivery: 'ledger-only',
+      delivery,
       event,
-      nextActions: [
-        'Use observe_task or POST /runs/events to confirm the approval control is visible in the run ledger.',
-        'Live permission release for an already-running internal AI execution is not wired yet; this approval is an auditable supervisor event for the next control turn.',
-      ],
+      nextActions: runtimeDelivery.execution
+        ? [
+            'Use observe_task or POST /runs/events to confirm the runtime-applied approval is visible in the run ledger.',
+            'Continue observing the internal AI execution; it should resume from the external supervisor decision.',
+          ]
+        : [
+            'Use observe_task or POST /runs/events to confirm the approval control is visible in the run ledger.',
+            'No internal execution was waiting for confirmation, so this approval remains an auditable supervisor event for the next repair or control turn.',
+          ],
     }
   }
 }

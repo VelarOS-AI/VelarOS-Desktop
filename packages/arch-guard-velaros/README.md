@@ -98,6 +98,7 @@ The old monolithic `velaros/code-style-guardrails` was split into 32 focused che
 | `velaros/code-style/require-class-comment`              | exported/API-surface classes need a Chinese doc-comment above                              |
 | `velaros/code-style/require-public-method-comment`      | public methods on exported/API-surface classes need a Chinese doc-comment above            |
 | `velaros/code-style/forbid-redundant-else-after-return` | `if (cond) return; else { ... }` → drop the `else`                                         |
+| `velaros/code-style/forbid-single-property-conditional-spread` | `...(cond ? { field } : {})` → `field: toOptional(value)`                           |
 | `velaros/code-style/forbid-useless-conditional`         | `cond ? true : false`, `if (cond) return true; return false` → return the boolean directly |
 | `velaros/code-style/prefer-early-return`                | function bodies with deeply nested `if` (>4 levels) — refactor to guards                   |
 
@@ -105,7 +106,7 @@ All checks live in `src/checks/code-style/` as plain TypeScript `defineCheck` un
 
 ### Global helpers from `extensions.ts`
 
-After the app entry imports `@velaros/core/extensions` (or `@shared/extensions`), **`Log` / `isPresent` / `isNull` / `isNotNull` / … / `isFiniteNumber` / `trimmedStringOrEmpty` / `numberOrNull`**（与 **`TypeGuards` 导出的**同一组函数）、**`toNullable`**, and **`mapDefined`**（nullish vs. `undefined`-only mapping; see `packages/core/src/utils/mapDefined.ts` for the canonical implementation and when to import instead of relying on the global） are available as **bare globals** in application code. The **`TypeGuards` namespace object** is not on `globalThis`; import it from `@velaros/core/typeGuards` when you need the namespace as a value. Do **not** prefix injected globals with **`globalThis.`** — **`velaros/code-style/forbid-global-this-velaros-globals`** enforces this (see table). **Host** bindings like **`globalThis.fetch`** / **`globalThis.window`** are unaffected.
+After the app entry imports `@velaros/core/extensions` (or `@shared/extensions`), **`Log` / `isPresent` / `isNull` / `isNotNull` / … / `isFiniteNumber` / `trimmedStringOrEmpty` / `numberOrNull`**（与 **`TypeGuards` 导出的**同一组函数）、**`toNullable`**, **`toOptional`**, and **`mapDefined`**（nullish vs. `undefined`-only mapping; see `packages/core/src/utils/mapDefined.ts` for the canonical implementation and when to import instead of relying on the global） are available as **bare globals** in application code. The **`TypeGuards` namespace object** is not on `globalThis`; import it from `@velaros/core/typeGuards` when you need the namespace as a value. Do **not** prefix injected globals with **`globalThis.`** — **`velaros/code-style/forbid-global-this-velaros-globals`** enforces this (see table). **Host** bindings like **`globalThis.fetch`** / **`globalThis.window`** are unaffected.
 
 `velaros/prompts/workspace-tool-name-references` protects workspace kernel tool descriptions from hard-coded tool ids and retired aliases such as `list_files`. Model-facing tool text should inject names from `WorkspaceKernelToolNames`, so the prompt surface follows the registry's single source of truth.
 

@@ -241,7 +241,7 @@ export function markRunningToolCallsFinishedOnInterrupt(
             ...block,
             isRunning: false,
             finishedAt,
-            ...(block.error || !detail ? {} : { error: detail }),
+            error: toOptional(block.error || !detail ? undefined : detail),
           }
         })
       ),

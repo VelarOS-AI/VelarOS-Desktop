@@ -14,6 +14,7 @@ import { ModelService } from '../model/Service'
 import { SelfIterationHeadlessRunnerAdapter } from '../selfIteration/InternalRunner'
 import { createSelfIterationRuntime } from '../selfIteration/Runtime'
 import { SelfIterationService } from '../selfIteration/Service'
+import { SelfIterationToolProbeService } from '../selfIteration/ToolProbe'
 import { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import { ChatStateStore } from '../storage/chat/StateStore'
@@ -122,7 +123,22 @@ class MainComposition {
           workspaceRuntime.workspaceRootService,
           configService,
           executionRuntime.teamExecutionService
-        )
+        ),
+        executionRuntime.executionService,
+        new SelfIterationToolProbeService({
+          contextHelper: executionRuntime.contextHelper,
+          soloModeProfile: executionRuntime.soloModeProfile,
+          toolRegistry,
+          memoryDomainService: memoryRuntime.memoryDomainService,
+          knowledgeDomainService: knowledgeRuntime.knowledgeDomainService,
+          selfIterationDomainService: selfIterationRuntime.selfIterationDomainService,
+          systemDomainService: systemRuntime.systemDomainService,
+          workspaceRootService: workspaceRuntime.workspaceRootService,
+          workspaceDomainService: workspaceRuntime.workspaceDomainService,
+          workspaceKernelRegistry: workspaceRuntime.workspaceKernelRegistry,
+          browserRuntime: executionRuntime.browserRuntime,
+          configService,
+        })
       ),
       knowledgeService: new KnowledgeService(knowledgeRuntime.knowledgeDomainService),
       memoryService: new MemoryService(

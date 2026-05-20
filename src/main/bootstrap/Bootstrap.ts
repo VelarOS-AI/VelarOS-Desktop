@@ -328,7 +328,7 @@ class MainBootstrap {
       titleBarStyle: 'hiddenInset',
       ...windowOptions,
       webPreferences: {
-        ...(includePreload ? { preload: join(__dirname, '../preload/index.js') } : {}),
+        preload: toOptional(includePreload ? join(__dirname, '../preload/index.js') : undefined),
         sandbox: false,
         backgroundThrottling: false,
         ...(windowOptions.webPreferences ?? {}),

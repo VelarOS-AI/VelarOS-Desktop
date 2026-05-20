@@ -17,7 +17,13 @@ interface ProviderValidationRequest {
   /** 用于探活/鉴权的 provider endpoint。 */
   url: string
   /** 鉴权和 provider 特定头。 */
-  headers: Record<string, string>
+  headers: HeaderEntry[]
+}
+
+type HeaderEntry = [string, string]
+
+function optionalHeader(name: string, value: LooseOptional<string>): HeaderEntry[] {
+  return isPresent(value) ? [[name, value]] : []
 }
 
 /**
@@ -112,41 +118,45 @@ class ModelService {
         // Anthropic 要求 anthropic-version 和 x-api-key。
         return {
           url: `${baseURL}/models`,
-          headers: {
-            'Content-Type': 'application/json',
-            'anthropic-version': '2023-06-01',
-            'x-api-key': request.apiKey,
-          },
+          headers: [
+            ['Content-Type', 'application/json'],
+            ['anthropic-version', '2023-06-01'],
+            ['x-api-key', request.apiKey],
+          ],
         }
 
       case 'google-models':
         // Google Generative Language API 习惯把 key 放在 query string。
         return {
           url: this.createGoogleModelsValidationUrl(baseURL, request.apiKey),
-          headers: {
-            'Content-Type': 'application/json',
-          },
+          headers: [['Content-Type', 'application/json']],
         }
 
       case 'openrouter-key':
         return {
           url: `${baseURL}/key`,
-          headers: {
-            ...(request.apiKey.isBlank ? {} : { Authorization: `Bearer ${request.apiKey}` }),
-            'Content-Type': 'application/json',
-            'HTTP-Referer': 'https://velaros.app',
-            'X-Title': 'VelarOS Desktop',
-          },
+          headers: [
+            ...optionalHeader(
+              'Authorization',
+              toOptional(request.apiKey.isBlank ? undefined : `Bearer ${request.apiKey}`)
+            ),
+            ['Content-Type', 'application/json'],
+            ['HTTP-Referer', 'https://velaros.app'],
+            ['X-Title', 'VelarOS Desktop'],
+          ],
         }
 
       case 'openai-compatible-models':
       default:
         return {
           url: `${baseURL}/models`,
-          headers: {
-            ...(request.apiKey.isBlank ? {} : { Authorization: `Bearer ${request.apiKey}` }),
-            'Content-Type': 'application/json',
-          },
+          headers: [
+            ...optionalHeader(
+              'Authorization',
+              toOptional(request.apiKey.isBlank ? undefined : `Bearer ${request.apiKey}`)
+            ),
+            ['Content-Type', 'application/json'],
+          ],
         }
     }
   }

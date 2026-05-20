@@ -16,6 +16,8 @@ import type {
   SelfIterationRunRecord,
   SelfIterationSnapshot,
   SelfIterationSnapshotRequest,
+  SelfIterationSupervisorEventStream,
+  SelfIterationSupervisorEventStreamRequest,
   SelfIterationTargetChatRequest,
   SelfIterationTargetChatResult,
   SelfIterationTargetDiagnostic,
@@ -82,6 +84,14 @@ class SelfIterationIpc extends IpcEndpoint {
       IpcChannel.SelfIteration_GetRunEventTail,
       (_event, request: SelfIterationRunEventTailRequest): SelfIterationRunEventTail =>
         this.selfIterationService.getRunEventTail(request)
+    )
+    this.handleResult(
+      IpcChannel.SelfIteration_GetSupervisorEventStream,
+      (
+        _event,
+        request: SelfIterationSupervisorEventStreamRequest
+      ): SelfIterationSupervisorEventStream =>
+        this.selfIterationService.getSupervisorEventStream(request)
     )
     this.handleResult(
       IpcChannel.SelfIteration_AbortRun,

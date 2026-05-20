@@ -593,7 +593,7 @@ function buildWordTableCell(
   // 表头可统一设置 headerBgColor，单元格 bgColor 优先级更高。
   return new TableCell({
     ...cellOpts,
-    ...(bg ? { shading: { type: ShadingType.SOLID, fill: bg, color: bg } } : {}),
+    shading: toOptional(bg ? { type: ShadingType.SOLID, fill: bg, color: bg } : undefined),
   })
 }
 

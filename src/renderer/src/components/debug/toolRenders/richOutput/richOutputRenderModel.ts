@@ -113,8 +113,8 @@ export function normalizeSearchResultItems(
         title: readString(item.title) ?? readString(item.url) ?? untitledLabel,
         url: readString(item.url) ?? '',
         content: readString(item.content) ?? '',
-        ...(isPresent(score) ? { score } : {}),
-        ...(isPresent(sourceId) ? { sourceId } : {}),
+        score: toOptional(score),
+        sourceId: toOptional(sourceId),
       }
     })
     .filter((item) => item.url || item.content)
@@ -136,14 +136,14 @@ export function readMemoryItems(result: Nullable<Record<string, unknown>>): Memo
         id: readString(item.id) ?? '',
         kind: readString(item.kind) ?? 'memory',
         title: readString(item.title) ?? 'Memory',
-        ...(isPresent(summary) ? { summary } : {}),
-        ...(isPresent(content) ? { content } : {}),
-        ...(isPresent(source) ? { source } : {}),
+        summary: toOptional(summary),
+        content: toOptional(content),
+        source: toOptional(source),
         tags: readArray(item.tags).filter((tag): tag is string =>isString(tag)),
-        ...(isPresent(createdAt) ? { createdAt } : {}),
-        ...(isPresent(updatedAt) ? { updatedAt } : {}),
-        ...(isPresent(score) ? { score } : {}),
-        ...(isPresent(snippet) ? { snippet } : {}),
+        createdAt: toOptional(createdAt),
+        updatedAt: toOptional(updatedAt),
+        score: toOptional(score),
+        snippet: toOptional(snippet),
       }
     })
 }
@@ -159,10 +159,10 @@ export function readGitCommits(result: Nullable<Record<string, unknown>>): GitCo
         hash: readString(item.hash) ?? '',
         shortHash: readString(item.shortHash) ?? readString(item.hash)?.slice(0, 7) ?? '',
         authorName: readString(item.authorName) ?? '',
-        ...(isPresent(authorEmail) ? { authorEmail } : {}),
+        authorEmail: toOptional(authorEmail),
         date: readString(item.date) ?? '',
         subject: readString(item.subject) ?? '',
-        ...(isPresent(refs) ? { refs } : {}),
+        refs: toOptional(refs),
       }
     })
 }
