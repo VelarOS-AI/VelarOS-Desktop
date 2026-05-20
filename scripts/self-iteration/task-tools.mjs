@@ -4,16 +4,20 @@ import { pathToFileURL } from 'node:url'
 
 import { findProjectRoot, writeJsonFile } from '../quality/common.mjs'
 
+import { booleanFlag, parseFlagArgs, stringFlag } from './lib/arg-parser.mjs'
+import {
+  createClientOptionsFromToolInput,
+  resolveGatewayUrl,
+} from './lib/client-options.mjs'
+import { readHttpJson } from './lib/http-json.mjs'
 import {
   appendMessage,
   observeTask,
   probeTool,
   provideApproval,
   promoteOrHandoff,
-  readHttpJson,
   recordSupervisorTurn,
   repairTask,
-  resolveGatewayUrl,
   runQuality,
   setExecutionProfile,
   setPermissionProfile,
@@ -51,6 +55,110 @@ const ToolNames = {
   abortRun: 'velaros_self_iteration_abort_run',
 }
 
+const CommandByToolName = {
+  [ToolNames.submitTask]: 'submit',
+  [ToolNames.statusTask]: 'status',
+  [ToolNames.watchTask]: 'watch',
+  [ToolNames.observeTask]: 'observe',
+  [ToolNames.supervisorEvents]: 'supervisor-events',
+  [ToolNames.superviseTask]: 'supervise',
+  [ToolNames.superviseLoop]: 'supervise-loop',
+  [ToolNames.appendMessage]: 'append-message',
+  [ToolNames.probeTool]: 'probe-tool',
+  [ToolNames.provideApproval]: 'provide-approval',
+  [ToolNames.recordSupervisorTurn]: 'record-supervisor-turn',
+  [ToolNames.runQuality]: 'run-quality',
+  [ToolNames.promoteOrHandoff]: 'promote-or-handoff',
+  [ToolNames.setExecutionProfile]: 'set-execution-profile',
+  [ToolNames.setPermissionProfile]: 'set-permission-profile',
+  [ToolNames.setPluginProfile]: 'set-plugin-profile',
+  [ToolNames.repairTask]: 'repair',
+  [ToolNames.health]: 'health',
+  [ToolNames.abortRun]: 'abort',
+}
+
+const ToolCallHandlers = {
+  [ToolNames.health]: async ({ gatewayUrl, clientOptions }) =>
+    readHttpJson(new URL('/health', `${gatewayUrl}/`).toString(), {
+      timeoutMs: clientOptions.requestTimeoutMs,
+    }),
+
+  [ToolNames.submitTask]: async ({ input, gatewayUrl, clientOptions, rootDir }) => {
+    if (!input.request || typeof input.request !== 'object') {
+      throw new Error(`${ToolNames.submitTask} requires input.request.`)
+    }
+    return submitTaskPayload(gatewayUrl, clientOptions, input.request, rootDir)
+  },
+
+  [ToolNames.statusTask]: async ({ gatewayUrl, clientOptions }) =>
+    statusTask(gatewayUrl, clientOptions, false),
+
+  [ToolNames.watchTask]: async ({ gatewayUrl, clientOptions }) =>
+    statusTask(gatewayUrl, clientOptions, true),
+
+  [ToolNames.observeTask]: async ({ gatewayUrl, clientOptions }) =>
+    observeTask(gatewayUrl, clientOptions),
+
+  [ToolNames.supervisorEvents]: async ({ gatewayUrl, clientOptions }) =>
+    supervisorEvents(gatewayUrl, clientOptions),
+
+  [ToolNames.superviseTask]: async ({ gatewayUrl, clientOptions, rootDir }) =>
+    superviseTask(rootDir, gatewayUrl, clientOptions),
+
+  [ToolNames.superviseLoop]: async ({ gatewayUrl, clientOptions, rootDir }) =>
+    superviseLoopTask(rootDir, gatewayUrl, clientOptions),
+
+  [ToolNames.appendMessage]: async ({ gatewayUrl, clientOptions }) =>
+    appendMessage(gatewayUrl, clientOptions),
+
+  [ToolNames.probeTool]: async ({ gatewayUrl, clientOptions, rootDir }) =>
+    probeTool(rootDir, gatewayUrl, clientOptions),
+
+  [ToolNames.provideApproval]: async ({ gatewayUrl, clientOptions }) =>
+    provideApproval(gatewayUrl, clientOptions),
+
+  [ToolNames.recordSupervisorTurn]: async ({ gatewayUrl, clientOptions, rootDir }) =>
+    recordSupervisorTurn(rootDir, gatewayUrl, clientOptions),
+
+  [ToolNames.runQuality]: async ({ gatewayUrl, clientOptions, rootDir }) =>
+    runQuality(rootDir, gatewayUrl, clientOptions),
+
+  [ToolNames.promoteOrHandoff]: async ({ gatewayUrl, clientOptions }) =>
+    promoteOrHandoff(gatewayUrl, clientOptions),
+
+  [ToolNames.setExecutionProfile]: async ({ gatewayUrl, clientOptions }) =>
+    setExecutionProfile(gatewayUrl, clientOptions),
+
+  [ToolNames.setPermissionProfile]: async ({ gatewayUrl, clientOptions }) =>
+    setPermissionProfile(gatewayUrl, clientOptions),
+
+  [ToolNames.setPluginProfile]: async ({ gatewayUrl, clientOptions }) =>
+    setPluginProfile(gatewayUrl, clientOptions),
+
+  [ToolNames.repairTask]: async ({ gatewayUrl, clientOptions, rootDir }) =>
+    repairTask(gatewayUrl, clientOptions, rootDir),
+
+  [ToolNames.abortRun]: async ({ input, gatewayUrl, clientOptions }) => {
+    if (!input.request || typeof input.request !== 'object') {
+      throw new Error(`${ToolNames.abortRun} requires input.request.`)
+    }
+    const payload = await readHttpJson(new URL('/runs/abort', `${gatewayUrl}/`).toString(), {
+      method: 'POST',
+      body: input.request,
+      timeoutMs: clientOptions.requestTimeoutMs,
+    })
+    return payload.abort ?? payload
+  },
+}
+
+const ToolCliFlagSpecs = [
+  booleanFlag(['--help', '-h'], 'help'),
+  booleanFlag(['--json'], 'json'),
+  stringFlag(['--name'], 'name'),
+  stringFlag(['--input'], 'input'),
+  stringFlag(['--output'], 'output'),
+]
+
 function parseArgs(argv) {
   const command = argv[0] && !argv[0].startsWith('-') ? argv[0] : 'help'
   const options = {
@@ -62,31 +170,10 @@ function parseArgs(argv) {
     output: null,
   }
 
-  const startIndex = command === 'help' ? 0 : 1
-  for (let index = startIndex; index < argv.length; index += 1) {
-    const arg = argv[index]
-    if (arg === '--help' || arg === '-h') {
-      options.help = true
-    } else if (arg === '--json') {
-      options.json = true
-    } else if (arg === '--name') {
-      options.name = argv[++index]
-    } else if (arg.startsWith('--name=')) {
-      options.name = arg.slice('--name='.length)
-    } else if (arg === '--input') {
-      options.input = argv[++index]
-    } else if (arg.startsWith('--input=')) {
-      options.input = arg.slice('--input='.length)
-    } else if (arg === '--output') {
-      options.output = argv[++index]
-    } else if (arg.startsWith('--output=')) {
-      options.output = arg.slice('--output='.length)
-    } else {
-      throw new Error(`Unknown self-iteration task-tools argument: ${arg}`)
-    }
-  }
-
-  return options
+  return parseFlagArgs(argv, options, ToolCliFlagSpecs, {
+    startIndex: command === 'help' ? 0 : 1,
+    label: 'self-iteration task-tools argument',
+  })
 }
 
 function printHelp() {
@@ -822,187 +909,17 @@ function readToolInput(rootDir, inputPath) {
   return raw.trim() ? JSON.parse(raw) : {}
 }
 
-function numberInput(input, key, fallback) {
-  const value = input[key]
-  return Number.isFinite(value) && value > 0 ? value : fallback
-}
-
-function nullableNumberInput(input, key) {
-  const value = input[key]
-  return Number.isFinite(value) ? value : null
-}
-
-function createClientOptions(command, input) {
-  return {
-    command,
-    file: null,
-    gateway: input.gateway ?? 'app',
-    url: input.url ?? null,
-    workspaceRoot: input.workspaceRoot ?? input.request?.workspaceRoot ?? null,
-    taskId: input.taskId ?? null,
-    runId: input.runId ?? null,
-    sessionId: input.sessionId ?? null,
-    latest: Boolean(input.latest),
-    poll: Boolean(input.poll),
-    json: true,
-    output: null,
-    intervalMs: numberInput(input, 'intervalMs', 1_000),
-    maxIntervalMs: numberInput(input, 'maxIntervalMs', 5_000),
-    pollTimeoutMs: numberInput(input, 'pollTimeoutMs', 600_000),
-    requestTimeoutMs: numberInput(input, 'requestTimeoutMs', 120_000),
-    afterEventCreatedAt: nullableNumberInput(input, 'afterEventCreatedAt'),
-    eventLimit: nullableNumberInput(input, 'eventLimit'),
-    runLimit: nullableNumberInput(input, 'runLimit'),
-    message: input.message ?? null,
-    toolName: input.toolName ?? input.tool ?? null,
-    toolArgsJson: input.args ? JSON.stringify(input.args) : null,
-    toolArgsFile: null,
-    requestedBy: input.requestedBy ?? null,
-    decision: input.decision ?? null,
-    riskLevel: input.riskLevel ?? null,
-    approvalId: input.approvalId ?? null,
-    target: input.target ?? null,
-    reason: input.reason ?? null,
-    commitMessage: input.commitMessage ?? null,
-    observed: input.observed ?? null,
-    actionSummary: input.actionSummary ?? null,
-    reasonSummary: input.reasonSummary ?? null,
-    result: input.result ?? null,
-    nextWatch: input.nextWatch ?? null,
-    turnJson: null,
-    turnFile: null,
-    suiteIds: Array.isArray(input.suiteIds) ? input.suiteIds : [],
-    qualityRunId: input.qualityRunId ?? null,
-    qualityPolicy: input.qualityPolicy ?? null,
-    qualityMode: input.qualityMode === 'all' ? 'all' : 'changed',
-    baseRef: input.baseRef ?? null,
-    bail: Boolean(input.bail),
-    profile: input.profile ?? null,
-    profileJson: null,
-    profileFile: null,
-    executionProfileJson: null,
-    executionProfileFile: null,
-    pluginProfileJson: null,
-    pluginProfileFile: null,
-    permissionProfileJson: null,
-    permissionProfileFile: null,
-    supervisorProfileJson: null,
-    supervisorProfileFile: null,
-    agentMode: null,
-    providerId: null,
-    modelId: null,
-    teamProfileId: null,
-    thinkingDepth: null,
-    maxSteps: null,
-    runnerTimeoutMs: null,
-    enabledPluginIds: [],
-    disabledPluginIds: [],
-    pluginConfigRefs: [],
-    allowInactivePluginSuggestions: null,
-    permissionMode: null,
-    allowHighRiskTools: input.allowHighRisk === true ? true : null,
-    allowDestructiveGit: null,
-    allowOutsideWorkspaceWrite: null,
-    requireHumanConfirmationFor: [],
-    supervisorLoopMode: null,
-    maxSupervisorTurns: null,
-    stopOnFirstFailure: null,
-    appendStrategy: null,
-    loopTurnLimit: numberInput(input, 'loopTurnLimit', 3),
-    act: Boolean(input.act),
-    recordTurn: input.recordTurn === false ? false : true,
-    recordEvent: input.recordEvent === false ? false : true,
-    executionProfile: input.executionProfile ?? null,
-    pluginProfile: input.pluginProfile ?? null,
-    permissionProfile: input.permissionProfile ?? null,
-    supervisorProfile: input.supervisorProfile ?? null,
-    help: false,
-  }
-}
-
 async function callTool(name, input) {
-  const commandByTool = {
-    [ToolNames.submitTask]: 'submit',
-    [ToolNames.statusTask]: 'status',
-    [ToolNames.watchTask]: 'watch',
-    [ToolNames.observeTask]: 'observe',
-    [ToolNames.supervisorEvents]: 'supervisor-events',
-    [ToolNames.superviseTask]: 'supervise',
-    [ToolNames.superviseLoop]: 'supervise-loop',
-    [ToolNames.appendMessage]: 'append-message',
-    [ToolNames.probeTool]: 'probe-tool',
-    [ToolNames.provideApproval]: 'provide-approval',
-    [ToolNames.recordSupervisorTurn]: 'record-supervisor-turn',
-    [ToolNames.runQuality]: 'run-quality',
-    [ToolNames.promoteOrHandoff]: 'promote-or-handoff',
-    [ToolNames.setExecutionProfile]: 'set-execution-profile',
-    [ToolNames.setPermissionProfile]: 'set-permission-profile',
-    [ToolNames.setPluginProfile]: 'set-plugin-profile',
-    [ToolNames.repairTask]: 'repair',
-    [ToolNames.health]: 'health',
-    [ToolNames.abortRun]: 'abort',
-  }
-  const command = commandByTool[name]
-  if (!command) {
+  const command = CommandByToolName[name]
+  const handler = ToolCallHandlers[name]
+  if (!command || !handler) {
     throw new Error(`Unknown self-iteration supervisor tool: ${name}`)
   }
 
-  const clientOptions = createClientOptions(command, input)
+  const clientOptions = createClientOptionsFromToolInput(command, input)
   const gatewayUrl = resolveGatewayUrl(clientOptions)
-  let output
-
-  if (name === ToolNames.health) {
-    output = await readHttpJson(new URL('/health', `${gatewayUrl}/`).toString(), {
-      timeoutMs: clientOptions.requestTimeoutMs,
-    })
-  } else if (name === ToolNames.submitTask) {
-    if (!input.request || typeof input.request !== 'object') {
-      throw new Error(`${ToolNames.submitTask} requires input.request.`)
-    }
-    output = await submitTaskPayload(gatewayUrl, clientOptions, input.request)
-  } else if (name === ToolNames.statusTask) {
-    output = await statusTask(gatewayUrl, clientOptions, false)
-  } else if (name === ToolNames.watchTask) {
-    output = await statusTask(gatewayUrl, clientOptions, true)
-  } else if (name === ToolNames.observeTask) {
-    output = await observeTask(gatewayUrl, clientOptions)
-  } else if (name === ToolNames.supervisorEvents) {
-    output = await supervisorEvents(gatewayUrl, clientOptions)
-  } else if (name === ToolNames.superviseTask) {
-    output = await superviseTask(findProjectRoot(), gatewayUrl, clientOptions)
-  } else if (name === ToolNames.superviseLoop) {
-    output = await superviseLoopTask(findProjectRoot(), gatewayUrl, clientOptions)
-  } else if (name === ToolNames.appendMessage) {
-    output = await appendMessage(gatewayUrl, clientOptions)
-  } else if (name === ToolNames.probeTool) {
-    output = await probeTool(findProjectRoot(), gatewayUrl, clientOptions)
-  } else if (name === ToolNames.provideApproval) {
-    output = await provideApproval(gatewayUrl, clientOptions)
-  } else if (name === ToolNames.recordSupervisorTurn) {
-    output = await recordSupervisorTurn(findProjectRoot(), gatewayUrl, clientOptions)
-  } else if (name === ToolNames.runQuality) {
-    output = await runQuality(findProjectRoot(), gatewayUrl, clientOptions)
-  } else if (name === ToolNames.promoteOrHandoff) {
-    output = await promoteOrHandoff(gatewayUrl, clientOptions)
-  } else if (name === ToolNames.setExecutionProfile) {
-    output = await setExecutionProfile(gatewayUrl, clientOptions)
-  } else if (name === ToolNames.setPermissionProfile) {
-    output = await setPermissionProfile(gatewayUrl, clientOptions)
-  } else if (name === ToolNames.setPluginProfile) {
-    output = await setPluginProfile(gatewayUrl, clientOptions)
-  } else if (name === ToolNames.repairTask) {
-    output = await repairTask(gatewayUrl, clientOptions)
-  } else if (name === ToolNames.abortRun) {
-    if (!input.request || typeof input.request !== 'object') {
-      throw new Error(`${ToolNames.abortRun} requires input.request.`)
-    }
-    const payload = await readHttpJson(new URL('/runs/abort', `${gatewayUrl}/`).toString(), {
-      method: 'POST',
-      body: input.request,
-      timeoutMs: clientOptions.requestTimeoutMs,
-    })
-    output = payload.abort ?? payload
-  }
+  const rootDir = findProjectRoot()
+  const output = await handler({ input, clientOptions, gatewayUrl, rootDir })
 
   return {
     schemaVersion: 1,
@@ -1017,17 +934,20 @@ async function callTool(name, input) {
   }
 }
 
-async function runToolCommand(rootDir, options) {
-  if (options.command === 'list') {
-    return buildManifest()
-  }
-  if (options.command === 'call') {
+const ToolCliCommandHandlers = {
+  list: async () => buildManifest(),
+  call: async ({ rootDir, options }) => {
     if (!options.name) {
       throw new Error('--name is required for task-tools call.')
     }
     return callTool(options.name, readToolInput(rootDir, options.input))
-  }
-  throw new Error(`Unknown self-iteration task-tools command: ${options.command}`)
+  },
+}
+
+async function runToolCommand(rootDir, options) {
+  const handler = ToolCliCommandHandlers[options.command]
+  if (!handler) throw new Error(`Unknown self-iteration task-tools command: ${options.command}`)
+  return handler({ rootDir, options })
 }
 
 function printTextResult(result) {

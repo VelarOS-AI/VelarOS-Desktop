@@ -23,6 +23,7 @@ bun run scripts:help -- --check
 | --- | --- | --- |
 | 启动桌面开发环境 | `bun run dev` | 日常开发入口。 |
 | 看当前改动会跑哪些验证 | `bun run quality:select` | 只做选择分析，不执行测试。 |
+| 自动修复架构样式 | `bun run check:architecture:fix` | AI 改完代码后优先运行，清理确定性的架构和代码样式问题。 |
 | 验证当前改动 | `bun run quality:changed` | 按 changed files 跑最小质量闭环并输出报告。 |
 | 查看最近质量结果 | `bun run quality:explain` | 给人和 AI 看的 Markdown brief。 |
 | 查看内部 AI 监督工具清单 | `bun run self-iteration:task-tools -- list --json` | 给外部 AI / IDE 的 MCP 风格 submit、observe、repair、abort 工具目录。 |

@@ -139,8 +139,8 @@ const ROOT_SCRIPT_METADATA = {
   },
   'check:architecture:fix': {
     category: CATEGORY_LABELS.architecture,
-    audience: AUDIENCE_LABELS.packageMaintainer,
-    summary: '以写入模式运行可自动修复的架构检查。',
+    audience: AUDIENCE_LABELS.ai,
+    summary: 'AI 改完代码后优先运行：自动修复确定性的架构和代码样式问题。',
   },
   'check:architecture:verify': {
     category: CATEGORY_LABELS.architecture,

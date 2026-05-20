@@ -4,10 +4,17 @@ import { resolve } from 'node:path'
 
 import { createRunId, findProjectRoot, toRepoPath, writeJsonFile } from '../quality/common.mjs'
 
+import { booleanFlag, numberFlag, parseFlagArgs, stringFlag } from './lib/arg-parser.mjs'
+import {
+  jsonResponse,
+  methodNotAllowed,
+  parseChildJson,
+  readJsonBody,
+} from './lib/http-json.mjs'
+
 const ServerKind = 'velaros.selfIterationTaskGatewayServer'
 const DefaultHost = '127.0.0.1'
 const DefaultPort = 8787
-const MaxBodyBytes = 1024 * 1024
 
 const RouteSummary = [
   { method: 'GET', path: '/health', summary: 'Return server health and route metadata.' },
@@ -19,6 +26,13 @@ const RouteSummary = [
   { method: 'GET', path: '/tasks/:taskId', summary: 'Return a specific task status envelope.' },
 ]
 
+const ServerCliFlagSpecs = [
+  booleanFlag(['--help', '-h'], 'help'),
+  booleanFlag(['--smoke'], 'smoke'),
+  stringFlag(['--host'], 'host'),
+  numberFlag(['--port'], 'port'),
+]
+
 function parseArgs(argv) {
   const options = {
     host: DefaultHost,
@@ -27,24 +41,9 @@ function parseArgs(argv) {
     help: false,
   }
 
-  for (let index = 0; index < argv.length; index++) {
-    const arg = argv[index]
-    if (arg === '--help' || arg === '-h') {
-      options.help = true
-    } else if (arg === '--smoke') {
-      options.smoke = true
-    } else if (arg === '--host') {
-      options.host = argv[++index]
-    } else if (arg.startsWith('--host=')) {
-      options.host = arg.slice('--host='.length)
-    } else if (arg === '--port') {
-      options.port = Number(argv[++index])
-    } else if (arg.startsWith('--port=')) {
-      options.port = Number(arg.slice('--port='.length))
-    } else {
-      throw new Error(`Unknown self-iteration task-server argument: ${arg}`)
-    }
-  }
+  parseFlagArgs(argv, options, ServerCliFlagSpecs, {
+    label: 'self-iteration task-server argument',
+  })
 
   if (!Number.isInteger(options.port) || options.port < 1 || options.port > 65535) {
     throw new Error('--port must be an integer between 1 and 65535.')
@@ -66,63 +65,6 @@ function printHelp() {
   for (const route of RouteSummary) {
     console.info(`  ${route.method.padEnd(4)} ${route.path.padEnd(14)} ${route.summary}`)
   }
-}
-
-function jsonResponse(res, statusCode, body) {
-  const payload = `${JSON.stringify(body, null, 2)}\n`
-  res.writeHead(statusCode, {
-    'content-type': 'application/json; charset=utf-8',
-    'cache-control': 'no-store',
-  })
-  res.end(payload)
-}
-
-function methodNotAllowed(res, allowedMethods) {
-  res.writeHead(405, {
-    allow: allowedMethods.join(', '),
-    'content-type': 'application/json; charset=utf-8',
-  })
-  res.end(
-    `${JSON.stringify(
-      {
-        ok: false,
-        error: {
-          code: 'METHOD_NOT_ALLOWED',
-          message: `Expected ${allowedMethods.join(' or ')}.`,
-        },
-      },
-      null,
-      2
-    )}\n`
-  )
-}
-
-function readJsonBody(req) {
-  return new Promise((resolveBody, rejectBody) => {
-    let size = 0
-    const chunks = []
-
-    req.on('data', (chunk) => {
-      size += chunk.length
-      if (size > MaxBodyBytes) {
-        rejectBody(new Error('JSON body exceeds 1 MiB.'))
-        req.destroy()
-        return
-      }
-      chunks.push(chunk)
-    })
-
-    req.on('end', () => {
-      try {
-        const raw = Buffer.concat(chunks).toString('utf-8').trim()
-        resolveBody(raw ? JSON.parse(raw) : {})
-      } catch (error) {
-        rejectBody(error)
-      }
-    })
-
-    req.on('error', rejectBody)
-  })
 }
 
 function runNodeScript(rootDir, args) {
@@ -163,14 +105,6 @@ function runNodeScript(rootDir, args) {
       )
     })
   })
-}
-
-function parseChildJson(stdout) {
-  try {
-    return JSON.parse(stdout)
-  } catch (error) {
-    throw new Error(`Child command did not return JSON: ${error instanceof Error ? error.message : String(error)}`)
-  }
 }
 
 function writeInboxPayload(rootDir, payload) {
@@ -231,101 +165,100 @@ function buildHealth(rootDir) {
   }
 }
 
-function matchTaskId(pathname) {
-  const match = pathname.match(/^\/tasks\/([^/]+)$/)
-  return match?.[1] ?? null
+function gatewayPostRoute(path, command, responseKey) {
+  return {
+    method: 'POST',
+    match: (pathname) => (pathname === path ? {} : null),
+    handle: async ({ rootDir, req, res }) => {
+      const body = await readJsonBody(req)
+      const result = await runTaskGateway(rootDir, command, body)
+      jsonResponse(res, 200, {
+        ok: true,
+        inbox: {
+          id: result.inbox.inboxId,
+          path: result.inbox.repoPath,
+        },
+        [responseKey]: result.payload,
+      })
+    },
+  }
+}
+
+const Routes = [
+  {
+    method: 'GET',
+    match: (pathname) => (pathname === '/health' ? {} : null),
+    handle: async ({ rootDir, res }) => jsonResponse(res, 200, buildHealth(rootDir)),
+  },
+  {
+    method: 'GET',
+    match: (pathname) => (pathname === '/schema' ? {} : null),
+    handle: async ({ rootDir, res }) => jsonResponse(res, 200, await readSchemaBundle(rootDir)),
+  },
+  gatewayPostRoute('/tasks/plan', 'plan', 'plan'),
+  gatewayPostRoute('/tasks/dispatch', 'dispatch', 'dispatch'),
+  gatewayPostRoute('/tasks/run', 'run', 'result'),
+  {
+    method: 'GET',
+    match: (pathname) => (pathname === '/tasks/latest' ? {} : null),
+    handle: async ({ rootDir, res }) => {
+      const status = await readTaskStatus(rootDir)
+      jsonResponse(res, 200, {
+        ok: true,
+        status,
+        result: status.result,
+      })
+    },
+  },
+  {
+    method: 'GET',
+    match: (pathname) => {
+      const match = pathname.match(/^\/tasks\/([^/]+)$/)
+      return match ? { taskId: decodeURIComponent(match[1]) } : null
+    },
+    handle: async ({ rootDir, res, params }) => {
+      const status = await readTaskStatus(rootDir, params.taskId)
+      jsonResponse(res, 200, {
+        ok: true,
+        status,
+        result: status.result,
+      })
+    },
+  },
+]
+
+function findRoute(pathname) {
+  for (const route of Routes) {
+    const params = route.match(pathname)
+    if (params) return { route, params }
+  }
+  return null
 }
 
 async function handleRequest(rootDir, req, res) {
   const url = new URL(req.url ?? '/', `http://${DefaultHost}`)
-  const pathname = url.pathname
-
-  if (pathname === '/health') {
-    if (req.method !== 'GET') return methodNotAllowed(res, ['GET'])
-    jsonResponse(res, 200, buildHealth(rootDir))
-    return
-  }
-
-  if (pathname === '/schema') {
-    if (req.method !== 'GET') return methodNotAllowed(res, ['GET'])
-    jsonResponse(res, 200, await readSchemaBundle(rootDir))
-    return
-  }
-
-  if (pathname === '/tasks/plan') {
-    if (req.method !== 'POST') return methodNotAllowed(res, ['POST'])
-    const body = await readJsonBody(req)
-    const result = await runTaskGateway(rootDir, 'plan', body)
-    jsonResponse(res, 200, {
-      ok: true,
-      inbox: {
-        id: result.inbox.inboxId,
-        path: result.inbox.repoPath,
+  const found = findRoute(url.pathname)
+  if (!found) {
+    jsonResponse(res, 404, {
+      ok: false,
+      error: {
+        code: 'NOT_FOUND',
+        message: `Unknown route: ${req.method} ${url.pathname}`,
       },
-      plan: result.payload,
     })
     return
   }
 
-  if (pathname === '/tasks/dispatch') {
-    if (req.method !== 'POST') return methodNotAllowed(res, ['POST'])
-    const body = await readJsonBody(req)
-    const result = await runTaskGateway(rootDir, 'dispatch', body)
-    jsonResponse(res, 200, {
-      ok: true,
-      inbox: {
-        id: result.inbox.inboxId,
-        path: result.inbox.repoPath,
-      },
-      dispatch: result.payload,
-    })
+  if (req.method !== found.route.method) {
+    methodNotAllowed(res, [found.route.method])
     return
   }
 
-  if (pathname === '/tasks/run') {
-    if (req.method !== 'POST') return methodNotAllowed(res, ['POST'])
-    const body = await readJsonBody(req)
-    const result = await runTaskGateway(rootDir, 'run', body)
-    jsonResponse(res, 200, {
-      ok: true,
-      inbox: {
-        id: result.inbox.inboxId,
-        path: result.inbox.repoPath,
-      },
-      result: result.payload,
-    })
-    return
-  }
-
-  if (pathname === '/tasks/latest') {
-    if (req.method !== 'GET') return methodNotAllowed(res, ['GET'])
-    const status = await readTaskStatus(rootDir)
-    jsonResponse(res, 200, {
-      ok: true,
-      status,
-      result: status.result,
-    })
-    return
-  }
-
-  const taskId = matchTaskId(pathname)
-  if (taskId) {
-    if (req.method !== 'GET') return methodNotAllowed(res, ['GET'])
-    const status = await readTaskStatus(rootDir, decodeURIComponent(taskId))
-    jsonResponse(res, 200, {
-      ok: true,
-      status,
-      result: status.result,
-    })
-    return
-  }
-
-  jsonResponse(res, 404, {
-    ok: false,
-    error: {
-      code: 'NOT_FOUND',
-      message: `Unknown route: ${req.method} ${pathname}`,
-    },
+  await found.route.handle({
+    rootDir,
+    req,
+    res,
+    params: found.params,
   })
 }
 

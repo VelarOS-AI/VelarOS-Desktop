@@ -93,7 +93,7 @@ export function buildWorkbenchTerminalCompletionSuggestions({
     })
   }
 
-  if (lowerToken.length >= 1) {
+  if (!lowerToken.isEmpty) {
     files
       .filter((file) => file.path.toLowerCase().includes(lowerToken))
       .slice(0, limit)

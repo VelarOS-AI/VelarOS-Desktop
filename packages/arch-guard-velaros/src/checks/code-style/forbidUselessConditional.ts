@@ -1,16 +1,25 @@
 import ts from 'typescript'
 
 import { defineCheck } from '@velaros/arch-guard'
+import type { FixContext } from '@velaros/arch-guard/core'
 
-import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from './_shared'
+import {
+  collectCodeStyleFiles,
+  getCachedSourceFile,
+  lineOf,
+  snippetOf,
+  unwrapParensExpression,
+  walk,
+} from './_shared'
+import { VelarosCodeStyleFixPhase } from './fixPhases'
 
 /**
  * 三元/if 把 boolean 再"包装一次"是冗余的。
  *
- *   x ? true : false                 →  Boolean(x) 或 !!x（视项目风格）
+ *   x ? true : false                 →  !!x
  *   x ? false : true                 →  !x
- *   if (cond) return true; return false  →  return cond
- *   if (cond) { return true } else { return false }  →  return cond
+ *   if (cond) return true; return false  →  return !!cond
+ *   if (cond) { return true } else { return false }  →  return !!cond
  *
  * 这条规则只识别非常保守的模式（两边都是 true/false literal），不会误伤业务。
  */
@@ -30,28 +39,51 @@ const forbidUselessConditional = defineCheck({
       const sourceFile = getCachedSourceFile(context, info)
       walk(sourceFile, (node) => {
         if (ts.isConditionalExpression(node)) {
-          const flipped = readBooleanLiteralPair(node.whenTrue, node.whenFalse)
-          if (!flipped) return
+          const plan = readBooleanLiteralPair(
+            node.whenTrue,
+            node.whenFalse,
+            node.condition,
+            sourceFile
+          )
+          if (!plan) return
           const line = lineOf(sourceFile, node)
           section.add({
             ruleId: 'ternary-to-boolean',
             file: info.relativePath,
             line,
-            message: `${info.relativePath}:${line}: "${snippetOf(sourceFile, node)}" wraps a boolean inside a ternary. Return ${flipped.suggestion} directly.`,
+            message: `${info.relativePath}:${line}: "${snippetOf(sourceFile, node)}" wraps a boolean inside a ternary. Use \`${plan.replacement}\` directly.`,
             fingerprintInput: `${info.relativePath}::${line}::useless-ternary`,
+            fixPhase: VelarosCodeStyleFixPhase.simplifyUselessBooleanConditional,
+            fixStartOffset: node.getStart(sourceFile),
+            applyFix: fixReplaceRange(
+              info.relativePath,
+              sourceFile,
+              node.getStart(sourceFile),
+              node.getEnd(),
+              plan.replacement
+            ),
           })
           return
         }
         if (ts.isIfStatement(node)) {
-          const flipped = readIfReturnsBooleanPair(node)
-          if (!flipped) return
+          const plan = readIfReturnsBooleanPair(node, sourceFile)
+          if (!plan) return
           const line = lineOf(sourceFile, node)
           section.add({
             ruleId: 'if-to-boolean',
             file: info.relativePath,
             line,
-            message: `${info.relativePath}:${line}: if/else returns boolean literals. Return ${flipped.suggestion} directly.`,
+            message: `${info.relativePath}:${line}: if/else returns boolean literals. Use \`${plan.replacement}\` directly.`,
             fingerprintInput: `${info.relativePath}::${line}::useless-if-return`,
+            fixPhase: VelarosCodeStyleFixPhase.simplifyUselessBooleanConditional,
+            fixStartOffset: plan.start,
+            applyFix: fixReplaceRange(
+              info.relativePath,
+              sourceFile,
+              plan.start,
+              plan.end,
+              plan.replacement
+            ),
           })
         }
       })
@@ -67,15 +99,17 @@ function asBooleanLiteralKind(node: ts.Node): 'true' | 'false' | undefined {
 
 function readBooleanLiteralPair(
   a: ts.Node,
-  b: ts.Node
-): { positivePolarity: boolean; suggestion: string } | undefined {
+  b: ts.Node,
+  condition: ts.Expression,
+  sourceFile: ts.SourceFile
+): { replacement: string } | undefined {
   const left = asBooleanLiteralKind(a)
   const right = asBooleanLiteralKind(b)
   if (!left || !right) return undefined
   if (left === right) return undefined
   return left === 'true'
-    ? { positivePolarity: true, suggestion: 'the condition' }
-    : { positivePolarity: false, suggestion: 'the negation of the condition' }
+    ? { replacement: formatBooleanCondition(condition, true, sourceFile) }
+    : { replacement: formatBooleanCondition(condition, false, sourceFile) }
 }
 
 function singleReturnExpression(stmt: ts.Statement): ts.Expression | undefined {
@@ -88,15 +122,26 @@ function singleReturnExpression(stmt: ts.Statement): ts.Expression | undefined {
   return undefined
 }
 
-function readIfReturnsBooleanPair(node: ts.IfStatement): { suggestion: string } | undefined {
+interface IfBooleanReturnPlan {
+  replacement: string
+  start: number
+  end: number
+}
+
+function readIfReturnsBooleanPair(
+  node: ts.IfStatement,
+  sourceFile: ts.SourceFile
+): IfBooleanReturnPlan | undefined {
   const thenExpression = singleReturnExpression(node.thenStatement)
   if (!thenExpression) return undefined
   const thenKind = asBooleanLiteralKind(thenExpression)
   if (!thenKind) return undefined
 
   let elseExpression: ts.Expression | undefined
+  let endNode: ts.Node
   if (node.elseStatement) {
     elseExpression = singleReturnExpression(node.elseStatement)
+    endNode = node
   } else {
     const parentBlock = node.parent
     if (
@@ -114,11 +159,101 @@ function readIfReturnsBooleanPair(node: ts.IfStatement): { suggestion: string } 
     const next = statements[idx + 1]
     if (!next) return undefined
     elseExpression = singleReturnExpression(next)
+    endNode = next
   }
   if (!elseExpression) return undefined
   const elseKind = asBooleanLiteralKind(elseExpression)
   if (!elseKind || elseKind === thenKind) return undefined
-  return { suggestion: thenKind === 'true' ? 'the condition' : 'the negation of the condition' }
+  return {
+    replacement: `return ${formatBooleanCondition(node.expression, thenKind === 'true', sourceFile)}`,
+    start: node.getStart(sourceFile),
+    end: endNode.getEnd(),
+  }
+}
+
+function formatBooleanCondition(
+  condition: ts.Expression,
+  positivePolarity: boolean,
+  sourceFile: ts.SourceFile
+): string {
+  const unwrapped = unwrapParensExpression(condition)
+  if (!positivePolarity) return formatNegatedExpression(unwrapped, sourceFile)
+  if (isAlreadyBooleanExpression(unwrapped)) return unwrapped.getText(sourceFile)
+  return `!!${formatUnaryOperand(unwrapped, sourceFile)}`
+}
+
+function formatNegatedExpression(expression: ts.Expression, sourceFile: ts.SourceFile): string {
+  const isAlreadyNegated =
+    ts.isPrefixUnaryExpression(expression) && expression.operator === ts.SyntaxKind.ExclamationToken
+  if (isAlreadyNegated) {
+    const operand = unwrapParensExpression(expression.operand)
+    return formatBooleanCondition(operand, true, sourceFile)
+  }
+  return `!${formatUnaryOperand(expression, sourceFile)}`
+}
+
+function formatUnaryOperand(expression: ts.Expression, sourceFile: ts.SourceFile): string {
+  const text = expression.getText(sourceFile)
+  if (isUnarySafeExpression(expression)) return text
+  return `(${text})`
+}
+
+function isAlreadyBooleanExpression(expression: ts.Expression): boolean {
+  if (
+    expression.kind === ts.SyntaxKind.TrueKeyword ||
+    expression.kind === ts.SyntaxKind.FalseKeyword
+  ) {
+    return true
+  }
+  const isNegated =
+    ts.isPrefixUnaryExpression(expression) && expression.operator === ts.SyntaxKind.ExclamationToken
+  if (isNegated) {
+    return true
+  }
+  if (!ts.isBinaryExpression(expression)) return false
+  if (
+    expression.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+    expression.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
+    expression.operatorToken.kind === ts.SyntaxKind.EqualsEqualsToken ||
+    expression.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsToken ||
+    expression.operatorToken.kind === ts.SyntaxKind.LessThanToken ||
+    expression.operatorToken.kind === ts.SyntaxKind.LessThanEqualsToken ||
+    expression.operatorToken.kind === ts.SyntaxKind.GreaterThanToken ||
+    expression.operatorToken.kind === ts.SyntaxKind.GreaterThanEqualsToken ||
+    expression.operatorToken.kind === ts.SyntaxKind.InKeyword ||
+    expression.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword
+  ) {
+    return true
+  }
+  return false
+}
+
+function isUnarySafeExpression(expression: ts.Expression): boolean {
+  return (
+    ts.isIdentifier(expression) ||
+    ts.isCallExpression(expression) ||
+    ts.isPropertyAccessExpression(expression) ||
+    ts.isElementAccessExpression(expression) ||
+    ts.isNonNullExpression(expression) ||
+    expression.kind === ts.SyntaxKind.ThisKeyword ||
+    expression.kind === ts.SyntaxKind.SuperKeyword ||
+    expression.kind === ts.SyntaxKind.TrueKeyword ||
+    expression.kind === ts.SyntaxKind.FalseKeyword ||
+    expression.kind === ts.SyntaxKind.NullKeyword
+  )
+}
+
+function fixReplaceRange(
+  relativePath: string,
+  sourceFile: ts.SourceFile,
+  start: number,
+  end: number,
+  replacement: string
+): (ctx: FixContext) => void {
+  return (ctx) => {
+    const text = ctx.readTextFile(relativePath)
+    ctx.writeTextFile(relativePath, `${text.slice(0, start)}${replacement}${text.slice(end)}`)
+  }
 }
 
 /**

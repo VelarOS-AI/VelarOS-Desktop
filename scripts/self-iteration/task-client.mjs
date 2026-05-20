@@ -5,6 +5,32 @@ import { pathToFileURL } from 'node:url'
 
 import { findProjectRoot, loadQualityConfig, writeJsonFile } from '../quality/common.mjs'
 
+import {
+  arrayStringFlag,
+  booleanFlag,
+  constFlag,
+  customFlag,
+  numberFlag,
+  parseFlagArgs,
+  stringFlag,
+} from './lib/arg-parser.mjs'
+import {
+  createClientOptions,
+  DefaultAppGatewayUrl,
+  DefaultStandaloneGatewayUrl,
+  resolveGatewayUrl,
+  validateClientOptions,
+} from './lib/client-options.mjs'
+import { readHttpJson } from './lib/http-json.mjs'
+import {
+  compactUndefinedFields,
+  objectOrNull,
+  readJsonInput,
+  readOptionalJsonInput,
+  toOptional,
+  uniqueNonEmptyStrings,
+} from './lib/runtime-utils.mjs'
+
 const ClientKind = 'velaros.selfIterationTaskClientRun'
 const ClientRepairKind = 'velaros.selfIterationTaskClientRepairRun'
 const ClientSupervisorLoopKind = 'velaros.selfIterationSupervisorLoopRun'
@@ -14,8 +40,6 @@ const ClientToolProbeKind = 'velaros.selfIterationTaskClientToolProbeRun'
 const ExternalSupervisorEvaluationKind = 'velaros.selfIterationExternalSupervisorEvaluation'
 const ObservationKind = 'velaros.selfIterationSupervisorObservation'
 const DecisionKind = 'velaros.selfIterationTaskClientDecision'
-const DefaultAppGatewayUrl = 'http://127.0.0.1:8788'
-const DefaultStandaloneGatewayUrl = 'http://127.0.0.1:8787'
 const TerminalStatuses = new Set(['passed', 'failed', 'blocked', 'needs-input', 'promoted'])
 const SupervisorControlActions = new Set([
   'abort-run',
@@ -30,425 +54,99 @@ const SupervisorControlActions = new Set([
   'set-plugin-profile',
 ])
 
-function toOptional(value) {
-  return value ?? undefined
-}
-
-function compactUndefinedFields(record) {
-  return Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined))
-}
+const ClientFlagSpecs = [
+  booleanFlag(['--help', '-h'], 'help'),
+  stringFlag(['--file'], 'file'),
+  stringFlag(['--gateway'], 'gateway'),
+  stringFlag(['--url'], 'url'),
+  stringFlag(['--workspace-root'], 'workspaceRoot'),
+  stringFlag(['--task-id'], 'taskId'),
+  stringFlag(['--run-id'], 'runId'),
+  stringFlag(['--session-id'], 'sessionId'),
+  booleanFlag(['--latest'], 'latest'),
+  booleanFlag(['--poll'], 'poll'),
+  booleanFlag(['--json'], 'json'),
+  stringFlag(['--output'], 'output'),
+  numberFlag(['--interval-ms'], 'intervalMs'),
+  numberFlag(['--max-interval-ms'], 'maxIntervalMs'),
+  numberFlag(['--poll-timeout-ms'], 'pollTimeoutMs'),
+  numberFlag(['--request-timeout-ms'], 'requestTimeoutMs'),
+  numberFlag(['--after-event-created-at'], 'afterEventCreatedAt'),
+  numberFlag(['--event-limit'], 'eventLimit'),
+  numberFlag(['--run-limit'], 'runLimit'),
+  stringFlag(['--message'], 'message'),
+  stringFlag(['--tool', '--tool-name'], 'toolName'),
+  stringFlag(['--args-json'], 'toolArgsJson'),
+  stringFlag(['--args-file'], 'toolArgsFile'),
+  stringFlag(['--requested-by'], 'requestedBy'),
+  stringFlag(['--decision'], 'decision'),
+  stringFlag(['--risk-level'], 'riskLevel'),
+  stringFlag(['--approval-id'], 'approvalId'),
+  stringFlag(['--target'], 'target'),
+  stringFlag(['--reason'], 'reason'),
+  stringFlag(['--commit-message'], 'commitMessage'),
+  stringFlag(['--observed'], 'observed'),
+  stringFlag(['--action-summary'], 'actionSummary'),
+  stringFlag(['--reason-summary'], 'reasonSummary'),
+  stringFlag(['--result'], 'result'),
+  stringFlag(['--next-watch'], 'nextWatch'),
+  stringFlag(['--turn-json'], 'turnJson'),
+  stringFlag(['--turn-file'], 'turnFile'),
+  arrayStringFlag(['--suite'], 'suiteIds'),
+  stringFlag(['--quality-run-id'], 'qualityRunId'),
+  stringFlag(['--quality-policy'], 'qualityPolicy'),
+  constFlag(['--all'], 'qualityMode', 'all'),
+  constFlag(['--changed'], 'qualityMode', 'changed'),
+  stringFlag(['--base'], 'baseRef'),
+  booleanFlag(['--bail'], 'bail'),
+  stringFlag(['--profile-json'], 'profileJson'),
+  stringFlag(['--profile-file'], 'profileFile'),
+  stringFlag(['--execution-profile-json'], 'executionProfileJson'),
+  stringFlag(['--execution-profile-file'], 'executionProfileFile'),
+  stringFlag(['--plugin-profile-json'], 'pluginProfileJson'),
+  stringFlag(['--plugin-profile-file'], 'pluginProfileFile'),
+  stringFlag(['--permission-profile-json'], 'permissionProfileJson'),
+  stringFlag(['--permission-profile-file'], 'permissionProfileFile'),
+  stringFlag(['--supervisor-profile-json'], 'supervisorProfileJson'),
+  stringFlag(['--supervisor-profile-file'], 'supervisorProfileFile'),
+  stringFlag(['--agent-mode'], 'agentMode'),
+  stringFlag(['--provider'], 'providerId'),
+  stringFlag(['--model'], 'modelId'),
+  stringFlag(['--team-profile'], 'teamProfileId'),
+  stringFlag(['--thinking-depth'], 'thinkingDepth'),
+  numberFlag(['--max-steps'], 'maxSteps'),
+  numberFlag(['--runner-timeout-ms'], 'runnerTimeoutMs'),
+  arrayStringFlag(['--enable-plugin'], 'enabledPluginIds'),
+  arrayStringFlag(['--disable-plugin'], 'disabledPluginIds'),
+  arrayStringFlag(['--plugin-config'], 'pluginConfigRefs'),
+  booleanFlag(['--allow-inactive-plugin-suggestions'], 'allowInactivePluginSuggestions'),
+  booleanFlag(['--no-inactive-plugin-suggestions'], 'allowInactivePluginSuggestions', false),
+  stringFlag(['--permission-mode'], 'permissionMode'),
+  booleanFlag(['--allow-high-risk-tools', '--allow-high-risk'], 'allowHighRiskTools'),
+  booleanFlag(['--allow-destructive-git'], 'allowDestructiveGit'),
+  booleanFlag(['--allow-outside-workspace-write'], 'allowOutsideWorkspaceWrite'),
+  arrayStringFlag(['--require-human-confirmation-for'], 'requireHumanConfirmationFor'),
+  stringFlag(['--supervisor-loop-mode'], 'supervisorLoopMode'),
+  numberFlag(['--max-supervisor-turns'], 'maxSupervisorTurns'),
+  booleanFlag(['--stop-on-first-failure'], 'stopOnFirstFailure'),
+  stringFlag(['--append-strategy'], 'appendStrategy'),
+  booleanFlag(['--act'], 'act'),
+  customFlag(['--no-record'], (options) => {
+    options.recordTurn = false
+    options.recordEvent = false
+  }),
+  booleanFlag(['--verify-after-action'], 'verifyAfterAction'),
+  numberFlag(['--loop-turn-limit'], 'loopTurnLimit'),
+]
 
 function parseArgs(argv) {
   const command = argv[0] && !argv[0].startsWith('-') ? argv[0] : 'help'
-  const options = {
-    command,
-    file: null,
-    gateway: 'app',
-    url: null,
-    workspaceRoot: null,
-    taskId: null,
-    runId: null,
-    sessionId: null,
-    latest: false,
-    poll: false,
-    json: false,
-    output: null,
-    intervalMs: 1_000,
-    maxIntervalMs: 5_000,
-    pollTimeoutMs: 600_000,
-    requestTimeoutMs: 120_000,
-    afterEventCreatedAt: null,
-    eventLimit: null,
-    runLimit: null,
-    message: null,
-    toolName: null,
-    toolArgsJson: null,
-    toolArgsFile: null,
-    requestedBy: null,
-    decision: null,
-    riskLevel: null,
-    approvalId: null,
-    target: null,
-    reason: null,
-    commitMessage: null,
-    observed: null,
-    actionSummary: null,
-    reasonSummary: null,
-    result: null,
-    nextWatch: null,
-    turnJson: null,
-    turnFile: null,
-    suiteIds: [],
-    qualityRunId: null,
-    qualityPolicy: null,
-    qualityMode: 'changed',
-    baseRef: null,
-    bail: false,
-    profile: null,
-    profileJson: null,
-    profileFile: null,
-    executionProfileJson: null,
-    executionProfileFile: null,
-    pluginProfileJson: null,
-    pluginProfileFile: null,
-    permissionProfileJson: null,
-    permissionProfileFile: null,
-    supervisorProfileJson: null,
-    supervisorProfileFile: null,
-    agentMode: null,
-    providerId: null,
-    modelId: null,
-    teamProfileId: null,
-    thinkingDepth: null,
-    maxSteps: null,
-    runnerTimeoutMs: null,
-    enabledPluginIds: [],
-    disabledPluginIds: [],
-    pluginConfigRefs: [],
-    allowInactivePluginSuggestions: null,
-    permissionMode: null,
-    allowHighRiskTools: null,
-    allowDestructiveGit: null,
-    allowOutsideWorkspaceWrite: null,
-    requireHumanConfirmationFor: [],
-    supervisorLoopMode: null,
-    maxSupervisorTurns: null,
-    stopOnFirstFailure: null,
-    appendStrategy: null,
-    loopTurnLimit: 3,
-    act: false,
-    recordTurn: true,
-    verifyAfterAction: false,
-    recordEvent: true,
-    help: command === 'help',
-  }
-
-  const startIndex = command === 'help' ? 0 : 1
-  for (let index = startIndex; index < argv.length; index++) {
-    const arg = argv[index]
-    if (arg === '--help' || arg === '-h') {
-      options.help = true
-    } else if (arg === '--file') {
-      options.file = argv[++index]
-    } else if (arg.startsWith('--file=')) {
-      options.file = arg.slice('--file='.length)
-    } else if (arg === '--gateway') {
-      options.gateway = argv[++index]
-    } else if (arg.startsWith('--gateway=')) {
-      options.gateway = arg.slice('--gateway='.length)
-    } else if (arg === '--url') {
-      options.url = argv[++index]
-    } else if (arg.startsWith('--url=')) {
-      options.url = arg.slice('--url='.length)
-    } else if (arg === '--workspace-root') {
-      options.workspaceRoot = argv[++index]
-    } else if (arg.startsWith('--workspace-root=')) {
-      options.workspaceRoot = arg.slice('--workspace-root='.length)
-    } else if (arg === '--task-id') {
-      options.taskId = argv[++index]
-    } else if (arg.startsWith('--task-id=')) {
-      options.taskId = arg.slice('--task-id='.length)
-    } else if (arg === '--run-id') {
-      options.runId = argv[++index]
-    } else if (arg.startsWith('--run-id=')) {
-      options.runId = arg.slice('--run-id='.length)
-    } else if (arg === '--session-id') {
-      options.sessionId = argv[++index]
-    } else if (arg.startsWith('--session-id=')) {
-      options.sessionId = arg.slice('--session-id='.length)
-    } else if (arg === '--latest') {
-      options.latest = true
-    } else if (arg === '--poll') {
-      options.poll = true
-    } else if (arg === '--json') {
-      options.json = true
-    } else if (arg === '--output') {
-      options.output = argv[++index]
-    } else if (arg.startsWith('--output=')) {
-      options.output = arg.slice('--output='.length)
-    } else if (arg === '--interval-ms') {
-      options.intervalMs = Number(argv[++index])
-    } else if (arg.startsWith('--interval-ms=')) {
-      options.intervalMs = Number(arg.slice('--interval-ms='.length))
-    } else if (arg === '--max-interval-ms') {
-      options.maxIntervalMs = Number(argv[++index])
-    } else if (arg.startsWith('--max-interval-ms=')) {
-      options.maxIntervalMs = Number(arg.slice('--max-interval-ms='.length))
-    } else if (arg === '--poll-timeout-ms') {
-      options.pollTimeoutMs = Number(argv[++index])
-    } else if (arg.startsWith('--poll-timeout-ms=')) {
-      options.pollTimeoutMs = Number(arg.slice('--poll-timeout-ms='.length))
-    } else if (arg === '--request-timeout-ms') {
-      options.requestTimeoutMs = Number(argv[++index])
-    } else if (arg.startsWith('--request-timeout-ms=')) {
-      options.requestTimeoutMs = Number(arg.slice('--request-timeout-ms='.length))
-    } else if (arg === '--after-event-created-at') {
-      options.afterEventCreatedAt = Number(argv[++index])
-    } else if (arg.startsWith('--after-event-created-at=')) {
-      options.afterEventCreatedAt = Number(arg.slice('--after-event-created-at='.length))
-    } else if (arg === '--event-limit') {
-      options.eventLimit = Number(argv[++index])
-    } else if (arg.startsWith('--event-limit=')) {
-      options.eventLimit = Number(arg.slice('--event-limit='.length))
-    } else if (arg === '--run-limit') {
-      options.runLimit = Number(argv[++index])
-    } else if (arg.startsWith('--run-limit=')) {
-      options.runLimit = Number(arg.slice('--run-limit='.length))
-    } else if (arg === '--message') {
-      options.message = argv[++index]
-    } else if (arg.startsWith('--message=')) {
-      options.message = arg.slice('--message='.length)
-    } else if (arg === '--tool' || arg === '--tool-name') {
-      options.toolName = argv[++index]
-    } else if (arg.startsWith('--tool=')) {
-      options.toolName = arg.slice('--tool='.length)
-    } else if (arg.startsWith('--tool-name=')) {
-      options.toolName = arg.slice('--tool-name='.length)
-    } else if (arg === '--args-json') {
-      options.toolArgsJson = argv[++index]
-    } else if (arg.startsWith('--args-json=')) {
-      options.toolArgsJson = arg.slice('--args-json='.length)
-    } else if (arg === '--args-file') {
-      options.toolArgsFile = argv[++index]
-    } else if (arg.startsWith('--args-file=')) {
-      options.toolArgsFile = arg.slice('--args-file='.length)
-    } else if (arg === '--requested-by') {
-      options.requestedBy = argv[++index]
-    } else if (arg.startsWith('--requested-by=')) {
-      options.requestedBy = arg.slice('--requested-by='.length)
-    } else if (arg === '--decision') {
-      options.decision = argv[++index]
-    } else if (arg.startsWith('--decision=')) {
-      options.decision = arg.slice('--decision='.length)
-    } else if (arg === '--risk-level') {
-      options.riskLevel = argv[++index]
-    } else if (arg.startsWith('--risk-level=')) {
-      options.riskLevel = arg.slice('--risk-level='.length)
-    } else if (arg === '--approval-id') {
-      options.approvalId = argv[++index]
-    } else if (arg.startsWith('--approval-id=')) {
-      options.approvalId = arg.slice('--approval-id='.length)
-    } else if (arg === '--target') {
-      options.target = argv[++index]
-    } else if (arg.startsWith('--target=')) {
-      options.target = arg.slice('--target='.length)
-    } else if (arg === '--reason') {
-      options.reason = argv[++index]
-    } else if (arg.startsWith('--reason=')) {
-      options.reason = arg.slice('--reason='.length)
-    } else if (arg === '--commit-message') {
-      options.commitMessage = argv[++index]
-    } else if (arg.startsWith('--commit-message=')) {
-      options.commitMessage = arg.slice('--commit-message='.length)
-    } else if (arg === '--observed') {
-      options.observed = argv[++index]
-    } else if (arg.startsWith('--observed=')) {
-      options.observed = arg.slice('--observed='.length)
-    } else if (arg === '--action-summary') {
-      options.actionSummary = argv[++index]
-    } else if (arg.startsWith('--action-summary=')) {
-      options.actionSummary = arg.slice('--action-summary='.length)
-    } else if (arg === '--reason-summary') {
-      options.reasonSummary = argv[++index]
-    } else if (arg.startsWith('--reason-summary=')) {
-      options.reasonSummary = arg.slice('--reason-summary='.length)
-    } else if (arg === '--result') {
-      options.result = argv[++index]
-    } else if (arg.startsWith('--result=')) {
-      options.result = arg.slice('--result='.length)
-    } else if (arg === '--next-watch') {
-      options.nextWatch = argv[++index]
-    } else if (arg.startsWith('--next-watch=')) {
-      options.nextWatch = arg.slice('--next-watch='.length)
-    } else if (arg === '--turn-json') {
-      options.turnJson = argv[++index]
-    } else if (arg.startsWith('--turn-json=')) {
-      options.turnJson = arg.slice('--turn-json='.length)
-    } else if (arg === '--turn-file') {
-      options.turnFile = argv[++index]
-    } else if (arg.startsWith('--turn-file=')) {
-      options.turnFile = arg.slice('--turn-file='.length)
-    } else if (arg === '--suite') {
-      options.suiteIds.push(argv[++index])
-    } else if (arg.startsWith('--suite=')) {
-      options.suiteIds.push(arg.slice('--suite='.length))
-    } else if (arg === '--quality-run-id') {
-      options.qualityRunId = argv[++index]
-    } else if (arg.startsWith('--quality-run-id=')) {
-      options.qualityRunId = arg.slice('--quality-run-id='.length)
-    } else if (arg === '--quality-policy') {
-      options.qualityPolicy = argv[++index]
-    } else if (arg.startsWith('--quality-policy=')) {
-      options.qualityPolicy = arg.slice('--quality-policy='.length)
-    } else if (arg === '--all') {
-      options.qualityMode = 'all'
-    } else if (arg === '--changed') {
-      options.qualityMode = 'changed'
-    } else if (arg === '--base') {
-      options.baseRef = argv[++index]
-    } else if (arg.startsWith('--base=')) {
-      options.baseRef = arg.slice('--base='.length)
-    } else if (arg === '--bail') {
-      options.bail = true
-    } else if (arg === '--profile-json') {
-      options.profileJson = argv[++index]
-    } else if (arg.startsWith('--profile-json=')) {
-      options.profileJson = arg.slice('--profile-json='.length)
-    } else if (arg === '--profile-file') {
-      options.profileFile = argv[++index]
-    } else if (arg.startsWith('--profile-file=')) {
-      options.profileFile = arg.slice('--profile-file='.length)
-    } else if (arg === '--execution-profile-json') {
-      options.executionProfileJson = argv[++index]
-    } else if (arg.startsWith('--execution-profile-json=')) {
-      options.executionProfileJson = arg.slice('--execution-profile-json='.length)
-    } else if (arg === '--execution-profile-file') {
-      options.executionProfileFile = argv[++index]
-    } else if (arg.startsWith('--execution-profile-file=')) {
-      options.executionProfileFile = arg.slice('--execution-profile-file='.length)
-    } else if (arg === '--plugin-profile-json') {
-      options.pluginProfileJson = argv[++index]
-    } else if (arg.startsWith('--plugin-profile-json=')) {
-      options.pluginProfileJson = arg.slice('--plugin-profile-json='.length)
-    } else if (arg === '--plugin-profile-file') {
-      options.pluginProfileFile = argv[++index]
-    } else if (arg.startsWith('--plugin-profile-file=')) {
-      options.pluginProfileFile = arg.slice('--plugin-profile-file='.length)
-    } else if (arg === '--permission-profile-json') {
-      options.permissionProfileJson = argv[++index]
-    } else if (arg.startsWith('--permission-profile-json=')) {
-      options.permissionProfileJson = arg.slice('--permission-profile-json='.length)
-    } else if (arg === '--permission-profile-file') {
-      options.permissionProfileFile = argv[++index]
-    } else if (arg.startsWith('--permission-profile-file=')) {
-      options.permissionProfileFile = arg.slice('--permission-profile-file='.length)
-    } else if (arg === '--supervisor-profile-json') {
-      options.supervisorProfileJson = argv[++index]
-    } else if (arg.startsWith('--supervisor-profile-json=')) {
-      options.supervisorProfileJson = arg.slice('--supervisor-profile-json='.length)
-    } else if (arg === '--supervisor-profile-file') {
-      options.supervisorProfileFile = argv[++index]
-    } else if (arg.startsWith('--supervisor-profile-file=')) {
-      options.supervisorProfileFile = arg.slice('--supervisor-profile-file='.length)
-    } else if (arg === '--agent-mode') {
-      options.agentMode = argv[++index]
-    } else if (arg.startsWith('--agent-mode=')) {
-      options.agentMode = arg.slice('--agent-mode='.length)
-    } else if (arg === '--provider') {
-      options.providerId = argv[++index]
-    } else if (arg.startsWith('--provider=')) {
-      options.providerId = arg.slice('--provider='.length)
-    } else if (arg === '--model') {
-      options.modelId = argv[++index]
-    } else if (arg.startsWith('--model=')) {
-      options.modelId = arg.slice('--model='.length)
-    } else if (arg === '--team-profile') {
-      options.teamProfileId = argv[++index]
-    } else if (arg.startsWith('--team-profile=')) {
-      options.teamProfileId = arg.slice('--team-profile='.length)
-    } else if (arg === '--thinking-depth') {
-      options.thinkingDepth = argv[++index]
-    } else if (arg.startsWith('--thinking-depth=')) {
-      options.thinkingDepth = arg.slice('--thinking-depth='.length)
-    } else if (arg === '--max-steps') {
-      options.maxSteps = Number(argv[++index])
-    } else if (arg.startsWith('--max-steps=')) {
-      options.maxSteps = Number(arg.slice('--max-steps='.length))
-    } else if (arg === '--runner-timeout-ms') {
-      options.runnerTimeoutMs = Number(argv[++index])
-    } else if (arg.startsWith('--runner-timeout-ms=')) {
-      options.runnerTimeoutMs = Number(arg.slice('--runner-timeout-ms='.length))
-    } else if (arg === '--enable-plugin') {
-      options.enabledPluginIds.push(argv[++index])
-    } else if (arg.startsWith('--enable-plugin=')) {
-      options.enabledPluginIds.push(arg.slice('--enable-plugin='.length))
-    } else if (arg === '--disable-plugin') {
-      options.disabledPluginIds.push(argv[++index])
-    } else if (arg.startsWith('--disable-plugin=')) {
-      options.disabledPluginIds.push(arg.slice('--disable-plugin='.length))
-    } else if (arg === '--plugin-config') {
-      options.pluginConfigRefs.push(argv[++index])
-    } else if (arg.startsWith('--plugin-config=')) {
-      options.pluginConfigRefs.push(arg.slice('--plugin-config='.length))
-    } else if (arg === '--allow-inactive-plugin-suggestions') {
-      options.allowInactivePluginSuggestions = true
-    } else if (arg === '--no-inactive-plugin-suggestions') {
-      options.allowInactivePluginSuggestions = false
-    } else if (arg === '--permission-mode') {
-      options.permissionMode = argv[++index]
-    } else if (arg.startsWith('--permission-mode=')) {
-      options.permissionMode = arg.slice('--permission-mode='.length)
-    } else if (arg === '--allow-high-risk-tools') {
-      options.allowHighRiskTools = true
-    } else if (arg === '--allow-high-risk') {
-      options.allowHighRiskTools = true
-    } else if (arg === '--allow-destructive-git') {
-      options.allowDestructiveGit = true
-    } else if (arg === '--allow-outside-workspace-write') {
-      options.allowOutsideWorkspaceWrite = true
-    } else if (arg === '--require-human-confirmation-for') {
-      options.requireHumanConfirmationFor.push(argv[++index])
-    } else if (arg.startsWith('--require-human-confirmation-for=')) {
-      options.requireHumanConfirmationFor.push(
-        arg.slice('--require-human-confirmation-for='.length)
-      )
-    } else if (arg === '--supervisor-loop-mode') {
-      options.supervisorLoopMode = argv[++index]
-    } else if (arg.startsWith('--supervisor-loop-mode=')) {
-      options.supervisorLoopMode = arg.slice('--supervisor-loop-mode='.length)
-    } else if (arg === '--max-supervisor-turns') {
-      options.maxSupervisorTurns = Number(argv[++index])
-    } else if (arg.startsWith('--max-supervisor-turns=')) {
-      options.maxSupervisorTurns = Number(arg.slice('--max-supervisor-turns='.length))
-    } else if (arg === '--stop-on-first-failure') {
-      options.stopOnFirstFailure = true
-    } else if (arg === '--append-strategy') {
-      options.appendStrategy = argv[++index]
-    } else if (arg.startsWith('--append-strategy=')) {
-      options.appendStrategy = arg.slice('--append-strategy='.length)
-    } else if (arg === '--act') {
-      options.act = true
-    } else if (arg === '--no-record') {
-      options.recordTurn = false
-      options.recordEvent = false
-    } else if (arg === '--verify-after-action') {
-      options.verifyAfterAction = true
-    } else if (arg === '--loop-turn-limit') {
-      options.loopTurnLimit = Number(argv[++index])
-    } else if (arg.startsWith('--loop-turn-limit=')) {
-      options.loopTurnLimit = Number(arg.slice('--loop-turn-limit='.length))
-    } else {
-      throw new Error(`Unknown self-iteration task-client argument: ${arg}`)
-    }
-  }
-
-  if (!['app', 'standalone'].includes(options.gateway)) {
-    throw new Error('--gateway must be app or standalone.')
-  }
-
-  for (const key of ['intervalMs', 'maxIntervalMs', 'pollTimeoutMs', 'requestTimeoutMs']) {
-    if (!Number.isFinite(options[key]) || options[key] <= 0) {
-      throw new Error(`--${key.replaceAll(/[A-Z]/g, (char) => `-${char.toLowerCase()}`)} must be a positive number.`)
-    }
-  }
-
-  if (
-    options.afterEventCreatedAt !== null &&
-    (!Number.isFinite(options.afterEventCreatedAt) || options.afterEventCreatedAt < 0)
-  ) {
-    throw new Error('--after-event-created-at must be a non-negative number.')
-  }
-  for (const key of ['eventLimit', 'runLimit']) {
-    if (options[key] !== null && (!Number.isFinite(options[key]) || options[key] <= 0)) {
-      throw new Error(`--${key.replaceAll(/[A-Z]/g, (char) => `-${char.toLowerCase()}`)} must be a positive number.`)
-    }
-  }
-  for (const key of ['maxSteps', 'runnerTimeoutMs', 'maxSupervisorTurns', 'loopTurnLimit']) {
-    if (options[key] !== null && (!Number.isFinite(options[key]) || options[key] <= 0)) {
-      throw new Error(`--${key.replaceAll(/[A-Z]/g, (char) => `-${char.toLowerCase()}`)} must be a positive number.`)
-    }
-  }
-
+  const options = createClientOptions(command)
+  parseFlagArgs(argv, options, ClientFlagSpecs, {
+    startIndex: command === 'help' ? 0 : 1,
+    label: 'self-iteration task-client argument',
+  })
+  validateClientOptions(options)
   return options
 }
 
@@ -480,38 +178,97 @@ function printHelp() {
   console.info(`  --gateway standalone Uses the standalone artifact gateway at ${DefaultStandaloneGatewayUrl}.`)
 }
 
-function resolveGatewayUrl(options) {
-  if (options.url) return options.url.replace(/\/+$/, '')
-  if (options.gateway === 'standalone') {
-    return (process.env.VELAROS_SELF_ITERATION_TASK_GATEWAY_URL ?? DefaultStandaloneGatewayUrl).replace(/\/+$/, '')
+const isPresentOption = (value) => value !== null && value !== undefined
+const hasItems = (value) => Array.isArray(value) && value.length > 0
+
+const ProfileOverlayFieldSpecs = {
+  execution: [
+    { optionKey: 'agentMode', profileKey: 'agentMode' },
+    { optionKey: 'providerId', profileKey: 'providerId' },
+    { optionKey: 'modelId', profileKey: 'modelId' },
+    { optionKey: 'teamProfileId', profileKey: 'teamProfileId' },
+    { optionKey: 'thinkingDepth', profileKey: 'thinkingDepth' },
+    { optionKey: 'maxSteps', profileKey: 'maxSteps', isPresent: isPresentOption, map: Math.round },
+    {
+      optionKey: 'runnerTimeoutMs',
+      profileKey: 'timeoutMs',
+      isPresent: isPresentOption,
+      map: Math.round,
+    },
+  ],
+  plugin: [
+    {
+      optionKey: 'enabledPluginIds',
+      profileKey: 'enabledPluginIds',
+      isPresent: hasItems,
+      map: uniqueNonEmptyStrings,
+    },
+    {
+      optionKey: 'disabledPluginIds',
+      profileKey: 'disabledPluginIds',
+      isPresent: hasItems,
+      map: uniqueNonEmptyStrings,
+    },
+    {
+      optionKey: 'pluginConfigRefs',
+      profileKey: 'pluginConfigRefs',
+      isPresent: hasItems,
+      map: uniqueNonEmptyStrings,
+    },
+    {
+      optionKey: 'allowInactivePluginSuggestions',
+      profileKey: 'allowInactivePluginSuggestions',
+      isPresent: isPresentOption,
+    },
+  ],
+  permission: [
+    { optionKey: 'permissionMode', profileKey: 'approvalMode' },
+    {
+      optionKey: 'allowHighRiskTools',
+      profileKey: 'allowHighRiskTools',
+      isPresent: isPresentOption,
+    },
+    {
+      optionKey: 'allowDestructiveGit',
+      profileKey: 'allowDestructiveGit',
+      isPresent: isPresentOption,
+    },
+    {
+      optionKey: 'allowOutsideWorkspaceWrite',
+      profileKey: 'allowOutsideWorkspaceWrite',
+      isPresent: isPresentOption,
+    },
+    {
+      optionKey: 'requireHumanConfirmationFor',
+      profileKey: 'requireHumanConfirmationFor',
+      isPresent: hasItems,
+      map: uniqueNonEmptyStrings,
+    },
+  ],
+  supervisor: [
+    { optionKey: 'supervisorLoopMode', profileKey: 'loopMode' },
+    {
+      optionKey: 'maxSupervisorTurns',
+      profileKey: 'maxSupervisorTurns',
+      isPresent: isPresentOption,
+      map: Math.round,
+    },
+    {
+      optionKey: 'stopOnFirstFailure',
+      profileKey: 'stopOnFirstFailure',
+      isPresent: isPresentOption,
+    },
+    { optionKey: 'appendStrategy', profileKey: 'appendStrategy' },
+  ],
+}
+
+function applyOverlayFieldSpecs(target, options, specs) {
+  for (const spec of specs) {
+    const value = options[spec.optionKey]
+    const isPresent = spec.isPresent ?? Boolean
+    if (!isPresent(value)) continue
+    target[spec.profileKey] = spec.map ? spec.map(value) : value
   }
-  return (process.env.VELAROS_SELF_ITERATION_APP_GATEWAY_URL ?? DefaultAppGatewayUrl).replace(/\/+$/, '')
-}
-
-function readJsonInput(rootDir, filePath) {
-  if (!filePath) {
-    throw new Error('--file is required.')
-  }
-
-  return JSON.parse(readFileSync(resolve(rootDir, filePath), 'utf-8'))
-}
-
-function readOptionalJsonInput(rootDir, jsonValue, filePath) {
-  if (jsonValue) return JSON.parse(jsonValue)
-  if (filePath) return readJsonInput(rootDir, filePath)
-  return null
-}
-
-function uniqueNonEmptyStrings(values) {
-  return [...new Set((values ?? []).filter((value) => typeof value === 'string' && value.trim()))]
-}
-
-function objectOrNull(value, label) {
-  if (value === null) return null
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error(`${label} must be a JSON object.`)
-  }
-  return value
 }
 
 function buildProfileOverrides(rootDir, options) {
@@ -537,56 +294,16 @@ function buildProfileOverrides(rootDir, options) {
   )
 
   const executionOverlay = { ...(executionProfile ?? {}) }
-  if (options.agentMode) executionOverlay.agentMode = options.agentMode
-  if (options.providerId) executionOverlay.providerId = options.providerId
-  if (options.modelId) executionOverlay.modelId = options.modelId
-  if (options.teamProfileId) executionOverlay.teamProfileId = options.teamProfileId
-  if (options.thinkingDepth) executionOverlay.thinkingDepth = options.thinkingDepth
-  if (options.maxSteps !== null) executionOverlay.maxSteps = Math.round(options.maxSteps)
-  if (options.runnerTimeoutMs !== null) {
-    executionOverlay.timeoutMs = Math.round(options.runnerTimeoutMs)
-  }
+  applyOverlayFieldSpecs(executionOverlay, options, ProfileOverlayFieldSpecs.execution)
 
   const pluginOverlay = { ...(pluginProfile ?? {}) }
-  if (options.enabledPluginIds.length > 0) {
-    pluginOverlay.enabledPluginIds = uniqueNonEmptyStrings(options.enabledPluginIds)
-  }
-  if (options.disabledPluginIds.length > 0) {
-    pluginOverlay.disabledPluginIds = uniqueNonEmptyStrings(options.disabledPluginIds)
-  }
-  if (options.pluginConfigRefs.length > 0) {
-    pluginOverlay.pluginConfigRefs = uniqueNonEmptyStrings(options.pluginConfigRefs)
-  }
-  if (options.allowInactivePluginSuggestions !== null) {
-    pluginOverlay.allowInactivePluginSuggestions = options.allowInactivePluginSuggestions
-  }
+  applyOverlayFieldSpecs(pluginOverlay, options, ProfileOverlayFieldSpecs.plugin)
 
   const permissionOverlay = { ...(permissionProfile ?? {}) }
-  if (options.permissionMode) permissionOverlay.approvalMode = options.permissionMode
-  if (options.allowHighRiskTools !== null) {
-    permissionOverlay.allowHighRiskTools = options.allowHighRiskTools
-  }
-  if (options.allowDestructiveGit !== null) {
-    permissionOverlay.allowDestructiveGit = options.allowDestructiveGit
-  }
-  if (options.allowOutsideWorkspaceWrite !== null) {
-    permissionOverlay.allowOutsideWorkspaceWrite = options.allowOutsideWorkspaceWrite
-  }
-  if (options.requireHumanConfirmationFor.length > 0) {
-    permissionOverlay.requireHumanConfirmationFor = uniqueNonEmptyStrings(
-      options.requireHumanConfirmationFor
-    )
-  }
+  applyOverlayFieldSpecs(permissionOverlay, options, ProfileOverlayFieldSpecs.permission)
 
   const supervisorOverlay = { ...(supervisorProfile ?? {}) }
-  if (options.supervisorLoopMode) supervisorOverlay.loopMode = options.supervisorLoopMode
-  if (options.maxSupervisorTurns !== null) {
-    supervisorOverlay.maxSupervisorTurns = Math.round(options.maxSupervisorTurns)
-  }
-  if (options.stopOnFirstFailure !== null) {
-    supervisorOverlay.stopOnFirstFailure = options.stopOnFirstFailure
-  }
-  if (options.appendStrategy) supervisorOverlay.appendStrategy = options.appendStrategy
+  applyOverlayFieldSpecs(supervisorOverlay, options, ProfileOverlayFieldSpecs.supervisor)
 
   const overrides = {}
   if (Object.keys(executionOverlay).length > 0) overrides.executionProfile = executionOverlay
@@ -696,36 +413,6 @@ function readSupervisorTurnInput(rootDir, options) {
     return readJsonInput(rootDir, options.turnFile)
   }
   return {}
-}
-
-async function readHttpJson(url, options = {}) {
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 120_000)
-
-  try {
-    const response = await fetch(url, {
-      method: options.method ?? 'GET',
-      headers: options.body
-        ? {
-            'content-type': 'application/json',
-          }
-        : undefined,
-      body: options.body ? JSON.stringify(options.body) : undefined,
-      signal: controller.signal,
-    })
-    const text = await response.text()
-    const payload = text.trim() ? JSON.parse(text) : null
-    if (!response.ok) {
-      const message = payload?.error?.message ?? `HTTP ${response.status}`
-      const error = new Error(message)
-      error.statusCode = response.status
-      error.payload = payload
-      throw error
-    }
-    return payload
-  } finally {
-    clearTimeout(timeout)
-  }
 }
 
 function taskRequestFromInput(input) {
@@ -2357,66 +2044,40 @@ async function setPluginProfile(gatewayUrl, options, rootDir = findProjectRoot()
   })
 }
 
+const ClientCommandHandlers = {
+  health: async ({ gatewayUrl, options }) =>
+    readHttpJson(new URL('/health', `${gatewayUrl}/`).toString(), {
+      timeoutMs: options.requestTimeoutMs,
+    }),
+  submit: async ({ rootDir, gatewayUrl, options }) => submitTask(rootDir, gatewayUrl, options),
+  status: async ({ gatewayUrl, options }) => statusTask(gatewayUrl, options, false),
+  watch: async ({ gatewayUrl, options }) => statusTask(gatewayUrl, options, true),
+  observe: async ({ gatewayUrl, options }) => observeTask(gatewayUrl, options),
+  'supervisor-events': async ({ gatewayUrl, options }) => supervisorEvents(gatewayUrl, options),
+  supervise: async ({ rootDir, gatewayUrl, options }) => superviseTask(rootDir, gatewayUrl, options),
+  'supervise-loop': async ({ rootDir, gatewayUrl, options }) =>
+    superviseLoopTask(rootDir, gatewayUrl, options),
+  'append-message': async ({ gatewayUrl, options }) => appendMessage(gatewayUrl, options),
+  'probe-tool': async ({ rootDir, gatewayUrl, options }) => probeTool(rootDir, gatewayUrl, options),
+  'provide-approval': async ({ gatewayUrl, options }) => provideApproval(gatewayUrl, options),
+  'record-supervisor-turn': async ({ rootDir, gatewayUrl, options }) =>
+    recordSupervisorTurn(rootDir, gatewayUrl, options),
+  'run-quality': async ({ rootDir, gatewayUrl, options }) => runQuality(rootDir, gatewayUrl, options),
+  'promote-or-handoff': async ({ gatewayUrl, options }) => promoteOrHandoff(gatewayUrl, options),
+  'set-execution-profile': async ({ rootDir, gatewayUrl, options }) =>
+    setExecutionProfile(gatewayUrl, options, rootDir),
+  'set-permission-profile': async ({ rootDir, gatewayUrl, options }) =>
+    setPermissionProfile(gatewayUrl, options, rootDir),
+  'set-plugin-profile': async ({ rootDir, gatewayUrl, options }) =>
+    setPluginProfile(gatewayUrl, options, rootDir),
+  repair: async ({ rootDir, gatewayUrl, options }) => repairTask(gatewayUrl, options, rootDir),
+}
+
 async function runClient(rootDir, options) {
   const gatewayUrl = resolveGatewayUrl(options)
-  if (options.command === 'health') {
-    return readHttpJson(new URL('/health', `${gatewayUrl}/`).toString(), {
-      timeoutMs: options.requestTimeoutMs,
-    })
-  }
-  if (options.command === 'submit') {
-    return submitTask(rootDir, gatewayUrl, options)
-  }
-  if (options.command === 'status') {
-    return statusTask(gatewayUrl, options, false)
-  }
-  if (options.command === 'watch') {
-    return statusTask(gatewayUrl, options, true)
-  }
-  if (options.command === 'observe') {
-    return observeTask(gatewayUrl, options)
-  }
-  if (options.command === 'supervisor-events') {
-    return supervisorEvents(gatewayUrl, options)
-  }
-  if (options.command === 'supervise') {
-    return superviseTask(rootDir, gatewayUrl, options)
-  }
-  if (options.command === 'supervise-loop') {
-    return superviseLoopTask(rootDir, gatewayUrl, options)
-  }
-  if (options.command === 'append-message') {
-    return appendMessage(gatewayUrl, options)
-  }
-  if (options.command === 'probe-tool') {
-    return probeTool(rootDir, gatewayUrl, options)
-  }
-  if (options.command === 'provide-approval') {
-    return provideApproval(gatewayUrl, options)
-  }
-  if (options.command === 'record-supervisor-turn') {
-    return recordSupervisorTurn(rootDir, gatewayUrl, options)
-  }
-  if (options.command === 'run-quality') {
-    return runQuality(rootDir, gatewayUrl, options)
-  }
-  if (options.command === 'promote-or-handoff') {
-    return promoteOrHandoff(gatewayUrl, options)
-  }
-  if (options.command === 'set-execution-profile') {
-    return setExecutionProfile(gatewayUrl, options, rootDir)
-  }
-  if (options.command === 'set-permission-profile') {
-    return setPermissionProfile(gatewayUrl, options, rootDir)
-  }
-  if (options.command === 'set-plugin-profile') {
-    return setPluginProfile(gatewayUrl, options, rootDir)
-  }
-  if (options.command === 'repair') {
-    return repairTask(gatewayUrl, options, rootDir)
-  }
-
-  throw new Error(`Unknown self-iteration task-client command: ${options.command}`)
+  const handler = ClientCommandHandlers[options.command]
+  if (!handler) throw new Error(`Unknown self-iteration task-client command: ${options.command}`)
+  return handler({ rootDir, gatewayUrl, options })
 }
 
 function printTextResult(result) {

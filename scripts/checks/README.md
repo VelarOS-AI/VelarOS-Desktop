@@ -22,6 +22,7 @@ CLI 入口（已在根 `package.json` 暴露为 npm scripts）：
 
 ```bash
 bun run check:architecture          # 完整跑，输出所有违规
+bun run check:architecture:fix      # AI 改完代码后优先跑，自动修复确定性样式问题
 bun run check:architecture:verify   # CI / AI agent 友好的一行总结
 bun run check:architecture:list     # 列出所有已注册 check
 bun run check:architecture:explain  # 解释某条 check 的判定逻辑

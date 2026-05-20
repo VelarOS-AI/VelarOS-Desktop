@@ -13,6 +13,8 @@ const VelarosCodeStyleFixPhase = {
   preferIsPresentLooseNullish: 6,
   /** presence ternary / IIFE → **`toNullable(x)`** */
   preferToNullableOverIsPresentNullTernary: 7,
+  /** `...(cond ? { field } : {})` → **`field: toOptional(cond ? value : undefined)`** */
+  preferToOptionalOverConditionalSpread: 8,
   /** `||` 链上已排除 null 后的冗余 `!isNull` 合取 */
   redundantIsNullAfterObjectGuard: 10,
   /** 缺席类型 contract 统一化 */
@@ -31,6 +33,8 @@ const VelarosCodeStyleFixPhase = {
   preferDoubleBangOverNullishFalse: 30,
   /** `.length` 与 `0`/`1` 比较 / `!`length → **`.isEmpty`** / **`!.isEmpty`** */
   preferPrototypeIsEmpty: 35,
+  /** `cond ? true : false` / boolean literal return pair → 直接 boolean 表达式 */
+  simplifyUselessBooleanConditional: 40,
 } as const
 
 export { VelarosCodeStyleFixPhase }

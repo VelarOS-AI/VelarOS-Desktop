@@ -108,7 +108,7 @@ export function isComposerAddMenuEligibleForSubmenuInline(
 export function isModelSelectionMenuEligibleForSubmenuInline(
   providers: ReadonlyArray<{ models: readonly unknown[] }>
 ): boolean {
-  if (providers.length === 0 || providers.length > CascadingMenuInlineMaxPrimaryItems) {
+  if (providers.isEmpty || providers.length > CascadingMenuInlineMaxPrimaryItems) {
     return false
   }
 
