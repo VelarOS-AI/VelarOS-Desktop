@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 
@@ -19,8 +21,6 @@ import type {
   SelfIterationTargetProcessState,
   SelfIterationUpdateRunRequest,
 } from '../../../shared/types'
-
-import '../../../shared/extensions'
 
 class FakeSelfIterationRunStore {
   readonly runs = new Map<string, SelfIterationRunRecord>()
@@ -292,7 +292,9 @@ test('SelfIterationDomainService aborts runs through an auditable control result
     assert.equal(result.targetStop.requested, false)
     assert.equal(abortEvent?.kind, 'abort')
     assert.equal(abortEvent?.summary, 'External evaluator stopped this run.')
+    assert.equal(abortEvent?.payload.action, 'abort-run')
     assert.equal(abortEvent?.payload.requestedBy, 'external-ai')
+    assert.equal(abortEvent?.payload.delivery, 'ledger-only')
 
     const repeated = service.abortRun({
       runId: run.id,

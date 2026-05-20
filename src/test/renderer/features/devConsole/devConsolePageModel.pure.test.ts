@@ -15,6 +15,7 @@ import {
 } from '../../../../renderer/src/features/devConsole/models/devConsolePageTargetChatTranscript'
 import { worktreeGitRefreshKey } from '../../../../renderer/src/features/devConsole/models/devConsolePageWorktreeGitDerived'
 import { pickLatestExternalTaskDecision } from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationExternalTaskDecision'
+import { buildSupervisorLaneItems } from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationSupervisorLane'
 import type { MessageKey } from '../../../../renderer/src/i18n'
 import type { SelfIterationEventRecord, SelfIterationTargetChatResult } from '../../../../shared/types'
 
@@ -174,14 +175,59 @@ test('pickLatestExternalTaskDecision builds a repair handoff from gateway ledger
         primaryCategory: 'test-failure',
         confidence: 'high',
         summary: 'Focused test failed.',
-        signals: [],
+        signals: ['quality.status=failed'],
         nextActions: ['Repair and rerun focused tests.'],
+      },
+      runnerExecution: {
+        schemaVersion: 1,
+        kind: 'velaros.selfIterationTaskRunnerExecution',
+        generatedAt: '2026-05-19T00:00:01.000Z',
+        taskId: 'self-task-1',
+        runId: 'run-1',
+        sessionId: 'gateway:self-task-1',
+        status: 'completed',
+        dispatchStatus: 'prepared',
+        executionId: 'exec-1',
+        startedAt: '2026-05-19T00:00:00.000Z',
+        completedAt: '2026-05-19T00:00:01.000Z',
+        textPreview: 'done',
+        eventCounts: {},
+        error: null,
+        nextActions: [],
+      },
+      qualityEvidence: {
+        schemaVersion: 1,
+        kind: 'velaros.selfIterationTaskQualityEvidence',
+        generatedAt: '2026-05-19T00:00:01.000Z',
+        taskId: 'self-task-1',
+        runId: 'run-1',
+        source: 'latest-quality-run',
+        status: 'available',
+        qualityRunId: 'quality-1',
+        qualityStatus: 'failed',
+        qualityCommand: 'bun run quality:changed -- --quality-policy focused',
+        completedAt: '2026-05-19T00:00:01.000Z',
+        isFreshForRunner: true,
+        freshnessReason: 'Quality run completed after runner.',
+        runJsonPath: '.velaros/test-runs/quality-1/run.json',
+        summaryPath: '.velaros/test-runs/quality-1/summary.md',
+        htmlPath: '.velaros/test-runs/quality-1/html/index.html',
+        requiredSuites: ['test:self-iteration'],
+        testSummary: null,
+        qualityAssessment: null,
+        nextActions: ['Repair and rerun focused tests.'],
+        error: null,
       },
     },
   })
 
   const decision = pickLatestExternalTaskDecision([accepted, checked])
   assert.equal(decision?.recommendedAction, 'repair')
+  assert.equal(decision?.runId, 'run-1')
+  assert.equal(decision?.runnerStatus, 'completed')
+  assert.equal(decision?.qualityEvidence?.qualityRunId, 'quality-1')
+  assert.deepEqual(decision?.signals, ['quality.status=failed'])
+  assert.equal(decision?.recentEvents.length, 2)
   assert.equal(decision?.repairRequest?.mode, 'repair')
   assert.equal(decision?.repairRequest?.workspaceRoot, '/repo')
   assert.match(decision?.repairRequest?.objective ?? '', /Focused test failed/)
@@ -218,6 +264,92 @@ test('pickLatestExternalTaskDecision reports passed external tasks as stopped', 
 
   assert.equal(decision?.recommendedAction, 'stop-passed')
   assert.equal(decision?.repairRequest, null)
+})
+
+test('buildSupervisorLaneItems extracts auditable external supervisor controls', () => {
+  const items = buildSupervisorLaneItems([
+    event({
+      id: 'abort',
+      createdAt: 5,
+      kind: 'abort',
+      title: 'Run aborted',
+      summary: '外部 supervisor 停止卡住的内部 AI。',
+      payload: {
+        action: 'abort-run',
+        requestedBy: 'external-ai',
+        delivery: 'ledger-only',
+        stopTarget: true,
+        forceTarget: false,
+      },
+    }),
+    event({
+      id: 'turn',
+      createdAt: 4,
+      kind: 'note',
+      title: 'Supervisor turn recorded',
+      payload: {
+        action: 'record-supervisor-turn',
+        taskId: 'self-task-1',
+        requestedBy: 'external-ai',
+        delivery: 'ledger-only',
+        observed: '内部 AI 已完成修复但还没有质量证据。',
+        decision: '外部 supervisor 先运行 focused 质量门禁。',
+        actionSummary: '调用 run-quality。',
+        nextWatch: '等待 quality run 事件。',
+      },
+    }),
+    event({
+      id: 'quality',
+      createdAt: 3,
+      kind: 'verification',
+      title: 'Supervisor quality run recorded',
+      payload: {
+        action: 'run-quality',
+        taskId: 'self-task-1',
+        requestedBy: 'external-ai',
+        delivery: 'external-executed',
+        qualityRunId: 'quality-1',
+        status: 'failed',
+        suiteIds: ['test:self-iteration'],
+      },
+    }),
+    event({
+      id: 'noise',
+      createdAt: 2,
+      kind: 'note',
+      payload: {
+        status: 'completed',
+      },
+    }),
+    event({
+      id: 'approval',
+      createdAt: 1,
+      kind: 'user-command',
+      title: 'Supervisor approval granted',
+      payload: {
+        action: 'provide-approval',
+        taskId: 'self-task-1',
+        requestedBy: 'external-ai',
+        delivery: 'ledger-only',
+        decision: 'approved',
+        riskLevel: 'low',
+        target: 'workspace-edit',
+      },
+    }),
+  ])
+
+  assert.equal(items.length, 4)
+  assert.equal(items[0]?.action, 'abort-run')
+  assert.equal(items[0]?.tone, 'warning')
+  assert.equal(items[0]?.details.some((detail) => detail.key === 'stopTarget'), true)
+  assert.equal(items[1]?.action, 'record-supervisor-turn')
+  assert.equal(items[1]?.tone, 'active')
+  assert.equal(items[1]?.details.some((detail) => detail.key === 'observed'), true)
+  assert.equal(items[2]?.action, 'run-quality')
+  assert.equal(items[2]?.tone, 'error')
+  assert.equal(items[2]?.details.some((detail) => detail.key === 'qualityRun'), true)
+  assert.equal(items[3]?.action, 'provide-approval')
+  assert.equal(items[3]?.tone, 'success')
 })
 
 test('appendTargetChatSlice appends user and assistant rows', () => {

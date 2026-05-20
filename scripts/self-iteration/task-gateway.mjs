@@ -14,6 +14,16 @@ const AllowedModes = new Set(['analyze', 'edit', 'verify', 'repair', 'full-loop'
 const SupportedModes = new Set(['analyze', 'verify'])
 const PlannedRunnerModes = new Set(['edit', 'repair', 'full-loop'])
 const AllowedQualityPolicies = new Set(['changed', 'focused', 'full'])
+const AllowedAgentModes = new Set(['solo', 'team'])
+const AllowedThinkingDepths = new Set(['fast', 'balanced', 'deep'])
+const AllowedPermissionApprovalModes = new Set(['low-risk-auto', 'full-access'])
+const AllowedSupervisorLoopModes = new Set(['observe-only', 'supervised-auto-repair', 'full-supervisor'])
+const AllowedSupervisorAppendStrategies = new Set([
+  'none',
+  'on-blocker',
+  'on-drift',
+  'on-quality-failure',
+])
 const AllowedEvidenceKinds = new Set([
   'diff',
   'tests',
@@ -97,7 +107,7 @@ function printHelp() {
 
 function qualityCommandFor(policy) {
   if (policy === 'full') return 'bun run quality:all'
-  if (policy === 'focused') return 'bun run quality:changed -- --suite <focused-suite>'
+  if (policy === 'focused') return 'bun run quality:changed -- --quality-policy focused'
   return 'bun run quality:changed'
 }
 
@@ -113,12 +123,120 @@ function requireInteger(value, field, min, max) {
   }
 }
 
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function requireOptionalStringArray(value, field) {
+  if (value === undefined) return
+  if (!Array.isArray(value)) {
+    throw new Error(`SelfIterationTaskRequest.${field} must be an array.`)
+  }
+
+  const seen = new Set()
+  for (const entry of value) {
+    if (typeof entry !== 'string' || !entry.trim()) {
+      throw new Error(`SelfIterationTaskRequest.${field} must contain non-empty strings.`)
+    }
+    if (seen.has(entry)) {
+      throw new Error(`Duplicate SelfIterationTaskRequest.${field} entry: ${entry}.`)
+    }
+    seen.add(entry)
+  }
+}
+
+function requireOptionalInteger(value, field, min, max) {
+  if (value === undefined) return
+  requireInteger(value, field, min, max)
+}
+
 function normalizeWorkspaceRoot(rootDir, workspaceRoot) {
   return resolve(rootDir, workspaceRoot)
 }
 
+function validateExecutionProfile(profile) {
+  if (profile === undefined) return
+  if (!isPlainObject(profile)) {
+    throw new Error('SelfIterationTaskRequest.executionProfile must be an object.')
+  }
+  if (!AllowedAgentModes.has(profile.agentMode)) {
+    throw new Error(
+      `SelfIterationTaskRequest.executionProfile.agentMode must be one of ${[...AllowedAgentModes].join(', ')}.`
+    )
+  }
+  if (profile.providerId !== undefined) requireString(profile.providerId, 'executionProfile.providerId')
+  if (profile.modelId !== undefined) requireString(profile.modelId, 'executionProfile.modelId')
+  if (profile.teamProfileId !== undefined) requireString(profile.teamProfileId, 'executionProfile.teamProfileId')
+  if (profile.thinkingDepth !== undefined && !AllowedThinkingDepths.has(profile.thinkingDepth)) {
+    throw new Error(
+      `SelfIterationTaskRequest.executionProfile.thinkingDepth must be one of ${[...AllowedThinkingDepths].join(', ')}.`
+    )
+  }
+  requireOptionalInteger(profile.maxSteps, 'executionProfile.maxSteps', 1, 200)
+  requireOptionalInteger(profile.maxRounds, 'executionProfile.maxRounds', 1, 20)
+  requireOptionalInteger(profile.timeoutMs, 'executionProfile.timeoutMs', 1, 86_400_000)
+}
+
+function validatePluginProfile(profile) {
+  if (profile === undefined) return
+  if (!isPlainObject(profile)) {
+    throw new Error('SelfIterationTaskRequest.pluginProfile must be an object.')
+  }
+  requireOptionalStringArray(profile.enabledPluginIds, 'pluginProfile.enabledPluginIds')
+  requireOptionalStringArray(profile.disabledPluginIds, 'pluginProfile.disabledPluginIds')
+  requireOptionalStringArray(profile.pluginConfigRefs, 'pluginProfile.pluginConfigRefs')
+  if (
+    profile.allowInactivePluginSuggestions !== undefined &&
+    typeof profile.allowInactivePluginSuggestions !== 'boolean'
+  ) {
+    throw new Error('SelfIterationTaskRequest.pluginProfile.allowInactivePluginSuggestions must be a boolean.')
+  }
+}
+
+function validatePermissionProfile(profile) {
+  if (profile === undefined) return
+  if (!isPlainObject(profile)) {
+    throw new Error('SelfIterationTaskRequest.permissionProfile must be an object.')
+  }
+  if (!AllowedPermissionApprovalModes.has(profile.approvalMode)) {
+    throw new Error(
+      `SelfIterationTaskRequest.permissionProfile.approvalMode must be one of ${[...AllowedPermissionApprovalModes].join(', ')}.`
+    )
+  }
+  for (const key of ['allowHighRiskTools', 'allowDestructiveGit', 'allowOutsideWorkspaceWrite']) {
+    if (profile[key] !== undefined && typeof profile[key] !== 'boolean') {
+      throw new Error(`SelfIterationTaskRequest.permissionProfile.${key} must be a boolean.`)
+    }
+  }
+  requireOptionalStringArray(profile.requireHumanConfirmationFor, 'permissionProfile.requireHumanConfirmationFor')
+}
+
+function validateSupervisorProfile(profile) {
+  if (profile === undefined) return
+  if (!isPlainObject(profile)) {
+    throw new Error('SelfIterationTaskRequest.supervisorProfile must be an object.')
+  }
+  if (!AllowedSupervisorLoopModes.has(profile.loopMode)) {
+    throw new Error(
+      `SelfIterationTaskRequest.supervisorProfile.loopMode must be one of ${[...AllowedSupervisorLoopModes].join(', ')}.`
+    )
+  }
+  requireOptionalInteger(profile.maxSupervisorTurns, 'supervisorProfile.maxSupervisorTurns', 1, 100)
+  if (profile.stopOnFirstFailure !== undefined && typeof profile.stopOnFirstFailure !== 'boolean') {
+    throw new Error('SelfIterationTaskRequest.supervisorProfile.stopOnFirstFailure must be a boolean.')
+  }
+  if (
+    profile.appendStrategy !== undefined &&
+    !AllowedSupervisorAppendStrategies.has(profile.appendStrategy)
+  ) {
+    throw new Error(
+      `SelfIterationTaskRequest.supervisorProfile.appendStrategy must be one of ${[...AllowedSupervisorAppendStrategies].join(', ')}.`
+    )
+  }
+}
+
 function validateTaskRequest(rootDir, request) {
-  if (!request || typeof request !== 'object' || Array.isArray(request)) {
+  if (!isPlainObject(request)) {
     throw new Error('Task input must contain a SelfIterationTaskRequest object.')
   }
 
@@ -165,6 +283,11 @@ function validateTaskRequest(rootDir, request) {
   if (resolvedWorkspaceRoot !== rootDir) {
     throw new Error('SelfIterationTaskRequest.workspaceRoot must resolve to the current project root.')
   }
+
+  validateExecutionProfile(request.executionProfile)
+  validatePluginProfile(request.pluginProfile)
+  validatePermissionProfile(request.permissionProfile)
+  validateSupervisorProfile(request.supervisorProfile)
 }
 
 function normalizeTaskInput(rootDir, options) {
@@ -301,6 +424,21 @@ function formatEvidenceList(request) {
   return evidence.length ? evidence.join(', ') : 'diff, tests, quality-report'
 }
 
+function formatProfileList(request) {
+  const execution = request.executionProfile
+  const plugin = request.pluginProfile
+  const permission = request.permissionProfile
+  const supervisor = request.supervisorProfile
+
+  return [
+    `执行 profile：${execution?.agentMode ?? 'solo'} / maxSteps=${execution?.maxSteps ?? 'default'} / thinking=${execution?.thinkingDepth ?? 'default'}`,
+    `模型 profile：provider=${execution?.providerId ?? 'default'} / model=${execution?.modelId ?? 'default'}`,
+    `插件 profile：enabled=${plugin?.enabledPluginIds?.join(', ') || 'none'} / disabled=${plugin?.disabledPluginIds?.join(', ') || 'none'} / refs=${plugin?.pluginConfigRefs?.join(', ') || 'none'}`,
+    `权限 profile：${permission?.approvalMode ?? 'low-risk-auto'}`,
+    `Supervisor profile：${supervisor?.loopMode ?? 'observe-only'} / append=${supervisor?.appendStrategy ?? 'none'}`,
+  ]
+}
+
 function buildRunnerDispatchPrompt(input) {
   const qualityCommand = qualityCommandFor(input.request.qualityPolicy)
 
@@ -316,6 +454,7 @@ function buildRunnerDispatchPrompt(input) {
     `必需证据：${formatEvidenceList(input.request)}`,
     `最大轮次：${input.request.maxRounds}`,
     `允许 promotion：${input.request.allowPromotion ? 'yes' : 'no'}`,
+    ...formatProfileList(input.request),
     '',
     '执行契约：',
     '0. 本任务由外部 AI / 开发者监督下发；你只执行当前目标并产出证据，不要自行调度下一轮任务或自行 promotion。',
@@ -353,6 +492,10 @@ function buildRunnerDispatch(taskId, request, sessionId, runId = null) {
     maxRounds: request.maxRounds,
     allowPromotion: request.allowPromotion,
     requiredEvidence: request.requiredEvidence ?? [],
+    executionProfile: request.executionProfile,
+    pluginProfile: request.pluginProfile,
+    permissionProfile: request.permissionProfile,
+    supervisorProfile: request.supervisorProfile,
     prompt: requiresInternalRunner
       ? buildRunnerDispatchPrompt({
           taskId,
@@ -719,6 +862,12 @@ function writeLatestTaskPointer(rootDir, ledger) {
     completedAt: ledger.completedAt,
     requestMode: ledger.request.mode,
     objective: ledger.request.objective,
+    profiles: {
+      execution: ledger.request.executionProfile ?? null,
+      plugin: ledger.request.pluginProfile ?? null,
+      permission: ledger.request.permissionProfile ?? null,
+      supervisor: ledger.request.supervisorProfile ?? null,
+    },
     runner: ledger.result.runner,
     evaluation: {
       outcome: ledger.result.evaluation.outcome,

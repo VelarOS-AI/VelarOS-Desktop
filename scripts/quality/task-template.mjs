@@ -97,6 +97,35 @@ function safeMaxRounds(value, fallback) {
   return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback
 }
 
+function buildDefaultSupervisorProfiles(maxRounds) {
+  return {
+    executionProfile: {
+      agentMode: 'solo',
+      thinkingDepth: 'balanced',
+      maxRounds,
+    },
+    pluginProfile: {
+      enabledPluginIds: [],
+      disabledPluginIds: [],
+      pluginConfigRefs: [],
+      allowInactivePluginSuggestions: true,
+    },
+    permissionProfile: {
+      approvalMode: 'low-risk-auto',
+      allowHighRiskTools: false,
+      allowDestructiveGit: false,
+      allowOutsideWorkspaceWrite: false,
+      requireHumanConfirmationFor: ['full-access', 'plugin-enable'],
+    },
+    supervisorProfile: {
+      loopMode: 'observe-only',
+      maxSupervisorTurns: 6,
+      stopOnFirstFailure: true,
+      appendStrategy: 'on-blocker',
+    },
+  }
+}
+
 function buildTaskTemplate(rootDir, run, options) {
   const mode = inferMode(run, options)
   const qualityPolicy = inferQualityPolicy(run, options)
@@ -127,6 +156,7 @@ function buildTaskTemplate(rootDir, run, options) {
       qualityPolicy,
       allowPromotion: options.allowPromotion,
       requiredEvidence: inferRequiredEvidence(run),
+      ...buildDefaultSupervisorProfiles(maxRounds),
     },
     qualityContext: {
       riskLevel: run.selection?.riskLevel ?? null,

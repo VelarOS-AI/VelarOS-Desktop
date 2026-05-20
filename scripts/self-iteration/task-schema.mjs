@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const SchemaVersion = 1
 
@@ -16,6 +17,24 @@ const EvidenceKinds = [
 
 const TaskModes = ['analyze', 'edit', 'verify', 'repair', 'full-loop']
 const QualityPolicies = ['changed', 'focused', 'full']
+const AgentModes = ['solo', 'team']
+const ThinkingDepths = ['fast', 'balanced', 'deep']
+const PermissionApprovalModes = ['low-risk-auto', 'full-access']
+const SupervisorLoopModes = ['observe-only', 'supervised-auto-repair', 'full-supervisor']
+const SupervisorAppendStrategies = ['none', 'on-blocker', 'on-drift', 'on-quality-failure']
+const SupervisorControlActions = [
+  'abort-run',
+  'append-message',
+  'provide-approval',
+  'record-supervisor-turn',
+  'run-quality',
+  'set-execution-profile',
+  'set-permission-profile',
+  'set-plugin-profile',
+]
+const SupervisorApprovalDecisions = ['approved', 'denied']
+const SupervisorApprovalRiskLevels = ['low', 'high']
+const SupervisorQualityStatuses = ['passed', 'failed', 'skipped', 'unknown']
 const ResultStatuses = ['passed', 'failed', 'blocked', 'needs-input', 'promoted']
 const RunStatuses = ['running', 'awaiting-confirmation', 'paused', 'aborted', 'completed', 'failed']
 const RunPhases = ['discover', 'plan', 'mutate', 'verify', 'repair', 'review', 'paused']
@@ -86,6 +105,54 @@ const selfIterationTaskSchema = {
         },
       },
     },
+    SelfIterationTaskExecutionProfile: {
+      type: 'object',
+      required: ['agentMode'],
+      additionalProperties: false,
+      properties: {
+        agentMode: enumSchema(AgentModes),
+        providerId: { type: 'string', minLength: 1 },
+        modelId: { type: 'string', minLength: 1 },
+        teamProfileId: { type: 'string', minLength: 1 },
+        thinkingDepth: enumSchema(ThinkingDepths),
+        maxSteps: { type: 'integer', minimum: 1, maximum: 200 },
+        maxRounds: { type: 'integer', minimum: 1, maximum: 20 },
+        timeoutMs: { type: 'integer', minimum: 1, maximum: 86_400_000 },
+      },
+    },
+    SelfIterationTaskPluginProfile: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        enabledPluginIds: arrayOf({ type: 'string', minLength: 1 }, { uniqueItems: true }),
+        disabledPluginIds: arrayOf({ type: 'string', minLength: 1 }, { uniqueItems: true }),
+        pluginConfigRefs: arrayOf({ type: 'string', minLength: 1 }, { uniqueItems: true }),
+        allowInactivePluginSuggestions: { type: 'boolean' },
+      },
+    },
+    SelfIterationTaskPermissionProfile: {
+      type: 'object',
+      required: ['approvalMode'],
+      additionalProperties: false,
+      properties: {
+        approvalMode: enumSchema(PermissionApprovalModes),
+        allowHighRiskTools: { type: 'boolean' },
+        allowDestructiveGit: { type: 'boolean' },
+        allowOutsideWorkspaceWrite: { type: 'boolean' },
+        requireHumanConfirmationFor: arrayOf({ type: 'string', minLength: 1 }, { uniqueItems: true }),
+      },
+    },
+    SelfIterationTaskSupervisorProfile: {
+      type: 'object',
+      required: ['loopMode'],
+      additionalProperties: false,
+      properties: {
+        loopMode: enumSchema(SupervisorLoopModes),
+        maxSupervisorTurns: { type: 'integer', minimum: 1, maximum: 100 },
+        stopOnFirstFailure: { type: 'boolean' },
+        appendStrategy: enumSchema(SupervisorAppendStrategies),
+      },
+    },
     SelfIterationTaskRequest: {
       type: 'object',
       required: [
@@ -112,6 +179,10 @@ const selfIterationTaskSchema = {
         requiredEvidence: arrayOf(enumSchema(EvidenceKinds), {
           uniqueItems: true,
         }),
+        executionProfile: { $ref: '#/$defs/SelfIterationTaskExecutionProfile' },
+        pluginProfile: { $ref: '#/$defs/SelfIterationTaskPluginProfile' },
+        permissionProfile: { $ref: '#/$defs/SelfIterationTaskPermissionProfile' },
+        supervisorProfile: { $ref: '#/$defs/SelfIterationTaskSupervisorProfile' },
       },
     },
     SelfIterationTaskRunnerReference: {
@@ -317,6 +388,171 @@ const selfIterationTaskSchema = {
         },
         targetStop: { $ref: '#/$defs/SelfIterationAbortRunTargetResult' },
         nextActions: arrayOf({ type: 'string' }),
+      },
+    },
+    SelfIterationSupervisorAppendMessageRequest: {
+      type: 'object',
+      required: ['taskId', 'workspaceRoot', 'message'],
+      additionalProperties: false,
+      properties: {
+        taskId: { type: 'string', minLength: 1 },
+        workspaceRoot: { type: 'string', minLength: 1 },
+        runId: { type: 'string', minLength: 1 },
+        message: { type: 'string', minLength: 1 },
+        requestedBy: { type: 'string', minLength: 1 },
+        target: { enum: ['internal-ai-debug-session', 'supervisor-note'] },
+      },
+    },
+    SelfIterationSupervisorProvideApprovalRequest: {
+      type: 'object',
+      required: ['taskId', 'workspaceRoot', 'decision', 'riskLevel'],
+      additionalProperties: false,
+      properties: {
+        taskId: { type: 'string', minLength: 1 },
+        workspaceRoot: { type: 'string', minLength: 1 },
+        runId: { type: 'string', minLength: 1 },
+        requestedBy: { type: 'string', minLength: 1 },
+        decision: enumSchema(SupervisorApprovalDecisions),
+        riskLevel: enumSchema(SupervisorApprovalRiskLevels),
+        approvalId: { type: 'string', minLength: 1 },
+        target: { type: 'string', minLength: 1 },
+        reason: { type: 'string', minLength: 1 },
+      },
+    },
+    SelfIterationSupervisorRunQualityRequest: {
+      type: 'object',
+      required: ['taskId', 'workspaceRoot', 'qualityRunId', 'status'],
+      additionalProperties: false,
+      properties: {
+        taskId: { type: 'string', minLength: 1 },
+        workspaceRoot: { type: 'string', minLength: 1 },
+        runId: { type: 'string', minLength: 1 },
+        requestedBy: { type: 'string', minLength: 1 },
+        qualityRunId: { type: 'string', minLength: 1 },
+        status: enumSchema(SupervisorQualityStatuses),
+        suiteIds: arrayOf({ type: 'string', minLength: 1 }, { uniqueItems: true }),
+        qualityPolicy: enumSchema(QualityPolicies),
+        command: { type: 'string', minLength: 1 },
+        artifacts: {
+          type: 'object',
+          additionalProperties: true,
+        },
+        result: {
+          type: 'object',
+          additionalProperties: true,
+        },
+      },
+    },
+    SelfIterationSupervisorRecordTurnRequest: {
+      type: 'object',
+      required: ['taskId', 'workspaceRoot', 'observed', 'decision'],
+      additionalProperties: false,
+      properties: {
+        taskId: { type: 'string', minLength: 1 },
+        workspaceRoot: { type: 'string', minLength: 1 },
+        runId: { type: 'string', minLength: 1 },
+        requestedBy: { type: 'string', minLength: 1 },
+        observed: { type: 'string', minLength: 1 },
+        decision: { type: 'string', minLength: 1 },
+        actionSummary: { type: 'string', minLength: 1 },
+        reasonSummary: { type: 'string', minLength: 1 },
+        result: { type: 'string', minLength: 1 },
+        nextWatch: { type: 'string', minLength: 1 },
+      },
+    },
+    SelfIterationSupervisorSetExecutionProfileRequest: {
+      type: 'object',
+      required: ['taskId', 'workspaceRoot', 'profile'],
+      additionalProperties: false,
+      properties: {
+        taskId: { type: 'string', minLength: 1 },
+        workspaceRoot: { type: 'string', minLength: 1 },
+        runId: { type: 'string', minLength: 1 },
+        requestedBy: { type: 'string', minLength: 1 },
+        profile: { $ref: '#/$defs/SelfIterationTaskExecutionProfile' },
+      },
+    },
+    SelfIterationSupervisorSetPermissionProfileRequest: {
+      type: 'object',
+      required: ['taskId', 'workspaceRoot', 'profile'],
+      additionalProperties: false,
+      properties: {
+        taskId: { type: 'string', minLength: 1 },
+        workspaceRoot: { type: 'string', minLength: 1 },
+        runId: { type: 'string', minLength: 1 },
+        requestedBy: { type: 'string', minLength: 1 },
+        profile: { $ref: '#/$defs/SelfIterationTaskPermissionProfile' },
+      },
+    },
+    SelfIterationSupervisorSetPluginProfileRequest: {
+      type: 'object',
+      required: ['taskId', 'workspaceRoot', 'profile'],
+      additionalProperties: false,
+      properties: {
+        taskId: { type: 'string', minLength: 1 },
+        workspaceRoot: { type: 'string', minLength: 1 },
+        runId: { type: 'string', minLength: 1 },
+        requestedBy: { type: 'string', minLength: 1 },
+        profile: { $ref: '#/$defs/SelfIterationTaskPluginProfile' },
+      },
+    },
+    SelfIterationSupervisorControlResult: {
+      type: 'object',
+      required: [
+        'schemaVersion',
+        'kind',
+        'generatedAt',
+        'action',
+        'taskId',
+        'runId',
+        'status',
+        'delivery',
+        'event',
+        'nextActions',
+      ],
+      additionalProperties: false,
+      properties: {
+        schemaVersion: { const: SchemaVersion },
+        kind: { const: 'velaros.selfIterationSupervisorControlResult' },
+        generatedAt: { type: 'string', format: 'date-time' },
+        action: enumSchema(SupervisorControlActions),
+        taskId: { type: 'string', minLength: 1 },
+        runId: { type: 'string', minLength: 1 },
+        status: { enum: ['recorded', 'blocked'] },
+        delivery: { enum: ['ledger-only', 'external-executed'] },
+        event: {
+          anyOf: [{ type: 'null' }, { $ref: '#/$defs/SelfIterationEventRecord' }],
+        },
+        nextActions: arrayOf({ type: 'string' }),
+      },
+    },
+    SelfIterationSupervisorControlTrailEntry: {
+      type: 'object',
+      required: [
+        'eventId',
+        'runId',
+        'action',
+        'title',
+        'summary',
+        'requestedBy',
+        'delivery',
+        'createdAt',
+        'payload',
+      ],
+      additionalProperties: false,
+      properties: {
+        eventId: { type: ['string', 'null'] },
+        runId: { type: ['string', 'null'] },
+        action: enumSchema(SupervisorControlActions),
+        title: { type: 'string', minLength: 1 },
+        summary: { type: ['string', 'null'] },
+        requestedBy: { type: ['string', 'null'] },
+        delivery: { type: ['string', 'null'] },
+        createdAt: { type: ['number', 'null'] },
+        payload: {
+          type: 'object',
+          additionalProperties: true,
+        },
       },
     },
     SelfIterationTaskResult: {
@@ -550,6 +786,10 @@ const selfIterationTaskSchema = {
         requiredEvidence: arrayOf(enumSchema(EvidenceKinds), {
           uniqueItems: true,
         }),
+        executionProfile: { $ref: '#/$defs/SelfIterationTaskExecutionProfile' },
+        pluginProfile: { $ref: '#/$defs/SelfIterationTaskPluginProfile' },
+        permissionProfile: { $ref: '#/$defs/SelfIterationTaskPermissionProfile' },
+        supervisorProfile: { $ref: '#/$defs/SelfIterationTaskSupervisorProfile' },
         prompt: { type: ['string', 'null'] },
         blockingReasons: arrayOf({ type: 'string' }),
         nextActions: arrayOf({ type: 'string' }),
@@ -727,6 +967,7 @@ const selfIterationTaskSchema = {
         'decision',
         'tailRequest',
         'eventTail',
+        'supervisorControls',
       ],
       additionalProperties: false,
       properties: {
@@ -768,6 +1009,9 @@ const selfIterationTaskSchema = {
         },
         tailRequest: { $ref: '#/$defs/SelfIterationRunEventTailRequest' },
         eventTail: { $ref: '#/$defs/SelfIterationRunEventTail' },
+        supervisorControls: arrayOf({
+          $ref: '#/$defs/SelfIterationSupervisorControlTrailEntry',
+        }),
       },
     },
     SelfIterationTaskTemplate: {
@@ -793,6 +1037,14 @@ const selfIterationTaskSchema = {
     { $ref: '#/$defs/SelfIterationRunEventTail' },
     { $ref: '#/$defs/SelfIterationAbortRunRequest' },
     { $ref: '#/$defs/SelfIterationAbortRunResult' },
+    { $ref: '#/$defs/SelfIterationSupervisorAppendMessageRequest' },
+    { $ref: '#/$defs/SelfIterationSupervisorProvideApprovalRequest' },
+    { $ref: '#/$defs/SelfIterationSupervisorRecordTurnRequest' },
+    { $ref: '#/$defs/SelfIterationSupervisorRunQualityRequest' },
+    { $ref: '#/$defs/SelfIterationSupervisorSetExecutionProfileRequest' },
+    { $ref: '#/$defs/SelfIterationSupervisorSetPermissionProfileRequest' },
+    { $ref: '#/$defs/SelfIterationSupervisorSetPluginProfileRequest' },
+    { $ref: '#/$defs/SelfIterationSupervisorControlResult' },
     { $ref: '#/$defs/SelfIterationTaskTemplate' },
     { $ref: '#/$defs/SelfIterationTaskGatewayPlan' },
     { $ref: '#/$defs/SelfIterationTaskRunnerDispatch' },
@@ -824,6 +1076,37 @@ const ExampleTaskEvaluation = {
   nextActions: [],
 }
 
+const ExampleRequestProfiles = {
+  executionProfile: {
+    agentMode: 'solo',
+    providerId: 'airjelly',
+    modelId: 'auto',
+    thinkingDepth: 'balanced',
+    maxSteps: 12,
+    maxRounds: 1,
+    timeoutMs: 1_800_000,
+  },
+  pluginProfile: {
+    enabledPluginIds: [],
+    disabledPluginIds: [],
+    pluginConfigRefs: ['builtin:self-iteration'],
+    allowInactivePluginSuggestions: true,
+  },
+  permissionProfile: {
+    approvalMode: 'low-risk-auto',
+    allowHighRiskTools: false,
+    allowDestructiveGit: false,
+    allowOutsideWorkspaceWrite: false,
+    requireHumanConfirmationFor: ['full-access', 'plugin-enable'],
+  },
+  supervisorProfile: {
+    loopMode: 'observe-only',
+    maxSupervisorTurns: 6,
+    stopOnFirstFailure: true,
+    appendStrategy: 'on-blocker',
+  },
+}
+
 const examples = {
   request: {
     objective: 'Verify latest VelarOS quality run and recommend the next safe self-iteration step.',
@@ -833,6 +1116,7 @@ const examples = {
     qualityPolicy: 'changed',
     allowPromotion: false,
     requiredEvidence: ['diff', 'tests', 'docs'],
+    ...ExampleRequestProfiles,
   },
   result: {
     taskId: 'self-task-20260518T100000Z',
@@ -882,6 +1166,7 @@ const examples = {
       qualityPolicy: 'changed',
       allowPromotion: false,
       requiredEvidence: ['diff', 'tests', 'docs'],
+      ...ExampleRequestProfiles,
     },
     runner: {
       sessionId: 'gateway:self-task-20260518T100000Z',
@@ -1010,6 +1295,93 @@ const examples = {
     stopTarget: true,
     forceTarget: false,
   },
+  appendMessageRequest: {
+    taskId: 'self-task-20260518T100000Z',
+    workspaceRoot: '/path/to/VelarOS-Desktop',
+    runId: 'run-1',
+    message: '外部 supervisor 观察到质量证据过期，请先运行 focused 质量门禁并把结果写回 ledger。',
+    requestedBy: 'external-ai',
+    target: 'internal-ai-debug-session',
+  },
+  provideApprovalRequest: {
+    taskId: 'self-task-20260518T100000Z',
+    workspaceRoot: '/path/to/VelarOS-Desktop',
+    runId: 'run-1',
+    requestedBy: 'external-ai',
+    decision: 'approved',
+    riskLevel: 'low',
+    approvalId: 'approval-1',
+    target: 'workspace-edit',
+    reason: 'Allow the internal AI to apply the prepared workspace edit.',
+  },
+  recordSupervisorTurnRequest: {
+    taskId: 'self-task-20260518T100000Z',
+    workspaceRoot: '/path/to/VelarOS-Desktop',
+    runId: 'run-1',
+    requestedBy: 'external-ai',
+    observed: '内部 AI 已完成第一轮修复，但最新质量证据仍然缺失。',
+    decision: '先由外部 supervisor 运行 focused 质量门禁，再决定是否下发 repair。',
+    actionSummary: '调用 run-quality，限定 self-iteration:task-schema 套件。',
+    reasonSummary: '这能验证协议层变更，不需要重跑全量前端构建。',
+    result: '质量门禁通过，页面 supervisor lane 可继续核对事件。',
+    nextWatch: '观察下一轮内部 AI 是否消费了质量结果和补充上下文。',
+  },
+  runQualityRequest: {
+    taskId: 'self-task-20260518T100000Z',
+    workspaceRoot: '/path/to/VelarOS-Desktop',
+    runId: 'run-1',
+    requestedBy: 'external-ai',
+    qualityRunId: 'supervisor-quality-self-task-20260518T100000Z',
+    status: 'passed',
+    suiteIds: ['self-iteration:task-schema'],
+    qualityPolicy: 'focused',
+    command:
+      'node scripts/quality/run.mjs --run-id supervisor-quality-self-task-20260518T100000Z --changed --suite self-iteration:task-schema --quality-policy focused',
+    artifacts: {
+      runJson: '.velaros/test-runs/supervisor-quality-self-task-20260518T100000Z/run.json',
+      summary: '.velaros/test-runs/supervisor-quality-self-task-20260518T100000Z/summary.md',
+      html: '.velaros/test-runs/supervisor-quality-self-task-20260518T100000Z/html/index.html',
+    },
+    result: {
+      requiredSuites: ['self-iteration:task-schema'],
+      failedSuites: [],
+    },
+  },
+  setExecutionProfileRequest: {
+    taskId: 'self-task-20260518T100000Z',
+    workspaceRoot: '/path/to/VelarOS-Desktop',
+    runId: 'run-1',
+    requestedBy: 'external-ai',
+    profile: ExampleRequestProfiles.executionProfile,
+  },
+  setPermissionProfileRequest: {
+    taskId: 'self-task-20260518T100000Z',
+    workspaceRoot: '/path/to/VelarOS-Desktop',
+    runId: 'run-1',
+    requestedBy: 'external-ai',
+    profile: ExampleRequestProfiles.permissionProfile,
+  },
+  setPluginProfileRequest: {
+    taskId: 'self-task-20260518T100000Z',
+    workspaceRoot: '/path/to/VelarOS-Desktop',
+    runId: 'run-1',
+    requestedBy: 'external-ai',
+    profile: ExampleRequestProfiles.pluginProfile,
+  },
+  supervisorControl: {
+    schemaVersion: 1,
+    kind: 'velaros.selfIterationSupervisorControlResult',
+    generatedAt: '2026-05-18T10:07:00.000Z',
+    action: 'append-message',
+    taskId: 'self-task-20260518T100000Z',
+    runId: 'run-1',
+    status: 'recorded',
+    delivery: 'ledger-only',
+    event: null,
+    nextActions: [
+      'Use observe_task or POST /runs/events to confirm the message is visible in the run ledger.',
+    ],
+  },
   abort: {
     schemaVersion: 1,
     kind: 'velaros.selfIterationRunAbortResult',
@@ -1035,7 +1407,9 @@ const examples = {
       title: 'Run aborted',
       summary: 'External evaluator detected a stuck internal run.',
       payload: {
+        action: 'abort-run',
         requestedBy: 'external-ai',
+        delivery: 'ledger-only',
         stopTarget: true,
         forceTarget: false,
       },
@@ -1088,10 +1462,11 @@ const examples = {
     objective: 'Repair the latest failed quality run.',
     workspaceRoot: '/path/to/VelarOS-Desktop',
     qualityPolicy: 'focused',
-    qualityCommand: 'bun run quality:changed -- --suite <focused-suite>',
+    qualityCommand: 'bun run quality:changed -- --quality-policy focused',
     maxRounds: 2,
     allowPromotion: false,
     requiredEvidence: ['diff', 'tests', 'quality-report'],
+    ...ExampleRequestProfiles,
     prompt: '[Self Lab / 外部任务网关]\\n任务 ID：self-task-20260518T100000Z',
     blockingReasons: [
       'CLI/HTTP gateway can prepare this dispatch, but execution must happen inside the VelarOS app IPC runner.',
@@ -1208,7 +1583,7 @@ function schemaForType(type) {
       kind: 'velaros.selfIterationTaskSchemaBundle',
       generatedAt: new Date().toISOString(),
       gatewayStatus: {
-        implemented: false,
+        implemented: true,
         currentEntrypoints: [
           'bun run quality:status -- --json',
           'bun run quality:explain',
@@ -1219,6 +1594,15 @@ function schemaForType(type) {
           'bun run self-iteration:task-run',
           'bun run self-iteration:task-status',
           'bun run self-iteration:task-client -- observe',
+          'bun run self-iteration:task-client -- append-message',
+          'bun run self-iteration:task-client -- provide-approval',
+          'bun run self-iteration:task-client -- record-supervisor-turn',
+          'bun run self-iteration:task-client -- run-quality',
+          'bun run self-iteration:task-client -- set-execution-profile',
+          'bun run self-iteration:task-client -- set-permission-profile',
+          'bun run self-iteration:task-client -- set-plugin-profile',
+          'bun run self-iteration:task-tools -- list --json',
+          'bun run self-iteration:task-tools -- call --name <tool> --input <json> --json',
           'bun run self-iteration:task-server',
           'app IPC: selfIteration.executeSelfIterationTaskRun',
           'app IPC: selfIteration.getSelfIterationRunEventTail',
@@ -1226,11 +1610,18 @@ function schemaForType(type) {
           'app HTTP: GET /tasks/latest',
           'app HTTP: GET /tasks/:taskId',
           'app HTTP: POST /tasks/execute',
+          'app HTTP: POST /tasks/:taskId/append-message',
+          'app HTTP: POST /tasks/:taskId/approval',
+          'app HTTP: POST /tasks/:taskId/supervisor-turn',
+          'app HTTP: POST /tasks/:taskId/quality',
+          'app HTTP: POST /tasks/:taskId/execution-profile',
+          'app HTTP: POST /tasks/:taskId/permission-profile',
+          'app HTTP: POST /tasks/:taskId/plugin-profile',
           'app HTTP: POST /runs/events',
           'app HTTP: POST /runs/abort',
         ],
         nextIntegrationStep:
-          'Use supervisor observation as the primary external AI view; keep repair explicit and externally triggered.',
+          'Use task-tools as the stable external-AI tool catalog; keep repair explicit and externally triggered.',
       },
       schema: selfIterationTaskSchema,
       examples,
@@ -1245,6 +1636,14 @@ function schemaForType(type) {
     events: 'SelfIterationRunEventTail',
     'abort-request': 'SelfIterationAbortRunRequest',
     abort: 'SelfIterationAbortRunResult',
+    'append-message-request': 'SelfIterationSupervisorAppendMessageRequest',
+    'provide-approval-request': 'SelfIterationSupervisorProvideApprovalRequest',
+    'record-supervisor-turn-request': 'SelfIterationSupervisorRecordTurnRequest',
+    'run-quality-request': 'SelfIterationSupervisorRunQualityRequest',
+    'set-execution-profile-request': 'SelfIterationSupervisorSetExecutionProfileRequest',
+    'set-permission-profile-request': 'SelfIterationSupervisorSetPermissionProfileRequest',
+    'set-plugin-profile-request': 'SelfIterationSupervisorSetPluginProfileRequest',
+    'supervisor-control': 'SelfIterationSupervisorControlResult',
     template: 'SelfIterationTaskTemplate',
     evidence: 'SelfIterationEvidence',
     plan: 'SelfIterationTaskGatewayPlan',
@@ -1257,7 +1656,7 @@ function schemaForType(type) {
   const definitionName = mapping[type]
   if (!definitionName) {
     throw new Error(
-      'Invalid --type. Expected bundle, request, result, status, events, abort-request, abort, template, evidence, plan, dispatch, execution, quality-evidence, evaluation, or app-execution.'
+      'Invalid --type. Expected bundle, request, result, status, events, abort-request, abort, append-message-request, provide-approval-request, record-supervisor-turn-request, run-quality-request, set-execution-profile-request, set-permission-profile-request, set-plugin-profile-request, supervisor-control, template, evidence, plan, dispatch, execution, quality-evidence, evaluation, or app-execution.'
     )
   }
 
@@ -1272,25 +1671,33 @@ function schemaForType(type) {
 
 function printHelp() {
   console.info(
-    'Usage: node scripts/self-iteration/task-schema.mjs [--type bundle|request|result|status|events|abort-request|abort|template|evidence|plan|dispatch|execution|quality-evidence|evaluation|app-execution] [--output <path>]'
+    'Usage: node scripts/self-iteration/task-schema.mjs [--type bundle|request|result|status|events|abort-request|abort|append-message-request|provide-approval-request|record-supervisor-turn-request|run-quality-request|set-execution-profile-request|set-permission-profile-request|set-plugin-profile-request|supervisor-control|template|evidence|plan|dispatch|execution|quality-evidence|evaluation|app-execution] [--output <path>]'
   )
 }
 
-const options = parseArgs(process.argv.slice(2))
+function main() {
+  const options = parseArgs(process.argv.slice(2))
 
-if (options.help) {
-  printHelp()
-  process.exit(0)
+  if (options.help) {
+    printHelp()
+    return
+  }
+
+  const schema = schemaForType(options.type)
+  const json = `${JSON.stringify(schema, null, 2)}\n`
+
+  if (options.output) {
+    const outputPath = resolve(process.cwd(), options.output)
+    mkdirSync(dirname(outputPath), { recursive: true })
+    writeFileSync(outputPath, json)
+    console.info(`Wrote ${options.output}`)
+  } else {
+    process.stdout.write(json)
+  }
 }
 
-const schema = schemaForType(options.type)
-const json = `${JSON.stringify(schema, null, 2)}\n`
-
-if (options.output) {
-  const outputPath = resolve(process.cwd(), options.output)
-  mkdirSync(dirname(outputPath), { recursive: true })
-  writeFileSync(outputPath, json)
-  console.info(`Wrote ${options.output}`)
-} else {
-  process.stdout.write(json)
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main()
 }
+
+export { schemaForType, selfIterationTaskSchema }

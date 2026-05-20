@@ -6,6 +6,7 @@
 - Target inspector package：`packages/agent-runtime/src/self/**`
 - System tools：`packages/system-tools/src/SelfIteration.ts`
 - 外部任务契约草稿：`scripts/self-iteration/task-schema.mjs`
+- 外部 supervisor 控制面：`docs/harness/external-agent-supervisor-control-plane.md`
 - 相关测试：`src/test/domain/selfIteration/**`、`src/test/tools/collections/SystemSelfIterationTools.test.ts`、`src/test/renderer/features/devConsole/**`
 
 ## 职责
@@ -14,10 +15,18 @@
 - 提供 self-iteration service 和 IPC。
 - 为系统工具提供 developer-context gated 的 target 控制能力。
 - 固定外部 AI 调内部 AI 的任务 request / result / evidence schema，供后续 gateway、CLI、MCP/tool 和 Dev Console 复用。
+- 提供 `task-tools` 工具清单与调用层，让外部 AI 以 MCP 风格发现 submit/status/watch/observe/repair/abort/health、append-message、provide-approval、record-supervisor-turn、run-quality 和三类 profile 控制能力；真正执行仍走 app-local gateway 和受控 task-client。
+- `SelfIterationTaskRequest` / `SelfIterationTaskRunnerDispatch` 已带 `executionProfile`、`pluginProfile`、`permissionProfile` 和 `supervisorProfile`；外部 AI repair 任务会继承这些 profile，latest-task 指针和 run ledger 也会记录它们，方便页面和外部 supervisor 对齐。
+- 当前 `executionProfile` 的 provider、model、thinkingDepth、maxSteps、timeoutMs、`permissionProfile.approvalMode` 和 `pluginProfile` 的已知 prompt feature 开关已贯穿到 app-local runner；`agentMode=solo` 路由到 `SoloExecutionService`，`agentMode=team` 路由到 `TeamExecutionService`。`teamProfileId=builtin` / `builtin:openrouter` 会以本次运行快照覆盖内置 Team 矩阵，空值 / `system` / `current` 使用当前系统 Team 矩阵；命名 id 会加载 `.velaros/self-iteration/team-profiles/<id>.json`，`file:<path>` 会加载工作区内显式 Team 配置文件。`pluginConfigRefs` 会加载内置插件 profile 或 `.velaros/self-iteration/plugin-profiles/<id>.json` / 工作区内 `file:<path>`，再与显式 `enabledPluginIds` / `disabledPluginIds` 合并成本次 runner 的 prompt feature 快照；它不会自动启动插件或写全局设置。approval、run-quality 与 execution / permission / plugin profile 已有账本控制接口；下一轮 repair 会读取最新 execution / permission / plugin profile 控制事件并覆盖 repair request。supervisor loop 热控制仍是下一段控制 API 的职责。
+- 按 supervisor 控制平面逐步补齐页面同等控制能力：append message、approval、Solo / Team / 模型 / maxSteps、插件 profile、会话权限 profile、quality run 和 promotion handoff。
+- Dev Console 右侧 Supervisor Lane 已开始展示外部 supervisor 控制轨迹，并接入 `record-supervisor-turn` 的观察摘要、决策摘要、下一次等待条件和 `abort-run` 停止事件。
+- 将外部 AI 的监督动作写入可观察账本，让 Dev Console 右侧 Supervisor Lane 能显示外部 AI 的观察摘要、决策、工具调用和下一步等待条件。
 - 明确外部 AI 是开发者 / 老师，内部 AI 是被观察、被评估、被优化的 VelarOS 产品能力；本模块提供观测、证据和受控执行边界，不把内部 AI 升级成无监督的自驱开发者。
 - 涉及修改 VelarOS 自身代码时，继续通过 target workspace/worktree 隔离执行，再由质量门禁和 promotion 决定是否合回源工作区。
 - 为 Dev Console 提供 workspace 级 run 观测视图：外部 AI 通过 gateway 创建的 `gateway:<taskId>` 会话，也应能在同一 workspace 的观测台中被看到、检查、打断和补充消息。
 - Dev Console 可展示外部任务 decision 和 repair request 调试入口，但不直接接管外部任务调度。
+- focused 质量策略统一落到 `bun run quality:changed -- --quality-policy focused`，由质量选择器解析直接命中的模块 suite；self-iteration 任务网关不再生成 `<focused-suite>` 占位命令。
+- 每次质量运行会产出 `docs-sync.md` / `docs-sync.json`，self-iteration 的外部 AI 报告应引用该 artifact 说明文档同步状态或待判断项。
 
 ## 不负责
 
@@ -47,6 +56,8 @@
 - `scripts/self-iteration/task-client.mjs`
 - `scripts/self-iteration/task-gateway.mjs`
 - `scripts/self-iteration/task-server.mjs`
+- `scripts/self-iteration/task-tools.mjs`
+- `docs/harness/external-agent-supervisor-control-plane.md`
 
 ## 测试锚点
 
@@ -58,10 +69,26 @@
 - `bun run self-iteration:task-plan`
 - `bun run self-iteration:task-dispatch`
 - `bun run self-iteration:task-client`
+- `bun run self-iteration:task-tools -- list --json`
+- `bun run self-iteration:task-client -- append-message --workspace-root <path> --task-id <id> --message <text> --json`
+- `bun run self-iteration:task-client -- provide-approval --workspace-root <path> --task-id <id> --decision approved --risk-level low --json`
+- `bun run self-iteration:task-client -- record-supervisor-turn --workspace-root <path> --task-id <id> --observed <text> --decision <text> --json`
+- `bun run self-iteration:task-client -- run-quality --workspace-root <path> --task-id <id> --suite self-iteration:task-schema --quality-policy focused --json`
+- `bun run self-iteration:task-client -- set-execution-profile --workspace-root <path> --task-id <id> --profile-json <json> --json`
+- `bun run self-iteration:task-client -- set-permission-profile --workspace-root <path> --task-id <id> --profile-json <json> --json`
+- `bun run self-iteration:task-client -- set-plugin-profile --workspace-root <path> --task-id <id> --profile-json <json> --json`
+- `bun run self-iteration:task-tools -- call --name velaros_self_iteration_append_message --input <json> --json`
+- `bun run self-iteration:task-tools -- call --name velaros_self_iteration_provide_approval --input <json> --json`
+- `bun run self-iteration:task-tools -- call --name velaros_self_iteration_record_supervisor_turn --input <json> --json`
+- `bun run self-iteration:task-tools -- call --name velaros_self_iteration_set_execution_profile --input <json> --json`
+- `bun run self-iteration:task-tools -- call --name velaros_self_iteration_set_permission_profile --input <json> --json`
+- `bun run self-iteration:task-tools -- call --name velaros_self_iteration_set_plugin_profile --input <json> --json`
+- `bun run self-iteration:task-tools -- call --name velaros_self_iteration_run_quality --input <json> --json`
+- `bun run self-iteration:task-tools -- call --name velaros_self_iteration_observe_task --input <json> --json`
 - `bun run self-iteration:task-client -- observe --workspace-root <path> --task-id <id>`
 - `bun run self-iteration:task-client -- repair --workspace-root <path> --task-id <id>`
 - app IPC：`selfIteration.executeSelfIterationTaskRun`
-- app HTTP：`POST /tasks/execute`、`GET /tasks/latest`、`GET /tasks/:taskId`、`POST /runs/events`、`POST /runs/abort`
+- app HTTP：`POST /tasks/execute`、`GET /tasks/latest`、`GET /tasks/:taskId`、`POST /tasks/:taskId/append-message`、`POST /tasks/:taskId/approval`、`POST /tasks/:taskId/supervisor-turn`、`POST /tasks/:taskId/quality`、`POST /tasks/:taskId/execution-profile`、`POST /tasks/:taskId/permission-profile`、`POST /tasks/:taskId/plugin-profile`、`POST /runs/events`、`POST /runs/abort`
 - `bun run self-iteration:task-run`
 - `bun run self-iteration:task-status`
 - `bun run self-iteration:task-server -- --smoke`

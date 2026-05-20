@@ -36,6 +36,7 @@ import { createDevConsoleTargetStatusFormatters } from '@/features/devConsole/mo
 import { worktreeGitRefreshKey as buildDevConsoleWorktreeGitRefreshKey } from '@/features/devConsole/models/devConsolePageWorktreeGitDerived'
 import { DEV_CONSOLE_TOPBAR_CONTROLS_ID } from '@/features/devConsole/models/devConsoleTopBar'
 import { pickLatestExternalTaskDecision } from '@/features/devConsole/selfIteration/selfIterationExternalTaskDecision'
+import { buildSupervisorLaneItems } from '@/features/devConsole/selfIteration/selfIterationSupervisorLane'
 import {
   getLatestVerificationEvidence,
   isFailedVerificationEvidence,
@@ -82,6 +83,7 @@ export function useDevConsolePageModel({
     topBarControlsHost,
     backgroundConsoleOpen,
     targetChatOpen,
+    supervisorLaneOpen,
     targetChatFullscreen,
     targetChatDraft,
     targetChatResult,
@@ -220,6 +222,20 @@ export function useDevConsolePageModel({
     () => pickLatestExternalTaskDecision(selfIteration.events),
     [selfIteration.events]
   )
+  const supervisorLaneItems = useMemo(
+    () => buildSupervisorLaneItems(selfIteration.events),
+    [selfIteration.events]
+  )
+  const toggleSupervisorLane = (): void => {
+    mergeDevConsole((prev) => {
+      const nextOpen = !prev.supervisorLaneOpen
+      return {
+        supervisorLaneOpen: nextOpen,
+        targetChatOpen: nextOpen ? false : prev.targetChatOpen,
+        targetChatFullscreen: nextOpen ? false : prev.targetChatFullscreen,
+      }
+    })
+  }
   const backgroundConsoleItems = useMemo(
     () =>
       buildDevConsoleBackgroundConsoleItems({
@@ -463,6 +479,9 @@ export function useDevConsolePageModel({
     t,
     backgroundConsoleDrag,
     latestExternalTaskDecision,
+    supervisorLaneItems,
+    supervisorLaneOpen,
+    toggleSupervisorLane,
     isExternalTaskRepairDispatching,
     backgroundConsoleItems,
     topBarControlsHost,

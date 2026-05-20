@@ -182,6 +182,7 @@ export function useDevConsoleTargetChatExchange(input: UseDevConsoleTargetChatEx
       const nextOpen = !prev.targetChatOpen
       return {
         targetChatOpen: nextOpen,
+        supervisorLaneOpen: nextOpen ? false : prev.supervisorLaneOpen,
         targetChatFullscreen: nextOpen ? prev.targetChatFullscreen : false,
       }
     })

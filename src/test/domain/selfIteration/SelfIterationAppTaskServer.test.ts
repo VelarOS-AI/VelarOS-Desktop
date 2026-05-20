@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -12,6 +14,8 @@ import {
 import type {
   SelfIterationAbortRunRequest,
   SelfIterationAbortRunResult,
+  SelfIterationAppendEventRequest,
+  SelfIterationEventRecord,
   SelfIterationRunEventTail,
   SelfIterationRunEventTailRequest,
   SelfIterationRunRecord,
@@ -21,8 +25,6 @@ import type {
   SelfIterationTaskRequest,
   SelfIterationTaskRunPreparation,
 } from '../../../shared/types'
-
-import '../../../shared/extensions'
 
 function createWorkspaceRoot(): string {
   return mkdtempSync(join(tmpdir(), 'velaros-self-app-server-'))
@@ -61,6 +63,7 @@ class FakeSelfIterationAppTaskServerService implements SelfIterationAppTaskServe
   public lastExecutionRequest: Nullable<SelfIterationTaskExecutionRequest> = null
   public lastTailRequest: Nullable<SelfIterationRunEventTailRequest> = null
   public lastAbortRequest: Nullable<SelfIterationAbortRunRequest> = null
+  public lastAppendEventRequest: Nullable<SelfIterationAppendEventRequest> = null
 
   public buildTaskGatewayPlan(request: SelfIterationTaskRequest): SelfIterationTaskGatewayPlan {
     return {
@@ -186,6 +189,19 @@ class FakeSelfIterationAppTaskServerService implements SelfIterationAppTaskServe
       latestEventCreatedAt: null,
       resumeBrief: null,
       nextPollRequest: request,
+    }
+  }
+
+  public appendEvent(request: SelfIterationAppendEventRequest): SelfIterationEventRecord {
+    this.lastAppendEventRequest = request
+    return {
+      id: 'event-supervisor-message',
+      runId: request.runId,
+      kind: request.kind,
+      title: request.title,
+      summary: request.summary ?? null,
+      payload: request.payload ?? {},
+      createdAt: Date.now(),
     }
   }
 
@@ -357,6 +373,246 @@ test('SelfIterationAppTaskServer exposes event tail and abort control routes', a
     assert.equal(eventResponse.status, 200)
     assert.equal(eventPayload.ok, true)
     assert.equal(service.lastTailRequest?.runId, 'run-1')
+
+    const appendResponse = await fetch(`${state.url}/tasks/self-task-test/append-message`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        workspaceRoot,
+        runId: 'run-1',
+        message: '外部 supervisor 追加调试上下文。',
+        requestedBy: 'external-ai',
+      }),
+    })
+    const appendPayload = (await appendResponse.json()) as {
+      ok: boolean
+      control: {
+        action: string
+        delivery: string
+        event: {
+          payload: {
+            action: string
+            message: string
+          }
+        }
+      }
+    }
+
+    assert.equal(appendResponse.status, 200)
+    assert.equal(appendPayload.ok, true)
+    assert.equal(appendPayload.control.action, 'append-message')
+    assert.equal(appendPayload.control.delivery, 'ledger-only')
+    assert.equal(service.lastAppendEventRequest?.runId, 'run-1')
+    assert.equal(service.lastAppendEventRequest?.kind, 'user-command')
+    assert.equal(appendPayload.control.event.payload.action, 'append-message')
+    assert.equal(appendPayload.control.event.payload.message, '外部 supervisor 追加调试上下文。')
+
+    const approvalResponse = await fetch(`${state.url}/tasks/self-task-test/approval`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        workspaceRoot,
+        runId: 'run-1',
+        requestedBy: 'external-ai',
+        decision: 'approved',
+        riskLevel: 'low',
+        approvalId: 'approval-1',
+        target: 'workspace-edit',
+        reason: '批准低风险工作区编辑。',
+      }),
+    })
+    const approvalPayload = (await approvalResponse.json()) as {
+      ok: boolean
+      control: {
+        action: string
+        delivery: string
+        event: {
+          payload: {
+            action: string
+            decision: string
+            riskLevel: string
+            reason: string
+          }
+        }
+      }
+    }
+
+    assert.equal(approvalResponse.status, 200)
+    assert.equal(approvalPayload.ok, true)
+    assert.equal(approvalPayload.control.action, 'provide-approval')
+    assert.equal(approvalPayload.control.delivery, 'ledger-only')
+    assert.equal(approvalPayload.control.event.payload.action, 'provide-approval')
+    assert.equal(approvalPayload.control.event.payload.decision, 'approved')
+    assert.equal(approvalPayload.control.event.payload.riskLevel, 'low')
+    assert.equal(approvalPayload.control.event.payload.reason, '批准低风险工作区编辑。')
+
+    const turnResponse = await fetch(`${state.url}/tasks/self-task-test/supervisor-turn`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        workspaceRoot,
+        runId: 'run-1',
+        requestedBy: 'external-ai',
+        observed: '内部 AI 已输出修复，但质量证据还没有写回。',
+        decision: '先运行 focused 质量门禁，再判断是否继续 repair。',
+        actionSummary: '准备调用 run-quality。',
+        reasonSummary: '协议层改动可以先模块化验证。',
+        result: '外部 supervisor 回合已记录。',
+        nextWatch: '等待 quality run 事件。',
+      }),
+    })
+    const turnPayload = (await turnResponse.json()) as {
+      ok: boolean
+      control: {
+        action: string
+        delivery: string
+        event: {
+          kind: string
+          payload: {
+            action: string
+            observed: string
+            decision: string
+            nextWatch: string
+          }
+        }
+      }
+    }
+
+    assert.equal(turnResponse.status, 200)
+    assert.equal(turnPayload.ok, true)
+    assert.equal(turnPayload.control.action, 'record-supervisor-turn')
+    assert.equal(turnPayload.control.delivery, 'ledger-only')
+    assert.equal(turnPayload.control.event.kind, 'note')
+    assert.equal(turnPayload.control.event.payload.action, 'record-supervisor-turn')
+    assert.equal(turnPayload.control.event.payload.observed, '内部 AI 已输出修复，但质量证据还没有写回。')
+    assert.equal(turnPayload.control.event.payload.decision, '先运行 focused 质量门禁，再判断是否继续 repair。')
+    assert.equal(turnPayload.control.event.payload.nextWatch, '等待 quality run 事件。')
+
+    const qualityResponse = await fetch(`${state.url}/tasks/self-task-test/quality`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        workspaceRoot,
+        runId: 'run-1',
+        requestedBy: 'external-ai',
+        qualityRunId: 'supervisor-quality-1',
+        status: 'passed',
+        suiteIds: ['self-iteration:task-schema'],
+        qualityPolicy: 'focused',
+        command:
+          'node scripts/quality/run.mjs --run-id supervisor-quality-1 --suite self-iteration:task-schema',
+        artifacts: {
+          runJson: '.velaros/test-runs/supervisor-quality-1/run.json',
+        },
+        result: {
+          failedSuites: [],
+        },
+      }),
+    })
+    const qualityPayload = (await qualityResponse.json()) as {
+      ok: boolean
+      control: {
+        action: string
+        delivery: string
+        event: {
+          kind: string
+          payload: {
+            action: string
+            qualityRunId: string
+            status: string
+          }
+        }
+      }
+    }
+
+    assert.equal(qualityResponse.status, 200)
+    assert.equal(qualityPayload.ok, true)
+    assert.equal(qualityPayload.control.action, 'run-quality')
+    assert.equal(qualityPayload.control.delivery, 'external-executed')
+    assert.equal(qualityPayload.control.event.kind, 'verification')
+    assert.equal(qualityPayload.control.event.payload.action, 'run-quality')
+    assert.equal(qualityPayload.control.event.payload.qualityRunId, 'supervisor-quality-1')
+    assert.equal(qualityPayload.control.event.payload.status, 'passed')
+
+    const profileControls = [
+      {
+        path: 'execution-profile',
+        action: 'set-execution-profile',
+        profile: {
+          agentMode: 'solo',
+          providerId: 'airjelly',
+          modelId: 'auto',
+          thinkingDepth: 'balanced',
+          maxSteps: 8,
+        },
+      },
+      {
+        path: 'permission-profile',
+        action: 'set-permission-profile',
+        profile: {
+          approvalMode: 'low-risk-auto',
+          allowHighRiskTools: false,
+          allowDestructiveGit: false,
+          allowOutsideWorkspaceWrite: false,
+        },
+      },
+      {
+        path: 'plugin-profile',
+        action: 'set-plugin-profile',
+        profile: {
+          enabledPluginIds: ['browser'],
+          disabledPluginIds: ['widget'],
+          pluginConfigRefs: ['builtin:self-iteration'],
+        },
+      },
+    ]
+
+    for (const controlCase of profileControls) {
+      const profileResponse = await fetch(
+        `${state.url}/tasks/self-task-test/${controlCase.path}`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            workspaceRoot,
+            runId: 'run-1',
+            requestedBy: 'external-ai',
+            profile: controlCase.profile,
+          }),
+        }
+      )
+      const profilePayload = (await profileResponse.json()) as {
+        ok: boolean
+        control: {
+          action: string
+          delivery: string
+          event: {
+            payload: {
+              action: string
+              profile: Record<string, unknown>
+            }
+          }
+        }
+      }
+
+      assert.equal(profileResponse.status, 200)
+      assert.equal(profilePayload.ok, true)
+      assert.equal(profilePayload.control.action, controlCase.action)
+      assert.equal(profilePayload.control.delivery, 'ledger-only')
+      assert.equal(service.lastAppendEventRequest?.runId, 'run-1')
+      assert.equal(service.lastAppendEventRequest?.payload?.action, controlCase.action)
+      assert.deepEqual(profilePayload.control.event.payload.profile, controlCase.profile)
+    }
 
     const abortResponse = await fetch(`${state.url}/runs/abort`, {
       method: 'POST',

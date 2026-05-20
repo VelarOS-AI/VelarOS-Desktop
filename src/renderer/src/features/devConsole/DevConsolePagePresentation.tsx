@@ -22,6 +22,7 @@ import { ChatDebugPaneSurface } from '@/features/chat'
 import { BackgroundConsoleOverlay } from '@/features/devConsole/components/BackgroundConsoleOverlay'
 import { ComposerClosedLoopToolbar } from '@/features/devConsole/components/ComposerClosedLoopToolbar'
 import { ExternalTaskDecisionCard } from '@/features/devConsole/components/ExternalTaskDecisionCard'
+import { SupervisorLaneSidePane } from '@/features/devConsole/components/SupervisorLaneSidePane'
 import { TargetChatSidePane } from '@/features/devConsole/components/TargetChatSidePane'
 import { TargetRuntimeStreamCard } from '@/features/devConsole/components/TargetRuntimeStreamCard'
 import { TopBarPortalContent } from '@/features/devConsole/components/TopBarPortalContent'
@@ -44,7 +45,7 @@ export function DevConsolePagePresentation(): ReactElement {
   const objectAssemblySource45 = useDevConsolePageContext()
   const { dismissStickyDockItem } = useChat()
   const { debugOpen, onDebugOpenChange, mergeDevConsole, t, backgroundConsoleDrag, backgroundConsoleItems, topBarControlsHost } = objectAssemblySource45
-  const { latestExternalTaskDecision, isExternalTaskRepairDispatching, handleExecuteExternalTaskRepair } = objectAssemblySource45
+  const { latestExternalTaskDecision, supervisorLaneItems, supervisorLaneOpen, toggleSupervisorLane, isExternalTaskRepairDispatching, handleExecuteExternalTaskRepair } = objectAssemblySource45
   const { isStreaming, devControlBusy, devConsoleMaxSteps, handleSendDevConsoleMessage, handleStopDevConsoleRun } = objectAssemblySource45
   const { targetState, targetWorkspaceRoot, worktreeGitSummary, targetChatOpen, toggleTargetChat } = objectAssemblySource45
   const { composerExecution, composerModelSelector, draft, isAwaitingInteraction, devComposerBusy, isAwaitingInput, backgroundConsoleOpen, targetChatResult, targetChatDraft, targetChatTranscript, isTargetChatSending } = objectAssemblySource45
@@ -102,6 +103,9 @@ export function DevConsolePagePresentation(): ReactElement {
           ? { rootPath: targetWorkspaceRoot, summary: worktreeGitSummary }
           : null
       }
+      supervisorLaneOpen={supervisorLaneOpen}
+      supervisorLaneCount={supervisorLaneItems.length}
+      onToggleSupervisorLane={toggleSupervisorLane}
       targetChatOpen={targetChatOpen}
       onToggleTargetChat={toggleTargetChat}
     />
@@ -259,6 +263,14 @@ export function DevConsolePagePresentation(): ReactElement {
       scrollRef={targetChatScrollRef}
     />
   ) : undefined
+  const supervisorLanePane = supervisorLaneOpen ? (
+    <SupervisorLaneSidePane
+      items={supervisorLaneItems}
+      onRequestClose={() => {
+        mergeDevConsole({ supervisorLaneOpen: false })
+      }}
+    />
+  ) : undefined
 
   const devConsoleDebugSidePane = debugOpen ? (
     <ChatDebugPaneSurface
@@ -271,7 +283,7 @@ export function DevConsolePagePresentation(): ReactElement {
       onRestoreContextView={restoreContextView}
     />
   ) : undefined
-  const chatWindowSidePane = devConsoleDebugSidePane ?? targetChatPane
+  const chatWindowSidePane = devConsoleDebugSidePane ?? targetChatPane ?? supervisorLanePane
   const chatWindowSidePaneClassName = debugOpen
     ? chatWindowLayoutStyles.debugSidePaneSlot
     : targetChatFullscreen
@@ -346,8 +358,26 @@ export function DevConsolePagePresentation(): ReactElement {
     <ExternalTaskDecisionCard
       decision={latestExternalTaskDecision}
       title={t('devConsole.externalTaskDecisionTitle')}
-      actionLabel={t('devConsole.externalTaskDecisionAction')}
-      summaryLabel={t('devConsole.externalTaskDecisionSummary')}
+      labels={{
+        action: t('devConsole.externalTaskDecisionAction'),
+        summary: t('devConsole.externalTaskDecisionSummary'),
+        request: t('devConsole.externalTaskDecisionRequest'),
+        quality: t('devConsole.externalTaskDecisionQuality'),
+        runner: t('devConsole.externalTaskDecisionRunner'),
+        events: t('devConsole.externalTaskDecisionEvents'),
+        nextActions: t('devConsole.externalTaskDecisionNextActions'),
+        signals: t('devConsole.externalTaskDecisionSignals'),
+        none: t('devConsole.externalTaskDecisionNone'),
+        mode: t('devConsole.externalTaskDecisionMode'),
+        policy: t('devConsole.externalTaskDecisionPolicy'),
+        run: t('devConsole.externalTaskDecisionRun'),
+        qualityRun: t('devConsole.externalTaskDecisionQualityRun'),
+        qualityFresh: t('devConsole.externalTaskDecisionQualityFresh'),
+        runJson: t('devConsole.externalTaskDecisionRunJson'),
+        summaryPath: t('devConsole.externalTaskDecisionSummaryPath'),
+        htmlPath: t('devConsole.externalTaskDecisionHtmlPath'),
+        eventCount: t('devConsole.externalTaskDecisionEventCount'),
+      }}
       repairButtonLabel={t('devConsole.externalTaskUseRepairRequest')}
       executeRepairButtonLabel={
         isExternalTaskRepairDispatching

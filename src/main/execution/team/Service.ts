@@ -28,6 +28,7 @@ import type { WorkspaceRootService } from '../../workspace/domain'
 import { type ExecutionService } from '../domain/ExecutionService'
 import type { ExecutionEventBus } from '../Events'
 
+import { resolveTeamRuntimeSystemConfig } from './TeamRuntimeConfig'
 import { type TeamStepBudget, type TeamWorkerExecutionResult,type ToolBroker } from './ToolBroker'
 import { type TeamWorkerNodeRunContext,WorkerNodeRunner } from './WorkerNodeRunner'
 
@@ -134,7 +135,10 @@ class TeamExecutionService {
 
   public async run(params: RunTeamExecutionParams): Promise<ExecutionRecord> {
     // 思考深度和意图分类在创建 ExecutionRecord 之前完成，便于后续 run 回调只关注执行。
-    const systemConfig = this.configService.systemConfig
+    const systemConfig = resolveTeamRuntimeSystemConfig(
+      this.configService.systemConfig,
+      params.config
+    )
     const thinkingDepth = params.config.thinkingDepth ?? systemConfig.thinkingDepth
     const teamMaxSteps = params.config.maxSteps ?? systemConfig.teamMaxSteps
     const hasWorkspaceRoot =

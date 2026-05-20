@@ -40,7 +40,7 @@ function attachSystemToolSuggestion<T>(result: T, ctx: ToolContext): T {
 }
 
 function isObjectRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+  return isPlainObject(value)
 }
 
 export { attachSystemToolSuggestion }

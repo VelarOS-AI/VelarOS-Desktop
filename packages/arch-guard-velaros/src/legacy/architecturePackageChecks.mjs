@@ -132,6 +132,7 @@ const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
   ['self-iteration:task-run', 'node scripts/self-iteration/task-gateway.mjs run'],
   ['self-iteration:task-status', 'node scripts/self-iteration/task-gateway.mjs status'],
   ['self-iteration:task-client', 'node scripts/self-iteration/task-client.mjs'],
+  ['self-iteration:task-tools', 'node scripts/self-iteration/task-tools.mjs'],
   ['self-iteration:task-server', 'node scripts/self-iteration/task-server.mjs'],
   ['lint', 'eslint . --max-warnings=0'],
   ['lint:fix', 'eslint . --fix --max-warnings=0'],

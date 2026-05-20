@@ -181,7 +181,9 @@ class SelfIterationDomainService {
       title: 'Run aborted',
       summary: reason,
       payload: {
+        action: 'abort-run',
         requestedBy,
+        delivery: 'ledger-only',
         stopTarget: !!input.stopTarget,
         forceTarget: !!input.forceTarget,
         targetStop,

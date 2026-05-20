@@ -1,3 +1,6 @@
+import type { ChatProviderId } from './system'
+import type { ThinkingDepth } from './team'
+
 export type SelfIterationRunStatus =
   | 'running'
   | 'awaiting-confirmation'
@@ -301,6 +304,107 @@ export interface SelfIterationAbortRunResult {
   nextActions: string[]
 }
 
+export type SelfIterationSupervisorControlAction =
+  | 'abort-run'
+  | 'append-message'
+  | 'provide-approval'
+  | 'record-supervisor-turn'
+  | 'run-quality'
+  | 'set-execution-profile'
+  | 'set-permission-profile'
+  | 'set-plugin-profile'
+
+export type SelfIterationSupervisorApprovalDecision = 'approved' | 'denied'
+
+export type SelfIterationSupervisorApprovalRiskLevel = 'low' | 'high'
+
+export type SelfIterationSupervisorQualityStatus = 'passed' | 'failed' | 'skipped' | 'unknown'
+
+export interface SelfIterationSupervisorAppendMessageRequest {
+  taskId: string
+  workspaceRoot: string
+  runId?: string
+  message: string
+  requestedBy?: LooseOptional<string>
+  target?: LooseOptional<'internal-ai-debug-session' | 'supervisor-note'>
+}
+
+export interface SelfIterationSupervisorProvideApprovalRequest {
+  taskId: string
+  workspaceRoot: string
+  runId?: string
+  requestedBy?: LooseOptional<string>
+  decision: SelfIterationSupervisorApprovalDecision
+  riskLevel: SelfIterationSupervisorApprovalRiskLevel
+  approvalId?: LooseOptional<string>
+  target?: LooseOptional<string>
+  reason?: LooseOptional<string>
+}
+
+export interface SelfIterationSupervisorRunQualityRequest {
+  taskId: string
+  workspaceRoot: string
+  runId?: string
+  requestedBy?: LooseOptional<string>
+  qualityRunId: string
+  status: SelfIterationSupervisorQualityStatus
+  suiteIds?: string[]
+  qualityPolicy?: SelfIterationTaskQualityPolicy
+  command?: LooseOptional<string>
+  artifacts?: Record<string, unknown>
+  result?: Record<string, unknown>
+}
+
+export interface SelfIterationSupervisorRecordTurnRequest {
+  taskId: string
+  workspaceRoot: string
+  runId?: string
+  requestedBy?: LooseOptional<string>
+  observed: string
+  decision: string
+  actionSummary?: LooseOptional<string>
+  reasonSummary?: LooseOptional<string>
+  result?: LooseOptional<string>
+  nextWatch?: LooseOptional<string>
+}
+
+export interface SelfIterationSupervisorSetExecutionProfileRequest {
+  taskId: string
+  workspaceRoot: string
+  runId?: string
+  requestedBy?: LooseOptional<string>
+  profile: SelfIterationTaskExecutionProfile
+}
+
+export interface SelfIterationSupervisorSetPermissionProfileRequest {
+  taskId: string
+  workspaceRoot: string
+  runId?: string
+  requestedBy?: LooseOptional<string>
+  profile: SelfIterationTaskPermissionProfile
+}
+
+export interface SelfIterationSupervisorSetPluginProfileRequest {
+  taskId: string
+  workspaceRoot: string
+  runId?: string
+  requestedBy?: LooseOptional<string>
+  profile: SelfIterationTaskPluginProfile
+}
+
+export interface SelfIterationSupervisorControlResult {
+  schemaVersion: 1
+  kind: 'velaros.selfIterationSupervisorControlResult'
+  generatedAt: string
+  action: SelfIterationSupervisorControlAction
+  taskId: string
+  runId: string
+  status: 'recorded' | 'blocked'
+  delivery: 'ledger-only' | 'external-executed'
+  event: Nullable<SelfIterationEventRecord>
+  nextActions: string[]
+}
+
 export interface SelfIterationAppendEventRequest {
   runId: string
   kind: SelfIterationEventKind
@@ -370,6 +474,54 @@ export type SelfIterationTaskMode = 'analyze' | 'edit' | 'verify' | 'repair' | '
 
 export type SelfIterationTaskQualityPolicy = 'changed' | 'focused' | 'full'
 
+export type SelfIterationTaskAgentMode = 'solo' | 'team'
+
+export type SelfIterationTaskPermissionApprovalMode = 'low-risk-auto' | 'full-access'
+
+export type SelfIterationTaskSupervisorLoopMode =
+  | 'observe-only'
+  | 'supervised-auto-repair'
+  | 'full-supervisor'
+
+export type SelfIterationTaskSupervisorAppendStrategy =
+  | 'none'
+  | 'on-blocker'
+  | 'on-drift'
+  | 'on-quality-failure'
+
+export interface SelfIterationTaskExecutionProfile {
+  agentMode: SelfIterationTaskAgentMode
+  providerId?: ChatProviderId
+  modelId?: string
+  teamProfileId?: string
+  thinkingDepth?: ThinkingDepth
+  maxSteps?: number
+  maxRounds?: number
+  timeoutMs?: number
+}
+
+export interface SelfIterationTaskPluginProfile {
+  enabledPluginIds?: string[]
+  disabledPluginIds?: string[]
+  pluginConfigRefs?: string[]
+  allowInactivePluginSuggestions?: boolean
+}
+
+export interface SelfIterationTaskPermissionProfile {
+  approvalMode: SelfIterationTaskPermissionApprovalMode
+  allowHighRiskTools?: boolean
+  allowDestructiveGit?: boolean
+  allowOutsideWorkspaceWrite?: boolean
+  requireHumanConfirmationFor?: string[]
+}
+
+export interface SelfIterationTaskSupervisorProfile {
+  loopMode: SelfIterationTaskSupervisorLoopMode
+  maxSupervisorTurns?: number
+  stopOnFirstFailure?: boolean
+  appendStrategy?: SelfIterationTaskSupervisorAppendStrategy
+}
+
 export type SelfIterationTaskResultStatus =
   | 'passed'
   | 'failed'
@@ -386,6 +538,10 @@ export interface SelfIterationTaskRequest {
   qualityPolicy: SelfIterationTaskQualityPolicy
   allowPromotion: boolean
   requiredEvidence?: SelfIterationTaskEvidenceKind[]
+  executionProfile?: SelfIterationTaskExecutionProfile
+  pluginProfile?: SelfIterationTaskPluginProfile
+  permissionProfile?: SelfIterationTaskPermissionProfile
+  supervisorProfile?: SelfIterationTaskSupervisorProfile
 }
 
 export interface SelfIterationTaskEvidence {
@@ -531,6 +687,10 @@ export interface SelfIterationTaskRunnerDispatch {
   maxRounds: number
   allowPromotion: boolean
   requiredEvidence: SelfIterationTaskEvidenceKind[]
+  executionProfile?: SelfIterationTaskExecutionProfile
+  pluginProfile?: SelfIterationTaskPluginProfile
+  permissionProfile?: SelfIterationTaskPermissionProfile
+  supervisorProfile?: SelfIterationTaskSupervisorProfile
   prompt: Nullable<string>
   blockingReasons: string[]
   nextActions: string[]

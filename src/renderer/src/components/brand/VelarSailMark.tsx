@@ -1,6 +1,8 @@
 import { StyleUtils } from '@utils'
 import { useEffect, useState, type ReactElement } from 'react'
 
+import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
+
 import styles from '@/styles/components/brand/VelarSailMark.module.css'
 
 const cx = StyleUtils.bindCx(styles)
@@ -50,26 +52,27 @@ function VelarSailMark({
       return
     }
 
-    let stopTimer = 0
-    let animationFrame = 0
+    const timers = new TimerScope({ name: 'VelarSailMark.steadyPulse' })
+    let stopTimer: Nullable<TimerLease> = null
+    let animationFrame: Nullable<TimerLease> = null
 
     const playPulse = (): void => {
-      window.clearTimeout(stopTimer)
-      window.cancelAnimationFrame(animationFrame)
+      stopTimer?.cancel()
+      animationFrame?.cancel()
       setIsSteadyPulseActive(false)
-      animationFrame = window.requestAnimationFrame(() => {
+      animationFrame = timers.nextFrame(() => {
         setIsSteadyPulseActive(true)
-        stopTimer = window.setTimeout(() => setIsSteadyPulseActive(false), STEADY_PULSE_DURATION_MS)
+        stopTimer = timers.after(STEADY_PULSE_DURATION_MS, () => {
+          setIsSteadyPulseActive(false)
+        })
       })
     }
 
     playPulse()
-    const interval = window.setInterval(playPulse, STEADY_PULSE_INTERVAL_MS)
+    timers.every(STEADY_PULSE_INTERVAL_MS, playPulse)
 
     return () => {
-      window.clearInterval(interval)
-      window.clearTimeout(stopTimer)
-      window.cancelAnimationFrame(animationFrame)
+      timers.dispose()
     }
   }, [shouldPulseSteady])
 

@@ -8,6 +8,7 @@ import { test } from 'bun:test'
 import type { ConfigService } from '../../../main/config/Service'
 import type { ExecutionService } from '../../../main/execution/domain/ExecutionService'
 import type { SoloExecutionService } from '../../../main/execution/Solo'
+import type { TeamExecutionService } from '../../../main/execution/team/Service'
 import {
   SelfIterationHeadlessRunnerAdapter,
   type SelfIterationTaskRunnerPort,
@@ -20,6 +21,7 @@ import {
   SelfIterationTaskGatewayAdapter,
 } from '../../../main/selfIteration/TaskGateway'
 import type { WorkspaceRootService } from '../../../main/workspace/domain'
+import { DefaultTeamMaxStepCount, DefaultTeamWorkerStepCount } from '../../../shared/constants/steps'
 import type {
   ExecutionRecord,
   SelfIterationAppendEventRequest,
@@ -102,6 +104,37 @@ const verifyRequest: SelfIterationTaskRequest = {
   requiredEvidence: ['diff', 'tests', 'quality-report'],
 }
 
+const supervisorProfiles = {
+  executionProfile: {
+    agentMode: 'solo' as const,
+    providerId: 'airjelly' as const,
+    modelId: 'auto',
+    thinkingDepth: 'balanced' as const,
+    maxSteps: 12,
+    maxRounds: 1,
+    timeoutMs: 1_800_000,
+  },
+  pluginProfile: {
+    enabledPluginIds: ['browser'],
+    disabledPluginIds: ['widget'],
+    pluginConfigRefs: ['builtin:self-iteration'],
+    allowInactivePluginSuggestions: true,
+  },
+  permissionProfile: {
+    approvalMode: 'low-risk-auto' as const,
+    allowHighRiskTools: false,
+    allowDestructiveGit: false,
+    allowOutsideWorkspaceWrite: false,
+    requireHumanConfirmationFor: ['full-access'],
+  },
+  supervisorProfile: {
+    loopMode: 'observe-only' as const,
+    maxSupervisorTurns: 6,
+    stopOnFirstFailure: true,
+    appendStrategy: 'on-blocker' as const,
+  },
+}
+
 test('buildSelfIterationTaskGatewayPlan marks verify mode ready', () => {
   const plan = buildSelfIterationTaskGatewayPlan(verifyRequest, '2026-05-18T10:00:00.000Z')
 
@@ -148,7 +181,7 @@ test('SelfIterationTaskGatewayAdapter prepares repair tasks for the internal run
   assert.equal(prepared.plan.status, 'ready')
   assert.equal(prepared.dispatch.status, 'prepared')
   assert.match(prepared.dispatch.prompt ?? '', /外部任务网关/)
-  assert.match(prepared.dispatch.prompt ?? '', /bun run quality:changed -- --suite <focused-suite>/)
+  assert.match(prepared.dispatch.prompt ?? '', /bun run quality:changed -- --quality-policy focused/)
   assert.equal(prepared.run.phase, 'plan')
   assert.match(prepared.run.currentStep, /runner execution/)
   assert.ok(prepared.nextActions.some((action) => action.includes('executeTaskRun')))
@@ -163,6 +196,7 @@ test('buildSelfIterationTaskRunnerDispatch prepares the internal AI handoff prom
       mode: 'full-loop',
       allowPromotion: true,
       requiredEvidence: ['diff', 'tests', 'runtime', 'target-chat'],
+      ...supervisorProfiles,
     },
     runId: 'run-42',
     sessionId: 'gateway-session',
@@ -174,8 +208,15 @@ test('buildSelfIterationTaskRunnerDispatch prepares the internal AI handoff prom
   assert.equal(dispatch.developerContext, 'self-iteration-workbench')
   assert.equal(dispatch.runId, 'run-42')
   assert.equal(dispatch.qualityCommand, 'bun run quality:changed')
+  assert.equal(dispatch.executionProfile?.providerId, 'airjelly')
+  assert.equal(dispatch.executionProfile?.maxSteps, 12)
+  assert.equal(dispatch.pluginProfile?.enabledPluginIds?.[0], 'browser')
+  assert.equal(dispatch.permissionProfile?.approvalMode, 'low-risk-auto')
+  assert.equal(dispatch.supervisorProfile?.appendStrategy, 'on-blocker')
   assert.match(dispatch.prompt ?? '', /任务 ID：self-task-dispatch/)
   assert.match(dispatch.prompt ?? '', /允许 promotion：yes/)
+  assert.match(dispatch.prompt ?? '', /执行 profile：solo \/ maxSteps=12 \/ thinking=balanced/)
+  assert.match(dispatch.prompt ?? '', /插件 profile：enabled=browser \/ disabled=widget/)
 })
 
 test('SelfIterationService exposes cursor-friendly run event tails', () => {
@@ -454,6 +495,26 @@ test('SelfIterationHeadlessRunnerAdapter executes a prepared dispatch through so
       ...verifyRequest,
       mode: 'repair',
       requiredEvidence: ['diff', 'tests'],
+      executionProfile: {
+        agentMode: 'solo',
+        providerId: 'airjelly',
+        modelId: 'auto',
+        thinkingDepth: 'deep',
+        maxSteps: 9,
+      },
+      permissionProfile: {
+        approvalMode: 'full-access',
+        allowHighRiskTools: true,
+        allowDestructiveGit: false,
+        allowOutsideWorkspaceWrite: false,
+        requireHumanConfirmationFor: [],
+      },
+      pluginProfile: {
+        enabledPluginIds: ['browser', 'widget', 'unknown-plugin'],
+        disabledPluginIds: ['widget'],
+        pluginConfigRefs: ['builtin:self-iteration'],
+        allowInactivePluginSuggestions: false,
+      },
     },
     runId: 'run-99',
     sessionId: 'gateway-session',
@@ -521,6 +582,7 @@ test('SelfIterationHeadlessRunnerAdapter executes a prepared dispatch through so
       },
       systemConfig: {
         maxSteps: 4,
+        thinkingDepth: 'fast',
       },
     } as unknown as ConfigService
   )
@@ -534,7 +596,12 @@ test('SelfIterationHeadlessRunnerAdapter executes a prepared dispatch through so
   assert.ok(captured.runParams)
   assert.equal(captured.runParams.sourceSessionId, 'gateway-session')
   assert.equal(captured.runParams.config.developerContext, 'self-iteration-workbench')
-  assert.equal(captured.runParams.config.model, 'gpt-test')
+  assert.equal(captured.runParams.config.provider, 'airjelly')
+  assert.equal(captured.runParams.config.model, 'auto')
+  assert.equal(captured.runParams.config.maxSteps, 9)
+  assert.equal(captured.runParams.config.thinkingDepth, 'deep')
+  assert.equal(captured.runParams.config.permissionApprovalMode, 'full-access')
+  assert.deepEqual(captured.runParams.config.promptFeatures, ['browser'])
   assert.deepEqual(captured.runParams.messages, [
     {
       role: 'user',
@@ -543,4 +610,330 @@ test('SelfIterationHeadlessRunnerAdapter executes a prepared dispatch through so
   ])
   assert.equal(ledger.events.at(-1)?.title, 'Internal AI runner completed')
   assert.equal(ledger.runs.get('run-99')?.phase, 'verify')
+})
+
+test('SelfIterationHeadlessRunnerAdapter loads workspace plugin profile config files', async () => {
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'velaros-plugin-profile-'))
+  try {
+    const profileDir = join(workspaceRoot, '.velaros', 'self-iteration', 'plugin-profiles')
+    mkdirSync(profileDir, { recursive: true })
+    writeFileSync(
+      join(profileDir, 'custom.json'),
+      JSON.stringify({
+        enabledPluginIds: ['office-document', 'widget'],
+        disabledPluginIds: ['browser'],
+        allowInactivePluginSuggestions: true,
+      })
+    )
+    const dispatch = buildSelfIterationTaskRunnerDispatch({
+      taskId: 'self-task-plugin-profile-file',
+      request: {
+        ...verifyRequest,
+        workspaceRoot,
+        mode: 'repair',
+        pluginProfile: {
+          enabledPluginIds: ['browser'],
+          disabledPluginIds: ['widget'],
+          pluginConfigRefs: ['custom'],
+          allowInactivePluginSuggestions: false,
+        },
+      },
+      runId: 'run-plugin-profile-file',
+      sessionId: 'gateway-plugin-profile-file',
+      generatedAt: '2026-05-18T12:00:00.000Z',
+    })
+    const ledger = new FakeSelfIterationTaskGatewayService()
+    ledger.runs.set('run-plugin-profile-file', {
+      id: 'run-plugin-profile-file',
+      sessionId: 'gateway-plugin-profile-file',
+      workspaceRoot,
+      objective: verifyRequest.objective,
+      status: 'paused',
+      phase: 'plan',
+      currentStep: '',
+      continuationBrief: '',
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      completedAt: null,
+    })
+    const captured: {
+      runParams?: Parameters<SoloExecutionService['run']>[0]
+    } = {}
+    const executionRecord: ExecutionRecord = {
+      id: 'execution-plugin-profile-file',
+      sourceSessionId: 'gateway-plugin-profile-file',
+      status: 'completed',
+      summary: 'plugin profile file done',
+      workspaceRoot,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      roleId: null,
+      roleLabel: null,
+      roleDescription: null,
+      awaitingConfirmation: null,
+      awaitingInput: null,
+      error: null,
+      currentTaskId: null,
+      tasks: [],
+      events: [],
+    }
+    const adapter = new SelfIterationHeadlessRunnerAdapter(
+      {
+        run: async (params: Parameters<SoloExecutionService['run']>[0]) => {
+          captured.runParams = params
+          return executionRecord
+        },
+      } as unknown as SoloExecutionService,
+      { abortSourceSession: () => undefined } as unknown as ExecutionService,
+      {
+        addRoot: () => [],
+      } as unknown as WorkspaceRootService,
+      {
+        chatConfig: {
+          provider: 'openai',
+          model: 'gpt-test',
+          apiKey: 'test-key',
+          baseURL: '',
+        },
+        systemConfig: {
+          maxSteps: 4,
+          thinkingDepth: 'fast',
+        },
+      } as unknown as ConfigService
+    )
+
+    const result = await adapter.execute(dispatch, ledger, { timeoutMs: 10_000 })
+
+    assert.equal(result.status, 'completed')
+    assert.deepEqual(captured.runParams?.config.promptFeatures, ['office-document', 'browser'])
+  } finally {
+    rmSync(workspaceRoot, { recursive: true, force: true })
+  }
+})
+
+test('SelfIterationHeadlessRunnerAdapter routes team profile through team runtime', async () => {
+  const dispatch = buildSelfIterationTaskRunnerDispatch({
+    taskId: 'self-task-team-runner',
+    request: {
+      ...verifyRequest,
+      mode: 'repair',
+      executionProfile: {
+        agentMode: 'team',
+        providerId: 'openrouter',
+        modelId: 'openrouter/auto',
+        teamProfileId: 'builtin',
+        thinkingDepth: 'balanced',
+        maxSteps: 16,
+      },
+    },
+    runId: 'run-team-1',
+    sessionId: 'gateway-team-session',
+    generatedAt: '2026-05-18T12:00:00.000Z',
+  })
+  const ledger = new FakeSelfIterationTaskGatewayService()
+  ledger.runs.set('run-team-1', {
+    id: 'run-team-1',
+    sessionId: 'gateway-team-session',
+    workspaceRoot: verifyRequest.workspaceRoot,
+    objective: verifyRequest.objective,
+    status: 'paused',
+    phase: 'plan',
+    currentStep: '',
+    continuationBrief: '',
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    completedAt: null,
+  })
+  const captured: {
+    teamRunParams?: Parameters<TeamExecutionService['run']>[0]
+  } = {}
+  const executionRecord: ExecutionRecord = {
+    id: 'execution-team-1',
+    sourceSessionId: 'gateway-team-session',
+    status: 'completed',
+    summary: 'team done',
+    workspaceRoot: verifyRequest.workspaceRoot,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    roleId: null,
+    roleLabel: null,
+    roleDescription: null,
+    awaitingConfirmation: null,
+    awaitingInput: null,
+    error: null,
+    currentTaskId: null,
+    tasks: [],
+    events: [],
+  }
+  const soloExecutionService = {
+    run: async () => {
+      throw new Error('team profile should not use solo runtime')
+    },
+  } as unknown as SoloExecutionService
+  const teamExecutionService = {
+    run: async (params: Parameters<TeamExecutionService['run']>[0]) => {
+      captured.teamRunParams = params
+      params.events.emitTextDelta('team runner finished')
+      return executionRecord
+    },
+  } as unknown as TeamExecutionService
+  const adapter = new SelfIterationHeadlessRunnerAdapter(
+    soloExecutionService,
+    { abortSourceSession: () => undefined } as unknown as ExecutionService,
+    {
+      addRoot: () => [],
+    } as unknown as WorkspaceRootService,
+    {
+      chatConfig: {
+        provider: 'openai',
+        model: 'gpt-test',
+        apiKey: 'test-key',
+        baseURL: '',
+      },
+      systemConfig: {
+        maxSteps: 4,
+        thinkingDepth: 'fast',
+      },
+    } as unknown as ConfigService,
+    teamExecutionService
+  )
+
+  const result = await adapter.execute(dispatch, ledger, { timeoutMs: 10_000 })
+
+  assert.equal(result.status, 'completed')
+  assert.equal(result.executionId, 'execution-team-1')
+  assert.equal(result.textPreview, 'team runner finished')
+  assert.equal(captured.teamRunParams?.config.orchestratorMode, 'on')
+  assert.equal(captured.teamRunParams?.config.provider, 'openrouter')
+  assert.equal(captured.teamRunParams?.config.model, 'openrouter/auto')
+  assert.equal(captured.teamRunParams?.config.maxSteps, 16)
+  assert.equal(captured.teamRunParams?.config.teamMaxSteps, DefaultTeamMaxStepCount)
+  assert.equal(captured.teamRunParams?.config.teamWorkerMaxSteps, DefaultTeamWorkerStepCount)
+  assert.equal(captured.teamRunParams?.config.teamModelMatrix?.balanced.planner.provider, 'auto')
+})
+
+test('SelfIterationHeadlessRunnerAdapter loads workspace team profile config files', async () => {
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'velaros-team-profile-'))
+  try {
+    const profileDir = join(workspaceRoot, '.velaros', 'self-iteration', 'team-profiles')
+    mkdirSync(profileDir, { recursive: true })
+    writeFileSync(
+      join(profileDir, 'custom.json'),
+      JSON.stringify({
+        teamWorkerMaxSteps: 5,
+        teamMaxSteps: 11,
+        strategies: {
+          balanced: {
+            planner: {
+              allowedModels: ['planner-special'],
+              maxSteps: 3,
+            },
+            coder: {
+              allowedModels: 'coder-a,coder-b',
+            },
+          },
+        },
+      })
+    )
+    const dispatch = buildSelfIterationTaskRunnerDispatch({
+      taskId: 'self-task-team-profile-file',
+      request: {
+        ...verifyRequest,
+        workspaceRoot,
+        mode: 'repair',
+        executionProfile: {
+          agentMode: 'team',
+          providerId: 'openrouter',
+          modelId: 'openrouter/auto',
+          teamProfileId: 'custom',
+          thinkingDepth: 'balanced',
+          maxSteps: 16,
+        },
+      },
+      runId: 'run-team-profile-file',
+      sessionId: 'gateway-team-profile-file',
+      generatedAt: '2026-05-18T12:00:00.000Z',
+    })
+    const ledger = new FakeSelfIterationTaskGatewayService()
+    ledger.runs.set('run-team-profile-file', {
+      id: 'run-team-profile-file',
+      sessionId: 'gateway-team-profile-file',
+      workspaceRoot,
+      objective: verifyRequest.objective,
+      status: 'paused',
+      phase: 'plan',
+      currentStep: '',
+      continuationBrief: '',
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      completedAt: null,
+    })
+    const captured: {
+      teamRunParams?: Parameters<TeamExecutionService['run']>[0]
+    } = {}
+    const executionRecord: ExecutionRecord = {
+      id: 'execution-team-profile-file',
+      sourceSessionId: 'gateway-team-profile-file',
+      status: 'completed',
+      summary: 'team profile file done',
+      workspaceRoot,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      roleId: null,
+      roleLabel: null,
+      roleDescription: null,
+      awaitingConfirmation: null,
+      awaitingInput: null,
+      error: null,
+      currentTaskId: null,
+      tasks: [],
+      events: [],
+    }
+    const adapter = new SelfIterationHeadlessRunnerAdapter(
+      {
+        run: async () => {
+          throw new Error('team profile should not use solo runtime')
+        },
+      } as unknown as SoloExecutionService,
+      { abortSourceSession: () => undefined } as unknown as ExecutionService,
+      {
+        addRoot: () => [],
+      } as unknown as WorkspaceRootService,
+      {
+        chatConfig: {
+          provider: 'openai',
+          model: 'gpt-test',
+          apiKey: 'test-key',
+          baseURL: '',
+        },
+        systemConfig: {
+          maxSteps: 4,
+          thinkingDepth: 'fast',
+        },
+      } as unknown as ConfigService,
+      {
+        run: async (params: Parameters<TeamExecutionService['run']>[0]) => {
+          captured.teamRunParams = params
+          return executionRecord
+        },
+      } as unknown as TeamExecutionService
+    )
+
+    const result = await adapter.execute(dispatch, ledger, { timeoutMs: 10_000 })
+
+    assert.equal(result.status, 'completed')
+    assert.equal(captured.teamRunParams?.config.teamMaxSteps, 11)
+    assert.equal(captured.teamRunParams?.config.teamWorkerMaxSteps, 5)
+    assert.deepEqual(
+      captured.teamRunParams?.config.teamModelMatrix?.balanced.planner.allowedModels,
+      ['planner-special']
+    )
+    assert.equal(captured.teamRunParams?.config.teamModelMatrix?.balanced.planner.maxSteps, 3)
+    assert.deepEqual(captured.teamRunParams?.config.teamModelMatrix?.balanced.coder.allowedModels, [
+      'coder-a',
+      'coder-b',
+    ])
+  } finally {
+    rmSync(workspaceRoot, { recursive: true, force: true })
+  }
 })

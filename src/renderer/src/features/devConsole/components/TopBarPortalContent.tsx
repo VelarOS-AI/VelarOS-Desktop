@@ -1,4 +1,4 @@
-import { ChatCircleTextIcon, GitBranchIcon } from '@phosphor-icons/react'
+import { ChatCircleTextIcon, FlowArrowIcon, GitBranchIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
 import type { ReactElement } from 'react'
 
@@ -18,6 +18,9 @@ export interface WorktreeGitChipProps {
 
 export interface TopBarPortalContentProps {
   worktreeGit: Nullable<WorktreeGitChipProps>
+  supervisorLaneOpen: boolean
+  supervisorLaneCount: number
+  onToggleSupervisorLane: () => void
   targetChatOpen: boolean
   onToggleTargetChat: () => void
 }
@@ -25,6 +28,9 @@ export interface TopBarPortalContentProps {
 /** 通过 `createPortal` 注入到 `DEV_CONSOLE_TOPBAR_CONTROLS_ID` 的右侧控件区。 */
 export function TopBarPortalContent({
   worktreeGit,
+  supervisorLaneOpen,
+  supervisorLaneCount,
+  onToggleSupervisorLane,
   targetChatOpen,
   onToggleTargetChat,
 }: TopBarPortalContentProps): ReactElement {
@@ -51,6 +57,21 @@ export function TopBarPortalContent({
   return (
     <Inline gap="sm" align="center" className={cx('topBarPortalRow')}>
       {worktreeGitStats}
+      <IconButton
+        variant="outline"
+        size="icon-sm"
+        label={t('devConsole.supervisorLaneToggle')}
+        title={
+          supervisorLaneCount > 0
+            ? `${t('devConsole.supervisorLaneToggle')} · ${supervisorLaneCount}`
+            : t('devConsole.supervisorLaneToggle')
+        }
+        aria-pressed={supervisorLaneOpen}
+        className={supervisorLaneOpen ? 'bg-muted/55 shadow-none' : 'shadow-none'}
+        onClick={onToggleSupervisorLane}
+      >
+        <FlowArrowIcon size={14} />
+      </IconButton>
       <IconButton
         variant="outline"
         size="icon-sm"

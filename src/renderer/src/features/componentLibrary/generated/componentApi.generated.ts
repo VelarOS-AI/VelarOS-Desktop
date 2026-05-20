@@ -1819,9 +1819,9 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     },
     {
       "name": "SettingsPanelDialog.size",
-      "description": "Default `lg` — wide forms use `xl` or `wide`",
+      "description": "默认 `md`；宽表单应显式使用 `lg`、`xl` 或 `wide`。",
       "type": "\"lg\" | \"md\" | \"xl\" | \"wide\" | \"viewport60\"",
-      "defaultValue": "'lg'"
+      "defaultValue": "'md'"
     },
     {
       "name": "SettingsPanelDialog.footer",

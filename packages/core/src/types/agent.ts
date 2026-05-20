@@ -19,6 +19,7 @@ import type {
 import type {
   PlanTaskDagContract,
   TeamExecutionPhase,
+  TeamModelMatrix,
   ThinkingDepth,
   WorkspaceTaskTarget,
 } from './team'
@@ -210,6 +211,9 @@ export interface AgentConfig {
   sessionId?: string
   tools?: string[]
   maxSteps?: number
+  teamMaxSteps?: number
+  teamWorkerMaxSteps?: number
+  teamModelMatrix?: TeamModelMatrix
   thinkingDepth?: ThinkingDepth
   permissionApprovalMode?: SessionPermissionApprovalMode
   grantedPermissions?: ToolPermission[]

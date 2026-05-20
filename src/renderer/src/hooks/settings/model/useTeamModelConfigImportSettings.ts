@@ -150,7 +150,7 @@ function createOpenRouterTeamConfigTemplate(): OpenRouterTeamConfigTemplate {
 
 function stripUndefinedFields<T extends UnknownRecord>(value: T): T {
   return Object.fromEntries(
-    Object.entries(value).filter(([, entryValue]) => entryValue !== undefined)
+    Object.entries(value).filter(([, entryValue]) => !isUndefined(entryValue))
   ) as T
 }
 

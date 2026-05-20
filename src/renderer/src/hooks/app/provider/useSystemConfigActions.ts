@@ -153,7 +153,7 @@ export function useSystemConfigActions({
           ...current.memoryEmbedding,
           ...patch,
           model:
-            patch.model === undefined
+            isUndefined(patch.model)
               ? current.memoryEmbedding.model
               : patch.model.trim(),
         },

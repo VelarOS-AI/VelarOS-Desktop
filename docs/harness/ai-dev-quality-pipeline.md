@@ -2,6 +2,18 @@
 
 > 本文定义 VelarOS 面向 AI 开发的质量管线目标架构。
 > 目标不是让每次改动都跑完整 `bun run check`，而是让 Codex、Cursor、Claude Code 等稳定外部 AI 以“开发者 / 老师”的身份，按同一套注册器、调度器、报告和文档同步协议，开发、观察、评估并优化 VelarOS 内部 AI 这套产品能力。
+> 外部 AI 接管人类 Dev Console 操作的完整控制平面，以 [external-agent-supervisor-control-plane.md](./external-agent-supervisor-control-plane.md) 为准；本文保留质量管线和已落地任务网关状态。
+
+## 主线校准
+
+这套系统的最终目标不是“多一个 CLI 或 HTTP 入口”，而是让外部 AI supervisor 逐步代替人类开发者完成 Dev Console 里的监督工作：观察内部 AI、打断停止、追加消息、提供授权、启停插件、切换 Solo / Team / 模型 / maxSteps、运行模块化测试、分析失败并发起 repair。
+
+因此本文中的 CLI、HTTP、MCP 风格 tools 都只是 transport。稳定目标是同一套 supervisor control plane：
+
+- 人在页面中能做的 debug / 监督动作，外部 AI 也要能通过结构化 API 做。
+- 外部 AI 做过的动作必须写入账本，并实时反馈到 Dev Console。
+- 页面主区域展示内部 AI 执行状态；右侧 Supervisor Lane 展示外部 AI 的观察摘要、决策、工具调用和下一步等待条件。
+- 质量管线负责裁判和证据，不替代 supervisor loop。
 
 ## 目标
 
@@ -511,18 +523,47 @@ interface SelfIterationRunEventTail {
 
 当前已落地 P2 的第十三段：`SelfIterationTaskResult`、`SelfIterationTaskStatus` 和 `SelfIterationTaskExecutionResult` 都包含 `evaluation`，即 `velaros.selfIterationTaskEvaluation`。它用确定性规则把 runner 状态和质量证据归因为 `passed`、`needs-repair` 或 `blocked`，并输出 `primaryCategory`，例如 `test-failure`、`implementation-failure`、`tool-failure`、`permission-blocked`、`runtime-issue`、`documentation-gap`、`quality-evidence-missing` 或 `quality-evidence-stale`。外部 AI 下一轮任务应优先使用 `evaluation.outcome`、`primaryCategory`、`signals` 和 `nextActions`，而不是重新猜失败原因；CLI/HTTP gateway 与 app IPC runner 应保持同一套分类语义。
 
-当前已落地 P2 的第十四段：应用主进程会在 development 宿主实例中启动 `SelfIterationAppTaskServer`，默认绑定 `127.0.0.1:8788`，可用 `VELAROS_SELF_ITERATION_APP_GATEWAY=off` 关闭，或用 `VELAROS_SELF_ITERATION_APP_GATEWAY_HOST` / `VELAROS_SELF_ITERATION_APP_GATEWAY_PORT` 覆盖监听地址。它提供 `/health`、`GET /tasks/latest?workspaceRoot=<path>`、`GET /tasks/:taskId?workspaceRoot=<path>`、`POST /tasks/plan`、`POST /tasks/prepare`、`POST /tasks/execute`、`POST /runs/events` 和 `POST /runs/abort`。这个 app-local HTTP gateway 直接调用 `SelfIterationService.executeTaskRun()`，所以外部 AI 可以通过 HTTP 发起真实内部 AI runner 执行，再通过 task status GET 接口读取统一状态面，通过 `/runs/events` 增量观察 run ledger，必要时用 `/runs/abort` 做受控中止。它与独立 `task-server` 的定位不同：独立 server 适合无应用进程时生成 artifact 和 dispatch；app-local server 适合连接正在运行的 VelarOS 主进程执行内部 AI。
+当前已落地 P2 的第十四段：应用主进程会在 development 宿主实例中启动 `SelfIterationAppTaskServer`，默认绑定 `127.0.0.1:8788`，可用 `VELAROS_SELF_ITERATION_APP_GATEWAY=off` 关闭，或用 `VELAROS_SELF_ITERATION_APP_GATEWAY_HOST` / `VELAROS_SELF_ITERATION_APP_GATEWAY_PORT` 覆盖监听地址。它提供 `/health`、`GET /tasks/latest?workspaceRoot=<path>`、`GET /tasks/:taskId?workspaceRoot=<path>`、`POST /tasks/plan`、`POST /tasks/prepare`、`POST /tasks/execute`、`POST /tasks/:taskId/append-message`、`POST /tasks/:taskId/approval`、`POST /tasks/:taskId/quality`、`POST /tasks/:taskId/execution-profile`、`POST /tasks/:taskId/permission-profile`、`POST /tasks/:taskId/plugin-profile`、`POST /runs/events` 和 `POST /runs/abort`。这个 app-local HTTP gateway 直接调用 `SelfIterationService.executeTaskRun()`，所以外部 AI 可以通过 HTTP 发起真实内部 AI runner 执行，再通过 task status GET 接口读取统一状态面，通过 `/runs/events` 增量观察 run ledger，必要时用 `/runs/abort` 做受控中止。它与独立 `task-server` 的定位不同：独立 server 适合无应用进程时生成 artifact 和 dispatch；app-local server 适合连接正在运行的 VelarOS 主进程执行内部 AI。
 
 当前已落地 P2 的第十五段：app-local `POST /tasks/execute` 会把真实执行结果写入 `.velaros/self-iteration/tasks/<task-id>/`，包括 `input.json`、`request.json`、`adapter-plan.json`、`runner-dispatch.json`、`runner-execution.json`、`quality-evidence.json`、`evaluation.json`、`app-execution.json`、`result.json` 和 `task.json`，并更新 `.velaros/self-iteration/latest-task.json`。返回体同步包含 `status`、`result`、`artifacts`、`execution`、`evaluation`、`runnerExecution` 和 `qualityEvidence`。之后外部 AI 可以用 app-local `GET /tasks/latest?workspaceRoot=<path>` 或 `GET /tasks/:taskId?workspaceRoot=<path>` 轮询同一份 status envelope；也能用 `bun run self-iteration:task-status -- --task-id <task-id> --full --json` 读取同一个 artifact 状态面。
 
-当前已落地 P2 的第十六段：`bun run self-iteration:task-client` 是给外部 AI / IDE 使用的轮询客户端协议。`submit --file <request.json> --poll --json` 会把任务提交到 app-local `POST /tasks/execute`，再按 `GET /tasks/:taskId?workspaceRoot=<path>` 轮询统一状态面；`status` / `watch` 可读取或等待已有任务；`observe --workspace-root <path> --task-id <id> --json` 会把 task status、decision 和内部 run event tail 合并成 `velaros.selfIterationSupervisorObservation`，用于外部 AI 像老师一样观察内部 AI 的执行过程。返回体固定包含 `decision`：`stop-passed` 表示质量已通过，`repair` 会生成可再次提交给 `POST /tasks/execute` 的 `decision.repairRequest`，`provide-input` 表示等待外部补充，`inspect-blocker` 表示需要先处理阻塞。`repair --workspace-root <path> --task-id <id> --poll --json` 会读取当前状态、生成 repair request 并直接提交下一轮任务，把“观察 -> 归因 -> repair 下发”收成一个外部 AI 可调用的单步命令。这个脚本不替代外部 AI 的判断，也不让内部 AI 自己调度自己；它只是把外部 AI 的“观察、等待、归因、发起下一轮 repair”动作标准化。
+当前已落地 P2 的第十六段：`bun run self-iteration:task-client` 是给外部 AI / IDE 使用的轮询客户端协议。`submit --file <request.json> --poll --json` 会把任务提交到 app-local `POST /tasks/execute`，再按 `GET /tasks/:taskId?workspaceRoot=<path>` 轮询统一状态面；`status` / `watch` 可读取或等待已有任务；`observe --workspace-root <path> --task-id <id> --json` 会把 task status、decision 和内部 run event tail 合并成 `velaros.selfIterationSupervisorObservation`，用于外部 AI 像老师一样观察内部 AI 的执行过程。返回体固定包含 `decision`：`stop-passed` 表示质量已通过，`repair` 会生成可再次提交给 `POST /tasks/execute` 的 `decision.repairRequest`，`provide-input` 表示等待外部补充，`inspect-blocker` 表示需要先处理阻塞。`repair --workspace-root <path> --task-id <id> --poll --json` 会读取当前状态和最新 supervisor controls，生成 repair request 并直接提交下一轮任务，把“观察 -> 归因 -> profile 调参 -> repair 下发”收成一个外部 AI 可调用的单步命令。`record-supervisor-turn`、`append-message`、`provide-approval`、`run-quality` 和 `set-execution-profile` / `set-permission-profile` / `set-plugin-profile` 会把外部 supervisor 的循环摘要和控制动作写入 run ledger。这个脚本不替代外部 AI 的判断，也不让内部 AI 自己调度自己；它只是把外部 AI 的“观察、记录判断、等待、归因、追加上下文、授权记录、质量验证、调参、发起下一轮 repair”动作标准化。
 
 当前已落地 P2 的第十七段：Dev Console 观测台会从 workspace 级 self-iteration run ledger 中推导最新外部任务 decision，并在聊天流顶部显示“外部任务决策”卡片；后台控制台也会出现对应的外部任务事件行。`needs-repair` / `failed` 场景会生成同构的 repair request，人工可以一键把它注入输入框做调试；真正的自动下一轮仍应由外部 AI 通过 `task-client` / app-local gateway 发起，Dev Console 不承担任务调度职责。
 
-- 增加 MCP 风格入口。
-- 把任务请求转成真实 self-iteration run。
-- 允许外部 AI 查询 run 状态、读取证据、请求停止。
-- 支持 `qualityPolicy=changed|focused|full`。
+当前已落地 P2 的第十八段：`qualityPolicy=focused` 不再生成 `<focused-suite>` 占位命令，而是统一落到 `bun run quality:changed -- --quality-policy focused`。质量选择器会跳过 always-run 大门禁，只保留直接命中 changed files 的 focused suite；外部 AI 可以先用 focused 快速验证 repair，再用普通 `quality:changed` 补完整 changed-files 门禁。
+
+当前已落地 P2 的第十九段：质量报告会生成 `docs-sync.md` / `docs-sync.json`，把 `documentationCandidates`、已改文档和待判断文档分开输出。外部 AI 在最终报告或 repair 任务里应引用这份 artifact，说明文档已同步、无需同步的理由，或下一轮要补的文档项。
+
+当前已落地 P2 的第二十段：`bun run self-iteration:task-tools -- list --json` 会输出 MCP 风格的外部 AI supervisor 工具清单，包含 `velaros_self_iteration_submit_task`、`status_task`、`watch_task`、`observe_task`、`append_message`、`provide_approval`、`run_quality`、`set_execution_profile`、`set_permission_profile`、`set_plugin_profile`、`repair_task`、`abort_run` 和 `health` 的描述与 JSON Schema 入参。`bun run self-iteration:task-tools -- call --name <tool> --input <json> --json` 可以执行单个工具调用；它只是一层薄适配，底层仍复用 app-local gateway 和 `task-client`，不会让内部 AI 自己调度自己。
+
+### P2.5：Supervisor 控制平面补齐
+
+下一段主线按 [external-agent-supervisor-control-plane.md](./external-agent-supervisor-control-plane.md) 推进。当前缺口不是更多测试脚本，而是让外部 AI 具备页面同等控制能力：
+
+- 扩展 task request：支持 `executionProfile`、`pluginProfile`、`permissionProfile`、`supervisorProfile`。
+- 扩展 CLI / HTTP / tools：支持 append message、approval、supervisor turn、execution profile、permission profile、plugin profile、quality run 和 promotion handoff。
+- 让所有外部 AI 控制动作写入 supervisor event stream，并能被 `observe_task` 和 Dev Console 读取。
+- 将 Dev Console 右侧小聊天框改造成 Supervisor Lane，展示外部 AI 的观察摘要、决策、工具调用、等待条件和结果。
+- 将 Solo / Team、模型、maxSteps、思考深度、插件开关和会话权限从任务请求贯穿到内部 runner。
+
+当前已落地 P2.5 的第一段：任务请求和 runner dispatch 已支持 `executionProfile`、`pluginProfile`、`permissionProfile`、`supervisorProfile`。`quality:task-template` 和 self-iteration fixtures 会生成默认 profile；`task-tools list --json` 对 submit task 入参内联 profile schema，外部 AI 可以直接知道可传的 Solo / Team、模型、思考深度、maxSteps、插件、权限和 supervisor 参数；`repair_task` 会继承原任务 profile，避免外部 supervisor 在第二轮修复时丢失控制策略。
+
+当前已落地 P2.5 的第二段：app-local headless runner 已把 `executionProfile.providerId`、`modelId`、`thinkingDepth`、`maxSteps` 和 `timeoutMs` 用到 Solo 执行配置中，也会把 `permissionProfile.approvalMode` 映射成内部 Agent 的会话级权限策略。外部 supervisor 选择 `low-risk-auto` 时只自动批准低风险确认；选择 `full-access` 时下一轮内部 runner 会进入完全访问模式，自动批准高风险确认。`pluginProfile.enabledPluginIds` / `disabledPluginIds` / `pluginConfigRefs` 会解析成内部 Agent 的 prompt feature 开关，决定下一轮是否暴露 Browser / Office / Widget 等已知插件工具；`pluginConfigRefs` 支持 `builtin:self-iteration`、`builtin:browser`、`builtin:office`、`builtin:widget`，也支持 `.velaros/self-iteration/plugin-profiles/<id>.json` 和工作区内 `file:<path>`。这只控制本次会话能力快照，不自动启动插件、不写全局设置。`supervisorProfile` 已进入 dispatch、latest-task 指针和 run ledger；Supervisor Lane event stream 热控制仍属于下一段。
+
+当前已落地 P2.5 的第二点五段：`executionProfile.agentMode` 已进入 app-local headless runner 的执行路由。`solo` 会继续走 `SoloExecutionService`；`team` 会走现有 `TeamExecutionService`，并复用同一份模型、思考深度、maxSteps、权限和插件 prompt feature 配置。`teamProfileId` 支持 `system` / `current` / 空值使用当前系统 Team 矩阵，`builtin` / `builtin:openrouter` 使用系统内置 Team 矩阵和默认 Team 步数，也支持工作区 profile registry：安全 id 会加载 `.velaros/self-iteration/team-profiles/<id>.json`，`file:<path>` 会加载工作区内显式 JSON 文件。JSON 格式复用 Team/OpenRouter 配置导入模板里的 `teamWorkerMaxSteps`、`teamMaxSteps` 和 `strategies` / `teamModelMatrix`。该覆盖只存在于当前内部 runner 的 `AgentConfig` 快照，不会写回全局设置。
+
+当前已落地 P2.5 的第三段：外部 supervisor 现在可以通过 app-local `POST /tasks/:taskId/append-message`、CLI `bun run self-iteration:task-client -- append-message --workspace-root <path> --task-id <id> --message <text> --json`，或 MCP 风格工具 `velaros_self_iteration_append_message`，向内部 run ledger 追加一条可审计消息。该消息会被标记为 `append-message` / `ledger-only`，可被 `/runs/events` 和 `observe_task` 读到，用于 Supervisor Lane 后续展示外部 AI 的补充、打断理由或下一轮控制意图；它还不是实时模型输入注入。
+
+当前已落地 P2.5 的第四段：外部 supervisor 现在可以通过 app-local `POST /tasks/:taskId/execution-profile`、`POST /tasks/:taskId/permission-profile`、`POST /tasks/:taskId/plugin-profile`，或 CLI / tool 对应的 `set-execution-profile`、`set-permission-profile`、`set-plugin-profile`，把本轮会话的执行、权限、插件控制意图写入 run ledger。这些动作返回 `velaros.selfIterationSupervisorControlResult`，当前同样是 `delivery=ledger-only`，用于先完成“外部 AI 做过什么，页面和 observe_task 可见”的闭环；`observe` 和 `repair` 会读取最新 profile 控制事件并覆盖下一轮 repair request。实时热更新正在运行的 runner、插件系统和权限判定仍在下一段继续打通。
+
+当前已落地 P2.5 的第五段：外部 supervisor 可以通过 app-local `POST /tasks/:taskId/approval`、CLI `provide-approval` 或工具 `velaros_self_iteration_provide_approval` 记录一次批准或拒绝。请求包含 `decision=approved|denied`、`riskLevel=low|high`、可选 `approvalId`、目标和理由；返回同样是 `velaros.selfIterationSupervisorControlResult`。`observe_task.supervisorControls` 会把 approval 与 append / profile change 一起提炼成结构化控制轨迹，方便 Dev Console Supervisor Lane 直接展示。当前该能力仍是账本版，不会实时释放正在等待的内部工具调用。
+
+当前已落地 P2.5 的第六段：外部 supervisor 可以通过 app-local `POST /tasks/:taskId/supervisor-turn`、CLI `record-supervisor-turn` 或工具 `velaros_self_iteration_record_supervisor_turn` 记录一轮外部 AI 监督摘要。它包含 `observed`、`decision`、`actionSummary`、`reasonSummary`、`result` 和 `nextWatch`，用于让页面、人类和后续外部 AI 看清“老师”为什么打断、追加、授权、跑测试或下发 repair。这里刻意不记录模型私有 chain-of-thought，只记录可审计的调试决策轨迹。
+
+当前已落地 P2.5 的第七段：外部 supervisor 可以通过 CLI `run-quality` 或工具 `velaros_self_iteration_run_quality` 在源码工作区运行模块化质量管线，再通过 app-local `POST /tasks/:taskId/quality` 把结果写入内部 run ledger。第一版支持 `--suite` 精确指定模块、`--changed` / `--all`、`--quality-policy`、`--base` 和 `--bail`，返回体会包含质量 run id、状态、报告产物和失败摘要。这个动作标记为 `delivery=external-executed`，用于证明“外部 AI 何时跑了哪组测试，以及结果如何”；它不让主进程直接执行任意 shell。
+
+当前已落地 P2.5 的第八段：Dev Console 右侧 `Supervisor Lane` 已接入外部 supervisor 控制轨迹。它从 self-iteration run ledger 中抽取 `record-supervisor-turn`、`abort-run`、`append-message`、`provide-approval`、`run-quality` 和 profile change 事件，按时间线展示观察、决定、动作摘要、停止请求、来源、投递方式、task/run、质量 run、授权结果和配置摘要。这样外部 AI 通过 CLI / HTTP / tool 做过的监督动作能回显到页面，人工可以随时观察和接管。
 
 ### P3：AI 评估和持续优化
 

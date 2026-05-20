@@ -4,7 +4,9 @@ import type {
   SelfIterationEventRecord,
   SelfIterationTaskEvaluation,
   SelfIterationTaskEvidenceKind,
+  SelfIterationTaskQualityEvidence,
   SelfIterationTaskRequest,
+  SelfIterationTaskRunnerExecution,
 } from '@shared/types'
 
 export type SelfIterationExternalTaskDecisionAction =
@@ -20,13 +22,26 @@ export interface SelfIterationExternalTaskDecision {
   createdAt: number
   recommendedAction: SelfIterationExternalTaskDecisionAction
   resultStatus: string
+  runId: Nullable<string>
+  runnerStatus: Nullable<string>
   outcome: string
   primaryCategory: string
   confidence: string
   summary: string
+  signals: string[]
   nextActions: string[]
   request: Nullable<SelfIterationTaskRequest>
+  qualityEvidence: Nullable<SelfIterationTaskQualityEvidence>
+  recentEvents: SelfIterationExternalTaskEventSummary[]
   repairRequest: Nullable<SelfIterationTaskRequest>
+}
+
+export interface SelfIterationExternalTaskEventSummary {
+  id: string
+  kind: SelfIterationEventRecord['kind']
+  title: string
+  summary: Nullable<string>
+  createdAt: number
 }
 
 function asString(value: unknown): Nullable<string> {
@@ -49,6 +64,24 @@ function isTaskEvaluation(value: unknown): value is SelfIterationTaskEvaluation 
   return (
     !!evaluation &&
     evaluation.kind === 'velaros.selfIterationTaskEvaluation' &&isString(evaluation.outcome) &&isString(evaluation.primaryCategory) &&isString(evaluation.confidence) &&isString(evaluation.summary)
+  )
+}
+
+function isTaskQualityEvidence(value: unknown): value is SelfIterationTaskQualityEvidence {
+  const evidence = asRecord(value)
+  return (
+    !!evidence &&
+    evidence.kind === 'velaros.selfIterationTaskQualityEvidence' &&
+    isString(evidence.status)
+  )
+}
+
+function isTaskRunnerExecution(value: unknown): value is SelfIterationTaskRunnerExecution {
+  const execution = asRecord(value)
+  return (
+    !!execution &&
+    execution.kind === 'velaros.selfIterationTaskRunnerExecution' &&
+    isString(execution.status)
   )
 }
 
@@ -82,6 +115,40 @@ function requestForTask(
     if (isTaskRequest(payload.request)) return payload.request
     const dispatchRequest = requestFromDispatch(payload.dispatch)
     if (dispatchRequest) return dispatchRequest
+  }
+
+  return null
+}
+
+function taskIdForEvent(event: SelfIterationEventRecord): Nullable<string> {
+  const payload = asRecord(event.payload)
+  if (!payload) return null
+  const taskId = asString(payload.taskId)
+  if (taskId) return taskId
+  const dispatch = asRecord(payload.dispatch)
+  return asString(dispatch?.taskId)
+}
+
+function recentEventsForTask(
+  events: readonly SelfIterationEventRecord[],
+  taskId: string
+): SelfIterationExternalTaskEventSummary[] {
+  return events
+    .filter((event) => taskIdForEvent(event) === taskId)
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, 4)
+    .map((event) => ({
+      id: event.id,
+      kind: event.kind,
+      title: event.title,
+      summary: event.summary,
+      createdAt: event.createdAt,
+    }))
+}
+
+function firstPresentString(values: ReadonlyArray<LooseOptional<string>>): Nullable<string> {
+  for (const value of values) {
+    if (isString(value) && !value.isBlank) return value
   }
 
   return null
@@ -147,6 +214,12 @@ export function pickLatestExternalTaskDecision(
     if (!taskId || !evaluation) continue
 
     const request = requestForTask(orderedEvents, taskId)
+    const runnerExecution = isTaskRunnerExecution(payload?.runnerExecution)
+      ? payload.runnerExecution
+      : null
+    const qualityEvidence = isTaskQualityEvidence(payload?.qualityEvidence)
+      ? payload.qualityEvidence
+      : null
     const resultStatus = resultStatusForEvaluation(evaluation)
     const recommendedAction = actionFor(resultStatus, evaluation)
     return {
@@ -154,12 +227,17 @@ export function pickLatestExternalTaskDecision(
       createdAt: event.createdAt,
       recommendedAction,
       resultStatus,
+      runId: firstPresentString([evaluation.runId, runnerExecution?.runId, qualityEvidence?.runId]),
+      runnerStatus: toNullable(runnerExecution?.status),
       outcome: evaluation.outcome,
       primaryCategory: evaluation.primaryCategory,
       confidence: evaluation.confidence,
       summary: evaluation.summary,
+      signals: evaluation.signals,
       nextActions: evaluation.nextActions,
       request,
+      qualityEvidence,
+      recentEvents: recentEventsForTask(orderedEvents, taskId),
       repairRequest: buildRepairRequest(taskId, request, evaluation),
     }
   }

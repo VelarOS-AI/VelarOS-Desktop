@@ -120,7 +120,8 @@ class MainComposition {
           executionRuntime.soloExecutionService,
           executionRuntime.executionService,
           workspaceRuntime.workspaceRootService,
-          configService
+          configService,
+          executionRuntime.teamExecutionService
         )
       ),
       knowledgeService: new KnowledgeService(knowledgeRuntime.knowledgeDomainService),

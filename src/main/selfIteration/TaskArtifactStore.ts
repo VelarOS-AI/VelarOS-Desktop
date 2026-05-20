@@ -452,6 +452,12 @@ class SelfIterationTaskArtifactStore {
       completedAt: toNullable(status.result.completedAt),
       requestMode: status.request.mode,
       objective: status.request.objective,
+      profiles: {
+        execution: toNullable(status.request.executionProfile),
+        plugin: toNullable(status.request.pluginProfile),
+        permission: toNullable(status.request.permissionProfile),
+        supervisor: toNullable(status.request.supervisorProfile),
+      },
       runner: status.runner,
       evaluation: {
         outcome: status.evaluation.outcome,

@@ -237,6 +237,11 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.rare,
     summary: '运行外部 AI supervisor client，支持 submit/status/watch/observe/repair。',
   },
+  'self-iteration:task-tools': {
+    category: CATEGORY_LABELS.selfIteration,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '输出外部 AI 可调用的 MCP 风格任务工具清单，并执行单个工具调用。',
+  },
   'self-iteration:task-server': {
     category: CATEGORY_LABELS.selfIteration,
     audience: AUDIENCE_LABELS.rare,

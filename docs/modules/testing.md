@@ -72,6 +72,7 @@ AI 修改代码时的长期目标架构见 [AI 开发质量管线](../harness/ai
 ```text
 bun run quality:select   # 只根据当前 git changes 输出将要运行的 suite
 bun run quality:changed  # 运行 changed-files 选择出的 suite，并写入 .velaros/test-runs/<run-id>/
+bun run quality:changed -- --quality-policy focused # 只跑直接命中改动的 focused suite，跳过 always-run 大门禁
 bun run quality:all      # 按资源锁调度注册器中的全部 suite
 bun run quality:report   # 重建最近一次质量报告的 summary / html
 bun run quality:status   # 读取 latest.json，输出给外部 AI 使用的质量状态
@@ -83,7 +84,7 @@ bun run quality:task-template # 生成自我迭代任务请求 JSON 草稿
 
 `quality:changed` 已支持基础资源锁调度：独占 suite 先单独运行，允许并发且没有共享锁的 suite 会在 `quality.config.mjs` 的 `maxConcurrency` 限制内并发运行。
 
-声明了 JUnit 报告的 `bun test` suite 会把 XML 产物写入 `.velaros/test-runs/<run-id>/junit/`，并在 `summary.md` 与 `run.json` 中记录路径、测试总数、失败数、跳过数和失败用例摘要。
+声明了 JUnit 报告的 `bun test` suite 会把 XML 产物写入 `.velaros/test-runs/<run-id>/junit/`，并在 `summary.md` 与 `run.json` 中记录路径、测试总数、失败数、跳过数和失败用例摘要。每次报告还会生成 `docs-sync.md` / `docs-sync.json`，列出候选文档、已改文档和仍需人工判断的文档同步项。
 
 失败报告会额外写入 `failureCategory`、`diagnostic.summary`、`nextActions` 和 run 级 `qualityAssessment`。AI 处理失败时先读 `qualityAssessment.nextActions`，再打开对应 suite log / JUnit 失败用例。
 

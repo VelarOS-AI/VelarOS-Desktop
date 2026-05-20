@@ -281,6 +281,124 @@
   @apply relative flex min-h-0 flex-1 overflow-hidden;
 }
 
+.supervisorLanePane {
+  @apply flex h-full min-h-0 w-full min-w-0 flex-col bg-white;
+}
+
+.supervisorLaneHeader {
+  @apply flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3;
+  border-color: rgba(15, 15, 15, 0.06);
+}
+
+.supervisorLaneHeaderCopy {
+  @apply min-w-0;
+}
+
+.supervisorLaneTitle {
+  @apply font-semibold text-foreground;
+  font-size: var(--ui-font-heading);
+  line-height: var(--ui-line-compact);
+}
+
+.supervisorLaneSubtitle {
+  @apply mt-1 truncate text-muted-foreground;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-default);
+}
+
+.supervisorLaneList {
+  @apply flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 py-3;
+}
+
+.supervisorLaneEmpty {
+  @apply flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
+.supervisorLaneItem {
+  @apply flex min-w-0 items-start gap-3 border bg-white px-3 py-3;
+  border-radius: var(--ui-radius-control);
+  border-color: rgba(15, 15, 15, 0.08);
+  box-shadow: var(--shadow-xs);
+}
+
+.supervisorLaneIcon {
+  @apply flex h-8 w-8 shrink-0 items-center justify-center text-muted-foreground;
+  border-radius: var(--ui-radius-round);
+  background: rgba(17, 17, 17, 0.04);
+}
+
+.supervisorLaneIconActive {
+  color: var(--status-blue);
+  background: rgba(37, 99, 235, 0.08);
+}
+
+.supervisorLaneIconSuccess {
+  color: var(--status-green);
+  background: rgba(22, 163, 74, 0.08);
+}
+
+.supervisorLaneIconWarning {
+  color: var(--status-orange);
+  background: rgba(234, 88, 12, 0.08);
+}
+
+.supervisorLaneIconError {
+  color: var(--status-red);
+  background: rgba(220, 38, 38, 0.08);
+}
+
+.supervisorLaneItemBody {
+  @apply min-w-0 flex-1;
+}
+
+.supervisorLaneItemHeader {
+  @apply flex min-w-0 items-center justify-between gap-2;
+}
+
+.supervisorLaneItemTitle {
+  @apply min-w-0 truncate font-semibold text-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+}
+
+.supervisorLaneTime,
+.supervisorLaneAction {
+  @apply shrink-0 text-muted-foreground;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+}
+
+.supervisorLaneAction {
+  @apply mt-0.5 font-mono;
+}
+
+.supervisorLaneSummary {
+  @apply mt-2 break-words text-muted-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
+.supervisorLaneDetails {
+  @apply mt-2 grid min-w-0 gap-x-2 gap-y-1;
+  grid-template-columns: minmax(4.25rem, auto) minmax(0, 1fr);
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+}
+
+.supervisorLaneDetail {
+  @apply contents;
+}
+
+.supervisorLaneDetail dt {
+  @apply text-muted-foreground;
+}
+
+.supervisorLaneDetail dd {
+  @apply min-w-0 truncate font-medium text-foreground;
+}
+
 .targetChatComposerHint {
   @apply truncate text-muted-foreground;
   max-width: 12rem;
@@ -512,6 +630,45 @@
 
 .externalTaskDecisionActions {
   @apply flex shrink-0 flex-wrap items-center justify-end gap-2;
+}
+
+.externalTaskDecisionCard {
+  @apply flex-col items-stretch;
+}
+
+.externalTaskDecisionHeader {
+  @apply flex min-w-0 items-center justify-between gap-3;
+}
+
+.externalTaskDecisionDetails {
+  @apply grid min-w-0 gap-2;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+}
+
+.externalTaskDecisionSection {
+  @apply min-w-0 rounded-md px-2 py-1.5 text-muted-foreground;
+  background: rgba(17, 17, 17, 0.03);
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+}
+
+.externalTaskDecisionSectionTitle {
+  @apply mb-1 block font-semibold text-foreground;
+}
+
+.externalTaskDecisionPath {
+  @apply block min-w-0 truncate font-mono;
+}
+
+.externalTaskDecisionEvidence {
+  @apply grid min-w-0 gap-2 text-muted-foreground;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+}
+
+.externalTaskDecisionEvidenceColumn {
+  @apply min-w-0;
 }
 
 .targetRuntimeLocation {

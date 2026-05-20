@@ -5,5 +5,33 @@
   "maxRounds": 1,
   "qualityPolicy": "changed",
   "allowPromotion": false,
-  "requiredEvidence": ["diff", "tests", "docs", "quality-report"]
+  "requiredEvidence": ["diff", "tests", "docs", "quality-report"],
+  "executionProfile": {
+    "agentMode": "solo",
+    "providerId": "airjelly",
+    "modelId": "auto",
+    "thinkingDepth": "balanced",
+    "maxSteps": 12,
+    "maxRounds": 1,
+    "timeoutMs": 1800000
+  },
+  "pluginProfile": {
+    "enabledPluginIds": [],
+    "disabledPluginIds": [],
+    "pluginConfigRefs": [],
+    "allowInactivePluginSuggestions": true
+  },
+  "permissionProfile": {
+    "approvalMode": "low-risk-auto",
+    "allowHighRiskTools": false,
+    "allowDestructiveGit": false,
+    "allowOutsideWorkspaceWrite": false,
+    "requireHumanConfirmationFor": ["full-access", "plugin-enable"]
+  },
+  "supervisorProfile": {
+    "loopMode": "observe-only",
+    "maxSupervisorTurns": 6,
+    "stopOnFirstFailure": true,
+    "appendStrategy": "on-blocker"
+  }
 }

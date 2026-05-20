@@ -84,6 +84,7 @@ function buildBrief(rootDir, run, options) {
     requiredSuites: run.selection?.requiredSuites ?? [],
     skippedSuites: run.selection?.skippedSuites ?? [],
     documentationCandidates: run.selection?.documentationCandidates ?? [],
+    docsSync: run.docsSync ?? null,
     testSummary: run.testSummary ?? null,
     qualityAssessment: assessment,
     suites: run.suites.map((suite) => ({
@@ -154,6 +155,18 @@ function renderMarkdownBrief(brief) {
     markdownList(brief.documentationCandidates)
   )
 
+  if (brief.docsSync) {
+    lines.push(
+      '',
+      '## Docs Sync',
+      '',
+      `- Status: ${brief.docsSync.status}`,
+      `- Pending review: ${
+        brief.docsSync.pendingDocs?.length ? brief.docsSync.pendingDocs.join(', ') : 'none'
+      }`
+    )
+  }
+
   if (brief.qualityAssessment.failedSuites?.length) {
     lines.push('', '## Failed Suites', '')
     for (const suite of brief.qualityAssessment.failedSuites) {
@@ -179,7 +192,9 @@ function renderMarkdownBrief(brief) {
     '',
     `- runJson: ${brief.artifacts.runJson ?? 'none'}`,
     `- summary: ${brief.artifacts.summary ?? 'none'}`,
-    `- html: ${brief.artifacts.html ?? 'none'}`
+    `- html: ${brief.artifacts.html ?? 'none'}`,
+    `- docsSync: ${brief.artifacts.docsSync ?? 'none'}`,
+    `- docsSyncJson: ${brief.artifacts.docsSyncJson ?? 'none'}`
   )
 
   return `${lines.join('\n')}\n`

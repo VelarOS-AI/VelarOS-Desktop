@@ -25,6 +25,7 @@ bun run scripts:help -- --check
 | 看当前改动会跑哪些验证 | `bun run quality:select` | 只做选择分析，不执行测试。 |
 | 验证当前改动 | `bun run quality:changed` | 按 changed files 跑最小质量闭环并输出报告。 |
 | 查看最近质量结果 | `bun run quality:explain` | 给人和 AI 看的 Markdown brief。 |
+| 查看内部 AI 监督工具清单 | `bun run self-iteration:task-tools -- list --json` | 给外部 AI / IDE 的 MCP 风格 submit、observe、repair、abort 工具目录。 |
 | 完整仓库门禁 | `bun run check` | 发布前或高风险跨层改动再跑。 |
 | 构建桌面应用 | `bun run build` | 会先跑完整 `check`，只在打包/发布时使用。 |
 

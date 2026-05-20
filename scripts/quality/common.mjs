@@ -193,6 +193,7 @@ function printHelp(commandName) {
   console.info('  --all           Select every registered suite.')
   console.info('  --suite <id>    Select a specific suite. Can be repeated.')
   console.info('  --base <ref>    Include git diff from the given base ref.')
+  console.info('  --quality-policy <policy>  changed | focused | full.')
   console.info('  --json          Print machine-readable JSON where supported.')
 }
 
@@ -315,6 +316,8 @@ function selectQualitySuites(config, changedFiles, options) {
   const suiteMap = getSuiteMap(config)
   const selectedIds = new Set()
   const reasonBySuite = new Map()
+  const qualityPolicy =
+    options.qualityPolicy ?? (options.mode === 'all' ? 'full' : config.defaultMode ?? 'changed')
 
   for (const suiteId of options.suites) {
     if (!suiteMap.has(suiteId)) {
@@ -347,6 +350,32 @@ function selectQualitySuites(config, changedFiles, options) {
     }
   }
 
+  if (qualityPolicy === 'focused' && options.mode !== 'all' && options.suites.length === 0) {
+    const focusedIds = new Set()
+    const focusedReasonBySuite = new Map()
+
+    for (const suite of config.suites) {
+      if (suite.manual || suite.alwaysRunOnChanged) continue
+
+      const matchedFile = changedFiles.find((changedFile) => suiteMatchesChangedFile(suite, changedFile))
+      if (!matchedFile) continue
+
+      focusedIds.add(suite.id)
+      addReason(focusedReasonBySuite, suite.id, `focused match ${matchedFile}`)
+    }
+
+    if (focusedIds.size > 0) {
+      selectedIds.clear()
+      reasonBySuite.clear()
+      for (const suiteId of focusedIds) {
+        selectedIds.add(suiteId)
+        for (const reason of focusedReasonBySuite.get(suiteId) ?? []) {
+          addReason(reasonBySuite, suiteId, reason)
+        }
+      }
+    }
+  }
+
   expandDependencies(suiteMap, selectedIds, reasonBySuite)
 
   const selectedSuites = config.suites
@@ -363,15 +392,22 @@ function selectQualitySuites(config, changedFiles, options) {
     .filter((suite) => !selectedIds.has(suite.id))
     .map((suite) => ({
       id: suite.id,
-      reason: suite.manual
-        ? 'manual suite'
-        : changedFiles.length
-          ? 'no matching changed path'
-          : 'no changed files',
+      reason:
+        qualityPolicy === 'focused' &&
+        options.mode !== 'all' &&
+        options.suites.length === 0 &&
+        suite.alwaysRunOnChanged
+          ? 'focused policy skips always-run suite'
+          : suite.manual
+            ? 'manual suite'
+            : changedFiles.length
+              ? 'no matching changed path'
+              : 'no changed files',
     }))
 
   return {
     changedFiles,
+    qualityPolicy,
     affectedDomains: selectedDomains,
     requiredSuites: selectedSuites.map((suite) => suite.id),
     optionalSuites: [],
@@ -820,6 +856,19 @@ function writeSummary(run, runDir) {
     }
   }
 
+  if (run.docsSync) {
+    lines.push('', '## Docs Sync', '')
+    lines.push(`- Status: ${run.docsSync.status}`)
+    if (run.artifacts?.docsSync) {
+      lines.push(`- Report: ${run.artifacts.docsSync}`)
+    }
+    if (run.docsSync.pendingDocs.length) {
+      for (const docPath of run.docsSync.pendingDocs) {
+        lines.push(`- Pending: ${docPath}`)
+      }
+    }
+  }
+
   const reportArtifacts = run.suites.flatMap((suite) =>
     (suite.reports ?? []).map((report) => ({
       suiteId: suite.id,
@@ -855,6 +904,12 @@ function writeHtml(run, runDir) {
       return `<tr><td>${escapeHtml(suite.id)}</td><td>${escapeHtml(suite.status)}</td><td>${escapeHtml(suite.failureCategory ?? '')}</td><td>${escapeHtml(formatDuration(suite.durationMs ?? 0))}</td><td>${escapeHtml(formatCount(junitSummary?.tests))}</td><td>${escapeHtml(formatCount(failures))}</td><td>${escapeHtml(reason)}</td></tr>`
     })
     .join('\n')
+  const docsSyncRows = (run.docsSync?.documentationCandidates ?? [])
+    .map((docPath) => {
+      const changed = run.docsSync.changedDocs.includes(docPath) ? 'changed' : 'pending review'
+      return `<tr><td>${escapeHtml(docPath)}</td><td>${escapeHtml(changed)}</td></tr>`
+    })
+    .join('\n')
 
   const html = `<!doctype html>
 <html lang="en">
@@ -876,6 +931,12 @@ function writeHtml(run, runDir) {
     <thead><tr><th>Suite</th><th>Status</th><th>Category</th><th>Duration</th><th>Tests</th><th>Failures</th><th>Reason</th></tr></thead>
     <tbody>${rows}</tbody>
   </table>
+  <h2>Docs Sync</h2>
+  <p class="meta">${escapeHtml(run.docsSync?.status ?? 'unknown')}</p>
+  <table>
+    <thead><tr><th>Document</th><th>State</th></tr></thead>
+    <tbody>${docsSyncRows || '<tr><td>none</td><td>not required</td></tr>'}</tbody>
+  </table>
 </body>
 </html>
 `
@@ -885,6 +946,83 @@ function writeHtml(run, runDir) {
   const htmlPath = resolve(htmlDir, 'index.html')
   writeFileSync(htmlPath, html)
   return htmlPath
+}
+
+function buildDocsSyncReport(run) {
+  const changedFiles = run.selection?.changedFiles ?? []
+  const changedDocs = changedFiles.filter((filePath) => filePath.startsWith('docs/'))
+  const documentationCandidates = run.selection?.documentationCandidates ?? []
+  const pendingDocs = documentationCandidates.filter((docPath) => !changedDocs.includes(docPath))
+  const status =
+    documentationCandidates.length === 0
+      ? 'not-required'
+      : pendingDocs.length === 0
+        ? 'satisfied'
+        : 'review-required'
+
+  const nextActions = {
+    'not-required': [],
+    satisfied: ['Keep the documentation changes attached to the same task evidence.'],
+    'review-required': [
+      'Review the documentation candidates and update the ones whose public contract changed.',
+      'If no documentation update is needed, mention the reason in the final task report.',
+    ],
+  }
+
+  return {
+    schemaVersion: 1,
+    kind: 'velaros.qualityDocsSync',
+    generatedAt: new Date().toISOString(),
+    runId: run.runId,
+    status,
+    changedDocs,
+    documentationCandidates,
+    pendingDocs,
+    nextActions: nextActions[status],
+  }
+}
+
+function writeDocsSync(run, runDir) {
+  const report = buildDocsSyncReport(run)
+  const jsonPath = resolve(runDir, 'docs-sync.json')
+  const markdownPath = resolve(runDir, 'docs-sync.md')
+  writeJsonFile(jsonPath, report)
+
+  const lines = [
+    `# Docs Sync ${run.runId}`,
+    '',
+    `- Status: ${report.status}`,
+    `- Generated: ${report.generatedAt}`,
+    '',
+    '## Documentation Candidates',
+    '',
+    ...(report.documentationCandidates.length
+      ? report.documentationCandidates.map((docPath) => `- ${docPath}`)
+      : ['- none']),
+    '',
+    '## Changed Docs',
+    '',
+    ...(report.changedDocs.length ? report.changedDocs.map((docPath) => `- ${docPath}`) : ['- none']),
+    '',
+    '## Pending Review',
+    '',
+    ...(report.pendingDocs.length ? report.pendingDocs.map((docPath) => `- ${docPath}`) : ['- none']),
+  ]
+
+  if (report.nextActions.length) {
+    lines.push('', '## Next Actions', '')
+    for (const action of report.nextActions) {
+      lines.push(`- ${action}`)
+    }
+  }
+
+  writeFileSync(markdownPath, `${lines.join('\n')}\n`)
+
+  return {
+    report,
+    jsonPath,
+    markdownPath,
+  }
 }
 
 function buildLatestRunPointer(rootDir, run) {
@@ -905,6 +1043,8 @@ function buildLatestRunPointer(rootDir, run) {
     runJsonPath: run.artifacts?.runJson ?? null,
     summaryPath: run.artifacts?.summary ?? null,
     htmlPath: run.artifacts?.html ?? null,
+    docsSyncPath: run.artifacts?.docsSync ?? null,
+    docsSyncJsonPath: run.artifacts?.docsSyncJson ?? null,
     absoluteRunJsonPath: run.artifacts?.runJson ? resolve(rootDir, run.artifacts.runJson) : null,
   }
 }
@@ -920,10 +1060,17 @@ function writeRunArtifacts(rootDir, run, runDir) {
   run.suites = run.suites.map((suite) => attachSuiteDiagnostic(suite))
   run.testSummary = buildRunTestSummary(run)
   run.qualityAssessment = buildRunQualityAssessment(run)
+  const docsSync = writeDocsSync(run, runDir)
+  run.docsSync = docsSync.report
+  run.artifacts = {
+    runJson: toRepoPath(rootDir, resolve(runDir, 'run.json')),
+    docsSync: toRepoPath(rootDir, docsSync.markdownPath),
+    docsSyncJson: toRepoPath(rootDir, docsSync.jsonPath),
+  }
   const summaryPath = writeSummary(run, runDir)
   const htmlPath = writeHtml(run, runDir)
   run.artifacts = {
-    runJson: toRepoPath(rootDir, resolve(runDir, 'run.json')),
+    ...run.artifacts,
     summary: toRepoPath(rootDir, summaryPath),
     html: toRepoPath(rootDir, htmlPath),
   }

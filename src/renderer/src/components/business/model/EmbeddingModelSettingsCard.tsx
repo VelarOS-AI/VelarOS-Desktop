@@ -19,7 +19,7 @@ export interface EmbeddingModelSettingsCardCopy {
 export interface EmbeddingModelSettingsCardProps {
   className?: string
   copy: EmbeddingModelSettingsCardCopy
-  /** Normalized embedding provider for the picker (fallback `auto`). */
+  /** 选择器使用的归一化 embedding provider，缺省回落到 `auto`。 */
   providerSelection: EmbeddingProviderTarget
   providerOptions: Array<SelectOption<EmbeddingProviderTarget>>
   modelDraft: string

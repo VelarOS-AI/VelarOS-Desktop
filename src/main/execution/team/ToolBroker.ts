@@ -39,6 +39,7 @@ import type {
 } from '../../workspace/domain'
 import type { ExecutionEventBus } from '../Events'
 
+import { resolveTeamRuntimeSystemConfig } from './TeamRuntimeConfig'
 import { WorkerQueryRunner } from './WorkerQueryRunner'
 
 const StructuredTaskResultStartTag = '<structured_task_result>'
@@ -227,7 +228,10 @@ class ToolBroker {
   /** 执行一个团队计划节点。 */
   public async executeNode(params: ExecuteTeamNodeParams): Promise<TeamWorkerExecutionResult> {
     // 按本次思考深度覆盖系统配置，保证 UI 临时选择立即生效。
-    const systemConfig = this.configService.systemConfig
+    const systemConfig = resolveTeamRuntimeSystemConfig(
+      this.configService.systemConfig,
+      params.config
+    )
     const thinkingDepth = params.config.thinkingDepth ?? systemConfig.thinkingDepth
     const depthSystemConfig =
       systemConfig.thinkingDepth === thinkingDepth

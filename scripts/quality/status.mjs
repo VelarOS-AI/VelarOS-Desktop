@@ -40,6 +40,8 @@ function normalizeStatusPayload(payload) {
     runJsonPath: payload.runJsonPath ?? payload.artifacts?.runJson ?? null,
     summaryPath: payload.summaryPath ?? payload.artifacts?.summary ?? null,
     htmlPath: payload.htmlPath ?? payload.artifacts?.html ?? null,
+    docsSyncPath: payload.docsSyncPath ?? payload.artifacts?.docsSync ?? null,
+    docsSyncJsonPath: payload.docsSyncJsonPath ?? payload.artifacts?.docsSyncJson ?? null,
   }
 }
 
@@ -99,6 +101,9 @@ function printTextStatus(status) {
   }
   if (status.summaryPath) {
     console.info(`Summary: ${status.summaryPath}`)
+  }
+  if (status.docsSyncPath) {
+    console.info(`Docs sync: ${status.docsSyncPath}`)
   }
 }
 

@@ -18,6 +18,7 @@ export interface DevConsoleLocalStateSnapshot {
   maxStepsOverride: Nullable<number>
   backgroundConsoleOpen: boolean
   targetChatOpen: boolean
+  supervisorLaneOpen: boolean
   targetChatFullscreen: boolean
   targetChatDraft: string
   targetChatResult: Nullable<SelfIterationTargetChatResult>
@@ -42,6 +43,7 @@ export function createDevConsoleInitialLocalState(
     maxStepsOverride: null,
     backgroundConsoleOpen: false,
     targetChatOpen: false,
+    supervisorLaneOpen: false,
     targetChatFullscreen: false,
     targetChatDraft: '',
     targetChatResult: null,

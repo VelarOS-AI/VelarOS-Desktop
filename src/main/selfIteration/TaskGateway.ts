@@ -42,7 +42,7 @@ function qualityCommandFor(policy: SelfIterationTaskRequest['qualityPolicy']): s
     case 'full':
       return 'bun run quality:all'
     case 'focused':
-      return 'bun run quality:changed -- --suite <focused-suite>'
+      return 'bun run quality:changed -- --quality-policy focused'
     case 'changed':
       return 'bun run quality:changed'
   }
@@ -149,6 +149,21 @@ function formatEvidenceList(request: SelfIterationTaskRequest): string {
   return evidence.length ? evidence.join(', ') : 'diff, tests, quality-report'
 }
 
+function formatProfileList(request: SelfIterationTaskRequest): string[] {
+  const execution = request.executionProfile
+  const plugin = request.pluginProfile
+  const permission = request.permissionProfile
+  const supervisor = request.supervisorProfile
+
+  return [
+    `执行 profile：${execution?.agentMode ?? 'solo'} / maxSteps=${execution?.maxSteps ?? 'default'} / thinking=${execution?.thinkingDepth ?? 'default'}`,
+    `模型 profile：provider=${execution?.providerId ?? 'default'} / model=${execution?.modelId ?? 'default'}`,
+    `插件 profile：enabled=${plugin?.enabledPluginIds?.join(', ') || 'none'} / disabled=${plugin?.disabledPluginIds?.join(', ') || 'none'} / refs=${plugin?.pluginConfigRefs?.join(', ') || 'none'}`,
+    `权限 profile：${permission?.approvalMode ?? 'low-risk-auto'}`,
+    `Supervisor profile：${supervisor?.loopMode ?? 'observe-only'} / append=${supervisor?.appendStrategy ?? 'none'}`,
+  ]
+}
+
 function buildRunnerDispatchPrompt(input: {
   taskId: string
   request: SelfIterationTaskRequest
@@ -168,6 +183,7 @@ function buildRunnerDispatchPrompt(input: {
     `必需证据：${formatEvidenceList(input.request)}`,
     `最大轮次：${input.request.maxRounds}`,
     `允许 promotion：${input.request.allowPromotion ? 'yes' : 'no'}`,
+    ...formatProfileList(input.request),
     '',
     '执行契约：',
     '0. 本任务由外部 AI / 开发者监督下发；你只执行当前目标并产出证据，不要自行调度下一轮任务或自行 promotion。',
@@ -193,15 +209,17 @@ function buildSelfIterationTaskRunnerDispatch(input: {
   const needsRunner = requiresInternalRunner(input.request.mode)
   const generatedAt = input.generatedAt ?? new Date().toISOString()
   const runId = toNullable(input.runId)
-  return {
-    schemaVersion: 1,
-    kind: 'velaros.selfIterationTaskRunnerDispatch',
+  const identity = {
+    schemaVersion: 1 as const,
+    kind: 'velaros.selfIterationTaskRunnerDispatch' as const,
     generatedAt,
     taskId: input.taskId,
     runId,
     sessionId: input.sessionId,
-    status: needsRunner ? 'prepared' : 'not-required',
-    developerContext: 'self-iteration-workbench',
+    status: needsRunner ? ('prepared' as const) : ('not-required' as const),
+    developerContext: 'self-iteration-workbench' as const,
+  }
+  const execution = {
     mode: input.request.mode,
     objective: input.request.objective,
     workspaceRoot: input.request.workspaceRoot,
@@ -210,6 +228,14 @@ function buildSelfIterationTaskRunnerDispatch(input: {
     maxRounds: input.request.maxRounds,
     allowPromotion: input.request.allowPromotion,
     requiredEvidence: input.request.requiredEvidence ?? [],
+  }
+  const profiles = {
+    executionProfile: input.request.executionProfile,
+    pluginProfile: input.request.pluginProfile,
+    permissionProfile: input.request.permissionProfile,
+    supervisorProfile: input.request.supervisorProfile,
+  }
+  const diagnostics = {
     prompt: needsRunner
       ? buildRunnerDispatchPrompt({
           taskId: input.taskId,
@@ -225,6 +251,13 @@ function buildSelfIterationTaskRunnerDispatch(input: {
           'Review runner execution evidence before running the quality gate.',
         ]
       : [],
+  }
+
+  return {
+    ...identity,
+    ...execution,
+    ...profiles,
+    ...diagnostics,
   }
 }
 

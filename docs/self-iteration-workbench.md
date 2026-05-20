@@ -3,10 +3,13 @@
 > 当前文档记录自我迭代工作台这一版已经落地的产品能力、运行边界和调试流程。
 > 该能力只面向开发模式，不作为普通用户功能暴露。
 > 2026-05 定位校准：这块不再作为页面自驱的“自己跟自己聊天”闭环主入口；主线改为外部 AI / 人类开发者通过任务网关创建内部 AI 任务，Dev Console 作为观测台、debug 聊天页、打断和补充消息入口。
+> 外部 AI 接管人类 Dev Console 操作的完整控制面见 `docs/harness/external-agent-supervisor-control-plane.md`。
 
 ## 定位
 
 自我迭代工作台是 VelarOS Desktop 的开发模式观测和调试界面。外部 AI（例如 Codex、Cursor、Claude Code）或人类开发者是“老师 / 开发者”，VelarOS 内部 AI 是被观察、被评估、被优化的产品能力。任务创建、执行、repair 和质量评估主线应通过 `SelfIterationTaskGateway`、app-local HTTP gateway 或 main-process IPC runner 完成；Dev Console 负责展示内部 AI 的 run ledger、运行证据、外部任务 decision，并允许开发者随时打断或补充 debug 消息。
+
+终极形态中，外部 AI supervisor 要能代替人类完成 Dev Console 中的监督动作：观察、打断、停止 target、追加消息、提供授权、切换 Solo / Team / 模型 / maxSteps、启停插件、运行质量门禁、发起 repair 和输出复盘。页面仍然保留人工接管能力，但不再是唯一控制端。
 
 当前主线围绕一个外部任务完成：
 
@@ -17,6 +20,8 @@
 5. 外部 AI 根据 observation、质量报告和事件尾部判断问题归因。
 6. repair request 由外部 AI 或开发者显式触发；页面不自动续跑下一轮。
 7. 修改自身代码仍保留 worktree 隔离和显式 promotion handoff 边界，禁止无监督自 promotion。
+
+当前任务请求已经能携带执行 profile：Solo / Team、provider、model、thinkingDepth、maxSteps、timeoutMs、插件配置、会话权限和 supervisor 策略。app-local runner 已使用模型、思考深度、maxSteps、timeout、会话权限等级和已知插件开关；`agentMode=solo` 进入 Solo 执行，`agentMode=team` 进入 Team 执行；`teamProfileId=builtin` / `builtin:openrouter` 会使用内置 Team 矩阵，空值 / `system` / `current` 使用当前系统 Team 矩阵；命名 id 会读取 `.velaros/self-iteration/team-profiles/<id>.json`，`file:<path>` 会读取工作区内 Team 配置 JSON；`pluginConfigRefs` 可读取内置插件 profile 或 `.velaros/self-iteration/plugin-profiles/<id>.json` / 工作区内 `file:<path>`，并解析成这次内部 runner 的 prompt feature 快照。以上都只作用于本次 runner，不写全局设置；append-message、approval、run-quality 以及 execution / permission / plugin profile 控制已能写入 run ledger；下一轮 repair 会读取最新 profile 控制事件并覆盖 repair request。真实运行中热更新和 supervisor lane 展示会在后续继续接入。
 
 它不是无限自动进化系统，也不是内部 AI 自己接管自己的入口，而是外部 AI 带着内部 AI 做产品能力迭代的观测台。
 
@@ -56,6 +61,16 @@
 - 输入框用于 debug 补充消息或把外部任务 repair request 注入当前会话。
 - 外部任务的创建应由 gateway / app-local API 驱动，工作台不发送默认任务。
 - 聊天框中的停止行为用于终止当前运行和清理分身。
+
+Supervisor Lane：
+
+- 右侧小聊天框后续定位为外部 AI supervisor lane。
+- 展示外部 AI 的观察摘要、决策、控制工具调用、等待条件、失败归因和下一步计划。
+- 不展示模型私有 chain-of-thought 原文，只展示可审计的决策轨迹和循环摘要。
+- 外部 AI 的 supervisor turn、append、abort、approval、profile change、plugin change、quality run、repair 等动作都必须写入 supervisor event，并在这里实时显示。
+- 人类在页面中的同类动作也写入同构事件，方便外部 AI 继续接手。
+
+当前 `record-supervisor-turn`、`abort-run`、`append-message`、`provide-approval`、`run-quality` 和三类 profile 控制动作已先接入账本：外部 AI 可通过 app-local HTTP、`task-client` 或 `task-tools` 把监督回合摘要、停止请求、补充消息、批准/拒绝、质量验证、执行 profile、权限 profile、插件 profile 写入 run ledger，`observe_task` 可读取。其中 `run-quality` 由外部 supervisor 在源码工作区执行模块化质量管线后写回结果，`record-supervisor-turn` 记录外部 AI 的观察、决定、动作摘要、结果和下一步观察点，profile 控制会影响下一轮 repair request；其他控制当前暂时只表示“外部 supervisor 做了一次可审计控制动作”，尚不代表已实时注入、释放权限或热更新正在运行的内部模型。页面右侧的 `Supervisor Lane` 已接入这些账本轨迹，人工可以看到外部 AI 何时观察、判断、停止、追加、授权、跑测试或调参。
 
 后台控制台：
 
@@ -290,12 +305,13 @@ renderer 不再解析聊天 marker 自动触发合入或宿主重启；Dev Conso
 - 主机-分身验证的开发者批准卡片。
 - 分身对话并排 UI。
 - 后台控制台事件流。
+- 外部任务决策卡片的首版观测详情：展示 request、runner、quality evidence、evaluation nextActions/signals、recent events 和 repair handoff。
 - promotion 前分身重启验证。
 - promotion 后由外部 AI / 开发者根据 changed files 和质量证据决定是否重启宿主。
 
 仍需继续增强：
 
-- 外部 AI supervisor observation 的展示还需要进一步产品化，包括 task status、event tail、quality evidence、evaluation 和 repair handoff 的组合视图。
+- 外部 AI supervisor observation 还需要进一步产品化为完整任务详情页，包括多任务历史、完整 event tail、artifact 打开入口和跨轮 repair 对比。
 - 分身侧完整 execution graph 还没有以专门可视组件展示，只展示最近 trace summary 和对话结果。
 - DOM / console / screenshot 现在主要进入 snapshot 和提示，后续可以进一步做成消息流卡片。
 - 分身进程日志还没有做成可展开消息组件。

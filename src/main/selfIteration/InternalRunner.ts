@@ -12,13 +12,18 @@ import type {
   SelfIterationTaskRunnerDispatch,
   SelfIterationTaskRunnerExecution,
   SelfIterationUpdateRunRequest,
+  SessionPermissionApprovalMode,
 } from '@shared/types'
 
 import type { ConfigService } from '../config/Service'
 import type { ExecutionService } from '../execution/domain/ExecutionService'
 import { ExecutionEventBus } from '../execution/Events'
 import type { SoloExecutionService } from '../execution/Solo'
+import type { TeamExecutionService } from '../execution/team/Service'
 import type { WorkspaceRootService } from '../workspace/domain'
+
+import { resolvePluginPromptFeatures } from './PluginProfileConfig'
+import { resolveTeamProfileConfig } from './TeamProfileConfig'
 
 const DefaultRunnerTimeoutMs = 30 * 60 * 1000
 const MaxTextPreviewChars = 6_000
@@ -85,6 +90,12 @@ function mapExecutionStatus(status: ExecutionStatus): SelfIterationTaskRunnerExe
   }
 }
 
+function resolvePermissionApprovalMode(
+  dispatch: SelfIterationTaskRunnerDispatch
+): SessionPermissionApprovalMode {
+  return dispatch.permissionProfile?.approvalMode === 'full-access' ? 'full-access' : 'low-risk'
+}
+
 function buildSkippedRunnerExecution(
   dispatch: SelfIterationTaskRunnerDispatch,
   status: Extract<SelfIterationTaskRunnerExecution['status'], 'not-required' | 'blocked'>,
@@ -117,7 +128,8 @@ class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort 
     private readonly soloExecutionService: SoloExecutionService,
     private readonly executionService: ExecutionService,
     private readonly workspaceRootService: WorkspaceRootService,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    private readonly teamExecutionService?: TeamExecutionService
   ) {}
 
   public async execute(
@@ -139,7 +151,7 @@ class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort 
     let execution: Nullable<ExecutionRecord> = null
     let executionId: Nullable<string> = null
     let runtimeError: Nullable<string> = null
-    const timeoutMs = options.timeoutMs ?? DefaultRunnerTimeoutMs
+    const timeoutMs = options.timeoutMs ?? dispatch.executionProfile?.timeoutMs ?? DefaultRunnerTimeoutMs
 
     if (dispatch.runId) {
       ledger.updateRun({
@@ -158,6 +170,10 @@ class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort 
           sessionId: dispatch.sessionId,
           developerContext: dispatch.developerContext,
           qualityCommand: dispatch.qualityCommand,
+          executionProfile: toNullable(dispatch.executionProfile),
+          pluginProfile: toNullable(dispatch.pluginProfile),
+          permissionProfile: toNullable(dispatch.permissionProfile),
+          supervisorProfile: toNullable(dispatch.supervisorProfile),
         },
       })
     }
@@ -175,7 +191,7 @@ class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort 
           }
           signal.addEventListener('abort', abortRunner, { once: true })
           try {
-            return await this.soloExecutionService.run({
+            return await this.runInternalAgent({
               sourceSessionId: dispatch.sessionId,
               messages: this.buildMessages(dispatch),
               config: this.buildAgentConfig(dispatch),
@@ -237,21 +253,34 @@ class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort 
     ]
   }
 
+  private runInternalAgent(input: Parameters<SoloExecutionService['run']>[0]) {
+    if (input.config.orchestratorMode === 'on' && this.teamExecutionService) {
+      return this.teamExecutionService.run(input)
+    }
+
+    return this.soloExecutionService.run(input)
+  }
+
   private buildAgentConfig(dispatch: SelfIterationTaskRunnerDispatch) {
     const chatConfig = this.configService.chatConfig
     const systemConfig = this.configService.systemConfig
+    const executionProfile = dispatch.executionProfile
+    const teamProfileConfig = resolveTeamProfileConfig(dispatch)
 
     return {
-      maxSteps: systemConfig.maxSteps,
-      provider: chatConfig.provider,
-      model: chatConfig.model,
+      maxSteps: executionProfile?.maxSteps ?? systemConfig.maxSteps,
+      ...teamProfileConfig,
+      provider: executionProfile?.providerId ?? chatConfig.provider,
+      model: executionProfile?.modelId ?? chatConfig.model,
       apiKey: chatConfig.apiKey,
       baseURL: chatConfig.baseURL,
       locale: 'zh-CN' as const,
       sessionId: dispatch.sessionId,
       windowId: 0,
-      promptFeatures: [],
-      orchestratorMode: 'off' as const,
+      promptFeatures: resolvePluginPromptFeatures(dispatch),
+      orchestratorMode: dispatch.executionProfile?.agentMode === 'team' ? 'on' as const : 'off' as const,
+      thinkingDepth: executionProfile?.thinkingDepth ?? systemConfig.thinkingDepth,
+      permissionApprovalMode: resolvePermissionApprovalMode(dispatch),
       selectedSkillIds: [],
       developerContext: dispatch.developerContext,
       grantedPermissions: this.permissionPolicy.resolveGrantedPermissions(),
