@@ -1,4 +1,8 @@
+import { AppError } from '@shared/error'
 import type {
+  AiManagerActionHistory,
+  AiManagerDirectiveHistory,
+  AiManagerHistoryRequest,
   ExecutionProvideInputRequest,
   ExecutionRecord,
   ExecutionResolveConfirmationRequest,
@@ -12,6 +16,7 @@ import type {
   SelfIterationRunEventTail,
   SelfIterationRunEventTailRequest,
   SelfIterationRunRecord,
+  SelfIterationRuntimeContextProbeResult,
   SelfIterationSnapshot,
   SelfIterationSnapshotRequest,
   SelfIterationSupervisorControlAction,
@@ -19,6 +24,9 @@ import type {
   SelfIterationSupervisorEventStreamRequest,
   SelfIterationSupervisorEventSummary,
   SelfIterationSupervisorProbeToolRequest,
+  SelfIterationSupervisorRuntimeContextRequest,
+  SelfIterationSupervisorTakeoverTurnRequest,
+  SelfIterationSupervisorTakeoverTurnResult,
   SelfIterationTargetChatRequest,
   SelfIterationTargetChatResult,
   SelfIterationTargetDiagnostic,
@@ -40,9 +48,11 @@ import type {
   SelfIterationToolProbeResult,
   SelfIterationUpdateRunRequest,
 } from '@shared/types'
-import { AppError } from '@shared/error'
 
 import type { ExecutionService } from '../execution/domain/ExecutionService'
+import { AiManagerActionStore } from '../storage/aiManager/ActionStore'
+import { AiManagerDirectiveStore } from '../storage/aiManager/DirectiveStore'
+
 import type { SelfIterationDomainService } from './Domain'
 import { evaluateSelfIterationTaskResult } from './Evaluation'
 import type { SelfIterationTaskRunnerPort } from './InternalRunner'
@@ -57,6 +67,7 @@ import type { SelfIterationToolProbeService } from './ToolProbe'
 const SupervisorControlActions: readonly SelfIterationSupervisorControlAction[] = [
   'abort-run',
   'append-message',
+  'inspect-runtime-context',
   'probe-tool',
   'provide-approval',
   'record-supervisor-turn',
@@ -66,6 +77,7 @@ const SupervisorControlActions: readonly SelfIterationSupervisorControlAction[] 
   'set-execution-profile',
   'set-permission-profile',
   'set-plugin-profile',
+  'takeover-turn',
 ]
 
 function isSupervisorControlAction(value: unknown): value is SelfIterationSupervisorControlAction {
@@ -110,7 +122,9 @@ class SelfIterationService {
     private readonly taskRunner?: SelfIterationTaskRunnerPort,
     private readonly executionService?: ExecutionService,
     private readonly toolProbeService?: SelfIterationToolProbeService,
-    private readonly taskArtifactStore = new SelfIterationTaskArtifactStore()
+    private readonly taskArtifactStore = new SelfIterationTaskArtifactStore(),
+    private readonly aiManagerDirectiveStore = new AiManagerDirectiveStore(),
+    private readonly aiManagerActionStore = new AiManagerActionStore()
   ) {}
 
   private get taskGateway(): SelfIterationTaskGatewayAdapter {
@@ -217,8 +231,7 @@ class SelfIterationService {
       ? snapshot.events.filter((event) => event.createdAt > afterEventCreatedAt)
       : snapshot.events
     const latestEventCreatedAt = snapshot.events.reduce<Nullable<number>>(
-      (latest, event) =>
-        isNull(latest) || event.createdAt > latest ? event.createdAt : latest,
+      (latest, event) => (isNull(latest) || event.createdAt > latest ? event.createdAt : latest),
       null
     )
     const nextPollRequest: SelfIterationRunEventTailRequest = {
@@ -307,6 +320,25 @@ class SelfIterationService {
     }
   }
 
+  /** 读取 AI 管家 directive 账本，供 Dev Console 观测外部 AI 的接管意图。 */
+  public getAiManagerDirectiveHistory(request: AiManagerHistoryRequest): AiManagerDirectiveHistory {
+    return this.aiManagerDirectiveStore.listHistory(request.workspaceRoot, {
+      limit: toOptional(request.limit),
+      taskId: toOptional(request.taskId),
+      actorId: toOptional(request.actorId),
+    })
+  }
+
+  /** 读取 AI 管家 action 账本，供 Dev Console 观测外部 AI 调用了哪些能力。 */
+  public getAiManagerActionHistory(request: AiManagerHistoryRequest): AiManagerActionHistory {
+    return this.aiManagerActionStore.listHistory(request.workspaceRoot, {
+      limit: toOptional(request.limit),
+      taskId: toOptional(request.taskId),
+      actorId: toOptional(request.actorId),
+      directiveId: toOptional(request.directiveId),
+    })
+  }
+
   /** 外部 AI 以内部 Agent 的工具上下文真实试调用一个工具。 */
   public async probeTool(
     request: SelfIterationSupervisorProbeToolRequest
@@ -316,6 +348,28 @@ class SelfIterationService {
     }
 
     return this.toolProbeService.probeTool(request)
+  }
+
+  /** 外部 AI 获取内部模型视角的一轮运行时上下文。 */
+  public async inspectRuntimeContext(
+    request: SelfIterationSupervisorRuntimeContextRequest
+  ): Promise<SelfIterationRuntimeContextProbeResult> {
+    if (!this.toolProbeService) {
+      throw new AppError('NOT_FOUND', 'Internal runtime context probe service is not configured.')
+    }
+
+    return this.toolProbeService.inspectRuntimeContext(request)
+  }
+
+  /** 外部 AI 开始一个可审计的接管回合。 */
+  public async takeoverTurn(
+    request: SelfIterationSupervisorTakeoverTurnRequest
+  ): Promise<SelfIterationSupervisorTakeoverTurnResult> {
+    if (!this.toolProbeService) {
+      throw new AppError('NOT_FOUND', 'Internal takeover turn service is not configured.')
+    }
+
+    return this.toolProbeService.takeoverTurn(request)
   }
 
   private recordRunnerQualityEvidence(
@@ -411,7 +465,9 @@ class SelfIterationService {
   }
 
   /** 启动隔离或 source 模式运行目标。 */
-  public startTarget(request: SelfIterationTargetStartRequest): Promise<SelfIterationTargetProcessState> {
+  public startTarget(
+    request: SelfIterationTargetStartRequest
+  ): Promise<SelfIterationTargetProcessState> {
     return this.selfIterationDomainService.startTarget(request)
   }
 
@@ -438,12 +494,16 @@ class SelfIterationService {
   }
 
   /** 向目标页面的自迭代 chat bridge 发送消息。 */
-  public chatWithTarget(request: SelfIterationTargetChatRequest): Promise<SelfIterationTargetChatResult> {
+  public chatWithTarget(
+    request: SelfIterationTargetChatRequest
+  ): Promise<SelfIterationTargetChatResult> {
     return this.selfIterationDomainService.chatWithTarget(request)
   }
 
   /** 推广目标 worktree 分支。 */
-  public promoteTarget(request: SelfIterationPromoteTargetRequest): Promise<SelfIterationPromotionResult> {
+  public promoteTarget(
+    request: SelfIterationPromoteTargetRequest
+  ): Promise<SelfIterationPromotionResult> {
     return this.selfIterationDomainService.promoteTarget(request)
   }
 
@@ -461,14 +521,16 @@ class SelfIterationService {
   }
 
   /** 当前运行目标隔离 worktree 是否仍有未合入的 git 变更（相对 HEAD 或 run 分支领先）。 */
-  public getTargetWorktreeHasPendingChanges(
-    request: SelfIterationTargetRequest
-  ): Promise<boolean> {
+  public getTargetWorktreeHasPendingChanges(request: SelfIterationTargetRequest): Promise<boolean> {
     return this.selfIterationDomainService.getTargetWorktreeHasPendingChanges(request)
   }
 
   /** 删除 session worktree 及对应本地分支。 */
-  public deleteSessionWorktree(workspaceRoot: string, sessionId: string, force: boolean): Promise<void> {
+  public deleteSessionWorktree(
+    workspaceRoot: string,
+    sessionId: string,
+    force: boolean
+  ): Promise<void> {
     return this.selfIterationDomainService.deleteSessionWorktree(workspaceRoot, sessionId, force)
   }
 

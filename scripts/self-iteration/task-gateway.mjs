@@ -15,6 +15,7 @@ const SupportedModes = new Set(['analyze', 'verify'])
 const PlannedRunnerModes = new Set(['edit', 'repair', 'full-loop'])
 const AllowedQualityPolicies = new Set(['changed', 'focused', 'full'])
 const AllowedAgentModes = new Set(['solo', 'team'])
+const AllowedOrchestratorModes = new Set(['off', 'on'])
 const AllowedThinkingDepths = new Set(['fast', 'balanced', 'deep'])
 const AllowedPermissionApprovalModes = new Set(['low-risk-auto', 'full-access'])
 const AllowedSupervisorLoopModes = new Set(['observe-only', 'supervised-auto-repair', 'full-supervisor'])
@@ -162,6 +163,14 @@ function validateExecutionProfile(profile) {
   if (!AllowedAgentModes.has(profile.agentMode)) {
     throw new Error(
       `SelfIterationTaskRequest.executionProfile.agentMode must be one of ${[...AllowedAgentModes].join(', ')}.`
+    )
+  }
+  if (
+    profile.orchestratorMode !== undefined &&
+    !AllowedOrchestratorModes.has(profile.orchestratorMode)
+  ) {
+    throw new Error(
+      `SelfIterationTaskRequest.executionProfile.orchestratorMode must be one of ${[...AllowedOrchestratorModes].join(', ')}.`
     )
   }
   if (profile.providerId !== undefined) requireString(profile.providerId, 'executionProfile.providerId')
@@ -431,7 +440,7 @@ function formatProfileList(request) {
   const supervisor = request.supervisorProfile
 
   return [
-    `执行 profile：${execution?.agentMode ?? 'solo'} / maxSteps=${execution?.maxSteps ?? 'default'} / thinking=${execution?.thinkingDepth ?? 'default'}`,
+    `执行 profile：${execution?.agentMode ?? 'solo'} / orchestrator=${execution?.orchestratorMode ?? 'off'} / maxSteps=${execution?.maxSteps ?? 'default'} / thinking=${execution?.thinkingDepth ?? 'default'}`,
     `模型 profile：provider=${execution?.providerId ?? 'default'} / model=${execution?.modelId ?? 'default'}`,
     `插件 profile：enabled=${plugin?.enabledPluginIds?.join(', ') || 'none'} / disabled=${plugin?.disabledPluginIds?.join(', ') || 'none'} / refs=${plugin?.pluginConfigRefs?.join(', ') || 'none'}`,
     `权限 profile：${permission?.approvalMode ?? 'low-risk-auto'}`,

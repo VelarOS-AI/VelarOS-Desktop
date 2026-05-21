@@ -14,6 +14,10 @@ import { useDraggableOverlay } from '@hooks/ui/useDraggableOverlay'
 import { useScrollToBottom } from '@hooks/ui/useScrollToBottom'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
+import {
+  formatChatComposerLimitViolation,
+  getChatComposerDraftLimitViolation,
+} from '@utils/chat/chatComposerLimits'
 import { getLatestTraceTurnActivitySummary, getLiveTraceSummary } from '@utils/chat/chatTrace.utils'
 import {
   buildAvailableProviderModelOptions,
@@ -21,6 +25,7 @@ import {
 } from '@utils/model/modelOptions.utils'
 import { buildDevConsoleBackgroundConsoleItems } from '@/features/devConsole/buildDevConsoleBackgroundConsoleItems'
 import { useDevConsolePageTargetInspectionActions } from '@/features/devConsole/hooks/devConsolePageTargetInspectionActions'
+import { useAiManagerHistory } from '@/features/devConsole/hooks/useAiManagerHistory'
 import { useDevConsoleDraftActions } from '@/features/devConsole/hooks/useDevConsoleDraftActions'
 import { useDevConsoleLocalState } from '@/features/devConsole/hooks/useDevConsoleLocalState'
 import { useDevConsoleTargetChatExchange } from '@/features/devConsole/hooks/useDevConsoleTargetChatExchange'
@@ -62,8 +67,24 @@ export function useDevConsolePageModel({
   const { execution, modelProvider, teamModel } = useSystemConfig()
   const { config, isSaving: isModelSaving } = useChatConfig()
   const objectAssemblySource65 = useChat()
-  const { currentSession, messages, queuedMessages, runtime, trace, turnContexts, sendMessage, restoreContextView, stopStreaming, resolveConfirmation } = objectAssemblySource65
-  const { isStreaming, setSessionThinkingDepth, setSessionAgentExperienceMode, setSessionModelSelection } = objectAssemblySource65
+  const {
+    currentSession,
+    messages,
+    queuedMessages,
+    runtime,
+    trace,
+    turnContexts,
+    sendMessage,
+    restoreContextView,
+    stopStreaming,
+    resolveConfirmation,
+  } = objectAssemblySource65
+  const {
+    isStreaming,
+    setSessionThinkingDepth,
+    setSessionAgentExperienceMode,
+    setSessionModelSelection,
+  } = objectAssemblySource65
   const agentExperienceMode = currentSession.agentExperienceMode
   const globalRunMaxSteps =
     agentExperienceMode === 'team' ? teamModel.teamMaxSteps : execution.maxSteps
@@ -99,7 +120,8 @@ export function useDevConsolePageModel({
   } = devConsole
   const { recordedVerificationTraceIdsRef } = devConsoleRefs
   const devConsoleMaxSteps = useMemo(
-    () => normalizeTeamStepCount(devConsole.maxStepsOverride ?? globalRunMaxSteps, globalRunMaxSteps),
+    () =>
+      normalizeTeamStepCount(devConsole.maxStepsOverride ?? globalRunMaxSteps, globalRunMaxSteps),
     [devConsole.maxStepsOverride, globalRunMaxSteps]
   )
   const workspaceLock = useDevelopmentWorkspaceLock(
@@ -130,7 +152,7 @@ export function useDevConsolePageModel({
   const targetState = selfTarget.target
   const targetDiagnostic = selfTarget.diagnostic
   const targetRuntimeSnapshot = targetInspection.snapshot
-  const targetWorkspaceRoot = (toNullable(targetState?.workspace?.targetRoot))
+  const targetWorkspaceRoot = toNullable(targetState?.workspace?.targetRoot)
   const latestVerification = useMemo(() => getLatestVerificationEvidence(trace), [trace])
   const latestVerificationFailed = isFailedVerificationEvidence(latestVerification)
   const targetIsLive =
@@ -221,7 +243,9 @@ export function useDevConsolePageModel({
     !!targetState && (targetState.status !== 'idle' || !!targetState.workspace || !!targetState.cwd)
   const streamingAssistantMessage =
     isStreaming && messages.last?.role === 'assistant' ? messages.last : undefined
-  const hasStreamingThinkingBlock =!!streamingAssistantMessage?.blocks.some((block) => block.type === 'thinking')
+  const hasStreamingThinkingBlock = !!streamingAssistantMessage?.blocks.some(
+    (block) => block.type === 'thinking'
+  )
   const latestExternalTaskDecision = useMemo(
     () => pickLatestExternalTaskDecision(selfIteration.events),
     [selfIteration.events]
@@ -233,6 +257,11 @@ export function useDevConsolePageModel({
     sessionId: toNullable(activeSelfRun?.sessionId),
     enabled: supervisorLaneOpen || !!latestExternalTaskDecision,
   })
+  const aiManagerHistory = useAiManagerHistory({
+    workspaceRoot: lockedWorkspaceRoot,
+    taskId: toNullable(latestExternalTaskDecision?.taskId),
+    enabled: !!lockedWorkspaceRoot,
+  })
   const supervisorLaneItems = useMemo(
     () =>
       supervisorEventStream.stream
@@ -242,12 +271,16 @@ export function useDevConsolePageModel({
   )
   const supervisorLaneStatus = useMemo(
     () => ({
-      source: supervisorEventStream.stream ? 'stream' as const : 'ledger' as const,
+      source: supervisorEventStream.stream ? ('stream' as const) : ('ledger' as const),
       isLoading: supervisorEventStream.isLoading,
       error: supervisorEventStream.error,
-      taskId: toNullable(supervisorEventStream.stream?.taskId ?? latestExternalTaskDecision?.taskId),
+      taskId: toNullable(
+        supervisorEventStream.stream?.taskId ?? latestExternalTaskDecision?.taskId
+      ),
       runId: toNullable(
-        supervisorEventStream.stream?.runId ?? latestExternalTaskDecision?.runId ?? activeSelfRun?.id
+        supervisorEventStream.stream?.runId ??
+          latestExternalTaskDecision?.runId ??
+          activeSelfRun?.id
       ),
       controlCount: supervisorEventStream.stream?.controlCount ?? supervisorLaneItems.length,
       latestEventCreatedAt: toNullable(supervisorEventStream.stream?.latestEventCreatedAt),
@@ -262,6 +295,25 @@ export function useDevConsolePageModel({
       supervisorLaneItems.length,
     ]
   )
+  const aiManagerHistoryStatus = useMemo(
+    () => ({
+      isLoading: aiManagerHistory.isLoading,
+      error: aiManagerHistory.error,
+      directiveCount: aiManagerHistory.directives?.recordCount ?? 0,
+      actionCount: aiManagerHistory.actions?.recordCount ?? 0,
+      latestRecordCreatedAt: toNullable(aiManagerHistory.items[0]?.createdAt),
+    }),
+    [
+      aiManagerHistory.actions?.recordCount,
+      aiManagerHistory.directives?.recordCount,
+      aiManagerHistory.error,
+      aiManagerHistory.isLoading,
+      aiManagerHistory.items,
+    ]
+  )
+  const refreshSupervisorObservation = async (): Promise<void> => {
+    await Promise.all([supervisorEventStream.refresh(), aiManagerHistory.refresh()])
+  }
   const toggleSupervisorLane = (): void => {
     mergeDevConsole((prev) => {
       const nextOpen = !prev.supervisorLaneOpen
@@ -405,13 +457,23 @@ export function useDevConsolePageModel({
     selfIteration,
   })
 
-  async function handleSendDevConsoleMessage(
-    nextDraft?: { value?: string; files?: File[] }
-  ): Promise<void> {
+  async function handleSendDevConsoleMessage(nextDraft?: {
+    value?: string
+    files?: File[]
+  }): Promise<void> {
     const input = nextDraft?.value ?? draft.input
     const files = nextDraft?.files ?? draft.files
 
     if (input.trim().isBlank && files.isEmpty) {
+      return
+    }
+
+    const violation = getChatComposerDraftLimitViolation({ input, files })
+    if (violation) {
+      messageLatest.current.warning({
+        title: tLatest.current('chat.composerLimitTitle'),
+        description: formatChatComposerLimitViolation(violation, tLatest.current),
+      })
       return
     }
 
@@ -436,6 +498,15 @@ export function useDevConsolePageModel({
   }
 
   async function handleAwaitingInputSubmit(answer: string): Promise<void> {
+    const violation = getChatComposerDraftLimitViolation({ input: answer, files: [] })
+    if (violation) {
+      messageLatest.current.warning({
+        title: tLatest.current('chat.composerLimitTitle'),
+        description: formatChatComposerLimitViolation(violation, tLatest.current),
+      })
+      return
+    }
+
     const submission = {
       ...(await buildComposerMessage(answer, [], locale)),
       developerContext: 'self-iteration-workbench' as const,
@@ -508,71 +579,87 @@ export function useDevConsolePageModel({
     })
   }, [])
 
-  const snapshot = ({
-    debugOpen,
-    onDebugOpenChange,
-    mergeDevConsole,
-    t,
-    backgroundConsoleDrag,
-    latestExternalTaskDecision,
-    supervisorLaneItems,
-    supervisorLaneStatus,
-    supervisorLaneRefresh: supervisorEventStream.refresh,
-    supervisorLaneOpen,
-    toggleSupervisorLane,
-    isExternalTaskRepairDispatching,
-    backgroundConsoleItems,
-    topBarControlsHost,
-    isStreaming,
-    devControlBusy,
-    devConsoleMaxSteps,
-    handleSendDevConsoleMessage,
-    handleStopDevConsoleRun: stopStreaming,
-    handleExecuteExternalTaskRepair,
-    targetState,
-    targetWorkspaceRoot,
-    worktreeGitSummary,
-    activeSelfRun,
-    targetChatOpen,
-    toggleTargetChat,
-    composerExecution,
-    composerModelSelector,
-    draft,
-    isAwaitingInteraction,
-    devComposerBusy,
-    isAwaitingInput,
-    backgroundConsoleOpen,
-    targetChatResult,
-    targetChatDraft,
-    targetChatTranscript,
-    isTargetChatSending,
-    targetIsLive,
-    currentSession,
-    targetChatFullscreen,
-    targetChatScrollRef,
-    turnContexts,
-    workspaceLock,
-    formatTargetWatchdogStatus,
-    formatTargetProcessStatus,
-    targetDiagnostic,
-    selfTarget,
-    targetOverlayStopPending,
-    handleStopTargetFromOverlay: devConsoleTargetRuntime.handleStopTargetFromOverlay,
-    messages,
-    devConsoleChatMessages,
-    queuedMessages,
-    runtime,
-    streamingAssistantMessage,
-    hasStreamingThinkingBlock,
-    liveTraceSummary,
-    resolveConfirmation,
-    handleAwaitingInputSubmit,
-    scrollRef,
-    targetRuntimeSnapshot,
-    shouldShowTargetRuntimeOverlay,
-    handleSendTargetChat,
-    restoreContextView,
-  })
+  const snapshot = {
+    chrome: {
+      debugOpen,
+      onDebugOpenChange,
+      mergeDevConsole,
+      t,
+      topBarControlsHost,
+    },
+    backgroundConsole: {
+      drag: backgroundConsoleDrag,
+      items: backgroundConsoleItems,
+      open: backgroundConsoleOpen,
+    },
+    supervisor: {
+      latestExternalTaskDecision,
+      managerHistoryItems: aiManagerHistory.items,
+      managerHistoryStatus: aiManagerHistoryStatus,
+      items: supervisorLaneItems,
+      status: supervisorLaneStatus,
+      refresh: refreshSupervisorObservation,
+      open: supervisorLaneOpen,
+      toggle: toggleSupervisorLane,
+      isExternalTaskRepairDispatching,
+      handleExecuteExternalTaskRepair,
+    },
+    runControls: {
+      isStreaming,
+      devControlBusy,
+      devConsoleMaxSteps,
+      handleSendDevConsoleMessage,
+      handleStopDevConsoleRun: stopStreaming,
+    },
+    composer: {
+      execution: composerExecution,
+      modelSelector: composerModelSelector,
+      draft,
+      isAwaitingInteraction,
+      devComposerBusy,
+      isAwaitingInput,
+    },
+    target: {
+      state: targetState,
+      workspaceRoot: targetWorkspaceRoot,
+      worktreeGitSummary,
+      activeSelfRun,
+      chatOpen: targetChatOpen,
+      toggleChat: toggleTargetChat,
+      chatResult: targetChatResult,
+      chatDraft: targetChatDraft,
+      chatTranscript: targetChatTranscript,
+      isTargetChatSending,
+      isLive: targetIsLive,
+      chatFullscreen: targetChatFullscreen,
+      chatScrollRef: targetChatScrollRef,
+      workspaceLock,
+      formatTargetWatchdogStatus,
+      formatTargetProcessStatus,
+      diagnostic: targetDiagnostic,
+      selfTarget,
+      overlayStopPending: targetOverlayStopPending,
+      handleStopTargetFromOverlay: devConsoleTargetRuntime.handleStopTargetFromOverlay,
+      runtimeSnapshot: targetRuntimeSnapshot,
+      shouldShowRuntimeOverlay: shouldShowTargetRuntimeOverlay,
+      handleSendTargetChat,
+    },
+    chat: {
+      currentSession,
+      turnContexts,
+      messages,
+      devConsoleChatMessages,
+      queuedMessages,
+      runtime,
+      streamingAssistantMessage,
+      hasStreamingThinkingBlock,
+      liveTraceSummary,
+      resolveConfirmation,
+      handleAwaitingInputSubmit,
+      scrollRef,
+      restoreContextView,
+    },
+  }
 
   return snapshot
 }

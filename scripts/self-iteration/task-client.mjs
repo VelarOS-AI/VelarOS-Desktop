@@ -37,6 +37,8 @@ const ClientSupervisorLoopKind = 'velaros.selfIterationSupervisorLoopRun'
 const ClientExternalSupervisorLoopKind = 'velaros.selfIterationExternalSupervisorLoopRun'
 const ClientSupervisorEventsKind = 'velaros.selfIterationTaskClientSupervisorEventsRun'
 const ClientToolProbeKind = 'velaros.selfIterationTaskClientToolProbeRun'
+const ClientRuntimeContextKind = 'velaros.selfIterationTaskClientRuntimeContextRun'
+const ClientTakeoverTurnKind = 'velaros.selfIterationTaskClientTakeoverTurnRun'
 const ExternalSupervisorEvaluationKind = 'velaros.selfIterationExternalSupervisorEvaluation'
 const ObservationKind = 'velaros.selfIterationSupervisorObservation'
 const DecisionKind = 'velaros.selfIterationTaskClientDecision'
@@ -52,6 +54,7 @@ const SupervisorControlActions = new Set([
   'set-execution-profile',
   'set-permission-profile',
   'set-plugin-profile',
+  'takeover-turn',
 ])
 
 const ClientFlagSpecs = [
@@ -75,6 +78,10 @@ const ClientFlagSpecs = [
   numberFlag(['--event-limit'], 'eventLimit'),
   numberFlag(['--run-limit'], 'runLimit'),
   stringFlag(['--message'], 'message'),
+  stringFlag(['--instruction'], 'instruction'),
+  stringFlag(['--intent', '--takeover-intent'], 'takeoverIntent'),
+  arrayStringFlag(['--observation'], 'observations'),
+  arrayStringFlag(['--completed-action'], 'completedActions'),
   stringFlag(['--tool', '--tool-name'], 'toolName'),
   stringFlag(['--args-json'], 'toolArgsJson'),
   stringFlag(['--args-file'], 'toolArgsFile'),
@@ -110,6 +117,8 @@ const ClientFlagSpecs = [
   stringFlag(['--supervisor-profile-json'], 'supervisorProfileJson'),
   stringFlag(['--supervisor-profile-file'], 'supervisorProfileFile'),
   stringFlag(['--agent-mode'], 'agentMode'),
+  stringFlag(['--orchestrator-mode'], 'orchestratorMode'),
+  stringFlag(['--orchestrator-phase'], 'orchestratorPhase'),
   stringFlag(['--provider'], 'providerId'),
   stringFlag(['--model'], 'modelId'),
   stringFlag(['--team-profile'], 'teamProfileId'),
@@ -125,6 +134,12 @@ const ClientFlagSpecs = [
   booleanFlag(['--allow-high-risk-tools', '--allow-high-risk'], 'allowHighRiskTools'),
   booleanFlag(['--allow-destructive-git'], 'allowDestructiveGit'),
   booleanFlag(['--allow-outside-workspace-write'], 'allowOutsideWorkspaceWrite'),
+  booleanFlag(['--include-system-prompt'], 'includeSystemPrompt'),
+  booleanFlag(['--no-system-prompt'], 'includeSystemPrompt', false),
+  booleanFlag(['--include-tool-schemas'], 'includeToolSchemas'),
+  booleanFlag(['--no-tool-schemas'], 'includeToolSchemas', false),
+  booleanFlag(['--prefer-live-context'], 'preferLiveContext'),
+  booleanFlag(['--force-synthetic-context'], 'preferLiveContext', false),
   arrayStringFlag(['--require-human-confirmation-for'], 'requireHumanConfirmationFor'),
   stringFlag(['--supervisor-loop-mode'], 'supervisorLoopMode'),
   numberFlag(['--max-supervisor-turns'], 'maxSupervisorTurns'),
@@ -153,13 +168,15 @@ function parseArgs(argv) {
 function printHelp() {
   console.info('Usage:')
   console.info('  node scripts/self-iteration/task-client.mjs submit --file <request.json> [--url <app-url>] [--poll] [--json]')
-  console.info('    profile flags: [--agent-mode solo|team] [--provider <id>] [--model <id>] [--max-steps <n>] [--enable-plugin <id>] [--permission-mode low-risk-auto|full-access]')
+  console.info('    profile flags: [--agent-mode solo|team] [--orchestrator-mode off|on] [--provider <id>] [--model <id>] [--max-steps <n>] [--enable-plugin <id>] [--permission-mode low-risk-auto|full-access]')
   console.info('  node scripts/self-iteration/task-client.mjs status --workspace-root <path> [--task-id <id>|--latest] [--json]')
   console.info('  node scripts/self-iteration/task-client.mjs watch --workspace-root <path> [--task-id <id>|--latest] [--json]')
   console.info('  node scripts/self-iteration/task-client.mjs observe --workspace-root <path> [--task-id <id>|--latest] [--json]')
   console.info('  node scripts/self-iteration/task-client.mjs supervisor-events --workspace-root <path> [--task-id <id>|--latest] [--event-limit <n>] [--json]')
   console.info('  node scripts/self-iteration/task-client.mjs append-message --workspace-root <path> --task-id <id> --message <text> [--json]')
   console.info('  node scripts/self-iteration/task-client.mjs probe-tool --workspace-root <path> --task-id <id> --tool <tool-name> [--args-json <json>|--args-file <path>] [--enable-plugin <id>] [--permission-mode full-access --allow-high-risk] [--json]')
+  console.info('  node scripts/self-iteration/task-client.mjs runtime-context --workspace-root <path> --task-id <id> [--message <text>] [--force-synthetic-context] [--no-tool-schemas] [--json]')
+  console.info('  node scripts/self-iteration/task-client.mjs takeover-turn --workspace-root <path> --task-id <id> --instruction <text> [--intent inspect|act|verify|repair|promote|handoff] [--json]')
   console.info('  node scripts/self-iteration/task-client.mjs provide-approval --workspace-root <path> --task-id <id> --decision approved|denied [--risk-level low|high] [--json]')
   console.info('  node scripts/self-iteration/task-client.mjs record-supervisor-turn --workspace-root <path> --task-id <id> --observed <text> --decision <text> [--json]')
   console.info('  node scripts/self-iteration/task-client.mjs run-quality --workspace-root <path> --task-id <id> [--suite <id>] [--quality-policy changed|focused|full] [--json]')
@@ -184,6 +201,7 @@ const hasItems = (value) => Array.isArray(value) && value.length > 0
 const ProfileOverlayFieldSpecs = {
   execution: [
     { optionKey: 'agentMode', profileKey: 'agentMode' },
+    { optionKey: 'orchestratorMode', profileKey: 'orchestratorMode' },
     { optionKey: 'providerId', profileKey: 'providerId' },
     { optionKey: 'modelId', profileKey: 'modelId' },
     { optionKey: 'teamProfileId', profileKey: 'teamProfileId' },
@@ -1638,6 +1656,133 @@ async function probeTool(rootDir, gatewayUrl, options) {
   }
 }
 
+async function runtimeContext(rootDir, gatewayUrl, options) {
+  if (options.gateway !== 'app') {
+    throw new Error('runtime-context requires the app gateway because model runtime context lives inside the VelarOS main process.')
+  }
+  if (!options.taskId) {
+    throw new Error('--task-id is required for runtime-context.')
+  }
+  if (!options.workspaceRoot) {
+    throw new Error('--workspace-root is required for runtime-context.')
+  }
+
+  const profileOverrides = buildProfileOverrides(rootDir, options)
+  const body = {
+    workspaceRoot: options.workspaceRoot,
+    runId: toOptional(options.runId),
+    sessionId: toOptional(options.sessionId),
+    requestedBy: toOptional(options.requestedBy),
+    message: toOptional(options.message),
+    orchestratorPhase: toOptional(options.orchestratorPhase),
+    includeSystemPrompt: options.includeSystemPrompt === false ? false : undefined,
+    includeToolSchemas: options.includeToolSchemas === false ? false : undefined,
+    preferLiveContext: options.preferLiveContext === false ? false : undefined,
+    recordEvent: options.recordEvent === false ? false : undefined,
+    ...profileOverrides,
+  }
+
+  const payload = await readHttpJson(
+    new URL(`/tasks/${encodeURIComponent(options.taskId)}/runtime-context`, `${gatewayUrl}/`).toString(),
+    {
+      method: 'POST',
+      body,
+      timeoutMs: options.requestTimeoutMs,
+    }
+  )
+
+  return {
+    schemaVersion: 1,
+    kind: ClientRuntimeContextKind,
+    generatedAt: new Date().toISOString(),
+    gateway: {
+      mode: options.gateway,
+      url: gatewayUrl,
+      submitPath: `/tasks/${encodeURIComponent(options.taskId)}/runtime-context`,
+    },
+    request: {
+      taskId: options.taskId,
+      workspaceRoot: options.workspaceRoot,
+      runId: options.runId,
+      sessionId: options.sessionId,
+      requestedBy: options.requestedBy,
+      message: options.message,
+      profileOverrides,
+    },
+    submit: payload,
+    runtimeContext: payload.runtimeContext ?? payload,
+  }
+}
+
+async function takeoverTurn(rootDir, gatewayUrl, options) {
+  if (options.gateway !== 'app') {
+    throw new Error('takeover-turn requires the app gateway because internal runtime control lives inside the VelarOS main process.')
+  }
+  if (!options.taskId) {
+    throw new Error('--task-id is required for takeover-turn.')
+  }
+  if (!options.workspaceRoot) {
+    throw new Error('--workspace-root is required for takeover-turn.')
+  }
+
+  const instruction = options.instruction ?? options.message
+  if (!instruction || !String(instruction).trim()) {
+    throw new Error('--instruction or --message is required for takeover-turn.')
+  }
+
+  const profileOverrides = buildProfileOverrides(rootDir, options)
+  const body = {
+    workspaceRoot: options.workspaceRoot,
+    runId: toOptional(options.runId),
+    sessionId: toOptional(options.sessionId),
+    requestedBy: toOptional(options.requestedBy),
+    instruction,
+    intent: toOptional(options.takeoverIntent),
+    observations: options.observations ?? [],
+    completedActions: options.completedActions ?? [],
+    orchestratorPhase: toOptional(options.orchestratorPhase),
+    includeSystemPrompt: options.includeSystemPrompt === false ? false : undefined,
+    includeToolSchemas: options.includeToolSchemas === false ? false : undefined,
+    preferLiveContext: options.preferLiveContext === false ? false : undefined,
+    recordEvent: options.recordEvent === false ? false : undefined,
+    ...profileOverrides,
+  }
+
+  const payload = await readHttpJson(
+    new URL(`/tasks/${encodeURIComponent(options.taskId)}/takeover-turn`, `${gatewayUrl}/`).toString(),
+    {
+      method: 'POST',
+      body,
+      timeoutMs: options.requestTimeoutMs,
+    }
+  )
+
+  return {
+    schemaVersion: 1,
+    kind: ClientTakeoverTurnKind,
+    generatedAt: new Date().toISOString(),
+    gateway: {
+      mode: options.gateway,
+      url: gatewayUrl,
+      submitPath: `/tasks/${encodeURIComponent(options.taskId)}/takeover-turn`,
+    },
+    request: {
+      taskId: options.taskId,
+      workspaceRoot: options.workspaceRoot,
+      runId: options.runId,
+      sessionId: options.sessionId,
+      requestedBy: options.requestedBy,
+      instruction,
+      intent: options.takeoverIntent,
+      observations: options.observations ?? [],
+      completedActions: options.completedActions ?? [],
+      profileOverrides,
+    },
+    submit: payload,
+    takeoverTurn: payload.takeoverTurn ?? payload,
+  }
+}
+
 async function recordSupervisorTurn(rootDir, gatewayUrl, options) {
   if (options.gateway !== 'app') {
     throw new Error('record-supervisor-turn requires the app gateway because run events live inside the VelarOS main process.')
@@ -2059,6 +2204,10 @@ const ClientCommandHandlers = {
     superviseLoopTask(rootDir, gatewayUrl, options),
   'append-message': async ({ gatewayUrl, options }) => appendMessage(gatewayUrl, options),
   'probe-tool': async ({ rootDir, gatewayUrl, options }) => probeTool(rootDir, gatewayUrl, options),
+  'runtime-context': async ({ rootDir, gatewayUrl, options }) =>
+    runtimeContext(rootDir, gatewayUrl, options),
+  'takeover-turn': async ({ rootDir, gatewayUrl, options }) =>
+    takeoverTurn(rootDir, gatewayUrl, options),
   'provide-approval': async ({ gatewayUrl, options }) => provideApproval(gatewayUrl, options),
   'record-supervisor-turn': async ({ rootDir, gatewayUrl, options }) =>
     recordSupervisorTurn(rootDir, gatewayUrl, options),
@@ -2126,6 +2275,26 @@ function printTextResult(result) {
     if (result.probe?.error) {
       console.info(`Error: ${result.probe.error}`)
     }
+    return
+  }
+
+  if (result.kind === ClientRuntimeContextKind) {
+    console.info(`Self-iteration runtime context: ${result.runtimeContext?.source ?? 'unknown'}`)
+    console.info(`Gateway: ${result.gateway.mode} ${result.gateway.url}`)
+    console.info(`Session: ${result.runtimeContext?.sessionId ?? 'unknown'}`)
+    console.info(`Model: ${result.runtimeContext?.model?.provider ?? '-'} ${result.runtimeContext?.model?.model ?? '-'}`)
+    console.info(`Tools: ${result.runtimeContext?.toolCount ?? 0}`)
+    console.info(`Prompt segments: ${result.runtimeContext?.promptSegmentCount ?? 0}`)
+    return
+  }
+
+  if (result.kind === ClientTakeoverTurnKind) {
+    console.info(`Self-iteration takeover turn: ${result.takeoverTurn?.intent ?? 'unknown'}`)
+    console.info(`Gateway: ${result.gateway.mode} ${result.gateway.url}`)
+    console.info(`Session: ${result.takeoverTurn?.sessionId ?? 'unknown'}`)
+    console.info(`Context: ${result.takeoverTurn?.runtimeContext?.source ?? 'unknown'}`)
+    console.info(`Tools: ${result.takeoverTurn?.runtimeContext?.toolCount ?? 0}`)
+    console.info(`Action routes: ${result.takeoverTurn?.actionRoutes?.length ?? 0}`)
     return
   }
 
@@ -2197,6 +2366,7 @@ export {
   recordSupervisorTurn,
   repairTask,
   resolveGatewayUrl,
+  runtimeContext,
   runClient,
   runQuality,
   setExecutionProfile,
@@ -2207,5 +2377,6 @@ export {
   superviseLoopTask,
   superviseTask,
   submitTaskPayload,
+  takeoverTurn,
   waitForTaskStatus,
 }

@@ -6,6 +6,7 @@ import {
   ImagePreviewDialog,
   Inline,
   Stack,
+  Text,
   Textarea,
 } from '@velaros/ui-foundation'
 
@@ -17,9 +18,7 @@ import type {
   ThinkingDepth,
 } from '@shared/types'
 import { buildChatInputComposerAddMenuProps } from '@hooks/chat/composer/buildChatInputComposerAddMenuProps'
-import {
-  isComposerAddMenuEligibleForSubmenuInline,
-} from '@hooks/chat/composer/composerAddMenuInlineEligibility'
+import { isComposerAddMenuEligibleForSubmenuInline } from '@hooks/chat/composer/composerAddMenuInlineEligibility'
 import { useChatInputVoiceRecognition } from '@hooks/chat/composer/useChatInputVoiceRecognition'
 import { useChatMicrophoneSettingsAction } from '@hooks/chat/composer/useChatMicrophoneSettingsAction'
 import { useComposerAddMenuState } from '@hooks/chat/composer/useComposerAddMenuState'
@@ -33,6 +32,13 @@ import { useAutoResize } from '@hooks/ui/useAutoResize'
 import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMessages'
 import { useObjectUrls } from '@hooks/ui/useObjectUrl'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import {
+  ChatComposerInputMaxChars,
+  ChatComposerInputWarningChars,
+  type ChatComposerLimitViolation,
+  clampChatComposerInput,
+  formatChatComposerLimitViolation,
+} from '@utils/chat/chatComposerLimits'
 
 import { focusComposerTextareaNextFrame } from './chatInputComposerFocus.utils'
 import { ChatInputQueuePanel } from './ChatInputQueuePanel'
@@ -210,8 +216,13 @@ export function ChatInput({
     onPromptFeaturesChange,
     onSelectedSkillIdsChange,
   } = control.features ?? {}
-  const { leftActions, rightActions, submitSlot, bottomSlot, hideSubmit = false } =
-    control.chrome ?? {}
+  const {
+    leftActions,
+    rightActions,
+    submitSlot,
+    bottomSlot,
+    hideSubmit = false,
+  } = control.chrome ?? {}
   const { isStreaming = false, onStop } = control.streaming ?? {}
 
   const composerAddMenuSubmenuInlineEligible = useMemo(
@@ -265,6 +276,7 @@ export function ChatInput({
     onResolvedCascadingSubmenuLayoutLatest.current?.(effectiveModelSubmenuLayout)
   }, [effectiveModelSubmenuLayout, onResolvedCascadingSubmenuLayoutLatest])
   const [isDragActive, setIsDragActive] = useState(false)
+  const [draftLimitError, setDraftLimitError] = useState<Nullable<string>>(null)
   const [previewOpenIndex, setPreviewOpenIndex] = useState<Nullable<number>>(null)
   const imagePreviewMessages = useImagePreviewDialogMessages()
   const {
@@ -279,6 +291,42 @@ export function ChatInput({
 
   const voiceInsertBridgeRef = useRef<ChatInputVoiceInsertBridge>(null)
 
+  function showDraftLimitError(description: string): void {
+    setDraftLimitError(description)
+    globalMessageLatest.current.warning({
+      title: tLatest.current('chat.composerLimitTitle'),
+      description,
+    })
+  }
+
+  function showInputLimitError(): void {
+    showDraftLimitError(
+      tLatest.current('chat.composerInputLimitReached', {
+        max: ChatComposerInputMaxChars,
+      })
+    )
+  }
+
+  function showAttachmentLimitError(violation: ChatComposerLimitViolation): void {
+    showDraftLimitError(formatChatComposerLimitViolation(violation, tLatest.current))
+  }
+
+  function applyTextareaValue(nextValue: string): void {
+    const limitedValue = clampChatComposerInput(nextValue)
+
+    if (limitedValue.truncated) {
+      showInputLimitError()
+    } else if (draftLimitError) {
+      setDraftLimitError(null)
+    }
+
+    valueRef.current = limitedValue.value
+    if (!isVoiceListening) {
+      voiceBaseValueRef.current = limitedValue.value
+    }
+    onValueChange(limitedValue.value)
+  }
+
   const {
     fileInputRef,
     canAcceptFiles,
@@ -292,6 +340,7 @@ export function ChatInput({
     filesRef,
     disabled,
     closeComposerMenu: () => setComposerMenuOpenState(false),
+    onAttachmentLimitViolation: showAttachmentLimitError,
   })
 
   const {
@@ -344,6 +393,7 @@ export function ChatInput({
     isComposing,
     voiceInsertBridgeRef,
     setComposerMenuOpenState,
+    onInputLimitExceeded: showInputLimitError,
     t,
     timers,
   })
@@ -406,6 +456,14 @@ export function ChatInput({
     [files]
   )
   const imagePreviewUrls = useObjectUrls(imageSourceFiles)
+  const inputLimitHelp =
+    value.length >= ChatComposerInputWarningChars
+      ? t('chat.composerInputLimitCounter', {
+          count: value.length,
+          max: ChatComposerInputMaxChars,
+        })
+      : null
+  const visibleLimitMessage = draftLimitError ?? inputLimitHelp
 
   useEffect(() => {
     valueRef.current = value
@@ -605,15 +663,25 @@ export function ChatInput({
           ref={textareaRef}
           variant="bare"
           value={value}
+          maxLength={ChatComposerInputMaxChars}
           onChange={(event) => {
-            const nextValue = event.target.value
-            valueRef.current = nextValue
-            if (!isVoiceListening) {
-              voiceBaseValueRef.current = nextValue
-            }
-            onValueChange(nextValue)
+            applyTextareaValue(event.target.value)
           }}
           onPaste={(event) => {
+            const pastedText = event.clipboardData.getData('text/plain')
+            const selectionStart = event.currentTarget.selectionStart ?? value.length
+            const selectionEnd = event.currentTarget.selectionEnd ?? value.length
+            const wouldExceedInputLimit =
+              !!pastedText &&
+              `${value.slice(0, selectionStart)}${pastedText}${value.slice(selectionEnd)}`.length >
+                ChatComposerInputMaxChars
+
+            if (wouldExceedInputLimit) {
+              event.preventDefault()
+              insertTextAtCursor(pastedText)
+              return
+            }
+
             if (!canAcceptFiles) {
               return
             }
@@ -628,8 +696,6 @@ export function ChatInput({
 
             event.preventDefault()
             appendFiles(pastedFiles)
-
-            const pastedText = event.clipboardData.getData('text/plain')
             if (pastedText) {
               insertTextAtCursor(pastedText)
             }
@@ -646,6 +712,14 @@ export function ChatInput({
           rows={isCompact ? 1 : 2}
           className={styles.textarea}
         />
+        {visibleLimitMessage ? (
+          <Text
+            className={cx('limitMessage', !!draftLimitError && 'limitMessageError')}
+            role={draftLimitError ? 'alert' : undefined}
+          >
+            {visibleLimitMessage}
+          </Text>
+        ) : null}
       </div>
 
       <Inline className={styles.toolbar} justify="between">

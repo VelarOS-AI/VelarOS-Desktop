@@ -96,6 +96,11 @@ function resolvePermissionApprovalMode(
   return dispatch.permissionProfile?.approvalMode === 'full-access' ? 'full-access' : 'low-risk'
 }
 
+function resolveOrchestratorMode(dispatch: SelfIterationTaskRunnerDispatch): 'off' | 'on' {
+  const profile = dispatch.executionProfile
+  return profile?.agentMode === 'team' || profile?.orchestratorMode === 'on' ? 'on' : 'off'
+}
+
 function buildSkippedRunnerExecution(
   dispatch: SelfIterationTaskRunnerDispatch,
   status: Extract<SelfIterationTaskRunnerExecution['status'], 'not-required' | 'blocked'>,
@@ -278,7 +283,7 @@ class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort 
       sessionId: dispatch.sessionId,
       windowId: 0,
       promptFeatures: resolvePluginPromptFeatures(dispatch),
-      orchestratorMode: dispatch.executionProfile?.agentMode === 'team' ? 'on' as const : 'off' as const,
+      orchestratorMode: resolveOrchestratorMode(dispatch),
       thinkingDepth: executionProfile?.thinkingDepth ?? systemConfig.thinkingDepth,
       permissionApprovalMode: resolvePermissionApprovalMode(dispatch),
       selectedSkillIds: [],

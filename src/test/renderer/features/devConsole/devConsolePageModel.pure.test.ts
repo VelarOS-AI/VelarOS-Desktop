@@ -2,7 +2,11 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { draftResumeBrief, draftTargetDiagnostic } from '../../../../renderer/src/features/devConsole/models/devConsolePageComposerDrafts'
+import { buildAiManagerHistoryTimeline } from '../../../../renderer/src/features/devConsole/aiManager/aiManagerHistoryTimeline'
+import {
+  draftResumeBrief,
+  draftTargetDiagnostic,
+} from '../../../../renderer/src/features/devConsole/models/devConsolePageComposerDrafts'
 import {
   conversationScrollKey,
   targetChatScrollKey,
@@ -22,12 +26,16 @@ import {
 } from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationSupervisorLane'
 import type { MessageKey } from '../../../../renderer/src/i18n'
 import type {
+  AiManagerActionHistory,
+  AiManagerDirectiveHistory,
   SelfIterationEventRecord,
   SelfIterationSupervisorEventSummary,
   SelfIterationTargetChatResult,
 } from '../../../../shared/types'
 
-function minimalTargetChatResult(overrides: Partial<SelfIterationTargetChatResult> = {}): SelfIterationTargetChatResult {
+function minimalTargetChatResult(
+  overrides: Partial<SelfIterationTargetChatResult> = {}
+): SelfIterationTargetChatResult {
   return {
     generatedAt: 9,
     sent: true,
@@ -239,11 +247,7 @@ test('pickLatestExternalTaskDecision builds a repair handoff from gateway ledger
   assert.equal(decision?.repairRequest?.mode, 'repair')
   assert.equal(decision?.repairRequest?.workspaceRoot, '/repo')
   assert.match(decision?.repairRequest?.objective ?? '', /Focused test failed/)
-  assert.deepEqual(decision?.repairRequest?.requiredEvidence, [
-    'tests',
-    'diff',
-    'quality-report',
-  ])
+  assert.deepEqual(decision?.repairRequest?.requiredEvidence, ['tests', 'diff', 'quality-report'])
 })
 
 test('pickLatestExternalTaskDecision reports passed external tasks as stopped', () => {
@@ -427,52 +431,93 @@ test('buildSupervisorLaneItems extracts auditable external supervisor controls',
   assert.equal(items.length, 8)
   assert.equal(items[0]?.action, 'record-supervisor-evaluation')
   assert.equal(items[0]?.tone, 'success')
-  assert.equal(items[0]?.details.some((detail) => detail.key === 'outcome'), true)
-  assert.equal(items[0]?.details.some((detail) => detail.key === 'repairs'), true)
-  assert.equal(items[0]?.details.some((detail) => detail.key === 'qualityRuns'), true)
-  assert.equal(items[0]?.details.some((detail) => detail.key === 'qualityStatus'), true)
-  assert.equal(items[0]?.details.some((detail) => detail.value === 'quality-2'), true)
+  assert.equal(
+    items[0]?.details.some((detail) => detail.key === 'outcome'),
+    true
+  )
+  assert.equal(
+    items[0]?.details.some((detail) => detail.key === 'repairs'),
+    true
+  )
+  assert.equal(
+    items[0]?.details.some((detail) => detail.key === 'qualityRuns'),
+    true
+  )
+  assert.equal(
+    items[0]?.details.some((detail) => detail.key === 'qualityStatus'),
+    true
+  )
+  assert.equal(
+    items[0]?.details.some((detail) => detail.value === 'quality-2'),
+    true
+  )
   assert.equal(items[1]?.action, 'append-message')
   assert.equal(items[1]?.tone, 'active')
-  assert.equal(items[1]?.details.some((detail) => detail.key === 'runtime'), true)
+  assert.equal(
+    items[1]?.details.some((detail) => detail.key === 'runtime'),
+    true
+  )
   assert.equal(items[2]?.action, 'request-promotion')
   assert.equal(items[2]?.tone, 'success')
-  assert.equal(items[2]?.details.some((detail) => detail.key === 'promotion'), true)
+  assert.equal(
+    items[2]?.details.some((detail) => detail.key === 'promotion'),
+    true
+  )
   assert.equal(items[3]?.action, 'abort-run')
   assert.equal(items[3]?.tone, 'warning')
-  assert.equal(items[3]?.details.some((detail) => detail.key === 'stopTarget'), true)
+  assert.equal(
+    items[3]?.details.some((detail) => detail.key === 'stopTarget'),
+    true
+  )
   assert.equal(items[4]?.action, 'record-supervisor-turn')
   assert.equal(items[4]?.tone, 'active')
-  assert.equal(items[4]?.details.some((detail) => detail.key === 'observed'), true)
+  assert.equal(
+    items[4]?.details.some((detail) => detail.key === 'observed'),
+    true
+  )
   assert.equal(items[5]?.action, 'run-quality')
   assert.equal(items[5]?.tone, 'error')
-  assert.equal(items[5]?.details.some((detail) => detail.key === 'qualityRun'), true)
+  assert.equal(
+    items[5]?.details.some((detail) => detail.key === 'qualityRun'),
+    true
+  )
   assert.equal(items[6]?.action, 'probe-tool')
   assert.equal(items[6]?.tone, 'success')
-  assert.equal(items[6]?.details.some((detail) => detail.key === 'tool'), true)
+  assert.equal(
+    items[6]?.details.some((detail) => detail.key === 'tool'),
+    true
+  )
   assert.equal(items[7]?.action, 'provide-approval')
   assert.equal(items[7]?.tone, 'success')
 
   const overview = buildSupervisorLaneOverview(items)
   assert.equal(overview?.tone, 'success')
   assert.equal(overview?.summary, '外部 supervisor 多轮监督已通过。')
-  assert.equal(overview?.details.some((detail) => detail.key === 'qualityStatus'), true)
-  assert.equal(overview?.details.some((detail) => detail.key === 'nextWatch'), true)
+  assert.equal(
+    overview?.details.some((detail) => detail.key === 'qualityStatus'),
+    true
+  )
+  assert.equal(
+    overview?.details.some((detail) => detail.key === 'nextWatch'),
+    true
+  )
 
   const streamSummaries = supervisorEvents
     .filter((entry) => typeof entry.payload.action === 'string')
-    .map((entry): SelfIterationSupervisorEventSummary => ({
-      eventId: entry.id,
-      runId: entry.runId,
-      action: entry.payload.action as SelfIterationSupervisorEventSummary['action'],
-      title: entry.title,
-      summary: entry.summary,
-      requestedBy:
-        typeof entry.payload.requestedBy === 'string' ? entry.payload.requestedBy : null,
-      delivery: typeof entry.payload.delivery === 'string' ? entry.payload.delivery : null,
-      createdAt: entry.createdAt,
-      payload: entry.payload,
-    }))
+    .map(
+      (entry): SelfIterationSupervisorEventSummary => ({
+        eventId: entry.id,
+        runId: entry.runId,
+        action: entry.payload.action as SelfIterationSupervisorEventSummary['action'],
+        title: entry.title,
+        summary: entry.summary,
+        requestedBy:
+          typeof entry.payload.requestedBy === 'string' ? entry.payload.requestedBy : null,
+        delivery: typeof entry.payload.delivery === 'string' ? entry.payload.delivery : null,
+        createdAt: entry.createdAt,
+        payload: entry.payload,
+      })
+    )
   const streamItems = buildSupervisorLaneItemsFromEventSummaries(streamSummaries)
   assert.deepEqual(
     streamItems.map((item) => item.action),
@@ -482,6 +527,112 @@ test('buildSupervisorLaneItems extracts auditable external supervisor controls',
     streamItems.map((item) => item.details.map((detail) => detail.key)),
     items.map((item) => item.details.map((detail) => detail.key))
   )
+})
+
+test('buildAiManagerHistoryTimeline merges directives and actions for observation', () => {
+  const directives = {
+    schemaVersion: 1,
+    kind: 'velaros.aiManagerDirectiveHistory',
+    generatedAt: '2026-05-21T00:00:03.000Z',
+    workspaceRoot: '/repo',
+    limit: 50,
+    recordCount: 1,
+    records: [
+      {
+        schemaVersion: 1,
+        kind: 'velaros.aiManagerDirectiveRecord',
+        generatedAt: '2026-05-21T00:00:01.000Z',
+        directiveId: 'directive-1',
+        managerId: 'velaros-ai-manager',
+        backend: 'self-iteration',
+        status: 'completed',
+        createdAt: '2026-05-21T00:00:01.000Z',
+        updatedAt: '2026-05-21T00:00:01.000Z',
+        completedAt: '2026-05-21T00:00:01.000Z',
+        actor: { id: 'codex', kind: 'external-ai', label: 'Codex' },
+        target: {
+          kind: 'self-iteration-task',
+          workspaceRoot: '/repo',
+          taskId: 'task-1',
+          runId: 'run-1',
+          sessionId: 'session-1',
+        },
+        instruction: '观察内部 Agent 的执行状态。',
+        intent: 'inspect',
+        request: {
+          target: {
+            kind: 'self-iteration-task',
+            workspaceRoot: '/repo',
+            taskId: 'task-1',
+          },
+          instruction: '观察内部 Agent 的执行状态。',
+          intent: 'inspect',
+        },
+        result: null,
+        error: null,
+        artifacts: { recordJson: '.velaros/ai-manager/directives/directive-1.json' },
+      },
+    ],
+  } satisfies AiManagerDirectiveHistory
+  const actions = {
+    schemaVersion: 1,
+    kind: 'velaros.aiManagerActionHistory',
+    generatedAt: '2026-05-21T00:00:03.000Z',
+    workspaceRoot: '/repo',
+    limit: 50,
+    recordCount: 1,
+    records: [
+      {
+        schemaVersion: 1,
+        kind: 'velaros.aiManagerActionRecord',
+        generatedAt: '2026-05-21T00:00:02.000Z',
+        actionId: 'action-1',
+        directiveId: 'directive-1',
+        managerId: 'velaros-ai-manager',
+        backend: 'self-iteration',
+        status: 'failed',
+        createdAt: '2026-05-21T00:00:02.000Z',
+        updatedAt: '2026-05-21T00:00:02.000Z',
+        completedAt: '2026-05-21T00:00:02.000Z',
+        actor: { id: 'codex', kind: 'external-ai', label: 'Codex' },
+        target: {
+          kind: 'self-iteration-task',
+          workspaceRoot: '/repo',
+          taskId: 'task-1',
+          runId: 'run-1',
+          sessionId: 'session-1',
+        },
+        action: 'probe-tool',
+        capabilityId: 'self-iteration.probe-tool',
+        request: {
+          target: {
+            kind: 'self-iteration-task',
+            workspaceRoot: '/repo',
+            taskId: 'task-1',
+          },
+          action: 'probe-tool',
+          directiveId: 'directive-1',
+        },
+        result: null,
+        error: { code: 'VALIDATION', message: '工具参数不完整。' },
+        artifacts: { recordJson: '.velaros/ai-manager/actions/action-1.json' },
+      },
+    ],
+  } satisfies AiManagerActionHistory
+
+  const items = buildAiManagerHistoryTimeline({ directives, actions })
+
+  assert.equal(items.length, 2)
+  assert.equal(items[0]?.kind, 'action')
+  assert.equal(items[0]?.tone, 'error')
+  assert.equal(items[0]?.summary, '工具参数不完整。')
+  assert.equal(
+    items[0]?.details.some((detail) => detail.key === 'directive'),
+    true
+  )
+  assert.equal(items[1]?.kind, 'directive')
+  assert.equal(items[1]?.tone, 'success')
+  assert.equal(items[1]?.summary, '观察内部 Agent 的执行状态。')
 })
 
 test('appendTargetChatSlice appends user and assistant rows', () => {
@@ -522,10 +673,7 @@ test('appendTargetChatSlice keeps at most 48 entries', () => {
 
 test('targetChatReplyText prefers errors and fallbacks', () => {
   const echo = (key: MessageKey) => key as string
-  assert.equal(
-    targetChatReplyText({ ...minimalTargetChatResult(), error: 'boom' }, echo),
-    'boom'
-  )
+  assert.equal(targetChatReplyText({ ...minimalTargetChatResult(), error: 'boom' }, echo), 'boom')
   const noText = targetChatReplyText(
     {
       ...minimalTargetChatResult(),

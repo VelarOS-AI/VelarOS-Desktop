@@ -1,6 +1,14 @@
+import { randomUUID } from 'node:crypto'
+
+import type { ModelMessage } from 'ai'
+import { z } from 'zod'
+
 import {
   AgentPermissionPolicy,
+  type CodingContextCoordinator,
+  createOrchestratorRuntimeState,
   DefaultEnabledToolCategories,
+  resolveSoloLoopTools,
   type SoloProfile,
   WorkspaceBundleMemberIds,
 } from '@velaros/agent-runtime'
@@ -14,7 +22,16 @@ import { AppError } from '@shared/error'
 import type {
   ChatPromptFeatureId,
   SelfIterationEventRecord,
+  SelfIterationRuntimeContextProbeResult,
+  SelfIterationRuntimeContextTool,
+  SelfIterationRuntimeOrchestratorPhase,
+  SelfIterationSupervisorControlAction,
   SelfIterationSupervisorProbeToolRequest,
+  SelfIterationSupervisorRuntimeContextRequest,
+  SelfIterationSupervisorTakeoverActionRoute,
+  SelfIterationSupervisorTakeoverIntent,
+  SelfIterationSupervisorTakeoverTurnRequest,
+  SelfIterationSupervisorTakeoverTurnResult,
   SelfIterationToolProbeResult,
   SessionPermissionApprovalMode,
   ToolCapabilitySchema,
@@ -25,10 +42,12 @@ import type {
 } from '@shared/types'
 
 import { CodingSessionTracker } from '../agent/CodingSessionTracker'
+import type { RunContext } from '../agent/context/RunContext'
 import type { ToolContextBuilder } from '../agent/context/ToolContext'
 import { OrchestratorReplayAudit } from '../agent/OrchestratorReplay'
+import type { ModelRuntime } from '../agent/runtime/ModelRuntime'
 import type { ConfigService } from '../config/Service'
-import type { SelfIterationDomainService } from './Domain'
+import type { ExecutionService } from '../execution/domain/ExecutionService'
 import type { SystemDomainService } from '../system/domain/Service'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 import type { ToolBrowserRuntimeApi } from '../tools/ToolTypes'
@@ -38,10 +57,15 @@ import type {
   WorkspaceRootService,
 } from '../workspace/domain'
 
+import type { SelfIterationDomainService } from './Domain'
 import { resolvePluginPromptFeaturesForProfile } from './PluginProfileConfig'
 
 interface SelfIterationToolProbeServiceDependencies {
   contextHelper: ToolContextBuilder
+  runContextHelper: RunContext
+  codingContextCoordinator: CodingContextCoordinator
+  runtimeHelper: ModelRuntime
+  executionService: ExecutionService
   soloModeProfile: SoloProfile
   toolRegistry: ToolRegistry
   memoryDomainService: MemoryDomain
@@ -67,8 +91,72 @@ const HighRiskPermissions = new Set<ToolPermission>([
 ])
 const HighRiskWriteScopes = new Set(['system', 'any'])
 const OutputPreviewMaxChars = 2_000
+const SystemPromptPreviewMaxChars = 4_000
 const DangerousShellPattern =
   /(?:^|[\s;&|])(?:rm\s+-rf|git\s+(?:reset|clean|checkout)\b|sudo\b|chmod\b|chown\b|mkfs\b|dd\b|kill(?:all)?\b|find\b[^;&|]*\s-delete\b)/
+
+const TakeoverActionRouteSpecs: Array<Omit<SelfIterationSupervisorTakeoverActionRoute, 'path'>> = [
+  {
+    action: 'inspect-runtime-context',
+    method: 'POST',
+    description: '重新读取内部 AI 的真实/模拟运行时上下文。',
+    requiredFields: ['workspaceRoot'],
+  },
+  {
+    action: 'probe-tool',
+    method: 'POST',
+    description: '按内部 AI 可见工具和权限真实执行一个工具调用。',
+    requiredFields: ['workspaceRoot', 'toolName', 'args'],
+  },
+  {
+    action: 'append-message',
+    method: 'POST',
+    description: '给等待输入的内部 AI 追加消息，或写入下一回合可见的监督事件。',
+    requiredFields: ['workspaceRoot', 'message'],
+  },
+  {
+    action: 'provide-approval',
+    method: 'POST',
+    description: '批准或拒绝内部 AI 正在等待的确认。',
+    requiredFields: ['workspaceRoot', 'decision'],
+  },
+  {
+    action: 'run-quality',
+    method: 'POST',
+    description: '运行模块化质量验证，并把结果写回监督流。',
+    requiredFields: ['workspaceRoot', 'status'],
+  },
+  {
+    action: 'set-execution-profile',
+    method: 'POST',
+    description: '调整下一次内部 AI 执行的模式、模型、思考深度和步数。',
+    requiredFields: ['workspaceRoot', 'profile'],
+  },
+  {
+    action: 'set-permission-profile',
+    method: 'POST',
+    description: '调整本任务后续回合的权限策略。',
+    requiredFields: ['workspaceRoot', 'profile'],
+  },
+  {
+    action: 'set-plugin-profile',
+    method: 'POST',
+    description: '调整本任务后续回合的插件启用状态和配置。',
+    requiredFields: ['workspaceRoot', 'profile'],
+  },
+  {
+    action: 'request-promotion',
+    method: 'POST',
+    description: '在质量通过后请求 promotion、handoff 或 reject。',
+    requiredFields: ['workspaceRoot', 'decision'],
+  },
+  {
+    action: 'abort-run',
+    method: 'POST',
+    description: '中断当前内部 AI run。',
+    requiredFields: ['runId', 'workspaceRoot'],
+  },
+]
 
 function nowIso(): string {
   return new Date().toISOString()
@@ -92,12 +180,72 @@ function previewOutput(output: unknown): Nullable<string> {
     : text
 }
 
+function previewText(text: Nullable<string>, maxChars = SystemPromptPreviewMaxChars): Nullable<string> {
+  if (!text) {
+    return null
+  }
+
+  const trimmed = text.trim()
+  if (trimmed.isEmpty) {
+    return null
+  }
+
+  return trimmed.length > maxChars ? `${trimmed.slice(0, maxChars)}\n...[truncated]` : trimmed
+}
+
 function normalizeProbeArgs(value: LooseOptional<Record<string, unknown>>): Record<string, unknown> {
   return isPlainObject(value) ? value : {}
 }
 
+function normalizeOrchestratorPhase(
+  value: LooseOptional<SelfIterationRuntimeOrchestratorPhase>
+): SelfIterationRuntimeOrchestratorPhase {
+  return value === 'Replay' ||
+    value === 'Mutate' ||
+    value === 'Verify' ||
+    value === 'Synthesis'
+    ? value
+    : 'Discovery'
+}
+
+function shouldUseOrchestrator(
+  profile: LooseOptional<SelfIterationSupervisorProbeToolRequest['executionProfile']>
+): boolean {
+  return profile?.agentMode === 'team' || profile?.orchestratorMode === 'on'
+}
+
+function normalizeRuntimeMessages(
+  request: SelfIterationSupervisorRuntimeContextRequest
+): ModelMessage[] {
+  const messages = request.messages
+  if (isArray(messages) && !messages.isEmpty) {
+    return messages
+      .map((message): Nullable<ModelMessage> => {
+        if (!isPlainObject(message)) {
+          return null
+        }
+        const role = message.role
+        if (role !== 'system' && role !== 'user' && role !== 'assistant' && role !== 'tool') {
+          return null
+        }
+        return {
+          role,
+          content: message.content as ModelMessage['content'],
+        } as ModelMessage
+      })
+      .filter((message): message is ModelMessage => !!message)
+  }
+
+  return [
+    {
+      role: 'user',
+      content: request.message?.trim() || '请基于当前任务上下文分析并执行下一步。',
+    },
+  ]
+}
+
 function resolvePermissionApprovalMode(
-  request: SelfIterationSupervisorProbeToolRequest
+  request: SelfIterationSupervisorProbeToolRequest | SelfIterationSupervisorRuntimeContextRequest
 ): SessionPermissionApprovalMode {
   return request.permissionProfile?.approvalMode === 'full-access' ? 'full-access' : 'low-risk'
 }
@@ -153,6 +301,73 @@ function buildToolProbeNextActions(
   ]
 }
 
+function normalizeTakeoverIntent(
+  value: LooseOptional<SelfIterationSupervisorTakeoverIntent>
+): SelfIterationSupervisorTakeoverIntent {
+  return value === 'act' ||
+    value === 'verify' ||
+    value === 'repair' ||
+    value === 'promote' ||
+    value === 'handoff'
+    ? value
+    : 'inspect'
+}
+
+function buildTakeoverActionRoutes(taskId: string): SelfIterationSupervisorTakeoverActionRoute[] {
+  const taskPath = `/tasks/${encodeURIComponent(taskId)}`
+  const pathByAction = {
+    'abort-run': '/runs/abort',
+    'append-message': `${taskPath}/append-message`,
+    'inspect-runtime-context': `${taskPath}/runtime-context`,
+    'probe-tool': `${taskPath}/tool-probe`,
+    'provide-approval': `${taskPath}/approval`,
+    'record-supervisor-turn': `${taskPath}/supervisor-turn`,
+    'record-supervisor-evaluation': `${taskPath}/supervisor-evaluation`,
+    'request-promotion': `${taskPath}/promotion`,
+    'run-quality': `${taskPath}/quality`,
+    'set-execution-profile': `${taskPath}/execution-profile`,
+    'set-permission-profile': `${taskPath}/permission-profile`,
+    'set-plugin-profile': `${taskPath}/plugin-profile`,
+    'takeover-turn': `${taskPath}/takeover-turn`,
+  } satisfies Record<SelfIterationSupervisorControlAction, string>
+
+  return TakeoverActionRouteSpecs.map((route) => ({
+    ...route,
+    path: pathByAction[route.action],
+  }))
+}
+
+function buildTakeoverProtocol(): string[] {
+  return [
+    '先读取 runtimeContext，确认内部 AI 当前看到的 system prompt、消息历史、工具清单和权限配置。',
+    '如果要验证工具，使用同一 taskId/sessionId/profile 调用 probe-tool；不要只靠静态说明判断工具可用。',
+    '如果内部 AI 卡住，按需使用 append-message、provide-approval 或 abort-run；每个动作都会进入监督流。',
+    '完成一轮观察、决策、动作后，再记录 record-supervisor-turn 或发起下一次 takeover-turn，保证页面和后续外部 AI 能复盘。',
+  ]
+}
+
+function nextActionsForTakeover(intent: SelfIterationSupervisorTakeoverIntent): string[] {
+  const common = [
+    '用 actionRoutes 中的接口执行下一步，保持 taskId/sessionId/profile 一致。',
+    '执行真实工具前先确认 runtimeContext.allowedTools 与工具 schema，必要时用 probe-tool 做最小参数验证。',
+  ]
+
+  switch (intent) {
+    case 'act':
+      return ['选择一个最小可验证工具动作并通过 probe-tool 执行。', ...common]
+    case 'verify':
+      return ['运行模块化质量验证或先 probe 相关测试工具，再把结果写回监督流。', ...common]
+    case 'repair':
+      return ['先定位内部 AI 卡点，再追加修复指令或提交 repair task。', ...common]
+    case 'promote':
+      return ['确认质量证据通过，再通过 request-promotion 执行 promotion 决策。', ...common]
+    case 'handoff':
+      return ['整理外部 AI 已观察和已执行动作，记录 supervisor-turn 后交接。', ...common]
+    default:
+      return ['先完成内部 AI 视角复盘，再决定 probe-tool、append-message、approval 或 quality。', ...common]
+  }
+}
+
 /** 外部 supervisor 工具试调用服务：按内部 Agent 上下文真实执行单个工具并写回监督账本。 */
 class SelfIterationToolProbeService {
   private readonly permissionPolicy = new AgentPermissionPolicy()
@@ -181,9 +396,7 @@ class SelfIterationToolProbeService {
       const descriptor = this.dependencies.toolRegistry.getDescriptor(request.toolName)
       const permissions = descriptor?.permissions ?? []
       const categoryId = toNullable(descriptor?.categoryId)
-      const visible = toolContextBundle.toolContext
-        .listTools('enabled')
-        .some((tool) => tool.name === request.toolName)
+      const visible = toolContextBundle.allowedTools.includes(request.toolName)
       const risk = this.assessRisk(request.toolName, args, descriptor?.capabilities, permissions, categoryId)
       const preflightError = this.resolvePreflightError({
         toolName: request.toolName,
@@ -228,7 +441,7 @@ class SelfIterationToolProbeService {
         permissions,
         promptFeatures,
         enabledToolCategories: toolContextBundle.enabledToolCategories,
-        availableToolCount: toolContextBundle.availableToolCount,
+        availableToolCount: toolContextBundle.allowedTools.length,
         allowHighRisk,
         startedAt,
         completedAt,
@@ -244,8 +457,242 @@ class SelfIterationToolProbeService {
     })
   }
 
+  /** 获取外部 AI 可复盘的一轮内部模型运行时上下文。 */
+  public async inspectRuntimeContext(
+    request: SelfIterationSupervisorRuntimeContextRequest
+  ): Promise<SelfIterationRuntimeContextProbeResult> {
+    const generatedAt = nowIso()
+    const sessionId = request.sessionId?.trim() || `runtime-context:${request.taskId}`
+    const requestedBy = toNullable(request.requestedBy?.trim() || null)
+    const includeSystemPrompt = request.includeSystemPrompt ? true : !isBoolean(request.includeSystemPrompt)
+    const includeToolSchemas = request.includeToolSchemas ? true : !isBoolean(request.includeToolSchemas)
+    const preferLiveContext = request.preferLiveContext ? true : !isBoolean(request.preferLiveContext)
+
+    this.dependencies.workspaceRootService.setActiveRoot(sessionId, request.workspaceRoot)
+
+    return this.dependencies.workspaceRootService.runWithSessionContext(sessionId, async () => {
+      const promptFeatures = this.resolvePromptFeatures(request)
+      const toolContextBundle = this.buildToolContextBundle(request, sessionId, promptFeatures)
+      const liveContext =
+        preferLiveContext
+          ? this.dependencies.executionService.getLatestTurnContextForSourceSession(sessionId)
+          : null
+      const syntheticContext = liveContext
+        ? null
+        : await this.buildSyntheticTurnContext(request, sessionId, promptFeatures, toolContextBundle)
+      const turnContext = toNullable(liveContext?.turnContext ?? syntheticContext?.turnContext)
+      const source = liveContext ? 'latest-execution' : 'synthetic-probe'
+      const systemPrompt = includeSystemPrompt ? toNullable(turnContext?.systemPrompt) : null
+      const tools = this.buildRuntimeToolCatalog(
+        toolContextBundle.allowedTools,
+        includeToolSchemas
+      )
+      const identity = {
+        taskId: request.taskId,
+        workspaceRoot: request.workspaceRoot,
+        runId: toNullable(request.runId),
+        sessionId,
+        requestedBy,
+      }
+      const runtime = {
+        source,
+        executionId: toNullable(liveContext?.execution.id),
+        agentMode: request.executionProfile?.agentMode ?? 'solo',
+        orchestratorMode: shouldUseOrchestrator(request.executionProfile) ? 'on' : 'off',
+        orchestratorPhase: shouldUseOrchestrator(request.executionProfile)
+          ? normalizeOrchestratorPhase(request.orchestratorPhase)
+          : null,
+        model: toNullable(turnContext?.roleRuntimeModel ?? syntheticContext?.model),
+      } satisfies Pick<
+        SelfIterationRuntimeContextProbeResult,
+        | 'agentMode'
+        | 'executionId'
+        | 'model'
+        | 'orchestratorMode'
+        | 'orchestratorPhase'
+        | 'source'
+      >
+      const toolsSnapshot = {
+        promptFeatures,
+        enabledToolCategories: toolContextBundle.enabledToolCategories,
+        allowedTools: toolContextBundle.allowedTools,
+        toolCount: tools.length,
+        tools,
+      }
+      const promptSnapshot = {
+        turnContext,
+        systemPrompt,
+        systemPromptPreview: previewText(systemPrompt),
+        messages: turnContext?.messages ?? [],
+        promptSegmentCount: turnContext?.promptSegments.length ?? 0,
+        skippedPromptSegmentCount: turnContext?.skippedPromptSegments.length ?? 0,
+        devEnvironmentContext: toNullable(turnContext?.devEnvironmentContext),
+      }
+      const result: SelfIterationRuntimeContextProbeResult = {
+        schemaVersion: 1,
+        kind: 'velaros.selfIterationRuntimeContextProbe',
+        generatedAt,
+        ...identity,
+        ...runtime,
+        ...toolsSnapshot,
+        ...promptSnapshot,
+        event: null,
+        nextActions: [
+          source === 'latest-execution'
+            ? '这是内部 AI 最近一次真实发送给模型的 turn context；外部 AI 可据此复盘 prompt、工具可见性和消息历史。'
+            : '当前没有可复用的真实 turn context，已用同一套运行时构建器生成 synthetic probe；如需现场复盘，请在内部 AI 运行中再次 inspect。',
+          '需要验证具体工具效果时，用同一 taskId/sessionId/profile 调用 probe-tool，避免只凭静态工具说明判断。',
+        ],
+      }
+      const event = this.recordRuntimeContextEvent(request, result)
+      return { ...result, event }
+    })
+  }
+
+  /** 外部 AI 开始一个可审计的接管回合，获取内部视角和可执行控制面。 */
+  public async takeoverTurn(
+    request: SelfIterationSupervisorTakeoverTurnRequest
+  ): Promise<SelfIterationSupervisorTakeoverTurnResult> {
+    const intent = normalizeTakeoverIntent(request.intent)
+    const runtimeContext = await this.inspectRuntimeContext({
+      ...request,
+      message: request.instruction,
+      recordEvent: false,
+    })
+    const result: SelfIterationSupervisorTakeoverTurnResult = {
+      schemaVersion: 1,
+      kind: 'velaros.selfIterationSupervisorTakeoverTurn',
+      generatedAt: nowIso(),
+      taskId: request.taskId,
+      workspaceRoot: request.workspaceRoot,
+      runId: runtimeContext.runId,
+      sessionId: runtimeContext.sessionId,
+      requestedBy: toNullable(request.requestedBy?.trim() || null),
+      instruction: request.instruction,
+      intent,
+      observations: request.observations ?? [],
+      completedActions: request.completedActions ?? [],
+      runtimeContext,
+      actionRoutes: buildTakeoverActionRoutes(request.taskId),
+      takeoverProtocol: buildTakeoverProtocol(),
+      event: null,
+      nextActions: nextActionsForTakeover(intent),
+    }
+    const event = this.recordTakeoverTurnEvent(request, result)
+    return { ...result, event }
+  }
+
+  private async buildSyntheticTurnContext(
+    request: SelfIterationSupervisorRuntimeContextRequest,
+    sessionId: string,
+    promptFeatures: ChatPromptFeatureId[],
+    bundle: ReturnType<SelfIterationToolProbeService['buildToolContextBundle']>
+  ): Promise<{
+    model: SelfIterationRuntimeContextProbeResult['model']
+    turnContext: NonNullable<SelfIterationRuntimeContextProbeResult['turnContext']>
+  }> {
+    const systemConfig = this.dependencies.configService.systemConfig
+    const chatConfig = this.dependencies.configService.chatConfig
+    const messages = normalizeRuntimeMessages(request)
+    const hasProjectWorkspace =
+      this.dependencies.workspaceRootService.hasActiveProjectRoot(sessionId) &&
+      !this.dependencies.workspaceRootService.isBrowserModeActive(sessionId)
+    const codingSignals = hasProjectWorkspace
+      ? await this.dependencies.codingContextCoordinator.collectSignals(messages)
+      : null
+    const thinkingDepth = request.executionProfile?.thinkingDepth ?? systemConfig.thinkingDepth
+    const maxSteps = this.dependencies.runtimeHelper.getMaxSteps({
+      maxSteps: request.executionProfile?.maxSteps,
+    })
+    const roleRuntime = await this.dependencies.runtimeHelper.resolveRoleRuntime(
+      {
+        provider: request.executionProfile?.providerId ?? chatConfig.provider,
+        model: request.executionProfile?.modelId ?? chatConfig.model,
+        apiKey: chatConfig.apiKey,
+        baseURL: chatConfig.baseURL,
+        thinkingDepth,
+      },
+      {
+        providerRuntimeConfigs: systemConfig.providerRuntimeConfigs,
+        openRouter: systemConfig.openRouter,
+      }
+    )
+    const prompt = await this.dependencies.runContextHelper.buildSoloModeSystemPrompt({
+      chatConfig: {
+        ...chatConfig,
+        provider: request.executionProfile?.providerId ?? chatConfig.provider,
+        model: request.executionProfile?.modelId ?? chatConfig.model,
+      },
+      systemConfig,
+      messages,
+      roleResolution: bundle.resolution,
+      toolContext: bundle.toolContext,
+      codingSignals,
+      promptFeatures,
+      thinkingDepth,
+      stepBudget: {
+        turn: 1,
+        maxSteps,
+      },
+    })
+    const model = {
+      provider: roleRuntime.providerId,
+      model: roleRuntime.model,
+      contextWindow: toNullable(roleRuntime.contextWindow),
+      resolutionSource: roleRuntime.resolutionSource,
+      resolutionTrace: roleRuntime.resolutionTrace,
+      fallbackReason: toNullable(roleRuntime.fallbackReason),
+    }
+
+    return {
+      model,
+      turnContext: this.dependencies.runContextHelper.buildTurnContextPayload({
+        turn: 1,
+        roleResolution: bundle.resolution,
+        roleRuntimeModel: model,
+        systemPrompt: prompt.systemPrompt,
+        devEnvironmentContext: prompt.devEnvironmentContext,
+        stableCutoff: prompt.stableCutoff,
+        promptSegments: prompt.promptSegments,
+        skippedPromptSegments: prompt.skippedPromptSegments,
+        history: messages,
+        toolContext: bundle.toolContext,
+        allowedTools: bundle.allowedTools,
+      }),
+    }
+  }
+
+  private buildRuntimeToolCatalog(
+    allowedTools: string[],
+    includeToolSchemas: boolean
+  ): SelfIterationRuntimeContextTool[] {
+    return allowedTools.map((toolName) => {
+      const descriptor = this.dependencies.toolRegistry.getDescriptor(toolName)
+      const tool = this.dependencies.toolRegistry.get(toolName)
+      return {
+        name: toolName,
+        description: descriptor?.description ?? tool?.description ?? '',
+        categoryId: toNullable(descriptor?.categoryId),
+        permissions: descriptor?.permissions ?? tool?.permissions ?? [],
+        capabilities: toNullable(descriptor?.capabilities ?? tool?.capabilities),
+        inputSchema: includeToolSchemas && tool ? this.toJsonSchema(tool.schema) : null,
+      }
+    })
+  }
+
+  private toJsonSchema(schema: z.ZodType): Nullable<Record<string, unknown>> {
+    try {
+      const jsonSchema = z.toJSONSchema(schema)
+      return isPlainObject(jsonSchema) ? jsonSchema : null
+    } catch (error) {
+      return {
+        error: `Failed to serialize tool schema: ${AppError.from(error).message}`,
+      }
+    }
+  }
+
   private resolvePromptFeatures(
-    request: SelfIterationSupervisorProbeToolRequest
+    request: SelfIterationSupervisorProbeToolRequest | SelfIterationSupervisorRuntimeContextRequest
   ): ChatPromptFeatureId[] {
     return normalizePromptFeatures(
       resolvePluginPromptFeaturesForProfile(request.workspaceRoot, request.pluginProfile)
@@ -253,12 +700,14 @@ class SelfIterationToolProbeService {
   }
 
   private buildToolContextBundle(
-    request: SelfIterationSupervisorProbeToolRequest,
+    request: SelfIterationSupervisorProbeToolRequest | SelfIterationSupervisorRuntimeContextRequest,
     sessionId: string,
     promptFeatures: ChatPromptFeatureId[]
   ): {
     availableToolCount: number
     enabledToolCategories: ToolCategoryId[]
+    allowedTools: string[]
+    resolution: ReturnType<SoloProfile['resolve']>
     toolContext: ReturnType<ToolContextBuilder['buildToolContext']>
   } {
     const systemConfig = this.dependencies.configService.systemConfig
@@ -293,6 +742,14 @@ class SelfIterationToolProbeService {
     const abortController = new AbortController()
     const provider = request.executionProfile?.providerId ?? chatConfig.provider
     const model = request.executionProfile?.modelId ?? chatConfig.model
+    const orchestrator = shouldUseOrchestrator(request.executionProfile)
+      ? createOrchestratorRuntimeState({
+          mode: 'on',
+          phase: normalizeOrchestratorPhase(request.orchestratorPhase),
+          phaseRunId: `probe:${sessionId}:${randomUUID()}`,
+          workUnitId: 'external-ai-probe',
+        })
+      : undefined
     const toolContext = this.dependencies.contextHelper.buildToolContext({
       abortController,
       config: {
@@ -324,6 +781,7 @@ class SelfIterationToolProbeService {
       workspaceKernelRegistry: this.dependencies.workspaceKernelRegistry,
       browserRuntime: this.dependencies.browserRuntime,
       execution: this.buildProbeExecutionApi(request),
+      orchestrator,
       query: async () => {
         throw new AppError('VALIDATION', 'Tool probe 不支持通过 ctx.query 拉起子代理。')
       },
@@ -333,14 +791,25 @@ class SelfIterationToolProbeService {
     return {
       availableToolCount: toolContext.listTools('enabled').length,
       enabledToolCategories: toolContext.getEnabledToolCategories(),
+      allowedTools: resolveSoloLoopTools({
+        configuredTools: undefined,
+        roleAllowedTools: resolution.allowedTools,
+        enabledToolNames: toolContext
+          .listToolCategories('enabled')
+          .flatMap((entry) => entry.tools.map((tool) => tool.name)),
+      }),
+      resolution,
       toolContext,
     }
   }
 
-  private shouldAllowHighRisk(request: SelfIterationSupervisorProbeToolRequest): boolean {
+  private shouldAllowHighRisk(
+    request: SelfIterationSupervisorProbeToolRequest | SelfIterationSupervisorRuntimeContextRequest
+  ): boolean {
+    const allowHighRisk = 'allowHighRisk' in request ? request.allowHighRisk : false
     return (
       request.permissionProfile?.approvalMode === 'full-access' &&
-      (Boolean(request.allowHighRisk) || Boolean(request.permissionProfile.allowHighRiskTools))
+      (Boolean(allowHighRisk) || Boolean(request.permissionProfile.allowHighRiskTools))
     )
   }
 
@@ -403,13 +872,17 @@ class SelfIterationToolProbeService {
     return /permission|权限|确认|不可使用|不可见|not available|blocked/i.test(error)
   }
 
-  private buildProbeExecutionApi(request: SelfIterationSupervisorProbeToolRequest): ToolExecutionApi {
+  private buildProbeExecutionApi(
+    request: SelfIterationSupervisorProbeToolRequest | SelfIterationSupervisorRuntimeContextRequest
+  ): ToolExecutionApi {
     const allowHighRisk = this.shouldAllowHighRisk(request)
     const approve = (options?: ToolConfirmationDecisionOptions): boolean =>
       options?.approvalRisk !== 'high' || allowHighRisk
 
     return {
-      executionId: `tool-probe:${request.taskId}:${request.toolName}`,
+      executionId: `tool-probe:${request.taskId}:${
+        'toolName' in request ? request.toolName : 'runtime-context'
+      }`,
       awaitConfirmation: async (message, _abortSignal, options) => {
         if (!approve(options)) {
           throw new AppError(
@@ -487,6 +960,94 @@ class SelfIterationToolProbeService {
         riskReasons,
         outputPreview: toNullable(result.outputPreview),
         error: toNullable(result.error),
+      },
+    })
+  }
+
+  private recordRuntimeContextEvent(
+    request: SelfIterationSupervisorRuntimeContextRequest,
+    result: SelfIterationRuntimeContextProbeResult
+  ): Nullable<SelfIterationEventRecord> {
+    if ((isPresent(request.recordEvent) && !request.recordEvent) || !request.runId) {
+      return null
+    }
+
+    return this.dependencies.selfIterationDomainService.appendEvent({
+      runId: request.runId,
+      kind: 'trace',
+      title: `Runtime context inspected: ${result.source}`,
+      summary: [
+        `session=${result.sessionId}`,
+        `tools=${result.toolCount}`,
+        `segments=${result.promptSegmentCount}`,
+        `orchestrator=${result.orchestratorMode}`,
+      ].join(' / '),
+      payload: {
+        action: 'inspect-runtime-context',
+        delivery: 'external-executed',
+        ...{
+          taskId: request.taskId,
+          workspaceRoot: request.workspaceRoot,
+          requestedBy: toNullable(request.requestedBy),
+        },
+        ...{
+          source: result.source,
+          executionId: result.executionId,
+          sessionId: result.sessionId,
+          agentMode: result.agentMode,
+          orchestratorMode: result.orchestratorMode,
+          orchestratorPhase: result.orchestratorPhase,
+        },
+        ...{
+          promptFeatures: result.promptFeatures,
+          enabledToolCategories: result.enabledToolCategories,
+          allowedTools: result.allowedTools,
+          toolCount: result.toolCount,
+          promptSegmentCount: result.promptSegmentCount,
+          skippedPromptSegmentCount: result.skippedPromptSegmentCount,
+          model: result.model,
+          systemPromptPreview: result.systemPromptPreview,
+        },
+      },
+    })
+  }
+
+  private recordTakeoverTurnEvent(
+    request: SelfIterationSupervisorTakeoverTurnRequest,
+    result: SelfIterationSupervisorTakeoverTurnResult
+  ): Nullable<SelfIterationEventRecord> {
+    if ((isPresent(request.recordEvent) && !request.recordEvent) || !result.runId) {
+      return null
+    }
+
+    return this.dependencies.selfIterationDomainService.appendEvent({
+      runId: result.runId,
+      kind: 'trace',
+      title: `External AI takeover turn: ${result.intent}`,
+      summary: previewText(result.instruction, 240),
+      payload: {
+        action: 'takeover-turn',
+        delivery: 'external-supervisor-control',
+        taskId: result.taskId,
+        workspaceRoot: result.workspaceRoot,
+        requestedBy: result.requestedBy,
+        intent: result.intent,
+        instructionPreview: previewText(result.instruction, 500),
+        observations: result.observations,
+        completedActions: result.completedActions,
+        source: result.runtimeContext.source,
+        executionId: result.runtimeContext.executionId,
+        sessionId: result.sessionId,
+        agentMode: result.runtimeContext.agentMode,
+        orchestratorMode: result.runtimeContext.orchestratorMode,
+        orchestratorPhase: result.runtimeContext.orchestratorPhase,
+        toolCount: result.runtimeContext.toolCount,
+        allowedTools: result.runtimeContext.allowedTools,
+        actionRoutes: result.actionRoutes.map((route) => ({
+          action: route.action,
+          method: route.method,
+          path: route.path,
+        })),
       },
     })
   }

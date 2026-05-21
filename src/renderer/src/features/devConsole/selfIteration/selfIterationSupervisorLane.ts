@@ -16,9 +16,12 @@ export type SelfIterationSupervisorLaneDetailKey =
   | 'category'
   | 'decision'
   | 'delivery'
+  | 'directive'
   | 'effectiveScope'
   | 'forceTarget'
+  | 'intent'
   | 'message'
+  | 'model'
   | 'nextWatch'
   | 'observed'
   | 'outcome'
@@ -35,6 +38,10 @@ export type SelfIterationSupervisorLaneDetailKey =
   | 'risk'
   | 'run'
   | 'runtime'
+  | 'routes'
+  | 'segments'
+  | 'session'
+  | 'source'
   | 'status'
   | 'stopReason'
   | 'stopTarget'
@@ -43,6 +50,8 @@ export type SelfIterationSupervisorLaneDetailKey =
   | 'target'
   | 'task'
   | 'tool'
+  | 'tools'
+  | 'orchestrator'
   | 'visible'
 
 export interface SelfIterationSupervisorLaneDetail {
@@ -76,6 +85,7 @@ export interface SelfIterationSupervisorLaneOverview {
 const SupervisorLaneActions = [
   'abort-run',
   'append-message',
+  'inspect-runtime-context',
   'probe-tool',
   'provide-approval',
   'record-supervisor-evaluation',
@@ -85,6 +95,7 @@ const SupervisorLaneActions = [
   'set-execution-profile',
   'set-permission-profile',
   'set-plugin-profile',
+  'takeover-turn',
 ] as const satisfies readonly SelfIterationSupervisorControlAction[]
 
 function asStringValue(value: unknown): Nullable<string> {
@@ -188,11 +199,14 @@ function toneFor(
     case 'set-execution-profile':
     case 'set-permission-profile':
     case 'set-plugin-profile':
+    case 'takeover-turn':
       return 'active'
     case 'record-supervisor-turn':
       return 'active'
     case 'append-message':
       return payload.delivery === 'runtime-applied' ? 'active' : 'default'
+    case 'inspect-runtime-context':
+      return payload.source === 'latest-execution' ? 'success' : 'active'
     case 'probe-tool':
       switch (payload.status) {
         case 'passed':
@@ -232,6 +246,23 @@ function detailsFor(
       appendDetail(details, 'message', payload.message)
       appendDetail(details, 'runtime', payload.runtimeExecution)
       appendDetail(details, 'status', payload.runtimeDeliverySkippedReason)
+      break
+    case 'inspect-runtime-context':
+      appendDetail(details, 'source', payload.source)
+      appendDetail(details, 'session', payload.sessionId)
+      appendDetail(details, 'model', payload.model)
+      appendDetail(details, 'tools', payload.toolCount)
+      appendDetail(details, 'segments', payload.promptSegmentCount)
+      appendDetail(details, 'orchestrator', payload.orchestratorMode)
+      break
+    case 'takeover-turn':
+      appendDetail(details, 'intent', payload.intent)
+      appendDetail(details, 'message', payload.instructionPreview)
+      appendDetail(details, 'source', payload.source)
+      appendDetail(details, 'session', payload.sessionId)
+      appendDetail(details, 'tools', payload.toolCount)
+      appendDetail(details, 'orchestrator', payload.orchestratorMode)
+      appendDetail(details, 'routes', payload.actionRoutes)
       break
     case 'probe-tool':
       appendDetail(details, 'tool', payload.toolName)
@@ -326,18 +357,10 @@ function eventToSupervisorSummary(
   }
 }
 
-function stableSummaryId(
-  summary: SelfIterationSupervisorEventSummary,
-  index: number
-): string {
+function stableSummaryId(summary: SelfIterationSupervisorEventSummary, index: number): string {
   return (
     summary.eventId ??
-    [
-      summary.action,
-      summary.runId ?? 'no-run',
-      summary.createdAt ?? 'no-time',
-      index,
-    ].join(':')
+    [summary.action, summary.runId ?? 'no-run', summary.createdAt ?? 'no-time', index].join(':')
   )
 }
 

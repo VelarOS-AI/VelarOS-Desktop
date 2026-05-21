@@ -14,6 +14,7 @@ import type { ReactElement } from 'react'
 
 import { IconButton, Paragraph, Text, Textarea } from '@velaros/ui-foundation'
 
+import { ChatComposerInputMaxChars } from '@utils/chat/chatComposerLimits'
 import { useI18n } from '@/i18n'
 
 import type { ChatInputQueuedDraft } from './chatInputTypes'
@@ -151,6 +152,7 @@ export function ChatInputQueuePanel({
                     <Textarea
                       variant="bare"
                       value={queuedDraftEditValue}
+                      maxLength={ChatComposerInputMaxChars}
                       rows={2}
                       className={styles.queueEditTextarea}
                       onChange={(event) => setQueuedDraftEditValue(event.target.value)}

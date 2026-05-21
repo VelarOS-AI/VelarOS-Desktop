@@ -4,6 +4,10 @@ import type {
   ActiveContextArtifact,
   ActiveContextGovernanceApplyResult,
   ActiveContextGovernanceReport,
+  AiManagerActionHistory,
+  AiManagerDirectiveHistory,
+  AiManagerHistoryChangedEvent,
+  AiManagerHistoryRequest,
   AppLocale,
   AppOpenWorkbenchWindowRequest,
   BrowserCaptureScreenshotOptions,
@@ -61,6 +65,7 @@ import type {
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
   SelfIterationEventRecord,
+  SelfIterationLedgerChangedEvent,
   SelfIterationPromoteTargetRequest,
   SelfIterationPromotionResult,
   SelfIterationRunEventTail,
@@ -70,6 +75,7 @@ import type {
   SelfIterationSnapshotRequest,
   SelfIterationSupervisorEventStream,
   SelfIterationSupervisorEventStreamRequest,
+  SelfIterationTargetChangedEvent,
   SelfIterationTargetChatRequest,
   SelfIterationTargetChatResult,
   SelfIterationTargetDiagnostic,
@@ -276,6 +282,19 @@ export interface RendererIpcMethodTable {
   executeSelfIterationTaskRun: (
     request: SelfIterationTaskExecutionRequest
   ) => Promise<Result<SelfIterationTaskExecutionResult>>
+  getAiManagerDirectiveHistory: (
+    request: AiManagerHistoryRequest
+  ) => Promise<Result<AiManagerDirectiveHistory>>
+  getAiManagerActionHistory: (
+    request: AiManagerHistoryRequest
+  ) => Promise<Result<AiManagerActionHistory>>
+  onAiManagerHistoryChanged: (cb: (event: AiManagerHistoryChangedEvent) => void) => () => void
+  onSelfIterationLedgerChanged: (
+    cb: (event: SelfIterationLedgerChangedEvent) => void
+  ) => () => void
+  onSelfIterationTargetChanged: (
+    cb: (event: SelfIterationTargetChangedEvent) => void
+  ) => () => void
   getSelfIterationSnapshot: (
     request: SelfIterationSnapshotRequest
   ) => Promise<Result<SelfIterationSnapshot>>
@@ -636,6 +655,11 @@ export interface RendererIpcApi {
     | 'buildSelfIterationTaskGatewayPlan'
     | 'prepareSelfIterationTaskRun'
     | 'executeSelfIterationTaskRun'
+    | 'getAiManagerDirectiveHistory'
+    | 'getAiManagerActionHistory'
+    | 'onAiManagerHistoryChanged'
+    | 'onSelfIterationLedgerChanged'
+    | 'onSelfIterationTargetChanged'
     | 'updateSelfIterationRun'
     | 'getSelfIterationTargetState'
     | 'diagnoseSelfIterationTarget'

@@ -3,6 +3,14 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { AppError } from '@shared/error'
 import { logRuntime } from '@shared/logger'
 import type {
+  AiManagerActionHistory,
+  AiManagerActionRequest,
+  AiManagerActionResult,
+  AiManagerActor,
+  AiManagerDirectiveHistory,
+  AiManagerDirectiveRequest,
+  AiManagerDirectiveResult,
+  AiManagerManifest,
   ExecutionProvideInputRequest,
   ExecutionRecord,
   ExecutionResolveConfirmationRequest,
@@ -14,6 +22,7 @@ import type {
   SelfIterationPromotionResult,
   SelfIterationRunEventTail,
   SelfIterationRunEventTailRequest,
+  SelfIterationRuntimeContextProbeResult,
   SelfIterationSupervisorAppendMessageRequest,
   SelfIterationSupervisorApprovalDecision,
   SelfIterationSupervisorApprovalRiskLevel,
@@ -21,17 +30,21 @@ import type {
   SelfIterationSupervisorControlResult,
   SelfIterationSupervisorEventStream,
   SelfIterationSupervisorEventStreamRequest,
-  SelfIterationSupervisorProvideApprovalRequest,
   SelfIterationSupervisorProbeToolRequest,
   SelfIterationSupervisorPromotionDecision,
+  SelfIterationSupervisorProvideApprovalRequest,
   SelfIterationSupervisorQualityStatus,
   SelfIterationSupervisorRecordEvaluationRequest,
   SelfIterationSupervisorRecordTurnRequest,
   SelfIterationSupervisorRequestPromotionRequest,
   SelfIterationSupervisorRunQualityRequest,
+  SelfIterationSupervisorRuntimeContextRequest,
   SelfIterationSupervisorSetExecutionProfileRequest,
   SelfIterationSupervisorSetPermissionProfileRequest,
   SelfIterationSupervisorSetPluginProfileRequest,
+  SelfIterationSupervisorTakeoverIntent,
+  SelfIterationSupervisorTakeoverTurnRequest,
+  SelfIterationSupervisorTakeoverTurnResult,
   SelfIterationTaskExecutionRequest,
   SelfIterationTaskExecutionResult,
   SelfIterationTaskGatewayPlan,
@@ -43,7 +56,17 @@ import type {
   SelfIterationToolProbeResult,
 } from '@shared/types'
 
+import {
+  buildAiManagerActionResult,
+  buildAiManagerDirectiveResult,
+  buildAiManagerManifest,
+  createAiManagerActionId,
+  createAiManagerDirectiveId,
+  DefaultAiManagerActor,
+} from '../aiManager/SelfIterationControlPlane'
 import { env } from '../env/schema'
+import { AiManagerActionStore } from '../storage/aiManager/ActionStore'
+import { AiManagerDirectiveStore } from '../storage/aiManager/DirectiveStore'
 
 import { SelfIterationTaskArtifactStore } from './TaskArtifactStore'
 
@@ -51,17 +74,46 @@ const DefaultSelfIterationAppGatewayHost = '127.0.0.1'
 const DefaultSelfIterationAppGatewayPort = 8788
 const MaxJsonBodyBytes = 1024 * 1024
 const MessagePreviewMaxLength = 240
+const TakeoverIntents = ['inspect', 'act', 'verify', 'repair', 'promote', 'handoff'] as const
+const AiManagerActorKinds = ['external-ai', 'internal-ai', 'voice-user', 'human', 'system'] as const
+const AiManagerDirectiveIntents = [
+  'inspect',
+  'act',
+  'verify',
+  'repair',
+  'promote',
+  'handoff',
+  'configure',
+  'monitor',
+] as const
+const AiManagerSelfIterationActions: readonly SelfIterationSupervisorControlAction[] = [
+  'abort-run',
+  'append-message',
+  'inspect-runtime-context',
+  'probe-tool',
+  'provide-approval',
+  'record-supervisor-turn',
+  'record-supervisor-evaluation',
+  'request-promotion',
+  'run-quality',
+  'set-execution-profile',
+  'set-permission-profile',
+  'set-plugin-profile',
+  'takeover-turn',
+]
 const log = logRuntime.tag('SelfIterationAppTaskServer')
 
 type SelfIterationSupervisorProfileControlAction = Exclude<
   SelfIterationSupervisorControlAction,
   | 'abort-run'
   | 'append-message'
+  | 'inspect-runtime-context'
   | 'provide-approval'
   | 'record-supervisor-evaluation'
   | 'record-supervisor-turn'
   | 'request-promotion'
   | 'run-quality'
+  | 'takeover-turn'
 >
 
 type SelfIterationSupervisorProfileControlRequest =
@@ -137,6 +189,12 @@ interface SelfIterationAppTaskServerServicePort {
     request: SelfIterationSupervisorEventStreamRequest
   ): SelfIterationSupervisorEventStream
   probeTool(request: SelfIterationSupervisorProbeToolRequest): Promise<SelfIterationToolProbeResult>
+  inspectRuntimeContext(
+    request: SelfIterationSupervisorRuntimeContextRequest
+  ): Promise<SelfIterationRuntimeContextProbeResult>
+  takeoverTurn(
+    request: SelfIterationSupervisorTakeoverTurnRequest
+  ): Promise<SelfIterationSupervisorTakeoverTurnResult>
   abortRun(request: SelfIterationAbortRunRequest): SelfIterationAbortRunResult
   promoteTarget(request: SelfIterationPromoteTargetRequest): Promise<SelfIterationPromotionResult>
 }
@@ -400,6 +458,28 @@ function matchTaskToolProbe(pathname: string): Nullable<string> {
   }
 }
 
+function matchTaskRuntimeContext(pathname: string): Nullable<string> {
+  const match = /^\/tasks\/([^/]+)\/runtime-context$/.exec(pathname)
+  if (!match) return null
+
+  try {
+    return decodeURIComponent(match[1])
+  } catch (error) {
+    throw new AppError('VALIDATION', 'Invalid URL encoded task id.', error)
+  }
+}
+
+function matchTaskTakeoverTurn(pathname: string): Nullable<string> {
+  const match = /^\/tasks\/([^/]+)\/takeover-turn$/.exec(pathname)
+  if (!match) return null
+
+  try {
+    return decodeURIComponent(match[1])
+  } catch (error) {
+    throw new AppError('VALIDATION', 'Invalid URL encoded task id.', error)
+  }
+}
+
 function matchTaskApproval(pathname: string): Nullable<string> {
   const match = /^\/tasks\/([^/]+)\/approval$/.exec(pathname)
   if (!match) return null
@@ -522,7 +602,9 @@ class SelfIterationAppTaskServer {
     private readonly service: SelfIterationAppTaskServerServicePort,
     private readonly options: SelfIterationAppTaskServerOptions =
       createSelfIterationAppTaskServerOptionsFromEnv(),
-    private readonly artifactStore = new SelfIterationTaskArtifactStore()
+    private readonly artifactStore = new SelfIterationTaskArtifactStore(),
+    private readonly aiManagerDirectiveStore = new AiManagerDirectiveStore(),
+    private readonly aiManagerActionStore = new AiManagerActionStore()
   ) {}
 
   public get enabled(): boolean {
@@ -604,6 +686,369 @@ class SelfIterationAppTaskServer {
     })
   }
 
+  private getAiManagerManifest(): AiManagerManifest {
+    return buildAiManagerManifest()
+  }
+
+  private async executeAiManagerDirective(
+    body: Record<string, unknown>
+  ): Promise<AiManagerDirectiveResult> {
+    const directive = this.normalizeAiManagerDirective(body)
+    if (directive.target.kind !== 'self-iteration-task') {
+      throw new AppError(
+        'VALIDATION',
+        'The current AI manager control plane supports target.kind=self-iteration-task.'
+      )
+    }
+
+    const taskId = requireStringValue(directive.target.taskId, 'target.taskId')
+    const workspaceRoot = requireStringValue(directive.target.workspaceRoot, 'target.workspaceRoot')
+    const directiveId = createAiManagerDirectiveId()
+    const takeoverIntent = TakeoverIntents.includes(
+      directive.intent as (typeof TakeoverIntents)[number]
+    )
+      ? (directive.intent as SelfIterationSupervisorTakeoverIntent)
+      : 'inspect'
+    const actor = directive.actor ?? DefaultAiManagerActor
+    this.aiManagerDirectiveStore.recordStarted(workspaceRoot, directiveId, directive)
+
+    try {
+      const takeoverTurn = await this.service.takeoverTurn({
+        ...directive,
+        taskId,
+        workspaceRoot,
+        runId: toOptional(directive.target.runId),
+        sessionId: toOptional(directive.target.sessionId),
+        requestedBy: actor.id,
+        intent: takeoverIntent,
+      })
+      const result = buildAiManagerDirectiveResult(directive, takeoverTurn, { directiveId })
+      this.aiManagerDirectiveStore.recordCompleted(workspaceRoot, directiveId, directive, result)
+      return result
+    } catch (error) {
+      this.aiManagerDirectiveStore.recordFailed(workspaceRoot, directiveId, directive, error)
+      throw error
+    }
+  }
+
+  private listAiManagerDirectives(url: URL): AiManagerDirectiveHistory {
+    return this.aiManagerDirectiveStore.listHistory(requireQueryString(url, 'workspaceRoot'), {
+      limit: optionalQueryInteger(url, 'limit', 1),
+      taskId: optionalStringValue(url.searchParams.get('taskId'), 'taskId'),
+      actorId: optionalStringValue(url.searchParams.get('actorId'), 'actorId'),
+    })
+  }
+
+  private async executeAiManagerAction(body: Record<string, unknown>): Promise<AiManagerActionResult> {
+    const request = this.normalizeAiManagerAction(body)
+    if (request.target.kind !== 'self-iteration-task') {
+      throw new AppError(
+        'VALIDATION',
+        'The current AI manager action gateway supports target.kind=self-iteration-task.'
+      )
+    }
+
+    const taskId = requireStringValue(request.target.taskId, 'target.taskId')
+    const workspaceRoot = requireStringValue(request.target.workspaceRoot, 'target.workspaceRoot')
+    const action = this.resolveAiManagerAction(request)
+    const actionId = createAiManagerActionId()
+    this.aiManagerActionStore.recordStarted(workspaceRoot, actionId, request, action)
+
+    try {
+      const output = await this.executeSelfIterationAiManagerAction(
+        workspaceRoot,
+        taskId,
+        action,
+        request
+      )
+      const result = buildAiManagerActionResult(request, {
+        actionId,
+        action,
+        outputKind: output.kind,
+        output: output.value,
+        nextActions: output.nextActions,
+      })
+      this.aiManagerActionStore.recordCompleted(workspaceRoot, actionId, request, result)
+      return result
+    } catch (error) {
+      this.aiManagerActionStore.recordFailed(workspaceRoot, actionId, request, action, error)
+      throw error
+    }
+  }
+
+  private listAiManagerActions(url: URL): AiManagerActionHistory {
+    return this.aiManagerActionStore.listHistory(requireQueryString(url, 'workspaceRoot'), {
+      limit: optionalQueryInteger(url, 'limit', 1),
+      taskId: optionalStringValue(url.searchParams.get('taskId'), 'taskId'),
+      actorId: optionalStringValue(url.searchParams.get('actorId'), 'actorId'),
+      directiveId: optionalStringValue(url.searchParams.get('directiveId'), 'directiveId'),
+    })
+  }
+
+  private normalizeAiManagerAction(body: Record<string, unknown>): AiManagerActionRequest {
+    const target = optionalPlainObjectValue(body.target, 'target') ?? {}
+    const actor = this.normalizeAiManagerActor(optionalPlainObjectValue(body.actor, 'actor'))
+    const params = optionalPlainObjectValue(body.params, 'params') ?? {}
+    const targetKind = optionalStringValue(target.kind, 'target.kind') ?? 'self-iteration-task'
+
+    return {
+      target: {
+        kind: targetKind as AiManagerActionRequest['target']['kind'],
+        workspaceRoot: toOptional(
+          optionalStringValue(target.workspaceRoot, 'target.workspaceRoot') ??
+            optionalStringValue(body.workspaceRoot, 'workspaceRoot')
+        ),
+        taskId: toOptional(
+          optionalStringValue(target.taskId, 'target.taskId') ??
+            optionalStringValue(body.taskId, 'taskId')
+        ),
+        runId: toOptional(
+          optionalStringValue(target.runId, 'target.runId') ??
+            optionalStringValue(body.runId, 'runId')
+        ),
+        sessionId: toOptional(
+          optionalStringValue(target.sessionId, 'target.sessionId') ??
+            optionalStringValue(body.sessionId, 'sessionId')
+        ),
+      },
+      actor,
+      action: toOptional(
+        optionalStringValue(body.action, 'action') as Nullable<SelfIterationSupervisorControlAction>
+      ),
+      capabilityId: toOptional(optionalStringValue(body.capabilityId, 'capabilityId')),
+      directiveId: toOptional(optionalStringValue(body.directiveId, 'directiveId')),
+      params,
+      executionProfile: optionalPlainObjectValue(
+        body.executionProfile,
+        'executionProfile'
+      ) as unknown as AiManagerActionRequest['executionProfile'],
+      pluginProfile: optionalPlainObjectValue(
+        body.pluginProfile,
+        'pluginProfile'
+      ) as AiManagerActionRequest['pluginProfile'],
+      permissionProfile: optionalPlainObjectValue(
+        body.permissionProfile,
+        'permissionProfile'
+      ) as unknown as AiManagerActionRequest['permissionProfile'],
+      supervisorProfile: optionalPlainObjectValue(
+        body.supervisorProfile,
+        'supervisorProfile'
+      ) as unknown as AiManagerActionRequest['supervisorProfile'],
+      metadata: toOptional(optionalPlainObjectValue(body.metadata, 'metadata')),
+    }
+  }
+
+  private resolveAiManagerAction(
+    request: AiManagerActionRequest
+  ): SelfIterationSupervisorControlAction {
+    const action =
+      request.action ??
+      toNullable(request.capabilityId?.replace(/^self-iteration\./, ''))
+    if (!action || !(AiManagerSelfIterationActions as readonly string[]).includes(action)) {
+      throw new AppError(
+        'VALIDATION',
+        `action must be one of ${AiManagerSelfIterationActions.join(', ')}.`
+      )
+    }
+    return action as SelfIterationSupervisorControlAction
+  }
+
+  private buildAiManagerActionBody(request: AiManagerActionRequest): Record<string, unknown> {
+    const actor = request.actor ?? DefaultAiManagerActor
+    return {
+      ...(request.params ?? {}),
+      workspaceRoot: request.target.workspaceRoot,
+      taskId: request.target.taskId,
+      runId: toOptional(request.target.runId),
+      sessionId: toOptional(request.target.sessionId),
+      requestedBy: actor.id,
+      executionProfile: toOptional(request.executionProfile),
+      pluginProfile: toOptional(request.pluginProfile),
+      permissionProfile: toOptional(request.permissionProfile),
+    }
+  }
+
+  private async executeSelfIterationAiManagerAction(
+    workspaceRoot: string,
+    taskId: string,
+    action: SelfIterationSupervisorControlAction,
+    request: AiManagerActionRequest
+  ): Promise<{ kind: string; value: unknown; nextActions: string[] }> {
+    const url = new URL(
+      `/ai-manager/actions?workspaceRoot=${encodeURIComponent(workspaceRoot)}`,
+      `http://${this.options.host}`
+    )
+    const body = this.buildAiManagerActionBody(request)
+
+    switch (action) {
+      case 'abort-run': {
+        const abort = this.service.abortRun(body as unknown as SelfIterationAbortRunRequest)
+        return { kind: abort.kind, value: abort, nextActions: abort.nextActions }
+      }
+      case 'append-message': {
+        const control = this.appendSupervisorMessage(url, taskId, body)
+        return { kind: control.kind, value: control, nextActions: control.nextActions }
+      }
+      case 'inspect-runtime-context': {
+        const runtimeContext = await this.inspectRuntimeContext(url, taskId, body)
+        return {
+          kind: runtimeContext.kind,
+          value: runtimeContext,
+          nextActions: runtimeContext.nextActions,
+        }
+      }
+      case 'probe-tool': {
+        const probe = await this.probeTool(url, taskId, body)
+        return { kind: probe.kind, value: probe, nextActions: probe.nextActions }
+      }
+      case 'provide-approval': {
+        const control = this.appendSupervisorApproval(url, taskId, body)
+        return { kind: control.kind, value: control, nextActions: control.nextActions }
+      }
+      case 'record-supervisor-turn': {
+        const control = this.appendSupervisorTurn(url, taskId, body)
+        return { kind: control.kind, value: control, nextActions: control.nextActions }
+      }
+      case 'record-supervisor-evaluation': {
+        const control = this.appendSupervisorEvaluation(url, taskId, body)
+        return { kind: control.kind, value: control, nextActions: control.nextActions }
+      }
+      case 'request-promotion': {
+        const control = await this.appendSupervisorPromotion(url, taskId, body)
+        return { kind: control.kind, value: control, nextActions: control.nextActions }
+      }
+      case 'run-quality': {
+        const control = this.appendSupervisorQualityRun(url, taskId, body)
+        return { kind: control.kind, value: control, nextActions: control.nextActions }
+      }
+      case 'set-execution-profile': {
+        const control = this.appendSupervisorProfileControl(
+          url,
+          taskId,
+          SupervisorProfileControlRoutes[0],
+          body
+        )
+        return { kind: control.kind, value: control, nextActions: control.nextActions }
+      }
+      case 'set-permission-profile': {
+        const control = this.appendSupervisorProfileControl(
+          url,
+          taskId,
+          SupervisorProfileControlRoutes[1],
+          body
+        )
+        return { kind: control.kind, value: control, nextActions: control.nextActions }
+      }
+      case 'set-plugin-profile': {
+        const control = this.appendSupervisorProfileControl(
+          url,
+          taskId,
+          SupervisorProfileControlRoutes[2],
+          body
+        )
+        return { kind: control.kind, value: control, nextActions: control.nextActions }
+      }
+      case 'takeover-turn': {
+        const takeoverTurn = await this.takeoverTurn(url, taskId, body)
+        return {
+          kind: takeoverTurn.kind,
+          value: takeoverTurn,
+          nextActions: takeoverTurn.nextActions,
+        }
+      }
+    }
+  }
+
+  private normalizeAiManagerDirective(body: Record<string, unknown>): AiManagerDirectiveRequest {
+    const target = optionalPlainObjectValue(body.target, 'target') ?? {}
+    const actor = this.normalizeAiManagerActor(optionalPlainObjectValue(body.actor, 'actor'))
+    const intent = optionalStringValue(body.intent, 'intent')
+    const targetKind = optionalStringValue(target.kind, 'target.kind') ?? 'self-iteration-task'
+
+    if (intent && !(AiManagerDirectiveIntents as readonly string[]).includes(intent)) {
+      throw new AppError(
+        'VALIDATION',
+        `intent must be one of ${AiManagerDirectiveIntents.join(', ')}.`
+      )
+    }
+
+    return {
+      target: {
+        kind: targetKind as AiManagerDirectiveRequest['target']['kind'],
+        workspaceRoot: toOptional(
+          optionalStringValue(target.workspaceRoot, 'target.workspaceRoot') ??
+            optionalStringValue(body.workspaceRoot, 'workspaceRoot')
+        ),
+        taskId: toOptional(
+          optionalStringValue(target.taskId, 'target.taskId') ??
+            optionalStringValue(body.taskId, 'taskId')
+        ),
+        runId: toOptional(
+          optionalStringValue(target.runId, 'target.runId') ??
+            optionalStringValue(body.runId, 'runId')
+        ),
+        sessionId: toOptional(
+          optionalStringValue(target.sessionId, 'target.sessionId') ??
+            optionalStringValue(body.sessionId, 'sessionId')
+        ),
+      },
+      actor,
+      instruction: requireStringValue(body.instruction ?? body.message, 'instruction'),
+      intent: intent as AiManagerDirectiveRequest['intent'],
+      observations: optionalStringArrayValue(body.observations, 'observations'),
+      completedActions: optionalStringArrayValue(body.completedActions, 'completedActions'),
+      executionProfile: optionalPlainObjectValue(
+        body.executionProfile,
+        'executionProfile'
+      ) as unknown as AiManagerDirectiveRequest['executionProfile'],
+      pluginProfile: optionalPlainObjectValue(
+        body.pluginProfile,
+        'pluginProfile'
+      ) as AiManagerDirectiveRequest['pluginProfile'],
+      permissionProfile: optionalPlainObjectValue(
+        body.permissionProfile,
+        'permissionProfile'
+      ) as unknown as AiManagerDirectiveRequest['permissionProfile'],
+      supervisorProfile: optionalPlainObjectValue(
+        body.supervisorProfile,
+        'supervisorProfile'
+      ) as unknown as AiManagerDirectiveRequest['supervisorProfile'],
+      includeSystemPrompt: toOptional(
+        optionalBooleanValue(body.includeSystemPrompt, 'includeSystemPrompt')
+      ),
+      includeToolSchemas: toOptional(
+        optionalBooleanValue(body.includeToolSchemas, 'includeToolSchemas')
+      ),
+      preferLiveContext: toOptional(
+        optionalBooleanValue(body.preferLiveContext, 'preferLiveContext')
+      ),
+      recordEvent: toOptional(optionalBooleanValue(body.recordEvent, 'recordEvent')),
+      metadata: toOptional(optionalPlainObjectValue(body.metadata, 'metadata')),
+    }
+  }
+
+  private normalizeAiManagerActor(
+    actor: Nullable<Record<string, unknown>>
+  ): AiManagerActor {
+    if (!actor) {
+      return DefaultAiManagerActor
+    }
+
+    const kind = optionalStringValue(actor.kind, 'actor.kind') ?? DefaultAiManagerActor.kind
+    if (!(AiManagerActorKinds as readonly string[]).includes(kind)) {
+      throw new AppError(
+        'VALIDATION',
+        `actor.kind must be one of ${AiManagerActorKinds.join(', ')}.`
+      )
+    }
+
+    return {
+      id: optionalStringValue(actor.id, 'actor.id') ?? DefaultAiManagerActor.id,
+      kind: kind as AiManagerActor['kind'],
+      label: toOptional(optionalStringValue(actor.label, 'actor.label')),
+    }
+  }
+
   private async handleRequest(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const url = new URL(request.url ?? '/', `http://${this.options.host}`)
 
@@ -616,6 +1061,11 @@ class SelfIterationAppTaskServer {
         state: this.state,
         routes: [
           { method: 'GET', path: '/health' },
+          { method: 'GET', path: '/ai-manager/manifest' },
+          { method: 'GET', path: '/ai-manager/actions' },
+          { method: 'POST', path: '/ai-manager/actions' },
+          { method: 'GET', path: '/ai-manager/directives' },
+          { method: 'POST', path: '/ai-manager/directives' },
           { method: 'GET', path: '/tasks/latest' },
           { method: 'GET', path: '/tasks/:taskId' },
           { method: 'POST', path: '/tasks/plan' },
@@ -623,6 +1073,8 @@ class SelfIterationAppTaskServer {
           { method: 'POST', path: '/tasks/execute' },
           { method: 'POST', path: '/tasks/:taskId/append-message' },
           { method: 'POST', path: '/tasks/:taskId/tool-probe' },
+          { method: 'POST', path: '/tasks/:taskId/runtime-context' },
+          { method: 'POST', path: '/tasks/:taskId/takeover-turn' },
           { method: 'POST', path: '/tasks/:taskId/approval' },
           { method: 'GET', path: '/tasks/:taskId/supervisor-events' },
           { method: 'POST', path: '/tasks/:taskId/supervisor-turn' },
@@ -639,6 +1091,51 @@ class SelfIterationAppTaskServer {
           'This gateway runs inside the VelarOS main process and can execute the internal AI runner.',
           'Bind only to localhost unless an authenticated local proxy is placed in front of it.',
         ],
+      })
+      return
+    }
+
+    if (url.pathname === '/ai-manager/manifest') {
+      if (request.method !== 'GET') return methodNotAllowed(response, ['GET'])
+      jsonResponse(response, 200, {
+        ok: true,
+        manifest: this.getAiManagerManifest(),
+      })
+      return
+    }
+
+    if (url.pathname === '/ai-manager/actions') {
+      if (request.method === 'GET') {
+        jsonResponse(response, 200, {
+          ok: true,
+          history: this.listAiManagerActions(url),
+        })
+        return
+      }
+      if (request.method !== 'POST') return methodNotAllowed(response, ['GET', 'POST'])
+      const body = await readJsonBody(request)
+      const action = await this.executeAiManagerAction(body)
+      jsonResponse(response, 200, {
+        ok: true,
+        action,
+      })
+      return
+    }
+
+    if (url.pathname === '/ai-manager/directives') {
+      if (request.method === 'GET') {
+        jsonResponse(response, 200, {
+          ok: true,
+          history: this.listAiManagerDirectives(url),
+        })
+        return
+      }
+      if (request.method !== 'POST') return methodNotAllowed(response, ['GET', 'POST'])
+      const body = await readJsonBody(request)
+      const directive = await this.executeAiManagerDirective(body)
+      jsonResponse(response, 200, {
+        ok: true,
+        directive,
       })
       return
     }
@@ -720,6 +1217,30 @@ class SelfIterationAppTaskServer {
       jsonResponse(response, 200, {
         ok: true,
         probe,
+      })
+      return
+    }
+
+    const runtimeContextTaskId = matchTaskRuntimeContext(url.pathname)
+    if (runtimeContextTaskId) {
+      if (request.method !== 'POST') return methodNotAllowed(response, ['POST'])
+      const body = await readJsonBody(request)
+      const runtimeContext = await this.inspectRuntimeContext(url, runtimeContextTaskId, body)
+      jsonResponse(response, 200, {
+        ok: true,
+        runtimeContext,
+      })
+      return
+    }
+
+    const takeoverTurnTaskId = matchTaskTakeoverTurn(url.pathname)
+    if (takeoverTurnTaskId) {
+      if (request.method !== 'POST') return methodNotAllowed(response, ['POST'])
+      const body = await readJsonBody(request)
+      const takeoverTurn = await this.takeoverTurn(url, takeoverTurnTaskId, body)
+      jsonResponse(response, 200, {
+        ok: true,
+        takeoverTurn,
       })
       return
     }
@@ -947,6 +1468,148 @@ class SelfIterationAppTaskServer {
     }
 
     return this.service.probeTool(probeRequest)
+  }
+
+  private async inspectRuntimeContext(
+    url: URL,
+    taskId: string,
+    body: Record<string, unknown>
+  ): Promise<SelfIterationRuntimeContextProbeResult> {
+    const workspaceRoot =
+      optionalStringValue(body.workspaceRoot, 'workspaceRoot') ??
+      requireQueryString(url, 'workspaceRoot')
+    const taskStatus = this.readTaskStatusIfAvailable(workspaceRoot, taskId)
+    const requestedBy = optionalStringValue(body.requestedBy, 'requestedBy') ?? 'external-ai'
+    const runId =
+      optionalStringValue(body.runId, 'runId') ??
+      toNullable(taskStatus?.runner.runId)
+    const sessionId =
+      optionalStringValue(body.sessionId, 'sessionId') ??
+      toNullable(taskStatus?.runner.sessionId)
+    const executionProfile = optionalPlainObjectValue(
+      body.executionProfile,
+      'executionProfile'
+    ) as unknown as SelfIterationSupervisorRuntimeContextRequest['executionProfile']
+    const pluginProfile = optionalPlainObjectValue(
+      body.pluginProfile,
+      'pluginProfile'
+    ) as unknown as SelfIterationSupervisorRuntimeContextRequest['pluginProfile']
+    const permissionProfile = optionalPlainObjectValue(
+      body.permissionProfile,
+      'permissionProfile'
+    ) as unknown as SelfIterationSupervisorRuntimeContextRequest['permissionProfile']
+    const messages = isArray(body.messages)
+      ? (body.messages as SelfIterationSupervisorRuntimeContextRequest['messages'])
+      : undefined
+    const inspectRequest: SelfIterationSupervisorRuntimeContextRequest = {
+      taskId,
+      workspaceRoot,
+      runId: toOptional(runId),
+      sessionId: toOptional(sessionId),
+      requestedBy,
+      message: toOptional(
+        optionalStringValue(body.message, 'message') ?? taskStatus?.request.objective
+      ),
+      messages: toOptional(messages),
+      executionProfile: toOptional(executionProfile),
+      pluginProfile: toOptional(pluginProfile),
+      permissionProfile: toOptional(permissionProfile),
+      orchestratorPhase: toOptional(
+        optionalStringValue(
+          body.orchestratorPhase,
+          'orchestratorPhase'
+        ) as SelfIterationSupervisorRuntimeContextRequest['orchestratorPhase']
+      ),
+      includeSystemPrompt: toOptional(
+        optionalBooleanValue(body.includeSystemPrompt, 'includeSystemPrompt')
+      ),
+      includeToolSchemas: toOptional(
+        optionalBooleanValue(body.includeToolSchemas, 'includeToolSchemas')
+      ),
+      preferLiveContext: toOptional(
+        optionalBooleanValue(body.preferLiveContext, 'preferLiveContext')
+      ),
+      recordEvent: toOptional(optionalBooleanValue(body.recordEvent, 'recordEvent')),
+    }
+
+    return this.service.inspectRuntimeContext(inspectRequest)
+  }
+
+  private async takeoverTurn(
+    url: URL,
+    taskId: string,
+    body: Record<string, unknown>
+  ): Promise<SelfIterationSupervisorTakeoverTurnResult> {
+    const workspaceRoot =
+      optionalStringValue(body.workspaceRoot, 'workspaceRoot') ??
+      requireQueryString(url, 'workspaceRoot')
+    const taskStatus = this.readTaskStatusIfAvailable(workspaceRoot, taskId)
+    const requestedBy = optionalStringValue(body.requestedBy, 'requestedBy') ?? 'external-ai'
+    const runId =
+      optionalStringValue(body.runId, 'runId') ??
+      toNullable(taskStatus?.runner.runId)
+    const sessionId =
+      optionalStringValue(body.sessionId, 'sessionId') ??
+      toNullable(taskStatus?.runner.sessionId)
+    const instruction =
+      optionalStringValue(body.instruction, 'instruction') ??
+      optionalStringValue(body.message, 'message')
+    if (!instruction) {
+      throw new AppError('VALIDATION', 'instruction or message is required.')
+    }
+
+    const executionProfile = optionalPlainObjectValue(
+      body.executionProfile,
+      'executionProfile'
+    ) as unknown as SelfIterationSupervisorTakeoverTurnRequest['executionProfile']
+    const pluginProfile = optionalPlainObjectValue(
+      body.pluginProfile,
+      'pluginProfile'
+    ) as unknown as SelfIterationSupervisorTakeoverTurnRequest['pluginProfile']
+    const permissionProfile = optionalPlainObjectValue(
+      body.permissionProfile,
+      'permissionProfile'
+    ) as unknown as SelfIterationSupervisorTakeoverTurnRequest['permissionProfile']
+    const messages = isArray(body.messages)
+      ? (body.messages as SelfIterationSupervisorTakeoverTurnRequest['messages'])
+      : undefined
+    const intent = optionalStringValue(
+      body.intent,
+      'intent'
+    ) as Nullable<SelfIterationSupervisorTakeoverIntent>
+    const takeoverRequest: SelfIterationSupervisorTakeoverTurnRequest = {
+      taskId,
+      workspaceRoot,
+      runId: toOptional(runId),
+      sessionId: toOptional(sessionId),
+      requestedBy,
+      instruction,
+      intent: intent && (TakeoverIntents as readonly string[]).includes(intent) ? intent : undefined,
+      observations: optionalStringArrayValue(body.observations, 'observations'),
+      completedActions: optionalStringArrayValue(body.completedActions, 'completedActions'),
+      messages: toOptional(messages),
+      executionProfile: toOptional(executionProfile),
+      pluginProfile: toOptional(pluginProfile),
+      permissionProfile: toOptional(permissionProfile),
+      orchestratorPhase: toOptional(
+        optionalStringValue(
+          body.orchestratorPhase,
+          'orchestratorPhase'
+        ) as SelfIterationSupervisorTakeoverTurnRequest['orchestratorPhase']
+      ),
+      includeSystemPrompt: toOptional(
+        optionalBooleanValue(body.includeSystemPrompt, 'includeSystemPrompt')
+      ),
+      includeToolSchemas: toOptional(
+        optionalBooleanValue(body.includeToolSchemas, 'includeToolSchemas')
+      ),
+      preferLiveContext: toOptional(
+        optionalBooleanValue(body.preferLiveContext, 'preferLiveContext')
+      ),
+      recordEvent: toOptional(optionalBooleanValue(body.recordEvent, 'recordEvent')),
+    }
+
+    return this.service.takeoverTurn(takeoverRequest)
   }
 
   private appendSupervisorTurn(

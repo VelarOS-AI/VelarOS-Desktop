@@ -4,8 +4,9 @@ import * as path from "node:path";
 import { WorkspaceError } from "../errors.js";
 import type { FileListEntry,ObserveInput, ReadInput, ReadResult } from "../types/io.js";
 import type { CorePolicy } from "../types/policy.js";
-import type { FileFilterProvider } from "../types/provider.js";
+import type { CommandProvider, FileFilterProvider } from "../types/provider.js";
 import type { FileSnapshot, WorkspaceSnapshot } from "../types/snapshot.js";
+import { isGitignored, readGitignoreRules, type GitignoreRule } from "../utils/gitignore.js";
 import { matchesAny } from "../utils/glob.js";
 import { revisionFor,sha256 } from "../utils/hash.js";
 import { normalizeRel,toAbs, toRel } from "../utils/path.js";
@@ -14,28 +15,87 @@ import { isProbablyBinary, sliceLines } from "../utils/text.js";
 const RevisionMismatchSuggestedNextAction =
   "Re-read the affected file and retry with the latest snapshot.revision.";
 
+interface ByteLimitedContent {
+  content: string;
+  truncated: boolean;
+  lineCount: number;
+}
+
+function limitContentByBytes(content: string, maxBytes?: number): ByteLimitedContent {
+  if (!maxBytes) {
+    return {
+      content,
+      truncated: false,
+      lineCount: content.split("\n").length,
+    };
+  }
+
+  const enc = new TextEncoder();
+  if (enc.encode(content).length <= maxBytes) {
+    return {
+      content,
+      truncated: false,
+      lineCount: content.split("\n").length,
+    };
+  }
+
+  let bytes = 0;
+  const keptLines: string[] = [];
+  for (const line of content.split("\n")) {
+    const lineBytes = enc.encode(`${line}\n`).length;
+    if (bytes + lineBytes > maxBytes) break;
+    keptLines.push(line);
+    bytes += lineBytes;
+  }
+
+  return {
+    content: keptLines.join("\n"),
+    truncated: true,
+    lineCount: keptLines.length,
+  };
+}
+
+function normalizeFilterList(values: readonly string[] | undefined): string[] {
+  return [...new Set((values ?? []).map((value) => value.trim()).filter(Boolean))];
+}
+
 export class FileStore {
   readonly root: string;
   private fileFilter?: FileFilterProvider;
+  private command?: CommandProvider;
   private policy: CorePolicy;
 
-  constructor(root: string, policy: CorePolicy, fileFilter?: FileFilterProvider) {
+  constructor(
+    root: string,
+    policy: CorePolicy,
+    fileFilter?: FileFilterProvider,
+    command?: CommandProvider
+  ) {
     this.root = path.resolve(root);
     this.policy = policy;
     this.fileFilter = fileFilter;
+    this.command = command;
   }
 
-  private async allowed(rel: string, action: "read" | "write" | "search" | "observe"): Promise<boolean> {
+  private async allowed(
+    rel: string,
+    action: "read" | "write" | "search" | "observe",
+    options?: { skipFileFilter?: boolean }
+  ): Promise<boolean> {
     const deny = action === "write" ? this.policy.writeDeny : this.policy.readDeny;
     if (matchesAny(rel, deny)) return false;
-    if (this.fileFilter && !(await this.fileFilter.shouldInclude({ path: rel, action }))) return false;
+    if (
+      !options?.skipFileFilter &&
+      this.fileFilter &&
+      !(await this.fileFilter.shouldInclude({ path: rel, action }))
+    ) return false;
     return true;
   }
 
   public async snapshot(pathInput: string, includeContent = true): Promise<FileSnapshot> {
     const abs = toAbs(this.root, pathInput);
     const rel = toRel(this.root, abs);
-    const allowed = await this.allowed(rel, "read");
+    const allowed = await this.allowed(rel, "read", { skipFileFilter: true });
     if (!allowed) throw new WorkspaceError("PERMISSION_DENIED", `Read denied: ${rel}`);
     let st: any;
     try {
@@ -105,40 +165,36 @@ export class FileStore {
         RevisionMismatchSuggestedNextAction,
       );
     }
-    if (snap.isBinary) return { snapshot: snap };
-    const rawContent = snap.content ?? "";
+    if (!snap.exists || snap.isDirectory || snap.isBinary) return { snapshot: snap };
+    if (snap.content === undefined && !input.maxBytes && !input.range) {
+      throw new WorkspaceError(
+        "NOT_SUPPORTED",
+        `File is larger than the full-read limit: ${snap.path}`,
+        {
+          size: snap.size,
+          maxFileSizeToReadBytes: this.policy.maxFileSizeToReadBytes,
+        },
+        "Read a bounded range and/or pass maxBytes.",
+      );
+    }
+    const rawContent = snap.content ?? await fs.readFile(snap.absPath, "utf8");
     const allLines = rawContent.split("\n");
     const totalLines = allLines.length;
 
-    // Apply byte limit first so line slicing respects maxBytes
-    let content = rawContent;
-    let truncatedByBytes = false;
-    if (input.maxBytes) {
-      const enc = new TextEncoder();
-      if (enc.encode(rawContent).length > input.maxBytes) {
-        let bytes = 0;
-        const keptLines: string[] = [];
-        for (const line of allLines) {
-          const lineBytes = enc.encode(`${line  }\n`).length;
-          if (bytes + lineBytes > input.maxBytes) break;
-          keptLines.push(line);
-          bytes += lineBytes;
-        }
-        content = keptLines.join("\n");
-        truncatedByBytes = true;
-      }
-    }
-
     if (input.range?.startLine || input.range?.endLine) {
-      const sliced = sliceLines(content, input.range.startLine, input.range.endLine);
-      const endLine = sliced.range.endLine;
+      const sliced = sliceLines(rawContent, input.range.startLine, input.range.endLine);
+      const limited = limitContentByBytes(sliced.content, input.maxBytes);
+      const endLine =
+        limited.truncated
+          ? Math.max(sliced.range.startLine, sliced.range.startLine + limited.lineCount - 1)
+          : sliced.range.endLine;
       const hasMore = endLine < totalLines;
       const remainingLines = hasMore ? totalLines - endLine : 0;
-      const truncated = truncatedByBytes || hasMore;
+      const truncated = limited.truncated || hasMore;
       return {
         snapshot: snap,
-        content: sliced.content,
-        range: sliced.range,
+        content: limited.content,
+        range: { ...sliced.range, endLine },
         totalLines,
         truncated,
         hasMore,
@@ -147,13 +203,14 @@ export class FileStore {
       };
     }
 
-    const linesInContent = content.split("\n").length;
-    const hasMore = truncatedByBytes && linesInContent < totalLines;
+    const limited = limitContentByBytes(rawContent, input.maxBytes);
+    const linesInContent = limited.lineCount;
+    const hasMore = limited.truncated && linesInContent < totalLines;
     return {
       snapshot: snap,
-      content,
+      content: limited.content,
       totalLines,
-      truncated: truncatedByBytes,
+      truncated: limited.truncated,
       hasMore,
       nextStartLine: hasMore ? linesInContent + 1 : undefined,
       remainingLines: hasMore ? totalLines - linesInContent : undefined,
@@ -197,38 +254,116 @@ export class FileStore {
     const max = input.maxFiles ?? 5000;
     const recursive = input.recursive ?? false;
     const maxDepth = input.maxDepth ?? (recursive ? 3 : 1);
+    const include = normalizeFilterList(input.include);
+    const exclude = normalizeFilterList(input.exclude);
+    const startPathInput = input.path?.trim();
+    const hasExplicitStartPath = !!startPathInput && startPathInput !== ".";
+    const excludeGitignored = input.excludeGitignored ?? !hasExplicitStartPath;
     const startDir = input.path
       ? path.resolve(this.root, input.path)
       : this.root;
+    let gitCheckIgnoreUnavailable = false;
 
-    const visit = async (dirAbs: string, depth: number) => {
+    const gitCheckIgnoredPaths = async (paths: string[]): Promise<Set<string> | null> => {
+      const candidates = [...new Set(paths.map((item) => normalizeRel(item)).filter(Boolean))];
+      if (!excludeGitignored || gitCheckIgnoreUnavailable || !this.command || candidates.length === 0) {
+        return null;
+      }
+
+      try {
+        const result = await this.command.run({
+          command: "git",
+          args: ["check-ignore", "--no-index", "-z", "--", ...candidates],
+          cwd: this.root,
+          timeoutMs: 10_000,
+        });
+
+        if (result.exitCode === 1) return new Set();
+        if (result.exitCode !== 0) {
+          gitCheckIgnoreUnavailable = true;
+          return null;
+        }
+
+        return new Set(
+          result.stdout
+            .split("\0")
+            .filter(Boolean)
+            .map((item) => normalizeRel(item).replace(/\/$/, ""))
+        );
+      } catch {
+        gitCheckIgnoreUnavailable = true;
+        return null;
+      }
+    };
+
+    const ignoredPaths = async (
+      paths: string[],
+      rules: readonly GitignoreRule[]
+    ): Promise<Set<string>> => {
+      if (!excludeGitignored || paths.length === 0) return new Set();
+      const gitIgnored = await gitCheckIgnoredPaths(paths);
+      if (gitIgnored) return gitIgnored;
+      return new Set(paths.filter((item) => isGitignored(item, rules)));
+    };
+
+    const rootGitignoreRules = excludeGitignored
+      ? await readGitignoreRules(this.root, "")
+      : [];
+    const startRel = normalizeRel(path.relative(this.root, startDir)) || ".";
+    if (
+      startRel !== "." &&
+      (await ignoredPaths([startRel], rootGitignoreRules)).has(startRel)
+    ) {
+      return out;
+    }
+
+    const visit = async (
+      dirAbs: string,
+      depth: number,
+      inheritedGitignoreRules: readonly GitignoreRule[]
+    ) => {
       if (out.length >= max) return;
       if (depth > maxDepth) return;
+      const dirRel = normalizeRel(path.relative(this.root, dirAbs)) || ".";
+      const gitignoreRules = excludeGitignored
+        ? [
+            ...inheritedGitignoreRules,
+            ...(dirRel === "." ? rootGitignoreRules : await readGitignoreRules(this.root, dirRel)),
+          ]
+        : [];
       let entries: any[] = [];
       try {
         entries = await fs.readdir(dirAbs, { withFileTypes: true });
       } catch {
         return;
       }
+      const relPaths = entries.map((entry) =>
+        normalizeRel(path.relative(this.root, path.join(dirAbs, entry.name)))
+      );
+      const gitIgnored = await ignoredPaths(relPaths, gitignoreRules);
       for (const entry of entries) {
         if (out.length >= max) break;
         const abs = path.join(dirAbs, entry.name);
         const rel = normalizeRel(path.relative(this.root, abs));
-        if (input.exclude && matchesAny(rel, input.exclude)) continue;
-        if (input.include && input.include.length > 0 && !matchesAny(rel, input.include) && !entry.isDirectory()) continue;
+        if (gitIgnored.has(rel)) continue;
+        if (exclude.length > 0 && matchesAny(rel, exclude)) continue;
+        const included = include.length === 0 || matchesAny(rel, include);
         if (entry.isDirectory()) {
-          if (!(await this.allowed(rel, "observe"))) continue;
-          out.push({ path: rel, type: "directory" });
+          if (!(await this.allowed(rel, "observe", { skipFileFilter: hasExplicitStartPath }))) continue;
+          if (included) {
+            out.push({ path: rel, type: "directory" });
+          }
           if (recursive && depth < maxDepth) {
-            await visit(abs, depth + 1);
+            await visit(abs, depth + 1, gitignoreRules);
           }
         } else {
-          if (!(await this.allowed(rel, "search"))) continue;
+          if (!included) continue;
+          if (!(await this.allowed(rel, "search", { skipFileFilter: hasExplicitStartPath }))) continue;
           out.push({ path: rel, type: "file" });
         }
       }
     };
-    await visit(startDir, 1);
+    await visit(startDir, 1, []);
     return out;
   }
 

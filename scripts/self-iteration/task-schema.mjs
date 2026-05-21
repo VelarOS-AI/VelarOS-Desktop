@@ -18,6 +18,8 @@ const EvidenceKinds = [
 const TaskModes = ['analyze', 'edit', 'verify', 'repair', 'full-loop']
 const QualityPolicies = ['changed', 'focused', 'full']
 const AgentModes = ['solo', 'team']
+const OrchestratorModes = ['off', 'on']
+const OrchestratorPhases = ['Discovery', 'Replay', 'Mutate', 'Verify', 'Synthesis']
 const ThinkingDepths = ['fast', 'balanced', 'deep']
 const PermissionApprovalModes = ['low-risk-auto', 'full-access']
 const SupervisorLoopModes = ['observe-only', 'supervised-auto-repair', 'full-supervisor']
@@ -25,6 +27,7 @@ const SupervisorAppendStrategies = ['none', 'on-blocker', 'on-drift', 'on-qualit
 const SupervisorControlActions = [
   'abort-run',
   'append-message',
+  'inspect-runtime-context',
   'probe-tool',
   'provide-approval',
   'record-supervisor-turn',
@@ -34,6 +37,7 @@ const SupervisorControlActions = [
   'set-execution-profile',
   'set-permission-profile',
   'set-plugin-profile',
+  'takeover-turn',
 ]
 const SupervisorApprovalDecisions = ['approved', 'denied']
 const SupervisorApprovalRiskLevels = ['low', 'high']
@@ -121,6 +125,7 @@ const selfIterationTaskSchema = {
       additionalProperties: false,
       properties: {
         agentMode: enumSchema(AgentModes),
+        orchestratorMode: enumSchema(OrchestratorModes),
         providerId: { type: 'string', minLength: 1 },
         modelId: { type: 'string', minLength: 1 },
         teamProfileId: { type: 'string', minLength: 1 },
@@ -428,6 +433,7 @@ const selfIterationTaskSchema = {
           type: 'object',
           additionalProperties: true,
         },
+        orchestratorPhase: enumSchema(OrchestratorPhases),
         executionProfile: { $ref: '#/$defs/SelfIterationTaskExecutionProfile' },
         pluginProfile: { $ref: '#/$defs/SelfIterationTaskPluginProfile' },
         permissionProfile: { $ref: '#/$defs/SelfIterationTaskPermissionProfile' },
@@ -493,6 +499,197 @@ const selfIterationTaskSchema = {
           anyOf: [{ type: 'null' }, { $ref: '#/$defs/SelfIterationEventRecord' }],
         },
         nextActions: arrayOf({ type: 'string' }),
+      },
+    },
+    SelfIterationRuntimeContextMessage: {
+      type: 'object',
+      required: ['role', 'content'],
+      additionalProperties: false,
+      properties: {
+        role: enumSchema(['system', 'user', 'assistant', 'tool']),
+        content: {},
+      },
+    },
+    SelfIterationSupervisorRuntimeContextRequest: {
+      type: 'object',
+      required: ['taskId', 'workspaceRoot'],
+      additionalProperties: false,
+      properties: {
+        taskId: { type: 'string', minLength: 1 },
+        workspaceRoot: { type: 'string', minLength: 1 },
+        runId: { type: 'string', minLength: 1 },
+        sessionId: { type: 'string', minLength: 1 },
+        requestedBy: { type: 'string', minLength: 1 },
+        message: { type: 'string', minLength: 1 },
+        messages: arrayOf({ $ref: '#/$defs/SelfIterationRuntimeContextMessage' }),
+        executionProfile: { $ref: '#/$defs/SelfIterationTaskExecutionProfile' },
+        pluginProfile: { $ref: '#/$defs/SelfIterationTaskPluginProfile' },
+        permissionProfile: { $ref: '#/$defs/SelfIterationTaskPermissionProfile' },
+        orchestratorPhase: enumSchema(OrchestratorPhases),
+        includeSystemPrompt: { type: 'boolean' },
+        includeToolSchemas: { type: 'boolean' },
+        preferLiveContext: { type: 'boolean' },
+        recordEvent: { type: 'boolean' },
+      },
+    },
+    SelfIterationRuntimeContextTool: {
+      type: 'object',
+      required: ['name', 'description', 'categoryId', 'permissions', 'capabilities', 'inputSchema'],
+      additionalProperties: false,
+      properties: {
+        name: { type: 'string', minLength: 1 },
+        description: { type: 'string' },
+        categoryId: nullable({ type: 'string', minLength: 1 }),
+        permissions: arrayOf({ type: 'string', minLength: 1 }, { uniqueItems: true }),
+        capabilities: nullable({ type: 'object', additionalProperties: true }),
+        inputSchema: nullable({ type: 'object', additionalProperties: true }),
+      },
+    },
+    SelfIterationRuntimeContextProbeResult: {
+      type: 'object',
+      required: [
+        'schemaVersion',
+        'kind',
+        'generatedAt',
+        'taskId',
+        'workspaceRoot',
+        'runId',
+        'sessionId',
+        'requestedBy',
+        'source',
+        'executionId',
+        'agentMode',
+        'orchestratorMode',
+        'orchestratorPhase',
+        'promptFeatures',
+        'enabledToolCategories',
+        'allowedTools',
+        'toolCount',
+        'tools',
+        'model',
+        'turnContext',
+        'systemPrompt',
+        'systemPromptPreview',
+        'messages',
+        'promptSegmentCount',
+        'skippedPromptSegmentCount',
+        'devEnvironmentContext',
+        'event',
+        'nextActions',
+      ],
+      additionalProperties: false,
+      properties: {
+        schemaVersion: { const: SchemaVersion },
+        kind: { const: 'velaros.selfIterationRuntimeContextProbe' },
+        generatedAt: { type: 'string', format: 'date-time' },
+        taskId: { type: 'string', minLength: 1 },
+        workspaceRoot: { type: 'string', minLength: 1 },
+        runId: nullable({ type: 'string', minLength: 1 }),
+        sessionId: { type: 'string', minLength: 1 },
+        requestedBy: nullable({ type: 'string', minLength: 1 }),
+        source: enumSchema(['latest-execution', 'synthetic-probe']),
+        executionId: nullable({ type: 'string', minLength: 1 }),
+        agentMode: enumSchema(AgentModes),
+        orchestratorMode: enumSchema(OrchestratorModes),
+        orchestratorPhase: nullable(enumSchema(OrchestratorPhases)),
+        promptFeatures: arrayOf({ type: 'string', minLength: 1 }, { uniqueItems: true }),
+        enabledToolCategories: arrayOf({ type: 'string', minLength: 1 }, { uniqueItems: true }),
+        allowedTools: arrayOf({ type: 'string', minLength: 1 }, { uniqueItems: true }),
+        toolCount: { type: 'integer', minimum: 0 },
+        tools: arrayOf({ $ref: '#/$defs/SelfIterationRuntimeContextTool' }),
+        model: nullable({ type: 'object', additionalProperties: true }),
+        turnContext: nullable({ type: 'object', additionalProperties: true }),
+        systemPrompt: nullable({ type: 'string' }),
+        systemPromptPreview: nullable({ type: 'string' }),
+        messages: arrayOf({ type: 'object', additionalProperties: true }),
+        promptSegmentCount: { type: 'integer', minimum: 0 },
+        skippedPromptSegmentCount: { type: 'integer', minimum: 0 },
+        devEnvironmentContext: nullable({ type: 'string' }),
+        event: {
+          anyOf: [{ type: 'null' }, { $ref: '#/$defs/SelfIterationEventRecord' }],
+        },
+        nextActions: arrayOf({ type: 'string' }),
+      },
+    },
+    SelfIterationSupervisorTakeoverTurnRequest: {
+      type: 'object',
+      required: ['taskId', 'workspaceRoot', 'instruction'],
+      additionalProperties: false,
+      properties: {
+        taskId: { type: 'string', minLength: 1 },
+        workspaceRoot: { type: 'string', minLength: 1 },
+        runId: { type: 'string', minLength: 1 },
+        sessionId: { type: 'string', minLength: 1 },
+        requestedBy: { type: 'string', minLength: 1 },
+        instruction: { type: 'string', minLength: 1 },
+        intent: enumSchema(['inspect', 'act', 'verify', 'repair', 'promote', 'handoff']),
+        observations: arrayOf({ type: 'string', minLength: 1 }),
+        completedActions: arrayOf({ type: 'string', minLength: 1 }),
+        messages: arrayOf({ $ref: '#/$defs/SelfIterationRuntimeContextMessage' }),
+        executionProfile: { $ref: '#/$defs/SelfIterationTaskExecutionProfile' },
+        pluginProfile: { $ref: '#/$defs/SelfIterationTaskPluginProfile' },
+        permissionProfile: { $ref: '#/$defs/SelfIterationTaskPermissionProfile' },
+        orchestratorPhase: enumSchema(OrchestratorPhases),
+        includeSystemPrompt: { type: 'boolean' },
+        includeToolSchemas: { type: 'boolean' },
+        preferLiveContext: { type: 'boolean' },
+        recordEvent: { type: 'boolean' },
+      },
+    },
+    SelfIterationSupervisorTakeoverActionRoute: {
+      type: 'object',
+      required: ['action', 'method', 'path', 'description', 'requiredFields'],
+      additionalProperties: false,
+      properties: {
+        action: enumSchema(SupervisorControlActions),
+        method: enumSchema(['GET', 'POST']),
+        path: { type: 'string', minLength: 1 },
+        description: { type: 'string', minLength: 1 },
+        requiredFields: arrayOf({ type: 'string', minLength: 1 }),
+      },
+    },
+    SelfIterationSupervisorTakeoverTurnResult: {
+      type: 'object',
+      required: [
+        'schemaVersion',
+        'kind',
+        'generatedAt',
+        'taskId',
+        'workspaceRoot',
+        'runId',
+        'sessionId',
+        'requestedBy',
+        'instruction',
+        'intent',
+        'observations',
+        'completedActions',
+        'runtimeContext',
+        'actionRoutes',
+        'takeoverProtocol',
+        'event',
+        'nextActions',
+      ],
+      additionalProperties: false,
+      properties: {
+        schemaVersion: { const: SchemaVersion },
+        kind: { const: 'velaros.selfIterationSupervisorTakeoverTurn' },
+        generatedAt: { type: 'string', format: 'date-time' },
+        taskId: { type: 'string', minLength: 1 },
+        workspaceRoot: { type: 'string', minLength: 1 },
+        runId: nullable({ type: 'string', minLength: 1 }),
+        sessionId: { type: 'string', minLength: 1 },
+        requestedBy: nullable({ type: 'string', minLength: 1 }),
+        instruction: { type: 'string', minLength: 1 },
+        intent: enumSchema(['inspect', 'act', 'verify', 'repair', 'promote', 'handoff']),
+        observations: arrayOf({ type: 'string', minLength: 1 }),
+        completedActions: arrayOf({ type: 'string', minLength: 1 }),
+        runtimeContext: { $ref: '#/$defs/SelfIterationRuntimeContextProbeResult' },
+        actionRoutes: arrayOf({ $ref: '#/$defs/SelfIterationSupervisorTakeoverActionRoute' }),
+        takeoverProtocol: arrayOf({ type: 'string', minLength: 1 }),
+        event: {
+          anyOf: [{ type: 'null' }, { $ref: '#/$defs/SelfIterationEventRecord' }],
+        },
+        nextActions: arrayOf({ type: 'string', minLength: 1 }),
       },
     },
     SelfIterationSupervisorProvideApprovalRequest: {
@@ -1146,6 +1343,10 @@ const selfIterationTaskSchema = {
     { $ref: '#/$defs/SelfIterationSupervisorAppendMessageRequest' },
     { $ref: '#/$defs/SelfIterationSupervisorProbeToolRequest' },
     { $ref: '#/$defs/SelfIterationToolProbeResult' },
+    { $ref: '#/$defs/SelfIterationSupervisorRuntimeContextRequest' },
+    { $ref: '#/$defs/SelfIterationRuntimeContextProbeResult' },
+    { $ref: '#/$defs/SelfIterationSupervisorTakeoverTurnRequest' },
+    { $ref: '#/$defs/SelfIterationSupervisorTakeoverTurnResult' },
     { $ref: '#/$defs/SelfIterationSupervisorProvideApprovalRequest' },
     { $ref: '#/$defs/SelfIterationSupervisorRecordTurnRequest' },
     { $ref: '#/$defs/SelfIterationSupervisorRequestPromotionRequest' },
@@ -1188,6 +1389,7 @@ const ExampleTaskEvaluation = {
 const ExampleRequestProfiles = {
   executionProfile: {
     agentMode: 'solo',
+    orchestratorMode: 'off',
     providerId: 'airjelly',
     modelId: 'auto',
     thinkingDepth: 'balanced',
@@ -1741,6 +1943,7 @@ function schemaForType(type) {
           'bun run self-iteration:task-client -- observe',
           'bun run self-iteration:task-client -- supervisor-events',
           'bun run self-iteration:task-client -- probe-tool',
+          'bun run self-iteration:task-client -- runtime-context',
           'bun run self-iteration:task-client -- supervise',
           'bun run self-iteration:task-client -- supervise-loop',
           'bun run self-iteration:task-client -- append-message',
@@ -1764,6 +1967,7 @@ function schemaForType(type) {
           'app HTTP: POST /tasks/execute',
           'app HTTP: POST /tasks/:taskId/append-message',
           'app HTTP: POST /tasks/:taskId/tool-probe',
+          'app HTTP: POST /tasks/:taskId/runtime-context',
           'app HTTP: POST /tasks/:taskId/approval',
           'app HTTP: POST /tasks/:taskId/supervisor-turn',
           'app HTTP: POST /tasks/:taskId/supervisor-evaluation',
@@ -1794,6 +1998,10 @@ function schemaForType(type) {
     'append-message-request': 'SelfIterationSupervisorAppendMessageRequest',
     'probe-tool-request': 'SelfIterationSupervisorProbeToolRequest',
     'probe-tool': 'SelfIterationToolProbeResult',
+    'runtime-context-request': 'SelfIterationSupervisorRuntimeContextRequest',
+    'runtime-context': 'SelfIterationRuntimeContextProbeResult',
+    'takeover-turn-request': 'SelfIterationSupervisorTakeoverTurnRequest',
+    'takeover-turn': 'SelfIterationSupervisorTakeoverTurnResult',
     'provide-approval-request': 'SelfIterationSupervisorProvideApprovalRequest',
     'record-supervisor-turn-request': 'SelfIterationSupervisorRecordTurnRequest',
     'request-promotion-request': 'SelfIterationSupervisorRequestPromotionRequest',
@@ -1814,7 +2022,7 @@ function schemaForType(type) {
   const definitionName = mapping[type]
   if (!definitionName) {
     throw new Error(
-      'Invalid --type. Expected bundle, request, result, status, events, abort-request, abort, append-message-request, probe-tool-request, probe-tool, provide-approval-request, record-supervisor-turn-request, request-promotion-request, run-quality-request, set-execution-profile-request, set-permission-profile-request, set-plugin-profile-request, supervisor-control, template, evidence, plan, dispatch, execution, quality-evidence, evaluation, or app-execution.'
+      'Invalid --type. Expected bundle, request, result, status, events, abort-request, abort, append-message-request, probe-tool-request, probe-tool, runtime-context-request, runtime-context, takeover-turn-request, takeover-turn, provide-approval-request, record-supervisor-turn-request, request-promotion-request, run-quality-request, set-execution-profile-request, set-permission-profile-request, set-plugin-profile-request, supervisor-control, template, evidence, plan, dispatch, execution, quality-evidence, evaluation, or app-execution.'
     )
   }
 
@@ -1829,7 +2037,7 @@ function schemaForType(type) {
 
 function printHelp() {
   console.info(
-    'Usage: node scripts/self-iteration/task-schema.mjs [--type bundle|request|result|status|events|abort-request|abort|append-message-request|probe-tool-request|probe-tool|provide-approval-request|record-supervisor-turn-request|request-promotion-request|run-quality-request|set-execution-profile-request|set-permission-profile-request|set-plugin-profile-request|supervisor-control|template|evidence|plan|dispatch|execution|quality-evidence|evaluation|app-execution] [--output <path>]'
+    'Usage: node scripts/self-iteration/task-schema.mjs [--type bundle|request|result|status|events|abort-request|abort|append-message-request|probe-tool-request|probe-tool|runtime-context-request|runtime-context|takeover-turn-request|takeover-turn|provide-approval-request|record-supervisor-turn-request|request-promotion-request|run-quality-request|set-execution-profile-request|set-permission-profile-request|set-plugin-profile-request|supervisor-control|template|evidence|plan|dispatch|execution|quality-evidence|evaluation|app-execution] [--output <path>]'
   )
 }
 

@@ -44,17 +44,87 @@ const cx = StyleUtils.bindCx(styles)
 export function DevConsolePagePresentation(): ReactElement {
   const objectAssemblySource45 = useDevConsolePageContext()
   const { dismissStickyDockItem } = useChat()
-  const { debugOpen, onDebugOpenChange, mergeDevConsole, t, backgroundConsoleDrag, backgroundConsoleItems, topBarControlsHost } = objectAssemblySource45
-  const { latestExternalTaskDecision, supervisorLaneItems, supervisorLaneStatus, supervisorLaneOpen, toggleSupervisorLane, isExternalTaskRepairDispatching, handleExecuteExternalTaskRepair } = objectAssemblySource45
-  const { isStreaming, devControlBusy, devConsoleMaxSteps, handleSendDevConsoleMessage, handleStopDevConsoleRun } = objectAssemblySource45
-  const { targetState, targetWorkspaceRoot, worktreeGitSummary, targetChatOpen, toggleTargetChat } = objectAssemblySource45
-  const { composerExecution, composerModelSelector, draft, isAwaitingInteraction, devComposerBusy, isAwaitingInput, backgroundConsoleOpen, targetChatResult, targetChatDraft, targetChatTranscript, isTargetChatSending } = objectAssemblySource45
-  const { targetIsLive, currentSession, targetChatFullscreen, targetChatScrollRef, turnContexts, workspaceLock, formatTargetWatchdogStatus, formatTargetProcessStatus, targetDiagnostic, selfTarget } = objectAssemblySource45
-  const { targetOverlayStopPending, handleStopTargetFromOverlay, messages, devConsoleChatMessages, queuedMessages, runtime, streamingAssistantMessage } = objectAssemblySource45
-  const { hasStreamingThinkingBlock, liveTraceSummary, resolveConfirmation, handleAwaitingInputSubmit, scrollRef, targetRuntimeSnapshot, shouldShowTargetRuntimeOverlay, handleSendTargetChat, restoreContextView } = objectAssemblySource45
+  const {
+    backgroundConsole,
+    chat,
+    chrome,
+    composer: composerModel,
+    runControls,
+    supervisor,
+    target,
+  } = objectAssemblySource45
+  const { debugOpen, mergeDevConsole, onDebugOpenChange, t, topBarControlsHost } = chrome
+  const {
+    handleExecuteExternalTaskRepair,
+    isExternalTaskRepairDispatching,
+    items: supervisorLaneItems,
+    latestExternalTaskDecision,
+    managerHistoryItems,
+    managerHistoryStatus,
+    open: supervisorLaneOpen,
+    status: supervisorLaneStatus,
+    toggle: toggleSupervisorLane,
+  } = supervisor
+  const {
+    devConsoleMaxSteps,
+    devControlBusy,
+    handleSendDevConsoleMessage,
+    handleStopDevConsoleRun,
+    isStreaming,
+  } = runControls
+  const targetState = target.state
+  const targetWorkspaceRoot = target.workspaceRoot
+  const worktreeGitSummary = target.worktreeGitSummary
+  const targetChatOpen = target.chatOpen
+  const toggleTargetChat = target.toggleChat
+  const targetChatResult = target.chatResult
+  const targetChatDraft = target.chatDraft
+  const targetChatTranscript = target.chatTranscript
+  const isTargetChatSending = target.isTargetChatSending
+  const targetIsLive = target.isLive
+  const targetChatFullscreen = target.chatFullscreen
+  const targetChatScrollRef = target.chatScrollRef
+  const workspaceLock = target.workspaceLock
+  const formatTargetWatchdogStatus = target.formatTargetWatchdogStatus
+  const formatTargetProcessStatus = target.formatTargetProcessStatus
+  const targetDiagnostic = target.diagnostic
+  const selfTarget = target.selfTarget
+  const targetOverlayStopPending = target.overlayStopPending
+  const handleStopTargetFromOverlay = target.handleStopTargetFromOverlay
+  const targetRuntimeSnapshot = target.runtimeSnapshot
+  const shouldShowTargetRuntimeOverlay = target.shouldShowRuntimeOverlay
+  const handleSendTargetChat = target.handleSendTargetChat
+  const {
+    devComposerBusy,
+    draft,
+    execution: composerExecution,
+    isAwaitingInput,
+    isAwaitingInteraction,
+    modelSelector: composerModelSelector,
+  } = composerModel
+  const currentSession = chat.currentSession
+  const devConsoleChatMessages = chat.devConsoleChatMessages
+  const handleAwaitingInputSubmit = chat.handleAwaitingInputSubmit
+  const hasStreamingThinkingBlock = chat.hasStreamingThinkingBlock
+  const liveTraceSummary = chat.liveTraceSummary
+  const messages = chat.messages
+  const queuedMessages = chat.queuedMessages
+  const resolveConfirmation = chat.resolveConfirmation
+  const restoreContextView = chat.restoreContextView
+  const runtime = chat.runtime
+  const scrollRef = chat.scrollRef
+  const streamingAssistantMessage = chat.streamingAssistantMessage
+  const turnContexts = chat.turnContexts
+  const {
+    drag: backgroundConsoleDrag,
+    items: backgroundConsoleItems,
+    open: backgroundConsoleOpen,
+  } = backgroundConsole
 
   const canRunDevConsoleAction =
-    !devControlBusy && !isAwaitingInteraction && (!draft.input.trim().isBlank || !draft.files.isEmpty)
+    !devControlBusy &&
+    !isAwaitingInteraction &&
+    (!draft.input.trim().isBlank || !draft.files.isEmpty)
   const composerDevSubmitControl = (
     <ComposerClosedLoopToolbar
       maxStepsAriaLabel={t('devConsole.maxStepsOverrideAriaLabel')}
@@ -104,7 +174,7 @@ export function DevConsolePagePresentation(): ReactElement {
           : null
       }
       supervisorLaneOpen={supervisorLaneOpen}
-      supervisorLaneCount={supervisorLaneItems.length}
+      supervisorLaneCount={supervisorLaneItems.length + managerHistoryItems.length}
       onToggleSupervisorLane={toggleSupervisorLane}
       targetChatOpen={targetChatOpen}
       onToggleTargetChat={toggleTargetChat}
@@ -158,7 +228,7 @@ export function DevConsolePagePresentation(): ReactElement {
       }}
     />
   )
-  const targetChatStatus = (toNullable(targetChatResult?.status))
+  const targetChatStatus = toNullable(targetChatResult?.status)
   const targetChatRuntime = useMemo<ChatRuntimeState>(() => {
     const isRunning = isTargetChatSending || targetChatStatus?.isStreaming
 
@@ -169,8 +239,8 @@ export function DevConsolePagePresentation(): ReactElement {
       completedTurns: targetChatTranscript.filter(
         (entry: TargetChatTranscriptEntry) => entry.role === 'user'
       ).length,
-      lastError: (toNullable(targetChatResult?.error)),
-      lastRunFinishedAt: (toNullable(targetChatResult?.generatedAt)),
+      lastError: toNullable(targetChatResult?.error),
+      lastRunFinishedAt: toNullable(targetChatResult?.generatedAt),
     }
   }, [
     isTargetChatSending,
@@ -266,8 +336,10 @@ export function DevConsolePagePresentation(): ReactElement {
   const supervisorLanePane = supervisorLaneOpen ? (
     <SupervisorLaneSidePane
       items={supervisorLaneItems}
+      managerItems={managerHistoryItems}
+      managerStatus={managerHistoryStatus}
       status={supervisorLaneStatus}
-      onRefresh={objectAssemblySource45.supervisorLaneRefresh}
+      onRefresh={supervisor.refresh}
       onRequestClose={() => {
         mergeDevConsole({ supervisorLaneOpen: false })
       }}
@@ -402,12 +474,13 @@ export function DevConsolePagePresentation(): ReactElement {
       }}
     />
   ) : null
-  const devChatStreamSlot = externalTaskDecisionCard || targetRuntimeFlowCard ? (
-    <div className={styles.streamSlotStack}>
-      {externalTaskDecisionCard}
-      {targetRuntimeFlowCard}
-    </div>
-  ) : null
+  const devChatStreamSlot =
+    externalTaskDecisionCard || targetRuntimeFlowCard ? (
+      <div className={styles.streamSlotStack}>
+        {externalTaskDecisionCard}
+        {targetRuntimeFlowCard}
+      </div>
+    ) : null
   const devChatPane =
     messages.length === 0 && !isStreaming ? (
       <ChatLandingPane

@@ -34,6 +34,9 @@ export interface WorkspaceFileEntry {
 
 export interface WorkspaceListOptions {
   path?: string
+  include?: string[]
+  exclude?: string[]
+  excludeGitignored?: boolean
   recursive?: boolean
   maxDepth?: number
   limit?: number
@@ -42,6 +45,9 @@ export interface WorkspaceListOptions {
 export interface WorkspaceFindFilesOptions {
   query?: string
   path?: string
+  include?: string[]
+  exclude?: string[]
+  excludeGitignored?: boolean
   glob?: string
   limit?: number
   maxDepth?: number
@@ -80,6 +86,8 @@ export interface WorkspaceSearchOptions {
   caseSensitive?: boolean
   regex?: boolean
   glob?: string
+  exclude?: string[]
+  excludeGitignored?: boolean
   contextLines?: number
   extensions?: string[]
   maxResultsPerFile?: number

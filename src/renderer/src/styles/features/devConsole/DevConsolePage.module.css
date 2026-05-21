@@ -310,9 +310,32 @@
   @apply flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 py-3;
 }
 
+.supervisorLaneSectionHeader {
+  @apply flex items-center justify-between gap-2 px-1 pt-2;
+}
+
+.supervisorLaneSectionTitle {
+  @apply truncate font-semibold text-muted-foreground;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+}
+
+.supervisorLaneSectionMeta {
+  @apply shrink-0 font-mono text-muted-foreground;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+}
+
 .supervisorLaneEmpty {
   @apply flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center text-muted-foreground;
   font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
+}
+
+.supervisorLaneCompactEmpty {
+  @apply rounded-md px-3 py-2 text-muted-foreground;
+  background: rgba(17, 17, 17, 0.03);
+  font-size: var(--ui-font-caption);
   line-height: var(--ui-line-default);
 }
 
@@ -902,5 +925,4 @@
   .externalTaskDecisionActions {
     @apply shrink-0;
   }
-
 }

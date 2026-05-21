@@ -219,6 +219,7 @@ test('registered velaros_workspace_list_files accepts glob path searches with ma
     workspaceInspectTools.velaros_workspace_list_files.schema.safeParse({
       limit: 20,
       maxDepth: 6,
+      view: 'tree',
     }).success,
     true
   )

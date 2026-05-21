@@ -9,33 +9,6 @@ import type {
 import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
 import { translateMessage } from '@/i18n'
 
-const TEXT_MIME_PREFIXES = ['text/']
-const TEXT_EXTENSIONS = new Set([
-  'txt',
-  'md',
-  'markdown',
-  'json',
-  'js',
-  'jsx',
-  'ts',
-  'tsx',
-  'css',
-  'html',
-  'xml',
-  'yml',
-  'yaml',
-  'csv',
-  'log',
-  'py',
-  'java',
-  'go',
-  'rs',
-  'sh',
-  'sql',
-])
-
-const MAX_ATTACHMENT_CHARS = 8000
-
 export function getChatMessageComposerDraftText(message: ChatMessage | undefined): string {
   if (!message || message.role !== 'user') {
     return ''
@@ -63,15 +36,6 @@ function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
-
-function isTextFile(file: File): boolean {
-  if (TEXT_MIME_PREFIXES.some((prefix) => file.type.startsWith(prefix))) {
-    return true
-  }
-
-  const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
-  return TEXT_EXTENSIONS.has(extension)
 }
 
 function isImageFile(file: File): boolean {
@@ -102,23 +66,20 @@ async function fileToBase64(file: File): Promise<string> {
   return btoa(binary)
 }
 
-async function buildAttachmentSection(file: File, locale: AppLocale): Promise<string> {
-  const meta = `${file.name} (${file.type || 'unknown'}, ${formatFileSize(file.size)})`
-
-  if (!isTextFile(file)) {
-    return translateMessage(locale, 'composer.fileLabel', { meta })
+function buildAttachmentMetaText(file: File): string {
+  const path = getLocalFilePath(file)
+  const parts = [file.type || 'unknown', formatFileSize(file.size)]
+  if (path) {
+    parts.push(`path: ${path}`)
   }
 
-  const text = await file.text()
-  const trimmed = text.slice(0, MAX_ATTACHMENT_CHARS)
-  const suffix = text.length > MAX_ATTACHMENT_CHARS ? '\n…' : ''
+  return `${file.name} (${parts.join(', ')})`
+}
 
-  return [
-    translateMessage(locale, 'composer.fileLabel', { meta }),
-    '```text',
-    `${trimmed}${suffix}`,
-    '```',
-  ].join('\n')
+function buildAttachmentSection(file: File, locale: AppLocale): string {
+  return translateMessage(locale, 'composer.fileLabel', {
+    meta: buildAttachmentMetaText(file),
+  })
 }
 
 async function buildSerializedImageAttachments(
@@ -195,9 +156,7 @@ export async function buildComposerMessage(
   let messageText = normalizedInput
 
   if (!files.isEmpty) {
-    const attachmentSections = await Promise.all(
-      files.map((file) => buildAttachmentSection(file, locale))
-    )
+    const attachmentSections = files.map((file) => buildAttachmentSection(file, locale))
     const segments = [translateMessage(locale, 'composer.attachmentsLabel'), ...attachmentSections]
 
     if (!normalizedInput.isBlank) {

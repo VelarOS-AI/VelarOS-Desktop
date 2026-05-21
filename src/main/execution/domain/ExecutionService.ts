@@ -82,6 +82,7 @@ interface RunManagedExecutionParams {
  */
 class ExecutionService {
   private readonly log = Log.tag('ExecutionService')
+  private readonly latestTurnContextByExecutionId = new Map<string, StreamTurnContextPayload>()
   /** 限制执行状态只能按合法方向变化。 */
   private readonly stateMachine = new ExecutionStateMachine()
   /** session 级互斥和 abort 管理。 */
@@ -450,12 +451,33 @@ class ExecutionService {
     })
   }
 
+  /** 供外部 supervisor 调试：读取某个 source session 最近一次真实送入模型的 turn context。 */
+  public getLatestTurnContextForSourceSession(
+    sourceSessionId: string
+  ): Nullable<{ execution: ExecutionRecord; turnContext: StreamTurnContextPayload }> {
+    const execution = this.records.findLatestBySourceSession(sourceSessionId, [
+      'running',
+      'awaiting_confirmation',
+      'awaiting_input',
+      'completed',
+      'failed',
+      'aborted',
+    ])
+    if (!execution) {
+      return null
+    }
+
+    const turnContext = this.latestTurnContextByExecutionId.get(execution.id)
+    return turnContext ? { execution, turnContext } : null
+  }
+
   /** agent 事件进入执行域后的副作用：写账本、更新角色、完成/失败/中断执行。 */
   private handleAgentEvent(executionId: string, event: AgentEvent): void {
     this.agentEventLedger.appendAgentEvent(executionId, event)
 
     if (event.type === 'turn-context') {
       // 每轮模型调用都会产生 turn context，用它更新当前角色和调试信息。
+      this.latestTurnContextByExecutionId.set(executionId, event.payload)
       this.updateRole(executionId, event.payload)
       return
     }

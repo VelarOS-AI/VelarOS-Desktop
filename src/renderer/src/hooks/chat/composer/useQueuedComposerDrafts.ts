@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import type {
-  AgentDeveloperContext, ChatPromptFeatureId, CodingOrchestratorMode, } from '@shared/types'
+  AgentDeveloperContext,
+  ChatPromptFeatureId,
+  CodingOrchestratorMode,
+} from '@shared/types'
 import type { ChatInputQueuedDraft } from '@components/chat/composer/chatInputTypes'
 import { useLatest } from '@hooks/generic'
+import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
 
 export interface QueuedComposerDraft extends ChatInputQueuedDraft {
   orchestratorMode: CodingOrchestratorMode
@@ -74,7 +78,7 @@ export function useQueuedComposerDrafts({
       ...items,
       {
         id: createQueuedComposerDraftId(),
-        value: input.value,
+        value: clampChatComposerInput(input.value).value,
         files: [...input.files],
         orchestratorMode: input.orchestratorMode,
         promptFeatures: input.promptFeatures,
@@ -106,7 +110,9 @@ export function useQueuedComposerDrafts({
 
   function updateDraft(id: string, value: string): void {
     updateCurrentDrafts((items) =>
-      items.map((item) => (item.id === id ? { ...item, value } : item))
+      items.map((item) =>
+        item.id === id ? { ...item, value: clampChatComposerInput(value).value } : item
+      )
     )
     setBlockedDraftId((blockedId) => (blockedId === id ? null : blockedId))
   }
@@ -153,7 +159,7 @@ export function useQueuedComposerDrafts({
   }
 
   useEffect(() => {
-    const nextDraft = (toNullable(drafts[0]))
+    const nextDraft = toNullable(drafts[0])
     const owningSessionId = sessionId
 
     if (!nextDraft || isRunBlocked || drainingDraftId || blockedDraftId === nextDraft.id) {

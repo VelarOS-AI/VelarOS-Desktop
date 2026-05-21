@@ -60,14 +60,16 @@ export const enUSMessages = {
       'choice-controls': 'Switch / Checkbox / SegmentedControl',
       'data-table': 'DataTable / BusinessDataTable',
       'debug-timeline': 'Debug Timeline',
-      'disclosure-surfaces': 'Disclosure / ToolDisclosureCard / CollapsibleBlockFrame / CompactToolRow',
+      'disclosure-surfaces':
+        'Disclosure / ToolDisclosureCard / CollapsibleBlockFrame / CompactToolRow',
       'editor-domain': 'Editor Domain',
       feedback: 'Badge / Panel / ActionCard / Settings',
       fields: 'Input / Select / Textarea / NumberInput / Picker',
       'layout-primitives':
         'Stack / Inline / Flex / Grid / Space / Row·Col / Card / ListGroup / Typography / Descriptions / Divider / Tag / Empty / Center / List / ScrollArea / CollapsibleNav / AppShell',
       'main-window-domain': 'Main Window Domain',
-      overlays: 'Dialog / SettingsPanelDialog / Popover / Tooltip / CascadingMenu / ImagePreviewDialog',
+      overlays:
+        'Dialog / SettingsPanelDialog / Popover / Tooltip / CascadingMenu / ImagePreviewDialog',
       'session-sticky-dock': 'Session Sticky Dock',
       'surface-status-tokens': 'Surface / Status Tokens',
       tabs: 'Tabs',
@@ -198,8 +200,7 @@ export const enUSMessages = {
       staticRow: 'Static row',
       dividerTypography: 'Typography · Descriptions · Tag · Empty',
       titleLevel5: 'Title level 5',
-      paragraphPrefer:
-        'Paragraph: prefer Paragraph + tone over raw styled <p>.',
+      paragraphPrefer: 'Paragraph: prefer Paragraph + tone over raw styled <p>.',
       labelName: 'Name',
       labelVersion: 'Version',
       labelDetail: 'Detail',
@@ -243,8 +244,7 @@ export const enUSMessages = {
       confirmationCardMessage: 'Model requests confirmation.',
     },
     businessSurfaceExample: {
-      defaultBody:
-        'default: MemoryRecordDetail sections, Skill editor blocks.',
+      defaultBody: 'default: MemoryRecordDetail sections, Skill editor blocks.',
       dangerBody: 'danger: destructive or inconsistent state emphasis.',
     },
     buttonAuxiliaryExample: {
@@ -252,8 +252,7 @@ export const enUSMessages = {
       copiedLabel: 'Copied',
       deleteLabel: 'Delete',
       deleteBorderedAria: 'Delete button bordered',
-      borderedToggleHint:
-        'Toggle DeleteOutlineIconButton bordered (MemoryBatchActionDock).',
+      borderedToggleHint: 'Toggle DeleteOutlineIconButton bordered (MemoryBatchActionDock).',
     },
     dataTableExample: {
       row1Title: 'VelarOS session workspace',
@@ -293,39 +292,32 @@ export const enUSMessages = {
     },
     formExample: {
       notesAria: 'Notes',
-      notesDefault:
-        'Same as MemoryEditDialog: long copy lives in a dedicated Textarea field.',
+      notesDefault: 'Same as MemoryEditDialog: long copy lives in a dedicated Textarea field.',
       planModeCaption: 'Plan mode (ChatInput menu row)',
       stepsLabel: 'Steps',
       defaultEditorTitle: 'Default editor',
     },
     brandExample: {
       sizeTitle: 'Size',
-      sizeDescription:
-        'tiny: collapsed rail; small: empty states; large: splash surfaces.',
+      sizeDescription: 'tiny: collapsed rail; small: empty states; large: splash surfaces.',
       motionTitle: 'Motion',
-      motionDescription:
-        'Applied when animated is true; turning animation off pins still frames.',
+      motionDescription: 'Applied when animated is true; turning animation off pins still frames.',
       animatedTitle: 'Animated',
       animatedDescription: 'Maps to the animated prop.',
       decorativeTitle: 'Decorative',
-      decorativeDescription:
-        'When false, exposes role="img" and aria-label for assistive tech.',
+      decorativeDescription: 'When false, exposes role="img" and aria-label for assistive tech.',
     },
     overlayExample: {
-      disclosureCatalogHint:
-        'Disclosure: ToolCatalogPanel groups tools with surface="muted".',
+      disclosureCatalogHint: 'Disclosure: ToolCatalogPanel groups tools with surface="muted".',
       disclosureFilesystemTitle: 'Filesystem',
       disclosureFilesystemDescription: 'Workspace-bound tools',
       enableToolAria: 'Enable tool',
-      disclosureCompactHint:
-        'Disclosure + CompactToolRow: lightweight fold (success tone demo).',
+      disclosureCompactHint: 'Disclosure + CompactToolRow: lightweight fold (success tone demo).',
       planUpdatedTitle: 'Plan updated',
       planUpdatedDescription: 'Good for lightweight collapsible detail.',
       compactRowLabel: 'Checked component library',
       compactRowDetail: 'No blocking issue',
-      toolCardHint:
-        'ToolDisclosureCard: chat tool blocks (ToolCallBlock default render).',
+      toolCardHint: 'ToolDisclosureCard: chat tool blocks (ToolCallBlock default render).',
       toolCallTitle: 'Tool call',
       toolCallSubtitle: 'Args and results fold away',
       runningDetail: 'Running',
@@ -700,10 +692,8 @@ export const enUSMessages = {
     composerOrchestratorModeHint:
       'When enabled, Solo execution enters the planning and dispatch pipeline before advancing code-editing task nodes. When disabled, it uses regular Solo execution.',
     composerOrchestratorSoloOnly: 'Code orchestration mode is available in Solo mode only',
-    composerTeamProviderRequired:
-      'Team mode requires a configured and validated model provider.',
-    composerTeamOpenRouterOnly:
-      'Team mode requires a configured and validated model provider.',
+    composerTeamProviderRequired: 'Team mode requires a configured and validated model provider.',
+    composerTeamOpenRouterOnly: 'Team mode requires a configured and validated model provider.',
     composerPermissions: 'Permissions',
     composerPermissionLowRisk: 'Auto-approve low risk',
     composerPermissionLowRiskHint:
@@ -738,6 +728,15 @@ export const enUSMessages = {
     composerQueueCount: '{count} queued',
     composerQueueAdd: 'Add to queue',
     composerQueueWaiting: 'Waiting for current run',
+    composerLimitTitle: 'Message is too large',
+    composerInputLimitReached: 'Message limit reached ({max} characters).',
+    composerInputLimitCounter: '{count}/{max} characters',
+    composerInputTooLong:
+      'Your message has {count} characters. The limit is {max}; shorten it before sending.',
+    composerImageTooLarge: '"{name}" is {size}. The per-image limit is {max}.',
+    composerImagesTooLarge: 'Attached images are {size} total. The limit is {max}.',
+    composerRequestTooLong:
+      'This message would add {count} characters to the model request. The limit is {max}.',
     composerQueueNext: 'Up next',
     composerQueueQueued: 'Queued',
     composerQueueDispatching: 'Sending',
@@ -838,6 +837,8 @@ export const enUSMessages = {
       'The API key is missing or invalid. Check the current provider API key in Settings > AI Model.',
     connectionInterrupted:
       'The connection dropped and retries did not recover it. Check your network or try again later.',
+    contextCapacityExceeded:
+      'The model context is full, so this request could not be sent. Shorten the message, remove large attachments, or compact/start a new chat before trying again.',
     runTerminated: 'Run terminated',
     userStoppedRun: 'The user stopped the current run',
     userSwitchedSession: 'The user switched sessions',
@@ -1025,7 +1026,8 @@ export const enUSMessages = {
     contextTurnTitle: 'Turn {turn}',
     contextTurnTitleWithRole: 'Turn {turn} · {role}',
     contextViewTitle: 'Context OS view',
-    contextViewDescription: '{profile} · evidence {evidence} · handles {handles} · removed {removed} messages',
+    contextViewDescription:
+      '{profile} · evidence {evidence} · handles {handles} · removed {removed} messages',
     contextOSLiveTitle: 'Context OS live state',
     contextOSLiveDescription: '{suggestions} governance suggestions · {queries} recent retrievals',
     contextOSOverview: 'Context OS overview',
@@ -1816,10 +1818,19 @@ export const enUSMessages = {
     supervisorLaneRefresh: 'Refresh supervisor events',
     supervisorLaneOverviewTitle: 'Supervisor overview',
     supervisorLaneEmpty: 'No external supervisor control events yet.',
+    aiManagerHistoryTitle: 'AI manager ledger',
+    aiManagerHistoryDescription:
+      'Shows directives and actions written by an external AI manager through CLI, HTTP, or future MCP.',
+    aiManagerHistoryRefreshing: 'Refreshing AI manager ledger…',
+    aiManagerHistoryEmpty: 'No AI manager directive/action records yet.',
+    aiManagerHistorySource: 'Ledger',
+    aiManagerDirectiveLabel: 'Directive',
+    aiManagerActionLabel: 'Action',
     supervisorLaneSourceStream: 'Supervisor stream',
     supervisorLaneSourceStreamDescription: 'Reading the dedicated supervisor event stream.',
     supervisorLaneSourceLedger: 'Workspace ledger fallback',
-    supervisorLaneSourceLedgerDescription: 'Using normalized workspace ledger events until a stream is available.',
+    supervisorLaneSourceLedgerDescription:
+      'Using normalized workspace ledger events until a stream is available.',
     supervisorLaneRefreshing: 'Refreshing supervisor events…',
     supervisorLaneDetailActionSummary: 'Action',
     supervisorLaneDetailAppliesTo: 'Applies',
@@ -1828,9 +1839,12 @@ export const enUSMessages = {
     supervisorLaneDetailCommand: 'Command',
     supervisorLaneDetailDecision: 'Decision',
     supervisorLaneDetailDelivery: 'Delivery',
+    supervisorLaneDetailDirective: 'Directive',
     supervisorLaneDetailEffectiveScope: 'Scope',
     supervisorLaneDetailForceTarget: 'Force',
+    supervisorLaneDetailIntent: 'Intent',
     supervisorLaneDetailMessage: 'Message',
+    supervisorLaneDetailModel: 'Model',
     supervisorLaneDetailNextWatch: 'Watch',
     supervisorLaneDetailObserved: 'Observed',
     supervisorLaneDetailOutcome: 'Outcome',
@@ -1847,6 +1861,10 @@ export const enUSMessages = {
     supervisorLaneDetailRisk: 'Risk',
     supervisorLaneDetailRun: 'Run',
     supervisorLaneDetailRuntime: 'Runtime',
+    supervisorLaneDetailRoutes: 'Routes',
+    supervisorLaneDetailSegments: 'Segments',
+    supervisorLaneDetailSession: 'Session',
+    supervisorLaneDetailSource: 'Source',
     supervisorLaneDetailStatus: 'Status',
     supervisorLaneDetailStopReason: 'Stop',
     supervisorLaneDetailStopTarget: 'Stop Target',
@@ -1855,10 +1873,13 @@ export const enUSMessages = {
     supervisorLaneDetailTarget: 'Target',
     supervisorLaneDetailTask: 'Task',
     supervisorLaneDetailTool: 'Tool',
+    supervisorLaneDetailTools: 'Tools',
+    supervisorLaneDetailOrchestrator: 'Orchestrator',
     supervisorLaneDetailVisible: 'Visible',
     targetChatToggle: 'Target debug',
     targetChatTitle: 'Target debug',
-    targetChatSubtitle: 'Observe or manually probe the target instance created by an external task.',
+    targetChatSubtitle:
+      'Observe or manually probe the target instance created by an external task.',
     targetChatClose: 'Close target debug',
     targetChatFullscreen: 'Expand target debug',
     targetChatExitFullscreen: 'Exit target debug fullscreen',
@@ -2071,7 +2092,8 @@ export const enUSMessages = {
   },
   pluginEnableSuggestion: {
     title: 'Plugin needs manual enablement',
-    description: 'Click to add the plugin to the current composer; it takes effect on the next message.',
+    description:
+      'Click to add the plugin to the current composer; it takes effect on the next message.',
     enable: 'Enable plugin',
     enabled: 'Added',
     enabledDescription:
@@ -2092,8 +2114,7 @@ export const enUSMessages = {
     agentExperienceTeam: 'Team mode',
     agentExperienceSolo: 'Solo mode',
     thinkingDepthLabel: 'Thinking depth',
-    thinkingDepthHint:
-      'Controls the default thinking depth for Solo and Team execution.',
+    thinkingDepthHint: 'Controls the default thinking depth for Solo and Team execution.',
     thinkingDepthFast: 'Low',
     thinkingDepthFastShort: 'Low',
     thinkingDepthBalanced: 'Medium',

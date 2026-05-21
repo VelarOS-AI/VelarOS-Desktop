@@ -1,9 +1,11 @@
-import { type MutableRefObject, type RefObject,useEffect, useRef } from 'react'
+import { type MutableRefObject, type RefObject, useEffect, useRef } from 'react'
 
 import {
-  mergeChatInputFiles,
-  normalizeIncomingFile,
-} from './chatInputUtils'
+  type ChatComposerLimitViolation,
+  getChatComposerAttachmentLimitViolation,
+} from '@utils/chat/chatComposerLimits'
+
+import { mergeChatInputFiles, normalizeIncomingFile } from './chatInputUtils'
 
 export interface UseChatInputFileAttachmentsParams {
   files: File[]
@@ -11,6 +13,7 @@ export interface UseChatInputFileAttachmentsParams {
   filesRef: MutableRefObject<File[]>
   disabled: boolean
   closeComposerMenu: () => void
+  onAttachmentLimitViolation?: (violation: ChatComposerLimitViolation) => void
 }
 
 export interface UseChatInputFileAttachmentsResult {
@@ -28,6 +31,7 @@ export function useChatInputFileAttachments({
   filesRef,
   disabled,
   closeComposerMenu,
+  onAttachmentLimitViolation,
 }: UseChatInputFileAttachmentsParams): UseChatInputFileAttachmentsResult {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const canAcceptFiles = !!onFilesChange && !disabled
@@ -50,6 +54,12 @@ export function useChatInputFileAttachments({
     }
 
     const mergedFiles = mergeChatInputFiles(files, normalizedFiles)
+    const violation = getChatComposerAttachmentLimitViolation(mergedFiles)
+    if (violation) {
+      onAttachmentLimitViolation?.(violation)
+      return
+    }
+
     filesRef.current = mergedFiles
     onFilesChange(mergedFiles)
   }

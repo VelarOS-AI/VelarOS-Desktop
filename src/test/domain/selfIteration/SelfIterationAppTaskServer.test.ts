@@ -13,6 +13,11 @@ import {
 } from '../../../main/selfIteration/AppTaskServer'
 import { AppError } from '../../../shared/error'
 import type {
+  AiManagerActionHistory,
+  AiManagerActionResult,
+  AiManagerDirectiveHistory,
+  AiManagerDirectiveResult,
+  AiManagerManifest,
   ExecutionProvideInputRequest,
   ExecutionRecord,
   ExecutionResolveConfirmationRequest,
@@ -25,9 +30,13 @@ import type {
   SelfIterationRunEventTail,
   SelfIterationRunEventTailRequest,
   SelfIterationRunRecord,
+  SelfIterationRuntimeContextProbeResult,
   SelfIterationSupervisorEventStream,
   SelfIterationSupervisorEventStreamRequest,
   SelfIterationSupervisorProbeToolRequest,
+  SelfIterationSupervisorRuntimeContextRequest,
+  SelfIterationSupervisorTakeoverTurnRequest,
+  SelfIterationSupervisorTakeoverTurnResult,
   SelfIterationTaskExecutionRequest,
   SelfIterationTaskExecutionResult,
   SelfIterationTaskGatewayPlan,
@@ -100,6 +109,8 @@ class FakeSelfIterationAppTaskServerService implements SelfIterationAppTaskServe
   public lastAbortRequest: Nullable<SelfIterationAbortRunRequest> = null
   public lastAppendEventRequest: Nullable<SelfIterationAppendEventRequest> = null
   public lastProbeToolRequest: Nullable<SelfIterationSupervisorProbeToolRequest> = null
+  public lastRuntimeContextRequest: Nullable<SelfIterationSupervisorRuntimeContextRequest> = null
+  public lastTakeoverTurnRequest: Nullable<SelfIterationSupervisorTakeoverTurnRequest> = null
   public lastPromotionRequest: Nullable<SelfIterationPromoteTargetRequest> = null
   public lastProvideInputRequest: Nullable<ExecutionProvideInputRequest> = null
   public lastResolveConfirmationRequest: Nullable<ExecutionResolveConfirmationRequest> = null
@@ -360,6 +371,101 @@ class FakeSelfIterationAppTaskServerService implements SelfIterationAppTaskServe
       output: { ok: true },
       outputPreview: '{"ok":true}',
       error: null,
+      event: null,
+      nextActions: [],
+    }
+  }
+
+  public async inspectRuntimeContext(
+    request: SelfIterationSupervisorRuntimeContextRequest
+  ): Promise<SelfIterationRuntimeContextProbeResult> {
+    this.lastRuntimeContextRequest = request
+    return {
+      schemaVersion: 1,
+      kind: 'velaros.selfIterationRuntimeContextProbe',
+      generatedAt: '2026-05-19T00:00:03.000Z',
+      taskId: request.taskId,
+      workspaceRoot: request.workspaceRoot,
+      runId: request.runId ?? null,
+      sessionId: request.sessionId ?? 'gateway:self-task-test',
+      requestedBy: request.requestedBy ?? null,
+      source: 'synthetic-probe',
+      executionId: null,
+      agentMode: request.executionProfile?.agentMode ?? 'solo',
+      orchestratorMode: request.executionProfile?.orchestratorMode ?? 'off',
+      orchestratorPhase: request.orchestratorPhase ?? null,
+      promptFeatures: [],
+      enabledToolCategories: ['general', 'workspace-inspect'],
+      allowedTools: ['read_file'],
+      toolCount: 1,
+      tools: [
+        {
+          name: 'read_file',
+          description: 'Read a file.',
+          categoryId: 'workspace-inspect',
+          permissions: ['fs:read'],
+          capabilities: null,
+          inputSchema: request.includeToolSchemas === false ? null : { type: 'object' },
+        },
+      ],
+      model: null,
+      turnContext: null,
+      systemPrompt: request.includeSystemPrompt === false ? null : 'runtime prompt',
+      systemPromptPreview: request.includeSystemPrompt === false ? null : 'runtime prompt',
+      messages: [],
+      promptSegmentCount: 0,
+      skippedPromptSegmentCount: 0,
+      devEnvironmentContext: null,
+      event: null,
+      nextActions: [],
+    }
+  }
+
+  public async takeoverTurn(
+    request: SelfIterationSupervisorTakeoverTurnRequest
+  ): Promise<SelfIterationSupervisorTakeoverTurnResult> {
+    this.lastTakeoverTurnRequest = request
+    const runtimeContext = await this.inspectRuntimeContext({
+      taskId: request.taskId,
+      workspaceRoot: request.workspaceRoot,
+      runId: request.runId,
+      sessionId: request.sessionId,
+      requestedBy: request.requestedBy,
+      message: request.instruction,
+      messages: request.messages,
+      executionProfile: request.executionProfile,
+      pluginProfile: request.pluginProfile,
+      permissionProfile: request.permissionProfile,
+      orchestratorPhase: request.orchestratorPhase,
+      includeSystemPrompt: request.includeSystemPrompt,
+      includeToolSchemas: request.includeToolSchemas,
+      preferLiveContext: request.preferLiveContext,
+      recordEvent: false,
+    })
+    return {
+      schemaVersion: 1,
+      kind: 'velaros.selfIterationSupervisorTakeoverTurn',
+      generatedAt: '2026-05-19T00:00:03.500Z',
+      taskId: request.taskId,
+      workspaceRoot: request.workspaceRoot,
+      runId: runtimeContext.runId,
+      sessionId: runtimeContext.sessionId,
+      requestedBy: request.requestedBy ?? null,
+      instruction: request.instruction,
+      intent: request.intent ?? 'inspect',
+      observations: request.observations ?? [],
+      completedActions: request.completedActions ?? [],
+      runtimeContext,
+      actionRoutes: [
+        {
+          action: 'probe-tool',
+          method: 'POST',
+          path: `/tasks/${request.taskId}/tool-probe`,
+          description: 'Probe one tool.',
+          requiredFields: ['workspaceRoot', 'toolName'],
+        },
+      ],
+      takeoverProtocol: ['inspect context', 'probe tools', 'record turn'],
       event: null,
       nextActions: [],
     }
@@ -843,6 +949,315 @@ test('SelfIterationAppTaskServer probes internal tools through the app gateway',
   }
 })
 
+test('SelfIterationAppTaskServer inspects internal runtime context through the app gateway', async () => {
+  const workspaceRoot = createWorkspaceRoot()
+  const service = new FakeSelfIterationAppTaskServerService()
+  const server = new SelfIterationAppTaskServer(service, {
+    enabled: true,
+    host: '127.0.0.1',
+    port: 0,
+  })
+
+  try {
+    const state = await server.start()
+    assert.equal(state.status, 'listening')
+    assert.ok(state.url)
+
+    const executeResponse = await fetch(`${state.url}/tasks/execute`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(createTaskRequest(workspaceRoot)),
+    })
+    assert.equal(executeResponse.status, 200)
+
+    const contextResponse = await fetch(`${state.url}/tasks/self-task-test/runtime-context`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        workspaceRoot,
+        requestedBy: 'codex-supervisor',
+        message: '站在内部 AI 视角解释下一步。',
+        executionProfile: {
+          agentMode: 'solo',
+          orchestratorMode: 'on',
+        },
+        orchestratorPhase: 'Discovery',
+        includeToolSchemas: false,
+      }),
+    })
+    const contextPayload = (await contextResponse.json()) as {
+      ok: boolean
+      runtimeContext: SelfIterationRuntimeContextProbeResult
+    }
+
+    assert.equal(contextResponse.status, 200)
+    assert.equal(contextPayload.ok, true)
+    assert.equal(contextPayload.runtimeContext.kind, 'velaros.selfIterationRuntimeContextProbe')
+    assert.equal(contextPayload.runtimeContext.source, 'synthetic-probe')
+    assert.equal(contextPayload.runtimeContext.toolCount, 1)
+    assert.equal(service.lastRuntimeContextRequest?.taskId, 'self-task-test')
+    assert.equal(service.lastRuntimeContextRequest?.runId, 'run-1')
+    assert.equal(service.lastRuntimeContextRequest?.sessionId, 'gateway:self-task-test')
+    assert.equal(service.lastRuntimeContextRequest?.requestedBy, 'codex-supervisor')
+    assert.equal(service.lastRuntimeContextRequest?.message, '站在内部 AI 视角解释下一步。')
+    assert.equal(service.lastRuntimeContextRequest?.executionProfile?.orchestratorMode, 'on')
+    assert.equal(service.lastRuntimeContextRequest?.orchestratorPhase, 'Discovery')
+    assert.equal(service.lastRuntimeContextRequest?.includeToolSchemas, false)
+  } finally {
+    await server.stop()
+    rmSync(workspaceRoot, { recursive: true, force: true })
+  }
+})
+
+test('SelfIterationAppTaskServer starts external AI takeover turns through the app gateway', async () => {
+  const workspaceRoot = createWorkspaceRoot()
+  const service = new FakeSelfIterationAppTaskServerService()
+  const server = new SelfIterationAppTaskServer(service, {
+    enabled: true,
+    host: '127.0.0.1',
+    port: 0,
+  })
+
+  try {
+    const state = await server.start()
+    assert.equal(state.status, 'listening')
+    assert.ok(state.url)
+
+    const executeResponse = await fetch(`${state.url}/tasks/execute`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(createTaskRequest(workspaceRoot)),
+    })
+    assert.equal(executeResponse.status, 200)
+
+    const takeoverResponse = await fetch(`${state.url}/tasks/self-task-test/takeover-turn`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        workspaceRoot,
+        requestedBy: 'codex-supervisor',
+        instruction: '站在内部 AI 的位置接管下一轮调试。',
+        intent: 'act',
+        observations: ['内部 AI 需要先确认工具清单。'],
+        completedActions: ['已读取任务状态。'],
+        executionProfile: {
+          agentMode: 'solo',
+          orchestratorMode: 'on',
+        },
+      }),
+    })
+    const takeoverPayload = (await takeoverResponse.json()) as {
+      ok: boolean
+      takeoverTurn: SelfIterationSupervisorTakeoverTurnResult
+    }
+
+    assert.equal(takeoverResponse.status, 200)
+    assert.equal(takeoverPayload.ok, true)
+    assert.equal(takeoverPayload.takeoverTurn.kind, 'velaros.selfIterationSupervisorTakeoverTurn')
+    assert.equal(takeoverPayload.takeoverTurn.intent, 'act')
+    assert.equal(takeoverPayload.takeoverTurn.runtimeContext.kind, 'velaros.selfIterationRuntimeContextProbe')
+    assert.equal(service.lastTakeoverTurnRequest?.taskId, 'self-task-test')
+    assert.equal(service.lastTakeoverTurnRequest?.runId, 'run-1')
+    assert.equal(service.lastTakeoverTurnRequest?.sessionId, 'gateway:self-task-test')
+    assert.equal(service.lastTakeoverTurnRequest?.requestedBy, 'codex-supervisor')
+    assert.equal(service.lastTakeoverTurnRequest?.instruction, '站在内部 AI 的位置接管下一轮调试。')
+    assert.equal(service.lastTakeoverTurnRequest?.intent, 'act')
+    assert.deepEqual(service.lastTakeoverTurnRequest?.observations, [
+      '内部 AI 需要先确认工具清单。',
+    ])
+    assert.deepEqual(service.lastTakeoverTurnRequest?.completedActions, ['已读取任务状态。'])
+  } finally {
+    await server.stop()
+    rmSync(workspaceRoot, { recursive: true, force: true })
+  }
+})
+
+test('SelfIterationAppTaskServer exposes AI manager manifest and directive control plane', async () => {
+  const workspaceRoot = createWorkspaceRoot()
+  const service = new FakeSelfIterationAppTaskServerService()
+  const server = new SelfIterationAppTaskServer(service, {
+    enabled: true,
+    host: '127.0.0.1',
+    port: 0,
+  })
+
+  try {
+    const state = await server.start()
+    assert.equal(state.status, 'listening')
+    assert.ok(state.url)
+
+    const executeResponse = await fetch(`${state.url}/tasks/execute`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(createTaskRequest(workspaceRoot)),
+    })
+    assert.equal(executeResponse.status, 200)
+
+    const manifestResponse = await fetch(`${state.url}/ai-manager/manifest`)
+    const manifestPayload = (await manifestResponse.json()) as {
+      ok: boolean
+      manifest: AiManagerManifest
+    }
+    assert.equal(manifestResponse.status, 200)
+    assert.equal(manifestPayload.ok, true)
+    assert.equal(manifestPayload.manifest.kind, 'velaros.aiManagerManifest')
+    assert.equal(manifestPayload.manifest.policy.directiveEntryAction, 'takeover-turn')
+    assert.ok(
+      manifestPayload.manifest.capabilities.some(
+        (capability) => capability.id === 'self-iteration.takeover-turn'
+      )
+    )
+
+    const directiveResponse = await fetch(`${state.url}/ai-manager/directives`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        target: {
+          kind: 'self-iteration-task',
+          workspaceRoot,
+          taskId: 'self-task-test',
+        },
+        actor: {
+          id: 'codex-supervisor',
+          kind: 'external-ai',
+        },
+        instruction: '作为 AI 管家接管当前自迭代任务。',
+        intent: 'monitor',
+      }),
+    })
+    const directivePayload = (await directiveResponse.json()) as {
+      ok: boolean
+      directive: AiManagerDirectiveResult
+    }
+
+    assert.equal(directiveResponse.status, 200)
+    assert.equal(directivePayload.ok, true)
+    assert.equal(directivePayload.directive.kind, 'velaros.aiManagerDirectiveResult')
+    assert.equal(directivePayload.directive.intent, 'monitor')
+    assert.equal(directivePayload.directive.actor.id, 'codex-supervisor')
+    assert.equal(directivePayload.directive.target.kind, 'self-iteration-task')
+    assert.equal(directivePayload.directive.takeoverTurn?.intent, 'inspect')
+    assert.equal(service.lastTakeoverTurnRequest?.requestedBy, 'codex-supervisor')
+    assert.equal(service.lastTakeoverTurnRequest?.instruction, '作为 AI 管家接管当前自迭代任务。')
+
+    const historyResponse = await fetch(
+      `${state.url}/ai-manager/directives?workspaceRoot=${encodeURIComponent(workspaceRoot)}`
+    )
+    const historyPayload = (await historyResponse.json()) as {
+      ok: boolean
+      history: AiManagerDirectiveHistory
+    }
+    const recordPath = join(
+      workspaceRoot,
+      '.velaros',
+      'ai-manager',
+      'directives',
+      `${directivePayload.directive.directiveId}.json`
+    )
+    const persistedRecord = JSON.parse(readFileSync(recordPath, 'utf-8')) as {
+      status: string
+      result: {
+        directiveId: string
+      }
+    }
+
+    assert.equal(historyResponse.status, 200)
+    assert.equal(historyPayload.ok, true)
+    assert.equal(historyPayload.history.kind, 'velaros.aiManagerDirectiveHistory')
+    assert.equal(historyPayload.history.recordCount, 1)
+    assert.equal(historyPayload.history.records[0].directiveId, directivePayload.directive.directiveId)
+    assert.equal(historyPayload.history.records[0].status, 'completed')
+    assert.equal(historyPayload.history.records[0].result?.directiveId, directivePayload.directive.directiveId)
+    assert.equal(existsSync(recordPath), true)
+    assert.equal(persistedRecord.status, 'completed')
+    assert.equal(persistedRecord.result.directiveId, directivePayload.directive.directiveId)
+
+    const actionResponse = await fetch(`${state.url}/ai-manager/actions`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        target: {
+          kind: 'self-iteration-task',
+          workspaceRoot,
+          taskId: 'self-task-test',
+        },
+        actor: {
+          id: 'codex-supervisor',
+          kind: 'external-ai',
+        },
+        directiveId: directivePayload.directive.directiveId,
+        action: 'probe-tool',
+        params: {
+          toolName: 'read_file',
+          args: {
+            path: 'package.json',
+          },
+        },
+      }),
+    })
+    const actionPayload = (await actionResponse.json()) as {
+      ok: boolean
+      action: AiManagerActionResult
+    }
+    const actionPath = join(
+      workspaceRoot,
+      '.velaros',
+      'ai-manager',
+      'actions',
+      `${actionPayload.action.actionId}.json`
+    )
+    const persistedAction = JSON.parse(readFileSync(actionPath, 'utf-8')) as {
+      status: string
+      result: {
+        actionId: string
+      }
+    }
+
+    assert.equal(actionResponse.status, 200)
+    assert.equal(actionPayload.ok, true)
+    assert.equal(actionPayload.action.kind, 'velaros.aiManagerActionResult')
+    assert.equal(actionPayload.action.action, 'probe-tool')
+    assert.equal(actionPayload.action.directiveId, directivePayload.directive.directiveId)
+    assert.equal(actionPayload.action.outputKind, 'velaros.selfIterationToolProbe')
+    assert.equal(service.lastProbeToolRequest?.toolName, 'read_file')
+    assert.deepEqual(service.lastProbeToolRequest?.args, { path: 'package.json' })
+    assert.equal(existsSync(actionPath), true)
+    assert.equal(persistedAction.status, 'completed')
+    assert.equal(persistedAction.result.actionId, actionPayload.action.actionId)
+
+    const actionHistoryResponse = await fetch(
+      `${state.url}/ai-manager/actions?workspaceRoot=${encodeURIComponent(workspaceRoot)}&directiveId=${encodeURIComponent(directivePayload.directive.directiveId)}`
+    )
+    const actionHistoryPayload = (await actionHistoryResponse.json()) as {
+      ok: boolean
+      history: AiManagerActionHistory
+    }
+
+    assert.equal(actionHistoryResponse.status, 200)
+    assert.equal(actionHistoryPayload.ok, true)
+    assert.equal(actionHistoryPayload.history.kind, 'velaros.aiManagerActionHistory')
+    assert.equal(actionHistoryPayload.history.recordCount, 1)
+    assert.equal(actionHistoryPayload.history.records[0].actionId, actionPayload.action.actionId)
+  } finally {
+    await server.stop()
+    rmSync(workspaceRoot, { recursive: true, force: true })
+  }
+})
+
 test('SelfIterationAppTaskServer exposes event tail and abort control routes', async () => {
   const workspaceRoot = createWorkspaceRoot()
   const service = new FakeSelfIterationAppTaskServerService()
@@ -1231,13 +1646,13 @@ test('SelfIterationAppTaskServer exposes event tail and abort control routes', a
       },
     ]
     const supervisorEventsResponse = await fetch(
-      `${state.url}/tasks/self-task-test/supervisor-events?` +
+      `${state.url}/tasks/self-task-test/supervisor-events?${
         new URLSearchParams({
           workspaceRoot,
           sessionId: 'gateway:self-task-test',
           runId: 'run-1',
           eventLimit: '25',
-        }).toString()
+        }).toString()}`
     )
     const supervisorEventsPayload = (await supervisorEventsResponse.json()) as {
       ok: boolean

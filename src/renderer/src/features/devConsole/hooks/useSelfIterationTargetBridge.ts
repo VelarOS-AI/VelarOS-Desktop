@@ -8,8 +8,12 @@ import { useLatest } from '@hooks/generic'
 import { persistSessionWorkspaceOverview } from '@hooks/workspace/sessionWorkspacePersistence'
 import { sleepMs } from '@utils/async/sleepMs'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
+import {
+  formatChatComposerLimitViolation,
+  getChatComposerDraftLimitViolation,
+} from '@utils/chat/chatComposerLimits'
 import { getLatestTraceTurnActivitySummary } from '@utils/chat/chatTrace.utils'
-import { useI18n } from '@/i18n'
+import { translateMessage, useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
 interface SelfIterationTargetBridgeRequest {
@@ -69,7 +73,7 @@ function extractMessageText(message: LooseOptional<ChatMessage>): LooseOptional<
 }
 
 function normalizeTimeoutMs(value: unknown): number {
-  const parsed =isNumber(value) ? value : +(value as string | boolean)
+  const parsed = isNumber(value) ? value : +(value as string | boolean)
   const finite = Number.isFinite(parsed) ? Math.round(parsed) : 90_000
 
   return Math.min(180_000, Math.max(10_000, finite))
@@ -90,13 +94,15 @@ async function activateBridgeWorkspaceRoot(
   sessionId: string,
   workspaceRoot: unknown
 ): Promise<void> {
-  const root =trimmedStringOrEmpty(workspaceRoot)
+  const root = trimmedStringOrEmpty(workspaceRoot)
   if (!root) {
     return
   }
 
   Result.unwrap(await rendererIpc.workspace.addWorkspaceRoot(sessionId, root))
-  const overview = Result.unwrap(await rendererIpc.workspace.setActiveWorkspaceRoot(sessionId, root))
+  const overview = Result.unwrap(
+    await rendererIpc.workspace.setActiveWorkspaceRoot(sessionId, root)
+  )
   persistSessionWorkspaceOverview(sessionId, overview)
 }
 
@@ -136,11 +142,12 @@ export function useSelfIterationTargetBridge(): void {
         messageCount: currentChat.messages.length,
         lastUserText: extractMessageText(lastUser) || null,
         lastAssistantText: extractMessageText(lastAssistant) || null,
-        lastTraceSummary:
-          toNullable(latestTraceTurnSummary?.title ??
-          lastTrace?.summary ??
-          lastTrace?.error ??
-          lastTrace?.toolName),
+        lastTraceSummary: toNullable(
+          latestTraceTurnSummary?.title ??
+            lastTrace?.summary ??
+            lastTrace?.error ??
+            lastTrace?.toolName
+        ),
         updatedAt: Date.now(),
       }
     }
@@ -163,7 +170,7 @@ export function useSelfIterationTargetBridge(): void {
       version: 1,
       getStatus,
       sendMessage: async (request) => {
-        const message =isString(request?.message) ? request.message.trim() : ''
+        const message = isString(request?.message) ? request.message.trim() : ''
         if (!message) {
           return {
             sent: false,
@@ -187,6 +194,20 @@ export function useSelfIterationTargetBridge(): void {
         }
 
         const { chat: currentChat, locale: currentLocale } = stateLatest.current
+        const violation = getChatComposerDraftLimitViolation({
+          input: message,
+          files: [],
+        })
+        if (violation) {
+          return {
+            sent: false,
+            status: initialStatus,
+            error: formatChatComposerLimitViolation(violation, (key, params) =>
+              translateMessage(currentLocale, key, params)
+            ),
+          }
+        }
+
         await activateBridgeWorkspaceRoot(currentChat.currentSession.id, request.workspaceRoot)
         const submission = {
           ...(await buildComposerMessage(message, [], currentLocale)),

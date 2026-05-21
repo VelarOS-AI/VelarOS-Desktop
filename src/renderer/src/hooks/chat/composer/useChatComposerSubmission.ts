@@ -1,9 +1,19 @@
 import { useCallback } from 'react'
 
 import type {
-  AgentDeveloperContext, AppLocale, ChatPromptFeatureId, CodingOrchestratorMode, } from '@shared/types'
+  AgentDeveloperContext,
+  AppLocale,
+  ChatPromptFeatureId,
+  CodingOrchestratorMode,
+} from '@shared/types'
 import { useLatest } from '@hooks/generic'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
+import {
+  formatChatComposerLimitViolation,
+  getChatComposerDraftLimitViolation,
+} from '@utils/chat/chatComposerLimits'
+import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
+import { translateMessage } from '@/i18n'
 
 import type { ChatComposerSubmission } from '../runtime/models/chatTypes'
 
@@ -39,9 +49,21 @@ export function useChatComposerSubmission({
   validateBeforeSend,
 }: UseChatComposerSubmissionOptions): UseChatComposerSubmissionReturn {
   const clearPreflightNoticeLatest = useLatest(clearPreflightNotice)
+  const message = useGlobalMessage()
+  const messageLatest = useLatest(message)
   const onWorkbenchActionDispatchedLatest = useLatest(onWorkbenchActionDispatched)
   const sendMessageLatest = useLatest(sendMessage)
   const validateBeforeSendLatest = useLatest(validateBeforeSend)
+
+  const showLimitViolation = useCallback(
+    (message: string): void => {
+      messageLatest.current.warning({
+        title: translateMessage(locale, 'chat.composerLimitTitle'),
+        description: message,
+      })
+    },
+    [locale, messageLatest]
+  )
 
   const submitComposerDraft = useCallback(
     async ({
@@ -54,12 +76,25 @@ export function useChatComposerSubmission({
       workbenchActionRunId,
       developerContext,
     }: SubmitComposerDraftInput): Promise<boolean> => {
+      const violation = getChatComposerDraftLimitViolation({
+        input,
+        files,
+      })
+      if (violation) {
+        showLimitViolation(
+          formatChatComposerLimitViolation(violation, (key, params) =>
+            translateMessage(locale, key, params)
+          )
+        )
+        return false
+      }
+
       const submission = {
         ...(await buildComposerMessage(input, [...files], locale)),
         orchestratorMode,
         promptFeatures,
         selectedSkillIds: [...selectedSkillIds],
-        developerContext: (toNullable(developerContext)),
+        developerContext: toNullable(developerContext),
         isGuidance,
       }
       if (
@@ -83,17 +118,30 @@ export function useChatComposerSubmission({
 
       return true
     },
-    [locale]
+    [locale, showLimitViolation]
   )
 
   const submitAwaitingInput = useCallback(
     async (answer: string): Promise<void> => {
+      const violation = getChatComposerDraftLimitViolation({
+        input: answer,
+        files: [],
+      })
+      if (violation) {
+        showLimitViolation(
+          formatChatComposerLimitViolation(violation, (key, params) =>
+            translateMessage(locale, key, params)
+          )
+        )
+        return
+      }
+
       const submission = await buildComposerMessage(answer, [], locale)
 
       clearPreflightNoticeLatest.current()
       await sendMessageLatest.current(submission)
     },
-    [locale]
+    [locale, showLimitViolation]
   )
 
   return {

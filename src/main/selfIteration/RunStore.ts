@@ -19,6 +19,8 @@ import type {
 import { databaseManager } from '../storage/core/Database'
 import { Singleton } from '../storage/core/Singleton'
 
+import { selfIterationEventBus } from './Events'
+
 /** 默认返回最近 run 数量。 */
 const DEFAULT_RUN_LIMIT = 8
 /** run 列表最大返回数量。 */
@@ -101,7 +103,7 @@ class SelfIterationRunStore extends Singleton {
         ?, ?, ?, NULL
       )
     `
-      )
+    )
       .run(
         run.id,
         run.sessionId,
@@ -115,6 +117,7 @@ class SelfIterationRunStore extends Singleton {
         run.updatedAt
       )
 
+    this.publishLedgerChanged('run-created', run, null)
     return run
   }
 
@@ -200,6 +203,10 @@ class SelfIterationRunStore extends Singleton {
     })
 
     transaction()
+    const run = this.getRun(event.runId)
+    if (run) {
+      this.publishLedgerChanged('event-appended', run, event)
+    }
     return event
   }
 
@@ -241,7 +248,27 @@ class SelfIterationRunStore extends Singleton {
         input.runId
       )
 
-    return this.getRun(input.runId)!
+    const updated = this.getRun(input.runId)!
+    this.publishLedgerChanged('run-updated', updated, null)
+    return updated
+  }
+
+  private publishLedgerChanged(
+    changeKind: 'run-created' | 'run-updated' | 'event-appended',
+    run: SelfIterationRunRecord,
+    event: Nullable<SelfIterationEventRecord>
+  ): void {
+    selfIterationEventBus.publishLedger({
+      schemaVersion: 1,
+      kind: 'velaros.selfIterationLedgerChanged',
+      generatedAt: new Date().toISOString(),
+      workspaceRoot: run.workspaceRoot,
+      sessionId: run.sessionId,
+      runId: run.id,
+      changeKind,
+      run,
+      event,
+    })
   }
 
   /** 查询当前会话/工作区最近一个 run。 */

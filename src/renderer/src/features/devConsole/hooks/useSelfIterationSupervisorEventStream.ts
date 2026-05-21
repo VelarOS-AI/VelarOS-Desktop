@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { Result } from '@shared/result'
-import type { SelfIterationSupervisorEventStream } from '@shared/types'
-import { useInterval, useLatest, useMonotonicAsyncRequest } from '@hooks/generic'
+import type {
+  SelfIterationLedgerChangedEvent,
+  SelfIterationSupervisorEventStream,
+} from '@shared/types'
+import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 
 export interface SelfIterationSupervisorEventStreamInput {
@@ -18,6 +21,20 @@ export interface SelfIterationSupervisorEventStreamState {
   isLoading: boolean
   error: Nullable<string>
   refresh: () => Promise<void>
+}
+
+function matchesSupervisorLedgerChange(
+  event: SelfIterationLedgerChangedEvent,
+  input: Pick<
+    SelfIterationSupervisorEventStreamInput,
+    'workspaceRoot' | 'runId' | 'sessionId'
+  >
+): boolean {
+  return (
+    event.workspaceRoot === input.workspaceRoot &&
+    (!input.runId || event.runId === input.runId) &&
+    (!input.sessionId || event.sessionId === input.sessionId)
+  )
 }
 
 export function useSelfIterationSupervisorEventStream({
@@ -83,13 +100,15 @@ export function useSelfIterationSupervisorEventStream({
     void refresh()
   }, [refresh])
 
-  const refreshLatest = useLatest(refresh)
-  useInterval(
-    () => {
-      void refreshLatest.current()
-    },
-    enabled && workspaceRoot && taskId ? 2000 : undefined
-  )
+  useEffect(() => {
+    if (!enabled || !workspaceRoot || !taskId) return undefined
+
+    return rendererIpc.selfIteration.onSelfIterationLedgerChanged((event) => {
+      if (matchesSupervisorLedgerChange(event, { workspaceRoot, runId, sessionId })) {
+        void refresh()
+      }
+    })
+  }, [enabled, refresh, runId, sessionId, taskId, workspaceRoot])
 
   return {
     stream,

@@ -137,10 +137,20 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.ai,
     summary: '直接从源码运行架构检查。',
   },
+  'check:architecture:changed': {
+    category: CATEGORY_LABELS.architecture,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '只针对当前 git diff 和未跟踪文件运行架构检查。',
+  },
   'check:architecture:fix': {
     category: CATEGORY_LABELS.architecture,
     audience: AUDIENCE_LABELS.ai,
     summary: 'AI 改完代码后优先运行：自动修复确定性的架构和代码样式问题。',
+  },
+  'check:architecture:changed:fix': {
+    category: CATEGORY_LABELS.architecture,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '只针对当前 git diff 和未跟踪文件运行架构检查，并尝试自动修复。',
   },
   'check:architecture:verify': {
     category: CATEGORY_LABELS.architecture,
@@ -209,28 +219,29 @@ const ROOT_SCRIPT_METADATA = {
   },
   'self-iteration:task-schema': {
     category: CATEGORY_LABELS.selfIteration,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '导出外部 AI 监督内部 AI 的任务、观测和证据 schema。',
+    audience: AUDIENCE_LABELS.rare,
+    summary:
+      '人工导出外部监督内部 AI 的任务、观测和证据 schema；机器协议优先直接调用 scripts 入口。',
   },
   'self-iteration:task-plan': {
     category: CATEGORY_LABELS.selfIteration,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '规划外部 AI 下发给内部 AI 的任务，但不执行实现。',
+    audience: AUDIENCE_LABELS.rare,
+    summary: '人工规划外部监督任务，但不执行实现；机器协议优先直接调用 scripts 入口。',
   },
   'self-iteration:task-dispatch': {
     category: CATEGORY_LABELS.selfIteration,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '把外部 AI 监督任务派发到任务网关。',
+    audience: AUDIENCE_LABELS.rare,
+    summary: '人工把监督任务派发到任务网关；机器协议优先直接调用 scripts 入口。',
   },
   'self-iteration:task-run': {
     category: CATEGORY_LABELS.selfIteration,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '通过任务网关运行内部 AI 任务并生成证据。',
+    audience: AUDIENCE_LABELS.rare,
+    summary: '人工通过任务网关运行内部 AI 任务并生成证据；机器协议优先直接调用 scripts 入口。',
   },
   'self-iteration:task-status': {
     category: CATEGORY_LABELS.selfIteration,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '查看任务网关状态。',
+    audience: AUDIENCE_LABELS.rare,
+    summary: '人工查看任务网关状态；机器协议优先直接调用 scripts 入口。',
   },
   'self-iteration:task-client': {
     category: CATEGORY_LABELS.selfIteration,
@@ -239,8 +250,9 @@ const ROOT_SCRIPT_METADATA = {
   },
   'self-iteration:task-tools': {
     category: CATEGORY_LABELS.selfIteration,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '输出外部 AI 可调用的 MCP 风格任务工具清单，并执行单个工具调用。',
+    audience: AUDIENCE_LABELS.rare,
+    summary:
+      '人工输出 MCP 风格任务工具清单并执行单个工具调用；外部 AI 本地工具调用走 scripts/self-iteration/ai-local-cli.mjs。',
   },
   'self-iteration:task-server': {
     category: CATEGORY_LABELS.selfIteration,

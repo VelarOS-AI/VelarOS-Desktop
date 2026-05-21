@@ -60,6 +60,95 @@ function augmentRevisionMismatchMessage(error: unknown): void {
 const PREPARE_EDIT_TEXT_SNAPSHOT_HINT_ZH =
   ` 说明：若缺少文本快照，多为路径/targetId 未解析到可读文件，或对话里上一份「读文件」已被历史消毒替换为 stale:true 占位；请先 ${wsTool.read}（带界）取得正文与 revision，再调用本工具。`
 
+const MODEL_PREFLIGHT_CONFIRM_FIELD = 'confirmRisk'
+
+type ModelPreflightSeverity = 'notice' | 'caution' | 'danger'
+
+interface ModelPreflightAdvisory {
+  code: string
+  severity: ModelPreflightSeverity
+  message: string
+  paths?: string[]
+  suggestions?: string[]
+}
+
+function buildModelPreflightResult(action: string, advisories: ModelPreflightAdvisory[]) {
+  return {
+    status: 'needs_model_confirmation' as const,
+    action,
+    blocked: true,
+    confirmField: MODEL_PREFLIGHT_CONFIRM_FIELD,
+    message:
+      '本次调用命中工作区风险预检。工具尚未执行；模型可以修改参数后重试，或在确认必要性后带 confirmRisk:true 强制执行。',
+    advisories,
+    nextActions: [
+      '若风险来自未排除目录，请补充 excludePresets 或 exclude 后重试。',
+      '若风险来自编辑目标或操作类型，请先审阅原因、缩小范围或重新定位目标。',
+      `若确认必须执行，请用相同参数加 ${MODEL_PREFLIGHT_CONFIRM_FIELD}:true 重试。`,
+    ],
+  }
+}
+
+function uniqueValues(values: Array<LooseOptional<string>>): string[] {
+  return [...new Set(values.filter((value): value is string => !!value?.trim()).map((value) => value.trim()))]
+}
+
+const WorkspaceRiskyPathPatterns = [
+  {
+    id: 'vcs',
+    label: '版本控制目录',
+    pattern: /^\.git(?:\/|$)/,
+    excludeHints: ['vcs', '.git/**'],
+  },
+  {
+    id: 'dependencies',
+    label: '依赖目录',
+    pattern: /^(node_modules|\.pnpm|\.yarn|bower_components)(?:\/|$)/,
+    excludeHints: ['dependencies', 'node_modules/**'],
+  },
+  {
+    id: 'build-output',
+    label: '构建产物目录',
+    pattern: /^(dist|build|out|\.next|\.nuxt|\.vite)(?:\/|$)/,
+    excludeHints: ['build-output', 'dist/**'],
+  },
+  {
+    id: 'test-artifacts',
+    label: '测试产物目录',
+    pattern: /^(coverage|test-results|playwright-report|\.nyc_output)(?:\/|$)/,
+    excludeHints: ['test-artifacts', 'coverage/**'],
+  },
+  {
+    id: 'sensitive',
+    label: '敏感配置或 secrets 路径',
+    pattern: /(^\.env(?:\.|$)|(^|\/)secrets\/)/,
+    excludeHints: ['.env', '.env.*', '**/secrets/**'],
+  },
+] as const
+
+function normalizeToolPath(pathValue: LooseOptional<string>): string {
+  return pathValue?.trim().replace(/\\/g, '/').replace(/^\.\//, '') ?? ''
+}
+
+function riskyPathAdvisories(paths: Array<LooseOptional<string>>, purpose: string): ModelPreflightAdvisory[] {
+  const normalizedPaths = uniqueValues(paths.map(normalizeToolPath))
+  return WorkspaceRiskyPathPatterns.flatMap((rule) => {
+    const matches = normalizedPaths.filter((pathValue) => rule.pattern.test(pathValue))
+    return matches.isEmpty
+      ? []
+      : [{
+          code: `workspace-risk-path:${rule.id}`,
+          severity: rule.id === 'sensitive' || rule.id === 'vcs' ? 'danger' : 'caution',
+          message: `${purpose} 涉及${rule.label}，请确认这是任务所需，而不是范围过宽或未排除目录导致。`,
+          paths: matches,
+          suggestions: [
+            `若非必要，请排除：${rule.excludeHints.join(' / ')}`,
+            `若必要，请带 ${MODEL_PREFLIGHT_CONFIRM_FIELD}:true 重试。`,
+          ],
+        } satisfies ModelPreflightAdvisory]
+  })
+}
+
 interface ToolDescriptionSpec {
   purpose: string
   useWhen: string[]
@@ -396,6 +485,197 @@ const workspaceRead: VelaTool<{
   },
 }
 
+const WorkspaceSearchExcludePresetIds = [
+  'vcs',
+  'dependencies',
+  'build-output',
+  'test-artifacts',
+  'common-source-noise',
+] as const
+
+type WorkspaceSearchExcludePreset = (typeof WorkspaceSearchExcludePresetIds)[number]
+
+const WorkspaceSearchExcludePresetGlobs: Record<WorkspaceSearchExcludePreset, readonly string[]> = {
+  vcs: ['.git/**'],
+  dependencies: ['node_modules/**', '.pnpm/**', '.yarn/**', 'bower_components/**'],
+  'build-output': ['dist/**', 'build/**', 'out/**', '.next/**', '.nuxt/**', '.vite/**'],
+  'test-artifacts': ['coverage/**', 'test-results/**', 'playwright-report/**', '.nyc_output/**'],
+  'common-source-noise': [
+    '.git/**',
+    'node_modules/**',
+    '.pnpm/**',
+    '.yarn/**',
+    'bower_components/**',
+    'dist/**',
+    'build/**',
+    'out/**',
+    '.next/**',
+    '.nuxt/**',
+    '.vite/**',
+    'coverage/**',
+    'test-results/**',
+    'playwright-report/**',
+    '.nyc_output/**',
+  ],
+}
+
+function resolveWorkspaceSearchExcludes(
+  presets: LooseOptional<WorkspaceSearchExcludePreset[]>,
+  exclude: LooseOptional<string[]>
+): string[] | undefined {
+  const values = [
+    ...(presets ?? []).flatMap((preset) => WorkspaceSearchExcludePresetGlobs[preset]),
+    ...(exclude ?? []),
+  ]
+  return !values.isEmpty ? [...new Set(values)] : undefined
+}
+
+function hasSearchNoiseExclusion(
+  presets: LooseOptional<WorkspaceSearchExcludePreset[]>,
+  exclude: LooseOptional<string[]>
+): boolean {
+  if (presets?.some((preset) => preset === 'common-source-noise')) return true
+  const coveredByPreset = new Set(presets ?? [])
+  if (
+    coveredByPreset.has('vcs') &&
+    coveredByPreset.has('dependencies') &&
+    coveredByPreset.has('build-output') &&
+    coveredByPreset.has('test-artifacts')
+  ) {
+    return true
+  }
+  const excludeText = (exclude ?? []).join('\n')
+  return ['.git', 'node_modules', 'dist', 'coverage'].every((marker) => excludeText.includes(marker))
+}
+
+function isBroadWorkspaceScope(pathValue: LooseOptional<string>): boolean {
+  const pathText = normalizeToolPath(pathValue)
+  return !pathText || pathText === '.'
+}
+
+function buildDiscoveryPreflight(
+  action: string,
+  input: {
+    confirmRisk?: boolean
+    exclude?: string[]
+    excludeGitignored?: boolean
+    excludePresets?: WorkspaceSearchExcludePreset[]
+    path?: string
+    recursive?: boolean
+    query?: string
+    glob?: string
+    extensions?: string[]
+  }
+): Nullable<ReturnType<typeof buildModelPreflightResult>> {
+  if (input.confirmRisk) return null
+  const advisories: ModelPreflightAdvisory[] = []
+  const hasFilters = !!(input.query?.trim() || input.glob?.trim() || input.extensions?.length)
+  const broadTraversal = isBroadWorkspaceScope(input.path) && (input.recursive || hasFilters)
+  const broadSearch = action === wsTool.search && isBroadWorkspaceScope(input.path)
+  if (
+    (broadTraversal || broadSearch) &&
+    Object.is(input.excludeGitignored, false) &&
+    !hasSearchNoiseExclusion(input.excludePresets, input.exclude)
+  ) {
+    advisories.push({
+      code: 'workspace-broad-discovery-without-excludes',
+      severity: 'caution',
+      message:
+        '本次工作区发现/搜索范围较宽，且已关闭默认 .gitignore 排除，但没有显式排除依赖、构建产物、测试产物或版本控制目录。',
+      suggestions: [
+        '按项目情况补充 excludePresets:["common-source-noise"] 或更精确的 exclude。',
+        '保留默认 excludeGitignored:true，让 .gitignore 继续收窄扫描范围。',
+        '将 path 缩小到 src、packages、apps 等目标子树。',
+        `如确实需要全量扫描，请带 ${MODEL_PREFLIGHT_CONFIRM_FIELD}:true 重试。`,
+      ],
+    })
+  }
+  return advisories.isEmpty ? null : buildModelPreflightResult(action, advisories)
+}
+
+interface WorkspaceFileTreeNode {
+  name: string
+  path: string
+  type: 'file' | 'directory'
+  children?: WorkspaceFileTreeNode[]
+}
+
+function workspaceTreeRootPath(pathValue: LooseOptional<string>): string {
+  const normalized = normalizeToolPath(pathValue)
+  return normalized || '.'
+}
+
+function sortWorkspaceTreeChildren(node: WorkspaceFileTreeNode): void {
+  node.children?.sort((left, right) => {
+    if (left.type !== right.type) return left.type === 'directory' ? -1 : 1
+    return left.name.localeCompare(right.name)
+  })
+  node.children?.forEach(sortWorkspaceTreeChildren)
+}
+
+function buildWorkspaceFileTree(
+  entries: Array<{ path: string; type: 'file' | 'directory' }>,
+  pathValue: LooseOptional<string>
+): WorkspaceFileTreeNode {
+  const rootPath = workspaceTreeRootPath(pathValue)
+  const rootName = rootPath === '.' ? '.' : rootPath.split('/').at(-1) || rootPath
+  const root: WorkspaceFileTreeNode = {
+    name: rootName,
+    path: rootPath,
+    type: 'directory',
+    children: [],
+  }
+
+  const directoryByPath = new Map<string, WorkspaceFileTreeNode>([[root.path, root]])
+
+  const getOrCreateDirectory = (directoryPath: string): WorkspaceFileTreeNode => {
+    const normalizedDirectoryPath = normalizeToolPath(directoryPath) || '.'
+    const existing = directoryByPath.get(normalizedDirectoryPath)
+    if (existing) return existing
+    const parentPath = normalizedDirectoryPath.includes('/')
+      ? normalizedDirectoryPath.split('/').slice(0, -1).join('/')
+      : '.'
+    const parent = getOrCreateDirectory(parentPath)
+    const node: WorkspaceFileTreeNode = {
+      name: normalizedDirectoryPath.split('/').at(-1) || normalizedDirectoryPath,
+      path: normalizedDirectoryPath,
+      type: 'directory',
+      children: [],
+    }
+    parent.children ??= []
+    parent.children.push(node)
+    directoryByPath.set(normalizedDirectoryPath, node)
+    return node
+  }
+
+  for (const entry of entries) {
+    const normalizedPath = normalizeToolPath(entry.path)
+    if (!normalizedPath || normalizedPath === root.path) continue
+    const parentPath = normalizedPath.includes('/')
+      ? normalizedPath.split('/').slice(0, -1).join('/')
+      : '.'
+    const parent = getOrCreateDirectory(parentPath)
+    const existing = parent.children?.find((child) => child.path === normalizedPath)
+    if (existing) {
+      existing.type = entry.type
+      if (entry.type === 'directory') existing.children ??= []
+      continue
+    }
+    const node: WorkspaceFileTreeNode = {
+      name: normalizedPath.split('/').at(-1) || normalizedPath,
+      path: normalizedPath,
+      type: entry.type,
+      ...(entry.type === 'directory' ? { children: [] } : {}),
+    }
+    parent.children ??= []
+    parent.children.push(node)
+    if (entry.type === 'directory') directoryByPath.set(normalizedPath, node)
+  }
+
+  sortWorkspaceTreeChildren(root)
+  return root
+}
+
 /** velaros_workspace_search — single canonical content search tool. */
 const workspaceSearch: VelaTool<{
   cwd?: string
@@ -405,7 +685,11 @@ const workspaceSearch: VelaTool<{
   maxResults?: number
   glob?: string
   extensions?: string[]
+  excludePresets?: WorkspaceSearchExcludePreset[]
+  exclude?: string[]
+  excludeGitignored?: boolean
   path?: string
+  confirmRisk?: boolean
 }> = {
   description: toolDescription({
     purpose: '只搜索文件正文，返回命中路径、行范围、片段和 revision；底层使用 ripgrep 与工作区内核适配器。',
@@ -421,7 +705,10 @@ const workspaceSearch: VelaTool<{
     ],
     howToUse: [
       'query 是正文里的字面量；regex:true 时按正则解释。',
-      '用 path 指定相对子树根，用 glob/extensions 过滤文件集合，用 maxResults 控制返回量。',
+      '用 path 指定相对子树根，用 glob/extensions/excludePresets/exclude 过滤文件集合，用 maxResults 控制返回量。',
+      '默认遵守 .gitignore；如需搜索被忽略文件，明确传 excludeGitignored:false，并同时用 path/glob/extensions 收窄范围。',
+      'coverage 通常是测试覆盖率生成物，只有在本轮不需要分析覆盖率报告时才用 test-artifacts/common-source-noise 排除。',
+      '只有在关闭默认 .gitignore 且宽范围扫描时，才可能返回 needs_model_confirmation；请缩小范围或补排除项后重试。',
       'caseSensitive 控制大小写；不确定时先用较窄 query 搜，再扩大范围。',
     ],
     examples: [
@@ -455,18 +742,41 @@ const workspaceSearch: VelaTool<{
       .max(20)
       .optional()
       .describe('只搜这些扩展名，例如 ts、tsx（会转成 **/*.ext 形式的 glob）'),
+    excludePresets: z
+      .array(z.enum(WorkspaceSearchExcludePresetIds))
+      .max(5)
+      .optional()
+      .describe(
+        '常用排除预设，由模型按项目情况选择：vcs=.git，dependencies=node_modules 等依赖目录，build-output=dist/build/out 等构建产物，test-artifacts=coverage/test-results/playwright-report 等测试产物，common-source-noise=上述合集'
+      ),
+    exclude: z
+      .array(z.string().min(1))
+      .max(50)
+      .optional()
+      .describe('额外排除的 glob，例如 **/*.snap 或 fixtures/**；会叠加在默认 .gitignore 排除之后'),
+    excludeGitignored: z
+      .boolean()
+      .optional()
+      .describe('是否遵守 .gitignore/git exclude 规则；根目录默认 true，明确 path 子树默认 false'),
     path: z
       .string()
       .optional()
       .describe('相对子树根：只在该目录树下搜正文；仍是内容搜索，不是列目录'),
+    confirmRisk: z
+      .boolean()
+      .optional()
+      .describe('风险预检确认：当工具返回 needs_model_confirmation 后，模型确认必须执行时传 true'),
   }),
   permissions: ['fs:read'],
   capabilities: WorkspaceReadCapability,
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    const preflight = buildDiscoveryPreflight(wsTool.search, input)
+    if (preflight) return preflight
     const extGlobs = (input.extensions ?? []).map((ext) => `**/*.${ext.replace(/^\./, '')}`)
     const include = [...(input.glob ? [input.glob] : []), ...extGlobs]
+    const exclude = resolveWorkspaceSearchExcludes(input.excludePresets, input.exclude)
     return runWithDirectory(ctx, input.cwd, async () => {
       const kernel = await requireKernel(ctx)
       const result = await kernel.search({
@@ -474,6 +784,8 @@ const workspaceSearch: VelaTool<{
         regex: input.regex,
         maxResults: input.maxResults,
         include: !include.isEmpty ? include : undefined,
+        exclude,
+        excludeGitignored: input.excludeGitignored,
         root: input.path,
         caseSensitive: input.caseSensitive,
       })
@@ -498,8 +810,14 @@ const workspaceListFiles: VelaTool<{
   query?: string
   glob?: string
   extensions?: string[]
+  include?: string[]
+  excludePresets?: WorkspaceSearchExcludePreset[]
+  exclude?: string[]
+  excludeGitignored?: boolean
+  view?: 'flat' | 'tree'
   entryTypes?: Array<'file' | 'directory'>
   pathMatchMode?: 'contains' | 'exact' | 'fuzzy'
+  confirmRisk?: boolean
 }> = {
   description: toolDescription({
     purpose: '在工作区根下列目录，或按路径/文件名/目录名/glob/扩展名发现文件与目录。',
@@ -516,7 +834,11 @@ const workspaceListFiles: VelaTool<{
     howToUse: [
       '不带 query/glob/extensions 时是列目录模式；path 默认 "."，recursive/maxDepth 控制遍历。',
       '带 query/glob/extensions 时是发现模式；schema 要求提供 maxDepth，可用 entryTypes 限定 file/directory。',
+      '默认遵守 .gitignore；如果 path 明确指向某个子目录，则默认允许直接进入该子树。',
+      'include 用来收窄候选集合，exclude/excludePresets 用来额外排除。',
+      'view:"tree" 会把返回结果组织成目录树；默认 view:"flat" 返回扁平路径列表。',
       '用 pathMatchMode 在 contains、exact、fuzzy 间选择路径匹配策略。',
+      '只有在关闭默认 .gitignore 且宽范围扫描时，才可能返回 needs_model_confirmation；请缩小范围或补排除项后重试。',
     ],
     examples: [
       '找 pages 目录：query="pages", entryTypes=["directory"], maxDepth=10, limit=50。',
@@ -554,6 +876,29 @@ const workspaceListFiles: VelaTool<{
         .max(20)
         .optional()
         .describe('扩展名过滤，例如 ts、tsx'),
+      include: z
+        .array(z.string().min(1))
+        .max(50)
+        .optional()
+        .describe('只包含这些 glob 命中的路径，例如 src/** 或 **/*.test.ts'),
+      excludePresets: z
+        .array(z.enum(WorkspaceSearchExcludePresetIds))
+        .max(5)
+        .optional()
+        .describe('常用排除预设：vcs、dependencies、build-output、test-artifacts、common-source-noise'),
+      exclude: z
+        .array(z.string().min(1))
+        .max(50)
+        .optional()
+        .describe('额外排除的 glob，例如 fixtures/**、**/*.snap；会叠加在默认 .gitignore 排除之后'),
+      excludeGitignored: z
+        .boolean()
+        .optional()
+        .describe('是否遵守 .gitignore/git exclude 规则；根目录默认 true，明确 path 子树默认 false'),
+      view: z
+        .enum(['flat', 'tree'])
+        .optional()
+        .describe('返回形态：flat 为扁平 entries，tree 为目录树结构；默认 flat'),
       entryTypes: z
         .array(z.enum(['file', 'directory']))
         .max(2)
@@ -563,6 +908,10 @@ const workspaceListFiles: VelaTool<{
         .enum(['contains', 'exact', 'fuzzy'])
         .optional()
         .describe('路径匹配方式：包含、精确或模糊'),
+      confirmRisk: z
+        .boolean()
+        .optional()
+        .describe('风险预检确认：当工具返回 needs_model_confirmation 后，模型确认必须执行时传 true'),
     })
     .superRefine(refineRecursiveTraversalInput)
     .superRefine((value, ctx) => {
@@ -581,12 +930,22 @@ const workspaceListFiles: VelaTool<{
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
     const hasFilters = !!(input.query?.trim() || input.glob?.trim() || input.extensions?.length)
+    const preflight = buildDiscoveryPreflight(wsTool.listFiles, {
+      ...input,
+      recursive: input.recursive || hasFilters,
+    })
+    if (preflight) return preflight
+    const exclude = resolveWorkspaceSearchExcludes(input.excludePresets, input.exclude)
+    const view = input.view ?? 'flat'
 
     return runWithDirectory(ctx, input.cwd, async () => {
       if (hasFilters) {
         const entries = await ctx.workspace.findFiles({
           query: input.query,
           path: input.path,
+          include: input.include,
+          exclude,
+          excludeGitignored: input.excludeGitignored,
           glob: input.glob,
           limit: input.limit * 8,
           maxDepth: input.maxDepth ?? 12,
@@ -599,14 +958,20 @@ const workspaceListFiles: VelaTool<{
         return {
           rootPath: ctx.workspace.getRootPath(),
           mode: 'find' as const,
+          view,
           count: entries.length,
           truncated,
-          entries: results,
+          ...(view === 'tree'
+            ? { tree: buildWorkspaceFileTree(results, input.path) }
+            : { entries: results }),
         }
       }
 
       const entriesWithSentinel = await ctx.workspace.listFiles({
         path: input.path,
+        include: input.include,
+        exclude,
+        excludeGitignored: input.excludeGitignored,
         recursive: input.recursive,
         maxDepth: input.maxDepth,
         limit: input.limit + 1,
@@ -616,9 +981,12 @@ const workspaceListFiles: VelaTool<{
       return {
         rootPath: ctx.workspace.getRootPath(),
         mode: 'list' as const,
+        view,
         count: slice.length,
         truncated,
-        entries: slice.map((entry) => ({ path: entry.path, type: entry.type })),
+        ...(view === 'tree'
+          ? { tree: buildWorkspaceFileTree(slice, input.path) }
+          : { entries: slice.map((entry) => ({ path: entry.path, type: entry.type })) }),
       }
     })
   },
@@ -779,10 +1147,205 @@ const workspaceBuildEvidence: VelaTool<{
 // Mutation tools — require workspace authorisation
 // ---------------------------------------------------------------------------
 
+const WorkspaceSymbolSelectorSchema = z
+  .object({
+    kind: z.string().optional().describe('符号类型，例如 function、class、method、interface'),
+    name: z.string().min(1).describe('符号名'),
+    container: z.string().optional().describe('可选容器名，例如类名'),
+  })
+  .describe(`符号选择器；更稳的方式是先 ${wsTool.resolveTarget}，再把 targetId 放到 operations[].targetId`)
+
+const WorkspaceEditOperationSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('replace_text'),
+    path: z.string().optional().describe('目标文件；未提供 targetId 时必填'),
+    oldText: z.string().optional().describe('要替换的唯一旧文本；未提供 targetId/range 时必填'),
+    newText: z.string().describe('替换后的文本'),
+    anchors: z
+      .object({
+        before: z.string().optional(),
+        after: z.string().optional(),
+        mustContain: z.array(z.string()).optional(),
+      })
+      .optional()
+      .describe('可选锚点约束，用于降低旧文本误命中的风险'),
+  }),
+  z.object({
+    type: z.literal('delete_text'),
+    path: z.string().optional().describe('目标文件；未提供 targetId 时必填'),
+    oldText: z.string().optional().describe('要删除的唯一旧文本；未提供 targetId/range 时必填'),
+  }),
+  z.object({
+    type: z.literal('insert_text'),
+    path: z.string().optional().describe('目标文件；通常需要配合 operations[].targetId 提供插入 range'),
+    position: z.enum(['before', 'after']).describe('插入到 target range 前或后'),
+    text: z.string().describe('要插入的文本'),
+  }),
+  z.object({
+    type: z.literal('insert_text_at_anchor'),
+    path: z.string().min(1).describe('目标文件'),
+    anchorText: z.string().min(1).describe('唯一锚点文本'),
+    position: z.enum(['before', 'after']).describe('插入到 anchorText 前或后'),
+    text: z.string().describe('要插入的文本'),
+    expectedMatches: z.number().int().positive().optional().describe('期望锚点命中次数，默认 1'),
+    skipIfAlreadyPresent: z.boolean().optional().describe('文本已存在时跳过'),
+  }),
+  z.object({
+    type: z.literal('append_text'),
+    path: z.string().min(1).describe('目标文件'),
+    text: z.string().describe('追加文本'),
+    skipIfAlreadyPresent: z.boolean().optional().describe('文本已存在时跳过'),
+  }),
+  z.object({
+    type: z.literal('prepend_text'),
+    path: z.string().min(1).describe('目标文件'),
+    text: z.string().describe('前置文本'),
+    skipIfAlreadyPresent: z.boolean().optional().describe('文本已存在时跳过'),
+  }),
+  z.object({
+    type: z.literal('create_file'),
+    path: z.string().min(1).describe('要创建的文件路径'),
+    content: z.string().describe('文件内容'),
+    overwrite: z.boolean().optional().describe('是否允许覆盖已有文件；普通文本修改不要用 create_file overwrite'),
+  }),
+  z.object({
+    type: z.literal('delete_file'),
+    path: z.string().min(1).describe('要删除的文件路径'),
+  }),
+  z.object({
+    type: z.literal('rename_file'),
+    from: z.string().min(1).describe('原文件路径'),
+    to: z.string().min(1).describe('新文件路径'),
+  }),
+  z.object({
+    type: z.literal('replace_symbol'),
+    symbol: WorkspaceSymbolSelectorSchema.optional(),
+    replacement: z.string().describe('替换后的完整符号或函数体文本'),
+    mode: z.enum(['whole', 'body']).optional().describe('whole 替换整个符号；body 仅替换函数/方法体'),
+  }),
+  z.object({
+    type: z.literal('insert_before_symbol'),
+    symbol: WorkspaceSymbolSelectorSchema.optional(),
+    text: z.string().describe('插入到符号前的文本'),
+  }),
+  z.object({
+    type: z.literal('insert_after_symbol'),
+    symbol: WorkspaceSymbolSelectorSchema.optional(),
+    text: z.string().describe('插入到符号后的文本'),
+  }),
+  z.object({
+    type: z.literal('add_import'),
+    path: z.string().optional().describe('目标 JS/TS 文件；未提供 targetId 时必填'),
+    importStatement: z.string().optional().describe('完整 import 语句'),
+    module: z.string().optional().describe('模块路径，例如 ./auth'),
+    named: z.array(z.string()).optional().describe('命名导入列表'),
+    defaultImport: z.string().optional().describe('默认导入名'),
+    namespaceImport: z.string().optional().describe('命名空间导入名'),
+    sideEffectOnly: z.boolean().optional().describe('是否为 side-effect import'),
+    dedupe: z.boolean().optional().describe('是否去重；默认去重'),
+  }),
+  z.object({
+    type: z.literal('remove_import'),
+    path: z.string().optional().describe('目标 JS/TS 文件；未提供 targetId 时必填'),
+    importStatement: z.string().optional().describe('完整 import 语句'),
+    moduleSpecifier: z.string().optional().describe('要移除的模块 specifier'),
+    module: z.string().optional().describe('moduleSpecifier 的别名'),
+    name: z.string().optional().describe('要移除的命名导入'),
+  }),
+  z.object({
+    type: z.literal('json_patch'),
+    path: z.string().optional().describe('目标 JSON 文件；未提供 targetId 时必填'),
+    patches: z
+      .array(
+        z.object({
+          op: z.enum(['add', 'remove', 'replace']),
+          path: z.string().describe('JSON Pointer，例如 /enabled'),
+          value: z.unknown().optional(),
+        })
+      )
+      .min(1)
+      .describe('JSON Patch 操作列表'),
+  }),
+  z.object({
+    type: z.literal('custom'),
+    adapterId: z.string().optional().describe('目标 adapter/strategy id；只有注册了扩展处理器时才使用'),
+    payload: z.unknown().describe('扩展处理器私有 payload；不是内置通用编辑方式'),
+  }),
+])
+
+type WorkspaceEditOperationInput = z.infer<typeof WorkspaceEditOperationSchema>
+
+function editOperationPaths(operation: WorkspaceEditOperationInput): Array<LooseOptional<string>> {
+  switch (operation.type) {
+    case 'rename_file':
+      return [operation.from, operation.to]
+    case 'replace_text':
+    case 'delete_text':
+    case 'insert_text':
+    case 'insert_text_at_anchor':
+    case 'append_text':
+    case 'prepend_text':
+    case 'create_file':
+    case 'delete_file':
+    case 'add_import':
+    case 'remove_import':
+    case 'json_patch':
+      return [operation.path]
+    case 'replace_symbol':
+    case 'insert_before_symbol':
+    case 'insert_after_symbol':
+    case 'custom':
+      return []
+  }
+}
+
+function buildEditPreflight(
+  action: string,
+  input: {
+    confirmRisk?: boolean
+    operations: Array<{ operation: WorkspaceEditOperationInput; targetId?: string }>
+  }
+): Nullable<ReturnType<typeof buildModelPreflightResult>> {
+  if (input.confirmRisk) return null
+  const operations = input.operations.map((item) => item.operation)
+  const operationTypes = operations.map((operation) => operation.type)
+  const paths = operations.flatMap(editOperationPaths)
+  const advisories = [
+    ...riskyPathAdvisories(paths, '编辑操作'),
+  ]
+  const overwriteCreates = operations.filter(
+    (operation) => operation.type === 'create_file' && operation.overwrite
+  )
+  if (!overwriteCreates.isEmpty) {
+    advisories.push({
+      code: 'workspace-create-file-overwrite',
+      severity: 'danger',
+      message: '本次 create_file 使用 overwrite:true，可能覆盖已有文件。',
+      paths: uniqueValues(overwriteCreates.flatMap(editOperationPaths)),
+      suggestions: [
+        '先读取目标路径确认内容，或改成更窄的文本/结构化编辑。',
+        `确认必须覆盖时带 ${MODEL_PREFLIGHT_CONFIRM_FIELD}:true 重试。`,
+      ],
+    })
+  }
+  if (operationTypes.includes('custom')) {
+    advisories.push({
+      code: 'workspace-custom-edit-operation',
+      severity: 'caution',
+      message: 'custom 是扩展点，不是内置通用编辑方式；请确认当前工作区确实注册了对应 adapter/strategy。',
+      suggestions: [
+        '优先选择内置 operation。',
+        `确认扩展处理器存在时带 ${MODEL_PREFLIGHT_CONFIRM_FIELD}:true 重试。`,
+      ],
+    })
+  }
+  return advisories.isEmpty ? null : buildModelPreflightResult(action, advisories)
+}
+
 /** velaros_workspace_prepare_edit */
 const workspacePrepareEdit: VelaTool<{
   operations: Array<{
-    operation: Record<string, unknown>
+    operation: WorkspaceEditOperationInput
     targetId?: string
     constraints?: Record<string, unknown>
     reason?: string
@@ -791,6 +1354,7 @@ const workspacePrepareEdit: VelaTool<{
   baseRevision?: string
   dryRun?: boolean
   cwd?: string
+  confirmRisk?: boolean
 }> = {
   description: toolDescription({
     purpose: `将一项或多项编辑操作暂存为事务并返回完整 diff；本工具不写盘，真正写入由 ${wsTool.applyEdit} 完成。`,
@@ -812,6 +1376,8 @@ const workspacePrepareEdit: VelaTool<{
       'operation.type 可用：replace_text、delete_text、insert_text、insert_text_at_anchor、append_text、prepend_text、replace_symbol、insert_before_symbol、insert_after_symbol、add_import、remove_import、create_file、delete_file、rename_file、json_patch、custom。',
       '排队可重放候选：replace_text(oldText 唯一)、delete_text(oldText 唯一)、符号类 operation、insert_text_at_anchor(anchorText 唯一)、add_import/remove_import、append_text/prepend_text。apply 时若 revision 已变，内核会尝试在最新快照上重放；失败会要求重新读取。',
       '非并发或不适合重放时，可以使用更直接的 targetId/range/json_patch/custom；关键是 diff 要准确、可审阅。',
+      'custom 是扩展点，不是内置通用编辑方式；只有当前工作区注册了能处理该 payload 的 adapter/strategy 时才使用。',
+      '如果返回 needs_model_confirmation，表示工具尚未生成事务；请缩小编辑范围/更换 operation，或确认必要后带 confirmRisk:true 重试。',
       `baseRevision 应来自最近一次 ${wsTool.read} 的 snapshot.revision；dryRun:true 只看 diff，不暂存事务。`,
     ],
     examples: [
@@ -828,7 +1394,7 @@ const workspacePrepareEdit: VelaTool<{
     operations: z
       .array(
         z.object({
-          operation: z.record(z.string(), z.unknown()).describe('具体操作对象，含 type 与参数'),
+          operation: WorkspaceEditOperationSchema.describe('具体编辑操作对象；按 type 选择对应字段'),
           targetId: z.string().optional().describe('由符号解析目标定位得到的 targetId'),
           constraints: z.record(z.string(), z.unknown()).optional(),
           reason: z.string().optional(),
@@ -847,16 +1413,26 @@ const workspacePrepareEdit: VelaTool<{
       .string()
       .optional()
       .describe('可选：当前工作区根下的子目录；指向其它项目时会先请求切换工作区'),
+    confirmRisk: z
+      .boolean()
+      .optional()
+      .describe('风险预检确认：当工具返回 needs_model_confirmation 后，模型确认必须执行时传 true'),
   }),
   permissions: ['fs:read', 'fs:write'],
   capabilities: WorkspaceTransactionPrepareCapability,
   isConcurrencySafe: () => false,
-  execute: async ({ cwd, ...input }, ctx) => {
+  execute: async ({ cwd, confirmRisk, ...input }, ctx) => {
     const denied = await prepareWorkspaceMutation(ctx, {
       cwd,
       operation: 'prepare edit transaction',
     })
     if (denied) return buildWorkspaceMutationSkippedResult(denied)
+
+    const preflight = buildEditPreflight(wsTool.prepareEdit, {
+      ...input,
+      confirmRisk,
+    })
+    if (preflight) return preflight
 
     return runWithDirectory(ctx, cwd, async () => {
       try {
@@ -874,12 +1450,20 @@ const workspacePrepareEdit: VelaTool<{
 /**
  * velaros_workspace_apply_edit
  *
- * 注意：这里没有再调 prepareWorkspaceMutation——授权检查在
- * `workspace_prepare_edit` 阶段已经发生（一次 transaction 在 prepare 时确认
- * 即可，apply 不应再次打断用户）。withApprovalContext 负责把 execution/
- * abort 信号注入到 kernel 内部的细粒度审批（例如 diff 二次确认）。
+ * 注意：这里没有再调 prepareWorkspaceMutation；工作区级授权在 prepare
+ * 阶段确认。工作区一旦授权开放，内部 diff 风险只作为模型审阅元数据，
+ * 不再由工具层按 low/high 风险二次拦截。
  */
-const workspaceApplyEdit: VelaTool<{ transactionId: string }> = {
+function transactionPreflightAdvisories(tx: unknown): ModelPreflightAdvisory[] {
+  if (!isPlainObject(tx)) return []
+  const changedFiles = isArray(tx.changedFiles) ? tx.changedFiles.filter(isString) : []
+  const advisories = [
+    ...riskyPathAdvisories(changedFiles, '事务提交'),
+  ]
+  return advisories
+}
+
+const workspaceApplyEdit: VelaTool<{ transactionId: string; confirmRisk?: boolean }> = {
   description: toolDescription({
     purpose: '提交已暂存的编辑事务；内核获取文件锁、检查 revision，并将补丁写入磁盘。',
     useWhen: [
@@ -889,11 +1473,12 @@ const workspaceApplyEdit: VelaTool<{ transactionId: string }> = {
     ],
     doNotUseWhen: [
       '不要直接用它创建或修改文件；它只能提交已有 transactionId。',
-      '高风险 diff 未审阅、事务目标不明确或用户尚未授权时不要 apply。',
+      'diff 未审阅、事务目标不明确或工作区尚未授权时不要 apply；risk 字段只用于模型自我审查和外部监督分析。',
       `遇到 BASE_REVISION_MISMATCH 后不要重复提交同一过期事务；先重新 ${wsTool.read} 并准备事务。`,
     ],
     howToUse: [
       `传 ${wsTool.prepareEdit} 返回的 transactionId。`,
+      '如果返回 needs_model_confirmation，表示工具尚未写盘；请先审阅 diff/validate，或确认必要后带 confirmRisk:true 重试。',
       '同一路径 apply 会排队持锁；如果等待期间文件 revision 变化，内核会对可重放 operation 尝试重放，否则报 BASE_REVISION_MISMATCH。',
       '读取返回的 changedFiles、oldRevisions、newRevisions；若有 rebasedFiles，继续编辑前重新读取这些文件。',
     ],
@@ -904,19 +1489,30 @@ const workspaceApplyEdit: VelaTool<{ transactionId: string }> = {
   }),
   schema: z.object({
     transactionId: z.string().min(1).describe('编辑事务准备步骤返回的事务 ID'),
+    confirmRisk: z
+      .boolean()
+      .optional()
+      .describe('风险预检确认：当工具返回 needs_model_confirmation 后，模型确认必须提交时传 true'),
   }),
   permissions: ['fs:read', 'fs:write'],
   capabilities: WorkspaceTransactionApplyCapability,
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     const kernel = await requireKernel(ctx)
+    if (!input.confirmRisk) {
+      const tx = 'getTransaction' in kernel
+        ? (kernel as { getTransaction(idValue: string): unknown }).getTransaction(input.transactionId)
+        : null
+      const advisories = transactionPreflightAdvisories(tx)
+      if (!advisories.isEmpty) return buildModelPreflightResult(wsTool.applyEdit, advisories)
+    }
     try {
       return await withApprovalContext(
         {
           execution: ctx.execution,
           abortSignal: ctx.abortSignal,
         },
-        () => kernel.applyEdit(input)
+        () => kernel.applyEdit({ transactionId: input.transactionId })
       )
     } catch (error) {
       augmentRevisionMismatchMessage(error)
@@ -1026,6 +1622,25 @@ function combineWorkspaceDiffResults(results: WorkspaceDiffResult[]): WorkspaceD
   }
 }
 
+type WorkspaceBatchTaskType =
+  | 'read'
+  | 'search'
+  | 'resolve'
+  | 'prepare'
+  | 'apply'
+  | 'validate'
+  | 'rollback'
+
+const WorkspaceBatchTaskTypeSchema = z.enum([
+  'read',
+  'search',
+  'resolve',
+  'prepare',
+  'apply',
+  'validate',
+  'rollback',
+])
+
 /** velaros_workspace_diff */
 const workspaceDiff: VelaTool<{ transactionId?: string; sessionTransactionIds?: string[] }> = {
   description: toolDescription({
@@ -1082,12 +1697,15 @@ const workspaceDiff: VelaTool<{ transactionId?: string; sessionTransactionIds?: 
 const workspaceRunBatch: VelaTool<{
   tasks: Array<{
     id: string
-    type: string
+    type: WorkspaceBatchTaskType
     input: Record<string, unknown>
     dependsOn?: string[]
   }>
   concurrency?: number
+  stopOnError?: boolean
   atomic?: boolean
+  mode?: 'dag' | 'prepare-then-apply'
+  conflictCheck?: boolean
 }> = {
   description: toolDescription({
     purpose: '按依赖关系 DAG 批量执行内核任务，并用 concurrency 控制并发度；可选 atomic 回滚本轮已应用写入。',
@@ -1116,28 +1734,49 @@ const workspaceRunBatch: VelaTool<{
       .array(
         z.object({
           id: z.string().describe('本批次内唯一任务 ID'),
-          type: z
-            .string()
-            .describe('任务类型：read | search | resolve | prepare | apply | validate'),
+          type: WorkspaceBatchTaskTypeSchema.describe(
+            '任务类型：read | search | resolve | prepare | apply | validate | rollback'
+          ),
           input: z.record(z.string(), z.unknown()).describe('该类型任务对应的输入参数'),
           dependsOn: z.array(z.string()).optional().describe('须先完成的先行任务 ID 列表'),
         })
       )
       .min(1),
     concurrency: z.number().int().optional().describe('最大并发任务数（默认 4）'),
+    stopOnError: z.boolean().optional().describe('某个任务失败后是否停止后续任务（默认 true）'),
     atomic: z.boolean().optional().describe('失败时是否整批回滚已应用部分'),
+    mode: z
+      .enum(['dag', 'prepare-then-apply'])
+      .optional()
+      .describe('批处理模式：dag 直接按依赖执行；prepare-then-apply 先准备并检查冲突再应用'),
+    conflictCheck: z.boolean().optional().describe('prepare-then-apply 模式下是否检查准备事务冲突'),
   }),
   permissions: ['fs:read', 'fs:write'],
   capabilities: WorkspaceTransactionBatchCapability,
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     const kernel = await requireKernel(ctx)
+    const batchInput: BatchInput = {
+      tasks: input.tasks.map((task) => ({
+        id: task.id,
+        dependsOn: task.dependsOn,
+        op: {
+          kind: task.type,
+          input: task.input,
+        } as BatchInput['tasks'][number]['op'],
+      })),
+      concurrency: input.concurrency,
+      stopOnError: input.stopOnError,
+      atomic: input.atomic,
+      mode: input.mode,
+      conflictCheck: input.conflictCheck,
+    }
     return withApprovalContext(
       {
         execution: ctx.execution,
         abortSignal: ctx.abortSignal,
       },
-      () => kernel.runBatch(input as unknown as BatchInput)
+      () => kernel.runBatch(batchInput)
     )
   },
 }

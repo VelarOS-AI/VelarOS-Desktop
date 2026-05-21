@@ -6,6 +6,11 @@ import { Button, Inline, Text, Textarea } from '@velaros/ui-foundation'
 import { useLatest } from '@hooks/generic'
 import { useAutoFocus } from '@hooks/ui/useAutoFocus'
 import { useAutoResize } from '@hooks/ui/useAutoResize'
+import {
+  ChatComposerInputMaxChars,
+  ChatComposerInputWarningChars,
+  clampChatComposerInput,
+} from '@utils/chat/chatComposerLimits'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/cards/ChatAwaitingInputCard.module.css'
@@ -24,6 +29,7 @@ export function ChatAwaitingInputCard({
   const { t } = useI18n()
   const onSubmitLatest = useLatest(onSubmit)
   const [answer, setAnswer] = useState('')
+  const [limitError, setLimitError] = useState<Nullable<string>>(null)
   const [submitting, setSubmitting] = useState(false)
   const isComposingRef = useRef(false)
   const textareaRef = useAutoResize(answer, { maxHeight: AWAITING_INPUT_MAX_HEIGHT })
@@ -31,12 +37,33 @@ export function ChatAwaitingInputCard({
   const hasAnswer = !answer.trim().isBlank
   const canSubmit = !submitting && hasAnswer
   const canContinue = !submitting && !hasAnswer
+  const inputLimitHelp =
+    answer.length >= ChatComposerInputWarningChars
+      ? t('chat.composerInputLimitCounter', {
+          count: answer.length,
+          max: ChatComposerInputMaxChars,
+        })
+      : null
+  const visibleLimitMessage = limitError ?? inputLimitHelp
 
   useAutoFocus(textareaRef)
 
   useEffect(() => {
     setAnswer('')
+    setLimitError(null)
   }, [question])
+
+  function updateAnswer(nextAnswer: string): void {
+    const limitedAnswer = clampChatComposerInput(nextAnswer)
+
+    if (limitedAnswer.truncated) {
+      setLimitError(t('chat.composerInputLimitReached', { max: ChatComposerInputMaxChars }))
+    } else if (limitError) {
+      setLimitError(null)
+    }
+
+    setAnswer(limitedAnswer.value)
+  }
 
   async function submitAnswer(): Promise<void> {
     if (!canSubmit) {
@@ -121,13 +148,30 @@ export function ChatAwaitingInputCard({
         <Textarea
           ref={textareaRef}
           value={answer}
+          maxLength={ChatComposerInputMaxChars}
           rows={1}
           size="sm"
           variant="bare"
           className={styles.textarea}
           placeholder={t('status.awaitingInputPlaceholder')}
           disabled={submitting}
-          onChange={(event) => setAnswer(event.currentTarget.value)}
+          onChange={(event) => updateAnswer(event.currentTarget.value)}
+          onPaste={(event) => {
+            const pastedText = event.clipboardData.getData('text/plain')
+            if (!pastedText) {
+              return
+            }
+
+            const selectionStart = event.currentTarget.selectionStart ?? answer.length
+            const selectionEnd = event.currentTarget.selectionEnd ?? answer.length
+            const nextAnswer = `${answer.slice(0, selectionStart)}${pastedText}${answer.slice(selectionEnd)}`
+            if (nextAnswer.length <= ChatComposerInputMaxChars) {
+              return
+            }
+
+            event.preventDefault()
+            updateAnswer(nextAnswer)
+          }}
           onKeyDown={handleKeyDown}
           onCompositionStart={() => {
             isComposingRef.current = true
@@ -136,6 +180,14 @@ export function ChatAwaitingInputCard({
             isComposingRef.current = false
           }}
         />
+        {visibleLimitMessage ? (
+          <Text
+            className={limitError ? styles.limitMessageError : styles.limitMessage}
+            role={limitError ? 'alert' : undefined}
+          >
+            {visibleLimitMessage}
+          </Text>
+        ) : null}
       </div>
     </div>
   )

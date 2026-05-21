@@ -37,6 +37,8 @@ interface RunOptions {
    * `true`/`false` 覆盖配置文件 `fix`；省略则使用 `config.fix`（默认 false）。
    */
   fix?: boolean
+  /** 本次 run 是否只覆盖部分文件；用于避免误判 baseline stale。 */
+  fileScopeActive?: boolean
   /** 自动修复后重复检查的最大轮数（防抖动）。默认 5。 */
   maxFixIterations?: number
 }
@@ -124,7 +126,7 @@ async function runArchGuard(options: RunOptions): Promise<RunResult> {
   if (baseline) {
     // 当 only/skip/tag 过滤启用时，未跑的 check 对应的 baseline 必然 "stale"，
     // 那只是过滤副作用，不是真正的过时条目，因此跳过提示和自动清理。
-    const filterActive = isFilterActive(options.filter)
+    const filterActive = isFilterActive(options.filter) || options.fileScopeActive === true
     if (!filterActive) {
       const staleEntries = baseline.staleEntries
       if (staleEntries.length > 0 && options.pruneStaleBaseline) {

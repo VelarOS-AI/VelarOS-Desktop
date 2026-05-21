@@ -92,6 +92,9 @@ function finalizeConfig(user: UserConfig, rootDir: string): ResolvedConfig {
     resolved.files = Object.freeze({
       ...(user.files.roots ? { roots: Object.freeze([...user.files.roots]) } : {}),
       ...(user.files.extensions ? { extensions: Object.freeze([...user.files.extensions]) } : {}),
+      ...(user.files.includePatterns
+        ? { includePatterns: Object.freeze([...user.files.includePatterns]) }
+        : {}),
       ...(user.files.excludePatterns
         ? { excludePatterns: Object.freeze([...user.files.excludePatterns]) }
         : {}),

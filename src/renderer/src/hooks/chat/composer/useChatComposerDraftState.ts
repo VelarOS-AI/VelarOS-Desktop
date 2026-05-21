@@ -1,7 +1,7 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import type { ChatPromptFeatureId, CodingOrchestratorMode } from '@shared/types'
-import { useSetState } from '@hooks/generic'
+import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
 
 interface ComposerDraftState {
   files: File[]
@@ -23,6 +23,7 @@ interface UseChatComposerDraftStateOptions {
   canUseOrchestrator: boolean
   enabledSkillIds: string[]
   isAwaitingInput: boolean
+  sessionId: string
 }
 
 interface UseChatComposerDraftStateReturn {
@@ -43,23 +44,56 @@ function uniqueValues<T>(values: T[]): T[] {
   return [...new Set(values)]
 }
 
-export function useChatComposerDraftState({
-  canUseOrchestrator,
-  enabledSkillIds,
-  isAwaitingInput,
-}: UseChatComposerDraftStateOptions): UseChatComposerDraftStateReturn {
-  const [draft, setDraft] = useSetState<ComposerDraftState>({
+function createEmptyComposerDraftState(): ComposerDraftState {
+  return {
     input: '',
     files: [],
     orchestratorMode: 'off',
     promptFeatures: [],
     selectedSkillIds: [],
-  })
+  }
+}
+
+export function useChatComposerDraftState({
+  canUseOrchestrator,
+  enabledSkillIds,
+  isAwaitingInput,
+  sessionId,
+}: UseChatComposerDraftStateOptions): UseChatComposerDraftStateReturn {
+  const [draftsBySession, setDraftsBySession] = useState<Record<string, ComposerDraftState>>({})
+  const draft = useMemo(
+    () => draftsBySession[sessionId] ?? createEmptyComposerDraftState(),
+    [draftsBySession, sessionId]
+  )
+
+  const setDraft = useCallback(
+    (
+      updater:
+        | Partial<ComposerDraftState>
+        | ((previous: ComposerDraftState) => Partial<ComposerDraftState>)
+    ): void => {
+      setDraftsBySession((previousDraftsBySession) => {
+        const previousDraft = previousDraftsBySession[sessionId] ?? createEmptyComposerDraftState()
+        const nextPatch = isFunction(updater) ? updater(previousDraft) : updater
+
+        return {
+          ...previousDraftsBySession,
+          [sessionId]: {
+            ...previousDraft,
+            ...nextPatch,
+          },
+        }
+      })
+    },
+    [sessionId]
+  )
 
   const appendPrompt = useCallback(
     (prompt: string): void => {
       setDraft((previous) => ({
-        input: previous.input.isBlank ? prompt : `${previous.input.trimEnd()}\n\n${prompt}`,
+        input: clampChatComposerInput(
+          previous.input.isBlank ? prompt : `${previous.input.trimEnd()}\n\n${prompt}`
+        ).value,
         files: [],
       }))
     },
@@ -67,7 +101,7 @@ export function useChatComposerDraftState({
   )
   const replaceWithPrompt = useCallback(
     (prompt: string): void => {
-      setDraft({ input: prompt, files: [] })
+      setDraft({ input: clampChatComposerInput(prompt).value, files: [] })
     },
     [setDraft]
   )
@@ -88,9 +122,11 @@ export function useChatComposerDraftState({
   const mergeQueuedDraftToInput = useCallback(
     (item: ComposerQueuedDraftLike): void => {
       setDraft((previous) => ({
-        input: previous.input.isBlank
-          ? item.value
-          : [previous.input.trimEnd(), item.value.trim()].filter((value) => !!value).join('\n\n'),
+        input: clampChatComposerInput(
+          previous.input.isBlank
+            ? item.value
+            : [previous.input.trimEnd(), item.value.trim()].filter((value) => !!value).join('\n\n')
+        ).value,
         files: [...previous.files, ...item.files],
         orchestratorMode: item.orchestratorMode === 'on' ? 'on' : previous.orchestratorMode,
         promptFeatures: uniqueValues([...previous.promptFeatures, ...item.promptFeatures]),
@@ -101,7 +137,7 @@ export function useChatComposerDraftState({
   )
   const setInput = useCallback(
     (input: string): void => {
-      setDraft({ input })
+      setDraft({ input: clampChatComposerInput(input).value })
     },
     [setDraft]
   )

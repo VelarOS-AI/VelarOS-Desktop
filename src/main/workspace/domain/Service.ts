@@ -226,6 +226,9 @@ class WorkspaceDomainService {
     const limit = options.limit ?? DEFAULT_LIST_LIMIT
     const entries = await kernel.listFiles({
       path: options.path ?? '.',
+      include: options.include,
+      exclude: options.exclude,
+      excludeGitignored: options.excludeGitignored,
       recursive:!!options.recursive,
       maxDepth: options.maxDepth ?? DEFAULT_LIST_MAX_DEPTH,
       maxFiles: limit + 1,
@@ -236,8 +239,14 @@ class WorkspaceDomainService {
   public async findFiles(options: WorkspaceFindFilesOptions): Promise<WorkspaceFileEntry[]> {
     const kernel = await this.getKernel()
     const limit = options.limit ?? DEFAULT_LIST_LIMIT
+    const derivedInclude = options.glob
+      ? [options.glob]
+      : options.extensions?.map((extension) => `**/*.${extension.replace(/^\./, '')}`)
     const all = await kernel.listFiles({
       path: options.path,
+      include: options.include ?? derivedInclude,
+      exclude: options.exclude,
+      excludeGitignored: options.excludeGitignored,
       recursive: true,
       maxDepth: options.maxDepth ?? 12,
       maxFiles: limit * 8,
@@ -296,7 +305,10 @@ class WorkspaceDomainService {
     const kernel = await this.getKernel()
     const result = await kernel.search({
       query: options.query,
+      root: options.path,
       include: options.glob ? [options.glob] : options.extensions?.map((e) => `**/*.${e}`),
+      exclude: options.exclude,
+      excludeGitignored: options.excludeGitignored,
       maxResults: options.limit ?? 100,
       regex:!!options.regex,
       caseSensitive:!!options.caseSensitive,

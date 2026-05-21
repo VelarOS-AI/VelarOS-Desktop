@@ -5,13 +5,14 @@ import type {
   SelfIterationAbortRunRequest,
   SelfIterationAbortRunResult,
   SelfIterationEventRecord,
+  SelfIterationLedgerChangedEvent,
   SelfIterationRunPhase,
   SelfIterationRunRecord,
   SelfIterationRunStatus,
   SelfIterationSnapshot,
   SelfIterationSnapshotRequest,
 } from '@shared/types'
-import { useInterval, useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+import { useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 
 import {
@@ -55,6 +56,16 @@ export interface SelfIterationLedgerState {
   abortRun: (
     input?: Omit<SelfIterationAbortRunRequest, 'runId' | 'workspaceRoot'>
   ) => Promise<Nullable<SelfIterationAbortRunResult>>
+}
+
+function matchesLedgerChange(
+  event: SelfIterationLedgerChangedEvent,
+  input: Pick<SelfIterationLedgerInput, 'workspaceRoot' | 'sessionId' | 'scope'>
+): boolean {
+  return (
+    event.workspaceRoot === input.workspaceRoot &&
+    (input.scope === 'workspace' || event.sessionId === input.sessionId)
+  )
 }
 
 export function useSelfIterationLedger({
@@ -155,13 +166,15 @@ export function useSelfIterationLedger({
     void refresh()
   }, [refresh])
 
-  const refreshLatest = useLatest(refresh)
-  useInterval(
-    () => {
-      void refreshLatest.current()
-    },
-    workspaceRoot ? 2000 : undefined
-  )
+  useEffect(() => {
+    if (!workspaceRoot) return undefined
+
+    return rendererIpc.selfIteration.onSelfIterationLedgerChanged((event) => {
+      if (matchesLedgerChange(event, { workspaceRoot, sessionId, scope })) {
+        void loadSnapshot(event.runId)
+      }
+    })
+  }, [loadSnapshot, scope, sessionId, workspaceRoot])
 
   const appendEvent = useCallback<SelfIterationLedgerState['appendEvent']>(
     async (input) => {

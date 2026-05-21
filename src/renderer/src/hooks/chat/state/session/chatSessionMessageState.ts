@@ -77,6 +77,22 @@ function isConnectionInterruptedError(error: AppError, message: string): boolean
   )
 }
 
+function isContextCapacityError(error: AppError, message: string): boolean {
+  const code = error.code.toLowerCase()
+  const normalized = message.toLowerCase()
+
+  return (
+    code === 'context_length_exceeded' ||
+    normalized.includes('context_length_exceeded') ||
+    normalized.includes('context length') ||
+    normalized.includes('context window') ||
+    normalized.includes('maximum context') ||
+    normalized.includes('too many tokens') ||
+    normalized.includes('prompt is too long') ||
+    normalized.includes('input is too large')
+  )
+}
+
 function dedupeToolCallsById(
   toolCalls: SerializedMessage['toolCalls']
 ): SerializedMessage['toolCalls'] {
@@ -110,6 +126,10 @@ export function formatChatErrorMessage(error: AppError, locale: AppLocale): stri
 
   if (error.code === 'EXECUTION_ABORTED') {
     return translateMessage(locale, 'chat.runTerminated')
+  }
+
+  if (isContextCapacityError(error, message)) {
+    return translateMessage(locale, 'chat.contextCapacityExceeded')
   }
 
   if (isConnectionInterruptedError(error, message)) {
@@ -191,7 +211,7 @@ export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] 
           (block): block is ToolCallBlock =>
             block.type === 'tool-call' &&
             !block.isRunning &&
-            (isPresent(block.result) ||isString(block.serializedResult))
+            (isPresent(block.result) || isString(block.serializedResult))
         )
         .map((block) => ({
           toolCallId: block.toolCallId,

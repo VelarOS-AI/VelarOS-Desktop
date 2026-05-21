@@ -15,6 +15,7 @@ import { StyleUtils } from '@utils'
 import { IconButton, Paragraph, Text } from '@velaros/ui-foundation'
 
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import type { AiManagerHistoryTimelineItem } from '@/features/devConsole/aiManager/aiManagerHistoryTimeline'
 import {
   buildSupervisorLaneOverview,
   type SelfIterationSupervisorLaneDetailKey,
@@ -28,9 +29,19 @@ const cx = StyleUtils.bindCx(styles)
 
 interface SupervisorLaneSidePaneProps {
   items: SelfIterationSupervisorLaneItem[]
+  managerItems: AiManagerHistoryTimelineItem[]
+  managerStatus: SupervisorLaneManagerHistoryStatus
   status: SupervisorLaneSidePaneStatus
   onRefresh: () => Promise<void>
   onRequestClose: () => void
+}
+
+export interface SupervisorLaneManagerHistoryStatus {
+  isLoading: boolean
+  error: Nullable<string>
+  directiveCount: number
+  actionCount: number
+  latestRecordCreatedAt: Nullable<number>
 }
 
 export interface SupervisorLaneSidePaneStatus {
@@ -72,6 +83,10 @@ function iconFor(item: SelfIterationSupervisorLaneItem): ReactElement {
       return <WarningCircleIcon size={16} weight="fill" />
     case 'append-message':
       return <ChatCircleTextIcon size={16} />
+    case 'inspect-runtime-context':
+      return <ListChecksIcon size={16} />
+    case 'takeover-turn':
+      return <FlowArrowIcon size={16} />
     case 'probe-tool':
       return item.tone === 'success' ? (
         <CheckCircleIcon size={16} weight="fill" />
@@ -121,8 +136,25 @@ function iconFor(item: SelfIterationSupervisorLaneItem): ReactElement {
   }
 }
 
+function iconForManagerItem(item: AiManagerHistoryTimelineItem): ReactElement {
+  if (item.kind === 'directive') {
+    return <FlowArrowIcon size={16} />
+  }
+
+  switch (item.tone) {
+    case 'success':
+      return <CheckCircleIcon size={16} weight="fill" />
+    case 'error':
+      return <WarningCircleIcon size={16} weight="fill" />
+    default:
+      return <ListChecksIcon size={16} />
+  }
+}
+
 export function SupervisorLaneSidePane({
   items,
+  managerItems,
+  managerStatus,
   status,
   onRefresh,
   onRequestClose,
@@ -136,9 +168,12 @@ export function SupervisorLaneSidePane({
     command: t('devConsole.supervisorLaneDetailCommand'),
     decision: t('devConsole.supervisorLaneDetailDecision'),
     delivery: t('devConsole.supervisorLaneDetailDelivery'),
+    directive: t('devConsole.supervisorLaneDetailDirective'),
     effectiveScope: t('devConsole.supervisorLaneDetailEffectiveScope'),
     forceTarget: t('devConsole.supervisorLaneDetailForceTarget'),
+    intent: t('devConsole.supervisorLaneDetailIntent'),
     message: t('devConsole.supervisorLaneDetailMessage'),
+    model: t('devConsole.supervisorLaneDetailModel'),
     nextWatch: t('devConsole.supervisorLaneDetailNextWatch'),
     observed: t('devConsole.supervisorLaneDetailObserved'),
     outcome: t('devConsole.supervisorLaneDetailOutcome'),
@@ -155,6 +190,10 @@ export function SupervisorLaneSidePane({
     risk: t('devConsole.supervisorLaneDetailRisk'),
     run: t('devConsole.supervisorLaneDetailRun'),
     runtime: t('devConsole.supervisorLaneDetailRuntime'),
+    routes: t('devConsole.supervisorLaneDetailRoutes'),
+    segments: t('devConsole.supervisorLaneDetailSegments'),
+    session: t('devConsole.supervisorLaneDetailSession'),
+    source: t('devConsole.supervisorLaneDetailSource'),
     status: t('devConsole.supervisorLaneDetailStatus'),
     stopReason: t('devConsole.supervisorLaneDetailStopReason'),
     stopTarget: t('devConsole.supervisorLaneDetailStopTarget'),
@@ -163,6 +202,8 @@ export function SupervisorLaneSidePane({
     target: t('devConsole.supervisorLaneDetailTarget'),
     task: t('devConsole.supervisorLaneDetailTask'),
     tool: t('devConsole.supervisorLaneDetailTool'),
+    tools: t('devConsole.supervisorLaneDetailTools'),
+    orchestrator: t('devConsole.supervisorLaneDetailOrchestrator'),
     visible: t('devConsole.supervisorLaneDetailVisible'),
   } satisfies Record<SelfIterationSupervisorLaneDetailKey, string>
   const overview = buildSupervisorLaneOverview(items)
@@ -187,6 +228,21 @@ export function SupervisorLaneSidePane({
   const latestEventTime = status.latestEventCreatedAt
     ? formatTime(status.latestEventCreatedAt)
     : null
+  const managerStatusTone = managerStatus.error
+    ? 'error'
+    : managerStatus.isLoading
+      ? 'active'
+      : managerItems.isEmpty
+        ? 'default'
+        : 'success'
+  const managerStatusSummary = managerStatus.error
+    ? managerStatus.error
+    : managerStatus.isLoading
+      ? t('devConsole.aiManagerHistoryRefreshing')
+      : t('devConsole.aiManagerHistoryDescription')
+  const latestManagerRecordTime = managerStatus.latestRecordCreatedAt
+    ? formatTime(managerStatus.latestRecordCreatedAt)
+    : null
 
   return (
     <aside className={styles.supervisorLanePane}>
@@ -210,16 +266,18 @@ export function SupervisorLaneSidePane({
       <div className={styles.supervisorLaneList}>
         <article className={styles.supervisorLaneItem}>
           <div className={cx('supervisorLaneIcon', toneClass(statusTone))} aria-hidden>
-            {status.error ? <WarningCircleIcon size={16} weight="fill" /> : <FlowArrowIcon size={16} />}
+            {status.error ? (
+              <WarningCircleIcon size={16} weight="fill" />
+            ) : (
+              <FlowArrowIcon size={16} />
+            )}
           </div>
           <div className={styles.supervisorLaneItemBody}>
             <div className={styles.supervisorLaneItemHeader}>
               <Text className={styles.supervisorLaneItemTitle} title={statusTitle}>
                 {statusTitle}
               </Text>
-              <Text className={styles.supervisorLaneAction}>
-                {status.controlCount}
-              </Text>
+              <Text className={styles.supervisorLaneAction}>{status.controlCount}</Text>
               <IconButton
                 variant="ghost"
                 size="icon-sm"
@@ -258,6 +316,95 @@ export function SupervisorLaneSidePane({
             </dl>
           </div>
         </article>
+        <div className={styles.supervisorLaneSectionHeader}>
+          <Text className={styles.supervisorLaneSectionTitle}>
+            {t('devConsole.aiManagerHistoryTitle')}
+          </Text>
+          <Text className={styles.supervisorLaneSectionMeta}>
+            {managerStatus.directiveCount}/{managerStatus.actionCount}
+          </Text>
+        </div>
+        <article className={styles.supervisorLaneItem}>
+          <div className={cx('supervisorLaneIcon', toneClass(managerStatusTone))} aria-hidden>
+            <FlowArrowIcon size={16} />
+          </div>
+          <div className={styles.supervisorLaneItemBody}>
+            <div className={styles.supervisorLaneItemHeader}>
+              <Text
+                className={styles.supervisorLaneItemTitle}
+                title={t('devConsole.aiManagerHistoryTitle')}
+              >
+                {t('devConsole.aiManagerHistoryTitle')}
+              </Text>
+              <Text className={styles.supervisorLaneAction}>
+                {t('devConsole.aiManagerHistorySource')}
+              </Text>
+            </div>
+            <Paragraph spacing="none" className={styles.supervisorLaneSummary}>
+              {managerStatusSummary.truncate(160)}
+            </Paragraph>
+            <dl className={styles.supervisorLaneDetails}>
+              <div className={styles.supervisorLaneDetail}>
+                <dt>{t('devConsole.aiManagerDirectiveLabel')}</dt>
+                <dd>{managerStatus.directiveCount}</dd>
+              </div>
+              <div className={styles.supervisorLaneDetail}>
+                <dt>{t('devConsole.aiManagerActionLabel')}</dt>
+                <dd>{managerStatus.actionCount}</dd>
+              </div>
+              {latestManagerRecordTime ? (
+                <div className={styles.supervisorLaneDetail}>
+                  <dt>{detailLabels.status}</dt>
+                  <dd title={latestManagerRecordTime}>{latestManagerRecordTime}</dd>
+                </div>
+              ) : null}
+            </dl>
+          </div>
+        </article>
+        {managerItems.isEmpty ? (
+          <div className={styles.supervisorLaneCompactEmpty}>
+            {t('devConsole.aiManagerHistoryEmpty')}
+          </div>
+        ) : (
+          managerItems.map((item) => (
+            <article key={item.id} className={styles.supervisorLaneItem}>
+              <div className={cx('supervisorLaneIcon', toneClass(item.tone))} aria-hidden>
+                {iconForManagerItem(item)}
+              </div>
+              <div className={styles.supervisorLaneItemBody}>
+                <div className={styles.supervisorLaneItemHeader}>
+                  <Text className={styles.supervisorLaneItemTitle} title={item.title}>
+                    {item.kind === 'directive'
+                      ? t('devConsole.aiManagerDirectiveLabel')
+                      : t('devConsole.aiManagerActionLabel')}{' '}
+                    · {item.title}
+                  </Text>
+                  <Text className={styles.supervisorLaneTime}>{formatTime(item.createdAt)}</Text>
+                </div>
+                <Text className={styles.supervisorLaneAction}>{item.status}</Text>
+                {item.summary ? (
+                  <Paragraph spacing="none" className={styles.supervisorLaneSummary}>
+                    {item.summary.truncate(160)}
+                  </Paragraph>
+                ) : null}
+                <dl className={styles.supervisorLaneDetails}>
+                  {item.details.slice(0, 8).map((detail) => (
+                    <div key={`${item.id}:${detail.key}`} className={styles.supervisorLaneDetail}>
+                      <dt>{detailLabels[detail.key]}</dt>
+                      <dd title={detail.value}>{detail.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </article>
+          ))
+        )}
+        <div className={styles.supervisorLaneSectionHeader}>
+          <Text className={styles.supervisorLaneSectionTitle}>
+            {t('devConsole.supervisorLaneOverviewTitle')}
+          </Text>
+          <Text className={styles.supervisorLaneSectionMeta}>{items.length}</Text>
+        </div>
         {items.isEmpty ? (
           <div className={styles.supervisorLaneEmpty}>
             <FlowArrowIcon size={18} />
@@ -267,13 +414,7 @@ export function SupervisorLaneSidePane({
           <>
             {overview ? (
               <article key={overview.id} className={styles.supervisorLaneItem}>
-                <div
-                  className={cx(
-                    'supervisorLaneIcon',
-                    toneClass(overview.tone)
-                  )}
-                  aria-hidden
-                >
+                <div className={cx('supervisorLaneIcon', toneClass(overview.tone))} aria-hidden>
                   <FlowArrowIcon size={16} />
                 </div>
                 <div className={styles.supervisorLaneItemBody}>
@@ -304,13 +445,7 @@ export function SupervisorLaneSidePane({
             ) : null}
             {items.map((item) => (
               <article key={item.id} className={styles.supervisorLaneItem}>
-                <div
-                  className={cx(
-                    'supervisorLaneIcon',
-                    toneClass(item.tone)
-                  )}
-                  aria-hidden
-                >
+                <div className={cx('supervisorLaneIcon', toneClass(item.tone))} aria-hidden>
                   {iconFor(item)}
                 </div>
                 <div className={styles.supervisorLaneItemBody}>

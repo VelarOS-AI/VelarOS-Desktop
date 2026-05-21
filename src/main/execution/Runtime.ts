@@ -219,6 +219,9 @@ function createExecutionRuntime(
       configService
     ),
     contextHelper,
+    runContextHelper,
+    codingContextCoordinator,
+    runtimeHelper,
     soloModeProfile,
     browserRuntime,
     dispose: () => {

@@ -4,9 +4,21 @@ import { explainCommand } from './commands/explain'
 import { listCommand } from './commands/list'
 import { runCommand } from './commands/run'
 import { verifyCommand } from './commands/verify'
-import { parseArgs } from './argv'
+import { parseArgs, type ParsedArgs, toBoolean } from './argv'
 
-const Help = `arch-guard <command> [options]
+const KnownCommands = new Set([
+  'baseline',
+  'doctor',
+  'explain',
+  'help',
+  'list',
+  'run',
+  'verify',
+  '--help',
+  '-h',
+])
+
+const Help = `arch-guard <command> [files...] [options]
 
 Commands:
   run                          Run all checks (default). Full violation output.
@@ -23,6 +35,10 @@ Common options:
   --only <id>                  Run only the given check id (repeatable).
   --skip <id>                  Skip the given check id (repeatable).
   --tag <tag>                  Run only checks with this tag (repeatable).
+  --file <path>                Run only on a file / directory / glob (repeatable).
+  --changed, --diff            Run only on current git diff + untracked files.
+  --staged                     Run only on staged files.
+  --base <ref>                 With --changed, diff against the given git ref.
   --format <stylish|json|sarif|github>   Reporter (repeatable).
   --out <path>                 Output file for json/sarif reporters.
   --no-baseline                Ignore baseline file.
@@ -38,7 +54,12 @@ Common options:
 
 /** CLI 入口；返回 exit code 由 bin 启动器消费。 */
 async function runCli(argv: readonly string[]): Promise<number> {
-  const parsed = parseArgs(argv)
+  const parsed = normalizeDefaultRunCommand(parseArgs(argv))
+  if (toBoolean(parsed.options.help)) {
+    console.info(Help)
+    return 0
+  }
+
   switch (parsed.command) {
     case 'help':
     case '--help':
@@ -58,6 +79,15 @@ async function runCli(argv: readonly string[]): Promise<number> {
     case 'run':
     default:
       return runCommand(parsed)
+  }
+}
+
+function normalizeDefaultRunCommand(parsed: ParsedArgs): ParsedArgs {
+  if (KnownCommands.has(parsed.command)) return parsed
+  return {
+    ...parsed,
+    command: 'run',
+    positionals: [parsed.command, ...parsed.positionals],
   }
 }
 

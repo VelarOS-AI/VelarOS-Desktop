@@ -6,6 +6,7 @@ import { sarifReporter } from '../../reporters/sarif'
 import { stylishReporter } from '../../reporters/stylish'
 import type { Reporter } from '../../reporters/types'
 import { type ParsedArgs, resolveCliFix, toBoolean, toString, toStringArray } from '../argv'
+import { applyCliFileScope } from '../fileScope'
 
 /**
  * `arch-guard run`：执行所有（或过滤后）的 checks，按 reporter 输出。
@@ -16,6 +17,9 @@ import { type ParsedArgs, resolveCliFix, toBoolean, toString, toStringArray } fr
  *   --only <id>               只跑指定 id（可重复）
  *   --skip <id>               跳过指定 id（可重复）
  *   --tag <tag>               按 tag 过滤（可重复）
+ *   --file <path>             只检查指定文件 / 目录 / glob（可重复）
+ *   --changed                 只检查当前 git diff + 未跟踪文件
+ *   --staged                  只检查暂存区文件
  *   --format stylish|json|sarif|github  选择 reporter（可重复，多 reporter 串联）
  *   --out <path>              json/sarif 输出文件
  *   --no-baseline             忽略 baseline 文件
@@ -30,23 +34,26 @@ async function runCommand(args: ParsedArgs): Promise<number> {
     configPath: toString(args.options.config),
     rootDir: toString(args.options.root),
   })
+  const fileScope = applyCliFileScope(config, args)
 
   const reporters = buildReporters(args)
 
   const result = await runArchGuard({
-    config,
+    config: fileScope.config,
     filter: {
       only: toStringArray(args.options.only),
       skip: toStringArray(args.options.skip),
       tags: toStringArray(args.options.tag),
     },
     reporters,
-    logLevel: (toString(args.options['log-level']) as 'error' | 'warn' | 'info' | 'debug') ?? 'warn',
+    logLevel:
+      (toString(args.options['log-level']) as 'error' | 'warn' | 'info' | 'debug') ?? 'warn',
     ignoreBaseline: toBoolean(args.options['no-baseline']),
     baselinePath: toString(args.options['baseline-path']) ?? resolveBaselinePath(config.rootDir),
     warnStaleBaseline: !toBoolean(args.options['no-warn-stale-baseline']),
     pruneStaleBaseline: !toBoolean(args.options['no-prune-stale-baseline']),
     fix: resolveCliFix(args),
+    fileScopeActive: fileScope.active,
   })
   return result.exitCode
 }

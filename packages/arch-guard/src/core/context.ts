@@ -19,11 +19,7 @@ class FileCollections {
   private readonly fileScope?: FileScopeConfig
   private readonly cache: Map<string, string[]> = new Map()
 
-  constructor(
-    rootDir: string,
-    excludeDirNames: ReadonlySet<string>,
-    fileScope?: FileScopeConfig
-  ) {
+  constructor(rootDir: string, excludeDirNames: ReadonlySet<string>, fileScope?: FileScopeConfig) {
     this.rootDir = rootDir
     this.excludeDirNames = excludeDirNames
     this.fileScope = fileScope
@@ -65,6 +61,12 @@ class FileCollections {
       if (include && include.length > 0 && !matchesAnyGlob(relative, include)) {
         return false
       }
+      if (
+        this.fileScope?.includePatterns &&
+        !matchesAnyGlob(relative, this.fileScope.includePatterns)
+      ) {
+        return false
+      }
       if (exclude && exclude.length > 0 && matchesAnyGlob(relative, exclude)) {
         return false
       }
@@ -103,8 +105,10 @@ class FileCollections {
           normalizePathSeparators(this.rootDir).length + 1
         )
         if (
-          !this.fileScope?.excludePatterns ||
-          !matchesAnyGlob(relative, this.fileScope.excludePatterns)
+          (!this.fileScope?.includePatterns ||
+            matchesAnyGlob(relative, this.fileScope.includePatterns)) &&
+          (!this.fileScope?.excludePatterns ||
+            !matchesAnyGlob(relative, this.fileScope.excludePatterns))
         ) {
           out.push(fullPath)
         }
@@ -121,7 +125,8 @@ class FileCollections {
  * 缓存只在同一次 run 内有效，进程结束即丢弃；不写磁盘。
  */
 class SharedCache {
-  private readonly sourceCache: Map<string, { mtimeMs: number; size: number; text: string }> = new Map()
+  private readonly sourceCache: Map<string, { mtimeMs: number; size: number; text: string }> =
+    new Map()
   private readonly anyCache: Map<string, unknown> = new Map()
 
   /** 读取源文件文本；命中缓存时不再重新读盘。 */
@@ -220,10 +225,14 @@ function restrictExtensions(
 }
 
 function normalizeRelativeRoot(root: string): string {
-  return normalizePathSeparators(root).replace(/^\.?\//, '').replace(/\/+$/, '')
+  const normalized = normalizePathSeparators(root)
+    .replace(/^\.?\//, '')
+    .replace(/\/+$/, '')
+  return normalized || '.'
 }
 
 function isPathWithin(candidate: string, parent: string): boolean {
+  if (parent === '.') return true
   return candidate === parent || candidate.startsWith(`${parent}/`)
 }
 

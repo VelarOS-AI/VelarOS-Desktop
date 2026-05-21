@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { Result } from '@shared/result'
-import type { SelfIterationTargetDiagnostic, SelfIterationTargetProcessState } from '@shared/types'
-import { useInterval, useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+import type {
+  SelfIterationTargetChangedEvent,
+  SelfIterationTargetDiagnostic,
+  SelfIterationTargetProcessState,
+} from '@shared/types'
+import { useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 
 export interface SelfIterationTargetState {
@@ -19,8 +23,11 @@ export interface SelfIterationTargetState {
   stop: (force?: boolean) => Promise<Nullable<SelfIterationTargetProcessState>>
 }
 
-function isLiveStatus(status: SelfIterationTargetProcessState['status']): boolean {
-  return status === 'starting' || status === 'running' || status === 'stopping'
+function matchesTargetChange(
+  event: SelfIterationTargetChangedEvent,
+  workspaceRoot: string
+): boolean {
+  return !event.workspaceRoot || event.workspaceRoot === workspaceRoot
 }
 
 export function useSelfIterationTarget(
@@ -110,15 +117,15 @@ export function useSelfIterationTarget(
     void refresh()
   }, [refresh])
 
-  const refreshLatest = useLatest(refresh)
-  const pollMs =
-    workspaceRoot && chatSessionId && (!target || isLiveStatus(target.status)) ? 2000 : undefined
-  useInterval(
-    () => {
-      void refreshLatest.current()
-    },
-    pollMs,
-  )
+  useEffect(() => {
+    if (!workspaceRoot || !chatSessionId) return undefined
+
+    return rendererIpc.selfIteration.onSelfIterationTargetChanged((event) => {
+      if (matchesTargetChange(event, workspaceRoot)) {
+        void refresh()
+      }
+    })
+  }, [chatSessionId, refresh, workspaceRoot])
 
   const start = useCallback(
     async (

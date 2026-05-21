@@ -20,6 +20,12 @@ function hasGlobMagic(pattern: string): boolean {
   return /[*?[\]{}!()]/.test(pattern);
 }
 
+function directoryGlobBase(pattern: string): string | null {
+  if (!pattern.endsWith("/**")) return null;
+  const base = pattern.slice(0, -3);
+  return hasGlobMagic(base) ? null : base;
+}
+
 /**
  * 把 glob pattern 编译为正则，**仅**用于历史调用方需要直接拿 RegExp 的场景。
  *
@@ -48,6 +54,10 @@ export function matchesAny(path: string, patterns: string[] = []): boolean {
     const normalized = normalizeRel(pattern);
     if (normalized.endsWith("/")) {
       return target.startsWith(normalized);
+    }
+    const directoryBase = directoryGlobBase(normalized);
+    if (directoryBase) {
+      return target === directoryBase || target.startsWith(`${directoryBase}/`);
     }
     if (!hasGlobMagic(normalized)) {
       return target === normalized || target.startsWith(`${normalized}/`);

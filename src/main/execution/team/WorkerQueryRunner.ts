@@ -44,16 +44,19 @@ const PreExecutionFailureKeywords = [
   'billing',
   'context length',
   'context_length_exceeded',
+  'context window',
   'forbidden',
   'insufficient_quota',
   'invalid api key',
   'invalid_api_key',
   'model_not_available',
   'model_not_found',
+  'maximum context',
   'no allowed providers',
   'no providers are available',
   'rate limit',
   'too many requests',
+  'too many tokens',
   'unauthorized',
 ]
 
@@ -94,14 +97,11 @@ class WorkerQueryRunner {
       if (!safeToReplay) {
         // 一旦不能确认错误发生在工具触达之前，就放弃路线兜底：从原指令重跑会让
         // 已写过磁盘的非幂等工具被重复触发。
-        this.log.warn(
-          '执行单元查询在执行中失败，跳过路线兜底以避免重复触发非幂等工具副作用',
-          {
-            workerType: args.workerType,
-            routeCategory: args.routeCategory,
-            error: firstError.message,
-          }
-        )
+        this.log.warn('执行单元查询在执行中失败，跳过路线兜底以避免重复触发非幂等工具副作用', {
+          workerType: args.workerType,
+          routeCategory: args.routeCategory,
+          error: firstError.message,
+        })
         this.modelRouter.markFailure(firstRoute.runtimeOverride.provider, firstError.message)
         throw error
       }
@@ -173,8 +173,8 @@ class WorkerQueryRunner {
     return (
       left.runtimeOverride.provider === right.runtimeOverride.provider &&
       left.runtimeOverride.model === right.runtimeOverride.model &&
-      JSON.stringify((toNullable(left.runtimeOverride.modelRequestOptions))) ===
-        JSON.stringify((toNullable(right.runtimeOverride.modelRequestOptions)))
+      JSON.stringify(toNullable(left.runtimeOverride.modelRequestOptions)) ===
+        JSON.stringify(toNullable(right.runtimeOverride.modelRequestOptions))
     )
   }
 

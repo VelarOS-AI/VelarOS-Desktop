@@ -93,25 +93,21 @@ const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
   ],
   ['check:component-library', 'bun run component-library:verify'],
   ['arch-guard:velaros-plugin-build', 'bun run --cwd packages/arch-guard-velaros build'],
+  ['check:architecture', 'bun --conditions=source packages/arch-guard/src/bin.ts run'],
   [
-    'check:architecture',
-    'bun --conditions=source packages/arch-guard/src/bin.ts run',
+    'check:architecture:changed',
+    'bun --conditions=source packages/arch-guard/src/bin.ts run --changed',
   ],
-  [
-    'check:architecture:verify',
-    'bun --conditions=source packages/arch-guard/src/bin.ts verify',
-  ],
-  [
-    'check:architecture:list',
-    'bun --conditions=source packages/arch-guard/src/bin.ts list',
-  ],
-  [
-    'check:architecture:explain',
-    'bun --conditions=source packages/arch-guard/src/bin.ts explain',
-  ],
+  ['check:architecture:verify', 'bun --conditions=source packages/arch-guard/src/bin.ts verify'],
+  ['check:architecture:list', 'bun --conditions=source packages/arch-guard/src/bin.ts list'],
+  ['check:architecture:explain', 'bun --conditions=source packages/arch-guard/src/bin.ts explain'],
   [
     'check:architecture:fix',
     'bun --conditions=source packages/arch-guard/src/bin.ts run --fix --log-level info',
+  ],
+  [
+    'check:architecture:changed:fix',
+    'bun --conditions=source packages/arch-guard/src/bin.ts run --changed --fix --log-level info',
   ],
   [
     'check:architecture:baseline',
@@ -157,9 +153,7 @@ const FORBIDDEN_ROOT_SCRIPT_REFERENCES = [
 
 function checkProductionSourceMapPolicy(report) {
   const buildSection = report.section('Build configuration')
-  const relativeConfigPath = normalizePathSeparators(
-    relative(ROOT_DIR, ELECTRON_VITE_CONFIG_FILE)
-  )
+  const relativeConfigPath = normalizePathSeparators(relative(ROOT_DIR, ELECTRON_VITE_CONFIG_FILE))
 
   if (!existsSync(ELECTRON_VITE_CONFIG_FILE)) {
     buildSection.add(`${relativeConfigPath}: Electron Vite config must exist.`)

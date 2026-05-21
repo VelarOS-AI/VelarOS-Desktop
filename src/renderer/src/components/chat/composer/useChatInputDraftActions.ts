@@ -4,6 +4,7 @@ import type { KeyboardEvent, MutableRefObject, RefObject } from 'react'
 import type { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { useLatest, useMemoizedFn } from '@hooks/generic'
+import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
 import type { MessageKey } from '@/i18n'
 
 import { focusComposerTextareaWithCaretNextFrame } from './chatInputComposerFocus.utils'
@@ -28,6 +29,7 @@ export interface UseChatInputDraftActionsParams {
   isComposing: MutableRefObject<boolean>
   voiceInsertBridgeRef: MutableRefObject<Nullable<ChatInputVoiceInsertBridge>>
   setComposerMenuOpenState: (open: boolean) => void
+  onInputLimitExceeded?: () => void
   t: (key: MessageKey, params?: Record<string, string | number>) => string
   timers: TimerScope
 }
@@ -57,6 +59,7 @@ export function useChatInputDraftActions({
   isComposing,
   voiceInsertBridgeRef,
   setComposerMenuOpenState,
+  onInputLimitExceeded,
   t,
   timers,
 }: UseChatInputDraftActionsParams): UseChatInputDraftActionsResult {
@@ -64,6 +67,7 @@ export function useChatInputDraftActions({
   const disabledLatest = useLatest(disabled)
   const isStreamingLatest = useLatest(isStreaming)
   const hideSubmitLatest = useLatest(hideSubmit)
+  const onInputLimitExceededLatest = useLatest(onInputLimitExceeded)
 
   const isSubmittingRef = useRef(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -77,12 +81,19 @@ export function useChatInputDraftActions({
       value: valueRef.current,
       files: filesRef.current,
     }
+    const limitedValue = clampChatComposerInput(sendDraft.value ?? '')
+    if (limitedValue.truncated) {
+      onInputLimitExceededLatest.current?.()
+    }
 
     isSubmittingRef.current = true
     setIsSubmitting(true)
 
     try {
-      await onSendLatest.current(sendDraft)
+      await onSendLatest.current({
+        ...sendDraft,
+        value: limitedValue.value,
+      })
     } finally {
       isSubmittingRef.current = false
       setIsSubmitting(false)
@@ -101,12 +112,17 @@ export function useChatInputDraftActions({
 
     const nextFiles = filesRef.current
 
-    if (nextValue.trim().isBlank && !nextFiles.length) {
+    const limitedValue = clampChatComposerInput(nextValue)
+    if (limitedValue.truncated) {
+      onInputLimitExceededLatest.current?.()
+    }
+
+    if (limitedValue.value.trim().isBlank && !nextFiles.length) {
       return
     }
 
     void requestSend({
-      value: nextValue,
+      value: limitedValue.value,
       files: nextFiles,
     })
   })
@@ -116,15 +132,25 @@ export function useChatInputDraftActions({
     const bridge = voiceInsertBridgeRef.current
 
     if (!textarea) {
-      onValueChange(`${value}${text}`)
+      const limitedValue = clampChatComposerInput(`${value}${text}`)
+      if (limitedValue.truncated) {
+        onInputLimitExceededLatest.current?.()
+      }
+      onValueChange(limitedValue.value)
       return
     }
 
     const selectionStart = textarea.selectionStart ?? value.length
     const selectionEnd = textarea.selectionEnd ?? value.length
-    const nextValue = `${value.slice(0, selectionStart)}${text}${value.slice(selectionEnd)}`
-    const nextCursor = selectionStart + text.length
+    const prefix = value.slice(0, selectionStart)
+    const rawNextValue = `${prefix}${text}${value.slice(selectionEnd)}`
+    const limitedValue = clampChatComposerInput(rawNextValue)
+    const nextValue = limitedValue.value
+    const nextCursor = Math.min(prefix.length + text.length, nextValue.length)
 
+    if (limitedValue.truncated) {
+      onInputLimitExceededLatest.current?.()
+    }
     valueRef.current = nextValue
     if (bridge && !bridge.isVoiceListening()) {
       bridge.voiceBaseValueRef.current = nextValue
@@ -144,13 +170,17 @@ export function useChatInputDraftActions({
 
   function handleSelectManualTestPrompt(option: ChatInputManualTestPromptOption): void {
     const bridge = voiceInsertBridgeRef.current
-    valueRef.current = option.prompt
-    if (bridge && !bridge.isVoiceListening()) {
-      bridge.voiceBaseValueRef.current = option.prompt
+    const limitedPrompt = clampChatComposerInput(option.prompt)
+    if (limitedPrompt.truncated) {
+      onInputLimitExceededLatest.current?.()
     }
-    onValueChange(option.prompt)
+    valueRef.current = limitedPrompt.value
+    if (bridge && !bridge.isVoiceListening()) {
+      bridge.voiceBaseValueRef.current = limitedPrompt.value
+    }
+    onValueChange(limitedPrompt.value)
     setComposerMenuOpenState(false)
-    focusComposerTextareaWithCaretNextFrame(textareaRef, option.prompt.length, timers)
+    focusComposerTextareaWithCaretNextFrame(textareaRef, limitedPrompt.value.length, timers)
   }
 
   const canSend =

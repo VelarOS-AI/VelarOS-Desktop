@@ -11,6 +11,10 @@ import type {
   ActiveContextArtifact,
   ActiveContextGovernanceApplyResult,
   ActiveContextGovernanceReport,
+  AiManagerActionHistory,
+  AiManagerDirectiveHistory,
+  AiManagerHistoryChangedEvent,
+  AiManagerHistoryRequest,
   AppOpenWorkbenchWindowRequest,
   BrowserPageNavigationResult,
   BrowserPageWindowState,
@@ -68,6 +72,7 @@ import type {
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
   SelfIterationEventRecord,
+  SelfIterationLedgerChangedEvent,
   SelfIterationPromoteTargetRequest,
   SelfIterationPromotionResult,
   SelfIterationRunEventTail,
@@ -77,6 +82,7 @@ import type {
   SelfIterationSnapshotRequest,
   SelfIterationSupervisorEventStream,
   SelfIterationSupervisorEventStreamRequest,
+  SelfIterationTargetChangedEvent,
   SelfIterationTargetChatRequest,
   SelfIterationTargetChatResult,
   SelfIterationTargetDiagnostic,
@@ -302,6 +308,14 @@ export type IpcRequestContracts = {
   [IpcChannel.SelfIteration_GetSupervisorEventStream]: IpcRequestContract<
     SelfIterationSupervisorEventStreamRequest,
     Result<SelfIterationSupervisorEventStream>
+  >
+  [IpcChannel.SelfIteration_GetAiManagerDirectiveHistory]: IpcRequestContract<
+    AiManagerHistoryRequest,
+    Result<AiManagerDirectiveHistory>
+  >
+  [IpcChannel.SelfIteration_GetAiManagerActionHistory]: IpcRequestContract<
+    AiManagerHistoryRequest,
+    Result<AiManagerActionHistory>
   >
   [IpcChannel.SelfIteration_AbortRun]: IpcRequestContract<
     SelfIterationAbortRunRequest,
@@ -544,7 +558,10 @@ export type IpcRequestContracts = {
     SystemSessionRequest,
     Result<SystemOverview>
   >
-  [IpcChannel.System_GetDevelopmentWorkspaceRoot]: IpcRequestContract<void, Result<Nullable<string>>>
+  [IpcChannel.System_GetDevelopmentWorkspaceRoot]: IpcRequestContract<
+    void,
+    Result<Nullable<string>>
+  >
   [IpcChannel.System_CaptureWindow]: IpcRequestContract<void, Result<SystemWindowScreenshotResult>>
   [IpcChannel.System_RelaunchApp]: IpcRequestContract<
     SystemRelaunchAppRequest | undefined,
@@ -656,6 +673,9 @@ export type IpcEventContracts = {
   [IpcChannel.App_LightOpenFile]: IpcEventContract<string>
   [IpcChannel.Chat_StreamDelta]: IpcEventContract<ChatStreamDeltaEnvelope>
   [IpcChannel.Chat_StreamEvent]: IpcEventContract<ChatStreamEventEnvelope>
+  [IpcChannel.SelfIteration_AiManagerHistoryChanged]: IpcEventContract<AiManagerHistoryChangedEvent>
+  [IpcChannel.SelfIteration_LedgerChanged]: IpcEventContract<SelfIterationLedgerChangedEvent>
+  [IpcChannel.SelfIteration_TargetChanged]: IpcEventContract<SelfIterationTargetChangedEvent>
   [IpcChannel.Memory_BackgroundJobFinished]: IpcEventContract<MemoryBackgroundJobFinishedEvent>
   [IpcChannel.Workbench_RunCommandOutput]: IpcEventContract<WorkbenchRunCommandOutputEvent>
   [IpcChannel.Workbench_TerminalOutput]: IpcEventContract<WorkbenchTerminalOutputEvent>

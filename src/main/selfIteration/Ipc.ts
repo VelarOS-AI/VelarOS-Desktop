@@ -1,7 +1,9 @@
 /**
  * SelfIterationIpc — SelfIteration 相关 IPC 注册适配器
  */
-import { IpcChannel } from '@velaros/ipc'
+import { BrowserWindow } from 'electron'
+
+import { IpcChannel, type IpcEventChannel, type IpcEventPayload } from '@velaros/ipc'
 
 import type {
   SelfIterationAbortRunRequest,
@@ -37,7 +39,10 @@ import type {
 } from '@shared/types'
 
 import { IpcEndpoint } from '../ipc/Base'
+import { typedIpc } from '../ipc/TypedIpc'
+import { aiManagerHistoryEventBus } from '../storage/aiManager/HistoryEvents'
 
+import { selfIterationEventBus } from './Events'
 import type { SelfIterationService } from './Service'
 
 class SelfIterationIpc extends IpcEndpoint {
@@ -47,6 +52,7 @@ class SelfIterationIpc extends IpcEndpoint {
 
   /** 注册自迭代账本、运行目标检查和推广相关通道。 */
   protected registerHandlers(): void {
+    this.registerSelfIterationPushEvents()
     this.handleResult(
       IpcChannel.SelfIteration_CreateRun,
       (_event, request: SelfIterationCreateRunRequest): SelfIterationRunRecord =>
@@ -92,6 +98,12 @@ class SelfIterationIpc extends IpcEndpoint {
         request: SelfIterationSupervisorEventStreamRequest
       ): SelfIterationSupervisorEventStream =>
         this.selfIterationService.getSupervisorEventStream(request)
+    )
+    this.handleResult(IpcChannel.SelfIteration_GetAiManagerDirectiveHistory, (_event, request) =>
+      this.selfIterationService.getAiManagerDirectiveHistory(request)
+    )
+    this.handleResult(IpcChannel.SelfIteration_GetAiManagerActionHistory, (_event, request) =>
+      this.selfIterationService.getAiManagerActionHistory(request)
     )
     this.handleResult(
       IpcChannel.SelfIteration_AbortRun,
@@ -182,6 +194,26 @@ class SelfIterationIpc extends IpcEndpoint {
           request.force
         )
     )
+  }
+
+  private registerSelfIterationPushEvents(): void {
+    aiManagerHistoryEventBus.subscribe((event) => {
+      this.sendToAllWindows(IpcChannel.SelfIteration_AiManagerHistoryChanged, event)
+    })
+    selfIterationEventBus.subscribeLedger((event) => {
+      this.sendToAllWindows(IpcChannel.SelfIteration_LedgerChanged, event)
+    })
+    selfIterationEventBus.subscribeTarget((event) => {
+      this.sendToAllWindows(IpcChannel.SelfIteration_TargetChanged, event)
+    })
+  }
+
+  private sendToAllWindows<C extends IpcEventChannel>(channel: C, payload: IpcEventPayload<C>): void {
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (!window.isDestroyed()) {
+        typedIpc.renderer.send(window.webContents, channel, payload)
+      }
+    }
   }
 }
 

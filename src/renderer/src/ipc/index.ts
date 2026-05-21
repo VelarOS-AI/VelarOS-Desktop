@@ -144,6 +144,16 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.SelfIteration_PrepareTaskRun, request),
     executeSelfIterationTaskRun: (request) =>
       invokeIpc(IpcChannel.SelfIteration_ExecuteTaskRun, request),
+    getAiManagerDirectiveHistory: (request) =>
+      invokeIpc(IpcChannel.SelfIteration_GetAiManagerDirectiveHistory, request),
+    getAiManagerActionHistory: (request) =>
+      invokeIpc(IpcChannel.SelfIteration_GetAiManagerActionHistory, request),
+    onAiManagerHistoryChanged: (listener) =>
+      onIpc(IpcChannel.SelfIteration_AiManagerHistoryChanged, listener),
+    onSelfIterationLedgerChanged: (listener) =>
+      onIpc(IpcChannel.SelfIteration_LedgerChanged, listener),
+    onSelfIterationTargetChanged: (listener) =>
+      onIpc(IpcChannel.SelfIteration_TargetChanged, listener),
     updateSelfIterationRun: (request) => invokeIpc(IpcChannel.SelfIteration_UpdateRun, request),
     getSelfIterationTargetState: (request) =>
       invokeIpc(IpcChannel.SelfIteration_GetTargetState, request),

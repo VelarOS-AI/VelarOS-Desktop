@@ -80,12 +80,14 @@ export function useChatPageComposerDraftQueueSubmission({
   const canQueueComposerDraft = hasActiveRun && !isAwaitingInteraction
   const canUseOrchestrator = agentExperienceMode === 'solo'
 
-  const handleComposerModelSelectionChange = useMemoizedFn((provider: ChatProviderId, model: string): void => {
-    setSessionModelSelection(provider, model, {
-      provider: config.provider,
-      model: config.model,
-    })
-  })
+  const handleComposerModelSelectionChange = useMemoizedFn(
+    (provider: ChatProviderId, model: string): void => {
+      setSessionModelSelection(provider, model, {
+        provider: config.provider,
+        model: config.model,
+      })
+    }
+  )
 
   const composerOptions = useChatComposerOptions({
     agentExperienceMode,
@@ -109,6 +111,7 @@ export function useChatPageComposerDraftQueueSubmission({
     canUseOrchestrator,
     enabledSkillIds: composerOptions.enabledSkillIds,
     isAwaitingInput,
+    sessionId: currentSession.id,
   })
   const composerDraftLatest = useLatest(composerDraft)
   const { draft } = composerDraft

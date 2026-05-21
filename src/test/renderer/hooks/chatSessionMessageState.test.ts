@@ -1,11 +1,11 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
 import { formatChatErrorMessage } from '../../../renderer/src/hooks/chat/state/session/chatSessionMessageState'
 import { AppError } from '../../../shared/error'
-
-import '../../../shared/extensions'
 
 test('formatChatErrorMessage describes undici terminated socket failures as connection drops', () => {
   assert.equal(
@@ -18,5 +18,15 @@ test('formatChatErrorMessage keeps explicit execution aborts as terminated runs'
   assert.equal(
     formatChatErrorMessage(new AppError('EXECUTION_ABORTED', 'terminated'), 'zh-CN'),
     '运行被终止'
+  )
+})
+
+test('formatChatErrorMessage maps context capacity failures to user-facing copy', () => {
+  assert.equal(
+    formatChatErrorMessage(
+      new AppError('UNKNOWN', 'context_length_exceeded: maximum context window reached'),
+      'zh-CN'
+    ),
+    '模型上下文容量已满，本次请求无法发送。请缩短消息、移除较大的附件，或压缩/新建对话后再试。'
   )
 })

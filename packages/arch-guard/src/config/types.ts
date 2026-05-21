@@ -47,6 +47,8 @@ interface FileScopeConfig {
   roots?: readonly string[]
   /** 全局允许的扩展名。check 自身传入 extensions 时会与这里取交集。 */
   extensions?: readonly string[]
+  /** 全局 include glob。适合 CLI 指定文件 / changed-files 增量运行。 */
+  includePatterns?: readonly string[]
   /** 全局排除 glob。无论 check 是否传入 exclude 都会生效。 */
   excludePatterns?: readonly string[]
 }

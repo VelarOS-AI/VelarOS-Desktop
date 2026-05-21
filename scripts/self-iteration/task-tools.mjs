@@ -19,6 +19,7 @@ import {
   recordSupervisorTurn,
   repairTask,
   runQuality,
+  runtimeContext,
   setExecutionProfile,
   setPermissionProfile,
   setPluginProfile,
@@ -27,6 +28,7 @@ import {
   superviseLoopTask,
   superviseTask,
   submitTaskPayload,
+  takeoverTurn,
 } from './task-client.mjs'
 import { schemaForType } from './task-schema.mjs'
 
@@ -44,6 +46,8 @@ const ToolNames = {
   superviseLoop: 'velaros_self_iteration_supervise_loop',
   appendMessage: 'velaros_self_iteration_append_message',
   probeTool: 'velaros_self_iteration_probe_tool',
+  runtimeContext: 'velaros_self_iteration_runtime_context',
+  takeoverTurn: 'velaros_self_iteration_takeover_turn',
   provideApproval: 'velaros_self_iteration_provide_approval',
   recordSupervisorTurn: 'velaros_self_iteration_record_supervisor_turn',
   runQuality: 'velaros_self_iteration_run_quality',
@@ -65,6 +69,8 @@ const CommandByToolName = {
   [ToolNames.superviseLoop]: 'supervise-loop',
   [ToolNames.appendMessage]: 'append-message',
   [ToolNames.probeTool]: 'probe-tool',
+  [ToolNames.runtimeContext]: 'runtime-context',
+  [ToolNames.takeoverTurn]: 'takeover-turn',
   [ToolNames.provideApproval]: 'provide-approval',
   [ToolNames.recordSupervisorTurn]: 'record-supervisor-turn',
   [ToolNames.runQuality]: 'run-quality',
@@ -113,6 +119,12 @@ const ToolCallHandlers = {
 
   [ToolNames.probeTool]: async ({ gatewayUrl, clientOptions, rootDir }) =>
     probeTool(rootDir, gatewayUrl, clientOptions),
+
+  [ToolNames.runtimeContext]: async ({ gatewayUrl, clientOptions, rootDir }) =>
+    runtimeContext(rootDir, gatewayUrl, clientOptions),
+
+  [ToolNames.takeoverTurn]: async ({ gatewayUrl, clientOptions, rootDir }) =>
+    takeoverTurn(rootDir, gatewayUrl, clientOptions),
 
   [ToolNames.provideApproval]: async ({ gatewayUrl, clientOptions }) =>
     provideApproval(gatewayUrl, clientOptions),
@@ -759,6 +771,116 @@ function buildManifest(generatedAt = new Date().toISOString()) {
               type: 'string',
             },
             allowHighRisk: {
+              type: 'boolean',
+            },
+            recordEvent: {
+              type: 'boolean',
+            },
+            ...profileOverrideProperties(taskRequestSchema),
+            ...gatewayProperties(),
+          },
+        },
+      },
+      {
+        name: ToolNames.runtimeContext,
+        description:
+          'Inspect the exact latest internal-AI turn context when available, or synthesize one with the same runtime prompt/tool builder, including visible tools and optional tool schemas for external-AI debugging.',
+        inputSchema: {
+          type: 'object',
+          required: ['workspaceRoot', 'taskId'],
+          additionalProperties: false,
+          properties: {
+            ...taskLocatorProperties(),
+            message: {
+              type: 'string',
+            },
+            runId: {
+              type: 'string',
+            },
+            sessionId: {
+              type: 'string',
+            },
+            requestedBy: {
+              type: 'string',
+            },
+            orchestratorPhase: {
+              type: 'string',
+              enum: ['Discovery', 'Replay', 'Mutate', 'Verify', 'Synthesis'],
+            },
+            includeSystemPrompt: {
+              type: 'boolean',
+            },
+            includeToolSchemas: {
+              type: 'boolean',
+            },
+            preferLiveContext: {
+              type: 'boolean',
+            },
+            recordEvent: {
+              type: 'boolean',
+            },
+            ...profileOverrideProperties(taskRequestSchema),
+            ...gatewayProperties(),
+          },
+        },
+      },
+      {
+        name: ToolNames.takeoverTurn,
+        description:
+          'Start an auditable external-AI takeover turn: capture the internal AI runtime context, return the exact tool/control surface the external AI can use next, and show the takeover intent in the Dev Console supervisor lane.',
+        inputSchema: {
+          type: 'object',
+          required: ['workspaceRoot', 'taskId', 'instruction'],
+          additionalProperties: false,
+          properties: {
+            ...taskLocatorProperties(),
+            instruction: {
+              type: 'string',
+              minLength: 1,
+              description:
+                'Self-instruction written by the external AI before it acts as the supervisor/developer for this turn.',
+            },
+            intent: {
+              type: 'string',
+              enum: ['inspect', 'act', 'verify', 'repair', 'promote', 'handoff'],
+              default: 'inspect',
+            },
+            observations: {
+              type: 'array',
+              items: {
+                type: 'string',
+                minLength: 1,
+              },
+              default: [],
+            },
+            completedActions: {
+              type: 'array',
+              items: {
+                type: 'string',
+                minLength: 1,
+              },
+              default: [],
+            },
+            runId: {
+              type: 'string',
+            },
+            sessionId: {
+              type: 'string',
+            },
+            requestedBy: {
+              type: 'string',
+            },
+            orchestratorPhase: {
+              type: 'string',
+              enum: ['Discovery', 'Replay', 'Mutate', 'Verify', 'Synthesis'],
+            },
+            includeSystemPrompt: {
+              type: 'boolean',
+            },
+            includeToolSchemas: {
+              type: 'boolean',
+            },
+            preferLiveContext: {
               type: 'boolean',
             },
             recordEvent: {

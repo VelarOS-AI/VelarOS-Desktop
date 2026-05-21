@@ -115,7 +115,12 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     this.root = path.resolve(options.root);
     this.policy = { ...DEFAULT_CORE_POLICY, ...(options.corePolicy ?? {}), approval: { ...DEFAULT_CORE_POLICY.approval, ...(options.corePolicy?.approval ?? {}) } };
     this.providers = options.providers ?? {};
-    this.store = new FileStore(this.root, this.policy, this.providers.fileFilter);
+    this.store = new FileStore(
+      this.root,
+      this.policy,
+      this.providers.fileFilter,
+      this.providers.command
+    );
   }
 
   public async install(plugin: WorkspacePlugin): Promise<void> {
@@ -155,6 +160,51 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     if (!snapshot.exists || snapshot.isDirectory) return snapshot;
     const adapters = await this.adapters.createAdapters(snapshot, this);
     return { ...snapshot, adapterIds: adapters.map((a) => a.id) };
+  }
+
+  private async runGit(args: string[], timeoutMs = 10_000) {
+    const command = this.providers.command;
+    if (!command) return null;
+    return command.run({
+      command: "git",
+      args,
+      cwd: this.root,
+      timeoutMs,
+    });
+  }
+
+  private async isInsideGitWorkTree(): Promise<boolean> {
+    const result = await this.runGit(["rev-parse", "--is-inside-work-tree"], 5_000);
+    return result?.exitCode === 0 && result.stdout.trim() === "true";
+  }
+
+  private async trackCreatedFilesInGit(paths: string[]): Promise<string[]> {
+    const files = [...new Set(paths)].filter(Boolean);
+    if (files.length === 0 || !(await this.isInsideGitWorkTree())) return [];
+    const result = await this.runGit(["add", "--intent-to-add", "--", ...files]);
+    if (result?.exitCode === 0) return files;
+    this.providers.logger?.warn?.("workspace.git.trackCreatedFiles.failed", {
+      files,
+      stderr: result?.stderr,
+    });
+    return [];
+  }
+
+  private async untrackCreatedFilesFromGit(paths: string[]): Promise<string[]> {
+    const files = [...new Set(paths)].filter(Boolean);
+    if (files.length === 0 || !(await this.isInsideGitWorkTree())) return [];
+    const result = await this.runGit(["rm", "--cached", "--ignore-unmatch", "--", ...files]);
+    if (result?.exitCode === 0) return files;
+    this.providers.logger?.warn?.("workspace.git.untrackCreatedFiles.failed", {
+      files,
+      stderr: result?.stderr,
+    });
+    return [];
+  }
+
+  private defaultExcludeGitignoredForRoot(root?: string): boolean | undefined {
+    const normalizedRoot = root?.trim();
+    return normalizedRoot && normalizedRoot !== "." ? false : undefined;
   }
 
   public async observe(input: ObserveInput = {}): Promise<WorkspaceSnapshot> {
@@ -209,6 +259,9 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
           regex: !!processed.regex,
           caseSensitive: processed.caseSensitive,
           include: processed.include,
+          exclude: processed.exclude,
+          excludeGitignored:
+            processed.excludeGitignored ?? this.defaultExcludeGitignoredForRoot(processed.root),
           maxResults,
           command: this.providers.command!,
           policy: this.policy,
@@ -301,6 +354,8 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       path: processed.root,
       include: processed.include,
       exclude: processed.exclude,
+      excludeGitignored:
+        processed.excludeGitignored ?? this.defaultExcludeGitignoredForRoot(processed.root),
       recursive: true,
       maxDepth: 20,
     });
@@ -496,11 +551,6 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       if (matchesAny(file, this.policy.protectedFiles)) throw new WorkspaceError("PROTECTED_FILE", `Protected file changed: ${file}`);
     }
 
-    if (risk === "high" && this.policy.approval.requireForHighRiskPatch && this.providers.approval) {
-      const approved = await this.providers.approval.approve({ action: "prepare_edit", paths: changedFiles, risk, reason: "High-risk edit prepared", data: { diff } });
-      if (!approved) throw new WorkspaceError("PERMISSION_DENIED", "High-risk edit approval denied");
-    }
-
     const tx: PreparedTransaction = {
       transactionId: id("tx"),
       status: "prepared",
@@ -523,18 +573,13 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     await this.hooks.emit("BeforeApplyEdit", this, input);
     const tx = this.transactions.get(input.transactionId);
     if (!tx) throw new WorkspaceError("INVALID_INPUT", `Unknown transaction: ${input.transactionId}`);
-    // High-risk patches already went through providers.approval in prepareEdit(); repeating
-    // the same user prompt on apply_edit blocks the agent and feels like a stuck edit flow.
-    const skipHighRiskUserApproval =
-      tx.risk === "high" &&
-      !!this.policy.approval.requireForHighRiskPatch &&
-      !!this.providers.approval;
-    await this.decide("apply_edit", tx.changedFiles, input, tx.risk, { skipHighRiskUserApproval });
+    await this.decide("apply_edit", tx.changedFiles, input, tx.risk);
     const lock = await this.locks.lock(tx.changedFiles, tx.transactionId);
     try {
       const oldRevisions: Record<string, string> = {};
       const newRevisions: Record<string, string> = {};
       const rebasedFiles = new Set<string>();
+      const createdFiles: string[] = [];
       for (let patchIndex = 0; patchIndex < tx.patches.length; patchIndex += 1) {
         let patch = tx.patches[patchIndex];
         if (patch.baseRevision) {
@@ -555,9 +600,20 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
           await this.store.remove(patch.path);
           newRevisions[patch.path] = "deleted";
         } else {
+          if (op === "create_file" || op === "rename_file_create") {
+            const beforeWrite = await this.store.snapshot(patch.path, false);
+            if (!beforeWrite.exists) createdFiles.push(patch.path);
+          }
           const snap = await this.store.write(patch.path, patch.newContent ?? "");
           newRevisions[patch.path] = snap.revision;
         }
+      }
+      const gitTrackedFiles = await this.trackCreatedFilesInGit(createdFiles);
+      if (gitTrackedFiles.length > 0) {
+        tx.metadata = {
+          ...(tx.metadata ?? {}),
+          gitTrackedFiles,
+        };
       }
       tx.status = "applied";
       tx.appliedAt = Date.now();
@@ -568,6 +624,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
         oldRevisions,
         newRevisions,
         ...(rebasedFiles.size ? { rebasedFiles: [...rebasedFiles] } : {}),
+        ...(gitTrackedFiles.length > 0 ? { gitTrackedFiles } : {}),
       };
       await this.hooks.emit("AfterApplyEdit", this, result);
       this.journal.record({ actor: "system", action: "apply_edit", transactionId: tx.transactionId, outputSummary: tx.changedFiles.join(","), risk: tx.risk });
@@ -623,8 +680,17 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
           await this.store.write(patch.path, patch.oldContent ?? "");
         }
       }
+      const gitTrackedFiles = Array.isArray(tx.metadata?.gitTrackedFiles)
+        ? tx.metadata.gitTrackedFiles.filter(isString)
+        : [];
+      const gitUntrackedFiles = await this.untrackCreatedFilesFromGit(gitTrackedFiles);
       tx.status = "rolled_back";
-      const result: RollbackResult = { status: "rolled_back", transactionId: tx.transactionId, changedFiles: tx.changedFiles };
+      const result: RollbackResult = {
+        status: "rolled_back",
+        transactionId: tx.transactionId,
+        changedFiles: tx.changedFiles,
+        ...(gitUntrackedFiles.length > 0 ? { gitUntrackedFiles } : {}),
+      };
       await this.hooks.emit("AfterRollback", this, result);
       this.journal.record({ actor: "system", action: "rollback", transactionId: tx.transactionId, outputSummary: tx.changedFiles.join(",") });
       return result;

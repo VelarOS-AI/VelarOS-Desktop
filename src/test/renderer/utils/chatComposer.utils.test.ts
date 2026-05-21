@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -7,9 +9,12 @@ import {
   getChatMessageComposerDraftText,
   getChatMessageComposerRestorableAttachments,
 } from '../../../renderer/src/utils/chat/chatComposer.utils'
+import {
+  ChatComposerImageMaxBytesPerFile,
+  ChatComposerImageMaxBytesTotal,
+  getChatComposerDraftLimitViolation,
+} from '../../../renderer/src/utils/chat/chatComposerLimits'
 import type { ChatMessage } from '../../../shared/types'
-
-import '../../../shared/extensions'
 
 function createMessage(role: ChatMessage['role'], blocks: ChatMessage['blocks']): ChatMessage {
   return {
@@ -52,6 +57,50 @@ test('buildComposerMessage records local file paths for rewind restore', async (
 
   assert.equal(attachment?.path, '/tmp/note.txt')
   assert.equal(attachment?.lastModified, 1234)
+})
+
+test('buildComposerMessage sends regular files as paths and metadata only', async () => {
+  const file = new File(['do not inline this content'], 'large.txt', {
+    type: 'text/plain',
+  })
+  Object.defineProperty(file, 'path', {
+    configurable: true,
+    value: '/tmp/large.txt',
+  })
+
+  const violation = getChatComposerDraftLimitViolation({ input: '', files: [file] })
+  const submission = await buildComposerMessage('', [file], 'zh-CN')
+  const text = submission.serialized.textBlocks.join('\n')
+
+  assert.equal(violation, null)
+  assert.match(text, /\/tmp\/large\.txt/)
+  assert.doesNotMatch(text, /do not inline this content/)
+})
+
+test('getChatComposerDraftLimitViolation rejects oversized images', () => {
+  const file = new File([new Uint8Array(ChatComposerImageMaxBytesPerFile + 1)], 'large.png', {
+    type: 'image/png',
+  })
+
+  const violation = getChatComposerDraftLimitViolation({ input: '', files: [file] })
+
+  assert.equal(violation?.kind, 'image-file')
+  assert.equal(violation?.maxBytes, ChatComposerImageMaxBytesPerFile)
+})
+
+test('getChatComposerDraftLimitViolation rejects oversized image totals', () => {
+  const imageSize = Math.floor(ChatComposerImageMaxBytesTotal / 3) + 1
+  const files = [1, 2, 3].map(
+    (index) =>
+      new File([new Uint8Array(imageSize)], `image-${index}.png`, {
+        type: 'image/png',
+      })
+  )
+
+  const violation = getChatComposerDraftLimitViolation({ input: '', files })
+
+  assert.equal(violation?.kind, 'image-total')
+  assert.equal(violation?.maxBytes, ChatComposerImageMaxBytesTotal)
 })
 
 test('getChatMessageComposerRestorableAttachments returns user attachments with paths', () => {

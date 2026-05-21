@@ -277,13 +277,6 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
-      "fingerprint": "09db9f6e7faea815",
-      "message": "src/renderer/src/components/chat/composer/ChatInputQueuePanel.tsx:104: \"index\" maps 2 outcomes through repeated if branches (0). Use a ternary expression for two-outcome mappings.",
-      "file": "src/renderer/src/components/chat/composer/ChatInputQueuePanel.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
       "fingerprint": "0ed15550c447c0b8",
       "message": "src/main/system/storage/search/Store.ts:57: \"mode\" maps 2 outcomes through repeated if branches ('content'). Use a ternary expression for two-outcome mappings.",
       "file": "src/main/system/storage/search/Store.ts"

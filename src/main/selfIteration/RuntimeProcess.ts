@@ -30,6 +30,7 @@ interface RuntimeProcessStoreOptions {
   displayName: string
   logFilePrefix: string
   buildExtraEnv?: (input: RuntimeProcessEnvInput) => Record<string, string>
+  onStateChange?: (state: RuntimeTargetProcessState) => void
 }
 
 /**
@@ -121,6 +122,7 @@ class RuntimeProcessStore {
       recentOutput: '',
       error: null,
     }
+    this.notifyStateChanged()
 
     try {
       const child = spawn(shellSpec.file, shellSpec.args, {
@@ -150,6 +152,7 @@ class RuntimeProcessStore {
         updatedAt: Date.now(),
         exitedAt: Date.now(),
       }
+      this.notifyStateChanged()
       throw error
     }
 
@@ -159,6 +162,7 @@ class RuntimeProcessStore {
       pid: (toNullable(this.child.pid)),
       updatedAt: Date.now(),
     }
+    this.notifyStateChanged()
 
     const child = this.child
     child.stdout.on('data', (chunk: Buffer | string) => {
@@ -177,6 +181,7 @@ class RuntimeProcessStore {
         updatedAt: Date.now(),
         exitedAt: Date.now(),
       }
+      this.notifyStateChanged()
       this.cleanupHandles(false)
     })
     child.on('close', (exitCode, signal) => {
@@ -190,6 +195,7 @@ class RuntimeProcessStore {
         updatedAt: exitedAt,
         exitedAt,
       }
+      this.notifyStateChanged()
       this.cleanupHandles(false)
     })
 
@@ -216,6 +222,7 @@ class RuntimeProcessStore {
       status: 'stopping',
       updatedAt: Date.now(),
     }
+    this.notifyStateChanged()
     this.appendOutput('system', `Stopping target with ${signal}.`)
 
     try {
@@ -227,6 +234,7 @@ class RuntimeProcessStore {
         error: AppError.from(error).message,
         updatedAt: Date.now(),
       }
+      this.notifyStateChanged()
     }
 
     return this.getState()
@@ -301,7 +309,12 @@ class RuntimeProcessStore {
       recentOutput: `${this.state.recentOutput}${line}`.slice(-MAX_RECENT_OUTPUT_CHARS),
       updatedAt: Date.now(),
     }
+    this.notifyStateChanged()
     this.logStream?.write(line)
+  }
+
+  private notifyStateChanged(): void {
+    this.options.onStateChange?.(this.getState())
   }
 
   /** 根据子进程句柄修正状态，避免 state 与真实进程脱节。 */
@@ -310,13 +323,11 @@ class RuntimeProcessStore {
       return this.state.status
     }
 
-    if (this.state.status === 'stopping') {
-      return 'stopping'
-    }
-
-    return !isPresent(this.child.exitCode) && !isPresent(this.child.signalCode)
-      ? 'running'
-      : this.state.status
+    return this.state.status === 'stopping'
+      ? 'stopping'
+      : !isPresent(this.child.exitCode) && !isPresent(this.child.signalCode)
+        ? 'running'
+        : this.state.status
   }
 
   /** 关闭子进程/日志句柄引用。 */

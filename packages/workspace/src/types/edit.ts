@@ -143,6 +143,8 @@ export interface RemoveImportOperation {
 
 export interface JsonPatchOperation {
   type: "json_patch";
+  /** Target JSON file path; required when no targetId is provided. */
+  path?: string;
   patches: Array<{ op: "add" | "remove" | "replace"; path: string; value?: unknown }>;
 }
 
@@ -211,6 +213,7 @@ export interface ApplyResult {
   oldRevisions: Record<string, string>;
   newRevisions: Record<string, string>;
   rebasedFiles?: string[];
+  gitTrackedFiles?: string[];
 }
 
 export interface RollbackInput {
@@ -221,4 +224,5 @@ export interface RollbackResult {
   status: "rolled_back";
   transactionId: string;
   changedFiles: string[];
+  gitUntrackedFiles?: string[];
 }

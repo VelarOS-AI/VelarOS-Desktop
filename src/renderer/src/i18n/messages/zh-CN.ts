@@ -192,8 +192,7 @@ export const zhCNMessages = {
       staticRow: '静态行',
       dividerTypography: 'Typography · Descriptions · Tag · Empty',
       titleLevel5: 'Title level 5',
-      paragraphPrefer:
-        'Paragraph：长文案请用 Paragraph + tone，而不是裸露 p + style。',
+      paragraphPrefer: 'Paragraph：长文案请用 Paragraph + tone，而不是裸露 p + style。',
       labelName: '名称',
       labelVersion: '版本',
       labelDetail: '说明',
@@ -234,8 +233,7 @@ export const zhCNMessages = {
       confirmationCardMessage: '模型请求确认组件库改动。',
     },
     businessSurfaceExample: {
-      defaultBody:
-        'default：MemoryRecordDetail 区块、Skill 编辑器等只读/表单块。',
+      defaultBody: 'default：MemoryRecordDetail 区块、Skill 编辑器等只读/表单块。',
       dangerBody: 'danger：强调破坏性或不一致状态。',
     },
     buttonAuxiliaryExample: {
@@ -299,13 +297,11 @@ export const zhCNMessages = {
       decorativeDescription: '关闭后以 role="img" 与 aria-label 暴露给辅助技术。',
     },
     overlayExample: {
-      disclosureCatalogHint:
-        'Disclosure：ToolCatalogPanel 使用 surface="muted" 分组工具。',
+      disclosureCatalogHint: 'Disclosure：ToolCatalogPanel 使用 surface="muted" 分组工具。',
       disclosureFilesystemTitle: '文件系统',
       disclosureFilesystemDescription: '绑定工作区的工具',
       enableToolAria: '启用工具',
-      disclosureCompactHint:
-        'Disclosure + CompactToolRow：轻量折叠行（成功态示例）。',
+      disclosureCompactHint: 'Disclosure + CompactToolRow：轻量折叠行（成功态示例）。',
       planUpdatedTitle: '计划已更新',
       planUpdatedDescription: '适合轻量折叠信息。',
       compactRowLabel: '完成组件库检查',
@@ -314,8 +310,7 @@ export const zhCNMessages = {
       toolCallTitle: '工具调用',
       toolCallSubtitle: '参数与结果折叠展示',
       runningDetail: '运行中',
-      collapsibleHint:
-        'CollapsibleBlockFrame：Widget 工具等调试块（可带 actions）。',
+      collapsibleHint: 'CollapsibleBlockFrame：Widget 工具等调试块（可带 actions）。',
       debugSectionTitle: '调试片段',
       expandDebug: '展开调试片段',
       collapseDebug: '折叠调试片段',
@@ -711,6 +706,13 @@ export const zhCNMessages = {
     composerQueueCount: '{count} 项',
     composerQueueAdd: '加入队列',
     composerQueueWaiting: '等待当前任务',
+    composerLimitTitle: '消息内容过长',
+    composerInputLimitReached: '已达到消息上限（最多 {max} 个字符）。',
+    composerInputLimitCounter: '{count}/{max} 个字符',
+    composerInputTooLong: '当前消息有 {count} 个字符，最多允许 {max} 个；请缩短后再发送。',
+    composerImageTooLarge: '“{name}” 大小为 {size}，单张图片最多允许 {max}。',
+    composerImagesTooLarge: '附加图片合计 {size}，最多允许 {max}。',
+    composerRequestTooLong: '本次消息会向模型请求追加 {count} 个字符，最多允许 {max} 个。',
     composerQueueNext: '即将执行',
     composerQueueQueued: '排队中',
     composerQueueDispatching: '发送中',
@@ -804,6 +806,8 @@ export const zhCNMessages = {
     openModelSettings: '前往设置',
     apiKeyInvalid: 'API Key 未配置或无效，请到 Settings > AI Model 检查当前 provider 的 API Key。',
     connectionInterrupted: '连接中断，已重试但仍未恢复。请检查网络或稍后再试。',
+    contextCapacityExceeded:
+      '模型上下文容量已满，本次请求无法发送。请缩短消息、移除较大的附件，或压缩/新建对话后再试。',
     runTerminated: '运行被终止',
     userStoppedRun: '用户中止了当前运行',
     userSwitchedSession: '用户切换了会话',
@@ -1760,6 +1764,13 @@ export const zhCNMessages = {
     supervisorLaneRefresh: '刷新监督事件',
     supervisorLaneOverviewTitle: '监督概览',
     supervisorLaneEmpty: '暂无外部 supervisor 控制事件。',
+    aiManagerHistoryTitle: 'AI 管家记录',
+    aiManagerHistoryDescription: '展示外部 AI 管家通过 CLI、HTTP 或未来 MCP 写入的指令和动作。',
+    aiManagerHistoryRefreshing: '正在刷新 AI 管家记录…',
+    aiManagerHistoryEmpty: '暂无 AI 管家 directive/action 记录。',
+    aiManagerHistorySource: '账本',
+    aiManagerDirectiveLabel: '指令',
+    aiManagerActionLabel: '动作',
     supervisorLaneSourceStream: '监督事件流',
     supervisorLaneSourceStreamDescription: '正在读取专用 supervisor 事件流。',
     supervisorLaneSourceLedger: '工作区账本兜底',
@@ -1772,9 +1783,12 @@ export const zhCNMessages = {
     supervisorLaneDetailCommand: '命令',
     supervisorLaneDetailDecision: '决定',
     supervisorLaneDetailDelivery: '投递',
+    supervisorLaneDetailDirective: '指令',
     supervisorLaneDetailEffectiveScope: '范围',
     supervisorLaneDetailForceTarget: '强制',
+    supervisorLaneDetailIntent: '意图',
     supervisorLaneDetailMessage: '消息',
+    supervisorLaneDetailModel: '模型',
     supervisorLaneDetailNextWatch: '观察',
     supervisorLaneDetailObserved: '发现',
     supervisorLaneDetailOutcome: '结论',
@@ -1791,6 +1805,10 @@ export const zhCNMessages = {
     supervisorLaneDetailRisk: '风险',
     supervisorLaneDetailRun: '运行',
     supervisorLaneDetailRuntime: '运行时',
+    supervisorLaneDetailRoutes: '入口',
+    supervisorLaneDetailSegments: '片段',
+    supervisorLaneDetailSession: '会话',
+    supervisorLaneDetailSource: '来源',
     supervisorLaneDetailStatus: '状态',
     supervisorLaneDetailStopReason: '停止原因',
     supervisorLaneDetailStopTarget: '停止目标',
@@ -1799,6 +1817,8 @@ export const zhCNMessages = {
     supervisorLaneDetailTarget: '目标',
     supervisorLaneDetailTask: '任务',
     supervisorLaneDetailTool: '工具',
+    supervisorLaneDetailTools: '工具数',
+    supervisorLaneDetailOrchestrator: '编排',
     supervisorLaneDetailVisible: '可见',
     targetChatToggle: '目标调试',
     targetChatTitle: '目标调试',
@@ -1812,7 +1832,8 @@ export const zhCNMessages = {
     targetChatRequiredTitle: '需要消息内容',
     targetChatRequiredDescription: '请先写下要发送给目标实例的调试消息。',
     targetChatUnavailableTitle: '目标不可用',
-    targetChatUnavailableDescription: '当前没有运行中的目标实例；外部任务或内部 runner 需要隔离验证时会按需创建。',
+    targetChatUnavailableDescription:
+      '当前没有运行中的目标实例；外部任务或内部 runner 需要隔离验证时会按需创建。',
     targetChatFailedTitle: '目标调试失败',
     targetChatTargetStatus: '目标',
     targetChatBranch: '分支',
@@ -2052,7 +2073,8 @@ export const zhCNMessages = {
     teamExecutionBudgetTitle: '执行步数预算',
     teamExecutionBudgetHint: '集中配置 Solo 和 Team 模式的最大执行步数。',
     teamWorkerMaxStepsLabel: '子线程默认步数',
-    teamWorkerMaxStepsHint: '每个 Team worker 默认最多执行多少轮；角色配置里的 maxSteps 可单独覆盖。',
+    teamWorkerMaxStepsHint:
+      '每个 Team worker 默认最多执行多少轮；角色配置里的 maxSteps 可单独覆盖。',
     teamMaxStepsLabel: 'Team 总步数',
     teamMaxStepsHint: '一次 Team 模式运行里所有 worker 共享的总步数预算。',
     teamWorkerIntake: '接入',
@@ -2174,7 +2196,8 @@ export const zhCNMessages = {
     embeddingProviderAuto: '自动选择',
     embeddingProviderAutoHint: '优先使用已配置的向量供应商，找不到时回退到当前供应商。',
     embeddingProviderFollowChat: '跟随当前对话供应商',
-    embeddingProviderFollowChatHint: '向量化使用与聊天页相同的供应商与凭证（由「当前供应商」解析）。',
+    embeddingProviderFollowChatHint:
+      '向量化使用与聊天页相同的供应商与凭证（由「当前供应商」解析）。',
     embeddingModelLabel: '向量模型',
     embeddingModelHint: '留空时使用当前供应商默认值。',
     embeddingModelPlaceholder: '例如 text-embedding-3-large',
@@ -2188,7 +2211,8 @@ export const zhCNMessages = {
     systemPromptAppendLabel: '附加提示词',
     systemPromptAppendHint: '这部分会追加到系统内置提示词之后，用于补充你的长期偏好或规则。',
     systemPromptAppendPlaceholder: '追加你希望长期生效的额外规则…',
-    permissionSectionDescription: '这里控制自动记忆和调试入口。会话级权限在聊天输入框的加号菜单中切换。',
+    permissionSectionDescription:
+      '这里控制自动记忆和调试入口。会话级权限在聊天输入框的加号菜单中切换。',
   },
   memory: {
     panelDescription: '查看、编辑和维护本地记忆库，让用户偏好、项目事实和任务经验可持续复用。',
@@ -2577,10 +2601,8 @@ export const zhCNMessages = {
         '搜索较早的可见聊天记录，返回匹配消息摘要和可读取的 message handle。',
       read_evidence:
         '读取 Context OS evidence ledger 中的证据记录；stale 或 reread-required 证据必须重新读文件。',
-      read_tool_payload:
-        '按 toolCallId 读取保存的工具 payload，适合在摘要不足时补取历史工具结果。',
-      search_terminal_output:
-        '搜索保存的内部终端日志片段；工作区当前状态仍需用工作区工具确认。',
+      read_tool_payload: '按 toolCallId 读取保存的工具 payload，适合在摘要不足时补取历史工具结果。',
+      search_terminal_output: '搜索保存的内部终端日志片段；工作区当前状态仍需用工作区工具确认。',
       enable_tool_categories:
         '向用户申请加载非插件工具分类；Office/Browser/Widget 必须由用户在聊天页手动开启。',
       disable_tool_categories:

@@ -56,6 +56,28 @@ function runTaskTools(args: string[]): Promise<string> {
   })
 }
 
+function runAiManagerCli(args: string[]): Promise<string> {
+  return new Promise((resolveRun, rejectRun) => {
+    execFile(
+      'node',
+      ['scripts/ai-manager/manager-cli.mjs', ...args],
+      {
+        cwd: process.cwd(),
+        encoding: 'utf-8',
+        timeout: 10_000,
+      },
+      (error, stdout, stderr) => {
+        if (error) {
+          rejectRun(new Error([error.message, stderr].filter(Boolean).join('\n')))
+          return
+        }
+
+        resolveRun(stdout)
+      }
+    )
+  })
+}
+
 function readJsonBody(request: IncomingMessage): Promise<Record<string, unknown>> {
   return new Promise((resolveBody, rejectBody) => {
     const chunks: Buffer[] = []
@@ -450,6 +472,8 @@ test('self-iteration task-client overlays runtime profiles from CLI flags', asyn
           workspaceRoot,
           '--agent-mode',
           'team',
+          '--orchestrator-mode',
+          'on',
           '--provider',
           'openrouter',
           '--model',
@@ -498,6 +522,7 @@ test('self-iteration task-client overlays runtime profiles from CLI flags', asyn
         assert.equal(seen.length, 1)
         assert.deepEqual(seen[0].executionProfile, {
           agentMode: 'team',
+          orchestratorMode: 'on',
           providerId: 'openrouter',
           modelId: 'openrouter/auto',
           teamProfileId: 'builtin:openrouter',
@@ -567,6 +592,7 @@ test('self-iteration task-tools lists MCP-style supervisor tools', async () => {
   assert.ok(payload.tools.some((tool) => tool.name === 'velaros_self_iteration_supervise_loop'))
   assert.ok(payload.tools.some((tool) => tool.name === 'velaros_self_iteration_append_message'))
   assert.ok(payload.tools.some((tool) => tool.name === 'velaros_self_iteration_probe_tool'))
+  assert.ok(payload.tools.some((tool) => tool.name === 'velaros_self_iteration_takeover_turn'))
   assert.ok(payload.tools.some((tool) => tool.name === 'velaros_self_iteration_provide_approval'))
   assert.ok(
     payload.tools.some((tool) => tool.name === 'velaros_self_iteration_set_execution_profile')
@@ -585,6 +611,7 @@ test('self-iteration task-tools lists MCP-style supervisor tools', async () => {
   assert.ok(payload.tools.some((tool) => tool.name === 'velaros_self_iteration_abort_run'))
   assert.ok(executionProfileSchema)
   assert.deepEqual(executionProfileSchema.required, ['agentMode'])
+  assert.ok(executionProfileSchema.properties?.orchestratorMode)
   assert.ok(submitTool?.inputSchema.properties?.executionProfile)
   assert.ok(repairTool?.inputSchema.properties?.executionProfile)
   assert.equal(JSON.stringify(submitRequestSchema).includes('#/$defs'), false)
@@ -1273,6 +1300,593 @@ test('self-iteration task-client probes internal tools through app gateway', asy
     assert.equal(seenBodies.length, 2)
     assert.equal(seenBodies[1].toolName, 'run_command')
     assert.deepEqual(seenBodies[1].args, { command: 'pwd' })
+  } finally {
+    server.close()
+    rmSync(workspaceRoot, { recursive: true, force: true })
+  }
+})
+
+test('self-iteration task-client inspects internal runtime context through app gateway', async () => {
+  const workspaceRoot = createWorkspaceRoot()
+  const seenBodies: Array<Record<string, unknown>> = []
+  const server = createServer((request, response) => {
+    void (async () => {
+      const url = new URL(request.url ?? '/', 'http://127.0.0.1')
+      if (request.method === 'POST' && url.pathname === '/tasks/self-task-client/runtime-context') {
+        const body = await readJsonBody(request)
+        const executionProfile =
+          body.executionProfile && typeof body.executionProfile === 'object'
+            ? (body.executionProfile as Record<string, unknown>)
+            : {}
+        seenBodies.push(body)
+        writeJsonResponse(response, {
+          ok: true,
+          runtimeContext: {
+            schemaVersion: 1,
+            kind: 'velaros.selfIterationRuntimeContextProbe',
+            generatedAt: '2026-05-19T00:00:04.500Z',
+            taskId: 'self-task-client',
+            workspaceRoot: body.workspaceRoot,
+            runId: body.runId ?? 'run-client',
+            sessionId: body.sessionId ?? 'gateway:self-task-client',
+            requestedBy: body.requestedBy ?? null,
+            source: 'synthetic-probe',
+            executionId: null,
+            agentMode: executionProfile.agentMode ?? 'solo',
+            orchestratorMode: executionProfile.orchestratorMode ?? 'off',
+            orchestratorPhase: body.orchestratorPhase ?? null,
+            promptFeatures: [],
+            enabledToolCategories: ['general', 'workspace-inspect'],
+            allowedTools: ['read_file'],
+            toolCount: 1,
+            tools: [],
+            model: null,
+            turnContext: null,
+            systemPrompt: 'runtime prompt',
+            systemPromptPreview: 'runtime prompt',
+            messages: [],
+            promptSegmentCount: 1,
+            skippedPromptSegmentCount: 0,
+            devEnvironmentContext: null,
+            event: null,
+            nextActions: [],
+          },
+        })
+        return
+      }
+      response.writeHead(404)
+      response.end()
+    })()
+  })
+
+  await new Promise<void>((resolveListen) => {
+    server.listen(0, '127.0.0.1', resolveListen)
+  })
+
+  try {
+    const address = server.address()
+    assert.equal(typeof address, 'object')
+    assert.ok(address)
+    const url = `http://127.0.0.1:${(address as AddressInfo).port}`
+    const output = await runTaskClient([
+      'runtime-context',
+      '--url',
+      url,
+      '--workspace-root',
+      workspaceRoot,
+      '--task-id',
+      'self-task-client',
+      '--message',
+      '站在内部 AI 视角分析问题。',
+      '--agent-mode',
+      'solo',
+      '--orchestrator-mode',
+      'on',
+      '--orchestrator-phase',
+      'Discovery',
+      '--force-synthetic-context',
+      '--no-tool-schemas',
+      '--requested-by',
+      'external-ai',
+      '--json',
+    ])
+    const payload = JSON.parse(output) as {
+      kind: string
+      runtimeContext: {
+        promptSegmentCount: number
+        source: string
+      }
+    }
+
+    assert.equal(payload.kind, 'velaros.selfIterationTaskClientRuntimeContextRun')
+    assert.equal(payload.runtimeContext.source, 'synthetic-probe')
+    assert.equal(payload.runtimeContext.promptSegmentCount, 1)
+    assert.equal(seenBodies.length, 1)
+    assert.equal(seenBodies[0].workspaceRoot, workspaceRoot)
+    assert.equal(seenBodies[0].message, '站在内部 AI 视角分析问题。')
+    assert.deepEqual(seenBodies[0].executionProfile, {
+      agentMode: 'solo',
+      orchestratorMode: 'on',
+    })
+    assert.equal(seenBodies[0].orchestratorPhase, 'Discovery')
+    assert.equal(seenBodies[0].preferLiveContext, false)
+    assert.equal(seenBodies[0].includeToolSchemas, false)
+  } finally {
+    server.close()
+    rmSync(workspaceRoot, { recursive: true, force: true })
+  }
+})
+
+test('self-iteration task-client starts external AI takeover turns through app gateway', async () => {
+  const workspaceRoot = createWorkspaceRoot()
+  const seenBodies: Array<Record<string, unknown>> = []
+  const server = createServer((request, response) => {
+    void (async () => {
+      const url = new URL(request.url ?? '/', 'http://127.0.0.1')
+      if (request.method === 'POST' && url.pathname === '/tasks/self-task-client/takeover-turn') {
+        const body = await readJsonBody(request)
+        seenBodies.push(body)
+        writeJsonResponse(response, {
+          ok: true,
+          takeoverTurn: {
+            schemaVersion: 1,
+            kind: 'velaros.selfIterationSupervisorTakeoverTurn',
+            generatedAt: '2026-05-19T00:00:05.000Z',
+            taskId: 'self-task-client',
+            workspaceRoot: body.workspaceRoot,
+            runId: body.runId ?? 'run-client',
+            sessionId: body.sessionId ?? 'gateway:self-task-client',
+            requestedBy: body.requestedBy ?? null,
+            instruction: body.instruction,
+            intent: body.intent ?? 'inspect',
+            observations: body.observations ?? [],
+            completedActions: body.completedActions ?? [],
+            runtimeContext: {
+              schemaVersion: 1,
+              kind: 'velaros.selfIterationRuntimeContextProbe',
+              generatedAt: '2026-05-19T00:00:04.500Z',
+              taskId: 'self-task-client',
+              workspaceRoot: body.workspaceRoot,
+              runId: body.runId ?? 'run-client',
+              sessionId: body.sessionId ?? 'gateway:self-task-client',
+              requestedBy: body.requestedBy ?? null,
+              source: 'synthetic-probe',
+              executionId: null,
+              agentMode: 'solo',
+              orchestratorMode: 'on',
+              orchestratorPhase: null,
+              promptFeatures: [],
+              enabledToolCategories: ['general', 'workspace-inspect'],
+              allowedTools: ['read_file'],
+              toolCount: 1,
+              tools: [],
+              model: null,
+              turnContext: null,
+              systemPrompt: 'runtime prompt',
+              systemPromptPreview: 'runtime prompt',
+              messages: [],
+              promptSegmentCount: 1,
+              skippedPromptSegmentCount: 0,
+              devEnvironmentContext: null,
+              event: null,
+              nextActions: [],
+            },
+            actionRoutes: [
+              {
+                action: 'probe-tool',
+                method: 'POST',
+                path: '/tasks/self-task-client/tool-probe',
+                description: 'Probe one tool.',
+                requiredFields: ['workspaceRoot', 'toolName'],
+              },
+            ],
+            takeoverProtocol: ['inspect context', 'probe tools'],
+            event: null,
+            nextActions: [],
+          },
+        })
+        return
+      }
+      response.writeHead(404)
+      response.end()
+    })()
+  })
+
+  await new Promise<void>((resolveListen) => {
+    server.listen(0, '127.0.0.1', resolveListen)
+  })
+
+  try {
+    const address = server.address()
+    assert.equal(typeof address, 'object')
+    assert.ok(address)
+    const url = `http://127.0.0.1:${(address as AddressInfo).port}`
+    const output = await runTaskClient([
+      'takeover-turn',
+      '--url',
+      url,
+      '--workspace-root',
+      workspaceRoot,
+      '--task-id',
+      'self-task-client',
+      '--instruction',
+      '外部 AI 接管下一轮调试并先验证工具。',
+      '--intent',
+      'act',
+      '--observation',
+      '内部 AI 需要工具验证。',
+      '--completed-action',
+      '已读取 runtime context。',
+      '--agent-mode',
+      'solo',
+      '--orchestrator-mode',
+      'on',
+      '--requested-by',
+      'external-ai',
+      '--json',
+    ])
+    const payload = JSON.parse(output) as {
+      kind: string
+      takeoverTurn: {
+        intent: string
+        runtimeContext: {
+          source: string
+        }
+        actionRoutes: unknown[]
+      }
+    }
+
+    assert.equal(payload.kind, 'velaros.selfIterationTaskClientTakeoverTurnRun')
+    assert.equal(payload.takeoverTurn.intent, 'act')
+    assert.equal(payload.takeoverTurn.runtimeContext.source, 'synthetic-probe')
+    assert.equal(payload.takeoverTurn.actionRoutes.length, 1)
+    assert.equal(seenBodies.length, 1)
+    assert.equal(seenBodies[0].instruction, '外部 AI 接管下一轮调试并先验证工具。')
+    assert.equal(seenBodies[0].intent, 'act')
+    assert.deepEqual(seenBodies[0].observations, ['内部 AI 需要工具验证。'])
+    assert.deepEqual(seenBodies[0].completedActions, ['已读取 runtime context。'])
+    assert.deepEqual(seenBodies[0].executionProfile, {
+      agentMode: 'solo',
+      orchestratorMode: 'on',
+    })
+  } finally {
+    server.close()
+    rmSync(workspaceRoot, { recursive: true, force: true })
+  }
+})
+
+test('ai-manager CLI submits stable manager directives through app gateway', async () => {
+  const workspaceRoot = createWorkspaceRoot()
+  const seenBodies: Array<Record<string, unknown>> = []
+  const seenActionBodies: Array<Record<string, unknown>> = []
+  const server = createServer((request, response) => {
+    void (async () => {
+      const url = new URL(request.url ?? '/', 'http://127.0.0.1')
+      if (request.method === 'GET' && url.pathname === '/ai-manager/manifest') {
+        writeJsonResponse(response, {
+          ok: true,
+          manifest: {
+            schemaVersion: 1,
+            kind: 'velaros.aiManagerManifest',
+            generatedAt: '2026-05-19T00:00:05.000Z',
+            managerId: 'velaros-ai-manager',
+            title: 'VelarOS AI Manager Control Plane',
+            description: 'Test manifest.',
+            backends: [],
+            transports: [],
+            capabilities: [],
+            policy: {
+              auditRequired: true,
+              directiveEntryAction: 'takeover-turn',
+              defaultActor: {
+                id: 'external-ai',
+                kind: 'external-ai',
+              },
+              supportedIntents: ['inspect', 'act'],
+            },
+          },
+        })
+        return
+      }
+      if (request.method === 'POST' && url.pathname === '/ai-manager/directives') {
+        const body = await readJsonBody(request)
+        seenBodies.push(body)
+        writeJsonResponse(response, {
+          ok: true,
+          directive: {
+            schemaVersion: 1,
+            kind: 'velaros.aiManagerDirectiveResult',
+            generatedAt: '2026-05-19T00:00:05.500Z',
+            directiveId: 'directive-test',
+            managerId: 'velaros-ai-manager',
+            backend: 'self-iteration',
+            actor: body.actor,
+            target: body.target,
+            instruction: body.instruction,
+            intent: body.intent,
+            runtimeContext: {
+              source: 'synthetic-probe',
+            },
+            takeoverTurn: null,
+            actionRoutes: [],
+            nextActions: [],
+          },
+        })
+        return
+      }
+      if (request.method === 'GET' && url.pathname === '/ai-manager/directives') {
+        writeJsonResponse(response, {
+          ok: true,
+          history: {
+            schemaVersion: 1,
+            kind: 'velaros.aiManagerDirectiveHistory',
+            generatedAt: '2026-05-19T00:00:06.000Z',
+            workspaceRoot: url.searchParams.get('workspaceRoot'),
+            limit: Number(url.searchParams.get('limit') ?? 50),
+            recordCount: 1,
+            records: [
+              {
+                schemaVersion: 1,
+                kind: 'velaros.aiManagerDirectiveRecord',
+                generatedAt: '2026-05-19T00:00:06.000Z',
+                directiveId: 'directive-test',
+                managerId: 'velaros-ai-manager',
+                backend: 'self-iteration',
+                status: 'completed',
+                createdAt: '2026-05-19T00:00:05.500Z',
+                updatedAt: '2026-05-19T00:00:06.000Z',
+                completedAt: '2026-05-19T00:00:06.000Z',
+                actor: {
+                  id: 'codex-supervisor',
+                  kind: 'external-ai',
+                },
+                target: {
+                  kind: 'self-iteration-task',
+                  workspaceRoot: url.searchParams.get('workspaceRoot'),
+                  taskId: 'self-task-client',
+                },
+                instruction: '外部 AI 作为管家接管这轮调试。',
+                intent: 'act',
+                request: {},
+                result: null,
+                error: null,
+                artifacts: {
+                  recordJson: '.velaros/ai-manager/directives/directive-test.json',
+                },
+              },
+            ],
+          },
+        })
+        return
+      }
+      if (request.method === 'POST' && url.pathname === '/ai-manager/actions') {
+        const body = await readJsonBody(request)
+        const params = body.params as { toolName?: unknown } | undefined
+        seenActionBodies.push(body)
+        writeJsonResponse(response, {
+          ok: true,
+          action: {
+            schemaVersion: 1,
+            kind: 'velaros.aiManagerActionResult',
+            generatedAt: '2026-05-19T00:00:06.500Z',
+            actionId: 'action-test',
+            directiveId: body.directiveId,
+            managerId: 'velaros-ai-manager',
+            backend: 'self-iteration',
+            actor: body.actor,
+            target: body.target,
+            action: body.action,
+            capabilityId: `self-iteration.${body.action}`,
+            status: 'completed',
+            outputKind: 'velaros.selfIterationToolProbe',
+            output: {
+              status: 'passed',
+              toolName: params?.toolName,
+            },
+            nextActions: [],
+          },
+        })
+        return
+      }
+      if (request.method === 'GET' && url.pathname === '/ai-manager/actions') {
+        writeJsonResponse(response, {
+          ok: true,
+          history: {
+            schemaVersion: 1,
+            kind: 'velaros.aiManagerActionHistory',
+            generatedAt: '2026-05-19T00:00:07.000Z',
+            workspaceRoot: url.searchParams.get('workspaceRoot'),
+            limit: Number(url.searchParams.get('limit') ?? 50),
+            recordCount: 1,
+            records: [
+              {
+                schemaVersion: 1,
+                kind: 'velaros.aiManagerActionRecord',
+                generatedAt: '2026-05-19T00:00:07.000Z',
+                actionId: 'action-test',
+                directiveId: url.searchParams.get('directiveId'),
+                managerId: 'velaros-ai-manager',
+                backend: 'self-iteration',
+                status: 'completed',
+                createdAt: '2026-05-19T00:00:06.500Z',
+                updatedAt: '2026-05-19T00:00:07.000Z',
+                completedAt: '2026-05-19T00:00:07.000Z',
+                actor: {
+                  id: 'codex-supervisor',
+                  kind: 'external-ai',
+                },
+                target: {
+                  kind: 'self-iteration-task',
+                  workspaceRoot: url.searchParams.get('workspaceRoot'),
+                  taskId: 'self-task-client',
+                },
+                action: 'probe-tool',
+                capabilityId: 'self-iteration.probe-tool',
+                request: {},
+                result: null,
+                error: null,
+                artifacts: {
+                  recordJson: '.velaros/ai-manager/actions/action-test.json',
+                },
+              },
+            ],
+          },
+        })
+        return
+      }
+      response.writeHead(404)
+      response.end()
+    })()
+  })
+
+  await new Promise<void>((resolveListen) => {
+    server.listen(0, '127.0.0.1', resolveListen)
+  })
+
+  try {
+    const address = server.address()
+    assert.equal(typeof address, 'object')
+    assert.ok(address)
+    const url = `http://127.0.0.1:${(address as AddressInfo).port}`
+    const manifestOutput = await runAiManagerCli(['manifest', '--url', url, '--json'])
+    const manifestPayload = JSON.parse(manifestOutput) as {
+      manifest: {
+        kind: string
+      }
+    }
+    assert.equal(manifestPayload.manifest.kind, 'velaros.aiManagerManifest')
+
+    const directiveOutput = await runAiManagerCli([
+      'directive',
+      '--url',
+      url,
+      '--workspace-root',
+      workspaceRoot,
+      '--task-id',
+      'self-task-client',
+      '--instruction',
+      '外部 AI 作为管家接管这轮调试。',
+      '--intent',
+      'act',
+      '--actor-id',
+      'codex-supervisor',
+      '--observation',
+      '需要先确认内部工具。',
+      '--json',
+    ])
+    const directivePayload = JSON.parse(directiveOutput) as {
+      directive: {
+        kind: string
+        intent: string
+      }
+    }
+
+    assert.equal(directivePayload.directive.kind, 'velaros.aiManagerDirectiveResult')
+    assert.equal(directivePayload.directive.intent, 'act')
+    assert.equal(seenBodies.length, 1)
+    assert.deepEqual(seenBodies[0].target, {
+      kind: 'self-iteration-task',
+      workspaceRoot,
+      taskId: 'self-task-client',
+    })
+    assert.deepEqual(seenBodies[0].actor, {
+      id: 'codex-supervisor',
+      kind: 'external-ai',
+    })
+    assert.equal(seenBodies[0].instruction, '外部 AI 作为管家接管这轮调试。')
+    assert.deepEqual(seenBodies[0].observations, ['需要先确认内部工具。'])
+
+    const historyOutput = await runAiManagerCli([
+      'history',
+      '--url',
+      url,
+      '--workspace-root',
+      workspaceRoot,
+      '--task-id',
+      'self-task-client',
+      '--limit',
+      '10',
+      '--json',
+    ])
+    const historyPayload = JSON.parse(historyOutput) as {
+      history: {
+        kind: string
+        limit: number
+        records: Array<{
+          directiveId: string
+        }>
+      }
+    }
+
+    assert.equal(historyPayload.history.kind, 'velaros.aiManagerDirectiveHistory')
+    assert.equal(historyPayload.history.limit, 10)
+    assert.equal(historyPayload.history.records[0].directiveId, 'directive-test')
+
+    const actionOutput = await runAiManagerCli([
+      'action',
+      '--url',
+      url,
+      '--workspace-root',
+      workspaceRoot,
+      '--task-id',
+      'self-task-client',
+      '--action',
+      'probe-tool',
+      '--directive-id',
+      'directive-test',
+      '--params-json',
+      JSON.stringify({
+        toolName: 'read_file',
+        args: {
+          path: 'package.json',
+        },
+      }),
+      '--json',
+    ])
+    const actionPayload = JSON.parse(actionOutput) as {
+      action: {
+        kind: string
+        action: string
+        outputKind: string
+      }
+    }
+
+    assert.equal(actionPayload.action.kind, 'velaros.aiManagerActionResult')
+    assert.equal(actionPayload.action.action, 'probe-tool')
+    assert.equal(actionPayload.action.outputKind, 'velaros.selfIterationToolProbe')
+    assert.equal(seenActionBodies.length, 1)
+    assert.equal(seenActionBodies[0].directiveId, 'directive-test')
+    assert.equal(seenActionBodies[0].action, 'probe-tool')
+    assert.deepEqual(seenActionBodies[0].params, {
+      toolName: 'read_file',
+      args: {
+        path: 'package.json',
+      },
+    })
+
+    const actionHistoryOutput = await runAiManagerCli([
+      'action-history',
+      '--url',
+      url,
+      '--workspace-root',
+      workspaceRoot,
+      '--task-id',
+      'self-task-client',
+      '--directive-id',
+      'directive-test',
+      '--json',
+    ])
+    const actionHistoryPayload = JSON.parse(actionHistoryOutput) as {
+      history: {
+        kind: string
+        records: Array<{
+          actionId: string
+        }>
+      }
+    }
+
+    assert.equal(actionHistoryPayload.history.kind, 'velaros.aiManagerActionHistory')
+    assert.equal(actionHistoryPayload.history.records[0].actionId, 'action-test')
   } finally {
     server.close()
     rmSync(workspaceRoot, { recursive: true, force: true })

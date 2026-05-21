@@ -11,6 +11,8 @@ export interface RipgrepSearchContext {
   regex: boolean;
   caseSensitive?: boolean;
   include?: string[];
+  exclude?: string[];
+  excludeGitignored?: boolean;
   maxResults: number;
   command: CommandProvider;
   policy: CorePolicy;
@@ -31,6 +33,29 @@ interface RgMessage {
 interface RipgrepSearchResult {
   hits: SearchHit[] | null;
   toolRequirements?: CommandToolRequirement[];
+}
+
+function normalizeGlobList(values: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const globs: string[] = [];
+  for (const value of values) {
+    const glob = value.trim();
+    if (!glob || seen.has(glob)) continue;
+    seen.add(glob);
+    globs.push(glob);
+  }
+  return globs;
+}
+
+function toRipgrepExcludeGlob(pattern: string): string {
+  const glob = pattern.trim();
+  return glob.startsWith("!") ? glob : `!${glob}`;
+}
+
+function expandDirectoryExcludeGlob(pattern: string): string[] {
+  if (!pattern.endsWith("/**")) return [pattern];
+  const base = pattern.slice(0, -3);
+  return base ? [base, pattern] : [pattern];
 }
 
 /** Exported for tests (`dist/search/ripgrep.js`). */
@@ -86,19 +111,19 @@ export function parseRipgrepJsonLines(stdout: string, maxResults: number): Searc
  */
 export async function searchWithRipgrep(ctx: RipgrepSearchContext): Promise<RipgrepSearchResult> {
   const maxResults = Math.min(Math.max(1, ctx.maxResults), 500);
-  const args: string[] = [
-    "--json",
-    "--max-columns",
-    "400",
-    "--threads",
-    "4",
-    "--hidden",
-    "--glob",
-    "!.git/*",
-  ];
+  const args: string[] = ["--json", "--max-columns", "400", "--threads", "4", "--hidden"];
+  if (Object.is(ctx.excludeGitignored, false)) args.push("--no-ignore");
 
-  for (const g of ctx.include ?? []) {
-    if (g.trim()) args.push("--glob", g);
+  for (const g of normalizeGlobList(ctx.include ?? [])) {
+    args.push("--glob", g);
+  }
+
+  const excludes = normalizeGlobList([
+    ...ctx.policy.readDeny.flatMap(expandDirectoryExcludeGlob),
+    ...(ctx.exclude ?? []).flatMap(expandDirectoryExcludeGlob),
+  ]);
+  for (const g of excludes) {
+    args.push("--glob", toRipgrepExcludeGlob(g));
   }
 
   if (!ctx.regex) args.push("--fixed-strings");

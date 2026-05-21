@@ -49,6 +49,8 @@ interface NonConnectionApiErrorMatcher {
 const NonConnectionApiErrorMessageMatchers: NonConnectionApiErrorMatcher[] = [
   { pattern: /check your plan and billing/i, reason: 'billing' },
   { pattern: /context length/i, reason: 'context-length' },
+  { pattern: /context window/i, reason: 'context-length' },
+  { pattern: /maximum context/i, reason: 'context-length' },
   { pattern: /exceeded your current quota/i, reason: 'quota' },
   { pattern: /401\s+unauthorized/i, reason: 'unauthorized' },
   { pattern: /403\s+forbidden/i, reason: 'forbidden' },
@@ -67,6 +69,7 @@ const NonConnectionApiErrorMessageMatchers: NonConnectionApiErrorMatcher[] = [
   { pattern: /permission denied/i, reason: 'permission-denied' },
   { pattern: /permission_denied/i, reason: 'permission-denied' },
   { pattern: /rate limit/i, reason: 'rate-limit' },
+  { pattern: /too many tokens/i, reason: 'context-length' },
   { pattern: /too many requests/i, reason: 'rate-limit' },
   { pattern: /unauthorized/i, reason: 'unauthorized' },
 ]
@@ -166,9 +169,9 @@ class RetryPolicy {
 
     const isArgsValidationFailure = appError.message.includes('Tool arguments validation failed')
 
-    if (!isArgsValidationFailure && (!!options.hasVisibleOutput?.())) {
-        return false
-      }
+    if (!isArgsValidationFailure && !!options.hasVisibleOutput?.()) {
+      return false
+    }
 
     if (
       this.hasExplicitNonConnectionApiFailure(error) ||
@@ -247,9 +250,11 @@ class RetryPolicy {
       }
       return [
         error.name,
-        error.message,isString(withCause.code) ? withCause.code : null,
+        error.message,
+        isString(withCause.code) ? withCause.code : null,
         this.buildErrorFingerprint(withCause.cause, depth + 1),
-        this.buildErrorFingerprint(withCause.lastError, depth + 1),isArray(withCause.errors)
+        this.buildErrorFingerprint(withCause.lastError, depth + 1),
+        isArray(withCause.errors)
           ? withCause.errors
               .map((nestedError) => this.buildErrorFingerprint(nestedError, depth + 1))
               .filter(Boolean)
@@ -262,10 +267,17 @@ class RetryPolicy {
 
     if (isObject(error)) {
       const record = error as Record<string, unknown>
-      return [isString(record.name) ? record.name : null,isString(record.type) ? record.type : null,isString(record.code) ? record.code : null,isString(record.message) ? record.message : null,isNumber(record.status) ? String(record.status) : null,isNumber(record.statusCode) ? String(record.statusCode) : null,
+      return [
+        isString(record.name) ? record.name : null,
+        isString(record.type) ? record.type : null,
+        isString(record.code) ? record.code : null,
+        isString(record.message) ? record.message : null,
+        isNumber(record.status) ? String(record.status) : null,
+        isNumber(record.statusCode) ? String(record.statusCode) : null,
         this.buildErrorFingerprint(record.cause, depth + 1),
         this.buildErrorFingerprint(record.error, depth + 1),
-        this.buildErrorFingerprint(record.lastError, depth + 1),isArray(record.errors)
+        this.buildErrorFingerprint(record.lastError, depth + 1),
+        isArray(record.errors)
           ? record.errors
               .map((nestedError) => this.buildErrorFingerprint(nestedError, depth + 1))
               .filter(Boolean)
@@ -395,10 +407,5 @@ class RetryPolicy {
   }
 }
 
-export {
-  AiSdkMaxRetries,
-  type ConnectionRetryOptions,
-  MaxConnectionRetryAttempts,
-  RetryPolicy,
-}
+export { AiSdkMaxRetries, type ConnectionRetryOptions, MaxConnectionRetryAttempts, RetryPolicy }
 export { RetryPolicy as AgentConnectionRetryHelper }

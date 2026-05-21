@@ -50,6 +50,20 @@
   box-shadow: none;
 }
 
+.limitMessage,
+.limitMessageError {
+  font-size: 11px;
+  line-height: var(--ui-line-compact);
+}
+
+.limitMessage {
+  color: var(--foreground-tertiary);
+}
+
+.limitMessageError {
+  color: var(--status-red);
+}
+
 .continueText {
   height: 28px;
   padding-inline: 8px;

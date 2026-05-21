@@ -2,6 +2,7 @@ import { loadConfig } from '../../config/loadConfig'
 import { resolveBaselinePath, runArchGuard } from '../../core/runner'
 import type { Reporter } from '../../reporters/types'
 import { type ParsedArgs, resolveCliFix, toBoolean, toString, toStringArray } from '../argv'
+import { applyCliFileScope } from '../fileScope'
 
 /**
  * `arch-guard verify`：CI / AI agent 友好的短输出。
@@ -23,12 +24,13 @@ async function verifyCommand(args: ParsedArgs): Promise<number> {
     configPath: toString(args.options.config),
     rootDir: toString(args.options.root),
   })
+  const fileScope = applyCliFileScope(config, args)
 
   const asJson = toBoolean(args.options.json)
   const silentReporter: Reporter = { name: 'silent', report() {} }
 
   const result = await runArchGuard({
-    config,
+    config: fileScope.config,
     filter: {
       only: toStringArray(args.options.only),
       skip: toStringArray(args.options.skip),
@@ -40,6 +42,7 @@ async function verifyCommand(args: ParsedArgs): Promise<number> {
     baselinePath: toString(args.options['baseline-path']) ?? resolveBaselinePath(config.rootDir),
     warnStaleBaseline: false,
     fix: resolveCliFix(args),
+    fileScopeActive: fileScope.active,
   })
 
   const summary = result.aggregate.summary()
@@ -69,9 +72,7 @@ async function verifyCommand(args: ParsedArgs): Promise<number> {
     return 0
   }
 
-  const failing = failingChecks
-    .map((failing) => `${failing.id}(${failing.violations})`)
-    .join(', ')
+  const failing = failingChecks.map((failing) => `${failing.id}(${failing.violations})`).join(', ')
   console.info(
     `arch-guard: FAIL — ${summary.failingChecks}/${summary.totalChecks} checks failing, ${summary.totalViolations} violation(s). Failing: ${failing}.`
   )

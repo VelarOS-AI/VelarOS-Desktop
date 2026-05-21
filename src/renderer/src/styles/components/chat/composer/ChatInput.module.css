@@ -445,6 +445,19 @@
   @apply opacity-50;
 }
 
+.limitMessage {
+  display: block;
+  padding-inline: var(--chat-input-content-pad-x);
+  padding-top: 3px;
+  color: var(--foreground-tertiary);
+  font-size: 11px;
+  line-height: var(--ui-line-compact);
+}
+
+.limitMessageError {
+  color: var(--status-red);
+}
+
 .toolbar {
   @apply flex items-center justify-between gap-3;
   padding-inline: var(--chat-input-content-pad-x);

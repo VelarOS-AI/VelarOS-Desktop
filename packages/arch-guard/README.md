@@ -33,7 +33,22 @@
 - 内置 check 只能是所有 JS/TS 项目都适用的基础检查；项目策略型 checks 放入对应 plugin。
 - baseline 文件路径、严重级映射、reporter 选择由调用方决定，引擎不约定单一全局位置。
 - 普通 `run` 在完整检查时会自动移除已经不再命中的 baseline 条目；`--only` / `--skip` / `--tag` 过滤运行不会清理，避免误删未执行规则的历史项。
+- 指定文件、目录、glob 或 changed-files 的局部运行也不会清理 baseline，避免把未扫描文件误判为已修复。
 - `rules['check/id'] = false` 与 `severity: 'off'` 等价，都会从本次运行中关闭该 check；`list` / `explain` 展示的是合并 plugin defaults 与用户配置后的有效 severity。
+
+## CLI 文件范围
+
+`run` 和 `verify` 支持像 ESLint 一样按文件范围执行：
+
+```bash
+arch-guard src/main/foo.ts packages/core/src
+arch-guard run --file src/main/foo.ts --file 'packages/core/src/**/*.ts'
+arch-guard verify --changed
+arch-guard run --changed --base main
+arch-guard run --staged
+```
+
+局部模式会把扫描根缩到相关目录，并继续遵守 config 里的 `files.roots`、`files.extensions` 和 `files.excludePatterns`。
 
 ## 自动修复（autofix）
 
@@ -85,11 +100,11 @@ export default defineConfig({
 
 scope 语义：
 
-| 写法 | 匹配 |
-| --- | --- |
-| 完整 `checkId`（如 `velaros/code-style/…`） | `Violation.checkId` |
-| `rule:<suffix>` | `Violation.ruleId` 与该串全等或以 `/<suffix>` 结尾 |
-| `*`（慎用） | 任意 check ，理由须更长 |
+| 写法                                        | 匹配                                               |
+| ------------------------------------------- | -------------------------------------------------- |
+| 完整 `checkId`（如 `velaros/code-style/…`） | `Violation.checkId`                                |
+| `rule:<suffix>`                             | `Violation.ruleId` 与该串全等或以 `/<suffix>` 结尾 |
+| `*`（慎用）                                 | 任意 check ，理由须更长                            |
 
 逗号分隔多 scope。
 

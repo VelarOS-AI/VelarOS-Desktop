@@ -127,6 +127,10 @@ class MainComposition {
         executionRuntime.executionService,
         new SelfIterationToolProbeService({
           contextHelper: executionRuntime.contextHelper,
+          runContextHelper: executionRuntime.runContextHelper,
+          codingContextCoordinator: executionRuntime.codingContextCoordinator,
+          runtimeHelper: executionRuntime.runtimeHelper,
+          executionService: executionRuntime.executionService,
           soloModeProfile: executionRuntime.soloModeProfile,
           toolRegistry,
           memoryDomainService: memoryRuntime.memoryDomainService,

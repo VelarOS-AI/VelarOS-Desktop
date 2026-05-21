@@ -884,6 +884,105 @@ test('SelfIterationHeadlessRunnerAdapter routes team profile through team runtim
   assert.equal(captured.teamRunParams?.config.teamModelMatrix?.balanced.planner.provider, 'auto')
 })
 
+test('SelfIterationHeadlessRunnerAdapter routes solo orchestrator profile through team runtime', async () => {
+  const dispatch = buildSelfIterationTaskRunnerDispatch({
+    taskId: 'self-task-solo-orchestrator-runner',
+    request: {
+      ...verifyRequest,
+      mode: 'repair',
+      executionProfile: {
+        agentMode: 'solo',
+        orchestratorMode: 'on',
+        providerId: 'openrouter',
+        modelId: 'openrouter/auto',
+        thinkingDepth: 'deep',
+        maxSteps: 14,
+      },
+    },
+    runId: 'run-solo-orchestrator-1',
+    sessionId: 'gateway-solo-orchestrator-session',
+    generatedAt: '2026-05-18T12:00:00.000Z',
+  })
+  const ledger = new FakeSelfIterationTaskGatewayService()
+  ledger.runs.set('run-solo-orchestrator-1', {
+    id: 'run-solo-orchestrator-1',
+    sessionId: 'gateway-solo-orchestrator-session',
+    workspaceRoot: verifyRequest.workspaceRoot,
+    objective: verifyRequest.objective,
+    status: 'paused',
+    phase: 'plan',
+    currentStep: '',
+    continuationBrief: '',
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    completedAt: null,
+  })
+  const captured: {
+    teamRunParams?: Parameters<TeamExecutionService['run']>[0]
+  } = {}
+  const executionRecord: ExecutionRecord = {
+    id: 'execution-solo-orchestrator-1',
+    sourceSessionId: 'gateway-solo-orchestrator-session',
+    status: 'completed',
+    summary: 'solo orchestrator done',
+    workspaceRoot: verifyRequest.workspaceRoot,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    roleId: null,
+    roleLabel: null,
+    roleDescription: null,
+    awaitingConfirmation: null,
+    awaitingInput: null,
+    error: null,
+    currentTaskId: null,
+    tasks: [],
+    events: [],
+  }
+  const soloExecutionService = {
+    run: async () => {
+      throw new Error('solo orchestrator profile should use team runtime')
+    },
+  } as unknown as SoloExecutionService
+  const teamExecutionService = {
+    run: async (params: Parameters<TeamExecutionService['run']>[0]) => {
+      captured.teamRunParams = params
+      params.events.emitTextDelta('solo orchestrator runner finished')
+      return executionRecord
+    },
+  } as unknown as TeamExecutionService
+  const adapter = new SelfIterationHeadlessRunnerAdapter(
+    soloExecutionService,
+    { abortSourceSession: () => undefined } as unknown as ExecutionService,
+    {
+      addRoot: () => [],
+    } as unknown as WorkspaceRootService,
+    {
+      chatConfig: {
+        provider: 'openai',
+        model: 'gpt-test',
+        apiKey: 'test-key',
+        baseURL: '',
+      },
+      systemConfig: {
+        maxSteps: 4,
+        thinkingDepth: 'fast',
+      },
+    } as unknown as ConfigService,
+    teamExecutionService
+  )
+
+  const result = await adapter.execute(dispatch, ledger, { timeoutMs: 10_000 })
+
+  assert.equal(result.status, 'completed')
+  assert.equal(result.executionId, 'execution-solo-orchestrator-1')
+  assert.equal(result.textPreview, 'solo orchestrator runner finished')
+  assert.equal(captured.teamRunParams?.config.orchestratorMode, 'on')
+  assert.equal(captured.teamRunParams?.config.provider, 'openrouter')
+  assert.equal(captured.teamRunParams?.config.model, 'openrouter/auto')
+  assert.equal(captured.teamRunParams?.config.thinkingDepth, 'deep')
+  assert.equal(captured.teamRunParams?.config.maxSteps, 14)
+})
+
 test('SelfIterationHeadlessRunnerAdapter loads workspace team profile config files', async () => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'velaros-team-profile-'))
   try {

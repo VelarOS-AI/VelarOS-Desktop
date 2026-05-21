@@ -1,7 +1,7 @@
-import type { ChatPromptFeatureId } from './agent'
+import type { ChatPromptFeatureId, StreamTurnContextPayload } from './agent'
 import type { ChatProviderId } from './system'
 import type { ThinkingDepth } from './team'
-import type { ToolCategoryId, ToolPermission } from './tool'
+import type { ToolCapabilitySchema, ToolCategoryId, ToolPermission } from './tool'
 
 export type SelfIterationRunStatus =
   | 'running'
@@ -63,6 +63,18 @@ export interface SelfIterationSnapshot {
   resumeBrief: Nullable<string>
 }
 
+export interface SelfIterationLedgerChangedEvent {
+  schemaVersion: 1
+  kind: 'velaros.selfIterationLedgerChanged'
+  generatedAt: string
+  workspaceRoot: string
+  sessionId: string
+  runId: string
+  changeKind: 'run-created' | 'run-updated' | 'event-appended'
+  run: SelfIterationRunRecord
+  event: Nullable<SelfIterationEventRecord>
+}
+
 export type SelfIterationTargetStatus =
   | 'idle'
   | 'starting'
@@ -86,6 +98,15 @@ export interface SelfIterationTargetProcessState {
   logPath: Nullable<string>
   recentOutput: string
   error: Nullable<string>
+}
+
+export interface SelfIterationTargetChangedEvent {
+  schemaVersion: 1
+  kind: 'velaros.selfIterationTargetChanged'
+  generatedAt: string
+  workspaceRoot: Nullable<string>
+  status: SelfIterationTargetStatus
+  target: SelfIterationTargetProcessState
 }
 
 export type SelfIterationTargetWorkspaceMode = 'source' | 'worktree'
@@ -309,6 +330,7 @@ export interface SelfIterationAbortRunResult {
 export type SelfIterationSupervisorControlAction =
   | 'abort-run'
   | 'append-message'
+  | 'inspect-runtime-context'
   | 'probe-tool'
   | 'provide-approval'
   | 'record-supervisor-turn'
@@ -318,6 +340,7 @@ export type SelfIterationSupervisorControlAction =
   | 'set-execution-profile'
   | 'set-permission-profile'
   | 'set-plugin-profile'
+  | 'takeover-turn'
 
 export type SelfIterationSupervisorApprovalDecision = 'approved' | 'denied'
 
@@ -382,6 +405,7 @@ export interface SelfIterationSupervisorProbeToolRequest {
   requestedBy?: LooseOptional<string>
   toolName: string
   args?: Record<string, unknown>
+  orchestratorPhase?: SelfIterationRuntimeOrchestratorPhase
   executionProfile?: SelfIterationTaskExecutionProfile
   pluginProfile?: SelfIterationTaskPluginProfile
   permissionProfile?: SelfIterationTaskPermissionProfile
@@ -390,6 +414,135 @@ export interface SelfIterationSupervisorProbeToolRequest {
 }
 
 export type SelfIterationToolProbeStatus = 'passed' | 'failed' | 'blocked'
+
+export type SelfIterationRuntimeContextSource = 'latest-execution' | 'synthetic-probe'
+
+export type SelfIterationRuntimeOrchestratorPhase =
+  | 'Discovery'
+  | 'Replay'
+  | 'Mutate'
+  | 'Verify'
+  | 'Synthesis'
+
+export interface SelfIterationRuntimeContextMessage {
+  role: 'system' | 'user' | 'assistant' | 'tool'
+  content: unknown
+}
+
+export interface SelfIterationSupervisorRuntimeContextRequest {
+  taskId: string
+  workspaceRoot: string
+  runId?: string
+  sessionId?: string
+  requestedBy?: LooseOptional<string>
+  message?: LooseOptional<string>
+  messages?: SelfIterationRuntimeContextMessage[]
+  executionProfile?: SelfIterationTaskExecutionProfile
+  pluginProfile?: SelfIterationTaskPluginProfile
+  permissionProfile?: SelfIterationTaskPermissionProfile
+  orchestratorPhase?: SelfIterationRuntimeOrchestratorPhase
+  includeSystemPrompt?: boolean
+  includeToolSchemas?: boolean
+  preferLiveContext?: boolean
+  recordEvent?: boolean
+}
+
+export type SelfIterationSupervisorTakeoverIntent =
+  | 'inspect'
+  | 'act'
+  | 'verify'
+  | 'repair'
+  | 'promote'
+  | 'handoff'
+
+export interface SelfIterationSupervisorTakeoverTurnRequest {
+  taskId: string
+  workspaceRoot: string
+  runId?: string
+  sessionId?: string
+  requestedBy?: LooseOptional<string>
+  instruction: string
+  intent?: SelfIterationSupervisorTakeoverIntent
+  observations?: string[]
+  completedActions?: string[]
+  messages?: SelfIterationRuntimeContextMessage[]
+  executionProfile?: SelfIterationTaskExecutionProfile
+  pluginProfile?: SelfIterationTaskPluginProfile
+  permissionProfile?: SelfIterationTaskPermissionProfile
+  orchestratorPhase?: SelfIterationRuntimeOrchestratorPhase
+  includeSystemPrompt?: boolean
+  includeToolSchemas?: boolean
+  preferLiveContext?: boolean
+  recordEvent?: boolean
+}
+
+export interface SelfIterationSupervisorTakeoverActionRoute {
+  action: SelfIterationSupervisorControlAction
+  method: 'GET' | 'POST'
+  path: string
+  description: string
+  requiredFields: string[]
+}
+
+export interface SelfIterationSupervisorTakeoverTurnResult {
+  schemaVersion: 1
+  kind: 'velaros.selfIterationSupervisorTakeoverTurn'
+  generatedAt: string
+  taskId: string
+  workspaceRoot: string
+  runId: Nullable<string>
+  sessionId: string
+  requestedBy: Nullable<string>
+  instruction: string
+  intent: SelfIterationSupervisorTakeoverIntent
+  observations: string[]
+  completedActions: string[]
+  runtimeContext: SelfIterationRuntimeContextProbeResult
+  actionRoutes: SelfIterationSupervisorTakeoverActionRoute[]
+  takeoverProtocol: string[]
+  event: Nullable<SelfIterationEventRecord>
+  nextActions: string[]
+}
+
+export interface SelfIterationRuntimeContextTool {
+  name: string
+  description: string
+  categoryId: Nullable<ToolCategoryId>
+  permissions: ToolPermission[]
+  capabilities: Nullable<ToolCapabilitySchema>
+  inputSchema: Nullable<Record<string, unknown>>
+}
+
+export interface SelfIterationRuntimeContextProbeResult {
+  schemaVersion: 1
+  kind: 'velaros.selfIterationRuntimeContextProbe'
+  generatedAt: string
+  taskId: string
+  workspaceRoot: string
+  runId: Nullable<string>
+  sessionId: string
+  requestedBy: Nullable<string>
+  source: SelfIterationRuntimeContextSource
+  executionId: Nullable<string>
+  agentMode: SelfIterationTaskAgentMode
+  orchestratorMode: SelfIterationTaskOrchestratorMode
+  orchestratorPhase: Nullable<SelfIterationRuntimeOrchestratorPhase>
+  promptFeatures: ChatPromptFeatureId[]
+  enabledToolCategories: ToolCategoryId[]
+  allowedTools: string[]
+  toolCount: number
+  tools: SelfIterationRuntimeContextTool[]
+  model: Nullable<StreamTurnContextPayload['roleRuntimeModel']>
+  turnContext: Nullable<StreamTurnContextPayload>
+  systemPrompt: Nullable<string>
+  systemPromptPreview: Nullable<string>
+  messages: StreamTurnContextPayload['messages']
+  promptSegmentCount: number
+  skippedPromptSegmentCount: number
+  devEnvironmentContext: Nullable<string>
+  event: Nullable<SelfIterationEventRecord>
+  nextActions: string[]
+}
 
 export interface SelfIterationToolProbeResult {
   schemaVersion: 1
@@ -586,6 +739,8 @@ export type SelfIterationTaskQualityPolicy = 'changed' | 'focused' | 'full'
 
 export type SelfIterationTaskAgentMode = 'solo' | 'team'
 
+export type SelfIterationTaskOrchestratorMode = 'off' | 'on'
+
 export type SelfIterationTaskPermissionApprovalMode = 'low-risk-auto' | 'full-access'
 
 export type SelfIterationTaskSupervisorLoopMode =
@@ -601,6 +756,7 @@ export type SelfIterationTaskSupervisorAppendStrategy =
 
 export interface SelfIterationTaskExecutionProfile {
   agentMode: SelfIterationTaskAgentMode
+  orchestratorMode?: SelfIterationTaskOrchestratorMode
   providerId?: ChatProviderId
   modelId?: string
   teamProfileId?: string

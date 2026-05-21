@@ -5,6 +5,8 @@ import type { FileSnapshot, WorkspaceSnapshot } from "./snapshot.js";
 export interface ObserveInput {
   include?: string[];
   exclude?: string[];
+  /** Defaults to true at the workspace root, false when path explicitly points at a subtree. */
+  excludeGitignored?: boolean;
   maxFiles?: number;
   /** Start path relative to workspace root (default: root). */
   path?: string;
@@ -49,6 +51,8 @@ export interface SearchInput {
   root?: string;
   include?: string[];
   exclude?: string[];
+  /** Defaults to true at the workspace root, false when root explicitly points at a subtree. */
+  excludeGitignored?: boolean;
   maxResults?: number;
   regex?: boolean;
   caseSensitive?: boolean;
