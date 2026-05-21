@@ -110,20 +110,33 @@ class WorkerNodeRunner {
     node: PlanTaskNode,
     context: TeamWorkerNodeRunContext
   ): Promise<TeamWorkerExecutionResult> {
+    const startedAt = Date.now()
     const phase = this.schedulingHelper.resolvePhaseForNode(node)
     const maxAttempts = Math.max(1, node.retryPolicy.maxAttempts)
     let lastError: unknown = null
+    log.info('team worker node start', {
+      nodeId: node.id,
+      workerType: node.workerType,
+      maxAttempts,
+    })
 
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       try {
-        return await this.runNode(node, phase, context)
+        const result = await this.runNode(node, phase, context)
+        log.info('team worker node end', {
+          nodeId: node.id,
+          status: 'completed',
+          attempt,
+          durationMs: Date.now() - startedAt,
+        })
+        return result
       } catch (error) {
         lastError = error
-        log.debug('团队 worker 节点执行失败，准备按策略重试或抛出', {
+        log.warn('team worker node attempt failed', {
           nodeId: node.id,
           attempt,
           maxAttempts,
-          error: String(error),
+          code: AppError.from(error).code,
         })
         if (attempt >= maxAttempts) {
           break
@@ -133,6 +146,12 @@ class WorkerNodeRunner {
       }
     }
 
+    log.warn('team worker node end', {
+      nodeId: node.id,
+      status: 'failed',
+      maxAttempts,
+      durationMs: Date.now() - startedAt,
+    })
     throw lastError
   }
 

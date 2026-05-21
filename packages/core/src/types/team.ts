@@ -6,6 +6,7 @@ export type AgentExperienceMode = 'solo' | 'team'
 export type ThinkingDepth = 'fast' | 'balanced' | 'deep'
 export type AutoVerificationMode = 'off' | 'remind' | 'quick' | 'standard'
 export type TeamExecutionPhase =
+  | 'preparing'
   | 'understanding'
   | 'planning'
   | 'researching'

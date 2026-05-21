@@ -92,7 +92,7 @@ export function useChatStreamingSessionRegistry({
         runtime: {
           ...session.runtime,
           status: 'running',
-          teamPhase: session.runtime.teamPhase ?? 'understanding',
+          teamPhase: session.runtime.teamPhase ?? 'preparing',
           lastRunStartedAt: session.runtime.lastRunStartedAt ?? Date.now(),
           lastRunFinishedAt: null,
           lastError: null,

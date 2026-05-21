@@ -38,7 +38,7 @@ function createBackendLogNotificationTransport(): LogTransport {
             event
           )
         } catch {
-          // 通知通道不能影响日志写入主链路。
+          // arch-guard:silent-catch-ok 日志通知通道不能反向影响主日志写入链路。
         }
       }
     },

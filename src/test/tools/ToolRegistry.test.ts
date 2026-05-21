@@ -228,14 +228,18 @@ test('ToolBootstrap registers configured providers only once', () => {
   assert.equal(registry.providerDescriptors[0]?.id, 'provider:bootstrap')
 })
 
-test('ToolBootstrap logs registered tool list once', () => {
+test('ToolBootstrap logs registered tool summary once', () => {
   resetDebugLogs()
   const registry = new ToolRegistry()
   const provider: ToolProvider = {
     id: 'provider:bootstrap',
     kind: 'plugin',
     label: 'Bootstrap provider',
-    listTools: () => [{ name: 'boot_tool', categoryId: 'general', tool: visibleTool }],
+    listTools: () => [
+      { name: 'boot_tool', categoryId: 'general', tool: visibleTool },
+      { name: 'inspect_tool', categoryId: 'workspace-inspect', tool: visibleTool },
+      { name: 'second_inspect_tool', categoryId: 'workspace-inspect', tool: visibleTool },
+    ],
   }
   const bootstrap = new ToolBootstrap(registry, [provider])
 
@@ -246,5 +250,13 @@ test('ToolBootstrap logs registered tool list once', () => {
     debugLogEntries.map((entry) => entry.message),
     ['registered tools']
   )
-  assert.deepEqual(debugLogEntries[0]?.args, [['boot_tool']])
+  assert.deepEqual(debugLogEntries[0]?.args, [
+    {
+      total: 3,
+      categories: [
+        { categoryId: 'general', count: 1 },
+        { categoryId: 'workspace-inspect', count: 2 },
+      ],
+    },
+  ])
 })

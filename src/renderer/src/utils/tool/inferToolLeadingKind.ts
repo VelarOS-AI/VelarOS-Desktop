@@ -51,7 +51,6 @@ const MEMORY_TOOL_NAMES = new Set<string>([
 const KNOWLEDGE_TOOL_NAMES = new Set<string>([
   'get_knowledge_diagnostics',
   'sync_knowledge_workspace',
-  'reindex_knowledge',
   'search_knowledge',
 ])
 

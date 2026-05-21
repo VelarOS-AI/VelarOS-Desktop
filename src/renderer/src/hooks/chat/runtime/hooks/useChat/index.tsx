@@ -638,7 +638,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
           ? {
               ...baseSession.runtime,
               status: 'running',
-              teamPhase: baseSession.runtime.teamPhase ?? 'understanding',
+              teamPhase: baseSession.runtime.teamPhase ?? 'preparing',
               lastRunStartedAt: baseSession.runtime.lastRunStartedAt ?? timestamp,
               lastRunFinishedAt: null,
               lastError: null,

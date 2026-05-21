@@ -1,15 +1,13 @@
 import { z } from 'zod'
 
 import { AppError } from '@velaros/core/error'
-import type { KnowledgeIndexStatus, KnowledgeSourceKind } from '@velaros/core/types'
+import type { KnowledgeSourceKind } from '@velaros/core/types'
 
 import { KnowledgeReadCapability, KnowledgeWriteCapability } from './Capabilities'
 import type { VelaTool } from './Types'
 
 /** Knowledge 文档来源类型 schema，限制模型只能传后端支持的类型。 */
 const knowledgeSourceKindSchema = z.enum(['markdown', 'text', 'json', 'config', 'code'])
-/** Knowledge 索引状态 schema。 */
-const knowledgeIndexStatusSchema = z.enum(['pending', 'ready', 'partial', 'failed'])
 
 /** 解析有效 workspaceRoot；入参为空时回退到当前激活工作区。 */
 function resolveWorkspaceRoot(
@@ -52,7 +50,7 @@ const syncKnowledgeWorkspace: VelaTool<{
 }> = {
   description:
     '同步当前工作区的 knowledge 文档索引。' +
-    '会触发持久化增量扫描，并清理已删除或已不可见的旧知识记录。',
+    '会触发持久化增量扫描，并清理已删除或已不可见的旧知识记录；不会自动重建既有索引。',
   schema: z.object({
     workspaceRoot: z
       .string()
@@ -71,60 +69,6 @@ const syncKnowledgeWorkspace: VelaTool<{
 
     return {
       synced: true,
-      workspaceRoot: effectiveWorkspaceRoot,
-      result,
-    }
-  },
-}
-
-const reindexKnowledge: VelaTool<{
-  workspaceRoot?: string
-  ids?: string[]
-  statuses?: KnowledgeIndexStatus[]
-  sourceKinds?: KnowledgeSourceKind[]
-  limit?: number
-  includeOutdated?: boolean
-}> = {
-  description:
-    '手动重建 knowledge 索引。' +
-    '适合处理 sync后仍有 pending/partial/failed 的文档，或在 provider/model 变化后触发批量重建；' +
-    '正常情况优先用 sync_knowledge_workspace 做轻量增量扫描，只有 sync 后仍有问题文档时再用此工具。',
-  schema: z.object({
-    workspaceRoot: z
-      .string()
-      .optional()
-      .describe('可选的工作区根目录；省略时默认使用当前激活工作区'),
-    ids: z.array(z.string().min(1)).max(100).optional().describe('可选的知识文档 id 列表'),
-    statuses: z.array(knowledgeIndexStatusSchema).max(4).optional().describe('可选的索引状态过滤'),
-    sourceKinds: z
-      .array(knowledgeSourceKindSchema)
-      .max(5)
-      .optional()
-      .describe('可选的知识来源类型过滤'),
-    limit: z.number().int().positive().max(100).optional().describe('最多重建多少条记录'),
-    includeOutdated: z
-      .boolean()
-      .optional()
-      .describe('是否包含 provider/model/runtime 过期的 ready 记录'),
-  }),
-  permissions: ['memory:write'],
-  capabilities: KnowledgeWriteCapability,
-  isConcurrencySafe: () => false,
-  execute: async ({ workspaceRoot, ids, statuses, sourceKinds, limit, includeOutdated }, ctx) => {
-    ctx.abortSignal.throwIfAborted()
-    // 重建索引可能较重，入参过滤会直接收窄 domain 层处理范围。
-    const effectiveWorkspaceRoot = resolveWorkspaceRoot(workspaceRoot, ctx)
-    const result = await ctx.knowledge.reindexKnowledge({
-      workspaceRoot: effectiveWorkspaceRoot,
-      ids,
-      statuses,
-      sourceKinds,
-      limit,
-      includeOutdated,
-    })
-
-    return {
-      reindexed: true,
       workspaceRoot: effectiveWorkspaceRoot,
       result,
     }
@@ -203,6 +147,5 @@ const searchKnowledge: VelaTool<{
 export const knowledgeTools = {
   get_knowledge_diagnostics: getKnowledgeDiagnostics,
   sync_knowledge_workspace: syncKnowledgeWorkspace,
-  reindex_knowledge: reindexKnowledge,
   search_knowledge: searchKnowledge,
 }

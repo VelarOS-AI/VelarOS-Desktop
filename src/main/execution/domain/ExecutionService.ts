@@ -153,6 +153,7 @@ class ExecutionService {
    * 绑定 stream listener、状态收尾、异常转换和清理 listener。
    */
   public async runManagedExecution(params: RunManagedExecutionParams): Promise<ExecutionRecord> {
+    const startedAt = Date.now()
     // TODO[主链路-20]: 托管执行模板第一步创建 execution record；后续 state/debug/工具等待都围绕这个 executionId 展开。
     const execution = this.records.createExecution({
       sourceSessionId: params.sourceSessionId,
@@ -183,6 +184,10 @@ class ExecutionService {
     this.records.startTask(execution.id, rootTaskId)
     const releaseWorkspaceSignalSession =
       this.workspaceAgentSignals?.beginExecutionSession(params.sourceSessionId)
+    this.log.info('managed execution start', {
+      executionId: execution.id,
+      sourceSessionId: params.sourceSessionId,
+    })
 
     if (supersededExecutionId) {
       this.emitExecutionState(
@@ -227,6 +232,12 @@ class ExecutionService {
       }
       throw error
     } finally {
+      const latest = this.getExecution(execution.id)
+      this.log.info('managed execution end', {
+        executionId: execution.id,
+        status: latest.status,
+        durationMs: Date.now() - startedAt,
+      })
       // generation 防止旧执行 finally 把新执行的 session guard 清掉。
       this.sourceSessionGuard.finish(params.sourceSessionId, generation)
       this.store.clearStateListener(execution.id)

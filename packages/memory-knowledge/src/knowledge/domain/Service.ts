@@ -63,41 +63,14 @@ class KnowledgeDomain {
   /**
    * 搜索知识库。
    *
-   * 执行流程：判断要搜文档还是代码 -> 必要时同步文件 -> 代码搜索先筛候选文档 -> 交给 QueryService 混合搜索。
+   * 搜索必须是纯读取路径，不能触发同步、索引或重建索引。
+   * 索引维护只能由记忆管理里的手动同步/重建入口触发。
    */
   public async searchKnowledge(
     query: string,
     options: KnowledgeSearchOptions
   ): Promise<KnowledgeSearchResult[]> {
-    const requestedSourceKinds = options.sourceKinds ?? []
-    const wantsCode = requestedSourceKinds.includes('code')
-    const wantsDocuments =
-      requestedSourceKinds.isEmpty || requestedSourceKinds.some((kind) => kind !== 'code')
-
-    if (wantsDocuments) {
-      // 文档类知识可以按工作区定期全量轻扫，搜索前保证最新即可。
-      await this.ensureWorkspaceSynced(options.workspaceRoot)
-    }
-
-    let effectiveOptions = options
-    if (wantsCode) {
-      // 代码文件数量大，先按 path/symbol hint 选候选，再限制搜索范围。
-      const codeSync = await this.ingestionService.syncCodeCandidates(options.workspaceRoot, {
-        pathHints: options.pathHints,
-        symbolHints: options.symbolHints,
-        documentIds: options.documentIds,
-      })
-      if (!wantsDocuments && codeSync.candidateIds.isEmpty) {
-        // 只搜代码且没有候选时直接返回，避免退化成全库代码搜索。
-        return []
-      }
-      effectiveOptions = {
-        ...options,
-        documentIds: codeSync.candidateIds,
-      }
-    }
-
-    return this.queryService.searchKnowledge(query, effectiveOptions)
+    return this.queryService.searchKnowledge(query, options)
   }
 }
 

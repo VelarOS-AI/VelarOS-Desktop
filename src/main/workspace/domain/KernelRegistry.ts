@@ -241,14 +241,13 @@ class WorkspaceKernelRegistry {
   /** Delegate path visibility checks to the existing WorkspacePaths rules. */
   private buildFileFilterProvider(): FileFilterProvider {
     const pathHelper = this.workspacePaths
-    const log = this.logger.child('kernel-file-filter')
     return {
       shouldInclude({ path }) {
         try {
           pathHelper.assertPathIsModelVisible(path)
           return true
-        } catch (error) {
-          log.debug('工作区内核已过滤隐藏路径', { path, error })
+        } catch {
+          // arch-guard:silent-catch-ok 模型可见性过滤的预期拒绝，调用方用 false 表达跳过。
           return false
         }
       },

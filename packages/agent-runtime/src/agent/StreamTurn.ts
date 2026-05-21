@@ -102,62 +102,88 @@ class StreamTurn {
   /** 执行单个 stream turn。 */
   public async executeStreamTurn(args: ExecuteStreamTurnArgs): Promise<StreamTurnResult> {
     const turnState = this.createTurnState(args.turn)
-    // TODO[主链路-40]: 连接重试包住真正的模型请求；只有还没产生可见输出/工具副作用时才允许重试。
-    const assistantContent = await this.connectionRetryHelper.runWithConnectionRetry(
-      async () => {
-        this.resetTurnState(turnState)
-        // TODO[主链路-41]: 本轮真正发起 LLM streamText 请求；system/history/tools/model 都在这里交给 AI SDK，重试边界由 AgentConnectionRetryHelper 控制。
-        const stream = streamText<ToolSet>({
-          model: args.provider(args.model, args.modelRequestOptions),
-          system: args.systemPrompt,
-          messages: sanitizeHistoryForProvider(
-            args.history,
-            'stream',
-            args.turn,
-            buildModelHistorySanitizeOptions(args.toolContext)
-          ),
-          tools: this.toolRegistry.toAiTools(args.toolContext, args.allowTools),
-          providerOptions: args.modelRequestOptions
-            ?.providerOptions as Parameters<typeof streamText>[0]['providerOptions'],
-          abortSignal: args.abortSignal,
-          maxRetries: AiSdkMaxRetries,
-          includeRawChunks: true,
-          onError: ({ error }) => {
-            this.log.warn('streamText error event', {
-              error: AppError.from(error).message,
-            })
-          },
-        })
-
-        // TODO[主链路-42]: fullStream 消费阶段会把文本增量发给 UI，并在遇到 tool-call 时立即 enqueue 工具执行。
-        return this.consumeAssistantStream(stream.fullStream, turnState, args)
-      },
-      {
-        phase: 'stream',
-        turn: args.turn,
-        abortSignal: args.abortSignal,
-        hasVisibleOutput: () => turnState.hasVisibleOutput,
-        hasToolUse: () => turnState.hasToolUse,
-        onRetry: (_error, attempt) => {
-          args.events.emitRuntime(
-            ChatRuntimeEvents.reconnecting(attempt, MaxConnectionRetryAttempts)
-          )
-        },
-      }
-    )
-    // 取消时丢弃尚未完成的 assistantContent；否则会写入孤儿 tool-call 而后续不会再追加 tool-result，破坏 history 的成对结构。
-    if (args.abortSignal.aborted) {
-      return { hasToolUse: false }
-    }
-
-    // TODO[主链路-43]: stream 结束后把 assistant 文本/tool-call 写回 history；如果有工具，外层 loop 会继续追加 tool result。
-    this.turnHistoryHelper.appendAssistantMessage(args.history, assistantContent)
-    args.events.emitAssistantRaw({
-      kind: 'assistant-raw',
+    const startedAt = Date.now()
+    let didLogTurnEnd = false
+    this.log.info('model stream turn start', {
       turn: args.turn,
-      content: this.turnHistoryHelper.toAssistantRawContent(assistantContent),
+      model: args.model,
     })
-    return { hasToolUse: turnState.hasToolUse }
+
+    try {
+      // TODO[主链路-40]: 连接重试包住真正的模型请求；只有还没产生可见输出/工具副作用时才允许重试。
+      const assistantContent = await this.connectionRetryHelper.runWithConnectionRetry(
+        async () => {
+          this.resetTurnState(turnState)
+          // TODO[主链路-41]: 本轮真正发起 LLM streamText 请求；system/history/tools/model 都在这里交给 AI SDK，重试边界由 AgentConnectionRetryHelper 控制。
+          const stream = streamText<ToolSet>({
+            model: args.provider(args.model, args.modelRequestOptions),
+            system: args.systemPrompt,
+            messages: sanitizeHistoryForProvider(
+              args.history,
+              'stream',
+              args.turn,
+              buildModelHistorySanitizeOptions(args.toolContext)
+            ),
+            tools: this.toolRegistry.toAiTools(args.toolContext, args.allowTools),
+            providerOptions: args.modelRequestOptions
+              ?.providerOptions as Parameters<typeof streamText>[0]['providerOptions'],
+            abortSignal: args.abortSignal,
+            maxRetries: AiSdkMaxRetries,
+            includeRawChunks: true,
+            onError: ({ error }) => {
+              const appError = AppError.from(error)
+              this.log.warn('streamText error event', {
+                code: appError.code,
+              })
+            },
+          })
+
+          // TODO[主链路-42]: fullStream 消费阶段会把文本增量发给 UI，并在遇到 tool-call 时立即 enqueue 工具执行。
+          return this.consumeAssistantStream(stream.fullStream, turnState, args)
+        },
+        {
+          phase: 'stream',
+          turn: args.turn,
+          abortSignal: args.abortSignal,
+          hasVisibleOutput: () => turnState.hasVisibleOutput,
+          hasToolUse: () => turnState.hasToolUse,
+          onRetry: (_error, attempt) => {
+            args.events.emitRuntime(
+              ChatRuntimeEvents.reconnecting(attempt, MaxConnectionRetryAttempts)
+            )
+          },
+        }
+      )
+
+      this.log.info('model stream turn end', {
+        turn: args.turn,
+        status: args.abortSignal.aborted ? 'aborted' : 'completed',
+        durationMs: Date.now() - startedAt,
+      })
+      didLogTurnEnd = true
+      // 取消时丢弃尚未完成的 assistantContent；否则会写入孤儿 tool-call 而后续不会再追加 tool-result，破坏 history 的成对结构。
+      if (args.abortSignal.aborted) {
+        return { hasToolUse: false }
+      }
+
+      // TODO[主链路-43]: stream 结束后把 assistant 文本/tool-call 写回 history；如果有工具，外层 loop 会继续追加 tool result。
+      this.turnHistoryHelper.appendAssistantMessage(args.history, assistantContent)
+      args.events.emitAssistantRaw({
+        kind: 'assistant-raw',
+        turn: args.turn,
+        content: this.turnHistoryHelper.toAssistantRawContent(assistantContent),
+      })
+      return { hasToolUse: turnState.hasToolUse }
+    } catch (error) {
+      if (!didLogTurnEnd) {
+        this.log.info('model stream turn end', {
+          turn: args.turn,
+          status: 'error',
+          durationMs: Date.now() - startedAt,
+        })
+      }
+      throw error
+    }
   }
 
   /** 对外暴露给 TurnRunner 的 stream 消费入口。 */

@@ -1,4 +1,5 @@
 import { AppError } from '@shared/error'
+import { logRuntime } from '@shared/logger'
 import type {
   AiManagerActionHistory,
   AiManagerDirectiveHistory,
@@ -117,6 +118,8 @@ function extractSupervisorEventSummaries(
  * 这是 IPC 层调用的薄封装，保持 renderer 不直接依赖领域服务实现。
  */
 class SelfIterationService {
+  private readonly log = logRuntime.tag('SelfIterationService')
+
   constructor(
     private readonly selfIterationDomainService: SelfIterationDomainService,
     private readonly taskRunner?: SelfIterationTaskRunnerPort,
@@ -154,6 +157,11 @@ class SelfIterationService {
   public async executeTaskRun(
     request: SelfIterationTaskExecutionRequest
   ): Promise<SelfIterationTaskExecutionResult> {
+    const startedAt = Date.now()
+    this.log.info('self-iteration task run start', {
+      taskId: request.taskId,
+      sessionId: request.sessionId,
+    })
     const preparation = this.prepareTaskRun(request.request, {
       taskId: request.taskId,
       sessionId: request.sessionId,
@@ -191,31 +199,46 @@ class SelfIterationService {
                 'Retry the task execution from Dev Console or the app IPC gateway.',
               ],
       })
-    const runnerExecution = await runnerExecutionPromise
-    const qualityEvidence = collectTaskQualityEvidence(preparation.dispatch, runnerExecution)
-    const evaluation = evaluateSelfIterationTaskResult(
-      preparation.dispatch,
-      runnerExecution,
-      qualityEvidence
-    )
-    this.recordRunnerQualityEvidence(
-      preparation.dispatch,
-      runnerExecution,
-      qualityEvidence,
-      evaluation
-    )
+    try {
+      const runnerExecution = await runnerExecutionPromise
+      const qualityEvidence = collectTaskQualityEvidence(preparation.dispatch, runnerExecution)
+      const evaluation = evaluateSelfIterationTaskResult(
+        preparation.dispatch,
+        runnerExecution,
+        qualityEvidence
+      )
+      this.recordRunnerQualityEvidence(
+        preparation.dispatch,
+        runnerExecution,
+        qualityEvidence,
+        evaluation
+      )
 
-    const execution = {
-      preparation,
-      runnerExecution,
-      qualityEvidence,
-      evaluation,
+      const execution = {
+        preparation,
+        runnerExecution,
+        qualityEvidence,
+        evaluation,
+      }
+      this.taskArtifactStore.writeAppExecutionResult(request, execution, {
+        entrypoint: 'app-service',
+      })
+
+      this.log.info('self-iteration task run end', {
+        taskId: preparation.taskId,
+        status: runnerExecution.status,
+        durationMs: Date.now() - startedAt,
+      })
+      return execution
+    } catch (error) {
+      this.log.warn('self-iteration task run end', {
+        taskId: preparation.taskId,
+        status: 'error',
+        code: AppError.from(error).code,
+        durationMs: Date.now() - startedAt,
+      })
+      throw error
     }
-    this.taskArtifactStore.writeAppExecutionResult(request, execution, {
-      entrypoint: 'app-service',
-    })
-
-    return execution
   }
 
   /** 获取 run、事件和恢复 brief。 */

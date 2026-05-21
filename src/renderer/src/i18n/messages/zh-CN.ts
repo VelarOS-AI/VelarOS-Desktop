@@ -1895,6 +1895,7 @@ export const zhCNMessages = {
     maxSteps: '已暂停',
     awaitingConfirmation: '等待确认',
     awaitingInput: '等待输入',
+    phasePreparing: '准备中',
     phaseUnderstanding: '理解中',
     phasePlanning: '规划中',
     phaseResearching: '调研中',
@@ -2519,7 +2520,7 @@ export const zhCNMessages = {
       get_user_profile: '用户画像',
       get_knowledge_diagnostics: 'Knowledge 诊断',
       sync_knowledge_workspace: '同步 Knowledge 工作区',
-      reindex_knowledge: '重建 Knowledge',
+      reindex_knowledge: '重建 Knowledge（已禁用）',
       search_knowledge: '搜索 Knowledge',
       get_system_overview: '系统概览',
       read_any_file: '读取文件',
@@ -2676,7 +2677,7 @@ export const zhCNMessages = {
       get_knowledge_diagnostics:
         '查看已索引工作区 knowledge 的诊断信息，包括文档总量、过期数量、快照追踪和向量索引状态。',
       sync_knowledge_workspace: '执行工作区 knowledge 的增量同步，并清理已删除或不再可见的旧文档。',
-      reindex_knowledge: '对 pending、partial、failed 或 outdated 的 knowledge 文档触发手动重建。',
+      reindex_knowledge: 'Agent 工具已禁用；请在记忆管理中手动重建 knowledge 索引。',
       search_knowledge:
         '按文本和语义相关性搜索已索引的工作区 knowledge，并支持来源、路径、符号和文档范围过滤。',
       get_system_overview: '汇总当前系统集成、工作区和环境概览。',

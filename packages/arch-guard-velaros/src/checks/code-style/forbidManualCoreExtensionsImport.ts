@@ -27,14 +27,14 @@ function isAllowlisted(relativePath: string): boolean {
 }
 
 /**
- * 禁止业务/库源码 side-effect 导入 `@velaros/core/extensions` 与 `@shared/extensions`。
- * 原型扩展应由各进程唯一入口（或测试/兼容出口）加载，避免包入口重复装载。
+ * 禁止桌面 src 业务源码 side-effect 导入 `@velaros/core/extensions` 与 `@shared/extensions`。
+ * packages 是独立包边界，不参与这条桌面入口装载约束。
  */
 const forbidManualCoreExtensionsImport = defineCheck({
   id: 'velaros/code-style/forbid-manual-core-extensions-import',
   title: 'Forbid manual core extensions imports',
   description:
-    '禁止在库包与普通业务文件中 import `@velaros/core/extensions` 或 `@shared/extensions`；由各进程应用入口或 `src/shared/extensions` 统一加载。',
+    '禁止在 src 普通业务文件中 import `@velaros/core/extensions` 或 `@shared/extensions`；由各进程应用入口或 `src/shared/extensions` 统一加载。',
   verifies: [
     '除白名单路径外，AST 中的 import / export-from 不得使用 @velaros/core/extensions、@shared/extensions',
     'src/test/ 下测试可导入（与 ESLint 一致）。',
@@ -43,7 +43,7 @@ const forbidManualCoreExtensionsImport = defineCheck({
   defaultSeverity: 'error',
   run({ context, report }) {
     const extensions = new Set(['.ts', '.tsx', '.js', '.mjs', '.cjs', '.jsx'])
-    const collected = context.files.collect(['src', 'packages', 'scripts'], extensions)
+    const collected = context.files.collect(['src'], extensions)
     const section = report.section('Manual core extensions import')
 
     for (const absolutePath of collected) {

@@ -22,6 +22,7 @@ import type {
 } from './Types'
 
 const WORKSPACE_SYNC_TTL_MS = 30_000
+const log = logRuntime.tag('KnowledgeIngestion')
 
 /** 代码候选同步结果，额外返回本次可参与搜索的候选文档 id。 */
 interface KnowledgeCodeSyncResult {
@@ -30,12 +31,13 @@ interface KnowledgeCodeSyncResult {
   scanned: number
   upserted: number
   reindexed: number
+  reindexBlocked: number
   removed: number
   skipped: number
 }
 
 /** 单个文件同步后的结果分类。 */
-type KnowledgeSyncOutcome = 'upserted' | 'reindexed' | 'skipped'
+type KnowledgeSyncOutcome = 'upserted' | 'reindexed' | 'reindex-blocked' | 'skipped'
 
 /**
  * 知识摄取服务。
@@ -66,6 +68,7 @@ class KnowledgeIngestion {
         scanned: 0,
         upserted: 0,
         reindexed: 0,
+        reindexBlocked: 0,
         removed: 0,
         skipped: 0,
         forced: false,
@@ -84,6 +87,10 @@ class KnowledgeIngestion {
       throw new AppError('VALIDATION', '同步知识文档时必须提供 workspaceRoot')
     }
 
+    const startedAt = Date.now()
+    log.info('knowledge workspace sync start', {
+      forced: !!options.force,
+    })
     const currentRuntime = this.mutationService.getCurrentIndexRuntime()
     // scannedFiles 是当前文件系统视图；existing/snapshots 是数据库视图，后面做差异对比。
     const scannedFiles = await this.workspaceStore.listDocumentFiles(workspaceRoot)
@@ -103,6 +110,7 @@ class KnowledgeIngestion {
 
     let upserted = 0
     let reindexed = 0
+    let reindexBlocked = 0
     let skipped = 0
 
     for (const file of scannedFiles) {
@@ -125,12 +133,15 @@ class KnowledgeIngestion {
           reindexed += 1
           continue
         }
+        if (outcome === 'reindex-blocked') {
+          reindexBlocked += 1
+          continue
+        }
         skipped += 1
       } catch (error) {
         skipped += 1
-        logRuntime.tag('KnowledgeIngestion').warn('knowledge document sync failed', {
-          path: file.path,
-          error: AppError.getMessage(error),
+        log.warn('knowledge document sync failed', {
+          code: AppError.from(error).code,
         })
       }
     }
@@ -146,23 +157,32 @@ class KnowledgeIngestion {
         await this.mutationService.deleteKnowledge(existing.id)
         removed += 1
       } catch (error) {
-        logRuntime.tag('KnowledgeIngestion').warn('knowledge document delete failed', {
-          path: existing.path,
-          error: AppError.getMessage(error),
+        log.warn('knowledge document delete failed', {
+          code: AppError.from(error).code,
         })
       }
     }
 
     this.lastSyncByWorkspace.set(workspaceRoot, Date.now())
-    return {
+    const result = {
       workspaceRoot,
       scanned: scannedFiles.length,
       upserted,
       reindexed,
+      reindexBlocked,
       removed,
       skipped,
       forced:!!options.force,
     }
+    log.info('knowledge workspace sync end', {
+      scanned: result.scanned,
+      upserted: result.upserted,
+      reindexBlocked: result.reindexBlocked,
+      removed: result.removed,
+      skipped: result.skipped,
+      durationMs: Date.now() - startedAt,
+    })
+    return result
   }
 
   /** 同步本次搜索相关的代码候选文件。 */
@@ -174,6 +194,8 @@ class KnowledgeIngestion {
       throw new AppError('VALIDATION', '同步代码知识时必须提供 workspaceRoot')
     }
 
+    const startedAt = Date.now()
+    log.info('knowledge code candidate sync start')
     const currentRuntime = this.mutationService.getCurrentIndexRuntime()
     // 代码候选不是全量同步，而是根据 path/symbol hint 选出少量最相关文件。
     const candidateDocuments = await this.workspaceStore.listCodeCandidates({
@@ -197,6 +219,7 @@ class KnowledgeIngestion {
     const activePaths = new Set<string>()
     let upserted = 0
     let reindexed = 0
+    let reindexBlocked = 0
     let skipped = 0
 
     for (const candidate of candidateDocuments) {
@@ -221,12 +244,15 @@ class KnowledgeIngestion {
           reindexed += 1
           continue
         }
+        if (synced.outcome === 'reindex-blocked') {
+          reindexBlocked += 1
+          continue
+        }
         skipped += 1
       } catch (error) {
         skipped += 1
-        logRuntime.tag('KnowledgeIngestion').warn('knowledge code candidate sync failed', {
-          path: candidate.document.path,
-          error: AppError.getMessage(error),
+        log.warn('knowledge code candidate sync failed', {
+          code: AppError.from(error).code,
         })
       }
     }
@@ -237,7 +263,7 @@ class KnowledgeIngestion {
       activePaths
     )
 
-    return {
+    const result = {
       workspaceRoot,
       candidateIds: explicitIds.size
         ? // 调用方显式限定 documentIds 时，再对本轮候选做交集。
@@ -246,9 +272,19 @@ class KnowledgeIngestion {
       scanned: candidateDocuments.length,
       upserted,
       reindexed,
+      reindexBlocked,
       removed,
       skipped,
     }
+    log.info('knowledge code candidate sync end', {
+      scanned: result.scanned,
+      upserted: result.upserted,
+      reindexBlocked: result.reindexBlocked,
+      removed: result.removed,
+      skipped: result.skipped,
+      durationMs: Date.now() - startedAt,
+    })
+    return result
   }
 
   /** 同步单个普通文档文件。 */
@@ -260,10 +296,8 @@ class KnowledgeIngestion {
   ): Promise<Nullable<KnowledgeSyncOutcome>> {
     if (existing && snapshot && this.matchesSnapshot(file, snapshot, existing.sourceKind)) {
       if (this.needsReindex(existing, snapshot, runtime)) {
-        // 文件没变但索引 runtime 变了，直接重建索引，不需要重新读取文件内容。
-        await this.mutationService.reindexKnowledge(existing.id)
-        this.upsertSnapshot(existing.id, file, snapshot.contentHash, runtime, snapshot)
-        return 'reindexed'
+        // 自动同步禁止重建既有索引；只能在记忆管理里手动触发重建。
+        return 'reindex-blocked'
       }
 
       this.upsertSnapshot(existing.id, file, snapshot.contentHash, runtime, snapshot)
@@ -295,12 +329,10 @@ class KnowledgeIngestion {
       this.buildNormalizedContentHash(existing.content) === normalizedContentHash
     ) {
       if (this.needsReindex(existing, snapshot, runtime)) {
-        // 内容没变但索引策略、模型或状态过期时，只做索引重建。
-        const saved = await this.mutationService.reindexKnowledge(existing.id)
-        this.upsertSnapshot(saved.id, prepared.file, normalizedContentHash, runtime, snapshot)
+        // 自动同步禁止重建既有索引；保留旧索引并等待记忆管理手动修复。
         return {
-          knowledgeId: saved.id,
-          outcome: 'reindexed',
+          knowledgeId: existing.id,
+          outcome: 'reindex-blocked',
         }
       }
 
@@ -347,9 +379,8 @@ class KnowledgeIngestion {
         await this.mutationService.deleteKnowledge(existing.id)
         removed += 1
       } catch (error) {
-        logRuntime.tag('KnowledgeIngestion').warn('knowledge stale code cleanup failed', {
-          path: existing.path,
-          error: AppError.getMessage(error),
+        log.warn('knowledge stale code cleanup failed', {
+          code: AppError.from(error).code,
         })
       }
     }

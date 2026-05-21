@@ -204,6 +204,7 @@ class QueryLoop<
 
   /** 执行一次子 Agent 委派任务。 */
   public async execute(args: ExecuteQueryLoopArgs<TContext, TEvents, TSignals>): Promise<string> {
+    const startedAt = Date.now()
     const delegation = resolveSubAgentDelegation({
       task: args.task,
       opts: args.opts,
@@ -218,6 +219,9 @@ class QueryLoop<
       hasWorkspaceRoot: args.parentCtx.hasWorkspaceRoot(),
       knownToolNames: this.toolRegistry.names,
       selectedSkillIds: args.parentCtx.selectedSkillIds ?? [],
+    })
+    this.log.info('sub-agent prepare start', {
+      roleId: delegation.targetRoleId,
     })
     // runtimeOverride 用于 team worker 指定模型；否则沿用聊天配置解析 runtime。
     const roleRuntime = args.opts.runtimeOverride
@@ -267,10 +271,9 @@ class QueryLoop<
       allowedCategories,
     })
 
-    this.log.debug('sub-agent start', {
-      task: delegation.objective.truncate(80),
+    this.log.info('sub-agent start', {
       roleId: delegation.targetRoleId,
-      tools: allowedTools,
+      allowedTools: allowedTools.length,
     })
 
     let maxSteps = args.opts.maxSteps ?? 6
@@ -333,6 +336,7 @@ class QueryLoop<
       const result = await this.turnHelper.executeQueryTurn({
         provider: roleRuntime.provider,
         model: roleRuntime.model,
+        turn,
         modelRequestOptions: roleRuntime.modelRequestOptions,
         systemPrompt,
         history,
@@ -367,7 +371,11 @@ class QueryLoop<
         if (args.parentCtx.abortSignal.aborted) {
           throw new AppError('EXECUTION_ABORTED', '子 Agent 运行被终止。')
         }
-        this.log.debug('sub-agent done', { turns: turn })
+        this.log.info('sub-agent end', {
+          status: 'completed',
+          turns: turn,
+          durationMs: Date.now() - startedAt,
+        })
         return result.text
       }
 
@@ -390,7 +398,11 @@ class QueryLoop<
 
     const lastAssistant = [...history].reverse().find((message) => message.role === 'assistant')
     const text = extractAssistantText(lastAssistant)
-    this.log.warn('sub-agent max steps reached', { maxSteps })
+    this.log.warn('sub-agent end', {
+      status: 'max-steps',
+      maxSteps,
+      durationMs: Date.now() - startedAt,
+    })
     throw new AppError(
       'MAX_STEPS',
       text.trim()

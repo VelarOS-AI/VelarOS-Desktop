@@ -69,6 +69,11 @@ class WorkerQueryRunner {
   ) {}
 
   public async run(args: TeamWorkerQueryRunArgs): Promise<TeamWorkerQueryResult> {
+    const startedAt = Date.now()
+    this.log.info('team worker query start', {
+      workerType: args.workerType,
+      routeCategory: args.routeCategory,
+    })
     const firstRoute = this.modelRouter.resolve(
       args.workerType,
       args.routeCategory,
@@ -87,6 +92,11 @@ class WorkerQueryRunner {
         requestAdditionalSteps: args.requestAdditionalSteps,
       })
       this.modelRouter.markSuccess(firstRoute.runtimeOverride.provider)
+      this.log.info('team worker query end', {
+        workerType: args.workerType,
+        status: 'completed',
+        durationMs: Date.now() - startedAt,
+      })
       return {
         rawText,
         trace: firstRoute.trace,
@@ -100,9 +110,15 @@ class WorkerQueryRunner {
         this.log.warn('执行单元查询在执行中失败，跳过路线兜底以避免重复触发非幂等工具副作用', {
           workerType: args.workerType,
           routeCategory: args.routeCategory,
-          error: firstError.message,
+          code: firstError.code,
         })
         this.modelRouter.markFailure(firstRoute.runtimeOverride.provider, firstError.message)
+        this.log.warn('team worker query end', {
+          workerType: args.workerType,
+          status: 'error',
+          code: firstError.code,
+          durationMs: Date.now() - startedAt,
+        })
         throw error
       }
 
@@ -122,6 +138,11 @@ class WorkerQueryRunner {
             requestAdditionalSteps: args.requestAdditionalSteps,
           })
           this.modelRouter.markSuccess(relaxedRoute.runtimeOverride.provider)
+          this.log.info('team worker query end', {
+            workerType: args.workerType,
+            status: 'completed',
+            durationMs: Date.now() - startedAt,
+          })
           return {
             rawText,
             trace: relaxedRoute.trace,
@@ -146,22 +167,44 @@ class WorkerQueryRunner {
       const canRetry = !this.areRoutesEquivalent(retryRoute, firstRoute)
 
       if (!canRetry) {
+        this.log.warn('team worker query end', {
+          workerType: args.workerType,
+          status: 'error',
+          code: firstError.code,
+          durationMs: Date.now() - startedAt,
+        })
         throw error
       }
 
-      const rawText = await this.agentRunner.query(args.instruction, args.workerContext, {
-        roleId: args.workerRoleId,
-        maxSteps: args.maxSteps,
-        runtimeOverride: retryRoute.runtimeOverride,
-        events: args.events,
-        streamTextDeltas: true,
-        onStep: args.onStep,
-        requestAdditionalSteps: args.requestAdditionalSteps,
-      })
-      this.modelRouter.markSuccess(retryRoute.runtimeOverride.provider)
-      return {
-        rawText,
-        trace: retryRoute.trace,
+      try {
+        const rawText = await this.agentRunner.query(args.instruction, args.workerContext, {
+          roleId: args.workerRoleId,
+          maxSteps: args.maxSteps,
+          runtimeOverride: retryRoute.runtimeOverride,
+          events: args.events,
+          streamTextDeltas: true,
+          onStep: args.onStep,
+          requestAdditionalSteps: args.requestAdditionalSteps,
+        })
+        this.modelRouter.markSuccess(retryRoute.runtimeOverride.provider)
+        this.log.info('team worker query end', {
+          workerType: args.workerType,
+          status: 'completed',
+          durationMs: Date.now() - startedAt,
+        })
+        return {
+          rawText,
+          trace: retryRoute.trace,
+        }
+      } catch (retryError) {
+        const appError = AppError.from(retryError)
+        this.log.warn('team worker query end', {
+          workerType: args.workerType,
+          status: 'error',
+          code: appError.code,
+          durationMs: Date.now() - startedAt,
+        })
+        throw retryError
       }
     }
   }

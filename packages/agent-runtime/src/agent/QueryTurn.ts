@@ -57,6 +57,7 @@ interface QueryTurnEvents {
 export interface ExecuteQueryTurnArgs {
   provider: QueryTurnProvider
   model: string
+  turn?: number
   modelRequestOptions?: ModelRequestOptions
   systemPrompt: string
   history: ModelMessage[]
@@ -128,127 +129,153 @@ class QueryTurn {
       hasToolUse: boolean
     }
   ): Promise<QueryTurnResult> {
-    const stream = streamText<ToolSet>({
-      model: args.provider(args.model, args.modelRequestOptions),
-      system: args.systemPrompt,
-      messages: sanitizeHistoryForProvider(
-        args.history,
-        'query',
-        null,
-        buildModelHistorySanitizeOptions(args.toolContext)
-      ),
-      tools: this.toolRegistry.toAiTools(args.toolContext, args.allowedTools),
-      providerOptions: args.modelRequestOptions
-        ?.providerOptions as Parameters<typeof streamText>[0]['providerOptions'],
-      abortSignal: args.toolContext.abortSignal,
-      maxRetries: AiSdkMaxRetries,
-      includeRawChunks: true,
-      onError: ({ error }) => {
-        this.log.warn('streamText error event', {
-          error: AppError.from(error).message,
-        })
-      },
+    const startedAt = Date.now()
+    let didLogTurnEnd = false
+    this.log.info('model query turn start', {
+      turn: toNullable(args.turn),
+      model: args.model,
     })
 
-    const executor = new ToolExecutor(
-      args.toolContext,
-      this.createToolExecutorEvents(args),
-      this.executionPolicy
-    )
-    const assistantContent: AssistantContentPart[] = []
-    let currentText = ''
-    let accumulatedText = ''
-    const diagnostics = this.streamDiagnosticHelper.createStreamDiagnostics()
+    try {
+      const stream = streamText<ToolSet>({
+        model: args.provider(args.model, args.modelRequestOptions),
+        system: args.systemPrompt,
+        messages: sanitizeHistoryForProvider(
+          args.history,
+          'query',
+          null,
+          buildModelHistorySanitizeOptions(args.toolContext)
+        ),
+        tools: this.toolRegistry.toAiTools(args.toolContext, args.allowedTools),
+        providerOptions: args.modelRequestOptions
+          ?.providerOptions as Parameters<typeof streamText>[0]['providerOptions'],
+        abortSignal: args.toolContext.abortSignal,
+        maxRetries: AiSdkMaxRetries,
+        includeRawChunks: true,
+        onError: ({ error }) => {
+          const appError = AppError.from(error)
+          this.log.warn('streamText error event', {
+            code: appError.code,
+          })
+        },
+      })
 
-    for await (const chunk of stream.fullStream) {
-      if (args.toolContext.abortSignal.aborted) {
-        break
-      }
+      const executor = new ToolExecutor(
+        args.toolContext,
+        this.createToolExecutorEvents(args),
+        this.executionPolicy
+      )
+      const assistantContent: AssistantContentPart[] = []
+      let currentText = ''
+      let accumulatedText = ''
+      const diagnostics = this.streamDiagnosticHelper.createStreamDiagnostics()
 
-      const part = chunk
-      this.streamDiagnosticHelper.recordStreamPartDiagnostics(diagnostics, part)
-
-      if (part.type === 'text-delta') {
-        currentText += part.text
-        accumulatedText += part.text
-        turnState.hasVisibleOutput = true
-        if (args.streamTextDeltas) {
-          args.events?.emitTextDelta?.(part.text)
+      for await (const chunk of stream.fullStream) {
+        if (args.toolContext.abortSignal.aborted) {
+          break
         }
-        continue
-      }
 
-      if (part.type === 'reasoning-delta') {
-        // thinking model 的推理 delta：按 listener 是否注册决定是否投影到 UI/调试面板，
-        // 但要无条件累积进 assistantContent，否则 history 里只有最终答案、
-        // 失败重放/审计时无法复盘"模型当时是怎么想的"。
+        const part = chunk
+        this.streamDiagnosticHelper.recordStreamPartDiagnostics(diagnostics, part)
+
+        if (part.type === 'text-delta') {
+          currentText += part.text
+          accumulatedText += part.text
+          turnState.hasVisibleOutput = true
+          if (args.streamTextDeltas) {
+            args.events?.emitTextDelta?.(part.text)
+          }
+          continue
+        }
+
+        if (part.type === 'reasoning-delta') {
+          // thinking model 的推理 delta：按 listener 是否注册决定是否投影到 UI/调试面板，
+          // 但要无条件累积进 assistantContent，否则 history 里只有最终答案、
+          // 失败重放/审计时无法复盘"模型当时是怎么想的"。
+          turnState.hasVisibleOutput = true
+          assistantContent.push({ type: 'reasoning', text: part.text })
+          args.events?.emitReasoningDelta?.({
+            id: part.id,
+            text: part.text,
+          })
+          continue
+        }
+
+        if (part.type === 'error') {
+          throw AppError.from(part.error)
+        }
+
+        if (part.type === 'abort') {
+          throw new AppError('EXECUTION_ABORTED', part.reason ?? '运行被终止')
+        }
+
+        if (part.type !== 'tool-call') {
+          continue
+        }
+
+        if (currentText) {
+          assistantContent.push({ type: 'text', text: currentText })
+          currentText = ''
+        }
+
+        const input = part.input as Record<string, unknown>
         turnState.hasVisibleOutput = true
-        assistantContent.push({ type: 'reasoning', text: part.text })
-        args.events?.emitReasoningDelta?.({
-          id: part.id,
-          text: part.text,
+        turnState.hasToolUse = true
+        assistantContent.push({
+          type: 'tool-call',
+          toolCallId: part.toolCallId,
+          toolName: part.toolName,
+          input,
         })
-        continue
-      }
-
-      if (part.type === 'error') {
-        throw AppError.from(part.error)
-      }
-
-      if (part.type === 'abort') {
-        throw new AppError('EXECUTION_ABORTED', part.reason ?? '运行被终止')
-      }
-
-      if (part.type !== 'tool-call') {
-        continue
+        args.events?.emitToolStart?.({
+          toolCallId: part.toolCallId,
+          toolName: part.toolName,
+          args: input,
+          categoryId: this.executionPolicy.getToolCategoryId(part.toolName) || undefined,
+        })
+        executor.enqueue(
+          part.toolCallId,
+          part.toolName,
+          input,
+          this.executionPolicy.resolveConcurrencySafe(part.toolName, input)
+        )
       }
 
       if (currentText) {
         assistantContent.push({ type: 'text', text: currentText })
-        currentText = ''
       }
 
-      const input = part.input as Record<string, unknown>
-      turnState.hasVisibleOutput = true
-      turnState.hasToolUse = true
-      assistantContent.push({
-        type: 'tool-call',
-        toolCallId: part.toolCallId,
-        toolName: part.toolName,
-        input,
+      this.log.info('model query turn end', {
+        turn: toNullable(args.turn),
+        status: args.toolContext.abortSignal.aborted ? 'aborted' : 'completed',
+        durationMs: Date.now() - startedAt,
       })
-      args.events?.emitToolStart?.({
-        toolCallId: part.toolCallId,
-        toolName: part.toolName,
-        args: input,
-        categoryId: this.executionPolicy.getToolCategoryId(part.toolName) || undefined,
-      })
-      executor.enqueue(
-        part.toolCallId,
-        part.toolName,
-        input,
-        this.executionPolicy.resolveConcurrencySafe(part.toolName, input)
-      )
+      didLogTurnEnd = true
+
+      // 取消时丢弃尚未完成的 assistantContent，避免在 history 留下没有对应 tool-result 的孤儿 tool-call。
+      if (args.toolContext.abortSignal.aborted) {
+        return { hasToolUse: false, text: '' }
+      }
+
+      this.turnHistoryHelper.appendAssistantMessage(args.history, assistantContent)
+
+      if (turnState.hasToolUse) {
+        await this.turnHistoryHelper.appendToolResultsToHistory(args.history, executor)
+      }
+
+      this.emitUsageTelemetry(diagnostics, args)
+
+      return { hasToolUse: turnState.hasToolUse, text: accumulatedText }
+    } catch (error) {
+      if (!didLogTurnEnd) {
+        this.log.info('model query turn end', {
+          turn: toNullable(args.turn),
+          status: 'error',
+          durationMs: Date.now() - startedAt,
+        })
+      }
+      throw error
     }
-
-    if (currentText) {
-      assistantContent.push({ type: 'text', text: currentText })
-    }
-
-    // 取消时丢弃尚未完成的 assistantContent，避免在 history 留下没有对应 tool-result 的孤儿 tool-call。
-    if (args.toolContext.abortSignal.aborted) {
-      return { hasToolUse: false, text: '' }
-    }
-
-    this.turnHistoryHelper.appendAssistantMessage(args.history, assistantContent)
-
-    if (turnState.hasToolUse) {
-      await this.turnHistoryHelper.appendToolResultsToHistory(args.history, executor)
-    }
-
-    this.emitUsageTelemetry(diagnostics, args)
-
-    return { hasToolUse: turnState.hasToolUse, text: accumulatedText }
   }
 
   private emitUsageTelemetry(diagnostics: StreamDiagnostics, args: ExecuteQueryTurnArgs): void {

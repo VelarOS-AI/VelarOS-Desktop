@@ -105,19 +105,29 @@ class CodingContextCoordinator {
   ) {}
 
   public async collectSignals(messages: ModelMessage[]): Promise<Nullable<CodingContextSignals>> {
+    const startedAt = Date.now()
     const workspaceRoot = this.workspaceDomainService.getRootPath()
     const projectMemoryId = this.memoryHelper.getProjectMemoryId(workspaceRoot)
     const taskMemoryId = this.memoryHelper.getTaskMemoryId(messages, workspaceRoot)
     const taskPathHints = this.memoryHelper.getTaskPathHints(messages)
     const symbolHints = this.memoryHelper.getTaskSymbolHints(messages)
+    this.log.info('coding context collect start')
 
     try {
+      const memoryStartedAt = Date.now()
       const [projectMemory, taskMemory, currentPaths] = await Promise.all([
         this.getMemoryByIdOrNull(projectMemoryId),
         taskMemoryId ? this.getMemoryByIdOrNull(taskMemoryId) : Promise.resolve(null),
         this.getCurrentChangedPaths(),
       ])
+      this.log.info('coding context memory signals done', {
+        durationMs: Date.now() - memoryStartedAt,
+      })
+      const structuralStartedAt = Date.now()
       const structuralPaths = await this.getStructuralSignalPaths(symbolHints, currentPaths)
+      this.log.info('coding context structural signals done', {
+        durationMs: Date.now() - structuralStartedAt,
+      })
       const knowledgeHits = await this.searchRelevantKnowledge(
         messages,
         workspaceRoot,
@@ -148,7 +158,7 @@ class CodingContextCoordinator {
         taskPathHints,
       )
 
-      this.log.debug('coding context signals collected', {
+      this.log.info('coding context collect end', {
         hasProjectMemory: !!projectMemory,
         hasTaskMemory: !!taskMemory,
         currentPaths: currentPaths.length,
@@ -159,6 +169,7 @@ class CodingContextCoordinator {
         knowledgeHits: knowledgeHits.length,
         codeKnowledgeHits: codeKnowledgeHits.length,
         verificationSuggestions: verificationPlan?.suggestions.length ?? 0,
+        durationMs: Date.now() - startedAt,
       })
 
       return {
@@ -176,7 +187,7 @@ class CodingContextCoordinator {
       }
     } catch (error) {
       this.log.warn('failed to collect coding context signals', {
-        error: AppError.getMessage(error),
+        code: AppError.from(error).code,
       })
       return null
     }
@@ -242,7 +253,7 @@ class CodingContextCoordinator {
 
     for (const failure of failedResults) {
       this.log.warn('failed to save coding memory', {
-        error: AppError.getMessage(failure.reason),
+        code: AppError.from(failure.reason).code,
       })
     }
   }
@@ -255,6 +266,8 @@ class CodingContextCoordinator {
     structuralPaths: string[],
     symbolHints: string[],
   ): Promise<MemoryRecord[]> {
+    const startedAt = Date.now()
+    this.log.info('coding context session memory recall start')
     const query = this.memoryHelper.buildRecallQuery(messages, workspaceRoot)
     const results = await this.memoryDomainService.searchMemories(query, {
       kinds: [MemoryKinds.SESSION],
@@ -265,9 +278,14 @@ class CodingContextCoordinator {
 
     const filtered = results.filter((memory) => this.getWorkspaceRootFromMemory(memory) === workspaceRoot)
 
-    return this.memoryHelper
+    const ranked = this.memoryHelper
       .rankSessionMemories(filtered, taskPathHints, currentPaths, structuralPaths, symbolHints)
       .slice(0, 3)
+    this.log.info('coding context session memory recall end', {
+      hits: ranked.length,
+      durationMs: Date.now() - startedAt,
+    })
+    return ranked
   }
 
   private async searchRelevantKnowledge(
@@ -278,6 +296,8 @@ class CodingContextCoordinator {
     structuralPaths: string[],
     symbolHints: string[],
   ): Promise<KnowledgeSearchResult[]> {
+    const startedAt = Date.now()
+    this.log.info('coding context knowledge recall start')
     try {
       const pathHints = Array.from(new Set([
         ...taskPathHints,
@@ -299,10 +319,16 @@ class CodingContextCoordinator {
         pathHints,
       })
 
-      return results.slice(0, 3)
+      const hits = results.slice(0, 3)
+      this.log.info('coding context knowledge recall end', {
+        hits: hits.length,
+        durationMs: Date.now() - startedAt,
+      })
+      return hits
     } catch (error) {
-      this.log.debug('knowledge recall unavailable', {
-        error: AppError.getMessage(error),
+      this.log.warn('coding context knowledge recall unavailable', {
+        code: AppError.from(error).code,
+        durationMs: Date.now() - startedAt,
       })
       return []
     }
@@ -316,6 +342,8 @@ class CodingContextCoordinator {
     structuralPaths: string[],
     symbolHints: string[],
   ): Promise<KnowledgeSearchResult[]> {
+    const startedAt = Date.now()
+    this.log.info('coding context code knowledge recall start')
     try {
       const pathHints = Array.from(new Set([
         ...taskPathHints,
@@ -338,10 +366,16 @@ class CodingContextCoordinator {
         symbolHints,
       })
 
-      return results.slice(0, 4)
+      const hits = results.slice(0, 4)
+      this.log.info('coding context code knowledge recall end', {
+        hits: hits.length,
+        durationMs: Date.now() - startedAt,
+      })
+      return hits
     } catch (error) {
-      this.log.debug('code knowledge recall unavailable', {
-        error: AppError.getMessage(error),
+      this.log.warn('coding context code knowledge recall unavailable', {
+        code: AppError.from(error).code,
+        durationMs: Date.now() - startedAt,
       })
       return []
     }
@@ -353,7 +387,7 @@ class CodingContextCoordinator {
       return entries.map((entry) => entry.path).slice(0, 12)
     } catch (error) {
       this.log.debug('changed-path signals unavailable', {
-        error: AppError.getMessage(error),
+        code: AppError.from(error).code,
       })
       return []
     }
@@ -376,7 +410,7 @@ class CodingContextCoordinator {
       }
     } catch (error) {
       this.log.debug('kernel-based recall signals unavailable', {
-        error: AppError.getMessage(error),
+        code: AppError.from(error).code,
       })
     }
 
@@ -405,7 +439,7 @@ class CodingContextCoordinator {
       })
     } catch (error) {
       this.log.debug('verification-plan signals unavailable', {
-        error: AppError.getMessage(error),
+        code: AppError.from(error).code,
       })
       return null
     }
@@ -417,7 +451,7 @@ class CodingContextCoordinator {
     } catch (error) {
       this.log.debug('编码上下文记忆不可用', {
         id,
-        error: AppError.getMessage(error),
+        code: AppError.from(error).code,
       })
       return null
     }

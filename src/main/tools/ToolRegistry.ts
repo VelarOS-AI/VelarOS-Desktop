@@ -291,9 +291,22 @@ class ToolRegistry {
     return this.registry.get(name)?.tool.permissions ?? []
   }
 
-  /** 输出已注册工具名，便于启动诊断。 */
+  /** 输出工具注册摘要，便于启动诊断且避免刷出完整工具名列表。 */
   public logRegisteredTools(): void {
-    this.log.debug('registered tools', this.names)
+    const categoryCounts = new Map<ToolCategoryId, number>()
+    for (const entry of this.registry.values()) {
+      categoryCounts.set(entry.categoryId, (categoryCounts.get(entry.categoryId) ?? 0) + 1)
+    }
+
+    this.log.debug('registered tools', {
+      total: this.registry.size,
+      categories: [...categoryCounts.entries()]
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([categoryId, count]) => ({
+          categoryId,
+          count,
+        })),
+    })
   }
 
   private assertProviderCanRegister(

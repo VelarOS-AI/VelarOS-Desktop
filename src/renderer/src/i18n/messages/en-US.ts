@@ -1955,6 +1955,7 @@ export const enUSMessages = {
     maxSteps: 'Paused',
     awaitingConfirmation: 'Awaiting confirmation',
     awaitingInput: 'Awaiting input',
+    phasePreparing: 'Preparing',
     phaseUnderstanding: 'Understanding',
     phasePlanning: 'Planning',
     phaseResearching: 'Researching',
@@ -2511,7 +2512,7 @@ export const enUSMessages = {
         'Tools for entering a site workspace and reading or writing private browser artifacts for that site.',
       memory: 'Tools for searching and saving long-term context, preferences, and task notes.',
       knowledge:
-        'Tools for searching indexed workspace knowledge, checking diagnostics, syncing snapshots, and triggering reindexing.',
+        'Tools for searching indexed workspace knowledge, checking diagnostics, and syncing snapshots.',
       office:
         'Tools for generating Word, PowerPoint, Excel, LaTeX/PDF artifacts, and converting or editing PDFs.',
       'system-control':
@@ -2799,7 +2800,7 @@ export const enUSMessages = {
       sync_knowledge_workspace:
         'Run incremental workspace knowledge sync and clean up deleted or no-longer-visible documents.',
       reindex_knowledge:
-        'Trigger a manual knowledge reindex for pending, partial, failed, or outdated documents.',
+        'Agent tool disabled; reindex knowledge manually from memory management.',
       search_knowledge:
         'Search indexed workspace knowledge by text and semantic relevance, with optional source, path, symbol, and document filters.',
       get_system_overview: 'Summarize system integrations, workspace roots, and environment state.',

@@ -221,7 +221,8 @@ export class ToolExecutor {
       })
     }
 
-    log.debug('tool execute start', { name: tool.toolName, id: tool.toolCallId })
+    const startedAt = Date.now()
+    log.info('tool execute start', { name: tool.toolName, id: tool.toolCallId })
 
     // 每个工具独立的 AbortController（可被 sibling cancel）
     const toolAbort = new AbortController()
@@ -242,6 +243,12 @@ export class ToolExecutor {
     if (!decision.allowed) {
       this.ctx.abortSignal.removeEventListener('abort', parentOff)
       this.siblingAbort.signal.removeEventListener('abort', siblingOff)
+      log.warn('tool execute end', {
+        name: tool.toolName,
+        id: tool.toolCallId,
+        status: 'blocked',
+        durationMs: Date.now() - startedAt,
+      })
       return this.finalizeResult(tool, {
         toolCallId: tool.toolCallId,
         toolName: tool.toolName,
@@ -260,7 +267,12 @@ export class ToolExecutor {
         tool.toolName
       )
       result = { toolCallId: tool.toolCallId, toolName: tool.toolName, result: output }
-      log.debug('tool execute done', { name: tool.toolName })
+      log.info('tool execute end', {
+        name: tool.toolName,
+        id: tool.toolCallId,
+        status: 'completed',
+        durationMs: Date.now() - startedAt,
+      })
     } catch (err) {
       const rawAppError = AppError.from(err)
       const orchestratorMessage = this.executionPolicy.describeOrchestratorError(
@@ -313,7 +325,13 @@ export class ToolExecutor {
         this.siblingErrorName = tool.toolName
         this.siblingAbort.abort('terminal_error')
       }
-      log.warn('tool execute error', { name: tool.toolName, error: appError.message })
+      log.warn('tool execute end', {
+        name: tool.toolName,
+        id: tool.toolCallId,
+        status: 'error',
+        code: appError.code,
+        durationMs: Date.now() - startedAt,
+      })
     } finally {
       this.ctx.abortSignal.removeEventListener('abort', parentOff)
       this.siblingAbort.signal.removeEventListener('abort', siblingOff)

@@ -70,6 +70,12 @@ test('running inline notice shows phase and turn when no live summary exists', (
   assert.equal(notice?.text, '执行中 · 第 1 轮 · 13秒')
 })
 
+test('running inline notice shows preparing phase before planning starts', () => {
+  const notice = getChatInlineNoticeMeta(createRuntime({ teamPhase: 'preparing' }), t, { now })
+
+  assert.equal(notice?.text, '准备中 · 第 1 轮 · 13秒')
+})
+
 test('running inline notice keeps seconds visible after elapsed time reaches a minute', () => {
   const notice = getChatInlineNoticeMeta(createRuntime({ teamPhase: null, activeTurn: null }), t, {
     liveTraceSummary: '处理中',

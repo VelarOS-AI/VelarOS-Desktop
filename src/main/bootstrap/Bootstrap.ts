@@ -23,7 +23,7 @@ import { storagePathService } from '../storage/core/PathService'
 
 import { createBackendLogNotificationTransport } from './BackendLogNotification'
 import { MainComposition } from './Composition'
-import { createFileLogTransport } from './FileLog'
+import { createFileLogTransport, resolveMainLogLevel } from './FileLog'
 import { MainServices } from './Services'
 
 const log = Log.tag('Main')
@@ -188,13 +188,15 @@ class MainBootstrap {
     }, { unref: true })
   }
 
-  /** 初始化日志系统，并把 warn+ 级别主进程日志写入本地文件。 */
+  /** 初始化日志系统：开发模式全量落文件，生产模式只保留高风险日志。 */
   private configureMainLogging(): void {
+    const logLevel = resolveMainLogLevel(is.dev)
     Log.configure({
       appName: AppDisplayName,
       serviceName: 'main',
       environment: is.dev ? 'development' : 'production',
       platform: 'electron-main',
+      level: logLevel,
     })
     const logsDir = storagePathService.getLogsDir()
     app.setAppLogsPath(logsDir)
@@ -202,12 +204,12 @@ class MainBootstrap {
     Log.tryAddTransport(
       createFileLogTransport({
         filePath: mainLogPath,
-        minLevel: 'warn',
+        minLevel: logLevel,
         accepts: (record) => record.kind === 'message',
       })
     )
     Log.tryAddTransport(createBackendLogNotificationTransport())
-    log.info('file logging enabled', { path: mainLogPath })
+    log.info('file logging enabled', { path: mainLogPath, level: logLevel })
   }
 
   /** 写入平台元信息，主要用于 Windows AppUserModelId 和启动日志。 */

@@ -57,6 +57,7 @@ const STATUS_TONES: Record<ChatRunStatus, ChatStatusTone> = {
 }
 
 const TEAM_PHASE_LABEL_KEYS: Record<TeamExecutionPhase, MessageKey> = {
+  preparing: 'status.phasePreparing',
   understanding: 'status.phaseUnderstanding',
   planning: 'status.phasePlanning',
   researching: 'status.phaseResearching',

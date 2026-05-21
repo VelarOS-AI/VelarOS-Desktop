@@ -4,6 +4,7 @@ import { AgentPermissionPolicy } from '@velaros/agent-runtime'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { AppError } from '@shared/error'
+import { logRuntime } from '@shared/logger'
 import type {
   ExecutionRecord,
   ExecutionStatus,
@@ -131,6 +132,7 @@ function buildSkippedRunnerExecution(
 
 class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort {
   private readonly permissionPolicy = new AgentPermissionPolicy()
+  private readonly log = logRuntime.tag('SelfIterationHeadlessRunnerAdapter')
 
   constructor(
     private readonly soloExecutionService: SoloExecutionService,
@@ -161,6 +163,11 @@ class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort 
     let runtimeError: Nullable<string> = null
     const timeoutMs =
       options.timeoutMs ?? dispatch.executionProfile?.timeoutMs ?? DefaultRunnerTimeoutMs
+    this.log.info('internal ai runner start', {
+      taskId: dispatch.taskId,
+      sessionId: dispatch.sessionId,
+      mode: resolveOrchestratorMode(dispatch),
+    })
 
     if (dispatch.runId) {
       ledger.updateRun({
@@ -234,7 +241,7 @@ class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort 
       )
       executionId = execution.id
 
-      return this.finish(dispatch, ledger, {
+      const runnerExecution = this.finish(dispatch, ledger, {
         execution,
         executionId,
         status: mapExecutionStatus(execution.status),
@@ -243,10 +250,16 @@ class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort 
         textPreview: trimTextPreview(textFragments.join('')),
         error: execution.error ?? runtimeError,
       })
+      this.log.info('internal ai runner end', {
+        taskId: dispatch.taskId,
+        status: runnerExecution.status,
+        executionId: runnerExecution.executionId,
+      })
+      return runnerExecution
     } catch (error) {
       const appError = AppError.from(error)
       runtimeError = runtimeError ?? appError.message
-      return this.finish(dispatch, ledger, {
+      const runnerExecution = this.finish(dispatch, ledger, {
         execution,
         executionId,
         status: runtimeError.includes('timeout') ? 'aborted' : 'failed',
@@ -255,6 +268,13 @@ class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort 
         textPreview: trimTextPreview(textFragments.join('')),
         error: runtimeError,
       })
+      this.log.warn('internal ai runner end', {
+        taskId: dispatch.taskId,
+        status: runnerExecution.status,
+        executionId: runnerExecution.executionId,
+        code: appError.code,
+      })
+      return runnerExecution
     } finally {
       timers.dispose()
     }

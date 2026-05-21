@@ -65,6 +65,8 @@ export interface KnowledgeWorkspaceSyncResult {
   scanned: number
   upserted: number
   reindexed: number
+  /** 自动同步中发现需要重建的旧索引，但产品策略禁止自动重建。 */
+  reindexBlocked: number
   removed: number
   skipped: number
   forced: boolean

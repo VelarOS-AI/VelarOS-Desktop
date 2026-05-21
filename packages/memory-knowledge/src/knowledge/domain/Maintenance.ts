@@ -14,7 +14,6 @@ import type {
 } from './Types'
 
 const log = logRuntime.tag('KnowledgeMaintenance')
-const KNOWLEDGE_STARTUP_REINDEX_LIMIT = 64
 
 /** 启动维护任务结果。 */
 interface KnowledgeStartupMaintenanceResult {
@@ -49,26 +48,18 @@ class KnowledgeMaintenance {
     }
   }
 
-  /** 启动时自动重建 pending/partial/failed 文档，不含 outdated（embedding 模型变更后需手动触发）。 */
+  /** 启动自动重建已禁用；重建索引只能由记忆管理手动触发。 */
   public async runStartupMaintenance(): Promise<KnowledgeStartupMaintenanceResult> {
-    const result = await this.reindexKnowledge({
-      statuses: [
-        MemoryIndexStatuses.PENDING,
-        MemoryIndexStatuses.PARTIAL,
-        MemoryIndexStatuses.FAILED,
-      ],
-      includeOutdated: false,
-      limit: KNOWLEDGE_STARTUP_REINDEX_LIMIT,
-    })
-
+    log.info('knowledge startup reindex skipped')
     return {
-      reindexedDocuments: result.succeeded,
-      failedReindexes: result.failed,
+      reindexedDocuments: 0,
+      failedReindexes: 0,
     }
   }
 
   /** 重建一批知识文档索引。 */
   public async reindexKnowledge(options: KnowledgeReindexOptions = {}): Promise<KnowledgeReindexResult> {
+    const startedAt = Date.now()
     const requestedIds = options.ids ?? []
     const runtime = this.knowledgeMutationService.getCurrentIndexRuntime()
     // 默认把异常状态和 runtime 过期的文档都纳入候选。
@@ -85,6 +76,10 @@ class KnowledgeMaintenance {
       },
       runtime
     )
+    log.info('knowledge manual reindex start', {
+      requested: requestedIds.isEmpty ? candidates.length : requestedIds.length,
+      candidates: candidates.length,
+    })
 
     const failures: KnowledgeReindexFailure[] = []
     const foundIds = new Set(candidates.map((knowledge) => knowledge.id))
@@ -111,19 +106,25 @@ class KnowledgeMaintenance {
           documentId: candidate.id,
           message,
         })
-        log.warn('knowledge reindex failed', {
+        log.warn('knowledge reindex item failed', {
           documentId: candidate.id,
-          error: message,
         })
       }
     }
 
-    return {
+    const result = {
       requested: requestedIds.isEmpty ? candidates.length : requestedIds.length,
       succeeded,
       failed: failures.length,
       failures,
     }
+    log.info('knowledge manual reindex end', {
+      requested: result.requested,
+      succeeded: result.succeeded,
+      failed: result.failed,
+      durationMs: Date.now() - startedAt,
+    })
+    return result
   }
 }
 

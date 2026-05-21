@@ -1,6 +1,8 @@
 import { appendFile, mkdir } from 'node:fs/promises'
 import path from 'node:path'
 
+import { isBigInt, isFunction, isNotNull, isObject, isSymbol } from '@velaros/core/typeGuards'
+
 import type { LogLevel, LogRecord, LogTransport } from '@shared/logger'
 
 export interface FileLogOptions {
@@ -8,6 +10,10 @@ export interface FileLogOptions {
   filePath: string
   minLevel?: LogLevel
   accepts?: LogTransport['accepts']
+}
+
+export function resolveMainLogLevel(isDevelopment: boolean): LogLevel {
+  return isDevelopment ? 'trace' : 'warn'
 }
 
 /**

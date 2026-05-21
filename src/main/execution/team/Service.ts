@@ -172,8 +172,8 @@ class TeamExecutionService {
         }
 
         try {
-          // UI 先看到 understanding/planning，再看到同步后的计划图。
-          events.emitState(ChatRuntimeEvents.phase('understanding'))
+          // UI 先看到 preparing/planning，再看到同步后的计划图。
+          events.emitState(ChatRuntimeEvents.phase('preparing'))
           events.emitState(ChatRuntimeEvents.phase('planning'))
           if (rawIntent.needsBrowser && !browserPluginEnabled) {
             events.emitNotice({

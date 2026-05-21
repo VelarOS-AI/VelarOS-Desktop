@@ -26,7 +26,7 @@ export type LedgerRuntimeStatus =
   | 'awaiting-input'
 
 export type LedgerRuntimePhase =
-  LooseOptional<'understanding' | 'planning' | 'researching' | 'executing' | 'verifying' | 'synthesizing' | 'waiting-confirmation' | 'completed'>
+  LooseOptional<'preparing' | 'understanding' | 'planning' | 'researching' | 'executing' | 'verifying' | 'synthesizing' | 'waiting-confirmation' | 'completed'>
 
 const TERMINAL_RUN_STATUSES = new Set<SelfIterationRunStatus>(['aborted', 'completed', 'failed'])
 
@@ -58,6 +58,7 @@ export function mapLedgerRuntimeStatus(
 
 export function mapLedgerRuntimePhase(phase: LedgerRuntimePhase): Nullable<SelfIterationRunPhase> {
   switch (phase) {
+    case 'preparing':
     case 'understanding':
     case 'researching':
       return 'discover'
