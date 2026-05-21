@@ -5,11 +5,13 @@ export enum IpcChannel {
   App_OpenWorkbenchWindow = 'app:open-workbench-window',
   App_GetLightOpenFiles = 'app:get-light-open-files',
   App_LightOpenFile = 'app:light-open-file',
+  App_BackendLogNotification = 'app:backend-log-notification',
 
   // Chat
   Chat_Send = 'chat:send',
   Chat_StreamDelta = 'chat:stream-delta',
   Chat_StreamEvent = 'chat:stream-event',
+  Chat_DevSessionUpsert = 'chat:dev-session-upsert',
   Chat_Abort = 'chat:abort',
   Chat_CompactContext = 'chat:compact-context',
   Chat_GetStreamSnapshots = 'chat:get-stream-snapshots',

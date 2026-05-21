@@ -11,6 +11,7 @@ import type {
 import type { Embeddings } from '../storage'
 import type { MemoryRepo } from '../storage'
 import type { MemoryVectors } from '../storage'
+import { logVectorFailureOnce } from '../../VectorFailureLog'
 
 import { memoryQueryHelper, type RankedMemoryCandidate } from './Helper'
 
@@ -128,7 +129,7 @@ class MemoryQuery {
         })
       }
     } catch (error) {
-      log.warn('vector search fallback to text', error)
+      logVectorFailureOnce(log, 'memory-query', 'vector search fallback to text', error)
       vectorScores = new Map()
     }
 

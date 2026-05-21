@@ -60,7 +60,7 @@ function inferObjective(run, mode, options) {
   if (run.status === 'failed') {
     const failedSuites = assessment?.failedSuites?.map((suite) => suite.id).join(', ') || 'unknown suites'
     const category = assessment?.primaryFailureCategory ?? 'unknown'
-    return `Repair latest VelarOS quality run ${run.runId}: fix ${category} failure(s) in ${failedSuites}, then rerun the relevant suite and quality:changed.`
+    return `Repair latest VelarOS quality run ${run.runId}: fix ${category} failure(s) in ${failedSuites}, then rerun the relevant suite and node scripts/quality/run.mjs --changed.`
   }
 
   if (mode === 'verify') {
@@ -143,9 +143,9 @@ function buildTaskTemplate(rootDir, run, options) {
       runJsonPath: run.artifacts?.runJson ?? null,
       summaryPath: run.artifacts?.summary ?? null,
       htmlPath: run.artifacts?.html ?? null,
-      statusCommand: 'bun run quality:status -- --json',
-      briefCommand: 'bun run quality:explain',
-      verifyCommand: 'bun run quality:changed',
+      statusCommand: 'node scripts/quality/status.mjs --json',
+      briefCommand: 'node scripts/quality/explain.mjs',
+      verifyCommand: 'node scripts/quality/run.mjs --changed',
     },
     request: {
       objective,
@@ -182,7 +182,7 @@ function buildTaskTemplate(rootDir, run, options) {
       'Do not promote automatically unless allowPromotion is true and the quality gate passes.',
       'Read docs/harness/ai-dev-quality-pipeline.md and docs/modules/testing.md before changing the quality pipeline.',
       'Use qualityAssessment.nextActions as the first repair path when the source run failed.',
-      'Rerun the relevant focused suite before rerunning bun run quality:changed.',
+      'Rerun the relevant focused suite before rerunning node scripts/quality/run.mjs --changed.',
     ],
   }
 }
@@ -206,7 +206,7 @@ const config = await loadQualityConfig(rootDir)
 const runJsonPath = resolveRunJsonPath(rootDir, config.artifactRoot, options)
 
 if (!runJsonPath || !existsSync(runJsonPath)) {
-  throw new Error('No quality run found. Run "bun run quality:changed" first.')
+  throw new Error('No quality run found. Run "node scripts/quality/run.mjs --changed" first.')
 }
 
 const run = readJsonFile(runJsonPath)

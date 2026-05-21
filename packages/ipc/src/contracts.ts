@@ -21,6 +21,7 @@ import type {
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
   BrowserWorkspaceArtifactsOverview,
+  BackendLogNotificationEvent,
   ChatAbortRequest,
   ChatActiveContextRequest,
   ChatApplyActiveContextGovernanceRequest,
@@ -30,6 +31,7 @@ import type {
   ChatCompactContextResponse,
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
+  ChatDevSessionUpsertEvent,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
   ChatLoadSessionWorkspacePayloadRequest,
@@ -671,8 +673,10 @@ export type IpcRequestContracts = {
 
 export type IpcEventContracts = {
   [IpcChannel.App_LightOpenFile]: IpcEventContract<string>
+  [IpcChannel.App_BackendLogNotification]: IpcEventContract<BackendLogNotificationEvent>
   [IpcChannel.Chat_StreamDelta]: IpcEventContract<ChatStreamDeltaEnvelope>
   [IpcChannel.Chat_StreamEvent]: IpcEventContract<ChatStreamEventEnvelope>
+  [IpcChannel.Chat_DevSessionUpsert]: IpcEventContract<ChatDevSessionUpsertEvent>
   [IpcChannel.SelfIteration_AiManagerHistoryChanged]: IpcEventContract<AiManagerHistoryChangedEvent>
   [IpcChannel.SelfIteration_LedgerChanged]: IpcEventContract<SelfIterationLedgerChangedEvent>
   [IpcChannel.SelfIteration_TargetChanged]: IpcEventContract<SelfIterationTargetChangedEvent>

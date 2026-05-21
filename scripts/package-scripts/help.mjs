@@ -4,10 +4,24 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { getFullRootScriptEntries } from './full-root-scripts.mjs'
 import { getPackageRole, getScriptMetadata } from './registry.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT_DIR = resolve(SCRIPT_DIR, '..', '..')
+const ROOT_PACKAGE_DIRECT_SCRIPT_NAMES = new Set([
+  'scripts:help',
+  'scripts:run',
+  'postinstall',
+  'prepare',
+  'dev',
+  'build',
+  'check',
+  'lint',
+  'typecheck',
+  'test',
+  'format',
+])
 
 function parseArgs(argv) {
   const options = {
@@ -15,6 +29,7 @@ function parseArgs(argv) {
     category: null,
     check: false,
     format: 'table',
+    full: false,
     packageFilter: null,
   }
 
@@ -30,6 +45,8 @@ function parseArgs(argv) {
       options.format = 'markdown'
     } else if (arg === '--check') {
       options.check = true
+    } else if (arg === '--full') {
+      options.full = true
     } else if (arg === '--package' || arg === '-p') {
       options.packageFilter = nextArg
       index += 1
@@ -86,7 +103,60 @@ function createRunCommand(packagePath, scriptName) {
   return `bun run --cwd ${packagePath} ${scriptName}`
 }
 
-function collectRows() {
+function createFullRootRunCommand(scriptName) {
+  return ROOT_PACKAGE_DIRECT_SCRIPT_NAMES.has(scriptName)
+    ? createRunCommand('.', scriptName)
+    : `bun run scripts:run ${scriptName}`
+}
+
+function createScriptRow(packageName, packagePath, packageRole, scriptName, command, run) {
+  const metadata = getScriptMetadata(packageName, scriptName)
+
+  return {
+    audience: metadata.audience,
+    category: metadata.category,
+    command,
+    packageName,
+    packagePath,
+    packageRole,
+    run,
+    scriptName,
+    source: metadata.source,
+    summary: metadata.summary,
+  }
+}
+
+function collectRootRows(manifest, includeFullRoot) {
+  const packagePath = '.'
+  const packageName = manifest.name ?? packagePath
+  const packageRole = getPackageRole(packageName)
+
+  if (includeFullRoot) {
+    return getFullRootScriptEntries().map(([scriptName, command]) =>
+      createScriptRow(
+        packageName,
+        packagePath,
+        packageRole,
+        scriptName,
+        command,
+        createFullRootRunCommand(scriptName)
+      )
+    )
+  }
+
+  return Object.entries(manifest.scripts ?? {}).map(([scriptName, command]) =>
+    createScriptRow(
+      packageName,
+      packagePath,
+      packageRole,
+      scriptName,
+      command,
+      createRunCommand(packagePath, scriptName)
+    )
+  )
+}
+
+function collectRows(options) {
   return collectPackageJsonFiles().flatMap((packageJsonPath) => {
     const manifest = readJson(packageJsonPath)
     const packagePath = normalizeRelativePath(dirname(packageJsonPath))
@@ -94,22 +164,20 @@ function collectRows() {
     const packageRole = getPackageRole(packageName)
     const scripts = manifest.scripts ?? {}
 
-    return Object.entries(scripts).map(([scriptName, command]) => {
-      const metadata = getScriptMetadata(packageName, scriptName)
+    if (packagePath === '.') {
+      return collectRootRows(manifest, options.full)
+    }
 
-      return {
-        audience: metadata.audience,
-        category: metadata.category,
-        command,
+    return Object.entries(scripts).map(([scriptName, command]) =>
+      createScriptRow(
         packageName,
         packagePath,
         packageRole,
-        run: createRunCommand(packagePath, scriptName),
         scriptName,
-        source: metadata.source,
-        summary: metadata.summary,
-      }
-    })
+        command,
+        createRunCommand(packagePath, scriptName)
+      )
+    )
   })
 }
 
@@ -148,10 +216,13 @@ function printHelp() {
   bun run scripts:help -- --audience ai
   bun run scripts:help -- --json
   bun run scripts:help -- --markdown
+  bun run scripts:help -- --full
   bun run scripts:help -- --check
+  bun run scripts:run check:architecture:fix
 
 说明：
-  - package.json 只保留可执行命令。
+  - package.json 只保留常用命令。
+  - 完整 root 命令写在 scripts/package-scripts/full-root-scripts.mjs。
   - 命令用途写在 scripts/package-scripts/registry.mjs。
   - docs/package-scripts.md 是给人看的总览文档。`)
 }
@@ -218,10 +289,9 @@ function printMarkdown(rows) {
 | 需求 | 命令 |
 | --- | --- |
 | 启动桌面开发环境 | \`bun run dev\` |
-| 验证当前改动 | \`bun run quality:changed\` |
-| 查看会选中哪些 suite | \`bun run quality:select\` |
 | 完整发布门禁 | \`bun run check\` |
 | 查看脚本说明 | \`bun run scripts:help\` |
+| 运行完整命令表 | \`bun run scripts:run <script>\` |
 
 ## 全部脚本
 `)
@@ -266,7 +336,7 @@ function runCheck(rows) {
 function main() {
   try {
     const options = parseArgs(process.argv.slice(2))
-    const rows = filterRows(collectRows(), options)
+    const rows = filterRows(collectRows(options), options)
 
     if (options.format === 'help') {
       printHelp()

@@ -8,7 +8,7 @@ import { StyleUtils } from '@utils'
 
 import { IconButton, Inline, Paragraph, Text } from '@velaros/ui-foundation'
 
-import type { ChatMessage } from '@shared/types'
+import type { ChatMessage, ChatPromptFeatureId, CodingOrchestratorMode } from '@shared/types'
 import { ChatWindow } from '@components/chat/ChatWindow'
 import { ChatComposer } from '@components/chat/composer/ChatComposer'
 import { ChatInput } from '@components/chat/composer/ChatInput'
@@ -95,11 +95,14 @@ export function DevConsolePagePresentation(): ReactElement {
   const shouldShowTargetRuntimeOverlay = target.shouldShowRuntimeOverlay
   const handleSendTargetChat = target.handleSendTargetChat
   const {
+    availableSkillOptions,
+    canUseOrchestrator,
     devComposerBusy,
     draft,
     execution: composerExecution,
     isAwaitingInput,
     isAwaitingInteraction,
+    manualTestPrompts,
     modelSelector: composerModelSelector,
   } = composerModel
   const currentSession = chat.currentSession
@@ -219,6 +222,40 @@ export function DevConsolePagePresentation(): ReactElement {
             },
           },
           execution: composerExecution,
+          orchestrator: {
+            orchestratorMode: draft.orchestratorMode,
+            canUseOrchestrator,
+            onOrchestratorModeChange: (orchestratorMode: CodingOrchestratorMode) => {
+              mergeDevConsole((prev: DevConsoleLocalStateSnapshot) => ({
+                draft: {
+                  ...prev.draft,
+                  orchestratorMode,
+                },
+              }))
+            },
+          },
+          features: {
+            promptFeatures: draft.promptFeatures,
+            availableSkills: availableSkillOptions,
+            selectedSkillIds: draft.selectedSkillIds,
+            manualTestPrompts,
+            onPromptFeaturesChange: (promptFeatures: ChatPromptFeatureId[]) => {
+              mergeDevConsole((prev: DevConsoleLocalStateSnapshot) => ({
+                draft: {
+                  ...prev.draft,
+                  promptFeatures,
+                },
+              }))
+            },
+            onSelectedSkillIdsChange: (selectedSkillIds: string[]) => {
+              mergeDevConsole((prev: DevConsoleLocalStateSnapshot) => ({
+                draft: {
+                  ...prev.draft,
+                  selectedSkillIds,
+                },
+              }))
+            },
+          },
           chrome: {
             submitSlot: composerDevSubmitControl,
           },

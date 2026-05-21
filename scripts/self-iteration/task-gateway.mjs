@@ -107,9 +107,9 @@ function printHelp() {
 }
 
 function qualityCommandFor(policy) {
-  if (policy === 'full') return 'bun run quality:all'
-  if (policy === 'focused') return 'bun run quality:changed -- --quality-policy focused'
-  return 'bun run quality:changed'
+  if (policy === 'full') return 'node scripts/quality/run.mjs --all'
+  if (policy === 'focused') return 'node scripts/quality/run.mjs --changed --quality-policy focused'
+  return 'node scripts/quality/run.mjs --changed'
 }
 
 function requireString(value, field) {
@@ -353,7 +353,7 @@ function buildAdapterPlan(request) {
       owner: 'quality-cli',
       status: 'implemented',
       summary: 'Read the source quality run from the template or latest quality run pointer.',
-      command: 'bun run quality:status -- --json',
+      command: 'node scripts/quality/status.mjs --json',
     },
     {
       id: 'create-self-iteration-run',
@@ -568,7 +568,7 @@ function buildFailureSummary(request, status, qualityRun) {
   }
 
   if (!qualityRun) {
-    return 'No quality run was available. Run bun run quality:changed before submitting a self-iteration task.'
+    return 'No quality run was available. Run node scripts/quality/run.mjs --changed before submitting a self-iteration task.'
   }
 
   if (status === 'failed') {
@@ -587,11 +587,11 @@ function buildNextActions(request, status, qualityRun) {
 
   if (!SupportedModes.has(request.mode)) {
     actions.push('Submit runner-dispatch.json through selfIteration.executeSelfIterationTaskRun inside the VelarOS app.')
-    actions.push('Use self-iteration:task-dispatch to inspect the prepared internal AI prompt before execution.')
+    actions.push('Use node scripts/self-iteration/task-gateway.mjs dispatch to inspect the prepared internal AI prompt before execution.')
   }
 
   if (!qualityRun) {
-    actions.push('Run bun run quality:changed to create a quality evidence baseline.')
+    actions.push('Run node scripts/quality/run.mjs --changed to create a quality evidence baseline.')
   }
 
   for (const action of qualityRun?.run.qualityAssessment?.nextActions ?? []) {
@@ -599,7 +599,7 @@ function buildNextActions(request, status, qualityRun) {
   }
 
   if (status === 'failed' && actions.length === 0) {
-    actions.push('Open bun run quality:explain and inspect the failed suite logs before retrying.')
+    actions.push('Open node scripts/quality/explain.mjs and inspect the failed suite logs before retrying.')
   }
 
   return [...new Set(actions)]
@@ -725,7 +725,7 @@ function buildTaskRunnerReference(task) {
     dispatchStatus: task.runnerDispatch.status,
     executionStatus: null,
     observeScope: 'workspace',
-    taskStatusCommand: `bun run self-iteration:task-status -- --task-id ${task.taskId} --full --json`,
+    taskStatusCommand: `node scripts/self-iteration/task-gateway.mjs status --task-id ${task.taskId} --full --json`,
     appIpcMethod: 'selfIteration.executeSelfIterationTaskRun',
     abortIpcMethod: 'selfIteration.abortSelfIterationRun',
     abortRunRequest: runId
@@ -945,7 +945,7 @@ function resolveTaskLedgerPath(rootDir, options) {
 function readTaskStatus(rootDir, options) {
   const ledgerPath = resolveTaskLedgerPath(rootDir, options)
   if (!ledgerPath || !existsSync(ledgerPath)) {
-    throw new Error('No self-iteration task found. Run self-iteration:task-run first.')
+    throw new Error('No self-iteration task found. Run node scripts/self-iteration/task-gateway.mjs run first.')
   }
 
   return readJsonFile(ledgerPath)

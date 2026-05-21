@@ -1,4 +1,4 @@
-import { isFunction, isObject, isPresent, isString } from '../typeGuards'
+import { isFunction, isObject, isPresent, isString } from '../typeGuards.js'
 
 import type {
   LogContext,
@@ -9,7 +9,7 @@ import type {
   LogPlatform,
   LogRecord,
   LogTransport,
-} from './types'
+} from './types.js'
 
 export const LEVEL_TO_NUMERIC: Record<LogLevel, number> = {
   trace: 0,
@@ -97,7 +97,10 @@ export function mergeContext(...parts: Array<LogContext | undefined>): LogContex
   return Object.assign({}, ...filterDefined(parts))
 }
 
-export function mergeErrorOptions(baseContext: LogContext, options: LogErrorOptions): LogErrorOptions {
+export function mergeErrorOptions(
+  baseContext: LogContext,
+  options: LogErrorOptions
+): LogErrorOptions {
   return {
     ...options,
     context: mergeContext(baseContext, options.context),
@@ -126,12 +129,11 @@ export function formatTimestamp(date: Date): string {
   return date.toTimeString().slice(0, 8)
 }
 
-export function getGlobalProcess():
-  LooseOptional<{
-      env?: Record<string, string>
-      versions?: Record<string, string>
-      type?: string
-    }> {
+export function getGlobalProcess(): LooseOptional<{
+  env?: Record<string, string>
+  versions?: Record<string, string>
+  type?: string
+}> {
   return (
     globalThis as {
       process?: {
@@ -144,9 +146,7 @@ export function getGlobalProcess():
 }
 
 export function isPromiseLike(value: unknown): value is PromiseLike<void> {
-  return isObject(value)
-    && isPresent(value)
-    && isFunction((value as PromiseLike<void>).then)
+  return isObject(value) && isPresent(value) && isFunction((value as PromiseLike<void>).then)
 }
 
 export function filterDefined<T>(values: Array<T | undefined>): T[] {

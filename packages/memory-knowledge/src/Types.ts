@@ -33,6 +33,7 @@ export interface MemoryKnowledgeStoragePathProvider {
 }
 
 export interface MemoryKnowledgeConfigStore {
+  getEmbeddingChatProvider?: () => Nullable<ChatProviderId>
   readonly store: {
     readonly system: {
       readonly memoryEmbedding: {
@@ -92,10 +93,7 @@ export interface MemoryKnowledgeMemoryApi {
   upsertMemory: (input: MemoryUpsertInput) => Promise<MemoryRecord>
   getMemory: (id: string) => Promise<MemoryRecord>
   listMemories: (options?: MemoryListOptions) => Promise<MemoryRecord[]>
-  searchMemories: (
-    query: string,
-    options?: MemorySearchOptions
-  ) => Promise<MemorySearchResult[]>
+  searchMemories: (query: string, options?: MemorySearchOptions) => Promise<MemorySearchResult[]>
 }
 
 export interface MemoryKnowledgeKnowledgeApi {

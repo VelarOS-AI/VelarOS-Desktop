@@ -273,7 +273,7 @@ test('ToolExecutionPolicy denies redundant tool calls before execution', async (
   const decision = policy.prepareExecution({
     toolCallId: 'tool-1',
     toolName: 'run_command',
-    args: { command: 'bun run typecheck:node' },
+    args: { command: 'bun run scripts:run typecheck:node' },
     baseContext: createContext({
       permissions: new Set(['process:exec']),
       getRedundantToolCallMessage: () => 'duplicate verification blocked',

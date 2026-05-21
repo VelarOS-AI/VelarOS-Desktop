@@ -1,3 +1,5 @@
+import '@velaros/core/extensions'
+
 export { browserTools } from './Collection'
 export type {
   BrowserPageState,

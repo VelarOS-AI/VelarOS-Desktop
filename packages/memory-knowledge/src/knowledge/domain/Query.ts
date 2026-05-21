@@ -3,15 +3,12 @@ import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 
 import type { Embeddings } from '../../memory/storage'
+import { logVectorFailureOnce } from '../../VectorFailureLog'
 import type { KnowledgeRepo } from '../storage'
 import type { KnowledgeVectors } from '../storage'
 
 import { knowledgeQueryHelper, type RankedKnowledgeCandidate } from './QueryHelper'
-import type {
-  KnowledgeRecord,
-  KnowledgeSearchOptions,
-  KnowledgeSearchResult,
-} from './Types'
+import type { KnowledgeRecord, KnowledgeSearchOptions, KnowledgeSearchResult } from './Types'
 
 const log = logRuntime.tag('KnowledgeQuery')
 
@@ -45,7 +42,9 @@ class KnowledgeQuery {
         .listKnowledgeByWorkspaceRoot(options.workspaceRoot, options.sourceKinds)
         .filter(
           (knowledge) =>
-            !options.documentIds || options.documentIds.isEmpty || options.documentIds.includes(knowledge.id)
+            !options.documentIds ||
+            options.documentIds.isEmpty ||
+            options.documentIds.includes(knowledge.id)
         )
         .slice(0, limit)
         .map((knowledge) => knowledgeQueryHelper.buildRecentKnowledgeResult(knowledge, now))
@@ -125,7 +124,12 @@ class KnowledgeQuery {
       }
     } catch (error) {
       // 向量链路失败不影响知识搜索整体可用性，退回纯文本召回。
-      log.warn('knowledge vector search fallback to text', error)
+      logVectorFailureOnce(
+        log,
+        'knowledge-query',
+        'knowledge vector search fallback to text',
+        error
+      )
       vectorScores = new Map()
     }
 

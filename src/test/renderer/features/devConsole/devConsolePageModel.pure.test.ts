@@ -221,7 +221,7 @@ test('pickLatestExternalTaskDecision builds a repair handoff from gateway ledger
         status: 'available',
         qualityRunId: 'quality-1',
         qualityStatus: 'failed',
-        qualityCommand: 'bun run quality:changed -- --quality-policy focused',
+        qualityCommand: 'node scripts/quality/run.mjs --changed --quality-policy focused',
         completedAt: '2026-05-19T00:00:01.000Z',
         isFreshForRunner: true,
         freshnessReason: 'Quality run completed after runner.',
@@ -698,7 +698,7 @@ test('draftResumeBrief prefixes resume brief with Self Lab header', () => {
   const text = draftResumeBrief('resume-body')
   assert.ok(text.startsWith('[Self Lab / 开发自迭代续接命令]'))
   assert.ok(text.includes('resume-body'))
-  assert.ok(text.includes('bun run check:architecture'))
+  assert.ok(text.includes('bun run scripts:run check:architecture'))
 })
 
 test('draftTargetDiagnostic embeds diagnostic resume prompt', () => {

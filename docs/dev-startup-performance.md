@@ -36,7 +36,7 @@ out/main/index.js 15,130.45 kB │ map: 23,071.44 kB
 真实命令验证：
 
 ```bash
-bun run dev:main-build
+bun run scripts:run dev:main-build
 # electron main/preload built with esbuild in 50-110ms
 
 node scripts/devElectronSmoke.mjs
@@ -90,7 +90,7 @@ bun run dev
 需要调试 main/preload sourcemap 时再显式开启：
 
 ```bash
-bun run dev:sourcemap
+bun run scripts:run dev:sourcemap
 ```
 
 收益是少掉 23MB 级别 sourcemap 写入和关联处理。
@@ -102,7 +102,7 @@ bun run dev:sourcemap
 现在普通 dev 默认关闭，需要时再开：
 
 ```bash
-bun run dev:bind-data-component
+bun run scripts:run dev:bind-data-component
 ```
 
 ### 5. 主进程运行期改动更安全
@@ -118,7 +118,7 @@ bun run dev:bind-data-component
 需要传统自动重启体验时：
 
 ```bash
-bun run dev:auto
+bun run scripts:run dev:auto
 ```
 
 ### 6. 窗口出现后的开屏等待压缩
@@ -142,12 +142,12 @@ bun run dev:auto
 | 命令                             | 使用场景                                              |
 | -------------------------------- | ----------------------------------------------------- |
 | `bun run dev`                    | 默认推荐。适合聊天页自改代码，不会自动杀当前 Electron |
-| `bun run dev:auto`               | 普通本地开发，main/preload 改动后自动重启             |
-| `bun run dev:sourcemap`          | 调试 main/preload sourcemap                           |
-| `bun run dev:bind-data-component` | 低频调试 DOM 与组件来源，开启 `data-component`        |
-| `bun run dev:vite-main`          | 回退旧 Electron Vite main/preload 构建链路            |
-| `bun run dev:main-build`         | 只构建 main/preload，用于测速                         |
-| `bun run dev:smoke`              | 跑 Electron dev smoke                                 |
+| `bun run scripts:run dev:auto`               | 普通本地开发，main/preload 改动后自动重启             |
+| `bun run scripts:run dev:sourcemap`          | 调试 main/preload sourcemap                           |
+| `bun run scripts:run dev:bind-data-component` | 低频调试 DOM 与组件来源，开启 `data-component`        |
+| `bun run scripts:run dev:vite-main`          | 回退旧 Electron Vite main/preload 构建链路            |
+| `bun run scripts:run dev:main-build`         | 只构建 main/preload，用于测速                         |
+| `bun run scripts:run dev:smoke`              | 跑 Electron dev smoke                                 |
 
 ## 风险控制
 
@@ -162,7 +162,7 @@ bun run build
 同时保留旧链路兜底：
 
 ```bash
-bun run dev:vite-main
+bun run scripts:run dev:vite-main
 ```
 
 如果怀疑某个问题只出现在 fast path，可以用旧链路对比定位。
@@ -172,13 +172,13 @@ bun run dev:vite-main
 本次改动后已验证：
 
 ```bash
-bun run dev:main-build
+bun run scripts:run dev:main-build
 bun run dev
-bun run dev:smoke
-bun run typecheck:node
-bun run typecheck:web
+bun run scripts:run dev:smoke
+bun run scripts:run typecheck:node
+bun run scripts:run typecheck:web
 bunx eslint ...
-bun run check:architecture
+bun run scripts:run check:architecture
 ```
 
 `check:architecture` 为 0 failing checks；剩余 info/warn 是仓库既有风格提示，不阻塞。

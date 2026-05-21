@@ -51,5 +51,5 @@ src/main/index.ts
 
 - `src/test/main/bootstrap/ElectronFileLogTransport.test.ts`
 - `src/test/main/bootstrap/RendererCsp.test.ts`
-- `bun run check:architecture`
+- `bun run scripts:run check:architecture`
 

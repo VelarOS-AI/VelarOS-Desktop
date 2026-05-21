@@ -19,6 +19,7 @@ import type {
   BrowserScreenshotArtifact,
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactsOverview,
+  BackendLogNotificationEvent,
   ChatApplyActiveContextGovernanceRequest,
   ChatArchiveActiveContextRequest,
   ChatAssessActiveContextGovernanceRequest,
@@ -26,6 +27,7 @@ import type {
   ChatCompactContextResponse,
   ChatConfig,
   ChatContextRetrievalIndexDiagnostics,
+  ChatDevSessionUpsertEvent,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
   ChatPersistSessionWorkspacePayloadsRequest,
@@ -172,6 +174,7 @@ export interface RendererIpcMethodTable {
   openWorkbenchWindow: (request?: AppOpenWorkbenchWindowRequest) => Promise<void>
   getLightOpenFiles: () => Promise<string[]>
   onLightOpenFile: (listener: (path: string) => void) => () => void
+  onBackendLogNotification: (listener: (event: BackendLogNotificationEvent) => void) => () => void
 
   // Chat
   sendChat: (request: ChatSendRequest) => Promise<void>
@@ -289,12 +292,8 @@ export interface RendererIpcMethodTable {
     request: AiManagerHistoryRequest
   ) => Promise<Result<AiManagerActionHistory>>
   onAiManagerHistoryChanged: (cb: (event: AiManagerHistoryChangedEvent) => void) => () => void
-  onSelfIterationLedgerChanged: (
-    cb: (event: SelfIterationLedgerChangedEvent) => void
-  ) => () => void
-  onSelfIterationTargetChanged: (
-    cb: (event: SelfIterationTargetChangedEvent) => void
-  ) => () => void
+  onSelfIterationLedgerChanged: (cb: (event: SelfIterationLedgerChangedEvent) => void) => () => void
+  onSelfIterationTargetChanged: (cb: (event: SelfIterationTargetChangedEvent) => void) => () => void
   getSelfIterationSnapshot: (
     request: SelfIterationSnapshotRequest
   ) => Promise<Result<SelfIterationSnapshot>>
@@ -353,6 +352,7 @@ export interface RendererIpcMethodTable {
   isSelfIterationTarget: boolean
   onStreamDelta: (cb: (envelope: ChatStreamDeltaEnvelope) => void) => () => void
   onStreamEvent: (cb: (envelope: ChatStreamEventEnvelope) => void) => () => void
+  onDevSessionUpsert: (cb: (event: ChatDevSessionUpsertEvent) => void) => () => void
   getChatStreamSnapshots: (request?: ChatStreamSnapshotRequest) => Promise<ChatStreamSnapshot[]>
   onBrowserSiteChanged: (cb: (event: SystemBrowserSiteChangedEvent) => void) => () => void
 
@@ -524,6 +524,7 @@ export interface RendererIpcApi {
     | 'openWorkbenchWindow'
     | 'getLightOpenFiles'
     | 'onLightOpenFile'
+    | 'onBackendLogNotification'
   >
   chat: RendererIpcMethodPick<
     | 'sendChat'
@@ -545,6 +546,7 @@ export interface RendererIpcApi {
     | 'resolveExecutionConfirmation'
     | 'onStreamDelta'
     | 'onStreamEvent'
+    | 'onDevSessionUpsert'
     | 'getChatStreamSnapshots'
     | 'onMemoryBackgroundJobFinished'
     | 'createMemoryFromChatQa'

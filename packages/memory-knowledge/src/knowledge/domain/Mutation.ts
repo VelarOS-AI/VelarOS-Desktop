@@ -5,17 +5,12 @@ import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import { Result } from '@velaros/core/result'
 
-import type {
-  EmbeddingRuntimeSelection,
-  Embeddings,
-} from '../../memory/storage'
+import type { EmbeddingRuntimeSelection, Embeddings } from '../../memory/storage'
+import { logVectorFailureOnce } from '../../VectorFailureLog'
 import type { KnowledgeRepo } from '../storage'
 import type { KnowledgeVectors } from '../storage'
 
-import type {
-  KnowledgeChunk,
-  KnowledgeChunkBuilder,
-} from './Chunks'
+import type { KnowledgeChunk, KnowledgeChunkBuilder } from './Chunks'
 import type { KnowledgeIndexRuntime, KnowledgeRecord, KnowledgeUpsertInput } from './Types'
 
 const log = logRuntime.tag('KnowledgeMutation')
@@ -228,10 +223,15 @@ class KnowledgeMutation {
         indexedChunks.length,
         options.updateTimestamp
       )
-      log.warn('knowledge indexed without complete vector sync', {
-        knowledgeId: record.id,
-        error: error.message,
-      })
+      logVectorFailureOnce(
+        log,
+        'knowledge-mutation',
+        'knowledge indexed without complete vector sync',
+        error,
+        {
+          knowledgeId: record.id,
+        }
+      )
     }
 
     return this.getKnowledgeOrThrow(record.id)

@@ -44,6 +44,11 @@
   gap: 10px;
 }
 
+.projectGridEmpty {
+  @apply flex flex-1 items-center justify-center;
+  min-height: 0;
+}
+
 .projectCard {
   @apply flex flex-row items-center gap-2 border bg-card;
   border-color: var(--workbench-border);
@@ -87,6 +92,19 @@
   border-color: var(--workbench-border);
   border-radius: var(--workbench-radius-lg);
   gap: 6px;
+}
+
+.projectEmptyManager {
+  width: min(360px, 100%);
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  gap: 8px;
+}
+
+.emptyStateIcon {
+  @apply flex items-center justify-center text-muted-foreground;
+  margin-bottom: 2px;
 }
 
 .emptyTitle {

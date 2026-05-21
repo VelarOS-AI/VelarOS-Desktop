@@ -1,3 +1,5 @@
+import '@velaros/core/extensions'
+
 /**
  * office/index.ts — Office 子模块统一出口
  *

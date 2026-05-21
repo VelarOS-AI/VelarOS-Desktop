@@ -43,7 +43,13 @@ export function ProjectManager({
           </Button>
         </header>
 
-        <section className={styles.projectGrid}>
+        <section
+          className={
+            projects.length
+              ? styles.projectGrid
+              : `${styles.projectGrid} ${styles.projectGridEmpty}`
+          }
+        >
           {projects.length ? (
             projects.map((project) => (
               <article key={project.id} className={styles.projectCard}>
@@ -77,7 +83,10 @@ export function ProjectManager({
               </article>
             ))
           ) : (
-            <div className={styles.emptyManager}>
+            <div className={`${styles.emptyManager} ${styles.projectEmptyManager}`}>
+              <span className={styles.emptyStateIcon} aria-hidden="true">
+                <FolderIcon size={40} weight="duotone" />
+              </span>
               <Paragraph spacing="none" className={styles.emptyTitle}>
                 {t('workbench.emptyTitle')}
               </Paragraph>

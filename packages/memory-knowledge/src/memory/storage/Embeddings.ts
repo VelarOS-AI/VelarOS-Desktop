@@ -1,4 +1,7 @@
-import { getDefaultProviderRuntimeConfig, getModelProviderManifest } from '@velaros/core/constants/chat'
+import {
+  getDefaultProviderRuntimeConfig,
+  getModelProviderManifest,
+} from '@velaros/core/constants/chat'
 import { MemoryConfig } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
@@ -85,11 +88,13 @@ class Embeddings {
   private getEmbeddingRuntimeConfig(): EmbeddingRuntimeConfig {
     const store = this.configStore.store
     const systemConfig = store.system
-    // provider 先按用户设置解析；auto 会根据已配置 runtime 和当前聊天 provider 兜底。
+    const sessionChatProvider = this.configStore.getEmbeddingChatProvider?.() ?? null
+    // provider 先按用户设置解析；auto 在模型执行上下文中跟随当前会话 provider。
     const provider = this.resolveEmbeddingProvider(
       systemConfig.memoryEmbedding.provider,
       systemConfig.providerRuntimeConfigs,
-      store.chat.provider
+      store.chat.provider,
+      sessionChatProvider
     )
     // 没有显式配置时使用 provider 默认配置，避免后续分支到处处理 undefined。
     const providerRuntime =
@@ -107,19 +112,24 @@ class Embeddings {
   /**
    * 选择 embedding provider。
    *
-   * auto 模式优先 OpenAI/OpenRouter，再考虑 chat provider 和其他已配置 provider。
+   * auto 模式在模型执行上下文中优先使用当前会话 provider；没有上下文时保留旧的全局兜底。
    */
   private resolveEmbeddingProvider(
     target: EmbeddingProviderTarget,
     providerRuntimeConfigs: AgentProviderRuntimeConfig[],
-    chatProvider: ChatProviderId
+    chatProvider: ChatProviderId,
+    sessionChatProvider: Nullable<ChatProviderId>
   ): ChatProviderId {
     if (target === 'chat-config') {
-      return chatProvider
+      return sessionChatProvider ?? chatProvider
     }
 
     if (target !== 'auto') {
       return target
+    }
+
+    if (sessionChatProvider) {
+      return sessionChatProvider
     }
 
     if (chatProvider === 'airjelly') {

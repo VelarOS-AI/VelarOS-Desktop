@@ -1,6 +1,6 @@
-import { type Logger } from './Logger'
-import { LogRuntime } from './runtime'
-import type { LogContext } from './types'
+import { type Logger } from './Logger.js'
+import { LogRuntime } from './runtime.js'
+import type { LogContext } from './types.js'
 
 const logRuntime = new LogRuntime()
 
@@ -10,4 +10,4 @@ const LoggerFactory = {
   },
 }
 
-export { LoggerFactory,logRuntime }
+export { LoggerFactory, logRuntime }

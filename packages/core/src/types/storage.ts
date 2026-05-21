@@ -89,6 +89,8 @@ export interface MemoryCreateFromChatQaInput {
   question: string
   answer: string
   trigger?: 'manual' | 'model'
+  conversationMessageCount?: number
+  conversationTurnCount?: number
 }
 
 export interface MemoryCreateFromChatQaResult {

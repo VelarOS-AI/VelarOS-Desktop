@@ -17,7 +17,7 @@ const toolBlock: ToolCallBlockType = {
   toolCallId: 'component-library-tool',
   toolName: 'run_command',
   args: {
-    command: 'bun run typecheck:web',
+    command: 'bun run scripts:run typecheck:web',
   },
   result: {
     exitCode: 0,
@@ -87,7 +87,7 @@ export function DebugTimelineExample(): ReactElement {
       timestamp: DebugTimestamp + 18_000,
       tone: 'running',
       title: t('componentLibrary.exampleDebugToolRunning'),
-      description: 'run_command · bun run typecheck:web',
+      description: 'run_command · bun run scripts:run typecheck:web',
       content: (
         <CompactToolRow
           icon={<ClockIcon size={14} />}

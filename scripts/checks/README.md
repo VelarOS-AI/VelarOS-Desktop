@@ -6,8 +6,8 @@
 
 | 脚本 | 用途 |
 | --- | --- |
-| `componentLibraryDocsFreshness.mjs` | 组件库公开组件变更后，校验 README/API/示例文档是否同步刷新。由 `bun run component-library:docs` 调用。 |
-| `migrations.mjs` | 数据库 migration 版本号连续性 + 命名规范校验。由 `bun run check:migrations` 调用。 |
+| `componentLibraryDocsFreshness.mjs` | 组件库公开组件变更后，校验 README/API/示例文档是否同步刷新。由 `bun run scripts:run component-library:docs` 调用。 |
+| `migrations.mjs` | 数据库 migration 版本号连续性 + 命名规范校验。由 `bun run scripts:run check:migrations` 调用。 |
 
 ## 架构检查在哪里
 
@@ -21,12 +21,12 @@
 CLI 入口（已在根 `package.json` 暴露为 npm scripts）：
 
 ```bash
-bun run check:architecture          # 完整跑，输出所有违规
-bun run check:architecture:fix      # AI 改完代码后优先跑，自动修复确定性样式问题
-bun run check:architecture:verify   # CI / AI agent 友好的一行总结
-bun run check:architecture:list     # 列出所有已注册 check
-bun run check:architecture:explain  # 解释某条 check 的判定逻辑
-bun run check:architecture:baseline # 把当前违规全部写入 .arch-guard/baseline.json
+bun run scripts:run check:architecture          # 完整跑，输出所有违规
+bun run scripts:run check:architecture:fix      # AI 改完代码后优先跑，自动修复确定性样式问题
+bun run scripts:run check:architecture:verify   # CI / AI agent 友好的一行总结
+bun run scripts:run check:architecture:list     # 列出所有已注册 check
+bun run scripts:run check:architecture:explain  # 解释某条 check 的判定逻辑
+bun run scripts:run check:architecture:baseline # 把当前违规全部写入 .arch-guard/baseline.json
 ```
 
 完整的迁移记录见 [`packages/arch-guard-velaros/README.md`](../../packages/arch-guard-velaros/README.md) 的 _Migration status_ 表。

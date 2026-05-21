@@ -54,8 +54,8 @@ function ToolResultSummaryListExample() {
       kind: 'command',
       tone: 'success',
       label: t('componentLibrary.exampleBusinessCommandLabel'),
-      detail: 'bun run typecheck:web',
-      detailTitle: 'bun run typecheck:web',
+      detail: 'bun run scripts:run typecheck:web',
+      detailTitle: 'bun run scripts:run typecheck:web',
       statusLabel: t('componentLibrary.exampleBusinessCommandPassed'),
     },
     {

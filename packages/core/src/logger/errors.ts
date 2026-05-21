@@ -1,6 +1,6 @@
-import { AppError, type ErrorCode } from '../error'
+import { AppError, type ErrorCode } from '../error.js'
 
-import type { LogContext, LogErrorOptions } from './types'
+import type { LogContext, LogErrorOptions } from './types.js'
 
 export class LogError extends AppError {
   readonly scope: string
@@ -10,9 +10,14 @@ export class LogError extends AppError {
     scope: string,
     message: string,
     options: LogErrorOptions = {},
-    fallbackCode: ErrorCode = 'LOG_FAILURE',
+    fallbackCode: ErrorCode = 'LOG_FAILURE'
   ) {
-    super(options.code ?? fallbackCode, `[${scope}] ${message}`, options.cause, options.context ?? {})
+    super(
+      options.code ?? fallbackCode,
+      `[${scope}] ${message}`,
+      options.cause,
+      options.context ?? {}
+    )
     this.name = 'LogError'
     this.scope = scope
     this.context = options.context ?? {}

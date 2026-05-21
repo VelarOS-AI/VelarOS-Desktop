@@ -49,7 +49,7 @@ test('analyzeCommandExecution detects long-running background commands and ports
 })
 
 test('analyzeCommandExecution does not treat stderr redirection as a background operator', () => {
-  const plan = analyzeCommandExecution('bun run typecheck:node 2>&1 | head -80')
+  const plan = analyzeCommandExecution('bun run scripts:run typecheck:node 2>&1 | head -80')
 
   assert.equal(plan.shouldStartInBackground, false)
   assert.equal(plan.shouldRequestConfirmation, false)
@@ -67,14 +67,14 @@ test('analyzeCommandExecution still detects a standalone trailing background ope
 test('isParallelCommandExecutionSafe requires an explicit short safe command', () => {
   assert.equal(
     isParallelCommandExecutionSafe({
-      command: 'bun run typecheck:node',
+      command: 'bun run scripts:run typecheck:node',
       parallel: true,
     }),
     true
   )
   assert.equal(
     isParallelCommandExecutionSafe({
-      command: 'bun run typecheck:node',
+      command: 'bun run scripts:run typecheck:node',
     }),
     false
   )

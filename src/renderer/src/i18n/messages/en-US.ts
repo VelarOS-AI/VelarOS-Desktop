@@ -695,7 +695,7 @@ export const enUSMessages = {
     composerTeamProviderRequired: 'Team mode requires a configured and validated model provider.',
     composerTeamOpenRouterOnly: 'Team mode requires a configured and validated model provider.',
     composerPermissions: 'Permissions',
-    composerPermissionLowRisk: 'Auto-approve low risk',
+    composerPermissionLowRisk: 'Standard',
     composerPermissionLowRiskHint:
       'Default mode. Workspace edits, long-running dev services, and other low-risk confirmations are auto-approved; dangerous commands and non-workspace mutations still ask you first.',
     composerPermissionFullAccess: 'Full access',
@@ -1719,7 +1719,7 @@ export const enUSMessages = {
       'Run a verification command first, then use repair when a failed result is captured.',
     repairFailedTitle: 'Failed to dispatch repair prompt',
     verifyCommandTemplate:
-      'Inspect the latest changes in this repository, check git diff first, and use the project docs route to recover context. Then run bun run check:architecture as the full architecture check. If it fails, diagnose and fix the cause, rerun the architecture check; if the change affects behavior, architecture, prompts, verification policy, or long-lived constraints, update the corresponding docs and summarize the result.',
+      'Inspect the latest changes in this repository, check git diff first, and use the project docs route to recover context. Then run bun run scripts:run check:architecture as the full architecture check. If it fails, diagnose and fix the cause, rerun the architecture check; if the change affects behavior, architecture, prompts, verification policy, or long-lived constraints, update the corresponding docs and summarize the result.',
     ledgerTitle: 'Self-iteration ledger',
     noSelfIterationRun: 'No self-iteration run yet.',
     runId: 'Run ID',
@@ -2117,8 +2117,8 @@ export const enUSMessages = {
     thinkingDepthHint: 'Controls the default thinking depth for Solo and Team execution.',
     thinkingDepthFast: 'Low',
     thinkingDepthFastShort: 'Low',
-    thinkingDepthBalanced: 'Medium',
-    thinkingDepthBalancedShort: 'Medium',
+    thinkingDepthBalanced: 'Default',
+    thinkingDepthBalancedShort: 'Default',
     thinkingDepthDeep: 'High',
     thinkingDepthDeepShort: 'High',
     teamMatrixTitle: 'Team Agent role matrix',
@@ -2275,7 +2275,7 @@ export const enUSMessages = {
     embeddingProviderHint: 'Controls which provider handles memory and knowledge vectorization.',
     embeddingProviderAuto: 'Auto select',
     embeddingProviderAutoHint:
-      'Prefers a configured embedding provider and falls back to the current provider.',
+      'Active model tasks follow the current session provider; background work without a session auto-selects a configured embedding provider.',
     embeddingProviderFollowChat: 'Follow current chat provider',
     embeddingProviderFollowChatHint:
       'Use the same resolved provider and credentials as your active chat selection.',

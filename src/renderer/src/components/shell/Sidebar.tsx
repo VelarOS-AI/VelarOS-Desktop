@@ -128,9 +128,8 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     beginRename,
     commitRename,
     cancelRename,
-    openMenu,
+    toggleMenu,
     closeMenu,
-    scheduleCloseMenu,
   } = useSidebarSessionState({
     renameSession,
   })
@@ -193,9 +192,8 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     onCommitRename: commitRename,
     onCancelRename: cancelRename,
     onEditingTitleChange: setEditingTitle,
-    onOpenMenu: openMenu,
+    onToggleMenu: toggleMenu,
     onCloseMenu: closeMenu,
-    onScheduleCloseMenu: scheduleCloseMenu,
   }
   const visibleSessionKinds = new Set(
     PageDefinitions.filter(

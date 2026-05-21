@@ -150,7 +150,7 @@ interface SelfIterationTaskRequestVNext {
 `probe_tool` 是外部 AI 优化内部 AI 工具链路前的地基动作，不是静态工具清单。外部 AI 可以调用：
 
 ```bash
-bun run self-iteration:task-client -- probe-tool \
+node scripts/self-iteration/task-client.mjs probe-tool \
   --workspace-root <path> \
   --task-id <id> \
   --tool read_file \
@@ -265,7 +265,7 @@ Dev Console 要显示：
 - `POST /tasks/:taskId/promotion`
 - 所有接口写入 supervisor event，并能被 `observe_task` 读到。
 
-当前已落地 S2 的第一段：`POST /tasks/:taskId/append-message` 已接入 app-local gateway，`bun run self-iteration:task-client -- append-message` 和 `velaros_self_iteration_append_message` tool 也已可用。该动作会把外部 supervisor 的补充消息写入对应 run ledger，返回 `velaros.selfIterationSupervisorControlResult`。当对应内部 runner session 正在 `awaiting_input` 时，app-local gateway 会把消息投递给 `ExecutionService.provideInputForSourceSession()`，并标记 `delivery=runtime-applied`；否则退回 `delivery=ledger-only`，作为下一轮 repair/control 可审计上下文。
+当前已落地 S2 的第一段：`POST /tasks/:taskId/append-message` 已接入 app-local gateway，`node scripts/self-iteration/task-client.mjs append-message` 和 `velaros_self_iteration_append_message` tool 也已可用。该动作会把外部 supervisor 的补充消息写入对应 run ledger，返回 `velaros.selfIterationSupervisorControlResult`。当对应内部 runner session 正在 `awaiting_input` 时，app-local gateway 会把消息投递给 `ExecutionService.provideInputForSourceSession()`，并标记 `delivery=runtime-applied`；否则退回 `delivery=ledger-only`，作为下一轮 repair/control 可审计上下文。
 
 当前已落地 S2 的第二段：`POST /tasks/:taskId/execution-profile`、`POST /tasks/:taskId/permission-profile` 和 `POST /tasks/:taskId/plugin-profile` 已接入 app-local gateway；`task-client` 对应提供 `set-execution-profile`、`set-permission-profile`、`set-plugin-profile`，`task-tools list --json` 也会暴露 `velaros_self_iteration_set_execution_profile`、`velaros_self_iteration_set_permission_profile`、`velaros_self_iteration_set_plugin_profile`。这些动作同样返回 `velaros.selfIterationSupervisorControlResult` 并写入 run ledger，当前语义是 `delivery=ledger-only`：外部 supervisor 的会话调参已可被页面、`observe_task` 和专用 `supervisor_events` 看到；`observe` / `repair` 会读取最新 profile 控制事件，并把它们覆盖进下一轮 repair request。事件 payload 会明确写出 `hotUpdateSupported=false`、`appliesTo=next-repair-task`、`effectiveScope=next-dispatched-internal-run` 和不能热更新的原因，避免外部 AI 误以为正在运行的模型 / 插件 / 权限快照已经被安全替换。
 

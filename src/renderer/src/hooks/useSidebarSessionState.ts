@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 
-import { useDebounceFn, useUnmount } from '@hooks/generic'
+import { useEventListener } from '@hooks/generic'
 
 interface UseSidebarSessionStateOptions {
   renameSession: (sessionId: string, title: string) => void
@@ -14,10 +14,11 @@ interface UseSidebarSessionStateReturn {
   beginRename: (sessionId: string, title: string) => void
   commitRename: () => void
   cancelRename: () => void
-  openMenu: (sessionId: string) => void
+  toggleMenu: (sessionId: string) => void
   closeMenu: () => void
-  scheduleCloseMenu: () => void
 }
+
+export const SidebarSessionMenuRootAttribute = 'data-sidebar-session-menu-root'
 
 export function useSidebarSessionState({
   renameSession,
@@ -25,13 +26,6 @@ export function useSidebarSessionState({
   const [editingSessionId, setEditingSessionId] = useState<string>()
   const [editingTitle, setEditingTitle] = useState('')
   const [openMenuSessionId, setOpenMenuSessionId] = useState<string>()
-
-  const { run: debouncedHideMenu, cancel: cancelDebouncedHideMenu } = useDebounceFn(
-    () => setOpenMenuSessionId(undefined),
-    { wait: 140 }
-  )
-
-  useUnmount(cancelDebouncedHideMenu)
 
   const beginRename = useCallback((sessionId: string, title: string): void => {
     setEditingSessionId(sessionId)
@@ -53,22 +47,46 @@ export function useSidebarSessionState({
     setEditingTitle('')
   }, [])
 
-  const openMenu = useCallback(
-    (sessionId: string): void => {
-      cancelDebouncedHideMenu()
-      setOpenMenuSessionId(sessionId)
-    },
-    [cancelDebouncedHideMenu]
-  )
+  const toggleMenu = useCallback((sessionId: string): void => {
+    setOpenMenuSessionId((currentSessionId) =>
+      currentSessionId === sessionId ? undefined : sessionId
+    )
+  }, [])
 
   const closeMenu = useCallback((): void => {
-    cancelDebouncedHideMenu()
     setOpenMenuSessionId(undefined)
-  }, [cancelDebouncedHideMenu])
+  }, [])
 
-  const scheduleCloseMenu = useCallback((): void => {
-    debouncedHideMenu()
-  }, [debouncedHideMenu])
+  const handleDocumentPointerDown = useCallback(
+    (event: PointerEvent): void => {
+      if (!openMenuSessionId) {
+        return
+      }
+
+      const target = event.target
+      if (!(target instanceof Element)) {
+        closeMenu()
+        return
+      }
+
+      if (target.closest(`[${SidebarSessionMenuRootAttribute}]`)) {
+        return
+      }
+
+      closeMenu()
+    },
+    [closeMenu, openMenuSessionId]
+  )
+
+  useEventListener(
+    'pointerdown',
+    handleDocumentPointerDown,
+    {
+      capture: true,
+      enable: !!openMenuSessionId,
+      target: (): Document => document,
+    }
+  )
 
   return {
     editingSessionId,
@@ -78,8 +96,7 @@ export function useSidebarSessionState({
     beginRename,
     commitRename,
     cancelRename,
-    openMenu,
+    toggleMenu,
     closeMenu,
-    scheduleCloseMenu,
   }
 }

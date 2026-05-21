@@ -1,3 +1,5 @@
+import '@velaros/core/extensions'
+
 /**
  * Cross-project UI foundation: layout/primitives, forms, overlays.
  * Global `.velar-*` classes (historic prefix); tokens in `./styles/design-tokens.css`.

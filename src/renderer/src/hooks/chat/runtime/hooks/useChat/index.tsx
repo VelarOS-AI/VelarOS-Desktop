@@ -5,6 +5,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 
 import type {
   ChatContextCompactionTrigger,
+  ChatDevSessionUpsertEvent,
   ChatMessage,
   ChatProviderId,
   ChatSessionContextView,
@@ -40,14 +41,16 @@ import { rendererIpc } from '@/ipc'
 import {
   appendTraceEvent,
   createInitialState,
+  createSession,
   createTraceEvent,
   getActiveSession,
+  makeTextBlock,
   serializeMessages,
   sortSessions,
   updateActiveSession,
 } from '../../../state/session/chatSessionState'
 
-import { buildMemorySaveCardBlock } from './pure'
+import { buildAutoMemoryRequestPlan, buildMemorySaveCardBlock } from './pure'
 import { useChatDiskHydrateEffect } from './useChatDiskHydrate'
 import { useMemoryBackgroundJobSubscription } from './useChatMemoryBridge'
 import { useChatQueuedSubmissionDrainEffect } from './useChatQueuedSubmissionDrain'
@@ -73,7 +76,10 @@ interface UseChatReturn {
   sendMessage: (submission: ChatComposerSubmission) => Promise<void>
   requestContextCompaction: () => void
   restoreContextView: (viewId: string) => void
-  resolveConfirmation: (approved: boolean, rejectionMessage?: LooseOptional<string>) => Promise<void>
+  resolveConfirmation: (
+    approved: boolean,
+    rejectionMessage?: LooseOptional<string>
+  ) => Promise<void>
   stopStreaming: () => void
   clearMessages: () => Promise<void>
   rewindToMessage: (messageId: string) => Promise<Nullable<ChatMessage>>
@@ -118,18 +124,41 @@ function getContextViewRestoreBlocker(
     return null
   }
 
-  const boundaryMessage = (toNullable(session.messages[view.sourceMessageCount - 1]))
+  const boundaryMessage = toNullable(session.messages[view.sourceMessageCount - 1])
   if (view.sourceLastMessageId && boundaryMessage?.id !== view.sourceLastMessageId) {
     return '视图源消息边界已经变化。'
   }
 
-  if (isNumber(view.sourceLastMessageTimestamp) &&
+  if (
+    isNumber(view.sourceLastMessageTimestamp) &&
     boundaryMessage?.timestamp !== view.sourceLastMessageTimestamp
   ) {
     return '视图源消息时间戳已经变化。'
   }
 
   return null
+}
+
+function createGatewayTaskMessage(event: ChatDevSessionUpsertEvent): ChatMessage {
+  const timestamp = event.createdAt || Date.now()
+  return {
+    id: `msg-gateway-task:${event.sessionId}`,
+    role: 'user',
+    blocks: [makeTextBlock(event.objective.trim() || event.title)],
+    timestamp,
+  }
+}
+
+function ensureGatewayTaskMessage(
+  messages: ChatMessage[],
+  event: ChatDevSessionUpsertEvent
+): ChatMessage[] {
+  const messageId = `msg-gateway-task:${event.sessionId}`
+  if (messages.some((message) => message.id === messageId)) {
+    return messages
+  }
+
+  return [createGatewayTaskMessage(event), ...messages]
 }
 
 function ChatProvider({ children }: { children: React.ReactNode }): React.ReactElement {
@@ -152,6 +181,8 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const stateRef = useLatest(state)
   const chatConfigRef = useLatest(chatConfig)
   const compactingSessionIdsRef = useRef(new Set<string>())
+  const autoMemoryAttemptedKeysRef = useRef(new Set<string>())
+  const autoMemoryHydratedRef = useRef(false)
 
   const bumpConversationVersion = useMemoizedFn((): void => {
     setConversationVersion((value) => value + 1)
@@ -233,9 +264,9 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
           sessionId,
           messages: serializeMessages(session.messages),
           sourceMessageCount: session.messages.length,
-          sourceLastMessageId: (toNullable(lastMessage?.id)),
-          sourceLastMessageTimestamp: (toNullable(lastMessage?.timestamp)),
-          parentViewId: (toNullable(session.contextView?.id)),
+          sourceLastMessageId: toNullable(lastMessage?.id),
+          sourceLastMessageTimestamp: toNullable(lastMessage?.timestamp),
+          parentViewId: toNullable(session.contextView?.id),
           trigger,
           model: session.selectedModel || chatConfigRef.current.model,
           systemPromptAppend: chatConfigRef.current.systemPromptAppend,
@@ -436,6 +467,35 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   useMemoryBackgroundJobSubscription(appendMemorySaveCard)
 
+  useEffect(() => {
+    if (!isDiskSessionHydrated) {
+      return
+    }
+
+    if (!autoMemoryHydratedRef.current) {
+      for (const session of state.sessions) {
+        const plan = buildAutoMemoryRequestPlan(session)
+        if (plan) {
+          autoMemoryAttemptedKeysRef.current.add(plan.key)
+        }
+      }
+      autoMemoryHydratedRef.current = true
+      return
+    }
+
+    for (const session of state.sessions) {
+      const plan = buildAutoMemoryRequestPlan(session)
+      if (!plan || autoMemoryAttemptedKeysRef.current.has(plan.key)) {
+        continue
+      }
+
+      autoMemoryAttemptedKeysRef.current.add(plan.key)
+      void rendererIpc.chat.createMemoryFromChatQaBackground(plan.input).catch((error) => {
+        log.warn('自动记忆后台任务创建失败', { error })
+      })
+    }
+  }, [isDiskSessionHydrated, state.sessions])
+
   const ensureSessionWorkspacePayloadsHydrated = useEnsureSessionWorkspacePayloadsHydrated(
     stateRef,
     setState
@@ -539,10 +599,78 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     bumpConversationVersion,
   })
 
+  const upsertGatewayDevSession = useMemoizedFn((event: ChatDevSessionUpsertEvent): void => {
+    const timestamp = Date.now()
+    const sessionExists = stateRef.current.sessions.some(
+      (session) => session.id === event.sessionId
+    )
+    if (!sessionExists || event.isStreaming) {
+      prepareSessionStreamStart(event.sessionId)
+    }
+    if (event.isStreaming) {
+      markSessionStreaming(event.sessionId, true)
+    }
+
+    setState((prev) => {
+      const currentSession = getActiveSession(prev)
+      const existingSession = prev.sessions.find((session) => session.id === event.sessionId)
+      const baseSession =
+        existingSession ??
+        createSession(
+          event.sessionId,
+          event.createdAt || timestamp,
+          currentSession.thinkingDepth,
+          '',
+          'dev',
+          currentSession.agentExperienceMode,
+          currentSession.selectedProvider,
+          currentSession.permissionApprovalMode
+        )
+      const isStreaming = event.isStreaming ?? baseSession.isStreaming
+      const nextSession: ChatSession = {
+        ...baseSession,
+        kind: 'dev',
+        title: event.title,
+        updatedAt: timestamp,
+        messages: ensureGatewayTaskMessage(baseSession.messages, event),
+        isStreaming,
+        runtime: isStreaming
+          ? {
+              ...baseSession.runtime,
+              status: 'running',
+              teamPhase: baseSession.runtime.teamPhase ?? 'understanding',
+              lastRunStartedAt: baseSession.runtime.lastRunStartedAt ?? timestamp,
+              lastRunFinishedAt: null,
+              lastError: null,
+            }
+          : baseSession.runtime,
+      }
+      const sessions = [
+        nextSession,
+        ...prev.sessions.filter((session) => session.id !== event.sessionId),
+      ]
+
+      return {
+        sessions: sortSessions(sessions),
+        activeSessionId: event.activate === false ? prev.activeSessionId : event.sessionId,
+      }
+    })
+    bumpConversationVersion()
+    window.setTimeout(() => flushSessionCache(event.sessionId), 0)
+  })
+
+  useEffect(() => {
+    if (!isDiskSessionHydrated) {
+      return
+    }
+
+    return rendererIpc.chat.onDevSessionUpsert(upsertGatewayDevSession)
+  }, [isDiskSessionHydrated, upsertGatewayDevSession])
+
   const currentSession = getActiveSession(state)
   const queuedSubmissions = queuedSubmissionsBySession[currentSession.id] ?? EmptyQueuedSubmissions
   const queuedMessages = queuedSubmissions.map((item) => item.message)
-  const nextQueuedSubmission = (toNullable(queuedSubmissions[0]))
+  const nextQueuedSubmission = toNullable(queuedSubmissions[0])
 
   const { isLoading: isLoadingOlderMessages, loadOlderMessages } = useChatMessagePaging({
     sessionId: currentSession.id,
@@ -678,7 +806,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     updateSession,
   ])
 
-  const value: UseChatReturn = ({
+  const value: UseChatReturn = {
     sessions: state.sessions,
     activeSessionId: state.activeSessionId,
     currentSession,
@@ -703,7 +831,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     isLoadingOlderMessages,
     loadOlderMessages,
     dismissStickyDockItem,
-  })
+  }
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>
 }

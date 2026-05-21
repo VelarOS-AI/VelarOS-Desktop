@@ -414,10 +414,7 @@ export interface ChatContextRetrievalIndexSourceFingerprint {
   payloadMtimeMs: Nullable<number>
 }
 
-export type ChatContextRetrievalQueryKind =
-  | 'conversation-history'
-  | 'terminal-output'
-  | 'evidence'
+export type ChatContextRetrievalQueryKind = 'conversation-history' | 'terminal-output' | 'evidence'
 
 export interface ChatContextRetrievalScoreBucket {
   label: string
@@ -706,8 +703,7 @@ export interface ChatAssessActiveContextGovernanceRequest {
   options?: ActiveContextGovernanceOptions
 }
 
-export interface ChatApplyActiveContextGovernanceRequest
-  extends ActiveContextApplyGovernanceDecisionInput {
+export interface ChatApplyActiveContextGovernanceRequest extends ActiveContextApplyGovernanceDecisionInput {
   sessionId: string
   options?: ActiveContextGovernanceOptions
 }
@@ -873,6 +869,30 @@ export interface ChatStreamEventEnvelope {
   sourceSessionId: string
   event: ChatStreamEvent
   sequence?: number
+}
+
+export interface ChatDevSessionUpsertEvent {
+  sessionId: string
+  title: string
+  objective: string
+  workspaceRoot: string
+  taskId: string
+  runId: Nullable<string>
+  createdAt: number
+  activate?: boolean
+  isStreaming?: boolean
+}
+
+export type BackendLogNotificationLevel = 'warn' | 'error' | 'fatal'
+export type BackendLogNotificationTone = 'warning' | 'error'
+
+export interface BackendLogNotificationEvent {
+  id: string
+  title: string
+  tone: BackendLogNotificationTone
+  level: BackendLogNotificationLevel
+  scope: string
+  timestamp: number
 }
 
 export type ChatStreamSnapshotItem =

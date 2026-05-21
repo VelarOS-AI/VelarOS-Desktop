@@ -1,3 +1,5 @@
+import '@velaros/core/extensions'
+
 export type { ResolvedAgentModelRuntime } from './AgentModelResolver'
 export { AgentModelResolver } from './AgentModelResolver'
 export type { AgentModelRuntimeConfig, AgentProvider } from './AgentModelRuntime'

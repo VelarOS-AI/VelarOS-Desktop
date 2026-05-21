@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import type { LanguageModelV3StreamPart } from '@ai-sdk/provider'
@@ -9,8 +11,6 @@ import { AppError } from '@shared/error'
 import type { MemoryRecord, MemoryUpsertInput } from '@shared/types'
 
 import { MemoryService } from '../../../main/memory/Service'
-
-import '../../../shared/extensions'
 
 function createMemoryRecord(input: MemoryUpsertInput): MemoryRecord {
   const now = Date.now()
@@ -64,6 +64,9 @@ test('createMemoryFromChatQa saves fallback memory when summary generation fails
           openRouter: {
             useFreeModelsForDebug: false,
             allowedModels: [],
+          },
+          memory: {
+            autoMemoryEnabled: true,
           },
         }
       },
@@ -177,6 +180,9 @@ test('createMemoryFromChatQa generates memory draft through streaming model outp
           openRouter: {
             useFreeModelsForDebug: false,
             allowedModels: [],
+          },
+          memory: {
+            autoMemoryEnabled: true,
           },
         }
       },
@@ -299,6 +305,9 @@ test('createMemoryFromChatQa skips automatic memory when the model rejects the t
             useFreeModelsForDebug: false,
             allowedModels: [],
           },
+          memory: {
+            autoMemoryEnabled: true,
+          },
         }
       },
     } as never
@@ -326,6 +335,53 @@ test('createMemoryFromChatQa skips automatic memory when the model rejects the t
   assert.equal(upsertCalled, false)
   assert.equal(result.skipped, true)
   assert.equal(result.skipReason, '这只是一次寒暄，没有长期记忆价值。')
+})
+
+test('createMemoryFromChatQa skips short low-value automatic memory before model call', async () => {
+  let upsertCalled = false
+  let resolveCalled = false
+  const memoryDomainService = {
+    searchMemories: async () => [],
+    upsertMemory: async (input: MemoryUpsertInput) => {
+      upsertCalled = true
+      return createMemoryRecord(input)
+    },
+  }
+  const service = new MemoryService(
+    memoryDomainService as never,
+    {} as never,
+    {
+      get systemConfig() {
+        return {
+          memory: {
+            autoMemoryEnabled: true,
+          },
+        }
+      },
+    } as never
+  )
+
+  ;(service as unknown as { modelResolver: { resolve: () => Promise<never> } }).modelResolver = {
+    resolve: async () => {
+      resolveCalled = true
+      throw new Error('model should not be called for low-value short conversations')
+    },
+  }
+
+  const result = await service.createMemoryFromChatQa({
+    sessionId: 'session-1',
+    userMessageId: 'user-1',
+    assistantMessageId: 'assistant-1',
+    question: '你好',
+    answer: '你好！有什么我可以帮你的吗？',
+    trigger: 'model',
+    conversationTurnCount: 1,
+  })
+
+  assert.equal(resolveCalled, false)
+  assert.equal(upsertCalled, false)
+  assert.equal(result.skipped, true)
+  assert.equal(result.skipReason, '短会话未检测到稳定可复用信息，已跳过自动记忆。')
 })
 
 test('createMemoryFromChatQa skips automatic memory when confidence is too low', async () => {
@@ -405,6 +461,9 @@ test('createMemoryFromChatQa skips automatic memory when confidence is too low',
             useFreeModelsForDebug: false,
             allowedModels: [],
           },
+          memory: {
+            autoMemoryEnabled: true,
+          },
         }
       },
     } as never
@@ -468,7 +527,7 @@ test('approveMemoryCandidate promotes candidate into session, project, and task 
         'packages/agent-runtime/src/agent/memory/persistence.ts',
       ],
       structuralPaths: ['src/main/memory'],
-      verificationNotes: ['passed bun run typecheck:web'],
+      verificationNotes: ['passed bun run scripts:run typecheck:web'],
       symbolHints: ['approveMemoryCandidate'],
       suggestedToolFlow: ['read', 'edit', 'test'],
       promoteTargets: ['session', 'project', 'task'],

@@ -1,7 +1,12 @@
 import { type MutableRefObject, useEffect, useRef } from 'react'
 
-import type { SelfIterationTargetChatResult } from '@shared/types'
-import type { SystemWindowScreenshotResult,SystemWorkspaceGitSummary } from '@shared/types'
+import type {
+  ChatPromptFeatureId,
+  CodingOrchestratorMode,
+  SelfIterationTargetChatResult,
+  SystemWindowScreenshotResult,
+  SystemWorkspaceGitSummary,
+} from '@shared/types'
 import type { SetState } from '@hooks/ahooks'
 import { useSetState } from '@hooks/generic'
 import type { DevConsoleTab, TargetChatTranscriptEntry } from '@/features/devConsole/models/devConsolePageState.types'
@@ -10,9 +15,17 @@ export interface DevConsoleMutableRefs {
   recordedVerificationTraceIdsRef: MutableRefObject<Set<string>>
 }
 
+export interface DevConsoleDraftState {
+  input: string
+  files: File[]
+  orchestratorMode: CodingOrchestratorMode
+  promptFeatures: ChatPromptFeatureId[]
+  selectedSkillIds: string[]
+}
+
 export interface DevConsoleLocalStateSnapshot {
   activeTab: DevConsoleTab
-  draft: { input: string; files: File[] }
+  draft: DevConsoleDraftState
   iterationWorkspaceRoot: Nullable<string>
   topBarControlsHost: Nullable<HTMLElement>
   maxStepsOverride: Nullable<number>
@@ -37,7 +50,13 @@ export function createDevConsoleInitialLocalState(
 ): DevConsoleLocalStateSnapshot {
   return {
     activeTab: 'observer',
-    draft: { input: '', files: [] },
+    draft: {
+      input: '',
+      files: [],
+      orchestratorMode: 'off',
+      promptFeatures: [],
+      selectedSkillIds: [],
+    },
     iterationWorkspaceRoot: null,
     topBarControlsHost: null,
     maxStepsOverride: null,

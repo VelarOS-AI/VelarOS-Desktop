@@ -126,7 +126,7 @@ const statusPath = options.file
 
 if (!existsSync(statusPath)) {
   throw new Error(
-    `No quality status found at ${statusPath}. Run "bun run quality:changed" first.`
+    `No quality status found at ${statusPath}. Run "node scripts/quality/run.mjs --changed" first.`
   )
 }
 

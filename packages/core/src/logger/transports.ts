@@ -4,7 +4,7 @@ import type {
   LogTransport,
   MemoryTransport,
   MemoryTransportOptions,
-} from './types'
+} from './types.js'
 
 export function createCallbackTransport(options: CallbackTransportOptions): LogTransport {
   return {

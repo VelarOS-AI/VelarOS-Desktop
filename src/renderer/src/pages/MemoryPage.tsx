@@ -1,8 +1,8 @@
 import { type ReactElement, useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ArrowClockwiseIcon,
-  BrainIcon,
   CheckCircleIcon,
+  DatabaseIcon,
   MagnifyingGlassIcon,
   SparkleIcon,
   SpinnerGapIcon,
@@ -153,117 +153,83 @@ function buildMemoryPageStats(
   }
 }
 
-function MemoryOverviewBars({ stats }: { stats: MemoryPageStats }): ReactElement {
+function MemorySummaryStrip({ stats }: { stats: MemoryPageStats }): ReactElement {
   const { t } = useI18n()
   const listedTotal = stats.activeCount + stats.archivedCount
-  const activeListedPercent = listedTotal
-    ? Math.round((stats.activeCount / listedTotal) * 100)
-    : 100
-  const candidatePressurePercent = stats.activeCount
-    ? Math.min(100, Math.round((stats.candidateCount / stats.activeCount) * 100))
-    : 0
-  const chunkVisualPercent = Math.min(
-    100,
-    Math.round((stats.chunkCount / Math.max(stats.chunkCount, stats.activeCount * 12 + 48)) * 100)
-  )
-
-  const overviewRows = [
+  const kindSegments = stats.kindMetrics.filter((metric) => metric.count > 0)
+  const summaryItems = [
     {
       key: 'active',
       label: t('memoryPage.activeMemories'),
       title: t('memoryPage.archivedDetail', { count: stats.archivedCount }),
       value: String(stats.activeCount),
-      width: activeListedPercent,
-      fillClass: styles.overviewBarActive,
+      meta: `${listedTotal ? Math.round((stats.activeCount / listedTotal) * 100) : 100}%`,
+      tone: 'active',
     },
     {
       key: 'health',
       label: t('memoryPage.indexHealth'),
       title: t('memoryPage.readyDetail', { count: stats.readyCount }),
       value: `${stats.healthPercent}%`,
-      width: stats.healthPercent,
-      fillClass: stats.issueCount > 0 ? styles.overviewBarHealthWarn : styles.overviewBarHealthOk,
+      meta: stats.issueCount > 0 ? String(stats.issueCount) : String(stats.readyCount),
+      tone: stats.issueCount > 0 ? 'warn' : 'ok',
     },
     {
       key: 'candidates',
       label: t('memoryPage.reviewQueue'),
       title: t('memoryPage.candidateDetail'),
       value: String(stats.candidateCount),
-      width: stats.candidateCount > 0 ? Math.max(candidatePressurePercent, 6) : 0,
-      fillClass:
-        stats.candidateCount > 0 ? styles.overviewBarCandidatesHot : styles.overviewBarMuted,
+      meta: stats.candidateCount > 0 ? t('memoryPage.candidateDetail') : t('memoryPage.noCandidates'),
+      tone: stats.candidateCount > 0 ? 'hot' : 'muted',
     },
     {
       key: 'chunks',
       label: t('memoryPage.vectorChunks'),
       title: t('memoryPage.projectScopeDetail', { count: stats.projectScopes.length }),
       value: String(stats.chunkCount),
-      width: stats.chunkCount > 0 ? Math.max(chunkVisualPercent, 6) : 0,
-      fillClass: styles.overviewBarChunks,
+      meta: t('memoryPage.projectScopeDetail', { count: stats.projectScopes.length }),
+      tone: 'chunks',
     },
   ]
 
   return (
-    <section className={styles.panel} aria-label={t('memoryPage.metricsAriaLabel')}>
-      <div className={styles.kindBars}>
-        {overviewRows.map((row) => (
-          <div key={row.key} className={styles.kindBarRow}>
-            <div className={styles.kindBarLabel}>
-              <span title={row.title}>{row.label}</span>
-              <span>{row.value}</span>
-            </div>
-            <div className={styles.kindBarTrack}>
-              <div
-                className={StyleUtils.cn(cx("kindBarFill"), row.fillClass)}
-                style={{ width: `${row.width}%` }}
-              />
-            </div>
+    <section className={styles.summaryStrip} aria-label={t('memoryPage.metricsAriaLabel')}>
+      <div className={styles.summaryMetrics}>
+        {summaryItems.map((item) => (
+          <div key={item.key} className={styles.summaryMetric} data-tone={item.tone} title={item.title}>
+            <span className={styles.summaryValue}>{item.value}</span>
+            <span className={styles.summaryLabel}>{item.label}</span>
+            <span className={styles.summaryMeta}>{item.meta}</span>
           </div>
         ))}
       </div>
-      <div className={cx("panelHeader", "panelHeaderBelowChart")}>
-        <div>
-          <Title level={4} className={styles.panelTitle}>
-            {t('memoryPage.metricsAriaLabel')}
-          </Title>
-          <p className={styles.panelMeta}>
-            {t('memoryPage.activeShort', { count: stats.activeCount })}
-          </p>
+      <div className={styles.structureSummary}>
+        <div className={styles.structureHeader}>
+          <span>{t('memoryPage.kindStructure')}</span>
+          <span>{t('memoryPage.activeShort', { count: stats.activeCount })}</span>
         </div>
-      </div>
-    </section>
-  )
-}
-
-function MemoryKindBars({ stats }: { stats: MemoryPageStats }): ReactElement {
-  const { t } = useI18n()
-
-  return (
-    <section className={styles.panel}>
-      <div className={styles.kindBars}>
-        {stats.kindMetrics.map((metric) => (
-          <div key={metric.kind} className={styles.kindBarRow}>
-            <div className={styles.kindBarLabel}>
-              <span>{metric.label}</span>
-              <span>{metric.count}</span>
-            </div>
-            <div className={styles.kindBarTrack}>
-              <div
-                className={cx("kindBarFill", `kind-${metric.kind}`)}
-                style={{ width: `${metric.percent}%` }}
+        <div className={styles.structureStack} aria-hidden="true">
+          {!kindSegments.isEmpty ? (
+            kindSegments.map((metric) => (
+              <span
+                key={metric.kind}
+                className={cx('structureSegment', `kind-${metric.kind}`)}
+                style={{ flex: `${metric.count} 1 0%` }}
+                title={`${metric.label} ${metric.count}`}
               />
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className={cx("panelHeader", "panelHeaderBelowChart")}>
-        <div>
-          <Title level={4} className={styles.panelTitle}>
-            {t('memoryPage.kindStructure')}
-          </Title>
-          <p className={styles.panelMeta}>
-            {t('memoryPage.activeShort', { count: stats.activeCount })}
-          </p>
+            ))
+          ) : (
+            <span className={styles.structureEmptySegment} />
+          )}
+        </div>
+        <div className={styles.structureLegend}>
+          {stats.kindMetrics.map((metric) => (
+            <span key={metric.kind} className={styles.structureLegendItem}>
+              <span className={cx('structureDot', `kind-${metric.kind}`)} />
+              <span>{metric.label}</span>
+              <strong>{metric.count}</strong>
+            </span>
+          ))}
         </div>
       </div>
     </section>
@@ -569,7 +535,7 @@ function MemoryPage(): ReactElement {
         <header className={styles.header}>
           <div className={styles.titleBlock}>
             <div className={styles.titleLine}>
-              <BrainIcon size={22} />
+              <DatabaseIcon size={22} />
               <Title level={2} className={styles.pageTitle}>
                 {t('memoryPage.title')}
               </Title>
@@ -613,73 +579,74 @@ function MemoryPage(): ReactElement {
         </header>
 
         <div className={styles.contentGrid}>
-          <section className={styles.recordsPanel}>
-            <div className={styles.recordsHeader}>
-              <div>
-                <Title level={3} className={styles.sectionTitle}>
-                  {t('memory.listTitle')}
-                </Title>
-              </div>
-              <div className={styles.recordsToolbar}>
-                <div className={styles.searchBox}>
-                  <MagnifyingGlassIcon size={15} />
-                  <Input
-                    size="sm"
-                    value={vm.search.query}
-                    placeholder={t('memory.searchPlaceholder')}
-                    disabled={busy}
-                    onChange={(event) => vm.search.setQuery(event.target.value)}
-                    aria-label={t('memory.searchPlaceholder')}
-                  />
+          <div className={styles.mainColumn}>
+            <section className={styles.insightsGrid} aria-label={t('memoryPage.metricsAriaLabel')}>
+              <MemorySummaryStrip stats={stats} />
+              {!projectStats.projectScopes.isEmpty ? (
+                <MemoryScopePanel
+                  stats={projectStats}
+                  selectedWorkspaceRoot={selectedWorkspaceRoot}
+                  onSelectScope={(workspaceRoot) => setWorkspaceScope(workspaceRoot)}
+                />
+              ) : null}
+              {candidates.length > 0 ? (
+                <CandidateQueue
+                  candidates={candidates}
+                  selectedId={selectedId}
+                  submitting={vm.overview.submitting}
+                  onSelect={vm.list.records.onSelect}
+                  onApprove={vm.actions.approveCandidate}
+                />
+              ) : null}
+            </section>
+
+            <section className={styles.recordsPanel}>
+              <div className={styles.recordsHeader}>
+                <div>
+                  <Title level={3} className={styles.sectionTitle}>
+                    {t('memory.listTitle')}
+                  </Title>
+                </div>
+                <div className={styles.recordsToolbar}>
+                  <div className={styles.searchBox}>
+                    <MagnifyingGlassIcon size={15} />
+                    <Input
+                      size="sm"
+                      value={vm.search.query}
+                      placeholder={t('memory.searchPlaceholder')}
+                      disabled={busy}
+                      onChange={(event) => vm.search.setQuery(event.target.value)}
+                      aria-label={t('memory.searchPlaceholder')}
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
-            <div className={styles.recordsBody}>
-              <MemoryRecordList
-                {...vm.list.records}
-                scrollableBody
-                borderless
-                rootStyle={{ flex: '1 1 0%', minHeight: 0 }}
-                bodyMaxHeight="100%"
-                tableFooterSlot={
-                  vm.selection.count > 0 ? (
-                    <MemoryBatchActionDock
-                      visible
-                      count={vm.selection.count}
-                      submitting={vm.overview.submitting}
-                      canArchive={vm.selection.canArchive}
-                      onArchive={() => {
-                        void vm.actions.runBatchArchive()
-                      }}
-                      onDelete={vm.actions.openBatchDeleteDialog}
-                      onClear={vm.actions.clearRowSelection}
-                    />
-                  ) : undefined
-                }
-              />
-            </div>
-          </section>
-
-          <aside className={styles.sideColumn}>
-            <MemoryOverviewBars stats={stats} />
-            <MemoryKindBars stats={stats} />
-            {!projectStats.projectScopes.isEmpty ? (
-              <MemoryScopePanel
-                stats={projectStats}
-                selectedWorkspaceRoot={selectedWorkspaceRoot}
-                onSelectScope={(workspaceRoot) => setWorkspaceScope(workspaceRoot)}
-              />
-            ) : null}
-            {candidates.length > 0 ? (
-              <CandidateQueue
-                candidates={candidates}
-                selectedId={selectedId}
-                submitting={vm.overview.submitting}
-                onSelect={vm.list.records.onSelect}
-                onApprove={vm.actions.approveCandidate}
-              />
-            ) : null}
-          </aside>
+              <div className={styles.recordsBody}>
+                <MemoryRecordList
+                  {...vm.list.records}
+                  scrollableBody
+                  borderless
+                  rootStyle={{ flex: '1 1 0%', minHeight: 0 }}
+                  bodyMaxHeight="100%"
+                  tableFooterSlot={
+                    vm.selection.count > 0 ? (
+                      <MemoryBatchActionDock
+                        visible
+                        count={vm.selection.count}
+                        submitting={vm.overview.submitting}
+                        canArchive={vm.selection.canArchive}
+                        onArchive={() => {
+                          void vm.actions.runBatchArchive()
+                        }}
+                        onDelete={vm.actions.openBatchDeleteDialog}
+                        onClear={vm.actions.clearRowSelection}
+                      />
+                    ) : undefined
+                  }
+                />
+              </div>
+            </section>
+          </div>
         </div>
       </div>
 

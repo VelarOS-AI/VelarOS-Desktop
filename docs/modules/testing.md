@@ -3,7 +3,7 @@
 ## 模块范围
 
 - 代码目录：`src/test/**`
-- 运行命令：`bun test`、`bun run typecheck`、`bun run check:architecture`、`bun run check`
+- 运行命令：`bun test`、`bun run typecheck`、`bun run scripts:run check:architecture`、`bun run check`
 
 ## 模块解析规则（关键基础设施）
 
@@ -70,19 +70,19 @@ AI 修改代码时的长期目标架构见 [AI 开发质量管线](../harness/ai
 当前 P0 入口：
 
 ```text
-bun run quality:select   # 只根据当前 git changes 输出将要运行的 suite
-bun run quality:changed  # 运行 changed-files 选择出的 suite，并写入 .velaros/test-runs/<run-id>/
-bun run quality:changed -- --quality-policy focused # 只跑直接命中改动的 focused suite，跳过 always-run 大门禁
-bun run quality:all      # 按资源锁调度注册器中的全部 suite
-bun run quality:report   # 重建最近一次质量报告的 summary / html
-bun run quality:status   # 读取 latest.json，输出给外部 AI 使用的质量状态
-bun run quality:explain  # 输出最近一次质量运行的 Markdown brief
-bun run quality:task-template # 生成自我迭代任务请求 JSON 草稿
+node scripts/quality/select.mjs --changed   # 只根据当前 git changes 输出将要运行的 suite
+node scripts/quality/run.mjs --changed  # 运行 changed-files 选择出的 suite，并写入 .velaros/test-runs/<run-id>/
+node scripts/quality/run.mjs --changed --quality-policy focused # 只跑直接命中改动的 focused suite，跳过 always-run 大门禁
+node scripts/quality/run.mjs --all      # 按资源锁调度注册器中的全部 suite
+node scripts/quality/report.mjs   # 重建最近一次质量报告的 summary / html
+node scripts/quality/status.mjs   # 读取 latest.json，输出给外部 AI 使用的质量状态
+node scripts/quality/explain.mjs  # 输出最近一次质量运行的 Markdown brief
+node scripts/quality/task-template.mjs # 生成自我迭代任务请求 JSON 草稿
 ```
 
 最近一次运行的稳定入口是 `.velaros/test-runs/latest.json`。外部 AI、Dev Console 或 CI 应优先读取它，再跳转到对应 `<run-id>/run.json`。
 
-`quality:changed` 已支持基础资源锁调度：独占 suite 先单独运行，允许并发且没有共享锁的 suite 会在 `quality.config.mjs` 的 `maxConcurrency` 限制内并发运行。
+`node scripts/quality/run.mjs --changed` 已支持基础资源锁调度：独占 suite 先单独运行，允许并发且没有共享锁的 suite 会在 `quality.config.mjs` 的 `maxConcurrency` 限制内并发运行。
 
 声明了 JUnit 报告的 `bun test` suite 会把 XML 产物写入 `.velaros/test-runs/<run-id>/junit/`，并在 `summary.md` 与 `run.json` 中记录路径、测试总数、失败数、跳过数和失败用例摘要。每次报告还会生成 `docs-sync.md` / `docs-sync.json`，列出候选文档、已改文档和仍需人工判断的文档同步项。
 
@@ -91,7 +91,7 @@ bun run quality:task-template # 生成自我迭代任务请求 JSON 草稿
 小改动默认跑最小闭环：
 
 ```text
-bun run check:architecture
+bun run scripts:run check:architecture
 bun run typecheck
 相关测试
 ```
@@ -105,7 +105,7 @@ bun run check
 文档-only 改动：
 
 ```text
-bun run check:architecture
+bun run scripts:run check:architecture
 ```
 
 ## 测试新增策略
@@ -157,19 +157,19 @@ AI 修改代码后，如果静态测试无法覆盖真实模型调用效果，�
 
 | 改动类型 | 默认验证 |
 | --- | --- |
-| docs-only | `bun run check:architecture` |
-| shared 类型/常量 | `bun run check:architecture`、`bun run typecheck`、相关 shared 测试 |
-| IPC / preload | `bun run check:architecture`、`bun run typecheck`、相关 service/renderer 调用测试 |
-| domain/storage 行为 | `bun run check:architecture`、`bun run typecheck`、对应 domain/storage 测试 |
-| agent/tools 行为 | `bun run check:architecture`、`bun run typecheck`、对应 agent/tools 测试 |
-| renderer hook/feature model | `bun run check:architecture`、`bun run typecheck`、对应 renderer 测试 |
+| docs-only | `bun run scripts:run check:architecture` |
+| shared 类型/常量 | `bun run scripts:run check:architecture`、`bun run typecheck`、相关 shared 测试 |
+| IPC / preload | `bun run scripts:run check:architecture`、`bun run typecheck`、相关 service/renderer 调用测试 |
+| domain/storage 行为 | `bun run scripts:run check:architecture`、`bun run typecheck`、对应 domain/storage 测试 |
+| agent/tools 行为 | `bun run scripts:run check:architecture`、`bun run typecheck`、对应 agent/tools 测试 |
+| renderer hook/feature model | `bun run scripts:run check:architecture`、`bun run typecheck`、对应 renderer 测试 |
 | 跨层重构 | 相关测试先跑，风险高再 `bun run check` |
 
 最终回复里要写清楚跑了哪些验证。没有新增测试时，不需要道歉；只要说明现有测试覆盖点或本次不新增的原因。
 
 ## Architecture Check 覆盖范围
 
-`bun run check:architecture` 当前覆盖：
+`bun run scripts:run check:architecture` 当前覆盖：
 
 - 源码分层导入边界。
 - 禁止特定外部依赖和 package dependency。

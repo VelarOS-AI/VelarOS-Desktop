@@ -1,16 +1,24 @@
-export type { AgentToolDefinition } from "./agent-tools.js";
-export { createAgentTools } from "./agent-tools.js";
-export type { AuditEvent } from "./audit/journal.js";
-export { DEFAULT_CORE_POLICY } from "./core/defaults.js";
-export type { WorkspaceLock } from "./core/lock-manager.js";
-export type { CreateWorkspaceOptions, WorkspaceKernel } from "./core/workspace.js";
-export { createWorkspace, Workspace } from "./core/workspace.js";
-export { toErrorObject,WorkspaceError } from "./errors.js";
-export { createMcpLikeServer, createMcpTools } from "./mcp/index.js";
-export { corePlugin } from "./plugins/core.js";
-export { typescriptPlugin } from "./plugins/typescript/index.js";
-export { commandValidator, eslintValidator, prettierValidator, tscValidator,validationPlugin } from "./plugins/validation.js";
-export { createRecommendedWorkspace } from "./presets/index.js";
+import '@velaros/core/extensions'
+
+export type { AgentToolDefinition } from './agent-tools.js'
+export { createAgentTools } from './agent-tools.js'
+export type { AuditEvent } from './audit/journal.js'
+export { DEFAULT_CORE_POLICY } from './core/defaults.js'
+export type { WorkspaceLock } from './core/lock-manager.js'
+export type { CreateWorkspaceOptions, WorkspaceKernel } from './core/workspace.js'
+export { createWorkspace, Workspace } from './core/workspace.js'
+export { toErrorObject, WorkspaceError } from './errors.js'
+export { createMcpLikeServer, createMcpTools } from './mcp/index.js'
+export { corePlugin } from './plugins/core.js'
+export { typescriptPlugin } from './plugins/typescript/index.js'
+export {
+  commandValidator,
+  eslintValidator,
+  prettierValidator,
+  tscValidator,
+  validationPlugin,
+} from './plugins/validation.js'
+export { createRecommendedWorkspace } from './presets/index.js'
 export {
   createAllowAllPolicyProvider,
   createFileFilterProvider,
@@ -19,23 +27,23 @@ export {
   detectCommandRunToolRequirements,
   detectMissingCommandRequirement,
   formatCommandRunInput,
-} from "./providers/index.js";
-export type { WorkspaceResult } from "./result.js";
-export { asWorkspaceResult } from "./result.js";
-export type * from "./types/adapter.js";
-export type * from "./types/batch.js";
-export type * from "./types/common.js";
-export type * from "./types/context.js";
-export type * from "./types/edit.js";
-export type * from "./types/hook.js";
-export type { FileListEntry } from "./types/io.js";
-export type * from "./types/io.js";
-export type * from "./types/patch.js";
-export type * from "./types/pipeline.js";
-export type * from "./types/plugin.js";
-export type * from "./types/policy.js";
-export type * from "./types/provider.js";
-export type * from "./types/snapshot.js";
-export type * from "./types/target.js";
-export type * from "./types/validation.js";
-export { createVelarosWorkspace, createVelarosWorkspaceBridge } from "./velaros/index.js";
+} from './providers/index.js'
+export type { WorkspaceResult } from './result.js'
+export { asWorkspaceResult } from './result.js'
+export type * from './types/adapter.js'
+export type * from './types/batch.js'
+export type * from './types/common.js'
+export type * from './types/context.js'
+export type * from './types/edit.js'
+export type * from './types/hook.js'
+export type { FileListEntry } from './types/io.js'
+export type * from './types/io.js'
+export type * from './types/patch.js'
+export type * from './types/pipeline.js'
+export type * from './types/plugin.js'
+export type * from './types/policy.js'
+export type * from './types/provider.js'
+export type * from './types/snapshot.js'
+export type * from './types/target.js'
+export type * from './types/validation.js'
+export { createVelarosWorkspace, createVelarosWorkspaceBridge } from './velaros/index.js'

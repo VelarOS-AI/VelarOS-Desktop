@@ -1,12 +1,11 @@
 import { hasRelevantVerificationPaths } from '../coding/paths'
 
+import { shouldSuppressRuntimeReminder } from './policy'
 import {
   renderFailedVerificationReminder,
-  renderMemoryFinishingReminder,
   renderPostEditReminder,
   renderVerificationReminder,
 } from './renderers'
-import { shouldSuppressRuntimeReminder } from './policy'
 import type { RuntimeReminderProducer } from './types'
 
 /** 内置 coding producer id，供调度消费后与 CodingSessionTracker 旁路状态对齐。 */
@@ -14,7 +13,6 @@ export const BUILT_IN_CODING_REMINDER_PRODUCER_IDS = {
   postEditFinishing: 'coding.post-edit-finishing',
   failedVerification: 'coding.failed-verification',
   verificationRemindMode: 'coding.verification-remind-mode',
-  memoryFinishing: 'coding.memory-finishing',
 } as const
 
 /**
@@ -111,31 +109,6 @@ export function createCodingReminderProducers(): RuntimeReminderProducer[] {
       renderVerificationReminder({ snapshot, capabilityToolNames }),
   }
 
-  const memoryFinishing: RuntimeReminderProducer = {
-    id: BUILT_IN_CODING_REMINDER_PRODUCER_IDS.memoryFinishing,
-    triggers: ['finishing'],
-    priority: 900,
-    scope: 'one-shot',
-    capabilities: ['memory'],
-    when: (input) => {
-      if (shouldSuppressRuntimeReminder(input)) {
-        return false
-      }
-
-      const { enabledToolCategories = [], memoryAutonomyEnabled, snapshot } = input
-      if (!memoryAutonomyEnabled || !enabledToolCategories.includes('memory')) {
-        return false
-      }
-
-      if (snapshot.activeVerificationFailure) {
-        return false
-      }
-
-      return !snapshot.needsChangeInspection && !snapshot.needsVerificationCommand
-    },
-    render: ({ capabilityToolNames }) => renderMemoryFinishingReminder({ capabilityToolNames }),
-  }
-
-  return [failedVerification, postEditFinishing, verificationRemindMode, memoryFinishing]
+  return [failedVerification, postEditFinishing, verificationRemindMode]
 }
 export { createCodingReminderProducers as createBuiltInCodingReminderProducers }

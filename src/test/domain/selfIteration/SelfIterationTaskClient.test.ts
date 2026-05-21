@@ -155,7 +155,7 @@ function createTaskStatus(
       executionStatus: 'completed',
       observeScope: 'workspace',
       taskStatusCommand:
-        'bun run self-iteration:task-status -- --task-id self-task-client --full --json',
+        'node scripts/self-iteration/task-gateway.mjs status --task-id self-task-client --full --json',
       appIpcMethod: 'selfIteration.executeSelfIterationTaskRun',
       abortIpcMethod: 'selfIteration.abortSelfIterationRun',
       abortRunRequest: null,
@@ -176,7 +176,7 @@ function createTaskStatus(
         executionStatus: 'completed',
         observeScope: 'workspace',
         taskStatusCommand:
-          'bun run self-iteration:task-status -- --task-id self-task-client --full --json',
+          'node scripts/self-iteration/task-gateway.mjs status --task-id self-task-client --full --json',
         appIpcMethod: 'selfIteration.executeSelfIterationTaskRun',
         abortIpcMethod: 'selfIteration.abortSelfIterationRun',
         abortRunRequest: null,

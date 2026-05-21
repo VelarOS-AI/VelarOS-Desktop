@@ -28,7 +28,7 @@
 - 涉及修改 VelarOS 自身代码时，继续通过 target workspace/worktree 隔离执行，再由质量门禁和 promotion 决定是否合回源工作区。
 - 为 Dev Console 提供 workspace 级 run 观测视图：外部 AI 通过 gateway 创建的 `gateway:<taskId>` 会话，也应能在同一 workspace 的观测台中被看到、检查、打断和补充消息。
 - Dev Console 可展示外部任务 decision 和 repair request 调试入口，但不直接接管外部任务调度。
-- focused 质量策略统一落到 `bun run quality:changed -- --quality-policy focused`，由质量选择器解析直接命中的模块 suite；self-iteration 任务网关不再生成 `<focused-suite>` 占位命令。
+- focused 质量策略统一落到 `node scripts/quality/run.mjs --changed --quality-policy focused`，由质量选择器解析直接命中的模块 suite；self-iteration 任务网关不再生成 `<focused-suite>` 占位命令。
 - 每次质量运行会产出 `docs-sync.md` / `docs-sync.json`，self-iteration 的外部 AI 报告应引用该 artifact 说明文档同步状态或待判断项。
 
 ## 不负责
@@ -68,42 +68,42 @@
 - `src/test/domain/selfIteration/SelfIterationTaskGateway.test.ts`
 - `src/test/tools/collections/SystemSelfIterationTools.test.ts`
 - `src/test/renderer/features/devConsole/**`
-- `bun run self-iteration:task-schema`
-- `bun run self-iteration:task-plan`
-- `bun run self-iteration:task-dispatch`
-- `bun run self-iteration:task-client`
-- `bun run self-iteration:task-client -- submit --file <request.json> --agent-mode team --model openrouter/auto --max-steps 24 --enable-plugin browser --permission-mode full-access --json`
-- `bun run self-iteration:task-client -- repair --workspace-root <path> --task-id <id> --agent-mode solo --max-steps 12 --permission-mode low-risk-auto --json`
-- `bun run self-iteration:task-client -- supervise --workspace-root <path> --task-id <id> --act --agent-mode team --max-steps 20 --json`
-- `bun run self-iteration:task-client -- supervise-loop --workspace-root <path> --task-id <id> --act --verify-after-action --suite self-iteration:task-schema --loop-turn-limit 3 --json`
-- `bun run self-iteration:task-client -- supervisor-events --workspace-root <path> --task-id <id> --event-limit 50 --json`
-- `bun run self-iteration:task-client -- probe-tool --workspace-root <path> --task-id <id> --tool <tool-name> --args-json '<json>' --json`
-- `bun run self-iteration:task-tools -- list --json`
-- `bun run self-iteration:task-client -- append-message --workspace-root <path> --task-id <id> --message <text> --json`
-- `bun run self-iteration:task-client -- provide-approval --workspace-root <path> --task-id <id> --decision approved --risk-level low --json`
-- `bun run self-iteration:task-client -- record-supervisor-turn --workspace-root <path> --task-id <id> --observed <text> --decision <text> --json`
-- `bun run self-iteration:task-client -- run-quality --workspace-root <path> --task-id <id> --suite self-iteration:task-schema --quality-policy focused --json`
-- `bun run self-iteration:task-client -- promote-or-handoff --workspace-root <path> --task-id <id> --decision promote|handoff|reject --json`
-- `bun run self-iteration:task-client -- set-execution-profile --workspace-root <path> --task-id <id> --profile-json <json> --json`
-- `bun run self-iteration:task-client -- set-permission-profile --workspace-root <path> --task-id <id> --profile-json <json> --json`
-- `bun run self-iteration:task-client -- set-plugin-profile --workspace-root <path> --task-id <id> --profile-json <json> --json`
-- `bun run self-iteration:task-tools -- call --name velaros_self_iteration_append_message --input <json> --json`
-- `bun run self-iteration:task-tools -- call --name velaros_self_iteration_probe_tool --input <json> --json`
-- `bun run self-iteration:task-tools -- call --name velaros_self_iteration_provide_approval --input <json> --json`
-- `bun run self-iteration:task-tools -- call --name velaros_self_iteration_record_supervisor_turn --input <json> --json`
-- `bun run self-iteration:task-tools -- call --name velaros_self_iteration_supervise_task --input <json> --json`
-- `bun run self-iteration:task-tools -- call --name velaros_self_iteration_supervise_loop --input <json> --json`
-- `bun run self-iteration:task-tools -- call --name velaros_self_iteration_supervisor_events --input <json> --json`
-- `bun run self-iteration:task-tools -- call --name velaros_self_iteration_set_execution_profile --input <json> --json`
-- `bun run self-iteration:task-tools -- call --name velaros_self_iteration_set_permission_profile --input <json> --json`
-- `bun run self-iteration:task-tools -- call --name velaros_self_iteration_set_plugin_profile --input <json> --json`
-- `bun run self-iteration:task-tools -- call --name velaros_self_iteration_run_quality --input <json> --json`
-- `bun run self-iteration:task-tools -- call --name velaros_self_iteration_promote_or_handoff --input <json> --json`
-- `bun run self-iteration:task-tools -- call --name velaros_self_iteration_observe_task --input <json> --json`
-- `bun run self-iteration:task-client -- observe --workspace-root <path> --task-id <id>`
-- `bun run self-iteration:task-client -- repair --workspace-root <path> --task-id <id>`
+- `node scripts/self-iteration/task-schema.mjs`
+- `node scripts/self-iteration/task-gateway.mjs plan`
+- `node scripts/self-iteration/task-gateway.mjs dispatch`
+- `node scripts/self-iteration/task-client.mjs`
+- `node scripts/self-iteration/task-client.mjs submit --file <request.json> --agent-mode team --model openrouter/auto --max-steps 24 --enable-plugin browser --permission-mode full-access --json`
+- `node scripts/self-iteration/task-client.mjs repair --workspace-root <path> --task-id <id> --agent-mode solo --max-steps 12 --permission-mode low-risk-auto --json`
+- `node scripts/self-iteration/task-client.mjs supervise --workspace-root <path> --task-id <id> --act --agent-mode team --max-steps 20 --json`
+- `node scripts/self-iteration/task-client.mjs supervise-loop --workspace-root <path> --task-id <id> --act --verify-after-action --suite self-iteration:task-schema --loop-turn-limit 3 --json`
+- `node scripts/self-iteration/task-client.mjs supervisor-events --workspace-root <path> --task-id <id> --event-limit 50 --json`
+- `node scripts/self-iteration/task-client.mjs probe-tool --workspace-root <path> --task-id <id> --tool <tool-name> --args-json '<json>' --json`
+- `node scripts/self-iteration/task-tools.mjs list --json`
+- `node scripts/self-iteration/task-client.mjs append-message --workspace-root <path> --task-id <id> --message <text> --json`
+- `node scripts/self-iteration/task-client.mjs provide-approval --workspace-root <path> --task-id <id> --decision approved --risk-level low --json`
+- `node scripts/self-iteration/task-client.mjs record-supervisor-turn --workspace-root <path> --task-id <id> --observed <text> --decision <text> --json`
+- `node scripts/self-iteration/task-client.mjs run-quality --workspace-root <path> --task-id <id> --suite self-iteration:task-schema --quality-policy focused --json`
+- `node scripts/self-iteration/task-client.mjs promote-or-handoff --workspace-root <path> --task-id <id> --decision promote|handoff|reject --json`
+- `node scripts/self-iteration/task-client.mjs set-execution-profile --workspace-root <path> --task-id <id> --profile-json <json> --json`
+- `node scripts/self-iteration/task-client.mjs set-permission-profile --workspace-root <path> --task-id <id> --profile-json <json> --json`
+- `node scripts/self-iteration/task-client.mjs set-plugin-profile --workspace-root <path> --task-id <id> --profile-json <json> --json`
+- `node scripts/self-iteration/task-tools.mjs call --name velaros_self_iteration_append_message --input <json> --json`
+- `node scripts/self-iteration/task-tools.mjs call --name velaros_self_iteration_probe_tool --input <json> --json`
+- `node scripts/self-iteration/task-tools.mjs call --name velaros_self_iteration_provide_approval --input <json> --json`
+- `node scripts/self-iteration/task-tools.mjs call --name velaros_self_iteration_record_supervisor_turn --input <json> --json`
+- `node scripts/self-iteration/task-tools.mjs call --name velaros_self_iteration_supervise_task --input <json> --json`
+- `node scripts/self-iteration/task-tools.mjs call --name velaros_self_iteration_supervise_loop --input <json> --json`
+- `node scripts/self-iteration/task-tools.mjs call --name velaros_self_iteration_supervisor_events --input <json> --json`
+- `node scripts/self-iteration/task-tools.mjs call --name velaros_self_iteration_set_execution_profile --input <json> --json`
+- `node scripts/self-iteration/task-tools.mjs call --name velaros_self_iteration_set_permission_profile --input <json> --json`
+- `node scripts/self-iteration/task-tools.mjs call --name velaros_self_iteration_set_plugin_profile --input <json> --json`
+- `node scripts/self-iteration/task-tools.mjs call --name velaros_self_iteration_run_quality --input <json> --json`
+- `node scripts/self-iteration/task-tools.mjs call --name velaros_self_iteration_promote_or_handoff --input <json> --json`
+- `node scripts/self-iteration/task-tools.mjs call --name velaros_self_iteration_observe_task --input <json> --json`
+- `node scripts/self-iteration/task-client.mjs observe --workspace-root <path> --task-id <id>`
+- `node scripts/self-iteration/task-client.mjs repair --workspace-root <path> --task-id <id>`
 - app IPC：`selfIteration.executeSelfIterationTaskRun`、`selfIteration.getSelfIterationSupervisorEventStream`
 - app HTTP：`POST /tasks/execute`、`GET /tasks/latest`、`GET /tasks/:taskId`、`GET /tasks/:taskId/supervisor-events`、`POST /tasks/:taskId/append-message`、`POST /tasks/:taskId/tool-probe`、`POST /tasks/:taskId/approval`、`POST /tasks/:taskId/supervisor-turn`、`POST /tasks/:taskId/supervisor-evaluation`、`POST /tasks/:taskId/quality`、`POST /tasks/:taskId/promotion`、`POST /tasks/:taskId/execution-profile`、`POST /tasks/:taskId/permission-profile`、`POST /tasks/:taskId/plugin-profile`、`POST /runs/events`、`POST /runs/abort`
-- `bun run self-iteration:task-run`
-- `bun run self-iteration:task-status`
-- `bun run self-iteration:task-server -- --smoke`
+- `node scripts/self-iteration/task-gateway.mjs run`
+- `node scripts/self-iteration/task-gateway.mjs status`
+- `node scripts/self-iteration/task-server.mjs --smoke`

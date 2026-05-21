@@ -9,6 +9,8 @@ import { databaseManager } from '../storage/core/Database'
 import type { HttpClient } from '../storage/core/HttpClient'
 import { storagePathService } from '../storage/core/PathService'
 
+import { embeddingChatProviderContext } from './EmbeddingChatProviderContext'
+
 /**
  * 创建记忆 runtime。
  *
@@ -17,7 +19,12 @@ import { storagePathService } from '../storage/core/PathService'
  */
 function createMemoryRuntime(configStore: ConfigStore, httpClient: HttpClient): MemoryRuntime {
   return createMemoryKnowledgeRuntime({
-    configStore,
+    configStore: {
+      get store() {
+        return configStore.store
+      },
+      getEmbeddingChatProvider: () => embeddingChatProviderContext.getProvider(),
+    },
     httpClient,
     databaseProvider: databaseManager,
     storagePathProvider: storagePathService,

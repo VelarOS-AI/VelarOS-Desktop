@@ -41,6 +41,7 @@ import type { ConfigService } from '../config/Service'
 import { ExecutionEventBus } from '../execution/Events'
 import { type SoloExecutionService } from '../execution/Solo'
 import { type TeamExecutionService } from '../execution/team/Service'
+import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
 
 import { ChatStreamBridge } from './StreamBridge'
 
@@ -151,7 +152,7 @@ class ChatExecutionCoordinator {
       const maxSteps = this.normalizeRequestMaxSteps(
         request.maxSteps,
         requestAgentExperienceMode === 'team'
-          ? optionalTeamStepConfig.teamMaxSteps ?? systemConfig.maxSteps
+          ? (optionalTeamStepConfig.teamMaxSteps ?? systemConfig.maxSteps)
           : systemConfig.maxSteps
       )
       const permissionApprovalMode = this.normalizePermissionApprovalMode(
@@ -176,20 +177,22 @@ class ChatExecutionCoordinator {
           thinkingDepth,
           permissionApprovalMode,
           selectedSkillIds: request.selectedSkillIds,
-          developerContext: (toNullable(request.developerContext)),
+          developerContext: toNullable(request.developerContext),
           grantedPermissions: this.permissionPolicy.resolveGrantedPermissions(),
         },
         events,
       }
 
-      if (requestAgentExperienceMode === 'team' || useSoloCoordinator) {
-        // 团队模式或单智能体编排模式先规划再调度多个执行单元。
-        await this.teamExecutionService.run(executionParams)
-        return
-      }
+      await embeddingChatProviderContext.runWithProvider(effectiveChatConfig.provider, async () => {
+        if (requestAgentExperienceMode === 'team' || useSoloCoordinator) {
+          // 团队模式或单智能体编排模式先规划再调度多个执行单元。
+          await this.teamExecutionService.run(executionParams)
+          return
+        }
 
-      // TODO[主链路-13]: 本例按默认单智能体模式追踪；团队模式会先规划/调度执行单元，不属于这条“一轮模型调用”示例主线。
-      await this.soloExecutionService.run(executionParams)
+        // TODO[主链路-13]: 本例按默认单智能体模式追踪；团队模式会先规划/调度执行单元，不属于这条“一轮模型调用”示例主线。
+        await this.soloExecutionService.run(executionParams)
+      })
     } catch (error) {
       const appError = AppError.from(error)
       this.log.error('聊天执行失败', appError)
@@ -206,9 +209,7 @@ class ChatExecutionCoordinator {
     fallback: ThinkingDepth
   ): ThinkingDepth {
     // 防御渲染端传入旧值/非法值；不合法时回落到系统配置。
-    return isString(depth) && ThinkingDepthOrder.includes(depth)
-      ? (depth)
-      : fallback
+    return isString(depth) && ThinkingDepthOrder.includes(depth) ? depth : fallback
   }
 
   private normalizeAgentExperienceMode(
@@ -264,8 +265,9 @@ class ChatExecutionCoordinator {
     const chatConfig = this.configService.chatConfig
     const model = request.model?.trim() || chatConfig.model
     const systemPrompt = request.systemPromptAppend ?? chatConfig.systemPromptAppend
-    const contextUsageOptions =
-      !isPresent(request.contextWindow) ? {} : { contextWindow: request.contextWindow }
+    const contextUsageOptions = !isPresent(request.contextWindow)
+      ? {}
+      : { contextWindow: request.contextWindow }
     const history = this.messageHelper.toModelMessages(request.messages)
     const estimatedBefore = this.historyHelper.estimateContextUsage(
       model,
@@ -331,8 +333,7 @@ class ChatExecutionCoordinator {
       request.evidenceLedger ?? [],
       request.workspaceTruth
     )
-    const evidenceLedger =
-      contextEvidenceLedger.selectCompactionEvidence(reconciledEvidenceLedger)
+    const evidenceLedger = contextEvidenceLedger.selectCompactionEvidence(reconciledEvidenceLedger)
     const retrievalHandles = contextRetrievalPlanner.buildHandles({
       sessionId: request.sessionId,
       messages: request.messages,
@@ -372,7 +373,7 @@ class ChatExecutionCoordinator {
       ],
     })
     const viewId = `ctx-view-${createdAt}-${Math.random().toString(36).slice(2, 8)}`
-    const parentViewId = (toNullable(request.parentViewId))
+    const parentViewId = toNullable(request.parentViewId)
     const sourceGraph = this.buildContextSourceGraph({
       request,
       capturedAt: createdAt,
@@ -397,8 +398,8 @@ class ChatExecutionCoordinator {
     const sourceFields = {
       sourceGraph,
       sourceMessageCount: request.sourceMessageCount,
-      sourceLastMessageId: (toNullable(request.sourceLastMessageId)),
-      sourceLastMessageTimestamp: (toNullable(request.sourceLastMessageTimestamp)),
+      sourceLastMessageId: toNullable(request.sourceLastMessageId),
+      sourceLastMessageTimestamp: toNullable(request.sourceLastMessageTimestamp),
       coveredMessageCount: request.sourceMessageCount,
       messages: this.toDebugModelMessages(compactedHistory),
     } satisfies ChatContextViewSourceFields
@@ -424,8 +425,8 @@ class ChatExecutionCoordinator {
       rollbackMeta: {
         parentViewId,
         sourceMessageCount: request.sourceMessageCount,
-        sourceLastMessageId: (toNullable(request.sourceLastMessageId)),
-        sourceLastMessageTimestamp: (toNullable(request.sourceLastMessageTimestamp)),
+        sourceLastMessageId: toNullable(request.sourceLastMessageId),
+        sourceLastMessageTimestamp: toNullable(request.sourceLastMessageTimestamp),
         canRollback: isPresent(parentViewId),
         invalidationReasons: [],
       },
@@ -460,7 +461,8 @@ class ChatExecutionCoordinator {
       0
     )
     const evidenceLedger = input.request.evidenceLedger ?? []
-    const terminalLogCount = evidenceLedger.filter((record) =>isString(record.metadata?.logPath)
+    const terminalLogCount = evidenceLedger.filter((record) =>
+      isString(record.metadata?.logPath)
     ).length
     const workspaceRevisionCount = evidenceLedger.filter((record) => !!record.revision).length
 
@@ -520,11 +522,11 @@ class ChatExecutionCoordinator {
         startMessageIndex: 0,
         endMessageIndex,
         action: 'summarize',
-        reason:
-          '较旧的源消息在保留最近轮次和固定证据后，被摘要或通过动态检索句柄暴露。',
+        reason: '较旧的源消息在保留最近轮次和固定证据后，被摘要或通过动态检索句柄暴露。',
         retrievalHandleIds: input.retrievalHandles
-          .filter((handle) =>
-            isPresent(handle.sourceMessageIndex) && handle.sourceMessageIndex <= endMessageIndex
+          .filter(
+            (handle) =>
+              isPresent(handle.sourceMessageIndex) && handle.sourceMessageIndex <= endMessageIndex
           )
           .map((handle) => handle.id),
       },
@@ -544,17 +546,15 @@ class ChatExecutionCoordinator {
     const requestedTurns = input.request.messages.length
     const sourceMessageCount = input.request.sourceMessageCount
     const compactedMessages = Math.max(0, input.removedMessages)
-    const recentTurnScore = sourceMessageCount > 0
-      ? Math.min(1, input.keptRecentTurns / sourceMessageCount)
-      : null
+    const recentTurnScore =
+      sourceMessageCount > 0 ? Math.min(1, input.keptRecentTurns / sourceMessageCount) : null
 
     return [
       {
         stage: 'usage-telemetry',
         action: 'estimate',
         target: input.request.sessionId,
-        reason:
-          '上下文压缩使用当前模型窗口，并采用本次会话快照中最可靠的用量估算。',
+        reason: '上下文压缩使用当前模型窗口，并采用本次会话快照中最可靠的用量估算。',
         score: input.estimatedBefore.percent,
         metadata: {
           beforePercent: input.estimatedBefore.percent,
@@ -567,8 +567,7 @@ class ChatExecutionCoordinator {
         stage: 'retention-planner',
         action: 'summarize',
         target: `${compactedMessages} 条消息`,
-        reason:
-          '旧轮次在保留近期任务边界和当前运行证据后被摘要或丢弃。',
+        reason: '旧轮次在保留近期任务边界和当前运行证据后被摘要或丢弃。',
         score: recentTurnScore,
         metadata: {
           requestedTurns,
@@ -582,27 +581,24 @@ class ChatExecutionCoordinator {
         stage: 'pinned-evidence',
         action: input.evidenceCount > 0 ? 'inline' : 'skip',
         target: `${input.evidenceCount} 条证据记录`,
-        reason:
-          '当前运行中的文件读取、编辑、命令结果和校验信号，在避免只剩路径线索时会保持内联。',
+        reason: '当前运行中的文件读取、编辑、命令结果和校验信号，在避免只剩路径线索时会保持内联。',
         score: input.evidenceCount > 0 ? 1 : 0,
       },
       {
         stage: 'dynamic-discovery',
         action: input.retrievalHandleCount > 0 ? 'handle' : 'skip',
         target: `${input.retrievalHandleCount} 个检索句柄`,
-        reason:
-          '压缩后的历史消息和工具载荷会暴露为有界检索句柄，让下一轮只在摘要不足时读取细节。',
+        reason: '压缩后的历史消息和工具载荷会暴露为有界检索句柄，让下一轮只在摘要不足时读取细节。',
         score: input.retrievalHandleCount > 0 ? 0.8 : 0,
       },
       {
         stage: 'persist-view',
         action: 'retain',
         target: input.request.sourceLastMessageId ?? input.request.sessionId,
-        reason:
-          '压缩后的会话视图会在模型任务结束后持久化，手动压缩不会打断当前运行。',
+        reason: '压缩后的会话视图会在模型任务结束后持久化，手动压缩不会打断当前运行。',
         metadata: {
           trigger: input.request.trigger,
-          sourceLastMessageTimestamp: (toNullable(input.request.sourceLastMessageTimestamp)),
+          sourceLastMessageTimestamp: toNullable(input.request.sourceLastMessageTimestamp),
         },
       },
     ]
@@ -617,22 +613,21 @@ class ChatExecutionCoordinator {
     const appendedMessages = this.messageHelper.toModelMessages(
       request.messages.slice(contextView.coveredMessageCount)
     )
-    return [
-      ...contextView.messages.map((message) => message as ModelMessage),
-      ...appendedMessages,
-    ]
+    return [...contextView.messages.map((message) => message as ModelMessage), ...appendedMessages]
   }
 
   private isUsableContextView(
     contextView: LooseOptional<ChatSendContextView>,
     messageCount: number
   ): contextView is ChatSendContextView {
-    return !!contextView
-      &&isArray(contextView.messages)
-      && !contextView.messages.isEmpty
-      && Number.isInteger(contextView.coveredMessageCount)
-      && contextView.coveredMessageCount >= 0
-      && contextView.coveredMessageCount <= messageCount
+    return (
+      !!contextView &&
+      isArray(contextView.messages) &&
+      !contextView.messages.isEmpty &&
+      Number.isInteger(contextView.coveredMessageCount) &&
+      contextView.coveredMessageCount >= 0 &&
+      contextView.coveredMessageCount <= messageCount
+    )
   }
 
   private toDebugModelMessages(messages: ModelMessage[]): DebugModelMessage[] {
@@ -641,7 +636,6 @@ class ChatExecutionCoordinator {
       content: message.content,
     }))
   }
-
 }
 
 export { ChatExecutionCoordinator }

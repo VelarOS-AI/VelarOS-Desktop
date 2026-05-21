@@ -1,4 +1,4 @@
-import { isUndefined } from '../typeGuards'
+import { isUndefined } from '../typeGuards.js'
 
 /**
  * 若 `value` 为 `undefined` 则返回 `undefined`，否则返回 `map(value)`。

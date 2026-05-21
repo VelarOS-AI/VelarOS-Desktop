@@ -8,6 +8,7 @@ import type { ConfigStore } from '../config/Store'
 import { databaseManager } from '../storage/core/Database'
 import type { HttpClient } from '../storage/core/HttpClient'
 import { storagePathService } from '../storage/core/PathService'
+import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
 
 /**
  * 创建知识库 runtime。
@@ -23,7 +24,12 @@ function createKnowledgeRuntime(
   httpClient: HttpClient
 ): KnowledgeRuntime {
   return createMemoryKnowledgeRuntime({
-    configStore,
+    configStore: {
+      get store() {
+        return configStore.store
+      },
+      getEmbeddingChatProvider: () => embeddingChatProviderContext.getProvider(),
+    },
     httpClient,
     databaseProvider: databaseManager,
     storagePathProvider: storagePathService,

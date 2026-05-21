@@ -63,7 +63,7 @@ export function ButtonAuxiliaryExamples(): ReactElement {
     <Stack gap="sm">
       <Inline gap="sm" align="center" wrap="wrap">
         <CopyButton
-          value="bun run typecheck:web"
+          value="bun run scripts:run typecheck:web"
           label={t('componentLibrary.buttonAuxiliaryExample.copyLabel')}
           copiedLabel={t('componentLibrary.buttonAuxiliaryExample.copiedLabel')}
           variant="outline"

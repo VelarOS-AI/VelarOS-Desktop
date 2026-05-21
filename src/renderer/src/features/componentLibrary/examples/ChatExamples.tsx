@@ -67,7 +67,7 @@ function buildCompletedAssistantMessage(t: Translate): ChatMessage {
         toolCallId: 'tool-typecheck-web',
         toolName: 'run_command',
         args: {
-          command: 'bun run typecheck:web',
+          command: 'bun run scripts:run typecheck:web',
         },
         result: {
           exitCode: 0,
@@ -97,7 +97,7 @@ function buildStreamingAssistantMessage(t: Translate): ChatMessage {
         toolCallId: 'tool-architecture-running',
         toolName: 'run_command',
         args: {
-          command: 'bun run check:architecture',
+          command: 'bun run scripts:run check:architecture',
         },
         isRunning: true,
       },

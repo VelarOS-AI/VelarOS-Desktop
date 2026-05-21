@@ -116,7 +116,7 @@ test('compactHistory emits structured summary sections for key decisions and ver
     ...createAnnotatedTurn(
       'older-3',
       'Verify the storage path changes.',
-      'Ran `bun run typecheck:node` and `bun run check:architecture`, and both passed.'
+      'Ran `bun run scripts:run typecheck:node` and `bun run scripts:run check:architecture`, and both passed.'
     ),
     ...createAnnotatedTurn(
       'older-4',
@@ -145,7 +145,7 @@ test('compactHistory emits structured summary sections for key decisions and ver
   assert.match(summary, /localStorage/)
   assert.match(summary, /\.velaros-chat-payloads\.json/)
   assert.match(summary, /ChatPayloadStore\.ts/)
-  assert.match(summary, /bun run typecheck:node/)
+  assert.match(summary, /bun run scripts:run typecheck:node/)
   assert.match(summary, /alias runtime limitation/)
 })
 
@@ -164,7 +164,7 @@ test('compactHistory preserves structured carryover across later compaction pass
     ...createAnnotatedTurn(
       'older-3',
       'Verify the storage path changes.',
-      'Ran `bun run typecheck:node` and `bun run check:architecture`, and both passed.'
+      'Ran `bun run scripts:run typecheck:node` and `bun run scripts:run check:architecture`, and both passed.'
     ),
     ...createAnnotatedTurn(
       'older-4',
@@ -190,7 +190,7 @@ test('compactHistory preserves structured carryover across later compaction pass
     ...createAnnotatedTurn(
       'followup-2',
       'Re-run the web checks.',
-      'Ran `bun run typecheck:web` and it passed while the `bun test` alias runtime limitation still remains.'
+      'Ran `bun run scripts:run typecheck:web` and it passed while the `bun test` alias runtime limitation still remains.'
     ),
     ...createLargeUserTurn('latest-2', 310_000),
   ]
@@ -210,8 +210,8 @@ test('compactHistory preserves structured carryover across later compaction pass
   assert.match(summary, /决策：.*serializedResult/)
   assert.match(summary, /文件 \/ 模块：.*workspaceVisibility\.ts/)
   assert.match(summary, /未决问题：.*alias runtime limitation/)
-  assert.match(summary, /验证：.*bun run typecheck:node/)
-  assert.match(compactedContext, /bun run typecheck:web/)
+  assert.match(summary, /验证：.*bun run scripts:run typecheck:node/)
+  assert.match(compactedContext, /bun run scripts:run typecheck:web/)
   assert.doesNotMatch(summary, /目标：.*latest-1/)
 })
 
@@ -234,7 +234,7 @@ test('compactHistory does not recycle boilerplate instructions as progress', () 
     ...createAnnotatedTurn(
       'followup-1',
       'Keep the current task anchored to the newest user request.',
-      'Ran `bun run typecheck:node` and it passed.'
+      'Ran `bun run scripts:run typecheck:node` and it passed.'
     ),
     ...createLargeUserTurn('latest-2', 390_000),
   ]

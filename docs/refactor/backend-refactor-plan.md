@@ -44,9 +44,9 @@ main 现在主要负责 Electron 宿主装配、IPC、feature façade 和 worksp
 
 ## 验收
 
-- `bun run typecheck:node`
+- `bun run scripts:run typecheck:node`
 - 相关 package typecheck
-- `bun run check:architecture`
+- `bun run scripts:run check:architecture`
 - 对应目标测试
 - 同步 `docs/modules/*` 和 `docs/architecture-map.md`
 

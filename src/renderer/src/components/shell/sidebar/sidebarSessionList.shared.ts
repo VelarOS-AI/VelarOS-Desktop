@@ -37,9 +37,8 @@ export interface SidebarSessionListActions {
   onCommitRename: () => void
   onCancelRename: () => void
   onEditingTitleChange: (title: string) => void
-  onOpenMenu: (sessionId: string) => void
+  onToggleMenu: (sessionId: string) => void
   onCloseMenu: () => void
-  onScheduleCloseMenu: () => void
 }
 
 export interface SidebarSessionListControl {

@@ -181,7 +181,11 @@ test('SelfIterationTaskGatewayAdapter prepares repair tasks for the internal run
   assert.equal(prepared.plan.status, 'ready')
   assert.equal(prepared.dispatch.status, 'prepared')
   assert.match(prepared.dispatch.prompt ?? '', /外部任务网关/)
-  assert.match(prepared.dispatch.prompt ?? '', /bun run quality:changed -- --quality-policy focused/)
+  assert.ok(
+    (prepared.dispatch.prompt ?? '').includes(
+      'node scripts/quality/run.mjs --changed --quality-policy focused'
+    )
+  )
   assert.equal(prepared.run.phase, 'plan')
   assert.match(prepared.run.currentStep, /runner execution/)
   assert.ok(prepared.nextActions.some((action) => action.includes('executeTaskRun')))
@@ -207,7 +211,7 @@ test('buildSelfIterationTaskRunnerDispatch prepares the internal AI handoff prom
   assert.equal(dispatch.status, 'prepared')
   assert.equal(dispatch.developerContext, 'self-iteration-workbench')
   assert.equal(dispatch.runId, 'run-42')
-  assert.equal(dispatch.qualityCommand, 'bun run quality:changed')
+  assert.equal(dispatch.qualityCommand, 'node scripts/quality/run.mjs --changed')
   assert.equal(dispatch.executionProfile?.providerId, 'airjelly')
   assert.equal(dispatch.executionProfile?.maxSteps, 12)
   assert.equal(dispatch.pluginProfile?.enabledPluginIds?.[0], 'browser')

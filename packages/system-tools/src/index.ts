@@ -1,3 +1,5 @@
+import '@velaros/core/extensions'
+
 export { systemTools } from './Collection'
 export { systemSelfIterationTools } from './SelfIteration'
 export type {

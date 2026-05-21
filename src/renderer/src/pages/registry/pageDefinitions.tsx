@@ -1,8 +1,8 @@
 import { lazy, Suspense } from 'react'
 import {
-  BrainIcon,
   ChatCircleTextIcon,
   CodeIcon,
+  DatabaseIcon,
   GearSixIcon,
   PaletteIcon,
   SquaresFourIcon,
@@ -57,7 +57,7 @@ export const PageDefinitionList = [
     id: 'memory',
     path: '/memory',
     labelKey: 'common.memory',
-    icon: BrainIcon,
+    icon: DatabaseIcon,
     order: 20,
     showInSidebar: true,
     render: () => (

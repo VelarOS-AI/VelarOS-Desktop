@@ -1,6 +1,7 @@
 # Package Scripts
 
-> `package.json` 只保留可执行命令；命令含义、分类、使用对象集中登记在
+> `package.json` 只保留常用命令；完整 root 命令表在
+> [`scripts/package-scripts/full-root-scripts.mjs`](../scripts/package-scripts/full-root-scripts.mjs)，命令含义、分类、使用对象集中登记在
 > [`scripts/package-scripts/registry.mjs`](../scripts/package-scripts/registry.mjs)。
 
 ## 查询入口
@@ -11,25 +12,44 @@ bun run scripts:help -- --package @velaros/core
 bun run scripts:help -- --package packages/core
 bun run scripts:help -- --category quality
 bun run scripts:help -- --audience ai
+bun run scripts:help -- --full
 bun run scripts:help -- --json
 bun run scripts:help -- --check
+bun run scripts:run check:architecture:fix
 ```
 
-`--json` 给外部 AI / CI 使用，`--check` 用来确认所有 root 和 package scripts 都有登记说明。
+默认只展示 root `package.json` 里的常用命令和 package 生命周期脚本；`--full` 展示完整 root 命令表。`--json` 给外部 AI / CI 使用，`--check` 用来确认当前展示范围里的命令都有登记说明。
 
 ## 日常优先入口
 
 | 需求                         | 命令                                               | 说明                                                                                                       |
 | ---------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | 启动桌面开发环境             | `bun run dev`                                      | 日常开发入口。                                                                                             |
-| 看当前改动会跑哪些验证       | `bun run quality:select`                           | 只做选择分析，不执行测试。                                                                                 |
-| 自动修复架构样式             | `bun run check:architecture:fix`                   | AI 改完代码后优先运行，清理确定性的架构和代码样式问题。                                                    |
-| 只查当前差异架构             | `bun run check:architecture:changed`               | 类似 eslint 的 changed-files 模式，只覆盖 git diff 和未跟踪文件。                                          |
-| 验证当前改动                 | `bun run quality:changed`                          | 按 changed files 跑最小质量闭环并输出报告。                                                                |
-| 查看最近质量结果             | `bun run quality:explain`                          | 给人和 AI 看的 Markdown brief。                                                                            |
-| 人工查看内部 AI 监督工具清单 | `bun run self-iteration:task-tools -- list --json` | 人类调试用快捷入口；外部 AI 本地调用走 `scripts/self-iteration/ai-local-cli.mjs`，不要经 package scripts。 |
 | 完整仓库门禁                 | `bun run check`                                    | 发布前或高风险跨层改动再跑。                                                                               |
 | 构建桌面应用                 | `bun run build`                                    | 会先跑完整 `check`，只在打包/发布时使用。                                                                  |
+| 查看脚本说明                 | `bun run scripts:help`                             | 默认只看常用命令；加 `-- --full` 查看完整命令表。                                                          |
+
+## 完整命令表
+
+低频、AI、维护、组件库和架构细分命令不再直接放进 root `package.json`，统一通过 `scripts:run` 调用：
+
+| 需求                         | 命令                                               | 说明                                                                                                       |
+| ---------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| 自动修复架构样式             | `bun run scripts:run check:architecture:fix`       | AI 改完代码后优先运行，清理确定性的架构和代码样式问题。                                                    |
+| 只查当前差异架构             | `bun run scripts:run check:architecture:changed`   | 类似 eslint 的 changed-files 模式，只覆盖 git diff 和未跟踪文件。                                          |
+| 启动自动重启开发环境         | `bun run scripts:run dev:auto`                     | 低频 dev 变体，不挤在 root scripts 里。                                                                    |
+| 查看完整 root 命令           | `bun run scripts:help -- --full`                   | 展示 `full-root-scripts.mjs` 的完整命令表。                                                                |
+
+## 外部 AI / AIManager 脚本入口
+
+这些入口不放进 root `package.json`，也不放进 `packages/*/package.json`；外部 AI、AIManager 或人工调试时直接调用对应 `scripts` 文件，或者通过完整命令表的 `bun run scripts:run <name>` 间接调用：
+
+| 需求                         | 命令                                               | 说明                                                                                                       |
+| ---------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| 看当前改动会跑哪些验证       | `node scripts/quality/select.mjs --changed`        | 只做选择分析，不执行测试。                                                                                 |
+| 验证当前改动                 | `node scripts/quality/run.mjs --changed`           | 按 changed files 跑最小质量闭环并输出报告。                                                                |
+| 查看最近质量结果             | `node scripts/quality/explain.mjs`                 | 给外部 AI / AIManager 消费的 Markdown brief。                                                              |
+| 查看内部 AI 监督工具清单     | `node scripts/self-iteration/task-tools.mjs list --json` | 人工调试用直接入口；外部 AI 本地调用走 `scripts/self-iteration/ai-local-cli.mjs`，不要经 package scripts。 |
 
 ## Packages 通用脚本
 
@@ -47,8 +67,8 @@ bun run scripts:help -- --check
 
 判断原则：
 
-- 日常代码改动优先从根目录跑 `quality:changed`，让注册器选最小验证集合。
-- 只想快速查架构规则时用 `bun run check:architecture:changed`；指定文件则用 `bun run check:architecture -- src/main/foo.ts`。
+- 外部 AI / AIManager 需要质量证据时，直接跑 `node scripts/quality/run.mjs --changed`，让注册器选最小验证集合。
+- 只想快速查架构规则时用 `bun run scripts:run check:architecture:changed`；指定文件则用 `bun run scripts:run check:architecture -- src/main/foo.ts`。
 - 只有维护某个 package 的发布产物、exports、dist 或 tarball 时，才直接跑 package `build` / `prepack`。
 - 如果只是想知道脚本干嘛，先跑 `bun run scripts:help -- --package <pkg>`。
 
@@ -71,9 +91,10 @@ bun run scripts:help -- --check
 
 新增 root 或 package script 时必须同步：
 
-1. `package.json` 的 `scripts`。
-2. `scripts/package-scripts/registry.mjs` 的说明元数据。
-3. 如果是 root script，同步 `ROOT_PACKAGE_SCRIPT_CONTRACT`。
-4. 跑 `bun run scripts:help -- --check`。
+1. 高频人类入口才放进 `package.json` 的 `scripts`。
+2. 低频 root 命令放进 `scripts/package-scripts/full-root-scripts.mjs`。
+3. 所有命令都要补 `scripts/package-scripts/registry.mjs` 的说明元数据。
+4. 如果改了 root `package.json`，同步 `ROOT_PACKAGE_SCRIPT_CONTRACT`。
+5. 跑 `bun run scripts:help -- --check`；完整命令表变更再跑 `bun run scripts:help -- --full --check`。
 
 这让 `package.json` 保持干净。需要稳定机器协议时，Codex、Cursor、Claude Code 等外部 AI 应直接调用对应 `scripts/*` CLI 入口；package scripts 只保留给人类作为快捷命令和发现入口。

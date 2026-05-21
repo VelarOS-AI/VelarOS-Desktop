@@ -71,32 +71,32 @@ npm test
 ## Quick start
 
 ```ts
-import { createRecommendedWorkspace } from "@velaros/workspace"
+import { createRecommendedWorkspace } from '@velaros/workspace'
 
 const workspace = await createRecommendedWorkspace({
   root: process.cwd(),
 })
 
 const target = await workspace.resolveTarget({
-  path: "src/auth.ts",
+  path: 'src/auth.ts',
   target: {
     symbol: {
-      kind: "method",
-      container: "AuthService",
-      name: "refreshToken",
+      kind: 'method',
+      container: 'AuthService',
+      name: 'refreshToken',
     },
   },
   expectedMatches: 1,
 })
 
-if (target.status !== "resolved") throw new Error(target.reason)
+if (target.status !== 'resolved') throw new Error(target.reason)
 
 const tx = await workspace.prepareEdit({
   operations: [
     {
       targetId: target.target.targetId,
       operation: {
-        type: "replace_symbol",
+        type: 'replace_symbol',
         replacement: `refreshToken(token: string) {
   if (!token) return ""
   return verify(token)
@@ -109,22 +109,23 @@ const tx = await workspace.prepareEdit({
 console.log(tx.diff)
 
 await workspace.applyEdit({ transactionId: tx.transactionId })
-await workspace.validate({ transactionId: tx.transactionId, checks: ["typescript.syntax"] })
+await workspace.validate({ transactionId: tx.transactionId, checks: ['typescript.syntax'] })
 ```
 
 ## Velaros Agent OS integration
 
 ```ts
-import { createVelarosWorkspaceBridge, typescriptPlugin, validationPlugin } from "@velaros/workspace"
+import {
+  createVelarosWorkspaceBridge,
+  typescriptPlugin,
+  validationPlugin,
+} from '@velaros/workspace'
 
 const bridge = await createVelarosWorkspaceBridge({
   root: process.cwd(),
   velaros,
   autoRegisterTools: true,
-  plugins: [
-    typescriptPlugin(),
-    validationPlugin({ eslint: true, tsc: true }),
-  ],
+  plugins: [typescriptPlugin(), validationPlugin({ eslint: true, tsc: true })],
 })
 
 // Velaros receives tools and can expose them to agents.
@@ -159,7 +160,7 @@ search/read
 ```
 
 ```ts
-import { createAgentTools } from "@velaros/workspace"
+import { createAgentTools } from '@velaros/workspace'
 
 const tools = createAgentTools(workspace)
 ```
@@ -179,6 +180,24 @@ The exported tools include:
 - `velaros_workspace_diff`
 - `velaros_workspace_run_batch`
 
+`velaros_workspace_prepare_edit` accepts operations in this shape. When you do
+not pass a resolved `targetId`, put the path inside `operation.path`:
+
+```json
+{
+  "operations": [
+    {
+      "operation": {
+        "type": "replace_text",
+        "path": "src/auth.ts",
+        "oldText": "return false",
+        "newText": "return true"
+      }
+    }
+  ]
+}
+```
+
 ### Concurrent edits
 
 The kernel coordinates overlapping writes at `apply_edit` time. Same-file applies wait in a per-file queue, then compare the prepared patch base revision with the current file revision. If the operation can be safely replayed against the latest snapshot, the apply result includes `rebasedFiles`; otherwise the kernel returns `BASE_REVISION_MISMATCH` and the owning agent must re-read and prepare a fresh transaction.
@@ -190,7 +209,7 @@ Agents should only prefer replay-friendly operations when same-file concurrency 
 ### JS/TS AST plugin
 
 ```ts
-import { createWorkspace, typescriptPlugin } from "@velaros/workspace"
+import { createWorkspace, typescriptPlugin } from '@velaros/workspace'
 
 const workspace = await createWorkspace({
   root: process.cwd(),
@@ -211,7 +230,7 @@ Supported JS/TS operations:
 ### Command validation plugin
 
 ```ts
-import { validationPlugin } from "@velaros/workspace"
+import { validationPlugin } from '@velaros/workspace'
 
 const workspace = await createWorkspace({
   root: process.cwd(),
@@ -232,14 +251,14 @@ Command execution can be routed through Velaros by providing a `command` provide
 Workspace does not bundle native Tree-sitter parsers. You inject a provider:
 
 ```ts
-import { treeSitterPlugin } from "@velaros/workspace/plugins/tree-sitter"
+import { treeSitterPlugin } from '@velaros/workspace/plugins/tree-sitter'
 
 const workspace = await createWorkspace({
   root,
   plugins: [
     treeSitterPlugin({
       provider: {
-        id: "my-tree-sitter",
+        id: 'my-tree-sitter',
         listSymbols({ content }) {
           return []
         },
@@ -254,15 +273,19 @@ const workspace = await createWorkspace({
 Workspace does not own language servers. Velaros or your runtime can inject one:
 
 ```ts
-import { lspPlugin } from "@velaros/workspace/plugins/lsp"
+import { lspPlugin } from '@velaros/workspace/plugins/lsp'
 
 const workspace = await createWorkspace({
   root,
   plugins: [
     lspPlugin({
       provider: {
-        async listSymbols({ path, content }) { return [] },
-        async diagnostics({ path, content }) { return [] },
+        async listSymbols({ path, content }) {
+          return []
+        },
+        async diagnostics({ path, content }) {
+          return []
+        },
       },
     }),
   ],
@@ -276,12 +299,12 @@ const result = await workspace.runBatch({
   concurrency: 4,
   atomic: true,
   tasks: [
-    { id: "read-a", op: { kind: "read", input: { path: "src/a.ts" } } },
-    { id: "read-b", op: { kind: "read", input: { path: "src/b.ts" } } },
+    { id: 'read-a', op: { kind: 'read', input: { path: 'src/a.ts' } } },
+    { id: 'read-b', op: { kind: 'read', input: { path: 'src/b.ts' } } },
     {
-      id: "validate",
-      dependsOn: ["read-a", "read-b"],
-      op: { kind: "validate", input: { paths: ["src/a.ts", "src/b.ts"] } },
+      id: 'validate',
+      dependsOn: ['read-a', 'read-b'],
+      op: { kind: 'validate', input: { paths: ['src/a.ts', 'src/b.ts'] } },
     },
   ],
 })

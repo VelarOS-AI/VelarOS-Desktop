@@ -1,6 +1,8 @@
+import '@velaros/core/extensions'
+
 export * from './knowledge/domain'
 export * from './knowledge/storage'
-export { AgentKnowledgeHelper,KnowledgeContext } from './KnowledgeContext'
+export { AgentKnowledgeHelper, KnowledgeContext } from './KnowledgeContext'
 export { knowledgeTools } from './KnowledgeTools'
 export * from './memory/domain'
 export * from './memory/storage'

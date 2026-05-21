@@ -158,6 +158,10 @@ interface ExecuteQueryLoopArgs<
   collectCodingContextSignals: (messages: ModelMessage[]) => Promise<Nullable<TSignals>>
 }
 
+function createInternalLoopMessage(content: string): ModelMessage {
+  return { role: 'system', content }
+}
+
 /**
  * 子 Agent query loop。
  *
@@ -349,7 +353,7 @@ class QueryLoop<
         })
         if (finishingReminders.length > 0) {
           for (const reminder of finishingReminders) {
-            history.push({ role: 'user', content: reminder })
+            history.push(createInternalLoopMessage(reminder))
           }
           if (reminderStepsRefunded < MaxFinishingReminderRefunds) {
             reminderStepsRefunded += 1
@@ -376,7 +380,7 @@ class QueryLoop<
         autoVerificationMode: args.systemConfig.autoVerificationMode,
       })
       for (const reminder of afterToolReminders) {
-        history.push({ role: 'user', content: reminder })
+        history.push(createInternalLoopMessage(reminder))
       }
     }
 

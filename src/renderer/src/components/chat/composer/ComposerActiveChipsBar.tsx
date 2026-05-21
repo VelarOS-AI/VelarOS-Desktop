@@ -11,6 +11,7 @@ import type { ReactElement, ReactNode } from 'react'
 
 import { Inline } from '@velaros/ui-foundation'
 
+import { DefaultSystemConfig } from '@shared/constants/config'
 import type { AgentExperienceMode, SessionPermissionApprovalMode, ThinkingDepth } from '@shared/types'
 import type { MessageKey } from '@/i18n'
 
@@ -91,6 +92,8 @@ export function ComposerActiveChipsBar({
   const activeThinkingDepthTitle = `${t('settings.thinkingDepthLabel')}: ${activeThinkingDepthLabel}`
 
   const showTeamChip = hasExecutionModeControl && agentExperienceMode === 'team'
+  const showNonDefaultThinkingDepthChip =
+    showThinkingDepthChip && thinkingDepth !== DefaultSystemConfig.thinkingDepth
   const showFullAccessPermissionChip =
     hasPermissionControl && permissionApprovalMode === 'full-access'
   const permissionChipTitle = `${t('chat.composerPermissions')}: ${t('chat.composerPermissionFullAccess')}`
@@ -147,7 +150,7 @@ export function ComposerActiveChipsBar({
             ]
           : []
       case 'thinking-depth':
-        return showThinkingDepthChip
+        return showNonDefaultThinkingDepthChip
           ? [
               <ComposerActiveChip
                 key={slot}

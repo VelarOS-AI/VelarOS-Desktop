@@ -70,7 +70,7 @@ pages
 
 - 当前 dev-only 组件库页面为 `/component-library`，单组件文档的阅读顺序为：**导入方式** → **适用场景** → **推荐用法**（与仓库内真实文件一致的路径化代码片段 + 实时预览；业务夹具同列）→ **通用用法**（仅在与推荐**不重复**时展示；可缺省）→ **Props / API**。
 - 设置页 Tabs 外壳抽至 `components/settings/layout/SettingsTabsFrame.tsx`（`styles/components/settings/SettingsTabsFrame.module.css`），`SettingsPage` 只做分区数据与 `TabsContent` 装配；组件库 Tabs 条目引用同一实现，避免平行维护一套「演示用」布局。
-- 单独浏览组件库时运行 `bun run component-library:browser`；默认启动 browser-only renderer server 并打开 `http://127.0.0.1:5201/#/component-library`，不会拉起 Electron，自动化验证可使用 `bun run component-library:browser -- --no-open`。
+- 单独浏览组件库时运行 `bun run scripts:run component-library:browser`；默认启动 browser-only renderer server 并打开 `http://127.0.0.1:5201/#/component-library`，不会拉起 Electron，自动化验证可使用 `bun run scripts:run component-library:browser -- --no-open`。
 - 组件库当前包含 `Chat Conversation` feature-local section，用 fixture 展示消息气泡、runtime notice、加载骨架和 browser linked chat pane；示例不得接真实 session、open/reveal 路径、popout window 或系统安装动作。
 - 组件库示例使用 fixtures，不接真实 IPC。
 - 组件库 `Business` 层只放跨页面公开业务组件；`Feature` 层用于展示仍归属单一 feature 的稳定 surface / 状态 contract。
@@ -114,7 +114,7 @@ page/component
 - `src/test/renderer/features/**`
 - `src/test/renderer/utils/**`
 - Chat runtime 小型测试已覆盖 `src/test/renderer/hooks/chatStreamingEventModel.test.ts` 和 `src/test/renderer/hooks/chatStreamingPendingState.test.ts`，分别锚定 prompt feature / terminal event / runtime model 同步判断，以及 pending stream state factory 和 typing buffer 常量。
-- `bun run check:architecture` 覆盖 `styles/`、`utils/`、关键 feature / component / hook 根目录扁平文件护栏、`components/business/**` preload / 上层组件导入边界、settings render-only 边界、`components/chat/**` preload 边界、ChatPage 到 `features/chat/**` 的 surface 组合边界、ChatInput composer 副作用边界、chat conversation action / install / file-change 组件 render-only 边界、chat runtime README / workspace IPC / persistence IPC / session delete IPC / snapshot / event bridge / execution IPC / stream abort / rewind effect 边界、业务组件 catalog 可见性和 active 组件出口、component-library no-preload preview、`--ui-*` token 声明和 `--workbench-*` 视觉域作用域。
+- `bun run scripts:run check:architecture` 覆盖 `styles/`、`utils/`、关键 feature / component / hook 根目录扁平文件护栏、`components/business/**` preload / 上层组件导入边界、settings render-only 边界、`components/chat/**` preload 边界、ChatPage 到 `features/chat/**` 的 surface 组合边界、ChatInput composer 副作用边界、chat conversation action / install / file-change 组件 render-only 边界、chat runtime README / workspace IPC / persistence IPC / session delete IPC / snapshot / event bridge / execution IPC / stream abort / rewind effect 边界、业务组件 catalog 可见性和 active 组件出口、component-library no-preload preview、`--ui-*` token 声明和 `--workbench-*` 视觉域作用域。
 
 ## 常见风险
 

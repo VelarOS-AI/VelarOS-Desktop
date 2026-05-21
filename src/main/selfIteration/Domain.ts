@@ -56,7 +56,7 @@ const IDLE_SELF_ITERATION_TARGET_STATE: SelfIterationTargetProcessState = {
  * 自迭代领域服务。
  *
  * 负责自迭代 run/event 账本、隔离运行目标启动/检查/对话，以及把目标 worktree 推广回源工作区。
- * 所有入口都会先校验只能在当前 development 工作区执行。
+ * 所有入口都会先校验自迭代能力只在 development 模式启用；具体 workspace root 由调用方传入。
  */
 class SelfIterationDomainService {
   /** 运行目标诊断构建器。 */
@@ -77,7 +77,7 @@ class SelfIterationDomainService {
 
   /** 创建一次自迭代 run，并记录 created 事件。 */
   public createRun(input: SelfIterationCreateRunRequest): SelfIterationRunRecord {
-    this.assertDevelopmentWorkspace(input.workspaceRoot)
+    this.assertDevelopmentMode()
     const run = this.store.createRun({
       ...input,
       objective: input.objective.trim() || 'Self-iteration pass',
@@ -97,21 +97,21 @@ class SelfIterationDomainService {
 
   /** 获取当前会话/工作区的自迭代快照。 */
   public getSnapshot(request: SelfIterationSnapshotRequest): SelfIterationSnapshot {
-    this.assertDevelopmentWorkspace(request.workspaceRoot)
+    this.assertDevelopmentMode()
     return this.store.getSnapshot(request)
   }
 
   /** 追加自迭代事件。 */
   public appendEvent(input: SelfIterationAppendEventRequest): SelfIterationEventRecord {
     const run = this.requireRun(input.runId)
-    this.assertDevelopmentWorkspace(run.workspaceRoot)
+    this.assertDevelopmentMode()
     return this.store.appendEvent(input)
   }
 
   /** 更新 run 状态，并记录状态事件。 */
   public updateRun(input: SelfIterationUpdateRunRequest): SelfIterationRunRecord {
     const run = this.requireRun(input.runId)
-    this.assertDevelopmentWorkspace(run.workspaceRoot)
+    this.assertDevelopmentMode()
     const updated = this.store.updateRun(input)
     this.store.appendEvent({
       runId: updated.id,
@@ -130,19 +130,18 @@ class SelfIterationDomainService {
   /** 外部控制面安全中止 run；可选停止该 run 所属会话的运行目标。 */
   public abortRun(input: SelfIterationAbortRunRequest): SelfIterationAbortRunResult {
     const run = this.requireRun(input.runId)
-    this.assertDevelopmentWorkspace(input.workspaceRoot)
+    this.assertDevelopmentMode()
     if (resolve(input.workspaceRoot) !== resolve(run.workspaceRoot)) {
       throw new AppError('VALIDATION', 'Abort request workspace does not match the run workspace.')
     }
 
-    const trimmedReason =isString(input.reason) ? input.reason.trim() : input.reason ?? ''
+    const trimmedReason = isString(input.reason) ? input.reason.trim() : (input.reason ?? '')
     const reason = trimmedReason || 'Run aborted by external control request.'
-    const rawRequestedBy =isString(input.requestedBy)
-        ? input.requestedBy.trim()
-        : input.requestedBy
-    const requestedBy =isString(rawRequestedBy) && rawRequestedBy.length === 0
-        ? null
-        : toNullable(rawRequestedBy)
+    const rawRequestedBy = isString(input.requestedBy)
+      ? input.requestedBy.trim()
+      : input.requestedBy
+    const requestedBy =
+      isString(rawRequestedBy) && rawRequestedBy.length === 0 ? null : toNullable(rawRequestedBy)
 
     if (this.isTerminalRunStatus(run.status)) {
       return {
@@ -209,7 +208,7 @@ class SelfIterationDomainService {
   public async startTarget(
     input: SelfIterationTargetStartRequest
   ): Promise<SelfIterationTargetProcessState> {
-    this.assertDevelopmentWorkspace(input.workspaceRoot)
+    this.assertDevelopmentMode()
     this.reconcileTargetOwnership()
 
     const incomingOwner = this.resolveIncomingOwnerSessionId(input)
@@ -219,16 +218,15 @@ class SelfIterationDomainService {
       incomingOwner ?? (input.runId ? this.store.getRun(input.runId)?.sessionId : null)
     )
 
-    const workspace =
-      Object.is(input.useWorktree, false)
-        ? // source 模式直接运行当前工作区，主要用于手动调试；默认走隔离 worktree。
-          this.targetWorkspaceStore.createSourceWorkspace(input.workspaceRoot)
-        : await this.targetWorkspaceStore.prepare({
-            sourceRoot: input.workspaceRoot,
-            sessionId: resolvedWorkspaceSessionId,
-            runId: toNullable(input.runId),
-            objective: toNullable(input.objective),
-          })
+    const workspace = Object.is(input.useWorktree, false)
+      ? // source 模式直接运行当前工作区，主要用于手动调试；默认走隔离 worktree。
+        this.targetWorkspaceStore.createSourceWorkspace(input.workspaceRoot)
+      : await this.targetWorkspaceStore.prepare({
+          sourceRoot: input.workspaceRoot,
+          sessionId: resolvedWorkspaceSessionId,
+          runId: toNullable(input.runId),
+          objective: toNullable(input.objective),
+        })
 
     const nextState = await this.targetProcessStore.start(
       // 未指定命令时先构建主应用，再用 Electron 启动目标。
@@ -246,7 +244,7 @@ class SelfIterationDomainService {
 
   /** 停止运行目标。 */
   public stopTarget(input: SelfIterationTargetStopRequest): SelfIterationTargetProcessState {
-    this.assertDevelopmentWorkspace(input.workspaceRoot)
+    this.assertDevelopmentMode()
     this.assertForeignViewerBlocked(input)
     const next = this.targetProcessStore.stop(!!input.force)
     this.reconcileTargetOwnership()
@@ -255,7 +253,7 @@ class SelfIterationDomainService {
 
   /** 获取运行目标进程状态。 */
   public getTargetState(request: SelfIterationTargetRequest): SelfIterationTargetProcessState {
-    this.assertDevelopmentWorkspace(request.workspaceRoot)
+    this.assertDevelopmentMode()
     this.reconcileTargetOwnership()
     const raw = this.targetProcessStore.getState()
     return this.maskTargetForViewer(raw, toNullable(request.chatSessionId))
@@ -263,9 +261,12 @@ class SelfIterationDomainService {
 
   /** 生成运行目标诊断。 */
   public diagnoseTarget(input: SelfIterationTargetRequest): SelfIterationTargetDiagnostic {
-    this.assertDevelopmentWorkspace(input.workspaceRoot)
+    this.assertDevelopmentMode()
     this.reconcileTargetOwnership()
-    const masked = this.maskTargetForViewer(this.targetProcessStore.getState(), toNullable(input.chatSessionId))
+    const masked = this.maskTargetForViewer(
+      this.targetProcessStore.getState(),
+      toNullable(input.chatSessionId)
+    )
     return this.targetDiagnosticHelper.buildTargetDiagnostic(masked)
   }
 
@@ -273,7 +274,7 @@ class SelfIterationDomainService {
   public async inspectTarget(
     input: SelfIterationTargetInspectRequest
   ): Promise<SelfIterationTargetRuntimeSnapshot> {
-    this.assertDevelopmentWorkspace(input.workspaceRoot)
+    this.assertDevelopmentMode()
     this.assertForeignViewerBlocked(input)
     return this.targetInspector.inspect(this.targetProcessStore.getState(), input)
   }
@@ -282,7 +283,7 @@ class SelfIterationDomainService {
   public async chatWithTarget(
     input: SelfIterationTargetChatRequest
   ): Promise<SelfIterationTargetChatResult> {
-    this.assertDevelopmentWorkspace(input.workspaceRoot)
+    this.assertDevelopmentMode()
     this.assertForeignViewerBlocked(input)
     return this.targetInspector.chat(this.targetProcessStore.getState(), input)
   }
@@ -291,7 +292,7 @@ class SelfIterationDomainService {
   public async promoteTarget(
     input: SelfIterationPromoteTargetRequest
   ): Promise<SelfIterationPromotionResult> {
-    this.assertDevelopmentWorkspace(input.workspaceRoot)
+    this.assertDevelopmentMode()
     this.assertForeignViewerBlocked(input)
     const target = this.targetProcessStore.getState()
     const workspace = target.workspace
@@ -332,13 +333,12 @@ class SelfIterationDomainService {
     return result
   }
 
-
   /**
    * 确保 session 主线分支和 worktree 已初始化。
    * 由用户发第一条消息时在后台异步调用，不阻塞响应。
    */
   public async initSessionBranch(workspaceRoot: string, sessionId: string): Promise<void> {
-    this.assertDevelopmentWorkspace(workspaceRoot)
+    this.assertDevelopmentMode()
     await this.targetWorkspaceStore.ensureSessionBranch(workspaceRoot, sessionId)
   }
 
@@ -347,15 +347,20 @@ class SelfIterationDomainService {
     workspaceRoot: string,
     sessionId: string
   ): Promise<{ exists: boolean; merged: boolean }> {
-    this.assertDevelopmentWorkspace(workspaceRoot)
+    this.assertDevelopmentMode()
     return this.targetWorkspaceStore.getSessionWorktreeStatus(workspaceRoot, sessionId)
   }
 
   /** 用 git 检查当前目标隔离 worktree 是否仍有待推广变更。 */
-  public async getTargetWorktreeHasPendingChanges(request: SelfIterationTargetRequest): Promise<boolean> {
-    this.assertDevelopmentWorkspace(request.workspaceRoot)
+  public async getTargetWorktreeHasPendingChanges(
+    request: SelfIterationTargetRequest
+  ): Promise<boolean> {
+    this.assertDevelopmentMode()
     this.reconcileTargetOwnership()
-    const target = this.maskTargetForViewer(this.targetProcessStore.getState(), toNullable(request.chatSessionId))
+    const target = this.maskTargetForViewer(
+      this.targetProcessStore.getState(),
+      toNullable(request.chatSessionId)
+    )
     const workspace = target.workspace
     if (!workspace || workspace.mode !== 'worktree') {
       return false
@@ -370,7 +375,7 @@ class SelfIterationDomainService {
     sessionId: string,
     force: boolean
   ): Promise<void> {
-    this.assertDevelopmentWorkspace(workspaceRoot)
+    this.assertDevelopmentMode()
     await this.targetWorkspaceStore.deleteSessionWorktree(workspaceRoot, sessionId, force)
   }
   /** 销毁自迭代目标进程。 */
@@ -460,7 +465,9 @@ class SelfIterationDomainService {
   }
 
   private resolveIncomingOwnerSessionId(input: SelfIterationTargetStartRequest): Nullable<string> {
-    const fromChat =isString(input.chatSessionId) ? input.chatSessionId.trim() : input.chatSessionId ?? ''
+    const fromChat = isString(input.chatSessionId)
+      ? input.chatSessionId.trim()
+      : (input.chatSessionId ?? '')
     if (fromChat) {
       return fromChat
     }
@@ -496,7 +503,9 @@ class SelfIterationDomainService {
     raw: SelfIterationTargetProcessState,
     viewerChatSessionId: LooseOptional<string>
   ): SelfIterationTargetProcessState {
-    const viewerId =isString(viewerChatSessionId) ? viewerChatSessionId.trim() : viewerChatSessionId ?? ''
+    const viewerId = isString(viewerChatSessionId)
+      ? viewerChatSessionId.trim()
+      : (viewerChatSessionId ?? '')
     const ownerId = this.targetOwnerChatSessionId
 
     if (
@@ -515,9 +524,9 @@ class SelfIterationDomainService {
   private assertForeignViewerBlocked(request: SelfIterationTargetRequest): void {
     this.reconcileTargetOwnership()
 
-    const viewerId =isString(request.chatSessionId)
-        ? request.chatSessionId.trim()
-        : request.chatSessionId ?? ''
+    const viewerId = isString(request.chatSessionId)
+      ? request.chatSessionId.trim()
+      : (request.chatSessionId ?? '')
 
     if (!viewerId) {
       return
@@ -549,25 +558,10 @@ class SelfIterationDomainService {
     return run
   }
 
-  /** 限制自迭代只能在开发模式的当前工作区执行。 */
-  private assertDevelopmentWorkspace(workspaceRoot: string): void {
+  /** 限制自迭代只在开发模式启用；不再把任务锁定到 VelarOS 自身 cwd。 */
+  private assertDevelopmentMode(): void {
     if (env.NODE_ENV !== 'development') {
       throw new AppError('PERMISSION', 'Self-iteration is only available in development mode.')
-    }
-
-    const developmentRoot = resolve(process.cwd())
-    const requestedRoot = resolve(workspaceRoot)
-    if (requestedRoot !== developmentRoot) {
-      // 自迭代有创建分支、运行目标、推广代码的能力，必须锁在当前开发工作区。
-      throw new AppError(
-        'PERMISSION',
-        'Self-iteration is locked to the current development workspace.',
-        undefined,
-        {
-          developmentRoot,
-          requestedRoot,
-        }
-      )
     }
   }
 

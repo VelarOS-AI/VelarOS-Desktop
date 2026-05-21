@@ -19,6 +19,25 @@ The exposed tools include status, read, search, resolve target, build evidence, 
 
 Do not expose raw `write_file`, `replace_lines` or `overwrite_file` as default model tools.
 
+For `velaros_workspace_prepare_edit`, each item should contain `operation`.
+Use `targetId` when you already resolved a target. Otherwise put the relative
+path inside `operation.path`, not beside `operation`:
+
+```json
+{
+  "operations": [
+    {
+      "operation": {
+        "type": "replace_text",
+        "path": "src/auth.ts",
+        "oldText": "return false",
+        "newText": "return true"
+      }
+    }
+  ]
+}
+```
+
 ## Concurrent file edits
 
 `snapshot.revision` is the authoritative change id for a file snapshot. It is derived from the path, content hash, mtime and size. Agents should pass recent revisions into edit preparation when available, and treat `BASE_REVISION_MISMATCH` as a hard signal to re-read the affected file before preparing a new transaction.

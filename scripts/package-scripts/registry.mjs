@@ -23,7 +23,7 @@ const AUDIENCE_LABELS = {
 }
 
 const PACKAGE_ROLE_HINTS = {
-  'velaros-desktop': 'Electron 桌面应用根包。日常开发和质量验证优先走这里的根命令。',
+  'velaros-desktop': 'Electron 桌面应用根包。日常开发、构建和通用检查优先走这里的根命令。',
   '@velaros/agent-runtime': '与宿主无关的 Agent 循环、提示词、Team、执行和工具运行时。',
   '@velaros/arch-guard': '可移植架构守卫引擎，以及少量通用 JS/TS 检查。',
   '@velaros/arch-guard-velaros': 'VelarOS 项目专属 arch-guard 插件和旧入口兼容桥。',
@@ -96,6 +96,11 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.docs,
     audience: AUDIENCE_LABELS.daily,
     summary: '查看 root 和 package scripts 的用途、分类、受众和执行命令。',
+  },
+  'scripts:run': {
+    category: CATEGORY_LABELS.docs,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '运行 scripts/package-scripts/full-root-scripts.mjs 中登记的完整 root 命令。',
   },
   'component-library:api': {
     category: CATEGORY_LABELS.componentLibrary,

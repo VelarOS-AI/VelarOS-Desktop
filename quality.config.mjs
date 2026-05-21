@@ -20,7 +20,7 @@ const qualityConfig = {
       title: 'Architecture guard',
       domain: 'architecture',
       tier: 'smoke',
-      command: 'bun run check:architecture',
+      command: 'bun --conditions=source packages/arch-guard/src/bin.ts run',
       paths: ['**/*'],
       relatedDocs: [
         'docs/harness/ai-dev-quality-pipeline.md',
@@ -36,7 +36,7 @@ const qualityConfig = {
       title: 'Node and main-process typecheck',
       domain: 'types',
       tier: 'focused',
-      command: 'bun run typecheck:node',
+      command: 'tsc --noEmit -p tsconfig.node.json --composite false',
       paths: CommonCodePaths,
       relatedDocs: [
         'docs/modules/bootstrap.md',
@@ -52,7 +52,7 @@ const qualityConfig = {
       title: 'Renderer typecheck',
       domain: 'frontend',
       tier: 'focused',
-      command: 'bun run typecheck:web',
+      command: 'tsc --noEmit -p tsconfig.web.json --composite false',
       paths: [
         'src/renderer/**',
         'src/shared/**',
@@ -74,7 +74,7 @@ const qualityConfig = {
       title: 'Storage migration checks',
       domain: 'database',
       tier: 'smoke',
-      command: 'bun run check:migrations',
+      command: 'node scripts/checks/migrations.mjs',
       paths: ['src/main/storage/migrations/**', 'scripts/checks/migrations.mjs'],
       relatedDocs: ['docs/modules/storage.md'],
       canRunInParallel: false,
@@ -86,7 +86,7 @@ const qualityConfig = {
       title: 'Component library API and docs',
       domain: 'frontend',
       tier: 'focused',
-      command: 'bun run component-library:verify',
+      command: 'node scripts/package-scripts/run.mjs component-library:verify',
       paths: [
         'src/renderer/src/features/componentLibrary/**',
         'src/renderer/src/components/brand/**',

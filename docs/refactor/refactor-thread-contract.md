@@ -134,18 +134,18 @@
 
 前端线程每个阶段至少确认：
 
-- `bun run check:architecture`
-- `bun run typecheck:web`
+- `bun run scripts:run check:architecture`
+- `bun run scripts:run typecheck:web`
 - 相关 renderer 测试或手动 UI 验证说明
 
 后端线程每个阶段至少确认：
 
-- `bun run check:architecture`
-- `bun run typecheck:node`
+- `bun run scripts:run check:architecture`
+- `bun run scripts:run typecheck:node`
 - 相关 main/shared 测试
 
 合同线程至少确认：
 
-- `bun run check:architecture`
+- `bun run scripts:run check:architecture`
 - `bun run typecheck`
 - 相关 IPC/shared 测试

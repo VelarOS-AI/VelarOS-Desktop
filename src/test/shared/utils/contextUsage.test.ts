@@ -35,7 +35,7 @@ test('estimateContextUsage treats JSON-heavy tool output more conservatively tha
       status: 'modified',
       lines: 120 + index,
     })),
-    command: 'bun run typecheck:node',
+    command: 'bun run scripts:run typecheck:node',
     ok: true,
   })
 

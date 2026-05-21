@@ -4,6 +4,10 @@ import { basename } from 'node:path'
 import { streamText } from 'ai'
 
 import {
+  analyzeAutoMemoryValue,
+  AutoMemoryShortConversationTurnLimit,
+} from '@velaros/core/memory/autoMemoryHeuristics'
+import {
   buildMemoryTemplateMetadata,
   MemoryTemplateSensitivityLevels,
   normalizeMemoryTemplateConfidence,
@@ -204,6 +208,23 @@ class MemoryService {
 
     const trigger = input.trigger ?? 'manual'
     const allowSkip = trigger === 'model'
+    if (allowSkip && !this.configService.systemConfig.memory.autoMemoryEnabled) {
+      return {
+        skipped: true,
+        skipReason: '自动记忆已关闭，已跳过本轮写入。',
+      }
+    }
+
+    const cheapSkipReason = allowSkip
+      ? this.getCheapAutoMemorySkipReason(input, question, answer)
+      : null
+    if (cheapSkipReason) {
+      return {
+        skipped: true,
+        skipReason: cheapSkipReason,
+      }
+    }
+
     const draft = await this.generateChatQaMemoryDraft(question, answer, { allowSkip })
     if (!draft.shouldRemember) {
       return {
@@ -359,6 +380,41 @@ class MemoryService {
     }
   }
 
+  private getCheapAutoMemorySkipReason(
+    input: MemoryCreateFromChatQaInput,
+    question: string,
+    answer: string
+  ): Nullable<string> {
+    const valueAnalysis = analyzeAutoMemoryValue(question, answer)
+    if (valueAnalysis.skipReason === 'explicit-no-memory') {
+      return '用户明确要求不要自动记忆，已跳过本轮写入。'
+    }
+
+    if (valueAnalysis.skipReason === 'sensitive-secret') {
+      return '这轮问答包含疑似凭据或敏感令牌，已跳过自动记忆。'
+    }
+
+    if (!this.isCheapAutoMemoryConversationShort(input)) {
+      return null
+    }
+
+    return valueAnalysis.shouldAttempt
+      ? null
+      : '短会话未检测到稳定可复用信息，已跳过自动记忆。'
+  }
+
+  private isCheapAutoMemoryConversationShort(input: MemoryCreateFromChatQaInput): boolean {
+    if (isNumber(input.conversationTurnCount)) {
+      return input.conversationTurnCount < AutoMemoryShortConversationTurnLimit
+    }
+
+    if (isNumber(input.conversationMessageCount)) {
+      return input.conversationMessageCount < AutoMemoryShortConversationTurnLimit * 2
+    }
+
+    return false
+  }
+
   /** 调用模型流式生成 JSON 草稿。 */
   private async generateChatQaMemoryDraftText(args: {
     model: Parameters<typeof streamText>[0]['model']
@@ -399,9 +455,11 @@ class MemoryService {
         ? '请先判断下面这一次问答是否值得写入长期记忆；只有稳定、可复用的信息才写入。'
         : '请为下面这一次问答生成一条记忆。',
       '',
+      '成熟记忆系统通常把内容分为 semantic（事实/偏好/关系）、episodic（有结果的经历/会话）、procedural（规则/流程/操作方式）。请按这个口径判断，而不是只看是否修改了文件；会议、写作、研究、产品、业务、个人偏好和项目任务都可能有价值。',
+      '',
       'JSON 字段要求：',
       allowSkip
-        ? '- shouldRemember：boolean；只有包含稳定偏好、项目决策、可复用步骤、长期约束、纠错结论或明确知识时才为 true。寒暄、一次性状态、临时排查过程、低价值重复内容必须为 false。'
+        ? '- shouldRemember：boolean；只有包含稳定偏好/身份、任务或项目决策、可复用步骤、长期约束、纠错结论、验证结果、明确知识或未来会改变助手行为的信息时才为 true。寒暄、泛泛确认、一次性状态、没有结论的临时排查、低价值重复内容必须为 false。'
         : '- shouldRemember：固定为 true。',
       '- skipReason：shouldRemember 为 false 时用一句话说明原因。',
       '- title：不超过 40 个汉字或 80 个英文字符，说明这条记忆的主题。',

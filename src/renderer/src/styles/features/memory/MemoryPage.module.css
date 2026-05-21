@@ -86,9 +86,137 @@
 }
 
 .contentGrid {
-  @apply grid min-h-0 flex-1;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  @apply flex min-h-0 flex-1 flex-col;
+}
+
+.mainColumn {
+  @apply flex min-h-0 min-w-0 flex-1 flex-col;
   gap: 12px;
+}
+
+.insightsGrid {
+  @apply grid shrink-0;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.summaryStrip {
+  @apply grid min-w-0 items-center border bg-card;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr);
+  gap: 12px;
+  min-height: 76px;
+  padding: 10px 12px;
+  border-color: color-mix(in srgb, var(--border) 82%, transparent);
+  border-radius: 8px;
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.03);
+}
+
+.summaryMetrics {
+  @apply grid min-w-0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.summaryMetric {
+  @apply min-w-0 rounded-md border bg-background;
+  padding: 7px 9px;
+  border-color: color-mix(in srgb, var(--border) 72%, transparent);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--summary-tone, var(--muted-foreground)) 88%, transparent);
+}
+
+.summaryMetric[data-tone='active'] {
+  --summary-tone: rgb(59, 130, 246);
+}
+
+.summaryMetric[data-tone='ok'] {
+  --summary-tone: rgb(34, 197, 94);
+}
+
+.summaryMetric[data-tone='warn'] {
+  --summary-tone: rgb(245, 158, 11);
+}
+
+.summaryMetric[data-tone='hot'] {
+  --summary-tone: rgb(249, 115, 22);
+}
+
+.summaryMetric[data-tone='muted'] {
+  --summary-tone: rgb(113, 113, 122);
+}
+
+.summaryMetric[data-tone='chunks'] {
+  --summary-tone: rgb(139, 92, 246);
+}
+
+.summaryValue {
+  @apply block truncate font-semibold text-foreground;
+  font-size: 17px;
+  line-height: 1.05;
+}
+
+.summaryLabel,
+.summaryMeta,
+.structureHeader,
+.structureLegendItem {
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+}
+
+.summaryLabel {
+  @apply mt-1 block truncate text-muted-foreground;
+}
+
+.summaryMeta {
+  @apply mt-0.5 block truncate;
+  color: var(--foreground-tertiary);
+}
+
+.structureSummary {
+  @apply flex min-w-0 flex-col;
+  gap: 7px;
+}
+
+.structureHeader {
+  @apply flex min-w-0 items-center justify-between gap-2 text-muted-foreground;
+}
+
+.structureHeader span {
+  @apply truncate;
+}
+
+.structureStack {
+  @apply flex h-3 min-w-0 overflow-hidden rounded-full;
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.structureSegment {
+  min-width: 6px;
+}
+
+.structureEmptySegment {
+  @apply h-full w-full rounded-full;
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.structureLegend {
+  @apply flex min-w-0 flex-wrap items-center;
+  gap: 5px 9px;
+}
+
+.structureLegendItem {
+  @apply inline-flex min-w-0 items-center gap-1 text-muted-foreground;
+}
+
+.structureLegendItem strong {
+  @apply font-medium text-foreground;
+}
+
+.structureDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
 }
 
 .recordsPanel {
@@ -141,13 +269,12 @@
   @apply flex min-h-0 flex-1 flex-col overflow-hidden;
 }
 
-.sideColumn {
-  @apply flex min-h-0 min-w-0 flex-col overflow-y-auto;
-  gap: 12px;
-}
-
 .panel {
   @apply flex min-w-0 flex-col;
+}
+
+.insightsGrid .panel {
+  min-height: 0;
 }
 
 .panelHeader,
@@ -165,11 +292,16 @@
 }
 
 .candidateList,
-.scopeList,
-.kindBars {
+.scopeList {
   @apply flex min-w-0 flex-col;
   gap: 8px;
   padding: 10px;
+}
+
+.insightsGrid .candidateList,
+.insightsGrid .scopeList {
+  max-height: 132px;
+  overflow-y: auto;
 }
 
 .candidateRow,
@@ -207,26 +339,6 @@
   padding: 12px 4px;
 }
 
-.kindBarRow {
-  @apply flex min-w-0 flex-col;
-  gap: 5px;
-}
-
-.kindBarLabel {
-  @apply flex items-center justify-between gap-2 text-muted-foreground;
-  font-size: var(--ui-font-caption);
-}
-
-.kindBarTrack {
-  @apply h-2 overflow-hidden rounded-full;
-  background: rgba(15, 23, 42, 0.08);
-}
-
-.kindBarFill {
-  @apply h-full rounded-full;
-  min-width: 4px;
-}
-
 .kind-session {
   background: rgb(59, 130, 246);
 }
@@ -241,30 +353,6 @@
 
 .kind-task {
   background: rgb(249, 115, 22);
-}
-
-.overviewBarActive {
-  background: rgb(59, 130, 246);
-}
-
-.overviewBarHealthOk {
-  background: rgb(34, 197, 94);
-}
-
-.overviewBarHealthWarn {
-  background: rgb(245, 158, 11);
-}
-
-.overviewBarCandidatesHot {
-  background: rgb(249, 115, 22);
-}
-
-.overviewBarMuted {
-  background: rgb(113, 113, 122);
-}
-
-.overviewBarChunks {
-  background: rgb(139, 92, 246);
 }
 
 .scopeRow {
@@ -325,14 +413,12 @@
 }
 
 @media (max-width: 1180px) {
-  .contentGrid {
-    grid-template-columns: minmax(0, 1fr);
+  .insightsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .sideColumn {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    overflow: visible;
+  .summaryStrip {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -352,8 +438,12 @@
     width: 100%;
   }
 
-  .sideColumn {
+  .insightsGrid {
     grid-template-columns: 1fr;
+  }
+
+  .summaryMetrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
 }

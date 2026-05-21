@@ -5,8 +5,8 @@
 ## 强制检查
 
 - `bun run lint`：ESLint，`--max-warnings=0`，警告也会失败。
-- `bun run lint:fix`：自动修复 import 顺序、未使用 import、部分简化写法。
-- `bun run check:architecture`：架构检查，包含本项目额外的 JS/TS 风格 guardrails。
+- `bun run scripts:run lint:fix`：自动修复 import 顺序、未使用 import、部分简化写法。
+- `bun run scripts:run check:architecture`：架构检查，包含本项目额外的 JS/TS 风格 guardrails。
 - `bun run check`：完整入口，已经串入 lint、架构检查、typecheck 和测试。
 
 ## 缺席值语义

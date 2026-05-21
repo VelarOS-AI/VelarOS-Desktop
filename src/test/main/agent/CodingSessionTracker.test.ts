@@ -221,16 +221,16 @@ test('CodingSessionTracker suppresses repeated passed verification commands for 
     oldRevisions: {},
     newRevisions: {},
   })
-  tracker.recordToolResult('run_command', createCommandResult('bun run typecheck:node'))
+  tracker.recordToolResult('run_command', createCommandResult('bun run scripts:run typecheck:node'))
   tracker.recordToolCallResult?.(
     'run_command',
-    { command: 'bun run typecheck:node 2>&1 | head -80' },
-    createCommandResult('bun run typecheck:node')
+    { command: 'bun run scripts:run typecheck:node 2>&1 | head -80' },
+    createCommandResult('bun run scripts:run typecheck:node')
   )
 
   assert.match(
     tracker.getRedundantToolCallMessage?.('run_command', {
-      command: 'bun run typecheck:node',
+      command: 'bun run scripts:run typecheck:node',
     }) ?? '',
     /已经成功运行过相同的验证步骤/
   )
@@ -242,7 +242,7 @@ test('CodingSessionTracker suppresses repeated passed verification commands for 
   )
   assert.equal(
     tracker.getRedundantToolCallMessage?.('run_command', {
-      command: 'bun run typecheck:node',
+      command: 'bun run scripts:run typecheck:node',
       allowRepeat: true,
     }),
     null
@@ -258,11 +258,11 @@ test('CodingSessionTracker allows the same verification command after new edits'
     oldRevisions: {},
     newRevisions: {},
   })
-  tracker.recordToolResult('run_command', createCommandResult('bun run typecheck:node'))
+  tracker.recordToolResult('run_command', createCommandResult('bun run scripts:run typecheck:node'))
   tracker.recordToolCallResult?.(
     'run_command',
-    { command: 'bun run typecheck:node' },
-    createCommandResult('bun run typecheck:node')
+    { command: 'bun run scripts:run typecheck:node' },
+    createCommandResult('bun run scripts:run typecheck:node')
   )
   tracker.recordToolResult('velaros_workspace_apply_edit', {
     status: 'applied',
@@ -274,7 +274,7 @@ test('CodingSessionTracker allows the same verification command after new edits'
 
   assert.equal(
     tracker.getRedundantToolCallMessage?.('run_command', {
-      command: 'bun run typecheck:node',
+      command: 'bun run scripts:run typecheck:node',
     }),
     null
   )
@@ -324,18 +324,39 @@ test('CodingSessionTracker suppresses coding reminders at low thinking depth', (
   assert.equal(consumeFinishingReminder(tracker), null)
 })
 
-test('CodingSessionTracker emits one-shot memory finishing reminder when autonomy is enabled', () => {
+test('CodingSessionTracker does not emit memory finishing reminders', () => {
   const tracker = new CodingSessionTracker(['general', 'memory'], [], [], [], {
     memoryAutonomyEnabled: true,
   })
 
-  const reminder = consumeFinishingReminder(tracker) ?? ''
+  assert.equal(consumeFinishingReminder(tracker), null)
+})
 
-  assert.match(reminder, /memory 工具已开放/)
-  assert.match(reminder, /search_memories/)
-  assert.match(reminder, /save_memory/)
-  assert.match(reminder, /用户偏好\/profile 用 user/)
-  assert.match(reminder, /没有明显长期价值就不要保存/)
+test('CodingSessionTracker keeps memory finishing outside runtime reminder history', () => {
+  const tracker = new CodingSessionTracker(
+    ['general', 'memory', 'workspace-edit', 'workspace-inspect', 'workspace-execute'],
+    [],
+    [],
+    [],
+    {
+      memoryAutonomyEnabled: true,
+    }
+  )
+
+  tracker.recordToolResult('velaros_workspace_apply_edit', {
+    status: 'applied',
+    transactionId: 'tx-test',
+    changedFiles: ['src/main.ts'],
+    oldRevisions: {},
+    newRevisions: {},
+  })
+  tracker.recordToolResult('velaros_workspace_read', {
+    path: 'src/main.ts',
+    content: 'console.log("ok")',
+    revision: 'rev-1',
+  })
+  tracker.recordToolResult('run_command', createCommandResult('bun run scripts:run typecheck:node'))
+
   assert.equal(consumeFinishingReminder(tracker), null)
 })
 

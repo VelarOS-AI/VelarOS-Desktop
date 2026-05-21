@@ -4,7 +4,7 @@ import { StyleUtils } from '@utils'
 
 import { IconButton, Input } from '@velaros/ui-foundation'
 
-import { MaxTeamStepCount, normalizeTeamStepCount } from '@shared/constants/steps'
+import { normalizeTeamStepCount } from '@shared/constants/steps'
 
 import styles from '@/styles/features/devConsole/DevConsolePage.module.css'
 
@@ -65,12 +65,12 @@ export function ComposerClosedLoopToolbar({
       <Input
         aria-label={maxStepsAriaLabel}
         title={maxStepsTitle}
-        type="number"
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]*"
         variant="ghost"
         size="sm"
-        min={1}
-        max={MaxTeamStepCount}
-        step={1}
+        className={styles.loopRoundsInput}
         value={maxSteps}
         disabled={maxStepsDisabled}
         onChange={(event) => {

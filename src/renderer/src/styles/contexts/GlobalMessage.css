@@ -1,0 +1,77 @@
+.velar-toast-region,
+.velar-toast,
+.velar-toast-close-button,
+.velar-toast-action-button,
+.velar-toast-cancel-button {
+  -webkit-app-region: no-drag;
+}
+
+.velar-toast {
+  overflow: visible;
+  pointer-events: auto;
+}
+
+.velar-toast-close-button,
+.velar-toast-action-button,
+.velar-toast-cancel-button {
+  pointer-events: auto;
+}
+
+.velar-toast-close-button {
+  z-index: 2;
+}
+
+.velar-toast[data-sonner-toast][data-styled='true'] .velar-toast-close-button[data-close-button] {
+  box-sizing: border-box;
+  top: -10px;
+  left: -10px;
+  right: auto;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  transform: none;
+  touch-action: manipulation;
+  z-index: 2;
+}
+
+.velar-toast-close-button::before {
+  position: absolute;
+  inset: 2px;
+  content: '';
+  background: var(--normal-bg);
+  border: 1px solid var(--gray4);
+  border-radius: 50%;
+  transition:
+    background 200ms,
+    border-color 200ms;
+}
+
+.velar-toast-close-button > svg,
+.velar-toast-close-button > svg * {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.velar-toast-close-button > svg {
+  width: 14px;
+  height: 14px;
+}
+
+.velar-toast[data-sonner-toast][data-styled='true']:hover .velar-toast-close-button[data-close-button]:hover {
+  background: transparent;
+  border-color: transparent;
+}
+
+.velar-toast[data-sonner-toast][data-styled='true']:hover
+  .velar-toast-close-button[data-close-button]:hover::before {
+  background: var(--gray2);
+  border-color: var(--gray5);
+}

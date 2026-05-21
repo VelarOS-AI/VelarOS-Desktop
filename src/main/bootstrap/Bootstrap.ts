@@ -21,6 +21,7 @@ import appIconPath from '../../renderer/public/velaros-icon.png?asset'
 import { typedIpc } from '../ipc/TypedIpc'
 import { storagePathService } from '../storage/core/PathService'
 
+import { createBackendLogNotificationTransport } from './BackendLogNotification'
 import { MainComposition } from './Composition'
 import { createFileLogTransport } from './FileLog'
 import { MainServices } from './Services'
@@ -205,6 +206,7 @@ class MainBootstrap {
         accepts: (record) => record.kind === 'message',
       })
     )
+    Log.tryAddTransport(createBackendLogNotificationTransport())
     log.info('file logging enabled', { path: mainLogPath })
   }
 

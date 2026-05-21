@@ -49,10 +49,10 @@ main 已从旧的 `services/domain/infrastructure` 大目录和多层桥接文�
 
 ## 最近验证
 
-- `bun run typecheck:node`
+- `bun run scripts:run typecheck:node`
 - `bun run --cwd packages/agent-runtime typecheck`
 - `bun run --cwd packages/model-runtime typecheck`
-- `bun run check:architecture`
+- `bun run scripts:run check:architecture`
 - 目标测试：ToolExecutor、team、workbench、tool collections/schema 等。
 
 ## 已知测试风险

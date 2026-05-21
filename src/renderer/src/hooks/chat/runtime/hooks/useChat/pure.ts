@@ -1,9 +1,24 @@
-import type { MemoryBackgroundJobFinishedEvent, MemorySaveCardBlock } from '@shared/types'
-import type { QueuedChatSubmission } from '@hooks/chat/runtime/models/chatTypes'
+import {
+  analyzeAutoMemoryValue,
+  AutoMemoryShortConversationTurnLimit,
+} from '@velaros/core/memory/autoMemoryHeuristics'
+
+import type {
+  ChatMessage,
+  MemoryBackgroundJobFinishedEvent,
+  MemoryCreateFromChatQaInput,
+  MemorySaveCardBlock,
+} from '@shared/types'
+import type { ChatSession, QueuedChatSubmission } from '@hooks/chat/runtime/models/chatTypes'
 
 export const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'
 
 export const EmptyQueuedSubmissions: QueuedChatSubmission[] = []
+
+interface AutoMemoryRequestPlan {
+  key: string
+  input: MemoryCreateFromChatQaInput
+}
 
 export function removeQueuedSubmission(
   queue: Record<string, QueuedChatSubmission[]>,
@@ -47,4 +62,151 @@ export function buildMemorySaveCardBlock(event: MemoryBackgroundJobFinishedEvent
       updatedAt: event.memory.updatedAt,
     },
   }
+}
+
+export function buildAutoMemoryRequestPlan(session: ChatSession): Nullable<AutoMemoryRequestPlan> {
+  if (session.runtime.status !== 'completed' || session.isStreaming) {
+    return null
+  }
+
+  const markerByMessageId = new Map(
+    session.messageRunMarkers.map((marker) => [marker.messageId, marker])
+  )
+  const assistantIndex = findLastMessageIndex(session.messages, (message) => {
+    if (message.role !== 'assistant') {
+      return false
+    }
+
+    const marker = markerByMessageId.get(message.id)
+    return marker?.status === 'completed'
+  })
+  if (assistantIndex < 0) {
+    return null
+  }
+
+  const assistantMessage = session.messages[assistantIndex]
+  if (!assistantMessage || shouldSkipAssistantForAutoMemory(assistantMessage)) {
+    return null
+  }
+
+  const userMessage = findPreviousUserMessage(session.messages, assistantIndex)
+  if (!userMessage) {
+    return null
+  }
+
+  const question = getMessagePlainText(userMessage)
+  const answer = getMessagePlainText(assistantMessage)
+  if (question.isBlank || answer.isBlank) {
+    return null
+  }
+
+  const valueAnalysis = analyzeAutoMemoryValue(question, answer)
+  if (
+    valueAnalysis.skipReason === 'explicit-no-memory' ||
+    valueAnalysis.skipReason === 'sensitive-secret'
+  ) {
+    return null
+  }
+
+  const conversationTurnCount = countCompletedQaTurns(
+    session.messages.slice(0, assistantIndex + 1),
+    markerByMessageId
+  )
+  if (
+    conversationTurnCount < AutoMemoryShortConversationTurnLimit &&
+    !valueAnalysis.shouldAttempt
+  ) {
+    return null
+  }
+
+  return {
+    key: `${session.id}:${assistantMessage.id}`,
+    input: {
+      sessionId: session.id,
+      userMessageId: userMessage.id,
+      assistantMessageId: assistantMessage.id,
+      question,
+      answer,
+      trigger: 'model',
+      conversationMessageCount: session.messages.length,
+      conversationTurnCount,
+    },
+  }
+}
+
+function findLastMessageIndex(
+  messages: ChatMessage[],
+  predicate: (message: ChatMessage) => boolean
+): number {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    if (predicate(messages[index])) {
+      return index
+    }
+  }
+
+  return -1
+}
+
+function findPreviousUserMessage(
+  messages: ChatMessage[],
+  beforeIndex: number
+): Nullable<ChatMessage> {
+  for (let index = beforeIndex - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (message.role === 'user' && message.guidanceStatus !== 'pending') {
+      return message
+    }
+  }
+
+  return null
+}
+
+function getMessagePlainText(message: ChatMessage): string {
+  return message.blocks
+    .filter(
+      (block): block is Extract<ChatMessage['blocks'][number], { type: 'text' }> =>
+        block.type === 'text'
+    )
+    .map((block) => block.text.trim())
+    .filter((text) => !text.isBlank)
+    .join('\n\n')
+}
+
+function shouldSkipAssistantForAutoMemory(message: ChatMessage): boolean {
+  return message.blocks.some((block) => {
+    if (block.type === 'memory-save-card') {
+      return true
+    }
+
+    return block.type === 'tool-call' && block.toolName === 'save_memory' && !block.error
+  })
+}
+
+function countCompletedQaTurns(
+  messages: ChatMessage[],
+  markerByMessageId: Map<string, ChatSession['messageRunMarkers'][number]>
+): number {
+  let completedTurns = 0
+  let hasUserSinceLastAssistant = false
+
+  for (const message of messages) {
+    if (message.role === 'user' && message.guidanceStatus !== 'pending') {
+      hasUserSinceLastAssistant = true
+      continue
+    }
+
+    if (message.role !== 'assistant' || !hasUserSinceLastAssistant) {
+      continue
+    }
+
+    const marker = markerByMessageId.get(message.id)
+    if (marker?.status !== 'completed') {
+      continue
+    }
+
+    completedTurns += 1
+    hasUserSinceLastAssistant = false
+  }
+
+  return completedTurns
 }

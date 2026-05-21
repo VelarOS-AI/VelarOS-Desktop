@@ -1,7 +1,9 @@
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
-import { resolve } from 'node:path'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
@@ -197,7 +199,7 @@ function createService(
   )
 }
 
-test('SelfIterationDomainService creates runs only inside the development workspace', () => {
+test('SelfIterationDomainService creates runs for the requested workspace in development mode', () => {
   withNodeEnv('development', () => {
     const store = new FakeSelfIterationRunStore()
     const service = createService(store)
@@ -214,21 +216,29 @@ test('SelfIterationDomainService creates runs only inside the development worksp
   })
 })
 
-test('SelfIterationDomainService rejects workspaces outside the current project root', () => {
+test('SelfIterationDomainService accepts workspace roots outside the VelarOS cwd', () => {
   withNodeEnv('development', () => {
-    const service = createService(new FakeSelfIterationRunStore())
+    const externalRoot = mkdtempSync(join(tmpdir(), 'velaros-self-iteration-external-'))
+    const store = new FakeSelfIterationRunStore()
+    const service = createService(store)
 
-    assert.throws(
-      () =>
-        service.getSnapshot({
-          sessionId: 'session-1',
-          workspaceRoot: resolve(process.cwd(), '..'),
-        }),
-      (error: unknown) =>
-        error instanceof AppError &&
-        error.code === 'PERMISSION' &&
-        error.message.includes('locked to the current development workspace')
-    )
+    try {
+      const run = service.createRun({
+        sessionId: 'session-1',
+        workspaceRoot: externalRoot,
+        objective: 'Inspect external project',
+      })
+      const snapshot = service.getSnapshot({
+        sessionId: 'session-1',
+        workspaceRoot: externalRoot,
+      })
+
+      assert.equal(run.workspaceRoot, externalRoot)
+      assert.equal(snapshot.activeRun?.id, run.id)
+      assert.equal(snapshot.recentRuns[0]?.workspaceRoot, externalRoot)
+    } finally {
+      rmSync(externalRoot, { recursive: true, force: true })
+    }
   })
 })
 

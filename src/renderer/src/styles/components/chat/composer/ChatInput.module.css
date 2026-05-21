@@ -376,7 +376,7 @@
 
 .activePluginChip[data-plugin-id='thinking-depth'] {
   --composer-plugin-fg: #3f5f97;
-  --composer-plugin-bg: rgba(63, 95, 151, 0.12);
+  --composer-plugin-bg: transparent;
 }
 
 .activeSkillChip {

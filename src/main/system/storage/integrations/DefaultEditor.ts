@@ -19,6 +19,16 @@ import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper
 import type { ShellEnvService } from '../../../storage/core/ShellEnv'
 
 const DarwinApplicationSearchTimeoutMs = 2_500
+const MissingPathErrorCodes = new Set(['ENOENT', 'ENOTDIR'])
+
+function isMissingPathError(error: unknown): boolean {
+  if (!(error instanceof Error) || !('code' in error)) {
+    return false
+  }
+
+  const code = (error as NodeJS.ErrnoException).code
+  return typeof code === 'string' && MissingPathErrorCodes.has(code)
+}
 
 /**
  * 系统默认编辑器存储。
@@ -200,6 +210,10 @@ class DefaultEditorStore {
       await access(path, constants.F_OK)
       return true
     } catch (error) {
+      if (isMissingPathError(error)) {
+        return false
+      }
+
       this.log.debug('检查默认编辑器路径是否存在失败', { path, error })
       return false
     }
@@ -211,6 +225,10 @@ class DefaultEditorStore {
       await access(path, constants.X_OK)
       return true
     } catch (error) {
+      if (isMissingPathError(error)) {
+        return false
+      }
+
       this.log.debug('检查默认编辑器可执行位失败', { path, error })
       return false
     }

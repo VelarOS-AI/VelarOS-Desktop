@@ -160,7 +160,7 @@ interface ExecuteSoloModeStreamLoopArgs<
   TContext extends SoloLoopToolContext = SoloLoopToolContext,
   TEvents extends SoloLoopEvents = SoloLoopEvents,
 > {
-  /** 会被循环原地追加 assistant/tool/user reminder 消息的历史。 */
+  /** 会被循环原地追加 assistant/tool/system reminder 消息的历史。 */
   history: ModelMessage[]
   /** 本次 Agent 执行配置。 */
   config: AgentConfig
@@ -190,6 +190,10 @@ interface ExecuteSoloModeStreamLoopArgs<
 type SoloModeStreamLoopResult =
   | { status: 'completed' }
   | { status: 'aborted' | 'max-steps' | 'error' }
+
+function createInternalLoopMessage(content: string): ModelMessage {
+  return { role: 'system', content }
+}
 
 /**
  * Solo 模式流式 Agent loop。
@@ -374,7 +378,7 @@ class SoloStreamLoop<
             autoVerificationMode: args.systemConfig.autoVerificationMode,
           })
           for (const reminder of afterToolReminders) {
-            args.history.push({ role: 'user', content: reminder })
+            args.history.push(createInternalLoopMessage(reminder))
           }
           args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
           this.log.debug('turn end', { turn })
@@ -391,7 +395,7 @@ class SoloStreamLoop<
         })
         if (finishingReminders.length > 0) {
           for (const reminder of finishingReminders) {
-            args.history.push({ role: 'user', content: reminder })
+            args.history.push(createInternalLoopMessage(reminder))
           }
           args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
           this.log.debug('turn end with post-edit reminder', { turn })
@@ -406,11 +410,8 @@ class SoloStreamLoop<
         })
 
         if (verificationGate.followupMessage) {
-          // 自动验证 gate 需要模型继续修复/解释时，作为 user 消息追加并继续下一轮。
-          args.history.push({
-            role: 'user',
-            content: verificationGate.followupMessage,
-          })
+          // 自动验证 gate 需要模型继续修复/解释时，作为内部系统消息追加并继续下一轮。
+          args.history.push(createInternalLoopMessage(verificationGate.followupMessage))
           args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
           this.log.debug('turn blocked by verification gate', { turn })
           continue

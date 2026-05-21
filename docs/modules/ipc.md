@@ -46,6 +46,6 @@ renderer
 
 ## 测试锚点
 
-- `bun run check:architecture`
+- `bun run scripts:run check:architecture`
 - IPC 协议变更对应 main/renderer IPC wiring 测试或架构检查。
 - feature 行为由 service/domain 测试覆盖。

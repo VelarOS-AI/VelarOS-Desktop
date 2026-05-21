@@ -64,7 +64,7 @@
 ## 组件库与可见性
 
 - dev-only 组件库页面位于 `/component-library`，用于展示基础组件、业务组件、视觉域、token 和交互状态；该入口必须保持 fixture-only，不接真实业务写入
-- 单独浏览组件库使用 `bun run component-library:browser`；该命令只启动 browser-only renderer server，不启动 Electron 主窗口
+- 单独浏览组件库使用 `bun run scripts:run component-library:browser`；该命令只启动 browser-only renderer server，不启动 Electron 主窗口
 - 组件库应保持单组件文档结构：左侧分组/组件目录和中间全宽单组件文档；正文顺序为导入 → 适用场景 → 推荐用法（与真实源码路径一致的片段 + 实时预览；业务夹具同列）→ 通用用法（**仅**收录与推荐不重复的扩展；无内容则隐藏该节）→ Props/API，不把全部组件的统计、状态 badge 或契约表堆在同一页面
 - 组件库页面框架文案必须接入 i18n；fixture 内部样例文案可以保留为开发样例数据，只有晋升为正式用户可见组件文案时才必须本地化
 - 组件库必须支持无 Electron preload 的普通浏览器预览；该 preview 只能挂组件库所需 provider，不加载 ChatProvider/AppRuntime 或真实 IPC runtime
@@ -73,9 +73,9 @@
 - 组件库示例只使用 fixture，不直接调用真实 IPC 或修改真实用户数据
 - 组件库 fixture 文件不得直接调用 preload IPC 或 `window.open`
 - 每个长期业务组件必须说明适用场景、禁止用法、关键 props、状态语义和所属视觉域
-- `bun run check:architecture` 会检查业务组件 catalog 条目是否有组件库示例；`active` 条目还会检查组件文件、domain 出口、根公开出口和 README
-- `bun run check:architecture` 会检查 component-library fixture 文件不直接调用 preload IPC 或 `window.open`，并检查 no-preload preview 与 system config IPC guard 仍存在
-- `bun run check:architecture` 会检查 settings 组件是否保持 render-only，并禁止 `hooks/settings/**` 反向依赖 settings 组件
+- `bun run scripts:run check:architecture` 会检查业务组件 catalog 条目是否有组件库示例；`active` 条目还会检查组件文件、domain 出口、根公开出口和 README
+- `bun run scripts:run check:architecture` 会检查 component-library fixture 文件不直接调用 preload IPC 或 `window.open`，并检查 no-preload preview 与 system config IPC guard 仍存在
+- `bun run scripts:run check:architecture` 会检查 settings 组件是否保持 render-only，并禁止 `hooks/settings/**` 反向依赖 settings 组件
 - 组件能力不能只隐藏在源码里；如果一个组件需要别人复用，就必须有公开出口和可读示例
 
 ## 视觉域与 token
@@ -85,7 +85,7 @@
 - 主窗口组件不得依赖 `--workbench-*`
 - Workbench 可以复用 `components/ui/**`，但紧凑密度和 IDE 风格必须通过父级 scope、组件 variant 或明确 token 实现，不在 TSX 中散写特殊样式
 - 新增全局 token 必须放在 `index.css :root`，新增视觉域 token 必须放在对应根节点 scope
-- `bun run check:architecture` 会检查 renderer 中使用的 `--ui-*` 是否已在 `index.css` 声明，并阻止非 workbench / component-library 文件消费 `--workbench-*`
+- `bun run scripts:run check:architecture` 会检查 renderer 中使用的 `--ui-*` 是否已在 `index.css` 声明，并阻止非 workbench / component-library 文件消费 `--workbench-*`
 - token 命名使用语义和用途，不使用无上下文的颜色编号或临时名称
 - 大范围替换 token 前先查引用范围；废弃 token 必须小步迁移，不一次性扫全仓造成无关视觉漂移
 

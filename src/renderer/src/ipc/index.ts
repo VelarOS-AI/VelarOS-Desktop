@@ -56,6 +56,8 @@ export const rendererIpc = {
     openWorkbenchWindow: (request?) => invokeIpc(IpcChannel.App_OpenWorkbenchWindow, request),
     getLightOpenFiles: () => invokeIpc(IpcChannel.App_GetLightOpenFiles),
     onLightOpenFile: (listener) => onIpc(IpcChannel.App_LightOpenFile, listener),
+    onBackendLogNotification: (listener) =>
+      onIpc(IpcChannel.App_BackendLogNotification, listener),
   },
   browser: {
     attachBrowserPage: (sessionId, webContentsId, navigationHistory?) =>
@@ -113,6 +115,7 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Execution_ResolveConfirmation, request),
     onStreamDelta: (listener) => onIpc(IpcChannel.Chat_StreamDelta, listener),
     onStreamEvent: (listener) => onIpc(IpcChannel.Chat_StreamEvent, listener),
+    onDevSessionUpsert: (listener) => onIpc(IpcChannel.Chat_DevSessionUpsert, listener),
     getChatStreamSnapshots: (request?) => invokeIpc(IpcChannel.Chat_GetStreamSnapshots, request),
     onMemoryBackgroundJobFinished: (listener) =>
       onIpc(IpcChannel.Memory_BackgroundJobFinished, listener),

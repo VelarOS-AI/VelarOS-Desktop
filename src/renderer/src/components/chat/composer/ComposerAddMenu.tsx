@@ -557,7 +557,7 @@ export function ComposerAddMenu({
                       className={menu.classes.itemLabel}
                       style={
                         option.value === 'full-access'
-                          ? ({ color: 'var(--destructive)' } as CSSProperties)
+                          ? { color: 'var(--destructive)' }
                           : undefined
                       }
                     >

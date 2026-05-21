@@ -1,30 +1,11 @@
-import { mapDefined } from './utils/mapDefined'
-import { type GlobalLog, logRuntime } from './logger'
-import { TypeGuards as velarTypeGuards } from './typeGuards'
+import { logRuntime } from './logger/manager.js'
+import type { GlobalLog } from './logger/types.js'
+import { TypeGuards as velarTypeGuards } from './typeGuards.js'
+import { mapDefined } from './utils/mapDefined.js'
 
 declare global {
   var Log: GlobalLog
-}
 
-/**
- * JS 原型链语义化扩展（全局共享）
- *
- * **加载顺序**：先安装 Array / String / Number 原型扩展，再向 `globalThis` 挂载 `Log`、`toNullable`、`toOptional`、`mapDefined`
- * 与各 type-guard 函数。避免装配阶段里 `Log`（或后续依赖链）用到 `.isEmpty` / `.isBlank` 等时尚未就绪。
- *
- * **`TypeGuards` 命名空间对象不挂 `globalThis`**：需要整包当值传递时请
- * `import { TypeGuards } from '@velaros/core/typeGuards'`（包内可用相对路径）。
- *
- * 渲染进程：`src/renderer/src/main.tsx` 顶部 `import '@velaros/core/extensions'`。
- * 主进程： `src/main/index.ts` 经 `@shared/extensions` 等价加载。
- *
- * `globalThis` 上的 type 守卫与 **`TypeGuards` 各方法同实现**（宜直调 **`isPresent` / `isString`** 等全局函数）。
- * `mapDefined` 的规范实现在 **`utils/mapDefined`**；`packages/core` 内业务可直 import 该模块，以免未加载本文件的运行时缺少全局。
- */
-
-// ─── Array ───────────────────────────────────────────────────────────────────
-
-declare global {
   interface ReadonlyArray<T> {
     /** 是否为空数组 */
     readonly isEmpty: boolean
@@ -56,106 +37,7 @@ declare global {
     /** 恢复默认值：返回空数组 `[]` */
     reset(): T[]
   }
-}
 
-Object.defineProperties(Array.prototype, {
-  isEmpty: {
-    get() {
-      return !this.length
-    },
-    enumerable: false,
-    configurable: true,
-  },
-  first: {
-    get() {
-      return this[0]
-    },
-    enumerable: false,
-    configurable: true,
-  },
-  last: {
-    get() {
-      return this[this.length - 1]
-    },
-    enumerable: false,
-    configurable: true,
-  },
-  unique: {
-    value () {
-      return [...new Set(this)]
-    },
-    enumerable: false,
-    configurable: true,
-    writable: true,
-  },
-  compact: {
-    value () {
-      return this.filter(Boolean)
-    },
-    enumerable: false,
-    configurable: true,
-    writable: true,
-  },
-  groupBy: {
-    value <T, K extends string | number>(this: T[], key: (item: T) => K): Map<K, T[]> {
-      return this.reduce((map: Map<K, T[]>, item: T) => {
-        const k = key(item)
-        const group = map.get(k) ?? []
-        group.push(item)
-        map.set(k, group)
-        return map
-      }, new Map())
-    },
-    enumerable: false,
-    configurable: true,
-    writable: true,
-  },
-  sum: {
-    value <T>(this: T[], fn?: (item: T) => number): number {
-      return this.reduce((acc: number, item: T) => acc + (fn ? fn(item) : Number(item)), 0)
-    },
-    enumerable: false,
-    configurable: true,
-    writable: true,
-  },
-  sortBy: {
-    value <T, K>(this: T[], key: (item: T) => K): T[] {
-      return [...this].sort((a, b) => {
-        const ka = key(a)
-        const kb = key(b)
-        return ka < kb ? -1 : ka > kb ? 1 : 0
-      })
-    },
-    enumerable: false,
-    configurable: true,
-    writable: true,
-  },
-  shuffle: {
-    value () {
-      const arr = [...this]
-      for (let i = arr.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1))
-        ;[arr[i], arr[j]] = [arr[j], arr[i]]
-      }
-      return arr
-    },
-    enumerable: false,
-    configurable: true,
-    writable: true,
-  },
-  reset: {
-    value () {
-      return []
-    },
-    enumerable: false,
-    configurable: true,
-    writable: true,
-  },
-})
-
-// ─── String ──────────────────────────────────────────────────────────────────
-
-declare global {
   interface String {
     /** 是否为空字符串 */
     readonly isEmpty: boolean
@@ -172,70 +54,7 @@ declare global {
     /** 恢复默认值：返回空字符串 `''` */
     reset(): string
   }
-}
 
-Object.defineProperties(String.prototype, {
-  isEmpty: {
-    get() {
-      return !this.length
-    },
-    enumerable: false,
-    configurable: true,
-  },
-  isBlank: {
-    get() {
-      return !this.trim().length
-    },
-    enumerable: false,
-    configurable: true,
-  },
-  toCapitalized: {
-    value () {
-      return this.charAt(0).toUpperCase() + this.slice(1)
-    },
-    enumerable: false,
-    configurable: true,
-    writable: true,
-  },
-  truncate: {
-    value (maxLen: number, ellipsis = '…') {
-      return this.length <= maxLen ? String(this) : this.slice(0, maxLen) + ellipsis
-    },
-    enumerable: false,
-    configurable: true,
-    writable: true,
-  },
-  toCamelCase: {
-    value () {
-      return this.replace(/[-_\s]+(.)/g, (_: string, c: string) => c.toUpperCase())
-    },
-    enumerable: false,
-    configurable: true,
-    writable: true,
-  },
-  toKebabCase: {
-    value () {
-      return this.replace(/([a-z])([A-Z])/g, '$1-$2')
-        .replace(/[\s_]+/g, '-')
-        .toLowerCase()
-    },
-    enumerable: false,
-    configurable: true,
-    writable: true,
-  },
-  reset: {
-    value (): string {
-      return ''
-    },
-    enumerable: false,
-    configurable: true,
-    writable: true,
-  },
-})
-
-// ─── Number ──────────────────────────────────────────────────────────────────
-
-declare global {
   interface Number {
     /** 将数值限制在 [min, max] 范围内 */
     clamp(min: number, max: number): number
@@ -246,66 +65,258 @@ declare global {
   }
 }
 
-Object.defineProperties(Number.prototype, {
-  clamp: {
-    value (min: number, max: number) {
-      return Math.min(Math.max(Number(this), min), max)
-    },
-    enumerable: false,
-    configurable: true,
-    writable: true,
-  },
-  inRange: {
-    value (min: number, max: number) {
-      const n = Number(this)
-      return n >= min && n < max
-    },
-    enumerable: false,
-    configurable: true,
-    writable: true,
-  },
-  reset: {
-    value (): number {
-      return 0
-    },
-    enumerable: false,
-    configurable: true,
-    writable: true,
-  },
-})
+const VelarosExtensionsInstalled = Symbol.for('velaros.extensions.installed')
 
-function toNullableValue<T>(value: LooseOptional<T>): Nullable<T> {
-  return value ?? null
+type VelarosExtensionsGlobal = typeof globalThis & {
+  [VelarosExtensionsInstalled]?: true
 }
 
-function toOptionalValue<T>(value: LooseOptional<T>): T | undefined {
-  return value ?? undefined
+/**
+ * JS 原型链语义化扩展（全局共享）
+ *
+ * **加载顺序**：先安装 Array / String / Number 原型扩展，再向 `globalThis` 挂载 `Log`、`toNullable`、`toOptional`、`mapDefined`
+ * 与各 type-guard 函数。避免装配阶段里 `Log`（或后续依赖链）用到 `.isEmpty` / `.isBlank` 等时尚未就绪。
+ *
+ * **`TypeGuards` 命名空间对象不挂 `globalThis`**：需要整包当值传递时请
+ * `import { TypeGuards } from '@velaros/core/typeGuards'`（包内可用相对路径）。
+ *
+ * 渲染进程：`src/renderer/src/main.tsx` 顶部 `import '@velaros/core/extensions'`。
+ * 主进程： `src/main/index.ts` 经 `@shared/extensions` 等价加载。
+ *
+ * `globalThis` 上的 type 守卫与 **`TypeGuards` 各方法同实现**（宜直调 **`isPresent` / `isString`** 等全局函数）。
+ * `mapDefined` 的规范实现在 **`utils/mapDefined`**；`packages/core` 内业务可直 import 该模块，以免未加载本文件的运行时缺少全局。
+ */
+
+const velarosGlobal = globalThis as VelarosExtensionsGlobal
+
+if (!velarosGlobal[VelarosExtensionsInstalled]) {
+  // ─── Array ───────────────────────────────────────────────────────────────────
+
+  Object.defineProperties(Array.prototype, {
+    isEmpty: {
+      get() {
+        return !this.length
+      },
+      enumerable: false,
+      configurable: true,
+    },
+    first: {
+      get() {
+        return this[0]
+      },
+      enumerable: false,
+      configurable: true,
+    },
+    last: {
+      get() {
+        return this[this.length - 1]
+      },
+      enumerable: false,
+      configurable: true,
+    },
+    unique: {
+      value() {
+        return [...new Set(this)]
+      },
+      enumerable: false,
+      configurable: true,
+      writable: true,
+    },
+    compact: {
+      value() {
+        return this.filter(Boolean)
+      },
+      enumerable: false,
+      configurable: true,
+      writable: true,
+    },
+    groupBy: {
+      value<T, K extends string | number>(this: T[], key: (item: T) => K): Map<K, T[]> {
+        return this.reduce((map: Map<K, T[]>, item: T) => {
+          const k = key(item)
+          const group = map.get(k) ?? []
+          group.push(item)
+          map.set(k, group)
+          return map
+        }, new Map())
+      },
+      enumerable: false,
+      configurable: true,
+      writable: true,
+    },
+    sum: {
+      value<T>(this: T[], fn?: (item: T) => number): number {
+        return this.reduce((acc: number, item: T) => acc + (fn ? fn(item) : Number(item)), 0)
+      },
+      enumerable: false,
+      configurable: true,
+      writable: true,
+    },
+    sortBy: {
+      value<T, K>(this: T[], key: (item: T) => K): T[] {
+        return [...this].sort((a, b) => {
+          const ka = key(a)
+          const kb = key(b)
+          return ka < kb ? -1 : ka > kb ? 1 : 0
+        })
+      },
+      enumerable: false,
+      configurable: true,
+      writable: true,
+    },
+    shuffle: {
+      value() {
+        const arr = [...this]
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1))
+          ;[arr[i], arr[j]] = [arr[j], arr[i]]
+        }
+        return arr
+      },
+      enumerable: false,
+      configurable: true,
+      writable: true,
+    },
+    reset: {
+      value() {
+        return []
+      },
+      enumerable: false,
+      configurable: true,
+      writable: true,
+    },
+  })
+
+  // ─── String ──────────────────────────────────────────────────────────────────
+
+  Object.defineProperties(String.prototype, {
+    isEmpty: {
+      get() {
+        return !this.length
+      },
+      enumerable: false,
+      configurable: true,
+    },
+    isBlank: {
+      get() {
+        return !this.trim().length
+      },
+      enumerable: false,
+      configurable: true,
+    },
+    toCapitalized: {
+      value() {
+        return this.charAt(0).toUpperCase() + this.slice(1)
+      },
+      enumerable: false,
+      configurable: true,
+      writable: true,
+    },
+    truncate: {
+      value(maxLen: number, ellipsis = '…') {
+        return this.length <= maxLen ? String(this) : this.slice(0, maxLen) + ellipsis
+      },
+      enumerable: false,
+      configurable: true,
+      writable: true,
+    },
+    toCamelCase: {
+      value() {
+        return this.replace(/[-_\s]+(.)/g, (_: string, c: string) => c.toUpperCase())
+      },
+      enumerable: false,
+      configurable: true,
+      writable: true,
+    },
+    toKebabCase: {
+      value() {
+        return this.replace(/([a-z])([A-Z])/g, '$1-$2')
+          .replace(/[\s_]+/g, '-')
+          .toLowerCase()
+      },
+      enumerable: false,
+      configurable: true,
+      writable: true,
+    },
+    reset: {
+      value(): string {
+        return ''
+      },
+      enumerable: false,
+      configurable: true,
+      writable: true,
+    },
+  })
+
+  // ─── Number ──────────────────────────────────────────────────────────────────
+
+  Object.defineProperties(Number.prototype, {
+    clamp: {
+      value(min: number, max: number) {
+        return Math.min(Math.max(Number(this), min), max)
+      },
+      enumerable: false,
+      configurable: true,
+      writable: true,
+    },
+    inRange: {
+      value(min: number, max: number) {
+        const n = Number(this)
+        return n >= min && n < max
+      },
+      enumerable: false,
+      configurable: true,
+      writable: true,
+    },
+    reset: {
+      value(): number {
+        return 0
+      },
+      enumerable: false,
+      configurable: true,
+      writable: true,
+    },
+  })
+
+  function toNullableValue<T>(value: LooseOptional<T>): Nullable<T> {
+    return value ?? null
+  }
+
+  function toOptionalValue<T>(value: LooseOptional<T>): T | undefined {
+    return value ?? undefined
+  }
+
+  Object.assign(globalThis, {
+    Log: logRuntime,
+    toNullable: toNullableValue,
+    toOptional: toOptionalValue,
+    mapDefined,
+  })
+
+  globalThis.isNull = velarTypeGuards.isNull
+  globalThis.isNotNull = velarTypeGuards.isNotNull
+  globalThis.isUndefined = velarTypeGuards.isUndefined
+  globalThis.isNotUndefined = velarTypeGuards.isNotUndefined
+  globalThis.isPresent = velarTypeGuards.isPresent
+  globalThis.isBoolean = velarTypeGuards.isBoolean
+  globalThis.isString = velarTypeGuards.isString
+  globalThis.isNonBlankString = velarTypeGuards.isNonBlankString
+  globalThis.trimmedStringOrEmpty = velarTypeGuards.trimmedStringOrEmpty
+  globalThis.isNumber = velarTypeGuards.isNumber
+  globalThis.numberOrNull = velarTypeGuards.numberOrNull
+  globalThis.isFiniteNumber = velarTypeGuards.isFiniteNumber
+  globalThis.isFunction = velarTypeGuards.isFunction
+  globalThis.isBigInt = velarTypeGuards.isBigInt
+  globalThis.isSymbol = velarTypeGuards.isSymbol
+  globalThis.isObject = velarTypeGuards.isObject
+  globalThis.isPlainObject = velarTypeGuards.isPlainObject
+  globalThis.isArray = velarTypeGuards.isArray
+
+  Object.defineProperty(globalThis, VelarosExtensionsInstalled, {
+    value: true,
+    enumerable: false,
+    configurable: false,
+  })
 }
-
-Object.assign(globalThis, {
-  Log: logRuntime,
-  toNullable: toNullableValue,
-  toOptional: toOptionalValue,
-  mapDefined,
-})
-
-globalThis.isNull = velarTypeGuards.isNull
-globalThis.isNotNull = velarTypeGuards.isNotNull
-globalThis.isUndefined = velarTypeGuards.isUndefined
-globalThis.isNotUndefined = velarTypeGuards.isNotUndefined
-globalThis.isPresent = velarTypeGuards.isPresent
-globalThis.isBoolean = velarTypeGuards.isBoolean
-globalThis.isString = velarTypeGuards.isString
-globalThis.isNonBlankString = velarTypeGuards.isNonBlankString
-globalThis.trimmedStringOrEmpty = velarTypeGuards.trimmedStringOrEmpty
-globalThis.isNumber = velarTypeGuards.isNumber
-globalThis.numberOrNull = velarTypeGuards.numberOrNull
-globalThis.isFiniteNumber = velarTypeGuards.isFiniteNumber
-globalThis.isFunction = velarTypeGuards.isFunction
-globalThis.isBigInt = velarTypeGuards.isBigInt
-globalThis.isSymbol = velarTypeGuards.isSymbol
-globalThis.isObject = velarTypeGuards.isObject
-globalThis.isPlainObject = velarTypeGuards.isPlainObject
-globalThis.isArray = velarTypeGuards.isArray
 
 export {}

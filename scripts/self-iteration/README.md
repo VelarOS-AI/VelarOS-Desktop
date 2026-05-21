@@ -27,7 +27,7 @@
 
 ## 外部 AI 本地协议
 
-`package.json` scripts 只作为人类快捷入口。外部 AI 不要通过 `bun run self-iteration:*` 调工具，而是直接调用本地协议入口：
+外部 AI 不要通过 `package.json` scripts 调工具，而是直接调用本地协议入口：
 
 ```bash
 bun scripts/self-iteration/ai-local-cli.mjs workspace-tools list --json

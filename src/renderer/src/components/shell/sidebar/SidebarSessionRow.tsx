@@ -21,6 +21,7 @@ import {
   getWorktreeStatus,
 } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { useLatest } from '@hooks/generic'
+import { SidebarSessionMenuRootAttribute } from '@hooks/useSidebarSessionState'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { loadPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspacePersistence'
 
@@ -174,29 +175,35 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         )}
       </Button>
 
-      <div className={styles.sessionActions}>
+      <div
+        className={cx(
+          'sessionActions',
+          state.openMenuSessionId === session.id && 'sessionActionsOpen'
+        )}
+      >
         {isEditing ? null : (
           <div
-            className={styles.sessionMenuRoot}
-            onMouseEnter={() => actions.onOpenMenu(session.id)}
-            onMouseLeave={actions.onScheduleCloseMenu}
+            {...{ [SidebarSessionMenuRootAttribute]: 'true' }}
+            className={cx(
+              'sessionMenuRoot',
+              state.openMenuSessionId === session.id && 'sessionMenuRootOpen'
+            )}
           >
             <IconButton
               label={t('sidebar.more')}
               size="icon-sm"
               className={styles.sessionAction}
-              onClick={(event) => event.stopPropagation()}
+              aria-expanded={state.openMenuSessionId === session.id}
+              onClick={(event) => {
+                event.stopPropagation()
+                actions.onToggleMenu(session.id)
+              }}
             >
               <DotsThreeIcon size={14} weight="bold" />
             </IconButton>
 
             {state.openMenuSessionId === session.id && (
-              <div
-                className={styles.sessionMenu}
-                onMouseEnter={() => actions.onOpenMenu(session.id)}
-                onMouseLeave={actions.onScheduleCloseMenu}
-                onClick={(event) => event.stopPropagation()}
-              >
+              <div className={styles.sessionMenu} onClick={(event) => event.stopPropagation()}>
                 <IconButton
                   label={t('sidebar.rename')}
                   size="icon-sm"

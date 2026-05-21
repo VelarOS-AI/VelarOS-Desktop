@@ -40,11 +40,11 @@ function isSupportedTaskMode(mode: SelfIterationTaskMode): boolean {
 function qualityCommandFor(policy: SelfIterationTaskRequest['qualityPolicy']): string {
   switch (policy) {
     case 'full':
-      return 'bun run quality:all'
+      return 'node scripts/quality/run.mjs --all'
     case 'focused':
-      return 'bun run quality:changed -- --quality-policy focused'
+      return 'node scripts/quality/run.mjs --changed --quality-policy focused'
     case 'changed':
-      return 'bun run quality:changed'
+      return 'node scripts/quality/run.mjs --changed'
   }
 }
 
@@ -74,14 +74,15 @@ function buildSelfIterationTaskGatewayPlan(
         id: 'record-task',
         owner: 'task-gateway-cli',
         status: 'implemented',
-        summary: 'Persist task input, normalized request, gateway plan, result, and latest-task pointer.',
+        summary:
+          'Persist task input, normalized request, gateway plan, result, and latest-task pointer.',
       },
       {
         id: 'read-quality-evidence',
         owner: 'quality-cli',
         status: 'implemented',
         summary: 'Read the source quality run from the template or latest quality run pointer.',
-        command: 'bun run quality:status -- --json',
+        command: 'node scripts/quality/status.mjs --json',
       },
       {
         id: 'create-self-iteration-run',
@@ -140,7 +141,9 @@ function buildSelfIterationTaskGatewayPlan(
         condition: 'allowPromotion is true, internal runner made changes, and quality gate passed',
       },
     ],
-    blockingReasons: supported ? [] : [`Mode "${request.mode}" is not supported by the task gateway.`],
+    blockingReasons: supported
+      ? []
+      : [`Mode "${request.mode}" is not supported by the task gateway.`],
   }
 }
 
@@ -261,7 +264,7 @@ function buildSelfIterationTaskRunnerDispatch(input: {
   }
 }
 
-function createTaskId(): string {
+function createSelfIterationTaskId(): string {
   return `self-task-${new Date()
     .toISOString()
     .replaceAll('-', '')
@@ -301,7 +304,7 @@ class SelfIterationTaskGatewayAdapter {
     request: SelfIterationTaskRequest,
     options: PrepareSelfIterationTaskRunOptions = {}
   ): SelfIterationTaskRunPreparation {
-    const taskId = options.taskId ?? createTaskId()
+    const taskId = options.taskId ?? createSelfIterationTaskId()
     const sessionId = options.sessionId ?? `gateway:${taskId}`
     const plan = this.buildPlan(request)
     const run = this.selfIterationService.createRun({
@@ -366,9 +369,7 @@ class SelfIterationTaskGatewayAdapter {
       plan,
       dispatch,
       nextActions: blocked
-        ? [
-            'Use a supported task mode or update the task gateway mode registry.',
-          ]
+        ? ['Use a supported task mode or update the task gateway mode registry.']
         : dispatch.nextActions,
     }
   }
@@ -377,6 +378,7 @@ class SelfIterationTaskGatewayAdapter {
 export {
   buildSelfIterationTaskGatewayPlan,
   buildSelfIterationTaskRunnerDispatch,
+  createSelfIterationTaskId,
   isSupportedTaskMode,
   SelfIterationTaskGatewayAdapter,
 }

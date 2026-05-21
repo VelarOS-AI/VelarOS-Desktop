@@ -121,7 +121,7 @@ function buildRunnerReference(
     dispatchStatus: dispatch.status,
     executionStatus: execution.runnerExecution.status,
     observeScope: 'workspace',
-    taskStatusCommand: `bun run self-iteration:task-status -- --task-id ${dispatch.taskId} --full --json`,
+    taskStatusCommand: `node scripts/self-iteration/task-gateway.mjs status --task-id ${dispatch.taskId} --full --json`,
     appIpcMethod: 'selfIteration.executeSelfIterationTaskRun',
     abortIpcMethod: 'selfIteration.abortSelfIterationRun',
     abortRunRequest: runId

@@ -20,7 +20,9 @@ import type { ExecutionService } from '../execution/domain/ExecutionService'
 import { ExecutionEventBus } from '../execution/Events'
 import type { SoloExecutionService } from '../execution/Solo'
 import type { TeamExecutionService } from '../execution/team/Service'
+import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
 import type { WorkspaceRootService } from '../workspace/domain'
+import { ChatStreamBroadcastBridge } from '../chat/StreamBroadcastBridge'
 
 import { resolvePluginPromptFeatures } from './PluginProfileConfig'
 import { resolveTeamProfileConfig } from './TeamProfileConfig'
@@ -121,7 +123,8 @@ function buildSkippedRunnerExecution(
     completedAt: generatedAt,
     textPreview: null,
     eventCounts: {},
-    error: status === 'blocked' ? dispatch.blockingReasons[0] ?? 'Runner dispatch is blocked.' : null,
+    error:
+      status === 'blocked' ? (dispatch.blockingReasons[0] ?? 'Runner dispatch is blocked.') : null,
     nextActions,
   }
 }
@@ -156,7 +159,8 @@ class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort 
     let execution: Nullable<ExecutionRecord> = null
     let executionId: Nullable<string> = null
     let runtimeError: Nullable<string> = null
-    const timeoutMs = options.timeoutMs ?? dispatch.executionProfile?.timeoutMs ?? DefaultRunnerTimeoutMs
+    const timeoutMs =
+      options.timeoutMs ?? dispatch.executionProfile?.timeoutMs ?? DefaultRunnerTimeoutMs
 
     if (dispatch.runId) {
       ledger.updateRun({
@@ -196,22 +200,29 @@ class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort 
           }
           signal.addEventListener('abort', abortRunner, { once: true })
           try {
-            return await this.runInternalAgent({
-              sourceSessionId: dispatch.sessionId,
-              messages: this.buildMessages(dispatch),
-              config: this.buildAgentConfig(dispatch),
-              events: this.createRunnerEventBus({
-                eventCounts,
-                textFragments,
-                getExecutionId: () => executionId,
-                setExecutionId: (value) => {
-                  executionId = value
-                },
-                setRuntimeError: (value) => {
-                  runtimeError = value
-                },
-              }),
-            })
+            const agentConfig = this.buildAgentConfig(dispatch)
+            return await embeddingChatProviderContext.runWithProvider(agentConfig.provider, () =>
+              this.runInternalAgent({
+                sourceSessionId: dispatch.sessionId,
+                messages: this.buildMessages(dispatch),
+                config: agentConfig,
+                // The app-local task gateway has no originating renderer window.
+                // Broadcast the same stream protocol used by normal chats so a
+                // Dev Session opened from the gateway can display tool activity.
+                events: this.createRunnerEventBus({
+                  sessionId: dispatch.sessionId,
+                  eventCounts,
+                  textFragments,
+                  getExecutionId: () => executionId,
+                  setExecutionId: (value) => {
+                    executionId = value
+                  },
+                  setRuntimeError: (value) => {
+                    runtimeError = value
+                  },
+                }),
+              })
+            )
           } finally {
             signal.removeEventListener('abort', abortRunner)
           }
@@ -292,9 +303,14 @@ class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort 
     }
   }
 
-  private createRunnerEventBus(state: RunnerEventBusState): ExecutionEventBus {
+  private createRunnerEventBus(
+    state: RunnerEventBusState & { sessionId: string }
+  ): ExecutionEventBus {
+    const streamBridge = new ChatStreamBroadcastBridge({ sourceSessionId: state.sessionId })
+
     return new ExecutionEventBus({
       agent: (event) => {
+        streamBridge.handleEvent(event)
         incrementCount(state.eventCounts, event.type)
         if (event.type === 'text-delta') {
           state.textFragments.push(event.text)
@@ -314,6 +330,7 @@ class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort 
         }
       },
       state: (payload) => {
+        streamBridge.handleExecutionState(payload)
         incrementCount(state.eventCounts, `state:${payload.kind}`)
         if (
           payload.kind === 'awaiting-confirmation' ||
@@ -323,7 +340,10 @@ class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort 
           state.setExecutionId(payload.executionId ?? state.getExecutionId())
         }
       },
-      debug: () => incrementCount(state.eventCounts, 'debug'),
+      debug: (payload) => {
+        streamBridge.handleExecutionDebug(payload)
+        incrementCount(state.eventCounts, 'debug')
+      },
     })
   }
 

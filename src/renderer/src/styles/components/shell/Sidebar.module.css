@@ -194,12 +194,15 @@ button.navItem.collapsed {
 
 .sessionActions {
   @apply flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity;
+  pointer-events: none;
 }
 
 .sessionItem:hover .sessionActions,
 .sessionItemActive .sessionActions,
-.sessionItem:focus-within .sessionActions {
+.sessionItem:focus-within .sessionActions,
+.sessionActionsOpen {
   @apply opacity-100;
+  pointer-events: auto;
 }
 
 .sessionAction {
@@ -255,6 +258,10 @@ button.navItem.collapsed {
 
 .sessionMenuRoot {
   @apply relative flex shrink-0;
+}
+
+.sessionMenuRootOpen {
+  z-index: 40;
 }
 
 .sessionMenu {

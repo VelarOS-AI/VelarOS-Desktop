@@ -45,8 +45,8 @@ VelarOS 的长期目标是成为面向 AI 产品的 Agent OS Kernel。当前阶�
 快速止血：
 
 ```bash
-bun run cleanup:tailwind
-bun run watch:tailwind
+bun run scripts:run cleanup:tailwind
+bun run scripts:run watch:tailwind
 ```
 
 WebStorm 里优先把 Tailwind 入口显式配置为 `src/renderer/src/index.css`，避免自动检测把多个 `.module.css` 当作 Tailwind project。
@@ -61,6 +61,7 @@ WebStorm 里优先把 Tailwind 入口显式配置为 `src/renderer/src/index.css
 - 类型检查：`bun run typecheck`
 - 完整检查：`bun run check`
 - 查询命令用途：`bun run scripts:help`
+- 运行低频完整命令：`bun run scripts:run <script-name>`
 - 格式化：`bun run format`
 
 不要使用 `npm`、`pnpm` 或 `yarn` 作为日常开发入口。
@@ -72,7 +73,6 @@ bun install
 bun run dev
 bun run typecheck
 bun run scripts:help
-bun run quality:changed
 bun run check
 ```
 

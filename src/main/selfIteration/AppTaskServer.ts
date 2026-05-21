@@ -1,5 +1,9 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 
+import { BrowserWindow } from 'electron'
+
+import { IpcChannel, type IpcEventChannel, type IpcEventPayload } from '@velaros/ipc'
+
 import { AppError } from '@shared/error'
 import { logRuntime } from '@shared/logger'
 import type {
@@ -11,6 +15,7 @@ import type {
   AiManagerDirectiveRequest,
   AiManagerDirectiveResult,
   AiManagerManifest,
+  ChatDevSessionUpsertEvent,
   ExecutionProvideInputRequest,
   ExecutionRecord,
   ExecutionResolveConfirmationRequest,
@@ -65,10 +70,12 @@ import {
   DefaultAiManagerActor,
 } from '../aiManager/SelfIterationControlPlane'
 import { env } from '../env/schema'
+import { typedIpc } from '../ipc/TypedIpc'
 import { AiManagerActionStore } from '../storage/aiManager/ActionStore'
 import { AiManagerDirectiveStore } from '../storage/aiManager/DirectiveStore'
 
 import { SelfIterationTaskArtifactStore } from './TaskArtifactStore'
+import { createSelfIterationTaskId } from './TaskGateway'
 
 const DefaultSelfIterationAppGatewayHost = '127.0.0.1'
 const DefaultSelfIterationAppGatewayPort = 8788
@@ -158,7 +165,9 @@ const SupervisorProfileControlRoutes: SelfIterationSupervisorProfileControlRoute
   },
 ]
 
-function profileControlRuntimeSkippedReason(route: SelfIterationSupervisorProfileControlRoute): string {
+function profileControlRuntimeSkippedReason(
+  route: SelfIterationSupervisorProfileControlRoute
+): string {
   switch (route.profileKind) {
     case 'execution':
       return 'Execution profile changes are applied when the next internal AI runner is dispatched; the active model loop cannot be safely hot-swapped.'
@@ -237,9 +246,7 @@ function createSelfIterationAppTaskServerOptionsFromEnv(): SelfIterationAppTaskS
 
   return {
     enabled,
-    host:
-      env.VELAROS_SELF_ITERATION_APP_GATEWAY_HOST.trim() ||
-      DefaultSelfIterationAppGatewayHost,
+    host: env.VELAROS_SELF_ITERATION_APP_GATEWAY_HOST.trim() || DefaultSelfIterationAppGatewayHost,
     port: parsePort(
       env.VELAROS_SELF_ITERATION_APP_GATEWAY_PORT,
       DefaultSelfIterationAppGatewayPort
@@ -546,9 +553,7 @@ function matchTaskPromotion(pathname: string): Nullable<string> {
   }
 }
 
-function matchTaskProfileControl(
-  pathname: string
-): Nullable<{
+function matchTaskProfileControl(pathname: string): Nullable<{
   taskId: string
   route: SelfIterationSupervisorProfileControlRoute
 }> {
@@ -570,7 +575,9 @@ function matchTaskProfileControl(
   }
 }
 
-function normalizeExecutionRequest(body: Record<string, unknown>): SelfIterationTaskExecutionRequest {
+function normalizeExecutionRequest(
+  body: Record<string, unknown>
+): SelfIterationTaskExecutionRequest {
   const maybeRequest = body.request
   if (isPlainObject(maybeRequest)) {
     return body as unknown as SelfIterationTaskExecutionRequest
@@ -594,14 +601,58 @@ function normalizePreparationRequest(
   }
 }
 
+function createGatewayDevSessionId(taskId: string): string {
+  return `session-${taskId}`
+}
+
+function withGatewayTaskIdentity(
+  request: SelfIterationTaskExecutionRequest
+): SelfIterationTaskExecutionRequest {
+  const taskId = request.taskId ?? createSelfIterationTaskId()
+  return {
+    ...request,
+    taskId,
+    sessionId: request.sessionId ?? createGatewayDevSessionId(taskId),
+  }
+}
+
+function withGatewayPreparationIdentity(
+  request: SelfIterationTaskRunPreparationRequest
+): SelfIterationTaskRunPreparationRequest {
+  const taskId = request.taskId ?? createSelfIterationTaskId()
+  return {
+    ...request,
+    taskId,
+    sessionId: request.sessionId ?? createGatewayDevSessionId(taskId),
+  }
+}
+
+function basenameFromPath(path: string): string {
+  return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path
+}
+
+function truncateTitleText(text: string, maxLength: number): string {
+  const normalized = text.trim().replace(/\s+/g, ' ')
+  if (normalized.length <= maxLength) {
+    return normalized
+  }
+
+  return `${normalized.slice(0, maxLength - 3)}...`
+}
+
+function buildGatewayDevSessionTitle(request: SelfIterationTaskRequest): string {
+  const workspaceName = basenameFromPath(request.workspaceRoot)
+  const objective = truncateTitleText(request.objective, 56)
+  return objective ? `${workspaceName}: ${objective}` : `Dev Session: ${workspaceName}`
+}
+
 class SelfIterationAppTaskServer {
   private server: Nullable<Server> = null
   private actualPort: Nullable<number> = null
 
   constructor(
     private readonly service: SelfIterationAppTaskServerServicePort,
-    private readonly options: SelfIterationAppTaskServerOptions =
-      createSelfIterationAppTaskServerOptionsFromEnv(),
+    private readonly options: SelfIterationAppTaskServerOptions = createSelfIterationAppTaskServerOptionsFromEnv(),
     private readonly artifactStore = new SelfIterationTaskArtifactStore(),
     private readonly aiManagerDirectiveStore = new AiManagerDirectiveStore(),
     private readonly aiManagerActionStore = new AiManagerActionStore()
@@ -635,6 +686,40 @@ class SelfIterationAppTaskServer {
       host: this.options.host,
       port: this.actualPort,
       url: `http://${this.options.host}:${this.actualPort}`,
+    }
+  }
+
+  private broadcastDevSessionUpsert(input: {
+    request: SelfIterationTaskRequest
+    taskId: string
+    sessionId: string
+    runId?: Nullable<string>
+    isStreaming: boolean
+  }): void {
+    const payload: ChatDevSessionUpsertEvent = {
+      sessionId: input.sessionId,
+      title: buildGatewayDevSessionTitle(input.request),
+      objective: input.request.objective,
+      workspaceRoot: input.request.workspaceRoot,
+      taskId: input.taskId,
+      runId: input.runId ?? null,
+      createdAt: Date.now(),
+      activate: true,
+      isStreaming: input.isStreaming,
+    }
+    this.sendToAllWindows(IpcChannel.Chat_DevSessionUpsert, payload)
+  }
+
+  private sendToAllWindows<C extends IpcEventChannel>(
+    channel: C,
+    payload: IpcEventPayload<C>
+  ): void {
+    const windows =
+      typeof BrowserWindow?.getAllWindows === 'function' ? BrowserWindow.getAllWindows() : []
+    for (const window of windows) {
+      if (!window.isDestroyed()) {
+        typedIpc.renderer.send(window.webContents, channel, payload)
+      }
     }
   }
 
@@ -739,7 +824,9 @@ class SelfIterationAppTaskServer {
     })
   }
 
-  private async executeAiManagerAction(body: Record<string, unknown>): Promise<AiManagerActionResult> {
+  private async executeAiManagerAction(
+    body: Record<string, unknown>
+  ): Promise<AiManagerActionResult> {
     const request = this.normalizeAiManagerAction(body)
     if (request.target.kind !== 'self-iteration-task') {
       throw new AppError(
@@ -842,8 +929,7 @@ class SelfIterationAppTaskServer {
     request: AiManagerActionRequest
   ): SelfIterationSupervisorControlAction {
     const action =
-      request.action ??
-      toNullable(request.capabilityId?.replace(/^self-iteration\./, ''))
+      request.action ?? toNullable(request.capabilityId?.replace(/^self-iteration\./, ''))
     if (!action || !(AiManagerSelfIterationActions as readonly string[]).includes(action)) {
       throw new AppError(
         'VALIDATION',
@@ -1027,9 +1113,7 @@ class SelfIterationAppTaskServer {
     }
   }
 
-  private normalizeAiManagerActor(
-    actor: Nullable<Record<string, unknown>>
-  ): AiManagerActor {
+  private normalizeAiManagerActor(actor: Nullable<Record<string, unknown>>): AiManagerActor {
     if (!actor) {
       return DefaultAiManagerActor
     }
@@ -1142,7 +1226,9 @@ class SelfIterationAppTaskServer {
 
     if (url.pathname === '/tasks/latest') {
       if (request.method !== 'GET') return methodNotAllowed(response, ['GET'])
-      const status = this.artifactStore.readLatestTaskStatus(requireQueryString(url, 'workspaceRoot'))
+      const status = this.artifactStore.readLatestTaskStatus(
+        requireQueryString(url, 'workspaceRoot')
+      )
       jsonResponse(response, 200, {
         ok: true,
         status,
@@ -1167,13 +1253,21 @@ class SelfIterationAppTaskServer {
     if (url.pathname === '/tasks/prepare') {
       if (request.method !== 'POST') return methodNotAllowed(response, ['POST'])
       const body = await readJsonBody(request)
-      const prepared = normalizePreparationRequest(body)
+      const prepared = withGatewayPreparationIdentity(normalizePreparationRequest(body))
+      const preparation = this.service.prepareTaskRun(prepared.request, {
+        taskId: prepared.taskId,
+        sessionId: prepared.sessionId,
+      })
+      this.broadcastDevSessionUpsert({
+        request: prepared.request,
+        taskId: preparation.taskId,
+        sessionId: preparation.run.sessionId,
+        runId: preparation.run.id,
+        isStreaming: false,
+      })
       jsonResponse(response, 200, {
         ok: true,
-        preparation: this.service.prepareTaskRun(prepared.request, {
-          taskId: prepared.taskId,
-          sessionId: prepared.sessionId,
-        }),
+        preparation,
       })
       return
     }
@@ -1181,7 +1275,14 @@ class SelfIterationAppTaskServer {
     if (url.pathname === '/tasks/execute') {
       if (request.method !== 'POST') return methodNotAllowed(response, ['POST'])
       const body = await readJsonBody(request)
-      const executionRequest = normalizeExecutionRequest(body)
+      const executionRequest = withGatewayTaskIdentity(normalizeExecutionRequest(body))
+      this.broadcastDevSessionUpsert({
+        request: executionRequest.request,
+        taskId: executionRequest.taskId!,
+        sessionId: executionRequest.sessionId!,
+        runId: null,
+        isStreaming: true,
+      })
       const execution = await this.service.executeTaskRun(executionRequest)
       const persisted = this.artifactStore.writeAppExecutionResult(executionRequest, execution)
       jsonResponse(response, 200, {
@@ -1285,11 +1386,7 @@ class SelfIterationAppTaskServer {
     if (supervisorEvaluationTaskId) {
       if (request.method !== 'POST') return methodNotAllowed(response, ['POST'])
       const body = await readJsonBody(request)
-      const control = this.appendSupervisorEvaluation(
-        url,
-        supervisorEvaluationTaskId,
-        body
-      )
+      const control = this.appendSupervisorEvaluation(url, supervisorEvaluationTaskId, body)
       jsonResponse(response, 200, {
         ok: true,
         control,
@@ -1386,10 +1483,7 @@ class SelfIterationAppTaskServer {
     })
   }
 
-  private readSupervisorEventStream(
-    url: URL,
-    taskId: string
-  ): SelfIterationSupervisorEventStream {
+  private readSupervisorEventStream(url: URL, taskId: string): SelfIterationSupervisorEventStream {
     const workspaceRoot = requireQueryString(url, 'workspaceRoot')
     const status = this.readTaskStatusIfAvailable(workspaceRoot, taskId)
     const ledgerSnapshotRequest = status?.runner.ledgerSnapshotRequest
@@ -1400,9 +1494,7 @@ class SelfIterationAppTaskServer {
       toNullable(ledgerSnapshotRequest?.sessionId) ??
       toNullable(status?.runner.sessionId)
     const runId =
-      queryRunId ??
-      toNullable(ledgerSnapshotRequest?.runId) ??
-      toNullable(status?.runner.runId)
+      queryRunId ?? toNullable(ledgerSnapshotRequest?.runId) ?? toNullable(status?.runner.runId)
 
     const afterEventCreatedAt = optionalQueryInteger(url, 'afterEventCreatedAt', 0)
     const eventLimit = optionalQueryInteger(url, 'eventLimit', 1)
@@ -1431,12 +1523,9 @@ class SelfIterationAppTaskServer {
     const taskStatus = this.readTaskStatusIfAvailable(workspaceRoot, taskId)
     const requestedBy = optionalStringValue(body.requestedBy, 'requestedBy') ?? 'external-ai'
     const toolName = requireStringValue(body.toolName ?? body.tool, 'toolName')
-    const runId =
-      optionalStringValue(body.runId, 'runId') ??
-      toNullable(taskStatus?.runner.runId)
+    const runId = optionalStringValue(body.runId, 'runId') ?? toNullable(taskStatus?.runner.runId)
     const sessionId =
-      optionalStringValue(body.sessionId, 'sessionId') ??
-      toNullable(taskStatus?.runner.sessionId)
+      optionalStringValue(body.sessionId, 'sessionId') ?? toNullable(taskStatus?.runner.sessionId)
     const allowHighRisk = optionalBooleanValue(body.allowHighRisk, 'allowHighRisk')
     const recordEvent = optionalBooleanValue(body.recordEvent, 'recordEvent')
     const args = optionalPlainObjectValue(body.args, 'args') ?? {}
@@ -1480,12 +1569,9 @@ class SelfIterationAppTaskServer {
       requireQueryString(url, 'workspaceRoot')
     const taskStatus = this.readTaskStatusIfAvailable(workspaceRoot, taskId)
     const requestedBy = optionalStringValue(body.requestedBy, 'requestedBy') ?? 'external-ai'
-    const runId =
-      optionalStringValue(body.runId, 'runId') ??
-      toNullable(taskStatus?.runner.runId)
+    const runId = optionalStringValue(body.runId, 'runId') ?? toNullable(taskStatus?.runner.runId)
     const sessionId =
-      optionalStringValue(body.sessionId, 'sessionId') ??
-      toNullable(taskStatus?.runner.sessionId)
+      optionalStringValue(body.sessionId, 'sessionId') ?? toNullable(taskStatus?.runner.sessionId)
     const executionProfile = optionalPlainObjectValue(
       body.executionProfile,
       'executionProfile'
@@ -1545,12 +1631,9 @@ class SelfIterationAppTaskServer {
       requireQueryString(url, 'workspaceRoot')
     const taskStatus = this.readTaskStatusIfAvailable(workspaceRoot, taskId)
     const requestedBy = optionalStringValue(body.requestedBy, 'requestedBy') ?? 'external-ai'
-    const runId =
-      optionalStringValue(body.runId, 'runId') ??
-      toNullable(taskStatus?.runner.runId)
+    const runId = optionalStringValue(body.runId, 'runId') ?? toNullable(taskStatus?.runner.runId)
     const sessionId =
-      optionalStringValue(body.sessionId, 'sessionId') ??
-      toNullable(taskStatus?.runner.sessionId)
+      optionalStringValue(body.sessionId, 'sessionId') ?? toNullable(taskStatus?.runner.sessionId)
     const instruction =
       optionalStringValue(body.instruction, 'instruction') ??
       optionalStringValue(body.message, 'message')
@@ -1584,7 +1667,8 @@ class SelfIterationAppTaskServer {
       sessionId: toOptional(sessionId),
       requestedBy,
       instruction,
-      intent: intent && (TakeoverIntents as readonly string[]).includes(intent) ? intent : undefined,
+      intent:
+        intent && (TakeoverIntents as readonly string[]).includes(intent) ? intent : undefined,
       observations: optionalStringArrayValue(body.observations, 'observations'),
       completedActions: optionalStringArrayValue(body.completedActions, 'completedActions'),
       messages: toOptional(messages),
@@ -1793,7 +1877,8 @@ class SelfIterationAppTaskServer {
     if (!taskStatus) {
       return {
         execution: null,
-        skippedReason: 'Task status artifact is not available, so the internal session cannot be resolved.',
+        skippedReason:
+          'Task status artifact is not available, so the internal session cannot be resolved.',
       }
     }
 
@@ -1824,7 +1909,8 @@ class SelfIterationAppTaskServer {
     if (!taskStatus) {
       return {
         execution: null,
-        skippedReason: 'Task status artifact is not available, so the internal session cannot be resolved.',
+        skippedReason:
+          'Task status artifact is not available, so the internal session cannot be resolved.',
       }
     }
 
@@ -1863,8 +1949,7 @@ class SelfIterationAppTaskServer {
       requireQueryString(url, 'workspaceRoot')
     const message = requireStringValue(body.message, 'message')
     const requestedBy = optionalStringValue(body.requestedBy, 'requestedBy') ?? 'external-ai'
-    const target =
-      optionalStringValue(body.target, 'target') ?? 'internal-ai-debug-session'
+    const target = optionalStringValue(body.target, 'target') ?? 'internal-ai-debug-session'
     const explicitRunId = optionalStringValue(body.runId, 'runId')
     const taskStatus = explicitRunId
       ? this.readTaskStatusIfAvailable(workspaceRoot, taskId)
@@ -2019,11 +2104,11 @@ class SelfIterationAppTaskServer {
     )
     const qualityPolicy = optionalStringValue(body.qualityPolicy, 'qualityPolicy')
     const policy = qualityPolicy
-      ? requireStringEnumValue<SelfIterationTaskQualityPolicy>(
-          qualityPolicy,
-          'qualityPolicy',
-          ['changed', 'focused', 'full']
-        )
+      ? requireStringEnumValue<SelfIterationTaskQualityPolicy>(qualityPolicy, 'qualityPolicy', [
+          'changed',
+          'focused',
+          'full',
+        ])
       : null
     const command = optionalStringValue(body.command, 'command')
     const suiteIds = optionalStringArrayValue(body.suiteIds, 'suiteIds')

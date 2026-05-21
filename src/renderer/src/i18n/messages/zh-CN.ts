@@ -673,7 +673,7 @@ export const zhCNMessages = {
     composerTeamProviderRequired: 'Team 模式需要至少一个已配置并验证可用的模型供应商。',
     composerTeamOpenRouterOnly: 'Team 模式需要至少一个已配置并验证可用的模型供应商。',
     composerPermissions: '权限',
-    composerPermissionLowRisk: '低风险自动批准',
+    composerPermissionLowRisk: '标准',
     composerPermissionLowRiskHint:
       '默认模式。自动批准工作区内编辑、长期运行的开发服务等低风险确认；高风险命令和非工作区修改仍需要你确认。',
     composerPermissionFullAccess: '完全访问',
@@ -1667,7 +1667,7 @@ export const zhCNMessages = {
     noFailedVerificationDescription: '先运行验证命令，捕获失败结果后再发起修复。',
     repairFailedTitle: '修复提示词发送失败',
     verifyCommandTemplate:
-      '检查当前仓库的最新改动，先查看 git diff，并按项目文档路线恢复上下文；随后运行 bun run check:architecture 完整架构测试。如果失败，分析原因并修复，重跑架构测试；如果改动影响行为、架构、提示词、验证策略或长期约束，同步更新对应文档并总结结果。',
+      '检查当前仓库的最新改动，先查看 git diff，并按项目文档路线恢复上下文；随后运行 bun run scripts:run check:architecture 完整架构测试。如果失败，分析原因并修复，重跑架构测试；如果改动影响行为、架构、提示词、验证策略或长期约束，同步更新对应文档并总结结果。',
     ledgerTitle: '自我迭代账本',
     noSelfIterationRun: '还没有自我迭代运行。',
     runId: '运行 ID',
@@ -2045,8 +2045,8 @@ export const zhCNMessages = {
     thinkingDepthHint: '控制 Solo 和 Team 执行时默认的模型思考深度。',
     thinkingDepthFast: '低',
     thinkingDepthFastShort: '低',
-    thinkingDepthBalanced: '中',
-    thinkingDepthBalancedShort: '中',
+    thinkingDepthBalanced: '默认',
+    thinkingDepthBalancedShort: '默认',
     thinkingDepthDeep: '高',
     thinkingDepthDeepShort: '高',
     teamMatrixTitle: '团队代理角色矩阵',
@@ -2194,7 +2194,8 @@ export const zhCNMessages = {
     embeddingProviderLabel: '向量供应商',
     embeddingProviderHint: '控制记忆和知识库向量化请求走哪个供应商。',
     embeddingProviderAuto: '自动选择',
-    embeddingProviderAutoHint: '优先使用已配置的向量供应商，找不到时回退到当前供应商。',
+    embeddingProviderAutoHint:
+      '运行中的模型任务会跟随当前会话供应商；无会话上下文时再自动选择已配置的向量供应商。',
     embeddingProviderFollowChat: '跟随当前对话供应商',
     embeddingProviderFollowChatHint:
       '向量化使用与聊天页相同的供应商与凭证（由「当前供应商」解析）。',

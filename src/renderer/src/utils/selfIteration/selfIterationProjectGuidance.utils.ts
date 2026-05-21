@@ -1,4 +1,4 @@
-export const SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND = 'bun run check:architecture'
+export const SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND = 'bun run scripts:run check:architecture'
 
 const PROJECT_GUIDANCE_ROUTES = [
   {

@@ -31,11 +31,11 @@ export default defineComponentLibraryEntry({
 })
 ```
 
-`apiComponents` is the strong link to TypeScript props. `bun run component-library:api`
+`apiComponents` is the strong link to TypeScript props. `bun run scripts:run component-library:api`
 scans exported component props and refreshes the generated API rows before
 `dev`, `build`, and `component-library:browser`.
 
-`bun run component-library:docs` compares changed public component source files
+`bun run scripts:run component-library:docs` compares changed public component source files
 against Git and warns when the matching entry, imported Markdown docs,
 example/playground fixture, or generated API rows did not change with them.
 Use `COMPONENT_LIBRARY_DOCS_BASE=<ref>` or `--base <ref>` when a CI job should

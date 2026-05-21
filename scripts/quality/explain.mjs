@@ -216,7 +216,7 @@ const config = await loadQualityConfig(rootDir)
 const runJsonPath = resolveRunJsonPath(rootDir, config.artifactRoot, options)
 
 if (!runJsonPath || !existsSync(runJsonPath)) {
-  throw new Error('No quality run found. Run "bun run quality:changed" first.')
+  throw new Error('No quality run found. Run "node scripts/quality/run.mjs --changed" first.')
 }
 
 const run = readJsonFile(runJsonPath)

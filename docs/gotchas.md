@@ -135,9 +135,9 @@
   - `tsserver / typingsInstaller / prettier`
   - 再叠加本仓库的 `vite / electron / esbuild / tsc`
 - **解决**：
-  - 先运行 `bun run cleanup:tailwind --dry-run` 看当前 WebStorm Tailwind 目标进程
-  - 先用 `bun run cleanup:tailwind` 清理当前 WebStorm Tailwind 残留进程
-  - 如果 WebStorm Tailwind 进程会反复刷出来，用 `bun run watch:tailwind` 持续监控并自动清理
+  - 先运行 `bun run scripts:run cleanup:tailwind --dry-run` 看当前 WebStorm Tailwind 目标进程
+  - 先用 `bun run scripts:run cleanup:tailwind` 清理当前 WebStorm Tailwind 残留进程
+  - 如果 WebStorm Tailwind 进程会反复刷出来，用 `bun run scripts:run watch:tailwind` 持续监控并自动清理
   - WebStorm Tailwind 进程风暴的完整原因、配置和治理方式见 [webstorm-tailwind-process-storm.md](./webstorm-tailwind-process-storm.md)
   - 如果连脚本都起不来，再考虑手动结束 IDE 语言服务或直接重启机器
 

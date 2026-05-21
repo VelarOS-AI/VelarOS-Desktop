@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { isMemoryKind,MemoryIndexStatuses } from '@velaros/core/constants/storage'
+import { isMemoryKind, MemoryIndexStatuses } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import { Result } from '@velaros/core/result'
@@ -11,14 +11,12 @@ import type {
   MemoryUpsertInput,
 } from '@velaros/core/types'
 
-import type {
-  EmbeddingRuntimeSelection,
-  Embeddings,
-} from '../storage'
+import type { EmbeddingRuntimeSelection, Embeddings } from '../storage'
+import { logVectorFailureOnce } from '../../VectorFailureLog'
 import type { MemoryRepo } from '../storage'
 import type { MemoryVectors } from '../storage'
 
-import { type MemoryChunk,MemoryChunkBuilder } from './Chunks'
+import { type MemoryChunk, MemoryChunkBuilder } from './Chunks'
 import { memoryMutationHelper } from './Helper'
 
 const log = logRuntime.tag('MemoryMutation')
@@ -77,7 +75,7 @@ class MemoryMutation {
       indexTextHash: existing?.indexTextHash ?? '',
       embeddingProvider: existing?.embeddingProvider ?? '',
       embeddingModel: existing?.embeddingModel ?? '',
-      archived:!!existing?.archived,
+      archived: !!existing?.archived,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
       lastAccessedAt: existing?.lastAccessedAt ?? now,
@@ -133,10 +131,13 @@ class MemoryMutation {
         try {
           this.repository.setMemoryArchived(memoryId, existing.archived, existing.updatedAt)
         } catch (rollbackError) {
-          logRuntime.tag('MemoryMutation').warn(
-            'failed to rollback archived flag after vector delete failure',
-            { memoryId, rollbackError, originalError: error }
-          )
+          logRuntime
+            .tag('MemoryMutation')
+            .warn('failed to rollback archived flag after vector delete failure', {
+              memoryId,
+              rollbackError,
+              originalError: error,
+            })
         }
         throw error
       }
@@ -297,10 +298,15 @@ class MemoryMutation {
         indexedChunks.length,
         options.updateTimestamp
       )
-      log.warn('memory indexed without complete vector sync', {
-        memoryId: record.id,
-        error: error.message,
-      })
+      logVectorFailureOnce(
+        log,
+        'memory-mutation',
+        'memory indexed without complete vector sync',
+        error,
+        {
+          memoryId: record.id,
+        }
+      )
     }
 
     return this.getMemoryOrThrow(record.id)

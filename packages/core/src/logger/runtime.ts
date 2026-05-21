@@ -1,4 +1,4 @@
-import { LogAssertionError, LogError } from './errors'
+import { LogAssertionError, LogError } from './errors.js'
 import {
   buildConsolePayload,
   detectEnvironment,
@@ -12,8 +12,8 @@ import {
   LEVEL_TO_PREFIX,
   mergeContext,
   shouldDispatch,
-} from './helpers'
-import { Logger } from './Logger'
+} from './helpers.js'
+import { Logger } from './Logger.js'
 import type {
   GlobalLog,
   LogContext,
@@ -26,7 +26,7 @@ import type {
   LogRecord,
   LogRuntimeOptions,
   LogTransport,
-} from './types'
+} from './types.js'
 
 const INTERNAL_CONSOLE_TRANSPORT_ID = '__console__'
 
@@ -165,7 +165,9 @@ export class LogRuntime implements GlobalLog {
       await Promise.allSettled(pending)
     }
 
-    const flushTasks = filterDefined(Array.from(this.transports.values(), (transport) => transport.flush?.()))
+    const flushTasks = filterDefined(
+      Array.from(this.transports.values(), (transport) => transport.flush?.())
+    )
     if (flushTasks.length) {
       await Promise.allSettled(flushTasks)
     }
@@ -174,17 +176,27 @@ export class LogRuntime implements GlobalLog {
   public async dispose(): Promise<void> {
     await this.flush()
 
-    const disposeTasks = filterDefined(Array.from(this.transports.values(), (transport) => transport.dispose?.()))
+    const disposeTasks = filterDefined(
+      Array.from(this.transports.values(), (transport) => transport.dispose?.())
+    )
     if (disposeTasks.length) {
       await Promise.allSettled(disposeTasks)
     }
   }
 
-  public createAssertionError(scope: string, message: string, options: LogErrorOptions = {}): LogAssertionError {
+  public createAssertionError(
+    scope: string,
+    message: string,
+    options: LogErrorOptions = {}
+  ): LogAssertionError {
     return new LogAssertionError(scope, message, options)
   }
 
-  public createFailureError(scope: string, message: string, options: LogErrorOptions = {}): LogError {
+  public createFailureError(
+    scope: string,
+    message: string,
+    options: LogErrorOptions = {}
+  ): LogError {
     return new LogError(scope, message, options)
   }
 

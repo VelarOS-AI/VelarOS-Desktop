@@ -107,6 +107,7 @@
     "@types/node": "^22.19.17"
   },
   "dependencies": {
+    "@velaros/core": "workspace:*",
     "diff": "^8.0.4",
     "typescript": "^5.0.0"
   }

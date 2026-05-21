@@ -18,20 +18,20 @@ WebStorm 日志显示，它曾多次把几十个 `.module.css` 文件识别为 T
 - WebStorm 卡顿、索引反复进入 dumb mode
 - Git、终端命令、Vite、TypeScript 或 Electron 偶发无法启动
 - 可能出现 `posix_spawn failed`、`fork failed`、`EAGAIN`、`os error 35`
-- `bun run cleanup:tailwind --dry-run` 能看到大量 `webstorm-tailwind` 或 `webstorm-tailwind-worker`
+- `bun run scripts:run cleanup:tailwind --dry-run` 能看到大量 `webstorm-tailwind` 或 `webstorm-tailwind-worker`
 
 ## 快速止血
 
 先清理当前残留：
 
 ```bash
-bun run cleanup:tailwind
+bun run scripts:run cleanup:tailwind
 ```
 
 再启动常驻保护：
 
 ```bash
-bun run watch:tailwind
+bun run scripts:run watch:tailwind
 ```
 
 `watch:tailwind` 只监控 WebStorm Tailwind 相关进程：
@@ -48,7 +48,7 @@ bun run watch:tailwind
 需要先确认目标时：
 
 ```bash
-bun run watch:tailwind --once --dry-run
+bun run scripts:run watch:tailwind --once --dry-run
 ```
 
 ## 根因链路
@@ -136,7 +136,7 @@ Status Bar -> Language Services -> Tailwind CSS -> Restart
 查看当前 WebStorm Tailwind 目标进程：
 
 ```bash
-bun run cleanup:tailwind --dry-run
+bun run scripts:run cleanup:tailwind --dry-run
 ```
 
 只看 Tailwind / WebStorm 相关进程：

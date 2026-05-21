@@ -6,9 +6,13 @@ import { useEffect, useMemo } from 'react'
 import { normalizeTeamStepCount } from '@shared/constants/steps'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
-import type { AgentExperienceMode, ChatProviderId, ThinkingDepth } from '@shared/types'
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import type { ChatProviderId } from '@shared/types'
+import {
+  useRendererPreferences,
+  useSystemConfig,
+} from '@hooks/app/provider/AppConfigProvider'
 import { useChat, useChatConfig, useChatPreflight } from '@hooks/chat'
+import { useChatComposerOptions } from '@hooks/chat/composer/useChatComposerOptions'
 import { useChatPreflightNoticeToast } from '@hooks/chat/conversation/useChatPreflightNoticeToast'
 import { useDraggableOverlay } from '@hooks/ui/useDraggableOverlay'
 import { useScrollToBottom } from '@hooks/ui/useScrollToBottom'
@@ -19,10 +23,7 @@ import {
   getChatComposerDraftLimitViolation,
 } from '@utils/chat/chatComposerLimits'
 import { getLatestTraceTurnActivitySummary, getLiveTraceSummary } from '@utils/chat/chatTrace.utils'
-import {
-  buildAvailableProviderModelOptions,
-  resolveEffectiveProviderModelSelection,
-} from '@utils/model/modelOptions.utils'
+import { buildChatManualTestPrompts } from '@/features/chat/models/chatManualTestPrompts'
 import { buildDevConsoleBackgroundConsoleItems } from '@/features/devConsole/buildDevConsoleBackgroundConsoleItems'
 import { useDevConsolePageTargetInspectionActions } from '@/features/devConsole/hooks/devConsolePageTargetInspectionActions'
 import { useAiManagerHistory } from '@/features/devConsole/hooks/useAiManagerHistory'
@@ -64,7 +65,8 @@ export function useDevConsolePageModel({
   const { t, locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const { formatTargetProcessStatus, formatTargetRuntimeStatus, formatTargetWatchdogStatus } =
     useMemo(() => createDevConsoleTargetStatusFormatters(t), [t])
-  const { execution, modelProvider, teamModel } = useSystemConfig()
+  const { execution, modelProvider, skills, teamModel } = useSystemConfig()
+  const { debugFeaturesEnabled } = useRendererPreferences()
   const { config, isSaving: isModelSaving } = useChatConfig()
   const objectAssemblySource65 = useChat()
   const {
@@ -83,9 +85,11 @@ export function useDevConsolePageModel({
     isStreaming,
     setSessionThinkingDepth,
     setSessionAgentExperienceMode,
+    setSessionPermissionApprovalMode,
     setSessionModelSelection,
   } = objectAssemblySource65
   const agentExperienceMode = currentSession.agentExperienceMode
+  const canUseOrchestrator = agentExperienceMode === 'solo'
   const globalRunMaxSteps =
     agentExperienceMode === 'team' ? teamModel.teamMaxSteps : execution.maxSteps
   const {
@@ -386,68 +390,65 @@ export function useDevConsolePageModel({
     worktreeGitRefreshKey,
   })
 
-  const thinkingDepthOptions = [
-    { value: 'fast' as const, label: t('settings.thinkingDepthFast') },
-    { value: 'balanced' as const, label: t('settings.thinkingDepthBalanced') },
-    { value: 'deep' as const, label: t('settings.thinkingDepthDeep') },
-  ] satisfies Array<{ value: ThinkingDepth; label: string }>
-  const providerModelOptions = useMemo(
-    () =>
-      buildAvailableProviderModelOptions({
-        config,
-        providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
-        selectedProvider: currentSession.selectedProvider,
-        selectedModel: currentSession.selectedModel,
-        t,
-      }),
-    [
-      config,
-      currentSession.selectedModel,
-      currentSession.selectedProvider,
-      modelProvider.providerRuntimeConfigs,
-      t,
-    ]
-  )
-  const effectiveModelSelection = useMemo(
-    () =>
-      resolveEffectiveProviderModelSelection({
-        config,
-        providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
-        selectedProvider: currentSession.selectedProvider,
-        selectedModel: currentSession.selectedModel,
-      }),
-    [
-      config,
-      currentSession.selectedModel,
-      currentSession.selectedProvider,
-      modelProvider.providerRuntimeConfigs,
-    ]
-  )
   const handleDevConsoleModelSelectionChange = (provider: ChatProviderId, model: string): void => {
     setSessionModelSelection(provider, model, {
       provider: config.provider,
       model: config.model,
     })
   }
-  const composerExecution = {
+
+  const composerOptions = useChatComposerOptions({
     agentExperienceMode,
-    teamModeAvailable: !providerModelOptions.isEmpty,
-    teamModeUnavailableReason: t('chat.composerTeamProviderRequired'),
-    thinkingDepth: currentSession.thinkingDepth,
-    thinkingDepthOptions,
-    onAgentExperienceModeChange: (mode: AgentExperienceMode) => setSessionAgentExperienceMode(mode),
+    config,
+    isAwaitingInteraction,
+    isModelSaving,
+    isStreaming,
+    onAgentExperienceModeChange: setSessionAgentExperienceMode,
+    onModelSelectionChange: handleDevConsoleModelSelectionChange,
+    onPermissionApprovalModeChange: setSessionPermissionApprovalMode,
     onThinkingDepthChange: setSessionThinkingDepth,
-  }
-  const composerModelSelector = providerModelOptions.isEmpty
-    ? undefined
-    : {
-        label: t('chat.selectModel'),
-        provider: effectiveModelSelection.provider,
-        model: effectiveModelSelection.model,
-        providers: providerModelOptions,
-        disabled: isStreaming || isModelSaving || isAwaitingInteraction,
-        onChange: handleDevConsoleModelSelectionChange,
-      }
+    providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
+    selectedProvider: currentSession.selectedProvider,
+    selectedModel: currentSession.selectedModel,
+    skills: skills.config.entries,
+    permissionApprovalMode: currentSession.permissionApprovalMode,
+    thinkingDepth: currentSession.thinkingDepth,
+  })
+  const manualTestPrompts = useMemo(
+    () => (debugFeaturesEnabled ? buildChatManualTestPrompts(t) : undefined),
+    [debugFeaturesEnabled, t]
+  )
+  const composerExecution = composerOptions.execution
+  const composerModelSelector = composerOptions.modelSelector
+
+  useEffect(() => {
+    const enabledSkillIds = new Set(composerOptions.enabledSkillIds)
+    const selectedSkillIds = draft.selectedSkillIds.filter((id) => enabledSkillIds.has(id))
+
+    if (selectedSkillIds.length === draft.selectedSkillIds.length) {
+      return
+    }
+
+    mergeDevConsole((prev) => ({
+      draft: {
+        ...prev.draft,
+        selectedSkillIds,
+      },
+    }))
+  }, [composerOptions.enabledSkillIds, draft.selectedSkillIds, mergeDevConsole])
+
+  useEffect(() => {
+    if (canUseOrchestrator || draft.orchestratorMode === 'off') {
+      return
+    }
+
+    mergeDevConsole((prev) => ({
+      draft: {
+        ...prev.draft,
+        orchestratorMode: 'off',
+      },
+    }))
+  }, [canUseOrchestrator, draft.orchestratorMode, mergeDevConsole])
 
   useDevConsoleVerificationLedgerEffect({
     activeSelfRun: activeSelfRun?.sessionId === currentSession.id ? activeSelfRun : null,
@@ -485,14 +486,18 @@ export function useDevConsolePageModel({
       ...(await buildComposerMessage(input, files, locale)),
       developerContext: 'self-iteration-workbench' as const,
       maxSteps: devConsoleMaxSteps,
+      orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
+      promptFeatures: draft.promptFeatures,
+      selectedSkillIds: [...draft.selectedSkillIds],
     }
 
-    mergeDevConsole({
+    mergeDevConsole((prev) => ({
       draft: {
+        ...prev.draft,
         input: '',
         files: [],
       },
-    })
+    }))
     await sendMessage(submission)
     clearPreflightNotice()
   }
@@ -614,6 +619,9 @@ export function useDevConsolePageModel({
     composer: {
       execution: composerExecution,
       modelSelector: composerModelSelector,
+      canUseOrchestrator,
+      availableSkillOptions: composerOptions.availableSkillOptions,
+      manualTestPrompts,
       draft,
       isAwaitingInteraction,
       devComposerBusy,
