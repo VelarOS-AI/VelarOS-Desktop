@@ -159,17 +159,14 @@ function getPosition(
 export function Popover({ children, onOpenChange, open }: PopoverProps): ReactElement {
   const [anchorElement, setAnchorElement] = useState<Nullable<HTMLElement>>(null)
   const [contentElement, setContentElement] = useState<Nullable<HTMLElement>>(null)
-  const contextValue = useMemo<PopoverContextValue>(
-    () => ({
-      anchorElement,
-      contentElement,
-      onOpenChange,
-      open,
-      setAnchorElement,
-      setContentElement,
-    }),
-    [anchorElement, contentElement, onOpenChange, open]
-  )
+  const contextValue: PopoverContextValue = {
+    anchorElement,
+    contentElement,
+    onOpenChange,
+    open,
+    setAnchorElement,
+    setContentElement,
+  }
 
   return <PopoverContext.Provider value={contextValue}>{children}</PopoverContext.Provider>
 }

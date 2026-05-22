@@ -55,21 +55,22 @@ export function resolveToolEffect(input: ResolveToolEffectInput): ToolEffectDesc
   }
   const permissions = input.tool.permissions ?? []
 
-  if (input.categoryId === 'general') {
-    return {
-      effectKind: 'plan',
-      reason: 'general orchestration helper',
-      phaseHints: ['Discovery', 'Synthesis'],
-    }
-  }
-
-  if (input.categoryId === 'browser') {
-    return {
-      effectKind: 'browser',
-      canReadArbitrarySource: true,
-      reason: 'browser interaction',
-      phaseHints: ['Discovery'],
-    }
+  switch (input.categoryId) {
+    case 'general':
+      return {
+        effectKind: 'plan',
+        reason: 'general orchestration helper',
+        phaseHints: ['Discovery', 'Synthesis'],
+      }
+    case 'browser':
+      return {
+        effectKind: 'browser',
+        canReadArbitrarySource: true,
+        reason: 'browser interaction',
+        phaseHints: ['Discovery'],
+      }
+    default:
+      break
   }
 
   if (permissions.includes('memory:write')) {
@@ -387,34 +388,40 @@ function allowMutate(toolName: string, effect: ToolEffectDescriptor): PhaseToolD
 }
 
 function allowVerify(effect: ToolEffectDescriptor): PhaseToolDecision {
-  if (effect.effectKind === 'execute') {
-    return { allowed: true, reason: 'execution is allowed during verify' }
-  }
-  if (effect.effectKind === 'transaction_inspect' && effect.transactionScoped) {
-    return { allowed: true, reason: 'scoped transaction inspection is allowed during verify' }
-  }
-  if (effect.effectKind === 'transaction_inspect') {
-    return {
-      allowed: false,
-      reason: effect.reason ?? 'transaction inspection must declare an explicit transaction scope',
-    }
-  }
-  return {
-    allowed: false,
-    reason: `effect ${effect.effectKind} is not allowed during Verify`,
+  switch (effect.effectKind) {
+    case 'execute':
+      return { allowed: true, reason: 'execution is allowed during verify' }
+    case 'transaction_inspect':
+      return effect.transactionScoped
+        ? { allowed: true, reason: 'scoped transaction inspection is allowed during verify' }
+        : {
+            allowed: false,
+            reason: effect.reason ?? 'transaction inspection must declare an explicit transaction scope',
+          }
+    default:
+      return {
+        allowed: false,
+        reason: `effect ${effect.effectKind} is not allowed during Verify`,
+      }
   }
 }
 
 function allowSynthesis(effect: ToolEffectDescriptor): PhaseToolDecision {
-  if (effect.effectKind === 'memory' && effect.memoryAccess === 'write') {
-    return { allowed: true, reason: 'memory write is allowed during synthesis' }
-  }
-  if (effect.effectKind === 'plan') {
-    return { allowed: true, reason: 'plan update is allowed during synthesis' }
-  }
-  return {
-    allowed: false,
-    reason: `effect ${effect.effectKind} is not allowed during Synthesis`,
+  switch (effect.effectKind) {
+    case 'memory':
+      return effect.memoryAccess === 'write'
+        ? { allowed: true, reason: 'memory write is allowed during synthesis' }
+        : {
+            allowed: false,
+            reason: `effect ${effect.effectKind} is not allowed during Synthesis`,
+          }
+    case 'plan':
+      return { allowed: true, reason: 'plan update is allowed during synthesis' }
+    default:
+      return {
+        allowed: false,
+        reason: `effect ${effect.effectKind} is not allowed during Synthesis`,
+      }
   }
 }
 
@@ -444,38 +451,37 @@ function resolveWorkspaceEffect(
     }
   }
 
-  if (toolName === 'velaros_workspace_prepare_edit') {
-    return {
-      effectKind: 'write',
-      canReadArbitrarySource: false,
-      canMutateWorkspace: false,
-      reason: 'prepare workspace transaction',
-      phaseHints: ['Mutate'],
-    }
-  }
-
-  if (toolName === 'velaros_workspace_apply_edit') {
-    return {
-      effectKind: 'write',
-      canReadArbitrarySource: false,
-      canMutateWorkspace: true,
-      transactionScoped: hasTransactionScope(args),
-      scopedTransactionIds: extractTransactionIds(args),
-      reason: 'apply workspace transaction',
-      phaseHints: ['Mutate'],
-    }
-  }
-
-  if (toolName === 'velaros_workspace_rollback') {
-    return {
-      effectKind: 'write',
-      canReadArbitrarySource: false,
-      canMutateWorkspace: true,
-      transactionScoped: hasTransactionScope(args),
-      scopedTransactionIds: extractTransactionIds(args),
-      reason: 'rollback workspace transaction',
-      phaseHints: ['Mutate'],
-    }
+  switch (toolName) {
+    case 'velaros_workspace_prepare_edit':
+      return {
+        effectKind: 'write',
+        canReadArbitrarySource: false,
+        canMutateWorkspace: false,
+        reason: 'prepare workspace transaction',
+        phaseHints: ['Mutate'],
+      }
+    case 'velaros_workspace_apply_edit':
+      return {
+        effectKind: 'write',
+        canReadArbitrarySource: false,
+        canMutateWorkspace: true,
+        transactionScoped: hasTransactionScope(args),
+        scopedTransactionIds: extractTransactionIds(args),
+        reason: 'apply workspace transaction',
+        phaseHints: ['Mutate'],
+      }
+    case 'velaros_workspace_rollback':
+      return {
+        effectKind: 'write',
+        canReadArbitrarySource: false,
+        canMutateWorkspace: true,
+        transactionScoped: hasTransactionScope(args),
+        scopedTransactionIds: extractTransactionIds(args),
+        reason: 'rollback workspace transaction',
+        phaseHints: ['Mutate'],
+      }
+    default:
+      break
   }
 
   if (toolName === 'velaros_workspace_diff') {

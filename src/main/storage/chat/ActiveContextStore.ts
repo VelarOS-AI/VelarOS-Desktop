@@ -606,22 +606,23 @@ class ActiveContextStore {
     }
 
     if (decision.decision === 'accept') {
-      if (decision.action === 'suggest-archive') {
-        return {
-          ...artifact,
-          status: 'archived',
-          metadata,
-          updatedAt: now,
-        }
-      }
-
-      if (decision.action === 'suggest-complete') {
-        return {
-          ...artifact,
-          status: 'completed',
-          metadata,
-          updatedAt: now,
-        }
+      switch (decision.action) {
+        case 'suggest-archive':
+          return {
+            ...artifact,
+            status: 'archived',
+            metadata,
+            updatedAt: now,
+          }
+        case 'suggest-complete':
+          return {
+            ...artifact,
+            status: 'completed',
+            metadata,
+            updatedAt: now,
+          }
+        default:
+          break
       }
     }
 

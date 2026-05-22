@@ -41,8 +41,14 @@ const log = Log.tag('chat-stream-tool-state')
 const EvidenceLedgerRetentionLimit = 100
 
 function selectEvidencePriority(record: ChatContextEvidenceRecord): number {
-  if (record.importance === 'pinned') return 0
-  if (record.importance === 'high') return 1
+  switch (record.importance) {
+    case 'pinned':
+      return 0
+    case 'high':
+      return 1
+    default:
+      break
+  }
   if (record.lifecycle === 'pinned' || record.lifecycle === 'reread-required') return 2
   return 3
 }

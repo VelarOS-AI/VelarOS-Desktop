@@ -298,12 +298,13 @@ class CodingContextCoordinator {
         this.resolveRecallBudget(promptText, memoryMode, wantsMemory, wantsBroadContext)
       )
 
-    if (thinkingDepthPolicy === 'off') {
-      return createPolicy('off', 'thinking-depth-fast')
-    }
-
-    if (thinkingDepthPolicy === 'deep') {
-      return createPolicy('deep', 'thinking-depth-deep')
+    switch (thinkingDepthPolicy) {
+      case 'off':
+        return createPolicy('off', 'thinking-depth-fast')
+      case 'deep':
+        return createPolicy('deep', 'thinking-depth-deep')
+      default:
+        break
     }
 
     if (!wantsMemory && !wantsBroadContext && isTrivialInput) {
@@ -352,47 +353,46 @@ class CodingContextCoordinator {
     reason: string,
     recallBudget: CodingContextRecallBudget
   ): CodingContextCollectionPolicy {
-    if (memoryMode === 'off') {
-      return {
-        memoryMode,
-        reason,
-        recallBudget,
-        projectMemory: false,
-        taskMemory: false,
-        structuralPaths: false,
-        sessionMemory: false,
-        knowledge: false,
-        codeKnowledge: false,
-        verificationPlan: true,
-      }
-    }
-
-    if (memoryMode === 'scoped') {
-      return {
-        memoryMode,
-        reason,
-        recallBudget,
-        projectMemory: true,
-        taskMemory: true,
-        structuralPaths: true,
-        sessionMemory: false,
-        knowledge: false,
-        codeKnowledge: false,
-        verificationPlan: true,
-      }
-    }
-
-    return {
-      memoryMode,
-      reason,
-      recallBudget,
-      projectMemory: true,
-      taskMemory: true,
-      structuralPaths: true,
-      sessionMemory: true,
-      knowledge: true,
-      codeKnowledge: true,
-      verificationPlan: true,
+    switch (memoryMode) {
+      case 'off':
+        return {
+          memoryMode,
+          reason,
+          recallBudget,
+          projectMemory: false,
+          taskMemory: false,
+          structuralPaths: false,
+          sessionMemory: false,
+          knowledge: false,
+          codeKnowledge: false,
+          verificationPlan: true,
+        }
+      case 'scoped':
+        return {
+          memoryMode,
+          reason,
+          recallBudget,
+          projectMemory: true,
+          taskMemory: true,
+          structuralPaths: true,
+          sessionMemory: false,
+          knowledge: false,
+          codeKnowledge: false,
+          verificationPlan: true,
+        }
+      default:
+        return {
+          memoryMode,
+          reason,
+          recallBudget,
+          projectMemory: true,
+          taskMemory: true,
+          structuralPaths: true,
+          sessionMemory: true,
+          knowledge: true,
+          codeKnowledge: true,
+          verificationPlan: true,
+        }
     }
   }
 

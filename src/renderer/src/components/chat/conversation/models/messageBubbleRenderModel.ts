@@ -94,43 +94,28 @@ export function getVisibleMessageBlocks(
 }
 
 export function hasVisibleSegmentContent(segment: ToolRenderSegment): boolean {
-  if (segment.kind === 'tool-group') {
-    return !segment.blocks.isEmpty
+  switch (segment.kind) {
+    case 'tool-group':
+      return !segment.blocks.isEmpty
+    case 'merged-tool':
+      return !segment.group.blocks.isEmpty
+    case 'block':
+      break
   }
 
-  if (segment.kind === 'merged-tool') {
-    return !segment.group.blocks.isEmpty
+  switch (segment.block.type) {
+    case 'tool-call':
+    case 'system-tool-install-suggestion':
+    case 'capability-auto-approval':
+    case 'plugin-enable-suggestion':
+    case 'workspace-switch-suggestion':
+    case 'memory-save-card':
+      return true
+    case 'workspace-auto-approval':
+      return false
+    default:
+      return !segment.block.text.isBlank
   }
-
-  if (segment.block.type === 'tool-call') {
-    return true
-  }
-
-  if (segment.block.type === 'system-tool-install-suggestion') {
-    return true
-  }
-
-  if (segment.block.type === 'capability-auto-approval') {
-    return true
-  }
-
-  if (segment.block.type === 'plugin-enable-suggestion') {
-    return true
-  }
-
-  if (segment.block.type === 'workspace-switch-suggestion') {
-    return true
-  }
-
-  if (segment.block.type === 'memory-save-card') {
-    return true
-  }
-
-  if (segment.block.type === 'workspace-auto-approval') {
-    return false
-  }
-
-  return !segment.block.text.isBlank
 }
 
 export function getStreamingTextSegmentKey(segments: ToolRenderSegment[]): string | undefined {
@@ -145,17 +130,16 @@ function getToolBlocksFromRenderSegment(
   segment: ToolRenderSegment,
   isExcludedToolCall: ToolActivitySummaryExclusionPredicate = isToolActivitySummaryExcludedToolCall
 ): ToolCallBlockType[] {
-  if (segment.kind === 'tool-group') {
-    return segment.blocks.filter((block) => !isExcludedToolCall(block))
+  switch (segment.kind) {
+    case 'tool-group':
+      return segment.blocks.filter((block) => !isExcludedToolCall(block))
+    case 'merged-tool':
+      return segment.group.blocks.filter((block) => !isExcludedToolCall(block))
+    case 'block':
+      return segment.block.type === 'tool-call' && !isExcludedToolCall(segment.block)
+        ? [segment.block]
+        : []
   }
-
-  if (segment.kind === 'merged-tool') {
-    return segment.group.blocks.filter((block) => !isExcludedToolCall(block))
-  }
-
-  return segment.block.type === 'tool-call' && !isExcludedToolCall(segment.block)
-    ? [segment.block]
-    : []
 }
 
 export function buildMessageRenderSegments(

@@ -431,17 +431,16 @@ class ToolBroker {
       return null
     }
 
-    if (target.kind === 'project' && target.rootPath?.trim()) {
-      return target.rootPath
+    switch (target.kind) {
+      case 'project':
+        return target.rootPath?.trim() ? target.rootPath : null
+      case 'session':
+        return (
+          target.rootPath?.trim() || this.workspaceRootService.getSessionRootPath(parentSessionId)
+        )
+      default:
+        return null
     }
-
-    if (target.kind === 'session') {
-      return (
-        target.rootPath?.trim() || this.workspaceRootService.getSessionRootPath(parentSessionId)
-      )
-    }
-
-    return null
   }
 
   /** 浏览器节点复用父 browser session，其余节点默认使用自身 session。 */

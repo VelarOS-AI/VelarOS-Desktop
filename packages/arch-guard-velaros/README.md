@@ -91,7 +91,7 @@ The old monolithic `velaros/code-style-guardrails` was split into 32 focused che
 | `velaros/code-style/forbid-classname-join-array`        | JSX `className={[\`a\`,\`b\`].join(' ')}` — use CSS Module / shared styles instead          |
 | `velaros/code-style/forbid-manual-core-extensions-import` | forbid `@velaros/core/extensions` / `@shared/extensions` outside app entry allowlist — load once from canonical entry |
 | `velaros/code-style/forbid-iszh-locale-copy-ternary`   | `isZh ? '…' : '…'` copy — use `useI18n().t(...)` + message tables                          |
-| `velaros/code-style/prefer-table-branching`             | （建议 / `info`）`if (x === 'a') ... else if ...` → ternary / switch / table lookup      |
+| `velaros/code-style/prefer-table-branching`             | （建议 / `info`）同一 discriminant 的多个显式 `if (x === 'a') ...` 分支 → switch / table lookup；单个 guard/default 不提示 |
 | `velaros/code-style/prefer-prototype-extensions`        | `.length` 空/非空比较（含 `> 0`、`!xs.length`）→ **`.isEmpty`** / **`!.isEmpty`**（可 `--fix`，`?.length` 除外） |
 | `velaros/code-style/require-error-logging`              | silent `catch {}` blocks (must log, rethrow, or return an `ErrorResult`)                   |
 | `velaros/code-style/forbid-field-remap`                 | manually copying ≥8 same-name fields from one object literal (use spread / a mapper file)  |

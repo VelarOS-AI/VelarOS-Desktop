@@ -172,13 +172,11 @@ function getMessagePlainText(message: ChatMessage): string {
 }
 
 function shouldSkipAssistantForAutoMemory(message: ChatMessage): boolean {
-  return message.blocks.some((block) => {
-    if (block.type === 'memory-save-card') {
-      return true
-    }
-
-    return block.type === 'tool-call' && block.toolName === 'save_memory' && !block.error
-  })
+  return message.blocks.some(
+    (block) =>
+      block.type === 'memory-save-card' ||
+      (block.type === 'tool-call' && block.toolName === 'save_memory' && !block.error)
+  )
 }
 
 function countCompletedQaTurns(

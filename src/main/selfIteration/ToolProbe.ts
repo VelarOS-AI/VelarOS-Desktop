@@ -271,18 +271,19 @@ function buildToolProbeNextActions(
   toolName: string,
   error: Nullable<string>
 ): string[] {
-  if (status === 'passed') {
-    return [
-      `外部 AI 可以把 ${toolName} 标记为当前会话配置下可用，并继续用同一参数面排查内部 AI 的执行链路。`,
-      '如需验证插件能力，请换用对应 pluginProfile 后再次 probe，而不是只看静态工具清单。',
-    ]
-  }
-
-  if (status === 'blocked') {
-    return [
-      '先确认本次 probe 是否确实需要高风险能力；需要时显式传入 full-access 权限配置和 allowHighRisk。',
-      `修复内部 AI 前，外部 AI 应先把 ${toolName} 的可见性、插件配置或权限边界调整到可执行状态。`,
-    ]
+  switch (status) {
+    case 'passed':
+      return [
+        `外部 AI 可以把 ${toolName} 标记为当前会话配置下可用，并继续用同一参数面排查内部 AI 的执行链路。`,
+        '如需验证插件能力，请换用对应 pluginProfile 后再次 probe，而不是只看静态工具清单。',
+      ]
+    case 'blocked':
+      return [
+        '先确认本次 probe 是否确实需要高风险能力；需要时显式传入 full-access 权限配置和 allowHighRisk。',
+        `修复内部 AI 前，外部 AI 应先把 ${toolName} 的可见性、插件配置或权限边界调整到可执行状态。`,
+      ]
+    default:
+      break
   }
 
   return [

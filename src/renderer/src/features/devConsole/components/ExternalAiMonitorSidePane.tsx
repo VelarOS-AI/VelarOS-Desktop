@@ -75,24 +75,26 @@ function toneClass(tone: SelfIterationSupervisorLaneTone): string | undefined {
   }
 }
 
+function iconForTone(tone: SelfIterationSupervisorLaneTone): Nullable<ReactElement> {
+  switch (tone) {
+    case 'success':
+      return <CheckCircleIcon size={16} weight="fill" />
+    case 'error':
+      return <WarningCircleIcon size={16} weight="fill" />
+    default:
+      return null
+  }
+}
+
 function iconForMessage(item: ExternalAiMonitorMessage): ReactElement {
-  if (item.kind === 'directive') {
-    return <ChatCircleTextIcon size={16} />
+  switch (item.kind) {
+    case 'directive':
+      return <ChatCircleTextIcon size={16} />
+    case 'control':
+      return iconForTone(item.tone) ?? <FlowArrowIcon size={16} />
+    default:
+      return iconForTone(item.tone) ?? <ListChecksIcon size={16} />
   }
-
-  if (item.tone === 'success') {
-    return <CheckCircleIcon size={16} weight="fill" />
-  }
-
-  if (item.tone === 'error') {
-    return <WarningCircleIcon size={16} weight="fill" />
-  }
-
-  if (item.kind === 'control') {
-    return <FlowArrowIcon size={16} />
-  }
-
-  return <ListChecksIcon size={16} />
 }
 
 function badgeVariantForTone(

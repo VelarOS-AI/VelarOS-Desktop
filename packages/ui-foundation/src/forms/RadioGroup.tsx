@@ -5,7 +5,6 @@ import React, {
   type ReactElement,
   useContext,
   useId,
-  useMemo,
 } from 'react'
 import { cva,type VariantProps } from 'class-variance-authority'
 
@@ -74,15 +73,12 @@ export const RadioGroup = memo(
   }: RadioGroupProps): ReactElement => {
     const id = useId()
     const name = nameProp ?? `radio-group-${id}`
-    const store = useMemo(
-      (): RadioGroupContextValue => ({
-        value,
-        onValueChange,
-        name,
-        disabled,
-      }),
-      [value, onValueChange, name, disabled]
-    )
+    const store: RadioGroupContextValue = {
+      value,
+      onValueChange,
+      name,
+      disabled,
+    }
 
     return (
       <RadioGroupContext.Provider value={store}>

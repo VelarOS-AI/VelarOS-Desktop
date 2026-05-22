@@ -45,18 +45,20 @@ const WebSearchProviderEnvName = 'VELAROS_WEB_SEARCH_PROVIDER'
 function resolveTavilyTransport(): TavilyTransport {
   const configured = String(process.env[WebSearchProviderEnvName] || '').trim().toLowerCase()
 
-  if (!configured || configured === 'airjelly') {
+  if (!configured) {
     return 'airjelly'
   }
 
-  if (configured === 'tavily') {
-    return 'tavily'
+  switch (configured) {
+    case 'airjelly':
+    case 'tavily':
+      return configured
+    default:
+      throw new AppError(
+        'VALIDATION',
+        `${WebSearchProviderEnvName} only supports "airjelly" or "tavily".`
+      )
   }
-
-  throw new AppError(
-    'VALIDATION',
-    `${WebSearchProviderEnvName} only supports "airjelly" or "tavily".`
-  )
 }
 
 function getTavilyApiKey(): string {
@@ -75,11 +77,9 @@ async function fetchTavily<T>(
   signal?: AbortSignal,
   transport: TavilyTransport = resolveTavilyTransport()
 ): Promise<T> {
-  if (transport === 'tavily') {
-    return fetchTavilyApi<T>(path, body, signal)
-  }
-
-  return fetchTavilyGateway<T>(path, body, signal)
+  return transport === 'tavily'
+    ? fetchTavilyApi<T>(path, body, signal)
+    : fetchTavilyGateway<T>(path, body, signal)
 }
 
 /** 通过 AirJelly Gateway 调用 Tavily，复用现有登录、JWT 和签名链路。 */

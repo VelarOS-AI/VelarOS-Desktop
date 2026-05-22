@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Result } from '@shared/result'
 import type {
@@ -334,32 +334,17 @@ export function useSelfIterationLedger({
     loadSnapshot,
   })
 
-  return useMemo(
-    () => ({
-      snapshot,
-      activeRun,
-      events,
-      isLoading,
-      isMutating,
-      error,
-      refresh,
-      ensureRun,
-      appendEvent,
-      abortRun,
-      updateRun,
-    }),
-    [
-      abortRun,
-      activeRun,
-      appendEvent,
-      ensureRun,
-      error,
-      events,
-      isLoading,
-      isMutating,
-      refresh,
-      snapshot,
-      updateRun,
-    ]
-  )
+  return {
+    snapshot,
+    activeRun,
+    events,
+    isLoading,
+    isMutating,
+    error,
+    refresh,
+    ensureRun,
+    appendEvent,
+    abortRun,
+    updateRun,
+  }
 }

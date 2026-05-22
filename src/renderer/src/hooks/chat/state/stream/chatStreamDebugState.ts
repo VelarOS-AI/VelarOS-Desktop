@@ -14,20 +14,21 @@ export function applyDebugPayloadToSession(
   payload: StreamDebugPayload,
   clientRequest: Nullable<SerializedMessage[]>
 ): ChatSession {
-  if (payload.kind === 'assistant-raw') {
-    return {
-      ...session,
-      updatedAt: Date.now(),
-      turnContexts: appendAssistantRaw(session.turnContexts, payload),
-    }
-  }
-
-  if (payload.kind === 'execution-graph') {
-    return {
-      ...session,
-      updatedAt: Date.now(),
-      executionGraph: payload,
-    }
+  switch (payload.kind) {
+    case 'assistant-raw':
+      return {
+        ...session,
+        updatedAt: Date.now(),
+        turnContexts: appendAssistantRaw(session.turnContexts, payload),
+      }
+    case 'execution-graph':
+      return {
+        ...session,
+        updatedAt: Date.now(),
+        executionGraph: payload,
+      }
+    default:
+      break
   }
 
   const model = payload.roleRuntimeModel?.model ?? session.selectedModel

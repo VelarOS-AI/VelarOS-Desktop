@@ -387,12 +387,13 @@ class MemoryService {
     answer: string
   ): Nullable<string> {
     const valueAnalysis = analyzeAutoMemoryValue(question, answer)
-    if (valueAnalysis.skipReason === 'explicit-no-memory') {
-      return '用户明确要求不要自动记忆，已跳过本轮写入。'
-    }
-
-    if (valueAnalysis.skipReason === 'sensitive-secret') {
-      return '这轮问答包含疑似凭据或敏感令牌，已跳过自动记忆。'
+    switch (valueAnalysis.skipReason) {
+      case 'explicit-no-memory':
+        return '用户明确要求不要自动记忆，已跳过本轮写入。'
+      case 'sensitive-secret':
+        return '这轮问答包含疑似凭据或敏感令牌，已跳过自动记忆。'
+      default:
+        break
     }
 
     const conversationTurnCount = this.getAutoMemoryConversationTurnCount(input)

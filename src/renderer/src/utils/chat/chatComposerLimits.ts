@@ -60,7 +60,7 @@ function isChatComposerImageFile(file: File): boolean {
   return file.type.startsWith('image/')
 }
 
-function getImageAttachmentLimitViolation(
+export function getImageAttachmentLimitViolation(
   files: readonly File[]
 ): Nullable<ChatComposerLimitViolation> {
   let totalBytes = 0
@@ -90,12 +90,6 @@ function getImageAttachmentLimitViolation(
   }
 
   return null
-}
-
-export function getChatComposerAttachmentLimitViolation(
-  files: readonly File[]
-): Nullable<ChatComposerLimitViolation> {
-  return getImageAttachmentLimitViolation(files)
 }
 
 export function getChatComposerDraftLimitViolation({

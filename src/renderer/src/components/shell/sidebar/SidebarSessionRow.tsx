@@ -74,7 +74,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   const isDeletingThisSession = deletingSessionId === session.id
   const isDeleteActionDisabled = isDeleteDisabled || isPresent(deletingSessionId)
   const isEmptySession =
-    session.messages.length === 0 && (session.messagePaging?.totalCount ?? 0) === 0
+    session.messages.isEmpty && (session.messagePaging?.totalCount ?? 0) === 0
   const hasFolderTargets = folders.length > 0
 
   useEffect(() => {

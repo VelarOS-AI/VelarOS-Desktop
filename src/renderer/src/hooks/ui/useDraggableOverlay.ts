@@ -199,16 +199,13 @@ export function useDraggableOverlay<TElement extends HTMLElement = HTMLElement>(
     }
   }, [position])
 
-  const handleProps = useMemo(
-    () => ({
-      onPointerDown: handlePointerDown,
-      onPointerMove: handlePointerMove,
-      onPointerUp: handlePointerEnd,
-      onPointerCancel: handlePointerEnd,
-      onLostPointerCapture: handlePointerEnd,
-    }),
-    [handlePointerDown, handlePointerEnd, handlePointerMove]
-  )
+  const handleProps = {
+    onPointerDown: handlePointerDown,
+    onPointerMove: handlePointerMove,
+    onPointerUp: handlePointerEnd,
+    onPointerCancel: handlePointerEnd,
+    onLostPointerCapture: handlePointerEnd,
+  }
 
   return {
     elementRef,

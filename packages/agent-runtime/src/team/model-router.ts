@@ -410,11 +410,7 @@ class TeamRouter {
       return [...others, chatProvider]
     }
 
-    if (strategy === 'fast') {
-      // fast 策略优先复用 chat provider，减少路由开销和配置要求。
-      return [chatProvider, ...others]
-    }
-
+    // fast 和默认策略都优先复用 chat provider，减少路由开销和配置要求。
     return [chatProvider, ...others]
   }
 

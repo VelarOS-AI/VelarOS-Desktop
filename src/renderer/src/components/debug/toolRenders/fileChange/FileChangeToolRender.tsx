@@ -156,30 +156,19 @@ const FileChangeToolRender = memo(
       () => (preview ? buildFileDiffSummary(preview.beforeContent, preview.afterContent) : null),
       [preview]
     )
-    const entry = useMemo<FileChangeSummaryListEntry>(
-      () => ({
-        key: entryKey,
-        path,
-        added: diffSummary?.added ?? 0,
-        removed: diffSummary?.removed ?? 0,
-        diffSummaries: diffSummary ? [diffSummary] : [],
-        changeIds: change?.changeId ? [change.changeId] : [],
-        disabled: !diffSummary,
-        rolledBack:!!preview?.rolledBack,
-        isToggling: isTogglingChange,
-        addedLabel: isLoadingPreview && change?.changeId && !diffSummary ? '+...' : undefined,
-        removedLabel: isLoadingPreview && change?.changeId && !diffSummary ? '-...' : undefined,
-      }),
-      [
-        change?.changeId,
-        diffSummary,
-        entryKey,
-        isLoadingPreview,
-        isTogglingChange,
-        path,
-        preview?.rolledBack,
-      ]
-    )
+    const entry: FileChangeSummaryListEntry = {
+      key: entryKey,
+      path,
+      added: diffSummary?.added ?? 0,
+      removed: diffSummary?.removed ?? 0,
+      diffSummaries: diffSummary ? [diffSummary] : [],
+      changeIds: change?.changeId ? [change.changeId] : [],
+      disabled: !diffSummary,
+      rolledBack: !!preview?.rolledBack,
+      isToggling: isTogglingChange,
+      addedLabel: isLoadingPreview && change?.changeId && !diffSummary ? '+...' : undefined,
+      removedLabel: isLoadingPreview && change?.changeId && !diffSummary ? '-...' : undefined,
+    }
     const detail = block.error
       ? getErrorMessage(block.error, t('chat.fileChangeErrorFallback'))
       : formatPathForDisplay

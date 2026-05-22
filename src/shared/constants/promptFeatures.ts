@@ -266,11 +266,7 @@ export function getRequiredPromptFeatureForTool(
   toolName: string,
   categoryId: ToolCategoryId
 ): Nullable<ChatPromptFeatureId> {
-  if (categoryId === 'browser') {
-    return 'browser'
-  }
-
-  return toNullable(PromptFeatureToolRequirementMap.get(toolName))
+  return categoryId === 'browser' ? 'browser' : toNullable(PromptFeatureToolRequirementMap.get(toolName))
 }
 
 export function getPromptFeatureLabel(feature: ChatPromptFeatureId): string {

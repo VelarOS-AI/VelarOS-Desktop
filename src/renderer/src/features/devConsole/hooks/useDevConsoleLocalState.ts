@@ -115,13 +115,10 @@ export function useDevConsoleLocalState(
     () => store.draftsBySession[sessionId] ?? createDevConsoleInitialDraftState(),
     [sessionId, store.draftsBySession]
   )
-  const state = useMemo(
-    () => ({
-      ...store.shared,
-      draft,
-    }),
-    [draft, store.shared]
-  )
+  const state: DevConsoleLocalStateSnapshot = {
+    ...store.shared,
+    draft,
+  }
 
   const setState = useCallback<DevConsoleLocalStateSetter>(
     (patch): void => {

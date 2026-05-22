@@ -2,7 +2,7 @@
  * Browser workspace slice for chat — dependency tree:
  *
  *   useChatBrowserWorkspaceSurface
- *   ├─ useMemo (`deriveChatBrowserSiteUrls`, navigation snapshot)
+ *   ├─ useMemo (`deriveChatBrowserSiteUrls`)
  *   ├─ useMemoizedFn (open/select → enterBrowserSite)
  *   └─ useBrowserPageStage
  */
@@ -36,13 +36,10 @@ export function useChatBrowserWorkspaceSurface({
     () => deriveChatBrowserSiteUrls(browserContext, persistedBrowserSiteUrls),
     [browserContext, persistedBrowserSiteUrls]
   )
-  const browserNavigationHistory = useMemo(
-    () => ({
-      entries: persistedBrowserNavigationHistory,
-      index: persistedBrowserNavigationHistoryIndex,
-    }),
-    [persistedBrowserNavigationHistory, persistedBrowserNavigationHistoryIndex]
-  )
+  const browserNavigationHistory = {
+    entries: persistedBrowserNavigationHistory,
+    index: persistedBrowserNavigationHistoryIndex,
+  }
   const stage = useBrowserPageStage({
     sessionId,
     browserContext,

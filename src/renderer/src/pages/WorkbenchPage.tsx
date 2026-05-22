@@ -426,13 +426,10 @@ function StandaloneWorkbenchPage({
       }),
     [workbench.normalizedSearchQuery, workbench.openTabs, workbench.projectIndexResult?.files]
   )
-  const shellStyle = useMemo(
-    () => ({
-      ...layout.style,
-      ...workbenchPreferences.style,
-    }),
-    [layout.style, workbenchPreferences.style]
-  )
+  const shellStyle = {
+    ...layout.style,
+    ...workbenchPreferences.style,
+  }
   const aiIndexDecision = useMemo(
     () =>
       workbench.activeProject

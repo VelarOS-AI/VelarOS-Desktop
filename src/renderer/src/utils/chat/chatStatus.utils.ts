@@ -126,37 +126,28 @@ function getChatStatusDetail(runtime: ChatRuntimeState, t: Translate): string | 
     return t(TEAM_PHASE_LABEL_KEYS[runtime.teamPhase])
   }
 
-  if (runtime.status === 'running' && runtime.activeTurn) {
-    return t('status.turn', { count: runtime.activeTurn })
+  switch (runtime.status) {
+    case 'running':
+      return runtime.activeTurn ? t('status.turn', { count: runtime.activeTurn }) : undefined
+    case 'completed':
+    case 'max-steps':
+      return runtime.completedTurns
+        ? t('status.totalTurns', { count: runtime.completedTurns })
+        : undefined
+    case 'aborted':
+      return t('status.stoppedRun')
+    case 'awaiting-confirmation':
+      return (
+        runtime.awaitingConfirmationMessage?.truncate(120) ??
+        t('status.awaitingConfirmationDescription')
+      )
+    case 'awaiting-input':
+      return runtime.awaitingInputQuestion?.truncate(120) ?? t('status.awaitingInputDescription')
+    case 'failed':
+      return runtime.lastError?.truncate(120) ?? t('status.seeErrorInContent')
+    default:
+      return undefined
   }
-
-  if (
-    (runtime.status === 'completed' || runtime.status === 'max-steps') &&
-    runtime.completedTurns
-  ) {
-    return t('status.totalTurns', { count: runtime.completedTurns })
-  }
-
-  if (runtime.status === 'aborted') {
-    return t('status.stoppedRun')
-  }
-
-  if (runtime.status === 'awaiting-confirmation') {
-    return (
-      runtime.awaitingConfirmationMessage?.truncate(120) ??
-      t('status.awaitingConfirmationDescription')
-    )
-  }
-
-  if (runtime.status === 'awaiting-input') {
-    return runtime.awaitingInputQuestion?.truncate(120) ?? t('status.awaitingInputDescription')
-  }
-
-  if (runtime.status === 'failed') {
-    return runtime.lastError?.truncate(120) ?? t('status.seeErrorInContent')
-  }
-
-  return undefined
 }
 
 export function getChatNoticeMeta(

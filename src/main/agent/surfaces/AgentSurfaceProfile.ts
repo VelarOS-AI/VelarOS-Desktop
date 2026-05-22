@@ -246,15 +246,14 @@ function resolveAgentSurfaceId(input: ResolveAgentSurfaceInput): AgentSurfaceId 
     return input.agentSurfaceId
   }
 
-  if (input.developerContext === 'memory-manager') {
-    return 'memory-manager'
+  switch (input.developerContext) {
+    case 'memory-manager':
+      return 'memory-manager'
+    case 'self-iteration-workbench':
+      return 'dev-console'
+    default:
+      return 'chat'
   }
-
-  if (input.developerContext === 'self-iteration-workbench') {
-    return 'dev-console'
-  }
-
-  return 'chat'
 }
 
 function uniqueToolCategories(categories: readonly ToolCategoryId[]): ToolCategoryId[] {

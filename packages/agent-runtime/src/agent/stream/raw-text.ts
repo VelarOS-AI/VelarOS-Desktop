@@ -84,21 +84,24 @@ class RawStreamText {
   }
 
   private extractResponsesReasoningText(record: Record<string, unknown>): string {
-    if (record.type === 'response.reasoning_summary_text.delta') {
-      return this.readReasoningText(record.delta)
+    switch (record.type) {
+      case 'response.reasoning_summary_text.delta':
+        return this.readReasoningText(record.delta)
+      case 'response.output_item.done':
+        return this.extractResponseReasoningItemText(record.item)
+      default:
+        return ''
     }
-
-    if (record.type === 'response.output_item.done') {
-      return this.extractResponseReasoningItemText(record.item)
-    }
-
-    return ''
   }
 
   private extractAnthropicReasoningText(record: Record<string, unknown>): string {
     const type = record.type
-    if (type !== 'content_block_delta' && type !== 'content_block_start') {
-      return ''
+    switch (type) {
+      case 'content_block_delta':
+      case 'content_block_start':
+        break
+      default:
+        return ''
     }
 
     const delta =isPlainObject(record.delta)
@@ -142,25 +145,26 @@ class RawStreamText {
 
   private extractResponsesVisibleText(record: Record<string, unknown>): string {
     const type = record.type
-    if (type === 'response.output_text.delta' || type === 'response.refusal.delta') {
-      return this.readVisibleText(record.delta)
+    switch (type) {
+      case 'response.output_text.delta':
+      case 'response.refusal.delta':
+        return this.readVisibleText(record.delta)
+      case 'response.output_item.done':
+        return this.extractResponseOutputItemText(record.item)
+      default:
+        return ''
     }
-
-    if (type === 'response.output_item.done') {
-      return this.extractResponseOutputItemText(record.item)
-    }
-
-    return ''
   }
 
   private extractAnthropicVisibleText(record: Record<string, unknown>): string {
     const type = record.type
-    if (
-      type !== 'content_block_delta' &&
-      type !== 'content_block_start' &&
-      type !== 'message_start'
-    ) {
-      return ''
+    switch (type) {
+      case 'content_block_delta':
+      case 'content_block_start':
+      case 'message_start':
+        break
+      default:
+        return ''
     }
 
     const delta =isPlainObject(record.delta)
@@ -175,19 +179,18 @@ class RawStreamText {
     const deltaType =isString(delta?.type) ? delta.type : null
     const contentBlockType =isString(contentBlock?.type) ? contentBlock.type : null
 
-    if (type === 'content_block_delta') {
-      return deltaType === 'text_delta' || isNull(deltaType)
-        ? this.readVisibleText(delta?.text)
-        : ''
+    switch (type) {
+      case 'content_block_delta':
+        return deltaType === 'text_delta' || isNull(deltaType)
+          ? this.readVisibleText(delta?.text)
+          : ''
+      case 'content_block_start':
+        return contentBlockType === 'text' || isNull(contentBlockType)
+          ? this.readVisibleText(contentBlock?.text)
+          : ''
+      default:
+        return this.readVisibleText(message?.content)
     }
-
-    if (type === 'content_block_start') {
-      return contentBlockType === 'text' || isNull(contentBlockType)
-        ? this.readVisibleText(contentBlock?.text)
-        : ''
-    }
-
-    return this.readVisibleText(message?.content)
   }
 
   private extractResponseOutputItemText(item: unknown): string {

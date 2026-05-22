@@ -164,11 +164,8 @@ export function shouldBlockOnVerificationState(
   mode: AutoVerificationMode,
   snapshot: CodingSessionSnapshot
 ): boolean {
-  if (mode === 'off') {
-    return false
-  }
-
   return (
+    mode !== 'off' &&
     !!snapshot.activeVerificationFailure &&
     hasVerificationRelevantModifiedPaths(snapshot.modifiedPaths)
   )

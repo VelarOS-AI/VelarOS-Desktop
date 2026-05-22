@@ -190,11 +190,13 @@ class BackgroundTasks extends Singleton {
     } catch (error) {
       if (isObject(error) && error && 'code' in error) {
         const code = String(error.code)
-        if (code === 'ESRCH') {
-          return 'exited'
-        }
-        if (code === 'EPERM') {
-          return 'running'
+        switch (code) {
+          case 'ESRCH':
+            return 'exited'
+          case 'EPERM':
+            return 'running'
+          default:
+            break
         }
       }
 

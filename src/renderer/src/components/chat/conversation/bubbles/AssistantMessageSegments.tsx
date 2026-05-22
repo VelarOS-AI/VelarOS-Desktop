@@ -55,28 +55,29 @@ export function AssistantMessageSegments({
     segment: ToolRenderSegment,
     options: { autoCollapseThinking?: boolean } = {}
   ): Nullable<ReactElement> => {
-    if (segment.kind === 'tool-group') {
-      return (
-        <ToolCallGroup
-          key={segment.key}
-          blocks={segment.blocks}
-          sessionId={sessionId}
-          planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
-          formatPathForDisplay={formatPathForDisplay}
-        />
-      )
-    }
-
-    if (segment.kind === 'merged-tool') {
-      return (
-        <MergedToolCallRow
-          key={segment.key}
-          group={segment.group}
-          sessionId={sessionId}
-          planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
-          formatPathForDisplay={formatPathForDisplay}
-        />
-      )
+    switch (segment.kind) {
+      case 'tool-group':
+        return (
+          <ToolCallGroup
+            key={segment.key}
+            blocks={segment.blocks}
+            sessionId={sessionId}
+            planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
+            formatPathForDisplay={formatPathForDisplay}
+          />
+        )
+      case 'merged-tool':
+        return (
+          <MergedToolCallRow
+            key={segment.key}
+            group={segment.group}
+            sessionId={sessionId}
+            planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
+            formatPathForDisplay={formatPathForDisplay}
+          />
+        )
+      case 'block':
+        break
     }
 
     const planUpdateIndex =
@@ -110,16 +111,12 @@ export function AssistantMessageSegments({
     segment: MessageRenderSegment,
     index: number
   ): boolean => {
-    if (segment.kind === 'activity-group') {
-      return !isStreaming || hasStartedTextAfterSegment(messageRenderSegments, index)
-    }
-
-    return (
-      segment.segment.kind === 'block' &&
-      segment.segment.block.type === 'thinking' &&
-      !segment.segment.block.text.isBlank &&
-      (!isStreaming || hasStartedTextAfterSegment(messageRenderSegments, index))
-    )
+    return segment.kind === 'activity-group'
+      ? !isStreaming || hasStartedTextAfterSegment(messageRenderSegments, index)
+      : segment.segment.kind === 'block' &&
+          segment.segment.block.type === 'thinking' &&
+          !segment.segment.block.text.isBlank &&
+          (!isStreaming || hasStartedTextAfterSegment(messageRenderSegments, index))
   }
 
   const renderMessageRenderSegment = (

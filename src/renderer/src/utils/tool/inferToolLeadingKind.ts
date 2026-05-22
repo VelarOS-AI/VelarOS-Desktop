@@ -38,196 +38,146 @@ export type ToolLeadingKind =
   | 'project-metadata'
   | 'generic'
 
-const MEMORY_TOOL_NAMES = new Set<string>([
-  'save_memory',
-  'search_memories',
-  'get_memory',
-  'recall_memory',
-  'browse_memory',
-  'lookup_entity',
-  'get_user_profile',
-])
+type ToolLeadingKindEntry = readonly [toolName: string, kind: ToolLeadingKind]
 
-const KNOWLEDGE_TOOL_NAMES = new Set<string>([
-  'get_knowledge_diagnostics',
-  'sync_knowledge_workspace',
-  'search_knowledge',
-])
+const EXACT_TOOL_LEADING_KIND_ENTRIES: readonly ToolLeadingKindEntry[] = [
+  ['update_plan', 'plan'],
+  ['get_plan', 'plan'],
 
-export function inferToolLeadingKind(toolName: string): ToolLeadingKind {
-  const n = toolName.trim()
-  const lower = n.toLowerCase()
+  ['batch_edit', 'file-change'],
+  ['replace_lines', 'file-change'],
+  ['add_import', 'file-change'],
+  ['write_file', 'file-change'],
+  ['edit_file', 'file-change'],
+  ['delete_file', 'file-change'],
+  ['edit_symbol', 'file-change'],
+  ['velaros_workspace_validate', 'file-change'],
+  ['velaros_workspace_diff', 'file-change'],
 
-  if (lower === 'update_plan' || lower === 'get_plan') {
-    return 'plan'
+  ['web_search', 'search'],
+  ['global_search', 'search'],
+  ['search_memories', 'search'],
+  ['search_knowledge', 'search'],
+  ['search_in_files', 'search'],
+  ['find_files', 'search'],
+  ['find_imports', 'search'],
+  ['find_symbols', 'search'],
+  ['find_unused_exports', 'search'],
+  ['find_references', 'search'],
+  ['find_importers', 'search'],
+  ['list_exports', 'search'],
+  ['analyze_symbol_impact', 'search'],
+  ['list_files', 'search'],
+  ['velaros_workspace_search', 'search'],
+  ['velaros_workspace_list_files', 'search'],
+  ['velaros_workspace_symbols', 'search'],
+
+  ['web_read', 'browse-remote'],
+
+  ['enter_browser_site', 'browser'],
+  ['leave_browser_site', 'browser'],
+  ['get_browser_site_context', 'browser'],
+  ['get_browser_workspace_manifest', 'browser'],
+
+  ['save_memory', 'memory'],
+  ['get_memory', 'memory'],
+  ['recall_memory', 'memory'],
+  ['browse_memory', 'memory'],
+  ['lookup_entity', 'memory'],
+  ['get_user_profile', 'memory'],
+
+  ['get_knowledge_diagnostics', 'knowledge'],
+  ['sync_knowledge_workspace', 'knowledge'],
+
+  ['get_git_commits', 'git'],
+
+  ['produce_artifact', 'artifact'],
+
+  ['show_widget', 'widget'],
+  ['visualize_read_me', 'widget'],
+  ['enable_tool_categories', 'widget'],
+  ['disable_tool_categories', 'widget'],
+  ['view_tool_map', 'widget'],
+
+  ['read_file', 'read-local'],
+  ['read_files', 'read-local'],
+  ['read_any_file', 'read-local'],
+  ['read_symbol', 'read-local'],
+  ['velaros_workspace_read', 'read-local'],
+  ['read_recent_logs', 'read-local'],
+
+  ['suggest_system_tool_install', 'install'],
+
+  ['velaros_workspace_resolve_target', 'workspace-draft'],
+  ['velaros_workspace_build_evidence', 'workspace-draft'],
+
+  ['infer_active_project', 'active-project-infer'],
+  ['summarize_current_dev_environment', 'dev-environment-summary'],
+  ['rescan_project_discovery', 'project-discovery-rescan'],
+  ['manage_workspace_roots', 'workspace-roots-manage'],
+
+  ['discover_projects', 'project-catalog'],
+  ['list_recent_projects', 'project-catalog'],
+
+  ['get_project_info', 'project-metadata'],
+  ['get_project_context', 'project-metadata'],
+
+  ['request_confirmation', 'system-tools'],
+  ['ask_user', 'system-tools'],
+  ['get_system_metrics', 'system-tools'],
+  ['run_verification_plan', 'system-tools'],
+  ['open_path', 'system-tools'],
+  ['reveal_path', 'system-tools'],
+  ['open_application', 'system-tools'],
+  ['refresh_shell_environment', 'system-tools'],
+  ['list_background_tasks', 'system-tools'],
+  ['associate_processes_with_projects', 'system-tools'],
+  ['list_open_ports', 'system-tools'],
+  ['get_session_edit_log', 'system-tools'],
+  ['velaros_workspace_status', 'system-tools'],
+]
+
+const PREFIX_TOOL_LEADING_KIND_ENTRIES: readonly ToolLeadingKindEntry[] = [
+  ['browser_', 'browser'],
+  ['git_', 'git'],
+  ['create_word', 'office-doc'],
+  ['create_presentation', 'office-doc'],
+  ['create_spreadsheet', 'office-doc'],
+  ['convert_word', 'office-doc'],
+  ['convert_pdf_to_word', 'office-doc'],
+  ['create_latex', 'office-doc'],
+  ['edit_pdf_document', 'office-doc'],
+  ['get_system_', 'system-tools'],
+  ['inspect_system', 'system-tools'],
+  ['diagnose_dev_runtime', 'system-tools'],
+]
+
+const EXACT_TOOL_LEADING_KINDS = new Map<string, ToolLeadingKind>(EXACT_TOOL_LEADING_KIND_ENTRIES)
+
+function inferPrefixToolLeadingKind(toolName: string): Nullable<ToolLeadingKind> {
+  for (const [prefix, kind] of PREFIX_TOOL_LEADING_KIND_ENTRIES) {
+    if (toolName.startsWith(prefix)) {
+      return kind
+    }
   }
 
-  if (isCommandToolName(lower)) {
+  return null
+}
+
+export function inferToolLeadingKind(toolName: string): ToolLeadingKind {
+  const normalizedToolName = toolName.trim().toLowerCase()
+
+  if (isCommandToolName(normalizedToolName)) {
     return 'command'
   }
 
-  if (
-    isFileChangeToolName(lower) ||
-    lower === 'batch_edit' ||
-    lower === 'replace_lines' ||
-    lower === 'add_import' ||
-    lower === 'write_file' ||
-    lower === 'edit_file' ||
-    lower === 'delete_file' ||
-    lower === 'edit_symbol'
-  ) {
+  if (isFileChangeToolName(normalizedToolName)) {
     return 'file-change'
   }
 
-  const workspaceTxnTools = ['velaros_workspace_validate', 'velaros_workspace_diff']
-
-  if (workspaceTxnTools.includes(lower)) {
-    return 'file-change'
-  }
-
-  if (
-    lower === 'web_search' ||
-    lower === 'global_search' ||
-    lower === 'search_memories' ||
-    lower === 'search_knowledge' ||
-    lower === 'search_in_files' ||
-    lower === 'find_files' ||
-    lower === 'find_imports' ||
-    lower === 'find_symbols' ||
-    lower === 'find_unused_exports' ||
-    lower === 'find_references' ||
-    lower === 'find_importers' ||
-    lower === 'list_exports' ||
-    lower === 'analyze_symbol_impact' ||
-    lower === 'list_files' ||
-    lower === 'velaros_workspace_search' ||
-    lower === 'velaros_workspace_list_files' ||
-    lower === 'velaros_workspace_symbols'
-  ) {
-    return 'search'
-  }
-
-  if (lower === 'web_read') {
-    return 'browse-remote'
-  }
-
-  if (
-    lower.startsWith('browser_') ||
-    lower === 'enter_browser_site' ||
-    lower === 'leave_browser_site' ||
-    lower === 'get_browser_site_context' ||
-    lower === 'get_browser_workspace_manifest'
-  ) {
-    return 'browser'
-  }
-
-  if (MEMORY_TOOL_NAMES.has(lower)) {
-    return 'memory'
-  }
-
-  if (KNOWLEDGE_TOOL_NAMES.has(lower)) {
-    return 'knowledge'
-  }
-
-  if (lower.startsWith('git_') || lower === 'get_git_commits') {
-    return 'git'
-  }
-
-  if (
-    lower.startsWith('create_word') ||
-    lower.startsWith('create_presentation') ||
-    lower.startsWith('create_spreadsheet') ||
-    lower.startsWith('convert_word') ||
-    lower.startsWith('convert_pdf_to_word') ||
-    lower.startsWith('create_latex') ||
-    lower.startsWith('edit_pdf_document')
-  ) {
-    return 'office-doc'
-  }
-
-  if (lower === 'produce_artifact') {
-    return 'artifact'
-  }
-
-  if (lower === 'show_widget' || lower === 'visualize_read_me') {
-    return 'widget'
-  }
-
-  if (
-    lower === 'read_file' ||
-    lower === 'read_files' ||
-    lower === 'read_any_file' ||
-    lower === 'read_symbol' ||
-    lower === 'velaros_workspace_read' ||
-    lower === 'read_recent_logs'
-  ) {
-    return 'read-local'
-  }
-
-  if (lower === 'suggest_system_tool_install') {
-    return 'install'
-  }
-
-  if (
-    lower === 'velaros_workspace_resolve_target' ||
-    lower === 'velaros_workspace_build_evidence'
-  ) {
-    return 'workspace-draft'
-  }
-
-  if (lower === 'infer_active_project') {
-    return 'active-project-infer'
-  }
-
-  if (lower === 'summarize_current_dev_environment') {
-    return 'dev-environment-summary'
-  }
-
-  if (lower === 'rescan_project_discovery') {
-    return 'project-discovery-rescan'
-  }
-
-  if (lower === 'manage_workspace_roots') {
-    return 'workspace-roots-manage'
-  }
-
-  if (lower === 'discover_projects' || lower === 'list_recent_projects') {
-    return 'project-catalog'
-  }
-
-  if (lower === 'get_project_info' || lower === 'get_project_context') {
-    return 'project-metadata'
-  }
-
-  if (
-    lower === 'request_confirmation' ||
-    lower === 'ask_user' ||
-    lower.startsWith('get_system_') ||
-    lower.startsWith('inspect_system') ||
-    lower.startsWith('diagnose_dev_runtime') ||
-    lower === 'get_system_metrics' ||
-    lower === 'run_verification_plan' ||
-    lower === 'open_path' ||
-    lower === 'reveal_path' ||
-    lower === 'open_application' ||
-    lower === 'refresh_shell_environment' ||
-    lower === 'list_background_tasks' ||
-    lower === 'associate_processes_with_projects' ||
-    lower === 'list_open_ports' ||
-    lower === 'analyze_symbol_impact' ||
-    lower === 'get_session_edit_log' ||
-    lower === 'velaros_workspace_status'
-  ) {
-    return 'system-tools'
-  }
-
-  if (
-    lower === 'enable_tool_categories' ||
-    lower === 'disable_tool_categories' ||
-    lower === 'view_tool_map'
-  ) {
-    return 'widget'
-  }
-
-  return 'generic'
+  return (
+    EXACT_TOOL_LEADING_KINDS.get(normalizedToolName) ??
+    inferPrefixToolLeadingKind(normalizedToolName) ??
+    'generic'
+  )
 }

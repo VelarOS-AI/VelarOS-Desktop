@@ -55,27 +55,25 @@ function formatGuidanceRoutes(locale: string): string {
 export function buildSelfIterationProjectGuidancePrompt(locale: string): string {
   const routeList = formatGuidanceRoutes(locale)
 
-  if (locale === 'en-US') {
-    return [
-      '[Project docs and rules]',
-      'Start every self-iteration loop by recovering context through this route. Inspect the relevant sections before changing code:',
-      routeList,
-      'Workspace: one dev session maps to one self-iteration run and one session worktree branch when the current project needs it.',
-      'Validation: collect screenshot, DOM, console, and runtime-error evidence through the current project validation entrypoints. External AI directives are shown in Supervisor Lane.',
-      'Restart handoff: when main, preload, shared, startup config, or cold-start behavior changes, state the restart requirement in the task report.',
-      'Self-maintenance: if behavior, architecture, prompts, verification policy, or long-lived constraints change, update the matching docs in the same loop.',
-      `Verification: close the loop with \`${SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND}\`; add narrower or broader checks only when the change calls for them.`,
-    ].join('\n')
-  }
-
-  return [
-    '[项目文档与规范]',
-    '每次自我迭代先按这条路线恢复上下文，避免依赖过期记忆。改代码前阅读或复核相关章节：',
-    routeList,
-    '工作区：一个 dev session 对应一轮自我迭代账本；当前项目需要时复用会话 worktree 分支。',
-    '运行验证：通过当前项目验证入口采集截图、DOM、console 和 runtime error 证据；外部 AI 指令显示在 Supervisor Lane。',
-    '重启交接：改动涉及 main、preload、shared、启动配置或冷启动行为时，在任务报告中明确说明重启需求。',
-    '自维护：改动影响行为、架构、提示词、验证策略或长期约束时，同步对应文档。',
-    `验证：收尾前运行 \`${SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND}\`；改动需要时再补充更窄或更广的验证。`,
-  ].join('\n')
+  return locale === 'en-US'
+    ? [
+        '[Project docs and rules]',
+        'Start every self-iteration loop by recovering context through this route. Inspect the relevant sections before changing code:',
+        routeList,
+        'Workspace: one dev session maps to one self-iteration run and one session worktree branch when the current project needs it.',
+        'Validation: collect screenshot, DOM, console, and runtime-error evidence through the current project validation entrypoints. External AI directives are shown in Supervisor Lane.',
+        'Restart handoff: when main, preload, shared, startup config, or cold-start behavior changes, state the restart requirement in the task report.',
+        'Self-maintenance: if behavior, architecture, prompts, verification policy, or long-lived constraints change, update the matching docs in the same loop.',
+        `Verification: close the loop with \`${SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND}\`; add narrower or broader checks only when the change calls for them.`,
+      ].join('\n')
+    : [
+        '[项目文档与规范]',
+        '每次自我迭代先按这条路线恢复上下文，避免依赖过期记忆。改代码前阅读或复核相关章节：',
+        routeList,
+        '工作区：一个 dev session 对应一轮自我迭代账本；当前项目需要时复用会话 worktree 分支。',
+        '运行验证：通过当前项目验证入口采集截图、DOM、console 和 runtime error 证据；外部 AI 指令显示在 Supervisor Lane。',
+        '重启交接：改动涉及 main、preload、shared、启动配置或冷启动行为时，在任务报告中明确说明重启需求。',
+        '自维护：改动影响行为、架构、提示词、验证策略或长期约束时，同步对应文档。',
+        `验证：收尾前运行 \`${SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND}\`；改动需要时再补充更窄或更广的验证。`,
+      ].join('\n')
 }

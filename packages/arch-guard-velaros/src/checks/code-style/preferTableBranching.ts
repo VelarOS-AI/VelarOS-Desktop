@@ -4,25 +4,26 @@ import { defineCheck } from '@velaros/arch-guard'
 
 import { collectCodeStyleFiles, getCachedSourceFile, lineOf, walk } from './_shared'
 
-const TernaryBranchCount = 2
 const SwitchBranchCount = 3
 const TableBranchCount = 5
+const MinExplicitComparisonCount = 2
 
 /**
  * 当一段代码用 `if/else if/else if/...` 或一组连续的 `if (x === 'a') return ...; if (x === 'b') return ...;`
  * 表示"同一个 discriminant 的不同分支"时，应该用更合适的形式表达：
  *
- *  - 2 分支：用 ternary（`cond ? a : b`）
- *  - 3~4 分支：用 switch
+ *  - 单个 if + 默认出口：保留 guard/default 写法
+ *  - 至少两个显式 if 比较后才提示改写
+ *  - 2~4 分支：用 switch
  *  - ≥5 分支：用 table-driven lookup（Map 或对象常量）
  *
  * 合并了旧的两段子规则（else-if 链 + sequential if 链），统一一处实现。
  */
 const preferTableBranching = defineCheck({
   id: 'velaros/code-style/prefer-table-branching',
-  title: 'Prefer table/switch/ternary over repeated equality if-branches',
+  title: 'Prefer table/switch over repeated equality if-branches',
   description:
-    '（建议）同一 discriminant 的多个分支：2 用 ternary、3~4 用 switch、≥5 用 table lookup。非阻断，仅 readability。',
+    '（建议）同一 discriminant 的多个显式 if 分支：2~4 用 switch、≥5 用 table lookup。单个 guard/default 不提示。',
   verifies: [
     '识别 if-else-if 链全部为 `discriminant === literal` 的形态并报告。',
     '识别同层连续多个 `if (discriminant === literal)` 的形态并报告。',
@@ -70,13 +71,12 @@ interface BranchingChain {
   branchCount: number
   caseTexts: string[]
   discriminantText: string
-  kind: 'ternary' | 'switch' | 'table'
+  kind: 'switch' | 'table'
   firstNode: ts.Node
 }
 
 const GuidanceByKind: Record<BranchingChain['kind'], string> = {
-  ternary: 'Use a ternary expression for two-outcome mappings.',
-  switch: 'Use switch for three or four outcomes.',
+  switch: 'Use switch for repeated explicit outcomes.',
   table: 'Use a table-driven lookup for five or more outcomes.',
 }
 
@@ -137,8 +137,7 @@ function isSimpleExit(statement: ts.Statement | undefined): boolean {
 
 function classifyChain(branchCount: number, hasDefault: boolean): BranchingChain['kind'] | undefined {
   if (branchCount >= TableBranchCount) return 'table'
-  if (branchCount >= SwitchBranchCount) return 'switch'
-  if (branchCount === TernaryBranchCount && hasDefault) return 'ternary'
+  if (branchCount >= SwitchBranchCount || !hasDefault) return 'switch'
   return undefined
 }
 
@@ -166,6 +165,8 @@ function collectElseIfChain(sourceFile: ts.SourceFile, ifStatement: ts.IfStateme
     hasDefault = true
     break
   }
+
+  if (comparisons.length < MinExplicitComparisonCount) return undefined
 
   const branchCount = comparisons.length + (hasDefault ? 1 : 0)
   const kind = classifyChain(branchCount, hasDefault)
@@ -232,6 +233,8 @@ function collectSequentialChainAt(
   if (i < statements.length && isSimpleExit(statements[i])) {
     hasDefault = true
   }
+  if (comparisons.length < MinExplicitComparisonCount) return undefined
+
   const branchCount = comparisons.length + (hasDefault ? 1 : 0)
   const kind = classifyChain(branchCount, hasDefault)
   if (!kind) return undefined

@@ -98,15 +98,15 @@ export function ChatInputQueuePanel({
   }
 
   function renderQueuedDraftStatus(index: number): string {
-    if (isQueueDraining && index === 0) {
-      return t('chat.composerQueueDispatching')
+    if (index !== 0) {
+      return t('chat.composerQueueQueued')
     }
 
-    if (index === 0) {
-      return isStreaming ? t('chat.composerQueueWaiting') : t('chat.composerQueueNext')
-    }
-
-    return t('chat.composerQueueQueued')
+    return isQueueDraining
+      ? t('chat.composerQueueDispatching')
+      : isStreaming
+        ? t('chat.composerQueueWaiting')
+        : t('chat.composerQueueNext')
   }
 
   if (!queuedDrafts.length) {

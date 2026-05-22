@@ -2,7 +2,7 @@ import { type MutableRefObject, type RefObject, useEffect, useRef } from 'react'
 
 import {
   type ChatComposerLimitViolation,
-  getChatComposerAttachmentLimitViolation,
+  getImageAttachmentLimitViolation,
 } from '@utils/chat/chatComposerLimits'
 
 import { mergeChatInputFiles, normalizeIncomingFile } from './chatInputUtils'
@@ -54,7 +54,7 @@ export function useChatInputFileAttachments({
     }
 
     const mergedFiles = mergeChatInputFiles(files, normalizedFiles)
-    const violation = getChatComposerAttachmentLimitViolation(mergedFiles)
+    const violation = getImageAttachmentLimitViolation(mergedFiles)
     if (violation) {
       onAttachmentLimitViolation?.(violation)
       return
