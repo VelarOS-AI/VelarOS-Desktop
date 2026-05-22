@@ -8,6 +8,15 @@ interface SidebarSessionTitleLabels {
   dev: string
 }
 
+export const SidebarSessionKeyboardItemAttribute = 'data-sidebar-session-keyboard-item'
+
+export function getSidebarSessionKeyboardItemId(
+  kind: 'folder' | 'session',
+  id: string
+): string {
+  return `${kind}:${id}`
+}
+
 export interface SidebarControl {
   activePageId: PageId
   onNavigate: (page: PageId) => void

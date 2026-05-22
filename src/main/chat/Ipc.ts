@@ -24,6 +24,7 @@ import type {
   ChatSendRequest,
   ChatSessionWorkspacePayloadSnapshot,
   ChatStreamSnapshotRequest,
+  ChatTranslateThinkingRequest,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
 } from '@shared/types'
@@ -68,6 +69,12 @@ class ChatIpc extends IpcEndpoint {
       const win = BrowserWindow.fromWebContents(event.sender)
       this.chatService.handleAbort((toNullable(win?.id)), payload)
     })
+
+    this.handleResult(
+      IpcChannel.Chat_TranslateThinking,
+      (_event, payload: ChatTranslateThinkingRequest) =>
+        this.chatService.handleTranslateThinking(payload)
+    )
 
     this.handleResult(
       IpcChannel.Chat_CompactContext,

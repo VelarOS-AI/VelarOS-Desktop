@@ -34,11 +34,11 @@
 }
 
 .root.dragActive {
-  border-color: rgba(37, 99, 235, 0.24);
-  background: radial-gradient(circle at top, rgba(96, 165, 250, 0.12), transparent 56%), #ffffff;
+  border-color: rgba(var(--status-blue-rgb), 0.24);
+  background: radial-gradient(circle at top, rgba(var(--status-blue-muted-rgb), 0.12), transparent 56%), #ffffff;
   box-shadow:
-    0 0 0 1px rgba(37, 99, 235, 0.08),
-    0 14px 36px rgba(37, 99, 235, 0.12);
+    0 0 0 1px rgba(var(--status-blue-rgb), 0.08),
+    0 14px 36px rgba(var(--status-blue-rgb), 0.12);
 }
 
 .rootCompact {
@@ -48,7 +48,7 @@
 .dropOverlay {
   @apply absolute inset-0 z-10 flex flex-col items-center justify-center gap-1;
   border-radius: inherit;
-  border: 1px dashed rgba(37, 99, 235, 0.28);
+  border: 1px dashed rgba(var(--status-blue-rgb), 0.28);
   background: rgba(248, 250, 252, 0.82);
   backdrop-filter: blur(2px);
   pointer-events: none;
@@ -104,8 +104,8 @@
 }
 
 .queueItem[data-draining='true'] {
-  border-color: rgba(37, 99, 235, 0.2);
-  background: rgba(37, 99, 235, 0.035);
+  border-color: rgba(var(--status-blue-rgb), 0.2);
+  background: rgba(var(--status-blue-rgb), 0.035);
 }
 
 .queueItemMain {
@@ -118,7 +118,7 @@
   height: 18px;
   margin-top: 1px;
   border-radius: 999px;
-  color: #4b5563;
+  color: var(--status-blue-contrast);
   background: rgba(15, 15, 15, 0.055);
   font-size: 10px;
 }
@@ -140,7 +140,7 @@
 }
 
 .queueStatus {
-  color: #2563eb;
+  color: var(--status-blue);
 }
 
 .queueAttachmentCount {
@@ -315,8 +315,8 @@
 }
 
 .activePluginChip[data-plugin-id='plan'] {
-  --composer-plugin-fg: #1d4ed8;
-  --composer-plugin-bg: rgba(29, 78, 216, 0.1);
+  --composer-plugin-fg: var(--status-blue-contrast);
+  --composer-plugin-bg: rgba(var(--status-blue-contrast-rgb), 0.1);
 }
 
 .activePluginChip[data-plugin-id='team'] {
@@ -668,7 +668,7 @@
 .composerMenuContent
   [data-selected='true']
   .composerMenuSwitch[data-slot='switch'][data-state='checked'] {
-  background: var(--status-blue);
+  background: var(--control-switch-checked-hover);
 }
 
 .composerPluginIcon {

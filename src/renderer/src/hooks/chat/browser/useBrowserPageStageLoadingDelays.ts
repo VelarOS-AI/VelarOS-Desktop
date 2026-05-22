@@ -2,20 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
 
-import type { BrowserPageWindowState } from '@shared/types'
 import { useTimerScope, useUnmount } from '@hooks/generic'
-
-export type BrowserPageDisplayState = Pick<
-  BrowserPageWindowState,
-  'canGoBack' | 'canGoForward' | 'url' | 'title'
->
-
-export const EmptyBrowserPageState: BrowserPageDisplayState = {
-  canGoBack: false,
-  canGoForward: false,
-  url: null,
-  title: null,
-}
 
 export const BrowserLoadingMinimumMs = 280
 

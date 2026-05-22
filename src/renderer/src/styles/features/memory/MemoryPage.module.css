@@ -126,7 +126,7 @@
 }
 
 .summaryMetric[data-tone='active'] {
-  --summary-tone: rgb(59, 130, 246);
+  --summary-tone: var(--memory-accent);
 }
 
 .summaryMetric[data-tone='ok'] {
@@ -340,7 +340,7 @@
 }
 
 .kind-session {
-  background: rgb(59, 130, 246);
+  background: var(--memory-accent);
 }
 
 .kind-user {

@@ -8,14 +8,14 @@
   --color-text-primary: #262626;
   --color-text-secondary: #666a70;
   --color-text-tertiary: #8b9097;
-  --color-text-info: #2563eb;
+  --color-text-info: var(--status-blue);
   --color-text-danger: #dc2626;
   --color-text-success: #15803d;
   --color-text-warning: #d97706;
   --color-background-primary: #ffffff;
   --color-background-secondary: #f7f7f8;
   --color-background-tertiary: rgba(17, 17, 17, 0.045);
-  --color-background-info: rgba(37, 99, 235, 0.085);
+  --color-background-info: rgba(var(--status-blue-rgb), 0.085);
   --color-background-danger: rgba(220, 38, 38, 0.08);
   --color-background-success: rgba(21, 128, 61, 0.08);
   --color-background-warning: rgba(217, 119, 6, 0.08);
@@ -140,15 +140,15 @@ svg .c-coral > .ts {
 }
 svg .c-blue > rect,
 svg .c-blue > circle {
-  fill: #eef5fb;
-  stroke: #4f82b6;
+  fill: var(--status-blue-surface);
+  stroke: var(--status-blue-muted);
 }
 svg .c-blue > .th,
 svg .c-blue > .t {
-  fill: #1b3d5d;
+  fill: var(--status-blue-strong);
 }
 svg .c-blue > .ts {
-  fill: #4979aa;
+  fill: var(--status-blue);
 }
 svg .c-green > rect,
 svg .c-green > circle {
@@ -229,7 +229,7 @@ button:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
-  outline: 2px solid rgba(37, 99, 235, 0.24);
+  outline: 2px solid rgba(var(--status-blue-rgb), 0.24);
   outline-offset: 2px;
 }
 input[type='range'] {

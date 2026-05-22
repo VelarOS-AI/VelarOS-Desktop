@@ -344,7 +344,7 @@
 
 .supervisorLaneIconActive {
   color: var(--status-blue);
-  background: rgba(37, 99, 235, 0.08);
+  background: rgba(var(--status-blue-rgb), 0.08);
 }
 
 .supervisorLaneIconSuccess {
@@ -530,8 +530,8 @@
 }
 
 .backgroundConsoleKindActive {
-  color: rgb(29, 78, 216);
-  background: rgba(37, 99, 235, 0.08);
+  color: var(--status-blue-contrast);
+  background: rgba(var(--status-blue-rgb), 0.08);
 }
 
 .backgroundConsoleKindSuccess {
@@ -591,7 +591,7 @@
 
 .targetRuntimeStatusIconActive {
   color: var(--status-blue);
-  background: rgba(37, 99, 235, 0.08);
+  background: rgba(var(--status-blue-rgb), 0.08);
 }
 
 .targetRuntimeStatusIconWarning {
@@ -684,7 +684,7 @@
 }
 
 .debugResizeHandle:hover {
-  background: rgba(37, 99, 235, 0.12);
+  background: rgba(var(--status-blue-rgb), 0.12);
 }
 
 .debugFullscreenButton {

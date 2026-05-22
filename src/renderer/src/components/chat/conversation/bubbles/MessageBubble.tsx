@@ -33,6 +33,11 @@ interface MessageBubbleProps {
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onRewindToMessage?: (messageId: string) => Promise<void>
+  onTranslateThinkingBlock?: (request: {
+    messageId: string
+    blockIndex: number
+    text: string
+  }) => Promise<void>
   canRewindToMessage?: boolean
 }
 
@@ -62,6 +67,7 @@ function MessageBubbleInner(props: MessageBubbleProps): Nullable<ReactElement> {
       runtimeCostContexts={props.runtimeCostContexts}
       onOpenBrowserLink={props.onOpenBrowserLink}
       onOpenFileChange={props.onOpenFileChange}
+      onTranslateThinkingBlock={props.onTranslateThinkingBlock}
     />
   )
 }
@@ -88,6 +94,7 @@ function areMessageBubblePropsEqual(
     prev.onOpenBrowserLink === next.onOpenBrowserLink &&
     prev.onOpenFileChange === next.onOpenFileChange &&
     prev.onRewindToMessage === next.onRewindToMessage &&
+    prev.onTranslateThinkingBlock === next.onTranslateThinkingBlock &&
     prev.canRewindToMessage === next.canRewindToMessage &&
     areRunMarkersEqual(prev.runMarker, next.runMarker) &&
     areInlineNoticesEqual(prev.inlineNotice, next.inlineNotice)

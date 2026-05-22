@@ -2,6 +2,7 @@ import {
   BrowserWorkspaceArtifactManager,
   buildBrowserPageSnapshotName,
 } from '@velaros/browser-runtime'
+import { getBrowserUrlCandidate, isLocalBrowserUrl } from '@velaros/core/utils/BrowserAddressHelper'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { AppError } from '@shared/error'
@@ -9,11 +10,6 @@ import type { BrowserInspectPageOptions, BrowserSiteContext } from '@shared/type
 
 import type { ToolBrowserRuntimeApi } from './tools/ToolTypes'
 import type { WorkspaceDomainService, WorkspaceRootService } from './workspace/domain'
-
-/** 判断 URL 是否显式包含协议。 */
-const BrowserExplicitSchemePattern = /^[a-z][a-z0-9+.-]*:\/\//i
-/** 识别本地开发地址，用于 local:// 归一化比较。 */
-const BrowserLocalAddressPattern = /^(?:localhost|127(?:\.\d{1,3}){3}|\[?::1\]?)(?::|\/|$)/i
 
 /** 自动快照服务配置。 */
 interface BrowserAutoSnapshotOptions {
@@ -159,13 +155,11 @@ class BrowserAutoSnapshotService {
   /** URL 比较用规范化：本地地址统一成 local://，避免 http/host 细节导致误判。 */
   private normalizeComparableUrl(url: string): string {
     const value = url.trim()
-    const candidate = BrowserExplicitSchemePattern.test(value)
-      ? value
-      : `${BrowserLocalAddressPattern.test(value) ? 'http' : 'https'}://${value}`
+    const candidate = getBrowserUrlCandidate(value)
 
     try {
       const parsedUrl = new URL(candidate)
-      if (this.isLocalBrowserUrl(parsedUrl)) {
+      if (isLocalBrowserUrl(parsedUrl)) {
         const localUrl = `local://${parsedUrl.host.toLowerCase()}${parsedUrl.pathname}`
         return `${localUrl}${parsedUrl.search}${parsedUrl.hash}`
       }
@@ -178,16 +172,6 @@ class BrowserAutoSnapshotService {
       })
       return value
     }
-  }
-
-  /** 判断是否是本地浏览器 URL。 */
-  private isLocalBrowserUrl(url: URL): boolean {
-    return (
-      url.hostname === 'localhost' ||
-      url.hostname === '127.0.0.1' ||
-      url.hostname === '::1' ||
-      url.hostname === '[::1]'
-    )
   }
 
   /** 过期任务/页面未就绪类错误不需要报警。 */

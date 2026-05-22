@@ -20,10 +20,17 @@ type MessageContentBlockRenderContext = {
   autoCollapseThinking: boolean
   showStreamingCaret: boolean
   sessionId: string
+  messageId: string
   runMarker: LooseOptional<ChatMessageRunMarker>
   planUpdateIndex?: number
+  blockIndex?: number
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
+  onTranslateThinkingBlock?: (request: {
+    messageId: string
+    blockIndex: number
+    text: string
+  }) => Promise<void>
 }
 
 const STRUCTURED_BLOCK_RENDERERS: {
@@ -46,8 +53,12 @@ const STRUCTURED_BLOCK_RENDERERS: {
   thinking: (block, ctx) => (
     <ThinkingBlock
       text={(block as Extract<ContentBlock, { type: 'thinking' }>).text}
+      translatedLocale={(block as Extract<ContentBlock, { type: 'thinking' }>).translatedLocale}
       isStreaming={ctx.isStreaming}
       autoCollapse={ctx.autoCollapseThinking}
+      messageId={ctx.messageId}
+      blockIndex={ctx.blockIndex}
+      onTranslateThinkingBlock={ctx.onTranslateThinkingBlock}
     />
   ),
   'system-tool-install-suggestion': (block) => (
@@ -81,20 +92,30 @@ export function MessageContentBlock({
   autoCollapseThinking = false,
   showStreamingCaret,
   sessionId,
+  messageId,
   runMarker = null,
   planUpdateIndex,
+  blockIndex,
   formatPathForDisplay,
   onOpenBrowserLink,
+  onTranslateThinkingBlock,
 }: {
   block: ContentBlock
   isStreaming: boolean
   autoCollapseThinking?: boolean
   showStreamingCaret: boolean
   sessionId: string
+  messageId: string
   runMarker?: LooseOptional<ChatMessageRunMarker>
   planUpdateIndex?: number
+  blockIndex?: number
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
+  onTranslateThinkingBlock?: (request: {
+    messageId: string
+    blockIndex: number
+    text: string
+  }) => Promise<void>
 }): Nullable<ReactElement> {
   if (block.type !== 'text') {
     return STRUCTURED_BLOCK_RENDERERS[block.type](block, {
@@ -102,10 +123,13 @@ export function MessageContentBlock({
       autoCollapseThinking,
       showStreamingCaret,
       sessionId,
+      messageId,
       runMarker,
       planUpdateIndex,
+      blockIndex,
       formatPathForDisplay,
       onOpenBrowserLink,
+      onTranslateThinkingBlock,
     })
   }
 

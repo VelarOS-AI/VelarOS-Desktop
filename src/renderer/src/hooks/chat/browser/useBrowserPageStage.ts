@@ -1,27 +1,26 @@
-import { type RefObject,useEffect, useLayoutEffect, useMemo, useRef, useState,  } from 'react'
+import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { AppError } from '@shared/error'
-import { Result } from '@shared/result'
 import type {
   BrowserNavigationHistoryRestore,
   BrowserPageNavigationAction,
   BrowserSiteContext,
 } from '@shared/types'
-import type { BrowserWebviewElement } from '@hooks/chat/browser/browserPageStage.shared'
-import { useBrowserPageStageAttachment } from '@hooks/chat/browser/useBrowserPageStageAttachment'
 import {
   type BrowserPageDisplayState,
+  type BrowserWebviewElement,
   EmptyBrowserPageState,
-  useBrowserPageStageLoadingDelays,
-} from '@hooks/chat/browser/useBrowserPageStageLoadingDelays'
-import { useLatest, useMemoizedFn } from '@hooks/generic'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+} from '@hooks/chat/browser/browserPageStage.shared'
+import { useBrowserPageStageActions } from '@hooks/chat/browser/useBrowserPageStageActions'
+import { useBrowserPageStageAttachment } from '@hooks/chat/browser/useBrowserPageStageAttachment'
+import { useBrowserPageStageLoadingDelays } from '@hooks/chat/browser/useBrowserPageStageLoadingDelays'
+import { useLatest } from '@hooks/generic'
 import {
   formatBrowserAddressLabel,
   getBrowserSiteKey,
   resolveBrowserAddressUrl,
   resolveBrowserNavigationInput,
 } from '@utils/browser/browserAddress.utils'
+import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
 export type { BrowserWebviewElement } from '@hooks/chat/browser/browserPageStage.shared'
@@ -56,20 +55,12 @@ export function useBrowserPageStage({
   navigationHistory,
   onExit,
 }: BrowserPageStageOptions): BrowserPageStageController {
-  const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const { t } = useI18n()
   const viewportRef = useRef<HTMLDivElement>(null)
   const webviewRef = useRef<BrowserWebviewElement>(null)
-  const sessionIdRef = useLatest(sessionId)
-  const onExitLatest = useLatest(onExit)
 
   const [presentationError, setPresentationError] = useState<Nullable<string>>(null)
-  const [isCapturing, setIsCapturing] = useState(false)
-  const isCapturingRef = useLatest(isCapturing)
-  const [isExiting, setIsExiting] = useState(false)
-  const isExitingRef = useLatest(isExiting)
   const [pageState, setPageState] = useState<BrowserPageDisplayState>(EmptyBrowserPageState)
-  const [navigationAction, setNavigationAction] = useState<Nullable<BrowserPageNavigationAction>>(null)
-  const navigationActionRef = useLatest(navigationAction)
 
   const {
     isPagePresenting,
@@ -82,8 +73,7 @@ export function useBrowserPageStage({
   } = useBrowserPageStageLoadingDelays()
 
   const hasBrowserContext = !!browserContext
-  const browserUrl = (toNullable(browserContext?.url))
-  const isNavigating = isPresent(navigationAction)
+  const browserUrl = toNullable(browserContext?.url)
   const pageAddressUrl = resolveBrowserAddressUrl(pageState.url, browserUrl)
   const browserAddressUrl = resolveBrowserAddressUrl(browserUrl, pageState.url)
   const pageNavigationUrl = resolveBrowserNavigationInput(pageAddressUrl)
@@ -98,8 +88,6 @@ export function useBrowserPageStage({
     isPageTargetPending && !!pageSiteKey && !!browserSiteKey && pageSiteKey !== browserSiteKey
   const shouldMaskTargetPending =
     isPageTargetPending && (!pageNavigationUrl || isPageSiteSwitchPending)
-  const isPagePending =
-    isPagePresenting || isWebviewLoading || isNavigating || shouldMaskTargetPending
   const pageNavigationUrlLatest = useLatest(pageNavigationUrl)
   const isPageSiteSwitchPendingLatest = useLatest(isPageSiteSwitchPending)
 
@@ -130,148 +118,25 @@ export function useBrowserPageStage({
   const beginWebviewLoadingLatest = useLatest(beginWebviewLoading)
   const endWebviewLoadingLatest = useLatest(endWebviewLoading)
 
-  const navigate = useMemoizedFn(
-    async (action: BrowserPageNavigationAction, url?: string): Promise<void> => {
-      if (!browserContext || navigationActionRef.current) {
-        return
-      }
-
-      const targetSessionId = sessionId
-
-      const nextUrl = url?.trim()
-      if (action === 'goto' && !nextUrl) {
-        return
-      }
-
-      let didNavigate = false
-      try {
-        setNavigationAction(action)
-        const result = Result.unwrap(
-          await rendererIpc.browser.navigateBrowserPage(targetSessionId, {
-            action,
-            url: toOptional(action === 'goto' ? nextUrl : undefined),
-          })
-        )
-
-        if (sessionIdRef.current === targetSessionId) {
-          setPageState({
-            canGoBack: result.canGoBack,
-            canGoForward: result.canGoForward,
-            url: result.url,
-            title: result.title,
-          })
-          setPresentationError(null)
-          didNavigate = true
-        }
-      } catch (err) {
-        if (sessionIdRef.current === targetSessionId) {
-          messageLatest.current.error({
-            title: tLatest.current('browser.navigationFailed'),
-            description: AppError.from(err).message,
-            showClose: true,
-          })
-        }
-      } finally {
-        setNavigationAction(null)
-        if (sessionIdRef.current === targetSessionId && didNavigate) {
-          requestAttachBrowserPage()
-        }
-      }
-    }
-  )
-
-  const captureScreenshot = useMemoizedFn(async (): Promise<void> => {
-    if (!browserContext || isCapturingRef.current) {
-      return
-    }
-
-    const targetSessionId = sessionId
-
-    const rect = viewportRef.current?.getBoundingClientRect()
-    const width = rect ? Math.round(rect.width) : undefined
-    const height = rect ? Math.round(rect.height) : undefined
-
-    try {
-      setIsCapturing(true)
-      const screenshot = Result.unwrap(
-        await rendererIpc.browser.captureBrowserPageScreenshot(targetSessionId, {
-          width,
-          height,
-        })
-      )
-
-      if (sessionIdRef.current !== targetSessionId) {
-        return
-      }
-
-      messageLatest.current.success({
-        title: tLatest.current('browser.screenshotSaved'),
-        description: screenshot.relativePath,
-        actionLabel: tLatest.current('browser.openScreenshot'),
-        showClose: true,
-        onAction: () => {
-          void rendererIpc.workspace.openPath(targetSessionId, screenshot.path)
-        },
-      })
-    } catch (err) {
-      if (sessionIdRef.current !== targetSessionId) {
-        return
-      }
-
-      messageLatest.current.error({
-        title: tLatest.current('browser.screenshotFailed'),
-        description: AppError.from(err).message,
-        showClose: true,
-      })
-    } finally {
-      setIsCapturing(false)
-      if (sessionIdRef.current === targetSessionId) {
-        requestAttachBrowserPage()
-      }
-    }
-  })
-
-  const exitBrowser = useMemoizedFn(async (): Promise<void> => {
-    if (isExitingRef.current) {
-      return
-    }
-
-    const targetSessionId = sessionId
-
-    try {
-      setIsExiting(true)
-      const exitBrowserCustom = onExitLatest.current
-      if (exitBrowserCustom) {
-        await exitBrowserCustom()
-      } else {
-        Result.unwrap(await rendererIpc.workspace.leaveBrowserSite(targetSessionId))
-      }
-
-      if (sessionIdRef.current !== targetSessionId) {
-        return
-      }
-
-      clearAttachRetry()
-      pendingAttachKeyRef.current = null
-      lastAttachKeyRef.current = null
-      browserUrlRef.current = null
-      setPageState(EmptyBrowserPageState)
-      resetPageLoadingState()
-      setPresentationError(null)
-    } catch (err) {
-      if (sessionIdRef.current !== targetSessionId) {
-        return
-      }
-
-      messageLatest.current.error({
-        title: tLatest.current('browser.exitFailed'),
-        description: AppError.from(err).message,
-        showClose: true,
-      })
-    } finally {
-      setIsExiting(false)
-    }
-  })
+  const { isCapturing, isExiting, isNavigating, navigate, captureScreenshot, exitBrowser } =
+    useBrowserPageStageActions({
+      sessionId,
+      browserContext,
+      viewportRef,
+      onExit,
+      setPageState,
+      setPresentationError,
+      resetPageLoadingState,
+      attachment: {
+        browserUrlRef,
+        pendingAttachKeyRef,
+        lastAttachKeyRef,
+        clearAttachRetry,
+        requestAttachBrowserPage,
+      },
+    })
+  const isPagePending =
+    isPagePresenting || isWebviewLoading || isNavigating || shouldMaskTargetPending
 
   useLayoutEffect(() => {
     if (!hasBrowserContext) {
@@ -326,8 +191,7 @@ export function useBrowserPageStage({
 
     lastAttachKeyRef.current = null
     requestAttachBrowserPageLatest.current({
-      showLoading:
-        !pageNavigationUrlLatest.current || isPageSiteSwitchPendingLatest.current,
+      showLoading: !pageNavigationUrlLatest.current || isPageSiteSwitchPendingLatest.current,
     })
   }, [browserUrl, hasBrowserContext])
 

@@ -148,7 +148,7 @@
 }
 
 .toneRunning {
-  border-color: rgba(37, 99, 235, 0.42);
+  border-color: rgba(var(--status-blue-rgb), 0.42);
 }
 
 .toneSuccess {
@@ -360,8 +360,8 @@
 }
 
 .planStepActive {
-  border-color: rgba(37, 99, 235, 0.28);
-  background: rgba(37, 99, 235, 0.04);
+  border-color: rgba(var(--status-blue-rgb), 0.28);
+  background: rgba(var(--status-blue-rgb), 0.04);
 }
 
 .planStepIndex {
@@ -401,8 +401,8 @@
 }
 
 .planStepRunning .planStepStatus {
-  border-color: rgba(37, 99, 235, 0.22);
-  color: rgb(37, 99, 235);
+  border-color: rgba(var(--status-blue-rgb), 0.22);
+  color: var(--status-blue);
 }
 
 .planStepSuccess .planStepStatus {

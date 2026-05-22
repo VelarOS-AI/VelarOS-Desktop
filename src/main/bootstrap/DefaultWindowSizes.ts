@@ -1,7 +1,7 @@
 /**
  * 默认窗口尺寸（主窗 / Workbench / Light 等共用这一套比例）。
  *
- * 调整「首启 / 新开」窗口大小时改此文件即可；{@link import('../bootstrap/Bootstrap.ts').Bootstrap} 从此处引用。
+ * 调整「首启 / 新开」窗口大小时改此文件即可；{@link import('./Bootstrap.ts').Bootstrap} 从此处引用。
  */
 export const DEFAULT_VELAROS_WINDOW_SIZE = { width: 1280, height: 820 } as const
 

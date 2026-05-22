@@ -665,6 +665,7 @@ class SelfIterationToolProbeService {
         stableCutoff: prompt.stableCutoff,
         promptSegments: prompt.promptSegments,
         skippedPromptSegments: prompt.skippedPromptSegments,
+        recalledMemories: prompt.recalledMemories,
         history: messages,
         toolContext: bundle.toolContext,
         allowedTools: bundle.allowedTools,

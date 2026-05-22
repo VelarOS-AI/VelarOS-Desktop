@@ -22,6 +22,7 @@ export function createTraceEvent(
 function createTurnContextSnapshot(payload: StreamTurnContextPayload): ChatTurnContextSnapshot {
   return {
     ...payload,
+    recalledMemories: payload.recalledMemories ?? [],
     id: genTraceId(),
     timestamp: Date.now(),
     clientRequest: null,
@@ -38,7 +39,7 @@ export function appendTurnContext(
   const snapshot = {
     ...createTurnContextSnapshot(payload),
     clientRequest: toNullable(clientRequest ?? existing?.clientRequest),
-    assistantResponse: (toNullable(existing?.assistantResponse)),
+    assistantResponse: toNullable(existing?.assistantResponse),
   }
   const next = turnContexts.filter((context) => context.turn !== payload.turn)
   next.push(snapshot)
@@ -71,6 +72,7 @@ export function appendAssistantRaw(
         stableCutoff: 0,
         promptSegments: [],
         skippedPromptSegments: [],
+        recalledMemories: [],
         messages: [],
         allowedTools: [],
         enabledToolCategories: [],

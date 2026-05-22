@@ -93,6 +93,14 @@ test('StoragePathService groups browser site workspaces under a hidden session d
       'session-1',
       'https://example.org/docs'
     )
+    const shopWorkspace = storagePathService.getSessionBrowserSiteWorkspacePath(
+      'session-1',
+      'https://shop.example.co.uk/products'
+    )
+    const accountWorkspace = storagePathService.getSessionBrowserSiteWorkspacePath(
+      'session-1',
+      'https://account.example.co.uk/settings'
+    )
     const localWorkspace = storagePathService.getSessionBrowserSiteWorkspacePath(
       'session-1',
       'localhost:3000'
@@ -110,6 +118,7 @@ test('StoragePathService groups browser site workspaces under a hidden session d
     assert.equal(docsWorkspace, docsWorkspaceSameOrigin)
     assert.equal(bilibiliSearchWorkspace, bilibiliMainWorkspace)
     assert.notEqual(docsWorkspace, apiWorkspace)
+    assert.equal(shopWorkspace, accountWorkspace)
     assert.equal(localWorkspace, localWorkspaceSameOrigin)
   } finally {
     storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath

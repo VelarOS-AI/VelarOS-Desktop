@@ -9,6 +9,7 @@ import type {
   KnowledgeSearchResult,
   MemoryRecord,
   MemorySearchOptions,
+  MemorySearchResult,
   MemoryUpsertInput,
   WorkspaceGitFileStatusEntry,
   WorkspaceVerificationPlan,
@@ -33,7 +34,7 @@ interface CodingContextSignals {
   /** 符号名、函数名、类名等提示。 */
   symbolHints: string[]
   /** 近期相关会话记忆。 */
-  recentSessions: MemoryRecord[]
+  recentSessions: MemorySearchResult[]
   /** 普通知识检索结果。 */
   knowledgeHits: KnowledgeSearchResult[]
   /** 代码知识检索结果。 */
@@ -58,6 +59,7 @@ type ResolvedCodingContextMemoryMode = Exclude<CodingContextMemoryMode, 'auto'>
 interface CodingContextCollectionPolicy {
   memoryMode: ResolvedCodingContextMemoryMode
   reason: string
+  recallBudget: CodingContextRecallBudget
   projectMemory: boolean
   taskMemory: boolean
   structuralPaths: boolean
@@ -67,9 +69,19 @@ interface CodingContextCollectionPolicy {
   verificationPlan: boolean
 }
 
+interface CodingContextRecallBudget {
+  sessionSearchLimit: number
+  sessionReturnLimit: number
+  sessionMinScore: number
+  knowledgeSearchLimit: number
+  knowledgeReturnLimit: number
+  codeKnowledgeSearchLimit: number
+  codeKnowledgeReturnLimit: number
+}
+
 interface CodingContextMemoryDomain {
   getMemory(id: string): Promise<MemoryRecord>
-  searchMemories(query: string, options: MemorySearchOptions): Promise<MemoryRecord[]>
+  searchMemories(query: string, options: MemorySearchOptions): Promise<MemorySearchResult[]>
   upsertMemory(input: MemoryUpsertInput): Promise<unknown>
 }
 
@@ -182,7 +194,9 @@ class CodingContextCoordinator {
               taskPathHints,
               currentPaths,
               structuralPaths,
-              symbolHints
+              symbolHints,
+              policy.recallBudget.knowledgeSearchLimit,
+              policy.recallBudget.knowledgeReturnLimit
             )
           : Promise.resolve([]),
         policy.codeKnowledge
@@ -192,7 +206,9 @@ class CodingContextCoordinator {
               taskPathHints,
               currentPaths,
               structuralPaths,
-              symbolHints
+              symbolHints,
+              policy.recallBudget.codeKnowledgeSearchLimit,
+              policy.recallBudget.codeKnowledgeReturnLimit
             )
           : Promise.resolve([]),
         policy.sessionMemory
@@ -202,7 +218,8 @@ class CodingContextCoordinator {
               taskPathHints,
               currentPaths,
               structuralPaths,
-              symbolHints
+              symbolHints,
+              policy.recallBudget
             )
           : Promise.resolve([]),
       ])
@@ -267,14 +284,19 @@ class CodingContextCoordinator {
     taskPathHints: string[],
     symbolHints: string[]
   ): CodingContextCollectionPolicy {
-    const requestedMode = options.memoryMode ?? 'auto'
-    if (requestedMode !== 'auto') {
-      return this.createCollectionPolicy(requestedMode, 'explicit')
-    }
-
     const promptText = this.collectRecentUserText(messages)
     const wantsMemory = this.hasMemoryRecallIntent(promptText)
     const wantsBroadContext = this.hasBroadContextIntent(promptText)
+    const requestedMode = options.memoryMode ?? 'auto'
+    if (requestedMode !== 'auto') {
+      return this.createCollectionPolicy(
+        requestedMode,
+        'explicit',
+        this.resolveRecallBudget(promptText, requestedMode, wantsMemory, wantsBroadContext)
+      )
+    }
+
+    const isTrivialInput = this.hasTrivialInput(promptText)
     const hasTaskHints = !taskPathHints.isEmpty
     const maxSteps = options.maxSteps
     const isShortBudget = isNumber(maxSteps) && maxSteps <= 2
@@ -282,40 +304,50 @@ class CodingContextCoordinator {
     const isLightTask = this.hasLightweightIntent(promptText) || isShortBudget
     const isInternalWorkbench = options.developerContext === 'self-iteration-workbench'
 
+    const createPolicy = (memoryMode: ResolvedCodingContextMemoryMode, reason: string) =>
+      this.createCollectionPolicy(
+        memoryMode,
+        reason,
+        this.resolveRecallBudget(promptText, memoryMode, wantsMemory, wantsBroadContext)
+      )
+
+    if (!wantsMemory && !wantsBroadContext && isTrivialInput) {
+      return createPolicy('off', 'trivial-input')
+    }
+
     if (!wantsMemory && !wantsBroadContext && isInternalWorkbench && isLightTask) {
-      return this.createCollectionPolicy('off', 'internal-light-task')
+      return createPolicy('off', 'internal-light-task')
     }
 
     if (!wantsMemory && !wantsBroadContext && isShortBudget) {
-      return this.createCollectionPolicy('off', 'short-budget')
+      return createPolicy('off', 'short-budget')
     }
 
     if (!wantsMemory && !wantsBroadContext && isInternalWorkbench && isSmallBudget) {
-      return this.createCollectionPolicy('scoped', 'internal-small-budget')
+      return createPolicy('scoped', 'internal-small-budget')
     }
 
     if (!wantsMemory && !wantsBroadContext && hasTaskHints && (isLightTask || isSmallBudget)) {
-      return this.createCollectionPolicy('scoped', 'path-scoped-task')
+      return createPolicy('scoped', 'path-scoped-task')
     }
 
     if (!wantsMemory && !wantsBroadContext && symbolHints.isEmpty && isLightTask) {
-      return this.createCollectionPolicy('scoped', 'light-task')
+      return createPolicy('scoped', 'light-task')
     }
 
-    return this.createCollectionPolicy(
-      wantsMemory || wantsBroadContext ? 'deep' : 'standard',
-      'default'
-    )
+    return createPolicy(wantsMemory || wantsBroadContext ? 'deep' : 'standard', 'default')
   }
 
   private createCollectionPolicy(
     memoryMode: ResolvedCodingContextMemoryMode,
-    reason: string
+    reason: string,
+    recallBudget: CodingContextRecallBudget
   ): CodingContextCollectionPolicy {
     if (memoryMode === 'off') {
       return {
         memoryMode,
         reason,
+        recallBudget,
         projectMemory: false,
         taskMemory: false,
         structuralPaths: false,
@@ -330,6 +362,7 @@ class CodingContextCoordinator {
       return {
         memoryMode,
         reason,
+        recallBudget,
         projectMemory: true,
         taskMemory: true,
         structuralPaths: true,
@@ -343,6 +376,7 @@ class CodingContextCoordinator {
     return {
       memoryMode,
       reason,
+      recallBudget,
       projectMemory: true,
       taskMemory: true,
       structuralPaths: true,
@@ -351,6 +385,44 @@ class CodingContextCoordinator {
       codeKnowledge: true,
       verificationPlan: true,
     }
+  }
+
+  private resolveRecallBudget(
+    promptText: string,
+    memoryMode: ResolvedCodingContextMemoryMode,
+    wantsMemory: boolean,
+    wantsBroadContext: boolean
+  ): CodingContextRecallBudget {
+    const complexity = this.getRecallComplexity(promptText)
+    const isDeep = memoryMode === 'deep' || wantsMemory || wantsBroadContext
+    const baseSessionSearchLimit = complexity === 'small' ? 3 : complexity === 'medium' ? 5 : 8
+    const baseSessionReturnLimit = complexity === 'small' ? 2 : complexity === 'medium' ? 3 : 4
+
+    return {
+      sessionSearchLimit: isDeep ? Math.max(baseSessionSearchLimit, 8) : baseSessionSearchLimit,
+      sessionReturnLimit: isDeep ? Math.max(baseSessionReturnLimit, 4) : baseSessionReturnLimit,
+      sessionMinScore: 0.005,
+      knowledgeSearchLimit: isDeep ? 6 : complexity === 'small' ? 3 : 4,
+      knowledgeReturnLimit: isDeep ? 4 : complexity === 'small' ? 2 : 3,
+      codeKnowledgeSearchLimit: isDeep ? 7 : complexity === 'small' ? 4 : 5,
+      codeKnowledgeReturnLimit: isDeep ? 5 : complexity === 'small' ? 3 : 4,
+    }
+  }
+
+  private getRecallComplexity(promptText: string): 'small' | 'medium' | 'large' {
+    const trimmed = promptText.trim()
+    const wordCount = trimmed.split(/\s+/).filter((part) => !part.isBlank).length
+    const charCount = trimmed.length
+
+    if (charCount <= 30 || wordCount <= 5) {
+      return 'small'
+    }
+
+    if (charCount <= 120 || wordCount <= 20) {
+      return 'medium'
+    }
+
+    return 'large'
   }
 
   private collectRecentUserText(messages: ModelMessage[]): string {
@@ -388,6 +460,20 @@ class CodingContextCoordinator {
   private hasMemoryRecallIntent(text: string): boolean {
     return /记忆|回忆|召回|历史|上次|之前|以前|继续|偏好|约定|经验|近期|最近|memory|recall|remember|previous|last\s+time|history|preference/i.test(
       text
+    )
+  }
+
+  private hasTrivialInput(text: string): boolean {
+    const trimmed = text.trim()
+    if (trimmed.isBlank) {
+      return true
+    }
+
+    return (
+      trimmed.length <= 12 &&
+      /^(hi|hello|hey|你好|您好|嗨|在吗|在不在|ok|okay|好的|谢谢|thanks|help|帮助|测试|test|\/|\.)[!！。.\s]*$/i.test(
+        trimmed
+      )
     )
   }
 
@@ -477,8 +563,9 @@ class CodingContextCoordinator {
     taskPathHints: string[],
     currentPaths: string[],
     structuralPaths: string[],
-    symbolHints: string[]
-  ): Promise<MemoryRecord[]> {
+    symbolHints: string[],
+    recallBudget: CodingContextRecallBudget
+  ): Promise<MemorySearchResult[]> {
     const startedAt = Date.now()
     this.log.info('coding context session memory recall start')
     const query = this.memoryHelper.buildRecallQuery(messages, workspaceRoot)
@@ -486,18 +573,23 @@ class CodingContextCoordinator {
       kinds: [MemoryKinds.SESSION],
       source: 'agent:coding-session',
       workspaceRoot,
-      limit: 8,
+      limit: recallBudget.sessionSearchLimit,
     })
 
     const filtered = results.filter(
-      (memory) => this.getWorkspaceRootFromMemory(memory) === workspaceRoot
+      (memory) =>
+        this.getWorkspaceRootFromMemory(memory) === workspaceRoot &&
+        this.passesSearchScore(memory, recallBudget.sessionMinScore)
     )
 
     const ranked = this.memoryHelper
       .rankSessionMemories(filtered, taskPathHints, currentPaths, structuralPaths, symbolHints)
-      .slice(0, 3)
+      .slice(0, recallBudget.sessionReturnLimit)
     this.log.info('coding context session memory recall end', {
+      searched: results.length,
+      filtered: filtered.length,
       hits: ranked.length,
+      minScore: recallBudget.sessionMinScore,
       durationMs: Date.now() - startedAt,
     })
     return ranked
@@ -509,7 +601,9 @@ class CodingContextCoordinator {
     taskPathHints: string[],
     currentPaths: string[],
     structuralPaths: string[],
-    symbolHints: string[]
+    symbolHints: string[],
+    searchLimit: number,
+    returnLimit: number
   ): Promise<KnowledgeSearchResult[]> {
     const startedAt = Date.now()
     this.log.info('coding context knowledge recall start')
@@ -527,13 +621,14 @@ class CodingContextCoordinator {
 
       const results = await this.knowledgeDomainService.searchKnowledge(query, {
         workspaceRoot,
-        limit: 4,
+        limit: searchLimit,
         sourceKinds: ['markdown', 'text', 'json', 'config'],
         pathHints,
       })
 
-      const hits = results.slice(0, 3)
+      const hits = results.slice(0, returnLimit)
       this.log.info('coding context knowledge recall end', {
+        searched: results.length,
         hits: hits.length,
         durationMs: Date.now() - startedAt,
       })
@@ -553,7 +648,9 @@ class CodingContextCoordinator {
     taskPathHints: string[],
     currentPaths: string[],
     structuralPaths: string[],
-    symbolHints: string[]
+    symbolHints: string[],
+    searchLimit: number,
+    returnLimit: number
   ): Promise<KnowledgeSearchResult[]> {
     const startedAt = Date.now()
     this.log.info('coding context code knowledge recall start')
@@ -571,14 +668,15 @@ class CodingContextCoordinator {
 
       const results = await this.knowledgeDomainService.searchKnowledge(query, {
         workspaceRoot,
-        limit: 5,
+        limit: searchLimit,
         sourceKinds: ['code'],
         pathHints,
         symbolHints,
       })
 
-      const hits = results.slice(0, 4)
+      const hits = results.slice(0, returnLimit)
       this.log.info('coding context code knowledge recall end', {
+        searched: results.length,
         hits: hits.length,
         durationMs: Date.now() - startedAt,
       })
@@ -671,6 +769,11 @@ class CodingContextCoordinator {
   private getWorkspaceRootFromMemory(memory: MemoryRecord): Nullable<string> {
     const workspaceRoot = (memory.metadata as Record<string, unknown>)?.workspaceRoot
     return isString(workspaceRoot) ? workspaceRoot : null
+  }
+
+  private passesSearchScore(memory: MemoryRecord, minScore: number): boolean {
+    const score = (memory as { score?: unknown }).score
+    return !isNumber(score) || score >= minScore
   }
 }
 

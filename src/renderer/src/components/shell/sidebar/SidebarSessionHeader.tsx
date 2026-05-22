@@ -1,4 +1,4 @@
-import { FolderPlusIcon, MagnifyingGlassIcon, PlusIcon } from '@phosphor-icons/react'
+import { FolderPlusIcon, KeyboardIcon, MagnifyingGlassIcon, PlusIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
 import { IconButton, Inline, Text } from '@velaros/ui-foundation'
@@ -10,17 +10,21 @@ import styles from '@/styles/components/shell/Sidebar.module.css'
 
 interface SidebarSessionHeaderProps {
   mode: ChatSessionKind
+  keyboardNavigationActive: boolean
   onStartNewSession: () => void
   onCreateFolder: () => void
   onOpenSearch: () => void
+  onToggleKeyboardNavigation: () => void
   sessionsLabelId?: string
 }
 
 export function SidebarSessionHeader({
   mode,
+  keyboardNavigationActive,
   onStartNewSession,
   onCreateFolder,
   onOpenSearch,
+  onToggleKeyboardNavigation,
   sessionsLabelId,
 }: SidebarSessionHeaderProps): ReactElement {
   const { t } = useI18n()
@@ -35,12 +39,27 @@ export function SidebarSessionHeader({
       </span>
       <span className={styles.sessionHeaderActions}>
         <IconButton
+          label={
+            keyboardNavigationActive
+              ? t('sidebar.sessionKeyboardNavigationDisable')
+              : t('sidebar.sessionKeyboardNavigationEnable')
+          }
+          size="icon-sm"
+          className={`${styles.sessionNewButton} ${
+            keyboardNavigationActive ? styles.sessionNewButtonActive : ''
+          }`}
+          aria-pressed={keyboardNavigationActive}
+          onClick={onToggleKeyboardNavigation}
+        >
+          <KeyboardIcon size={13} />
+        </IconButton>
+        <IconButton
           label={t('sidebar.sessionSearchAriaLabel')}
           size="icon-sm"
           className={styles.sessionNewButton}
           onClick={onOpenSearch}
         >
-          <MagnifyingGlassIcon size={14} weight="bold" />
+          <MagnifyingGlassIcon size={13} />
         </IconButton>
         <IconButton
           label={t('sidebar.newFolder')}
@@ -48,7 +67,7 @@ export function SidebarSessionHeader({
           className={styles.sessionNewButton}
           onClick={onCreateFolder}
         >
-          <FolderPlusIcon size={14} weight="bold" />
+          <FolderPlusIcon size={13} />
         </IconButton>
         <IconButton
           label={isDevMode ? t('sidebar.newDevSession') : t('sidebar.newChat')}
@@ -56,7 +75,7 @@ export function SidebarSessionHeader({
           className={styles.sessionNewButton}
           onClick={onStartNewSession}
         >
-          <PlusIcon size={14} weight="bold" />
+          <PlusIcon size={13} />
         </IconButton>
       </span>
     </Inline>

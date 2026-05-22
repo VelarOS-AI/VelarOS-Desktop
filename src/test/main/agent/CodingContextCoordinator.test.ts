@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'bun:test'
 
 import { CodingContextCoordinator } from '@velaros/agent-runtime'
-import type { MemoryRecord } from '@velaros/core/types'
+import type { MemoryRecord, MemorySearchResult } from '@velaros/core/types'
 
 function createMemory(id: string): MemoryRecord {
   return {
@@ -28,9 +28,19 @@ function createMemory(id: string): MemoryRecord {
   }
 }
 
+function createSearchMemory(id: string, score = 0.1): MemorySearchResult {
+  return {
+    ...createMemory(id),
+    score,
+    matchType: 'text',
+    snippet: `snippet:${id}`,
+  }
+}
+
 function createCoordinator(options: {
   taskPathHints?: string[]
   symbolHints?: string[]
+  memorySearchResults?: MemorySearchResult[]
   counters: Record<string, number>
 }): CodingContextCoordinator {
   const counters = options.counters
@@ -45,22 +55,24 @@ function createCoordinator(options: {
       getTaskPathHints: () => options.taskPathHints ?? [],
       getTaskSymbolHints: () => options.symbolHints ?? [],
       buildRecallQuery: () => 'recall query',
-      rankSessionMemories: (memories: MemoryRecord[]) => memories,
+      rankSessionMemories: <TMemory extends MemoryRecord>(memories: TMemory[]) => memories,
     } as never,
     {
       getMemory: async (id: string) => {
         bump('getMemory')
         return createMemory(id)
       },
-      searchMemories: async () => {
+      searchMemories: async (_query, searchOptions) => {
         bump('searchMemories')
-        return [createMemory('session:1')]
+        bump(`searchMemoriesLimit:${searchOptions.limit ?? 'none'}`)
+        return options.memorySearchResults ?? [createSearchMemory('session:1')]
       },
       upsertMemory: async () => null,
     },
     {
-      searchKnowledge: async () => {
+      searchKnowledge: async (_query, searchOptions) => {
         bump('searchKnowledge')
+        bump(`searchKnowledgeLimit:${searchOptions.limit ?? 'none'}`)
         return []
       },
     },
@@ -107,6 +119,24 @@ test('CodingContextCoordinator skips deep recall for internal lightweight tasks'
   assert.equal(signals.recentSessions.length, 0)
   assert.equal(counters.getMemory ?? 0, 0)
   assert.equal(counters.getKernel ?? 0, 0)
+  assert.equal(counters.searchMemories ?? 0, 0)
+  assert.equal(counters.searchKnowledge ?? 0, 0)
+})
+
+test('CodingContextCoordinator skips semantic recall for trivial chat input', async () => {
+  const counters: Record<string, number> = {}
+  const coordinator = createCoordinator({ counters })
+
+  const signals = await coordinator.collectSignals([{ role: 'user', content: '你好' }], {
+    maxSteps: 12,
+  })
+
+  assert.ok(signals)
+  assert.equal(signals.projectMemory, null)
+  assert.equal(signals.taskMemory, null)
+  assert.equal(signals.knowledgeHits.length, 0)
+  assert.equal(signals.codeKnowledgeHits.length, 0)
+  assert.equal(signals.recentSessions.length, 0)
   assert.equal(counters.searchMemories ?? 0, 0)
   assert.equal(counters.searchKnowledge ?? 0, 0)
 })
@@ -178,4 +208,31 @@ test('CodingContextCoordinator keeps deep recall when the prompt asks for memory
   assert.equal(counters.getKernel, 1)
   assert.equal(counters.searchMemories, 1)
   assert.equal(counters.searchKnowledge, 2)
+  assert.equal(counters['searchMemoriesLimit:8'], 1)
+  assert.equal(counters['searchKnowledgeLimit:6'], 1)
+  assert.equal(counters['searchKnowledgeLimit:7'], 1)
+})
+
+test('CodingContextCoordinator filters weak session memories after semantic recall', async () => {
+  const counters: Record<string, number> = {}
+  const coordinator = createCoordinator({
+    counters,
+    memorySearchResults: [
+      createSearchMemory('session:weak', 0.001),
+      createSearchMemory('session:strong', 0.2),
+    ],
+  })
+
+  const signals = await coordinator.collectSignals(
+    [{ role: 'user', content: '排查当前项目的复杂问题。' }],
+    {
+      maxSteps: 12,
+    }
+  )
+
+  assert.ok(signals)
+  assert.deepEqual(
+    signals.recentSessions.map((memory) => memory.id),
+    ['session:strong']
+  )
 })

@@ -26,7 +26,7 @@ import { useTimerScope } from '@hooks/generic'
 import {
   formatBrowserAddressLabel,
   getBrowserSiteKey,
-  normalizeBrowserDisplayUrl,
+  normalizeBrowserWorkspaceUrls,
   resolveBrowserNavigationInput,
 } from '@utils/browser/browserAddress.utils'
 import { useI18n } from '@/i18n'
@@ -72,23 +72,10 @@ export function BrowserHeaderControls({
   const displayAddress = addressLabel
   const addressInputValue = isAddressEditing ? addressDraft : displayAddress
   const externalUrl = resolveBrowserNavigationInput(addressUrl)
-  const savedBrowserSiteUrls = useMemo(() => {
-    const seenKeys = new Set<string>()
-    const urls: string[] = []
-
-    for (const url of browserSiteUrls) {
-      const normalizedUrl = normalizeBrowserDisplayUrl(url)
-      const siteKey = getBrowserSiteKey(normalizedUrl)
-      if (!normalizedUrl || !siteKey || seenKeys.has(siteKey)) {
-        continue
-      }
-
-      seenKeys.add(siteKey)
-      urls.push(normalizedUrl)
-    }
-
-    return urls
-  }, [browserSiteUrls])
+  const savedBrowserSiteUrls = useMemo(
+    () => normalizeBrowserWorkspaceUrls(browserSiteUrls),
+    [browserSiteUrls]
+  )
   const activeSiteKey = getBrowserSiteKey(addressUrl)
   const switchableBrowserSiteUrls = useMemo(
     () =>
@@ -259,7 +246,7 @@ export function BrowserHeaderControls({
                 variant="ghost"
                 size="icon-sm"
                 label={t('browser.switchAddress')}
-                className={cx("addressSwitchButton", isSwitchingBrowserSite && "pending")}
+                className={cx('addressSwitchButton', isSwitchingBrowserSite && 'pending')}
                 title={t('browser.switchAddress')}
                 aria-expanded={siteMenuOpen}
                 aria-haspopup="listbox"
@@ -333,7 +320,7 @@ export function BrowserHeaderControls({
           variant="ghost"
           size="icon-sm"
           label={t('browser.captureScreenshot')}
-          className={cx("chromeActionButton", isCapturing && "pending")}
+          className={cx('chromeActionButton', isCapturing && 'pending')}
           title={t('browser.captureScreenshot')}
           disabled={!browserContext || isCapturing || isExiting || isNavigating}
           onClick={() => {
@@ -346,7 +333,7 @@ export function BrowserHeaderControls({
           variant="ghost"
           size="icon-sm"
           label={t('browser.exit')}
-          className={cx("chromeActionButton", isExiting && "pending")}
+          className={cx('chromeActionButton', isExiting && 'pending')}
           title={t('browser.exit')}
           disabled={!browserContext || isExiting}
           onClick={() => {

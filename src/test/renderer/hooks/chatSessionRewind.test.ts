@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -9,8 +11,6 @@ import {
   createSession,
   rewindSessionBeforeMessage,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
-
-import '../../../shared/extensions'
 
 function createMessage(id: string, role: ChatMessage['role'], timestamp: number): ChatMessage {
   return {
@@ -79,6 +79,7 @@ test('rewindSessionBeforeMessage drops the selected turn and later runtime state
         stableCutoff: 0,
         promptSegments: [],
         skippedPromptSegments: [],
+        recalledMemories: [],
         messages: [],
         allowedTools: [],
         enabledToolCategories: [],
@@ -102,6 +103,7 @@ test('rewindSessionBeforeMessage drops the selected turn and later runtime state
         stableCutoff: 0,
         promptSegments: [],
         skippedPromptSegments: [],
+        recalledMemories: [],
         messages: [],
         allowedTools: [],
         enabledToolCategories: [],

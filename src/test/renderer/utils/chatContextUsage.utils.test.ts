@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -7,8 +9,6 @@ import { serializeMessages } from '../../../renderer/src/hooks/chat/state/sessio
 import { buildChatContextUsageSnapshot } from '../../../renderer/src/utils/chat/chatContextUsage.utils'
 import type { ChatMessage, DebugModelMessage } from '../../../shared/types'
 import { estimateContextUsage } from '../../../shared/utils/contextUsage'
-
-import '../../../shared/extensions'
 
 function createChatMessage(role: ChatMessage['role'], text: string, index: number): ChatMessage {
   return {
@@ -58,6 +58,7 @@ function createTurnContext(
     stableCutoff: 0,
     promptSegments: [],
     skippedPromptSegments: [],
+    recalledMemories: [],
     messages,
     allowedTools: [],
     enabledToolCategories: [],

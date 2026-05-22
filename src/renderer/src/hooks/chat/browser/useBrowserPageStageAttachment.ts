@@ -5,8 +5,10 @@ import type { TimerLease } from '@velaros/core/utils/TimerScope'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type { BrowserNavigationHistoryRestore } from '@shared/types'
-import type { BrowserWebviewElement } from '@hooks/chat/browser/browserPageStage.shared'
-import type { BrowserPageDisplayState } from '@hooks/chat/browser/useBrowserPageStageLoadingDelays'
+import type {
+  BrowserPageDisplayState,
+  BrowserWebviewElement,
+} from '@hooks/chat/browser/browserPageStage.shared'
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 
@@ -71,7 +73,8 @@ export function useBrowserPageStageAttachment({
     let webContentsId: number | undefined
     try {
       const candidateWebContentsId = webviewRef.current?.getWebContentsId()
-      webContentsId =isNumber(candidateWebContentsId) && candidateWebContentsId > 0
+      webContentsId =
+        isNumber(candidateWebContentsId) && candidateWebContentsId > 0
           ? candidateWebContentsId
           : undefined
     } catch (error) {

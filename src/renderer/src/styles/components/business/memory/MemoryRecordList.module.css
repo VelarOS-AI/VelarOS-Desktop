@@ -50,8 +50,8 @@
 }
 
 .badgeWrap .memoryTag.memoryTagKindSession {
-  background: rgba(59, 130, 246, 0.2);
-  color: rgb(29 78 216);
+  background: var(--memory-accent-soft);
+  color: var(--memory-accent-contrast);
 }
 
 .badgeWrap .memoryTag.memoryTagKindUser {

@@ -30,7 +30,7 @@
   height: 7px;
   border-radius: 50%;
   background: var(--status-blue);
-  box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.35);
+  box-shadow: 0 0 0 0 rgba(var(--status-blue-rgb), 0.35);
   animation: pulse-breathing 2.2s ease-in-out infinite;
   flex-shrink: 0;
 }
@@ -70,11 +70,11 @@
 @keyframes pulse-breathing {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.12);
+    box-shadow: 0 0 0 0 rgba(var(--status-blue-rgb), 0.12);
     opacity: 0.76;
   }
   50% {
-    box-shadow: 0 0 0 10px rgba(37, 99, 235, 0);
+    box-shadow: 0 0 0 10px rgba(var(--status-blue-rgb), 0);
     opacity: 1;
   }
 }

@@ -1,10 +1,9 @@
 /**
- * Pure URL list normalization for browser workspace tabs (persisted URLs + active site).
- * Separated so stage IPC consumers stay obvious in `useChatBrowserWorkspaceSurface`.
+ * 汇总浏览器工作区标签地址，保持持久化地址与当前站点的去重规则一致。
  */
 
 import type { BrowserSiteContext } from '@shared/types'
-import { normalizeBrowserWorkspaceUrls } from '@components/business'
+import { normalizeBrowserWorkspaceUrls } from '@utils/browser/browserAddress.utils'
 
 export function deriveChatBrowserSiteUrls(
   browserContext: Nullable<BrowserSiteContext>,

@@ -43,7 +43,7 @@
 }
 
 .clickable:focus-visible {
-  outline: 2px solid rgba(37, 99, 235, 0.22);
+  outline: 2px solid rgba(var(--status-blue-rgb), 0.22);
   outline-offset: 2px;
 }
 
@@ -94,7 +94,7 @@
 }
 
 .revealButton:focus-visible {
-  outline: 2px solid rgba(37, 99, 235, 0.24);
+  outline: 2px solid rgba(var(--status-blue-rgb), 0.24);
   outline-offset: 2px;
 }
 

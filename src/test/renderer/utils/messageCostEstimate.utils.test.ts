@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -10,8 +12,6 @@ import {
 } from '../../../renderer/src/utils/chat/messageCostEstimate.utils'
 import type { ChatMessage, DebugModelMessage } from '../../../shared/types'
 import { estimateContextUsage } from '../../../shared/utils/contextUsage'
-
-import '../../../shared/extensions'
 
 function createChatMessage(role: ChatMessage['role'], text: string, index: number): ChatMessage {
   return {
@@ -64,6 +64,7 @@ function createTurnContext(input: {
     stableCutoff: 0,
     promptSegments: [],
     skippedPromptSegments: [],
+    recalledMemories: [],
     messages: input.messages,
     allowedTools: [],
     enabledToolCategories: [],
@@ -184,9 +185,8 @@ test('session cost estimate keeps the visible-message token scope', () => {
   assert.equal(estimate.isRuntimeBacked, false)
   assert.equal(
     estimate.inputTokens,
-    estimateContextUsage('gpt-5.4-mini', '', [
-      { role: 'user', content: 'short visible question' },
-    ]).estimatedTokens
+    estimateContextUsage('gpt-5.4-mini', '', [{ role: 'user', content: 'short visible question' }])
+      .estimatedTokens
   )
 })
 
@@ -213,9 +213,8 @@ test('assistant message cost uses runtime turn context when selected model is au
   assert.ok(estimate)
   assert.equal(
     estimate.inputTokens,
-    estimateContextUsage('gpt-5.4-mini', '', [
-      { role: 'user', content: 'short visible question' },
-    ]).estimatedTokens
+    estimateContextUsage('gpt-5.4-mini', '', [{ role: 'user', content: 'short visible question' }])
+      .estimatedTokens
   )
 })
 

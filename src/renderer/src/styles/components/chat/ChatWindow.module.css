@@ -135,6 +135,7 @@
 
 .messageList {
   @apply flex-1 overflow-y-auto overflow-x-hidden bg-neutral-50;
+  scrollbar-gutter: stable both-edges;
 }
 
 .messageListInner {
@@ -334,8 +335,8 @@
 
 .workerThreadStatus {
   @apply shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium;
-  background: rgb(239, 246, 255);
-  color: rgb(29, 78, 216);
+  background: var(--status-blue-surface);
+  color: var(--status-blue-contrast);
 }
 
 .workerThreadStatusCompleted {
@@ -439,6 +440,7 @@
 
 .landing {
   @apply h-full overflow-y-auto;
+  scrollbar-gutter: stable both-edges;
 }
 
 .landingInner {

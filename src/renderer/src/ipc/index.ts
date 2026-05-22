@@ -91,6 +91,7 @@ export const rendererIpc = {
   chat: {
     sendChat: (request) => invokeIpc(IpcChannel.Chat_Send, request),
     abortChat: (sessionId) => invokeIpc(IpcChannel.Chat_Abort, { sessionId }),
+    translateThinking: (request) => invokeIpc(IpcChannel.Chat_TranslateThinking, request),
     compactChatContext: (request) => invokeIpc(IpcChannel.Chat_CompactContext, request),
     saveSessionState: (request) => invokeIpc(IpcChannel.Chat_SaveSessionState, request),
     saveSessionStateSync: (request) => sendSyncIpc(IpcChannel.Chat_SaveSessionStateSync, request),

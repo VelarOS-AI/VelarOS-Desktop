@@ -1,5 +1,9 @@
+import { streamText } from 'ai'
 import { type BrowserWindow } from 'electron'
 
+import { AgentModelResolver } from '@velaros/model-runtime'
+
+import { AppError } from '@shared/error'
 import type {
   ActiveContextArtifact,
   ActiveContextGovernanceApplyResult,
@@ -21,12 +25,16 @@ import type {
   ChatSendRequest,
   ChatSessionStateDiskEntry,
   ChatSessionWorkspacePayloadSnapshot,
+  ChatTranslateThinkingRequest,
+  ChatTranslateThinkingResponse,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
 } from '@shared/types'
 import type { ChatStreamSnapshotRequest } from '@shared/types'
 
+import type { ConfigService } from '../config/Service'
 import { type ExecutionService } from '../execution/domain/ExecutionService'
+import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
 import type { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import type { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../storage/chat/StateStore'
@@ -34,6 +42,9 @@ import type { ChatStateStore } from '../storage/chat/StateStore'
 import type { ChatContextRetrievalService } from './ContextRetrievalService'
 import { type ChatExecutionCoordinator } from './ExecutionCoordinator'
 import { chatStreamSnapshotStore } from './StreamSnapshots'
+
+const AiSdkMaxRetries = 0
+const ThinkingTranslationMaxChars = 120_000
 
 /**
  * ChatService — 纯业务逻辑层（不依赖 Electron ipcMain）
@@ -43,6 +54,7 @@ import { chatStreamSnapshotStore } from './StreamSnapshots'
  */
 class ChatService {
   private readonly log = Log.tag('ChatService')
+  private readonly modelResolver = new AgentModelResolver()
 
   constructor(
     /** 执行记录和输入/确认/中断状态都由 ExecutionService 统一管理。 */
@@ -56,7 +68,9 @@ class ChatService {
     /** 不随历史压缩丢失的活跃上下文存储。 */
     private readonly activeContextStore: ActiveContextStore,
     /** Context OS 动态检索服务，提供索引状态和按需 payload 读取。 */
-    private readonly contextRetrievalService: ChatContextRetrievalService
+    private readonly contextRetrievalService: ChatContextRetrievalService,
+    /** 读取当前模型与 provider 配置，供轻量独立模型请求复用。 */
+    private readonly configService: ConfigService
   ) {}
 
   // ─── IPC 处理方法（由 ChatIpc 调用） ─────────────────────────────────────
@@ -87,6 +101,75 @@ class ChatService {
     if (isPresent(winId)) {
       this.log.info('stream abort requested', { winId, sessionId: payload.sessionId })
     }
+  }
+
+  /** 将已完成的思考过程翻译成当前界面语言，供渲染端替换展示文本。 */
+  public async handleTranslateThinking(
+    payload: ChatTranslateThinkingRequest
+  ): Promise<ChatTranslateThinkingResponse> {
+    const sourceText = payload.text.trim()
+    if (sourceText.isBlank) {
+      throw new AppError('VALIDATION', '没有可翻译的思考过程。')
+    }
+
+    const targetLanguage = payload.locale === 'zh-CN' ? '简体中文' : 'English'
+    const chatConfig = this.configService.chatConfig
+    const systemConfig = this.configService.systemConfig
+    const effectiveChatConfig = resolveExecutionChatConfig(chatConfig, systemConfig, {
+      provider: payload.provider,
+      model: payload.model,
+    })
+    const runtime = await this.modelResolver.resolve(
+      {
+        ...effectiveChatConfig,
+        thinkingDepth: payload.thinkingDepth ?? systemConfig.thinkingDepth,
+      },
+      systemConfig
+    )
+    const translatedText = await this.generateThinkingTranslationText({
+      model: runtime.provider(runtime.model, runtime.modelRequestOptions),
+      sourceText: sourceText.truncate(ThinkingTranslationMaxChars),
+      targetLanguage,
+    })
+    const normalizedText = translatedText.trim()
+    if (normalizedText.isBlank) {
+      throw new AppError('INTERNAL', '模型没有返回翻译结果。')
+    }
+
+    return {
+      text: normalizedText,
+    }
+  }
+
+  private async generateThinkingTranslationText(args: {
+    model: Parameters<typeof streamText>[0]['model']
+    sourceText: string
+    targetLanguage: string
+  }): Promise<string> {
+    const stream = streamText({
+      model: args.model,
+      system: [
+        'You translate model reasoning text for display in a desktop chat UI.',
+        `Translate the input into ${args.targetLanguage}.`,
+        'Return only the translated text. Do not summarize, explain, redact, add markdown fences, or change code/path/API literals.',
+        'Preserve line breaks and list structure as much as possible.',
+      ].join('\n'),
+      messages: [
+        {
+          role: 'user',
+          content: args.sourceText,
+        },
+      ],
+      maxRetries: AiSdkMaxRetries,
+      onError: () => undefined,
+    })
+
+    let text = ''
+    for await (const chunk of stream.textStream) {
+      text += chunk
+    }
+
+    return text
   }
 
   public handleGetStreamSnapshots(

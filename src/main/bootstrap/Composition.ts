@@ -98,7 +98,8 @@ class MainComposition {
         chatPayloadStore,
         chatStateStore,
         activeContextStore,
-        contextRetrievalService
+        contextRetrievalService,
+        configService
       ),
       systemService: new SystemService(
         systemRuntime.systemDomainService,

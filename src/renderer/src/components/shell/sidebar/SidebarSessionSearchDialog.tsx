@@ -41,7 +41,7 @@ function normalizeSessionSearchText(value: string): string {
   return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase()
 }
 
-function formatSessionUpdatedAt(locale: string, timestamp: number): string {
+function formatSessionSearchTime(locale: string, timestamp: number): string {
   return new Intl.DateTimeFormat(locale, {
     month: 'short',
     day: 'numeric',
@@ -116,6 +116,7 @@ export function SidebarSessionSearchDialog({
           <MagnifyingGlassIcon className={styles.sessionSearchFieldIcon} size={16} />
           <Input
             autoFocus
+            size="sm"
             value={query}
             className={styles.sessionSearchInput}
             placeholder={t('sidebar.sessionSearchPlaceholder')}
@@ -133,7 +134,9 @@ export function SidebarSessionSearchDialog({
             <ul className={styles.sessionSearchList}>
               {results.map(({ session, title }) => {
                 const active = session.id === activeSessionId
-                const updatedAt = formatSessionUpdatedAt(locale, session.updatedAt)
+                const createdAt = formatSessionSearchTime(locale, session.createdAt)
+                const updatedAt = formatSessionSearchTime(locale, session.updatedAt)
+                const timeRange = `${createdAt} - ${updatedAt}`
 
                 return (
                   <li key={session.id} className={styles.sessionSearchListItem}>
@@ -148,25 +151,22 @@ export function SidebarSessionSearchDialog({
                       <span
                         className={cx('sessionDot', session.isStreaming && 'sessionDotRunning')}
                       />
-                      <span className={styles.sessionSearchResultBody}>
-                        <span className={styles.sessionSearchResultHeader}>
-                          <Text className={styles.sessionSearchResultTitle} truncate>
-                            {title}
-                          </Text>
-                          {session.kind === 'dev' && (
-                            <Text
-                              className={cx(
-                                'sessionKindBadge',
-                                session.isStreaming && 'sessionKindBadgeRunning'
-                              )}
-                            >
-                              {devKindLabel}
+                      <span className={styles.sessionSearchResultContent}>
+                        <span className={styles.sessionSearchResultBody}>
+                          <span className={styles.sessionSearchTitleRow}>
+                            <Text className={styles.sessionSearchResultTitle} truncate>
+                              {title}
                             </Text>
-                          )}
+                            {session.kind === 'dev' && (
+                              <span className={styles.sessionSearchKindBadge}>
+                                {devKindLabel}
+                              </span>
+                            )}
+                          </span>
+                          <span className={styles.sessionSearchTimeRow}>
+                            <span className={styles.sessionSearchTimeText}>{timeRange}</span>
+                          </span>
                         </span>
-                        <Text className={styles.sessionSearchResultMeta}>
-                          {t('sidebar.sessionSearchUpdatedAt', { time: updatedAt })}
-                        </Text>
                       </span>
                     </Button>
                   </li>

@@ -2,6 +2,7 @@ import React, { memo, type ReactElement, useEffect, useMemo, useRef, useState } 
 import {
   CaretRightIcon,
   CheckCircleIcon,
+  GlobeHemisphereWestIcon,
   PauseCircleIcon,
   StopCircleIcon,
   WarningCircleIcon,
@@ -11,9 +12,9 @@ import { StyleUtils } from '@utils'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
-import { BubbleTooltip, Button, Link } from '@velaros/ui-foundation'
+import { BubbleTooltip, Link } from '@velaros/ui-foundation'
 
-import type { TextBlock } from '@shared/types'
+import type { AppLocale, TextBlock } from '@shared/types'
 import { MarkdownCodeBlock } from '@components/chat/conversation/markdown/MarkdownCodeBlock'
 import {
   endsWithMarkdownFenceLine,
@@ -43,15 +44,29 @@ const ExternalNonWebLinkPattern = /^(mailto:|tel:)/i
 
 export function ThinkingBlock({
   text,
+  translatedLocale = null,
   isStreaming = false,
   autoCollapse = false,
+  messageId,
+  blockIndex,
+  onTranslateThinkingBlock,
 }: {
   text: string
+  translatedLocale?: LooseOptional<AppLocale>
   isStreaming?: boolean
   autoCollapse?: boolean
+  messageId: string
+  blockIndex?: number
+  onTranslateThinkingBlock?: (request: {
+    messageId: string
+    blockIndex: number
+    text: string
+  }) => Promise<void>
 }): Nullable<ReactElement> {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const [expanded, setExpanded] = useState(isStreaming && !autoCollapse)
+  const [isTranslating, setIsTranslating] = useState(false)
+  const [translateError, setTranslateError] = useState<Nullable<string>>(null)
   const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)
 
   useEffect(() => {
@@ -63,17 +78,47 @@ export function ThinkingBlock({
     setExpanded(true)
   }, [autoCollapse, isStreaming])
 
+  useEffect(() => {
+    if (translatedLocale === locale) {
+      setIsTranslating(false)
+      setTranslateError(null)
+    }
+  }, [locale, translatedLocale])
+
   if (text.isBlank) {
     return null
   }
 
   const label = t('chat.thinkingProcess')
+  const canTranslate =
+    !isStreaming &&
+    !!onTranslateThinkingBlock &&
+    isPresent(blockIndex) &&
+    translatedLocale !== locale
+
+  const handleTranslate = async (): Promise<void> => {
+    if (!canTranslate || isTranslating || !isPresent(blockIndex)) {
+      return
+    }
+
+    setTranslateError(null)
+    setIsTranslating(true)
+    try {
+      await onTranslateThinkingBlock({
+        messageId,
+        blockIndex,
+        text,
+      })
+    } catch {
+      setTranslateError(t('chat.thinkingTranslateFailed'))
+      setIsTranslating(false)
+    }
+  }
 
   return (
     <div className={cx('toolActivityDisclosure', 'thinkingBlock')}>
-      <Button
-        variant="ghost"
-        size="block"
+      <button
+        type="button"
         className={cx(
           'toolActivityToggle',
           isStreaming && !autoCollapse && 'toolActivityToggleRunning'
@@ -89,7 +134,7 @@ export function ThinkingBlock({
           className={cx('toolActivityChevron', expanded && 'toolActivityChevronExpanded')}
           aria-hidden="true"
         />
-      </Button>
+      </button>
       {isMounted && (
         <div
           className={cx('toolActivityBodyShell', isVisible && 'toolActivityBodyShellExpanded')}
@@ -98,6 +143,27 @@ export function ThinkingBlock({
           <div className={styles.toolActivityBodyFrame}>
             <div className={styles.toolActivityBody}>
               <pre className={styles.thinkingPlainText}>{text}</pre>
+              {canTranslate ? (
+                <div className={styles.thinkingTranslateRow}>
+                  <button
+                    type="button"
+                    className={styles.thinkingTranslateButton}
+                    disabled={isTranslating}
+                    title={t('chat.thinkingTranslate')}
+                    onClick={() => {
+                      void handleTranslate()
+                    }}
+                  >
+                    <GlobeHemisphereWestIcon size={13} aria-hidden="true" />
+                    <span>
+                      {isTranslating ? t('chat.thinkingTranslating') : t('chat.thinkingTranslate')}
+                    </span>
+                  </button>
+                  {translateError ? (
+                    <span className={styles.thinkingTranslateError}>{translateError}</span>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           </div>
         </div>

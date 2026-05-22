@@ -26,6 +26,7 @@ import {
 import { MessageBubble } from '@components/chat/conversation/bubbles/MessageBubble'
 import { ChatAwaitingInputCard } from '@components/chat/conversation/cards/ChatAwaitingInputCard'
 import { ChatConfirmationCard } from '@components/chat/conversation/cards/ChatConfirmationCard'
+import { MemoryRecallGroup } from '@components/chat/conversation/cards/MemoryRecallGroup'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { ChatScrollNavigator } from '@components/chat/conversation/layout/ChatScrollNavigator'
 import { ChatTranscript } from '@components/chat/conversation/layout/ChatTranscript'
@@ -38,10 +39,7 @@ import type {
 } from '@hooks/chat'
 import { useInterval, useLatest, useTimerScope, useUnmount } from '@hooks/generic'
 import { getChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
-import {
-  getPlanToolBlockSignature,
-  isPlanToolBlockComplete,
-} from '@utils/tool/planToolBlock.utils'
+import { getPlanToolBlockSignature, isPlanToolBlockComplete } from '@utils/tool/planToolBlock.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/ChatWindow.module.css'
@@ -89,6 +87,11 @@ export interface ChatConversationPaneProps {
   onResolveConfirmation?: (approved: boolean, rejectionMessage?: LooseOptional<string>) => void
   onSubmitInput?: (answer: string) => void | Promise<void>
   onRewindToMessage?: (messageId: string) => Promise<void>
+  onTranslateThinkingBlock?: (request: {
+    messageId: string
+    blockIndex: number
+    text: string
+  }) => Promise<void>
   onDismissStickyDockItem?: (itemId: string) => void
 }
 
@@ -128,8 +131,9 @@ function useQueuedLiveStatusText(
     }
 
     const elapsed = Date.now() - lastChangeAtRef.current
-    const delay =
-      !isPresent(displayValueRef.current) ? 0 : Math.max(0, LiveStatusMinVisibleMs - elapsed)
+    const delay = !isPresent(displayValueRef.current)
+      ? 0
+      : Math.max(0, LiveStatusMinVisibleMs - elapsed)
     if (delay > 0) {
       timerRef.current = timers.after(delay, flushQueue, { label: 'chat.liveStatus.flush' })
       return
@@ -274,9 +278,10 @@ function createWorkerThreadMessages(
   t: ReturnType<typeof useI18n>['t']
 ): ChatMessage[] {
   const dag = thread.dag
-  const dependencyLines = dag && !dag.dependencySummaries.isEmpty
-    ? dag.dependencySummaries.map((entry) => `${entry.nodeId}: ${entry.summary}`)
-    : (dag?.dependencies ?? [])
+  const dependencyLines =
+    dag && !dag.dependencySummaries.isEmpty
+      ? dag.dependencySummaries.map((entry) => `${entry.nodeId}: ${entry.summary}`)
+      : (dag?.dependencies ?? [])
   const coordinatorText = [
     `${t('chat.workerThreadCoordinatorRole')}: ${thread.title}`,
     thread.summary?.trim() ? thread.summary.trim() : null,
@@ -552,12 +557,33 @@ export function ChatConversationPane({
   onResolveConfirmation,
   onSubmitInput,
   onRewindToMessage,
+  onTranslateThinkingBlock,
   onDismissStickyDockItem,
 }: ChatConversationPaneProps): ReactElement {
   const { t } = useI18n()
-    const objectAssemblySource524 = conversation
-  const { sessionId, messages, queuedMessages = [], messageRunMarkers, turnContexts = [], workerThreads = [], runtime, isStreaming, streamingAssistantMessageId, hasStreamingThinkingBlock } = objectAssemblySource524
-  const { liveTraceSummary, runningLabel, activeWorkspaceRoot, workspaceRoots = [], billingModel = null, hasOlderMessages = false, isLoadingOlderMessages = false, onLoadOlderMessages } = objectAssemblySource524
+  const objectAssemblySource524 = conversation
+  const {
+    sessionId,
+    messages,
+    queuedMessages = [],
+    messageRunMarkers,
+    turnContexts = [],
+    workerThreads = [],
+    runtime,
+    isStreaming,
+    streamingAssistantMessageId,
+    hasStreamingThinkingBlock,
+  } = objectAssemblySource524
+  const {
+    liveTraceSummary,
+    runningLabel,
+    activeWorkspaceRoot,
+    workspaceRoots = [],
+    billingModel = null,
+    hasOlderMessages = false,
+    isLoadingOlderMessages = false,
+    onLoadOlderMessages,
+  } = objectAssemblySource524
 
   // ── 向上翻页哨兵 (IntersectionObserver) ──────────────────────────────
   const loadMoreSentinelRef = useRef<HTMLDivElement>(null)
@@ -627,15 +653,17 @@ export function ChatConversationPane({
     }
 
     const marker = messageRunMarkerMap.get(latestAssistantMessage.id)
-    const maxTurn =isNumber(marker?.turnCount) && Number.isFinite(marker.turnCount)
+    const maxTurn =
+      isNumber(marker?.turnCount) && Number.isFinite(marker.turnCount)
         ? marker.turnCount
-        :isNumber(runtime.completedTurns) && runtime.completedTurns > 0
+        : isNumber(runtime.completedTurns) && runtime.completedTurns > 0
           ? runtime.completedTurns
-          :isNumber(runtime.activeTurn) && runtime.activeTurn > 0
+          : isNumber(runtime.activeTurn) && runtime.activeTurn > 0
             ? runtime.activeTurn
             : null
-    const latestRunContexts =
-      !isPresent(maxTurn) ? turnContexts : turnContexts.filter((context) => context.turn <= maxTurn)
+    const latestRunContexts = !isPresent(maxTurn)
+      ? turnContexts
+      : turnContexts.filter((context) => context.turn <= maxTurn)
 
     if (latestRunContexts.length > 0) {
       nextMap.set(latestAssistantMessage.id, latestRunContexts)
@@ -643,6 +671,16 @@ export function ChatConversationPane({
 
     return nextMap
   }, [messageRunMarkerMap, messages, runtime.activeTurn, runtime.completedTurns, turnContexts])
+  const latestRecalledMemories = useMemo(() => {
+    const sortedContexts = [...turnContexts].sort(
+      (left, right) => right.turn - left.turn || right.timestamp - left.timestamp
+    )
+    const latestContext = sortedContexts.find(
+      (context) => !(context.recalledMemories ?? []).isEmpty
+    )
+
+    return latestContext?.recalledMemories ?? []
+  }, [turnContexts])
   const { planUpdateIndexByToolCallId, latestPlanUpdateToolCallId } = useMemo(() => {
     const nextMap = new Map<string, number>()
     let planUpdateIndex = 0
@@ -754,41 +792,38 @@ export function ChatConversationPane({
     : visibleMessages.last?.role === 'assistant'
       ? visibleMessages.last.id
       : undefined
-  const stickyDockItems = useMemo<SessionStickyDockItem[]>(
-    () => {
-      const dockItems = runtime.stickyDockItems.flatMap((item): SessionStickyDockItem[] => {
-        if (item.kind !== 'workspace-auto-approval') {
-          return []
-        }
-
-        return [
-          {
-            id: item.id,
-            createdAt: item.createdAt,
-            content: (
-              <WorkspaceAutoApprovalNoticeCard
-                notice={item.notice}
-                onDismiss={
-                  onDismissStickyDockItem ? () => onDismissStickyDockItem(item.id) : undefined
-                }
-              />
-            ),
-          },
-        ]
-      })
-
-      if (activeDockPlanBlock && activeDockPlanItemId) {
-        dockItems.push({
-          id: activeDockPlanItemId,
-          createdAt: activeDockPlanBlock.finishedAt ?? activeDockPlanBlock.startedAt,
-          content: <ToolCallBlock block={activeDockPlanBlock} compact />,
-        })
+  const stickyDockItems = useMemo<SessionStickyDockItem[]>(() => {
+    const dockItems = runtime.stickyDockItems.flatMap((item): SessionStickyDockItem[] => {
+      if (item.kind !== 'workspace-auto-approval') {
+        return []
       }
 
-      return dockItems
-    },
-    [activeDockPlanBlock, activeDockPlanItemId, onDismissStickyDockItem, runtime.stickyDockItems]
-  )
+      return [
+        {
+          id: item.id,
+          createdAt: item.createdAt,
+          content: (
+            <WorkspaceAutoApprovalNoticeCard
+              notice={item.notice}
+              onDismiss={
+                onDismissStickyDockItem ? () => onDismissStickyDockItem(item.id) : undefined
+              }
+            />
+          ),
+        },
+      ]
+    })
+
+    if (activeDockPlanBlock && activeDockPlanItemId) {
+      dockItems.push({
+        id: activeDockPlanItemId,
+        createdAt: activeDockPlanBlock.finishedAt ?? activeDockPlanBlock.startedAt,
+        content: <ToolCallBlock block={activeDockPlanBlock} compact />,
+      })
+    }
+
+    return dockItems
+  }, [activeDockPlanBlock, activeDockPlanItemId, onDismissStickyDockItem, runtime.stickyDockItems])
 
   return (
     <section className={cx('chatPane', variant === 'side' && 'chatPaneSide')}>
@@ -814,6 +849,7 @@ export function ChatConversationPane({
             autoRevealDurationMs={2000}
             spotlightItemIds={activeDockPlanSpotlightItemIds}
           />
+          <MemoryRecallGroup memories={latestRecalledMemories} variant={variant} />
           <ChatTranscript
             messages={visibleMessages}
             sessionId={sessionId}
@@ -839,6 +875,7 @@ export function ChatConversationPane({
             onOpenBrowserLink={onOpenBrowserLink}
             onOpenFileChange={onOpenFileChange}
             onRewindToMessage={onRewindToMessage}
+            onTranslateThinkingBlock={onTranslateThinkingBlock}
             canRewindToMessage={canRewindToMessage}
           />
           <WorkerThreadPanel
@@ -872,6 +909,7 @@ export function ChatConversationPane({
               onOpenBrowserLink={onOpenBrowserLink}
               onOpenFileChange={onOpenFileChange}
               onRewindToMessage={onRewindToMessage}
+              onTranslateThinkingBlock={onTranslateThinkingBlock}
               canRewindToMessage={canRewindToMessage}
             />
           )}

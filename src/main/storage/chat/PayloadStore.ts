@@ -7,13 +7,13 @@ import {
   writeJsonFileAtomicallySync,
 } from '@velaros/core/utils/FilePersistence'
 
-import { WorkspaceInternalEntryNames } from '../../../shared/constants/workspaceVisibility'
+import { WorkspaceInternalEntryNames } from '@velaros/core/constants/workspaceVisibility'
 import type {
   ChatSessionWorkspacePayloadSnapshot,
   ChatSessionWorkspaceToolResultPayload,
   SerializedMessage,
-} from '../../../shared/types'
-import { compactToolResultForDisplay } from '../../../shared/utils/toolResultSerialization'
+} from '@velaros/core'
+import { compactToolResultForDisplay } from '@velaros/core/utils/toolResultSerialization'
 import { storagePathService } from '../core/PathService'
 
 interface StoredChatPayloadFile {

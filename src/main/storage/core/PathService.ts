@@ -4,6 +4,12 @@ import { join } from 'node:path'
 
 import electron from 'electron'
 
+import {
+  getBrowserSiteHost,
+  getBrowserUrlCandidate,
+  isLocalBrowserUrl,
+} from '@velaros/core/utils/BrowserAddressHelper'
+
 import { StoragePaths } from '@shared/constants/storage'
 import { WorkspaceInternalDirectoryNames } from '@shared/constants/workspaceVisibility'
 import { AppError } from '@shared/error'
@@ -14,18 +20,6 @@ import { env } from '../../env/schema'
 import { Singleton } from './Singleton'
 
 const { app } = electron
-const BrowserExplicitSchemePattern = /^[a-z][a-z0-9+.-]*:\/\//i
-const BrowserLocalAddressPattern = /^(?:localhost|127(?:\.\d{1,3}){3}|\[?::1\]?)(?::|\/|$)/i
-const BrowserMultiPartPublicSuffixes = new Set([
-  'co.uk',
-  'com.au',
-  'com.cn',
-  'com.hk',
-  'com.sg',
-  'co.jp',
-  'net.cn',
-  'org.cn',
-])
 
 /**
  * 存储路径服务。
@@ -247,7 +241,7 @@ class StoragePathService extends Singleton {
 
     const normalizedUrl = this.parseBrowserWorkspaceUrl(rawUrl)
 
-    if (this.isLocalBrowserUrl(normalizedUrl)) {
+    if (isLocalBrowserUrl(normalizedUrl)) {
       return `local://${normalizedUrl.host.toLowerCase()}`
     }
 
@@ -255,7 +249,7 @@ class StoragePathService extends Singleton {
       (normalizedUrl.protocol === 'http:' || normalizedUrl.protocol === 'https:') &&
       normalizedUrl.hostname
     ) {
-      const siteHost = this.getBrowserSiteHost(normalizedUrl.hostname)
+      const siteHost = getBrowserSiteHost(normalizedUrl.hostname)
       if (siteHost) {
         return `site://${siteHost}${normalizedUrl.port ? `:${normalizedUrl.port}` : ''}`
       }
@@ -268,49 +262,13 @@ class StoragePathService extends Singleton {
 
   /** 解析用户输入 URL；缺 scheme 时本地地址默认 http，其他默认 https。 */
   private parseBrowserWorkspaceUrl(url: string): URL {
-    const candidate = BrowserExplicitSchemePattern.test(url)
-      ? url
-      : `${BrowserLocalAddressPattern.test(url) ? 'http' : 'https'}://${url}`
+    const candidate = getBrowserUrlCandidate(url)
 
     try {
       return new URL(candidate)
     } catch (error) {
       throw new AppError('VALIDATION', `无效的浏览器 URL：${url}`, error)
     }
-  }
-
-  /** 判断 URL 是否是本机地址。 */
-  private isLocalBrowserUrl(url: URL): boolean {
-    return (
-      url.hostname === 'localhost' ||
-      url.hostname === '127.0.0.1' ||
-      url.hostname === '::1' ||
-      url.hostname === '[::1]'
-    )
-  }
-
-  /** 从 hostname 中提取站点级 host，尽量处理常见二级公共后缀。 */
-  private getBrowserSiteHost(hostname: string): Nullable<string> {
-    const host = hostname.toLowerCase().replace(/^www\./, '')
-    if (!host) {
-      return null
-    }
-
-    if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(':')) {
-      return host
-    }
-
-    const labels = host.split('.').filter(Boolean)
-    if (labels.length <= 2) {
-      return host
-    }
-
-    const suffix = labels.slice(-2).join('.')
-    if (BrowserMultiPartPublicSuffixes.has(suffix) && labels.length >= 3) {
-      return labels.slice(-3).join('.')
-    }
-
-    return labels.slice(-2).join('.')
   }
 }
 

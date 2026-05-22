@@ -1,5 +1,6 @@
 import React, { type ReactElement, type ReactNode } from 'react'
 
+import type { ContentBlock } from '@shared/types'
 import { MessageContentBlock } from '@components/chat/conversation/markdown/MessageContentBlock'
 import {
   hasStartedTextAfterSegment,
@@ -20,25 +21,35 @@ import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.
 export function AssistantMessageSegments({
   messageRenderSegments,
   isStreaming,
+  messageId,
   lastTextSegmentKey,
   streamingTextSegmentKey,
   sessionId,
   runMarker = null,
   planUpdateIndexByToolCallId,
   latestPlanUpdateToolCallId,
+  getBlockIndex,
   formatPathForDisplay,
   onOpenBrowserLink,
+  onTranslateThinkingBlock,
 }: {
   messageRenderSegments: MessageRenderSegment[]
   isStreaming: boolean
+  messageId: string
   lastTextSegmentKey?: string
   streamingTextSegmentKey?: LooseOptional<string>
   sessionId: string
   runMarker?: LooseOptional<ChatMessageRunMarker>
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
   latestPlanUpdateToolCallId?: LooseOptional<string>
+  getBlockIndex?: (block: ContentBlock) => number | undefined
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
+  onTranslateThinkingBlock?: (request: {
+    messageId: string
+    blockIndex: number
+    text: string
+  }) => Promise<void>
 }): ReactElement {
   const renderToolRenderSegment = (
     segment: ToolRenderSegment,
@@ -81,12 +92,15 @@ export function AssistantMessageSegments({
           autoCollapseThinking={options.autoCollapseThinking}
           showStreamingCaret={segment.key === streamingTextSegmentKey}
           sessionId={sessionId}
+          messageId={messageId}
           runMarker={
             !isStreaming && runMarker && segment.key === lastTextSegmentKey ? runMarker : null
           }
           planUpdateIndex={planUpdateIndex}
+          blockIndex={getBlockIndex?.(segment.block)}
           formatPathForDisplay={formatPathForDisplay}
           onOpenBrowserLink={onOpenBrowserLink}
+          onTranslateThinkingBlock={onTranslateThinkingBlock}
         />
       </React.Fragment>
     )

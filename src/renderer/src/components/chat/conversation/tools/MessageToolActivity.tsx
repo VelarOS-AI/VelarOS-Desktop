@@ -2,7 +2,6 @@ import { type ReactElement, type ReactNode, useMemo, useState } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
 
-import { Button } from '@velaros/ui-foundation'
 import { CopyButton } from '@velaros/ui-velar'
 
 import type { ToolCallBlock as ToolCallBlockType } from '@shared/types'
@@ -47,9 +46,8 @@ export function ToolActivityDisclosure({
 
   return (
     <div className={styles.toolActivityDisclosure}>
-      <Button
-        variant="ghost"
-        size="block"
+      <button
+        type="button"
         className={cx('toolActivityToggle', hasRunningTool && 'toolActivityToggleRunning')}
         aria-expanded={expanded}
         title={label}
@@ -63,7 +61,7 @@ export function ToolActivityDisclosure({
           className={cx('toolActivityChevron', expanded && 'toolActivityChevronExpanded')}
           aria-hidden="true"
         />
-      </Button>
+      </button>
       {isMounted && (
         <div
           className={cx('toolActivityBodyShell', isVisible && 'toolActivityBodyShellExpanded')}

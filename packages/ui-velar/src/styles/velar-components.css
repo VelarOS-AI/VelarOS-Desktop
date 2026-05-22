@@ -361,8 +361,8 @@
 
 .velar-collapsible-nav-item-button[data-selected='true'],
 .velar-collapsible-nav-item-button[data-selected='true']:hover {
-  background: #eef4ff;
-  color: #174ea6;
+  background: var(--status-blue-surface);
+  color: var(--status-blue-contrast);
 }
 
 .velar-collapsible-nav-item-copy {
@@ -640,7 +640,7 @@
 }
 
 .velar-tool-disclosure-card[data-tone='running'] {
-  background: rgba(37, 99, 235, 0.045) !important;
+  background: rgba(var(--status-blue-rgb), 0.045) !important;
 }
 
 .velar-tool-disclosure-card[data-tone='success'] {

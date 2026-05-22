@@ -15,9 +15,15 @@ test('browser address label ignores placeholder pages before formatting', () => 
   assert.equal(normalizeBrowserDisplayUrl('about:blank'), undefined)
   assert.equal(normalizeBrowserDisplayUrl('chrome-error://chromewebdata/'), undefined)
   assert.equal(formatBrowserAddressLabel('about:blank', 'Browser'), 'Browser')
-  assert.equal(resolveBrowserAddressUrl('about:blank', 'https://example.com/path'), 'https://example.com/path')
   assert.equal(
-    formatBrowserAddressLabel(resolveBrowserAddressUrl('about:blank', 'https://example.com/path'), 'Browser'),
+    resolveBrowserAddressUrl('about:blank', 'https://example.com/path'),
+    'https://example.com/path'
+  )
+  assert.equal(
+    formatBrowserAddressLabel(
+      resolveBrowserAddressUrl('about:blank', 'https://example.com/path'),
+      'Browser'
+    ),
     'example.com'
   )
 })
@@ -35,7 +41,10 @@ test('browser navigation input accepts page addresses and rejects unsupported va
   assert.equal(resolveBrowserNavigationInput('example.com/path'), 'https://example.com/path')
   assert.equal(resolveBrowserNavigationInput('localhost:3000'), 'http://localhost:3000/')
   assert.equal(resolveBrowserNavigationInput('[::1]:3000'), 'http://[::1]:3000/')
-  assert.equal(resolveBrowserNavigationInput('https://example.com/a b'), 'https://example.com/a%20b')
+  assert.equal(
+    resolveBrowserNavigationInput('https://example.com/a b'),
+    'https://example.com/a%20b'
+  )
   assert.equal(resolveBrowserNavigationInput('file:///tmp/index.html'), 'file:///tmp/index.html')
   assert.equal(resolveBrowserNavigationInput('ftp://example.com'), undefined)
   assert.equal(resolveBrowserNavigationInput('about:blank'), undefined)
@@ -47,6 +56,7 @@ test('browser site key groups addresses by primary site', () => {
     getBrowserSiteKey('https://docs.openai.com/guides?section=quickstart'),
     'site://openai.com'
   )
+  assert.equal(getBrowserSiteKey('https://shop.example.co.uk/products'), 'site://example.co.uk')
   assert.equal(getBrowserSiteKey('localhost:3000'), 'local://localhost:3000')
   assert.equal(getBrowserSiteKey('[::1]:3000'), 'local://[::1]:3000')
   assert.equal(

@@ -10,6 +10,7 @@ import type {
   AiManagerHistoryRequest,
   AppLocale,
   AppOpenWorkbenchWindowRequest,
+  BackendLogNotificationEvent,
   BrowserCaptureScreenshotOptions,
   BrowserNavigationHistoryRestore,
   BrowserPageNavigationOptions,
@@ -19,7 +20,6 @@ import type {
   BrowserScreenshotArtifact,
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactsOverview,
-  BackendLogNotificationEvent,
   ChatApplyActiveContextGovernanceRequest,
   ChatArchiveActiveContextRequest,
   ChatAssessActiveContextGovernanceRequest,
@@ -39,6 +39,8 @@ import type {
   ChatStreamEventEnvelope,
   ChatStreamSnapshot,
   ChatStreamSnapshotRequest,
+  ChatTranslateThinkingRequest,
+  ChatTranslateThinkingResponse,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
   KnowledgeDiagnostics,
@@ -177,6 +179,9 @@ export interface RendererIpcMethodTable {
   // Chat
   sendChat: (request: ChatSendRequest) => Promise<void>
   abortChat: (sessionId: string) => Promise<void>
+  translateThinking: (
+    request: ChatTranslateThinkingRequest
+  ) => Promise<Result<ChatTranslateThinkingResponse>>
   compactChatContext: (
     request: ChatCompactContextRequest
   ) => Promise<Result<ChatCompactContextResponse>>
@@ -523,6 +528,7 @@ export interface RendererIpcApi {
   chat: RendererIpcMethodPick<
     | 'sendChat'
     | 'abortChat'
+    | 'translateThinking'
     | 'compactChatContext'
     | 'saveSessionState'
     | 'saveSessionStateSync'

@@ -16,13 +16,15 @@ interface CodingRecallProfile {
 class MemoryMetadata {
   constructor(
     private readonly textHelper = new MemoryText(),
-    private readonly maxRecentEntries = 8,
+    private readonly maxRecentEntries = 8
   ) {}
 
   public mergeRecentEntries(existingMemory: Nullable<MemoryRecord>, latestEntry: string): string[] {
     const previous = this.readRecentEntries(existingMemory)
-    return [latestEntry, ...previous.filter((entry) => entry !== latestEntry)]
-      .slice(0, this.maxRecentEntries)
+    return [latestEntry, ...previous.filter((entry) => entry !== latestEntry)].slice(
+      0,
+      this.maxRecentEntries
+    )
   }
 
   public mergeStringValues(existing: string[], next: string[], limit: number): string[] {
@@ -41,7 +43,7 @@ class MemoryMetadata {
       return []
     }
 
-    return value.filter((entry): entry is string =>isString(entry))
+    return value.filter((entry): entry is string => isString(entry))
   }
 
   public extractVerificationCommands(verificationNotes: string[]): string[] {
@@ -50,21 +52,25 @@ class MemoryMetadata {
         const separatorIndex = note.indexOf(' ')
         return separatorIndex >= 0 ? note.slice(separatorIndex + 1).trim() : ''
       })
-      .filter((command, index, commands) =>
-        command && commands.indexOf(command) === index,
-      )
+      .filter((command, index, commands) => command && commands.indexOf(command) === index)
   }
 
-  public rankSessionMemories(
-    memories: MemoryRecord[],
+  public rankSessionMemories<TMemory extends MemoryRecord>(
+    memories: TMemory[],
     taskPathHints: string[],
     currentPaths: string[],
     structuralPaths: string[] = [],
-    symbolHints: string[] = [],
-  ): MemoryRecord[] {
-    const normalizedTaskHints = taskPathHints.map((path) => this.textHelper.normalizeComparablePath(path))
-    const normalizedCurrentPaths = currentPaths.map((path) => this.textHelper.normalizeComparablePath(path))
-    const normalizedStructuralPaths = structuralPaths.map((path) => this.textHelper.normalizeComparablePath(path))
+    symbolHints: string[] = []
+  ): TMemory[] {
+    const normalizedTaskHints = taskPathHints.map((path) =>
+      this.textHelper.normalizeComparablePath(path)
+    )
+    const normalizedCurrentPaths = currentPaths.map((path) =>
+      this.textHelper.normalizeComparablePath(path)
+    )
+    const normalizedStructuralPaths = structuralPaths.map((path) =>
+      this.textHelper.normalizeComparablePath(path)
+    )
 
     return [...memories].sort((left, right) => {
       const rightScore = this.scoreSessionMemory(
@@ -72,14 +78,14 @@ class MemoryMetadata {
         normalizedTaskHints,
         normalizedCurrentPaths,
         normalizedStructuralPaths,
-        symbolHints,
+        symbolHints
       )
       const leftScore = this.scoreSessionMemory(
         left,
         normalizedTaskHints,
         normalizedCurrentPaths,
         normalizedStructuralPaths,
-        symbolHints,
+        symbolHints
       )
       if (rightScore !== leftScore) {
         return rightScore - leftScore
@@ -91,46 +97,46 @@ class MemoryMetadata {
 
   public buildRecallProfile(
     memory: Nullable<MemoryRecord>,
-    recentSessions: MemoryRecord[],
+    recentSessions: MemoryRecord[]
   ): CodingRecallProfile {
     const sessionFocusPaths = recentSessions.flatMap((session) =>
-      this.readStringArrayMetadata(session, 'changedPaths').slice(0, 3),
+      this.readStringArrayMetadata(session, 'changedPaths').slice(0, 3)
     )
     const sessionVerificationCommands = recentSessions.flatMap((session) =>
-      this.extractVerificationCommands(this.readStringArrayMetadata(session, 'verificationNotes')),
+      this.extractVerificationCommands(this.readStringArrayMetadata(session, 'verificationNotes'))
     )
     const sessionOutcomeHighlights = recentSessions
       .map((session) => session.summary)
-      .filter((summary, index, summaries) =>
-        summary && summaries.indexOf(summary) === index,
-      )
+      .filter((summary, index, summaries) => summary && summaries.indexOf(summary) === index)
 
     return {
       focusPaths: this.mergeStringValues(
         this.readStringArrayMetadata(memory, 'focusPaths'),
         sessionFocusPaths,
-        6,
+        6
       ),
       verificationCommands: this.mergeStringValues(
         this.readStringArrayMetadata(memory, 'verificationCommands'),
         sessionVerificationCommands,
-        5,
+        5
       ),
       preferredToolFlow: this.mergeStringValues(
         this.readStringArrayMetadata(memory, 'preferredToolFlow'),
-        recentSessions.flatMap((session) => this.readStringArrayMetadata(session, 'suggestedToolFlow')),
-        6,
+        recentSessions.flatMap((session) =>
+          this.readStringArrayMetadata(session, 'suggestedToolFlow')
+        ),
+        6
       ),
       symbolHints: this.mergeStringValues(
         this.readStringArrayMetadata(memory, 'symbolHints'),
         recentSessions.flatMap((session) => this.readStringArrayMetadata(session, 'symbolHints')),
-        6,
+        6
       ),
       recentEntries: this.readRecentEntries(memory).slice(0, 3),
       outcomeHighlights: this.mergeStringValues(
         this.readStringArrayMetadata(memory, 'outcomeHighlights'),
         sessionOutcomeHighlights,
-        3,
+        3
       ),
     }
   }
@@ -164,14 +170,14 @@ class MemoryMetadata {
     taskPathHints: string[],
     currentPaths: string[],
     structuralPaths: string[],
-    symbolHints: string[],
+    symbolHints: string[]
   ): number {
     const memoryPaths = this.readMemoryPaths(memory)
     const taskOverlap = this.countPathOverlap(memoryPaths, taskPathHints)
     const currentOverlap = this.countPathOverlap(memoryPaths, currentPaths)
     const structuralOverlap = this.countPathOverlap(memoryPaths, structuralPaths)
     const symbolMentions = this.countSymbolMentions(memory, symbolHints)
-    return (currentOverlap * 4) + (structuralOverlap * 3.5) + (taskOverlap * 3) + (symbolMentions * 2)
+    return currentOverlap * 4 + structuralOverlap * 3.5 + taskOverlap * 3 + symbolMentions * 2
   }
 
   private countPathOverlap(memoryPaths: string[], targetPaths: string[]): number {
@@ -207,7 +213,7 @@ class MemoryMetadata {
       this.readStringArrayMetadata(memory, 'changedPaths')
         .concat(this.readStringArrayMetadata(memory, 'structuralPaths'))
         .concat(this.readStringArrayMetadata(memory, 'lastChangedPaths')),
-      16,
+      16
     ).map((path) => this.textHelper.normalizeComparablePath(path))
   }
 

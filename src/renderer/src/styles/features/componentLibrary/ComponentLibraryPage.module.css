@@ -472,7 +472,7 @@
 }
 
 .demoCanvas [data-library-business-row][data-active='true'] {
-  background: rgba(37, 99, 235, 0.1);
+  background: rgba(var(--status-blue-rgb), 0.1);
   color: var(--foreground);
 }
 
@@ -647,7 +647,7 @@
   border: 1px solid #dfe3eb;
   border-radius: 6px;
   background: #f5f6f8;
-  color: #4b5563;
+  color: var(--status-blue-contrast);
   font-size: 12px;
 }
 

@@ -62,6 +62,7 @@ export function AssistantMessageBubble({
   runtimeCostContexts = [],
   onOpenBrowserLink,
   onOpenFileChange,
+  onTranslateThinkingBlock,
 }: {
   message: ChatMessage
   sessionId: string
@@ -82,9 +83,18 @@ export function AssistantMessageBubble({
   runtimeCostContexts?: ChatTurnContextSnapshot[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  onTranslateThinkingBlock?: (request: {
+    messageId: string
+    blockIndex: number
+    text: string
+  }) => Promise<void>
 }): Nullable<ReactElement> {
   const { t, locale } = useI18n()
   const copyText = useMemo(() => extractMessageText(message), [message])
+  const blockIndexByRef = useMemo(
+    () => new Map(message.blocks.map((block, index) => [block, index])),
+    [message.blocks]
+  )
   const questionText = useMemo(
     () => (questionMessage ? extractMessageText(questionMessage) : ''),
     [questionMessage]
@@ -162,14 +172,17 @@ export function AssistantMessageBubble({
           <AssistantMessageSegments
             messageRenderSegments={messageRenderSegments}
             isStreaming={isStreaming}
+            messageId={message.id}
             lastTextSegmentKey={lastTextSegmentKey}
             streamingTextSegmentKey={streamingTextSegmentKey}
             sessionId={sessionId}
             runMarker={runMarker}
             planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
             latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
+            getBlockIndex={(block) => blockIndexByRef.get(block)}
             formatPathForDisplay={formatMessagePathForDisplay}
             onOpenBrowserLink={onOpenBrowserLink}
+            onTranslateThinkingBlock={onTranslateThinkingBlock}
           />
 
           {!isStreaming && (

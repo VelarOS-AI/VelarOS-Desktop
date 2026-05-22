@@ -1,11 +1,9 @@
 import type { BrowserSiteContext, WorkspaceRootEntry } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
-import {
-  formatBrowserAddressLabel,
-  getBrowserSiteKey,
-  normalizeBrowserDisplayUrl,
-} from '@utils/browser/browserAddress.utils'
+import { formatBrowserAddressLabel } from '@utils/browser/browserAddress.utils'
 import type { MessageKey } from '@/i18n'
+
+export { normalizeBrowserWorkspaceUrls } from '@utils/browser/browserAddress.utils'
 
 export type WorkspaceSessionControlVariant = 'default' | 'plain'
 
@@ -38,24 +36,6 @@ export function getWorkspaceRootDisplayName(root: WorkspaceRootEntry): string {
 
 export function getBrowserWorkspaceLabel(url: string): string {
   return formatBrowserAddressLabel(url, url)
-}
-
-export function normalizeBrowserWorkspaceUrls(urls: Array<string | undefined>): string[] {
-  const seenKeys = new Set<string>()
-  const normalizedUrls: string[] = []
-
-  for (const url of urls) {
-    const normalizedUrl = normalizeBrowserDisplayUrl(url)
-    const siteKey = getBrowserSiteKey(normalizedUrl)
-    if (!normalizedUrl || !siteKey || seenKeys.has(siteKey)) {
-      continue
-    }
-
-    seenKeys.add(siteKey)
-    normalizedUrls.push(normalizedUrl)
-  }
-
-  return normalizedUrls
 }
 
 export function getWorkspaceSourceLabel(

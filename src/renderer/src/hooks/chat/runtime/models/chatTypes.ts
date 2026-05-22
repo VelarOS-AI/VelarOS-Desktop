@@ -163,6 +163,7 @@ export interface ChatTurnContextSnapshot {
   stableCutoff: number
   promptSegments: StreamTurnContextPayload['promptSegments']
   skippedPromptSegments: StreamTurnContextPayload['skippedPromptSegments']
+  recalledMemories: StreamTurnContextPayload['recalledMemories']
   messages: StreamTurnContextPayload['messages']
   allowedTools: string[]
   enabledToolCategories: StreamTurnContextPayload['enabledToolCategories']

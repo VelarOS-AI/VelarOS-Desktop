@@ -100,8 +100,8 @@
 }
 
 .sourceTagSession {
-  background: rgba(59, 130, 246, 0.1);
-  color: #1d4ed8;
+  background: rgba(var(--status-blue-muted-rgb), 0.1);
+  color: var(--status-blue-contrast);
 }
 
 .sourceTagProject {

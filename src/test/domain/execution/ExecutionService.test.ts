@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -11,9 +13,11 @@ import { ExecutionService } from '../../../main/execution/domain/ExecutionServic
 import { ExecutionEventBus } from '../../../main/execution/Events'
 import { storagePathService } from '../../../main/storage/core/PathService'
 import { WorkspaceRootService } from '../../../main/workspace/domain/Roots'
-import { type AgentEvent, ChatRuntimeEvents, type StreamTurnContextPayload } from '../../../shared/types'
-
-import '../../../shared/extensions'
+import {
+  type AgentEvent,
+  ChatRuntimeEvents,
+  type StreamTurnContextPayload,
+} from '../../../shared/types'
 
 function setTestLogger(): void {
   Reflect.set(globalThis, 'Log', {
@@ -50,6 +54,7 @@ function createTurnContext(): StreamTurnContextPayload {
     stableCutoff: 0,
     promptSegments: [],
     skippedPromptSegments: [],
+    recalledMemories: [],
     messages: [],
     allowedTools: ['velaros_workspace_read'],
     enabledToolCategories: ['workspace-inspect'],
@@ -124,8 +129,8 @@ test('ExecutionService mirrors structured agent events into the execution ledger
     assert.equal(
       execution.events.some(
         (event) =>
-          event.kind === 'runtime-state-captured'
-          && (event.payload as { kind?: string }).kind === 'done'
+          event.kind === 'runtime-state-captured' &&
+          (event.payload as { kind?: string }).kind === 'done'
       ),
       true
     )

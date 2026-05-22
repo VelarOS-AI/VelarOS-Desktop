@@ -38,11 +38,48 @@
   --border: rgba(15, 15, 15, 0.09);
   --border-strong: rgba(15, 15, 15, 0.14);
   --input: rgba(15, 15, 15, 0.08);
-  --ring: rgba(36, 99, 235, 0.3);
+  --ring: rgba(var(--status-blue-rgb), 0.3);
   --radius: 0.75rem;
 
-  --status-blue: #2563eb;
-  --status-blue-soft: rgba(37, 99, 235, 0.11);
+  --status-blue-rgb: 107, 114, 128;
+  --status-blue-contrast-rgb: 75, 85, 99;
+  --status-blue-strong-rgb: 55, 65, 81;
+  --status-blue-muted-rgb: 156, 163, 175;
+  --status-blue: rgb(var(--status-blue-rgb));
+  --status-blue-contrast: rgb(var(--status-blue-contrast-rgb));
+  --status-blue-strong: rgb(var(--status-blue-strong-rgb));
+  --status-blue-muted: rgb(var(--status-blue-muted-rgb));
+  --status-blue-surface: #f3f4f6;
+  --status-blue-selection-bg: #e5e7eb;
+  --status-blue-selection-inactive: #f0f1f3;
+  --status-blue-soft: rgba(var(--status-blue-rgb), 0.11);
+  --control-checked-rgb: 37, 99, 235;
+  --control-checked: rgb(var(--control-checked-rgb));
+  --control-checked-border: #86a8ef;
+  --control-checked-surface: #edf4ff;
+  --control-switch-checked: #3b82f6;
+  --control-switch-checked-hover: #2563eb;
+  --memory-accent-rgb: 59, 130, 246;
+  --memory-accent-contrast-rgb: 29, 78, 216;
+  --memory-accent: rgb(var(--memory-accent-rgb));
+  --memory-accent-contrast: rgb(var(--memory-accent-contrast-rgb));
+  --memory-accent-soft: rgba(var(--memory-accent-rgb), 0.2);
+  --shell-sidebar-bg: #f1f1f2;
+  --shell-sidebar-border: #dedee2;
+  --shell-sidebar-hover-bg: rgba(15, 15, 15, 0.065);
+  --shell-sidebar-active-bg: #e2e2e5;
+  --shell-sidebar-item-height: 36px;
+  --shell-sidebar-item-radius: 8px;
+  --shell-sidebar-item-padding-x: 12px;
+  --shell-sidebar-item-gap: 8px;
+  --shell-sidebar-folder-padding-start: 14px;
+  --shell-sidebar-session-padding-start: 17px;
+  --shell-sidebar-row-action-padding-end: 6px;
+  --shell-sidebar-row-actions-width: 52px;
+  --shell-sidebar-action-size: 24px;
+  --shell-sidebar-folder-chevron-size: 10px;
+  --shell-sidebar-folder-icon-size: 14px;
+  --shell-sidebar-action-icon-size: 13px;
   --status-green: #15803d;
   --status-green-soft: rgba(21, 128, 61, 0.1);
   --status-red: #dc2626;
@@ -132,7 +169,7 @@
   --workbench-selection-bg: var(--chrome-rail-selected-bg);
   /* Softer row state (e.g. secondary selection in staged lists). */
   --workbench-selection-secondary-bg: var(--background-muted);
-  /* Active tab top accent + inset focus cue (neutral chrome vs status blue). */
+  /* Active tab top accent + inset focus cue (neutral chrome vs status neutral). */
   --workbench-tab-accent-line: rgba(15, 15, 15, 0.22);
   --workbench-focus-inset-ring: rgba(15, 15, 15, 0.24);
   --workbench-radius-xs: 2px;

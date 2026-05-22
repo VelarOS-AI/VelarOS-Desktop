@@ -18,7 +18,7 @@ import {
   DEFAULT_AUX_WINDOW_SIZE,
   DEFAULT_VELAROS_WINDOW_SIZE,
   DEFAULT_WORKSPACE_WINDOW_SIZE,
-} from '../window/vscodeDefaultWindowSizes'
+} from './DefaultWindowSizes'
 
 import { createBackendLogNotificationTransport } from './BackendLogNotification'
 import { MainComposition } from './Composition'

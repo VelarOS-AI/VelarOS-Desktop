@@ -62,6 +62,21 @@ export interface SkippedPromptSegmentTrace {
   reason: string
 }
 
+export type RecalledMemoryTraceSource = 'project' | 'task' | 'session'
+
+export interface RecalledMemoryTrace {
+  id: string
+  kind: string
+  title: string
+  summary: string
+  excerpt: string
+  source: string
+  sourceRole: RecalledMemoryTraceSource
+  tags: string[]
+  updatedAt: number
+  score?: LooseOptional<number>
+}
+
 export interface StreamTurnContextPayload {
   kind: 'turn-context'
   turn: number
@@ -90,6 +105,7 @@ export interface StreamTurnContextPayload {
   stableCutoff: number
   promptSegments: PromptSegmentTrace[]
   skippedPromptSegments: SkippedPromptSegmentTrace[]
+  recalledMemories: RecalledMemoryTrace[]
   messages: DebugModelMessage[]
   allowedTools: string[]
   enabledToolCategories: ToolCategoryId[]

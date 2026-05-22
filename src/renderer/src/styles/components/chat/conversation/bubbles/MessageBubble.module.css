@@ -625,7 +625,7 @@
   & :where(a) {
     color: var(--status-blue);
     text-decoration: underline;
-    text-decoration-color: rgba(37, 99, 235, 0.24);
+    text-decoration-color: rgba(var(--status-blue-rgb), 0.24);
     text-underline-offset: 0.2em;
   }
 
@@ -824,7 +824,7 @@
 }
 
 .statusMarker:focus-visible {
-  box-shadow: 0 0 0 3px rgba(36, 99, 235, 0.12);
+  box-shadow: 0 0 0 3px rgba(var(--status-blue-rgb), 0.12);
 }
 
 .statusSuccess {
@@ -878,6 +878,44 @@
   line-height: 1.65;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.thinkingTranslateRow {
+  @apply flex min-w-0 flex-wrap items-center gap-2;
+  padding-top: 2px;
+}
+
+.thinkingTranslateButton {
+  @apply inline-flex items-center gap-1.5 border-0 bg-transparent px-0 py-0.5 text-left;
+  appearance: none;
+  color: rgb(148, 148, 148);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  transition: color 150ms ease;
+}
+
+.thinkingTranslateButton:hover:not(:disabled),
+.thinkingTranslateButton:focus-visible:not(:disabled) {
+  color: var(--foreground);
+}
+
+.thinkingTranslateButton:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+  border-radius: var(--ui-radius-control-sm);
+}
+
+.thinkingTranslateButton:disabled {
+  cursor: default;
+  opacity: 0.68;
+}
+
+.thinkingTranslateError {
+  color: var(--status-red);
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .markdownError {

@@ -14,7 +14,7 @@ import {
   writeTextFileAtomicallySync,
 } from '@velaros/core/utils/FilePersistence'
 
-import { StoragePaths } from '../../../shared/constants/storage'
+import { StoragePaths } from '@velaros/core/constants/storage'
 import { storagePathService } from '../core/PathService'
 
 const ChatSessionStateFileName = 'chat-state-v1.json'

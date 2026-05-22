@@ -193,7 +193,7 @@ const workbenchTokens: readonly TokenMeta[] = [
   {
     name: '--workbench-focus',
     role: {
-      en: 'Focus rails (= product blue)',
+      en: 'Focus rails (= neutral accent)',
       zh: '键盘焦点与高亮提示（产品与 --status-blue 一致）',
     },
     hasSwatch: true,

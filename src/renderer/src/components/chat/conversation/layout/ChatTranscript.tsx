@@ -35,6 +35,11 @@ interface ChatTranscriptProps {
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onRewindToMessage?: (messageId: string) => Promise<void>
+  onTranslateThinkingBlock?: (request: {
+    messageId: string
+    blockIndex: number
+    text: string
+  }) => Promise<void>
   canRewindToMessage?: boolean
 }
 
@@ -59,6 +64,7 @@ function ChatTranscript({
   onOpenBrowserLink,
   onOpenFileChange,
   onRewindToMessage,
+  onTranslateThinkingBlock,
   canRewindToMessage,
 }: ChatTranscriptProps): ReactElement {
   return (
@@ -87,6 +93,7 @@ function ChatTranscript({
             onOpenBrowserLink={onOpenBrowserLink}
             onOpenFileChange={onOpenFileChange}
             onRewindToMessage={onRewindToMessage}
+            onTranslateThinkingBlock={onTranslateThinkingBlock}
             canRewindToMessage={canRewindToMessage}
           />
         </div>

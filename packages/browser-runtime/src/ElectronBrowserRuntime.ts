@@ -40,6 +40,7 @@ import type {
   BrowserWaitForSelectorOptions,
   BrowserWaitForSelectorResult,
 } from '@velaros/core/types'
+import { getBrowserUrlCandidate } from '@velaros/core/utils/BrowserAddressHelper'
 import {
   getRelativePathInsideRoot,
   toPortableRelativePath,
@@ -55,9 +56,6 @@ import {
 } from './BrowserRuntimeTypes'
 import { BrowserSessionActionQueue } from './BrowserSessionActionQueue'
 import { BrowserSessionManager } from './BrowserSessionManager'
-
-const BrowserExplicitSchemePattern = /^[a-z][a-z0-9+.-]*:\/\//i
-const BrowserLocalAddressPattern = /^(?:localhost|127(?:\.\d{1,3}){3}|\[?::1\]?)(?::|\/|$)/i
 
 /**
  * Electron 内嵌浏览器运行时。
@@ -117,7 +115,7 @@ class ElectronBrowserRuntime {
       const url = this.getLoadedPageUrl(session) ?? session.url ?? ''
       const title = wc.getTitle() || ''
       const loadState = session.lastNavigationError ? 'error' : url ? 'loaded' : 'unknown'
-      return { url, title, loadState, lastNavigationError: (toNullable(session.lastNavigationError)) }
+      return { url, title, loadState, lastNavigationError: toNullable(session.lastNavigationError) }
     })
   }
 
@@ -222,7 +220,8 @@ class ElectronBrowserRuntime {
       // E1: network idle 等待 — SPA 渲染完成后再抓取，避免拿到旧内容
       if (options.waitForNetworkIdle) {
         await this.pageWaiter.waitForNetworkIdle(
-          session.webContents,isNumber(options.waitForNetworkIdle) ? options.waitForNetworkIdle : 500
+          session.webContents,
+          isNumber(options.waitForNetworkIdle) ? options.waitForNetworkIdle : 500
         )
       }
       const maxTextChars = options.maxTextChars ?? 20_000
@@ -1035,9 +1034,7 @@ class ElectronBrowserRuntime {
   /** 规范化用户输入 URL；本地地址默认 http，其它无协议地址默认 https。 */
   private normalizeUrl(rawUrl: string): string {
     const value = rawUrl.trim()
-    const candidate = BrowserExplicitSchemePattern.test(value)
-      ? value
-      : `${BrowserLocalAddressPattern.test(value) ? 'http' : 'https'}://${value}`
+    const candidate = getBrowserUrlCandidate(value)
 
     try {
       return new URL(candidate).toString()

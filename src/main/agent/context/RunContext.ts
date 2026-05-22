@@ -16,7 +16,10 @@ import { type KnowledgeContext } from '@velaros/memory-knowledge'
 import type {
   ChatConfig,
   ChatPromptFeatureId,
+  MemoryRecord,
+  MemorySearchResult,
   PromptSegmentTrace,
+  RecalledMemoryTrace,
   SkippedPromptSegmentTrace,
   SystemConfig,
 } from '@shared/types'
@@ -29,10 +32,7 @@ import { DesktopPromptFeaturePolicy } from '../PromptFeaturePolicy'
 
 import type { CodingContextSignals } from './ToolContext'
 import { type ToolContextBuilder } from './ToolContext'
-import {
-  type BuildTurnContextPayloadArgs,
-  TurnPayload,
-} from './TurnPayload'
+import { type BuildTurnContextPayloadArgs, TurnPayload } from './TurnPayload'
 
 interface BuildSystemPromptArgs {
   /** 聊天模型配置。 */
@@ -81,7 +81,7 @@ class RunContext {
     private readonly memoryHelper: AgentMemoryHelper,
     /** 知识上下文构建器。 */
     private readonly knowledgeHelper: KnowledgeContext,
-    workspaceAgentSignals?: WorkspaceAgentSignalsCoordinator,
+    workspaceAgentSignals?: WorkspaceAgentSignalsCoordinator
   ) {
     this.runtimePromptStateBuilder = new PromptStateBuilder(
       workspaceAgentSignals,
@@ -107,6 +107,7 @@ class RunContext {
     stableCutoff: number
     promptSegments: PromptSegmentTrace[]
     skippedPromptSegments: SkippedPromptSegmentTrace[]
+    recalledMemories: RecalledMemoryTrace[]
   }> {
     // runtimeState 包含运行时事实、动态 prompt 片段和开发环境摘要。
     const runtimeState = await this.runtimePromptStateBuilder.build({
@@ -192,6 +193,7 @@ class RunContext {
       stableCutoff: built.stableCutoff,
       promptSegments: built.segments,
       skippedPromptSegments: built.skippedSegments,
+      recalledMemories: this.buildRecalledMemoryTraces(codingSignals),
       devEnvironmentContext: runtimeState.devEnvironmentContext,
     }
   }
@@ -226,6 +228,7 @@ class RunContext {
     stableCutoff: number
     promptSegments: PromptSegmentTrace[]
     skippedPromptSegments: SkippedPromptSegmentTrace[]
+    recalledMemories: RecalledMemoryTrace[]
   }> {
     const runtimeState = await this.runtimePromptStateBuilder.build({
       toolContext,
@@ -307,6 +310,7 @@ class RunContext {
       stableCutoff: built.stableCutoff,
       promptSegments: built.segments,
       skippedPromptSegments: built.skippedSegments,
+      recalledMemories: this.buildRecalledMemoryTraces(codingSignals),
       devEnvironmentContext: runtimeState.devEnvironmentContext,
     }
   }
@@ -397,6 +401,58 @@ class RunContext {
       initialMessages,
       ...signals,
     }
+  }
+
+  private buildRecalledMemoryTraces(
+    signals: LooseOptional<CodingContextSignals>
+  ): RecalledMemoryTrace[] {
+    if (!signals) {
+      return []
+    }
+
+    const records: RecalledMemoryTrace[] = []
+    const seen = new Set<string>()
+
+    const pushMemory = (
+      memory: Nullable<MemoryRecord>,
+      sourceRole: RecalledMemoryTrace['sourceRole']
+    ): void => {
+      if (!memory || seen.has(memory.id)) {
+        return
+      }
+
+      seen.add(memory.id)
+      records.push({
+        id: memory.id,
+        kind: memory.kind,
+        title: memory.title,
+        summary: memory.summary,
+        excerpt: this.buildMemoryTraceExcerpt(memory),
+        source: memory.source,
+        sourceRole,
+        tags: memory.tags.slice(0, 6),
+        updatedAt: memory.updatedAt,
+        ...this.buildMemoryTraceScore(memory),
+      })
+    }
+
+    pushMemory(signals.projectMemory, 'project')
+    pushMemory(signals.taskMemory, 'task')
+    signals.recentSessions.slice(0, 3).forEach((memory) => pushMemory(memory, 'session'))
+
+    return records
+  }
+
+  private buildMemoryTraceExcerpt(memory: MemoryRecord | MemorySearchResult): string {
+    const snippet = (memory as { snippet?: unknown }).snippet
+    const source =
+      (isString(snippet) ? snippet.trim() : '') || memory.summary.trim() || memory.content.trim()
+    return source.length > 240 ? `${source.slice(0, 240).trimEnd()}...` : source
+  }
+
+  private buildMemoryTraceScore(memory: MemoryRecord): Partial<Pick<RecalledMemoryTrace, 'score'>> {
+    const score = (memory as { score?: unknown }).score
+    return isNumber(score) ? { score } : {}
   }
 }
 

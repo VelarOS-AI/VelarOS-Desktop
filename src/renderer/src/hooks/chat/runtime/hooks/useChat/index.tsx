@@ -81,6 +81,11 @@ interface UseChatReturn {
     rejectionMessage?: LooseOptional<string>
   ) => Promise<void>
   stopStreaming: () => void
+  translateThinkingBlock: (request: {
+    messageId: string
+    blockIndex: number
+    text: string
+  }) => Promise<void>
   clearMessages: () => Promise<void>
   rewindToMessage: (messageId: string) => Promise<Nullable<ChatMessage>>
   appendMemorySaveCard: (event: MemoryBackgroundJobFinishedEvent) => void
@@ -131,6 +136,7 @@ type ChatContextActionSlice = Pick<
   | 'restoreContextView'
   | 'resolveConfirmation'
   | 'stopStreaming'
+  | 'translateThinkingBlock'
   | 'clearMessages'
   | 'rewindToMessage'
   | 'appendMemorySaveCard'
@@ -646,6 +652,78 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     [clearQueuedSubmissionsForSession, rewindSessionToMessage, stateRef]
   )
 
+  const translateThinkingBlock = useMemoizedFn(
+    async ({
+      messageId,
+      blockIndex,
+      text,
+    }: {
+      messageId: string
+      blockIndex: number
+      text: string
+    }): Promise<void> => {
+      const session = getActiveSession(stateRef.current)
+      const message = session.messages.find((item) => item.id === messageId)
+      const block = message?.blocks[blockIndex]
+      if (!message || message.role !== 'assistant' || block?.type !== 'thinking') {
+        throw new RendererError('未找到要翻译的思考过程。')
+      }
+
+      const sourceText = block.text.trim() || text.trim()
+      if (sourceText.isBlank) {
+        throw new RendererError('没有可翻译的思考过程。')
+      }
+
+      const translationRequest: Parameters<typeof rendererIpc.chat.translateThinking>[0] = {
+        sessionId: session.id,
+        messageId,
+        blockIndex,
+        text: sourceText,
+        locale,
+        thinkingDepth: session.thinkingDepth,
+      }
+      if (session.selectedProvider) {
+        translationRequest.provider = session.selectedProvider
+      }
+      if (session.selectedModel) {
+        translationRequest.model = session.selectedModel
+      }
+
+      const result = await rendererIpc.chat.translateThinking(translationRequest)
+      if (!result.ok) {
+        throw new RendererError(result.error.message)
+      }
+
+      const translatedText = result.data.text.trim()
+      if (translatedText.isBlank) {
+        throw new RendererError('模型没有返回翻译结果。')
+      }
+
+      updateSession(session.id, (current) => ({
+        ...current,
+        updatedAt: Date.now(),
+        messages: current.messages.map((item) => {
+          if (item.id !== messageId || item.role !== 'assistant') {
+            return item
+          }
+
+          return {
+            ...item,
+            blocks: item.blocks.map((entry, index) =>
+              index === blockIndex && entry.type === 'thinking'
+                ? {
+                    ...entry,
+                    text: translatedText,
+                    translatedLocale: locale,
+                  }
+                : entry
+            ),
+          }
+        }),
+      }))
+    }
+  )
+
   const sessionActions = useChatSessionActions({
     locale,
     setState,
@@ -885,6 +963,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       restoreContextView,
       resolveConfirmation,
       stopStreaming,
+      translateThinkingBlock,
       clearMessages,
       rewindToMessage,
       appendMemorySaveCard,

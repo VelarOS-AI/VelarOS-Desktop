@@ -1,12 +1,10 @@
 import { type ReactElement, useEffect, useState } from 'react'
 import {
   DotsThreeIcon,
-  FolderPlusIcon,
   FolderSimpleIcon,
   PencilSimpleIcon,
   SpinnerGapIcon,
   TrashIcon,
-  XIcon,
 } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
 
@@ -35,6 +33,8 @@ import { loadPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspace
 
 import {
   getSidebarSessionDisplayTitle,
+  getSidebarSessionKeyboardItemId,
+  SidebarSessionKeyboardItemAttribute,
   type SidebarSessionRowControl,
 } from './sidebarSessionList.shared'
 
@@ -64,8 +64,6 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     state,
     actions,
     onAssignSessionToFolder,
-    onMoveSessionToNewFolder,
-    onRemoveSessionFromFolder,
   } = control
   const actionsLatest = useLatest(actions)
   const isEditing = state.editingSessionId === session.id
@@ -75,7 +73,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   })
   const isDeletingThisSession = deletingSessionId === session.id
   const isDeleteActionDisabled = isDeleteDisabled || isPresent(deletingSessionId)
-  const availableFolders = folders.filter((folder) => folder.id !== sessionFolderId)
+  const hasFolderTargets = folders.length > 0
 
   useEffect(() => {
     if (state.openMenuSessionId !== session.id) {
@@ -156,6 +154,12 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
       )}
     >
       <Button
+        {...{
+          [SidebarSessionKeyboardItemAttribute]: getSidebarSessionKeyboardItemId(
+            'session',
+            session.id
+          ),
+        }}
         variant="ghost"
         size="sm"
         className={styles.sessionMain}
@@ -258,7 +262,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
                     label={t('sidebar.moveToFolder')}
                     size="icon-sm"
                     className={styles.sessionMenuItem}
-                    disabled={isDeletingThisSession}
+                    disabled={isDeletingThisSession || !hasFolderTargets}
                     aria-expanded={folderMenuOpen}
                     onClick={(event) => {
                       event.stopPropagation()
@@ -270,12 +274,13 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
 
                   {folderMenuOpen && (
                     <div className={styles.sessionFolderSubmenu}>
-                      {availableFolders.map((folder) => (
+                      {folders.map((folder) => (
                         <Button
                           key={folder.id}
                           variant="ghost"
                           size="sm"
                           className={styles.sessionFolderSubmenuItem}
+                          disabled={folder.id === sessionFolderId}
                           onClick={(event) => {
                             event.stopPropagation()
                             onAssignSessionToFolder(session.id, folder.id)
@@ -288,38 +293,6 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
                           </Text>
                         </Button>
                       ))}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className={styles.sessionFolderSubmenuItem}
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          onMoveSessionToNewFolder(session.id)
-                          actions.onCloseMenu()
-                        }}
-                      >
-                        <FolderPlusIcon size={13} />
-                        <Text className={styles.sessionFolderSubmenuLabel} truncate>
-                          {t('sidebar.defaultFolderName')}
-                        </Text>
-                      </Button>
-                      {sessionFolderId && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className={styles.sessionFolderSubmenuItem}
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            onRemoveSessionFromFolder(session.id)
-                            actions.onCloseMenu()
-                          }}
-                        >
-                          <XIcon size={13} />
-                          <Text className={styles.sessionFolderSubmenuLabel} truncate>
-                            {t('sidebar.removeFromFolder')}
-                          </Text>
-                        </Button>
-                      )}
                     </div>
                   )}
                 </div>

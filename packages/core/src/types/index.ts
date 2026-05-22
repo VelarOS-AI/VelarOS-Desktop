@@ -68,6 +68,7 @@ export interface ThinkingBlock {
   type: 'thinking'
   text: string
   streamId?: string
+  translatedLocale?: AppLocale
 }
 
 export interface ToolCallBlock {
@@ -180,6 +181,21 @@ export interface ChatSendRequest {
   orchestratorMode?: CodingOrchestratorMode
   selectedSkillIds?: string[]
   developerContext?: LooseOptional<AgentDeveloperContext>
+}
+
+export interface ChatTranslateThinkingRequest {
+  sessionId: string
+  messageId: string
+  blockIndex: number
+  text: string
+  locale: AppLocale
+  provider?: ChatProviderId
+  model?: string
+  thinkingDepth?: ThinkingDepth
+}
+
+export interface ChatTranslateThinkingResponse {
+  text: string
 }
 
 export type ChatContextCompactionTrigger = 'manual' | 'auto'

@@ -126,6 +126,7 @@ interface SoloLoopRunContext<TContext extends SoloLoopToolContext> {
     stableCutoff: number
     promptSegments: PromptSegmentTrace[]
     skippedPromptSegments: SkippedPromptSegmentTrace[]
+    recalledMemories: StreamTurnContextPayload['recalledMemories']
   }>
   buildTurnContextPayload(args: {
     turn: number
@@ -148,6 +149,7 @@ interface SoloLoopRunContext<TContext extends SoloLoopToolContext> {
     stableCutoff: number
     promptSegments: PromptSegmentTrace[]
     skippedPromptSegments: SkippedPromptSegmentTrace[]
+    recalledMemories?: StreamTurnContextPayload['recalledMemories']
     history: ModelMessage[]
     toolContext: TContext
     allowedTools: string[]
@@ -301,6 +303,7 @@ class SoloStreamLoop<
         stableCutoff,
         promptSegments,
         skippedPromptSegments,
+        recalledMemories,
       } = await this.runContextHelper.buildSoloModeSystemPrompt({
         chatConfig: args.chatConfig,
         systemConfig: args.systemConfig,
@@ -370,6 +373,7 @@ class SoloStreamLoop<
           stableCutoff,
           promptSegments,
           skippedPromptSegments,
+          recalledMemories,
           history: args.history,
           toolContext: args.toolContext,
           allowedTools,

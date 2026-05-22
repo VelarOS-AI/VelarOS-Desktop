@@ -330,6 +330,8 @@ function createThinkingDepthPromptSegment(
 
 /** 根据当前运行态快照生成动态 runtime prompt 段。 */
 function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSegmentDefinition[] {
+  const responseLanguage = snapshot.locale === 'zh-CN' ? '简体中文' : 'English'
+
   return [
     createTextPromptSegment({
       id: 'runtime.session',
@@ -337,7 +339,12 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: 9000,
-      text: `使用${snapshot.locale}进行回答，包括思考过程、状态说明、最终回复和工具前后的简短说明；必要的技术名词、文件名、API 名称可以保留原文。`,
+      text: [
+        `当前界面语言：${responseLanguage}。`,
+        `所有可见输出必须使用${responseLanguage}，包括思考过程、reasoning 摘要、状态说明、工具前后说明和最终回复。`,
+        '不要因为工具输出、代码注释、模型默认语言或上下文混杂而切换语言。',
+        '必要的代码、命令、路径、API 名称、错误原文和专有名词可以保留原文。',
+      ].join('\n'),
     }),
     {
       id: 'runtime.workspace-roots',

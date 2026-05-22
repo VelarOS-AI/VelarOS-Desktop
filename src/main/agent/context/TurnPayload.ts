@@ -20,6 +20,7 @@ interface BuildTurnContextPayloadArgs {
   stableCutoff: number
   promptSegments: PromptSegmentTrace[]
   skippedPromptSegments: SkippedPromptSegmentTrace[]
+  recalledMemories?: StreamTurnContextPayload['recalledMemories']
   history: ModelMessage[]
   toolContext: ToolContext
   allowedTools?: string[]
@@ -35,6 +36,7 @@ class TurnPayload {
     stableCutoff,
     promptSegments,
     skippedPromptSegments,
+    recalledMemories,
     history,
     toolContext,
     allowedTools,
@@ -67,6 +69,7 @@ class TurnPayload {
       stableCutoff,
       promptSegments,
       skippedPromptSegments,
+      recalledMemories: recalledMemories ?? [],
       messages: history.map((message) => ({
         role: message.role,
         content: this.serializeDebugContent(message.content),

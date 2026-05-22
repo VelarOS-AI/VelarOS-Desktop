@@ -45,7 +45,7 @@
 
 .root:focus-visible {
   box-shadow:
-    0 0 0 3px rgba(36, 99, 235, 0.12),
+    0 0 0 3px rgba(var(--status-blue-rgb), 0.12),
     0 12px 26px rgba(15, 15, 15, 0.08);
 }
 
@@ -69,7 +69,7 @@
 }
 
 .root.iconOnly:focus-visible {
-  box-shadow: 0 0 0 3px rgba(36, 99, 235, 0.12);
+  box-shadow: 0 0 0 3px rgba(var(--status-blue-rgb), 0.12);
 }
 
 .root.compacting {

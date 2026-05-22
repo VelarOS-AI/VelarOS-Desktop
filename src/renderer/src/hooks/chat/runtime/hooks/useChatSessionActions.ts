@@ -64,16 +64,8 @@ export function useChatSessionActions({
 
   const startNewSession = useCallback(
     (kind: ChatSessionKind): string => {
-      // 新建 session 只是切换工作上下文；原 session 的执行继续在后台跑。
+      // 显式新建 session 应始终创建新工作上下文；原 session 的执行继续在后台跑。
       const currentSession = getActiveSession(stateRef.current)
-      if (
-        currentSession.kind === kind &&
-        currentSession.messages.isEmpty &&
-        currentSession.trace.isEmpty
-      ) {
-        bumpConversationVersion()
-        return currentSession.id
-      }
 
       const nextSession = createSession(
         undefined,

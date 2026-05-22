@@ -416,6 +416,7 @@ function MemoryAssistantSessionPanel(): ReactElement {
             const rewoundMessage = await execution.rewindToMessage(messageId)
             await composer.restoreMessageToInput(rewoundMessage)
           }}
+          onTranslateThinkingBlock={execution.translateThinkingBlock}
           onDismissStickyDockItem={execution.dismissStickyDockItem}
         />
       </div>

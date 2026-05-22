@@ -16,12 +16,12 @@ import type {
   AiManagerHistoryChangedEvent,
   AiManagerHistoryRequest,
   AppOpenWorkbenchWindowRequest,
+  BackendLogNotificationEvent,
   BrowserPageNavigationResult,
   BrowserPageWindowState,
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
   BrowserWorkspaceArtifactsOverview,
-  BackendLogNotificationEvent,
   ChatAbortRequest,
   ChatActiveContextRequest,
   ChatApplyActiveContextGovernanceRequest,
@@ -45,6 +45,8 @@ import type {
   ChatStreamEventEnvelope,
   ChatStreamSnapshot,
   ChatStreamSnapshotRequest,
+  ChatTranslateThinkingRequest,
+  ChatTranslateThinkingResponse,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
   KnowledgeDiagnostics,
@@ -224,6 +226,10 @@ export type IpcRequestContracts = {
 
   [IpcChannel.Chat_Send]: IpcRequestContract<ChatSendRequest, void>
   [IpcChannel.Chat_Abort]: IpcRequestContract<ChatAbortRequest, void>
+  [IpcChannel.Chat_TranslateThinking]: IpcRequestContract<
+    ChatTranslateThinkingRequest,
+    Result<ChatTranslateThinkingResponse>
+  >
   [IpcChannel.Chat_CompactContext]: IpcRequestContract<
     ChatCompactContextRequest,
     Result<ChatCompactContextResponse>

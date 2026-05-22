@@ -2,16 +2,17 @@ import type { ToolOrchestratorApi } from '@velaros/agent-runtime'
 import { WorkspaceToolCategories } from '@velaros/agent-runtime'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
+import { DefaultSessionPermissionApprovalMode } from '@shared/constants/config'
 import { AppError } from '@shared/error'
 import type {
   MemoryRecord,
+  MemorySearchResult,
   SessionPermissionApprovalMode,
   ToolApprovalRiskLevel,
   ToolCategoryId,
   ToolConfirmationDecisionOptions,
   WorkspaceVerificationPlan,
 } from '@shared/types'
-import { DefaultSessionPermissionApprovalMode } from '@shared/constants/config'
 import type { ToolAvailabilityScope } from '@shared/types'
 import type { KnowledgeSearchResult } from '@shared/types'
 
@@ -62,7 +63,7 @@ interface CodingContextSignals {
   /** 符号名、函数名、类名等提示。 */
   symbolHints: string[]
   /** 近期相关会话记忆。 */
-  recentSessions: MemoryRecord[]
+  recentSessions: MemorySearchResult[]
   /** 普通知识检索结果。 */
   knowledgeHits: KnowledgeSearchResult[]
   /** 代码知识检索结果。 */
@@ -206,7 +207,7 @@ class ToolContextBuilder {
     // sessionId 是工作区、浏览器、stream 和执行记录的共同关联 key。
     const sessionId = args.config.sessionId ?? `window:${args.config.windowId ?? 0}`
     const browserSessionId = args.config.browserSessionId?.trim() || sessionId
-    const locale = args.config.locale ?? ('zh-CN')
+    const locale = args.config.locale ?? 'zh-CN'
     const selectedSkillIds = args.config.selectedSkillIds ?? []
     const developerContext = args.config.developerContext
     const permissionApprovalMode = this.normalizePermissionApprovalMode(
@@ -279,8 +280,8 @@ class ToolContextBuilder {
       archiveActiveContextArtifacts: (filter) =>
         this.activeContextStore?.archive(sessionId, filter) ?? Promise.resolve([]),
       assessActiveContextGovernance: (options = {}) =>
-        this.activeContextStore?.assessGovernance(sessionId, options)
-        ?? Promise.resolve({
+        this.activeContextStore?.assessGovernance(sessionId, options) ??
+        Promise.resolve({
           sessionId,
           generatedAt: Date.now(),
           activeCount: 0,
