@@ -66,7 +66,7 @@ import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
 export interface ChatInputFieldControl {
   value: string
-  selection?: Nullable<ChatInputSelectionRange>
+  selection?: LooseOptional<ChatInputSelectionRange>
   placeholder?: string
   disabled?: boolean
   onValueChange: (value: string) => void

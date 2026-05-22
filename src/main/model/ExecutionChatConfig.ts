@@ -7,10 +7,10 @@ interface ExecutionModelSelection {
 }
 
 /**
- * Resolve the model runtime snapshot for a single execution.
+ * 解析单次执行要使用的模型运行配置快照。
  *
- * This mirrors normal chat behavior: when a request switches provider, the
- * provider-specific runtime config owns apiKey/baseURL/default model.
+ * 这里保持与普通聊天一致：请求切换 provider 时，由该 provider 的运行配置提供
+ * apiKey、baseURL 和默认模型。
  */
 export function resolveExecutionChatConfig(
   chatConfig: ChatConfig,

@@ -144,7 +144,7 @@ export function useDevConsoleLocalState(
           ...previousStore.shared,
           draft: previousDraft,
         }
-        const nextPatch = typeof patch === 'function' ? patch(previousState) : patch
+        const nextPatch = isFunction(patch) ? patch(previousState) : patch
         const { draft: nextDraft, ...sharedPatch } = nextPatch
 
         return {

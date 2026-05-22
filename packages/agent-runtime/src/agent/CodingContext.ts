@@ -275,7 +275,7 @@ class CodingContextCoordinator {
     const promptText = this.collectRecentUserText(messages)
     const wantsMemory = this.hasMemoryRecallIntent(promptText)
     const wantsBroadContext = this.hasBroadContextIntent(promptText)
-    const hasTaskHints = taskPathHints.length > 0
+    const hasTaskHints = !taskPathHints.isEmpty
     const maxSteps = options.maxSteps
     const isShortBudget = isNumber(maxSteps) && maxSteps <= 2
     const isSmallBudget = isNumber(maxSteps) && maxSteps <= 4
@@ -298,7 +298,7 @@ class CodingContextCoordinator {
       return this.createCollectionPolicy('scoped', 'path-scoped-task')
     }
 
-    if (!wantsMemory && !wantsBroadContext && symbolHints.length === 0 && isLightTask) {
+    if (!wantsMemory && !wantsBroadContext && symbolHints.isEmpty && isLightTask) {
       return this.createCollectionPolicy('scoped', 'light-task')
     }
 
@@ -366,7 +366,7 @@ class CodingContextCoordinator {
       return content
     }
 
-    if (!Array.isArray(content)) {
+    if (!isArray(content)) {
       return ''
     }
 
@@ -375,7 +375,7 @@ class CodingContextCoordinator {
         if (isString(part)) {
           return part
         }
-        if (!part || typeof part !== 'object') {
+        if (!part || !isObject(part)) {
           return ''
         }
         const text = (part as { text?: unknown }).text

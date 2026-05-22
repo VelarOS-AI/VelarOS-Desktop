@@ -33,7 +33,7 @@ import type {
   ChatTurnContextSnapshot,
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
-import { useLatest, useMemoizedFn } from '@hooks/generic'
+import { useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { buildChatContextUsageSnapshot } from '@utils/chat/chatContextUsage.utils'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
@@ -109,7 +109,63 @@ interface UseChatReturn {
   dismissStickyDockItem: (itemId: string) => void
 }
 
-const ChatContext = createContext<Nullable<UseChatReturn>>(null)
+type ChatContextStateSlice = Pick<
+  UseChatReturn,
+  | 'sessions'
+  | 'activeSessionId'
+  | 'currentSession'
+  | 'messages'
+  | 'queuedMessages'
+  | 'isStreaming'
+  | 'runtime'
+  | 'trace'
+  | 'turnContexts'
+  | 'executionGraph'
+  | 'conversationVersion'
+>
+
+type ChatContextActionSlice = Pick<
+  UseChatReturn,
+  | 'sendMessage'
+  | 'requestContextCompaction'
+  | 'restoreContextView'
+  | 'resolveConfirmation'
+  | 'stopStreaming'
+  | 'clearMessages'
+  | 'rewindToMessage'
+  | 'appendMemorySaveCard'
+  | 'dismissStickyDockItem'
+>
+
+type ChatContextSessionSlice = Pick<
+  UseChatReturn,
+  | 'startNewChat'
+  | 'startNewDevSession'
+  | 'ensureSessionKind'
+  | 'selectSession'
+  | 'setSessionThinkingDepth'
+  | 'setSessionAgentExperienceMode'
+  | 'setSessionPermissionApprovalMode'
+  | 'setSessionModel'
+  | 'setSessionModelSelection'
+  | 'renameSession'
+  | 'deletingSessionId'
+  | 'deleteSession'
+>
+
+type ChatContextPagingSlice = Pick<
+  UseChatReturn,
+  'hasOlderMessages' | 'isLoadingOlderMessages' | 'loadOlderMessages'
+>
+
+interface ChatContextValue {
+  state: ChatContextStateSlice
+  actions: ChatContextActionSlice
+  session: ChatContextSessionSlice
+  paging: ChatContextPagingSlice
+}
+
+const ChatContext = createContext<Nullable<ChatContextValue>>(null)
 const EmptyQueuedSubmissions: QueuedChatSubmission[] = []
 
 function getContextViewRestoreBlocker(
@@ -183,6 +239,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const compactingSessionIdsRef = useRef(new Set<string>())
   const autoMemoryAttemptedKeysRef = useRef(new Set<string>())
   const autoMemoryHydratedRef = useRef(false)
+  const timers = useTimerScope('useChat')
 
   const bumpConversationVersion = useMemoizedFn((): void => {
     setConversationVersion((value) => value + 1)
@@ -652,11 +709,13 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
       return {
         sessions: sortSessions(sessions),
-        activeSessionId: event.activate === false ? prev.activeSessionId : event.sessionId,
+        activeSessionId: Object.is(event.activate, false) ? prev.activeSessionId : event.sessionId,
       }
     })
     bumpConversationVersion()
-    window.setTimeout(() => flushSessionCache(event.sessionId), 0)
+    timers.after(0, () => flushSessionCache(event.sessionId), {
+      label: 'flush-session-cache',
+    })
   })
 
   useEffect(() => {
@@ -806,31 +865,37 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     updateSession,
   ])
 
-  const value: UseChatReturn = {
-    sessions: state.sessions,
-    activeSessionId: state.activeSessionId,
-    currentSession,
-    messages: currentSession.messages,
-    queuedMessages,
-    isStreaming: currentSession.isStreaming,
-    runtime: currentSession.runtime,
-    trace: currentSession.trace,
-    turnContexts: currentSession.turnContexts,
-    executionGraph: currentSession.executionGraph,
-    conversationVersion,
-    sendMessage,
-    requestContextCompaction,
-    restoreContextView,
-    resolveConfirmation,
-    stopStreaming,
-    clearMessages,
-    rewindToMessage,
-    appendMemorySaveCard,
-    ...sessionActions,
-    hasOlderMessages: (currentSession.messagePaging?.loadedFromIndex ?? 0) > 0,
-    isLoadingOlderMessages,
-    loadOlderMessages,
-    dismissStickyDockItem,
+  const value: ChatContextValue = {
+    state: {
+      sessions: state.sessions,
+      activeSessionId: state.activeSessionId,
+      currentSession,
+      messages: currentSession.messages,
+      queuedMessages,
+      isStreaming: currentSession.isStreaming,
+      runtime: currentSession.runtime,
+      trace: currentSession.trace,
+      turnContexts: currentSession.turnContexts,
+      executionGraph: currentSession.executionGraph,
+      conversationVersion,
+    },
+    actions: {
+      sendMessage,
+      requestContextCompaction,
+      restoreContextView,
+      resolveConfirmation,
+      stopStreaming,
+      clearMessages,
+      rewindToMessage,
+      appendMemorySaveCard,
+      dismissStickyDockItem,
+    },
+    session: sessionActions,
+    paging: {
+      hasOlderMessages: (currentSession.messagePaging?.loadedFromIndex ?? 0) > 0,
+      isLoadingOlderMessages,
+      loadOlderMessages,
+    },
   }
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>
@@ -843,7 +908,12 @@ function useChat(): UseChatReturn {
     throw new RendererError('useChat must be used within ChatProvider')
   }
 
-  return context
+  return {
+    ...context.state,
+    ...context.actions,
+    ...context.session,
+    ...context.paging,
+  }
 }
 
 export { ChatProvider, useChat }

@@ -18,7 +18,7 @@ const EmptySidebarSessionFolderConfig: SidebarSessionFolderConfig = {
 }
 
 function createFolderId(): string {
-  return `session-folder-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}`}`
+  return `session-folder-${crypto.randomUUID()}`
 }
 
 function readFolderEntry(value: unknown): Nullable<SidebarSessionFolder> {
@@ -73,12 +73,8 @@ export function normalizeSidebarSessionFolderConfig(
 }
 
 export function loadSidebarSessionFolderConfig(): SidebarSessionFolderConfig {
-  if (typeof window === 'undefined') {
-    return EmptySidebarSessionFolderConfig
-  }
-
   try {
-    const raw = window.localStorage.getItem(SidebarSessionFolderConfigStorageKey)
+    const raw = localStorage.getItem(SidebarSessionFolderConfigStorageKey)
     return normalizeSidebarSessionFolderConfig(raw ? JSON.parse(raw) : null)
   } catch (error) {
     Log.tag('sidebar-session-folders').warn('failed to load session folder config', { error })
@@ -87,12 +83,8 @@ export function loadSidebarSessionFolderConfig(): SidebarSessionFolderConfig {
 }
 
 export function saveSidebarSessionFolderConfig(config: SidebarSessionFolderConfig): void {
-  if (typeof window === 'undefined') {
-    return
-  }
-
   try {
-    window.localStorage.setItem(SidebarSessionFolderConfigStorageKey, JSON.stringify(config))
+    localStorage.setItem(SidebarSessionFolderConfigStorageKey, JSON.stringify(config))
   } catch (error) {
     Log.tag('sidebar-session-folders').warn('failed to save session folder config', { error })
   }

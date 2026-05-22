@@ -13,10 +13,10 @@ const vectorFailureLogEntries = new Map<string, VectorFailureLogEntry>()
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message
-  if (typeof error === 'string') return error
-  if (error && typeof error === 'object' && 'message' in error) {
+  if (isString(error)) return error
+  if (error && isObject(error) && 'message' in error) {
     const message = (error as { message?: unknown }).message
-    return typeof message === 'string' ? message : String(message)
+    return isString(message) ? message : String(message)
   }
   return String(error)
 }

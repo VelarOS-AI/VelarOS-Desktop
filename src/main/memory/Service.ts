@@ -404,7 +404,7 @@ class MemoryService {
 
     if (
       this.isCheapAutoMemoryConversationShort(input) &&
-      !shouldTriggerAutoMemoryExtraction(valueAnalysis, conversationTurnCount ?? undefined)
+      !shouldTriggerAutoMemoryExtraction(valueAnalysis, toOptional(conversationTurnCount))
     ) {
       return '短会话未检测到稳定可复用信息，已跳过自动记忆。'
     }

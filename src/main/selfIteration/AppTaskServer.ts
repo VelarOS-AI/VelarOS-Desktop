@@ -693,7 +693,7 @@ class SelfIterationAppTaskServer {
     request: SelfIterationTaskRequest
     taskId: string
     sessionId: string
-    runId?: Nullable<string>
+    runId?: LooseOptional<string>
     isStreaming: boolean
   }): void {
     const payload: ChatDevSessionUpsertEvent = {
@@ -702,7 +702,7 @@ class SelfIterationAppTaskServer {
       objective: input.request.objective,
       workspaceRoot: input.request.workspaceRoot,
       taskId: input.taskId,
-      runId: input.runId ?? null,
+      runId: toNullable(input.runId),
       createdAt: Date.now(),
       activate: true,
       isStreaming: input.isStreaming,
@@ -714,8 +714,7 @@ class SelfIterationAppTaskServer {
     channel: C,
     payload: IpcEventPayload<C>
   ): void {
-    const windows =
-      typeof BrowserWindow?.getAllWindows === 'function' ? BrowserWindow.getAllWindows() : []
+    const windows = isFunction(BrowserWindow?.getAllWindows) ? BrowserWindow.getAllWindows() : []
     for (const window of windows) {
       if (!window.isDestroyed()) {
         typedIpc.renderer.send(window.webContents, channel, payload)

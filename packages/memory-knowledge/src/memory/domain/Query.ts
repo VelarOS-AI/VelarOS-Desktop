@@ -8,10 +8,10 @@ import type {
   MemorySearchResult,
 } from '@velaros/core/types'
 
+import { logVectorFailureOnce } from '../../VectorFailureLog'
 import type { Embeddings } from '../storage'
 import type { MemoryRepo } from '../storage'
 import type { MemoryVectors } from '../storage'
-import { logVectorFailureOnce } from '../../VectorFailureLog'
 
 import { memoryQueryHelper, type RankedMemoryCandidate } from './Helper'
 
@@ -129,6 +129,7 @@ class MemoryQuery {
         })
       }
     } catch (error) {
+      // arch-guard:silent-catch-ok 向量失败由 logVectorFailureOnce 去重记录，并降级文本召回。
       logVectorFailureOnce(log, 'memory-query', 'vector search fallback to text', error)
       vectorScores = new Map()
     }

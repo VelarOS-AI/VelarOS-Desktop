@@ -88,7 +88,7 @@ class Embeddings {
   private getEmbeddingRuntimeConfig(): EmbeddingRuntimeConfig {
     const store = this.configStore.store
     const systemConfig = store.system
-    const sessionChatProvider = this.configStore.getEmbeddingChatProvider?.() ?? null
+    const sessionChatProvider = toNullable(this.configStore.getEmbeddingChatProvider?.())
     // provider 先按用户设置解析；auto 在模型执行上下文中跟随当前会话 provider。
     const provider = this.resolveEmbeddingProvider(
       systemConfig.memoryEmbedding.provider,

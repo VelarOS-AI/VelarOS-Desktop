@@ -27,7 +27,7 @@ function isMissingPathError(error: unknown): boolean {
   }
 
   const code = (error as NodeJS.ErrnoException).code
-  return typeof code === 'string' && MissingPathErrorCodes.has(code)
+  return isString(code) && MissingPathErrorCodes.has(code)
 }
 
 /**

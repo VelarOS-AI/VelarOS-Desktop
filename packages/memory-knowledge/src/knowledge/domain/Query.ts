@@ -123,6 +123,7 @@ class KnowledgeQuery {
         }
       }
     } catch (error) {
+      // arch-guard:silent-catch-ok 向量失败由 logVectorFailureOnce 去重记录，并降级文本召回。
       // 向量链路失败不影响知识搜索整体可用性，退回纯文本召回。
       logVectorFailureOnce(
         log,

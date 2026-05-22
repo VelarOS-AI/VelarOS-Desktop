@@ -14,7 +14,7 @@ class EmbeddingChatProviderContext {
   }
 
   public getProvider(): Nullable<ChatProviderId> {
-    return this.storage.getStore()?.provider ?? null
+    return toNullable(this.storage.getStore()?.provider)
   }
 }
 

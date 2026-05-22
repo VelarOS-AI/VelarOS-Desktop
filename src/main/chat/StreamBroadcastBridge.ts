@@ -131,8 +131,7 @@ class ChatStreamBroadcastBridge {
     channel: C,
     payload: IpcEventPayload<C>
   ): void {
-    const windows =
-      typeof BrowserWindow?.getAllWindows === 'function' ? BrowserWindow.getAllWindows() : []
+    const windows = isFunction(BrowserWindow?.getAllWindows) ? BrowserWindow.getAllWindows() : []
     for (const window of windows) {
       if (!window.isDestroyed()) {
         typedIpc.renderer.send(window.webContents, channel, payload)
