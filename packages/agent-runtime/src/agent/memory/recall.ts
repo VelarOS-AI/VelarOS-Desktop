@@ -1,18 +1,15 @@
 import type { ModelMessage } from 'ai'
 
-import type { MemoryRecord, MemoryUpsertInput } from '@velaros/core/types'
+import type { MemoryRecord } from '@velaros/core/types'
 
 import { CodingMemoryContext } from './context'
 import { MemoryMetadata } from './metadata'
-import { CodingMemoryPersistence } from './persistence'
 import { MemoryText } from './text'
 import { CodingMemoryToolFlow } from './tool-flow'
 import type {
-  BuildCodingMemoryBundleOptions,
   BuildCodingRecallContextOptions,
   BuildCodingStrategyContextOptions,
   BuildFailedVerificationRecoveryOptions,
-  CodingMemoryBundle,
 } from './types'
 
 /**
@@ -25,7 +22,6 @@ import type {
  *  - metadata 合并与会话记忆排序：metadataHelper
  *  - 建议工具调用顺序：toolFlowHelper
  *  - 召回、策略、preflight、guardrail、失败恢复等 prompt 段：contextHelper
- *  - 持久化 bundle：persistenceHelper
  *
  * `getProjectMemoryId / getTaskMemoryId` 是 hash 派生的稳定 id，跨次启动可重现，
  * 使同一项目 / 同一任务的会话能持续追加记忆。
@@ -35,29 +31,12 @@ class AgentMemory {
     private readonly textHelper = new MemoryText(),
     private readonly metadataHelper = new MemoryMetadata(textHelper),
     toolFlowHelper = new CodingMemoryToolFlow(),
-    private readonly persistenceHelper = new CodingMemoryPersistence(
-      textHelper,
-      metadataHelper,
-      toolFlowHelper
-    ),
     private readonly contextHelper = new CodingMemoryContext(
       textHelper,
       metadataHelper,
       toolFlowHelper
     )
   ) {}
-
-  public buildCodingMemoryBundle(
-    options: BuildCodingMemoryBundleOptions
-  ): Nullable<CodingMemoryBundle> {
-    return this.persistenceHelper.buildCodingMemoryBundle(options)
-  }
-
-  public buildCodingReviewCandidate(
-    options: BuildCodingMemoryBundleOptions
-  ): Nullable<MemoryUpsertInput> {
-    return this.persistenceHelper.buildCodingReviewCandidate(options)
-  }
 
   public buildCodingRecallContext(options: BuildCodingRecallContextOptions): Nullable<string> {
     return this.contextHelper.buildCodingRecallContext(options)
@@ -144,12 +123,9 @@ class AgentMemory {
 }
 
 export type {
-  BuildCodingMemoryBundleOptions,
   BuildCodingRecallContextOptions,
   BuildCodingStrategyContextOptions,
   CodingContextOptions,
-  CodingMemoryBundle,
-  CodingMemoryCandidateReviewReason,
 } from './types'
 export { AgentMemory }
 export { AgentMemory as AgentMemoryHelper }

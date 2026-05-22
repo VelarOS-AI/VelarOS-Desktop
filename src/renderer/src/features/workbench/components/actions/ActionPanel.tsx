@@ -332,11 +332,7 @@ export function ActionPanel({
         command: (toNullable(selectedAction.command)),
         prompt: actionPrompt,
       })
-      const handoff = writeWorkbenchChatDraftHandoff(
-        actionPrompt,
-        run.id,
-        selectedAction.id === 'self-iteration-loop' ? 'self-iteration-workbench' : null
-      )
+      const handoff = writeWorkbenchChatDraftHandoff(actionPrompt, run.id, 'workbench-ai')
       if (!handoff) {
         return
       }

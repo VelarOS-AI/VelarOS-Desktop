@@ -312,13 +312,6 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
-      "fingerprint": "3ec08a7d55f0bada",
-      "message": "src/renderer/src/components/chat/conversation/bubbles/AssistantMessageSegments.tsx:99: \"segment.kind\" maps 2 outcomes through repeated if branches ('activity-group'). Use a ternary expression for two-outcome mappings.",
-      "file": "src/renderer/src/components/chat/conversation/bubbles/AssistantMessageSegments.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
       "fingerprint": "4be21333d9d8a870",
       "message": "packages/agent-runtime/src/agent/prompt/browser-intent.ts:106: \"type\" maps 2 outcomes through repeated if branches ('text'). Use a ternary expression for two-outcome mappings.",
       "file": "packages/agent-runtime/src/agent/prompt/browser-intent.ts"
@@ -343,13 +336,6 @@
       "fingerprint": "5c929bf680707d4d",
       "message": "src/main/workspace/workbench/LanguageServices.ts:259: \"service.runtime\" maps 2 outcomes through repeated if branches ('typescript-language-service'). Use a ternary expression for two-outcome mappings.",
       "file": "src/main/workspace/workbench/LanguageServices.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
-      "fingerprint": "5f57980200e999b4",
-      "message": "src/main/system/service/WorkspaceGit.ts:220: \"appError.code\" maps 2 outcomes through repeated if branches ('VALIDATION'). Use a ternary expression for two-outcome mappings.",
-      "file": "src/main/system/service/WorkspaceGit.ts"
     },
     {
       "checkId": "velaros/code-style/prefer-table-branching",
@@ -462,13 +448,6 @@
       "fingerprint": "dd5ac938802431c0",
       "message": "src/renderer/src/features/workbench/models/actions/workbenchActionPrompts.ts:244: \"input.locale\" maps 2 outcomes through repeated if branches ('zh-CN'). Use a ternary expression for two-outcome mappings.",
       "file": "src/renderer/src/features/workbench/models/actions/workbenchActionPrompts.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
-      "fingerprint": "e230bb41fa3067dc",
-      "message": "src/renderer/src/utils/selfIteration/selfIterationProjectGuidance.utils.ts:63: \"locale\" maps 2 outcomes through repeated if branches ('en-US'). Use a ternary expression for two-outcome mappings.",
-      "file": "src/renderer/src/utils/selfIteration/selfIterationProjectGuidance.utils.ts"
     },
     {
       "checkId": "velaros/code-style/prefer-table-branching",
@@ -816,13 +795,6 @@
     {
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "2668e11bcad5e098",
-      "message": "src/renderer/src/features/devConsole/models/devConsolePageStatusFormatters.ts:1: 注释包含英文说明文案 \"i18n-backed label formatters for Dev Console target / runtime / watchdog status enums.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/features/devConsole/models/devConsolePageStatusFormatters.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "26aa56555b0ec6e9",
       "message": "src/renderer/src/components/chat/composer/ChatComposer.tsx:20: 注释包含英文说明文案 \"Same shape as `ChatInputControl` except shell chrome merges in from `ChatComposerControl`.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/components/chat/composer/ChatComposer.tsx"
@@ -1040,13 +1012,6 @@
     {
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "3acbbf3d378a125a",
-      "message": "src/main/selfIteration/RuntimeWorkspace.ts:147: 注释包含英文说明文案 \"将隔离 worktree 的变更提交并快进合并回源工作区。 promote 顺序： 1. 提交 run 分支上的未提交变更。 2. 把 run 分支合并到 worktree 的 session 主分支（merge commit 或 ff）。\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/main/selfIteration/RuntimeWorkspace.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "3af20d0e9319aae1",
       "message": "src/main/workspace/domain/signals/Paths.ts:6: 注释包含英文说明文案 \"Normalise a workspace-relative path for agent signal bookkeeping (posix slashes, safe segments). Returns null when empty\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/main/workspace/domain/signals/Paths.ts"
@@ -1089,23 +1054,9 @@
     {
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "3d73da6e152d0ee9",
-      "message": "src/renderer/src/features/devConsole/models/devConsolePageWorktreeGitDerived.ts:10: 注释包含英文说明文案 \"Matches prior scroll-key behavior: numeric epoch or empty when absent.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/features/devConsole/models/devConsolePageWorktreeGitDerived.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "3e7a8774531a55c7",
       "message": "packages/agent-runtime/src/tools/Executor.ts:54: 注释包含英文说明文案 \"ToolExecutor — 工具执行编排器 设计来源：Claude Code StreamingToolExecutor 核心思路： 1. 工具在 stream 进来时立即开始执行，不等 LLM stream 结束 2. 并发安全（isC\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "packages/agent-runtime/src/tools/Executor.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "3f14117b4f9910aa",
-      "message": "packages/system-tools/src/Collection.ts:8: 注释包含英文说明文案 \"系统控制工具集合。 system-control 类别下的公开工具名在这里汇总；具体实现按 overview/project/runtime/ workspace/self-iteration 分模块维护。 注意：run_command 已\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "packages/system-tools/src/Collection.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -1117,23 +1068,9 @@
     {
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "423a79aee5f7058e",
-      "message": "src/renderer/src/features/chat/hooks/useChatPageSurface/useChatPagePreflightSlice.ts:1: 注释包含英文说明文案 \"Chat page preflight + settings notice toast (`useChatPreflight` + `useChatPreflightNoticeToast`).\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/features/chat/hooks/useChatPageSurface/useChatPagePreflightSlice.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "42d017f72e07b27c",
       "message": "src/renderer/src/components/business/git/WorkspaceGitBranchMenu.tsx:25: 注释包含英文说明文案 \"Full path prefix for this segment; used as collapse/expand keys.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/components/business/git/WorkspaceGitBranchMenu.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "436ded34cae16de4",
-      "message": "packages/agent-runtime/src/agent/CodingContext.ts:79: 注释包含英文说明文案 \"CodingContextCoordinator — 代码任务的“上下文采集 + 记忆持久化”协调器。 collectSignals：在每轮 prompt 构建之前并行拉取多源信号 - 项目/任务级记忆（MemoryDomain） - 当前\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "packages/agent-runtime/src/agent/CodingContext.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -1155,13 +1092,6 @@
       "fingerprint": "4844e4188793e0fe",
       "message": "src/renderer/src/utils/tool/toolDisplay.utils.ts:25: 注释包含英文说明文案 \"Truncates long text for on-screen tool/debug views. Preserves the slice + blank line + `... [<bracketInner>]` pattern.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/utils/tool/toolDisplay.utils.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "485f2ea33974feeb",
-      "message": "src/main/workspace/domain/signals/Watcher.ts:17: 注释包含英文说明文案 \"Recursive filesystem watcher for roots retained by active execution sessions. Debounces events into {@link WorkspaceAgen\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/main/workspace/domain/signals/Watcher.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -1271,13 +1201,6 @@
     {
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "5387590ddcb0535e",
-      "message": "src/renderer/src/utils/format/numberFormat.utils.ts:5: 注释包含英文说明文案 \"Compact percent label for badges ('0%', '<1%', one decimal below 10%, integer from 10%).\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/utils/format/numberFormat.utils.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "53d1200bea1ff1ce",
       "message": "packages/office-tools/src/pdfTools.ts:74: 注释包含英文说明文案 \"Minimal DOMMatrix stub — covers all pdfjs text-extraction code paths.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "packages/office-tools/src/pdfTools.ts"
@@ -1302,13 +1225,6 @@
       "fingerprint": "5611081775f783dd",
       "message": "src/main/system/storage/search/Helpers.ts:1: 注释包含英文说明文案 \"Returns true when the sample contains no null bytes and is likely readable text.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/main/system/storage/search/Helpers.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "56d03bf5b117d7c2",
-      "message": "src/main/selfIteration/RuntimeWorkspace.ts:16: 注释包含英文说明文案 \"准备运行目标工作区的输入。 - `sessionId`：当前会话 ID，用于生成 session 级主分支和共享 worktree 目录。 同一 session 的多次 run 共用同一个 worktree 目录。 - `runId`：当前\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/main/selfIteration/RuntimeWorkspace.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -1467,13 +1383,6 @@
     {
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "6ee4928ef923a038",
-      "message": "src/main/selfIteration/RuntimeWorkspace.ts:49: 注释包含英文说明文案 \"运行目标工作区存储。 隔离策略： - 同一 session 共用一个 worktree 目录，目录名由 session 主分支决定。 - 每次 run 在 worktree 内创建独立的 per-run 分支，分支名为 {prefix}/{\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/main/selfIteration/RuntimeWorkspace.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "6fafbbacbc4296cd",
       "message": "src/renderer/src/features/devConsole/hooks/useDevConsoleLocalState.ts:85: 注释包含英文说明文案 \"Page-local Dev Console UI + side-effect bookkeeping in one ahooks-managed object.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/features/devConsole/hooks/useDevConsoleLocalState.ts"
@@ -1516,13 +1425,6 @@
     {
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "756d7d89989c3a81",
-      "message": "src/renderer/src/features/devConsole/models/devConsolePageWorktreeGitDerived.ts:1: 注释包含英文说明文案 \"Cache-busting key for worktree git summary refresh in Dev Console.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/features/devConsole/models/devConsolePageWorktreeGitDerived.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "759c2b0ce8b41ea1",
       "message": "src/main/workspace/domain/KernelRegistry.ts:119: 注释包含英文说明文案 \"Relax line limits slightly for larger refactors; the approval provider\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/main/workspace/domain/KernelRegistry.ts"
@@ -1533,13 +1435,6 @@
       "fingerprint": "761fef7f463a2776",
       "message": "src/renderer/src/features/workbench/models/editor/workbenchIndentGuides.ts:4: 注释包含英文说明文案 \"0-based, end-exclusive, matching IntelliJ's IndentGuideDescriptor model.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/features/workbench/models/editor/workbenchIndentGuides.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "76d85c8ee4c1d690",
-      "message": "src/renderer/src/features/chat/hooks/useChatPageSurface/chatPageWorkspaceRefreshKey.ts:1: 注释包含英文说明文案 \"Pure key for `useSessionWorkspace` so overview reloads when session workspace layout or conversation generation changes;\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/features/chat/hooks/useChatPageSurface/chatPageWorkspaceRefreshKey.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -1582,13 +1477,6 @@
       "fingerprint": "7d9cd40157fd742e",
       "message": "src/renderer/src/hooks/ui/useDismissOnWindowInteract.ts:12: 注释包含英文说明文案 \"When true, mousedown does not trigger dismiss (scroll / Escape unchanged).\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/hooks/ui/useDismissOnWindowInteract.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "7e47c61081c267dc",
-      "message": "src/renderer/src/hooks/chat/browser/chatBrowserWorkspaceDerived.ts:1: 注释包含英文说明文案 \"Pure URL list normalization for browser workspace tabs (persisted URLs + active site). Separated so stage IPC consumers \"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/hooks/chat/browser/chatBrowserWorkspaceDerived.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -1694,13 +1582,6 @@
       "fingerprint": "8868170f491386d5",
       "message": "src/renderer/src/hooks/workspace/useSessionWorkspaceChangedRefresh.ts:18: 注释包含英文说明文案 \"Subscribes to session workspace hydration broadcasts and kicks a scoped refresh.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/hooks/workspace/useSessionWorkspaceChangedRefresh.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "886edee9eaa82f4c",
-      "message": "src/renderer/src/features/chat/hooks/useChatPageSurface/useChatPageChatContextSlice.ts:1: 注释包含英文说明文案 \"Chat page surface — one `useChat()` read plus prefs, preflight/toast, and model config. useChatPageChatContextSlice ├─ u\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/features/chat/hooks/useChatPageSurface/useChatPageChatContextSlice.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -1894,13 +1775,6 @@
     {
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "9bafab7b62b0d04a",
-      "message": "src/renderer/src/features/chat/surfaces/chatBrowserStageDisplay.ts:1: 注释包含英文说明文案 \"Pure mapping from browser stage + workspace context to the address bar props consumed by `BrowserWorkspaceStage`.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/features/chat/surfaces/chatBrowserStageDisplay.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "9ca87b45e9a0d015",
       "message": "packages/agent-runtime/src/agent/retry.ts:157: 注释包含英文说明文案 \"Tool argument schema failures can be caused by a truncated stream, so the\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "packages/agent-runtime/src/agent/retry.ts"
@@ -1918,13 +1792,6 @@
       "fingerprint": "9dcaddde84a9704d",
       "message": "src/renderer/src/features/workbench/components/git/workbenchGitPanelProps.ts:16: 注释包含英文说明文案 \"Git props for the workbench Changes tool window (history / branch pane).\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/features/workbench/components/git/workbenchGitPanelProps.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "9e1f45c82dacb02f",
-      "message": "src/main/agent/context/SelfIterationTools.ts:12: 注释包含英文说明文案 \"Adapts the self-iteration domain into the selfIteration API exposed to tools.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/main/agent/context/SelfIterationTools.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -2230,13 +2097,6 @@
     {
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "bf1a8e6b21c4275a",
-      "message": "src/main/selfIteration/RuntimeProcess.ts:59: 注释包含英文说明文案 \"启动运行目标进程。 同一时刻只允许一个目标进程：若当前 state 仍处于 starting/running/stopping，会拒绝再次启动。 启动失败（spawn 自身异常或子进程立刻 close）的状态机迁移： idle -> sta\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/main/selfIteration/RuntimeProcess.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "bf3da9b472de5066",
       "message": "src/main/system/service/WorkspaceGit.ts:60: 注释包含英文说明文案 \"并行查询当前会话所有已注册 user root 的 Git 摘要。 每个 root 单独 try/catch，部分失败不影响其他 root。 activeSummary 从 summaries 中派生，避免重复 IPC。\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/main/system/service/WorkspaceGit.ts"
@@ -2275,13 +2135,6 @@
       "fingerprint": "c4201f0b791ffe90",
       "message": "packages/agent-runtime/src/agent/retry.ts:158: 注释包含英文说明文案 \"original heuristic let them retry even after visible output. But once a\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "packages/agent-runtime/src/agent/retry.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "c76b1a40fca77b0f",
-      "message": "src/renderer/src/features/devConsole/models/devConsolePageWorktreeGitDerived.ts:7: 注释包含英文说明文案 \"Session workspace token from chat session (numeric).\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/features/devConsole/models/devConsolePageWorktreeGitDerived.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -2485,13 +2338,6 @@
       "fingerprint": "dc7794d575afed6b",
       "message": "src/renderer/src/features/chat/hooks/useChatPageComposerSurface/buildChatPageComposerControl.ts:1: 注释包含英文说明文案 \"Pure assembly of `ChatComposerControl` from wiring outputs + chrome-only props (placeholder, tests). Depends on: `@compo\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/features/chat/hooks/useChatPageComposerSurface/buildChatPageComposerControl.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "dcf0f3d2f7b541c7",
-      "message": "src/renderer/src/features/devConsole/hooks/useDevConsoleWorktreeGitSyncEffects.ts:24: 注释包含英文说明文案 \"Keeps Dev Console worktree pending-change flag and git summary rows aligned with IPC + ledger signals.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/features/devConsole/hooks/useDevConsoleWorktreeGitSyncEffects.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",

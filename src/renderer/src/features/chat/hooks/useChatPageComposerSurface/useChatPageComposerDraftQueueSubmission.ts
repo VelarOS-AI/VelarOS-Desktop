@@ -60,6 +60,7 @@ export function useChatPageComposerDraftQueueSubmission({
   queuedMessages,
   runtime,
   sendMessage,
+  agentSurfaceId = null,
   developerContext = null,
   setSessionAgentExperienceMode,
   setSessionModelSelection,
@@ -155,6 +156,7 @@ export function useChatPageComposerDraftQueueSubmission({
         promptFeatures: item.promptFeatures,
         selectedSkillIds: item.selectedSkillIds,
         workbenchActionRunId: item.workbenchActionRunId,
+        agentSurfaceId: item.agentSurfaceId,
         developerContext: item.developerContext,
       })
   )
@@ -173,6 +175,7 @@ export function useChatPageComposerDraftQueueSubmission({
       canUseOrchestrator,
       composerDraftLatest,
       developerContext,
+      agentSurfaceId,
       queuedComposerDrafts,
       submitComposerDraft,
       workbenchActionBridge,

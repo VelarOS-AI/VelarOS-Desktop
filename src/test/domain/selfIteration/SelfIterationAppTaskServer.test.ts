@@ -25,8 +25,6 @@ import type {
   SelfIterationAbortRunResult,
   SelfIterationAppendEventRequest,
   SelfIterationEventRecord,
-  SelfIterationPromoteTargetRequest,
-  SelfIterationPromotionResult,
   SelfIterationRunEventTail,
   SelfIterationRunEventTailRequest,
   SelfIterationRunRecord,
@@ -111,7 +109,6 @@ class FakeSelfIterationAppTaskServerService implements SelfIterationAppTaskServe
   public lastProbeToolRequest: Nullable<SelfIterationSupervisorProbeToolRequest> = null
   public lastRuntimeContextRequest: Nullable<SelfIterationSupervisorRuntimeContextRequest> = null
   public lastTakeoverTurnRequest: Nullable<SelfIterationSupervisorTakeoverTurnRequest> = null
-  public lastPromotionRequest: Nullable<SelfIterationPromoteTargetRequest> = null
   public lastProvideInputRequest: Nullable<ExecutionProvideInputRequest> = null
   public lastResolveConfirmationRequest: Nullable<ExecutionResolveConfirmationRequest> = null
   public runtimeInputEnabled = false
@@ -502,32 +499,7 @@ class FakeSelfIterationAppTaskServerService implements SelfIterationAppTaskServe
         phase: 'paused',
       },
       event: null,
-      targetStop: {
-        requested: true,
-        attempted: false,
-        stopped: false,
-        before: null,
-        after: null,
-        skippedReason: 'No live target.',
-        error: null,
-      },
       nextActions: [],
-    }
-  }
-
-  public async promoteTarget(
-    request: SelfIterationPromoteTargetRequest
-  ): Promise<SelfIterationPromotionResult> {
-    this.lastPromotionRequest = request
-    return {
-      sourceRoot: request.workspaceRoot,
-      targetRoot: join(request.workspaceRoot, '.velaros/self-iteration/worktrees/self-task-test'),
-      branchName: 'self-iteration/self-task-test',
-      sourceBranch: 'main',
-      commitSha: 'commit-promoted',
-      changedFiles: ['src/main/selfIteration/AppTaskServer.ts'],
-      mergeOutput: 'Promotion complete.',
-      promotedAt: Date.now(),
     }
   }
 }
@@ -610,128 +582,6 @@ test('SelfIterationAppTaskServer executes raw task requests through the app serv
     assert.equal(taskStatus.taskId, 'self-task-test')
     assert.equal(taskStatus.artifacts.appExecutionJson.endsWith('/app-execution.json'), true)
     assert.equal(taskStatus.artifacts.qualityRunJson.endsWith('/run.json'), true)
-  } finally {
-    await server.stop()
-    rmSync(workspaceRoot, { recursive: true, force: true })
-  }
-})
-
-test('SelfIterationAppTaskServer gates promotion behind external supervisor decision', async () => {
-  const workspaceRoot = createWorkspaceRoot()
-  const service = new FakeSelfIterationAppTaskServerService()
-  const server = new SelfIterationAppTaskServer(service, {
-    enabled: true,
-    host: '127.0.0.1',
-    port: 0,
-  })
-
-  try {
-    const state = await server.start()
-    assert.equal(state.status, 'listening')
-    assert.ok(state.url)
-
-    const allowedRequest = {
-      ...createTaskRequest(workspaceRoot),
-      allowPromotion: true,
-    }
-    const executeResponse = await fetch(`${state.url}/tasks/execute`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify(allowedRequest),
-    })
-    assert.equal(executeResponse.status, 200)
-
-    const promoteResponse = await fetch(`${state.url}/tasks/self-task-test/promotion`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        workspaceRoot,
-        requestedBy: 'external-ai',
-        decision: 'promote',
-        reason: '外部 supervisor 验证通过，允许推广。',
-        commitMessage: 'Promote app-local supervisor task result',
-      }),
-    })
-    const promotePayload = (await promoteResponse.json()) as {
-      ok: boolean
-      control: {
-        action: string
-        status: string
-        delivery: string
-        event: {
-          payload: {
-            action: string
-            decision: string
-            promotion: {
-              commitSha: string
-            }
-          }
-        }
-      }
-    }
-
-    assert.equal(promoteResponse.status, 200)
-    assert.equal(promotePayload.ok, true)
-    assert.equal(promotePayload.control.action, 'request-promotion')
-    assert.equal(promotePayload.control.status, 'recorded')
-    assert.equal(promotePayload.control.delivery, 'external-executed')
-    assert.equal(promotePayload.control.event.payload.action, 'request-promotion')
-    assert.equal(promotePayload.control.event.payload.decision, 'promote')
-    assert.equal(promotePayload.control.event.payload.promotion.commitSha, 'commit-promoted')
-    assert.equal(service.lastPromotionRequest?.workspaceRoot, workspaceRoot)
-    assert.equal(service.lastPromotionRequest?.runId, 'run-1')
-    assert.equal(service.lastPromotionRequest?.chatSessionId, 'gateway:self-task-test')
-    assert.equal(service.lastPromotionRequest?.commitMessage, 'Promote app-local supervisor task result')
-
-    service.lastPromotionRequest = null
-    const blockedExecuteResponse = await fetch(`${state.url}/tasks/execute`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify(createTaskRequest(workspaceRoot)),
-    })
-    assert.equal(blockedExecuteResponse.status, 200)
-
-    const blockedResponse = await fetch(`${state.url}/tasks/self-task-test/promotion`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        workspaceRoot,
-        requestedBy: 'external-ai',
-        decision: 'promote',
-        reason: '尝试在未允许 promotion 的任务上推广。',
-      }),
-    })
-    const blockedPayload = (await blockedResponse.json()) as {
-      ok: boolean
-      control: {
-        action: string
-        status: string
-        delivery: string
-        event: {
-          payload: {
-            blockedReason: string
-            decision: string
-          }
-        }
-      }
-    }
-
-    assert.equal(blockedResponse.status, 200)
-    assert.equal(blockedPayload.ok, true)
-    assert.equal(blockedPayload.control.action, 'request-promotion')
-    assert.equal(blockedPayload.control.status, 'blocked')
-    assert.equal(blockedPayload.control.delivery, 'ledger-only')
-    assert.equal(blockedPayload.control.event.payload.decision, 'promote')
-    assert.equal(blockedPayload.control.event.payload.blockedReason, 'Task request does not allow promotion.')
-    assert.equal(service.lastPromotionRequest, null)
   } finally {
     await server.stop()
     rmSync(workspaceRoot, { recursive: true, force: true })
@@ -1695,7 +1545,6 @@ test('SelfIterationAppTaskServer exposes event tail and abort control routes', a
         runId: 'run-1',
         workspaceRoot,
         requestedBy: 'external-ai',
-        stopTarget: true,
       }),
     })
     const abortPayload = (await abortResponse.json()) as Record<string, unknown>

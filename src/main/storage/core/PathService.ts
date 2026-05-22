@@ -75,42 +75,14 @@ class StoragePathService extends Singleton {
     return this.ensureDir(baseDir)
   }
 
-  /**
-   * 获取开发环境数据根。
-   *
-   * self-iteration/runtime target 会使用独立目录，避免目标应用和宿主开发环境互相污染。
-   */
+  /** 获取开发环境数据根。 */
   private getDevelopmentBaseDataDir(): string {
-    const developmentRoot = join(process.cwd(), StoragePaths.DEV_ROOT_DIR)
-    if (env.VELAROS_SELF_ITERATION_TARGET || env.VELAROS_RUNTIME_TARGET) {
-      return join(developmentRoot, StoragePaths.SELF_ITERATION_TARGET_DATA_DIR)
-    }
-
-    return developmentRoot
+    return join(process.cwd(), StoragePaths.DEV_ROOT_DIR)
   }
 
   /** 配置文件目录。 */
   public getConfigDir(): string {
-    const sharedTargetConfigDir = this.getRuntimeTargetSharedConfigDir()
-
-    if (sharedTargetConfigDir) {
-      return this.ensureDir(sharedTargetConfigDir)
-    }
-
     return this.ensureDir(join(this.getBaseDataDir(), StoragePaths.CONFIG_DIR))
-  }
-
-  /** runtime/self-iteration target 可通过环境变量共享宿主配置目录。 */
-  private getRuntimeTargetSharedConfigDir(): string {
-    if (!env.VELAROS_SELF_ITERATION_TARGET && !env.VELAROS_RUNTIME_TARGET) {
-      return ''
-    }
-
-    return (
-      env.VELAROS_SELF_ITERATION_SHARED_CONFIG_DIR.trim() ||
-      env.VELAROS_RUNTIME_TARGET_SHARED_CONFIG_DIR.trim() ||
-      ''
-    )
   }
 
   /** Electron userData 目录，开发环境下使用隔离目录。 */

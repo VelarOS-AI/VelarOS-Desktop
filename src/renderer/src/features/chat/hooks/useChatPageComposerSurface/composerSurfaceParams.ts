@@ -9,6 +9,7 @@ import type {
   AgentExperienceMode,
   AgentProviderRuntimeConfig,
   AgentSkillConfig,
+  AgentSurfaceId,
   AppLocale,
   ChatConfig,
   ChatMessage,
@@ -36,6 +37,7 @@ export interface UseChatPageComposerSurfaceParams {
   queuedMessages: ChatMessage[]
   runtime: ChatRuntimeState
   sendMessage: (submission: ChatComposerSubmission) => Promise<void>
+  agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
   setSessionModelSelection: (
     provider: ChatProviderId,

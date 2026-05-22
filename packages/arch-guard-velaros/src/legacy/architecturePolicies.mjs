@@ -80,7 +80,6 @@ const SHARED_CORE_COMPATIBILITY_REEXPORTS = new Map(
     'types/execution.ts',
     'types/index.ts',
     'types/knowledge.ts',
-    'types/runtimeTarget.ts',
     'types/selfIteration.ts',
     'types/skill.ts',
     'types/storage.ts',

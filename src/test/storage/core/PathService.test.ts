@@ -32,38 +32,6 @@ test('StoragePathService keeps development Electron data under .data', () => {
   }
 })
 
-test('StoragePathService lets runtime targets reuse the host config directory', async () => {
-  const configDir = await mkdtemp(join(tmpdir(), 'vela-runtime-config-'))
-  const originalNodeEnv = process.env.NODE_ENV
-  const originalRuntimeTarget = process.env.VELAROS_RUNTIME_TARGET
-  const originalRuntimeConfig = process.env.VELAROS_RUNTIME_TARGET_SHARED_CONFIG_DIR
-
-  try {
-    process.env.NODE_ENV = 'development'
-    process.env.VELAROS_RUNTIME_TARGET = '1'
-    process.env.VELAROS_RUNTIME_TARGET_SHARED_CONFIG_DIR = configDir
-
-    assert.equal(storagePathService.getConfigDir(), configDir)
-  } finally {
-    if (originalNodeEnv === undefined) {
-      delete process.env.NODE_ENV
-    } else {
-      process.env.NODE_ENV = originalNodeEnv
-    }
-    if (originalRuntimeTarget === undefined) {
-      delete process.env.VELAROS_RUNTIME_TARGET
-    } else {
-      process.env.VELAROS_RUNTIME_TARGET = originalRuntimeTarget
-    }
-    if (originalRuntimeConfig === undefined) {
-      delete process.env.VELAROS_RUNTIME_TARGET_SHARED_CONFIG_DIR
-    } else {
-      process.env.VELAROS_RUNTIME_TARGET_SHARED_CONFIG_DIR = originalRuntimeConfig
-    }
-    await rm(configDir, { recursive: true, force: true })
-  }
-})
-
 test('StoragePathService groups browser site workspaces under a hidden session directory', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-browser-workspaces-'))
   const originalGetSessionWorkspacePath =

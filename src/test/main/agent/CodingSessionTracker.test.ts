@@ -369,6 +369,24 @@ test('CodingSessionTracker suppresses memory finishing reminder at low thinking 
   assert.equal(consumeFinishingReminder(tracker), null)
 })
 
+test('CodingSessionTracker disables memory autonomy at low thinking depth', () => {
+  const tracker = new CodingSessionTracker(['general', 'memory'], [], [], [], {
+    memoryAutonomyEnabled: true,
+    thinkingDepth: 'fast',
+  })
+
+  assert.equal(tracker.buildReminderInput().memoryAutonomyEnabled, false)
+})
+
+test('CodingSessionTracker refuses runtime memory enablement at low thinking depth', () => {
+  const tracker = new CodingSessionTracker(['general'], [], [], [], {
+    memoryAutonomyEnabled: true,
+    thinkingDepth: 'fast',
+  })
+
+  assert.deepEqual(tracker.enableToolCategories(['memory'], 'test'), ['general'])
+})
+
 test('CodingSessionTracker skips memory finishing reminder when autonomy is disabled', () => {
   const tracker = new CodingSessionTracker(['general', 'memory'])
 
@@ -424,13 +442,9 @@ test('CodingSessionTracker failed-verification reminder is delivered once per ed
 })
 
 test('CodingSessionTracker suppresses failed-verification reminders at low thinking depth', () => {
-  const tracker = new CodingSessionTracker(
-    ['workspace-edit', 'workspace-execute'],
-    [],
-    [],
-    [],
-    { thinkingDepth: 'fast' }
-  )
+  const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'], [], [], [], {
+    thinkingDepth: 'fast',
+  })
   tracker.recordToolResult('velaros_workspace_apply_edit', {
     status: 'applied',
     transactionId: 'tx-test',

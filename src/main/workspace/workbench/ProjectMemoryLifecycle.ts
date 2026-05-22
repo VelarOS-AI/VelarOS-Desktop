@@ -48,6 +48,8 @@ interface ProjectMemoryIndexOptions {
   force?: boolean
 }
 
+type ProjectMemoryLifecycleStatusListener = (status: WorkbenchProjectAiIndexStatus) => void
+
 interface ProjectMemoryIndexProgress {
   phase: WorkbenchProjectAiIndexPhase
   startedAt: number
@@ -70,12 +72,18 @@ class ProjectMemoryLifecycle {
   private readonly memoryHelper = new AgentMemoryHelper()
   private readonly inFlightWorkspaceRoots = new Map<string, ProjectMemoryIndexProgress>()
   private readonly lastFailuresByWorkspaceRoot = new Map<string, ProjectMemoryIndexProgress>()
+  private readonly statusListeners = new Set<ProjectMemoryLifecycleStatusListener>()
 
   constructor(
     private readonly memoryDomainService: MemoryDomain,
     private readonly knowledgeDomainService: KnowledgeDomain,
     private readonly configService: ConfigService
   ) {}
+
+  public addStatusListener(listener: ProjectMemoryLifecycleStatusListener): () => void {
+    this.statusListeners.add(listener)
+    return () => this.statusListeners.delete(listener)
+  }
 
   public scheduleProjectIndex(
     result: WorkbenchIndexProjectResult,
@@ -112,6 +120,7 @@ class ProjectMemoryLifecycle {
       })
       .finally(() => {
         this.inFlightWorkspaceRoots.delete(workspaceRoot)
+        this.emitStatusChanged(workspaceRoot)
       })
   }
 
@@ -232,6 +241,30 @@ class ProjectMemoryLifecycle {
       skippedFiles: patch.skippedFiles,
       error: null,
     })
+    this.emitStatusChanged(workspaceRoot)
+  }
+
+  private emitStatusChanged(workspaceRoot: string): void {
+    if (this.statusListeners.size === 0) {
+      return
+    }
+
+    void this.getProjectAiIndexStatus(workspaceRoot)
+      .then((status) => {
+        for (const listener of this.statusListeners) {
+          try {
+            listener(status)
+          } catch (error) {
+            log.debug('project ai index status listener failed', { error })
+          }
+        }
+      })
+      .catch((error) => {
+        log.debug('emit project ai index status failed', {
+          workspaceRoot,
+          error: String(error),
+        })
+      })
   }
 
   private async resolveProjectIdentity(workspaceRoot: string): Promise<ProjectIdentity> {

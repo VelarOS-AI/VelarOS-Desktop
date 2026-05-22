@@ -22,7 +22,7 @@ import { MemoryEditDialog } from '@components/settings/memory/MemoryEditDialog'
 import { MemoryInspectDialog } from '@components/settings/memory/MemoryInspectDialog'
 import { useChat } from '@hooks/chat'
 import { useMemorySettings } from '@hooks/settings/memory/useMemorySettings'
-import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
+import { useMemoryManagerAgentSurface } from '@/features/agentSurface'
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
 import { useI18n } from '@/i18n'
 import {
@@ -356,8 +356,7 @@ function CandidateQueue({
 
 function MemoryAssistantSessionPanel(): ReactElement {
   const { t } = useI18n()
-  const { composer, conversation, execution, session } = useChatPageSurface({
-    developerContext: 'memory-manager',
+  const { composer, conversation, execution, session } = useMemoryManagerAgentSurface({
     composerPlaceholder: t('memoryPage.assistantPlaceholder'),
   })
   const quickPromptDisabled =

@@ -7,6 +7,8 @@ import { rendererIpc } from '@/ipc'
 
 import { ensureSessionWorkspaceHydratedWithIpc } from './sessionWorkspace/hydrationIpc'
 import { useSessionWorkspaceChangedRefresh } from './useSessionWorkspaceChangedRefresh'
+import { useWorkspaceFilesChangedRefresh } from './useWorkspaceFilesChangedRefresh'
+import { getActiveProjectWorkspaceRootPath } from './workspaceGitActiveRoot'
 
 interface UseWorkspaceGitSummariesResult {
   /** 所有已注册 user root 的 Git 摘要列表。 */
@@ -35,6 +37,7 @@ export function useWorkspaceGitSummaries(
     useMonotonicAsyncRequest()
   const [summaries, setSummaries] = useState<SystemWorkspaceGitSummary[]>([])
   const [activeSummary, setActiveSummary] = useState<Nullable<SystemWorkspaceGitSummary>>(null)
+  const [activeRootPath, setActiveRootPath] = useState<Nullable<string>>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<Nullable<string>>(null)
 
@@ -43,6 +46,7 @@ export function useWorkspaceGitSummaries(
       abandonInFlightRequests()
       setSummaries([])
       setActiveSummary(null)
+      setActiveRootPath(null)
       setError(null)
       setIsLoading(false)
       return
@@ -52,7 +56,20 @@ export function useWorkspaceGitSummaries(
     setIsLoading(true)
 
     try {
-      await ensureSessionWorkspaceHydratedWithIpc(sessionId)
+      const overview = await ensureSessionWorkspaceHydratedWithIpc(sessionId)
+      const activeProjectRootPath = getActiveProjectWorkspaceRootPath(overview)
+      if (!isActive(generation)) {
+        return
+      }
+
+      setActiveRootPath(activeProjectRootPath)
+      if (!activeProjectRootPath) {
+        setSummaries([])
+        setActiveSummary(null)
+        setError(null)
+        return
+      }
+
       const result = Result.unwrap<SystemWorkspaceGitSummariesResult>(
         await rendererIpc.workspace.getWorkspaceGitSummaries(sessionId),
       )
@@ -60,8 +77,11 @@ export function useWorkspaceGitSummaries(
         return
       }
 
+      const nextActiveSummary = toNullable(
+        result.summaries.find((summary) => summary.rootPath === activeProjectRootPath),
+      )
       setSummaries(result.summaries)
-      setActiveSummary(result.activeSummary)
+      setActiveSummary(nextActiveSummary)
       setError(null)
     } catch (err) {
       if (!isActive(generation)) {
@@ -70,6 +90,7 @@ export function useWorkspaceGitSummaries(
 
       setSummaries([])
       setActiveSummary(null)
+      setActiveRootPath(null)
       setError(err instanceof Error ? err.message : String(err))
     } finally {
       completeIfActive(generation, () => setIsLoading(false))
@@ -85,6 +106,13 @@ export function useWorkspaceGitSummaries(
     enabled,
     refreshInFlightRef: inFlightRef,
     refresh,
+  })
+  useWorkspaceFilesChangedRefresh({
+    sessionId,
+    rootPath: activeRootPath,
+    enabled,
+    refreshInFlightRef: inFlightRef,
+    onChanged: refresh,
   })
 
   return {

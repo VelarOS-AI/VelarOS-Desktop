@@ -35,6 +35,7 @@ import type {
 } from '@shared/types'
 import { ChatRuntimeEvents } from '@shared/types'
 
+import { AgentSurfaceRegistry } from '../agent/surfaces/AgentSurfaceProfile'
 import type { ConfigService } from '../config/Service'
 import { ExecutionEventBus } from '../execution/Events'
 import { type SoloExecutionService } from '../execution/Solo'
@@ -139,12 +140,21 @@ class ChatExecutionCoordinator {
         provider: request.provider,
         model: request.model,
       })
-      const requestAgentExperienceMode = this.normalizeAgentExperienceMode(
+      const surfaceProfile = AgentSurfaceRegistry.resolve({
+        agentSurfaceId: request.agentSurfaceId,
+        developerContext: request.developerContext,
+      })
+      const normalizedAgentExperienceMode = this.normalizeAgentExperienceMode(
         request.agentExperienceMode,
         systemConfig.agentExperienceMode
       )
+      const requestAgentExperienceMode = surfaceProfile.modelPolicy.allowTeamMode
+        ? normalizedAgentExperienceMode
+        : 'solo'
       const useSoloCoordinator =
-        requestAgentExperienceMode === 'solo' && request.orchestratorMode === 'on'
+        requestAgentExperienceMode === 'solo' &&
+        surfaceProfile.modelPolicy.allowOrchestratorMode &&
+        request.orchestratorMode === 'on'
       const orchestratorMode: CodingOrchestratorMode = useSoloCoordinator ? 'on' : 'off'
       const thinkingDepth = this.normalizeThinkingDepth(
         request.thinkingDepth,
@@ -179,6 +189,7 @@ class ChatExecutionCoordinator {
           thinkingDepth,
           permissionApprovalMode,
           selectedSkillIds: request.selectedSkillIds,
+          agentSurfaceId: surfaceProfile.id,
           developerContext: toNullable(request.developerContext),
           grantedPermissions: this.permissionPolicy.resolveGrantedPermissions(),
         },

@@ -267,217 +267,164 @@
   @apply h-full min-h-0 self-stretch overflow-hidden;
 }
 
-.supervisorLanePane {
+.externalAiMonitorPane {
   @apply flex h-full min-h-0 w-full min-w-0 flex-col bg-white;
 }
 
-.supervisorLaneHeader {
+.externalAiMonitorHeader {
   @apply flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3;
   border-color: rgba(15, 15, 15, 0.06);
 }
 
-.supervisorLaneHeaderCopy {
+.externalAiMonitorHeaderCopy {
   @apply min-w-0;
 }
 
-.supervisorLaneTitle {
+.externalAiMonitorHeaderActions {
+  @apply flex shrink-0 items-center gap-1;
+}
+
+.externalAiMonitorTitle {
   @apply font-semibold text-foreground;
   font-size: var(--ui-font-heading);
   line-height: var(--ui-line-compact);
 }
 
-.supervisorLaneSubtitle {
+.externalAiMonitorSubtitle {
   @apply mt-1 truncate text-muted-foreground;
   font-size: var(--ui-font-caption);
   line-height: var(--ui-line-default);
 }
 
-.supervisorLaneList {
-  @apply flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 py-3;
+.externalAiMonitorTranscript {
+  @apply flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-4;
 }
 
-.supervisorLaneSectionHeader {
-  @apply flex items-center justify-between gap-2 px-1 pt-2;
-}
-
-.supervisorLaneSectionTitle {
-  @apply truncate font-semibold text-muted-foreground;
-  font-size: var(--ui-font-caption);
-  line-height: var(--ui-line-compact);
-}
-
-.supervisorLaneSectionMeta {
-  @apply shrink-0 font-mono text-muted-foreground;
-  font-size: var(--ui-font-caption);
-  line-height: var(--ui-line-compact);
-}
-
-.supervisorLaneEmpty {
+.externalAiMonitorEmpty {
   @apply flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center text-muted-foreground;
   font-size: var(--ui-font-body-sm);
   line-height: var(--ui-line-default);
 }
 
-.supervisorLaneCompactEmpty {
-  @apply rounded-md px-3 py-2 text-muted-foreground;
-  background: rgba(17, 17, 17, 0.03);
-  font-size: var(--ui-font-caption);
-  line-height: var(--ui-line-default);
+.externalAiMonitorMessage {
+  @apply flex min-w-0 items-start gap-2.5;
 }
 
-.supervisorLaneItem {
-  @apply flex min-w-0 items-start gap-3 border bg-white px-3 py-3;
+.externalAiMonitorMessageDirective {
+  @apply pr-3;
+}
+
+.externalAiMonitorAvatar {
+  @apply mt-1 flex h-8 w-8 shrink-0 items-center justify-center text-muted-foreground;
+  border-radius: var(--ui-radius-round);
+  background: rgba(17, 17, 17, 0.04);
+}
+
+.externalAiMonitorToneActive {
+  color: var(--status-blue);
+  background: rgba(var(--status-blue-rgb), 0.08);
+}
+
+.externalAiMonitorToneSuccess {
+  color: var(--status-green);
+  background: rgba(22, 163, 74, 0.08);
+}
+
+.externalAiMonitorToneWarning {
+  color: var(--status-orange);
+  background: rgba(234, 88, 12, 0.08);
+}
+
+.externalAiMonitorToneError {
+  color: var(--status-red);
+  background: rgba(220, 38, 38, 0.08);
+}
+
+.externalAiMonitorBubble {
+  @apply min-w-0 flex-1 border bg-white px-3 py-2.5;
   border-radius: var(--ui-radius-control);
   border-color: rgba(15, 15, 15, 0.08);
   box-shadow: var(--shadow-xs);
 }
 
-.supervisorLaneLiveItem {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(248, 250, 252, 0.96));
+.externalAiMonitorBubbleDirective {
+  background: rgba(248, 250, 252, 0.9);
+  border-color: rgba(var(--status-blue-rgb), 0.15);
 }
 
-.supervisorLaneIcon {
-  @apply flex h-8 w-8 shrink-0 items-center justify-center text-muted-foreground;
-  border-radius: var(--ui-radius-round);
-  background: rgba(17, 17, 17, 0.04);
+.externalAiMonitorBubbleError {
+  background: rgba(254, 242, 242, 0.72);
+  border-color: rgba(220, 38, 38, 0.16);
 }
 
-.supervisorLaneIconActive {
-  color: var(--status-blue);
-  background: rgba(var(--status-blue-rgb), 0.08);
-}
-
-.supervisorLaneIconSuccess {
-  color: var(--status-green);
-  background: rgba(22, 163, 74, 0.08);
-}
-
-.supervisorLaneIconWarning {
-  color: var(--status-orange);
-  background: rgba(234, 88, 12, 0.08);
-}
-
-.supervisorLaneIconError {
-  color: var(--status-red);
-  background: rgba(220, 38, 38, 0.08);
-}
-
-.supervisorLaneItemBody {
-  @apply min-w-0 flex-1;
-}
-
-.supervisorLaneItemHeader {
+.externalAiMonitorBubbleHeader {
   @apply flex min-w-0 items-center justify-between gap-2;
 }
 
-.supervisorLaneLiveTitle {
-  @apply inline-flex min-w-0 items-center gap-2;
+.externalAiMonitorSpeakerGroup {
+  @apply flex min-w-0 items-center gap-2;
 }
 
-.supervisorLanePulseDot {
-  @apply shrink-0;
-  width: 7px;
-  height: 7px;
-  border-radius: var(--ui-radius-round);
-  background: rgba(148, 148, 148, 0.78);
-  box-shadow: 0 0 0 0 rgba(148, 148, 148, 0.28);
-  animation: dev-console-thinking-dot-pulse 2.2s ease-in-out infinite;
-}
-
-.supervisorLaneItemTitle {
+.externalAiMonitorSpeaker {
   @apply min-w-0 truncate font-semibold text-foreground;
   font-size: var(--ui-font-body-sm);
   line-height: var(--ui-line-compact);
 }
 
-.supervisorLaneTime,
-.supervisorLaneAction {
+.externalAiMonitorKindBadge,
+.externalAiMonitorStatusBadge {
+  @apply shrink-0 px-1.5 py-0.5 font-medium;
+  font-size: 10px;
+  line-height: var(--ui-line-compact);
+}
+
+.externalAiMonitorTime {
   @apply shrink-0 text-muted-foreground;
   font-size: var(--ui-font-caption);
   line-height: var(--ui-line-compact);
 }
 
-.supervisorLaneAction {
-  @apply mt-0.5 font-mono;
-}
-
-.supervisorLaneSummary {
-  @apply mt-2 break-words text-muted-foreground;
-  font-size: var(--ui-font-body-sm);
-  line-height: var(--ui-line-default);
-}
-
-.supervisorLaneLiveSummary {
-  color: rgb(148, 148, 148);
-  background: linear-gradient(
-    104deg,
-    rgba(148, 148, 148, 0.72) 0%,
-    rgba(148, 148, 148, 0.72) 36%,
-    rgba(226, 232, 240, 0.96) 50%,
-    rgba(148, 148, 148, 0.72) 64%,
-    rgba(148, 148, 148, 0.72) 100%
-  );
-  background-size: 240% 100%;
-  background-position: 120% 0;
-  background-clip: text;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: dev-console-thinking-text-shine 4.2s ease-in-out infinite;
-}
-
-.supervisorLaneDetails {
-  @apply mt-2 grid min-w-0 gap-x-2 gap-y-1;
-  grid-template-columns: minmax(4.25rem, auto) minmax(0, 1fr);
+.externalAiMonitorMessageTitle {
+  @apply mt-1 block min-w-0 truncate font-mono text-muted-foreground;
   font-size: var(--ui-font-caption);
   line-height: var(--ui-line-compact);
 }
 
-.supervisorLaneDetail {
-  @apply contents;
+.externalAiMonitorBody {
+  @apply mt-2 whitespace-pre-wrap break-words text-foreground;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-default);
 }
 
-.supervisorLaneDetail dt {
-  @apply text-muted-foreground;
+.externalAiMonitorMetaRow {
+  @apply mt-2 flex min-w-0 flex-wrap items-center gap-2;
 }
 
-.supervisorLaneDetail dd {
+.externalAiMonitorSourceBadge {
+  @apply min-w-0 truncate text-muted-foreground;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+}
+
+.externalAiMonitorDetails {
+  @apply mt-2 flex min-w-0 flex-wrap gap-1.5;
+}
+
+.externalAiMonitorDetail {
+  @apply flex min-w-0 max-w-full items-center gap-1 rounded-md px-1.5 py-1;
+  background: rgba(17, 17, 17, 0.035);
+}
+
+.externalAiMonitorDetail dt {
+  @apply shrink-0 text-muted-foreground;
+  font-size: 10px;
+  line-height: var(--ui-line-compact);
+}
+
+.externalAiMonitorDetail dd {
   @apply min-w-0 truncate font-medium text-foreground;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .supervisorLanePulseDot,
-  .supervisorLaneLiveSummary {
-    animation: none;
-  }
-
-  .supervisorLaneLiveSummary {
-    background: none;
-    -webkit-text-fill-color: currentColor;
-  }
-}
-
-@keyframes dev-console-thinking-text-shine {
-  0%,
-  100% {
-    background-position: 120% 0;
-  }
-
-  44% {
-    background-position: -120% 0;
-  }
-}
-
-@keyframes dev-console-thinking-dot-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(148, 148, 148, 0.18);
-    opacity: 0.76;
-  }
-
-  50% {
-    box-shadow: 0 0 0 10px rgba(148, 148, 148, 0);
-    opacity: 1;
-  }
+  font-size: 10px;
+  line-height: var(--ui-line-compact);
 }
 
 .backgroundConsoleOverlay {

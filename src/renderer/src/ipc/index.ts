@@ -49,6 +49,82 @@ function onIpc<C extends IpcEventChannel>(
   return packageOn(channel, (_event, payload) => listener(payload as IpcEventPayload<C>))
 }
 
+const selfIterationWorkspaceIpc = {
+  getDevelopmentWorkspaceRoot: () => invokeIpc(IpcChannel.System_GetDevelopmentWorkspaceRoot),
+  captureWindow: () => invokeIpc(IpcChannel.System_CaptureWindow),
+  initSessionBranch: (request) => invokeIpc(IpcChannel.SelfIteration_InitSessionBranch, request),
+  getWorktreeStatus: (request) => invokeIpc(IpcChannel.System_GetWorktreeStatus, request),
+  deleteWorktree: (request) => invokeIpc(IpcChannel.System_DeleteWorktree, request),
+  relaunchApp: (request?) => invokeIpc(IpcChannel.System_RelaunchApp, request),
+} satisfies Pick<
+  RendererIpcApi['selfIteration'],
+  | 'getDevelopmentWorkspaceRoot'
+  | 'captureWindow'
+  | 'initSessionBranch'
+  | 'getWorktreeStatus'
+  | 'deleteWorktree'
+  | 'relaunchApp'
+>
+
+const selfIterationLedgerIpc = {
+  getSelfIterationSnapshot: (request) => invokeIpc(IpcChannel.SelfIteration_GetSnapshot, request),
+  getSelfIterationRunEventTail: (request) =>
+    invokeIpc(IpcChannel.SelfIteration_GetRunEventTail, request),
+  appendSelfIterationEvent: (request) => invokeIpc(IpcChannel.SelfIteration_AppendEvent, request),
+  createSelfIterationRun: (request) => invokeIpc(IpcChannel.SelfIteration_CreateRun, request),
+  updateSelfIterationRun: (request) => invokeIpc(IpcChannel.SelfIteration_UpdateRun, request),
+  onSelfIterationLedgerChanged: (listener) =>
+    onIpc(IpcChannel.SelfIteration_LedgerChanged, listener),
+} satisfies Pick<
+  RendererIpcApi['selfIteration'],
+  | 'getSelfIterationSnapshot'
+  | 'getSelfIterationRunEventTail'
+  | 'appendSelfIterationEvent'
+  | 'createSelfIterationRun'
+  | 'updateSelfIterationRun'
+  | 'onSelfIterationLedgerChanged'
+>
+
+const selfIterationTaskIpc = {
+  abortSelfIterationRun: (request) => invokeIpc(IpcChannel.SelfIteration_AbortRun, request),
+  buildSelfIterationTaskGatewayPlan: (request) =>
+    invokeIpc(IpcChannel.SelfIteration_BuildTaskGatewayPlan, request),
+  prepareSelfIterationTaskRun: (request) =>
+    invokeIpc(IpcChannel.SelfIteration_PrepareTaskRun, request),
+  executeSelfIterationTaskRun: (request) =>
+    invokeIpc(IpcChannel.SelfIteration_ExecuteTaskRun, request),
+} satisfies Pick<
+  RendererIpcApi['selfIteration'],
+  | 'abortSelfIterationRun'
+  | 'buildSelfIterationTaskGatewayPlan'
+  | 'prepareSelfIterationTaskRun'
+  | 'executeSelfIterationTaskRun'
+>
+
+const selfIterationSupervisorIpc = {
+  getSelfIterationSupervisorEventStream: (request) =>
+    invokeIpc(IpcChannel.SelfIteration_GetSupervisorEventStream, request),
+  getAiManagerDirectiveHistory: (request) =>
+    invokeIpc(IpcChannel.SelfIteration_GetAiManagerDirectiveHistory, request),
+  getAiManagerActionHistory: (request) =>
+    invokeIpc(IpcChannel.SelfIteration_GetAiManagerActionHistory, request),
+  onAiManagerHistoryChanged: (listener) =>
+    onIpc(IpcChannel.SelfIteration_AiManagerHistoryChanged, listener),
+} satisfies Pick<
+  RendererIpcApi['selfIteration'],
+  | 'getSelfIterationSupervisorEventStream'
+  | 'getAiManagerDirectiveHistory'
+  | 'getAiManagerActionHistory'
+  | 'onAiManagerHistoryChanged'
+>
+
+const selfIterationIpc = {
+  ...selfIterationWorkspaceIpc,
+  ...selfIterationLedgerIpc,
+  ...selfIterationTaskIpc,
+  ...selfIterationSupervisorIpc,
+} satisfies RendererIpcApi['selfIteration']
+
 export const rendererIpc = {
   app: {
     getVersion: () => invokeIpc(IpcChannel.App_GetVersion),
@@ -130,49 +206,7 @@ export const rendererIpc = {
     deleteSession: (sessionId) => invokeIpc(IpcChannel.System_DeleteSession, { sessionId }),
   },
   selfIteration: {
-    getDevelopmentWorkspaceRoot: () => invokeIpc(IpcChannel.System_GetDevelopmentWorkspaceRoot),
-    captureWindow: () => invokeIpc(IpcChannel.System_CaptureWindow),
-    getSelfIterationSnapshot: (request) => invokeIpc(IpcChannel.SelfIteration_GetSnapshot, request),
-    getSelfIterationRunEventTail: (request) =>
-      invokeIpc(IpcChannel.SelfIteration_GetRunEventTail, request),
-    getSelfIterationSupervisorEventStream: (request) =>
-      invokeIpc(IpcChannel.SelfIteration_GetSupervisorEventStream, request),
-    abortSelfIterationRun: (request) => invokeIpc(IpcChannel.SelfIteration_AbortRun, request),
-    appendSelfIterationEvent: (request) => invokeIpc(IpcChannel.SelfIteration_AppendEvent, request),
-    createSelfIterationRun: (request) => invokeIpc(IpcChannel.SelfIteration_CreateRun, request),
-    buildSelfIterationTaskGatewayPlan: (request) =>
-      invokeIpc(IpcChannel.SelfIteration_BuildTaskGatewayPlan, request),
-    prepareSelfIterationTaskRun: (request) =>
-      invokeIpc(IpcChannel.SelfIteration_PrepareTaskRun, request),
-    executeSelfIterationTaskRun: (request) =>
-      invokeIpc(IpcChannel.SelfIteration_ExecuteTaskRun, request),
-    getAiManagerDirectiveHistory: (request) =>
-      invokeIpc(IpcChannel.SelfIteration_GetAiManagerDirectiveHistory, request),
-    getAiManagerActionHistory: (request) =>
-      invokeIpc(IpcChannel.SelfIteration_GetAiManagerActionHistory, request),
-    onAiManagerHistoryChanged: (listener) =>
-      onIpc(IpcChannel.SelfIteration_AiManagerHistoryChanged, listener),
-    onSelfIterationLedgerChanged: (listener) =>
-      onIpc(IpcChannel.SelfIteration_LedgerChanged, listener),
-    onSelfIterationTargetChanged: (listener) =>
-      onIpc(IpcChannel.SelfIteration_TargetChanged, listener),
-    updateSelfIterationRun: (request) => invokeIpc(IpcChannel.SelfIteration_UpdateRun, request),
-    getSelfIterationTargetState: (request) =>
-      invokeIpc(IpcChannel.SelfIteration_GetTargetState, request),
-    diagnoseSelfIterationTarget: (request) =>
-      invokeIpc(IpcChannel.SelfIteration_DiagnoseTarget, request),
-    startSelfIterationTarget: (request) => invokeIpc(IpcChannel.SelfIteration_StartTarget, request),
-    stopSelfIterationTarget: (request) => invokeIpc(IpcChannel.SelfIteration_StopTarget, request),
-    inspectSelfIterationTarget: (request) =>
-      invokeIpc(IpcChannel.SelfIteration_InspectTarget, request),
-    promoteSelfIterationTarget: (request) =>
-      invokeIpc(IpcChannel.SelfIteration_PromoteTarget, request),
-    getSelfIterationTargetWorktreeHasPendingChanges: (request) =>
-      invokeIpc(IpcChannel.SelfIteration_GetTargetWorktreeHasPendingChanges, request),
-    initSessionBranch: (request) => invokeIpc(IpcChannel.SelfIteration_InitSessionBranch, request),
-    getWorktreeStatus: (request) => invokeIpc(IpcChannel.System_GetWorktreeStatus, request),
-    deleteWorktree: (request) => invokeIpc(IpcChannel.System_DeleteWorktree, request),
-    relaunchApp: (request?) => invokeIpc(IpcChannel.System_RelaunchApp, request),
+    ...selfIterationIpc,
   },
   settings: {
     getSystemConfig: () =>
@@ -234,6 +268,8 @@ export const rendererIpc = {
     onWorkbenchRunCommandOutput: (listener) =>
       onIpc(IpcChannel.Workbench_RunCommandOutput, listener),
     onWorkbenchTerminalOutput: (listener) => onIpc(IpcChannel.Workbench_TerminalOutput, listener),
+    onWorkbenchProjectAiIndexStatusChanged: (listener) =>
+      onIpc(IpcChannel.Workbench_ProjectAiIndexStatusChanged, listener),
     indexWorkbenchProject: (request) => invokeIpc(IpcChannel.Workbench_IndexProject, request),
     startWorkbenchProjectAiIndex: (request) =>
       invokeIpc(IpcChannel.Workbench_StartProjectAiIndex, request),
@@ -257,6 +293,8 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.System_EnterBrowserSite, { sessionId, url }),
     leaveBrowserSite: (sessionId) => invokeIpc(IpcChannel.System_LeaveBrowserSite, { sessionId }),
     onBrowserSiteChanged: (listener) => onIpc(IpcChannel.System_BrowserSiteChanged, listener),
+    onWorkspaceFilesChanged: (listener) =>
+      onIpc(IpcChannel.System_WorkspaceFilesChanged, listener),
     rescanProjectDiscovery: (sessionId?) =>
       invokeIpc(IpcChannel.System_RescanProjectDiscovery, sessionId ? { sessionId } : undefined),
     openPath: (sessionId, path) => invokeIpc(IpcChannel.System_OpenPath, { sessionId, path }),

@@ -33,8 +33,6 @@ import {
   type RuntimePromptFeaturePolicy,
 } from '../tools'
 
-import type { CodingSessionMemoryCandidate } from './memory'
-
 type CodingSessionToolCategoryToolNames = Partial<Record<ToolCategoryId, readonly string[]>>
 
 interface CodingSessionToolContext {
@@ -49,6 +47,8 @@ interface CodingSessionTrackerOptions {
   promptFeaturePolicy?: RuntimePromptFeaturePolicy
   memoryAutonomyEnabled?: boolean
   thinkingDepth?: ThinkingDepth
+  allowedToolCategories?: ToolCategoryId[]
+  suppressMemoryCategoryOnFast?: boolean
   workspaceKernelExternalTouchCooldownMs?: number
   normalizeWorkspaceRelativePath?: LooseOptional<(raw: string) => LooseOptional<string>>
 }
@@ -73,8 +73,7 @@ function normalizeWorkspaceRelativePathForTracker(raw: string): LooseOptional<st
  *    供 ToolExecutionPolicy / ToolRegistry / prompt 段实时读取。
  * 3. 维护工具调用去重（CodingToolCallDeduper）、验证 fingerprint 去重和
  *    auto-approval notice 一次性消费机制。
- * 4. 把所有信号汇总成 CodingSessionSnapshot / CodingSessionMemoryCandidate，
- *    供 prompt 上下文、自动验证 gate 和最终 memory 持久化使用。
+ * 4. 把所有信号汇总成 CodingSessionSnapshot，供 prompt 上下文和自动验证 gate 使用。
  *
  * 该实例与一次 streamSoloMode 调用同生命周期；跨 turn 的工具类别授权由
  * AgentRunner.sessionApprovalRegistry 在外层负责恢复/保存。
@@ -93,7 +92,6 @@ class CodingSessionTracker {
   /** 本会话内是否调用过任何 workspace-inspect 工具；用于 preflight reminder 判断。 */
   private hasWorkspaceInspection = false
   private readonly modifiedPaths = new Set<string>()
-  private readonly verificationNotes: string[] = []
   private latestVerificationStatus: LooseOptional<WorkspaceVerificationStatus> = null
   private activeVerificationFailure: LooseOptional<CodingVerificationFailure> = null
   /**
@@ -105,6 +103,7 @@ class CodingSessionTracker {
   private consecutiveVerificationFailures = 0
   private readonly passedVerificationFingerprintsByVersion = new Map<number, Set<string>>()
   private readonly enabledToolCategories: Set<ToolCategoryId>
+  private readonly allowedToolCategories: LooseOptional<Set<ToolCategoryId>>
   private readonly enabledPromptFeatures: Set<ChatPromptFeatureId>
   private readonly sessionApprovedToolCategories = new Set<ToolCategoryId>()
   private readonly toolCategoryToolNames: CodingSessionToolCategoryToolNames
@@ -113,6 +112,7 @@ class CodingSessionTracker {
   private readonly promptFeaturePolicy: RuntimePromptFeaturePolicy
   private readonly memoryAutonomyEnabled: boolean
   private readonly thinkingDepth: ThinkingDepth
+  private readonly suppressMemoryCategoryOnFast: boolean
   private readonly workspaceKernelExternalTouchCooldownMs: number
   private readonly normalizeWorkspaceRelativePath: (raw: string) => LooseOptional<string>
   /** auto-approve 时预置的全局一次性 notice，第一个工具调用消费后清空，整会话只展示一次。 */
@@ -147,9 +147,13 @@ class CodingSessionTracker {
     options: CodingSessionTrackerOptions = {}
   ) {
     this.toolCategoryToolNames = options.toolCategoryToolNames ?? {}
-    this.promptFeaturePolicy = options.promptFeaturePolicy ?? defaultRuntimePromptFeaturePolicy
-    this.memoryAutonomyEnabled = !!options.memoryAutonomyEnabled
     this.thinkingDepth = options.thinkingDepth ?? 'balanced'
+    this.suppressMemoryCategoryOnFast = options.suppressMemoryCategoryOnFast ?? true
+    this.promptFeaturePolicy = options.promptFeaturePolicy ?? defaultRuntimePromptFeaturePolicy
+    this.memoryAutonomyEnabled = !!options.memoryAutonomyEnabled && this.thinkingDepth !== 'fast'
+    this.allowedToolCategories = options.allowedToolCategories
+      ? new Set(options.allowedToolCategories)
+      : null
     this.inspectionTools = new Set(this.toolCategoryToolNames['workspace-inspect'] ?? [])
     this.verificationTools = new Set(this.toolCategoryToolNames['workspace-execute'] ?? [])
     this.workspaceKernelExternalTouchCooldownMs =
@@ -160,17 +164,25 @@ class CodingSessionTracker {
       editToolNames: this.toolCategoryToolNames['workspace-edit'] ?? [],
       officeToolNames: this.toolCategoryToolNames.office ?? [],
     })
-    this.capabilityToolNamesResolver = buildCategoryResolverFromStaticMap(this.toolCategoryToolNames)
-    this.enabledToolCategories = new Set<ToolCategoryId>(initialCategories)
+    this.capabilityToolNamesResolver = buildCategoryResolverFromStaticMap(
+      this.toolCategoryToolNames
+    )
+    this.enabledToolCategories = new Set<ToolCategoryId>(
+      initialCategories.filter((categoryId) => this.isToolCategoryAllowed(categoryId))
+    )
     this.enabledPromptFeatures = new Set<ChatPromptFeatureId>(
       this.promptFeaturePolicy.normalize(initialPromptFeatures)
     )
     for (const category of initialApprovedCategories) {
-      this.sessionApprovedToolCategories.add(category)
+      if (this.isToolCategoryAllowed(category)) {
+        this.sessionApprovedToolCategories.add(category)
+      }
     }
     // 为本次新增的 auto-approve 类别预置唯一 notice；整个会话只展示一次，第一个工具调用消费。
     for (const category of freshAutoApprovedCategories) {
-      this.sessionApprovedToolCategories.add(category)
+      if (this.isToolCategoryAllowed(category)) {
+        this.sessionApprovedToolCategories.add(category)
+      }
     }
     if (!freshAutoApprovedCategories.isEmpty) {
       const approvedAt = Date.now()
@@ -414,7 +426,11 @@ class CodingSessionTracker {
     }
   }
 
-  public recordToolCallResult(toolName: string, args: Record<string, unknown>, result: unknown): void {
+  public recordToolCallResult(
+    toolName: string,
+    args: Record<string, unknown>,
+    result: unknown
+  ): void {
     this.toolCallDeduper.recordIdempotentToolCall(toolName, args)
     // 工作区编辑工具成功后，如果上次同工具同参数刚失败过，那条失败记忆已经无意义——
     // 不同参数说明模型已经按 hint 换了路径；这里主动通知 deduper 自检并清记忆。
@@ -428,7 +444,10 @@ class CodingSessionTracker {
     this.getPassedVerificationFingerprintsForCurrentVersion().add(fingerprint)
   }
 
-  public getRedundantToolCallMessage(toolName: string, args: Record<string, unknown>): Nullable<string> {
+  public getRedundantToolCallMessage(
+    toolName: string,
+    args: Record<string, unknown>
+  ): Nullable<string> {
     const redundantPromptFeatureMessage = this.toolCallDeduper.getRedundantPromptFeatureMessage(
       toolName,
       args
@@ -523,7 +542,9 @@ class CodingSessionTracker {
   }
 
   /** 构建调度器输入：把当前 snapshot / editVersion / 工具名解析器打包给 producer。 */
-  public buildReminderInput(options?: { autoVerificationMode?: AutoVerificationMode }): RuntimeReminderInput {
+  public buildReminderInput(options?: {
+    autoVerificationMode?: AutoVerificationMode
+  }): RuntimeReminderInput {
     return {
       toolContext: this.boundToolContext,
       snapshot: this.getSnapshot(),
@@ -566,7 +587,6 @@ class CodingSessionTracker {
       issues: issues.slice(0, 5),
     }
     this.consecutiveVerificationFailures += 1
-    this.appendVerificationNote(`${status} ${command}`)
   }
 
   public getSnapshot(): CodingSessionSnapshot {
@@ -579,8 +599,8 @@ class CodingSessionTracker {
       reminderIssuedForCurrentEdits: this.reminderIssuedForVersion === this.editVersion,
       verificationReminderIssuedForCurrentEdits:
         this.verificationReminderIssuedForVersion === this.editVersion,
-      latestVerificationStatus: (toNullable(this.latestVerificationStatus)),
-      activeVerificationFailure: (toNullable(this.activeVerificationFailure)),
+      latestVerificationStatus: toNullable(this.latestVerificationStatus),
+      activeVerificationFailure: toNullable(this.activeVerificationFailure),
       consecutiveVerificationFailures: this.consecutiveVerificationFailures,
     }
   }
@@ -620,12 +640,10 @@ class CodingSessionTracker {
         status: snapshot.activeVerificationFailure.status,
         issues: [...snapshot.activeVerificationFailure.issues],
       }
-      this.appendVerificationNote(
-        `${snapshot.activeVerificationFailure.status} ${snapshot.activeVerificationFailure.command}`
-      )
     }
 
-    if (isNumber(snapshot.consecutiveVerificationFailures) &&
+    if (
+      isNumber(snapshot.consecutiveVerificationFailures) &&
       snapshot.consecutiveVerificationFailures > this.consecutiveVerificationFailures
     ) {
       this.consecutiveVerificationFailures = snapshot.consecutiveVerificationFailures
@@ -634,6 +652,9 @@ class CodingSessionTracker {
 
   public enableToolCategories(categories: ToolCategoryId[], _reason?: string): ToolCategoryId[] {
     categories.forEach((categoryId) => {
+      if (!this.isToolCategoryAllowed(categoryId)) {
+        return
+      }
       this.enabledToolCategories.add(categoryId)
     })
 
@@ -659,11 +680,33 @@ class CodingSessionTracker {
     return this.enabledToolCategories.has(category)
   }
 
+  public isToolCategoryAllowed(category: ToolCategoryId): boolean {
+    if (this.allowedToolCategories && !this.allowedToolCategories.has(category)) {
+      return false
+    }
+
+    return !(
+      this.suppressMemoryCategoryOnFast &&
+      this.thinkingDepth === 'fast' &&
+      category === 'memory'
+    )
+  }
+
+  public isMemoryAutonomyEnabled(): boolean {
+    return this.memoryAutonomyEnabled
+  }
+
   public getEnabledToolCategories(): ToolCategoryId[] {
     return [...this.enabledToolCategories]
   }
 
-  public grantSessionToolCategoryApproval(category: ToolCategoryId, _reason?: string): ToolCategoryId[] {
+  public grantSessionToolCategoryApproval(
+    category: ToolCategoryId,
+    _reason?: string
+  ): ToolCategoryId[] {
+    if (!this.isToolCategoryAllowed(category)) {
+      return this.getSessionApprovedToolCategories()
+    }
     this.sessionApprovedToolCategories.add(category)
     return this.getSessionApprovedToolCategories()
   }
@@ -680,15 +723,20 @@ class CodingSessionTracker {
    * 消费全局 auto-approve notice（忽略 category 参数，兼容现有调用签名）。
    * 整会话只消费一次。
    */
-  public consumePendingAutoApprovalNotice(_category: ToolCategoryId): Nullable<CapabilityAutoApprovalNotice> {
-    const notice = (toNullable(this.pendingGlobalAutoApprovalNotice))
+  public consumePendingAutoApprovalNotice(
+    _category: ToolCategoryId
+  ): Nullable<CapabilityAutoApprovalNotice> {
+    const notice = toNullable(this.pendingGlobalAutoApprovalNotice)
     if (notice) {
       this.pendingGlobalAutoApprovalNotice = null
     }
     return notice
   }
 
-  public enablePromptFeatures(features: ChatPromptFeatureId[], _reason?: string): ChatPromptFeatureId[] {
+  public enablePromptFeatures(
+    features: ChatPromptFeatureId[],
+    _reason?: string
+  ): ChatPromptFeatureId[] {
     this.promptFeaturePolicy.normalize(features).forEach((feature) => {
       this.enabledPromptFeatures.add(feature)
     })
@@ -696,7 +744,10 @@ class CodingSessionTracker {
     return this.getEnabledPromptFeatures()
   }
 
-  public disablePromptFeatures(features: ChatPromptFeatureId[], _reason?: string): ChatPromptFeatureId[] {
+  public disablePromptFeatures(
+    features: ChatPromptFeatureId[],
+    _reason?: string
+  ): ChatPromptFeatureId[] {
     this.promptFeaturePolicy.normalize(features).forEach((feature) => {
       this.enabledPromptFeatures.delete(feature)
       if (feature === 'office') {
@@ -713,17 +764,6 @@ class CodingSessionTracker {
 
   public getEnabledPromptFeatures(): ChatPromptFeatureId[] {
     return [...this.enabledPromptFeatures]
-  }
-
-  public getMemoryCandidate(): CodingSessionMemoryCandidate {
-    const snapshot = this.getSnapshot()
-    return {
-      changedPaths: snapshot.modifiedPaths,
-      inspectedAfterLatestEdit: !snapshot.needsChangeInspection,
-      verifiedAfterLatestEdit: !snapshot.needsVerificationCommand,
-      verificationStatus: (toNullable(this.latestVerificationStatus)),
-      verificationNotes: [...this.verificationNotes],
-    }
   }
 
   private resetVerificationStateForEdits(): void {
@@ -761,9 +801,10 @@ class CodingSessionTracker {
    * 命中失败 / timed-out → +1；命中 passed → 清零。其它状态（unknown）保持不变，
    * 避免不明确的状态把计数器误重置。
    */
-  private applyVerificationCollectionResult(
-    verification: { latestVerificationStatus: LooseOptional<WorkspaceVerificationStatus>; activeVerificationFailure: LooseOptional<CodingVerificationFailure>; notes: string[] }
-  ): void {
+  private applyVerificationCollectionResult(verification: {
+    latestVerificationStatus: LooseOptional<WorkspaceVerificationStatus>
+    activeVerificationFailure: LooseOptional<CodingVerificationFailure>
+  }): void {
     this.latestVerificationStatus = verification.latestVerificationStatus
     this.activeVerificationFailure = verification.activeVerificationFailure
     if (verification.latestVerificationStatus === 'passed') {
@@ -773,20 +814,6 @@ class CodingSessionTracker {
       verification.latestVerificationStatus === 'timed-out'
     ) {
       this.consecutiveVerificationFailures += 1
-    }
-    verification.notes.forEach((note) => {
-      this.appendVerificationNote(note)
-    })
-  }
-
-  private appendVerificationNote(note: string): void {
-    if (!note || this.verificationNotes.includes(note)) {
-      return
-    }
-
-    this.verificationNotes.push(note)
-    if (this.verificationNotes.length > 8) {
-      this.verificationNotes.splice(0, this.verificationNotes.length - 8)
     }
   }
 
@@ -831,7 +858,6 @@ class CodingSessionTracker {
 }
 
 export type {
-  CodingSessionMemoryCandidate,
   CodingSessionToolCategoryToolNames,
   CodingSessionToolContext,
   CodingSessionTrackerOptions,

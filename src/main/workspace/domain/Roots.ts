@@ -208,6 +208,32 @@ class WorkspaceRootService {
     return this.getActiveRootKind(sessionId) === 'project'
   }
 
+  /** 只读取已存在 session 的 active 项目 root；不会因 watcher 查询而创建新 session。 */
+  public getKnownActiveProjectRootPath(sessionId: string): Nullable<string> {
+    const state = this.sessionStates.get(sessionId)
+    if (!state?.activeRoot) {
+      return null
+    }
+
+    const activeRoot = resolve(state.activeRoot)
+    if (!state.roots.some((rootPath) => resolve(rootPath) === activeRoot)) {
+      return null
+    }
+
+    return existsSync(activeRoot) ? activeRoot : null
+  }
+
+  /** 只判断已存在 session 是否仍注册指定 user root；不会创建新 session。 */
+  public hasKnownUserRoot(sessionId: string, rootPath: string): boolean {
+    const state = this.sessionStates.get(sessionId)
+    if (!state) {
+      return false
+    }
+
+    const root = resolve(rootPath)
+    return state.roots.some((candidate) => resolve(candidate) === root && existsSync(root))
+  }
+
   /** 读取实际执行根；没有可用根时抛出用户可理解的错误。 */
   public getExecutionRootPath(sessionId?: string): string {
     const state = this.getCurrentState(sessionId)

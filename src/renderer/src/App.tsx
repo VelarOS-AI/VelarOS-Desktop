@@ -213,16 +213,17 @@ function MainApp(): ReactElement {
     latestUserMessage?.id ?? '',
     runtime.lastRunFinishedAt ?? '',
   ].join(':')
+  const isChatWorkspaceSwitchLocked =
+    isStreaming ||
+    runtime.status === 'running' ||
+    runtime.status === 'awaiting-confirmation' ||
+    runtime.status === 'awaiting-input'
   const gitCommitControl =
     isChatPage && currentSession.kind === 'chat' && !isChatBrowserLayoutActive ? (
       <WorkspaceGitCommitControl
         sessionId={currentSession.id}
         refreshKey={gitSummaryRefreshKey}
-        disabled={
-          isStreaming ||
-          runtime.status === 'awaiting-confirmation' ||
-          runtime.status === 'awaiting-input'
-        }
+        disabled={isChatWorkspaceSwitchLocked}
       />
     ) : null
   const devConsoleTopActions = showDevConsoleTopActions ? (
@@ -243,10 +244,8 @@ function MainApp(): ReactElement {
       </IconButton>
     ) : null
   const topBarRightSlot =
-    chatDebugButton ||
-    (!isChatBrowserLayoutActive && (gitCommitControl || devConsoleTopActions)) ? (
+    chatDebugButton || (!isChatBrowserLayoutActive && devConsoleTopActions) ? (
       <>
-        {!isChatBrowserLayoutActive && gitCommitControl}
         {!isChatBrowserLayoutActive && devConsoleTopActions}
         {chatDebugButton}
       </>
@@ -300,11 +299,17 @@ function MainApp(): ReactElement {
                         : styles.emptyTopBarControlsHost
                     }
                   />
-                  {!isChatBrowserLayoutActive && messages.length ? (
-                    <WorkspaceSessionControl
-                      sessionId={currentSession.id}
-                      refreshKey={currentSession.workspaceVersion}
-                    />
+                  {!isChatBrowserLayoutActive && (messages.length || gitCommitControl) ? (
+                    <div className={styles.topBarWorkspaceControls}>
+                      {messages.length ? (
+                        <WorkspaceSessionControl
+                          sessionId={currentSession.id}
+                          refreshKey={currentSession.workspaceVersion}
+                          readOnly={isChatWorkspaceSwitchLocked}
+                        />
+                      ) : null}
+                      {gitCommitControl}
+                    </div>
                   ) : null}
                 </>
               ) : undefined,

@@ -73,13 +73,6 @@ const SelfIterationRouteTemplates: SelfIterationSupervisorTakeoverActionRoute[] 
     requiredFields: ['target.taskId', 'target.workspaceRoot', 'action', 'params.status'],
   },
   {
-    action: 'request-promotion',
-    method: 'POST',
-    path: '/ai-manager/actions',
-    description: '在质量通过后请求 promotion、handoff 或 reject。',
-    requiredFields: ['target.taskId', 'target.workspaceRoot', 'action', 'params.decision'],
-  },
-  {
     action: 'abort-run',
     method: 'POST',
     path: '/ai-manager/actions',
@@ -139,7 +132,7 @@ function buildAiManagerManifest(): AiManagerManifest {
       {
         id: 'self-iteration',
         title: 'Self Iteration Backend',
-        description: '管理内部开发 Agent、自迭代任务、工具探针、质量验证和 promotion。',
+        description: '管理内部开发 Agent、自迭代任务、工具探针和质量验证。',
         targetKinds: ['self-iteration-task'],
       },
     ],

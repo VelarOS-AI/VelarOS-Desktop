@@ -75,169 +75,6 @@ export interface SelfIterationLedgerChangedEvent {
   event: Nullable<SelfIterationEventRecord>
 }
 
-export type SelfIterationTargetStatus =
-  | 'idle'
-  | 'starting'
-  | 'running'
-  | 'stopping'
-  | 'exited'
-  | 'failed'
-
-export interface SelfIterationTargetProcessState {
-  status: SelfIterationTargetStatus
-  command: Nullable<string>
-  cwd: Nullable<string>
-  workspace: Nullable<SelfIterationTargetWorkspace>
-  pid: Nullable<number>
-  remoteDebuggingPort: Nullable<number>
-  startedAt: Nullable<number>
-  updatedAt: Nullable<number>
-  exitedAt: Nullable<number>
-  exitCode: Nullable<number>
-  signal: Nullable<string>
-  logPath: Nullable<string>
-  recentOutput: string
-  error: Nullable<string>
-}
-
-export interface SelfIterationTargetChangedEvent {
-  schemaVersion: 1
-  kind: 'velaros.selfIterationTargetChanged'
-  generatedAt: string
-  workspaceRoot: Nullable<string>
-  status: SelfIterationTargetStatus
-  target: SelfIterationTargetProcessState
-}
-
-export type SelfIterationTargetWorkspaceMode = 'source' | 'worktree'
-
-export interface SelfIterationTargetWorkspace {
-  mode: SelfIterationTargetWorkspaceMode
-  sourceRoot: string
-  targetRoot: string
-  /** 当前 run 使用的隔离分支名（per-run branch）。 */
-  branchName: Nullable<string>
-  /**
-   * worktree 的 session 主分支名（同一 session 共用）。
-   * promote 时 run 分支先合并到此分支，再由此快进到源工作区。
-   */
-  sessionBranchName: Nullable<string>
-  baseBranch: Nullable<string>
-  baseCommit: Nullable<string>
-  dirtySource: boolean
-  reused: boolean
-  createdAt: number
-}
-
-export type SelfIterationTargetHealth =
-  | 'idle'
-  | 'starting'
-  | 'healthy'
-  | 'stopping'
-  | 'exited'
-  | 'failed'
-
-export type SelfIterationTargetWatchdogStatus =
-  | 'ok'
-  | 'warning'
-  | 'stale'
-  | 'unavailable'
-
-export interface SelfIterationTargetWatchdogReport {
-  status: SelfIterationTargetWatchdogStatus
-  headline: string
-  issues: string[]
-  processAgeMs: Nullable<number>
-  idleMs: Nullable<number>
-  canRestart: boolean
-  generatedAt: number
-}
-
-export interface SelfIterationTargetDiagnostic {
-  generatedAt: number
-  health: SelfIterationTargetHealth
-  watchdog: SelfIterationTargetWatchdogReport
-  headline: string
-  target: SelfIterationTargetProcessState
-  risks: string[]
-  suggestedNextStep: string
-  resumePrompt: string
-}
-
-export interface SelfIterationTargetPageSummary {
-  id: string
-  type: string
-  title: string
-  url: string
-  webSocketDebuggerUrl: Nullable<string>
-}
-
-export interface SelfIterationTargetDomBounds {
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
-export interface SelfIterationTargetDomOutlineEntry {
-  depth: number
-  tag: string
-  role: Nullable<string>
-  label: Nullable<string>
-  id: Nullable<string>
-  className: Nullable<string>
-  clickable: boolean
-  visible: boolean
-  bounds: Nullable<SelfIterationTargetDomBounds>
-}
-
-export interface SelfIterationTargetConsoleEntry {
-  id: string
-  level: 'debug' | 'info' | 'log' | 'warn' | 'error' | 'exception'
-  message: string
-  timestamp: number
-}
-
-export interface SelfIterationTargetRuntimeError {
-  message: string
-  timestamp: number
-}
-
-export interface SelfIterationTargetScreenshot {
-  dataUrl: string
-  width: number
-  height: number
-  capturedAt: number
-}
-
-export interface SelfIterationTargetRuntimeSnapshot {
-  generatedAt: number
-  target: SelfIterationTargetProcessState
-  debugPort: Nullable<number>
-  pages: SelfIterationTargetPageSummary[]
-  selectedPageId: Nullable<string>
-  title: Nullable<string>
-  url: Nullable<string>
-  readyState: Nullable<string>
-  viewport: Nullable<SelfIterationTargetDomBounds>
-  screenshot: Nullable<SelfIterationTargetScreenshot>
-  domOutline: SelfIterationTargetDomOutlineEntry[]
-  consoleEntries: SelfIterationTargetConsoleEntry[]
-  runtimeErrors: SelfIterationTargetRuntimeError[]
-  error: Nullable<string>
-}
-
-export interface SelfIterationPromotionResult {
-  sourceRoot: string
-  targetRoot: string
-  branchName: string
-  sourceBranch: Nullable<string>
-  commitSha: Nullable<string>
-  changedFiles: string[]
-  mergeOutput: string
-  promotedAt: number
-}
-
 export interface SelfIterationCreateRunRequest {
   sessionId: string
   workspaceRoot: string
@@ -278,18 +115,6 @@ export interface SelfIterationAbortRunRequest {
   workspaceRoot: string
   reason?: LooseOptional<string>
   requestedBy?: LooseOptional<string>
-  stopTarget?: boolean
-  forceTarget?: boolean
-}
-
-export interface SelfIterationAbortRunTargetResult {
-  requested: boolean
-  attempted: boolean
-  stopped: boolean
-  before: Nullable<SelfIterationTargetProcessState>
-  after: Nullable<SelfIterationTargetProcessState>
-  skippedReason: Nullable<string>
-  error: Nullable<string>
 }
 
 export interface SelfIterationAbortRunResult {
@@ -299,7 +124,6 @@ export interface SelfIterationAbortRunResult {
   aborted: boolean
   run: SelfIterationRunRecord
   event: Nullable<SelfIterationEventRecord>
-  targetStop: SelfIterationAbortRunTargetResult
   nextActions: string[]
 }
 
@@ -311,7 +135,6 @@ export type SelfIterationSupervisorControlAction =
   | 'provide-approval'
   | 'record-supervisor-turn'
   | 'record-supervisor-evaluation'
-  | 'request-promotion'
   | 'run-quality'
   | 'set-execution-profile'
   | 'set-permission-profile'
@@ -323,8 +146,6 @@ export type SelfIterationSupervisorApprovalDecision = 'approved' | 'denied'
 export type SelfIterationSupervisorApprovalRiskLevel = 'low' | 'high'
 
 export type SelfIterationSupervisorQualityStatus = 'passed' | 'failed' | 'skipped' | 'unknown'
-
-export type SelfIterationSupervisorPromotionDecision = 'promote' | 'handoff' | 'reject'
 
 export interface SelfIterationSupervisorEventStreamRequest {
   taskId: string
@@ -597,16 +418,6 @@ export interface SelfIterationSupervisorRecordEvaluationRequest {
   loop?: Record<string, unknown>
 }
 
-export interface SelfIterationSupervisorRequestPromotionRequest {
-  taskId: string
-  workspaceRoot: string
-  runId?: string
-  requestedBy?: LooseOptional<string>
-  decision: SelfIterationSupervisorPromotionDecision
-  reason?: LooseOptional<string>
-  commitMessage?: LooseOptional<string>
-}
-
 export interface SelfIterationSupervisorSetExecutionProfileRequest {
   taskId: string
   workspaceRoot: string
@@ -658,38 +469,6 @@ export interface SelfIterationUpdateRunRequest {
   phase?: SelfIterationRunPhase
   currentStep?: string
   continuationBrief?: string
-}
-
-export interface SelfIterationTargetRequest {
-  workspaceRoot: string
-  /**
-   * 发起请求的 chat session（Dev Console 当前会话）。
-   * 用于把分身运行目标进程状态限定在所属会话，避免跨会话误显示或误操作。
-   */
-  chatSessionId?: LooseOptional<string>
-}
-
-export interface SelfIterationTargetInspectRequest extends SelfIterationTargetRequest {
-  pageId?: string
-  includeScreenshot?: boolean
-  includeDom?: boolean
-  includeConsole?: boolean
-}
-
-export interface SelfIterationTargetStartRequest extends SelfIterationTargetRequest {
-  command?: string
-  runId?: string
-  objective?: string
-  useWorktree?: boolean
-}
-
-export interface SelfIterationTargetStopRequest extends SelfIterationTargetRequest {
-  force?: boolean
-}
-
-export interface SelfIterationPromoteTargetRequest extends SelfIterationTargetRequest {
-  runId?: string
-  commitMessage?: string
 }
 
 export type SelfIterationTaskEvidenceKind =

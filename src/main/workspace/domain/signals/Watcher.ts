@@ -13,13 +13,28 @@ import type { WorkspaceAgentSignalsStore } from './Store'
 const log = Log.tag('WorkspaceFilesystemWatcher')
 
 type TrackWorkspaceNewFiles = (rootPath: string, paths: readonly string[]) => Promise<void>
+interface WorkspaceFilesystemChangeBatch {
+  rootPath: string
+  paths: string[]
+  sessionIds: string[]
+  changedAt: number
+}
+type NotifyWorkspaceFilesChanged = (event: WorkspaceFilesystemChangeBatch) => void
 
 /**
- * Recursive filesystem watcher for roots retained by active execution sessions.
- * Debounces events into {@link WorkspaceAgentSignalsStore}.
+ * 递归监听活跃执行根目录。
+ * 将文件系统事件防抖后写入 agent signals，并同步给渲染端 workspace-file-change 事件。
  */
 class WorkspaceFilesystemWatcher {
-  private readonly activeSessionCounts = new Map<string, number>()
+  private readonly activeExecutionRetainsBySession = new Map<string, number>()
+  /**
+   * 每个项目根目录的 session 持有者集合。
+   *
+   * 这里刻意使用 root -> session set，而不是扁平引用计数：
+   * 只要仍有 session 持有项目根目录，就必须继续监听；关闭某个 session
+   * 也不能误关另一个 session 共用的 fs.watch 句柄。
+   */
+  private readonly rootSessionHolders = new Map<string, Set<string>>()
   private readonly handles = new Map<string, FSWatcher>()
   private readonly timers = new TimerScope({ name: 'WorkspaceFilesystemWatcher' })
   private readonly pendingTimers = new Map<string, TimerLease>()
@@ -30,6 +45,7 @@ class WorkspaceFilesystemWatcher {
     private readonly workspaceRootService: WorkspaceRootService,
     private readonly signalsStore: WorkspaceAgentSignalsStore,
     private readonly trackNewFiles?: TrackWorkspaceNewFiles,
+    private readonly notifyFilesChanged?: NotifyWorkspaceFilesChanged,
   ) {}
 
   public start(): void {
@@ -49,9 +65,10 @@ class WorkspaceFilesystemWatcher {
       return () => undefined
     }
 
-    this.activeSessionCounts.set(
+    this.syncRetainedRootForSession(normalizedSessionId)
+    this.activeExecutionRetainsBySession.set(
       normalizedSessionId,
-      (this.activeSessionCounts.get(normalizedSessionId) ?? 0) + 1,
+      (this.activeExecutionRetainsBySession.get(normalizedSessionId) ?? 0) + 1,
     )
     this.refreshWatchTargetsSafely()
 
@@ -62,11 +79,12 @@ class WorkspaceFilesystemWatcher {
       }
 
       released = true
-      const nextCount = (this.activeSessionCounts.get(normalizedSessionId) ?? 1) - 1
+      const nextCount =
+        (this.activeExecutionRetainsBySession.get(normalizedSessionId) ?? 1) - 1
       if (nextCount <= 0) {
-        this.activeSessionCounts.delete(normalizedSessionId)
+        this.activeExecutionRetainsBySession.delete(normalizedSessionId)
       } else {
-        this.activeSessionCounts.set(normalizedSessionId, nextCount)
+        this.activeExecutionRetainsBySession.set(normalizedSessionId, nextCount)
       }
       this.refreshWatchTargetsSafely()
     }
@@ -75,7 +93,8 @@ class WorkspaceFilesystemWatcher {
   public dispose(): void {
     this.unsubscribeRoots?.()
     this.unsubscribeRoots = null
-    this.activeSessionCounts.clear()
+    this.activeExecutionRetainsBySession.clear()
+    this.rootSessionHolders.clear()
     for (const timer of this.pendingTimers.values()) {
       timer.cancel()
     }
@@ -132,23 +151,67 @@ class WorkspaceFilesystemWatcher {
   }
 
   private collectWatchRoots(): Set<string> {
+    this.syncRetainedRootsForActiveSessions()
+    this.pruneRetainedRootSessions()
+
     const roots = new Set<string>()
-    for (const sessionId of this.activeSessionCounts.keys()) {
-      for (const entry of this.workspaceRootService.listRoots(sessionId)) {
-        if (!entry.exists || entry.source !== 'user') continue
-        roots.add(resolve(entry.path))
-      }
+    for (const root of this.rootSessionHolders.keys()) {
+      roots.add(root)
     }
     return roots
   }
 
   private collectInterestedSessionIds(rootAbs: string): string[] {
     const root = resolve(rootAbs)
-    return [...this.activeSessionCounts.keys()].filter((sessionId) =>
-      this.workspaceRootService
-        .listRoots(sessionId)
-        .some((entry) => entry.exists && entry.source === 'user' && resolve(entry.path) === root)
+    const sessionIds = this.rootSessionHolders.get(root) ?? new Set<string>()
+    return [...sessionIds].filter(
+      (sessionId) => this.workspaceRootService.getKnownActiveProjectRootPath(sessionId) === root
     )
+  }
+
+  private syncRetainedRootsForActiveSessions(): void {
+    for (const sessionId of this.activeExecutionRetainsBySession.keys()) {
+      this.syncRetainedRootForSession(sessionId)
+    }
+  }
+
+  private syncRetainedRootForSession(sessionId: string): void {
+    this.releaseRetainedSession(sessionId)
+
+    const activeRoot = this.workspaceRootService.getKnownActiveProjectRootPath(sessionId)
+    if (!activeRoot) {
+      return
+    }
+
+    const root = resolve(activeRoot)
+    let sessions = this.rootSessionHolders.get(root)
+    if (!sessions) {
+      sessions = new Set()
+      this.rootSessionHolders.set(root, sessions)
+    }
+    sessions.add(sessionId)
+  }
+
+  private releaseRetainedSession(sessionId: string): void {
+    for (const [root, sessions] of this.rootSessionHolders) {
+      sessions.delete(sessionId)
+      if (sessions.size === 0) {
+        this.rootSessionHolders.delete(root)
+      }
+    }
+  }
+
+  private pruneRetainedRootSessions(): void {
+    for (const [root, sessions] of this.rootSessionHolders) {
+      for (const sessionId of [...sessions]) {
+        if (this.workspaceRootService.getKnownActiveProjectRootPath(sessionId) !== root) {
+          sessions.delete(sessionId)
+        }
+      }
+      if (sessions.size === 0) {
+        this.rootSessionHolders.delete(root)
+      }
+    }
   }
 
   private handleWatchEvent(rootAbs: string, filename: LooseOptional<string>): void {
@@ -184,10 +247,20 @@ class WorkspaceFilesystemWatcher {
       const paths = this.pendingPaths.get(rootAbs)
       this.pendingPaths.delete(rootAbs)
       if (!paths?.size) return
-      for (const sessionId of this.collectInterestedSessionIds(rootAbs)) {
+      const changedPaths = [...paths]
+      const sessionIds = this.collectInterestedSessionIds(rootAbs)
+      for (const sessionId of sessionIds) {
         this.signalsStore.addTouches(sessionId, rootAbs, paths)
       }
-      void this.trackPendingNewFiles(rootAbs, [...paths])
+      if (!sessionIds.isEmpty) {
+        this.notifyFilesChanged?.({
+          rootPath: rootAbs,
+          paths: changedPaths,
+          sessionIds,
+          changedAt: Date.now(),
+        })
+      }
+      void this.trackPendingNewFiles(rootAbs, changedPaths)
     })
     this.pendingTimers.set(rootAbs, timer)
   }
@@ -210,4 +283,4 @@ class WorkspaceFilesystemWatcher {
 }
 
 export { WorkspaceFilesystemWatcher }
-export type { TrackWorkspaceNewFiles }
+export type { NotifyWorkspaceFilesChanged, TrackWorkspaceNewFiles, WorkspaceFilesystemChangeBatch }

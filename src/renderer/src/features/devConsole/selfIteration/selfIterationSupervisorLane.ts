@@ -18,7 +18,6 @@ export type SelfIterationSupervisorLaneDetailKey =
   | 'delivery'
   | 'directive'
   | 'effectiveScope'
-  | 'forceTarget'
   | 'intent'
   | 'message'
   | 'model'
@@ -26,7 +25,6 @@ export type SelfIterationSupervisorLaneDetailKey =
   | 'observed'
   | 'outcome'
   | 'output'
-  | 'promotion'
   | 'profile'
   | 'qualityPolicy'
   | 'qualityRun'
@@ -44,7 +42,6 @@ export type SelfIterationSupervisorLaneDetailKey =
   | 'source'
   | 'status'
   | 'stopReason'
-  | 'stopTarget'
   | 'suites'
   | 'turnResult'
   | 'target'
@@ -74,14 +71,6 @@ export interface SelfIterationSupervisorLaneItem {
   details: SelfIterationSupervisorLaneDetail[]
 }
 
-export interface SelfIterationSupervisorLaneOverview {
-  id: string
-  title: string
-  summary: Nullable<string>
-  tone: SelfIterationSupervisorLaneTone
-  details: SelfIterationSupervisorLaneDetail[]
-}
-
 const SupervisorLaneActions = [
   'abort-run',
   'append-message',
@@ -90,7 +79,6 @@ const SupervisorLaneActions = [
   'provide-approval',
   'record-supervisor-evaluation',
   'record-supervisor-turn',
-  'request-promotion',
   'run-quality',
   'set-execution-profile',
   'set-permission-profile',
@@ -142,23 +130,6 @@ function appendDetail(
   })
 }
 
-function appendUniqueDetail(
-  details: SelfIterationSupervisorLaneDetail[],
-  key: SelfIterationSupervisorLaneDetailKey,
-  value: unknown
-): void {
-  if (details.some((detail) => detail.key === key)) return
-
-  appendDetail(details, key, value)
-}
-
-function detailByKey(
-  item: Nullable<SelfIterationSupervisorLaneItem>,
-  key: SelfIterationSupervisorLaneDetailKey
-): Nullable<string> {
-  return toNullable(item?.details.find((detail) => detail.key === key)?.value)
-}
-
 function toneFor(
   action: SelfIterationSupervisorControlAction,
   payload: Record<string, unknown>
@@ -168,11 +139,6 @@ function toneFor(
       return 'warning'
     case 'provide-approval':
       return payload.decision === 'denied' ? 'error' : 'success'
-    case 'request-promotion':
-      if (payload.blockedReason || payload.decision === 'reject') return 'error'
-      return payload.decision === 'promote' && payload.delivery === 'external-executed'
-        ? 'success'
-        : 'active'
     case 'run-quality':
       switch (payload.status) {
         case 'passed':
@@ -238,9 +204,6 @@ function detailsFor(
   switch (action) {
     case 'abort-run':
       appendDetail(details, 'reason', eventSummary)
-      appendDetail(details, 'stopTarget', payload.stopTarget)
-      appendDetail(details, 'forceTarget', payload.forceTarget)
-      appendDetail(details, 'turnResult', payload.targetStop)
       break
     case 'append-message':
       appendDetail(details, 'message', payload.message)
@@ -310,12 +273,6 @@ function detailsFor(
       appendDetail(details, 'nextWatch', payload.nextActions)
       break
     }
-    case 'request-promotion':
-      appendDetail(details, 'decision', payload.decision)
-      appendDetail(details, 'status', payload.blockedReason)
-      appendDetail(details, 'reason', payload.reason)
-      appendDetail(details, 'promotion', payload.promotion)
-      break
     case 'run-quality':
       appendDetail(details, 'status', payload.status)
       appendDetail(details, 'qualityRun', payload.qualityRunId)
@@ -407,50 +364,4 @@ export function buildSupervisorLaneItems(
     .map((event) => eventToSupervisorSummary(event))
     .filter((summary): summary is SelfIterationSupervisorEventSummary => !!summary)
   return buildSupervisorLaneItemsFromEventSummaries(summaries, limit)
-}
-
-export function buildSupervisorLaneOverview(
-  items: readonly SelfIterationSupervisorLaneItem[]
-): Nullable<SelfIterationSupervisorLaneOverview> {
-  const latestItem = items[0]
-  if (!latestItem) return null
-
-  const latestEvaluation = toNullable(
-    items.find((item) => item.action === 'record-supervisor-evaluation')
-  )
-  const latestTurn = toNullable(items.find((item) => item.action === 'record-supervisor-turn'))
-  const latestQuality = toNullable(items.find((item) => item.action === 'run-quality'))
-  const source = latestEvaluation ?? latestTurn ?? latestItem
-  const details: SelfIterationSupervisorLaneDetail[] = []
-
-  appendUniqueDetail(details, 'task', source.taskId)
-  appendUniqueDetail(details, 'outcome', detailByKey(latestEvaluation, 'outcome'))
-  appendUniqueDetail(details, 'stopReason', detailByKey(latestEvaluation, 'stopReason'))
-  appendUniqueDetail(details, 'repairs', detailByKey(latestEvaluation, 'repairs'))
-  appendUniqueDetail(details, 'qualityRuns', detailByKey(latestEvaluation, 'qualityRuns'))
-  appendUniqueDetail(
-    details,
-    'qualityStatus',
-    detailByKey(latestEvaluation, 'qualityStatus') ?? detailByKey(latestQuality, 'status')
-  )
-  appendUniqueDetail(
-    details,
-    'qualityRun',
-    detailByKey(latestEvaluation, 'qualityRun') ?? detailByKey(latestQuality, 'qualityRun')
-  )
-  appendUniqueDetail(details, 'suites', detailByKey(latestQuality, 'suites'))
-  appendUniqueDetail(details, 'decision', detailByKey(latestTurn, 'decision'))
-  appendUniqueDetail(
-    details,
-    'nextWatch',
-    detailByKey(latestEvaluation, 'nextWatch') ?? detailByKey(latestTurn, 'nextWatch')
-  )
-
-  return {
-    id: `supervisor-lane-overview:${source.eventId}`,
-    title: source.title,
-    summary: source.summary,
-    tone: latestEvaluation?.tone ?? latestQuality?.tone ?? latestItem.tone,
-    details,
-  }
 }

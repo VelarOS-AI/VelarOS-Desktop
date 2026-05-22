@@ -359,40 +359,6 @@ test('WorkspaceRootService treats the session workspace as pre-authorized for sw
   }
 })
 
-test('WorkspaceRootService does not auto-bind runtime target cwd for a fresh chat session', async () => {
-  const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
-  const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
-  const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
-  const originalRuntimeTarget = process.env.VELAROS_RUNTIME_TARGET
-
-  try {
-    process.env.VELAROS_RUNTIME_TARGET = '1'
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
-
-    const service = new WorkspaceRootService()
-    const sessionRoot = join(rootDir, 'session-1')
-    const roots = service.listRoots('session-1')
-
-    assert.equal(service.getActiveRootPath('session-1'), sessionRoot)
-    assert.equal(service.hasActiveProjectRoot('session-1'), false)
-    assert.deepEqual(
-      roots.map((entry) => [entry.path, entry.source, entry.active]),
-      [[sessionRoot, 'session', true]]
-    )
-  } finally {
-    if (originalRuntimeTarget === undefined) {
-      delete process.env.VELAROS_RUNTIME_TARGET
-    } else {
-      process.env.VELAROS_RUNTIME_TARGET = originalRuntimeTarget
-    }
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
-    await rm(rootDir, { recursive: true, force: true })
-  }
-})
 
 test('WorkspaceRootService stores workspace authorizations per session and copies them to workers', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))

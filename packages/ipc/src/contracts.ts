@@ -77,8 +77,6 @@ import type {
   SelfIterationCreateRunRequest,
   SelfIterationEventRecord,
   SelfIterationLedgerChangedEvent,
-  SelfIterationPromoteTargetRequest,
-  SelfIterationPromotionResult,
   SelfIterationRunEventTail,
   SelfIterationRunEventTailRequest,
   SelfIterationRunRecord,
@@ -86,14 +84,6 @@ import type {
   SelfIterationSnapshotRequest,
   SelfIterationSupervisorEventStream,
   SelfIterationSupervisorEventStreamRequest,
-  SelfIterationTargetChangedEvent,
-  SelfIterationTargetDiagnostic,
-  SelfIterationTargetInspectRequest,
-  SelfIterationTargetProcessState,
-  SelfIterationTargetRequest,
-  SelfIterationTargetRuntimeSnapshot,
-  SelfIterationTargetStartRequest,
-  SelfIterationTargetStopRequest,
   SelfIterationTaskExecutionRequest,
   SelfIterationTaskExecutionResult,
   SelfIterationTaskGatewayPlan,
@@ -126,6 +116,7 @@ import type {
   SystemToolInstallRequest,
   SystemToolInstallResult,
   SystemWindowScreenshotResult,
+  SystemWorkspaceFilesChangedEvent,
   SystemWorkspaceGitActionRequest,
   SystemWorkspaceGitActionResult,
   SystemWorkspaceGitCommitMessageRequest,
@@ -167,6 +158,7 @@ import type {
   WorkbenchMoveEntryRequest,
   WorkbenchMoveEntryResult,
   WorkbenchProjectAiIndexStatus,
+  WorkbenchProjectAiIndexStatusChangedEvent,
   WorkbenchProjectAiIndexStatusRequest,
   WorkbenchProjectAiRulesRequest,
   WorkbenchProjectAiRulesResult,
@@ -335,37 +327,9 @@ export type IpcRequestContracts = {
     SelfIterationUpdateRunRequest,
     Result<SelfIterationRunRecord>
   >
-  [IpcChannel.SelfIteration_StartTarget]: IpcRequestContract<
-    SelfIterationTargetStartRequest,
-    Result<SelfIterationTargetProcessState>
-  >
-  [IpcChannel.SelfIteration_StopTarget]: IpcRequestContract<
-    SelfIterationTargetStopRequest,
-    Result<SelfIterationTargetProcessState>
-  >
-  [IpcChannel.SelfIteration_GetTargetState]: IpcRequestContract<
-    SelfIterationTargetRequest,
-    Result<SelfIterationTargetProcessState>
-  >
-  [IpcChannel.SelfIteration_DiagnoseTarget]: IpcRequestContract<
-    SelfIterationTargetRequest,
-    Result<SelfIterationTargetDiagnostic>
-  >
-  [IpcChannel.SelfIteration_InspectTarget]: IpcRequestContract<
-    SelfIterationTargetInspectRequest,
-    Result<SelfIterationTargetRuntimeSnapshot>
-  >
-  [IpcChannel.SelfIteration_PromoteTarget]: IpcRequestContract<
-    SelfIterationPromoteTargetRequest,
-    Result<SelfIterationPromotionResult>
-  >
   [IpcChannel.SelfIteration_InitSessionBranch]: IpcRequestContract<
     SelfIterationInitSessionBranchRequest,
     Result<void>
-  >
-  [IpcChannel.SelfIteration_GetTargetWorktreeHasPendingChanges]: IpcRequestContract<
-    SelfIterationTargetRequest,
-    Result<boolean>
   >
 
   [IpcChannel.Config_Get]: IpcRequestContract<ConfigKeyValue, Result<AppConfigMap[ConfigKeyValue]>>
@@ -679,11 +643,12 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_DevSessionUpsert]: IpcEventContract<ChatDevSessionUpsertEvent>
   [IpcChannel.SelfIteration_AiManagerHistoryChanged]: IpcEventContract<AiManagerHistoryChangedEvent>
   [IpcChannel.SelfIteration_LedgerChanged]: IpcEventContract<SelfIterationLedgerChangedEvent>
-  [IpcChannel.SelfIteration_TargetChanged]: IpcEventContract<SelfIterationTargetChangedEvent>
   [IpcChannel.Memory_BackgroundJobFinished]: IpcEventContract<MemoryBackgroundJobFinishedEvent>
   [IpcChannel.Workbench_RunCommandOutput]: IpcEventContract<WorkbenchRunCommandOutputEvent>
   [IpcChannel.Workbench_TerminalOutput]: IpcEventContract<WorkbenchTerminalOutputEvent>
+  [IpcChannel.Workbench_ProjectAiIndexStatusChanged]: IpcEventContract<WorkbenchProjectAiIndexStatusChangedEvent>
   [IpcChannel.System_BrowserSiteChanged]: IpcEventContract<SystemBrowserSiteChangedEvent>
+  [IpcChannel.System_WorkspaceFilesChanged]: IpcEventContract<SystemWorkspaceFilesChangedEvent>
 }
 
 export type IpcChannelContracts = IpcRequestContracts & IpcEventContracts

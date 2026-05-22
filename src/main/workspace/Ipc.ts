@@ -1,4 +1,4 @@
-import type { IpcMainInvokeEvent } from 'electron'
+import { BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 
 import { IpcChannel } from '@velaros/ipc'
 
@@ -63,6 +63,22 @@ class WorkbenchIpc extends IpcEndpoint {
 
   /** 注册 Workbench_* IPC channel。 */
   protected registerHandlers(): void {
+    this.workbenchService.addProjectAiIndexStatusListener((status) => {
+      const event = {
+        kind: 'velaros.workbenchProjectAiIndexStatusChanged' as const,
+        status,
+      }
+      for (const window of BrowserWindow.getAllWindows()) {
+        if (!window.isDestroyed()) {
+          typedIpc.renderer.send(
+            window.webContents,
+            IpcChannel.Workbench_ProjectAiIndexStatusChanged,
+            event
+          )
+        }
+      }
+    })
+
     // ─── 文件树和文件内容 ────────────────────────────────────────────────
     this.handleResult(
       IpcChannel.Workbench_ListDirectory,

@@ -2,6 +2,7 @@ import type {
   ActiveContextArtifact,
   ActiveContextGovernanceReport,
   AgentDeveloperContext,
+  AgentSurfaceId,
   AppLocale,
   SystemToolPromptHint,
   ThinkingDepth,
@@ -52,6 +53,7 @@ interface RuntimePromptSnapshot {
   workflowType: WorkflowType
   thinkingDepth: ThinkingDepth
   developerContext: Nullable<AgentDeveloperContext>
+  agentSurfaceId: AgentSurfaceId
   browserModeActive: boolean
   browserUrl: Nullable<string>
   browserWorkspaceRoot: Nullable<string>
@@ -159,10 +161,10 @@ function buildSelfIterationWorkflow(): string {
     '自我迭代工作台流程：',
     '- 先把本轮目标约束到当前 run、当前项目和当前隔离工作区，不把历史任务扩散成大重构。',
     '- 改代码前检查当前 diff、相关模块和项目文档路线；如果项目执行流程给出验证入口，优先采用它。',
-    '- 需要 UI、冷启动或运行态证据时，只使用运行目标做截图、DOM、console 和 runtime error 采集；不要再向分身发送聊天验证指令。',
+    '- 需要 UI、冷启动或运行态证据时，使用当前项目的常规验证入口采集截图、DOM、console 和 runtime error。',
     '- 外部 AI / AI Manager 的指令和控制动作通过 Supervisor Lane 账本显示，不再复用分身聊天框。',
     '- 改动影响行为、架构、提示词、验证策略或长期约束时，同步对应文档。',
-    '- 收尾说明命令验证、运行态证据或跳过原因、promotion 准备度，以及是否需要宿主重启。',
+    '- 收尾说明命令验证、运行态证据或跳过原因，以及是否需要宿主重启。',
   ].join('\n')
 }
 
@@ -392,7 +394,10 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 8,
-      when: () => !!snapshot.projectAiRulesPrompt && hasActiveProject(snapshot),
+      when: () =>
+        snapshot.agentSurfaceId !== 'memory-manager' &&
+        !!snapshot.projectAiRulesPrompt &&
+        hasActiveProject(snapshot),
       text: snapshot.projectAiRulesPrompt,
     }),
     {
@@ -525,12 +530,14 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'memory',
       priority: PromptSegmentPriority.runtime + 28,
-      when: () => snapshot.developerContext === 'memory-manager',
+      when: () => snapshot.agentSurfaceId === 'memory-manager',
       text: [
         '你正在 Memory 管理台的侧边 AI 中工作，目标是帮助用户治理长期记忆，而不是泛泛聊天。',
-        '优先使用 memory 工具直接检索、读取、保存和合并记忆；需要理解项目索引状态时使用 knowledge 工具查看诊断或检索工作区知识。',
+        '当前场景只支持 memory 工具：检索、读取、保存、合并和归档记忆。不要尝试启用工作区、浏览器、系统控制、知识重建或其它聊天页能力。',
+        '归档是模型侧的删除语义，但它是软删除：归档后默认不可见，不参与搜索、召回、画像和自动上下文；真正删除只能由用户在记忆管理页面手动执行。',
+        '遇到改文件、跑命令、操作浏览器、重建索引、系统设置等非记忆治理需求，直接说明当前记忆管理场景不支持。',
         '处理候选记忆时先解释风险和影响：低置信候选需要用户确认后才能进入正式召回；不要擅自把不确定内容写成 user/project/task 长期事实。',
-        '给出操作建议时使用当前页面能执行的动作名称，例如“确认沉淀”“编辑”“归档”“删除”“重建索引”。',
+        '给出操作建议时使用当前页面能执行的动作名称，例如“确认沉淀”“编辑”“归档”“删除”。',
         '写入记忆必须保留 scope：项目/任务/session 记忆应携带 workspaceRoot，任务记忆还应携带 taskKey。',
       ].join('\n'),
     }),
@@ -540,6 +547,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 31,
+      when: () => snapshot.toolCategories.includes('general'),
       text: [
         'Agent 工具执行链路（具体字段、枚举与约束只看各工具 schema 与单次工具返回；不要在系统提示词里找复制粘贴的参数样板）：',
         '1) 索引：调用 view_tool_map，获取按需分类 categoryId、各分类 toolNames、requestableCategoryIds（无描述）。',

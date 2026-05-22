@@ -9,6 +9,7 @@ const BrowserInvalidUrlLiterals = new Set(['null', 'undefined'])
 let browserAddressLog: Nullable<ReturnType<typeof Log.tag>> = null
 
 function getBrowserAddressLog(): Nullable<ReturnType<typeof Log.tag>> {
+  // @arch-guard:suspend velaros/code-style/forbid-redundant-strict-literal-comparison 理由：该纯工具可在未加载全局日志器的测试环境中执行。
   if (typeof Log === 'undefined') {
     return null
   }
@@ -61,6 +62,7 @@ export function resolveBrowserNavigationInput(
 
     return supportedProtocol ? parsedUrl.toString() : undefined
   } catch (error) {
+    // arch-guard:silent-catch-ok 地址输入解析失败是可恢复分支，会降级为不导航。
     getBrowserAddressLog()?.debug('解析浏览器导航输入失败', { input, candidate, error })
     return undefined
   }
@@ -88,6 +90,7 @@ export function getBrowserSiteKey(url?: LooseOptional<string>): LooseOptional<st
           .replace(/[?#].*$/, '')
           .toLowerCase()
   } catch (error) {
+    // arch-guard:silent-catch-ok 站点键解析失败时使用展示地址作为稳定 fallback。
     getBrowserAddressLog()?.debug('构建浏览器站点键失败', { url, candidate, error })
     return displayUrl.toLowerCase()
   }
@@ -140,6 +143,7 @@ export function formatBrowserAddressLabel(url: LooseOptional<string>, fallback: 
 
     return parsedUrl.href || fallback
   } catch (error) {
+    // arch-guard:silent-catch-ok 展示标签解析失败时保留原始 displayUrl。
     getBrowserAddressLog()?.debug('格式化浏览器显示地址失败', { url, displayUrl, error })
     return displayUrl
   }
@@ -154,6 +158,7 @@ function formatFileAddressPath(url: URL): string | undefined {
 
     return /^\/[a-z]:\//i.test(pathname) ? pathname.slice(1) : pathname
   } catch (error) {
+    // arch-guard:silent-catch-ok 文件 URL path 解码失败时回退到原始 pathname。
     getBrowserAddressLog()?.debug('解码文件浏览器地址路径失败', { path: url.pathname, error })
     return url.pathname || undefined
   }

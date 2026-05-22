@@ -1,7 +1,7 @@
 /**
  * 工作台路由页面；IDE surface 装配层在此组合，子模块在 `@/features/workbench`。
  */
-import { type ReactElement, useEffect, useMemo, useState } from 'react'
+import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import {
   FolderIcon,
   GitBranchIcon,
@@ -35,8 +35,8 @@ import type {
 } from '@shared/types'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { useChat } from '@hooks/chat'
-import { useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'
 import { getPagePath } from '@utils/app/layout.utils'
 import {
   buildWorkbenchContentSearchMatches,
@@ -83,7 +83,6 @@ import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
-const EXTERNAL_WORKSPACE_REFRESH_INTERVAL_MS = 5000
 const LIGHT_FILE_PREVIEW_MAX_CHARS = 300_000
 const WORKBENCH_NATIVE_AI_RULES_PATH = '.velar/rules.md'
 const log = Log.tag('workbench-page')
@@ -467,7 +466,7 @@ function StandaloneWorkbenchPage({
     standalone: true,
     onOpenProject: workbench.openProject,
   })
-  const timers = useTimerScope('StandaloneWorkbenchPage')
+  const workspaceFileRefreshInFlightRef = useRef(false)
 
   useEffect(() => {
     if (
@@ -520,46 +519,20 @@ function StandaloneWorkbenchPage({
     cursor: editorNavigation.cursorPosition,
   })
 
-  useEffect(() => {
-    if (!workbench.activeProject) {
-      return undefined
-    }
-
-    let isRefreshing = false
-    const refreshIfVisible = async (): Promise<void> => {
-      if (document.visibilityState === 'hidden' || isRefreshing) {
-        return
-      }
-
-      isRefreshing = true
+  useWorkspaceFilesChangedRefresh({
+    sessionId: gitState.sessionId,
+    rootPath: workbench.activeProject?.rootPath,
+    enabled: !!workbench.activeProject,
+    refreshInFlightRef: workspaceFileRefreshInFlightRef,
+    onChanged: async () => {
+      workspaceFileRefreshInFlightRef.current = true
       try {
         await workbench.refreshLoadedDirectories()
-        await gitState.refresh()
       } finally {
-        isRefreshing = false
+        workspaceFileRefreshInFlightRef.current = false
       }
-    }
-    const scheduleRefresh = (): void => {
-      void refreshIfVisible()
-    }
-    const handleVisibilityChange = (): void => {
-      if (document.visibilityState === 'visible') {
-        scheduleRefresh()
-      }
-    }
-
-    const interval = timers.every(EXTERNAL_WORKSPACE_REFRESH_INTERVAL_MS, scheduleRefresh, {
-      label: 'workbench.externalWorkspaceRefresh',
-    })
-    window.addEventListener('focus', scheduleRefresh)
-    document.addEventListener('visibilitychange', handleVisibilityChange)
-
-    return (): void => {
-      interval.cancel()
-      window.removeEventListener('focus', scheduleRefresh)
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
-    }
-  }, [gitState.refresh, timers, workbench.activeProject?.id, workbench.refreshLoadedDirectories])
+    },
+  })
 
   async function runAndRefreshGit<T>(action: () => Promise<T>): Promise<T> {
     const result = await action()

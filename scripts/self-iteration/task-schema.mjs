@@ -31,7 +31,6 @@ const SupervisorControlActions = [
   'provide-approval',
   'record-supervisor-turn',
   'record-supervisor-evaluation',
-  'request-promotion',
   'run-quality',
   'set-execution-profile',
   'set-permission-profile',
@@ -40,7 +39,6 @@ const SupervisorControlActions = [
 ]
 const SupervisorApprovalDecisions = ['approved', 'denied']
 const SupervisorApprovalRiskLevels = ['low', 'high']
-const SupervisorPromotionDecisions = ['promote', 'handoff', 'reject']
 const SupervisorQualityStatuses = ['passed', 'failed', 'skipped', 'unknown']
 const ResultStatuses = ['passed', 'failed', 'blocked', 'needs-input', 'promoted']
 const RunStatuses = ['running', 'awaiting-confirmation', 'paused', 'aborted', 'completed', 'failed']
@@ -335,10 +333,6 @@ const selfIterationTaskSchema = {
         nextPollRequest: { $ref: '#/$defs/SelfIterationRunEventTailRequest' },
       },
     },
-    SelfIterationTargetProcessState: {
-      type: 'object',
-      additionalProperties: true,
-    },
     SelfIterationAbortRunRequest: {
       type: 'object',
       required: ['runId', 'workspaceRoot'],
@@ -348,34 +342,6 @@ const selfIterationTaskSchema = {
         workspaceRoot: { type: 'string', minLength: 1 },
         reason: { type: 'string' },
         requestedBy: { type: 'string' },
-        stopTarget: { type: 'boolean' },
-        forceTarget: { type: 'boolean' },
-      },
-    },
-    SelfIterationAbortRunTargetResult: {
-      type: 'object',
-      required: [
-        'requested',
-        'attempted',
-        'stopped',
-        'before',
-        'after',
-        'skippedReason',
-        'error',
-      ],
-      additionalProperties: false,
-      properties: {
-        requested: { type: 'boolean' },
-        attempted: { type: 'boolean' },
-        stopped: { type: 'boolean' },
-        before: {
-          anyOf: [{ type: 'null' }, { $ref: '#/$defs/SelfIterationTargetProcessState' }],
-        },
-        after: {
-          anyOf: [{ type: 'null' }, { $ref: '#/$defs/SelfIterationTargetProcessState' }],
-        },
-        skippedReason: { type: ['string', 'null'] },
-        error: { type: ['string', 'null'] },
       },
     },
     SelfIterationAbortRunResult: {
@@ -387,7 +353,6 @@ const selfIterationTaskSchema = {
         'aborted',
         'run',
         'event',
-        'targetStop',
         'nextActions',
       ],
       additionalProperties: false,
@@ -400,7 +365,6 @@ const selfIterationTaskSchema = {
         event: {
           anyOf: [{ type: 'null' }, { $ref: '#/$defs/SelfIterationEventRecord' }],
         },
-        targetStop: { $ref: '#/$defs/SelfIterationAbortRunTargetResult' },
         nextActions: arrayOf({ type: 'string' }),
       },
     },
@@ -746,20 +710,6 @@ const selfIterationTaskSchema = {
         reasonSummary: { type: 'string', minLength: 1 },
         result: { type: 'string', minLength: 1 },
         nextWatch: { type: 'string', minLength: 1 },
-      },
-    },
-    SelfIterationSupervisorRequestPromotionRequest: {
-      type: 'object',
-      required: ['taskId', 'workspaceRoot', 'decision'],
-      additionalProperties: false,
-      properties: {
-        taskId: { type: 'string', minLength: 1 },
-        workspaceRoot: { type: 'string', minLength: 1 },
-        runId: { type: 'string', minLength: 1 },
-        requestedBy: { type: 'string', minLength: 1 },
-        decision: enumSchema(SupervisorPromotionDecisions),
-        reason: { type: 'string', minLength: 1 },
-        commitMessage: { type: 'string', minLength: 1 },
       },
     },
     SelfIterationSupervisorSetExecutionProfileRequest: {
@@ -1348,7 +1298,6 @@ const selfIterationTaskSchema = {
     { $ref: '#/$defs/SelfIterationSupervisorTakeoverTurnResult' },
     { $ref: '#/$defs/SelfIterationSupervisorProvideApprovalRequest' },
     { $ref: '#/$defs/SelfIterationSupervisorRecordTurnRequest' },
-    { $ref: '#/$defs/SelfIterationSupervisorRequestPromotionRequest' },
     { $ref: '#/$defs/SelfIterationSupervisorRunQualityRequest' },
     { $ref: '#/$defs/SelfIterationSupervisorSetExecutionProfileRequest' },
     { $ref: '#/$defs/SelfIterationSupervisorSetPermissionProfileRequest' },
@@ -1756,23 +1705,11 @@ const examples = {
         action: 'abort-run',
         requestedBy: 'external-ai',
         delivery: 'ledger-only',
-        stopTarget: true,
-        forceTarget: false,
       },
       createdAt: 1770000006000,
     },
-    targetStop: {
-      requested: true,
-      attempted: false,
-      stopped: false,
-      before: null,
-      after: null,
-      skippedReason: 'No live self-iteration target is running.',
-      error: null,
-    },
     nextActions: [
       'Poll selfIteration.getSelfIterationRunEventTail with the returned run id to observe any remaining events.',
-      'Inspect targetStop before retrying or starting another internal AI task.',
     ],
   },
   plan: {
@@ -1949,7 +1886,6 @@ function schemaForType(type) {
           'node scripts/self-iteration/task-client.mjs provide-approval',
           'node scripts/self-iteration/task-client.mjs record-supervisor-turn',
           'node scripts/self-iteration/task-client.mjs run-quality',
-          'node scripts/self-iteration/task-client.mjs promote-or-handoff',
           'node scripts/self-iteration/task-client.mjs set-execution-profile',
           'node scripts/self-iteration/task-client.mjs set-permission-profile',
           'node scripts/self-iteration/task-client.mjs set-plugin-profile',
@@ -2003,7 +1939,6 @@ function schemaForType(type) {
     'takeover-turn': 'SelfIterationSupervisorTakeoverTurnResult',
     'provide-approval-request': 'SelfIterationSupervisorProvideApprovalRequest',
     'record-supervisor-turn-request': 'SelfIterationSupervisorRecordTurnRequest',
-    'request-promotion-request': 'SelfIterationSupervisorRequestPromotionRequest',
     'run-quality-request': 'SelfIterationSupervisorRunQualityRequest',
     'set-execution-profile-request': 'SelfIterationSupervisorSetExecutionProfileRequest',
     'set-permission-profile-request': 'SelfIterationSupervisorSetPermissionProfileRequest',
@@ -2021,7 +1956,7 @@ function schemaForType(type) {
   const definitionName = mapping[type]
   if (!definitionName) {
     throw new Error(
-      'Invalid --type. Expected bundle, request, result, status, events, abort-request, abort, append-message-request, probe-tool-request, probe-tool, runtime-context-request, runtime-context, takeover-turn-request, takeover-turn, provide-approval-request, record-supervisor-turn-request, request-promotion-request, run-quality-request, set-execution-profile-request, set-permission-profile-request, set-plugin-profile-request, supervisor-control, template, evidence, plan, dispatch, execution, quality-evidence, evaluation, or app-execution.'
+      'Invalid --type. Expected bundle, request, result, status, events, abort-request, abort, append-message-request, probe-tool-request, probe-tool, runtime-context-request, runtime-context, takeover-turn-request, takeover-turn, provide-approval-request, record-supervisor-turn-request, run-quality-request, set-execution-profile-request, set-permission-profile-request, set-plugin-profile-request, supervisor-control, template, evidence, plan, dispatch, execution, quality-evidence, evaluation, or app-execution.'
     )
   }
 
@@ -2036,7 +1971,7 @@ function schemaForType(type) {
 
 function printHelp() {
   console.info(
-    'Usage: node scripts/self-iteration/task-schema.mjs [--type bundle|request|result|status|events|abort-request|abort|append-message-request|probe-tool-request|probe-tool|runtime-context-request|runtime-context|takeover-turn-request|takeover-turn|provide-approval-request|record-supervisor-turn-request|request-promotion-request|run-quality-request|set-execution-profile-request|set-permission-profile-request|set-plugin-profile-request|supervisor-control|template|evidence|plan|dispatch|execution|quality-evidence|evaluation|app-execution] [--output <path>]'
+    'Usage: node scripts/self-iteration/task-schema.mjs [--type bundle|request|result|status|events|abort-request|abort|append-message-request|probe-tool-request|probe-tool|runtime-context-request|runtime-context|takeover-turn-request|takeover-turn|provide-approval-request|record-supervisor-turn-request|run-quality-request|set-execution-profile-request|set-permission-profile-request|set-plugin-profile-request|supervisor-control|template|evidence|plan|dispatch|execution|quality-evidence|evaluation|app-execution] [--output <path>]'
   )
 }
 

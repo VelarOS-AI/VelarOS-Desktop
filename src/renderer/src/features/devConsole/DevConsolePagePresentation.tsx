@@ -15,9 +15,8 @@ import {
 } from '@/features/chat'
 import { BackgroundConsoleOverlay } from '@/features/devConsole/components/BackgroundConsoleOverlay'
 import { ComposerClosedLoopToolbar } from '@/features/devConsole/components/ComposerClosedLoopToolbar'
+import { ExternalAiMonitorSidePane } from '@/features/devConsole/components/ExternalAiMonitorSidePane'
 import { ExternalTaskDecisionCard } from '@/features/devConsole/components/ExternalTaskDecisionCard'
-import { SupervisorLaneSidePane } from '@/features/devConsole/components/SupervisorLaneSidePane'
-import { TargetRuntimeStreamCard } from '@/features/devConsole/components/TargetRuntimeStreamCard'
 import { TopBarPortalContent } from '@/features/devConsole/components/TopBarPortalContent'
 import { useDevConsolePageContext } from '@/features/devConsole/DevConsolePageModelContext'
 
@@ -57,29 +56,15 @@ export function DevConsolePagePresentation(): ReactElement {
     handleStopDevConsoleRun,
     isStreaming,
   } = runControls
-  const targetState = target.state
-  const targetWorkspaceRoot = target.workspaceRoot
-  const worktreeGitSummary = target.worktreeGitSummary
-  const targetIsLive = target.isLive
   const workspaceLock = target.workspaceLock
-  const formatTargetWatchdogStatus = target.formatTargetWatchdogStatus
-  const formatTargetProcessStatus = target.formatTargetProcessStatus
-  const targetDiagnostic = target.diagnostic
-  const selfTarget = target.selfTarget
-  const targetOverlayStopPending = target.overlayStopPending
-  const handleStopTargetFromOverlay = target.handleStopTargetFromOverlay
-  const targetRuntimeSnapshot = target.runtimeSnapshot
-  const shouldShowTargetRuntimeOverlay = target.shouldShowRuntimeOverlay
   const composerControl = composerModel.control
   const composerInput = composerControl.input.input
   const composerFiles = composerControl.input.attachments.files
   const { isAwaitingInteraction } = composerModel
   const currentSession = chat.currentSession
-  const liveTraceSummary = chat.liveTraceSummary
   const resolveConfirmation = chat.resolveConfirmation
   const rewindToMessage = chat.rewindToMessage
   const restoreContextView = chat.restoreContextView
-  const runtime = chat.runtime
   const turnContexts = chat.turnContexts
   const {
     drag: backgroundConsoleDrag,
@@ -134,14 +119,12 @@ export function DevConsolePagePresentation(): ReactElement {
   )
   const topBarPortalContent = (
     <TopBarPortalContent
-      worktreeGit={
-        targetState?.workspace?.mode === 'worktree' && targetWorkspaceRoot
-          ? { rootPath: targetWorkspaceRoot, summary: worktreeGitSummary }
-          : null
-      }
+      worktreeGit={null}
       supervisorLaneOpen={supervisorLaneOpen}
       supervisorLaneCount={
-        currentSession.trace.length + supervisorLaneItems.length + managerHistoryItems.length
+        supervisorLaneItems.length +
+        managerHistoryStatus.directiveCount +
+        managerHistoryStatus.actionCount
       }
       onToggleSupervisorLane={toggleSupervisorLane}
     />
@@ -164,10 +147,7 @@ export function DevConsolePagePresentation(): ReactElement {
     ),
   }
   const supervisorLanePane = supervisorLaneOpen ? (
-    <SupervisorLaneSidePane
-      trace={currentSession.trace}
-      runtime={runtime}
-      liveTraceSummary={liveTraceSummary || undefined}
+    <ExternalAiMonitorSidePane
       items={supervisorLaneItems}
       managerItems={managerHistoryItems}
       managerStatus={managerHistoryStatus}
@@ -195,53 +175,6 @@ export function DevConsolePagePresentation(): ReactElement {
     'devExecutionSidePane'
   )
 
-  const targetRuntimeLocation =
-    targetState?.workspace?.targetRoot ?? targetState?.cwd ?? t('devConsole.unavailable')
-  const targetRuntimeProblem =
-    targetRuntimeSnapshot?.error ??
-    (targetRuntimeSnapshot && !targetRuntimeSnapshot.runtimeErrors.isEmpty
-      ? targetRuntimeSnapshot.runtimeErrors
-          .map((entry: { message: string }) => entry.message)
-          .slice(0, 2)
-          .join('; ')
-      : null)
-  const targetRuntimeStatusLabel =
-    targetRuntimeProblem ?? formatTargetProcessStatus(targetState?.status)
-  const targetRuntimeStatusTone =
-    targetRuntimeProblem ||
-    targetState?.status === 'failed' ||
-    targetDiagnostic?.watchdog.status === 'stale'
-      ? 'error'
-      : targetState?.status === 'running'
-        ? 'success'
-        : targetState?.status === 'starting' || targetState?.status === 'stopping'
-          ? 'active'
-          : targetState?.status === 'exited'
-            ? 'warning'
-            : 'default'
-  const targetRuntimeFlowCard = shouldShowTargetRuntimeOverlay ? (
-    <TargetRuntimeStreamCard
-      title={t('devConsole.runtimeTargetOverlayTitle')}
-      statusTone={targetRuntimeStatusTone}
-      statusLabel={targetRuntimeStatusLabel}
-      targetProcessStatus={targetState?.status}
-      watchdogMeta={`${t('devConsole.externalDirectivesWatchdog')}: ${formatTargetWatchdogStatus(
-        targetDiagnostic?.watchdog.status
-      )}`}
-      branchMeta={`${t('devConsole.externalDirectivesBranch')}: ${targetState?.workspace?.branchName ?? '-'}`}
-      pidMeta={`${t('devConsole.pid')}: ${targetState?.pid ?? '-'}`}
-      location={targetRuntimeLocation}
-      lastTraceLabel={t('devConsole.externalDirectivesLastTrace')}
-      problem={targetRuntimeProblem}
-      stopDisabled={!targetIsLive || selfTarget.isMutating || targetOverlayStopPending}
-      stopPending={selfTarget.isMutating || targetOverlayStopPending}
-      stopLabelStopping={t('devConsole.runtimeTargetStopping')}
-      stopLabel={t('devConsole.stopRuntimeTarget')}
-      onStop={() => {
-        void handleStopTargetFromOverlay()
-      }}
-    />
-  ) : null
   const externalTaskDecisionCard = latestExternalTaskDecision ? (
     <ExternalTaskDecisionCard
       decision={latestExternalTaskDecision}
@@ -288,13 +221,9 @@ export function DevConsolePagePresentation(): ReactElement {
       }}
     />
   ) : null
-  const devChatStreamSlot =
-    externalTaskDecisionCard || targetRuntimeFlowCard ? (
-      <div className={styles.streamSlotStack}>
-        {externalTaskDecisionCard}
-        {targetRuntimeFlowCard}
-      </div>
-    ) : null
+  const devChatStreamSlot = externalTaskDecisionCard ? (
+    <div className={styles.streamSlotStack}>{externalTaskDecisionCard}</div>
+  ) : null
   const devChatPane = (
     <ChatSessionPaneSurface
       composerControl={devComposerControl}

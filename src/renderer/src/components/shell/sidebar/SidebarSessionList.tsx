@@ -18,8 +18,10 @@ import {
   TrashIcon,
 } from '@phosphor-icons/react'
 
+import type { TimerLease } from '@velaros/core/utils/TimerScope'
 import { Button, IconButton, Input, ScrollArea, Stack, Text } from '@velaros/ui-foundation'
 
+import { useTimerScope } from '@hooks/generic'
 import { useI18n } from '@/i18n'
 
 import {
@@ -59,16 +61,17 @@ function sameFolderConfig(
   return JSON.stringify(left) === JSON.stringify(right)
 }
 
-function isEditableKeyboardTarget(target: EventTarget | null): boolean {
+function isEditableKeyboardTarget(target: Nullable<EventTarget>): boolean {
   if (!(target instanceof HTMLElement)) {
     return false
   }
 
-  return Boolean(target.closest('input, textarea, [contenteditable="true"]'))
+  return !!target.closest('input, textarea, [contenteditable="true"]')
 }
 
 export function SidebarSessionList({ control }: SidebarSessionListProps): ReactElement {
   const { t } = useI18n()
+  const timers = useTimerScope('SidebarSessionList')
   const {
     collapsed,
     sessions,
@@ -88,9 +91,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const restoreKeyboardNavigationOnExpandRef = useRef(false)
   const sidebarWasCollapsedRef = useRef(collapsed)
   const keyboardNavigationWasActiveRef = useRef(false)
-  const transientKeyboardNavigationTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(
-    null
-  )
+  const transientKeyboardNavigationTimerRef = useRef<Nullable<TimerLease>>(null)
   const [folderConfig, setFolderConfig] = useState<SidebarSessionFolderConfig>(() =>
     loadSidebarSessionFolderConfig()
   )
@@ -173,9 +174,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
   useEffect(
     () => (): void => {
-      if (transientKeyboardNavigationTimerRef.current) {
-        window.clearTimeout(transientKeyboardNavigationTimerRef.current)
-      }
+      transientKeyboardNavigationTimerRef.current?.cancel()
     },
     []
   )
@@ -221,16 +220,14 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   )
 
   const pulseTransientKeyboardNavigation = useCallback((): void => {
-    if (transientKeyboardNavigationTimerRef.current) {
-      window.clearTimeout(transientKeyboardNavigationTimerRef.current)
-    }
+    transientKeyboardNavigationTimerRef.current?.cancel()
 
     setTransientKeyboardNavigationActive(true)
-    transientKeyboardNavigationTimerRef.current = window.setTimeout(() => {
+    transientKeyboardNavigationTimerRef.current = timers.after(700, () => {
       setTransientKeyboardNavigationActive(false)
       transientKeyboardNavigationTimerRef.current = null
-    }, 700)
-  }, [])
+    }, { label: 'sidebar.keyboardNavigation.transient' })
+  }, [timers])
 
   useEffect(() => {
     const wasCollapsed = sidebarWasCollapsedRef.current
@@ -238,10 +235,8 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     if (collapsed && !wasCollapsed) {
       restoreKeyboardNavigationOnExpandRef.current = keyboardNavigationActive
       setTransientKeyboardNavigationActive(false)
-      if (transientKeyboardNavigationTimerRef.current) {
-        window.clearTimeout(transientKeyboardNavigationTimerRef.current)
-        transientKeyboardNavigationTimerRef.current = null
-      }
+      transientKeyboardNavigationTimerRef.current?.cancel()
+      transientKeyboardNavigationTimerRef.current = null
       if (keyboardNavigationActive) {
         setKeyboardNavigationActive(false)
       }
@@ -268,9 +263,13 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     }
 
     keyboardNavigationWasActiveRef.current = true
-    const frameId = window.requestAnimationFrame(focusActiveKeyboardItem)
-    return (): void => window.cancelAnimationFrame(frameId)
-  }, [focusActiveKeyboardItem, keyboardNavigationActive])
+    const frame = timers.nextFrame(focusActiveKeyboardItem, {
+      label: 'sidebar.keyboardNavigation.focusActive',
+    })
+    return (): void => {
+      frame.cancel()
+    }
+  }, [focusActiveKeyboardItem, keyboardNavigationActive, timers])
 
   useEffect(() => {
     if (!openFolderMenuId) {
@@ -437,8 +436,9 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       }
 
       const targetElement = event.target instanceof HTMLElement ? event.target : null
-      const currentItemElement =
-        targetElement?.closest<HTMLElement>(`[${SidebarSessionKeyboardItemAttribute}]`) ?? null
+      const currentItemElement = toNullable(
+        targetElement?.closest<HTMLElement>(`[${SidebarSessionKeyboardItemAttribute}]`)
+      )
 
       if (!currentItemElement && event.target !== event.currentTarget) {
         return
@@ -453,12 +453,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
       focusAdjacentKeyboardItem(toNullable(currentItemId), direction)
     },
-    [
-      actions,
-      focusAdjacentKeyboardItem,
-      keyboardNavigationActive,
-      setOpenFolderMenuId,
-    ]
+    [actions, focusAdjacentKeyboardItem, keyboardNavigationActive, setOpenFolderMenuId]
   )
 
   useEffect(() => {
@@ -486,8 +481,9 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       }
 
       const targetElement = event.target instanceof HTMLElement ? event.target : null
-      const currentItemElement =
-        targetElement?.closest<HTMLElement>(`[${SidebarSessionKeyboardItemAttribute}]`) ?? null
+      const currentItemElement = toNullable(
+        targetElement?.closest<HTMLElement>(`[${SidebarSessionKeyboardItemAttribute}]`)
+      )
       const currentItemId = currentItemElement?.getAttribute(SidebarSessionKeyboardItemAttribute)
       const direction = event.key === 'ArrowDown' ? 1 : -1
 

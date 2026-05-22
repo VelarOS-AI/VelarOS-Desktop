@@ -5,50 +5,19 @@
   min-width: 0;
 }
 
-.control {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  height: 34px;
-  min-width: 0;
-  padding: 2px;
-  border: 0;
-  border-radius: 11px;
-  background: var(--control-gray-bg);
-  box-shadow: none;
-}
-
-.controlPlain {
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-}
-
 .flyout {
   position: relative;
   display: inline-flex;
+  height: 100%;
   min-width: 0;
 }
 
 .trigger {
-  height: 30px;
-  min-width: 0;
   max-width: 200px;
-  border: 0;
-  border-radius: 9px;
   justify-content: space-between;
   gap: 6px;
   padding-inline: 8px 7px;
-  box-shadow: none;
   color: var(--foreground);
-  transform: none;
-}
-
-.trigger:hover,
-.trigger:active {
-  background: transparent;
-  transform: none;
 }
 
 .trigger svg {
@@ -57,7 +26,8 @@
 }
 
 .triggerCaret {
-  order: -1;
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .triggerPlain {
@@ -115,11 +85,13 @@
 }
 
 .content.content[data-slot='popover-content'] {
-  --workspace-session-menu-width: min(16rem, calc(100vw - 32px));
+  --workspace-session-menu-width: min(10rem, calc(100vw - 32px));
+  --cascading-menu-divider: rgba(15, 15, 15, 0.08);
+  --cascading-menu-item-hover-bg: var(--control-gray-hover-bg);
   --cascading-menu-primary-width: var(--workspace-session-menu-width);
   --cascading-menu-submenu-width: var(--workspace-session-menu-width);
   --cascading-menu-flyout-gap: 2px;
-  --cascading-menu-selected-bg: var(--surface-subtle);
+  --cascading-menu-selected-bg: var(--control-gray-hover-bg);
   --cascading-menu-selected-fg: var(--foreground);
   width: var(--workspace-session-menu-width);
   min-width: var(--workspace-session-menu-width);
@@ -156,28 +128,47 @@
   transform: none;
 }
 
+.workspaceHoverPreview {
+  z-index: 80;
+  gap: var(--cascading-menu-item-gap);
+  padding-inline: var(--cascading-menu-item-padding-x);
+  color: var(--foreground);
+  background: var(--control-gray-hover-bg);
+}
+
+.workspaceHoverPreviewLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-sm);
+  font-weight: 500;
+}
+
+.workspaceHoverPreviewTag {
+  margin-left: 2px;
+}
+
+.workspaceHoverPreviewCheck {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
 .menuSourceTag {
   margin-left: 2px;
   transform: none;
-}
-
-.divider {
-  display: none;
 }
 
 .addButton {
   width: 30px;
   height: 30px;
   flex-shrink: 0;
-  border: 0;
-  border-radius: 9px;
   color: var(--color-muted-foreground);
-  box-shadow: none;
-  transform: none;
 }
 
-.addButton:hover,
-.addButton:active {
+.addButton.addButton:hover,
+.addButton.addButton:active {
   background: transparent;
   color: var(--foreground);
   transform: none;

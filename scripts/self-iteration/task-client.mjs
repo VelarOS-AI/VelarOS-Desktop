@@ -49,7 +49,6 @@ const SupervisorControlActions = new Set([
   'provide-approval',
   'record-supervisor-turn',
   'record-supervisor-evaluation',
-  'request-promotion',
   'run-quality',
   'set-execution-profile',
   'set-permission-profile',
@@ -180,7 +179,6 @@ function printHelp() {
   console.info('  node scripts/self-iteration/task-client.mjs provide-approval --workspace-root <path> --task-id <id> --decision approved|denied [--risk-level low|high] [--json]')
   console.info('  node scripts/self-iteration/task-client.mjs record-supervisor-turn --workspace-root <path> --task-id <id> --observed <text> --decision <text> [--json]')
   console.info('  node scripts/self-iteration/task-client.mjs run-quality --workspace-root <path> --task-id <id> [--suite <id>] [--quality-policy changed|focused|full] [--json]')
-  console.info('  node scripts/self-iteration/task-client.mjs promote-or-handoff --workspace-root <path> --task-id <id> --decision promote|handoff|reject [--commit-message <text>] [--json]')
   console.info('  node scripts/self-iteration/task-client.mjs set-execution-profile --workspace-root <path> --task-id <id> --profile-json <json> [--json]')
   console.info('  node scripts/self-iteration/task-client.mjs set-permission-profile --workspace-root <path> --task-id <id> --profile-json <json> [--json]')
   console.info('  node scripts/self-iteration/task-client.mjs set-plugin-profile --workspace-root <path> --task-id <id> --profile-json <json> [--json]')
@@ -1077,7 +1075,7 @@ function buildSupervisorLoopNextWatch(action, decision) {
     return 'Append supervisor context or provide runtime input if the internal AI is waiting.'
   }
   if (decision?.recommendedAction === 'stop-passed') {
-    return 'Review quality evidence and decide whether promotion handoff is appropriate.'
+    return 'Review quality evidence and record the final supervisor handoff.'
   }
   if (decision?.recommendedAction === 'stop-budget-exhausted') {
     return 'Escalate to human or external review before starting another repair loop.'
@@ -1201,7 +1199,7 @@ async function superviseTask(rootDir, gatewayUrl, options) {
       action.taken
         ? 'Observe the action result and record the next supervisor turn before continuing.'
         : 'Use --act only when the current loopPolicy allows an automatic repair action.',
-      'Use append-message, provide-approval, run-quality, or promote-or-handoff explicitly for non-repair actions.',
+      'Use append-message, provide-approval, or run-quality explicitly for non-repair actions.',
     ],
   }
 }
@@ -1358,7 +1356,7 @@ function buildExternalSupervisorEvaluation(turns, stopReason, turnLimit) {
     )
   const nextActions =
     outcome === 'passed'
-      ? ['Review final quality evidence and decide whether promotion handoff is appropriate.']
+      ? ['Review final quality evidence and record the final supervisor handoff.']
       : latestQualityStatus && latestQualityStatus !== 'passed'
         ? ['Inspect the latest quality run evidence before starting the next repair turn.']
       : [
@@ -2061,62 +2059,6 @@ async function provideApproval(gatewayUrl, options) {
   }
 }
 
-async function promoteOrHandoff(gatewayUrl, options) {
-  if (options.gateway !== 'app') {
-    throw new Error('promote-or-handoff requires the app gateway because promotion is controlled by the VelarOS main process.')
-  }
-  if (!options.taskId) {
-    throw new Error('--task-id is required for promote-or-handoff.')
-  }
-  if (!options.workspaceRoot) {
-    throw new Error('--workspace-root is required for promote-or-handoff.')
-  }
-
-  const decision = requireControlChoice(options.decision, 'decision', [
-    'promote',
-    'handoff',
-    'reject',
-  ])
-  const submitPath = `/tasks/${encodeURIComponent(options.taskId)}/promotion`
-  const body = {
-    workspaceRoot: options.workspaceRoot,
-    decision,
-    reason: toOptional(options.reason),
-    commitMessage: toOptional(options.commitMessage),
-    requestedBy: toOptional(options.requestedBy),
-  }
-
-  const payload = await readHttpJson(new URL(submitPath, `${gatewayUrl}/`).toString(), {
-    method: 'POST',
-    body,
-    timeoutMs: options.requestTimeoutMs,
-  })
-
-  return {
-    schemaVersion: 1,
-    kind: ClientKind,
-    generatedAt: new Date().toISOString(),
-    gateway: {
-      mode: options.gateway,
-      url: gatewayUrl,
-      submitPath,
-    },
-    request: {
-      taskId: options.taskId,
-      workspaceRoot: options.workspaceRoot,
-      decision,
-      reason: options.reason,
-      commitMessage: options.commitMessage,
-      requestedBy: options.requestedBy,
-    },
-    submit: payload,
-    status: null,
-    decision: null,
-    poll: null,
-    control: payload.control ?? payload,
-  }
-}
-
 async function setSupervisorProfile(rootDir, gatewayUrl, options, profileControl) {
   if (options.gateway !== 'app') {
     throw new Error(`${profileControl.command} requires the app gateway because run events live inside the VelarOS main process.`)
@@ -2212,7 +2154,6 @@ const ClientCommandHandlers = {
   'record-supervisor-turn': async ({ rootDir, gatewayUrl, options }) =>
     recordSupervisorTurn(rootDir, gatewayUrl, options),
   'run-quality': async ({ rootDir, gatewayUrl, options }) => runQuality(rootDir, gatewayUrl, options),
-  'promote-or-handoff': async ({ gatewayUrl, options }) => promoteOrHandoff(gatewayUrl, options),
   'set-execution-profile': async ({ rootDir, gatewayUrl, options }) =>
     setExecutionProfile(gatewayUrl, options, rootDir),
   'set-permission-profile': async ({ rootDir, gatewayUrl, options }) =>
@@ -2361,7 +2302,6 @@ export {
   parseArgs,
   probeTool,
   provideApproval,
-  promoteOrHandoff,
   readHttpJson,
   recordSupervisorTurn,
   repairTask,

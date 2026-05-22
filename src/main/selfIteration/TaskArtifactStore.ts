@@ -130,8 +130,6 @@ function buildRunnerReference(
           workspaceRoot: dispatch.workspaceRoot,
           reason: `External AI requested abort for task ${dispatch.taskId}.`,
           requestedBy: 'external-ai',
-          stopTarget: true,
-          forceTarget: false,
         }
       : null,
     ledgerSnapshotRequest: {

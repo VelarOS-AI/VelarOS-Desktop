@@ -27,7 +27,6 @@ type MemoryRecallInput = {
 type BrowseMemoryInput = {
   kind?: MemoryKind
   limit?: number
-  includeArchived?: boolean
   workspaceRoot?: string
   taskKey?: string
 }
@@ -150,7 +149,6 @@ const browseMemory: VelaTool<BrowseMemoryInput> = {
   schema: z.object({
     kind: memoryKindSchema.optional().describe('Optional memory kind to browse.'),
     limit: z.number().int().positive().max(50).optional().describe('Maximum memories to return.'),
-    includeArchived: z.boolean().optional().describe('Include archived memories when true.'),
     workspaceRoot: z
       .string()
       .optional()
@@ -160,7 +158,7 @@ const browseMemory: VelaTool<BrowseMemoryInput> = {
   permissions: ['memory:read'],
   capabilities: MemoryReadCapability,
   isConcurrencySafe: () => true,
-  execute: async ({ kind, limit, includeArchived, workspaceRoot, taskKey }, ctx) => {
+  execute: async ({ kind, limit, workspaceRoot, taskKey }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     const kinds = kind ? [kind] : undefined
     const scope = resolveMemoryRecallScope({ kinds, workspaceRoot, taskKey }, ctx)
@@ -168,7 +166,6 @@ const browseMemory: VelaTool<BrowseMemoryInput> = {
     const memories = await ctx.memory.listMemories({
       kinds,
       limit: limit ?? 20,
-      includeArchived,
       workspaceRoot: scope.workspaceRoot,
       taskKey: scope.taskKey,
     })

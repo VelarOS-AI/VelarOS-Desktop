@@ -3,6 +3,7 @@ import type { ContextUsageEstimate } from '../utils/contextUsage'
 
 import type {
   AgentDeveloperContext,
+  AgentSurfaceId,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
   DebugModelMessage,
@@ -45,7 +46,6 @@ export * from './aiManager'
 export * from './chatRuntime'
 export * from './execution'
 export * from './knowledge'
-export * from './runtimeTarget'
 export * from './selfIteration'
 export * from './skill'
 export * from './storage'
@@ -180,6 +180,7 @@ export interface ChatSendRequest {
   promptFeatures?: ChatPromptFeatureId[]
   orchestratorMode?: CodingOrchestratorMode
   selectedSkillIds?: string[]
+  agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
 }
 

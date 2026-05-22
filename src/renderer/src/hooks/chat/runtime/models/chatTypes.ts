@@ -1,6 +1,7 @@
 import type {
   AgentDeveloperContext,
   AgentExperienceMode,
+  AgentSurfaceId,
   ChatAttachmentMeta,
   ChatContextCompactionTrigger,
   ChatContextEvidenceRecord,
@@ -237,6 +238,7 @@ export interface ChatComposerSubmission {
   orchestratorMode?: CodingOrchestratorMode
   maxSteps?: number
   selectedSkillIds?: string[]
+  agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
 }
 

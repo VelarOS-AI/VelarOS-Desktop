@@ -39,6 +39,7 @@
 | --- | --- |
 | [engineering.md](./engineering.md) | 工程组织、分层和目录职责 |
 | [architecture-map.md](./architecture-map.md) | 当前真实主路径和接管阅读顺序 |
+| [agent-surface-profiles.md](./agent-surface-profiles.md) | 多 AI 场景隔离架构：Chat / Memory / Workbench / Dev Console / Browser Control 的 profile、上下文和工具边界 |
 | [modules/readme.md](./modules/readme.md) | 模块文档索引 |
 | [modules/bootstrap.md](./modules/bootstrap.md) | 主进程启动与装配 |
 | [modules/ipc.md](./modules/ipc.md) | IPC 与 preload 边界 |
@@ -50,7 +51,6 @@
 | [modules/domain-workspace.md](./modules/domain-workspace.md) | Workspace domain |
 | [modules/domain-memory-knowledge.md](./modules/domain-memory-knowledge.md) | Memory / Knowledge domain |
 | [modules/domain-system.md](./modules/domain-system.md) | System domain |
-| [modules/domain-self-iteration.md](./modules/domain-self-iteration.md) | Self iteration |
 | [modules/infrastructure-browser.md](./modules/infrastructure-browser.md) | Browser runtime |
 | [modules/storage.md](./modules/storage.md) | Storage 与基础设施 |
 | [modules/model-runtime.md](./modules/model-runtime.md) | 模型运行时 |
@@ -80,10 +80,10 @@
 | --- | --- |
 | [logging.md](./logging.md) | 日志系统 |
 | [prompt-architecture.md](./prompt-architecture.md) | Prompt 架构 |
+| [agent-surface-profiles.md](./agent-surface-profiles.md) | Agent Surface Profile 架构，定义专用 AI 场景如何隔离工具、上下文、记忆策略和 UI 原语 |
 | [tool-result-compaction.md](./tool-result-compaction.md) | 工具结果压缩 |
 | [context-compaction.md](./context-compaction.md) | 上下文压缩 |
 | [chat-session-persistence.md](./chat-session-persistence.md) | 聊天会话持久化 |
-| [self-iteration-workbench.md](./self-iteration-workbench.md) | 自我迭代工作台 |
 | [workbench-editor.md](./workbench-editor.md) | 工作台编辑器 |
 | [hooks.md](./hooks.md) | renderer hooks 清单 |
 | [ui-velar-surfaces.md](./ui-velar-surfaces.md) | 设置/弹窗：无边框浅色表面与业务原语 |

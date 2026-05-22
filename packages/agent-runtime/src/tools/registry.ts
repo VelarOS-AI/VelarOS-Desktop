@@ -69,6 +69,13 @@ class ToolRegistry {
         continue
       }
 
+      if (
+        ctx.codingSession.isToolCategoryAllowed &&
+        !ctx.codingSession.isToolCategoryAllowed(entry.categoryId)
+      ) {
+        continue
+      }
+
       // 类别不可用时整类隐藏，例如没有工作区 root 就隐藏 workspace 工具。
       if (!this.isCategoryAvailable(ctx, entry.categoryId)) {
         continue

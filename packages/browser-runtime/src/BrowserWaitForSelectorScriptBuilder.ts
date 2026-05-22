@@ -3,7 +3,7 @@ import type { BrowserWaitForSelectorOptions } from './types'
 
 /** 构造等待 selector 出现/可见的页面脚本。 */
 class BrowserWaitForSelectorScriptBuilder {
-  /** 轮询 selector，命中后返回目标描述，超时也返回最终状态。 */
+  /** 监听 DOM 变化等待 selector，命中后返回目标描述，超时也返回最终状态。 */
   public buildWaitForSelectorScript(options: BrowserWaitForSelectorOptions): string {
     const payload = JSON.stringify({
       selector: options.selector,
@@ -62,14 +62,37 @@ class BrowserWaitForSelectorScriptBuilder {
       if (initial.matched) return finish(initial)
 
       return new Promise((resolve) => {
-        const deadline = startedAt + payload.timeoutMs
-        const timer = setInterval(() => {
+        let settled = false
+        let timeout = null
+        let observer = null
+        const finishOnce = (state) => {
+          if (settled) return
+          settled = true
+          observer?.disconnect()
+          if (timeout) clearTimeout(timeout)
+          resolve(finish(state))
+        }
+        const check = () => {
           const state = inspect()
-          if (state.matched || Date.now() >= deadline) {
-            clearInterval(timer)
-            resolve(finish(state))
+          if (state.matched) {
+            finishOnce(state)
           }
-        }, 100)
+        }
+        observer = new MutationObserver(check)
+        observer.observe(document.documentElement || document, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          characterData: true,
+        })
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', check, { once: true })
+        }
+        timeout = setTimeout(
+          () => finishOnce(inspect()),
+          Math.max(0, startedAt + payload.timeoutMs - Date.now())
+        )
+        check()
       })
     })()`
   }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import type { AgentDeveloperContext, ChatMessage } from '@shared/types'
+import type { AgentDeveloperContext, AgentSurfaceId, ChatMessage } from '@shared/types'
 import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'
 import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
 import { buildWorkbenchActionRunResultEvidence } from '@/features/workbench/models/actions/workbenchActionResultEvidence'
@@ -23,8 +23,10 @@ interface UseWorkbenchChatActionBridgeOptions {
 interface WorkbenchChatActionBridge {
   markActionRunDispatched: (actionRunId: string) => void
   pendingActionRunId: Nullable<string>
+  pendingAgentSurfaceId: Nullable<AgentSurfaceId>
   pendingDeveloperContext: Nullable<AgentDeveloperContext>
   setPendingActionRunId: (actionRunId: Nullable<string>) => void
+  setPendingAgentSurfaceId: (agentSurfaceId: Nullable<AgentSurfaceId>) => void
   setPendingDeveloperContext: (developerContext: Nullable<AgentDeveloperContext>) => void
 }
 
@@ -35,6 +37,8 @@ export function useWorkbenchChatActionBridge({
   sessionId,
 }: UseWorkbenchChatActionBridgeOptions): WorkbenchChatActionBridge {
   const [pendingActionRunId, setPendingActionRunId] = useState<Nullable<string>>(null)
+  const [pendingAgentSurfaceId, setPendingAgentSurfaceId] =
+    useState<Nullable<AgentSurfaceId>>(null)
   const [pendingDeveloperContext, setPendingDeveloperContext] =
     useState<Nullable<AgentDeveloperContext>>(null)
   const [activeActionRunId, setActiveActionRunId] = useState<Nullable<string>>(null)
@@ -48,6 +52,7 @@ export function useWorkbenchChatActionBridge({
 
     onDraftHandoffLatest.current(handoff.prompt)
     setPendingActionRunId(handoff.actionRunId)
+    setPendingAgentSurfaceId(handoff.agentSurfaceId)
     setPendingDeveloperContext(handoff.developerContext)
   }, [])
 
@@ -105,8 +110,10 @@ export function useWorkbenchChatActionBridge({
   return {
     markActionRunDispatched,
     pendingActionRunId,
+    pendingAgentSurfaceId,
     pendingDeveloperContext,
     setPendingActionRunId,
+    setPendingAgentSurfaceId,
     setPendingDeveloperContext,
   }
 }

@@ -1,9 +1,17 @@
 import { PlusIcon } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 import type { ReactElement } from 'react'
 
 import { Button, IconButton } from '@velaros/ui-foundation'
 
+import {
+  getTopBarControlActionButtonClassName,
+  getTopBarControlMainButtonClassName,
+} from '../topbar'
+
 import styles from '@/styles/components/business/workspace/WorkspaceSessionControl.module.css'
+
+const cx = StyleUtils.bindCx(styles)
 
 interface WorkspaceSessionAddButtonProps {
   disabled?: boolean
@@ -25,7 +33,7 @@ export function WorkspaceSessionAddButton({
       <IconButton
         label={label}
         size="icon-sm"
-        className={styles.addButton}
+        className={getTopBarControlActionButtonClassName(cx('addButton'))}
         disabled={disabled}
         onMouseEnter={onMouseEnter}
         onClick={onClick}
@@ -36,10 +44,12 @@ export function WorkspaceSessionAddButton({
   }
 
   return (
-      <Button
+    <Button
       variant="ghost"
       size="sm"
-      className={`${styles.trigger} ${styles.triggerPlain} ${styles.addOnlyTrigger}`}
+      className={getTopBarControlMainButtonClassName(
+        cx('trigger', 'triggerPlain', 'addOnlyTrigger')
+      )}
       disabled={disabled}
       onClick={onClick}
     >

@@ -35,7 +35,7 @@ export function HoverRevealRow<TElement extends HTMLElement = HTMLElement>({
   revealStyle,
   viewportPadding = 12,
 }: HoverRevealRowProps<TElement>): React.ReactElement {
-  const [rect, setRect] = useState<HoverRevealRowRect | null>(null)
+  const [rect, setRect] = useState<Nullable<HoverRevealRowRect>>(null)
 
   useEffect(() => {
     if (disabled) {

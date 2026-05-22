@@ -24,7 +24,6 @@
 | Workspace | `src/main/workspace/domain/**`、`src/main/workspace/storage/**`、`packages/workspace*` | [domain-workspace.md](./domain-workspace.md) |
 | Memory / Knowledge | `src/main/{memory,knowledge}/**`、`packages/memory-knowledge/src/**` | [domain-memory-knowledge.md](./domain-memory-knowledge.md) |
 | System | `src/main/system/**`、`packages/system-tools/src/**` | [domain-system.md](./domain-system.md) |
-| Self iteration | `src/main/selfIteration/**`、`packages/agent-runtime/src/self/**` | [domain-self-iteration.md](./domain-self-iteration.md) |
 | Browser runtime | `packages/browser-runtime/src/**`、`packages/browser-tools/src/**` | [infrastructure-browser.md](./infrastructure-browser.md) |
 | Storage | `src/main/storage/**`、feature storage 子目录 | [storage.md](./storage.md) |
 | Shared contracts | `src/shared/**`、`packages/core/src/**` | [shared-contracts.md](./shared-contracts.md) |

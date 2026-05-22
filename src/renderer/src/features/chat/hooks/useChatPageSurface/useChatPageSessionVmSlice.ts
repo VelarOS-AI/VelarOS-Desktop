@@ -7,7 +7,7 @@
  *   └─ useChatConversationViewModel     → conversationState + scroll
  */
 
-import type { AgentDeveloperContext } from '@shared/types'
+import type { AgentDeveloperContext, AgentSurfaceId } from '@shared/types'
 import { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
 import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
 import { useChatPageComposerSurface } from '@/features/chat/hooks/useChatPageComposerSurface'
@@ -20,6 +20,7 @@ export interface UseChatPageSessionVmSliceParams {
   chat: UseChatPageChatContextSliceResult
   workspaceBrowser: UseChatPageWorkspaceBrowserSliceResult
   onBrowserLayoutActiveChange?: (active: boolean) => void
+  agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
   composerPlaceholder?: string
 }
@@ -34,6 +35,7 @@ export function useChatPageSessionVmSlice({
   chat,
   workspaceBrowser,
   onBrowserLayoutActiveChange,
+  agentSurfaceId = null,
   developerContext = null,
   composerPlaceholder,
 }: UseChatPageSessionVmSliceParams): UseChatPageSessionVmSliceResult {
@@ -62,6 +64,7 @@ export function useChatPageSessionVmSlice({
     queuedMessages: chat.chatRuntime.queuedMessages,
     runtime: chat.chatRuntime.runtime,
     sendMessage: chat.chatRuntime.sendMessage,
+    agentSurfaceId,
     developerContext,
     setSessionModelSelection: chat.chatRuntime.setSessionModelSelection,
     setSessionAgentExperienceMode: chat.chatRuntime.setSessionAgentExperienceMode,

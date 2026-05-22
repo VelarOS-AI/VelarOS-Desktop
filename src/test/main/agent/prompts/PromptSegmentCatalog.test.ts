@@ -12,6 +12,7 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
   return {
     locale: 'zh-CN',
     roleLabel: 'Solo worker',
+    agentSurfaceId: 'chat',
     workflowType: 'chat',
     thinkingDepth: 'balanced',
     developerContext: null,
@@ -549,7 +550,7 @@ test('createRuntimePromptSegments injects project and self-iteration workflows w
   assert.match(projectWorkflow.text, /bun run check/)
   assert.ok(selfIterationWorkflow)
   assert.match(selfIterationWorkflow.text, /自我迭代工作台流程/)
-  assert.match(selfIterationWorkflow.text, /运行目标做截图/)
+  assert.match(selfIterationWorkflow.text, /当前项目的常规验证入口/)
   assert.match(selfIterationWorkflow.text, /Supervisor Lane/)
 })
 
@@ -735,7 +736,7 @@ test('createRuntimePromptSegments omits coding-session and throughput for pure c
   )
 })
 
-test('createRuntimePromptSegments session segment contains only language instruction', () => {
+test('createRuntimePromptSegments session segment contains only response language guidance', () => {
   const registry = new PromptRegistry(
     createRuntimePromptSegments(
       createSnapshot({
@@ -749,9 +750,9 @@ test('createRuntimePromptSegments session segment contains only language instruc
     .dynamicParts.find((part) => part.id === 'runtime.session')
 
   assert.ok(session)
-  assert.match(session.text, /使用zh-CN进行回答/)
-  // 不应包含语言标签、路径、角色、工作区信息
-  assert.doesNotMatch(session.text, /当前界面语言/)
+  assert.match(session.text, /当前界面语言：简体中文/)
+  assert.match(session.text, /所有可见输出必须使用简体中文/)
+  // 不应包含路径、角色、工作区信息
   assert.doesNotMatch(session.text, /session 工区/)
   assert.doesNotMatch(session.text, /当前角色/)
   assert.doesNotMatch(session.text, /工作区/)

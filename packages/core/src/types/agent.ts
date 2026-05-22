@@ -44,6 +44,13 @@ export type ChatPromptFeatureId =
 
 export type AgentDeveloperContext = 'self-iteration-workbench' | 'memory-manager'
 
+export type AgentSurfaceId =
+  | 'chat'
+  | 'memory-manager'
+  | 'workbench-ai'
+  | 'dev-console'
+  | 'browser-control'
+
 export interface PromptSegmentTrace {
   id: string
   label?: string
@@ -243,6 +250,7 @@ export interface AgentConfig {
    */
   orchestratorMode?: CodingOrchestratorMode
   selectedSkillIds?: string[]
+  agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
 }
 

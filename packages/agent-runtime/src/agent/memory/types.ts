@@ -1,44 +1,6 @@
 import type { ModelMessage } from 'ai'
 
-import type {
-  MemoryRecord,
-  MemoryUpsertInput,
-  WorkspaceVerificationPlan,
-  WorkspaceVerificationStatus,
-} from '@velaros/core/types'
-
-interface CodingSessionMemoryCandidate {
-  changedPaths: string[]
-  inspectedAfterLatestEdit: boolean
-  verifiedAfterLatestEdit: boolean
-  verificationStatus: Nullable<WorkspaceVerificationStatus>
-  verificationNotes: string[]
-}
-
-interface BuildCodingMemoryBundleOptions {
-  initialMessages: ModelMessage[]
-  history: ModelMessage[]
-  candidate: CodingSessionMemoryCandidate
-  workspaceRoot: string
-  taskPathHints?: string[]
-  structuralPaths?: string[]
-  symbolHints?: string[]
-  verificationPlan?: LooseOptional<WorkspaceVerificationPlan>
-  existingProjectMemory?: LooseOptional<MemoryRecord>
-  existingTaskMemory?: LooseOptional<MemoryRecord>
-}
-
-interface CodingMemoryBundle {
-  sessionMemory: MemoryUpsertInput
-  projectMemory: MemoryUpsertInput
-  taskMemory: Nullable<MemoryUpsertInput>
-}
-
-type CodingMemoryCandidateReviewReason =
-  | 'latest_edit_not_inspected'
-  | 'latest_edit_not_verified'
-  | 'verification_not_passed'
-  | 'low_confidence'
+import type { MemoryRecord, WorkspaceVerificationPlan } from '@velaros/core/types'
 
 interface CodingContextOptions {
   initialMessages: ModelMessage[]
@@ -72,13 +34,9 @@ interface CodingStrategySnapshot {
 }
 
 export type {
-  BuildCodingMemoryBundleOptions,
   BuildCodingRecallContextOptions,
   BuildCodingStrategyContextOptions,
   BuildFailedVerificationRecoveryOptions,
   CodingContextOptions,
-  CodingMemoryBundle,
-  CodingMemoryCandidateReviewReason,
-  CodingSessionMemoryCandidate,
   CodingStrategySnapshot,
 }

@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -6,8 +8,6 @@ import { memoryTools } from '@velaros/memory-knowledge'
 
 import { MemoryKinds, MemoryMatchTypes } from '@shared/constants/storage'
 import type { MemoryRecord, MemorySearchResult, MemoryUpsertInput } from '@shared/types'
-
-import '../../../shared/extensions'
 
 function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord {
   const now = Date.now()
@@ -279,4 +279,46 @@ test('search_memories defaults project and task recall to the active workspace',
   })
   assert.equal(result.workspaceRoot, '/work/project-a')
   assert.equal(result.taskKey, 'memory-autonomy')
+})
+
+test('archive_memory soft-deletes a memory without exposing hard delete', async () => {
+  const archived = createMemoryRecord({ archived: true })
+  const archiveCalls: Array<{ id: string; archived: boolean }> = []
+  const ctx = createToolContext({
+    setMemoryArchived: async (id: string, value: boolean) => {
+      archiveCalls.push({ id, archived: value })
+      return archived
+    },
+  })
+
+  const result = (await memoryTools.archive_memory.execute(
+    {
+      id: archived.id,
+      reason: '重复记忆',
+    },
+    ctx
+  )) as {
+    archived: boolean
+    softDelete: boolean
+    memory: MemoryRecord
+  }
+
+  assert.equal(archiveCalls.length, 1)
+  assert.deepEqual(archiveCalls[0], { id: archived.id, archived: true })
+  assert.equal(result.archived, true)
+  assert.equal(result.softDelete, true)
+  assert.equal(result.memory.archived, true)
+  assert.equal('delete_memory' in memoryTools, false)
+})
+
+test('get_memory hides archived memories from model tools', async () => {
+  const archived = createMemoryRecord({ archived: true })
+  const ctx = createToolContext({
+    getMemory: async () => archived,
+  })
+
+  await assert.rejects(
+    () => memoryTools.get_memory.execute({ id: archived.id }, ctx),
+    /已归档/
+  )
 })

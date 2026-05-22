@@ -1,29 +1,14 @@
-/**
- * Chat page preflight + settings notice toast (`useChatPreflight` + `useChatPreflightNoticeToast`).
- */
+import {
+  useAgentSurfacePreflight,
+  type UseAgentSurfacePreflightParams,
+  type UseAgentSurfacePreflightResult,
+} from '@/features/agentSurface/hooks/useAgentSurfacePreflight'
 
-import { useChatPreflight,type UseChatPreflightReturn } from '@hooks/chat'
-import { useChatPreflightNoticeToast } from '@hooks/chat/conversation/useChatPreflightNoticeToast'
-import type { ChatRunStatus } from '@hooks/chat/runtime/models/chatTypes'
+export type UseChatPagePreflightSliceParams = UseAgentSurfacePreflightParams
+export type UseChatPagePreflightSliceResult = UseAgentSurfacePreflightResult
 
-export interface UseChatPagePreflightSliceParams {
-  runtimeStatus: ChatRunStatus
-  onOpenSettingsLocation?: (tab: 'system' | 'model' | 'tools', focus: 'provider') => void
-}
-
-export type UseChatPagePreflightSliceResult = UseChatPreflightReturn
-
-export function useChatPagePreflightSlice({
-  runtimeStatus,
-  onOpenSettingsLocation,
-}: UseChatPagePreflightSliceParams): UseChatPagePreflightSliceResult {
-  const preflight = useChatPreflight(runtimeStatus)
-  useChatPreflightNoticeToast({
-    clearPreflightNotice: preflight.clearPreflightNotice,
-    notice: preflight.preflightNotice,
-    noticeFocus: preflight.preflightFocus,
-    noticeKey: preflight.preflightNoticeKey,
-    onOpenSettingsLocation,
-  })
-  return preflight
+export function useChatPagePreflightSlice(
+  params: UseChatPagePreflightSliceParams
+): UseChatPagePreflightSliceResult {
+  return useAgentSurfacePreflight(params)
 }

@@ -204,10 +204,6 @@ export function inferToolLeadingKind(toolName: string): ToolLeadingKind {
     lower === 'ask_user' ||
     lower.startsWith('get_system_') ||
     lower.startsWith('inspect_system') ||
-    lower === 'inspect_self_iteration_target' ||
-    lower === 'start_self_iteration_target' ||
-    lower === 'stop_self_iteration_target' ||
-    lower === 'diagnose_self_iteration_target' ||
     lower.startsWith('diagnose_dev_runtime') ||
     lower === 'get_system_metrics' ||
     lower === 'run_verification_plan' ||

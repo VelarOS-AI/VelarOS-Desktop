@@ -15,6 +15,7 @@ import type {
   AgentDeveloperContext,
   AgentProviderAdapterConfig,
   AgentRoleId,
+  AgentSurfaceId,
   AppLocale,
   AutoVerificationMode,
   CapabilityAutoApprovalNotice,
@@ -42,14 +43,6 @@ import type {
   MemorySearchResult,
   MemoryUpsertInput,
   ModelRequestOptions,
-  SelfIterationPromoteTargetRequest,
-  SelfIterationPromotionResult,
-  SelfIterationTargetDiagnostic,
-  SelfIterationTargetInspectRequest,
-  SelfIterationTargetProcessState,
-  SelfIterationTargetRuntimeSnapshot,
-  SelfIterationTargetStartRequest,
-  SelfIterationTargetStopRequest,
   SystemActiveProjectInference,
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
@@ -144,6 +137,8 @@ export interface ToolMemoryApi {
   listMemories: (options?: MemoryListOptions) => Promise<MemoryRecord[]>
   /** 语义/文本搜索记忆，用于工具侧快速召回上下文。 */
   searchMemories: (query: string, options?: MemorySearchOptions) => Promise<MemorySearchResult[]>
+  /** 归档或恢复一条记忆；模型侧只暴露归档，不暴露真删除。 */
+  setMemoryArchived: (id: string, archived: boolean) => Promise<MemoryRecord>
 }
 
 /** 工具访问知识库的最小 API。 */
@@ -244,6 +239,10 @@ export interface ToolCodingSessionApi {
   disableToolCategories: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
   /** 检查当前 session 是否有某个类别的访问权。 */
   hasToolCategoryAccess: (category: ToolCategoryId) => boolean
+  /** 检查某个类别是否属于当前场景允许的工具边界。 */
+  isToolCategoryAllowed?: (category: ToolCategoryId) => boolean
+  /** 当前场景是否允许自主写入记忆。 */
+  isMemoryAutonomyEnabled?: () => boolean
   /** 读取当前启用的工具类别。 */
   getEnabledToolCategories: () => ToolCategoryId[]
   /** 授予当前 session 临时类别批准。 */
@@ -493,30 +492,6 @@ export interface ToolSystemApi {
   canStartBackgroundCommands: () => boolean
 }
 
-/** 自迭代工具使用的目标进程 API。 */
-export interface ToolSelfIterationApi {
-  /** 读取目标进程当前状态。 */
-  getTargetState: () => SelfIterationTargetProcessState
-  /** 诊断目标进程是否可启动、端口是否可用等。 */
-  diagnoseTarget: () => SelfIterationTargetDiagnostic
-  /** 启动自迭代目标进程。 */
-  startTarget: (
-    request?: Omit<SelfIterationTargetStartRequest, 'workspaceRoot'>
-  ) => Promise<SelfIterationTargetProcessState>
-  /** 停止自迭代目标进程。 */
-  stopTarget: (
-    request?: Omit<SelfIterationTargetStopRequest, 'workspaceRoot'>
-  ) => SelfIterationTargetProcessState
-  /** 检查目标运行时快照。 */
-  inspectTarget: (
-    request?: Omit<SelfIterationTargetInspectRequest, 'workspaceRoot'>
-  ) => Promise<SelfIterationTargetRuntimeSnapshot>
-  /** 将目标实例产物提升回宿主。 */
-  promoteTarget: (
-    request?: Omit<SelfIterationPromoteTargetRequest, 'workspaceRoot'>
-  ) => Promise<SelfIterationPromotionResult>
-}
-
 /** 委派前的治理检查输入。 */
 export interface DelegationInspectionInput {
   /** 当前发起委派的角色。 */
@@ -626,6 +601,8 @@ export interface ToolContext {
   selectedSkillIds: string[]
   /** 显式开发者上下文；只由受控入口设置。 */
   developerContext?: LooseOptional<AgentDeveloperContext>
+  /** 当前 AI surface；用于隔离场景工具、上下文和 prompt。 */
+  agentSurfaceId?: LooseOptional<AgentSurfaceId>
   /** 本次执行的模型运行时；后台测试上下文可能不注入。 */
   runtime?: ToolRuntimeApi
   /** 已授予权限集合，ToolRegistry 会据此过滤工具。 */
@@ -648,8 +625,6 @@ export interface ToolContext {
   browser: ToolBrowserApi
   /** 系统 API。 */
   system: ToolSystemApi
-  /** 自迭代 API；某些执行上下文可能不可用。 */
-  selfIteration?: ToolSelfIterationApi
   /** 委派治理 API。 */
   governance: ToolGovernanceApi
   /** 活跃上下文 API。 */

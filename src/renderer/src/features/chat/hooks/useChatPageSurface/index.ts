@@ -12,7 +12,7 @@
  * 中文：聚合聊天页所需切片；对外分组字段让 `ChatPage` 只做布局拼装。
  */
 
-import type { AgentDeveloperContext } from '@shared/types'
+import type { AgentDeveloperContext, AgentSurfaceId } from '@shared/types'
 import { type useChat } from '@hooks/chat'
 import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
 import { type useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
@@ -52,6 +52,7 @@ interface UseChatPageSurfaceParams {
   onBrowserLayoutActiveChange?: (active: boolean) => void
   debugOpen?: boolean
   onDebugOpenChange?: (open: boolean) => void
+  agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
   composerPlaceholder?: string
 }
@@ -61,6 +62,7 @@ export function useChatPageSurface({
   onBrowserLayoutActiveChange,
   debugOpen = false,
   onDebugOpenChange,
+  agentSurfaceId = null,
   developerContext = null,
   composerPlaceholder,
 }: UseChatPageSurfaceParams): UseChatPageSurfaceResult {
@@ -73,6 +75,7 @@ export function useChatPageSurface({
     chat: chatContext,
     workspaceBrowser,
     onBrowserLayoutActiveChange,
+    agentSurfaceId,
     developerContext,
     composerPlaceholder,
   })

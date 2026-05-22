@@ -63,6 +63,13 @@ class WorkbenchService {
     private readonly projectMemoryLifecycle?: ProjectMemoryLifecycle
   ) {}
 
+  /** 订阅当前项目 AI 索引状态变更。 */
+  public addProjectAiIndexStatusListener(
+    listener: (status: WorkbenchProjectAiIndexStatus) => void
+  ): () => void {
+    return this.projectMemoryLifecycle?.addStatusListener(listener) ?? (() => undefined)
+  }
+
   public async listDirectory(
     request: WorkbenchListDirectoryRequest
   ): Promise<WorkbenchListDirectoryResult> {

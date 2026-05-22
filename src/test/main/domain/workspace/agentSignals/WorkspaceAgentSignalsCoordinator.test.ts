@@ -1,3 +1,5 @@
+import '@shared/extensions'
+
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -11,8 +13,6 @@ import {
   WorkspaceAgentSignalsCoordinator,
   WorkspaceFilesystemWatcherDebounceMs,
 } from '../../../../../main/workspace/domain/signals'
-
-import '@shared/extensions'
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolveDelay) => setTimeout(resolveDelay, ms))
@@ -34,7 +34,7 @@ test('WorkspaceAgentSignalsCoordinator returns null hints without active workspa
   coordinator.dispose()
 })
 
-test('WorkspaceAgentSignalsCoordinator watches filesystem only during execution sessions', async () => {
+test('WorkspaceAgentSignalsCoordinator creates watcher on execution and reuses it until session deletion', async () => {
   const rootService = new WorkspaceRootService()
   const coordinator = new WorkspaceAgentSignalsCoordinator(rootService)
   const projectRoot = await mkdtemp(join(tmpdir(), 'velaros-agent-signals-watch-'))
@@ -91,7 +91,19 @@ test('WorkspaceAgentSignalsCoordinator watches filesystem only during execution 
       projectRoot,
       sessionId,
     )
-    assert.equal(after.workspaceFilesystemTouchHint, null)
+    assert.ok(after.workspaceFilesystemTouchHint?.includes('after.txt'))
+    assert.deepEqual(touched.at(-1), ['after.txt'])
+
+    await rootService.deleteSession(sessionId)
+    await writeFile(join(projectRoot, 'deleted-session.txt'), 'deleted')
+    await delay(WorkspaceFilesystemWatcherDebounceMs + 120)
+
+    const deleted = coordinator.consumeHintsForAgentTurn(
+      { notifyExternalFilesystemTouches: (paths) => touched.push([...paths]) },
+      projectRoot,
+      sessionId,
+    )
+    assert.equal(deleted.workspaceFilesystemTouchHint, null)
     assert.deepEqual(touched.at(-1), [])
   } finally {
     release?.()
@@ -99,6 +111,69 @@ test('WorkspaceAgentSignalsCoordinator watches filesystem only during execution 
     storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
     await rm(projectRoot, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceAgentSignalsCoordinator only watches active project root and follows active root changes', async () => {
+  const rootService = new WorkspaceRootService()
+  const coordinator = new WorkspaceAgentSignalsCoordinator(rootService)
+  const projectA = await mkdtemp(join(tmpdir(), 'velaros-agent-signals-active-a-'))
+  const projectB = await mkdtemp(join(tmpdir(), 'velaros-agent-signals-active-b-'))
+  const sessionId = 'sess-active-root'
+  let release: LooseOptional<() => void> = null
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (nextSessionId: string) =>
+      join(projectA, '.sessions', nextSessionId)
+    storagePathService.getSessionWorkspaceDir = (nextSessionId: string) =>
+      join(projectA, '.sessions', nextSessionId)
+
+    coordinator.start()
+    rootService.addRoot(sessionId, projectA)
+    rootService.addRoot(sessionId, projectB)
+    rootService.setActiveRoot(sessionId, projectA)
+    release = coordinator.beginExecutionSession(sessionId)
+    await delay(50)
+
+    await writeFile(join(projectA, 'active-a.txt'), 'a')
+    await writeFile(join(projectB, 'inactive-b.txt'), 'b')
+    await delay(WorkspaceFilesystemWatcherDebounceMs + 120)
+
+    const activeA = coordinator.consumeHintsForAgentTurn(
+      { notifyExternalFilesystemTouches: () => undefined },
+      projectA,
+      sessionId,
+    )
+    const inactiveB = coordinator.consumeHintsForAgentTurn(
+      { notifyExternalFilesystemTouches: () => undefined },
+      projectB,
+      sessionId,
+    )
+    assert.ok(activeA.workspaceFilesystemTouchHint?.includes('active-a.txt'))
+    assert.equal(inactiveB.workspaceFilesystemTouchHint, null)
+
+    rootService.setActiveRoot(sessionId, projectB)
+    await delay(50)
+    await writeFile(join(projectB, 'active-b.txt'), 'b')
+    await delay(WorkspaceFilesystemWatcherDebounceMs + 120)
+
+    const activeB = coordinator.consumeHintsForAgentTurn(
+      { notifyExternalFilesystemTouches: () => undefined },
+      projectB,
+      sessionId,
+    )
+    assert.ok(activeB.workspaceFilesystemTouchHint?.includes('active-b.txt'))
+  } finally {
+    release?.()
+    coordinator.dispose()
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(projectA, { recursive: true, force: true })
+    await rm(projectB, { recursive: true, force: true })
   }
 })
 
@@ -143,6 +218,67 @@ test('WorkspaceAgentSignalsCoordinator keeps same-root touches isolated per exec
 
     assert.ok(sessionAHints.workspaceFilesystemTouchHint?.includes('shared.txt'))
     assert.ok(sessionBHints.workspaceFilesystemTouchHint?.includes('shared.txt'))
+  } finally {
+    releaseA?.()
+    releaseB?.()
+    coordinator.dispose()
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(projectRoot, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceAgentSignalsCoordinator keeps shared root watcher until last session holder is gone', async () => {
+  const rootService = new WorkspaceRootService()
+  const coordinator = new WorkspaceAgentSignalsCoordinator(rootService)
+  const projectRoot = await mkdtemp(join(tmpdir(), 'velaros-agent-signals-shared-release-'))
+  const sessionA = 'sess-release-a'
+  const sessionB = 'sess-release-b'
+  let releaseA: LooseOptional<() => void> = null
+  let releaseB: LooseOptional<() => void> = null
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (nextSessionId: string) =>
+      join(projectRoot, '.sessions', nextSessionId)
+    storagePathService.getSessionWorkspaceDir = (nextSessionId: string) =>
+      join(projectRoot, '.sessions', nextSessionId)
+
+    coordinator.start()
+    rootService.addRoot(sessionA, projectRoot)
+    rootService.addRoot(sessionB, projectRoot)
+    releaseA = coordinator.beginExecutionSession(sessionA)
+    releaseB = coordinator.beginExecutionSession(sessionB)
+    await delay(50)
+
+    releaseA()
+    releaseA = null
+    await rootService.deleteSession(sessionA)
+    await writeFile(join(projectRoot, 'still-watched-for-b.txt'), 'b')
+    await delay(WorkspaceFilesystemWatcherDebounceMs + 120)
+
+    const sessionBHints = coordinator.consumeHintsForAgentTurn(
+      { notifyExternalFilesystemTouches: () => undefined },
+      projectRoot,
+      sessionB,
+    )
+    assert.ok(sessionBHints.workspaceFilesystemTouchHint?.includes('still-watched-for-b.txt'))
+
+    releaseB()
+    releaseB = null
+    await rootService.deleteSession(sessionB)
+    await writeFile(join(projectRoot, 'after-last-session.txt'), 'done')
+    await delay(WorkspaceFilesystemWatcherDebounceMs + 120)
+
+    const afterLastHolder = coordinator.consumeHintsForAgentTurn(
+      { notifyExternalFilesystemTouches: () => undefined },
+      projectRoot,
+      sessionB,
+    )
+    assert.equal(afterLastHolder.workspaceFilesystemTouchHint, null)
   } finally {
     releaseA?.()
     releaseB?.()

@@ -201,6 +201,7 @@ function checkRendererCanonicalImports(file, source, imports, sourceLayer, repor
   }
 
   const canonicalSection = report.section('Renderer canonical imports')
+  const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
 
   if (
     new RegExp(
@@ -237,6 +238,39 @@ function checkRendererCanonicalImports(file, source, imports, sourceLayer, repor
     ) {
       canonicalSection.add(
         `${file} -> ${specifier}: import useChatPageSurface from @/features/chat/hooks/useChatPageSurface to avoid barrel chunk cycles.`
+      )
+    }
+
+    if (
+      file !== RENDERER_CHAT_PAGE_FILE &&
+      specifier === '@/features/chat/hooks/useChatPageSurface' &&
+      /import\s*{[^}]*\buseChatPageSurface\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface['"]/.test(source)
+    ) {
+      canonicalSection.add(
+        `${file} -> ${specifier}: useChatPageSurface is private to ChatPage. Use a dedicated agent surface hook for memory, workbench, dev console, or future surfaces.`
+      )
+    }
+
+    if (
+      !isInsideDirectory(file, RENDERER_CHAT_PAGE_SURFACE_DIR) &&
+      !relativeFile.startsWith('src/renderer/src/features/chat/hooks/useChatPageComposerSurface/') &&
+      relativeFile !== 'src/renderer/src/features/agentSurface/hooks/useAgentSurfaceComposer.ts' &&
+      specifier === '@/features/chat/hooks/useChatPageComposerSurface' &&
+      /import\s*{[^}]*\buseChatPageComposerSurface\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageComposerSurface['"]/.test(source)
+    ) {
+      canonicalSection.add(
+        `${file} -> ${specifier}: shared surfaces must import composer wiring from @/features/agentSurface, not the ChatPage composer implementation.`
+      )
+    }
+
+    if (
+      !isInsideDirectory(file, RENDERER_CHAT_PAGE_SURFACE_DIR) &&
+      relativeFile !== 'src/renderer/src/features/agentSurface/hooks/useAgentSurfaceWorkspaceBrowser.ts' &&
+      specifier === '@/features/chat/hooks/useChatPageSurface' &&
+      /import\s*{[^}]*\buseChatPageWorkspaceBrowserSlice\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface['"]/.test(source)
+    ) {
+      canonicalSection.add(
+        `${file} -> ${specifier}: shared surfaces must import workspace-browser wiring from @/features/agentSurface, not the ChatPage surface implementation.`
       )
     }
 

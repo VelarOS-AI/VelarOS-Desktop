@@ -118,6 +118,11 @@ export interface WorkbenchProjectAiIndexStatus {
   languages: string[]
 }
 
+export interface WorkbenchProjectAiIndexStatusChangedEvent {
+  kind: 'velaros.workbenchProjectAiIndexStatusChanged'
+  status: WorkbenchProjectAiIndexStatus
+}
+
 export type WorkbenchProjectAiRuleSource =
   | 'velar'
   | 'codex'

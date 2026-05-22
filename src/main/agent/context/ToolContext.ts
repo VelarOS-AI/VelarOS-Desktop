@@ -43,7 +43,6 @@ import type { AgentRoleResolution } from '../AgentRoleEngine'
 
 import { BrowserToolContext } from './BrowserTools'
 import { KnowledgeToolContext } from './KnowledgeTools'
-import { SelfIterationToolContext } from './SelfIterationTools'
 import { SystemToolContext } from './SystemTools'
 import { WorkspaceToolContext } from './WorkspaceTools'
 
@@ -85,6 +84,7 @@ interface BuildToolContextArgs {
     | 'permissionApprovalMode'
     | 'selectedSkillIds'
     | 'developerContext'
+    | 'agentSurfaceId'
   > &
     Partial<Pick<AgentConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>> & {
       browserSessionId?: LooseOptional<string>
@@ -148,9 +148,7 @@ class ToolContextBuilder {
     /** 系统工具上下文构建辅助。 */
     private readonly systemContextHelper = new SystemToolContext(),
     /** 知识工具上下文构建辅助。 */
-    private readonly knowledgeContextHelper = new KnowledgeToolContext(),
-    /** 自迭代工具上下文构建辅助。 */
-    private readonly selfIterationContextHelper = new SelfIterationToolContext()
+    private readonly knowledgeContextHelper = new KnowledgeToolContext()
   ) {}
 
   private normalizePermissionApprovalMode(
@@ -210,6 +208,7 @@ class ToolContextBuilder {
     const locale = args.config.locale ?? 'zh-CN'
     const selectedSkillIds = args.config.selectedSkillIds ?? []
     const developerContext = args.config.developerContext
+    const agentSurfaceId = args.config.agentSurfaceId
     const permissionApprovalMode = this.normalizePermissionApprovalMode(
       args.config.permissionApprovalMode
     )
@@ -264,10 +263,6 @@ class ToolContextBuilder {
         })),
     } satisfies ToolContext['governance']
     const knowledge = this.knowledgeContextHelper.buildKnowledge(args.knowledgeDomainService)
-    const selfIteration = this.selfIterationContextHelper.buildSelfIteration({
-      sessionId,
-      selfIterationDomainService: args.selfIterationDomainService,
-    })
     const activeContext = {
       listActiveContextArtifacts: (options = {}) =>
         this.activeContextStore?.listActive(sessionId, options) ?? Promise.resolve([]),
@@ -359,6 +354,7 @@ class ToolContextBuilder {
       locale,
       selectedSkillIds,
       developerContext,
+      agentSurfaceId,
       runtime,
       grantedPermissions,
       hasWorkspaceRoot,
@@ -370,7 +366,6 @@ class ToolContextBuilder {
       workspace,
       browser,
       system,
-      selfIteration,
       governance,
       activeContext,
       conversation,
@@ -405,6 +400,7 @@ class ToolContextBuilder {
       locale,
       selectedSkillIds,
       developerContext,
+      agentSurfaceId,
       runtime,
       grantedPermissions,
       hasWorkspaceRoot,
@@ -416,7 +412,6 @@ class ToolContextBuilder {
       workspace,
       browser,
       system,
-      selfIteration,
       governance,
       activeContext,
       conversation,

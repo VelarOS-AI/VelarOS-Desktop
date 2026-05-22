@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
-import type { WorkbenchReadFileResult } from '@shared/types'
-import { useLatest, useMemoizedFn, useMonotonicAsyncRequest, useTimerScope } from '@hooks/generic'
+import type { SystemWorkspaceFilesChangedEvent, WorkbenchReadFileResult } from '@shared/types'
+import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'
 import { useWorkbenchEditorAutosave } from '@/features/workbench/hooks/useWorkbenchEditorAutosave'
 import type { WorkbenchOpenFileSnapshot } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
@@ -15,7 +16,6 @@ import type {
 } from '@/features/workbench/types/workbenchTypes'
 import { rendererIpc } from '@/ipc'
 
-const EXTERNAL_FILE_REFRESH_INTERVAL_MS = 2200
 const EXTERNAL_FILE_READ_MAX_CHARS = 300_000
 
 interface UseWorkbenchEditorControllerOptions {
@@ -44,6 +44,7 @@ export function useWorkbenchEditorController({
   const [isSavingFile, setIsSavingFile] = useState(false)
   const [saveRevision, setSaveRevision] = useState(0)
   const externalChangeNoticeKeysRef = useRef(new Set<string>())
+  const externalFileRefreshInFlightRef = useRef(false)
   const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
   const editorContentRef = useLatest(editorContent)
   const selectedFilePathRef = useLatest(selectedFilePath)
@@ -53,7 +54,6 @@ export function useWorkbenchEditorController({
   const onFileMetadataSavedLatest = useLatest(onFileMetadataSaved)
   const onFileSavedLatest = useLatest(onFileSaved)
   const onExternalFilesChangedLatest = useLatest(onExternalFilesChanged)
-  const timers = useTimerScope('useWorkbenchEditorController')
 
   const hasUnsavedChanges = !!selectedFile && editorContent !== selectedFile.content
   const hasUnsavedOpenTabs = useMemo(
@@ -127,6 +127,24 @@ export function useWorkbenchEditorController({
 
   function hasExternalChange(tab: WorkbenchOpenEditorTab): boolean {
     return !!tab.externalChange
+  }
+
+  function shouldRefreshOpenFilesForWorkspaceEvent(
+    event: SystemWorkspaceFilesChangedEvent
+  ): boolean {
+    const tabs = [...openTabsByPathLatest.current.values()]
+    if (tabs.isEmpty || event.paths.isEmpty) {
+      return false
+    }
+
+    return tabs.some((tab) =>
+      event.paths.some(
+        (path) =>
+          path === tab.path ||
+          isSameOrChildPath(path, tab.path) ||
+          isSameOrChildPath(tab.path, path)
+      )
+    )
   }
 
   function buildExternalChangeNoticeKey(
@@ -754,18 +772,35 @@ export function useWorkbenchEditorController({
       }
     }
 
-    const interval = timers.every(EXTERNAL_FILE_REFRESH_INTERVAL_MS, refreshIfVisible, {
-      label: 'workbench.externalFileRefresh',
-    })
     window.addEventListener('focus', refreshIfVisible)
     document.addEventListener('visibilitychange', handleVisibilityChange)
 
     return (): void => {
-      interval.cancel()
       window.removeEventListener('focus', refreshIfVisible)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
-  }, [activeProject, refreshOpenFilesFromDisk, timers])
+  }, [activeProject, refreshOpenFilesFromDisk])
+
+  useWorkspaceFilesChangedRefresh({
+    rootPath: activeProject?.rootPath,
+    enabled: !!activeProject,
+    refreshInFlightRef: externalFileRefreshInFlightRef,
+    onChanged: async (event) => {
+      if (
+        document.visibilityState === 'hidden' ||
+        !shouldRefreshOpenFilesForWorkspaceEvent(event)
+      ) {
+        return
+      }
+
+      externalFileRefreshInFlightRef.current = true
+      try {
+        await refreshOpenFilesFromDisk()
+      } finally {
+        externalFileRefreshInFlightRef.current = false
+      }
+    },
+  })
 
   const saveEditorTab = useMemoizedFn(
     async (tab: WorkbenchOpenEditorTab, options: { notify?: boolean } = {}): Promise<void> => {

@@ -1,11 +1,3 @@
-/**
- * Pure key for `useSessionWorkspace` so overview reloads when session workspace layout
- * or conversation generation changes; must stay aligned with persisted workspace state.
- */
+import { agentSurfaceWorkspaceRefreshKey } from '@/features/agentSurface/models/agentSurfaceWorkspaceRefreshKey'
 
-export function chatPageWorkspaceRefreshKey(
-  sessionWorkspaceVersion: number,
-  conversationVersion: number
-): number {
-  return sessionWorkspaceVersion + conversationVersion
-}
+export const chatPageWorkspaceRefreshKey = agentSurfaceWorkspaceRefreshKey

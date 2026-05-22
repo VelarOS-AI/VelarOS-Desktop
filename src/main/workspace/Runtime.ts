@@ -1,4 +1,11 @@
+import { BrowserWindow } from 'electron'
+
+import { IpcChannel } from '@velaros/ipc'
+
+import type { SystemWorkspaceFilesChangedEvent } from '@shared/types'
+
 import type { WorkspaceRuntime } from '../bootstrap/RuntimeTypes'
+import { typedIpc } from '../ipc/TypedIpc'
 
 import { CommandHelper } from './storage/commands/Helpers'
 import { CommandRunner } from './storage/commands/Runner'
@@ -17,6 +24,14 @@ import {
 } from './domain'
 
 const log = Log.tag('createWorkspaceRuntime')
+
+function emitWorkspaceFilesChanged(event: SystemWorkspaceFilesChangedEvent): void {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) {
+      typedIpc.renderer.send(window.webContents, IpcChannel.System_WorkspaceFilesChanged, event)
+    }
+  }
+}
 
 /**
  * Creates the workspace runtime.
@@ -92,6 +107,12 @@ function createWorkspaceRuntime(): WorkspaceRuntime {
     workspaceRootService,
     async (rootPath, paths) => {
       await gitNewFileTracker.trackNewFiles(rootPath, paths)
+    },
+    (event) => {
+      emitWorkspaceFilesChanged({
+        kind: 'velaros.systemWorkspaceFilesChanged',
+        ...event,
+      })
     },
   )
   workspaceAgentSignals.start()

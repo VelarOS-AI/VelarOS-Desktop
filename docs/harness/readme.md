@@ -50,7 +50,5 @@ AI 修改本仓库时默认走四步：
 ## 本目录文件
 
 - [ai-change-protocol.md](./ai-change-protocol.md)：AI 修改代码的完整协议。
-- [ai-dev-quality-pipeline.md](./ai-dev-quality-pipeline.md)：AI 开发质量管线目标架构，覆盖模块化测试注册、验证调度、报告、文档同步，以及外部 AI 监督和优化 VelarOS 内部 AI 的任务网关。
-- [external-agent-supervisor-control-plane.md](./external-agent-supervisor-control-plane.md)：外部 AI supervisor 控制平面权威蓝图，定义外部 AI 如何接管人类在 Dev Console 中的观察、监督回合记录、打断、追加、授权、插件、执行 profile 和 repair 循环。
 - [documentation-sync.md](./documentation-sync.md)：代码变化后如何判断要更新哪份文档。
 - [module-doc-template.md](./module-doc-template.md)：新增模块文档模板。

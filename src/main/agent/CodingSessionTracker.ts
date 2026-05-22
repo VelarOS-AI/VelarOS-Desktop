@@ -1,7 +1,4 @@
-import {
-  type CodingSessionMemoryCandidate,
-  CodingSessionTracker as RuntimeCodingSessionTracker,
-} from '@velaros/agent-runtime'
+import { CodingSessionTracker as RuntimeCodingSessionTracker } from '@velaros/agent-runtime'
 
 import type { ChatPromptFeatureId, ThinkingDepth, ToolCategoryId } from '@shared/types'
 
@@ -16,6 +13,8 @@ import { DesktopPromptFeaturePolicy } from './PromptFeaturePolicy'
 interface DesktopCodingSessionTrackerOptions {
   memoryAutonomyEnabled?: boolean
   thinkingDepth?: ThinkingDepth
+  allowedToolCategories?: ToolCategoryId[]
+  suppressMemoryCategoryOnFast?: boolean
 }
 
 /** 桌面端编码会话追踪器，负责注入工具分类和提示特性策略。 */
@@ -37,6 +36,8 @@ class CodingSessionTracker extends RuntimeCodingSessionTracker {
         toolCategoryToolNames: ToolCategoryToolNames,
         memoryAutonomyEnabled: options.memoryAutonomyEnabled,
         thinkingDepth: options.thinkingDepth,
+        allowedToolCategories: options.allowedToolCategories,
+        suppressMemoryCategoryOnFast: options.suppressMemoryCategoryOnFast,
         workspaceKernelExternalTouchCooldownMs: WorkspaceKernelExternalTouchCooldownMs,
         normalizeWorkspaceRelativePath,
       }
@@ -44,5 +45,4 @@ class CodingSessionTracker extends RuntimeCodingSessionTracker {
   }
 }
 
-export type { CodingSessionMemoryCandidate }
 export { CodingSessionTracker }

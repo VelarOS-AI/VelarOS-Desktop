@@ -6,6 +6,7 @@ import type {
   ActiveContextGovernanceOptions,
   ActiveContextGovernanceReport,
   AgentDeveloperContext,
+  AgentSurfaceId,
   BrowserSiteContext,
   ChatPromptFeatureId,
   ExecutionTaskPlanStep,
@@ -26,10 +27,7 @@ import {
   type RuntimePromptSnapshot,
   type RuntimePromptToolCategorySummary,
 } from '../prompts'
-import {
-  defaultRuntimePromptFeaturePolicy,
-  type RuntimePromptFeaturePolicy,
-} from '../tools'
+import { defaultRuntimePromptFeaturePolicy, type RuntimePromptFeaturePolicy } from '../tools'
 
 import {
   detectBrowserIntentHint,
@@ -53,6 +51,7 @@ interface PromptStateCodingSession {
   }
   hasToolCategoryAccess(categoryId: string): boolean
   hasPromptFeatureAccess?: (feature: ChatPromptFeatureId) => boolean
+  isMemoryAutonomyEnabled?: () => boolean
   getEnabledPromptFeatures?: () => ChatPromptFeatureId[]
   getEnabledToolCategories(): string[]
 }
@@ -93,6 +92,7 @@ interface PromptStateToolContext {
   locale: RuntimePromptSnapshot['locale']
   sessionId: string
   developerContext?: LooseOptional<AgentDeveloperContext>
+  agentSurfaceId?: LooseOptional<AgentSurfaceId>
   codingSession: PromptStateCodingSession
   system: PromptStateSystemApi
   browser: PromptStateBrowserApi
@@ -200,7 +200,7 @@ class PromptStateBuilder {
       browserToolsRequestable:
         roleResolution.allowedTools.includes('enter_browser_site') &&
         roleResolution.allowedTools.includes('list_inactive_plugins'),
-      currentBrowserUrl: (toNullable(browserContext?.url)),
+      currentBrowserUrl: toNullable(browserContext?.url),
     })
     const browserAssetSummary =
       browserModeActive && browserContext
@@ -235,9 +235,9 @@ class PromptStateBuilder {
         tools: entry.tools.filter((tool) => !enabledToolNames.has(tool.name)),
       }))
       .filter((entry) => entry.category.requiresExplicitEnable && !entry.tools.isEmpty)
-    const autoPromptFeatures = [
-      userRequestedPlan ? 'plan' : null,
-    ].filter((feature): feature is ChatPromptFeatureId => isPresent(feature))
+    const autoPromptFeatures = [userRequestedPlan ? 'plan' : null].filter(
+      (feature): feature is ChatPromptFeatureId => isPresent(feature)
+    )
     const hasInternalImplementationAccess =
       toolContext.developerContext === 'self-iteration-workbench'
     const projectAiRulesContext =
@@ -254,21 +254,26 @@ class PromptStateBuilder {
       toolContext,
       overview.activeWorkspaceRoot
     )
+    const normalizedThinkingDepth = thinkingDepth ?? 'balanced'
+    const autoMemoryEnabled =
+      toolContext.codingSession.isMemoryAutonomyEnabled?.() ??
+      ((memoryConfig?.autoMemoryEnabled ?? true) && normalizedThinkingDepth !== 'fast')
 
     const runtimeSnapshot: RuntimePromptSnapshot = {
       locale: toolContext.locale,
       roleLabel: roleResolution.label,
       workflowType: roleResolution.workflowType,
-      thinkingDepth: thinkingDepth ?? 'balanced',
-      developerContext: (toNullable(toolContext.developerContext)),
+      thinkingDepth: normalizedThinkingDepth,
+      developerContext: toNullable(toolContext.developerContext),
+      agentSurfaceId: toolContext.agentSurfaceId ?? 'chat',
       browserModeActive,
-      browserUrl: (toNullable(browserContext?.url)),
-      browserWorkspaceRoot: (toNullable(browserContext?.workspaceRoot)),
+      browserUrl: toNullable(browserContext?.url),
+      browserWorkspaceRoot: toNullable(browserContext?.workspaceRoot),
       browserIntentHint,
       browserAssetSummary,
       sessionRoot,
       activeWorkspaceRoot: overview.activeWorkspaceRoot,
-      activeWorkspaceRootSource: (toNullable(activeRootEntry?.source)),
+      activeWorkspaceRootSource: toNullable(activeRootEntry?.source),
       visibleRoots,
       hiddenRootCount: Math.max(roots.length - visibleRoots.length, 0),
       toolCategories: toolContext.getEnabledToolCategories(),
@@ -297,7 +302,7 @@ class PromptStateBuilder {
         this.promptFeaturePolicy.getLabel(feature)
       ),
       recentToolFailures,
-      autoMemoryEnabled: memoryConfig?.autoMemoryEnabled ?? true,
+      autoMemoryEnabled,
       projectExecutionWorkflow: devEnvironmentPromptState.projectExecutionWorkflow,
       projectAiRulesPrompt,
       stepBudget: stepBudget
@@ -312,7 +317,7 @@ class PromptStateBuilder {
       browserModeProjectActivityCount: browserModeActive
         ? this.countRecentNonBrowserWorkspaceActivity(
             messages,
-            (toNullable(browserContext?.workspaceRoot))
+            toNullable(browserContext?.workspaceRoot)
           )
         : null,
       workspaceFilesystemTouchHint,
@@ -328,7 +333,7 @@ class PromptStateBuilder {
         hasBrowserContext: !!browserContext,
         hasBrowserIntent: !!browserIntentHint,
         hasBrowserAssets: !!browserAssetSummary,
-        browserIntentTargetUrl: (toNullable(browserIntentHint?.targetUrl)),
+        browserIntentTargetUrl: toNullable(browserIntentHint?.targetUrl),
         hasUserWorkspace,
         hasActiveWorkspace: !!overview.activeWorkspaceRoot,
         activeWorkspaceRootSource: runtimeSnapshot.activeWorkspaceRootSource,
@@ -350,7 +355,7 @@ class PromptStateBuilder {
         hasDevEnvironmentContext: !!devEnvironmentContext,
         hasProjectAiRules: !!projectAiRulesPrompt,
         internalImplementationAccess: hasInternalImplementationAccess,
-        developerContext: (toNullable(toolContext.developerContext)),
+        developerContext: toNullable(toolContext.developerContext),
         hasWorkbenchWorkspaceSignals: !!workspaceFilesystemTouchHint || !!workspaceActiveEditorHint,
       },
       segments: createRuntimePromptSegments(runtimeSnapshot),
@@ -423,10 +428,10 @@ class PromptStateBuilder {
     workspaceRoot: Nullable<string>
   ): Promise<Nullable<ActiveContextGovernanceReport>> {
     try {
-      return (
-        toNullable(await toolContext.activeContext?.assessActiveContextGovernance?.({
+      return toNullable(
+        await toolContext.activeContext?.assessActiveContextGovernance?.({
           workspaceRoot,
-        }))
+        })
       )
     } catch (error) {
       this.log.debug('提示词状态的活动上下文治理不可用', { error })
@@ -450,11 +455,9 @@ class PromptStateBuilder {
 
         const output = part.output
         const value =
-          output &&isObject(output) && 'value' in output
-            ? String(output.value ?? '')
-            : ''
+          output && isObject(output) && 'value' in output ? String(output.value ?? '') : ''
         const isErrorOutput =
-          output &&isObject(output) && Reflect.get(output, 'type') === 'error-text'
+          output && isObject(output) && Reflect.get(output, 'type') === 'error-text'
         const looksLikeFailure =
           isErrorOutput ||
           /^Error:/i.test(value) ||
@@ -510,13 +513,11 @@ class PromptStateBuilder {
           continue
         }
         const toolArgs = (part as { args?: unknown }).args
-        const argsRecord =isPlainObject(toolArgs)
-            ? (toolArgs)
-            : null
+        const argsRecord = isPlainObject(toolArgs) ? toolArgs : null
         if (!argsRecord) {
           continue
         }
-        const cwd =isString(argsRecord.cwd) ? argsRecord.cwd.trim() : null
+        const cwd = isString(argsRecord.cwd) ? argsRecord.cwd.trim() : null
         if (!cwd) {
           continue
         }
@@ -524,8 +525,8 @@ class PromptStateBuilder {
         const normalizedBrowserRoot = browserWorkspaceRoot.replace(/[\\/]+$/, '')
         if (
           cwd !== normalizedBrowserRoot &&
-          !cwd.startsWith(`${normalizedBrowserRoot  }/`) &&
-          !cwd.startsWith(`${normalizedBrowserRoot  }\\`)
+          !cwd.startsWith(`${normalizedBrowserRoot}/`) &&
+          !cwd.startsWith(`${normalizedBrowserRoot}\\`)
         ) {
           count += 1
         }

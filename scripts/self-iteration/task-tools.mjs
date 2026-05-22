@@ -15,7 +15,6 @@ import {
   observeTask,
   probeTool,
   provideApproval,
-  promoteOrHandoff,
   recordSupervisorTurn,
   repairTask,
   runQuality,
@@ -51,7 +50,6 @@ const ToolNames = {
   provideApproval: 'velaros_self_iteration_provide_approval',
   recordSupervisorTurn: 'velaros_self_iteration_record_supervisor_turn',
   runQuality: 'velaros_self_iteration_run_quality',
-  promoteOrHandoff: 'velaros_self_iteration_promote_or_handoff',
   setExecutionProfile: 'velaros_self_iteration_set_execution_profile',
   setPermissionProfile: 'velaros_self_iteration_set_permission_profile',
   setPluginProfile: 'velaros_self_iteration_set_plugin_profile',
@@ -74,7 +72,6 @@ const CommandByToolName = {
   [ToolNames.provideApproval]: 'provide-approval',
   [ToolNames.recordSupervisorTurn]: 'record-supervisor-turn',
   [ToolNames.runQuality]: 'run-quality',
-  [ToolNames.promoteOrHandoff]: 'promote-or-handoff',
   [ToolNames.setExecutionProfile]: 'set-execution-profile',
   [ToolNames.setPermissionProfile]: 'set-permission-profile',
   [ToolNames.setPluginProfile]: 'set-plugin-profile',
@@ -134,9 +131,6 @@ const ToolCallHandlers = {
 
   [ToolNames.runQuality]: async ({ gatewayUrl, clientOptions, rootDir }) =>
     runQuality(rootDir, gatewayUrl, clientOptions),
-
-  [ToolNames.promoteOrHandoff]: async ({ gatewayUrl, clientOptions }) =>
-    promoteOrHandoff(gatewayUrl, clientOptions),
 
   [ToolNames.setExecutionProfile]: async ({ gatewayUrl, clientOptions }) =>
     setExecutionProfile(gatewayUrl, clientOptions),
@@ -472,39 +466,6 @@ function qualityProperties() {
     bail: {
       type: 'boolean',
       default: false,
-    },
-    requestedBy: {
-      type: 'string',
-      default: 'external-ai',
-    },
-  }
-}
-
-function promotionProperties() {
-  return {
-    workspaceRoot: {
-      type: 'string',
-      minLength: 1,
-    },
-    taskId: {
-      type: 'string',
-      minLength: 1,
-    },
-    decision: {
-      type: 'string',
-      enum: ['promote', 'handoff', 'reject'],
-      description:
-        'promote executes the app-controlled worktree promotion only after task allowPromotion and passed status checks; handoff/reject record a ledger decision only.',
-    },
-    reason: {
-      type: 'string',
-      minLength: 1,
-      description: 'Short auditable reason shown in the supervisor lane and run ledger.',
-    },
-    commitMessage: {
-      type: 'string',
-      minLength: 1,
-      description: 'Optional commit message used only when decision=promote.',
     },
     requestedBy: {
       type: 'string',
@@ -929,20 +890,6 @@ function buildManifest(generatedAt = new Date().toISOString()) {
           additionalProperties: false,
           properties: {
             ...qualityProperties(),
-            ...gatewayProperties(),
-          },
-        },
-      },
-      {
-        name: ToolNames.promoteOrHandoff,
-        description:
-          'Make the external supervisor promotion decision for a passed internal AI task: promote the isolated worktree result, hand off, or reject.',
-        inputSchema: {
-          type: 'object',
-          required: ['workspaceRoot', 'taskId', 'decision'],
-          additionalProperties: false,
-          properties: {
-            ...promotionProperties(),
             ...gatewayProperties(),
           },
         },

@@ -8,14 +8,10 @@ import {
   type SoloProfile,
   type SoloStreamLoop,
 } from '@velaros/agent-runtime'
-import { DefaultEnabledToolCategories, WorkspaceBundleMemberIds } from '@velaros/agent-runtime'
 import { createOrchestratorRuntimeState } from '@velaros/agent-runtime'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
-import {
-  getToolCategoriesForPromptFeatures,
-  normalizePromptFeatures,
-} from '@shared/constants/promptFeatures'
+import { normalizePromptFeatures } from '@shared/constants/promptFeatures'
 import { AppError } from '@shared/error'
 import type { ToolCategoryId } from '@shared/types'
 import { ChatRuntimeEvents } from '@shared/types'
@@ -39,6 +35,7 @@ import type {
 
 import { type ToolContextBuilder } from './context/ToolContext'
 import { type ModelRuntime } from './runtime/ModelRuntime'
+import { AgentSurfaceRegistry } from './surfaces/AgentSurfaceProfile'
 import type {
   AgentRunnerComponents,
   AgentRunnerDomainServices,
@@ -174,37 +171,37 @@ class AgentRunner {
     // TODO[主链路-24]: solo 模式先建立 session 上下文、角色/工具能力和 ToolContext，然后把 history 交给 SoloStreamLoop。
     return this.workspaceRootService.runWithSessionContext(sessionId, async () => {
       // promptFeatures 会打开额外工具类别，例如 browser/workspace/office 等能力。
-      const initialPromptFeatures = normalizePromptFeatures(config.promptFeatures ?? [])
+      const requestedPromptFeatures = normalizePromptFeatures(config.promptFeatures ?? [])
       const hasProjectWorkspace =
         this.workspaceRootService.hasActiveProjectRoot(sessionId) &&
         !this.workspaceRootService.isBrowserModeActive(sessionId)
+      const thinkingDepth = config.thinkingDepth ?? systemConfig.thinkingDepth
+      const surfaceProfile = AgentSurfaceRegistry.resolve({
+        agentSurfaceId: config.agentSurfaceId,
+        developerContext: config.developerContext,
+      })
       // CodingSessionTracker 记录本次执行中启用过的工具类别和代码上下文信号。
       // 恢复跨 turn 的工具类别授权状态，避免用户每次发消息都要重新批准。
-      const previousApprovedCategories = this.sessionApprovalRegistry.get(sessionId)
-      const restoredApprovedCategories = previousApprovedCategories
-        ? [...previousApprovedCategories]
-        : []
-      const initialToolCategories = [
-        ...new Set([
-          ...DefaultEnabledToolCategories,
-          ...(hasProjectWorkspace ? WorkspaceBundleMemberIds : []),
-          ...(systemConfig.memory.autoMemoryEnabled ? (['memory'] as const) : []),
-          ...(config.developerContext === 'memory-manager'
-            ? (['memory', 'knowledge'] as const)
-            : []),
-          ...getToolCategoriesForPromptFeatures(initialPromptFeatures),
-          // 跨 turn 恢复已授权的类别，避免每次发消息都重新询问。
-          ...restoredApprovedCategories,
-        ]),
-      ]
+      const approvalRegistryKey = `${surfaceProfile.id}:${sessionId}`
+      const previousApprovedCategories = this.sessionApprovalRegistry.get(approvalRegistryKey)
+      const surfaceRunPolicy = AgentSurfaceRegistry.deriveRunPolicy({
+        profile: surfaceProfile,
+        hasProjectWorkspace,
+        promptFeatures: requestedPromptFeatures,
+        previousApprovedCategories: previousApprovedCategories ? [...previousApprovedCategories] : [],
+        systemAutoMemoryEnabled: systemConfig.memory.autoMemoryEnabled,
+        thinkingDepth,
+      })
       const codingSession = new CodingSessionTracker(
-        initialToolCategories,
-        initialPromptFeatures,
-        restoredApprovedCategories,
+        surfaceRunPolicy.initialToolCategories,
+        surfaceRunPolicy.initialPromptFeatures,
+        surfaceRunPolicy.restoredApprovedCategories,
         undefined,
         {
-          memoryAutonomyEnabled: systemConfig.memory.autoMemoryEnabled,
-          thinkingDepth: config.thinkingDepth ?? systemConfig.thinkingDepth,
+          allowedToolCategories: surfaceRunPolicy.allowedToolCategories,
+          memoryAutonomyEnabled: surfaceRunPolicy.memoryAutonomyEnabled,
+          suppressMemoryCategoryOnFast: surfaceProfile.id !== 'memory-manager',
+          thinkingDepth,
         }
       )
       const orchestrator =
@@ -226,7 +223,7 @@ class AgentRunner {
       // ToolContext 是工具执行时拿到的“能力包”，包含权限、领域服务、浏览器和执行 API。
       const toolContext = this.contextHelper.buildToolContext({
         abortController,
-        config: { ...config, sessionId },
+        config: { ...config, sessionId, agentSurfaceId: surfaceProfile.id },
         codingSession,
         roleState: {
           getAllowedToolNames: () => resolution.allowedTools,
@@ -256,16 +253,19 @@ class AgentRunner {
       events.emitState(ChatRuntimeEvents.phase('collecting-context'))
       this.log.info('agent context collection start', {
         sessionId,
+        agentSurfaceId: surfaceProfile.id,
         hasProjectWorkspace,
       })
-      const codingSignals = hasProjectWorkspace
+      const codingSignals = surfaceRunPolicy.shouldCollectCodingContext
         ? await this.codingContextCoordinator.collectSignals(messages, {
             maxSteps,
             developerContext: config.developerContext,
+            thinkingDepth: config.thinkingDepth ?? systemConfig.thinkingDepth,
           })
         : null
       this.log.info('agent context collection end', {
         sessionId,
+        agentSurfaceId: surfaceProfile.id,
         hasProjectWorkspace,
         hasCodingSignals: !!codingSignals,
         durationMs: Date.now() - contextStartedAt,
@@ -289,7 +289,7 @@ class AgentRunner {
       // 执行结束后（无论完成/中断/出错）将最新授权状态存回 registry，供下次 turn 恢复。
       const approvedNow = codingSession.getSessionApprovedToolCategories()
       if (!approvedNow.isEmpty) {
-        this.sessionApprovalRegistry.set(sessionId, new Set<ToolCategoryId>(approvedNow))
+        this.sessionApprovalRegistry.set(approvalRegistryKey, new Set<ToolCategoryId>(approvedNow))
       }
 
       if (loopResult.status === 'completed') {
@@ -325,6 +325,7 @@ class AgentRunner {
         this.codingContextCoordinator.collectSignals(messages, {
           maxSteps: opts.maxSteps ?? 6,
           developerContext: parentCtx.developerContext,
+          thinkingDepth: opts.runtimeOverride?.thinkingDepth ?? systemConfig.thinkingDepth,
         }),
     })
   }

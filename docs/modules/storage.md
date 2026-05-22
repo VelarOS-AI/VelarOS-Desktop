@@ -29,7 +29,7 @@
 - `src/main/storage/chat/{StateStore,PayloadStore,ActiveContextStore,ContextRetrievalIndexStore}.ts`
 - `src/main/workspace/storage/**`
 - `src/main/system/storage/**`
-- `src/main/selfIteration/{RunStore,RuntimeProcess,RuntimeWorkspace,TargetProcess,TargetWorkspace}.ts`
+- `src/main/selfIteration/{RunStore,RuntimeWorkspace,TargetWorkspace}.ts`
 - `packages/memory-knowledge/src/**`
 
 ## 主流程示例

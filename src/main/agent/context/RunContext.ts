@@ -445,8 +445,7 @@ class RunContext {
 
   private buildMemoryTraceExcerpt(memory: MemoryRecord | MemorySearchResult): string {
     const snippet = (memory as { snippet?: unknown }).snippet
-    const source =
-      (isString(snippet) ? snippet.trim() : '') || memory.summary.trim() || memory.content.trim()
+    const source = trimmedStringOrEmpty(snippet) || memory.summary.trim() || memory.content.trim()
     return source.length > 240 ? `${source.slice(0, 240).trimEnd()}...` : source
   }
 

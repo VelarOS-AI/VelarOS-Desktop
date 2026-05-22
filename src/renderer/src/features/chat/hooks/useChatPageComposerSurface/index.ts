@@ -14,7 +14,9 @@ import { buildChatPageComposerControl } from './buildChatPageComposerControl'
 import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
 import { useChatPageComposerDraftQueueSubmission } from './useChatPageComposerDraftQueueSubmission'
 
-interface UseChatPageComposerSurfaceReturn {
+export type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
+
+export interface UseChatPageComposerSurfaceReturn {
   control: ChatComposerControl
   queuedDrafts: QueuedComposerDraft[]
   restoreMessageToInput: (message: Nullable<ChatMessage>) => Promise<void>

@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict'
+
+import { test } from 'bun:test'
+
+import { AgentSurfaceRegistry } from '../../../main/agent/surfaces/AgentSurfaceProfile'
+
+test('agent surface registry maps legacy developer contexts', () => {
+  assert.equal(
+    AgentSurfaceRegistry.resolve({ developerContext: 'memory-manager' }).id,
+    'memory-manager'
+  )
+  assert.equal(
+    AgentSurfaceRegistry.resolve({ developerContext: 'self-iteration-workbench' }).id,
+    'dev-console'
+  )
+  assert.equal(AgentSurfaceRegistry.resolve({}).id, 'chat')
+})
+
+test('memory manager surface exposes only memory tools and skips coding context', () => {
+  const profile = AgentSurfaceRegistry.resolve({ agentSurfaceId: 'memory-manager' })
+  const runPolicy = AgentSurfaceRegistry.deriveRunPolicy({
+    profile,
+    hasProjectWorkspace: true,
+    promptFeatures: ['browser', 'office'],
+    previousApprovedCategories: ['workspace-edit', 'browser', 'memory'],
+    systemAutoMemoryEnabled: true,
+    thinkingDepth: 'fast',
+  })
+
+  assert.deepEqual(runPolicy.initialToolCategories, ['memory'])
+  assert.deepEqual(runPolicy.initialPromptFeatures, [])
+  assert.deepEqual(runPolicy.restoredApprovedCategories, [])
+  assert.deepEqual(runPolicy.allowedToolCategories, ['memory'])
+  assert.equal(runPolicy.memoryAutonomyEnabled, false)
+  assert.equal(runPolicy.shouldCollectCodingContext, false)
+})
+
+test('chat surface preserves aggregate default behavior', () => {
+  const profile = AgentSurfaceRegistry.resolve({ agentSurfaceId: 'chat' })
+  const runPolicy = AgentSurfaceRegistry.deriveRunPolicy({
+    profile,
+    hasProjectWorkspace: true,
+    promptFeatures: ['browser'],
+    previousApprovedCategories: ['office'],
+    systemAutoMemoryEnabled: true,
+    thinkingDepth: 'balanced',
+  })
+
+  assert.ok(runPolicy.initialToolCategories.includes('general'))
+  assert.ok(runPolicy.initialToolCategories.includes('workspace-inspect'))
+  assert.ok(runPolicy.initialToolCategories.includes('workspace-edit'))
+  assert.ok(runPolicy.initialToolCategories.includes('workspace-execute'))
+  assert.ok(runPolicy.initialToolCategories.includes('memory'))
+  assert.ok(runPolicy.initialToolCategories.includes('browser'))
+  assert.ok(runPolicy.initialToolCategories.includes('office'))
+  assert.deepEqual(runPolicy.initialPromptFeatures, ['browser'])
+  assert.deepEqual(runPolicy.restoredApprovedCategories, ['office'])
+  assert.equal(runPolicy.memoryAutonomyEnabled, true)
+  assert.equal(runPolicy.shouldCollectCodingContext, true)
+})

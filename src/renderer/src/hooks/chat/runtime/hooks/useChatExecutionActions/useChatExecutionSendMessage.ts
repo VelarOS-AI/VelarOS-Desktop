@@ -238,6 +238,7 @@ export function useChatExecutionSendMessage({
       promptFeatures: submission.promptFeatures,
       orchestratorMode: submission.orchestratorMode,
       selectedSkillIds: submission.selectedSkillIds,
+      agentSurfaceId: (toNullable(submission.agentSurfaceId)),
       developerContext: (toNullable(submission.developerContext)),
     }).catch((error) => {
       setPendingClientRequest(sessionId, null)

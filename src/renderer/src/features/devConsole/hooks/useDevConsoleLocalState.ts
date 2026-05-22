@@ -3,8 +3,6 @@ import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useStat
 import type {
   ChatPromptFeatureId,
   CodingOrchestratorMode,
-  SystemWindowScreenshotResult,
-  SystemWorkspaceGitSummary,
 } from '@shared/types'
 import type { ChatInputSelectionRange } from '@components/chat/composer/chatInputTypes'
 import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
@@ -32,11 +30,6 @@ export interface DevConsoleLocalStateSnapshot {
   backgroundConsoleOpen: boolean
   supervisorLaneOpen: boolean
   isExternalTaskRepairDispatching: boolean
-  targetOverlayStopPending: boolean
-  screenshot: Nullable<SystemWindowScreenshotResult>
-  domOutline: string
-  inspectorError: Nullable<string>
-  worktreeGitSummary: Nullable<SystemWorkspaceGitSummary>
 }
 
 type DevConsoleSharedLocalStateSnapshot = Omit<DevConsoleLocalStateSnapshot, 'draft'>
@@ -101,11 +94,6 @@ export function createDevConsoleInitialLocalState(
     backgroundConsoleOpen: false,
     supervisorLaneOpen: false,
     isExternalTaskRepairDispatching: false,
-    targetOverlayStopPending: false,
-    screenshot: null,
-    domOutline: '',
-    inspectorError: null,
-    worktreeGitSummary: null,
   }
 }
 

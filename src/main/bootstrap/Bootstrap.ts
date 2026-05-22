@@ -3,7 +3,6 @@ import { join } from 'node:path'
 import { electronApp, is } from '@electron-toolkit/utils'
 import { app, BrowserWindow, nativeImage, session, shell } from 'electron'
 
-import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 import { IpcChannel } from '@velaros/ipc'
 import { airJellyGatewayClient } from '@velaros/model-runtime'
 
@@ -14,14 +13,14 @@ import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper
 import appIconPath from '../../renderer/public/velaros-icon.png?asset'
 import { typedIpc } from '../ipc/TypedIpc'
 import { storagePathService } from '../storage/core/PathService'
+
+import { createBackendLogNotificationTransport } from './BackendLogNotification'
+import { MainComposition } from './Composition'
 import {
   DEFAULT_AUX_WINDOW_SIZE,
   DEFAULT_VELAROS_WINDOW_SIZE,
   DEFAULT_WORKSPACE_WINDOW_SIZE,
 } from './DefaultWindowSizes'
-
-import { createBackendLogNotificationTransport } from './BackendLogNotification'
-import { MainComposition } from './Composition'
 import { createFileLogTransport, resolveMainLogLevel } from './FileLog'
 import { MainServices } from './Services'
 
@@ -60,9 +59,6 @@ class MainBootstrap {
   private lightWindow: Nullable<BrowserWindow> = null
   /** Light 窗口当前已请求打开的文件列表；renderer 初次加载时用它恢复 tab。 */
   private lightWindowFilePaths: Set<string> = new Set()
-  /** 自迭代/runtime target 子进程用来监听父进程是否还活着。 */
-  private runtimeTargetParentWatchdog: Nullable<TimerLease> = null
-  private readonly timers = new TimerScope({ name: 'MainBootstrap' })
   /** 防止 before-quit、信号和异常路径重复执行 shutdown。 */
   private isQuitting = false
   /** 防止 start() 被重复调用导致 IPC handler / window 重复注册。 */
@@ -80,15 +76,12 @@ class MainBootstrap {
     if (this.hasStarted) return
 
     this.hasStarted = true
-    // runtime target 的 remote debugging 端口必须在 Chromium 初始化前写入命令行。
-    this.configureRuntimeTargetDebugging()
     this.configureApplicationPaths()
     this.registerProcessLifecycleHandlers()
 
     try {
       await app.whenReady()
       // app ready 后再进入真正的服务、IPC、窗口创建阶段。
-      this.configureRuntimeTargetBackgroundMode()
       this.configureMainLogging()
       this.configureApplicationMetadata()
       this.configureModelRuntimeHost()
@@ -116,79 +109,6 @@ class MainBootstrap {
   private configureApplicationPaths(): void {
     app.setName(AppDisplayName)
     app.setPath('userData', storagePathService.getElectronUserDataDir())
-  }
-
-  /** runtime target 是被主程序拉起的受控实例，需要按环境变量开启 CDP 调试端口。 */
-  private configureRuntimeTargetDebugging(): void {
-    if (!this.isRuntimeTargetInstance()) {
-      return
-    }
-
-    const port = (
-      process.env['VELAROS_SELF_ITERATION_REMOTE_DEBUGGING_PORT'] ||
-      process.env['VELAROS_RUNTIME_TARGET_REMOTE_DEBUGGING_PORT']
-    )?.trim()
-    if (!port || !/^\d+$/.test(port)) {
-      return
-    }
-
-    app.commandLine.appendSwitch('remote-debugging-port', port)
-    app.commandLine.appendSwitch('remote-debugging-address', '127.0.0.1')
-    app.commandLine.appendSwitch('remote-allow-origins', `http://127.0.0.1:${port}`)
-  }
-
-  /** 判断当前进程是不是自迭代或 runtime target 子实例。 */
-  private isRuntimeTargetInstance(): boolean {
-    return (
-      process.env['VELAROS_SELF_ITERATION_TARGET'] === '1' ||
-      process.env['VELAROS_RUNTIME_TARGET'] === '1'
-    )
-  }
-
-  /** 子实例默认在后台运行，只有显式要求可见时才显示窗口。 */
-  private shouldShowMainWindow(): boolean {
-    return (
-      !this.isRuntimeTargetInstance() ||
-      process.env['VELAROS_SELF_ITERATION_TARGET_VISIBLE'] === '1' ||
-      process.env['VELAROS_RUNTIME_TARGET_VISIBLE'] === '1'
-    )
-  }
-
-  /** 给 runtime target 安装父进程看门狗，并在隐藏模式下收起 Dock。 */
-  private configureRuntimeTargetBackgroundMode(): void {
-    if (!this.isRuntimeTargetInstance()) {
-      return
-    }
-
-    this.startRuntimeTargetParentWatchdog()
-    if (!this.shouldShowMainWindow()) {
-      app.dock?.hide()
-    }
-  }
-
-  /** 父进程消失时自动退出子实例，防止后台残留进程继续占用端口/文件。 */
-  private startRuntimeTargetParentWatchdog(): void {
-    const parentPid = Number(
-      process.env['VELAROS_SELF_ITERATION_PARENT_PID'] ||
-        process.env['VELAROS_RUNTIME_TARGET_PARENT_PID']
-    )
-    if (!Number.isInteger(parentPid) || parentPid <= 0) {
-      log.warn('runtime target missing parent pid; watchdog disabled')
-      return
-    }
-
-    this.runtimeTargetParentWatchdog = this.timers.every(
-      2_500,
-      () => {
-        try {
-          process.kill(parentPid, 0)
-        } catch {
-          log.warn('runtime target parent process is gone; target exiting', { parentPid })
-          void this.shutdown(0)
-        }
-      },
-      { unref: true }
-    )
   }
 
   /** 初始化日志系统：开发模式全量落文件，生产模式只保留高风险日志。 */
@@ -272,13 +192,10 @@ class MainBootstrap {
   private async createMainWindow(): Promise<BrowserWindow> {
     return this.createManagedWindow({
       ...DEFAULT_VELAROS_WINDOW_SIZE,
-      skipTaskbar: this.isRuntimeTargetInstance(),
       webPreferences: {
         webviewTag: true,
-        backgroundThrottling: !this.isRuntimeTargetInstance(),
       },
       allowEmbeddedWebviews: true,
-      showWhenReady: () => this.shouldShowMainWindow(),
       onCreated: (window) => {
         this.mainWindow = window
       },
@@ -441,7 +358,7 @@ class MainBootstrap {
     if (window.isMinimized()) {
       window.restore()
     }
-    if (!window.isVisible() && this.shouldShowMainWindow()) {
+    if (!window.isVisible()) {
       window.show()
     }
     window.focus()
@@ -556,16 +473,11 @@ class MainBootstrap {
     })
   }
 
-  /** 主进程唯一退出通道：先停看门狗，再释放服务，最后 flush 日志并退出。 */
+  /** 主进程唯一退出通道：先释放服务，最后 flush 日志并退出。 */
   private async shutdown(exitCode: number): Promise<void> {
     if (this.isQuitting) return
 
     this.isQuitting = true
-    if (this.runtimeTargetParentWatchdog) {
-      this.runtimeTargetParentWatchdog.cancel()
-      this.runtimeTargetParentWatchdog = null
-    }
-    this.timers.dispose()
 
     try {
       await (this.mainProcessServices?.disposeAsync() ?? Promise.resolve())

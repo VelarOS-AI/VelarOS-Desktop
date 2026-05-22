@@ -699,6 +699,14 @@ export interface SystemBrowserSiteChangedEvent {
   navigationHistory?: LooseOptional<BrowserNavigationHistoryRestore>
 }
 
+export interface SystemWorkspaceFilesChangedEvent {
+  kind: 'velaros.systemWorkspaceFilesChanged'
+  rootPath: string
+  paths: string[]
+  sessionIds: string[]
+  changedAt: number
+}
+
 export interface SystemWindowScreenshotResult {
   dataUrl: string
   width: number

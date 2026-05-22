@@ -1,6 +1,7 @@
 import { AppError } from '@shared/error'
 import type {
   AppLocale,
+  SystemOverview,
   SystemWorkspaceGitActionResult,
   SystemWorkspaceGitCommitMessageRequest,
   SystemWorkspaceGitCommitMessageResult,
@@ -16,6 +17,7 @@ import type {
   SystemWorkspaceGitSummary,
   SystemWorkspaceGitSwitchBranchResult,
   WorkspaceGitRemoteAction,
+  WorkspaceRootEntry,
 } from '@shared/types'
 
 import type { ConfigService } from '../../config/Service'
@@ -74,17 +76,7 @@ class WorkspaceGitService {
       userRoots.map((root) => this.getWorkspaceGitSummaryForRoot(sessionId, root.path))
     )
 
-    // 从批量结果中派生 activeSummary，避免额外一次 getWorkspaceGitSummary IPC。
-    // 遵循与 getWorkspaceGitSummary 相同的 fallback 策略：
-    // activeRoot 非 user root 时，fallback 到第一个 user root。
-    const activeUserRootPath = (() => {
-      const activeRoot =
-        toNullable(overview.workspaceRoots.find((r) => r.path === overview.activeWorkspaceRoot))
-      if (activeRoot?.source === 'user' && activeRoot.exists) {
-        return activeRoot.path
-      }
-      return (toNullable(userRoots[0]?.path))
-    })()
+    const activeUserRootPath = toNullable(this.getActiveExistingUserWorkspaceRoot(overview)?.path)
 
     const activeSummary = activeUserRootPath
       ? (toNullable(summaries.find((s) => s.rootPath === activeUserRootPath)))
@@ -167,8 +159,7 @@ class WorkspaceGitService {
    */
   public async getWorkspaceGitSummary(sessionId: string): Promise<SystemWorkspaceGitSummary> {
     const overview = this.systemDomainService.getOverview(sessionId)
-    const activeRoot =
-      toNullable(overview.workspaceRoots.find((root) => root.path === overview.activeWorkspaceRoot))
+    const activeRoot = this.getActiveExistingUserWorkspaceRoot(overview)
     const emptyLineStats = {
       additions: 0,
       deletions: 0,
@@ -176,15 +167,7 @@ class WorkspaceGitService {
       binaryFiles: 0,
     }
 
-    // activeRoot 不是 user root（例如 session 工区）时，fallback 到第一个已注册的 user root。
-    // 这样即使 agent 通过显式 cwd 在非激活工作区写入文件，workspaceVersion 刷新后
-    // git 状态仍能正确反映实际发生变更的 user 项目目录，而不是直接返回空摘要。
-    const effectiveRoot =
-      !activeRoot || activeRoot.source !== 'user' || !activeRoot.exists
-        ? (toNullable(overview.workspaceRoots.find((r) => r.source === 'user' && r.exists)))
-        : activeRoot
-
-    if (!effectiveRoot) {
+    if (!activeRoot) {
       return {
         rootPath: overview.activeWorkspaceRoot,
         repository: false,
@@ -198,7 +181,7 @@ class WorkspaceGitService {
     try {
       const { status, branches, lineStats } = await this.workspaceRootService.runWithRootOverride(
         sessionId,
-        effectiveRoot.path,
+        activeRoot.path,
         async () => ({
           status: await this.workspaceDomainService.getGitStatus(),
           branches: await this.workspaceDomainService.listGitBranches(),
@@ -207,7 +190,7 @@ class WorkspaceGitService {
       )
 
       return {
-        rootPath: effectiveRoot.path,
+        rootPath: activeRoot.path,
         repository: true,
         checkedAt: Date.now(),
         status,
@@ -219,7 +202,7 @@ class WorkspaceGitService {
       // GitStore 会把"不是 Git 仓库"归为 VALIDATION，这里转成空摘要。
       if (appError.code === 'VALIDATION') {
         return {
-          rootPath: effectiveRoot.path,
+          rootPath: activeRoot.path,
           repository: false,
           checkedAt: Date.now(),
           status: null,
@@ -408,14 +391,22 @@ class WorkspaceGitService {
   /** 获取当前活动用户工作区；系统/浏览器 root 不能执行普通 Git UI 操作。 */
   private getActiveUserWorkspaceRoot(sessionId: string, validationMessage: string) {
     const overview = this.systemDomainService.getOverview(sessionId)
-    const activeRoot =
-      toNullable(overview.workspaceRoots.find((root) => root.path === overview.activeWorkspaceRoot))
+    const activeRoot = this.getActiveExistingUserWorkspaceRoot(overview)
 
-    if (!activeRoot || activeRoot.source !== 'user' || !activeRoot.exists) {
+    if (!activeRoot) {
       throw new AppError('VALIDATION', validationMessage)
     }
 
     return activeRoot
+  }
+
+  private getActiveExistingUserWorkspaceRoot(
+    overview: SystemOverview
+  ): Nullable<WorkspaceRootEntry> {
+    const activeRoot =
+      overview.workspaceRoots.find((root) => root.path === overview.activeWorkspaceRoot) || null
+
+    return activeRoot?.source === 'user' && activeRoot.exists ? activeRoot : null
   }
 }
 

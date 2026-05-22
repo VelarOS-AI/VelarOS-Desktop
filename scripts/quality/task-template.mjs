@@ -179,7 +179,7 @@ function buildTaskTemplate(rootDir, run, options) {
     guardrails: [
       'Run in an isolated self-iteration worktree before promotion.',
       'Do not promote automatically unless allowPromotion is true and the quality gate passes.',
-      'Read docs/harness/ai-dev-quality-pipeline.md and docs/modules/testing.md before changing the quality pipeline.',
+      'Read docs/modules/testing.md and docs/harness/documentation-sync.md before changing validation or documentation-sync behavior.',
       'Use qualityAssessment.nextActions as the first repair path when the source run failed.',
       'Rerun the relevant focused suite before rerunning node scripts/quality/run.mjs --changed.',
     ],

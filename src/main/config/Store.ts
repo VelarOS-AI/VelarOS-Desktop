@@ -70,9 +70,6 @@ class ConfigStore {
 
   /** 配置损坏时把现有 settings.json 备份；备份失败不影响主流程。 */
   private backupCurrentSettings(originalError: unknown): void {
-    if (env.VELAROS_RUNTIME_TARGET_CONFIG_READONLY) {
-      return
-    }
     try {
       const currentPath = join(this.configDir, 'settings.json')
       if (!existsSync(currentPath)) {
@@ -88,11 +85,6 @@ class ConfigStore {
 
   /** 写入完整配置；写入前会转换成可持久化结构。 */
   public writeStore(store: ConfigStoreShape): void {
-    if (env.VELAROS_RUNTIME_TARGET_CONFIG_READONLY) {
-      // 运行目标（self-iteration target / runtime target）必须只读，避免把宿主配置写花。
-      this.log.debug('config is readonly in runtime target, skipping write')
-      return
-    }
     // 仅为副作用调用：确保配置目录存在；electron-store 自己不会创建多层父目录。
     storagePathService.getConfigDir()
     this.electronStore.store = this.normalizer.toPersistedStore(store)

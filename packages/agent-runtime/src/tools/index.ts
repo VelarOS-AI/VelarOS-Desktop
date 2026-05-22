@@ -1,5 +1,4 @@
 export type {
-  RuntimeTargetToolCategoryUnavailableReason,
   ToolAccessRuntimeState,
   ToolCategoryAccessDecision,
   ToolCategoryUnavailableReason,

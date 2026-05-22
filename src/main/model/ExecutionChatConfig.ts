@@ -27,8 +27,9 @@ export function resolveExecutionChatConfig(
     }
   }
 
+  const providerRuntimeConfigs = systemConfig.providerRuntimeConfigs ?? []
   const runtimeConfig =
-    systemConfig.providerRuntimeConfigs.find((item) => item.provider === requestProvider) ??
+    providerRuntimeConfigs.find((item) => item.provider === requestProvider) ??
     getDefaultProviderRuntimeConfig(requestProvider)
 
   return {

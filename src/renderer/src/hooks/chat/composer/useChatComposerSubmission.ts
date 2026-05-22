@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 
 import type {
   AgentDeveloperContext,
+  AgentSurfaceId,
   AppLocale,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
@@ -25,6 +26,7 @@ interface SubmitComposerDraftInput {
   promptFeatures: ChatPromptFeatureId[]
   selectedSkillIds: readonly string[]
   workbenchActionRunId: Nullable<string>
+  agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
 }
 
@@ -74,6 +76,7 @@ export function useChatComposerSubmission({
       promptFeatures,
       selectedSkillIds,
       workbenchActionRunId,
+      agentSurfaceId,
       developerContext,
     }: SubmitComposerDraftInput): Promise<boolean> => {
       const violation = getChatComposerDraftLimitViolation({
@@ -94,6 +97,7 @@ export function useChatComposerSubmission({
         orchestratorMode,
         promptFeatures,
         selectedSkillIds: [...selectedSkillIds],
+        agentSurfaceId: toNullable(agentSurfaceId),
         developerContext: toNullable(developerContext),
         isGuidance,
       }

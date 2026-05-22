@@ -2,14 +2,6 @@ import type { z } from 'zod'
 
 import type {
   AgentDeveloperContext,
-  SelfIterationPromoteTargetRequest,
-  SelfIterationPromotionResult,
-  SelfIterationTargetDiagnostic,
-  SelfIterationTargetInspectRequest,
-  SelfIterationTargetProcessState,
-  SelfIterationTargetRuntimeSnapshot,
-  SelfIterationTargetStartRequest,
-  SelfIterationTargetStopRequest,
   SystemActiveProjectInference,
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
@@ -113,23 +105,6 @@ export interface SystemToolSystemApi {
   canStartBackgroundCommands: () => boolean
 }
 
-export interface SystemToolSelfIterationApi {
-  getTargetState: () => SelfIterationTargetProcessState
-  diagnoseTarget: () => SelfIterationTargetDiagnostic
-  startTarget: (
-    request?: Omit<SelfIterationTargetStartRequest, 'workspaceRoot'>
-  ) => Promise<SelfIterationTargetProcessState>
-  stopTarget: (
-    request?: Omit<SelfIterationTargetStopRequest, 'workspaceRoot'>
-  ) => SelfIterationTargetProcessState
-  inspectTarget: (
-    request?: Omit<SelfIterationTargetInspectRequest, 'workspaceRoot'>
-  ) => Promise<SelfIterationTargetRuntimeSnapshot>
-  promoteTarget: (
-    request?: Omit<SelfIterationPromoteTargetRequest, 'workspaceRoot'>
-  ) => Promise<SelfIterationPromotionResult>
-}
-
 export interface SystemToolContext {
   abortSignal: AbortSignal
   developerContext?: LooseOptional<AgentDeveloperContext>
@@ -137,12 +112,10 @@ export interface SystemToolContext {
   codingSession?: SystemToolCodingSessionApi
   workspace: SystemToolWorkspaceApi
   system: SystemToolSystemApi
-  selfIteration?: SystemToolSelfIterationApi
   execution: Nullable<ToolExecutionApi>
 }
 
 export type ToolContext = SystemToolContext
-export type ToolSelfIterationApi = SystemToolSelfIterationApi
 
 export interface VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> {
   description: string

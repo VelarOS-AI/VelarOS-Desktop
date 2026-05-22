@@ -1,4 +1,4 @@
-import { GitBranchIcon, ListChecksIcon } from '@phosphor-icons/react'
+import { ChatCircleTextIcon, GitBranchIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
 import type { ReactElement } from 'react'
 
@@ -66,7 +66,7 @@ export function TopBarPortalContent({
         className={supervisorLaneOpen ? 'bg-muted/55 shadow-none' : 'shadow-none'}
         onClick={onToggleSupervisorLane}
       >
-        <ListChecksIcon size={14} />
+        <ChatCircleTextIcon size={14} />
       </IconButton>
     </Inline>
   )

@@ -7,11 +7,8 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import { type SelfIterationTargetInspector } from '@velaros/agent-runtime'
-
 import { SelfIterationDomainService } from '../../../main/selfIteration/Domain'
 import { type SelfIterationRunStore } from '../../../main/selfIteration/RunStore'
-import { type TargetProcessStore } from '../../../main/selfIteration/TargetProcess'
 import { AppError } from '../../../shared/error'
 import type {
   SelfIterationAppendEventRequest,
@@ -20,7 +17,6 @@ import type {
   SelfIterationRunRecord,
   SelfIterationSnapshot,
   SelfIterationSnapshotRequest,
-  SelfIterationTargetProcessState,
   SelfIterationUpdateRunRequest,
 } from '../../../shared/types'
 
@@ -107,23 +103,6 @@ class FakeSelfIterationRunStore {
   }
 }
 
-const idleTarget: SelfIterationTargetProcessState = {
-  status: 'idle',
-  command: null,
-  cwd: null,
-  workspace: null,
-  pid: null,
-  remoteDebuggingPort: null,
-  startedAt: null,
-  updatedAt: null,
-  exitedAt: null,
-  exitCode: null,
-  signal: null,
-  logPath: null,
-  recentOutput: '',
-  error: null,
-}
-
 function withNodeEnv<T>(value: string, fn: () => T): T {
   const previous = process.env.NODE_ENV
   process.env.NODE_ENV = value
@@ -138,10 +117,7 @@ function withNodeEnv<T>(value: string, fn: () => T): T {
   }
 }
 
-function createService(
-  store: FakeSelfIterationRunStore,
-  target: SelfIterationTargetProcessState = idleTarget
-): SelfIterationDomainService {
+function createService(store: FakeSelfIterationRunStore): SelfIterationDomainService {
   const targetWorkspaceStore = {
     prepare: async () => ({
       mode: 'worktree' as const,
@@ -166,35 +142,8 @@ function createService(
       createdAt: Date.now(),
     }),
   }
-  const targetProcessStore = {
-    start: async () => target,
-    stop: () => target,
-    getState: () => target,
-    dispose: () => undefined,
-  }
-  const targetInspector = {
-    inspect: async () => ({
-      generatedAt: Date.now(),
-      target: idleTarget,
-      debugPort: null,
-      pages: [],
-      selectedPageId: null,
-      title: null,
-      url: null,
-      readyState: null,
-      viewport: null,
-      screenshot: null,
-      domOutline: [],
-      consoleEntries: [],
-      runtimeErrors: [],
-      error: 'Target is idle.',
-    }),
-  }
-
   return new SelfIterationDomainService(
     store as unknown as SelfIterationRunStore,
-    targetProcessStore as unknown as TargetProcessStore,
-    targetInspector as unknown as SelfIterationTargetInspector,
     targetWorkspaceStore as never
   )
 }
@@ -291,7 +240,6 @@ test('SelfIterationDomainService aborts runs through an auditable control result
       workspaceRoot: process.cwd(),
       reason: 'External evaluator stopped this run.',
       requestedBy: 'external-ai',
-      stopTarget: false,
     })
     const abortEvent = store.events.get(run.id)?.[0]
 
@@ -299,7 +247,6 @@ test('SelfIterationDomainService aborts runs through an auditable control result
     assert.equal(result.aborted, true)
     assert.equal(result.run.status, 'aborted')
     assert.equal(result.run.phase, 'paused')
-    assert.equal(result.targetStop.requested, false)
     assert.equal(abortEvent?.kind, 'abort')
     assert.equal(abortEvent?.summary, 'External evaluator stopped this run.')
     assert.equal(abortEvent?.payload.action, 'abort-run')
@@ -334,40 +281,5 @@ test('SelfIterationDomainService is unavailable outside development mode', () =>
         error.code === 'PERMISSION' &&
         error.message.includes('only available in development mode')
     )
-  })
-})
-
-test('SelfIterationDomainService reports stale runtime target watchdog state', () => {
-  withNodeEnv('development', () => {
-    const staleStartedAt = Date.now() - 60_000
-    const staleTarget: SelfIterationTargetProcessState = {
-      ...idleTarget,
-      status: 'starting',
-      command: 'bun run build && electron .',
-      cwd: process.cwd(),
-      pid: 1234,
-      remoteDebuggingPort: 9222,
-      startedAt: staleStartedAt,
-      updatedAt: staleStartedAt,
-      workspace: {
-        mode: 'worktree',
-        sourceRoot: process.cwd(),
-        targetRoot: process.cwd(),
-        branchName: 'self-iteration/run1234',
-        sessionBranchName: 'self-iteration/test-session/main',
-        baseBranch: 'main',
-        baseCommit: 'abc123',
-        dirtySource: false,
-        reused: false,
-        createdAt: staleStartedAt,
-      },
-    }
-    const service = createService(new FakeSelfIterationRunStore(), staleTarget)
-    const diagnostic = service.diagnoseTarget({ workspaceRoot: process.cwd() })
-
-    assert.equal(diagnostic.watchdog.status, 'stale')
-    assert.equal(diagnostic.watchdog.canRestart, true)
-    assert.ok(diagnostic.risks.some((risk) => risk.includes('watchdog threshold')))
-    assert.ok(diagnostic.resumePrompt.includes('Watchdog: stale'))
   })
 })

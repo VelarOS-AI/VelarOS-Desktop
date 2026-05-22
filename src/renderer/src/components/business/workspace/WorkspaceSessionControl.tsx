@@ -1,4 +1,5 @@
 import { CaretDownIcon } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 import type { ReactElement } from 'react'
 
 import { Button } from '@velaros/ui-foundation'
@@ -6,6 +7,13 @@ import { Button } from '@velaros/ui-foundation'
 import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
 import { useWorkspaceSessionRootSwitcher } from '@hooks/workspace/useWorkspaceSessionRootSwitcher'
 import { useI18n } from '@/i18n'
+
+import {
+  getTopBarControlMainButtonClassName,
+  TopBarControlActionGroup,
+  TopBarControlFrame,
+  TopBarControlMain,
+} from '../topbar'
 
 import { WorkspaceSessionAddButton } from './WorkspaceSessionAddButton'
 import {
@@ -18,6 +26,8 @@ import {
 import { WorkspaceSessionFlyout } from './WorkspaceSessionFlyout'
 
 import styles from '@/styles/components/business/workspace/WorkspaceSessionControl.module.css'
+
+const cx = StyleUtils.bindCx(styles)
 
 export interface WorkspaceSessionControlPreviewProps {
   activeLabel?: string
@@ -50,29 +60,33 @@ export function WorkspaceSessionControlPreview({
 
   return (
     <div className={styles.root}>
-      <div className={`${styles.control} ${variant === 'plain' ? styles.controlPlain : ''}`}>
-        <div className={styles.flyout}>
+      <TopBarControlFrame plain={variant === 'plain'} accent={variant !== 'plain'}>
+        <TopBarControlMain className={cx('flyout')}>
           <Button
             variant="ghost"
             size="sm"
-            className={`${styles.trigger} ${variant === 'plain' ? styles.triggerPlain : ''}`}
+            className={getTopBarControlMainButtonClassName(
+              cx('trigger', variant === 'plain' && 'triggerPlain')
+            )}
             aria-disabled={readOnly}
             aria-haspopup="menu"
           >
-            {!readOnly && <CaretDownIcon size={14} className={styles.triggerCaret} />}
             <span className={styles.triggerLabel}>{activeLabel}</span>
             <span className={`${styles.sourceTag} ${sourceClassName}`}>{sourceLabel}</span>
+            {!readOnly && <CaretDownIcon size={14} className={styles.triggerCaret} />}
           </Button>
-        </div>
+        </TopBarControlMain>
 
         {showAddButton && !readOnly && (
-          <WorkspaceSessionAddButton
-            iconOnly
-            label={t('workspace.add')}
-            onClick={() => undefined}
-          />
+          <TopBarControlActionGroup>
+            <WorkspaceSessionAddButton
+              iconOnly
+              label={t('workspace.add')}
+              onClick={() => undefined}
+            />
+          </TopBarControlActionGroup>
         )}
-      </div>
+      </TopBarControlFrame>
     </div>
   )
 }
@@ -152,7 +166,7 @@ export function WorkspaceSessionControl({
 
   return (
     <div className={styles.root}>
-      <div className={`${styles.control} ${variant === 'plain' ? styles.controlPlain : ''}`}>
+      <TopBarControlFrame plain={variant === 'plain'} accent={variant !== 'plain'}>
         <WorkspaceSessionFlyout
           readOnly={readOnly}
           variant={variant}
@@ -173,9 +187,7 @@ export function WorkspaceSessionControl({
         />
 
         {showAddButton && !readOnly && (
-          <>
-            <span className={styles.divider} />
-
+          <TopBarControlActionGroup>
             <WorkspaceSessionAddButton
               disabled={isLoading || isMutating}
               iconOnly
@@ -184,9 +196,9 @@ export function WorkspaceSessionControl({
                 void pickAndAddRoot()
               }}
             />
-          </>
+          </TopBarControlActionGroup>
         )}
-      </div>
+      </TopBarControlFrame>
     </div>
   )
 }

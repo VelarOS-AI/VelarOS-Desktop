@@ -9,7 +9,7 @@
  * 新增环境变量时请在 envalid schema 与 `env` 访问器中各加一处，保持单一真源。
  */
 
-import { bool, cleanEnv, str } from 'envalid'
+import { cleanEnv, str } from 'envalid'
 
 const NodeEnvChoices = ['development', 'production', 'test'] as const
 type NodeEnvValue = (typeof NodeEnvChoices)[number]
@@ -22,28 +22,15 @@ type NodeEnvValue = (typeof NodeEnvChoices)[number]
 export function validateMainProcessEnv(): void {
   cleanEnv(process.env, {
     NODE_ENV: str({ choices: NodeEnvChoices, default: 'production' }),
-    VELAROS_SELF_ITERATION_TARGET: bool({ default: false }),
-    VELAROS_RUNTIME_TARGET: bool({ default: false }),
-    VELAROS_RUNTIME_TARGET_CONFIG_READONLY: bool({ default: false }),
-    VELAROS_SELF_ITERATION_SHARED_CONFIG_DIR: str({ default: '' }),
     VELAROS_SELF_ITERATION_APP_GATEWAY: str({ default: 'auto' }),
     VELAROS_SELF_ITERATION_APP_GATEWAY_HOST: str({ default: '127.0.0.1' }),
     VELAROS_SELF_ITERATION_APP_GATEWAY_PORT: str({ default: '8788' }),
-    VELAROS_RUNTIME_TARGET_SHARED_CONFIG_DIR: str({ default: '' }),
     TAVILY_API_KEY: str({ default: '' }),
     TAVILY_BASE_URL: str({ default: '' }),
     // Token 估算引擎；详见 packages/core/src/utils/tokenizer.ts。
     // 实际读取在 @velaros/core 内 `process.env` 直读，这里仅做启动期类型/选项校验。
     VELAROS_TOKENIZER_ENGINE: str({ choices: ['heuristic', 'tiktoken'], default: 'heuristic' }),
   })
-}
-
-function parseBoolEnv(value: string | undefined): boolean {
-  if (!value) {
-    return false
-  }
-  const normalized = value.trim().toLowerCase()
-  return normalized === '1' || normalized === 'true' || normalized === 'yes' || normalized === 't'
 }
 
 function readStringEnv(value: string | undefined): string {
@@ -64,18 +51,6 @@ export const env = {
     }
     return 'production'
   },
-  get VELAROS_SELF_ITERATION_TARGET(): boolean {
-    return parseBoolEnv(process.env.VELAROS_SELF_ITERATION_TARGET)
-  },
-  get VELAROS_RUNTIME_TARGET(): boolean {
-    return parseBoolEnv(process.env.VELAROS_RUNTIME_TARGET)
-  },
-  get VELAROS_RUNTIME_TARGET_CONFIG_READONLY(): boolean {
-    return parseBoolEnv(process.env.VELAROS_RUNTIME_TARGET_CONFIG_READONLY)
-  },
-  get VELAROS_SELF_ITERATION_SHARED_CONFIG_DIR(): string {
-    return readStringEnv(process.env.VELAROS_SELF_ITERATION_SHARED_CONFIG_DIR)
-  },
   get VELAROS_SELF_ITERATION_APP_GATEWAY(): string {
     return readStringEnv(process.env.VELAROS_SELF_ITERATION_APP_GATEWAY || 'auto')
   },
@@ -84,9 +59,6 @@ export const env = {
   },
   get VELAROS_SELF_ITERATION_APP_GATEWAY_PORT(): string {
     return readStringEnv(process.env.VELAROS_SELF_ITERATION_APP_GATEWAY_PORT || '8788')
-  },
-  get VELAROS_RUNTIME_TARGET_SHARED_CONFIG_DIR(): string {
-    return readStringEnv(process.env.VELAROS_RUNTIME_TARGET_SHARED_CONFIG_DIR)
   },
   get TAVILY_API_KEY(): string {
     return readStringEnv(process.env.TAVILY_API_KEY)

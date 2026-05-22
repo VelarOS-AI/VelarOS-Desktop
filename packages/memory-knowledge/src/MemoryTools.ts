@@ -64,6 +64,11 @@ interface SearchMemoriesInput extends Record<string, unknown> {
   taskKey?: string
 }
 
+interface ArchiveMemoryInput extends Record<string, unknown> {
+  id: string
+  reason?: string
+}
+
 interface MemoryMergeDecision {
   existing: MemoryRecord
   action: 'merged' | 'updated-by-title'
@@ -647,7 +652,36 @@ const getMemory: VelaTool<{ id: string }> = {
     ctx.abortSignal.throwIfAborted()
     // 精确读取用于补全 search_memories 返回的候选详情。
     const memory = await ctx.memory.getMemory(id)
+    if (memory.archived) {
+      throw new Error('该记忆已归档，模型不可见；如需恢复或真删除，请让用户在记忆管理页面处理。')
+    }
     return { memory }
+  },
+}
+
+const archiveMemory: VelaTool<ArchiveMemoryInput> = {
+  description:
+    '把一条记忆归档，作为模型侧的“删除”语义。' +
+    '这是软删除：归档后默认不可见，不参与搜索、召回、画像或自动上下文。' +
+    '不要把归档描述成真删除；真正删除只能由用户在记忆管理页面手动执行。',
+  schema: z.object({
+    id: z.string().min(1).describe('要归档的记忆 id。'),
+    reason: z.string().max(500).optional().describe('可选归档原因，仅用于本次工具结果说明。'),
+  }),
+  permissions: ['memory:write'],
+  capabilities: MemoryWriteCapability,
+  isConcurrencySafe: () => false,
+  execute: async ({ id, reason }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    const memory = await ctx.memory.setMemoryArchived(id, true)
+    return {
+      archived: true,
+      softDelete: true,
+      reason: toNullable(reason),
+      message:
+        '记忆已归档。归档是软删除：该记忆默认不可见，也不会参与搜索、召回、画像或自动上下文；真正删除需要用户在记忆管理页面手动执行。',
+      memory,
+    }
   },
 }
 
@@ -656,4 +690,5 @@ export const memoryTools = {
   save_memory: saveMemory,
   search_memories: searchMemories,
   get_memory: getMemory,
+  archive_memory: archiveMemory,
 }

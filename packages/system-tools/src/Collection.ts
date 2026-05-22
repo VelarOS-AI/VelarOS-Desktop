@@ -2,14 +2,13 @@ import { systemFileTools } from './Files'
 import { systemOverviewTools } from './Overview'
 import { systemProjectTools } from './Projects'
 import { systemRuntimeTools } from './Runtime'
-import { systemSelfIterationTools } from './SelfIteration'
 import { systemWorkspaceTools } from './Workspace'
 
 /**
  * 系统控制工具集合。
  *
  * system-control 类别下的公开工具名在这里汇总；具体实现按 overview/project/runtime/
- * workspace/self-iteration 分模块维护。
+ * workspace 分模块维护。
  *
  * 注意：run_command 已统一到 workspace-execute 类别，system-control 不再重复暴露命令执行器。
  */
@@ -29,6 +28,4 @@ export const systemTools = {
   open_path: systemWorkspaceTools.open_path,
   reveal_path: systemWorkspaceTools.reveal_path,
   open_application: systemWorkspaceTools.open_application,
-  /** 自迭代目标进程管理工具。 */
-  ...systemSelfIterationTools,
 }

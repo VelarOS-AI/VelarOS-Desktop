@@ -146,12 +146,6 @@ const TakeoverActionRouteSpecs: Array<Omit<SelfIterationSupervisorTakeoverAction
     requiredFields: ['workspaceRoot', 'profile'],
   },
   {
-    action: 'request-promotion',
-    method: 'POST',
-    description: '在质量通过后请求 promotion、handoff 或 reject。',
-    requiredFields: ['workspaceRoot', 'decision'],
-  },
-  {
     action: 'abort-run',
     method: 'POST',
     description: '中断当前内部 AI run。',
@@ -319,7 +313,6 @@ function buildTakeoverActionRoutes(taskId: string): SelfIterationSupervisorTakeo
     'provide-approval': `${taskPath}/approval`,
     'record-supervisor-turn': `${taskPath}/supervisor-turn`,
     'record-supervisor-evaluation': `${taskPath}/supervisor-evaluation`,
-    'request-promotion': `${taskPath}/promotion`,
     'run-quality': `${taskPath}/quality`,
     'set-execution-profile': `${taskPath}/execution-profile`,
     'set-permission-profile': `${taskPath}/permission-profile`,
@@ -356,7 +349,7 @@ function nextActionsForTakeover(intent: SelfIterationSupervisorTakeoverIntent): 
     case 'repair':
       return ['先定位内部 AI 卡点，再追加修复指令或提交 repair task。', ...common]
     case 'promote':
-      return ['确认质量证据通过，再通过 request-promotion 执行 promotion 决策。', ...common]
+      return ['确认质量证据通过，记录 supervisor-turn 并交接后续处理。', ...common]
     case 'handoff':
       return ['整理外部 AI 已观察和已执行动作，记录 supervisor-turn 后交接。', ...common]
     default:
@@ -608,13 +601,14 @@ class SelfIterationToolProbeService {
     const hasProjectWorkspace =
       this.dependencies.workspaceRootService.hasActiveProjectRoot(sessionId) &&
       !this.dependencies.workspaceRootService.isBrowserModeActive(sessionId)
+    const thinkingDepth = request.executionProfile?.thinkingDepth ?? systemConfig.thinkingDepth
     const codingSignals = hasProjectWorkspace
       ? await this.dependencies.codingContextCoordinator.collectSignals(messages, {
           maxSteps: request.executionProfile?.maxSteps,
           developerContext: 'self-iteration-workbench',
+          thinkingDepth,
         })
       : null
-    const thinkingDepth = request.executionProfile?.thinkingDepth ?? systemConfig.thinkingDepth
     const maxSteps = this.dependencies.runtimeHelper.getMaxSteps({
       maxSteps: request.executionProfile?.maxSteps,
     })
@@ -730,11 +724,13 @@ class SelfIterationToolProbeService {
     const hasProjectWorkspace =
       this.dependencies.workspaceRootService.hasActiveProjectRoot(sessionId) &&
       !this.dependencies.workspaceRootService.isBrowserModeActive(sessionId)
+    const thinkingDepth = request.executionProfile?.thinkingDepth ?? systemConfig.thinkingDepth
+    const autoMemoryEnabled = systemConfig.memory.autoMemoryEnabled && thinkingDepth !== 'fast'
     const initialToolCategories = [
       ...new Set<ToolCategoryId>([
         ...DefaultEnabledToolCategories,
         ...(hasProjectWorkspace ? WorkspaceBundleMemberIds : []),
-        ...(systemConfig.memory.autoMemoryEnabled ? (['memory'] as const) : []),
+        ...(autoMemoryEnabled ? (['memory'] as const) : []),
         ...getToolCategoriesForPromptFeatures(promptFeatures),
       ]),
     ]
@@ -744,8 +740,8 @@ class SelfIterationToolProbeService {
       initialToolCategories,
       undefined,
       {
-        memoryAutonomyEnabled: systemConfig.memory.autoMemoryEnabled,
-        thinkingDepth: request.executionProfile?.thinkingDepth ?? systemConfig.thinkingDepth,
+        memoryAutonomyEnabled: autoMemoryEnabled,
+        thinkingDepth,
       }
     )
     const resolution = this.dependencies.soloModeProfile.resolve({

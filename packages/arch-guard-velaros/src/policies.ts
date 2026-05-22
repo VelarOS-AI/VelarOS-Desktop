@@ -67,7 +67,6 @@ const VelarosSharedCoreCompatibilityReexports: ReadonlyMap<string, string> = new
     'types/execution.ts',
     'types/index.ts',
     'types/knowledge.ts',
-    'types/runtimeTarget.ts',
     'types/selfIteration.ts',
     'types/skill.ts',
     'types/storage.ts',

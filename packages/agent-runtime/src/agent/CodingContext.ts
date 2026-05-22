@@ -10,12 +10,11 @@ import type {
   MemoryRecord,
   MemorySearchOptions,
   MemorySearchResult,
-  MemoryUpsertInput,
+  ThinkingDepth,
   WorkspaceGitFileStatusEntry,
   WorkspaceVerificationPlan,
 } from '@velaros/core/types'
 
-import type { CodingSessionMemoryCandidate } from './memory'
 import { type AgentMemoryHelper } from './memory'
 
 interface CodingContextSignals {
@@ -52,6 +51,8 @@ interface CodingContextCollectOptions {
   maxSteps?: LooseOptional<number>
   /** 调用来源，用于识别内部工作台探针/短任务。 */
   developerContext?: LooseOptional<AgentDeveloperContext>
+  /** 当前会话思考深度；auto 召回会跟随深度收窄或放大。 */
+  thinkingDepth?: LooseOptional<ThinkingDepth>
 }
 
 type ResolvedCodingContextMemoryMode = Exclude<CodingContextMemoryMode, 'auto'>
@@ -82,7 +83,6 @@ interface CodingContextRecallBudget {
 interface CodingContextMemoryDomain {
   getMemory(id: string): Promise<MemoryRecord>
   searchMemories(query: string, options: MemorySearchOptions): Promise<MemorySearchResult[]>
-  upsertMemory(input: MemoryUpsertInput): Promise<unknown>
 }
 
 interface CodingContextKnowledgeDomain {
@@ -103,19 +103,8 @@ interface CodingContextWorkspaceDomain {
   }): Promise<WorkspaceVerificationPlan>
 }
 
-interface CodingContextMemoryCandidateSource {
-  getMemoryCandidate(): CodingSessionMemoryCandidate
-}
-
-interface PersistCodingMemoriesArgs {
-  initialMessages: ModelMessage[]
-  history: ModelMessage[]
-  codingSession: CodingContextMemoryCandidateSource
-  codingSignals: Nullable<CodingContextSignals>
-}
-
 /**
- * CodingContextCoordinator — 代码任务的“上下文采集 + 记忆持久化”协调器。
+ * CodingContextCoordinator — 代码任务的“上下文采集”协调器。
  *
  * collectSignals：在每轮 prompt 构建之前并行拉取多源信号
  *  - 项目/任务级记忆（MemoryDomain）
@@ -125,11 +114,7 @@ interface PersistCodingMemoriesArgs {
  *  - 建议的 verification plan
  * 任一子查询失败都不会中断主流程，只会让对应字段降级为空数组/null。
  *
- * persistCodingMemories：在 turn 收尾后，由 memoryHelper 决定是否持久化
- *  项目 / 任务 / 会话三个层级的正式记忆；低置信内容会先落成待确认候选。
- *  具体合并/排序由 metadata helper 处理。
- *
- * 设计权衡：本类只关心“何时拉、何时存”，不关心“记忆怎么 ranking”，
+ * 设计权衡：本类只关心“何时拉”，不关心“记忆怎么 ranking”，
  * 这样 ContextCoordinator 可以专心做并发协调与降级。
  */
 class CodingContextCoordinator {
@@ -160,6 +145,7 @@ class CodingContextCoordinator {
       symbolHints: symbolHints.length,
       maxSteps: toNullable(options.maxSteps),
       developerContext: toNullable(options.developerContext),
+      thinkingDepth: toNullable(options.thinkingDepth),
     })
 
     try {
@@ -288,6 +274,7 @@ class CodingContextCoordinator {
     const wantsMemory = this.hasMemoryRecallIntent(promptText)
     const wantsBroadContext = this.hasBroadContextIntent(promptText)
     const requestedMode = options.memoryMode ?? 'auto'
+    const thinkingDepthPolicy = this.resolveThinkingDepthPolicy(options.thinkingDepth)
     if (requestedMode !== 'auto') {
       return this.createCollectionPolicy(
         requestedMode,
@@ -310,6 +297,14 @@ class CodingContextCoordinator {
         reason,
         this.resolveRecallBudget(promptText, memoryMode, wantsMemory, wantsBroadContext)
       )
+
+    if (thinkingDepthPolicy === 'off') {
+      return createPolicy('off', 'thinking-depth-fast')
+    }
+
+    if (thinkingDepthPolicy === 'deep') {
+      return createPolicy('deep', 'thinking-depth-deep')
+    }
 
     if (!wantsMemory && !wantsBroadContext && isTrivialInput) {
       return createPolicy('off', 'trivial-input')
@@ -336,6 +331,20 @@ class CodingContextCoordinator {
     }
 
     return createPolicy(wantsMemory || wantsBroadContext ? 'deep' : 'standard', 'default')
+  }
+
+  private resolveThinkingDepthPolicy(
+    thinkingDepth?: LooseOptional<ThinkingDepth>
+  ): 'normal' | 'off' | 'deep' {
+    switch (thinkingDepth) {
+      case 'fast':
+        return 'off'
+      case 'deep':
+        return 'deep'
+      case 'balanced':
+      default:
+        return 'normal'
+    }
   }
 
   private createCollectionPolicy(
@@ -487,74 +496,6 @@ class CodingContextCoordinator {
     return /探针|冒烟|只读|不要修改|不修改|检查一下|看一下|验证一下|试试看|发个任务|probe|smoke|read[-\s]?only|do\s+not\s+(edit|modify)|no\s+changes/i.test(
       text
     )
-  }
-
-  public async persistMemories({
-    initialMessages,
-    history,
-    codingSession,
-    codingSignals,
-  }: PersistCodingMemoriesArgs): Promise<void> {
-    const candidate = codingSession.getMemoryCandidate()
-    const workspaceRoot = this.workspaceDomainService.getRootPath()
-    const existingProjectMemory = await this.getMemoryByIdOrNull(
-      this.memoryHelper.getProjectMemoryId(workspaceRoot)
-    )
-    const taskMemoryId = this.memoryHelper.getTaskMemoryId(initialMessages, workspaceRoot)
-    const existingTaskMemory = taskMemoryId ? await this.getMemoryByIdOrNull(taskMemoryId) : null
-
-    const buildOptions = {
-      initialMessages,
-      history,
-      candidate,
-      workspaceRoot,
-      taskPathHints: codingSignals?.taskPathHints,
-      structuralPaths: codingSignals?.structuralPaths,
-      symbolHints: codingSignals?.symbolHints,
-      verificationPlan: toNullable(codingSignals?.verificationPlan),
-      existingProjectMemory,
-      existingTaskMemory,
-    }
-    const memoryBundle = this.memoryHelper.buildCodingMemoryBundle(buildOptions)
-    const reviewCandidate = memoryBundle
-      ? null
-      : this.memoryHelper.buildCodingReviewCandidate(buildOptions)
-    if (!memoryBundle && !reviewCandidate) {
-      return
-    }
-
-    const memoryInputs: MemoryUpsertInput[] = memoryBundle
-      ? [
-          memoryBundle.sessionMemory,
-          memoryBundle.projectMemory,
-          ...(memoryBundle.taskMemory ? [memoryBundle.taskMemory] : []),
-        ]
-      : [reviewCandidate].filter((memoryInput): memoryInput is MemoryUpsertInput => !!memoryInput)
-    const saveResults = await Promise.allSettled(
-      memoryInputs.map((memoryInput) => this.memoryDomainService.upsertMemory(memoryInput))
-    )
-
-    const saved = saveResults.filter((result) => result.status === 'fulfilled').length
-    const failedResults = saveResults.filter((result) => result.status === 'rejected')
-
-    if (saved > 0) {
-      this.log.info(
-        memoryBundle ? 'coding memories saved' : 'coding memory review candidate saved',
-        {
-          saved,
-          attempted: memoryInputs.length,
-          changedPaths: candidate.changedPaths.length,
-          verificationStatus: candidate.verificationStatus,
-          reviewState: reviewCandidate?.metadata?.reviewState,
-        }
-      )
-    }
-
-    for (const failure of failedResults) {
-      this.log.warn('failed to save coding memory', {
-        code: AppError.from(failure.reason).code,
-      })
-    }
   }
 
   private async searchRelevantSessionMemories(
@@ -782,10 +723,8 @@ export { CodingContextCoordinator as AgentCodingContextCoordinator }
 export type {
   CodingContextCollectOptions,
   CodingContextKnowledgeDomain,
-  CodingContextMemoryCandidateSource,
   CodingContextMemoryDomain,
   CodingContextMemoryMode,
   CodingContextSignals,
   CodingContextWorkspaceDomain,
-  PersistCodingMemoriesArgs,
 }

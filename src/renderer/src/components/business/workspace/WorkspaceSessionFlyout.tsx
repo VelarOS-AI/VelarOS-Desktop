@@ -1,16 +1,25 @@
 import { type ComponentPropsWithoutRef, type ReactElement, type ReactNode, useState } from 'react'
 import { CaretDownIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
+import { StyleUtils } from '@utils'
 
 import {
   Button,
   CascadingMenu,
   type CascadingMenuRenderProps,
+  HoverRevealRow,
   ScrollArea,
   Stack,
 } from '@velaros/ui-foundation'
 
 import { areBrowserSiteUrlsEquivalent } from '@utils/browser/browserAddress.utils'
 import { useI18n } from '@/i18n'
+
+import {
+  getTopBarControlMainButtonClassName,
+  getTopBarControlMainClassName,
+  getTopBarControlPanelClassName,
+  TopBarControlMain,
+} from '../topbar'
 
 import {
   getBrowserWorkspaceLabel,
@@ -21,6 +30,8 @@ import {
 } from './workspaceSessionControl.shared'
 
 import styles from '@/styles/components/business/workspace/WorkspaceSessionControl.module.css'
+
+const cx = StyleUtils.bindCx(styles)
 
 type WorkspaceDetailKind = 'project' | 'browser'
 
@@ -97,12 +108,13 @@ export function WorkspaceSessionFlyout({
       {...anchorProps}
       variant="ghost"
       size="sm"
-      className={`${styles.trigger} ${variant === 'plain' ? styles.triggerPlain : ''}`}
+      className={getTopBarControlMainButtonClassName(
+        cx('trigger', variant === 'plain' && 'triggerPlain')
+      )}
       aria-disabled={readOnly}
       aria-haspopup="menu"
       title={anchorProps?.title}
     >
-      {!readOnly && <CaretDownIcon size={14} className={styles.triggerCaret} />}
       {shouldShowTriggerLabel && <span className={styles.triggerLabel}>{triggerDisplayLabel}</span>}
       {!!activeBrowserSiteContext && (
         <span className={`${styles.sourceTag} ${styles.sourceTagBrowser}`}>
@@ -116,43 +128,89 @@ export function WorkspaceSessionFlyout({
           {getWorkspaceSourceLabel(activeRootEntry, t)}
         </span>
       )}
+      {!readOnly && <CaretDownIcon size={14} className={styles.triggerCaret} />}
     </Button>
   )
+
+  function renderWorkspaceRevealContent({
+    label,
+    selected = false,
+    sourceClassName,
+    sourceLabel,
+  }: {
+    label: string
+    selected?: boolean
+    sourceClassName?: string
+    sourceLabel?: string
+  }): ReactElement {
+    return (
+      <>
+        <span className={styles.workspaceHoverPreviewLabel}>{label}</span>
+        {sourceLabel && sourceClassName ? (
+          <span
+            className={`${styles.sourceTag} ${sourceClassName} ${styles.workspaceHoverPreviewTag}`}
+          >
+            {sourceLabel}
+          </span>
+        ) : null}
+        {selected ? (
+          <CheckIcon size={12} weight="bold" className={styles.workspaceHoverPreviewCheck} />
+        ) : null}
+      </>
+    )
+  }
 
   const renderSessionRootItem = (menu: CascadingMenuRenderProps): Nullable<ReactElement> => {
     if (!activeSessionRoot) {
       return null
     }
 
-    return (
-      <Button
-        variant="ghost"
-        size="sm"
-        className={`${menu.classes.item} ${styles.menuItemButton}`}
-        data-selected={activeSessionRootSelected ? 'true' : undefined}
-        role="menuitem"
-        aria-current={activeSessionRootSelected ? 'true' : undefined}
-        aria-disabled={activeSessionRootSelected}
-        disabled={isMutating}
-        title={activeSessionRoot.path}
-        onPointerEnter={() => menu.openSubmenu(null)}
-        onFocus={() => menu.openSubmenu(null)}
-        onClick={() => {
-          if (activeSessionRootSelected) {
-            return
-          }
+    const label = t('workspace.sessionRoot')
 
-          menu.close()
-          onSelectRoot(activeSessionRoot.path)
-        }}
+    return (
+      <HoverRevealRow<HTMLButtonElement>
+        disabled={isMutating}
+        revealClassName={styles.workspaceHoverPreview}
+        reveal={renderWorkspaceRevealContent({
+          label,
+          selected: activeSessionRootSelected,
+        })}
       >
-        <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>
-          {t('workspace.sessionRoot')}
-        </span>
-        {activeSessionRootSelected && (
-          <CheckIcon size={12} weight="bold" className={menu.classes.check} />
+        {(hoverRevealProps) => (
+          <Button
+            {...hoverRevealProps}
+            variant="ghost"
+            size="sm"
+            className={`${menu.classes.item} ${styles.menuItemButton}`}
+            data-selected={activeSessionRootSelected ? 'true' : undefined}
+            role="menuitem"
+            aria-current={activeSessionRootSelected ? 'true' : undefined}
+            aria-disabled={activeSessionRootSelected}
+            disabled={isMutating}
+            title={activeSessionRoot.path}
+            onPointerEnter={() => menu.openSubmenu(null)}
+            onFocus={(event) => {
+              hoverRevealProps.onFocus(event)
+              menu.openSubmenu(null)
+            }}
+            onClick={() => {
+              if (activeSessionRootSelected) {
+                return
+              }
+
+              menu.close()
+              onSelectRoot(activeSessionRoot.path)
+            }}
+          >
+            <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>
+              {label}
+            </span>
+            {activeSessionRootSelected && (
+              <CheckIcon size={12} weight="bold" className={menu.classes.check} />
+            )}
+          </Button>
         )}
-      </Button>
+      </HoverRevealRow>
     )
   }
 
@@ -162,86 +220,118 @@ export function WorkspaceSessionFlyout({
 
       {projectRoots.map((root) => {
         const selected = !isBrowserModeActive && root.active
+        const label = getWorkspaceRootDisplayName(root)
+        const sourceLabel = t('workspace.projectRoot')
 
         return (
-          <Button
+          <HoverRevealRow<HTMLButtonElement>
             key={root.path}
-            variant="ghost"
-            size="sm"
-            {...menu.getLeafItemProps<HTMLButtonElement>({
-              className: `${menu.classes.item} ${styles.menuItemButton}`,
-              role: 'menuitem',
-            })}
-            data-selected={selected ? 'true' : undefined}
-            aria-current={selected ? 'true' : undefined}
-            aria-disabled={selected}
             disabled={isMutating}
-            title={root.path}
-            onClick={() => {
-              if (selected) {
-                return
-              }
-
-              menu.close()
-              onSelectRoot(root.path)
-            }}
+            revealClassName={styles.workspaceHoverPreview}
+            reveal={renderWorkspaceRevealContent({
+              label,
+              selected,
+              sourceClassName: styles.sourceTagProject,
+              sourceLabel,
+            })}
           >
-            <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>
-              {getWorkspaceRootDisplayName(root)}
-            </span>
-            <span
-              className={`${styles.sourceTag} ${styles.sourceTagProject} ${styles.menuSourceTag}`}
-            >
-              {t('workspace.projectRoot')}
-            </span>
-            {selected && <CheckIcon size={12} weight="bold" className={menu.classes.check} />}
-          </Button>
+            {(hoverRevealProps) => (
+              <Button
+                {...menu.getLeafItemProps<HTMLButtonElement>({
+                  className: `${menu.classes.item} ${styles.menuItemButton}`,
+                  role: 'menuitem',
+                })}
+                {...hoverRevealProps}
+                variant="ghost"
+                size="sm"
+                data-selected={selected ? 'true' : undefined}
+                aria-current={selected ? 'true' : undefined}
+                aria-disabled={selected}
+                disabled={isMutating}
+                title={root.path}
+                onClick={() => {
+                  if (selected) {
+                    return
+                  }
+
+                  menu.close()
+                  onSelectRoot(root.path)
+                }}
+              >
+                <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>
+                  {label}
+                </span>
+                <span
+                  className={`${styles.sourceTag} ${styles.sourceTagProject} ${styles.menuSourceTag}`}
+                >
+                  {sourceLabel}
+                </span>
+                {selected && <CheckIcon size={12} weight="bold" className={menu.classes.check} />}
+              </Button>
+            )}
+          </HoverRevealRow>
         )
       })}
 
       {browserSiteUrls.map((url) => {
         const active = areBrowserSiteUrlsEquivalent(activeBrowserSiteContext?.url, url)
+        const label = getBrowserWorkspaceLabel(url)
+        const sourceLabel = t('workspace.browserSite')
 
         return (
-          <Button
+          <HoverRevealRow<HTMLButtonElement>
             key={url}
-            variant="ghost"
-            size="sm"
-            {...menu.getLeafItemProps<HTMLButtonElement>({
-              className: `${menu.classes.item} ${styles.menuItemButton}`,
-              role: 'menuitem',
-            })}
-            data-selected={active ? 'true' : undefined}
-            aria-current={active ? 'true' : undefined}
-            aria-disabled={active}
             disabled={isMutating}
-            title={url}
-            onClick={() => {
-              if (active) {
-                return
-              }
-
-              menu.close()
-              onSelectBrowserSite(url)
-            }}
+            revealClassName={styles.workspaceHoverPreview}
+            reveal={renderWorkspaceRevealContent({
+              label,
+              selected: active,
+              sourceClassName: styles.sourceTagBrowser,
+              sourceLabel,
+            })}
           >
-            <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>
-              {getBrowserWorkspaceLabel(url)}
-            </span>
-            <span
-              className={`${styles.sourceTag} ${styles.sourceTagBrowser} ${styles.menuSourceTag}`}
-            >
-              {t('workspace.browserSite')}
-            </span>
-            {active && <CheckIcon size={12} weight="bold" className={menu.classes.check} />}
-          </Button>
+            {(hoverRevealProps) => (
+              <Button
+                {...menu.getLeafItemProps<HTMLButtonElement>({
+                  className: `${menu.classes.item} ${styles.menuItemButton}`,
+                  role: 'menuitem',
+                })}
+                {...hoverRevealProps}
+                variant="ghost"
+                size="sm"
+                data-selected={active ? 'true' : undefined}
+                aria-current={active ? 'true' : undefined}
+                aria-disabled={active}
+                disabled={isMutating}
+                title={url}
+                onClick={() => {
+                  if (active) {
+                    return
+                  }
+
+                  menu.close()
+                  onSelectBrowserSite(url)
+                }}
+              >
+                <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>
+                  {label}
+                </span>
+                <span
+                  className={`${styles.sourceTag} ${styles.sourceTagBrowser} ${styles.menuSourceTag}`}
+                >
+                  {sourceLabel}
+                </span>
+                {active && <CheckIcon size={12} weight="bold" className={menu.classes.check} />}
+              </Button>
+            )}
+          </HoverRevealRow>
         )
       })}
     </>
   )
 
   if (readOnly) {
-    return <div className={styles.flyout}>{trigger()}</div>
+    return <TopBarControlMain className={cx('flyout')}>{trigger()}</TopBarControlMain>
   }
 
   if (!shouldUseGroupedLayout) {
@@ -250,11 +340,10 @@ export function WorkspaceSessionFlyout({
         open={open}
         onOpenChange={setFlyoutOpen}
         activeSubmenuId={null}
-        autoCloseOnPointerLeave
         onActiveSubmenuChange={() => setSelectedDetailKind(null)}
         onCloseSubmenus={() => setSelectedDetailKind(null)}
-        anchorClassName={styles.flyout}
-        className={`${styles.content} ${styles.flatContent}`}
+        anchorClassName={getTopBarControlMainClassName(cx('flyout'))}
+        className={getTopBarControlPanelClassName(cx('content', 'flatContent'))}
         side="bottom"
         align="start"
         sideOffset={10}
@@ -263,9 +352,6 @@ export function WorkspaceSessionFlyout({
           trigger(
             getAnchorProps<HTMLButtonElement>({
               disabled: isMutating,
-              onPointerEnter: () => {
-                setFlyoutOpen(true)
-              },
             })
           )
         }
@@ -288,13 +374,12 @@ export function WorkspaceSessionFlyout({
       open={open}
       onOpenChange={setFlyoutOpen}
       activeSubmenuId={selectedDetailKind}
-      autoCloseOnPointerLeave
       onActiveSubmenuChange={(submenuId) => {
         setSelectedDetailKind(submenuId === 'project' || submenuId === 'browser' ? submenuId : null)
       }}
       onCloseSubmenus={() => setSelectedDetailKind(null)}
-      anchorClassName={styles.flyout}
-      className={styles.content}
+      anchorClassName={getTopBarControlMainClassName(cx('flyout'))}
+      className={getTopBarControlPanelClassName(cx('content'))}
       side="bottom"
       align="start"
       sideOffset={10}
@@ -304,9 +389,6 @@ export function WorkspaceSessionFlyout({
         trigger(
           getAnchorProps<HTMLButtonElement>({
             disabled: isMutating,
-            onPointerEnter: () => {
-              setFlyoutOpen(true)
-            },
           })
         )
       }
@@ -368,68 +450,100 @@ export function WorkspaceSessionFlyout({
                           activeBrowserSiteContext?.url,
                           url
                         )
+                        const label = getBrowserWorkspaceLabel(url)
 
                         return (
-                          <Button
+                          <HoverRevealRow<HTMLButtonElement>
                             key={url}
-                            variant="ghost"
-                            size="sm"
-                            className={`${menu.classes.item} ${styles.menuItemButton}`}
-                            data-selected={active ? 'true' : undefined}
-                            title={url}
-                            role="option"
-                            aria-selected={active}
-                            aria-disabled={active}
                             disabled={isMutating}
-                            onClick={() => {
-                              if (active) {
-                                return
-                              }
-
-                              menu.close()
-                              onSelectBrowserSite(url)
-                            }}
+                            revealClassName={styles.workspaceHoverPreview}
+                            reveal={renderWorkspaceRevealContent({ label, selected: active })}
                           >
-                            <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>
-                              {getBrowserWorkspaceLabel(url)}
-                            </span>
-                            {active && (
-                              <CheckIcon size={12} weight="bold" className={menu.classes.check} />
+                            {(hoverRevealProps) => (
+                              <Button
+                                {...hoverRevealProps}
+                                variant="ghost"
+                                size="sm"
+                                className={`${menu.classes.item} ${styles.menuItemButton}`}
+                                data-selected={active ? 'true' : undefined}
+                                title={url}
+                                role="option"
+                                aria-selected={active}
+                                aria-disabled={active}
+                                disabled={isMutating}
+                                onClick={() => {
+                                  if (active) {
+                                    return
+                                  }
+
+                                  menu.close()
+                                  onSelectBrowserSite(url)
+                                }}
+                              >
+                                <span
+                                  className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}
+                                >
+                                  {label}
+                                </span>
+                                {active && (
+                                  <CheckIcon
+                                    size={12}
+                                    weight="bold"
+                                    className={menu.classes.check}
+                                  />
+                                )}
+                              </Button>
                             )}
-                          </Button>
+                          </HoverRevealRow>
                         )
                       })
                     : projectRoots.map((root) => {
                         const selected = !isBrowserModeActive && root.active
+                        const label = getWorkspaceRootDisplayName(root)
 
                         return (
-                          <Button
+                          <HoverRevealRow<HTMLButtonElement>
                             key={root.path}
-                            variant="ghost"
-                            size="sm"
-                            className={`${menu.classes.item} ${styles.menuItemButton}`}
-                            data-selected={selected ? 'true' : undefined}
-                            title={root.path}
-                            role="option"
-                            aria-selected={selected}
-                            aria-disabled={selected}
                             disabled={isMutating}
-                            onClick={() => {
-                              if (selected) {
-                                return
-                              }
-
-                              menu.close()
-                              onSelectRoot(root.path)
-                            }}
+                            revealClassName={styles.workspaceHoverPreview}
+                            reveal={renderWorkspaceRevealContent({ label, selected })}
                           >
-                            <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>
-                              {getWorkspaceRootDisplayName(root)}
-                            </span>
-                            {selected && (
-                              <CheckIcon size={12} weight="bold" className={menu.classes.check} />
+                            {(hoverRevealProps) => (
+                              <Button
+                                {...hoverRevealProps}
+                                variant="ghost"
+                                size="sm"
+                                className={`${menu.classes.item} ${styles.menuItemButton}`}
+                                data-selected={selected ? 'true' : undefined}
+                                title={root.path}
+                                role="option"
+                                aria-selected={selected}
+                                aria-disabled={selected}
+                                disabled={isMutating}
+                                onClick={() => {
+                                  if (selected) {
+                                    return
+                                  }
+
+                                  menu.close()
+                                  onSelectRoot(root.path)
+                                }}
+                              >
+                                <span
+                                  className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}
+                                >
+                                  {label}
+                                </span>
+                                {selected && (
+                                  <CheckIcon
+                                    size={12}
+                                    weight="bold"
+                                    className={menu.classes.check}
+                                  />
+                                )}
+                              </Button>
                             )}
-                          </Button>
+                          </HoverRevealRow>
                         )
                       })}
                 </Stack>

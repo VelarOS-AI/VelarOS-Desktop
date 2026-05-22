@@ -67,7 +67,6 @@ function createCoordinator(options: {
         bump(`searchMemoriesLimit:${searchOptions.limit ?? 'none'}`)
         return options.memorySearchResults ?? [createSearchMemory('session:1')]
       },
-      upsertMemory: async () => null,
     },
     {
       searchKnowledge: async (_query, searchOptions) => {
@@ -141,6 +140,35 @@ test('CodingContextCoordinator skips semantic recall for trivial chat input', as
   assert.equal(counters.searchKnowledge ?? 0, 0)
 })
 
+test('CodingContextCoordinator disables recall for fast thinking depth', async () => {
+  const counters: Record<string, number> = {}
+  const coordinator = createCoordinator({
+    counters,
+    taskPathHints: ['src/foo.ts'],
+    symbolHints: ['Foo'],
+  })
+
+  const signals = await coordinator.collectSignals(
+    [{ role: 'user', content: '结合之前的记忆，分析 src/foo.ts 的复杂问题。' }],
+    {
+      maxSteps: 12,
+      thinkingDepth: 'fast',
+    }
+  )
+
+  assert.ok(signals)
+  assert.equal(signals.projectMemory, null)
+  assert.equal(signals.taskMemory, null)
+  assert.equal(signals.structuralPaths.length, 0)
+  assert.equal(signals.knowledgeHits.length, 0)
+  assert.equal(signals.codeKnowledgeHits.length, 0)
+  assert.equal(signals.recentSessions.length, 0)
+  assert.equal(counters.getMemory ?? 0, 0)
+  assert.equal(counters.getKernel ?? 0, 0)
+  assert.equal(counters.searchMemories ?? 0, 0)
+  assert.equal(counters.searchKnowledge ?? 0, 0)
+})
+
 test('CodingContextCoordinator uses scoped recall for small path-bound tasks', async () => {
   const counters: Record<string, number> = {}
   const coordinator = createCoordinator({
@@ -206,6 +234,31 @@ test('CodingContextCoordinator keeps deep recall when the prompt asks for memory
 
   assert.equal(counters.getMemory, 2)
   assert.equal(counters.getKernel, 1)
+  assert.equal(counters.searchMemories, 1)
+  assert.equal(counters.searchKnowledge, 2)
+  assert.equal(counters['searchMemoriesLimit:8'], 1)
+  assert.equal(counters['searchKnowledgeLimit:6'], 1)
+  assert.equal(counters['searchKnowledgeLimit:7'], 1)
+})
+
+test('CodingContextCoordinator promotes recall for deep thinking depth', async () => {
+  const counters: Record<string, number> = {}
+  const coordinator = createCoordinator({ counters })
+
+  await coordinator.collectSignals(
+    [
+      {
+        role: 'user',
+        content: '请实现按钮状态文案调整，并保持现有交互一致。这个任务只涉及普通功能实现。',
+      },
+    ],
+    {
+      maxSteps: 12,
+      thinkingDepth: 'deep',
+    }
+  )
+
+  assert.equal(counters.getMemory, 2)
   assert.equal(counters.searchMemories, 1)
   assert.equal(counters.searchKnowledge, 2)
   assert.equal(counters['searchMemoriesLimit:8'], 1)

@@ -12,8 +12,6 @@ import type {
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
   SelfIterationEventRecord,
-  SelfIterationPromoteTargetRequest,
-  SelfIterationPromotionResult,
   SelfIterationRunEventTail,
   SelfIterationRunEventTailRequest,
   SelfIterationRunRecord,
@@ -28,13 +26,6 @@ import type {
   SelfIterationSupervisorRuntimeContextRequest,
   SelfIterationSupervisorTakeoverTurnRequest,
   SelfIterationSupervisorTakeoverTurnResult,
-  SelfIterationTargetDiagnostic,
-  SelfIterationTargetInspectRequest,
-  SelfIterationTargetProcessState,
-  SelfIterationTargetRequest,
-  SelfIterationTargetRuntimeSnapshot,
-  SelfIterationTargetStartRequest,
-  SelfIterationTargetStopRequest,
   SelfIterationTaskEvaluation,
   SelfIterationTaskExecutionRequest,
   SelfIterationTaskExecutionResult,
@@ -71,7 +62,6 @@ const SupervisorControlActions: readonly SelfIterationSupervisorControlAction[] 
   'provide-approval',
   'record-supervisor-turn',
   'record-supervisor-evaluation',
-  'request-promotion',
   'run-quality',
   'set-execution-profile',
   'set-permission-profile',
@@ -485,42 +475,6 @@ class SelfIterationService {
     return this.selfIterationDomainService.updateRun(request)
   }
 
-  /** 启动隔离或 source 模式运行目标。 */
-  public startTarget(
-    request: SelfIterationTargetStartRequest
-  ): Promise<SelfIterationTargetProcessState> {
-    return this.selfIterationDomainService.startTarget(request)
-  }
-
-  /** 停止运行目标。 */
-  public stopTarget(request: SelfIterationTargetStopRequest): SelfIterationTargetProcessState {
-    return this.selfIterationDomainService.stopTarget(request)
-  }
-
-  /** 查询运行目标状态。 */
-  public getTargetState(request: SelfIterationTargetRequest): SelfIterationTargetProcessState {
-    return this.selfIterationDomainService.getTargetState(request)
-  }
-
-  /** 获取运行目标诊断。 */
-  public diagnoseTarget(request: SelfIterationTargetRequest): SelfIterationTargetDiagnostic {
-    return this.selfIterationDomainService.diagnoseTarget(request)
-  }
-
-  /** 采集目标页面 DOM/console/screenshot 快照。 */
-  public inspectTarget(
-    request: SelfIterationTargetInspectRequest
-  ): Promise<SelfIterationTargetRuntimeSnapshot> {
-    return this.selfIterationDomainService.inspectTarget(request)
-  }
-
-  /** 推广目标 worktree 分支。 */
-  public promoteTarget(
-    request: SelfIterationPromoteTargetRequest
-  ): Promise<SelfIterationPromotionResult> {
-    return this.selfIterationDomainService.promoteTarget(request)
-  }
-
   /** 确保 session 主线分支和 worktree 已初始化。 */
   public initSessionBranch(workspaceRoot: string, sessionId: string): Promise<void> {
     return this.selfIterationDomainService.initSessionBranch(workspaceRoot, sessionId)
@@ -534,11 +488,6 @@ class SelfIterationService {
     return this.selfIterationDomainService.getWorktreeStatus(workspaceRoot, sessionId)
   }
 
-  /** 当前运行目标隔离 worktree 是否仍有未合入的 git 变更（相对 HEAD 或 run 分支领先）。 */
-  public getTargetWorktreeHasPendingChanges(request: SelfIterationTargetRequest): Promise<boolean> {
-    return this.selfIterationDomainService.getTargetWorktreeHasPendingChanges(request)
-  }
-
   /** 删除 session worktree 及对应本地分支。 */
   public deleteSessionWorktree(
     workspaceRoot: string,
@@ -548,10 +497,8 @@ class SelfIterationService {
     return this.selfIterationDomainService.deleteSessionWorktree(workspaceRoot, sessionId, force)
   }
 
-  /** 应用退出时释放运行目标。 */
-  public dispose(): void {
-    this.selfIterationDomainService.dispose()
-  }
+  /** 释放自我迭代服务占用的资源。 */
+  public dispose(): void {}
 }
 
 export { SelfIterationService }

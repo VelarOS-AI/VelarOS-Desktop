@@ -23,8 +23,6 @@ import type {
   SelfIterationAbortRunResult,
   SelfIterationAppendEventRequest,
   SelfIterationEventRecord,
-  SelfIterationPromoteTargetRequest,
-  SelfIterationPromotionResult,
   SelfIterationRunEventTail,
   SelfIterationRunEventTailRequest,
   SelfIterationRuntimeContextProbeResult,
@@ -36,12 +34,10 @@ import type {
   SelfIterationSupervisorEventStream,
   SelfIterationSupervisorEventStreamRequest,
   SelfIterationSupervisorProbeToolRequest,
-  SelfIterationSupervisorPromotionDecision,
   SelfIterationSupervisorProvideApprovalRequest,
   SelfIterationSupervisorQualityStatus,
   SelfIterationSupervisorRecordEvaluationRequest,
   SelfIterationSupervisorRecordTurnRequest,
-  SelfIterationSupervisorRequestPromotionRequest,
   SelfIterationSupervisorRunQualityRequest,
   SelfIterationSupervisorRuntimeContextRequest,
   SelfIterationSupervisorSetExecutionProfileRequest,
@@ -101,7 +97,6 @@ const AiManagerSelfIterationActions: readonly SelfIterationSupervisorControlActi
   'provide-approval',
   'record-supervisor-turn',
   'record-supervisor-evaluation',
-  'request-promotion',
   'run-quality',
   'set-execution-profile',
   'set-permission-profile',
@@ -118,7 +113,6 @@ type SelfIterationSupervisorProfileControlAction = Exclude<
   | 'provide-approval'
   | 'record-supervisor-evaluation'
   | 'record-supervisor-turn'
-  | 'request-promotion'
   | 'run-quality'
   | 'takeover-turn'
 >
@@ -205,7 +199,6 @@ interface SelfIterationAppTaskServerServicePort {
     request: SelfIterationSupervisorTakeoverTurnRequest
   ): Promise<SelfIterationSupervisorTakeoverTurnResult>
   abortRun(request: SelfIterationAbortRunRequest): SelfIterationAbortRunResult
-  promoteTarget(request: SelfIterationPromoteTargetRequest): Promise<SelfIterationPromotionResult>
 }
 
 interface SelfIterationAppTaskServerOptions {
@@ -237,12 +230,7 @@ function createSelfIterationAppTaskServerOptionsFromEnv(): SelfIterationAppTaskS
   const mode = env.VELAROS_SELF_ITERATION_APP_GATEWAY.trim().toLowerCase()
   const explicitEnabled = mode === '1' || mode === 'true' || mode === 'on' || mode === 'yes'
   const explicitDisabled = mode === '0' || mode === 'false' || mode === 'off' || mode === 'no'
-  const enabled =
-    !explicitDisabled &&
-    (explicitEnabled ||
-      (env.NODE_ENV === 'development' &&
-        !env.VELAROS_SELF_ITERATION_TARGET &&
-        !env.VELAROS_RUNTIME_TARGET))
+  const enabled = !explicitDisabled && (explicitEnabled || env.NODE_ENV === 'development')
 
   return {
     enabled,
@@ -533,17 +521,6 @@ function matchTaskSupervisorEvaluation(pathname: string): Nullable<string> {
 
 function matchTaskSupervisorEvents(pathname: string): Nullable<string> {
   const match = /^\/tasks\/([^/]+)\/supervisor-events$/.exec(pathname)
-  if (!match) return null
-
-  try {
-    return decodeURIComponent(match[1])
-  } catch (error) {
-    throw new AppError('VALIDATION', 'Invalid URL encoded task id.', error)
-  }
-}
-
-function matchTaskPromotion(pathname: string): Nullable<string> {
-  const match = /^\/tasks\/([^/]+)\/promotion$/.exec(pathname)
   if (!match) return null
 
   try {
@@ -998,10 +975,6 @@ class SelfIterationAppTaskServer {
         const control = this.appendSupervisorEvaluation(url, taskId, body)
         return { kind: control.kind, value: control, nextActions: control.nextActions }
       }
-      case 'request-promotion': {
-        const control = await this.appendSupervisorPromotion(url, taskId, body)
-        return { kind: control.kind, value: control, nextActions: control.nextActions }
-      }
       case 'run-quality': {
         const control = this.appendSupervisorQualityRun(url, taskId, body)
         return { kind: control.kind, value: control, nextActions: control.nextActions }
@@ -1163,7 +1136,6 @@ class SelfIterationAppTaskServer {
           { method: 'POST', path: '/tasks/:taskId/supervisor-turn' },
           { method: 'POST', path: '/tasks/:taskId/supervisor-evaluation' },
           { method: 'POST', path: '/tasks/:taskId/quality' },
-          { method: 'POST', path: '/tasks/:taskId/promotion' },
           { method: 'POST', path: '/tasks/:taskId/execution-profile' },
           { method: 'POST', path: '/tasks/:taskId/permission-profile' },
           { method: 'POST', path: '/tasks/:taskId/plugin-profile' },
@@ -1398,18 +1370,6 @@ class SelfIterationAppTaskServer {
       if (request.method !== 'POST') return methodNotAllowed(response, ['POST'])
       const body = await readJsonBody(request)
       const control = this.appendSupervisorQualityRun(url, qualityTaskId, body)
-      jsonResponse(response, 200, {
-        ok: true,
-        control,
-      })
-      return
-    }
-
-    const promotionTaskId = matchTaskPromotion(url.pathname)
-    if (promotionTaskId) {
-      if (request.method !== 'POST') return methodNotAllowed(response, ['POST'])
-      const body = await readJsonBody(request)
-      const control = await this.appendSupervisorPromotion(url, promotionTaskId, body)
       jsonResponse(response, 200, {
         ok: true,
         control,
@@ -2174,168 +2134,6 @@ class SelfIterationAppTaskServer {
         'Use the recorded quality artifacts to decide whether to repair code, prompts, tools, permissions, or docs.',
       ],
     }
-  }
-
-  private async appendSupervisorPromotion(
-    url: URL,
-    taskId: string,
-    body: Record<string, unknown>
-  ): Promise<SelfIterationSupervisorControlResult> {
-    const workspaceRoot =
-      optionalStringValue(body.workspaceRoot, 'workspaceRoot') ??
-      requireQueryString(url, 'workspaceRoot')
-    const requestedBy = optionalStringValue(body.requestedBy, 'requestedBy') ?? 'external-ai'
-    const decision = requireStringEnumValue<SelfIterationSupervisorPromotionDecision>(
-      body.decision,
-      'decision',
-      ['promote', 'handoff', 'reject']
-    )
-    const reason = optionalStringValue(body.reason, 'reason')
-    const commitMessage = optionalStringValue(body.commitMessage, 'commitMessage')
-    const taskStatus = this.artifactStore.readTaskStatus(workspaceRoot, taskId)
-    const runId = optionalStringValue(body.runId, 'runId') ?? taskStatus.runner.runId
-
-    if (!runId) {
-      throw new AppError(
-        'VALIDATION',
-        'Task has no runId; cannot record or execute supervisor promotion control.'
-      )
-    }
-
-    const promotionRequest: SelfIterationSupervisorRequestPromotionRequest = {
-      taskId,
-      workspaceRoot,
-      runId,
-      requestedBy,
-      decision,
-      reason: toOptional(reason),
-      commitMessage: toOptional(commitMessage),
-    }
-
-    const blockedReason = this.resolvePromotionBlockReason(taskStatus, decision)
-
-    if (decision !== 'promote' || blockedReason) {
-      const status: SelfIterationSupervisorControlResult['status'] = blockedReason
-        ? 'blocked'
-        : 'recorded'
-      const title = blockedReason
-        ? 'Supervisor promotion blocked'
-        : decision === 'handoff'
-          ? 'Supervisor promotion handed off'
-          : 'Supervisor promotion rejected'
-      const summary =
-        blockedReason ??
-        reason ??
-        (decision === 'handoff'
-          ? 'External supervisor handed promotion back to a human or another controller.'
-          : 'External supervisor rejected promotion for this task.')
-      const event = this.service.appendEvent({
-        runId,
-        kind: 'user-command',
-        title,
-        summary,
-        payload: {
-          action: 'request-promotion',
-          taskId,
-          workspaceRoot,
-          requestedBy,
-          delivery: 'ledger-only',
-          decision: promotionRequest.decision,
-          reason: toNullable(promotionRequest.reason),
-          commitMessage: toNullable(promotionRequest.commitMessage),
-          blockedReason: toNullable(blockedReason),
-          allowPromotion: taskStatus.request.allowPromotion,
-          taskStatus: taskStatus.status,
-          evaluationOutcome: taskStatus.evaluation.outcome,
-        },
-      })
-
-      return {
-        schemaVersion: 1,
-        kind: 'velaros.selfIterationSupervisorControlResult',
-        generatedAt: new Date().toISOString(),
-        action: 'request-promotion',
-        taskId,
-        runId,
-        status,
-        delivery: 'ledger-only',
-        event,
-        nextActions: blockedReason
-          ? [
-              'Do not promote this task yet; inspect the blockedReason in the supervisor control event.',
-              'Run a repair or quality control turn, then request promotion again only after the task passes and allowPromotion is true.',
-            ]
-          : [
-              'Use observe_task or POST /runs/events to confirm the promotion decision is visible in the run ledger.',
-              'Continue with an explicit repair, handoff, or new task; the internal AI did not promote itself.',
-            ],
-      }
-    }
-
-    const promoteRequest: SelfIterationPromoteTargetRequest = {
-      workspaceRoot,
-      runId,
-      chatSessionId: taskStatus.runner.sessionId,
-      commitMessage: toOptional(commitMessage),
-    }
-
-    const promotion = await this.service.promoteTarget(promoteRequest)
-    const event = this.service.appendEvent({
-      runId,
-      kind: 'note',
-      title: 'Supervisor promotion executed',
-      summary: `${promotion.branchName} -> ${promotion.sourceBranch ?? 'current branch'}`,
-      payload: {
-        action: 'request-promotion',
-        taskId,
-        workspaceRoot,
-        requestedBy,
-        delivery: 'external-executed',
-        decision: promotionRequest.decision,
-        reason: toNullable(promotionRequest.reason),
-        commitMessage: toNullable(promotionRequest.commitMessage),
-        allowPromotion: taskStatus.request.allowPromotion,
-        taskStatus: taskStatus.status,
-        evaluationOutcome: taskStatus.evaluation.outcome,
-        promotion,
-      },
-    })
-
-    return {
-      schemaVersion: 1,
-      kind: 'velaros.selfIterationSupervisorControlResult',
-      generatedAt: new Date().toISOString(),
-      action: 'request-promotion',
-      taskId,
-      runId,
-      status: 'recorded',
-      delivery: 'external-executed',
-      event,
-      nextActions: [
-        'Review the promotion commit and changedFiles before continuing the next self-iteration loop.',
-        'Record a supervisor turn with the promotion result so the Dev Console lane can show why the external AI accepted the internal AI output.',
-      ],
-    }
-  }
-
-  private resolvePromotionBlockReason(
-    taskStatus: SelfIterationTaskStatus,
-    decision: SelfIterationSupervisorPromotionDecision
-  ): Nullable<string> {
-    if (decision !== 'promote') return null
-    if (!taskStatus.request.allowPromotion) {
-      return 'Task request does not allow promotion.'
-    }
-    if (taskStatus.status !== 'passed') {
-      return `Task status is ${taskStatus.status}; promotion requires passed.`
-    }
-    if (taskStatus.result.status !== 'passed') {
-      return `Task result status is ${taskStatus.result.status}; promotion requires passed.`
-    }
-    if (taskStatus.evaluation.outcome !== 'passed') {
-      return `Task evaluation outcome is ${taskStatus.evaluation.outcome}; promotion requires passed.`
-    }
-    return null
   }
 
   private appendSupervisorApproval(

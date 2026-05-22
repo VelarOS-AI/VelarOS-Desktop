@@ -70,8 +70,6 @@ import type {
   SelfIterationCreateRunRequest,
   SelfIterationEventRecord,
   SelfIterationLedgerChangedEvent,
-  SelfIterationPromoteTargetRequest,
-  SelfIterationPromotionResult,
   SelfIterationRunEventTail,
   SelfIterationRunEventTailRequest,
   SelfIterationRunRecord,
@@ -79,14 +77,6 @@ import type {
   SelfIterationSnapshotRequest,
   SelfIterationSupervisorEventStream,
   SelfIterationSupervisorEventStreamRequest,
-  SelfIterationTargetChangedEvent,
-  SelfIterationTargetDiagnostic,
-  SelfIterationTargetInspectRequest,
-  SelfIterationTargetProcessState,
-  SelfIterationTargetRequest,
-  SelfIterationTargetRuntimeSnapshot,
-  SelfIterationTargetStartRequest,
-  SelfIterationTargetStopRequest,
   SelfIterationTaskExecutionRequest,
   SelfIterationTaskExecutionResult,
   SelfIterationTaskGatewayPlan,
@@ -111,6 +101,7 @@ import type {
   SystemToolInstallRequest,
   SystemToolInstallResult,
   SystemWindowScreenshotResult,
+  SystemWorkspaceFilesChangedEvent,
   SystemWorkspaceGitActionRequest,
   SystemWorkspaceGitActionResult,
   SystemWorkspaceGitCommitMessageResult,
@@ -145,6 +136,7 @@ import type {
   WorkbenchMoveEntryRequest,
   WorkbenchMoveEntryResult,
   WorkbenchProjectAiIndexStatus,
+  WorkbenchProjectAiIndexStatusChangedEvent,
   WorkbenchProjectAiIndexStatusRequest,
   WorkbenchProjectAiRulesRequest,
   WorkbenchProjectAiRulesResult,
@@ -276,6 +268,10 @@ export interface RendererIpcMethodTable {
     request: WorkbenchReportAgentWorkspaceSignalsRequest
   ) => Promise<Result<void>>
   onWorkbenchTerminalOutput: (cb: (event: WorkbenchTerminalOutputEvent) => void) => () => void
+  onWorkbenchProjectAiIndexStatusChanged: (
+    cb: (event: WorkbenchProjectAiIndexStatusChangedEvent) => void
+  ) => () => void
+  onWorkspaceFilesChanged: (cb: (event: SystemWorkspaceFilesChangedEvent) => void) => () => void
   createSelfIterationRun: (
     request: SelfIterationCreateRunRequest
   ) => Promise<Result<SelfIterationRunRecord>>
@@ -296,7 +292,6 @@ export interface RendererIpcMethodTable {
   ) => Promise<Result<AiManagerActionHistory>>
   onAiManagerHistoryChanged: (cb: (event: AiManagerHistoryChangedEvent) => void) => () => void
   onSelfIterationLedgerChanged: (cb: (event: SelfIterationLedgerChangedEvent) => void) => () => void
-  onSelfIterationTargetChanged: (cb: (event: SelfIterationTargetChangedEvent) => void) => () => void
   getSelfIterationSnapshot: (
     request: SelfIterationSnapshotRequest
   ) => Promise<Result<SelfIterationSnapshot>>
@@ -315,27 +310,6 @@ export interface RendererIpcMethodTable {
   updateSelfIterationRun: (
     request: SelfIterationUpdateRunRequest
   ) => Promise<Result<SelfIterationRunRecord>>
-  startSelfIterationTarget: (
-    request: SelfIterationTargetStartRequest
-  ) => Promise<Result<SelfIterationTargetProcessState>>
-  stopSelfIterationTarget: (
-    request: SelfIterationTargetStopRequest
-  ) => Promise<Result<SelfIterationTargetProcessState>>
-  getSelfIterationTargetState: (
-    request: SelfIterationTargetRequest
-  ) => Promise<Result<SelfIterationTargetProcessState>>
-  diagnoseSelfIterationTarget: (
-    request: SelfIterationTargetRequest
-  ) => Promise<Result<SelfIterationTargetDiagnostic>>
-  inspectSelfIterationTarget: (
-    request: SelfIterationTargetInspectRequest
-  ) => Promise<Result<SelfIterationTargetRuntimeSnapshot>>
-  promoteSelfIterationTarget: (
-    request: SelfIterationPromoteTargetRequest
-  ) => Promise<Result<SelfIterationPromotionResult>>
-  getSelfIterationTargetWorktreeHasPendingChanges: (
-    request: SelfIterationTargetRequest
-  ) => Promise<Result<boolean>>
   initSessionBranch: (request: {
     workspaceRoot: string
     sessionId: string
@@ -576,6 +550,7 @@ export interface RendererIpcApi {
     | 'writeWorkbenchTerminalInput'
     | 'onWorkbenchRunCommandOutput'
     | 'onWorkbenchTerminalOutput'
+    | 'onWorkbenchProjectAiIndexStatusChanged'
     | 'indexWorkbenchProject'
     | 'startWorkbenchProjectAiIndex'
     | 'getWorkbenchProjectAiIndexStatus'
@@ -591,6 +566,7 @@ export interface RendererIpcApi {
     | 'enterBrowserSite'
     | 'leaveBrowserSite'
     | 'onBrowserSiteChanged'
+    | 'onWorkspaceFilesChanged'
     | 'rescanProjectDiscovery'
     | 'openPath'
     | 'revealPath'
@@ -660,15 +636,7 @@ export interface RendererIpcApi {
     | 'getAiManagerActionHistory'
     | 'onAiManagerHistoryChanged'
     | 'onSelfIterationLedgerChanged'
-    | 'onSelfIterationTargetChanged'
     | 'updateSelfIterationRun'
-    | 'getSelfIterationTargetState'
-    | 'diagnoseSelfIterationTarget'
-    | 'startSelfIterationTarget'
-    | 'stopSelfIterationTarget'
-    | 'inspectSelfIterationTarget'
-    | 'promoteSelfIterationTarget'
-    | 'getSelfIterationTargetWorktreeHasPendingChanges'
     | 'initSessionBranch'
     | 'getWorktreeStatus'
     | 'deleteWorktree'

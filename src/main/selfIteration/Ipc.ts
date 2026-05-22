@@ -11,8 +11,6 @@ import type {
   SelfIterationAppendEventRequest,
   SelfIterationCreateRunRequest,
   SelfIterationEventRecord,
-  SelfIterationPromoteTargetRequest,
-  SelfIterationPromotionResult,
   SelfIterationRunEventTail,
   SelfIterationRunEventTailRequest,
   SelfIterationRunRecord,
@@ -20,13 +18,6 @@ import type {
   SelfIterationSnapshotRequest,
   SelfIterationSupervisorEventStream,
   SelfIterationSupervisorEventStreamRequest,
-  SelfIterationTargetDiagnostic,
-  SelfIterationTargetInspectRequest,
-  SelfIterationTargetProcessState,
-  SelfIterationTargetRequest,
-  SelfIterationTargetRuntimeSnapshot,
-  SelfIterationTargetStartRequest,
-  SelfIterationTargetStopRequest,
   SelfIterationTaskExecutionRequest,
   SelfIterationTaskExecutionResult,
   SelfIterationTaskGatewayPlan,
@@ -48,7 +39,7 @@ class SelfIterationIpc extends IpcEndpoint {
     super()
   }
 
-  /** 注册自迭代账本、运行目标检查和推广相关通道。 */
+  /** 注册自迭代账本相关通道。 */
   protected registerHandlers(): void {
     this.registerSelfIterationPushEvents()
     this.handleResult(
@@ -119,50 +110,6 @@ class SelfIterationIpc extends IpcEndpoint {
         this.selfIterationService.updateRun(request)
     )
     this.handleResult(
-      IpcChannel.SelfIteration_StartTarget,
-      (
-        _event,
-        request: SelfIterationTargetStartRequest
-      ): Promise<SelfIterationTargetProcessState> =>
-        // 启动目标可能创建 worktree、spawn Electron 进程，必须用 Result 捕获错误。
-        this.selfIterationService.startTarget(request)
-    )
-    this.handleResult(
-      IpcChannel.SelfIteration_StopTarget,
-      (_event, request: SelfIterationTargetStopRequest): SelfIterationTargetProcessState =>
-        this.selfIterationService.stopTarget(request)
-    )
-    this.handleResult(
-      IpcChannel.SelfIteration_GetTargetState,
-      (_event, request: SelfIterationTargetRequest): SelfIterationTargetProcessState =>
-        this.selfIterationService.getTargetState(request)
-    )
-    this.handleResult(
-      IpcChannel.SelfIteration_DiagnoseTarget,
-      (_event, request: SelfIterationTargetRequest): SelfIterationTargetDiagnostic =>
-        this.selfIterationService.diagnoseTarget(request)
-    )
-    this.handleResult(
-      IpcChannel.SelfIteration_InspectTarget,
-      (
-        _event,
-        request: SelfIterationTargetInspectRequest
-      ): Promise<SelfIterationTargetRuntimeSnapshot> =>
-        // inspectTarget 会通过 CDP 采集 DOM/console/screenshot。
-        this.selfIterationService.inspectTarget(request)
-    )
-    this.handleResult(
-      IpcChannel.SelfIteration_PromoteTarget,
-      (_event, request: SelfIterationPromoteTargetRequest): Promise<SelfIterationPromotionResult> =>
-        // promote 会 squash merge 到 session 主线分支，失败要完整返回给 UI。
-        this.selfIterationService.promoteTarget(request)
-    )
-    this.handleResult(
-      IpcChannel.SelfIteration_GetTargetWorktreeHasPendingChanges,
-      (_event, request: SelfIterationTargetRequest): Promise<boolean> =>
-        this.selfIterationService.getTargetWorktreeHasPendingChanges(request)
-    )
-    this.handleResult(
       IpcChannel.SelfIteration_InitSessionBranch,
       (_event, request: { workspaceRoot: string; sessionId: string }): Promise<void> =>
         this.selfIterationService.initSessionBranch(request.workspaceRoot, request.sessionId)
@@ -195,9 +142,6 @@ class SelfIterationIpc extends IpcEndpoint {
     })
     selfIterationEventBus.subscribeLedger((event) => {
       this.sendToAllWindows(IpcChannel.SelfIteration_LedgerChanged, event)
-    })
-    selfIterationEventBus.subscribeTarget((event) => {
-      this.sendToAllWindows(IpcChannel.SelfIteration_TargetChanged, event)
     })
   }
 

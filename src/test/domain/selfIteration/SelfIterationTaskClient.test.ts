@@ -607,7 +607,6 @@ test('self-iteration task-tools lists MCP-style supervisor tools', async () => {
     payload.tools.some((tool) => tool.name === 'velaros_self_iteration_record_supervisor_turn')
   )
   assert.ok(payload.tools.some((tool) => tool.name === 'velaros_self_iteration_run_quality'))
-  assert.ok(payload.tools.some((tool) => tool.name === 'velaros_self_iteration_promote_or_handoff'))
   assert.ok(payload.tools.some((tool) => tool.name === 'velaros_self_iteration_abort_run'))
   assert.ok(executionProfileSchema)
   assert.deepEqual(executionProfileSchema.required, ['agentMode'])
@@ -700,7 +699,6 @@ test('self-iteration task-client appends supervisor messages through app gateway
       if (profileMatch) {
         const actionByPath: Record<string, string> = {
           approval: 'provide-approval',
-          promotion: 'request-promotion',
           'supervisor-turn': 'record-supervisor-turn',
           'execution-profile': 'set-execution-profile',
           'permission-profile': 'set-permission-profile',
@@ -991,63 +989,6 @@ test('self-iteration task-client appends supervisor messages through app gateway
       allowInactivePluginSuggestions: true,
     })
 
-    const promotionOutput = await runTaskClient([
-      'promote-or-handoff',
-      '--url',
-      url,
-      '--workspace-root',
-      workspaceRoot,
-      '--task-id',
-      'self-task-client',
-      '--decision',
-      'handoff',
-      '--reason',
-      '交给外部 supervisor 做最终 promotion 判断。',
-      '--requested-by',
-      'external-ai',
-      '--json',
-    ])
-    const promotionPayload = JSON.parse(promotionOutput) as {
-      control: {
-        action: string
-      }
-    }
-
-    assert.equal(promotionPayload.control.action, 'request-promotion')
-    assert.equal(seenBodies.length, 8)
-    assert.equal(seenBodies[7].decision, 'handoff')
-    assert.equal(seenBodies[7].reason, '交给外部 supervisor 做最终 promotion 判断。')
-
-    writeFileSync(
-      toolInputPath,
-      JSON.stringify({
-        url,
-        workspaceRoot,
-        taskId: 'self-task-client',
-        decision: 'reject',
-        reason: '工具入口确认暂不推广。',
-        requestedBy: 'external-ai',
-      })
-    )
-    const promotionToolOutput = await runTaskTools([
-      'call',
-      '--name',
-      'velaros_self_iteration_promote_or_handoff',
-      '--input',
-      toolInputPath,
-      '--json',
-    ])
-    const promotionToolPayload = JSON.parse(promotionToolOutput) as {
-      output: {
-        control: {
-          action: string
-        }
-      }
-    }
-
-    assert.equal(promotionToolPayload.output.control.action, 'request-promotion')
-    assert.equal(seenBodies.length, 9)
-    assert.equal(seenBodies[8].decision, 'reject')
   } finally {
     await new Promise<void>((resolveClose) => {
       server.close(() => resolveClose())

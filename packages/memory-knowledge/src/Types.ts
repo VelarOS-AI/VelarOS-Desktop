@@ -94,6 +94,7 @@ export interface MemoryKnowledgeMemoryApi {
   getMemory: (id: string) => Promise<MemoryRecord>
   listMemories: (options?: MemoryListOptions) => Promise<MemoryRecord[]>
   searchMemories: (query: string, options?: MemorySearchOptions) => Promise<MemorySearchResult[]>
+  setMemoryArchived: (id: string, archived: boolean) => Promise<MemoryRecord>
 }
 
 export interface MemoryKnowledgeKnowledgeApi {

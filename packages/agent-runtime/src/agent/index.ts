@@ -1,19 +1,16 @@
 export type {
   CodingContextCollectOptions,
   CodingContextKnowledgeDomain,
-  CodingContextMemoryCandidateSource,
   CodingContextMemoryDomain,
   CodingContextMemoryMode,
   CodingContextSignals,
   CodingContextWorkspaceDomain,
-  PersistCodingMemoriesArgs,
 } from './CodingContext'
 export {
   CodingContextCoordinator as AgentCodingContextCoordinator,
   CodingContextCoordinator,
 } from './CodingContext'
 export type {
-  CodingSessionMemoryCandidate,
   CodingSessionToolCategoryToolNames,
   CodingSessionToolContext,
   CodingSessionTrackerOptions,

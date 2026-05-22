@@ -1,0 +1,342 @@
+import { DefaultEnabledToolCategories, WorkspaceBundleMemberIds } from '@velaros/agent-runtime'
+
+import { getToolCategoriesForPromptFeatures } from '@shared/constants/promptFeatures'
+import type {
+  AgentDeveloperContext,
+  AgentSurfaceId,
+  ChatPromptFeatureId,
+  ThinkingDepth,
+  ToolCategoryId,
+} from '@shared/types'
+
+type AgentPromptProfileId =
+  | 'chat-default'
+  | 'memory-management'
+  | 'workbench-coding'
+  | 'dev-console-supervision'
+  | 'browser-control'
+
+type AgentContextCollectorId =
+  | 'chat-history'
+  | 'memory-page-state'
+  | 'workbench-project'
+  | 'dev-console-run'
+  | 'browser-page-state'
+
+interface AgentSurfaceToolPolicy {
+  baseCategories: readonly ToolCategoryId[]
+  allowedCategories?: readonly ToolCategoryId[]
+  includeWorkspaceBundleWhenActive: boolean
+  includeMemoryWhenAutoEnabled: boolean
+  includePromptFeatureCategories: boolean
+  restoreApprovedCategories: boolean
+}
+
+interface AgentSurfaceContextPolicy {
+  collectors: readonly AgentContextCollectorId[]
+  includeCodingSignals: boolean
+  includeWorkspaceSignals: boolean
+  includeBrowserSignals: boolean
+}
+
+interface AgentSurfaceMemoryPolicy {
+  allowAutoRecall: boolean
+  allowAutoWrite: boolean
+  allowArchive: boolean
+}
+
+interface AgentSurfaceModelPolicy {
+  allowTeamMode: boolean
+  allowOrchestratorMode: boolean
+}
+
+interface AgentSurfaceUnsupportedBehavior {
+  message: string
+}
+
+interface AgentSurfaceProfile {
+  id: AgentSurfaceId
+  label: string
+  sessionNamespace: string
+  defaultPromptProfile: AgentPromptProfileId
+  toolPolicy: AgentSurfaceToolPolicy
+  contextPolicy: AgentSurfaceContextPolicy
+  memoryPolicy: AgentSurfaceMemoryPolicy
+  modelPolicy: AgentSurfaceModelPolicy
+  unsupportedBehavior: AgentSurfaceUnsupportedBehavior
+}
+
+interface ResolveAgentSurfaceInput {
+  agentSurfaceId?: LooseOptional<AgentSurfaceId>
+  developerContext?: LooseOptional<AgentDeveloperContext>
+}
+
+interface DeriveSurfaceRunPolicyInput {
+  profile: AgentSurfaceProfile
+  hasProjectWorkspace: boolean
+  promptFeatures: readonly ChatPromptFeatureId[]
+  previousApprovedCategories: readonly ToolCategoryId[]
+  systemAutoMemoryEnabled: boolean
+  thinkingDepth: ThinkingDepth
+}
+
+interface DerivedAgentSurfaceRunPolicy {
+  initialToolCategories: ToolCategoryId[]
+  initialPromptFeatures: ChatPromptFeatureId[]
+  restoredApprovedCategories: ToolCategoryId[]
+  allowedToolCategories?: ToolCategoryId[]
+  memoryAutonomyEnabled: boolean
+  shouldCollectCodingContext: boolean
+}
+
+const ChatLikeToolPolicy: AgentSurfaceToolPolicy = {
+  baseCategories: DefaultEnabledToolCategories,
+  includeWorkspaceBundleWhenActive: true,
+  includeMemoryWhenAutoEnabled: true,
+  includePromptFeatureCategories: true,
+  restoreApprovedCategories: true,
+}
+
+const ChatLikeContextPolicy: AgentSurfaceContextPolicy = {
+  collectors: ['chat-history'],
+  includeCodingSignals: true,
+  includeWorkspaceSignals: true,
+  includeBrowserSignals: true,
+}
+
+const ChatLikeMemoryPolicy: AgentSurfaceMemoryPolicy = {
+  allowAutoRecall: true,
+  allowAutoWrite: true,
+  allowArchive: false,
+}
+
+const ChatLikeModelPolicy: AgentSurfaceModelPolicy = {
+  allowTeamMode: true,
+  allowOrchestratorMode: true,
+}
+
+const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
+  chat: {
+    id: 'chat',
+    label: 'Chat',
+    sessionNamespace: 'chat',
+    defaultPromptProfile: 'chat-default',
+    toolPolicy: ChatLikeToolPolicy,
+    contextPolicy: ChatLikeContextPolicy,
+    memoryPolicy: ChatLikeMemoryPolicy,
+    modelPolicy: ChatLikeModelPolicy,
+    unsupportedBehavior: {
+      message: '当前聊天场景支持完整 AI 能力。',
+    },
+  },
+  'memory-manager': {
+    id: 'memory-manager',
+    label: 'Memory Manager',
+    sessionNamespace: 'memory-manager',
+    defaultPromptProfile: 'memory-management',
+    toolPolicy: {
+      baseCategories: ['memory'],
+      allowedCategories: ['memory'],
+      includeWorkspaceBundleWhenActive: false,
+      includeMemoryWhenAutoEnabled: false,
+      includePromptFeatureCategories: false,
+      restoreApprovedCategories: false,
+    },
+    contextPolicy: {
+      collectors: ['memory-page-state'],
+      includeCodingSignals: false,
+      includeWorkspaceSignals: false,
+      includeBrowserSignals: false,
+    },
+    memoryPolicy: {
+      allowAutoRecall: false,
+      allowAutoWrite: false,
+      allowArchive: true,
+    },
+    modelPolicy: {
+      allowTeamMode: false,
+      allowOrchestratorMode: false,
+    },
+    unsupportedBehavior: {
+      message: '当前记忆管理场景只支持检索、读取、保存、合并和归档记忆。',
+    },
+  },
+  'workbench-ai': {
+    id: 'workbench-ai',
+    label: 'Workbench AI',
+    sessionNamespace: 'workbench-ai',
+    defaultPromptProfile: 'workbench-coding',
+    toolPolicy: {
+      baseCategories: ['general', ...WorkspaceBundleMemberIds, 'memory'],
+      allowedCategories: ['general', ...WorkspaceBundleMemberIds, 'memory', 'knowledge'],
+      includeWorkspaceBundleWhenActive: false,
+      includeMemoryWhenAutoEnabled: false,
+      includePromptFeatureCategories: false,
+      restoreApprovedCategories: true,
+    },
+    contextPolicy: {
+      collectors: ['workbench-project'],
+      includeCodingSignals: true,
+      includeWorkspaceSignals: true,
+      includeBrowserSignals: false,
+    },
+    memoryPolicy: ChatLikeMemoryPolicy,
+    modelPolicy: {
+      allowTeamMode: false,
+      allowOrchestratorMode: true,
+    },
+    unsupportedBehavior: {
+      message: '当前 Workbench AI 场景只支持当前项目内的理解、编辑、运行和验证。',
+    },
+  },
+  'dev-console': {
+    id: 'dev-console',
+    label: 'Dev Console',
+    sessionNamespace: 'dev-console',
+    defaultPromptProfile: 'dev-console-supervision',
+    toolPolicy: ChatLikeToolPolicy,
+    contextPolicy: {
+      collectors: ['dev-console-run'],
+      includeCodingSignals: true,
+      includeWorkspaceSignals: true,
+      includeBrowserSignals: true,
+    },
+    memoryPolicy: ChatLikeMemoryPolicy,
+    modelPolicy: ChatLikeModelPolicy,
+    unsupportedBehavior: {
+      message: '当前开发控制台场景用于可审计地观察和驱动内部 AI。',
+    },
+  },
+  'browser-control': {
+    id: 'browser-control',
+    label: 'Browser Control',
+    sessionNamespace: 'browser-control',
+    defaultPromptProfile: 'browser-control',
+    toolPolicy: {
+      baseCategories: ['browser'],
+      allowedCategories: ['browser'],
+      includeWorkspaceBundleWhenActive: false,
+      includeMemoryWhenAutoEnabled: false,
+      includePromptFeatureCategories: false,
+      restoreApprovedCategories: false,
+    },
+    contextPolicy: {
+      collectors: ['browser-page-state'],
+      includeCodingSignals: false,
+      includeWorkspaceSignals: false,
+      includeBrowserSignals: true,
+    },
+    memoryPolicy: {
+      allowAutoRecall: false,
+      allowAutoWrite: false,
+      allowArchive: false,
+    },
+    modelPolicy: {
+      allowTeamMode: false,
+      allowOrchestratorMode: false,
+    },
+    unsupportedBehavior: {
+      message: '当前浏览器控制场景只支持受控网页观察和操作。',
+    },
+  },
+}
+
+function resolveAgentSurfaceId(input: ResolveAgentSurfaceInput): AgentSurfaceId {
+  if (input.agentSurfaceId) {
+    return input.agentSurfaceId
+  }
+
+  if (input.developerContext === 'memory-manager') {
+    return 'memory-manager'
+  }
+
+  if (input.developerContext === 'self-iteration-workbench') {
+    return 'dev-console'
+  }
+
+  return 'chat'
+}
+
+function uniqueToolCategories(categories: readonly ToolCategoryId[]): ToolCategoryId[] {
+  return [...new Set(categories)]
+}
+
+function isCategoryAllowed(
+  categoryId: ToolCategoryId,
+  allowedCategories: LooseOptional<readonly ToolCategoryId[]>
+): boolean {
+  return !allowedCategories || allowedCategories.includes(categoryId)
+}
+
+function deriveAgentSurfaceRunPolicy({
+  profile,
+  hasProjectWorkspace,
+  promptFeatures,
+  previousApprovedCategories,
+  systemAutoMemoryEnabled,
+  thinkingDepth,
+}: DeriveSurfaceRunPolicyInput): DerivedAgentSurfaceRunPolicy {
+  const allowedCategories = profile.toolPolicy.allowedCategories
+  const memoryAutonomyEnabled =
+    profile.memoryPolicy.allowAutoWrite && systemAutoMemoryEnabled && thinkingDepth !== 'fast'
+  const initialPromptFeatures = profile.toolPolicy.includePromptFeatureCategories
+    ? [...promptFeatures]
+    : []
+  const restoredApprovedCategories = profile.toolPolicy.restoreApprovedCategories
+    ? previousApprovedCategories.filter(
+        (categoryId) =>
+          isCategoryAllowed(categoryId, allowedCategories) &&
+          (thinkingDepth !== 'fast' || categoryId !== 'memory')
+      )
+    : []
+  const initialToolCategories = uniqueToolCategories(
+    [
+      ...profile.toolPolicy.baseCategories,
+      ...(profile.toolPolicy.includeWorkspaceBundleWhenActive && hasProjectWorkspace
+        ? WorkspaceBundleMemberIds
+        : []),
+      ...(profile.toolPolicy.includeMemoryWhenAutoEnabled && memoryAutonomyEnabled
+        ? (['memory'] as const)
+        : []),
+      ...(profile.toolPolicy.includePromptFeatureCategories
+        ? getToolCategoriesForPromptFeatures(initialPromptFeatures)
+        : []),
+      ...restoredApprovedCategories,
+    ].filter((categoryId) => isCategoryAllowed(categoryId, allowedCategories))
+  )
+
+  return {
+    initialToolCategories,
+    initialPromptFeatures,
+    restoredApprovedCategories,
+    allowedToolCategories: allowedCategories ? [...allowedCategories] : undefined,
+    memoryAutonomyEnabled,
+    shouldCollectCodingContext:
+      profile.contextPolicy.includeCodingSignals &&
+      profile.contextPolicy.includeWorkspaceSignals &&
+      hasProjectWorkspace,
+  }
+}
+
+/** 统一解析各个 AI 场景的 profile，并派生运行期策略。 */
+class AgentSurfaceRegistry {
+  /** 根据显式 surface id 或迁移期 developerContext 解析场景 profile。 */
+  public static resolve(input: ResolveAgentSurfaceInput): AgentSurfaceProfile {
+    return AgentSurfaceProfiles[resolveAgentSurfaceId(input)]
+  }
+
+  /** 将场景 profile、项目状态和会话状态合成为单次运行策略。 */
+  public static deriveRunPolicy(input: DeriveSurfaceRunPolicyInput): DerivedAgentSurfaceRunPolicy {
+    return deriveAgentSurfaceRunPolicy(input)
+  }
+
+  public static get profiles(): Readonly<Record<AgentSurfaceId, AgentSurfaceProfile>> {
+    return AgentSurfaceProfiles
+  }
+}
+
+export {
+  type AgentSurfaceProfile,
+  AgentSurfaceRegistry,
+  type DerivedAgentSurfaceRunPolicy,
+}

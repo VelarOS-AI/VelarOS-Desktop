@@ -8,6 +8,7 @@ import type {
 } from '@velaros/core/types'
 
 interface ToolRegistryCodingSession {
+  isToolCategoryAllowed?: (categoryId: ToolCategoryId) => boolean
   hasToolCategoryAccess(categoryId: ToolCategoryId): boolean
   hasPromptFeatureAccess?: (feature: ChatPromptFeatureId) => boolean
 }

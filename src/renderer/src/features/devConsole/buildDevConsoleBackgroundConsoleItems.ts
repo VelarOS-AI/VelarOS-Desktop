@@ -1,4 +1,4 @@
-import type { SelfIterationEventRecord, SelfIterationTargetDiagnostic, SelfIterationTargetProcessState } from '@shared/types'
+import type { SelfIterationEventRecord } from '@shared/types'
 import type { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { ChatTraceTone, TraceTurnActivitySummary } from '@utils/chat/chatTrace.utils'
 import type { BackgroundConsoleItem, BackgroundConsoleTone } from '@/features/devConsole/components/BackgroundConsoleOverlay'
@@ -23,22 +23,6 @@ function toneForTraceActivity(tone: ChatTraceTone): BackgroundConsoleTone {
 
 type Translate = ReturnType<typeof useStableGlobalMessageTranslate>['t']
 
-function toneForTargetStatus(status: SelfIterationTargetProcessState['status']): BackgroundConsoleTone {
-  if (status === 'failed') {
-    return 'error'
-  }
-  if (status === 'running') {
-    return 'success'
-  }
-  if (status === 'starting' || status === 'stopping') {
-    return 'active'
-  }
-  if (status === 'exited') {
-    return 'warning'
-  }
-  return 'default'
-}
-
 function toneForEvent(kind: SelfIterationEventRecord['kind']): BackgroundConsoleTone {
   switch (kind) {
     case 'error':
@@ -51,19 +35,6 @@ function toneForEvent(kind: SelfIterationEventRecord['kind']): BackgroundConsole
       return 'warning'
     case 'status':
       return 'active'
-    default:
-      return 'default'
-  }
-}
-
-function toneForWatchdog(status: SelfIterationTargetDiagnostic['watchdog']['status']): BackgroundConsoleTone {
-  switch (status) {
-    case 'stale':
-      return 'error'
-    case 'warning':
-      return 'warning'
-    case 'ok':
-      return 'success'
     default:
       return 'default'
   }
@@ -109,14 +80,10 @@ function labelForEventKind(kind: SelfIterationEventRecord['kind'], translate: Tr
 
 export interface DevConsoleBackgroundConsoleDeps {
   translate: Translate
-  targetState: Nullable<SelfIterationTargetProcessState>
-  targetDiagnostic: Nullable<SelfIterationTargetDiagnostic>
   latestTraceTurnSummary?: TraceTurnActivitySummary
   latestExternalTaskDecision: Nullable<SelfIterationExternalTaskDecision>
   isStreaming: boolean
   selfIterationEvents: readonly SelfIterationEventRecord[]
-  formatTargetProcessStatus: (status: string | undefined) => string
-  formatTargetWatchdogStatus: (status: string | undefined) => string
 }
 
 /** 汇总可观测运行状态，渲染为 Dev Console 后台控制台条目。 */
@@ -124,7 +91,6 @@ export function buildDevConsoleBackgroundConsoleItems(
   deps: DevConsoleBackgroundConsoleDeps,
 ): BackgroundConsoleItem[] {
   const items: BackgroundConsoleItem[] = []
-  const now = Date.now()
   const t = deps.translate
 
   const latestTurn = deps.latestTraceTurnSummary
@@ -148,33 +114,6 @@ export function buildDevConsoleBackgroundConsoleItems(
       label: t('devConsole.backgroundConsoleExternalTask'),
       title: externalTaskDecision.recommendedAction,
       summary: `${externalTaskDecision.outcome} / ${externalTaskDecision.primaryCategory}: ${externalTaskDecision.summary}`,
-    })
-  }
-
-  if (deps.targetState) {
-    items.push({
-      id: `dev-console.target.${deps.targetState.status}`,
-      tone: deps.isStreaming && toneForTargetStatus(deps.targetState.status) !== 'default'
-        ? 'active'
-        : toneForTargetStatus(deps.targetState.status),
-      createdAt: deps.targetState.updatedAt ?? deps.targetState.startedAt ?? now,
-      label: t('devConsole.backgroundConsoleTarget'),
-      title: deps.formatTargetProcessStatus(deps.targetState.status),
-      summary: (toNullable(deps.targetState.command)),
-    })
-  }
-
-  const diagnostic = deps.targetDiagnostic
-  if (diagnostic) {
-    items.push({
-      id: `dev-console.watchdog.${diagnostic.watchdog.status}`,
-      tone: toneForWatchdog(diagnostic.watchdog.status),
-      createdAt: diagnostic.watchdog.generatedAt ?? diagnostic.generatedAt,
-      label: t('devConsole.backgroundConsoleTarget'),
-      title: deps.formatTargetWatchdogStatus(diagnostic.watchdog.status),
-      summary:
-        diagnostic.headline ||
-        (!diagnostic.watchdog.issues.isEmpty ? diagnostic.watchdog.issues.slice(0, 2).join('; ') : null),
     })
   }
 

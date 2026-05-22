@@ -92,16 +92,6 @@ function buildSelfIterationTaskGatewayPlan(
         method: 'SelfIterationService.createRun',
       },
       {
-        id: 'start-target-worktree',
-        owner: 'main-service',
-        status: needsRunner ? 'planned' : 'not-required',
-        summary:
-          'Prepare an isolated target worktree and start the target runtime when runtime evidence is needed.',
-        method: 'SelfIterationService.startTarget',
-        condition:
-          'requiredEvidence includes runtime or screenshot; or mode is supervised full-loop',
-      },
-      {
         id: 'prepare-internal-dispatch',
         owner: 'main-service',
         status: needsRunner ? 'implemented' : 'not-required',
@@ -118,27 +108,11 @@ function buildSelfIterationTaskGatewayPlan(
         method: 'SelfIterationHeadlessRunnerAdapter.execute',
       },
       {
-        id: 'collect-target-evidence',
-        owner: 'main-service',
-        status: needsRunner ? 'planned' : 'not-required',
-        summary: 'Collect target runtime, screenshot, console, DOM, and runtime error evidence.',
-        method: 'SelfIterationService.inspectTarget',
-      },
-      {
         id: 'quality-gate',
         owner: 'quality-cli',
         status: 'implemented',
         summary: 'Run or reuse the requested quality policy and attach report evidence.',
         command: qualityCommandFor(request.qualityPolicy),
-      },
-      {
-        id: 'promotion-review',
-        owner: 'main-service',
-        status: request.allowPromotion && needsRunner ? 'planned' : 'not-required',
-        summary:
-          'Promote the target worktree only after quality gates pass and promotion is explicitly allowed.',
-        method: 'SelfIterationService.promoteTarget',
-        condition: 'allowPromotion is true, internal runner made changes, and quality gate passed',
       },
     ],
     blockingReasons: supported
@@ -189,16 +163,16 @@ function buildRunnerDispatchPrompt(input: {
     ...formatProfileList(input.request),
     '',
     '执行契约：',
-    '0. 本任务由外部 AI / 开发者监督下发；你只执行当前目标并产出证据，不要自行调度下一轮任务或自行 promotion。',
+    '0. 本任务由外部 AI / 开发者监督下发；你只执行当前目标并产出证据，不要自行调度下一轮任务。',
     '1. 先读取项目文档、当前 git diff 和相关文件，再制定最小实现步骤。',
     '2. 修改必须保持在当前自我迭代上下文内；不要执行破坏性 git 命令。',
-    '3. 需要运行时或截图证据时，才启动 self-iteration target；默认使用隔离 worktree。',
+    '3. 需要运行时或截图证据时，使用当前项目工作区的常规验证入口，不再启动额外的验证实例。',
     `4. 收尾前运行质量门禁：${qualityCommand}。如果失败，保留失败证据并继续修复到通过或明确阻塞。`,
     '5. 改动影响行为、架构、提示词、验证策略或长期约束时，同步更新对应文档。',
     '6. 如果遇到权限、缺少凭据、测试环境不可用或需求不清，停止并把阻塞写入 run ledger。',
     input.request.allowPromotion
-      ? '7. 只有质量门禁通过且证据完整时，才请求 promotion review。'
-      : '7. 本任务不允许自动 promotion；完成后只提交证据和下一步建议。',
+      ? '7. 质量门禁通过且证据完整后，提交结果和可审计的下一步建议。'
+      : '7. 本任务不允许自动提交后续变更；完成后只提交证据和下一步建议。',
   ].join('\n')
 }
 

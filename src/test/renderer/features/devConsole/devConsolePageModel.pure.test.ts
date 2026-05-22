@@ -2,21 +2,14 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { buildAiManagerHistoryTimeline } from '../../../../renderer/src/features/devConsole/aiManager/aiManagerHistoryTimeline'
-import {
-  draftResumeBrief,
-  draftTargetDiagnostic,
-} from '../../../../renderer/src/features/devConsole/models/devConsolePageComposerDrafts'
+import { buildAiManagerMonitorMessages } from '../../../../renderer/src/features/devConsole/aiManager/externalAiMonitorTimeline'
+import { draftResumeBrief } from '../../../../renderer/src/features/devConsole/models/devConsolePageComposerDrafts'
 import { conversationScrollKey } from '../../../../renderer/src/features/devConsole/models/devConsolePageScrollKeys'
-import { createDevConsoleTargetStatusFormatters } from '../../../../renderer/src/features/devConsole/models/devConsolePageStatusFormatters'
-import { worktreeGitRefreshKey } from '../../../../renderer/src/features/devConsole/models/devConsolePageWorktreeGitDerived'
 import { pickLatestExternalTaskDecision } from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationExternalTaskDecision'
 import {
   buildSupervisorLaneItems,
   buildSupervisorLaneItemsFromEventSummaries,
-  buildSupervisorLaneOverview,
 } from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationSupervisorLane'
-import type { MessageKey } from '../../../../renderer/src/i18n'
 import type {
   AiManagerActionHistory,
   AiManagerDirectiveHistory,
@@ -54,31 +47,6 @@ test('conversationScrollKey joins all parts in fixed order', () => {
     }),
     's1:2:m1:1:text:12:0::running::'
   )
-})
-
-test('worktreeGitRefreshKey stringifies workspaceVersion', () => {
-  assert.equal(
-    worktreeGitRefreshKey({
-      sessionId: 'sid',
-      workspaceVersion: 7,
-      latestUserMessageId: 'u1',
-      lastRunFinishedAt: 't0',
-      runtimeStatus: 'idle',
-      targetWorkspaceRoot: '/w',
-      targetWorkspaceMode: 'worktree',
-      targetBranchName: 'feat/x',
-    }),
-    'sid:7:u1:t0:idle:/w:worktree:feat/x'
-  )
-})
-
-test('createDevConsoleTargetStatusFormatters maps known runtime and process enums', () => {
-  const echo = (key: MessageKey) => key
-  const fmt = createDevConsoleTargetStatusFormatters(echo)
-  assert.equal(fmt.formatTargetProcessStatus('running'), 'devConsole.targetProcessStatus.running')
-  assert.equal(fmt.formatTargetRuntimeStatus('awaiting-input'), 'status.awaitingInput')
-  assert.equal(fmt.formatTargetWatchdogStatus('stale'), 'devConsole.targetWatchdogStatus.stale')
-  assert.equal(fmt.formatTargetProcessStatus('custom-unknown'), 'custom unknown')
 })
 
 test('pickLatestExternalTaskDecision builds a repair handoff from gateway ledger events', () => {
@@ -248,23 +216,6 @@ test('buildSupervisorLaneItems extracts auditable external supervisor controls',
       },
     }),
     event({
-      id: 'promotion',
-      createdAt: 6,
-      kind: 'note',
-      title: 'Supervisor promotion executed',
-      payload: {
-        action: 'request-promotion',
-        taskId: 'self-task-1',
-        requestedBy: 'external-ai',
-        delivery: 'external-executed',
-        decision: 'promote',
-        reason: '质量门禁通过，允许推广。',
-        promotion: {
-          commitSha: 'abc123',
-        },
-      },
-    }),
-    event({
       id: 'abort',
       createdAt: 5,
       kind: 'abort',
@@ -274,8 +225,6 @@ test('buildSupervisorLaneItems extracts auditable external supervisor controls',
         action: 'abort-run',
         requestedBy: 'external-ai',
         delivery: 'ledger-only',
-        stopTarget: true,
-        forceTarget: false,
       },
     }),
     event({
@@ -352,7 +301,7 @@ test('buildSupervisorLaneItems extracts auditable external supervisor controls',
   ]
   const items = buildSupervisorLaneItems(supervisorEvents)
 
-  assert.equal(items.length, 8)
+  assert.equal(items.length, 7)
   assert.equal(items[0]?.action, 'record-supervisor-evaluation')
   assert.equal(items[0]?.tone, 'success')
   assert.equal(
@@ -381,50 +330,28 @@ test('buildSupervisorLaneItems extracts auditable external supervisor controls',
     items[1]?.details.some((detail) => detail.key === 'runtime'),
     true
   )
-  assert.equal(items[2]?.action, 'request-promotion')
-  assert.equal(items[2]?.tone, 'success')
+  assert.equal(items[2]?.action, 'abort-run')
+  assert.equal(items[2]?.tone, 'warning')
+  assert.equal(items[3]?.action, 'record-supervisor-turn')
+  assert.equal(items[3]?.tone, 'active')
   assert.equal(
-    items[2]?.details.some((detail) => detail.key === 'promotion'),
+    items[3]?.details.some((detail) => detail.key === 'observed'),
     true
   )
-  assert.equal(items[3]?.action, 'abort-run')
-  assert.equal(items[3]?.tone, 'warning')
+  assert.equal(items[4]?.action, 'run-quality')
+  assert.equal(items[4]?.tone, 'error')
   assert.equal(
-    items[3]?.details.some((detail) => detail.key === 'stopTarget'),
+    items[4]?.details.some((detail) => detail.key === 'qualityRun'),
     true
   )
-  assert.equal(items[4]?.action, 'record-supervisor-turn')
-  assert.equal(items[4]?.tone, 'active')
+  assert.equal(items[5]?.action, 'probe-tool')
+  assert.equal(items[5]?.tone, 'success')
   assert.equal(
-    items[4]?.details.some((detail) => detail.key === 'observed'),
+    items[5]?.details.some((detail) => detail.key === 'tool'),
     true
   )
-  assert.equal(items[5]?.action, 'run-quality')
-  assert.equal(items[5]?.tone, 'error')
-  assert.equal(
-    items[5]?.details.some((detail) => detail.key === 'qualityRun'),
-    true
-  )
-  assert.equal(items[6]?.action, 'probe-tool')
+  assert.equal(items[6]?.action, 'provide-approval')
   assert.equal(items[6]?.tone, 'success')
-  assert.equal(
-    items[6]?.details.some((detail) => detail.key === 'tool'),
-    true
-  )
-  assert.equal(items[7]?.action, 'provide-approval')
-  assert.equal(items[7]?.tone, 'success')
-
-  const overview = buildSupervisorLaneOverview(items)
-  assert.equal(overview?.tone, 'success')
-  assert.equal(overview?.summary, '外部 supervisor 多轮监督已通过。')
-  assert.equal(
-    overview?.details.some((detail) => detail.key === 'qualityStatus'),
-    true
-  )
-  assert.equal(
-    overview?.details.some((detail) => detail.key === 'nextWatch'),
-    true
-  )
 
   const streamSummaries = supervisorEvents
     .filter((entry) => typeof entry.payload.action === 'string')
@@ -453,7 +380,7 @@ test('buildSupervisorLaneItems extracts auditable external supervisor controls',
   )
 })
 
-test('buildAiManagerHistoryTimeline merges directives and actions for observation', () => {
+test('buildAiManagerMonitorMessages merges directives and actions for chat observation', () => {
   const directives = {
     schemaVersion: 1,
     kind: 'velaros.aiManagerDirectiveHistory',
@@ -544,19 +471,20 @@ test('buildAiManagerHistoryTimeline merges directives and actions for observatio
     ],
   } satisfies AiManagerActionHistory
 
-  const items = buildAiManagerHistoryTimeline({ directives, actions })
+  const items = buildAiManagerMonitorMessages({ directives, actions })
 
   assert.equal(items.length, 2)
-  assert.equal(items[0]?.kind, 'action')
-  assert.equal(items[0]?.tone, 'error')
-  assert.equal(items[0]?.summary, '工具参数不完整。')
+  assert.equal(items[0]?.kind, 'directive')
+  assert.equal(items[0]?.tone, 'success')
+  assert.equal(items[0]?.body, '观察内部 Agent 的执行状态。')
+  assert.equal(items[0]?.actorLabel, 'Codex')
+  assert.equal(items[1]?.kind, 'action')
+  assert.equal(items[1]?.tone, 'error')
+  assert.equal(items[1]?.body, '工具参数不完整。')
   assert.equal(
-    items[0]?.details.some((detail) => detail.key === 'directive'),
+    items[1]?.details.some((detail) => detail.key === 'directive'),
     true
   )
-  assert.equal(items[1]?.kind, 'directive')
-  assert.equal(items[1]?.tone, 'success')
-  assert.equal(items[1]?.summary, '观察内部 Agent 的执行状态。')
 })
 
 test('draftResumeBrief prefixes resume brief with Self Lab header', () => {
@@ -564,10 +492,4 @@ test('draftResumeBrief prefixes resume brief with Self Lab header', () => {
   assert.ok(text.startsWith('[Self Lab / 开发自迭代续接命令]'))
   assert.ok(text.includes('resume-body'))
   assert.ok(text.includes('bun run scripts:run check:architecture'))
-})
-
-test('draftTargetDiagnostic embeds diagnostic resume prompt', () => {
-  const text = draftTargetDiagnostic('diag-lines')
-  assert.ok(text.includes('[Self Lab / 分身运行诊断]'))
-  assert.ok(text.endsWith('diag-lines'))
 })

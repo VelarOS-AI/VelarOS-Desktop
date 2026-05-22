@@ -26,6 +26,7 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
   return {
     locale: 'zh-CN',
     roleLabel: 'Solo worker',
+    agentSurfaceId: 'chat',
     workflowType: 'coding-task',
     thinkingDepth: 'balanced',
     developerContext: null,

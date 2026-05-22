@@ -7,7 +7,7 @@ import type {
   AiManagerHistoryChangedEvent,
 } from '@shared/types'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
-import { buildAiManagerHistoryTimeline } from '@/features/devConsole/aiManager/aiManagerHistoryTimeline'
+import { buildAiManagerMonitorMessages } from '@/features/devConsole/aiManager/externalAiMonitorTimeline'
 import { rendererIpc } from '@/ipc'
 
 export interface AiManagerHistoryInput {
@@ -19,7 +19,7 @@ export interface AiManagerHistoryInput {
 export interface AiManagerHistoryState {
   directives: Nullable<AiManagerDirectiveHistory>
   actions: Nullable<AiManagerActionHistory>
-  items: ReturnType<typeof buildAiManagerHistoryTimeline>
+  items: ReturnType<typeof buildAiManagerMonitorMessages>
   isLoading: boolean
   error: Nullable<string>
   refresh: () => Promise<void>
@@ -96,7 +96,7 @@ export function useAiManagerHistory({
   }, [enabled, refresh, taskId, workspaceRoot])
 
   const items = useMemo(
-    () => buildAiManagerHistoryTimeline({ directives, actions }),
+    () => buildAiManagerMonitorMessages({ directives, actions }),
     [actions, directives]
   )
 

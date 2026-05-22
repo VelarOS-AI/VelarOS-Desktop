@@ -13,6 +13,12 @@ import { AnchoredPopover, Button, HoverRevealRow, Input } from '@velaros/ui-foun
 import type { SystemWorkspaceGitSummary, WorkspaceGitBranch } from '@shared/types'
 import { useI18n } from '@/i18n'
 
+import {
+  getTopBarControlMainButtonClassName,
+  getTopBarControlMainClassName,
+  getTopBarControlPanelClassName,
+} from '../topbar'
+
 import styles from '@/styles/components/shell/TopBar.module.css'
 
 const cx = StyleUtils.bindCx(styles)
@@ -256,8 +262,8 @@ export function WorkspaceGitBranchMenu({
     <AnchoredPopover
       open={open}
       onOpenChange={onOpenChange}
-      anchorClassName={styles.gitBranchAnchor}
-      className={styles.gitBranchMenu}
+      anchorClassName={getTopBarControlMainClassName(cx('gitBranchAnchor'))}
+      className={getTopBarControlPanelClassName(cx('gitBranchMenu'))}
       side="bottom"
       align="start"
       sideOffset={6}
@@ -272,7 +278,7 @@ export function WorkspaceGitBranchMenu({
           {...getAnchorProps<HTMLButtonElement>({ disabled: disabled || isBusy })}
           variant="ghost"
           size="sm"
-          className={styles.gitBranchButton}
+          className={getTopBarControlMainButtonClassName(cx('gitBranchButton'))}
           disabled={disabled || isBusy}
           aria-label={t('topBar.gitSwitchBranchTooltip')}
         >

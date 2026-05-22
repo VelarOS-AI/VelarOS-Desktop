@@ -19,6 +19,14 @@ import type {
 import { useWorkspaceGitSummaries } from '@hooks/workspace/useWorkspaceGitSummaries'
 import { useI18n } from '@/i18n'
 
+import {
+  getTopBarControlActionButtonClassName,
+  getTopBarControlMainButtonClassName,
+  TopBarControlActionGroup,
+  TopBarControlFrame,
+  TopBarControlMain,
+} from '../topbar'
+
 import { useGitCommitPanel } from './useGitCommitPanel'
 import { WorkspaceGitBranchMenu } from './WorkspaceGitBranchMenu'
 import { WorkspaceGitCreateBranchDialog } from './WorkspaceGitCreateBranchDialog'
@@ -63,38 +71,6 @@ function renderChangeStats(
   )
 }
 
-// ─── 非活跃工作区 dirty pill ──────────────────────────────────────────────────
-
-function WorkspaceGitDirtyPill({
-  summary,
-  onSwitch,
-}: {
-  summary: SystemWorkspaceGitSummary
-  onSwitch: (rootPath: string) => void
-}): Nullable<ReactElement> {
-  const { t } = useI18n()
-  if (!summary.repository || !summary.status || summary.status.isClean) return null
-  const dirtyFiles = summary.status.changedFiles
-  const rootName = summary.rootPath?.split('/').pop() ?? summary.rootPath ?? ''
-  const tooltip = t('topBar.gitOtherWorkspaceDirty', { name: rootName, files: dirtyFiles })
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className={styles.gitDirtyPill}
-      title={tooltip}
-      aria-label={tooltip}
-      onClick={() => {
-        if (summary.rootPath) onSwitch(summary.rootPath)
-      }}
-    >
-      <GitBranchIcon size={11} weight="bold" className={styles.gitDirtyPillIcon} />
-      <span className={styles.gitDirtyPillName}>{rootName}</span>
-      <span className={styles.gitDirtyPillBadge}>{dirtyFiles}</span>
-    </Button>
-  )
-}
-
 // ─── Storybook / Preview ─────────────────────────────────────────────────────
 
 export function WorkspaceGitCommitControlPreview({
@@ -123,20 +99,17 @@ export function WorkspaceGitCommitControlPreview({
         : t('topBar.gitCleanTooltip', { branch })
 
   return (
-    <div
-      className={cx(
-        'gitControl',
-        isDirty ? 'gitControlDirty' : 'gitControlClean',
-        isBusy && 'gitControlCommitting'
-      )}
+    <TopBarControlFrame
+      busy={isBusy}
+      tone={isDirty ? 'default' : 'muted'}
       title={tooltip}
       aria-label={tooltip}
     >
-      <span className={styles.gitBranchAnchor}>
+      <TopBarControlMain className={cx('gitBranchAnchor')}>
         <Button
           variant="ghost"
           size="sm"
-          className={styles.gitBranchButton}
+          className={getTopBarControlMainButtonClassName(cx('gitBranchButton'))}
           disabled={disabled || isBusy}
           aria-label={t('topBar.gitSwitchBranchTooltip')}
         >
@@ -151,40 +124,38 @@ export function WorkspaceGitCommitControlPreview({
           </span>
           <CaretDownIcon size={13} className={styles.gitBranchCaret} aria-hidden />
         </Button>
-      </span>
+      </TopBarControlMain>
 
       {variant === 'split-actions' ? (
-        <span className={styles.gitActionMenuAnchor}>
-          <span className={styles.gitActionSplitButton}>
-            <Button
-              variant="ghost"
-              size="sm"
-              className={styles.gitCommitButton}
-              disabled={isDisabled}
-            >
-              {isCommitting ? (
-                <SpinnerGapIcon size={15} className={styles.statusSpinIcon} />
-              ) : (
-                <GitCommitIcon size={15} weight="bold" />
-              )}
-              {isCommitting ? t('topBar.gitCommitPending') : t('topBar.gitCommit')}
-            </Button>
-            <IconButton
-              size="icon-sm"
-              className={styles.gitActionMenuButton}
-              disabled={disabled || isBusy}
-              label={t('topBar.gitMoreActions')}
-            >
-              {isGitRemoteActionPending ? (
-                <SpinnerGapIcon size={14} className={styles.statusSpinIcon} />
-              ) : (
-                <CaretDownIcon size={13} />
-              )}
-            </IconButton>
-          </span>
-        </span>
+        <TopBarControlActionGroup className={cx('gitActionSplitButton')}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className={getTopBarControlActionButtonClassName(cx('gitCommitButton'))}
+            disabled={isDisabled}
+          >
+            {isCommitting ? (
+              <SpinnerGapIcon size={15} className={styles.statusSpinIcon} />
+            ) : (
+              <GitCommitIcon size={15} weight="bold" />
+            )}
+            {isCommitting ? t('topBar.gitCommitPending') : t('topBar.gitCommit')}
+          </Button>
+          <IconButton
+            size="icon-sm"
+            className={getTopBarControlActionButtonClassName(cx('gitActionMenuButton'))}
+            disabled={disabled || isBusy}
+            label={t('topBar.gitMoreActions')}
+          >
+            {isGitRemoteActionPending ? (
+              <SpinnerGapIcon size={14} className={styles.statusSpinIcon} />
+            ) : (
+              <CaretDownIcon size={13} />
+            )}
+          </IconButton>
+        </TopBarControlActionGroup>
       ) : null}
-    </div>
+    </TopBarControlFrame>
   )
 }
 
@@ -200,11 +171,7 @@ export function WorkspaceGitCommitControl({
   const { t } = useI18n()
 
   // 单次 IPC：activeSummary 从批量结果中派生，无需第二路请求
-  const {
-    summaries,
-    activeSummary: summary,
-    refresh,
-  } = useWorkspaceGitSummaries(sessionId, {
+  const { activeSummary: summary, refresh } = useWorkspaceGitSummaries(sessionId, {
     refreshKey,
   })
 
@@ -212,30 +179,12 @@ export function WorkspaceGitCommitControl({
 
   const status = (toNullable(summary?.status))
 
-  // 非活跃工作区中有未提交改动的摘要（排除当前 active root）
-  const otherDirtySummaries = summaries.filter(
-    (s) => s.repository && s.status && !s.status.isClean && s.rootPath !== summary?.rootPath
-  )
-
-  // active root 没有 git 时，仅渲染其他工作区 pill
   if (!summary?.repository || !status) {
-    if (otherDirtySummaries.isEmpty) return null
-    return (
-      <div className={styles.gitMultiRoot}>
-        {otherDirtySummaries.map((s) => (
-          <WorkspaceGitDirtyPill key={s.rootPath} summary={s} onSwitch={panel.handleSwitchRoot} />
-        ))}
-      </div>
-    )
+    return null
   }
 
   const isDirty = !status.isClean
-    const objectAssemblySource233 = panel
-  const { isBusy, isCommitting, isSwitching, isCreatingBranch, isGitRemoteActionPending, pendingBranch, pendingAction, branchMenuOpen, gitActionMenuOpen, branchSearch } = objectAssemblySource233
-  const { expandedBranchGroups, createDialogOpen, newBranchName, branchSearchInputRef, openCreateDialogAfterMenuCloseRef, setBranchMenuOpenState, setGitActionMenuOpenState, setBranchSearch, toggleBranchGroup, openCreateBranchDialog } = objectAssemblySource233
-  const { setCreateDialogOpen, setNewBranchName, handleCommit, handleGitRemoteAction, handleSwitchBranch, handleConfirmCreateBranch } = objectAssemblySource233
-
-  const isDisabled = disabled || !isDirty || isBusy
+  const isDisabled = disabled || !isDirty || panel.isBusy
   const branch = status.branch ?? t('common.unknown')
 
   const branches: WorkspaceGitBranch[] =
@@ -243,27 +192,27 @@ export function WorkspaceGitCommitControl({
       ? summary.branches
       : [{ name: status.branch, current: true, upstream: status.upstream }]
 
-  const tooltip = isSwitching
-    ? t('topBar.gitSwitchPendingTooltip', { branch: pendingBranch ?? branch })
-    : isCommitting
+  const tooltip = panel.isSwitching
+    ? t('topBar.gitSwitchPendingTooltip', { branch: panel.pendingBranch ?? branch })
+    : panel.isCommitting
       ? t('topBar.gitCommitPendingTooltip', { branch })
       : isDirty
         ? t('topBar.gitDirtyTooltip', { files: status.changedFiles })
         : t('topBar.gitCleanTooltip', { branch })
 
   const handleRemoteAction = (action: SystemWorkspaceGitActionRequest['action']) => () => {
-    void handleGitRemoteAction(action)
+    void panel.handleGitRemoteAction(action)
   }
 
   const handleBranchMenuCommit = (): void => {
-    setBranchMenuOpenState(false)
-    void handleCommit(summary)
+    panel.setBranchMenuOpenState(false)
+    void panel.handleCommit(summary)
   }
 
   const handleBranchMenuRemoteAction =
     (action: SystemWorkspaceGitActionRequest['action']) => (): void => {
-      setBranchMenuOpenState(false)
-      void handleGitRemoteAction(action)
+      panel.setBranchMenuOpenState(false)
+      void panel.handleGitRemoteAction(action)
     }
 
   const branchMenuActions =
@@ -276,23 +225,23 @@ export function WorkspaceGitCommitControl({
           disabled={isDisabled}
           onClick={handleBranchMenuCommit}
         >
-          {isCommitting ? (
+          {panel.isCommitting ? (
             <SpinnerGapIcon size={15} className={styles.statusSpinIcon} />
           ) : (
             <GitCommitIcon size={15} weight="bold" className={styles.gitBranchFooterActionIcon} />
           )}
           <span className={styles.gitBranchFooterActionLabel}>
-            {isCommitting ? t('topBar.gitCommitPending') : t('topBar.gitCommit')}
+            {panel.isCommitting ? t('topBar.gitCommitPending') : t('topBar.gitCommit')}
           </span>
         </Button>
         <Button
           variant="ghost"
           size="block"
           className={styles.gitBranchFooterAction}
-          disabled={disabled || isBusy}
+          disabled={disabled || panel.isBusy}
           onClick={handleBranchMenuRemoteAction('upload')}
         >
-          {pendingAction === 'upload' ? (
+          {panel.pendingAction === 'upload' ? (
             <SpinnerGapIcon size={15} className={styles.statusSpinIcon} />
           ) : (
             <ArrowUpIcon size={15} className={styles.gitBranchFooterActionIcon} />
@@ -303,10 +252,10 @@ export function WorkspaceGitCommitControl({
           variant="ghost"
           size="block"
           className={styles.gitBranchFooterAction}
-          disabled={disabled || isBusy}
+          disabled={disabled || panel.isBusy}
           onClick={handleBranchMenuRemoteAction('update')}
         >
-          {pendingAction === 'update' ? (
+          {panel.pendingAction === 'update' ? (
             <SpinnerGapIcon size={15} className={styles.statusSpinIcon} />
           ) : (
             <ArrowDownIcon size={15} className={styles.gitBranchFooterActionIcon} />
@@ -318,48 +267,37 @@ export function WorkspaceGitCommitControl({
 
   return (
     <>
-      {!otherDirtySummaries.isEmpty && (
-        <div className={styles.gitMultiRoot}>
-          {otherDirtySummaries.map((s) => (
-            <WorkspaceGitDirtyPill key={s.rootPath} summary={s} onSwitch={panel.handleSwitchRoot} />
-          ))}
-        </div>
-      )}
-
-      <div
-        className={cx(
-          'gitControl',
-          isDirty ? 'gitControlDirty' : 'gitControlClean',
-          isBusy && 'gitControlCommitting'
-        )}
+      <TopBarControlFrame
+        busy={panel.isBusy}
+        tone={isDirty ? 'default' : 'muted'}
         title={tooltip}
         aria-label={tooltip}
       >
         {/* 分支菜单 */}
         <WorkspaceGitBranchMenu
-          open={branchMenuOpen}
-          onOpenChange={setBranchMenuOpenState}
+          open={panel.branchMenuOpen}
+          onOpenChange={panel.setBranchMenuOpenState}
           summary={summary}
           isDirty={isDirty}
-          isBusy={isBusy}
-          isSwitching={isSwitching}
+          isBusy={panel.isBusy}
+          isSwitching={panel.isSwitching}
           disabled={disabled}
-          branchSearch={branchSearch}
-          expandedBranchGroups={expandedBranchGroups}
-          searchInputRef={branchSearchInputRef}
-          openCreateDialogAfterMenuCloseRef={openCreateDialogAfterMenuCloseRef}
-          onBranchSearchChange={setBranchSearch}
-          onToggleBranchGroup={toggleBranchGroup}
-          onOpenCreateDialog={openCreateBranchDialog}
-          onSwitchBranch={(name) => void handleSwitchBranch(name, status)}
+          branchSearch={panel.branchSearch}
+          expandedBranchGroups={panel.expandedBranchGroups}
+          searchInputRef={panel.branchSearchInputRef}
+          openCreateDialogAfterMenuCloseRef={panel.openCreateDialogAfterMenuCloseRef}
+          onBranchSearchChange={panel.setBranchSearch}
+          onToggleBranchGroup={panel.toggleBranchGroup}
+          onOpenCreateDialog={panel.openCreateBranchDialog}
+          onSwitchBranch={(name) => void panel.handleSwitchBranch(name, status)}
           footerActions={branchMenuActions}
         />
 
         {/* Commit + Remote action 菜单 */}
         {variant === 'split-actions' ? (
           <AnchoredPopover
-            open={gitActionMenuOpen}
-            onOpenChange={setGitActionMenuOpenState}
+            open={panel.gitActionMenuOpen}
+            onOpenChange={panel.setGitActionMenuOpenState}
             anchorClassName={styles.gitActionMenuAnchor}
             className={styles.gitActionMenu}
             side="bottom"
@@ -367,42 +305,42 @@ export function WorkspaceGitCommitControl({
             sideOffset={6}
             widthStrategy="anchor"
             anchor={({ getAnchorProps }) => (
-              <span className={styles.gitActionSplitButton}>
+              <TopBarControlActionGroup className={cx('gitActionSplitButton')}>
                 <Button
                   variant="ghost"
                   size="sm"
-                  className={styles.gitCommitButton}
+                  className={getTopBarControlActionButtonClassName(cx('gitCommitButton'))}
                   disabled={isDisabled}
-                  onClick={() => void handleCommit(summary)}
+                  onClick={() => void panel.handleCommit(summary)}
                 >
-                  {isCommitting ? (
+                  {panel.isCommitting ? (
                     <SpinnerGapIcon size={15} className={styles.statusSpinIcon} />
                   ) : (
                     <GitCommitIcon size={15} weight="bold" />
                   )}
-                  {isCommitting ? t('topBar.gitCommitPending') : t('topBar.gitCommit')}
+                  {panel.isCommitting ? t('topBar.gitCommitPending') : t('topBar.gitCommit')}
                 </Button>
                 <IconButton
-                  {...getAnchorProps<HTMLButtonElement>({ disabled: disabled || isBusy })}
+                  {...getAnchorProps<HTMLButtonElement>({ disabled: disabled || panel.isBusy })}
                   size="icon-sm"
-                  className={styles.gitActionMenuButton}
-                  disabled={disabled || isBusy}
+                  className={getTopBarControlActionButtonClassName(cx('gitActionMenuButton'))}
+                  disabled={disabled || panel.isBusy}
                   label={t('topBar.gitMoreActions')}
                 >
-                  {isGitRemoteActionPending ? (
+                  {panel.isGitRemoteActionPending ? (
                     <SpinnerGapIcon size={14} className={styles.statusSpinIcon} />
                   ) : (
                     <CaretDownIcon size={13} />
                   )}
                 </IconButton>
-              </span>
+              </TopBarControlActionGroup>
             )}
           >
             <Button
               variant="ghost"
               size="block"
               className={styles.gitActionMenuItem}
-              disabled={isBusy}
+              disabled={panel.isBusy}
               onClick={handleRemoteAction('update')}
             >
               <ArrowDownIcon size={15} className={styles.gitActionMenuItemIcon} />
@@ -412,7 +350,7 @@ export function WorkspaceGitCommitControl({
               variant="ghost"
               size="block"
               className={styles.gitActionMenuItem}
-              disabled={isBusy}
+              disabled={panel.isBusy}
               onClick={handleRemoteAction('upload')}
             >
               <ArrowUpIcon size={15} className={styles.gitActionMenuItemIcon} />
@@ -420,20 +358,20 @@ export function WorkspaceGitCommitControl({
             </Button>
           </AnchoredPopover>
         ) : null}
-      </div>
+      </TopBarControlFrame>
 
       {/* 创建分支弹窗 */}
       <WorkspaceGitCreateBranchDialog
-        open={createDialogOpen}
-        onOpenChange={setCreateDialogOpen}
-        newBranchName={newBranchName}
-        onNewBranchNameChange={setNewBranchName}
+        open={panel.createDialogOpen}
+        onOpenChange={panel.setCreateDialogOpen}
+        newBranchName={panel.newBranchName}
+        onNewBranchNameChange={panel.setNewBranchName}
         branches={branches}
         status={status}
-        isBusy={isBusy}
-        isCreatingBranch={isCreatingBranch}
-        isSwitching={isSwitching}
-        onConfirm={(checkout, b, s) => void handleConfirmCreateBranch(checkout, b, s)}
+        isBusy={panel.isBusy}
+        isCreatingBranch={panel.isCreatingBranch}
+        isSwitching={panel.isSwitching}
+        onConfirm={(checkout, b, s) => void panel.handleConfirmCreateBranch(checkout, b, s)}
       />
     </>
   )

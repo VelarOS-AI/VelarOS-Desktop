@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import type {
   AgentDeveloperContext,
+  AgentSurfaceId,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
 } from '@shared/types'
@@ -14,6 +15,7 @@ export interface QueuedComposerDraft extends ChatInputQueuedDraft {
   promptFeatures: ChatPromptFeatureId[]
   selectedSkillIds: string[]
   workbenchActionRunId: Nullable<string>
+  agentSurfaceId: Nullable<AgentSurfaceId>
   developerContext: Nullable<AgentDeveloperContext>
   createdAt: number
 }
@@ -25,6 +27,7 @@ interface EnqueueQueuedComposerDraftInput {
   promptFeatures: ChatPromptFeatureId[]
   selectedSkillIds: readonly string[]
   workbenchActionRunId: Nullable<string>
+  agentSurfaceId: Nullable<AgentSurfaceId>
   developerContext: Nullable<AgentDeveloperContext>
 }
 
@@ -84,6 +87,7 @@ export function useQueuedComposerDrafts({
         promptFeatures: input.promptFeatures,
         selectedSkillIds: [...input.selectedSkillIds],
         workbenchActionRunId: input.workbenchActionRunId,
+        agentSurfaceId: input.agentSurfaceId,
         developerContext: input.developerContext,
         createdAt: Date.now(),
       },
