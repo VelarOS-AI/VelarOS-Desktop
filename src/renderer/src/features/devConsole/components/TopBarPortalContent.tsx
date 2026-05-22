@@ -1,4 +1,4 @@
-import { ChatCircleTextIcon, FlowArrowIcon, GitBranchIcon } from '@phosphor-icons/react'
+import { GitBranchIcon, ListChecksIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
 import type { ReactElement } from 'react'
 
@@ -21,8 +21,6 @@ export interface TopBarPortalContentProps {
   supervisorLaneOpen: boolean
   supervisorLaneCount: number
   onToggleSupervisorLane: () => void
-  targetChatOpen: boolean
-  onToggleTargetChat: () => void
 }
 
 /** 通过 `createPortal` 注入到 `DEV_CONSOLE_TOPBAR_CONTROLS_ID` 的右侧控件区。 */
@@ -31,8 +29,6 @@ export function TopBarPortalContent({
   supervisorLaneOpen,
   supervisorLaneCount,
   onToggleSupervisorLane,
-  targetChatOpen,
-  onToggleTargetChat,
 }: TopBarPortalContentProps): ReactElement {
   const { t } = useStableGlobalMessageTranslate()
 
@@ -70,17 +66,7 @@ export function TopBarPortalContent({
         className={supervisorLaneOpen ? 'bg-muted/55 shadow-none' : 'shadow-none'}
         onClick={onToggleSupervisorLane}
       >
-        <FlowArrowIcon size={14} />
-      </IconButton>
-      <IconButton
-        variant="outline"
-        size="icon-sm"
-        label={t('devConsole.targetChatToggle')}
-        aria-pressed={targetChatOpen}
-        className={targetChatOpen ? 'bg-muted/55 shadow-none' : 'shadow-none'}
-        onClick={onToggleTargetChat}
-      >
-        <ChatCircleTextIcon size={14} />
+        <ListChecksIcon size={14} />
       </IconButton>
     </Inline>
   )

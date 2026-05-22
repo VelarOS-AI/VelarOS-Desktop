@@ -9,6 +9,11 @@ export interface ChatInputSendDraft {
   files?: File[]
 }
 
+export interface ChatInputSelectionRange {
+  start: number
+  end: number
+}
+
 // ─── Composer submenu ────────────────────────────────────────────────────────
 
 export type ComposerSubmenuId = 'plugins' | 'skills' | 'thinking-depth' | 'permissions' | 'tests'

@@ -86,7 +86,6 @@ function inferRequiredEvidence(run) {
 
   if (domains.has('self-iteration') || suiteIds.has('test:self-iteration')) {
     evidence.add('runtime')
-    evidence.add('target-chat')
     evidence.add('screenshot')
   }
 

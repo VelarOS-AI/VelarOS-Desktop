@@ -96,6 +96,7 @@ The old monolithic `velaros/code-style-guardrails` was split into 32 focused che
 | `velaros/code-style/require-error-logging`              | silent `catch {}` blocks (must log, rethrow, or return an `ErrorResult`)                   |
 | `velaros/code-style/forbid-field-remap`                 | manually copying ≥8 same-name fields from one object literal (use spread / a mapper file)  |
 | `velaros/code-style/forbid-trivial-function-wrapper`     | （建议 / `info`）`export function f(x) { return g(x) }` 式纯透传 — 直调 `g` 或 `export { g as f }` |
+| `velaros/code-style/prefer-meaningful-use-memo`          | （建议 / `info`）`useMemo(() => ({ ... }), deps)` / `useMemo(() => [ ... ], deps)` 只做轻量字面量装配且依赖较长时提示直接构造；真正需要引用稳定性时保留并说明 consumer 边界 |
 | `velaros/code-style/require-chinese-comments`           | English prose in comments must be Chinese; string scanning is opt-in via `scanStrings`     |
 | `velaros/code-style/require-class-comment`              | exported/API-surface classes need a Chinese doc-comment above                              |
 | `velaros/code-style/require-public-method-comment`      | public methods on exported/API-surface classes need a Chinese doc-comment above            |

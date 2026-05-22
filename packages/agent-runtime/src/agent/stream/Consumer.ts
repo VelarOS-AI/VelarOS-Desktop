@@ -175,6 +175,12 @@ class StreamConsumer {
       })
 
       // TODO[主链路-46]: 模型流里出现 tool-call 时立即通知 UI 并入队执行；工具结果稍后作为 tool result 回写 history。
+      args.events.emitRuntime?.(ChatRuntimeEvents.phase('executing-tool'))
+      this.log.info('tool call received', {
+        turn: turnState.turn,
+        toolName: part.toolName,
+        toolCallId: part.toolCallId,
+      })
       args.events.emitToolStart({
         toolCallId: part.toolCallId,
         toolName: part.toolName,

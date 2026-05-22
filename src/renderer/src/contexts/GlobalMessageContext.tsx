@@ -13,10 +13,8 @@
  *  - 视觉：关闭 `richColors`，类型语义主要由左侧图标表达；卡片仍使用 sonner 默认中性底/描边/阴影。
  *    短时间（`DEDUPE_WINDOW_MS`）内相同指纹的通知会合并为一次展示。
  */
-import React, { createContext, useContext, useEffect, useMemo } from 'react'
+import React, { createContext, useContext, useMemo } from 'react'
 import { toast, Toaster } from 'sonner'
-
-import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
 // sonner v2 不再自动注入样式，需要模块端显式导入；放在 Provider 旁边而非全局入口，
 // 是为了让通知样式与 Provider 处于同一个依赖闭包，方便后续做懒加载或作用域加载。
@@ -60,12 +58,7 @@ const dedupeRecent = new Map<string, number>()
 
 function makeToastDedupeFingerprint(options: GlobalMessageOptions): string {
   const tone: GlobalMessageTone = options.tone ?? 'info'
-  return JSON.stringify([
-    tone,
-    options.title,
-    options.description ?? '',
-    options.actionLabel ?? '',
-  ])
+  return JSON.stringify([tone, options.title, options.description ?? '', options.actionLabel ?? ''])
 }
 
 function pruneStaleDedupeEntries(now: number): void {
@@ -140,20 +133,6 @@ export function GlobalMessageProvider({
   // API 是无状态的 —— sonner 通过模块级 store 派发，不需要重新绑定到 React 树。
   // 仍包一层 Context，是为了维持 `useGlobalMessage()` 的"必须在 Provider 内"契约和测试桩点。
   const api = useMemo(() => globalMessageApi, [])
-
-  useEffect(() => {
-    if (!rendererIpcAvailable) {
-      return undefined
-    }
-
-    return rendererIpc.app.onBackendLogNotification((event) => {
-      api.open({
-        title: event.title,
-        tone: event.tone,
-        showClose: true,
-      })
-    })
-  }, [api])
 
   return (
     <GlobalMessageContext.Provider value={api}>

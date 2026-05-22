@@ -4,6 +4,7 @@ import { MemoryKinds } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
+  AgentDeveloperContext,
   KnowledgeSearchOptions,
   KnowledgeSearchResult,
   MemoryRecord,
@@ -39,6 +40,31 @@ interface CodingContextSignals {
   codeKnowledgeHits: KnowledgeSearchResult[]
   /** 建议验证计划。 */
   verificationPlan: Nullable<WorkspaceVerificationPlan>
+}
+
+type CodingContextMemoryMode = 'auto' | 'off' | 'scoped' | 'standard' | 'deep'
+
+interface CodingContextCollectOptions {
+  /** auto 会按任务特征决定是否做深度记忆/知识召回。 */
+  memoryMode?: CodingContextMemoryMode
+  /** 本轮步数预算；短任务默认收窄召回范围。 */
+  maxSteps?: LooseOptional<number>
+  /** 调用来源，用于识别内部工作台探针/短任务。 */
+  developerContext?: LooseOptional<AgentDeveloperContext>
+}
+
+type ResolvedCodingContextMemoryMode = Exclude<CodingContextMemoryMode, 'auto'>
+
+interface CodingContextCollectionPolicy {
+  memoryMode: ResolvedCodingContextMemoryMode
+  reason: string
+  projectMemory: boolean
+  taskMemory: boolean
+  structuralPaths: boolean
+  sessionMemory: boolean
+  knowledge: boolean
+  codeKnowledge: boolean
+  verificationPlan: boolean
 }
 
 interface CodingContextMemoryDomain {
@@ -101,64 +127,106 @@ class CodingContextCoordinator {
     private readonly memoryHelper: AgentMemoryHelper,
     private readonly memoryDomainService: CodingContextMemoryDomain,
     private readonly knowledgeDomainService: CodingContextKnowledgeDomain,
-    private readonly workspaceDomainService: CodingContextWorkspaceDomain,
+    private readonly workspaceDomainService: CodingContextWorkspaceDomain
   ) {}
 
-  public async collectSignals(messages: ModelMessage[]): Promise<Nullable<CodingContextSignals>> {
+  public async collectSignals(
+    messages: ModelMessage[],
+    options: CodingContextCollectOptions = {}
+  ): Promise<Nullable<CodingContextSignals>> {
     const startedAt = Date.now()
     const workspaceRoot = this.workspaceDomainService.getRootPath()
     const projectMemoryId = this.memoryHelper.getProjectMemoryId(workspaceRoot)
     const taskMemoryId = this.memoryHelper.getTaskMemoryId(messages, workspaceRoot)
     const taskPathHints = this.memoryHelper.getTaskPathHints(messages)
     const symbolHints = this.memoryHelper.getTaskSymbolHints(messages)
-    this.log.info('coding context collect start')
+    const policy = this.resolveCollectionPolicy(messages, options, taskPathHints, symbolHints)
+    this.log.info('coding context collect start', {
+      memoryMode: policy.memoryMode,
+      reason: policy.reason,
+      taskPathHints: taskPathHints.length,
+      symbolHints: symbolHints.length,
+      maxSteps: toNullable(options.maxSteps),
+      developerContext: toNullable(options.developerContext),
+    })
 
     try {
       const memoryStartedAt = Date.now()
       const [projectMemory, taskMemory, currentPaths] = await Promise.all([
-        this.getMemoryByIdOrNull(projectMemoryId),
-        taskMemoryId ? this.getMemoryByIdOrNull(taskMemoryId) : Promise.resolve(null),
+        policy.projectMemory ? this.getMemoryByIdOrNull(projectMemoryId) : Promise.resolve(null),
+        policy.taskMemory && taskMemoryId
+          ? this.getMemoryByIdOrNull(taskMemoryId)
+          : Promise.resolve(null),
         this.getCurrentChangedPaths(),
       ])
       this.log.info('coding context memory signals done', {
+        skippedProjectMemory: !policy.projectMemory,
+        skippedTaskMemory: !policy.taskMemory,
         durationMs: Date.now() - memoryStartedAt,
       })
       const structuralStartedAt = Date.now()
-      const structuralPaths = await this.getStructuralSignalPaths(symbolHints, currentPaths)
+      const structuralPaths =
+        policy.structuralPaths && !symbolHints.isEmpty
+          ? await this.getStructuralSignalPaths(symbolHints, currentPaths)
+          : []
       this.log.info('coding context structural signals done', {
+        skipped: !policy.structuralPaths || symbolHints.isEmpty,
         durationMs: Date.now() - structuralStartedAt,
       })
-      const knowledgeHits = await this.searchRelevantKnowledge(
-        messages,
-        workspaceRoot,
-        taskPathHints,
-        currentPaths,
-        structuralPaths,
-        symbolHints,
-      )
-      const codeKnowledgeHits = await this.searchRelevantCodeKnowledge(
-        messages,
-        workspaceRoot,
-        taskPathHints,
-        currentPaths,
-        structuralPaths,
-        symbolHints,
-      )
-      const recentSessions = await this.searchRelevantSessionMemories(
-        messages,
-        workspaceRoot,
-        taskPathHints,
-        currentPaths,
-        structuralPaths,
-        symbolHints,
-      )
-      const verificationPlan = await this.getPlanningVerificationPlan(
-        currentPaths,
-        structuralPaths,
-        taskPathHints,
-      )
+      const recallStartedAt = Date.now()
+      const [knowledgeHits, codeKnowledgeHits, recentSessions] = await Promise.all([
+        policy.knowledge
+          ? this.searchRelevantKnowledge(
+              messages,
+              workspaceRoot,
+              taskPathHints,
+              currentPaths,
+              structuralPaths,
+              symbolHints
+            )
+          : Promise.resolve([]),
+        policy.codeKnowledge
+          ? this.searchRelevantCodeKnowledge(
+              messages,
+              workspaceRoot,
+              taskPathHints,
+              currentPaths,
+              structuralPaths,
+              symbolHints
+            )
+          : Promise.resolve([]),
+        policy.sessionMemory
+          ? this.searchRelevantSessionMemories(
+              messages,
+              workspaceRoot,
+              taskPathHints,
+              currentPaths,
+              structuralPaths,
+              symbolHints
+            )
+          : Promise.resolve([]),
+      ])
+      this.log.info('coding context recall signals done', {
+        skippedKnowledge: !policy.knowledge,
+        skippedCodeKnowledge: !policy.codeKnowledge,
+        skippedSessionMemory: !policy.sessionMemory,
+        knowledgeHits: knowledgeHits.length,
+        codeKnowledgeHits: codeKnowledgeHits.length,
+        recentSessions: recentSessions.length,
+        durationMs: Date.now() - recallStartedAt,
+      })
+      const verificationStartedAt = Date.now()
+      const verificationPlan = policy.verificationPlan
+        ? await this.getPlanningVerificationPlan(currentPaths, structuralPaths, taskPathHints)
+        : null
+      this.log.info('coding context verification signals done', {
+        skipped: !policy.verificationPlan,
+        suggestions: verificationPlan?.suggestions.length ?? 0,
+        durationMs: Date.now() - verificationStartedAt,
+      })
 
       this.log.info('coding context collect end', {
+        memoryMode: policy.memoryMode,
         hasProjectMemory: !!projectMemory,
         hasTaskMemory: !!taskMemory,
         currentPaths: currentPaths.length,
@@ -193,6 +261,148 @@ class CodingContextCoordinator {
     }
   }
 
+  private resolveCollectionPolicy(
+    messages: ModelMessage[],
+    options: CodingContextCollectOptions,
+    taskPathHints: string[],
+    symbolHints: string[]
+  ): CodingContextCollectionPolicy {
+    const requestedMode = options.memoryMode ?? 'auto'
+    if (requestedMode !== 'auto') {
+      return this.createCollectionPolicy(requestedMode, 'explicit')
+    }
+
+    const promptText = this.collectRecentUserText(messages)
+    const wantsMemory = this.hasMemoryRecallIntent(promptText)
+    const wantsBroadContext = this.hasBroadContextIntent(promptText)
+    const hasTaskHints = taskPathHints.length > 0
+    const maxSteps = options.maxSteps
+    const isShortBudget = isNumber(maxSteps) && maxSteps <= 2
+    const isSmallBudget = isNumber(maxSteps) && maxSteps <= 4
+    const isLightTask = this.hasLightweightIntent(promptText) || isShortBudget
+    const isInternalWorkbench = options.developerContext === 'self-iteration-workbench'
+
+    if (!wantsMemory && !wantsBroadContext && isInternalWorkbench && isLightTask) {
+      return this.createCollectionPolicy('off', 'internal-light-task')
+    }
+
+    if (!wantsMemory && !wantsBroadContext && isShortBudget) {
+      return this.createCollectionPolicy('off', 'short-budget')
+    }
+
+    if (!wantsMemory && !wantsBroadContext && isInternalWorkbench && isSmallBudget) {
+      return this.createCollectionPolicy('scoped', 'internal-small-budget')
+    }
+
+    if (!wantsMemory && !wantsBroadContext && hasTaskHints && (isLightTask || isSmallBudget)) {
+      return this.createCollectionPolicy('scoped', 'path-scoped-task')
+    }
+
+    if (!wantsMemory && !wantsBroadContext && symbolHints.length === 0 && isLightTask) {
+      return this.createCollectionPolicy('scoped', 'light-task')
+    }
+
+    return this.createCollectionPolicy(
+      wantsMemory || wantsBroadContext ? 'deep' : 'standard',
+      'default'
+    )
+  }
+
+  private createCollectionPolicy(
+    memoryMode: ResolvedCodingContextMemoryMode,
+    reason: string
+  ): CodingContextCollectionPolicy {
+    if (memoryMode === 'off') {
+      return {
+        memoryMode,
+        reason,
+        projectMemory: false,
+        taskMemory: false,
+        structuralPaths: false,
+        sessionMemory: false,
+        knowledge: false,
+        codeKnowledge: false,
+        verificationPlan: true,
+      }
+    }
+
+    if (memoryMode === 'scoped') {
+      return {
+        memoryMode,
+        reason,
+        projectMemory: true,
+        taskMemory: true,
+        structuralPaths: true,
+        sessionMemory: false,
+        knowledge: false,
+        codeKnowledge: false,
+        verificationPlan: true,
+      }
+    }
+
+    return {
+      memoryMode,
+      reason,
+      projectMemory: true,
+      taskMemory: true,
+      structuralPaths: true,
+      sessionMemory: true,
+      knowledge: true,
+      codeKnowledge: true,
+      verificationPlan: true,
+    }
+  }
+
+  private collectRecentUserText(messages: ModelMessage[]): string {
+    return messages
+      .filter((message) => message.role === 'user')
+      .slice(-3)
+      .map((message) => this.collectMessageText(message.content))
+      .join('\n')
+  }
+
+  private collectMessageText(content: ModelMessage['content']): string {
+    if (isString(content)) {
+      return content
+    }
+
+    if (!Array.isArray(content)) {
+      return ''
+    }
+
+    return content
+      .map((part) => {
+        if (isString(part)) {
+          return part
+        }
+        if (!part || typeof part !== 'object') {
+          return ''
+        }
+        const text = (part as { text?: unknown }).text
+        return isString(text) ? text : ''
+      })
+      .filter((part) => !part.isBlank)
+      .join('\n')
+  }
+
+  private hasMemoryRecallIntent(text: string): boolean {
+    return /记忆|回忆|召回|历史|上次|之前|以前|继续|偏好|约定|经验|近期|最近|memory|recall|remember|previous|last\s+time|history|preference/i.test(
+      text
+    )
+  }
+
+  private hasBroadContextIntent(text: string): boolean {
+    return /架构|设计|全局|整体|模块|影响面|排查|根因|分析|重构|方案|上下文|背景|复杂|architecture|design|global|overall|module|impact|investigate|debug|root\s+cause|refactor|context/i.test(
+      text
+    )
+  }
+
+  private hasLightweightIntent(text: string): boolean {
+    return /探针|冒烟|只读|不要修改|不修改|检查一下|看一下|验证一下|试试看|发个任务|probe|smoke|read[-\s]?only|do\s+not\s+(edit|modify)|no\s+changes/i.test(
+      text
+    )
+  }
+
   public async persistMemories({
     initialMessages,
     history,
@@ -202,7 +412,7 @@ class CodingContextCoordinator {
     const candidate = codingSession.getMemoryCandidate()
     const workspaceRoot = this.workspaceDomainService.getRootPath()
     const existingProjectMemory = await this.getMemoryByIdOrNull(
-      this.memoryHelper.getProjectMemoryId(workspaceRoot),
+      this.memoryHelper.getProjectMemoryId(workspaceRoot)
     )
     const taskMemoryId = this.memoryHelper.getTaskMemoryId(initialMessages, workspaceRoot)
     const existingTaskMemory = taskMemoryId ? await this.getMemoryByIdOrNull(taskMemoryId) : null
@@ -215,7 +425,7 @@ class CodingContextCoordinator {
       taskPathHints: codingSignals?.taskPathHints,
       structuralPaths: codingSignals?.structuralPaths,
       symbolHints: codingSignals?.symbolHints,
-      verificationPlan: (toNullable(codingSignals?.verificationPlan)),
+      verificationPlan: toNullable(codingSignals?.verificationPlan),
       existingProjectMemory,
       existingTaskMemory,
     }
@@ -235,20 +445,23 @@ class CodingContextCoordinator {
         ]
       : [reviewCandidate].filter((memoryInput): memoryInput is MemoryUpsertInput => !!memoryInput)
     const saveResults = await Promise.allSettled(
-      memoryInputs.map((memoryInput) => this.memoryDomainService.upsertMemory(memoryInput)),
+      memoryInputs.map((memoryInput) => this.memoryDomainService.upsertMemory(memoryInput))
     )
 
     const saved = saveResults.filter((result) => result.status === 'fulfilled').length
     const failedResults = saveResults.filter((result) => result.status === 'rejected')
 
     if (saved > 0) {
-      this.log.info(memoryBundle ? 'coding memories saved' : 'coding memory review candidate saved', {
-        saved,
-        attempted: memoryInputs.length,
-        changedPaths: candidate.changedPaths.length,
-        verificationStatus: candidate.verificationStatus,
-        reviewState: reviewCandidate?.metadata?.reviewState,
-      })
+      this.log.info(
+        memoryBundle ? 'coding memories saved' : 'coding memory review candidate saved',
+        {
+          saved,
+          attempted: memoryInputs.length,
+          changedPaths: candidate.changedPaths.length,
+          verificationStatus: candidate.verificationStatus,
+          reviewState: reviewCandidate?.metadata?.reviewState,
+        }
+      )
     }
 
     for (const failure of failedResults) {
@@ -264,7 +477,7 @@ class CodingContextCoordinator {
     taskPathHints: string[],
     currentPaths: string[],
     structuralPaths: string[],
-    symbolHints: string[],
+    symbolHints: string[]
   ): Promise<MemoryRecord[]> {
     const startedAt = Date.now()
     this.log.info('coding context session memory recall start')
@@ -276,7 +489,9 @@ class CodingContextCoordinator {
       limit: 8,
     })
 
-    const filtered = results.filter((memory) => this.getWorkspaceRootFromMemory(memory) === workspaceRoot)
+    const filtered = results.filter(
+      (memory) => this.getWorkspaceRootFromMemory(memory) === workspaceRoot
+    )
 
     const ranked = this.memoryHelper
       .rankSessionMemories(filtered, taskPathHints, currentPaths, structuralPaths, symbolHints)
@@ -294,16 +509,14 @@ class CodingContextCoordinator {
     taskPathHints: string[],
     currentPaths: string[],
     structuralPaths: string[],
-    symbolHints: string[],
+    symbolHints: string[]
   ): Promise<KnowledgeSearchResult[]> {
     const startedAt = Date.now()
     this.log.info('coding context knowledge recall start')
     try {
-      const pathHints = Array.from(new Set([
-        ...taskPathHints,
-        ...currentPaths,
-        ...structuralPaths,
-      ])).slice(0, 8)
+      const pathHints = Array.from(
+        new Set([...taskPathHints, ...currentPaths, ...structuralPaths])
+      ).slice(0, 8)
       const query = [
         this.memoryHelper.buildRecallQuery(messages, workspaceRoot),
         ...pathHints.map((path) => path.split('/').last ?? path),
@@ -340,16 +553,14 @@ class CodingContextCoordinator {
     taskPathHints: string[],
     currentPaths: string[],
     structuralPaths: string[],
-    symbolHints: string[],
+    symbolHints: string[]
   ): Promise<KnowledgeSearchResult[]> {
     const startedAt = Date.now()
     this.log.info('coding context code knowledge recall start')
     try {
-      const pathHints = Array.from(new Set([
-        ...taskPathHints,
-        ...currentPaths,
-        ...structuralPaths,
-      ])).slice(0, 10)
+      const pathHints = Array.from(
+        new Set([...taskPathHints, ...currentPaths, ...structuralPaths])
+      ).slice(0, 10)
       const query = [
         this.memoryHelper.buildRecallQuery(messages, workspaceRoot),
         ...pathHints.map((path) => path.split('/').last ?? path),
@@ -395,7 +606,7 @@ class CodingContextCoordinator {
 
   private async getStructuralSignalPaths(
     symbolHints: string[],
-    _currentPaths: string[],
+    _currentPaths: string[]
   ): Promise<string[]> {
     // Use workspace kernel search to find files containing symbol hints
     const structuralPaths = new Set<string>()
@@ -420,7 +631,7 @@ class CodingContextCoordinator {
   private async getPlanningVerificationPlan(
     currentPaths: string[],
     structuralPaths: string[],
-    taskPathHints: string[],
+    taskPathHints: string[]
   ): Promise<Nullable<WorkspaceVerificationPlan>> {
     const changedPaths = !currentPaths.isEmpty
       ? currentPaths
@@ -466,9 +677,11 @@ class CodingContextCoordinator {
 export { CodingContextCoordinator }
 export { CodingContextCoordinator as AgentCodingContextCoordinator }
 export type {
+  CodingContextCollectOptions,
   CodingContextKnowledgeDomain,
   CodingContextMemoryCandidateSource,
   CodingContextMemoryDomain,
+  CodingContextMemoryMode,
   CodingContextSignals,
   CodingContextWorkspaceDomain,
   PersistCodingMemoriesArgs,

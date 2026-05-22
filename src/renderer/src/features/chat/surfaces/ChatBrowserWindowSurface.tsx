@@ -10,7 +10,7 @@
  */
 
 import { createPortal } from 'react-dom'
-import type { ReactElement, ReactNode } from 'react'
+import type { CSSProperties, ReactElement, ReactNode } from 'react'
 
 import { BrowserHeaderControls } from '@components/chat/browser/chrome/BrowserHeaderControls'
 import {
@@ -32,6 +32,10 @@ interface ChatBrowserWindowSurfaceProps {
   chromeState: ChatPageChromeStateModel
   debugPane?: ReactNode
   isWorkspaceMutating: boolean
+  overlay?: ReactNode
+  sidePaneOverride?: ReactNode
+  sidePaneOverrideClassName?: string
+  sidePaneOverrideStyle?: CSSProperties
 }
 
 export function ChatBrowserWindowSurface({
@@ -40,6 +44,10 @@ export function ChatBrowserWindowSurface({
   chromeState,
   debugPane,
   isWorkspaceMutating,
+  overlay,
+  sidePaneOverride,
+  sidePaneOverrideClassName,
+  sidePaneOverrideStyle,
 }: ChatBrowserWindowSurfaceProps): ReactElement {
   const { isBrowserLayoutActive } = browserSurface
 
@@ -62,7 +70,13 @@ export function ChatBrowserWindowSurface({
     />
   ) : undefined
 
-  const sidePane = debugPane ?? browserSidePane
+  const sidePane = debugPane ?? sidePaneOverride ?? browserSidePane
+  const sidePaneClassName = debugPane
+    ? layout.sidePaneClassName
+    : sidePaneOverride
+      ? sidePaneOverrideClassName
+      : layout.sidePaneClassName
+  const sidePaneStyle = debugPane ? undefined : sidePaneOverride ? sidePaneOverrideStyle : undefined
 
   const browserChatPopout = (
     <BrowserLinkedChatPopout
@@ -86,8 +100,14 @@ export function ChatBrowserWindowSurface({
       <ChatWindow
         mainPane={mainPane}
         sidePane={sidePane}
-        sidePaneClassName={layout.sidePaneClassName}
-        overlay={<div className={layout.sessionTransitionOverlayClassName} aria-hidden="true" />}
+        sidePaneClassName={sidePaneClassName}
+        sidePaneStyle={sidePaneStyle}
+        overlay={
+          <>
+            <div className={layout.sessionTransitionOverlayClassName} aria-hidden="true" />
+            {overlay}
+          </>
+        }
       />
       {browserChatPopout}
     </>

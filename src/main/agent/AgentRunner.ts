@@ -8,10 +8,7 @@ import {
   type SoloProfile,
   type SoloStreamLoop,
 } from '@velaros/agent-runtime'
-import {
-  DefaultEnabledToolCategories,
-  WorkspaceBundleMemberIds,
-} from '@velaros/agent-runtime'
+import { DefaultEnabledToolCategories, WorkspaceBundleMemberIds } from '@velaros/agent-runtime'
 import { createOrchestratorRuntimeState } from '@velaros/agent-runtime'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
@@ -255,9 +252,24 @@ class AgentRunner {
       // 把 ToolContext 注入 tracker，让 reminder 调度器可以按 ToolRegistry 派生当前可见工具名，
       // 而不是回退到静态 ToolCategoryToolNames（详见 docs/modules/agent-reminders.md）。
       codingSession.attachToolContext(toolContext)
+      const contextStartedAt = Date.now()
+      events.emitState(ChatRuntimeEvents.phase('collecting-context'))
+      this.log.info('agent context collection start', {
+        sessionId,
+        hasProjectWorkspace,
+      })
       const codingSignals = hasProjectWorkspace
-        ? await this.codingContextCoordinator.collectSignals(messages)
+        ? await this.codingContextCoordinator.collectSignals(messages, {
+            maxSteps,
+            developerContext: config.developerContext,
+          })
         : null
+      this.log.info('agent context collection end', {
+        sessionId,
+        hasProjectWorkspace,
+        hasCodingSignals: !!codingSignals,
+        durationMs: Date.now() - contextStartedAt,
+      })
       // loop 会向 history 追加 assistant/tool 结果；复制数组避免修改调用方消息对象。
       const history: ModelMessage[] = [...messages]
       // TODO[主链路-25]: loop.execute 内部每一次 for turn 都代表“一轮模型调用”：构 prompt -> 调 streamText -> 消费文本/工具 -> 写回 history。
@@ -295,7 +307,11 @@ class AgentRunner {
    *
    * 父 Agent 的 abortSignal 透传，父被取消子自动取消。
    */
-  public async query(task: string, parentCtx: ToolContext, opts: SubAgentOptions = {}): Promise<string> {
+  public async query(
+    task: string,
+    parentCtx: ToolContext,
+    opts: SubAgentOptions = {}
+  ): Promise<string> {
     const systemConfig = this.configService.systemConfig
 
     // 子 Agent 不直接向 renderer 推流，最终文本作为父工具调用的结果返回。
@@ -306,7 +322,10 @@ class AgentRunner {
       chatConfig: this.configService.chatConfig,
       systemConfig,
       collectCodingContextSignals: (messages) =>
-        this.codingContextCoordinator.collectSignals(messages),
+        this.codingContextCoordinator.collectSignals(messages, {
+          maxSteps: opts.maxSteps ?? 6,
+          developerContext: parentCtx.developerContext,
+        }),
     })
   }
 }

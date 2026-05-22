@@ -99,7 +99,7 @@ function buildSelfIterationTaskGatewayPlan(
           'Prepare an isolated target worktree and start the target runtime when runtime evidence is needed.',
         method: 'SelfIterationService.startTarget',
         condition:
-          'requiredEvidence includes runtime, target-chat, or screenshot; or mode is supervised full-loop',
+          'requiredEvidence includes runtime or screenshot; or mode is supervised full-loop',
       },
       {
         id: 'prepare-internal-dispatch',
@@ -121,8 +121,8 @@ function buildSelfIterationTaskGatewayPlan(
         id: 'collect-target-evidence',
         owner: 'main-service',
         status: needsRunner ? 'planned' : 'not-required',
-        summary: 'Collect target runtime, screenshot, console, DOM, and target-chat evidence.',
-        method: 'SelfIterationService.inspectTarget / chatWithTarget',
+        summary: 'Collect target runtime, screenshot, console, DOM, and runtime error evidence.',
+        method: 'SelfIterationService.inspectTarget',
       },
       {
         id: 'quality-gate',
@@ -192,7 +192,7 @@ function buildRunnerDispatchPrompt(input: {
     '0. 本任务由外部 AI / 开发者监督下发；你只执行当前目标并产出证据，不要自行调度下一轮任务或自行 promotion。',
     '1. 先读取项目文档、当前 git diff 和相关文件，再制定最小实现步骤。',
     '2. 修改必须保持在当前自我迭代上下文内；不要执行破坏性 git 命令。',
-    '3. 需要运行时、截图或 target-chat 证据时，才启动 self-iteration target；默认使用隔离 worktree。',
+    '3. 需要运行时或截图证据时，才启动 self-iteration target；默认使用隔离 worktree。',
     `4. 收尾前运行质量门禁：${qualityCommand}。如果失败，保留失败证据并继续修复到通过或明确阻塞。`,
     '5. 改动影响行为、架构、提示词、验证策略或长期约束时，同步更新对应文档。',
     '6. 如果遇到权限、缺少凭据、测试环境不可用或需求不清，停止并把阻塞写入 run ledger。',

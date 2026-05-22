@@ -48,6 +48,7 @@ import { OrchestratorReplayAudit } from '../agent/OrchestratorReplay'
 import type { ModelRuntime } from '../agent/runtime/ModelRuntime'
 import type { ConfigService } from '../config/Service'
 import type { ExecutionService } from '../execution/domain/ExecutionService'
+import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
 import type { SystemDomainService } from '../system/domain/Service'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 import type { ToolBrowserRuntimeApi } from '../tools/ToolTypes'
@@ -167,9 +168,7 @@ function previewOutput(output: unknown): Nullable<string> {
     return null
   }
 
-  const raw = isString(output)
-    ? output
-    : JSON.stringify(output, null, 2)
+  const raw = isString(output) ? output : JSON.stringify(output, null, 2)
   const text = raw.trim()
   if (text.isEmpty) {
     return null
@@ -180,7 +179,10 @@ function previewOutput(output: unknown): Nullable<string> {
     : text
 }
 
-function previewText(text: Nullable<string>, maxChars = SystemPromptPreviewMaxChars): Nullable<string> {
+function previewText(
+  text: Nullable<string>,
+  maxChars = SystemPromptPreviewMaxChars
+): Nullable<string> {
   if (!text) {
     return null
   }
@@ -193,17 +195,16 @@ function previewText(text: Nullable<string>, maxChars = SystemPromptPreviewMaxCh
   return trimmed.length > maxChars ? `${trimmed.slice(0, maxChars)}\n...[truncated]` : trimmed
 }
 
-function normalizeProbeArgs(value: LooseOptional<Record<string, unknown>>): Record<string, unknown> {
+function normalizeProbeArgs(
+  value: LooseOptional<Record<string, unknown>>
+): Record<string, unknown> {
   return isPlainObject(value) ? value : {}
 }
 
 function normalizeOrchestratorPhase(
   value: LooseOptional<SelfIterationRuntimeOrchestratorPhase>
 ): SelfIterationRuntimeOrchestratorPhase {
-  return value === 'Replay' ||
-    value === 'Mutate' ||
-    value === 'Verify' ||
-    value === 'Synthesis'
+  return value === 'Replay' || value === 'Mutate' || value === 'Verify' || value === 'Synthesis'
     ? value
     : 'Discovery'
 }
@@ -255,10 +256,7 @@ function isHighRiskCapability(capabilities: LooseOptional<ToolCapabilitySchema>)
     return false
   }
 
-  if (
-    capabilities.process?.execution === 'dangerous' ||
-    capabilities.filesystem?.write === 'any'
-  ) {
+  if (capabilities.process?.execution === 'dangerous' || capabilities.filesystem?.write === 'any') {
     return true
   }
 
@@ -295,9 +293,7 @@ function buildToolProbeNextActions(
 
   return [
     `根据 ${toolName} 的真实错误修复工具参数、插件上下文或底层实现，再重新运行同一 probe。`,
-    error
-      ? `当前失败原因：${error}`
-      : '当前失败没有返回可读错误，请查看主进程日志或工具输出预览。',
+    error ? `当前失败原因：${error}` : '当前失败没有返回可读错误，请查看主进程日志或工具输出预览。',
   ]
 }
 
@@ -364,7 +360,10 @@ function nextActionsForTakeover(intent: SelfIterationSupervisorTakeoverIntent): 
     case 'handoff':
       return ['整理外部 AI 已观察和已执行动作，记录 supervisor-turn 后交接。', ...common]
     default:
-      return ['先完成内部 AI 视角复盘，再决定 probe-tool、append-message、approval 或 quality。', ...common]
+      return [
+        '先完成内部 AI 视角复盘，再决定 probe-tool、append-message、approval 或 quality。',
+        ...common,
+      ]
   }
 }
 
@@ -397,7 +396,13 @@ class SelfIterationToolProbeService {
       const permissions = descriptor?.permissions ?? []
       const categoryId = toNullable(descriptor?.categoryId)
       const visible = toolContextBundle.allowedTools.includes(request.toolName)
-      const risk = this.assessRisk(request.toolName, args, descriptor?.capabilities, permissions, categoryId)
+      const risk = this.assessRisk(
+        request.toolName,
+        args,
+        descriptor?.capabilities,
+        permissions,
+        categoryId
+      )
       const preflightError = this.resolvePreflightError({
         toolName: request.toolName,
         descriptorFound: Boolean(descriptor),
@@ -464,29 +469,36 @@ class SelfIterationToolProbeService {
     const generatedAt = nowIso()
     const sessionId = request.sessionId?.trim() || `runtime-context:${request.taskId}`
     const requestedBy = toNullable(request.requestedBy?.trim() || null)
-    const includeSystemPrompt = request.includeSystemPrompt ? true : !isBoolean(request.includeSystemPrompt)
-    const includeToolSchemas = request.includeToolSchemas ? true : !isBoolean(request.includeToolSchemas)
-    const preferLiveContext = request.preferLiveContext ? true : !isBoolean(request.preferLiveContext)
+    const includeSystemPrompt = request.includeSystemPrompt
+      ? true
+      : !isBoolean(request.includeSystemPrompt)
+    const includeToolSchemas = request.includeToolSchemas
+      ? true
+      : !isBoolean(request.includeToolSchemas)
+    const preferLiveContext = request.preferLiveContext
+      ? true
+      : !isBoolean(request.preferLiveContext)
 
     this.dependencies.workspaceRootService.setActiveRoot(sessionId, request.workspaceRoot)
 
     return this.dependencies.workspaceRootService.runWithSessionContext(sessionId, async () => {
       const promptFeatures = this.resolvePromptFeatures(request)
       const toolContextBundle = this.buildToolContextBundle(request, sessionId, promptFeatures)
-      const liveContext =
-        preferLiveContext
-          ? this.dependencies.executionService.getLatestTurnContextForSourceSession(sessionId)
-          : null
+      const liveContext = preferLiveContext
+        ? this.dependencies.executionService.getLatestTurnContextForSourceSession(sessionId)
+        : null
       const syntheticContext = liveContext
         ? null
-        : await this.buildSyntheticTurnContext(request, sessionId, promptFeatures, toolContextBundle)
+        : await this.buildSyntheticTurnContext(
+            request,
+            sessionId,
+            promptFeatures,
+            toolContextBundle
+          )
       const turnContext = toNullable(liveContext?.turnContext ?? syntheticContext?.turnContext)
       const source = liveContext ? 'latest-execution' : 'synthetic-probe'
       const systemPrompt = includeSystemPrompt ? toNullable(turnContext?.systemPrompt) : null
-      const tools = this.buildRuntimeToolCatalog(
-        toolContextBundle.allowedTools,
-        includeToolSchemas
-      )
+      const tools = this.buildRuntimeToolCatalog(toolContextBundle.allowedTools, includeToolSchemas)
       const identity = {
         taskId: request.taskId,
         workspaceRoot: request.workspaceRoot,
@@ -505,12 +517,7 @@ class SelfIterationToolProbeService {
         model: toNullable(turnContext?.roleRuntimeModel ?? syntheticContext?.model),
       } satisfies Pick<
         SelfIterationRuntimeContextProbeResult,
-        | 'agentMode'
-        | 'executionId'
-        | 'model'
-        | 'orchestratorMode'
-        | 'orchestratorPhase'
-        | 'source'
+        'agentMode' | 'executionId' | 'model' | 'orchestratorMode' | 'orchestratorPhase' | 'source'
       >
       const toolsSnapshot = {
         promptFeatures,
@@ -593,12 +600,19 @@ class SelfIterationToolProbeService {
   }> {
     const systemConfig = this.dependencies.configService.systemConfig
     const chatConfig = this.dependencies.configService.chatConfig
+    const effectiveChatConfig = resolveExecutionChatConfig(chatConfig, systemConfig, {
+      provider: request.executionProfile?.providerId,
+      model: request.executionProfile?.modelId,
+    })
     const messages = normalizeRuntimeMessages(request)
     const hasProjectWorkspace =
       this.dependencies.workspaceRootService.hasActiveProjectRoot(sessionId) &&
       !this.dependencies.workspaceRootService.isBrowserModeActive(sessionId)
     const codingSignals = hasProjectWorkspace
-      ? await this.dependencies.codingContextCoordinator.collectSignals(messages)
+      ? await this.dependencies.codingContextCoordinator.collectSignals(messages, {
+          maxSteps: request.executionProfile?.maxSteps,
+          developerContext: 'self-iteration-workbench',
+        })
       : null
     const thinkingDepth = request.executionProfile?.thinkingDepth ?? systemConfig.thinkingDepth
     const maxSteps = this.dependencies.runtimeHelper.getMaxSteps({
@@ -606,10 +620,10 @@ class SelfIterationToolProbeService {
     })
     const roleRuntime = await this.dependencies.runtimeHelper.resolveRoleRuntime(
       {
-        provider: request.executionProfile?.providerId ?? chatConfig.provider,
-        model: request.executionProfile?.modelId ?? chatConfig.model,
-        apiKey: chatConfig.apiKey,
-        baseURL: chatConfig.baseURL,
+        provider: effectiveChatConfig.provider,
+        model: effectiveChatConfig.model,
+        apiKey: effectiveChatConfig.apiKey,
+        baseURL: effectiveChatConfig.baseURL,
         thinkingDepth,
       },
       {
@@ -618,11 +632,7 @@ class SelfIterationToolProbeService {
       }
     )
     const prompt = await this.dependencies.runContextHelper.buildSoloModeSystemPrompt({
-      chatConfig: {
-        ...chatConfig,
-        provider: request.executionProfile?.providerId ?? chatConfig.provider,
-        model: request.executionProfile?.modelId ?? chatConfig.model,
-      },
+      chatConfig: effectiveChatConfig,
       systemConfig,
       messages,
       roleResolution: bundle.resolution,
@@ -712,6 +722,10 @@ class SelfIterationToolProbeService {
   } {
     const systemConfig = this.dependencies.configService.systemConfig
     const chatConfig = this.dependencies.configService.chatConfig
+    const effectiveChatConfig = resolveExecutionChatConfig(chatConfig, systemConfig, {
+      provider: request.executionProfile?.providerId,
+      model: request.executionProfile?.modelId,
+    })
     const hasProjectWorkspace =
       this.dependencies.workspaceRootService.hasActiveProjectRoot(sessionId) &&
       !this.dependencies.workspaceRootService.isBrowserModeActive(sessionId)
@@ -740,8 +754,8 @@ class SelfIterationToolProbeService {
       selectedSkillIds: [],
     })
     const abortController = new AbortController()
-    const provider = request.executionProfile?.providerId ?? chatConfig.provider
-    const model = request.executionProfile?.modelId ?? chatConfig.model
+    const provider = effectiveChatConfig.provider
+    const model = effectiveChatConfig.model
     const orchestrator = shouldUseOrchestrator(request.executionProfile)
       ? createOrchestratorRuntimeState({
           mode: 'on',
@@ -760,8 +774,8 @@ class SelfIterationToolProbeService {
         developerContext: 'self-iteration-workbench',
         provider,
         model,
-        apiKey: chatConfig.apiKey,
-        baseURL: chatConfig.baseURL,
+        apiKey: effectiveChatConfig.apiKey,
+        baseURL: effectiveChatConfig.baseURL,
         grantedPermissions: this.permissionPolicy.resolveGrantedPermissions(),
         permissionApprovalMode: resolvePermissionApprovalMode(request),
       },
@@ -885,10 +899,7 @@ class SelfIterationToolProbeService {
       }`,
       awaitConfirmation: async (message, _abortSignal, options) => {
         if (!approve(options)) {
-          throw new AppError(
-            'PERMISSION',
-            `Tool probe blocked confirmation: ${message}`
-          )
+          throw new AppError('PERMISSION', `Tool probe blocked confirmation: ${message}`)
         }
       },
       awaitConfirmationDecision: async (message, _abortSignal, options) => {
@@ -939,7 +950,12 @@ class SelfIterationToolProbeService {
 
     return this.dependencies.selfIterationDomainService.appendEvent({
       runId: request.runId,
-      kind: result.status === 'passed' ? 'verification' : result.status === 'blocked' ? 'status' : 'error',
+      kind:
+        result.status === 'passed'
+          ? 'verification'
+          : result.status === 'blocked'
+            ? 'status'
+            : 'error',
       title: `Tool probe ${result.status}: ${request.toolName}`,
       summary: result.error ?? result.outputPreview ?? 'Tool probe completed.',
       payload: {

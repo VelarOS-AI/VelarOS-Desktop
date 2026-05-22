@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -10,8 +12,6 @@ import {
   getChatNoticeMeta,
 } from '../../../renderer/src/utils/chat/chatStatus.utils'
 import type { TeamExecutionPhase } from '../../../shared/types'
-
-import '../../../shared/extensions'
 
 const baseStartedAt = 1_000
 const now = 14_000
@@ -74,6 +74,14 @@ test('running inline notice shows preparing phase before planning starts', () =>
   const notice = getChatInlineNoticeMeta(createRuntime({ teamPhase: 'preparing' }), t, { now })
 
   assert.equal(notice?.text, '准备中 · 第 1 轮 · 13秒')
+})
+
+test('running inline notice shows granular runtime phases', () => {
+  const notice = getChatInlineNoticeMeta(createRuntime({ teamPhase: 'building-prompt' }), t, {
+    now,
+  })
+
+  assert.equal(notice?.text, '构建提示词 · 第 1 轮 · 13秒')
 })
 
 test('running inline notice keeps seconds visible after elapsed time reaches a minute', () => {

@@ -205,7 +205,6 @@ export function inferToolLeadingKind(toolName: string): ToolLeadingKind {
     lower.startsWith('get_system_') ||
     lower.startsWith('inspect_system') ||
     lower === 'inspect_self_iteration_target' ||
-    lower === 'chat_with_self_iteration_target' ||
     lower === 'start_self_iteration_target' ||
     lower === 'stop_self_iteration_target' ||
     lower === 'diagnose_self_iteration_target' ||

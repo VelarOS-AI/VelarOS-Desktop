@@ -25,6 +25,7 @@ import { preferIsNonBlankStringGuard } from './preferIsNonBlankStringGuard'
 import { preferIsPlainObjectOverObjectArrayGuard } from './preferIsPlainObjectOverObjectArrayGuard'
 import { preferIsPresentLooseNullish } from './preferIsPresentLooseNullish'
 import { preferLooseOptional } from './preferLooseOptional'
+import { preferMeaningfulUseMemo } from './preferMeaningfulUseMemo'
 import { preferNumberOrNullTernary } from './preferNumberOrNullTernary'
 import { preferPrototypeExtensions } from './preferPrototypeExtensions'
 import { preferTableBranching } from './preferTableBranching'
@@ -72,6 +73,7 @@ const velarosCodeStyleChecks: readonly Check[] = [
   forbidFieldRemap,
   forbidTrivialFunctionWrapper,
   forbidSinglePropertyConditionalSpread,
+  preferMeaningfulUseMemo,
   requireChineseComments,
   requireClassComment,
   requirePublicMethodComment,
@@ -107,6 +109,7 @@ export {
   preferIsPlainObjectOverObjectArrayGuard,
   preferIsPresentLooseNullish,
   preferLooseOptional,
+  preferMeaningfulUseMemo,
   preferNumberOrNullTernary,
   preferPrototypeExtensions,
   preferTableBranching,

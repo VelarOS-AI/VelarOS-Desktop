@@ -32,7 +32,7 @@ export function useChatStreamingSessionRegistry({
       .find((message) => message.role === 'assistant')
     const text = lastAssistantMessage?.blocks
       .map((block) => (block.type === 'text' ? block.text : null))
-      .filter((t): t is string =>isString(t))
+      .filter((t): t is string => isString(t))
       .join('\n\n')
 
     if (!text) {
@@ -92,7 +92,7 @@ export function useChatStreamingSessionRegistry({
         runtime: {
           ...session.runtime,
           status: 'running',
-          teamPhase: session.runtime.teamPhase ?? 'preparing',
+          teamPhase: session.runtime.teamPhase ?? 'creating-task',
           lastRunStartedAt: session.runtime.lastRunStartedAt ?? Date.now(),
           lastRunFinishedAt: null,
           lastError: null,

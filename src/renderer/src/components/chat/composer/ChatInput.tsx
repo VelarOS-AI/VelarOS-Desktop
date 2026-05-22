@@ -45,6 +45,7 @@ import { ChatInputQueuePanel } from './ChatInputQueuePanel'
 import type {
   ChatInputManualTestPromptOption,
   ChatInputQueuedDraft,
+  ChatInputSelectionRange,
   ChatInputSendDraft,
   ChatInputSkillOption,
 } from './chatInputTypes'
@@ -65,9 +66,11 @@ import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
 export interface ChatInputFieldControl {
   value: string
+  selection?: Nullable<ChatInputSelectionRange>
   placeholder?: string
   disabled?: boolean
   onValueChange: (value: string) => void
+  onSelectionChange?: (selection: ChatInputSelectionRange) => void
   onSend: (draft?: ChatInputSendDraft) => void | Promise<void>
 }
 
@@ -159,6 +162,29 @@ export type {
 
 const cx = StyleUtils.bindCx(styles)
 
+function clampChatInputSelection(
+  selection: ChatInputSelectionRange,
+  valueLength: number
+): ChatInputSelectionRange {
+  const start = Math.min(Math.max(selection.start, 0), valueLength)
+  const end = Math.min(Math.max(selection.end, 0), valueLength)
+
+  return { start, end }
+}
+
+function readTextareaSelection(
+  textarea: HTMLTextAreaElement,
+  valueLength: number
+): ChatInputSelectionRange {
+  return clampChatInputSelection(
+    {
+      start: textarea.selectionStart ?? valueLength,
+      end: textarea.selectionEnd ?? valueLength,
+    },
+    valueLength
+  )
+}
+
 // ── 主组件 ──────────────────────────────────────────────────────────────────
 export function ChatInput({
   control,
@@ -176,9 +202,11 @@ export function ChatInput({
   const { openMicrophoneSettings } = useChatMicrophoneSettingsAction()
   const {
     value,
+    selection,
     placeholder = t('chat.placeholder'),
     disabled = false,
     onValueChange,
+    onSelectionChange,
     onSend,
   } = control.input
   const { files, onFilesChange } = control.attachments
@@ -311,7 +339,20 @@ export function ChatInput({
     showDraftLimitError(formatChatComposerLimitViolation(violation, tLatest.current))
   }
 
-  function applyTextareaValue(nextValue: string): void {
+  function updateSelectionFromTextarea(
+    textarea: HTMLTextAreaElement,
+    nextValueLength: number
+  ): void {
+    const nextSelection = readTextareaSelection(textarea, nextValueLength)
+
+    if (selection?.start === nextSelection.start && selection.end === nextSelection.end) {
+      return
+    }
+
+    onSelectionChange?.(nextSelection)
+  }
+
+  function applyTextareaValue(nextValue: string, textarea?: HTMLTextAreaElement): void {
     const limitedValue = clampChatComposerInput(nextValue)
 
     if (limitedValue.truncated) {
@@ -325,6 +366,10 @@ export function ChatInput({
       voiceBaseValueRef.current = limitedValue.value
     }
     onValueChange(limitedValue.value)
+
+    if (textarea) {
+      updateSelectionFromTextarea(textarea, limitedValue.value.length)
+    }
   }
 
   const {
@@ -383,6 +428,7 @@ export function ChatInput({
     value,
     valueRef,
     onValueChange,
+    onSelectionChange,
     files,
     filesRef,
     textareaRef,
@@ -468,6 +514,27 @@ export function ChatInput({
   useEffect(() => {
     valueRef.current = value
   }, [value])
+
+  useLayoutEffect(() => {
+    if (!selection) {
+      return
+    }
+
+    const textarea = textareaRef.current
+    if (!textarea) {
+      return
+    }
+
+    const nextSelection = clampChatInputSelection(selection, value.length)
+    if (
+      textarea.selectionStart === nextSelection.start &&
+      textarea.selectionEnd === nextSelection.end
+    ) {
+      return
+    }
+
+    textarea.setSelectionRange(nextSelection.start, nextSelection.end)
+  }, [selection, textareaRef, value.length])
 
   useEffect(() => {
     if (!isPresent(previewOpenIndex)) {
@@ -665,7 +732,10 @@ export function ChatInput({
           value={value}
           maxLength={ChatComposerInputMaxChars}
           onChange={(event) => {
-            applyTextareaValue(event.target.value)
+            applyTextareaValue(event.target.value, event.currentTarget)
+          }}
+          onSelect={(event) => {
+            updateSelectionFromTextarea(event.currentTarget, value.length)
           }}
           onPaste={(event) => {
             const pastedText = event.clipboardData.getData('text/plain')

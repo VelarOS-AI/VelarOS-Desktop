@@ -33,8 +33,8 @@ interface UseChatSessionActionsOptions {
 }
 
 interface UseChatSessionActionsReturn {
-  startNewChat: () => void
-  startNewDevSession: () => void
+  startNewChat: () => string
+  startNewDevSession: () => string
   ensureSessionKind: (kind: ChatSessionKind) => void
   selectSession: (sessionId: string) => void
   setSessionThinkingDepth: (thinkingDepth: ChatSessionThinkingDepth) => void
@@ -63,47 +63,42 @@ export function useChatSessionActions({
   const [deletingSessionId, setDeletingSessionId] = useState<Nullable<string>>(null)
 
   const startNewSession = useCallback(
-    (kind: ChatSessionKind): void => {
+    (kind: ChatSessionKind): string => {
       // 新建 session 只是切换工作上下文；原 session 的执行继续在后台跑。
-      setState((prev) => {
-        const currentSession = getActiveSession(prev)
+      const currentSession = getActiveSession(stateRef.current)
+      if (
+        currentSession.kind === kind &&
+        currentSession.messages.isEmpty &&
+        currentSession.trace.isEmpty
+      ) {
+        bumpConversationVersion()
+        return currentSession.id
+      }
 
-        if (
-          currentSession.kind === kind &&
-          currentSession.messages.isEmpty &&
-          currentSession.trace.isEmpty
-        ) {
-          return prev
-        }
+      const nextSession = createSession(
+        undefined,
+        undefined,
+        currentSession.thinkingDepth,
+        '',
+        kind,
+        currentSession.agentExperienceMode,
+        null,
+        currentSession.permissionApprovalMode
+      )
 
-        const nextSession = createSession(
-          undefined,
-          undefined,
-          currentSession.thinkingDepth,
-          '',
-          kind,
-          currentSession.agentExperienceMode,
-          null,
-          currentSession.permissionApprovalMode
-        )
-
-        return {
-          sessions: sortSessions([nextSession, ...prev.sessions]),
-          activeSessionId: nextSession.id,
-        }
-      })
+      setState((prev) => ({
+        sessions: sortSessions([nextSession, ...prev.sessions]),
+        activeSessionId: nextSession.id,
+      }))
       bumpConversationVersion()
+      return nextSession.id
     },
-    [bumpConversationVersion, setState]
+    [bumpConversationVersion, setState, stateRef]
   )
 
-  const startNewChat = useCallback((): void => {
-    startNewSession('chat')
-  }, [startNewSession])
+  const startNewChat = useCallback((): string => startNewSession('chat'), [startNewSession])
 
-  const startNewDevSession = useCallback((): void => {
-    startNewSession('dev')
-  }, [startNewSession])
+  const startNewDevSession = useCallback((): string => startNewSession('dev'), [startNewSession])
 
   const ensureSessionKind = useCallback(
     (kind: ChatSessionKind): void => {
@@ -276,7 +271,8 @@ export function useChatSessionActions({
           ? null
           : provider
       const nextSelectedModel =
-        normalizedModel.isBlank || (!nextSelectedProvider && normalizedModel === normalizedDefaultModel)
+        normalizedModel.isBlank ||
+        (!nextSelectedProvider && normalizedModel === normalizedDefaultModel)
           ? ''
           : normalizedModel
 

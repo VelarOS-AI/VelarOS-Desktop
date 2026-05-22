@@ -10,11 +10,3 @@
 .emptyTopBarControlsHost {
   display: contents;
 }
-
-.devConsoleContextInline {
-  @apply min-w-0;
-}
-
-.truncatedMonoMetric {
-  @apply truncate font-mono text-xs font-medium tabular-nums text-foreground;
-}

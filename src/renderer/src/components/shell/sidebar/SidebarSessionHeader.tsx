@@ -1,4 +1,4 @@
-import { PlusIcon } from '@phosphor-icons/react'
+import { FolderPlusIcon, MagnifyingGlassIcon, PlusIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
 import { IconButton, Inline, Text } from '@velaros/ui-foundation'
@@ -11,12 +11,16 @@ import styles from '@/styles/components/shell/Sidebar.module.css'
 interface SidebarSessionHeaderProps {
   mode: ChatSessionKind
   onStartNewSession: () => void
+  onCreateFolder: () => void
+  onOpenSearch: () => void
   sessionsLabelId?: string
 }
 
 export function SidebarSessionHeader({
   mode,
   onStartNewSession,
+  onCreateFolder,
+  onOpenSearch,
   sessionsLabelId,
 }: SidebarSessionHeaderProps): ReactElement {
   const { t } = useI18n()
@@ -29,14 +33,32 @@ export function SidebarSessionHeader({
           {t('sidebar.sessions')}
         </Text>
       </span>
-      <IconButton
-        label={isDevMode ? t('sidebar.newDevSession') : t('sidebar.newChat')}
-        size="icon-sm"
-        className={styles.sessionNewButton}
-        onClick={onStartNewSession}
-      >
-        <PlusIcon size={14} weight="bold" />
-      </IconButton>
+      <span className={styles.sessionHeaderActions}>
+        <IconButton
+          label={t('sidebar.sessionSearchAriaLabel')}
+          size="icon-sm"
+          className={styles.sessionNewButton}
+          onClick={onOpenSearch}
+        >
+          <MagnifyingGlassIcon size={14} weight="bold" />
+        </IconButton>
+        <IconButton
+          label={t('sidebar.newFolder')}
+          size="icon-sm"
+          className={styles.sessionNewButton}
+          onClick={onCreateFolder}
+        >
+          <FolderPlusIcon size={14} weight="bold" />
+        </IconButton>
+        <IconButton
+          label={isDevMode ? t('sidebar.newDevSession') : t('sidebar.newChat')}
+          size="icon-sm"
+          className={styles.sessionNewButton}
+          onClick={onStartNewSession}
+        >
+          <PlusIcon size={14} weight="bold" />
+        </IconButton>
+      </span>
     </Inline>
   )
 }

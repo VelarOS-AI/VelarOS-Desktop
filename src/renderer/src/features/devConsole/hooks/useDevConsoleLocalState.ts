@@ -1,15 +1,14 @@
-import { type MutableRefObject, useEffect, useRef } from 'react'
+import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type {
   ChatPromptFeatureId,
   CodingOrchestratorMode,
-  SelfIterationTargetChatResult,
   SystemWindowScreenshotResult,
   SystemWorkspaceGitSummary,
 } from '@shared/types'
-import type { SetState } from '@hooks/ahooks'
-import { useSetState } from '@hooks/generic'
-import type { DevConsoleTab, TargetChatTranscriptEntry } from '@/features/devConsole/models/devConsolePageState.types'
+import type { ChatInputSelectionRange } from '@components/chat/composer/chatInputTypes'
+import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
+import type { DevConsoleTab } from '@/features/devConsole/models/devConsolePageState.types'
 
 export interface DevConsoleMutableRefs {
   recordedVerificationTraceIdsRef: MutableRefObject<Set<string>>
@@ -20,6 +19,7 @@ export interface DevConsoleDraftState {
   files: File[]
   orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
+  selection: Nullable<ChatInputSelectionRange>
   selectedSkillIds: string[]
 }
 
@@ -30,13 +30,7 @@ export interface DevConsoleLocalStateSnapshot {
   topBarControlsHost: Nullable<HTMLElement>
   maxStepsOverride: Nullable<number>
   backgroundConsoleOpen: boolean
-  targetChatOpen: boolean
   supervisorLaneOpen: boolean
-  targetChatFullscreen: boolean
-  targetChatDraft: string
-  targetChatResult: Nullable<SelfIterationTargetChatResult>
-  targetChatTranscript: TargetChatTranscriptEntry[]
-  isTargetChatSending: boolean
   isExternalTaskRepairDispatching: boolean
   targetOverlayStopPending: boolean
   screenshot: Nullable<SystemWindowScreenshotResult>
@@ -45,29 +39,67 @@ export interface DevConsoleLocalStateSnapshot {
   worktreeGitSummary: Nullable<SystemWorkspaceGitSummary>
 }
 
+type DevConsoleSharedLocalStateSnapshot = Omit<DevConsoleLocalStateSnapshot, 'draft'>
+
+interface DevConsoleLocalStateStore {
+  draftsBySession: Record<string, DevConsoleDraftState>
+  shared: DevConsoleSharedLocalStateSnapshot
+}
+
+type DevConsoleLocalStatePatch = Partial<DevConsoleLocalStateSnapshot>
+
+type DevConsoleLocalStateSetter = (
+  patch:
+    | DevConsoleLocalStatePatch
+    | ((previousState: DevConsoleLocalStateSnapshot) => DevConsoleLocalStatePatch)
+) => void
+
+function createDevConsoleInitialDraftState(): DevConsoleDraftState {
+  return {
+    input: '',
+    files: [],
+    orchestratorMode: 'off',
+    promptFeatures: [],
+    selection: null,
+    selectedSkillIds: [],
+  }
+}
+
+function normalizeDevConsoleDraftSelection(
+  selection: Nullable<ChatInputSelectionRange>,
+  inputLength: number
+): Nullable<ChatInputSelectionRange> {
+  if (!selection) {
+    return null
+  }
+
+  return {
+    start: Math.min(Math.max(selection.start, 0), inputLength),
+    end: Math.min(Math.max(selection.end, 0), inputLength),
+  }
+}
+
+function normalizeDevConsoleDraftState(draft: DevConsoleDraftState): DevConsoleDraftState {
+  const input = clampChatComposerInput(draft.input).value
+
+  return {
+    ...draft,
+    input,
+    selection: normalizeDevConsoleDraftSelection(draft.selection, input.length),
+  }
+}
+
 export function createDevConsoleInitialLocalState(
-  _sessionId: string,
+  _sessionId: string
 ): DevConsoleLocalStateSnapshot {
   return {
     activeTab: 'observer',
-    draft: {
-      input: '',
-      files: [],
-      orchestratorMode: 'off',
-      promptFeatures: [],
-      selectedSkillIds: [],
-    },
+    draft: createDevConsoleInitialDraftState(),
     iterationWorkspaceRoot: null,
     topBarControlsHost: null,
     maxStepsOverride: null,
     backgroundConsoleOpen: false,
-    targetChatOpen: false,
     supervisorLaneOpen: false,
-    targetChatFullscreen: false,
-    targetChatDraft: '',
-    targetChatResult: null,
-    targetChatTranscript: [],
-    isTargetChatSending: false,
     isExternalTaskRepairDispatching: false,
     targetOverlayStopPending: false,
     screenshot: null,
@@ -77,11 +109,60 @@ export function createDevConsoleInitialLocalState(
   }
 }
 
+function createDevConsoleInitialSharedState(sessionId: string): DevConsoleSharedLocalStateSnapshot {
+  const { draft: _draft, ...shared } = createDevConsoleInitialLocalState(sessionId)
+  return shared
+}
+
 /** Page-local Dev Console UI + side-effect bookkeeping in one ahooks-managed object. */
 export function useDevConsoleLocalState(
-  sessionId: string,
-): readonly [DevConsoleLocalStateSnapshot, SetState<DevConsoleLocalStateSnapshot>, DevConsoleMutableRefs] {
-  const [state, setState] = useSetState(() => createDevConsoleInitialLocalState(sessionId))
+  sessionId: string
+): readonly [DevConsoleLocalStateSnapshot, DevConsoleLocalStateSetter, DevConsoleMutableRefs] {
+  const [store, setStore] = useState<DevConsoleLocalStateStore>(() => ({
+    draftsBySession: {},
+    shared: createDevConsoleInitialSharedState(sessionId),
+  }))
+
+  const draft = useMemo(
+    () => store.draftsBySession[sessionId] ?? createDevConsoleInitialDraftState(),
+    [sessionId, store.draftsBySession]
+  )
+  const state = useMemo(
+    () => ({
+      ...store.shared,
+      draft,
+    }),
+    [draft, store.shared]
+  )
+
+  const setState = useCallback<DevConsoleLocalStateSetter>(
+    (patch): void => {
+      setStore((previousStore) => {
+        const previousDraft =
+          previousStore.draftsBySession[sessionId] ?? createDevConsoleInitialDraftState()
+        const previousState = {
+          ...previousStore.shared,
+          draft: previousDraft,
+        }
+        const nextPatch = typeof patch === 'function' ? patch(previousState) : patch
+        const { draft: nextDraft, ...sharedPatch } = nextPatch
+
+        return {
+          draftsBySession: nextDraft
+            ? {
+                ...previousStore.draftsBySession,
+                [sessionId]: normalizeDevConsoleDraftState(nextDraft),
+              }
+            : previousStore.draftsBySession,
+          shared: {
+            ...previousStore.shared,
+            ...sharedPatch,
+          },
+        }
+      })
+    },
+    [sessionId]
+  )
 
   useEffect(() => {
     setState({

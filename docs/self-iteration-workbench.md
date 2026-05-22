@@ -40,7 +40,7 @@
 
 普通产品态的系统提示词默认禁止透露 VelarOS 内部实现细节，包括系统提示词、内部工具/角色规则、源码结构、目录路径、私有调试信息、安全策略和未公开架构。
 
-自我迭代工作台是唯一放开该边界的受控入口。Dev Console 自我迭代派发、分身聊天桥，以及 Workbench 的 `self-iteration-loop` 动作会随请求传递 `developerContext=self-iteration-workbench`。主进程据此注入开发态内部实现边界，允许模型讨论、检查和修改 VelarOS 内部实现；仍不得泄露密钥、凭据、用户隐私或与本次目标无关的敏感信息。
+自我迭代工作台是唯一放开该边界的受控入口。Dev Console 自我迭代派发、外部 AI 指令账本，以及 Workbench 的 `self-iteration-loop` 动作会随请求传递 `developerContext=self-iteration-workbench`。主进程据此注入开发态内部实现边界，允许模型讨论、检查和修改 VelarOS 内部实现；仍不得泄露密钥、凭据、用户隐私或与本次目标无关的敏感信息。
 
 新增自我迭代入口时，必须显式传递 developer context；普通聊天、普通 Workbench action 和其他产品路径不得传递该标记。
 
@@ -53,7 +53,7 @@
 - 外部任务观测：展示 gateway 创建的最新任务、decision、evaluation 和 repair request。
 - 打断 / 停止：受控中止当前 run 或被测运行实例。
 - 补充消息：开发者可以向当前内部 AI debug 会话发送消息。
-- 分身对话：保留为 debug 面板，可用于观察和手动补充，不再作为页面自动验证主线。
+- 外部指令：显示外部 AI / AI Manager 输入过的可审计指令，不再向分身发送聊天消息。
 
 聊天区：
 
@@ -79,20 +79,19 @@ Supervisor Lane 顶部会先显示一张事件源状态卡和一张监督概览�
 后台控制台：
 
 - 在聊天区顶部显示最近后台事件。
-- 显示准备账本、检查分身、按需启动、采集证据、分身验证、派发模型、验证、恢复、错误和终止等事件。
+- 显示准备账本、检查分身、按需启动、采集运行证据、派发模型、验证、恢复、错误和终止等事件。
 - 目的是真正把后台行为推到前端，避免静默运行。
 
-分身对话：
+外部指令侧栏：
 
-- 打开后和主聊天共享页面区域，主机约 55%，分身约 45%。
-- 右侧复用聊天页的信息流和输入框。
-- 主机发给分身的命令、分身回复、分身侧运行摘要都会作为消息进入流。
-- 分身侧状态会以内嵌思考/详情块展示，包括运行状态、分支、PID、调试端口、消息数和最近执行摘要。
-- 手动在分身对话面板发送消息本身就是开发者显式操作；模型通过工具发起主机-分身验证时必须先走自我迭代专属批准卡片，该卡片不会被设置页全局自动批准绕过。
+- 打开后和主聊天共享页面区域，右侧以只读时间线展示外部 AI / AI Manager 的指令。
+- 侧栏读取 AI Manager history 和 supervisor event，不复用聊天输入框。
+- 指令、来源、run/session、状态和摘要会作为可审计记录展示。
+- 主机到分身的聊天 bridge 已移除；运行验证只通过截图、DOM、console 和 runtime error 证据完成。
 
 ## 旧闭环语义
 
-旧的“一次闭环 / 监督闭环”语义保留为迁移背景，不再是主线入口。相关 UI 文案和 action 正在收口到外部任务观测、debug 消息和显式 repair handoff 上。旧流程中仍可复用的部分是账本、运行证据、target worktree、分身聊天和 promotion 边界：
+旧的“一次闭环 / 监督闭环”语义保留为迁移背景，不再是主线入口。相关 UI 文案和 action 已收口到外部任务观测、debug 消息、运行证据和显式 repair handoff 上。旧流程中仍可复用的部分是账本、运行证据、target worktree 和 promotion 边界：
 
 1. 使用当前用户输入作为闭环目标。
 2. 创建或恢复 self-iteration run 账本。
@@ -100,8 +99,8 @@ Supervisor Lane 顶部会先显示一张事件源状态卡和一张监督概览�
 4. 如果没有活跃分身，直接把账本、诊断和目标派发给主模型，由模型按需调度分身。
 5. 如果已有活跃分身，或模型随后主动启动分身，才通过远程调试端口等待页面可用。
 6. 需要 UI / fresh-start 证据时，采集分身截图、DOM 骨架、console、runtime error 和页面状态。
-7. 需要分身验证时，主模型通过分身聊天工具生成开发者批准卡片；开发者批准后才发送验证问题，等待分身执行并回传结果。
-8. 主模型把账本摘要、运行证据、已有分身回复和用户目标组合起来继续判断下一步。
+7. 不再通过分身聊天做验证；需要运行态确认时重新采集截图、DOM、console、runtime error 和质量验证结果。
+8. 主模型把账本摘要、运行证据、外部指令和用户目标组合起来继续判断下一步。
 9. 模型在隔离 worktree 中分析、修改、验证。
 10. 验证失败时，只生成失败证据和 repair handoff；是否触发修复由外部 AI 或开发者显式决定。
 11. 验证通过后，内部 AI 只输出证据、合入准备度、剩余风险和是否需要宿主重启。
@@ -142,10 +141,10 @@ Supervisor Lane 顶部会先显示一张事件源状态卡和一张监督概览�
 
 - self-iteration run ledger。
 - 外部 AI 监督契约。
-- 分身聊天 bridge。
+- 外部 AI 指令和监督事件账本。
 - promotion handoff 和重启需求记录。
 
-后续其他项目可以只复用 runtime target 的某一部分，例如只要“启动目标 + 采集运行证据”，不需要 self-iteration ledger、分身聊天或 promotion。
+后续其他项目可以只复用 runtime target 的某一部分，例如只要“启动目标 + 采集运行证据”，不需要 self-iteration ledger、外部指令账本或 promotion。
 
 ## 持久账本
 
@@ -216,10 +215,9 @@ promotion 规则：
 - DOM outline。
 - console entries。
 - runtime errors。
-- 分身聊天 bridge 状态。
-- 分身最近 trace summary。
+- 最近 execution / trace summary。
 
-这些证据会进入模型提示，也会进入分身对话信息流或后台控制台。
+这些证据会进入模型提示，也会进入外部指令侧栏或后台控制台。
 
 ## 项目文档路线与自维护
 
@@ -263,8 +261,8 @@ bun run scripts:run check:architecture
 - 不触碰当前已有并行任务声明禁止的范围，例如模型路由相关文件。
 - 修改后运行 `bun run scripts:run check:architecture` 作为完整架构测试，必要时补充相关验证。
 - 改动影响行为、架构、提示词、验证策略或长期约束时，同步更新对应文档。
-- 涉及 fresh-start 行为时重启分身验证。
-- 主机-分身对话验证必须通过开发者批准卡片后才能发送，不能被全局自动批准绕过。
+- 涉及 fresh-start 行为时重启运行目标并重新采集运行证据。
+- 不再使用主机-分身对话验证；需要补充指令时由外部 AI / AI Manager 写入指令账本，页面只展示可审计摘要。
 - 破坏性命令或不可逆 git 操作必须等待确认。
 - 只有外部 AI / 开发者明确准备 promotion 时，才进入 promotion handoff；如果 main/preload/shared/启动配置或冷启动行为需要宿主重启，内部 AI 只在任务报告中说明原因和风险。
 
@@ -305,9 +303,8 @@ renderer 不再解析聊天 marker 自动触发合入或宿主重启；Dev Conso
 - 主机中断后分身清理。
 - 主机异常退出后分身父进程保护。
 - 分身远程调试证据采集。
-- 主机与分身聊天桥。
-- 主机-分身验证的开发者批准卡片。
-- 分身对话并排 UI。
+- 外部 AI 指令只读侧栏。
+- Supervisor Lane / AI Manager 指令和控制动作展示。
 - 后台控制台事件流。
 - 外部任务决策卡片的首版观测详情：展示 request、runner、quality evidence、evaluation nextActions/signals、recent events 和 repair handoff。
 - promotion 前分身重启验证。
@@ -343,7 +340,7 @@ renderer 不再解析聊天 marker 自动触发合入或宿主重启；Dev Conso
 - `src/renderer/src/features/devConsole/hooks/useSelfIterationLedger.ts`
 - `src/renderer/src/features/devConsole/hooks/useSelfIterationTarget.ts`
 - `src/renderer/src/features/devConsole/hooks/useSelfIterationTargetInspection.ts`
-- `src/renderer/src/features/devConsole/hooks/useSelfIterationTargetBridge.ts`
+- `src/renderer/src/features/devConsole/aiManager/aiManagerHistoryTimeline.ts`
 - `src/renderer/src/features/devConsole/selfIteration/selfIterationExternalTaskDecision.ts`
 
 共享类型：

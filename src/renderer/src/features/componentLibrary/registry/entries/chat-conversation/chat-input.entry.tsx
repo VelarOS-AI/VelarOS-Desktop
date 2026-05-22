@@ -15,7 +15,7 @@ export default defineComponentLibraryEntry({
     source: '@components/chat',
     origin: 'components/chat/composer/ChatInput',
     exampleMode: 'fixture',
-    usage: 'Use as the shared composer input surface for chat, dev console and target chat panes.',
+    usage: 'Use as the shared composer input surface for chat and dev console panes.',
     avoid:
       'Do not build feature-local composer controls; pass slots and prompt options into ChatInput.',
     examples: [

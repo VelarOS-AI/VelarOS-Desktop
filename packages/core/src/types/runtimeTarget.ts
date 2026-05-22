@@ -1,8 +1,5 @@
 import type {
   SelfIterationPromotionResult,
-  SelfIterationTargetChatRequest,
-  SelfIterationTargetChatResult,
-  SelfIterationTargetChatStatus,
   SelfIterationTargetConsoleEntry,
   SelfIterationTargetDiagnostic,
   SelfIterationTargetDomBounds,
@@ -38,10 +35,7 @@ export type RuntimeTargetConsoleEntry = SelfIterationTargetConsoleEntry
 export type RuntimeTargetRuntimeError = SelfIterationTargetRuntimeError
 export type RuntimeTargetScreenshot = SelfIterationTargetScreenshot
 export type RuntimeTargetRuntimeSnapshot = SelfIterationTargetRuntimeSnapshot
-export type RuntimeTargetChatStatus = SelfIterationTargetChatStatus
-export type RuntimeTargetChatResult = SelfIterationTargetChatResult
 export type RuntimeTargetPromotionResult = SelfIterationPromotionResult
 export type RuntimeTargetInspectRequest = SelfIterationTargetInspectRequest
-export type RuntimeTargetChatRequest = SelfIterationTargetChatRequest
 export type RuntimeTargetStartRequest = SelfIterationTargetStartRequest
 export type RuntimeTargetStopRequest = SelfIterationTargetStopRequest

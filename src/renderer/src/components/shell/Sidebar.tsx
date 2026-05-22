@@ -176,15 +176,16 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
   const sessionListActions = {
     onNavigateChat: () => routeToSessionKind('chat'),
     onNavigateDev: () => routeToSessionKind('dev'),
-    onStartNewSession: (): void => {
+    onStartNewSession: (): string => {
       if (newSessionKind === 'dev') {
-        startNewDevSession()
+        const sessionId = startNewDevSession()
         routeToSessionKind('dev')
-        return
+        return sessionId
       }
 
-      startNewChat()
+      const sessionId = startNewChat()
       routeToSessionKind('chat')
+      return sessionId
     },
     onSelectSession: selectSession,
     onDeleteSession: deleteSession,

@@ -13,11 +13,12 @@ import { ChatRuntimeEvents } from '@velaros/core/types'
 
 import type { ToolExecutionPolicyRegistry } from '../tools'
 
-import { type AgentHistoryToolContext,type AgentTurnHistoryHelper, type AssistantContentPart } from './history'
 import {
-  buildModelHistorySanitizeOptions,
-  sanitizeHistoryForProvider,
+  type AgentHistoryToolContext,
+  type AgentTurnHistoryHelper,
+  type AssistantContentPart,
 } from './history'
+import { buildModelHistorySanitizeOptions, sanitizeHistoryForProvider } from './history'
 import {
   type AgentConnectionRetryHelper,
   AiSdkMaxRetries,
@@ -115,6 +116,12 @@ class StreamTurn {
         async () => {
           this.resetTurnState(turnState)
           // TODO[主链路-41]: 本轮真正发起 LLM streamText 请求；system/history/tools/model 都在这里交给 AI SDK，重试边界由 AgentConnectionRetryHelper 控制。
+          args.events.emitRuntime(ChatRuntimeEvents.phase('requesting-model'))
+          this.log.info('model request start', {
+            turn: args.turn,
+            model: args.model,
+            historyMessages: args.history.length,
+          })
           const stream = streamText<ToolSet>({
             model: args.provider(args.model, args.modelRequestOptions),
             system: args.systemPrompt,
@@ -125,8 +132,9 @@ class StreamTurn {
               buildModelHistorySanitizeOptions(args.toolContext)
             ),
             tools: this.toolRegistry.toAiTools(args.toolContext, args.allowTools),
-            providerOptions: args.modelRequestOptions
-              ?.providerOptions as Parameters<typeof streamText>[0]['providerOptions'],
+            providerOptions: args.modelRequestOptions?.providerOptions as Parameters<
+              typeof streamText
+            >[0]['providerOptions'],
             abortSignal: args.abortSignal,
             maxRetries: AiSdkMaxRetries,
             includeRawChunks: true,
@@ -215,9 +223,4 @@ class StreamTurn {
 
 export { StreamTurn }
 export { StreamTurn as AgentStreamTurnHelper }
-export type {
-  StreamTurnEvents,
-  StreamTurnProvider,
-  StreamTurnToolContext,
-  StreamTurnToolRegistry,
-}
+export type { StreamTurnEvents, StreamTurnProvider, StreamTurnToolContext, StreamTurnToolRegistry }

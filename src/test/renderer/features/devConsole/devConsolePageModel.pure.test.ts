@@ -7,16 +7,8 @@ import {
   draftResumeBrief,
   draftTargetDiagnostic,
 } from '../../../../renderer/src/features/devConsole/models/devConsolePageComposerDrafts'
-import {
-  conversationScrollKey,
-  targetChatScrollKey,
-} from '../../../../renderer/src/features/devConsole/models/devConsolePageScrollKeys'
+import { conversationScrollKey } from '../../../../renderer/src/features/devConsole/models/devConsolePageScrollKeys'
 import { createDevConsoleTargetStatusFormatters } from '../../../../renderer/src/features/devConsole/models/devConsolePageStatusFormatters'
-import {
-  appendTargetChatSlice,
-  targetChatDetailLines,
-  targetChatReplyText,
-} from '../../../../renderer/src/features/devConsole/models/devConsolePageTargetChatTranscript'
 import { worktreeGitRefreshKey } from '../../../../renderer/src/features/devConsole/models/devConsolePageWorktreeGitDerived'
 import { pickLatestExternalTaskDecision } from '../../../../renderer/src/features/devConsole/selfIteration/selfIterationExternalTaskDecision'
 import {
@@ -30,61 +22,7 @@ import type {
   AiManagerDirectiveHistory,
   SelfIterationEventRecord,
   SelfIterationSupervisorEventSummary,
-  SelfIterationTargetChatResult,
 } from '../../../../shared/types'
-
-function minimalTargetChatResult(
-  overrides: Partial<SelfIterationTargetChatResult> = {}
-): SelfIterationTargetChatResult {
-  return {
-    generatedAt: 9,
-    sent: true,
-    error: null,
-    debugPort: 9333,
-    pageId: null,
-    status: {
-      available: true,
-      version: 1,
-      runtimeStatus: 'running',
-      isStreaming: false,
-      sessionId: 'ts',
-      sessionKind: 'chat',
-      messageCount: 2,
-      lastUserText: null,
-      lastAssistantText: 'hello',
-      lastTraceSummary: 'trace',
-      updatedAt: 1,
-    },
-    target: {
-      status: 'running',
-      command: 'cmd',
-      cwd: '/p',
-      pid: 12,
-      logPath: '/l',
-      remoteDebuggingPort: 9222,
-      startedAt: 1,
-      updatedAt: 2,
-      exitedAt: null,
-      exitCode: null,
-      signal: null,
-      recentOutput: '',
-      error: null,
-      workspace: {
-        mode: 'worktree',
-        sourceRoot: '/s',
-        targetRoot: '/w',
-        branchName: 'b',
-        sessionBranchName: null,
-        baseBranch: null,
-        baseCommit: null,
-        dirtySource: false,
-        reused: false,
-        createdAt: 1,
-      },
-    },
-    ...overrides,
-  }
-}
 
 function event(overrides: Partial<SelfIterationEventRecord> = {}): SelfIterationEventRecord {
   return {
@@ -115,20 +53,6 @@ test('conversationScrollKey joins all parts in fixed order', () => {
       awaitingConfirmationMessage: '',
     }),
     's1:2:m1:1:text:12:0::running::'
-  )
-})
-
-test('targetChatScrollKey includes sending token', () => {
-  assert.equal(
-    targetChatScrollKey({
-      sessionId: 's1',
-      transcriptLength: 3,
-      lastEntryId: 'e1',
-      lastEntryTextLength: 10,
-      lastEntryDetailLength: 4,
-      sendingToken: 'sending',
-    }),
-    's1:3:e1:10:4:sending'
   )
 })
 
@@ -635,65 +559,6 @@ test('buildAiManagerHistoryTimeline merges directives and actions for observatio
   assert.equal(items[1]?.summary, '观察内部 Agent 的执行状态。')
 })
 
-test('appendTargetChatSlice appends user and assistant rows', () => {
-  const result = minimalTargetChatResult({ error: null })
-  const rows = appendTargetChatSlice([], {
-    hostText: 'ping',
-    replyText: 'pong',
-    detail: 'meta',
-    result,
-    now: 1000,
-  })
-  assert.equal(rows.length, 2)
-  assert.equal(rows[0]?.role, 'user')
-  assert.equal(rows[0]?.text, 'ping')
-  assert.equal(rows[1]?.role, 'assistant')
-  assert.equal(rows[1]?.text, 'pong')
-  assert.equal(rows[1]?.detail, 'meta')
-})
-
-test('appendTargetChatSlice keeps at most 48 entries', () => {
-  const base = Array.from({ length: 47 }, (_, i) => ({
-    id: `u-${i}`,
-    role: 'user' as const,
-    text: 'x',
-    detail: null as Nullable<string>,
-    timestamp: i,
-  }))
-  const result = minimalTargetChatResult()
-  const rows = appendTargetChatSlice(base, {
-    hostText: 'a',
-    replyText: 'b',
-    detail: 'c',
-    result,
-    now: 99,
-  })
-  assert.equal(rows.length, 48)
-})
-
-test('targetChatReplyText prefers errors and fallbacks', () => {
-  const echo = (key: MessageKey) => key as string
-  assert.equal(targetChatReplyText({ ...minimalTargetChatResult(), error: 'boom' }, echo), 'boom')
-  const noText = targetChatReplyText(
-    {
-      ...minimalTargetChatResult(),
-      status: { ...minimalTargetChatResult().status!, lastAssistantText: null },
-    },
-    echo
-  )
-  assert.equal(noText, 'devConsole.targetChatNoReply')
-
-  const notSent = targetChatReplyText(
-    {
-      ...minimalTargetChatResult(),
-      sent: false,
-      status: { ...minimalTargetChatResult().status!, lastAssistantText: null },
-    },
-    echo
-  )
-  assert.equal(notSent, 'devConsole.targetChatNotSent')
-})
-
 test('draftResumeBrief prefixes resume brief with Self Lab header', () => {
   const text = draftResumeBrief('resume-body')
   assert.ok(text.startsWith('[Self Lab / 开发自迭代续接命令]'))
@@ -705,15 +570,4 @@ test('draftTargetDiagnostic embeds diagnostic resume prompt', () => {
   const text = draftTargetDiagnostic('diag-lines')
   assert.ok(text.includes('[Self Lab / 分身运行诊断]'))
   assert.ok(text.endsWith('diag-lines'))
-})
-
-test('targetChatDetailLines joins runtime, branch, and trace lines', () => {
-  const echo = (key: MessageKey) => key as string
-  const fmt = createDevConsoleTargetStatusFormatters(echo)
-  const detail = targetChatDetailLines(minimalTargetChatResult(), fmt, echo)
-  assert.ok(detail.includes('devConsole.targetChatRuntime'))
-  assert.ok(detail.includes('status.running'))
-  assert.ok(detail.includes('devConsole.targetChatBranch'))
-  assert.ok(detail.includes('b'))
-  assert.ok(detail.includes('devConsole.targetChatLastTrace'))
 })

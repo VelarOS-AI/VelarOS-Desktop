@@ -160,7 +160,7 @@ test('createRuntimePromptSegments lets model decide memory writes when memory to
   )
 
   assert.ok(memoryAutonomy)
-  assert.match(memoryAutonomy.text, /系统不会在回复完成后替你后台写入/)
+  assert.match(memoryAutonomy.text, /低频自动记忆通道/)
   assert.match(memoryAutonomy.text, /只有你判断值得长期复用/)
   assert.match(memoryAutonomy.text, /默认跳过/)
   assert.match(memoryAutonomy.text, /检索已有记忆/)
@@ -549,8 +549,8 @@ test('createRuntimePromptSegments injects project and self-iteration workflows w
   assert.match(projectWorkflow.text, /bun run check/)
   assert.ok(selfIterationWorkflow)
   assert.match(selfIterationWorkflow.text, /自我迭代工作台流程/)
-  assert.match(selfIterationWorkflow.text, /分身运行目标/)
-  assert.match(selfIterationWorkflow.text, /人工批准/)
+  assert.match(selfIterationWorkflow.text, /运行目标做截图/)
+  assert.match(selfIterationWorkflow.text, /Supervisor Lane/)
 })
 
 test('createRuntimePromptSegments omits execution workflow for non-coding tool sets', () => {

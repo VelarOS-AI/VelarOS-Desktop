@@ -327,8 +327,8 @@ test('createMemoryFromChatQa skips automatic memory when the model rejects the t
     sessionId: 'session-1',
     userMessageId: 'user-1',
     assistantMessageId: 'assistant-1',
-    question: '你好',
-    answer: '你好，需要我帮你做什么？',
+    question: '记住这个临时偏好：今天只讨论测试，不写入长期规则。',
+    answer: '好的，这更像临时上下文，不应该长期保存。',
     trigger: 'model',
   })
 

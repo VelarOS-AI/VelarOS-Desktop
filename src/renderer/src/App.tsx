@@ -2,11 +2,11 @@
  * 应用壳：侧边栏与顶栏、主路由组合、独立工作台模式，
  * 以及「页面 ↔ 会话 kind」单向同步与安全重定向。
  */
-import { lazy, type ReactElement, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactElement, useCallback, useEffect, useRef, useState } from 'react'
 import { BugIcon } from '@phosphor-icons/react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
-import { IconButton, Inline } from '@velaros/ui-foundation'
+import { IconButton } from '@velaros/ui-foundation'
 import { AppShell } from '@velaros/ui-velar'
 
 import { WorkspaceGitCommitControl, WorkspaceSessionControl } from '@components/business'
@@ -16,7 +16,6 @@ import {
   getChatDebugPanelOpen,
   setChatDebugPanelOpen as persistChatDebugPanelOpen,
 } from '@utils/chat/chatDebugPanelStorage'
-import { isSelfIterationTargetRuntime } from '@utils/selfIteration/runtime'
 import { isSettingsFocusTarget, isSettingsTab } from '@utils/settings/settingsRouteGuards'
 import {
   getStandaloneWorkbenchProjectId,
@@ -49,11 +48,6 @@ import styles from '@/styles/app/App.module.css'
 const settingsSearchParamKeys = ['tab', 'focus', 'request'] as const
 const BROWSER_TOPBAR_CONTROLS_ID = 'browser-topbar-controls'
 const DEV_CONSOLE_TOPBAR_CONTROLS_ID = 'dev-console-topbar-controls'
-const LazySelfIterationTargetBridgeMount = lazy(async () => {
-  const module = await import('./features/devConsole/hooks/useSelfIterationTargetBridge')
-
-  return { default: module.SelfIterationTargetBridgeMount }
-})
 
 function App(): ReactElement {
   const location = useLocation()
@@ -108,23 +102,19 @@ function MainApp(): ReactElement {
   const [chatDebugPanelOpen, setChatDebugPanelOpenState] = useState(getChatDebugPanelOpen)
   const { debugFeaturesEnabled } = useRendererPreferences()
   const [browserLayoutActive, setBrowserLayoutActive] = useState(false)
-  const {
-    messages,
-    currentSession,
-    conversationVersion,
-    isStreaming,
-    runtime,
-    ensureSessionKind,
-  } = useChat()
+  const { messages, currentSession, conversationVersion, isStreaming, runtime, ensureSessionKind } =
+    useChat()
   const browserLayoutWasActiveRef = useRef(false)
   const page = getPageIdFromPath(location.pathname)
   const pageDefinition = getPageDefinition(page)
   const isChatPage = page === 'chat'
-  const isChatBrowserLayoutActive = isChatPage && browserLayoutActive
   const pageGateContext: PageGateContext = { debugFeaturesEnabled }
   const devConsoleEnabled = isPageVisible(getPageDefinition('devConsole'), pageGateContext)
-  const showDevConsoleTopActions =
+  const isDevConsolePage =
     page === 'devConsole' && devConsoleEnabled && currentSession.kind === 'dev'
+  const isBrowserLayoutCapablePage = isChatPage || isDevConsolePage
+  const isChatBrowserLayoutActive = isBrowserLayoutCapablePage && browserLayoutActive
+  const showDevConsoleTopActions = isDevConsolePage
   const {
     tab: requestedTabParam,
     focus: requestedFocusParam,
@@ -155,7 +145,7 @@ function MainApp(): ReactElement {
 
   const setChatDebugPanelOpen = useCallback((next: boolean | ((open: boolean) => boolean)) => {
     setChatDebugPanelOpenState((previous) => {
-      const value =isFunction(next) ? next(previous) : next
+      const value = isFunction(next) ? next(previous) : next
       persistChatDebugPanelOpen(value)
       return value
     })
@@ -238,20 +228,7 @@ function MainApp(): ReactElement {
   const devConsoleTopActions = showDevConsoleTopActions ? (
     <div id={DEV_CONSOLE_TOPBAR_CONTROLS_ID} className={styles.emptyTopBarControlsHost} />
   ) : null
-  const devConsoleContextControl = showDevConsoleTopActions ? (
-    <Inline gap="sm" align="center" className={styles.devConsoleContextInline}>
-      <span
-        className={styles.truncatedMonoMetric}
-        title={currentSession.id}
-        aria-label={t('devConsole.topBarSessionIdLabel')}
-      >
-        {t('devConsole.topBarSessionId', { id: currentSession.id })}
-      </span>
-    </Inline>
-  ) : null
-  const shouldMountSelfIterationTargetBridge = isSelfIterationTargetRuntime()
-  const showDevConsoleDebugButton =
-    page === 'devConsole' && devConsoleEnabled && currentSession.kind === 'dev'
+  const showDevConsoleDebugButton = isDevConsolePage
   const chatDebugButton =
     (isChatPage || showDevConsoleDebugButton) && !isChatBrowserLayoutActive ? (
       <IconButton
@@ -285,7 +262,9 @@ function MainApp(): ReactElement {
     },
     devConsole: {
       debugOpen: chatDebugPanelOpen,
+      onBrowserLayoutActiveChange: handleBrowserLayoutActiveChange,
       onDebugOpenChange: setChatDebugPanelOpen,
+      onOpenSettingsLocation: openSettingsLocation,
     },
     settings: {
       requestedTab,
@@ -296,11 +275,6 @@ function MainApp(): ReactElement {
 
   return (
     <GlobalMessageProvider>
-      {shouldMountSelfIterationTargetBridge ? (
-        <Suspense fallback={null}>
-          <LazySelfIterationTargetBridgeMount />
-        </Suspense>
-      ) : null}
       <AppShell
         sidebarCollapsed={sidebarCollapsed}
         sidebar={
@@ -316,7 +290,7 @@ function MainApp(): ReactElement {
         header={
           <TopBar
             meta={{
-              contextControl: isChatPage ? (
+              contextControl: isBrowserLayoutCapablePage ? (
                 <>
                   <div
                     id={BROWSER_TOPBAR_CONTROLS_ID}
@@ -333,9 +307,7 @@ function MainApp(): ReactElement {
                     />
                   ) : null}
                 </>
-              ) : (
-                devConsoleContextControl
-              ),
+              ) : undefined,
               contextControlLayout: isChatBrowserLayoutActive ? 'fill' : 'auto',
             }}
             actions={{

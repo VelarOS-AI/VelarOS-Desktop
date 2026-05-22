@@ -8,7 +8,6 @@ const EvidenceKinds = [
   'diff',
   'tests',
   'runtime',
-  'target-chat',
   'screenshot',
   'docs',
   'log',

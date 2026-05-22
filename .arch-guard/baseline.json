@@ -137,13 +137,6 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
-      "fingerprint": "d796bfb9b3a1eb22",
-      "message": "src/renderer/src/utils/tool/inferToolLeadingKind.ts:179: \"lower\" maps 4 outcomes through repeated if branches ('infer_active_project', 'summarize_current_dev_environment', 'rescan_project_discovery', 'manage_workspace_roots'). Use switch for three or four outcomes.",
-      "file": "src/renderer/src/utils/tool/inferToolLeadingKind.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
       "fingerprint": "d7d66bd627f5b967",
       "message": "packages/workspace-tools/src/ProjectInspect.ts:74: \"packageManager\" maps 4 outcomes through repeated if branches ('bun', 'pnpm', 'yarn'). Use switch for three or four outcomes.",
       "file": "packages/workspace-tools/src/ProjectInspect.ts"
@@ -476,13 +469,6 @@
       "fingerprint": "e230bb41fa3067dc",
       "message": "src/renderer/src/utils/selfIteration/selfIterationProjectGuidance.utils.ts:63: \"locale\" maps 2 outcomes through repeated if branches ('en-US'). Use a ternary expression for two-outcome mappings.",
       "file": "src/renderer/src/utils/selfIteration/selfIterationProjectGuidance.utils.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/ternary-instead-of-if-chain",
-      "fingerprint": "e60150976b030eee",
-      "message": "src/main/selfIteration/RuntimeProcess.ts:313: \"this.state.status\" maps 2 outcomes through repeated if branches ('stopping'). Use a ternary expression for two-outcome mappings.",
-      "file": "src/main/selfIteration/RuntimeProcess.ts"
     },
     {
       "checkId": "velaros/code-style/prefer-table-branching",
@@ -1428,13 +1414,6 @@
       "fingerprint": "64cd75903c989d7b",
       "message": "src/renderer/src/components/business/memory/MemoryRecordList.tsx:43: 注释包含英文说明文案 \"Workspace folder from metadata when known.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/components/business/memory/MemoryRecordList.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "6677b85f8a92b47f",
-      "message": "src/renderer/src/features/devConsole/models/devConsolePageScrollKeys.ts:1: 注释包含英文说明文案 \"Stable scroll keys for Dev Console conversation and target-chat panes.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/features/devConsole/models/devConsolePageScrollKeys.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",

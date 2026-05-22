@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict'
+
+import { test } from 'bun:test'
+
+import { resolveExecutionChatConfig } from '../../../main/model/ExecutionChatConfig'
+import type { ChatConfig, SystemConfig } from '../../../shared/types'
+
+const openRouterChatConfig: ChatConfig = {
+  provider: 'openrouter',
+  apiKey: 'openrouter-key',
+  baseURL: 'https://openrouter.ai/api/v1',
+  model: 'openai/gpt-5',
+  systemPromptAppend: '',
+}
+
+const systemRuntimeConfig = {
+  providerRuntimeConfigs: [
+    {
+      provider: 'airjelly',
+      enabled: true,
+      apiKey: 'airjelly-dev',
+      baseURL: 'https://airjelly.example.test',
+      defaultModel: 'auto',
+    },
+    {
+      provider: 'openrouter',
+      enabled: true,
+      apiKey: 'openrouter-key',
+      baseURL: 'https://openrouter.ai/api/v1',
+      defaultModel: 'openai/gpt-5',
+    },
+  ],
+} satisfies Pick<SystemConfig, 'providerRuntimeConfigs'>
+
+test('resolveExecutionChatConfig uses provider runtime config when provider changes', () => {
+  const result = resolveExecutionChatConfig(openRouterChatConfig, systemRuntimeConfig, {
+    provider: 'airjelly',
+    model: 'auto',
+  })
+
+  assert.equal(result.provider, 'airjelly')
+  assert.equal(result.model, 'auto')
+  assert.equal(result.apiKey, 'airjelly-dev')
+  assert.equal(result.baseURL, 'https://airjelly.example.test')
+})
+
+test('resolveExecutionChatConfig keeps chat runtime when provider is unchanged', () => {
+  const result = resolveExecutionChatConfig(openRouterChatConfig, systemRuntimeConfig, {
+    provider: 'openrouter',
+    model: 'anthropic/claude-sonnet-4.5',
+  })
+
+  assert.equal(result.provider, 'openrouter')
+  assert.equal(result.model, 'anthropic/claude-sonnet-4.5')
+  assert.equal(result.apiKey, 'openrouter-key')
+  assert.equal(result.baseURL, 'https://openrouter.ai/api/v1')
+})

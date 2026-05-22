@@ -227,30 +227,6 @@ export interface SelfIterationTargetRuntimeSnapshot {
   error: Nullable<string>
 }
 
-export interface SelfIterationTargetChatStatus {
-  available: boolean
-  version: Nullable<number>
-  sessionId: Nullable<string>
-  sessionKind: Nullable<string>
-  runtimeStatus: string
-  isStreaming: boolean
-  messageCount: number
-  lastUserText: Nullable<string>
-  lastAssistantText: Nullable<string>
-  lastTraceSummary: Nullable<string>
-  updatedAt: number
-}
-
-export interface SelfIterationTargetChatResult {
-  generatedAt: number
-  target: SelfIterationTargetProcessState
-  debugPort: Nullable<number>
-  pageId: Nullable<string>
-  sent: boolean
-  status: Nullable<SelfIterationTargetChatStatus>
-  error: Nullable<string>
-}
-
 export interface SelfIterationPromotionResult {
   sourceRoot: string
   targetRoot: string
@@ -700,13 +676,6 @@ export interface SelfIterationTargetInspectRequest extends SelfIterationTargetRe
   includeConsole?: boolean
 }
 
-export interface SelfIterationTargetChatRequest extends SelfIterationTargetRequest {
-  pageId?: string
-  message: string
-  waitForCompletion?: boolean
-  timeoutMs?: number
-}
-
 export interface SelfIterationTargetStartRequest extends SelfIterationTargetRequest {
   command?: string
   runId?: string
@@ -727,7 +696,6 @@ export type SelfIterationTaskEvidenceKind =
   | 'diff'
   | 'tests'
   | 'runtime'
-  | 'target-chat'
   | 'screenshot'
   | 'docs'
   | 'log'

@@ -5,7 +5,7 @@ import {
   DatabaseIcon,
   GearSixIcon,
   PaletteIcon,
-  SquaresFourIcon,
+  TerminalWindowIcon,
 } from '@phosphor-icons/react'
 
 import { ChatConversationSkeleton } from '@components/chat/conversation/cards/ChatConversationSkeleton'
@@ -70,7 +70,7 @@ export const PageDefinitionList = [
     id: 'devConsole',
     path: '/dev-console',
     labelKey: 'common.devConsole',
-    icon: SquaresFourIcon,
+    icon: TerminalWindowIcon,
     order: 30,
     showInSidebar: true,
     devGate: 'debugFeatures',
@@ -79,7 +79,9 @@ export const PageDefinitionList = [
       <Suspense fallback={<ChatConversationSkeleton />}>
         <LazyDevConsolePage
           debugOpen={devConsole.debugOpen}
+          onBrowserLayoutActiveChange={devConsole.onBrowserLayoutActiveChange}
           onDebugOpenChange={devConsole.onDebugOpenChange}
+          onOpenSettingsLocation={devConsole.onOpenSettingsLocation}
         />
       </Suspense>
     ),

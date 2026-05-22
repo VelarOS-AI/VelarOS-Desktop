@@ -4,8 +4,6 @@ import type {
   AgentDeveloperContext,
   SelfIterationPromoteTargetRequest,
   SelfIterationPromotionResult,
-  SelfIterationTargetChatRequest,
-  SelfIterationTargetChatResult,
   SelfIterationTargetDiagnostic,
   SelfIterationTargetInspectRequest,
   SelfIterationTargetProcessState,
@@ -127,9 +125,6 @@ export interface SystemToolSelfIterationApi {
   inspectTarget: (
     request?: Omit<SelfIterationTargetInspectRequest, 'workspaceRoot'>
   ) => Promise<SelfIterationTargetRuntimeSnapshot>
-  chatWithTarget: (
-    request: Omit<SelfIterationTargetChatRequest, 'workspaceRoot'>
-  ) => Promise<SelfIterationTargetChatResult>
   promoteTarget: (
     request?: Omit<SelfIterationPromoteTargetRequest, 'workspaceRoot'>
   ) => Promise<SelfIterationPromotionResult>

@@ -8,7 +8,7 @@
 外部 AI 最终应能像人类开发者一样接管 VelarOS 内部 AI 产品迭代：
 
 - 给内部 AI 下发真实开发 / debug / 验证任务。
-- 实时观察内部 AI 的 run ledger、工具调用、质量证据、运行时错误、target chat、截图和日志。
+- 实时观察内部 AI 的 run ledger、工具调用、质量证据、运行时错误、外部指令、截图和日志。
 - 在发现跑偏、卡住、权限阻塞、测试失败或上下文不足时，随时中断、停止 target、追加消息、补充上下文或发起 repair。
 - 按任务设置内部 AI 的执行方式，例如 Solo / Team、模型、厂商、思考深度、maxSteps、maxRounds、质量策略、插件开关、测试范围和权限等级。
 - 直接按当前会话 profile 试调用 VelarOS 内部工具，验证工具是否对内部 AI 可见、参数是否正确、权限是否阻塞、真实输出是什么。
@@ -77,7 +77,7 @@ interface SelfIterationTaskRequestVNext {
   workspaceRoot: string
   targetBranch?: string
   qualityPolicy: 'focused' | 'changed' | 'full'
-  requiredEvidence?: Array<'diff' | 'tests' | 'runtime' | 'target-chat' | 'screenshot' | 'docs' | 'log' | 'quality-report'>
+  requiredEvidence?: Array<'diff' | 'tests' | 'runtime' | 'screenshot' | 'docs' | 'log' | 'quality-report'>
   allowPromotion: boolean
 
   executionProfile: {

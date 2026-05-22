@@ -199,7 +199,7 @@ test('buildSelfIterationTaskRunnerDispatch prepares the internal AI handoff prom
       ...verifyRequest,
       mode: 'full-loop',
       allowPromotion: true,
-      requiredEvidence: ['diff', 'tests', 'runtime', 'target-chat'],
+      requiredEvidence: ['diff', 'tests', 'runtime', 'screenshot'],
       ...supervisorProfiles,
     },
     runId: 'run-42',

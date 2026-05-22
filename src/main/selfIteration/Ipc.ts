@@ -20,8 +20,6 @@ import type {
   SelfIterationSnapshotRequest,
   SelfIterationSupervisorEventStream,
   SelfIterationSupervisorEventStreamRequest,
-  SelfIterationTargetChatRequest,
-  SelfIterationTargetChatResult,
   SelfIterationTargetDiagnostic,
   SelfIterationTargetInspectRequest,
   SelfIterationTargetProcessState,
@@ -152,11 +150,6 @@ class SelfIterationIpc extends IpcEndpoint {
       ): Promise<SelfIterationTargetRuntimeSnapshot> =>
         // inspectTarget 会通过 CDP 采集 DOM/console/screenshot。
         this.selfIterationService.inspectTarget(request)
-    )
-    this.handleResult(
-      IpcChannel.SelfIteration_ChatWithTarget,
-      (_event, request: SelfIterationTargetChatRequest): Promise<SelfIterationTargetChatResult> =>
-        this.selfIterationService.chatWithTarget(request)
     )
     this.handleResult(
       IpcChannel.SelfIteration_PromoteTarget,

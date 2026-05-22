@@ -1,35 +1,30 @@
 /**
- * Dev Console 页面 model：外部任务观察、内部 AI debug chat、目标 chat 与运行账本；布局由 `DevConsolePagePresentation` 消费 context。
+ * Dev Console 页面 model：外部任务观察、内部 AI debug chat、外部指令轨迹与运行账本；布局由 `DevConsolePagePresentation` 消费 context。
  */
 import { useEffect, useMemo } from 'react'
 
 import { normalizeTeamStepCount } from '@shared/constants/steps'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
-import type { ChatProviderId } from '@shared/types'
-import {
-  useRendererPreferences,
-  useSystemConfig,
-} from '@hooks/app/provider/AppConfigProvider'
+import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChat, useChatConfig, useChatPreflight } from '@hooks/chat'
-import { useChatComposerOptions } from '@hooks/chat/composer/useChatComposerOptions'
+import { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
+import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
 import { useChatPreflightNoticeToast } from '@hooks/chat/conversation/useChatPreflightNoticeToast'
+import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
 import { useDraggableOverlay } from '@hooks/ui/useDraggableOverlay'
-import { useScrollToBottom } from '@hooks/ui/useScrollToBottom'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
+import { getLatestTraceTurnActivitySummary } from '@utils/chat/chatTrace.utils'
+import { useChatPageComposerSurface } from '@/features/chat/hooks/useChatPageComposerSurface'
 import {
-  formatChatComposerLimitViolation,
-  getChatComposerDraftLimitViolation,
-} from '@utils/chat/chatComposerLimits'
-import { getLatestTraceTurnActivitySummary, getLiveTraceSummary } from '@utils/chat/chatTrace.utils'
+  chatPageWorkspaceRefreshKey,
+  useChatPageWorkspaceBrowserSlice,
+} from '@/features/chat/hooks/useChatPageSurface'
 import { buildChatManualTestPrompts } from '@/features/chat/models/chatManualTestPrompts'
 import { buildDevConsoleBackgroundConsoleItems } from '@/features/devConsole/buildDevConsoleBackgroundConsoleItems'
 import { useDevConsolePageTargetInspectionActions } from '@/features/devConsole/hooks/devConsolePageTargetInspectionActions'
 import { useAiManagerHistory } from '@/features/devConsole/hooks/useAiManagerHistory'
-import { useDevConsoleDraftActions } from '@/features/devConsole/hooks/useDevConsoleDraftActions'
 import { useDevConsoleLocalState } from '@/features/devConsole/hooks/useDevConsoleLocalState'
-import { useDevConsoleTargetChatExchange } from '@/features/devConsole/hooks/useDevConsoleTargetChatExchange'
 import { useDevConsoleTargetRuntimeActions } from '@/features/devConsole/hooks/useDevConsoleTargetRuntimeActions'
 import { useDevConsoleVerificationLedgerEffect } from '@/features/devConsole/hooks/useDevConsoleVerificationLedgerEffect'
 import { useDevConsoleWorktreeGitSyncEffects } from '@/features/devConsole/hooks/useDevConsoleWorktreeGitSyncEffects'
@@ -38,7 +33,6 @@ import { useSelfIterationLedger } from '@/features/devConsole/hooks/useSelfItera
 import { useSelfIterationSupervisorEventStream } from '@/features/devConsole/hooks/useSelfIterationSupervisorEventStream'
 import { useSelfIterationTarget } from '@/features/devConsole/hooks/useSelfIterationTarget'
 import { useSelfIterationTargetInspection } from '@/features/devConsole/hooks/useSelfIterationTargetInspection'
-import { conversationScrollKey } from '@/features/devConsole/models/devConsolePageScrollKeys'
 import { createDevConsoleTargetStatusFormatters } from '@/features/devConsole/models/devConsolePageStatusFormatters'
 import { worktreeGitRefreshKey as buildDevConsoleWorktreeGitRefreshKey } from '@/features/devConsole/models/devConsolePageWorktreeGitDerived'
 import { DEV_CONSOLE_TOPBAR_CONTROLS_ID } from '@/features/devConsole/models/devConsoleTopBar'
@@ -55,41 +49,43 @@ import { rendererIpc } from '@/ipc'
 
 export interface DevConsolePageProps {
   debugOpen?: boolean
+  onBrowserLayoutActiveChange?: (active: boolean) => void
   onDebugOpenChange?: (open: boolean) => void
+  onOpenSettingsLocation?: (tab: 'system' | 'model' | 'tools', focus: 'provider') => void
 }
 
 export function useDevConsolePageModel({
   debugOpen = false,
+  onBrowserLayoutActiveChange,
   onDebugOpenChange,
+  onOpenSettingsLocation,
 }: DevConsolePageProps) {
   const { t, locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
-  const { formatTargetProcessStatus, formatTargetRuntimeStatus, formatTargetWatchdogStatus } =
-    useMemo(() => createDevConsoleTargetStatusFormatters(t), [t])
+  const { formatTargetProcessStatus, formatTargetWatchdogStatus } = useMemo(
+    () => createDevConsoleTargetStatusFormatters(t),
+    [t]
+  )
   const { execution, modelProvider, skills, teamModel } = useSystemConfig()
   const { debugFeaturesEnabled } = useRendererPreferences()
   const { config, isSaving: isModelSaving } = useChatConfig()
-  const objectAssemblySource65 = useChat()
+  const chatRuntime = useChat()
+  const { currentSession, messages, queuedMessages, runtime, trace } = chatRuntime
   const {
-    currentSession,
-    messages,
-    queuedMessages,
-    runtime,
-    trace,
-    turnContexts,
-    sendMessage,
-    restoreContextView,
-    stopStreaming,
-    resolveConfirmation,
-  } = objectAssemblySource65
-  const {
+    conversationVersion,
+    hasOlderMessages,
+    isLoadingOlderMessages,
     isStreaming,
-    setSessionThinkingDepth,
+    turnContexts,
+  } = chatRuntime
+  const { loadOlderMessages, resolveConfirmation, sendMessage, stopStreaming } = chatRuntime
+  const { dismissStickyDockItem, restoreContextView, rewindToMessage } = chatRuntime
+  const {
     setSessionAgentExperienceMode,
-    setSessionPermissionApprovalMode,
     setSessionModelSelection,
-  } = objectAssemblySource65
+    setSessionPermissionApprovalMode,
+    setSessionThinkingDepth,
+  } = chatRuntime
   const agentExperienceMode = currentSession.agentExperienceMode
-  const canUseOrchestrator = agentExperienceMode === 'solo'
   const globalRunMaxSteps =
     agentExperienceMode === 'team' ? teamModel.teamMaxSteps : execution.maxSteps
   const {
@@ -104,20 +100,26 @@ export function useDevConsolePageModel({
     notice: preflightNotice,
     noticeFocus: preflightFocus,
     noticeKey: preflightNoticeKey,
+    onOpenSettingsLocation,
   })
+  useEffect(
+    () =>
+      rendererIpc.app.onBackendLogNotification((event) => {
+        messageLatest.current.open({
+          title: event.title,
+          tone: event.tone,
+          showClose: true,
+        })
+      }),
+    [messageLatest]
+  )
+
   const [devConsole, mergeDevConsole, devConsoleRefs] = useDevConsoleLocalState(currentSession.id)
   const {
-    draft,
     iterationWorkspaceRoot,
     topBarControlsHost,
     backgroundConsoleOpen,
-    targetChatOpen,
     supervisorLaneOpen,
-    targetChatFullscreen,
-    targetChatDraft,
-    targetChatResult,
-    targetChatTranscript,
-    isTargetChatSending,
     isExternalTaskRepairDispatching,
     targetOverlayStopPending,
     worktreeGitSummary,
@@ -134,6 +136,74 @@ export function useDevConsolePageModel({
     iterationWorkspaceRoot
   )
   const backgroundConsoleDrag = useDraggableOverlay<HTMLElement>()
+  const workspaceRefreshKey = chatPageWorkspaceRefreshKey(
+    currentSession.workspaceVersion,
+    conversationVersion
+  )
+  const workspaceBrowser = useChatPageWorkspaceBrowserSlice({
+    sessionId: currentSession.id,
+    workspaceRefreshKey,
+  })
+  const browserChrome = useChatPageChromeState({
+    isBrowserLayoutActive: workspaceBrowser.browserSurface.isBrowserLayoutActive,
+    onBrowserLayoutActiveChange,
+  })
+  const sendDevConsoleSubmission = async (submission: ChatComposerSubmission): Promise<void> => {
+    await sendMessage({
+      ...submission,
+      developerContext: submission.developerContext ?? 'self-iteration-workbench',
+      maxSteps: devConsoleMaxSteps,
+    })
+  }
+  const manualTestPrompts = useMemo(
+    () => (debugFeaturesEnabled ? buildChatManualTestPrompts(t) : undefined),
+    [debugFeaturesEnabled, t]
+  )
+  const composerSurface = useChatPageComposerSurface({
+    agentExperienceMode,
+    clearPreflightNotice,
+    config,
+    currentSession,
+    isModelSaving,
+    isStreaming,
+    locale,
+    manualTestPrompts,
+    messages,
+    placeholder: t('devConsole.selfCommandPlaceholder'),
+    providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
+    queuedMessages,
+    runtime,
+    sendMessage: sendDevConsoleSubmission,
+    developerContext: 'self-iteration-workbench',
+    setSessionModelSelection,
+    setSessionAgentExperienceMode,
+    setSessionPermissionApprovalMode,
+    setSessionThinkingDepth,
+    skills: skills.config.entries,
+    stopStreaming,
+    validateBeforeSend,
+  })
+  const conversation = useChatConversationViewModel({
+    activeWorkspaceRoot: toNullable(workspaceBrowser.workspaceOverview?.activeWorkspaceRoot),
+    billingModel: {
+      provider: currentSession.selectedProvider ?? config.provider,
+      model: currentSession.selectedModel || config.model,
+    },
+    currentSession,
+    isStreaming,
+    locale,
+    messages,
+    queuedComposerDrafts: composerSurface.queuedDrafts,
+    queuedMessages,
+    runningLabel: t('chat.running'),
+    runtime,
+    trace,
+    workspaceRoots: workspaceBrowser.workspaceOverview?.workspaceRoots ?? [],
+    hasOlderMessages,
+    isLoadingOlderMessages,
+    onLoadOlderMessages: loadOlderMessages,
+  })
+  const liveTraceSummary = toNullable(conversation.conversationState.liveTraceSummary)
 
   const activeRoot = workspaceLock.activeRoot ?? workspaceLock.developmentRoot
   const lockedWorkspaceRoot = workspaceLock.developmentRoot ?? activeRoot
@@ -163,22 +233,6 @@ export function useDevConsolePageModel({
     targetState?.status === 'starting' ||
     targetState?.status === 'running' ||
     targetState?.status === 'stopping'
-  const { handleSendTargetChat, toggleTargetChat, targetChatScrollRef } =
-    useDevConsoleTargetChatExchange({
-      sessionId: observedSelfIterationSessionId,
-      lockedWorkspaceRoot,
-      targetIsLive,
-      targetChatDraft,
-      targetChatTranscript,
-      isTargetChatSending,
-      mergeDevConsole,
-      appendSelfIterationEvent: selfIteration.appendEvent,
-      t,
-      tLatest,
-      messageLatest,
-      formatTargetProcessStatus,
-      formatTargetRuntimeStatus,
-    })
   useDevConsolePageTargetInspectionActions({
     mergeDevConsole,
     targetInspection,
@@ -192,42 +246,12 @@ export function useDevConsolePageModel({
     messageLatest,
     tLatest,
   })
-  useDevConsoleDraftActions({
-    mergeDevConsole,
-    locale,
-    t,
-    resumeBrief: selfIteration.snapshot?.resumeBrief,
-    targetDiagnostic,
-    targetRuntimeSnapshot,
-  })
   useEffect(() => {
     if (targetState?.workspace?.mode === 'worktree' && targetWorkspaceRoot) {
       mergeDevConsole({ iterationWorkspaceRoot: targetWorkspaceRoot })
     }
   }, [targetState?.workspace?.mode, targetWorkspaceRoot])
 
-  const lastMessage = messages.last
-  const lastBlock = lastMessage?.blocks.last
-  const lastQueuedMessage = queuedMessages.last
-  const scrollKey = conversationScrollKey({
-    sessionId: currentSession.id,
-    messageCount: messages.length,
-    lastMessageId: lastMessage?.id ?? '',
-    lastMessageBlockCount: lastMessage?.blocks.length ?? 0,
-    lastBlockType: lastBlock?.type ?? '',
-    lastBlockTextLength:
-      lastBlock?.type === 'text' || lastBlock?.type === 'thinking' ? lastBlock.text.length : '',
-    queuedMessageCount: queuedMessages.length,
-    lastQueuedMessageId: lastQueuedMessage?.id ?? '',
-    runtimeStatus: runtime.status,
-    awaitingInputQuestion: runtime.awaitingInputQuestion ?? '',
-    awaitingConfirmationMessage: runtime.awaitingConfirmationMessage ?? '',
-  })
-  const scrollRef = useScrollToBottom<HTMLDivElement>(scrollKey)
-  const liveTraceSummary = useMemo(
-    () => getLiveTraceSummary(trace, locale, undefined, runtime.connectionRetryAttempt),
-    [locale, runtime.connectionRetryAttempt, trace]
-  )
   const latestTraceTurnSummary = useMemo(
     () =>
       getLatestTraceTurnActivitySummary(trace, locale, undefined, runtime.connectionRetryAttempt),
@@ -236,20 +260,13 @@ export function useDevConsolePageModel({
   const isAwaitingConfirmation = runtime.status === 'awaiting-confirmation'
   const isAwaitingInput = runtime.status === 'awaiting-input'
   const isAwaitingInteraction = isAwaitingConfirmation || isAwaitingInput
-  const devComposerBusy = isStreaming || isTargetChatSending
   const devControlBusy =
     isStreaming ||
-    isTargetChatSending ||
     isExternalTaskRepairDispatching ||
     selfTarget.isMutating ||
     targetInspection.isInspecting
   const shouldShowTargetRuntimeOverlay =
     !!targetState && (targetState.status !== 'idle' || !!targetState.workspace || !!targetState.cwd)
-  const streamingAssistantMessage =
-    isStreaming && messages.last?.role === 'assistant' ? messages.last : undefined
-  const hasStreamingThinkingBlock = !!streamingAssistantMessage?.blocks.some(
-    (block) => block.type === 'thinking'
-  )
   const latestExternalTaskDecision = useMemo(
     () => pickLatestExternalTaskDecision(selfIteration.events),
     [selfIteration.events]
@@ -323,8 +340,6 @@ export function useDevConsolePageModel({
       const nextOpen = !prev.supervisorLaneOpen
       return {
         supervisorLaneOpen: nextOpen,
-        targetChatOpen: nextOpen ? false : prev.targetChatOpen,
-        targetChatFullscreen: nextOpen ? false : prev.targetChatFullscreen,
       }
     })
   }
@@ -353,7 +368,6 @@ export function useDevConsolePageModel({
       targetState,
     ]
   )
-  const devConsoleChatMessages = messages
   const latestUserMessageForWorktreeGit = useMemo(
     () => [...messages].reverse().find((entry) => entry.role === 'user'),
     [messages]
@@ -390,66 +404,6 @@ export function useDevConsolePageModel({
     worktreeGitRefreshKey,
   })
 
-  const handleDevConsoleModelSelectionChange = (provider: ChatProviderId, model: string): void => {
-    setSessionModelSelection(provider, model, {
-      provider: config.provider,
-      model: config.model,
-    })
-  }
-
-  const composerOptions = useChatComposerOptions({
-    agentExperienceMode,
-    config,
-    isAwaitingInteraction,
-    isModelSaving,
-    isStreaming,
-    onAgentExperienceModeChange: setSessionAgentExperienceMode,
-    onModelSelectionChange: handleDevConsoleModelSelectionChange,
-    onPermissionApprovalModeChange: setSessionPermissionApprovalMode,
-    onThinkingDepthChange: setSessionThinkingDepth,
-    providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
-    selectedProvider: currentSession.selectedProvider,
-    selectedModel: currentSession.selectedModel,
-    skills: skills.config.entries,
-    permissionApprovalMode: currentSession.permissionApprovalMode,
-    thinkingDepth: currentSession.thinkingDepth,
-  })
-  const manualTestPrompts = useMemo(
-    () => (debugFeaturesEnabled ? buildChatManualTestPrompts(t) : undefined),
-    [debugFeaturesEnabled, t]
-  )
-  const composerExecution = composerOptions.execution
-  const composerModelSelector = composerOptions.modelSelector
-
-  useEffect(() => {
-    const enabledSkillIds = new Set(composerOptions.enabledSkillIds)
-    const selectedSkillIds = draft.selectedSkillIds.filter((id) => enabledSkillIds.has(id))
-
-    if (selectedSkillIds.length === draft.selectedSkillIds.length) {
-      return
-    }
-
-    mergeDevConsole((prev) => ({
-      draft: {
-        ...prev.draft,
-        selectedSkillIds,
-      },
-    }))
-  }, [composerOptions.enabledSkillIds, draft.selectedSkillIds, mergeDevConsole])
-
-  useEffect(() => {
-    if (canUseOrchestrator || draft.orchestratorMode === 'off') {
-      return
-    }
-
-    mergeDevConsole((prev) => ({
-      draft: {
-        ...prev.draft,
-        orchestratorMode: 'off',
-      },
-    }))
-  }, [canUseOrchestrator, draft.orchestratorMode, mergeDevConsole])
-
   useDevConsoleVerificationLedgerEffect({
     activeSelfRun: activeSelfRun?.sessionId === currentSession.id ? activeSelfRun : null,
     latestVerification,
@@ -458,67 +412,8 @@ export function useDevConsolePageModel({
     selfIteration,
   })
 
-  async function handleSendDevConsoleMessage(nextDraft?: {
-    value?: string
-    files?: File[]
-  }): Promise<void> {
-    const input = nextDraft?.value ?? draft.input
-    const files = nextDraft?.files ?? draft.files
-
-    if (input.trim().isBlank && files.isEmpty) {
-      return
-    }
-
-    const violation = getChatComposerDraftLimitViolation({ input, files })
-    if (violation) {
-      messageLatest.current.warning({
-        title: tLatest.current('chat.composerLimitTitle'),
-        description: formatChatComposerLimitViolation(violation, tLatest.current),
-      })
-      return
-    }
-
-    if (!(await validateBeforeSend())) {
-      return
-    }
-
-    const submission = {
-      ...(await buildComposerMessage(input, files, locale)),
-      developerContext: 'self-iteration-workbench' as const,
-      maxSteps: devConsoleMaxSteps,
-      orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
-      promptFeatures: draft.promptFeatures,
-      selectedSkillIds: [...draft.selectedSkillIds],
-    }
-
-    mergeDevConsole((prev) => ({
-      draft: {
-        ...prev.draft,
-        input: '',
-        files: [],
-      },
-    }))
-    await sendMessage(submission)
-    clearPreflightNotice()
-  }
-
-  async function handleAwaitingInputSubmit(answer: string): Promise<void> {
-    const violation = getChatComposerDraftLimitViolation({ input: answer, files: [] })
-    if (violation) {
-      messageLatest.current.warning({
-        title: tLatest.current('chat.composerLimitTitle'),
-        description: formatChatComposerLimitViolation(violation, tLatest.current),
-      })
-      return
-    }
-
-    const submission = {
-      ...(await buildComposerMessage(answer, [], locale)),
-      developerContext: 'self-iteration-workbench' as const,
-      maxSteps: devConsoleMaxSteps,
-    }
-
-    await sendMessage(submission)
+  async function handleSendDevConsoleMessage(): Promise<void> {
+    await composerSurface.control.input.input.onSend()
   }
 
   async function handleExecuteExternalTaskRepair(): Promise<void> {
@@ -566,19 +461,6 @@ export function useDevConsolePageModel({
   }
 
   useEffect(() => {
-    if (!isAwaitingInput || draft.files.isEmpty) {
-      return
-    }
-
-    mergeDevConsole((prev) => ({
-      draft: {
-        ...prev.draft,
-        files: [],
-      },
-    }))
-  }, [draft.files.length, isAwaitingInput])
-
-  useEffect(() => {
     mergeDevConsole({
       topBarControlsHost: document.getElementById(DEV_CONSOLE_TOPBAR_CONTROLS_ID),
     })
@@ -596,6 +478,11 @@ export function useDevConsolePageModel({
       drag: backgroundConsoleDrag,
       items: backgroundConsoleItems,
       open: backgroundConsoleOpen,
+    },
+    browser: {
+      workspace: workspaceBrowser.browserSurface,
+      chrome: browserChrome,
+      isWorkspaceMutating: workspaceBrowser.isWorkspaceMutating,
     },
     supervisor: {
       latestExternalTaskDecision,
@@ -617,14 +504,10 @@ export function useDevConsolePageModel({
       handleStopDevConsoleRun: stopStreaming,
     },
     composer: {
-      execution: composerExecution,
-      modelSelector: composerModelSelector,
-      canUseOrchestrator,
-      availableSkillOptions: composerOptions.availableSkillOptions,
-      manualTestPrompts,
-      draft,
+      control: composerSurface.control,
+      restoreMessageToInput: composerSurface.restoreMessageToInput,
+      submitAwaitingInput: composerSurface.submitAwaitingInput,
       isAwaitingInteraction,
-      devComposerBusy,
       isAwaitingInput,
     },
     target: {
@@ -632,15 +515,7 @@ export function useDevConsolePageModel({
       workspaceRoot: targetWorkspaceRoot,
       worktreeGitSummary,
       activeSelfRun,
-      chatOpen: targetChatOpen,
-      toggleChat: toggleTargetChat,
-      chatResult: targetChatResult,
-      chatDraft: targetChatDraft,
-      chatTranscript: targetChatTranscript,
-      isTargetChatSending,
       isLive: targetIsLive,
-      chatFullscreen: targetChatFullscreen,
-      chatScrollRef: targetChatScrollRef,
       workspaceLock,
       formatTargetWatchdogStatus,
       formatTargetProcessStatus,
@@ -650,22 +525,19 @@ export function useDevConsolePageModel({
       handleStopTargetFromOverlay: devConsoleTargetRuntime.handleStopTargetFromOverlay,
       runtimeSnapshot: targetRuntimeSnapshot,
       shouldShowRuntimeOverlay: shouldShowTargetRuntimeOverlay,
-      handleSendTargetChat,
     },
     chat: {
       currentSession,
       turnContexts,
       messages,
-      devConsoleChatMessages,
       queuedMessages,
       runtime,
-      streamingAssistantMessage,
-      hasStreamingThinkingBlock,
+      conversation,
       liveTraceSummary,
       resolveConfirmation,
-      handleAwaitingInputSubmit,
-      scrollRef,
+      rewindToMessage,
       restoreContextView,
+      dismissStickyDockItem,
     },
   }
 

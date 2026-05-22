@@ -182,8 +182,15 @@ class ExecutionService {
       })
     }
     this.records.startTask(execution.id, rootTaskId)
-    const releaseWorkspaceSignalSession =
-      this.workspaceAgentSignals?.beginExecutionSession(params.sourceSessionId)
+    events.emitState(ChatRuntimeEvents.phase('creating-task'))
+    this.log.info('execution task created', {
+      executionId: execution.id,
+      sourceSessionId: params.sourceSessionId,
+      taskId: rootTaskId,
+    })
+    const releaseWorkspaceSignalSession = this.workspaceAgentSignals?.beginExecutionSession(
+      params.sourceSessionId
+    )
     this.log.info('managed execution start', {
       executionId: execution.id,
       sourceSessionId: params.sourceSessionId,
@@ -432,7 +439,9 @@ class ExecutionService {
   }
 
   /** 当前任务推荐的下一步动作，主要用于工具/角色路由。 */
-  public getCurrentRecommendedAction(executionId: string): ExecutionTaskRecord['recommendedAction'] {
+  public getCurrentRecommendedAction(
+    executionId: string
+  ): ExecutionTaskRecord['recommendedAction'] {
     return toNullable(this.getCurrentTask(executionId)?.recommendedAction)
   }
 

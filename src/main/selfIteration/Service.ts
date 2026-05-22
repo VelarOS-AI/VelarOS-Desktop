@@ -28,8 +28,6 @@ import type {
   SelfIterationSupervisorRuntimeContextRequest,
   SelfIterationSupervisorTakeoverTurnRequest,
   SelfIterationSupervisorTakeoverTurnResult,
-  SelfIterationTargetChatRequest,
-  SelfIterationTargetChatResult,
   SelfIterationTargetDiagnostic,
   SelfIterationTargetInspectRequest,
   SelfIterationTargetProcessState,
@@ -514,13 +512,6 @@ class SelfIterationService {
     request: SelfIterationTargetInspectRequest
   ): Promise<SelfIterationTargetRuntimeSnapshot> {
     return this.selfIterationDomainService.inspectTarget(request)
-  }
-
-  /** 向目标页面的自迭代 chat bridge 发送消息。 */
-  public chatWithTarget(
-    request: SelfIterationTargetChatRequest
-  ): Promise<SelfIterationTargetChatResult> {
-    return this.selfIterationDomainService.chatWithTarget(request)
   }
 
   /** 推广目标 worktree 分支。 */

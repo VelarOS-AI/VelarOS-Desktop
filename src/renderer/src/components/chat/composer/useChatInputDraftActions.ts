@@ -8,7 +8,11 @@ import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
 import type { MessageKey } from '@/i18n'
 
 import { focusComposerTextareaWithCaretNextFrame } from './chatInputComposerFocus.utils'
-import type { ChatInputManualTestPromptOption, ChatInputSendDraft } from './chatInputTypes'
+import type {
+  ChatInputManualTestPromptOption,
+  ChatInputSelectionRange,
+  ChatInputSendDraft,
+} from './chatInputTypes'
 
 export interface ChatInputVoiceInsertBridge {
   voiceBaseValueRef: MutableRefObject<string>
@@ -19,6 +23,7 @@ export interface UseChatInputDraftActionsParams {
   value: string
   valueRef: MutableRefObject<string>
   onValueChange: (value: string) => void
+  onSelectionChange?: (selection: ChatInputSelectionRange) => void
   files: File[]
   filesRef: MutableRefObject<File[]>
   textareaRef: RefObject<Nullable<HTMLTextAreaElement>>
@@ -49,6 +54,7 @@ export function useChatInputDraftActions({
   value,
   valueRef,
   onValueChange,
+  onSelectionChange,
   files,
   filesRef,
   textareaRef,
@@ -68,6 +74,7 @@ export function useChatInputDraftActions({
   const isStreamingLatest = useLatest(isStreaming)
   const hideSubmitLatest = useLatest(hideSubmit)
   const onInputLimitExceededLatest = useLatest(onInputLimitExceeded)
+  const onSelectionChangeLatest = useLatest(onSelectionChange)
 
   const isSubmittingRef = useRef(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -137,6 +144,10 @@ export function useChatInputDraftActions({
         onInputLimitExceededLatest.current?.()
       }
       onValueChange(limitedValue.value)
+      onSelectionChangeLatest.current?.({
+        start: limitedValue.value.length,
+        end: limitedValue.value.length,
+      })
       return
     }
 
@@ -156,6 +167,10 @@ export function useChatInputDraftActions({
       bridge.voiceBaseValueRef.current = nextValue
     }
     onValueChange(nextValue)
+    onSelectionChangeLatest.current?.({
+      start: nextCursor,
+      end: nextCursor,
+    })
 
     focusComposerTextareaWithCaretNextFrame(textareaRef, nextCursor, timers)
   }
@@ -179,6 +194,10 @@ export function useChatInputDraftActions({
       bridge.voiceBaseValueRef.current = limitedPrompt.value
     }
     onValueChange(limitedPrompt.value)
+    onSelectionChangeLatest.current?.({
+      start: limitedPrompt.value.length,
+      end: limitedPrompt.value.length,
+    })
     setComposerMenuOpenState(false)
     focusComposerTextareaWithCaretNextFrame(textareaRef, limitedPrompt.value.length, timers)
   }

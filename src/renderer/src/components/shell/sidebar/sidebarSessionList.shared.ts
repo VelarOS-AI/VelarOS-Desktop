@@ -1,6 +1,13 @@
 import type { ChatSession, ChatSessionKind } from '@hooks/chat'
 import type { PageDefinition, PageId } from '@/config/pages.config'
 
+import type { SidebarSessionFolder } from './sidebarSessionFolders'
+
+interface SidebarSessionTitleLabels {
+  chat: string
+  dev: string
+}
+
 export interface SidebarControl {
   activePageId: PageId
   onNavigate: (page: PageId) => void
@@ -30,7 +37,7 @@ export interface SidebarSessionListState {
 export interface SidebarSessionListActions {
   onNavigateChat: () => void
   onNavigateDev: () => void
-  onStartNewSession: () => void
+  onStartNewSession: () => string
   onSelectSession: (sessionId: string) => void
   onDeleteSession: (sessionId: string) => Promise<void>
   onBeginRename: (sessionId: string, title: string) => void
@@ -54,9 +61,21 @@ export interface SidebarSessionListControl {
 
 export interface SidebarSessionRowControl {
   session: ChatSession
+  folders: SidebarSessionFolder[]
+  sessionFolderId: Nullable<string>
   activeSessionId: string
   isDeleteDisabled: boolean
   deletingSessionId: Nullable<string>
   state: SidebarSessionListState
   actions: SidebarSessionListActions
+  onAssignSessionToFolder: (sessionId: string, folderId: string) => void
+  onMoveSessionToNewFolder: (sessionId: string) => void
+  onRemoveSessionFromFolder: (sessionId: string) => void
+}
+
+export function getSidebarSessionDisplayTitle(
+  session: ChatSession,
+  labels: SidebarSessionTitleLabels
+): string {
+  return session.title.trim() || (session.kind === 'dev' ? labels.dev : labels.chat)
 }

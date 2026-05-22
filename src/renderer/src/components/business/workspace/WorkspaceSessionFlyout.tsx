@@ -52,7 +52,6 @@ export function WorkspaceSessionFlyout({
     error,
     isMutating,
     workspaceRoots,
-    debugLabel,
   } = workspace
   const projectRoots = workspaceRoots.filter((root) => root.source === 'user')
   const sessionRoots = workspaceRoots.filter((root) => root.source === 'session')
@@ -88,17 +87,10 @@ export function WorkspaceSessionFlyout({
     setSelectedDetailKind(nextOpen && shouldUseGroupedLayout ? activeDetailKind : null)
   }
   const shouldShowTriggerLabel =
-    !!debugLabel || !!activeBrowserSiteContext || activeRootEntry?.source !== 'session'
+    !!activeBrowserSiteContext || activeRootEntry?.source !== 'session'
   const activeSessionRootSelected =
     !!activeSessionRoot && !isBrowserModeActive && activeSessionRoot.active
-  const preferWorkspaceLabel = !!activeBrowserSiteContext || activeRootEntry?.source === 'user'
-  const triggerDisplayLabel = preferWorkspaceLabel
-    ? activeRootLabel
-    : (debugLabel ?? activeRootLabel)
-  const triggerDebugTitle =
-    preferWorkspaceLabel && debugLabel && triggerDisplayLabel !== debugLabel
-      ? debugLabel
-      : undefined
+  const triggerDisplayLabel = activeRootLabel
 
   const trigger = (anchorProps?: ComponentPropsWithoutRef<'button'>): ReactElement => (
     <Button
@@ -108,7 +100,7 @@ export function WorkspaceSessionFlyout({
       className={`${styles.trigger} ${variant === 'plain' ? styles.triggerPlain : ''}`}
       aria-disabled={readOnly}
       aria-haspopup="menu"
-      title={triggerDebugTitle ?? anchorProps?.title}
+      title={anchorProps?.title}
     >
       {!readOnly && <CaretDownIcon size={14} className={styles.triggerCaret} />}
       {shouldShowTriggerLabel && <span className={styles.triggerLabel}>{triggerDisplayLabel}</span>}

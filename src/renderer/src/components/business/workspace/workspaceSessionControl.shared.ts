@@ -26,8 +26,6 @@ export interface WorkspaceSessionFlyoutWorkspaceState {
   error?: LooseOptional<string>
   isMutating: boolean
   workspaceRoots: WorkspaceRootEntry[]
-  /** debug 模式下的会话标识；有浏览器上下文或项目工区时主文案仍显示工作区名，此项用于悬停提示 */
-  debugLabel?: string
 }
 
 export function getWorkspaceLabel(path: string): string {

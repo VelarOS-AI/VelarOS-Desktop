@@ -52,9 +52,11 @@ export function buildChatPageComposerControl({
     input: {
       input: {
         value: draft.input,
+        selection: draft.selection,
         placeholder,
         disabled: isAwaitingInteraction,
         onValueChange: composerDraft.setInput,
+        onSelectionChange: composerDraft.setSelection,
         onSend: handleSend,
       },
       attachments: {

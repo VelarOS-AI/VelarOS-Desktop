@@ -116,3 +116,4 @@ export type {
   UseChatPageWorkspaceBrowserSliceParams,
   UseChatPageWorkspaceBrowserSliceResult,
 } from './useChatPageWorkspaceBrowserSlice'
+export { useChatPageWorkspaceBrowserSlice } from './useChatPageWorkspaceBrowserSlice'

@@ -1,5 +1,5 @@
 /**
- * Stable scroll keys for Dev Console conversation and target-chat panes.
+ * Dev Console 会话面板使用的稳定滚动 key。
  */
 
 export interface ConversationScrollKeyInput {
@@ -29,28 +29,6 @@ export function conversationScrollKey(input: ConversationScrollKeyInput): string
     input.runtimeStatus,
     input.awaitingInputQuestion,
     input.awaitingConfirmationMessage,
-  ]
-    .map(String)
-    .join(':')
-}
-
-export interface TargetChatScrollKeyInput {
-  sessionId: string
-  transcriptLength: number
-  lastEntryId: string
-  lastEntryTextLength: number
-  lastEntryDetailLength: number
-  sendingToken: 'sending' | 'idle'
-}
-
-export function targetChatScrollKey(input: TargetChatScrollKeyInput): string {
-  return [
-    input.sessionId,
-    input.transcriptLength,
-    input.lastEntryId,
-    input.lastEntryTextLength,
-    input.lastEntryDetailLength,
-    input.sendingToken,
   ]
     .map(String)
     .join(':')

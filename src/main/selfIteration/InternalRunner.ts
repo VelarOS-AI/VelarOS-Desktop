@@ -16,14 +16,15 @@ import type {
   SessionPermissionApprovalMode,
 } from '@shared/types'
 
+import { ChatStreamBroadcastBridge } from '../chat/StreamBroadcastBridge'
 import type { ConfigService } from '../config/Service'
 import type { ExecutionService } from '../execution/domain/ExecutionService'
 import { ExecutionEventBus } from '../execution/Events'
 import type { SoloExecutionService } from '../execution/Solo'
 import type { TeamExecutionService } from '../execution/team/Service'
 import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
+import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
 import type { WorkspaceRootService } from '../workspace/domain'
-import { ChatStreamBroadcastBridge } from '../chat/StreamBroadcastBridge'
 
 import { resolvePluginPromptFeatures } from './PluginProfileConfig'
 import { resolveTeamProfileConfig } from './TeamProfileConfig'
@@ -301,15 +302,19 @@ class SelfIterationHeadlessRunnerAdapter implements SelfIterationTaskRunnerPort 
     const chatConfig = this.configService.chatConfig
     const systemConfig = this.configService.systemConfig
     const executionProfile = dispatch.executionProfile
+    const effectiveChatConfig = resolveExecutionChatConfig(chatConfig, systemConfig, {
+      provider: executionProfile?.providerId,
+      model: executionProfile?.modelId,
+    })
     const teamProfileConfig = resolveTeamProfileConfig(dispatch)
 
     return {
       maxSteps: executionProfile?.maxSteps ?? systemConfig.maxSteps,
       ...teamProfileConfig,
-      provider: executionProfile?.providerId ?? chatConfig.provider,
-      model: executionProfile?.modelId ?? chatConfig.model,
-      apiKey: chatConfig.apiKey,
-      baseURL: chatConfig.baseURL,
+      provider: effectiveChatConfig.provider,
+      model: effectiveChatConfig.model,
+      apiKey: effectiveChatConfig.apiKey,
+      baseURL: effectiveChatConfig.baseURL,
       locale: 'zh-CN' as const,
       sessionId: dispatch.sessionId,
       windowId: 0,

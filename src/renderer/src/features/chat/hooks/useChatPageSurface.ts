@@ -14,6 +14,7 @@ export {
   type UseChatPageSessionVmSliceResult,
   useChatPageSurface,
   type UseChatPageSurfaceResult,
+  useChatPageWorkspaceBrowserSlice,
   type UseChatPageWorkspaceBrowserSliceParams,
   type UseChatPageWorkspaceBrowserSliceResult,
 } from './useChatPageSurface/index'

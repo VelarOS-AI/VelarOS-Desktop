@@ -44,8 +44,6 @@ import type {
   ModelRequestOptions,
   SelfIterationPromoteTargetRequest,
   SelfIterationPromotionResult,
-  SelfIterationTargetChatRequest,
-  SelfIterationTargetChatResult,
   SelfIterationTargetDiagnostic,
   SelfIterationTargetInspectRequest,
   SelfIterationTargetProcessState,
@@ -513,10 +511,6 @@ export interface ToolSelfIterationApi {
   inspectTarget: (
     request?: Omit<SelfIterationTargetInspectRequest, 'workspaceRoot'>
   ) => Promise<SelfIterationTargetRuntimeSnapshot>
-  /** 向目标实例发起聊天请求。 */
-  chatWithTarget: (
-    request: Omit<SelfIterationTargetChatRequest, 'workspaceRoot'>
-  ) => Promise<SelfIterationTargetChatResult>
   /** 将目标实例产物提升回宿主。 */
   promoteTarget: (
     request?: Omit<SelfIterationPromoteTargetRequest, 'workspaceRoot'>

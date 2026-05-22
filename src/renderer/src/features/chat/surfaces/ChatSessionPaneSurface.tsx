@@ -5,7 +5,7 @@
  *   ChatSessionPaneSurface
  *   └─ ChatConversationSurface（懒加载面板钩子见对应文件）
  */
-import type { ReactElement, RefObject } from 'react'
+import type { ReactElement, ReactNode, RefObject } from 'react'
 
 import type { CascadingMenuSubmenuLayout } from '@velaros/ui-foundation'
 
@@ -27,6 +27,7 @@ interface ChatSessionPaneSurfaceProps {
   showLandingWorkspaceControl?: boolean
   scrollRef: RefObject<Nullable<HTMLDivElement>>
   sessionId: string
+  streamSlot?: ReactNode
   workspaceVersion: number
   variant?: 'default' | 'side'
   onOpenBrowserLink?: (url: string) => void | Promise<void>
@@ -47,6 +48,7 @@ export function ChatSessionPaneSurface({
   showLandingWorkspaceControl = true,
   scrollRef,
   sessionId,
+  streamSlot,
   workspaceVersion,
   variant = 'default',
   onOpenBrowserLink,
@@ -77,6 +79,7 @@ export function ChatSessionPaneSurface({
       showLandingWorkspaceControl={showLandingWorkspaceControl}
       scrollRef={scrollRef}
       sessionId={sessionId}
+      streamSlot={streamSlot}
       workspaceVersion={workspaceVersion}
       variant={variant}
       onOpenBrowserLink={onOpenBrowserLink}

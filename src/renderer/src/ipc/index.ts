@@ -129,8 +129,6 @@ export const rendererIpc = {
     deleteSession: (sessionId) => invokeIpc(IpcChannel.System_DeleteSession, { sessionId }),
   },
   selfIteration: {
-    isSelfIterationTarget:
-      rendererIpcAvailable && window.electron.process.env['VELAROS_SELF_ITERATION_TARGET'] === '1',
     getDevelopmentWorkspaceRoot: () => invokeIpc(IpcChannel.System_GetDevelopmentWorkspaceRoot),
     captureWindow: () => invokeIpc(IpcChannel.System_CaptureWindow),
     getSelfIterationSnapshot: (request) => invokeIpc(IpcChannel.SelfIteration_GetSnapshot, request),
@@ -166,8 +164,6 @@ export const rendererIpc = {
     stopSelfIterationTarget: (request) => invokeIpc(IpcChannel.SelfIteration_StopTarget, request),
     inspectSelfIterationTarget: (request) =>
       invokeIpc(IpcChannel.SelfIteration_InspectTarget, request),
-    chatWithSelfIterationTarget: (request) =>
-      invokeIpc(IpcChannel.SelfIteration_ChatWithTarget, request),
     promoteSelfIterationTarget: (request) =>
       invokeIpc(IpcChannel.SelfIteration_PromoteTarget, request),
     getSelfIterationTargetWorktreeHasPendingChanges: (request) =>

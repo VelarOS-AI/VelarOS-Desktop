@@ -1,9 +1,6 @@
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
-  SelfIterationTargetChatRequest,
-  SelfIterationTargetChatResult,
-  SelfIterationTargetChatStatus,
   SelfIterationTargetConsoleEntry,
   SelfIterationTargetDomBounds,
   SelfIterationTargetDomOutlineEntry,
@@ -156,22 +153,6 @@ const TARGET_RUNTIME_SNAPSHOT_EXPRESSION = `(() => {
       })),
   }
 })()`
-
-/** 构建调用目标页面 chat bridge 的表达式。 */
-function buildTargetChatExpression(request: {
-  message: string
-  waitForCompletion: boolean
-  timeoutMs: number
-  workspaceRoot: Nullable<string>
-}): string {
-  return `(async () => {
-    const bridge = window.__VELAROS_SELF_ITERATION_TARGET_BRIDGE__
-    if (!bridge || bridge.version !== 1 || typeof bridge.sendMessage !== 'function') {
-      throw new Error('Self-iteration target chat bridge is unavailable.')
-    }
-    return await bridge.sendMessage(${JSON.stringify(request)})
-  })()`
-}
 
 /** /json/list 返回的 CDP 页面信息。 */
 interface CdpPageInfo {
@@ -468,90 +449,6 @@ class TargetInspector {
     }
   }
 
-  /** 通过目标页面 bridge 发送聊天消息。 */
-  public async chat(
-    target: SelfIterationTargetProcessState,
-    request: SelfIterationTargetChatRequest
-  ): Promise<SelfIterationTargetChatResult> {
-    const generatedAt = Date.now()
-    const debugPort = target.remoteDebuggingPort
-    const fallback = this.createEmptyChatResult(generatedAt, target, debugPort)
-    const message = request.message.trim()
-
-    if (!message) {
-      return {
-        ...fallback,
-        error: 'Target chat message is required.',
-      }
-    }
-
-    if (target.status !== 'running' && target.status !== 'starting') {
-      return {
-        ...fallback,
-        error: 'Runtime target is not running.',
-      }
-    }
-
-    if (!debugPort) {
-      return {
-        ...fallback,
-        error: 'Runtime target remote debugging port is unavailable.',
-      }
-    }
-
-    let pages: SelfIterationTargetPageSummary[] = []
-    try {
-      pages = await this.listPagesWithRetry(debugPort)
-    } catch (error) {
-      return {
-        ...fallback,
-        error: AppError.from(error).message,
-      }
-    }
-
-    const page = this.selectPage(pages, request.pageId)
-    if (!page?.webSocketDebuggerUrl) {
-      return {
-        ...fallback,
-        error: !pages.isEmpty
-          ? 'No chat-capable page was found in the runtime target.'
-          : 'Runtime target debugger returned no pages yet.',
-      }
-    }
-
-    let connection: Nullable<CdpConnection> = null
-    try {
-      connection = await CdpConnection.open(page.webSocketDebuggerUrl)
-      await connection.send('Runtime.enable').catch(() => null)
-      await connection.send('Page.bringToFront').catch(() => null)
-      const payload = await this.evaluateTargetChatBridge(connection, {
-        message,
-        waitForCompletion: request.waitForCompletion ?? true,
-        timeoutMs: this.normalizeTargetChatTimeout(request.timeoutMs),
-        workspaceRoot: toNullable(target.workspace?.targetRoot ?? target.cwd),
-      })
-
-      // bridge 返回值来自页面环境，所有字段都做宽松读取。
-      return {
-        generatedAt,
-        target,
-        debugPort,
-        pageId: page.id,
-        sent: this.readBoolean(payload.sent),
-        status: this.readTargetChatStatus(payload.status),
-        error: readStringScalar(payload.error),
-      }
-    } catch (error) {
-      return {
-        ...fallback,
-        pageId: page.id,
-        error: AppError.from(error).message,
-      }
-    } finally {
-      connection?.close()
-    }
-  }
-
   /** 重试读取 CDP 页面列表。 */
   private async listPagesWithRetry(port: number): Promise<SelfIterationTargetPageSummary[]> {
     let lastError: unknown = null
@@ -683,39 +580,6 @@ class TargetInspector {
     }
   }
 
-  /** 调用目标页面 self-iteration chat bridge。 */
-  private async evaluateTargetChatBridge(
-    connection: CdpConnection,
-    request: {
-      message: string
-      waitForCompletion: boolean
-      timeoutMs: number
-      workspaceRoot: Nullable<string>
-    }
-  ): Promise<Record<string, unknown>> {
-    const evaluation = await connection.send<CdpEvaluateResult>(
-      'Runtime.evaluate',
-      {
-        expression: buildTargetChatExpression(request),
-        returnByValue: true,
-        awaitPromise: true,
-        timeout: request.timeoutMs + 2_000,
-      },
-      request.timeoutMs + 4_000
-    )
-
-    if (evaluation.exceptionDetails) {
-      throw new AppError(
-        'NETWORK',
-        evaluation.exceptionDetails.exception?.description ??
-          evaluation.exceptionDetails.text ??
-          'Runtime target chat bridge evaluation failed.'
-      )
-    }
-
-    return isRecord(evaluation.result?.value) ? evaluation.result.value : {}
-  }
-
   /** 截取当前页面截图。 */
   private async captureScreenshot(
     connection: CdpConnection,
@@ -815,42 +679,6 @@ class TargetInspector {
     }
   }
 
-  /** 读取布尔值。 */
-  private readBoolean(value: unknown): boolean {
-    return Object.is(value, true)
-  }
-
-  /** 解析目标 chat bridge 状态。 */
-  private readTargetChatStatus(value: unknown): Nullable<SelfIterationTargetChatStatus> {
-    if (!isRecord(value)) {
-      return null
-    }
-
-    return {
-      available: Object.is(value.available, true),
-      version: readNumberScalar(value.version),
-      sessionId: readStringScalar(value.sessionId),
-      sessionKind: readStringScalar(value.sessionKind),
-      runtimeStatus: readStringScalar(value.runtimeStatus) ?? 'unknown',
-      isStreaming: Object.is(value.isStreaming, true),
-      messageCount: readNumberScalar(value.messageCount) ?? 0,
-      lastUserText: readStringScalar(value.lastUserText),
-      lastAssistantText: readStringScalar(value.lastAssistantText),
-      lastTraceSummary: readStringScalar(value.lastTraceSummary),
-      updatedAt: readNumberScalar(value.updatedAt) ?? Date.now(),
-    }
-  }
-
-  /** 规范化目标 chat 等待超时。 */
-  private normalizeTargetChatTimeout(value: unknown): number {
-    const parsed = readNumberScalar(value)
-    if (!isPresent(parsed)) {
-      return 90_000
-    }
-
-    return Math.min(180_000, Math.max(10_000, Math.round(parsed)))
-  }
-
   /** 判断 console level 是否属于共享类型允许值。 */
   private isConsoleLevel(value: Nullable<string>): value is SelfIterationTargetConsoleEntry['level'] {
     return (
@@ -883,23 +711,6 @@ class TargetInspector {
       domOutline: [],
       consoleEntries: [],
       runtimeErrors: [],
-      error: null,
-    }
-  }
-
-  /** 构造空 chat 结果。 */
-  private createEmptyChatResult(
-    generatedAt: number,
-    target: SelfIterationTargetProcessState,
-    debugPort: Nullable<number>
-  ): SelfIterationTargetChatResult {
-    return {
-      generatedAt,
-      target,
-      debugPort,
-      pageId: null,
-      sent: false,
-      status: null,
       error: null,
     }
   }

@@ -84,8 +84,8 @@ interface UseChatReturn {
   clearMessages: () => Promise<void>
   rewindToMessage: (messageId: string) => Promise<Nullable<ChatMessage>>
   appendMemorySaveCard: (event: MemoryBackgroundJobFinishedEvent) => void
-  startNewChat: () => void
-  startNewDevSession: () => void
+  startNewChat: () => string
+  startNewDevSession: () => string
   ensureSessionKind: (kind: ChatSession['kind']) => void
   selectSession: (sessionId: string) => void
   setSessionThinkingDepth: (strategy: ChatSession['thinkingDepth']) => void
@@ -638,7 +638,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
           ? {
               ...baseSession.runtime,
               status: 'running',
-              teamPhase: baseSession.runtime.teamPhase ?? 'preparing',
+              teamPhase: baseSession.runtime.teamPhase ?? 'creating-task',
               lastRunStartedAt: baseSession.runtime.lastRunStartedAt ?? timestamp,
               lastRunFinishedAt: null,
               lastError: null,

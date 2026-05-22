@@ -15,6 +15,13 @@ import {
 type MergeDevConsole = ReturnType<typeof useDevConsoleLocalState>[1]
 type Translate = ReturnType<typeof useStableGlobalMessageTranslate>['t']
 
+function createEndSelection(input: string): { start: number; end: number } {
+  return {
+    start: input.length,
+    end: input.length,
+  }
+}
+
 export interface UseDevConsoleDraftActionsInput {
   mergeDevConsole: MergeDevConsole
   locale: string
@@ -33,7 +40,7 @@ export interface UseDevConsoleDraftActionsResult {
 }
 
 export function useDevConsoleDraftActions(
-  input: UseDevConsoleDraftActionsInput,
+  input: UseDevConsoleDraftActionsInput
 ): UseDevConsoleDraftActionsResult {
   const { mergeDevConsole, locale, t, resumeBrief, targetDiagnostic, targetRuntimeSnapshot } = input
 
@@ -42,19 +49,23 @@ export function useDevConsoleDraftActions(
       return
     }
 
+    const nextInput = draftResumeBrief(resumeBrief)
     mergeDevConsole((prev) => ({
       draft: {
         ...prev.draft,
-        input: draftResumeBrief(resumeBrief),
+        input: nextInput,
+        selection: createEndSelection(nextInput),
       },
     }))
   })
 
   const handlePrepareVerificationCommand = useMemoizedFn(() => {
+    const nextInput = t('devConsole.verifyCommandTemplate')
     mergeDevConsole((prev) => ({
       draft: {
         ...prev.draft,
-        input: t('devConsole.verifyCommandTemplate'),
+        input: nextInput,
+        selection: createEndSelection(nextInput),
       },
     }))
   })
@@ -64,24 +75,28 @@ export function useDevConsoleDraftActions(
       return
     }
 
+    const nextInput = draftTargetDiagnostic(targetDiagnostic.resumePrompt)
     mergeDevConsole((prev) => ({
       draft: {
         ...prev.draft,
-        input: draftTargetDiagnostic(targetDiagnostic.resumePrompt),
+        input: nextInput,
+        selection: createEndSelection(nextInput),
       },
     }))
   })
 
   const handleUseFullSelfIterationContext = useMemoizedFn(() => {
+    const nextInput = draftFullLabContext({
+      locale,
+      resumeBrief,
+      diagnostic: targetDiagnostic,
+      targetRuntimeSnapshot,
+    })
     mergeDevConsole((prev) => ({
       draft: {
         ...prev.draft,
-        input: draftFullLabContext({
-          locale,
-          resumeBrief,
-          diagnostic: targetDiagnostic,
-          targetRuntimeSnapshot,
-        }),
+        input: nextInput,
+        selection: createEndSelection(nextInput),
       },
     }))
   })
@@ -91,13 +106,15 @@ export function useDevConsoleDraftActions(
       return
     }
 
+    const nextInput = draftRuntimeSnapshot({
+      locale,
+      targetRuntimeSnapshot,
+    })
     mergeDevConsole((prev) => ({
       draft: {
         ...prev.draft,
-        input: draftRuntimeSnapshot({
-          locale,
-          targetRuntimeSnapshot,
-        }),
+        input: nextInput,
+        selection: createEndSelection(nextInput),
       },
       activeTab: 'self-lab',
     }))

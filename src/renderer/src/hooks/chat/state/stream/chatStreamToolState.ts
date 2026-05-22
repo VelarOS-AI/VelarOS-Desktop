@@ -61,7 +61,8 @@ function appendAndCapEvidenceLedger(
   const indexed = merged.map((record, index) => ({ record, index }))
   const survivors = [...indexed]
     .sort((left, right) => {
-      const priorityDiff = selectEvidencePriority(left.record) - selectEvidencePriority(right.record)
+      const priorityDiff =
+        selectEvidencePriority(left.record) - selectEvidencePriority(right.record)
       if (priorityDiff !== 0) return priorityDiff
       return right.index - left.index
     })
@@ -118,8 +119,7 @@ function hasShownPluginEnableSuggestion(
 ): boolean {
   return session.messages.some((message) =>
     message.blocks.some(
-      (block) =>
-        block.type === 'plugin-enable-suggestion' && block.suggestion.id === suggestion.id
+      (block) => block.type === 'plugin-enable-suggestion' && block.suggestion.id === suggestion.id
     )
   )
 }
@@ -198,12 +198,19 @@ export function applyToolCallToSession(
   }
 
   const nextSession = clearConnectionRetryState(appendAssistantBlock(session, toolBlock))
+  const phasedSession = {
+    ...nextSession,
+    runtime: {
+      ...nextSession.runtime,
+      teamPhase: 'executing-tool' as const,
+    },
+  }
 
   const activeTurn = session.runtime.activeTurn
   const turnPayload = !isPresent(activeTurn) ? {} : { turn: activeTurn }
 
   return {
-    ...nextSession,
+    ...phasedSession,
     trace: appendTraceEvent(
       session.trace,
       createTraceEvent('tool-start', {
@@ -274,9 +281,10 @@ export function applyToolResultToSession(
   // 提前丢掉，留下后期一堆 active 状态的低重要度 evidence。
   // 现改用 `appendAndCapEvidenceLedger`，超容量时按 importance/lifecycle 优先级
   // 丢低位 evidence，保留 pinned/high，并保持时间序。详见同文件常量注释。
-  const nextEvidenceLedger = payload.evidence && !payload.evidence.isEmpty
-    ? appendAndCapEvidenceLedger(session.runtime.evidenceLedger, payload.evidence)
-    : (session.runtime.evidenceLedger ?? [])
+  const nextEvidenceLedger =
+    payload.evidence && !payload.evidence.isEmpty
+      ? appendAndCapEvidenceLedger(session.runtime.evidenceLedger, payload.evidence)
+      : (session.runtime.evidenceLedger ?? [])
 
   return clearConnectionRetryState({
     ...session,
@@ -351,9 +359,7 @@ export function applyNoticeToSession(
       if (!notice?.id) {
         return session
       }
-      if (
-        session.runtime.stickyDockItems.some((item) => item.kind === 'workspace-auto-approval')
-      ) {
+      if (session.runtime.stickyDockItems.some((item) => item.kind === 'workspace-auto-approval')) {
         return session
       }
       return {

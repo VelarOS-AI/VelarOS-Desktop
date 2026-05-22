@@ -7,7 +7,7 @@
  *   ├─ ChatLandingPane | ChatConversationPane
  *   └─ ChatConversationSkeleton
  */
-import { type ReactElement, type ReactNode, type RefObject } from 'react'
+import { type ComponentProps, type ReactElement, type ReactNode, type RefObject } from 'react'
 
 import { ChatConversationSkeleton } from '@components/chat/conversation/cards/ChatConversationSkeleton'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
@@ -26,8 +26,10 @@ interface ChatConversationSurfaceProps {
   showLandingWorkspaceControl?: boolean
   scrollRef: RefObject<Nullable<HTMLDivElement>>
   sessionId: string
+  streamSlot?: ReactNode
   workspaceVersion: number
   variant?: ChatConversationSurfaceVariant
+  workspaceControl?: ComponentProps<typeof ChatLandingPane>['workspaceControl']
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onResolveConfirmation?: (approved: boolean, rejectionMessage?: LooseOptional<string>) => void
@@ -44,8 +46,10 @@ export function ChatConversationSurface({
   showLandingWorkspaceControl = true,
   scrollRef,
   sessionId,
+  streamSlot,
   workspaceVersion,
   variant = 'default',
+  workspaceControl,
   onOpenBrowserLink,
   onOpenFileChange,
   onResolveConfirmation,
@@ -64,6 +68,7 @@ export function ChatConversationSurface({
         sideLayout={landingSideLayout}
         showWorkspaceControl={showLandingWorkspaceControl}
         variant={variant}
+        workspaceControl={workspaceControl}
       />
     )
   }
@@ -73,6 +78,7 @@ export function ChatConversationSurface({
       conversation={conversation}
       composer={composer}
       scrollRef={scrollRef}
+      streamSlot={streamSlot}
       variant={variant}
       onOpenBrowserLink={onOpenBrowserLink}
       onOpenFileChange={onOpenFileChange}

@@ -6,6 +6,7 @@ import { streamText } from 'ai'
 import {
   analyzeAutoMemoryValue,
   AutoMemoryShortConversationTurnLimit,
+  shouldTriggerAutoMemoryExtraction,
 } from '@velaros/core/memory/autoMemoryHeuristics'
 import {
   buildMemoryTemplateMetadata,
@@ -394,13 +395,40 @@ class MemoryService {
       return '这轮问答包含疑似凭据或敏感令牌，已跳过自动记忆。'
     }
 
-    if (!this.isCheapAutoMemoryConversationShort(input)) {
-      return null
+    const conversationTurnCount = this.getAutoMemoryConversationTurnCount(input)
+    if (!valueAnalysis.shouldAttempt) {
+      return this.isCheapAutoMemoryConversationShort(input)
+        ? '短会话未检测到稳定可复用信息，已跳过自动记忆。'
+        : '未检测到稳定可复用信息，已跳过本轮写入。'
     }
 
-    return valueAnalysis.shouldAttempt
-      ? null
-      : '短会话未检测到稳定可复用信息，已跳过自动记忆。'
+    if (
+      this.isCheapAutoMemoryConversationShort(input) &&
+      !shouldTriggerAutoMemoryExtraction(valueAnalysis, conversationTurnCount ?? undefined)
+    ) {
+      return '短会话未检测到稳定可复用信息，已跳过自动记忆。'
+    }
+
+    if (
+      isNumber(conversationTurnCount) &&
+      !shouldTriggerAutoMemoryExtraction(valueAnalysis, conversationTurnCount)
+    ) {
+      return '未达到自动记忆提炼阈值，已跳过本轮写入。'
+    }
+
+    return null
+  }
+
+  private getAutoMemoryConversationTurnCount(input: MemoryCreateFromChatQaInput): Nullable<number> {
+    if (isNumber(input.conversationTurnCount)) {
+      return input.conversationTurnCount
+    }
+
+    if (isNumber(input.conversationMessageCount)) {
+      return Math.floor(input.conversationMessageCount / 2)
+    }
+
+    return null
   }
 
   private isCheapAutoMemoryConversationShort(input: MemoryCreateFromChatQaInput): boolean {
@@ -502,9 +530,9 @@ class MemoryService {
     const summary = this.normalizeGeneratedText(parsed.summary, fallback.summary, 180)
     const content = this.normalizeGeneratedText(parsed.content, fallback.content, 1_600)
     const metadataPatch = this.normalizeJsonObject(parsed.metadataPatch)
-    const tags =isArray(parsed.tags)
+    const tags = isArray(parsed.tags)
       ? parsed.tags
-          .filter((tag): tag is string =>isString(tag))
+          .filter((tag): tag is string => isString(tag))
           .map((tag) => this.normalizeTag(tag))
           .filter((tag) => !!tag)
           .slice(0, 5)
@@ -573,7 +601,7 @@ class MemoryService {
 
   /** 清洗模型生成文本字段。 */
   private normalizeGeneratedText(value: unknown, fallback: string, maxLength: number): string {
-    const text =trimmedStringOrEmpty(value)
+    const text = trimmedStringOrEmpty(value)
     return this.truncateText(text || fallback, maxLength)
   }
 
@@ -979,7 +1007,11 @@ class MemoryService {
       return await this.memoryDomainService.getMemory(id)
     } catch (error) {
       const code = AppError.from(error).code
-      return code === 'NOT_FOUND' ? null : ((): never => { throw error })()
+      return code === 'NOT_FOUND'
+        ? null
+        : ((): never => {
+            throw error
+          })()
     }
   }
 
@@ -1018,7 +1050,10 @@ class MemoryService {
     return sectionLines.join('\n').trim()
   }
 
-  private mergeRecentEntries(existingMemory: Nullable<MemoryRecord>, latestEntry: string): string[] {
+  private mergeRecentEntries(
+    existingMemory: Nullable<MemoryRecord>,
+    latestEntry: string
+  ): string[] {
     return this.mergeStringValues(
       this.readStringArrayMetadata(existingMemory, 'recentSessions'),
       [latestEntry],

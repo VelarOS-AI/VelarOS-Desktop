@@ -1,4 +1,7 @@
 export const AutoMemoryShortConversationTurnLimit = 10
+export const AutoMemoryExtractionMinimumTurnCount = 4
+export const AutoMemoryExtractionTurnInterval = 4
+export const AutoMemoryExtractionScoreThreshold = 6
 
 export type AutoMemoryValueReason =
   | 'explicit-memory-request'
@@ -92,10 +95,13 @@ const LowValueQuestionPatterns = [
 const GenericAssistantAnswerPattern =
   /有什么.*帮|可以帮你|需要我.*做|how can i help|what can i help|happy to help|不客气/i
 
-export function analyzeAutoMemoryValue(
-  question: string,
-  answer: string
-): AutoMemoryValueAnalysis {
+const ImmediateExtractionReasons = new Set<AutoMemoryValueReason>([
+  'explicit-memory-request',
+  'stable-profile-or-preference',
+  'behavior-rule',
+])
+
+export function analyzeAutoMemoryValue(question: string, answer: string): AutoMemoryValueAnalysis {
   const normalizedQuestion = normalizeText(question)
   const normalizedAnswer = normalizeText(answer)
   const combinedText = `${normalizedQuestion}\n${normalizedAnswer}`.trim()
@@ -160,6 +166,33 @@ export function shouldAttemptAutoMemoryForShortConversation(
   answer: string
 ): boolean {
   return analyzeAutoMemoryValue(question, answer).shouldAttempt
+}
+
+export function shouldTriggerAutoMemoryExtraction(
+  analysis: AutoMemoryValueAnalysis,
+  conversationTurnCount?: number
+): boolean {
+  if (!analysis.shouldAttempt) {
+    return false
+  }
+
+  if (analysis.reasons.some((reason) => ImmediateExtractionReasons.has(reason))) {
+    return true
+  }
+
+  if (!Number.isFinite(conversationTurnCount)) {
+    return true
+  }
+
+  const completedTurns = Math.max(0, Math.floor(conversationTurnCount ?? 0))
+  if (completedTurns < AutoMemoryExtractionMinimumTurnCount) {
+    return false
+  }
+
+  return (
+    analysis.score >= AutoMemoryExtractionScoreThreshold &&
+    completedTurns % AutoMemoryExtractionTurnInterval === 0
+  )
 }
 
 function normalizeText(value: string): string {

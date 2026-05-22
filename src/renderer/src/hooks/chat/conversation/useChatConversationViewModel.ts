@@ -1,4 +1,4 @@
-import { type RefObject,useMemo } from 'react'
+import { type RefObject, useMemo } from 'react'
 
 import type { AppLocale, ChatMessage, ChatProviderId, WorkspaceRootEntry } from '@shared/types'
 import type { ChatConversationState } from '@components/chat/conversation/layout/ChatConversationPane'
@@ -36,7 +36,7 @@ interface UseChatConversationViewModelOptions {
   onLoadOlderMessages?: () => void
 }
 
-interface UseChatConversationViewModelReturn {
+export interface UseChatConversationViewModelReturn {
   conversationState: ChatConversationState
   isLanding: boolean
   scrollRef: RefObject<Nullable<HTMLDivElement>>
@@ -96,49 +96,29 @@ export function useChatConversationViewModel({
   )
   const streamingAssistantMessage =
     isStreaming && messages.last?.role === 'assistant' ? messages.last : undefined
-  const hasStreamingThinkingBlock =!!streamingAssistantMessage?.blocks.some((block) => block.type === 'thinking')
-  const conversationState = useMemo<ChatConversationState>(
-    () => ({
-      sessionId: currentSession.id,
-      messages,
-      queuedMessages,
-      messageRunMarkers: currentSession.messageRunMarkers,
-      turnContexts: currentSession.turnContexts,
-      workerThreads: currentSession.workerThreads,
-      runtime,
-      isStreaming,
-      streamingAssistantMessageId: streamingAssistantMessage?.id,
-      hasStreamingThinkingBlock,
-      liveTraceSummary: liveTraceSummary || undefined,
-      runningLabel,
-      activeWorkspaceRoot,
-      workspaceRoots,
-      billingModel,
-      hasOlderMessages,
-      isLoadingOlderMessages,
-      onLoadOlderMessages,
-    }),
-    [
-      activeWorkspaceRoot,
-      billingModel,
-      currentSession.id,
-      currentSession.messageRunMarkers,
-      currentSession.turnContexts,
-      currentSession.workerThreads,
-      hasStreamingThinkingBlock,
-      isStreaming,
-      liveTraceSummary,
-      messages,
-      queuedMessages,
-      runningLabel,
-      runtime,
-      streamingAssistantMessage?.id,
-      workspaceRoots,
-      hasOlderMessages,
-      isLoadingOlderMessages,
-      onLoadOlderMessages,
-    ]
+  const hasStreamingThinkingBlock = !!streamingAssistantMessage?.blocks.some(
+    (block) => block.type === 'thinking'
   )
+  const conversationState: ChatConversationState = {
+    sessionId: currentSession.id,
+    messages,
+    queuedMessages,
+    messageRunMarkers: currentSession.messageRunMarkers,
+    turnContexts: currentSession.turnContexts,
+    workerThreads: currentSession.workerThreads,
+    runtime,
+    isStreaming,
+    streamingAssistantMessageId: streamingAssistantMessage?.id,
+    hasStreamingThinkingBlock,
+    liveTraceSummary: liveTraceSummary || undefined,
+    runningLabel,
+    activeWorkspaceRoot,
+    workspaceRoots,
+    billingModel,
+    hasOlderMessages,
+    isLoadingOlderMessages,
+    onLoadOlderMessages,
+  }
 
   return {
     conversationState,

@@ -3,7 +3,6 @@ import type { ReactElement } from 'react'
 
 import { Button } from '@velaros/ui-foundation'
 
-import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
 import { useWorkspaceSessionRootSwitcher } from '@hooks/workspace/useWorkspaceSessionRootSwitcher'
 import { useI18n } from '@/i18n'
@@ -107,8 +106,6 @@ export function WorkspaceSessionControl({
     ...persistedWorkspace.browserSiteUrls,
   ])
 
-  const { debugFeaturesEnabled } = useRendererPreferences()
-
   const activeRootEntry = toNullable(workspaceRoots.find((root) => root.active))
   const activeRootLabel = browserSiteContext
     ? getBrowserWorkspaceLabel(browserSiteContext.url)
@@ -123,7 +120,6 @@ export function WorkspaceSessionControl({
     error,
     isMutating,
     workspaceRoots,
-    debugLabel: debugFeaturesEnabled ? sessionId : undefined,
   }
 
   const { selectWorkspaceRootAndLeaveBrowserSite } = useWorkspaceSessionRootSwitcher({
@@ -145,7 +141,7 @@ export function WorkspaceSessionControl({
       <div className={styles.root}>
         <WorkspaceSessionAddButton
           disabled={isLoading || isMutating}
-          label={t('workspace.add')}
+          label={t('workspace.select')}
           onClick={() => {
             void pickAndAddRoot()
           }}

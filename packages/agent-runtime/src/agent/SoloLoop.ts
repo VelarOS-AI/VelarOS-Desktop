@@ -30,7 +30,11 @@ import {
 
 import type { CodingContextSignals } from './CodingContext'
 import type { AgentHistoryHelper, AgentTurnToolExecutor } from './history'
-import { AgentLoopHistoryManager, type AgentLoopRuntime, type AgentLoopToolRegistry } from './LoopHistory'
+import {
+  AgentLoopHistoryManager,
+  type AgentLoopRuntime,
+  type AgentLoopToolRegistry,
+} from './LoopHistory'
 import { resolveSoloLoopTools } from './LoopRuntime'
 import type { AgentRoleResolution } from './RoleTypes'
 import type {
@@ -150,11 +154,10 @@ interface SoloLoopRunContext<TContext extends SoloLoopToolContext> {
   }): StreamTurnContextPayload
 }
 
-type SoloLoopToolRegistry<TContext extends SoloLoopToolContext> =
-  AgentLoopToolRegistry<TContext> &
+type SoloLoopToolRegistry<TContext extends SoloLoopToolContext> = AgentLoopToolRegistry<TContext> &
   ToolExecutionPolicyRegistry & {
-  getDescriptor(toolName: string): LooseOptional<{ categoryId?: LooseOptional<ToolCategoryId> }>
-}
+    getDescriptor(toolName: string): LooseOptional<{ categoryId?: LooseOptional<ToolCategoryId> }>
+  }
 
 interface ExecuteSoloModeStreamLoopArgs<
   TContext extends SoloLoopToolContext = SoloLoopToolContext,
@@ -243,7 +246,7 @@ class SoloStreamLoop<
   public async execute(
     args: ExecuteSoloModeStreamLoopArgs<TContext, TEvents>
   ): Promise<SoloModeStreamLoopResult> {
-    let codingSignals = (toNullable(args.codingSignals))
+    let codingSignals = toNullable(args.codingSignals)
     for (let turn = 1; turn <= args.maxSteps; turn += 1) {
       // TODO[主链路-26]: 一轮模型调用从这里开始；每次循环最多发起一次 LLM 请求，tool result 可能把流程带回下一轮。
       if (args.abortController.signal.aborted) {
@@ -258,10 +261,23 @@ class SoloStreamLoop<
         (turn - 1) % CodingSignalsRefreshIntervalTurns === 0
       ) {
         try {
+          const refreshStartedAt = Date.now()
+          args.events.emitRuntime(ChatRuntimeEvents.phase('collecting-context'))
+          this.log.info('coding context refresh start', { turn })
           const refreshed = await args.refreshCodingSignals(args.history)
           if (isPresent(refreshed)) {
             codingSignals = refreshed
-            this.log.debug('编码信号已刷新', { turn })
+            this.log.info('coding context refresh end', {
+              turn,
+              refreshed: true,
+              durationMs: Date.now() - refreshStartedAt,
+            })
+          } else {
+            this.log.info('coding context refresh end', {
+              turn,
+              refreshed: false,
+              durationMs: Date.now() - refreshStartedAt,
+            })
           }
         } catch (error) {
           this.log.warn('刷新编码信号失败', {
@@ -272,6 +288,13 @@ class SoloStreamLoop<
       }
 
       // TODO[主链路-27]: 调模型前先构建本轮 system prompt、上下文片段和 step budget，这是本轮请求的主要提示词来源。
+      const promptStartedAt = Date.now()
+      args.events.emitRuntime(ChatRuntimeEvents.phase('building-prompt'))
+      this.log.info('prompt build start', {
+        turn,
+        historyMessages: args.history.length,
+        hasCodingSignals: !!codingSignals,
+      })
       const {
         systemPrompt,
         devEnvironmentContext,
@@ -321,6 +344,13 @@ class SoloStreamLoop<
         contextUsageOptions,
         toolContext: args.toolContext,
       })
+      this.log.info('prompt build end', {
+        turn,
+        promptSegments: promptSegments.length,
+        skippedPromptSegments: skippedPromptSegments.length,
+        allowedTools: allowedTools.length,
+        durationMs: Date.now() - promptStartedAt,
+      })
 
       // turn context 会写入执行图和调试面板，让 UI 知道本轮角色、模型和 prompt 片段。
       args.events.emitTurnContext(
@@ -330,10 +360,10 @@ class SoloStreamLoop<
           roleRuntimeModel: {
             provider: roleRuntime.providerId,
             model: roleRuntime.model,
-            contextWindow: (toNullable(roleRuntime.contextWindow)),
+            contextWindow: toNullable(roleRuntime.contextWindow),
             resolutionSource: roleRuntime.resolutionSource,
             resolutionTrace: roleRuntime.resolutionTrace,
-            fallbackReason: (toNullable(roleRuntime.fallbackReason)),
+            fallbackReason: toNullable(roleRuntime.fallbackReason),
           },
           systemPrompt,
           devEnvironmentContext,
@@ -449,7 +479,6 @@ class SoloStreamLoop<
     this.runtimeHelper.emitMaxStepsReached(args.maxSteps, args.events, this.log)
     return { status: 'max-steps' }
   }
-
 }
 
 export { SoloStreamLoop }

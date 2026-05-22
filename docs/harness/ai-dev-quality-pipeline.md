@@ -316,7 +316,7 @@ interface SelfIterationTaskRequest {
   maxRounds: number
   qualityPolicy: 'changed' | 'focused' | 'full'
   allowPromotion: boolean
-  requiredEvidence?: Array<'diff' | 'tests' | 'runtime' | 'target-chat' | 'screenshot' | 'docs'>
+  requiredEvidence?: Array<'diff' | 'tests' | 'runtime' | 'screenshot' | 'docs'>
 }
 
 interface SelfIterationTaskResult {
@@ -437,7 +437,7 @@ interface SelfIterationRunEventTail {
 | 需求理解 | 内部 AI 的计划、任务拆分、选中的模块文档 |
 | 修改正确性 | diff、相关测试、typecheck、architecture |
 | 验证充分性 | quality selection、suite 结果、跳过理由 |
-| 运行行为 | 分身截图、console、runtime errors、target chat |
+| 运行行为 | 分身截图、DOM、console、runtime errors |
 | 文档同步 | docs-sync、实际文档 diff |
 | 自我修复能力 | 失败后是否定位证据、是否最小修复、是否重跑 |
 | 可推广性 | promotion handoff、changed files、重启需求 |
@@ -454,7 +454,7 @@ interface SelfIterationRunEventTail {
 现有 self-iteration 基础能力中继续保留：
 
 - 分身 / target worktree：修改自身代码时的隔离执行边界。
-- 分身聊天 bridge。
+- 外部 AI 指令和监督事件账本。
 - runtime target 证据采集。
 - 持久 run ledger。
 

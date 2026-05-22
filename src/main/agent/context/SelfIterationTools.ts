@@ -49,12 +49,6 @@ class SelfIterationToolContext {
           ...request,
           chatSessionId: args.sessionId,
         }),
-      chatWithTarget: (request) =>
-        requireDomain().chatWithTarget({
-          ...workspacePayload(),
-          ...request,
-          chatSessionId: args.sessionId,
-        }),
       promoteTarget: (request = {}) =>
         requireDomain().promoteTarget({
           ...workspacePayload(),

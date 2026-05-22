@@ -25,7 +25,7 @@ function applyAwaitingInputSubmitToSession(
     runtime: {
       ...session.runtime,
       status: 'running',
-      teamPhase: 'preparing',
+      teamPhase: 'creating-task',
       isContextCompacting: false,
       lastContextCompactionAt: null,
       lastError: null,
@@ -58,7 +58,7 @@ function applySendStartToSession(
     runtime: {
       ...createRuntimeState(),
       status: 'running',
-      teamPhase: 'preparing',
+      teamPhase: 'creating-task',
       lastContextUsageEstimate: session.runtime.lastContextUsageEstimate,
       usageTelemetry: session.runtime.usageTelemetry,
       evidenceLedger: session.runtime.evidenceLedger,

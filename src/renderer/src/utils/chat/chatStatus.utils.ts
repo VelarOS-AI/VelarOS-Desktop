@@ -57,11 +57,16 @@ const STATUS_TONES: Record<ChatRunStatus, ChatStatusTone> = {
 }
 
 const TEAM_PHASE_LABEL_KEYS: Record<TeamExecutionPhase, MessageKey> = {
+  'creating-task': 'status.phaseCreatingTask',
+  'collecting-context': 'status.phaseCollectingContext',
+  'building-prompt': 'status.phaseBuildingPrompt',
+  'requesting-model': 'status.phaseRequestingModel',
   preparing: 'status.phasePreparing',
   understanding: 'status.phaseUnderstanding',
   planning: 'status.phasePlanning',
   researching: 'status.phaseResearching',
   executing: 'status.phaseExecuting',
+  'executing-tool': 'status.phaseExecutingTool',
   verifying: 'status.phaseVerifying',
   synthesizing: 'status.phaseSynthesizing',
   'waiting-confirmation': 'status.phaseWaitingConfirmation',
@@ -80,7 +85,8 @@ export function isContextCompactionVisible(
     return true
   }
 
-  return (isNumber(runtime.lastContextCompactionAt) &&
+  return (
+    isNumber(runtime.lastContextCompactionAt) &&
     now - runtime.lastContextCompactionAt < ContextCompactionVisualDurationMs
   )
 }
@@ -153,19 +159,21 @@ function getChatStatusDetail(runtime: ChatRuntimeState, t: Translate): string | 
   return undefined
 }
 
-export function getChatNoticeMeta(runtime: ChatRuntimeState, t: Translate): Nullable<ChatNoticeMeta> {
+export function getChatNoticeMeta(
+  runtime: ChatRuntimeState,
+  t: Translate
+): Nullable<ChatNoticeMeta> {
   if (runtime.status === 'running' && isPresent(runtime.connectionRetryAttempt)) {
     return {
       title: t('status.reconnectingTitle'),
-      description:
-        isPresent(runtime.connectionRetryMaxAttempts)
-          ? t('status.reconnectingDescription', {
-              attempt: runtime.connectionRetryAttempt,
-              count: runtime.connectionRetryMaxAttempts,
-            })
-          : t('status.reconnectingDescriptionIndefinite', {
-              attempt: runtime.connectionRetryAttempt,
-            }),
+      description: isPresent(runtime.connectionRetryMaxAttempts)
+        ? t('status.reconnectingDescription', {
+            attempt: runtime.connectionRetryAttempt,
+            count: runtime.connectionRetryMaxAttempts,
+          })
+        : t('status.reconnectingDescriptionIndefinite', {
+            attempt: runtime.connectionRetryAttempt,
+          }),
       tone: 'running',
     }
   }

@@ -15,8 +15,6 @@ import type {
   SelfIterationRunRecord,
   SelfIterationSnapshot,
   SelfIterationSnapshotRequest,
-  SelfIterationTargetChatRequest,
-  SelfIterationTargetChatResult,
   SelfIterationTargetDiagnostic,
   SelfIterationTargetInspectRequest,
   SelfIterationTargetProcessState,
@@ -277,15 +275,6 @@ class SelfIterationDomainService {
     this.assertDevelopmentMode()
     this.assertForeignViewerBlocked(input)
     return this.targetInspector.inspect(this.targetProcessStore.getState(), input)
-  }
-
-  /** 通过目标页面注入的 bridge 给运行目标聊天会话发消息。 */
-  public async chatWithTarget(
-    input: SelfIterationTargetChatRequest
-  ): Promise<SelfIterationTargetChatResult> {
-    this.assertDevelopmentMode()
-    this.assertForeignViewerBlocked(input)
-    return this.targetInspector.chat(this.targetProcessStore.getState(), input)
   }
 
   /** 将隔离目标分支推广回源工作区。 */

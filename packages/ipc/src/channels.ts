@@ -61,7 +61,6 @@ export enum IpcChannel {
   SelfIteration_GetTargetState = 'self-iteration:get-target-state',
   SelfIteration_DiagnoseTarget = 'self-iteration:diagnose-target',
   SelfIteration_InspectTarget = 'self-iteration:inspect-target',
-  SelfIteration_ChatWithTarget = 'self-iteration:chat-with-target',
   SelfIteration_PromoteTarget = 'self-iteration:promote-target',
   SelfIteration_InitSessionBranch = 'self-iteration:init-session-branch',
   SelfIteration_GetTargetWorktreeHasPendingChanges = 'self-iteration:get-target-worktree-has-pending-changes',

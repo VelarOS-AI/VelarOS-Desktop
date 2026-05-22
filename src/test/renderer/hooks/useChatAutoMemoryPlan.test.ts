@@ -7,7 +7,10 @@ import { test } from 'bun:test'
 import type { ChatMessage } from '@shared/types'
 
 import { buildAutoMemoryRequestPlan } from '../../../renderer/src/hooks/chat/runtime/hooks/useChat/pure'
-import { createSession, makeTextBlock } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
+import {
+  createSession,
+  makeTextBlock,
+} from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 
 function userMessage(id: string, text: string): ChatMessage {
   return {
@@ -99,6 +102,37 @@ test('buildAutoMemoryRequestPlan skips explicit no-memory requests', () => {
   )
 
   assert.equal(plan, null)
+})
+
+test('buildAutoMemoryRequestPlan skips medium project updates before extraction interval', () => {
+  const plan = buildAutoMemoryRequestPlan(
+    completedSessionWithTurns([
+      ['修复登录异常，检查 src/auth/session.ts', '定位到 session 初始化问题，执行 bun test 通过。'],
+      ['修复设置页异常，检查 src/settings/page.tsx', '根因是状态未同步，已修复并验证通过。'],
+      ['修复记忆页异常，检查 src/memory/page.tsx', '根因是空数组处理不完整，已补测试。'],
+    ])
+  )
+
+  assert.equal(plan, null)
+})
+
+test('buildAutoMemoryRequestPlan allows periodic project extraction at interval', () => {
+  const plan = buildAutoMemoryRequestPlan(
+    completedSessionWithTurns([
+      ['修复登录异常，检查 src/auth/session.ts', '定位到 session 初始化问题，执行 bun test 通过。'],
+      ['修复设置页异常，检查 src/settings/page.tsx', '根因是状态未同步，已修复并验证通过。'],
+      ['修复记忆页异常，检查 src/memory/page.tsx', '根因是空数组处理不完整，已补测试。'],
+      [
+        '修复工作台异常，检查 src/workbench/page.tsx',
+        '根因是事件流状态没有复位，已修复并验证通过。',
+      ],
+    ])
+  )
+
+  assert.ok(plan)
+  assert.equal(plan.input.conversationTurnCount, 4)
+  assert.equal(plan.input.userMessageId, 'user-4')
+  assert.equal(plan.input.assistantMessageId, 'assistant-4')
 })
 
 test('buildAutoMemoryRequestPlan uses completed QA turns instead of raw message count', () => {

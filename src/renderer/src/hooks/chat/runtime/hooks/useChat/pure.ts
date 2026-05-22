@@ -1,6 +1,6 @@
 import {
   analyzeAutoMemoryValue,
-  AutoMemoryShortConversationTurnLimit,
+  shouldTriggerAutoMemoryExtraction,
 } from '@velaros/core/memory/autoMemoryHeuristics'
 
 import type {
@@ -42,7 +42,9 @@ export function removeQueuedSubmission(
   return nextBySession
 }
 
-export function buildMemorySaveCardBlock(event: MemoryBackgroundJobFinishedEvent): Nullable<MemorySaveCardBlock> {
+export function buildMemorySaveCardBlock(
+  event: MemoryBackgroundJobFinishedEvent
+): Nullable<MemorySaveCardBlock> {
   if (!event.ok || !event.memory) {
     return null
   }
@@ -112,10 +114,7 @@ export function buildAutoMemoryRequestPlan(session: ChatSession): Nullable<AutoM
     session.messages.slice(0, assistantIndex + 1),
     markerByMessageId
   )
-  if (
-    conversationTurnCount < AutoMemoryShortConversationTurnLimit &&
-    !valueAnalysis.shouldAttempt
-  ) {
+  if (!shouldTriggerAutoMemoryExtraction(valueAnalysis, conversationTurnCount)) {
     return null
   }
 

@@ -34,7 +34,9 @@ export interface PageRouteRenderContext {
   }
   devConsole: {
     debugOpen: boolean
+    onBrowserLayoutActiveChange: (active: boolean) => void
     onDebugOpenChange: (open: boolean | ((previous: boolean) => boolean)) => void
+    onOpenSettingsLocation: (tab: SettingsTab, focus: SettingsFocusTarget) => void
   }
   settings: {
     requestedFocus?: SettingsFocusTarget

@@ -85,8 +85,6 @@ import type {
   SelfIterationSupervisorEventStream,
   SelfIterationSupervisorEventStreamRequest,
   SelfIterationTargetChangedEvent,
-  SelfIterationTargetChatRequest,
-  SelfIterationTargetChatResult,
   SelfIterationTargetDiagnostic,
   SelfIterationTargetInspectRequest,
   SelfIterationTargetProcessState,
@@ -350,10 +348,6 @@ export type IpcRequestContracts = {
   [IpcChannel.SelfIteration_InspectTarget]: IpcRequestContract<
     SelfIterationTargetInspectRequest,
     Result<SelfIterationTargetRuntimeSnapshot>
-  >
-  [IpcChannel.SelfIteration_ChatWithTarget]: IpcRequestContract<
-    SelfIterationTargetChatRequest,
-    Result<SelfIterationTargetChatResult>
   >
   [IpcChannel.SelfIteration_PromoteTarget]: IpcRequestContract<
     SelfIterationPromoteTargetRequest,

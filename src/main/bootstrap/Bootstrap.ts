@@ -3,12 +3,6 @@ import { join } from 'node:path'
 import { electronApp, is } from '@electron-toolkit/utils'
 import { app, BrowserWindow, nativeImage, session, shell } from 'electron'
 
-import {
-  DEFAULT_AUX_WINDOW_SIZE,
-  DEFAULT_VELAROS_WINDOW_SIZE,
-  DEFAULT_WORKSPACE_WINDOW_SIZE,
-} from '../window/vscodeDefaultWindowSizes'
-
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 import { IpcChannel } from '@velaros/ipc'
 import { airJellyGatewayClient } from '@velaros/model-runtime'
@@ -20,6 +14,11 @@ import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper
 import appIconPath from '../../renderer/public/velaros-icon.png?asset'
 import { typedIpc } from '../ipc/TypedIpc'
 import { storagePathService } from '../storage/core/PathService'
+import {
+  DEFAULT_AUX_WINDOW_SIZE,
+  DEFAULT_VELAROS_WINDOW_SIZE,
+  DEFAULT_WORKSPACE_WINDOW_SIZE,
+} from '../window/vscodeDefaultWindowSizes'
 
 import { createBackendLogNotificationTransport } from './BackendLogNotification'
 import { MainComposition } from './Composition'
@@ -178,14 +177,18 @@ class MainBootstrap {
       return
     }
 
-    this.runtimeTargetParentWatchdog = this.timers.every(2_500, () => {
-      try {
-        process.kill(parentPid, 0)
-      } catch {
-        log.warn('runtime target parent process is gone; target exiting', { parentPid })
-        void this.shutdown(0)
-      }
-    }, { unref: true })
+    this.runtimeTargetParentWatchdog = this.timers.every(
+      2_500,
+      () => {
+        try {
+          process.kill(parentPid, 0)
+        } catch {
+          log.warn('runtime target parent process is gone; target exiting', { parentPid })
+          void this.shutdown(0)
+        }
+      },
+      { unref: true }
+    )
   }
 
   /** 初始化日志系统：开发模式全量落文件，生产模式只保留高风险日志。 */
@@ -208,7 +211,9 @@ class MainBootstrap {
         accepts: (record) => record.kind === 'message',
       })
     )
-    Log.tryAddTransport(createBackendLogNotificationTransport())
+    if (is.dev) {
+      Log.tryAddTransport(createBackendLogNotificationTransport())
+    }
     log.info('file logging enabled', { path: mainLogPath, level: logLevel })
   }
 
@@ -304,7 +309,7 @@ class MainBootstrap {
 
     onCreated?.(window)
     window.on('ready-to-show', () => {
-      const shouldShow =isFunction(showWhenReady) ? showWhenReady() : showWhenReady
+      const shouldShow = isFunction(showWhenReady) ? showWhenReady() : showWhenReady
       if (shouldShow) {
         window.show()
       }

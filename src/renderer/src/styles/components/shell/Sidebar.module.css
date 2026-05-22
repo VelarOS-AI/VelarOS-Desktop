@@ -142,6 +142,10 @@ button.navItem.collapsed {
   @apply text-[11px] font-medium text-muted-foreground;
 }
 
+.sessionHeaderActions {
+  @apply inline-flex shrink-0 items-center gap-1;
+}
+
 .sessionNewButton {
   @apply flex h-7 w-7 items-center justify-center rounded-md border-transparent text-muted-foreground shadow-none transition-colors;
   -webkit-app-region: no-drag;
@@ -153,6 +157,55 @@ button.navItem.collapsed {
 
 .sessionList {
   @apply m-0 list-none flex flex-col gap-0.5 px-1 pb-3;
+}
+
+.sessionFolderGroup {
+  @apply m-0 list-none min-w-0;
+}
+
+.sessionFolderHeader {
+  @apply flex min-w-0 items-center gap-0.5 rounded-lg text-muted-foreground transition-colors;
+  -webkit-app-region: no-drag;
+}
+
+.sessionFolderHeader:hover,
+.sessionFolderHeader:focus-within {
+  @apply bg-black/5 text-foreground;
+}
+
+.sessionFolderHeader:hover .sessionActions,
+.sessionFolderHeader:focus-within .sessionActions {
+  @apply opacity-100;
+  pointer-events: auto;
+}
+
+.sessionFolderMain {
+  @apply flex h-8 min-w-0 flex-1 items-center justify-start gap-1.5 rounded-lg border-transparent bg-transparent px-2 text-left shadow-none;
+}
+
+button.sessionFolderMain {
+  justify-content: flex-start;
+}
+
+.sessionFolderHeader button.sessionFolderMain:hover {
+  background: transparent;
+  transform: none;
+}
+
+.sessionFolderMain svg {
+  @apply shrink-0;
+}
+
+.sessionFolderTitle {
+  @apply min-w-0 flex-1 truncate text-left text-[12px] leading-5;
+}
+
+.sessionFolderCount {
+  @apply shrink-0 text-[10px] tabular-nums text-muted-foreground/70;
+}
+
+.sessionFolderList {
+  @apply m-0 list-none flex flex-col gap-0.5 pl-3;
 }
 
 .sessionItem {
@@ -260,6 +313,10 @@ button.navItem.collapsed {
   @apply relative flex shrink-0;
 }
 
+.sessionFolderMenuRoot {
+  @apply relative flex shrink-0;
+}
+
 .sessionMenuRootOpen {
   z-index: 40;
 }
@@ -290,6 +347,27 @@ button.navItem.collapsed {
   color: var(--destructive);
 }
 
+.sessionFolderSubmenu {
+  @apply absolute right-0 top-[calc(100%+6px)] z-40 flex w-44 flex-col gap-0.5 p-1;
+  border-radius: var(--ui-radius-panel);
+  border: 1px solid rgba(15, 15, 15, 0.08);
+  background: white;
+  box-shadow: 0 24px 56px rgba(15, 15, 15, 0.12);
+}
+
+.sessionFolderSubmenuItem {
+  @apply flex h-7 w-full min-w-0 items-center justify-start gap-1.5 rounded-md border-transparent px-2 text-left text-[12px] shadow-none;
+}
+
+.sessionFolderSubmenuItem:hover {
+  @apply bg-black/5;
+  transform: none;
+}
+
+.sessionFolderSubmenuLabel {
+  @apply min-w-0 flex-1 truncate text-[12px] leading-4;
+}
+
 .deleteConfirmButton {
   color: var(--status-red);
   background: white;
@@ -306,6 +384,83 @@ button.navItem.collapsed {
   width: min(92vw, 25rem);
 }
 
+.sessionSearchDialog {
+  width: min(92vw, 32rem);
+  padding: 0;
+  overflow: hidden;
+}
+
+.sessionSearchDialog :global(.velar-dialog-header) {
+  padding: 1rem 1rem 0.25rem;
+}
+
+.sessionSearchField {
+  @apply relative mx-4 mb-3 mt-1 flex items-center;
+}
+
+.sessionSearchFieldIcon {
+  @apply pointer-events-none absolute left-3 text-muted-foreground;
+}
+
+.sessionSearchInput {
+  @apply pl-9;
+}
+
+.sessionSearchResults {
+  max-height: min(52vh, 24rem);
+  @apply border-t;
+  border-color: rgba(15, 15, 15, 0.08);
+}
+
+.sessionSearchList {
+  @apply m-0 flex list-none flex-col gap-0.5 p-2;
+}
+
+.sessionSearchListItem {
+  @apply min-w-0;
+}
+
+.sessionSearchResult {
+  @apply flex h-auto w-full items-start gap-2 rounded-lg border-transparent px-2.5 py-2 text-left shadow-none;
+}
+
+button.sessionSearchResult {
+  justify-content: flex-start;
+}
+
+.sessionSearchResult:hover {
+  @apply bg-black/5;
+  transform: none;
+}
+
+.sessionSearchResult .sessionDot {
+  @apply mt-[7px];
+}
+
+.sessionSearchResultActive {
+  @apply bg-[#ececec] text-foreground;
+}
+
+.sessionSearchResultBody {
+  @apply flex min-w-0 flex-1 flex-col gap-0.5;
+}
+
+.sessionSearchResultHeader {
+  @apply flex min-w-0 items-center gap-1.5;
+}
+
+.sessionSearchResultTitle {
+  @apply min-w-0 flex-1 truncate text-[13px] font-medium leading-5 text-foreground;
+}
+
+.sessionSearchResultMeta {
+  @apply truncate text-[11px] leading-4 text-muted-foreground;
+}
+
+.sessionSearchEmpty {
+  @apply flex min-h-32 items-center justify-center px-4 py-8 text-[12px] text-muted-foreground;
+}
+
 .spinIcon {
   @apply animate-spin;
 }
@@ -314,6 +469,7 @@ button.navItem.collapsed {
 .toggleButton:hover,
 .navItem:hover,
 .sessionNewButton:hover,
+.sessionSearchResult:hover,
 .sessionItem:hover {
   transform: none;
 }

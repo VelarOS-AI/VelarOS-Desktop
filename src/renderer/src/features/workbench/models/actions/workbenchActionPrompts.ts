@@ -344,8 +344,8 @@ ${projectGuidance}
 
 请从当前工作台上下文推进一次 VelarOS 自迭代闭环，保持目标聚焦：
 1. 先确认当前最小目标和可验证边界。
-2. 需要 UI/运行页验证时，使用分身运行实例完成观察和验证，不要只在主进程里猜。
-3. 如果需要分支/分身验证，保持当前 dev session 的隔离 worktree 分支；先说明要验证什么，再触发分身对话验证，并等待开发者批准卡片通过后发送。
+2. 需要 UI/运行页验证时，使用运行目标采集截图、DOM、console 和 runtime error，不要只在主进程里猜。
+3. 外部 AI / AI Manager 的指令通过 Supervisor Lane 账本显示；不要再触发主机到分身的聊天验证。
 4. 修改完成后优先运行：\`${SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND}\`。
 5. 改动影响行为、架构、提示词、验证策略或长期约束时，同步更新对应文档。
 6. 验证失败就根据证据继续修复并重跑；验证通过后说明可合入程度、剩余风险，以及是否需要宿主重启；promotion 由外部监督者或开发者显式处理。`
@@ -357,8 +357,8 @@ ${projectGuidance}
 
 Run one focused VelarOS self-iteration loop from the current workbench context:
 1. Confirm the smallest target and its verification boundary.
-2. When UI/runtime-page validation is needed, use the isolated target instance instead of inferring from the host process.
-3. If branch or target verification is needed, keep work in the dev session's isolated worktree branch; state what will be verified, then wait for the developer approval card before sending target chat verification.
+2. When UI/runtime-page validation is needed, collect screenshots, DOM, console, and runtime errors from the runtime target instead of inferring from the host process.
+3. External AI / AI Manager directives are shown through the Supervisor Lane ledger; do not trigger host-to-target chat verification anymore.
 4. After editing, prefer: \`${SELF_ITERATION_ARCHITECTURE_CHECK_COMMAND}\`.
 5. When the change affects behavior, architecture, prompts, verification policy, or long-lived constraints, update the corresponding docs.
 6. If verification fails, repair from the evidence and rerun; if it passes, summarize merge readiness, remaining risk, and whether a host restart is needed; promotion is handled explicitly by the external supervisor or developer.`

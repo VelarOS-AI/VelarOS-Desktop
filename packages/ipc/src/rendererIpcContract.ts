@@ -78,8 +78,6 @@ import type {
   SelfIterationSupervisorEventStream,
   SelfIterationSupervisorEventStreamRequest,
   SelfIterationTargetChangedEvent,
-  SelfIterationTargetChatRequest,
-  SelfIterationTargetChatResult,
   SelfIterationTargetDiagnostic,
   SelfIterationTargetInspectRequest,
   SelfIterationTargetProcessState,
@@ -327,9 +325,6 @@ export interface RendererIpcMethodTable {
   inspectSelfIterationTarget: (
     request: SelfIterationTargetInspectRequest
   ) => Promise<Result<SelfIterationTargetRuntimeSnapshot>>
-  chatWithSelfIterationTarget: (
-    request: SelfIterationTargetChatRequest
-  ) => Promise<Result<SelfIterationTargetChatResult>>
   promoteSelfIterationTarget: (
     request: SelfIterationPromoteTargetRequest
   ) => Promise<Result<SelfIterationPromotionResult>>
@@ -349,7 +344,6 @@ export interface RendererIpcMethodTable {
     sessionId: string
     force: boolean
   }) => Promise<Result<void>>
-  isSelfIterationTarget: boolean
   onStreamDelta: (cb: (envelope: ChatStreamDeltaEnvelope) => void) => () => void
   onStreamEvent: (cb: (envelope: ChatStreamEventEnvelope) => void) => () => void
   onDevSessionUpsert: (cb: (event: ChatDevSessionUpsertEvent) => void) => () => void
@@ -645,7 +639,6 @@ export interface RendererIpcApi {
     | 'openMicrophoneSettings'
   >
   selfIteration: RendererIpcMethodPick<
-    | 'isSelfIterationTarget'
     | 'getDevelopmentWorkspaceRoot'
     | 'captureWindow'
     | 'getSelfIterationSnapshot'
@@ -668,7 +661,6 @@ export interface RendererIpcApi {
     | 'startSelfIterationTarget'
     | 'stopSelfIterationTarget'
     | 'inspectSelfIterationTarget'
-    | 'chatWithSelfIterationTarget'
     | 'promoteSelfIterationTarget'
     | 'getSelfIterationTargetWorktreeHasPendingChanges'
     | 'initSessionBranch'

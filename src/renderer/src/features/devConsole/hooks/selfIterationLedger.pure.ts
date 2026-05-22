@@ -3,6 +3,7 @@ import type {
   SelfIterationRunPhase,
   SelfIterationRunRecord,
   SelfIterationRunStatus,
+  TeamExecutionPhase,
 } from '@shared/types'
 
 export interface TraceEventLike {
@@ -25,8 +26,7 @@ export type LedgerRuntimeStatus =
   | 'awaiting-confirmation'
   | 'awaiting-input'
 
-export type LedgerRuntimePhase =
-  LooseOptional<'preparing' | 'understanding' | 'planning' | 'researching' | 'executing' | 'verifying' | 'synthesizing' | 'waiting-confirmation' | 'completed'>
+export type LedgerRuntimePhase = LooseOptional<TeamExecutionPhase>
 
 const TERMINAL_RUN_STATUSES = new Set<SelfIterationRunStatus>(['aborted', 'completed', 'failed'])
 
@@ -58,6 +58,10 @@ export function mapLedgerRuntimeStatus(
 
 export function mapLedgerRuntimePhase(phase: LedgerRuntimePhase): Nullable<SelfIterationRunPhase> {
   switch (phase) {
+    case 'creating-task':
+    case 'collecting-context':
+    case 'building-prompt':
+    case 'requesting-model':
     case 'preparing':
     case 'understanding':
     case 'researching':
@@ -65,6 +69,7 @@ export function mapLedgerRuntimePhase(phase: LedgerRuntimePhase): Nullable<SelfI
     case 'planning':
       return 'plan'
     case 'executing':
+    case 'executing-tool':
       return 'mutate'
     case 'verifying':
       return 'verify'
