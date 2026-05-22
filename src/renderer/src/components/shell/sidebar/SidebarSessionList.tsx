@@ -84,9 +84,13 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   const sessionListRef = useRef<HTMLUListElement>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const [keyboardNavigationActive, setKeyboardNavigationActive] = useState(false)
+  const [transientKeyboardNavigationActive, setTransientKeyboardNavigationActive] = useState(false)
   const restoreKeyboardNavigationOnExpandRef = useRef(false)
   const sidebarWasCollapsedRef = useRef(collapsed)
   const keyboardNavigationWasActiveRef = useRef(false)
+  const transientKeyboardNavigationTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(
+    null
+  )
   const [folderConfig, setFolderConfig] = useState<SidebarSessionFolderConfig>(() =>
     loadSidebarSessionFolderConfig()
   )
@@ -152,6 +156,8 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
     return items
   }, [collapsedFolderIds, groupedSessions])
+  const visualKeyboardNavigationActive =
+    keyboardNavigationActive || transientKeyboardNavigationActive
 
   useEffect(() => {
     const validSessionIds = new Set(sessions.map((session) => session.id))
@@ -164,6 +170,15 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
   useEffect(() => {
     saveSidebarSessionFolderConfig(folderConfig)
   }, [folderConfig])
+
+  useEffect(
+    () => (): void => {
+      if (transientKeyboardNavigationTimerRef.current) {
+        window.clearTimeout(transientKeyboardNavigationTimerRef.current)
+      }
+    },
+    []
+  )
 
   const focusKeyboardItem = useCallback((itemId: string): void => {
     const target = Array.from(
@@ -186,11 +201,47 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     }
   }, [activeSessionId, focusKeyboardItem, keyboardItems])
 
+  const focusAdjacentKeyboardItem = useCallback(
+    (currentItemId: Nullable<string>, direction: 1 | -1): void => {
+      if (keyboardItems.isEmpty) {
+        return
+      }
+
+      const currentIndex = currentItemId
+        ? keyboardItems.findIndex((item) => item.id === currentItemId)
+        : -1
+      const activeItemId = getSidebarSessionKeyboardItemId('session', activeSessionId)
+      const fallbackIndex = keyboardItems.findIndex((item) => item.id === activeItemId)
+      const baseIndex = currentIndex >= 0 ? currentIndex : Math.max(fallbackIndex, 0)
+      const nextIndex = (baseIndex + direction + keyboardItems.length) % keyboardItems.length
+
+      focusKeyboardItem(keyboardItems[nextIndex].id)
+    },
+    [activeSessionId, focusKeyboardItem, keyboardItems]
+  )
+
+  const pulseTransientKeyboardNavigation = useCallback((): void => {
+    if (transientKeyboardNavigationTimerRef.current) {
+      window.clearTimeout(transientKeyboardNavigationTimerRef.current)
+    }
+
+    setTransientKeyboardNavigationActive(true)
+    transientKeyboardNavigationTimerRef.current = window.setTimeout(() => {
+      setTransientKeyboardNavigationActive(false)
+      transientKeyboardNavigationTimerRef.current = null
+    }, 700)
+  }, [])
+
   useEffect(() => {
     const wasCollapsed = sidebarWasCollapsedRef.current
 
     if (collapsed && !wasCollapsed) {
       restoreKeyboardNavigationOnExpandRef.current = keyboardNavigationActive
+      setTransientKeyboardNavigationActive(false)
+      if (transientKeyboardNavigationTimerRef.current) {
+        window.clearTimeout(transientKeyboardNavigationTimerRef.current)
+        transientKeyboardNavigationTimerRef.current = null
+      }
       if (keyboardNavigationActive) {
         setKeyboardNavigationActive(false)
       }
@@ -397,31 +448,71 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       actions.onCloseMenu()
       setOpenFolderMenuId(null)
 
-      if (keyboardItems.isEmpty) {
-        return
-      }
-
       const currentItemId = currentItemElement?.getAttribute(SidebarSessionKeyboardItemAttribute)
-      const currentIndex = currentItemId
-        ? keyboardItems.findIndex((item) => item.id === currentItemId)
-        : -1
-      const activeItemId = getSidebarSessionKeyboardItemId('session', activeSessionId)
-      const fallbackIndex = keyboardItems.findIndex((item) => item.id === activeItemId)
-      const baseIndex = currentIndex >= 0 ? currentIndex : Math.max(fallbackIndex, 0)
       const direction = event.key === 'ArrowDown' ? 1 : -1
-      const nextIndex = (baseIndex + direction + keyboardItems.length) % keyboardItems.length
 
-      focusKeyboardItem(keyboardItems[nextIndex].id)
+      focusAdjacentKeyboardItem(toNullable(currentItemId), direction)
     },
     [
       actions,
-      activeSessionId,
-      focusKeyboardItem,
-      keyboardItems,
+      focusAdjacentKeyboardItem,
       keyboardNavigationActive,
       setOpenFolderMenuId,
     ]
   )
+
+  useEffect(() => {
+    if (collapsed) {
+      return
+    }
+
+    const handleWindowKeyDown = (event: globalThis.KeyboardEvent): void => {
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
+        return
+      }
+
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) {
+        return
+      }
+
+      if (
+        searchOpen ||
+        isPresent(renamingFolderId) ||
+        isPresent(state.openMenuSessionId) ||
+        isPresent(openFolderMenuId) ||
+        isEditableKeyboardTarget(event.target)
+      ) {
+        return
+      }
+
+      const targetElement = event.target instanceof HTMLElement ? event.target : null
+      const currentItemElement =
+        targetElement?.closest<HTMLElement>(`[${SidebarSessionKeyboardItemAttribute}]`) ?? null
+      const currentItemId = currentItemElement?.getAttribute(SidebarSessionKeyboardItemAttribute)
+      const direction = event.key === 'ArrowDown' ? 1 : -1
+
+      event.preventDefault()
+      event.stopPropagation()
+      actions.onCloseMenu()
+      setOpenFolderMenuId(null)
+      pulseTransientKeyboardNavigation()
+      focusAdjacentKeyboardItem(toNullable(currentItemId), direction)
+    }
+
+    window.addEventListener('keydown', handleWindowKeyDown, { capture: true })
+    return (): void => {
+      window.removeEventListener('keydown', handleWindowKeyDown, { capture: true })
+    }
+  }, [
+    actions,
+    collapsed,
+    focusAdjacentKeyboardItem,
+    openFolderMenuId,
+    pulseTransientKeyboardNavigation,
+    renamingFolderId,
+    searchOpen,
+    state.openMenuSessionId,
+  ])
 
   const renderFolder = (folder: SidebarSessionFolder, folderSessions: typeof sessions) => {
     const folderCollapsed = collapsedFolderIds.has(folder.id)
@@ -574,6 +665,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
         <SidebarSessionHeader
           mode={newSessionKind}
           keyboardNavigationActive={keyboardNavigationActive}
+          keyboardNavigationVisualActive={visualKeyboardNavigationActive}
           sessionsLabelId={sessionsLabelId}
           onStartNewSession={actions.onStartNewSession}
           onCreateFolder={createAndRenameFolder}
@@ -598,7 +690,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
             <ul
               ref={sessionListRef}
               className={`${styles.sessionList} ${
-                keyboardNavigationActive ? styles.sessionListKeyboardActive : ''
+                visualKeyboardNavigationActive ? styles.sessionListKeyboardActive : ''
               }`}
               aria-labelledby={sessionsLabelId}
               onKeyDown={handleSessionListKeyDown}

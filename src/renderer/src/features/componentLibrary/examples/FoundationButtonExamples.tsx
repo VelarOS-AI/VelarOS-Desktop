@@ -1,7 +1,7 @@
 import { type ReactElement, useState } from 'react'
-import { MagnifyingGlassIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
+import { MagnifyingGlassIcon, PlusIcon } from '@phosphor-icons/react'
 
-import { Button, Inline, Stack, Switch, Text } from '@velaros/ui-foundation'
+import { Inline, Stack, Switch, Text } from '@velaros/ui-foundation'
 import { CopyButton, DeleteOutlineIconButton } from '@velaros/ui-velar'
 
 import {
@@ -13,17 +13,6 @@ import {
   buttonIconPlaygroundCode,
 } from '@/features/componentLibrary/playgrounds'
 import { useI18n } from '@/i18n'
-
-function TopBarClearActionPreview(): ReactElement {
-  const { t } = useI18n()
-
-  return (
-    <Button variant="secondary" size="sm">
-      <TrashIcon size={14} />
-      {t('componentLibrary.exampleButtonClearChat')}
-    </Button>
-  )
-}
 
 function SaveDialogFooterPreview(): ReactElement {
   const { t } = useI18n()
@@ -113,18 +102,6 @@ const buttonRecommendations = [
 </Button>
 <Button variant="destructive" size="sm" onClick={onConfirm}>
   {t('memory.deleteConfirmAction')}
-</Button>`,
-  },
-  {
-    id: 'destructive-command',
-    title: 'Top bar secondary action',
-    description:
-      'Same as TopBar clear affordance: secondary variant, sm size, leading Phosphor icon with short verb.',
-    preview: <TopBarClearActionPreview />,
-    code: `// components/shell/TopBar.tsx
-<Button variant="secondary" size="sm" onClick={() => setClearDialogOpen(true)}>
-  <TrashIcon size={14} />
-  {t('topBar.clear')}
 </Button>`,
   },
 ]

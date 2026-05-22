@@ -73,6 +73,8 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   })
   const isDeletingThisSession = deletingSessionId === session.id
   const isDeleteActionDisabled = isDeleteDisabled || isPresent(deletingSessionId)
+  const isEmptySession =
+    session.messages.length === 0 && (session.messagePaging?.totalCount ?? 0) === 0
   const hasFolderTargets = folders.length > 0
 
   useEffect(() => {
@@ -305,6 +307,10 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
                   onClick={(event) => {
                     event.stopPropagation()
                     actions.onCloseMenu()
+                    if (isEmptySession) {
+                      void doDelete(false)
+                      return
+                    }
                     setDeleteDialogOpen(true)
                   }}
                 >
@@ -327,7 +333,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
       >
         <DialogContent
           showClose={!isDeletingThisSession}
-          className={styles.confirmDialog}
+          className="velar-confirm-dialog"
           onInteractOutside={(event) => {
             event.preventDefault()
           }}

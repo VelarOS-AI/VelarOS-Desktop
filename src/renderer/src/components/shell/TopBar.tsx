@@ -1,30 +1,10 @@
-import { type ReactElement, type ReactNode, useState } from 'react'
-import {
-  CheckCircleIcon,
-  SpinnerGapIcon,
-  TrashIcon,
-  WarningCircleIcon,
-  XCircleIcon,
-} from '@phosphor-icons/react'
+import { type ReactElement, type ReactNode } from 'react'
+import { CheckCircleIcon, WarningCircleIcon, XCircleIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
 
-import {
-  BubbleTooltip,
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Inline,
-  Text,
-} from '@velaros/ui-foundation'
+import { BubbleTooltip, Inline, Text } from '@velaros/ui-foundation'
 
-import { AppError } from '@shared/error'
-import { useLatest } from '@hooks/generic'
 import { useWindowDragRegion } from '@hooks/ui/useWindowDragRegion'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { ChatStatusTone } from '@utils/chat/chatStatus.utils'
 
 import styles from '@/styles/components/shell/TopBar.module.css'
@@ -43,8 +23,6 @@ export interface TopBarMeta {
 }
 
 export interface TopBarActions {
-  onClearChat?: () => Promise<void>
-  isClearDisabled?: boolean
   rightSlot?: ReactNode
 }
 
@@ -70,46 +48,14 @@ function renderStatusIcon(tone: VisibleTopBarStatusTone): ReactElement {
 }
 
 export function TopBar({ meta, actions }: TopBarProps): ReactElement {
-  const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
-  const [clearDialogOpen, setClearDialogOpen] = useState(false)
-  const [isClearing, setIsClearing] = useState(false)
   const { dragProps, noDragProps } = useWindowDragRegion()
   const title = meta?.title
   const contextControl = meta?.contextControl
   const contextControlLayout = meta?.contextControlLayout ?? 'auto'
   const status = meta?.status
-  const onClearChat = actions?.onClearChat
-  const onClearChatLatest = useLatest(onClearChat)
-  const isClearDisabled =!!actions?.isClearDisabled
   const rightSlot = actions?.rightSlot
 
   const statusTooltip = status?.detail ? `${status.label}: ${status.detail}` : status?.label
-
-  const handleConfirmClear = async (): Promise<void> => {
-    const clearChat = onClearChatLatest.current
-
-    if (!clearChat) {
-      return
-    }
-
-    try {
-      setIsClearing(true)
-      await clearChat()
-      setClearDialogOpen(false)
-    } catch (error) {
-      const appError = AppError.from(error)
-      const description = appError.message.trim() || tLatest.current('topBar.clearErrorFallback')
-
-      messageLatest.current.open({
-        title: tLatest.current('topBar.clearErrorTitle'),
-        description,
-        tone: appError.code === 'VALIDATION' || appError.code === 'NOT_FOUND' ? 'warning' : 'error',
-        showClose: true,
-      })
-    } finally {
-      setIsClearing(false)
-    }
-  }
 
   return (
     <header {...dragProps} className={styles.root}>
@@ -160,64 +106,6 @@ export function TopBar({ meta, actions }: TopBarProps): ReactElement {
       </Inline>
 
       <Inline {...noDragProps} className={styles.actions} gap="sm">
-        {onClearChat && (
-          <>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={isClearDisabled || isClearing}
-              onClick={() => setClearDialogOpen(true)}
-            >
-              <TrashIcon size={14} />
-              {t('topBar.clear')}
-            </Button>
-
-            <Dialog
-              open={clearDialogOpen}
-              onOpenChange={(nextOpen) => {
-                if (!isClearing) {
-                  setClearDialogOpen(nextOpen)
-                }
-              }}
-            >
-              <DialogContent
-                showClose={!isClearing}
-                className={styles.confirmDialog}
-                onInteractOutside={(event) => {
-                  event.preventDefault()
-                }}
-              >
-                <DialogHeader>
-                  <DialogTitle>{t('topBar.clearDialogTitle')}</DialogTitle>
-                  <DialogDescription>{t('topBar.clearDialogDescription')}</DialogDescription>
-                </DialogHeader>
-
-                <DialogFooter>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={isClearing}
-                    onClick={() => setClearDialogOpen(false)}
-                  >
-                    {t('common.cancel')}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className={styles.clearConfirmButton}
-                    disabled={isClearDisabled || isClearing}
-                    onClick={() => {
-                      void handleConfirmClear()
-                    }}
-                  >
-                    {isClearing && <SpinnerGapIcon size={14} className={styles.statusSpinIcon} />}
-                    {isClearing ? t('topBar.clearPendingAction') : t('topBar.clearConfirmAction')}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-          </>
-        )}
         {rightSlot}
       </Inline>
     </header>

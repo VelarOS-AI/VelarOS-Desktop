@@ -123,6 +123,7 @@ export function MessageRewindButton({
         }}
       >
         <DialogContent
+          className="velar-confirm-dialog"
           showClose={!isRewinding}
           onInteractOutside={(event) => {
             event.preventDefault()

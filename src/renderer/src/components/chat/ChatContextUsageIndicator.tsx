@@ -19,7 +19,7 @@ import {
   estimateSessionCost,
   formatMessageCostEstimate,
 } from '@utils/chat/messageCostEstimate.utils'
-import { formatBadgePercent, formatExactNumber } from '@utils/format/numberFormat.utils'
+import { formatBadgePercent, formatRoundedKNumber } from '@utils/format/numberFormat.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/ChatContextUsageIndicator.module.css'
@@ -80,7 +80,8 @@ export function ChatContextUsageIndicator({
     const lastCompactionAt = currentSession.runtime.lastContextCompactionAt
 
     if (
-      currentSession.runtime.status !== 'running' ||!isNumber(lastCompactionAt) ||
+      currentSession.runtime.status !== 'running' ||
+      !isNumber(lastCompactionAt) ||
       currentSession.runtime.isContextCompacting
     ) {
       return undefined
@@ -117,17 +118,12 @@ export function ChatContextUsageIndicator({
     !isAutoArmed
   const pressurePercentLabel = formatChatContextUsagePercent(usage.percent)
   const tokenPercentLabel = formatChatContextUsagePercent(usage.tokenPercent)
-  const usedExact = formatExactNumber(locale, usage.estimatedTokens)
-  const totalExact = formatExactNumber(locale, usage.contextWindow)
+  const usedTokenLabel = formatRoundedKNumber(locale, usage.estimatedTokens)
+  const totalTokenLabel = formatRoundedKNumber(locale, usage.contextWindow)
   const sessionCostLabel = sessionCostEstimate
     ? formatMessageCostEstimate(locale, sessionCostEstimate.usd)
     : null
-  const sessionCostTitle =
-    sessionCostEstimate?.usageSource === 'gateway-cost'
-      ? t('topBar.sessionCostGatewayActual')
-      : sessionCostEstimate?.isRuntimeBacked
-        ? t('topBar.sessionCostProviderUsageEstimate')
-        : t('topBar.sessionCostEstimate')
+  const sessionCostTitle = locale.startsWith('zh') ? '费用' : 'Cost'
   const sessionCostAria = sessionCostLabel ? `, ${sessionCostTitle}: ${sessionCostLabel}` : ''
   const ringProgress = `${Math.min(100, Math.max(usage.percent, usage.percent > 0 ? 6 : 0))}%`
   const actionLabel = canRequestManualCompaction
@@ -142,8 +138,8 @@ export function ChatContextUsageIndicator({
             ? t('topBar.contextUsageRetry')
             : t('topBar.contextUsageManualUnavailable')
   const ariaLabel = isCompacting
-    ? `${t('topBar.contextUsage')}: ${t('topBar.contextUsageCompactingDetail')}, ${t('topBar.contextTokenEstimate')}: ${usedExact} / ${totalExact} tokens${sessionCostAria}`
-    : `${t('topBar.contextUsage')}: ${t('topBar.contextUsagePressure')}: ${pressurePercentLabel}, ${t('topBar.contextTokenEstimate')}: ${tokenPercentLabel}, ${usedExact} / ${totalExact} tokens${sessionCostAria}`
+    ? `${t('topBar.contextUsage')}: ${t('topBar.contextUsageCompactingDetail')}, ${t('topBar.contextTokenEstimate')}: ${usedTokenLabel} / ${totalTokenLabel} tokens${sessionCostAria}`
+    : `${t('topBar.contextUsage')}: ${t('topBar.contextUsagePressure')}: ${pressurePercentLabel}, ${t('topBar.contextTokenEstimate')}: ${tokenPercentLabel}, ${usedTokenLabel} / ${totalTokenLabel} tokens${sessionCostAria}`
   const progressStyle = {
     '--usage-progress': ringProgress,
   } as CSSProperties
@@ -171,9 +167,14 @@ export function ChatContextUsageIndicator({
         <div className={styles.tooltipContent}>
           <Text className={styles.tooltipTitle}>{t('topBar.contextUsageEstimate')}</Text>
           <Text className={styles.tooltipMeta}>
-            {t('topBar.contextTokenEstimate')}: {tokenPercentLabel} · {usedExact} / {totalExact}{' '}
-            tokens
+            {t('topBar.contextTokenEstimate')}: {tokenPercentLabel} · {usedTokenLabel} /{' '}
+            {totalTokenLabel} tokens
           </Text>
+          {sessionCostLabel ? (
+            <Text className={styles.tooltipMeta}>
+              {sessionCostTitle}: {sessionCostLabel}
+            </Text>
+          ) : null}
           <Text className={styles.tooltipMeta}>{t('topBar.contextUsageThresholds')}</Text>
         </div>
       }

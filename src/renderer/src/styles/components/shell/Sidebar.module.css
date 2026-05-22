@@ -169,16 +169,22 @@ button.navItem.collapsed {
 
 .sessionNewButtonActive,
 .sessionNewButtonActive:hover {
-  @apply text-foreground;
-  background: var(--shell-sidebar-active-bg);
+  color: var(--status-green);
+  background: var(--status-green-soft);
+}
+
+.sessionNewButtonActive svg,
+.sessionNewButtonActiveIcon.sessionNewButtonActiveIcon {
+  color: var(--status-green);
 }
 
 .sessionList {
   @apply m-0 list-none flex flex-col gap-0.5 px-0 pb-3;
 }
 
-.sessionListKeyboardActive button.sessionMain:focus-visible,
-.sessionListKeyboardActive button.sessionFolderMain:focus-visible {
+.sessionListKeyboardActive .sessionItem:focus-within,
+.sessionListKeyboardActive .sessionFolderHeader:focus-within {
+  @apply text-foreground;
   background: var(--shell-sidebar-hover-bg);
   box-shadow: inset 0 0 0 1px rgba(15, 15, 15, 0.08);
 }
@@ -186,6 +192,13 @@ button.navItem.collapsed {
 .sessionListKeyboardActive .sessionFolderHeader:focus-within:not(:hover) {
   @apply text-foreground;
   background: var(--shell-sidebar-hover-bg);
+  box-shadow: inset 0 0 0 1px rgba(15, 15, 15, 0.08);
+}
+
+.sessionListKeyboardActive button.sessionMain:focus-visible,
+.sessionListKeyboardActive button.sessionFolderMain:focus-visible {
+  background: transparent;
+  box-shadow: none;
 }
 
 .sessionFolderGroup {
@@ -247,8 +260,8 @@ button.sessionFolderMain {
 }
 
 .sessionListKeyboardActive .sessionFolderHeader button.sessionFolderMain:focus-visible {
-  background: var(--shell-sidebar-hover-bg);
-  box-shadow: inset 0 0 0 1px rgba(15, 15, 15, 0.08);
+  background: transparent;
+  box-shadow: none;
 }
 
 .sessionFolderMain svg {
@@ -483,10 +496,6 @@ button.sessionAction:hover {
   color: #b91c1c;
   background: rgba(220, 38, 38, 0.04);
   border-color: rgba(220, 38, 38, 0.28);
-}
-
-.confirmDialog {
-  width: min(92vw, 25rem);
 }
 
 :global(.velar-dialog-content).sessionSearchDialog {

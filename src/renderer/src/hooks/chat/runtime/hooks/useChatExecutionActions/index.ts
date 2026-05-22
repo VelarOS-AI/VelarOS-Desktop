@@ -5,8 +5,7 @@ import type {
 import { useChatExecutionFailureHandler } from './useChatExecutionFailureHandler'
 import { useChatExecutionResolveConfirmation } from './useChatExecutionResolveConfirmation'
 import { useChatExecutionSendMessage } from './useChatExecutionSendMessage'
-import { useChatExecutionSessionReset } from './useChatExecutionSessionReset'
-import { useChatExecutionStopClearRewind } from './useChatExecutionStopClearRewind'
+import { useChatExecutionStopRewind } from './useChatExecutionStopRewind'
 
 export type { UseChatExecutionActionsOptions, UseChatExecutionActionsReturn } from './types'
 
@@ -20,7 +19,6 @@ export function useChatExecutionActions({
   discardSessionStreamState,
   enqueueDeferredSubmission,
   ensureSessionWorkspacePayloadsHydrated,
-  updateCurrentSession,
   updateSession,
   bumpConversationVersion,
   markSessionStreaming,
@@ -32,15 +30,6 @@ export function useChatExecutionActions({
     isSessionStreaming,
     updateSession,
     discardSessionStreamState,
-  })
-
-  const resetActiveSession = useChatExecutionSessionReset({
-    locale,
-    streamingRef,
-    pendingClientRequestRef,
-    interruptActiveStream,
-    updateCurrentSession,
-    bumpConversationVersion,
   })
 
   const sendMessage = useChatExecutionSendMessage({
@@ -64,13 +53,12 @@ export function useChatExecutionActions({
     handleExecutionFailureForSession,
   })
 
-  const { stopStreaming, clearMessages, rewindToMessage } = useChatExecutionStopClearRewind({
+  const { stopStreaming, rewindToMessage } = useChatExecutionStopRewind({
     locale,
     stateRef,
     streamingRef,
     pendingClientRequestRef,
     interruptActiveStream,
-    resetActiveSession,
     bumpConversationVersion,
     updateSession,
   })
@@ -79,7 +67,6 @@ export function useChatExecutionActions({
     sendMessage,
     resolveConfirmation,
     stopStreaming,
-    clearMessages,
     rewindToMessage,
   }
 }

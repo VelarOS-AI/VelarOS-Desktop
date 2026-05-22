@@ -2,6 +2,13 @@ export function formatExactNumber(locale: string, value: number): string {
   return new Intl.NumberFormat(locale).format(value)
 }
 
+export function formatRoundedKNumber(locale: string, value: number): string {
+  const normalizedValue = Number.isFinite(value) ? Math.max(0, value) : 0
+  const roundedThousands = Math.round(normalizedValue / 1_000)
+
+  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(roundedThousands)}k`
+}
+
 /** Compact percent label for badges ('0%', '<1%', one decimal below 10%, integer from 10%). */
 export function formatBadgePercent(percent: number): string {
   if (percent <= 0) {

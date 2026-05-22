@@ -165,18 +165,18 @@ export const velarSailRecommendations = [
 </Button>`,
   },
   {
-    id: 'empty-state-small',
+    id: 'empty-state-large',
     title: 'Chat empty state',
     description:
-      'EmptyState stacks a small steady mark at the top of a centered Stack, above WorkspaceSessionControl.',
+      'EmptyState stacks a large steady mark at the top of a centered Stack, above WorkspaceSessionControl.',
     preview: (
       <Center className="p-3">
-        <VelarSailMark motion="steady" size="small" animated decorative />
+        <VelarSailMark motion="steady" size="large" animated decorative />
       </Center>
     ),
     code: `// components/chat/panes/EmptyState.tsx
 <Stack className={styles.root} align="center" gap="lg">
-  <VelarSailMark className={styles.brandMark} motion="steady" size="small" />
+  <VelarSailMark className={styles.brandMark} motion="steady" size="large" />
   <WorkspaceSessionControl
     sessionId={sessionId}
     refreshKey={refreshKey}

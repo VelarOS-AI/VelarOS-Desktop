@@ -47,7 +47,6 @@ import {
   makeTextBlock,
   serializeMessages,
   sortSessions,
-  updateActiveSession,
 } from '../../../state/session/chatSessionState'
 
 import { buildAutoMemoryRequestPlan, buildMemorySaveCardBlock } from './pure'
@@ -86,7 +85,6 @@ interface UseChatReturn {
     blockIndex: number
     text: string
   }) => Promise<void>
-  clearMessages: () => Promise<void>
   rewindToMessage: (messageId: string) => Promise<Nullable<ChatMessage>>
   appendMemorySaveCard: (event: MemoryBackgroundJobFinishedEvent) => void
   startNewChat: () => string
@@ -137,7 +135,6 @@ type ChatContextActionSlice = Pick<
   | 'resolveConfirmation'
   | 'stopStreaming'
   | 'translateThinkingBlock'
-  | 'clearMessages'
   | 'rewindToMessage'
   | 'appendMemorySaveCard'
   | 'dismissStickyDockItem'
@@ -250,12 +247,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const bumpConversationVersion = useMemoizedFn((): void => {
     setConversationVersion((value) => value + 1)
   })
-
-  const updateCurrentSession = useMemoizedFn(
-    (updater: (session: ChatSession) => ChatSession): void => {
-      setState((prev) => updateActiveSession(prev, updater))
-    }
-  )
 
   const updateSession = useMemoizedFn(
     (sessionId: string, updater: (session: ChatSession) => ChatSession): void => {
@@ -614,7 +605,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     sendMessage,
     resolveConfirmation,
     stopStreaming,
-    clearMessages: clearSessionMessages,
     rewindToMessage: rewindSessionToMessage,
   } = useChatExecutionActions({
     locale,
@@ -626,7 +616,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     discardSessionStreamState,
     enqueueDeferredSubmission,
     ensureSessionWorkspacePayloadsHydrated,
-    updateCurrentSession,
     updateSession,
     bumpConversationVersion,
     markSessionStreaming,
@@ -634,12 +623,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     setPendingClientRequest,
   })
   const sendMessageRef = useLatest(sendMessage)
-
-  const clearMessages = useCallback(async (): Promise<void> => {
-    const sessionId = stateRef.current.activeSessionId
-    await clearSessionMessages()
-    clearQueuedSubmissionsForSession(sessionId)
-  }, [clearQueuedSubmissionsForSession, clearSessionMessages, stateRef])
 
   const rewindToMessage = useCallback(
     async (messageId: string): Promise<Nullable<ChatMessage>> => {
@@ -964,7 +947,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       resolveConfirmation,
       stopStreaming,
       translateThinkingBlock,
-      clearMessages,
       rewindToMessage,
       appendMemorySaveCard,
       dismissStickyDockItem,

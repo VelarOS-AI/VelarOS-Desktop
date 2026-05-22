@@ -13,41 +13,30 @@ import {
   rewindSessionBeforeMessage,
 } from '../../../state/session/chatSessionState'
 
-interface UseChatExecutionStopClearRewindParams {
+interface UseChatExecutionStopRewindParams {
   locale: AppLocale
   stateRef: { current: ChatState }
   streamingRef: { current: boolean }
   pendingClientRequestRef: { current: unknown }
   interruptActiveStream: (summary: string) => void
-  resetActiveSession: (bumpVersion: boolean) => void
   bumpConversationVersion: () => void
   updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
 }
 
-export function useChatExecutionStopClearRewind({
+export function useChatExecutionStopRewind({
   locale,
   stateRef,
   streamingRef,
   pendingClientRequestRef,
   interruptActiveStream,
-  resetActiveSession,
   bumpConversationVersion,
   updateSession,
-}: UseChatExecutionStopClearRewindParams): {
+}: UseChatExecutionStopRewindParams): {
   stopStreaming: () => void
-  clearMessages: () => Promise<void>
   rewindToMessage: (messageId: string) => Promise<Nullable<ChatMessage>>
 } {
   const stopStreaming = useMemoizedFn((): void => {
     interruptActiveStream(readMessage(locale, 'chat.userStoppedRun'))
-  })
-
-  const clearMessages = useMemoizedFn(async (): Promise<void> => {
-    if (streamingRef.current) {
-      throw new AppError('VALIDATION', readMessage(locale, 'topBar.clearWhileStreaming'))
-    }
-
-    resetActiveSession(true)
   })
 
   const rewindToMessage = useMemoizedFn(async (messageId: string): Promise<Nullable<ChatMessage>> => {
@@ -92,5 +81,5 @@ export function useChatExecutionStopClearRewind({
     return rewoundMessage
   })
 
-  return { stopStreaming, clearMessages, rewindToMessage }
+  return { stopStreaming, rewindToMessage }
 }

@@ -8,7 +8,7 @@ import {
 } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
 
-import { AnchoredPopover, Button, Input } from '@velaros/ui-foundation'
+import { AnchoredPopover, Button, HoverRevealRow, Input } from '@velaros/ui-foundation'
 
 import type { SystemWorkspaceGitSummary, WorkspaceGitBranch } from '@shared/types'
 import { useI18n } from '@/i18n'
@@ -166,22 +166,46 @@ export function WorkspaceGitBranchMenu({
     const rowStyle: CSSProperties = { paddingLeft }
 
     return (
-      <Button
+      <HoverRevealRow<HTMLButtonElement>
         key={entry.name}
-        variant="ghost"
-        size="block"
-        style={rowStyle}
-        className={cx('gitBranchItem', isCurrentBranch && 'gitBranchItemCurrent')}
-        disabled={isCurrentBranch || isBusy}
-        title={entry.name}
-        onClick={() => onSwitchBranch(entry.name, status)}
+        disabled={isBusy}
+        revealClassName={styles.gitBranchHoverPreview}
+        revealPaddingLeft={paddingLeft}
+        reveal={
+          <>
+            <GitBranchIcon size={13} className={styles.gitBranchHoverPreviewIcon} />
+            <span className={styles.gitBranchHoverPreviewName}>{entry.name}</span>
+            {isCurrentBranch ? (
+              <CheckIcon size={11} weight="bold" className={styles.gitBranchHoverPreviewCheck} />
+            ) : null}
+          </>
+        }
       >
-        <GitBranchIcon size={13} className={styles.gitBranchItemIcon} />
-        <span className={styles.gitBranchItemMeta}>
-          <span className={styles.gitBranchItemName}>{getBranchDisplayName(entry.name)}</span>
-        </span>
-        {isCurrentBranch && <CheckIcon size={11} weight="bold" />}
-      </Button>
+        {(hoverRevealProps) => (
+          <Button
+            {...hoverRevealProps}
+            variant="ghost"
+            size="block"
+            style={rowStyle}
+            className={cx('gitBranchItem', isCurrentBranch && 'gitBranchItemCurrent')}
+            disabled={isBusy}
+            aria-disabled={isCurrentBranch || isBusy}
+            title={entry.name}
+            onClick={() => {
+              if (isCurrentBranch || isBusy) {
+                return
+              }
+              onSwitchBranch(entry.name, status)
+            }}
+          >
+            <GitBranchIcon size={13} className={styles.gitBranchItemIcon} />
+            <span className={styles.gitBranchItemMeta}>
+              <span className={styles.gitBranchItemName}>{getBranchDisplayName(entry.name)}</span>
+            </span>
+            {isCurrentBranch && <CheckIcon size={11} weight="bold" />}
+          </Button>
+        )}
+      </HoverRevealRow>
     )
   }
 

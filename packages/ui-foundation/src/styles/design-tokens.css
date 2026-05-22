@@ -19,6 +19,9 @@
   --background-panel-strong: #ffffff;
   --background-muted: rgba(17, 17, 17, 0.045);
   --background-muted-strong: rgba(17, 17, 17, 0.085);
+  --control-gray-bg: #f7f7f7;
+  --control-gray-hover-bg: #eeeeee;
+  --control-gray-inset-hover-bg: #ffffff;
   --foreground: oklch(0.18 0 0);
   --foreground-secondary: oklch(0.42 0 0);
   --foreground-tertiary: oklch(0.58 0 0);
@@ -132,6 +135,7 @@
   --ui-control-height-xs: 32px;
   --ui-icon-button-md: 36px;
   --ui-icon-button-sm: 32px;
+  --ui-confirm-dialog-width: clamp(300px, 20vw, 400px);
 
   --ui-space-page: 16px;
   --ui-space-section: 20px;

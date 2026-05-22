@@ -18,9 +18,9 @@ export default defineComponentLibraryEntry({
     domain: 'Brand',
     source: 'components/brand',
     usage:
-      'Product sail mark: StartupIntro in RootRuntime wraps default props inside appStartupSailScene; SidebarHeader uses tiny+steady inside the ghost brand Button when collapsed; EmptyState stacks small+steady above WorkspaceSessionControl.',
+      'Product sail mark: StartupIntro in RootRuntime wraps default props inside appStartupSailScene; SidebarHeader uses tiny+steady inside the ghost brand Button when collapsed; EmptyState stacks large+steady above WorkspaceSessionControl.',
     avoid:
-      'Do not stack multiple marks in one dense toolbar row; reserve tiny for rail chrome and large for hero moments only.',
+      'Do not stack multiple marks in one dense toolbar row; reserve tiny for rail chrome and large for startup, empty states, and roomy surfaces.',
     recommendations: velarSailRecommendations,
     apiComponents: ['VelarSailMark'],
     api: [

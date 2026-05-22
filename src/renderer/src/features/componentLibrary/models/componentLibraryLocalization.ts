@@ -1,8 +1,7 @@
 import type { AppLocale } from '@shared/types'
+import type { ComponentLibraryEntry, ComponentLibrarySection } from '@/features/componentLibrary/models/componentLibraryTypes'
 import type { ComponentLibraryTranslate } from '@/features/componentLibrary/page/componentLibraryPageTypes'
 import type { MessageKey } from '@/i18n'
-
-import type { ComponentLibraryEntry, ComponentLibrarySection } from '@/features/componentLibrary/models/componentLibraryTypes'
 
 interface LocalizedEntryPatch {
   domain?: string
@@ -60,10 +59,6 @@ const zhRecommendationPatches: Record<string, LocalizedRecommendationPatch> = {
     title: '危险操作确认底部',
     description: '与 MemoryDeleteDialog 一致：outline 关闭 + destructive 确认，保持紧凑 sm 高度。',
   },
-  'buttons:destructive-command': {
-    title: '顶栏次级操作',
-    description: '与 TopBar 清空对话一致：secondary + sm，前导 Phosphor 图标与短动词文案。',
-  },
   'buttons:toolbar-icon': {
     title: '分区搜索（记忆设置）',
     description: '与 MemorySettingsPanel 区块搜索一致：AnchoredPopover 锚点内 ghost + icon-sm。',
@@ -113,9 +108,9 @@ const zhRecommendationPatches: Record<string, LocalizedRecommendationPatch> = {
     title: '侧栏收起时的船标',
     description: 'SidebarHeader 在侧栏收起时于 ghost 品牌 Button 内展示 tiny + steady 船标（展开时显示文字标题）。',
   },
-  'velar-sail-mark:empty-state-small': {
+  'velar-sail-mark:empty-state-large': {
     title: '对话空状态',
-    description: 'EmptyState 在居中 Stack 顶部放 small + steady 船标，其下为 WorkspaceSessionControl。',
+    description: 'EmptyState 在居中 Stack 顶部放 large + steady 船标，其下为 WorkspaceSessionControl。',
   },
   'disclosure-surfaces:tool-catalog-category': {
     title: '工具目录分组',
@@ -179,8 +174,8 @@ const zhEntryPatches: Record<string, LocalizedEntryPatch> = {
   'velar-sail-mark': {
     domain: '品牌',
     usage:
-      '船标：RootRuntime 的 StartupIntro 在 appStartupSailScene 内使用默认 props；侧栏收起时 SidebarHeader 在 ghost 品牌 Button 内用 tiny+steady；EmptyState 在 WorkspaceSessionControl 之上叠 small+steady。',
-    avoid: '不要在单行密集工具栏里堆多个船标；tiny 留给轨道 chrome，large 留给开屏与大面积留白。',
+      '船标：RootRuntime 的 StartupIntro 在 appStartupSailScene 内使用默认 props；侧栏收起时 SidebarHeader 在 ghost 品牌 Button 内用 tiny+steady；EmptyState 在 WorkspaceSessionControl 之上叠 large+steady。',
+    avoid: '不要在单行密集工具栏里堆多个船标；tiny 留给轨道 chrome，large 留给开屏、空状态与大面积留白。',
   },
   overlays: {
     domain: '主窗口',

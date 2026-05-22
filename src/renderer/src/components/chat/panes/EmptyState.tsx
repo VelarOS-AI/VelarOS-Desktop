@@ -28,7 +28,7 @@ export const EmptyState = ({
         className={styles.brandMark}
         motion="steady"
         showWindLines={false}
-        size="small"
+        size="large"
       />
       {showWorkspaceControl ? (
         <WorkspaceSessionControl
