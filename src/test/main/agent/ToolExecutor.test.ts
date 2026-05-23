@@ -5,12 +5,20 @@ import { test } from 'bun:test'
 import { AppError } from '../../../shared/error'
 
 function createEventsStub(
-  onToolDone?: (event: { type: string; error?: string; evidence?: unknown[] }) => void
+  onToolDone?: (event: {
+    type: string
+    result?: unknown
+    error?: string
+    evidence?: unknown[]
+  }) => void
 ) {
   return {
-    emitToolDone: (event: { error?: string; evidence?: unknown[] }) => {
-      const payload: { type: string; error?: string; evidence?: unknown[] } = {
+    emitToolDone: (event: { result?: unknown; error?: string; evidence?: unknown[] }) => {
+      const payload: { type: string; result?: unknown; error?: string; evidence?: unknown[] } = {
         type: 'tool-done',
+      }
+      if (event.result !== undefined) {
+        payload.result = event.result
       }
       if (event.error !== undefined) {
         payload.error = event.error
@@ -86,8 +94,31 @@ test('ToolExecutor preserves terminal tool results and surfaces the terminal err
   assert.equal(results.length, 1)
   assert.equal(results[0]?.toolCallId, 'tool-1')
   assert.equal(results[0]?.error, '用户拒绝了本次确认请求。')
+  assert.deepEqual(results[0]?.result, {
+    error: 'tool_denied',
+    reason: '用户拒绝了本次确认请求。',
+    toolName: 'request_confirmation',
+    code: 'EXECUTION_DENIED',
+    details: {
+      code: 'EXECUTION_DENIED',
+    },
+  })
   assert.equal(executor.getTerminalError()?.code, 'EXECUTION_DENIED')
-  assert.deepEqual(events, [{ type: 'tool-done', error: '用户拒绝了本次确认请求。' }])
+  assert.deepEqual(events, [
+    {
+      type: 'tool-done',
+      result: {
+        error: 'tool_denied',
+        reason: '用户拒绝了本次确认请求。',
+        toolName: 'request_confirmation',
+        code: 'EXECUTION_DENIED',
+        details: {
+          code: 'EXECUTION_DENIED',
+        },
+      },
+      error: '用户拒绝了本次确认请求。',
+    },
+  ])
 })
 
 test('ToolExecutor starts multiple concurrency-safe tools without waiting for earlier results', async () => {
@@ -245,10 +276,17 @@ test('ToolExecutor re-checks restricted role tool visibility after browser mode 
 
     return [{ name: toolName ?? 'unknown' }] as never
   }
+  toolRegistry.getDescriptor = (toolName: string) =>
+    toolName === 'write_file'
+      ? ({
+          categoryId: 'workspace-edit',
+        } as never)
+      : null
 
   const executor = new ToolExecutor(
     {
       abortSignal: new AbortController().signal,
+      hasWorkspaceRoot: () => true,
       isBrowserModeActive: () => browserModeActive,
       role: {
         id: 'coder',
@@ -268,7 +306,70 @@ test('ToolExecutor re-checks restricted role tool visibility after browser mode 
   assert.equal(results.length, 2)
   assert.equal(results[0]?.toolName, 'enter_browser_site')
   assert.match(results[1]?.error ?? '', /not available/i)
+  assert.deepEqual(results[1]?.result, {
+    error: 'tool_unavailable',
+    reason: '当前处于 browser mode，工作区修改未激活；请先退出浏览器会话或切换到项目工作区。',
+    toolName: 'write_file',
+    details: {
+      categoryId: 'workspace-edit',
+      unavailableReason: 'browser-mode-isolation',
+    },
+  })
   assert.equal(writeToolExecuted, false)
+})
+
+test('ToolExecutor returns structured output for schema validation failures', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+
+  toolRegistry.get = () =>
+    ({
+      schema: {
+        safeParse: () => ({
+          success: false,
+          error: {
+            issues: [{ path: ['operations'], message: 'Expected array, received string' }],
+          },
+        }),
+      },
+      execute: async () => ({ ok: true }),
+    }) as never
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+
+  const executor = new ToolExecutor(
+    {
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: {
+        recordToolResult: () => undefined,
+      },
+    } as never,
+    createEventsStub() as never,
+    toolRegistry as never
+  )
+
+  executor.enqueue('tool-1', 'velaros_workspace_prepare_edit', { operations: '[]' }, false)
+  const results = await executor.collectAll()
+
+  assert.equal(results.length, 1)
+  assert.match(results[0]?.error ?? '', /Tool arguments validation failed/)
+  assert.deepEqual(results[0]?.result, {
+    error: 'schema_validation_failed',
+    reason:
+      '参数结构不符合 velaros_workspace_prepare_edit 的 schema：operations: Expected array, received string',
+    toolName: 'velaros_workspace_prepare_edit',
+    code: 'VALIDATION',
+    details: {
+      schemaIssues: [{ path: 'operations', message: 'Expected array, received string' }],
+    },
+  })
 })
 
 test('ToolExecutor aborts pending sibling tools when a terminal error occurs', async () => {

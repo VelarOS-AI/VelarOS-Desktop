@@ -7,6 +7,7 @@ import {
   refineContentSearchInput,
   requiredNonNegativeMaxDepth,
   requiredResultLimit,
+  validateToolArgsWithNormalization,
 } from '@velaros/agent-runtime'
 import { browserTools } from '@velaros/browser-tools'
 import { knowledgeTools, memoryRecallTools,memoryTools } from '@velaros/memory-knowledge'
@@ -80,6 +81,187 @@ test('velaros_workspace_read requires an upper bound and exactly one of path or 
     }).success,
     true
   )
+})
+
+test('velaros_workspace_prepare_edit schema accepts wrapped operations only', () => {
+  const wrapped = workspaceEditTools.velaros_workspace_prepare_edit.schema.safeParse({
+    operations: [
+      {
+        operation: {
+          type: 'append_text',
+          path: 'CHANGELOG.md',
+          text: '\n- Fix workspace queueing.\n',
+        },
+      },
+    ],
+  })
+  assert.equal(wrapped.success, true)
+
+  const shorthand = workspaceEditTools.velaros_workspace_prepare_edit.schema.safeParse({
+    operations: [
+      {
+        type: 'replace_text',
+        path: 'src/app.ts',
+        oldText: 'return false',
+        newText: 'return true',
+      },
+    ],
+  })
+  assert.equal(shorthand.success, false)
+
+  const jsonString = workspaceEditTools.velaros_workspace_prepare_edit.schema.safeParse({
+    operations: JSON.stringify([
+      {
+        type: 'append_text',
+        path: 'CHANGELOG.md',
+        text: '\n- Keep errors structured.\n',
+      },
+    ]),
+  })
+  assert.equal(jsonString.success, false)
+})
+
+test('tool argument normalizer restores JSON-string arrays and numeric scalars before schema parse', () => {
+  const normalized = validateToolArgsWithNormalization(
+    workspaceEditTools.velaros_workspace_prepare_edit.schema,
+    {
+      operations: JSON.stringify([
+        {
+          operation: {
+            type: 'insert_text_at_anchor',
+            path: 'src/app.ts',
+            anchorText: 'export function run()',
+            position: 'before',
+            text: '// note\n',
+            expectedMatches: '1',
+          },
+        },
+      ]),
+    }
+  )
+
+  assert.equal(normalized.success, true)
+  if (normalized.success) {
+    const operations = normalized.args.operations as Array<{
+      operation: { expectedMatches?: unknown }
+    }>
+    assert.equal(operations[0]?.operation.expectedMatches, 1)
+    assert.equal(normalized.data.operations[0]?.operation.type, 'insert_text_at_anchor')
+  }
+
+  const invalid = validateToolArgsWithNormalization(
+    workspaceEditTools.velaros_workspace_prepare_edit.schema,
+    {
+      operations: '[not json',
+    }
+  )
+  assert.equal(invalid.success, false)
+})
+
+test('tool argument normalizer restores arrays without corrupting string fields', () => {
+  const normalized = validateToolArgsWithNormalization(
+    workspaceInspectTools.velaros_workspace_read.schema,
+    {
+      paths: JSON.stringify(['src/a.ts', 'src/b.ts']),
+      maxChars: '4000',
+      cwd: '123',
+    }
+  )
+
+  assert.equal(normalized.success, true)
+  if (normalized.success) {
+    assert.deepEqual(normalized.args.paths, ['src/a.ts', 'src/b.ts'])
+    assert.equal(normalized.args.maxChars, 4000)
+    assert.equal(normalized.args.cwd, '123')
+  }
+})
+
+test('tool argument normalizer leaves JSON-looking strings alone when schema accepts them', () => {
+  const normalized = validateToolArgsWithNormalization(
+    workspaceEditTools.velaros_workspace_prepare_edit.schema,
+    {
+      operations: [
+        {
+          operation: {
+            type: 'replace_text',
+            path: 'src/app.ts',
+            oldText: '{"kind":"literal"}',
+            newText: 'updated',
+          },
+        },
+      ],
+    }
+  )
+
+  assert.equal(normalized.success, true)
+  if (normalized.success) {
+    const operation = normalized.data.operations[0]?.operation
+    assert.equal(operation?.type, 'replace_text')
+    if (operation?.type === 'replace_text') {
+      assert.equal(operation.oldText, '{"kind":"literal"}')
+    }
+  }
+})
+
+test('tool argument normalizer does not accept shorthand operation objects', () => {
+  const normalized = validateToolArgsWithNormalization(
+    workspaceEditTools.velaros_workspace_prepare_edit.schema,
+    {
+      operations: [
+        {
+          type: 'replace_text',
+          path: 'src/app.ts',
+          oldText: 'return false',
+          newText: 'return true',
+        },
+      ],
+    }
+  )
+
+  assert.equal(normalized.success, false)
+})
+
+test('tool argument normalizer restores object strings such as read ranges', () => {
+  const normalized = validateToolArgsWithNormalization(
+    workspaceInspectTools.velaros_workspace_read.schema,
+    {
+      path: 'src/app.ts',
+      range: JSON.stringify({ endLine: '120' }),
+    }
+  )
+
+  assert.equal(normalized.success, true)
+  if (normalized.success) {
+    assert.deepEqual(normalized.args.range, { endLine: 120 })
+  }
+})
+
+test('tool argument normalizer restores boolean strings only when schema requires boolean', () => {
+  const normalized = validateToolArgsWithNormalization(
+    workspaceEditTools.velaros_workspace_prepare_edit.schema,
+    {
+      operations: [
+        {
+          operation: {
+            type: 'create_file',
+            path: 'src/new.ts',
+            content: 'export {}\n',
+            overwrite: 'false',
+          },
+        },
+      ],
+      dryRun: 'true',
+    }
+  )
+
+  assert.equal(normalized.success, true)
+  if (normalized.success) {
+    const operations = normalized.args.operations as Array<{
+      operation: { overwrite?: unknown }
+    }>
+    assert.equal(normalized.args.dryRun, true)
+    assert.equal(operations[0]?.operation.overwrite, false)
+  }
 })
 
 test('velaros_workspace_list_files requires maxDepth when recursive traversal is requested', () => {

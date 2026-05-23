@@ -376,6 +376,31 @@ function optionalPlainObjectValue(
   return requirePlainObjectValue(value, field)
 }
 
+function parseJsonObjectStringValue(value: string, field: string): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(value) as unknown
+    if (!isPlainObject(parsed)) {
+      throw new AppError('VALIDATION', `${field} JSON string must decode to an object.`)
+    }
+    return parsed
+  } catch (error) {
+    if (error instanceof AppError) throw error
+    throw new AppError('VALIDATION', `${field} must be an object or a JSON object string.`, error)
+  }
+}
+
+function optionalJsonObjectValue(
+  value: unknown,
+  field: string
+): Nullable<Record<string, unknown>> {
+  if (!isPresent(value)) return null
+  if (isString(value)) {
+    const trimmed = value.trim()
+    return trimmed.isEmpty ? null : parseJsonObjectStringValue(trimmed, field)
+  }
+  return requirePlainObjectValue(value, field)
+}
+
 function optionalStringArrayValue(value: unknown, field: string): string[] {
   if (!isPresent(value)) return []
   if (!isArray(value)) {
@@ -1487,7 +1512,7 @@ class SelfIterationAppTaskServer {
       optionalStringValue(body.sessionId, 'sessionId') ?? toNullable(taskStatus?.runner.sessionId)
     const allowHighRisk = optionalBooleanValue(body.allowHighRisk, 'allowHighRisk')
     const recordEvent = optionalBooleanValue(body.recordEvent, 'recordEvent')
-    const args = optionalPlainObjectValue(body.args, 'args') ?? {}
+    const args = optionalJsonObjectValue(body.args, 'args') ?? {}
     const executionProfile = optionalPlainObjectValue(
       body.executionProfile,
       'executionProfile'

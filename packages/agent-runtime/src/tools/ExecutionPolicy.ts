@@ -1,14 +1,13 @@
 import { AppError } from '@velaros/core/error'
 import type { ScopedLog } from '@velaros/core/logger'
 import { logRuntime } from '@velaros/core/logger'
-
-const executionPolicyLog = logRuntime.tag('ToolExecutionPolicy')
 import type {
+  AgentRoleId,
   CapabilityAutoApprovalNotice,
   ToolAvailabilityScope,
-  ToolConfirmationDecisionOptions,
   ToolCapabilitySchema,
   ToolCategoryId,
+  ToolConfirmationDecisionOptions,
   ToolPermission,
 } from '@velaros/core/types'
 
@@ -22,7 +21,10 @@ import {
   type ToolOrchestratorApi,
 } from '../orchestration'
 
+import { decideToolCategoryAccess } from './access-policy'
 import { ToolCategoryDefinitions } from './catalog'
+
+const executionPolicyLog = logRuntime.tag('ToolExecutionPolicy')
 
 /**
  * 从 AppError 链里抽出 workspace kernel 抛出的稳定错误 reason（例如
@@ -42,6 +44,13 @@ function extractWorkspaceErrorReason(error: AppError): LooseOptional<string> {
   return null
 }
 
+interface ToolSchemaIssue {
+  path: PropertyKey[]
+  message: string
+  expected?: unknown
+  code?: unknown
+}
+
 type ToolSchemaResult<TInput> =
   | {
       success: true
@@ -50,17 +59,34 @@ type ToolSchemaResult<TInput> =
   | {
       success: false
       error: {
-        issues: Array<{
-          path: PropertyKey[]
-          message: string
-        }>
+        issues: ToolSchemaIssue[]
       }
     }
 
+type ToolSchema<TInput> = {
+  safeParse(input: Record<string, unknown>): ToolSchemaResult<TInput>
+}
+
+interface ToolSchemaIssueDetail {
+  path: string
+  message: string
+}
+
+type ToolArgsValidationResult<TInput> =
+  | {
+      success: true
+      data: TInput
+      args: Record<string, unknown>
+      normalized: boolean
+    }
+  | {
+      success: false
+      error: { issues: ToolSchemaIssue[] }
+      issues: ToolSchemaIssueDetail[]
+    }
+
 interface ToolExecutionPolicyTool<TInput = any> {
-  schema: {
-    safeParse(input: Record<string, unknown>): ToolSchemaResult<TInput>
-  }
+  schema: ToolSchema<TInput>
   permissions?: readonly ToolPermission[]
   capabilities?: ToolCapabilitySchema
   resolveToolEffect?: LooseOptional<(input: TInput, ctx: any) => LooseOptional<ToolEffectDescriptor>>
@@ -112,11 +138,214 @@ interface ToolExecutionPolicyContext {
   abortSignal: AbortSignal
   log: ScopedLog
   codingSession: ToolExecutionPolicyCodingSession
+  role?: LooseOptional<{ id: AgentRoleId }>
+  hasWorkspaceRoot?: () => boolean
+  isBrowserModeActive?: () => boolean
   execution?: LooseOptional<ToolExecutionPolicyExecution>
   orchestrator?: LooseOptional<ToolOrchestratorApi>
 }
 
+interface ToolFailureResult {
+  error: string
+  reason: string
+  toolName: string
+  code?: string
+  details?: Record<string, unknown>
+}
+
 type AnyVelaTool = ToolExecutionPolicyTool<any>
+
+function issuePathKey(path: readonly PropertyKey[]): string {
+  return path.map(String).join('.')
+}
+
+function readIssueExpected(issue: { message: string; expected?: unknown; code?: unknown }): Nullable<string> {
+  if (isString(issue.expected)) {
+    return issue.expected.toLowerCase()
+  }
+
+  const message = issue.message.toLowerCase()
+  if (message.includes('expected array')) return 'array'
+  if (message.includes('expected object')) return 'object'
+  if (message.includes('expected number')) return 'number'
+  if (message.includes('expected boolean')) return 'boolean'
+  return null
+}
+
+function readPathValue(root: unknown, path: readonly PropertyKey[]): unknown {
+  let current = root
+  for (const segment of path) {
+    if (!isObject(current) && !isArray(current)) {
+      return undefined
+    }
+    current = (current as Record<PropertyKey, unknown>)[segment]
+  }
+  return current
+}
+
+function writePathValue(root: unknown, path: readonly PropertyKey[], value: unknown): boolean {
+  if (path.isEmpty) return false
+
+  let current = root
+  for (const segment of path.slice(0, -1)) {
+    if (!isObject(current) && !isArray(current)) {
+      return false
+    }
+    current = (current as Record<PropertyKey, unknown>)[segment]
+  }
+
+  if (!isObject(current) && !isArray(current)) {
+    return false
+  }
+  const lastSegment = path[path.length - 1]
+  if (!isPresent(lastSegment)) {
+    return false
+  }
+  ;(current as Record<PropertyKey, unknown>)[lastSegment] = value
+  return true
+}
+
+function cloneJsonLikeValue(value: unknown): unknown {
+  if (isArray(value)) {
+    return value.map((item) => cloneJsonLikeValue(item))
+  }
+  if (isPlainObject(value)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, cloneJsonLikeValue(item)])
+    )
+  }
+  return value
+}
+
+function parseJsonString(value: string): { ok: true; value: unknown } | { ok: false } {
+  try {
+    return { ok: true, value: JSON.parse(value) as unknown }
+  } catch {
+    return { ok: false }
+  }
+}
+
+function normalizeStringForExpectedType(
+  value: string,
+  expected: Nullable<string>
+): { changed: boolean; value: unknown } {
+  const trimmed = value.trim()
+  if (trimmed.isEmpty) {
+    return { changed: false, value }
+  }
+
+  if (expected === 'array' || expected === 'object') {
+    const parsed = parseJsonString(trimmed)
+    if (!parsed.ok) return { changed: false, value }
+    if (expected === 'array' && isArray(parsed.value)) {
+      return { changed: true, value: parsed.value }
+    }
+    if (expected === 'object' && isPlainObject(parsed.value)) {
+      return { changed: true, value: parsed.value }
+    }
+    return { changed: false, value }
+  }
+
+  if (expected === 'number' && /^-?(?:\d+|\d*\.\d+)$/.test(trimmed)) {
+    const number = Number(trimmed)
+    return Number.isFinite(number)
+      ? { changed: true, value: number }
+      : { changed: false, value }
+  }
+
+  if (expected === 'boolean') {
+    if (trimmed === 'true') return { changed: true, value: true }
+    if (trimmed === 'false') return { changed: true, value: false }
+    return { changed: false, value }
+  }
+
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    const parsed = parseJsonString(trimmed)
+    if (parsed.ok && (isPlainObject(parsed.value) || isArray(parsed.value))) {
+      return { changed: true, value: parsed.value }
+    }
+  }
+
+  return { changed: false, value }
+}
+
+function normalizeArgsFromSchemaIssues(
+  args: Record<string, unknown>,
+  issues: ToolSchemaIssue[]
+): { args: Record<string, unknown>; changed: boolean } {
+  const next = cloneJsonLikeValue(args)
+  if (!isPlainObject(next)) {
+    return { args, changed: false }
+  }
+
+  let changed = false
+  const seen = new Set<string>()
+  for (const issue of issues) {
+    const key = issuePathKey(issue.path)
+    if (seen.has(key)) continue
+    seen.add(key)
+
+    const current = readPathValue(next, issue.path)
+    if (!isString(current)) continue
+
+    const normalized = normalizeStringForExpectedType(current, readIssueExpected(issue))
+    if (!normalized.changed) continue
+
+    changed = writePathValue(next, issue.path, normalized.value) || changed
+  }
+
+  return { args: next, changed }
+}
+
+function replaceRecordContents(target: Record<string, unknown>, source: Record<string, unknown>): void {
+  for (const key of Object.keys(target)) {
+    delete target[key]
+  }
+  Object.assign(target, source)
+}
+
+function formatToolSchemaIssues(
+  issues: Array<{ path: PropertyKey[]; message: string }>
+): ToolSchemaIssueDetail[] {
+  return issues.slice(0, 3).map((issue) => ({
+    path: issuePathKey(issue.path),
+    message: issue.message,
+  }))
+}
+
+function validateToolArgsWithNormalization<TInput>(
+  schema: ToolSchema<TInput>,
+  args: Record<string, unknown>
+): ToolArgsValidationResult<TInput> {
+  let current = args
+  let normalized = false
+  let lastResult = schema.safeParse(current)
+
+  for (let pass = 0; pass < 5 && !lastResult.success; pass += 1) {
+    const next = normalizeArgsFromSchemaIssues(current, lastResult.error.issues)
+    if (!next.changed) {
+      break
+    }
+    current = next.args
+    normalized = true
+    lastResult = schema.safeParse(current)
+  }
+
+  if (lastResult.success) {
+    return {
+      success: true,
+      data: lastResult.data,
+      args: current,
+      normalized,
+    }
+  }
+
+  return {
+    success: false,
+    error: lastResult.error,
+    issues: formatToolSchemaIssues(lastResult.error.issues),
+  }
+}
 
 function describeToolArgsValidationHint(toolName: string, _issues: string): string {
   return toolName === 'velaros_workspace_read' ? (
@@ -239,6 +468,11 @@ class ToolExecutionPolicy {
       }
     }
 
+    const normalizedForPolicy = validateToolArgsWithNormalization(tool.schema, request.args)
+    if (normalizedForPolicy.success && normalizedForPolicy.normalized) {
+      replaceRecordContents(request.args, normalizedForPolicy.args)
+    }
+
     const orchestratorSnapshot = this.resolveOrchestratorSnapshot(request, toolContext)
     const descriptor = this.toolRegistry.getDescriptor(request.toolName)
     const evaluation = evaluateAndRecordOrchestratorToolPolicy({
@@ -281,19 +515,34 @@ class ToolExecutionPolicy {
     // 在执行前用工具自身的 zod schema 校验参数完整性。
     // 当 LLM 流式传输中途被截断时，@ai-sdk 会将不完整的 JSON 解析为
     // 部分对象（例如 blocks 变成空数组），导致工具静默产出损坏的文件。
-    // 在这里拦截并抛出 NETWORK 错误，可触发 TurnRunner 的连接重试逻辑。
-    const parseResult = prepared.tool.schema.safeParse(args)
+    // 在这里拦截为 VALIDATION，并把 schema issues 放进结构化工具失败结果。
+    const parseResult = validateToolArgsWithNormalization(prepared.tool.schema, args)
     if (!parseResult.success) {
-      const issues = parseResult.error.issues
-        .slice(0, 3)
-        .map((i) => `${i.path.map(String).join('.')}: ${i.message}`)
+      const issueDetails = parseResult.issues
+      const issues = issueDetails
+        .map((issue) => `${issue.path}: ${issue.message}`)
         .join('; ')
       const hint = describeToolArgsValidationHint(toolName, issues)
       throw new AppError(
-        'NETWORK',
+        'VALIDATION',
         `Tool arguments validation failed for "${toolName}". ${hint}Schema errors: ${issues}`,
-        parseResult.error
+        parseResult.error,
+        {
+          schemaIssues: issueDetails,
+          toolFailure: this.buildToolFailureResult(
+            'schema_validation_failed',
+            `参数结构不符合 ${toolName} 的 schema：${issues}`,
+            toolName,
+            {
+              code: 'VALIDATION',
+              details: { schemaIssues: issueDetails },
+            }
+          ),
+        }
       )
+    }
+    if (parseResult.normalized) {
+      replaceRecordContents(args, parseResult.args)
     }
 
     const approvalSkipped = await this.ensureSessionToolApproval({
@@ -392,6 +641,81 @@ class ToolExecutionPolicy {
     return `${mapping.kind}:${mapping.route} (${mapping.sourceReason}). ${mapping.message}`
   }
 
+  /** 把准入失败变成模型和 UI 都能读懂的结构化工具结果。 */
+  public buildBlockedFailureResult(
+    toolName: string,
+    reason: string,
+    toolContext: ToolExecutionPolicyContext
+  ): ToolFailureResult {
+    const tool = this.toolRegistry.get(toolName)
+    if (!tool) {
+      return this.buildToolFailureResult('tool_not_found', reason, toolName)
+    }
+
+    const categoryId = this.toolRegistry.getDescriptor(toolName)?.categoryId
+    if (categoryId) {
+      const access = decideToolCategoryAccess(categoryId, {
+        roleId: toolContext.role?.id ?? 'coder',
+        browserModeActive: toolContext.isBrowserModeActive?.() ?? false,
+        hasWorkspaceRoot: toolContext.hasWorkspaceRoot?.() ?? true,
+      })
+      if (!access.allowed) {
+        const categoryLabel = ToolCategoryDefinitions[categoryId]?.label ?? categoryId
+        const unavailableReason =
+          access.reason === 'browser-mode-isolation'
+            ? `当前处于 browser mode，${categoryLabel}未激活；请先退出浏览器会话或切换到项目工作区。`
+            : `当前未激活项目工作区，${categoryLabel}无法使用；请先切换到项目工作区。`
+        return this.buildToolFailureResult('tool_unavailable', unavailableReason, toolName, {
+          details: {
+            categoryId,
+            unavailableReason: access.reason,
+          },
+        })
+      }
+    }
+
+    if (/not available|不可使用|不可用/i.test(reason)) {
+      return this.buildToolFailureResult('tool_unavailable', reason, toolName, {
+        details: categoryId ? { categoryId } : undefined,
+      })
+    }
+
+    return this.buildToolFailureResult('tool_blocked', reason, toolName, {
+      details: categoryId ? { categoryId } : undefined,
+    })
+  }
+
+  /** 把执行异常变成结构化工具结果，避免失败路径显示为 null。 */
+  public buildExecutionFailureResult(toolName: string, error: AppError): ToolFailureResult {
+    const embeddedFailure = this.readEmbeddedToolFailure(error.context.toolFailure)
+    if (embeddedFailure) {
+      return embeddedFailure
+    }
+
+    const workspaceReason = extractWorkspaceErrorReason(error)
+    const details: Record<string, unknown> = {}
+    if (workspaceReason) {
+      details.workspaceReason = workspaceReason
+    }
+    if (error.code) {
+      details.code = error.code
+    }
+
+    return this.buildToolFailureResult(
+      error.code === 'EXECUTION_ABORTED'
+        ? 'tool_cancelled'
+        : error.code === 'EXECUTION_DENIED'
+          ? 'tool_denied'
+          : 'tool_execution_failed',
+      error.message,
+      toolName,
+      {
+        code: error.code,
+        details: Object.keys(details).isEmpty ? undefined : details,
+      }
+    )
+  }
+
   /** 获取工具所属类别 ID，供 emitToolStart 携带 categoryId 给前端。 */
   public getToolCategoryId(toolName: string): LooseOptional<ToolCategoryId> {
     return this.toolRegistry.getDescriptor(toolName)?.categoryId
@@ -484,6 +808,38 @@ class ToolExecutionPolicy {
     ].join('\n')
   }
 
+  private buildToolFailureResult(
+    error: string,
+    reason: string,
+    toolName: string,
+    options: { code?: string; details?: Record<string, unknown> } = {}
+  ): ToolFailureResult {
+    return {
+      error,
+      reason,
+      toolName,
+      ...(options.code ? { code: options.code } : {}),
+      ...(options.details ? { details: options.details } : {}),
+    }
+  }
+
+  private readEmbeddedToolFailure(value: unknown): Nullable<ToolFailureResult> {
+    if (!isObject(value)) {
+      return null
+    }
+    const record = value as Partial<ToolFailureResult>
+    if (!isNonBlankString(record.error) || !isNonBlankString(record.reason)) {
+      return null
+    }
+    return {
+      error: record.error.trim(),
+      reason: record.reason.trim(),
+      toolName: isNonBlankString(record.toolName) ? record.toolName.trim() : 'unknown',
+      ...(isNonBlankString(record.code) ? { code: record.code.trim() } : {}),
+      ...(isObject(record.details) ? { details: record.details } : {}),
+    }
+  }
+
   /** 为单个工具派生上下文：使用独立 abortSignal 和工具专属日志 tag。 */
   private createToolContext(
     baseContext: ToolExecutionPolicyContext,
@@ -554,4 +910,7 @@ export type {
   ToolExecutionPolicyRegistry,
   ToolExecutionPolicyTool,
   ToolExecutionPrepared,
+  ToolFailureResult,
 }
+export { formatToolSchemaIssues, validateToolArgsWithNormalization }
+export type { ToolArgsValidationResult, ToolSchemaIssueDetail }

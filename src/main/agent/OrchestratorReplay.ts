@@ -6,6 +6,7 @@ import {
   type EvidenceReplayRunResult,
   formatOrchestratorDenial,
   type OrchestratorRuntimeSnapshot,
+  validateToolArgsWithNormalization,
 } from '@velaros/agent-runtime'
 
 import { AppError } from '@shared/error'
@@ -24,7 +25,7 @@ export interface OrchestratorReplayToolInput {
 
 export type OrchestratorReplayToolResult =
   | { ok: true; output: unknown }
-  | { ok: false; error: string }
+  | { ok: false; error: string; output: Record<string, unknown> }
 
 export interface OrchestratorReplayEvidenceInput {
   operations: EvidenceOperation[]
@@ -71,7 +72,12 @@ export class OrchestratorReplayAudit {
   public async executeTool(input: OrchestratorReplayToolInput): Promise<OrchestratorReplayToolResult> {
     const tool = this.toolRegistry.get(input.toolName)
     if (!tool) {
-      return { ok: false, error: `没有找到可回放工具：${input.toolName}` }
+      const error = `没有找到可回放工具：${input.toolName}`
+      return {
+        ok: false,
+        error,
+        output: this.buildFailureOutput('tool_not_found', error, input.toolName),
+      }
     }
 
     const replaySnapshot = this.resolveReplaySnapshot(input)
@@ -81,42 +87,50 @@ export class OrchestratorReplayAudit {
       'enabled'
     )
     if (!available.some((entry) => entry.name === input.toolName)) {
+      const error = `当前上下文不可使用该回放工具：${input.toolName}`
       return {
         ok: false,
-        error: `当前上下文不可使用该回放工具：${input.toolName}`,
+        error,
+        output: this.buildFailureOutput('tool_unavailable', error, input.toolName),
       }
     }
 
+    const parseResult = validateToolArgsWithNormalization(tool.schema, input.args)
+    if (!parseResult.success) {
+      const issues = parseResult.issues
+        .map((issue) => `${issue.path}: ${issue.message}`)
+        .join('; ')
+      const error = `回放工具参数校验失败：${input.toolName}。结构错误：${issues}`
+      return {
+        ok: false,
+        error,
+        output: this.buildFailureOutput('schema_validation_failed', error, input.toolName, {
+          schemaIssues: parseResult.issues,
+        }),
+      }
+    }
+
+    const args = parseResult.args
     const descriptor = this.toolRegistry.getDescriptor(input.toolName)
     const evaluation = evaluateAndRecordOrchestratorToolPolicy({
       toolCallId: input.toolCallId,
       toolName: input.toolName,
       tool,
-      args: input.args,
+      args,
       toolContext: input.toolContext,
       categoryId: descriptor?.categoryId,
       snapshot: replaySnapshot,
     })
     if (!evaluation.decision.allowed && replaySnapshot) {
+      const error = formatOrchestratorDenial({
+        toolName: input.toolName,
+        snapshot: replaySnapshot,
+        decision: evaluation.decision,
+      })
       return {
         ok: false,
-        error: formatOrchestratorDenial({
-          toolName: input.toolName,
-          snapshot: replaySnapshot,
-          decision: evaluation.decision,
-        }),
-      }
-    }
-
-    const parseResult = tool.schema.safeParse(input.args)
-    if (!parseResult.success) {
-      const issues = parseResult.error.issues
-        .slice(0, 3)
-        .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
-        .join('; ')
-      return {
-        ok: false,
-        error: `回放工具参数校验失败：${input.toolName}。结构错误：${issues}`,
+        error,
+        output: this.buildFailureOutput('tool_policy_denied', error, input.toolName),
       }
     }
 
@@ -129,7 +143,27 @@ export class OrchestratorReplayAudit {
       return { ok: true, output }
     } catch (err) {
       const appError = AppError.from(err)
-      return { ok: false, error: appError.message }
+      return {
+        ok: false,
+        error: appError.message,
+        output: this.buildFailureOutput('tool_execution_failed', appError.message, input.toolName, {
+          code: appError.code,
+        }),
+      }
+    }
+  }
+
+  private buildFailureOutput(
+    error: string,
+    reason: string,
+    toolName: string,
+    details?: Record<string, unknown>
+  ): Record<string, unknown> {
+    return {
+      error,
+      reason,
+      toolName,
+      ...(details ? { details } : {}),
     }
   }
 

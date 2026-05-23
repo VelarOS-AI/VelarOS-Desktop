@@ -799,6 +799,62 @@ test('SelfIterationAppTaskServer probes internal tools through the app gateway',
   }
 })
 
+test('SelfIterationAppTaskServer accepts JSON string args for tool probes', async () => {
+  const workspaceRoot = createWorkspaceRoot()
+  const service = new FakeSelfIterationAppTaskServerService()
+  const server = new SelfIterationAppTaskServer(service, {
+    enabled: true,
+    host: '127.0.0.1',
+    port: 0,
+  })
+
+  try {
+    const state = await server.start()
+    assert.equal(state.status, 'listening')
+    assert.ok(state.url)
+
+    const executeResponse = await fetch(`${state.url}/tasks/execute`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(createTaskRequest(workspaceRoot)),
+    })
+    assert.equal(executeResponse.status, 200)
+
+    const probeResponse = await fetch(`${state.url}/tasks/self-task-test/tool-probe`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        workspaceRoot,
+        toolName: 'velaros_workspace_list_files',
+        args: JSON.stringify({
+          limit: 20,
+          paths: ['src/main/selfIteration/AppTaskServer.ts', 'package.json'],
+        }),
+      }),
+    })
+    const probePayload = (await probeResponse.json()) as {
+      ok: boolean
+      probe: SelfIterationToolProbeResult
+    }
+
+    assert.equal(probeResponse.status, 200)
+    assert.equal(probePayload.ok, true)
+    assert.equal(service.lastProbeToolRequest?.toolName, 'velaros_workspace_list_files')
+    assert.equal(service.lastProbeToolRequest?.args?.limit, 20)
+    assert.deepEqual(service.lastProbeToolRequest?.args?.paths, [
+      'src/main/selfIteration/AppTaskServer.ts',
+      'package.json',
+    ])
+  } finally {
+    await server.stop()
+    rmSync(workspaceRoot, { recursive: true, force: true })
+  }
+})
+
 test('SelfIterationAppTaskServer inspects internal runtime context through the app gateway', async () => {
   const workspaceRoot = createWorkspaceRoot()
   const service = new FakeSelfIterationAppTaskServerService()

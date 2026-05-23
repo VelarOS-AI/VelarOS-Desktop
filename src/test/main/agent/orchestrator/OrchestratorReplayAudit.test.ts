@@ -88,6 +88,60 @@ test('OrchestratorReplayAudit executes allowed replay reads without ToolExecutor
   assert.equal(traces[0]?.allowed, true)
 })
 
+test('OrchestratorReplayAudit returns structured output for replay schema failures', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { OrchestratorReplayAudit } =
+    await import('../../../../main/agent/OrchestratorReplay')
+  const toolRegistry = createToolRegistryStub()
+
+  toolRegistry.get = () =>
+    ({
+      schema: {
+        safeParse: () => ({
+          success: false,
+          error: {
+            issues: [{ path: ['operations'], message: 'Expected array, received string' }],
+          },
+        }),
+      },
+      permissions: ['fs:read', 'fs:write'],
+      execute: async () => ({ transactionId: 'tx-1' }),
+    }) as never
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as never
+
+  const replayAudit = new OrchestratorReplayAudit(toolRegistry as never)
+  const result = await replayAudit.executeTool({
+    toolCallId: 'replay-1',
+    toolName: 'velaros_workspace_prepare_edit',
+    args: { operations: '[]' },
+    toolContext: {
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: {
+        recordToolResult: () => undefined,
+      },
+    } as never,
+  })
+
+  assert.equal(result.ok, false)
+  assert.match(result.error, /参数校验失败/)
+  assert.deepEqual(result.output, {
+    error: 'schema_validation_failed',
+    reason:
+      '回放工具参数校验失败：velaros_workspace_prepare_edit。结构错误：operations: Expected array, received string',
+    toolName: 'velaros_workspace_prepare_edit',
+    details: {
+      schemaIssues: [{ path: 'operations', message: 'Expected array, received string' }],
+    },
+  })
+})
+
 test('OrchestratorReplayAudit rejects replay writes through the shared policy core', async () => {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({

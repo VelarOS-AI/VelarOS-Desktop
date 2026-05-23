@@ -28,14 +28,21 @@ export {
   isParallelCommandSafe,
 } from './command-policy'
 export type {
+  ToolArgsValidationResult,
   ToolExecutionDecision,
   ToolExecutionPolicyContext,
   ToolExecutionPolicyExecution,
   ToolExecutionPolicyRegistry,
   ToolExecutionPolicyTool,
   ToolExecutionPrepared,
+  ToolFailureResult,
+  ToolSchemaIssueDetail,
 } from './ExecutionPolicy'
-export { ToolExecutionPolicy } from './ExecutionPolicy'
+export {
+  formatToolSchemaIssues,
+  ToolExecutionPolicy,
+  validateToolArgsWithNormalization,
+} from './ExecutionPolicy'
 export type { PendingTool, ToolExecutorEvents, ToolResult } from './Executor'
 export { ToolExecutor } from './Executor'
 export {

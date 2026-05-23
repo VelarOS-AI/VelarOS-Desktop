@@ -9,7 +9,11 @@ import type {
 import { contextEvidenceLedger } from '../agent/ContextEvidenceLedger'
 import { cloneOrchestratorSnapshot, type OrchestratorRuntimeSnapshot } from '../orchestration'
 
-import type { ToolExecutionPolicyContext, ToolExecutionPolicyRegistry } from './ExecutionPolicy'
+import type {
+  ToolExecutionPolicyContext,
+  ToolExecutionPolicyRegistry,
+  ToolFailureResult,
+} from './ExecutionPolicy'
 import { ToolExecutionPolicy } from './ExecutionPolicy'
 import { resolveToolResultMeta } from './result-effects'
 
@@ -201,20 +205,22 @@ export class ToolExecutor {
 
   private async runOne(tool: PendingTool): Promise<ToolResult> {
     if (this.siblingErrored && this.siblingAbort.signal.aborted) {
+      const reason = `Cancelled: sibling tool "${this.siblingErrorName}" failed`
       return this.finalizeResult(tool, {
         toolCallId: tool.toolCallId,
         toolName: tool.toolName,
-        error: `Cancelled: sibling tool "${this.siblingErrorName}" failed`,
-        result: null,
+        error: reason,
+        result: this.buildToolFailureResult('tool_cancelled', reason, tool.toolName),
       })
     }
 
     if (this.ctx.abortSignal.aborted) {
+      const reason = 'Cancelled by user'
       return this.finalizeResult(tool, {
         toolCallId: tool.toolCallId,
         toolName: tool.toolName,
-        error: 'Cancelled by user',
-        result: null,
+        error: reason,
+        result: this.buildToolFailureResult('tool_cancelled', reason, tool.toolName),
       })
     }
 
@@ -250,7 +256,11 @@ export class ToolExecutor {
         toolCallId: tool.toolCallId,
         toolName: tool.toolName,
         error: decision.error,
-        result: null,
+        result: this.executionPolicy.buildBlockedFailureResult(
+          tool.toolName,
+          decision.error,
+          this.ctx
+        ),
       })
     }
 
@@ -294,7 +304,7 @@ export class ToolExecutor {
       result = {
         toolCallId: tool.toolCallId,
         toolName: tool.toolName,
-        result: null,
+        result: this.executionPolicy.buildExecutionFailureResult(tool.toolName, appError),
         error: appError.message,
       }
 
@@ -395,6 +405,18 @@ export class ToolExecutor {
       evidence: finalResult.evidence,
     })
     return finalResult
+  }
+
+  private buildToolFailureResult(
+    error: string,
+    reason: string,
+    toolName: string
+  ): ToolFailureResult {
+    return {
+      error,
+      reason,
+      toolName,
+    }
   }
 
   private captureOrchestratorSnapshot(): LooseOptional<OrchestratorRuntimeSnapshot> {

@@ -406,7 +406,15 @@ class SelfIterationToolProbeService {
       })
 
       const executionResult = preflightError
-        ? { ok: false as const, error: preflightError }
+        ? {
+            ok: false as const,
+            error: preflightError,
+            output: {
+              error: this.isBlockedError(preflightError) ? 'tool_unavailable' : 'tool_blocked',
+              reason: preflightError,
+              toolName: request.toolName,
+            },
+          }
         : await this.replayAudit.executeTool({
             toolCallId: `tool-probe:${request.taskId}:${Date.now()}`,
             toolName: request.toolName,
@@ -422,7 +430,7 @@ class SelfIterationToolProbeService {
           : this.isBlockedError(error)
             ? 'blocked'
             : 'failed'
-      const output = executionResult.ok ? executionResult.output : null
+      const output = executionResult.output
       const outputPreview = previewOutput(output)
       const baseResult: SelfIterationToolProbeResult = {
         schemaVersion: 1,

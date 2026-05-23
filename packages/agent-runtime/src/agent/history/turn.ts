@@ -61,7 +61,17 @@ class TurnHistory {
         toolCallId: result.toolCallId,
         toolName: result.toolName,
         output: result.error
-          ? { type: 'error-text' as const, value: result.error }
+          ? {
+              type: 'error-text' as const,
+              value: agentToolResultHelper.serializeForModel(
+                toNullable(result.result) ?? {
+                  error: 'tool_execution_failed',
+                  reason: result.error,
+                  toolName: result.toolName,
+                },
+                result.args
+              ),
+            }
           : {
               type: 'text' as const,
               value: agentToolResultHelper.serializeForModel((toNullable(result.result)), result.args),
