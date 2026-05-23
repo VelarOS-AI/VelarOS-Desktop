@@ -16,6 +16,7 @@ import {
 } from './ContextRetrieval'
 import { getPlan, updatePlan } from './Plans'
 import { suggestSystemToolInstall } from './SystemUtility'
+import { showUserActionCard } from './UserActionCard'
 
 /**
  * 通用内置工具集合。
@@ -26,8 +27,10 @@ import { suggestSystemToolInstall } from './SystemUtility'
 export const builtinTools = {
   /** 查看当前对话可用工具的完整地图。 */
   view_tool_map: viewToolMap,
-  /** 查询当前未开启插件，并可生成用户手动开启卡片。 */
+  /** 查询当前未开启插件。 */
   list_inactive_plugins: listInactivePlugins,
+  /** 展示通用用户动作卡片，可由模型决定阻塞或非阻塞。 */
+  show_user_action_card: showUserActionCard,
   /** 按需取回压缩历史中的会话/工具 payload。 */
   retrieve_chat_context: retrieveChatContext,
   /** 搜索较早的可见聊天记录。 */

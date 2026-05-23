@@ -1,5 +1,6 @@
 import { createOpenAI, type OpenAIProviderSettings } from '@ai-sdk/openai'
 
+import { OllamaProviderId, resolveOllamaContextWindow } from '@velaros/core/constants/localModelEnv'
 import type { ChatProviderId } from '@velaros/core/types'
 
 import type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
@@ -26,7 +27,7 @@ class OpenAICompatibleModelAdapter extends ModelAdapter {
       apiKey,
       baseURL: this.resolveBaseURL(config),
       name: config.provider,
-      fetch: apiKey.isBlank ? this.createOptionalAuthFetch() : undefined,
+      fetch: this.createCompatibleFetch(config.provider, apiKey),
     })
 
     return (modelId) => compatible.chat(modelId)
@@ -49,10 +50,24 @@ class OpenAICompatibleModelAdapter extends ModelAdapter {
     }
   }
 
-  /** API Key 为空时，用自定义 fetch 清理掉 `Authorization: Bearer` 空头。 */
-  private createOptionalAuthFetch(): OpenAIFetch {
-    return async (input, init) =>
-      globalThis.fetch(input, this.stripBlankAuthorization(init) || undefined)
+  /** 本地 OpenAI-compatible provider 需要在 SDK 请求前做少量 body/header 兼容。 */
+  private createCompatibleFetch(provider: ChatProviderId, apiKey: string): OpenAIFetch | undefined {
+    const shouldStripBlankAuth = apiKey.isBlank
+    const shouldInjectOllamaContext =
+      provider === OllamaProviderId && !!resolveOllamaContextWindow()
+
+    if (!shouldStripBlankAuth && !shouldInjectOllamaContext) {
+      return undefined
+    }
+
+    return async (input, init) => {
+      let nextInit = shouldStripBlankAuth ? this.stripBlankAuthorization(init) : init
+      nextInit = shouldInjectOllamaContext
+        ? this.injectOllamaContextOptions(input, nextInit)
+        : nextInit
+
+      return globalThis.fetch(input, nextInit || undefined)
+    }
   }
 
   /** 移除 AI SDK 自动生成的空 Bearer 头。 */
@@ -72,6 +87,49 @@ class OpenAICompatibleModelAdapter extends ModelAdapter {
       ...init,
       headers,
     }
+  }
+
+  /** Ollama OpenAI endpoint accepts native `options.num_ctx`; expose it via env config. */
+  private injectOllamaContextOptions(
+    input: Parameters<OpenAIFetch>[0],
+    init: OpenAIFetchInit | undefined
+  ): OpenAIFetchInit | undefined {
+    const contextWindow = resolveOllamaContextWindow()
+    if (!contextWindow || !this.isChatCompletionsRequest(input) || typeof init?.body !== 'string') {
+      return init
+    }
+
+    try {
+      const body = JSON.parse(init.body) as unknown
+      if (!this.isRecord(body)) {
+        return init
+      }
+
+      const options = this.isRecord(body.options) ? body.options : {}
+      return {
+        ...init,
+        body: JSON.stringify({
+          ...body,
+          options: {
+            ...options,
+            num_ctx: contextWindow,
+          },
+        }),
+      }
+    } catch {
+      return init
+    }
+  }
+
+  private isChatCompletionsRequest(input: Parameters<OpenAIFetch>[0]): boolean {
+    const url =
+      input instanceof Request ? input.url : typeof input === 'string' ? input : input.toString()
+
+    return /\/chat\/completions(?:\?|$)/u.test(url)
+  }
+
+  private isRecord(value: unknown): value is Record<string, unknown> {
+    return !!value && typeof value === 'object' && !Array.isArray(value)
   }
 }
 

@@ -32,6 +32,8 @@ interface MessageBubbleProps {
   runtimeCostContexts?: ChatTurnContextSnapshot[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  activeUserActionCardId?: LooseOptional<string>
+  onResolveUserActionCard?: (cardId: string) => void | Promise<void>
   onRewindToMessage?: (messageId: string) => Promise<void>
   onTranslateThinkingBlock?: (request: {
     messageId: string
@@ -67,6 +69,8 @@ function MessageBubbleInner(props: MessageBubbleProps): Nullable<ReactElement> {
       runtimeCostContexts={props.runtimeCostContexts}
       onOpenBrowserLink={props.onOpenBrowserLink}
       onOpenFileChange={props.onOpenFileChange}
+      activeUserActionCardId={props.activeUserActionCardId}
+      onResolveUserActionCard={props.onResolveUserActionCard}
       onTranslateThinkingBlock={props.onTranslateThinkingBlock}
     />
   )
@@ -93,6 +97,8 @@ function areMessageBubblePropsEqual(
     prev.runtimeCostContexts === next.runtimeCostContexts &&
     prev.onOpenBrowserLink === next.onOpenBrowserLink &&
     prev.onOpenFileChange === next.onOpenFileChange &&
+    prev.activeUserActionCardId === next.activeUserActionCardId &&
+    prev.onResolveUserActionCard === next.onResolveUserActionCard &&
     prev.onRewindToMessage === next.onRewindToMessage &&
     prev.onTranslateThinkingBlock === next.onTranslateThinkingBlock &&
     prev.canRewindToMessage === next.canRewindToMessage &&

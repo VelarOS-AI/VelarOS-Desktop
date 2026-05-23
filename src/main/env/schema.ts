@@ -27,6 +27,10 @@ export function validateMainProcessEnv(): void {
     VELAROS_SELF_ITERATION_APP_GATEWAY_PORT: str({ default: '8788' }),
     TAVILY_API_KEY: str({ default: '' }),
     TAVILY_BASE_URL: str({ default: '' }),
+    VELAROS_OLLAMA_BASE_URL: str({ default: '' }),
+    VELAROS_OLLAMA_CHAT_MODEL: str({ default: '' }),
+    VELAROS_OLLAMA_EMBEDDING_MODEL: str({ default: '' }),
+    VELAROS_OLLAMA_CONTEXT_WINDOW: str({ default: '' }),
     // Token 估算引擎；详见 packages/core/src/utils/tokenizer.ts。
     // 实际读取在 @velaros/core 内 `process.env` 直读，这里仅做启动期类型/选项校验。
     VELAROS_TOKENIZER_ENGINE: str({ choices: ['heuristic', 'tiktoken'], default: 'heuristic' }),
@@ -65,6 +69,18 @@ export const env = {
   },
   get TAVILY_BASE_URL(): string {
     return readStringEnv(process.env.TAVILY_BASE_URL)
+  },
+  get VELAROS_OLLAMA_BASE_URL(): string {
+    return readStringEnv(process.env.VELAROS_OLLAMA_BASE_URL)
+  },
+  get VELAROS_OLLAMA_CHAT_MODEL(): string {
+    return readStringEnv(process.env.VELAROS_OLLAMA_CHAT_MODEL)
+  },
+  get VELAROS_OLLAMA_EMBEDDING_MODEL(): string {
+    return readStringEnv(process.env.VELAROS_OLLAMA_EMBEDDING_MODEL)
+  },
+  get VELAROS_OLLAMA_CONTEXT_WINDOW(): string {
+    return readStringEnv(process.env.VELAROS_OLLAMA_CONTEXT_WINDOW)
   },
 } as const
 

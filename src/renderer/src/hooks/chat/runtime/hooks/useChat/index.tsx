@@ -77,7 +77,8 @@ interface UseChatReturn {
   restoreContextView: (viewId: string) => void
   resolveConfirmation: (
     approved: boolean,
-    rejectionMessage?: LooseOptional<string>
+    rejectionMessage?: LooseOptional<string>,
+    options?: { confirmationCardId?: LooseOptional<string> }
   ) => Promise<void>
   stopStreaming: () => void
   translateThinkingBlock: (request: {

@@ -30,6 +30,7 @@ import { MemoryRecallGroup } from '@components/chat/conversation/cards/MemoryRec
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { ChatScrollNavigator } from '@components/chat/conversation/layout/ChatScrollNavigator'
 import { ChatTranscript } from '@components/chat/conversation/layout/ChatTranscript'
+import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
 import { ToolCallBlock } from '@components/debug'
 import type {
   ChatMessageRunMarker,
@@ -84,7 +85,11 @@ export interface ChatConversationPaneProps {
   variant?: 'default' | 'side'
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
-  onResolveConfirmation?: (approved: boolean, rejectionMessage?: LooseOptional<string>) => void
+  onResolveConfirmation?: (
+    approved: boolean,
+    rejectionMessage?: LooseOptional<string>,
+    options?: { confirmationCardId?: LooseOptional<string> }
+  ) => void
   onSubmitInput?: (answer: string) => void | Promise<void>
   onRewindToMessage?: (messageId: string) => Promise<void>
   onTranslateThinkingBlock?: (request: {
@@ -628,11 +633,18 @@ export function ChatConversationPane({
   const isAwaitingInput = runtime.status === 'awaiting-input'
   const isAwaitingConfirmation = runtime.status === 'awaiting-confirmation'
   const shouldRenderAwaitingInputCard = isAwaitingInput && !!onSubmitInput
-  const shouldRenderAwaitingConfirmationCard = isAwaitingConfirmation && !!onResolveConfirmation
+  const activeUserActionCardId =
+    isAwaitingConfirmation && runtime.awaitingConfirmationUserActionCard
+      ? runtime.awaitingConfirmationUserActionCard.id
+      : null
+  const shouldRenderAwaitingConfirmationCard =
+    isAwaitingConfirmation && !!onResolveConfirmation && !runtime.awaitingConfirmationUserActionCard
+  const shouldHideInlineNoticeForAwaitingInteraction =
+    shouldRenderAwaitingInputCard || shouldRenderAwaitingConfirmationCard || !!activeUserActionCardId
   const canRewindToMessage =
     !isStreaming && runtime.status !== 'running' && !isAwaitingInput && !isAwaitingConfirmation
   const inlineNotice =
-    shouldRenderAwaitingInputCard || shouldRenderAwaitingConfirmationCard
+    shouldHideInlineNoticeForAwaitingInteraction
       ? null
       : getChatInlineNoticeMeta(runtime, t, {
           liveTraceSummary: displayedLiveTraceSummary,
@@ -794,6 +806,24 @@ export function ChatConversationPane({
       : undefined
   const stickyDockItems = useMemo<SessionStickyDockItem[]>(() => {
     const dockItems = runtime.stickyDockItems.flatMap((item): SessionStickyDockItem[] => {
+      if (item.kind === 'user-action-card') {
+        return [
+          {
+            id: item.id,
+            createdAt: item.createdAt,
+            content: (
+              <UserActionCard
+                block={{ type: 'user-action-card', card: item.card }}
+                sessionId={sessionId}
+                onDismiss={
+                  onDismissStickyDockItem ? () => onDismissStickyDockItem(item.id) : undefined
+                }
+              />
+            ),
+          },
+        ]
+      }
+
       if (item.kind !== 'workspace-auto-approval') {
         return []
       }
@@ -823,7 +853,13 @@ export function ChatConversationPane({
     }
 
     return dockItems
-  }, [activeDockPlanBlock, activeDockPlanItemId, onDismissStickyDockItem, runtime.stickyDockItems])
+  }, [
+    activeDockPlanBlock,
+    activeDockPlanItemId,
+    onDismissStickyDockItem,
+    runtime.stickyDockItems,
+    sessionId,
+  ])
 
   return (
     <section className={cx('chatPane', variant === 'side' && 'chatPaneSide')}>
@@ -874,6 +910,12 @@ export function ChatConversationPane({
             }
             onOpenBrowserLink={onOpenBrowserLink}
             onOpenFileChange={onOpenFileChange}
+            activeUserActionCardId={activeUserActionCardId}
+            onResolveUserActionCard={
+              onResolveConfirmation
+                ? (cardId) => onResolveConfirmation(true, null, { confirmationCardId: cardId })
+                : undefined
+            }
             onRewindToMessage={onRewindToMessage}
             onTranslateThinkingBlock={onTranslateThinkingBlock}
             canRewindToMessage={canRewindToMessage}
@@ -908,6 +950,12 @@ export function ChatConversationPane({
               runtimeCostContexts={EmptyRuntimeCostContexts}
               onOpenBrowserLink={onOpenBrowserLink}
               onOpenFileChange={onOpenFileChange}
+              activeUserActionCardId={activeUserActionCardId}
+              onResolveUserActionCard={
+                onResolveConfirmation
+                  ? (cardId) => onResolveConfirmation(true, null, { confirmationCardId: cardId })
+                  : undefined
+              }
               onRewindToMessage={onRewindToMessage}
               onTranslateThinkingBlock={onTranslateThinkingBlock}
               canRewindToMessage={canRewindToMessage}

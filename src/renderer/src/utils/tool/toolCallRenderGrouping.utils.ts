@@ -3,10 +3,7 @@ import type { ContentBlock, ToolCallBlock as ToolCallBlockType } from '@shared/t
 import { isFileChangeToolName } from './toolCallSummary.utils'
 
 export const TOOL_GROUP_COLLAPSE_MIN = 4
-export const TOOL_ACTIVITY_SUMMARY_EXCLUDED_TOOL_NAMES = [
-  'show_widget',
-  'update_plan',
-] as const
+export const TOOL_ACTIVITY_SUMMARY_EXCLUDED_TOOL_NAMES = ['show_widget', 'update_plan'] as const
 export const TOOL_ACTIVITY_SUMMARY_PENDING_INTERACTION_TOOL_NAMES = [
   'ask_user',
   'request_confirmation',
@@ -159,13 +156,13 @@ export function buildToolRenderSegments(
               ? `system-tool:${block.suggestion.id}`
               : block.type === 'capability-auto-approval'
                 ? `capability-auto-approval:${block.notice.id}`
-                : block.type === 'plugin-enable-suggestion'
-                  ? `plugin-enable:${block.suggestion.id}`
-                : block.type === 'workspace-switch-suggestion'
-                  ? `workspace-switch:${block.suggestion.id}`
-                  : block.type === 'workspace-auto-approval'
-                    ? `workspace-auto-approval:${block.notice.id}`
-                    : `text:${index}`,
+                : block.type === 'user-action-card'
+                  ? `user-action-card:${block.card.id}`
+                  : block.type === 'workspace-switch-suggestion'
+                    ? `workspace-switch:${block.suggestion.id}`
+                    : block.type === 'workspace-auto-approval'
+                      ? `workspace-auto-approval:${block.notice.id}`
+                      : `text:${index}`,
     })
   })
 

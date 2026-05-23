@@ -46,6 +46,7 @@ type ChatRuntimeAwaitingFields = Pick<
   ChatRuntimeState,
   | 'awaitingConfirmationExecutionId'
   | 'awaitingConfirmationMessage'
+  | 'awaitingConfirmationUserActionCard'
   | 'awaitingInputExecutionId'
   | 'awaitingInputQuestion'
 >
@@ -114,6 +115,7 @@ const createRuntimeRunFields = (): ChatRuntimeRunFields => ({
 const createRuntimeAwaitingFields = (): ChatRuntimeAwaitingFields => ({
   awaitingConfirmationExecutionId: null,
   awaitingConfirmationMessage: null,
+  awaitingConfirmationUserActionCard: null,
   awaitingInputExecutionId: null,
   awaitingInputQuestion: null,
 })

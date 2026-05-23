@@ -137,7 +137,13 @@ test('workspace file mutation tools refresh session workspace state after change
 
   const nextSession = applyToolResultToSession(session, {
     toolCallId: 'tool-1',
-    result: { status: 'applied', transactionId: 'tx-1', changedFiles: ['/repo/src/main.ts'], oldRevisions: {}, newRevisions: {} },
+    result: {
+      status: 'applied',
+      transactionId: 'tx-1',
+      changedFiles: ['/repo/src/main.ts'],
+      oldRevisions: {},
+      newRevisions: {},
+    },
     effects: { workspaceRefresh: true, fileChanged: true },
   })
 
@@ -148,7 +154,10 @@ test('workspace file dry runs do not refresh session workspace state', () => {
   const session = applyToolCallToSession(createSession('session-workspace-dry-run', 1), {
     toolCallId: 'tool-1',
     toolName: 'velaros_workspace_prepare_edit',
-    args: { operations: [{ operation: { type: 'replace_text', oldText: 'a', newText: 'b' } }], dryRun: true },
+    args: {
+      operations: [{ operation: { type: 'replace_text', oldText: 'a', newText: 'b' } }],
+      dryRun: true,
+    },
   })
 
   const nextSession = applyToolResultToSession(session, {
@@ -305,7 +314,11 @@ test('workspace auto approval is stored in session runtime once; not in message 
 
   assert.equal(nextSession.workspaceVersion, toolResult.workspaceVersion)
   assert.equal(noticeBlocks.length, 0)
-  assert.equal(repeatedSession.runtime.stickyDockItems.find((i) => i.kind === 'workspace-auto-approval')?.notice.path, '/repo-b')
+  assert.equal(
+    repeatedSession.runtime.stickyDockItems.find((i) => i.kind === 'workspace-auto-approval')
+      ?.notice.path,
+    '/repo-b'
+  )
 })
 
 test('workspace auto approval can appear again in a different session', () => {
@@ -337,8 +350,14 @@ test('workspace auto approval can appear again in a different session', () => {
     payload: noticeB,
   })
 
-  assert.equal(first.runtime.stickyDockItems.find((i) => i.kind === 'workspace-auto-approval')?.notice.path, '/a')
-  assert.equal(second.runtime.stickyDockItems.find((i) => i.kind === 'workspace-auto-approval')?.notice.path, '/b')
+  assert.equal(
+    first.runtime.stickyDockItems.find((i) => i.kind === 'workspace-auto-approval')?.notice.path,
+    '/a'
+  )
+  assert.equal(
+    second.runtime.stickyDockItems.find((i) => i.kind === 'workspace-auto-approval')?.notice.path,
+    '/b'
+  )
 })
 
 test('capability auto approval notices append once', () => {
@@ -379,4 +398,44 @@ test('capability auto approval notices append once', () => {
   assert.equal(nextSession.workspaceVersion, session.workspaceVersion)
   assert.equal(noticeBlocks.length, 1)
   assert.deepEqual(noticeBlocks[0]?.notice.categories, ['workspace-execute'])
+})
+
+test('non-blocking user action card notices move into sticky dock', () => {
+  const card = {
+    id: 'user-action-card:browser:123',
+    title: '开启 Browser Use',
+    description: '当前任务需要浏览器插件。',
+    tone: 'warning' as const,
+    icon: 'plugin' as const,
+    blocking: false,
+    primaryAction: {
+      kind: 'enable_prompt_features' as const,
+      label: '开启插件',
+      icon: 'confirm' as const,
+      promptFeatures: ['browser'],
+      disableAfterClick: false,
+    },
+    createdAt: 123,
+  }
+  const session = createSession('session-user-action-card', 1)
+  const nextSession = applyNoticeToSession(session, {
+    type: 'notice',
+    kind: 'user-action-card',
+    payload: card,
+  })
+  const repeatedSession = applyNoticeToSession(nextSession, {
+    type: 'notice',
+    kind: 'user-action-card',
+    payload: card,
+  })
+
+  assert.equal(repeatedSession.messages.length, 0)
+  assert.equal(repeatedSession.runtime.stickyDockItems.length, 1)
+  assert.equal(repeatedSession.runtime.stickyDockItems[0]?.kind, 'user-action-card')
+  assert.equal(
+    repeatedSession.runtime.stickyDockItems[0]?.kind === 'user-action-card'
+      ? repeatedSession.runtime.stickyDockItems[0].card.primaryAction?.kind
+      : null,
+    'enable_prompt_features'
+  )
 })

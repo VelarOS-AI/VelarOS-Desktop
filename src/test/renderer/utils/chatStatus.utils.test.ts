@@ -40,6 +40,7 @@ function createRuntime(input: Partial<ChatRuntimeState> = {}): ChatRuntimeState 
     lastRunFinishedAt: null,
     awaitingConfirmationExecutionId: null,
     awaitingConfirmationMessage: null,
+    awaitingConfirmationUserActionCard: null,
     awaitingInputExecutionId: null,
     awaitingInputQuestion: null,
     ...runtimeInput,

@@ -596,7 +596,10 @@ class ChatExecutionCoordinator {
     const appendedMessages = this.messageHelper.toModelMessages(
       request.messages.slice(contextView.coveredMessageCount)
     )
-    return [...contextView.messages.map((message) => message as ModelMessage), ...appendedMessages]
+    return [
+      ...contextView.messages.map((message) => message as ModelMessage),
+      ...appendedMessages,
+    ]
   }
 
   private isUsableContextView(

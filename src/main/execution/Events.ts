@@ -81,14 +81,14 @@ class ExecutionEventBus {
             kind: 'worker-thread',
             event: 'delta',
             threadId: options.threadId,
-            taskId: (toNullable(options.taskId)),
-            nodeId: (toNullable(options.nodeId)),
+            taskId: toNullable(options.taskId),
+            nodeId: toNullable(options.nodeId),
             title: options.title,
-            roleId: (toNullable(options.roleId)),
-            phase: (toNullable(options.phase)),
+            roleId: toNullable(options.roleId),
+            phase: toNullable(options.phase),
             status: 'running',
-            workspaceTarget: (toNullable(options.workspaceTarget)),
-            dag: (toNullable(options.dag)),
+            workspaceTarget: toNullable(options.workspaceTarget),
+            dag: toNullable(options.dag),
             timestamp: Date.now(),
             text: event.text,
           })
@@ -100,14 +100,14 @@ class ExecutionEventBus {
             kind: 'worker-thread',
             event: 'status',
             threadId: options.threadId,
-            taskId: (toNullable(options.taskId)),
-            nodeId: (toNullable(options.nodeId)),
+            taskId: toNullable(options.taskId),
+            nodeId: toNullable(options.nodeId),
             title: options.title,
-            roleId: (toNullable(options.roleId)),
-            phase: (toNullable(options.phase)),
+            roleId: toNullable(options.roleId),
+            phase: toNullable(options.phase),
             status: 'running',
-            workspaceTarget: (toNullable(options.workspaceTarget)),
-            dag: (toNullable(options.dag)),
+            workspaceTarget: toNullable(options.workspaceTarget),
+            dag: toNullable(options.dag),
             timestamp: Date.now(),
             summary: event.payload.message ?? `Reconnecting (${event.payload.attempt})`,
           })
@@ -209,8 +209,8 @@ class ExecutionEventBus {
   }
 
   /**
-   * 向 UI 推送独立 notice 事件（capability-auto-approval / workspace-auto-approval /
-   * workspace-switch / system-tool-install / plugin-enable-suggestion），不再嵌入工具结果。
+   * 向 UI 推送独立 notice 事件（capability-auto-approval / user-action-card /
+   * workspace-auto-approval / workspace-switch / system-tool-install），不再嵌入工具结果。
    */
   public emitNotice(event: Extract<AgentEvent, { type: 'notice' }>): void {
     this.emitAgent(event)

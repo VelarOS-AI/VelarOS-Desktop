@@ -37,7 +37,10 @@ test('serializeToolResultForModel respects maxOutputChars hint for run_command',
   }
 
   // 有 hints 时，序列化上限扩展到 maxOutputChars + 2000 = 22000
-  assert.ok(serialized.length <= 22_000 + 200, `serialized length ${serialized.length} should be <= 22200`)
+  assert.ok(
+    serialized.length <= 22_000 + 200,
+    `serialized length ${serialized.length} should be <= 22200`
+  )
   // stdout 内容完整（无截断）
   assert.equal(typeof parsed.stdout, 'string')
   assert.equal(parsed.stdout.length, 20_000)
@@ -58,7 +61,7 @@ test('extractSerializationHintsFromToolInput preserves requested output budgets'
 })
 
 test('serializeToolResultForModel respects maxChars hint for velaros_workspace_read', () => {
-  const content = 'line\n'.repeat(3_000)  // ~18000 chars
+  const content = 'line\n'.repeat(3_000) // ~18000 chars
   const serialized = serializeToolResultForModel(
     {
       content,
@@ -159,9 +162,19 @@ test('serializeToolResultForModel removes UI-only approval notices', () => {
       message: '全局自动批准已允许这次按需能力请求。',
       approvedAt: 123,
     },
+    userActionCard: {
+      id: 'user-action-card:browser:123',
+      title: '开启 Browser Use',
+      description: '当前任务需要浏览器插件。',
+      tone: 'warning',
+      icon: 'plugin',
+      blocking: true,
+      createdAt: 123,
+    },
   })
   const parsed = deserializeSerializedToolResult(serialized) as Record<string, unknown>
 
   assert.equal(parsed.ok, true)
   assert.equal(parsed.capabilityAutoApprovalNotice, undefined)
+  assert.equal(parsed.userActionCard, undefined)
 })

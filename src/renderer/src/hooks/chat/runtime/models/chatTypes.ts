@@ -18,6 +18,7 @@ import type {
   StreamTurnContextPayload,
   StreamUsageTelemetryPayload,
   StreamWorkerThreadPayload,
+  UserActionCard,
   WorkspaceAutoApprovalNotice,
 } from '@shared/types'
 import type { TeamExecutionPhase, ThinkingDepth } from '@shared/types'
@@ -87,7 +88,17 @@ export interface StickyDockPlanUpdateItem {
   summary: string
 }
 
-export type StickyDockItem = StickyDockWorkspaceAutoApprovalItem | StickyDockPlanUpdateItem
+export interface StickyDockUserActionCardItem {
+  kind: 'user-action-card'
+  id: string
+  createdAt: number
+  card: UserActionCard
+}
+
+export type StickyDockItem =
+  | StickyDockWorkspaceAutoApprovalItem
+  | StickyDockPlanUpdateItem
+  | StickyDockUserActionCardItem
 
 export interface ChatRuntimeState {
   status: ChatRunStatus
@@ -108,6 +119,7 @@ export interface ChatRuntimeState {
   lastRunFinishedAt: Nullable<number>
   awaitingConfirmationExecutionId: Nullable<string>
   awaitingConfirmationMessage: Nullable<string>
+  awaitingConfirmationUserActionCard: Nullable<UserActionCard>
   awaitingInputExecutionId: Nullable<string>
   awaitingInputQuestion: Nullable<string>
   /**

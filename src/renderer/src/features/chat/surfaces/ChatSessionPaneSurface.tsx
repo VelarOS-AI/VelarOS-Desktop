@@ -32,7 +32,11 @@ interface ChatSessionPaneSurfaceProps {
   variant?: 'default' | 'side'
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
-  onResolveConfirmation?: (approved: boolean, rejectionMessage?: LooseOptional<string>) => void
+  onResolveConfirmation?: (
+    approved: boolean,
+    rejectionMessage?: LooseOptional<string>,
+    options?: { confirmationCardId?: LooseOptional<string> }
+  ) => void
   onSubmitInput?: (answer: string) => void | Promise<void>
   onRewindToMessage?: (messageId: string) => Promise<void>
   onTranslateThinkingBlock?: (request: {

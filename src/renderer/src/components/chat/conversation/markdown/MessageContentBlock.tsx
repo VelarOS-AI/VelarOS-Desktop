@@ -9,8 +9,8 @@ import {
 import { shouldRenderToolBlockCompact } from '@components/chat/conversation/models/messageBubbleToolModel'
 import { CapabilityAutoApprovalNoticeCard } from '@components/chat/conversation/tools/CapabilityAutoApprovalNoticeCard'
 import { MemorySaveCard } from '@components/chat/conversation/tools/MemorySaveCard'
-import { PluginEnableSuggestionCard } from '@components/chat/conversation/tools/PluginEnableSuggestionCard'
 import { SystemToolInstallSuggestionCard } from '@components/chat/conversation/tools/SystemToolInstallSuggestionCard'
+import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
 import { WorkspaceSwitchSuggestionCard } from '@components/chat/conversation/tools/WorkspaceSwitchSuggestionCard'
 import { ToolCallBlock } from '@components/debug'
 import type { ChatMessageRunMarker } from '@hooks/chat'
@@ -26,6 +26,8 @@ type MessageContentBlockRenderContext = {
   blockIndex?: number
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
+  activeUserActionCardId?: LooseOptional<string>
+  onResolveUserActionCard?: (cardId: string) => void | Promise<void>
   onTranslateThinkingBlock?: (request: {
     messageId: string
     blockIndex: number
@@ -33,12 +35,12 @@ type MessageContentBlockRenderContext = {
   }) => Promise<void>
 }
 
-const STRUCTURED_BLOCK_RENDERERS: {
-  [K in Exclude<ContentBlock['type'], 'text'>]: (
-    block: ContentBlock,
-    ctx: MessageContentBlockRenderContext
-  ) => Nullable<ReactElement>
-} = {
+type StructuredBlockRenderer = (
+  block: ContentBlock,
+  ctx: MessageContentBlockRenderContext
+) => Nullable<ReactElement>
+
+const STRUCTURED_BLOCK_RENDERERS = {
   'tool-call': (block, ctx) => (
     <ToolCallBlock
       block={block as Extract<ContentBlock, { type: 'tool-call' }>}
@@ -62,17 +64,31 @@ const STRUCTURED_BLOCK_RENDERERS: {
     />
   ),
   'system-tool-install-suggestion': (block) => (
-    <SystemToolInstallSuggestionCard block={block as Extract<ContentBlock, { type: 'system-tool-install-suggestion' }>} />
-  ),
-  'capability-auto-approval': (block) => (
-    <CapabilityAutoApprovalNoticeCard block={block as Extract<ContentBlock, { type: 'capability-auto-approval' }>} />
-  ),
-  'plugin-enable-suggestion': (block, ctx) => (
-    <PluginEnableSuggestionCard
-      block={block as Extract<ContentBlock, { type: 'plugin-enable-suggestion' }>}
-      sessionId={ctx.sessionId}
+    <SystemToolInstallSuggestionCard
+      block={block as Extract<ContentBlock, { type: 'system-tool-install-suggestion' }>}
     />
   ),
+  'capability-auto-approval': (block) => (
+    <CapabilityAutoApprovalNoticeCard
+      block={block as Extract<ContentBlock, { type: 'capability-auto-approval' }>}
+    />
+  ),
+  'user-action-card': (block, ctx) => {
+    const userActionBlock = block as Extract<ContentBlock, { type: 'user-action-card' }>
+    const card = userActionBlock.card
+    const isActiveBlockingCard = card.blocking && ctx.activeUserActionCardId === card.id
+
+    return (
+      <UserActionCard
+        block={userActionBlock}
+        sessionId={ctx.sessionId}
+        primaryActionDisabled={card.blocking && !isActiveBlockingCard}
+        onActionComplete={
+          isActiveBlockingCard ? () => ctx.onResolveUserActionCard?.(card.id) : undefined
+        }
+      />
+    )
+  },
   'workspace-switch-suggestion': (block, ctx) => (
     <WorkspaceSwitchSuggestionCard
       block={block as Extract<ContentBlock, { type: 'workspace-switch-suggestion' }>}
@@ -84,6 +100,13 @@ const STRUCTURED_BLOCK_RENDERERS: {
   'memory-save-card': (block) => (
     <MemorySaveCard block={block as Extract<ContentBlock, { type: 'memory-save-card' }>} />
   ),
+} satisfies Record<Exclude<ContentBlock['type'], 'text'>, StructuredBlockRenderer>
+
+function getStructuredBlockRenderer(blockType: string): Nullable<StructuredBlockRenderer> {
+  return (
+    (STRUCTURED_BLOCK_RENDERERS as Partial<Record<string, StructuredBlockRenderer>>)[blockType] ??
+    null
+  )
 }
 
 export function MessageContentBlock({
@@ -98,6 +121,8 @@ export function MessageContentBlock({
   blockIndex,
   formatPathForDisplay,
   onOpenBrowserLink,
+  activeUserActionCardId,
+  onResolveUserActionCard,
   onTranslateThinkingBlock,
 }: {
   block: ContentBlock
@@ -111,6 +136,8 @@ export function MessageContentBlock({
   blockIndex?: number
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
+  activeUserActionCardId?: LooseOptional<string>
+  onResolveUserActionCard?: (cardId: string) => void | Promise<void>
   onTranslateThinkingBlock?: (request: {
     messageId: string
     blockIndex: number
@@ -118,7 +145,12 @@ export function MessageContentBlock({
   }) => Promise<void>
 }): Nullable<ReactElement> {
   if (block.type !== 'text') {
-    return STRUCTURED_BLOCK_RENDERERS[block.type](block, {
+    const renderer = getStructuredBlockRenderer(block.type)
+    if (!renderer) {
+      return null
+    }
+
+    return renderer(block, {
       isStreaming,
       autoCollapseThinking,
       showStreamingCaret,
@@ -129,6 +161,8 @@ export function MessageContentBlock({
       blockIndex,
       formatPathForDisplay,
       onOpenBrowserLink,
+      activeUserActionCardId,
+      onResolveUserActionCard,
       onTranslateThinkingBlock,
     })
   }

@@ -60,6 +60,12 @@
   box-shadow: none;
 }
 
+.velar-action-card-chromeless {
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
 .velar-action-card-tone-neutral {
   --action-card-accent: var(--foreground-tertiary);
   --action-card-accent-soft: var(--surface-subtle);

@@ -3,11 +3,11 @@ import type {
   ChatContextEvidenceRecord,
   ChatStreamNoticeEvent,
   ContentBlock,
-  PluginEnableSuggestion,
   StreamToolResultEffects,
   SystemToolInstallSuggestion,
   ToolCallBlock,
   ToolCategoryId,
+  UserActionCard,
   WorkspaceAutoApprovalNotice,
   WorkspaceSwitchSuggestion,
 } from '@shared/types'
@@ -119,14 +119,9 @@ function hasShownCapabilityAutoApprovalNotice(session: ChatSession): boolean {
   )
 }
 
-function hasShownPluginEnableSuggestion(
-  session: ChatSession,
-  suggestion: PluginEnableSuggestion
-): boolean {
+function hasShownUserActionCard(session: ChatSession, card: UserActionCard): boolean {
   return session.messages.some((message) =>
-    message.blocks.some(
-      (block) => block.type === 'plugin-enable-suggestion' && block.suggestion.id === suggestion.id
-    )
+    message.blocks.some((block) => block.type === 'user-action-card' && block.card.id === card.id)
   )
 }
 
@@ -340,8 +335,9 @@ export function applyToolResultToSession(
 }
 
 /**
- * 处理独立 notice 事件（capability-auto-approval / workspace-auto-approval /
- * workspace-switch / system-tool-install），将对应 block 或 runtime 更新写入 session。
+ * 处理独立 notice 事件（capability-auto-approval / user-action-card /
+ * workspace-auto-approval / workspace-switch / system-tool-install），将对应 block 或
+ * runtime 更新写入 session。
  */
 export function applyNoticeToSession(
   session: ChatSession,
@@ -394,14 +390,41 @@ export function applyNoticeToSession(
       return appendAssistantBlock(session, { type: 'workspace-switch-suggestion', suggestion })
     }
 
-    case 'plugin-enable-suggestion': {
-      const suggestion = event.payload as PluginEnableSuggestion
-      if (!suggestion?.id || hasShownPluginEnableSuggestion(session, suggestion)) {
+    case 'user-action-card': {
+      const card = event.payload as UserActionCard
+      if (!card?.id) {
+        return session
+      }
+      if (!card.blocking) {
+        const dockId = `user-action-card:${card.id}`
+        if (session.runtime.stickyDockItems.some((item) => item.id === dockId)) {
+          return session
+        }
+
+        return {
+          ...session,
+          updatedAt: Date.now(),
+          runtime: {
+            ...session.runtime,
+            stickyDockItems: [
+              ...session.runtime.stickyDockItems,
+              {
+                kind: 'user-action-card',
+                id: dockId,
+                createdAt: card.createdAt,
+                card,
+              },
+            ],
+          },
+        }
+      }
+
+      if (hasShownUserActionCard(session, card)) {
         return session
       }
       return appendAssistantBlock(session, {
-        type: 'plugin-enable-suggestion',
-        suggestion,
+        type: 'user-action-card',
+        card,
       })
     }
 

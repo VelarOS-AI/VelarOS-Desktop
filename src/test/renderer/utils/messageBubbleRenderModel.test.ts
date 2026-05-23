@@ -4,6 +4,8 @@ import { test } from 'bun:test'
 
 import {
   buildMessageRenderSegments,
+  getVisibleMessageBlocks,
+  hasVisibleSegmentContent,
   messageSegmentHasSupersededPlanUpdate,
   shouldAutoCollapseThinkingSegment,
 } from '../../../renderer/src/components/chat/conversation/models/messageBubbleRenderModel'
@@ -12,7 +14,7 @@ import {
   isToolActivitySummaryExcludedToolCall,
   type ToolActivitySummaryExclusionPredicate,
 } from '../../../renderer/src/utils/tool/toolCallRenderGrouping.utils'
-import type { ContentBlock, ToolCallBlock } from '../../../shared/types'
+import type { ChatMessage, ContentBlock, ToolCallBlock } from '../../../shared/types'
 
 import '../../../shared/extensions'
 
@@ -109,4 +111,57 @@ test('thinking segments stay expanded while streaming before visible text starts
 
   assert.equal(shouldAutoCollapseThinkingSegment(messageSegments, 0, true), false)
   assert.equal(shouldAutoCollapseThinkingSegment(messageSegments, 0, false), true)
+})
+
+test('unknown persisted structured blocks are not treated as visible text', () => {
+  const legacyBlock = {
+    type: 'plugin-enable-suggestion',
+    suggestion: { id: 'legacy' },
+  } as unknown as ContentBlock
+
+  assert.equal(
+    hasVisibleSegmentContent({
+      kind: 'block',
+      block: legacyBlock,
+      key: 'legacy',
+    }),
+    false
+  )
+})
+
+test('blocking user action cards suppress stale assistant prose in the same message', () => {
+  const message: ChatMessage = {
+    id: 'msg-user-action-card',
+    role: 'assistant',
+    blocks: [
+      {
+        type: 'user-action-card',
+        card: {
+          id: 'user-action-card:browser',
+          title: '需要开启浏览器插件',
+          description: '打开 B 站需要 Browser Use 插件支持。',
+          tone: 'warning',
+          icon: 'plugin',
+          blocking: true,
+          primaryAction: {
+            kind: 'enable_prompt_features',
+            label: '开启插件',
+            icon: 'confirm',
+            promptFeatures: ['browser'],
+          },
+          createdAt: 1,
+        },
+      },
+      {
+        type: 'text',
+        text: '请先开启浏览器插件，开启后我会立即为你打开 B 站。',
+      },
+    ],
+    timestamp: 1,
+  }
+
+  const visibleBlocks = getVisibleMessageBlocks(message, false)
+
+  assert.equal(visibleBlocks.length, 1)
+  assert.equal(visibleBlocks[0]?.type, 'user-action-card')
 })

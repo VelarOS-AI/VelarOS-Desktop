@@ -38,15 +38,14 @@ Reflect.set(globalThis, 'Log', {
   }),
 })
 
-test('enable_tool_categories refuses plugin startup and returns a manual enable suggestion', async () => {
+test('enable_tool_categories refuses plugin-backed categories and points to user action cards', async () => {
   const enabledCategories = new Set<ToolCategoryId>(['general'])
   const approvedCategories = new Set<ToolCategoryId>()
   const confirmationMessages: string[] = []
 
   const result = (await builtinTools.enable_tool_categories.execute(
     {
-      categories: [],
-      promptFeatures: ['office-document'],
+      categories: ['office'],
       reason: 'Need Word output',
     },
     {
@@ -96,25 +95,23 @@ test('enable_tool_categories refuses plugin startup and returns a manual enable 
   )) as {
     approved: boolean
     pluginActivationRequired: boolean
-    pluginEnableSuggestion?: LooseOptional<{ promptFeatures: string[] }>
+    skippedPluginCategories: ToolCategoryId[]
     message: string
   }
 
   assert.equal(result.approved, false)
   assert.equal(result.pluginActivationRequired, true)
-  assert.deepEqual(result.pluginEnableSuggestion?.promptFeatures, ['office-document'])
+  assert.deepEqual(result.skippedPluginCategories, ['office'])
   assert.deepEqual([...approvedCategories], [])
   assert.equal(confirmationMessages.length, 0)
-  assert.match(result.message, /手动开启/)
+  assert.match(result.message, /show_user_action_card/)
 })
 
-test('list_inactive_plugins returns descriptions and optional enable card payload', async () => {
+test('list_inactive_plugins returns descriptions and suggested prompt features', async () => {
   const result = (await builtinTools.list_inactive_plugins.execute(
     {
       intent: 'browser',
       includeEnabled: false,
-      suggestToUser: true,
-      reason: 'Need to inspect a webpage',
     },
     {
       codingSession: {
@@ -124,15 +121,96 @@ test('list_inactive_plugins returns descriptions and optional enable card payloa
   )) as {
     plugins: Array<{ id: string; description: string; enabled: boolean }>
     inactivePluginIds: string[]
-    pluginEnableSuggestion?: LooseOptional<{ promptFeatures: string[] }>
+    suggestedPromptFeatures: string[]
     message: string
   }
 
   assert.deepEqual(result.inactivePluginIds, ['browser'])
   assert.equal(result.plugins[0]?.enabled, false)
   assert.match(result.plugins[0]?.description ?? '', /网页|browser|页面/i)
-  assert.deepEqual(result.pluginEnableSuggestion?.promptFeatures, ['browser'])
-  assert.match(result.message, /手动开启/)
+  assert.deepEqual(result.suggestedPromptFeatures, ['browser'])
+  assert.match(result.message, /show_user_action_card/)
+})
+
+test('show_user_action_card returns a generic blocking prompt feature card', async () => {
+  let confirmationMessage = ''
+  let confirmationCard: unknown = null
+  const enabledCategories = new Set<ToolCategoryId>(['general'])
+  const enabledPromptFeatures = new Set<string>()
+  const result = (await builtinTools.show_user_action_card.execute(
+    {
+      title: '开启 Browser Use',
+      description: '当前任务需要 Browser Use 插件。',
+      tone: 'warning',
+      icon: 'plugin',
+      blocking: true,
+      primaryAction: {
+        kind: 'enable_prompt_features',
+        label: '开启插件',
+        icon: 'confirm',
+        promptFeatures: ['browser'],
+        disableAfterClick: false,
+      },
+    },
+    {
+      abortSignal: new AbortController().signal,
+      execution: {
+        awaitConfirmationDecision: async (
+          message: string,
+          _signal: AbortSignal,
+          options: { userActionCard?: unknown }
+        ) => {
+          confirmationMessage = message
+          confirmationCard = options?.userActionCard
+          return { approved: true, message: null }
+        },
+      },
+      codingSession: {
+        enableToolCategories: (categories: ToolCategoryId[]) => {
+          categories.forEach((category) => enabledCategories.add(category))
+          return [...enabledCategories]
+        },
+        enablePromptFeatures: (features: string[]) => {
+          features.forEach((feature) => enabledPromptFeatures.add(feature))
+          return [...enabledPromptFeatures]
+        },
+        getEnabledPromptFeatures: () => [...enabledPromptFeatures],
+      },
+    } as never
+  )) as {
+    shown: boolean
+    blocking: boolean
+    approved: boolean
+    enabledPromptFeatures: string[]
+    message: string
+  }
+
+  assert.equal(result.shown, true)
+  assert.equal(result.blocking, true)
+  assert.equal(result.approved, true)
+  assert.match(confirmationMessage, /Browser Use/)
+  assert.equal((confirmationCard as { icon?: string })?.icon, 'plugin')
+  assert.deepEqual(result.enabledPromptFeatures, ['browser'])
+  assert.deepEqual([...enabledCategories].sort(), ['browser', 'general'])
+  assert.match(result.message, /已恢复/)
+})
+
+test('show_user_action_card requires an explicit blocking mode', () => {
+  const parsed = builtinTools.show_user_action_card.schema.safeParse({
+    title: '开启 Browser Use',
+    description: '当前任务需要 Browser Use 插件。',
+    tone: 'warning',
+    icon: 'plugin',
+    primaryAction: {
+      kind: 'enable_prompt_features',
+      label: '开启插件',
+      icon: 'confirm',
+      promptFeatures: ['browser'],
+      disableAfterClick: false,
+    },
+  })
+
+  assert.equal(parsed.success, false)
 })
 
 test('enable_tool_categories returns an auto approval notice when full access approves', async () => {
@@ -141,7 +219,6 @@ test('enable_tool_categories returns an auto approval notice when full access ap
   const result = (await builtinTools.enable_tool_categories.execute(
     {
       categories: ['workspace-execute'],
-      promptFeatures: [],
       reason: 'Need command execution',
     },
     {
@@ -205,7 +282,6 @@ test('enable_tool_categories expands workspace bundle to all three workspace cat
   const result = (await builtinTools.enable_tool_categories.execute(
     {
       categories: ['workspace'],
-      promptFeatures: [],
       reason: 'Need full workspace loop',
     },
     {
@@ -287,7 +363,6 @@ test('enable_tool_categories categories payload lists tool names without descrip
   const result = (await builtinTools.enable_tool_categories.execute(
     {
       categories: ['workspace-inspect'],
-      promptFeatures: [],
       reason: 'already enabled snapshot shape',
     },
     {
@@ -338,30 +413,27 @@ test('view_tool_map returns category ids and tool names without prose fields', a
     name: `tool_${i}`,
     description: longDesc,
     permissions: ['fs:read'] as const,
-    categoryId: 'browser' as ToolCategoryId,
+    categoryId: 'web' as ToolCategoryId,
     systemEnabled: true,
   }))
 
-  const result = (await builtinTools.view_tool_map.execute(
-    {},
-    {
-      abortSignal: new AbortController().signal,
-      log: Log.tag('Test'),
-      listToolCategories: () => [
-        {
-          category: {
-            id: 'browser',
-            label: 'Browser',
-            description: 'c'.repeat(400),
-            defaultEnabled: false,
-            requiresExplicitEnable: true,
-          },
-          enabled: true,
-          tools,
+  const result = (await builtinTools.view_tool_map.execute({}, {
+    abortSignal: new AbortController().signal,
+    log: Log.tag('Test'),
+    listToolCategories: () => [
+      {
+        category: {
+          id: 'web',
+          label: 'Web',
+          description: 'c'.repeat(400),
+          defaultEnabled: false,
+          requiresExplicitEnable: true,
         },
-      ],
-    } as never
-  )) as {
+        enabled: true,
+        tools,
+      },
+    ],
+  } as never)) as {
     viewMapHint?: string
     enabled?: Array<{
       categoryId: string
@@ -371,10 +443,10 @@ test('view_tool_map returns category ids and tool names without prose fields', a
   }
 
   assert.ok(result.viewMapHint)
-  const browserEntry = result.enabled?.find((e) => e.categoryId === 'browser')
-  assert.ok(browserEntry)
-  assert.equal(browserEntry?.toolNames.length, 50)
-  assert.equal(browserEntry?.toolNames[0], 'tool_0')
+  const webEntry = result.enabled?.find((e) => e.categoryId === 'web')
+  assert.ok(webEntry)
+  assert.equal(webEntry?.toolNames.length, 50)
+  assert.equal(webEntry?.toolNames[0], 'tool_0')
   assert.deepEqual(result.requestableCategoryIds ?? [], [])
 })
 

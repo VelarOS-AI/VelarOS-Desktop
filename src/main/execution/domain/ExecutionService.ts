@@ -366,6 +366,13 @@ class ExecutionService {
     if (!execution) {
       throw new AppError('NOT_FOUND', '当前会话没有等待确认的执行。')
     }
+    const expectedCardId = request.confirmationCardId?.trim()
+    if (
+      expectedCardId &&
+      execution.awaitingConfirmation?.userActionCard?.id !== expectedCardId
+    ) {
+      throw new AppError('VALIDATION', '确认卡片已过期，请忽略这张旧卡片。')
+    }
 
     return this.resolveConfirmation(execution.id, request.approved, request.rejectionMessage)
   }
@@ -576,6 +583,7 @@ class ExecutionService {
       if (activeExecution && statuses.includes(activeExecution.status)) {
         return activeExecution
       }
+      return null
     }
 
     return this.records.findLatestBySourceSession(sourceSessionId, statuses)

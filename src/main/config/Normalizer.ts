@@ -1,4 +1,11 @@
 import {
+  OllamaProviderId,
+  resolveOllamaBaseURL,
+  resolveOllamaChatModel,
+  resolveOllamaEmbeddingModel,
+} from '@velaros/core/constants/localModelEnv'
+
+import {
   ChatProviderPresets,
   DefaultChatConfig,
   getChatProviderApiKeyEnv,
@@ -34,7 +41,7 @@ import type {
   TeamWorkerModelConfig,
 } from '@shared/types'
 
-import { type PersistedConfigStoreInput,PersistedConfigStoreSchema } from './Schema'
+import { type PersistedConfigStoreInput, PersistedConfigStoreSchema } from './Schema'
 
 const KnownProviderIds = new Set(ChatProviderPresets.map((preset) => preset.id))
 
@@ -168,10 +175,7 @@ class ConfigNormalizer {
         ? input.defaultEditor
         : DefaultSystemConfig.defaultEditor,
       maxSteps: normalizeExecutionStepCount(input?.maxSteps, DefaultSystemConfig.maxSteps),
-      teamMaxSteps: normalizeTeamStepCount(
-        input?.teamMaxSteps,
-        DefaultSystemConfig.teamMaxSteps
-      ),
+      teamMaxSteps: normalizeTeamStepCount(input?.teamMaxSteps, DefaultSystemConfig.teamMaxSteps),
       teamWorkerMaxSteps: normalizeTeamStepCount(
         input?.teamWorkerMaxSteps,
         DefaultSystemConfig.teamWorkerMaxSteps
@@ -226,18 +230,21 @@ class ConfigNormalizer {
   /** 归一化某个团队 worker 的模型配置。 */
   private normalizeTeamWorkerModelConfig(
     fallback: TeamWorkerModelConfig,
-    input:
-      LooseOptional<{ provider?: string; model?: string; allowedModels?: string[]; maxSteps?: number }>
+    input: LooseOptional<{
+      provider?: string
+      model?: string
+      allowedModels?: string[]
+      maxSteps?: number
+    }>
   ): TeamWorkerModelConfig {
     const provider = this.normalizeTeamModelProviderTarget(input?.provider) ?? fallback.provider
 
     return {
       provider,
       model: provider === 'auto' ? '' : (input?.model?.trim() ?? fallback.model),
-      allowedModels:
-        !isPresent(input?.allowedModels)
-          ? [...fallback.allowedModels]
-          : this.normalizeStringList(input.allowedModels),
+      allowedModels: !isPresent(input?.allowedModels)
+        ? [...fallback.allowedModels]
+        : this.normalizeStringList(input.allowedModels),
       ...(isPresent(input?.maxSteps)
         ? {
             maxSteps: normalizeTeamStepCount(
@@ -270,7 +277,7 @@ class ConfigNormalizer {
   /** 默认 provider runtime 配置，同时应用 API Key 环境变量兜底。 */
   private get defaultProviderRuntimeConfigs(): AgentProviderRuntimeConfig[] {
     return DefaultSystemConfig.providerRuntimeConfigs.map((config) =>
-      this.applyApiKeyFallback(config)
+      this.applyApiKeyFallback(this.applyProviderEnvFallback(config))
     )
   }
 
@@ -287,11 +294,13 @@ class ConfigNormalizer {
     const fallbackConfigs = this.defaultProviderRuntimeConfigs
     const matchedByProvider = this.createProviderRuntimeConfigMap(providerRuntimeConfigs)
 
-    return fallbackConfigs.map((fallback) => this.normalizeProviderRuntimeConfig(
+    return fallbackConfigs.map((fallback) =>
+      this.normalizeProviderRuntimeConfig(
         fallback,
         matchedByProvider.get(fallback.provider),
         chatConfig
-      ))
+      )
+    )
   }
 
   /** 把持久化 provider runtime 配置按 provider id 建索引。 */
@@ -317,47 +326,50 @@ class ConfigNormalizer {
     chatConfig: Pick<ChatConfig, 'provider' | 'apiKey' | 'baseURL' | 'model'>
   ): AgentProviderRuntimeConfig {
     const baseConfig = this.applyApiKeyFallback({
-      ...fallback,
+      ...this.applyProviderEnvFallback(fallback),
       enabled:
         fallback.provider === chatConfig.provider
           ? true
-          :isBoolean(input?.enabled)
+          : isBoolean(input?.enabled)
             ? input.enabled
             : fallback.enabled,
       apiKey: input?.apiKey ?? fallback.apiKey,
-      baseURL: this.normalizeRuntimeBaseURL(fallback.provider, input?.baseURL || fallback.baseURL),
+      baseURL: this.normalizeRuntimeBaseURL(
+        fallback.provider,
+        input?.baseURL || this.applyProviderEnvFallback(fallback).baseURL
+      ),
       defaultModel: getResolvedProviderModel(
         fallback.provider,
-        input?.defaultModel || fallback.defaultModel
+        input?.defaultModel || this.applyProviderEnvFallback(fallback).defaultModel
       ),
       adapter: this.normalizeProviderAdapterConfig(input?.adapter),
     })
+    const envAwareBaseConfig = this.applyProviderEnvFallback(baseConfig)
 
-    if (baseConfig.provider !== chatConfig.provider) {
-      return baseConfig
+    if (envAwareBaseConfig.provider !== chatConfig.provider) {
+      return envAwareBaseConfig
     }
 
     return this.applyApiKeyFallback({
-      ...baseConfig,
-      apiKey: baseConfig.apiKey || chatConfig.apiKey,
-      baseURL: chatConfig.baseURL || baseConfig.baseURL,
+      ...envAwareBaseConfig,
+      apiKey: envAwareBaseConfig.apiKey || chatConfig.apiKey,
+      baseURL: chatConfig.baseURL || envAwareBaseConfig.baseURL,
       defaultModel: getResolvedProviderModel(
-        baseConfig.provider,
-        chatConfig.model || baseConfig.defaultModel
+        envAwareBaseConfig.provider,
+        chatConfig.model || envAwareBaseConfig.defaultModel
       ),
-      adapter: (toNullable(baseConfig.adapter)),
+      adapter: toNullable(envAwareBaseConfig.adapter),
     })
   }
 
   /** 归一化用户上传的 JS adapter 配置。 */
   private normalizeProviderAdapterConfig(
-    input:
-      LooseOptional<{
-          kind?: string
-          providerId?: string
-          filename?: string
-          source?: string
-        }>
+    input: LooseOptional<{
+      kind?: string
+      providerId?: string
+      filename?: string
+      source?: string
+    }>
   ): Nullable<AgentProviderAdapterConfig> {
     if (!input || input.kind !== 'js') {
       return null
@@ -437,9 +449,7 @@ class ConfigNormalizer {
         description: item.description.trim(),
         enabled: item.enabled,
         roleIds,
-        priority:isFiniteNumber(item.priority)
-            ? item.priority
-            : DefaultAgentSkillPriority,
+        priority: isFiniteNumber(item.priority) ? item.priority : DefaultAgentSkillPriority,
         markdown,
         updatedAt: item.updatedAt ?? Date.now(),
       })
@@ -516,11 +526,15 @@ class ConfigNormalizer {
   private normalizeMemoryEmbeddingConfig(
     input: PersistedMemoryEmbeddingConfigInput
   ): SystemConfig['memoryEmbedding'] {
-    const model = input?.model?.trim() ?? DefaultSystemConfig.memoryEmbedding.model
-    const fallback = DefaultSystemConfig.memoryEmbedding.provider
     const raw = input?.provider?.trim()
+    const envModel = resolveOllamaEmbeddingModel()
+    const model =
+      input?.model?.trim() ||
+      (raw === OllamaProviderId || (!raw && envModel) ? envModel : '') ||
+      DefaultSystemConfig.memoryEmbedding.model
+    const fallback = DefaultSystemConfig.memoryEmbedding.provider
     if (!raw) {
-      return { provider: fallback, model }
+      return { provider: envModel ? OllamaProviderId : fallback, model }
     }
 
     if (raw === 'auto' || raw === 'chat-config') {
@@ -562,7 +576,23 @@ class ConfigNormalizer {
 
   /** 获取 provider 默认运行配置。 */
   private getProviderRuntimeDefaults(provider: ChatProviderId): AgentProviderRuntimeConfig {
-    return getDefaultProviderRuntimeConfig(provider)
+    return this.applyProviderEnvFallback(getDefaultProviderRuntimeConfig(provider))
+  }
+
+  /** 应用本地模型环境变量，避免用户必须进设置页手填 Ollama 细节。 */
+  private applyProviderEnvFallback<T extends AgentProviderRuntimeConfig>(config: T): T {
+    if (config.provider !== OllamaProviderId) {
+      return config
+    }
+
+    return {
+      ...config,
+      baseURL: resolveOllamaBaseURL(config.baseURL),
+      defaultModel: getResolvedProviderModel(
+        config.provider,
+        resolveOllamaChatModel(config.defaultModel)
+      ),
+    }
   }
 
   /** 给 provider config 应用 API Key 兜底。 */

@@ -236,8 +236,8 @@ export function DevConsolePagePresentation(): ReactElement {
       workspaceVersion={currentSession.workspaceVersion}
       variant={browser.workspace.isBrowserLayoutActive ? 'side' : 'default'}
       onOpenBrowserLink={browser.workspace.openBrowserLink}
-      onResolveConfirmation={(approved, rejectionMessage) => {
-        void resolveConfirmation(approved, rejectionMessage)
+      onResolveConfirmation={(approved, rejectionMessage, options) => {
+        void resolveConfirmation(approved, rejectionMessage, options)
       }}
       onSubmitInput={composerModel.submitAwaitingInput}
       onRewindToMessage={async (messageId) => {

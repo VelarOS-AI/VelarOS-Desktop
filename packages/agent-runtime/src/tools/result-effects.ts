@@ -84,7 +84,7 @@ function extractNoticeFields(result: unknown): {
     'workspaceAutoApprovalNotice',
     'workspaceSwitchSuggestion',
     'capabilityAutoApprovalNotice',
-    'pluginEnableSuggestion',
+    'userActionCard',
   ] as const
 
   const kindMap: Record<string, NoticeLike['kind']> = {
@@ -92,13 +92,13 @@ function extractNoticeFields(result: unknown): {
     workspaceAutoApprovalNotice: 'workspace-auto-approval',
     workspaceSwitchSuggestion: 'workspace-switch',
     capabilityAutoApprovalNotice: 'capability-auto-approval',
-    pluginEnableSuggestion: 'plugin-enable-suggestion',
+    userActionCard: 'user-action-card',
   }
 
   const cleanRecord: Record<string, unknown> = {}
   for (const [key, val] of Object.entries(record)) {
     if ((noticeKeys as readonly string[]).includes(key)) {
-      if (val &&isObject(val)) {
+      if (val && isObject(val)) {
         notices.push({ type: 'notice', kind: kindMap[key], payload: val })
       }
     } else {
@@ -140,7 +140,7 @@ function computeEffects(
     const fileChanged =
       Object.is(changed, true) ||
       // @velaros/workspace kernel: changedFiles is string[]
-      (isArray(record?.changedFiles) && (record.changedFiles).length > 0) ||
+      (isArray(record?.changedFiles) && record.changedFiles.length > 0) ||
       // Legacy: changedFiles was a number
       (isNumber(record?.changedFiles) && record.changedFiles > 0)
     if (!fileChanged) return {}

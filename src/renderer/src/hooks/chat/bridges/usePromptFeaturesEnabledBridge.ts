@@ -15,9 +15,11 @@ const PluginPromptFeatureIds = new Set<ChatPromptFeatureId>([
 ])
 
 interface UsePromptFeaturesEnabledBridgeOptions {
-  onPromptFeaturesEnabled: (promptFeatures: ChatPromptFeatureId[]) => void
+  onPromptFeaturesEnabled: (promptFeatures: ChatPromptFeatureId[]) => void | Promise<void>
   sessionId: string
 }
+
+type PromptFeaturesEnabledSettlement = (result: { ok: boolean }) => void
 
 export function usePromptFeaturesEnabledBridge({
   onPromptFeaturesEnabled,
@@ -31,22 +33,33 @@ export function usePromptFeaturesEnabledBridge({
       return
     }
 
+    const settle =
+      typeof event.detail?.settle === 'function'
+        ? (event.detail.settle as PromptFeaturesEnabledSettlement)
+        : null
+
     if (event.detail?.sessionId !== sessionIdLatest.current) {
       return
     }
 
-    const promptFeatures =isArray(event.detail?.promptFeatures)
+    const promptFeatures = isArray(event.detail?.promptFeatures)
       ? event.detail.promptFeatures.filter(
-          (feature: unknown): feature is ChatPromptFeatureId =>isString(feature) &&
-            PluginPromptFeatureIds.has(feature as ChatPromptFeatureId)
+          (feature: unknown): feature is ChatPromptFeatureId =>
+            isString(feature) && PluginPromptFeatureIds.has(feature as ChatPromptFeatureId)
         )
       : []
 
     if (promptFeatures.isEmpty) {
+      settle?.({ ok: false })
       return
     }
 
-    onPromptFeaturesEnabledLatest.current(promptFeatures)
+    void Promise.resolve(
+      onPromptFeaturesEnabledLatest.current(promptFeatures)
+    ).then(
+      () => settle?.({ ok: true }),
+      () => settle?.({ ok: false })
+    )
   })
 
   useEventListener(PromptFeaturesEnabledEventName, handlePromptFeaturesEnabled)

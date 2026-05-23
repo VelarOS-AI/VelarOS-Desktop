@@ -4,7 +4,7 @@ import type {
 } from '@shared/types'
 import type { ChatSession } from '@hooks/chat'
 
-import { appendAssistantFeedbackMessage } from '../session/chatSessionState'
+import { appendAssistantFeedbackMessage, genId } from '../session/chatSessionState'
 
 import {
   appendSessionTrace,
@@ -13,6 +13,38 @@ import {
   getRunMarkerTurnMeta,
   setLastAssistantMessageRunMarker,
 } from './chatStreamRuntime.shared'
+
+function appendAwaitingUserActionCardMessage(
+  session: ChatSession,
+  payload: StreamAwaitingConfirmationPayload
+): ChatSession['messages'] {
+  const card = payload.userActionCard
+  if (!card?.id) {
+    return session.messages
+  }
+
+  const hasCard = session.messages.some((message) =>
+    message.blocks.some((block) => block.type === 'user-action-card' && block.card.id === card.id)
+  )
+  if (hasCard) {
+    return session.messages
+  }
+
+  return [
+    ...session.messages,
+    {
+      id: genId(),
+      role: 'assistant',
+      blocks: [
+        {
+          type: 'user-action-card',
+          card,
+        },
+      ],
+      timestamp: Date.now(),
+    },
+  ]
+}
 
 export function applyAwaitingConfirmationState(
   session: ChatSession,
@@ -25,16 +57,24 @@ export function applyAwaitingConfirmationState(
     shouldStopStreaming: true,
     session: appendSessionTrace(
       setLastAssistantMessageRunMarker(
-        createStoppedSession(session, {
-          status: 'awaiting-confirmation',
-          teamPhase: 'waiting-confirmation',
-          activeTurn: null,
-          lastError: null,
-          awaitingConfirmationExecutionId:
-            payload.executionId ?? session.runtime.awaitingConfirmationExecutionId,
-          awaitingConfirmationMessage:
-            payload.confirmationMessage ?? session.runtime.awaitingConfirmationMessage,
-        }),
+        createStoppedSession(
+          {
+            ...session,
+            messages: appendAwaitingUserActionCardMessage(session, payload),
+          },
+          {
+            status: 'awaiting-confirmation',
+            teamPhase: 'waiting-confirmation',
+            activeTurn: null,
+            lastError: null,
+            awaitingConfirmationExecutionId:
+              payload.executionId ?? session.runtime.awaitingConfirmationExecutionId,
+            awaitingConfirmationMessage:
+              payload.confirmationMessage ?? session.runtime.awaitingConfirmationMessage,
+            awaitingConfirmationUserActionCard:
+              payload.userActionCard ?? session.runtime.awaitingConfirmationUserActionCard,
+          }
+        ),
         'awaiting-confirmation',
         summary,
         turnMeta

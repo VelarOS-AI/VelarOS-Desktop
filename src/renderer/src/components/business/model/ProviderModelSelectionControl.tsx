@@ -1,13 +1,15 @@
 import { memo, type ReactElement, useMemo, useState } from 'react'
 import { CaretDownIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
 
-import { Button, CascadingMenu, type CascadingMenuSubmenuLayout,Text } from '@velaros/ui-foundation'
+import {
+  Button,
+  CascadingMenu,
+  type CascadingMenuSubmenuLayout,
+  Text,
+} from '@velaros/ui-foundation'
 
 import type { ChatProviderId } from '@shared/types'
-import type {
-  ModelSelectOption,
-  ProviderModelSelectOption,
-} from '@utils/model/modelOptions.utils'
+import type { ModelSelectOption, ProviderModelSelectOption } from '@utils/model/modelOptions.utils'
 
 export interface ProviderModelSelectionControlProps {
   label: string
@@ -98,16 +100,27 @@ function ProviderModelSelectionControlImpl({
           <div {...menu.getPrimaryPanelProps({ role: 'menu' })}>
             {providers.map((option) => {
               const selected = option.value === provider
+              const active = option.value === effectiveActiveProvider
+              const submenuTriggerProps = isInlineSubmenus
+                ? {
+                    className: menu.classes.item,
+                    role: 'menuitem',
+                    'data-cascading-menu-submenu-trigger': 'true',
+                    'data-active': active ? 'true' : undefined,
+                    'aria-expanded': active,
+                    onClick: () => menu.openSubmenu(option.value),
+                  }
+                : menu.getSubmenuTriggerProps<HTMLButtonElement>(option.value, {
+                    className: menu.classes.item,
+                    role: 'menuitem',
+                  })
 
               return (
                 <Button
                   key={option.value}
                   variant="ghost"
                   size="block"
-                  {...menu.getSubmenuTriggerProps<HTMLButtonElement>(option.value, {
-                    className: menu.classes.item,
-                    role: 'menuitem',
-                  })}
+                  {...submenuTriggerProps}
                   data-selected={selected ? 'true' : undefined}
                   title={option.description || option.label}
                 >
@@ -122,8 +135,7 @@ function ProviderModelSelectionControlImpl({
             <div {...menu.getSubmenuPanelProps()}>
               <div className={menu.classes.sectionList}>
                 {activeProviderOption.models.map((option: ModelSelectOption) => {
-                  const selected =
-                    activeProviderOption.value === provider && option.value === model
+                  const selected = activeProviderOption.value === provider && option.value === model
 
                   return (
                     <Button

@@ -1,3 +1,8 @@
+import {
+  OllamaProviderId,
+  resolveOllamaContextWindow,
+  resolveOllamaVisibleChatModels,
+} from '@velaros/core/constants/localModelEnv'
 import { airJellyGatewayClient } from '@velaros/model-runtime'
 
 import {
@@ -102,8 +107,13 @@ class ModelService {
 
   /** 读取 preset 模型并去重、补齐 contextWindow。 */
   private getPresetModels(provider: ChatProviderId) {
+    const models = getVisibleProviderModels(
+      provider,
+      getModelProviderManifest(provider).modelSuggestions
+    )
     return this.normalizeModels(
-      getVisibleProviderModels(provider, getModelProviderManifest(provider).modelSuggestions)
+      provider,
+      provider === OllamaProviderId ? resolveOllamaVisibleChatModels() : models
     )
   }
 
@@ -217,7 +227,7 @@ class ModelService {
   }
 
   /** 去重模型名并补齐 UI 需要的 label/contextWindow。 */
-  private normalizeModels(values: string[]) {
+  private normalizeModels(provider: ChatProviderId, values: string[]) {
     const normalizedValues: string[] = []
     const seen = new Set<string>()
 
@@ -234,7 +244,11 @@ class ModelService {
     return normalizedValues.map((value) => ({
       id: value,
       label: value,
-      contextWindow: resolveModelContextWindow(value),
+      contextWindow:
+        provider === OllamaProviderId
+          ? (resolveOllamaContextWindow(resolveModelContextWindow(value)) ??
+            resolveModelContextWindow(value))
+          : resolveModelContextWindow(value),
     }))
   }
 }

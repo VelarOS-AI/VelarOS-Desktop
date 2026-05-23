@@ -12,6 +12,10 @@ interface UseChatExecutionResolveConfirmationParams {
   handleExecutionFailureForSession: (sessionId: string, error: unknown) => void
 }
 
+interface ResolveConfirmationOptions {
+  confirmationCardId?: LooseOptional<string>
+}
+
 export function useChatExecutionResolveConfirmation({
   stateRef,
   updateSession,
@@ -19,10 +23,15 @@ export function useChatExecutionResolveConfirmation({
   handleExecutionFailureForSession,
 }: UseChatExecutionResolveConfirmationParams): (
   approved: boolean,
-  rejectionMessage?: LooseOptional<string>
+  rejectionMessage?: LooseOptional<string>,
+  options?: ResolveConfirmationOptions
 ) => Promise<void> {
   return useMemoizedFn(
-    async (approved: boolean, rejectionMessage?: LooseOptional<string>): Promise<void> => {
+    async (
+      approved: boolean,
+      rejectionMessage?: LooseOptional<string>,
+      options?: ResolveConfirmationOptions
+    ): Promise<void> => {
       const currentSession = getActiveSession(stateRef.current)
 
       if (currentSession.runtime.status !== 'awaiting-confirmation') {
@@ -38,6 +47,7 @@ export function useChatExecutionResolveConfirmation({
           sessionId,
           approved,
           rejectionMessage: rejectionMessage?.trim() || null,
+          confirmationCardId: options?.confirmationCardId?.trim() || null,
         })
       } catch (error) {
         handleExecutionFailureForSession(sessionId, error)

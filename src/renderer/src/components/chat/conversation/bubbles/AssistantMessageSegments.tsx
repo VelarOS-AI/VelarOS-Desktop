@@ -31,6 +31,8 @@ export function AssistantMessageSegments({
   getBlockIndex,
   formatPathForDisplay,
   onOpenBrowserLink,
+  activeUserActionCardId,
+  onResolveUserActionCard,
   onTranslateThinkingBlock,
 }: {
   messageRenderSegments: MessageRenderSegment[]
@@ -45,6 +47,8 @@ export function AssistantMessageSegments({
   getBlockIndex?: (block: ContentBlock) => number | undefined
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
+  activeUserActionCardId?: LooseOptional<string>
+  onResolveUserActionCard?: (cardId: string) => void | Promise<void>
   onTranslateThinkingBlock?: (request: {
     messageId: string
     blockIndex: number
@@ -101,6 +105,8 @@ export function AssistantMessageSegments({
           blockIndex={getBlockIndex?.(segment.block)}
           formatPathForDisplay={formatPathForDisplay}
           onOpenBrowserLink={onOpenBrowserLink}
+          activeUserActionCardId={activeUserActionCardId}
+          onResolveUserActionCard={onResolveUserActionCard}
           onTranslateThinkingBlock={onTranslateThinkingBlock}
         />
       </React.Fragment>

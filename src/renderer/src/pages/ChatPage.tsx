@@ -47,8 +47,8 @@ function ChatPage({
       workspaceVersion={session.workspaceVersion}
       variant={chatPaneVariant}
       onOpenBrowserLink={browserWorkspace.openBrowserLink}
-      onResolveConfirmation={(approved, rejectionMessage) => {
-        void execution.resolveConfirmation(approved, rejectionMessage)
+      onResolveConfirmation={(approved, rejectionMessage, options) => {
+        void execution.resolveConfirmation(approved, rejectionMessage, options)
       }}
       onSubmitInput={composer.submitAwaitingInput}
       onRewindToMessage={async (messageId) => {

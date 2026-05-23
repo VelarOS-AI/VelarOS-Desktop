@@ -35,12 +35,7 @@ export type ToolCapabilityFilesystemScope = 'none' | 'workspace' | 'browser' | '
 
 export type ToolCapabilityConcurrency = 'safe' | 'unsafe' | 'input-dependent'
 
-export type ToolCapabilityPhaseHint =
-  | 'Discovery'
-  | 'Replay'
-  | 'Mutate'
-  | 'Verify'
-  | 'Synthesis'
+export type ToolCapabilityPhaseHint = 'Discovery' | 'Replay' | 'Mutate' | 'Verify' | 'Synthesis'
 
 export type ToolEffectKind = ToolCapabilityEffectKind
 
@@ -210,16 +205,45 @@ export interface CapabilityAutoApprovalNoticeBlock {
   notice: CapabilityAutoApprovalNotice
 }
 
-export interface PluginEnableSuggestion {
-  id: string
+export type UserActionCardTone = 'info' | 'warning' | 'success' | 'danger'
+export type UserActionCardIcon = 'info' | 'warning' | 'plugin' | 'tool' | 'workspace' | 'memory'
+export type UserActionCardActionIcon = 'confirm' | 'plus' | 'open' | 'send'
+
+export interface UserActionCardEnablePromptFeaturesAction {
+  kind: 'enable_prompt_features'
+  label: string
+  completedLabel?: string
+  icon?: UserActionCardActionIcon
   promptFeatures: string[]
-  labels: string[]
+  completedDescription?: string
+  disableAfterClick?: boolean
+}
+
+export interface UserActionCardAcknowledgeAction {
+  kind: 'acknowledge'
+  label: string
+  completedLabel?: string
+  icon?: UserActionCardActionIcon
+  completedDescription?: string
+  disableAfterClick?: boolean
+}
+
+export type UserActionCardPrimaryAction =
+  | UserActionCardEnablePromptFeaturesAction
+  | UserActionCardAcknowledgeAction
+
+export interface UserActionCard {
+  id: string
   title: string
   description: string
+  tone: UserActionCardTone
+  icon: UserActionCardIcon
+  blocking: boolean
+  primaryAction?: UserActionCardPrimaryAction
   createdAt: number
 }
 
-export interface PluginEnableSuggestionBlock {
-  type: 'plugin-enable-suggestion'
-  suggestion: PluginEnableSuggestion
+export interface UserActionCardBlock {
+  type: 'user-action-card'
+  card: UserActionCard
 }

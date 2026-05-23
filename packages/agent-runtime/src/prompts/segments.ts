@@ -422,7 +422,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
           case 'request-browser-plugin':
             lines.push(
               '- 浏览器插件尚未手动开启；不要调用 enable_tool_categories 尝试启动。',
-              '- 如当前任务确实必须检查网页，先用 list_inactive_plugins 查询 browser，并生成手动开启卡片或简短提醒用户开启；开启后下一条消息再使用内部浏览器。'
+              '- 如当前任务确实必须检查网页，先用 list_inactive_plugins 查询 browser，再用 show_user_action_card 构造手动开启卡片；必须等待用户开启时显式设 blocking=true。不要再输出“开启后我会…”这类尾随文本，卡片就是等待点。'
             )
             break
           case 'enter-site':
@@ -551,7 +551,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       text: [
         'Agent 工具执行链路（具体字段、枚举与约束只看各工具 schema 与单次工具返回；不要在系统提示词里找复制粘贴的参数样板）：',
         '1) 索引：调用 view_tool_map，获取按需分类 categoryId、各分类 toolNames、requestableCategoryIds（无描述）。',
-        '2) 插件：Office、Browser Use、Widget 只能由用户在聊天页手动开启；未开启时不会暴露对应工具或插件提示词。必要时用 list_inactive_plugins 查询未开启插件并给用户手动开启卡片；不要用 enable_tool_categories 开插件，也不要依赖自动批准。',
+        '2) 插件：Office、Browser Use、Widget 只能由用户在聊天页手动开启；未开启时不会暴露对应工具或插件提示词。必要时先用 list_inactive_plugins 查询未开启插件，再用 show_user_action_card 构造用户动作卡片；当前任务必须依赖插件时显式传 blocking=true，只有可选提示才显式 blocking=false。不要用 enable_tool_categories 开插件，也不要依赖自动批准。',
         '3) 加载：非插件按需能力通过 enable_tool_categories 申请；项目 workspace 能力在进入项目工作区后自动可用。',
         '4) 卸载：disable_tool_categories 可收回已加载的非插件分类或历史 promptFeatures（general 等默认类不可卸，详见 skippedProtectedCategories）；卸载后对应工具从本轮列表移除。',
         '5) 工作区工具选型：找文件/目录/路由路径用 velaros_workspace_list_files；搜文件正文里的字面量或正则用 velaros_workspace_search；读具体文件内容和 revision 用 velaros_workspace_read。',
@@ -638,7 +638,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         [
           '本轮已选能力：',
           `- ${formatLabelList(snapshot.selectedPromptFeatureLabels)}`,
-          '- 工具名与索引：view_tool_map；参数与完整定义：本轮工具 schema。缺少插件时用 list_inactive_plugins 提醒用户手动开启；非插件分类才用 enable_tool_categories 申请。',
+          '- 工具名与索引：view_tool_map；参数与完整定义：本轮工具 schema。缺少插件时用 list_inactive_plugins 查询，再用 show_user_action_card 构造手动开启卡；非插件分类才用 enable_tool_categories 申请。',
         ].join('\n'),
     },
     {

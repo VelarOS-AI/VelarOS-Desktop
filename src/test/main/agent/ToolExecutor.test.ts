@@ -414,8 +414,7 @@ test('ToolExecutor does not apply orchestrator phase gates when mode is off', as
   })
 
   const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const { OrchestratorRuntimeState } =
-    await import('@velaros/agent-runtime')
+  const { OrchestratorRuntimeState } = await import('@velaros/agent-runtime')
   const toolRegistry = createToolRegistryStub()
   let executed = false
 
@@ -473,8 +472,7 @@ test('ToolExecutor blocks arbitrary workspace reads during orchestrator mutate p
   })
 
   const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const { OrchestratorRuntimeState } =
-    await import('@velaros/agent-runtime')
+  const { OrchestratorRuntimeState } = await import('@velaros/agent-runtime')
   const toolRegistry = createToolRegistryStub()
   let executed = false
 
@@ -535,8 +533,7 @@ test('ToolExecutor tracks orchestrator workspace transaction lifecycle', async (
   })
 
   const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const { OrchestratorRuntimeState } =
-    await import('@velaros/agent-runtime')
+  const { OrchestratorRuntimeState } = await import('@velaros/agent-runtime')
   const toolRegistry = createToolRegistryStub()
   const recorded: Array<{ toolName: string; output: unknown }> = []
 
@@ -601,8 +598,7 @@ test('ToolExecutor allows only scoped workspace diff during orchestrator mutate 
   })
 
   const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const { OrchestratorRuntimeState } =
-    await import('@velaros/agent-runtime')
+  const { OrchestratorRuntimeState } = await import('@velaros/agent-runtime')
   const toolRegistry = createToolRegistryStub()
   const executedArgs: Array<Record<string, unknown>> = []
 
@@ -661,8 +657,7 @@ test('ToolExecutor freezes orchestrator phase snapshot when enqueueing tools', a
   })
 
   const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const { OrchestratorRuntimeState } =
-    await import('@velaros/agent-runtime')
+  const { OrchestratorRuntimeState } = await import('@velaros/agent-runtime')
   const toolRegistry = createToolRegistryStub()
   let releasePlan!: () => void
   const executed: string[] = []
@@ -744,8 +739,7 @@ test('ToolExecutor restricts memory writes to orchestrator synthesis phase', asy
   })
 
   const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const { OrchestratorRuntimeState } =
-    await import('@velaros/agent-runtime')
+  const { OrchestratorRuntimeState } = await import('@velaros/agent-runtime')
   const toolRegistry = createToolRegistryStub()
   let writes = 0
 
@@ -805,8 +799,7 @@ test('ToolExecutor rejects batch and non-transactional workspace writes in orche
   })
 
   const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const { OrchestratorRuntimeState } =
-    await import('@velaros/agent-runtime')
+  const { OrchestratorRuntimeState } = await import('@velaros/agent-runtime')
   const toolRegistry = createToolRegistryStub()
   let executions = 0
 
@@ -865,8 +858,7 @@ test('ToolExecutor classifies validate args for mutate phase', async () => {
   })
 
   const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const { OrchestratorRuntimeState } =
-    await import('@velaros/agent-runtime')
+  const { OrchestratorRuntimeState } = await import('@velaros/agent-runtime')
   const toolRegistry = createToolRegistryStub()
   const executedArgs: Array<Record<string, unknown>> = []
 
@@ -925,8 +917,7 @@ test('ToolExecutor records rollback lifecycle in orchestrator runtime state', as
   })
 
   const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const { OrchestratorRuntimeState } =
-    await import('@velaros/agent-runtime')
+  const { OrchestratorRuntimeState } = await import('@velaros/agent-runtime')
   const toolRegistry = createToolRegistryStub()
 
   toolRegistry.get = () =>
@@ -986,8 +977,7 @@ test('ToolExecutor appends orchestrator stable error mapping for revision mismat
   })
 
   const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const { OrchestratorRuntimeState } =
-    await import('@velaros/agent-runtime')
+  const { OrchestratorRuntimeState } = await import('@velaros/agent-runtime')
   const toolRegistry = createToolRegistryStub()
 
   toolRegistry.get = () =>
@@ -1044,8 +1034,7 @@ test('OrchestratorRuntimeState lifecycle status gates tool execution', async () 
   })
 
   const { ToolExecutor } = await import('@velaros/agent-runtime')
-  const { OrchestratorRuntimeState } =
-    await import('@velaros/agent-runtime')
+  const { OrchestratorRuntimeState } = await import('@velaros/agent-runtime')
   const toolRegistry = createToolRegistryStub()
   let executed = false
 
@@ -1094,4 +1083,86 @@ test('OrchestratorRuntimeState lifecycle status gates tool execution', async () 
   assert.equal(executed, false)
   assert.equal(orchestrator.getSnapshot().lastStablePhase, 'Discovery')
   assert.equal(orchestrator.getSnapshot().pendingUserAction, 'awaiting user resume')
+})
+
+test('ToolExecutor emits user action card notices without pausing the loop', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+
+  const runSuggestion = async (
+    blocking: boolean
+  ): Promise<{
+    notices: Array<{ kind: string; payload: unknown }>
+  }> => {
+    const toolRegistry = createToolRegistryStub()
+    const notices: Array<{ kind: string; payload: unknown }> = []
+
+    toolRegistry.get = () =>
+      ({
+        schema: passthroughSchema,
+        permissions: [],
+        execute: async () => ({
+          message: 'user action card created',
+          userActionCard: {
+            id: `user-action-card:browser:${blocking ? 'wait' : 'continue'}`,
+            title: 'Enable Browser Use',
+            description: 'Need browser',
+            tone: 'warning',
+            icon: 'plugin',
+            blocking,
+            primaryAction: {
+              kind: 'enable_prompt_features',
+              label: 'Enable plugin',
+              icon: 'confirm',
+              promptFeatures: ['browser'],
+              disableAfterClick: false,
+            },
+            createdAt: 1,
+          },
+        }),
+      }) as never
+    toolRegistry.getDescriptor = (toolName: string) =>
+      ({
+        name: toolName,
+        description: '',
+        permissions: [],
+        categoryId: 'general',
+        systemEnabled: true,
+      }) as never
+    toolRegistry.listAvailable = (_ctx, allowList) =>
+      [{ name: allowList?.[0] ?? 'unknown' }] as never
+
+    const executor = new ToolExecutor(
+      {
+        abortSignal: new AbortController().signal,
+        isBrowserModeActive: () => false,
+        codingSession: {
+          recordToolResult: () => undefined,
+          consumePendingAutoApprovalNotice: () => null,
+        },
+      } as never,
+      {
+        emitNotice: (event: { kind: string; payload: unknown }) => notices.push(event),
+        emitToolDone: () => undefined,
+      } as never,
+      toolRegistry as never
+    )
+
+    executor.enqueue('tool-1', 'show_user_action_card', {}, false)
+    await executor.collectAll()
+
+    return { notices }
+  }
+
+  const nonBlocking = await runSuggestion(false)
+  const blocking = await runSuggestion(true)
+
+  assert.equal(nonBlocking.notices[0]?.kind, 'user-action-card')
+  assert.equal(blocking.notices[0]?.kind, 'user-action-card')
 })

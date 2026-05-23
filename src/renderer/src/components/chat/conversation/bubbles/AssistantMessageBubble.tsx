@@ -62,6 +62,8 @@ export function AssistantMessageBubble({
   runtimeCostContexts = [],
   onOpenBrowserLink,
   onOpenFileChange,
+  activeUserActionCardId,
+  onResolveUserActionCard,
   onTranslateThinkingBlock,
 }: {
   message: ChatMessage
@@ -83,6 +85,8 @@ export function AssistantMessageBubble({
   runtimeCostContexts?: ChatTurnContextSnapshot[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  activeUserActionCardId?: LooseOptional<string>
+  onResolveUserActionCard?: (cardId: string) => void | Promise<void>
   onTranslateThinkingBlock?: (request: {
     messageId: string
     blockIndex: number
@@ -182,6 +186,8 @@ export function AssistantMessageBubble({
             getBlockIndex={(block) => blockIndexByRef.get(block)}
             formatPathForDisplay={formatMessagePathForDisplay}
             onOpenBrowserLink={onOpenBrowserLink}
+            activeUserActionCardId={activeUserActionCardId}
+            onResolveUserActionCard={onResolveUserActionCard}
             onTranslateThinkingBlock={onTranslateThinkingBlock}
           />
 

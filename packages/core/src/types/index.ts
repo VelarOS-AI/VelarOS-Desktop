@@ -34,11 +34,7 @@ import type {
 } from './system'
 import type { SystemToolInstallSuggestionBlock } from './systemTool'
 import type { AgentExperienceMode, ThinkingDepth } from './team'
-import type {
-  CapabilityAutoApprovalNoticeBlock,
-  PluginEnableSuggestionBlock,
-  ToolCategoryId,
-} from './tool'
+import type { CapabilityAutoApprovalNoticeBlock, ToolCategoryId, UserActionCardBlock } from './tool'
 import type { WorkspaceAutoApprovalNoticeBlock, WorkspaceSwitchSuggestionBlock } from './workspace'
 
 export * from './agent'
@@ -102,7 +98,7 @@ export type ContentBlock =
   | ToolCallBlock
   | SystemToolInstallSuggestionBlock
   | CapabilityAutoApprovalNoticeBlock
-  | PluginEnableSuggestionBlock
+  | UserActionCardBlock
   | WorkspaceSwitchSuggestionBlock
   | WorkspaceAutoApprovalNoticeBlock
   | MemorySaveCardBlock
@@ -857,9 +853,9 @@ export type ChatStreamNoticeEvent = {
   type: 'notice'
   kind:
     | 'capability-auto-approval'
+    | 'user-action-card'
     | 'workspace-auto-approval'
     | 'workspace-switch'
-    | 'plugin-enable-suggestion'
     | 'system-tool-install'
   payload: unknown
 }

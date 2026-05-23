@@ -19,6 +19,7 @@ import type {
   ExecutionRecord,
   PlanGraphPatch,
   PlanTaskNode,
+  UserActionCard,
 } from '@shared/types'
 import { ChatRuntimeEvents } from '@shared/types'
 
@@ -29,8 +30,8 @@ import { type ExecutionService } from '../domain/ExecutionService'
 import type { ExecutionEventBus } from '../Events'
 
 import { resolveTeamRuntimeSystemConfig } from './TeamRuntimeConfig'
-import { type TeamStepBudget, type TeamWorkerExecutionResult,type ToolBroker } from './ToolBroker'
-import { type TeamWorkerNodeRunContext,WorkerNodeRunner } from './WorkerNodeRunner'
+import { type TeamStepBudget, type TeamWorkerExecutionResult, type ToolBroker } from './ToolBroker'
+import { type TeamWorkerNodeRunContext, WorkerNodeRunner } from './WorkerNodeRunner'
 
 interface RunTeamExecutionParams {
   /** renderer 会话 id，也是工作区和执行互斥锁的 key。 */
@@ -61,28 +62,37 @@ class SharedTeamStepBudget implements TeamStepBudget {
 
   public consumeStep(): void {
     if (this.usedSteps >= this.maxSteps) {
-      throw new AppError(
-        'MAX_STEPS',
-        `Team 模式达到总步数预算（${this.maxSteps}），未能完成任务。`
-      )
+      throw new AppError('MAX_STEPS', `Team 模式达到总步数预算（${this.maxSteps}），未能完成任务。`)
     }
 
     this.usedSteps += 1
   }
 }
 
-function buildBrowserPluginSuggestion(locale: AgentConfig['locale']) {
+function buildBrowserPluginActionCard(locale: AgentConfig['locale']): UserActionCard {
   const createdAt = Date.now()
   const isEnglish = locale === 'en-US'
 
   return {
-    id: `plugin-enable:browser:${createdAt}`,
-    promptFeatures: ['browser'],
-    labels: ['Browser Use'],
+    id: `user-action-card:browser:${createdAt}`,
     title: isEnglish ? 'Enable Browser Use' : '开启 Browser Use',
     description: isEnglish
-      ? 'This task needs the browser plugin. Click to add it to the composer; it takes effect on the next message.'
-      : '当前任务需要浏览器插件。点击后会把插件加入输入框，下一条消息生效。',
+      ? 'This task needs the browser plugin. Click to enable it and continue this execution.'
+      : '当前任务需要浏览器插件。点击后会开启插件并继续本次执行。',
+    tone: 'warning',
+    icon: 'plugin',
+    blocking: true,
+    primaryAction: {
+      kind: 'enable_prompt_features',
+      label: isEnglish ? 'Enable plugin' : '开启插件',
+      completedLabel: isEnglish ? 'Added' : '已加入',
+      icon: 'confirm',
+      promptFeatures: ['browser'],
+      completedDescription: isEnglish
+        ? 'Browser Use has been enabled for this execution.'
+        : 'Browser Use 已在本次执行中开启。',
+      disableAfterClick: false,
+    },
     createdAt,
   }
 }
@@ -144,10 +154,10 @@ class TeamExecutionService {
     const hasWorkspaceRoot =
       this.workspaceRootService.hasActiveProjectRoot(params.sourceSessionId) &&
       !this.workspaceRootService.isBrowserModeActive(params.sourceSessionId)
-    const initialPromptFeatures = normalizePromptFeatures(params.config.promptFeatures ?? [])
-    const browserPluginEnabled = initialPromptFeatures.includes('browser')
+    let initialPromptFeatures = normalizePromptFeatures(params.config.promptFeatures ?? [])
+    let browserPluginEnabled = initialPromptFeatures.includes('browser')
     const rawIntent = this.intentClassifier.classify(params.messages, { hasWorkspaceRoot })
-    const intent = browserPluginEnabled ? rawIntent : { ...rawIntent, needsBrowser: false }
+    let intent = browserPluginEnabled ? rawIntent : { ...rawIntent, needsBrowser: false }
     const taskSummary = this.intentClassifier.extractLatestUserText(params.messages)
 
     return this.executionService.runManagedExecution({
@@ -176,10 +186,26 @@ class TeamExecutionService {
           events.emitState(ChatRuntimeEvents.phase('preparing'))
           events.emitState(ChatRuntimeEvents.phase('planning'))
           if (rawIntent.needsBrowser && !browserPluginEnabled) {
-            events.emitNotice({
-              type: 'notice',
-              kind: 'plugin-enable-suggestion',
-              payload: buildBrowserPluginSuggestion(params.config.locale),
+            const card = buildBrowserPluginActionCard(params.config.locale)
+            const decision = await executionApi.awaitConfirmationDecision(
+              `${card.title}\n\n${card.description}`,
+              abortController.signal,
+              {
+                requireManualApproval: true,
+                userActionCard: card,
+              }
+            )
+            if (!decision.approved) {
+              return
+            }
+
+            initialPromptFeatures = normalizePromptFeatures([...initialPromptFeatures, 'browser'])
+            browserPluginEnabled = true
+            intent = rawIntent
+            codingSession.enableToolCategories(['browser'], '用户确认开启浏览器插件')
+            codingSession.enablePromptFeatures(['browser'], '用户确认开启浏览器插件')
+            Object.assign(workerConfig, {
+              promptFeatures: initialPromptFeatures,
             })
           }
 
@@ -227,9 +253,7 @@ class TeamExecutionService {
         } catch (error) {
           const appError = AppError.from(error)
           if (appError.code === 'MAX_STEPS') {
-            events.emitRuntime(
-              ChatRuntimeEvents.maxSteps(teamMaxSteps, appError.message)
-            )
+            events.emitRuntime(ChatRuntimeEvents.maxSteps(teamMaxSteps, appError.message))
             events.emitRuntime(ChatRuntimeEvents.done())
             return
           }

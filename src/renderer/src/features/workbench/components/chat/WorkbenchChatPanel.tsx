@@ -40,8 +40,8 @@ function WorkbenchChatSessionPanel({
       workspaceVersion={session.workspaceVersion}
       variant="side"
       onOpenFileChange={onOpenFileChange}
-      onResolveConfirmation={(approved, rejectionMessage) => {
-        void execution.resolveConfirmation(approved, rejectionMessage)
+      onResolveConfirmation={(approved, rejectionMessage, options) => {
+        void execution.resolveConfirmation(approved, rejectionMessage, options)
       }}
       onSubmitInput={composer.submitAwaitingInput}
       onRewindToMessage={async (messageId) => {

@@ -77,8 +77,15 @@ export function getVisibleMessageBlocks(
   showToolDetails: boolean,
   options: VisibleMessageBlockOptions = {}
 ): ContentBlock[] {
+  const hasBlockingUserActionCard = message.blocks.some(
+    (block) => block.type === 'user-action-card' && block.card.blocking
+  )
+
   return message.blocks.filter((block) => {
     if (block.type === 'workspace-auto-approval') {
+      return false
+    }
+    if (hasBlockingUserActionCard && block.type === 'text') {
       return false
     }
     if (block.type !== 'tool-call') {
@@ -107,14 +114,16 @@ export function hasVisibleSegmentContent(segment: ToolRenderSegment): boolean {
     case 'tool-call':
     case 'system-tool-install-suggestion':
     case 'capability-auto-approval':
-    case 'plugin-enable-suggestion':
+    case 'user-action-card':
     case 'workspace-switch-suggestion':
     case 'memory-save-card':
       return true
     case 'workspace-auto-approval':
       return false
-    default:
+    case 'text':
       return !segment.block.text.isBlank
+    default:
+      return false
   }
 }
 

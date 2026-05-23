@@ -10,8 +10,6 @@ import { decideToolCategoryAccess } from '@velaros/agent-runtime'
 import {
   getPromptFeatureManifest,
   getPromptFeatureLabel,
-  getPromptFeaturesForToolCategories,
-  getToolCategoriesForPromptFeatures,
   isOfficePromptFeature,
   normalizePromptFeatures,
   PluginPromptFeatures,
@@ -24,26 +22,33 @@ import type {
 
 import type { ToolContext, VelaTool } from '../../ToolTypes'
 
+const PluginBackedToolCategoryIds = new Set<ToolCategoryId>(['browser', 'office'])
+
+function isPluginBackedToolCategory(categoryId: ToolCategoryId): boolean {
+  return PluginBackedToolCategoryIds.has(categoryId)
+}
+
 const viewToolMap: VelaTool<Record<string, never>> = {
   description:
-    '按需能力的索引工具：返回 categoryId→toolNames、以及尚未启用的 requestableCategoryIds；不含描述与参数。' +
+    '按需能力的索引工具：返回非插件 categoryId→toolNames、以及尚未启用的 requestableCategoryIds；不含描述与参数。' +
     '完整字段说明只用本轮工具 schema（加载分类后才有）。整体调用顺序见系统 prompt「Agent 工具执行链路」。',
   schema: z.object({}),
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async (_input, ctx) => {
     const allCategories = ctx.listToolCategories('all')
-    // 全局分类（requiresExplicitEnable === false）始终在 schema 中，无需重复列出。
-    const nonGlobalCategories = allCategories.filter(
-      (entry) => entry.category.requiresExplicitEnable,
+    // 全局分类始终在 schema 中；插件分类只能由用户手动开启，也不列入 enable_tool_categories 索引。
+    const requestableNonPluginCategories = allCategories.filter(
+      (entry) =>
+        entry.category.requiresExplicitEnable && !isPluginBackedToolCategory(entry.category.id)
     )
 
-    const enabledCategories = nonGlobalCategories.filter((entry) => entry.enabled)
-    const requestableCategories = nonGlobalCategories.filter((entry) => !entry.enabled)
+    const enabledCategories = requestableNonPluginCategories.filter((entry) => entry.enabled)
+    const requestableCategories = requestableNonPluginCategories.filter((entry) => !entry.enabled)
 
     return {
       viewMapHint:
-        '本结果不含分类或工具的说明与参数结构；加载所需分类后从本轮工具列表读取完整定义。',
+        '本结果不含分类或工具的说明与参数结构；加载所需非插件分类后从本轮工具列表读取完整定义。插件缺失时用 list_inactive_plugins 查询。',
       enabled: enabledCategories.map((entry) => ({
         categoryId: entry.category.id,
         toolNames: entry.tools.map((t) => t.name),
@@ -53,21 +58,22 @@ const viewToolMap: VelaTool<Record<string, never>> = {
   },
 }
 
-/** 只能显式启用需要审批的类别，默认类别不应重复申请。 */
+/** 只能显式启用需要审批的非插件类别，默认类别不应重复申请。 */
 const toolCategorySchema = z.enum(
   Object.keys(ToolCategoryDefinitions)
     .filter(
-      (categoryId) => ToolCategoryDefinitions[categoryId as ToolCategoryId].requiresExplicitEnable,
+      (categoryId) =>
+        ToolCategoryDefinitions[categoryId as ToolCategoryId].requiresExplicitEnable &&
+        !isPluginBackedToolCategory(categoryId as ToolCategoryId)
     )
-    .sort() as [ToolCategoryId, ...ToolCategoryId[]],
+    .sort() as [ToolCategoryId, ...ToolCategoryId[]]
 )
 
 /** prompt feature 白名单，避免未知 feature 直接扩展工具权限。 */
 const pluginPromptFeatureSchema = z.enum(
-  PluginPromptFeatures as [ChatPromptFeatureId, ...ChatPromptFeatureId[]],
+  PluginPromptFeatures as [ChatPromptFeatureId, ...ChatPromptFeatureId[]]
 )
 
-/** 插件启用只能由用户手动完成；这里保留 promptFeatures 只用于识别旧调用并给出迁移提示。 */
 const enableToolCategoriesSchema = z
   .object({
     categories: z
@@ -76,26 +82,19 @@ const enableToolCategoriesSchema = z
       .default([])
       .describe(
         '本次对话需要启用的非插件工具分类。插件能力不要通过本工具启用；请先用 list_inactive_plugins 查询，再请用户手动开启。' +
-        '进入项目工作区后 workspace-inspect、workspace-edit、workspace-execute 会自动启用；通常不需要再申请 workspace。',
-      ),
-    promptFeatures: z
-      .array(pluginPromptFeatureSchema)
-      .max(10)
-      .default([])
-      .describe(
-        '兼容字段：本工具不再启用插件。若缺少 Office、Browser Use 或 Widget，请用 list_inactive_plugins 查询未开启插件并提示用户手动开启。',
+          '进入项目工作区后 workspace-inspect、workspace-edit、workspace-execute 会自动启用；通常不需要再申请 workspace。'
       ),
     reason: z.string().min(1).describe('为什么需要这些能力的简短说明'),
   })
   .superRefine((value, issueCtx) => {
-    // categories 和 promptFeatures 至少要申请一个，否则工具调用没有意义。
-    if (!value.categories.isEmpty || !value.promptFeatures.isEmpty) {
+    // categories 至少要申请一个，否则工具调用没有意义。
+    if (!value.categories.isEmpty) {
       return
     }
 
     issueCtx.addIssue({
       code: 'custom',
-      message: '至少需要请求一个工具分类或插件。',
+      message: '至少需要请求一个非插件工具分类。',
       path: ['categories'],
     })
   })
@@ -110,15 +109,13 @@ const disableToolCategoriesSchema = z
       .max(4)
       .default([])
       .describe(
-        '要从本会话卸载的工具分类。传 workspace 将一并卸载 workspace-inspect、workspace-edit、workspace-execute。',
+        '要从本会话卸载的工具分类。传 workspace 将一并卸载 workspace-inspect、workspace-edit、workspace-execute。'
       ),
     promptFeatures: z
       .array(pluginPromptFeatureSchema)
       .max(10)
       .default([])
-      .describe(
-        '要从本会话卸载的插件能力标记（与 enable_tool_categories 的 promptFeatures 同源）。',
-      ),
+      .describe('要从本会话卸载的插件能力标记（与聊天插件 prompt feature 同源）。'),
     reason: z.string().min(1).describe('为什么不再需要这些能力的简短说明'),
   })
   .superRefine((value, issueCtx) => {
@@ -141,19 +138,9 @@ const inactivePluginIntentSchema = z
 
 const listInactivePluginsSchema = z.object({
   intent: inactivePluginIntentSchema.describe(
-    '按任务意图筛选插件。只有确实需要浏览器、Office 产物或可视化组件时才查询对应意图；不确定时用 all。',
+    '按任务意图筛选插件。只有确实需要浏览器、Office 产物或可视化组件时才查询对应意图；不确定时用 all。'
   ),
   includeEnabled: z.boolean().default(false).describe('是否同时返回已经开启的插件。'),
-  suggestToUser: z
-    .boolean()
-    .default(false)
-    .describe(
-      '是否生成一张可点击的手动开启卡片。只在当前任务确实缺少该插件时使用；Widget 这类可有可无的能力通常不要主动推。',
-    ),
-  reason: z
-    .string()
-    .optional()
-    .describe('给用户看的简短原因；suggestToUser=true 时建议填写。'),
 })
 
 type InactivePluginIntent = z.infer<typeof inactivePluginIntentSchema>
@@ -231,23 +218,6 @@ function selectSuggestedPromptFeatures(
   return [...inactiveFeatures]
 }
 
-function buildPluginEnableSuggestion(input: {
-  features: ChatPromptFeatureId[]
-  reason: string
-}) {
-  const labels = input.features.map(getPromptFeatureLabel)
-  const createdAt = Date.now()
-
-  return {
-    id: `plugin-enable:${input.features.join(',')}:${createdAt}`,
-    promptFeatures: input.features,
-    labels,
-    title: labels.length === 1 ? `开启 ${labels[0]}` : `开启插件：${labels.join('、')}`,
-    description: input.reason || '当前任务需要这些插件；点击后会把插件加入输入框插件栏，下一条消息生效。',
-    createdAt,
-  }
-}
-
 /** 用户确认卡片中的工具分类一行；含 workspace 虚拟总开关时用人话描述。 */
 function formatCategoryLineForConfirmation(rawCategories: ToolCategoryId[]): Nullable<string> {
   if (rawCategories.isEmpty) {
@@ -320,15 +290,16 @@ function buildCapabilityAutoApprovalNotice(input: {
   }
 }
 
-/** 查询当前未开启插件；可选生成一张让用户手动开启的建议卡片。 */
+/** 查询当前未开启插件；展示卡片由 show_user_action_card 负责。 */
 const listInactivePlugins: VelaTool<ListInactivePluginsInput> = {
   description:
     '查询当前对话尚未手动开启的插件和具体描述。此工具只读，不会开启插件，也不会触发自动批准。' +
-    '只有任务确实需要缺失插件时再用；例如网页/URL 操作用 browser，Office 产物用 office/document/spreadsheet/presentation/pdf，Widget 可有可无时不要主动推。',
+    '只有任务确实需要缺失插件时再用；例如网页/URL 操作用 browser，Office 产物用 office/document/spreadsheet/presentation/pdf，Widget 可有可无时不要主动推。' +
+    '若需要让用户点击开启，请再调用 show_user_action_card，并由模型自行决定 blocking=true/false 以及卡片文案、图标和动作参数；当前任务必须依赖插件时显式传 blocking=true。',
   schema: listInactivePluginsSchema,
   permissions: [],
   isConcurrencySafe: () => true,
-  execute: async ({ intent = 'all', includeEnabled = false, suggestToUser = false, reason }, ctx) => {
+  execute: async ({ intent = 'all', includeEnabled = false }, ctx) => {
     const enabledFeatures = new Set(ctx.codingSession.getEnabledPromptFeatures?.() ?? [])
     const features = PluginIntentFeatureMap[intent]
     const plugins = buildPluginEntries(features, enabledFeatures, includeEnabled)
@@ -336,28 +307,15 @@ const listInactivePlugins: VelaTool<ListInactivePluginsInput> = {
       .filter((plugin) => !plugin.enabled)
       .map((plugin) => plugin.id as ChatPromptFeatureId)
     const suggestedPromptFeatures = selectSuggestedPromptFeatures(intent, inactiveFeatures)
-    const shouldCreateSuggestion =
-      suggestToUser && !suggestedPromptFeatures.isEmpty && intent !== 'all'
-    const pluginEnableSuggestion = shouldCreateSuggestion
-      ? buildPluginEnableSuggestion({
-          features: suggestedPromptFeatures,
-          reason:
-            reason?.trim() ||
-            `当前任务需要 ${suggestedPromptFeatures.map(getPromptFeatureLabel).join('、')} 插件。`,
-        })
-      : null
 
     return {
       intent,
       plugins,
       inactivePluginIds: inactiveFeatures,
       suggestedPromptFeatures,
-      pluginEnableSuggestion,
       message: inactiveFeatures.isEmpty
         ? '当前筛选范围内的插件都已经开启；请直接使用本轮已暴露的具体工具。'
-        : shouldCreateSuggestion
-          ? '已生成手动开启插件卡片。等待用户点击开启后，下一条消息会携带对应插件能力。'
-          : '这些插件尚未开启。请只在当前任务确实需要时提醒用户手动开启；不要尝试自动开启。',
+        : '这些插件尚未开启。若当前任务必须依赖它们，请调用 show_user_action_card 构造用户动作卡片，并显式传 blocking=true；不要尝试自动开启。',
     }
   },
 }
@@ -367,38 +325,44 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
   description:
     '向用户申请按需加载非插件工具分类（categories）。获批后，对应工具的完整定义出现在本轮工具列表/schema；不要用本工具返回值当作参数手册。' +
     '流程要点见系统 prompt「Agent 工具执行链路」；加载前可用 view_tool_map 查看可申请分类 id。' +
-    'Office、Browser Use 或 Widget 等插件不能由模型通过本工具开启；缺插件时用 list_inactive_plugins 查询并请用户手动开启。' +
+    'Office、Browser Use 或 Widget 等插件不能由模型通过本工具开启；缺插件时用 list_inactive_plugins 查询，再用 show_user_action_card 构造需要的用户动作卡片。' +
     '项目 workspace 工具在进入项目工作区后会自动启用，通常不要为 workspace 单独调用本工具。',
   schema: enableToolCategoriesSchema,
   permissions: [],
   isConcurrencySafe: () => false,
-  execute: async ({ categories = [], promptFeatures = [], reason }, ctx) => {
+  execute: async ({ categories = [], reason }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    // 先规范化 prompt feature，再反推出它们隐含需要的工具类别。
-    const requestedPromptFeatures = normalizePromptFeatures(promptFeatures)
+    const skippedPluginCategories = categories.filter(isPluginBackedToolCategory)
     const rawToolCategoryRequest = [
-      ...new Set([
-        ...categories,
-        ...getToolCategoriesForPromptFeatures(requestedPromptFeatures).filter(
-          (categoryId) => ToolCategoryDefinitions[categoryId].requiresExplicitEnable,
-        ),
-      ]),
+      ...new Set(categories.filter((categoryId) => !isPluginBackedToolCategory(categoryId))),
     ]
     const requestedCategories = expandWorkspaceBundleInCategoryList(rawToolCategoryRequest)
-    // 如果用户只申请类别，也要补出对应 feature marker，便于前端点亮插件入口。
-    const requestedFeatureMarkers = normalizePromptFeatures([
-      ...requestedPromptFeatures,
-      ...(requestedPromptFeatures.length
-        ? []
-        : getPromptFeaturesForToolCategories(requestedCategories)),
-    ])
     const enabledCategoriesBefore = ctx.codingSession.getEnabledToolCategories()
     const enabledPromptFeaturesBefore = ctx.codingSession.getEnabledPromptFeatures?.() ?? []
+
+    if (requestedCategories.isEmpty) {
+      return {
+        enabled: false,
+        approved: false,
+        autoApproved: false,
+        pluginActivationRequired: !skippedPluginCategories.isEmpty,
+        reason,
+        skippedCategories: [],
+        skippedPluginCategories,
+        enabledCategories: enabledCategoriesBefore,
+        enabledPromptFeatures: enabledPromptFeaturesBefore,
+        categories: summarizeToolCategoriesForModel(ctx),
+        toolMapHint: ENABLE_TOOL_CATEGORIES_SCHEMA_HINT,
+        message: !skippedPluginCategories.isEmpty
+          ? '插件能力不能由模型自动开启。请先用 list_inactive_plugins 查询，再用 show_user_action_card 构造用户动作卡片。'
+          : '没有可加载的非插件工具分类。',
+      }
+    }
+
     // 若类别和 feature 都已启用，直接返回，避免重复弹确认。
     const alreadyEnabled =
-      (!!requestedCategories.length || !!requestedFeatureMarkers.length) &&
-      requestedCategories.every((categoryId) => enabledCategoriesBefore.includes(categoryId)) &&
-      requestedFeatureMarkers.every((feature) => enabledPromptFeaturesBefore.includes(feature))
+      !!requestedCategories.length &&
+      requestedCategories.every((categoryId) => enabledCategoriesBefore.includes(categoryId))
 
     if (alreadyEnabled) {
       return {
@@ -410,42 +374,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
         enabledPromptFeatures: enabledPromptFeaturesBefore,
         categories: summarizeToolCategoriesForModel(ctx),
         toolMapHint: ENABLE_TOOL_CATEGORIES_SCHEMA_HINT,
-        message:
-          '请求的插件或工具分类已为当前对话启用，无需重复加载；请直接调用对应具体工具继续执行。',
-      }
-    }
-
-    if (!requestedFeatureMarkers.isEmpty) {
-      const enabledFeatureSet = new Set(enabledPromptFeaturesBefore)
-      const inactivePluginEntries = buildPluginEntries(
-        requestedFeatureMarkers,
-        enabledFeatureSet,
-        false
-      )
-      const inactiveFeatures = inactivePluginEntries.map(
-        (plugin) => plugin.id as ChatPromptFeatureId
-      )
-      return {
-        enabled: false,
-        approved: false,
-        autoApproved: false,
-        pluginActivationRequired: true,
-        reason,
-        skippedCategories: requestedCategories,
-        requestedPromptFeatures: requestedFeatureMarkers,
-        inactivePlugins: inactivePluginEntries,
-        pluginEnableSuggestion: inactiveFeatures.isEmpty
-          ? null
-          : buildPluginEnableSuggestion({
-              features: inactiveFeatures,
-              reason: `当前任务需要 ${inactiveFeatures.map(getPromptFeatureLabel).join('、')} 插件。`,
-            }),
-        enabledCategories: enabledCategoriesBefore,
-        enabledPromptFeatures: enabledPromptFeaturesBefore,
-        categories: summarizeToolCategoriesForModel(ctx),
-        toolMapHint: ENABLE_TOOL_CATEGORIES_SCHEMA_HINT,
-        message:
-          '插件能力不能由模型自动开启，也不会进入自动批准流程。请提醒用户在加号菜单或卡片中手动开启对应插件；开启后下一条消息才会暴露相关工具和提示词。',
+        message: '请求的工具分类已为当前对话启用，无需重复加载；请直接调用对应具体工具继续执行。',
       }
     }
 
@@ -465,10 +394,10 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
       autoApproved = Object.is(decision.autoApproved, true)
       capabilityAutoApprovalNotice = autoApproved
         ? buildCapabilityAutoApprovalNotice({
-          categories: requestedCategories,
-          promptFeatures: requestedPromptFeatures,
-          reason,
-        })
+            categories: requestedCategories,
+            promptFeatures: [],
+            reason,
+          })
         : null
 
       if (!decision.approved) {
@@ -482,7 +411,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
           enabledPromptFeatures: ctx.codingSession.getEnabledPromptFeatures?.() ?? [],
           categories: summarizeToolCategoriesForModel(ctx),
           toolMapHint: ENABLE_TOOL_CATEGORIES_SCHEMA_HINT,
-          message: decision.message || '用户拒绝了插件或工具分类加载请求。',
+          message: decision.message || '用户拒绝了工具分类加载请求。',
         }
       }
     }
@@ -500,40 +429,24 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
       .filter((entry) => entry.decision.allowed)
       .map((entry) => entry.categoryId)
     const skippedCategories = requestedCategories.filter(
-      (categoryId) => !enabledNow.includes(categoryId),
+      (categoryId) => !enabledNow.includes(categoryId)
     )
     // skippedReasons 用于生成更具体的用户可读信息。
     const skippedReasons = new Set(
       decisions
         .map((entry) => entry.decision.reason)
-        .filter((value): value is NonNullable<typeof value> => !!value),
+        .filter((value): value is NonNullable<typeof value> => !!value)
     )
     // 只把 runtime 决策允许的类别写入 session。
     const enabledCategories = ctx.codingSession.enableToolCategories(enabledNow, reason)
-    const categoryPromptFeatures = requestedPromptFeatures.length
-      ? []
-      : getPromptFeaturesForToolCategories(enabledNow)
-    // prompt feature 必须满足其所需类别已经成功启用，避免 feature 与工具类别脱节。
-    const promptFeaturesToEnable = [
-      ...new Set([
-        ...requestedPromptFeatures.filter((feature) => {
-          const requiredCategories = getToolCategoriesForPromptFeatures([feature]).filter(
-            (categoryId) => ToolCategoryDefinitions[categoryId].requiresExplicitEnable,
-          )
-          return requiredCategories.every((categoryId) => enabledNow.includes(categoryId))
-        }),
-        ...categoryPromptFeatures,
-      ]),
-    ]
-    const enabledPromptFeatures =
-      ctx.codingSession.enablePromptFeatures?.(promptFeaturesToEnable, reason) ?? []
+    const enabledPromptFeatures = ctx.codingSession.getEnabledPromptFeatures?.() ?? []
     // Office 总类或细分能力成功后记录 session 级批准，后续不再反复申请。
-    if (enabledNow.includes('office') || promptFeaturesToEnable.some(isOfficePromptFeature)) {
+    if (enabledNow.includes('office')) {
       ctx.codingSession.grantSessionToolCategoryApproval?.('office', reason)
     }
 
     return {
-      enabled: !enabledNow.isEmpty || !promptFeaturesToEnable.isEmpty,
+      enabled: !enabledNow.isEmpty,
       approved: true,
       autoApproved,
       capabilityAutoApprovalNotice,
@@ -547,15 +460,15 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
         ? skippedReasons.has('browser-mode-isolation')
           ? '部分分类未启用：当前角色处于 browser mode，系统控制与普通工作区分类已隔离。'
           : '部分分类未启用：当前还没有激活工作区，请先添加或切换工作区。'
-        : '请求的插件或工具分类已为当前对话启用。',
+        : '请求的非插件工具分类已为当前对话启用。',
     }
   },
 }
 
-/** 卸载已加载的按需工具分类或 promptFeatures（默认类别会被跳过并在 skippedProtectedCategories 中列出）。 */
+/** 卸载已加载的按需工具分类或插件 promptFeatures（默认类别会被跳过并在 skippedProtectedCategories 中列出）。 */
 const disableToolCategories: VelaTool<DisableToolCategoriesInput> = {
   description:
-    '收回本会话已通过 enable_tool_categories 加载的按需分类或插件标记；卸载后对应工具从本轮工具列表移除。' +
+    '收回本会话已加载的按需分类或插件标记；卸载后对应工具从本轮工具列表移除。' +
     'general 等默认类别不可卸载（见 skippedProtectedCategories）。传 workspace 可一次性收回读/搜/写/命令相关工作区能力。' +
     '流程见系统 prompt「Agent 工具执行链路」。',
   schema: disableToolCategoriesSchema,
@@ -574,18 +487,18 @@ const disableToolCategories: VelaTool<DisableToolCategoriesInput> = {
 
     const enabledCategoriesBefore = new Set(ctx.codingSession.getEnabledToolCategories())
     const enabledPromptFeaturesBefore = new Set(
-      ctx.codingSession.getEnabledPromptFeatures?.() ?? [],
+      ctx.codingSession.getEnabledPromptFeatures?.() ?? []
     )
 
     const categoriesRemoved = categoriesToDisable.filter((id) => enabledCategoriesBefore.has(id))
     const featuresRemoved = requestedPromptFeatures.filter((f) =>
-      enabledPromptFeaturesBefore.has(f),
+      enabledPromptFeaturesBefore.has(f)
     )
     const skippedCategoriesNotEnabled = categoriesToDisable.filter(
-      (id) => !enabledCategoriesBefore.has(id),
+      (id) => !enabledCategoriesBefore.has(id)
     )
     const skippedPromptFeaturesNotEnabled = requestedPromptFeatures.filter(
-      (f) => !enabledPromptFeaturesBefore.has(f),
+      (f) => !enabledPromptFeaturesBefore.has(f)
     )
 
     if (!categoriesRemoved.isEmpty) {
@@ -611,7 +524,7 @@ const disableToolCategories: VelaTool<DisableToolCategoriesInput> = {
       message: disabledSomething
         ? '已按请求卸载对应按需工具分类或插件标记（受保护或未启用的项见 skipped 字段）。'
         : skippedProtectedCategories.length === expandedCategories.length &&
-        !requestedPromptFeatures.length
+            !requestedPromptFeatures.length
           ? '请求的分类均为默认受保护类别，未卸载任何工具分类；若还需收回插件能力请填写 promptFeatures。'
           : categoriesToDisable.isEmpty && !requestedPromptFeatures.length
             ? '没有可卸载的分类或插件项。'

@@ -6,6 +6,7 @@ import {
   getResolvedProviderModel,
   resolveProviderModelSelection,
 } from '@velaros/core/constants/chat'
+import { OllamaProviderId, resolveOllamaContextWindow } from '@velaros/core/constants/localModelEnv'
 import {
   AirJellyAutoFallbackContextWindow,
   AirJellyAutoModelId,
@@ -106,7 +107,7 @@ class AgentModelResolver {
         chatConfig.baseURL,
         chatConfig.thinkingDepth,
         openRouterConfig,
-        (toNullable(chatRuntimeConfig?.adapter)),
+        toNullable(chatRuntimeConfig?.adapter),
         'chat-config',
         chatModelResolution.didFallback
           ? [
@@ -145,7 +146,7 @@ class AgentModelResolver {
         fallback.baseURL,
         chatConfig.thinkingDepth,
         openRouterConfig,
-        (toNullable(fallback.adapter)),
+        toNullable(fallback.adapter),
         'provider-pool',
         [
           {
@@ -171,7 +172,7 @@ class AgentModelResolver {
       chatConfig.baseURL,
       chatConfig.thinkingDepth,
       openRouterConfig,
-      (toNullable(chatRuntimeConfig?.adapter)),
+      toNullable(chatRuntimeConfig?.adapter),
       'chat-config',
       chatModelResolution.didFallback
         ? [
@@ -203,15 +204,15 @@ class AgentModelResolver {
   private getFirstAvailableProviderConfig(
     providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   ): Nullable<AgentProviderRuntimeConfig> {
-    return (
-      toNullable(this.getNormalizedProviderRuntimeConfigs(providerRuntimeConfigs).find((config) =>
+    return toNullable(
+      this.getNormalizedProviderRuntimeConfigs(providerRuntimeConfigs).find((config) =>
         this.isProviderAvailable(
           config.provider,
           config.apiKey,
           config.enabled,
           providerRuntimeConfigs
         )
-      ))
+      )
     )
   }
 
@@ -219,10 +220,10 @@ class AgentModelResolver {
     providerRuntimeConfigs: AgentProviderRuntimeConfig[],
     providerId: ChatProviderId
   ): Nullable<AgentProviderRuntimeConfig> {
-    return (
-      toNullable(this.getNormalizedProviderRuntimeConfigs(providerRuntimeConfigs).find(
+    return toNullable(
+      this.getNormalizedProviderRuntimeConfigs(providerRuntimeConfigs).find(
         (config) => config.provider === providerId
-      ))
+      )
     )
   }
 
@@ -321,12 +322,20 @@ class AgentModelResolver {
       }),
       providerId,
       model: runtimeModel,
-      contextWindow: airJellyMetadata?.contextWindow,
+      contextWindow: airJellyMetadata?.contextWindow ?? this.resolveContextWindow(providerId),
       modelRequestOptions,
       resolutionSource,
       resolutionTrace: runtimeTrace,
       fallbackReason,
     }
+  }
+
+  private resolveContextWindow(providerId: ChatProviderId): number | undefined {
+    if (providerId !== OllamaProviderId) {
+      return undefined
+    }
+
+    return resolveOllamaContextWindow() ?? undefined
   }
 
   private mergeModelRequestOptions(

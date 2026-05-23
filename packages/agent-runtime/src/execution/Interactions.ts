@@ -93,11 +93,11 @@ class ExecutionInteractions {
     // 切换 execution/task 状态，并把等待确认事件发给 UI。
     const execution = this.records.transition(executionId, 'awaiting_confirmation')
     this.records.setTaskStatus(execution.id, execution.currentTaskId, 'awaiting_confirmation')
-    this.records.setAwaitingConfirmation(executionId, message)
+    this.records.setAwaitingConfirmation(executionId, message, options.userActionCard)
     this.emitExecutionDebug(executionId)
     this.emitExecutionState(
       executionId,
-      ChatRuntimeEvents.awaitingConfirmation(executionId, message)
+      ChatRuntimeEvents.awaitingConfirmation(executionId, message, options.userActionCard)
     )
 
     return new Promise<ConfirmationDecision>((resolve, reject) => {

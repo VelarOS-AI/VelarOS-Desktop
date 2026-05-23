@@ -83,7 +83,7 @@ function cloneToolResult(
     if (
       key === 'systemToolSuggestion' ||
       key === 'capabilityAutoApprovalNotice' ||
-      key === 'pluginEnableSuggestion' ||
+      key === 'userActionCard' ||
       key === 'workspaceSwitchSuggestion' ||
       key === 'workspaceAutoApprovalNotice'
     ) {
@@ -334,7 +334,7 @@ function compactToolResult(
     return buildTruncatedToolResult(serialized, limits.maxSerializedLength)
   } catch {
     // arch-guard:silent-catch-ok Tool result compaction falls back to String(result) below.
-    const fallback =isString(result) ? result : JSON.stringify(String(result))
+    const fallback = isString(result) ? result : JSON.stringify(String(result))
     if (fallback.length > limits.maxSerializedLength) {
       return buildTruncatedToolResult(fallback, limits.maxSerializedLength)
     }
@@ -447,10 +447,10 @@ export function extractSerializationHintsFromToolInput(
   const input = toolInput
   const maxOutputChars = isNumber(input.maxOutputChars) ? input.maxOutputChars : undefined
   const maxChars = isNumber(input.maxChars)
-      ? input.maxChars
-      : isNumber(input.maxBytes)
-        ? input.maxBytes
-        : undefined
+    ? input.maxChars
+    : isNumber(input.maxBytes)
+      ? input.maxBytes
+      : undefined
 
   if (isPresent(maxOutputChars)) {
     return { maxOutputChars }
@@ -490,15 +490,16 @@ export function serializeToolResultForModel(result: unknown, hints?: Serializati
   // 先修正 read_file / velaros_workspace_read / read_files 等结果的元数据，再进行通用压缩序列化。
   const limits = buildModelLimitsWithHints(hints)
   const contentBudget = calcReadFileContentBudget(limits.maxSerializedLength)
-  const preprocessed = fixReadFilesMetadata(fixReadFileMetadata(result, contentBudget), contentBudget)
+  const preprocessed = fixReadFilesMetadata(
+    fixReadFileMetadata(result, contentBudget),
+    contentBudget
+  )
   return compactToolResult(preprocessed, limits).serialized
 }
 
 export function compactToolInputForModel(input: Record<string, unknown>): Record<string, unknown> {
   const compacted = compactToolInputValue(input, 0)
-  const record =isPlainObject(compacted)
-      ? (compacted)
-      : { input: compacted }
+  const record = isPlainObject(compacted) ? compacted : { input: compacted }
   const serialized = stringifyToolResult(record)
 
   if (!serialized || serialized.length <= ModelToolInputLimits.maxSerializedLength) {

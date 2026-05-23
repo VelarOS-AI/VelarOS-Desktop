@@ -69,6 +69,9 @@ test('composer model options keep non-AirJelly options unchanged', () => {
 })
 
 test('available provider model options only expose validated runtime providers', () => {
+  const previousChatModel = process.env.VELAROS_OLLAMA_CHAT_MODEL
+  delete process.env.VELAROS_OLLAMA_CHAT_MODEL
+
   const config: ChatConfig = {
     provider: 'openrouter',
     apiKey: 'openrouter-key',
@@ -99,17 +102,69 @@ test('available provider model options only expose validated runtime providers',
     null
   )
 
-  const options = buildAvailableProviderModelOptions({
-    config,
-    providerRuntimeConfigs,
-    selectedProvider: null,
-    selectedModel: '',
-    t,
-  })
+  try {
+    const options = buildAvailableProviderModelOptions({
+      config,
+      providerRuntimeConfigs,
+      selectedProvider: null,
+      selectedModel: '',
+      t,
+    })
 
-  assert.deepEqual(
-    options.map((option) => option.value),
-    ['openrouter']
-  )
-  assert.equal(options[0]?.defaultModel, 'openrouter/auto')
+    assert.deepEqual(
+      options.map((option) => option.value),
+      ['openrouter']
+    )
+    assert.equal(options[0]?.defaultModel, 'openrouter/auto')
+  } finally {
+    if (previousChatModel === undefined) {
+      delete process.env.VELAROS_OLLAMA_CHAT_MODEL
+    } else {
+      process.env.VELAROS_OLLAMA_CHAT_MODEL = previousChatModel
+    }
+  }
+})
+
+test('available provider model options only expose configured Ollama chat model', () => {
+  const previousChatModel = process.env.VELAROS_OLLAMA_CHAT_MODEL
+  process.env.VELAROS_OLLAMA_CHAT_MODEL = 'qwen2.5-coder:7b'
+
+  try {
+    const config: ChatConfig = {
+      provider: 'openrouter',
+      apiKey: 'openrouter-key',
+      baseURL: 'https://openrouter.ai/api/v1',
+      model: 'openrouter/auto',
+      systemPromptAppend: '',
+    }
+    const providerRuntimeConfigs: AgentProviderRuntimeConfig[] = [
+      {
+        provider: 'ollama',
+        enabled: true,
+        apiKey: 'ollama',
+        baseURL: 'http://localhost:11434/v1',
+        defaultModel: 'qwen2.5-coder:7b',
+      },
+    ]
+
+    const options = buildAvailableProviderModelOptions({
+      config,
+      providerRuntimeConfigs,
+      selectedProvider: 'ollama',
+      selectedModel: '',
+      t,
+    })
+    const ollamaOptions = options.find((option) => option.value === 'ollama')
+
+    assert.deepEqual(
+      ollamaOptions?.models.map((model) => model.value),
+      ['qwen2.5-coder:7b']
+    )
+  } finally {
+    if (previousChatModel === undefined) {
+      delete process.env.VELAROS_OLLAMA_CHAT_MODEL
+    } else {
+      process.env.VELAROS_OLLAMA_CHAT_MODEL = previousChatModel
+    }
+  }
 })

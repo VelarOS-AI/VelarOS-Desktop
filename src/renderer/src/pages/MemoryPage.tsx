@@ -407,8 +407,8 @@ function MemoryAssistantSessionPanel(): ReactElement {
           showLandingWorkspaceControl={false}
           workspaceVersion={session.workspaceVersion}
           variant="side"
-          onResolveConfirmation={(approved, rejectionMessage) => {
-            void execution.resolveConfirmation(approved, rejectionMessage)
+          onResolveConfirmation={(approved, rejectionMessage, options) => {
+            void execution.resolveConfirmation(approved, rejectionMessage, options)
           }}
           onSubmitInput={composer.submitAwaitingInput}
           onRewindToMessage={async (messageId) => {

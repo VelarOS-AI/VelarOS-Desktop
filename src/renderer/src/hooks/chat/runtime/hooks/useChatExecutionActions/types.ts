@@ -26,7 +26,11 @@ export interface UseChatExecutionActionsOptions {
 
 export interface UseChatExecutionActionsReturn {
   sendMessage: (submission: ChatComposerSubmission) => Promise<void>
-  resolveConfirmation: (approved: boolean, rejectionMessage?: LooseOptional<string>) => Promise<void>
+  resolveConfirmation: (
+    approved: boolean,
+    rejectionMessage?: LooseOptional<string>,
+    options?: { confirmationCardId?: LooseOptional<string> }
+  ) => Promise<void>
   stopStreaming: () => void
   rewindToMessage: (messageId: string) => Promise<Nullable<ChatMessage>>
 }

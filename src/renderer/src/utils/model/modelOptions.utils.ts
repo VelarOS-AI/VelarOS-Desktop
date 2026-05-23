@@ -1,4 +1,10 @@
 import {
+  OllamaProviderId,
+  resolveOllamaChatModel,
+  resolveOllamaVisibleChatModels,
+} from '@velaros/core/constants/localModelEnv'
+
+import {
   ChatProviderPresets,
   getDefaultProviderRuntimeConfig,
   getModelProviderManifest,
@@ -118,9 +124,7 @@ function resolveRuntimeConfig(
   return mergeChatConfigRuntime(runtimeConfig, config)
 }
 
-export function isProviderRuntimeVisibleInChat(
-  runtimeConfig: AgentProviderRuntimeConfig
-): boolean {
+export function isProviderRuntimeVisibleInChat(runtimeConfig: AgentProviderRuntimeConfig): boolean {
   if (!runtimeConfig.enabled) {
     return false
   }
@@ -128,6 +132,15 @@ export function isProviderRuntimeVisibleInChat(
   const manifest = getModelProviderManifest(runtimeConfig.provider)
   if (manifest.adapterKind === 'custom-js') {
     return !(runtimeConfig.adapter?.source ?? '').isBlank
+  }
+
+  if (runtimeConfig.provider === OllamaProviderId && manifest.apiKeyOptional) {
+    const configuredModel = resolveOllamaChatModel() || runtimeConfig.defaultModel.trim()
+    return (
+      !runtimeConfig.baseURL.isBlank &&
+      !configuredModel.isBlank &&
+      configuredModel !== manifest.defaultModel
+    )
   }
 
   const effectiveApiKey = runtimeConfig.apiKey || manifest.defaultApiKey || ''
@@ -195,10 +208,15 @@ export function buildAvailableProviderModelOptions({
       preset.id,
       runtimeConfig.defaultModel || preset.defaultModel || undefined
     )
-    const modelValues = [
-      CustomModelProviderIds.includes(preset.id) ? defaultModel : '',
-      ...getVisibleProviderModels(preset.id, preset.modelSuggestions),
-    ].filter((model, index, list) => !model.isBlank && list.indexOf(model) === index)
+    const selectedProviderModel =
+      effectiveSelection.provider === preset.id ? effectiveSelection.model : ''
+    const modelValues =
+      preset.id === OllamaProviderId
+        ? resolveOllamaVisibleChatModels(defaultModel, selectedProviderModel)
+        : [
+            CustomModelProviderIds.includes(preset.id) ? defaultModel : '',
+            ...getVisibleProviderModels(preset.id, preset.modelSuggestions),
+          ].filter((model, index, list) => !model.isBlank && list.indexOf(model) === index)
     const baseOptions = modelValues.map((model) => createModelSelectOption(preset.id, model, t))
     const models = buildComposerModelOptions({
       provider: preset.id,

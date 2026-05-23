@@ -34,6 +34,8 @@ interface ChatTranscriptProps {
   getRuntimeCostContexts?: (message: ChatMessage) => ChatTurnContextSnapshot[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  activeUserActionCardId?: LooseOptional<string>
+  onResolveUserActionCard?: (cardId: string) => void | Promise<void>
   onRewindToMessage?: (messageId: string) => Promise<void>
   onTranslateThinkingBlock?: (request: {
     messageId: string
@@ -63,6 +65,8 @@ function ChatTranscript({
   getRuntimeCostContexts,
   onOpenBrowserLink,
   onOpenFileChange,
+  activeUserActionCardId,
+  onResolveUserActionCard,
   onRewindToMessage,
   onTranslateThinkingBlock,
   canRewindToMessage,
@@ -92,6 +96,8 @@ function ChatTranscript({
             runtimeCostContexts={getRuntimeCostContexts?.(message) ?? []}
             onOpenBrowserLink={onOpenBrowserLink}
             onOpenFileChange={onOpenFileChange}
+            activeUserActionCardId={activeUserActionCardId}
+            onResolveUserActionCard={onResolveUserActionCard}
             onRewindToMessage={onRewindToMessage}
             onTranslateThinkingBlock={onTranslateThinkingBlock}
             canRewindToMessage={canRewindToMessage}

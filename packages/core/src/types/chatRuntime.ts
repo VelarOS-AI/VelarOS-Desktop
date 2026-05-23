@@ -2,6 +2,7 @@ import type { ErrorCode } from '../error'
 
 import type { ChatProviderId } from './system'
 import type { TeamExecutionPhase } from './team'
+import type { UserActionCard } from './tool'
 
 export interface StreamPhasePayload {
   kind: 'phase'
@@ -127,6 +128,7 @@ export interface StreamAwaitingConfirmationPayload {
   kind: 'awaiting-confirmation'
   executionId: string
   confirmationMessage: string
+  userActionCard?: UserActionCard
 }
 
 export interface StreamAwaitingInputPayload {
@@ -242,12 +244,14 @@ export const ChatRuntimeEvents = {
 
   awaitingConfirmation(
     executionId: string,
-    confirmationMessage: string
+    confirmationMessage: string,
+    userActionCard?: UserActionCard
   ): StreamAwaitingConfirmationPayload {
     return {
       kind: 'awaiting-confirmation',
       executionId,
       confirmationMessage,
+      userActionCard,
     }
   },
 

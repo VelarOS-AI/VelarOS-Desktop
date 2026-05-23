@@ -1947,13 +1947,6 @@ export const zhCNMessages = {
     description: '当前会话权限已允许这次能力请求。',
     goToSettings: '打开设置',
   },
-  pluginEnableSuggestion: {
-    title: '需要手动开启插件',
-    description: '点击后会把插件加入当前输入框的插件栏，下一条消息生效。',
-    enable: '开启插件',
-    enabled: '已加入',
-    enabledDescription: '插件已加入当前输入框，下一条消息会携带对应能力。',
-  },
   settings: {
     title: '设置',
     tabSystem: '系统',
@@ -2374,6 +2367,7 @@ export const zhCNMessages = {
     toolNames: {
       view_tool_map: '工具地图',
       list_inactive_plugins: '未开启插件',
+      show_user_action_card: '用户动作卡',
       retrieve_chat_context: '取回压缩上下文',
       search_conversation_history: '搜索会话历史',
       read_evidence: '读取上下文证据',
@@ -2517,8 +2511,9 @@ export const zhCNMessages = {
     toolDescriptions: {
       view_tool_map:
         '仅按需分类 id 与工具名；无说明。enable_tool_categories 加载非插件分类后见完整工具 schema；可用 disable_tool_categories 收回。',
-      list_inactive_plugins:
-        '查询当前尚未手动开启的插件和描述；可生成让用户点击开启的卡片，但不会替模型自动启用。',
+      list_inactive_plugins: '查询当前尚未手动开启的插件和描述；只读，不会替模型自动启用。',
+      show_user_action_card:
+        '展示通用用户动作卡片；可由模型决定阻塞或非阻塞，并配置标题、描述、图标和主操作。',
       retrieve_chat_context: '按 [动态检索句柄] 取回已压缩的历史消息或工具结果。',
       search_conversation_history:
         '搜索较早的可见聊天记录，返回匹配消息摘要和可读取的 message handle。',
@@ -2529,7 +2524,7 @@ export const zhCNMessages = {
       enable_tool_categories:
         '向用户申请加载非插件工具分类；Office/Browser/Widget 必须由用户在聊天页手动开启。',
       disable_tool_categories:
-        '卸载已通过 enable_tool_categories 打开的按需工具分类或插件标记；默认类别不可卸，收回后工具从本轮列表移除。',
+        '卸载已加载的按需工具分类或插件标记；默认类别不可卸，收回后工具从本轮列表移除。',
       update_plan: '建立或更新当前多步骤任务的可见执行计划。',
       get_plan: '读取当前可见执行计划和推荐下一步。',
       visualize_read_me: '读取可视化组件的设计与实现指南。',

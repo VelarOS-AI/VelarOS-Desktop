@@ -23,7 +23,7 @@ import type {
   ThinkingDepth,
   WorkspaceTaskTarget,
 } from './team'
-import type { ToolCategoryId, ToolPermission } from './tool'
+import type { ToolCategoryId, ToolPermission, UserActionCard } from './tool'
 
 export interface DebugModelMessage {
   role: string
@@ -175,6 +175,8 @@ export interface ToolConfirmationDecisionOptions {
   requireManualApproval?: boolean
   /** 本次确认的风险等级；默认按低风险处理。 */
   approvalRisk?: ToolApprovalRiskLevel
+  /** 使用通用用户动作卡片渲染本次确认。 */
+  userActionCard?: UserActionCard
 }
 
 export interface ToolExecutionApi {
@@ -301,9 +303,9 @@ export type AgentEvent =
       /** notice 种类 */
       kind:
         | 'capability-auto-approval'
+        | 'user-action-card'
         | 'workspace-auto-approval'
         | 'workspace-switch'
-        | 'plugin-enable-suggestion'
         | 'system-tool-install'
       /** notice 载荷，根据 kind 取不同类型 */
       payload: unknown

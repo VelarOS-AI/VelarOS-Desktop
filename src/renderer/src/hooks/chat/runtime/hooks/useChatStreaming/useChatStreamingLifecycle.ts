@@ -78,6 +78,7 @@ export function useChatStreamingLifecycle({
             lastRunFinishedAt: Date.now(),
             awaitingConfirmationExecutionId: null,
             awaitingConfirmationMessage: null,
+            awaitingConfirmationUserActionCard: null,
             awaitingInputExecutionId: null,
             awaitingInputQuestion: null,
           },

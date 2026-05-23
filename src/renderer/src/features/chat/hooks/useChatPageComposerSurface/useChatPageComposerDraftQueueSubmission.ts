@@ -13,7 +13,7 @@
  *   ├─ useChatPageComposerDraftInteractions
  *   └─ useChatPageComposerRestoreMessage
  */
-import type { ChatMessage, ChatProviderId } from '@shared/types'
+import type { ChatMessage, ChatPromptFeatureId, ChatProviderId } from '@shared/types'
 import { usePromptFeaturesEnabledBridge } from '@hooks/chat/bridges/usePromptFeaturesEnabledBridge'
 import { useWidgetPromptBridge } from '@hooks/chat/bridges/useWidgetPromptBridge'
 import { useChatComposerDraftState } from '@hooks/chat/composer/useChatComposerDraftState'
@@ -133,17 +133,23 @@ export function useChatPageComposerDraftQueueSubmission({
     validateBeforeSend,
   })
 
-  usePromptFeaturesEnabledBridge({
-    onPromptFeaturesEnabled: composerDraft.enablePromptFeatures,
-    sessionId: currentSession.id,
-  })
-
   const { submitComposerDraft, submitAwaitingInput } = useChatComposerSubmission({
     clearPreflightNotice,
     locale,
     onWorkbenchActionDispatched: workbenchActionBridge.markActionRunDispatched,
     sendMessage,
     validateBeforeSend,
+  })
+
+  const handlePromptFeaturesEnabled = useMemoizedFn(
+    async (promptFeatures: ChatPromptFeatureId[]): Promise<void> => {
+      composerDraft.enablePromptFeatures(promptFeatures)
+    }
+  )
+
+  usePromptFeaturesEnabledBridge({
+    onPromptFeaturesEnabled: handlePromptFeaturesEnabled,
+    sessionId: currentSession.id,
   })
 
   const submitQueuedComposerDraft = useMemoizedFn(

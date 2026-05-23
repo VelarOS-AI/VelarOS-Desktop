@@ -56,3 +56,33 @@ test('awaiting confirmation pauses the active stream', () => {
   assert.equal(result.session.runtime.awaitingConfirmationMessage, '确认继续执行吗？')
   assert.equal(result.session.trace.at(-1)?.kind, 'awaiting-confirmation')
 })
+
+test('awaiting confirmation with a user action card keeps the card in the transcript', () => {
+  const result = applyStreamStateToSession(createRunningSession('session-await-card'), {
+    kind: 'awaiting-confirmation',
+    executionId: 'exec-card',
+    confirmationMessage: '开启 Browser Use',
+    userActionCard: {
+      id: 'card-browser',
+      title: '开启 Browser Use',
+      description: '当前任务需要浏览器插件。',
+      tone: 'warning',
+      icon: 'plugin',
+      blocking: true,
+      primaryAction: {
+        kind: 'enable_prompt_features',
+        label: '开启插件',
+        icon: 'confirm',
+        promptFeatures: ['browser'],
+      },
+      createdAt: 1,
+    },
+  })
+
+  const cardBlocks = result.session.messages.flatMap((message) =>
+    message.blocks.filter((block) => block.type === 'user-action-card')
+  )
+
+  assert.equal(result.session.runtime.awaitingConfirmationUserActionCard?.id, 'card-browser')
+  assert.equal(cardBlocks.length, 1)
+})

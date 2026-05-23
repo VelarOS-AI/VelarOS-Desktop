@@ -2013,15 +2013,6 @@ export const enUSMessages = {
     description: 'The current session permission mode allowed this capability request.',
     goToSettings: 'Go to Settings',
   },
-  pluginEnableSuggestion: {
-    title: 'Plugin needs manual enablement',
-    description:
-      'Click to add the plugin to the current composer; it takes effect on the next message.',
-    enable: 'Enable plugin',
-    enabled: 'Added',
-    enabledDescription:
-      'The plugin has been added to the current composer and will be available on the next message.',
-  },
   settings: {
     title: 'Settings',
     tabSystem: 'System',
@@ -2466,6 +2457,7 @@ export const enUSMessages = {
     toolNames: {
       view_tool_map: 'Tool map',
       list_inactive_plugins: 'Inactive plugins',
+      show_user_action_card: 'User action card',
       retrieve_chat_context: 'Retrieve compacted context',
       search_conversation_history: 'Search conversation history',
       read_evidence: 'Read context evidence',
@@ -2610,7 +2602,9 @@ export const enUSMessages = {
       view_tool_map:
         'On-demand category ids and tool names only (no descriptions). Full definitions appear after enabling non-plugin categories with enable_tool_categories; use disable_tool_categories to unload.',
       list_inactive_plugins:
-        'List manually disabled plugins with descriptions and optionally show a user-clickable enable card; it never enables plugins automatically.',
+        'List manually disabled plugins with descriptions; read-only and never enables plugins automatically.',
+      show_user_action_card:
+        'Show a generic user action card; the model configures blocking/non-blocking behavior, copy, icons, and primary action.',
       retrieve_chat_context:
         'Retrieve a compacted historical message or tool result by Dynamic Context Handle.',
       search_conversation_history:
@@ -2624,7 +2618,7 @@ export const enUSMessages = {
       enable_tool_categories:
         'Ask the user to enable non-plugin tool categories. Office/Browser/Widget must be enabled manually from the chat UI.',
       disable_tool_categories:
-        'Unload on-demand tool categories or plugin markers opened via enable_tool_categories; default categories stay protected and tools drop from the active tool list.',
+        'Unload enabled on-demand tool categories or plugin markers; default categories stay protected and tools drop from the active tool list.',
       update_plan: 'Create or update the visible plan for a multi-step task.',
       get_plan: 'Read the current visible plan and recommended next step.',
       visualize_read_me: 'Read design and implementation guidance for visual widgets.',

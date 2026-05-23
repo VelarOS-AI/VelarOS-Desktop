@@ -60,6 +60,7 @@ function createSession(
       lastRunFinishedAt: null,
       awaitingConfirmationExecutionId: null,
       awaitingConfirmationMessage: null,
+      awaitingConfirmationUserActionCard: null,
       awaitingInputExecutionId: null,
       awaitingInputQuestion: null,
       stickyDockItems: [],

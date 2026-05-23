@@ -10,6 +10,7 @@ import type {
   ExecutionTaskRecord,
   StreamTurnContextPayload,
   ToolExecutionPlanUpdate,
+  UserActionCard,
   WorkflowType,
 } from '@velaros/core/types'
 
@@ -193,12 +194,17 @@ class ExecutionRecords {
   }
 
   /** 标记执行正在等待用户确认。 */
-  public setAwaitingConfirmation(executionId: string, message: string): ExecutionRecord {
+  public setAwaitingConfirmation(
+    executionId: string,
+    message: string,
+    userActionCard?: UserActionCard
+  ): ExecutionRecord {
     return this.patchExecution(executionId, (current) => ({
       ...current,
       awaitingConfirmation: {
         message,
         askedAt: Date.now(),
+        userActionCard,
       },
       updatedAt: Date.now(),
     }))

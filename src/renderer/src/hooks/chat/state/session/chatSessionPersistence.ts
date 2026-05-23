@@ -20,6 +20,7 @@ import type {
   ChatProviderId,
   SessionPermissionApprovalMode,
   ThinkingDepth,
+  UserActionCard,
   WorkspaceAutoApprovalNotice,
 } from '@shared/types'
 
@@ -138,6 +139,18 @@ function sanitizeStickyDockItems(raw: unknown): StickyDockItem[] {
         createdAt:isNumber(rec.createdAt) ? rec.createdAt : Date.now(),
         summary: rec.summary,
       })
+      continue
+    }
+    if (rec.kind === 'user-action-card' && isString(rec.id) && rec.card) {
+      const card = rec.card as UserActionCard
+      if (isString(card.id) && isString(card.title)) {
+        next.push({
+          kind: 'user-action-card',
+          id: rec.id,
+          createdAt: isNumber(rec.createdAt) ? rec.createdAt : (card.createdAt ?? Date.now()),
+          card,
+        })
+      }
     }
   }
   return next
@@ -203,6 +216,7 @@ function normalizeRestoredRuntime(
     connectionRetryMessage: null,
     awaitingConfirmationExecutionId: null,
     awaitingConfirmationMessage: null,
+    awaitingConfirmationUserActionCard: null,
     awaitingInputExecutionId: null,
     awaitingInputQuestion: null,
   }

@@ -94,7 +94,10 @@ interface UseChatExecutionSendMessageParams {
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
   updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
   markSessionStreaming: (sessionId: string, streaming: boolean) => void
-  setPendingClientRequest: (sessionId: string, request: Nullable<ReturnType<typeof serializeMessages>>) => void
+  setPendingClientRequest: (
+    sessionId: string,
+    request: Nullable<ReturnType<typeof serializeMessages>>
+  ) => void
   handleExecutionFailureForSession: (sessionId: string, error: unknown) => void
 }
 
@@ -118,6 +121,8 @@ export function useChatExecutionSendMessage({
     const hasAttachments =
       !submission.attachments.isEmpty ||
       (!!submission.serialized.imageAttachments && !submission.serialized.imageAttachments.isEmpty)
+    const hasSerializedText = !submission.serialized.textBlocks.isEmpty
+    const shouldAppendUserMessage = !normalizedText.isBlank || hasAttachments || hasSerializedText
 
     const orphanStreamClaim =
       currentSession.isStreaming &&
@@ -144,7 +149,7 @@ export function useChatExecutionSendMessage({
 
     const hasActiveStream = streamingRef.current && !streamClaimIsStale
     if (hasActiveStream && !isAwaitingInputRunStatus(sessionForStreamingChecks.runtime.status)) {
-      if (normalizedText.isBlank && !hasAttachments && submission.serialized.textBlocks.isEmpty) {
+      if (!shouldAppendUserMessage) {
         return
       }
 
@@ -188,7 +193,7 @@ export function useChatExecutionSendMessage({
       return
     }
 
-    if (normalizedText.isBlank && !hasAttachments && submission.serialized.textBlocks.isEmpty) {
+    if (!shouldAppendUserMessage) {
       return
     }
 
@@ -238,8 +243,8 @@ export function useChatExecutionSendMessage({
       promptFeatures: submission.promptFeatures,
       orchestratorMode: submission.orchestratorMode,
       selectedSkillIds: submission.selectedSkillIds,
-      agentSurfaceId: (toNullable(submission.agentSurfaceId)),
-      developerContext: (toNullable(submission.developerContext)),
+      agentSurfaceId: toNullable(submission.agentSurfaceId),
+      developerContext: toNullable(submission.developerContext),
     }).catch((error) => {
       setPendingClientRequest(sessionId, null)
       handleExecutionFailureForSession(sessionId, error)
