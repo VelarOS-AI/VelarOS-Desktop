@@ -15,7 +15,11 @@ import type {
 import { type AutoVerificationToolContext, tickLoopReminders } from '../coding'
 
 import type { CodingContextSignals } from './CodingContext'
-import type { AgentHistoryHelper, AgentHistoryToolContext } from './history'
+import {
+  type AgentHistoryHelper,
+  type AgentHistoryToolContext,
+  createInternalFollowUpMessage,
+} from './history'
 import {
   AgentLoopHistoryManager,
   type AgentLoopRuntime,
@@ -156,10 +160,6 @@ interface ExecuteQueryLoopArgs<
   systemConfig: SystemConfig
   /** 收集父/子任务相关的代码上下文信号。 */
   collectCodingContextSignals: (messages: ModelMessage[]) => Promise<Nullable<TSignals>>
-}
-
-function createInternalLoopMessage(content: string): ModelMessage {
-  return { role: 'system', content }
 }
 
 /**
@@ -357,7 +357,7 @@ class QueryLoop<
         })
         if (finishingReminders.length > 0) {
           for (const reminder of finishingReminders) {
-            history.push(createInternalLoopMessage(reminder))
+            history.push(createInternalFollowUpMessage(reminder))
           }
           if (reminderStepsRefunded < MaxFinishingReminderRefunds) {
             reminderStepsRefunded += 1
@@ -388,7 +388,7 @@ class QueryLoop<
         autoVerificationMode: args.systemConfig.autoVerificationMode,
       })
       for (const reminder of afterToolReminders) {
-        history.push(createInternalLoopMessage(reminder))
+        history.push(createInternalFollowUpMessage(reminder))
       }
     }
 

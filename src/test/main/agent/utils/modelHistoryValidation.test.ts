@@ -5,6 +5,8 @@ import { test } from 'bun:test'
 
 import {
   assertValidModelHistoryForProvider,
+  createInternalFollowUpMessage,
+  sanitizeHistoryForProvider,
   validateModelHistoryForProvider,
 } from '@velaros/agent-runtime'
 
@@ -125,6 +127,54 @@ test('assertValidModelHistoryForProvider rejects missing tool results before sen
       error.message.includes('模型上下文本地校验失败') &&
       error.message.includes('缺少紧随其后的 tool-result'),
   )
+})
+
+test('assertValidModelHistoryForProvider rejects assistant or system prefill before send', () => {
+  assert.throws(
+    () =>
+      assertValidModelHistoryForProvider(
+        [
+          { role: 'user', content: '开始' },
+          { role: 'assistant', content: '完成。' },
+        ],
+        { phase: 'stream', turn: 3 }
+      ),
+    (error: unknown) =>
+      error instanceof AppError &&
+      error.code === 'VALIDATION' &&
+      error.message.includes('assistant/system 消息收尾') &&
+      error.message.includes('assistant prefill')
+  )
+
+  assert.throws(
+    () =>
+      assertValidModelHistoryForProvider(
+        [
+          { role: 'user', content: '开始' },
+          { role: 'system', content: '请继续检查。' },
+        ],
+        { phase: 'stream', turn: 3 }
+      ),
+    (error: unknown) =>
+      error instanceof AppError &&
+      error.code === 'VALIDATION' &&
+      error.message.includes('assistant/system 消息收尾')
+  )
+})
+
+test('sanitizeHistoryForProvider downgrades internal system follow-up for provider compatibility', () => {
+  const history: ModelMessage[] = [
+    { role: 'user', content: '开始' },
+    createInternalFollowUpMessage('请检查刚才的改动。'),
+  ]
+
+  const providerHistory = sanitizeHistoryForProvider(history, 'stream', 3)
+
+  assert.equal(history.at(-1)?.role, 'system')
+  assert.equal(providerHistory.at(-1)?.role, 'user')
+  assert.match(String(providerHistory.at(-1)?.content), /<sys_note/)
+  assert.match(String(providerHistory.at(-1)?.content), /role="system"/)
+  assert.match(String(providerHistory.at(-1)?.content), /请检查刚才的改动/)
 })
 
 test('validateModelHistoryForProvider rejects orphan tool results', () => {

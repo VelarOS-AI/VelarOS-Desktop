@@ -96,21 +96,16 @@ function getPromptPriorityTier(priority: number): 'P0' | 'P1' | 'P2' | 'P3' {
 function formatPromptSegment(part: PromptContribution): string {
   const attributes = [
     ['id', part.id],
-    part.label ? ['label', part.label] : null,
-    ['source', part.source],
-    ['stability', part.stability],
-    ['priority', String(part.priority)],
+    ['src', part.source],
+    ['st', part.stability],
+    ['p', String(part.priority)],
     ['tier', getPromptPriorityTier(part.priority)],
   ]
     .filter(isPresent)
     .map(([key, value]) => `${key}="${escapeXmlAttribute(value)}"`)
     .join(' ')
 
-  return [
-    `  <prompt_segment ${attributes}>`,
-    wrapCdata(part.text),
-    '  </prompt_segment>',
-  ].join('\n')
+  return [`  <seg ${attributes}>`, wrapCdata(part.text), '  </seg>'].join('\n')
 }
 
 function formatPromptLayer(args: {
@@ -119,9 +114,9 @@ function formatPromptLayer(args: {
   parts: PromptContribution[]
 }): string {
   return [
-    `<prompt_layer name="${args.name}" cacheable="${args.cacheable}" ordering="priority-asc">`,
+    `<layer name="${args.name}" cache="${args.cacheable ? 1 : 0}">`,
     ...args.parts.map((part) => formatPromptSegment(part)),
-    '</prompt_layer>',
+    '</layer>',
   ].join('\n')
 }
 
@@ -130,12 +125,8 @@ function buildStructuredSystemPrompt(args: {
   dynamicParts: PromptContribution[]
 }): { systemPrompt: string; stableCutoff: number } {
   const header = [
-    '<system_prompt format="structured-xml" version="2">',
-    '<assembly_contract>',
-    '  <rule>Prompt is assembled from explicit layers and segments. Lower numeric priority means higher precedence inside the same layer.</rule>',
-    '  <rule>Segments marked tier="P0" are critical and override lower-priority guidance when instructions conflict.</rule>',
-    '  <rule>Stable segments are cacheable baseline policy; dynamic segments describe this turn and current runtime state.</rule>',
-    '</assembly_contract>',
+    '<sp v="2">',
+    '<rules>Lower p=higher priority. P0 wins conflicts. stable=baseline/cacheable; dynamic=current turn.</rules>',
   ].join('\n')
   const stablePrefix = [
     header,
@@ -143,7 +134,7 @@ function buildStructuredSystemPrompt(args: {
   ].join('\n')
 
   if (args.dynamicParts.isEmpty) {
-    const systemPrompt = `${stablePrefix}\n</system_prompt>`
+    const systemPrompt = `${stablePrefix}\n</sp>`
     return { systemPrompt, stableCutoff: systemPrompt.length }
   }
 
@@ -151,7 +142,7 @@ function buildStructuredSystemPrompt(args: {
     systemPrompt: [
       stablePrefix,
       formatPromptLayer({ name: 'dynamic', cacheable: false, parts: args.dynamicParts }),
-      '</system_prompt>',
+      '</sp>',
     ].join('\n'),
     stableCutoff: stablePrefix.length,
   }

@@ -26,6 +26,14 @@ export {
   AgentHistorySummaryHighlightHelper as SummaryHighlights,
 } from './highlights'
 export {
+  buildInternalFollowUpContent,
+  createInternalFollowUpMessage,
+  InternalFollowUpPrefix,
+  InternalFollowUpTagName,
+  isInternalFollowUpMessage,
+  mapInternalFollowUpsForProvider,
+} from './internalMessages'
+export {
   AgentHistoryMessageHelper,
   AgentHistoryMessageHelper as HistoryMessages,
 } from './messages'

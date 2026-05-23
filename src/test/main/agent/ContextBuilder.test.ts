@@ -32,16 +32,16 @@ test('ContextBuilder assembles built-in, registered, dynamic, and user prompt se
   assert.match(context.systemPrompt, /runtime prompt/)
   assert.match(context.systemPrompt, /可视化与富输出/)
   assert.match(context.systemPrompt, /用户附加提示词：\nuser preference/)
-  assert.match(context.systemPrompt, /<system_prompt format="structured-xml" version="2">/)
-  assert.match(context.systemPrompt, /<prompt_layer name="stable" cacheable="true"/)
-  assert.match(context.systemPrompt, /<prompt_layer name="dynamic" cacheable="false"/)
+  assert.match(context.systemPrompt, /<sp v="2">/)
+  assert.match(context.systemPrompt, /<layer name="stable" cache="1"/)
+  assert.match(context.systemPrompt, /<layer name="dynamic" cache="0"/)
   assert.match(
     context.systemPrompt,
-    /<prompt_segment id="core\.identity" label="Identity" source="built-in" stability="stable" priority="0" tier="P0">/
+    /<seg id="core\.identity" src="built-in" st="stable" p="0" tier="P0">/
   )
   assert.match(
     context.systemPrompt,
-    /<prompt_segment id="inline\.runtime-state" label="runtime-state" source="inline" stability="dynamic" priority="5000" tier="P3">/
+    /<seg id="inline\.runtime-state" src="inline" st="dynamic" p="5000" tier="P3">/
   )
   assert.ok(context.stableCutoff < context.systemPrompt.length)
   assert.deepEqual(

@@ -29,7 +29,11 @@ import {
 } from '../tools'
 
 import type { CodingContextSignals } from './CodingContext'
-import type { AgentHistoryHelper, AgentTurnToolExecutor } from './history'
+import {
+  type AgentHistoryHelper,
+  type AgentTurnToolExecutor,
+  createInternalFollowUpMessage,
+} from './history'
 import {
   AgentLoopHistoryManager,
   type AgentLoopRuntime,
@@ -195,10 +199,6 @@ interface ExecuteSoloModeStreamLoopArgs<
 type SoloModeStreamLoopResult =
   | { status: 'completed' }
   | { status: 'aborted' | 'max-steps' | 'error' }
-
-function createInternalLoopMessage(content: string): ModelMessage {
-  return { role: 'system', content }
-}
 
 /**
  * Solo 模式流式 Agent loop。
@@ -412,7 +412,7 @@ class SoloStreamLoop<
             autoVerificationMode: args.systemConfig.autoVerificationMode,
           })
           for (const reminder of afterToolReminders) {
-            args.history.push(createInternalLoopMessage(reminder))
+            args.history.push(createInternalFollowUpMessage(reminder))
           }
           args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
           this.log.debug('turn end', { turn })
@@ -429,7 +429,7 @@ class SoloStreamLoop<
         })
         if (finishingReminders.length > 0) {
           for (const reminder of finishingReminders) {
-            args.history.push(createInternalLoopMessage(reminder))
+            args.history.push(createInternalFollowUpMessage(reminder))
           }
           args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
           this.log.debug('turn end with post-edit reminder', { turn })
@@ -445,7 +445,7 @@ class SoloStreamLoop<
 
         if (verificationGate.followupMessage) {
           // 自动验证 gate 需要模型继续修复/解释时，作为内部系统消息追加并继续下一轮。
-          args.history.push(createInternalLoopMessage(verificationGate.followupMessage))
+          args.history.push(createInternalFollowUpMessage(verificationGate.followupMessage))
           args.events.emitRuntime(ChatRuntimeEvents.turnEnd(turn))
           this.log.debug('turn blocked by verification gate', { turn })
           continue

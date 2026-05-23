@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { mapInternalFollowUpsForProvider } from './internalMessages'
 import {
   sanitizeModelHistory,
   type SanitizeModelHistoryOptions,
@@ -45,7 +46,8 @@ function sanitizeHistoryForProvider(
     history.splice(0, history.length, ...sanitization.history)
   }
 
-  const providerHistory = history
+  const providerMapping = mapInternalFollowUpsForProvider(history)
+  const providerHistory = providerMapping.history
   assertValidModelHistory(providerHistory, { phase, turn })
   return providerHistory
 }

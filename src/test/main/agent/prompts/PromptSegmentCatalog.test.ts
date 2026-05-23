@@ -105,9 +105,14 @@ test('createRuntimePromptSegments injects development P0 tool quality guidance o
   assert.ok(developmentSegment)
   assert.match(developmentSegment.text, /开发环境 P0/)
   assert.match(developmentSegment.text, /工具\/系统能力需要优化/)
-  assert.match(developmentSegment.text, /必须停止当前原任务/)
-  assert.match(developmentSegment.text, /禁止通过替代工具、shell、脚本/)
-  assert.match(developmentSegment.text, /统一注册、分发、参数校验、错误包装层/)
+  assert.match(developmentSegment.text, /停止原任务/)
+  assert.match(developmentSegment.text, /禁止替代工具、shell、脚本/)
+  assert.match(developmentSegment.text, /统一注册\/分发\/参数校验\/错误包装/)
+  assert.match(developmentSegment.text, /非阻断/)
+  assert.match(developmentSegment.text, /主动审计系统提示词质量/)
+  assert.match(developmentSegment.text, /包括但不限于/)
+  assert.match(developmentSegment.text, /提示词优化建议/)
+  assert.match(developmentSegment.text, /问题位置\/类型、影响、修改建议和预期收益/)
 })
 
 test('createRuntimePromptSegments only injects plan maintenance after explicit plan intent', () => {

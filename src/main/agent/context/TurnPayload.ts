@@ -1,6 +1,6 @@
 import type { ModelMessage } from 'ai'
 
-import { isToolCategoryAvailable } from '@velaros/agent-runtime'
+import { isInternalFollowUpMessage, isToolCategoryAvailable } from '@velaros/agent-runtime'
 
 import type {
   PromptSegmentTrace,
@@ -70,10 +70,12 @@ class TurnPayload {
       promptSegments,
       skippedPromptSegments,
       recalledMemories: recalledMemories ?? [],
-      messages: history.map((message) => ({
-        role: message.role,
-        content: this.serializeDebugContent(message.content),
-      })),
+      messages: history
+        .filter((message) => !isInternalFollowUpMessage(message))
+        .map((message) => ({
+          role: message.role,
+          content: this.serializeDebugContent(message.content),
+        })),
       allowedTools: visibleTools,
       enabledToolCategories: visibleCategories,
     }

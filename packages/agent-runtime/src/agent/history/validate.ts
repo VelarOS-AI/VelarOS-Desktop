@@ -200,6 +200,17 @@ export function assertValidModelHistory(
   options: AssertValidModelHistoryOptions
 ): void {
   const validation = validateModelHistory(history)
+  const lastMessage = history.at(-1)
+  if (lastMessage?.role === 'assistant' || lastMessage?.role === 'system') {
+    validation.issues.push({
+      messageIndex: history.length - 1,
+      role: lastMessage.role,
+      message:
+        '模型请求历史不能以 assistant/system 消息收尾；内部续跑提醒必须作为 user/tool 后续输入发送，避免触发 provider assistant prefill 错误',
+    })
+    validation.valid = false
+  }
+
   if (validation.valid) {
     return
   }
