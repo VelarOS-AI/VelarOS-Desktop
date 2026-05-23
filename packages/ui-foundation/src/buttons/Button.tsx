@@ -25,10 +25,15 @@ const buttonVariants = cva('velar-button', {
       'icon-sm': 'velar-button-size-icon-sm',
       'icon-lg': 'velar-button-size-icon-lg',
     },
+    hoverBackground: {
+      true: null,
+      false: 'velar-button-hover-background-none',
+    },
   },
   defaultVariants: {
     variant: 'default',
     size: 'default',
+    hoverBackground: true,
   },
 })
 
@@ -40,7 +45,16 @@ export interface ButtonProps
 
 export const Button = memo(
   forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-    { active = false, className, variant, size, asChild = false, type, ...props },
+    {
+      active = false,
+      className,
+      hoverBackground,
+      variant,
+      size,
+      asChild = false,
+      type,
+      ...props
+    },
     ref
   ): React.ReactElement {
     const Comp = asChild ? Slot : 'button'
@@ -51,7 +65,7 @@ export const Button = memo(
         data-variant={variant}
         data-size={size}
         data-active={active ? 'true' : undefined}
-        className={cn(buttonVariants({ variant, size }), className)}
+        className={cn(buttonVariants({ variant, size, hoverBackground }), className)}
         // Default type avoids implicit submit inside <form>; pass type="submit" when needed.
         {...(asChild ? (!isPresent(type) ? {} : { type }) : { type: type ?? 'button' })}
         {...props}

@@ -14,16 +14,19 @@ import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 interface WorkbenchChatPanelProps {
   projectRoot: string
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
 }
 
 interface WorkbenchChatSessionPanelProps {
   projectRoot: string
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
 }
 
 function WorkbenchChatSessionPanel({
   projectRoot,
   onOpenFileChange,
+  onReviewFileChanges,
 }: WorkbenchChatSessionPanelProps): ReactElement {
   const { composer, conversation, execution, session } = useWorkbenchAgentSurface({ projectRoot })
 
@@ -40,6 +43,7 @@ function WorkbenchChatSessionPanel({
       workspaceVersion={session.workspaceVersion}
       variant="side"
       onOpenFileChange={onOpenFileChange}
+      onReviewFileChanges={onReviewFileChanges}
       onResolveConfirmation={(approved, rejectionMessage, options) => {
         void execution.resolveConfirmation(approved, rejectionMessage, options)
       }}
@@ -56,6 +60,7 @@ function WorkbenchChatSessionPanel({
 export function WorkbenchChatPanel({
   projectRoot,
   onOpenFileChange,
+  onReviewFileChanges,
 }: WorkbenchChatPanelProps): ReactElement {
   const { t } = useI18n()
   const { currentSession, ensureSessionKind } = useChat()
@@ -83,6 +88,7 @@ export function WorkbenchChatPanel({
           <WorkbenchChatSessionPanel
             projectRoot={projectRoot}
             onOpenFileChange={onOpenFileChange}
+            onReviewFileChanges={onReviewFileChanges}
           />
         ) : (
           <div className={styles.workbenchChatLoading}>

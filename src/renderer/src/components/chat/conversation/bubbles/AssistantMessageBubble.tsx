@@ -62,6 +62,7 @@ export function AssistantMessageBubble({
   runtimeCostContexts = [],
   onOpenBrowserLink,
   onOpenFileChange,
+  onReviewFileChanges,
   activeUserActionCardId,
   onResolveUserActionCard,
   onTranslateThinkingBlock,
@@ -85,6 +86,7 @@ export function AssistantMessageBubble({
   runtimeCostContexts?: ChatTurnContextSnapshot[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   activeUserActionCardId?: LooseOptional<string>
   onResolveUserActionCard?: (cardId: string) => void | Promise<void>
   onTranslateThinkingBlock?: (request: {
@@ -197,6 +199,7 @@ export function AssistantMessageBubble({
               sessionId={sessionId}
               formatPathForDisplay={formatMessagePathForDisplay}
               onOpenEntry={onOpenFileChange}
+              onReviewEntries={onReviewFileChanges}
             />
           )}
 

@@ -70,6 +70,7 @@ import { WorkbenchChatPanel } from '@/features/workbench/components/chat/Workben
 import { EditorPanel } from '@/features/workbench/components/editor/EditorPanel'
 import { WorkbenchSettingsDialog } from '@/features/workbench/components/settings/WorkbenchSettingsDialog'
 import type { BottomTool } from '@/features/workbench/components/terminal/CommandPanel'
+import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
 import {
   clearWorkbenchProjectAiIndexDecision,
   getWorkbenchProjectAiIndexDecision,
@@ -175,6 +176,34 @@ function buildLightTabFromReadFile(file: WorkbenchReadFileResult): WorkbenchLigh
     totalLines: file.totalLines,
     truncated: file.truncated,
   }
+}
+
+function findFileChangeReviewItem({
+  activeProjectRoot,
+  changeItems,
+  entries,
+}: {
+  activeProjectRoot: string
+  changeItems: WorkbenchGitChangeItem[]
+  entries: FileChangeSummaryListEntry[]
+}): Nullable<WorkbenchGitChangeItem> {
+  const activeRoot = normalizeWorkspaceRoot(activeProjectRoot)
+
+  for (const entry of [...entries].reverse()) {
+    const entryRoot = normalizeWorkspaceRoot(entry.rootPath)
+    if (entryRoot && entryRoot !== activeRoot) {
+      continue
+    }
+
+    const item = changeItems.find(
+      (candidate) => candidate.path === entry.path || candidate.originalPath === entry.path
+    )
+    if (item) {
+      return item
+    }
+  }
+
+  return null
 }
 
 function ProjectAiIndexDetailsDialog({
@@ -594,6 +623,31 @@ function StandaloneWorkbenchPage({
         title: translate.tLatest.current('workbench.readFileFailed'),
         description: appError.message,
       })
+    }
+  }
+
+  async function handleWorkbenchChatFileChangesReview(
+    entries: FileChangeSummaryListEntry[]
+  ): Promise<void> {
+    const activeProject = workbench.activeProject
+    if (!activeProject || entries.isEmpty) {
+      return
+    }
+
+    const item = findFileChangeReviewItem({
+      activeProjectRoot: activeProject.rootPath,
+      changeItems: gitState.changeItems,
+      entries,
+    })
+
+    if (item) {
+      editorNavigation.openDiff(item)
+      return
+    }
+
+    const fallbackEntry = toNullable(entries[entries.length - 1])
+    if (fallbackEntry) {
+      await handleWorkbenchChatFileChangeOpen(fallbackEntry)
     }
   }
 
@@ -1022,6 +1076,9 @@ function StandaloneWorkbenchPage({
                   <WorkbenchChatPanel
                     projectRoot={workbench.activeProject.rootPath}
                     onOpenFileChange={(entry) => void handleWorkbenchChatFileChangeOpen(entry)}
+                    onReviewFileChanges={(entries) =>
+                      void handleWorkbenchChatFileChangesReview(entries)
+                    }
                   />
                 ) : surface.activeRightTool === 'outline' ? (
                   <CodeInsightPanel

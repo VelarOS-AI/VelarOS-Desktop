@@ -835,6 +835,7 @@ export const enUSMessages = {
     fileChangeSummaryFilesChanged: '{count} files changed',
     fileChangeSummaryUndoAll: 'Undo',
     fileChangeSummaryRestoreAll: 'Restore',
+    fileChangeSummaryReview: 'Review',
     fileChangeSummaryLoading: 'Loading change summary…',
     fileChangeSummaryUnavailable: 'Failed to load change summary',
     fileChangeSummaryUndoErrorTitle: 'Failed to undo file changes',

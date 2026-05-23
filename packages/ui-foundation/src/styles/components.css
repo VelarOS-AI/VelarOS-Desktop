@@ -149,7 +149,8 @@
 
 .velar-button-variant-default {
   @apply border-transparent text-white;
-  background: linear-gradient(180deg, #232323 0%, #111111 100%);
+  --velar-button-base-background: linear-gradient(180deg, #232323 0%, #111111 100%);
+  background: var(--velar-button-base-background);
 }
 
 .velar-button-variant-default:hover {
@@ -158,11 +159,14 @@
 
 .velar-button-variant-destructive {
   @apply border-transparent text-white;
-  background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+  --velar-button-base-background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+  background: var(--velar-button-base-background);
 }
 
 .velar-button-variant-destructive-outline {
-  @apply bg-transparent shadow-none;
+  @apply shadow-none;
+  --velar-button-base-background: transparent;
+  background: var(--velar-button-base-background);
   color: var(--destructive);
   border: 1px solid rgba(220, 38, 38, 0.42);
 }
@@ -174,7 +178,9 @@
 }
 
 .velar-button-variant-destructive-ghost {
-  @apply border-transparent bg-transparent shadow-none;
+  @apply border-transparent shadow-none;
+  --velar-button-base-background: transparent;
+  background: var(--velar-button-base-background);
   color: var(--destructive);
 }
 
@@ -184,7 +190,9 @@
 }
 
 .velar-button-variant-outline {
-  @apply bg-white/88 text-foreground;
+  @apply text-foreground;
+  --velar-button-base-background: rgb(255 255 255 / 0.88);
+  background: var(--velar-button-base-background);
   border-color: rgba(15, 15, 15, 0.09);
 }
 
@@ -194,7 +202,8 @@
 
 .velar-button-variant-secondary {
   @apply text-foreground;
-  background: rgba(17, 17, 17, 0.05);
+  --velar-button-base-background: rgba(17, 17, 17, 0.05);
+  background: var(--velar-button-base-background);
   border-color: transparent;
 }
 
@@ -203,7 +212,9 @@
 }
 
 .velar-button-variant-ghost {
-  @apply border-transparent bg-transparent text-muted-foreground shadow-none;
+  @apply border-transparent text-muted-foreground shadow-none;
+  --velar-button-base-background: transparent;
+  background: var(--velar-button-base-background);
 }
 
 .velar-button-variant-ghost:hover {
@@ -212,11 +223,17 @@
 }
 
 .velar-button-variant-link {
-  @apply border-transparent bg-transparent p-0 text-foreground shadow-none;
+  @apply border-transparent p-0 text-foreground shadow-none;
+  --velar-button-base-background: transparent;
+  background: var(--velar-button-base-background);
 }
 
 .velar-button-variant-link:hover {
   color: var(--foreground-secondary);
+}
+
+.velar-button.velar-button-hover-background-none:hover {
+  background: var(--velar-button-base-background, transparent);
 }
 
 .velar-button-size-default {

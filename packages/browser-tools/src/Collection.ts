@@ -32,6 +32,8 @@ export const browserTools = {
   browser_scroll_page: browserInteractionTools.browser_scroll_page,
   browser_query_elements: browserInspectionTools.browser_query_elements,
   browser_get_page_diagnostics: browserInspectionTools.browser_get_page_diagnostics,
+  /** 精确查询元素视口坐标，用于坐标点击前定位。 */
+  browser_get_element_bounds: browserInspectionTools.browser_get_element_bounds,
   browser_type_text: browserInteractionTools.browser_type_text,
   browser_press_key: browserInteractionTools.browser_press_key,
   browser_move_mouse: browserInteractionTools.browser_move_mouse,

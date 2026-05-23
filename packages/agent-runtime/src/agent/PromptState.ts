@@ -264,6 +264,7 @@ class PromptStateBuilder {
       roleLabel: roleResolution.label,
       workflowType: roleResolution.workflowType,
       thinkingDepth: normalizedThinkingDepth,
+      developmentModeActive: process.env.NODE_ENV === 'development',
       developerContext: toNullable(toolContext.developerContext),
       agentSurfaceId: toolContext.agentSurfaceId ?? 'chat',
       browserModeActive,

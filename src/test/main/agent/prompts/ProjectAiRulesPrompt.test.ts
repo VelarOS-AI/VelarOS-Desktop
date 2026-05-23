@@ -29,6 +29,7 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     agentSurfaceId: 'chat',
     workflowType: 'coding-task',
     thinkingDepth: 'balanced',
+    developmentModeActive: false,
     developerContext: null,
     browserModeActive: false,
     browserUrl: null,

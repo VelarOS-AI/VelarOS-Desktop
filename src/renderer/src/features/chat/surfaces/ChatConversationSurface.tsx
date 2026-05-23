@@ -32,6 +32,7 @@ interface ChatConversationSurfaceProps {
   workspaceControl?: ComponentProps<typeof ChatLandingPane>['workspaceControl']
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onResolveConfirmation?: (
     approved: boolean,
     rejectionMessage?: LooseOptional<string>,
@@ -61,6 +62,7 @@ export function ChatConversationSurface({
   workspaceControl,
   onOpenBrowserLink,
   onOpenFileChange,
+  onReviewFileChanges,
   onResolveConfirmation,
   onSubmitInput,
   onRewindToMessage,
@@ -92,6 +94,7 @@ export function ChatConversationSurface({
       variant={variant}
       onOpenBrowserLink={onOpenBrowserLink}
       onOpenFileChange={onOpenFileChange}
+      onReviewFileChanges={onReviewFileChanges}
       onResolveConfirmation={onResolveConfirmation}
       onSubmitInput={onSubmitInput}
       onRewindToMessage={onRewindToMessage}

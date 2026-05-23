@@ -15,6 +15,7 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     agentSurfaceId: 'chat',
     workflowType: 'chat',
     thinkingDepth: 'balanced',
+    developmentModeActive: false,
     developerContext: null,
     browserModeActive: false,
     browserUrl: null,
@@ -85,6 +86,29 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     ...overrides,
   }
 }
+
+test('createRuntimePromptSegments injects development P0 tool quality guidance only in development mode', () => {
+  const productionRegistry = new PromptRegistry(createRuntimePromptSegments(createSnapshot()))
+  const productionSegment = productionRegistry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.development-tool-quality-p0')
+
+  assert.equal(productionSegment, undefined)
+
+  const developmentRegistry = new PromptRegistry(
+    createRuntimePromptSegments(createSnapshot({ developmentModeActive: true }))
+  )
+  const developmentSegment = developmentRegistry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.development-tool-quality-p0')
+
+  assert.ok(developmentSegment)
+  assert.match(developmentSegment.text, /开发环境 P0/)
+  assert.match(developmentSegment.text, /工具\/系统能力需要优化/)
+  assert.match(developmentSegment.text, /必须停止当前原任务/)
+  assert.match(developmentSegment.text, /禁止通过替代工具、shell、脚本/)
+  assert.match(developmentSegment.text, /统一注册、分发、参数校验、错误包装层/)
+})
 
 test('createRuntimePromptSegments only injects plan maintenance after explicit plan intent', () => {
   const withoutPlanIntent = new PromptRegistry(createRuntimePromptSegments(createSnapshot()))

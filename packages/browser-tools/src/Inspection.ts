@@ -203,6 +203,47 @@ const browserGetPageDiagnostics: VelaTool<{
   },
 }
 
+/** 查询 CSS selector 匹配的第一个元素的精确视口坐标（getBoundingClientRect）。 */
+const browserGetElementBounds: VelaTool<{
+  selector: string
+}> = {
+  description:
+    '查询当前页面中 CSS selector 匹配的第一个元素的精确视口坐标。' +
+    '通过 getBoundingClientRect() 返回元素的 x、y、width、height 以及中心点坐标 centerX/centerY；' +
+    '适合在坐标点击前精确定位元素，避免依赖截图猜坐标。' +
+    '若 selector 未匹配到任何元素，返回 found: false。',
+  schema: z.object({
+    selector: z.string().min(1).max(1000).describe('要查询的 CSS selector'),
+  }),
+  permissions: ['network'],
+  capabilities: BrowserObserveCapability,
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => true,
+  execute: async ({ selector }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    return ctx.browser.evaluateScript({
+      script: [
+        'const el = document.querySelector(' + JSON.stringify(selector) + ');',
+        'if (!el) return { found: false, selector: ' + JSON.stringify(selector) + ' };',
+        'const r = el.getBoundingClientRect();',
+        'return {',
+        '  found: true,',
+        '  selector: ' + JSON.stringify(selector) + ',',
+        '  x: Math.round(r.x),',
+        '  y: Math.round(r.y),',
+        '  width: Math.round(r.width),',
+        '  height: Math.round(r.height),',
+        '  centerX: Math.round(r.x + r.width / 2),',
+        '  centerY: Math.round(r.y + r.height / 2),',
+        '};',
+      ].join('\n'),
+      mode: 'function-body',
+    })
+  },
+}
+
 /** 页面检查类工具出口。 */
 const browserInspectionTools = {
   browser_get_page_state: browserGetPageState,
@@ -210,6 +251,7 @@ const browserInspectionTools = {
   browser_capture_screenshot: browserCaptureScreenshot,
   browser_query_elements: browserQueryElements,
   browser_get_page_diagnostics: browserGetPageDiagnostics,
+  browser_get_element_bounds: browserGetElementBounds,
 }
 
 export { browserInspectionTools }

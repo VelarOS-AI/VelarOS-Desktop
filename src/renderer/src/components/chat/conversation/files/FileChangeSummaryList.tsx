@@ -225,6 +225,48 @@ function buildVirtualDiffItems(summaries: readonly FileDiffSummary[]): VirtualDi
   return items
 }
 
+function isChangedDiffRow(row: FileDiffRow): boolean {
+  return row.kind === 'add' || row.kind === 'remove'
+}
+
+function trimDiffSummaryToChangedRange(summary: FileDiffSummary): FileDiffSummary {
+  const firstChangedIndex = summary.rows.findIndex(isChangedDiffRow)
+
+  if (firstChangedIndex < 0) {
+    return summary
+  }
+
+  let lastChangedIndex = firstChangedIndex
+  for (let index = summary.rows.length - 1; index > firstChangedIndex; index -= 1) {
+    const row = summary.rows[index]
+    if (isChangedDiffRow(row)) {
+      lastChangedIndex = index
+      break
+    }
+  }
+
+  let startIndex = 0
+  for (let index = firstChangedIndex - 1; index >= 0; index -= 1) {
+    if (summary.rows[index].kind === 'collapsed') {
+      startIndex = index + 1
+      break
+    }
+  }
+
+  let endIndex = summary.rows.length
+  for (let index = lastChangedIndex + 1; index < summary.rows.length; index += 1) {
+    if (summary.rows[index].kind === 'collapsed') {
+      endIndex = index
+      break
+    }
+  }
+
+  return {
+    ...summary,
+    rows: summary.rows.slice(startIndex, endIndex),
+  }
+}
+
 function getVirtualDiffItemHeight(item: VirtualDiffItem): number {
   if (item.type === 'separator') {
     return DIFF_SUMMARY_SEPARATOR_HEIGHT
@@ -276,7 +318,11 @@ function DiffTable({
   const pendingScrollTopRef = useRef(0)
   const [scrollTop, setScrollTop] = useState(0)
   const [viewportHeight, setViewportHeight] = useState(DIFF_TABLE_FALLBACK_HEIGHT)
-  const items = useMemo(() => buildVirtualDiffItems(summaries), [summaries])
+  const visibleSummaries = useMemo(
+    () => summaries.map(trimDiffSummaryToChangedRange).filter((summary) => !summary.rows.isEmpty),
+    [summaries]
+  )
+  const items = useMemo(() => buildVirtualDiffItems(visibleSummaries), [visibleSummaries])
   const itemMetrics = useMemo(() => {
     const offsets: number[] = [0]
     items.forEach((item) => {
@@ -458,6 +504,7 @@ function FileChangeSummaryRow({
         <Button
           variant="ghost"
           size="block"
+          hoverBackground={false}
           className={styles.fileToggleButton}
           aria-expanded={expanded}
           disabled={disabled}
@@ -504,6 +551,7 @@ function FileChangeSummaryRow({
         </span>
         <IconButton
           size="icon-sm"
+          hoverBackground={false}
           className={styles.fileExpandButton}
           label={expanded ? t('chat.richCollapse') : t('chat.richExpand')}
           aria-expanded={expanded}

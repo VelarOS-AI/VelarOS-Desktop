@@ -37,6 +37,13 @@
   white-space: nowrap;
 }
 
+.headerActions {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+}
+
 .toggleAllButton.toggleAllButton {
   height: 26px;
   padding-inline: 8px;
@@ -50,7 +57,21 @@
 .toggleAllButton.toggleAllButton:hover {
   transform: none;
   color: var(--foreground);
-  background: rgba(17, 17, 17, 0.05);
+}
+
+.reviewButton.reviewButton {
+  height: 26px;
+  padding-inline: 8px;
+  border-radius: var(--ui-radius-control-sm);
+  color: var(--foreground-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.reviewButton.reviewButton:hover {
+  transform: none;
+  color: var(--foreground);
 }
 
 .fileList {
@@ -91,18 +112,8 @@
   text-align: left;
 }
 
-.fileToggleButton:hover,
-.fileToggleButton:focus-visible {
-  background: transparent;
-}
-
 .fileToggleButton:disabled {
   cursor: default;
-}
-
-.fileToggleButton:disabled:hover,
-.fileToggleButton:disabled:focus-visible {
-  background: transparent;
 }
 
 .fileToggleButton:focus-visible {
@@ -127,7 +138,6 @@
 .fileExpandButton:hover,
 .fileExpandButton:focus-visible {
   color: var(--foreground);
-  background: rgba(17, 17, 17, 0.05);
 }
 
 .fileExpandButton:disabled {
@@ -139,6 +149,15 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms ease;
+}
+
+.fileButton:hover .fileActions,
+.fileButton:focus-within .fileActions {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .fileActionButton.fileActionButton {
@@ -153,7 +172,6 @@
 .fileActionButton.fileActionButton:hover {
   transform: none;
   color: var(--foreground);
-  background: rgba(17, 17, 17, 0.05);
 }
 
 .filePath {
@@ -161,6 +179,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--foreground);
   font-size: 13px;
   font-weight: 500;
   line-height: 1.55;
@@ -170,6 +189,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  margin-left: 10px;
   font-size: 12px;
   font-weight: 650;
   line-height: 1;

@@ -33,6 +33,7 @@ interface BrowserWorkspaceAssetSummary {
 /** Prompt 段优先级表；数字越小越靠前。 */
 const PromptSegmentPriority = {
   identity: 0,
+  developmentP0: 10,
   role: 100,
   skill: 120,
   datetime: 500,
@@ -52,6 +53,7 @@ interface RuntimePromptSnapshot {
   roleLabel: string
   workflowType: WorkflowType
   thinkingDepth: ThinkingDepth
+  developmentModeActive: boolean
   developerContext: Nullable<AgentDeveloperContext>
   agentSurfaceId: AgentSurfaceId
   browserModeActive: boolean
@@ -336,6 +338,21 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
 
   return [
     createTextPromptSegment({
+      id: 'runtime.development-tool-quality-p0',
+      label: 'Development Tool Quality P0',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.developmentP0,
+      when: () => snapshot.developmentModeActive,
+      text: [
+        '开发环境 P0：工具契约异常必须显性反馈。',
+        '- 当前处于开发/自检环境。只要执行中发现工具或工具链存在系统性问题，例如连续调用失败、返回 null/空结果但没有 error/reason、schema 与实际参数不一致、参数类型被错误序列化或反序列化、工具描述/示例不清晰、可用性判断和实际挂载不一致、错误信息不可定位，必须先向用户说明“这里是工具/系统能力需要优化”。',
+        '- 不要沉默重试、长期绕行，或把工具缺陷伪装成用户任务失败。反馈至少包含：受影响工具/链路、触发入参或复现步骤、实际返回、期望返回、可能根因、建议修改位置/方向、恢复后继续的前置条件。',
+        '- 说明后必须停止当前原任务，等待工具恢复或用户确认工具链已修复后才能继续；禁止通过替代工具、shell、脚本、人工猜测、手工复制或其它绕行方式继续完成原任务。',
+        '- 只有当用户明确把目标切换为“修复这个工具/工具链”时，才可以进入工具修复任务；修复思路优先从统一注册、分发、参数校验、错误包装层处理，不要逐个工具打补丁。',
+      ].join('\n'),
+    }),
+    createTextPromptSegment({
       id: 'runtime.session',
       label: 'Session Runtime',
       stability: 'dynamic',
@@ -421,6 +438,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         switch (hint.action) {
           case 'request-browser-plugin':
             lines.push(
+              '- 需要检查网页时仍以内部浏览器为目标；当前只是浏览器插件尚未加载，先让用户手动开启。',
               '- 浏览器插件尚未手动开启；不要调用 enable_tool_categories 尝试启动。',
               '- 如当前任务确实必须检查网页，先用 list_inactive_plugins 查询 browser，再用 show_user_action_card 构造手动开启卡片；必须等待用户开启时显式设 blocking=true。不要再输出“开启后我会…”这类尾随文本，卡片就是等待点。'
             )

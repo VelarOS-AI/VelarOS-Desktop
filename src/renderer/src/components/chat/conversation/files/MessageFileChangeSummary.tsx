@@ -2,6 +2,7 @@ import React, { memo } from 'react'
 import {
   ArrowClockwiseIcon,
   ArrowCounterClockwiseIcon,
+  MagnifyingGlassIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 
@@ -20,6 +21,7 @@ interface MessageFileChangeSummaryProps {
   sessionId: string
   formatPathForDisplay?: (path: string) => string
   onOpenEntry?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  onReviewEntries?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
 }
 
 export const MessageFileChangeSummary = memo(
@@ -28,6 +30,7 @@ export const MessageFileChangeSummary = memo(
     sessionId,
     formatPathForDisplay,
     onOpenEntry,
+    onReviewEntries,
   }: MessageFileChangeSummaryProps): Nullable<React.ReactElement> => {
     const { t } = useI18n()
     const summary = useMessageFileChangeSummaryViewModel({ message, sessionId })
@@ -67,26 +70,44 @@ export const MessageFileChangeSummary = memo(
             <Text className={styles.added}>+{summary.model.totalAdded}</Text>
             <Text className={styles.removed}>-{summary.model.totalRemoved}</Text>
           </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            className={styles.toggleAllButton}
-            disabled={summary.isTogglingChanges || summary.model.changeIds.isEmpty}
-            onClick={() => {
-              void summary.toggleAllChanges()
-            }}
-          >
-            {summary.isTogglingChanges ? (
-              <SpinnerGapIcon size={15} className={styles.spinIcon} />
-            ) : summary.allRolledBack ? (
-              <ArrowClockwiseIcon size={15} />
-            ) : (
-              <ArrowCounterClockwiseIcon size={15} />
-            )}
-            {summary.allRolledBack
-              ? t('chat.fileChangeSummaryRestoreAll')
-              : t('chat.fileChangeSummaryUndoAll')}
-          </Button>
+          <div className={styles.headerActions}>
+            <Button
+              variant="ghost"
+              size="sm"
+              hoverBackground={false}
+              className={styles.toggleAllButton}
+              disabled={summary.isTogglingChanges || summary.model.changeIds.isEmpty}
+              onClick={() => {
+                void summary.toggleAllChanges()
+              }}
+            >
+              {summary.isTogglingChanges ? (
+                <SpinnerGapIcon size={15} className={styles.spinIcon} />
+              ) : summary.allRolledBack ? (
+                <ArrowClockwiseIcon size={15} />
+              ) : (
+                <ArrowCounterClockwiseIcon size={15} />
+              )}
+              {summary.allRolledBack
+                ? t('chat.fileChangeSummaryRestoreAll')
+                : t('chat.fileChangeSummaryUndoAll')}
+            </Button>
+            {onReviewEntries ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                hoverBackground={false}
+                className={styles.reviewButton}
+                disabled={summary.entries.isEmpty}
+                onClick={() => {
+                  void onReviewEntries(summary.entries)
+                }}
+              >
+                <MagnifyingGlassIcon size={15} />
+                {t('chat.fileChangeSummaryReview')}
+              </Button>
+            ) : null}
+          </div>
         </div>
         <FileChangeSummaryList
           entries={summary.entries}

@@ -807,6 +807,7 @@ export const zhCNMessages = {
     fileChangeSummaryFilesChanged: '{count} 个文件已更改',
     fileChangeSummaryUndoAll: '撤销',
     fileChangeSummaryRestoreAll: '恢复',
+    fileChangeSummaryReview: '审核',
     fileChangeSummaryLoading: '正在加载变更摘要…',
     fileChangeSummaryUnavailable: '变更摘要加载失败',
     fileChangeSummaryUndoErrorTitle: '撤销文件更改失败',

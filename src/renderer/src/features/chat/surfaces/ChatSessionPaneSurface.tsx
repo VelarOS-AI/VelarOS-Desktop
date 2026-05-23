@@ -32,6 +32,7 @@ interface ChatSessionPaneSurfaceProps {
   variant?: 'default' | 'side'
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onResolveConfirmation?: (
     approved: boolean,
     rejectionMessage?: LooseOptional<string>,
@@ -62,6 +63,7 @@ export function ChatSessionPaneSurface({
   variant = 'default',
   onOpenBrowserLink,
   onOpenFileChange,
+  onReviewFileChanges,
   onResolveConfirmation,
   onSubmitInput,
   onRewindToMessage,
@@ -94,6 +96,7 @@ export function ChatSessionPaneSurface({
       variant={variant}
       onOpenBrowserLink={onOpenBrowserLink}
       onOpenFileChange={onOpenFileChange}
+      onReviewFileChanges={onReviewFileChanges}
       onResolveConfirmation={onResolveConfirmation}
       onSubmitInput={onSubmitInput}
       onRewindToMessage={onRewindToMessage}

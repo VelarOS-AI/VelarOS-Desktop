@@ -85,6 +85,7 @@ export interface ChatConversationPaneProps {
   variant?: 'default' | 'side'
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onResolveConfirmation?: (
     approved: boolean,
     rejectionMessage?: LooseOptional<string>,
@@ -451,6 +452,7 @@ function WorkerThreadPanel({
   workspaceRoots,
   onOpenBrowserLink,
   onOpenFileChange,
+  onReviewFileChanges,
 }: {
   threads: ChatWorkerThread[]
   sessionId: string
@@ -459,6 +461,7 @@ function WorkerThreadPanel({
   workspaceRoots?: WorkspaceRootEntry[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
 }): Nullable<ReactElement> {
   const { t } = useI18n()
 
@@ -540,6 +543,7 @@ function WorkerThreadPanel({
                   getRuntimeCostContexts={() => EmptyRuntimeCostContexts}
                   onOpenBrowserLink={onOpenBrowserLink}
                   onOpenFileChange={onOpenFileChange}
+                  onReviewFileChanges={onReviewFileChanges}
                   canRewindToMessage={false}
                 />
               </div>
@@ -559,6 +563,7 @@ export function ChatConversationPane({
   variant = 'default',
   onOpenBrowserLink,
   onOpenFileChange,
+  onReviewFileChanges,
   onResolveConfirmation,
   onSubmitInput,
   onRewindToMessage,
@@ -910,6 +915,7 @@ export function ChatConversationPane({
             }
             onOpenBrowserLink={onOpenBrowserLink}
             onOpenFileChange={onOpenFileChange}
+            onReviewFileChanges={onReviewFileChanges}
             activeUserActionCardId={activeUserActionCardId}
             onResolveUserActionCard={
               onResolveConfirmation
@@ -928,6 +934,7 @@ export function ChatConversationPane({
             workspaceRoots={workspaceRoots}
             onOpenBrowserLink={onOpenBrowserLink}
             onOpenFileChange={onOpenFileChange}
+            onReviewFileChanges={onReviewFileChanges}
           />
           {streamSlot ? <div className={styles.streamSlot}>{streamSlot}</div> : null}
           {!inlineNoticeMessageId && inlineNotice && (
@@ -950,6 +957,7 @@ export function ChatConversationPane({
               runtimeCostContexts={EmptyRuntimeCostContexts}
               onOpenBrowserLink={onOpenBrowserLink}
               onOpenFileChange={onOpenFileChange}
+              onReviewFileChanges={onReviewFileChanges}
               activeUserActionCardId={activeUserActionCardId}
               onResolveUserActionCard={
                 onResolveConfirmation

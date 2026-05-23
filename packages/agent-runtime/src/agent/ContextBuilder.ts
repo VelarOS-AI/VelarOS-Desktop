@@ -2,6 +2,7 @@ import type { ChatConfig } from '@velaros/core/types'
 
 import {
   createBuiltInPromptRegistry,
+  type PromptContribution,
   type PromptRegistry,
   type PromptRenderContext,
   type PromptSegmentDefinition,
@@ -66,6 +67,95 @@ class ContextBuilderParts {
 }
 
 const contextBuilderHelper = new ContextBuilderParts()
+
+function escapeXmlAttribute(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('"', '&quot;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+}
+
+function wrapCdata(text: string): string {
+  return `<![CDATA[\n${text.replaceAll(']]>', ']]]]><![CDATA[>')}\n]]>`
+}
+
+function getPromptPriorityTier(priority: number): 'P0' | 'P1' | 'P2' | 'P3' {
+  if (priority < 100) {
+    return 'P0'
+  }
+  if (priority < 1_000) {
+    return 'P1'
+  }
+  if (priority < 3_000) {
+    return 'P2'
+  }
+  return 'P3'
+}
+
+function formatPromptSegment(part: PromptContribution): string {
+  const attributes = [
+    ['id', part.id],
+    part.label ? ['label', part.label] : null,
+    ['source', part.source],
+    ['stability', part.stability],
+    ['priority', String(part.priority)],
+    ['tier', getPromptPriorityTier(part.priority)],
+  ]
+    .filter(isPresent)
+    .map(([key, value]) => `${key}="${escapeXmlAttribute(value)}"`)
+    .join(' ')
+
+  return [
+    `  <prompt_segment ${attributes}>`,
+    wrapCdata(part.text),
+    '  </prompt_segment>',
+  ].join('\n')
+}
+
+function formatPromptLayer(args: {
+  name: 'stable' | 'dynamic'
+  cacheable: boolean
+  parts: PromptContribution[]
+}): string {
+  return [
+    `<prompt_layer name="${args.name}" cacheable="${args.cacheable}" ordering="priority-asc">`,
+    ...args.parts.map((part) => formatPromptSegment(part)),
+    '</prompt_layer>',
+  ].join('\n')
+}
+
+function buildStructuredSystemPrompt(args: {
+  stableParts: PromptContribution[]
+  dynamicParts: PromptContribution[]
+}): { systemPrompt: string; stableCutoff: number } {
+  const header = [
+    '<system_prompt format="structured-xml" version="2">',
+    '<assembly_contract>',
+    '  <rule>Prompt is assembled from explicit layers and segments. Lower numeric priority means higher precedence inside the same layer.</rule>',
+    '  <rule>Segments marked tier="P0" are critical and override lower-priority guidance when instructions conflict.</rule>',
+    '  <rule>Stable segments are cacheable baseline policy; dynamic segments describe this turn and current runtime state.</rule>',
+    '</assembly_contract>',
+  ].join('\n')
+  const stablePrefix = [
+    header,
+    formatPromptLayer({ name: 'stable', cacheable: true, parts: args.stableParts }),
+  ].join('\n')
+
+  if (args.dynamicParts.isEmpty) {
+    const systemPrompt = `${stablePrefix}\n</system_prompt>`
+    return { systemPrompt, stableCutoff: systemPrompt.length }
+  }
+
+  return {
+    systemPrompt: [
+      stablePrefix,
+      formatPromptLayer({ name: 'dynamic', cacheable: false, parts: args.dynamicParts }),
+      '</system_prompt>',
+    ].join('\n'),
+    stableCutoff: stablePrefix.length,
+  }
+}
 
 /**
  * ContextBuilder — Context Engineering 核心。
@@ -147,13 +237,14 @@ class ContextBuilder {
       chatConfig: config,
       identity: this.identity,
     })
-    const stableText = composition.stableParts.map((part) => part.text).join('\n\n')
-    const dynamicText = composition.dynamicParts.map((part) => part.text).join('\n\n')
-    const basePrompt = dynamicText ? `${stableText}\n\n---\n${dynamicText}` : stableText
+    const { systemPrompt, stableCutoff } = buildStructuredSystemPrompt({
+      stableParts: composition.stableParts,
+      dynamicParts: composition.dynamicParts,
+    })
 
     return {
-      systemPrompt: basePrompt,
-      stableCutoff: stableText.length,
+      systemPrompt,
+      stableCutoff,
       segments: [...composition.stableParts, ...composition.dynamicParts].map((part) => ({
         id: part.id,
         label: part.label,
