@@ -15,7 +15,10 @@ import {
   resolveChatBaseURL,
 } from '@shared/constants/chat'
 import { type ConfigKey, DefaultSystemConfig } from '@shared/constants/config'
-import { isSystemDefaultEditorId } from '@shared/constants/defaultEditor'
+import {
+  isSystemDefaultEditorId,
+  SystemDefaultEditorSystemId,
+} from '@shared/constants/defaultEditor'
 import {
   AgentSkillRoleIds,
   DefaultAgentSkillPriority,
@@ -49,6 +52,7 @@ type PersistedChatConfigInput = PersistedConfigStoreInput['chat']
 type PersistedSystemConfigInput = PersistedConfigStoreInput['system']
 type PersistedProjectDiscoveryConfigInput =
   NonNullable<PersistedSystemConfigInput>['projectDiscovery']
+type PersistedGitConfigInput = NonNullable<PersistedSystemConfigInput>['git']
 type PersistedSkillsConfigInput = NonNullable<PersistedSystemConfigInput>['skills']
 type PersistedPromptConfigInput = NonNullable<PersistedSystemConfigInput>['prompt']
 type PersistedOpenRouterRoutingConfigInput = NonNullable<PersistedSystemConfigInput>['openRouter']
@@ -171,9 +175,11 @@ class ConfigNormalizer {
       agentExperienceMode: this.normalizeAgentExperienceMode(input?.agentExperienceMode),
       thinkingDepth: input?.thinkingDepth ?? DefaultSystemConfig.thinkingDepth,
       autoVerificationMode: input?.autoVerificationMode ?? DefaultSystemConfig.autoVerificationMode,
-      defaultEditor: isSystemDefaultEditorId(input?.defaultEditor)
-        ? input.defaultEditor
-        : DefaultSystemConfig.defaultEditor,
+      defaultEditor:
+        isSystemDefaultEditorId(input?.defaultEditor) &&
+        input.defaultEditor !== SystemDefaultEditorSystemId
+          ? input.defaultEditor
+          : DefaultSystemConfig.defaultEditor,
       maxSteps: normalizeExecutionStepCount(input?.maxSteps, DefaultSystemConfig.maxSteps),
       teamMaxSteps: normalizeTeamStepCount(input?.teamMaxSteps, DefaultSystemConfig.teamMaxSteps),
       teamWorkerMaxSteps: normalizeTeamStepCount(
@@ -183,6 +189,7 @@ class ConfigNormalizer {
       teamModelMatrix: this.normalizeTeamModelMatrix(input?.teamModelMatrix),
       disabledToolNames: this.normalizeStringList(input?.disabledToolNames),
       projectDiscovery: this.normalizeProjectDiscoveryConfig(input?.projectDiscovery),
+      git: this.normalizeGitConfig(input?.git),
       skills: this.normalizeSkillsConfig(input?.skills),
       prompt: this.normalizePromptConfig(input?.prompt),
       providerRuntimeConfigs: this.normalizeProviderRuntimeConfigs(
@@ -415,6 +422,13 @@ class ConfigNormalizer {
       scanRoots: this.normalizeStringList(input?.scanRoots),
       maxDepth: this.normalizeProjectDiscoveryMaxDepth(input?.maxDepth),
       excludeNames: this.normalizeStringList(input?.excludeNames),
+    }
+  }
+
+  /** 归一化 Git 全局配置。 */
+  private normalizeGitConfig(input: PersistedGitConfigInput): SystemConfig['git'] {
+    return {
+      sshKeyPath: input?.sshKeyPath?.trim() ?? DefaultSystemConfig.git.sshKeyPath,
     }
   }
 

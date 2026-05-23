@@ -984,6 +984,117 @@ test('browser generic interaction tools expose keyboard, mouse, coordinates, wai
   assert.equal(harness.evaluatedScripts[0]?.timeoutMs, 1000)
 })
 
+test('browser tool surfaces accept compact preset and guided inputs', () => {
+  const targetAction = browserTools.browser_perform_target_action.surfaces?.guided?.schema.safeParse(
+    {
+      action: 'fill',
+      css: 'input[name="email"]',
+      value: 'person@example.com',
+    }
+  )
+  assert.equal(targetAction?.success, true)
+  if (!targetAction?.success) throw new Error('expected guided target action to parse')
+  assert.deepEqual(
+    browserTools.browser_perform_target_action.surfaces?.guided?.normalize?.(
+      targetAction.data,
+      null as never
+    ),
+    {
+      action: 'fill',
+      value: 'person@example.com',
+      target: {
+        css: 'input[name="email"]',
+        text: undefined,
+        name: undefined,
+        role: undefined,
+        attributes: undefined,
+      },
+    }
+  )
+
+  const navigation = browserTools.browser_navigate_page.surfaces?.preset?.schema.safeParse({
+    url: 'https://example.com/settings',
+  })
+  assert.equal(navigation?.success, true)
+  if (!navigation?.success) throw new Error('expected preset navigation to parse')
+  assert.deepEqual(
+    browserTools.browser_navigate_page.surfaces?.preset?.normalize?.(
+      navigation.data,
+      null as never
+    ),
+    {
+      action: 'goto',
+      url: 'https://example.com/settings',
+    }
+  )
+
+  const elements = browserTools.browser_query_elements.surfaces?.guided?.schema.safeParse({
+    selector: 'button',
+  })
+  assert.equal(elements?.success, true)
+  if (!elements?.success) throw new Error('expected guided element query to parse')
+  assert.deepEqual(
+    browserTools.browser_query_elements.surfaces?.guided?.normalize?.(
+      elements.data,
+      null as never
+    ),
+    {
+      selector: 'button',
+      limit: 20,
+    }
+  )
+
+  const diagnostics = browserTools.browser_get_page_diagnostics.surfaces?.preset?.schema.safeParse({})
+  assert.equal(diagnostics?.success, true)
+  if (!diagnostics?.success) throw new Error('expected preset diagnostics to parse')
+  assert.deepEqual(
+    browserTools.browser_get_page_diagnostics.surfaces?.preset?.normalize?.(
+      diagnostics.data,
+      null as never
+    ),
+    {
+      limit: 50,
+    }
+  )
+
+  const storage = browserTools.browser_read_page_storage.surfaces?.guided?.schema.safeParse({
+    includeCookies: true,
+  })
+  assert.equal(storage?.success, true)
+  if (!storage?.success) throw new Error('expected guided storage read to parse')
+  assert.deepEqual(
+    browserTools.browser_read_page_storage.surfaces?.guided?.normalize?.(
+      storage.data,
+      null as never
+    ),
+    {
+      includeCookies: true,
+      limit: 50,
+    }
+  )
+
+  const script = browserTools.browser_evaluate_script.surfaces?.guided?.schema.safeParse({
+    preset: 'selector_text',
+    selector: 'h1',
+    maxChars: 120,
+  })
+  assert.equal(script?.success, true)
+  if (!script?.success) throw new Error('expected guided script preset to parse')
+  const normalizedScript = browserTools.browser_evaluate_script.surfaces?.guided?.normalize?.(
+    script.data,
+    null as never
+  )
+  assert.equal(normalizedScript?.mode, 'function-body')
+  assert.match(normalizedScript?.script ?? '', /querySelectorAll/)
+  assert.equal(
+    browserTools.browser_evaluate_script.surfaces?.guided?.schema.safeParse({
+      preset: 'selector_attribute',
+      selector: 'a',
+    }).success,
+    false
+  )
+})
+
 test('browser recipe runner skips run artifact when execution switches site origin', async () => {
   const harness = createBrowserHarness(true)
   harness.files.set(

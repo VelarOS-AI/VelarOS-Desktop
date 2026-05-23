@@ -7,6 +7,7 @@ import type {
   MemoryEmbeddingConfig,
   OpenRouterRoutingConfig,
   SystemDefaultEditorId,
+  SystemGitConfig,
   SystemMemoryConfig,
   SystemProjectDiscoveryConfig,
   SystemSkillsConfig,
@@ -59,6 +60,11 @@ export interface SystemConfigProjectDiscoveryContextValue {
   setConfig: (patch: Partial<SystemProjectDiscoveryConfig>) => Promise<Result<void>>
 }
 
+export interface SystemConfigGitContextValue {
+  config: SystemGitConfig
+  setConfig: (patch: Partial<SystemGitConfig>) => Promise<Result<void>>
+}
+
 export interface SystemConfigSkillsContextValue {
   config: SystemSkillsConfig
   setConfig: (skills: SystemSkillsConfig) => Promise<Result<void>>
@@ -91,6 +97,7 @@ export interface SystemConfigContextValue {
   execution: SystemConfigExecutionContextValue
   teamModel: SystemConfigTeamModelContextValue
   projectDiscovery: SystemConfigProjectDiscoveryContextValue
+  git: SystemConfigGitContextValue
   skills: SystemConfigSkillsContextValue
   modelProvider: SystemConfigModelProviderContextValue
   memory: SystemConfigMemoryContextValue

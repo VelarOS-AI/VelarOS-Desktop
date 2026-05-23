@@ -92,6 +92,7 @@ export interface WorkbenchFilePanelHandlersProps {
 export interface WorkbenchFilePanelGitControlProps {
   sessionId: string
   refreshKey: string
+  gitSshKeyPath?: string
   hasRepository: boolean
   hasUnsavedOpenTabs: boolean
   variant?: WorkspaceGitCommitControlVariant
@@ -145,11 +146,13 @@ export function FilePanel({
   const treeScrollRef = useRef<HTMLDivElement>(null)
   const treeApiRef = useRef<FileTreeApi>(null)
   const [isSearchVisible, setIsSearchVisible] = useState(false)
-  const [contextMenu, setContextMenu] = useState<LooseOptional<{
-    x: number
-    y: number
-    entry: WorkbenchDirectoryEntry
-  }>>(null)
+  const [contextMenu, setContextMenu] = useState<
+    LooseOptional<{
+      x: number
+      y: number
+      entry: WorkbenchDirectoryEntry
+    }>
+  >(null)
   const [activeSearchResultIndex, setActiveSearchResultIndex] = useState(0)
   const searchEntries = searchResult?.entries ?? []
   const rootTreeEntry = useMemo(
@@ -174,7 +177,7 @@ export function FilePanel({
     () => buildWorkbenchFileSearchNavigationItems(searchEntries, contentSearchMatches),
     [contentSearchMatches, searchEntries]
   )
-  const activeSearchResultId = (toNullable(searchNavigationItems[activeSearchResultIndex]?.id))
+  const activeSearchResultId = toNullable(searchNavigationItems[activeSearchResultIndex]?.id)
 
   const overlayOpen = isPresent(contextMenu)
   useDismissOnWindowInteract({
@@ -297,6 +300,7 @@ export function FilePanel({
             <WorkspaceGitCommitControl
               sessionId={git.sessionId}
               refreshKey={git.refreshKey}
+              gitSshKeyPath={git.gitSshKeyPath}
               disabled={git.hasUnsavedOpenTabs}
               variant={git.variant ?? 'branch-menu-actions'}
               onRepositoryChanged={git.onRepositoryChanged}

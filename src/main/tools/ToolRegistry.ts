@@ -3,6 +3,11 @@ import { tool, zodSchema } from 'ai'
 import { z } from 'zod'
 
 import { type RegisteredTool,ToolRegistryHelper } from '@velaros/agent-runtime'
+import {
+  DefaultToolSurfaceProfileId,
+  getToolSurfaceFallbackChain,
+} from '@velaros/core/constants/toolSurfaceProfiles'
+import type { ToolSurfaceProfileId } from '@velaros/core/types'
 
 import { AppError } from '@shared/error'
 import type {
@@ -20,6 +25,11 @@ import type { ToolCategoryId,ToolContext, ToolPermission, VelaTool } from './Too
 
 type AnyVelaTool = VelaTool<any>
 type ToolRegistryEntry = RegisteredTool<AnyVelaTool>
+interface SelectedToolSurface {
+  profileId: ToolSurfaceProfileId | 'base'
+  description: string
+  schema: z.ZodType
+}
 interface ToolRegistrationOptions {
   override?: boolean
 }
@@ -45,8 +55,8 @@ class ToolRegistry {
   /** 复杂的过滤/分类/概览逻辑下沉到 helper，Registry 保持薄一点。 */
   private readonly helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
   /**
-   * toolName -> 该工具序列化进 LLM 调用时的 JSON 字节数（schema + name + description + wrapper）。
-   * Schema 在工具注册期间就固定，所以一次测量后永久缓存；register() 会在覆盖工具时清掉对应缓存项。
+   * `${toolName}:${surfaceProfile}` -> 该工具序列化进 LLM 调用时的 JSON 字节数。
+   * Schema 在工具注册期间就固定，所以一次测量后缓存；register/restore 会清掉对应工具所有 profile 缓存。
    */
   private readonly schemaSerializedCharsCache = new Map<string, number>()
 
@@ -80,7 +90,7 @@ class ToolRegistry {
       providerKind: provider?.kind,
       registrationStatus: 'active',
     })
-    this.schemaSerializedCharsCache.delete(name)
+    this.clearSchemaSerializedCharsCache(name)
     if (provider) {
       // provider 索引用来支持卸载整个 provider 和展示 provider 工具数量。
       const names = this.providerToolNames.get(provider.id) ?? new Set<string>()
@@ -142,7 +152,7 @@ class ToolRegistry {
         // schema 字节缓存按 toolName 索引；这条路径不会走 register()，
         // 必须在删除注册条目和触发可能的 restore 之前显式清缓存，
         // 否则 restore 出来的旧 provider 工具会沿用本 provider 的字节数估算。
-        this.schemaSerializedCharsCache.delete(toolName)
+        this.clearSchemaSerializedCharsCache(toolName)
         this.restoreLatestOverriddenTool(toolName)
       }
     }
@@ -202,9 +212,10 @@ class ToolRegistry {
       allowList,
       'enabled'
     )) {
+      const selectedSurface = this.resolveToolSurface(entry.tool, ctx)
       result[name] = tool({
-        description: entry.tool.description,
-        inputSchema: zodSchema(entry.tool.schema),
+        description: selectedSurface.description,
+        inputSchema: zodSchema(selectedSurface.schema),
       })
     }
 
@@ -229,6 +240,16 @@ class ToolRegistry {
    * 之后每轮直接读缓存累加，开销可忽略且远比常数估计准确。
    */
   public estimateToolsSerializedChars(ctx: ToolContext, allowList?: string[]): number {
+    const activeProfile =
+      ctx.codingSession.getToolSurfaceProfile?.() ?? DefaultToolSurfaceProfileId
+    return this.estimateToolsSerializedCharsForProfile(ctx, activeProfile, allowList)
+  }
+
+  public estimateToolsSerializedCharsForProfile(
+    ctx: ToolContext,
+    profile: ToolSurfaceProfileId,
+    allowList?: string[]
+  ): number {
     let total = 0
     for (const [name, entry] of this.helper.listAvailableEntries(
       this.registry,
@@ -236,20 +257,26 @@ class ToolRegistry {
       allowList,
       'enabled'
     )) {
-      total += this.getOrComputeSerializedChars(name, entry.tool)
+      total += this.getOrComputeSerializedChars(name, entry.tool, profile)
     }
     return total
   }
 
-  private getOrComputeSerializedChars(name: string, vela: AnyVelaTool): number {
-    const cached = this.schemaSerializedCharsCache.get(name)
+  private getOrComputeSerializedChars(
+    name: string,
+    vela: AnyVelaTool,
+    profile: ToolSurfaceProfileId
+  ): number {
+    const selectedSurface = this.resolveToolSurfaceForProfile(vela, profile)
+    const cacheKey = `${name}:${selectedSurface.profileId}`
+    const cached = this.schemaSerializedCharsCache.get(cacheKey)
     if (isPresent(cached)) {
       return cached
     }
 
-    let chars = name.length + (vela.description?.length ?? 0) + 50
+    let chars = name.length + (selectedSurface.description?.length ?? 0) + 50
     try {
-      chars += JSON.stringify(z.toJSONSchema(vela.schema as z.ZodType)).length
+      chars += JSON.stringify(z.toJSONSchema(selectedSurface.schema)).length
     } catch (error) {
       // 少数自定义 schema 不被 z.toJSONSchema 支持时回落到旧的 800 字节估算；
       // 一次失败就缓存并不再重试，避免每轮都报 warn。
@@ -259,8 +286,45 @@ class ToolRegistry {
         error: AppError.from(error).message,
       })
     }
-    this.schemaSerializedCharsCache.set(name, chars)
+    this.schemaSerializedCharsCache.set(cacheKey, chars)
     return chars
+  }
+
+  private resolveToolSurface(vela: AnyVelaTool, ctx: ToolContext): SelectedToolSurface {
+    const activeProfile =
+      ctx.codingSession.getToolSurfaceProfile?.() ?? DefaultToolSurfaceProfileId
+    return this.resolveToolSurfaceForProfile(vela, activeProfile)
+  }
+
+  private resolveToolSurfaceForProfile(
+    vela: AnyVelaTool,
+    activeProfile: ToolSurfaceProfileId
+  ): SelectedToolSurface {
+    for (const profileId of getToolSurfaceFallbackChain(activeProfile)) {
+      const surface = vela.surfaces?.[profileId]
+      if (surface) {
+        return {
+          profileId,
+          description: surface.description,
+          schema: surface.schema,
+        }
+      }
+    }
+
+    return {
+      profileId: 'base',
+      description: vela.description,
+      schema: vela.schema as z.ZodType,
+    }
+  }
+
+  private clearSchemaSerializedCharsCache(name: string): void {
+    this.schemaSerializedCharsCache.delete(name)
+    for (const key of [...this.schemaSerializedCharsCache.keys()]) {
+      if (key.startsWith(`${name}:`)) {
+        this.schemaSerializedCharsCache.delete(key)
+      }
+    }
   }
 
   public listCategories(
@@ -406,7 +470,7 @@ class ToolRegistry {
     })
     // restore 不走 register()，需要显式清掉旧字节数缓存，
     // 让下次估算重新对 restored.tool 的 schema 序列化。
-    this.schemaSerializedCharsCache.delete(name)
+    this.clearSchemaSerializedCharsCache(name)
 
     if (restored.providerId) {
       const names = this.providerToolNames.get(restored.providerId) ?? new Set<string>()

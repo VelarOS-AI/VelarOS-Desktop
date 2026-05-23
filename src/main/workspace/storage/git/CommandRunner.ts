@@ -1,6 +1,9 @@
 import { execa } from 'execa'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 
 import { AppError } from '@shared/error'
+import type { WorkspaceGitRemoteActionOptions } from '@shared/types'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 import type { WorkspacePaths } from '../Paths'
@@ -18,15 +21,19 @@ class GitCommandRunner {
   constructor(private readonly workspacePaths: WorkspacePaths) {}
 
   /** 在工作区根目录运行 git，并把常见错误翻译成更适合上层展示的 AppError。 */
-  public async runGit(args: string[]): Promise<string> {
+  public async runGit(
+    args: string[],
+    options: WorkspaceGitRemoteActionOptions = {}
+  ): Promise<string> {
     const cwd = this.workspacePaths.getRootPath()
     const shellEnv = await shellEnvService.getShellEnv()
+    const env = this.applySshKeyPath(shellEnv, options.sshKeyPath)
     this.log.debug('git command start', { args })
 
     try {
       const { stdout, stderr } = await execa('git', args, {
         cwd,
-        env: shellEnv,
+        env,
         maxBuffer: 1024 * 1024,
       })
 
@@ -63,6 +70,42 @@ class GitCommandRunner {
     const output = stderr || stdout
 
     return output ? output.truncate(260) : null
+  }
+
+  private applySshKeyPath(
+    env: NodeJS.ProcessEnv,
+    sshKeyPath: LooseOptional<string>
+  ): NodeJS.ProcessEnv {
+    const normalizedPath = this.normalizeSshKeyPath(sshKeyPath)
+    if (!normalizedPath) {
+      return env
+    }
+
+    return {
+      ...env,
+      GIT_SSH_COMMAND: `ssh -i ${this.quoteShellArg(normalizedPath)} -o IdentitiesOnly=yes`,
+    }
+  }
+
+  private normalizeSshKeyPath(sshKeyPath: LooseOptional<string>): string {
+    const trimmed = sshKeyPath?.trim() ?? ''
+    if (!trimmed) {
+      return ''
+    }
+
+    if (trimmed === '~') {
+      return homedir()
+    }
+
+    if (trimmed.startsWith('~/')) {
+      return join(homedir(), trimmed.slice(2))
+    }
+
+    return trimmed
+  }
+
+  private quoteShellArg(value: string): string {
+    return `'${value.replaceAll("'", "'\\''")}'`
   }
 }
 

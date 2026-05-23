@@ -60,7 +60,7 @@ test('tool activity summaries dedupe explored files', () => {
 test('tool activity summaries name completed user interactions', () => {
   const summary = getToolActivityGroupSummary(
     [
-      createToolBlock({ toolName: 'ask_user', args: { question: 'Which option?' } }),
+      createToolBlock({ toolName: 'show_user_action_cards', args: { question: 'Which option?' } }),
       createToolBlock({ toolName: 'request_confirmation', args: { message: 'Proceed?' } }),
     ],
     'zh-CN'

@@ -83,6 +83,10 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
       config: runtimeConfig.projectDiscovery,
       setConfig: systemConfigActions.setProjectDiscoveryConfig,
     },
+    git: {
+      config: runtimeConfig.git,
+      setConfig: systemConfigActions.setGitConfig,
+    },
     skills: {
       config: runtimeConfig.skills,
       setConfig: systemConfigActions.setSkillsConfig,

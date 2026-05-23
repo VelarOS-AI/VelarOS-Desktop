@@ -408,13 +408,15 @@ test('non-blocking user action card notices move into sticky dock', () => {
     tone: 'warning' as const,
     icon: 'plugin' as const,
     blocking: false,
-    primaryAction: {
-      kind: 'enable_prompt_features' as const,
-      label: '开启插件',
-      icon: 'confirm' as const,
-      promptFeatures: ['browser'],
-      disableAfterClick: false,
-    },
+    actions: [
+      {
+        kind: 'enable_prompt_features' as const,
+        label: '开启插件',
+        icon: 'plugin' as const,
+        promptFeatures: ['browser'],
+        disableAfterClick: false,
+      },
+    ],
     createdAt: 123,
   }
   const session = createSession('session-user-action-card', 1)
@@ -434,7 +436,7 @@ test('non-blocking user action card notices move into sticky dock', () => {
   assert.equal(repeatedSession.runtime.stickyDockItems[0]?.kind, 'user-action-card')
   assert.equal(
     repeatedSession.runtime.stickyDockItems[0]?.kind === 'user-action-card'
-      ? repeatedSession.runtime.stickyDockItems[0].card.primaryAction?.kind
+      ? repeatedSession.runtime.stickyDockItems[0].card.actions[0]?.kind
       : null,
     'enable_prompt_features'
   )

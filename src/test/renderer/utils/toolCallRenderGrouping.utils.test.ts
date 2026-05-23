@@ -259,14 +259,14 @@ test('tool render grouping can keep only the latest update_plan outside folds', 
 test('tool render grouping keeps pending user-interaction tools outside activity groups', () => {
   const blocks: ContentBlock[] = [
     createToolBlock('read_file', 'read-1', { path: 'src/a.ts' }),
-    createToolBlock('ask_user', 'ask-1', { question: 'Which option?' }, true),
+    createToolBlock('show_user_action_cards', 'ask-1', { question: 'Which option?' }, true),
     createToolBlock('request_confirmation', 'confirm-1', { message: 'Proceed?' }, true),
     createToolBlock('read_file', 'read-2', { path: 'src/b.ts' }),
   ]
   const segments = buildToolRenderSegments(blocks)
 
   assert.deepEqual(TOOL_ACTIVITY_SUMMARY_PENDING_INTERACTION_TOOL_NAMES, [
-    'ask_user',
+    'show_user_action_cards',
     'request_confirmation',
   ])
   assert.deepEqual(
@@ -277,14 +277,14 @@ test('tool render grouping keeps pending user-interaction tools outside activity
           ? `${segment.block.toolName}:x1`
           : segment.kind
     ),
-    ['read_file:x1', 'ask_user:x1', 'request_confirmation:x1', 'read_file:x1']
+    ['read_file:x1', 'show_user_action_cards:x1', 'request_confirmation:x1', 'read_file:x1']
   )
 })
 
 test('tool render grouping folds completed user-interaction tools with other activity', () => {
   const blocks: ContentBlock[] = [
     createToolBlock('read_file', 'read-1', { path: 'src/a.ts' }),
-    createToolBlock('ask_user', 'ask-1', { question: 'Which option?' }),
+    createToolBlock('show_user_action_cards', 'ask-1', { question: 'Which option?' }),
     createToolBlock('request_confirmation', 'confirm-1', { message: 'Proceed?' }),
     createToolBlock('search_in_files', 'search-1', { query: 'MessageBubble' }),
   ]

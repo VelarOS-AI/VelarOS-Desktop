@@ -1,5 +1,5 @@
 import type { AppLocale } from '@shared/types'
-import type { ChatMessage, SerializedMessage } from '@shared/types'
+import type { ChatMessage, SerializedMessage, UserActionCardResult } from '@shared/types'
 import type {
   ChatComposerSubmission,
   ChatSession,
@@ -29,7 +29,7 @@ export interface UseChatExecutionActionsReturn {
   resolveConfirmation: (
     approved: boolean,
     rejectionMessage?: LooseOptional<string>,
-    options?: { confirmationCardId?: LooseOptional<string> }
+    options?: { userActionCardResults?: UserActionCardResult[] }
   ) => Promise<void>
   stopStreaming: () => void
   rewindToMessage: (messageId: string) => Promise<Nullable<ChatMessage>>

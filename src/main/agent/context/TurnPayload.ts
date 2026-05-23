@@ -24,6 +24,8 @@ interface BuildTurnContextPayloadArgs {
   history: ModelMessage[]
   toolContext: ToolContext
   allowedTools?: string[]
+  toolSchemaTelemetry?: StreamTurnContextPayload['toolSchemaTelemetry']
+  runProfileTelemetry?: StreamTurnContextPayload['runProfileTelemetry']
 }
 
 class TurnPayload {
@@ -40,6 +42,8 @@ class TurnPayload {
     history,
     toolContext,
     allowedTools,
+    toolSchemaTelemetry,
+    runProfileTelemetry,
   }: BuildTurnContextPayloadArgs): StreamTurnContextPayload {
     const availableTools = toolContext.listTools().map((tool) => tool.name)
     const visibleTools = allowedTools
@@ -78,6 +82,8 @@ class TurnPayload {
         })),
       allowedTools: visibleTools,
       enabledToolCategories: visibleCategories,
+      toolSchemaTelemetry: toNullable(toolSchemaTelemetry),
+      runProfileTelemetry: toNullable(runProfileTelemetry),
     }
   }
 

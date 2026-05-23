@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 
-import type { ContentBlock } from '@shared/types'
+import type { ContentBlock, UserActionCardResult } from '@shared/types'
 import {
   MessageMarkdownBlock,
   StreamingTextBlock,
@@ -11,6 +11,7 @@ import { CapabilityAutoApprovalNoticeCard } from '@components/chat/conversation/
 import { MemorySaveCard } from '@components/chat/conversation/tools/MemorySaveCard'
 import { SystemToolInstallSuggestionCard } from '@components/chat/conversation/tools/SystemToolInstallSuggestionCard'
 import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
+import { shouldRenderUserActionCard } from '@components/chat/conversation/tools/userActionCardVisibility'
 import { WorkspaceSwitchSuggestionCard } from '@components/chat/conversation/tools/WorkspaceSwitchSuggestionCard'
 import { ToolCallBlock } from '@components/debug'
 import type { ChatMessageRunMarker } from '@hooks/chat'
@@ -26,8 +27,8 @@ type MessageContentBlockRenderContext = {
   blockIndex?: number
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
-  activeUserActionCardId?: LooseOptional<string>
-  onResolveUserActionCard?: (cardId: string) => void | Promise<void>
+  activeUserActionCardIds?: readonly string[]
+  onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
   onTranslateThinkingBlock?: (request: {
     messageId: string
     blockIndex: number
@@ -76,15 +77,28 @@ const STRUCTURED_BLOCK_RENDERERS = {
   'user-action-card': (block, ctx) => {
     const userActionBlock = block as Extract<ContentBlock, { type: 'user-action-card' }>
     const card = userActionBlock.card
-    const isActiveBlockingCard = card.blocking && ctx.activeUserActionCardId === card.id
+    const isActiveBlockingCard = card.blocking && !!ctx.activeUserActionCardIds?.includes(card.id)
+    if (!shouldRenderUserActionCard(card, ctx.activeUserActionCardIds)) {
+      return null
+    }
 
     return (
       <UserActionCard
         block={userActionBlock}
         sessionId={ctx.sessionId}
-        primaryActionDisabled={card.blocking && !isActiveBlockingCard}
+        disabled={card.blocking && !isActiveBlockingCard}
         onActionComplete={
-          isActiveBlockingCard ? () => ctx.onResolveUserActionCard?.(card.id) : undefined
+          isActiveBlockingCard
+            ? (resolution) =>
+                ctx.onResolveUserActionCard?.({
+                  cardId: card.id,
+                  approved: resolution.approved,
+                  actionKind: resolution.actionKind,
+                  message: resolution.message,
+                  values: resolution.values,
+                  timedOut: resolution.timedOut,
+                })
+            : undefined
         }
       />
     )
@@ -121,7 +135,7 @@ export function MessageContentBlock({
   blockIndex,
   formatPathForDisplay,
   onOpenBrowserLink,
-  activeUserActionCardId,
+  activeUserActionCardIds,
   onResolveUserActionCard,
   onTranslateThinkingBlock,
 }: {
@@ -136,8 +150,8 @@ export function MessageContentBlock({
   blockIndex?: number
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
-  activeUserActionCardId?: LooseOptional<string>
-  onResolveUserActionCard?: (cardId: string) => void | Promise<void>
+  activeUserActionCardIds?: readonly string[]
+  onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
   onTranslateThinkingBlock?: (request: {
     messageId: string
     blockIndex: number
@@ -161,7 +175,7 @@ export function MessageContentBlock({
       blockIndex,
       formatPathForDisplay,
       onOpenBrowserLink,
-      activeUserActionCardId,
+      activeUserActionCardIds,
       onResolveUserActionCard,
       onTranslateThinkingBlock,
     })

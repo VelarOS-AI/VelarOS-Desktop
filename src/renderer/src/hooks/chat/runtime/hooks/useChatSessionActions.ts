@@ -1,7 +1,12 @@
 import { type Dispatch, type SetStateAction, useCallback, useState } from 'react'
 
 import { AppError } from '@shared/error'
-import type { AgentExperienceMode, AppLocale, ChatProviderId } from '@shared/types'
+import type {
+  AgentExperienceMode,
+  AppLocale,
+  ChatProviderId,
+  ToolSurfaceProfileId,
+} from '@shared/types'
 import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import type { ChatSession, ChatSessionKind, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { clearPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspacePersistence'
@@ -17,6 +22,7 @@ import {
 type ChatSessionThinkingDepth = ChatSession['thinkingDepth']
 type ChatSessionAgentExperienceMode = ChatSession['agentExperienceMode']
 type ChatSessionPermissionApprovalMode = ChatSession['permissionApprovalMode']
+type ChatSessionRunProfile = ChatSession['runProfile']
 
 interface UseChatSessionActionsOptions {
   locale: AppLocale
@@ -40,6 +46,8 @@ interface UseChatSessionActionsReturn {
   setSessionThinkingDepth: (thinkingDepth: ChatSessionThinkingDepth) => void
   setSessionAgentExperienceMode: (mode: ChatSessionAgentExperienceMode) => void
   setSessionPermissionApprovalMode: (mode: ChatSessionPermissionApprovalMode) => void
+  setSessionToolSurfaceProfile: (profile: ToolSurfaceProfileId) => void
+  setSessionRunProfile: (profile: ChatSessionRunProfile) => void
   setSessionModel: (model: string, defaultModel: string) => void
   setSessionModelSelection: (
     provider: ChatProviderId,
@@ -75,7 +83,9 @@ export function useChatSessionActions({
         kind,
         currentSession.agentExperienceMode,
         null,
-        currentSession.permissionApprovalMode
+        currentSession.permissionApprovalMode,
+        currentSession.toolSurfaceProfile,
+        currentSession.runProfile
       )
 
       setState((prev) => ({
@@ -115,7 +125,9 @@ export function useChatSessionActions({
           kind,
           currentSession.agentExperienceMode,
           null,
-          currentSession.permissionApprovalMode
+          currentSession.permissionApprovalMode,
+          currentSession.toolSurfaceProfile,
+          currentSession.runProfile
         )
       const nextSessionId = nextSession.id
 
@@ -207,6 +219,44 @@ export function useChatSessionActions({
             ? {
                 ...session,
                 permissionApprovalMode,
+                updatedAt: Date.now(),
+              }
+            : session
+        ),
+      }))
+    },
+    [setState]
+  )
+
+  const setSessionToolSurfaceProfile = useCallback(
+    (toolSurfaceProfile: ToolSurfaceProfileId): void => {
+      setState((prev) => ({
+        ...prev,
+        sessions: prev.sessions.map((session) =>
+          session.id === prev.activeSessionId &&
+          session.toolSurfaceProfile !== toolSurfaceProfile
+            ? {
+                ...session,
+                toolSurfaceProfile,
+                updatedAt: Date.now(),
+              }
+            : session
+        ),
+      }))
+    },
+    [setState]
+  )
+
+  const setSessionRunProfile = useCallback(
+    (runProfile: ChatSessionRunProfile): void => {
+      setState((prev) => ({
+        ...prev,
+        sessions: prev.sessions.map((session) =>
+          session.id === prev.activeSessionId &&
+          session.runProfile !== runProfile
+            ? {
+                ...session,
+                runProfile,
                 updatedAt: Date.now(),
               }
             : session
@@ -387,6 +437,8 @@ export function useChatSessionActions({
     setSessionThinkingDepth,
     setSessionAgentExperienceMode,
     setSessionPermissionApprovalMode,
+    setSessionToolSurfaceProfile,
+    setSessionRunProfile,
     setSessionModel,
     setSessionModelSelection,
     renameSession,

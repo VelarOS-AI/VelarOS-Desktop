@@ -5,6 +5,7 @@
  * Conventions:
  * - Semantic (--background, --foreground, --border, …): app-wide surfaces and text.
  * - Status (--status-* / --status-*-soft): badges, alerts, result states, chips.
+ * - Brand (--brand-*): product and third-party brand accents that need consistent reuse.
  * - Layout (--ui-*): spacing, radii, type scale, control metrics; use in all new UI.
  * - Feature (--workbench-*, --dt-*): workbench aliases global semantics (--background/--border …); `--dt-*` is table chrome.
  * - Surfaces (--surface-*): light fills and dividers shared across settings/menus/cards.
@@ -96,6 +97,24 @@
   --status-teal: #0f766e;
   --status-teal-soft: rgba(15, 118, 110, 0.11);
 
+  --brand-chrome-red-rgb: 234, 67, 53;
+  --brand-chrome-yellow-rgb: 251, 188, 4;
+  --brand-chrome-green-rgb: 52, 168, 83;
+  --brand-chrome-blue-rgb: 66, 133, 244;
+  --brand-chrome-red: rgb(var(--brand-chrome-red-rgb));
+  --brand-chrome-yellow: rgb(var(--brand-chrome-yellow-rgb));
+  --brand-chrome-green: rgb(var(--brand-chrome-green-rgb));
+  --brand-chrome-blue: rgb(var(--brand-chrome-blue-rgb));
+  --brand-chrome-fg: #1a73e8;
+  --brand-chrome-soft-gradient: linear-gradient(
+    90deg,
+    rgba(var(--brand-chrome-blue-rgb), 0.13),
+    rgba(var(--brand-chrome-green-rgb), 0.12) 34%,
+    rgba(var(--brand-chrome-yellow-rgb), 0.16) 68%,
+    rgba(var(--brand-chrome-red-rgb), 0.12)
+  );
+  --brand-chrome-blue-ring: rgba(var(--brand-chrome-blue-rgb), 0.16);
+
   --shadow-xs: 0 2px 2px rgba(15, 15, 15, 0.04);
   --shadow-sm: 0 10px 30px rgba(15, 15, 15, 0.05);
   --shadow-md: 0 24px 60px rgba(15, 15, 15, 0.08);
@@ -135,7 +154,7 @@
   --ui-control-height-xs: 32px;
   --ui-icon-button-md: 36px;
   --ui-icon-button-sm: 32px;
-  --ui-confirm-dialog-width: clamp(300px, 20vw, 400px);
+  --ui-confirm-dialog-width: clamp(340px, 24vw, 460px);
 
   --ui-space-page: 16px;
   --ui-space-section: 20px;

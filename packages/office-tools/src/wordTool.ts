@@ -302,6 +302,61 @@ const createWordDocumentSchema = z
     { path: ['blocks'], message: 'blocks 或 content 至少提供一个。' }
   )
 
+const createWordDocumentPresetSchema = z.object({
+  outputPath: outputPathSchema,
+  title: z.string().min(1).max(200).optional(),
+  content: z
+    .string()
+    .min(1)
+    .max(1_000_000)
+    .describe('Markdown 或纯文本正文；工具会自动转为标题、段落、列表和表格。'),
+  overwrite: z.boolean().optional(),
+})
+
+type CreateWordDocumentPresetInput = z.infer<typeof createWordDocumentPresetSchema>
+
+function normalizeCreateWordDocumentPreset(
+  input: CreateWordDocumentPresetInput
+): CreateWordDocumentInput {
+  return {
+    outputPath: input.outputPath,
+    title: input.title,
+    content: input.content,
+    overwrite: input.overwrite,
+  }
+}
+
+const createWordDocumentGuidedSchema = z.object({
+  cwd: z.string().optional(),
+  outputPath: outputPathSchema,
+  title: z.string().min(1).max(200).optional(),
+  author: z.string().min(1).max(120).optional(),
+  profile: wordDocumentProfileSchema.optional(),
+  language: z.enum(['zh-CN', 'en-US']).optional(),
+  metadata: wordDocumentMetadataSchema.optional(),
+  abstract: z.string().max(20_000).optional(),
+  keywords: z.array(z.string().min(1).max(80)).max(30).optional(),
+  includeTableOfContents: z.boolean().optional(),
+  content: z
+    .string()
+    .min(1)
+    .max(1_000_000)
+    .describe('Markdown 或纯文本正文；需要富文本 runs/表格单元格样式时切到 direct/expert。'),
+  overwrite: z.boolean().optional(),
+  appendMode: z.boolean().optional(),
+})
+
+type CreateWordDocumentGuidedInput = z.infer<typeof createWordDocumentGuidedSchema>
+
+function normalizeCreateWordDocumentGuided(
+  input: CreateWordDocumentGuidedInput
+): CreateWordDocumentInput {
+  return {
+    ...input,
+    content: input.content,
+  }
+}
+
 // ─── Constants ─────────────────────────────────────────────────────────────────
 
 const WordPlainParagraphMaxChars = 12_000
@@ -1261,6 +1316,20 @@ export const createWordDocument: VelaTool<CreateWordDocumentInput> = {
   description:
     '生成 .docx Word 文档。支持 standard/academic-paper/thesis 排版模板；论文模板会生成封面、目录字段、摘要、关键词、页码、学术化标题/正文样式。支持富文本 runs、多级标题、项目符号、表格（含单元格样式/合并/背景色/边框）、分页符。直接输出到当前工作区。',
   schema: createWordDocumentSchema as z.ZodType<CreateWordDocumentInput>,
+  surfaces: {
+    preset: {
+      description:
+        '生成 Word 文档；只需 outputPath、content，可选 title/overwrite。content 支持 Markdown/纯文本自动排版。',
+      schema: createWordDocumentPresetSchema,
+      normalize: normalizeCreateWordDocumentPreset,
+    },
+    guided: {
+      description:
+        '生成 Word 文档；使用 Markdown/纯文本 content 加常见元数据/学术模板。富文本 runs、精细表格样式保留给 direct/expert。',
+      schema: createWordDocumentGuidedSchema,
+      normalize: normalizeCreateWordDocumentGuided,
+    },
+  },
   permissions: ['fs:read', 'fs:write'],
   capabilities: OfficeDocumentWriteCapability,
   isAvailable: toolRequiresWorkspace,

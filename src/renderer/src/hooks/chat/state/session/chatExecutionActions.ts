@@ -34,7 +34,7 @@ function applyAwaitingInputSubmitToSession(
       connectionRetryMessage: null,
       awaitingConfirmationExecutionId: null,
       awaitingConfirmationMessage: null,
-      awaitingConfirmationUserActionCard: null,
+      awaitingConfirmationUserActionCards: [],
       awaitingInputExecutionId: null,
       awaitingInputQuestion: null,
     },
@@ -93,7 +93,7 @@ function applyConfirmationResolveToSession(session: ChatSession): ChatSession {
       connectionRetryMessage: null,
       awaitingConfirmationExecutionId: null,
       awaitingConfirmationMessage: null,
-      awaitingConfirmationUserActionCard: null,
+      awaitingConfirmationUserActionCards: [],
     },
   }
 }
@@ -144,7 +144,7 @@ function applyExecutionFailureToSession(session: ChatSession, message: string): 
       lastRunFinishedAt: Date.now(),
       awaitingConfirmationExecutionId: null,
       awaitingConfirmationMessage: null,
-      awaitingConfirmationUserActionCard: null,
+      awaitingConfirmationUserActionCards: [],
       awaitingInputExecutionId: null,
       awaitingInputQuestion: null,
     },

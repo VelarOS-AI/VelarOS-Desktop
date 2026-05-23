@@ -50,6 +50,7 @@ interface PopoverContentProps extends Omit<ComponentPropsWithoutRef<'div'>, 'sty
   side?: PopoverSide
   sideOffset?: number
   style?: CSSProperties
+  viewportPadding?: number
   widthStrategy?: PopoverWidthStrategy
 }
 
@@ -107,12 +108,13 @@ function getPosition(
   widthStrategy: PopoverWidthStrategy,
   side: PopoverSide,
   align: PopoverAlign,
-  sideOffset: number
+  sideOffset: number,
+  viewportPadding: number
 ): CSSProperties {
   const ownerWindow = getElementWindow(anchorElement)
   const anchorRect = anchorElement.getBoundingClientRect()
   const contentRect = contentElement.getBoundingClientRect()
-  const maxAvailableWidth = ownerWindow.innerWidth - ViewportPadding * 2
+  const maxAvailableWidth = ownerWindow.innerWidth - viewportPadding * 2
   const contentWidth =
     widthStrategy === 'anchor'
       ? anchorRect.width
@@ -146,12 +148,12 @@ function getPosition(
   }
 
   return {
-    left: clamp(left, ViewportPadding, ownerWindow.innerWidth - contentWidth - ViewportPadding),
+    left: clamp(left, viewportPadding, ownerWindow.innerWidth - contentWidth - viewportPadding),
     maxWidth: widthStrategy === 'adaptive' ? maxAvailableWidth : undefined,
     minWidth:
       widthStrategy === 'anchor' || widthStrategy === 'adaptive' ? anchorRect.width : undefined,
     position: 'fixed',
-    top: clamp(top, ViewportPadding, ownerWindow.innerHeight - contentHeight - ViewportPadding),
+    top: clamp(top, viewportPadding, ownerWindow.innerHeight - contentHeight - viewportPadding),
     width: widthStrategy === 'anchor' ? anchorRect.width : undefined,
   }
 }
@@ -217,6 +219,7 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
       side = 'bottom',
       sideOffset = 10,
       style,
+      viewportPadding = ViewportPadding,
       widthStrategy,
       ...props
     },
@@ -252,10 +255,11 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
           widthStrategy ?? 'content',
           side,
           align,
-          sideOffset
+          sideOffset,
+          viewportPadding
         )
       )
-    }, [align, anchorElement, contentElement, side, sideOffset, widthStrategy])
+    }, [align, anchorElement, contentElement, side, sideOffset, viewportPadding, widthStrategy])
 
     const handleInteractPointerDown = useMemoizedFn((event: PointerEvent): void => {
       const target = event.target

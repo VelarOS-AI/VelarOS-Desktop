@@ -73,6 +73,8 @@ export function useDevConsolePageModel({
     setSessionModelSelection,
     setSessionPermissionApprovalMode,
     setSessionThinkingDepth,
+    setSessionToolSurfaceProfile,
+    setSessionRunProfile,
   } = chatRuntime
   const agentExperienceMode = currentSession.agentExperienceMode
   const globalRunMaxSteps =
@@ -157,6 +159,8 @@ export function useDevConsolePageModel({
     setSessionAgentExperienceMode,
     setSessionPermissionApprovalMode,
     setSessionThinkingDepth,
+    setSessionToolSurfaceProfile,
+    setSessionRunProfile,
     skills: skills.config.entries,
     stopStreaming,
     validateBeforeSend,

@@ -1,6 +1,6 @@
 import React, { type ReactElement, type ReactNode } from 'react'
 
-import type { ContentBlock } from '@shared/types'
+import type { ContentBlock, UserActionCardResult } from '@shared/types'
 import { MessageContentBlock } from '@components/chat/conversation/markdown/MessageContentBlock'
 import {
   hasStartedTextAfterSegment,
@@ -31,7 +31,7 @@ export function AssistantMessageSegments({
   getBlockIndex,
   formatPathForDisplay,
   onOpenBrowserLink,
-  activeUserActionCardId,
+  activeUserActionCardIds,
   onResolveUserActionCard,
   onTranslateThinkingBlock,
 }: {
@@ -47,8 +47,8 @@ export function AssistantMessageSegments({
   getBlockIndex?: (block: ContentBlock) => number | undefined
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
-  activeUserActionCardId?: LooseOptional<string>
-  onResolveUserActionCard?: (cardId: string) => void | Promise<void>
+  activeUserActionCardIds?: readonly string[]
+  onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
   onTranslateThinkingBlock?: (request: {
     messageId: string
     blockIndex: number
@@ -105,7 +105,7 @@ export function AssistantMessageSegments({
           blockIndex={getBlockIndex?.(segment.block)}
           formatPathForDisplay={formatPathForDisplay}
           onOpenBrowserLink={onOpenBrowserLink}
-          activeUserActionCardId={activeUserActionCardId}
+          activeUserActionCardIds={activeUserActionCardIds}
           onResolveUserActionCard={onResolveUserActionCard}
           onTranslateThinkingBlock={onTranslateThinkingBlock}
         />
@@ -116,14 +116,13 @@ export function AssistantMessageSegments({
   const shouldRenderInlineActivitySegment = (
     segment: MessageRenderSegment,
     index: number
-  ): boolean => {
-    return segment.kind === 'activity-group'
+  ): boolean =>
+    segment.kind === 'activity-group'
       ? !isStreaming || hasStartedTextAfterSegment(messageRenderSegments, index)
       : segment.segment.kind === 'block' &&
           segment.segment.block.type === 'thinking' &&
           !segment.segment.block.text.isBlank &&
           (!isStreaming || hasStartedTextAfterSegment(messageRenderSegments, index))
-  }
 
   const renderMessageRenderSegment = (
     segment: MessageRenderSegment,

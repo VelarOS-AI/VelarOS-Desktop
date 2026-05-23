@@ -30,6 +30,9 @@ export const DefaultSystemConfig: SystemConfig = {
     maxDepth: 5,
     excludeNames: [...WorkspaceInternalEntryNameList],
   },
+  git: {
+    sshKeyPath: '',
+  },
   skills: {
     entries: [],
   },

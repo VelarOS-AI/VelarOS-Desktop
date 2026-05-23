@@ -74,18 +74,18 @@ const suggestSystemToolInstall: VelaTool<{ command: string; reason: string }> = 
         suggested: false,
         available: false,
         command,
-        message: `当前还没有 ${command} 的自动安装建议定义；请改用 ask_user 和用户确认替代方案。`,
+        message: `当前还没有 ${command} 的自动安装建议定义；请改用 show_user_action_cards 向用户收集替代方案。`,
       }
     }
 
-    // 有建议但当前平台没有自动安装命令时，引导模型改走询问用户。
+    // 有建议但当前平台没有自动安装命令时，引导模型改走用户动作卡。
     if (!suggestion.installCommand) {
       return {
         suggested: false,
         available: false,
         command,
         label: suggestion.label,
-        message: `当前平台暂没有 ${suggestion.label} 的自动安装命令；请改用 ask_user 和用户确认替代方案。`,
+        message: `当前平台暂没有 ${suggestion.label} 的自动安装命令；请改用 show_user_action_cards 向用户收集替代方案。`,
       }
     }
 

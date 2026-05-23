@@ -43,7 +43,8 @@ function buildModelContextSize(snapshot: ChatTurnContextSnapshot): {
   const systemPrompt = countSerializedChars(snapshot.systemPrompt)
   const messages = countSerializedChars(snapshot.messages)
   const toolChars = countSerializedChars(tools)
-  const toolSchemaReserve = snapshot.allowedTools.length * 800
+  const toolSchemaReserve =
+    snapshot.toolSchemaTelemetry?.currentSerializedChars ?? snapshot.allowedTools.length * 800
 
   return {
     total: systemPrompt + messages + toolChars + toolSchemaReserve,
@@ -51,6 +52,33 @@ function buildModelContextSize(snapshot: ChatTurnContextSnapshot): {
     messages,
     tools: toolChars,
     toolSchemaReserve,
+  }
+}
+
+function buildToolSchemaTelemetryDetails(
+  snapshot: ChatTurnContextSnapshot
+): Record<string, unknown> {
+  const telemetry = snapshot.toolSchemaTelemetry
+  if (!telemetry) {
+    return {
+      source: 'fallback',
+      toolSchemaReserveChars: snapshot.allowedTools.length * 800,
+      fallbackRule: 'allowedTools.length * 800',
+    }
+  }
+
+  return {
+    source: 'registry',
+    currentProfile: telemetry.currentProfile,
+    baselineProfile: telemetry.baselineProfile,
+    currentSerializedChars: telemetry.currentSerializedChars,
+    baselineSerializedChars: telemetry.baselineSerializedChars,
+    savedChars: telemetry.savedChars,
+    overheadChars: telemetry.overheadChars,
+    savedPercent: telemetry.savedPercent,
+    currentEstimatedTokens: telemetry.currentEstimatedTokens,
+    baselineEstimatedTokens: telemetry.baselineEstimatedTokens,
+    savedTokens: telemetry.savedTokens,
   }
 }
 
@@ -108,6 +136,8 @@ function buildSnapshotDownloadText(snapshot: ChatTurnContextSnapshot, locale: Ap
       messagesChars: size.messages,
       toolsChars: size.tools,
       toolSchemaReserveChars: size.toolSchemaReserve,
+      toolSchemaTelemetry: buildToolSchemaTelemetryDetails(snapshot),
+      runProfileTelemetry: snapshot.runProfileTelemetry,
     }),
     formatDownloadSection(
       translateMessage(locale, 'debug.actualRuntimeModel'),
@@ -128,7 +158,7 @@ function buildSnapshotDownloadText(snapshot: ChatTurnContextSnapshot, locale: Ap
   ].join('\n\n')
 }
 
-function renderRuntime(snapshot: ChatTurnContextSnapshot): ReactNode {
+function renderRuntime(snapshot: ChatTurnContextSnapshot, locale: AppLocale): ReactNode {
   const runtime = snapshot.roleRuntimeModel
   if (!runtime) {
     return (
@@ -142,6 +172,17 @@ function renderRuntime(snapshot: ChatTurnContextSnapshot): ReactNode {
     <Paragraph spacing="none" className={styles.empty}>
       {runtime.provider} / {runtime.model}
       {runtime.contextWindow ? ` · ${runtime.contextWindow}` : ''}
+      {snapshot.toolSchemaTelemetry
+        ? ` · ${translateMessage(locale, 'debug.toolSchemaSavingsSummary', {
+            profile: snapshot.toolSchemaTelemetry.currentProfile,
+            current: formatExactNumber(locale, snapshot.toolSchemaTelemetry.currentSerializedChars),
+            baseline: formatExactNumber(
+              locale,
+              snapshot.toolSchemaTelemetry.baselineSerializedChars
+            ),
+            percent: snapshot.toolSchemaTelemetry.savedPercent,
+          })}`
+        : ''}
     </Paragraph>
   )
 }
@@ -207,6 +248,16 @@ function renderTools(snapshot: ChatTurnContextSnapshot, locale: AppLocale): Reac
       renderBadgeList(snapshot.enabledToolCategories),
       `${snapshot.id}-enabled-categories`
     ),
+    renderSection(
+      translateMessage(locale, 'debug.modelContextToolSchemaTelemetry'),
+      renderValueBlock(buildToolSchemaTelemetryDetails(snapshot)),
+      `${snapshot.id}-tool-schema-telemetry`
+    ),
+    renderSection(
+      translateMessage(locale, 'debug.modelRunProfileTelemetry'),
+      renderValueBlock(snapshot.runProfileTelemetry ?? null),
+      `${snapshot.id}-run-profile-telemetry`
+    ),
   ]
 
   return renderBlocks(blocks, locale)
@@ -225,12 +276,14 @@ function buildModelContextContent(snapshot: ChatTurnContextSnapshot, locale: App
           messagesChars: size.messages,
           toolsChars: size.tools,
           toolSchemaReserveChars: size.toolSchemaReserve,
+          toolSchemaTelemetry: buildToolSchemaTelemetryDetails(snapshot),
+          runProfileTelemetry: snapshot.runProfileTelemetry,
         }),
         `${snapshot.id}-model-context-size`
       )}
       {renderSection(
         translateMessage(locale, 'debug.actualRuntimeModel'),
-        renderRuntime(snapshot),
+        renderRuntime(snapshot, locale),
         `${snapshot.id}-runtime-model`
       )}
       {renderSection(

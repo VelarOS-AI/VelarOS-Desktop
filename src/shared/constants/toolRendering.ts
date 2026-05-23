@@ -43,7 +43,7 @@ const SearchLegacyActivityToolNames = [
   'search_in_files',
 ] as const
 const FileMoveLegacyActivityToolNames = ['move_file'] as const
-const UserInputActivityToolNames = ['ask_user'] as const
+const UserInputActivityToolNames = ['show_user_action_cards'] as const
 const UserConfirmationActivityToolNames = ['request_confirmation'] as const
 const VerificationCommandActivityToolNames = ['run_verification_plan'] as const
 

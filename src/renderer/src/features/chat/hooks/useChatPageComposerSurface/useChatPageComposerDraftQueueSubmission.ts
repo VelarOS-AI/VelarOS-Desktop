@@ -66,6 +66,8 @@ export function useChatPageComposerDraftQueueSubmission({
   setSessionModelSelection,
   setSessionPermissionApprovalMode,
   setSessionThinkingDepth,
+  setSessionToolSurfaceProfile,
+  setSessionRunProfile,
   skills,
   validateBeforeSend,
 }: UseChatPageComposerSurfaceParams): UseChatPageComposerDraftQueueSubmissionReturn {
@@ -110,12 +112,25 @@ export function useChatPageComposerDraftQueueSubmission({
 
   const composerDraft = useChatComposerDraftState({
     canUseOrchestrator,
+    defaultRunProfile: currentSession.runProfile,
+    defaultToolSurfaceProfile: currentSession.toolSurfaceProfile,
     enabledSkillIds: composerOptions.enabledSkillIds,
     isAwaitingInput,
     sessionId: currentSession.id,
   })
   const composerDraftLatest = useLatest(composerDraft)
   const { draft } = composerDraft
+
+  const setComposerToolSurfaceProfile = useMemoizedFn((profile: typeof draft.toolSurfaceProfile) => {
+    setSessionToolSurfaceProfile(profile)
+    composerDraft.setToolSurfaceProfile(profile)
+  })
+  const setComposerRunProfile = useMemoizedFn(
+    (profile: typeof draft.runProfile) => {
+      setSessionRunProfile(profile)
+      composerDraft.setRunProfile(profile)
+    }
+  )
 
   const workbenchActionBridge = useWorkbenchChatActionBridge({
     messages,
@@ -160,7 +175,9 @@ export function useChatPageComposerDraftQueueSubmission({
         isGuidance: true,
         orchestratorMode: canUseOrchestrator ? item.orchestratorMode : 'off',
         promptFeatures: item.promptFeatures,
+        runProfile: item.runProfile,
         selectedSkillIds: item.selectedSkillIds,
+        toolSurfaceProfile: item.toolSurfaceProfile,
         workbenchActionRunId: item.workbenchActionRunId,
         agentSurfaceId: item.agentSurfaceId,
         developerContext: item.developerContext,
@@ -195,7 +212,11 @@ export function useChatPageComposerDraftQueueSubmission({
 
   return {
     canUseOrchestrator,
-    composerDraft,
+    composerDraft: {
+      ...composerDraft,
+      setToolSurfaceProfile: setComposerToolSurfaceProfile,
+      setRunProfile: setComposerRunProfile,
+    },
     composerOptions,
     handleSend,
     isAwaitingInput,

@@ -11,6 +11,7 @@ import type {
   ChatSessionContextView,
   ChatSessionContextViewStore,
   CodingOrchestratorMode,
+  RunProfileSelectionId,
   SerializedMessage,
   SessionPermissionApprovalMode,
   StreamAssistantRawPayload,
@@ -18,6 +19,7 @@ import type {
   StreamTurnContextPayload,
   StreamUsageTelemetryPayload,
   StreamWorkerThreadPayload,
+  ToolSurfaceProfileId,
   UserActionCard,
   WorkspaceAutoApprovalNotice,
 } from '@shared/types'
@@ -119,7 +121,7 @@ export interface ChatRuntimeState {
   lastRunFinishedAt: Nullable<number>
   awaitingConfirmationExecutionId: Nullable<string>
   awaitingConfirmationMessage: Nullable<string>
-  awaitingConfirmationUserActionCard: Nullable<UserActionCard>
+  awaitingConfirmationUserActionCards: UserActionCard[]
   awaitingInputExecutionId: Nullable<string>
   awaitingInputQuestion: Nullable<string>
   /**
@@ -180,6 +182,8 @@ export interface ChatTurnContextSnapshot {
   messages: StreamTurnContextPayload['messages']
   allowedTools: string[]
   enabledToolCategories: StreamTurnContextPayload['enabledToolCategories']
+  toolSchemaTelemetry?: StreamTurnContextPayload['toolSchemaTelemetry']
+  runProfileTelemetry?: StreamTurnContextPayload['runProfileTelemetry']
   clientRequest: Nullable<SerializedMessage[]>
   assistantResponse: Nullable<StreamAssistantRawPayload['content']>
 }
@@ -209,6 +213,8 @@ export interface ChatSession {
   updatedAt: number
   agentExperienceMode: AgentExperienceMode
   thinkingDepth: ThinkingDepth
+  toolSurfaceProfile: ToolSurfaceProfileId
+  runProfile: RunProfileSelectionId
   permissionApprovalMode: SessionPermissionApprovalMode
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
@@ -250,6 +256,8 @@ export interface ChatComposerSubmission {
   orchestratorMode?: CodingOrchestratorMode
   maxSteps?: number
   selectedSkillIds?: string[]
+  toolSurfaceProfile?: ToolSurfaceProfileId
+  runProfile?: RunProfileSelectionId
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
 }
@@ -269,9 +277,16 @@ export interface PersistedChatState {
 
 export type StoredChatSession = Omit<
   ChatSession,
-  'kind' | 'turnContexts' | 'executionGraph' | 'workerThreads'
+  | 'kind'
+  | 'turnContexts'
+  | 'executionGraph'
+  | 'workerThreads'
+  | 'toolSurfaceProfile'
+  | 'runProfile'
 > & {
   kind?: ChatSessionKind
+  toolSurfaceProfile?: ToolSurfaceProfileId
+  runProfile?: RunProfileSelectionId
   turnContexts?: ChatTurnContextSnapshot[]
   workerThreads?: ChatWorkerThread[]
 }

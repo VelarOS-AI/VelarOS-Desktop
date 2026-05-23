@@ -62,27 +62,48 @@ test('awaiting confirmation with a user action card keeps the card in the transc
     kind: 'awaiting-confirmation',
     executionId: 'exec-card',
     confirmationMessage: '开启 Browser Use',
-    userActionCard: {
-      id: 'card-browser',
-      title: '开启 Browser Use',
-      description: '当前任务需要浏览器插件。',
-      tone: 'warning',
-      icon: 'plugin',
-      blocking: true,
-      primaryAction: {
-        kind: 'enable_prompt_features',
-        label: '开启插件',
-        icon: 'confirm',
-        promptFeatures: ['browser'],
+    userActionCards: [
+      {
+        id: 'card-browser',
+        title: '开启 Browser Use',
+        description: '当前任务需要浏览器插件。',
+        tone: 'warning',
+        icon: 'plugin',
+        blocking: true,
+        actions: [
+          {
+            kind: 'enable_prompt_features',
+            label: '开启插件',
+            icon: 'plugin',
+            promptFeatures: ['browser'],
+          },
+        ],
+        createdAt: 1,
       },
-      createdAt: 1,
-    },
+      {
+        id: 'card-policy',
+        title: '确认风险',
+        description: '确认继续执行。',
+        tone: 'info',
+        icon: 'info',
+        blocking: true,
+        actions: [
+          {
+            kind: 'acknowledge',
+            label: '确认',
+            icon: 'confirm',
+          },
+        ],
+        createdAt: 1,
+      },
+    ],
   })
 
   const cardBlocks = result.session.messages.flatMap((message) =>
     message.blocks.filter((block) => block.type === 'user-action-card')
   )
 
-  assert.equal(result.session.runtime.awaitingConfirmationUserActionCard?.id, 'card-browser')
-  assert.equal(cardBlocks.length, 1)
+  assert.equal(result.session.runtime.awaitingConfirmationUserActionCards[0]?.id, 'card-browser')
+  assert.equal(result.session.runtime.awaitingConfirmationUserActionCards[1]?.id, 'card-policy')
+  assert.equal(cardBlocks.length, 2)
 })

@@ -10,6 +10,76 @@ import {
 import { requireActiveBrowserSite } from './Context'
 import type { VelaTool } from './Types'
 
+const browserQueryElementsSchema = z.object({
+  selector: z
+    .string()
+    .min(1)
+    .max(1000)
+    .describe('CSS selector，例如 main article 或 [data-testid="price"]'),
+  attributes: z
+    .array(z.string().min(1).max(80))
+    .max(20)
+    .optional()
+    .describe('要额外读取的属性名；默认读取常用定位属性'),
+  includeHtml: z.boolean().optional().describe('是否返回每个元素裁剪后的 outerHTML'),
+  limit: requiredResultLimit(100, '最多返回多少个匹配元素'),
+  maxTextChars: z
+    .number()
+    .int()
+    .positive()
+    .max(20000)
+    .optional()
+    .describe('每个元素最多返回多少文本字符，默认 2000'),
+  maxHtmlChars: z
+    .number()
+    .int()
+    .positive()
+    .max(50000)
+    .optional()
+    .describe('includeHtml=true 时每个元素最多返回多少 HTML 字符，默认 5000'),
+})
+
+type BrowserQueryElementsInput = z.infer<typeof browserQueryElementsSchema>
+
+const browserQueryElementsGuidedSchema = browserQueryElementsSchema.extend({
+  limit: z.number().int().positive().max(100).optional().describe('最多返回多少个匹配元素，默认 20'),
+})
+
+type BrowserQueryElementsGuidedInput = z.infer<typeof browserQueryElementsGuidedSchema>
+
+function normalizeBrowserQueryElementsGuided(
+  input: BrowserQueryElementsGuidedInput
+): BrowserQueryElementsInput {
+  return {
+    ...input,
+    limit: input.limit ?? 20,
+  }
+}
+
+const browserGetPageDiagnosticsSchema = z.object({
+  limit: requiredResultLimit(300, '最多返回多少条诊断事件'),
+  clear: z.boolean().optional().describe('读取后是否清空已缓存的诊断事件'),
+})
+
+type BrowserGetPageDiagnosticsInput = z.infer<typeof browserGetPageDiagnosticsSchema>
+
+const browserGetPageDiagnosticsGuidedSchema = browserGetPageDiagnosticsSchema.extend({
+  limit: z.number().int().positive().max(300).optional().describe('最多返回多少条诊断事件，默认 50'),
+})
+
+type BrowserGetPageDiagnosticsGuidedInput = z.infer<
+  typeof browserGetPageDiagnosticsGuidedSchema
+>
+
+function normalizeBrowserGetPageDiagnosticsGuided(
+  input: BrowserGetPageDiagnosticsGuidedInput
+): BrowserGetPageDiagnosticsInput {
+  return {
+    ...input,
+    limit: input.limit ?? 50,
+  }
+}
+
 /** 读取当前页面轻量状态，不做完整 DOM 抽取。 */
 const browserGetPageState: VelaTool<Record<string, never>> = {
   description:
@@ -122,45 +192,30 @@ const browserCaptureScreenshot: VelaTool<{
 }
 
 /** 按 CSS selector 查询元素并返回可复用 target hint。 */
-const browserQueryElements: VelaTool<{
-  selector: string
-  attributes?: string[]
-  includeHtml?: boolean
-  limit: number
-  maxTextChars?: number
-  maxHtmlChars?: number
-}> = {
+const browserQueryElements: VelaTool<BrowserQueryElementsInput> = {
   description:
     '用安全的 CSS selector 查询当前页面元素并提取结构化信息。' +
     '不会执行任意脚本；适合读取列表、表格、特定组件文本、属性和可复用 target。',
-  schema: z.object({
-    selector: z
-      .string()
-      .min(1)
-      .max(1000)
-      .describe('CSS selector，例如 main article 或 [data-testid="price"]'),
-    attributes: z
-      .array(z.string().min(1).max(80))
-      .max(20)
-      .optional()
-      .describe('要额外读取的属性名；默认读取常用定位属性'),
-    includeHtml: z.boolean().optional().describe('是否返回每个元素裁剪后的 outerHTML'),
-    limit: requiredResultLimit(100, '最多返回多少个匹配元素'),
-    maxTextChars: z
-      .number()
-      .int()
-      .positive()
-      .max(20000)
-      .optional()
-      .describe('每个元素最多返回多少文本字符，默认 2000'),
-    maxHtmlChars: z
-      .number()
-      .int()
-      .positive()
-      .max(50000)
-      .optional()
-      .describe('includeHtml=true 时每个元素最多返回多少 HTML 字符，默认 5000'),
-  }),
+  schema: browserQueryElementsSchema,
+  surfaces: {
+    preset: {
+      description:
+        '用 CSS selector 查询当前页面元素，默认最多返回 20 个；需要 HTML/更多属性时切到 guided/direct。',
+      schema: z.object({
+        selector: z.string().min(1).max(1000).describe('CSS selector'),
+      }),
+      normalize: (input) => ({
+        selector: input.selector,
+        limit: 20,
+      }),
+    },
+    guided: {
+      description:
+        '用 CSS selector 查询当前页面元素并返回文本、常用属性和 target；limit 可省略，默认 20。',
+      schema: browserQueryElementsGuidedSchema,
+      normalize: normalizeBrowserQueryElementsGuided,
+    },
+  },
   permissions: ['network'],
   capabilities: BrowserObserveCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
@@ -175,17 +230,25 @@ const browserQueryElements: VelaTool<{
 }
 
 /** 读取页面诊断事件，如 console、加载错误和渲染异常。 */
-const browserGetPageDiagnostics: VelaTool<{
-  limit: number
-  clear?: boolean
-}> = {
+const browserGetPageDiagnostics: VelaTool<BrowserGetPageDiagnosticsInput> = {
   description:
     '读取当前浏览器页面的诊断事件。' +
     '返回近期 console 输出、页面加载错误和渲染进程异常；适合调试网页功能、前端报错和自动化失败。',
-  schema: z.object({
-    limit: requiredResultLimit(300, '最多返回多少条诊断事件'),
-    clear: z.boolean().optional().describe('读取后是否清空已缓存的诊断事件'),
-  }),
+  schema: browserGetPageDiagnosticsSchema,
+  surfaces: {
+    preset: {
+      description: '读取当前页面最近 50 条诊断事件；需要清空缓存或调整上限时切到 guided/direct。',
+      schema: z.object({}),
+      normalize: () => ({
+        limit: 50,
+      }),
+    },
+    guided: {
+      description: '读取当前页面诊断事件，limit 可省略默认 50；可选择 clear 清空缓存。',
+      schema: browserGetPageDiagnosticsGuidedSchema,
+      normalize: normalizeBrowserGetPageDiagnosticsGuided,
+    },
+  },
   permissions: ['network'],
   capabilities: BrowserObserveCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
@@ -223,14 +286,15 @@ const browserGetElementBounds: VelaTool<{
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
+    const selectorLiteral = JSON.stringify(selector)
     return ctx.browser.evaluateScript({
       script: [
-        'const el = document.querySelector(' + JSON.stringify(selector) + ');',
-        'if (!el) return { found: false, selector: ' + JSON.stringify(selector) + ' };',
+        `const el = document.querySelector(${selectorLiteral});`,
+        `if (!el) return { found: false, selector: ${selectorLiteral} };`,
         'const r = el.getBoundingClientRect();',
         'return {',
         '  found: true,',
-        '  selector: ' + JSON.stringify(selector) + ',',
+        `  selector: ${selectorLiteral},`,
         '  x: Math.round(r.x),',
         '  y: Math.round(r.y),',
         '  width: Math.round(r.width),',

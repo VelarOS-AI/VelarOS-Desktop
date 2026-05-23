@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 
-import { NumberInput, Select } from '@velaros/ui-foundation'
+import { Input, NumberInput, Select } from '@velaros/ui-foundation'
 import { SettingsCard, SettingsRow, SettingsSection } from '@velaros/ui-velar'
 
 import {
@@ -8,10 +8,16 @@ import {
   ProjectDiscoveryRootsPanel,
   SystemPromptAppendField,
 } from '@components/business/system'
-import { useSystemSettings } from '@hooks/settings/useSystemSettings'
+import {
+  useDefaultEditorSettings,
+  useGitSettings,
+  useSystemSettings,
+} from '@hooks/settings/useSystemSettings'
 
 export function SystemSettingsSection(): ReactElement {
   const settings = useSystemSettings()
+  const defaultEditor = useDefaultEditorSettings()
+  const gitSettings = useGitSettings()
 
   return (
     <SettingsSection title={settings.title}>
@@ -38,12 +44,21 @@ export function SystemSettingsSection(): ReactElement {
         </SettingsRow>
 
         <DefaultEditorSelectRow
-          title={settings.defaultEditor.label}
-          description={settings.defaultEditor.hint}
-          value={settings.defaultEditor.value}
-          options={settings.defaultEditor.options}
-          onChange={settings.defaultEditor.onChange}
+          title={defaultEditor.label}
+          description={defaultEditor.hint}
+          value={defaultEditor.value}
+          options={defaultEditor.options}
+          onChange={defaultEditor.onChange}
         />
+
+        <SettingsRow title={gitSettings.sshKeyPath.label} description={gitSettings.sshKeyPath.hint}>
+          <Input
+            size="sm"
+            value={gitSettings.sshKeyPath.value}
+            placeholder={gitSettings.sshKeyPath.placeholder}
+            onChange={(event) => gitSettings.sshKeyPath.onChange(event.target.value)}
+          />
+        </SettingsRow>
 
         <ProjectDiscoveryRootsPanel {...settings.projectDiscoveryRoots} />
 

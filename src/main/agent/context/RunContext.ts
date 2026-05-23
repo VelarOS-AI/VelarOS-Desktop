@@ -20,6 +20,7 @@ import type {
   MemorySearchResult,
   PromptSegmentTrace,
   RecalledMemoryTrace,
+  RunProfileId,
   SkippedPromptSegmentTrace,
   SystemConfig,
 } from '@shared/types'
@@ -58,6 +59,11 @@ interface BuildSystemPromptArgs {
     turn: number
     maxSteps: number
   }
+  runProfile?: LooseOptional<RunProfileId>
+  promptBudget?: LooseOptional<{
+    profile: RunProfileId
+    maxChars: number
+  }>
 }
 
 /**
@@ -101,6 +107,8 @@ class RunContext {
     promptFeatures,
     thinkingDepth,
     stepBudget,
+    runProfile,
+    promptBudget,
   }: BuildSystemPromptArgs): Promise<{
     systemPrompt: string
     devEnvironmentContext: Nullable<string>
@@ -116,31 +124,43 @@ class RunContext {
       messages,
       selectedPromptFeatures: promptFeatures,
       thinkingDepth: thinkingDepth ?? systemConfig.thinkingDepth,
+      runProfile,
       stepBudget,
       memoryConfig: systemConfig.memory,
     })
+    const isTinyRunProfile = runProfile === 'tiny'
     // identity 可覆盖默认身份；role/skill 段随后注册。
     let builder = identity ? this.contextBuilder.withIdentity(identity) : this.contextBuilder
-    builder = builder.registerPromptSegment(
-      createRolePromptSegment(roleResolution.id, roleResolution.systemPrompt)
-    )
-    builder = builder.registerPromptSegment(
-      createSkillPromptSegment(roleResolution.id, roleResolution.skillMarkdown)
-    )
-    builder = builder.registerPromptSegment(
-      createThinkingDepthPromptSegment(thinkingDepth ?? systemConfig.thinkingDepth)
-    )
+    if (!isTinyRunProfile) {
+      builder = builder.registerPromptSegment(
+        createRolePromptSegment(roleResolution.id, roleResolution.systemPrompt)
+      )
+      builder = builder.registerPromptSegment(
+        createSkillPromptSegment(roleResolution.id, roleResolution.skillMarkdown)
+      )
+    }
+    if (!isTinyRunProfile) {
+      builder = builder.registerPromptSegment(
+        createThinkingDepthPromptSegment(thinkingDepth ?? systemConfig.thinkingDepth)
+      )
+    }
     for (const segment of runtimeState.segments) {
       builder = builder.registerPromptSegment(segment)
     }
+    if (isTinyRunProfile) {
+      builder = this.applyTinyPromptSuppressions(builder)
+    }
 
     // 有 coding signals 时，额外注入记忆和知识检索上下文。
-    const codingContext = codingSignals ? this.createCodingContext(messages, codingSignals) : null
-    const knowledgeContext = codingSignals
-      ? this.knowledgeHelper.buildKnowledgeRecallContext(codingSignals.knowledgeHits)
+    const effectiveCodingSignals = isTinyRunProfile ? null : codingSignals
+    const codingContext = effectiveCodingSignals
+      ? this.createCodingContext(messages, effectiveCodingSignals)
       : null
-    const codeRecallContext = codingSignals
-      ? this.knowledgeHelper.buildCodeRecallContext(codingSignals.codeKnowledgeHits)
+    const knowledgeContext = effectiveCodingSignals
+      ? this.knowledgeHelper.buildKnowledgeRecallContext(effectiveCodingSignals.knowledgeHits)
+      : null
+    const codeRecallContext = effectiveCodingSignals
+      ? this.knowledgeHelper.buildCodeRecallContext(effectiveCodingSignals.codeKnowledgeHits)
       : null
     const recallContext = codingContext
       ? this.memoryHelper.buildCodingRecallContext(codingContext)
@@ -183,17 +203,23 @@ class RunContext {
     }
 
     // build 会应用用户的 prompt.segmentOverrides，并返回 trace。
-    const built = builder.build(chatConfig, {
-      facts: runtimeState.facts,
-      overrides: systemConfig.prompt.segmentOverrides,
-    })
+    const built = builder.build(
+      chatConfig,
+      {
+        facts: runtimeState.facts,
+        overrides: systemConfig.prompt.segmentOverrides,
+      },
+      {
+        promptBudget,
+      }
+    )
 
     return {
       systemPrompt: built.systemPrompt,
       stableCutoff: built.stableCutoff,
       promptSegments: built.segments,
       skippedPromptSegments: built.skippedSegments,
-      recalledMemories: this.buildRecalledMemoryTraces(codingSignals),
+      recalledMemories: this.buildRecalledMemoryTraces(effectiveCodingSignals),
       devEnvironmentContext: runtimeState.devEnvironmentContext,
     }
   }
@@ -209,6 +235,8 @@ class RunContext {
     promptFeatures,
     thinkingDepth,
     stepBudget,
+    runProfile,
+    promptBudget,
   }: {
     chatConfig: ChatConfig
     systemConfig: SystemConfig
@@ -222,6 +250,11 @@ class RunContext {
       maxSteps: number
     }
     promptFeatures?: ChatPromptFeatureId[]
+    runProfile?: LooseOptional<RunProfileId>
+    promptBudget?: LooseOptional<{
+      profile: RunProfileId
+      maxChars: number
+    }>
   }): Promise<{
     systemPrompt: string
     devEnvironmentContext: Nullable<string>
@@ -236,29 +269,43 @@ class RunContext {
       messages,
       selectedPromptFeatures: promptFeatures,
       thinkingDepth: thinkingDepth ?? systemConfig.thinkingDepth,
+      runProfile,
       stepBudget,
       memoryConfig: systemConfig.memory,
     })
-    let builder = this.contextBuilder.withIdentity(BuiltInPromptCatalog.identities.soloMode)
-    builder = builder.registerPromptSegment(
-      createRolePromptSegment('solo-mode', roleResolution.systemPrompt)
+    const isTinyRunProfile = runProfile === 'tiny'
+    let builder = this.contextBuilder.withIdentity(
+      isTinyRunProfile ? '你是 VelarOS Desktop。' : BuiltInPromptCatalog.identities.soloMode
     )
-    builder = builder.registerPromptSegment(
-      createSkillPromptSegment(roleResolution.id, roleResolution.skillMarkdown)
-    )
-    builder = builder.registerPromptSegment(
-      createThinkingDepthPromptSegment(thinkingDepth ?? systemConfig.thinkingDepth)
-    )
+    if (!isTinyRunProfile) {
+      builder = builder.registerPromptSegment(
+        createRolePromptSegment('solo-mode', roleResolution.systemPrompt)
+      )
+      builder = builder.registerPromptSegment(
+        createSkillPromptSegment(roleResolution.id, roleResolution.skillMarkdown)
+      )
+    }
+    if (!isTinyRunProfile) {
+      builder = builder.registerPromptSegment(
+        createThinkingDepthPromptSegment(thinkingDepth ?? systemConfig.thinkingDepth)
+      )
+    }
     for (const segment of runtimeState.segments) {
       builder = builder.registerPromptSegment(segment)
     }
+    if (isTinyRunProfile) {
+      builder = this.applyTinyPromptSuppressions(builder)
+    }
 
-    const codingContext = codingSignals ? this.createCodingContext(messages, codingSignals) : null
-    const knowledgeContext = codingSignals
-      ? this.knowledgeHelper.buildKnowledgeRecallContext(codingSignals.knowledgeHits)
+    const effectiveCodingSignals = isTinyRunProfile ? null : codingSignals
+    const codingContext = effectiveCodingSignals
+      ? this.createCodingContext(messages, effectiveCodingSignals)
       : null
-    const codeRecallContext = codingSignals
-      ? this.knowledgeHelper.buildCodeRecallContext(codingSignals.codeKnowledgeHits)
+    const knowledgeContext = effectiveCodingSignals
+      ? this.knowledgeHelper.buildKnowledgeRecallContext(effectiveCodingSignals.knowledgeHits)
+      : null
+    const codeRecallContext = effectiveCodingSignals
+      ? this.knowledgeHelper.buildCodeRecallContext(effectiveCodingSignals.codeKnowledgeHits)
       : null
     const recallContext = codingContext
       ? this.memoryHelper.buildCodingRecallContext(codingContext)
@@ -300,17 +347,23 @@ class RunContext {
       )
     }
 
-    const built = builder.build(chatConfig, {
-      facts: runtimeState.facts,
-      overrides: systemConfig.prompt.segmentOverrides,
-    })
+    const built = builder.build(
+      chatConfig,
+      {
+        facts: runtimeState.facts,
+        overrides: systemConfig.prompt.segmentOverrides,
+      },
+      {
+        promptBudget,
+      }
+    )
 
     return {
       systemPrompt: built.systemPrompt,
       stableCutoff: built.stableCutoff,
       promptSegments: built.segments,
       skippedPromptSegments: built.skippedSegments,
-      recalledMemories: this.buildRecalledMemoryTraces(codingSignals),
+      recalledMemories: this.buildRecalledMemoryTraces(effectiveCodingSignals),
       devEnvironmentContext: runtimeState.devEnvironmentContext,
     }
   }
@@ -318,6 +371,44 @@ class RunContext {
   /** 构建本轮 turn context payload。 */
   public buildTurnContextPayload(args: BuildTurnContextPayloadArgs) {
     return this.turnContextPayloadBuilder.build(args)
+  }
+
+  private applyTinyPromptSuppressions(builder: ContextBuilder): ContextBuilder {
+    return [
+      'core.brand-voice',
+      'runtime.workspace-roots',
+      'runtime.workspace-fs-touch-hint',
+      'runtime.workspace-active-editor-hint',
+      'runtime.project-ai-rules',
+      'runtime.browser-intent',
+      'runtime.browser',
+      'runtime.browser-assets',
+      'runtime.file-placement',
+      'runtime.project-execution-workflow',
+      'runtime.self-iteration-workflow',
+      'runtime.memory-management-workflow',
+      'runtime.tool-capability-map',
+      'runtime.run-profile',
+      'runtime.memory-autonomy',
+      'runtime.memory-manual-only',
+      'runtime.memory-knowledge-routing',
+      'runtime.selected-capability-hints',
+      'runtime.office-authoring-guidance',
+      'runtime.system-tools',
+      'runtime.coding-session',
+      'runtime.active-context',
+      'runtime.active-context-governance',
+      'runtime.plan-maintenance',
+      'runtime.execution-plan',
+      'runtime.execution-advice',
+      'runtime.interaction-recovery',
+      'runtime.datetime',
+      'runtime.step-budget',
+    ].reduce(
+      (current, segmentId) =>
+        current.withoutPromptSegment(segmentId, 'suppressed by tiny run profile'),
+      builder
+    )
   }
 
   /** 如果任务明显涉及代码但还没检查工作区，生成预检提醒。 */

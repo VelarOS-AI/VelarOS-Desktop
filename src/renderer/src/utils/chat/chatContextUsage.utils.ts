@@ -44,7 +44,8 @@ export function buildChatContextUsageSnapshot({
   const latestTurnContext = turnContexts.last
   const systemPrompt = latestTurnContext?.systemPrompt ?? systemPromptAppend
   const toolSchemaReserveChars = latestTurnContext
-    ? latestTurnContext.allowedTools.length * 800
+    ? (latestTurnContext.toolSchemaTelemetry?.currentSerializedChars ??
+      latestTurnContext.allowedTools.length * 800)
     : 0
   const contextUsageToolOptions =
     latestTurnContext &&
@@ -54,6 +55,8 @@ export function buildChatContextUsageSnapshot({
           extraContext: {
             allowedTools: latestTurnContext.allowedTools,
             enabledToolCategories: latestTurnContext.enabledToolCategories,
+            toolSchemaTelemetry: latestTurnContext.toolSchemaTelemetry,
+            runProfileTelemetry: latestTurnContext.runProfileTelemetry,
           },
           extraEstimatedChars: toolSchemaReserveChars,
           extraEstimatedTokens: Math.ceil(toolSchemaReserveChars / 4),
@@ -70,14 +73,7 @@ export function buildChatContextUsageSnapshot({
         }
       )
     : lastRuntimeEstimate
-      ? {
-          estimatedTokens: lastRuntimeEstimate.estimatedTokens,
-          estimatedChars: lastRuntimeEstimate.estimatedChars ?? 0,
-          contextWindow: lastRuntimeEstimate.contextWindow,
-          tokenPercent: lastRuntimeEstimate.tokenPercent ?? lastRuntimeEstimate.percent,
-          payloadPercent: lastRuntimeEstimate.payloadPercent ?? 0,
-          percent: lastRuntimeEstimate.percent,
-        }
+      ? mapRuntimeContextUsageEstimate(lastRuntimeEstimate)
       : estimateContextUsage(selectedModel, systemPrompt, serializeMessages(messages))
   const isRuntimeBacked = !!latestTurnContext || !!lastRuntimeEstimate
   const model =
@@ -89,6 +85,21 @@ export function buildChatContextUsageSnapshot({
     tone: resolveChatContextUsageTone(usage.percent),
     isRuntimeBacked,
     isEarlyEstimate: !isRuntimeBacked,
+  }
+}
+
+function mapRuntimeContextUsageEstimate(
+  estimate: ChatRuntimeContextUsageEstimate
+): ContextUsageEstimate {
+  const tokenPercent = estimate.tokenPercent ?? estimate.percent
+
+  return {
+    estimatedTokens: estimate.estimatedTokens,
+    estimatedChars: estimate.estimatedChars ?? 0,
+    contextWindow: estimate.contextWindow,
+    tokenPercent,
+    payloadPercent: estimate.payloadPercent ?? 0,
+    percent: tokenPercent,
   }
 }
 

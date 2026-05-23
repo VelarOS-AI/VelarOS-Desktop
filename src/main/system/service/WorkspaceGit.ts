@@ -17,6 +17,7 @@ import type {
   SystemWorkspaceGitSummary,
   SystemWorkspaceGitSwitchBranchResult,
   WorkspaceGitRemoteAction,
+  WorkspaceGitRemoteActionOptions,
   WorkspaceRootEntry,
 } from '@shared/types'
 
@@ -45,7 +46,7 @@ class WorkspaceGitService {
     private readonly systemDomainService: SystemDomainService,
     private readonly workspaceRootService: WorkspaceRootService,
     private readonly workspaceDomainService: WorkspaceDomainService,
-    configService: ConfigService
+    private readonly configService: ConfigService
   ) {
     this.branchService = new GitBranchService(
       workspaceRootService,
@@ -64,7 +65,9 @@ class WorkspaceGitService {
    * 每个 root 单独 try/catch，部分失败不影响其他 root。
    * activeSummary 从 summaries 中派生，避免重复 IPC。
    */
-  public async getWorkspaceGitSummaries(sessionId: string): Promise<SystemWorkspaceGitSummariesResult> {
+  public async getWorkspaceGitSummaries(
+    sessionId: string
+  ): Promise<SystemWorkspaceGitSummariesResult> {
     const overview = this.systemDomainService.getOverview(sessionId)
     const userRoots = overview.workspaceRoots.filter((r) => r.source === 'user' && r.exists)
 
@@ -79,7 +82,7 @@ class WorkspaceGitService {
     const activeUserRootPath = toNullable(this.getActiveExistingUserWorkspaceRoot(overview)?.path)
 
     const activeSummary = activeUserRootPath
-      ? (toNullable(summaries.find((s) => s.rootPath === activeUserRootPath)))
+      ? toNullable(summaries.find((s) => s.rootPath === activeUserRootPath))
       : null
 
     return { summaries, activeSummary }
@@ -363,19 +366,21 @@ class WorkspaceGitService {
   /** 执行远程相关 Git 操作，例如 update/pull 或 upload/push。 */
   public async performWorkspaceGitAction(
     sessionId: string,
-    action: WorkspaceGitRemoteAction
+    action: WorkspaceGitRemoteAction,
+    options: WorkspaceGitRemoteActionOptions = {}
   ): Promise<SystemWorkspaceGitActionResult> {
     const activeRoot = this.getActiveUserWorkspaceRoot(
       sessionId,
       '当前没有可执行 Git 操作的工作区。'
     )
 
+    const remoteOptions = this.resolveRemoteActionOptions(options)
     const result = await this.workspaceRootService.runWithSessionContext(sessionId, () => {
       switch (action) {
         case 'update':
-          return this.workspaceDomainService.updateCurrentGitBranch()
+          return this.workspaceDomainService.updateCurrentGitBranch(remoteOptions)
         case 'upload':
-          return this.workspaceDomainService.uploadCurrentGitBranch()
+          return this.workspaceDomainService.uploadCurrentGitBranch(remoteOptions)
         default:
           throw new AppError('VALIDATION', '不支持的 Git 操作。')
       }
@@ -386,6 +391,13 @@ class WorkspaceGitService {
       action: result,
       summary: await this.getWorkspaceGitSummary(sessionId),
     }
+  }
+
+  private resolveRemoteActionOptions(
+    options: WorkspaceGitRemoteActionOptions
+  ): WorkspaceGitRemoteActionOptions {
+    const sshKeyPath = options.sshKeyPath?.trim() || this.configService.systemConfig.git.sshKeyPath
+    return sshKeyPath ? { sshKeyPath } : {}
   }
 
   /** 获取当前活动用户工作区；系统/浏览器 root 不能执行普通 Git UI 操作。 */

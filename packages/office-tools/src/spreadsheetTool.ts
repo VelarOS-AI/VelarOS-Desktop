@@ -240,6 +240,54 @@ const createSpreadsheetSchema = z
     { path: ['sheets'], message: 'sheets 或 content 至少提供一个。' }
   )
 
+const createSpreadsheetPresetSchema = z.object({
+  outputPath: outputPathSchema,
+  title: z.string().min(1).max(200).optional(),
+  content: z
+    .string()
+    .min(1)
+    .max(1_000_000)
+    .describe('CSV、TSV、Markdown 表格或 JSON rows；工具会自动转为单张工作表。'),
+  overwrite: z.boolean().optional(),
+})
+
+type CreateSpreadsheetPresetInput = z.infer<typeof createSpreadsheetPresetSchema>
+
+function normalizeCreateSpreadsheetPreset(
+  input: CreateSpreadsheetPresetInput
+): CreateSpreadsheetInput {
+  return {
+    outputPath: input.outputPath,
+    title: input.title,
+    content: input.content,
+    overwrite: input.overwrite,
+  }
+}
+
+const createSpreadsheetGuidedSchema = z.object({
+  cwd: z.string().optional(),
+  outputPath: outputPathSchema,
+  title: z.string().min(1).max(200).optional(),
+  author: z.string().min(1).max(120).optional(),
+  content: z
+    .string()
+    .min(1)
+    .max(1_000_000)
+    .describe('CSV、TSV、Markdown 表格或 JSON rows；多工作表/样式/公式对象请切到 direct/expert。'),
+  overwrite: z.boolean().optional(),
+})
+
+type CreateSpreadsheetGuidedInput = z.infer<typeof createSpreadsheetGuidedSchema>
+
+function normalizeCreateSpreadsheetGuided(
+  input: CreateSpreadsheetGuidedInput
+): CreateSpreadsheetInput {
+  return {
+    ...input,
+    content: input.content,
+  }
+}
+
 // ─── Content normalization ──────────────────────────────────────────────────────
 
 // 将工具入口的 sheets/content 统一整理成 SpreadsheetSheetInput[]，执行阶段只处理这一种结构。
@@ -547,6 +595,20 @@ export const createSpreadsheet: VelaTool<CreateSpreadsheetInput> = {
   description:
     '生成 .xlsx Excel 工作簿。每个单元格可传对象格式，完整控制字体/填充/边框/数字格式/对齐/富文本/超链接/合并单元格/公式。支持多工作表、冻结行列、自定义列宽、Sheet 标签颜色。',
   schema: createSpreadsheetSchema as z.ZodType<CreateSpreadsheetInput>,
+  surfaces: {
+    preset: {
+      description:
+        '生成 Excel 工作簿；只需 outputPath、content，可选 title/overwrite。content 支持 CSV、TSV、Markdown 表格或 JSON rows。',
+      schema: createSpreadsheetPresetSchema,
+      normalize: normalizeCreateSpreadsheetPreset,
+    },
+    guided: {
+      description:
+        '生成 Excel 工作簿；使用文本表格/JSON rows 加常见元数据。多工作表、公式对象和单元格样式保留给 direct/expert。',
+      schema: createSpreadsheetGuidedSchema,
+      normalize: normalizeCreateSpreadsheetGuided,
+    },
+  },
   permissions: ['fs:read', 'fs:write'],
   capabilities: OfficeDocumentWriteCapability,
   isAvailable: toolRequiresWorkspace,

@@ -67,12 +67,18 @@ ToolService.warmup()
 
 ### Tool schema 体积精确测量
 
-`ToolRegistry.estimateToolsSerializedChars(toolContext, allowedTools)` 用 `z.toJSONSchema(tool.schema)` 计算每个工具序列化体积，结果按 `${tool.name}@${schemaVersion}` 缓存（注册新版本会自动失效）。`LoopHistory.buildContextUsageOptions` 优先调它精确预扣 schema 占用；缺省回退到 `tools.length × 800` 启发式。
+`ToolRegistry.estimateToolsSerializedChars(toolContext, allowedTools)` 用当前 Tool mode 的 `z.toJSONSchema(tool.schema)` 计算每个工具序列化体积，结果按 `${tool.name}:${surfaceProfile}` 缓存（注册新版本会自动失效）。`LoopHistory.buildContextUsageOptions` 优先调它精确预扣 schema 占用；缺省回退到 `tools.length × 800` 启发式。
 
 实现注意：
 
 - 缓存的失效点目前只有 `register`；如果未来加 `unregister` 或 hot reload 路径，记得同步清理。
 - 当 `z.toJSONSchema` 抛出（罕见，自定义 zod 扩展时）会 warn-log 并回退启发式。
+
+### Run Profile
+
+`Run Profile` 在每轮模型调用前控制本轮总提示词、工具暴露规模和默认运行策略，详见 `docs/run-profiles.md`。用户默认选择是 `auto`，运行时会根据模型 `contextWindow` 自动选择 `tiny/compact/balanced/expanded`；其中 `expanded` 在用户侧显示为“实验模式”。小模型默认只看到少量全局工具，并裁剪低优先级 prompt 段。用户显式开启的插件、能力分类或其它运行开关优先于 Profile 的默认裁剪。
+
+这层和 Tool mode 正交：Run Profile 决定“暴露多少工具和提示词，以及默认思考深度/Team/编排等策略”，Tool mode 决定“单个工具参数给模型看多复杂”。预算层不启用插件、不授予权限、不跳过 `isAvailable`，显式开关始终优先于 Profile 默认值。Team 与编排属于实验能力，只能在“实验模式”中使用。
 
 ### `ToolExecutionPolicy` 单实例化
 

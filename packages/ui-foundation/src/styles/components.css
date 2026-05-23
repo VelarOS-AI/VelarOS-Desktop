@@ -405,7 +405,6 @@
 
 .velar-cascading-menu-submenu-panel {
   position: absolute;
-  left: calc(100% + var(--cascading-menu-flyout-gap));
   z-index: 1;
   width: max-content;
   min-width: var(--cascading-menu-submenu-min-width);
@@ -418,55 +417,22 @@
   box-shadow: 0 18px 44px rgba(15, 15, 15, 0.1);
 }
 
-.velar-cascading-menu-grid[data-submenu-align='bottom'] .velar-cascading-menu-submenu-panel {
-  bottom: 0;
+.velar-cascading-menu-submenu-panel[data-submenu-side='right'] {
+  right: auto;
+  left: calc(100% + var(--cascading-menu-flyout-gap));
 }
 
-.velar-cascading-menu-grid[data-submenu-align='top'] .velar-cascading-menu-submenu-panel {
-  top: 0;
-}
-
-/* Single-column / stacked: submenus expand downward (narrow anchors, popouts) */
-.velar-cascading-menu-grid[data-submenu-layout='inline'] {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  max-height: inherit;
-}
-
-.velar-cascading-menu-grid[data-submenu-layout='inline'] .velar-cascading-menu-primary-panel {
-  padding-bottom: var(--cascading-menu-panel-padding-y);
-}
-
-.velar-cascading-menu-grid[data-submenu-layout='inline'] .velar-cascading-menu-submenu-panel {
-  position: static;
+.velar-cascading-menu-submenu-panel[data-submenu-side='left'] {
+  right: calc(100% + var(--cascading-menu-flyout-gap));
   left: auto;
-  width: 100%;
-  min-width: 0;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  margin-top: var(--ui-space-control-y-xs);
-  padding-top: var(--cascading-menu-panel-padding-y);
-  border-top: 1px solid var(--cascading-menu-divider);
-  border-radius: 0;
-  box-shadow: none;
-  overflow: visible;
 }
 
-.velar-cascading-menu-grid[data-submenu-layout='inline'] .velar-cascading-menu-nested-submenu-panel {
-  position: static;
-  left: auto;
-  width: 100%;
-  min-width: 0;
-  margin-top: var(--ui-space-control-y-sm);
-  padding-top: var(--cascading-menu-panel-padding-y);
-  border-top: 1px solid var(--cascading-menu-divider);
-  border-radius: 0;
-  box-shadow: none;
+.velar-cascading-menu-grid > .velar-cascading-menu-submenu-panel {
+  top: var(--cascading-menu-submenu-panel-top, 0px);
 }
 
 .velar-cascading-menu-nested-submenu-panel {
+  top: var(--cascading-menu-submenu-panel-top, 0px);
   z-index: 2;
 }
 
@@ -574,11 +540,6 @@
   color: var(--cascading-menu-item-fg, var(--muted-foreground));
 }
 
-/* 带展开箭头的行由箭头表示子菜单，不叠加对勾 */
-.velar-cascading-menu-item:has(.velar-cascading-menu-disclosure) .velar-cascading-menu-check {
-  display: none;
-}
-
 /* Optional row accents (data-plugin-id / data-skill-item on menu items) */
 .velar-cascading-menu-content [data-plugin-id='office'],
 .velar-cascading-menu-content [data-plugin-id='office-pdf'] {
@@ -592,8 +553,28 @@
 }
 
 .velar-cascading-menu-content [data-plugin-id='browser'] {
-  --cascading-menu-item-fg: #3f5f97;
-  --cascading-menu-item-bg: rgba(63, 95, 151, 0.12);
+  --cascading-menu-item-fg: var(--brand-chrome-fg);
+  --cascading-menu-item-bg: var(--brand-chrome-soft-gradient);
+}
+
+.velar-cascading-menu-content .velar-cascading-menu-item[data-plugin-id='browser']:hover,
+.velar-cascading-menu-content
+  .velar-cascading-menu-item[data-plugin-id='browser'][data-selected='true'],
+.velar-cascading-menu-content
+  .velar-button.velar-cascading-menu-item[data-plugin-id='browser'][data-selected='true'],
+.velar-cascading-menu-content
+  .velar-button.velar-cascading-menu-item[data-plugin-id='browser'][data-selected='true']:hover {
+  color: var(--cascading-menu-item-fg);
+  background: var(--cascading-menu-item-bg);
+}
+
+.velar-cascading-menu-content
+  .velar-cascading-menu-item[data-plugin-id='browser']
+  .velar-cascading-menu-icon {
+  background: #ffffff;
+  box-shadow:
+    inset 0 0 0 1px var(--brand-chrome-blue-ring),
+    0 1px 2px rgba(60, 64, 67, 0.1);
 }
 
 .velar-cascading-menu-content [data-plugin-id='widget'],
@@ -2875,7 +2856,7 @@
 }
 
 .velar-select-item {
-  @apply relative flex min-h-9 shrink-0 cursor-pointer items-start justify-between gap-2 text-foreground outline-none transition-colors duration-150;
+  @apply relative flex min-h-9 shrink-0 cursor-pointer items-center justify-between gap-2 text-foreground outline-none transition-colors duration-150;
   border-radius: var(--ui-radius-control-sm);
   padding-inline: var(--ui-space-control-x-sm);
   padding-block: 8px;
@@ -2888,16 +2869,15 @@
 }
 
 .velar-select-item-content {
-  @apply flex min-w-0 items-start gap-2;
+  @apply flex min-w-0 items-center gap-2;
 }
 
 .velar-select-item-icon {
   @apply flex shrink-0 items-center justify-center text-foreground;
-  margin-top: 2px;
 }
 
 .velar-select-item-meta {
-  @apply flex min-w-0 flex-col gap-1.5;
+  @apply flex min-w-0 flex-col justify-center gap-1.5;
 }
 
 .velar-select-item-label {
@@ -2912,8 +2892,7 @@
 }
 
 .velar-select-item-indicator {
-  @apply shrink-0 self-start text-foreground;
-  margin-top: 3px;
+  @apply shrink-0 self-center text-foreground;
 }
 
 /* ---- Separator.module.css → velar-separator ---- */

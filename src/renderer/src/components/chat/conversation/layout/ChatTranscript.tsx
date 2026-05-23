@@ -2,7 +2,12 @@ import type { ReactElement } from 'react'
 
 import { List } from '@velaros/ui-foundation'
 
-import type { ChatMessage, ChatProviderId, WorkspaceRootEntry } from '@shared/types'
+import type {
+  ChatMessage,
+  ChatProviderId,
+  UserActionCardResult,
+  WorkspaceRootEntry,
+} from '@shared/types'
 import { MessageBubble } from '@components/chat/conversation/bubbles/MessageBubble'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type {
@@ -35,8 +40,8 @@ interface ChatTranscriptProps {
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
-  activeUserActionCardId?: LooseOptional<string>
-  onResolveUserActionCard?: (cardId: string) => void | Promise<void>
+  activeUserActionCardIds?: readonly string[]
+  onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
   onRewindToMessage?: (messageId: string) => Promise<void>
   onTranslateThinkingBlock?: (request: {
     messageId: string
@@ -67,7 +72,7 @@ function ChatTranscript({
   onOpenBrowserLink,
   onOpenFileChange,
   onReviewFileChanges,
-  activeUserActionCardId,
+  activeUserActionCardIds,
   onResolveUserActionCard,
   onRewindToMessage,
   onTranslateThinkingBlock,
@@ -99,7 +104,7 @@ function ChatTranscript({
             onOpenBrowserLink={onOpenBrowserLink}
             onOpenFileChange={onOpenFileChange}
             onReviewFileChanges={onReviewFileChanges}
-            activeUserActionCardId={activeUserActionCardId}
+            activeUserActionCardIds={activeUserActionCardIds}
             onResolveUserActionCard={onResolveUserActionCard}
             onRewindToMessage={onRewindToMessage}
             onTranslateThinkingBlock={onTranslateThinkingBlock}

@@ -17,13 +17,14 @@ import type {
   WorkflowType,
 } from './system'
 import type {
+  AgentExperienceMode,
   PlanTaskDagContract,
   TeamExecutionPhase,
   TeamModelMatrix,
   ThinkingDepth,
   WorkspaceTaskTarget,
 } from './team'
-import type { ToolCategoryId, ToolPermission, UserActionCard } from './tool'
+import type { ToolCategoryId, ToolPermission, ToolSurfaceProfileId, UserActionCard } from './tool'
 
 export interface DebugModelMessage {
   role: string
@@ -84,6 +85,64 @@ export interface RecalledMemoryTrace {
   score?: LooseOptional<number>
 }
 
+export type RunProfileId = 'tiny' | 'compact' | 'balanced' | 'expanded'
+export type RunProfileSelectionId = 'auto' | RunProfileId
+export type ExperimentalRunFeatureId = 'team' | 'orchestrator'
+
+export interface RunProfileBudget {
+  maxToolCount: Nullable<number>
+  maxSystemPromptChars: Nullable<number>
+}
+
+export interface RunProfileDefaults {
+  thinkingDepth: ThinkingDepth
+  toolSurfaceProfile: ToolSurfaceProfileId
+  agentExperienceMode: AgentExperienceMode
+  orchestratorMode: CodingOrchestratorMode
+}
+
+export interface RunProfileDefinition {
+  id: RunProfileId
+  label: string
+  description: string
+  budget: RunProfileBudget
+  defaults: RunProfileDefaults
+  automaticToolCategories: readonly ToolCategoryId[]
+}
+
+export interface ExperimentalRunFeatureDefinition {
+  id: ExperimentalRunFeatureId
+  label: string
+  requiredRunProfile: RunProfileId
+}
+
+export interface ToolSchemaTelemetryPayload {
+  currentProfile: ToolSurfaceProfileId
+  baselineProfile: ToolSurfaceProfileId
+  currentSerializedChars: number
+  baselineSerializedChars: number
+  savedChars: number
+  overheadChars: number
+  savedPercent: number
+  currentEstimatedTokens: number
+  baselineEstimatedTokens: number
+  savedTokens: number
+}
+
+export interface RunProfileTelemetryPayload {
+  profile: RunProfileId
+  reason: string
+  contextWindow: Nullable<number>
+  maxToolCount: Nullable<number>
+  maxSystemPromptChars: Nullable<number>
+  baseAllowedToolCount: number
+  exposedToolCount: number
+  droppedToolCount: number
+  droppedTools: string[]
+  systemPromptChars: number
+  promptTrimmedSegmentCount: number
+}
+
 export interface StreamTurnContextPayload {
   kind: 'turn-context'
   turn: number
@@ -116,6 +175,8 @@ export interface StreamTurnContextPayload {
   messages: DebugModelMessage[]
   allowedTools: string[]
   enabledToolCategories: ToolCategoryId[]
+  toolSchemaTelemetry?: Nullable<ToolSchemaTelemetryPayload>
+  runProfileTelemetry?: Nullable<RunProfileTelemetryPayload>
 }
 
 export interface StreamAssistantRawPayload {
@@ -175,8 +236,8 @@ export interface ToolConfirmationDecisionOptions {
   requireManualApproval?: boolean
   /** 本次确认的风险等级；默认按低风险处理。 */
   approvalRisk?: ToolApprovalRiskLevel
-  /** 使用通用用户动作卡片渲染本次确认。 */
-  userActionCard?: UserActionCard
+  /** 使用一组通用用户动作卡片渲染本次确认。 */
+  userActionCards?: UserActionCard[]
 }
 
 export interface ToolExecutionApi {
@@ -243,6 +304,8 @@ export interface AgentConfig {
   permissionApprovalMode?: SessionPermissionApprovalMode
   grantedPermissions?: ToolPermission[]
   promptFeatures?: ChatPromptFeatureId[]
+  toolSurfaceProfile?: ToolSurfaceProfileId
+  runProfile?: RunProfileSelectionId
   windowId?: number
   abortController?: AbortController
   execution?: LooseOptional<ToolExecutionApi>

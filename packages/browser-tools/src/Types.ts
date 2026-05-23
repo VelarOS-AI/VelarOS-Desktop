@@ -35,6 +35,7 @@ import type {
   BrowserWaitForSelectorResult,
   ToolCapabilitySchema,
   ToolPermission,
+  ToolSurfaceProfileId,
   WorkspaceFileEntry,
   WorkspaceListOptions,
   WorkspaceReadFileResult,
@@ -100,9 +101,19 @@ export interface BrowserToolContext {
 
 export type ToolContext = BrowserToolContext
 
+export interface VelaToolSurface<
+  TSurfaceInput extends Record<string, unknown> = Record<string, unknown>,
+  TBaseInput extends Record<string, unknown> = Record<string, unknown>,
+> {
+  description: string
+  schema: z.ZodType<TSurfaceInput>
+  normalize?: (input: TSurfaceInput, ctx: BrowserToolContext) => TBaseInput
+}
+
 export interface VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> {
   description: string
   schema: z.ZodType<TInput>
+  surfaces?: Partial<Record<ToolSurfaceProfileId, VelaToolSurface<any, TInput>>>
   permissions: ToolPermission[]
   capabilities?: ToolCapabilitySchema
   isAvailable?: (ctx: BrowserToolContext) => boolean

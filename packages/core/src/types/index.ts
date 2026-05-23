@@ -7,6 +7,7 @@ import type {
   ChatPromptFeatureId,
   CodingOrchestratorMode,
   DebugModelMessage,
+  RunProfileSelectionId,
   StreamAssistantRawPayload,
   StreamToolResultEffects,
   StreamTurnContextPayload,
@@ -34,7 +35,12 @@ import type {
 } from './system'
 import type { SystemToolInstallSuggestionBlock } from './systemTool'
 import type { AgentExperienceMode, ThinkingDepth } from './team'
-import type { CapabilityAutoApprovalNoticeBlock, ToolCategoryId, UserActionCardBlock } from './tool'
+import type {
+  CapabilityAutoApprovalNoticeBlock,
+  ToolCategoryId,
+  ToolSurfaceProfileId,
+  UserActionCardBlock,
+} from './tool'
 import type { WorkspaceAutoApprovalNoticeBlock, WorkspaceSwitchSuggestionBlock } from './workspace'
 
 export * from './agent'
@@ -176,6 +182,8 @@ export interface ChatSendRequest {
   promptFeatures?: ChatPromptFeatureId[]
   orchestratorMode?: CodingOrchestratorMode
   selectedSkillIds?: string[]
+  toolSurfaceProfile?: ToolSurfaceProfileId
+  runProfile?: RunProfileSelectionId
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
 }

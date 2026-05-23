@@ -1,10 +1,7 @@
-import { type ReactElement, useLayoutEffect, useMemo, useState } from 'react'
-
-import { type CascadingMenuSubmenuLayout } from '@velaros/ui-foundation'
+import { type ReactElement } from 'react'
 
 import type { ChatProviderId } from '@shared/types'
 import { ProviderModelSelectionControl } from '@components/business/model'
-import { isModelSelectionMenuEligibleForSubmenuInline } from '@hooks/chat/composer/composerAddMenuInlineEligibility'
 import type { ProviderModelSelectOption } from '@utils/model/modelOptions.utils'
 
 import { ChatContextUsageIndicator } from '../ChatContextUsageIndicator'
@@ -36,33 +33,13 @@ export interface ChatComposerControl {
 interface ChatComposerProps {
   control: ChatComposerControl
   density?: 'default' | 'compact'
-  /** 传给输入框的加号菜单；未传时按密度自动选择。 */
-  addMenuSubmenuLayout?: CascadingMenuSubmenuLayout
 }
 
 export function ChatComposer({
   control,
   density = 'default',
-  addMenuSubmenuLayout,
 }: ChatComposerProps): ReactElement {
   const { input, modelSelector, leftSlot, rightSlot, bottomSlot } = control
-  const modelMenuLightContent = useMemo(
-    () =>
-      modelSelector
-        ? isModelSelectionMenuEligibleForSubmenuInline(modelSelector.providers)
-        : false,
-    [modelSelector]
-  )
-
-  const [resolvedCascadingSubmenuLayout, setResolvedCascadingSubmenuLayout] =
-    useState<Nullable<CascadingMenuSubmenuLayout>>(null)
-
-  useLayoutEffect(() => {
-    setResolvedCascadingSubmenuLayout(null)
-  }, [addMenuSubmenuLayout, modelMenuLightContent])
-
-  const modelSubmenuLayout =
-    resolvedCascadingSubmenuLayout ?? addMenuSubmenuLayout ?? 'flyout'
 
   const modelSelectorAction = modelSelector ? (
     <ProviderModelSelectionControl
@@ -72,7 +49,6 @@ export function ChatComposer({
       providers={modelSelector.providers}
       disabled={modelSelector.disabled}
       onChange={modelSelector.onChange}
-      submenuLayout={modelSubmenuLayout}
     />
   ) : null
   const leftActions = (
@@ -91,17 +67,14 @@ export function ChatComposer({
   return (
     <ChatInput
       density={density}
-      addMenuSubmenuLayout={addMenuSubmenuLayout}
-      cascadingMenuAuxiliaryLightContent={modelMenuLightContent}
-      onResolvedCascadingSubmenuLayout={
-        modelSelector ? setResolvedCascadingSubmenuLayout : undefined
-      }
       control={{
         input: input.input,
         attachments: input.attachments,
         queue: input.queue,
         execution: input.execution,
         orchestrator: input.orchestrator,
+        toolSurface: input.toolSurface,
+        runProfile: input.runProfile,
         features: input.features,
         streaming: input.streaming,
         chrome: {

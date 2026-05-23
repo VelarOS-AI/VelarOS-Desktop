@@ -1210,22 +1210,26 @@ test('ToolExecutor emits user action card notices without pausing the loop', asy
         permissions: [],
         execute: async () => ({
           message: 'user action card created',
-          userActionCard: {
-            id: `user-action-card:browser:${blocking ? 'wait' : 'continue'}`,
-            title: 'Enable Browser Use',
-            description: 'Need browser',
-            tone: 'warning',
-            icon: 'plugin',
-            blocking,
-            primaryAction: {
-              kind: 'enable_prompt_features',
-              label: 'Enable plugin',
-              icon: 'confirm',
-              promptFeatures: ['browser'],
-              disableAfterClick: false,
+          userActionCards: [
+            {
+              id: `user-action-card:browser:${blocking ? 'wait' : 'continue'}`,
+              title: 'Enable Browser Use',
+              description: 'Need browser',
+              tone: 'warning',
+              icon: 'plugin',
+              blocking,
+              actions: [
+                {
+                  kind: 'enable_prompt_features',
+                  label: 'Enable plugin',
+                  icon: 'plugin',
+                  promptFeatures: ['browser'],
+                  disableAfterClick: false,
+                },
+              ],
+              createdAt: 1,
             },
-            createdAt: 1,
-          },
+          ],
         }),
       }) as never
     toolRegistry.getDescriptor = (toolName: string) =>
@@ -1255,7 +1259,7 @@ test('ToolExecutor emits user action card notices without pausing the loop', asy
       toolRegistry as never
     )
 
-    executor.enqueue('tool-1', 'show_user_action_card', {}, false)
+    executor.enqueue('tool-1', 'show_user_action_cards', {}, false)
     await executor.collectAll()
 
     return { notices }

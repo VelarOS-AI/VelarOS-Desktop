@@ -43,6 +43,7 @@ import type {
   MemorySearchResult,
   MemoryUpsertInput,
   ModelRequestOptions,
+  RunProfileSelectionId,
   SystemActiveProjectInference,
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
@@ -89,6 +90,7 @@ import type {
   ToolDescriptor,
   ToolExecutionApi,
   ToolPermission,
+  ToolSurfaceProfileId,
   WorkspaceAutoApprovalNotice,
   WorkspaceCommandResult,
   WorkspaceFileEntry,
@@ -245,6 +247,22 @@ export interface ToolCodingSessionApi {
   isMemoryAutonomyEnabled?: () => boolean
   /** 读取当前启用的工具类别。 */
   getEnabledToolCategories: () => ToolCategoryId[]
+  /** 当前会话暴露给模型的工具模式复杂度。 */
+  getToolSurfaceProfile?: () => ToolSurfaceProfileId
+  /** 切换当前会话暴露给模型的工具模式复杂度。 */
+  setToolSurfaceProfile?: (
+    profile: ToolSurfaceProfileId,
+    reason?: string
+  ) => ToolSurfaceProfileId
+  /** 当前会话的综合运行模式。 */
+  getRunProfile?: () => RunProfileSelectionId
+  /** 用户显式开启、应覆盖预算裁剪的工具类别。 */
+  getBudgetOverrideToolCategories?: () => ToolCategoryId[]
+  /** 切换当前会话的综合运行模式。 */
+  setRunProfile?: (
+    profile: RunProfileSelectionId,
+    reason?: string
+  ) => RunProfileSelectionId
   /** 授予当前 session 临时类别批准。 */
   grantSessionToolCategoryApproval?: (category: ToolCategoryId, reason?: string) => ToolCategoryId[]
   /** 检查某类别是否已被 session 临时批准。 */

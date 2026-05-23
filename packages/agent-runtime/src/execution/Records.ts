@@ -197,14 +197,14 @@ class ExecutionRecords {
   public setAwaitingConfirmation(
     executionId: string,
     message: string,
-    userActionCard?: UserActionCard
+    userActionCards?: UserActionCard[]
   ): ExecutionRecord {
     return this.patchExecution(executionId, (current) => ({
       ...current,
       awaitingConfirmation: {
         message,
         askedAt: Date.now(),
-        userActionCard,
+        userActionCards,
       },
       updatedAt: Date.now(),
     }))

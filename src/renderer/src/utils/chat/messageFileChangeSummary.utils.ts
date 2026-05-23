@@ -63,7 +63,9 @@ function readFileChangeDescriptors(block: ToolCallBlock): MessageFileChangeDescr
   // @velaros/workspace kernel: applyEdit returns { transactionId, changedFiles, newRevisions }；
   // prepareEdit 也带 transactionId + changedFiles，但只是 staged，没有真正写盘，UI 不应展示。
   // 用 newRevisions（仅 apply 才有）来区分两者。
-  if (isString(result.transactionId) &&isArray(result.changedFiles) &&
+  if (
+    isString(result.transactionId) &&
+    isArray(result.changedFiles) &&
     isPresent(asRecord(result.newRevisions))
   ) {
     result.changedFiles.forEach((path) => {
@@ -148,14 +150,17 @@ export function buildMessageFileChangeSummaryModel(
       return
     }
 
-    changeIds.push(preview.changeId)
+    const canToggleChange = preview.revertAvailable !== false
+    if (canToggleChange) {
+      changeIds.push(preview.changeId)
+    }
 
     const entryKey = `${preview.rootPath ?? ''}\0${preview.path}`
     const existing =
       entriesByPath.get(entryKey) ??
       ({
         key: entryKey,
-        rootPath: (toNullable(preview.rootPath)),
+        rootPath: toNullable(preview.rootPath),
         path: preview.path,
         changeIds: [],
         previews: [],
@@ -166,7 +171,9 @@ export function buildMessageFileChangeSummaryModel(
         rolledBack: true,
       } satisfies MessageFileChangeSummaryEntry)
 
-    existing.changeIds.push(preview.changeId)
+    if (canToggleChange) {
+      existing.changeIds.push(preview.changeId)
+    }
     existing.previews.push(preview)
     existing.diffSummaries.push(diffSummary)
     existing.rootPath = toNullable(existing.rootPath ?? preview.rootPath)

@@ -484,7 +484,8 @@ export interface RendererIpcMethodTable {
   ) => Promise<Result<SystemWorkspaceGitCreateBranchResult>>
   performWorkspaceGitAction: (
     sessionId: string,
-    action: SystemWorkspaceGitActionRequest['action']
+    action: SystemWorkspaceGitActionRequest['action'],
+    options?: Pick<SystemWorkspaceGitActionRequest, 'sshKeyPath'>
   ) => Promise<Result<SystemWorkspaceGitActionResult>>
 }
 

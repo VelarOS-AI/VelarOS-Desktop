@@ -48,6 +48,7 @@ import {
   type SystemWorkspaceGitSwitchBranchResult,
   type SystemWorkspaceRootMutationRequest,
   type WorkspaceGitRemoteAction,
+  type WorkspaceGitRemoteActionOptions,
 } from '@shared/types'
 
 import type { ConfigService } from '../../config/Service'
@@ -149,21 +150,27 @@ class SystemService {
     )
   }
 
-  public getFileChangePreview(request: SystemFileChangeRequest): Promise<SystemFileChangePreviewResult> {
+  public getFileChangePreview(
+    request: SystemFileChangeRequest
+  ): Promise<SystemFileChangePreviewResult> {
     // 文件变更快照属于 workspace domain；SystemService 只负责按 session 包上下文。
     return this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
       this.workspaceDomainService.getFileChangePreview(request.changeId)
     )
   }
 
-  public rollbackFileChange(request: SystemFileChangeRequest): Promise<SystemRollbackFileChangeResult> {
+  public rollbackFileChange(
+    request: SystemFileChangeRequest
+  ): Promise<SystemRollbackFileChangeResult> {
     // rollback 把某个 file change 恢复到修改前状态。
     return this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
       this.workspaceDomainService.rollbackFileChange(request.changeId)
     )
   }
 
-  public restoreFileChange(request: SystemFileChangeRequest): Promise<SystemRestoreFileChangeResult> {
+  public restoreFileChange(
+    request: SystemFileChangeRequest
+  ): Promise<SystemRestoreFileChangeResult> {
     // restore 是 rollback 的反向操作，用于重新应用之前撤回的改动。
     return this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
       this.workspaceDomainService.restoreFileChange(request.changeId)
@@ -273,10 +280,15 @@ class SystemService {
   public async getWorkspaceGitSummaryAtPath(
     request: SystemWorkspaceGitSummaryAtPathRequest
   ): Promise<SystemWorkspaceGitSummary> {
-    return this.workspaceGitService.getWorkspaceGitSummaryAtPath(request.sessionId, request.rootPath)
+    return this.workspaceGitService.getWorkspaceGitSummaryAtPath(
+      request.sessionId,
+      request.rootPath
+    )
   }
 
-  public async getWorkspaceGitSummaries(sessionId: string): Promise<SystemWorkspaceGitSummariesResult> {
+  public async getWorkspaceGitSummaries(
+    sessionId: string
+  ): Promise<SystemWorkspaceGitSummariesResult> {
     return this.workspaceGitService.getWorkspaceGitSummaries(sessionId)
   }
 
@@ -336,9 +348,10 @@ class SystemService {
 
   public async performWorkspaceGitAction(
     sessionId: string,
-    action: WorkspaceGitRemoteAction
+    action: WorkspaceGitRemoteAction,
+    options: WorkspaceGitRemoteActionOptions = {}
   ): Promise<SystemWorkspaceGitActionResult> {
-    return this.workspaceGitService.performWorkspaceGitAction(sessionId, action)
+    return this.workspaceGitService.performWorkspaceGitAction(sessionId, action, options)
   }
 
   public async getBrowserWorkspaceArtifacts(

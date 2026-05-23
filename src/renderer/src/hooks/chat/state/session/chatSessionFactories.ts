@@ -2,14 +2,18 @@ import {
   DefaultSessionPermissionApprovalMode,
   DefaultSystemConfig,
 } from '@shared/constants/config'
+import { DefaultRunProfileSelectionId } from '@shared/constants/runProfiles'
+import { DefaultToolSurfaceProfileId } from '@shared/constants/toolSurfaceProfiles'
 import type {
   AgentExperienceMode,
   ChatMessage,
   ChatProviderId,
+  RunProfileSelectionId,
   SessionPermissionApprovalMode,
-  ThinkingDepth,
   TextBlock,
   ThinkingBlock,
+  ThinkingDepth,
+  ToolSurfaceProfileId,
 } from '@shared/types'
 import type { ChatRuntimeState, ChatSession, ChatSessionKind } from '@hooks/chat'
 
@@ -46,7 +50,7 @@ type ChatRuntimeAwaitingFields = Pick<
   ChatRuntimeState,
   | 'awaitingConfirmationExecutionId'
   | 'awaitingConfirmationMessage'
-  | 'awaitingConfirmationUserActionCard'
+  | 'awaitingConfirmationUserActionCards'
   | 'awaitingInputExecutionId'
   | 'awaitingInputQuestion'
 >
@@ -115,7 +119,7 @@ const createRuntimeRunFields = (): ChatRuntimeRunFields => ({
 const createRuntimeAwaitingFields = (): ChatRuntimeAwaitingFields => ({
   awaitingConfirmationExecutionId: null,
   awaitingConfirmationMessage: null,
-  awaitingConfirmationUserActionCard: null,
+  awaitingConfirmationUserActionCards: [],
   awaitingInputExecutionId: null,
   awaitingInputQuestion: null,
 })
@@ -137,7 +141,9 @@ export function createSession(
   kind: ChatSessionKind = 'chat',
   agentExperienceMode: AgentExperienceMode = DefaultSystemConfig.agentExperienceMode,
   selectedProvider: Nullable<ChatProviderId> = null,
-  permissionApprovalMode: SessionPermissionApprovalMode = DefaultSessionPermissionApprovalMode
+  permissionApprovalMode: SessionPermissionApprovalMode = DefaultSessionPermissionApprovalMode,
+  toolSurfaceProfile: ToolSurfaceProfileId = DefaultToolSurfaceProfileId,
+  runProfile: RunProfileSelectionId = DefaultRunProfileSelectionId
 ): ChatSession {
   const sessionIdentity = {
     id,
@@ -149,6 +155,8 @@ export function createSession(
   const sessionConfiguration = {
     agentExperienceMode,
     thinkingDepth,
+    toolSurfaceProfile,
+    runProfile,
     permissionApprovalMode,
     selectedProvider,
     selectedModel,

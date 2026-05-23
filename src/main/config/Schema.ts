@@ -118,6 +118,12 @@ export const PersistedSystemConfigSchema = z
       })
       .partial()
       .optional(),
+    git: z
+      .object({
+        sshKeyPath: z.string().optional(),
+      })
+      .partial()
+      .optional(),
     skills: z
       .object({
         entries: z.array(PersistedAgentSkillConfigSchema).optional(),

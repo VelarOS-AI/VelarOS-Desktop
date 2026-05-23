@@ -38,6 +38,14 @@ const allBuiltinToolDefinitions = {
   ...richOutputTools,
 }
 
+interface ToolSurfaceForTest {
+  schema: z.ZodType
+}
+
+function getToolSurfaces(tool: unknown): Array<[string, ToolSurfaceForTest]> {
+  return Object.entries((tool as { surfaces?: Record<string, ToolSurfaceForTest> }).surfaces ?? {})
+}
+
 const globalSearchSchema = z
   .object({
     query: z.string().min(1),
@@ -119,6 +127,48 @@ test('velaros_workspace_prepare_edit schema accepts wrapped operations only', ()
     ]),
   })
   assert.equal(jsonString.success, false)
+})
+
+test('velaros_workspace_prepare_edit tool surfaces accept compact edit inputs', () => {
+  const prepareEdit = workspaceEditTools.velaros_workspace_prepare_edit
+  const preset = prepareEdit.surfaces?.preset?.schema.safeParse({
+    path: 'src/app.ts',
+    oldText: 'return false',
+    newText: 'return true',
+    baseRevision: 'rev-1',
+  })
+  assert.equal(preset?.success, true)
+  if (!preset?.success) {
+    throw new Error('expected preset surface to parse')
+  }
+  assert.deepEqual(prepareEdit.surfaces?.preset?.normalize?.(preset.data, null as never), {
+    operations: [
+      {
+        operation: {
+          type: 'replace_text',
+          path: 'src/app.ts',
+          oldText: 'return false',
+          newText: 'return true',
+        },
+        reason: undefined,
+      },
+    ],
+    baseRevision: 'rev-1',
+    dryRun: false,
+    cwd: undefined,
+    confirmRisk: undefined,
+  })
+
+  const guided = prepareEdit.surfaces?.guided?.schema.safeParse({
+    edits: [
+      {
+        type: 'append_text',
+        path: 'CHANGELOG.md',
+        text: '\n- Keep schemas smaller.\n',
+      },
+    ],
+  })
+  assert.equal(guided?.success, true)
 })
 
 test('tool argument normalizer restores JSON-string arrays and numeric scalars before schema parse', () => {
@@ -338,12 +388,35 @@ test('all bundled tool schemas stay top-level object schemas', () => {
   }
 })
 
+test('all bundled tool surface schemas stay top-level object schemas', () => {
+  for (const [name, tool] of Object.entries(allBuiltinToolDefinitions)) {
+    for (const [profile, surface] of getToolSurfaces(tool)) {
+      assert.equal(
+        surface.schema instanceof z.ZodObject,
+        true,
+        `${name}:${profile} must expose a top-level object schema`
+      )
+    }
+  }
+})
+
 test('all bundled tool schemas can be represented as JSON Schema', () => {
   for (const [name, tool] of Object.entries(allBuiltinToolDefinitions)) {
     assert.doesNotThrow(
       () => z.toJSONSchema(tool.schema),
       `${name} must expose a JSON Schema-compatible input schema`
     )
+  }
+})
+
+test('all bundled tool surface schemas can be represented as JSON Schema', () => {
+  for (const [name, tool] of Object.entries(allBuiltinToolDefinitions)) {
+    for (const [profile, surface] of getToolSurfaces(tool)) {
+      assert.doesNotThrow(
+        () => z.toJSONSchema(surface.schema),
+        `${name}:${profile} must expose a JSON Schema-compatible input schema`
+      )
+    }
   }
 })
 

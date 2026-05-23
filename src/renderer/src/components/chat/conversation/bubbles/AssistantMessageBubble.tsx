@@ -1,7 +1,12 @@
 import { type ReactElement, useMemo } from 'react'
 import { StyleUtils } from '@utils'
 
-import type { ChatMessage, ChatProviderId, WorkspaceRootEntry } from '@shared/types'
+import type {
+  ChatMessage,
+  ChatProviderId,
+  UserActionCardResult,
+  WorkspaceRootEntry,
+} from '@shared/types'
 import { MessageActionList } from '@components/chat/conversation/actions/MessageActionList'
 import { AssistantMessageFooter } from '@components/chat/conversation/bubbles/AssistantMessageFooter'
 import { AssistantMessageSegments } from '@components/chat/conversation/bubbles/AssistantMessageSegments'
@@ -63,7 +68,7 @@ export function AssistantMessageBubble({
   onOpenBrowserLink,
   onOpenFileChange,
   onReviewFileChanges,
-  activeUserActionCardId,
+  activeUserActionCardIds,
   onResolveUserActionCard,
   onTranslateThinkingBlock,
 }: {
@@ -87,8 +92,8 @@ export function AssistantMessageBubble({
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
-  activeUserActionCardId?: LooseOptional<string>
-  onResolveUserActionCard?: (cardId: string) => void | Promise<void>
+  activeUserActionCardIds?: readonly string[]
+  onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
   onTranslateThinkingBlock?: (request: {
     messageId: string
     blockIndex: number
@@ -188,7 +193,7 @@ export function AssistantMessageBubble({
             getBlockIndex={(block) => blockIndexByRef.get(block)}
             formatPathForDisplay={formatMessagePathForDisplay}
             onOpenBrowserLink={onOpenBrowserLink}
-            activeUserActionCardId={activeUserActionCardId}
+            activeUserActionCardIds={activeUserActionCardIds}
             onResolveUserActionCard={onResolveUserActionCard}
             onTranslateThinkingBlock={onTranslateThinkingBlock}
           />

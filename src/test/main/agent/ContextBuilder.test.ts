@@ -6,6 +6,7 @@ import { ContextBuilder } from '@velaros/agent-runtime'
 import {
   BuiltInPromptCatalog,
   createSkillPromptSegment,
+  createTextPromptSegment,
   createThinkingDepthPromptSegment,
 } from '@velaros/agent-runtime'
 
@@ -33,6 +34,8 @@ test('ContextBuilder assembles built-in, registered, dynamic, and user prompt se
   assert.match(context.systemPrompt, /可视化与富输出/)
   assert.match(context.systemPrompt, /用户附加提示词：\nuser preference/)
   assert.match(context.systemPrompt, /<sp v="2">/)
+  assert.match(context.systemPrompt, /sp=system prompt/)
+  assert.match(context.systemPrompt, /n=merged segment count/)
   assert.match(context.systemPrompt, /<layer name="stable" cache="1"/)
   assert.match(context.systemPrompt, /<layer name="dynamic" cache="0"/)
   assert.match(
@@ -131,6 +134,67 @@ test('ContextBuilder can omit a registered prompt segment for adaptive assembly'
   )
 })
 
+test('ContextBuilder trims low-priority prompt segments under a run profile', () => {
+  const base = new ContextBuilder()
+    .withoutPromptSegment('runtime.datetime', 'clock is not relevant to this prompt check')
+    .build()
+  const context = new ContextBuilder()
+    .withoutPromptSegment('runtime.datetime', 'clock is not relevant to this prompt check')
+    .withoutPromptSegment('runtime.internal-implementation-boundary', 'not relevant to merge check')
+    .registerPromptSegment(
+      createTextPromptSegment({
+        id: 'runtime.large-low-priority',
+        label: 'Large Low Priority',
+        stability: 'dynamic',
+        source: 'runtime',
+        priority: 5_000,
+        text: 'low priority context '.repeat(400),
+      })
+    )
+    .build(
+      undefined,
+      {},
+      {
+        promptBudget: {
+          profile: 'tiny',
+          maxChars: base.systemPrompt.length + 200,
+        },
+      }
+    )
+
+  assert.doesNotMatch(context.systemPrompt, /low priority context/)
+  assert.ok(
+    context.skippedSegments.some(
+      (segment) =>
+        segment.id === 'runtime.large-low-priority' &&
+        segment.reason.includes('trimmed by run profile tiny')
+    )
+  )
+  assert.ok((context.promptBudget?.trimmedSegmentCount ?? 0) >= 1)
+  assert.ok((context.promptBudget?.charsAfter ?? 0) <= base.systemPrompt.length + 200)
+})
+
+test('ContextBuilder uses minimal XML envelope for tiny run profile', () => {
+  const context = new ContextBuilder()
+    .withoutPromptSegment('runtime.datetime', 'clock is not relevant to this prompt check')
+    .build(
+      undefined,
+      {},
+      {
+        promptBudget: {
+          profile: 'tiny',
+          maxChars: 4_000,
+        },
+      }
+    )
+
+  assert.match(context.systemPrompt, /<sp>\n<s>/)
+  assert.match(context.systemPrompt, /<d>/)
+  assert.doesNotMatch(context.systemPrompt, /<rules>/)
+  assert.doesNotMatch(context.systemPrompt, /src="/)
+  assert.doesNotMatch(context.systemPrompt, /tier="/)
+})
+
 test('ContextBuilder keeps detailed Solo rules in the solo-agent skill segment only', () => {
   const context = new ContextBuilder()
     .withIdentity(BuiltInPromptCatalog.identities.soloMode)
@@ -146,4 +210,39 @@ test('ContextBuilder keeps detailed Solo rules in the solo-agent skill segment o
   assert.equal(countOccurrences(context.systemPrompt, 'Office、Browser Use 和 Widget'), 0)
   assert.equal(countOccurrences(context.systemPrompt, '编码任务中每轮尽量'), 0)
   assert.equal(countOccurrences(context.systemPrompt, '# solo-agent'), 1)
+})
+
+test('ContextBuilder merges adjacent low-priority XML segments while preserving trace', () => {
+  const context = new ContextBuilder()
+    .withoutPromptSegment('runtime.datetime', 'clock is not relevant to this prompt check')
+    .withoutPromptSegment('runtime.internal-implementation-boundary', 'not relevant to merge check')
+    .registerPromptSegment(
+      createTextPromptSegment({
+        id: 'runtime.merge-a',
+        label: 'Merge A',
+        stability: 'dynamic',
+        source: 'runtime',
+        priority: 4_000,
+        text: 'merge block a',
+      })
+    )
+    .registerPromptSegment(
+      createTextPromptSegment({
+        id: 'runtime.merge-b',
+        label: 'Merge B',
+        stability: 'dynamic',
+        source: 'runtime',
+        priority: 4_010,
+        text: 'merge block b',
+      })
+    )
+    .build()
+
+  assert.match(
+    context.systemPrompt,
+    /<seg id="runtime\.merge-a\+runtime\.merge-b" src="runtime" st="dynamic" p="4000-4010" tier="P3" n="2">/
+  )
+  assert.match(context.systemPrompt, /merge block a\n\nmerge block b/)
+  assert.ok(context.segments.some((segment) => segment.id === 'runtime.merge-a'))
+  assert.ok(context.segments.some((segment) => segment.id === 'runtime.merge-b'))
 })

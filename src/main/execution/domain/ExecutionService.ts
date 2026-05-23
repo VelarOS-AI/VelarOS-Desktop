@@ -366,12 +366,12 @@ class ExecutionService {
     if (!execution) {
       throw new AppError('NOT_FOUND', '当前会话没有等待确认的执行。')
     }
-    const expectedCardId = request.confirmationCardId?.trim()
-    if (
-      expectedCardId &&
-      execution.awaitingConfirmation?.userActionCard?.id !== expectedCardId
-    ) {
-      throw new AppError('VALIDATION', '确认卡片已过期，请忽略这张旧卡片。')
+    const expectedCardIds = new Set(
+      (execution.awaitingConfirmation?.userActionCards ?? []).map((card) => card.id)
+    )
+    const resultCardIds = request.userActionCardResults?.map((result) => result.cardId.trim()) ?? []
+    if (!resultCardIds.isEmpty && resultCardIds.some((cardId) => !expectedCardIds.has(cardId))) {
+      throw new AppError('VALIDATION', '确认卡片已过期，请忽略这组旧卡片。')
     }
 
     return this.resolveConfirmation(execution.id, request.approved, request.rejectionMessage)

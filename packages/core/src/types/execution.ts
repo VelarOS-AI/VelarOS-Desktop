@@ -4,7 +4,7 @@ import type {
   AgentRoleId,
   WorkflowType,
 } from './system'
-import type { UserActionCard } from './tool'
+import type { UserActionCard, UserActionCardResult } from './tool'
 
 export type ExecutionStatus =
   | 'pending'
@@ -32,7 +32,7 @@ export interface ExecutionInputRequest {
 export interface ExecutionConfirmationRequest {
   message: string
   askedAt: number
-  userActionCard?: UserActionCard
+  userActionCards?: UserActionCard[]
 }
 
 export interface ExecutionProvideInputRequest {
@@ -44,7 +44,7 @@ export interface ExecutionResolveConfirmationRequest {
   sessionId: string
   approved: boolean
   rejectionMessage?: LooseOptional<string>
-  confirmationCardId?: LooseOptional<string>
+  userActionCardResults?: LooseOptional<UserActionCardResult[]>
 }
 
 export type ExecutionTaskPlanStepStatus =

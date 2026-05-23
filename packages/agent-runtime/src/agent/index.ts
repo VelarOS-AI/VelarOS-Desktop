@@ -16,6 +16,11 @@ export type {
   CodingSessionTrackerOptions,
 } from './CodingSessionTracker'
 export { CodingSessionTracker } from './CodingSessionTracker'
+export {
+  applyRunProfileToolExposure,
+  RunProfileDefinitions,
+  resolveRunProfileForRuntime,
+} from './RunProfile'
 export type { BuiltContext, ContextSegment } from './ContextBuilder'
 export {
   ContextBuilder,

@@ -132,8 +132,7 @@ export const rendererIpc = {
     openWorkbenchWindow: (request?) => invokeIpc(IpcChannel.App_OpenWorkbenchWindow, request),
     getLightOpenFiles: () => invokeIpc(IpcChannel.App_GetLightOpenFiles),
     onLightOpenFile: (listener) => onIpc(IpcChannel.App_LightOpenFile, listener),
-    onBackendLogNotification: (listener) =>
-      onIpc(IpcChannel.App_BackendLogNotification, listener),
+    onBackendLogNotification: (listener) => onIpc(IpcChannel.App_BackendLogNotification, listener),
   },
   browser: {
     attachBrowserPage: (sessionId, webContentsId, navigationHistory?) =>
@@ -293,8 +292,7 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.System_EnterBrowserSite, { sessionId, url }),
     leaveBrowserSite: (sessionId) => invokeIpc(IpcChannel.System_LeaveBrowserSite, { sessionId }),
     onBrowserSiteChanged: (listener) => onIpc(IpcChannel.System_BrowserSiteChanged, listener),
-    onWorkspaceFilesChanged: (listener) =>
-      onIpc(IpcChannel.System_WorkspaceFilesChanged, listener),
+    onWorkspaceFilesChanged: (listener) => onIpc(IpcChannel.System_WorkspaceFilesChanged, listener),
     rescanProjectDiscovery: (sessionId?) =>
       invokeIpc(IpcChannel.System_RescanProjectDiscovery, sessionId ? { sessionId } : undefined),
     openPath: (sessionId, path) => invokeIpc(IpcChannel.System_OpenPath, { sessionId, path }),
@@ -336,10 +334,11 @@ export const rendererIpc = {
         sessionId,
         branch,
       }),
-    performWorkspaceGitAction: (sessionId, action) =>
+    performWorkspaceGitAction: (sessionId, action, options?) =>
       invokeIpc(IpcChannel.System_PerformWorkspaceGitAction, {
         sessionId,
         action,
+        sshKeyPath: options?.sshKeyPath,
       }),
     performWorkspaceGitFileAction: (sessionId, path, action) =>
       invokeIpc(IpcChannel.System_PerformWorkspaceGitFileAction, {

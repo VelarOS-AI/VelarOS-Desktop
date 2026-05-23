@@ -84,7 +84,7 @@ function extractNoticeFields(result: unknown): {
     'workspaceAutoApprovalNotice',
     'workspaceSwitchSuggestion',
     'capabilityAutoApprovalNotice',
-    'userActionCard',
+    'userActionCards',
   ] as const
 
   const kindMap: Record<string, NoticeLike['kind']> = {
@@ -92,13 +92,19 @@ function extractNoticeFields(result: unknown): {
     workspaceAutoApprovalNotice: 'workspace-auto-approval',
     workspaceSwitchSuggestion: 'workspace-switch',
     capabilityAutoApprovalNotice: 'capability-auto-approval',
-    userActionCard: 'user-action-card',
+    userActionCards: 'user-action-card',
   }
 
   const cleanRecord: Record<string, unknown> = {}
   for (const [key, val] of Object.entries(record)) {
     if ((noticeKeys as readonly string[]).includes(key)) {
-      if (val && isObject(val)) {
+      if (key === 'userActionCards' && Array.isArray(val)) {
+        val.forEach((card) => {
+          if (card && isObject(card)) {
+            notices.push({ type: 'notice', kind: kindMap[key], payload: card })
+          }
+        })
+      } else if (val && isObject(val)) {
         notices.push({ type: 'notice', kind: kindMap[key], payload: val })
       }
     } else {

@@ -93,11 +93,11 @@ class ExecutionInteractions {
     // 切换 execution/task 状态，并把等待确认事件发给 UI。
     const execution = this.records.transition(executionId, 'awaiting_confirmation')
     this.records.setTaskStatus(execution.id, execution.currentTaskId, 'awaiting_confirmation')
-    this.records.setAwaitingConfirmation(executionId, message, options.userActionCard)
+    this.records.setAwaitingConfirmation(executionId, message, options.userActionCards)
     this.emitExecutionDebug(executionId)
     this.emitExecutionState(
       executionId,
-      ChatRuntimeEvents.awaitingConfirmation(executionId, message, options.userActionCard)
+      ChatRuntimeEvents.awaitingConfirmation(executionId, message, options.userActionCards)
     )
 
     return new Promise<ConfirmationDecision>((resolve, reject) => {
@@ -190,18 +190,18 @@ class ExecutionInteractions {
   ): ExecutionRecord {
     const execution = this.records.getExecution(executionId)
     const resolver = this.pendingConfirmationResolvers.get(executionId)
-    const normalizedRejectionMessage = rejectionMessage?.trim() || null
+    const normalizedResponseMessage = rejectionMessage?.trim() || null
 
     if (resolver) {
       this.pendingConfirmationResolvers.delete(executionId)
       if (approved) {
-        resolver.resolve({ approved: true, message: null })
+        resolver.resolve({ approved: true, message: normalizedResponseMessage })
       } else if (resolver.rejectTerminatesExecution) {
         // 普通确认拒绝会让 awaitConfirmation 抛 EXECUTION_DENIED。
         resolver.reject(new AppError('EXECUTION_DENIED', '用户拒绝了本次确认请求。'))
       } else {
         // decision 模式把拒绝作为结构化结果返回，执行继续。
-        resolver.resolve({ approved: false, message: normalizedRejectionMessage })
+        resolver.resolve({ approved: false, message: normalizedResponseMessage })
       }
     }
 

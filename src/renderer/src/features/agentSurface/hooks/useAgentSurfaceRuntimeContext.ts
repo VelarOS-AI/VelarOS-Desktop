@@ -24,6 +24,8 @@ type ChatRuntimePick = Pick<
   | 'setSessionThinkingDepth'
   | 'setSessionAgentExperienceMode'
   | 'setSessionPermissionApprovalMode'
+  | 'setSessionToolSurfaceProfile'
+  | 'setSessionRunProfile'
   | 'setSessionModelSelection'
   | 'trace'
   | 'conversationVersion'

@@ -1,4 +1,4 @@
-import { type KeyboardEvent,useEffect, useMemo, useState } from 'react'
+import { type KeyboardEvent, useEffect, useMemo, useState } from 'react'
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
@@ -31,6 +31,7 @@ export interface UseWorkbenchCommitPanelArgs {
 export function useWorkbenchCommitPanel({
   git: {
     sessionId,
+    gitSshKeyPath,
     summary,
     changeItems,
     hasUnsavedOpenTabs,
@@ -56,7 +57,7 @@ export function useWorkbenchCommitPanel({
     () => new Set()
   )
 
-  const status = (toNullable(summary?.status))
+  const status = toNullable(summary?.status)
   const isCommitting = isPresent(commitAction)
 
   const groupItems = useMemo(() => buildCommitPanelGroups(changeItems), [changeItems])
@@ -170,7 +171,7 @@ export function useWorkbenchCommitPanel({
     if (shouldDeselect && selectedChangePath && paths.includes(selectedChangePath)) {
       setSelectedChangePath(null)
     } else if (!shouldDeselect && !selectedChangePath) {
-      setSelectedChangePath((toNullable(paths[0])))
+      setSelectedChangePath(toNullable(paths[0]))
     }
   }
 
@@ -197,7 +198,7 @@ export function useWorkbenchCommitPanel({
   function selectAllChanges(): void {
     setSelectedCommitPaths(new Set(changeItems.map((item) => item.path)))
     if (!selectedChangePath) {
-      setSelectedChangePath((toNullable(changeItems[0]?.path)))
+      setSelectedChangePath(toNullable(changeItems[0]?.path))
     }
   }
 
@@ -331,7 +332,9 @@ export function useWorkbenchCommitPanel({
     try {
       setCommitAction('push')
       const uploadResult = Result.unwrap(
-        await rendererIpc.workspace.performWorkspaceGitAction(sessionId, 'upload')
+        await rendererIpc.workspace.performWorkspaceGitAction(sessionId, 'upload', {
+          sshKeyPath: gitSshKeyPath,
+        })
       )
       await onRefreshLatest.current()
       messageLatest.current.success({
@@ -395,11 +398,12 @@ export function useWorkbenchCommitPanel({
       return
     }
 
-    if (event.target instanceof HTMLElement &&
-        isCommitPanelEditableKeyboardTarget(event.target.tagName, event.target.isContentEditable)
-      ) {
-        return
-      }
+    if (
+      event.target instanceof HTMLElement &&
+      isCommitPanelEditableKeyboardTarget(event.target.tagName, event.target.isContentEditable)
+    ) {
+      return
+    }
 
     if (isPrimaryShortcut && event.key.toLowerCase() === 'a') {
       event.preventDefault()

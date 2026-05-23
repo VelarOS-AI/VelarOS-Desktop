@@ -123,7 +123,7 @@ const EXACT_TOOL_LEADING_KIND_ENTRIES: readonly ToolLeadingKindEntry[] = [
   ['get_project_context', 'project-metadata'],
 
   ['request_confirmation', 'system-tools'],
-  ['ask_user', 'system-tools'],
+  ['show_user_action_cards', 'system-tools'],
   ['get_system_metrics', 'system-tools'],
   ['run_verification_plan', 'system-tools'],
   ['open_path', 'system-tools'],

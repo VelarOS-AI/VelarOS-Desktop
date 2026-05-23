@@ -144,3 +144,34 @@ test('message file change summary aggregates line stats by path', () => {
   assert.equal(model.totalAdded, 4)
   assert.equal(model.totalRemoved, 1)
 })
+
+test('message file change summary keeps display-only snapshots but excludes them from undo', () => {
+  const model = buildMessageFileChangeSummaryModel([
+    createPreview({
+      changeId: 'change-live',
+      path: '/repo/live.ts',
+      beforeContent: 'one\n',
+      afterContent: 'one\ntwo\n',
+    }),
+    createPreview({
+      changeId: 'change-snapshot',
+      path: '/repo/snapshot.ts',
+      beforeContent: 'old\n',
+      afterContent: 'new\n',
+      revertAvailable: false,
+    }),
+  ])
+
+  assert.equal(model.entries.length, 2)
+  assert.deepEqual(model.changeIds, ['change-live'])
+  assert.deepEqual(
+    model.entries.map((entry) => ({
+      path: entry.path,
+      changeIds: entry.changeIds,
+    })),
+    [
+      { path: '/repo/live.ts', changeIds: ['change-live'] },
+      { path: '/repo/snapshot.ts', changeIds: [] },
+    ]
+  )
+})

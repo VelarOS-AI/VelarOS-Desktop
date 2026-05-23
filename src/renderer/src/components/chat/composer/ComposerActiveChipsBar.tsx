@@ -1,10 +1,12 @@
 import {
+  BrainIcon,
   FileCodeIcon,
   FlowArrowIcon,
   ListChecksIcon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
   UsersThreeIcon,
+  WrenchIcon,
 } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
 import type { ReactElement, ReactNode } from 'react'
@@ -12,7 +14,15 @@ import type { ReactElement, ReactNode } from 'react'
 import { Inline } from '@velaros/ui-foundation'
 
 import { DefaultSystemConfig } from '@shared/constants/config'
-import type { AgentExperienceMode, SessionPermissionApprovalMode, ThinkingDepth } from '@shared/types'
+import { DefaultRunProfileSelectionId } from '@shared/constants/runProfiles'
+import { DefaultToolSurfaceProfileId } from '@shared/constants/toolSurfaceProfiles'
+import type {
+  AgentExperienceMode,
+  RunProfileSelectionId,
+  SessionPermissionApprovalMode,
+  ThinkingDepth,
+  ToolSurfaceProfileId,
+} from '@shared/types'
 import type { MessageKey } from '@/i18n'
 
 import type { ChatInputPromptFeatureGroupOption, ChatInputSkillOption } from './chatInputTypes'
@@ -57,6 +67,10 @@ export interface ComposerActiveChipsBarProps {
   hasPermissionControl: boolean
   permissionApprovalMode: SessionPermissionApprovalMode
   onResetPermissionToLowRisk: () => void
+  toolSurfaceProfile: ToolSurfaceProfileId
+  onClearToolSurface: () => void
+  runProfile: RunProfileSelectionId
+  onClearRunProfile: () => void
   activePluginOptions: ChatInputPromptFeatureGroupOption[]
   activeSkillOptions: ChatInputSkillOption[]
   updateOrchestratorMode: (next: boolean) => void
@@ -80,6 +94,10 @@ export function ComposerActiveChipsBar({
   hasPermissionControl,
   permissionApprovalMode,
   onResetPermissionToLowRisk,
+  toolSurfaceProfile,
+  onClearToolSurface,
+  runProfile,
+  onClearRunProfile,
   activePluginOptions,
   activeSkillOptions,
   updateOrchestratorMode,
@@ -97,8 +115,20 @@ export function ComposerActiveChipsBar({
   const showFullAccessPermissionChip =
     hasPermissionControl && permissionApprovalMode === 'full-access'
   const permissionChipTitle = `${t('chat.composerPermissions')}: ${t('chat.composerPermissionFullAccess')}`
+  const showToolSurfaceChip = toolSurfaceProfile !== DefaultToolSurfaceProfileId
+  const toolSurfaceChipTitle = `${t('chat.composerToolSurface')}: ${t(
+    `chat.composerToolSurface_${toolSurfaceProfile}`
+  )}`
+  const showRunProfileChip = runProfile !== DefaultRunProfileSelectionId
+  const runProfileChipTitle = `${t('chat.composerRunProfile')}: ${t(
+    `chat.composerRunProfile_${runProfile}`
+  )}`
 
   function slotChips(slot: ComposerPrimaryPanelSlotId): ReactNode[] {
+    if (showRunProfileChip && slot !== 'run-profile') {
+      return []
+    }
+
     if (COMPOSER_PRIMARY_PANEL_SLOTS_WITHOUT_ACTIVE_CHIPS.has(slot)) {
       return []
     }
@@ -128,6 +158,7 @@ export function ComposerActiveChipsBar({
                 title={t('settings.agentExperienceTeam')}
                 label={t('settings.agentExperienceTeam')}
                 icon={<UsersThreeIcon size={12} />}
+                tone="experimental"
                 disabled={disabled}
                 onRemove={onClearTeamMode}
                 removeAriaLabel={t('settings.agentExperienceTeam')}
@@ -143,6 +174,7 @@ export function ComposerActiveChipsBar({
                 title={t('chat.composerOrchestratorMode')}
                 label={t('chat.composerOrchestratorMode')}
                 icon={<FlowArrowIcon size={12} />}
+                tone="experimental"
                 disabled={disabled}
                 onRemove={() => updateOrchestratorMode(false)}
                 removeAriaLabel={t('chat.composerOrchestratorMode')}
@@ -157,7 +189,7 @@ export function ComposerActiveChipsBar({
                 chipDataPluginId="thinking-depth"
                 title={activeThinkingDepthTitle}
                 label={activeThinkingDepthTitle}
-                icon={<SlidersHorizontalIcon size={12} />}
+                icon={<BrainIcon size={12} />}
                 showRemoveButton={false}
               />,
             ]
@@ -174,6 +206,36 @@ export function ComposerActiveChipsBar({
                 disabled={disabled}
                 onRemove={onResetPermissionToLowRisk}
                 removeAriaLabel={permissionChipTitle}
+              />,
+            ]
+          : []
+      case 'tool-surface':
+        return showToolSurfaceChip
+          ? [
+              <ComposerActiveChip
+                key={slot}
+                chipDataPluginId="tool-surface"
+                title={toolSurfaceChipTitle}
+                label={toolSurfaceChipTitle}
+                icon={<WrenchIcon size={12} />}
+                disabled={disabled}
+                onRemove={onClearToolSurface}
+                removeAriaLabel={toolSurfaceChipTitle}
+              />,
+            ]
+          : []
+      case 'run-profile':
+        return showRunProfileChip
+          ? [
+              <ComposerActiveChip
+                key={slot}
+                chipDataPluginId="run-profile"
+                title={runProfileChipTitle}
+                label={runProfileChipTitle}
+                icon={<SlidersHorizontalIcon size={12} />}
+                disabled={disabled}
+                onRemove={onClearRunProfile}
+                removeAriaLabel={runProfileChipTitle}
               />,
             ]
           : []

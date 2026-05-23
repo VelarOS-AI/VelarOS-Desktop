@@ -143,12 +143,14 @@ test('blocking user action cards suppress stale assistant prose in the same mess
           tone: 'warning',
           icon: 'plugin',
           blocking: true,
-          primaryAction: {
-            kind: 'enable_prompt_features',
-            label: '开启插件',
-            icon: 'confirm',
-            promptFeatures: ['browser'],
-          },
+          actions: [
+            {
+              kind: 'enable_prompt_features',
+              label: '开启插件',
+              icon: 'plugin',
+              promptFeatures: ['browser'],
+            },
+          ],
           createdAt: 1,
         },
       },

@@ -19,6 +19,8 @@ import {
   getTopBarControlPanelClassName,
 } from '../topbar'
 
+import { GitChangeStats } from './GitChangeStats'
+
 import styles from '@/styles/components/shell/TopBar.module.css'
 
 const cx = StyleUtils.bindCx(styles)
@@ -289,12 +291,7 @@ export function WorkspaceGitBranchMenu({
               <GitBranchIcon size={14} weight="bold" />
             )}
             <span className={styles.gitBranch}>{branch}</span>
-            {isDirty && (
-              <span className={styles.gitStats}>
-                <span className={styles.gitStatsAdded}>+{summary.lineStats.additions}</span>
-                <span className={styles.gitStatsRemoved}>-{summary.lineStats.deletions}</span>
-              </span>
-            )}
+            {isDirty && <GitChangeStats lineStats={summary.lineStats} />}
           </span>
           <CaretDownIcon size={13} className={styles.gitBranchCaret} aria-hidden />
         </Button>

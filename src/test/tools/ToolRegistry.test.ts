@@ -9,8 +9,9 @@ import type {
 } from '../../main/tools/Provider'
 import { ToolBootstrap } from '../../main/tools/ToolBootstrap'
 import { ToolRegistry } from '../../main/tools/ToolRegistry'
-import type { VelaTool } from '../../main/tools/ToolTypes'
+import type { ToolContext, VelaTool } from '../../main/tools/ToolTypes'
 import { AppError } from '../../shared/error'
+import type { ToolSurfaceProfileId } from '../../shared/types'
 
 const debugLogEntries: Array<{ message: string; args: unknown[] }> = []
 
@@ -32,6 +33,44 @@ const visibleTool: VelaTool<Record<string, never>> = {
   schema: z.object({}),
   permissions: [],
   execute: async () => null,
+}
+
+function createToolContext(profile: ToolSurfaceProfileId = 'guided'): ToolContext {
+  return {
+    abortSignal: new AbortController().signal,
+    log: Log.tag('ToolRegistryTest'),
+    grantedPermissions: new Set(),
+    hasWorkspaceRoot: () => true,
+    isBrowserModeActive: () => false,
+    isToolSystemEnabled: () => true,
+    getEnabledToolCategories: () => ['general'],
+    listToolCategories: () => [],
+    codingSession: {
+      hasToolCategoryAccess: () => true,
+      getToolSurfaceProfile: () => profile,
+      recordToolResult: () => undefined,
+      enableToolCategories: () => ['general'],
+      disableToolCategories: () => ['general'],
+      getEnabledToolCategories: () => ['general'],
+      recordVerificationPlanResult: () => undefined,
+      recordVerificationFailure: () => undefined,
+      getSnapshot: () => ({
+        modifiedPaths: [],
+        hasWorkspaceEdits: false,
+        hasWorkspaceInspection: false,
+        needsChangeInspection: false,
+        needsVerificationCommand: false,
+        reminderIssuedForCurrentEdits: false,
+        latestVerificationStatus: null,
+      }),
+    },
+    role: {
+      id: 'coder',
+      label: 'coder',
+      description: 'coder',
+      nextAllowedRoles: [],
+    },
+  } as never
 }
 
 function createProvider(
@@ -204,6 +243,107 @@ test('ToolRegistry requires explicit provider id replacement', () => {
       toolCount: 1,
     },
   ])
+})
+
+test('ToolRegistry exposes the active tool surface schema to the model', () => {
+  const registry = new ToolRegistry()
+  const surfaceTool: VelaTool<{ baseValue: string }> = {
+    description: 'base description',
+    schema: z.object({ baseValue: z.string() }),
+    surfaces: {
+      preset: {
+        description: 'preset description',
+        schema: z.object({ presetValue: z.string() }),
+        normalize: (input) => ({ baseValue: input.presetValue }),
+      },
+      guided: {
+        description: 'guided description',
+        schema: z.object({ guidedValue: z.string() }),
+        normalize: (input) => ({ baseValue: input.guidedValue }),
+      },
+    },
+    permissions: [],
+    execute: async () => null,
+  }
+
+  registry.register('surface_tool', surfaceTool, 'general')
+
+  const presetTool = registry.toAiTools(createToolContext('preset')).surface_tool
+  const guidedTool = registry.toAiTools(createToolContext('guided')).surface_tool
+  const expertFallbackTool = registry.toAiTools(createToolContext('expert')).surface_tool
+
+  assert.equal(presetTool?.description, 'preset description')
+  assert.equal(guidedTool?.description, 'guided description')
+  assert.equal(expertFallbackTool?.description, 'base description')
+  assert.ok(JSON.stringify(presetTool?.inputSchema).includes('presetValue'))
+  assert.ok(JSON.stringify(guidedTool?.inputSchema).includes('guidedValue'))
+  assert.ok(JSON.stringify(expertFallbackTool?.inputSchema).includes('baseValue'))
+})
+
+test('ToolRegistry estimates serialized schema bytes per active tool surface', () => {
+  const registry = new ToolRegistry()
+  const surfaceTool: VelaTool<{ baseValue: string; details: string }> = {
+    description: 'base description with a longer schema',
+    schema: z.object({
+      baseValue: z.string(),
+      details: z.string(),
+    }),
+    surfaces: {
+      preset: {
+        description: 'preset',
+        schema: z.object({ value: z.string() }),
+        normalize: (input) => ({ baseValue: input.value, details: '' }),
+      },
+    },
+    permissions: [],
+    execute: async () => null,
+  }
+
+  registry.register('surface_tool', surfaceTool, 'general')
+
+  const presetChars = registry.estimateToolsSerializedChars(createToolContext('preset'), [
+    'surface_tool',
+  ])
+  const expertChars = registry.estimateToolsSerializedChars(createToolContext('expert'), [
+    'surface_tool',
+  ])
+  const presetCharsAgain = registry.estimateToolsSerializedChars(createToolContext('preset'), [
+    'surface_tool',
+  ])
+
+  assert.equal(presetChars, presetCharsAgain)
+  assert.notEqual(presetChars, expertChars)
+  assert.ok(presetChars < expertChars)
+})
+
+test('ToolRegistry estimates serialized schema bytes for an explicit profile', () => {
+  const registry = new ToolRegistry()
+  const surfaceTool: VelaTool<{ baseValue: string; details: string }> = {
+    description: 'base description with a longer schema',
+    schema: z.object({
+      baseValue: z.string(),
+      details: z.string(),
+    }),
+    surfaces: {
+      preset: {
+        description: 'preset',
+        schema: z.object({ value: z.string() }),
+        normalize: (input) => ({ baseValue: input.value, details: '' }),
+      },
+    },
+    permissions: [],
+    execute: async () => null,
+  }
+
+  registry.register('surface_tool', surfaceTool, 'general')
+
+  const context = createToolContext('preset')
+  const currentChars = registry.estimateToolsSerializedChars(context, ['surface_tool'])
+  const directChars = registry.estimateToolsSerializedCharsForProfile(context, 'direct', [
+    'surface_tool',
+  ])
+
+  assert.ok(currentChars < directChars)
 })
 
 test('ToolBootstrap registers configured providers only once', () => {

@@ -1,10 +1,20 @@
+import {
+  DefaultRunProfileSelectionId,
+  normalizeRunProfileSelectionId,
+} from '@velaros/core/constants/runProfiles'
+import {
+  DefaultToolSurfaceProfileId,
+  normalizeToolSurfaceProfileId,
+} from '@velaros/core/constants/toolSurfaceProfiles'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type {
   AutoVerificationMode,
   CapabilityAutoApprovalNotice,
   ChatPromptFeatureId,
+  RunProfileSelectionId,
   ThinkingDepth,
   ToolCategoryId,
+  ToolSurfaceProfileId,
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
 } from '@velaros/core/types'
@@ -51,6 +61,8 @@ interface CodingSessionTrackerOptions {
   suppressMemoryCategoryOnFast?: boolean
   workspaceKernelExternalTouchCooldownMs?: number
   normalizeWorkspaceRelativePath?: LooseOptional<(raw: string) => LooseOptional<string>>
+  toolSurfaceProfile?: ToolSurfaceProfileId
+  runProfile?: RunProfileSelectionId
 }
 
 function normalizeWorkspaceRelativePathForTracker(raw: string): LooseOptional<string> {
@@ -103,6 +115,7 @@ class CodingSessionTracker {
   private consecutiveVerificationFailures = 0
   private readonly passedVerificationFingerprintsByVersion = new Map<number, Set<string>>()
   private readonly enabledToolCategories: Set<ToolCategoryId>
+  private readonly budgetOverrideToolCategories = new Set<ToolCategoryId>()
   private readonly allowedToolCategories: LooseOptional<Set<ToolCategoryId>>
   private readonly enabledPromptFeatures: Set<ChatPromptFeatureId>
   private readonly sessionApprovedToolCategories = new Set<ToolCategoryId>()
@@ -110,6 +123,8 @@ class CodingSessionTracker {
   private readonly inspectionTools: Set<string>
   private readonly verificationTools: Set<string>
   private readonly promptFeaturePolicy: RuntimePromptFeaturePolicy
+  private activeToolSurfaceProfile: ToolSurfaceProfileId = DefaultToolSurfaceProfileId
+  private activeRunProfile: RunProfileSelectionId = DefaultRunProfileSelectionId
   private readonly memoryAutonomyEnabled: boolean
   private readonly thinkingDepth: ThinkingDepth
   private readonly suppressMemoryCategoryOnFast: boolean
@@ -150,6 +165,8 @@ class CodingSessionTracker {
     this.thinkingDepth = options.thinkingDepth ?? 'balanced'
     this.suppressMemoryCategoryOnFast = options.suppressMemoryCategoryOnFast ?? true
     this.promptFeaturePolicy = options.promptFeaturePolicy ?? defaultRuntimePromptFeaturePolicy
+    this.activeToolSurfaceProfile = normalizeToolSurfaceProfileId(options.toolSurfaceProfile)
+    this.activeRunProfile = normalizeRunProfileSelectionId(options.runProfile)
     this.memoryAutonomyEnabled = !!options.memoryAutonomyEnabled && this.thinkingDepth !== 'fast'
     this.allowedToolCategories = options.allowedToolCategories
       ? new Set(options.allowedToolCategories)
@@ -173,15 +190,24 @@ class CodingSessionTracker {
     this.enabledPromptFeatures = new Set<ChatPromptFeatureId>(
       this.promptFeaturePolicy.normalize(initialPromptFeatures)
     )
+    this.promptFeaturePolicy
+      .getCategoriesForFeatures(this.getEnabledPromptFeatures())
+      .forEach((category) => {
+        if (this.isToolCategoryAllowed(category)) {
+          this.budgetOverrideToolCategories.add(category)
+        }
+      })
     for (const category of initialApprovedCategories) {
       if (this.isToolCategoryAllowed(category)) {
         this.sessionApprovedToolCategories.add(category)
+        this.budgetOverrideToolCategories.add(category)
       }
     }
     // 为本次新增的 auto-approve 类别预置唯一 notice；整个会话只展示一次，第一个工具调用消费。
     for (const category of freshAutoApprovedCategories) {
       if (this.isToolCategoryAllowed(category)) {
         this.sessionApprovedToolCategories.add(category)
+        this.budgetOverrideToolCategories.add(category)
       }
     }
     if (!freshAutoApprovedCategories.isEmpty) {
@@ -656,6 +682,7 @@ class CodingSessionTracker {
         return
       }
       this.enabledToolCategories.add(categoryId)
+      this.budgetOverrideToolCategories.add(categoryId)
     })
 
     return this.getEnabledToolCategories()
@@ -671,6 +698,7 @@ class CodingSessionTracker {
       if (categoryId === 'office') {
         this.sessionApprovedToolCategories.delete('office')
       }
+      this.budgetOverrideToolCategories.delete(categoryId)
     }
 
     return this.getEnabledToolCategories()
@@ -698,6 +726,34 @@ class CodingSessionTracker {
 
   public getEnabledToolCategories(): ToolCategoryId[] {
     return [...this.enabledToolCategories]
+  }
+
+  public getToolSurfaceProfile(): ToolSurfaceProfileId {
+    return this.activeToolSurfaceProfile
+  }
+
+  public setToolSurfaceProfile(
+    profile: ToolSurfaceProfileId,
+    _reason?: string
+  ): ToolSurfaceProfileId {
+    this.activeToolSurfaceProfile = normalizeToolSurfaceProfileId(profile)
+    return this.activeToolSurfaceProfile
+  }
+
+  public getRunProfile(): RunProfileSelectionId {
+    return this.activeRunProfile
+  }
+
+  public getBudgetOverrideToolCategories(): ToolCategoryId[] {
+    return [...this.budgetOverrideToolCategories]
+  }
+
+  public setRunProfile(
+    profile: RunProfileSelectionId,
+    _reason?: string
+  ): RunProfileSelectionId {
+    this.activeRunProfile = normalizeRunProfileSelectionId(profile)
+    return this.activeRunProfile
   }
 
   public grantSessionToolCategoryApproval(
@@ -737,8 +793,14 @@ class CodingSessionTracker {
     features: ChatPromptFeatureId[],
     _reason?: string
   ): ChatPromptFeatureId[] {
-    this.promptFeaturePolicy.normalize(features).forEach((feature) => {
+    const normalizedFeatures = this.promptFeaturePolicy.normalize(features)
+    normalizedFeatures.forEach((feature) => {
       this.enabledPromptFeatures.add(feature)
+    })
+    this.promptFeaturePolicy.getCategoriesForFeatures(normalizedFeatures).forEach((category) => {
+      if (this.isToolCategoryAllowed(category)) {
+        this.budgetOverrideToolCategories.add(category)
+      }
     })
 
     return this.getEnabledPromptFeatures()
@@ -752,6 +814,14 @@ class CodingSessionTracker {
       this.enabledPromptFeatures.delete(feature)
       if (feature === 'office') {
         this.sessionApprovedToolCategories.delete('office')
+      }
+    })
+    const remainingPromptFeatureCategories = new Set(
+      this.promptFeaturePolicy.getCategoriesForFeatures(this.getEnabledPromptFeatures())
+    )
+    this.promptFeaturePolicy.getCategoriesForFeatures(features).forEach((category) => {
+      if (!remainingPromptFeatureCategories.has(category)) {
+        this.budgetOverrideToolCategories.delete(category)
       }
     })
 

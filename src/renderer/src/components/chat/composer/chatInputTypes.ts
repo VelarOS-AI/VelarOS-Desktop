@@ -16,7 +16,14 @@ export interface ChatInputSelectionRange {
 
 // ─── Composer submenu ────────────────────────────────────────────────────────
 
-export type ComposerSubmenuId = 'plugins' | 'skills' | 'thinking-depth' | 'permissions' | 'tests'
+export type ComposerSubmenuId =
+  | 'plugins'
+  | 'skills'
+  | 'thinking-depth'
+  | 'permissions'
+  | 'tool-surface'
+  | 'run-profile'
+  | 'tests'
 
 // ─── Prompt feature label keys ───────────────────────────────────────────────
 

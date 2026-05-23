@@ -303,9 +303,10 @@
 .activePluginChip {
   @apply inline-flex min-w-0 items-center font-medium outline-none;
   gap: var(--chat-input-menu-item-gap);
-  max-width: var(--chat-input-chip-max-width);
-  height: calc(var(--ui-control-height-xs) - var(--ui-space-control-y-sm));
+  max-width: 100%;
+  min-height: calc(var(--ui-control-height-xs) - var(--ui-space-control-y-sm));
   padding-inline: var(--ui-space-control-x-sm);
+  padding-block: 2px;
   border-radius: var(--ui-radius-chip);
   border: 0;
   color: var(--composer-plugin-fg, var(--chat-input-chip-fg));
@@ -315,73 +316,18 @@
 }
 
 .activePluginChip[data-plugin-id='plan'] {
-  --composer-plugin-fg: var(--status-blue-contrast);
-  --composer-plugin-bg: rgba(var(--status-blue-contrast-rgb), 0.1);
-}
-
-.activePluginChip[data-plugin-id='team'] {
-  --composer-plugin-fg: #6d28d9;
-  --composer-plugin-bg: rgba(109, 40, 217, 0.1);
-}
-
-.activePluginChip[data-plugin-id='permissions'] {
-  --composer-plugin-fg: #c2410c;
-  --composer-plugin-bg: rgba(194, 65, 12, 0.12);
-}
-
-.activePluginChip[data-plugin-id='office'] {
-  --composer-plugin-fg: #dc2626;
-  --composer-plugin-bg: rgba(220, 38, 38, 0.1);
-}
-
-.activePluginChip[data-plugin-id='office-document'] {
   --composer-plugin-fg: var(--status-blue);
   --composer-plugin-bg: var(--status-blue-soft);
 }
 
-.activePluginChip[data-plugin-id='office-spreadsheet'] {
-  --composer-plugin-fg: #15803d;
-  --composer-plugin-bg: rgba(21, 128, 61, 0.1);
-}
-
-.activePluginChip[data-plugin-id='office-presentation'] {
-  --composer-plugin-fg: #d97706;
-  --composer-plugin-bg: rgba(217, 119, 6, 0.12);
-}
-
-.activePluginChip[data-plugin-id='office-pdf'] {
-  --composer-plugin-fg: #dc2626;
-  --composer-plugin-bg: rgba(220, 38, 38, 0.1);
-}
-
-.activePluginChip[data-plugin-id='office-latex-pdf'] {
-  --composer-plugin-fg: #7c3aed;
-  --composer-plugin-bg: rgba(124, 58, 237, 0.11);
-}
-
-.activePluginChip[data-plugin-id='browser'] {
-  --composer-plugin-fg: #3f5f97;
-  --composer-plugin-bg: rgba(63, 95, 151, 0.12);
-}
-
-.activePluginChip[data-plugin-id='widget'] {
-  --composer-plugin-fg: #7c3aed;
-  --composer-plugin-bg: rgba(124, 58, 237, 0.11);
-}
-
-.activePluginChip[data-plugin-id='orchestrator'] {
-  --composer-plugin-fg: #0f766e;
-  --composer-plugin-bg: rgba(15, 118, 110, 0.11);
-}
-
-.activePluginChip[data-plugin-id='thinking-depth'] {
-  --composer-plugin-fg: #3f5f97;
-  --composer-plugin-bg: transparent;
+.activePluginChip[data-tone='experimental'] {
+  --composer-plugin-fg: var(--status-red);
+  --composer-plugin-bg: rgba(var(--status-red-rgb), 0.11);
 }
 
 .activeSkillChip {
-  --composer-plugin-fg: #0f766e;
-  --composer-plugin-bg: rgba(15, 118, 110, 0.11);
+  --composer-plugin-fg: var(--status-blue);
+  --composer-plugin-bg: var(--status-blue-soft);
 }
 
 .activePluginChip:disabled {
@@ -394,7 +340,12 @@
 }
 
 .activePluginLabel {
-  @apply min-w-0 truncate;
+  @apply min-w-0;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
 }
 
 .activePluginRemoveButton {
@@ -636,12 +587,27 @@
   margin-left: var(--ui-space-control-x-sm);
 }
 
+.composerMenuItemBody {
+  @apply flex min-w-0 flex-1 items-center;
+  gap: 2px;
+}
+
+.composerMenuItemBodyLabel {
+  @apply min-w-0 truncate;
+}
+
 .composerMenuHelpButton {
-  @apply flex shrink-0 items-center justify-center text-muted-foreground transition-colors;
-  width: 18px;
-  height: 18px;
+  @apply flex shrink-0 items-center justify-center transition-colors;
+  width: 16px;
+  height: 16px;
   border-radius: var(--ui-radius-round);
+  color: var(--foreground-tertiary);
   outline: none;
+}
+
+.composerMenuHelpButton > svg {
+  width: 10px !important;
+  height: 10px !important;
 }
 
 .composerMenuHelpButton:hover,
@@ -699,8 +665,8 @@
 }
 
 .composerPluginItem[data-plugin-id='browser'] {
-  --composer-plugin-fg: #3f5f97;
-  --composer-plugin-bg: rgba(63, 95, 151, 0.12);
+  --composer-plugin-fg: var(--brand-chrome-fg);
+  --composer-plugin-bg: var(--brand-chrome-soft-gradient);
 }
 
 .composerPluginItem[data-plugin-id='widget'] {

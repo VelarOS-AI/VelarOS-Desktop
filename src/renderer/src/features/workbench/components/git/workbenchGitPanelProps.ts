@@ -4,6 +4,7 @@ import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/wor
 /** Git session snapshot + refresh wiring shared by commit and changes tool windows. */
 export interface WorkbenchGitPanelSessionProps {
   sessionId: string
+  gitSshKeyPath?: string
   summary: Nullable<SystemWorkspaceGitSummary>
   changeItems: WorkbenchGitChangeItem[]
   hasUnsavedOpenTabs: boolean

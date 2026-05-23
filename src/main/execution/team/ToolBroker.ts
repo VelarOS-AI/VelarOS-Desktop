@@ -376,7 +376,10 @@ class ToolBroker {
       normalizePromptFeatures(config.promptFeatures ?? []),
       [],
       [],
-      { thinkingDepth: systemConfig.thinkingDepth }
+      {
+        thinkingDepth: systemConfig.thinkingDepth,
+        toolSurfaceProfile: config.toolSurfaceProfile,
+      }
     )
     const workerConfig = {
       ...config,

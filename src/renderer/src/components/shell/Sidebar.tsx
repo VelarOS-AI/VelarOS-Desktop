@@ -89,7 +89,7 @@ export function SidebarPreview(): ReactElement {
                       : styles.sessionDot
                   }
                 />
-                <Text className={styles.sessionTitle} truncate>
+                <Text className={styles.sessionTitle}>
                   {session}
                 </Text>
               </div>

@@ -79,6 +79,14 @@ export function buildChatPageComposerControl({
         canUseOrchestrator,
         onOrchestratorModeChange: composerDraft.setOrchestratorMode,
       },
+      toolSurface: {
+        toolSurfaceProfile: draft.toolSurfaceProfile,
+        onToolSurfaceProfileChange: composerDraft.setToolSurfaceProfile,
+      },
+      runProfile: {
+        runProfile: draft.runProfile,
+        onRunProfileChange: composerDraft.setRunProfile,
+      },
       features: {
         promptFeatures: draft.promptFeatures,
         availableSkills: composerOptions.availableSkillOptions,

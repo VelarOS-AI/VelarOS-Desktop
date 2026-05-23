@@ -1,0 +1,239 @@
+# Tool Surface Profiles
+
+> 状态：第一版落地设计。本文补充 `docs/agent-surface-profiles.md`：Agent Surface 决定“这个场景能做什么”，Tool Surface Profile 决定“同一个工具以多复杂的形态暴露给模型”。
+
+## 背景
+
+VelarOS 的工具已经从简单函数发展成了多层能力系统：工具分类、插件开关、权限批准、表单卡片、Workspace kernel、Office 和 Browser 都在同一轮模型请求里竞争 prompt 和 schema 预算。
+
+现在的问题不是“缺一个工具”，而是工具面向模型的表面太单一：
+
+- 能力弱或成本敏感的模型被迫阅读完整复杂 schema，容易误填参数。
+- 能力强的模型又需要 escape hatch，例如自定义表单 XML、批量卡片和精细字段。
+- 用户可能想让当前聊天临时切到“简单工具模式”，但现在只能通过模型策略间接影响。
+- 模型遇到工具不够用时，只能继续硬试，不能明确申请更高复杂度的工具表面。
+
+因此需要一套正交于工具分类和权限的 `ToolSurfaceProfile`。
+
+## 设计判断
+
+工具运行边界应拆成三条轴：
+
+| 轴 | 负责的问题 | 现有机制 | 新机制 |
+| --- | --- | --- | --- |
+| 能力域 | 模型可以访问哪类能力 | `ToolCategory` / `PromptFeature` / `AgentSurfaceProfile` | 保持不变 |
+| 风险授权 | 某个高风险动作能不能执行 | permissions / confirmation / approval | 保持不变 |
+| 表面复杂度 | 同一个工具给模型看多复杂的参数 | 目前没有 | `ToolSurfaceProfile` |
+
+这三条轴不能混在一起。切换到 `expert` 不应该自动启用 Office、Workspace 或 Browser；它只表示“如果某个工具本来已经可见，就优先展示更完整的 schema”。
+
+## Profile 等级
+
+| Profile | 面向对象 | 工具形态 | 典型例子 |
+| --- | --- | --- | --- |
+| `preset` | 低成本、小模型、快速任务 | 只暴露预制模板、短枚举和少量文本字段 | 用 `formPreset: "implementation_brief"` 发需求表 |
+| `guided` | 默认聊天体验 | 暴露结构化字段，限制自由格式输入 | 用户动作卡片、常见 Office brief、Browser 基础动作 |
+| `direct` | 较强模型、工程任务 | 暴露当前主 schema，允许细粒度参数 | Workspace edit operations、完整搜索参数 |
+| `expert` | 需要 escape hatch 的强模型 | 暴露 raw XML、script、batch、底层句柄 | 自定义表单 XML、脚本执行、复杂事务 |
+
+默认建议：
+
+- 聊天页默认 `guided`。
+- Dev/self-iteration 可默认 `direct`。
+- 高成本强模型可以默认 `direct`，但不直接默认 `expert`。
+- `expert` 应该由用户选择或模型明确申请，避免 schema 膨胀和误用。
+
+## 用户选择与模型申请
+
+用户侧入口放在聊天页 `+` 菜单，和插件、思考深度、权限模式并列。它是一个会话级设置：
+
+```text
++ Add Menu
+  -> Tools
+    -> Tool Surface
+      -> Preset
+      -> Guided
+      -> Direct
+      -> Expert
+```
+
+模型侧保留申请权：当它判断当前 profile 不够完成任务时，可以调用切换工具申请更高或更低的 profile。产品语义不是“模型获得权限”，而是“模型请求换一套更合适的工具说明和 schema”。用户之后仍可以从 `+` 菜单改回来。
+
+切换规则：
+
+- 用户选择立即生效，优先级高于模型默认判断。
+- 模型可以调用 `switch_tool_surface_profile` 切换当前执行中的 profile。
+- 切换 profile 不改变已启用工具分类、不授予插件、不跳过权限批准。
+- profile 变化只影响后续模型请求看到的工具描述和 schema。
+
+## Runtime 状态
+
+新增共享类型：
+
+```ts
+type ToolSurfaceProfileId = 'preset' | 'guided' | 'direct' | 'expert'
+```
+
+会话状态放在 `CodingSessionTracker`，因为它已经承担“当前执行内工具分类、prompt feature、授权和去重”的职责：
+
+```ts
+interface CodingSessionTracker {
+  getToolSurfaceProfile(): ToolSurfaceProfileId
+  setToolSurfaceProfile(profile: ToolSurfaceProfileId, reason?: string): ToolSurfaceProfileId
+}
+```
+
+`ChatSendRequest` 后续应增加可选 `toolSurfaceProfile`。Renderer 在 `+` 菜单里选择后随发送请求传给 main，main 用它初始化 `CodingSessionTracker`。没有显式选择时使用 surface/model policy 的默认值。
+
+Renderer 同时把用户选择保存到 `ChatSession.toolSurfaceProfile`，与 thinking depth、permission mode 一样随会话持久化。旧会话没有该字段时恢复为默认 `guided`。
+
+## Tool Contract
+
+工具定义增加可选 `surfaces`：
+
+```ts
+interface VelaToolSurface<TSurfaceInput, TBaseInput> {
+  description: string
+  schema: z.ZodType<TSurfaceInput>
+  normalize?: (input: TSurfaceInput, ctx: ToolContext) => TBaseInput | Promise<TBaseInput>
+}
+
+interface VelaTool<TInput> {
+  description: string
+  schema: z.ZodType<TInput>
+  surfaces?: Partial<Record<ToolSurfaceProfileId, VelaToolSurface<any, TInput>>>
+  execute(input: TInput, ctx: ToolContext): Promise<unknown>
+}
+```
+
+规则：
+
+- 没有 `surfaces` 的工具保持现状。
+- `direct` 通常等同当前主 schema。
+- `expert` 可以包含 raw XML/script/batch 等高级字段。
+- `preset` 和 `guided` 的 `normalize` 把简化输入转换成工具内部主输入。
+- `normalize` 不能执行副作用，只做参数转换。
+
+## Registry 与执行链路
+
+`ToolRegistry.toAiTools(ctx)` 负责把工具转换成 AI SDK schema，因此它必须按当前 profile 选择 surface：
+
+```text
+ToolRegistry.toAiTools(ctx)
+  -> read ctx.codingSession.getToolSurfaceProfile()
+  -> resolve tool surface
+  -> send selected description/schema to model
+```
+
+`ToolExecutionPolicy.executePrepared()` 负责真实执行前的 zod 校验，因此它也必须使用同一套 surface：
+
+```text
+ToolExecutionPolicy
+  -> validate selected surface schema
+  -> normalize surface input to base input
+  -> validate base tool schema
+  -> execute base tool
+```
+
+如果只改 `toAiTools` 不改执行链路，模型会按简化 schema 发参，但执行端仍按主 schema 校验，最终又回到“看起来能用，实际失败”的老问题。
+
+## Schema 遥测
+
+为了验证这套机制真的在省上下文，而不是只靠感觉，运行时会把本轮工具 schema 体积写入 `turn-context`：
+
+- `currentProfile`：本轮实际工具表面。
+- `currentSerializedChars`：当前 profile 下所有可见工具 schema 的实测字符数。
+- `baselineProfile`：对比基线，当前使用 `direct`。
+- `baselineSerializedChars`：`direct` 下的实测字符数。
+- `savedChars` / `savedPercent`：当前 profile 相比基线节省的体积。
+
+调试面板和上下文水位使用这份真实值，不再用旧的 `工具数 × 800` 粗估；缺少遥测时才回退旧估算。
+
+## Surface Fallback
+
+工具可以只声明一部分 profile。推荐 fallback：
+
+| 当前 profile | fallback |
+| --- | --- |
+| `preset` | `preset -> guided -> direct -> base` |
+| `guided` | `guided -> preset -> direct -> base` |
+| `direct` | `direct -> base` |
+| `expert` | `expert -> direct -> base` |
+
+`base` 是当前 `description + schema`。这保证迁移期间未改造工具完全不受影响。
+
+## 已落地切片
+
+第一阶段先做根部能力和一个代表性工具：
+
+1. 新增 `ToolSurfaceProfileId` 类型和 profile 定义。
+2. `CodingSessionTracker` 保存当前 profile。
+3. 新增 `switch_tool_surface_profile`，模型可申请切换。
+4. `ToolRegistry` 和 `ToolExecutionPolicy` 读取并使用 selected surface。
+5. `show_user_action_cards` 提供 `preset/guided/expert` 三种 surface：
+   - `preset`：预制卡片和表单，适合低能力模型开箱即用。
+   - `guided`：结构化动作卡片，支持常见按钮和 formPreset。
+   - `expert`：完整 schema，支持 `formXml`。
+
+第二阶段把 Workspace、Browser 与 Office 的高频复杂工具接入同一机制：
+
+- `velaros_workspace_prepare_edit`
+  - `preset`：单文件 `replace_text`。
+  - `guided`：常见文本/文件编辑数组，例如 append/prepend/replace/create。
+  - `expert`：完整 workspace kernel transaction schema。
+- Browser 工具
+  - `browser_query_elements`：`preset/guided` 默认补齐 `limit`，避免模型为简单查询填写完整上限参数。
+  - `browser_get_page_diagnostics`、`browser_read_page_storage`：`preset/guided` 使用默认安全上限。
+  - `browser_perform_target_action`：`guided` 允许顶层 `css/text/name/attributes`，不要求模型手写嵌套 target。
+  - `browser_navigate_page`：`preset` 只传 `url` 即可 goto。
+  - `browser_click_coordinates`：`preset/guided` 隐藏低频按钮、多击字段。
+  - `browser_evaluate_script`：`preset/guided` 只暴露内置页面读取预设；任意 JS 保留在 `direct/expert`。
+- Office 创建工具
+  - `create_word_document`：`preset/guided` 暴露 `content` 自动排版路径；富文本 runs、表格单元格样式和结构化 blocks 保留给 `direct/expert`。
+  - `create_presentation`：`preset/guided` 暴露 Markdown/纯文本自动拆页路径；自由坐标元素、图片、图表和 theme 对象保留给 `direct/expert`。
+  - `create_spreadsheet`：`preset/guided` 暴露 CSV/TSV/Markdown/JSON rows 文本路径；多工作表、公式对象和单元格样式保留给 `direct/expert`。
+
+后续再把 Browser recipe/artifact、Office PDF 编辑/转换等更复杂工具逐步分层，不一次性重写所有工具。
+
+## UI 接入计划
+
+`+` 菜单不直接操作工具注册表，而是更新 composer draft 的 `toolSurfaceProfile`：
+
+```text
+Composer draft
+  -> toolSurfaceProfile
+  -> ChatSendRequest.toolSurfaceProfile
+  -> AgentRunner
+  -> CodingSessionTracker
+```
+
+展示建议：
+
+- 当前 profile 作为 active chip 显示，例如 `Tools: Guided`。
+- 菜单里给每个 profile 一句短说明，不展示内部 schema 细节。
+- 如果模型调用切换工具，流里展示一条轻量工具卡：`工具表面已切换为 Expert`。
+
+## 测试
+
+必须覆盖：
+
+- 默认 profile 为 `guided`。
+- 用户传入 profile 后 `CodingSessionTracker` 初始化正确。
+- 模型调用 `switch_tool_surface_profile` 后后续 tool schema 使用新 surface。
+- `show_user_action_cards` 的 preset/guided 输入能 normalize 成主 schema。
+- `expert` 的 `formXml` 仍可用。
+- 工具 schema 字节估算按 profile 缓存，不能复用旧 profile 的体积。
+- turn-context 输出当前 profile 与 `direct` baseline 的 schema 遥测，前端上下文水位读取真实值。
+
+## 非目标
+
+- 不用 profile 代替插件启用。
+- 不用 profile 代替权限批准。
+- 不把模型能力写死成“低能/高能”标签，对用户和模型都只说工具表面复杂度。
+- 不在第一阶段把所有工具一次性分层。
+
+## 开放问题
+
+- 模型默认 profile 是否应由 model catalog 标注，还是由 Run Profile 自动选择。
+- 用户在运行中的执行里改 `+` 菜单 profile，是否应该立即影响当前执行，还是只影响下一次发送。
+- `expert` 是否需要在 UI 上做轻量确认，防止小模型误入复杂 schema 后成本暴涨。

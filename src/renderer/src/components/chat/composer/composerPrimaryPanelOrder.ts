@@ -11,10 +11,12 @@
  */
 export const COMPOSER_PRIMARY_PANEL_SLOT_ORDER = [
   'attachments',
+  'run-profile',
   'plan',
   'team',
   'orchestrator',
   'thinking-depth',
+  'tool-surface',
   'permissions',
   'plugins',
   'skills',

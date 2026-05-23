@@ -1,15 +1,25 @@
 import { useEffect, useMemo, useState } from 'react'
 
-import { SystemDefaultEditorSystemId } from '@shared/constants/defaultEditor'
+import { VelarSailIconDataUrl } from '@shared/constants/brandIcon'
+import {
+  SystemDefaultEditorLightId,
+  SystemDefaultEditorSystemId,
+} from '@shared/constants/defaultEditor'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type {
-  AppLocale, AutoVerificationMode, SystemDefaultEditorId, SystemDefaultEditorOption, } from '@shared/types'
-import type { DefaultEditorSelectOption, ProjectDiscoveryRootItem } from '@components/business/system'
+  AppLocale,
+  AutoVerificationMode,
+  SystemDefaultEditorId,
+  SystemDefaultEditorOption,
+} from '@shared/types'
+import type {
+  DefaultEditorSelectOption,
+  ProjectDiscoveryRootItem,
+} from '@components/business/system'
 import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat'
-import {
-  useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'
 
@@ -32,13 +42,6 @@ interface UseSystemSettingsReturn {
   autoVerification: SystemSettingsSelectControl<AutoVerificationMode> & {
     label: string
     hint: string
-  }
-  defaultEditor: {
-    label: string
-    hint: string
-    value: SystemDefaultEditorId
-    options: DefaultEditorSelectOption[]
-    onChange: (value: SystemDefaultEditorId) => void
   }
   projectDiscoveryRoots: {
     title: string
@@ -67,25 +70,32 @@ interface UseSystemSettingsReturn {
   }
 }
 
-export function useSystemSettings(): UseSystemSettingsReturn {
-  const { locale, setLocale, t, messageLatest } = useStableGlobalMessageTranslate()
-  const { debugFeaturesEnabled, showTranslationKeys, setShowTranslationKeys } =
-    useRendererPreferences()
-  const systemConfig = useSystemConfig()
+export interface UseDefaultEditorSettingsReturn {
+  label: string
+  hint: string
+  value: SystemDefaultEditorId
+  options: DefaultEditorSelectOption[]
+  onChange: (value: SystemDefaultEditorId) => void
+}
+
+export interface UseGitSettingsReturn {
+  sshKeyPath: {
+    label: string
+    hint: string
+    placeholder: string
+    value: string
+    onChange: (value: string) => void
+  }
+}
+
+export function useDefaultEditorSettings(): UseDefaultEditorSettingsReturn {
+  const { t } = useStableGlobalMessageTranslate()
   const {
-    autoVerificationMode,
-    defaultEditor,
-    setAutoVerificationMode,
-    setDefaultEditor,
-  } = systemConfig.execution
-  const { config: projectDiscovery, setConfig: setProjectDiscoveryConfig } =
-    systemConfig.projectDiscovery
-  const { config, updateConfig } = useChatConfig()
-  const [isPickingScanRoot, setIsPickingScanRoot] = useState(false)
+    execution: { defaultEditor, setDefaultEditor },
+  } = useSystemConfig()
   const [detectedDefaultEditors, setDetectedDefaultEditors] = useState<SystemDefaultEditorOption[]>(
     []
   )
-
   const {
     abandonInFlightRequests: abandonDefaultEditorsRequest,
     completeIfActive: completeDefaultEditorsRequestIfActive,
@@ -93,12 +103,11 @@ export function useSystemSettings(): UseSystemSettingsReturn {
     start: startDefaultEditorsRequest,
   } = useMonotonicAsyncRequest()
 
-  const projectDiscoveryLatest = useLatest(projectDiscovery)
-  const setProjectDiscoveryConfigLatest = useLatest(setProjectDiscoveryConfig)
   useEffect(() => {
     const generation = startDefaultEditorsRequest()
 
-    void rendererIpc.settings.listDefaultEditors()
+    void rendererIpc.settings
+      .listDefaultEditors()
       .then((result) => {
         if (!isDefaultEditorsRequestActive(generation)) {
           return
@@ -126,6 +135,77 @@ export function useSystemSettings(): UseSystemSettingsReturn {
     isDefaultEditorsRequestActive,
     startDefaultEditorsRequest,
   ])
+
+  const defaultEditorOptions = useMemo((): DefaultEditorSelectOption[] => {
+    const lightOption = {
+      id: SystemDefaultEditorLightId,
+      label: 'VelarOS Light',
+      available: true,
+      applicationPath: null,
+      commandPath: null,
+      iconDataUrl: VelarSailIconDataUrl,
+    } satisfies SystemDefaultEditorOption
+    const options =
+      detectedDefaultEditors.length > 0
+        ? detectedDefaultEditors.filter((option) => option.id !== SystemDefaultEditorSystemId)
+        : [lightOption]
+
+    return options.map((option) => ({
+      value: option.id,
+      label: option.label,
+      iconDataUrl: option.iconDataUrl,
+    }))
+  }, [detectedDefaultEditors])
+
+  const selectedDefaultEditor = defaultEditorOptions.some(
+    (option) => option.value === defaultEditor
+  )
+    ? defaultEditor
+    : SystemDefaultEditorLightId
+
+  return {
+    label: t('settings.defaultEditorLabel'),
+    hint: t('settings.defaultEditorHint'),
+    value: selectedDefaultEditor,
+    options: defaultEditorOptions,
+    onChange: (value) => {
+      void setDefaultEditor(value)
+    },
+  }
+}
+
+export function useGitSettings(): UseGitSettingsReturn {
+  const { t } = useStableGlobalMessageTranslate()
+  const {
+    git: { config, setConfig },
+  } = useSystemConfig()
+
+  return {
+    sshKeyPath: {
+      label: t('settings.gitSshKeyPathLabel'),
+      hint: t('settings.gitSshKeyPathHint'),
+      placeholder: t('settings.gitSshKeyPathPlaceholder'),
+      value: config.sshKeyPath,
+      onChange: (sshKeyPath) => {
+        void setConfig({ sshKeyPath })
+      },
+    },
+  }
+}
+
+export function useSystemSettings(): UseSystemSettingsReturn {
+  const { locale, setLocale, t, messageLatest } = useStableGlobalMessageTranslate()
+  const { debugFeaturesEnabled, showTranslationKeys, setShowTranslationKeys } =
+    useRendererPreferences()
+  const systemConfig = useSystemConfig()
+  const { autoVerificationMode, setAutoVerificationMode } = systemConfig.execution
+  const { config: projectDiscovery, setConfig: setProjectDiscoveryConfig } =
+    systemConfig.projectDiscovery
+  const { config, updateConfig } = useChatConfig()
+  const [isPickingScanRoot, setIsPickingScanRoot] = useState(false)
+
+  const projectDiscoveryLatest = useLatest(projectDiscovery)
+  const setProjectDiscoveryConfigLatest = useLatest(setProjectDiscoveryConfig)
 
   const languageOptions = useMemo(
     () =>
@@ -155,33 +235,6 @@ export function useSystemSettings(): UseSystemSettingsReturn {
     [t]
   )
 
-  const defaultEditorOptions = useMemo((): DefaultEditorSelectOption[] => {
-    const systemOption = {
-      id: SystemDefaultEditorSystemId,
-      label: t('settings.defaultEditorSystem'),
-      available: true,
-      applicationPath: null,
-      commandPath: null,
-      iconDataUrl: null,
-    } satisfies SystemDefaultEditorOption
-    const options = detectedDefaultEditors.length > 0 ? detectedDefaultEditors : [systemOption]
-
-    return options.map((option) => ({
-      value: option.id,
-      label:
-        option.id === SystemDefaultEditorSystemId
-          ? t('settings.defaultEditorSystem')
-          : option.label,
-      iconDataUrl: option.iconDataUrl,
-    }))
-  }, [detectedDefaultEditors, t])
-
-  const selectedDefaultEditor = defaultEditorOptions.some(
-    (option) => option.value === defaultEditor
-  )
-    ? defaultEditor
-    : SystemDefaultEditorSystemId
-
   const persistProjectDiscoveryConfig = useMemoizedFn(
     async (patch: Partial<typeof projectDiscovery>): Promise<boolean> => {
       try {
@@ -193,7 +246,7 @@ export function useSystemSettings(): UseSystemSettingsReturn {
         })
         return false
       }
-    },
+    }
   )
 
   const handleAddScanRoot = useMemoizedFn(async (): Promise<void> => {
@@ -255,15 +308,6 @@ export function useSystemSettings(): UseSystemSettingsReturn {
       options: autoVerificationOptions,
       onChange: (value) => {
         void setAutoVerificationMode(value)
-      },
-    },
-    defaultEditor: {
-      label: t('settings.defaultEditorLabel'),
-      hint: t('settings.defaultEditorHint'),
-      value: selectedDefaultEditor,
-      options: defaultEditorOptions,
-      onChange: (value) => {
-        void setDefaultEditor(value)
       },
     },
     projectDiscoveryRoots: {

@@ -5,7 +5,7 @@ import { isFileChangeToolName } from './toolCallSummary.utils'
 export const TOOL_GROUP_COLLAPSE_MIN = 4
 export const TOOL_ACTIVITY_SUMMARY_EXCLUDED_TOOL_NAMES = ['show_widget', 'update_plan'] as const
 export const TOOL_ACTIVITY_SUMMARY_PENDING_INTERACTION_TOOL_NAMES = [
-  'ask_user',
+  'show_user_action_cards',
   'request_confirmation',
 ] as const
 

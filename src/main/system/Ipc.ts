@@ -233,8 +233,9 @@ class SystemIpc extends IpcEndpoint {
   private registerAppIpc(): void {
     const log = Log.tag('SystemAppIpc')
 
-    this.handleResult(IpcChannel.System_GetDevelopmentWorkspaceRoot, (): Nullable<string> =>
-      this.systemService.getDevelopmentWorkspaceRoot()
+    this.handleResult(
+      IpcChannel.System_GetDevelopmentWorkspaceRoot,
+      (): Nullable<string> => this.systemService.getDevelopmentWorkspaceRoot()
     )
 
     this.handleResult(
@@ -393,7 +394,13 @@ class SystemIpc extends IpcEndpoint {
         request: SystemWorkspaceGitActionRequest
       ): Promise<SystemWorkspaceGitActionResult> => {
         const normalized = withResolvedSystemSession(event, request)
-        return this.systemService.performWorkspaceGitAction(normalized.sessionId, normalized.action)
+        return this.systemService.performWorkspaceGitAction(
+          normalized.sessionId,
+          normalized.action,
+          {
+            sshKeyPath: normalized.sshKeyPath,
+          }
+        )
       }
     )
   }

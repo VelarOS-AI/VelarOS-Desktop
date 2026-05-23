@@ -12,6 +12,7 @@ import { createOrchestratorRuntimeState } from '@velaros/agent-runtime'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
 import { normalizePromptFeatures } from '@shared/constants/promptFeatures'
+import { isRunProfileExperimentalFeatureAllowed } from '@shared/constants/runProfiles'
 import { AppError } from '@shared/error'
 import type { ToolCategoryId } from '@shared/types'
 import { ChatRuntimeEvents } from '@shared/types'
@@ -74,9 +75,9 @@ class AgentRunner {
   /** 从消息里收集代码上下文信号，供子 Agent query 模式使用。 */
   private readonly codingContextCoordinator: CodingContextCoordinator
   /** Solo 模式的流式 LLM + tool 循环。 */
-  private readonly soloModeStreamLoop: SoloStreamLoop
+  private readonly soloModeStreamLoop: SoloStreamLoop<ToolContext, ExecutionEventBus>
   /** Team 模式子 Agent 的非流式 query 循环。 */
-  private readonly queryLoop: QueryLoop
+  private readonly queryLoop: QueryLoop<ToolContext, ExecutionEventBus>
   /** 解析 solo 模式下允许的工具、角色和提示词能力。 */
   private readonly soloModeProfile: SoloProfile
   /** 记忆领域服务，注入给工具和上下文构建器。 */
@@ -176,6 +177,7 @@ class AgentRunner {
         this.workspaceRootService.hasActiveProjectRoot(sessionId) &&
         !this.workspaceRootService.isBrowserModeActive(sessionId)
       const thinkingDepth = config.thinkingDepth ?? systemConfig.thinkingDepth
+      const tinyRunProfileRequested = config.runProfile === 'tiny'
       const surfaceProfile = AgentSurfaceRegistry.resolve({
         agentSurfaceId: config.agentSurfaceId,
         developerContext: config.developerContext,
@@ -202,10 +204,13 @@ class AgentRunner {
           memoryAutonomyEnabled: surfaceRunPolicy.memoryAutonomyEnabled,
           suppressMemoryCategoryOnFast: surfaceProfile.id !== 'memory-manager',
           thinkingDepth,
+          toolSurfaceProfile: config.toolSurfaceProfile,
+          runProfile: config.runProfile,
         }
       )
       const orchestrator =
-        config.orchestratorMode === 'on'
+        config.orchestratorMode === 'on' &&
+        isRunProfileExperimentalFeatureAllowed(config.runProfile ?? 'auto', 'orchestrator')
           ? createOrchestratorRuntimeState({
               mode: 'on',
               phase: 'Discovery',
@@ -256,7 +261,9 @@ class AgentRunner {
         agentSurfaceId: surfaceProfile.id,
         hasProjectWorkspace,
       })
-      const codingSignals = surfaceRunPolicy.shouldCollectCodingContext
+      const shouldCollectCodingContext =
+        !tinyRunProfileRequested && surfaceRunPolicy.shouldCollectCodingContext
+      const codingSignals = shouldCollectCodingContext
         ? await this.codingContextCoordinator.collectSignals(messages, {
             maxSteps,
             developerContext: config.developerContext,

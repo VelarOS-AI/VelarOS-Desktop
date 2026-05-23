@@ -4,8 +4,10 @@ import type {
   AgentDeveloperContext,
   AgentSurfaceId,
   AppLocale,
+  RunProfileId,
   SystemToolPromptHint,
   ThinkingDepth,
+  ToolSurfaceProfileId,
   WorkflowType,
 } from '@velaros/core/types'
 
@@ -53,7 +55,6 @@ interface RuntimePromptSnapshot {
   roleLabel: string
   workflowType: WorkflowType
   thinkingDepth: ThinkingDepth
-  developmentModeActive: boolean
   developerContext: Nullable<AgentDeveloperContext>
   agentSurfaceId: AgentSurfaceId
   browserModeActive: boolean
@@ -67,6 +68,8 @@ interface RuntimePromptSnapshot {
   visibleRoots: string[]
   hiddenRootCount: number
   toolCategories: string[]
+  toolSurfaceProfile: ToolSurfaceProfileId
+  runProfile: RunProfileId
   toolCapabilityCategories: RuntimePromptToolCategorySummary[]
   requestableToolCapabilityCategories: RuntimePromptToolCategorySummary[]
   systemToolHints: SystemToolPromptHint[]
@@ -147,6 +150,111 @@ function hasActionCapabilities(snapshot: RuntimePromptSnapshot): boolean {
   return snapshot.toolCategories.some(
     (c) => c.startsWith('workspace-') || c === 'system-control' || c === 'browser'
   )
+}
+
+function getRuntimeToolNames(snapshot: RuntimePromptSnapshot): Set<string> {
+  return new Set(
+    snapshot.toolCapabilityCategories.flatMap((category) =>
+      category.tools.map((tool) => tool.name)
+    )
+  )
+}
+
+function hasRuntimeTool(snapshot: RuntimePromptSnapshot, toolName: string): boolean {
+  return getRuntimeToolNames(snapshot).has(toolName)
+}
+
+function hasAnyRuntimeTool(snapshot: RuntimePromptSnapshot, toolNames: string[]): boolean {
+  const available = getRuntimeToolNames(snapshot)
+
+  return toolNames.some((toolName) => available.has(toolName))
+}
+
+function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string {
+  const lines = [
+    'Agent 工具执行链路：字段/枚举/约束以本轮工具 schema 和工具返回为准；只使用当前真实暴露的工具，不要猜工具名。',
+  ]
+
+  const discovery = [
+    hasRuntimeTool(snapshot, 'list_available_tools')
+      ? '当前可见工具：list_available_tools'
+      : null,
+    hasRuntimeTool(snapshot, 'view_tool_map') ? '按需能力索引：view_tool_map' : null,
+  ].filter(Boolean)
+  if (!discovery.isEmpty) {
+    lines.push(`1) ${discovery.join('；')}。`)
+  }
+
+  if (hasRuntimeTool(snapshot, 'switch_tool_surface_profile')) {
+    lines.push(
+      `2) 工具模式：当前 ${snapshot.toolSurfaceProfile}；它只改变单工具参数复杂度，不启用新工具/插件/权限。参数不够时说明原因后再切换。`
+    )
+  }
+
+  if (
+    hasRuntimeTool(snapshot, 'list_inactive_plugins') &&
+    hasRuntimeTool(snapshot, 'show_user_action_cards')
+  ) {
+    lines.push(
+      '3) 插件：Office、Browser Use、Widget 只能用户手动开；先 list_inactive_plugins，再 show_user_action_cards。必需则 blocking=true，可选则 false。'
+    )
+  }
+
+  if (
+    hasRuntimeTool(snapshot, 'enable_tool_categories') ||
+    hasRuntimeTool(snapshot, 'disable_tool_categories')
+  ) {
+    const verbs = [
+      hasRuntimeTool(snapshot, 'enable_tool_categories')
+        ? '加载非插件能力用 enable_tool_categories'
+        : null,
+      hasRuntimeTool(snapshot, 'disable_tool_categories')
+        ? '不用时用 disable_tool_categories 收回'
+        : null,
+    ].filter(Boolean)
+    lines.push(`4) ${verbs.join('；')}。`)
+  }
+
+  if (
+    hasAnyRuntimeTool(snapshot, [
+      'velaros_workspace_status',
+      'velaros_workspace_list_files',
+      'velaros_workspace_search',
+      'velaros_workspace_read',
+    ])
+  ) {
+    lines.push(
+      '5) workspace：按真实暴露工具执行；常见顺序是 status/list_files/search/read。读结果 stale:true 必须重读。'
+    )
+  }
+
+  if (
+    hasAnyRuntimeTool(snapshot, [
+      'velaros_workspace_prepare_edit',
+      'velaros_workspace_apply_edit',
+      'velaros_workspace_diff',
+    ])
+  ) {
+    lines.push(
+      '6) 工作区写改：read(revision) → prepare_edit(baseRevision) → diff/validate → apply_edit；BASE_REVISION_MISMATCH 则重读。'
+    )
+  }
+
+  if (
+    hasAnyRuntimeTool(snapshot, [
+      'search_conversation_history',
+      'read_evidence',
+      'read_tool_payload',
+      'search_terminal_output',
+      'retrieve_chat_context',
+    ])
+  ) {
+    lines.push(
+      `7) 动态上下文：先看 ${PinnedEvidenceMarker}/${DynamicHandlesMarker}；必要时只调用本轮真实暴露的检索工具。`
+    )
+  }
+
+  return lines.join('\n')
 }
 
 /**
@@ -343,15 +451,18 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.developmentP0,
-      when: () => snapshot.developmentModeActive,
-      text: [
-        '开发环境 P0：工具契约异常即停。',
-        '- 触发：连续失败、null/空且无 error/reason、schema/参数类型不符、描述/示例不清、可用性/挂载不一致、错误不可定位。',
-        '- 先告知用户“工具/系统能力需要优化”，列工具/链路、入参/复现、实际/期望、根因、建议位置、恢复条件。',
-        '- 然后停止原任务，等工具恢复或用户确认修复；禁止替代工具、shell、脚本、猜测、手工复制等绕过。',
-        '- 用户改目标为修工具时才修；优先修统一注册/分发/参数校验/错误包装，不逐个打补丁。',
-        '- 非阻断：主动审计系统提示词质量；若发现任何影响理解、一致性、执行效率、成本或可靠性的问题（包括但不限于看不懂、冗余、冲突、废话、过度约束、缺少边界、优先级不清、容易误导），不影响任务推进；最终总结给“提示词优化建议”，说明问题位置/类型、影响、修改建议和预期收益。',
-      ].join('\n'),
+      when: () => snapshot.agentSurfaceId === 'dev-console',
+      text:
+        snapshot.runProfile === 'tiny'
+          ? 'DEV 控制台：工具异常（连续失败、null/空、无 error/reason、schema/描述不清）先说明问题并停止原任务，等恢复；勿绕过。最终可简述提示词问题建议。'
+          : [
+              'DEV 控制台 P0：工具契约异常即停。',
+              '- 触发：连续失败、null/空且无 error/reason、schema/参数类型不符、描述/示例不清、可用性/挂载不一致、错误不可定位。',
+              '- 先告知用户“工具/系统能力需要优化”，列工具/链路、入参/复现、实际/期望、根因、建议位置、恢复条件。',
+              '- 然后停止原任务，等工具恢复或用户确认修复；禁止替代工具、shell、脚本、猜测、手工复制等绕过。',
+              '- 用户改目标为修工具时才修；优先修统一注册/分发/参数校验/错误包装，不逐个打补丁。',
+              '- 非阻断：主动审计系统提示词质量；若发现任何影响理解、一致性、执行效率、成本或可靠性的问题（包括但不限于看不懂、冗余、冲突、废话、过度约束、缺少边界、优先级不清、容易误导），不影响任务推进；最终总结给“提示词优化建议”，说明问题位置/类型、影响、修改建议和预期收益。',
+            ].join('\n'),
     }),
     createTextPromptSegment({
       id: 'runtime.session',
@@ -359,12 +470,15 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: 9000,
-      text: [
-        `当前界面语言：${responseLanguage}。`,
-        `所有可见输出必须使用${responseLanguage}，包括思考过程、reasoning 摘要、状态说明、工具前后说明和最终回复。`,
-        '不要因为工具输出、代码注释、模型默认语言或上下文混杂而切换语言。',
-        '必要的代码、命令、路径、API 名称、错误原文和专有名词可以保留原文。',
-      ].join('\n'),
+      text:
+        snapshot.runProfile === 'tiny'
+          ? `输出语言：${responseLanguage}。`
+          : [
+              `当前界面语言：${responseLanguage}。`,
+              `所有可见输出必须使用${responseLanguage}，包括思考过程、reasoning 摘要、状态说明、工具前后说明和最终回复。`,
+              '不要因为工具输出、代码注释、模型默认语言或上下文混杂而切换语言。',
+              '必要的代码、命令、路径、API 名称、错误原文和专有名词可以保留原文。',
+            ].join('\n'),
     }),
     {
       id: 'runtime.workspace-roots',
@@ -441,7 +555,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
             lines.push(
               '- 需要检查网页时仍以内部浏览器为目标；当前只是浏览器插件尚未加载，先让用户手动开启。',
               '- 浏览器插件尚未手动开启；不要调用 enable_tool_categories 尝试启动。',
-              '- 如当前任务确实必须检查网页，先用 list_inactive_plugins 查询 browser，再用 show_user_action_card 构造手动开启卡片；必须等待用户开启时显式设 blocking=true。不要再输出“开启后我会…”这类尾随文本，卡片就是等待点。'
+              '- 如当前任务确实必须检查网页，先用 list_inactive_plugins 查询 browser，再用 show_user_action_cards 构造手动开启卡片；必须等待用户开启时显式设 blocking=true。不要再输出“开启后我会…”这类尾随文本，卡片就是等待点。'
             )
             break
           case 'enter-site':
@@ -566,23 +680,22 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 31,
-      when: () => snapshot.toolCategories.includes('general'),
+      when: () =>
+        snapshot.runProfile !== 'tiny' &&
+        snapshot.toolCategories.includes('general'),
+      text: buildRuntimeToolCapabilityMap(snapshot),
+    }),
+    createTextPromptSegment({
+      id: 'runtime.run-profile',
+      label: 'Run Profile',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 32,
+      when: () => snapshot.runProfile !== 'tiny',
       text: [
-        'Agent 工具执行链路：字段/枚举/约束以本轮工具 schema 和工具返回为准。',
-        '1) 索引：view_tool_map 查 categoryId/toolNames/requestableCategoryIds。',
-        '2) 插件：Office、Browser Use、Widget 只能用户手动开；先 list_inactive_plugins，再 show_user_action_card；必需 blocking=true，可选 false。不要用 enable_tool_categories 开插件。',
-        '3) 加载/卸载：非插件用 enable_tool_categories；不用时 disable_tool_categories；项目 workspace 进项目后自动可用。',
-        '4) workspace：列文件 velaros_workspace_list_files，搜正文 velaros_workspace_search，读内容/revision 用 velaros_workspace_read。',
-        '5) 搜索排除按任务传 excludePresets/exclude；coverage 只有不分析覆盖率时才排除。',
-        '6) 工作区写改：read(带上限) → prepare_edit(baseRevision=revision) → diff/validate → apply_edit；BASE_REVISION_MISMATCH 则重读。',
-        '7) 读结果 stale:true 必须重读；glob/list 空时核对真实源码根。',
-        // marker 必须跟 ContextEvidenceLedger / ContextRetrievalPlanner 实际注入的字面量
-        // 严格一致；统一引用 marker 常量，避免 prompt 和运行时注入内容再次漂移。
-        `8) 动态上下文：先看 ${PinnedEvidenceMarker}/${DynamicHandlesMarker}；必要时 search_conversation_history/read_evidence/read_tool_payload/search_terminal_output/retrieve_chat_context 按需取回。`,
-        '9) 长日志/产物优先落文件或用工具引用；下一步只带关键片段、结论和修改依据。',
-        '10) 当前 run 的文件/补丁/工具结果优先旧摘要；依赖内容被截断或 stale 就最小范围重读。',
-        '11) Context OS 检索只查历史会话、证据、保存的工具 payload、内部日志；工作区现状用搜索/列表/velaros_workspace_read。重复 handle 先用已有返回。',
-        '12) 其它项目先切换工作区；不要用显式 cwd 绕过当前激活工作区。',
+        `运行模式：当前生效 ${snapshot.runProfile}。auto 由模型上下文窗口解析；balanced 保持默认稳定体验；compact/tiny 压缩工具和提示词；expanded 面向大上下文强模型。`,
+        `工具模式：当前 ${snapshot.toolSurfaceProfile}。运行模式只给默认值，用户或后续开关可以显式覆盖。`,
+        '当前模式不够时，先简短说明需要更多上下文/工具，再调用 switch_run_profile 申请切换。',
       ].join('\n'),
     }),
     {
@@ -655,7 +768,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         [
           '本轮已选能力：',
           `- ${formatLabelList(snapshot.selectedPromptFeatureLabels)}`,
-          '- 工具名与索引：view_tool_map；参数与完整定义：本轮工具 schema。缺少插件时用 list_inactive_plugins 查询，再用 show_user_action_card 构造手动开启卡；非插件分类才用 enable_tool_categories 申请。',
+          '- 当前可见工具：list_available_tools；按需索引：view_tool_map；参数与完整定义：本轮工具 schema。缺少插件时用 list_inactive_plugins 查询，再用 show_user_action_cards 构造手动开启卡；非插件分类才用 enable_tool_categories 申请。',
         ].join('\n'),
     },
     {
@@ -681,7 +794,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
           wantsPowerPoint
             ? '- PowerPoint：生成正式 PPT 时优先调用 create_presentation 的 template=modern/consulting/academic；控制每页一个主结论，正文 3-6 点以内。需要数据图时使用 chart 元素，而不是把图表写成静态段落；需要精排时用 text/table/shape/image/chart 结构化元素。'
             : null,
-          '- 信息不全时先用 ask_user 发一张紧凑需求表，而不是猜关键参数：Word 至少确认题目、作者、用途/profile、学校/课程/导师等元数据、摘要/关键词、提纲、语言和篇幅；PPT 至少确认受众、目标、模板风格、页数、数据/图片素材、是否要演讲备注。只问缺失且会影响成品质量的选项。',
+          '- 信息不全时先用 show_user_action_cards 发一张紧凑需求表（formXml + submit_form），而不是猜关键参数：Word 至少确认题目、作者、用途/profile、学校/课程/导师等元数据、摘要/关键词、提纲、语言和篇幅；PPT 至少确认受众、目标、模板风格、页数、数据/图片素材、是否要演讲备注。只问缺失且会影响成品质量的选项。',
           '- 处理旧版 Word 时优先走内部 .doc → .docx 归一化；生成或转换后可调用 preview_office_document 解析 docx/pptx/xlsx，并输出 HTML 预览给浏览器查看。预览用于检查结构、标题、表格、幻灯片和关键内容，不要把它当成像素级 Office 渲染器。',
           '- Office 文件属于最终产物：写入工作区后确认路径、格式和关键内容即可，除非用户要求，不为非代码产物跑代码测试。',
         ]

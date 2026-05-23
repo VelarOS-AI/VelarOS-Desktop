@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -12,8 +14,6 @@ import {
   restoreSessionFromDisk,
   serializeSessionForDisk,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionPersistence'
-
-import '../../../shared/extensions'
 
 test('chat sessions keep chat and dev kinds separate', () => {
   const chatSession = createSession('chat-1', 100, 'balanced', '', 'chat')
@@ -64,6 +64,53 @@ test('disk-restored active sessions clear stale streaming runtime state', () => 
   assert.equal(restored.runtime.activeTurn, null)
   assert.equal(restored.runtime.awaitingConfirmationExecutionId, null)
   assert.equal(restored.runtime.awaitingConfirmationMessage, null)
+})
+
+test('tool surface profile survives disk serialization with legacy default', () => {
+  const session = createSession(
+    'surface-1',
+    100,
+    'balanced',
+    '',
+    'chat',
+    'solo',
+    null,
+    'low-risk',
+    'expert'
+  )
+  const restored = restoreSessionFromDisk(
+    JSON.parse(serializeSessionForDisk(session)) as StoredChatSession
+  )
+  assert.equal(restored.toolSurfaceProfile, 'expert')
+
+  const legacy = JSON.parse(serializeSessionForDisk(session)) as Partial<StoredChatSession>
+  delete legacy.toolSurfaceProfile
+  const restoredLegacy = restoreSessionFromDisk(legacy as StoredChatSession)
+  assert.equal(restoredLegacy.toolSurfaceProfile, 'guided')
+})
+
+test('run profile survives disk serialization and defaults to auto when missing', () => {
+  const session = createSession(
+    'budget-1',
+    100,
+    'balanced',
+    '',
+    'chat',
+    'solo',
+    null,
+    'low-risk',
+    'guided',
+    'tiny'
+  )
+  const restored = restoreSessionFromDisk(
+    JSON.parse(serializeSessionForDisk(session)) as StoredChatSession
+  )
+  assert.equal(restored.runProfile, 'tiny')
+
+  const legacy = JSON.parse(serializeSessionForDisk(session)) as Partial<StoredChatSession>
+  delete legacy.runProfile
+  const restoredLegacy = restoreSessionFromDisk(legacy as StoredChatSession)
+  assert.equal(restoredLegacy.runProfile, 'auto')
 })
 
 test('worker thread logs survive session disk serialization', () => {

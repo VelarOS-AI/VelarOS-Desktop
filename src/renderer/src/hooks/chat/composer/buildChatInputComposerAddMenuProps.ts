@@ -1,10 +1,10 @@
-import type { CascadingMenuSubmenuLayout } from '@velaros/ui-foundation'
-
 import type {
   AgentExperienceMode,
   ChatPromptFeatureId,
+  RunProfileSelectionId,
   SessionPermissionApprovalMode,
   ThinkingDepth,
+  ToolSurfaceProfileId,
 } from '@shared/types'
 import {
   type ChatInputManualTestPromptOption,
@@ -21,7 +21,6 @@ export interface ChatInputComposerAddMenuBridgeInput {
   activeSubmenuId: ComposerAddMenuProps['menu']['activeSubmenuId']
   onActiveSubmenuChangeFromCascading: ComposerAddMenuProps['menu']['onActiveSubmenuChangeFromCascading']
   onCloseSubmenus: ComposerAddMenuProps['menu']['onCloseSubmenus']
-  submenuLayout?: CascadingMenuSubmenuLayout
   composerOfficeDetailOpen: boolean
   setComposerOfficeDetailOpen: (open: boolean) => void
   onSelectFilesClick: () => void
@@ -34,6 +33,10 @@ export interface ChatInputComposerAddMenuBridgeInput {
   thinkingDepth: ThinkingDepth
   thinkingDepthOptions: Array<{ value: ThinkingDepth; label: string }>
   permissionApprovalMode: SessionPermissionApprovalMode
+  canChooseToolSurface: boolean
+  toolSurfaceProfile: ToolSurfaceProfileId
+  canChooseRunProfile: boolean
+  runProfile: RunProfileSelectionId
   canUseOrchestrator: boolean
   canAttachFiles: boolean
   canTogglePromptFeatures: boolean
@@ -47,6 +50,8 @@ export interface ChatInputComposerAddMenuBridgeInput {
   updateOrchestratorMode: ComposerAddMenuProps['orchestrator']['updateOrchestratorMode']
   updateAgentExperienceMode: ComposerAddMenuProps['execution']['updateAgentExperienceMode']
   updatePermissionApprovalMode: ComposerAddMenuProps['execution']['updatePermissionApprovalMode']
+  updateToolSurfaceProfile: ComposerAddMenuProps['toolSurface']['updateToolSurfaceProfile']
+  updateRunProfile: ComposerAddMenuProps['runProfile']['updateRunProfile']
   updateThinkingDepth: ComposerAddMenuProps['execution']['updateThinkingDepth']
   updatePromptFeature: ComposerAddMenuProps['features']['updatePromptFeature']
   updatePromptFeatureGroup: ComposerAddMenuProps['features']['updatePromptFeatureGroup']
@@ -75,7 +80,6 @@ export function buildChatInputComposerAddMenuProps(
       activeSubmenuId: input.activeSubmenuId,
       onActiveSubmenuChangeFromCascading: input.onActiveSubmenuChangeFromCascading,
       onCloseSubmenus: input.onCloseSubmenus,
-      submenuLayout: input.submenuLayout ?? 'flyout',
     },
     attachments: {
       showAddFilesItem: input.canAttachFiles,
@@ -85,6 +89,16 @@ export function buildChatInputComposerAddMenuProps(
       ...input,
       showExecutionModeControl: input.hasExecutionModeControl,
       showPermissionControl: input.hasPermissionControl,
+    },
+    toolSurface: {
+      showToolSurfaceControl: input.canChooseToolSurface,
+      toolSurfaceProfile: input.toolSurfaceProfile,
+      updateToolSurfaceProfile: input.updateToolSurfaceProfile,
+    },
+    runProfile: {
+      showRunProfileControl: input.canChooseRunProfile,
+      runProfile: input.runProfile,
+      updateRunProfile: input.updateRunProfile,
     },
     orchestrator: {
       showOrchestratorToggle: input.hasOrchestratorControl,

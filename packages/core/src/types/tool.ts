@@ -13,6 +13,14 @@ export type ToolPermission =
   | 'memory:read'
   | 'memory:write'
 
+export type ToolSurfaceProfileId = 'preset' | 'guided' | 'direct' | 'expert'
+
+export interface ToolSurfaceProfileDefinition {
+  id: ToolSurfaceProfileId
+  label: string
+  description: string
+}
+
 export type ToolCapabilityEffectKind =
   | 'read'
   | 'write'
@@ -207,7 +215,61 @@ export interface CapabilityAutoApprovalNoticeBlock {
 
 export type UserActionCardTone = 'info' | 'warning' | 'success' | 'danger'
 export type UserActionCardIcon = 'info' | 'warning' | 'plugin' | 'tool' | 'workspace' | 'memory'
-export type UserActionCardActionIcon = 'confirm' | 'plus' | 'open' | 'send'
+export type UserActionCardActionIcon =
+  | 'confirm'
+  | 'plugin'
+  | 'open'
+  | 'send'
+  | 'reject'
+  | 'input'
+  | 'tool'
+  | 'workspace'
+  | 'memory'
+
+export interface UserActionCardTextInput {
+  placeholder?: string
+  required?: boolean
+  maxLength?: number
+}
+
+export type UserActionFormFieldType =
+  | 'text'
+  | 'textarea'
+  | 'number'
+  | 'select'
+  | 'radio'
+  | 'checkbox'
+  | 'checkboxes'
+
+export type UserActionFormValue = string | number | boolean | string[]
+
+export interface UserActionFormOption {
+  value: string
+  label: string
+  description?: string
+}
+
+export interface UserActionFormField {
+  id: string
+  type: UserActionFormFieldType
+  label: string
+  required?: boolean
+  placeholder?: string
+  help?: string
+  options?: UserActionFormOption[]
+  min?: number
+  max?: number
+  step?: number
+  maxLength?: number
+  defaultValue?: UserActionFormValue
+}
+
+export interface UserActionForm {
+  layout?: 'stack' | 'grid'
+  submitLabel?: string
+  cancelLabel?: string
+  fields: UserActionFormField[]
+}
 
 export interface UserActionCardEnablePromptFeaturesAction {
   kind: 'enable_prompt_features'
@@ -228,9 +290,50 @@ export interface UserActionCardAcknowledgeAction {
   disableAfterClick?: boolean
 }
 
-export type UserActionCardPrimaryAction =
+export interface UserActionCardRejectAction {
+  kind: 'reject'
+  label: string
+  completedLabel?: string
+  icon?: UserActionCardActionIcon
+  completedDescription?: string
+  disableAfterClick?: boolean
+  input?: UserActionCardTextInput
+}
+
+export interface UserActionCardSubmitInputAction {
+  kind: 'submit_input'
+  label: string
+  completedLabel?: string
+  icon?: UserActionCardActionIcon
+  completedDescription?: string
+  disableAfterClick?: boolean
+  input: UserActionCardTextInput
+}
+
+export interface UserActionCardSubmitFormAction {
+  kind: 'submit_form'
+  label: string
+  completedLabel?: string
+  icon?: UserActionCardActionIcon
+  completedDescription?: string
+  disableAfterClick?: boolean
+}
+
+export type UserActionCardAction =
   | UserActionCardEnablePromptFeaturesAction
   | UserActionCardAcknowledgeAction
+  | UserActionCardRejectAction
+  | UserActionCardSubmitInputAction
+  | UserActionCardSubmitFormAction
+
+export interface UserActionCardResult {
+  cardId: string
+  actionKind: UserActionCardAction['kind'] | 'timeout'
+  approved: boolean
+  message?: string
+  values?: Record<string, UserActionFormValue>
+  timedOut?: boolean
+}
 
 export interface UserActionCard {
   id: string
@@ -239,7 +342,9 @@ export interface UserActionCard {
   tone: UserActionCardTone
   icon: UserActionCardIcon
   blocking: boolean
-  primaryAction?: UserActionCardPrimaryAction
+  actions: UserActionCardAction[]
+  form?: UserActionForm
+  timeoutMs?: number
   createdAt: number
 }
 

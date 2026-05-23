@@ -376,9 +376,9 @@ export const enUSMessages = {
   topBar: {
     debugView: 'Debug view',
     contextUsage: 'Context',
-    contextUsageEstimate: 'Current context pressure (estimate)',
-    contextUsagePressure: 'Overall pressure',
-    contextTokenEstimate: 'Token usage',
+    contextUsageEstimate: 'Current context tokens (estimate)',
+    contextUsagePressure: 'Total context token ratio',
+    contextTokenEstimate: 'Total tokens',
     contextPayloadEstimate: 'Request chars',
     sessionCostEstimate: 'Session cost (estimate)',
     sessionCostProviderUsageEstimate: 'Session cost (actual token estimate)',
@@ -706,12 +706,15 @@ export const enUSMessages = {
     composerAddMenu: 'Add files and capabilities',
     composerAddFiles: 'Add photos and files',
     composerPlanMode: 'Plan mode',
-    composerOrchestratorMode: 'Code orchestration mode',
+    composerOrchestratorMode: 'Experimental orchestration',
     composerOrchestratorModeHint:
-      'When enabled, Solo execution enters the planning and dispatch pipeline before advancing code-editing task nodes. When disabled, it uses regular Solo execution.',
-    composerOrchestratorSoloOnly: 'Code orchestration mode is available in Solo mode only',
+      'Experimental: Solo execution enters the planning and dispatch pipeline before advancing code-editing task nodes.',
+    composerOrchestratorSoloOnly:
+      'Experimental orchestration is available only in Solo with Experimental mode',
     composerTeamProviderRequired: 'Team mode requires a configured and validated model provider.',
     composerTeamOpenRouterOnly: 'Team mode requires a configured and validated model provider.',
+    composerExperimentalExpandedOnly:
+      'Experimental capabilities are available only in Experimental mode.',
     composerPermissions: 'Permissions',
     composerPermissionLowRisk: 'Standard',
     composerPermissionLowRiskHint:
@@ -723,6 +726,35 @@ export const enUSMessages = {
     composerPermissionFullAccessConfirmDescription:
       'Full access auto-approves high-risk actions, including dangerous Git commands, recursive deletion, and non-workspace file mutations. Enable it only when you explicitly trust this task.',
     composerPermissionFullAccessConfirmAction: 'Enable full access',
+    composerToolSurface: 'Tool mode',
+    composerToolSurfaceHint:
+      'Controls how complex each visible tool schema is. It does not enable tools or plugins.',
+    composerToolSurface_preset: 'Simple',
+    composerToolSurface_preset_hint: 'Show common actions and a few parameters. Lowest context cost.',
+    composerToolSurface_guided: 'Standard',
+    composerToolSurface_guided_hint: 'Recommended default: clear parameters with risky advanced entrances hidden.',
+    composerToolSurface_direct: 'Full',
+    composerToolSurface_direct_hint: 'Show complete tool parameters for coding and complex operations.',
+    composerToolSurface_expert: 'Advanced',
+    composerToolSurface_expert_hint: 'Open batch, XML, script, and other advanced entrances for strong models.',
+    composerRunProfile: 'Run mode',
+    composerRunProfileHint:
+      'A preset for context budget, default tool mode, thinking depth, and experimental capability gates.',
+    composerRunProfile_auto: 'Smart',
+    composerRunProfile_auto_hint:
+      'Choose automatically from the current model context. Good as the default.',
+    composerRunProfile_tiny: 'Minimal',
+    composerRunProfile_tiny_hint:
+      'For small local models: very few tools, the shortest prompt, and lighter responses.',
+    composerRunProfile_compact: 'Light',
+    composerRunProfile_compact_hint:
+      'Save context and cost while keeping common capabilities available.',
+    composerRunProfile_balanced: 'Balanced',
+    composerRunProfile_balanced_hint:
+      'Everyday default. Balances stability, capability, and cost.',
+    composerRunProfile_expanded: 'Experimental',
+    composerRunProfile_expanded_hint:
+      'For large-context strong models: no tool or prompt caps, experimental orchestration on by default, and Team available manually.',
     composerPlugins: 'Plugins',
     composerPluginCount: '3 available plugins',
     composerSkills: 'Skills',
@@ -1091,12 +1123,16 @@ export const enUSMessages = {
     downloadCapturedAt: 'Captured at',
     downloadTurnCount: 'Turns',
     modelContextSize: 'Context size',
+    toolSchemaSavingsSummary:
+      'tool mode {profile} · schema {current}/{baseline} · saved {percent}%',
     modelContextSystem: 'System',
     modelContextMessages: 'Messages',
     modelContextMessageTitle: 'Message {index} · {role}',
     modelContextTools: 'Tools',
     modelContextAllowedTools: 'Allowed tools',
     modelContextEnabledCategories: 'Enabled tool categories',
+    modelContextToolSchemaTelemetry: 'Tool schema telemetry',
+    modelRunProfileTelemetry: 'Run profile telemetry',
     toolArgs: 'Args',
     toolResult: 'Result',
     toolError: 'Error',
@@ -1645,6 +1681,11 @@ export const enUSMessages = {
     settingsAccentViolet: 'Violet',
     settingsEditorFontSize: 'Editor font size',
     settingsEditorLineHeight: 'Editor line height',
+    settingsGitSshKeyPath: 'Git SSH key',
+    settingsGitSshKeyPathDescription:
+      'Used only for Workbench Git pull and push in this project. Leave empty to use the global key from main settings.',
+    settingsGitSshKeyPathPlaceholder: 'Leave empty to use global settings',
+    settingsGitSshKeyPathGlobalPlaceholder: 'Leave empty to use global: {path}',
     settingsAiRulesNoProject: 'No project open',
     settingsAiRulesNoProjectDescription: 'Open a workspace project to inspect its rules.',
     settingsAiRulesRefresh: 'Refresh',
@@ -2002,6 +2043,15 @@ export const enUSMessages = {
     description: 'The current session permission mode allowed this workspace confirmation.',
     goToSettings: 'Open settings',
   },
+  userActionForm: {
+    required: 'Required',
+    requiredError: 'Fill out this field',
+    selectPlaceholder: 'Select an option',
+    invalidNumber: 'Enter a valid number',
+    minNumber: 'Must be at least {min}',
+    maxNumber: 'Must be at most {max}',
+    maxLength: 'Up to {max} characters',
+  },
   sessionStickyDock: {
     barLabel: 'Session notices',
     hint: 'Lightweight notices — expand or dismiss each item',
@@ -2094,8 +2144,12 @@ export const enUSMessages = {
     autoVerificationQuick: 'Quick',
     autoVerificationStandard: 'Standard',
     defaultEditorLabel: 'Default editor',
-    defaultEditorHint: 'Use the selected editor first when opening files or paths from chat.',
+    defaultEditorHint: 'Use the selected editor first when opening files, paths, or reviewing changes from chat.',
     defaultEditorSystem: 'System default',
+    gitSshKeyPathLabel: 'Git SSH key',
+    gitSshKeyPathHint:
+      'Global SSH private key path for Git pull and push. Leave empty to use the system or external Git defaults.',
+    gitSshKeyPathPlaceholder: '~/.ssh/id_ed25519',
     providerValidationChecking: 'Validating API key…',
     providerValidationValid: 'API key is valid',
     providerValidationInvalid: 'API key is invalid',
@@ -2456,9 +2510,11 @@ export const enUSMessages = {
       'memory:write': 'Memory write',
     },
     toolNames: {
+      list_available_tools: 'Available tools',
       view_tool_map: 'Tool map',
       list_inactive_plugins: 'Inactive plugins',
       show_user_action_card: 'User action card',
+      show_user_action_cards: 'User action cards',
       retrieve_chat_context: 'Retrieve compacted context',
       search_conversation_history: 'Search conversation history',
       read_evidence: 'Read context evidence',
@@ -2496,6 +2552,7 @@ export const enUSMessages = {
       browser_scroll_page: 'Scroll page',
       browser_query_elements: 'Query elements',
       browser_get_page_diagnostics: 'Page diagnostics',
+      browser_get_element_bounds: 'Element bounds',
       browser_move_mouse: 'Move mouse',
       browser_click_coordinates: 'Click coordinates',
       browser_type_text: 'Type text',
@@ -2520,11 +2577,11 @@ export const enUSMessages = {
       browser_read_recipe_run: 'Read recipe run',
       browser_rerun_recipe_from_run: 'Rerun browser recipe',
       request_confirmation: 'Request confirmation',
-      ask_user: 'Ask user',
       suggest_system_tool_install: 'Suggest tool install',
       save_memory: 'Save memory',
       search_memories: 'Search memories',
       get_memory: 'Get memory',
+      archive_memory: 'Archive memory',
       recall_memory: 'Recall memory',
       browse_memory: 'Browse memory',
       lookup_entity: 'Lookup entity',
@@ -2598,14 +2655,20 @@ export const enUSMessages = {
       search_replace_in_files: 'Search & replace',
       rename_symbol: 'Rename symbol',
       run_command: 'Run command',
+      switch_tool_surface_profile: 'Switch tool mode',
+      switch_run_profile: 'Switch run mode',
     },
     toolDescriptions: {
+      list_available_tools:
+        'List the tools truly available in the current context; use this when answering user questions about available capabilities.',
       view_tool_map:
         'On-demand category ids and tool names only (no descriptions). Full definitions appear after enabling non-plugin categories with enable_tool_categories; use disable_tool_categories to unload.',
       list_inactive_plugins:
         'List manually disabled plugins with descriptions; read-only and never enables plugins automatically.',
       show_user_action_card:
-        'Show a generic user action card; the model configures blocking/non-blocking behavior, copy, icons, and primary action.',
+        'Show one user action card with actions, blocking behavior, form presets/XML, and optional timeout.',
+      show_user_action_cards:
+        'Show one or more user action cards with actions, blocking behavior, form presets/XML, and optional timeout.',
       retrieve_chat_context:
         'Retrieve a compacted historical message or tool result by Dynamic Context Handle.',
       search_conversation_history:
@@ -2663,6 +2726,8 @@ export const enUSMessages = {
         'Query page elements with a safe CSS selector and return structured details.',
       browser_get_page_diagnostics:
         'Read page console, network, and load diagnostics for the current browser page.',
+      browser_get_element_bounds:
+        'Query viewport coordinates, size, and center point for an element matching a CSS selector before coordinate-based actions.',
       browser_move_mouse:
         'Move the visible virtual mouse cursor inside the current browser viewport.',
       browser_click_coordinates:
@@ -2696,12 +2761,13 @@ export const enUSMessages = {
       browser_read_recipe_run: 'Read a browser recipe run record.',
       browser_rerun_recipe_from_run: 'Rerun a browser recipe from a previous run record.',
       request_confirmation: 'Ask the user for an explicit confirmation and pause execution.',
-      ask_user: 'Ask the user a question and pause execution until input arrives.',
       suggest_system_tool_install:
         'Submit a system-tool install request; if approved, run the install command and return the result to the model.',
       save_memory: 'Save reusable information into the memory store.',
       search_memories: 'Search the memory store for information relevant to the current task.',
       get_memory: 'Read the full content of a memory by id.',
+      archive_memory:
+        'Archive a memory as a model-side soft delete; archived memories are hidden from search, recall, profiles, and automatic context.',
       recall_memory: 'Recall relevant memories with a rich result card.',
       browse_memory: 'Browse recently saved memories.',
       lookup_entity:
@@ -2794,6 +2860,10 @@ export const enUSMessages = {
       rename_symbol: 'Precisely rename a symbol across the entire project.',
       run_command:
         'Run a shell command in the workspace or any directory. Replaces both workspace and system command runners. Default cwd is the active workspace root; pass an absolute path to run anywhere.',
+      switch_tool_surface_profile:
+        'Switch the tool-parameter mode used by later model requests without enabling new tools.',
+      switch_run_profile:
+        'Switch the overall run mode used by later model requests, affecting tool exposure, prompt budget, and runtime defaults.',
     },
   },
 } as const

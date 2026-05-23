@@ -52,10 +52,15 @@ const BLOCK_CODE_PRE_STYLE: CSSProperties = {
 }
 
 const BLOCK_CODE_LINE_NUMBER_STYLE: CSSProperties = {
-  minWidth: '3.25rem',
-  paddingRight: 12,
-  paddingLeft: 10,
-  marginRight: 12,
+  position: 'sticky',
+  left: 0,
+  zIndex: 2,
+  display: 'inline-block',
+  boxSizing: 'content-box',
+  minWidth: 0,
+  paddingInline: 5,
+  marginRight: 8,
+  background: 'var(--background-panel)',
   color: 'var(--foreground-tertiary)',
   textAlign: 'right',
   userSelect: 'none',
@@ -83,6 +88,15 @@ export function MarkdownCodeBlock({
 }: MarkdownCodeBlockProps): ReactElement {
   const { t } = useI18n()
   const code = useMemo(() => String(children ?? '').replace(/\n$/, ''), [children])
+  const lineNumberStyle = useMemo<CSSProperties>(() => {
+    const lineCount = Math.max(1, code.split('\n').length)
+    const digitCount = String(lineCount).length
+
+    return {
+      ...BLOCK_CODE_LINE_NUMBER_STYLE,
+      width: `${digitCount}ch`,
+    }
+  }, [code])
   const language = extractLanguage(className)
   const isBlock = block || Object.is(inline, false)
 
@@ -96,11 +110,11 @@ export function MarkdownCodeBlock({
 
   const presentation = getMarkdownBlockPresentation({ code, language })
 
-  if (presentation !== 'code') {
+  if (presentation === 'path') {
     return <div className={styles.plainTextBlock}>{code}</div>
   }
 
-  const syntaxLanguage = language ?? 'text'
+  const syntaxLanguage = presentation === 'plain' ? 'text' : (language ?? 'text')
 
   return (
     <div className={styles.highlightBlock}>
@@ -116,7 +130,7 @@ export function MarkdownCodeBlock({
           style={BLOCK_CODE_THEME}
           showLineNumbers
           customStyle={BLOCK_CODE_PRE_STYLE}
-          lineNumberStyle={BLOCK_CODE_LINE_NUMBER_STYLE}
+          lineNumberStyle={lineNumberStyle}
           codeTagProps={{ ...props, className: styles.codeBody }}
         >
           {code}

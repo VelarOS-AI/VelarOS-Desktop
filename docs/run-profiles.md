@@ -1,0 +1,133 @@
+# Run Profiles
+
+> 状态：第一阶段运行时落地。Run Profile 是聊天页 `+` 菜单里的总开关：先选择一组默认运行策略，再允许用户用思考深度、工具模式、插件等单独开关覆盖。Team 和编排属于实验能力，只能在 `expanded`（用户侧显示为“实验模式”）中使用。
+
+## 背景
+
+不同模型的上下文窗口、推理速度和 schema 理解能力差异很大。本地 Ollama 之类的小模型常见只有 32k 上下文，如果仍注入完整系统提示词、插件说明、Office/Browser/Workspace 大 schema，很容易出现：
+
+- 请求前就被 prompt 和工具 schema 塞满。
+- 模型花大量时间读工具而不是做任务。
+- 小模型看见复杂 schema 后乱填参数，失败后又没有足够上下文修正。
+
+所以需要一个统一的运行档位层，在每轮模型调用前决定：
+
+- 当前模型适合哪个预算档位。
+- 本轮最多暴露多少工具。
+- 系统提示词最多保留多少字符。
+- 默认思考深度、工具模式、Solo/Team 和编排模式。
+- 是否自动启用非插件实验能力。
+
+## Profile 等级
+
+| Profile | 用户文案 | 适用对象 | 默认行为 | 工具/提示词 |
+| --- | --- | --- | --- | --- |
+| `tiny` | 极简 | 32k 左右本地/小模型 | fast + simple tools + solo + 实验关 | 6 个全局工具以内，4k chars |
+| `compact` | 轻量 | 成本敏感或中等上下文模型 | fast + standard tools + solo + 实验关 | 18 个必要工具以内，16k chars |
+| `balanced` | 均衡 | 默认聊天和编码任务 | balanced + full tools + solo + 实验关 | 保持当前稳定行为，60k chars |
+| `expanded` | 实验模式 | 大上下文强模型 | deep + advanced tools + solo，默认开启实验编排，Team 可手动开启 | 不裁剪，并自动启用 `web` / `knowledge` |
+
+用户侧默认选择是 `auto`，运行时再按模型上下文窗口解析成实际 profile：
+
+- `contextWindow <= 32768`：`tiny`
+- `contextWindow <= 128000`：`compact`
+- `contextWindow > 400000`：`expanded`
+- 其他：`balanced`
+
+用户或模型显式选择具体 profile 时，优先于自动判断；重新选择 `auto` 会恢复自动判断。
+
+选择 Profile 只是设置一组默认值。用户随后单独打开插件、工具模式或其它开关时，显式选择优先于 Profile 的默认策略；预算裁剪会保留这些显式开启能力对应的工具。实验能力例外：Team 和编排必须先切到“实验模式”，避免小模型或省上下文模式误入高成本链路。
+
+## Tiny Global Tools
+
+`tiny` 不承担复杂执行，不注入工具链说明，不默认暴露 workspace、browser、office、shell、插件加载或专家入口。它只保留少量全局工具；能用就用，用不了就靠普通回复或升级运行模式：
+
+- `list_available_tools`
+- `view_tool_map`
+- `show_user_action_cards`
+- `update_plan` / `get_plan`
+- `switch_run_profile`
+
+复杂任务需要项目、命令、浏览器或插件时，升级到 `compact/balanced/expanded`，或由用户显式打开对应能力后再执行。
+
+## Runtime 流程
+
+```text
+SoloStreamLoop turn start
+  -> resolveRoleRuntime() 得到模型和 contextWindow
+  -> resolveRunProfileForRuntime(auto or explicit run profile)
+  -> apply profile defaults / auto-enabled non-plugin categories
+  -> resolveSoloLoopTools()
+  -> applyRunProfileToolExposure(protect explicit user overrides)
+  -> build system prompt with promptBudget
+  -> emit turn context telemetry
+  -> stream model with filtered tools
+```
+
+运行档位不授予权限、不启用插件、不绕过工具可用性。它可以提供默认的思考深度、工具模式、Solo/Team 和编排模式；用户后续显式开关可以覆盖，但实验能力只在 `expanded` 下生效。
+
+## 与工具模式的关系
+
+这两组选项是正交的：
+
+- `Run Profile` 控制“总量和默认策略”：工具数量、系统提示词长度、低优先级上下文裁剪，以及思考深度、工具模式、Solo/Team、编排默认值。四个具体运行档位按位置默认对应四个工具模式：`tiny -> preset`、`compact -> guided`、`balanced -> direct`、`expanded -> expert`。
+- `Tool mode` 控制“单个工具的复杂度”：同一个工具给模型看 `simple/standard/full/advanced` 哪种参数形态。
+
+因此组合是允许的，例如：
+
+- `tiny + standard`：小模型只看到少量全局工具；工具模式影响很小。
+- `tiny + simple`：最省上下文，适合本地小模型。
+- `balanced + simple`：工具数量正常，但单工具参数保持简单。
+- `实验模式 + advanced`：强模型和大上下文场景。
+
+运行档位会在用户选择时设置工具模式默认值；之后用户或模型显式切换工具模式时，以显式选择为准。`auto` 只影响运行档位解析，不直接改其它开关。
+
+## 实验能力
+
+实验能力会显著增加上下文、步骤数或调度复杂度，因此需要明确进入“实验模式”：
+
+- `team`：多 Agent Team 执行。
+- `orchestrator`：Solo 编排执行。
+
+前端会把实验能力 chip 标成红色；普通能力 chip 统一使用蓝色。非 `expanded` 模式下，前端会禁用这些开关，执行入口也会把对应请求降回稳定路径。
+
+## 代码结构
+
+核心定义集中在 `packages/core/src/constants/runProfiles.ts`，每个 profile 只分三层：
+
+- `budget`：工具数量和系统提示词长度上限。
+- `defaults`：思考深度、工具模式、Solo/Team、编排默认值。
+- `ExperimentalRunFeatureDefinitions`：实验能力与所需运行模式。
+- `automaticToolCategories`：运行时自动启用的非插件工具类别。
+
+前端只通过纯函数把 `defaults` 应用到 composer draft；运行时只读取 `budget` 和 `automaticToolCategories`。新增维度时优先扩展这三层或新增同级分层，不把字段散落到 UI 和执行入口。
+
+## Prompt 裁剪
+
+`ContextBuilder` 在最终组装 XML prompt 前应用 `promptBudget`。裁剪规则：
+
+- 不裁用户追加提示词。
+- 不裁 P0/P1 核心身份和关键规则。
+- 从低优先级、大体积片段开始移除。
+- 被裁片段写入 `skippedPromptSegments`，原因包含 `trimmed by run profile ...`，调试面板可追踪。
+
+这保证小模型能先拿到最重要的规则和当前任务上下文，而不是被低价值说明挤爆。
+
+## Telemetry
+
+每轮 `turn-context` 增加 `runProfileTelemetry`：
+
+- `profile` / `reason`
+- `contextWindow`
+- `maxToolCount` / `maxSystemPromptChars`
+- `baseAllowedToolCount` / `exposedToolCount`
+- `droppedToolCount` / `droppedTools`
+- `systemPromptChars`
+- `promptTrimmedSegmentCount`
+
+调试面板用这份遥测判断本轮到底省掉了什么，而不是靠猜。
+
+## 后续
+
+- 让模型申请升级运行模式时展示轻量卡片，避免悄悄膨胀上下文。
+- 继续把 Workspace/Browser/Office 的常用工具做成 `preset/guided` surface，让 `compact` 更可用。

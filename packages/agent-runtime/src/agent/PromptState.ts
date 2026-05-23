@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { isRunProfileId } from '@velaros/core/constants/runProfiles'
 import { logRuntime } from '@velaros/core/logger'
 import type {
   ActiveContextArtifact,
@@ -11,6 +12,8 @@ import type {
   ChatPromptFeatureId,
   ExecutionTaskPlanStep,
   ExecutionTaskPlanStepStatus,
+  RunProfileId,
+  RunProfileSelectionId,
   SystemMemoryConfig,
   SystemOverview,
   SystemToolPromptHint,
@@ -18,6 +21,7 @@ import type {
   ToolAvailabilityScope,
   ToolCategoryOverview,
   ToolDescriptor,
+  ToolSurfaceProfileId,
   WorkflowType,
   WorkspaceVerificationStatus,
 } from '@velaros/core/types'
@@ -54,6 +58,8 @@ interface PromptStateCodingSession {
   isMemoryAutonomyEnabled?: () => boolean
   getEnabledPromptFeatures?: () => ChatPromptFeatureId[]
   getEnabledToolCategories(): string[]
+  getToolSurfaceProfile?: () => ToolSurfaceProfileId
+  getRunProfile?: () => Nullable<RunProfileSelectionId>
 }
 
 interface PromptStateSystemApi {
@@ -120,6 +126,7 @@ interface BuildRuntimePromptStateArgs {
   messages: ModelMessage[]
   selectedPromptFeatures?: ChatPromptFeatureId[]
   thinkingDepth?: LooseOptional<ThinkingDepth>
+  runProfile?: LooseOptional<RunProfileId>
   stepBudget?: {
     turn: number
     maxSteps: number
@@ -151,6 +158,7 @@ class PromptStateBuilder {
     messages,
     selectedPromptFeatures,
     thinkingDepth,
+    runProfile,
     stepBudget,
     memoryConfig,
   }: BuildRuntimePromptStateArgs): Promise<RuntimeStateContextResult> {
@@ -224,7 +232,11 @@ class PromptStateBuilder {
     // 调用 summarize_current_dev_environment 自行探测，不在每轮自动探测注入。
     const systemToolHints: SystemToolPromptHint[] = []
     const recentToolFailures = this.collectRecentToolFailures(messages)
-    const enabledToolCategoryOverviews = toolContext.listToolCategories('enabled')
+    const allowedToolNames = new Set(roleResolution.allowedTools)
+    const enabledToolCategoryOverviews = this.filterToolCategoryOverviewsByAllowedTools(
+      toolContext.listToolCategories('enabled'),
+      allowedToolNames
+    )
     const allToolCategoryOverviews = toolContext.listToolCategories('all')
     const enabledToolNames = new Set(
       enabledToolCategoryOverviews.flatMap((category) => category.tools.map((tool) => tool.name))
@@ -264,7 +276,6 @@ class PromptStateBuilder {
       roleLabel: roleResolution.label,
       workflowType: roleResolution.workflowType,
       thinkingDepth: normalizedThinkingDepth,
-      developmentModeActive: process.env.NODE_ENV === 'development',
       developerContext: toNullable(toolContext.developerContext),
       agentSurfaceId: toolContext.agentSurfaceId ?? 'chat',
       browserModeActive,
@@ -277,7 +288,11 @@ class PromptStateBuilder {
       activeWorkspaceRootSource: toNullable(activeRootEntry?.source),
       visibleRoots,
       hiddenRootCount: Math.max(roots.length - visibleRoots.length, 0),
-      toolCategories: toolContext.getEnabledToolCategories(),
+      toolCategories: enabledToolCategoryOverviews.map((entry) => entry.category.id),
+      toolSurfaceProfile: toolContext.codingSession.getToolSurfaceProfile?.() ?? 'guided',
+      runProfile:
+        runProfile ??
+        this.resolveSnapshotRunProfile(toolContext.codingSession.getRunProfile?.()),
       toolCapabilityCategories: this.summarizeToolCategories(enabledToolCategoryOverviews),
       requestableToolCapabilityCategories: this.summarizeToolCategories(
         requestableToolCategoryOverviews
@@ -335,6 +350,7 @@ class PromptStateBuilder {
         hasBrowserIntent: !!browserIntentHint,
         hasBrowserAssets: !!browserAssetSummary,
         browserIntentTargetUrl: toNullable(browserIntentHint?.targetUrl),
+        toolSurfaceProfile: runtimeSnapshot.toolSurfaceProfile,
         hasUserWorkspace,
         hasActiveWorkspace: !!overview.activeWorkspaceRoot,
         activeWorkspaceRootSource: runtimeSnapshot.activeWorkspaceRootSource,
@@ -364,6 +380,12 @@ class PromptStateBuilder {
     }
   }
 
+  private resolveSnapshotRunProfile(
+    selection: LooseOptional<RunProfileSelectionId>
+  ): RunProfileId {
+    return isRunProfileId(selection) ? selection : 'balanced'
+  }
+
   private summarizeToolCategories(
     categories: ToolCategoryOverview[]
   ): RuntimePromptToolCategorySummary[] {
@@ -387,6 +409,18 @@ class PromptStateBuilder {
 
   private compactToolDescription(description: string): string {
     return description.replace(/\s+/g, ' ').trim()
+  }
+
+  private filterToolCategoryOverviewsByAllowedTools(
+    categories: ToolCategoryOverview[],
+    allowedToolNames: ReadonlySet<string>
+  ): ToolCategoryOverview[] {
+    return categories
+      .map((entry) => ({
+        ...entry,
+        tools: entry.tools.filter((tool) => allowedToolNames.has(tool.name)),
+      }))
+      .filter((entry) => !entry.tools.isEmpty)
   }
 
   private formatExecutionPlanPreview(plan: ExecutionTaskPlanStep[]): Nullable<string> {

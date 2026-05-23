@@ -249,6 +249,66 @@ function extractMockOutDir(command: string): string {
 // Word
 // ─────────────────────────────────────────────
 
+test('Office creation tools expose compact preset and guided surfaces', () => {
+  const wordPreset = officeTools.create_word_document.surfaces?.preset?.schema.safeParse({
+    outputPath: 'out/brief.docx',
+    title: 'Brief',
+    content: '# Brief\n\nHello.',
+  })
+  assert.equal(wordPreset?.success, true)
+  if (!wordPreset?.success) throw new Error('expected word preset to parse')
+  assert.deepEqual(
+    officeTools.create_word_document.surfaces?.preset?.normalize?.(wordPreset.data, null as never),
+    {
+      outputPath: 'out/brief.docx',
+      title: 'Brief',
+      content: '# Brief\n\nHello.',
+      overwrite: undefined,
+    }
+  )
+
+  const presentationGuided = officeTools.create_presentation.surfaces?.guided?.schema.safeParse({
+    outputPath: 'out/deck.pptx',
+    title: 'Roadmap',
+    template: 'consulting',
+    content: '# Roadmap\n- Now\n---\n# Next\n- Later',
+  })
+  assert.equal(presentationGuided?.success, true)
+  if (!presentationGuided?.success) throw new Error('expected presentation guided to parse')
+  assert.deepEqual(
+    officeTools.create_presentation.surfaces?.guided?.normalize?.(
+      presentationGuided.data,
+      null as never
+    ),
+    {
+      outputPath: 'out/deck.pptx',
+      title: 'Roadmap',
+      template: 'consulting',
+      content: '# Roadmap\n- Now\n---\n# Next\n- Later',
+    }
+  )
+
+  const spreadsheetPreset = officeTools.create_spreadsheet.surfaces?.preset?.schema.safeParse({
+    outputPath: 'out/data.xlsx',
+    title: 'Data',
+    content: 'name,value\nA,1',
+  })
+  assert.equal(spreadsheetPreset?.success, true)
+  if (!spreadsheetPreset?.success) throw new Error('expected spreadsheet preset to parse')
+  assert.deepEqual(
+    officeTools.create_spreadsheet.surfaces?.preset?.normalize?.(
+      spreadsheetPreset.data,
+      null as never
+    ),
+    {
+      outputPath: 'out/data.xlsx',
+      title: 'Data',
+      content: 'name,value\nA,1',
+      overwrite: undefined,
+    }
+  )
+})
+
 test('Word: generates docx with rich runs, table cell styles, and page break', async () => {
   const rootPath = await mkdtemp(join(tmpdir(), 'velaros-office-word-'))
   const ctx = createToolContext(rootPath)

@@ -14,19 +14,24 @@ import {
   setLastAssistantMessageRunMarker,
 } from './chatStreamRuntime.shared'
 
-function appendAwaitingUserActionCardMessage(
+function appendAwaitingUserActionCardMessages(
   session: ChatSession,
   payload: StreamAwaitingConfirmationPayload
 ): ChatSession['messages'] {
-  const card = payload.userActionCard
-  if (!card?.id) {
+  const cards = payload.userActionCards ?? []
+  if (cards.isEmpty) {
     return session.messages
   }
 
-  const hasCard = session.messages.some((message) =>
-    message.blocks.some((block) => block.type === 'user-action-card' && block.card.id === card.id)
+  const existingCardIds = new Set(
+    session.messages.flatMap((message) =>
+      message.blocks.flatMap((block) =>
+        block.type === 'user-action-card' ? [block.card.id] : []
+      )
+    )
   )
-  if (hasCard) {
+  const newCards = cards.filter((card) => card.id && !existingCardIds.has(card.id))
+  if (newCards.isEmpty) {
     return session.messages
   }
 
@@ -35,12 +40,10 @@ function appendAwaitingUserActionCardMessage(
     {
       id: genId(),
       role: 'assistant',
-      blocks: [
-        {
-          type: 'user-action-card',
-          card,
-        },
-      ],
+      blocks: newCards.map((card) => ({
+        type: 'user-action-card',
+        card,
+      })),
       timestamp: Date.now(),
     },
   ]
@@ -60,7 +63,7 @@ export function applyAwaitingConfirmationState(
         createStoppedSession(
           {
             ...session,
-            messages: appendAwaitingUserActionCardMessage(session, payload),
+            messages: appendAwaitingUserActionCardMessages(session, payload),
           },
           {
             status: 'awaiting-confirmation',
@@ -71,8 +74,8 @@ export function applyAwaitingConfirmationState(
               payload.executionId ?? session.runtime.awaitingConfirmationExecutionId,
             awaitingConfirmationMessage:
               payload.confirmationMessage ?? session.runtime.awaitingConfirmationMessage,
-            awaitingConfirmationUserActionCard:
-              payload.userActionCard ?? session.runtime.awaitingConfirmationUserActionCard,
+            awaitingConfirmationUserActionCards:
+              payload.userActionCards ?? session.runtime.awaitingConfirmationUserActionCards,
           }
         ),
         'awaiting-confirmation',

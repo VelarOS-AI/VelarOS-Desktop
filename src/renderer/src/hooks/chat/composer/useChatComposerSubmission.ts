@@ -6,6 +6,8 @@ import type {
   AppLocale,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
+  RunProfileSelectionId,
+  ToolSurfaceProfileId,
 } from '@shared/types'
 import { useLatest } from '@hooks/generic'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
@@ -24,7 +26,9 @@ interface SubmitComposerDraftInput {
   isGuidance?: boolean
   orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
+  runProfile: RunProfileSelectionId
   selectedSkillIds: readonly string[]
+  toolSurfaceProfile: ToolSurfaceProfileId
   workbenchActionRunId: Nullable<string>
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
@@ -74,7 +78,9 @@ export function useChatComposerSubmission({
       isGuidance = false,
       orchestratorMode,
       promptFeatures,
+      runProfile,
       selectedSkillIds,
+      toolSurfaceProfile,
       workbenchActionRunId,
       agentSurfaceId,
       developerContext,
@@ -96,7 +102,9 @@ export function useChatComposerSubmission({
         ...(await buildComposerMessage(input, [...files], locale)),
         orchestratorMode,
         promptFeatures,
+        runProfile,
         selectedSkillIds: [...selectedSkillIds],
+        toolSurfaceProfile,
         agentSurfaceId: toNullable(agentSurfaceId),
         developerContext: toNullable(developerContext),
         isGuidance,

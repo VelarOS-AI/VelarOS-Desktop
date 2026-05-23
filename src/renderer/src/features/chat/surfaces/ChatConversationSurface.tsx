@@ -11,7 +11,10 @@ import { type ComponentProps, type ReactElement, type ReactNode, type RefObject 
 
 import { ChatConversationSkeleton } from '@components/chat/conversation/cards/ChatConversationSkeleton'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
-import type { ChatConversationState } from '@components/chat/conversation/layout/ChatConversationPane'
+import type {
+  ChatConversationPaneProps,
+  ChatConversationState,
+} from '@components/chat/conversation/layout/ChatConversationPane'
 import { ChatLandingPane } from '@components/chat/panes/ChatLandingPane'
 import { useChatConversationPaneLazyLoad } from '@/features/chat/hooks/useChatConversationPaneLazyLoad'
 
@@ -33,11 +36,7 @@ interface ChatConversationSurfaceProps {
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
-  onResolveConfirmation?: (
-    approved: boolean,
-    rejectionMessage?: LooseOptional<string>,
-    options?: { confirmationCardId?: LooseOptional<string> }
-  ) => void
+  onResolveConfirmation?: ChatConversationPaneProps['onResolveConfirmation']
   onSubmitInput?: (answer: string) => void | Promise<void>
   onRewindToMessage?: (messageId: string) => Promise<void>
   onTranslateThinkingBlock?: (request: {

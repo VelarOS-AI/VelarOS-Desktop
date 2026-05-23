@@ -7,10 +7,13 @@ import type {
   ChatProviderId,
   ModelRequestOptions,
   PromptSegmentTrace,
+  RunProfileId,
   SkippedPromptSegmentTrace,
   StreamTurnContextPayload,
   SystemConfig,
   ToolCategoryId,
+  ToolSchemaTelemetryPayload,
+  ToolSurfaceProfileId,
 } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
 
@@ -41,6 +44,11 @@ import {
 } from './LoopHistory'
 import { resolveSoloLoopTools } from './LoopRuntime'
 import type { AgentRoleResolution } from './RoleTypes'
+import {
+  applyRunProfileToolExposure,
+  resolveRunProfileForRuntime,
+  RunProfileDefinitions,
+} from './RunProfile'
 import type {
   ExecuteStreamTurnArgs,
   StreamTurnEvents,
@@ -76,7 +84,12 @@ interface SoloLoopEvents extends StreamTurnEvents, ToolExecutorEvents, AutoVerif
 type SoloLoopToolContext = StreamTurnToolContext &
   ToolExecutionPolicyContext &
   AutoVerificationToolContext & {
+    codingSession: StreamTurnToolContext['codingSession'] & {
+      enableToolCategories?: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
+      getBudgetOverrideToolCategories?: () => ToolCategoryId[]
+    }
     listToolCategories(scope?: 'enabled' | 'all' | 'system-enabled'): Array<{
+      category: { id: ToolCategoryId }
       tools: Array<{ name: string }>
     }>
   }
@@ -124,6 +137,11 @@ interface SoloLoopRunContext<TContext extends SoloLoopToolContext> {
       maxSteps: number
     }
     promptFeatures?: AgentConfig['promptFeatures']
+    runProfile?: RunProfileId
+    promptBudget?: LooseOptional<{
+      profile: RunProfileId
+      maxChars: number
+    }>
   }): Promise<{
     systemPrompt: string
     devEnvironmentContext: Nullable<string>
@@ -157,12 +175,19 @@ interface SoloLoopRunContext<TContext extends SoloLoopToolContext> {
     history: ModelMessage[]
     toolContext: TContext
     allowedTools: string[]
+    toolSchemaTelemetry?: StreamTurnContextPayload['toolSchemaTelemetry']
+    runProfileTelemetry?: StreamTurnContextPayload['runProfileTelemetry']
   }): StreamTurnContextPayload
 }
 
 type SoloLoopToolRegistry<TContext extends SoloLoopToolContext> = AgentLoopToolRegistry<TContext> &
   ToolExecutionPolicyRegistry & {
     getDescriptor(toolName: string): LooseOptional<{ categoryId?: LooseOptional<ToolCategoryId> }>
+    estimateToolsSerializedCharsForProfile?: (
+      toolContext: TContext,
+      profile: ToolSurfaceProfileId,
+      allowedTools: string[]
+    ) => number
   }
 
 interface ExecuteSoloModeStreamLoopArgs<
@@ -289,6 +314,50 @@ class SoloStreamLoop<
         }
       }
 
+      // TODO[主链路-28]: 解析本轮实际使用的 provider/model；这里会走 ModelRuntime -> AgentModelResolver -> ModelAdapterRegistry，并支持 provider fallback/健康状态变化。
+      const roleRuntime = await this.runtimeHelper.resolveRoleRuntime(args.config, {
+        providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
+        openRouter: args.systemConfig.openRouter,
+      })
+      const resolvedRunProfile = resolveRunProfileForRuntime({
+        requested:
+          args.toolContext.codingSession.getRunProfile?.() ??
+          args.config.runProfile,
+        contextWindow: roleRuntime.contextWindow,
+      })
+      const runProfile = resolvedRunProfile.profile
+      const runProfileDefinition = RunProfileDefinitions[runProfile]
+      if (!runProfileDefinition.automaticToolCategories.isEmpty) {
+        args.toolContext.codingSession.enableToolCategories?.(
+          [...runProfileDefinition.automaticToolCategories],
+          `run profile ${runProfile}`
+        )
+      }
+      const enabledToolCategories = args.toolContext.listToolCategories('enabled')
+      const budgetOverrideCategories = new Set(
+        args.toolContext.codingSession.getBudgetOverrideToolCategories?.() ?? []
+      )
+      const protectedTools = enabledToolCategories
+        .filter((entry) => budgetOverrideCategories.has(entry.category.id))
+        .flatMap((entry) => entry.tools.map((tool) => tool.name))
+      const baseAllowedTools = resolveSoloLoopTools({
+        configuredTools: args.config.tools,
+        roleAllowedTools: args.resolution.allowedTools,
+        enabledToolNames: enabledToolCategories.flatMap((entry) =>
+          entry.tools.map((tool) => tool.name)
+        ),
+      })
+      const toolExposure = applyRunProfileToolExposure(baseAllowedTools, runProfile, {
+        protectedTools,
+      })
+      const allowedTools = toolExposure.allowedTools
+      const promptBudget = isNumber(runProfileDefinition.budget.maxSystemPromptChars)
+        ? {
+            profile: runProfile,
+            maxChars: runProfileDefinition.budget.maxSystemPromptChars,
+          }
+        : null
+
       // TODO[主链路-27]: 调模型前先构建本轮 system prompt、上下文片段和 step budget，这是本轮请求的主要提示词来源。
       const promptStartedAt = Date.now()
       args.events.emitRuntime(ChatRuntimeEvents.phase('building-prompt'))
@@ -296,6 +365,7 @@ class SoloStreamLoop<
         turn,
         historyMessages: args.history.length,
         hasCodingSignals: !!codingSignals,
+        runProfile,
       })
       const {
         systemPrompt,
@@ -308,27 +378,20 @@ class SoloStreamLoop<
         chatConfig: args.chatConfig,
         systemConfig: args.systemConfig,
         messages: args.history,
-        roleResolution: args.resolution,
+        roleResolution: {
+          ...args.resolution,
+          allowedTools,
+        },
         toolContext: args.toolContext,
         codingSignals,
         thinkingDepth: args.config.thinkingDepth ?? args.systemConfig.thinkingDepth,
         promptFeatures: args.config.promptFeatures,
+        runProfile,
+        promptBudget,
         stepBudget: {
           turn,
           maxSteps: args.maxSteps,
         },
-      })
-      // TODO[主链路-28]: 解析本轮实际使用的 provider/model；这里会走 ModelRuntime -> AgentModelResolver -> ModelAdapterRegistry，并支持 provider fallback/健康状态变化。
-      const roleRuntime = await this.runtimeHelper.resolveRoleRuntime(args.config, {
-        providerRuntimeConfigs: args.systemConfig.providerRuntimeConfigs,
-        openRouter: args.systemConfig.openRouter,
-      })
-      const allowedTools = resolveSoloLoopTools({
-        configuredTools: args.config.tools,
-        roleAllowedTools: args.resolution.allowedTools,
-        enabledToolNames: args.toolContext
-          .listToolCategories('enabled')
-          .flatMap((entry) => entry.tools.map((tool) => tool.name)),
       })
       const contextUsageOptions = this.loopHistory.buildContextUsageOptions(
         args.toolContext,
@@ -352,6 +415,7 @@ class SoloStreamLoop<
         promptSegments: promptSegments.length,
         skippedPromptSegments: skippedPromptSegments.length,
         allowedTools: allowedTools.length,
+        droppedTools: toolExposure.droppedTools.length,
         durationMs: Date.now() - promptStartedAt,
       })
 
@@ -377,6 +441,19 @@ class SoloStreamLoop<
           history: args.history,
           toolContext: args.toolContext,
           allowedTools,
+          toolSchemaTelemetry: this.buildToolSchemaTelemetry(args.toolContext, allowedTools),
+          runProfileTelemetry: this.buildRunProfileTelemetry({
+            profile: runProfile,
+            reason: resolvedRunProfile.reason,
+            contextWindow: toNullable(roleRuntime.contextWindow),
+            maxToolCount: toolExposure.maxToolCount,
+            maxSystemPromptChars: runProfileDefinition.budget.maxSystemPromptChars,
+            baseAllowedToolCount: baseAllowedTools.length,
+            exposedToolCount: allowedTools.length,
+            droppedTools: toolExposure.droppedTools,
+            systemPromptChars: systemPrompt.length,
+            skippedPromptSegments,
+          }),
         })
       )
       args.events.emitRuntime(ChatRuntimeEvents.turnStart(turn))
@@ -482,6 +559,76 @@ class SoloStreamLoop<
 
     this.runtimeHelper.emitMaxStepsReached(args.maxSteps, args.events, this.log)
     return { status: 'max-steps' }
+  }
+
+  private buildToolSchemaTelemetry(
+    toolContext: TContext,
+    allowedTools: string[]
+  ): Nullable<ToolSchemaTelemetryPayload> {
+    const currentSerializedChars = this.toolRegistry.estimateToolsSerializedChars?.(
+      toolContext,
+      allowedTools
+    )
+    const baselineProfile: ToolSurfaceProfileId = 'direct'
+    const baselineSerializedChars = this.toolRegistry.estimateToolsSerializedCharsForProfile?.(
+      toolContext,
+      baselineProfile,
+      allowedTools
+    )
+
+    if (!isNumber(currentSerializedChars) || !isNumber(baselineSerializedChars)) {
+      return null
+    }
+
+    const savedChars = Math.max(0, baselineSerializedChars - currentSerializedChars)
+    const overheadChars = Math.max(0, currentSerializedChars - baselineSerializedChars)
+    const currentEstimatedTokens = Math.ceil(currentSerializedChars / 4)
+    const baselineEstimatedTokens = Math.ceil(baselineSerializedChars / 4)
+
+    return {
+      currentProfile: toolContext.codingSession.getToolSurfaceProfile?.() ?? 'guided',
+      baselineProfile,
+      currentSerializedChars,
+      baselineSerializedChars,
+      savedChars,
+      overheadChars,
+      savedPercent:
+        baselineSerializedChars > 0
+          ? Math.round((savedChars / baselineSerializedChars) * 1000) / 10
+          : 0,
+      currentEstimatedTokens,
+      baselineEstimatedTokens,
+      savedTokens: Math.max(0, baselineEstimatedTokens - currentEstimatedTokens),
+    }
+  }
+
+  private buildRunProfileTelemetry(input: {
+    profile: RunProfileId
+    reason: string
+    contextWindow: Nullable<number>
+    maxToolCount: Nullable<number>
+    maxSystemPromptChars: Nullable<number>
+    baseAllowedToolCount: number
+    exposedToolCount: number
+    droppedTools: string[]
+    systemPromptChars: number
+    skippedPromptSegments: StreamTurnContextPayload['skippedPromptSegments']
+  }): NonNullable<StreamTurnContextPayload['runProfileTelemetry']> {
+    return {
+      profile: input.profile,
+      reason: input.reason,
+      contextWindow: input.contextWindow,
+      maxToolCount: input.maxToolCount,
+      maxSystemPromptChars: input.maxSystemPromptChars,
+      baseAllowedToolCount: input.baseAllowedToolCount,
+      exposedToolCount: input.exposedToolCount,
+      droppedToolCount: input.droppedTools.length,
+      droppedTools: input.droppedTools.slice(0, 40),
+      systemPromptChars: input.systemPromptChars,
+      promptTrimmedSegmentCount: input.skippedPromptSegments.filter((segment) =>
+        segment.reason.includes('trimmed by run profile')
+      ).length,
+    }
   }
 }
 

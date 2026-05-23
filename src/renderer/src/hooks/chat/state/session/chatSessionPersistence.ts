@@ -15,11 +15,15 @@ import {
   DefaultSessionPermissionApprovalMode,
   DefaultSystemConfig,
 } from '@shared/constants/config'
+import { normalizeRunProfileSelectionId } from '@shared/constants/runProfiles'
+import { normalizeToolSurfaceProfileId } from '@shared/constants/toolSurfaceProfiles'
 import type {
   AgentExperienceMode,
   ChatProviderId,
+  RunProfileSelectionId,
   SessionPermissionApprovalMode,
   ThinkingDepth,
+  ToolSurfaceProfileId,
   UserActionCard,
   WorkspaceAutoApprovalNotice,
 } from '@shared/types'
@@ -100,6 +104,14 @@ function normalizeStoredThinkingDepth(value: unknown): ThinkingDepth {
 
 function normalizeStoredPermissionApprovalMode(value: unknown): SessionPermissionApprovalMode {
   return value === 'full-access' ? 'full-access' : DefaultSessionPermissionApprovalMode
+}
+
+function normalizeStoredToolSurfaceProfile(value: unknown): ToolSurfaceProfileId {
+  return normalizeToolSurfaceProfileId(value)
+}
+
+function normalizeStoredRunProfile(value: unknown): RunProfileSelectionId {
+  return normalizeRunProfileSelectionId(value)
 }
 
 type LegacyRuntimeSource = {
@@ -216,7 +228,7 @@ function normalizeRestoredRuntime(
     connectionRetryMessage: null,
     awaitingConfirmationExecutionId: null,
     awaitingConfirmationMessage: null,
-    awaitingConfirmationUserActionCard: null,
+    awaitingConfirmationUserActionCards: [],
     awaitingInputExecutionId: null,
     awaitingInputQuestion: null,
   }
@@ -478,6 +490,8 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
       title: (stored.title ?? '').trim() || deriveSessionTitle(messages),
       agentExperienceMode: normalizeStoredAgentExperienceMode(stored.agentExperienceMode),
       thinkingDepth: normalizeStoredThinkingDepth(stored.thinkingDepth),
+      toolSurfaceProfile: normalizeStoredToolSurfaceProfile(stored.toolSurfaceProfile),
+      runProfile: normalizeStoredRunProfile(stored.runProfile),
       permissionApprovalMode: normalizeStoredPermissionApprovalMode(stored.permissionApprovalMode),
       selectedProvider: normalizeStoredChatProvider(stored.selectedProvider),
       selectedModel: (stored.selectedModel ?? '').trim(),

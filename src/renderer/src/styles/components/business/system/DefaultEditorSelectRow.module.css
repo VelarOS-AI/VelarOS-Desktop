@@ -5,10 +5,11 @@
 }
 
 .icon {
-  width: calc(var(--ui-icon-button-sm) - var(--ui-space-control-x-sm));
-  height: calc(var(--ui-icon-button-sm) - var(--ui-space-control-x-sm));
+  display: block;
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
-  border-radius: var(--ui-radius-chip);
+  border-radius: 4px;
   object-fit: contain;
 }
 

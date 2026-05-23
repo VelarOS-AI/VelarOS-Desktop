@@ -4,8 +4,11 @@ import React, {
   type PointerEvent,
   type ReactElement,
   type ReactNode,
+  type Ref,
   useCallback,
+  useLayoutEffect,
   useRef,
+  useState,
 } from 'react'
 import { useLatest, useUnmount } from 'ahooks'
 
@@ -30,14 +33,19 @@ const cascadingMenuClasses = {
   nestedSubmenuPanel: 'velar-cascading-menu-nested-submenu-panel',
 } as const
 
+const ViewportPadding = 8
+const SubmenuViewportPadding = 16
+
 type CascadingMenuSide = ComponentPropsWithoutRef<typeof AnchoredPopover>['side']
 type CascadingMenuAlign = ComponentPropsWithoutRef<typeof AnchoredPopover>['align']
 type CascadingMenuWidthStrategy = ComponentPropsWithoutRef<typeof AnchoredPopover>['widthStrategy']
 type CascadingMenuAnchor = ComponentPropsWithoutRef<typeof AnchoredPopover>['anchor']
 
-export type CascadingMenuSubmenuLayout = 'flyout' | 'inline'
-
-interface CascadingMenuPanelProps extends React.ComponentPropsWithoutRef<'div'> {}
+interface CascadingMenuPanelProps extends React.ComponentPropsWithoutRef<'div'> {
+  [key: `data-${string}`]: string | undefined
+  placementLevel?: number
+  ref?: Ref<HTMLDivElement>
+}
 type CascadingMenuItemProps<T extends HTMLElement> = React.HTMLAttributes<T> & {
   [key: `data-${string}`]: string | undefined
 }
@@ -75,9 +83,8 @@ export interface CascadingMenuProps {
   side?: CascadingMenuSide
   sideOffset?: number
   style?: CSSProperties
-  submenuAlign?: 'top' | 'bottom'
-  /** `flyout`: submenu panels open to the side (default). `inline`: stack submenus below the primary panel for narrow anchors. */
-  submenuLayout?: CascadingMenuSubmenuLayout
+  submenuAlign?: 'top' | 'bottom' | 'trigger'
+  viewportPadding?: number
   widthStrategy?: CascadingMenuWidthStrategy
 }
 
@@ -91,6 +98,30 @@ function composeHandler<EventType>(
     userHandler?.(event)
     menuHandler(event)
   }
+}
+
+function assignRef<T>(ref: LooseOptional<Ref<T>>, value: Nullable<T>): void {
+  if (!ref) {
+    return
+  }
+
+  if (isFunction(ref)) {
+    ref(value)
+    return
+  }
+
+  ;(ref as { current: Nullable<T> }).current = value
+}
+
+function getElementWindow(element: HTMLElement): Window {
+  return element.ownerDocument.defaultView ?? window
+}
+
+function readCssNumber(element: HTMLElement, name: string, fallback: number): number {
+  const raw = getElementWindow(element).getComputedStyle(element).getPropertyValue(name).trim()
+  const value = Number.parseFloat(raw)
+
+  return Number.isFinite(value) ? value : fallback
 }
 
 export function CascadingMenu({
@@ -110,11 +141,13 @@ export function CascadingMenu({
   sideOffset = 8,
   style,
   submenuAlign = 'bottom',
-  submenuLayout = 'flyout',
+  viewportPadding,
   widthStrategy = 'content',
 }: CascadingMenuProps): ReactElement {
   const closeTimerRef = useRef<TimerLease>(null)
   const timersRef = useRef<TimerScope>(null)
+  const submenuPanelsRef = useRef(new Set<HTMLDivElement>())
+  const [submenuAnchorTop, setSubmenuAnchorTop] = useState(0)
   const onActiveSubmenuChangeLatest = useLatest(onActiveSubmenuChange)
   const onCloseSubmenusLatest = useLatest(onCloseSubmenus)
   const onOpenChangeLatest = useLatest(onOpenChange)
@@ -150,6 +183,67 @@ export function CascadingMenu({
     },
     [clearSubmenuCloseTimer]
   )
+
+  const openSubmenuFromTrigger = useCallback(
+    (submenuId: string, triggerElement: HTMLElement): void => {
+      setSubmenuAnchorTop(triggerElement.offsetTop)
+      openSubmenu(submenuId)
+    },
+    [openSubmenu]
+  )
+
+  const updateSubmenuPanelPlacement = useCallback((panel: HTMLDivElement): void => {
+    const parent = panel.offsetParent
+
+    if (!(parent instanceof HTMLElement)) {
+      panel.dataset.submenuSide = 'right'
+      return
+    }
+
+    const ownerWindow = getElementWindow(panel)
+    const gap = readCssNumber(panel, '--cascading-menu-flyout-gap', 2)
+    const panelWidth = panel.getBoundingClientRect().width
+    const parentRect = parent.getBoundingClientRect()
+    const rightEnd = parentRect.right + gap + panelWidth
+    const leftStart = parentRect.left - gap - panelWidth
+    const canOpenRight = rightEnd <= ownerWindow.innerWidth - ViewportPadding
+    const canOpenLeft = leftStart >= ViewportPadding
+    let submenuSide: 'right' | 'left'
+
+    if (canOpenRight) {
+      submenuSide = 'right'
+    } else if (canOpenLeft) {
+      submenuSide = 'left'
+    } else {
+      const rightSpace = ownerWindow.innerWidth - ViewportPadding - parentRect.right
+      const leftSpace = parentRect.left - ViewportPadding
+      submenuSide = rightSpace >= leftSpace ? 'right' : 'left'
+    }
+
+    panel.dataset.submenuSide = submenuSide
+
+    const placementLevel = Number.parseInt(panel.dataset.cascadingMenuSubmenuLevel ?? '1', 10)
+    const panelHeight = panel.getBoundingClientRect().height
+    const minTop = SubmenuViewportPadding - parentRect.top
+    const maxTop = Math.max(
+      minTop,
+      ownerWindow.innerHeight - SubmenuViewportPadding - parentRect.top - panelHeight
+    )
+    const requestedTop =
+      placementLevel > 1
+        ? 0
+        : submenuAlign === 'trigger'
+          ? submenuAnchorTop
+          : submenuAlign === 'bottom'
+            ? parent.clientHeight - panelHeight
+            : 0
+    const nextTop = Math.min(Math.max(requestedTop, minTop), maxTop)
+    panel.style.setProperty('--cascading-menu-submenu-panel-top', `${nextTop}px`)
+  }, [submenuAlign, submenuAnchorTop])
+
+  const updateSubmenuPanelSides = useCallback((): void => {
+    submenuPanelsRef.current.forEach(updateSubmenuPanelPlacement)
+  }, [updateSubmenuPanelPlacement])
 
   const setMenuOpen = useCallback(
     (nextOpen: boolean): void => {
@@ -241,12 +335,32 @@ export function CascadingMenu({
   )
 
   const getSubmenuPanelProps = useCallback(
-    (options: CascadingMenuPanelProps = {}): CascadingMenuPanelProps => ({
-      ...options,
-      className: cn('velar-cascading-menu-submenu-panel', options.className),
-      onPointerEnter: composeHandler(options.onPointerEnter, () => clearSubmenuCloseTimer()),
-    }),
-    [clearSubmenuCloseTimer]
+    (options: CascadingMenuPanelProps = {}): CascadingMenuPanelProps => {
+      const { placementLevel = 1, ref, ...panelOptions } = options
+      let currentNode: Nullable<HTMLDivElement> = null
+
+      return {
+        ...panelOptions,
+        'data-cascading-menu-submenu-level': String(placementLevel),
+        'data-submenu-side': 'right',
+        className: cn('velar-cascading-menu-submenu-panel', options.className),
+        ref: (node) => {
+          if (currentNode) {
+            submenuPanelsRef.current.delete(currentNode)
+          }
+
+          assignRef(ref, node)
+          currentNode = node
+
+          if (node) {
+            submenuPanelsRef.current.add(node)
+            updateSubmenuPanelPlacement(node)
+          }
+        },
+        onPointerEnter: composeHandler(options.onPointerEnter, () => clearSubmenuCloseTimer()),
+      }
+    },
+    [clearSubmenuCloseTimer, updateSubmenuPanelPlacement]
   )
 
   const getSubmenuTriggerProps = useCallback(
@@ -258,10 +372,14 @@ export function CascadingMenu({
       'data-cascading-menu-submenu-trigger': 'true',
       'data-active': activeSubmenuId === submenuId ? 'true' : undefined,
       'aria-expanded': activeSubmenuId === submenuId,
-      onFocus: composeHandler(options.onFocus, () => openSubmenu(submenuId)),
-      onPointerEnter: composeHandler(options.onPointerEnter, () => openSubmenu(submenuId)),
+      onFocus: composeHandler(options.onFocus, (event) =>
+        openSubmenuFromTrigger(submenuId, event.currentTarget)
+      ),
+      onPointerEnter: composeHandler(options.onPointerEnter, (event) =>
+        openSubmenuFromTrigger(submenuId, event.currentTarget)
+      ),
     }),
-    [activeSubmenuId, openSubmenu]
+    [activeSubmenuId, openSubmenuFromTrigger]
   )
 
   const getLeafItemProps = useCallback(
@@ -278,6 +396,17 @@ export function CascadingMenu({
     timersRef.current?.dispose()
   })
 
+  useLayoutEffect(() => {
+    if (open) {
+      updateSubmenuPanelSides()
+    }
+  })
+
+  const submenuGridStyle =
+    submenuAlign === 'trigger'
+      ? ({ '--cascading-menu-submenu-trigger-top': `${submenuAnchorTop}px` } as CSSProperties)
+      : undefined
+
   return (
     <AnchoredPopover
       open={open}
@@ -287,6 +416,7 @@ export function CascadingMenu({
       side={side}
       align={align}
       sideOffset={sideOffset}
+      viewportPadding={viewportPadding}
       widthStrategy={widthStrategy}
       style={style}
       anchor={menuAnchor}
@@ -296,7 +426,7 @@ export function CascadingMenu({
       <div
         className={'velar-cascading-menu-grid'}
         data-submenu-align={submenuAlign}
-        data-submenu-layout={submenuLayout}
+        style={submenuGridStyle}
         onBlur={(event) => {
           const nextFocusedElement = event.relatedTarget
 

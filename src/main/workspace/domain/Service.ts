@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import type { FileListEntry, ReadResult, SearchHit,WorkspaceKernel } from '@velaros/workspace'
+import type { FileListEntry, ReadResult, SearchHit, WorkspaceKernel } from '@velaros/workspace'
 
 import { AppError } from '@shared/error'
 import type {
@@ -22,6 +22,7 @@ import type {
   WorkspaceGitLogEntry,
   WorkspaceGitLogOptions,
   WorkspaceGitRemoteActionResult,
+  WorkspaceGitRemoteActionOptions,
   WorkspaceGitRestoreResult,
   WorkspaceGitStatusResult,
   WorkspaceListOptions,
@@ -75,8 +76,8 @@ function kernelReadToFileResult(
     totalLines,
     totalChars,
     returnedChars: fileContent.length,
-    truncated:!!result.truncated,
-    hasMore:!!result.hasMore,
+    truncated: !!result.truncated,
+    hasMore: !!result.hasMore,
     nextStartLine: result.nextStartLine,
     remainingLines: result.remainingLines,
   }
@@ -84,9 +85,8 @@ function kernelReadToFileResult(
 
 function kernelHitToSearchMatch(hit: SearchHit, _contextLines: number): WorkspaceSearchMatch {
   const line = hit.range?.startLine ?? 0
-  const column =isNumber(hit.range?.startColumn) && hit.range.startColumn > 0
-      ? hit.range.startColumn
-      : 0
+  const column =
+    isNumber(hit.range?.startColumn) && hit.range.startColumn > 0 ? hit.range.startColumn : 0
   return {
     path: hit.path,
     line,
@@ -115,8 +115,8 @@ async function detectProjectInfo(
     const pkg = JSON.parse(result.content ?? '{}')
     const scripts = Object.keys(pkg.scripts ?? {})
     return {
-      name: (toNullable(pkg.name)),
-      version: (toNullable(pkg.version)),
+      name: toNullable(pkg.name),
+      version: toNullable(pkg.version),
       packageManager: detectPackageManager(rootPath),
       framework: detectFramework(pkg),
       language: detectJavaScriptLanguage(rootPath, pkg),
@@ -229,7 +229,7 @@ class WorkspaceDomainService {
       include: options.include,
       exclude: options.exclude,
       excludeGitignored: options.excludeGitignored,
-      recursive:!!options.recursive,
+      recursive: !!options.recursive,
       maxDepth: options.maxDepth ?? DEFAULT_LIST_MAX_DEPTH,
       maxFiles: limit + 1,
     })
@@ -310,8 +310,8 @@ class WorkspaceDomainService {
       exclude: options.exclude,
       excludeGitignored: options.excludeGitignored,
       maxResults: options.limit ?? 100,
-      regex:!!options.regex,
-      caseSensitive:!!options.caseSensitive,
+      regex: !!options.regex,
+      caseSensitive: !!options.caseSensitive,
     })
     return result.hits.map((hit) => kernelHitToSearchMatch(hit, options.contextLines ?? 0))
   }
@@ -395,13 +395,17 @@ class WorkspaceDomainService {
   }
 
   /** 从远端更新当前 Git 分支。 */
-  public async updateCurrentGitBranch(): Promise<WorkspaceGitRemoteActionResult> {
-    return this.gitStore.updateCurrentBranch()
+  public async updateCurrentGitBranch(
+    options: WorkspaceGitRemoteActionOptions = {}
+  ): Promise<WorkspaceGitRemoteActionResult> {
+    return this.gitStore.updateCurrentBranch(options)
   }
 
   /** 将当前 Git 分支推送到远端。 */
-  public async uploadCurrentGitBranch(): Promise<WorkspaceGitRemoteActionResult> {
-    return this.gitStore.uploadCurrentBranch()
+  public async uploadCurrentGitBranch(
+    options: WorkspaceGitRemoteActionOptions = {}
+  ): Promise<WorkspaceGitRemoteActionResult> {
+    return this.gitStore.uploadCurrentBranch(options)
   }
 
   /** 把指定提交内容恢复到当前工作区。 */
@@ -442,7 +446,7 @@ class WorkspaceDomainService {
             type: 'create_file',
             path: filePath,
             content,
-            overwrite:!!options?.overwrite,
+            overwrite: !!options?.overwrite,
           },
         },
       ],
@@ -477,6 +481,7 @@ class WorkspaceDomainService {
   /** 回退已经应用的文件变更事务。 */
   public async rollbackFileChange(changeId: string): Promise<SystemRollbackFileChangeResult> {
     const entry = this.getOwnedPreviewEntry(changeId, '找不到回退快照。')
+    this.assertPreviewRevertAvailable(entry, '该变更快照仅用于展示，无法回退。')
 
     const kernel = await this.kernelRegistry.getOrCreate(entry.rootPath)
     await kernel.rollback({ transactionId: changeId })
@@ -492,6 +497,7 @@ class WorkspaceDomainService {
   /** Re-apply a previously rolled-back transaction. */
   public async restoreFileChange(changeId: string): Promise<SystemRestoreFileChangeResult> {
     const entry = this.getOwnedPreviewEntry(changeId, '找不到恢复快照。')
+    this.assertPreviewRevertAvailable(entry, '该变更快照仅用于展示，无法恢复。')
 
     const kernel = await this.kernelRegistry.getOrCreate(entry.rootPath)
     await kernel.applyEdit({ transactionId: changeId })
@@ -525,6 +531,15 @@ class WorkspaceDomainService {
     }
 
     return entry
+  }
+
+  private assertPreviewRevertAvailable(
+    entry: { preview: SystemFileChangePreviewResult },
+    message: string
+  ): void {
+    if (entry.preview.revertAvailable === false) {
+      throw new AppError('NOT_FOUND', message)
+    }
   }
 }
 

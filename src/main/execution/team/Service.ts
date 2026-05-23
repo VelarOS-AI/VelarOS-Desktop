@@ -72,6 +72,17 @@ class SharedTeamStepBudget implements TeamStepBudget {
 function buildBrowserPluginActionCard(locale: AgentConfig['locale']): UserActionCard {
   const createdAt = Date.now()
   const isEnglish = locale === 'en-US'
+  const enableAction = {
+    kind: 'enable_prompt_features' as const,
+    label: isEnglish ? 'Enable plugin' : '开启插件',
+    completedLabel: isEnglish ? 'Enabled' : '已开启',
+    icon: 'plugin' as const,
+    promptFeatures: ['browser'],
+    completedDescription: isEnglish
+      ? 'Browser Use has been enabled for this execution.'
+      : 'Browser Use 已在本次执行中开启。',
+    disableAfterClick: false,
+  }
 
   return {
     id: `user-action-card:browser:${createdAt}`,
@@ -82,17 +93,26 @@ function buildBrowserPluginActionCard(locale: AgentConfig['locale']): UserAction
     tone: 'warning',
     icon: 'plugin',
     blocking: true,
-    primaryAction: {
-      kind: 'enable_prompt_features',
-      label: isEnglish ? 'Enable plugin' : '开启插件',
-      completedLabel: isEnglish ? 'Added' : '已加入',
-      icon: 'confirm',
-      promptFeatures: ['browser'],
-      completedDescription: isEnglish
-        ? 'Browser Use has been enabled for this execution.'
-        : 'Browser Use 已在本次执行中开启。',
-      disableAfterClick: false,
-    },
+    actions: [
+      enableAction,
+      {
+        kind: 'reject',
+        label: isEnglish ? 'Decline' : '拒绝',
+        completedLabel: isEnglish ? 'Declined' : '已拒绝',
+        icon: 'reject',
+        input: {
+          placeholder: isEnglish
+            ? 'Optional note for the model'
+            : '可以补充原因或替代路径',
+          required: false,
+          maxLength: 500,
+        },
+        completedDescription: isEnglish
+          ? 'The model will continue from your decision.'
+          : '模型会根据你的选择继续判断。',
+        disableAfterClick: true,
+      },
+    ],
     createdAt,
   }
 }
@@ -171,7 +191,7 @@ class TeamExecutionService {
           initialPromptFeatures,
           [],
           [],
-          { thinkingDepth }
+          { thinkingDepth, toolSurfaceProfile: params.config.toolSurfaceProfile }
         )
         const workerConfig: AgentConfig = {
           ...params.config,
@@ -192,7 +212,7 @@ class TeamExecutionService {
               abortController.signal,
               {
                 requireManualApproval: true,
-                userActionCard: card,
+                userActionCards: [card],
               }
             )
             if (!decision.approved) {

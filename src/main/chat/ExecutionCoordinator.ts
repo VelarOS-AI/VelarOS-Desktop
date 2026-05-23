@@ -14,6 +14,7 @@ import { type AgentPermissionPolicy } from '@velaros/agent-runtime'
 import { ContextUsageManualCompactionPercent } from '@velaros/core/utils/contextUsage'
 
 import { DefaultSessionPermissionApprovalMode } from '@shared/constants/config'
+import { isRunProfileExperimentalFeatureAllowed } from '@shared/constants/runProfiles'
 import { normalizeTeamStepCount } from '@shared/constants/steps'
 import { ThinkingDepthOrder } from '@shared/constants/team'
 import { AppError } from '@shared/error'
@@ -148,12 +149,19 @@ class ChatExecutionCoordinator {
         request.agentExperienceMode,
         systemConfig.agentExperienceMode
       )
-      const requestAgentExperienceMode = surfaceProfile.modelPolicy.allowTeamMode
+      const runProfile = request.runProfile ?? 'auto'
+      const canUseTeamForRunProfile = isRunProfileExperimentalFeatureAllowed(runProfile, 'team')
+      const canUseOrchestratorForRunProfile = isRunProfileExperimentalFeatureAllowed(
+        runProfile,
+        'orchestrator'
+      )
+      const requestAgentExperienceMode = surfaceProfile.modelPolicy.allowTeamMode && canUseTeamForRunProfile
         ? normalizedAgentExperienceMode
         : 'solo'
       const useSoloCoordinator =
         requestAgentExperienceMode === 'solo' &&
         surfaceProfile.modelPolicy.allowOrchestratorMode &&
+        canUseOrchestratorForRunProfile &&
         request.orchestratorMode === 'on'
       const orchestratorMode: CodingOrchestratorMode = useSoloCoordinator ? 'on' : 'off'
       const thinkingDepth = this.normalizeThinkingDepth(
@@ -189,6 +197,8 @@ class ChatExecutionCoordinator {
           thinkingDepth,
           permissionApprovalMode,
           selectedSkillIds: request.selectedSkillIds,
+          toolSurfaceProfile: request.toolSurfaceProfile,
+          runProfile: request.runProfile,
           agentSurfaceId: surfaceProfile.id,
           developerContext: toNullable(request.developerContext),
           grantedPermissions: this.permissionPolicy.resolveGrantedPermissions(),

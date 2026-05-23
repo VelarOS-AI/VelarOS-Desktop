@@ -28,13 +28,16 @@ import {
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
+import { SystemDefaultEditorLightId } from '@shared/constants/defaultEditor'
 import type {
   SystemFileChangePreviewResult,
   WorkbenchProjectAiIndexStatus,
   WorkbenchReadFileResult,
 } from '@shared/types'
+import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { useChat } from '@hooks/chat'
+import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'
 import { getPagePath } from '@utils/app/layout.utils'
@@ -60,6 +63,7 @@ import {
   useWorkbenchKeymapController,
   useWorkbenchLayoutController,
   useWorkbenchPreferences,
+  useWorkbenchProjectGitSettings,
   useWorkbenchProjectController,
   useWorkbenchProjectWindowActions,
   useWorkbenchStandaloneProjectSync,
@@ -178,15 +182,13 @@ function buildLightTabFromReadFile(file: WorkbenchReadFileResult): WorkbenchLigh
   }
 }
 
-function findFileChangeReviewItem({
+function findFileChangeReviewEntry({
   activeProjectRoot,
-  changeItems,
   entries,
 }: {
   activeProjectRoot: string
-  changeItems: WorkbenchGitChangeItem[]
   entries: FileChangeSummaryListEntry[]
-}): Nullable<WorkbenchGitChangeItem> {
+}): Nullable<FileChangeSummaryListEntry> {
   const activeRoot = normalizeWorkspaceRoot(activeProjectRoot)
 
   for (const entry of [...entries].reverse()) {
@@ -195,15 +197,18 @@ function findFileChangeReviewItem({
       continue
     }
 
-    const item = changeItems.find(
-      (candidate) => candidate.path === entry.path || candidate.originalPath === entry.path
-    )
-    if (item) {
-      return item
-    }
+    return entry
   }
 
-  return null
+  return toNullable(entries.at(-1))
+}
+
+function getFileChangeOpenPath(entry: FileChangeSummaryListEntry): string {
+  if (!entry.rootPath || platformCompatibility.isAbsolutePathText(entry.path)) {
+    return entry.path
+  }
+
+  return platformCompatibility.joinPathText(entry.rootPath, entry.path)
 }
 
 function ProjectAiIndexDetailsDialog({
@@ -370,7 +375,10 @@ function getProjectAiIndexDetailsStatusLabel(
     indexing: t('workbench.aiIndexing'),
   }
 
-  return statusLabelByStatus[status.status] ?? (skipped ? t('workbench.aiIndexSkipped') : t('workbench.aiIndexPending'))
+  return (
+    statusLabelByStatus[status.status] ??
+    (skipped ? t('workbench.aiIndexSkipped') : t('workbench.aiIndexPending'))
+  )
 }
 
 function getProjectAiIndexDetailsPhaseLabel(
@@ -417,11 +425,16 @@ function StandaloneWorkbenchPage({
 }: Pick<WorkbenchPageProps, 'lockedProjectId'>): ReactElement {
   const translate = useStableGlobalMessageTranslate()
   const { locale, t } = translate
+  const {
+    execution: { defaultEditor },
+    git: { config: globalGitConfig },
+  } = useSystemConfig()
   const navigate = useNavigate()
   const { currentSession } = useChat()
   const workbench = useWorkbenchController()
   const surface = useWorkbenchSurfaceState()
   const layout = useWorkbenchLayoutController()
+  const projectGitSettings = useWorkbenchProjectGitSettings(workbench.activeProject?.rootPath)
   const workbenchPreferences = useWorkbenchPreferences()
   const workbenchKeymap = useWorkbenchKeymapController()
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -455,6 +468,8 @@ function StandaloneWorkbenchPage({
       }),
     [workbench.normalizedSearchQuery, workbench.openTabs, workbench.projectIndexResult?.files]
   )
+  const effectiveGitSshKeyPath =
+    projectGitSettings.settings.gitSshKeyPath.trim() || globalGitConfig.sshKeyPath
   const shellStyle = {
     ...layout.style,
     ...workbenchPreferences.style,
@@ -527,7 +542,7 @@ function StandaloneWorkbenchPage({
     sessionId: gitState.sessionId,
     locale,
     hasUnsavedOpenTabs: workbench.hasUnsavedOpenTabs,
-    status: (toNullable(gitState.summary?.status)),
+    status: toNullable(gitState.summary?.status),
     onRefresh: refreshWorkspaceChangesAndGit,
     onRepositoryChanged: handleRepositoryChanged,
     setSelectedChangePath: (path) => {
@@ -634,20 +649,55 @@ function StandaloneWorkbenchPage({
       return
     }
 
-    const item = findFileChangeReviewItem({
+    const entry = findFileChangeReviewEntry({
       activeProjectRoot: activeProject.rootPath,
-      changeItems: gitState.changeItems,
       entries,
     })
 
-    if (item) {
-      editorNavigation.openDiff(item)
+    if (!entry) {
       return
     }
 
-    const fallbackEntry = toNullable(entries[entries.length - 1])
-    if (fallbackEntry) {
-      await handleWorkbenchChatFileChangeOpen(fallbackEntry)
+    if (defaultEditor !== SystemDefaultEditorLightId) {
+      try {
+        Result.unwrap(
+          await rendererIpc.workspace.openPath(gitState.sessionId, getFileChangeOpenPath(entry))
+        )
+      } catch (error) {
+        const appError = AppError.from(error)
+        translate.messageLatest.current.error({
+          title: translate.tLatest.current('chat.fileChangeOpenErrorTitle'),
+          description: appError.message,
+        })
+      }
+      return
+    }
+
+    const previewTab = buildLightTabFromChangePreview(
+      entry,
+      entry.rootPath ?? activeProject.rootPath
+    )
+    if (previewTab) {
+      editorNavigation.openLightTab(previewTab)
+      return
+    }
+
+    const projectRoot = entry.rootPath ?? activeProject.rootPath
+    try {
+      const file = Result.unwrap(
+        await rendererIpc.workbench.readWorkbenchFile({
+          projectRoot,
+          path: entry.path,
+          maxChars: LIGHT_FILE_PREVIEW_MAX_CHARS,
+        })
+      )
+      editorNavigation.openLightTab(buildLightTabFromReadFile(file))
+    } catch (error) {
+      const appError = AppError.from(error)
+      translate.messageLatest.current.error({
+        title: translate.tLatest.current('workbench.readFileFailed'),
+        description: appError.message,
+      })
     }
   }
 
@@ -916,6 +966,7 @@ function StandaloneWorkbenchPage({
                   git={{
                     sessionId: gitState.sessionId,
                     refreshKey: gitState.topRefreshKey,
+                    gitSshKeyPath: effectiveGitSshKeyPath,
                     hasRepository: !!gitState.summary?.repository,
                     hasUnsavedOpenTabs: workbench.hasUnsavedOpenTabs,
                     variant: 'branch-menu-actions',
@@ -946,6 +997,7 @@ function StandaloneWorkbenchPage({
                 <CommitPanel
                   git={{
                     sessionId: gitState.sessionId,
+                    gitSshKeyPath: effectiveGitSshKeyPath,
                     summary: gitState.summary,
                     changeItems: gitState.changeItems,
                     hasUnsavedOpenTabs: workbench.hasUnsavedOpenTabs,
@@ -961,7 +1013,7 @@ function StandaloneWorkbenchPage({
             </div>
           </aside>
           <div
-            className={cx("verticalResizeHandle", "fileResizeHandle")}
+            className={cx('verticalResizeHandle', 'fileResizeHandle')}
             role="separator"
             aria-orientation="vertical"
             aria-label={t('workbench.resizeFilePane')}
@@ -974,6 +1026,7 @@ function StandaloneWorkbenchPage({
               chrome={{
                 gitSessionId: gitState.sessionId,
                 gitRefreshKey: gitState.topRefreshKey,
+                gitSshKeyPath: effectiveGitSshKeyPath,
                 hasGitRepository: !!gitState.summary?.repository,
                 hasUnsavedOpenTabs: workbench.hasUnsavedOpenTabs,
                 onRepositoryChanged: handleRepositoryChanged,
@@ -1059,7 +1112,7 @@ function StandaloneWorkbenchPage({
           </section>
 
           <div
-            className={cx("verticalResizeHandle", "rightResizeHandle")}
+            className={cx('verticalResizeHandle', 'rightResizeHandle')}
             role="separator"
             aria-orientation="vertical"
             aria-label={t('workbench.resizeRightPane')}
@@ -1240,6 +1293,8 @@ function StandaloneWorkbenchPage({
         <WorkbenchSettingsDialog
           open={settingsOpen}
           preferences={workbenchPreferences.preferences}
+          globalGitSshKeyPath={globalGitConfig.sshKeyPath}
+          projectGitSshKeyPath={projectGitSettings.settings.gitSshKeyPath}
           keymap={workbenchKeymap.keymap}
           conflicts={workbenchKeymap.conflicts}
           locale={locale}
@@ -1255,6 +1310,9 @@ function StandaloneWorkbenchPage({
           onOpenProjectFile={(path) => void workbench.selectFile(path)}
           onOpenChange={setSettingsOpen}
           onPreferencesChange={workbenchPreferences.updatePreferences}
+          onProjectGitSshKeyPathChange={(gitSshKeyPath) =>
+            projectGitSettings.updateSettings({ gitSshKeyPath })
+          }
           onResetPreferences={workbenchPreferences.resetPreferences}
           onSetShortcut={workbenchKeymap.setShortcut}
           onResetShortcut={workbenchKeymap.resetShortcut}

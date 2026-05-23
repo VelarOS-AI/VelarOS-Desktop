@@ -81,10 +81,12 @@ const WORKBENCH_NATIVE_AI_RULES_PATH = '.velar/rules.md'
 
 interface WorkbenchSettingsDialogProps {
   conflicts: WorkbenchKeymapConflict[]
+  globalGitSshKeyPath: string
   keymap: WorkbenchKeyboardShortcutMap
   locale: AppLocale
   open: boolean
   preferences: WorkbenchPreferences
+  projectGitSshKeyPath: string
   project?: LooseOptional<{
     name: string
     rootPath: string
@@ -94,6 +96,7 @@ interface WorkbenchSettingsDialogProps {
   onOpenProjectFile?: (path: string) => void | Promise<void>
   onOpenChange: (open: boolean) => void
   onPreferencesChange: (patch: Partial<WorkbenchPreferences>) => void
+  onProjectGitSshKeyPathChange: (value: string) => void
   onResetAllShortcuts: () => void
   onResetPreferences: () => void
   onResetShortcut: (action: WorkbenchKeyboardShortcutAction) => void
@@ -209,16 +212,19 @@ function WorkbenchSettingsPill({
 
 export function WorkbenchSettingsDialog({
   conflicts,
+  globalGitSshKeyPath,
   keymap,
   locale,
   open,
   preferences,
+  projectGitSshKeyPath,
   project = null,
   onCreateProjectAiRulesFile,
   onLocaleChange,
   onOpenProjectFile,
   onOpenChange,
   onPreferencesChange,
+  onProjectGitSshKeyPathChange,
   onResetAllShortcuts,
   onResetPreferences,
   onResetShortcut,
@@ -227,11 +233,11 @@ export function WorkbenchSettingsDialog({
   const { t } = useI18n()
   const timers = useTimerScope('WorkbenchSettingsDialog')
   const [activeSection, setActiveSection] = useState<WorkbenchSettingsSectionId>('appearance')
-  const [capturingAction, setCapturingAction] = useState<Nullable<WorkbenchKeyboardShortcutAction>>(
-    null
-  )
+  const [capturingAction, setCapturingAction] =
+    useState<Nullable<WorkbenchKeyboardShortcutAction>>(null)
   const [pluginQuery, setPluginQuery] = useState('')
-  const [projectAiRules, setProjectAiRules] = useState<Nullable<WorkbenchProjectAiRulesResult>>(null)
+  const [projectAiRules, setProjectAiRules] =
+    useState<Nullable<WorkbenchProjectAiRulesResult>>(null)
   const [isLoadingProjectAiRules, setIsLoadingProjectAiRules] = useState(false)
   const [projectAiRulesError, setProjectAiRulesError] = useState<Nullable<string>>(null)
   const [isCreatingProjectAiRulesFile, setIsCreatingProjectAiRulesFile] = useState(false)
@@ -841,6 +847,23 @@ export function WorkbenchSettingsDialog({
   function renderAdvancedSection(): ReactElement {
     return (
       <div className={styles.workbenchSettingsSectionPanel}>
+        <SettingRow
+          title={t('workbench.settingsGitSshKeyPath')}
+          description={t('workbench.settingsGitSshKeyPathDescription')}
+        >
+          <Input
+            size="sm"
+            value={projectGitSshKeyPath}
+            placeholder={
+              globalGitSshKeyPath
+                ? t('workbench.settingsGitSshKeyPathGlobalPlaceholder', {
+                    path: globalGitSshKeyPath,
+                  })
+                : t('workbench.settingsGitSshKeyPathPlaceholder')
+            }
+            onChange={(event) => onProjectGitSshKeyPathChange(event.currentTarget.value)}
+          />
+        </SettingRow>
         <SettingRow title={t('workbench.settingsResetAppearance')}>
           <Button
             size="sm"

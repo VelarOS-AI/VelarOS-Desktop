@@ -404,6 +404,7 @@
 /* ---- CompactToolRow.module.css → velar-compact-tool-row ---- */
 .velar-compact-tool-row {
   @apply flex w-full min-w-0 items-center gap-2 px-3 py-2;
+  flex-wrap: wrap;
   position: relative;
   border-radius: var(--ui-radius-control);
   background: rgba(15, 23, 42, 0.04);
@@ -431,12 +432,15 @@
 }
 
 .velar-compact-tool-row-label {
-  @apply min-w-0 shrink-0 overflow-hidden text-ellipsis whitespace-nowrap text-[12px] font-medium text-foreground;
-  max-width: 10rem;
+  @apply min-w-0 shrink overflow-visible whitespace-normal text-[12px] font-medium text-foreground;
+  max-width: min(28rem, 48%);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .velar-compact-tool-row-detail {
   @apply block min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[12px] leading-5 text-foreground/80;
+  flex-basis: 12rem;
 }
 
 .velar-compact-tool-row-count {
@@ -705,7 +709,9 @@
 }
 
 .velar-tool-disclosure-card-title-label {
-  @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[12px] font-semibold text-foreground;
+  @apply min-w-0 overflow-visible whitespace-normal text-[12px] font-semibold text-foreground;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .velar-tool-disclosure-card-status-icon + .velar-tool-disclosure-card-leading-icon,

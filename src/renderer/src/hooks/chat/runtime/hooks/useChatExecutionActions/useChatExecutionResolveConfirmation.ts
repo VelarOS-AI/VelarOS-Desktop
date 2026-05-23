@@ -1,3 +1,4 @@
+import type { UserActionCardResult } from '@shared/types'
 import { useMemoizedFn } from '@hooks/ahooks'
 import { resolveChatExecutionConfirmation } from '@hooks/chat/runtime/ipc/chatExecutionIpcEffects'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
@@ -13,7 +14,7 @@ interface UseChatExecutionResolveConfirmationParams {
 }
 
 interface ResolveConfirmationOptions {
-  confirmationCardId?: LooseOptional<string>
+  userActionCardResults?: UserActionCardResult[]
 }
 
 export function useChatExecutionResolveConfirmation({
@@ -47,7 +48,7 @@ export function useChatExecutionResolveConfirmation({
           sessionId,
           approved,
           rejectionMessage: rejectionMessage?.trim() || null,
-          confirmationCardId: options?.confirmationCardId?.trim() || null,
+          userActionCardResults: options?.userActionCardResults ?? null,
         })
       } catch (error) {
         handleExecutionFailureForSession(sessionId, error)

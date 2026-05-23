@@ -128,7 +128,7 @@ export interface StreamAwaitingConfirmationPayload {
   kind: 'awaiting-confirmation'
   executionId: string
   confirmationMessage: string
-  userActionCard?: UserActionCard
+  userActionCards?: UserActionCard[]
 }
 
 export interface StreamAwaitingInputPayload {
@@ -245,13 +245,13 @@ export const ChatRuntimeEvents = {
   awaitingConfirmation(
     executionId: string,
     confirmationMessage: string,
-    userActionCard?: UserActionCard
+    userActionCards?: UserActionCard[]
   ): StreamAwaitingConfirmationPayload {
     return {
       kind: 'awaiting-confirmation',
       executionId,
       confirmationMessage,
-      userActionCard,
+      userActionCards,
     }
   },
 

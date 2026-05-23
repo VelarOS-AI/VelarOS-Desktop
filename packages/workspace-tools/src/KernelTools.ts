@@ -1317,6 +1317,148 @@ const WorkspaceEditOperationSchema = z.discriminatedUnion('type', [
 
 type WorkspaceEditOperationInput = z.infer<typeof WorkspaceEditOperationSchema>
 
+const WorkspacePrepareEditOperationItemSchema = z.object({
+  operation: WorkspaceEditOperationSchema.describe('具体编辑操作对象；按 type 选择对应字段'),
+  targetId: z.string().optional().describe('由符号解析目标定位得到的 targetId'),
+  constraints: z.record(z.string(), z.unknown()).optional(),
+  reason: z.string().optional(),
+})
+
+const WorkspacePrepareEditSchema = z.object({
+  operations: z.array(WorkspacePrepareEditOperationItemSchema).min(1),
+  evidenceId: z.string().optional(),
+  baseRevision: z
+    .string()
+    .optional()
+    .describe(
+      '期望的文件 revision（来自最近一次带版本快照的读文件）；若磁盘已变更则拒绝并返回 BASE_REVISION_MISMATCH'
+    ),
+  dryRun: z.boolean().optional().default(false),
+  cwd: z
+    .string()
+    .optional()
+    .describe('可选：当前工作区根下的子目录；指向其它项目时会先请求切换工作区'),
+  confirmRisk: z
+    .boolean()
+    .optional()
+    .describe('风险预检确认：当工具返回 needs_model_confirmation 后，模型确认必须执行时传 true'),
+})
+
+type WorkspacePrepareEditInput = z.infer<typeof WorkspacePrepareEditSchema>
+
+const WorkspacePrepareEditPresetSchema = z.object({
+  path: z.string().min(1).describe('要修改的文件路径。'),
+  oldText: z.string().min(1).describe('要替换的唯一旧文本。'),
+  newText: z.string().describe('替换后的文本。'),
+  baseRevision: z.string().optional().describe(`来自最近一次 ${wsTool.read} 的 snapshot.revision。`),
+  dryRun: z.boolean().optional().default(false),
+  cwd: z.string().optional(),
+  reason: z.string().optional(),
+  confirmRisk: z.boolean().optional(),
+})
+
+type WorkspacePrepareEditPresetInput = z.infer<typeof WorkspacePrepareEditPresetSchema>
+
+const WorkspacePrepareEditGuidedOperationSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('replace_text'),
+    path: z.string().min(1),
+    oldText: z.string().min(1),
+    newText: z.string(),
+    reason: z.string().optional(),
+  }),
+  z.object({
+    type: z.literal('delete_text'),
+    path: z.string().min(1),
+    oldText: z.string().min(1),
+    reason: z.string().optional(),
+  }),
+  z.object({
+    type: z.literal('insert_text_at_anchor'),
+    path: z.string().min(1),
+    anchorText: z.string().min(1),
+    position: z.enum(['before', 'after']),
+    text: z.string(),
+    expectedMatches: z.number().int().positive().optional(),
+    skipIfAlreadyPresent: z.boolean().optional(),
+    reason: z.string().optional(),
+  }),
+  z.object({
+    type: z.literal('append_text'),
+    path: z.string().min(1),
+    text: z.string(),
+    skipIfAlreadyPresent: z.boolean().optional(),
+    reason: z.string().optional(),
+  }),
+  z.object({
+    type: z.literal('prepend_text'),
+    path: z.string().min(1),
+    text: z.string(),
+    skipIfAlreadyPresent: z.boolean().optional(),
+    reason: z.string().optional(),
+  }),
+  z.object({
+    type: z.literal('create_file'),
+    path: z.string().min(1),
+    content: z.string(),
+    overwrite: z.boolean().optional(),
+    reason: z.string().optional(),
+  }),
+])
+
+const WorkspacePrepareEditGuidedSchema = z.object({
+  edits: z
+    .array(WorkspacePrepareEditGuidedOperationSchema)
+    .min(1)
+    .describe('常用编辑操作列表；需要符号/import/json/custom 等高级操作时切换 direct 或 expert。'),
+  baseRevision: z.string().optional().describe(`来自最近一次 ${wsTool.read} 的 snapshot.revision。`),
+  dryRun: z.boolean().optional().default(false),
+  cwd: z.string().optional(),
+  confirmRisk: z.boolean().optional(),
+})
+
+type WorkspacePrepareEditGuidedInput = z.infer<typeof WorkspacePrepareEditGuidedSchema>
+
+function normalizeWorkspacePrepareEditPreset(
+  input: WorkspacePrepareEditPresetInput
+): WorkspacePrepareEditInput {
+  return {
+    operations: [
+      {
+        operation: {
+          type: 'replace_text',
+          path: input.path,
+          oldText: input.oldText,
+          newText: input.newText,
+        },
+        reason: input.reason,
+      },
+    ],
+    baseRevision: input.baseRevision,
+    dryRun: input.dryRun,
+    cwd: input.cwd,
+    confirmRisk: input.confirmRisk,
+  }
+}
+
+function normalizeWorkspacePrepareEditGuided(
+  input: WorkspacePrepareEditGuidedInput
+): WorkspacePrepareEditInput {
+  return {
+    operations: input.edits.map((edit) => {
+      const { reason, ...operation } = edit
+      return {
+        operation,
+        reason,
+      }
+    }),
+    baseRevision: input.baseRevision,
+    dryRun: input.dryRun,
+    cwd: input.cwd,
+    confirmRisk: input.confirmRisk,
+  }
+}
+
 function editOperationPaths(operation: WorkspaceEditOperationInput): Array<LooseOptional<string>> {
   switch (operation.type) {
     case 'rename_file':
@@ -1384,19 +1526,7 @@ function buildEditPreflight(
 }
 
 /** velaros_workspace_prepare_edit */
-const workspacePrepareEdit: VelaTool<{
-  operations: Array<{
-    operation: WorkspaceEditOperationInput
-    targetId?: string
-    constraints?: Record<string, unknown>
-    reason?: string
-  }>
-  evidenceId?: string
-  baseRevision?: string
-  dryRun?: boolean
-  cwd?: string
-  confirmRisk?: boolean
-}> = {
+const workspacePrepareEdit: VelaTool<WorkspacePrepareEditInput> = {
   description: toolDescription({
     purpose: `将一项或多项编辑操作暂存为事务并返回完整 diff；本工具不写盘，真正写入由 ${wsTool.applyEdit} 完成。`,
     useWhen: [
@@ -1431,35 +1561,26 @@ const workspacePrepareEdit: VelaTool<{
       `如果 ${wsTool.applyEdit} 返回 rebasedFiles，继续编辑前重新读取这些路径，确保后续上下文与最新磁盘一致。`,
     ],
   }),
-  schema: z.object({
-    operations: z
-      .array(
-        z.object({
-          operation:
-            WorkspaceEditOperationSchema.describe('具体编辑操作对象；按 type 选择对应字段'),
-          targetId: z.string().optional().describe('由符号解析目标定位得到的 targetId'),
-          constraints: z.record(z.string(), z.unknown()).optional(),
-          reason: z.string().optional(),
-        })
-      )
-      .min(1),
-    evidenceId: z.string().optional(),
-    baseRevision: z
-      .string()
-      .optional()
-      .describe(
-        '期望的文件 revision（来自最近一次带版本快照的读文件）；若磁盘已变更则拒绝并返回 BASE_REVISION_MISMATCH'
-      ),
-    dryRun: z.boolean().optional().default(false),
-    cwd: z
-      .string()
-      .optional()
-      .describe('可选：当前工作区根下的子目录；指向其它项目时会先请求切换工作区'),
-    confirmRisk: z
-      .boolean()
-      .optional()
-      .describe('风险预检确认：当工具返回 needs_model_confirmation 后，模型确认必须执行时传 true'),
-  }),
+  schema: WorkspacePrepareEditSchema,
+  surfaces: {
+    preset: {
+      description:
+        '准备一个简单 replace_text 编辑事务：传 path、oldText、newText 和可选 baseRevision；工具只生成 diff，不写盘。',
+      schema: WorkspacePrepareEditPresetSchema,
+      normalize: normalizeWorkspacePrepareEditPreset,
+    },
+    guided: {
+      description:
+        '准备常用文本/文件编辑事务：edits 支持 replace_text、delete_text、insert_text_at_anchor、append_text、prepend_text、create_file。需要符号/import/json/custom 等高级操作时切换 direct 或 expert。',
+      schema: WorkspacePrepareEditGuidedSchema,
+      normalize: normalizeWorkspacePrepareEditGuided,
+    },
+    expert: {
+      description:
+        '准备完整 workspace kernel 编辑事务；支持全部 operation wrapper、targetId、constraints、evidenceId、符号/import/json/custom 等高级能力。',
+      schema: WorkspacePrepareEditSchema,
+    },
+  },
   permissions: ['fs:read', 'fs:write'],
   capabilities: WorkspaceTransactionPrepareCapability,
   isConcurrencySafe: () => false,

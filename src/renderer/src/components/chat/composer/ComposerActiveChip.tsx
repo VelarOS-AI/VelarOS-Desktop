@@ -10,6 +10,7 @@ export interface ComposerActiveChipProps {
   className?: string
   chipDataPluginId?: string
   chipDataSkillId?: string
+  tone?: 'default' | 'experimental'
   title: string
   label: ReactNode
   icon: ReactNode
@@ -23,6 +24,7 @@ export function ComposerActiveChip({
   className,
   chipDataPluginId,
   chipDataSkillId,
+  tone = 'default',
   title,
   label,
   icon,
@@ -38,6 +40,7 @@ export function ComposerActiveChip({
       className={className ?? styles.activePluginChip}
       data-plugin-id={chipDataPluginId}
       data-skill-id={chipDataSkillId}
+      data-tone={tone}
       data-removable={canShowRemoveButton ? 'true' : 'false'}
       title={title}
     >

@@ -86,6 +86,13 @@
   min-height: 0;
 }
 
+.curtainOpen .fabric {
+  padding: 0.5rem 0.75rem 0.875rem;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
 .fabricInner {
   @apply flex min-w-0 flex-col gap-3 px-2;
 
@@ -162,6 +169,24 @@
 
 .itemBlock {
   @apply min-w-0;
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  isolation: isolate;
+  background: rgba(242, 248, 245, 0.92);
+  backdrop-filter: blur(26px) saturate(1.12);
+  -webkit-backdrop-filter: blur(26px) saturate(1.12);
+}
+
+.itemBlock > * {
+  position: relative;
+  z-index: 1;
+}
+
+.itemBlock :global(.velar-action-card-chromeless) {
+  background: rgba(242, 248, 245, 0.92);
+  box-shadow: none;
+  backdrop-filter: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

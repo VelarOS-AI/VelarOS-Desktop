@@ -62,7 +62,8 @@ export interface GitCommitPanelActions {
 export function useGitCommitPanel(
   sessionId: string,
   refresh: () => Promise<void>,
-  onRepositoryChanged?: () => Promise<void> | void
+  onRepositoryChanged?: () => Promise<void> | void,
+  options: Pick<SystemWorkspaceGitActionRequest, 'sshKeyPath'> = {}
 ): GitCommitPanelState & GitCommitPanelActions {
   const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const gitActions = useWorkspaceGitActions(sessionId)
@@ -175,7 +176,7 @@ export function useGitCommitPanel(
       setGitActionMenuOpen(false)
       setPendingAction(action)
       try {
-        const result = await gitActions.performRemoteAction(action)
+        const result = await gitActions.performRemoteAction(action, options)
         await refresh()
         await onRepositoryChangedLatest.current?.()
         messageLatest.current.success({
@@ -205,7 +206,7 @@ export function useGitCommitPanel(
         setPendingAction(null)
       }
     },
-    [isBusy, gitActions, refresh]
+    [isBusy, gitActions, options, refresh]
   )
 
   const handleSwitchBranch = useCallback(

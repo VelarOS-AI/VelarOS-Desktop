@@ -19,10 +19,11 @@ import type {
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
 import type { ConfigService } from '../config/Service'
+import type { ExecutionEventBus } from '../execution/Events'
 import type { SelfIterationDomainService } from '../selfIteration/Domain'
 import type { SystemDomainService } from '../system/domain/Service'
 import type { ToolRegistry } from '../tools/ToolRegistry'
-import type { ToolBrowserRuntimeApi } from '../tools/ToolTypes'
+import type { ToolBrowserRuntimeApi, ToolContext } from '../tools/ToolTypes'
 import type {
   WorkspaceDomainService,
   WorkspaceKernelRegistry,
@@ -37,8 +38,8 @@ export interface AgentRunnerComponents {
   runtimeHelper: ModelRuntime
   contextHelper: ToolContextBuilder
   codingContextCoordinator: CodingContextCoordinator
-  soloModeStreamLoop: SoloStreamLoop
-  queryLoop: QueryLoop
+  soloModeStreamLoop: SoloStreamLoop<ToolContext, ExecutionEventBus>
+  queryLoop: QueryLoop<ToolContext, ExecutionEventBus>
   soloModeProfile: SoloProfile
 }
 

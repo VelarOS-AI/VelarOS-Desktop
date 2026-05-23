@@ -213,6 +213,59 @@ const createPresentationSchema = z
     { path: ['slides'], message: 'slides 或 content 至少提供一个。' }
   )
 
+const createPresentationPresetSchema = z.object({
+  outputPath: outputPathSchema,
+  title: z.string().min(1).max(200).optional(),
+  content: z
+    .string()
+    .min(1)
+    .max(1_000_000)
+    .describe('Markdown 或纯文本；# 标题和 --- 会自动拆成幻灯片。'),
+  template: z.enum(['modern', 'consulting', 'academic', 'minimal']).optional(),
+  overwrite: z.boolean().optional(),
+})
+
+type CreatePresentationPresetInput = z.infer<typeof createPresentationPresetSchema>
+
+function normalizeCreatePresentationPreset(
+  input: CreatePresentationPresetInput
+): CreatePresentationInput {
+  return {
+    outputPath: input.outputPath,
+    title: input.title,
+    content: input.content,
+    template: input.template,
+    overwrite: input.overwrite,
+  }
+}
+
+const createPresentationGuidedSchema = z.object({
+  cwd: z.string().optional(),
+  outputPath: outputPathSchema,
+  title: z.string().min(1).max(200).optional(),
+  author: z.string().min(1).max(120).optional(),
+  layout: z.enum(['LAYOUT_4x3', 'LAYOUT_16x9', 'LAYOUT_16x10', 'LAYOUT_WIDE']).optional(),
+  rtlMode: z.boolean().optional(),
+  template: z.enum(['modern', 'consulting', 'academic', 'minimal']).optional(),
+  content: z
+    .string()
+    .min(1)
+    .max(1_000_000)
+    .describe('Markdown 或纯文本；需要元素坐标/图片/图表/主题对象时切到 direct/expert。'),
+  overwrite: z.boolean().optional(),
+})
+
+type CreatePresentationGuidedInput = z.infer<typeof createPresentationGuidedSchema>
+
+function normalizeCreatePresentationGuided(
+  input: CreatePresentationGuidedInput
+): CreatePresentationInput {
+  return {
+    ...input,
+    content: input.content,
+  }
+}
+
 // ─── Constants ─────────────────────────────────────────────────────────────────
 
 const PresentationTextMaxCharsPerSlide = 2_800
@@ -725,6 +778,20 @@ export const createPresentation: VelaTool<CreatePresentationInput> = {
   description:
     '生成 .pptx PowerPoint 演示文稿。支持 modern/consulting/academic/minimal 自动排版模板，也可通过 elements[] 自由放置 text/table/shape/image/chart 元素，完整控制 x/y/w/h 坐标及样式属性。图表使用 pptxgenjs 原生 addChart，支持自定义布局、主题字体、RTL 模式。',
   schema: createPresentationSchema,
+  surfaces: {
+    preset: {
+      description:
+        '生成 PowerPoint；只需 outputPath、content，可选 title/template/overwrite。content 用 # 标题和 --- 自动拆页。',
+      schema: createPresentationPresetSchema,
+      normalize: normalizeCreatePresentationPreset,
+    },
+    guided: {
+      description:
+        '生成 PowerPoint；使用 Markdown/纯文本 content 加常见模板/layout/RTL。元素坐标、图片、图表、主题对象保留给 direct/expert。',
+      schema: createPresentationGuidedSchema,
+      normalize: normalizeCreatePresentationGuided,
+    },
+  },
   permissions: ['fs:read', 'fs:write'],
   capabilities: OfficeDocumentWriteCapability,
   isAvailable: toolRequiresWorkspace,

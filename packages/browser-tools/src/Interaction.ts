@@ -24,6 +24,114 @@ import {
 } from './Target'
 import type { VelaTool } from './Types'
 
+const browserPerformTargetActionGuidedSchema = z
+  .object({
+    action: z.enum(['click', 'fill']).describe('要执行的动作'),
+    css: z.string().min(1).max(1000).optional().describe('优先使用的 CSS selector'),
+    text: z.string().min(1).max(500).optional().describe('元素可见文本'),
+    name: z.string().min(1).max(500).optional().describe('元素可访问性名称'),
+    role: z.string().min(1).max(80).optional().describe('元素可访问性角色'),
+    attributes: z.record(z.string(), z.string()).optional().describe('data-testid、aria-* 等属性'),
+    value: z.string().optional().describe('fill 动作要写入的值'),
+  })
+  .superRefine((input, issueCtx) => {
+    const hasTarget = !!input.css || !!input.text || !!input.name || !Object.keys(input.attributes ?? {}).isEmpty
+    if (!hasTarget) {
+      issueCtx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['css'],
+        message: '至少提供 css、text、name 或 attributes 中的一项。',
+      })
+    }
+    if (input.action === 'fill' && !isPresent(input.value)) {
+      issueCtx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['value'],
+        message: 'fill 动作必须提供 value。',
+      })
+    }
+  })
+
+type BrowserPerformTargetActionGuidedInput = z.infer<
+  typeof browserPerformTargetActionGuidedSchema
+>
+
+function normalizeBrowserPerformTargetActionGuided(
+  input: BrowserPerformTargetActionGuidedInput
+): {
+  action: 'click' | 'fill'
+  target: BrowserTargetHintInput
+  value?: string
+} {
+  return {
+    action: input.action,
+    value: input.value,
+    target: {
+      css: input.css,
+      text: input.text,
+      name: input.name,
+      role: input.role,
+      attributes: input.attributes,
+    },
+  }
+}
+
+const browserNavigatePageGuidedSchema = z
+  .object({
+    action: z.enum(['back', 'forward', 'reload', 'goto']).optional().describe('导航动作'),
+    url: z.string().min(1).max(2048).optional().describe('要跳转的 URL；提供后默认 action=goto'),
+  })
+  .superRefine((input, issueCtx) => {
+    if (!input.action && !input.url?.trim()) {
+      issueCtx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['action'],
+        message: '必须提供 action，或提供 url 进行 goto。',
+      })
+    }
+    if (input.action === 'goto' && !input.url?.trim()) {
+      issueCtx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['url'],
+        message: 'goto 导航必须提供 url。',
+      })
+    }
+  })
+
+type BrowserNavigatePageGuidedInput = z.infer<typeof browserNavigatePageGuidedSchema>
+
+function normalizeBrowserNavigatePageGuided(input: BrowserNavigatePageGuidedInput): {
+  action: BrowserPageNavigationOptions['action']
+  url?: string
+} {
+  return {
+    action: input.action ?? 'goto',
+    url: input.url,
+  }
+}
+
+const browserClickCoordinatesGuidedSchema = z.object({
+  x: z.number().int().min(0).max(10000).describe('视口内横向坐标'),
+  y: z.number().int().min(0).max(10000).describe('视口内纵向坐标'),
+  waitForNavigation: z.boolean().optional().describe('点击后是否等待可能的页面导航完成'),
+})
+
+type BrowserClickCoordinatesGuidedInput = z.infer<typeof browserClickCoordinatesGuidedSchema>
+
+function normalizeBrowserClickCoordinatesGuided(
+  input: BrowserClickCoordinatesGuidedInput
+): {
+  x: number
+  y: number
+  waitForNavigation?: boolean
+} {
+  return {
+    x: input.x,
+    y: input.y,
+    waitForNavigation: input.waitForNavigation,
+  }
+}
+
 /** 对 inspect/query 得到的 target 执行点击或填充。 */
 const browserPerformTargetAction: VelaTool<{
   action: 'click' | 'fill'
@@ -51,6 +159,26 @@ const browserPerformTargetAction: VelaTool<{
     }),
   permissions: ['network'],
   capabilities: BrowserControlCapability,
+  surfaces: {
+    guided: {
+      description:
+        '用紧凑参数点击或填充当前页面元素；直接传 css/text/name/attributes，不需要嵌套 target。',
+      schema: browserPerformTargetActionGuidedSchema,
+      normalize: normalizeBrowserPerformTargetActionGuided,
+    },
+    preset: {
+      description: '点击当前页面元素，直接传 CSS selector；需要 fill 或多线索定位时切到 guided/direct。',
+      schema: z.object({
+        css: z.string().min(1).max(1000).describe('要点击的元素 CSS selector'),
+      }),
+      normalize: (input) => ({
+        action: 'click',
+        target: {
+          css: input.css,
+        },
+      }),
+    },
+  },
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   execute: async ({ action, target, value }, ctx) => {
@@ -91,6 +219,23 @@ const browserNavigatePage: VelaTool<{
     }),
   permissions: ['network'],
   capabilities: BrowserControlCapability,
+  surfaces: {
+    preset: {
+      description: '跳转到指定 URL。',
+      schema: z.object({
+        url: z.string().min(1).max(2048).describe('要跳转到的 URL'),
+      }),
+      normalize: (input) => ({
+        action: 'goto',
+        url: input.url,
+      }),
+    },
+    guided: {
+      description: '控制页面导航；提供 url 时默认 goto，也可传 back/forward/reload。',
+      schema: browserNavigatePageGuidedSchema,
+      normalize: normalizeBrowserNavigatePageGuided,
+    },
+  },
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   execute: async ({ action, url }, ctx): Promise<BrowserPageNavigationResult> => {
@@ -225,6 +370,25 @@ const browserMoveMouse: VelaTool<{
   }),
   permissions: ['network', 'input:control'],
   capabilities: BrowserControlCapability,
+  surfaces: {
+    preset: {
+      description: '按当前浏览器视口坐标单击页面。',
+      schema: z.object({
+        x: z.number().int().min(0).max(10000).describe('视口内横向坐标'),
+        y: z.number().int().min(0).max(10000).describe('视口内纵向坐标'),
+      }),
+      normalize: (input) => ({
+        x: input.x,
+        y: input.y,
+      }),
+    },
+    guided: {
+      description:
+        '按当前浏览器视口坐标点击页面；保留 waitForNavigation，隐藏按钮和多击等低频字段。',
+      schema: browserClickCoordinatesGuidedSchema,
+      normalize: normalizeBrowserClickCoordinatesGuided,
+    },
+  },
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
   execute: async ({ x, y }, ctx): Promise<BrowserMoveMouseResult> => {

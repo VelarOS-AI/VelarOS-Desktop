@@ -1,7 +1,7 @@
-import { constants } from 'node:fs'
-import { access } from 'node:fs/promises'
+import { constants, type Dirent } from 'node:fs'
+import { access, readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { basename, isAbsolute, join } from 'node:path'
+import { basename, dirname, isAbsolute, join } from 'node:path'
 
 import { app } from 'electron'
 import { execa } from 'execa'
@@ -19,6 +19,7 @@ import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper
 import type { ShellEnvService } from '../../../storage/core/ShellEnv'
 
 const DarwinApplicationSearchTimeoutMs = 2_500
+const DarwinApplicationDirectoryScanDepth = 2
 const MissingPathErrorCodes = new Set(['ENOENT', 'ENOTDIR'])
 
 function isMissingPathError(error: unknown): boolean {
@@ -51,7 +52,7 @@ class DefaultEditorStore {
     return this.cachedOptions
   }
 
-  /** 加载所有编辑器定义，并过滤掉不可用的非系统编辑器。 */
+  /** 加载所有编辑器定义，并过滤掉不可显示或不可用的编辑器。 */
   private async loadDefaultEditors(): Promise<SystemDefaultEditorOption[]> {
     const shellEnv = await this.loadShellEnv()
     const options = await Promise.all(
@@ -60,7 +61,7 @@ class DefaultEditorStore {
       )
     )
 
-    return options.filter((option) => option.id === SystemDefaultEditorSystemId || option.available)
+    return options.filter((option) => option.id !== SystemDefaultEditorSystemId && option.available)
   }
 
   /** 检查单个编辑器是否可用，并尽量读取图标。 */
@@ -128,7 +129,107 @@ class DefaultEditorStore {
       }
     }
 
+    const scannedPath = await this.findDarwinApplicationInSearchRoots(
+      bundleName,
+      applicationName,
+      Array.from(new Set(candidatePaths.map((candidatePath) => dirname(candidatePath))))
+    )
+    if (scannedPath) {
+      return scannedPath
+    }
+
     return this.findDarwinApplicationWithMetadata(bundleName)
+  }
+
+  /** 在常见应用目录内浅层扫描应用包，覆盖 Toolbox/自定义子目录安装。 */
+  private async findDarwinApplicationInSearchRoots(
+    bundleName: string,
+    applicationName: string,
+    searchRoots: string[]
+  ): Promise<Nullable<string>> {
+    for (const searchRoot of searchRoots) {
+      const match = await this.findDarwinApplicationInDirectory(
+        searchRoot,
+        bundleName,
+        applicationName,
+        0
+      )
+      if (match) {
+        return match
+      }
+    }
+
+    return null
+  }
+
+  /** 在目录内查找应用包；优先精确匹配，其次接受同名前缀应用。 */
+  private async findDarwinApplicationInDirectory(
+    directory: string,
+    bundleName: string,
+    applicationName: string,
+    depth: number
+  ): Promise<Nullable<string>> {
+    let entries: Dirent[]
+    try {
+      entries = await readdir(directory, { withFileTypes: true })
+    } catch (error) {
+      if (!isMissingPathError(error)) {
+        this.log.debug('扫描默认编辑器应用目录失败', { directory, error })
+      }
+      return null
+    }
+
+    let prefixMatch: Nullable<string> = null
+    const childDirectories: string[] = []
+
+    for (const entry of entries) {
+      const entryPath = join(directory, entry.name)
+      const isDirectoryLike = entry.isDirectory() || entry.isSymbolicLink()
+      if (!isDirectoryLike) {
+        continue
+      }
+
+      if (entry.name === bundleName) {
+        return entryPath
+      }
+
+      if (this.isDarwinApplicationBundleNameMatch(entry.name, applicationName)) {
+        prefixMatch ??= entryPath
+        continue
+      }
+
+      if (depth < DarwinApplicationDirectoryScanDepth && !entry.name.endsWith('.app')) {
+        childDirectories.push(entryPath)
+      }
+    }
+
+    if (prefixMatch) {
+      return prefixMatch
+    }
+
+    for (const childDirectory of childDirectories) {
+      const match = await this.findDarwinApplicationInDirectory(
+        childDirectory,
+        bundleName,
+        applicationName,
+        depth + 1
+      )
+      if (match) {
+        return match
+      }
+    }
+
+    return null
+  }
+
+  private isDarwinApplicationBundleNameMatch(bundleName: string, applicationName: string): boolean {
+    const normalizedBundleName = bundleName.toLowerCase()
+    const normalizedApplicationName = applicationName.toLowerCase()
+
+    return (
+      normalizedBundleName.endsWith('.app') &&
+      normalizedBundleName.startsWith(normalizedApplicationName)
+    )
   }
 
   /** 通过 macOS metadata 搜索应用包。 */
@@ -196,7 +297,7 @@ class DefaultEditorStore {
   /** 读取应用/命令图标并转成 data URL。 */
   private async loadIconDataUrl(path: string): Promise<Nullable<string>> {
     try {
-      const icon = await app.getFileIcon(path, { size: 'normal' })
+      const icon = await app.getFileIcon(path, { size: 'large' })
       return icon.isEmpty() ? null : icon.toDataURL()
     } catch (error) {
       this.log.debug('读取默认编辑器图标失败', { path, error })

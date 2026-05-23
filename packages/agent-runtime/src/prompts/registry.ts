@@ -13,6 +13,11 @@ type PromptSegmentSource =
   | 'user'
   | 'inline'
 
+interface PromptBudgetOptions {
+  profile: string
+  maxChars: number
+}
+
 interface PromptRenderContext {
   /** 可覆盖身份段。 */
   identity?: string
@@ -235,6 +240,7 @@ class SegmentRegistry {
 
 export { SegmentRegistry }
 export type {
+  PromptBudgetOptions,
   PromptCompositionResult,
   PromptContribution,
   PromptRenderContext,

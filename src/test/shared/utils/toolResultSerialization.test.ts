@@ -162,19 +162,22 @@ test('serializeToolResultForModel removes UI-only approval notices', () => {
       message: '全局自动批准已允许这次按需能力请求。',
       approvedAt: 123,
     },
-    userActionCard: {
-      id: 'user-action-card:browser:123',
-      title: '开启 Browser Use',
-      description: '当前任务需要浏览器插件。',
-      tone: 'warning',
-      icon: 'plugin',
-      blocking: true,
-      createdAt: 123,
-    },
+    userActionCards: [
+      {
+        id: 'user-action-card:browser:123',
+        title: '开启 Browser Use',
+        description: '当前任务需要浏览器插件。',
+        tone: 'warning',
+        icon: 'plugin',
+        blocking: true,
+        actions: [],
+        createdAt: 123,
+      },
+    ],
   })
   const parsed = deserializeSerializedToolResult(serialized) as Record<string, unknown>
 
   assert.equal(parsed.ok, true)
   assert.equal(parsed.capabilityAutoApprovalNotice, undefined)
-  assert.equal(parsed.userActionCard, undefined)
+  assert.equal(parsed.userActionCards, undefined)
 })

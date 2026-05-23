@@ -62,7 +62,7 @@ test('estimateContextUsage treats JSON-heavy tool output more conservatively tha
   assert.ok(usage.estimatedTokens > oldEstimate)
 })
 
-test('estimateContextUsage surfaces oversized request payload pressure even with a large context window', () => {
+test('estimateContextUsage uses total context tokens as the primary percent', () => {
   const history = [
     {
       role: 'tool',
@@ -91,7 +91,7 @@ test('estimateContextUsage surfaces oversized request payload pressure even with
 
   assert.ok(usage.tokenPercent < 75)
   assert.ok(usage.payloadPercent >= 75)
-  assert.equal(usage.percent, usage.payloadPercent)
+  assert.equal(usage.percent, usage.tokenPercent)
 })
 
 test('estimateContextUsage adds multimodal overhead without counting raw base64 payload size', () => {

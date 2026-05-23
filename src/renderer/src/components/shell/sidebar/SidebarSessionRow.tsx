@@ -200,7 +200,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
           />
         ) : (
           <span className={styles.sessionTitleWrap}>
-            <Text className={styles.sessionTitle} truncate>
+            <Text className={styles.sessionTitle}>
               {displayTitle}
             </Text>
             {session.kind === 'dev' && (

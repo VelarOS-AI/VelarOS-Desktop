@@ -23,8 +23,19 @@ export const DEFAULT_WORKBENCH_PREFERENCES: WorkbenchPreferences = {
 }
 
 export const WORKBENCH_PREFERENCES_CHANGED_EVENT = 'velaros:workbench-preferences-changed'
+export const WORKBENCH_PROJECT_GIT_SETTINGS_CHANGED_EVENT =
+  'velaros:workbench-project-git-settings-changed'
 
 const STORAGE_KEY = 'velaros.workbench.preferences.v1'
+const PROJECT_GIT_SETTINGS_STORAGE_KEY = 'velaros.workbench.projectGitSettings.v1'
+
+export interface WorkbenchProjectGitSettings {
+  gitSshKeyPath: string
+}
+
+export const DEFAULT_WORKBENCH_PROJECT_GIT_SETTINGS: WorkbenchProjectGitSettings = {
+  gitSshKeyPath: '',
+}
 
 const WorkbenchThemes = new Set<WorkbenchThemeId>(['light', 'classic', 'graphite', 'darcula'])
 const WorkbenchDensities = new Set<WorkbenchDensity>(['compact', 'balanced', 'comfortable'])
@@ -115,4 +126,66 @@ export function getWorkbenchPreferencesStyle(preferences: WorkbenchPreferences):
     '--workbench-editor-font-size': `${preferences.editorFontSize}px`,
     '--workbench-editor-line-height': `${preferences.editorLineHeight}px`,
   } as CSSProperties
+}
+
+export function normalizeWorkbenchProjectGitSettings(
+  settings: Partial<WorkbenchProjectGitSettings> | undefined
+): WorkbenchProjectGitSettings {
+  return {
+    gitSshKeyPath: settings?.gitSshKeyPath?.trim() ?? '',
+  }
+}
+
+function readProjectGitSettingsStore(
+  storage: Storage = window.localStorage
+): Record<string, Partial<WorkbenchProjectGitSettings>> {
+  try {
+    const raw = storage.getItem(PROJECT_GIT_SETTINGS_STORAGE_KEY)
+    if (!raw) {
+      return {}
+    }
+
+    const parsed = JSON.parse(raw)
+    return isObject(parsed) ? (parsed as Record<string, Partial<WorkbenchProjectGitSettings>>) : {}
+  } catch (error) {
+    log.warn('工作台项目 Git 设置读取失败', { error })
+    return {}
+  }
+}
+
+export function readWorkbenchProjectGitSettings(
+  projectRoot: LooseOptional<string>,
+  storage: Storage = window.localStorage
+): WorkbenchProjectGitSettings {
+  if (!projectRoot) {
+    return DEFAULT_WORKBENCH_PROJECT_GIT_SETTINGS
+  }
+
+  return normalizeWorkbenchProjectGitSettings(readProjectGitSettingsStore(storage)[projectRoot])
+}
+
+export function saveWorkbenchProjectGitSettings(
+  projectRoot: string,
+  settings: WorkbenchProjectGitSettings,
+  storage: Storage = window.localStorage,
+  target: Window = window
+): void {
+  const normalized = normalizeWorkbenchProjectGitSettings(settings)
+  const store = readProjectGitSettingsStore(storage)
+
+  storage.setItem(
+    PROJECT_GIT_SETTINGS_STORAGE_KEY,
+    JSON.stringify({
+      ...store,
+      [projectRoot]: normalized,
+    })
+  )
+  target.dispatchEvent(
+    new CustomEvent(WORKBENCH_PROJECT_GIT_SETTINGS_CHANGED_EVENT, {
+      detail: {
+        projectRoot,
+        settings: normalized,
+      },
+    })
+  )
 }

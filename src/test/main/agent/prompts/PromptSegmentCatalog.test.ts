@@ -8,6 +8,59 @@ import {
   type RuntimePromptSnapshot,
 } from '@velaros/agent-runtime'
 
+function createToolSummary(name: string): { name: string; description: string } {
+  return {
+    name,
+    description: `${name} capability.`,
+  }
+}
+
+function createToolCategorySummary(
+  id: string,
+  label: string,
+  tools: string[]
+): RuntimePromptSnapshot['toolCapabilityCategories'][number] {
+  return {
+    id,
+    label,
+    description: `${label} tools.`,
+    enabled: true,
+    requiresExplicitEnable: id !== 'general',
+    tools: tools.map(createToolSummary),
+    hiddenToolCount: 0,
+  }
+}
+
+const defaultGeneralToolCategory = createToolCategorySummary('general', '通用能力', [
+  'list_available_tools',
+  'view_tool_map',
+  'list_inactive_plugins',
+  'show_user_action_cards',
+  'enable_tool_categories',
+  'disable_tool_categories',
+  'switch_tool_surface_profile',
+  'switch_run_profile',
+  'search_conversation_history',
+  'read_evidence',
+  'read_tool_payload',
+  'search_terminal_output',
+  'retrieve_chat_context',
+])
+
+const workspaceToolCategories = [
+  createToolCategorySummary('workspace-inspect', '工作区检索', [
+    'velaros_workspace_status',
+    'velaros_workspace_list_files',
+    'velaros_workspace_search',
+    'velaros_workspace_read',
+  ]),
+  createToolCategorySummary('workspace-edit', '工作区修改', [
+    'velaros_workspace_prepare_edit',
+    'velaros_workspace_diff',
+    'velaros_workspace_apply_edit',
+  ]),
+]
+
 function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): RuntimePromptSnapshot {
   return {
     locale: 'zh-CN',
@@ -15,7 +68,6 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     agentSurfaceId: 'chat',
     workflowType: 'chat',
     thinkingDepth: 'balanced',
-    developmentModeActive: false,
     developerContext: null,
     browserModeActive: false,
     browserUrl: null,
@@ -28,22 +80,9 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     visibleRoots: ['[session] /tmp/session'],
     hiddenRootCount: 0,
     toolCategories: ['general', 'browser'],
-    toolCapabilityCategories: [
-      {
-        id: 'general',
-        label: '通用能力',
-        description: '轻量通用工具。',
-        enabled: true,
-        requiresExplicitEnable: false,
-        tools: [
-          {
-            name: 'dynamic_reader',
-            description: 'Read current runtime data.',
-          },
-        ],
-        hiddenToolCount: 0,
-      },
-    ],
+    toolSurfaceProfile: 'guided',
+    runProfile: 'balanced',
+    toolCapabilityCategories: [defaultGeneralToolCategory],
     requestableToolCapabilityCategories: [
       {
         id: 'office',
@@ -87,32 +126,32 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
   }
 }
 
-test('createRuntimePromptSegments injects development P0 tool quality guidance only in development mode', () => {
-  const productionRegistry = new PromptRegistry(createRuntimePromptSegments(createSnapshot()))
-  const productionSegment = productionRegistry
+test('createRuntimePromptSegments injects P0 tool quality guidance only in dev console', () => {
+  const chatRegistry = new PromptRegistry(createRuntimePromptSegments(createSnapshot()))
+  const chatSegment = chatRegistry
     .compose()
     .dynamicParts.find((part) => part.id === 'runtime.development-tool-quality-p0')
 
-  assert.equal(productionSegment, undefined)
+  assert.equal(chatSegment, undefined)
 
-  const developmentRegistry = new PromptRegistry(
-    createRuntimePromptSegments(createSnapshot({ developmentModeActive: true }))
+  const devConsoleRegistry = new PromptRegistry(
+    createRuntimePromptSegments(createSnapshot({ agentSurfaceId: 'dev-console' }))
   )
-  const developmentSegment = developmentRegistry
+  const devConsoleSegment = devConsoleRegistry
     .compose()
     .dynamicParts.find((part) => part.id === 'runtime.development-tool-quality-p0')
 
-  assert.ok(developmentSegment)
-  assert.match(developmentSegment.text, /开发环境 P0/)
-  assert.match(developmentSegment.text, /工具\/系统能力需要优化/)
-  assert.match(developmentSegment.text, /停止原任务/)
-  assert.match(developmentSegment.text, /禁止替代工具、shell、脚本/)
-  assert.match(developmentSegment.text, /统一注册\/分发\/参数校验\/错误包装/)
-  assert.match(developmentSegment.text, /非阻断/)
-  assert.match(developmentSegment.text, /主动审计系统提示词质量/)
-  assert.match(developmentSegment.text, /包括但不限于/)
-  assert.match(developmentSegment.text, /提示词优化建议/)
-  assert.match(developmentSegment.text, /问题位置\/类型、影响、修改建议和预期收益/)
+  assert.ok(devConsoleSegment)
+  assert.match(devConsoleSegment.text, /DEV 控制台 P0/)
+  assert.match(devConsoleSegment.text, /工具\/系统能力需要优化/)
+  assert.match(devConsoleSegment.text, /停止原任务/)
+  assert.match(devConsoleSegment.text, /禁止替代工具、shell、脚本/)
+  assert.match(devConsoleSegment.text, /统一注册\/分发\/参数校验\/错误包装/)
+  assert.match(devConsoleSegment.text, /非阻断/)
+  assert.match(devConsoleSegment.text, /主动审计系统提示词质量/)
+  assert.match(devConsoleSegment.text, /包括但不限于/)
+  assert.match(devConsoleSegment.text, /提示词优化建议/)
+  assert.match(devConsoleSegment.text, /问题位置\/类型、影响、修改建议和预期收益/)
 })
 
 test('createRuntimePromptSegments only injects plan maintenance after explicit plan intent', () => {
@@ -148,6 +187,26 @@ test('createRuntimePromptSegments injects dynamic tool capability map', () => {
   assert.match(capabilityMap.text, /view_tool_map/)
   assert.match(capabilityMap.text, /enable_tool_categories/)
   assert.match(capabilityMap.text, /\[动态检索句柄]/)
+})
+
+test('createRuntimePromptSegments keeps tiny budget free of tool workflow manuals', () => {
+  const composition = new PromptRegistry(
+    createRuntimePromptSegments(createSnapshot({ runProfile: 'tiny' }))
+  ).compose()
+
+  assert.equal(
+    composition.dynamicParts.find((part) => part.id === 'runtime.tool-capability-map'),
+    undefined
+  )
+
+  const budget = composition.dynamicParts.find(
+    (part) => part.id === 'runtime.run-profile'
+  )
+  assert.equal(budget, undefined)
+
+  const session = composition.dynamicParts.find((part) => part.id === 'runtime.session')
+  assert.ok(session)
+  assert.equal(session.text, '输出语言：简体中文。')
 })
 
 test('createRuntimePromptSegments injects selected capability labels from composer menu', () => {
@@ -490,6 +549,7 @@ test('createRuntimePromptSegments encourages batched work and final-only validat
         sessionRoot: '/tmp/session',
         activeWorkspaceRoot: '/tmp/project',
         activeWorkspaceRootSource: 'user',
+        toolCapabilityCategories: [defaultGeneralToolCategory, ...workspaceToolCategories],
         modifiedCount: 2,
         modifiedCountIsAcknowledged: true,
         verificationStatus: '通过',
@@ -540,6 +600,7 @@ test('createRuntimePromptSegments injects a general execution workflow for codin
         sessionRoot: '/tmp/session',
         activeWorkspaceRoot: '/tmp/project',
         activeWorkspaceRootSource: 'user',
+        toolCapabilityCategories: [defaultGeneralToolCategory, ...workspaceToolCategories],
       })
     )
   )
@@ -550,7 +611,7 @@ test('createRuntimePromptSegments injects a general execution workflow for codin
   assert.ok(toolMap)
   assert.match(toolMap.text, /Agent 工具执行链路/)
   assert.match(toolMap.text, /工作区写改/)
-  assert.match(toolMap.text, /Context OS 检索/)
+  assert.match(toolMap.text, /动态上下文/)
 })
 
 test('createRuntimePromptSegments injects project and self-iteration workflows when available', () => {

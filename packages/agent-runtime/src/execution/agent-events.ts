@@ -50,6 +50,8 @@ class ExecAgentEvents {
             contextWindow: (toNullable(event.payload.roleRuntimeModel?.contextWindow)),
             allowedTools: event.payload.allowedTools,
             enabledToolCategories: event.payload.enabledToolCategories,
+            toolSchemaTelemetry: event.payload.toolSchemaTelemetry,
+            runProfileTelemetry: event.payload.runProfileTelemetry,
             promptSegmentCount: event.payload.promptSegments.length,
             skippedPromptSegmentCount: event.payload.skippedPromptSegments.length,
             messageCount: event.payload.messages.length,

@@ -5,6 +5,8 @@ import type {
   AgentSurfaceId,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
+  RunProfileSelectionId,
+  ToolSurfaceProfileId,
 } from '@shared/types'
 import type { ChatInputQueuedDraft } from '@components/chat/composer/chatInputTypes'
 import { useLatest } from '@hooks/generic'
@@ -13,7 +15,9 @@ import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
 export interface QueuedComposerDraft extends ChatInputQueuedDraft {
   orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
+  runProfile: RunProfileSelectionId
   selectedSkillIds: string[]
+  toolSurfaceProfile: ToolSurfaceProfileId
   workbenchActionRunId: Nullable<string>
   agentSurfaceId: Nullable<AgentSurfaceId>
   developerContext: Nullable<AgentDeveloperContext>
@@ -25,7 +29,9 @@ interface EnqueueQueuedComposerDraftInput {
   files: readonly File[]
   orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
+  runProfile: RunProfileSelectionId
   selectedSkillIds: readonly string[]
+  toolSurfaceProfile: ToolSurfaceProfileId
   workbenchActionRunId: Nullable<string>
   agentSurfaceId: Nullable<AgentSurfaceId>
   developerContext: Nullable<AgentDeveloperContext>
@@ -85,7 +91,9 @@ export function useQueuedComposerDrafts({
         files: [...input.files],
         orchestratorMode: input.orchestratorMode,
         promptFeatures: input.promptFeatures,
+        runProfile: input.runProfile,
         selectedSkillIds: [...input.selectedSkillIds],
+        toolSurfaceProfile: input.toolSurfaceProfile,
         workbenchActionRunId: input.workbenchActionRunId,
         agentSurfaceId: input.agentSurfaceId,
         developerContext: input.developerContext,

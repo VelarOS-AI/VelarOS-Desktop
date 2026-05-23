@@ -132,6 +132,58 @@ test('chat context usage accepts runtime context window overrides', () => {
   assert.equal(snapshot.contextWindow, 200_000)
 })
 
+test('chat context usage uses tool schema telemetry instead of tool count fallback', () => {
+  const runtimeMessages: DebugModelMessage[] = [
+    {
+      role: 'user',
+      content: '读取当前工具 schema 遥测。',
+    },
+  ]
+  const turnContext = createTurnContext(runtimeMessages)
+  turnContext.allowedTools = ['compact_tool', 'direct_tool']
+  turnContext.enabledToolCategories = ['general']
+  turnContext.toolSchemaTelemetry = {
+    currentProfile: 'preset',
+    baselineProfile: 'direct',
+    currentSerializedChars: 120,
+    baselineSerializedChars: 1_600,
+    savedChars: 1_480,
+    overheadChars: 0,
+    savedPercent: 92.5,
+    currentEstimatedTokens: 30,
+    baselineEstimatedTokens: 400,
+    savedTokens: 370,
+  }
+
+  const snapshot = buildChatContextUsageSnapshot({
+    messages: [createChatMessage('user', 'hello', 1)],
+    turnContexts: [turnContext],
+    selectedModel: 'gpt-5.4',
+    systemPromptAppend: 'fallback system prompt',
+  })
+  const expected = estimateContextUsage('gpt-5.4', 'runtime system prompt', runtimeMessages, {
+    extraContext: {
+      allowedTools: turnContext.allowedTools,
+      enabledToolCategories: turnContext.enabledToolCategories,
+      toolSchemaTelemetry: turnContext.toolSchemaTelemetry,
+    },
+    extraEstimatedChars: 120,
+    extraEstimatedTokens: 30,
+  })
+  const fallback = estimateContextUsage('gpt-5.4', 'runtime system prompt', runtimeMessages, {
+    extraContext: {
+      allowedTools: turnContext.allowedTools,
+      enabledToolCategories: turnContext.enabledToolCategories,
+    },
+    extraEstimatedChars: turnContext.allowedTools.length * 800,
+    extraEstimatedTokens: Math.ceil((turnContext.allowedTools.length * 800) / 4),
+  })
+
+  assert.ok(snapshot)
+  assert.equal(snapshot.estimatedChars, expected.estimatedChars)
+  assert.ok(snapshot.estimatedChars < fallback.estimatedChars)
+})
+
 test('chat context usage uses persisted runtime estimate after restoring a session', () => {
   const visibleMessages = Array.from({ length: 20 }, (_, index) =>
     createChatMessage(

@@ -82,7 +82,7 @@ test('compactHistory keeps the largest recent window that fits the target budget
   )
 })
 
-test('compactHistory uses raw payload pressure even when token window looks roomy', () => {
+test('compactHistory uses total context tokens instead of raw payload pressure', () => {
   const history = [
     ...createLargeUserTurn('turn-1', 100_000),
     ...createLargeUserTurn('turn-2', 100_000),
@@ -95,10 +95,10 @@ test('compactHistory uses raw payload pressure even when token window looks room
     contextWindow: 1_000_000,
   })
 
-  assert.equal(compaction.compacted, true)
+  assert.equal(compaction.compacted, false)
   assert.ok(compaction.estimatedBefore.tokenPercent < 75)
   assert.ok(compaction.estimatedBefore.payloadPercent >= 75)
-  assert.ok(compaction.estimatedAfter.percent <= compaction.targetPercent)
+  assert.equal(compaction.estimatedBefore.percent, compaction.estimatedBefore.tokenPercent)
 })
 
 test('compactHistory emits structured summary sections for key decisions and verification state', () => {
@@ -216,6 +216,7 @@ test('compactHistory preserves structured carryover across later compaction pass
 })
 
 test('compactHistory does not recycle boilerplate instructions as progress', () => {
+  const compactOptions = { contextWindow: 50_000 }
   const firstHistory = [
     ...createAnnotatedTurn(
       'older-1',
@@ -225,7 +226,12 @@ test('compactHistory does not recycle boilerplate instructions as progress', () 
     ...Array.from({ length: 56 }, (_, index) => createVerboseTurn(`older-${index + 2}`)).flat(),
     ...createLargeUserTurn('latest-1', 380_000),
   ]
-  const firstCompaction = helper.compactHistory(model, systemPrompt, firstHistory)
+  const firstCompaction = helper.compactHistory(
+    model,
+    systemPrompt,
+    firstHistory,
+    compactOptions
+  )
 
   assert.equal(firstCompaction.compacted, true)
 
@@ -238,7 +244,12 @@ test('compactHistory does not recycle boilerplate instructions as progress', () 
     ),
     ...createLargeUserTurn('latest-2', 390_000),
   ]
-  const secondCompaction = helper.compactHistory(model, systemPrompt, secondHistory)
+  const secondCompaction = helper.compactHistory(
+    model,
+    systemPrompt,
+    secondHistory,
+    compactOptions
+  )
   const summary = extractText(secondCompaction.history[0] as ModelMessage)
 
   assert.equal(secondCompaction.compacted, true)

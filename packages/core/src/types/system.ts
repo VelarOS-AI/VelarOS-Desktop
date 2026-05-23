@@ -185,6 +185,10 @@ export interface SystemPromptConfig {
   segmentOverrides: PromptSegmentOverride[]
 }
 
+export interface SystemGitConfig {
+  sshKeyPath: string
+}
+
 export interface SystemConfig {
   agentExperienceMode: AgentExperienceMode
   thinkingDepth: ThinkingDepth
@@ -196,6 +200,7 @@ export interface SystemConfig {
   teamModelMatrix: TeamModelMatrix
   disabledToolNames: string[]
   projectDiscovery: SystemProjectDiscoveryConfig
+  git: SystemGitConfig
   skills: SystemSkillsConfig
   prompt: SystemPromptConfig
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
@@ -782,8 +787,13 @@ export interface SystemWorkspaceGitFileActionRequest extends SystemSessionReques
   path: string
 }
 
+export interface WorkspaceGitRemoteActionOptions {
+  sshKeyPath?: string
+}
+
 export interface SystemWorkspaceGitActionRequest extends SystemSessionRequest {
   action: WorkspaceGitRemoteAction
+  sshKeyPath?: string
 }
 
 /** 在指定绝对路径（如自迭代 worktree）下读取 Git 摘要。 */
@@ -903,6 +913,11 @@ export interface SystemFileChangePreviewResult {
   path: string
   created: boolean
   rolledBack: boolean
+  /**
+   * false means the diff snapshot is display-only. This happens for previews
+   * restored from persisted cache after the live workspace transaction is gone.
+   */
+  revertAvailable?: boolean
   beforeContent: string
   afterContent: string
 }

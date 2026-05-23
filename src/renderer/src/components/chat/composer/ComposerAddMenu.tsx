@@ -1,8 +1,7 @@
 import React, { Fragment, useState } from 'react'
 import {
-  CaretDownIcon,
+  BrainIcon,
   CaretRightIcon,
-  CheckIcon,
   FileCodeIcon,
   FlaskIcon,
   FlowArrowIcon,
@@ -14,27 +13,34 @@ import {
   ShieldCheckIcon,
   SlidersHorizontalIcon,
   UsersThreeIcon,
+  WrenchIcon,
 } from '@phosphor-icons/react'
-import type { CSSProperties, ReactElement, ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 
 import {
   BubbleTooltip,
   Button,
-  CascadingMenu,
-  type CascadingMenuRenderProps,
-  type CascadingMenuSubmenuLayout,
   IconButton,
   SettingsPanelDialog,
   Switch,
   Text,
 } from '@velaros/ui-foundation'
 
+import { RunProfileSelectionIds } from '@shared/constants/runProfiles'
+import { ToolSurfaceProfileIds } from '@shared/constants/toolSurfaceProfiles'
 import type {
   AgentExperienceMode,
   ChatPromptFeatureId,
+  RunProfileSelectionId,
   SessionPermissionApprovalMode,
   ThinkingDepth,
+  ToolSurfaceProfileId,
 } from '@shared/types'
+import {
+  BusinessCascadingMenu,
+  BusinessCascadingMenuItem,
+  BusinessCascadingSubmenuSection,
+} from '@components/business/menu'
 import type { MessageKey } from '@/i18n'
 
 import type {
@@ -55,31 +61,43 @@ import {
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
-function ComposerAddMenuSubmenuSection({
-  menu,
-  submenuWidth,
-  header,
-  hideHeader,
-  children,
+function ComposerMenuHelpIcon({
+  content,
 }: {
-  menu: CascadingMenuRenderProps
-  submenuWidth: string
-  header: ReactNode
-  /** inline 堆叠在主项下方时，标题与触发行重复，由主面板承担语义 */
-  hideHeader?: boolean
-  children: ReactNode
+  content: string
 }): ReactElement {
   return (
-    <div
-      {...menu.getSubmenuPanelProps({
-        style: {
-          '--cascading-menu-submenu-width': submenuWidth,
-        } as CSSProperties,
-      })}
+    <BubbleTooltip
+      content={content}
+      ariaLabel={content}
+      side="top"
+      align="center"
+      sideOffset={8}
     >
-      {!hideHeader ? <div className={menu.classes.header}>{header}</div> : null}
-      <div className={menu.classes.sectionList}>{children}</div>
-    </div>
+      <span
+        className={styles.composerMenuHelpButton}
+        tabIndex={0}
+        onClick={(event) => event.stopPropagation()}
+        onPointerDown={(event) => event.stopPropagation()}
+      >
+        <QuestionMarkIcon size={10} weight="bold" />
+      </span>
+    </BubbleTooltip>
+  )
+}
+
+function ComposerMenuItemBody({
+  label,
+  help,
+}: {
+  label: ReactNode
+  help?: string
+}): ReactElement {
+  return (
+    <span className={styles.composerMenuItemBody}>
+      <Text className={styles.composerMenuItemBodyLabel}>{label}</Text>
+      {help ? <ComposerMenuHelpIcon content={help} /> : null}
+    </span>
   )
 }
 
@@ -95,8 +113,6 @@ export interface ComposerAddMenuMenuProps {
   activeSubmenuId: Nullable<ComposerSubmenuId>
   onActiveSubmenuChangeFromCascading: (submenuId: Nullable<string>) => void
   onCloseSubmenus: () => void
-  /** flyout 表示面板向右展开；inline 表示堆叠在主菜单下方。 */
-  submenuLayout?: CascadingMenuSubmenuLayout
 }
 
 export interface ComposerAddMenuAttachmentsProps {
@@ -125,6 +141,18 @@ export interface ComposerAddMenuExecutionProps {
   updateThinkingDepth: (strategy: ThinkingDepth) => void
 }
 
+export interface ComposerAddMenuToolSurfaceProps {
+  showToolSurfaceControl: boolean
+  toolSurfaceProfile: ToolSurfaceProfileId
+  updateToolSurfaceProfile: (profile: ToolSurfaceProfileId) => void
+}
+
+export interface ComposerAddMenuRunProfileProps {
+  showRunProfileControl: boolean
+  runProfile: RunProfileSelectionId
+  updateRunProfile: (profile: RunProfileSelectionId) => void
+}
+
 export interface ComposerAddMenuFeaturesProps {
   showPromptFeatureToggles: boolean
   showPluginsSubmenu: boolean
@@ -149,6 +177,8 @@ export interface ComposerAddMenuProps {
   menu: ComposerAddMenuMenuProps
   attachments: ComposerAddMenuAttachmentsProps
   execution: ComposerAddMenuExecutionProps
+  toolSurface: ComposerAddMenuToolSurfaceProps
+  runProfile: ComposerAddMenuRunProfileProps
   orchestrator: ComposerAddMenuOrchestratorProps
   features: ComposerAddMenuFeaturesProps
 }
@@ -161,7 +191,6 @@ export function ComposerAddMenu({
     activeSubmenuId,
     onActiveSubmenuChangeFromCascading,
     onCloseSubmenus,
-    submenuLayout = 'flyout',
   },
   attachments: { showAddFilesItem, onSelectFilesClick },
   execution: {
@@ -176,6 +205,12 @@ export function ComposerAddMenu({
     updateAgentExperienceMode,
     updatePermissionApprovalMode,
     updateThinkingDepth,
+  },
+  toolSurface: { showToolSurfaceControl, toolSurfaceProfile, updateToolSurfaceProfile },
+  runProfile: {
+    showRunProfileControl,
+    runProfile,
+    updateRunProfile,
   },
   orchestrator: {
     showOrchestratorToggle,
@@ -203,8 +238,7 @@ export function ComposerAddMenu({
   },
 }: ComposerAddMenuProps): ReactElement {
   const [fullAccessConfirmOpen, setFullAccessConfirmOpen] = useState(false)
-  const isInlineSubmenus = submenuLayout === 'inline'
-  const SubmenuDisclosureIcon = isInlineSubmenus ? CaretDownIcon : CaretRightIcon
+  const SubmenuDisclosureIcon = CaretRightIcon
   const agentExperienceTitle =
     agentExperienceMode === 'team' || teamModeAvailable
       ? t('settings.agentExperienceTeam')
@@ -252,7 +286,7 @@ export function ComposerAddMenu({
 
   return (
     <>
-      <CascadingMenu
+      <BusinessCascadingMenu
         open={menuOpen}
         onOpenChange={onMenuOpenChange}
         activeSubmenuId={activeSubmenuId}
@@ -260,11 +294,9 @@ export function ComposerAddMenu({
         onCloseSubmenus={onCloseSubmenus}
         anchorClassName={styles.composerMenuAnchor}
         className={styles.composerMenuContent}
-        submenuLayout={submenuLayout}
         side="top"
         align="start"
         sideOffset={8}
-        submenuAlign="bottom"
         anchor={({ getAnchorProps }) => (
           <IconButton
             {...getAnchorProps<HTMLButtonElement>({
@@ -359,23 +391,10 @@ export function ComposerAddMenu({
                     data-selected={isOrchestratorModeActive ? 'true' : undefined}
                   >
                     <FlowArrowIcon size={14} />
-                    <Text className={menu.classes.itemLabel}>{t('chat.composerOrchestratorMode')}</Text>
-                    <BubbleTooltip
-                      content={t('chat.composerOrchestratorModeHint')}
-                      ariaLabel={t('chat.composerOrchestratorModeHint')}
-                      side="top"
-                      align="center"
-                      sideOffset={8}
-                    >
-                      <span
-                        className={styles.composerMenuHelpButton}
-                        tabIndex={0}
-                        onClick={(event) => event.stopPropagation()}
-                        onPointerDown={(event) => event.stopPropagation()}
-                      >
-                        <QuestionMarkIcon size={11} weight="bold" />
-                      </span>
-                    </BubbleTooltip>
+                    <ComposerMenuItemBody
+                      label={t('chat.composerOrchestratorMode')}
+                      help={t('chat.composerOrchestratorModeHint')}
+                    />
                     <Switch
                       size="sm"
                       tone="neutral"
@@ -396,8 +415,47 @@ export function ComposerAddMenu({
                     })}
                     disabled={disabled}
                   >
+                    <BrainIcon size={14} />
+                    <ComposerMenuItemBody
+                      label={t('settings.thinkingDepthLabel')}
+                      help={t('settings.thinkingDepthHint')}
+                    />
+                    <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
+                  </Button>
+                ) : null
+              case 'tool-surface':
+                return showToolSurfaceControl ? (
+                  <Button
+                    variant="ghost"
+                    size="block"
+                    {...menu.getSubmenuTriggerProps<HTMLButtonElement>('tool-surface', {
+                      className: menu.classes.item,
+                    })}
+                    disabled={disabled}
+                  >
+                    <WrenchIcon size={14} />
+                    <ComposerMenuItemBody
+                      label={t('chat.composerToolSurface')}
+                      help={t('chat.composerToolSurfaceHint')}
+                    />
+                    <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
+                  </Button>
+                ) : null
+              case 'run-profile':
+                return showRunProfileControl ? (
+                  <Button
+                    variant="ghost"
+                    size="block"
+                    {...menu.getSubmenuTriggerProps<HTMLButtonElement>('run-profile', {
+                      className: menu.classes.item,
+                    })}
+                    disabled={disabled}
+                  >
                     <SlidersHorizontalIcon size={14} />
-                    <Text className={menu.classes.itemLabel}>{t('settings.thinkingDepthLabel')}</Text>
+                    <ComposerMenuItemBody
+                      label={t('chat.composerRunProfile')}
+                      help={t('chat.composerRunProfileHint')}
+                    />
                     <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
                   </Button>
                 ) : null
@@ -476,46 +534,40 @@ export function ComposerAddMenu({
           </div>
 
           {activeSubmenuId === 'tests' && !!manualTestPrompts.length && (
-            <ComposerAddMenuSubmenuSection
+            <BusinessCascadingSubmenuSection
               menu={menu}
-              submenuWidth={isInlineSubmenus ? '100%' : '18rem'}
-              hideHeader={isInlineSubmenus}
+              submenuWidth="18rem"
               header={t('chat.composerTestCount', { count: manualTestPrompts.length })}
             >
               {manualTestPrompts.map((option) => (
-                <Button
-                  variant="ghost"
-                  size="block"
+                <BusinessCascadingMenuItem
+                  menu={menu}
                   key={option.id}
-                  className={menu.classes.item}
                   title={option.description || option.title}
                   onClick={() => handleSelectManualTestPrompt(option)}
                   disabled={disabled}
                 >
                   <span className={menu.classes.icon}>{getManualTestPromptIcon(option.id)}</span>
                   <Text className={menu.classes.itemLabel}>{option.title}</Text>
-                </Button>
+                </BusinessCascadingMenuItem>
               ))}
-            </ComposerAddMenuSubmenuSection>
+            </BusinessCascadingSubmenuSection>
           )}
 
           {showExecutionModeControl && activeSubmenuId === 'thinking-depth' && (
-            <ComposerAddMenuSubmenuSection
+            <BusinessCascadingSubmenuSection
               menu={menu}
-              submenuWidth={isInlineSubmenus ? '100%' : '13rem'}
-              hideHeader={isInlineSubmenus}
+              submenuWidth="13rem"
               header={t('settings.thinkingDepthLabel')}
             >
               {thinkingDepthOptions.map((option) => {
                 const selected = option.value === thinkingDepth
 
                 return (
-                  <Button
-                    variant="ghost"
-                    size="block"
+                  <BusinessCascadingMenuItem
+                    menu={menu}
                     key={option.value}
-                    className={menu.classes.item}
-                    data-selected={selected ? 'true' : undefined}
+                    selected={selected}
                     onClick={() => {
                       updateThinkingDepth(option.value)
                       menu.close()
@@ -523,30 +575,26 @@ export function ComposerAddMenu({
                     disabled={disabled}
                   >
                     <Text className={menu.classes.itemLabel}>{option.label}</Text>
-                    {selected && <CheckIcon size={10} className={menu.classes.check} />}
-                  </Button>
+                  </BusinessCascadingMenuItem>
                 )
               })}
-            </ComposerAddMenuSubmenuSection>
+            </BusinessCascadingSubmenuSection>
           )}
 
           {showPermissionControl && activeSubmenuId === 'permissions' && (
-            <ComposerAddMenuSubmenuSection
+            <BusinessCascadingSubmenuSection
               menu={menu}
-              submenuWidth={isInlineSubmenus ? '100%' : '15rem'}
-              hideHeader={isInlineSubmenus}
+              submenuWidth="15rem"
               header={t('chat.composerPermissions')}
             >
               {permissionOptions.map((option) => {
                 const selected = option.value === permissionApprovalMode
 
                 return (
-                  <Button
-                    variant="ghost"
-                    size="block"
+                  <BusinessCascadingMenuItem
+                    menu={menu}
                     key={option.value}
-                    className={menu.classes.item}
-                    data-selected={selected ? 'true' : undefined}
+                    selected={selected}
                     title={option.title}
                     onClick={() => {
                       handlePermissionSelect(option.value, menu.close)
@@ -563,31 +611,87 @@ export function ComposerAddMenu({
                     >
                       {option.label}
                     </Text>
-                    {selected && <CheckIcon size={10} className={menu.classes.check} />}
-                  </Button>
+                  </BusinessCascadingMenuItem>
                 )
               })}
-            </ComposerAddMenuSubmenuSection>
+            </BusinessCascadingSubmenuSection>
+          )}
+
+          {showToolSurfaceControl && activeSubmenuId === 'tool-surface' && (
+            <BusinessCascadingSubmenuSection
+              menu={menu}
+              submenuWidth="15rem"
+              header={t('chat.composerToolSurface')}
+            >
+              {ToolSurfaceProfileIds.map((profile) => {
+                const selected = profile === toolSurfaceProfile
+                const labelKey = `chat.composerToolSurface_${profile}` as MessageKey
+                const hintKey = `chat.composerToolSurface_${profile}_hint` as MessageKey
+
+                return (
+                  <BusinessCascadingMenuItem
+                    menu={menu}
+                    key={profile}
+                    selected={selected}
+                    title={t(hintKey)}
+                    onClick={() => {
+                      updateToolSurfaceProfile(profile)
+                      menu.close()
+                    }}
+                    disabled={disabled}
+                  >
+                    <Text className={menu.classes.itemLabel}>{t(labelKey)}</Text>
+                  </BusinessCascadingMenuItem>
+                )
+              })}
+            </BusinessCascadingSubmenuSection>
+          )}
+
+          {showRunProfileControl && activeSubmenuId === 'run-profile' && (
+            <BusinessCascadingSubmenuSection
+              menu={menu}
+              submenuWidth="15rem"
+              header={t('chat.composerRunProfile')}
+            >
+              {RunProfileSelectionIds.map((profile) => {
+                const selected = profile === runProfile
+                const labelKey = `chat.composerRunProfile_${profile}` as MessageKey
+                const hintKey = `chat.composerRunProfile_${profile}_hint` as MessageKey
+
+                return (
+                  <BusinessCascadingMenuItem
+                    menu={menu}
+                    key={profile}
+                    selected={selected}
+                    title={t(hintKey)}
+                    onClick={() => {
+                      updateRunProfile(profile)
+                      menu.close()
+                    }}
+                    disabled={disabled}
+                  >
+                    <Text className={menu.classes.itemLabel}>{t(labelKey)}</Text>
+                  </BusinessCascadingMenuItem>
+                )
+              })}
+            </BusinessCascadingSubmenuSection>
           )}
 
           {showSkillsSubmenu && activeSubmenuId === 'skills' && (
-            <ComposerAddMenuSubmenuSection
+            <BusinessCascadingSubmenuSection
               menu={menu}
-              submenuWidth={isInlineSubmenus ? '100%' : 'var(--chat-input-menu-skill-width)'}
-              hideHeader={isInlineSubmenus}
+              submenuWidth="var(--chat-input-menu-skill-width)"
               header={t('chat.composerSkillCount', { count: availableSkills.length })}
             >
               {availableSkills.map((skill) => {
                 const selected = selectedSkillIdSet.has(skill.id)
 
                 return (
-                  <Button
-                    variant="ghost"
-                    size="block"
+                  <BusinessCascadingMenuItem
+                    menu={menu}
                     key={skill.id}
-                    className={menu.classes.item}
                     data-skill-item="true"
-                    data-selected={selected ? 'true' : undefined}
+                    selected={selected}
                     title={skill.description || skill.label}
                     onClick={() => updateSelectedSkill(skill.id, !selected)}
                     disabled={disabled}
@@ -596,22 +700,18 @@ export function ComposerAddMenu({
                       <FileCodeIcon size={13} weight="fill" />
                     </span>
                     <Text className={menu.classes.itemLabel}>{skill.label}</Text>
-                    {selected && <CheckIcon size={10} className={menu.classes.check} />}
-                  </Button>
+                  </BusinessCascadingMenuItem>
                 )
               })}
-            </ComposerAddMenuSubmenuSection>
+            </BusinessCascadingSubmenuSection>
           )}
 
           {showPromptFeatureToggles && activeSubmenuId === 'plugins' && (
-            <div
-              {...menu.getSubmenuPanelProps({
-                className: composerOfficeDetailOpen ? menu.classes.allowOverflowPanel : undefined,
-              })}
+            <BusinessCascadingSubmenuSection
+              menu={menu}
+              className={composerOfficeDetailOpen ? menu.classes.allowOverflowPanel : undefined}
+              header={t('chat.composerPluginCount')}
             >
-              {!isInlineSubmenus ? (
-                <div className={menu.classes.header}>{t('chat.composerPluginCount')}</div>
-              ) : null}
               {ChatPromptFeatureOptions.map((option) => {
                 const Icon = option.icon
                 const selected =
@@ -620,82 +720,71 @@ export function ComposerAddMenu({
                     : selectedPromptFeatures.has(option.id)
 
                 return (
-                  <Button
-                    variant="ghost"
-                    size="block"
+                  <BusinessCascadingMenuItem
+                    menu={menu}
                     key={option.id}
-                    className={menu.classes.item}
                     data-plugin-id={option.id}
-                    data-selected={selected ? 'true' : undefined}
+                    selected={selected}
+                    icon={
+                      <span className={menu.classes.icon}>
+                        <Icon size={14} weight="fill" />
+                      </span>
+                    }
+                    label={t(option.labelKey)}
                     onPointerEnter={() => setComposerOfficeDetailOpen(option.id === 'office')}
                     onClick={() => handleTogglePluginFeature(option.id)}
                     disabled={disabled}
-                  >
-                    <span className={menu.classes.icon}>
-                      <Icon size={14} weight="fill" />
-                    </span>
-                    <Text className={menu.classes.itemLabel}>{t(option.labelKey)}</Text>
-                    {selected && <CheckIcon size={11} className={menu.classes.check} />}
-                    {option.id === 'office' && (
+                    trailing={
+                      option.id === 'office' ? (
                       <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
-                    )}
-                  </Button>
+                      ) : undefined
+                    }
+                  />
                 )
               })}
               {composerOfficeDetailOpen && (
-                <div
-                  {...menu.getSubmenuPanelProps({
-                    className: menu.classes.nestedSubmenuPanel,
-                    style: {
-                      '--cascading-menu-submenu-width': isInlineSubmenus ? '100%' : '11rem',
-                    } as CSSProperties,
-                  })}
+                <BusinessCascadingSubmenuSection
+                  menu={menu}
+                  className={menu.classes.nestedSubmenuPanel}
+                  placementLevel={2}
+                  submenuWidth="11rem"
+                  header={t('chat.composerPluginOfficeIncludes')}
                 >
-                  {!isInlineSubmenus ? (
-                    <div className={menu.classes.header}>
-                      {t('chat.composerPluginOfficeIncludes')}
-                    </div>
-                  ) : null}
-                  <div className={menu.classes.sectionList}>
-                    {OfficePromptFeatureOptions.map((option) => {
-                      const Icon = option.icon
-                      const selected = option.featureIds.some((featureId: ChatPromptFeatureId) =>
-                        selectedPromptFeatures.has(featureId)
-                      )
-                      const selectedViaAll = selectedPromptFeatures.has('office')
-                      const active = selected || selectedViaAll
+                  {OfficePromptFeatureOptions.map((option) => {
+                    const Icon = option.icon
+                    const selected = option.featureIds.some((featureId: ChatPromptFeatureId) =>
+                      selectedPromptFeatures.has(featureId)
+                    )
+                    const selectedViaAll = selectedPromptFeatures.has('office')
+                    const active = selected || selectedViaAll
 
-                      return (
-                        <Button
-                          key={option.id}
-                          variant="ghost"
-                          size="block"
-                          className={menu.classes.item}
-                          data-plugin-id={option.id}
-                          data-selected={active ? 'true' : undefined}
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            updatePromptFeatureGroup(option, selectedViaAll || !selected)
-                          }}
-                          disabled={disabled}
-                        >
-                          <span className={menu.classes.icon}>
-                            <Icon size={13} weight="fill" />
-                          </span>
-                          <Text className={menu.classes.itemLabel}>{t(option.labelKey)}</Text>
-                          {active && <CheckIcon size={10} className={menu.classes.check} />}
-                        </Button>
-                      )
-                    })}
-                  </div>
-                </div>
+                    return (
+                      <BusinessCascadingMenuItem
+                        key={option.id}
+                        menu={menu}
+                        data-plugin-id={option.id}
+                        selected={active}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          updatePromptFeatureGroup(option, selectedViaAll || !selected)
+                        }}
+                        disabled={disabled}
+                      >
+                        <span className={menu.classes.icon}>
+                          <Icon size={13} weight="fill" />
+                        </span>
+                        <Text className={menu.classes.itemLabel}>{t(option.labelKey)}</Text>
+                      </BusinessCascadingMenuItem>
+                    )
+                  })}
+                </BusinessCascadingSubmenuSection>
               )}
-            </div>
+            </BusinessCascadingSubmenuSection>
           )}
           </>
           )
         }}
-      </CascadingMenu>
+      </BusinessCascadingMenu>
       <SettingsPanelDialog
         open={fullAccessConfirmOpen}
         onOpenChange={setFullAccessConfirmOpen}

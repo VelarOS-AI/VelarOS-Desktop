@@ -437,6 +437,6 @@ export function estimateContextUsage(
     contextWindow,
     tokenPercent,
     payloadPercent,
-    percent: Math.max(tokenPercent, payloadPercent),
+    percent: tokenPercent,
   }
 }

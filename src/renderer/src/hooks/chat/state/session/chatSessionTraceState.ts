@@ -76,6 +76,8 @@ export function appendAssistantRaw(
         messages: [],
         allowedTools: [],
         enabledToolCategories: [],
+        toolSchemaTelemetry: null,
+        runProfileTelemetry: null,
         clientRequest: null,
         assistantResponse: payload.content,
       },

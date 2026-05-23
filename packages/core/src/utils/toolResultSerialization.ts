@@ -83,7 +83,7 @@ function cloneToolResult(
     if (
       key === 'systemToolSuggestion' ||
       key === 'capabilityAutoApprovalNotice' ||
-      key === 'userActionCard' ||
+      key === 'userActionCards' ||
       key === 'workspaceSwitchSuggestion' ||
       key === 'workspaceAutoApprovalNotice'
     ) {

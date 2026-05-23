@@ -1,9 +1,9 @@
-import { createAskUserTool } from '../../../execution/domain/AskUserTool'
 import { createRequestConfirmationTool } from '../../../execution/domain/ConfirmationTool'
 
 import {
   disableToolCategories,
   enableToolCategories,
+  listAvailableTools,
   listInactivePlugins,
   viewToolMap,
 } from './Categories'
@@ -15,8 +15,10 @@ import {
   searchTerminalOutput,
 } from './ContextRetrieval'
 import { getPlan, updatePlan } from './Plans'
+import { switchRunProfile } from './RunProfiles'
 import { suggestSystemToolInstall } from './SystemUtility'
-import { showUserActionCard } from './UserActionCard'
+import { switchToolSurfaceProfile } from './ToolSurfaceProfiles'
+import { showUserActionCards } from './UserActionCard'
 
 /**
  * 通用内置工具集合。
@@ -25,12 +27,14 @@ import { showUserActionCard } from './UserActionCard'
  * 用户确认以及系统工具安装申请。
  */
 export const builtinTools = {
+  /** 列出当前上下文真实可见工具。 */
+  list_available_tools: listAvailableTools,
   /** 查看当前对话可用工具的完整地图。 */
   view_tool_map: viewToolMap,
   /** 查询当前未开启插件。 */
   list_inactive_plugins: listInactivePlugins,
-  /** 展示通用用户动作卡片，可由模型决定阻塞或非阻塞。 */
-  show_user_action_card: showUserActionCard,
+  /** 展示通用用户动作卡片组，可由模型决定阻塞或非阻塞。 */
+  show_user_action_cards: showUserActionCards,
   /** 按需取回压缩历史中的会话/工具 payload。 */
   retrieve_chat_context: retrieveChatContext,
   /** 搜索较早的可见聊天记录。 */
@@ -51,8 +55,10 @@ export const builtinTools = {
   get_plan: getPlan,
   /** 请求用户批准安装缺失的系统命令。 */
   suggest_system_tool_install: suggestSystemToolInstall,
+  /** 切换当前执行使用的工具模式复杂度。 */
+  switch_tool_surface_profile: switchToolSurfaceProfile,
+  /** 切换当前执行使用的综合运行模式。 */
+  switch_run_profile: switchRunProfile,
   /** 通用确认工具，由 execution 域创建。 */
   request_confirmation: createRequestConfirmationTool(),
-  /** 通用询问用户工具，由 execution 域创建。 */
-  ask_user: createAskUserTool(),
 }

@@ -7,20 +7,17 @@
  */
 import type { ReactElement, ReactNode, RefObject } from 'react'
 
-import type { CascadingMenuSubmenuLayout } from '@velaros/ui-foundation'
-
 import { ChatComposer, type ChatComposerControl } from '@components/chat/composer/ChatComposer'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
-import type { ChatConversationState } from '@components/chat/conversation/layout/ChatConversationPane'
+import type {
+  ChatConversationPaneProps,
+  ChatConversationState,
+} from '@components/chat/conversation/layout/ChatConversationPane'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
 
 interface ChatSessionPaneSurfaceProps {
   composerControl: ChatComposerControl
   composerDensity?: 'default' | 'compact'
-  /**
-   * 覆盖加号菜单布局；未传时紧凑密度或侧栏为 inline。窄条与 `dialog` 内在 `ChatInput` 内与模型菜单一并自动 inline。
-   */
-  composerAddMenuSubmenuLayout?: CascadingMenuSubmenuLayout
   conversation: ChatConversationState
   isLanding: boolean
   landingSideLayout?: 'default' | 'center'
@@ -33,11 +30,7 @@ interface ChatSessionPaneSurfaceProps {
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
-  onResolveConfirmation?: (
-    approved: boolean,
-    rejectionMessage?: LooseOptional<string>,
-    options?: { confirmationCardId?: LooseOptional<string> }
-  ) => void
+  onResolveConfirmation?: ChatConversationPaneProps['onResolveConfirmation']
   onSubmitInput?: (answer: string) => void | Promise<void>
   onRewindToMessage?: (messageId: string) => Promise<void>
   onTranslateThinkingBlock?: (request: {
@@ -51,7 +44,6 @@ interface ChatSessionPaneSurfaceProps {
 export function ChatSessionPaneSurface({
   composerControl,
   composerDensity = 'default',
-  composerAddMenuSubmenuLayout,
   conversation,
   isLanding,
   landingSideLayout = 'default',
@@ -70,17 +62,7 @@ export function ChatSessionPaneSurface({
   onTranslateThinkingBlock,
   onDismissStickyDockItem,
 }: ChatSessionPaneSurfaceProps): ReactElement {
-  const addMenuSubmenuLayout =
-    composerAddMenuSubmenuLayout ??
-    (composerDensity === 'compact' || variant === 'side' ? 'inline' : 'flyout')
-
-  const composer = (
-    <ChatComposer
-      control={composerControl}
-      density={composerDensity}
-      addMenuSubmenuLayout={addMenuSubmenuLayout}
-    />
-  )
+  const composer = <ChatComposer control={composerControl} density={composerDensity} />
 
   return (
     <ChatConversationSurface

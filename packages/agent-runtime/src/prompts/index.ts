@@ -5,6 +5,7 @@ export {
   BuiltInPromptCatalog as PromptCatalog,
 } from './catalog'
 export type {
+  PromptBudgetOptions,
   PromptCompositionResult,
   PromptContribution,
   PromptRenderContext,
@@ -28,7 +29,7 @@ export {
   createRolePromptSegment,
   createRuntimePromptSegments,
   createSkillPromptSegment,
-  createThinkingDepthPromptSegment,
   createTextPromptSegment,
+  createThinkingDepthPromptSegment,
   PromptSegmentPriority,
 } from './segments'

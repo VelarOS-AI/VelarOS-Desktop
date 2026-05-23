@@ -6,6 +6,7 @@ import type { SystemWorkspaceFilesChangedEvent } from '@shared/types'
 
 import type { WorkspaceRuntime } from '../bootstrap/RuntimeTypes'
 import { typedIpc } from '../ipc/TypedIpc'
+import { storagePathService } from '../storage/core/PathService'
 
 import { CommandHelper } from './storage/commands/Helpers'
 import { CommandRunner } from './storage/commands/Runner'
@@ -64,7 +65,9 @@ function createWorkspaceRuntime(): WorkspaceRuntime {
   // kernelRegistry 必须在 verificationService 之前声明：verificationService 的
   // lazy script detector 闭包里会引用 workspaceKernelRegistry，原本依赖 TDZ
   // 兼容性才能不报错；提前声明让阅读顺序与执行顺序一致，也便于未来加 strict 选项。
-  const workspaceTransactionPreviewCache = new WorkspaceTransactionPreviewCache()
+  const workspaceTransactionPreviewCache = new WorkspaceTransactionPreviewCache(
+    storagePathService.getFileChangeSnapshotPath()
+  )
 
   const workspaceKernelRegistry = new WorkspaceKernelRegistry(
     workspacePaths,

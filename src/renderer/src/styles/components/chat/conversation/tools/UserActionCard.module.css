@@ -1,0 +1,148 @@
+@reference "../../../../../index.css";
+
+.card :global(.velar-action-card-body) {
+  align-items: flex-start;
+}
+
+.card :global(.velar-action-card-title),
+.card :global(.velar-action-card-description) {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.card :global(.velar-action-card-title) {
+  line-height: 1.35;
+}
+
+.inputPanel {
+  @apply grid gap-2;
+  margin-top: 8px;
+}
+
+.inputTextarea {
+  min-height: 68px;
+}
+
+.inputActions {
+  @apply flex items-center justify-end gap-1.5;
+}
+
+.formStack,
+.formGrid {
+  @apply grid;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.formGrid {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+
+.formField {
+  @apply grid min-w-0;
+  gap: 5px;
+}
+
+.formLabelRow {
+  @apply flex min-w-0 items-center gap-2;
+}
+
+.formLabel {
+  min-width: 0;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.formRequired {
+  flex: 0 0 auto;
+  color: var(--status-red);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.formTextarea {
+  min-height: 78px;
+}
+
+.formHelp,
+.formError {
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.formHelp {
+  color: var(--text-tertiary);
+}
+
+.formError {
+  color: var(--status-red);
+}
+
+.formOptionGroup {
+  @apply grid;
+  gap: 7px;
+}
+
+.formOptionRow,
+.formCheckboxRow {
+  @apply flex min-w-0 items-start gap-2;
+  color: var(--text-secondary);
+}
+
+.formOptionText {
+  @apply grid min-w-0;
+  gap: 2px;
+}
+
+.formOptionLabel {
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 560;
+  line-height: 1.25;
+}
+
+.formOptionDescription {
+  color: var(--text-tertiary);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.timeoutTrack {
+  @apply overflow-hidden;
+  height: 2px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background: rgba(17, 17, 17, 0.08);
+}
+
+.timeoutFill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--action-card-accent, var(--status-blue));
+  transform-origin: left center;
+  animation-name: user-action-timeout-fill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes user-action-timeout-fill {
+  from {
+    transform: scaleX(1);
+  }
+
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timeoutFill {
+    animation: none;
+  }
+}

@@ -4,8 +4,6 @@ import { StyleUtils } from '@utils'
 
 import {
   Button,
-  CascadingMenu,
-  type CascadingMenuRenderProps,
   HoverRevealRow,
   ScrollArea,
   Stack,
@@ -14,6 +12,11 @@ import {
 import { areBrowserSiteUrlsEquivalent } from '@utils/browser/browserAddress.utils'
 import { useI18n } from '@/i18n'
 
+import {
+  BusinessCascadingMenu,
+  type BusinessCascadingMenuRenderProps,
+  BusinessCascadingMenuSelectedIndicator,
+} from '../menu'
 import {
   getTopBarControlMainButtonClassName,
   getTopBarControlMainClassName,
@@ -160,7 +163,9 @@ export function WorkspaceSessionFlyout({
     )
   }
 
-  const renderSessionRootItem = (menu: CascadingMenuRenderProps): Nullable<ReactElement> => {
+  const renderSessionRootItem = (
+    menu: BusinessCascadingMenuRenderProps
+  ): Nullable<ReactElement> => {
     if (!activeSessionRoot) {
       return null
     }
@@ -206,7 +211,7 @@ export function WorkspaceSessionFlyout({
               {label}
             </span>
             {activeSessionRootSelected && (
-              <CheckIcon size={12} weight="bold" className={menu.classes.check} />
+              <BusinessCascadingMenuSelectedIndicator menu={menu} size={12} />
             )}
           </Button>
         )}
@@ -214,7 +219,7 @@ export function WorkspaceSessionFlyout({
     )
   }
 
-  const renderFlatWorkspaceItems = (menu: CascadingMenuRenderProps): ReactNode => (
+  const renderFlatWorkspaceItems = (menu: BusinessCascadingMenuRenderProps): ReactNode => (
     <>
       {renderSessionRootItem(menu)}
 
@@ -266,7 +271,7 @@ export function WorkspaceSessionFlyout({
                 >
                   {sourceLabel}
                 </span>
-                {selected && <CheckIcon size={12} weight="bold" className={menu.classes.check} />}
+                {selected && <BusinessCascadingMenuSelectedIndicator menu={menu} size={12} />}
               </Button>
             )}
           </HoverRevealRow>
@@ -321,7 +326,7 @@ export function WorkspaceSessionFlyout({
                 >
                   {sourceLabel}
                 </span>
-                {active && <CheckIcon size={12} weight="bold" className={menu.classes.check} />}
+                {active && <BusinessCascadingMenuSelectedIndicator menu={menu} size={12} />}
               </Button>
             )}
           </HoverRevealRow>
@@ -336,7 +341,7 @@ export function WorkspaceSessionFlyout({
 
   if (!shouldUseGroupedLayout) {
     return (
-      <CascadingMenu
+      <BusinessCascadingMenu
         open={open}
         onOpenChange={setFlyoutOpen}
         activeSubmenuId={null}
@@ -365,12 +370,12 @@ export function WorkspaceSessionFlyout({
             {error && <p className={styles.errorText}>{error}</p>}
           </div>
         )}
-      </CascadingMenu>
+      </BusinessCascadingMenu>
     )
   }
 
   return (
-    <CascadingMenu
+    <BusinessCascadingMenu
       open={open}
       onOpenChange={setFlyoutOpen}
       activeSubmenuId={selectedDetailKind}
@@ -486,11 +491,7 @@ export function WorkspaceSessionFlyout({
                                   {label}
                                 </span>
                                 {active && (
-                                  <CheckIcon
-                                    size={12}
-                                    weight="bold"
-                                    className={menu.classes.check}
-                                  />
+                                  <BusinessCascadingMenuSelectedIndicator menu={menu} size={12} />
                                 )}
                               </Button>
                             )}
@@ -535,11 +536,7 @@ export function WorkspaceSessionFlyout({
                                   {label}
                                 </span>
                                 {selected && (
-                                  <CheckIcon
-                                    size={12}
-                                    weight="bold"
-                                    className={menu.classes.check}
-                                  />
+                                  <BusinessCascadingMenuSelectedIndicator menu={menu} size={12} />
                                 )}
                               </Button>
                             )}
@@ -552,6 +549,6 @@ export function WorkspaceSessionFlyout({
           )}
         </>
       )}
-    </CascadingMenu>
+    </BusinessCascadingMenu>
   )
 }

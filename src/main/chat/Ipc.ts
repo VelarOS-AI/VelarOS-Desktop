@@ -51,7 +51,7 @@ class ChatIpc extends IpcEndpoint {
     this.handleRaw(
       IpcChannel.Execution_ProvideInput,
       (_event, payload: ExecutionProvideInputRequest): void => {
-        // ask_user 等等待输入的工具通过这个通道恢复执行。
+        // 等待输入的执行通过这个通道恢复；模型侧统一使用用户动作卡表单。
         this.chatService.handleProvideInput(payload)
       }
     )

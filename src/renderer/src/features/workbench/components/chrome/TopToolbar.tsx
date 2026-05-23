@@ -24,6 +24,7 @@ import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 export interface TopToolbarProps {
   gitSessionId: string
   gitRefreshKey: string
+  gitSshKeyPath?: string
   hasGitRepository: boolean
   hasUnsavedOpenTabs: boolean
   gitControlVariant?: WorkspaceGitCommitControlVariant
@@ -43,6 +44,7 @@ export interface TopToolbarProps {
 export function WorkbenchTopLeading({
   gitSessionId,
   gitRefreshKey,
+  gitSshKeyPath,
   hasGitRepository,
   hasUnsavedOpenTabs,
   gitControlVariant,
@@ -52,6 +54,7 @@ export function WorkbenchTopLeading({
   TopToolbarProps,
   | 'gitSessionId'
   | 'gitRefreshKey'
+  | 'gitSshKeyPath'
   | 'hasGitRepository'
   | 'hasUnsavedOpenTabs'
   | 'gitControlVariant'
@@ -67,6 +70,7 @@ export function WorkbenchTopLeading({
           <WorkspaceGitCommitControl
             sessionId={gitSessionId}
             refreshKey={gitRefreshKey}
+            gitSshKeyPath={gitSshKeyPath}
             disabled={hasUnsavedOpenTabs}
             variant={gitControlVariant ?? 'branch-menu-actions'}
             onRepositoryChanged={onRepositoryChanged}

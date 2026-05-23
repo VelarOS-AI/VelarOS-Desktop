@@ -180,7 +180,7 @@ test('ToolBroker executes workers with isolated session and coding tracker', asy
           'workspace-execute',
         ],
         allowedTools: [
-          'ask_user',
+          'show_user_action_cards',
           'velaros_workspace_read',
           'velaros_workspace_apply_edit',
           'run_command',
@@ -248,10 +248,10 @@ test('ToolBroker executes workers with isolated session and coding tracker', asy
       },
     } as never,
     {
-      names: ['ask_user', 'velaros_workspace_read', 'velaros_workspace_apply_edit', 'run_command'],
+      names: ['show_user_action_cards', 'velaros_workspace_read', 'velaros_workspace_apply_edit', 'run_command'],
       getDescriptor: (toolName: string) => {
         const categoryIdByTool = {
-          ask_user: 'general',
+          show_user_action_cards: 'general',
           velaros_workspace_read: 'workspace-inspect',
           velaros_workspace_apply_edit: 'workspace-edit',
           run_command: 'workspace-execute',
@@ -315,7 +315,7 @@ test('ToolBroker executes workers with isolated session and coding tracker', asy
     sessionId: 'parent-session::team-worker::mutate',
     roleId: 'coder',
     allowedToolCategories: ['general', 'workspace-inspect', 'workspace-edit'],
-    allowedTools: ['ask_user', 'velaros_workspace_read', 'velaros_workspace_apply_edit'],
+    allowedTools: ['show_user_action_cards', 'velaros_workspace_read', 'velaros_workspace_apply_edit'],
     readScopes: ['workspace'],
     writeScope: 'workspace',
     workspaceTarget: {
@@ -370,7 +370,7 @@ test('ToolBroker executes browser workers with browser-only tool scope', async (
         skillDescriptors: [],
         enabledToolCategories: ['general', 'browser', 'memory', 'knowledge'],
         allowedTools: [
-          'ask_user',
+          'show_user_action_cards',
           'enter_browser_site',
           'browser_inspect_page',
           'browser_write_file',
@@ -439,7 +439,7 @@ test('ToolBroker executes browser workers with browser-only tool scope', async (
     } as never,
     {
       names: [
-        'ask_user',
+        'show_user_action_cards',
         'enter_browser_site',
         'browser_inspect_page',
         'browser_write_file',
@@ -447,7 +447,7 @@ test('ToolBroker executes browser workers with browser-only tool scope', async (
       ],
       getDescriptor: (toolName: string) => {
         const categoryIdByTool = {
-          ask_user: 'general',
+          show_user_action_cards: 'general',
           enter_browser_site: 'browser',
           browser_inspect_page: 'browser',
           browser_write_file: 'browser',
@@ -506,7 +506,7 @@ test('ToolBroker executes browser workers with browser-only tool scope', async (
     'knowledge',
   ])
   assert.deepEqual(result.isolation.allowedTools, [
-    'ask_user',
+    'show_user_action_cards',
     'enter_browser_site',
     'browser_inspect_page',
     'browser_write_file',

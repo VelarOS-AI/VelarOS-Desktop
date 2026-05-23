@@ -80,8 +80,9 @@
 }
 
 .sourceTagBrowser {
-  background: var(--status-blue-soft);
-  color: var(--status-blue);
+  color: var(--brand-chrome-fg);
+  background: var(--brand-chrome-soft-gradient);
+  box-shadow: inset 0 0 0 1px var(--brand-chrome-blue-ring);
 }
 
 .content.content[data-slot='popover-content'] {

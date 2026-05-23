@@ -117,7 +117,6 @@ export function ChatContextUsageIndicator({
     !isPendingAfterRun &&
     !isAutoArmed
   const pressurePercentLabel = formatChatContextUsagePercent(usage.percent)
-  const tokenPercentLabel = formatChatContextUsagePercent(usage.tokenPercent)
   const usedTokenLabel = formatRoundedKNumber(locale, usage.estimatedTokens)
   const totalTokenLabel = formatRoundedKNumber(locale, usage.contextWindow)
   const sessionCostLabel = sessionCostEstimate
@@ -125,7 +124,7 @@ export function ChatContextUsageIndicator({
     : null
   const sessionCostTitle = locale.startsWith('zh') ? '费用' : 'Cost'
   const sessionCostAria = sessionCostLabel ? `, ${sessionCostTitle}: ${sessionCostLabel}` : ''
-  const ringProgress = `${Math.min(100, Math.max(usage.percent, usage.percent > 0 ? 6 : 0))}%`
+  const ringProgress = `${Math.min(100, Math.max(0, usage.percent))}%`
   const actionLabel = canRequestManualCompaction
     ? t('topBar.contextUsageManualReady')
     : isPendingAfterRun
@@ -139,7 +138,7 @@ export function ChatContextUsageIndicator({
             : t('topBar.contextUsageManualUnavailable')
   const ariaLabel = isCompacting
     ? `${t('topBar.contextUsage')}: ${t('topBar.contextUsageCompactingDetail')}, ${t('topBar.contextTokenEstimate')}: ${usedTokenLabel} / ${totalTokenLabel} tokens${sessionCostAria}`
-    : `${t('topBar.contextUsage')}: ${t('topBar.contextUsagePressure')}: ${pressurePercentLabel}, ${t('topBar.contextTokenEstimate')}: ${tokenPercentLabel}, ${usedTokenLabel} / ${totalTokenLabel} tokens${sessionCostAria}`
+    : `${t('topBar.contextUsage')}: ${t('topBar.contextUsagePressure')}: ${pressurePercentLabel}, ${t('topBar.contextTokenEstimate')}: ${usedTokenLabel} / ${totalTokenLabel} tokens${sessionCostAria}`
   const progressStyle = {
     '--usage-progress': ringProgress,
   } as CSSProperties
@@ -167,7 +166,7 @@ export function ChatContextUsageIndicator({
         <div className={styles.tooltipContent}>
           <Text className={styles.tooltipTitle}>{t('topBar.contextUsageEstimate')}</Text>
           <Text className={styles.tooltipMeta}>
-            {t('topBar.contextTokenEstimate')}: {tokenPercentLabel} · {usedTokenLabel} /{' '}
+            {t('topBar.contextTokenEstimate')}: {pressurePercentLabel} · {usedTokenLabel} /{' '}
             {totalTokenLabel} tokens
           </Text>
           {sessionCostLabel ? (

@@ -11,6 +11,7 @@ import type {
   WorkspaceGitLogEntry,
   WorkspaceGitLogOptions,
   WorkspaceGitRemoteActionResult,
+  WorkspaceGitRemoteActionOptions,
   WorkspaceGitRestoreResult,
   WorkspaceGitStatusResult,
 } from '@shared/types'
@@ -137,11 +138,7 @@ class GitStore {
     }
 
     const output = await this.gitCommandRunner.runGit(args)
-    return this.gitParser.createDiffResult(
-      output,!!options.staged,
-      options.path,
-      options.maxChars
-    )
+    return this.gitParser.createDiffResult(output, !!options.staged, options.path, options.maxChars)
   }
 
   /** 获取某个提交的 patch；path 存在时只查看工作区内对应文件。 */
@@ -281,14 +278,16 @@ class GitStore {
   }
 
   /** 对当前分支执行 ff-only pull，并用 autostash 避免本地改动直接阻塞。 */
-  public async updateCurrentBranch(): Promise<WorkspaceGitRemoteActionResult> {
+  public async updateCurrentBranch(
+    options: WorkspaceGitRemoteActionOptions = {}
+  ): Promise<WorkspaceGitRemoteActionResult> {
     const status = await this.getStatus()
     const branch = this.assertCurrentBranch(status)
     if (!status.upstream) {
       throw new AppError('VALIDATION', `当前分支 ${branch} 没有关联的远程跟踪分支。`)
     }
 
-    const output = await this.gitCommandRunner.runGit(['pull', '--ff-only', '--autostash'])
+    const output = await this.gitCommandRunner.runGit(['pull', '--ff-only', '--autostash'], options)
     return {
       action: 'update',
       branch,
@@ -298,11 +297,13 @@ class GitStore {
   }
 
   /** 推送当前分支；没有 upstream 时自动设置到 origin/当前分支名。 */
-  public async uploadCurrentBranch(): Promise<WorkspaceGitRemoteActionResult> {
+  public async uploadCurrentBranch(
+    options: WorkspaceGitRemoteActionOptions = {}
+  ): Promise<WorkspaceGitRemoteActionResult> {
     const status = await this.getStatus()
     const branch = this.assertCurrentBranch(status)
     const args = status.upstream ? ['push'] : ['push', '--set-upstream', 'origin', branch]
-    const output = await this.gitCommandRunner.runGit(args)
+    const output = await this.gitCommandRunner.runGit(args, options)
 
     return {
       action: 'upload',
@@ -317,7 +318,9 @@ class GitStore {
    *
    * 只有传入提交等于 HEAD 时才允许 reset --mixed HEAD~1，避免误撤销更早历史。
    */
-  public async restoreCommitToWorkingTree(commitSha: string): Promise<Nullable<WorkspaceGitRestoreResult>> {
+  public async restoreCommitToWorkingTree(
+    commitSha: string
+  ): Promise<Nullable<WorkspaceGitRestoreResult>> {
     const headCommitSha = await this.getHeadCommitSha()
     if (headCommitSha !== commitSha) {
       return null

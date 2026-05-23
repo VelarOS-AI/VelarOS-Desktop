@@ -27,6 +27,7 @@ import type {
   SystemToolInstallAlternative,
   SystemToolInstallSuggestion,
   ToolCapabilitySchema,
+  ToolSurfaceProfileId,
 } from '@velaros/core/types'
 import { getRelativePathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
@@ -108,9 +109,19 @@ interface OfficeToolContext {
   system: OfficeSystemApi
 }
 
+interface VelaToolSurface<
+  TSurfaceInput extends Record<string, unknown> = Record<string, unknown>,
+  TBaseInput extends Record<string, unknown> = Record<string, unknown>,
+> {
+  description: string
+  schema: z.ZodType<TSurfaceInput>
+  normalize?: (input: TSurfaceInput, ctx: OfficeToolContext) => TBaseInput
+}
+
 interface VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> {
   description: string
   schema: z.ZodType<TInput>
+  surfaces?: Partial<Record<ToolSurfaceProfileId, VelaToolSurface<any, TInput>>>
   permissions: OfficeToolPermission[]
   capabilities?: ToolCapabilitySchema
   isAvailable?: (ctx: OfficeToolContext) => boolean

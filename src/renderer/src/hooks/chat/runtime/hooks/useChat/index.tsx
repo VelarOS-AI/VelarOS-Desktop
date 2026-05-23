@@ -11,6 +11,8 @@ import type {
   ChatSessionContextView,
   MemoryBackgroundJobFinishedEvent,
   StreamExecutionGraphPayload,
+  ToolSurfaceProfileId,
+  UserActionCardResult,
 } from '@shared/types'
 import {
   ContextUsageCompactionPercent,
@@ -78,7 +80,7 @@ interface UseChatReturn {
   resolveConfirmation: (
     approved: boolean,
     rejectionMessage?: LooseOptional<string>,
-    options?: { confirmationCardId?: LooseOptional<string> }
+    options?: { userActionCardResults?: UserActionCardResult[] }
   ) => Promise<void>
   stopStreaming: () => void
   translateThinkingBlock: (request: {
@@ -95,6 +97,8 @@ interface UseChatReturn {
   setSessionThinkingDepth: (strategy: ChatSession['thinkingDepth']) => void
   setSessionAgentExperienceMode: (mode: ChatSession['agentExperienceMode']) => void
   setSessionPermissionApprovalMode: (mode: ChatSession['permissionApprovalMode']) => void
+  setSessionToolSurfaceProfile: (profile: ToolSurfaceProfileId) => void
+  setSessionRunProfile: (profile: ChatSession['runProfile']) => void
   setSessionModel: (model: string, defaultModel: string) => void
   setSessionModelSelection: (
     provider: ChatProviderId,
@@ -150,6 +154,8 @@ type ChatContextSessionSlice = Pick<
   | 'setSessionThinkingDepth'
   | 'setSessionAgentExperienceMode'
   | 'setSessionPermissionApprovalMode'
+  | 'setSessionToolSurfaceProfile'
+  | 'setSessionRunProfile'
   | 'setSessionModel'
   | 'setSessionModelSelection'
   | 'renameSession'
@@ -743,7 +749,9 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
           'dev',
           currentSession.agentExperienceMode,
           currentSession.selectedProvider,
-          currentSession.permissionApprovalMode
+          currentSession.permissionApprovalMode,
+          currentSession.toolSurfaceProfile,
+          currentSession.runProfile
         )
       const isStreaming = event.isStreaming ?? baseSession.isStreaming
       const nextSession: ChatSession = {

@@ -292,7 +292,7 @@ button.sessionFolderMain {
 
 .sessionItem {
   @apply flex w-full items-center gap-1 border-transparent py-0 text-left shadow-none transition-colors;
-  height: var(--shell-sidebar-item-height);
+  min-height: var(--shell-sidebar-item-height);
   padding-inline: 0 var(--shell-sidebar-row-action-padding-end);
   border-radius: var(--shell-sidebar-item-radius);
   -webkit-app-region: no-drag;
@@ -324,7 +324,7 @@ button.sessionFolderMain {
 }
 
 button.sessionMain {
-  height: 100%;
+  min-height: var(--shell-sidebar-item-height);
   gap: var(--shell-sidebar-item-gap);
   padding-inline: var(--shell-sidebar-item-padding-x);
   padding-inline-start: var(--shell-sidebar-session-padding-start);
@@ -332,9 +332,9 @@ button.sessionMain {
 }
 
 .sessionMain {
-  @apply flex min-w-0 flex-1 items-center justify-start rounded-md border-transparent bg-transparent py-1 text-left shadow-none;
+  @apply flex min-w-0 flex-1 items-center justify-start overflow-hidden rounded-md border-transparent bg-transparent py-1 text-left shadow-none;
   width: 100%;
-  height: 100%;
+  min-height: var(--shell-sidebar-item-height);
   gap: var(--shell-sidebar-item-gap);
   padding-inline: var(--shell-sidebar-item-padding-x);
   padding-inline-start: var(--shell-sidebar-session-padding-start);
@@ -351,6 +351,10 @@ button.sessionMain {
   width: var(--shell-sidebar-row-actions-width);
   justify-content: flex-end;
   pointer-events: none;
+}
+
+.sessionItem > .sessionActions {
+  width: var(--shell-sidebar-action-size);
 }
 
 .sessionItem:hover .sessionActions,
@@ -397,7 +401,12 @@ button.sessionAction:hover {
 }
 
 .sessionTitle {
-  @apply flex-1 truncate text-left text-[12px] leading-5;
+  @apply min-w-0 flex-1 overflow-hidden text-left text-[12px] leading-5;
+  display: -webkit-box;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .sessionKindBadge {

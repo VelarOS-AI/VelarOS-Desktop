@@ -25,6 +25,7 @@ import styles from '@/styles/components/debug/toolRenders/plan/PlanToolRender.mo
 
 type PlanToolTone = 'running' | 'success' | 'error'
 type PlanStepTone = 'pending' | 'running' | 'completed' | 'failed' | 'skipped'
+type PlanToolRenderVariant = 'card' | 'plain'
 
 type PlanStepPreview = PlanToolStepPreview
 
@@ -213,9 +214,11 @@ const PlanToolRender = memo(
   ({
     block,
     compact = false,
+    variant = 'card',
   }: {
     block: ToolCallBlock
     compact?: boolean
+    variant?: PlanToolRenderVariant
     sessionId?: string
     planUpdateIndex?: number
   }): React.ReactElement => {
@@ -226,6 +229,43 @@ const PlanToolRender = memo(
     const displayName = getToolDisplayName(block.toolName, locale)
     const hasError = !!block.error
     const currentStep = hasError ? null : getCurrentPlanStep(steps)
+
+    if (variant === 'plain') {
+      return (
+        <section
+          className={cx('plainRoot', tone, compact && 'plainRootCompact')}
+          aria-label={displayName}
+        >
+          <div className={styles.plainHeader}>
+            <span className={styles.plainIcon} aria-hidden="true">
+              <ListChecksIcon size={14} weight="bold" />
+            </span>
+            <div className={styles.plainTitleGroup}>
+              <div className={styles.plainTitleRow}>
+                <Text className={styles.plainTitle}>{displayName}</Text>
+                {currentStep ? (
+                  <Text className={styles.currentHeaderSummary} title={currentStep.title}>
+                    {currentStep.title}
+                  </Text>
+                ) : null}
+              </div>
+              {hasError ? (
+                <Paragraph spacing="none" className={styles.errorText} title={block.error}>
+                  {block.error}
+                </Paragraph>
+              ) : (
+                <PlanToolSubtitle currentStep={currentStep} explanation={explanation} />
+              )}
+            </div>
+          </div>
+          {!hasError && (
+            <div className={styles.plainBody}>
+              <PlanStepsPreview steps={steps} compact={compact} />
+            </div>
+          )}
+        </section>
+      )
+    }
 
     return (
       <ToolDisclosureCard

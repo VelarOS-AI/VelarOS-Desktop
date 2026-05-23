@@ -1,15 +1,15 @@
 import { z } from 'zod'
 
 import {
+  decideToolCategoryAccess,
   DefaultEnabledToolCategories,
   expandWorkspaceBundleInCategoryList,
   ToolCategoryDefinitions,
 } from '@velaros/agent-runtime'
-import { decideToolCategoryAccess } from '@velaros/agent-runtime'
 
 import {
-  getPromptFeatureManifest,
   getPromptFeatureLabel,
+  getPromptFeatureManifest,
   isOfficePromptFeature,
   normalizePromptFeatures,
   PluginPromptFeatures,
@@ -54,6 +54,32 @@ const viewToolMap: VelaTool<Record<string, never>> = {
         toolNames: entry.tools.map((t) => t.name),
       })),
       requestableCategoryIds: requestableCategories.map((entry) => entry.category.id),
+    }
+  },
+}
+
+const listAvailableTools: VelaTool<Record<string, never>> = {
+  description:
+    '列出当前上下文真实可用的工具清单。用户询问“你能用哪些工具/工具列表/有哪些能力”时必须先调用本工具；' +
+    '只能根据返回值回答，不要编造未返回的工具名。本工具只返回名称、类别和简短描述，参数结构以本轮工具 schema 为准。',
+  schema: z.object({}),
+  permissions: [],
+  isConcurrencySafe: () => true,
+  execute: async (_input, ctx) => {
+    const categories = ctx.listToolCategories('enabled')
+
+    return {
+      categories: categories.map((entry) => ({
+        id: entry.category.id,
+        label: entry.category.label,
+        tools: entry.tools.map((tool) => ({
+          name: tool.name,
+          description: tool.description.replace(/\s+/g, ' ').trim(),
+        })),
+      })),
+      toolCount: categories.reduce((count, entry) => count + entry.tools.length, 0),
+      message:
+        '这是当前上下文真实可见的工具清单；若工具不在本返回中，不要声称可用。工具参数请读取本轮工具 schema。',
     }
   },
 }
@@ -290,12 +316,12 @@ function buildCapabilityAutoApprovalNotice(input: {
   }
 }
 
-/** 查询当前未开启插件；展示卡片由 show_user_action_card 负责。 */
+/** 查询当前未开启插件；展示卡片由 show_user_action_cards 负责。 */
 const listInactivePlugins: VelaTool<ListInactivePluginsInput> = {
   description:
     '查询当前对话尚未手动开启的插件和具体描述。此工具只读，不会开启插件，也不会触发自动批准。' +
     '只有任务确实需要缺失插件时再用；例如网页/URL 操作用 browser，Office 产物用 office/document/spreadsheet/presentation/pdf，Widget 可有可无时不要主动推。' +
-    '若需要让用户点击开启，请再调用 show_user_action_card，并由模型自行决定 blocking=true/false 以及卡片文案、图标和动作参数；当前任务必须依赖插件时显式传 blocking=true。',
+    '若需要让用户点击开启，请再调用 show_user_action_cards，并由模型自行决定 blocking=true/false 以及卡片文案、图标和动作参数；当前任务必须依赖插件时显式传 blocking=true。',
   schema: listInactivePluginsSchema,
   permissions: [],
   isConcurrencySafe: () => true,
@@ -305,7 +331,7 @@ const listInactivePlugins: VelaTool<ListInactivePluginsInput> = {
     const plugins = buildPluginEntries(features, enabledFeatures, includeEnabled)
     const inactiveFeatures = plugins
       .filter((plugin) => !plugin.enabled)
-      .map((plugin) => plugin.id as ChatPromptFeatureId)
+      .map((plugin) => plugin.id)
     const suggestedPromptFeatures = selectSuggestedPromptFeatures(intent, inactiveFeatures)
 
     return {
@@ -315,7 +341,7 @@ const listInactivePlugins: VelaTool<ListInactivePluginsInput> = {
       suggestedPromptFeatures,
       message: inactiveFeatures.isEmpty
         ? '当前筛选范围内的插件都已经开启；请直接使用本轮已暴露的具体工具。'
-        : '这些插件尚未开启。若当前任务必须依赖它们，请调用 show_user_action_card 构造用户动作卡片，并显式传 blocking=true；不要尝试自动开启。',
+        : '这些插件尚未开启。若当前任务必须依赖它们，请调用 show_user_action_cards 构造用户动作卡片，并显式传 blocking=true；不要尝试自动开启。',
     }
   },
 }
@@ -325,7 +351,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
   description:
     '向用户申请按需加载非插件工具分类（categories）。获批后，对应工具的完整定义出现在本轮工具列表/schema；不要用本工具返回值当作参数手册。' +
     '流程要点见系统 prompt「Agent 工具执行链路」；加载前可用 view_tool_map 查看可申请分类 id。' +
-    'Office、Browser Use 或 Widget 等插件不能由模型通过本工具开启；缺插件时用 list_inactive_plugins 查询，再用 show_user_action_card 构造需要的用户动作卡片。' +
+    'Office、Browser Use 或 Widget 等插件不能由模型通过本工具开启；缺插件时用 list_inactive_plugins 查询，再用 show_user_action_cards 构造需要的用户动作卡片。' +
     '项目 workspace 工具在进入项目工作区后会自动启用，通常不要为 workspace 单独调用本工具。',
   schema: enableToolCategoriesSchema,
   permissions: [],
@@ -354,7 +380,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
         categories: summarizeToolCategoriesForModel(ctx),
         toolMapHint: ENABLE_TOOL_CATEGORIES_SCHEMA_HINT,
         message: !skippedPluginCategories.isEmpty
-          ? '插件能力不能由模型自动开启。请先用 list_inactive_plugins 查询，再用 show_user_action_card 构造用户动作卡片。'
+          ? '插件能力不能由模型自动开启。请先用 list_inactive_plugins 查询，再用 show_user_action_cards 构造用户动作卡片。'
           : '没有可加载的非插件工具分类。',
       }
     }
@@ -533,4 +559,10 @@ const disableToolCategories: VelaTool<DisableToolCategoriesInput> = {
   },
 }
 
-export { disableToolCategories, enableToolCategories, listInactivePlugins, viewToolMap }
+export {
+  disableToolCategories,
+  enableToolCategories,
+  listAvailableTools,
+  listInactivePlugins,
+  viewToolMap,
+}

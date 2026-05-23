@@ -7,7 +7,7 @@ import { ToolExecutionPolicy } from '@velaros/agent-runtime'
 
 import { ToolRegistry } from '../../../main/tools/ToolRegistry'
 import type { ToolContext, VelaTool } from '../../../main/tools/ToolTypes'
-import type { ToolCategoryId } from '../../../shared/types'
+import type { ToolCategoryId, ToolSurfaceProfileId } from '../../../shared/types'
 
 Reflect.set(globalThis, 'Log', {
   tag: (scope: string) => ({
@@ -27,6 +27,7 @@ function createContext(
     sessionApprovedCategories?: Set<ToolCategoryId>
     recordToolResult?: (toolName: string, result: unknown) => void
     getRedundantToolCallMessage?: (toolName: string, args: Record<string, unknown>) => Nullable<string>
+    toolSurfaceProfile?: ToolSurfaceProfileId
   } = {}
 ): ToolContext {
   const sessionApprovedCategories = options.sessionApprovedCategories ?? new Set<ToolCategoryId>()
@@ -39,6 +40,7 @@ function createContext(
     isToolSystemEnabled: () => options.enabled ?? true,
     codingSession: {
       hasToolCategoryAccess: () => true,
+      getToolSurfaceProfile: () => options.toolSurfaceProfile ?? 'guided',
       recordToolResult: options.recordToolResult ?? (() => undefined),
       getRedundantToolCallMessage: options.getRedundantToolCallMessage,
       hasSessionToolCategoryApproval: (category: ToolCategoryId) =>
@@ -107,6 +109,57 @@ test('ToolExecutionPolicy prepares, executes, and records successful tools', asy
   assert.deepEqual(output, { path: 'src/a.ts' })
   assert.equal(receivedScope, 'Tool:sample_tool')
   assert.deepEqual(recorded, [['sample_tool', { path: 'src/a.ts' }]])
+})
+
+test('ToolExecutionPolicy validates selected tool surface and executes normalized base args', async () => {
+  const registry = new ToolRegistry()
+  let receivedInput: unknown = null
+  const surfaceTool: VelaTool<{ message: string; count: number }> = {
+    description: 'base surface tool',
+    schema: z.object({
+      message: z.string(),
+      count: z.number().int(),
+    }),
+    surfaces: {
+      preset: {
+        description: 'preset surface tool',
+        schema: z.object({
+          text: z.string(),
+          repeat: z.number().int().default(1),
+        }),
+        normalize: (input) => ({
+          message: input.text,
+          count: input.repeat,
+        }),
+      },
+    },
+    permissions: [],
+    execute: async (input) => {
+      receivedInput = input
+      return input
+    },
+  }
+  registry.register('surface_tool', surfaceTool, 'general')
+  const policy = new ToolExecutionPolicy(registry)
+  const args = { text: 'hello', repeat: '2' }
+  const decision = policy.prepareExecution({
+    toolCallId: 'tool-surface-1',
+    toolName: 'surface_tool',
+    args,
+    baseContext: createContext({ toolSurfaceProfile: 'preset' }),
+    abortSignal: new AbortController().signal,
+  })
+
+  assert.equal(decision.allowed, true)
+  if (!decision.allowed) {
+    throw new Error('expected tool execution to be allowed')
+  }
+
+  const output = await policy.executePrepared(decision.prepared, args, 'surface_tool')
+
+  assert.deepEqual(output, { message: 'hello', count: 2 })
+  assert.deepEqual(receivedInput, { message: 'hello', count: 2 })
+  assert.deepEqual(args, { message: 'hello', count: 2 })
 })
 
 test('ToolExecutionPolicy asks once per session before executing office tools', async () => {

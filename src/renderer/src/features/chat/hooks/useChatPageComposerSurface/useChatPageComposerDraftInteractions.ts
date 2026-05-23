@@ -3,6 +3,8 @@ import type {
   AgentSurfaceId,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
+  RunProfileSelectionId,
+  ToolSurfaceProfileId,
 } from '@shared/types'
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
 import { useMemoizedFn } from '@hooks/generic'
@@ -12,7 +14,9 @@ interface ComposerDraftSlice {
   files: readonly File[]
   orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
+  runProfile: RunProfileSelectionId
   selectedSkillIds: readonly string[]
+  toolSurfaceProfile: ToolSurfaceProfileId
 }
 
 interface WorkbenchBridgeLike {
@@ -30,7 +34,9 @@ interface QueuedComposerDraftsLike {
     files: readonly File[]
     orchestratorMode: CodingOrchestratorMode
     promptFeatures: ChatPromptFeatureId[]
+    runProfile: RunProfileSelectionId
     selectedSkillIds: readonly string[]
+    toolSurfaceProfile: ToolSurfaceProfileId
     workbenchActionRunId: Nullable<string>
     agentSurfaceId: Nullable<AgentSurfaceId>
     developerContext: Nullable<AgentDeveloperContext>
@@ -50,7 +56,9 @@ interface SubmitComposerDraftFn {
     isGuidance?: boolean
     orchestratorMode: CodingOrchestratorMode
     promptFeatures: ChatPromptFeatureId[]
+    runProfile: RunProfileSelectionId
     selectedSkillIds: readonly string[]
+    toolSurfaceProfile: ToolSurfaceProfileId
     workbenchActionRunId: Nullable<string>
     agentSurfaceId?: LooseOptional<AgentSurfaceId>
     developerContext?: LooseOptional<AgentDeveloperContext>
@@ -99,7 +107,9 @@ export function useChatPageComposerDraftInteractions({
           files: [...files],
           orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
           promptFeatures: draft.promptFeatures,
+          runProfile: draft.runProfile,
           selectedSkillIds: draft.selectedSkillIds,
+          toolSurfaceProfile: draft.toolSurfaceProfile,
           workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
           agentSurfaceId: workbenchActionBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
           developerContext: workbenchActionBridge.pendingDeveloperContext ?? developerContext,
@@ -116,7 +126,9 @@ export function useChatPageComposerDraftInteractions({
         files,
         orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
         promptFeatures: draft.promptFeatures,
+        runProfile: draft.runProfile,
         selectedSkillIds: draft.selectedSkillIds,
+        toolSurfaceProfile: draft.toolSurfaceProfile,
         workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
         agentSurfaceId: workbenchActionBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
         developerContext: workbenchActionBridge.pendingDeveloperContext ?? developerContext,
@@ -161,7 +173,9 @@ export function useChatPageComposerDraftInteractions({
       isGuidance: true,
       orchestratorMode: canUseOrchestrator ? item.orchestratorMode : 'off',
       promptFeatures: item.promptFeatures,
+      runProfile: item.runProfile,
       selectedSkillIds: item.selectedSkillIds,
+      toolSurfaceProfile: item.toolSurfaceProfile,
       workbenchActionRunId: item.workbenchActionRunId,
       agentSurfaceId: item.agentSurfaceId,
       developerContext: item.developerContext,
@@ -176,7 +190,9 @@ export function useChatPageComposerDraftInteractions({
       files: item.files,
       orchestratorMode: item.orchestratorMode,
       promptFeatures: item.promptFeatures,
+      runProfile: item.runProfile,
       selectedSkillIds: item.selectedSkillIds,
+      toolSurfaceProfile: item.toolSurfaceProfile,
       workbenchActionRunId: item.workbenchActionRunId,
       agentSurfaceId: item.agentSurfaceId,
       developerContext: item.developerContext,

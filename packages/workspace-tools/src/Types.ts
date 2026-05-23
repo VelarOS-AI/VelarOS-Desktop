@@ -1,11 +1,12 @@
 import type { z } from 'zod'
 
 import type {
+  SystemToolInstallSuggestion,
   ToolCapabilitySchema,
   ToolEffectDescriptor,
   ToolExecutionApi,
   ToolPermission,
-  SystemToolInstallSuggestion,
+  ToolSurfaceProfileId,
   WorkspaceCommandResult,
   WorkspaceFileEntry,
   WorkspaceFindFilesOptions,
@@ -118,9 +119,19 @@ export interface WorkspaceToolContext {
 
 export type ToolContext = WorkspaceToolContext
 
+export interface VelaToolSurface<
+  TSurfaceInput extends Record<string, unknown> = Record<string, unknown>,
+  TBaseInput extends Record<string, unknown> = Record<string, unknown>,
+> {
+  description: string
+  schema: z.ZodType<TSurfaceInput>
+  normalize?: (input: TSurfaceInput, ctx: WorkspaceToolContext) => TBaseInput
+}
+
 export interface VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> {
   description: string
   schema: z.ZodType<TInput>
+  surfaces?: Partial<Record<ToolSurfaceProfileId, VelaToolSurface<any, TInput>>>
   permissions: ToolPermission[]
   capabilities?: ToolCapabilitySchema
   isAvailable?: (ctx: WorkspaceToolContext) => boolean

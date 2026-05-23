@@ -1,14 +1,20 @@
+import {
+  DefaultToolSurfaceProfileId,
+  getToolSurfaceFallbackChain,
+} from '@velaros/core/constants/toolSurfaceProfiles'
 import { AppError } from '@velaros/core/error'
 import type { ScopedLog } from '@velaros/core/logger'
 import { logRuntime } from '@velaros/core/logger'
 import type {
   AgentRoleId,
   CapabilityAutoApprovalNotice,
+  RunProfileSelectionId,
   ToolAvailabilityScope,
   ToolCapabilitySchema,
   ToolCategoryId,
   ToolConfirmationDecisionOptions,
   ToolPermission,
+  ToolSurfaceProfileId,
 } from '@velaros/core/types'
 
 import {
@@ -67,6 +73,11 @@ type ToolSchema<TInput> = {
   safeParse(input: Record<string, unknown>): ToolSchemaResult<TInput>
 }
 
+interface ToolExecutionPolicySurface<TSurfaceInput = any, TBaseInput = any> {
+  schema: ToolSchema<TSurfaceInput>
+  normalize?: (input: TSurfaceInput, context: any) => TBaseInput
+}
+
 interface ToolSchemaIssueDetail {
   path: string
   message: string
@@ -87,6 +98,7 @@ type ToolArgsValidationResult<TInput> =
 
 interface ToolExecutionPolicyTool<TInput = any> {
   schema: ToolSchema<TInput>
+  surfaces?: Partial<Record<ToolSurfaceProfileId, ToolExecutionPolicySurface<any, TInput>>>
   permissions?: readonly ToolPermission[]
   capabilities?: ToolCapabilitySchema
   resolveToolEffect?: LooseOptional<(input: TInput, ctx: any) => LooseOptional<ToolEffectDescriptor>>
@@ -121,6 +133,13 @@ interface ToolExecutionPolicyCodingSession {
   ) => LooseOptional<CapabilityAutoApprovalNotice>>
   hasSessionToolCategoryApproval?: (categoryId: ToolCategoryId) => boolean
   grantSessionToolCategoryApproval?: (categoryId: ToolCategoryId) => unknown
+  getToolSurfaceProfile?: () => ToolSurfaceProfileId
+  setToolSurfaceProfile?: (profile: ToolSurfaceProfileId, reason?: string) => ToolSurfaceProfileId
+  getRunProfile?: () => RunProfileSelectionId
+  setRunProfile?: (
+    profile: RunProfileSelectionId,
+    reason?: string
+  ) => RunProfileSelectionId
 }
 
 interface ToolExecutionPolicyExecution {
@@ -376,6 +395,8 @@ interface ToolExecutionRequest {
 interface ToolExecutionPrepared {
   /** 通过 Registry 找到的工具定义。 */
   tool: AnyVelaTool
+  /** 模型发出调用时激活的工具表面；为空则使用主 schema。 */
+  selectedSurface?: LooseOptional<ToolExecutionPolicySurface<any, any>>
   /** 为当前工具覆写过 log/abortSignal 的上下文。 */
   toolContext: ToolExecutionPolicyContext
   /** 运行时准入时使用的 orchestrator 快照。 */
@@ -424,6 +445,55 @@ class ToolExecutionPolicy {
 
   constructor(private readonly toolRegistry: ToolExecutionPolicyRegistry) {}
 
+  private resolveToolSurface(
+    tool: AnyVelaTool,
+    context: ToolExecutionPolicyContext
+  ): LooseOptional<ToolExecutionPolicySurface<any, any>> {
+    const activeProfile =
+      context.codingSession.getToolSurfaceProfile?.() ?? DefaultToolSurfaceProfileId
+    for (const profileId of getToolSurfaceFallbackChain(activeProfile)) {
+      const surface = tool.surfaces?.[profileId]
+      if (surface) {
+        return surface
+      }
+    }
+
+    return null
+  }
+
+  private validateAndNormalizeToolInput(input: {
+    tool: AnyVelaTool
+    selectedSurface?: LooseOptional<ToolExecutionPolicySurface<any, any>>
+    args: Record<string, unknown>
+    toolContext: ToolExecutionPolicyContext
+  }): ToolArgsValidationResult<any> {
+    const selectedSurface = input.selectedSurface
+    if (!selectedSurface) {
+      return validateToolArgsWithNormalization(input.tool.schema, input.args)
+    }
+
+    const surfaceResult = validateToolArgsWithNormalization(selectedSurface.schema, input.args)
+    if (!surfaceResult.success) {
+      return surfaceResult
+    }
+
+    const normalizedInput = selectedSurface.normalize
+      ? selectedSurface.normalize(surfaceResult.data, input.toolContext)
+      : surfaceResult.data
+    const baseArgs = isPlainObject(normalizedInput)
+      ? (normalizedInput)
+      : {}
+    const baseResult = validateToolArgsWithNormalization(input.tool.schema, baseArgs)
+    if (!baseResult.success) {
+      return baseResult
+    }
+
+    return {
+      ...baseResult,
+      normalized: true,
+    }
+  }
+
   /** 准备执行工具；返回 allowed=false 时 ToolExecutor 会把 error 作为 tool result。 */
   public prepareExecution(request: ToolExecutionRequest): ToolExecutionDecision {
     const tool = this.toolRegistry.get(request.toolName)
@@ -439,6 +509,7 @@ class ToolExecutionPolicy {
       request.toolName,
       request.abortSignal
     )
+    const selectedSurface = this.resolveToolSurface(tool, toolContext)
     // 某些工具调用可被 CodingSessionTracker 判定为重复，直接返回提示给模型。
     const redundantToolCallMessage = toolContext.codingSession.getRedundantToolCallMessage?.(
       request.toolName,
@@ -468,8 +539,14 @@ class ToolExecutionPolicy {
       }
     }
 
-    const normalizedForPolicy = validateToolArgsWithNormalization(tool.schema, request.args)
-    if (normalizedForPolicy.success && normalizedForPolicy.normalized) {
+    const normalizedForPolicy = this.validateAndNormalizeToolInput({
+      tool,
+      selectedSurface,
+      args: request.args,
+      toolContext,
+    })
+    const policyArgs = normalizedForPolicy.success ? normalizedForPolicy.args : request.args
+    if (!selectedSurface && normalizedForPolicy.success && normalizedForPolicy.normalized) {
       replaceRecordContents(request.args, normalizedForPolicy.args)
     }
 
@@ -479,7 +556,7 @@ class ToolExecutionPolicy {
       toolCallId: request.toolCallId,
       toolName: request.toolName,
       tool,
-      args: request.args,
+      args: policyArgs,
       toolContext,
       categoryId: descriptor?.categoryId,
       snapshot: orchestratorSnapshot,
@@ -499,6 +576,7 @@ class ToolExecutionPolicy {
       allowed: true,
       prepared: {
         tool,
+        selectedSurface,
         toolContext,
         orchestratorSnapshot,
         orchestratorEffect: evaluation.effect,
@@ -516,7 +594,12 @@ class ToolExecutionPolicy {
     // 当 LLM 流式传输中途被截断时，@ai-sdk 会将不完整的 JSON 解析为
     // 部分对象（例如 blocks 变成空数组），导致工具静默产出损坏的文件。
     // 在这里拦截为 VALIDATION，并把 schema issues 放进结构化工具失败结果。
-    const parseResult = validateToolArgsWithNormalization(prepared.tool.schema, args)
+    const parseResult = this.validateAndNormalizeToolInput({
+      tool: prepared.tool,
+      selectedSurface: prepared.selectedSurface,
+      args,
+      toolContext: prepared.toolContext,
+    })
     if (!parseResult.success) {
       const issueDetails = parseResult.issues
       const issues = issueDetails

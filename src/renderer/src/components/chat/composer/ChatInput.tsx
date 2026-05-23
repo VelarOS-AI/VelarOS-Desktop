@@ -1,31 +1,26 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { StyleUtils } from '@utils'
 
-import {
-  type CascadingMenuSubmenuLayout,
-  ImagePreviewDialog,
-  Inline,
-  Stack,
-  Text,
-  Textarea,
-} from '@velaros/ui-foundation'
+import { ImagePreviewDialog, Inline, Stack, Text, Textarea } from '@velaros/ui-foundation'
 
+import { isRunProfileExperimentalFeatureAllowed } from '@shared/constants/runProfiles'
 import type {
   AgentExperienceMode,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
+  RunProfileSelectionId,
   SessionPermissionApprovalMode,
   ThinkingDepth,
+  ToolSurfaceProfileId,
 } from '@shared/types'
 import { buildChatInputComposerAddMenuProps } from '@hooks/chat/composer/buildChatInputComposerAddMenuProps'
-import { isComposerAddMenuEligibleForSubmenuInline } from '@hooks/chat/composer/composerAddMenuInlineEligibility'
+import { resolveComposerRunProfileDefaults } from '@hooks/chat/composer/runProfileComposerDefaults'
 import { useChatInputVoiceRecognition } from '@hooks/chat/composer/useChatInputVoiceRecognition'
 import { useChatMicrophoneSettingsAction } from '@hooks/chat/composer/useChatMicrophoneSettingsAction'
 import { useComposerAddMenuState } from '@hooks/chat/composer/useComposerAddMenuState'
 import { useComposerOrchestratorMode } from '@hooks/chat/composer/useComposerOrchestratorMode'
 import { useComposerPromptFeatures } from '@hooks/chat/composer/useComposerPromptFeatures'
 import { useComposerSkillSelection } from '@hooks/chat/composer/useComposerSkillSelection'
-import { useResponsiveCascadingSubmenuLayout } from '@hooks/chat/composer/useResponsiveCascadingSubmenuLayout'
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { useAutoFocus } from '@hooks/ui/useAutoFocus'
 import { useAutoResize } from '@hooks/ui/useAutoResize'
@@ -117,6 +112,16 @@ export interface ChatInputFeaturesControl {
   manualTestPrompts?: ChatInputManualTestPromptOption[]
 }
 
+export interface ChatInputToolSurfaceControl {
+  toolSurfaceProfile: ToolSurfaceProfileId
+  onToolSurfaceProfileChange: (profile: ToolSurfaceProfileId) => void
+}
+
+export interface ChatInputRunProfileControl {
+  runProfile: RunProfileSelectionId
+  onRunProfileChange: (profile: RunProfileSelectionId) => void
+}
+
 export interface ChatInputChromeControl {
   leftActions?: React.ReactNode
   rightActions?: React.ReactNode
@@ -136,6 +141,8 @@ export interface ChatInputControl {
   queue?: ChatInputQueueControl
   execution?: ChatInputExecutionControl
   orchestrator?: ChatInputOrchestratorControl
+  toolSurface?: ChatInputToolSurfaceControl
+  runProfile?: ChatInputRunProfileControl
   features?: ChatInputFeaturesControl
   chrome?: ChatInputChromeControl
   streaming?: ChatInputStreamingControl
@@ -144,13 +151,6 @@ export interface ChatInputControl {
 interface ChatInputProps {
   control: ChatInputControl
   density?: 'default' | 'compact'
-  addMenuSubmenuLayout?: CascadingMenuSubmenuLayout
-  /**
-   * 与 {@link onResolvedCascadingSubmenuLayout} 搭配：仅作用于**模型级联**等辅助控件的「内容较少」信号（如模型列表规模），不影响加号菜单。
-   */
-  cascadingMenuAuxiliaryLightContent?: boolean
-  /** 收到**模型侧**解析后的子菜单布局（flyout / inline），供 `ProviderModelSelectionControl` 等与加号菜单解耦。 */
-  onResolvedCascadingSubmenuLayout?: (layout: CascadingMenuSubmenuLayout) => void
 }
 
 export type {
@@ -189,9 +189,6 @@ function readTextareaSelection(
 export function ChatInput({
   control,
   density = 'default',
-  addMenuSubmenuLayout,
-  cascadingMenuAuxiliaryLightContent = false,
-  onResolvedCascadingSubmenuLayout,
 }: ChatInputProps): React.ReactElement {
   const {
     t,
@@ -237,6 +234,24 @@ export function ChatInput({
     onThinkingDepthChange,
   } = control.execution ?? {}
   const {
+    toolSurfaceProfile = 'guided',
+    onToolSurfaceProfileChange,
+  } = control.toolSurface ?? {}
+  const {
+    runProfile = 'auto',
+    onRunProfileChange,
+  } = control.runProfile ?? {}
+  const canUseExperimentalTeam = isRunProfileExperimentalFeatureAllowed(runProfile, 'team')
+  const canUseExperimentalOrchestrator = isRunProfileExperimentalFeatureAllowed(
+    runProfile,
+    'orchestrator'
+  )
+  const effectiveTeamModeAvailable = teamModeAvailable && canUseExperimentalTeam
+  const effectiveTeamModeUnavailableReason = canUseExperimentalTeam
+    ? teamModeUnavailableReason
+    : t('chat.composerExperimentalExpandedOnly')
+  const effectiveCanUseOrchestrator = canUseOrchestrator && canUseExperimentalOrchestrator
+  const {
     promptFeatures = [],
     availableSkills = [],
     selectedSkillIds = [],
@@ -253,32 +268,6 @@ export function ChatInput({
   } = control.chrome ?? {}
   const { isStreaming = false, onStop } = control.streaming ?? {}
 
-  const composerAddMenuSubmenuInlineEligible = useMemo(
-    () =>
-      isComposerAddMenuEligibleForSubmenuInline({
-        onFilesChange,
-        onPromptFeaturesChange,
-        onAgentExperienceModeChange,
-        onOrchestratorModeChange,
-        onPermissionApprovalModeChange,
-        onSelectedSkillIdsChange,
-        availableSkills,
-        manualTestPrompts,
-        thinkingDepthOptions,
-      }),
-    [
-      onFilesChange,
-      onPromptFeaturesChange,
-      onAgentExperienceModeChange,
-      onOrchestratorModeChange,
-      onPermissionApprovalModeChange,
-      onSelectedSkillIdsChange,
-      availableSkills,
-      manualTestPrompts,
-      thinkingDepthOptions,
-    ]
-  )
-
   const isComposing = useRef(false)
   const dragDepthRef = useRef(0)
   const valueRef = useRef(value)
@@ -289,20 +278,6 @@ export function ChatInput({
   const textareaRef = useAutoResize(value, { maxHeight: isCompact ? 104 : undefined })
   useAutoFocus(textareaRef)
   const composerRootRef = useRef<HTMLDivElement>(null)
-  const effectiveAddMenuSubmenuLayout = useResponsiveCascadingSubmenuLayout(
-    composerRootRef,
-    addMenuSubmenuLayout,
-    composerAddMenuSubmenuInlineEligible
-  )
-  const effectiveModelSubmenuLayout = useResponsiveCascadingSubmenuLayout(
-    composerRootRef,
-    addMenuSubmenuLayout,
-    cascadingMenuAuxiliaryLightContent
-  )
-  const onResolvedCascadingSubmenuLayoutLatest = useLatest(onResolvedCascadingSubmenuLayout)
-  useLayoutEffect(() => {
-    onResolvedCascadingSubmenuLayoutLatest.current?.(effectiveModelSubmenuLayout)
-  }, [effectiveModelSubmenuLayout, onResolvedCascadingSubmenuLayoutLatest])
   const [isDragActive, setIsDragActive] = useState(false)
   const [draftLimitError, setDraftLimitError] = useState<Nullable<string>>(null)
   const [previewOpenIndex, setPreviewOpenIndex] = useState<Nullable<number>>(null)
@@ -411,9 +386,29 @@ export function ChatInput({
   const { isOrchestratorModeActive, updateOrchestratorMode, hasOrchestratorControl } =
     useComposerOrchestratorMode({
       orchestratorMode,
-      canUseOrchestrator,
+      canUseOrchestrator: effectiveCanUseOrchestrator,
       onOrchestratorModeChange,
     })
+
+  useEffect(() => {
+    if (runProfile === 'expanded') {
+      return
+    }
+
+    if (agentExperienceMode === 'team') {
+      onAgentExperienceModeChange?.('solo')
+    }
+
+    if (orchestratorMode === 'on') {
+      onOrchestratorModeChange?.('off')
+    }
+  }, [
+    agentExperienceMode,
+    onAgentExperienceModeChange,
+    onOrchestratorModeChange,
+    orchestratorMode,
+    runProfile,
+  ])
 
   const {
     requestSend,
@@ -574,7 +569,6 @@ export function ChatInput({
     activeSubmenuId: composerSubmenuId,
     onActiveSubmenuChangeFromCascading: handleComposerActiveSubmenuChange,
     onCloseSubmenus: closeComposerSubmenus,
-    submenuLayout: effectiveAddMenuSubmenuLayout,
   }
   const composerAddMenuAttachmentInput = {
     onSelectFilesClick: handleSelectFiles,
@@ -584,8 +578,8 @@ export function ChatInput({
     hasExecutionModeControl: !!onAgentExperienceModeChange,
     hasPermissionControl: !!onPermissionApprovalModeChange,
     agentExperienceMode,
-    teamModeAvailable,
-    teamModeUnavailableReason,
+    teamModeAvailable: effectiveTeamModeAvailable,
+    teamModeUnavailableReason: effectiveTeamModeUnavailableReason,
     thinkingDepth,
     thinkingDepthOptions,
     permissionApprovalMode,
@@ -599,9 +593,36 @@ export function ChatInput({
       onPermissionApprovalModeChange?.(mode)
     },
   }
+  const composerAddMenuToolSurfaceInput = {
+    canChooseToolSurface: !!onToolSurfaceProfileChange,
+    toolSurfaceProfile,
+    updateToolSurfaceProfile: (profile: ToolSurfaceProfileId) => {
+      onToolSurfaceProfileChange?.(profile)
+    },
+  }
+  const composerAddMenuRunProfileInput = {
+    canChooseRunProfile: !!onRunProfileChange,
+    runProfile,
+    updateRunProfile: (profile: RunProfileSelectionId) => {
+      onRunProfileChange?.(profile)
+      const runProfileDefaults = resolveComposerRunProfileDefaults({
+        profile,
+        teamModeAvailable,
+        canUseOrchestrator,
+      })
+      if (!runProfileDefaults) {
+        return
+      }
+
+      onThinkingDepthChange?.(runProfileDefaults.thinkingDepth)
+      onToolSurfaceProfileChange?.(runProfileDefaults.toolSurfaceProfile)
+      onAgentExperienceModeChange?.(runProfileDefaults.agentExperienceMode)
+      onOrchestratorModeChange?.(runProfileDefaults.orchestratorMode)
+    },
+  }
   const composerAddMenuOrchestratorInput = {
     hasOrchestratorControl,
-    canUseOrchestrator,
+    canUseOrchestrator: effectiveCanUseOrchestrator,
     isOrchestratorModeActive,
     updateOrchestratorMode,
   }
@@ -626,6 +647,8 @@ export function ChatInput({
     ...composerAddMenuNavigationInput,
     ...composerAddMenuAttachmentInput,
     ...composerAddMenuExecutionInput,
+    ...composerAddMenuToolSurfaceInput,
+    ...composerAddMenuRunProfileInput,
     ...composerAddMenuOrchestratorInput,
     ...composerAddMenuFeatureInput,
   })
@@ -720,6 +743,10 @@ export function ChatInput({
           hasPermissionControl={!!onPermissionApprovalModeChange}
           permissionApprovalMode={permissionApprovalMode}
           onResetPermissionToLowRisk={() => onPermissionApprovalModeChange?.('low-risk')}
+          toolSurfaceProfile={toolSurfaceProfile}
+          onClearToolSurface={() => onToolSurfaceProfileChange?.('guided')}
+          runProfile={runProfile}
+          onClearRunProfile={() => onRunProfileChange?.('auto')}
           activePluginOptions={activePluginOptions}
           activeSkillOptions={activeSkillOptions}
           updateOrchestratorMode={updateOrchestratorMode}

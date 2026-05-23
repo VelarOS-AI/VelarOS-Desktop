@@ -5,7 +5,11 @@ import { test } from 'bun:test'
 import { RuntimeReminderScheduler } from '@velaros/agent-runtime'
 
 import { builtinTools } from '../../../main/tools/collections/builtin/Collection'
-import type { ToolCategoryId } from '../../../shared/types'
+import type {
+  RunProfileSelectionId,
+  ToolCategoryId,
+  ToolSurfaceProfileId,
+} from '../../../shared/types'
 
 const stubCodingReminderSessionApis = {
   getReminderScheduler: () => new RuntimeReminderScheduler([]),
@@ -104,7 +108,7 @@ test('enable_tool_categories refuses plugin-backed categories and points to user
   assert.deepEqual(result.skippedPluginCategories, ['office'])
   assert.deepEqual([...approvedCategories], [])
   assert.equal(confirmationMessages.length, 0)
-  assert.match(result.message, /show_user_action_card/)
+  assert.match(result.message, /show_user_action_cards/)
 })
 
 test('list_inactive_plugins returns descriptions and suggested prompt features', async () => {
@@ -129,28 +133,35 @@ test('list_inactive_plugins returns descriptions and suggested prompt features',
   assert.equal(result.plugins[0]?.enabled, false)
   assert.match(result.plugins[0]?.description ?? '', /网页|browser|页面/i)
   assert.deepEqual(result.suggestedPromptFeatures, ['browser'])
-  assert.match(result.message, /show_user_action_card/)
+  assert.match(result.message, /show_user_action_cards/)
 })
 
-test('show_user_action_card returns a generic blocking prompt feature card', async () => {
+test('show_user_action_cards returns a generic blocking prompt feature card', async () => {
   let confirmationMessage = ''
-  let confirmationCard: unknown = null
+  let confirmationCards: unknown[] = []
   const enabledCategories = new Set<ToolCategoryId>(['general'])
   const enabledPromptFeatures = new Set<string>()
-  const result = (await builtinTools.show_user_action_card.execute(
+  const result = (await builtinTools.show_user_action_cards.execute(
     {
-      title: '开启 Browser Use',
-      description: '当前任务需要 Browser Use 插件。',
-      tone: 'warning',
-      icon: 'plugin',
-      blocking: true,
-      primaryAction: {
-        kind: 'enable_prompt_features',
-        label: '开启插件',
-        icon: 'confirm',
-        promptFeatures: ['browser'],
-        disableAfterClick: false,
-      },
+      cards: [
+        {
+          id: 'card-browser',
+          title: '开启 Browser Use',
+          description: '当前任务需要 Browser Use 插件。',
+          tone: 'warning',
+          icon: 'plugin',
+          blocking: true,
+          actions: [
+            {
+              kind: 'enable_prompt_features',
+              label: '开启插件',
+              icon: 'plugin',
+              promptFeatures: ['browser'],
+              disableAfterClick: false,
+            },
+          ],
+        },
+      ],
     },
     {
       abortSignal: new AbortController().signal,
@@ -158,11 +169,22 @@ test('show_user_action_card returns a generic blocking prompt feature card', asy
         awaitConfirmationDecision: async (
           message: string,
           _signal: AbortSignal,
-          options: { userActionCard?: unknown }
+          options: { userActionCards?: unknown[] }
         ) => {
           confirmationMessage = message
-          confirmationCard = options?.userActionCard
-          return { approved: true, message: null }
+          confirmationCards = options?.userActionCards ?? []
+          return {
+            approved: true,
+            message: JSON.stringify({
+              userActionCardResults: [
+                {
+                  cardId: 'card-browser',
+                  actionKind: 'enable_prompt_features',
+                  approved: true,
+                },
+              ],
+            }),
+          }
         },
       },
       codingSession: {
@@ -189,28 +211,209 @@ test('show_user_action_card returns a generic blocking prompt feature card', asy
   assert.equal(result.blocking, true)
   assert.equal(result.approved, true)
   assert.match(confirmationMessage, /Browser Use/)
-  assert.equal((confirmationCard as { icon?: string })?.icon, 'plugin')
+  assert.equal((confirmationCards[0] as { icon?: string })?.icon, 'plugin')
   assert.deepEqual(result.enabledPromptFeatures, ['browser'])
   assert.deepEqual([...enabledCategories].sort(), ['browser', 'general'])
   assert.match(result.message, /已恢复/)
 })
 
-test('show_user_action_card requires an explicit blocking mode', () => {
-  const parsed = builtinTools.show_user_action_card.schema.safeParse({
-    title: '开启 Browser Use',
-    description: '当前任务需要 Browser Use 插件。',
-    tone: 'warning',
-    icon: 'plugin',
-    primaryAction: {
-      kind: 'enable_prompt_features',
-      label: '开启插件',
-      icon: 'confirm',
-      promptFeatures: ['browser'],
-      disableAfterClick: false,
+test('show_user_action_cards supports built-in form presets and returns submitted values', async () => {
+  let confirmationCards: unknown[] = []
+  const result = (await builtinTools.show_user_action_cards.execute(
+    {
+      cards: [
+        {
+          id: 'requirements',
+          title: '补充需求',
+          description: '请补充关键目标。',
+          tone: 'info',
+          icon: 'info',
+          blocking: true,
+          formPreset: 'general_requirements',
+          actions: [
+            {
+              kind: 'submit_form',
+              label: '提交',
+              disableAfterClick: false,
+            },
+          ],
+        },
+      ],
     },
+    {
+      abortSignal: new AbortController().signal,
+      execution: {
+        awaitConfirmationDecision: async (
+          _message: string,
+          _signal: AbortSignal,
+          options: { userActionCards?: unknown[] }
+        ) => {
+          confirmationCards = options?.userActionCards ?? []
+          return {
+            approved: true,
+            message: JSON.stringify({
+              userActionCardResults: [
+                {
+                  cardId: 'requirements',
+                  actionKind: 'submit_form',
+                  approved: true,
+                  values: {
+                    goal: '做一个全局表单',
+                    deliverable: '代码改动',
+                  },
+                },
+              ],
+            }),
+          }
+        },
+      },
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+      },
+    } as never
+  )) as {
+    approved: boolean
+    userActionCardResults: Array<{
+      cardId: string
+      actionKind: string
+      values?: Record<string, unknown>
+    }>
+  }
+
+  const form = (confirmationCards[0] as { form?: { fields?: Array<{ id: string }> } })?.form
+  assert.equal(form?.fields?.[0]?.id, 'goal')
+  assert.equal(result.approved, true)
+  assert.deepEqual(result.userActionCardResults[0]?.values, {
+    goal: '做一个全局表单',
+    deliverable: '代码改动',
+  })
+})
+
+test('show_user_action_cards reports invalid form XML to the model', async () => {
+  const result = (await builtinTools.show_user_action_cards.execute(
+    {
+      cards: [
+        {
+          id: 'bad-form',
+          title: '补充需求',
+          description: '表单配置有误。',
+          tone: 'info',
+          icon: 'info',
+          blocking: true,
+          formXml: '<form><field id="goal" type="textarea"></form>',
+          actions: [
+            {
+              kind: 'submit_form',
+              label: '提交',
+              disableAfterClick: false,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      abortSignal: new AbortController().signal,
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+      },
+    } as never
+  )) as {
+    shown: boolean
+    error: string
+    reason: string
+    details: string[]
+  }
+
+  assert.equal(result.shown, false)
+  assert.equal(result.error, 'invalid_form_xml')
+  assert.match(result.reason, /表单 XML/)
+  assert.ok(result.details.length > 0)
+})
+
+test('show_user_action_cards requires an explicit blocking mode', () => {
+  const parsed = builtinTools.show_user_action_cards.schema.safeParse({
+    cards: [
+      {
+        title: '开启 Browser Use',
+        description: '当前任务需要 Browser Use 插件。',
+        tone: 'warning',
+        icon: 'plugin',
+        actions: [
+          {
+            kind: 'enable_prompt_features',
+            label: '开启插件',
+            icon: 'plugin',
+            promptFeatures: ['browser'],
+            disableAfterClick: false,
+          },
+        ],
+      },
+    ],
   })
 
   assert.equal(parsed.success, false)
+})
+
+test('switch_tool_surface_profile updates the current coding session surface', async () => {
+  let activeProfile: ToolSurfaceProfileId = 'guided'
+  const result = (await builtinTools.switch_tool_surface_profile.execute(
+    {
+      profile: 'expert',
+      reason: '需要自定义表单 XML。',
+    },
+    {
+      abortSignal: new AbortController().signal,
+      codingSession: {
+        getToolSurfaceProfile: () => activeProfile,
+        setToolSurfaceProfile: (profile: ToolSurfaceProfileId) => {
+          activeProfile = profile
+          return activeProfile
+        },
+      },
+    } as never
+  )) as {
+    changed: boolean
+    previousProfile: ToolSurfaceProfileId
+    activeProfile: ToolSurfaceProfileId
+    message: string
+  }
+
+  assert.equal(result.changed, true)
+  assert.equal(result.previousProfile, 'guided')
+  assert.equal(result.activeProfile, 'expert')
+  assert.equal(activeProfile, 'expert')
+  assert.match(result.message, /Advanced/)
+})
+
+test('switch_run_profile updates the current coding session run mode', async () => {
+  let activeProfile: RunProfileSelectionId = 'auto'
+  const result = (await builtinTools.switch_run_profile.execute(
+    {
+      profile: 'tiny',
+      reason: '本地模型只有 32k 上下文。',
+    },
+    {
+      abortSignal: new AbortController().signal,
+      codingSession: {
+        getRunProfile: () => activeProfile,
+        setRunProfile: (profile: RunProfileSelectionId) => {
+          activeProfile = profile
+          return activeProfile
+        },
+      },
+    } as never
+  )) as {
+    changed: boolean
+    previousProfile: RunProfileSelectionId
+    activeProfile: RunProfileSelectionId
+    message: string
+  }
+
+  assert.equal(result.changed, true)
+  assert.equal(result.previousProfile, 'auto')
+  assert.equal(result.activeProfile, 'tiny')
+  assert.equal(activeProfile, 'tiny')
+  assert.match(result.message, /Tiny/)
 })
 
 test('enable_tool_categories returns an auto approval notice when full access approves', async () => {

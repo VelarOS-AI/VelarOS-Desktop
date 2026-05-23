@@ -11,11 +11,7 @@ import { StyleUtils } from '@utils'
 
 import { AnchoredPopover, Button, IconButton } from '@velaros/ui-foundation'
 
-import type {
-  SystemWorkspaceGitActionRequest,
-  SystemWorkspaceGitSummary,
-  WorkspaceGitBranch,
-} from '@shared/types'
+import type { SystemWorkspaceGitActionRequest, WorkspaceGitBranch } from '@shared/types'
 import { useWorkspaceGitSummaries } from '@hooks/workspace/useWorkspaceGitSummaries'
 import { useI18n } from '@/i18n'
 
@@ -27,6 +23,7 @@ import {
   TopBarControlMain,
 } from '../topbar'
 
+import { GitChangeStats } from './GitChangeStats'
 import { useGitCommitPanel } from './useGitCommitPanel'
 import { WorkspaceGitBranchMenu } from './WorkspaceGitBranchMenu'
 import { WorkspaceGitCreateBranchDialog } from './WorkspaceGitCreateBranchDialog'
@@ -39,6 +36,7 @@ export interface WorkspaceGitCommitControlProps {
   sessionId: string
   refreshKey?: number | string
   disabled?: boolean
+  gitSshKeyPath?: string
   variant?: WorkspaceGitCommitControlVariant
   onRepositoryChanged?: () => Promise<void> | void
 }
@@ -59,17 +57,6 @@ export interface WorkspaceGitCommitControlPreviewProps {
 // ─── 工具函数 ────────────────────────────────────────────────────────────────
 
 const cx = StyleUtils.bindCx(styles)
-
-function renderChangeStats(
-  lineStats: Pick<SystemWorkspaceGitSummary['lineStats'], 'additions' | 'deletions'>
-): ReactElement {
-  return (
-    <span className={styles.gitStats}>
-      <span className={styles.gitStatsAdded}>+{lineStats.additions}</span>
-      <span className={styles.gitStatsRemoved}>-{lineStats.deletions}</span>
-    </span>
-  )
-}
 
 // ─── Storybook / Preview ─────────────────────────────────────────────────────
 
@@ -120,7 +107,7 @@ export function WorkspaceGitCommitControlPreview({
               <GitBranchIcon size={14} weight="bold" />
             )}
             <span className={styles.gitBranch}>{branch}</span>
-            {isDirty && renderChangeStats({ additions, deletions })}
+            {isDirty && <GitChangeStats lineStats={{ additions, deletions }} />}
           </span>
           <CaretDownIcon size={13} className={styles.gitBranchCaret} aria-hidden />
         </Button>
@@ -165,6 +152,7 @@ export function WorkspaceGitCommitControl({
   sessionId,
   refreshKey,
   disabled = false,
+  gitSshKeyPath,
   variant = 'split-actions',
   onRepositoryChanged,
 }: WorkspaceGitCommitControlProps): Nullable<ReactElement> {
@@ -175,9 +163,11 @@ export function WorkspaceGitCommitControl({
     refreshKey,
   })
 
-  const panel = useGitCommitPanel(sessionId, refresh, onRepositoryChanged)
+  const panel = useGitCommitPanel(sessionId, refresh, onRepositoryChanged, {
+    sshKeyPath: gitSshKeyPath,
+  })
 
-  const status = (toNullable(summary?.status))
+  const status = toNullable(summary?.status)
 
   if (!summary?.repository || !status) {
     return null

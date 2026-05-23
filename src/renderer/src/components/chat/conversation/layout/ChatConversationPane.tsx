@@ -16,6 +16,7 @@ import type {
   ChatMessage,
   ChatProviderId,
   ToolCallBlock as ToolCallBlockType,
+  UserActionCardResult,
   WorkspaceRootEntry,
 } from '@shared/types'
 import {
@@ -31,7 +32,7 @@ import type { FileChangeSummaryListEntry } from '@components/chat/conversation/f
 import { ChatScrollNavigator } from '@components/chat/conversation/layout/ChatScrollNavigator'
 import { ChatTranscript } from '@components/chat/conversation/layout/ChatTranscript'
 import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
-import { ToolCallBlock } from '@components/debug'
+import { PlanToolRender } from '@components/debug/toolRenders/plan/PlanToolRender'
 import type {
   ChatMessageRunMarker,
   ChatRuntimeState,
@@ -89,7 +90,7 @@ export interface ChatConversationPaneProps {
   onResolveConfirmation?: (
     approved: boolean,
     rejectionMessage?: LooseOptional<string>,
-    options?: { confirmationCardId?: LooseOptional<string> }
+    options?: { userActionCardResults?: UserActionCardResult[] }
   ) => void
   onSubmitInput?: (answer: string) => void | Promise<void>
   onRewindToMessage?: (messageId: string) => Promise<void>
@@ -638,14 +639,56 @@ export function ChatConversationPane({
   const isAwaitingInput = runtime.status === 'awaiting-input'
   const isAwaitingConfirmation = runtime.status === 'awaiting-confirmation'
   const shouldRenderAwaitingInputCard = isAwaitingInput && !!onSubmitInput
-  const activeUserActionCardId =
-    isAwaitingConfirmation && runtime.awaitingConfirmationUserActionCard
-      ? runtime.awaitingConfirmationUserActionCard.id
-      : null
+  const activeUserActionCards = isAwaitingConfirmation
+    ? runtime.awaitingConfirmationUserActionCards.filter((card) => card.blocking)
+    : []
+  const activeUserActionCardIds = useMemo(
+    () => activeUserActionCards.map((card) => card.id),
+    [activeUserActionCards]
+  )
+  const [, setUserActionCardResults] = useState<
+    Record<string, UserActionCardResult>
+  >({})
+  const activeUserActionCardKey = activeUserActionCardIds.join('|')
+
+  useEffect(() => {
+    setUserActionCardResults({})
+  }, [runtime.awaitingConfirmationExecutionId, activeUserActionCardKey])
+
+  const resolveUserActionCard = useCallback(
+    (result: UserActionCardResult): void => {
+      if (!onResolveConfirmation || activeUserActionCardIds.isEmpty) {
+        return
+      }
+
+      setUserActionCardResults((current) => {
+        if (current[result.cardId]) {
+          return current
+        }
+
+        const next = {
+          ...current,
+          [result.cardId]: result,
+        }
+        const allSettled = activeUserActionCardIds.every((cardId) => !!next[cardId])
+        if (allSettled) {
+          const results = activeUserActionCardIds.map((cardId) => next[cardId]).filter(isPresent)
+          const approved = results.every((entry) => entry.approved)
+          const message = JSON.stringify({ userActionCardResults: results })
+          onResolveConfirmation(approved, message, { userActionCardResults: results })
+        }
+
+        return next
+      })
+    },
+    [activeUserActionCardIds, onResolveConfirmation]
+  )
   const shouldRenderAwaitingConfirmationCard =
-    isAwaitingConfirmation && !!onResolveConfirmation && !runtime.awaitingConfirmationUserActionCard
+    isAwaitingConfirmation && !!onResolveConfirmation && activeUserActionCards.isEmpty
   const shouldHideInlineNoticeForAwaitingInteraction =
-    shouldRenderAwaitingInputCard || shouldRenderAwaitingConfirmationCard || !!activeUserActionCardId
+    shouldRenderAwaitingInputCard ||
+    shouldRenderAwaitingConfirmationCard ||
+    !activeUserActionCardIds.isEmpty
   const canRewindToMessage =
     !isStreaming && runtime.status !== 'running' && !isAwaitingInput && !isAwaitingConfirmation
   const inlineNotice =
@@ -853,7 +896,7 @@ export function ChatConversationPane({
       dockItems.push({
         id: activeDockPlanItemId,
         createdAt: activeDockPlanBlock.finishedAt ?? activeDockPlanBlock.startedAt,
-        content: <ToolCallBlock block={activeDockPlanBlock} compact />,
+        content: <PlanToolRender block={activeDockPlanBlock} compact variant="plain" />,
       })
     }
 
@@ -916,12 +959,8 @@ export function ChatConversationPane({
             onOpenBrowserLink={onOpenBrowserLink}
             onOpenFileChange={onOpenFileChange}
             onReviewFileChanges={onReviewFileChanges}
-            activeUserActionCardId={activeUserActionCardId}
-            onResolveUserActionCard={
-              onResolveConfirmation
-                ? (cardId) => onResolveConfirmation(true, null, { confirmationCardId: cardId })
-                : undefined
-            }
+            activeUserActionCardIds={activeUserActionCardIds}
+            onResolveUserActionCard={resolveUserActionCard}
             onRewindToMessage={onRewindToMessage}
             onTranslateThinkingBlock={onTranslateThinkingBlock}
             canRewindToMessage={canRewindToMessage}
@@ -958,12 +997,8 @@ export function ChatConversationPane({
               onOpenBrowserLink={onOpenBrowserLink}
               onOpenFileChange={onOpenFileChange}
               onReviewFileChanges={onReviewFileChanges}
-              activeUserActionCardId={activeUserActionCardId}
-              onResolveUserActionCard={
-                onResolveConfirmation
-                  ? (cardId) => onResolveConfirmation(true, null, { confirmationCardId: cardId })
-                  : undefined
-              }
+              activeUserActionCardIds={activeUserActionCardIds}
+              onResolveUserActionCard={resolveUserActionCard}
               onRewindToMessage={onRewindToMessage}
               onTranslateThinkingBlock={onTranslateThinkingBlock}
               canRewindToMessage={canRewindToMessage}

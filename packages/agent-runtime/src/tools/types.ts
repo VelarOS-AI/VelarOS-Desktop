@@ -5,12 +5,14 @@ import type {
   ToolCategoryId,
   ToolPermission,
   ToolProviderKind,
+  ToolSurfaceProfileId,
 } from '@velaros/core/types'
 
 interface ToolRegistryCodingSession {
   isToolCategoryAllowed?: (categoryId: ToolCategoryId) => boolean
   hasToolCategoryAccess(categoryId: ToolCategoryId): boolean
   hasPromptFeatureAccess?: (feature: ChatPromptFeatureId) => boolean
+  getToolSurfaceProfile?: () => ToolSurfaceProfileId
 }
 
 interface ToolRegistryContext {

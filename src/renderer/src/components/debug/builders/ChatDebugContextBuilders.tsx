@@ -21,6 +21,8 @@ function buildModelRequestPayload(snapshot: ChatTurnContextSnapshot): Record<str
     messages: snapshot.messages,
     allowedTools: snapshot.allowedTools,
     enabledToolCategories: snapshot.enabledToolCategories,
+    toolSchemaTelemetry: snapshot.toolSchemaTelemetry,
+    runProfileTelemetry: snapshot.runProfileTelemetry,
   }
 }
 
