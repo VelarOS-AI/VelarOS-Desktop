@@ -13,6 +13,7 @@ import type {
   AppLocale,
   ChatConfig,
   ChatMessage,
+  ChatPromptFeatureId,
   ChatProviderId,
 } from '@shared/types'
 import type { ChatInputManualTestPromptOption } from '@components/chat/composer/chatInputTypes'
@@ -30,6 +31,7 @@ export interface UseChatPageComposerSurfaceParams {
   isModelSaving: boolean
   isStreaming: boolean
   locale: AppLocale
+  lockedPromptFeatures?: ChatPromptFeatureId[]
   manualTestPrompts?: ChatInputManualTestPromptOption[]
   messages: ChatMessage[]
   placeholder: string

@@ -71,6 +71,7 @@ export function BrowserLinkedChatPopout({
         role="dialog"
         aria-label={t('browser.linkedChatWindow')}
       >
+        <div className={styles.browserChatPopoutDragSafeArea} aria-hidden="true" />
         <div className={styles.browserChatPopoutBody}>{chatPane}</div>
       </section>
     </BrowserChatPopoutWindow>

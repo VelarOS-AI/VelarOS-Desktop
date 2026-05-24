@@ -81,6 +81,7 @@ interface UseChatPageComposerDraftInteractionsParams {
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
   queuedComposerDrafts: QueuedComposerDraftsLike
+  resolvePromptFeatures: (features: readonly ChatPromptFeatureId[]) => ChatPromptFeatureId[]
   submitComposerDraft: SubmitComposerDraftFn
   workbenchActionBridge: WorkbenchBridgeLike
 }
@@ -93,6 +94,7 @@ export function useChatPageComposerDraftInteractions({
   agentSurfaceId = null,
   developerContext = null,
   queuedComposerDrafts,
+  resolvePromptFeatures,
   submitComposerDraft,
   workbenchActionBridge,
 }: UseChatPageComposerDraftInteractionsParams): {
@@ -117,7 +119,7 @@ export function useChatPageComposerDraftInteractions({
           browserControlMode: draft.browserControlMode,
           browserElementSelections,
           orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
-          promptFeatures: draft.promptFeatures,
+          promptFeatures: resolvePromptFeatures(draft.promptFeatures),
           runProfile: draft.runProfile,
           selectedSkillIds: draft.selectedSkillIds,
           toolSurfaceProfile: draft.toolSurfaceProfile,
@@ -138,7 +140,7 @@ export function useChatPageComposerDraftInteractions({
         browserControlMode: draft.browserControlMode,
         browserElementSelections,
         orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
-        promptFeatures: draft.promptFeatures,
+        promptFeatures: resolvePromptFeatures(draft.promptFeatures),
         runProfile: draft.runProfile,
         selectedSkillIds: draft.selectedSkillIds,
         toolSurfaceProfile: draft.toolSurfaceProfile,
@@ -164,8 +166,12 @@ export function useChatPageComposerDraftInteractions({
       return
     }
 
+    const resolvedItem = {
+      ...item,
+      promptFeatures: resolvePromptFeatures(item.promptFeatures),
+    }
     composerDraftLatest.current.mergeQueuedDraftToInput(
-      canUseOrchestrator ? item : { ...item, orchestratorMode: 'off' }
+      canUseOrchestrator ? resolvedItem : { ...resolvedItem, orchestratorMode: 'off' }
     )
     if (item.workbenchActionRunId) {
       workbenchActionBridge.setPendingActionRunId(item.workbenchActionRunId)
@@ -187,7 +193,7 @@ export function useChatPageComposerDraftInteractions({
       browserElementSelections: item.browserElementSelections,
       isGuidance: true,
       orchestratorMode: canUseOrchestrator ? item.orchestratorMode : 'off',
-      promptFeatures: item.promptFeatures,
+      promptFeatures: resolvePromptFeatures(item.promptFeatures),
       runProfile: item.runProfile,
       selectedSkillIds: item.selectedSkillIds,
       toolSurfaceProfile: item.toolSurfaceProfile,
@@ -206,7 +212,7 @@ export function useChatPageComposerDraftInteractions({
       browserControlMode: item.browserControlMode,
       browserElementSelections: item.browserElementSelections,
       orchestratorMode: item.orchestratorMode,
-      promptFeatures: item.promptFeatures,
+      promptFeatures: resolvePromptFeatures(item.promptFeatures),
       runProfile: item.runProfile,
       selectedSkillIds: item.selectedSkillIds,
       toolSurfaceProfile: item.toolSurfaceProfile,

@@ -18,6 +18,56 @@ class FakeWebContents extends EventEmitter {
   currentUrl = 'https://www.bilibili.com/'
   loading = false
   loadUrlCalls = 0
+  session = {
+    on: () => undefined,
+    setPermissionRequestHandler: () => undefined,
+  }
+  historyEntries = [{ url: this.currentUrl, title: '', pageState: undefined as string | undefined }]
+  activeHistoryIndex = 0
+  navigationHistory = {
+    canGoBack: (): boolean => this.activeHistoryIndex > 0,
+    canGoForward: (): boolean => this.activeHistoryIndex < this.historyEntries.length - 1,
+    getActiveIndex: (): number => this.activeHistoryIndex,
+    getAllEntries: (): typeof this.historyEntries => this.historyEntries,
+    getEntryAtIndex: (index: number): (typeof this.historyEntries)[number] =>
+      this.historyEntries[index],
+    goBack: (): void => {
+      if (this.activeHistoryIndex > 0) {
+        this.goToHistoryIndex(this.activeHistoryIndex - 1)
+      }
+    },
+    goForward: (): void => {
+      if (this.activeHistoryIndex < this.historyEntries.length - 1) {
+        this.goToHistoryIndex(this.activeHistoryIndex + 1)
+      }
+    },
+    goToIndex: (index: number): void => this.goToHistoryIndex(index),
+  }
+
+  public setHistory(entries: Array<{ url: string; title?: string }>, index: number): void {
+    this.historyEntries = entries.map((entry) => ({
+      url: entry.url,
+      title: entry.title ?? '',
+      pageState: undefined,
+    }))
+    this.activeHistoryIndex = index
+    this.currentUrl = this.historyEntries[index]?.url ?? this.currentUrl
+  }
+
+  private goToHistoryIndex(index: number): void {
+    const entry = this.historyEntries[index]
+    if (!entry) {
+      return
+    }
+
+    this.activeHistoryIndex = index
+    this.loading = true
+    this.currentUrl = entry.url
+    queueMicrotask(() => {
+      this.loading = false
+      this.emit('did-stop-loading')
+    })
+  }
 
   public isDestroyed(): boolean {
     return false
@@ -45,6 +95,9 @@ class FakeWebContents extends EventEmitter {
     this.loadUrlCalls += 1
     this.loading = true
     this.currentUrl = url
+    this.historyEntries = this.historyEntries.slice(0, this.activeHistoryIndex + 1)
+    this.historyEntries.push({ url, title: '', pageState: undefined })
+    this.activeHistoryIndex = this.historyEntries.length - 1
     queueMicrotask(() => {
       this.loading = false
       this.emit('did-finish-load')
@@ -113,4 +166,37 @@ test('ElectronBrowserRuntime still loads explicit context switches', async () =>
 
   assert.equal(webContents.loadUrlCalls, 1)
   assert.equal(webContents.currentUrl, targetUrl)
+})
+
+test('ElectronBrowserRuntime skips placeholder history entries when navigating back', async () => {
+  const runtime = new ElectronBrowserRuntime()
+  const internals = getRuntimeInternals(runtime)
+  const webContents = new FakeWebContents()
+  webContents.setHistory(
+    [
+      { url: 'about:blank' },
+      { url: 'https://www.bilibili.com/video/BV1' },
+      { url: 'https://www.bilibili.com/video/BV2' },
+    ],
+    2
+  )
+
+  const session = internals.sessionManager.attachWebContents(
+    'session-1',
+    webContents as unknown as WebContents
+  )
+  session.url = 'https://www.bilibili.com/video/BV2'
+
+  const result = await runtime.navigatePage(
+    'session-1',
+    {
+      url: 'https://www.bilibili.com/video/BV2',
+      workspaceRoot: '/tmp/browser-workspace',
+    },
+    { action: 'back' }
+  )
+
+  assert.equal(webContents.currentUrl, 'https://www.bilibili.com/video/BV1')
+  assert.equal(result.url, 'https://www.bilibili.com/video/BV1')
+  assert.equal(result.canGoBack, false)
 })

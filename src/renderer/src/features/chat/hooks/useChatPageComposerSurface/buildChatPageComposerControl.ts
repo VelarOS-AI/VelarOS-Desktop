@@ -3,12 +3,14 @@
  *
  * Depends on: `@components/chat/composer/ChatComposer`, `./useChatPageComposerDraftQueueSubmission`.
  */
+import type { ChatPromptFeatureId } from '@shared/types'
 import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'
 import type { ChatInputManualTestPromptOption } from '@components/chat/composer/chatInputTypes'
 
 import type { UseChatPageComposerDraftQueueSubmissionReturn } from './useChatPageComposerDraftQueueSubmission'
 
 export interface BuildChatPageComposerControlArgs {
+  lockedPromptFeatures?: ChatPromptFeatureId[]
   manualTestPrompts?: ChatInputManualTestPromptOption[]
   placeholder: string
   stopStreaming: () => void
@@ -29,6 +31,7 @@ export interface BuildChatPageComposerControlArgs {
 }
 
 export function buildChatPageComposerControl({
+  lockedPromptFeatures,
   manualTestPrompts,
   placeholder,
   stopStreaming,
@@ -93,6 +96,7 @@ export function buildChatPageComposerControl({
       features: {
         browserControlMode: draft.browserControlMode,
         browserElementSelections: draft.browserElementSelections,
+        lockedPromptFeatures,
         promptFeatures: draft.promptFeatures,
         availableSkills: composerOptions.availableSkillOptions,
         selectedSkillIds: draft.selectedSkillIds,

@@ -389,6 +389,7 @@
 }
 
 .toolActivityBody > * {
+  width: 100%;
   min-width: 0;
   max-width: 100%;
 }
@@ -399,9 +400,16 @@
 }
 
 .toolGroupRow {
+  width: 100%;
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
+}
+
+.toolGroupRow > * {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .mergedToolCallEllipsis {

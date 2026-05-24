@@ -50,8 +50,15 @@
   @apply flex h-full min-h-0 w-full flex-col overflow-hidden bg-white;
 }
 
+.browserChatPopoutDragSafeArea {
+  @apply h-9 shrink-0 bg-white;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
 .browserChatPopoutBody {
   @apply flex min-h-0 min-w-0 flex-1 overflow-hidden;
+  -webkit-app-region: no-drag;
 }
 
 @media (min-width: 1280px) {

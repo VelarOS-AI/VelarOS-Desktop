@@ -19,10 +19,6 @@ import styles from '@/styles/components/chat/browser/workspace/BrowserWorkspaceS
 
 const FitViewportWidth = 1365
 
-function isMacPlatform(): boolean {
-  return /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent || '')
-}
-
 interface BrowserWorkspaceStageProps {
   viewportRef: RefObject<Nullable<HTMLDivElement>>
   webviewRef: RefObject<Nullable<BrowserWebviewElement>>
@@ -125,8 +121,7 @@ export function BrowserWorkspaceStage({
       return
     }
 
-    const shouldUseZoomModifier = (event: KeyboardEvent): boolean =>
-      isMacPlatform() ? event.metaKey : event.ctrlKey
+    const shouldUseZoomModifier = (event: KeyboardEvent): boolean => event.metaKey || event.ctrlKey
 
     const isTypingTarget = (target: EventTarget | null): boolean =>
       target instanceof HTMLElement && !!target.closest('input, textarea, [contenteditable="true"]')
@@ -140,12 +135,13 @@ export function BrowserWorkspaceStage({
       }
 
       const key = event.key
+      const code = event.code
       const action: Nullable<BrowserPageZoomOptions['action']> =
-        key === '+' || key === '='
+        key === '+' || key === '=' || code === 'Equal' || code === 'NumpadAdd'
           ? 'in'
-          : key === '-' || key === '_'
+          : key === '-' || key === '_' || code === 'Minus' || code === 'NumpadSubtract'
             ? 'out'
-            : key === '0'
+            : key === '0' || code === 'Digit0' || code === 'Numpad0'
               ? 'reset'
               : null
 

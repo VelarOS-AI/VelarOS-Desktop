@@ -108,6 +108,7 @@ export interface ChatInputExecutionControl {
 export interface ChatInputFeaturesControl {
   browserControlMode?: BrowserControlMode
   browserElementSelections?: BrowserElementSelection[]
+  lockedPromptFeatures?: ChatPromptFeatureId[]
   promptFeatures?: ChatPromptFeatureId[]
   onRemoveBrowserElementSelection?: (id: string) => void
   onPromptFeaturesChange?: (features: ChatPromptFeatureId[]) => void
@@ -260,6 +261,7 @@ export function ChatInput({
   const {
     browserControlMode = 'code-first',
     browserElementSelections = [],
+    lockedPromptFeatures = [],
     promptFeatures = [],
     availableSkills = [],
     selectedSkillIds = [],
@@ -380,6 +382,7 @@ export function ChatInput({
     updatePromptFeature,
     updatePromptFeatureGroup,
   } = useComposerPromptFeatures({
+    lockedPromptFeatures,
     promptFeatures,
     onPromptFeaturesChange,
   })
@@ -768,6 +771,7 @@ export function ChatInput({
           onRemoveBrowserElementSelection={onRemoveBrowserElementSelection}
           activePluginOptions={activePluginOptions}
           activeSkillOptions={activeSkillOptions}
+          lockedPromptFeatures={lockedPromptFeatures}
           updateOrchestratorMode={updateOrchestratorMode}
           updatePromptFeatureGroup={updatePromptFeatureGroup}
           updateSelectedSkill={updateSelectedSkill}

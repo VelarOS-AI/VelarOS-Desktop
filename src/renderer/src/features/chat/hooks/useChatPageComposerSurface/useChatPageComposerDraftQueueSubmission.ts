@@ -13,6 +13,7 @@
  *   ├─ useChatPageComposerDraftInteractions
  *   └─ useChatPageComposerRestoreMessage
  */
+import { normalizePromptFeatures } from '@shared/constants/promptFeatures'
 import type {
   ChatMessage,
   ChatPromptFeatureId,
@@ -57,6 +58,13 @@ export interface UseChatPageComposerDraftQueueSubmissionReturn {
   submitAwaitingInput: (answer: string) => Promise<void>
 }
 
+function mergeLockedPromptFeatures(
+  promptFeatures: readonly ChatPromptFeatureId[],
+  lockedPromptFeatures: readonly ChatPromptFeatureId[]
+): ChatPromptFeatureId[] {
+  return normalizePromptFeatures([...promptFeatures, ...lockedPromptFeatures])
+}
+
 export function useChatPageComposerDraftQueueSubmission({
   agentExperienceMode,
   clearPreflightNotice,
@@ -65,6 +73,7 @@ export function useChatPageComposerDraftQueueSubmission({
   isModelSaving,
   isStreaming,
   locale,
+  lockedPromptFeatures = [],
   messages,
   providerRuntimeConfigs,
   queuedMessages,
@@ -130,6 +139,10 @@ export function useChatPageComposerDraftQueueSubmission({
   })
   const composerDraftLatest = useLatest(composerDraft)
   const { draft } = composerDraft
+  const resolveLockedPromptFeatures = useMemoizedFn(
+    (promptFeatures: readonly ChatPromptFeatureId[]): ChatPromptFeatureId[] =>
+      mergeLockedPromptFeatures(promptFeatures, lockedPromptFeatures)
+  )
 
   const setComposerToolSurfaceProfile = useMemoizedFn((profile: typeof draft.toolSurfaceProfile) => {
     setSessionToolSurfaceProfile(profile)
@@ -192,7 +205,7 @@ export function useChatPageComposerDraftQueueSubmission({
         browserElementSelections: item.browserElementSelections,
         isGuidance: true,
         orchestratorMode: canUseOrchestrator ? item.orchestratorMode : 'off',
-        promptFeatures: item.promptFeatures,
+        promptFeatures: resolveLockedPromptFeatures(item.promptFeatures),
         runProfile: item.runProfile,
         selectedSkillIds: item.selectedSkillIds,
         toolSurfaceProfile: item.toolSurfaceProfile,
@@ -218,6 +231,7 @@ export function useChatPageComposerDraftQueueSubmission({
       developerContext,
       agentSurfaceId,
       queuedComposerDrafts,
+      resolvePromptFeatures: resolveLockedPromptFeatures,
       submitComposerDraft,
       workbenchActionBridge,
     })

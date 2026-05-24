@@ -12,6 +12,7 @@ import {
 
 interface UseComposerPromptFeaturesArgs {
   promptFeatures: ChatPromptFeatureId[]
+  lockedPromptFeatures?: ChatPromptFeatureId[]
   onPromptFeaturesChange?: (features: ChatPromptFeatureId[]) => void
 }
 
@@ -32,11 +33,16 @@ function emitOrderedFeatures(nextFeatures: Set<ChatPromptFeatureId>): ChatPrompt
 
 export function useComposerPromptFeatures({
   promptFeatures,
+  lockedPromptFeatures = [],
   onPromptFeaturesChange,
 }: UseComposerPromptFeaturesArgs): UseComposerPromptFeaturesResult {
+  const lockedPromptFeatureSet = useMemo(
+    () => new Set<ChatPromptFeatureId>(lockedPromptFeatures),
+    [lockedPromptFeatures]
+  )
   const selectedPromptFeatures = useMemo(
-    () => new Set<ChatPromptFeatureId>(promptFeatures),
-    [promptFeatures],
+    () => new Set<ChatPromptFeatureId>([...promptFeatures, ...lockedPromptFeatures]),
+    [lockedPromptFeatures, promptFeatures]
   )
 
   const activePluginOptions = useMemo(() => {
@@ -89,7 +95,11 @@ export function useComposerPromptFeatures({
         return
       }
 
-      const nextFeatures = new Set(promptFeatures)
+      if (!enabled && lockedPromptFeatureSet.has(feature)) {
+        return
+      }
+
+      const nextFeatures = new Set([...promptFeatures, ...lockedPromptFeatures])
 
       if (feature === 'office') {
         if (enabled) {
@@ -117,9 +127,10 @@ export function useComposerPromptFeatures({
         nextFeatures.delete(feature)
       }
 
+      lockedPromptFeatureSet.forEach((lockedFeature) => nextFeatures.add(lockedFeature))
       onPromptFeaturesChange(emitOrderedFeatures(nextFeatures))
     },
-    [onPromptFeaturesChange, promptFeatures],
+    [lockedPromptFeatureSet, lockedPromptFeatures, onPromptFeaturesChange, promptFeatures]
   )
 
   const updatePromptFeatureGroup = useCallback(
@@ -128,7 +139,7 @@ export function useComposerPromptFeatures({
         return
       }
 
-      const nextFeatures = new Set(promptFeatures)
+      const nextFeatures = new Set([...promptFeatures, ...lockedPromptFeatures])
       const touchesOffice = option.featureIds.some((feature: ChatPromptFeatureId) =>
         isOfficePromptFeature(feature),
       )
@@ -140,14 +151,15 @@ export function useComposerPromptFeatures({
       option.featureIds.forEach((feature: ChatPromptFeatureId) => {
         if (enabled) {
           nextFeatures.add(feature)
-        } else {
+        } else if (!lockedPromptFeatureSet.has(feature)) {
           nextFeatures.delete(feature)
         }
       })
 
+      lockedPromptFeatureSet.forEach((lockedFeature) => nextFeatures.add(lockedFeature))
       onPromptFeaturesChange(emitOrderedFeatures(nextFeatures))
     },
-    [onPromptFeaturesChange, promptFeatures],
+    [lockedPromptFeatureSet, lockedPromptFeatures, onPromptFeaturesChange, promptFeatures]
   )
 
   return {

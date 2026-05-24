@@ -422,21 +422,18 @@ class ElectronBrowserRuntime {
         }
         navigated = true
       } else if (options.action === 'reload') {
-        session.webContents.reload()
-        await this.pageWaiter.waitForNavigationToSettle(session.webContents, abortSignal)
+        const knownUrl = this.getKnownSessionUrl(session)
+        if (!this.getLoadedPageUrl(session) && knownUrl) {
+          await this.pageWaiter.loadUrl(session.webContents, knownUrl, abortSignal)
+        } else {
+          session.webContents.reload()
+          await this.pageWaiter.waitForNavigationToSettle(session.webContents, abortSignal)
+        }
         navigated = true
       } else if (options.action === 'back') {
-        navigated = session.webContents.navigationHistory.canGoBack()
-        if (navigated) {
-          session.webContents.navigationHistory.goBack()
-          await this.pageWaiter.waitForNavigationToSettle(session.webContents, abortSignal)
-        }
+        navigated = await this.navigateRenderableHistory(session, -1, abortSignal)
       } else if (options.action === 'forward') {
-        navigated = session.webContents.navigationHistory.canGoForward()
-        if (navigated) {
-          session.webContents.navigationHistory.goForward()
-          await this.pageWaiter.waitForNavigationToSettle(session.webContents, abortSignal)
-        }
+        navigated = await this.navigateRenderableHistory(session, 1, abortSignal)
       }
 
       const finalUrl = this.resolveCurrentPageUrl(session, context.url)
@@ -1501,8 +1498,8 @@ class ElectronBrowserRuntime {
       visible: session.visible,
       url: this.getLoadedPageUrl(session) ?? session.url,
       title: session.webContents.getTitle() || null,
-      canGoBack: session.webContents.navigationHistory.canGoBack(),
-      canGoForward: session.webContents.navigationHistory.canGoForward(),
+      canGoBack: this.canNavigateRenderableHistory(session, -1),
+      canGoForward: this.canNavigateRenderableHistory(session, 1),
     }
   }
 
@@ -1985,8 +1982,8 @@ class ElectronBrowserRuntime {
       navigated,
       url: this.getLoadedPageUrl(session) ?? session.url ?? '',
       title: session.webContents.getTitle() || null,
-      canGoBack: session.webContents.navigationHistory.canGoBack(),
-      canGoForward: session.webContents.navigationHistory.canGoForward(),
+      canGoBack: this.canNavigateRenderableHistory(session, -1),
+      canGoForward: this.canNavigateRenderableHistory(session, 1),
       capturedAt: Date.now(),
     }
   }
@@ -2024,6 +2021,66 @@ class ElectronBrowserRuntime {
       })
       return session.url
     }
+  }
+
+  /** 寻找后退/前进时可展示的历史条目，跳过 about:blank 等占位页。 */
+  private resolveRenderableHistoryIndex(
+    session: BrowserSession,
+    direction: -1 | 1
+  ): Nullable<number> {
+    try {
+      if (session.webContents.isDestroyed()) {
+        return null
+      }
+
+      const history = session.webContents.navigationHistory
+      const entries = history.getAllEntries()
+      const activeIndex = history.getActiveIndex()
+
+      for (let index = activeIndex + direction; index >= 0 && index < entries.length; index += direction) {
+        const entry = entries[index]
+        if (entry?.url && !this.isPlaceholderUrl(entry.url)) {
+          return index
+        }
+      }
+    } catch (error) {
+      this.log.debug('读取浏览器可导航历史失败', {
+        error: AppError.from(error).message,
+      })
+    }
+
+    return null
+  }
+
+  private canNavigateRenderableHistory(session: BrowserSession, direction: -1 | 1): boolean {
+    return this.resolveRenderableHistoryIndex(session, direction) != null
+  }
+
+  private async navigateRenderableHistory(
+    session: BrowserSession,
+    direction: -1 | 1,
+    abortSignal?: AbortSignal
+  ): Promise<boolean> {
+    const targetIndex = this.resolveRenderableHistoryIndex(session, direction)
+    if (targetIndex == null) {
+      return false
+    }
+
+    session.webContents.navigationHistory.goToIndex(targetIndex)
+    await this.pageWaiter.waitForNavigationToSettle(session.webContents, abortSignal)
+
+    if (!this.getLoadedPageUrl(session)) {
+      const targetEntry = session.webContents.navigationHistory.getEntryAtIndex(targetIndex)
+      if (targetEntry?.url && !this.isPlaceholderUrl(targetEntry.url)) {
+        await this.pageWaiter.loadUrl(
+          session.webContents,
+          this.normalizeUrl(targetEntry.url),
+          abortSignal
+        )
+      }
+    }
+
+    return true
   }
 
   /** 安全判断 WebContents 是否正在加载。 */

@@ -21,6 +21,7 @@ import type {
   AgentExperienceMode,
   BrowserControlMode,
   BrowserElementSelection,
+  ChatPromptFeatureId,
   RunProfileSelectionId,
   SessionPermissionApprovalMode,
   ThinkingDepth,
@@ -80,6 +81,7 @@ export interface ComposerActiveChipsBarProps {
   onRemoveBrowserElementSelection?: (id: string) => void
   activePluginOptions: ChatInputPromptFeatureGroupOption[]
   activeSkillOptions: ChatInputSkillOption[]
+  lockedPromptFeatures?: ChatPromptFeatureId[]
   updateOrchestratorMode: (next: boolean) => void
   updatePromptFeatureGroup: (option: ChatInputPromptFeatureGroupOption, enabled: boolean) => void
   updateSelectedSkill: (skillId: string, selected: boolean) => void
@@ -111,6 +113,7 @@ export function ComposerActiveChipsBar({
   onRemoveBrowserElementSelection,
   activePluginOptions,
   activeSkillOptions,
+  lockedPromptFeatures = [],
   updateOrchestratorMode,
   updatePromptFeatureGroup,
   updateSelectedSkill,
@@ -135,6 +138,7 @@ export function ComposerActiveChipsBar({
     `chat.composerRunProfile_${runProfile}`
   )}`
   const showScreenFirstBrowserChip = browserControlMode === 'screen-first'
+  const lockedPromptFeatureSet = new Set<ChatPromptFeatureId>(lockedPromptFeatures)
   const browserControlModeChipTitle = `${t('chat.composerPluginBrowser')}: ${t(
     'chat.composerBrowserControlMode_screen-first'
   )}`
@@ -287,6 +291,9 @@ export function ComposerActiveChipsBar({
         return [
           ...activePluginOptions.map((option) => {
             const Icon = option.icon
+            const isLocked = option.featureIds.some((feature) =>
+              lockedPromptFeatureSet.has(feature)
+            )
 
             return (
               <ComposerActiveChip
@@ -296,8 +303,9 @@ export function ComposerActiveChipsBar({
                 label={t(option.labelKey)}
                 icon={<Icon size={12} weight="fill" />}
                 disabled={disabled}
-                onRemove={() => updatePromptFeatureGroup(option, false)}
-                removeAriaLabel={t(option.labelKey)}
+                onRemove={isLocked ? undefined : () => updatePromptFeatureGroup(option, false)}
+                removeAriaLabel={isLocked ? undefined : t(option.labelKey)}
+                showRemoveButton={!isLocked}
               />
             )
           }),

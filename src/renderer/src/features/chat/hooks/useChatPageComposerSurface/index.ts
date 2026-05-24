@@ -35,6 +35,7 @@ export function useChatPageComposerSurface(
   const wiring = useChatPageComposerDraftQueueSubmission(params)
 
   const control = buildChatPageComposerControl({
+    lockedPromptFeatures: params.lockedPromptFeatures,
     manualTestPrompts: params.manualTestPrompts,
     placeholder: params.placeholder,
     stopStreaming: params.stopStreaming,

@@ -241,19 +241,7 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
     )
   }
 
-  if (counts.planUpdateCount) {
-    parts.push(
-      translateMessage(
-        locale,
-        counts.planUpdateCount === 1
-          ? 'toolSummary.activityPlanUpdateCountOne'
-          : 'toolSummary.activityPlanUpdateCountMany',
-        { count: counts.planUpdateCount }
-      )
-    )
-  }
-
-  if (parts.isEmpty && counts.genericCount) {
+  if (counts.genericCount) {
     parts.push(
       translateMessage(
         locale,
@@ -261,6 +249,18 @@ function buildActivityParts(counts: ToolActivityCounts, locale: AppLocale): stri
           ? 'toolSummary.activityUsedToolCountOne'
           : 'toolSummary.activityUsedToolCountMany',
         { count: counts.genericCount }
+      )
+    )
+  }
+
+  if (parts.isEmpty && counts.planUpdateCount) {
+    parts.push(
+      translateMessage(
+        locale,
+        counts.planUpdateCount === 1
+          ? 'toolSummary.activityPlanUpdateCountOne'
+          : 'toolSummary.activityPlanUpdateCountMany',
+        { count: counts.planUpdateCount }
       )
     )
   }

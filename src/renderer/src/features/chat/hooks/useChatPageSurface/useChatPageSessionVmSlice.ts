@@ -7,9 +7,9 @@
  *   └─ useChatConversationViewModel     → conversationState + scroll
  */
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 
-import type { AgentDeveloperContext, AgentSurfaceId } from '@shared/types'
+import type { AgentDeveloperContext, AgentSurfaceId, ChatPromptFeatureId } from '@shared/types'
 import { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
 import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
 import { useChatPageComposerSurface } from '@/features/chat/hooks/useChatPageComposerSurface'
@@ -17,6 +17,10 @@ import { buildChatManualTestPrompts } from '@/features/chat/models/chatManualTes
 
 import type { UseChatPageChatContextSliceResult } from './useChatPageChatContextSlice'
 import type { UseChatPageWorkspaceBrowserSliceResult } from './useChatPageWorkspaceBrowserSlice'
+
+const BrowserWorkspacePromptFeatureId = 'browser' satisfies ChatPromptFeatureId
+const BrowserWorkspaceLockedPromptFeatures: ChatPromptFeatureId[] = [BrowserWorkspacePromptFeatureId]
+const EmptyLockedPromptFeatures: ChatPromptFeatureId[] = []
 
 export interface UseChatPageSessionVmSliceParams {
   chat: UseChatPageChatContextSliceResult
@@ -43,6 +47,9 @@ export function useChatPageSessionVmSlice({
 }: UseChatPageSessionVmSliceParams): UseChatPageSessionVmSliceResult {
   const { browserSurface, workspaceOverview } = workspaceBrowser
   const { isBrowserLayoutActive } = browserSurface
+  const lockedPromptFeatures: ChatPromptFeatureId[] = isBrowserLayoutActive
+    ? BrowserWorkspaceLockedPromptFeatures
+    : EmptyLockedPromptFeatures
 
   const chrome = useChatPageChromeState({
     isBrowserLayoutActive,
@@ -57,6 +64,7 @@ export function useChatPageSessionVmSlice({
     isModelSaving: chat.chatConfig.isSaving,
     isStreaming: chat.chatRuntime.isStreaming,
     locale: chat.i18n.locale,
+    lockedPromptFeatures,
     manualTestPrompts: chat.rendererPrefs.debugFeaturesEnabled
       ? buildChatManualTestPrompts(chat.i18n.t)
       : undefined,
@@ -79,6 +87,33 @@ export function useChatPageSessionVmSlice({
     validateBeforeSend: chat.preflight.validateBeforeSend,
   })
   const { clearBrowserElementSelections } = composer
+  const composerPromptFeatures = composer.control.input.features?.promptFeatures ?? []
+  const setComposerPromptFeatures = composer.control.input.features?.onPromptFeaturesChange
+  const wasBrowserLayoutActiveRef = useRef(isBrowserLayoutActive)
+
+  useEffect(() => {
+    if (!setComposerPromptFeatures) {
+      wasBrowserLayoutActiveRef.current = isBrowserLayoutActive
+      return
+    }
+
+    const hasBrowserPlugin = composerPromptFeatures.includes(BrowserWorkspacePromptFeatureId)
+    if (isBrowserLayoutActive) {
+      if (!hasBrowserPlugin) {
+        setComposerPromptFeatures([...composerPromptFeatures, BrowserWorkspacePromptFeatureId])
+      }
+      wasBrowserLayoutActiveRef.current = true
+      return
+    }
+
+    if (wasBrowserLayoutActiveRef.current && hasBrowserPlugin) {
+      setComposerPromptFeatures(
+        composerPromptFeatures.filter((feature) => feature !== BrowserWorkspacePromptFeatureId)
+      )
+    }
+
+    wasBrowserLayoutActiveRef.current = false
+  }, [composerPromptFeatures, isBrowserLayoutActive, setComposerPromptFeatures])
 
   useEffect(() => {
     if (isBrowserLayoutActive) {
