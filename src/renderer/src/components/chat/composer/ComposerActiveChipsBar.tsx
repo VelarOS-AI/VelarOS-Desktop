@@ -258,7 +258,9 @@ export function ComposerActiveChipsBar({
         return browserElementSelections.map((selection) => {
           const title = [
             selection.label,
-            selection.selector ? `selector: ${selection.selector}` : null,
+            selection.interactionSteps?.length
+              ? `${selection.interactionSteps.length} ${t('browser.elementPickerSteps')}`
+              : null,
             `${selection.rect.centerX},${selection.rect.centerY}`,
           ]
             .filter(Boolean)

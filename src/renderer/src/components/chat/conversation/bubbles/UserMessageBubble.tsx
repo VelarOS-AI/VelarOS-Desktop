@@ -1,4 +1,5 @@
 import { type ReactElement, useMemo, useState } from 'react'
+import { CursorClickIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
 
 import { ImagePreviewDialog, Paragraph, Text } from '@velaros/ui-foundation'
@@ -21,6 +22,19 @@ import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.
 
 const cx = StyleUtils.bindCx(styles)
 
+function formatBrowserElementChipTitle(
+  selection: NonNullable<ChatMessage['browserElementSelections']>[number],
+  stepLabel: string
+): string {
+  const parts = [
+    selection.label,
+    selection.interactionSteps?.length ? `${selection.interactionSteps.length} ${stepLabel}` : null,
+    `${selection.rect.centerX},${selection.rect.centerY}`,
+  ].filter(Boolean)
+
+  return parts.join(' · ')
+}
+
 export function UserMessageBubble({
   message,
   isGuidedInput = false,
@@ -39,6 +53,7 @@ export function UserMessageBubble({
     () => message.serialized?.imageAttachments ?? [],
     [message.serialized]
   )
+  const browserElementSelections = message.browserElementSelections ?? []
   const [previewOpenIndex, setPreviewOpenIndex] = useState<Nullable<number>>(null)
   const previewItems = useMemo(
     () => buildPreviewItems(message.attachments ?? [], imageAttachments),
@@ -93,6 +108,32 @@ export function UserMessageBubble({
               previewLabel={t('chat.openImagePreview')}
               onPreviewImage={setPreviewOpenIndex}
             />
+            {!browserElementSelections.isEmpty && (
+              <div className={styles.userBrowserElementList} aria-label={t('browser.pickElement')}>
+                {browserElementSelections.map((selection) => (
+                  <span
+                    key={selection.id}
+                    className={styles.userBrowserElementChip}
+                    title={formatBrowserElementChipTitle(
+                      selection,
+                      t('browser.elementPickerSteps')
+                    )}
+                  >
+                    <CursorClickIcon
+                      size={13}
+                      weight="bold"
+                      className={styles.userBrowserElementIcon}
+                    />
+                    <span className={styles.userBrowserElementLabel}>{selection.label}</span>
+                    {!!selection.interactionSteps?.length && (
+                      <span className={styles.userBrowserElementMeta}>
+                        {selection.interactionSteps.length} {t('browser.elementPickerSteps')}
+                      </span>
+                    )}
+                  </span>
+                ))}
+              </div>
+            )}
             {!copyText.isBlank && (
               <Paragraph spacing="none" className={styles.textContent}>
                 {copyText}

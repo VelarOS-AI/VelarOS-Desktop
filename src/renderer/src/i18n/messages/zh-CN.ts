@@ -501,6 +501,8 @@ export const zhCNMessages = {
     screenshotFailed: '截图失败',
     pickElement: '选择页面元素',
     pickingElement: '正在选择页面元素',
+    finishPickingElement: '完成元素选择',
+    elementPickerSteps: '步链路',
     elementPickerSelected: '已选择页面元素',
     elementPickerFailed: '选择页面元素失败',
     elementPickerUnavailable: '当前浏览器页面暂时不能选择元素。',

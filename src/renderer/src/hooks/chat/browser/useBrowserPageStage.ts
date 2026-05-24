@@ -52,7 +52,10 @@ export interface BrowserPageStageController {
   pageState: BrowserPageDisplayState
   navigate: (action: BrowserPageNavigationAction, url?: string) => Promise<void>
   captureScreenshot: () => Promise<void>
-  pickElement: () => Promise<Nullable<BrowserElementSelection>>
+  pickElement: (options?: {
+    onSelection?: (selection: BrowserElementSelection) => void
+  }) => Promise<Nullable<BrowserElementSelection>>
+  stopPickingElement: () => Promise<Nullable<BrowserElementSelection>>
   setPageZoom: (options: BrowserPageZoomOptions) => Promise<void>
   dismissZoomOverlay: () => void
   exitBrowser: () => Promise<void>
@@ -138,6 +141,7 @@ export function useBrowserPageStage({
     navigate,
     captureScreenshot,
     pickElement,
+    stopPickingElement,
     setPageZoom,
     dismissZoomOverlay,
     exitBrowser,
@@ -237,6 +241,7 @@ export function useBrowserPageStage({
     navigate,
     captureScreenshot,
     pickElement,
+    stopPickingElement,
     setPageZoom,
     dismissZoomOverlay,
     exitBrowser,

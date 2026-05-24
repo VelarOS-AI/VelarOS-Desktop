@@ -104,8 +104,9 @@ export function useChatPageComposerDraftInteractions({
     async (nextDraft?: { value?: string; files?: File[] }): Promise<void> => {
       const input = nextDraft?.value ?? draft.input
       const files = nextDraft?.files ?? draft.files
+      const browserElementSelections = draft.browserElementSelections
 
-      if (input.isBlank && files.length === 0) {
+      if (input.isBlank && files.length === 0 && browserElementSelections.isEmpty) {
         return
       }
 
@@ -114,7 +115,7 @@ export function useChatPageComposerDraftInteractions({
           value: input,
           files: [...files],
           browserControlMode: draft.browserControlMode,
-          browserElementSelections: draft.browserElementSelections,
+          browserElementSelections,
           orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
           promptFeatures: draft.promptFeatures,
           runProfile: draft.runProfile,
@@ -135,7 +136,7 @@ export function useChatPageComposerDraftInteractions({
         input,
         files,
         browserControlMode: draft.browserControlMode,
-        browserElementSelections: draft.browserElementSelections,
+        browserElementSelections,
         orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
         promptFeatures: draft.promptFeatures,
         runProfile: draft.runProfile,

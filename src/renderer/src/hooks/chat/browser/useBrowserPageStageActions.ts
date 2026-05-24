@@ -11,6 +11,7 @@ import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type {
   BrowserElementSelection,
+  BrowserElementSelectionStep,
   BrowserPageNavigationAction,
   BrowserPageZoomOptions,
   BrowserSiteContext,
@@ -29,7 +30,11 @@ const BrowserPageZoomDefaultStep = 0.1
 const BrowserPageZoomMinFactor = 0.25
 const BrowserPageZoomMaxFactor = 3
 const BrowserPageZoomOverlayDurationMs = 2600
-const BrowserElementPickerTimeoutMs = 60_000
+const BrowserElementPickerConsolePrefix = '__VELAROS_ELEMENT_PICKER__:'
+
+interface BrowserElementPickOptions {
+  onSelection?: (selection: BrowserElementSelection) => void
+}
 
 function clampPageZoomFactor(value: number | undefined, fallback = 1): number {
   if (!isNumber(value)) {
@@ -71,10 +76,14 @@ function resolveNextPageZoomFactor(
 }
 
 function buildBrowserElementPickerScript(): string {
+  const consolePrefix = JSON.stringify(BrowserElementPickerConsolePrefix)
+
   return `(() => new Promise((resolve) => {
-  const pickerKey = '__velarosElementPickerCancel';
-  if (typeof window[pickerKey] === 'function') {
-    try { window[pickerKey]('replaced'); } catch {}
+  const pickerFinishKey = '__velarosElementPickerFinish';
+  const pickerCancelKey = '__velarosElementPickerCancel';
+  const pickerStateKey = '__velarosElementPickerState';
+  if (typeof window[pickerFinishKey] === 'function') {
+    try { window[pickerFinishKey]('replaced'); } catch {}
   }
 
   const normalize = (value, max = 500) => String(value || '').replace(/\\s+/g, ' ').trim().slice(0, max);
@@ -86,7 +95,18 @@ function buildBrowserElementPickerScript(): string {
   const round = (value) => Math.round(Number(value) || 0);
   const boundedAttr = (value) => normalize(value, 180);
   const previousCursor = document.documentElement.style.cursor;
+  const trueClickUsesMetaKey = /mac|iphone|ipad|ipod/i.test(String(navigator.platform || navigator.userAgent || ''));
   let done = false;
+  let trueClickMode = false;
+  const state = {
+    active: true,
+    reason: null,
+    version: 0,
+    lastSelection: null,
+    interactionSteps: [],
+    startedAt: Date.now()
+  };
+  window[pickerStateKey] = state;
 
   const overlay = document.createElement('div');
   overlay.setAttribute('data-velaros-element-picker', 'true');
@@ -129,24 +149,55 @@ function buildBrowserElementPickerScript(): string {
   const cleanup = () => {
     window.removeEventListener('mousemove', handleMove, true);
     window.removeEventListener('pointerover', handleMove, true);
+    window.removeEventListener('pointerdown', handlePointerBoundary, true);
+    window.removeEventListener('mousedown', handlePointerBoundary, true);
+    window.removeEventListener('pointerup', handlePointerBoundary, true);
+    window.removeEventListener('mouseup', handlePointerBoundary, true);
     window.removeEventListener('click', handleClick, true);
     window.removeEventListener('keydown', handleKeyDown, true);
+    window.removeEventListener('keyup', handleKeyUp, true);
     document.documentElement.style.cursor = previousCursor;
     overlay.remove();
-    if (window[pickerKey] === cancelFromHost) {
-      window[pickerKey] = undefined;
+    if (window[pickerFinishKey] === finish) {
+      window[pickerFinishKey] = undefined;
+    }
+    if (window[pickerCancelKey] === finish) {
+      window[pickerCancelKey] = undefined;
     }
   };
 
-  const finish = (payload) => {
-    if (done) return;
-    done = true;
-    cleanup();
-    resolve(payload);
-  };
+  const buildPayload = (reason) => ({
+    cancelled: !state.lastSelection && reason !== 'manual',
+    reason,
+    selection: state.lastSelection,
+    interactionSteps: state.interactionSteps.slice(),
+    version: state.version
+  });
 
-  const cancelFromHost = (reason = 'cancelled') => finish({ cancelled: true, reason });
-  window[pickerKey] = cancelFromHost;
+  function finish(reason = 'manual') {
+    if (done) return buildPayload(reason);
+    done = true;
+    state.active = false;
+    state.reason = reason;
+    cleanup();
+    const payload = buildPayload(reason);
+    resolve(payload);
+    return payload;
+  }
+
+  window[pickerFinishKey] = finish;
+  window[pickerCancelKey] = finish;
+
+  const hasTrueClickModifier = (event) => trueClickUsesMetaKey ? event.metaKey : event.ctrlKey;
+  const isTrueClickModifierKey = (event) => trueClickUsesMetaKey
+    ? event.key === 'Meta'
+    : event.key === 'Control';
+
+  const setTrueClickMode = (next) => {
+    trueClickMode = next;
+    document.documentElement.style.cursor = trueClickMode ? previousCursor : 'crosshair';
+    overlay.style.display = trueClickMode ? 'none' : overlay.style.display;
+  };
 
   const inferRole = (node) => {
     const explicitRole = normalize(node.getAttribute('role'), 80);
@@ -191,11 +242,62 @@ function buildBrowserElementPickerScript(): string {
 
   const readAttributes = (node) => {
     const attributes = {};
-    for (const attr of ['id', 'class', 'name', 'type', 'href', 'role', 'aria-label', 'data-testid', 'data-test', 'data-qa', 'placeholder']) {
+    for (const attr of ['id', 'class', 'name', 'type', 'href', 'role', 'aria-label', 'title', 'data-testid', 'data-test', 'data-qa', 'placeholder']) {
       const value = node.getAttribute(attr);
       if (value != null && boundedAttr(value)) attributes[attr] = boundedAttr(value);
     }
     return attributes;
+  };
+
+  const popupTriggerPattern = /\\b(menu|dropdown|popup|popover|listbox|combobox|select|quality|speed|setting|caption|subtitle|more|expand|toggle|trigger|control|btn)\\b|清晰度|画质|倍速|字幕|设置|更多|展开|下拉|自动|流畅|高清|高码率/i;
+  const popupSurfacePattern = /\\b(menu|dropdown|popup|popover|tooltip|panel|listbox|dialog|select-list|quality-menu|speed-menu|setting-panel)\\b|菜单|弹层|浮层|选项/i;
+
+  const readInteractionDescriptor = (node) => normalize([
+    node.getAttribute('role'),
+    node.getAttribute('aria-haspopup'),
+    node.getAttribute('aria-expanded'),
+    node.getAttribute('aria-controls'),
+    node.getAttribute('popovertarget'),
+    node.getAttribute('data-state'),
+    node.getAttribute('class'),
+    node.getAttribute('id'),
+    node.getAttribute('title'),
+    node.getAttribute('aria-label'),
+    readText(node)
+  ].filter(Boolean).join(' '), 700);
+
+  const isInsidePopupSurface = (node) => {
+    let current = node.parentElement;
+    while (current && current !== document.body && current !== document.documentElement) {
+      const role = normalize(current.getAttribute('role')).toLowerCase();
+      const descriptor = normalize([
+        role,
+        current.getAttribute('class'),
+        current.getAttribute('id'),
+        current.getAttribute('data-state')
+      ].filter(Boolean).join(' '), 500);
+      if (['menu', 'listbox', 'dialog', 'tooltip'].includes(role) || popupSurfacePattern.test(descriptor)) {
+        return true;
+      }
+      current = current.parentElement;
+    }
+    return false;
+  };
+
+  const shouldRefreshAfterClick = (node) => {
+    if (!(node instanceof Element)) return false;
+    const role = normalize(inferRole(node)).toLowerCase();
+    if (['menuitem', 'option'].includes(role) || isInsidePopupSurface(node)) return false;
+
+    const descriptor = readInteractionDescriptor(node);
+    const rect = node.getBoundingClientRect();
+    const compactControl = rect.width <= 220 && rect.height <= 90;
+    const hasPopupContract =
+      node.hasAttribute('aria-haspopup') ||
+      node.hasAttribute('aria-expanded') ||
+      node.hasAttribute('popovertarget');
+
+    return hasPopupContract || (popupTriggerPattern.test(descriptor) && compactControl);
   };
 
   const buildCssPath = (node) => {
@@ -231,7 +333,7 @@ function buildBrowserElementPickerScript(): string {
   const preferredElement = (element) => {
     if (!(element instanceof Element)) return null;
     if (element.closest('[data-velaros-element-picker="true"]')) return null;
-    const actionable = element.closest('button, a[href], input, textarea, select, option, label, summary, [role="button"], [role="link"], [role="menuitem"], [role="option"], [role="tab"], [role="checkbox"], [role="radio"], [contenteditable="true"]');
+    const actionable = element.closest('button, a[href], input, textarea, select, option, label, summary, [aria-haspopup], [aria-expanded], [popovertarget], [role="button"], [role="link"], [role="menuitem"], [role="option"], [role="tab"], [role="checkbox"], [role="radio"], [contenteditable="true"]');
     return actionable || element;
   };
 
@@ -253,7 +355,8 @@ function buildBrowserElementPickerScript(): string {
     const text = readText(node);
     const selector = buildCssPath(node);
     const attributes = readAttributes(node);
-    const labelText = text || attributes['aria-label'] || attributes.placeholder || attributes.name || selector || tagName;
+    const fallbackLabel = role || tagName;
+    const labelText = text || attributes['aria-label'] || attributes.title || attributes.placeholder || attributes.name || fallbackLabel;
     return {
       id: 'browser-element-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
       url: location.href,
@@ -285,10 +388,35 @@ function buildBrowserElementPickerScript(): string {
     };
   };
 
-  function handleMove(event) {
-    if (done) return;
-    const element = elementFromEvent(event);
-    if (!element) return;
+  const emitSelection = (selection) => {
+    try {
+      console.debug(${consolePrefix} + JSON.stringify({
+        type: 'selection',
+        version: state.version,
+        selection
+      }));
+    } catch {}
+  };
+
+  const recordSelection = (element, action) => {
+    const snapshot = serializeElement(element);
+    const step = {
+      ...snapshot,
+      action,
+      sequence: state.interactionSteps.length + 1
+    };
+    state.interactionSteps.push(step);
+    const selection = {
+      ...snapshot,
+      interactionSteps: state.interactionSteps.slice()
+    };
+    state.version += 1;
+    state.lastSelection = selection;
+    emitSelection(selection);
+    return selection;
+  };
+
+  const updateHighlight = (element) => {
     const rect = element.getBoundingClientRect();
     overlay.style.display = 'block';
     overlay.style.left = Math.max(0, round(rect.left)) + 'px';
@@ -296,28 +424,82 @@ function buildBrowserElementPickerScript(): string {
     overlay.style.width = Math.max(1, round(rect.width)) + 'px';
     overlay.style.height = Math.max(1, round(rect.height)) + 'px';
     badge.textContent = serializeElement(element).label;
+  };
+
+  function handleMove(event) {
+    if (done) return;
+    setTrueClickMode(hasTrueClickModifier(event));
+    if (trueClickMode) return;
+    const element = elementFromEvent(event);
+    if (!element) return;
+    updateHighlight(element);
+  }
+
+  function handlePointerBoundary(event) {
+    if (done) return;
+    setTrueClickMode(hasTrueClickModifier(event));
+    if (trueClickMode || event.button !== 0) return;
+    const element = elementFromEvent(event);
+    if (!element) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation?.();
+    updateHighlight(element);
   }
 
   function handleClick(event) {
     if (done) return;
+    setTrueClickMode(hasTrueClickModifier(event));
     const element = elementFromEvent(event);
     if (!element) return;
-    finish({ cancelled: false, selection: serializeElement(element) });
+    const shouldClickThrough = trueClickMode;
+    recordSelection(element, shouldClickThrough ? 'click' : 'select');
+    if (!shouldClickThrough) {
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation?.();
+      updateHighlight(element);
+      return;
+    }
+
+    if (shouldRefreshAfterClick(element)) {
+      const clientX = event.clientX;
+      const clientY = event.clientY;
+      window.setTimeout(() => {
+        if (done || trueClickMode) return;
+        const nextElement = preferredElement(document.elementFromPoint(clientX, clientY));
+        if (nextElement) updateHighlight(nextElement);
+      }, 180);
+      return;
+    }
   }
 
   function handleKeyDown(event) {
+    if (isTrueClickModifierKey(event)) {
+      setTrueClickMode(true);
+      return;
+    }
     if (event.key !== 'Escape') return;
     event.preventDefault();
     event.stopPropagation();
-    finish({ cancelled: true, reason: 'escape' });
+    finish('escape');
+  }
+
+  function handleKeyUp(event) {
+    if (!isTrueClickModifierKey(event)) return;
+    setTrueClickMode(false);
   }
 
   window.addEventListener('mousemove', handleMove, true);
   window.addEventListener('pointerover', handleMove, true);
+  window.addEventListener('pointerdown', handlePointerBoundary, true);
+  window.addEventListener('mousedown', handlePointerBoundary, true);
+  window.addEventListener('pointerup', handlePointerBoundary, true);
+  window.addEventListener('mouseup', handlePointerBoundary, true);
   window.addEventListener('click', handleClick, true);
   window.addEventListener('keydown', handleKeyDown, true);
+  window.addEventListener('keyup', handleKeyUp, true);
 
-  window.setTimeout(() => finish({ cancelled: true, reason: 'timeout' }), ${BrowserElementPickerTimeoutMs});
 }))()`
 }
 
@@ -341,37 +523,46 @@ function readPickerStringMap(value: unknown): Record<string, string> {
   )
 }
 
-function normalizeBrowserElementSelection(value: unknown): Nullable<BrowserElementSelection> {
+type BrowserElementSelectionBase = Omit<BrowserElementSelection, 'interactionSteps'>
+
+function readWebviewConsoleMessage(event: Event): string {
+  const message = (event as Event & { message?: unknown }).message
+
+  return isString(message) ? message : ''
+}
+
+function normalizeBrowserElementSelectionBase(
+  value: unknown
+): Nullable<BrowserElementSelectionBase> {
   if (!isPlainObject(value)) {
     return null
   }
 
-  const selection = isPlainObject(value.selection) ? value.selection : value
-  const rect = isPlainObject(selection.rect) ? selection.rect : null
+  const rect = isPlainObject(value.rect) ? value.rect : null
   if (!rect) {
     return null
   }
 
-  const target = isPlainObject(selection.target)
+  const target = isPlainObject(value.target)
     ? {
-        css: isString(selection.target.css) ? selection.target.css : null,
-        role: isString(selection.target.role) ? selection.target.role : null,
-        text: isString(selection.target.text) ? selection.target.text : null,
-        name: isString(selection.target.name) ? selection.target.name : null,
-        attributes: readPickerStringMap(selection.target.attributes),
+        css: isString(value.target.css) ? value.target.css : null,
+        role: isString(value.target.role) ? value.target.role : null,
+        text: isString(value.target.text) ? value.target.text : null,
+        name: isString(value.target.name) ? value.target.name : null,
+        attributes: readPickerStringMap(value.target.attributes),
       }
     : null
 
   return {
-    id: readPickerString(selection.id, `browser-element-${Date.now()}`),
-    url: readPickerString(selection.url),
-    title: readPickerString(selection.title),
-    label: readPickerString(selection.label, readPickerString(selection.selector, 'element')),
-    tagName: readPickerString(selection.tagName, 'element'),
-    role: isString(selection.role) ? selection.role : null,
-    text: readPickerString(selection.text),
-    selector: isString(selection.selector) ? selection.selector : null,
-    attributes: readPickerStringMap(selection.attributes),
+    id: readPickerString(value.id, `browser-element-${Date.now()}`),
+    url: readPickerString(value.url),
+    title: readPickerString(value.title),
+    label: readPickerString(value.label, readPickerString(value.tagName, 'element')),
+    tagName: readPickerString(value.tagName, 'element'),
+    role: isString(value.role) ? value.role : null,
+    text: readPickerString(value.text),
+    selector: isString(value.selector) ? value.selector : null,
+    attributes: readPickerStringMap(value.attributes),
     rect: {
       x: readPickerNumber(rect.x),
       y: readPickerNumber(rect.y),
@@ -380,10 +571,50 @@ function normalizeBrowserElementSelection(value: unknown): Nullable<BrowserEleme
       centerX: readPickerNumber(rect.centerX),
       centerY: readPickerNumber(rect.centerY),
     },
-    viewportWidth: readPickerNumber(selection.viewportWidth, 1),
-    viewportHeight: readPickerNumber(selection.viewportHeight, 1),
+    viewportWidth: readPickerNumber(value.viewportWidth, 1),
+    viewportHeight: readPickerNumber(value.viewportHeight, 1),
     target,
-    capturedAt: readPickerNumber(selection.capturedAt, Date.now()),
+    capturedAt: readPickerNumber(value.capturedAt, Date.now()),
+  }
+}
+
+function normalizeBrowserElementSelectionStep(
+  value: unknown,
+  index: number
+): Nullable<BrowserElementSelectionStep> {
+  const normalized = normalizeBrowserElementSelectionBase(value)
+
+  if (!normalized || !isPlainObject(value)) {
+    return null
+  }
+
+  return {
+    ...normalized,
+    action: value.action === 'click' ? 'click' : 'select',
+    sequence: readPickerNumber(value.sequence, index + 1),
+  }
+}
+
+function normalizeBrowserElementSelection(value: unknown): Nullable<BrowserElementSelection> {
+  if (!isPlainObject(value)) {
+    return null
+  }
+
+  const selection = isPlainObject(value.selection) ? value.selection : value
+  const normalized = normalizeBrowserElementSelectionBase(selection)
+  if (!normalized) {
+    return null
+  }
+
+  const interactionSteps = Array.isArray(selection.interactionSteps)
+    ? selection.interactionSteps
+        .map((step, index) => normalizeBrowserElementSelectionStep(step, index))
+        .filter((step): step is BrowserElementSelectionStep => !!step)
+    : []
+
+  return {
+    ...normalized,
+    interactionSteps: interactionSteps.isEmpty ? undefined : interactionSteps,
   }
 }
 
@@ -418,7 +649,8 @@ export interface BrowserPageStageActions {
   pageZoomFactor: number
   navigate: (action: BrowserPageNavigationAction, url?: string) => Promise<void>
   captureScreenshot: () => Promise<void>
-  pickElement: () => Promise<Nullable<BrowserElementSelection>>
+  pickElement: (options?: BrowserElementPickOptions) => Promise<Nullable<BrowserElementSelection>>
+  stopPickingElement: () => Promise<Nullable<BrowserElementSelection>>
   setPageZoom: (options: BrowserPageZoomOptions) => Promise<void>
   dismissZoomOverlay: () => void
   exitBrowser: () => Promise<void>
@@ -576,65 +808,94 @@ export function useBrowserPageStageActions({
     }
   })
 
-  const pickElement = useMemoizedFn(async (): Promise<Nullable<BrowserElementSelection>> => {
-    if (!browserContext || isPickingElementRef.current) {
-      return null
+  const pickElement = useMemoizedFn(
+    async (options: BrowserElementPickOptions = {}): Promise<Nullable<BrowserElementSelection>> => {
+      if (!browserContext || isPickingElementRef.current) {
+        return null
+      }
+
+      const targetSessionId = sessionId
+      const webview = webviewRef.current
+      if (!webview?.executeJavaScript) {
+        return null
+      }
+
+      const handleConsoleMessage = (event: Event): void => {
+        const message = readWebviewConsoleMessage(event)
+        if (!message.startsWith(BrowserElementPickerConsolePrefix)) {
+          return
+        }
+
+        try {
+          const payload = JSON.parse(message.slice(BrowserElementPickerConsolePrefix.length))
+          const selection = normalizeBrowserElementSelection(payload)
+          if (selection) {
+            options.onSelection?.(selection)
+          }
+        } catch {
+          // Ignore malformed page console messages; the picker also returns the final state.
+        }
+      }
+
+      try {
+        setIsPickingElement(true)
+        webview.addEventListener('console-message', handleConsoleMessage)
+        const result = await Promise.resolve(
+          webview.executeJavaScript(buildBrowserElementPickerScript(), true)
+        )
+
+        if (sessionIdRef.current !== targetSessionId) {
+          return null
+        }
+
+        if (isPlainObject(result) && result.cancelled === true) {
+          return null
+        }
+
+        const selection = normalizeBrowserElementSelection(result)
+        if (!selection) {
+          return null
+        }
+
+        options.onSelection?.(selection)
+        return selection
+      } catch {
+        return null
+      } finally {
+        webview.removeEventListener('console-message', handleConsoleMessage)
+        setIsPickingElement(false)
+        if (sessionIdRef.current === targetSessionId) {
+          attachment.requestAttachBrowserPage()
+        }
+      }
     }
+  )
 
-    const targetSessionId = sessionId
-    const webview = webviewRef.current
-    if (!webview?.executeJavaScript) {
-      messageLatest.current.error({
-        title: tLatest.current('browser.elementPickerFailed'),
-        description: tLatest.current('browser.elementPickerUnavailable'),
-        showClose: true,
-      })
-      return null
-    }
-
-    try {
-      setIsPickingElement(true)
-      const result = await Promise.resolve(
-        webview.executeJavaScript(buildBrowserElementPickerScript(), true)
-      )
-
-      if (sessionIdRef.current !== targetSessionId) {
+  const stopPickingElement = useMemoizedFn(
+    async (): Promise<Nullable<BrowserElementSelection>> => {
+      if (!isPickingElementRef.current) {
         return null
       }
 
-      if (isPlainObject(result) && result.cancelled === true) {
+      const webview = webviewRef.current
+      if (!webview?.executeJavaScript) {
         return null
       }
 
-      const selection = normalizeBrowserElementSelection(result)
-      if (!selection) {
-        return null
-      }
+      try {
+        const result = await Promise.resolve(
+          webview.executeJavaScript(
+            "(() => { const finish = window.__velarosElementPickerFinish; return typeof finish === 'function' ? finish('manual') : null; })()",
+            true
+          )
+        )
 
-      messageLatest.current.success({
-        title: tLatest.current('browser.elementPickerSelected'),
-        description: selection.label,
-        showClose: true,
-      })
-      return selection
-    } catch (err) {
-      if (sessionIdRef.current !== targetSessionId) {
+        return normalizeBrowserElementSelection(result)
+      } catch {
         return null
-      }
-
-      messageLatest.current.error({
-        title: tLatest.current('browser.elementPickerFailed'),
-        description: AppError.from(err).message,
-        showClose: true,
-      })
-      return null
-    } finally {
-      setIsPickingElement(false)
-      if (sessionIdRef.current === targetSessionId) {
-        attachment.requestAttachBrowserPage()
       }
     }
-  })
+  )
 
   const dismissZoomOverlay = useMemoizedFn((): void => {
     zoomOverlayTimerRef.current?.cancel()
@@ -762,6 +1023,7 @@ export function useBrowserPageStageActions({
     navigate,
     captureScreenshot,
     pickElement,
+    stopPickingElement,
     setPageZoom,
     dismissZoomOverlay,
     exitBrowser,

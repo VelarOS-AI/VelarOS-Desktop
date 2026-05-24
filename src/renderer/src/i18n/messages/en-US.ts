@@ -518,6 +518,8 @@ export const enUSMessages = {
     screenshotFailed: 'Screenshot failed',
     pickElement: 'Pick page element',
     pickingElement: 'Picking page element',
+    finishPickingElement: 'Finish element picking',
+    elementPickerSteps: 'steps',
     elementPickerSelected: 'Page element selected',
     elementPickerFailed: 'Failed to pick page element',
     elementPickerUnavailable: 'This browser page cannot pick elements yet.',

@@ -69,6 +69,7 @@ interface UseChatComposerDraftStateReturn {
 }
 
 let composerDraftsBySessionCache: Record<string, ComposerDraftState> = {}
+const BrowserElementSelectionLimit = 6
 
 function uniqueValues<T>(values: T[]): T[] {
   return [...new Set(values)]
@@ -88,19 +89,15 @@ function browserElementSelectionKey(selection: BrowserElementSelection): string 
 function normalizeBrowserElementSelections(
   selections: readonly BrowserElementSelection[] | undefined
 ): BrowserElementSelection[] {
-  const seen = new Set<string>()
-  const normalized: BrowserElementSelection[] = []
+  const latestByKey = new Map<string, BrowserElementSelection>()
 
   for (const selection of selections ?? []) {
     const key = browserElementSelectionKey(selection)
-    if (seen.has(key)) {
-      continue
-    }
-    seen.add(key)
-    normalized.push(selection)
+    latestByKey.delete(key)
+    latestByKey.set(key, selection)
   }
 
-  return normalized.slice(-6)
+  return [...latestByKey.values()].slice(-BrowserElementSelectionLimit)
 }
 
 function createEmptyComposerDraftState(input: {
@@ -220,9 +217,7 @@ export function useChatComposerDraftState({
     (selection: BrowserElementSelection): void => {
       setDraft((previous) => ({
         browserElementSelections: normalizeBrowserElementSelections([
-          ...previous.browserElementSelections.filter(
-            (item) => browserElementSelectionKey(item) !== browserElementSelectionKey(selection)
-          ),
+          ...previous.browserElementSelections,
           selection,
         ]),
       }))

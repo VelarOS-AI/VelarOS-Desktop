@@ -43,6 +43,10 @@ function createUserMessage(
     role: 'user',
     blocks: normalizedText.isBlank ? [] : [makeTextBlock(normalizedText)],
     attachments: !submission.attachments.isEmpty ? submission.attachments : undefined,
+    browserElementSelections:
+      submission.browserElementSelections && !submission.browserElementSelections.isEmpty
+      ? [...submission.browserElementSelections]
+      : undefined,
     serialized: submission.serialized,
     guidanceStatus,
     timestamp: Date.now(),

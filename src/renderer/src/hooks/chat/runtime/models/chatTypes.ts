@@ -3,6 +3,7 @@ import type {
   AgentExperienceMode,
   AgentSurfaceId,
   BrowserControlMode,
+  BrowserElementSelection,
   ChatAttachmentMeta,
   ChatContextCompactionTrigger,
   ChatContextEvidenceRecord,
@@ -251,6 +252,7 @@ export interface ChatComposerSubmission {
   displayText: string
   summary: string
   attachments: ChatAttachmentMeta[]
+  browserElementSelections?: BrowserElementSelection[]
   serialized: SerializedMessage
   isGuidance?: boolean
   promptFeatures?: ChatPromptFeatureId[]

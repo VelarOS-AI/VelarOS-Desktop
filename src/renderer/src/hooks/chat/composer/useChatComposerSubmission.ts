@@ -6,6 +6,7 @@ import type {
   AppLocale,
   BrowserControlMode,
   BrowserElementSelection,
+  BrowserElementSelectionStep,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
   RunProfileSelectionId,
@@ -57,9 +58,34 @@ interface UseChatComposerSubmissionReturn {
 
 function formatBrowserElementAttributeSummary(attributes: Record<string, string>): string {
   return Object.entries(attributes)
-    .filter(([key]) => ['id', 'name', 'type', 'role', 'aria-label', 'data-testid', 'placeholder'].includes(key))
+    .filter(([key]) =>
+      ['id', 'name', 'type', 'role', 'aria-label', 'data-testid', 'placeholder'].includes(key)
+    )
     .map(([key, value]) => `${key}="${value}"`)
     .join(' ')
+}
+
+function formatBrowserElementAction(action: BrowserElementSelectionStep['action']): string {
+  return action === 'click' ? 'click(real page action)' : 'select(pointer only)'
+}
+
+function formatBrowserElementSnapshot(
+  selection: BrowserElementSelection | BrowserElementSelectionStep
+): string[] {
+  const attributes = formatBrowserElementAttributeSummary(selection.attributes)
+
+  return [
+    selection.label,
+    `tag=${selection.tagName}`,
+    selection.role ? `role=${selection.role}` : null,
+    selection.selector ? `selector=${selection.selector}` : null,
+    selection.text ? `text="${selection.text.truncate(240)}"` : null,
+    attributes ? `attrs=${attributes}` : null,
+    `rect=${selection.rect.x},${selection.rect.y},${selection.rect.width}x${selection.rect.height}`,
+    `center=${selection.rect.centerX},${selection.rect.centerY}`,
+    `viewport=${selection.viewportWidth}x${selection.viewportHeight}`,
+    `url=${selection.url}`,
+  ].filter((part): part is string => !!part)
 }
 
 function formatBrowserElementSelectionsForPrompt(
@@ -70,26 +96,28 @@ function formatBrowserElementSelectionsForPrompt(
   }
 
   const lines = selections.map((selection, index) => {
-    const attributes = formatBrowserElementAttributeSummary(selection.attributes)
-    const parts = [
-      `${index + 1}. ${selection.label}`,
-      `tag=${selection.tagName}`,
-      selection.role ? `role=${selection.role}` : null,
-      selection.selector ? `selector=${selection.selector}` : null,
-      selection.text ? `text="${selection.text.truncate(240)}"` : null,
-      attributes ? `attrs=${attributes}` : null,
-      `rect=${selection.rect.x},${selection.rect.y},${selection.rect.width}x${selection.rect.height}`,
-      `center=${selection.rect.centerX},${selection.rect.centerY}`,
-      `viewport=${selection.viewportWidth}x${selection.viewportHeight}`,
-      `url=${selection.url}`,
-    ].filter((part): part is string => !!part)
+    const parts = [`${index + 1}. current=${formatBrowserElementSnapshot(selection).join('\n   ')}`]
+    const chain = selection.interactionSteps ?? []
+
+    if (!chain.isEmpty) {
+      parts.push(
+        'interaction_chain:',
+        ...chain.map((step) =>
+          [
+            `   ${step.sequence}. action=${formatBrowserElementAction(step.action)}`,
+            ...formatBrowserElementSnapshot(step).map((part) => `      ${part}`),
+          ].join('\n')
+        )
+      )
+    }
 
     return parts.join('\n   ')
   })
 
-  return ['用户在当前浏览器页面手动选择了这些元素，请优先结合它们理解本轮意图：', ...lines].join(
-    '\n'
-  )
+  return [
+    '用户在当前浏览器页面手动选择了元素，请优先结合它们理解本轮意图。interaction_chain 是用户在拾取模式里的完整链路；select 表示只选取不触发页面，click(real page action) 表示用户按组合键触发了页面真实点击，后续元素可能已经消失但仍应按链路理解和复现：',
+    ...lines,
+  ].join('\n')
 }
 
 function buildBrowserElementDisplayFallback(selections: readonly BrowserElementSelection[]): string {
@@ -159,12 +187,13 @@ export function useChatComposerSubmission({
       const browserElementContext = formatBrowserElementSelectionsForPrompt(browserElementSelections)
       const submission = {
         ...baseSubmission,
-        displayText: baseSubmission.displayText.isBlank
-          ? buildBrowserElementDisplayFallback(browserElementSelections)
-          : baseSubmission.displayText,
+        displayText: baseSubmission.displayText,
         summary: baseSubmission.summary.isBlank
           ? buildBrowserElementDisplayFallback(browserElementSelections)
           : baseSubmission.summary,
+        browserElementSelections: browserElementSelections.isEmpty
+          ? undefined
+          : [...browserElementSelections],
         serialized: {
           ...baseSubmission.serialized,
           textBlocks: browserElementContext

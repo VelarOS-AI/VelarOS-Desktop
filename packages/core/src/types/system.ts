@@ -596,7 +596,7 @@ export interface BrowserElementSelectionRect {
   centerY: number
 }
 
-export interface BrowserElementSelection {
+export interface BrowserElementSelectionSnapshot {
   id: string
   url: string
   title: string
@@ -611,6 +611,15 @@ export interface BrowserElementSelection {
   viewportHeight: number
   target: Nullable<BrowserElementTargetHint>
   capturedAt: number
+}
+
+export interface BrowserElementSelectionStep extends BrowserElementSelectionSnapshot {
+  action: 'click' | 'select'
+  sequence: number
+}
+
+export interface BrowserElementSelection extends BrowserElementSelectionSnapshot {
+  interactionSteps?: BrowserElementSelectionStep[]
 }
 
 export type BrowserPageDiagnosticLevel = 'debug' | 'info' | 'warning' | 'error'

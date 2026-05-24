@@ -21,7 +21,7 @@ export function BrowserElementPickerButton({
   onPicked,
 }: BrowserElementPickerButtonProps): ReactElement {
   const { t } = useI18n()
-  const title = stage.isPickingElement ? t('browser.pickingElement') : t('browser.pickElement')
+  const title = stage.isPickingElement ? t('browser.finishPickingElement') : t('browser.pickElement')
 
   return (
     <IconButton
@@ -29,11 +29,13 @@ export function BrowserElementPickerButton({
       title={title}
       size="icon"
       className={styles.browserElementPickerButton}
-      disabled={disabled || stage.isPickingElement || !stage.browserContext}
+      disabled={(disabled && !stage.isPickingElement) || !stage.browserContext}
       aria-pressed={stage.isPickingElement}
       onClick={() => {
         void (async () => {
-          const selection = await stage.pickElement()
+          const selection = stage.isPickingElement
+            ? await stage.stopPickingElement()
+            : await stage.pickElement({ onSelection: onPicked })
           if (selection) {
             onPicked(selection)
           }

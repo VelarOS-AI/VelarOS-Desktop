@@ -69,6 +69,36 @@
   border-radius: calc(var(--ui-radius-control) + 8px);
 }
 
+.userBrowserElementList {
+  @apply flex max-w-full flex-wrap gap-1.5;
+}
+
+.userBrowserElementChip {
+  @apply inline-flex min-w-0 max-w-[260px] items-center gap-1.5;
+  padding: 5px 8px;
+  border-radius: var(--ui-radius-chip);
+  background: rgba(37, 99, 235, 0.08);
+  color: rgb(30, 64, 175);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.userBrowserElementIcon {
+  @apply shrink-0;
+}
+
+.userBrowserElementLabel {
+  @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap;
+}
+
+.userBrowserElementMeta {
+  @apply shrink-0;
+  color: rgba(30, 64, 175, 0.68);
+  font-size: 11px;
+  font-weight: 500;
+}
+
 .userAttachmentStack {
   @apply flex flex-col gap-2;
 }

@@ -31,6 +31,7 @@ import type { MemorySaveCardBlock } from './storage'
 import type {
   AgentRoleId,
   AppLocale,
+  BrowserElementSelection,
   ChatProviderId,
   SessionPermissionApprovalMode,
 } from './system'
@@ -137,6 +138,8 @@ export interface ChatMessage {
   /** 结构化内容块列表；纯文本时 blocks 只有一个 TextBlock */
   blocks: ContentBlock[]
   attachments?: ChatAttachmentMeta[]
+  /** 用户在浏览器拾取模式中选择的页面元素，仅用于前端展示与会话恢复。 */
+  browserElementSelections?: BrowserElementSelection[]
   serialized?: SerializedMessage
   /** 用户原始 serialized payload 已移到 session workspace 文件中 */
   serializedStoredInWorkspace?: boolean
