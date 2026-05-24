@@ -1,4 +1,12 @@
-import { type CSSProperties, type ReactElement, type RefObject, useEffect, useMemo, useState } from 'react'
+import {
+  type CSSProperties,
+  type ReactElement,
+  type RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { RefreshCw, RotateCcw, WifiOff, ZoomIn, ZoomOut } from 'lucide-react'
 
 import { Button, IconButton, Paragraph, Text } from '@velaros/ui-foundation'
@@ -11,6 +19,11 @@ import { useI18n } from '@/i18n'
 import styles from '@/styles/components/chat/browser/workspace/BrowserWorkspaceStage.module.css'
 
 const FitViewportWidth = 1365
+const BrowserZoomWheelThrottleMs = 90
+
+function isMacPlatform(): boolean {
+  return /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent || '')
+}
 
 interface BrowserWorkspaceStageProps {
   viewportRef: RefObject<Nullable<HTMLDivElement>>
@@ -45,12 +58,14 @@ export function BrowserWorkspaceStage({
 }: BrowserWorkspaceStageProps): ReactElement {
   const { t } = useI18n()
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 })
+  const zoomWheelAtRef = useRef(0)
   const errorSiteLabel = currentUrl
     ? formatBrowserAddressLabel(currentUrl, currentUrl)
     : currentUrlLabel || t('browser.stageTitle')
   const errorCode = toNullable(presentationError?.match(/\b[A-Z][A-Z0-9_]{2,}\b/)?.[0])
   const showLoading = isPagePending && !presentationError
   const normalizedZoomPercent = Math.round(pageZoomFactor * 100)
+  const showZoomOverlay = !!onPageZoom && (isZoomOverlayVisible || isZooming)
   const shouldFitViewport = fitViewportWidth && viewportSize.width > 0
   const displayScale = shouldFitViewport
     ? Math.min(1, viewportSize.width / FitViewportWidth)
@@ -113,14 +128,17 @@ export function BrowserWorkspaceStage({
       return
     }
 
+    const shouldUseZoomModifier = (event: KeyboardEvent | WheelEvent): boolean =>
+      isMacPlatform() ? event.metaKey : event.ctrlKey
+
+    const isTypingTarget = (target: EventTarget | null): boolean =>
+      target instanceof HTMLElement && !!target.closest('input, textarea, [contenteditable="true"]')
+
     const handleKeyDown = (event: KeyboardEvent): void => {
-      if (!(event.metaKey || event.ctrlKey) || event.altKey) {
+      if (!shouldUseZoomModifier(event) || event.altKey) {
         return
       }
-      if (
-        event.target instanceof HTMLElement &&
-        event.target.closest('input, textarea, [contenteditable="true"]')
-      ) {
+      if (isTypingTarget(event.target)) {
         return
       }
 
@@ -143,9 +161,28 @@ export function BrowserWorkspaceStage({
       void onPageZoom({ action })
     }
 
+    const handleWheel = (event: WheelEvent): void => {
+      if (!shouldUseZoomModifier(event) || event.altKey || isTypingTarget(event.target)) {
+        return
+      }
+
+      event.preventDefault()
+      event.stopPropagation()
+
+      const now = performance.now()
+      if (now - zoomWheelAtRef.current < BrowserZoomWheelThrottleMs) {
+        return
+      }
+
+      zoomWheelAtRef.current = now
+      void onPageZoom({ action: event.deltaY < 0 ? 'in' : 'out' })
+    }
+
     window.addEventListener('keydown', handleKeyDown, true)
+    window.addEventListener('wheel', handleWheel, { capture: true, passive: false })
     return () => {
       window.removeEventListener('keydown', handleKeyDown, true)
+      window.removeEventListener('wheel', handleWheel, true)
     }
   }, [onPageZoom])
 
@@ -223,52 +260,52 @@ export function BrowserWorkspaceStage({
               </div>
             </div>
           )}
-          {isZoomOverlayVisible && onPageZoom && (
-            <div className={styles.zoomOverlay} role="toolbar" aria-label={t('browser.pageZoom')}>
-              <IconButton
-                variant="ghost"
-                size="icon-sm"
-                className={styles.zoomButton}
-                label={t('browser.zoomOut')}
-                title={t('browser.zoomOut')}
-                disabled={isZooming}
-                onClick={() => {
-                  void onPageZoom({ action: 'out' })
-                }}
-              >
-                <ZoomOut className={styles.zoomIcon} strokeWidth={1.8} />
-              </IconButton>
-              <Text className={styles.zoomValue}>{normalizedZoomPercent}%</Text>
-              <IconButton
-                variant="ghost"
-                size="icon-sm"
-                className={styles.zoomButton}
-                label={t('browser.resetZoom')}
-                title={t('browser.resetZoom')}
-                disabled={isZooming || normalizedZoomPercent === 100}
-                onClick={() => {
-                  void onPageZoom({ action: 'reset' })
-                }}
-              >
-                <RotateCcw className={styles.zoomIcon} strokeWidth={1.8} />
-              </IconButton>
-              <IconButton
-                variant="ghost"
-                size="icon-sm"
-                className={styles.zoomButton}
-                label={t('browser.zoomIn')}
-                title={t('browser.zoomIn')}
-                disabled={isZooming}
-                onClick={() => {
-                  void onPageZoom({ action: 'in' })
-                }}
-              >
-                <ZoomIn className={styles.zoomIcon} strokeWidth={1.8} />
-              </IconButton>
-            </div>
-          )}
           <div className={styles.fallback} aria-hidden="true" />
         </div>
+        {showZoomOverlay && (
+          <div className={styles.zoomOverlay} role="toolbar" aria-label={t('browser.pageZoom')}>
+            <IconButton
+              variant="ghost"
+              size="icon-sm"
+              className={styles.zoomButton}
+              label={t('browser.zoomOut')}
+              title={t('browser.zoomOut')}
+              disabled={isZooming}
+              onClick={() => {
+                void onPageZoom?.({ action: 'out' })
+              }}
+            >
+              <ZoomOut className={styles.zoomIcon} strokeWidth={1.8} />
+            </IconButton>
+            <Text className={styles.zoomValue}>{normalizedZoomPercent}%</Text>
+            <IconButton
+              variant="ghost"
+              size="icon-sm"
+              className={styles.zoomButton}
+              label={t('browser.resetZoom')}
+              title={t('browser.resetZoom')}
+              disabled={isZooming || normalizedZoomPercent === 100}
+              onClick={() => {
+                void onPageZoom?.({ action: 'reset' })
+              }}
+            >
+              <RotateCcw className={styles.zoomIcon} strokeWidth={1.8} />
+            </IconButton>
+            <IconButton
+              variant="ghost"
+              size="icon-sm"
+              className={styles.zoomButton}
+              label={t('browser.zoomIn')}
+              title={t('browser.zoomIn')}
+              disabled={isZooming}
+              onClick={() => {
+                void onPageZoom?.({ action: 'in' })
+              }}
+            >
+              <ZoomIn className={styles.zoomIcon} strokeWidth={1.8} />
+            </IconButton>
+          </div>
+        )}
       </div>
     </section>
   )

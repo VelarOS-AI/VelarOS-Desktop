@@ -261,7 +261,7 @@
 }
 
 .viewportShell {
-  @apply min-h-0 flex-1;
+  @apply relative min-h-0 flex-1;
   border-radius: 0;
   box-shadow: none;
 }
@@ -300,7 +300,7 @@
   @apply absolute inline-flex items-center bg-white text-foreground;
   top: 0.85rem;
   right: 0.85rem;
-  z-index: 4;
+  z-index: 30;
   min-height: var(--ui-control-height-sm);
   gap: 0.2rem;
   padding: 0.22rem;

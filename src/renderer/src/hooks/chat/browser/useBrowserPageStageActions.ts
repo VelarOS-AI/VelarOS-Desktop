@@ -107,6 +107,10 @@ function buildBrowserElementPickerScript(): string {
     startedAt: Date.now()
   };
   window[pickerStateKey] = state;
+  let lastPointerPoint = null;
+  let highlightFrame = 0;
+  let highlightPollId = 0;
+  let mutationObserver = null;
 
   const overlay = document.createElement('div');
   overlay.setAttribute('data-velaros-element-picker', 'true');
@@ -156,6 +160,15 @@ function buildBrowserElementPickerScript(): string {
     window.removeEventListener('click', handleClick, true);
     window.removeEventListener('keydown', handleKeyDown, true);
     window.removeEventListener('keyup', handleKeyUp, true);
+    if (highlightFrame) {
+      window.cancelAnimationFrame(highlightFrame);
+      highlightFrame = 0;
+    }
+    if (highlightPollId) {
+      window.clearInterval(highlightPollId);
+      highlightPollId = 0;
+    }
+    mutationObserver?.disconnect();
     document.documentElement.style.cursor = previousCursor;
     overlay.remove();
     if (window[pickerFinishKey] === finish) {
@@ -194,9 +207,14 @@ function buildBrowserElementPickerScript(): string {
     : event.key === 'Control';
 
   const setTrueClickMode = (next) => {
+    if (trueClickMode === next) return;
     trueClickMode = next;
     document.documentElement.style.cursor = trueClickMode ? previousCursor : 'crosshair';
-    overlay.style.display = trueClickMode ? 'none' : overlay.style.display;
+    if (trueClickMode) {
+      overlay.style.display = 'none';
+      return;
+    }
+    requestHighlightRefresh();
   };
 
   const inferRole = (node) => {
@@ -348,6 +366,16 @@ function buildBrowserElementPickerScript(): string {
     return preferredElement(document.elementFromPoint(event.clientX, event.clientY));
   };
 
+  const rememberPointer = (event) => {
+    if (typeof event.clientX !== 'number' || typeof event.clientY !== 'number') return;
+    lastPointerPoint = { x: event.clientX, y: event.clientY };
+  };
+
+  const elementFromLastPointer = () => {
+    if (!lastPointerPoint) return null;
+    return preferredElement(document.elementFromPoint(lastPointerPoint.x, lastPointerPoint.y));
+  };
+
   const serializeElement = (node) => {
     const rect = node.getBoundingClientRect();
     const tagName = node.tagName.toLowerCase();
@@ -417,6 +445,7 @@ function buildBrowserElementPickerScript(): string {
   };
 
   const updateHighlight = (element) => {
+    if (trueClickMode) return;
     const rect = element.getBoundingClientRect();
     overlay.style.display = 'block';
     overlay.style.left = Math.max(0, round(rect.left)) + 'px';
@@ -426,8 +455,25 @@ function buildBrowserElementPickerScript(): string {
     badge.textContent = serializeElement(element).label;
   };
 
+  function requestHighlightRefresh() {
+    if (done || trueClickMode || highlightFrame) return;
+    highlightFrame = window.requestAnimationFrame(() => {
+      highlightFrame = 0;
+      if (done || trueClickMode) return;
+      const element = elementFromLastPointer();
+      if (element) updateHighlight(element);
+    });
+  }
+
+  const scheduleDynamicFollowRefresh = () => {
+    for (const delay of [0, 80, 180, 360, 700, 1100]) {
+      window.setTimeout(requestHighlightRefresh, delay);
+    }
+  };
+
   function handleMove(event) {
     if (done) return;
+    rememberPointer(event);
     setTrueClickMode(hasTrueClickModifier(event));
     if (trueClickMode) return;
     const element = elementFromEvent(event);
@@ -437,6 +483,7 @@ function buildBrowserElementPickerScript(): string {
 
   function handlePointerBoundary(event) {
     if (done) return;
+    rememberPointer(event);
     setTrueClickMode(hasTrueClickModifier(event));
     if (trueClickMode || event.button !== 0) return;
     const element = elementFromEvent(event);
@@ -449,6 +496,7 @@ function buildBrowserElementPickerScript(): string {
 
   function handleClick(event) {
     if (done) return;
+    rememberPointer(event);
     setTrueClickMode(hasTrueClickModifier(event));
     const element = elementFromEvent(event);
     if (!element) return;
@@ -463,15 +511,10 @@ function buildBrowserElementPickerScript(): string {
     }
 
     if (shouldRefreshAfterClick(element)) {
-      const clientX = event.clientX;
-      const clientY = event.clientY;
-      window.setTimeout(() => {
-        if (done || trueClickMode) return;
-        const nextElement = preferredElement(document.elementFromPoint(clientX, clientY));
-        if (nextElement) updateHighlight(nextElement);
-      }, 180);
+      scheduleDynamicFollowRefresh();
       return;
     }
+    scheduleDynamicFollowRefresh();
   }
 
   function handleKeyDown(event) {
@@ -488,6 +531,7 @@ function buildBrowserElementPickerScript(): string {
   function handleKeyUp(event) {
     if (!isTrueClickModifierKey(event)) return;
     setTrueClickMode(false);
+    scheduleDynamicFollowRefresh();
   }
 
   window.addEventListener('mousemove', handleMove, true);
@@ -499,6 +543,16 @@ function buildBrowserElementPickerScript(): string {
   window.addEventListener('click', handleClick, true);
   window.addEventListener('keydown', handleKeyDown, true);
   window.addEventListener('keyup', handleKeyUp, true);
+  highlightPollId = window.setInterval(requestHighlightRefresh, 120);
+  if (window.MutationObserver) {
+    mutationObserver = new MutationObserver(requestHighlightRefresh);
+    mutationObserver.observe(document.documentElement, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'aria-expanded', 'data-state']
+    });
+  }
 
 }))()`
 }
