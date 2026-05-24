@@ -65,6 +65,11 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "type": "LooseOptional<string>"
     },
     {
+      "name": "ActionCardIconButton.hoverBackground",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean | null"
+    },
+    {
       "name": "ActionCardIconButton.active",
       "description": "Auto-generated from TypeScript props.",
       "type": "boolean"
@@ -205,6 +210,11 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     },
     {
       "name": "AnchoredPopover.sideOffset",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "number"
+    },
+    {
+      "name": "AnchoredPopover.viewportPadding",
       "description": "Auto-generated from TypeScript props.",
       "type": "number"
     },
@@ -400,6 +410,12 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "description": "Auto-generated from TypeScript props.",
       "type": "\"default\" | \"sm\" | \"lg\" | \"block\" | \"icon\" | \"icon-sm\" | \"icon-lg\" | null",
       "defaultValue": "'default'"
+    },
+    {
+      "name": "Button.hoverBackground",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean | null",
+      "defaultValue": "true"
     }
   ],
   Card: [
@@ -504,10 +520,22 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "defaultValue": "'bottom'"
     },
     {
+      "name": "CascadingMenu.viewportPadding",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "number"
+    },
+    {
       "name": "CascadingMenu.widthStrategy",
       "description": "Auto-generated from TypeScript props.",
       "type": "(\"content\" | \"anchor\" | \"adaptive\")",
       "defaultValue": "'content'"
+    }
+  ],
+  CascadingMenuPanel: [
+    {
+      "name": "CascadingMenuPanel.placementLevel",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "number"
     }
   ],
   CascadingMenuRender: [
@@ -778,6 +806,11 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "defaultValue": "'icon-sm'"
     },
     {
+      "name": "CopyButton.hoverBackground",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean | null"
+    },
+    {
       "name": "CopyButton.active",
       "description": "Auto-generated from TypeScript props.",
       "type": "boolean"
@@ -920,6 +953,11 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "name": "DeleteOutlineIconButton.size",
       "description": "Auto-generated from TypeScript props.",
       "type": "IconButtonSize"
+    },
+    {
+      "name": "DeleteOutlineIconButton.hoverBackground",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean | null"
     },
     {
       "name": "DeleteOutlineIconButton.active",
@@ -1199,6 +1237,66 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "defaultValue": "'start'"
     }
   ],
+  HoverRevealRow: [
+    {
+      "name": "HoverRevealRow.disabled",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean",
+      "defaultValue": "false"
+    },
+    {
+      "name": "HoverRevealRow.reveal",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "React.ReactNode"
+    },
+    {
+      "name": "HoverRevealRow.revealClassName",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string"
+    },
+    {
+      "name": "HoverRevealRow.revealPaddingLeft",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "string | number"
+    },
+    {
+      "name": "HoverRevealRow.revealStyle",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "React.CSSProperties"
+    },
+    {
+      "name": "HoverRevealRow.viewportPadding",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "number",
+      "defaultValue": "12"
+    }
+  ],
+  HoverRevealRowTarget: [
+    {
+      "name": "HoverRevealRowTarget.onBlur",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "React.FocusEventHandler<TElement>",
+      "recommended": "Required"
+    },
+    {
+      "name": "HoverRevealRowTarget.onFocus",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "React.FocusEventHandler<TElement>",
+      "recommended": "Required"
+    },
+    {
+      "name": "HoverRevealRowTarget.onMouseEnter",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "React.MouseEventHandler<TElement>",
+      "recommended": "Required"
+    },
+    {
+      "name": "HoverRevealRowTarget.onMouseLeave",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "React.MouseEventHandler<TElement>",
+      "recommended": "Required"
+    }
+  ],
   IconButton: [
     {
       "name": "IconButton.label",
@@ -1228,6 +1326,11 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "description": "Auto-generated from TypeScript props.",
       "type": "\"link\" | \"default\" | \"destructive\" | \"destructiveOutline\" | \"destructiveGhost\" | \"outline\" | \"secondary\" | \"ghost\" | null",
       "defaultValue": "'ghost'"
+    },
+    {
+      "name": "IconButton.hoverBackground",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "boolean | null"
     },
     {
       "name": "IconButton.active",
@@ -1564,6 +1667,11 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     },
     {
       "name": "PopoverContent.sideOffset",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "number"
+    },
+    {
+      "name": "PopoverContent.viewportPadding",
       "description": "Auto-generated from TypeScript props.",
       "type": "number"
     },

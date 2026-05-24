@@ -21,7 +21,7 @@ export interface HoverRevealRowProps<TElement extends HTMLElement = HTMLElement>
   disabled?: boolean
   reveal: React.ReactNode
   revealClassName?: string
-  revealPaddingLeft?: React.CSSProperties['paddingLeft']
+  revealPaddingLeft?: number | string
   revealStyle?: React.CSSProperties
   viewportPadding?: number
 }
