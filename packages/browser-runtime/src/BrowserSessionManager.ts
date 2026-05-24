@@ -489,7 +489,11 @@ class BrowserSessionManager {
   }
 
   /** 安装 Electron Session 级事件：下载和权限请求。 */
-  private installElectronSessionEventHandlers(electronSession: electron.Session): void {
+  private installElectronSessionEventHandlers(electronSession: LooseOptional<electron.Session>): void {
+    if (!electronSession) {
+      return
+    }
+
     if (this.instrumentedElectronSessions.has(electronSession)) {
       return
     }
