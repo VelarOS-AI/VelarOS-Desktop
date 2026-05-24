@@ -146,10 +146,7 @@ function isRunProfileExperimentalFeatureAllowed(
 }
 
 function isRunProfileId(value: unknown): value is RunProfileId {
-  return (
-    typeof value === 'string' &&
-    RunProfileIds.includes(value as RunProfileId)
-  )
+  return isString(value) && RunProfileIds.includes(value as RunProfileId)
 }
 
 function normalizeRunProfileId(value: unknown): RunProfileId {
@@ -157,10 +154,7 @@ function normalizeRunProfileId(value: unknown): RunProfileId {
 }
 
 function isRunProfileSelectionId(value: unknown): value is RunProfileSelectionId {
-  return (
-    typeof value === 'string' &&
-    RunProfileSelectionIds.includes(value as RunProfileSelectionId)
-  )
+  return isString(value) && RunProfileSelectionIds.includes(value as RunProfileSelectionId)
 }
 
 function normalizeRunProfileSelectionId(value: unknown): RunProfileSelectionId {

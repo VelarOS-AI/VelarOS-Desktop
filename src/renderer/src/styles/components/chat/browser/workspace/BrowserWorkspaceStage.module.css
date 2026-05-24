@@ -271,6 +271,18 @@
   border-radius: 0;
   box-shadow: none;
   isolation: isolate;
+  --browser-stage-display-scale: 1;
+  --browser-stage-layout-width: 100%;
+  --browser-stage-layout-height: 100%;
+}
+
+.webviewFrame {
+  @apply absolute inset-0 h-full w-full;
+  width: var(--browser-stage-layout-width);
+  height: var(--browser-stage-layout-height);
+  transform: scale(var(--browser-stage-display-scale));
+  transform-origin: top left;
+  z-index: 1;
 }
 
 .webview {
@@ -282,6 +294,56 @@
 .webview[data-loading='true'] {
   opacity: 0;
   pointer-events: none;
+}
+
+.zoomOverlay {
+  @apply absolute inline-flex items-center bg-white text-foreground;
+  top: 0.85rem;
+  right: 0.85rem;
+  z-index: 4;
+  min-height: var(--ui-control-height-sm);
+  gap: 0.2rem;
+  padding: 0.22rem;
+  border-radius: var(--ui-radius-control);
+  box-shadow:
+    0 10px 28px rgba(15, 15, 15, 0.16),
+    inset 0 0 0 1px rgba(15, 15, 15, 0.08);
+}
+
+.zoomButton {
+  @apply inline-flex items-center justify-center border-0 bg-transparent p-0 text-muted-foreground outline-none transition-colors;
+  width: var(--ui-icon-button-sm);
+  height: var(--ui-icon-button-sm);
+  border-radius: var(--ui-radius-control-sm);
+  line-height: 0;
+}
+
+.zoomButton:hover:not(:disabled),
+.zoomButton:focus-visible {
+  color: var(--foreground);
+  background: var(--background-muted);
+}
+
+.zoomButton:focus-visible {
+  box-shadow: 0 0 0 3px rgba(var(--status-blue-rgb), 0.16);
+}
+
+.zoomButton:disabled {
+  @apply cursor-default;
+  color: var(--foreground-tertiary);
+  opacity: 0.42;
+}
+
+.zoomIcon {
+  width: var(--ui-font-heading);
+  height: var(--ui-font-heading);
+}
+
+.zoomValue {
+  @apply inline-flex items-center justify-center text-sm font-semibold text-foreground;
+  min-width: 3.2rem;
+  height: var(--ui-icon-button-sm);
+  line-height: 1;
 }
 
 .errorOverlay {
@@ -491,6 +553,21 @@
   }
 
   .chromeIcon {
+    width: var(--ui-font-body-lg);
+    height: var(--ui-font-body-lg);
+  }
+
+  .zoomOverlay {
+    top: 0.65rem;
+    right: 0.65rem;
+  }
+
+  .zoomButton {
+    width: var(--ui-icon-button-sm);
+    height: var(--ui-icon-button-sm);
+  }
+
+  .zoomIcon {
     width: var(--ui-font-body-lg);
     height: var(--ui-font-body-lg);
   }

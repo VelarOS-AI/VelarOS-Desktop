@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { DefaultRunProfileSelectionId } from '@shared/constants/runProfiles'
 import { DefaultToolSurfaceProfileId } from '@shared/constants/toolSurfaceProfiles'
 import type {
+  BrowserControlMode,
+  BrowserElementSelection,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
   RunProfileSelectionId,
@@ -13,6 +15,8 @@ import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
 
 interface ComposerDraftState {
   files: File[]
+  browserControlMode: BrowserControlMode
+  browserElementSelections: BrowserElementSelection[]
   input: string
   orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
@@ -24,6 +28,8 @@ interface ComposerDraftState {
 
 interface ComposerQueuedDraftLike {
   files: File[]
+  browserControlMode: BrowserControlMode
+  browserElementSelections?: BrowserElementSelection[]
   orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
   runProfile: RunProfileSelectionId
@@ -42,13 +48,17 @@ interface UseChatComposerDraftStateOptions {
 }
 
 interface UseChatComposerDraftStateReturn {
+  addBrowserElementSelection: (selection: BrowserElementSelection) => void
   appendPrompt: (prompt: string) => void
   clearMessageDraft: () => void
+  clearBrowserElementSelections: () => void
   draft: ComposerDraftState
   enablePromptFeatures: (promptFeatures: ChatPromptFeatureId[]) => void
   mergeQueuedDraftToInput: (item: ComposerQueuedDraftLike) => void
+  removeBrowserElementSelection: (id: string) => void
   replaceWithPrompt: (prompt: string) => void
   setFiles: (files: File[]) => void
+  setBrowserControlMode: (mode: BrowserControlMode) => void
   setInput: (input: string) => void
   setOrchestratorMode: (mode: CodingOrchestratorMode) => void
   setPromptFeatures: (promptFeatures: ChatPromptFeatureId[]) => void
@@ -64,6 +74,35 @@ function uniqueValues<T>(values: T[]): T[] {
   return [...new Set(values)]
 }
 
+function browserElementSelectionKey(selection: BrowserElementSelection): string {
+  return [
+    selection.url,
+    selection.selector ?? '',
+    selection.tagName,
+    selection.text,
+    selection.rect.x,
+    selection.rect.y,
+  ].join('|')
+}
+
+function normalizeBrowserElementSelections(
+  selections: readonly BrowserElementSelection[] | undefined
+): BrowserElementSelection[] {
+  const seen = new Set<string>()
+  const normalized: BrowserElementSelection[] = []
+
+  for (const selection of selections ?? []) {
+    const key = browserElementSelectionKey(selection)
+    if (seen.has(key)) {
+      continue
+    }
+    seen.add(key)
+    normalized.push(selection)
+  }
+
+  return normalized.slice(-6)
+}
+
 function createEmptyComposerDraftState(input: {
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId
@@ -71,6 +110,8 @@ function createEmptyComposerDraftState(input: {
   return {
     input: '',
     files: [],
+    browserControlMode: 'code-first',
+    browserElementSelections: [],
     orchestratorMode: 'off',
     promptFeatures: [],
     runProfile: input.runProfile ?? DefaultRunProfileSelectionId,
@@ -100,6 +141,7 @@ function normalizeComposerDraftState(draft: ComposerDraftState): ComposerDraftSt
   return {
     ...draft,
     input,
+    browserElementSelections: normalizeBrowserElementSelections(draft.browserElementSelections),
     selection: normalizeComposerDraftSelection(draft.selection, input.length),
   }
 }
@@ -174,12 +216,37 @@ export function useChatComposerDraftState({
     },
     [setDraft]
   )
+  const addBrowserElementSelection = useCallback(
+    (selection: BrowserElementSelection): void => {
+      setDraft((previous) => ({
+        browserElementSelections: normalizeBrowserElementSelections([
+          ...previous.browserElementSelections.filter(
+            (item) => browserElementSelectionKey(item) !== browserElementSelectionKey(selection)
+          ),
+          selection,
+        ]),
+      }))
+    },
+    [setDraft]
+  )
+  const removeBrowserElementSelection = useCallback(
+    (id: string): void => {
+      setDraft((previous) => ({
+        browserElementSelections: previous.browserElementSelections.filter((item) => item.id !== id),
+      }))
+    },
+    [setDraft]
+  )
+  const clearBrowserElementSelections = useCallback((): void => {
+    setDraft({ browserElementSelections: [] })
+  }, [setDraft])
   const replaceWithPrompt = useCallback(
     (prompt: string): void => {
       const input = clampChatComposerInput(prompt).value
       setDraft({
         input,
         files: [],
+        browserElementSelections: [],
         selection: {
           start: input.length,
           end: input.length,
@@ -192,6 +259,7 @@ export function useChatComposerDraftState({
     setDraft({
       input: '',
       files: [],
+      browserElementSelections: [],
       selection: null,
     })
   }, [setDraft])
@@ -215,6 +283,11 @@ export function useChatComposerDraftState({
         return {
           input,
           files: [...previous.files, ...item.files],
+          browserControlMode: item.browserControlMode,
+          browserElementSelections: normalizeBrowserElementSelections([
+            ...previous.browserElementSelections,
+            ...(item.browserElementSelections ?? []),
+          ]),
           orchestratorMode: item.orchestratorMode === 'on' ? 'on' : previous.orchestratorMode,
           promptFeatures: uniqueValues([...previous.promptFeatures, ...item.promptFeatures]),
           runProfile: item.runProfile,
@@ -238,6 +311,12 @@ export function useChatComposerDraftState({
   const setFiles = useCallback(
     (files: File[]): void => {
       setDraft({ files })
+    },
+    [setDraft]
+  )
+  const setBrowserControlMode = useCallback(
+    (browserControlMode: BrowserControlMode): void => {
+      setDraft({ browserControlMode })
     },
     [setDraft]
   )
@@ -304,13 +383,17 @@ export function useChatComposerDraftState({
   }, [draft.files.length, isAwaitingInput, setDraft])
 
   return {
+    addBrowserElementSelection,
     appendPrompt,
     clearMessageDraft,
+    clearBrowserElementSelections,
     draft,
     enablePromptFeatures,
     mergeQueuedDraftToInput,
     replaceWithPrompt,
+    removeBrowserElementSelection,
     setFiles,
+    setBrowserControlMode,
     setInput,
     setOrchestratorMode,
     setPromptFeatures,

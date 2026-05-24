@@ -1,12 +1,15 @@
 import { memo, type ReactElement, type ReactNode } from 'react'
 import {
-  ArchiveIcon,
   BinocularsIcon,
   BookOpenIcon,
+  BookOpenTextIcon,
+  BoxesIcon,
   BrainIcon,
   CpuIcon,
   CrosshairIcon,
-  FileCodeIcon,
+  FileDiffIcon,
+  FilePenIcon,
+  FileSearchIcon,
   FileTextIcon,
   FolderTreeIcon,
   GaugeIcon,
@@ -17,9 +20,17 @@ import {
   LayoutGridIcon,
   ListChecksIcon,
   MonitorIcon,
+  PackageIcon,
   PlugIcon,
+  PuzzleIcon,
   RefreshCwIcon,
+  RotateCcwIcon,
+  RouteIcon,
+  SaveIcon,
   SearchIcon,
+  ShieldCheckIcon,
+  SquarePenIcon,
+  TargetIcon,
   TerminalIcon,
   TreePineIcon,
   WrenchIcon,
@@ -62,7 +73,23 @@ function getToolResultIcon(kind: ToolResultSummaryKind): ReactElement {
     case 'command':
       return <TerminalIcon size={s} />
     case 'file-change':
-      return <FileCodeIcon size={s} />
+      return <FilePenIcon size={s} />
+    case 'edit-preview':
+      return <FileSearchIcon size={s} />
+    case 'edit-apply':
+      return <SaveIcon size={s} />
+    case 'edit-diff':
+      return <FileDiffIcon size={s} />
+    case 'edit-validate':
+      return <ShieldCheckIcon size={s} />
+    case 'edit-rollback':
+      return <RotateCcwIcon size={s} />
+    case 'batch-run':
+      return <BoxesIcon size={s} />
+    case 'file-move':
+      return <RouteIcon size={s} />
+    case 'refactor':
+      return <SquarePenIcon size={s} />
     case 'plan':
       return <ListChecksIcon size={s} />
     case 'search':
@@ -80,7 +107,7 @@ function getToolResultIcon(kind: ToolResultSummaryKind): ReactElement {
     case 'office-doc':
       return <LaptopIcon size={s} />
     case 'artifact':
-      return <ArchiveIcon size={s} />
+      return <PackageIcon size={s} />
     case 'widget':
       return <LayoutGridIcon size={s} />
     case 'read-local':
@@ -89,6 +116,8 @@ function getToolResultIcon(kind: ToolResultSummaryKind): ReactElement {
       return <PlugIcon size={s} />
     case 'system-tools':
       return <CpuIcon size={s} />
+    case 'tool-catalog':
+      return <PuzzleIcon size={s} />
     case 'active-project-infer':
       return <CrosshairIcon size={s} />
     case 'dev-environment-summary':
@@ -103,6 +132,10 @@ function getToolResultIcon(kind: ToolResultSummaryKind): ReactElement {
       return <InfoIcon size={s} />
     case 'workspace-draft':
       return <TreePineIcon size={s} />
+    case 'target-resolve':
+      return <TargetIcon size={s} />
+    case 'evidence':
+      return <BookOpenTextIcon size={s} />
     case 'generic':
     default:
       return <WrenchIcon size={s} />

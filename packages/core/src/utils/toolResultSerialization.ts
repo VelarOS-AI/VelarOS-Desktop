@@ -1,3 +1,5 @@
+import { isArray, isNumber, isObject, isPlainObject, isPresent, isString } from '../typeGuards'
+
 import { mapDefined } from './mapDefined'
 
 interface ToolResultCompactionLimits {
@@ -6,6 +8,12 @@ interface ToolResultCompactionLimits {
   maxDepth: number
   maxArrayItems: number
   preserveLargeContent: boolean
+}
+
+interface ToolInputCompactionLimits {
+  maxSerializedLength: number
+  maxStringLength: number
+  maxArrayItems: number
 }
 
 export const ModelToolResultMaxSerializedLength = 8_000
@@ -26,12 +34,10 @@ const DisplayToolResultLimits: ToolResultCompactionLimits = {
   preserveLargeContent: true,
 }
 
-const ModelToolInputLimits: ToolResultCompactionLimits = {
+const ModelToolInputLimits: ToolInputCompactionLimits = {
   maxSerializedLength: 12_000,
   maxStringLength: 900,
-  maxDepth: 4,
   maxArrayItems: 12,
-  preserveLargeContent: false,
 }
 
 const LargeToolInputFieldThreshold = 240
@@ -165,13 +171,81 @@ function trimToolResultStrings(
   return record
 }
 
-function stringifyToolResult(value: unknown): Nullable<string> {
+function describeSerializationValue(value: unknown): Record<string, unknown> {
+  const valueType = isNull(value) ? 'null' : typeof value
+  const constructorName = isObject(value) ? value.constructor?.name : undefined
+  return {
+    valueType,
+    constructorName: toOptional(constructorName ? constructorName : undefined),
+  }
+}
+
+function serializationErrorMessage(error: unknown): string {
+  if (error instanceof Error && isNonBlankString(error.message)) {
+    return error.message
+  }
+  if (isNonBlankString(error)) {
+    return error
+  }
+  if (isNull(error)) {
+    return 'A null value was caught while serializing the tool result.'
+  }
+  if (isUndefined(error)) {
+    return 'An undefined value was caught while serializing the tool result.'
+  }
+  return String(error)
+}
+
+function stringifySerializationError(payload: Record<string, unknown>): string {
+  try {
+    const serialized = JSON.stringify(payload)
+    if (isString(serialized) && !serialized.isEmpty) {
+      return serialized
+    }
+  } catch {
+    // arch-guard:silent-catch-ok The fallback below is static JSON.
+  }
+  return '{"serializationError":true,"reason":"tool_result_serialization_fallback_failed","message":"Tool result serialization failed and the structured fallback could not be serialized."}'
+}
+
+function buildSerializationErrorResult(
+  reason: string,
+  message: string,
+  value: unknown,
+  error?: unknown
+): Record<string, unknown> {
+  return {
+    serializationError: true,
+    reason,
+    message,
+    ...describeSerializationValue(value),
+    errorName: toOptional(error instanceof Error && error.name ? error.name : undefined),
+  }
+}
+
+function stringifyToolResult(value: unknown): string {
   try {
     const serialized = JSON.stringify(value)
-    return isString(serialized) ? serialized : 'null'
-  } catch {
-    // arch-guard:silent-catch-ok Serialization fallback is represented by null for callers to handle.
-    return null
+    if (isString(serialized) && serialized !== 'null') {
+      return serialized
+    }
+
+    const reason = isString(serialized)
+      ? 'tool_result_returned_null'
+      : 'json_stringify_returned_undefined'
+    const message = isString(serialized)
+      ? 'Tool returned top-level null; model-visible fallback inserted so the result is not silently lost.'
+      : 'Tool result could not be serialized to JSON; model-visible fallback inserted.'
+    return stringifySerializationError(buildSerializationErrorResult(reason, message, value))
+  } catch (error) {
+    return stringifySerializationError(
+      buildSerializationErrorResult(
+        'json_stringify_threw',
+        serializationErrorMessage(error),
+        value,
+        error
+      )
+    )
   }
 }
 
@@ -206,7 +280,7 @@ function buildTruncatedToolResult(
         serialized.length > previewLength ? `${serialized.slice(0, previewLength)}…` : serialized,
     }
     const nextSerialized = stringifyToolResult(compacted)
-    if (nextSerialized && nextSerialized.length <= maxSerializedLength) {
+    if (nextSerialized.length <= maxSerializedLength) {
       return { compacted, serialized: nextSerialized }
     }
 
@@ -214,9 +288,7 @@ function buildTruncatedToolResult(
       break
     }
 
-    const overflow = nextSerialized
-      ? nextSerialized.length - maxSerializedLength
-      : maxSerializedLength
+    const overflow = nextSerialized.length - maxSerializedLength
     previewLength = Math.max(0, previewLength - Math.max(overflow, 128))
   }
 
@@ -224,7 +296,7 @@ function buildTruncatedToolResult(
     __truncated: true,
     originalLength: serialized.length,
   }
-  const nextSerialized = stringifyToolResult(compacted) ?? '{"__truncated":true}'
+  const nextSerialized = stringifyToolResult(compacted)
 
   if (nextSerialized.length <= maxSerializedLength) {
     return { compacted, serialized: nextSerialized }
@@ -236,11 +308,11 @@ function buildTruncatedToolResult(
   }
 }
 
-function compactToolInputValue(value: unknown, depth: number, parentKey?: string): unknown {
-  if (depth > ModelToolInputLimits.maxDepth) {
-    return '[Depth limit reached]'
-  }
-
+function compactToolInputValue(
+  value: unknown,
+  parentKey?: string,
+  seen: WeakSet<object> = new WeakSet()
+): unknown {
   if (isString(value)) {
     const isLikelyLargeToolField =
       !!parentKey &&
@@ -270,10 +342,15 @@ function compactToolInputValue(value: unknown, depth: number, parentKey?: string
     return `[omitted binary ${value.constructor.name}: ${value.byteLength} bytes]`
   }
 
+  if (seen.has(value)) {
+    return '[Circular reference omitted]'
+  }
+  seen.add(value)
+
   if (isArray(value)) {
     const items = value
       .slice(0, ModelToolInputLimits.maxArrayItems)
-      .map((item) => compactToolInputValue(item, depth + 1))
+      .map((item) => compactToolInputValue(item, undefined, seen))
 
     if (value.length > ModelToolInputLimits.maxArrayItems) {
       items.push({
@@ -281,18 +358,21 @@ function compactToolInputValue(value: unknown, depth: number, parentKey?: string
       })
     }
 
+    seen.delete(value)
     return items
   }
 
   const constructorName = value.constructor?.name
   if (constructorName && constructorName !== 'Object') {
+    seen.delete(value)
     return `[omitted unsupported object: ${constructorName}]`
   }
 
   const record: Record<string, unknown> = {}
   for (const [key, nestedValue] of Object.entries(value as Record<string, unknown>)) {
-    record[key] = compactToolInputValue(nestedValue, depth + 1, key)
+    record[key] = compactToolInputValue(nestedValue, key, seen)
   }
+  seen.delete(value)
   return record
 }
 
@@ -312,10 +392,6 @@ function compactToolResult(
     )
     let serialized = stringifyToolResult(compacted)
 
-    if (!serialized) {
-      throw new Error('Tool result serialization failed')
-    }
-
     if (serialized.length <= limits.maxSerializedLength) {
       return { compacted, serialized }
     }
@@ -324,7 +400,7 @@ function compactToolResult(
     while (serialized.length > limits.maxSerializedLength && nextMaxStringLength > 96) {
       nextMaxStringLength = Math.max(96, Math.floor(nextMaxStringLength / 2))
       compacted = trimToolResultStrings(cloned, 0, limits, nextMaxStringLength, undefined, false)
-      serialized = stringifyToolResult(compacted) ?? serialized
+      serialized = stringifyToolResult(compacted)
     }
 
     if (serialized.length <= limits.maxSerializedLength) {
@@ -332,9 +408,18 @@ function compactToolResult(
     }
 
     return buildTruncatedToolResult(serialized, limits.maxSerializedLength)
-  } catch {
-    // arch-guard:silent-catch-ok Tool result compaction falls back to String(result) below.
-    const fallback = isString(result) ? result : JSON.stringify(String(result))
+  } catch (error) {
+    Log.tag('toolResultSerialization').debug('压缩工具结果失败，改用错误兜底结果', {
+      error: serializationErrorMessage(error),
+    })
+    const fallback = stringifySerializationError(
+      buildSerializationErrorResult(
+        'tool_result_compaction_failed',
+        serializationErrorMessage(error),
+        result,
+        error
+      )
+    )
     if (fallback.length > limits.maxSerializedLength) {
       return buildTruncatedToolResult(fallback, limits.maxSerializedLength)
     }
@@ -498,11 +583,11 @@ export function serializeToolResultForModel(result: unknown, hints?: Serializati
 }
 
 export function compactToolInputForModel(input: Record<string, unknown>): Record<string, unknown> {
-  const compacted = compactToolInputValue(input, 0)
+  const compacted = compactToolInputValue(input)
   const record = isPlainObject(compacted) ? compacted : { input: compacted }
   const serialized = stringifyToolResult(record)
 
-  if (!serialized || serialized.length <= ModelToolInputLimits.maxSerializedLength) {
+  if (serialized.length <= ModelToolInputLimits.maxSerializedLength) {
     return record
   }
 

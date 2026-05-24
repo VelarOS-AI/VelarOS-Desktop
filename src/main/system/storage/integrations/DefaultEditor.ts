@@ -1,9 +1,10 @@
+import { createHash } from 'node:crypto'
 import { constants, type Dirent } from 'node:fs'
-import { access, readdir } from 'node:fs/promises'
+import { access, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { basename, dirname, isAbsolute, join } from 'node:path'
+import { basename, dirname, extname, isAbsolute, join } from 'node:path'
 
-import { app } from 'electron'
+import { app, type NativeImage } from 'electron'
 import { execa } from 'execa'
 
 import { VelarSailIconDataUrl } from '@shared/constants/brandIcon'
@@ -13,13 +14,19 @@ import {
   SystemDefaultEditorLightId,
   SystemDefaultEditorSystemId,
 } from '@shared/constants/defaultEditor'
+import { getSystemDefaultEditorIconDataUrl } from '@shared/constants/defaultEditorIcons'
+import { AppError } from '@shared/error'
 import type { SystemDefaultEditorOption } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
 
+import { storagePathService } from '../../../storage/core/PathService'
 import type { ShellEnvService } from '../../../storage/core/ShellEnv'
 
 const DarwinApplicationSearchTimeoutMs = 2_500
 const DarwinApplicationDirectoryScanDepth = 2
+const EditorIconSize = 64
+const FailedEditorIconCacheSentinel = '__FAILED__'
+const EditorIconCacheDirName = 'editor-icons'
 const MissingPathErrorCodes = new Set(['ENOENT', 'ENOTDIR'])
 
 function isMissingPathError(error: unknown): boolean {
@@ -40,6 +47,7 @@ function isMissingPathError(error: unknown): boolean {
 class DefaultEditorStore {
   private readonly log = Log.tag('DefaultEditorStore')
   private cachedOptions: Nullable<Promise<SystemDefaultEditorOption[]>> = null
+  private readonly iconMemoryCache = new Map<string, string>()
 
   constructor(private readonly shellEnvService: ShellEnvService) {}
 
@@ -55,11 +63,11 @@ class DefaultEditorStore {
   /** 加载所有编辑器定义，并过滤掉不可显示或不可用的编辑器。 */
   private async loadDefaultEditors(): Promise<SystemDefaultEditorOption[]> {
     const shellEnv = await this.loadShellEnv()
-    const options = await Promise.all(
-      SystemDefaultEditorDefinitions.map((definition) =>
-        this.inspectDefaultEditor(definition, shellEnv)
-      )
-    )
+    const options: SystemDefaultEditorOption[] = []
+
+    for (const definition of SystemDefaultEditorDefinitions) {
+      options.push(await this.inspectDefaultEditor(definition, shellEnv))
+    }
 
     return options.filter((option) => option.id !== SystemDefaultEditorSystemId && option.available)
   }
@@ -89,15 +97,15 @@ class DefaultEditorStore {
     const commandPath = definition.command
       ? await this.resolveCommandPath(definition.command, shellEnv)
       : null
-    const iconPath = applicationPath ?? commandPath
-
     return {
       id: definition.id,
       label: definition.label,
       available: !!applicationPath || !!commandPath,
       applicationPath,
       commandPath,
-      iconDataUrl: iconPath ? await this.loadIconDataUrl(iconPath) : null,
+      iconDataUrl:
+        (await this.loadEditorSystemIconDataUrl(definition, applicationPath, commandPath)) ??
+        getSystemDefaultEditorIconDataUrl(definition.id),
     }
   }
 
@@ -232,6 +240,268 @@ class DefaultEditorStore {
     )
   }
 
+  /** 从系统安装的应用/可执行文件读取真实图标。 */
+  private async loadEditorSystemIconDataUrl(
+    definition: SystemDefaultEditorDefinition,
+    applicationPath: Nullable<string>,
+    commandPath: Nullable<string>
+  ): Promise<Nullable<string>> {
+    const cacheKey = applicationPath || commandPath || definition.id
+    const cached = this.iconMemoryCache.get(cacheKey)
+    if (cached === FailedEditorIconCacheSentinel) {
+      return null
+    }
+    if (cached) {
+      return cached
+    }
+
+    const diskPath = this.getEditorIconCachePath(cacheKey)
+    const diskIcon = await this.readCachedEditorIconDataUrl(diskPath)
+    if (diskIcon) {
+      this.iconMemoryCache.set(cacheKey, diskIcon)
+      return diskIcon
+    }
+
+    try {
+      const iconBuffer = await this.extractEditorIconBuffer(
+        definition,
+        applicationPath,
+        commandPath
+      )
+      if (!iconBuffer) {
+        throw new AppError('NOT_FOUND', `No editor icon found for ${definition.label}`)
+      }
+
+      const dataUrl = `data:image/png;base64,${Buffer.from(iconBuffer).toString('base64')}`
+      this.iconMemoryCache.set(cacheKey, dataUrl)
+      await this.writeCachedEditorIcon(diskPath, iconBuffer)
+
+      return dataUrl
+    } catch (error) {
+      this.log.debug('读取默认编辑器系统图标失败', {
+        editor: definition.id,
+        applicationPath,
+        commandPath,
+        error,
+      })
+      this.iconMemoryCache.set(cacheKey, FailedEditorIconCacheSentinel)
+      return null
+    }
+  }
+
+  private async readCachedEditorIconDataUrl(diskPath: string): Promise<Nullable<string>> {
+    try {
+      const buffer = await readFile(diskPath)
+      return `data:image/png;base64,${buffer.toString('base64')}`
+    } catch (error) {
+      if (!isMissingPathError(error)) {
+        this.log.debug('读取默认编辑器图标缓存失败', { diskPath, error })
+      }
+      return null
+    }
+  }
+
+  private async writeCachedEditorIcon(diskPath: string, iconBuffer: Uint8Array): Promise<void> {
+    try {
+      await mkdir(dirname(diskPath), { recursive: true })
+      await writeFile(diskPath, Buffer.from(iconBuffer))
+    } catch (error) {
+      this.log.debug('写入默认编辑器图标缓存失败', { diskPath, error })
+    }
+  }
+
+  private getEditorIconCachePath(cacheKey: string): string {
+    return join(this.getEditorIconCacheDir(), `${this.getEditorIconCacheFileName(cacheKey)}.png`)
+  }
+
+  private getEditorIconCacheDir(): string {
+    return join(storagePathService.getRootDir(), EditorIconCacheDirName)
+  }
+
+  private getEditorIconCacheFileName(cacheKey: string): string {
+    const hash = createHash('md5').update(cacheKey).digest('hex').slice(0, 12)
+    const safe = cacheKey.replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 40)
+
+    return safe ? `${safe}-${hash}` : hash
+  }
+
+  private async extractEditorIconBuffer(
+    definition: SystemDefaultEditorDefinition,
+    applicationPath: Nullable<string>,
+    commandPath: Nullable<string>
+  ): Promise<Nullable<Uint8Array>> {
+    if (process.platform === 'darwin') {
+      return this.extractDarwinEditorIconBuffer(definition, applicationPath)
+    }
+
+    if (process.platform === 'win32') {
+      const iconSourcePath = commandPath
+        ? await this.resolveWindowsIconSourcePath(definition, commandPath)
+        : null
+      return this.extractElectronFileIconBuffer([iconSourcePath, commandPath])
+    }
+
+    return this.extractElectronFileIconBuffer([applicationPath, commandPath])
+  }
+
+  private async extractDarwinEditorIconBuffer(
+    definition: SystemDefaultEditorDefinition,
+    applicationPath: Nullable<string>
+  ): Promise<Nullable<Uint8Array>> {
+    const { fileIconToBuffer } = await import('file-icon')
+    const candidates = this.compactUnique([
+      applicationPath,
+      definition.darwinApplication,
+      definition.label,
+    ])
+
+    for (const candidate of candidates) {
+      try {
+        return await fileIconToBuffer(candidate, { size: EditorIconSize })
+      } catch (error) {
+        this.log.debug('读取 macOS 应用图标候选失败，继续尝试下一个候选', {
+          candidate,
+          error,
+        })
+      }
+    }
+
+    return null
+  }
+
+  private async extractElectronFileIconBuffer(
+    candidates: Array<LooseOptional<string>>
+  ): Promise<Nullable<Uint8Array>> {
+    for (const candidate of this.compactUnique(candidates)) {
+      try {
+        const image = await app.getFileIcon(candidate, { size: 'large' })
+        const buffer = this.nativeImageToPngBuffer(image)
+        if (buffer) {
+          return buffer
+        }
+      } catch (error) {
+        this.log.debug('读取 Electron 文件图标候选失败，继续尝试下一个候选', {
+          candidate,
+          error,
+        })
+      }
+    }
+
+    return null
+  }
+
+  private nativeImageToPngBuffer(image: NativeImage): Nullable<Buffer> {
+    if (image.isEmpty()) {
+      return null
+    }
+
+    const resized = image.resize({
+      width: EditorIconSize,
+      height: EditorIconSize,
+      quality: 'best',
+    })
+    const png = resized.toPNG()
+
+    return png.length > 0 ? png : null
+  }
+
+  private compactUnique(values: Array<LooseOptional<string>>): string[] {
+    const result: string[] = []
+    for (const value of values) {
+      if (!value || result.includes(value)) {
+        continue
+      }
+
+      result.push(value)
+    }
+
+    return result
+  }
+
+  private async resolveWindowsIconSourcePath(
+    definition: SystemDefaultEditorDefinition,
+    commandPath: string
+  ): Promise<Nullable<string>> {
+    if (extname(commandPath).toLowerCase() === '.exe') {
+      return commandPath
+    }
+
+    const commandDirectory = dirname(commandPath)
+    const scriptTarget = await this.resolveWindowsCommandScriptTarget(commandPath)
+    if (scriptTarget) {
+      return scriptTarget
+    }
+
+    const executableNames = this.getWindowsEditorExecutableCandidates(definition)
+    const searchDirectories = [
+      commandDirectory,
+      join(commandDirectory, '..'),
+      join(commandDirectory, '..', '..'),
+      join(commandDirectory, '..', '..', '..'),
+    ]
+
+    for (const directory of searchDirectories) {
+      for (const executableName of executableNames) {
+        const candidate = join(directory, executableName)
+        if (await this.isExecutable(candidate)) {
+          return candidate
+        }
+      }
+    }
+
+    return null
+  }
+
+  private async resolveWindowsCommandScriptTarget(commandPath: string): Promise<Nullable<string>> {
+    const extension = extname(commandPath).toLowerCase()
+    if (extension !== '.cmd' && extension !== '.bat') {
+      return null
+    }
+
+    try {
+      const source = await readFile(commandPath, 'utf8')
+      const match = /(?:"([^"]+\.exe)"|'([^']+\.exe)'|([^\s"']+\.exe))/i.exec(source)
+      const rawTarget = match?.[1] ?? match?.[2] ?? match?.[3]
+      if (!rawTarget) {
+        return null
+      }
+
+      const target = this.resolveWindowsCommandScriptPath(commandPath, rawTarget)
+      return (await this.isExecutable(target)) ? target : null
+    } catch (error) {
+      if (!isMissingPathError(error)) {
+        this.log.debug('解析 Windows 编辑器命令脚本失败', { commandPath, error })
+      }
+      return null
+    }
+  }
+
+  private resolveWindowsCommandScriptPath(commandPath: string, rawTarget: string): string {
+    const commandDirectory = dirname(commandPath)
+    const normalizedTarget = rawTarget.replace(/^%~dp0[\\/]?/i, '')
+
+    return isAbsolute(normalizedTarget)
+      ? normalizedTarget
+      : join(commandDirectory, normalizedTarget)
+  }
+
+  private getWindowsEditorExecutableCandidates(
+    definition: SystemDefaultEditorDefinition
+  ): string[] {
+    const command = definition.command ?? definition.id
+    const label = definition.label.replace(/\s+/g, '')
+
+    return Array.from(
+      new Set([
+        `${command}.exe`,
+        `${label}.exe`,
+        `${label.toLowerCase()}.exe`,
+        `${command}64.exe`,
+        `${label}64.exe`,
+      ])
+    )
+  }
+
   /** 通过 macOS metadata 搜索应用包。 */
   private async findDarwinApplicationWithMetadata(bundleName: string): Promise<Nullable<string>> {
     const commandSpec = platformCompatibility.getDarwinApplicationMetadataSearchSpec(bundleName)
@@ -292,17 +562,6 @@ class DefaultEditorStore {
     }
 
     return null
-  }
-
-  /** 读取应用/命令图标并转成 data URL。 */
-  private async loadIconDataUrl(path: string): Promise<Nullable<string>> {
-    try {
-      const icon = await app.getFileIcon(path, { size: 'large' })
-      return icon.isEmpty() ? null : icon.toDataURL()
-    } catch (error) {
-      this.log.debug('读取默认编辑器图标失败', { path, error })
-      return null
-    }
   }
 
   /** 判断路径是否存在。 */

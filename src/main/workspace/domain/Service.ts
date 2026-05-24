@@ -537,7 +537,7 @@ class WorkspaceDomainService {
     entry: { preview: SystemFileChangePreviewResult },
     message: string
   ): void {
-    if (entry.preview.revertAvailable === false) {
+    if (Object.is(entry.preview.revertAvailable, false)) {
       throw new AppError('NOT_FOUND', message)
     }
   }

@@ -391,6 +391,99 @@ export interface BrowserCaptureScreenshotOptions {
   path?: string
   width?: number
   height?: number
+  waitForNetworkIdle?: boolean | number
+  waitForDomStable?: boolean | BrowserDomStabilityOptions
+  includeModelImage?: boolean | BrowserScreenshotModelImageOptions
+  annotateElements?: boolean | BrowserScreenshotElementLabelOptions
+  compareWithPrevious?: boolean
+}
+
+export interface BrowserDomStabilityOptions {
+  stableFrames?: number
+  sampleIntervalMs?: number
+  maxWaitMs?: number
+}
+
+export interface BrowserPageStabilityResult {
+  stable: boolean
+  reason: 'stable' | 'timeout' | 'unavailable'
+  durationMs: number
+  frames: number
+}
+
+export interface BrowserScreenshotModelImageOptions {
+  maxWidth?: number
+  maxHeight?: number
+  quality?: number
+}
+
+export interface BrowserScreenshotElementLabelOptions {
+  enabled?: boolean
+  maxElements?: number
+}
+
+export interface BrowserScreenshotElementLabel {
+  index: number
+  tagName: string
+  role: Nullable<string>
+  text: Nullable<string>
+  selector: Nullable<string>
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface BrowserLoginDetection {
+  requiresLogin: boolean
+  confidence: number
+  reason: string
+  signals: string[]
+  passwordInputs: number
+  usernameInputs: number
+  loginButtons: number
+  loginLinks: number
+  forms: number
+}
+
+export interface BrowserScreenshotMetadata {
+  viewportWidth: number
+  viewportHeight: number
+  scrollX: number
+  scrollY: number
+  deviceScaleFactor: number
+  zoomFactor: number
+  cursor: Nullable<{
+    x: number
+    y: number
+    pressed: boolean
+  }>
+  elementLabels: BrowserScreenshotElementLabel[]
+  stability: Nullable<BrowserPageStabilityResult>
+  recentEvents: BrowserPageDiagnosticEntry[]
+  login: BrowserLoginDetection
+}
+
+export interface BrowserScreenshotDiff {
+  changed: boolean
+  reason: 'first-capture' | 'changed' | 'unchanged'
+  fingerprint: string
+  previousFingerprint: Nullable<string>
+  changedPixels?: number
+  totalPixels?: number
+  changedRatio?: number
+}
+
+export interface BrowserScreenshotModelImage {
+  data: string
+  mediaType: 'image/jpeg' | 'image/png'
+  width: number
+  height: number
+  bytes: number
+  sourceWidth: number
+  sourceHeight: number
+  scale: number
+  quality: number
 }
 
 export interface BrowserScreenshotArtifact {
@@ -401,6 +494,9 @@ export interface BrowserScreenshotArtifact {
   height: number
   bytes: number
   capturedAt: number
+  metadata?: BrowserScreenshotMetadata
+  diff?: BrowserScreenshotDiff
+  modelImage?: BrowserScreenshotModelImage
 }
 
 export type BrowserTargetActionKind = 'click' | 'fill'
@@ -491,8 +587,41 @@ export interface BrowserElementQueryResult {
   capturedAt: number
 }
 
+export interface BrowserElementSelectionRect {
+  x: number
+  y: number
+  width: number
+  height: number
+  centerX: number
+  centerY: number
+}
+
+export interface BrowserElementSelection {
+  id: string
+  url: string
+  title: string
+  label: string
+  tagName: string
+  role: Nullable<string>
+  text: string
+  selector: Nullable<string>
+  attributes: Record<string, string>
+  rect: BrowserElementSelectionRect
+  viewportWidth: number
+  viewportHeight: number
+  target: Nullable<BrowserElementTargetHint>
+  capturedAt: number
+}
+
 export type BrowserPageDiagnosticLevel = 'debug' | 'info' | 'warning' | 'error'
-export type BrowserPageDiagnosticKind = 'console' | 'load-error' | 'render-process-gone'
+export type BrowserPageDiagnosticKind =
+  | 'console'
+  | 'load-error'
+  | 'render-process-gone'
+  | 'download'
+  | 'popup'
+  | 'permission'
+  | 'dialog'
 
 export interface BrowserPageDiagnosticEntry {
   kind: BrowserPageDiagnosticKind
@@ -503,6 +632,7 @@ export interface BrowserPageDiagnosticEntry {
   column: Nullable<number>
   code: Nullable<number>
   capturedAt: number
+  details?: Record<string, unknown>
 }
 
 export interface BrowserPageDiagnosticsOptions {
@@ -600,6 +730,21 @@ export interface BrowserViewportResult {
   url: string
   width: number
   height: number
+  capturedAt: number
+}
+
+export type BrowserPageZoomAction = 'in' | 'out' | 'reset' | 'set'
+
+export interface BrowserPageZoomOptions {
+  action: BrowserPageZoomAction
+  zoomFactor?: number
+  step?: number
+}
+
+export interface BrowserPageZoomResult {
+  url: string
+  zoomFactor: number
+  previousZoomFactor: number
   capturedAt: number
 }
 
@@ -914,8 +1059,7 @@ export interface SystemFileChangePreviewResult {
   created: boolean
   rolledBack: boolean
   /**
-   * false means the diff snapshot is display-only. This happens for previews
-   * restored from persisted cache after the live workspace transaction is gone.
+   * false 表示该 diff 快照只用于展示，通常来自持久化缓存里已失去实时事务的预览。
    */
   revertAvailable?: boolean
   beforeContent: string

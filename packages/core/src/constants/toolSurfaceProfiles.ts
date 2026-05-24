@@ -35,7 +35,7 @@ const ToolSurfaceFallbackChains: Record<ToolSurfaceProfileId, readonly ToolSurfa
 }
 
 function isToolSurfaceProfileId(value: unknown): value is ToolSurfaceProfileId {
-  return typeof value === 'string' && ToolSurfaceProfileIds.includes(value as ToolSurfaceProfileId)
+  return isString(value) && ToolSurfaceProfileIds.includes(value as ToolSurfaceProfileId)
 }
 
 function normalizeToolSurfaceProfileId(value: unknown): ToolSurfaceProfileId {

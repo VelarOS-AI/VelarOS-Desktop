@@ -32,6 +32,7 @@ import type {
   ToolCapabilitySchema,
   ToolCategoryId,
   ToolEffectDescriptor,
+  ToolExposurePolicy,
   ToolExecutionApi,
   ToolPermission,
   WorkspaceRootEntry,
@@ -122,6 +123,7 @@ export interface VelaTool<TInput extends Record<string, unknown> = Record<string
   schema: z.ZodType<TInput>
   permissions: ToolPermission[]
   capabilities?: ToolCapabilitySchema
+  exposure?: ToolExposurePolicy
   isAvailable?: (ctx: SystemToolContext) => boolean
   isConcurrencySafe?: (input: TInput) => boolean
   resolveToolEffect?: (input: TInput, ctx: SystemToolContext) => ToolEffectDescriptor

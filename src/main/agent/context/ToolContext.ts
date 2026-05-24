@@ -1,5 +1,5 @@
 import type { ToolOrchestratorApi } from '@velaros/agent-runtime'
-import { WorkspaceToolCategories } from '@velaros/agent-runtime'
+import { WorkspaceToolCategories } from '@velaros/core/constants/toolCategories'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
 import { DefaultSessionPermissionApprovalMode } from '@shared/constants/config'
@@ -85,6 +85,7 @@ interface BuildToolContextArgs {
     | 'selectedSkillIds'
     | 'developerContext'
     | 'agentSurfaceId'
+    | 'browserControlMode'
   > &
     Partial<Pick<AgentConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>> & {
       browserSessionId?: LooseOptional<string>
@@ -209,6 +210,7 @@ class ToolContextBuilder {
     const selectedSkillIds = args.config.selectedSkillIds ?? []
     const developerContext = args.config.developerContext
     const agentSurfaceId = args.config.agentSurfaceId
+    const browserControlMode = args.config.browserControlMode ?? 'code-first'
     const permissionApprovalMode = this.normalizePermissionApprovalMode(
       args.config.permissionApprovalMode
     )
@@ -344,6 +346,12 @@ class ToolContextBuilder {
         })
       },
     } satisfies NonNullable<ToolContext['conversation']>
+    let currentVisibleToolNames: string[] = []
+    const getCurrentVisibleToolNames = () => [...currentVisibleToolNames]
+    const setCurrentVisibleToolNames = (toolNames: string[]) => {
+      currentVisibleToolNames = [...toolNames]
+    }
+
     // listTools/listCategories 需要一个 ToolContext 来跑可见性判断；
     // 这里构造一个不递归调用 listTools 的 lookup context。
     const createLookupContext = (): ToolContext => ({
@@ -355,6 +363,7 @@ class ToolContextBuilder {
       selectedSkillIds,
       developerContext,
       agentSurfaceId,
+      browserControlMode,
       runtime,
       grantedPermissions,
       hasWorkspaceRoot,
@@ -388,6 +397,8 @@ class ToolContextBuilder {
       listTools: () => [],
       listToolCategories: () => [],
       getEnabledToolCategories: () => args.codingSession.getEnabledToolCategories(),
+      getCurrentVisibleToolNames,
+      setCurrentVisibleToolNames,
       query: args.query,
     })
 
@@ -401,6 +412,7 @@ class ToolContextBuilder {
       selectedSkillIds,
       developerContext,
       agentSurfaceId,
+      browserControlMode,
       runtime,
       grantedPermissions,
       hasWorkspaceRoot,
@@ -444,6 +456,8 @@ class ToolContextBuilder {
           scope
         ),
       getEnabledToolCategories: () => args.codingSession.getEnabledToolCategories(),
+      getCurrentVisibleToolNames,
+      setCurrentVisibleToolNames,
       query: args.query,
     }
   }

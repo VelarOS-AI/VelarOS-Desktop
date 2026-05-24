@@ -1,17 +1,17 @@
 /**
- * WorkspaceKernelTools
+ * WorkspaceKernelTools。
  *
- * VelaTool wrappers for the @velaros/workspace kernel's 12 agent operations.
- * These replace the legacy CodingEditTools / CodingAdvancedEditTools /
- * FuzzyPatchTools / CodeSymbolTools with the kernel's native transaction model.
+ * 这里把 @velaros/workspace 内核能力包装成 VelaTool，替代旧的 CodingEditTools /
+ * CodingAdvancedEditTools / FuzzyPatchTools / CodeSymbolTools，统一走内核事务模型。
  *
  * 内核事务编辑流程：
  *   1. 准备编辑 —— 暂存操作、生成 diff，不写盘
- *   2. 校验 ——（可选）对事务运行校验器
+ *   2. 校验 ——（可选）对事务暂存内容运行校验器
  *   3. 应用编辑 —— 通过 revision 与锁检查后写入
- *   4. 回滚 —— 撤销已应用的事务
+ *   4. 一步提交 —— 准备、校验，通过后应用
+ *   5. 回滚 —— 撤销已应用的事务
  *
- * All LLM-facing tool descriptions and schema `.describe()` strings in this module are in Chinese.
+ * 本模块面向模型的工具描述和 schema `.describe()` 文案统一使用中文。
  */
 import { z } from 'zod'
 
@@ -26,11 +26,17 @@ import {
   ToolInputBoundMessages,
 } from '@velaros/core/utils/ToolInputBounds'
 import type {
+  ApplyResult,
   BatchInput,
   BuildEvidencePackInput,
+  Diagnostic,
+  FixResult,
+  PreparedTransaction,
   ValidateInput,
+  ValidationResult,
+  WorkspaceKernel,
 } from '@velaros/workspace'
-import { WorkspaceError } from '@velaros/workspace'
+import { toErrorObject, WorkspaceError } from '@velaros/workspace'
 
 import { withApprovalContext } from './Approval'
 import {
@@ -211,6 +217,23 @@ const WorkspaceTransactionPrepareCapability = {
   reason: 'prepare workspace transaction',
 } satisfies ToolCapabilitySchema
 
+const WorkspaceTransactionAmendCapability = {
+  effectKind: 'write',
+  readScopes: ['workspace'],
+  writeScopes: ['workspace'],
+  filesystem: { read: 'workspace', write: 'workspace' },
+  workspace: {
+    requiresActiveProject: true,
+    mutation: 'transaction-amend',
+  },
+  transaction: { scopeFields: ['transactionId'] },
+  canReadArbitrarySource: false,
+  canMutateWorkspace: false,
+  concurrency: 'unsafe',
+  phaseHints: ['Mutate'],
+  reason: 'amend prepared workspace transaction',
+} satisfies ToolCapabilitySchema
+
 const WorkspaceTransactionApplyCapability = {
   effectKind: 'write',
   readScopes: ['workspace'],
@@ -225,6 +248,23 @@ const WorkspaceTransactionApplyCapability = {
   concurrency: 'unsafe',
   phaseHints: ['Mutate'],
   reason: 'apply workspace transaction',
+} satisfies ToolCapabilitySchema
+
+const WorkspaceTransactionCommitCapability = {
+  effectKind: 'write',
+  readScopes: ['workspace'],
+  writeScopes: ['workspace'],
+  filesystem: { read: 'workspace', write: 'workspace' },
+  workspace: {
+    requiresActiveProject: true,
+    requiresWorkspaceSwitchForExternalCwd: true,
+    mutation: 'transaction-commit',
+  },
+  canReadArbitrarySource: false,
+  canMutateWorkspace: true,
+  concurrency: 'unsafe',
+  phaseHints: ['Mutate', 'Verify'],
+  reason: 'prepare, validate and apply workspace transaction',
 } satisfies ToolCapabilitySchema
 
 const WorkspaceTransactionRollbackCapability = {
@@ -386,7 +426,9 @@ const workspaceRead: VelaTool<{
       cwd: z
         .string()
         .optional()
-        .describe('可选：当前工作区根下的子目录；指向其它项目时会先请求切换工作区'),
+        .describe(
+          '可选：当前工作区根下的子目录；指向其它项目时会先请求进入/切换目标工作区，不会跨 root 直接读写'
+        ),
       path: z.string().min(1).optional().describe('读单文件时的相对路径'),
       paths: z
         .array(z.string().min(1))
@@ -492,7 +534,10 @@ const workspaceRead: VelaTool<{
       return await runWithDirectory(ctx, input.cwd, readOne)
     } catch (error) {
       augmentRevisionMismatchMessage(error)
-      throw error
+      return buildToolErrorResult(wsTool.read, error, {
+        path: toOptional(input.path ? input.path : undefined),
+        paths: toOptional(input.paths ? input.paths : undefined),
+      })
     }
   },
 }
@@ -735,7 +780,9 @@ const workspaceSearch: VelaTool<{
     cwd: z
       .string()
       .optional()
-      .describe('可选：当前工作区根下的子目录；指向其它项目时会先请求切换工作区'),
+      .describe(
+        '可选：当前工作区根下的子目录；指向其它项目时会先请求进入/切换目标工作区，不会跨 root 直接读写'
+      ),
     query: z
       .string()
       .min(1)
@@ -1337,7 +1384,9 @@ const WorkspacePrepareEditSchema = z.object({
   cwd: z
     .string()
     .optional()
-    .describe('可选：当前工作区根下的子目录；指向其它项目时会先请求切换工作区'),
+    .describe(
+      '可选：当前工作区根下的子目录；指向其它项目时会先请求进入/切换目标工作区，不会跨 root 直接读写'
+    ),
   confirmRisk: z
     .boolean()
     .optional()
@@ -1346,11 +1395,62 @@ const WorkspacePrepareEditSchema = z.object({
 
 type WorkspacePrepareEditInput = z.infer<typeof WorkspacePrepareEditSchema>
 
+const WorkspaceAmendEditSchema = z.object({
+  transactionId: z.string().min(1).describe('要修补的已准备事务 ID'),
+  operations: z
+    .array(WorkspacePrepareEditOperationItemSchema)
+    .min(1)
+    .describe('追加到该事务上的一个或多个修补操作'),
+  evidenceId: z.string().optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
+  confirmRisk: z
+    .boolean()
+    .optional()
+    .describe('风险预检确认：当工具返回 needs_model_confirmation 后，模型确认必须执行时传 true'),
+})
+
+type WorkspaceAmendEditInput = z.infer<typeof WorkspaceAmendEditSchema>
+
+const WorkspaceCommitEditSchema = WorkspacePrepareEditSchema.omit({ dryRun: true }).extend({
+  autoApply: z
+    .boolean()
+    .optional()
+    .default(true)
+    .describe('校验通过后是否自动应用事务；默认 true。设为 false 时只完成预览与校验，不写盘。'),
+  autoFix: z
+    .boolean()
+    .optional()
+    .default(true)
+    .describe(
+      '校验失败时是否运行本轮校验对应的 fixer，并把可修复问题作为 amendment 合入同一事务；默认 true。Prettier/ESLint 默认视为最终整理，不在 commit_edit 中运行，除非显式放入 checks。'
+    ),
+  split: z
+    .enum(['auto', 'off'])
+    .optional()
+    .default('auto')
+    .describe('大变更/多文件变更是否自动拆成子事务；默认 auto。'),
+  checks: z
+    .array(z.string().min(1))
+    .optional()
+    .describe(
+      '要运行的注册校验器名称。默认跳过 external.prettier/external.eslint 这类最终整理检查；显式传入时才运行。'
+    ),
+  postconditions: z
+    .array(z.object({ type: z.string(), value: z.unknown() }))
+    .optional()
+    .describe('额外后置条件检查；会基于事务暂存后的内容执行。'),
+})
+
+type WorkspaceCommitEditInput = z.infer<typeof WorkspaceCommitEditSchema>
+
 const WorkspacePrepareEditPresetSchema = z.object({
   path: z.string().min(1).describe('要修改的文件路径。'),
   oldText: z.string().min(1).describe('要替换的唯一旧文本。'),
   newText: z.string().describe('替换后的文本。'),
-  baseRevision: z.string().optional().describe(`来自最近一次 ${wsTool.read} 的 snapshot.revision。`),
+  baseRevision: z
+    .string()
+    .optional()
+    .describe(`来自最近一次 ${wsTool.read} 的 snapshot.revision。`),
   dryRun: z.boolean().optional().default(false),
   cwd: z.string().optional(),
   reason: z.string().optional(),
@@ -1411,7 +1511,10 @@ const WorkspacePrepareEditGuidedSchema = z.object({
     .array(WorkspacePrepareEditGuidedOperationSchema)
     .min(1)
     .describe('常用编辑操作列表；需要符号/import/json/custom 等高级操作时切换 direct 或 expert。'),
-  baseRevision: z.string().optional().describe(`来自最近一次 ${wsTool.read} 的 snapshot.revision。`),
+  baseRevision: z
+    .string()
+    .optional()
+    .describe(`来自最近一次 ${wsTool.read} 的 snapshot.revision。`),
   dryRun: z.boolean().optional().default(false),
   cwd: z.string().optional(),
   confirmRisk: z.boolean().optional(),
@@ -1604,9 +1707,58 @@ const workspacePrepareEdit: VelaTool<WorkspacePrepareEditInput> = {
       } catch (error) {
         augmentRevisionMismatchMessage(error)
         augmentPrepareEditSnapshotHints(error)
-        throw error
+        return buildToolErrorResult(wsTool.prepareEdit, error)
       }
     })
+  },
+}
+
+/** velaros_workspace_amend_edit */
+const workspaceAmendEdit: VelaTool<WorkspaceAmendEditInput> = {
+  description: toolDescription({
+    purpose:
+      '在已有准备事务上追加一个或多个局部修补操作；修补会基于该事务的 overlay 内容生成并合并回同一个 transactionId。',
+    useWhen: [
+      `${wsTool.commitEdit}/${wsTool.validate}/${wsTool.diff} 后模型审核发现少量问题，需要只改某个点或几个点。`,
+      '校验发现可定位的小问题，想保留原事务的其他改动并重新校验。',
+      '需要在 apply 前合并格式、导入、命名或小范围逻辑修正。',
+    ],
+    doNotUseWhen: [
+      '不要用它创建独立新事务；它只能修补已有 transactionId。',
+      '如果原事务范围明显错误、目标文件错误或 diff 大面积偏离，应重新准备事务而不是 amend。',
+      `如果事务已 apply，请用新的 ${wsTool.commitEdit}/${wsTool.prepareEdit}，不要 amend 已应用事务。`,
+    ],
+    howToUse: [
+      `传 transactionId 和 operations；operations 形状与 ${wsTool.prepareEdit} 相同，可一次追加一个或多个修补操作。`,
+      '修补基于 staged overlay 计算，所以 oldText/anchor 应写事务预览后的内容，而不是磁盘旧内容。',
+      `amend 后重新 ${wsTool.validate} 或继续 ${wsTool.commitEdit} 的 apply/review 流程。`,
+    ],
+    examples: [
+      '修一个点：transactionId="tx_abc", operations=[{ operation:{ type:"replace_text", path:"src/a.ts", oldText:"bad", newText:"good" }}]。',
+      '补多个点：同一次 operations 放多个 replace_text/insert_text_at_anchor/add_import。',
+    ],
+  }),
+  schema: WorkspaceAmendEditSchema,
+  permissions: ['fs:read', 'fs:write'],
+  capabilities: WorkspaceTransactionAmendCapability,
+  isConcurrencySafe: () => false,
+  execute: async ({ confirmRisk, ...input }, ctx) => {
+    const preflight = buildEditPreflight(wsTool.amendEdit, {
+      operations: input.operations,
+      confirmRisk,
+    })
+    if (preflight) return preflight
+
+    try {
+      const kernel = await requireKernel(ctx)
+      return await kernel.amendEdit(input)
+    } catch (error) {
+      augmentRevisionMismatchMessage(error)
+      augmentPrepareEditSnapshotHints(error)
+      return buildToolErrorResult(wsTool.amendEdit, error, {
+        transactionId: input.transactionId,
+      })
+    }
   },
 }
 
@@ -1680,8 +1832,475 @@ const workspaceApplyEdit: VelaTool<{ transactionId: string; confirmRisk?: boolea
       )
     } catch (error) {
       augmentRevisionMismatchMessage(error)
-      throw error
+      return buildToolErrorResult(wsTool.applyEdit, error, {
+        transactionId: input.transactionId,
+      })
     }
+  },
+}
+
+function summarizePreparedTransaction(tx: PreparedTransaction) {
+  return {
+    transactionId: tx.transactionId,
+    changedFiles: tx.changedFiles,
+    changedLines: tx.changedLines,
+    risk: tx.risk,
+    patchCount: tx.patches.length,
+    createdAt: tx.createdAt,
+  }
+}
+
+function flattenApplyResult(applyResult: ApplyResult) {
+  return {
+    oldRevisions: applyResult.oldRevisions,
+    newRevisions: applyResult.newRevisions,
+    rebasedFiles: toOptional(applyResult.rebasedFiles ? applyResult.rebasedFiles : undefined),
+    gitTrackedFiles: toOptional(applyResult.gitTrackedFiles ? applyResult.gitTrackedFiles : undefined),
+  }
+}
+
+const CommitAutoApplyMaxChangedFiles = 1
+const CommitAutoApplyMaxChangedLines = 200
+const CommitEditFinalizerCheckIds = new Set(['external.prettier', 'external.eslint'])
+const CommitEditNoDefaultValidatorCheck = '__velaros_commit_edit_no_default_finalizers__'
+
+interface CommitEditPreparedGroup {
+  groupId: string
+  operations: WorkspaceCommitEditInput['operations']
+  tx: PreparedTransaction
+  validation: ValidationResult
+  fix?: FixResult
+}
+
+function modelVisibleErrorMessage(error: unknown): string {
+  const errorObject = toErrorObject(error)
+  const message = errorObject.message
+  if (isNonBlankString(message)) return message
+  return '工具执行失败，但没有提供可读错误信息。'
+}
+
+function modelVisibleErrorDiagnostic(source: string, error: unknown, path?: string): Diagnostic {
+  const errorObject = toErrorObject(error)
+  return {
+    severity: 'error',
+    source,
+    path: toOptional(path ? path : undefined),
+    message: modelVisibleErrorMessage(error),
+    data: errorObject,
+  }
+}
+
+function buildToolErrorResult(action: string, error: unknown, extra: Record<string, unknown> = {}) {
+  const errorObject = toErrorObject(error)
+  const diagnostic = modelVisibleErrorDiagnostic(action, error)
+  return {
+    status: 'error' as const,
+    action,
+    changed: false,
+    applied: false,
+    message: diagnostic.message,
+    error: errorObject,
+    diagnostics: [diagnostic],
+    ...extra,
+  }
+}
+
+async function resolveCommitValidationChecks(
+  kernel: WorkspaceKernel,
+  checks: WorkspaceCommitEditInput['checks']
+): Promise<{ checks?: string[]; deferredFinalizerChecks: string[] }> {
+  if (checks?.length) {
+    return {
+      checks,
+      deferredFinalizerChecks: [],
+    }
+  }
+
+  const status = await kernel.status()
+  const checksWithoutFinalizers = status.validators.filter(
+    (validator) => !CommitEditFinalizerCheckIds.has(validator)
+  )
+  return {
+    checks: !checksWithoutFinalizers.isEmpty
+      ? checksWithoutFinalizers
+      : [CommitEditNoDefaultValidatorCheck],
+    deferredFinalizerChecks: status.validators.filter((validator) =>
+      CommitEditFinalizerCheckIds.has(validator)
+    ),
+  }
+}
+
+function buildModelReviewResult(
+  action: string,
+  reasons: string[],
+  extra: Record<string, unknown> = {}
+) {
+  return {
+    status: 'needs_model_review' as const,
+    action,
+    changed: false,
+    applied: false,
+    message:
+      '本次编辑已停止在模型审核阶段；工具没有写盘。模型可以审阅 diff/diagnostics，用 amend_edit 修补一个或多个点，或拆小后重试。',
+    reasons,
+    nextActions: [
+      `如果只是局部问题，用 ${wsTool.amendEdit} 对对应 transactionId 追加一个或多个修补 operation，然后重新 validate/commit。`,
+      '如果范围过大或目标错误，缩小 operations 后重新提交。',
+      `如果确认需要人工分步审阅，改用 ${wsTool.prepareEdit} → ${wsTool.diff}/${wsTool.validate} → ${wsTool.applyEdit}。`,
+    ],
+    ...extra,
+  }
+}
+
+function preflightToModelReview(preflight: ReturnType<typeof buildModelPreflightResult>) {
+  return buildModelReviewResult(
+    preflight.action,
+    preflight.advisories.map((advisory) => advisory.message),
+    {
+      advisories: preflight.advisories,
+    }
+  )
+}
+
+function operationRequiresReview(operation: WorkspaceEditOperationInput): Nullable<string> {
+  if (operation.type === 'delete_file') return '包含删除文件操作'
+  if (operation.type === 'rename_file') return '包含重命名文件操作'
+  if (operation.type === 'create_file' && operation.overwrite) return '包含覆盖式创建文件操作'
+  if (operation.type === 'custom') return '包含 custom 扩展编辑操作'
+  return null
+}
+
+function commitGroupKey(
+  item: WorkspacePrepareEditInput['operations'][number],
+  index: number
+): string {
+  const paths = editOperationPaths(item.operation).filter(isNonBlankString)
+  if (paths.length === 1) return `file:${paths[0]}`
+  if (item.targetId) return `target:${item.targetId}`
+  if (paths.length > 1) return `multi:${paths.join('->')}`
+  return `operation:${index}`
+}
+
+function splitCommitOperations(
+  operations: WorkspaceCommitEditInput['operations'],
+  mode: WorkspaceCommitEditInput['split']
+): Array<{ groupId: string; operations: WorkspaceCommitEditInput['operations'] }> {
+  if (mode === 'off' || operations.length <= 1) {
+    return [{ groupId: 'all', operations }]
+  }
+
+  const groups = new Map<string, WorkspaceCommitEditInput['operations']>()
+  operations.forEach((operation, index) => {
+    const key = commitGroupKey(operation, index)
+    const current = groups.get(key) ?? []
+    current.push(operation)
+    groups.set(key, current)
+  })
+
+  return [...groups.entries()].map(([groupId, groupOperations]) => ({
+    groupId,
+    operations: groupOperations,
+  }))
+}
+
+function transactionRequiresModelReview(
+  tx: PreparedTransaction,
+  operations: WorkspaceCommitEditInput['operations']
+): string[] {
+  const reasons = operations
+    .map((item) => operationRequiresReview(item.operation))
+    .filter(isNonBlankString)
+  if (tx.risk !== 'low') reasons.push(`事务风险为 ${tx.risk}`)
+  if (tx.changedFiles.length > CommitAutoApplyMaxChangedFiles) {
+    reasons.push(`事务涉及 ${tx.changedFiles.length} 个文件`)
+  }
+  if (tx.changedLines > CommitAutoApplyMaxChangedLines) {
+    reasons.push(
+      `事务变更 ${tx.changedLines} 行，超过自动应用阈值 ${CommitAutoApplyMaxChangedLines}`
+    )
+  }
+  return [...new Set(reasons)]
+}
+
+function summarizeCommitGroup(group: CommitEditPreparedGroup) {
+  return {
+    groupId: group.groupId,
+    transactionId: group.tx.transactionId,
+    changedFiles: group.tx.changedFiles,
+    changedLines: group.tx.changedLines,
+    risk: group.tx.risk,
+    validation: group.validation,
+    fix: group.fix,
+    prepared: summarizePreparedTransaction(group.tx),
+  }
+}
+
+/** velaros_workspace_commit_edit */
+const workspaceCommitEdit: VelaTool<WorkspaceCommitEditInput> = {
+  description: toolDescription({
+    purpose:
+      '一步完成编辑事务：生成暂存补丁、用暂存后的内容运行注册校验器，校验通过后默认自动写入磁盘。',
+    useWhen: [
+      '已经读取足够上下文并准备直接完成一次低风险或中等范围的代码/文本修改。',
+      '希望工具自动挡住括号不匹配、JSON 无效、插件语法错误、后置条件失败等可由注册校验器发现的问题。',
+      '需要减少 prepare/validate/apply 三段式往返，同时仍保留事务 ID 和版本锁语义。',
+    ],
+    doNotUseWhen: [
+      `用户明确要求先人工审阅 diff 时，仍使用 ${wsTool.prepareEdit} → ${wsTool.diff}/${wsTool.validate} → ${wsTool.applyEdit}。`,
+      '不要期待 workspace 核心内置某门语言的完整语义检查；语言/类型/格式能力来自外部注册的 adapter/validator 插件。',
+      `遇到 BASE_REVISION_MISMATCH 后不要重复提交同一过期参数；先重新 ${wsTool.read} 并基于最新 revision 重建编辑。`,
+    ],
+    howToUse: [
+      `${wsTool.commitEdit} 的 operations 与 ${wsTool.prepareEdit} 相同；路径仍必须写在 operation.path 内或通过 targetId 定位。`,
+      '默认 autoApply:true：只有校验通过且事务低风险、单文件、小变更时才自动 apply；其他情况返回 needs_model_review，不写盘。',
+      '默认 autoFix:true：仅对本轮运行的校验器尝试自动修复，并基于 overlay 合入同一事务后重新 validate。',
+      'Prettier/ESLint 属于最终整理检查，默认不在 commit_edit 里运行或修复；只有显式传入 checks:["external.prettier"]、checks:["external.eslint"] 时才运行。',
+      'autoApply:false 可只生成并校验事务；返回 transactionId 后可继续 diff 或手动 apply。',
+      'split:auto 会按文件/target/operation 自动拆成子事务；任一子事务需要审核时，本轮不会写盘。',
+      'checks/postconditions 只表达要运行的校验；实际能力由当前工作区注册插件决定。',
+      `如果返回 needs_model_review，模型应审阅 diagnostics/diff；局部问题用 ${wsTool.amendEdit} 给对应 transactionId 追加一个或多个修补 operation。`,
+    ],
+    examples: [
+      '一步替换并校验：operations=[{ operation:{ type:"replace_text", path:"src/a.ts", oldText:"return false", newText:"return true" }}]。',
+      '带后置条件：postconditions=[{ type:"must_contain", value:"export function" }]。',
+    ],
+  }),
+  schema: WorkspaceCommitEditSchema,
+  permissions: ['fs:read', 'fs:write'],
+  capabilities: WorkspaceTransactionCommitCapability,
+  isConcurrencySafe: () => false,
+  execute: async (
+    { cwd, confirmRisk, autoApply, autoFix, split, checks, postconditions, ...prepareInput },
+    ctx
+  ) => {
+    const shouldAutoApply = autoApply ?? true
+    const shouldAutoFix = autoFix ?? true
+    const splitMode = split ?? 'auto'
+    const denied = await prepareWorkspaceMutation(ctx, {
+      cwd,
+      operation: 'commit edit transaction',
+    })
+    if (denied) return buildWorkspaceMutationSkippedResult(denied)
+
+    const preflight = buildEditPreflight(wsTool.commitEdit, {
+      ...prepareInput,
+      confirmRisk,
+    })
+    if (preflight) return preflightToModelReview(preflight)
+
+    return runWithDirectory(ctx, cwd, async () => {
+      const kernel = await requireKernel(ctx)
+      const { checks: validationChecks, deferredFinalizerChecks } =
+        await resolveCommitValidationChecks(kernel, checks)
+      const pendingGroups = splitCommitOperations(prepareInput.operations, splitMode)
+      const preparedGroups: CommitEditPreparedGroup[] = []
+
+      for (let index = 0; index < pendingGroups.length; index += 1) {
+        const group = pendingGroups[index]
+        let tx: PreparedTransaction
+        try {
+          tx = await kernel.prepareEdit({
+            ...prepareInput,
+            operations: group.operations,
+          })
+        } catch (error) {
+          if (
+            splitMode === 'auto' &&
+            group.operations.length > 1 &&
+            error instanceof WorkspaceError &&
+            error.reason === 'SCOPE_VIOLATION'
+          ) {
+            pendingGroups.splice(
+              index,
+              1,
+              ...group.operations.map((operation, operationIndex) => ({
+                groupId: `${group.groupId}:operation:${operationIndex}`,
+                operations: [operation],
+              }))
+            )
+            index -= 1
+            continue
+          }
+          if (error instanceof WorkspaceError && error.reason === 'SCOPE_VIOLATION') {
+            return buildModelReviewResult(wsTool.commitEdit, [error.message], {
+              failedGroupId: group.groupId,
+              error: { reason: error.reason, message: error.message, details: error.details },
+            })
+          }
+          augmentRevisionMismatchMessage(error)
+          augmentPrepareEditSnapshotHints(error)
+          return buildModelReviewResult(wsTool.commitEdit, [modelVisibleErrorMessage(error)], {
+            failedGroupId: group.groupId,
+            error: toErrorObject(error),
+            diagnostics: [modelVisibleErrorDiagnostic(`${wsTool.commitEdit}.prepare`, error)],
+          })
+        }
+
+        let validation: ValidationResult
+        let fix: FixResult | undefined
+        try {
+          validation = await attachSystemToolSuggestion(
+            await kernel.validate({
+              transactionId: tx.transactionId,
+              checks: validationChecks,
+              postconditions,
+            } as ValidateInput),
+            ctx
+          )
+          if (!validation.ok && shouldAutoFix) {
+            fix = await attachSystemToolSuggestion(
+              await kernel.fixTransaction({
+                transactionId: tx.transactionId,
+                checks: validationChecks,
+                maxPasses: 2,
+              }),
+              ctx
+            )
+            if (fix.changed) {
+              validation = await attachSystemToolSuggestion(
+                await kernel.validate({
+                  transactionId: tx.transactionId,
+                  checks: validationChecks,
+                  postconditions,
+                } as ValidateInput),
+                ctx
+              )
+            }
+          }
+        } catch (error) {
+          augmentRevisionMismatchMessage(error)
+          return buildModelReviewResult(wsTool.commitEdit, [modelVisibleErrorMessage(error)], {
+            failedGroupId: group.groupId,
+            transactionId: tx.transactionId,
+            prepared: summarizePreparedTransaction(tx),
+            error: toErrorObject(error),
+            diagnostics: [modelVisibleErrorDiagnostic(`${wsTool.commitEdit}.validate`, error)],
+          })
+        }
+        preparedGroups.push({
+          groupId: group.groupId,
+          operations: group.operations,
+          tx,
+          validation,
+          fix,
+        })
+      }
+
+      const transactionSummaries = preparedGroups.map(summarizeCommitGroup)
+      const changedFiles = uniqueValues(preparedGroups.flatMap((group) => group.tx.changedFiles))
+      const changedLines = preparedGroups.reduce((sum, group) => sum + group.tx.changedLines, 0)
+      const risk = preparedGroups.some((group) => group.tx.risk === 'high')
+        ? 'high'
+        : preparedGroups.some((group) => group.tx.risk === 'medium')
+          ? 'medium'
+          : 'low'
+      const baseResult = {
+        transactionId:
+          preparedGroups.length === 1 ? preparedGroups[0]?.tx.transactionId : undefined,
+        transactionIds: preparedGroups.map((group) => group.tx.transactionId),
+        changedFiles,
+        changedLines,
+        risk,
+        transactions: transactionSummaries,
+        prepared: preparedGroups.length === 1 ? transactionSummaries[0]?.prepared : undefined,
+        validation: preparedGroups.length === 1 ? transactionSummaries[0]?.validation : undefined,
+        ...(deferredFinalizerChecks.length > 0
+          ? {
+              deferredFinalizerChecks,
+              finalizerNote:
+                'commit_edit 默认跳过 Prettier/ESLint；这些检查应在最终整理阶段运行，或显式通过 checks 请求。',
+            }
+          : {}),
+      }
+
+      const failedGroups = preparedGroups.filter((group) => !group.validation.ok)
+      if (!failedGroups.isEmpty) {
+        return buildModelReviewResult(
+          wsTool.commitEdit,
+          failedGroups.map((group) => `子事务 ${group.tx.transactionId} 校验失败`),
+          {
+            ...baseResult,
+            failedTransactions: failedGroups.map(summarizeCommitGroup),
+          }
+        )
+      }
+
+      if (!shouldAutoApply) {
+        return {
+          ...baseResult,
+          status: 'validated' as const,
+          changed: false,
+          applied: false,
+        }
+      }
+
+      const reviewReasons = preparedGroups.flatMap((group) => [
+        ...transactionRequiresModelReview(group.tx, group.operations),
+        ...transactionPreflightAdvisories(group.tx).map((advisory) => advisory.message),
+      ])
+      if (!reviewReasons.isEmpty && !confirmRisk) {
+        return buildModelReviewResult(wsTool.commitEdit, uniqueValues(reviewReasons), baseResult)
+      }
+
+      const applyResults: ApplyResult[] = []
+      try {
+        for (const group of preparedGroups) {
+          const applyResult = await withApprovalContext(
+            {
+              execution: ctx.execution,
+              abortSignal: ctx.abortSignal,
+            },
+            () => kernel.applyEdit({ transactionId: group.tx.transactionId })
+          )
+          applyResults.push(applyResult)
+        }
+
+        if (applyResults.length === 1 && preparedGroups[0]) {
+          const [applyResult] = applyResults
+          return {
+            ...baseResult,
+            ...flattenApplyResult(applyResult),
+            status: 'applied' as const,
+            changed: true,
+            applied: true,
+            apply: applyResult,
+          }
+        }
+
+        return {
+          ...baseResult,
+          oldRevisions: Object.assign({}, ...applyResults.map((result) => result.oldRevisions)),
+          newRevisions: Object.assign({}, ...applyResults.map((result) => result.newRevisions)),
+          status: 'applied' as const,
+          changed: true,
+          applied: true,
+          applyResults,
+        }
+      } catch (error) {
+        const rolledBackTransactions: string[] = []
+        for (const applied of [...applyResults].reverse()) {
+          try {
+            await kernel.rollback({ transactionId: applied.transactionId })
+            rolledBackTransactions.push(applied.transactionId)
+          } catch (rollbackError) {
+            Log.tag('WorkspaceKernelTools').warn('回滚已应用子事务失败', {
+              transactionId: applied.transactionId,
+              error: rollbackError,
+            })
+          }
+        }
+        if (!rolledBackTransactions.isEmpty && error instanceof Error) {
+          error.message = `${error.message} 已尝试回滚已应用子事务：${rolledBackTransactions.join(', ')}。`
+        }
+        return buildModelReviewResult(wsTool.commitEdit, [modelVisibleErrorMessage(error)], {
+          ...baseResult,
+          error: toErrorObject(error),
+          diagnostics: [modelVisibleErrorDiagnostic(`${wsTool.commitEdit}.apply`, error)],
+          rolledBackTransactions,
+          appliedTransactionsBeforeFailure: applyResults.map((result) => result.transactionId),
+        })
+      }
+    })
   },
 }
 
@@ -1689,6 +2308,7 @@ const workspaceApplyEdit: VelaTool<{ transactionId: string; confirmRisk?: boolea
 const workspaceValidate: VelaTool<{
   transactionId?: string
   paths?: string[]
+  checks?: string[]
   postconditions?: Array<{ type: string; value: unknown }>
 }> = {
   description: toolDescription({
@@ -1716,6 +2336,7 @@ const workspaceValidate: VelaTool<{
   schema: z.object({
     transactionId: z.string().optional().describe('校验指定暂存事务'),
     paths: z.array(z.string()).optional().describe('仅校验这些相对路径'),
+    checks: z.array(z.string().min(1)).optional().describe('要运行的注册校验器名称'),
     postconditions: z
       .array(z.object({ type: z.string(), value: z.unknown() }))
       .optional()
@@ -1726,8 +2347,15 @@ const workspaceValidate: VelaTool<{
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
     const kernel = await requireKernel(ctx)
-    const result = await kernel.validate(input as ValidateInput)
-    return attachSystemToolSuggestion(result, ctx)
+    try {
+      const result = await kernel.validate(input as ValidateInput)
+      return attachSystemToolSuggestion(result, ctx)
+    } catch (error) {
+      return buildToolErrorResult(wsTool.validate, error, {
+        transactionId: toOptional(input.transactionId ? input.transactionId : undefined),
+        paths: toOptional(input.paths ? input.paths : undefined),
+      })
+    }
   },
 }
 
@@ -1956,6 +2584,8 @@ export const workspaceKernelTools = {
   [wsTool.resolveTarget]: workspaceResolveTarget,
   [wsTool.buildEvidence]: workspaceBuildEvidence,
   [wsTool.prepareEdit]: workspacePrepareEdit,
+  [wsTool.amendEdit]: workspaceAmendEdit,
+  [wsTool.commitEdit]: workspaceCommitEdit,
   [wsTool.applyEdit]: workspaceApplyEdit,
   [wsTool.validate]: workspaceValidate,
   [wsTool.rollback]: workspaceRollback,

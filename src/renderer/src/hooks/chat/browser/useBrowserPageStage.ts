@@ -1,8 +1,10 @@
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import type {
+  BrowserElementSelection,
   BrowserNavigationHistoryRestore,
   BrowserPageNavigationAction,
+  BrowserPageZoomOptions,
   BrowserSiteContext,
 } from '@shared/types'
 import {
@@ -43,9 +45,16 @@ export interface BrowserPageStageController {
   isExiting: boolean
   isNavigating: boolean
   isPagePending: boolean
+  isPickingElement: boolean
+  isZooming: boolean
+  isZoomOverlayVisible: boolean
+  pageZoomFactor: number
   pageState: BrowserPageDisplayState
   navigate: (action: BrowserPageNavigationAction, url?: string) => Promise<void>
   captureScreenshot: () => Promise<void>
+  pickElement: () => Promise<Nullable<BrowserElementSelection>>
+  setPageZoom: (options: BrowserPageZoomOptions) => Promise<void>
+  dismissZoomOverlay: () => void
   exitBrowser: () => Promise<void>
 }
 
@@ -118,11 +127,25 @@ export function useBrowserPageStage({
   const beginWebviewLoadingLatest = useLatest(beginWebviewLoading)
   const endWebviewLoadingLatest = useLatest(endWebviewLoading)
 
-  const { isCapturing, isExiting, isNavigating, navigate, captureScreenshot, exitBrowser } =
-    useBrowserPageStageActions({
+  const {
+    isCapturing,
+    isExiting,
+    isNavigating,
+    isPickingElement,
+    isZooming,
+    isZoomOverlayVisible,
+    pageZoomFactor,
+    navigate,
+    captureScreenshot,
+    pickElement,
+    setPageZoom,
+    dismissZoomOverlay,
+    exitBrowser,
+  } = useBrowserPageStageActions({
       sessionId,
       browserContext,
       viewportRef,
+      webviewRef,
       onExit,
       setPageState,
       setPresentationError,
@@ -206,9 +229,16 @@ export function useBrowserPageStage({
     isExiting,
     isNavigating,
     isPagePending,
+    isPickingElement,
+    isZooming,
+    isZoomOverlayVisible,
+    pageZoomFactor,
     pageState,
     navigate,
     captureScreenshot,
+    pickElement,
+    setPageZoom,
+    dismissZoomOverlay,
     exitBrowser,
   }
 }

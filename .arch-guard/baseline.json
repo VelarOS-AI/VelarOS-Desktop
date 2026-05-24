@@ -102,13 +102,6 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
-      "fingerprint": "9b2ad2bc6b1abbee",
-      "message": "src/renderer/src/features/workbench/components/chrome/TopToolbar.tsx:223: \"status?.status\" maps 4 outcomes through repeated if branches ('ready', 'failed', 'disabled'). Use switch for three or four outcomes.",
-      "file": "src/renderer/src/features/workbench/components/chrome/TopToolbar.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
       "fingerprint": "9bf254d4a8389d1f",
       "message": "src/renderer/src/features/workbench/hooks/useWorkbenchLayoutController.ts:41: \"pane\" maps 3 outcomes through repeated if branches ('file', 'right'). Use switch for three or four outcomes.",
       "file": "src/renderer/src/features/workbench/hooks/useWorkbenchLayoutController.ts"
@@ -119,13 +112,6 @@
       "fingerprint": "ba2b64afe127778c",
       "message": "packages/system-tools/src/Files.ts:78: \"code\" maps 4 outcomes through repeated if branches ('ENOENT', 'EACCES', 'EISDIR'). Use switch for three or four outcomes.",
       "file": "packages/system-tools/src/Files.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
-      "fingerprint": "be3a90629bede11a",
-      "message": "packages/agent-runtime/src/agent/history/turn.ts:114: \"part.type\" maps 3 outcomes through repeated if branches ('text', 'reasoning'). Use switch for three or four outcomes.",
-      "file": "packages/agent-runtime/src/agent/history/turn.ts"
     },
     {
       "checkId": "velaros/code-style/prefer-table-branching",
@@ -207,13 +193,6 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/table-instead-of-if-chain",
-      "fingerprint": "5ced775565d6d317",
-      "message": "src/renderer/src/features/workbench/components/settings/WorkbenchSettingsDialog.tsx:871: \"activeSection\" maps 7 outcomes through repeated if branches ('appearance', 'editor', 'ai-rules', 'keymap', 'language', 'plugins'). Use a table-driven lookup for five or more outcomes.",
-      "file": "src/renderer/src/features/workbench/components/settings/WorkbenchSettingsDialog.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/table-instead-of-if-chain",
       "fingerprint": "938fe2987e9ea74f",
       "message": "src/renderer/src/features/workbench/components/editor/CodeInsightPanel.tsx:62: \"kind\" maps 8 outcomes through repeated if branches ('class', 'constant', 'enum', 'function', 'heading', 'interface', 'method'). Use a table-driven lookup for five or more outcomes.",
       "file": "src/renderer/src/features/workbench/components/editor/CodeInsightPanel.tsx"
@@ -238,13 +217,6 @@
       "fingerprint": "b2ed875bc43b90ca",
       "message": "src/renderer/src/utils/chat/chatTrace.utils.ts:300: \"latest?.kind\" maps 5 outcomes through repeated if branches ('awaiting-confirmation', 'awaiting-input', 'reconnecting', 'context-compaction', 'run-start'). Use a table-driven lookup for five or more outcomes.",
       "file": "src/renderer/src/utils/chat/chatTrace.utils.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/table-instead-of-if-chain",
-      "fingerprint": "b86586a70c831d01",
-      "message": "src/renderer/src/components/debug/toolRenders/plan/PlanToolRender.tsx:80: \"tone\" maps 5 outcomes through repeated if branches ('completed', 'failed', 'running', 'skipped'). Use a table-driven lookup for five or more outcomes.",
-      "file": "src/renderer/src/components/debug/toolRenders/plan/PlanToolRender.tsx"
     },
     {
       "checkId": "velaros/code-style/prefer-table-branching",
@@ -343,13 +315,6 @@
       "fingerprint": "0762805188f43772",
       "message": "packages/ui-velar/src/buttons/DeleteOutlineIconButton.tsx:8: 注释包含英文说明文案 \"When true, use a red outline border. When false (default), borderless red “ghost” delete.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "packages/ui-velar/src/buttons/DeleteOutlineIconButton.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "07ab15c128e110ff",
-      "message": "src/shared/constants/toolRendering.ts:2: 注释包含英文说明文案 \"@velaros/workspace kernel transaction tools\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/shared/constants/toolRendering.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -1015,13 +980,6 @@
       "fingerprint": "58111455ca4f2349",
       "message": "packages/ui-foundation/src/layout/DataTable.tsx:88: 注释包含英文说明文案 \"Empty-state leading visual. Omit for the default table icon; pass `null` to hide (fully custom `emptySlot`).\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "packages/ui-foundation/src/layout/DataTable.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "59590d80b464d1fa",
-      "message": "packages/workspace-tools/src/KernelTools.ts:1: 注释包含英文说明文案 \"WorkspaceKernelTools VelaTool wrappers for the @velaros/workspace kernel's 12 agent operations. These replace the legacy\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "packages/workspace-tools/src/KernelTools.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",

@@ -113,7 +113,7 @@ const runCommand: VelaTool<{
   description:
     '在工作区或任意目录运行 shell 命令，统一替代原来的工作区命令和系统命令。\n' +
     '【发现文件/目录】在已挂载仓库内优先使用路径列出与 query/glob 过滤；不要随意用 Shell 的 find 代替路径发现，除非内置过滤不够用或用户明确要求命令行遍历。\n' +
-    'cwd 不传时默认使用当前活跃工作区根目录；cwd 指向其它项目时会先进入/切换到该工作区并请求授权，进入后不再为写操作单独申请。\n' +
+    'cwd 不传时默认使用当前活跃工作区根目录；cwd 指向其它项目时会先进入/切换到该工作区并请求授权，cwd 不是跨工作区访问豁免。\n' +
     '用它当：构建、测试、类型检查、lint、git 操作（git status/log/show）、包管理、启动 dev server、系统命令——一切 shell 能做的事。\n' +
     '验证命令只在收尾阶段运行一次，不在每次小改后反复运行。\n' +
     '默认每路 stdout/stderr 保留最多 20000 字符；输出较多时显式传 maxOutputChars（最大 50000）。\n' +
@@ -271,8 +271,7 @@ function isKnownUserWorkspacePath(ctx: WorkspaceToolContext, targetPath: string)
     .listWorkspaceRoots()
     .some(
       (entry) =>
-        entry.source === 'user' &&isString(entry.path) &&
-        isSameOrChild(entry.path, targetPath)
+        entry.source === 'user' && isString(entry.path) && isSameOrChild(entry.path, targetPath)
     )
 }
 

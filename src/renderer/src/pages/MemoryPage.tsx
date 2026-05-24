@@ -402,6 +402,7 @@ function MemoryAssistantSessionPanel(): ReactElement {
           conversation={conversation.conversationState}
           isLanding={conversation.isLanding}
           landingSideLayout="center"
+          preflightUserActionCard={composer.planModePreflightCard}
           scrollRef={conversation.scrollRef}
           sessionId={session.id}
           showLandingWorkspaceControl={false}
@@ -417,6 +418,7 @@ function MemoryAssistantSessionPanel(): ReactElement {
           }}
           onTranslateThinkingBlock={execution.translateThinkingBlock}
           onDismissStickyDockItem={execution.dismissStickyDockItem}
+          onResolvePreflightUserActionCard={composer.resolvePlanModePreflightCard}
         />
       </div>
     </div>

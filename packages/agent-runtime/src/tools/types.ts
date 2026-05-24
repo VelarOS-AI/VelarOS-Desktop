@@ -3,6 +3,7 @@ import type {
   ChatPromptFeatureId,
   ToolCapabilitySchema,
   ToolCategoryId,
+  ToolExposurePolicy,
   ToolPermission,
   ToolProviderKind,
   ToolSurfaceProfileId,
@@ -30,6 +31,7 @@ interface RegistryTool<TContext extends ToolRegistryContext = ToolRegistryContex
   description: string
   permissions: ToolPermission[]
   capabilities?: ToolCapabilitySchema
+  exposure?: ToolExposurePolicy
   isAvailable?: (ctx: TContext) => boolean
 }
 

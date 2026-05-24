@@ -61,6 +61,8 @@ function createMockKernel(
       onPrepared?.(mockTx)
       return mockTx as any
     },
+    amendEdit: async () => { calls.push('amendEdit'); return mockTx as any },
+    fixTransaction: async () => { calls.push('fixTransaction'); return { ok: true, changed: false, transactionId: txId, changedFiles: [], fixes: [], diagnostics: [] } },
     applyEdit: async () => { calls.push('applyEdit'); return { status: 'applied', transactionId: txId, changedFiles: [], oldRevisions: {}, newRevisions: {} } },
     validate: async () => { calls.push('validate'); return { ok: true, checks: [], diagnostics: [] } },
     rollback: async () => { calls.push('rollback'); return { status: 'rolled_back', transactionId: txId, changedFiles: [] } },

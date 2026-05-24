@@ -4,6 +4,8 @@ import type {
   AgentDeveloperContext,
   AgentSurfaceId,
   AppLocale,
+  BrowserControlMode,
+  BrowserElementSelection,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
   RunProfileSelectionId,
@@ -22,6 +24,8 @@ import type { ChatComposerSubmission } from '../runtime/models/chatTypes'
 
 interface SubmitComposerDraftInput {
   files: readonly File[]
+  browserControlMode: BrowserControlMode
+  browserElementSelections: readonly BrowserElementSelection[]
   input: string
   isGuidance?: boolean
   orchestratorMode: CodingOrchestratorMode
@@ -38,6 +42,10 @@ interface UseChatComposerSubmissionOptions {
   clearPreflightNotice: () => void
   locale: AppLocale
   onWorkbenchActionDispatched: (actionRunId: string) => void
+  resolvePromptFeaturesBeforeSend?: (input: {
+    input: string
+    promptFeatures: ChatPromptFeatureId[]
+  }) => Promise<ChatPromptFeatureId[]>
   sendMessage: (submission: ChatComposerSubmission) => Promise<void>
   validateBeforeSend: () => Promise<boolean>
 }
@@ -47,10 +55,56 @@ interface UseChatComposerSubmissionReturn {
   submitComposerDraft: (draft: SubmitComposerDraftInput) => Promise<boolean>
 }
 
+function formatBrowserElementAttributeSummary(attributes: Record<string, string>): string {
+  return Object.entries(attributes)
+    .filter(([key]) => ['id', 'name', 'type', 'role', 'aria-label', 'data-testid', 'placeholder'].includes(key))
+    .map(([key, value]) => `${key}="${value}"`)
+    .join(' ')
+}
+
+function formatBrowserElementSelectionsForPrompt(
+  selections: readonly BrowserElementSelection[]
+): string {
+  if (selections.isEmpty) {
+    return ''
+  }
+
+  const lines = selections.map((selection, index) => {
+    const attributes = formatBrowserElementAttributeSummary(selection.attributes)
+    const parts = [
+      `${index + 1}. ${selection.label}`,
+      `tag=${selection.tagName}`,
+      selection.role ? `role=${selection.role}` : null,
+      selection.selector ? `selector=${selection.selector}` : null,
+      selection.text ? `text="${selection.text.truncate(240)}"` : null,
+      attributes ? `attrs=${attributes}` : null,
+      `rect=${selection.rect.x},${selection.rect.y},${selection.rect.width}x${selection.rect.height}`,
+      `center=${selection.rect.centerX},${selection.rect.centerY}`,
+      `viewport=${selection.viewportWidth}x${selection.viewportHeight}`,
+      `url=${selection.url}`,
+    ].filter((part): part is string => !!part)
+
+    return parts.join('\n   ')
+  })
+
+  return ['用户在当前浏览器页面手动选择了这些元素，请优先结合它们理解本轮意图：', ...lines].join(
+    '\n'
+  )
+}
+
+function buildBrowserElementDisplayFallback(selections: readonly BrowserElementSelection[]): string {
+  if (selections.isEmpty) {
+    return ''
+  }
+
+  return `已选择页面元素：${selections.map((selection) => selection.label).join('、').truncate(120)}`
+}
+
 export function useChatComposerSubmission({
   clearPreflightNotice,
   locale,
   onWorkbenchActionDispatched,
+  resolvePromptFeaturesBeforeSend,
   sendMessage,
   validateBeforeSend,
 }: UseChatComposerSubmissionOptions): UseChatComposerSubmissionReturn {
@@ -58,6 +112,7 @@ export function useChatComposerSubmission({
   const message = useGlobalMessage()
   const messageLatest = useLatest(message)
   const onWorkbenchActionDispatchedLatest = useLatest(onWorkbenchActionDispatched)
+  const resolvePromptFeaturesBeforeSendLatest = useLatest(resolvePromptFeaturesBeforeSend)
   const sendMessageLatest = useLatest(sendMessage)
   const validateBeforeSendLatest = useLatest(validateBeforeSend)
 
@@ -75,6 +130,8 @@ export function useChatComposerSubmission({
     async ({
       input,
       files,
+      browserControlMode,
+      browserElementSelections,
       isGuidance = false,
       orchestratorMode,
       promptFeatures,
@@ -98,8 +155,22 @@ export function useChatComposerSubmission({
         return false
       }
 
+      const baseSubmission = await buildComposerMessage(input, [...files], locale)
+      const browserElementContext = formatBrowserElementSelectionsForPrompt(browserElementSelections)
       const submission = {
-        ...(await buildComposerMessage(input, [...files], locale)),
+        ...baseSubmission,
+        displayText: baseSubmission.displayText.isBlank
+          ? buildBrowserElementDisplayFallback(browserElementSelections)
+          : baseSubmission.displayText,
+        summary: baseSubmission.summary.isBlank
+          ? buildBrowserElementDisplayFallback(browserElementSelections)
+          : baseSubmission.summary,
+        serialized: {
+          ...baseSubmission.serialized,
+          textBlocks: browserElementContext
+            ? [...baseSubmission.serialized.textBlocks, browserElementContext]
+            : baseSubmission.serialized.textBlocks,
+        },
         orchestratorMode,
         promptFeatures,
         runProfile,
@@ -108,6 +179,7 @@ export function useChatComposerSubmission({
         agentSurfaceId: toNullable(agentSurfaceId),
         developerContext: toNullable(developerContext),
         isGuidance,
+        browserControlMode,
       }
       if (
         submission.displayText.isBlank &&
@@ -122,8 +194,17 @@ export function useChatComposerSubmission({
         return false
       }
 
+      const resolvedPromptFeatures =
+        (await resolvePromptFeaturesBeforeSendLatest.current?.({
+          input,
+          promptFeatures,
+        })) ?? promptFeatures
+
       clearPreflightNoticeLatest.current()
-      await sendMessageLatest.current(submission)
+      await sendMessageLatest.current({
+        ...submission,
+        promptFeatures: resolvedPromptFeatures,
+      })
       if (workbenchActionRunId) {
         onWorkbenchActionDispatchedLatest.current(workbenchActionRunId)
       }

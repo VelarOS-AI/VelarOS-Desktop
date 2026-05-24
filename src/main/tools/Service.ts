@@ -1,4 +1,4 @@
-import { AllToolCategories } from '@velaros/agent-runtime'
+import { AllToolCategories } from '@velaros/core/constants/toolCategories'
 
 import type { ToolOverview } from '@shared/types'
 

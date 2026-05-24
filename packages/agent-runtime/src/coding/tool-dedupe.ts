@@ -20,6 +20,8 @@ const IDEMPOTENT_TOOL_CALLS = new Set([
  */
 const WorkspaceEditTools = new Set<string>([
   WorkspaceKernelToolNames.prepareEdit,
+  WorkspaceKernelToolNames.amendEdit,
+  WorkspaceKernelToolNames.commitEdit,
   WorkspaceKernelToolNames.applyEdit,
 ])
 
@@ -266,7 +268,7 @@ class ToolCallDeduper {
     return [
       `已拦截重复的 ${toolName}：上一次已经因为 ${memory.reason} 失败。`,
       '不要继续用同一组 baseRevision/path/operation 重试。',
-      '请先 velaros_workspace_read（带 range 或 maxChars/maxBytes 上界）取最新 snapshot.revision，再用它作为 baseRevision 重新 prepare。',
+      '请先 velaros_workspace_read（带 range 或 maxChars/maxBytes 上界）取最新 snapshot.revision，再用它作为 baseRevision 重新准备/提交编辑。',
     ].join('\n')
   }
 

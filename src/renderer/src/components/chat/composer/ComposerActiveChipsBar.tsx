@@ -1,5 +1,6 @@
 import {
   BrainIcon,
+  CursorClickIcon,
   FileCodeIcon,
   FlowArrowIcon,
   ListChecksIcon,
@@ -18,6 +19,8 @@ import { DefaultRunProfileSelectionId } from '@shared/constants/runProfiles'
 import { DefaultToolSurfaceProfileId } from '@shared/constants/toolSurfaceProfiles'
 import type {
   AgentExperienceMode,
+  BrowserControlMode,
+  BrowserElementSelection,
   RunProfileSelectionId,
   SessionPermissionApprovalMode,
   ThinkingDepth,
@@ -71,6 +74,10 @@ export interface ComposerActiveChipsBarProps {
   onClearToolSurface: () => void
   runProfile: RunProfileSelectionId
   onClearRunProfile: () => void
+  browserControlMode: BrowserControlMode
+  onResetBrowserControlMode: () => void
+  browserElementSelections: BrowserElementSelection[]
+  onRemoveBrowserElementSelection?: (id: string) => void
   activePluginOptions: ChatInputPromptFeatureGroupOption[]
   activeSkillOptions: ChatInputSkillOption[]
   updateOrchestratorMode: (next: boolean) => void
@@ -98,6 +105,10 @@ export function ComposerActiveChipsBar({
   onClearToolSurface,
   runProfile,
   onClearRunProfile,
+  browserControlMode,
+  onResetBrowserControlMode,
+  browserElementSelections,
+  onRemoveBrowserElementSelection,
   activePluginOptions,
   activeSkillOptions,
   updateOrchestratorMode,
@@ -122,6 +133,10 @@ export function ComposerActiveChipsBar({
   const showRunProfileChip = runProfile !== DefaultRunProfileSelectionId
   const runProfileChipTitle = `${t('chat.composerRunProfile')}: ${t(
     `chat.composerRunProfile_${runProfile}`
+  )}`
+  const showScreenFirstBrowserChip = browserControlMode === 'screen-first'
+  const browserControlModeChipTitle = `${t('chat.composerPluginBrowser')}: ${t(
+    'chat.composerBrowserControlMode_screen-first'
   )}`
 
   function slotChips(slot: ComposerPrimaryPanelSlotId): ReactNode[] {
@@ -239,23 +254,66 @@ export function ComposerActiveChipsBar({
               />,
             ]
           : []
-      case 'plugins':
-        return activePluginOptions.map((option) => {
-          const Icon = option.icon
+      case 'browser-elements':
+        return browserElementSelections.map((selection) => {
+          const title = [
+            selection.label,
+            selection.selector ? `selector: ${selection.selector}` : null,
+            `${selection.rect.centerX},${selection.rect.centerY}`,
+          ]
+            .filter(Boolean)
+            .join(' · ')
 
           return (
             <ComposerActiveChip
-              key={`${slot}-${option.id}`}
-              chipDataPluginId={option.id}
-              title={t(option.labelKey)}
-              label={t(option.labelKey)}
-              icon={<Icon size={12} weight="fill" />}
+              key={`${slot}-${selection.id}`}
+              chipDataPluginId="browser-element"
+              title={title}
+              label={selection.label}
+              icon={<CursorClickIcon size={12} weight="bold" />}
               disabled={disabled}
-              onRemove={() => updatePromptFeatureGroup(option, false)}
-              removeAriaLabel={t(option.labelKey)}
+              onRemove={
+                onRemoveBrowserElementSelection
+                  ? () => onRemoveBrowserElementSelection(selection.id)
+                  : undefined
+              }
+              removeAriaLabel={selection.label}
             />
           )
         })
+      case 'plugins':
+        return [
+          ...activePluginOptions.map((option) => {
+            const Icon = option.icon
+
+            return (
+              <ComposerActiveChip
+                key={`${slot}-${option.id}`}
+                chipDataPluginId={option.id}
+                title={t(option.labelKey)}
+                label={t(option.labelKey)}
+                icon={<Icon size={12} weight="fill" />}
+                disabled={disabled}
+                onRemove={() => updatePromptFeatureGroup(option, false)}
+                removeAriaLabel={t(option.labelKey)}
+              />
+            )
+          }),
+          ...(showScreenFirstBrowserChip
+            ? [
+                <ComposerActiveChip
+                  key={`${slot}-browser-screen-first`}
+                  chipDataPluginId="browser"
+                  title={browserControlModeChipTitle}
+                  label={browserControlModeChipTitle}
+                  icon={<SlidersHorizontalIcon size={12} weight="bold" />}
+                  disabled={disabled}
+                  onRemove={onResetBrowserControlMode}
+                  removeAriaLabel={browserControlModeChipTitle}
+                />,
+              ]
+            : []),
+        ]
       case 'skills':
         return activeSkillOptions.map((skill) => (
           <ComposerActiveChip

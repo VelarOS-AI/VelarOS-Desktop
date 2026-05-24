@@ -4,6 +4,7 @@ import { shellEnvService } from '../storage/core/ShellEnv'
 import { CommandHelper } from '../workspace/storage/commands/Helpers'
 import { CommandVerification } from '../workspace/storage/commands/Verification'
 
+import type { DesktopPointerDriver } from './domain/DesktopPointer'
 import { SystemDomainService } from './domain/Service'
 import { systemBackgroundTaskStore } from './storage/commands/BackgroundTasks'
 import { systemCommandJournalStore } from './storage/commands/Journal'
@@ -21,6 +22,7 @@ import { SystemSearchStore } from './storage/search/Store'
 
 interface SystemRuntimeDesktopActions {
   openLightPath?: (path: string) => Promise<void>
+  desktopPointerDriver?: DesktopPointerDriver
 }
 
 /**
@@ -73,7 +75,8 @@ function createSystemRuntime(
       shellEnvService,
       systemBackgroundTaskStore,
       systemCommandJournalStore,
-      defaultEditor
+      defaultEditor,
+      desktopActions.desktopPointerDriver
     ),
   }
 }

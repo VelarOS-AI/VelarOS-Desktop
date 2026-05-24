@@ -13,6 +13,7 @@ import type {
   ChatConversationPaneProps,
   ChatConversationState,
 } from '@components/chat/conversation/layout/ChatConversationPane'
+import type { UserActionCard, UserActionCardResult } from '@shared/types'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
 
 interface ChatSessionPaneSurfaceProps {
@@ -21,6 +22,7 @@ interface ChatSessionPaneSurfaceProps {
   conversation: ChatConversationState
   isLanding: boolean
   landingSideLayout?: 'default' | 'center'
+  preflightUserActionCard?: LooseOptional<UserActionCard>
   showLandingWorkspaceControl?: boolean
   scrollRef: RefObject<Nullable<HTMLDivElement>>
   sessionId: string
@@ -39,6 +41,7 @@ interface ChatSessionPaneSurfaceProps {
     text: string
   }) => Promise<void>
   onDismissStickyDockItem?: (itemId: string) => void
+  onResolvePreflightUserActionCard?: (result: UserActionCardResult) => void
 }
 
 export function ChatSessionPaneSurface({
@@ -47,6 +50,7 @@ export function ChatSessionPaneSurface({
   conversation,
   isLanding,
   landingSideLayout = 'default',
+  preflightUserActionCard,
   showLandingWorkspaceControl = true,
   scrollRef,
   sessionId,
@@ -61,6 +65,7 @@ export function ChatSessionPaneSurface({
   onRewindToMessage,
   onTranslateThinkingBlock,
   onDismissStickyDockItem,
+  onResolvePreflightUserActionCard,
 }: ChatSessionPaneSurfaceProps): ReactElement {
   const composer = <ChatComposer control={composerControl} density={composerDensity} />
 
@@ -70,6 +75,7 @@ export function ChatSessionPaneSurface({
       conversation={conversation}
       isLanding={isLanding}
       landingSideLayout={landingSideLayout}
+      preflightUserActionCard={preflightUserActionCard}
       showLandingWorkspaceControl={showLandingWorkspaceControl}
       scrollRef={scrollRef}
       sessionId={sessionId}
@@ -84,6 +90,7 @@ export function ChatSessionPaneSurface({
       onRewindToMessage={onRewindToMessage}
       onTranslateThinkingBlock={onTranslateThinkingBlock}
       onDismissStickyDockItem={onDismissStickyDockItem}
+      onResolvePreflightUserActionCard={onResolvePreflightUserActionCard}
     />
   )
 }

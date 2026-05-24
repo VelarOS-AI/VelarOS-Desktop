@@ -18,6 +18,7 @@ export const COMPOSER_PRIMARY_PANEL_SLOT_ORDER = [
   'thinking-depth',
   'tool-surface',
   'permissions',
+  'browser-elements',
   'plugins',
   'skills',
   'tests',

@@ -12,6 +12,7 @@ import type {
   StreamTurnContextPayload,
   SystemConfig,
   ToolCategoryId,
+  ToolDescriptor,
   ToolSchemaTelemetryPayload,
   ToolSurfaceProfileId,
 } from '@velaros/core/types'
@@ -88,9 +89,10 @@ type SoloLoopToolContext = StreamTurnToolContext &
       enableToolCategories?: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
       getBudgetOverrideToolCategories?: () => ToolCategoryId[]
     }
+    setCurrentVisibleToolNames?: (toolNames: string[]) => void
     listToolCategories(scope?: 'enabled' | 'all' | 'system-enabled'): Array<{
       category: { id: ToolCategoryId }
-      tools: Array<{ name: string }>
+      tools: ToolDescriptor[]
     }>
   }
 
@@ -340,17 +342,18 @@ class SoloStreamLoop<
       const protectedTools = enabledToolCategories
         .filter((entry) => budgetOverrideCategories.has(entry.category.id))
         .flatMap((entry) => entry.tools.map((tool) => tool.name))
+      const enabledToolDescriptors = enabledToolCategories.flatMap((entry) => entry.tools)
       const baseAllowedTools = resolveSoloLoopTools({
         configuredTools: args.config.tools,
         roleAllowedTools: args.resolution.allowedTools,
-        enabledToolNames: enabledToolCategories.flatMap((entry) =>
-          entry.tools.map((tool) => tool.name)
-        ),
+        enabledToolNames: enabledToolDescriptors.map((tool) => tool.name),
       })
       const toolExposure = applyRunProfileToolExposure(baseAllowedTools, runProfile, {
         protectedTools,
+        toolDescriptors: enabledToolDescriptors,
       })
       const allowedTools = toolExposure.allowedTools
+      args.toolContext.setCurrentVisibleToolNames?.(allowedTools)
       const promptBudget = isNumber(runProfileDefinition.budget.maxSystemPromptChars)
         ? {
             profile: runProfile,
@@ -614,18 +617,12 @@ class SoloStreamLoop<
     systemPromptChars: number
     skippedPromptSegments: StreamTurnContextPayload['skippedPromptSegments']
   }): NonNullable<StreamTurnContextPayload['runProfileTelemetry']> {
+    const { skippedPromptSegments, ...telemetry } = input
     return {
-      profile: input.profile,
-      reason: input.reason,
-      contextWindow: input.contextWindow,
-      maxToolCount: input.maxToolCount,
-      maxSystemPromptChars: input.maxSystemPromptChars,
-      baseAllowedToolCount: input.baseAllowedToolCount,
-      exposedToolCount: input.exposedToolCount,
-      droppedToolCount: input.droppedTools.length,
-      droppedTools: input.droppedTools.slice(0, 40),
-      systemPromptChars: input.systemPromptChars,
-      promptTrimmedSegmentCount: input.skippedPromptSegments.filter((segment) =>
+      ...telemetry,
+      droppedToolCount: telemetry.droppedTools.length,
+      droppedTools: telemetry.droppedTools.slice(0, 40),
+      promptTrimmedSegmentCount: skippedPromptSegments.filter((segment) =>
         segment.reason.includes('trimmed by run profile')
       ).length,
     }

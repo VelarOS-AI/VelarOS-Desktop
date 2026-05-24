@@ -48,7 +48,7 @@ export function useChatExecutionResolveConfirmation({
           sessionId,
           approved,
           rejectionMessage: rejectionMessage?.trim() || null,
-          userActionCardResults: options?.userActionCardResults ?? null,
+          userActionCardResults: toNullable(options?.userActionCardResults),
         })
       } catch (error) {
         handleExecutionFailureForSession(sessionId, error)

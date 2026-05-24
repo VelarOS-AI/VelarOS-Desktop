@@ -1,6 +1,9 @@
-import { DefaultEnabledToolCategories, WorkspaceBundleMemberIds } from '@velaros/agent-runtime'
+import {
+  DefaultEnabledToolCategories,
+  WorkspaceBundleMemberIds,
+} from '@velaros/core/constants/toolCategories'
 
-import { getToolCategoriesForPromptFeatures } from '@shared/constants/promptFeatures'
+import { getToolCategoriesForPromptFeatures } from '@velaros/core/constants/promptFeatures'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,

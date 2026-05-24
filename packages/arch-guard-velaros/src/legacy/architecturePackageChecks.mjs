@@ -504,7 +504,6 @@ function checkPublishedPackageArtifacts(packageContext, report) {
   const coreAppPrivateSourceFiles = [
     resolve(ROOT_DIR, 'packages/core/src/constants/brandIcon.ts'),
     resolve(ROOT_DIR, 'packages/core/src/constants/defaultEditor.ts'),
-    resolve(ROOT_DIR, 'packages/core/src/constants/promptFeatures.ts'),
     resolve(ROOT_DIR, 'packages/core/src/constants/toolRendering.ts'),
     resolve(ROOT_DIR, 'packages/core/src/constants/workspaceAgentSignals.ts'),
     resolve(ROOT_DIR, 'packages/core/src/workbenchLanguageServices.ts'),
@@ -542,7 +541,6 @@ function checkPublishedPackageArtifacts(packageContext, report) {
       relativePath.startsWith('packages/core/dist/ipc-contracts.') ||
       relativePath.startsWith('packages/core/dist/constants/brandIcon.') ||
       relativePath.startsWith('packages/core/dist/constants/defaultEditor.') ||
-      relativePath.startsWith('packages/core/dist/constants/promptFeatures.') ||
       relativePath.startsWith('packages/core/dist/constants/toolRendering.') ||
       relativePath.startsWith('packages/core/dist/constants/workspaceAgentSignals.') ||
       relativePath.startsWith('packages/core/dist/workbenchLanguageServices.')

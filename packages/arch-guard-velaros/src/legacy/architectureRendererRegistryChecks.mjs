@@ -142,7 +142,7 @@ function checkPromptFeatureManifests(report) {
     )
   ) {
     promptSection.add(
-      'agent-runtime tools/prompt-features/index.ts must expose only injectable prompt feature policy contracts; app feature manifests live in src/shared/constants/promptFeatures.ts.'
+      'agent-runtime tools/prompt-features/index.ts must expose only injectable prompt feature policy contracts; canonical prompt feature manifests live in @velaros/core/constants/promptFeatures and are injected by the app layer.'
     )
   }
 
@@ -157,7 +157,7 @@ function checkPromptFeatureManifests(report) {
     )
   ) {
     promptSection.add(
-      'chatInputUtils.tsx must derive prompt feature menu options from @shared/constants/promptFeatures.'
+      'chatInputUtils.tsx must derive prompt feature menu options from the core-backed prompt feature manifest.'
     )
   }
 
@@ -166,7 +166,7 @@ function checkPromptFeatureManifests(report) {
     /new\s+Set<ChatPromptFeatureId>\s*\(\s*\[/.test(rendererChatStreamingEventModelSource)
   ) {
     promptSection.add(
-      'chatStreamingEventModel must filter enabled prompt features with PluginPromptFeatures from the shared manifest.'
+      'chatStreamingEventModel must filter enabled prompt features with PluginPromptFeatures from the core-backed prompt feature manifest.'
     )
   }
 }

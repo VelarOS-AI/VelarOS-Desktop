@@ -4,7 +4,7 @@ import { isAbsolute, resolve } from 'node:path'
 import { isPathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
 import { isRecord } from '@velaros/core/utils/unknownJsonRecord'
 
-import { normalizePromptFeatures, PluginPromptFeatures } from '@shared/constants/promptFeatures'
+import { normalizePromptFeatures, PluginPromptFeatures } from '@velaros/core/constants/promptFeatures'
 import { AppError } from '@shared/error'
 import type {
   ChatPromptFeatureId,

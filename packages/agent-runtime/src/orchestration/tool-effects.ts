@@ -1,3 +1,4 @@
+import { getToolOrchestrationMetadata } from '@velaros/core/constants/toolMetadataCatalog'
 import type { ToolCapabilitySchema, ToolCategoryId } from '@velaros/core/types'
 
 import type {
@@ -20,23 +21,6 @@ export interface PhaseToolDecision {
   allowed: boolean
   reason: string
 }
-
-const TRANSACTION_WRITE_TOOLS = new Set([
-  'velaros_workspace_prepare_edit',
-  'velaros_workspace_apply_edit',
-  'velaros_workspace_rollback',
-])
-
-const NON_TRANSACTIONAL_WORKSPACE_WRITE_TOOLS = new Set([
-  'move_file',
-  'search_replace_in_files',
-  'rename_symbol',
-  'write_file',
-  'edit_file',
-  'apply_patch',
-])
-
-const ORCHESTRATOR_DISABLED_TOOLS = new Set(['velaros_workspace_run_batch'])
 
 export function resolveToolEffect(input: ResolveToolEffectInput): ToolEffectDescriptor {
   const customDescriptor = input.tool.resolveToolEffect?.(input.args, input.ctx)
@@ -217,6 +201,8 @@ function resolveCapabilityWorkspaceMutation(
   }
 
   return (
+    workspaceMutation === 'transaction-amend' ||
+    workspaceMutation === 'transaction-commit' ||
     workspaceMutation === 'transaction-apply' ||
     workspaceMutation === 'transaction-rollback' ||
     workspaceMutation === 'transaction-batch' ||
@@ -248,9 +234,7 @@ function extractCapabilityTransactionIds(
 }
 
 function hasPathScope(args: Record<string, unknown>): boolean {
-  return (isArray(args.paths) &&
-    args.paths.some((path) =>isNonBlankString(path))
-  )
+  return isArray(args.paths) && args.paths.some((path) => isNonBlankString(path))
 }
 
 function describeCapabilityReason(capabilities: ToolCapabilitySchema): string {
@@ -287,7 +271,8 @@ export function allowToolInPhase(input: {
   }
 
   const effect = input.effect
-  if (effect.disabledInOrchestrator || ORCHESTRATOR_DISABLED_TOOLS.has(input.toolName)) {
+  const orchestration = getToolOrchestrationMetadata(input.toolName)
+  if (effect.disabledInOrchestrator || orchestration?.disabledInOrchestrator) {
     return {
       allowed: false,
       reason: 'batch or disabled capability is not available in orchestrator mode',
@@ -320,7 +305,9 @@ export function allowToolInPhase(input: {
   }
 }
 
-export function isOrchestratorPolicyActive(snapshot?: LooseOptional<OrchestratorRuntimeSnapshot>): boolean {
+export function isOrchestratorPolicyActive(
+  snapshot?: LooseOptional<OrchestratorRuntimeSnapshot>
+): boolean {
   return snapshot?.mode === 'on'
 }
 
@@ -366,7 +353,7 @@ function allowReplay(effect: ToolEffectDescriptor): PhaseToolDecision {
 }
 
 function allowMutate(toolName: string, effect: ToolEffectDescriptor): PhaseToolDecision {
-  if (TRANSACTION_WRITE_TOOLS.has(toolName)) {
+  if (getToolOrchestrationMetadata(toolName)?.transactionWrite) {
     return { allowed: true, reason: 'transaction write capability is allowed during mutate' }
   }
   if (effect.effectKind === 'transaction_inspect' && effect.transactionScoped) {
@@ -396,7 +383,8 @@ function allowVerify(effect: ToolEffectDescriptor): PhaseToolDecision {
         ? { allowed: true, reason: 'scoped transaction inspection is allowed during verify' }
         : {
             allowed: false,
-            reason: effect.reason ?? 'transaction inspection must declare an explicit transaction scope',
+            reason:
+              effect.reason ?? 'transaction inspection must declare an explicit transaction scope',
           }
     default:
       return {
@@ -429,7 +417,9 @@ function resolveWorkspaceEffect(
   toolName: string,
   args: Record<string, unknown>
 ): Nullable<ToolEffectDescriptor> {
-  if (ORCHESTRATOR_DISABLED_TOOLS.has(toolName)) {
+  const orchestration = getToolOrchestrationMetadata(toolName)
+
+  if (orchestration?.disabledInOrchestrator) {
     return {
       effectKind: 'write',
       canReadArbitrarySource: true,
@@ -440,7 +430,7 @@ function resolveWorkspaceEffect(
     }
   }
 
-  if (NON_TRANSACTIONAL_WORKSPACE_WRITE_TOOLS.has(toolName)) {
+  if (orchestration?.nonTransactionalWorkspaceWrite) {
     return {
       effectKind: 'write',
       canReadArbitrarySource: true,
@@ -459,6 +449,24 @@ function resolveWorkspaceEffect(
         canMutateWorkspace: false,
         reason: 'prepare workspace transaction',
         phaseHints: ['Mutate'],
+      }
+    case 'velaros_workspace_amend_edit':
+      return {
+        effectKind: 'write',
+        canReadArbitrarySource: false,
+        canMutateWorkspace: false,
+        transactionScoped: hasTransactionScope(args),
+        scopedTransactionIds: extractTransactionIds(args),
+        reason: 'amend prepared workspace transaction',
+        phaseHints: ['Mutate'],
+      }
+    case 'velaros_workspace_commit_edit':
+      return {
+        effectKind: 'write',
+        canReadArbitrarySource: false,
+        canMutateWorkspace: true,
+        reason: 'prepare, validate and apply workspace transaction',
+        phaseHints: ['Mutate', 'Verify'],
       }
     case 'velaros_workspace_apply_edit':
       return {
@@ -501,8 +509,7 @@ function resolveWorkspaceEffect(
 
   if (toolName === 'velaros_workspace_validate') {
     const scopedTransactionIds = extractTransactionIds(args)
-    const hasPathScope =isArray(args.paths) &&
-      args.paths.some((path) =>isNonBlankString(path))
+    const hasPathScope = isArray(args.paths) && args.paths.some((path) => isNonBlankString(path))
     if (!scopedTransactionIds.isEmpty && !hasPathScope) {
       return {
         effectKind: 'transaction_inspect',

@@ -66,6 +66,7 @@ const updatePlan: VelaTool<UpdatePlanInput> = {
       .describe('完整的当前计划列表，按执行顺序排列'),
   }),
   permissions: [],
+  isAvailable: (ctx) => !!ctx.codingSession.hasPromptFeatureAccess?.('plan'),
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()

@@ -1,3 +1,5 @@
+import '../../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -5,8 +7,6 @@ import { test } from 'bun:test'
 import { TurnRunner } from '@velaros/agent-runtime'
 
 import { AppError } from '../../../../shared/error'
-
-import '../../../../shared/extensions'
 
 interface AgentTurnHelperInspection {
   consumeAssistantStream(
@@ -527,7 +527,7 @@ test('TurnRunner keeps display-only reasoning out of model history', () => {
   ])
 })
 
-test('TurnRunner compacts tool-call inputs in model history', () => {
+test('TurnRunner summarizes large tool-call values in replay history', () => {
   const inspector = createInspector()
   const history: unknown[] = []
   const content = '<html><body>generated</body></html>\n'.repeat(1_000)
@@ -581,7 +581,7 @@ test('TurnRunner serializes current tool results with the original tool-call out
   assert.match(serialized, /"stdout":"x+/u)
 })
 
-test('TurnRunner sanitizes legacy raw history immediately before provider requests', () => {
+test('TurnRunner summarizes large legacy tool-call values before provider replay', () => {
   const inspector = createInspector()
   const content = '# Generated\n\n'.repeat(2_000)
   const history: unknown[] = [

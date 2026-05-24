@@ -4,6 +4,7 @@ import type { ContextUsageEstimate } from '../utils/contextUsage'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
+  BrowserControlMode,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
   DebugModelMessage,
@@ -180,6 +181,7 @@ export interface ChatSendRequest {
   model?: string
   maxSteps?: number
   promptFeatures?: ChatPromptFeatureId[]
+  browserControlMode?: BrowserControlMode
   orchestratorMode?: CodingOrchestratorMode
   selectedSkillIds?: string[]
   toolSurfaceProfile?: ToolSurfaceProfileId

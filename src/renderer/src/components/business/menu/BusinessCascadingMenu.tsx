@@ -123,10 +123,12 @@ export function BusinessCascadingSubmenuSection({
 }: BusinessCascadingSubmenuSectionProps): ReactElement {
   const panelStyle =
     submenuWidth || style
-      ? ({
-          ...style,
-          ...(submenuWidth ? { '--cascading-menu-submenu-width': submenuWidth } : {}),
-        } as CSSProperties)
+        ? ({
+            ...style,
+            '--cascading-menu-submenu-width': toOptional(
+              submenuWidth ? submenuWidth : undefined
+            ),
+          } as CSSProperties)
       : undefined
 
   return (

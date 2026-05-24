@@ -11,6 +11,7 @@ const manageWorkspaceRoots: VelaTool<{
 }> = {
   description:
     '管理当前会话的工作区根目录。用一个工具完成列出、新增、移除和切换工作区；' +
+    'workspace 工具始终绑定当前 active 项目 root；不能在一个项目 root 内直接调用另一个项目的 workspace 工具。' +
     '修改项目文件前必须先切换到对应工作区，切换后 UI 工作区栏会同步更新。' +
     'add 到新项目工作区需一次性用户授权，批准后立即加入并切换；switch 只在目标工作区已获授权时直接切换。' +
     '进入项目工作区后会自动开放工作区检索、修改和执行工具，不需要再单独申请 workspace 能力。' +

@@ -16,6 +16,7 @@ import type {
   ChatMessage,
   ChatProviderId,
   ToolCallBlock as ToolCallBlockType,
+  UserActionCard as UserActionCardType,
   UserActionCardResult,
   WorkspaceRootEntry,
 } from '@shared/types'
@@ -81,6 +82,7 @@ export interface ChatConversationState {
 export interface ChatConversationPaneProps {
   conversation: ChatConversationState
   composer: ReactNode
+  preflightUserActionCard?: LooseOptional<UserActionCardType>
   scrollRef: React.RefObject<Nullable<HTMLDivElement>>
   streamSlot?: ReactNode
   variant?: 'default' | 'side'
@@ -100,6 +102,7 @@ export interface ChatConversationPaneProps {
     text: string
   }) => Promise<void>
   onDismissStickyDockItem?: (itemId: string) => void
+  onResolvePreflightUserActionCard?: (result: UserActionCardResult) => void
 }
 
 function normalizeLiveStatusText(value: string | undefined): string | undefined {
@@ -559,6 +562,7 @@ function WorkerThreadPanel({
 export function ChatConversationPane({
   conversation,
   composer,
+  preflightUserActionCard,
   scrollRef,
   streamSlot,
   variant = 'default',
@@ -570,6 +574,7 @@ export function ChatConversationPane({
   onRewindToMessage,
   onTranslateThinkingBlock,
   onDismissStickyDockItem,
+  onResolvePreflightUserActionCard,
 }: ChatConversationPaneProps): ReactElement {
   const { t } = useI18n()
   const objectAssemblySource524 = conversation
@@ -840,6 +845,9 @@ export function ChatConversationPane({
   const activeDockPlanItemId = activeDockPlanBlock
     ? `plan-update:${activeDockPlanBlock.toolCallId}`
     : undefined
+  const preflightDockItemId = preflightUserActionCard
+    ? `preflight-action:${preflightUserActionCard.id}`
+    : undefined
   const activeDockPlanRevealKey = activeDockPlanBlock
     ? getPlanToolBlockSignature(activeDockPlanBlock)
     : undefined
@@ -892,6 +900,25 @@ export function ChatConversationPane({
       ]
     })
 
+    if (preflightUserActionCard && preflightDockItemId) {
+      dockItems.push({
+        id: preflightDockItemId,
+        createdAt: preflightUserActionCard.createdAt,
+        content: (
+          <UserActionCard
+            block={{ type: 'user-action-card', card: preflightUserActionCard }}
+            sessionId={sessionId}
+            onActionComplete={(resolution) =>
+              onResolvePreflightUserActionCard?.({
+                cardId: preflightUserActionCard.id,
+                ...resolution,
+              })
+            }
+          />
+        ),
+      })
+    }
+
     if (activeDockPlanBlock && activeDockPlanItemId) {
       dockItems.push({
         id: activeDockPlanItemId,
@@ -905,6 +932,9 @@ export function ChatConversationPane({
     activeDockPlanBlock,
     activeDockPlanItemId,
     onDismissStickyDockItem,
+    onResolvePreflightUserActionCard,
+    preflightDockItemId,
+    preflightUserActionCard,
     runtime.stickyDockItems,
     sessionId,
   ])
@@ -929,9 +959,11 @@ export function ChatConversationPane({
           <SessionStickyDock
             variant={variant}
             items={stickyDockItems}
-            autoRevealKey={activeDockPlanRevealKey}
+            autoRevealKey={preflightDockItemId ?? activeDockPlanRevealKey}
             autoRevealDurationMs={2000}
-            spotlightItemIds={activeDockPlanSpotlightItemIds}
+            spotlightItemIds={
+              preflightDockItemId ? [preflightDockItemId] : activeDockPlanSpotlightItemIds
+            }
           />
           <MemoryRecallGroup memories={latestRecalledMemories} variant={variant} />
           <ChatTranscript

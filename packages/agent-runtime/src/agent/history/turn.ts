@@ -10,6 +10,10 @@ interface AgentTurnToolResult {
   args?: Record<string, unknown>
   result?: unknown
   error?: LooseOptional<string>
+  modelImage?: {
+    data: string
+    mediaType: string
+  }
 }
 
 interface AgentTurnToolExecutor {
@@ -45,8 +49,8 @@ type AssistantRawContentPart =
  * - tool 消息：从 ToolExecutor 收齐所有结果后批量写入；遇到 terminalError 立即抛出，
  *   终止当前 query/stream loop，由上层决定是否清洗后重试。
  *
- * 注意：tool-call 写入前会经过 compactToolInputForModel 做参数瘦身，
- *      避免历史中累积大对象（如 file content 的全量副本）。
+ * 注意：当前轮工具执行使用原始 input；写入 replay history 时只压缩超大字段值，
+ * 不能破坏模型传入对象的结构。
  */
 class TurnHistory {
   public async appendToolResultsToHistory(
@@ -72,6 +76,24 @@ class TurnHistory {
                 result.args
               ),
             }
+          : result.modelImage
+            ? {
+                type: 'content' as const,
+                value: [
+                  {
+                    type: 'text' as const,
+                    text: agentToolResultHelper.serializeForModel(
+                      toNullable(result.result),
+                      result.args
+                    ),
+                  },
+                  {
+                    type: 'image-data' as const,
+                    data: result.modelImage.data,
+                    mediaType: result.modelImage.mediaType,
+                  },
+                ],
+              }
           : {
               type: 'text' as const,
               value: agentToolResultHelper.serializeForModel((toNullable(result.result)), result.args),

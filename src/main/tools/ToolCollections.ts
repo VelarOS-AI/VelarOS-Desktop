@@ -1,4 +1,5 @@
-import { expandWorkspaceBundleInCategoryList } from '@velaros/agent-runtime'
+import { expandWorkspaceBundleInCategoryList } from '@velaros/core/constants/toolCategories'
+import { getToolMetadataCategoryId } from '@velaros/core/constants/toolMetadataCatalog'
 import { browserTools } from '@velaros/browser-tools'
 import { knowledgeTools, memoryRecallTools, memoryTools } from '@velaros/memory-knowledge'
 import { officeTools } from '@velaros/office-tools'
@@ -48,25 +49,12 @@ const ToolCollectionsByCategory = {
   'workspace-execute': workspaceExecuteTools,
 } satisfies Record<ToolCategoryId, ToolCollection>
 
-/**
- * 个别工具的类别覆盖。
- *
- * 有些工具由某个集合导出，但产品上希望归到另一个类别展示/授权，就在这里收口。
- */
-const ToolCategoryOverrides: Partial<Record<string, ToolCategoryId>> = {
-  // 来自 system-control 集合，但属于工作区检索能力
-  global_search: 'workspace-inspect',
-  get_git_commits: 'workspace-inspect',
-  // 来自 system-control 集合，但是核心工作区导航，保留在 general
-  manage_workspace_roots: 'general',
-}
-
-/** 根据覆盖表解析工具最终类别；没有覆盖时使用集合所属类别。 */
+/** 根据核心 metadata 解析工具最终类别；没有覆盖时使用集合所属类别。 */
 function resolveToolCategoryId(
   toolName: string,
   fallbackCategoryId: ToolCategoryId
 ): ToolCategoryId {
-  return ToolCategoryOverrides[toolName] ?? fallbackCategoryId
+  return getToolMetadataCategoryId(toolName) ?? fallbackCategoryId
 }
 
 /** 先为每个类别建 Set，后续扫描工具集合时避免重名工具重复进入列表。 */

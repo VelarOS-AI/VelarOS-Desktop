@@ -255,7 +255,7 @@ function renderTools(snapshot: ChatTurnContextSnapshot, locale: AppLocale): Reac
     ),
     renderSection(
       translateMessage(locale, 'debug.modelRunProfileTelemetry'),
-      renderValueBlock(snapshot.runProfileTelemetry ?? null),
+      renderValueBlock(toNullable(snapshot.runProfileTelemetry)),
       `${snapshot.id}-run-profile-telemetry`
     ),
   ]

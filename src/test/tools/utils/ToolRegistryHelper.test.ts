@@ -24,6 +24,7 @@ function createContext(
     locale: 'zh-CN',
     grantedPermissions: new Set(['process:exec', 'fs:read']),
     selectedSkillIds: [],
+    browserControlMode: 'code-first',
     hasWorkspaceRoot: () => true,
     isBrowserModeActive: () => browserModeActive,
     isToolSystemEnabled: () => true,

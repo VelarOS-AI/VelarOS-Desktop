@@ -78,8 +78,11 @@ const MaxModelHistoryToolResultsSerializedLength = 280_000
  * 无论 budget 多紧张，最新的这几条结果都保持完整，确保 Agent 能看到刚执行的工具输出。
  */
 const MinRecentToolResultsToProtect = 20
+const MaxRecentToolResultContentImagesToKeep = 4
 const HistoricalImagePlaceholder = '[historical image omitted before provider replay]'
 const HistoricalFilePlaceholder = '[historical file omitted before provider replay]'
+const HistoricalToolImagePlaceholder =
+  '[historical browser screenshot omitted before provider replay]'
 const EmptyResponseReplayPrefixes = ['模型返回了空响应。', 'Model returned an empty response.']
 
 function stringifyForComparison(value: unknown): string {
@@ -136,11 +139,11 @@ function readTextLikePart(part: unknown): Nullable<string> {
   }
 
   const type = part.type
-  if ((type === 'text' || type === 'reasoning') &&isString(part.text)) {
+  if ((type === 'text' || type === 'reasoning') && isString(part.text)) {
     return part.text
   }
 
-  if (type === 'thinking' &&isString(part.thinking)) {
+  if (type === 'thinking' && isString(part.thinking)) {
     return part.thinking
   }
 
@@ -172,7 +175,7 @@ function isTextOnlyAssistantContent(content: unknown[]): boolean {
 function extractTextOnlyAssistantContent(content: unknown[]): string {
   return content
     .map((part) => readTextLikePart(part))
-    .filter((text): text is string =>isString(text))
+    .filter((text): text is string => isString(text))
     .join('\n')
 }
 
@@ -299,6 +302,105 @@ function pruneHistoricalBinaryPartsForProvider(
   }
 }
 
+function isToolResultBinaryContentPart(part: unknown): boolean {
+  if (!isRecord(part)) {
+    return false
+  }
+
+  return (
+    part.type === 'image-data' ||
+    part.type === 'media' ||
+    part.type === 'file-data' ||
+    part.type === 'file-url' ||
+    part.type === 'file-id'
+  )
+}
+
+function hasToolResultBinaryContent(output: unknown): boolean {
+  return (
+    isRecord(output) &&
+    output.type === 'content' &&
+    isArray(output.value) &&
+    output.value.some((part) => isToolResultBinaryContentPart(part))
+  )
+}
+
+function pruneToolResultBinaryContentForProvider(
+  history: ModelMessage[]
+): ModelHistorySanitizationResult {
+  const references: Array<{ messageIndex: number; partIndex: number }> = []
+
+  history.forEach((message, messageIndex) => {
+    if (!isArray(message.content)) {
+      return
+    }
+
+    ;(message.content as unknown[]).forEach((part, partIndex) => {
+      if (!isRecord(part) || part.type !== 'tool-result') {
+        return
+      }
+
+      if (hasToolResultBinaryContent(part.output)) {
+        references.push({ messageIndex, partIndex })
+      }
+    })
+  })
+
+  if (references.length <= MaxRecentToolResultContentImagesToKeep) {
+    return { history, changedMessages: 0 }
+  }
+
+  const protectedKeys = new Set(
+    references
+      .slice(-MaxRecentToolResultContentImagesToKeep)
+      .map((reference) => `${reference.messageIndex}:${reference.partIndex}`)
+  )
+  let changedMessages = 0
+  const nextHistory = history.map((message, messageIndex) => {
+    if (!isArray(message.content)) {
+      return message
+    }
+
+    let changed = false
+    const nextContent = (message.content as unknown[]).map((part, partIndex) => {
+      const key = `${messageIndex}:${partIndex}`
+      if (protectedKeys.has(key) || !isRecord(part) || part.type !== 'tool-result') {
+        return part
+      }
+
+      const output = part.output
+      if (!hasToolResultBinaryContent(output) || !isRecord(output) || !isArray(output.value)) {
+        return part
+      }
+
+      changed = true
+      return {
+        ...part,
+        output: {
+          ...output,
+          value: output.value.map((contentPart) =>
+            isToolResultBinaryContentPart(contentPart)
+              ? { type: 'text', text: HistoricalToolImagePlaceholder }
+              : contentPart
+          ),
+        },
+      }
+    })
+
+    if (!changed) {
+      return message
+    }
+
+    changedMessages += 1
+    return {
+      ...message,
+      content: nextContent as ModelMessage['content'],
+    } as ModelMessage
+  })
+
+  return { history: nextHistory, changedMessages }
+}
+
 function sanitizeToolCallPart(part: ToolCallPart): { part: ToolCallPart; changed: boolean } {
   const input = readToolInputRecord(part.input)
   const compactedInput = compactToolInputForModel(input)
@@ -332,7 +434,7 @@ function readTextToolResultValue(part: unknown): Nullable<string> {
 
   const outputType = part.output.type
   const outputValue = part.output.value
-  if ((outputType !== 'text' && outputType !== 'error-text') ||!isString(outputValue)) {
+  if ((outputType !== 'text' && outputType !== 'error-text') || !isString(outputValue)) {
     return null
   }
 
@@ -363,7 +465,11 @@ function collectToolResultReferences(history: ModelMessage[]): ToolResultReferen
 function isAlreadyTruncatedSummary(value: string): boolean {
   try {
     const parsed = JSON.parse(value)
-    return !!parsed && isObject(parsed) && Object.is((parsed as Record<string, unknown>).__truncated, true)
+    return (
+      !!parsed &&
+      isObject(parsed) &&
+      Object.is((parsed as Record<string, unknown>).__truncated, true)
+    )
   } catch {
     // arch-guard:silent-catch-ok 这里预期会遇到非 JSON 工具输出，false 是显式兜底值。
     return false
@@ -481,7 +587,7 @@ function sanitizeToolResultPart(part: ToolResultPart): {
   const outputRecord = output as Record<string, unknown>
   const outputType = outputRecord.type
   const outputValue = outputRecord.value
-  if ((outputType !== 'text' && outputType !== 'error-text') ||!isString(outputValue)) {
+  if ((outputType !== 'text' && outputType !== 'error-text') || !isString(outputValue)) {
     return { part, changed: false }
   }
 
@@ -546,7 +652,7 @@ function getToolPartKey(part: unknown): Nullable<string> {
 }
 
 function isTextPart(part: unknown): part is { type: 'text'; text: string } {
-  return isRecord(part) && part.type === 'text' &&isString(part.text)
+  return isRecord(part) && part.type === 'text' && isString(part.text)
 }
 
 function dedupeRepeatedTextParts(content: unknown[]): {
@@ -626,8 +732,7 @@ function buildStaleWorkspaceReadReplacement(
 ): Record<string, unknown> {
   return {
     stale: true,
-    reason:
-      '这个读取快照早于该路径当前记录的最新版本；可能是工作区变更或更新的读取推进了版本。',
+    reason: '这个读取快照早于该路径当前记录的最新版本；可能是工作区变更或更新的读取推进了版本。',
     path,
     obsoleteRevision,
     currentRevision,
@@ -641,8 +746,7 @@ function buildExternalFilesystemStaleReplacement(
 ): Record<string, unknown> {
   return {
     stale: true,
-    reason:
-      '检测到该路径在工作区内核事务流之外发生文件活动，例如工作台保存或外部编辑器修改。',
+    reason: '检测到该路径在工作区内核事务流之外发生文件活动，例如工作台保存或外部编辑器修改。',
     path,
     obsoleteRevision,
     currentRevision: 'external-filesystem-change',
@@ -748,9 +852,7 @@ function rewriteStaleWorkspaceReadsInMessages(
       if (!isRecord(outputRaw)) return part
       const outputType = outputRaw.type
       const outputValue = outputRaw.value
-      if (
-        (outputType !== 'text' && outputType !== 'error-text') ||!isString(outputValue)
-      ) {
+      if ((outputType !== 'text' && outputType !== 'error-text') || !isString(outputValue)) {
         return part
       }
 
@@ -821,8 +923,10 @@ function redactOrchestratorToolResultsInMessages(
       const toolCallId = part.toolCallId
       const toolName = part.toolName
       const outputRaw = part.output
-      if (!isString(toolCallId) ||
-        !toolCallIds.has(toolCallId) ||!isString(toolName) ||
+      if (
+        !isString(toolCallId) ||
+        !toolCallIds.has(toolCallId) ||
+        !isString(toolName) ||
         !isRecord(outputRaw)
       ) {
         return part
@@ -830,9 +934,7 @@ function redactOrchestratorToolResultsInMessages(
 
       const outputType = outputRaw.type
       const outputValue = outputRaw.value
-      if (
-        (outputType !== 'text' && outputType !== 'error-text') ||!isString(outputValue)
-      ) {
+      if ((outputType !== 'text' && outputType !== 'error-text') || !isString(outputValue)) {
         return part
       }
 
@@ -866,9 +968,7 @@ function redactOrchestratorToolResultsInMessages(
   return { history: nextHistory, changedMessages }
 }
 
-export function sanitizeModelMessage(
-  message: ModelMessage
-): ModelMessageSanitizationResult {
+export function sanitizeModelMessage(message: ModelMessage): ModelMessageSanitizationResult {
   if (!isArray(message.content)) {
     return { message, changed: false }
   }
@@ -894,8 +994,10 @@ export function sanitizeModelHistory(
   let changedMessages = 0
   const prunedHistory = pruneHistoricalBinaryPartsForProvider(history)
   changedMessages += prunedHistory.changedMessages
+  const prunedToolBinaryHistory = pruneToolResultBinaryContentForProvider(prunedHistory.history)
+  changedMessages += prunedToolBinaryHistory.changedMessages
 
-  const sanitizedHistory = prunedHistory.history.map((message) => {
+  const sanitizedHistory = prunedToolBinaryHistory.history.map((message) => {
     const result = sanitizeModelMessage(message)
     if (result.changed) {
       changedMessages += 1

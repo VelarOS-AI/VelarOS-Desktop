@@ -53,6 +53,7 @@ function createToolContext(args: {
     locale: 'zh-CN',
     grantedPermissions: new Set(),
     selectedSkillIds: [],
+    browserControlMode: 'code-first',
     hasWorkspaceRoot: () => true,
     isBrowserModeActive: () => false,
     isToolSystemEnabled: () => true,

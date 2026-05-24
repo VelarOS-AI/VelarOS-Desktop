@@ -2,34 +2,134 @@ import {
   resolveRunProfileForRuntime,
   RunProfileDefinitions,
 } from '@velaros/core/constants/runProfiles'
-import type { RunProfileId } from '@velaros/core/types'
+import {
+  DefaultToolExposureByCategory,
+  DefaultToolExposureByName,
+  ToolExposureTierRank,
+} from '@velaros/core/constants/toolMetadataCatalog'
+import type {
+  RunProfileId,
+  ToolDescriptor,
+  ToolExposurePolicy,
+  ToolExposureProfilePolicy,
+  ToolExposureProfileId,
+  ToolExposureTier,
+} from '@velaros/core/types'
 
-const TinyToolAllowList = new Set([
-  'list_available_tools',
-  'view_tool_map',
-  'show_user_action_cards',
-  'update_plan',
-  'get_plan',
-  'switch_run_profile',
-])
+interface ResolvedToolExposure {
+  tier: ToolExposureTier
+  rank: number
+  profileExpose?: boolean | 'discoverable'
+  rankBoost: number
+  categoryRank: number
+}
 
-const ToolPriority = [
-  'list_available_tools',
-  'show_user_action_cards',
-  'update_plan',
-  'get_plan',
-  'switch_run_profile',
-  'view_tool_map',
-]
+const DefaultToolCategoryRank = Object.fromEntries(
+  Object.entries(DefaultToolExposureByCategory).map(([categoryId, exposure]) => [
+    categoryId,
+    exposure.rank ?? Number.MAX_SAFE_INTEGER,
+  ])
+) as Record<keyof typeof DefaultToolExposureByCategory, number>
 
-function sortToolsByBudgetPriority(tools: string[]): string[] {
-  const priority = new Map(ToolPriority.map((toolName, index) => [toolName, index]))
+function mergeToolExposurePolicies(
+  ...policies: Array<LooseOptional<ToolExposurePolicy>>
+): ToolExposurePolicy {
+  const merged: ToolExposurePolicy = {}
 
+  for (const policy of policies) {
+    if (!policy) {
+      continue
+    }
+
+    if (policy.tier) {
+      merged.tier = policy.tier
+    }
+    if (isNumber(policy.rank)) {
+      merged.rank = policy.rank
+    }
+    if (policy.profiles) {
+      merged.profiles ??= {}
+      for (const [profile, profilePolicy] of Object.entries(policy.profiles) as Array<
+        [ToolExposureProfileId, ToolExposureProfilePolicy]
+      >) {
+        merged.profiles[profile] = {
+          ...(merged.profiles[profile] ?? {}),
+          ...profilePolicy,
+        }
+      }
+    }
+  }
+
+  return merged
+}
+
+function resolveToolExposure(
+  toolName: string,
+  profile: RunProfileId,
+  descriptor?: ToolDescriptor
+): ResolvedToolExposure {
+  const categoryExposure = descriptor
+    ? DefaultToolExposureByCategory[descriptor.categoryId]
+    : undefined
+  const exposure = mergeToolExposurePolicies(
+    categoryExposure,
+    DefaultToolExposureByName[toolName],
+    descriptor?.exposure
+  )
+  const profilePolicy = exposure.profiles?.[profile as ToolExposureProfileId]
+  const categoryRank = descriptor
+    ? DefaultToolCategoryRank[descriptor.categoryId]
+    : Number.MAX_SAFE_INTEGER
+
+  return {
+    tier: exposure.tier ?? 'specialized',
+    rank: exposure.rank ?? Number.MAX_SAFE_INTEGER,
+    profileExpose: profilePolicy?.expose,
+    rankBoost: profilePolicy?.rankBoost ?? 0,
+    categoryRank,
+  }
+}
+
+function shouldDirectlyExposeTool(input: {
+  profile: RunProfileId
+  exposure: ResolvedToolExposure
+  protected: boolean
+}): boolean {
+  if (input.protected) {
+    return true
+  }
+
+  if (Object.is(input.exposure.profileExpose, false) || input.exposure.profileExpose === 'discoverable') {
+    return false
+  }
+
+  if (input.profile === 'tiny') {
+    return input.exposure.tier === 'essential' || Object.is(input.exposure.profileExpose, true)
+  }
+
+  return true
+}
+
+function getToolExposureScore(exposure: ResolvedToolExposure): number {
+  return ToolExposureTierRank[exposure.tier] + exposure.rank + exposure.rankBoost
+}
+
+function sortToolsByBudgetPriority(
+  tools: string[],
+  profile: RunProfileId,
+  toolDescriptorByName: ReadonlyMap<string, ToolDescriptor>
+): string[] {
   return [...tools].sort((left, right) => {
-    const leftPriority = priority.get(left) ?? Number.MAX_SAFE_INTEGER
-    const rightPriority = priority.get(right) ?? Number.MAX_SAFE_INTEGER
-    if (leftPriority !== rightPriority) {
-      return leftPriority - rightPriority
+    const leftExposure = resolveToolExposure(left, profile, toolDescriptorByName.get(left))
+    const rightExposure = resolveToolExposure(right, profile, toolDescriptorByName.get(right))
+    const leftScore = getToolExposureScore(leftExposure)
+    const rightScore = getToolExposureScore(rightExposure)
+    if (leftScore !== rightScore) {
+      return leftScore - rightScore
+    }
+
+    if (leftExposure.categoryRank !== rightExposure.categoryRank) {
+      return leftExposure.categoryRank - rightExposure.categoryRank
     }
 
     return left.localeCompare(right)
@@ -41,6 +141,7 @@ function applyRunProfileToolExposure(
   profile: RunProfileId,
   options: {
     protectedTools?: readonly string[]
+    toolDescriptors?: readonly ToolDescriptor[]
   } = {}
 ): {
   allowedTools: string[]
@@ -50,16 +151,20 @@ function applyRunProfileToolExposure(
   const definition = RunProfileDefinitions[profile]
   const maxToolCount = definition.budget.maxToolCount
   const protectedToolSet = new Set(options.protectedTools ?? [])
+  const toolDescriptorByName = new Map(
+    (options.toolDescriptors ?? []).map((tool) => [tool.name, tool])
+  )
   const protectedTools = allowedTools.filter((toolName) => protectedToolSet.has(toolName))
-  const candidateTools =
-    profile === 'tiny'
-      ? allowedTools.filter(
-          (toolName) => TinyToolAllowList.has(toolName) || protectedToolSet.has(toolName)
-        )
-      : allowedTools
+  const candidateTools = allowedTools.filter((toolName) =>
+    shouldDirectlyExposeTool({
+      profile,
+      protected: protectedToolSet.has(toolName),
+      exposure: resolveToolExposure(toolName, profile, toolDescriptorByName.get(toolName)),
+    })
+  )
   const orderedTools =
     profile === 'tiny' || profile === 'compact'
-      ? sortToolsByBudgetPriority(candidateTools)
+      ? sortToolsByBudgetPriority(candidateTools, profile, toolDescriptorByName)
       : candidateTools
   const protectedFirstTools = [
     ...protectedTools,

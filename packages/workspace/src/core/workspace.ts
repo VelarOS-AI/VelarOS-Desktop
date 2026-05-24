@@ -7,14 +7,16 @@ import { HookRegistry } from "../hooks/registry.js";
 import { PipelineRegistry } from "../pipeline/registry.js";
 import { corePlugin } from "../plugins/core.js";
 import { AdapterRegistry } from "../registry/adapter-registry.js";
+import { FixerRegistry } from "../registry/fixer-registry.js";
 import { PatchStrategyRegistry } from "../registry/patch-registry.js";
 import { PluginRegistry, type RegistrySink } from "../registry/plugin-registry.js";
 import { ValidatorRegistry } from "../registry/validator-registry.js";
 import { searchWithRipgrep } from "../search/ripgrep.js";
 import type { BatchInput, BatchResult } from "../types/batch.js";
-import type { DiffResult,WorkspaceStatus } from "../types/common.js";
+import type { Diagnostic, DiffResult,WorkspaceStatus } from "../types/common.js";
 import type { BuildEvidencePackInput, EvidencePack, TaskContext } from "../types/context.js";
-import type { ApplyEditInput, ApplyResult, EditIntent, PreparedPatch,PreparedTransaction, PrepareEditInput, RollbackInput, RollbackResult } from "../types/edit.js";
+import type { AmendEditInput, ApplyEditInput, ApplyResult, EditIntent, PreparedPatch,PreparedTransaction, PrepareEditInput, RollbackInput, RollbackResult } from "../types/edit.js";
+import type { FixInput, FixResult, WorkspaceFixer } from "../types/fix.js";
 import type { WorkspaceHook } from "../types/hook.js";
 import type { FileListEntry,ObserveInput, ReadInput, ReadResult, SearchHit,SearchInput, SearchResult } from "../types/io.js";
 import type { WorkspacePlugin } from "../types/plugin.js";
@@ -55,6 +57,8 @@ export interface WorkspaceKernel {
   createTaskContext(input: Omit<TaskContext, "taskId" | "createdAt">): TaskContext;
   buildEvidencePack(input: BuildEvidencePackInput): Promise<EvidencePack>;
   prepareEdit(input: PrepareEditInput): Promise<PreparedTransaction>;
+  amendEdit(input: AmendEditInput): Promise<PreparedTransaction>;
+  fixTransaction(input: FixInput): Promise<FixResult>;
   applyEdit(input: ApplyEditInput): Promise<ApplyResult>;
   validate(input: ValidateInput): Promise<ValidationResult>;
   rollback(input: RollbackInput): Promise<RollbackResult>;
@@ -92,6 +96,13 @@ const QueueRebaseFriendlyOperations = new Set<string>([
   "insert_text_at_anchor",
 ]);
 
+type StagedFileContent = string | null;
+
+interface TransactionContentOverlay {
+  contentByPath: Map<string, StagedFileContent>;
+  diagnostics: Diagnostic[];
+}
+
 export class Workspace implements WorkspaceKernel, RegistrySink {
   readonly root: string;
   readonly policy: CorePolicy;
@@ -104,6 +115,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
   readonly adapters = new AdapterRegistry();
   readonly patchStrategies = new PatchStrategyRegistry();
   readonly validators = new ValidatorRegistry();
+  readonly fixers = new FixerRegistry();
   readonly locks = new LockManager();
   readonly store: FileStore;
 
@@ -131,6 +143,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
   registerAdapterFactory = (factory: any): void => this.adapters.register(factory);
   registerPatchStrategy = (strategy: any): void => this.patchStrategies.register(strategy);
   registerValidator = (validator: any): void => this.validators.register(validator);
+  registerFixer = (fixer: WorkspaceFixer): void => this.fixers.register(fixer);
   registerHook = (hook: any): void => this.hooks.register(hook);
   registerPipelineStage = (stage: any): void => this.pipelines.register(stage);
 
@@ -502,9 +515,84 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     return targetId ? this.targets.get(targetId) : undefined;
   }
 
-  public async prepareEdit(input: PrepareEditInput): Promise<PreparedTransaction> {
-    await this.hooks.emit("BeforePrepareEdit", this, input);
-    await this.decide("prepare_edit", undefined, input);
+  private isDeletePatch(patchValue: PreparedPatch): boolean {
+    const op = patchValue.metadata?.op;
+    return op === "delete_file" || op === "rename_file_delete";
+  }
+
+  private async snapshotWithContent(pathValue: string, content: string): Promise<FileSnapshot> {
+    const snapshot = await this.store.snapshot(pathValue, true);
+    return this.enrichSnapshot({
+      ...snapshot,
+      exists: true,
+      isDirectory: false,
+      isBinary: false,
+      content,
+      size: content.length,
+      encoding: "utf8",
+      revision: `staged:${snapshot.revision}`,
+    });
+  }
+
+  private async buildTransactionContentOverlay(
+    transactionId?: string,
+  ): Promise<TransactionContentOverlay> {
+    const contentByPath = new Map<string, StagedFileContent>();
+    const diagnostics: Diagnostic[] = [];
+    const tx = transactionId ? this.transactions.get(transactionId) : undefined;
+    if (!tx) return { contentByPath, diagnostics };
+
+    for (const patchValue of tx.patches) {
+      if (this.isDeletePatch(patchValue)) {
+        contentByPath.set(patchValue.path, null);
+        continue;
+      }
+
+      let nextContent = patchValue.newContent ?? "";
+      if (contentByPath.has(patchValue.path)) {
+        const stagedContent = contentByPath.get(patchValue.path);
+        if (typeof stagedContent === "string" && patchValue.baseRevision) {
+          const stagedSnapshot = await this.snapshotWithContent(patchValue.path, stagedContent);
+          try {
+            const rebased = await this.tryRebasePatch(patchValue, stagedSnapshot);
+            if (rebased?.newContent !== undefined) {
+              nextContent = rebased.newContent;
+            } else {
+              diagnostics.push({
+                severity: "error",
+                path: patchValue.path,
+                source: "core.transaction-replay",
+                message:
+                  "Prepared transaction contains multiple patches for this file that cannot be replayed in order before apply.",
+              });
+            }
+          } catch (error) {
+            diagnostics.push({
+              severity: "error",
+              path: patchValue.path,
+              source: "core.transaction-replay",
+              message:
+                error instanceof Error
+                  ? error.message
+                  : "Prepared transaction patch replay failed before apply.",
+            });
+          }
+        }
+      }
+      contentByPath.set(patchValue.path, nextContent);
+    }
+
+    return { contentByPath, diagnostics };
+  }
+
+  private async prepareTransaction(
+    input: PrepareEditInput,
+    options: {
+      contentOverlay?: Map<string, StagedFileContent>;
+      forcePatchBaseRevision?: "none";
+      store?: boolean;
+    } = {},
+  ): Promise<PreparedTransaction> {
     const processed = await this.pipelines.run("prepare.input", input, this);
     const patches: PreparedPatch[] = [];
     const baseSnapshots: FileSnapshot[] = [];
@@ -515,11 +603,16 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       const op: any = intent.operation;
       const pathForOp = target?.path ?? op.path ?? op.from;
       if (pathForOp) {
-        snapshot = await this.enrichSnapshot(await this.store.snapshot(pathForOp, true));
-        if (target && this.policy.requireBaseRevision && snapshot.revision !== target.baseRevision) {
+        const hasOverlay = options.contentOverlay?.has(pathForOp) ?? false;
+        const stagedContent = hasOverlay ? options.contentOverlay?.get(pathForOp) : undefined;
+        snapshot =
+          typeof stagedContent === "string"
+            ? await this.snapshotWithContent(pathForOp, stagedContent)
+            : await this.enrichSnapshot(await this.store.snapshot(pathForOp, true));
+        if (target && this.policy.requireBaseRevision && !hasOverlay && snapshot.revision !== target.baseRevision) {
           throw revisionMismatch(`Target revision changed for ${target.path}`, { expected: target.baseRevision, actual: snapshot.revision });
         }
-        if (!target && this.policy.requireBaseRevision && processed.baseRevision && snapshot.exists && snapshot.revision !== processed.baseRevision) {
+        if (!target && this.policy.requireBaseRevision && !hasOverlay && processed.baseRevision && snapshot.exists && snapshot.revision !== processed.baseRevision) {
           throw revisionMismatch(`File revision changed for ${pathForOp}`, { expected: processed.baseRevision, actual: snapshot.revision });
         }
         baseSnapshots.push(snapshot);
@@ -540,9 +633,14 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       }
     }
 
-    const changedFiles = [...new Set(patches.map((p) => p.path))];
-    const diff = combineDiffs(patches.map((p) => p.diff));
-    const changedLines = patches.reduce((sum, p) => sum + p.changedLines, 0);
+    const preparedPatches =
+      options.forcePatchBaseRevision === "none"
+        ? patches.map((patchValue) => ({ ...patchValue, baseRevision: undefined }))
+        : patches;
+
+    const changedFiles = [...new Set(preparedPatches.map((p) => p.path))];
+    const diff = combineDiffs(preparedPatches.map((p) => p.diff));
+    const changedLines = preparedPatches.reduce((sum, p) => sum + p.changedLines, 0);
     const risk = estimateRisk(changedFiles.length, changedLines);
 
     if (changedFiles.length > this.policy.maxChangedFilesPerTransaction) throw new WorkspaceError("SCOPE_VIOLATION", `Too many changed files: ${changedFiles.length}`);
@@ -554,7 +652,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     const tx: PreparedTransaction = {
       transactionId: id("tx"),
       status: "prepared",
-      patches,
+      patches: preparedPatches,
       changedFiles,
       diff,
       changedLines,
@@ -563,10 +661,186 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       baseSnapshots,
       metadata: processed.metadata,
     };
-    this.transactions.set(tx.transactionId, tx);
-    await this.hooks.emit("AfterPrepareEdit", this, tx);
-    this.journal.record({ actor: "system", action: "prepare_edit", transactionId: tx.transactionId, outputSummary: `${changedFiles.length} file(s), ${changedLines} changed lines`, risk });
+    if (options.store ?? true) this.transactions.set(tx.transactionId, tx);
     return tx;
+  }
+
+  private refreshTransactionSummary(tx: PreparedTransaction): void {
+    tx.changedFiles = [...new Set(tx.patches.map((p) => p.path))];
+    tx.diff = combineDiffs(tx.patches.map((p) => p.diff));
+    tx.changedLines = tx.patches.reduce((sum, p) => sum + p.changedLines, 0);
+    tx.risk = estimateRisk(tx.changedFiles.length, tx.changedLines);
+  }
+
+  private assertTransactionScope(tx: PreparedTransaction): void {
+    if (tx.changedFiles.length > this.policy.maxChangedFilesPerTransaction) {
+      throw new WorkspaceError("SCOPE_VIOLATION", `Too many changed files: ${tx.changedFiles.length}`);
+    }
+    if (tx.changedLines > this.policy.maxChangedLinesPerTransaction) {
+      throw new WorkspaceError("SCOPE_VIOLATION", `Too many changed lines: ${tx.changedLines}`);
+    }
+    for (const file of tx.changedFiles) {
+      if (matchesAny(file, this.policy.protectedFiles)) throw new WorkspaceError("PROTECTED_FILE", `Protected file changed: ${file}`);
+    }
+  }
+
+  public async prepareEdit(input: PrepareEditInput): Promise<PreparedTransaction> {
+    await this.hooks.emit("BeforePrepareEdit", this, input);
+    await this.decide("prepare_edit", undefined, input);
+    const tx = await this.prepareTransaction(input);
+    await this.hooks.emit("AfterPrepareEdit", this, tx);
+    this.journal.record({ actor: "system", action: "prepare_edit", transactionId: tx.transactionId, outputSummary: `${tx.changedFiles.length} file(s), ${tx.changedLines} changed lines`, risk: tx.risk });
+    return tx;
+  }
+
+  public async amendEdit(input: AmendEditInput): Promise<PreparedTransaction> {
+    await this.hooks.emit("BeforePrepareEdit", this, input);
+    const tx = this.transactions.get(input.transactionId) as PreparedTransaction | undefined;
+    if (!tx) throw new WorkspaceError("INVALID_INPUT", `Unknown transaction: ${input.transactionId}`);
+    await this.decide("amend_edit", tx.changedFiles, input, tx.risk);
+    const overlay = await this.buildTransactionContentOverlay(input.transactionId);
+    if (overlay.diagnostics.length > 0) {
+      throw new WorkspaceError("INVALID_INPUT", "Cannot amend transaction because its current staged patches do not replay cleanly", {
+        diagnostics: overlay.diagnostics,
+      });
+    }
+
+    const amendment = await this.prepareTransaction(
+      {
+        operations: input.operations,
+        evidenceId: input.evidenceId,
+        metadata: input.metadata,
+      },
+      {
+        contentOverlay: overlay.contentByPath,
+        store: false,
+      },
+    );
+
+    tx.patches.push(
+      ...amendment.patches.map((patchValue) => ({
+        ...patchValue,
+        metadata: {
+          ...(patchValue.metadata ?? {}),
+          amendedFromTransactionId: tx.transactionId,
+        },
+      })),
+    );
+    tx.baseSnapshots.push(...amendment.baseSnapshots);
+    tx.metadata = {
+      ...(tx.metadata ?? {}),
+      ...(input.metadata ? { amendmentMetadata: input.metadata } : {}),
+      amendedAt: Date.now(),
+      amendmentCount: Number(tx.metadata?.amendmentCount ?? 0) + 1,
+    };
+    tx.status = "prepared";
+    this.refreshTransactionSummary(tx);
+    this.assertTransactionScope(tx);
+    await this.hooks.emit("AfterPrepareEdit", this, tx);
+    this.journal.record({ actor: "system", action: "amend_edit", transactionId: tx.transactionId, outputSummary: `${input.operations.length} amendment operation(s)`, risk: tx.risk });
+    return tx;
+  }
+
+  public async fixTransaction(input: FixInput): Promise<FixResult> {
+    const tx = this.transactions.get(input.transactionId) as PreparedTransaction | undefined;
+    if (!tx) throw new WorkspaceError("INVALID_INPUT", `Unknown transaction: ${input.transactionId}`);
+    await this.decide("amend_edit", tx.changedFiles, input, tx.risk);
+    const originalOverlay = await this.buildTransactionContentOverlay(input.transactionId);
+    if (originalOverlay.diagnostics.length > 0) {
+      return {
+        ok: false,
+        changed: false,
+        transactionId: input.transactionId,
+        changedFiles: [],
+        fixes: [],
+        diagnostics: originalOverlay.diagnostics,
+      };
+    }
+
+    const mutableContent = new Map(originalOverlay.contentByPath);
+    const ctx = {
+      getTransaction: (idValue: string) => this.transactions.get(idValue) as PreparedTransaction | undefined,
+      root: this.root,
+      providers: this.providers,
+      readFile: async (pathValue: string) => {
+        if (mutableContent.has(pathValue)) {
+          const stagedContent = mutableContent.get(pathValue);
+          return stagedContent === null ? undefined : stagedContent;
+        }
+        return (await this.read({ path: pathValue })).content;
+      },
+    };
+
+    const paths = input.paths ?? tx.changedFiles;
+    let result: FixResult = {
+      ok: true,
+      changed: false,
+      transactionId: input.transactionId,
+      changedFiles: [],
+      fixes: [],
+      diagnostics: [],
+    };
+
+    const maxPasses = Math.max(1, input.maxPasses ?? 1);
+    for (let pass = 0; pass < maxPasses; pass += 1) {
+      const passResult = await this.fixers.fix({ ...input, paths }, ctx);
+      result = {
+        ok: result.ok && passResult.ok,
+        changed: result.changed || passResult.changed,
+        transactionId: input.transactionId,
+        changedFiles: [...new Set([...result.changedFiles, ...passResult.changedFiles])],
+        fixes: [...result.fixes, ...passResult.fixes],
+        diagnostics: [...result.diagnostics, ...passResult.diagnostics],
+        toolRequirements: [
+          ...(result.toolRequirements ?? []),
+          ...(passResult.toolRequirements ?? []),
+        ].length
+          ? [...(result.toolRequirements ?? []), ...(passResult.toolRequirements ?? [])]
+          : undefined,
+      };
+      if (!passResult.changed) break;
+      for (const fix of passResult.fixes) {
+        mutableContent.set(fix.path, fix.content);
+      }
+    }
+
+    const operations = [...mutableContent.entries()].flatMap(([pathValue, finalContent]) => {
+      if (finalContent === null) return [];
+      const originalContent = originalOverlay.contentByPath.get(pathValue);
+      if (typeof originalContent !== "string" || originalContent === finalContent) return [];
+      return [
+        {
+          operation:
+            originalContent.length > 0
+              ? {
+                  type: "replace_text" as const,
+                  path: pathValue,
+                  oldText: originalContent,
+                  newText: finalContent,
+                }
+              : {
+                  type: "append_text" as const,
+                  path: pathValue,
+                  text: finalContent,
+                },
+          reason: "auto-fix staged transaction",
+        },
+      ];
+    });
+
+    if (operations.length > 0) {
+      await this.amendEdit({
+        transactionId: input.transactionId,
+        operations,
+        metadata: {
+          autoFix: true,
+          fixerIds: this.fixers.listIds(),
+        },
+      });
+    }
+
+    this.journal.record({ actor: "validator", action: "fix_transaction", transactionId: input.transactionId, outputSummary: `${result.changedFiles.length} fixed file(s)` });
+    return result;
   }
 
   public async applyEdit(input: ApplyEditInput): Promise<ApplyResult> {
@@ -637,20 +911,41 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
   public async validate(input: ValidateInput): Promise<ValidationResult> {
     await this.hooks.emit("BeforeValidate", this, input);
     await this.decide("validate", input.paths, input);
+    const overlay = await this.buildTransactionContentOverlay(input.transactionId);
     const ctx = {
       getTransaction: (idValue: string) => this.transactions.get(idValue) as PreparedTransaction | undefined,
       root: this.root,
       policy: this.policy,
       providers: this.providers,
-      readFile: async (pathValue: string) => (await this.read({ path: pathValue })).content,
+      readFile: async (pathValue: string) => {
+        if (overlay.contentByPath.has(pathValue)) {
+          const stagedContent = overlay.contentByPath.get(pathValue);
+          return stagedContent === null ? undefined : stagedContent;
+        }
+        return (await this.read({ path: pathValue })).content;
+      },
     };
     let result = await this.validators.validate(input, ctx);
+    if (overlay.diagnostics.length > 0) {
+      result.diagnostics.push(...overlay.diagnostics);
+      result.checks.push({
+        id: "core.transaction-replay",
+        ok: false,
+        diagnostics: overlay.diagnostics,
+      });
+    }
     const paths = input.paths ?? (input.transactionId ? this.transactions.get(input.transactionId)?.changedFiles ?? [] : []);
     for (const pathValue of paths) {
-      const snap = await this.enrichSnapshot(await this.store.snapshot(pathValue, true));
+      const hasStagedContent = overlay.contentByPath.has(pathValue);
+      const stagedContent = hasStagedContent ? overlay.contentByPath.get(pathValue) : undefined;
+      if (stagedContent === null) continue;
+      const snap =
+        typeof stagedContent === "string"
+          ? await this.snapshotWithContent(pathValue, stagedContent)
+          : await this.enrichSnapshot(await this.store.snapshot(pathValue, true));
       for (const adapter of await this.adapters.createAdapters(snap, this)) {
         if (adapter.validate) {
-          const adapterResult = await adapter.validate({ snapshot: snap, transactionId: input.transactionId });
+          const adapterResult = await adapter.validate({ snapshot: snap, transactionId: input.transactionId, changedContent: stagedContent });
           result.diagnostics.push(...adapterResult.diagnostics);
           result.checks.push(...adapterResult.checks);
         }

@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-`@velaros/core` is the VelarOS system contract package. It owns shared types, stable constants, errors, result helpers, logging contracts, memory metadata/template contracts, and pure utilities that are safe for every VelarOS package to import.
+`@velaros/core` is the VelarOS system contract package. It owns shared types, stable constants, errors, result helpers, logging contracts, memory metadata/template contracts, tool/prompt feature manifests that are pure data, and pure utilities that are safe for every VelarOS package to import.
 
 ## Public Imports
 
@@ -19,7 +19,7 @@
 
 ## Boundary
 
-This package must stay host-agnostic. It must not contain Desktop IPC, Electron APIs, renderer components, app assets, prompt feature manifests, tool registrations, package orchestration, or module-specific implementation state. If a value is only needed by one module, keep it in that module or in `src/main` composition.
+This package must stay host-agnostic. It must not contain Desktop IPC, Electron APIs, renderer components, app assets, concrete tool registrations, package orchestration, or module-specific implementation state. Cross-package product contracts such as `constants/promptFeatures`, `constants/toolCategories`, `constants/toolMetadataCatalog`, and `constants/workspaceToolNames` live here because runtime, main, renderer compatibility shims, and tests all need the same source of truth. If a value is only needed by one module, keep it in that module or in `src/main` composition.
 
 ## Example
 

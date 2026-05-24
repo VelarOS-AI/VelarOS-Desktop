@@ -6,6 +6,8 @@ import { ImagePreviewDialog, Inline, Stack, Text, Textarea } from '@velaros/ui-f
 import { isRunProfileExperimentalFeatureAllowed } from '@shared/constants/runProfiles'
 import type {
   AgentExperienceMode,
+  BrowserControlMode,
+  BrowserElementSelection,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
   RunProfileSelectionId,
@@ -104,8 +106,12 @@ export interface ChatInputExecutionControl {
 }
 
 export interface ChatInputFeaturesControl {
+  browserControlMode?: BrowserControlMode
+  browserElementSelections?: BrowserElementSelection[]
   promptFeatures?: ChatPromptFeatureId[]
+  onRemoveBrowserElementSelection?: (id: string) => void
   onPromptFeaturesChange?: (features: ChatPromptFeatureId[]) => void
+  onBrowserControlModeChange?: (mode: BrowserControlMode) => void
   availableSkills?: ChatInputSkillOption[]
   selectedSkillIds?: string[]
   onSelectedSkillIdsChange?: (skillIds: string[]) => void
@@ -252,10 +258,14 @@ export function ChatInput({
     : t('chat.composerExperimentalExpandedOnly')
   const effectiveCanUseOrchestrator = canUseOrchestrator && canUseExperimentalOrchestrator
   const {
+    browserControlMode = 'code-first',
+    browserElementSelections = [],
     promptFeatures = [],
     availableSkills = [],
     selectedSkillIds = [],
     manualTestPrompts = [],
+    onBrowserControlModeChange,
+    onRemoveBrowserElementSelection,
     onPromptFeaturesChange,
     onSelectedSkillIdsChange,
   } = control.features ?? {}
@@ -481,6 +491,7 @@ export function ChatInput({
     !!onAgentExperienceModeChange ||
     !!onPermissionApprovalModeChange ||
     !!onThinkingDepthChange ||
+    !!onBrowserControlModeChange ||
     (!!onSelectedSkillIdsChange && !!availableSkills.length) ||
     !!manualTestPrompts.length
   const showVoiceInput = !hideSubmit
@@ -632,12 +643,16 @@ export function ChatInput({
     canTogglePromptFeatures: !!onPromptFeaturesChange,
     canToggleSkills: !!onSelectedSkillIdsChange && !availableSkills.isEmpty,
     manualTestPrompts,
+    browserControlMode,
     selectedPromptFeatures,
     hasOfficeFeatureSelected,
     availableSkills,
     selectedSkillIdSet,
     updatePromptFeature,
     updatePromptFeatureGroup,
+    updateBrowserControlMode: (mode: BrowserControlMode) => {
+      onBrowserControlModeChange?.(mode)
+    },
     updateSelectedSkill,
     handleTogglePluginFeature,
     handleSelectManualTestPrompt,
@@ -747,6 +762,10 @@ export function ChatInput({
           onClearToolSurface={() => onToolSurfaceProfileChange?.('guided')}
           runProfile={runProfile}
           onClearRunProfile={() => onRunProfileChange?.('auto')}
+          browserControlMode={browserControlMode}
+          onResetBrowserControlMode={() => onBrowserControlModeChange?.('code-first')}
+          browserElementSelections={browserElementSelections}
+          onRemoveBrowserElementSelection={onRemoveBrowserElementSelection}
           activePluginOptions={activePluginOptions}
           activeSkillOptions={activeSkillOptions}
           updateOrchestratorMode={updateOrchestratorMode}

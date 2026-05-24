@@ -89,7 +89,7 @@ function readNumberAttribute(
 }
 
 function nodeIsClosed(node: HtmlNode): boolean {
-  return (node as { closed?: boolean }).closed !== false
+  return !Object.is((node as { closed?: boolean }).closed, false)
 }
 
 function directChildren(node: HtmlNode, tag: string): HtmlNode[] {
@@ -129,7 +129,7 @@ function readOptions(fieldNode: HtmlNode, details: string[], fieldId: string): U
       {
         value,
         label,
-        description: readAttribute(optionNode, 'description') ?? undefined,
+        description: toOptional(readAttribute(optionNode, 'description')),
       },
     ]
   })
@@ -170,7 +170,7 @@ function readDefaultValue(
 function readField(node: HtmlNode, index: number, details: string[]): Nullable<UserActionFormField> {
   const context = `field[${index + 1}]`
   const id = readAttribute(node, 'id')
-  const type = readAttribute(node, 'type') as UserActionFormFieldType | null
+  const type = readAttribute(node, 'type') as Nullable<UserActionFormFieldType>
   const label = readAttribute(node, 'label')
 
   if (!nodeIsClosed(node)) {
@@ -211,13 +211,12 @@ function readField(node: HtmlNode, index: number, details: string[]): Nullable<U
     type,
     label,
     required: readBooleanAttribute(node, 'required'),
-    placeholder: readAttribute(node, 'placeholder') ?? undefined,
-    help: readAttribute(node, 'help') ?? undefined,
+    placeholder: toOptional(readAttribute(node, 'placeholder')),
+    help: toOptional(readAttribute(node, 'help')),
     options: OptionFieldTypes.has(type) ? options.slice(0, MaxOptions) : undefined,
-    min: type === 'number' ? readNumberAttribute(node, 'min', details, context) ?? undefined : undefined,
-    max: type === 'number' ? readNumberAttribute(node, 'max', details, context) ?? undefined : undefined,
-    step:
-      type === 'number' ? readNumberAttribute(node, 'step', details, context) ?? undefined : undefined,
+    min: type === 'number' ? toOptional(readNumberAttribute(node, 'min', details, context)) : undefined,
+    max: type === 'number' ? toOptional(readNumberAttribute(node, 'max', details, context)) : undefined,
+    step: type === 'number' ? toOptional(readNumberAttribute(node, 'step', details, context)) : undefined,
     maxLength:
       (type === 'text' || type === 'textarea') && isNumber(maxLength)
         ? Math.min(Math.max(Math.round(maxLength), 1), 2000)
@@ -298,8 +297,8 @@ export function parseUserActionFormXml(xml: string): ParseUserActionFormXmlResul
     ok: true,
     form: {
       layout: layout === 'grid' ? 'grid' : 'stack',
-      submitLabel: readAttribute(root, 'submitLabel') ?? undefined,
-      cancelLabel: readAttribute(root, 'cancelLabel') ?? undefined,
+      submitLabel: toOptional(readAttribute(root, 'submitLabel')),
+      cancelLabel: toOptional(readAttribute(root, 'cancelLabel')),
       fields: fields.slice(0, MaxFields),
     },
   }

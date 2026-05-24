@@ -8,6 +8,7 @@ import type {
   ActiveContextGovernanceReport,
   AgentDeveloperContext,
   AgentSurfaceId,
+  BrowserControlMode,
   BrowserSiteContext,
   ChatPromptFeatureId,
   ExecutionTaskPlanStep,
@@ -35,7 +36,6 @@ import { defaultRuntimePromptFeaturePolicy, type RuntimePromptFeaturePolicy } fr
 
 import {
   detectBrowserIntentHint,
-  detectPlanRequestFromMessages,
   ProjectAiRulesPrompt,
   summarizeBrowserWorkspaceAssets,
 } from './prompt'
@@ -99,6 +99,7 @@ interface PromptStateToolContext {
   sessionId: string
   developerContext?: LooseOptional<AgentDeveloperContext>
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
+  browserControlMode?: BrowserControlMode
   codingSession: PromptStateCodingSession
   system: PromptStateSystemApi
   browser: PromptStateBrowserApi
@@ -186,7 +187,6 @@ class PromptStateBuilder {
     const currentExecutionPlan = toolContext.execution?.getCurrentPlan() ?? []
     const executionPlanPreview = this.formatExecutionPlanPreview(currentExecutionPlan)
     const currentExecutionAdvice = toNullable(toolContext.execution?.getCurrentExecutionAdvice())
-    const canUpdatePlan = roleResolution.allowedTools.includes('update_plan')
     const promptFeatures = this.promptFeaturePolicy.normalize(selectedPromptFeatures ?? [])
     const enabledPromptFeatures = [
       ...new Set([
@@ -195,8 +195,7 @@ class PromptStateBuilder {
       ]),
     ]
     const selectedPromptFeatureSet = new Set(enabledPromptFeatures)
-    const userRequestedPlan =
-      selectedPromptFeatureSet.has('plan') || detectPlanRequestFromMessages(messages)
+    const userRequestedPlan = selectedPromptFeatureSet.has('plan')
     const browserModeActive = toolContext.isBrowserModeActive()
     const browserToolsLoaded =
       roleResolution.allowedTools.includes('enter_browser_site') &&
@@ -241,15 +240,14 @@ class PromptStateBuilder {
     const enabledToolNames = new Set(
       enabledToolCategoryOverviews.flatMap((category) => category.tools.map((tool) => tool.name))
     )
+    const canUpdatePlan = enabledToolNames.has('update_plan')
     const requestableToolCategoryOverviews = allToolCategoryOverviews
       .map((entry) => ({
         ...entry,
         tools: entry.tools.filter((tool) => !enabledToolNames.has(tool.name)),
       }))
       .filter((entry) => entry.category.requiresExplicitEnable && !entry.tools.isEmpty)
-    const autoPromptFeatures = [userRequestedPlan ? 'plan' : null].filter(
-      (feature): feature is ChatPromptFeatureId => isPresent(feature)
-    )
+    const autoPromptFeatures: ChatPromptFeatureId[] = []
     const hasInternalImplementationAccess =
       toolContext.developerContext === 'self-iteration-workbench'
     const projectAiRulesContext =
@@ -279,6 +277,7 @@ class PromptStateBuilder {
       developerContext: toNullable(toolContext.developerContext),
       agentSurfaceId: toolContext.agentSurfaceId ?? 'chat',
       browserModeActive,
+      browserControlMode: toolContext.browserControlMode ?? 'code-first',
       browserUrl: toNullable(browserContext?.url),
       browserWorkspaceRoot: toNullable(browserContext?.workspaceRoot),
       browserIntentHint,

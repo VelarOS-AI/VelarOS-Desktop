@@ -2,6 +2,7 @@ import type {
   AgentDeveloperContext,
   AgentExperienceMode,
   AgentSurfaceId,
+  BrowserControlMode,
   ChatAttachmentMeta,
   ChatContextCompactionTrigger,
   ChatContextEvidenceRecord,
@@ -253,6 +254,7 @@ export interface ChatComposerSubmission {
   serialized: SerializedMessage
   isGuidance?: boolean
   promptFeatures?: ChatPromptFeatureId[]
+  browserControlMode?: BrowserControlMode
   orchestratorMode?: CodingOrchestratorMode
   maxSteps?: number
   selectedSkillIds?: string[]

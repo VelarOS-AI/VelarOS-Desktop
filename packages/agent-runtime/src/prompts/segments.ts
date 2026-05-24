@@ -4,6 +4,7 @@ import type {
   AgentDeveloperContext,
   AgentSurfaceId,
   AppLocale,
+  BrowserControlMode,
   RunProfileId,
   SystemToolPromptHint,
   ThinkingDepth,
@@ -58,6 +59,7 @@ interface RuntimePromptSnapshot {
   developerContext: Nullable<AgentDeveloperContext>
   agentSurfaceId: AgentSurfaceId
   browserModeActive: boolean
+  browserControlMode?: BrowserControlMode
   browserUrl: Nullable<string>
   browserWorkspaceRoot: Nullable<string>
   browserIntentHint: Nullable<BrowserIntentHint>
@@ -154,9 +156,7 @@ function hasActionCapabilities(snapshot: RuntimePromptSnapshot): boolean {
 
 function getRuntimeToolNames(snapshot: RuntimePromptSnapshot): Set<string> {
   return new Set(
-    snapshot.toolCapabilityCategories.flatMap((category) =>
-      category.tools.map((tool) => tool.name)
-    )
+    snapshot.toolCapabilityCategories.flatMap((category) => category.tools.map((tool) => tool.name))
   )
 }
 
@@ -176,9 +176,7 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
   ]
 
   const discovery = [
-    hasRuntimeTool(snapshot, 'list_available_tools')
-      ? '当前可见工具：list_available_tools'
-      : null,
+    hasRuntimeTool(snapshot, 'list_available_tools') ? '当前可见工具：list_available_tools' : null,
     hasRuntimeTool(snapshot, 'view_tool_map') ? '按需能力索引：view_tool_map' : null,
   ].filter(Boolean)
   if (!discovery.isEmpty) {
@@ -230,13 +228,15 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
 
   if (
     hasAnyRuntimeTool(snapshot, [
+      'velaros_workspace_commit_edit',
       'velaros_workspace_prepare_edit',
+      'velaros_workspace_amend_edit',
       'velaros_workspace_apply_edit',
       'velaros_workspace_diff',
     ])
   ) {
     lines.push(
-      '6) 工作区写改：read(revision) → prepare_edit(baseRevision) → diff/validate → apply_edit；BASE_REVISION_MISMATCH 则重读。'
+      '6) 工作区写改：优先 read(revision) → commit_edit（预览并按暂存内容校验，通过才应用）；commit_edit 默认不跑 Prettier/ESLint，它们属于收尾 finalizer，显式 checks 才运行；返回 needs_model_review/error 时先看 diagnostics/error，局部问题用 amend_edit 给该 transaction 追加一个或多个修补操作；需人工分步审阅时用 prepare_edit → diff/validate → apply_edit；BASE_REVISION_MISMATCH 则重读。'
     )
   }
 
@@ -600,6 +600,31 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
           .join('\n'),
     },
     {
+      id: 'runtime.browser-control-mode',
+      label: 'Browser Control Mode',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 11,
+      when: () =>
+        snapshot.browserModeActive || hasPromptFeatureLabel(snapshot, 'Browser Use'),
+      render: () =>
+        (snapshot.browserControlMode ?? 'code-first') === 'screen-first'
+          ? [
+              '浏览器行为模式：屏幕驱动优先。',
+              '- 优先基于页面截图、可见状态、鼠标轨迹和键盘/坐标动作判断下一步。',
+              '- 每次浏览器操作完成后，系统会等待页面加载、网络空闲和 DOM/layout 连续稳定，并把自动截图随该工具结果带给下一步模型；不要为了连续观察重复调用截图工具。',
+              '- 自动截图会保留本地高清 PNG，同时给模型发送压缩图；工具结果还包含截图 diff、viewport/scroll/zoom/cursor、稳定性、近期浏览器事件和可交互元素标号，优先用标号定位视觉操作。',
+              '- 如果自动截图高置信检测到登录、验证码或会话过期页面，系统会先弹出阻塞操作卡让用户在浏览器内完成登录；用户确认后会重新等待页面稳定并截图，再继续给模型下一步。',
+              '- 下载、新窗口、权限请求和 JS 弹窗会进入 browser_get_page_diagnostics 事件流；看到相关事件时先处理事件状态，再继续页面操作。',
+              '- 只有需要归档、对比或用户明确要截图文件时，才额外调用 browser_capture_screenshot。',
+            ].join('\n')
+          : [
+              '浏览器行为模式：代码驱动优先。',
+              '- 优先使用 DOM 检查、选择器、元素 target、页面状态和结构化浏览器动作，减少视觉 token 成本。',
+              '- 当 DOM/selector/target 不可靠、页面遮挡、canvas/自定义控件、拖拽/hover 等结构化方式处理不了时，再切到截图、鼠标、键盘和视觉操作。',
+            ].join('\n'),
+    },
+    {
       id: 'runtime.browser-assets',
       label: 'Browser Workspace Assets',
       stability: 'dynamic',
@@ -635,7 +660,9 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       text: [
         '文件放置：临时文件、导出稿、一次性脚本和测试产物放 session 工区；项目代码、配置和仓库资产放项目工作区。',
         'session 工区可直接读写；读取工作区外文件用 read_any_file，普通 workspace 工具必须先进入对应项目工作区。',
-        '主要操作目标整体转移到另一个项目时，用 manage_workspace_roots 请求切换激活工作区；进入项目工作区后 workspace 检索、修改和执行工具自动可用。',
+        'workspace 工具绑定当前 active 项目 root；不能在 A 工作区上下文里调用 B 工作区的 workspace 工具，也不能让一次 workspace 编辑事务横跨多个项目 root。',
+        '需要读取、执行或修改另一个项目时，先用 manage_workspace_roots 请求进入/切换目标工作区；支持 cwd 的工具也会先触发目标工作区授权/切换，再在该 root 内运行。',
+        '跨项目改动按项目分开处理：切到目标 root 后重新读取目标文件，再 prepare/apply；回到另一个项目时再次切换并重新读取。',
         '用户拒绝授权时，追问、跳过该改动或说明无法继续。',
       ].join('\n'),
     }),
@@ -680,9 +707,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 31,
-      when: () =>
-        snapshot.runProfile !== 'tiny' &&
-        snapshot.toolCategories.includes('general'),
+      when: () => snapshot.runProfile !== 'tiny' && snapshot.toolCategories.includes('general'),
       text: buildRuntimeToolCapabilityMap(snapshot),
     }),
     createTextPromptSegment({
@@ -704,9 +729,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'memory',
       priority: PromptSegmentPriority.memory - 20,
-      when: () =>
-        snapshot.toolCategories.includes('memory') &&
-        snapshot.autoMemoryEnabled,
+      when: () => snapshot.toolCategories.includes('memory') && snapshot.autoMemoryEnabled,
       render: () =>
         [
           '记忆自治策略：',
@@ -725,9 +748,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'memory',
       priority: PromptSegmentPriority.memory - 20,
-      when: () =>
-        snapshot.toolCategories.includes('memory') &&
-        !snapshot.autoMemoryEnabled,
+      when: () => snapshot.toolCategories.includes('memory') && !snapshot.autoMemoryEnabled,
       render: () =>
         [
           '记忆写入策略：',

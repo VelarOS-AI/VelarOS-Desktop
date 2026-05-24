@@ -14,20 +14,22 @@ const SettleMs = Number(process.env.VELAROS_DEV_SMOKE_SETTLE_MS ?? 2_000)
 const RuntimeObserveMs = Number(process.env.VELAROS_DEV_SMOKE_RUNTIME_OBSERVE_MS ?? 8_000)
 const OutputTailLimit = 160
 
-if (!existsSync(DevFastScript)) {
-  throw new Error('scripts/devFast.mjs is missing. Restore the dev launcher before dev smoke.')
-}
+async function main() {
+  if (!existsSync(DevFastScript)) {
+    throw new Error('scripts/devFast.mjs is missing. Restore the dev launcher before dev smoke.')
+  }
 
-const debugPort = await findAvailablePort(PreferredDebugPort)
-console.log(`Starting Electron dev smoke on CDP port ${debugPort}...`)
-const devProcess = startDevProcess(debugPort)
+  const debugPort = await findAvailablePort(PreferredDebugPort)
+  console.log(`Starting Electron dev smoke on CDP port ${debugPort}...`)
+  const devProcess = startDevProcess(debugPort)
 
-try {
-  await waitForDevTools(debugPort, devProcess)
-  await inspectElectronRenderer(debugPort, devProcess)
-  console.log(`Electron dev smoke passed on CDP port ${debugPort}.`)
-} finally {
-  await stopDevProcess(devProcess)
+  try {
+    await waitForDevTools(debugPort, devProcess)
+    await inspectElectronRenderer(debugPort, devProcess)
+    console.log(`Electron dev smoke passed on CDP port ${debugPort}.`)
+  } finally {
+    await stopDevProcess(devProcess)
+  }
 }
 
 function startDevProcess(remoteDebuggingPort) {
@@ -80,53 +82,59 @@ function isVerboseSmokeOutput() {
 }
 
 async function inspectElectronRenderer(remoteDebuggingPort, child) {
-  const { default: puppeteer } = await import('puppeteer')
-  const browser = await puppeteer.connect({
-    browserURL: `http://127.0.0.1:${remoteDebuggingPort}`,
-    defaultViewport: null,
-  })
+  const target = await waitForRendererTarget(remoteDebuggingPort, child)
+  const client = await CdpClient.connect(target.webSocketDebuggerUrl)
   const findings = []
   let passed = false
 
   try {
-    const page = await waitForRendererPage(browser)
-    capturePageFindings(page, findings)
-    await page.waitForSelector('#root', { timeout: StartupTimeoutMs })
-    await page.waitForFunction(
-      () => {
+    capturePageFindings(client, findings)
+    await Promise.all([
+      client.send('Runtime.enable'),
+      client.send('Network.enable'),
+      client.send('Page.enable'),
+    ])
+    await waitForCdpExpression(
+      client,
+      `document.querySelector('#root') instanceof HTMLElement`,
+      StartupTimeoutMs,
+      '#root'
+    )
+    await waitForCdpExpression(
+      client,
+      `(() => {
         const root = document.querySelector('#root')
 
         return root instanceof HTMLElement && root.childElementCount > 0
-      },
-      { timeout: StartupTimeoutMs }
+      })()`,
+      StartupTimeoutMs,
+      '#root children'
     )
-    await observeAppRuntime(page, findings)
-    await collectBufferedRuntimeFindings(page, findings)
-    await collectViteOverlayFindings(page, findings)
+    await observeAppRuntime(client, findings)
+    await collectBufferedRuntimeFindings(client, findings)
+    await collectViteOverlayFindings(client, findings)
 
     if (findings.length > 0) {
       throw new Error(`Electron dev smoke failed:\n${[...new Set(findings)].join('\n')}`)
     }
 
-    console.log(`Electron renderer loaded: ${page.url()}`)
+    console.log(`Electron renderer loaded: ${target.url}`)
     passed = true
   } finally {
     if (passed) {
       child.outputLines.suppressOutput = true
     }
-    try {
-      await browser.close()
-    } catch {
-      await browser.disconnect()
-    }
+    client.close()
   }
 }
 
-async function observeAppRuntime(page, findings) {
-  const runtimeMounted = await page
-    .waitForFunction(() => !document.querySelector('.appStartupIntro'), {
-      timeout: RuntimeObserveMs,
-    })
+async function observeAppRuntime(client, findings) {
+  const runtimeMounted = await waitForCdpExpression(
+    client,
+    `!document.querySelector('.appStartupIntro')`,
+    RuntimeObserveMs,
+    'startup runtime mount'
+  )
     .then(() => true)
     .catch(() => false)
 
@@ -137,15 +145,29 @@ async function observeAppRuntime(page, findings) {
   }
 }
 
-async function waitForRendererPage(browser) {
+async function waitForRendererTarget(remoteDebuggingPort, child) {
   const deadline = Date.now() + StartupTimeoutMs
 
   while (Date.now() < deadline) {
-    const pages = await browser.pages()
-    const page = pages.find((candidate) => isApplicationRendererUrl(candidate.url()))
+    if (child.exitCode !== null) {
+      throw new Error(
+        `fast dev exited before renderer target became available.\n${child.outputLines.join('\n')}`
+      )
+    }
 
-    if (page) {
-      return page
+    try {
+      const response = await fetch(`http://127.0.0.1:${remoteDebuggingPort}/json/list`)
+
+      if (response.ok) {
+        const targets = await response.json()
+        const target = targets.find(isApplicationRendererTarget)
+
+        if (target?.webSocketDebuggerUrl) {
+          return target
+        }
+      }
+    } catch {
+      // Electron is still publishing CDP targets.
     }
 
     await delay(500)
@@ -154,52 +176,218 @@ async function waitForRendererPage(browser) {
   throw new Error('Timed out waiting for the Electron renderer page.')
 }
 
+function isApplicationRendererTarget(target) {
+  return target?.type === 'page' && isApplicationRendererUrl(target.url)
+}
+
 function isApplicationRendererUrl(url) {
   return /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?\//.test(url)
 }
 
-function capturePageFindings(page, findings) {
-  page.on('console', (message) => {
-    if (message.type() === 'error') {
-      findings.push(`console.error: ${message.text()}`)
+function capturePageFindings(client, findings) {
+  client.on('Runtime.consoleAPICalled', (message) => {
+    if (message.params?.type === 'error') {
+      findings.push(`console.error: ${formatRemoteArgs(message.params.args)}`)
     }
   })
 
-  page.on('pageerror', (error) => {
-    findings.push(`page error: ${error.message}`)
+  client.on('Runtime.exceptionThrown', (message) => {
+    findings.push(`page error: ${formatExceptionDetails(message.params?.exceptionDetails)}`)
   })
 
-  page.on('response', (response) => {
-    const status = response.status()
-    const resourceType = response.request().resourceType()
+  client.on('Network.responseReceived', (message) => {
+    const status = message.params?.response?.status
+    const resourceType = String(message.params?.type ?? '').toLowerCase()
 
     if (status >= 400 && ['document', 'script', 'stylesheet'].includes(resourceType)) {
-      findings.push(`${status} ${resourceType}: ${response.url()}`)
+      findings.push(`${status} ${resourceType}: ${message.params.response.url}`)
     }
   })
 }
 
-async function collectBufferedRuntimeFindings(page, findings) {
-  const entries = await page.evaluate(
-    () => window.__VELAROS_RUNTIME_INSPECTOR__?.getConsoleEntries?.() ?? []
+async function collectBufferedRuntimeFindings(client, findings) {
+  const entries = await evaluateInRenderer(
+    client,
+    `window.__VELAROS_RUNTIME_INSPECTOR__?.getConsoleEntries?.() ?? []`
   )
 
-  for (const entry of entries) {
+  for (const entry of Array.isArray(entries) ? entries : []) {
     if (entry.level === 'error' || entry.level === 'exception') {
       findings.push(`${entry.level}: ${entry.message}`)
     }
   }
 }
 
-async function collectViteOverlayFindings(page, findings) {
-  const overlayText = await page.evaluate(() => {
-    const overlay = document.querySelector('vite-error-overlay')
+async function collectViteOverlayFindings(client, findings) {
+  const overlayText = await evaluateInRenderer(
+    client,
+    `(() => {
+      const overlay = document.querySelector('vite-error-overlay')
 
-    return overlay?.shadowRoot?.textContent ?? overlay?.textContent ?? ''
+      return overlay?.shadowRoot?.textContent ?? overlay?.textContent ?? ''
+    })()`
+  )
+
+  if (String(overlayText ?? '').trim()) {
+    findings.push(`Vite error overlay: ${overlayText.trim()}`)
+  }
+}
+
+async function waitForCdpExpression(client, expression, timeoutMs, label) {
+  const deadline = Date.now() + timeoutMs
+  let lastError = ''
+
+  while (Date.now() < deadline) {
+    try {
+      const value = await evaluateInRenderer(client, expression)
+
+      if (value) {
+        return
+      }
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error)
+    }
+
+    await delay(250)
+  }
+
+  const suffix = lastError ? ` Last evaluation error: ${lastError}` : ''
+  throw new Error(`Timed out waiting for ${label}.${suffix}`)
+}
+
+async function evaluateInRenderer(client, expression) {
+  const response = await client.send('Runtime.evaluate', {
+    expression,
+    awaitPromise: true,
+    returnByValue: true,
   })
 
-  if (overlayText.trim()) {
-    findings.push(`Vite error overlay: ${overlayText.trim()}`)
+  if (response.exceptionDetails) {
+    throw new Error(formatExceptionDetails(response.exceptionDetails))
+  }
+
+  return response.result?.value
+}
+
+function formatRemoteArgs(args = []) {
+  return args.map(formatRemoteObject).filter(Boolean).join(' ')
+}
+
+function formatRemoteObject(value) {
+  if (Object.hasOwn(value, 'value')) {
+    return String(value.value)
+  }
+
+  return String(value.description ?? value.unserializableValue ?? '')
+}
+
+function formatExceptionDetails(details = {}) {
+  return (
+    details.exception?.description ||
+    details.exception?.value ||
+    details.text ||
+    'unknown renderer exception'
+  )
+}
+
+class CdpClient {
+  constructor(socket) {
+    this.socket = socket
+    this.nextId = 1
+    this.pending = new Map()
+    this.handlers = new Map()
+
+    this.socket.addEventListener('message', (event) => this.handleMessage(event.data))
+    this.socket.addEventListener('close', () => {
+      this.rejectPending(new Error('CDP connection closed.'))
+    })
+    this.socket.addEventListener('error', () => {
+      this.rejectPending(new Error('CDP connection failed.'))
+    })
+  }
+
+  static connect(webSocketDebuggerUrl) {
+    return new Promise((resolveConnect, rejectConnect) => {
+      if (typeof WebSocket !== 'function') {
+        rejectConnect(new Error('Global WebSocket is unavailable; use Node.js 22 or newer.'))
+        return
+      }
+
+      const socket = new WebSocket(webSocketDebuggerUrl)
+      const timeout = setTimeout(() => {
+        socket.close()
+        rejectConnect(new Error('Timed out connecting to Electron CDP target.'))
+      }, 10_000)
+
+      socket.addEventListener(
+        'open',
+        () => {
+          clearTimeout(timeout)
+          resolveConnect(new CdpClient(socket))
+        },
+        { once: true }
+      )
+      socket.addEventListener(
+        'error',
+        () => {
+          clearTimeout(timeout)
+          rejectConnect(new Error('Failed to connect to Electron CDP target.'))
+        },
+        { once: true }
+      )
+    })
+  }
+
+  on(method, handler) {
+    const handlers = this.handlers.get(method) ?? []
+    handlers.push(handler)
+    this.handlers.set(method, handlers)
+  }
+
+  send(method, params = {}) {
+    const id = this.nextId
+    this.nextId += 1
+
+    return new Promise((resolveMessage, rejectMessage) => {
+      this.pending.set(id, { resolve: resolveMessage, reject: rejectMessage })
+      this.socket.send(JSON.stringify({ id, method, params }))
+    })
+  }
+
+  close() {
+    if (this.socket.readyState === WebSocket.OPEN || this.socket.readyState === WebSocket.CONNECTING) {
+      this.socket.close()
+    }
+  }
+
+  handleMessage(data) {
+    const message = JSON.parse(typeof data === 'string' ? data : Buffer.from(data).toString('utf8'))
+
+    if (message.id) {
+      const pending = this.pending.get(message.id)
+
+      if (!pending) {
+        return
+      }
+
+      this.pending.delete(message.id)
+      if (message.error) {
+        pending.reject(
+          new Error(message.error.message || `CDP request failed: ${JSON.stringify(message.error)}`)
+        )
+      } else {
+        pending.resolve(message.result ?? {})
+      }
+      return
+    }
+
+    const handlers = this.handlers.get(message.method) ?? []
+    handlers.forEach((handler) => handler(message))
+  }
+
+  rejectPending(error) {
+    this.pending.forEach((pending) => pending.reject(error))
+    this.pending.clear()
   }
 }
 
@@ -282,3 +470,5 @@ function canListenOnPort(port) {
 function delay(ms) {
   return new Promise((resolveDelay) => setTimeout(resolveDelay, ms))
 }
+
+await main()

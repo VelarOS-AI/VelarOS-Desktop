@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -14,8 +16,6 @@ import {
   isFileChangeToolName,
 } from '../../../renderer/src/utils/tool/toolCallSummary.utils'
 import type { ToolCallBlock } from '../../../shared/types'
-
-import '../../../shared/extensions'
 
 function createToolBlock(
   input: Partial<ToolCallBlock> & Pick<ToolCallBlock, 'toolName'>
@@ -224,6 +224,7 @@ test('tool group previews dedupe repeated activity labels', () => {
 
 test('tool summary file-change detection mirrors renderer file change tools', () => {
   // @velaros/workspace kernel transaction tools
+  assert.equal(isFileChangeToolName('velaros_workspace_commit_edit'), true)
   assert.equal(isFileChangeToolName('velaros_workspace_apply_edit'), true)
   assert.equal(isFileChangeToolName('velaros_workspace_rollback'), true)
   assert.equal(isFileChangeToolName('velaros_workspace_run_batch'), true)

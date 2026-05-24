@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict'
+
+import { test } from 'bun:test'
+
+import { detectPlanModePromptHint } from '../../../renderer/src/utils/chat/planModePromptIntent.utils'
+
+test('detectPlanModePromptHint detects plan-like requests', () => {
+  assert.equal(detectPlanModePromptHint('先给我一个计划再开始改代码'), true)
+  assert.equal(detectPlanModePromptHint('please make a plan before editing'), true)
+})
+
+test('detectPlanModePromptHint respects explicit negation', () => {
+  assert.equal(detectPlanModePromptHint('不用计划，直接改'), false)
+  assert.equal(detectPlanModePromptHint('do not use planning, just fix it'), false)
+})

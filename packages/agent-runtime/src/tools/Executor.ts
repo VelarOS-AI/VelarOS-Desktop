@@ -1,9 +1,15 @@
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
-import type {
-  AgentEvent,
-  ChatContextEvidenceRecord,
-  StreamToolResultEffects,
+import {
+  type AgentEvent,
+  type BrowserCaptureScreenshotOptions,
+  type BrowserLoginDetection,
+  type BrowserScreenshotArtifact,
+  type ChatContextEvidenceRecord,
+  type ChatRuntimeEvent,
+  ChatRuntimeEvents,
+  type StreamToolResultEffects,
+  type UserActionCard,
 } from '@velaros/core/types'
 
 import { contextEvidenceLedger } from '../agent/ContextEvidenceLedger'
@@ -18,8 +24,37 @@ import { ToolExecutionPolicy } from './ExecutionPolicy'
 import { resolveToolResultMeta } from './result-effects'
 
 const log = logRuntime.tag('ToolExecutor')
+const AutomaticBrowserScreenshotNetworkIdleMs = 700
+const AutomaticBrowserScreenshotLoginConfidenceThreshold = 0.62
+const BrowserScreenFollowupTools = new Set([
+  'enter_browser_site',
+  'browser_show_page',
+  'browser_get_page_state',
+  'browser_inspect_page',
+  'browser_query_elements',
+  'browser_get_page_diagnostics',
+  'browser_get_element_bounds',
+  'browser_perform_target_action',
+  'browser_navigate_page',
+  'browser_scroll_page',
+  'browser_type_text',
+  'browser_press_key',
+  'browser_move_mouse',
+  'browser_click_coordinates',
+  'browser_wait_for_selector',
+  'browser_set_viewport',
+  'browser_set_page_zoom',
+  'browser_read_page_storage',
+  'browser_evaluate_script',
+  'browser_extract_table',
+  'browser_extract_list',
+  'browser_paginate_extract',
+  'browser_run_recipe_skeleton',
+  'browser_rerun_recipe_from_run',
+])
 
 interface ToolExecutorEvents {
+  emitRuntime(event: ChatRuntimeEvent): void
   emitNotice(event: Extract<AgentEvent, { type: 'notice' }>): void
   emitToolDone(payload: {
     toolCallId: string
@@ -28,6 +63,28 @@ interface ToolExecutorEvents {
     effects?: StreamToolResultEffects
     evidence?: ChatContextEvidenceRecord[]
   }): void
+}
+
+interface ToolResultModelImage {
+  data: string
+  mediaType: 'image/png' | 'image/jpeg'
+  artifact: BrowserScreenshotArtifact
+}
+
+interface BrowserLoginGateMetadata {
+  prompted: boolean
+  approved: boolean
+  reason: string
+  beforePath: string
+  beforeRelativePath: string
+  beforeCapturedAt: number
+  afterPath?: string
+  afterRelativePath?: string
+  afterCapturedAt?: number
+  afterCaptureError?: string
+  cardId?: string
+  decisionMessage?: Nullable<string>
+  detection: BrowserLoginDetection
 }
 
 export interface PendingTool {
@@ -50,6 +107,7 @@ export interface ToolResult {
   result: unknown
   error?: string
   evidence?: ChatContextEvidenceRecord[]
+  modelImage?: ToolResultModelImage
 }
 
 /**
@@ -274,6 +332,17 @@ export class ToolExecutor {
         tool.toolName
       )
       result = { toolCallId: tool.toolCallId, toolName: tool.toolName, result: output }
+      const automaticScreenshot = await this.captureScreenFirstBrowserScreenshot(tool)
+      if (automaticScreenshot) {
+        result = {
+          ...result,
+          result: this.attachAutomaticScreenshotMetadata(
+            result.result,
+            automaticScreenshot.metadata
+          ),
+          modelImage: toOptional(automaticScreenshot.modelImage ? automaticScreenshot.modelImage : undefined),
+        }
+      }
       log.info('tool execute end', {
         name: tool.toolName,
         id: tool.toolCallId,
@@ -351,6 +420,279 @@ export class ToolExecutor {
     }
 
     return finalized
+  }
+
+  private shouldCaptureScreenFirstBrowserScreenshot(tool: PendingTool): boolean {
+    return (
+      this.ctx.browserControlMode === 'screen-first' &&
+      BrowserScreenFollowupTools.has(tool.toolName) &&
+      !!this.ctx.browser?.isActive()
+    )
+  }
+
+  private async captureScreenFirstBrowserScreenshot(tool: PendingTool): Promise<
+    Nullable<{
+      metadata: Record<string, unknown>
+      modelImage?: ToolResultModelImage
+    }>
+  > {
+    if (!this.shouldCaptureScreenFirstBrowserScreenshot(tool)) {
+      return null
+    }
+
+    try {
+      this.events.emitRuntime(ChatRuntimeEvents.phase('capturing-browser-screenshot'))
+      const firstArtifact = await this.ctx.browser!.captureScreenshot(
+        this.buildAutomaticBrowserScreenshotOptions(tool)
+      )
+      const loginGate = await this.maybeWaitForBrowserLogin(firstArtifact)
+      const artifact =
+        loginGate?.approved === true
+          ? await this.capturePostLoginBrowserScreenshot(tool, firstArtifact, loginGate)
+          : firstArtifact
+
+      return {
+        metadata: this.buildAutomaticBrowserScreenshotMetadata(artifact, loginGate),
+        modelImage: toOptional(
+          artifact.modelImage
+            ? {
+                data: artifact.modelImage.data,
+                mediaType: artifact.modelImage.mediaType,
+                artifact,
+              }
+            : undefined
+        ),
+      }
+    } catch (error) {
+      const appError = AppError.from(error)
+      log.warn('automatic browser screenshot failed', {
+        toolName: tool.toolName,
+        code: appError.code,
+      })
+      return {
+        metadata: {
+          ok: false,
+          source: 'screen-first-browser-control',
+          reason: appError.message,
+        },
+      }
+    }
+  }
+
+  private buildAutomaticBrowserScreenshotOptions(
+    tool: PendingTool,
+    suffix?: string
+  ): BrowserCaptureScreenshotOptions {
+    const suffixPart = suffix ? `-${suffix}` : ''
+
+    return {
+      path: `artifacts/screenshots/auto/${this.safeArtifactName(tool.toolName)}${suffixPart}-${Date.now()}.png`,
+      waitForNetworkIdle: AutomaticBrowserScreenshotNetworkIdleMs,
+      waitForDomStable: {
+        stableFrames: 5,
+        sampleIntervalMs: 80,
+        maxWaitMs: 2500,
+      },
+      includeModelImage: {
+        maxWidth: 1280,
+        maxHeight: 900,
+        quality: 72,
+      },
+      annotateElements: {
+        enabled: true,
+        maxElements: 40,
+      },
+      compareWithPrevious: true,
+    }
+  }
+
+  private buildAutomaticBrowserScreenshotMetadata(
+    artifact: BrowserScreenshotArtifact,
+    loginGate: Nullable<BrowserLoginGateMetadata>
+  ): Record<string, unknown> {
+    return {
+      ok: true,
+      source: 'screen-first-browser-control',
+      url: artifact.url,
+      path: artifact.path,
+      relativePath: artifact.relativePath,
+      width: artifact.width,
+      height: artifact.height,
+      bytes: artifact.bytes,
+      capturedAt: artifact.capturedAt,
+      metadata: artifact.metadata,
+      diff: artifact.diff,
+      loginGate,
+      modelImage: artifact.modelImage
+        ? {
+            mediaType: artifact.modelImage.mediaType,
+            width: artifact.modelImage.width,
+            height: artifact.modelImage.height,
+            bytes: artifact.modelImage.bytes,
+            sourceWidth: artifact.modelImage.sourceWidth,
+            sourceHeight: artifact.modelImage.sourceHeight,
+            scale: artifact.modelImage.scale,
+            quality: artifact.modelImage.quality,
+          }
+        : null,
+    }
+  }
+
+  private async capturePostLoginBrowserScreenshot(
+    tool: PendingTool,
+    beforeArtifact: BrowserScreenshotArtifact,
+    loginGate: BrowserLoginGateMetadata
+  ): Promise<BrowserScreenshotArtifact> {
+    try {
+      this.events.emitRuntime(ChatRuntimeEvents.phase('capturing-browser-screenshot'))
+      const artifact = await this.ctx.browser!.captureScreenshot(
+        this.buildAutomaticBrowserScreenshotOptions(tool, 'after-login')
+      )
+
+      loginGate.afterPath = artifact.path
+      loginGate.afterRelativePath = artifact.relativePath
+      loginGate.afterCapturedAt = artifact.capturedAt
+
+      return artifact
+    } catch (error) {
+      const appError = AppError.from(error)
+      loginGate.reason = 'post-login-screenshot-failed'
+      loginGate.afterCaptureError = appError.message
+      log.warn('post-login browser screenshot failed', {
+        code: appError.code,
+      })
+      return beforeArtifact
+    }
+  }
+
+  private async maybeWaitForBrowserLogin(
+    artifact: BrowserScreenshotArtifact
+  ): Promise<Nullable<BrowserLoginGateMetadata>> {
+    const detection = this.readBlockingBrowserLoginDetection(artifact)
+    if (!detection) {
+      return null
+    }
+
+    const base: BrowserLoginGateMetadata = {
+      prompted: false,
+      approved: false,
+      reason: this.ctx.execution ? 'login-detected' : 'execution-context-missing',
+      beforePath: artifact.path,
+      beforeRelativePath: artifact.relativePath,
+      beforeCapturedAt: artifact.capturedAt,
+      detection,
+    }
+
+    if (!this.ctx.execution) {
+      return base
+    }
+
+    const card = this.buildBrowserLoginActionCard(artifact, detection)
+    this.events.emitRuntime(ChatRuntimeEvents.phase('waiting-confirmation'))
+    const decision = await this.ctx.execution.awaitConfirmationDecision(
+      `${card.title}\n\n${card.description}`,
+      this.ctx.abortSignal,
+      {
+        requireManualApproval: true,
+        userActionCards: [card],
+      }
+    )
+
+    return {
+      ...base,
+      prompted: true,
+      approved: decision.approved,
+      reason: decision.approved ? 'user-completed-login' : 'user-skipped-login',
+      cardId: card.id,
+      decisionMessage: decision.message ?? null,
+    }
+  }
+
+  private readBlockingBrowserLoginDetection(
+    artifact: BrowserScreenshotArtifact
+  ): Nullable<BrowserLoginDetection> {
+    const detection = artifact.metadata?.login
+    if (!detection?.requiresLogin) {
+      return null
+    }
+
+    if (detection.confidence < AutomaticBrowserScreenshotLoginConfidenceThreshold) {
+      return null
+    }
+
+    return detection
+  }
+
+  private buildBrowserLoginActionCard(
+    artifact: BrowserScreenshotArtifact,
+    detection: BrowserLoginDetection
+  ): UserActionCard {
+    const createdAt = Date.now()
+    const host = this.describeBrowserHost(artifact.url)
+    const confidence = `${Math.round(detection.confidence * 100)}%`
+    const signals = detection.signals.slice(0, 3).join('、')
+    const signalText = signals ? `检测信号：${signals}。` : detection.reason
+
+    return {
+      id: `user-action-card:browser-login:${this.safeArtifactName(host)}:${createdAt}`,
+      title: '需要登录后继续',
+      description: `我检测到 ${host} 可能停在登录、验证或会话过期页面（置信度 ${confidence}）。请在左侧浏览器完成登录，然后点“已完成登录，继续”。${signalText}`,
+      tone: 'warning',
+      icon: 'warning',
+      blocking: true,
+      actions: [
+        {
+          kind: 'acknowledge',
+          label: '已完成登录，继续',
+          completedLabel: '继续',
+          icon: 'confirm',
+          disableAfterClick: false,
+        },
+        {
+          kind: 'reject',
+          label: '跳过/无法登录',
+          completedLabel: '已跳过',
+          icon: 'reject',
+          disableAfterClick: false,
+          input: {
+            placeholder: '可选：说明无法登录的原因',
+            required: false,
+            maxLength: 500,
+          },
+        },
+      ],
+      createdAt,
+    }
+  }
+
+  private describeBrowserHost(url: string): string {
+    try {
+      const parsed = new URL(url)
+      return parsed.host || parsed.hostname || url
+    } catch {
+      return url || '当前页面'
+    }
+  }
+
+  private attachAutomaticScreenshotMetadata(
+    result: unknown,
+    automaticScreenshot: Record<string, unknown>
+  ): unknown {
+    if (isPlainObject(result)) {
+      return {
+        ...result,
+        automaticScreenshot,
+      }
+    }
+
+    return {
+      result,
+      automaticScreenshot,
+    }
+  }
+
+  private safeArtifactName(toolName: string): string {
+    return toolName.replace(/[^a-z0-9_-]+/gi, '-').slice(0, 80) || 'browser-tool'
   }
 
   private finalizeResult(tool: PendingTool, result: ToolResult): ToolResult {

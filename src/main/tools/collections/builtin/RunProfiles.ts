@@ -46,7 +46,7 @@ const switchRunProfile: VelaTool<SwitchRunProfileInput> = {
       previousProfile,
       activeProfile,
       label,
-      reason: reason ?? null,
+      reason: toNullable(reason),
       message:
         activeProfile === profile
           ? `运行模式已切换为 ${label}；后续模型请求会按该模式调整工具、提示词和运行默认值。`

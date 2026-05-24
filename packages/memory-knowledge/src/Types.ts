@@ -19,6 +19,7 @@ import type {
   MemoryUpsertInput,
   SystemOverview,
   ToolCapabilitySchema,
+  ToolExposurePolicy,
   ToolPermission,
 } from '@velaros/core/types'
 
@@ -129,6 +130,7 @@ export interface VelaTool<TInput extends Record<string, unknown> = Record<string
   schema: z.ZodType<TInput>
   permissions: ToolPermission[]
   capabilities?: ToolCapabilitySchema
+  exposure?: ToolExposurePolicy
   isAvailable?: (ctx: MemoryKnowledgeToolContext) => boolean
   isConcurrencySafe?: (input: TInput) => boolean
   execute: (input: TInput, ctx: MemoryKnowledgeToolContext) => Promise<unknown>

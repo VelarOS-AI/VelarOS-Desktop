@@ -161,6 +161,15 @@ class BrowserToolContext {
             args.abortSignal
           )
         ),
+      setPageZoom: (options) =>
+        this.runWithActiveBrowserRuntime(args, (browserContext) =>
+          args.browserRuntime!.setPageZoom(
+            args.browserSessionId,
+            browserContext,
+            options,
+            args.abortSignal
+          )
+        ),
       readPageStorage: (options) =>
         this.runWithActiveBrowserRuntime(args, (browserContext) =>
           args.browserRuntime!.readPageStorage(

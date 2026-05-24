@@ -58,6 +58,7 @@ import type { ProjectDiscovery } from '../storage/Projects'
 import type { SystemSearchStore } from '../storage/search/Store'
 
 import { DesktopOperator } from './Desktop'
+import type { DesktopPointerDriver } from './DesktopPointer'
 import { DevEnvironmentAnalyzer } from './DevEnvironment'
 import { EnvironmentAnalyzer } from './Environment'
 import { ProjectAnalyzer } from './Project'
@@ -103,7 +104,8 @@ class SystemDomainService {
     shellEnvService: ShellEnvService,
     systemBackgroundTaskStore: BackgroundTasks,
     systemCommandJournalStore: CommandJournal,
-    defaultEditor: DefaultEditorStore
+    defaultEditor: DefaultEditorStore,
+    desktopPointerDriver?: DesktopPointerDriver
   ) {
     // 构造函数只做依赖组合，把具体业务规则下沉到各个专门对象。
     this.workspaceSessions = new WorkspaceSessions(workspaceRootService)
@@ -125,7 +127,8 @@ class SystemDomainService {
     this.desktopOperator = new DesktopOperator(
       integrations,
       configStore,
-      defaultEditor
+      defaultEditor,
+      desktopPointerDriver
     )
     this.environmentAnalyzer = new EnvironmentAnalyzer(
       workspaceRootService,

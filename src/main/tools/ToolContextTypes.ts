@@ -18,6 +18,7 @@ import type {
   AgentSurfaceId,
   AppLocale,
   AutoVerificationMode,
+  BrowserControlMode,
   CapabilityAutoApprovalNotice,
   ChatContextReadEvidenceRequest,
   ChatContextReadEvidenceResult,
@@ -621,6 +622,8 @@ export interface ToolContext {
   developerContext?: LooseOptional<AgentDeveloperContext>
   /** 当前 AI surface；用于隔离场景工具、上下文和 prompt。 */
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
+  /** 浏览器操作优先级：默认结构化代码驱动，或屏幕视觉驱动。 */
+  browserControlMode: BrowserControlMode
   /** 本次执行的模型运行时；后台测试上下文可能不注入。 */
   runtime?: ToolRuntimeApi
   /** 已授予权限集合，ToolRegistry 会据此过滤工具。 */
@@ -661,6 +664,10 @@ export interface ToolContext {
   listToolCategories: (scope?: ToolAvailabilityScope) => ToolCategoryOverview[]
   /** 读取当前启用的工具类别。 */
   getEnabledToolCategories: () => ToolCategoryId[]
+  /** 本轮模型 schema 中真实暴露的工具名；运行模式裁剪后由 agent loop 写入。 */
+  getCurrentVisibleToolNames?: () => string[]
+  /** 写入本轮模型 schema 中真实暴露的工具名。 */
+  setCurrentVisibleToolNames?: (toolNames: string[]) => void
   /** Team 模式下拉起子 Agent；Solo 模式会抛错。 */
   query: (task: string, opts?: SubAgentOptions) => Promise<string>
 }

@@ -3,7 +3,8 @@ import { z } from 'zod'
 import {
   getToolCategoriesForPromptFeatures,
   PluginPromptFeatures,
-} from '@shared/constants/promptFeatures'
+} from '@velaros/core/constants/promptFeatures'
+import { AppError } from '@shared/error'
 import type {
   ChatPromptFeatureId,
   UserActionCard,
@@ -22,7 +23,7 @@ const promptFeatureSchema = z.enum(
 )
 const cardToneSchema = z.enum(['info', 'warning', 'success', 'danger']).default('info')
 const cardIconSchema = z
-  .enum(['info', 'warning', 'plugin', 'tool', 'workspace', 'memory'])
+  .enum(['info', 'warning', 'success', 'danger', 'plugin', 'tool', 'workspace', 'memory'])
   .default('info')
 const actionIconSchema = z
   .enum(['confirm', 'plugin', 'open', 'send', 'reject', 'input', 'tool', 'workspace', 'memory'])
@@ -36,6 +37,7 @@ const actionInputSchema = z
   .optional()
 const formPresetSchema = z.enum(UserActionFormPresetIds)
 const presetCardKindSchema = z.enum(['info', 'plugin', 'form', 'confirm']).default('info')
+const DefaultNonBlockingCardTimeoutMs = 20_000
 const cardActionSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('enable_prompt_features'),
@@ -104,7 +106,9 @@ const userActionCardSchema = z
     title: z.string().trim().min(1).max(80).describe('卡片标题。'),
     description: z.string().trim().min(1).max(240).describe('卡片描述，保持一两句。'),
     tone: cardToneSchema.describe('卡片语义色。'),
-    icon: cardIconSchema.describe('卡片左侧通用图标。'),
+    icon: cardIconSchema.describe(
+      '卡片左侧通用图标，只能是 info、warning、success、danger、plugin、tool、workspace、memory。不要把 action 图标 confirm/reject 填到这里。'
+    ),
     blocking: z
       .boolean()
       .describe(
@@ -116,7 +120,7 @@ const userActionCardSchema = z
       .max(4)
       .default([])
       .describe(
-        '右侧动作按钮列表。可组合开启插件、确认、拒绝、输入提交、表单提交等动作；纯信息卡可为空。'
+        '右侧动作按钮列表。action.kind 只能是 enable_prompt_features、acknowledge、reject、submit_input、submit_form；纯信息卡可为空。'
       ),
     formXml: z
       .string()
@@ -136,10 +140,12 @@ const userActionCardSchema = z
       .min(1000)
       .max(30 * 60 * 1000)
       .optional()
-      .describe('最长显示时间，毫秒；到时自动拒绝并消失。省略表示永久显示。'),
+      .describe(
+        '最长显示时间，毫秒；到时自动消失。blocking=false 且省略时默认 20000；blocking=true 且省略时永久显示。'
+      ),
   })
   .superRefine((value, ctx) => {
-    if (value.blocking && value.actions.length === 0) {
+    if (value.blocking && value.actions.isEmpty) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['actions'],
@@ -182,7 +188,9 @@ const guidedUserActionCardSchema = z
     title: z.string().trim().min(1).max(80).describe('卡片标题。'),
     description: z.string().trim().min(1).max(240).describe('卡片描述，保持一两句。'),
     tone: cardToneSchema.describe('卡片语义色。'),
-    icon: cardIconSchema.describe('卡片左侧通用图标。'),
+    icon: cardIconSchema.describe(
+      '卡片左侧通用图标，只能是 info、warning、success、danger、plugin、tool、workspace、memory。不要把 action 图标 confirm/reject 填到这里。'
+    ),
     blocking: z
       .boolean()
       .describe('是否阻塞当前执行等待用户点击；任务继续依赖该操作时传 true。'),
@@ -191,12 +199,20 @@ const guidedUserActionCardSchema = z
       .min(0)
       .max(4)
       .default([])
-      .describe('右侧动作按钮列表。'),
+      .describe(
+        '右侧动作按钮列表。action.kind 只能是 enable_prompt_features、acknowledge、reject、submit_input、submit_form。'
+      ),
     formPreset: formPresetSchema.optional().describe('内置表单预设；需要表单时配合 submit_form action。'),
-    timeoutMs: z.number().int().min(1000).max(30 * 60 * 1000).optional(),
+    timeoutMs: z
+      .number()
+      .int()
+      .min(1000)
+      .max(30 * 60 * 1000)
+      .optional()
+      .describe('最长显示时间，毫秒；blocking=false 且省略时默认 20000。'),
   })
   .superRefine((value, ctx) => {
-    if (value.blocking && value.actions.length === 0) {
+    if (value.blocking && value.actions.isEmpty) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['actions'],
@@ -235,7 +251,13 @@ const presetUserActionCardSchema = z
     blocking: z.boolean().describe('是否等待用户操作后继续。'),
     formPreset: formPresetSchema.optional().describe('kind=form 时使用的内置表单。'),
     promptFeatures: z.array(promptFeatureSchema).min(1).max(10).optional(),
-    timeoutMs: z.number().int().min(1000).max(30 * 60 * 1000).optional(),
+    timeoutMs: z
+      .number()
+      .int()
+      .min(1000)
+      .max(30 * 60 * 1000)
+      .optional()
+      .describe('最长显示时间，毫秒；blocking=false 且省略时默认 20000。'),
   })
   .superRefine((value, ctx) => {
     if (value.kind === 'form' && !value.formPreset) {
@@ -323,8 +345,8 @@ function buildUserActionCards(input: ShowUserActionCardsInput): BuildUserActionC
 
   for (const [index, card] of input.cards.entries()) {
     const formResult = buildCardForm({
-      formXml: card.formXml ?? null,
-      formPreset: card.formPreset ?? null,
+      formXml: toNullable(card.formXml),
+      formPreset: toNullable(card.formPreset),
     })
     if (!formResult.ok) {
       return formResult
@@ -339,7 +361,7 @@ function buildUserActionCards(input: ShowUserActionCardsInput): BuildUserActionC
       blocking: card.blocking,
       actions: card.actions,
       form: formResult.form,
-      timeoutMs: card.timeoutMs,
+      timeoutMs: card.timeoutMs ?? (card.blocking ? undefined : DefaultNonBlockingCardTimeoutMs),
       createdAt,
     })
   }
@@ -356,15 +378,15 @@ function buildConfirmationMessage(cards: UserActionCard[]): string {
 }
 
 function normalizeResultValues(value: unknown): Record<string, UserActionFormValue> | undefined {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+  if (!isPlainObject(value)) {
     return undefined
   }
 
   const entries = Object.entries(value).flatMap(([key, item]): Array<[string, UserActionFormValue]> => {
-    if (typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean') {
+    if (isString(item) || isNumber(item) || isBoolean(item)) {
       return [[key, item]]
     }
-    if (Array.isArray(item) && item.every((entry) => typeof entry === 'string')) {
+    if (isArray(item) && item.every((entry) => isString(entry))) {
       return [[key, item]]
     }
     return []
@@ -380,29 +402,30 @@ function readActionCardResults(message: Nullable<string>): UserActionCardResult[
 
   try {
     const parsed = JSON.parse(message) as { userActionCardResults?: unknown }
-    return Array.isArray(parsed.userActionCardResults)
+    return isArray(parsed.userActionCardResults)
       ? parsed.userActionCardResults.flatMap((item): UserActionCardResult[] => {
-          if (!item || typeof item !== 'object') {
+          if (!isPlainObject(item)) {
             return []
           }
           const record = item as Partial<UserActionCardResult>
-          return typeof record.cardId === 'string' &&
-            typeof record.actionKind === 'string' &&
-            typeof record.approved === 'boolean'
+          return isString(record.cardId) &&
+            isString(record.actionKind) &&
+            isBoolean(record.approved)
             ? [
                 {
                   cardId: record.cardId,
                   actionKind: record.actionKind,
                   approved: record.approved,
-                  message: typeof record.message === 'string' ? record.message : undefined,
+                  message: isString(record.message) ? record.message : undefined,
                   values: normalizeResultValues(record.values),
-                  timedOut: record.timedOut === true,
+                  timedOut: !!record.timedOut,
                 },
               ]
             : []
         })
       : []
-  } catch {
+  } catch (error) {
+    Log.tag('show_user_action_cards').warn('解析用户动作卡片结果失败', { error: String(error) })
     return []
   }
 }
@@ -504,7 +527,8 @@ function normalizeGuidedUserActionCards(
 }
 
 const showUserActionCardsDescription =
-  '展示一组通用用户动作卡片。每张卡有标题、描述、语义色、图标、actions、blocking 和可选 timeoutMs。' +
+  '展示一组通用用户动作卡片。每张卡有标题、描述、语义色、图标、actions、blocking 和可选 timeoutMs；非阻塞卡未传 timeoutMs 时默认 20 秒后自动消失。' +
+  '明确枚举：tone=info|warning|success|danger；card.icon=info|warning|success|danger|plugin|tool|workspace|memory；action.kind=enable_prompt_features|acknowledge|reject|submit_input|submit_form；action.icon=confirm|plugin|open|send|reject|input|tool|workspace|memory。' +
   '需要收集结构化需求时，可传 formPreset 或 formXml，并配合 submit_form action 渲染表单。' +
   `formPreset 可选：${UserActionFormPresetIds.join('、')}。` +
   '表单 XML 规则：<form layout="stack|grid" submitLabel="提交"><field id="goal" type="textarea" label="目标" required="true" /></form>；' +
@@ -523,7 +547,7 @@ const showUserActionCards: VelaTool<ShowUserActionCardsInput> = {
     },
     guided: {
       description:
-        '展示结构化用户动作卡片组，支持常用按钮、插件开启和内置 formPreset 表单；不暴露自定义 XML。需要 raw XML 时先切换到 expert。',
+        '展示结构化用户动作卡片组，支持常用按钮、插件开启和内置 formPreset 表单；action.kind 只能用 enable_prompt_features、acknowledge、reject、submit_input、submit_form。不暴露自定义 XML，需要 raw XML 时先切换到 expert。',
       schema: guidedUserActionCardsSchema,
       normalize: normalizeGuidedUserActionCards,
     },
@@ -552,7 +576,10 @@ const showUserActionCards: VelaTool<ShowUserActionCardsInput> = {
 
     if (!blockingCards.isEmpty) {
       if (!ctx.execution) {
-        throw new Error('show_user_action_cards blocking=true 需要可暂停的 execution 上下文。')
+        throw new AppError(
+          'EXECUTION_CONTEXT_MISSING',
+          'show_user_action_cards blocking=true 需要可暂停的 execution 上下文。'
+        )
       }
 
       const decision = await ctx.execution.awaitConfirmationDecision(

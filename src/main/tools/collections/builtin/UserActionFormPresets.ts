@@ -199,7 +199,7 @@ const UserActionFormPresets = {
 } satisfies Record<UserActionFormPresetId, UserActionForm>
 
 function getUserActionFormPreset(id: string): Nullable<UserActionForm> {
-  return (UserActionFormPresets as Partial<Record<string, UserActionForm>>)[id] ?? null
+  return toNullable((UserActionFormPresets as Partial<Record<string, UserActionForm>>)[id])
 }
 
 export { getUserActionFormPreset, UserActionFormPresetIds }

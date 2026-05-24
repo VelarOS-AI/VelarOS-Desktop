@@ -46,6 +46,8 @@ export const workspaceInspectTools = {
  */
 export const workspaceEditTools = {
   velaros_workspace_prepare_edit: workspaceKernelTools.velaros_workspace_prepare_edit,
+  velaros_workspace_amend_edit: workspaceKernelTools.velaros_workspace_amend_edit,
+  velaros_workspace_commit_edit: workspaceKernelTools.velaros_workspace_commit_edit,
   velaros_workspace_apply_edit: workspaceKernelTools.velaros_workspace_apply_edit,
   velaros_workspace_validate: workspaceKernelTools.velaros_workspace_validate,
   velaros_workspace_rollback: workspaceKernelTools.velaros_workspace_rollback,

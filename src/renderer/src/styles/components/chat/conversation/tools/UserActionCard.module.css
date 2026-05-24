@@ -1,19 +1,76 @@
 @reference "../../../../../index.css";
 
-.card :global(.velar-action-card-body) {
-  align-items: flex-start;
+.cardFrame {
+  --dismiss-button-size: 20px;
+
+  position: relative;
+  width: 100%;
+  max-width: 760px;
+  overflow: visible;
 }
 
-.card :global(.velar-action-card-title),
-.card :global(.velar-action-card-description) {
+.card.card:global(.velar-action-card-chromeless) {
+  background: #ffffff;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.dismissButton {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--dismiss-button-size);
+  height: var(--dismiss-button-size);
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(17, 17, 17, 0.04);
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    color 0.16s ease;
+}
+
+.dismissButton:hover {
+  background: rgba(17, 17, 17, 0.08);
+  color: var(--text-primary);
+}
+
+.dismissButton:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.card :global(.velar-action-card-body) {
+  align-items: center;
+}
+
+.card :global(.velar-action-card-title) {
   overflow: visible;
   text-overflow: clip;
   white-space: normal;
   overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 
-.card :global(.velar-action-card-title) {
-  line-height: 1.35;
+.card :global(.velar-action-card-description) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.card:hover :global(.velar-action-card-description),
+.card:focus-within :global(.velar-action-card-description) {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .inputPanel {
@@ -21,12 +78,21 @@
   margin-top: 8px;
 }
 
-.inputTextarea {
-  min-height: 68px;
+.inputLine {
+  width: 100%;
 }
 
 .inputActions {
   @apply flex items-center justify-end gap-1.5;
+}
+
+.actionTextButton,
+.inputTextButton {
+  min-width: 48px;
+  justify-content: center;
+  font-weight: 650;
+  text-align: center;
+  white-space: nowrap;
 }
 
 .formStack,
@@ -129,6 +195,10 @@
   animation-name: user-action-timeout-fill;
   animation-timing-function: linear;
   animation-fill-mode: forwards;
+}
+
+.timeoutFillPaused {
+  animation-play-state: paused;
 }
 
 @keyframes user-action-timeout-fill {

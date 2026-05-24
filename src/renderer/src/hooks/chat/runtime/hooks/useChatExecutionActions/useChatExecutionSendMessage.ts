@@ -241,6 +241,7 @@ export function useChatExecutionSendMessage({
       model: currentSession.selectedModel || undefined,
       maxSteps: submission.maxSteps,
       promptFeatures: submission.promptFeatures,
+      browserControlMode: submission.browserControlMode,
       orchestratorMode: submission.orchestratorMode,
       selectedSkillIds: submission.selectedSkillIds,
       toolSurfaceProfile: submission.toolSurfaceProfile,

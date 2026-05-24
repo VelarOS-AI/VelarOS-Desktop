@@ -4,8 +4,8 @@ import { gitHistoryTools } from './GitHistory'
 /**
  * general 分类下的富输出工具。
  *
- * 注：get_git_commits 物理上属于这个集合，但经由 ToolCategoryOverrides
- * 将其有效归属到 workspace-inspect 分类。
+ * 注：get_git_commits 物理上属于这个集合，但核心 ToolMetadataCatalog 会将其有效归属到
+ * workspace-inspect 分类。
  */
 export const richOutputTools = {
   /** 生成可在对话中展示的富文本/文件产物。 */

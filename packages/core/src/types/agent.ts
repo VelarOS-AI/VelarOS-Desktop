@@ -43,6 +43,8 @@ export type ChatPromptFeatureId =
   | 'browser'
   | 'widget'
 
+export type BrowserControlMode = 'code-first' | 'screen-first'
+
 export type AgentDeveloperContext = 'self-iteration-workbench' | 'memory-manager'
 
 export type AgentSurfaceId =
@@ -175,8 +177,8 @@ export interface StreamTurnContextPayload {
   messages: DebugModelMessage[]
   allowedTools: string[]
   enabledToolCategories: ToolCategoryId[]
-  toolSchemaTelemetry?: Nullable<ToolSchemaTelemetryPayload>
-  runProfileTelemetry?: Nullable<RunProfileTelemetryPayload>
+  toolSchemaTelemetry?: LooseOptional<ToolSchemaTelemetryPayload>
+  runProfileTelemetry?: LooseOptional<RunProfileTelemetryPayload>
 }
 
 export interface StreamAssistantRawPayload {
@@ -304,6 +306,7 @@ export interface AgentConfig {
   permissionApprovalMode?: SessionPermissionApprovalMode
   grantedPermissions?: ToolPermission[]
   promptFeatures?: ChatPromptFeatureId[]
+  browserControlMode?: BrowserControlMode
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId
   windowId?: number

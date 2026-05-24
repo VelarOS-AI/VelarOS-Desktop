@@ -24,21 +24,34 @@
 - `src/main/tools/ToolCollections.ts`
 - `src/main/tools/ToolTypes.ts`
 - `src/main/tools/ToolContextTypes.ts`
-- `packages/agent-runtime/src/tools/catalog.ts`
+- `packages/core/src/constants/toolCategories.ts`
+- `packages/core/src/constants/toolMetadataCatalog.ts`
+- `packages/core/src/constants/promptFeatures.ts`
 - `packages/agent-runtime/src/tools/registry.ts`
 - `packages/agent-runtime/src/tools/ExecutionPolicy.ts`
 - `packages/agent-runtime/src/tools/Executor.ts`
 
 ## 工具来源
 
-| 分类 | 来源 |
-| --- | --- |
-| general / widget / rich output | `src/main/tools/collections/**` |
-| browser | `packages/browser-tools/src/Collection.ts` |
+| 分类                                    | 来源                                         |
+| --------------------------------------- | -------------------------------------------- |
+| general / widget / rich output          | `src/main/tools/collections/**`              |
+| browser                                 | `packages/browser-tools/src/Collection.ts`   |
 | workspace inspect/edit/execute/refactor | `packages/workspace-tools/src/Collection.ts` |
-| system-control | `packages/system-tools/src/Collection.ts` |
-| memory / knowledge / recall | `packages/memory-knowledge/src/**Tools.ts` |
-| office | `packages/office-tools/src/index.ts` |
+| system-control                          | `packages/system-tools/src/Collection.ts`    |
+| memory / knowledge / recall             | `packages/memory-knowledge/src/**Tools.ts`   |
+| office                                  | `packages/office-tools/src/index.ts`         |
+
+## 统一配置源头
+
+工具系统的“配置表”不再分散在 main、runtime、renderer 各处：
+
+- 分类、默认启用项和 workspace 虚拟 bundle：`packages/core/src/constants/toolCategories.ts`。
+- 工具暴露优先级、profile 裁剪、renderer 图标语义、专用 render、prompt feature gate、事务/写副作用编排标记：`packages/core/src/constants/toolMetadataCatalog.ts`。
+- Prompt Feature manifest、Office 子 feature、feature -> category 映射、category -> 默认 feature 映射：`packages/core/src/constants/promptFeatures.ts`。
+- Workspace 工具名：`packages/core/src/constants/workspaceToolNames.ts`。
+
+`src/shared/constants/**` 只能作为 renderer 兼容出口或展示层派生，不再成为第二套配置事实。新增工具时，工具实现仍放在对应 collection/package；但凡涉及“模型是否看见、如何排序裁剪、用什么图标/卡片展示、受哪个 prompt feature gate 控制”，先维护 core metadata。
 
 ## 注册流程
 
@@ -92,6 +105,8 @@ ToolRegistry.toAiTools(ctx, allowList)
   -> category available
   -> system enabled
   -> role/profile allow list
+  -> core metadata exposure priority / maxToolCount 裁剪
+  -> prompt feature gate
   -> granted permissions
   -> tool.isAvailable(ctx)
 ```
@@ -99,7 +114,8 @@ ToolRegistry.toAiTools(ctx, allowList)
 ## 扩展点
 
 - 新增工具：在对应 package 或 main collection 定义 schema/execute/permission，并加入 `ToolCollectionsByCategory`。
-- 新增分类：改 `packages/agent-runtime/src/tools/catalog.ts`、`ToolCollections.ts`、角色策略和测试。
+- 新增分类：改 `packages/core/src/constants/toolCategories.ts`、必要的 `toolMetadataCatalog.ts`、`ToolCollections.ts`、角色策略和测试。
+- 新增工具展示/裁剪语义：优先改 `packages/core/src/constants/toolMetadataCatalog.ts`，不要在 renderer 或 runtime 再加硬编码名单。
 - 新增工具上下文能力：改 `src/main/agent/context/ToolContext.ts` 和对应 `*Tools.ts` helper。
 
 ## 工具说明规范

@@ -1,6 +1,7 @@
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowSquareOutIcon,
+  CheckCircleIcon,
   CheckIcon,
   DatabaseIcon,
   FolderOpenIcon,
@@ -10,10 +11,12 @@ import {
   PuzzlePieceIcon,
   WarningCircleIcon,
   WrenchIcon,
+  XCircleIcon,
   XIcon,
 } from '@phosphor-icons/react'
 
 import {
+  Button,
   Checkbox,
   Input,
   Label,
@@ -37,23 +40,15 @@ import type {
   UserActionFormFieldType,
   UserActionFormValue,
 } from '@shared/types'
+import { normalizePromptFeatures as normalizeKnownPromptFeatures } from '@shared/constants/promptFeatures'
+import { useTimerScope } from '@hooks/generic'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/tools/UserActionCard.module.css'
 
 const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'
 const CompletedActionStoragePrefix = 'velaros:user-action-card-completed:'
-const PluginPromptFeatureIds = new Set<ChatPromptFeatureId>([
-  'office',
-  'office-document',
-  'office-spreadsheet',
-  'office-presentation',
-  'office-pdf-convert',
-  'office-pdf-edit',
-  'office-latex-pdf',
-  'browser',
-  'widget',
-])
+const DefaultNonBlockingCardTimeoutMs = 20_000
 
 type ActionCardTone = 'neutral' | 'info' | 'success' | 'warning' | 'error'
 type UserActionResolution = {
@@ -86,26 +81,26 @@ const UserActionFormFieldTypes = new Set<UserActionFormFieldType>([
 ])
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
+  return isPlainObject(value)
 }
 
 function getFormFields(form: LooseOptional<UserActionForm>): UserActionFormField[] {
-  const fields = (form as { fields?: unknown } | null | undefined)?.fields
-  if (!Array.isArray(fields)) {
+  const fields = (form as LooseOptional<{ fields?: unknown }>)?.fields
+  if (!isArray(fields)) {
     return []
   }
 
   return fields.filter(
     (field): field is UserActionFormField =>
       isRecord(field) &&
-      typeof field.id === 'string' &&
-      typeof field.label === 'string' &&
+      isString(field.id) &&
+      isString(field.label) &&
       UserActionFormFieldTypes.has(field.type as UserActionFormFieldType)
   )
 }
 
 function stringifyDefaultValue(value: LooseOptional<UserActionFormValue>): string {
-  if (typeof value === 'string' || typeof value === 'number') {
+  if (isString(value) || isNumber(value)) {
     return String(value)
   }
 
@@ -113,11 +108,11 @@ function stringifyDefaultValue(value: LooseOptional<UserActionFormValue>): strin
 }
 
 function booleanDefaultValue(value: LooseOptional<UserActionFormValue>): boolean {
-  return typeof value === 'boolean' ? value : false
+  return isBoolean(value) ? value : false
 }
 
 function arrayDefaultValue(value: LooseOptional<UserActionFormValue>): string[] {
-  return Array.isArray(value) ? value : []
+  return isArray(value) ? value : []
 }
 
 function buildInitialFormValues(form: LooseOptional<UserActionForm>): FormDraftValues {
@@ -144,21 +139,21 @@ function normalizeFieldValue(
   value: LooseOptional<FormDraftValue>
 ): Nullable<UserActionFormValue> {
   if (field.type === 'checkbox') {
-    return value === true
+    return isBoolean(value) ? value : false
   }
   if (field.type === 'checkboxes') {
-    return Array.isArray(value) ? value : []
+    return isArray(value) ? value : []
   }
   if (field.type === 'number') {
-    const text = typeof value === 'string' ? value.trim() : ''
+    const text = trimmedStringOrEmpty(value)
     if (text.isBlank) {
       return ''
     }
-    const parsed = Number(text)
+    const parsed = +text
     return Number.isFinite(parsed) ? parsed : null
   }
 
-  return typeof value === 'string' ? value.trim() : ''
+  return trimmedStringOrEmpty(value)
 }
 
 function validateUserActionForm(
@@ -173,22 +168,22 @@ function validateUserActionForm(
     const draftValue = draft[field.id]
     const normalized = normalizeFieldValue(field, draftValue)
     const isEmpty =
-      normalized === null ||
-      (typeof normalized === 'string' && normalized.isBlank) ||
-      (Array.isArray(normalized) && normalized.isEmpty) ||
-      (field.type === 'checkbox' && field.required && normalized !== true)
+      isNull(normalized) ||
+      (isString(normalized) && normalized.isBlank) ||
+      (isArray(normalized) && normalized.isEmpty) ||
+      (field.type === 'checkbox' && field.required && !normalized)
 
     if (field.required && isEmpty) {
       errors[field.id] = t('userActionForm.requiredError')
       return
     }
     if (field.type === 'number') {
-      const raw = typeof draftValue === 'string' ? draftValue.trim() : ''
-      if (!raw.isBlank && normalized === null) {
+      const raw = trimmedStringOrEmpty(draftValue)
+      if (!raw.isBlank && isNull(normalized)) {
         errors[field.id] = t('userActionForm.invalidNumber')
         return
       }
-      if (typeof normalized === 'number') {
+      if (isNumber(normalized)) {
         if (isNumber(field.min) && normalized < field.min) {
           errors[field.id] = t('userActionForm.minNumber', { min: field.min })
           return
@@ -202,14 +197,14 @@ function validateUserActionForm(
     if (
       (field.type === 'text' || field.type === 'textarea') &&
       isNumber(field.maxLength) &&
-      typeof normalized === 'string' &&
+      isString(normalized) &&
       normalized.length > field.maxLength
     ) {
       errors[field.id] = t('userActionForm.maxLength', { max: field.maxLength })
       return
     }
 
-    if (normalized !== null) {
+    if (isPresent(normalized)) {
       values[field.id] = normalized
     }
   })
@@ -218,13 +213,15 @@ function validateUserActionForm(
 }
 
 function normalizePromptFeatures(features: readonly string[]): ChatPromptFeatureId[] {
-  return features.filter((feature): feature is ChatPromptFeatureId =>
-    PluginPromptFeatureIds.has(feature as ChatPromptFeatureId)
-  )
+  return normalizeKnownPromptFeatures(features as readonly ChatPromptFeatureId[])
 }
 
 function renderCardIcon(icon: UserActionCardIcon): ReactElement {
   switch (icon) {
+    case 'success':
+      return <CheckCircleIcon size={17} weight="bold" />
+    case 'danger':
+      return <XCircleIcon size={17} weight="bold" />
     case 'warning':
       return <WarningCircleIcon size={17} weight="bold" />
     case 'plugin':
@@ -260,10 +257,7 @@ function getDefaultActionIcon(action: UserActionCardAction): UserActionCardActio
   }
 }
 
-function renderActionIcon(
-  action: UserActionCardAction,
-  completed: boolean
-): ReactElement {
+function renderActionIcon(action: UserActionCardAction, completed: boolean): ReactElement {
   if (completed) {
     return <CheckIcon size={15} weight="bold" />
   }
@@ -293,6 +287,25 @@ function renderActionIcon(
   }
 }
 
+function shouldRenderTextAction(action: UserActionCardAction): boolean {
+  return action.kind === 'acknowledge' || action.kind === 'reject'
+}
+
+function getTextActionLabel(action: UserActionCardAction, t: Translate): string {
+  if (action.label.trim()) {
+    return action.label
+  }
+
+  if (action.kind === 'acknowledge') {
+    return t('common.approve')
+  }
+  if (action.kind === 'reject') {
+    return t('common.reject')
+  }
+
+  return action.label
+}
+
 function normalizeTone(tone: UserActionCardTone): ActionCardTone {
   return tone === 'danger' ? 'error' : tone
 }
@@ -308,9 +321,7 @@ function shouldDisableAfterCompletion(
   card: Extract<ContentBlock, { type: 'user-action-card' }>['card'],
   action: UserActionCardAction
 ): boolean {
-  return (
-    action.disableAfterClick === true || (action.kind === 'enable_prompt_features' && card.blocking)
-  )
+  return !!action.disableAfterClick || (action.kind === 'enable_prompt_features' && card.blocking)
 }
 
 function buildActionCompletionKey(
@@ -329,7 +340,8 @@ function isActionCompleted(key: string): boolean {
 
   try {
     return window.localStorage.getItem(`${CompletedActionStoragePrefix}${key}`) === '1'
-  } catch {
+  } catch (error) {
+    Log.tag('UserActionCard').debug('读取动作卡完成状态失败', { error })
     return false
   }
 }
@@ -338,17 +350,17 @@ function markActionCompleted(key: string): void {
   completedActionKeys.add(key)
   try {
     window.localStorage.setItem(`${CompletedActionStoragePrefix}${key}`, '1')
-  } catch {
-    // localStorage may be unavailable in restricted renderer contexts; the in-memory guard remains.
+  } catch (error) {
+    Log.tag('UserActionCard').debug('写入动作卡完成状态失败，仅保留内存状态', { error })
   }
 }
 
 function optionalString(value: unknown): string | undefined {
-  return typeof value === 'string' && !value.isBlank ? value : undefined
+  return isString(value) && !value.isBlank ? value : undefined
 }
 
 function optionalBoolean(value: unknown): boolean | undefined {
-  return typeof value === 'boolean' ? value : undefined
+  return isBoolean(value) ? value : undefined
 }
 
 function normalizeActionIcon(value: unknown): UserActionCardActionIcon | undefined {
@@ -364,7 +376,7 @@ function normalizeActionIcon(value: unknown): UserActionCardActionIcon | undefin
     'memory',
   ])
 
-  return typeof value === 'string' && icons.has(value as UserActionCardActionIcon)
+  return isString(value) && icons.has(value as UserActionCardActionIcon)
     ? (value as UserActionCardActionIcon)
     : undefined
 }
@@ -404,10 +416,8 @@ function normalizeUserActionCardAction(value: unknown): Nullable<UserActionCardA
       return {
         ...base,
         kind: 'enable_prompt_features',
-        promptFeatures: Array.isArray(value.promptFeatures)
-          ? value.promptFeatures.filter(
-              (feature): feature is string => typeof feature === 'string'
-            )
+        promptFeatures: isArray(value.promptFeatures)
+          ? value.promptFeatures.filter((feature): feature is string => isString(feature))
           : [],
       }
     case 'acknowledge':
@@ -429,7 +439,7 @@ function getCardActions(
   const rawCard = card as typeof card & {
     actions?: unknown
   }
-  const rawActions = Array.isArray(rawCard.actions) ? rawCard.actions : []
+  const rawActions = isArray(rawCard.actions) ? rawCard.actions : []
 
   return rawActions.flatMap((action) => {
     const normalizedAction = normalizeUserActionCardAction(action)
@@ -489,7 +499,7 @@ function UserActionFormFields({
                 size="sm"
                 className={styles.formTextarea}
                 disabled={disabled}
-                value={typeof value === 'string' ? value : ''}
+                value={isString(value) ? value : ''}
                 maxLength={field.maxLength}
                 placeholder={field.placeholder}
                 aria-invalid={!!error}
@@ -508,7 +518,7 @@ function UserActionFormFields({
                 id={id}
                 size="sm"
                 disabled={disabled}
-                value={typeof value === 'string' && !value.isBlank ? value : undefined}
+                value={isString(value) && !value.isBlank ? value : undefined}
                 placeholder={field.placeholder ?? t('userActionForm.selectPlaceholder')}
                 options={field.options ?? []}
                 onChange={(next) => onChange(field.id, next)}
@@ -524,7 +534,7 @@ function UserActionFormFields({
               {label}
               <RadioGroup
                 className={styles.formOptionGroup}
-                value={typeof value === 'string' ? value : ''}
+                value={isString(value) ? value : ''}
                 disabled={disabled}
                 onValueChange={(next) => onChange(field.id, next)}
               >
@@ -552,7 +562,7 @@ function UserActionFormFields({
                 <Checkbox
                   id={id}
                   size="sm"
-                  checked={value === true}
+                  checked={isBoolean(value) ? value : false}
                   disabled={disabled}
                   onCheckedChange={(next) => onChange(field.id, next)}
                 />
@@ -572,7 +582,7 @@ function UserActionFormFields({
         }
 
         if (field.type === 'checkboxes') {
-          const selectedValues = Array.isArray(value) ? value : []
+          const selectedValues = isArray(value) ? value : []
 
           return (
             <div key={field.id} className={styles.formField}>
@@ -599,9 +609,7 @@ function UserActionFormFields({
                       <span className={styles.formOptionText}>
                         <span className={styles.formOptionLabel}>{option.label}</span>
                         {option.description ? (
-                          <span className={styles.formOptionDescription}>
-                            {option.description}
-                          </span>
+                          <span className={styles.formOptionDescription}>{option.description}</span>
                         ) : null}
                       </span>
                     </div>
@@ -622,7 +630,7 @@ function UserActionFormFields({
               type="text"
               inputMode={field.type === 'number' ? 'decimal' : undefined}
               disabled={disabled}
-              value={typeof value === 'string' ? value : ''}
+              value={isString(value) ? value : ''}
               maxLength={field.maxLength}
               placeholder={field.placeholder}
               aria-invalid={!!error}
@@ -650,6 +658,7 @@ export function UserActionCard({
   sessionId: string
 }): Nullable<ReactElement> {
   const { t } = useI18n()
+  const timers = useTimerScope('UserActionCard')
   const card = block.card
   const actionEntries = useMemo<UserActionEntry[]>(
     () =>
@@ -659,11 +668,12 @@ export function UserActionCard({
       })),
     [card, sessionId]
   )
-  const [completedActionKey, setCompletedActionKey] = useState<Nullable<string>>(
-    () =>
+  const [completedActionKey, setCompletedActionKey] = useState<Nullable<string>>(() =>
+    toNullable(
       actionEntries.find(
         (entry) => shouldDisableAfterCompletion(card, entry.action) && isActionCompleted(entry.key)
-      )?.key ?? null
+      )?.key
+    )
   )
   const [pendingActionKey, setPendingActionKey] = useState<Nullable<string>>(null)
   const [inputActionKey, setInputActionKey] = useState<Nullable<string>>(null)
@@ -675,15 +685,26 @@ export function UserActionCard({
   const [hidden, setHidden] = useState(false)
   const completedActionKeyRef = useRef(completedActionKey)
   const pendingActionKeyRef = useRef<Nullable<string>>(pendingActionKey)
+  const timeoutRemainingMsRef = useRef<Nullable<number>>(null)
+  const timeoutStartedAtRef = useRef<Nullable<number>>(null)
   const settledRef = useRef(false)
-  const activeInputEntry = actionEntries.find((entry) => entry.key === inputActionKey) ?? null
-  const completedEntry = actionEntries.find((entry) => entry.key === completedActionKey) ?? null
+  const activeInputEntry = toNullable(actionEntries.find((entry) => entry.key === inputActionKey))
+  const completedEntry = toNullable(actionEntries.find((entry) => entry.key === completedActionKey))
+  const shouldShowCardActions = !activeInputEntry && !actionEntries.isEmpty
+  const effectiveTimeoutMs =
+    card.timeoutMs && card.timeoutMs > 0
+      ? card.timeoutMs
+      : card.blocking
+        ? undefined
+        : DefaultNonBlockingCardTimeoutMs
+  const [timeoutPaused, setTimeoutPaused] = useState(false)
 
   useEffect(() => {
-    const nextCompletedActionKey =
+    const nextCompletedActionKey = toNullable(
       actionEntries.find(
         (entry) => shouldDisableAfterCompletion(card, entry.action) && isActionCompleted(entry.key)
-      )?.key ?? null
+      )?.key
+    )
     completedActionKeyRef.current = nextCompletedActionKey
     setCompletedActionKey(nextCompletedActionKey)
     setInputActionKey(null)
@@ -691,6 +712,7 @@ export function UserActionCard({
     setFormValues(buildInitialFormValues(card.form))
     setFormErrors({})
     setHidden(false)
+    setTimeoutPaused(false)
     settledRef.current = !!nextCompletedActionKey
   }, [actionEntries, card])
 
@@ -703,14 +725,27 @@ export function UserActionCard({
   }, [pendingActionKey])
 
   useEffect(() => {
-    if (!card.timeoutMs || card.timeoutMs <= 0) {
+    timeoutRemainingMsRef.current = toNullable(effectiveTimeoutMs)
+    timeoutStartedAtRef.current = null
+    setTimeoutPaused(false)
+  }, [card.id, effectiveTimeoutMs])
+
+  useEffect(() => {
+    if (!effectiveTimeoutMs || effectiveTimeoutMs <= 0 || timeoutPaused || settledRef.current) {
       return undefined
     }
 
-    const timer = window.setTimeout(() => {
+    const remainingMs = timeoutRemainingMsRef.current ?? effectiveTimeoutMs
+    if (remainingMs <= 0) {
+      return undefined
+    }
+
+    timeoutStartedAtRef.current = window.performance.now()
+    const timer = timers.after(remainingMs, () => {
       if (settledRef.current || pendingActionKeyRef.current) {
         return
       }
+      timeoutRemainingMsRef.current = 0
       settledRef.current = true
       setHidden(true)
       void onActionComplete?.({
@@ -720,15 +755,20 @@ export function UserActionCard({
         timedOut: true,
       })
       onDismiss?.()
-    }, card.timeoutMs)
+    })
 
-    return () => window.clearTimeout(timer)
-  }, [card.id, card.timeoutMs, onActionComplete, onDismiss])
+    return () => {
+      timer.cancel()
+      const startedAt = timeoutStartedAtRef.current
+      if (!settledRef.current && isNotNull(startedAt)) {
+        const elapsedMs = window.performance.now() - startedAt
+        timeoutRemainingMsRef.current = Math.max(0, remainingMs - elapsedMs)
+      }
+      timeoutStartedAtRef.current = null
+    }
+  }, [card.id, effectiveTimeoutMs, timeoutPaused, onActionComplete, onDismiss, timers])
 
-  const finishAction = (
-    entry: UserActionEntry,
-    resolution: UserActionResolution
-  ): void => {
+  const finishAction = (entry: UserActionEntry, resolution: UserActionResolution): void => {
     if (shouldDisableAfterCompletion(card, entry.action)) {
       markActionCompleted(entry.key)
     }
@@ -742,6 +782,9 @@ export function UserActionCard({
     void Promise.resolve(onActionComplete?.(resolution)).finally(() => {
       pendingActionKeyRef.current = null
       setPendingActionKey(null)
+      if (resolution.actionKind === 'reject') {
+        onDismiss?.()
+      }
     })
   }
 
@@ -780,7 +823,7 @@ export function UserActionCard({
 
     const inputConfig =
       action.kind === 'submit_input' || action.kind === 'reject' ? action.input : undefined
-    if (inputConfig && message === undefined) {
+    if (inputConfig && isUndefined(message)) {
       setInputActionKey(entry.key)
       setInputValue('')
       return
@@ -842,125 +885,160 @@ export function UserActionCard({
   }
 
   return (
-    <ActionCard
-      className={`velar-action-card-chromeless ${styles.card}`}
-      tone={selectCardTone(card)}
-      icon={renderCardIcon(card.icon)}
-      title={card.title}
-      description={
-        completedEntry?.action.completedDescription ?? card.description
-      }
-      actions={
-        !actionEntries.isEmpty || onDismiss ? (
-          <>
-            {actionEntries.map((entry) => {
-              const { action } = entry
-              const isCompleted = completedActionKey === entry.key
-              const buttonDisabled =
-                disabled ||
-                !!pendingActionKey ||
-                (action.kind === 'enable_prompt_features' &&
-                  normalizePromptFeatures(action.promptFeatures).isEmpty) ||
-                (isCompleted && shouldDisableAfterCompletion(card, action))
-
-              return (
-                <ActionCardIconButton
-                  key={entry.key}
-                  label={isCompleted && action.completedLabel ? action.completedLabel : action.label}
-                  disabled={buttonDisabled}
-                  tone={action.kind === 'reject' ? 'danger' : 'default'}
-                  onClick={() => submitAction(entry)}
-                >
-                  {renderActionIcon(action, isCompleted)}
-                </ActionCardIconButton>
-              )
-            })}
-            {onDismiss ? (
-              <ActionCardIconButton
-                label={t('sessionStickyDock.dismissAria')}
-                title={t('sessionStickyDock.dismissAria')}
-                onClick={onDismiss}
-              >
-                <XIcon size={15} weight="bold" />
-              </ActionCardIconButton>
-            ) : null}
-          </>
-        ) : null
-      }
+    <div
+      className={styles.cardFrame}
+      onMouseEnter={() => setTimeoutPaused(true)}
+      onMouseLeave={() => setTimeoutPaused(false)}
     >
-      {card.form ? (
-        <UserActionFormFields
-          cardId={card.id}
-          form={card.form}
-          values={formValues}
-          errors={formErrors}
-          disabled={disabled || !!pendingActionKey || !!completedActionKey}
-          onChange={(fieldId, value) => {
-            setFormValues((current) => ({
-              ...current,
-              [fieldId]: value,
-            }))
-            setFormErrors((current) => {
-              if (!current[fieldId]) {
-                return current
+      <ActionCard
+        className={`velar-action-card-chromeless ${styles.card}`}
+        tone={selectCardTone(card)}
+        icon={renderCardIcon(card.icon)}
+        title={card.title}
+        description={completedEntry?.action.completedDescription ?? card.description}
+        actions={
+          shouldShowCardActions ? (
+            <>
+              {actionEntries.map((entry) => {
+                const { action } = entry
+                const isCompleted = completedActionKey === entry.key
+                const label = shouldRenderTextAction(action)
+                  ? getTextActionLabel(action, t)
+                  : isCompleted && action.completedLabel
+                    ? action.completedLabel
+                    : action.label
+                const buttonDisabled =
+                  disabled ||
+                  !!pendingActionKey ||
+                  (action.kind === 'enable_prompt_features' &&
+                    normalizePromptFeatures(action.promptFeatures).isEmpty) ||
+                  (isCompleted && shouldDisableAfterCompletion(card, action))
+
+                if (shouldRenderTextAction(action)) {
+                  return (
+                    <Button
+                      key={entry.key}
+                      size="sm"
+                      variant={action.kind === 'reject' ? 'destructiveGhost' : 'ghost'}
+                      className={styles.actionTextButton}
+                      disabled={buttonDisabled}
+                      onClick={() => submitAction(entry)}
+                    >
+                      {label}
+                    </Button>
+                  )
+                }
+
+                return (
+                  <ActionCardIconButton
+                    key={entry.key}
+                    label={label}
+                    disabled={buttonDisabled}
+                    tone={action.kind === 'reject' ? 'danger' : 'default'}
+                    onClick={() => submitAction(entry)}
+                  >
+                    {renderActionIcon(action, isCompleted)}
+                  </ActionCardIconButton>
+                )
+              })}
+            </>
+          ) : null
+        }
+      >
+        {card.form ? (
+          <UserActionFormFields
+            cardId={card.id}
+            form={card.form}
+            values={formValues}
+            errors={formErrors}
+            disabled={disabled || !!pendingActionKey || !!completedActionKey}
+            onChange={(fieldId, value) => {
+              setFormValues((current) => ({
+                ...current,
+                [fieldId]: value,
+              }))
+              setFormErrors((current) => {
+                if (!current[fieldId]) {
+                  return current
+                }
+                const next = { ...current }
+                delete next[fieldId]
+                return next
+              })
+            }}
+          />
+        ) : null}
+        {activeInputEntry ? (
+          <div className={styles.inputPanel}>
+            <Input
+              size="sm"
+              className={styles.inputLine}
+              value={inputValue}
+              maxLength={
+                activeInputEntry.action.kind === 'submit_input' ||
+                activeInputEntry.action.kind === 'reject'
+                  ? activeInputEntry.action.input?.maxLength
+                  : undefined
               }
-              const next = { ...current }
-              delete next[fieldId]
-              return next
-            })
-          }}
-        />
-      ) : null}
-      {activeInputEntry ? (
-        <div className={styles.inputPanel}>
-          <Textarea
-            size="sm"
-            className={styles.inputTextarea}
-            value={inputValue}
-            maxLength={
-              activeInputEntry.action.kind === 'submit_input' ||
-              activeInputEntry.action.kind === 'reject'
-                ? activeInputEntry.action.input?.maxLength
-                : undefined
-            }
-            placeholder={
-              activeInputEntry.action.kind === 'submit_input' ||
-              activeInputEntry.action.kind === 'reject'
-                ? activeInputEntry.action.input?.placeholder
-                : undefined
-            }
-            onChange={(event) => setInputValue(event.currentTarget.value)}
-            autoFocus
-          />
-          <div className={styles.inputActions}>
-            <ActionCardIconButton
-              label={t('confirmation.back')}
-              onClick={() => {
-                setInputActionKey(null)
-                setInputValue('')
+              placeholder={
+                activeInputEntry.action.kind === 'submit_input' ||
+                activeInputEntry.action.kind === 'reject'
+                  ? activeInputEntry.action.input?.placeholder
+                  : undefined
+              }
+              onChange={(event) => setInputValue(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' || isInputSubmitDisabled(activeInputEntry)) {
+                  return
+                }
+                submitAction(activeInputEntry, inputValue)
               }}
-            >
-              <XIcon size={15} weight="bold" />
-            </ActionCardIconButton>
-            <ActionCardIconButton
-              label={activeInputEntry.action.label}
-              disabled={!!pendingActionKey || isInputSubmitDisabled(activeInputEntry)}
-              tone={activeInputEntry.action.kind === 'reject' ? 'danger' : 'default'}
-              onClick={() => submitAction(activeInputEntry, inputValue)}
-            >
-              {renderActionIcon(activeInputEntry.action, false)}
-            </ActionCardIconButton>
+              autoFocus
+            />
+            <div className={styles.inputActions}>
+              <Button
+                size="sm"
+                variant="ghost"
+                className={styles.inputTextButton}
+                onClick={() => {
+                  setInputActionKey(null)
+                  setInputValue('')
+                }}
+              >
+                {t('common.cancel')}
+              </Button>
+              <Button
+                size="sm"
+                variant={activeInputEntry.action.kind === 'reject' ? 'destructiveGhost' : 'ghost'}
+                className={styles.inputTextButton}
+                disabled={!!pendingActionKey || isInputSubmitDisabled(activeInputEntry)}
+                onClick={() => submitAction(activeInputEntry, inputValue)}
+              >
+                {getTextActionLabel(activeInputEntry.action, t)}
+              </Button>
+            </div>
           </div>
-        </div>
+        ) : null}
+        {effectiveTimeoutMs && effectiveTimeoutMs > 0 ? (
+          <div className={styles.timeoutTrack} aria-hidden="true">
+            <span
+              className={`${styles.timeoutFill} ${timeoutPaused ? styles.timeoutFillPaused : ''}`}
+              style={{ animationDuration: `${effectiveTimeoutMs}ms` }}
+            />
+          </div>
+        ) : null}
+      </ActionCard>
+      {onDismiss ? (
+        <button
+          type="button"
+          className={styles.dismissButton}
+          aria-label={t('sessionStickyDock.dismissAria')}
+          title={t('sessionStickyDock.dismissAria')}
+          onClick={onDismiss}
+        >
+          <XIcon size={11} weight="bold" />
+        </button>
       ) : null}
-      {card.timeoutMs && card.timeoutMs > 0 ? (
-        <div className={styles.timeoutTrack} aria-hidden="true">
-          <span
-            className={styles.timeoutFill}
-            style={{ animationDuration: `${card.timeoutMs}ms` }}
-          />
-        </div>
-      ) : null}
-    </ActionCard>
+    </div>
   )
 }

@@ -13,12 +13,19 @@
  *   ├─ useChatPageComposerDraftInteractions
  *   └─ useChatPageComposerRestoreMessage
  */
-import type { ChatMessage, ChatPromptFeatureId, ChatProviderId } from '@shared/types'
+import type {
+  ChatMessage,
+  ChatPromptFeatureId,
+  ChatProviderId,
+  UserActionCard,
+  UserActionCardResult,
+} from '@shared/types'
 import { usePromptFeaturesEnabledBridge } from '@hooks/chat/bridges/usePromptFeaturesEnabledBridge'
 import { useWidgetPromptBridge } from '@hooks/chat/bridges/useWidgetPromptBridge'
 import { useChatComposerDraftState } from '@hooks/chat/composer/useChatComposerDraftState'
 import { useChatComposerOptions } from '@hooks/chat/composer/useChatComposerOptions'
 import { useChatComposerSubmission } from '@hooks/chat/composer/useChatComposerSubmission'
+import { usePlanModePreflight } from '@hooks/chat/composer/usePlanModePreflight'
 import {
   type QueuedComposerDraft,
   useQueuedComposerDrafts,
@@ -42,7 +49,10 @@ export interface UseChatPageComposerDraftQueueSubmissionReturn {
   queuedComposerDrafts: ReturnType<typeof useQueuedComposerDrafts>
   queuedDrafts: QueuedComposerDraft[]
   guideQueuedComposerDraft: (id: string) => Promise<void>
+  isPlanModePreflightPending: boolean
+  planModePreflightCard: Nullable<UserActionCard>
   restoreMessageToInput: (message: Nullable<ChatMessage>) => Promise<void>
+  resolvePlanModePreflightCard: (result: UserActionCardResult) => void
   returnQueuedComposerDraftToInput: (id: string) => void
   submitAwaitingInput: (answer: string) => Promise<void>
 }
@@ -148,10 +158,16 @@ export function useChatPageComposerDraftQueueSubmission({
     validateBeforeSend,
   })
 
+  const planModePreflight = usePlanModePreflight({
+    enabled: agentSurfaceId !== 'memory-manager',
+    locale,
+  })
+
   const { submitComposerDraft, submitAwaitingInput } = useChatComposerSubmission({
     clearPreflightNotice,
     locale,
     onWorkbenchActionDispatched: workbenchActionBridge.markActionRunDispatched,
+    resolvePromptFeaturesBeforeSend: planModePreflight.resolvePromptFeaturesBeforeSend,
     sendMessage,
     validateBeforeSend,
   })
@@ -172,6 +188,8 @@ export function useChatPageComposerDraftQueueSubmission({
       submitComposerDraft({
         input: item.value,
         files: item.files,
+        browserControlMode: item.browserControlMode,
+        browserElementSelections: item.browserElementSelections,
         isGuidance: true,
         orchestratorMode: canUseOrchestrator ? item.orchestratorMode : 'off',
         promptFeatures: item.promptFeatures,
@@ -225,7 +243,10 @@ export function useChatPageComposerDraftQueueSubmission({
     queuedComposerDrafts,
     queuedDrafts,
     guideQueuedComposerDraft,
+    isPlanModePreflightPending: planModePreflight.isPlanModePreflightPending,
+    planModePreflightCard: planModePreflight.planModePreflightCard,
     restoreMessageToInput,
+    resolvePlanModePreflightCard: planModePreflight.resolvePlanModePreflightCard,
     returnQueuedComposerDraftToInput,
     submitAwaitingInput,
   }

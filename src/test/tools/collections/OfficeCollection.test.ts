@@ -80,6 +80,7 @@ function createToolContext(rootPath: string, options: ToolContextOptions = {}): 
     locale: 'zh-CN',
     grantedPermissions: new Set(['fs:read', 'fs:write', 'process:exec']),
     selectedSkillIds: [],
+    browserControlMode: 'code-first',
     hasWorkspaceRoot: () => true,
     isBrowserModeActive: () => false,
     isToolSystemEnabled: () => true,

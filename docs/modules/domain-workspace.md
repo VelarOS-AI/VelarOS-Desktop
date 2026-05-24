@@ -51,8 +51,11 @@ workspace tool
 ## 并发写入边界
 
 - `prepare_edit` 只生成事务和 diff，不写盘。
+- `commit_edit` 是模型默认写改入口：先基于 staged overlay 校验新内容，再按风险和校验结果决定应用或返回 `needs_model_review` / `validation_failed`。
+- `amend_edit` 用于给同一个 transaction 补一个或多个局部修补操作；模型检查确认时发现单点问题，不需要把整批事务打回重来。
 - `apply_edit` 在 kernel 中按 changedFiles 获取文件锁；同文件写入排队，不同文件可并行。
 - 发生 revision 变化时，kernel 只会重放有稳定锚点的窄操作；不安全时返回 `BASE_REVISION_MISMATCH`。
+- Prettier / ESLint 属于最终整理检查，默认不在 `commit_edit` 里运行；只有显式传入 checks 时才参与事务校验或修复。
 - Desktop domain 负责把 stale history、外部文件触碰和工具错误提示传给 agent；不在 domain 层接管某个 worker 的事务。
 
 ## 测试锚点

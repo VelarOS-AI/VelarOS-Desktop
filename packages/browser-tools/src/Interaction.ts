@@ -8,6 +8,8 @@ import type {
   BrowserPageNavigationResult,
   BrowserPageScrollOptions,
   BrowserPageScrollResult,
+  BrowserPageZoomOptions,
+  BrowserPageZoomResult,
   BrowserPressKeyOptions,
   BrowserPressKeyResult,
   BrowserTypeTextResult,
@@ -511,6 +513,58 @@ const browserSetViewport: VelaTool<{
   },
 }
 
+/** 设置当前页面缩放比例。 */
+const browserSetPageZoom: VelaTool<{
+  action: BrowserPageZoomOptions['action']
+  zoomFactor?: number
+  step?: number
+}> = {
+  description:
+    '调整当前浏览器页面缩放比例。' +
+    '适合页面在侧边聊天布局下文字过小、坐标点击困难，或需要缩小以看完整页面宽度时使用。',
+  schema: z
+    .object({
+      action: z
+        .enum(['in', 'out', 'reset', 'set'])
+        .describe('缩放动作：in 放大，out 缩小，reset 回到 100%，set 设置指定比例'),
+      zoomFactor: z
+        .number()
+        .min(0.25)
+        .max(3)
+        .optional()
+        .describe('action=set 时的缩放比例，例如 1 表示 100%，1.25 表示 125%'),
+      step: z
+        .number()
+        .min(0.05)
+        .max(0.5)
+        .optional()
+        .describe('放大/缩小时的步进，默认 0.1'),
+    })
+    .superRefine((input, issueCtx) => {
+      if (input.action === 'set' && !isNumber(input.zoomFactor)) {
+        issueCtx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['zoomFactor'],
+          message: 'action=set 时必须提供 zoomFactor。',
+        })
+      }
+    }),
+  permissions: ['network'],
+  capabilities: BrowserControlCapability,
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => false,
+  execute: async ({ action, zoomFactor, step }, ctx): Promise<BrowserPageZoomResult> => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    return ctx.browser.setPageZoom({
+      action,
+      zoomFactor: toOptional(isNumber(zoomFactor) ? zoomFactor : undefined),
+      step: toOptional(isNumber(step) ? step : undefined),
+    })
+  },
+}
+
 /** 页面交互类工具出口。 */
 const browserInteractionTools = {
   browser_perform_target_action: browserPerformTargetAction,
@@ -522,6 +576,7 @@ const browserInteractionTools = {
   browser_click_coordinates: browserClickCoordinates,
   browser_wait_for_selector: browserWaitForSelector,
   browser_set_viewport: browserSetViewport,
+  browser_set_page_zoom: browserSetPageZoom,
 }
 
 export { browserInteractionTools }

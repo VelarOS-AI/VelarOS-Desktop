@@ -3,7 +3,6 @@
 .root {
   @apply my-2 w-full overflow-hidden;
   --plan-surface: rgba(242, 248, 245, 0.94);
-  --plan-surface-fg: #2f8f6a;
   --plan-running-rgb: 21, 128, 61;
   --plan-running-fg: var(--status-green);
   --plan-running-soft: rgba(var(--plan-running-rgb), 0.1);
@@ -27,13 +26,12 @@
 }
 
 .toolIcon {
-  color: var(--plan-surface-fg);
+  color: var(--muted-foreground);
 }
 
 .plainRoot {
   @apply my-0 w-full min-w-0 overflow-hidden;
   --plan-surface: rgba(242, 248, 245, 0.94);
-  --plan-surface-fg: #2f8f6a;
   --plan-running-rgb: 21, 128, 61;
   --plan-running-fg: var(--status-green);
   --plan-running-soft: rgba(var(--plan-running-rgb), 0.1);
@@ -62,20 +60,17 @@
 }
 
 .plainHeader {
-  @apply flex min-w-0 items-start gap-2;
+  @apply flex min-w-0 items-center gap-2;
 }
 
 .plainIcon {
-  @apply mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center;
-  color: var(--plan-surface-fg);
+  @apply inline-flex h-5 w-5 shrink-0 items-center justify-center;
+  color: var(--muted-foreground);
 }
 
-.plainRoot.success .plainIcon {
-  color: var(--status-green);
-}
-
-.plainRoot.error .plainIcon {
-  color: var(--status-red);
+.plainIcon svg,
+.toolIcon {
+  display: block;
 }
 
 .plainTitleGroup {
@@ -102,6 +97,11 @@
   @apply block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[12px] font-medium leading-5;
   max-width: clamp(180px, 56vw, 820px);
   color: var(--foreground);
+}
+
+.currentInlineDetail {
+  @apply block min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[11px] leading-5;
+  color: var(--foreground-secondary);
 }
 
 .currentDetail {

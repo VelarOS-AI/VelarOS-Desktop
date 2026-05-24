@@ -81,7 +81,7 @@ function dedupeSerializedToolCalls(
  * AI SDK 接受的 ModelMessage 序列，并在过程中做：
  *  - 重复 text block 折叠（应对模型“重发同段落”问题）；
  *  - tool call 去重（按 toolCallId）；
- *  - 工具结果的内容压缩（compactToolInputForModel）。
+ *  - replay 给模型的历史 tool input 仅压缩超大字段值。
  *
  * 转换结果会作为模型 history 直接喂给 LLM，因此需要严格保留 user/assistant/tool
  * 三种角色的交替顺序和 toolCallId 对应关系，否则会触发模型侧报错。

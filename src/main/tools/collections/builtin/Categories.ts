@@ -1,10 +1,12 @@
 import { z } from 'zod'
 
 import {
-  decideToolCategoryAccess,
   DefaultEnabledToolCategories,
   expandWorkspaceBundleInCategoryList,
   ToolCategoryDefinitions,
+} from '@velaros/core/constants/toolCategories'
+import {
+  decideToolCategoryAccess,
 } from '@velaros/agent-runtime'
 
 import {
@@ -13,7 +15,7 @@ import {
   isOfficePromptFeature,
   normalizePromptFeatures,
   PluginPromptFeatures,
-} from '@shared/constants/promptFeatures'
+} from '@velaros/core/constants/promptFeatures'
 import type {
   CapabilityAutoApprovalNotice,
   ChatPromptFeatureId,
@@ -66,7 +68,17 @@ const listAvailableTools: VelaTool<Record<string, never>> = {
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async (_input, ctx) => {
+    const visibleToolNames = ctx.getCurrentVisibleToolNames?.()
+    const visibleToolSet =
+      visibleToolNames && !visibleToolNames.isEmpty ? new Set(visibleToolNames) : null
     const categories = ctx.listToolCategories('enabled')
+      .map((entry) => ({
+        ...entry,
+        tools: visibleToolSet
+          ? entry.tools.filter((tool) => visibleToolSet.has(tool.name))
+          : entry.tools,
+      }))
+      .filter((entry) => !entry.tools.isEmpty)
 
     return {
       categories: categories.map((entry) => ({

@@ -2,6 +2,28 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import {
+  DefaultEnabledToolCategories,
+  ToolCategoryDefinitions,
+  WorkspaceBundleMemberIds,
+} from '@velaros/core/constants/toolCategories'
+import {
+  getPromptFeatureLabel,
+  getRequiredPromptFeatureForTool,
+  getToolCategoriesForPromptFeatures,
+  normalizePromptFeatures,
+  PluginPromptFeatures,
+  PromptFeatureManifests,
+} from '@velaros/core/constants/promptFeatures'
+import {
+  DefaultToolExposureByName,
+  DefaultToolMetadataByName,
+  getToolOrchestrationMetadata,
+  getToolMetadataCategoryId,
+  getToolPromptFeatureGate,
+  inferToolRenderKind,
+} from '@velaros/core/constants/toolMetadataCatalog'
+
 import { AgentRoleRegistry } from '../../main/agent/RoleRegistry'
 import { AgentSkillRepository, BuiltinRoleProvider } from '../../main/agent/skills'
 import {
@@ -11,13 +33,6 @@ import {
   ToolCategoryToolNames,
   ToolCollectionsByCategory,
 } from '../../main/tools/ToolCollections'
-import {
-  getPromptFeatureLabel,
-  getRequiredPromptFeatureForTool,
-  getToolCategoriesForPromptFeatures,
-  PluginPromptFeatures,
-  PromptFeatureManifests,
-} from '../../shared/constants/promptFeatures'
 import {
   CommandToolNames,
   FileChangeToolNames,
@@ -40,16 +55,19 @@ test('ToolCollections derives category name catalog from registered collections'
 })
 
 test('ToolCollections applies category overrides consistently', () => {
-  // global_search 和 get_git_commits 已覆盖到 workspace-inspect
+  // global_search 和 get_git_commits 的产品归属由核心 metadata 覆盖到 workspace-inspect。
+  assert.equal(getToolMetadataCategoryId('global_search'), 'workspace-inspect')
   assert.equal(getToolCategoryId('global_search'), 'workspace-inspect')
   assert.ok(getToolNamesForCategories(['workspace-inspect']).includes('global_search'))
   assert.equal(getToolNamesForCategories(['system-control']).includes('global_search'), false)
   assert.equal(getToolNamesForCategories(['general']).includes('global_search'), false)
 
+  assert.equal(getToolMetadataCategoryId('get_git_commits'), 'workspace-inspect')
   assert.equal(getToolCategoryId('get_git_commits'), 'workspace-inspect')
   assert.ok(getToolNamesForCategories(['workspace-inspect']).includes('get_git_commits'))
 
-  // manage_workspace_roots 保留在 general
+  // manage_workspace_roots 物理上来自 system-control，但核心工作区导航保留在 general。
+  assert.equal(getToolMetadataCategoryId('manage_workspace_roots'), 'general')
   assert.equal(getToolCategoryId('manage_workspace_roots'), 'general')
   assert.ok(getToolNamesForCategories(['general']).includes('manage_workspace_roots'))
   assert.equal(
@@ -63,6 +81,57 @@ test('getToolNamesForCategories expands virtual workspace bundle to concrete too
   assert.ok(names.includes('velaros_workspace_read'))
   assert.ok(names.includes('velaros_workspace_prepare_edit'))
   assert.ok(names.includes('run_command'))
+})
+
+test('tool category definitions are centralized in the core category catalog', () => {
+  for (const categoryId of Object.keys(ToolCollectionsByCategory)) {
+    assert.ok(
+      categoryId in ToolCategoryDefinitions,
+      `${categoryId} should be defined in core tool category catalog`
+    )
+  }
+
+  assert.deepEqual(WorkspaceBundleMemberIds, [
+    'workspace-inspect',
+    'workspace-edit',
+    'workspace-execute',
+  ])
+  assert.deepEqual(DefaultEnabledToolCategories, ['general'])
+})
+
+test('tool metadata category overrides reference registered tools and core categories', () => {
+  const allToolNames = new Set(Object.values(ToolCategoryToolNames).flat())
+
+  for (const [toolName, metadata] of Object.entries(DefaultToolMetadataByName)) {
+    if (!metadata.categoryId) {
+      continue
+    }
+
+    assert.ok(allToolNames.has(toolName), `metadata category override references unknown tool ${toolName}`)
+    assert.ok(
+      metadata.categoryId in ToolCategoryDefinitions,
+      `${toolName} references unknown metadata category ${metadata.categoryId}`
+    )
+    assert.equal(getToolCategoryId(toolName), metadata.categoryId)
+  }
+})
+
+test('internal tool exposure policy is centralized in the exposure catalog', () => {
+  const allToolNames = new Set(Object.values(ToolCategoryToolNames).flat())
+
+  for (const toolName of Object.keys(DefaultToolExposureByName)) {
+    assert.ok(allToolNames.has(toolName), `exposure catalog references unknown tool ${toolName}`)
+  }
+
+  for (const [categoryId, tools] of Object.entries(ToolCollectionsByCategory)) {
+    for (const [toolName, tool] of Object.entries(tools)) {
+      assert.equal(
+        'exposure' in tool,
+        false,
+        `${categoryId}.${toolName} should use ToolMetadataCatalog instead of inline exposure`
+      )
+    }
+  }
 })
 
 test('Agent role allow-lists keep workspace root management directly available', () => {
@@ -104,9 +173,24 @@ test('tool rendering name lists only reference registered tools', () => {
   }
 })
 
-test('prompt feature manifests only reference registered tools and categories', () => {
-  const allToolNames = new Set(Object.values(ToolCategoryToolNames).flat())
+test('tool metadata catalog drives render, prompt feature and orchestration semantics', () => {
+  assert.equal(inferToolRenderKind('velaros_workspace_prepare_edit'), 'edit-preview')
+  assert.equal(inferToolRenderKind('velaros_workspace_apply_edit'), 'edit-apply')
+  assert.equal(inferToolRenderKind('browser_click'), 'browser')
 
+  assert.equal(getToolPromptFeatureGate('create_spreadsheet', 'office'), 'office-spreadsheet')
+  assert.equal(getToolPromptFeatureGate('show_widget', 'general'), 'widget')
+  assert.equal(getToolPromptFeatureGate('browser_click', 'browser'), 'browser')
+
+  assert.equal(
+    getToolOrchestrationMetadata('velaros_workspace_prepare_edit')?.transactionWrite,
+    true
+  )
+  assert.equal(getToolOrchestrationMetadata('move_file')?.nonTransactionalWorkspaceWrite, true)
+  assert.equal(getToolOrchestrationMetadata('velaros_workspace_run_batch')?.disabledInOrchestrator, true)
+})
+
+test('prompt feature manifests only reference registered tools and categories', () => {
   for (const feature of PromptFeatureManifests) {
     assert.equal(getPromptFeatureLabel(feature.id), feature.label)
 
@@ -116,22 +200,24 @@ test('prompt feature manifests only reference registered tools and categories', 
         `${feature.id} references unknown tool category ${categoryId}`
       )
     }
-
-    for (const toolName of feature.requiredToolNames ?? []) {
-      assert.ok(allToolNames.has(toolName), `${feature.id} references unknown tool ${toolName}`)
-      assert.equal(
-        getRequiredPromptFeatureForTool(toolName, getToolCategoryId(toolName)),
-        feature.id,
-        `${toolName} should require ${feature.id}`
-      )
-    }
   }
+
+  assert.equal(
+    getRequiredPromptFeatureForTool('create_word_document', getToolCategoryId('create_word_document')),
+    'office-document'
+  )
+  assert.equal(
+    getRequiredPromptFeatureForTool('convert_pdf_to_word', getToolCategoryId('convert_pdf_to_word')),
+    'office-pdf-convert'
+  )
+  assert.equal(getRequiredPromptFeatureForTool('show_widget', getToolCategoryId('show_widget')), 'widget')
 
   assert.deepEqual(getToolCategoriesForPromptFeatures(['office-pdf-edit', 'browser', 'widget']), [
     'office',
     'browser',
     'general',
   ])
+  assert.deepEqual(normalizePromptFeatures(['plan', 'browser']), ['plan', 'browser'])
   assert.equal(PluginPromptFeatures.includes('plan'), false)
 })
 

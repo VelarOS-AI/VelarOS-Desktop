@@ -58,6 +58,7 @@ export interface CommandRunInput {
   cwd?: string;
   timeoutMs?: number;
   env?: Record<string, string | undefined>;
+  stdin?: string;
 }
 
 export interface CommandRunResult {

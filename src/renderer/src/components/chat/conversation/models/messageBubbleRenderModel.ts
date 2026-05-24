@@ -1,3 +1,5 @@
+import { asRecord } from '@utils'
+
 import type {
   AppLocale,
   ChatAttachmentMeta,
@@ -15,6 +17,8 @@ import {
 } from '@utils/tool/toolCallRenderGrouping.utils'
 
 const HiddenToolCallNames = new Set(['visualize_read_me'])
+const WorkspacePrepareEditToolName = 'velaros_workspace_prepare_edit'
+const WorkspaceApplyEditToolName = 'velaros_workspace_apply_edit'
 
 export type MessageRenderSegment =
   | {
@@ -31,6 +35,79 @@ export interface MessageRenderSegmentOptions {
 
 export interface VisibleMessageBlockOptions {
   hidePlanToolBlocks?: boolean
+}
+
+function readWorkspaceEditTransactionId(block: ToolCallBlockType): Nullable<string> {
+  const result = asRecord(block.result)
+  const args = asRecord(block.args)
+  const transactionId = result?.transactionId ?? args?.transactionId
+  return isNonBlankString(transactionId) ? transactionId : null
+}
+
+function coalesceWorkspaceEditToolBlocks(blocks: ContentBlock[]): ContentBlock[] {
+  const previewTransactionIds = new Set<string>()
+  const latestApplyByTransactionId = new Map<string, ToolCallBlockType>()
+
+  blocks.forEach((block) => {
+    if (block.type !== 'tool-call') {
+      return
+    }
+
+    const transactionId = readWorkspaceEditTransactionId(block)
+    if (!transactionId) {
+      return
+    }
+
+    if (block.toolName === WorkspacePrepareEditToolName) {
+      previewTransactionIds.add(transactionId)
+      return
+    }
+
+    if (block.toolName === WorkspaceApplyEditToolName) {
+      latestApplyByTransactionId.set(transactionId, block)
+    }
+  })
+
+  if (previewTransactionIds.size === 0 || latestApplyByTransactionId.size === 0) {
+    return blocks
+  }
+
+  const result: ContentBlock[] = []
+  blocks.forEach((block) => {
+    if (block.type !== 'tool-call') {
+      result.push(block)
+      return
+    }
+
+    const transactionId = readWorkspaceEditTransactionId(block)
+    if (!transactionId) {
+      result.push(block)
+      return
+    }
+
+    if (block.toolName === WorkspacePrepareEditToolName) {
+      const applyBlock = latestApplyByTransactionId.get(transactionId)
+      if (applyBlock) {
+        result.push({
+          ...applyBlock,
+          toolCallId: block.toolCallId,
+          startedAt: block.startedAt ?? applyBlock.startedAt,
+          finishedAt: applyBlock.finishedAt,
+        })
+        return
+      }
+    }
+
+    if (
+      block.toolName === WorkspaceApplyEditToolName &&
+      previewTransactionIds.has(transactionId)
+    ) {
+      return
+    }
+
+    result.push(block)
+  })
+  return result
 }
 
 export function extractMessageText(message: ChatMessage): string {
@@ -81,7 +158,7 @@ export function getVisibleMessageBlocks(
     (block) => block.type === 'user-action-card' && block.card.blocking
   )
 
-  return message.blocks.filter((block) => {
+  const visibleBlocks = message.blocks.filter((block) => {
     if (block.type === 'workspace-auto-approval') {
       return false
     }
@@ -98,6 +175,8 @@ export function getVisibleMessageBlocks(
 
     return showToolDetails && !HiddenToolCallNames.has(block.toolName)
   })
+
+  return coalesceWorkspaceEditToolBlocks(visibleBlocks)
 }
 
 export function hasVisibleSegmentContent(segment: ToolRenderSegment): boolean {

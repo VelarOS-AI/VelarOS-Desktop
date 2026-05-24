@@ -40,6 +40,7 @@ export const browserTools = {
   browser_click_coordinates: browserInteractionTools.browser_click_coordinates,
   browser_wait_for_selector: browserInteractionTools.browser_wait_for_selector,
   browser_set_viewport: browserInteractionTools.browser_set_viewport,
+  browser_set_page_zoom: browserInteractionTools.browser_set_page_zoom,
   /** 页面存储读取、脚本评估和结构化抽取。 */
   browser_read_page_storage: browserPageDataTools.browser_read_page_storage,
   browser_evaluate_script: browserPageDataTools.browser_evaluate_script,

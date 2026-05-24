@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import { CodeIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import { FloppyDiskIcon, NotePencilIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import { asRecord, readStringPreserveOuterWhitespace } from '@utils'
 
 import { Text } from '@velaros/ui-foundation'
@@ -20,13 +20,28 @@ import { getToolDisplayName, getToolStatusLabel } from '@utils/tool/toolCallSumm
 import { buildFileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
 import { rendererIpc } from '@/ipc'
 
+import { WorkspacePrepareEditRender } from './BatchEditToolRender'
+
 import styles from '@/styles/components/debug/toolRenders/fileChange/FileChangeToolRender.module.css'
 
 const log = Log.tag('file-change-tool-render')
 
+interface FileChangeToolRenderProps {
+  block: ToolCallBlock
+  compact?: boolean
+  sessionId?: string
+  formatPathForDisplay?: (path: string) => string
+}
+
+const WORKSPACE_APPLY_EDIT_TOOL_NAME = 'velaros_workspace_apply_edit'
+const WORKSPACE_COMMIT_EDIT_TOOL_NAME = 'velaros_workspace_commit_edit'
+const WORKSPACE_PREPARE_EDIT_TOOL_NAME = 'velaros_workspace_prepare_edit'
+
+type CompactToolTone = NonNullable<React.ComponentProps<typeof CompactToolRow>['tone']>
+
 function readChangeDescriptor(result: unknown): Nullable<WorkspaceFileChangeDescriptor> {
   const source =
-    result &&isObject(result) && Reflect.has(result, 'change')
+    result && isObject(result) && Reflect.has(result, 'change')
       ? Reflect.get(result, 'change')
       : result
 
@@ -49,8 +64,8 @@ function readChangeDescriptor(result: unknown): Nullable<WorkspaceFileChangeDesc
     changeId,
     path,
     created,
-    added:isNumber(added) ? added : 0,
-    removed:isNumber(removed) ? removed : 0,
+    added: isNumber(added) ? added : 0,
+    removed: isNumber(removed) ? removed : 0,
   }
 }
 
@@ -68,18 +83,15 @@ function readKernelTransactionDescriptor(result: unknown): Nullable<WorkspaceFil
   }
 
   const changedFiles = Reflect.get(result, 'changedFiles')
-  const firstFromChanged =isArray(changedFiles)
-    ? changedFiles.find((entry): entry is string =>isString(entry))
+  const firstFromChanged = isArray(changedFiles)
+    ? changedFiles.find((entry): entry is string => isString(entry))
     : undefined
 
   const patches = Reflect.get(result, 'patches')
-  const firstPatch =isArray(patches)
-    ? patches.find(
-        (entry): entry is Record<string, unknown> => !!entry &&isObject(entry)
-      )
+  const firstPatch = isArray(patches)
+    ? patches.find((entry): entry is Record<string, unknown> => !!entry && isObject(entry))
     : undefined
-  const firstFromPatches =
-    firstPatch &&isString(firstPatch.path) ? firstPatch.path : undefined
+  const firstFromPatches = firstPatch && isString(firstPatch.path) ? firstPatch.path : undefined
 
   const path = firstFromChanged ?? firstFromPatches
   if (!path) {
@@ -88,12 +100,14 @@ function readKernelTransactionDescriptor(result: unknown): Nullable<WorkspaceFil
 
   const newRevisions = Reflect.get(result, 'newRevisions')
   const isDeleted =
-    newRevisions &&isObject(newRevisions) &&
+    newRevisions &&
+    isObject(newRevisions) &&
     Reflect.get(newRevisions as Record<string, unknown>, path) === 'deleted'
 
   const oldRevisions = Reflect.get(result, 'oldRevisions')
   const hadNoOldRevision =
-    oldRevisions &&isObject(oldRevisions) &&
+    oldRevisions &&
+    isObject(oldRevisions) &&
     !isPresent(Reflect.get(oldRevisions as Record<string, unknown>, path))
   const created = !isDeleted && Object.is(hadNoOldRevision, true)
 
@@ -105,8 +119,6 @@ function readKernelTransactionDescriptor(result: unknown): Nullable<WorkspaceFil
     removed: 0,
   }
 }
-
-
 
 function getErrorMessage(error: unknown, fallback = ''): string {
   if (isNonBlankString(error)) {
@@ -123,17 +135,207 @@ function getErrorMessage(error: unknown, fallback = ''): string {
   return fallback
 }
 
-const FileChangeToolRender = memo(
-  ({
-    block,
-    sessionId,
-    formatPathForDisplay,
-  }: {
-    block: ToolCallBlock
-    compact?: boolean
-    sessionId?: string
-    formatPathForDisplay?: (path: string) => string
-  }): React.ReactElement => {
+function isZhLocale(locale: string): boolean {
+  return locale.toLowerCase().startsWith('zh')
+}
+
+function joinSummaryParts(parts: Array<Nullable<string>>): string {
+  return parts.filter((part): part is string => isNonBlankString(part)).join(' · ')
+}
+
+function collectStringArray(value: unknown): string[] {
+  return isArray(value) ? value.filter((entry): entry is string => isNonBlankString(entry)) : []
+}
+
+function uniqueStrings(values: string[]): string[] {
+  return [...new Set(values)]
+}
+
+function collectPatchPaths(result: Nullable<Record<string, unknown>>): string[] {
+  if (!isArray(result?.patches)) {
+    return []
+  }
+
+  return result.patches.flatMap((patch) => {
+    if (!patch || !isObject(patch)) {
+      return []
+    }
+    const path = Reflect.get(patch, 'path')
+    return isNonBlankString(path) ? [path] : []
+  })
+}
+
+function collectAdvisoryPaths(result: Nullable<Record<string, unknown>>): string[] {
+  if (!isArray(result?.advisories)) {
+    return []
+  }
+
+  return result.advisories.flatMap((advisory) => {
+    if (!advisory || !isObject(advisory)) {
+      return []
+    }
+    return collectStringArray(Reflect.get(advisory, 'paths'))
+  })
+}
+
+function collectRevisionPaths(result: Nullable<Record<string, unknown>>): string[] {
+  const newRevisions = asRecord(result?.newRevisions)
+  return newRevisions ? Object.keys(newRevisions).filter((path) => isNonBlankString(path)) : []
+}
+
+function getTransactionId(
+  result: Nullable<Record<string, unknown>>,
+  args: Nullable<Record<string, unknown>>
+): Nullable<string> {
+  const resultTransactionId = result?.transactionId
+  if (isNonBlankString(resultTransactionId)) {
+    return resultTransactionId
+  }
+  const argsTransactionId = args?.transactionId
+  return isNonBlankString(argsTransactionId) ? argsTransactionId : null
+}
+
+function isWorkspaceApplyPreflight(result: Nullable<Record<string, unknown>>): boolean {
+  return (
+    Object.is(result?.blocked, true) ||
+    (isString(result?.status) && result?.status === 'needs_model_confirmation')
+  )
+}
+
+function isWorkspaceApplyRejected(result: Nullable<Record<string, unknown>>): boolean {
+  return Object.is(result?.skipped, true) || Object.is(result?.approved, false)
+}
+
+function getWorkspaceApplyStatusText(
+  block: ToolCallBlock,
+  result: Nullable<Record<string, unknown>>,
+  locale: string
+): string {
+  const zh = isZhLocale(locale)
+  if (block.error) {
+    return zh ? '应用失败' : 'Failed'
+  }
+  if (block.isRunning) {
+    return zh ? '正在应用' : 'Applying'
+  }
+  if (isWorkspaceApplyRejected(result)) {
+    return zh ? '已拒绝' : 'Rejected'
+  }
+  if (isWorkspaceApplyPreflight(result)) {
+    return zh ? '待确认' : 'Pending confirmation'
+  }
+  if (result?.status === 'needs_model_review') {
+    return zh ? '待模型审核' : 'Needs review'
+  }
+  if (result?.status === 'validation_failed') {
+    return zh ? '校验失败' : 'Validation failed'
+  }
+  if (result?.status === 'validated') {
+    return zh ? '已校验' : 'Validated'
+  }
+  if (Object.is(result?.changed, false)) {
+    return zh ? '无变化' : 'No changes'
+  }
+  return zh ? '已写入' : 'Applied'
+}
+
+function getWorkspaceApplyTone(
+  block: ToolCallBlock,
+  result: Nullable<Record<string, unknown>>
+): CompactToolTone {
+  if (block.error) {
+    return 'error'
+  }
+  if (result?.status === 'validation_failed') {
+    return 'error'
+  }
+  if (result?.status === 'needs_model_review') {
+    return 'neutral'
+  }
+  if (isWorkspaceApplyRejected(result) || Object.is(result?.changed, false)) {
+    return 'neutral'
+  }
+  if (block.isRunning || isWorkspaceApplyPreflight(result)) {
+    return 'running'
+  }
+  return 'success'
+}
+
+function collectWorkspaceApplyPaths(result: Nullable<Record<string, unknown>>): string[] {
+  return uniqueStrings([
+    ...collectStringArray(result?.changedFiles),
+    ...collectRevisionPaths(result),
+    ...collectPatchPaths(result),
+    ...collectAdvisoryPaths(result),
+  ])
+}
+
+function buildTargetLabel(
+  paths: string[],
+  fallback: string,
+  formatPathForDisplay?: (path: string) => string
+): { label: string; title: string } {
+  if (paths.isEmpty) {
+    return { label: fallback, title: fallback }
+  }
+
+  const displayPaths = paths.map((path) =>
+    formatPathForDisplay ? formatPathForDisplay(path) : path
+  )
+  const firstPath = displayPaths[0] ?? ''
+  const label = displayPaths.length === 1 ? firstPath : `${firstPath} +${displayPaths.length - 1}`
+  return {
+    label,
+    title: displayPaths.join('\n'),
+  }
+}
+
+const WorkspaceApplyEditRow = memo(
+  ({ block, formatPathForDisplay }: FileChangeToolRenderProps): React.ReactElement => {
+    const { locale, t } = useStableGlobalMessageTranslate()
+    const result = asRecord(block.result)
+    const args = asRecord(block.args)
+    const displayName = getToolDisplayName(block.toolName, locale)
+    const transactionId = getTransactionId(result, args)
+    const changedFiles = collectWorkspaceApplyPaths(result)
+    const fallbackTarget = transactionId ? `tx: ${transactionId}` : t('chat.fileChangeUnknownFile')
+    const target = buildTargetLabel(changedFiles, fallbackTarget, formatPathForDisplay)
+    const statusText = getWorkspaceApplyStatusText(block, result, locale)
+    const statusLabel = getToolStatusLabel(block, locale)
+    const errorMessage = block.error
+      ? getErrorMessage(block.error, t('chat.fileChangeErrorFallback'))
+      : null
+    const tone = getWorkspaceApplyTone(block, result)
+
+    return (
+      <CompactToolRow
+        tone={tone}
+        icon={
+          block.isRunning ? (
+            <SpinnerGapIcon size={12} className={styles.spinIcon} />
+          ) : (
+            <FloppyDiskIcon size={12} />
+          )
+        }
+        label={displayName}
+        detail={target.label}
+        detailTitle={errorMessage ? joinSummaryParts([errorMessage, target.title]) : target.title}
+        count={statusLabel ?? statusText}
+        countTitle={joinSummaryParts([
+          errorMessage,
+          statusText,
+          statusLabel,
+          transactionId ? `tx: ${transactionId}` : null,
+        ])}
+      />
+    )
+  }
+)
+
+WorkspaceApplyEditRow.displayName = 'WorkspaceApplyEditRow'
+
+const SingleFileChangeToolRender = memo(
+  ({ block, sessionId, formatPathForDisplay }: FileChangeToolRenderProps): React.ReactElement => {
     const {
       locale,
       t,
@@ -185,7 +387,11 @@ const FileChangeToolRender = memo(
       setIsLoadingPreview(true)
 
       try {
-        setPreview(Result.unwrap(await rendererIpc.workspace.getFileChangePreview(sessionId, change.changeId)))
+        setPreview(
+          Result.unwrap(
+            await rendererIpc.workspace.getFileChangePreview(sessionId, change.changeId)
+          )
+        )
       } catch (error) {
         log.debug('加载文件变更预览失败，隐藏该预览', {
           sessionId,
@@ -222,7 +428,12 @@ const FileChangeToolRender = memo(
     async function handleToggleEntryChanges(
       entryToToggle: FileChangeSummaryListEntry
     ): Promise<void> {
-      if (!sessionId || !entryToToggle.changeIds || entryToToggle.changeIds.isEmpty || isTogglingChange) {
+      if (
+        !sessionId ||
+        !entryToToggle.changeIds ||
+        entryToToggle.changeIds.isEmpty ||
+        isTogglingChange
+      ) {
         return
       }
 
@@ -253,7 +464,7 @@ const FileChangeToolRender = memo(
       return (
         <CompactToolRow
           tone="error"
-          icon={<CodeIcon size={12} />}
+          icon={<NotePencilIcon size={12} />}
           label={getToolDisplayName(block.toolName, locale)}
           detail={detail}
           detailTitle={detail}
@@ -297,6 +508,29 @@ const FileChangeToolRender = memo(
   }
 )
 
+SingleFileChangeToolRender.displayName = 'SingleFileChangeToolRender'
+
+const FileChangeToolRender = memo((props: FileChangeToolRenderProps): React.ReactElement => {
+  if (
+    props.block.toolName === WORKSPACE_APPLY_EDIT_TOOL_NAME ||
+    props.block.toolName === WORKSPACE_COMMIT_EDIT_TOOL_NAME
+  ) {
+    return <WorkspaceEditToolRender {...props} />
+  }
+
+  return <SingleFileChangeToolRender {...props} />
+})
+
 FileChangeToolRender.displayName = 'FileChangeToolRender'
 
-export { FileChangeToolRender }
+const WorkspaceEditToolRender = memo((props: FileChangeToolRenderProps): React.ReactElement => {
+  if (props.block.toolName === WORKSPACE_PREPARE_EDIT_TOOL_NAME) {
+    return <WorkspacePrepareEditRender {...props} />
+  }
+
+  return <WorkspaceApplyEditRow {...props} />
+})
+
+WorkspaceEditToolRender.displayName = 'WorkspaceEditToolRender'
+
+export { FileChangeToolRender, WorkspaceEditToolRender }

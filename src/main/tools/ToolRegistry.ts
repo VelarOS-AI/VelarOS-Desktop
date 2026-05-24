@@ -188,6 +188,7 @@ class ToolRegistry {
       description: entry.tool.description,
       permissions: entry.tool.permissions,
       capabilities: entry.tool.capabilities,
+      exposure: entry.tool.exposure,
       categoryId: entry.categoryId,
       systemEnabled: true,
       providerId: entry.providerId,
@@ -245,6 +246,7 @@ class ToolRegistry {
     return this.estimateToolsSerializedCharsForProfile(ctx, activeProfile, allowList)
   }
 
+  /** 估算指定工具模式下工具 schema 序列化后的字符数。 */
   public estimateToolsSerializedCharsForProfile(
     ctx: ToolContext,
     profile: ToolSurfaceProfileId,

@@ -19,6 +19,8 @@ import type {
   BrowserPageStorageOptions,
   BrowserPageStorageResult,
   BrowserPageWindowState,
+  BrowserPageZoomOptions,
+  BrowserPageZoomResult,
   BrowserPressKeyOptions,
   BrowserPressKeyResult,
   BrowserScreenshotArtifact,
@@ -87,6 +89,8 @@ export interface ToolBrowserApi {
   waitForSelector: (options: BrowserWaitForSelectorOptions) => Promise<BrowserWaitForSelectorResult>
   /** 修改受控浏览器 viewport，便于复现移动端或桌面布局。 */
   setViewport: (options: BrowserViewportOptions) => Promise<BrowserViewportResult>
+  /** 调整页面缩放比例，便于视觉定位和点击。 */
+  setPageZoom: (options: BrowserPageZoomOptions) => Promise<BrowserPageZoomResult>
   /** 读取 localStorage/sessionStorage/cookie 等页面存储。 */
   readPageStorage: (options?: BrowserPageStorageOptions) => Promise<BrowserPageStorageResult>
   /** 在页面上下文执行受控脚本，适合读取复杂 DOM 状态。 */
@@ -224,6 +228,13 @@ export interface ToolBrowserRuntimeApi {
     options: BrowserViewportOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserViewportResult>
+  /** 设置页面缩放比例。 */
+  setPageZoom: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserPageZoomOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserPageZoomResult>
   /** 读取页面存储。 */
   readPageStorage: (
     sessionId: string,

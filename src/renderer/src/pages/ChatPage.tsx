@@ -8,6 +8,7 @@
  */
 import type { ReactElement } from 'react'
 
+import { BrowserElementPickerButton } from '@components/chat/browser/chrome/BrowserElementPickerButton'
 import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
 import { ChatBrowserWindowSurface } from '@/features/chat/surfaces/ChatBrowserWindowSurface'
 import { ChatDebugPaneSurface } from '@/features/chat/surfaces/ChatDebugPaneSurface'
@@ -34,14 +35,31 @@ function ChatPage({
   })
   const { workspace: browserWorkspace, chrome: chromeState } = browser
   const { isBrowserLayoutActive } = browserWorkspace
+  const browserElementPicker = isBrowserLayoutActive ? (
+    <BrowserElementPickerButton
+      stage={browserWorkspace.stage}
+      disabled={execution.isWorkspaceMutating}
+      onPicked={composer.addBrowserElementSelection}
+    />
+  ) : null
+  const composerControl = {
+    ...composer.control,
+    bottomSlot: (
+      <>
+        {composer.control.bottomSlot}
+        {browserElementPicker}
+      </>
+    ),
+  }
 
   const chatPaneVariant = isBrowserLayoutActive ? 'side' : 'default'
   const chatPane = (
     <ChatSessionPaneSurface
-      composerControl={composer.control}
+      composerControl={composerControl}
       composerDensity={chromeState.browserChatPopoutOpen ? 'compact' : 'default'}
       conversation={conversation.conversationState}
       isLanding={conversation.isLanding}
+      preflightUserActionCard={composer.planModePreflightCard}
       scrollRef={conversation.scrollRef}
       sessionId={session.id}
       workspaceVersion={session.workspaceVersion}
@@ -57,6 +75,7 @@ function ChatPage({
       }}
       onTranslateThinkingBlock={execution.translateThinkingBlock}
       onDismissStickyDockItem={execution.dismissStickyDockItem}
+      onResolvePreflightUserActionCard={composer.resolvePlanModePreflightCard}
     />
   )
   const debugPane = debug.open ? (

@@ -15,6 +15,7 @@ import type {
   ChatConversationPaneProps,
   ChatConversationState,
 } from '@components/chat/conversation/layout/ChatConversationPane'
+import type { UserActionCard, UserActionCardResult } from '@shared/types'
 import { ChatLandingPane } from '@components/chat/panes/ChatLandingPane'
 import { useChatConversationPaneLazyLoad } from '@/features/chat/hooks/useChatConversationPaneLazyLoad'
 
@@ -26,6 +27,7 @@ interface ChatConversationSurfaceProps {
   conversation: ChatConversationState
   isLanding: boolean
   landingSideLayout?: 'default' | 'center'
+  preflightUserActionCard?: LooseOptional<UserActionCard>
   showLandingWorkspaceControl?: boolean
   scrollRef: RefObject<Nullable<HTMLDivElement>>
   sessionId: string
@@ -45,6 +47,7 @@ interface ChatConversationSurfaceProps {
     text: string
   }) => Promise<void>
   onDismissStickyDockItem?: (itemId: string) => void
+  onResolvePreflightUserActionCard?: (result: UserActionCardResult) => void
 }
 
 export function ChatConversationSurface({
@@ -52,6 +55,7 @@ export function ChatConversationSurface({
   conversation,
   isLanding,
   landingSideLayout = 'default',
+  preflightUserActionCard,
   showLandingWorkspaceControl = true,
   scrollRef,
   sessionId,
@@ -67,10 +71,11 @@ export function ChatConversationSurface({
   onRewindToMessage,
   onTranslateThinkingBlock,
   onDismissStickyDockItem,
+  onResolvePreflightUserActionCard,
 }: ChatConversationSurfaceProps): ReactElement {
   const ChatConversationPaneComponent = useChatConversationPaneLazyLoad()
 
-  if (isLanding) {
+  if (isLanding && !preflightUserActionCard) {
     return (
       <ChatLandingPane
         sessionId={sessionId}
@@ -88,6 +93,7 @@ export function ChatConversationSurface({
     <ChatConversationPaneComponent
       conversation={conversation}
       composer={composer}
+      preflightUserActionCard={preflightUserActionCard}
       scrollRef={scrollRef}
       streamSlot={streamSlot}
       variant={variant}
@@ -99,6 +105,7 @@ export function ChatConversationSurface({
       onRewindToMessage={onRewindToMessage}
       onTranslateThinkingBlock={onTranslateThinkingBlock}
       onDismissStickyDockItem={onDismissStickyDockItem}
+      onResolvePreflightUserActionCard={onResolvePreflightUserActionCard}
     />
   ) : (
     <ChatConversationSkeleton variant={variant} composer={composer as Nullable<ReactElement>} />

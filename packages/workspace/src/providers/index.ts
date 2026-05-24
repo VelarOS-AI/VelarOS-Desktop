@@ -3,6 +3,7 @@ import { execa } from "execa";
 import type { PolicyDecision, PolicyProvider } from "../types/policy.js";
 import type { CommandProvider, FileFilterProvider, SecretRedactionProvider } from "../types/provider.js";
 import { matchesAny } from "../utils/glob.js";
+
 import { detectCommandRunToolRequirements } from "./command-requirements.js";
 
 export function createFileFilterProvider(options: { include?: Array<string | RegExp>; exclude?: Array<string | RegExp> } = {}): FileFilterProvider {
@@ -55,6 +56,7 @@ export function createNodeCommandProvider(): CommandProvider {
         const result = await execa(input.command, input.args ?? [], {
           cwd: input.cwd,
           env: { ...process.env, ...(input.env ?? {}) },
+          input: input.stdin,
           timeout: input.timeoutMs ?? 30_000,
           maxBuffer: 1024 * 1024 * 8,
           reject: false,

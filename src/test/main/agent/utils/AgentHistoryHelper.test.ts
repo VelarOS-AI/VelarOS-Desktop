@@ -259,7 +259,7 @@ test('compactHistory does not recycle boilerplate instructions as progress', () 
   )
 })
 
-test('sanitizeHistory compacts legacy generated-file tool inputs', () => {
+test('sanitizeHistory summarizes large legacy generated-file tool values', () => {
   const content = '# Generated artifact\n\n'.repeat(2_000)
   const history: ModelMessage[] = [
     {

@@ -1,8 +1,4 @@
-import type {
-  AgentEvent,
-  ExecutionEventSeverity,
-  StreamStatePayload,
-} from '@velaros/core/types'
+import type { AgentEvent, ExecutionEventSeverity, StreamStatePayload } from '@velaros/core/types'
 import { compactToolResultForDisplay } from '@velaros/core/utils/toolResultSerialization'
 
 import type { ExecutionAgentEventLedgerStore } from './store-types'
@@ -33,6 +29,8 @@ class ExecAgentEvents {
       case 'reasoning-delta':
         return
       case 'turn-context':
+        const { roleRuntimeModel, promptSegments, skippedPromptSegments, messages, ...payload } =
+          event.payload
         this.store.appendEvent(executionId, {
           kind: 'turn-context-captured',
           severity: 'info',
@@ -41,20 +39,13 @@ class ExecAgentEvents {
           taskId: currentTaskId,
           planStepId: null,
           payload: {
-            turn: event.payload.turn,
-            roleId: event.payload.roleId,
-            roleLabel: event.payload.roleLabel,
-            workflowType: event.payload.workflowType,
-            provider: (toNullable(event.payload.roleRuntimeModel?.provider)),
-            model: (toNullable(event.payload.roleRuntimeModel?.model)),
-            contextWindow: (toNullable(event.payload.roleRuntimeModel?.contextWindow)),
-            allowedTools: event.payload.allowedTools,
-            enabledToolCategories: event.payload.enabledToolCategories,
-            toolSchemaTelemetry: event.payload.toolSchemaTelemetry,
-            runProfileTelemetry: event.payload.runProfileTelemetry,
-            promptSegmentCount: event.payload.promptSegments.length,
-            skippedPromptSegmentCount: event.payload.skippedPromptSegments.length,
-            messageCount: event.payload.messages.length,
+            ...payload,
+            provider: toNullable(roleRuntimeModel?.provider),
+            model: toNullable(roleRuntimeModel?.model),
+            contextWindow: toNullable(roleRuntimeModel?.contextWindow),
+            promptSegmentCount: promptSegments.length,
+            skippedPromptSegmentCount: skippedPromptSegments.length,
+            messageCount: messages.length,
           },
         })
         return
@@ -111,7 +102,7 @@ class ExecAgentEvents {
           planStepId: null,
           payload: {
             toolCallId: event.toolCallId,
-            error: (toNullable(event.error)),
+            error: toNullable(event.error),
             result: compactToolResultForDisplay(event.result),
           },
         })
@@ -146,7 +137,7 @@ class ExecAgentEvents {
       count: content.length,
       itemTypes: content
         .map((item) =>
-          item &&isObject(item) && 'type' in item
+          item && isObject(item) && 'type' in item
             ? String((item as { type?: unknown }).type)
             : typeof item
         )

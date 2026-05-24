@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, resolve } from 'node:path'
 
@@ -9,11 +10,14 @@ import type {
   BrowserCaptureScreenshotOptions,
   BrowserClickCoordinatesOptions,
   BrowserClickCoordinatesResult,
+  BrowserDomStabilityOptions,
   BrowserElementQueryOptions,
   BrowserElementQueryResult,
   BrowserEvaluateScriptOptions,
   BrowserEvaluateScriptResult,
   BrowserInspectPageOptions,
+  BrowserLoginDetection,
+  BrowserMouseButton,
   BrowserMoveMouseOptions,
   BrowserMoveMouseResult,
   BrowserNavigationHistoryRestore,
@@ -24,12 +28,21 @@ import type {
   BrowserPageNavigationResult,
   BrowserPageScrollOptions,
   BrowserPageScrollResult,
+  BrowserPageStabilityResult,
   BrowserPageStorageOptions,
   BrowserPageStorageResult,
   BrowserPageWindowState,
+  BrowserPageZoomOptions,
+  BrowserPageZoomResult,
   BrowserPressKeyOptions,
   BrowserPressKeyResult,
   BrowserScreenshotArtifact,
+  BrowserScreenshotDiff,
+  BrowserScreenshotElementLabel,
+  BrowserScreenshotElementLabelOptions,
+  BrowserScreenshotMetadata,
+  BrowserScreenshotModelImage,
+  BrowserScreenshotModelImageOptions,
   BrowserSiteContext,
   BrowserTargetActionOptions,
   BrowserTargetActionResult,
@@ -45,6 +58,7 @@ import {
   getRelativePathInsideRoot,
   toPortableRelativePath,
 } from '@velaros/core/utils/PathContainmentHelper'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder'
 import { BrowserPageScriptBuilder } from './BrowserPageScriptBuilder'
@@ -56,6 +70,21 @@ import {
 } from './BrowserRuntimeTypes'
 import { BrowserSessionActionQueue } from './BrowserSessionActionQueue'
 import { BrowserSessionManager } from './BrowserSessionManager'
+
+interface BrowserPointerPoint {
+  x: number
+  y: number
+}
+
+interface BrowserScreenshotDiffFrame {
+  fingerprint: string
+  sample: Buffer
+}
+
+const DefaultScreenshotModelImageMaxWidth = 1280
+const DefaultScreenshotModelImageMaxHeight = 900
+const DefaultScreenshotModelImageQuality = 72
+const DefaultScreenshotElementLabelLimit = 40
 
 /**
  * Electron 内嵌浏览器运行时。
@@ -75,6 +104,10 @@ class ElectronBrowserRuntime {
   private readonly scripts = new BrowserPageScriptBuilder()
   /** 会话和 WebContents 事件管理器。 */
   private readonly sessionManager: BrowserSessionManager
+  /** 记录每个 WebContents 的最新页面内指针位置，用于绘制连续轨迹。 */
+  private readonly pointerPositions = new Map<number, BrowserPointerPoint>()
+  /** 记录上一次截图采样，用于返回轻量 diff 元数据。 */
+  private readonly screenshotDiffFrames = new Map<string, BrowserScreenshotDiffFrame>()
 
   constructor(options: ElectronBrowserRuntimeOptions = {}) {
     this.sessionManager = new BrowserSessionManager({
@@ -195,6 +228,10 @@ class ElectronBrowserRuntime {
   /** 关闭会话并清空队列。 */
   public async closeSession(sessionId: string): Promise<void> {
     await this.actionQueue.run(sessionId, async () => {
+      const session = this.sessionManager.getSession(sessionId)
+      if (session) {
+        this.pointerPositions.delete(session.webContents.id)
+      }
       this.sessionManager.closeSession(sessionId)
     })
     this.actionQueue.clear(sessionId)
@@ -203,6 +240,7 @@ class ElectronBrowserRuntime {
   /** 释放全部浏览器运行时状态。 */
   public dispose(): void {
     this.actionQueue.clearAll()
+    this.pointerPositions.clear()
     this.sessionManager.dispose()
   }
 
@@ -251,24 +289,65 @@ class ElectronBrowserRuntime {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      if (this.isWebContentsLoading(session.webContents)) {
+        await this.pageWaiter.waitForNavigationToSettle(session.webContents, abortSignal)
+      }
+      if (options.waitForNetworkIdle) {
+        await this.pageWaiter.waitForNetworkIdle(
+          session.webContents,
+          isNumber(options.waitForNetworkIdle) ? options.waitForNetworkIdle : 700
+        )
+      }
+      const stabilityOptions = this.resolveDomStabilityOptions(options.waitForDomStable)
+      const stability = stabilityOptions
+        ? await this.pageWaiter.waitForDomAndLayoutStable(
+            session.webContents,
+            stabilityOptions,
+            abortSignal
+          )
+        : null
 
-      const image = await session.webContents.capturePage()
-      const imageSize = image.getSize()
-      const bytes = image.toPNG()
-      const artifactPath = this.resolveScreenshotPath(context.workspaceRoot, options.path)
+      const labelOptions = this.resolveScreenshotElementLabelOptions(options.annotateElements)
+      let elementLabels: BrowserScreenshotElementLabel[] = []
+      let shouldClearElementLabels = false
 
-      // 截图落盘而不是只回传 dataUrl，避免大图撑爆 IPC payload。
-      await mkdir(dirname(artifactPath.path), { recursive: true })
-      await writeFile(artifactPath.path, bytes)
+      try {
+        if (labelOptions) {
+          elementLabels = await this.installScreenshotElementLabels(session, labelOptions)
+          shouldClearElementLabels = true
+          await this.delay(40)
+        }
 
-      return {
-        url: session.webContents.getURL() || context.url,
-        path: artifactPath.path,
-        relativePath: artifactPath.relativePath,
-        width: imageSize.width,
-        height: imageSize.height,
-        bytes: bytes.byteLength,
-        capturedAt: Date.now(),
+        const metadata = await this.readScreenshotMetadata(session, elementLabels, stability)
+        const image = await session.webContents.capturePage()
+        const imageSize = image.getSize()
+        const bytes = image.toPNG()
+        const artifactPath = this.resolveScreenshotPath(context.workspaceRoot, options.path)
+        const diff = options.compareWithPrevious
+          ? this.buildScreenshotDiff(sessionId, image, bytes)
+          : undefined
+        const modelImage = this.buildScreenshotModelImage(image, options.includeModelImage)
+
+        // 截图落盘而不是只回传 dataUrl，避免大图撑爆 IPC payload。
+        await mkdir(dirname(artifactPath.path), { recursive: true })
+        await writeFile(artifactPath.path, bytes)
+
+        return {
+          url: session.webContents.getURL() || context.url,
+          path: artifactPath.path,
+          relativePath: artifactPath.relativePath,
+          width: imageSize.width,
+          height: imageSize.height,
+          bytes: bytes.byteLength,
+          capturedAt: Date.now(),
+          metadata,
+          diff: toOptional(diff ? diff : undefined),
+          modelImage: toOptional(modelImage ? modelImage : undefined),
+        }
+      } finally {
+        if (shouldClearElementLabels) {
+          await this.clearScreenshotElementLabels(session)
+        }
       }
     })
   }
@@ -534,35 +613,19 @@ class ElectronBrowserRuntime {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
-      const x = this.clampInteger(options.x, 0, 10_000, 0)
-      const y = this.clampInteger(options.y, 0, 10_000, 0)
+      const point = await this.clampViewportPoint(session, options.x, options.y)
+      const { x, y } = point
       const button = options.button ?? 'left'
       const clickCount = this.clampInteger(options.clickCount, 1, 5, 1)
+      const pointerPath = this.buildPointerPath(session, x, y)
 
-      // 先更新页面内虚拟指针，再发送真实输入事件，便于截图时看到点击位置。
-      await this.updateVirtualPointer(session, x, y, false)
-      session.webContents.sendInputEvent({
-        type: 'mouseMove',
-        x,
-        y,
-        button,
-        clickCount,
-      })
+      // 页面内虚拟指针完全受控；实际输入直接投递给 WebContents，不受外部遮挡影响。
+      await this.animateVirtualPointer(session, pointerPath, false)
+      this.focusWebContents(session)
+      this.sendElectronMouseClick(session, x, y, button, clickCount)
+
       await this.updateVirtualPointer(session, x, y, true)
-      session.webContents.sendInputEvent({
-        type: 'mouseDown',
-        x,
-        y,
-        button,
-        clickCount,
-      })
-      session.webContents.sendInputEvent({
-        type: 'mouseUp',
-        x,
-        y,
-        button,
-        clickCount,
-      })
+      await this.delay(90)
       await this.updateVirtualPointer(session, x, y, false)
 
       if (options.waitForNavigation ?? true) {
@@ -594,17 +657,13 @@ class ElectronBrowserRuntime {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
-      const x = this.clampInteger(options.x, 0, 10_000, 0)
-      const y = this.clampInteger(options.y, 0, 10_000, 0)
+      const point = await this.clampViewportPoint(session, options.x, options.y)
+      const { x, y } = point
+      const pointerPath = this.buildPointerPath(session, x, y)
 
-      await this.updateVirtualPointer(session, x, y, false)
-      session.webContents.sendInputEvent({
-        type: 'mouseMove',
-        x,
-        y,
-        button: 'left',
-        clickCount: 1,
-      })
+      await this.animateVirtualPointer(session, pointerPath, false)
+      this.focusWebContents(session)
+      this.sendElectronMouseMove(session, x, y)
 
       return {
         url: this.resolveCurrentPageUrl(session, context.url),
@@ -656,6 +715,31 @@ class ElectronBrowserRuntime {
     })
   }
 
+  /** 设置页面缩放比例。 */
+  public async setPageZoom(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserPageZoomOptions,
+    abortSignal?: AbortSignal
+  ): Promise<BrowserPageZoomResult> {
+    return this.actionQueue.run(sessionId, async () => {
+      abortSignal?.throwIfAborted()
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      const previousZoomFactor = this.clampZoomFactor(session.webContents.getZoomFactor(), 1)
+      const zoomFactor = this.resolvePageZoomFactor(options, previousZoomFactor)
+
+      session.webContents.setZoomFactor(zoomFactor)
+      await this.showPageZoomHud(session, zoomFactor)
+
+      return {
+        url: this.resolveCurrentPageUrl(session, context.url),
+        zoomFactor,
+        previousZoomFactor,
+        capturedAt: Date.now(),
+      }
+    })
+  }
+
   /** 读取页面 localStorage/sessionStorage/cookie。 */
   public async readPageStorage(
     sessionId: string,
@@ -690,6 +774,665 @@ class ElectronBrowserRuntime {
         true
       ) as Promise<BrowserEvaluateScriptResult>
     })
+  }
+
+  private resolveScreenshotElementLabelOptions(
+    options: BrowserCaptureScreenshotOptions['annotateElements']
+  ): Nullable<BrowserScreenshotElementLabelOptions> {
+    if (!options) {
+      return null
+    }
+    if (isObject(options) && Object.is(options.enabled, false)) {
+      return null
+    }
+
+    const rawMaxElements = isObject(options) ? options.maxElements : undefined
+    return {
+      enabled: true,
+      maxElements: this.clampInteger(rawMaxElements, 1, 120, DefaultScreenshotElementLabelLimit),
+    }
+  }
+
+  private resolveDomStabilityOptions(
+    options: BrowserCaptureScreenshotOptions['waitForDomStable']
+  ): Nullable<BrowserDomStabilityOptions> {
+    if (!options) {
+      return null
+    }
+
+    const rawOptions = isObject(options) ? options : {}
+    return {
+      stableFrames: this.clampInteger(rawOptions.stableFrames, 3, 16, 5),
+      sampleIntervalMs: this.clampInteger(rawOptions.sampleIntervalMs, 16, 250, 80),
+      maxWaitMs: this.clampInteger(rawOptions.maxWaitMs, 250, 8000, 2500),
+    }
+  }
+
+  private resolveScreenshotModelImageOptions(
+    options: BrowserCaptureScreenshotOptions['includeModelImage']
+  ): Nullable<Required<BrowserScreenshotModelImageOptions>> {
+    if (!options) {
+      return null
+    }
+
+    const rawOptions = isObject(options) ? options : {}
+    return {
+      maxWidth: this.clampInteger(
+        rawOptions.maxWidth,
+        320,
+        3840,
+        DefaultScreenshotModelImageMaxWidth
+      ),
+      maxHeight: this.clampInteger(
+        rawOptions.maxHeight,
+        240,
+        2160,
+        DefaultScreenshotModelImageMaxHeight
+      ),
+      quality: this.clampInteger(rawOptions.quality, 1, 100, DefaultScreenshotModelImageQuality),
+    }
+  }
+
+  private buildScreenshotModelImage(
+    image: Electron.NativeImage,
+    options: BrowserCaptureScreenshotOptions['includeModelImage']
+  ): Nullable<BrowserScreenshotModelImage> {
+    const modelOptions = this.resolveScreenshotModelImageOptions(options)
+    if (!modelOptions) {
+      return null
+    }
+
+    const sourceSize = image.getSize()
+    const sourceWidth = Math.max(1, sourceSize.width)
+    const sourceHeight = Math.max(1, sourceSize.height)
+    const scale = Math.min(
+      1,
+      modelOptions.maxWidth / sourceWidth,
+      modelOptions.maxHeight / sourceHeight
+    )
+    const targetWidth = Math.max(1, Math.round(sourceWidth * scale))
+    const targetHeight = Math.max(1, Math.round(sourceHeight * scale))
+    const resizedImage =
+      targetWidth === sourceWidth && targetHeight === sourceHeight
+        ? image
+        : image.resize({
+            width: targetWidth,
+            height: targetHeight,
+            quality: 'good',
+          })
+
+    try {
+      const bytes = resizedImage.toJPEG(modelOptions.quality)
+      return {
+        data: bytes.toString('base64'),
+        mediaType: 'image/jpeg',
+        width: targetWidth,
+        height: targetHeight,
+        bytes: bytes.byteLength,
+        sourceWidth,
+        sourceHeight,
+        scale: targetWidth / sourceWidth,
+        quality: modelOptions.quality,
+      }
+    } catch (error) {
+      this.log.debug('压缩浏览器截图失败，回退 PNG 模型图', {
+        error: AppError.from(error).message,
+      })
+      const bytes = resizedImage.toPNG()
+      return {
+        data: bytes.toString('base64'),
+        mediaType: 'image/png',
+        width: targetWidth,
+        height: targetHeight,
+        bytes: bytes.byteLength,
+        sourceWidth,
+        sourceHeight,
+        scale: targetWidth / sourceWidth,
+        quality: 100,
+      }
+    }
+  }
+
+  private buildScreenshotDiff(
+    sessionId: string,
+    image: Electron.NativeImage,
+    bytes: Buffer
+  ): BrowserScreenshotDiff {
+    const fingerprint = createHash('sha256').update(bytes).digest('hex')
+    const sample = this.buildScreenshotDiffSample(image)
+    const previousFrame = toNullable(this.screenshotDiffFrames.get(sessionId))
+    this.screenshotDiffFrames.set(sessionId, { fingerprint, sample })
+
+    const changed = previousFrame?.fingerprint !== fingerprint
+    const pixelDiff = previousFrame
+      ? this.compareScreenshotDiffSamples(previousFrame.sample, sample)
+      : null
+    return {
+      changed,
+      reason: previousFrame ? (changed ? 'changed' : 'unchanged') : 'first-capture',
+      fingerprint: fingerprint.slice(0, 16),
+      previousFingerprint: toNullable(previousFrame?.fingerprint.slice(0, 16)),
+      ...(pixelDiff
+        ? {
+            changedPixels: pixelDiff.changedPixels,
+            totalPixels: pixelDiff.totalPixels,
+            changedRatio: pixelDiff.changedRatio,
+          }
+        : {}),
+    }
+  }
+
+  private buildScreenshotDiffSample(image: Electron.NativeImage): Buffer {
+    return image
+      .resize({
+        width: 64,
+        height: 64,
+        quality: 'good',
+      })
+      .toBitmap()
+  }
+
+  private compareScreenshotDiffSamples(
+    previousSample: Buffer,
+    sample: Buffer
+  ): {
+    changedPixels: number
+    totalPixels: number
+    changedRatio: number
+  } {
+    const totalPixels = Math.floor(Math.min(previousSample.byteLength, sample.byteLength) / 4)
+    let changedPixels = 0
+
+    for (let pixelIndex = 0; pixelIndex < totalPixels; pixelIndex += 1) {
+      const offset = pixelIndex * 4
+      const delta =
+        Math.abs((previousSample[offset] ?? 0) - (sample[offset] ?? 0)) +
+        Math.abs((previousSample[offset + 1] ?? 0) - (sample[offset + 1] ?? 0)) +
+        Math.abs((previousSample[offset + 2] ?? 0) - (sample[offset + 2] ?? 0)) +
+        Math.abs((previousSample[offset + 3] ?? 0) - (sample[offset + 3] ?? 0))
+
+      if (delta > 28) {
+        changedPixels += 1
+      }
+    }
+
+    return {
+      changedPixels,
+      totalPixels,
+      changedRatio:
+        totalPixels > 0 ? Math.round((changedPixels / totalPixels) * 10_000) / 10_000 : 0,
+    }
+  }
+
+  private async installScreenshotElementLabels(
+    session: BrowserSession,
+    options: BrowserScreenshotElementLabelOptions
+  ): Promise<BrowserScreenshotElementLabel[]> {
+    if (session.webContents.isDestroyed()) {
+      return []
+    }
+
+    try {
+      const labels = await session.webContents.executeJavaScript(
+        this.buildScreenshotElementLabelsScript(
+          options.maxElements ?? DefaultScreenshotElementLabelLimit
+        ),
+        true
+      )
+      return this.normalizeScreenshotElementLabels(labels)
+    } catch (error) {
+      this.log.debug('绘制浏览器截图元素标号失败', {
+        error: AppError.from(error).message,
+      })
+      return []
+    }
+  }
+
+  private async clearScreenshotElementLabels(session: BrowserSession): Promise<void> {
+    if (session.webContents.isDestroyed()) {
+      return
+    }
+
+    try {
+      await session.webContents.executeJavaScript(
+        `(() => {
+  const overlay = document.getElementById('__velaros_screenshot_labels__');
+  if (overlay) overlay.remove();
+  return true;
+})()`,
+        true
+      )
+    } catch (error) {
+      this.log.debug('清理浏览器截图元素标号失败', {
+        error: AppError.from(error).message,
+      })
+    }
+  }
+
+  private async readScreenshotMetadata(
+    session: BrowserSession,
+    elementLabels: BrowserScreenshotElementLabel[],
+    stability: Nullable<BrowserPageStabilityResult>
+  ): Promise<BrowserScreenshotMetadata> {
+    let pageMetadata: Record<string, unknown> = {}
+
+    if (!session.webContents.isDestroyed()) {
+      try {
+        pageMetadata = (await session.webContents.executeJavaScript(
+          this.buildScreenshotMetadataScript(),
+          true
+        )) as Record<string, unknown>
+      } catch (error) {
+        this.log.debug('读取浏览器截图元数据失败，使用默认元数据', {
+          error: AppError.from(error).message,
+        })
+      }
+    }
+
+    return {
+      viewportWidth: this.clampInteger(
+        this.readFiniteNumber(pageMetadata.viewportWidth),
+        1,
+        3840,
+        DEFAULT_BROWSER_VIEWPORT.width
+      ),
+      viewportHeight: this.clampInteger(
+        this.readFiniteNumber(pageMetadata.viewportHeight),
+        1,
+        2160,
+        DEFAULT_BROWSER_VIEWPORT.height
+      ),
+      scrollX: Math.max(0, Math.round(this.readFiniteNumber(pageMetadata.scrollX) ?? 0)),
+      scrollY: Math.max(0, Math.round(this.readFiniteNumber(pageMetadata.scrollY) ?? 0)),
+      deviceScaleFactor: this.clampNumber(
+        this.readFiniteNumber(pageMetadata.deviceScaleFactor),
+        0.1,
+        8,
+        1
+      ),
+      zoomFactor: this.clampZoomFactor(session.webContents.getZoomFactor(), 1),
+      cursor: this.normalizeScreenshotCursor(pageMetadata.cursor),
+      elementLabels,
+      stability,
+      recentEvents: this.readRecentBrowserEvents(session),
+      login: this.normalizeLoginDetection(pageMetadata.login),
+    }
+  }
+
+  private readRecentBrowserEvents(
+    session: BrowserSession
+  ): BrowserScreenshotMetadata['recentEvents'] {
+    return session.diagnostics
+      .filter((entry) => entry.kind !== 'console')
+      .slice(-8)
+      .map((entry) => ({ ...entry }))
+  }
+
+  private normalizeScreenshotElementLabels(value: unknown): BrowserScreenshotElementLabel[] {
+    if (!isArray(value)) {
+      return []
+    }
+
+    return value
+      .map((item): Nullable<BrowserScreenshotElementLabel> => {
+        if (!isPlainObject(item)) {
+          return null
+        }
+
+        const index = this.clampInteger(this.readFiniteNumber(item.index), 1, 10_000, 1)
+        const x = Math.round(this.readFiniteNumber(item.x) ?? 0)
+        const y = Math.round(this.readFiniteNumber(item.y) ?? 0)
+        const width = Math.max(1, Math.round(this.readFiniteNumber(item.width) ?? 1))
+        const height = Math.max(1, Math.round(this.readFiniteNumber(item.height) ?? 1))
+
+        return {
+          index,
+          tagName: this.readBoundedString(item.tagName, 32) ?? 'element',
+          role: this.readBoundedString(item.role, 80),
+          text: this.readBoundedString(item.text, 120),
+          selector: this.readBoundedString(item.selector, 240),
+          x,
+          y,
+          width,
+          height,
+        }
+      })
+      .filter((label): label is BrowserScreenshotElementLabel => !!label)
+  }
+
+  private normalizeScreenshotCursor(value: unknown): BrowserScreenshotMetadata['cursor'] {
+    if (!isPlainObject(value)) {
+      return null
+    }
+
+    const x = this.readFiniteNumber(value.x)
+    const y = this.readFiniteNumber(value.y)
+
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      return null
+    }
+
+    return {
+      x: Math.round(x as number),
+      y: Math.round(y as number),
+      pressed: !!value.pressed,
+    }
+  }
+
+  private normalizeLoginDetection(value: unknown): BrowserLoginDetection {
+    if (!isPlainObject(value)) {
+      return this.createEmptyLoginDetection()
+    }
+
+    const confidence = this.clampNumber(this.readFiniteNumber(value.confidence), 0, 1, 0)
+    const signals = isArray(value.signals) ? value.signals.filter(isString).slice(0, 12) : []
+
+    return {
+      requiresLogin: Object.is(value.requiresLogin, true) && confidence >= 0.62,
+      confidence: Math.round(confidence * 100) / 100,
+      reason: this.readBoundedString(value.reason, 180) ?? '未检测到明确登录墙。',
+      signals,
+      passwordInputs: this.clampInteger(this.readFiniteNumber(value.passwordInputs), 0, 50, 0),
+      usernameInputs: this.clampInteger(this.readFiniteNumber(value.usernameInputs), 0, 50, 0),
+      loginButtons: this.clampInteger(this.readFiniteNumber(value.loginButtons), 0, 50, 0),
+      loginLinks: this.clampInteger(this.readFiniteNumber(value.loginLinks), 0, 50, 0),
+      forms: this.clampInteger(this.readFiniteNumber(value.forms), 0, 50, 0),
+    }
+  }
+
+  private createEmptyLoginDetection(): BrowserLoginDetection {
+    return {
+      requiresLogin: false,
+      confidence: 0,
+      reason: '未检测到明确登录墙。',
+      signals: [],
+      passwordInputs: 0,
+      usernameInputs: 0,
+      loginButtons: 0,
+      loginLinks: 0,
+      forms: 0,
+    }
+  }
+
+  private readFiniteNumber(value: unknown): number | undefined {
+    return isFiniteNumber(value) ? value : undefined
+  }
+
+  private readBoundedString(value: unknown, maxLength: number): Nullable<string> {
+    if (!isString(value)) {
+      return null
+    }
+
+    const normalized = value.replace(/\s+/g, ' ').trim()
+    return normalized ? normalized.slice(0, maxLength) : null
+  }
+
+  private clampNumber(
+    value: number | undefined,
+    min: number,
+    max: number,
+    fallback: number
+  ): number {
+    if (!Number.isFinite(value)) {
+      return fallback
+    }
+
+    return Math.min(Math.max(value as number, min), max)
+  }
+
+  private buildScreenshotMetadataScript(): string {
+    return `(() => {
+  const pointer = document.getElementById('__velaros_virtual_pointer__');
+  const normalizeText = (value) => String(value || '').replace(/\\s+/g, ' ').trim().slice(0, 500);
+  const visible = (element) => {
+    if (!(element instanceof Element)) return false;
+    const rect = element.getBoundingClientRect();
+    if (rect.width < 4 || rect.height < 4) return false;
+    const style = window.getComputedStyle(element);
+    return style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity || 1) > 0.03;
+  };
+  const loginTextPattern = /\\b(log\\s*in|sign\\s*in|signin|sign-in|continue\\s+with|authenticate|authentication|two[-\\s]?factor|2fa|sso)\\b|登录|登入|登陆|请登录|账号登录|密码|验证码|扫码登录|人机验证/i;
+  const usernamePattern = /\\b(email|e-mail|username|user|account|login|phone|mobile)\\b|邮箱|账号|账户|手机号|用户名/i;
+  const detectLogin = () => {
+    const path = String(location.pathname || '');
+    const title = normalizeText(document.title);
+    const bodyText = normalizeText((document.body && document.body.innerText) || '');
+    const passwordInputs = Array.from(document.querySelectorAll('input[type="password"], input[autocomplete="current-password"], input[autocomplete="new-password"]')).filter(visible);
+    const usernameInputs = Array.from(document.querySelectorAll('input:not([type="hidden"])')).filter((element) => {
+      const type = String(element.getAttribute('type') || 'text').toLowerCase();
+      if (['password', 'submit', 'button', 'checkbox', 'radio'].includes(type)) return false;
+      const haystack = [
+        element.getAttribute('name'),
+        element.getAttribute('id'),
+        element.getAttribute('autocomplete'),
+        element.getAttribute('placeholder'),
+        element.getAttribute('aria-label')
+      ].map(normalizeText).join(' ');
+      return visible(element) && usernamePattern.test(haystack);
+    });
+    const actions = Array.from(document.querySelectorAll('button, input[type="submit"], a[href], [role="button"], [role="link"]')).filter(visible);
+    const loginButtons = actions.filter((element) => loginTextPattern.test(normalizeText(element.innerText || element.value || element.getAttribute('aria-label') || element.getAttribute('title'))));
+    const loginLinks = Array.from(document.querySelectorAll('a[href]')).filter((element) => {
+      const text = normalizeText(element.innerText || element.getAttribute('aria-label') || element.getAttribute('title'));
+      const href = String(element.getAttribute('href') || '');
+      return visible(element) && (loginTextPattern.test(text) || /login|signin|sign-in|auth/i.test(href));
+    });
+    const forms = Array.from(document.querySelectorAll('form')).filter((form) => {
+      const text = normalizeText(form.innerText);
+      return visible(form) && (form.querySelector('input[type="password"]') || loginTextPattern.test(text));
+    });
+    const signals = [];
+    if (/\\/((log|sign)[_-]?in|login|signin|auth|oauth|session|account)\\b/i.test(path)) signals.push('url-login-path');
+    if (loginTextPattern.test(title)) signals.push('title-login-text');
+    if (passwordInputs.length > 0) signals.push('password-input');
+    if (usernameInputs.length > 0) signals.push('username-input');
+    if (loginButtons.length > 0) signals.push('login-action');
+    if (forms.length > 0) signals.push('login-form');
+    if (/验证码|扫码|two[-\\s]?factor|2fa|captcha|人机验证/i.test(bodyText)) signals.push('verification-text');
+    if (/unauthorized|forbidden|401|403|session expired|会话已过期|未授权|无权限/i.test(bodyText)) signals.push('auth-error-text');
+
+    let confidence = 0;
+    if (signals.includes('password-input')) confidence += 0.46;
+    if (signals.includes('username-input')) confidence += 0.16;
+    if (signals.includes('login-action')) confidence += 0.16;
+    if (signals.includes('login-form')) confidence += 0.18;
+    if (signals.includes('url-login-path')) confidence += 0.22;
+    if (signals.includes('title-login-text')) confidence += 0.16;
+    if (signals.includes('verification-text')) confidence += 0.12;
+    if (signals.includes('auth-error-text')) confidence += 0.18;
+    confidence = Math.min(1, confidence);
+    const requiresLogin =
+      confidence >= 0.62 &&
+      (
+        passwordInputs.length > 0 ||
+        forms.length > 0 ||
+        signals.includes('auth-error-text') ||
+        (signals.includes('url-login-path') && (loginButtons.length > 0 || usernameInputs.length > 0))
+      );
+
+    return {
+      requiresLogin,
+      confidence,
+      reason: requiresLogin
+        ? '页面看起来停在登录、身份验证或会话过期状态，需要用户手动完成。'
+        : '未检测到明确登录墙。',
+      signals,
+      passwordInputs: passwordInputs.length,
+      usernameInputs: usernameInputs.length,
+      loginButtons: loginButtons.length,
+      loginLinks: loginLinks.length,
+      forms: forms.length,
+    };
+  };
+  const readPointerNumber = (name) => {
+    if (!pointer) return null;
+    const value = Number(pointer.dataset[name]);
+    return Number.isFinite(value) ? value : null;
+  };
+  const pointerX = readPointerNumber('x');
+  const pointerY = readPointerNumber('y');
+  return {
+    viewportWidth: Math.max(1, Math.round(window.innerWidth || document.documentElement.clientWidth || 1)),
+    viewportHeight: Math.max(1, Math.round(window.innerHeight || document.documentElement.clientHeight || 1)),
+    scrollX: Math.max(0, Math.round(window.scrollX || document.documentElement.scrollLeft || 0)),
+    scrollY: Math.max(0, Math.round(window.scrollY || document.documentElement.scrollTop || 0)),
+    deviceScaleFactor: Number(window.devicePixelRatio) || 1,
+    cursor: pointerX === null || pointerY === null ? null : {
+      x: Math.round(pointerX),
+      y: Math.round(pointerY),
+      pressed: pointer.dataset.pressed === 'true',
+    },
+    login: detectLogin(),
+  };
+})()`
+  }
+
+  private buildScreenshotElementLabelsScript(maxElements: number): string {
+    const payload = JSON.stringify({
+      maxElements: this.clampInteger(maxElements, 1, 120, DefaultScreenshotElementLabelLimit),
+    })
+
+    return `(() => {
+  const payload = ${payload};
+  const overlayId = '__velaros_screenshot_labels__';
+  const existing = document.getElementById(overlayId);
+  if (existing) existing.remove();
+
+  const selector = [
+    'a[href]',
+    'button',
+    'input:not([type="hidden"])',
+    'select',
+    'textarea',
+    '[role="button"]',
+    '[role="link"]',
+    '[role="checkbox"]',
+    '[role="radio"]',
+    '[role="tab"]',
+    '[role="menuitem"]',
+    '[contenteditable="true"]',
+    '[tabindex]:not([tabindex="-1"])',
+    '[onclick]'
+  ].join(',');
+  const viewportWidth = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 1);
+  const viewportHeight = Math.max(1, window.innerHeight || document.documentElement.clientHeight || 1);
+  const candidates = Array.from(document.querySelectorAll(selector));
+  const seen = new Set();
+  const normalizeText = (value) => String(value || '').replace(/\\s+/g, ' ').trim().slice(0, 120);
+  const quoteAttr = (value) => String(value || '').replace(/"/g, '\\\\"');
+  const labelFor = (element) =>
+    normalizeText(
+      element.getAttribute('aria-label') ||
+      element.getAttribute('placeholder') ||
+      element.getAttribute('title') ||
+      element.innerText ||
+      element.value ||
+      element.textContent
+    );
+  const selectorFor = (element) => {
+    const tagName = element.tagName ? element.tagName.toLowerCase() : 'element';
+    const testId = element.getAttribute('data-testid') || element.getAttribute('data-test');
+    const name = element.getAttribute('name');
+    const id = element.getAttribute('id');
+    if (id) return '#' + id;
+    if (testId) return tagName + '[data-testid="' + quoteAttr(testId) + '"]';
+    if (name) return tagName + '[name="' + quoteAttr(name) + '"]';
+    return tagName;
+  };
+  const isVisible = (element) => {
+    const rect = element.getBoundingClientRect();
+    if (rect.width < 6 || rect.height < 6) return false;
+    if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= viewportWidth || rect.top >= viewportHeight) return false;
+    const style = window.getComputedStyle(element);
+    return style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity || 1) > 0.03;
+  };
+  const items = [];
+  for (const element of candidates) {
+    if (!(element instanceof Element) || seen.has(element) || !isVisible(element)) continue;
+    seen.add(element);
+    const rect = element.getBoundingClientRect();
+    const left = Math.max(0, rect.left);
+    const top = Math.max(0, rect.top);
+    const right = Math.min(viewportWidth, rect.right);
+    const bottom = Math.min(viewportHeight, rect.bottom);
+    items.push({
+      element,
+      tagName: element.tagName ? element.tagName.toLowerCase() : 'element',
+      role: element.getAttribute('role') || null,
+      text: labelFor(element) || null,
+      selector: selectorFor(element),
+      x: Math.round(left),
+      y: Math.round(top),
+      width: Math.max(1, Math.round(right - left)),
+      height: Math.max(1, Math.round(bottom - top)),
+    });
+  }
+
+  items.sort((a, b) => a.y - b.y || a.x - b.x);
+  const labels = items.slice(0, payload.maxElements).map((item, index) => ({
+    index: index + 1,
+    tagName: item.tagName,
+    role: item.role,
+    text: item.text,
+    selector: item.selector,
+    x: item.x,
+    y: item.y,
+    width: item.width,
+    height: item.height,
+  }));
+
+  const overlay = document.createElement('div');
+  overlay.id = overlayId;
+  overlay.setAttribute('aria-hidden', 'true');
+  Object.assign(overlay.style, {
+    position: 'fixed',
+    inset: '0',
+    zIndex: '2147483645',
+    pointerEvents: 'none',
+    overflow: 'hidden',
+    font: '700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+  });
+
+  for (const label of labels) {
+    const box = document.createElement('div');
+    Object.assign(box.style, {
+      position: 'fixed',
+      left: label.x + 'px',
+      top: label.y + 'px',
+      width: label.width + 'px',
+      height: label.height + 'px',
+      border: '2px solid rgba(10, 132, 255, 0.88)',
+      borderRadius: '5px',
+      background: 'rgba(10, 132, 255, 0.08)',
+      boxShadow: '0 0 0 1px rgba(255, 255, 255, 0.72)',
+      boxSizing: 'border-box',
+    });
+    const badge = document.createElement('div');
+    badge.textContent = String(label.index);
+    Object.assign(badge.style, {
+      position: 'fixed',
+      left: Math.min(viewportWidth - 26, Math.max(2, label.x - 1)) + 'px',
+      top: Math.max(2, label.y - 12) + 'px',
+      minWidth: '18px',
+      height: '18px',
+      padding: '0 5px',
+      borderRadius: '999px',
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      background: '#0a84ff',
+      color: '#ffffff',
+      border: '1px solid rgba(255, 255, 255, 0.94)',
+      boxShadow: '0 4px 12px rgba(15, 23, 42, 0.22)',
+      boxSizing: 'border-box',
+    });
+    overlay.appendChild(box);
+    overlay.appendChild(badge);
+  }
+
+  (document.body || document.documentElement).appendChild(overlay);
+  return labels;
+})()`
   }
 
   /** 获取可用会话，并刷新 session.url。 */
@@ -818,6 +1561,250 @@ class ElectronBrowserRuntime {
     }
   }
 
+  /** 把输入坐标锁定在当前浏览器 viewport 内。 */
+  private async clampViewportPoint(
+    session: BrowserSession,
+    x: number,
+    y: number
+  ): Promise<BrowserPointerPoint> {
+    const fallback = {
+      width: DEFAULT_BROWSER_VIEWPORT.width,
+      height: DEFAULT_BROWSER_VIEWPORT.height,
+    }
+    const viewport = await this.readViewportSize(session, fallback)
+    const maxX = Math.max(0, viewport.width - 1)
+    const maxY = Math.max(0, viewport.height - 1)
+
+    return {
+      x: this.clampInteger(x, 0, maxX, 0),
+      y: this.clampInteger(y, 0, maxY, 0),
+    }
+  }
+
+  /** 读取页面可视 viewport 尺寸，失败时使用默认桌面尺寸。 */
+  private async readViewportSize(
+    session: BrowserSession,
+    fallback: { width: number; height: number }
+  ): Promise<{ width: number; height: number }> {
+    if (session.webContents.isDestroyed()) {
+      return fallback
+    }
+
+    try {
+      const size = (await session.webContents.executeJavaScript(
+        `(() => ({
+  width: Math.max(1, Math.round(window.innerWidth || document.documentElement.clientWidth || ${fallback.width})),
+  height: Math.max(1, Math.round(window.innerHeight || document.documentElement.clientHeight || ${fallback.height})),
+}))()`,
+        true
+      )) as { width?: number; height?: number }
+
+      return {
+        width: this.clampInteger(size.width, 1, 3840, fallback.width),
+        height: this.clampInteger(size.height, 1, 2160, fallback.height),
+      }
+    } catch (error) {
+      this.log.debug('读取浏览器 viewport 尺寸失败，使用默认边界锁定鼠标', {
+        error: AppError.from(error).message,
+      })
+      return fallback
+    }
+  }
+
+  /** 计算新的页面缩放比例。 */
+  private resolvePageZoomFactor(
+    options: BrowserPageZoomOptions,
+    currentZoomFactor: number
+  ): number {
+    const step = this.clampZoomStep(options.step, 0.1)
+
+    switch (options.action) {
+      case 'in':
+        return this.clampZoomFactor(currentZoomFactor + step, 1)
+      case 'out':
+        return this.clampZoomFactor(currentZoomFactor - step, 1)
+      case 'reset':
+        return 1
+      case 'set':
+        return this.clampZoomFactor(options.zoomFactor, 1)
+      default:
+        return currentZoomFactor
+    }
+  }
+
+  /** 限制页面缩放比例。 */
+  private clampZoomFactor(value: number | undefined, fallback: number): number {
+    if (!Number.isFinite(value)) {
+      return fallback
+    }
+
+    const normalized = Math.round((value as number) * 100) / 100
+    return Math.min(Math.max(normalized, 0.25), 3)
+  }
+
+  /** 限制单次缩放步进。 */
+  private clampZoomStep(value: number | undefined, fallback: number): number {
+    if (!Number.isFinite(value)) {
+      return fallback
+    }
+
+    const normalized = Math.round((value as number) * 100) / 100
+    return Math.min(Math.max(normalized, 0.05), 0.5)
+  }
+
+  /** 页面内短暂显示缩放百分比，模拟浏览器触发缩放后的右上角提示。 */
+  private async showPageZoomHud(session: BrowserSession, zoomFactor: number): Promise<void> {
+    if (session.webContents.isDestroyed()) {
+      return
+    }
+
+    try {
+      await session.webContents.executeJavaScript(this.buildPageZoomHudScript(zoomFactor), true)
+    } catch (error) {
+      this.log.debug('显示浏览器缩放提示失败', {
+        error: AppError.from(error).message,
+      })
+    }
+  }
+
+  /** 构造页面缩放提示脚本。 */
+  private buildPageZoomHudScript(zoomFactor: number): string {
+    const percent = Math.round(zoomFactor * 100)
+
+    return `(() => {
+  const id = '__velaros_page_zoom_hud__';
+  const existing = document.getElementById(id);
+  if (existing) existing.remove();
+  const hud = document.createElement('div');
+  hud.id = id;
+  hud.setAttribute('aria-hidden', 'true');
+  hud.textContent = '${percent}%';
+  Object.assign(hud.style, {
+    position: 'fixed',
+    top: '14px',
+    right: '14px',
+    zIndex: '2147483647',
+    minWidth: '56px',
+    height: '34px',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '0 12px',
+    borderRadius: '8px',
+    background: '#ffffff',
+    color: '#111111',
+    font: '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    boxShadow: '0 10px 28px rgba(15, 15, 15, 0.16), inset 0 0 0 1px rgba(15, 15, 15, 0.08)',
+    pointerEvents: 'none',
+    opacity: '1',
+    transition: 'opacity 180ms ease, transform 180ms ease',
+  });
+  (document.body || document.documentElement).appendChild(hud);
+  window.setTimeout(() => {
+    hud.style.opacity = '0';
+    hud.style.transform = 'translateY(-4px)';
+    window.setTimeout(() => hud.remove(), 220);
+  }, 2200);
+  return true;
+})()`
+  }
+
+  /** 生成从上一次位置到目标点的缓动路径，用于页面内光标轨迹。 */
+  private buildPointerPath(session: BrowserSession, x: number, y: number): BrowserPointerPoint[] {
+    const webContentsId = session.webContents.id
+    const previous = this.pointerPositions.get(webContentsId)
+    this.pointerPositions.set(webContentsId, { x, y })
+
+    if (!previous) {
+      return [{ x, y }]
+    }
+
+    const distance = Math.hypot(x - previous.x, y - previous.y)
+    const steps = this.clampInteger(Math.ceil(distance / 34), 6, 36, 12)
+    const path: BrowserPointerPoint[] = []
+
+    for (let index = 0; index <= steps; index += 1) {
+      const progress = index / steps
+      const eased = 1 - Math.pow(1 - progress, 3)
+      path.push({
+        x: Math.round(previous.x + (x - previous.x) * eased),
+        y: Math.round(previous.y + (y - previous.y) * eased),
+      })
+    }
+
+    return path
+  }
+
+  /** Electron 输入事件：移动鼠标。 */
+  private sendElectronMouseMove(session: BrowserSession, x: number, y: number): void {
+    session.webContents.sendInputEvent({
+      type: 'mouseMove',
+      x,
+      y,
+      button: 'left',
+      clickCount: 1,
+    })
+  }
+
+  /** Electron 输入事件：点击坐标。 */
+  private sendElectronMouseClick(
+    session: BrowserSession,
+    x: number,
+    y: number,
+    button: BrowserMouseButton,
+    clickCount: number
+  ): void {
+    session.webContents.sendInputEvent({
+      type: 'mouseMove',
+      x,
+      y,
+      button,
+      clickCount,
+    })
+    session.webContents.sendInputEvent({
+      type: 'mouseDown',
+      x,
+      y,
+      button,
+      clickCount,
+    })
+    session.webContents.sendInputEvent({
+      type: 'mouseUp',
+      x,
+      y,
+      button,
+      clickCount,
+    })
+  }
+
+  /** 等待一小段时间，便于用户看到按压反馈。 */
+  private delay(ms: number): Promise<void> {
+    return TimerScope.sleep(ms, { label: 'ElectronBrowserRuntime.delay' })
+  }
+
+  /** 沿路径动画展示页面内 macOS 风格光标和鼠标轨迹。 */
+  private async animateVirtualPointer(
+    session: BrowserSession,
+    path: BrowserPointerPoint[],
+    pressed: boolean
+  ): Promise<void> {
+    if (session.webContents.isDestroyed() || path.isEmpty) {
+      return
+    }
+
+    try {
+      await session.webContents.executeJavaScript(
+        this.buildVirtualPointerScript(path, pressed),
+        true
+      )
+    } catch (error) {
+      this.log.debug('更新浏览器虚拟指针浮层失败', {
+        error: AppError.from(error).message,
+      })
+      // 即使浮层渲染失败，鼠标输入也应继续执行。
+    }
+  }
+
   /** 在页面内渲染一个虚拟指针，用于截图可视化鼠标位置。 */
   private async updateVirtualPointer(
     session: BrowserSession,
@@ -831,66 +1818,159 @@ class ElectronBrowserRuntime {
 
     try {
       await session.webContents.executeJavaScript(
-        this.buildVirtualPointerScript(x, y, pressed),
+        this.buildVirtualPointerScript([{ x, y }], pressed),
         true
       )
     } catch (error) {
       this.log.debug('更新浏览器虚拟指针浮层失败', {
         error: AppError.from(error).message,
       })
-      // The input event should still go through even when the page cannot render an overlay.
+      // 即使浮层渲染失败，鼠标输入也应继续执行。
     }
   }
 
   /** 构建虚拟指针脚本。 */
-  private buildVirtualPointerScript(x: number, y: number, pressed: boolean): string {
+  private buildVirtualPointerScript(path: BrowserPointerPoint[], pressed: boolean): string {
+    const payload = JSON.stringify({
+      path,
+      pressed,
+      durationMs: path.length > 1 ? Math.min(420, Math.max(150, path.length * 14)) : 0,
+    })
+
     return `(() => {
+  const payload = ${payload};
   const pointerId = '__velaros_virtual_pointer__';
   const pulseId = '__velaros_virtual_pointer_pulse__';
+  const trailId = '__velaros_virtual_pointer_trail__';
+  const hotspotX = 5;
+  const hotspotY = 3;
+  const svgNamespace = 'http://www.w3.org/2000/svg';
+  const ensureTrail = () => {
+    let trail = document.getElementById(trailId);
+    if (!trail) {
+      trail = document.createElementNS(svgNamespace, 'svg');
+      trail.id = trailId;
+      trail.setAttribute('aria-hidden', 'true');
+      Object.assign(trail.style, {
+        position: 'fixed',
+        inset: '0',
+        width: '100vw',
+        height: '100vh',
+        overflow: 'visible',
+        zIndex: '2147483646',
+        pointerEvents: 'none',
+      });
+      (document.body || document.documentElement).appendChild(trail);
+    }
+    return trail;
+  };
   let pointer = document.getElementById(pointerId);
   if (!pointer) {
     pointer = document.createElement('div');
     pointer.id = pointerId;
     pointer.setAttribute('aria-hidden', 'true');
-    pointer.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 3L4.7 19L9.2 14.6L12.1 21L15 19.7L12.1 13.3L18.4 13.2L4 3Z" fill="white" stroke="#0f172a" stroke-width="1.7" stroke-linejoin="round"/></svg><span id="' + pulseId + '"></span>';
+    pointer.innerHTML = '<svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 3L5.85 22.4L11.3 16.95L15.15 25.35L18.75 23.68L14.9 15.5L23.25 15.38L5 3Z" fill="white" stroke="rgba(0,0,0,0.42)" stroke-width="3.8" stroke-linejoin="round"/><path d="M5 3L5.85 22.4L11.3 16.95L15.15 25.35L18.75 23.68L14.9 15.5L23.25 15.38L5 3Z" fill="#111111" stroke="white" stroke-width="1.35" stroke-linejoin="round"/></svg><span id="' + pulseId + '"></span>';
     Object.assign(pointer.style, {
       position: 'fixed',
       left: '0',
       top: '0',
-      width: '24px',
-      height: '24px',
+      width: '28px',
+      height: '28px',
       zIndex: '2147483647',
       pointerEvents: 'none',
-      opacity: '0.96',
-      transformOrigin: '4px 4px',
-      transition: 'transform 110ms ease, opacity 110ms ease',
-      filter: 'drop-shadow(0 2px 3px rgba(15, 23, 42, 0.32))'
+      opacity: '0.98',
+      transformOrigin: hotspotX + 'px ' + hotspotY + 'px',
+      transition: 'opacity 110ms ease',
+      filter: 'drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3))'
     });
     const pulse = pointer.querySelector('#' + pulseId);
     Object.assign(pulse.style, {
       position: 'absolute',
-      left: '-7px',
-      top: '-7px',
+      left: (hotspotX - 11) + 'px',
+      top: (hotspotY - 11) + 'px',
       width: '22px',
       height: '22px',
       borderRadius: '999px',
-      background: 'rgba(37, 99, 235, 0.26)',
+      border: '1.5px solid rgba(255, 255, 255, 0.86)',
+      background: 'rgba(10, 132, 255, 0.28)',
+      boxShadow: '0 0 0 1px rgba(10, 132, 255, 0.35)',
       opacity: '0',
       transform: 'scale(0.85)',
       transition: 'opacity 100ms ease, transform 120ms ease'
     });
     (document.body || document.documentElement).appendChild(pointer);
   }
-  const pulse = pointer.querySelector('#' + pulseId);
-  pointer.style.transform = 'translate(${x}px, ${y}px) scale(${pressed ? '0.92' : '1'})';
-  pointer.dataset.x = '${x}';
-  pointer.dataset.y = '${y}';
-  pointer.dataset.pressed = '${pressed ? 'true' : 'false'}';
-  if (pulse) {
-    pulse.style.opacity = '${pressed ? '1' : '0'}';
-    pulse.style.transform = '${pressed ? 'scale(1.55)' : 'scale(0.85)'}';
+  const points = Array.isArray(payload.path) ? payload.path : [];
+  const lastPoint = points[points.length - 1];
+  if (!lastPoint) return false;
+  if (points.length > 1) {
+    const trail = ensureTrail();
+    const line = document.createElementNS(svgNamespace, 'polyline');
+    line.setAttribute('points', points.map((point) => point.x + ',' + point.y).join(' '));
+    line.setAttribute('fill', 'none');
+    line.setAttribute('stroke', 'rgba(10, 132, 255, 0.72)');
+    line.setAttribute('stroke-width', '2.4');
+    line.setAttribute('stroke-linecap', 'round');
+    line.setAttribute('stroke-linejoin', 'round');
+    Object.assign(line.style, {
+      filter: 'drop-shadow(0 1px 2px rgba(15, 23, 42, 0.18))',
+      transition: 'opacity 420ms ease 760ms, stroke-dashoffset ' + payload.durationMs + 'ms cubic-bezier(0.16, 1, 0.3, 1)',
+    });
+    trail.appendChild(line);
+    const length = typeof line.getTotalLength === 'function' ? line.getTotalLength() : 0;
+    if (length > 0) {
+      line.style.strokeDasharray = String(length);
+      line.style.strokeDashoffset = String(length);
+      requestAnimationFrame(() => {
+        line.style.strokeDashoffset = '0';
+      });
+    }
+    window.setTimeout(() => {
+      line.style.opacity = '0';
+      window.setTimeout(() => line.remove(), 520);
+    }, Math.max(240, payload.durationMs));
   }
-  return true;
+  const pulse = pointer.querySelector('#' + pulseId);
+  const setPointer = (point, isPressed) => {
+    pointer.style.transform =
+      'translate(' + (point.x - hotspotX) + 'px, ' + (point.y - hotspotY) + 'px) scale(' + (isPressed ? '0.92' : '1') + ')';
+    pointer.dataset.x = String(point.x);
+    pointer.dataset.y = String(point.y);
+    pointer.dataset.pressed = isPressed ? 'true' : 'false';
+    if (pulse) {
+      pulse.style.opacity = isPressed ? '1' : '0';
+      pulse.style.transform = isPressed ? 'scale(1.55)' : 'scale(0.85)';
+    }
+  };
+  if (points.length === 1 || payload.durationMs <= 0) {
+    setPointer(lastPoint, payload.pressed);
+    return true;
+  }
+
+  const ease = (value) => 1 - Math.pow(1 - value, 3);
+  const duration = payload.durationMs;
+  const startedAt = performance.now();
+  return new Promise((resolve) => {
+    const frame = () => {
+      const rawProgress = Math.min(1, (performance.now() - startedAt) / duration);
+      const segmentPosition = rawProgress * (points.length - 1);
+      const segmentIndex = Math.min(points.length - 2, Math.floor(segmentPosition));
+      const localProgress = ease(segmentPosition - segmentIndex);
+      const current = points[segmentIndex];
+      const next = points[segmentIndex + 1];
+      setPointer({
+        x: Math.round(current.x + (next.x - current.x) * localProgress),
+        y: Math.round(current.y + (next.y - current.y) * localProgress),
+      }, false);
+      if (rawProgress < 1) {
+        requestAnimationFrame(frame);
+        return;
+      }
+      setPointer(lastPoint, payload.pressed);
+      resolve(true);
+    };
+    frame();
+  });
 })()`
   }
 
@@ -976,6 +2056,12 @@ class ElectronBrowserRuntime {
   private focusWebContents(session: BrowserSession): void {
     try {
       if (!session.webContents.isDestroyed()) {
+        const ownerWindow = session.webContents.hostWebContents
+          ? electron.BrowserWindow.fromWebContents(session.webContents.hostWebContents)
+          : null
+        if (ownerWindow && !ownerWindow.isDestroyed()) {
+          ownerWindow.focus()
+        }
         session.webContents.focus()
       }
     } catch (error) {

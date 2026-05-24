@@ -4,20 +4,22 @@ import type { ModelMessage } from 'ai'
 import { z } from 'zod'
 
 import {
+  DefaultEnabledToolCategories,
+  WorkspaceBundleMemberIds,
+} from '@velaros/core/constants/toolCategories'
+import {
   AgentPermissionPolicy,
   type CodingContextCoordinator,
   createOrchestratorRuntimeState,
-  DefaultEnabledToolCategories,
   resolveSoloLoopTools,
   type SoloProfile,
-  WorkspaceBundleMemberIds,
 } from '@velaros/agent-runtime'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
 import {
   getToolCategoriesForPromptFeatures,
   normalizePromptFeatures,
-} from '@shared/constants/promptFeatures'
+} from '@velaros/core/constants/promptFeatures'
 import { AppError } from '@shared/error'
 import type {
   ChatPromptFeatureId,

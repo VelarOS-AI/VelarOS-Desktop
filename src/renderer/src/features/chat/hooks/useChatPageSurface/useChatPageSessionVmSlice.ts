@@ -7,6 +7,8 @@
  *   └─ useChatConversationViewModel     → conversationState + scroll
  */
 
+import { useEffect } from 'react'
+
 import type { AgentDeveloperContext, AgentSurfaceId } from '@shared/types'
 import { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
 import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
@@ -76,6 +78,15 @@ export function useChatPageSessionVmSlice({
     stopStreaming: chat.chatRuntime.stopStreaming,
     validateBeforeSend: chat.preflight.validateBeforeSend,
   })
+  const { clearBrowserElementSelections } = composer
+
+  useEffect(() => {
+    if (isBrowserLayoutActive) {
+      return
+    }
+
+    clearBrowserElementSelections()
+  }, [clearBrowserElementSelections, isBrowserLayoutActive])
 
   const conversation = useChatConversationViewModel({
     activeWorkspaceRoot: (toNullable(workspaceOverview?.activeWorkspaceRoot)),

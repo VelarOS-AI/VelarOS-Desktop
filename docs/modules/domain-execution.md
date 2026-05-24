@@ -14,7 +14,7 @@
 - 维护同 source session 的互斥执行。
 - 处理 abort、awaiting input、awaiting confirmation。
 - 维护 execution record、计划图、状态迁移、agent event ledger 和 debug payload。
-- 提供 ask user / request confirmation 工具。
+- 通过 `ExecutionInteractions` 提供等待用户输入/确认的运行时交互，并由 request confirmation 工具接入。
 
 ## 不负责
 
@@ -29,7 +29,6 @@
 - `src/main/execution/Events.ts`
 - `src/main/execution/Runtime.ts`
 - `src/main/execution/Solo.ts`
-- `src/main/execution/domain/AskUserTool.ts`
 - `src/main/execution/domain/ConfirmationTool.ts`
 - `packages/agent-runtime/src/execution/Records.ts`
 - `packages/agent-runtime/src/execution/Store.ts`
@@ -55,4 +54,3 @@ ChatExecutionCoordinator
 - `src/test/domain/execution/ExecutionRecordManager.test.ts`
 - `src/test/domain/execution/ExecutionStore.test.ts`
 - `src/test/main/events/ExecutionEventBus.test.ts`
-

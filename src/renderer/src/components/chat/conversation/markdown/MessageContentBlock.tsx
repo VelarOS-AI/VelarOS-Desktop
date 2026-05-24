@@ -117,9 +117,8 @@ const STRUCTURED_BLOCK_RENDERERS = {
 } satisfies Record<Exclude<ContentBlock['type'], 'text'>, StructuredBlockRenderer>
 
 function getStructuredBlockRenderer(blockType: string): Nullable<StructuredBlockRenderer> {
-  return (
-    (STRUCTURED_BLOCK_RENDERERS as Partial<Record<string, StructuredBlockRenderer>>)[blockType] ??
-    null
+  return toNullable(
+    (STRUCTURED_BLOCK_RENDERERS as Partial<Record<string, StructuredBlockRenderer>>)[blockType]
   )
 }
 

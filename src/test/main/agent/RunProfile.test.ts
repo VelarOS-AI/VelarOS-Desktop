@@ -8,6 +8,21 @@ import {
   RunProfileDefinitions,
 } from '@velaros/agent-runtime'
 import { isRunProfileExperimentalFeatureAllowed } from '@velaros/core/constants/runProfiles'
+import type { ToolDescriptor } from '@velaros/core/types'
+
+function toolDescriptor(
+  name: string,
+  overrides: Partial<ToolDescriptor> = {}
+): ToolDescriptor {
+  return {
+    name,
+    description: `${name} description`,
+    permissions: [],
+    categoryId: 'general',
+    systemEnabled: true,
+    ...overrides,
+  }
+}
 
 test('resolveRunProfileForRuntime selects compact profiles from model context window', () => {
   assert.equal(
@@ -105,6 +120,83 @@ test('applyRunProfileToolExposure keeps explicit capability overrides beyond tin
   assert.ok(result.allowedTools.includes('browser_open'))
   assert.ok(result.allowedTools.includes('browser_click_coordinates'))
   assert.equal(result.droppedTools.includes('browser_open'), false)
+})
+
+test('applyRunProfileToolExposure prioritizes common workspace tools before specialized tools in compact mode', () => {
+  const result = applyRunProfileToolExposure(
+    [
+      'list_available_tools',
+      'view_tool_map',
+      'show_user_action_cards',
+      'update_plan',
+      'get_plan',
+      'switch_run_profile',
+      'enable_tool_categories',
+      'list_inactive_plugins',
+      'velaros_workspace_status',
+      'velaros_workspace_read',
+      'velaros_workspace_search',
+      'velaros_workspace_list_files',
+      'velaros_workspace_diff',
+      'velaros_workspace_commit_edit',
+      'velaros_workspace_prepare_edit',
+      'velaros_workspace_apply_edit',
+      'velaros_workspace_validate',
+      'run_command',
+      'run_verification_plan',
+      'velaros_workspace_symbols',
+      'velaros_workspace_resolve_target',
+      'velaros_workspace_build_evidence',
+      'create_word_document',
+      'zz_experimental_probe',
+    ],
+    'compact',
+    {
+      toolDescriptors: [
+        toolDescriptor('create_word_document', { categoryId: 'office' }),
+        toolDescriptor('zz_experimental_probe', {
+          exposure: { tier: 'experimental', rank: 0 },
+        }),
+      ],
+    }
+  )
+
+  assert.equal(result.allowedTools.length, 18)
+  assert.ok(result.allowedTools.includes('velaros_workspace_read'))
+  assert.ok(result.allowedTools.includes('velaros_workspace_commit_edit'))
+  assert.ok(result.allowedTools.includes('velaros_workspace_apply_edit'))
+  assert.ok(result.allowedTools.includes('velaros_workspace_validate'))
+  assert.ok(result.allowedTools.includes('run_command'))
+  assert.equal(result.allowedTools.includes('zz_experimental_probe'), false)
+  assert.equal(result.allowedTools.includes('create_word_document'), false)
+})
+
+test('applyRunProfileToolExposure respects tool definition exposure metadata', () => {
+  const result = applyRunProfileToolExposure(
+    ['list_available_tools', 'custom_tiny_tool', 'custom_discoverable_tool'],
+    'tiny',
+    {
+      toolDescriptors: [
+        toolDescriptor('custom_tiny_tool', {
+          exposure: {
+            tier: 'common',
+            rank: 5,
+            profiles: { tiny: { expose: true } },
+          },
+        }),
+        toolDescriptor('custom_discoverable_tool', {
+          exposure: {
+            tier: 'essential',
+            rank: 1,
+            profiles: { tiny: { expose: 'discoverable' } },
+          },
+        }),
+      ],
+    }
+  )
+
+  assert.ok(result.allowedTools.includes('custom_tiny_tool'))
+  assert.equal(result.allowedTools.includes('custom_discoverable_tool'), false)
 })
 
 test('run profiles act as full run profile presets', () => {

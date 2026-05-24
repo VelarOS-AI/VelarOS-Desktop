@@ -46,7 +46,7 @@ const switchToolSurfaceProfile: VelaTool<SwitchToolSurfaceProfileInput> = {
       previousProfile,
       activeProfile,
       label: definition.label,
-      reason: reason ?? null,
+      reason: toNullable(reason),
       message:
         activeProfile === profile
           ? `工具模式已切换为 ${definition.label}；后续模型请求会使用该模式的工具参数。`

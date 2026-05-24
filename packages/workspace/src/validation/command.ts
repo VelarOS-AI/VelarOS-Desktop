@@ -1,6 +1,7 @@
 import { execa } from "execa";
 
 import { detectCommandRunToolRequirements } from "../providers/command-requirements.js";
+import type { FixInput, FixResult, WorkspaceFixContext, WorkspaceFixer } from "../types/fix.js";
 import type { WorkspaceProviders } from "../types/provider.js";
 import type { ValidateInput, ValidationResult, WorkspaceValidator } from "../types/validation.js";
 
@@ -58,6 +59,72 @@ async function runCommand(options: CommandValidatorOptions, ctx: CommandValidati
   }
 }
 
+async function runFixCommand(
+  ctx: WorkspaceFixContext,
+  input: {
+    command: string;
+    args: string[];
+    stdin: string;
+    timeoutMs?: number;
+  },
+) {
+  const startedAt = Date.now();
+  const providers = ctx.providers as WorkspaceProviders | undefined;
+  if (providers?.command) {
+    return providers.command.run({
+      command: input.command,
+      args: input.args,
+      cwd: ctx.root,
+      timeoutMs: input.timeoutMs,
+      stdin: input.stdin,
+    });
+  }
+  try {
+    const result = await execa(input.command, input.args, {
+      cwd: ctx.root,
+      timeout: input.timeoutMs ?? 30_000,
+      maxBuffer: 1024 * 1024 * 8,
+      reject: false,
+      input: input.stdin,
+    });
+    return {
+      exitCode: result.exitCode ?? (result.failed ? 1 : 0),
+      stdout: String(result.stdout ?? ""),
+      stderr: String(result.stderr ?? ""),
+      durationMs: Date.now() - startedAt,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const toolRequirements = detectCommandRunToolRequirements({
+      run: { command: input.command, args: input.args, cwd: ctx.root, timeoutMs: input.timeoutMs },
+      stderr: message,
+      error,
+    });
+    return {
+      exitCode: toolRequirements ? 127 : 1,
+      stdout: "",
+      stderr: message,
+      durationMs: Date.now() - startedAt,
+      toolRequirements,
+    };
+  }
+}
+
+function pathMatchesExtensions(pathValue: string, extensions: string[]): boolean {
+  return extensions.some((ext) => pathValue.endsWith(ext));
+}
+
+function emptyFixResult(input: FixInput): FixResult {
+  return {
+    ok: true,
+    changed: false,
+    transactionId: input.transactionId,
+    changedFiles: [],
+    fixes: [],
+    diagnostics: [],
+  };
+}
+
 export function commandValidator(options: CommandValidatorOptions): WorkspaceValidator {
   return {
     id: options.id,
@@ -93,4 +160,112 @@ export function eslintValidator(args = ["eslint", "."]): WorkspaceValidator {
 
 export function tscValidator(args = ["tsc", "--noEmit"]): WorkspaceValidator {
   return commandValidator({ id: "external.tsc", command: "npx", args, fileExtensions: [".ts", ".tsx"], timeoutMs: 120_000 });
+}
+
+export function prettierFixer(args = ["prettier"]): WorkspaceFixer {
+  const fileExtensions = [".js", ".jsx", ".ts", ".tsx", ".json", ".md"];
+  const baseArgs = args.filter((arg) => arg !== "--check" && arg !== "--write" && arg !== ".");
+  return {
+    id: "external.prettier",
+    canFix(input) {
+      if (input.checks?.length && !input.checks.includes("external.prettier")) return false;
+      return true;
+    },
+    async fix(input, ctx): Promise<FixResult> {
+      const paths = input.paths?.filter((pathValue) => pathMatchesExtensions(pathValue, fileExtensions)) ?? [];
+      const result = emptyFixResult(input);
+      for (const pathValue of paths) {
+        const content = await ctx.readFile(pathValue);
+        if (!isString(content)) continue;
+        const commandResult = await runFixCommand(ctx, {
+          command: "npx",
+          args: [...(baseArgs.length ? baseArgs : ["prettier"]), "--stdin-filepath", pathValue],
+          stdin: content,
+          timeoutMs: 60_000,
+        });
+        if (commandResult.toolRequirements?.length) {
+          result.toolRequirements = [...(result.toolRequirements ?? []), ...commandResult.toolRequirements];
+        }
+        if (commandResult.exitCode !== 0) {
+          result.ok = false;
+          result.diagnostics.push({
+            severity: "error",
+            path: pathValue,
+            source: "external.prettier.fix",
+            message: [commandResult.stdout, commandResult.stderr].filter(Boolean).join("\n").trim() || "prettier fix failed",
+          });
+          continue;
+        }
+        if (commandResult.stdout !== content) {
+          result.changed = true;
+          result.changedFiles.push(pathValue);
+          result.fixes.push({ path: pathValue, content: commandResult.stdout, source: "external.prettier" });
+        }
+      }
+      result.changedFiles = [...new Set(result.changedFiles)];
+      return result;
+    },
+  };
+}
+
+export function eslintFixer(args = ["eslint"]): WorkspaceFixer {
+  const fileExtensions = [".js", ".jsx", ".ts", ".tsx"];
+  const baseArgs = args.filter((arg) => arg !== "." && arg !== "--fix" && arg !== "--fix-dry-run");
+  return {
+    id: "external.eslint",
+    canFix(input) {
+      if (input.checks?.length && !input.checks.includes("external.eslint")) return false;
+      return true;
+    },
+    async fix(input, ctx): Promise<FixResult> {
+      const paths = input.paths?.filter((pathValue) => pathMatchesExtensions(pathValue, fileExtensions)) ?? [];
+      const result = emptyFixResult(input);
+      for (const pathValue of paths) {
+        const content = await ctx.readFile(pathValue);
+        if (!isString(content)) continue;
+        const commandResult = await runFixCommand(ctx, {
+          command: "npx",
+          args: [
+            ...(baseArgs.length ? baseArgs : ["eslint"]),
+            "--fix-dry-run",
+            "--format",
+            "json",
+            "--stdin",
+            "--stdin-filename",
+            pathValue,
+          ],
+          stdin: content,
+          timeoutMs: 60_000,
+        });
+        if (commandResult.toolRequirements?.length) {
+          result.toolRequirements = [...(result.toolRequirements ?? []), ...commandResult.toolRequirements];
+        }
+        const output = [commandResult.stdout, commandResult.stderr].filter(Boolean).join("\n").trim();
+        let parsed: unknown;
+        try {
+          parsed = commandResult.stdout ? JSON.parse(commandResult.stdout) : [];
+        } catch {
+          parsed = null;
+        }
+        const first = Array.isArray(parsed) && isPlainObject(parsed[0]) ? parsed[0] : null;
+        const fixed = first && isString(first.output) ? first.output : null;
+        if (fixed && fixed !== content) {
+          result.changed = true;
+          result.changedFiles.push(pathValue);
+          result.fixes.push({ path: pathValue, content: fixed, source: "external.eslint" });
+        }
+        if (commandResult.exitCode !== 0 && !fixed) {
+          result.ok = false;
+          result.diagnostics.push({
+            severity: "error",
+            path: pathValue,
+            source: "external.eslint.fix",
+            message: output || "eslint fix failed",
+          });
+        }
+      }
+      result.changedFiles = [...new Set(result.changedFiles)];
+      return result;
+    },
+  };
 }

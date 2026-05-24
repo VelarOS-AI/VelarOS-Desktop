@@ -20,6 +20,7 @@ export interface BuildChatPageComposerControlArgs {
     | 'handleSend'
     | 'isAwaitingInput'
     | 'isAwaitingInteraction'
+    | 'isPlanModePreflightPending'
     | 'isStreaming'
     | 'queuedComposerDrafts'
     | 'guideQueuedComposerDraft'
@@ -40,6 +41,7 @@ export function buildChatPageComposerControl({
     handleSend,
     isAwaitingInput,
     isAwaitingInteraction,
+    isPlanModePreflightPending,
     isStreaming,
     queuedComposerDrafts,
     guideQueuedComposerDraft,
@@ -54,14 +56,15 @@ export function buildChatPageComposerControl({
         value: draft.input,
         selection: draft.selection,
         placeholder,
-        disabled: isAwaitingInteraction,
+        disabled: isAwaitingInteraction || isPlanModePreflightPending,
         onValueChange: composerDraft.setInput,
         onSelectionChange: composerDraft.setSelection,
         onSend: handleSend,
       },
       attachments: {
         files: draft.files,
-        onFilesChange: isAwaitingInput ? undefined : composerDraft.setFiles,
+        onFilesChange:
+          isAwaitingInput || isPlanModePreflightPending ? undefined : composerDraft.setFiles,
       },
       queue: {
         queuedDrafts: queuedComposerDrafts.drafts,
@@ -88,10 +91,14 @@ export function buildChatPageComposerControl({
         onRunProfileChange: composerDraft.setRunProfile,
       },
       features: {
+        browserControlMode: draft.browserControlMode,
+        browserElementSelections: draft.browserElementSelections,
         promptFeatures: draft.promptFeatures,
         availableSkills: composerOptions.availableSkillOptions,
         selectedSkillIds: draft.selectedSkillIds,
         manualTestPrompts,
+        onBrowserControlModeChange: composerDraft.setBrowserControlMode,
+        onRemoveBrowserElementSelection: composerDraft.removeBrowserElementSelection,
         onPromptFeaturesChange: composerDraft.setPromptFeatures,
         onSelectedSkillIdsChange: composerDraft.setSelectedSkillIds,
       },

@@ -171,6 +171,39 @@ test('velaros_workspace_prepare_edit tool surfaces accept compact edit inputs', 
   assert.equal(guided?.success, true)
 })
 
+test('workspace commit and amend schemas accept wrapped repair operations', () => {
+  const commit = workspaceEditTools.velaros_workspace_commit_edit.schema.safeParse({
+    operations: [
+      {
+        operation: {
+          type: 'replace_text',
+          path: 'src/app.ts',
+          oldText: 'return false',
+          newText: 'return true',
+        },
+      },
+    ],
+    checks: ['syntax'],
+    split: 'auto',
+  })
+  assert.equal(commit.success, true)
+
+  const amend = workspaceEditTools.velaros_workspace_amend_edit.schema.safeParse({
+    transactionId: 'tx_123',
+    operations: [
+      {
+        operation: {
+          type: 'replace_text',
+          path: 'src/app.ts',
+          oldText: 'bad',
+          newText: 'good',
+        },
+      },
+    ],
+  })
+  assert.equal(amend.success, true)
+})
+
 test('tool argument normalizer restores JSON-string arrays and numeric scalars before schema parse', () => {
   const normalized = validateToolArgsWithNormalization(
     workspaceEditTools.velaros_workspace_prepare_edit.schema,

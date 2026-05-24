@@ -1,7 +1,7 @@
 import type { ModelMessage } from 'ai'
 
+import { AllToolCategories } from '@velaros/core/constants/toolCategories'
 import {
-  AllToolCategories,
   type IntentClassifier,
   PlanApproval,
   PlanScheduler,
@@ -12,7 +12,7 @@ import {
   type WriteLeaseCoordinator,
 } from '@velaros/agent-runtime'
 
-import { normalizePromptFeatures } from '@shared/constants/promptFeatures'
+import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import { AppError } from '@shared/error'
 import type {
   AgentConfig,

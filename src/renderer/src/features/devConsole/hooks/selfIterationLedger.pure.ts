@@ -82,6 +82,8 @@ export function mapLedgerRuntimePhase(phase: LedgerRuntimePhase): Nullable<SelfI
     case undefined:
       return null
   }
+
+  return null
 }
 
 export function buildSelfIterationContinuationBrief(

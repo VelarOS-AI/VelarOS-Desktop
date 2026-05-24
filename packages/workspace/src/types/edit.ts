@@ -206,6 +206,13 @@ export interface ApplyEditInput {
   transactionId: string;
 }
 
+export interface AmendEditInput {
+  transactionId: string;
+  operations: EditIntent[];
+  evidenceId?: string;
+  metadata?: Record<string, unknown>;
+}
+
 export interface ApplyResult {
   status: "applied";
   transactionId: string;

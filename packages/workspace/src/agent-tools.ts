@@ -20,6 +20,30 @@ const schema = (
   ...extra,
 })
 
+const CommitEditFinalizerCheckIds = new Set(['external.prettier', 'external.eslint'])
+const CommitEditNoDefaultValidatorCheck = '__velaros_commit_edit_no_default_finalizers__'
+
+async function resolveCommitValidationChecks(
+  workspace: WorkspaceKernel,
+  checks: string[] | undefined
+): Promise<{ checks?: string[]; deferredFinalizerChecks: string[] }> {
+  if (checks?.length) return { checks, deferredFinalizerChecks: [] }
+
+  const status = await workspace.status()
+  const checksWithoutFinalizers = status.validators.filter(
+    (validator) => !CommitEditFinalizerCheckIds.has(validator)
+  )
+  return {
+    checks:
+      checksWithoutFinalizers.length > 0
+        ? checksWithoutFinalizers
+        : [CommitEditNoDefaultValidatorCheck],
+    deferredFinalizerChecks: status.validators.filter((validator) =>
+      CommitEditFinalizerCheckIds.has(validator)
+    ),
+  }
+}
+
 const editOperationSchema = {
   type: 'object',
   properties: {
@@ -169,7 +193,7 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
     {
       name: 'velaros_workspace_prepare_edit',
       description:
-        '准备编辑事务并返回 diff；不写盘。每个元素形如 { operation: {...} } 或 { targetId, operation: {...} }。如果没有 targetId，文件路径必须写在 operation.path 内；不要把 path 放在 operation 的同级。',
+        '预览编辑事务并返回 diff；不写盘。每个元素形如 { operation: {...} } 或 { targetId, operation: {...} }。如果没有 targetId，文件路径必须写在 operation.path 内；不要把 path 放在 operation 的同级。',
       inputSchema: schema(
         {
           operations: {
@@ -186,6 +210,104 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
         { examples: [prepareEditExample] }
       ),
       execute: (input) => workspace.prepareEdit(input),
+    },
+    {
+      name: 'velaros_workspace_amend_edit',
+      description:
+        '基于已准备事务的暂存 overlay 追加一个或多个局部修补操作，并合并回同一个 transactionId。',
+      inputSchema: schema(
+        {
+          transactionId: { type: 'string' },
+          operations: {
+            type: 'array',
+            items: editOperationSchema,
+            description:
+              'One or more amendment intents. oldText/anchors should refer to staged transaction content.',
+          },
+          evidenceId: { type: 'string' },
+          metadata: { type: 'object' },
+        },
+        ['transactionId', 'operations']
+      ),
+      execute: (input) => workspace.amendEdit(input),
+    },
+    {
+      name: 'velaros_workspace_commit_edit',
+      description:
+        '一步预览、校验并默认应用编辑事务。校验基于事务暂存后的内容；具体语法或类型能力由已注册插件提供，校验失败不会写盘。Prettier/ESLint 默认作为最终整理检查跳过，显式放入 checks 时才运行。',
+      inputSchema: schema(
+        {
+          operations: {
+            type: 'array',
+            items: editOperationSchema,
+            examples: [prepareEditExample.operations],
+            description:
+              'Edit intents. Pathless operations require targetId; otherwise include operation.path inside each operation payload.',
+          },
+          evidenceId: { type: 'string' },
+          baseRevision: { type: 'string' },
+          autoApply: {
+            type: 'boolean',
+            description: '校验通过后是否自动应用事务；默认 true。',
+          },
+          checks: { type: 'array', items: { type: 'string' } },
+          postconditions: { type: 'array' },
+        },
+        ['operations'],
+        { examples: [{ ...prepareEditExample, autoApply: true }] }
+      ),
+      execute: async (input) => {
+        const { autoApply = true, checks, postconditions, ...prepareInput } = input
+        const { checks: validationChecks, deferredFinalizerChecks } =
+          await resolveCommitValidationChecks(workspace, checks)
+        const tx = await workspace.prepareEdit(prepareInput)
+        const validation = await workspace.validate({
+          transactionId: tx.transactionId,
+          checks: validationChecks,
+          postconditions,
+        })
+        const prepared = {
+          transactionId: tx.transactionId,
+          changedFiles: tx.changedFiles,
+          changedLines: tx.changedLines,
+          risk: tx.risk,
+          patchCount: tx.patches.length,
+          createdAt: tx.createdAt,
+        }
+        const baseResult = {
+          transactionId: tx.transactionId,
+          changedFiles: tx.changedFiles,
+          changedLines: tx.changedLines,
+          risk: tx.risk,
+          prepared,
+          validation,
+          ...(deferredFinalizerChecks.length > 0
+            ? {
+                deferredFinalizerChecks,
+                finalizerNote:
+                  'commit_edit 默认跳过 Prettier/ESLint；这些检查应在最终整理阶段运行，或显式通过 checks 请求。',
+              }
+            : {}),
+        }
+        if (!validation.ok) {
+          return { ...baseResult, status: 'validation_failed', changed: false, applied: false }
+        }
+        if (!autoApply) {
+          return { ...baseResult, status: 'validated', changed: false, applied: false }
+        }
+        const apply = await workspace.applyEdit({ transactionId: tx.transactionId })
+        return {
+          ...baseResult,
+          status: 'applied',
+          changed: true,
+          applied: true,
+          apply,
+          oldRevisions: apply.oldRevisions,
+          newRevisions: apply.newRevisions,
+          ...(apply.rebasedFiles ? { rebasedFiles: apply.rebasedFiles } : {}),
+          ...(apply.gitTrackedFiles ? { gitTrackedFiles: apply.gitTrackedFiles } : {}),
+        }
+      },
     },
     {
       name: 'velaros_workspace_apply_edit',

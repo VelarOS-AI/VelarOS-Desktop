@@ -21,6 +21,8 @@ export const WorkspaceKernelToolNames = {
   buildEvidence: 'velaros_workspace_build_evidence',
   diff: 'velaros_workspace_diff',
   prepareEdit: 'velaros_workspace_prepare_edit',
+  amendEdit: 'velaros_workspace_amend_edit',
+  commitEdit: 'velaros_workspace_commit_edit',
   applyEdit: 'velaros_workspace_apply_edit',
   validate: 'velaros_workspace_validate',
   rollback: 'velaros_workspace_rollback',
@@ -56,6 +58,8 @@ export const WorkspaceDiscoveryToolNames: readonly WorkspaceKernelToolName[] = [
 
 /** 工作区"改"侧工具名（会推进 revision、触发 cooldown）。 */
 export const WorkspaceMutationToolNames: readonly WorkspaceKernelToolName[] = [
+  WorkspaceKernelToolNames.commitEdit,
+  WorkspaceKernelToolNames.amendEdit,
   WorkspaceKernelToolNames.applyEdit,
   WorkspaceKernelToolNames.rollback,
   WorkspaceKernelToolNames.runBatch,

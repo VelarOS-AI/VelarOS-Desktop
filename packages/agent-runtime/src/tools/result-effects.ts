@@ -98,7 +98,7 @@ function extractNoticeFields(result: unknown): {
   const cleanRecord: Record<string, unknown> = {}
   for (const [key, val] of Object.entries(record)) {
     if ((noticeKeys as readonly string[]).includes(key)) {
-      if (key === 'userActionCards' && Array.isArray(val)) {
+      if (key === 'userActionCards' && isArray(val)) {
         val.forEach((card) => {
           if (card && isObject(card)) {
             notices.push({ type: 'notice', kind: kindMap[key], payload: card })

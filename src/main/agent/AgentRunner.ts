@@ -11,7 +11,7 @@ import {
 import { createOrchestratorRuntimeState } from '@velaros/agent-runtime'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
-import { normalizePromptFeatures } from '@shared/constants/promptFeatures'
+import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import { isRunProfileExperimentalFeatureAllowed } from '@shared/constants/runProfiles'
 import { AppError } from '@shared/error'
 import type { ToolCategoryId } from '@shared/types'

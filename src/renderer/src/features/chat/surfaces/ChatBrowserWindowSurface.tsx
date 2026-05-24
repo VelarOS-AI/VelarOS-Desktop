@@ -59,7 +59,11 @@ export function ChatBrowserWindowSurface({
   })
 
   const mainPane = (
-    <ChatBrowserMainPane browserSurface={browserSurface} fallbackChatPane={chatPane} />
+    <ChatBrowserMainPane
+      browserSurface={browserSurface}
+      fallbackChatPane={chatPane}
+      fitViewportWidth={layout.showBrowserSidePane}
+    />
   )
 
   const browserSidePane = layout.showBrowserSidePane ? (
@@ -117,11 +121,13 @@ export function ChatBrowserWindowSurface({
 interface ChatBrowserMainPaneProps {
   browserSurface: ChatBrowserWorkspaceSurfaceModel
   fallbackChatPane: ReactNode
+  fitViewportWidth: boolean
 }
 
 function ChatBrowserMainPane({
   browserSurface,
   fallbackChatPane,
+  fitViewportWidth,
 }: ChatBrowserMainPaneProps): ReactElement {
   const stage = browserSurface.stage
 
@@ -139,10 +145,15 @@ function ChatBrowserMainPane({
       webviewRef={stage.webviewRef}
       currentUrl={toNullable(stage.addressUrl ?? browserSurface.browserContext?.url)}
       currentUrlLabel={stage.addressLabel}
+      fitViewportWidth={fitViewportWidth}
       isNavigating={stage.isNavigating}
       isPagePending={stage.isPagePending}
+      isZooming={stage.isZooming}
+      isZoomOverlayVisible={stage.isZoomOverlayVisible}
+      pageZoomFactor={stage.pageZoomFactor}
       presentationError={stage.presentationError}
       onReload={onReload}
+      onPageZoom={stage.setPageZoom}
     />
   )
 }

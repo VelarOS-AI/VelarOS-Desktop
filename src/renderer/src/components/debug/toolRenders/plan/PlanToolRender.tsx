@@ -159,6 +159,19 @@ function PlanToolSubtitle({
   ) : null
 }
 
+function getPlanInlineDetail(
+  currentStep: Nullable<PlanStepPreview>,
+  explanation: Nullable<string>
+): Nullable<string> {
+  const visibleExplanation = getVisiblePlanDetail(explanation)
+
+  if (!currentStep) {
+    return visibleExplanation
+  }
+
+  return getVisibleStepObjective(currentStep) ?? visibleExplanation
+}
+
 function PlanStepsPreview({
   steps,
   compact = false,
@@ -229,6 +242,7 @@ const PlanToolRender = memo(
     const displayName = getToolDisplayName(block.toolName, locale)
     const hasError = !!block.error
     const currentStep = hasError ? null : getCurrentPlanStep(steps)
+    const inlineDetail = hasError ? null : getPlanInlineDetail(currentStep, explanation)
 
     if (variant === 'plain') {
       return (
@@ -248,14 +262,17 @@ const PlanToolRender = memo(
                     {currentStep.title}
                   </Text>
                 ) : null}
+                {inlineDetail ? (
+                  <Text className={styles.currentInlineDetail} title={inlineDetail}>
+                    {inlineDetail}
+                  </Text>
+                ) : null}
               </div>
               {hasError ? (
                 <Paragraph spacing="none" className={styles.errorText} title={block.error}>
                   {block.error}
                 </Paragraph>
-              ) : (
-                <PlanToolSubtitle currentStep={currentStep} explanation={explanation} />
-              )}
+              ) : null}
             </div>
           </div>
           {!hasError && (

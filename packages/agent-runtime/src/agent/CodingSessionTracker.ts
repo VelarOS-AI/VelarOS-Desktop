@@ -6,6 +6,7 @@ import {
   DefaultToolSurfaceProfileId,
   normalizeToolSurfaceProfileId,
 } from '@velaros/core/constants/toolSurfaceProfiles'
+import { DefaultEnabledToolCategories } from '@velaros/core/constants/toolCategories'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type {
   AutoVerificationMode,
@@ -38,7 +39,6 @@ import {
 } from '../reminders'
 import type { CodingVerificationFailure } from '../reminders/types'
 import {
-  DefaultEnabledToolCategories,
   defaultRuntimePromptFeaturePolicy,
   type RuntimePromptFeaturePolicy,
 } from '../tools'

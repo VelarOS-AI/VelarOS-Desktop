@@ -197,6 +197,7 @@ class ChatExecutionCoordinator {
           thinkingDepth,
           permissionApprovalMode,
           selectedSkillIds: request.selectedSkillIds,
+          browserControlMode: request.browserControlMode,
           toolSurfaceProfile: request.toolSurfaceProfile,
           runProfile: request.runProfile,
           agentSurfaceId: surfaceProfile.id,

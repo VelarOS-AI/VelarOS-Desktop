@@ -1,24 +1,34 @@
 import {
-  ArchiveIcon,
+  ArrowCounterClockwiseIcon,
   ArrowsClockwiseIcon,
   BinocularsIcon,
+  BookOpenTextIcon,
   BookOpenUserIcon,
   BrainIcon,
-  BrowsersIcon,
-  CodeIcon,
-  CpuIcon,
+  BrowserIcon,
   CrosshairSimpleIcon,
   FileDocIcon,
+  FileMagnifyingGlassIcon,
   FileTextIcon,
+  FloppyDiskIcon,
   FoldersIcon,
   GaugeIcon,
   GitBranchIcon,
+  GitDiffIcon,
   GlobeIcon,
   InfoIcon,
   LayoutIcon,
   ListChecksIcon,
   MagnifyingGlassIcon,
+  NotePencilIcon,
+  PackageIcon,
+  PathIcon,
   PlugsIcon,
+  PuzzlePieceIcon,
+  SelectionPlusIcon,
+  ShieldCheckIcon,
+  StackIcon,
+  TargetIcon,
   TerminalWindowIcon,
   TreeStructureIcon,
   WrenchIcon,
@@ -45,13 +55,29 @@ export function toolLeadingPhosphorIcon(
     case 'command':
       return <TerminalWindowIcon size={s} weight="regular" className={cn} />
     case 'file-change':
-      return <CodeIcon size={s} weight="regular" className={cn} />
+      return <NotePencilIcon size={s} weight="regular" className={cn} />
+    case 'edit-preview':
+      return <FileMagnifyingGlassIcon size={s} weight="regular" className={cn} />
+    case 'edit-apply':
+      return <FloppyDiskIcon size={s} weight="regular" className={cn} />
+    case 'edit-diff':
+      return <GitDiffIcon size={s} weight="regular" className={cn} />
+    case 'edit-validate':
+      return <ShieldCheckIcon size={s} weight="regular" className={cn} />
+    case 'edit-rollback':
+      return <ArrowCounterClockwiseIcon size={s} weight="regular" className={cn} />
+    case 'batch-run':
+      return <StackIcon size={s} weight="regular" className={cn} />
+    case 'file-move':
+      return <PathIcon size={s} weight="regular" className={cn} />
+    case 'refactor':
+      return <SelectionPlusIcon size={s} weight="regular" className={cn} />
     case 'search':
       return <MagnifyingGlassIcon size={s} weight="bold" className={cn} />
     case 'browse-remote':
       return <GlobeIcon size={s} className={cn} />
     case 'browser':
-      return <BrowsersIcon size={s} className={cn} />
+      return <BrowserIcon size={s} className={cn} />
     case 'memory':
       return <BrainIcon size={s} weight="regular" className={cn} />
     case 'knowledge':
@@ -61,7 +87,7 @@ export function toolLeadingPhosphorIcon(
     case 'office-doc':
       return <FileDocIcon size={s} weight="regular" className={cn} />
     case 'artifact':
-      return <ArchiveIcon size={s} weight="regular" className={cn} />
+      return <PackageIcon size={s} weight="regular" className={cn} />
     case 'widget':
       return <LayoutIcon size={s} weight="regular" className={cn} />
     case 'read-local':
@@ -69,7 +95,9 @@ export function toolLeadingPhosphorIcon(
     case 'install':
       return <PlugsIcon size={s} weight="regular" className={cn} />
     case 'system-tools':
-      return <CpuIcon size={s} weight="regular" className={cn} />
+      return <WrenchIcon size={s} weight="regular" className={cn} />
+    case 'tool-catalog':
+      return <PuzzlePieceIcon size={s} weight="regular" className={cn} />
     case 'active-project-infer':
       return <CrosshairSimpleIcon size={s} weight="regular" className={cn} />
     case 'dev-environment-summary':
@@ -84,6 +112,10 @@ export function toolLeadingPhosphorIcon(
       return <InfoIcon size={s} weight="regular" className={cn} />
     case 'workspace-draft':
       return <TreeStructureIcon size={s} weight="regular" className={cn} />
+    case 'target-resolve':
+      return <TargetIcon size={s} weight="regular" className={cn} />
+    case 'evidence':
+      return <BookOpenTextIcon size={s} weight="regular" className={cn} />
     case 'generic':
     default:
       return <WrenchIcon size={s} weight="regular" className={cn} />

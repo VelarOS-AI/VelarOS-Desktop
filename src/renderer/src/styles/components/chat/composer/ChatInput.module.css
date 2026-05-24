@@ -325,6 +325,11 @@
   --composer-plugin-bg: rgba(var(--status-red-rgb), 0.11);
 }
 
+.activePluginChip[data-plugin-id='browser-element'] {
+  --composer-plugin-fg: var(--status-blue);
+  --composer-plugin-bg: var(--status-blue-soft);
+}
+
 .activeSkillChip {
   --composer-plugin-fg: var(--status-blue);
   --composer-plugin-bg: var(--status-blue-soft);
@@ -450,6 +455,7 @@
 }
 
 .attachButton,
+.browserElementPickerButton,
 .voiceButton,
 .sendButton,
 .stopButton {
@@ -462,6 +468,7 @@
 }
 
 .attachButton:hover:not(:disabled),
+.browserElementPickerButton:hover:not(:disabled),
 .voiceButton:hover:not(:disabled),
 .sendButton:hover:not(:disabled),
 .stopButton:hover:not(:disabled) {
@@ -471,7 +478,13 @@
   transform: none;
 }
 
+.browserElementPickerButton[aria-pressed='true'] {
+  color: var(--status-blue);
+  background: var(--status-blue-soft);
+}
+
 .attachButton:disabled,
+.browserElementPickerButton:disabled,
 .voiceButton:disabled,
 .sendButton:disabled,
 .stopButton:disabled {
@@ -594,6 +607,28 @@
 
 .composerMenuItemBodyLabel {
   @apply min-w-0 truncate;
+}
+
+.browserControlModeItemBody {
+  @apply flex min-w-0 flex-1 flex-col items-start;
+  gap: 1px;
+}
+
+.browserControlModeItemLabel {
+  @apply min-w-0;
+  color: var(--foreground);
+  font-size: var(--ui-font-caption);
+  font-weight: 600;
+  line-height: var(--ui-line-compact);
+}
+
+.browserControlModeItemHint {
+  @apply min-w-0;
+  color: var(--foreground-secondary);
+  font-size: 10.5px;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .composerMenuHelpButton {

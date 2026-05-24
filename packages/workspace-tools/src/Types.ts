@@ -4,6 +4,7 @@ import type {
   SystemToolInstallSuggestion,
   ToolCapabilitySchema,
   ToolEffectDescriptor,
+  ToolExposurePolicy,
   ToolExecutionApi,
   ToolPermission,
   ToolSurfaceProfileId,
@@ -134,6 +135,7 @@ export interface VelaTool<TInput extends Record<string, unknown> = Record<string
   surfaces?: Partial<Record<ToolSurfaceProfileId, VelaToolSurface<any, TInput>>>
   permissions: ToolPermission[]
   capabilities?: ToolCapabilitySchema
+  exposure?: ToolExposurePolicy
   isAvailable?: (ctx: WorkspaceToolContext) => boolean
   isConcurrencySafe?: (input: TInput) => boolean
   resolveToolEffect?: (input: TInput, ctx: WorkspaceToolContext) => ToolEffectDescriptor

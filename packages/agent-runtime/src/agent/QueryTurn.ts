@@ -308,6 +308,7 @@ class QueryTurn {
 
   private createToolExecutorEvents(args: ExecuteQueryTurnArgs): ToolExecutorEvents {
     return {
+      emitRuntime: (event) => args.events?.emitRuntime?.(event),
       emitNotice: (event) => args.events?.emitNotice?.(event),
       emitToolDone: (payload) => args.events?.emitToolDone?.(payload),
     }

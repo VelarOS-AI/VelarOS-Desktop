@@ -27,14 +27,15 @@ import type {
   SystemToolInstallAlternative,
   SystemToolInstallSuggestion,
   ToolCapabilitySchema,
+  ToolExposurePolicy,
   ToolSurfaceProfileId,
 } from '@velaros/core/types'
 import { getRelativePathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 // ─── re-export so sub-modules don't need separate imports ──────────────────────
-export { basename, dirname, extname, isAbsolute, join, resolve, sep,tmpdir }
-export { copyFile, mkdir, mkdtemp, readdir, rm,writeFile }
+export { basename, dirname, extname, isAbsolute, join, resolve, sep, tmpdir }
+export { copyFile, mkdir, mkdtemp, readdir, rm, writeFile }
 export { z }
 export { AppError }
 
@@ -124,6 +125,7 @@ interface VelaTool<TInput extends Record<string, unknown> = Record<string, unkno
   surfaces?: Partial<Record<ToolSurfaceProfileId, VelaToolSurface<any, TInput>>>
   permissions: OfficeToolPermission[]
   capabilities?: ToolCapabilitySchema
+  exposure?: ToolExposurePolicy
   isAvailable?: (ctx: OfficeToolContext) => boolean
   isConcurrencySafe?: (input: TInput) => boolean
   execute: (input: TInput, ctx: OfficeToolContext) => Promise<unknown>
@@ -162,7 +164,7 @@ export { OfficeDocumentProcessCapability, OfficeDocumentWriteCapability }
 type ToolContext = OfficeToolContext
 
 /** 以当前模块为基准创建 require，用于加载 CJS 依赖。 */
-const officeModuleRequireBase =isString(__filename) ? __filename : import.meta.url
+const officeModuleRequireBase = isString(__filename) ? __filename : import.meta.url
 export const requireFromOfficeModule = createRequire(officeModuleRequireBase)
 
 // ─── Shared result helpers ─────────────────────────────────────────────────────
@@ -275,7 +277,9 @@ export function assertOfficePathInsideWorkspace(
   const segments = relativePath.split(sep).filter(Boolean)
   // .velaros、内部隐藏入口等目录由系统管理，工具不可写入或读取。
   if (
-    segments.some((s) => WorkspaceInternalEntryNameSet.has(s) || WorkspaceInternalDirectoryNameSet.has(s))
+    segments.some(
+      (s) => WorkspaceInternalEntryNameSet.has(s) || WorkspaceInternalDirectoryNameSet.has(s)
+    )
   ) {
     throw new AppError('PERMISSION', `路径属于内部保留工作区，模型不可访问：${originalPath}`)
   }
@@ -346,11 +350,14 @@ export async function resolveOfficeInputPath(
 }
 
 /** stat 包装；文件不存在时不抛错，其他错误继续抛出。 */
-export async function getFileStats(path: string): Promise<Nullable<Awaited<ReturnType<typeof stat>>>> {
+export async function getFileStats(
+  path: string
+): Promise<Nullable<Awaited<ReturnType<typeof stat>>>> {
   try {
     return await stat(path)
   } catch (error) {
-    if (isObject(error) &&
+    if (
+      isObject(error) &&
       isPresent(error) &&
       'code' in error &&
       (error as { code?: string }).code === 'ENOENT'
@@ -496,7 +503,9 @@ export async function findGeneratedOfficeFile(
 
   // 有些外部工具会改变输出文件名，兜底找目录里的第一个同类产物。
   const entries = await readdir(tempDir).catch(() => [])
-  const generatedEntry = entries.find((entry) => extname(entry).toLowerCase() === normalizedExtension)
+  const generatedEntry = entries.find(
+    (entry) => extname(entry).toLowerCase() === normalizedExtension
+  )
   return generatedEntry ? join(tempDir, generatedEntry) : null
 }
 

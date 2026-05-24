@@ -1,3 +1,4 @@
+import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
 import {
   DefaultToolSurfaceProfileId,
   getToolSurfaceFallbackChain,
@@ -7,6 +8,9 @@ import type { ScopedLog } from '@velaros/core/logger'
 import { logRuntime } from '@velaros/core/logger'
 import type {
   AgentRoleId,
+  BrowserCaptureScreenshotOptions,
+  BrowserControlMode,
+  BrowserScreenshotArtifact,
   CapabilityAutoApprovalNotice,
   RunProfileSelectionId,
   ToolAvailabilityScope,
@@ -28,7 +32,6 @@ import {
 } from '../orchestration'
 
 import { decideToolCategoryAccess } from './access-policy'
-import { ToolCategoryDefinitions } from './catalog'
 
 const executionPolicyLog = logRuntime.tag('ToolExecutionPolicy')
 
@@ -39,7 +42,7 @@ const executionPolicyLog = logRuntime.tag('ToolExecutionPolicy')
 function extractWorkspaceErrorReason(error: AppError): LooseOptional<string> {
   const seen = new Set<unknown>()
   let current: unknown = error
-  while (current &&isObject(current) && !seen.has(current)) {
+  while (current && isObject(current) && !seen.has(current)) {
     seen.add(current)
     const candidate = current as { reason?: unknown; cause?: unknown }
     if (isNonBlankString(candidate.reason)) {
@@ -101,7 +104,9 @@ interface ToolExecutionPolicyTool<TInput = any> {
   surfaces?: Partial<Record<ToolSurfaceProfileId, ToolExecutionPolicySurface<any, TInput>>>
   permissions?: readonly ToolPermission[]
   capabilities?: ToolCapabilitySchema
-  resolveToolEffect?: LooseOptional<(input: TInput, ctx: any) => LooseOptional<ToolEffectDescriptor>>
+  resolveToolEffect?: LooseOptional<
+    (input: TInput, ctx: any) => LooseOptional<ToolEffectDescriptor>
+  >
   execute(input: TInput, context: ToolExecutionPolicyContext): Promise<unknown> | unknown
   isConcurrencySafe?: (input: Record<string, unknown>) => boolean
 }
@@ -124,22 +129,18 @@ interface ToolExecutionPolicyCodingSession {
     args: Record<string, unknown>,
     error: { code?: LooseOptional<string>; reason?: LooseOptional<string> }
   ) => void
-  getRedundantToolCallMessage?: LooseOptional<(
-    toolName: string,
-    args: Record<string, unknown>
-  ) => LooseOptional<string>>
-  consumePendingAutoApprovalNotice?: LooseOptional<(
-    categoryId: ToolCategoryId
-  ) => LooseOptional<CapabilityAutoApprovalNotice>>
+  getRedundantToolCallMessage?: LooseOptional<
+    (toolName: string, args: Record<string, unknown>) => LooseOptional<string>
+  >
+  consumePendingAutoApprovalNotice?: LooseOptional<
+    (categoryId: ToolCategoryId) => LooseOptional<CapabilityAutoApprovalNotice>
+  >
   hasSessionToolCategoryApproval?: (categoryId: ToolCategoryId) => boolean
   grantSessionToolCategoryApproval?: (categoryId: ToolCategoryId) => unknown
   getToolSurfaceProfile?: () => ToolSurfaceProfileId
   setToolSurfaceProfile?: (profile: ToolSurfaceProfileId, reason?: string) => ToolSurfaceProfileId
   getRunProfile?: () => RunProfileSelectionId
-  setRunProfile?: (
-    profile: RunProfileSelectionId,
-    reason?: string
-  ) => RunProfileSelectionId
+  setRunProfile?: (profile: RunProfileSelectionId, reason?: string) => RunProfileSelectionId
 }
 
 interface ToolExecutionPolicyExecution {
@@ -153,10 +154,17 @@ interface ToolExecutionPolicyExecution {
   }>
 }
 
+interface ToolExecutionPolicyBrowserApi {
+  isActive(): boolean
+  captureScreenshot(options?: BrowserCaptureScreenshotOptions): Promise<BrowserScreenshotArtifact>
+}
+
 interface ToolExecutionPolicyContext {
   abortSignal: AbortSignal
   log: ScopedLog
   codingSession: ToolExecutionPolicyCodingSession
+  browser?: ToolExecutionPolicyBrowserApi
+  browserControlMode?: BrowserControlMode
   role?: LooseOptional<{ id: AgentRoleId }>
   hasWorkspaceRoot?: () => boolean
   isBrowserModeActive?: () => boolean
@@ -178,7 +186,11 @@ function issuePathKey(path: readonly PropertyKey[]): string {
   return path.map(String).join('.')
 }
 
-function readIssueExpected(issue: { message: string; expected?: unknown; code?: unknown }): Nullable<string> {
+function readIssueExpected(issue: {
+  message: string
+  expected?: unknown
+  code?: unknown
+}): Nullable<string> {
   if (isString(issue.expected)) {
     return issue.expected.toLowerCase()
   }
@@ -267,9 +279,7 @@ function normalizeStringForExpectedType(
 
   if (expected === 'number' && /^-?(?:\d+|\d*\.\d+)$/.test(trimmed)) {
     const number = Number(trimmed)
-    return Number.isFinite(number)
-      ? { changed: true, value: number }
-      : { changed: false, value }
+    return Number.isFinite(number) ? { changed: true, value: number } : { changed: false, value }
   }
 
   if (expected === 'boolean') {
@@ -316,7 +326,10 @@ function normalizeArgsFromSchemaIssues(
   return { args: next, changed }
 }
 
-function replaceRecordContents(target: Record<string, unknown>, source: Record<string, unknown>): void {
+function replaceRecordContents(
+  target: Record<string, unknown>,
+  source: Record<string, unknown>
+): void {
   for (const key of Object.keys(target)) {
     delete target[key]
   }
@@ -367,14 +380,12 @@ function validateToolArgsWithNormalization<TInput>(
 }
 
 function describeToolArgsValidationHint(toolName: string, _issues: string): string {
-  return toolName === 'velaros_workspace_read' ? (
-      'Whole-file reads must be bounded: pass maxChars and/or maxBytes, or a line range (startLine/endLine). ' +
-      'Rejections here are schema/policy, not transport truncation. ' +
-      'If the argument object looks syntactically incomplete (cut mid-token), retry the tool call. '
-    ) : (
-    'If the argument JSON looks incomplete (cut off mid-field), the model stream may have been truncated and retrying may help; ' +
-    'otherwise correct parameters to satisfy the schema. '
-  )
+  return toolName === 'velaros_workspace_read'
+    ? 'Whole-file reads must be bounded: pass maxChars and/or maxBytes, or a line range (startLine/endLine). ' +
+        'Rejections here are schema/policy, not transport truncation. ' +
+        'If the argument object looks syntactically incomplete (cut mid-token), retry the tool call. '
+    : 'If the argument JSON looks incomplete (cut off mid-field), the model stream may have been truncated and retrying may help; ' +
+        'otherwise correct parameters to satisfy the schema. '
 }
 
 interface ToolExecutionRequest {
@@ -480,9 +491,7 @@ class ToolExecutionPolicy {
     const normalizedInput = selectedSurface.normalize
       ? selectedSurface.normalize(surfaceResult.data, input.toolContext)
       : surfaceResult.data
-    const baseArgs = isPlainObject(normalizedInput)
-      ? (normalizedInput)
-      : {}
+    const baseArgs = isPlainObject(normalizedInput) ? normalizedInput : {}
     const baseResult = validateToolArgsWithNormalization(input.tool.schema, baseArgs)
     if (!baseResult.success) {
       return baseResult
@@ -602,9 +611,7 @@ class ToolExecutionPolicy {
     })
     if (!parseResult.success) {
       const issueDetails = parseResult.issues
-      const issues = issueDetails
-        .map((issue) => `${issue.path}: ${issue.message}`)
-        .join('; ')
+      const issues = issueDetails.map((issue) => `${issue.path}: ${issue.message}`).join('; ')
       const hint = describeToolArgsValidationHint(toolName, issues)
       throw new AppError(
         'VALIDATION',
@@ -711,7 +718,10 @@ class ToolExecutionPolicy {
   }
 
   /** 将 workspace/kernel 原始错误映射为 orchestrator 稳定语义，仅在 orchestrator=on 时附加。 */
-  public describeOrchestratorError(error: unknown, toolContext: ToolExecutionPolicyContext): LooseOptional<string> {
+  public describeOrchestratorError(
+    error: unknown,
+    toolContext: ToolExecutionPolicyContext
+  ): LooseOptional<string> {
     if (toolContext.orchestrator?.getSnapshot().mode !== 'on') {
       return null
     }
@@ -739,7 +749,7 @@ class ToolExecutionPolicy {
     if (categoryId) {
       const access = decideToolCategoryAccess(categoryId, {
         roleId: toolContext.role?.id ?? 'coder',
-        browserModeActive: toolContext.isBrowserModeActive?.() ?? false,
+        browserModeActive: !!toolContext.isBrowserModeActive?.(),
         hasWorkspaceRoot: toolContext.hasWorkspaceRoot?.() ?? true,
       })
       if (!access.allowed) {
@@ -816,10 +826,12 @@ class ToolExecutionPolicy {
     } catch (err) {
       // 工具自定义的并发安全判定函数抛错 → 仍然按不安全处理；但必须留下日志，
       // 否则 tool author 永远没办法知道 isConcurrencySafe 实现里挂了什么异常。
-      logRuntime.tag('ToolExecutionPolicy').warn('isConcurrencySafe threw, treating tool as unsafe', {
-        toolName,
-        error: err,
-      })
+      logRuntime
+        .tag('ToolExecutionPolicy')
+        .warn('isConcurrencySafe threw, treating tool as unsafe', {
+          toolName,
+          error: err,
+        })
       return false
     }
   }
@@ -897,13 +909,20 @@ class ToolExecutionPolicy {
     toolName: string,
     options: { code?: string; details?: Record<string, unknown> } = {}
   ): ToolFailureResult {
-    return {
+    const result: ToolFailureResult = {
       error,
       reason,
       toolName,
-      ...(options.code ? { code: options.code } : {}),
-      ...(options.details ? { details: options.details } : {}),
     }
+
+    if (options.code) {
+      result.code = options.code
+    }
+    if (options.details) {
+      result.details = options.details
+    }
+
+    return result
   }
 
   private readEmbeddedToolFailure(value: unknown): Nullable<ToolFailureResult> {
@@ -918,8 +937,8 @@ class ToolExecutionPolicy {
       error: record.error.trim(),
       reason: record.reason.trim(),
       toolName: isNonBlankString(record.toolName) ? record.toolName.trim() : 'unknown',
-      ...(isNonBlankString(record.code) ? { code: record.code.trim() } : {}),
-      ...(isObject(record.details) ? { details: record.details } : {}),
+      code: toOptional(isNonBlankString(record.code) ? record.code.trim() : undefined),
+      details: toOptional(isObject(record.details) ? record.details : undefined),
     }
   }
 
@@ -954,6 +973,26 @@ class ToolExecutionPolicy {
       const transactionId = this.extractTransactionId(input.output)
       if (transactionId) {
         orchestrator.bindActiveTransaction?.(transactionId)
+      }
+      return
+    }
+
+    if (input.toolName === 'velaros_workspace_amend_edit') {
+      const transactionId = this.extractTransactionId(input.output)
+      if (transactionId) {
+        orchestrator.bindActiveTransaction?.(transactionId)
+      }
+      return
+    }
+
+    if (input.toolName === 'velaros_workspace_commit_edit') {
+      const transactionId = this.extractTransactionId(input.output)
+      if (transactionId) {
+        orchestrator.bindActiveTransaction?.(transactionId)
+        const output = isObject(input.output) ? input.output : null
+        if (Object.is(Reflect.get(output ?? {}, 'applied'), true)) {
+          orchestrator.markTransactionApplied?.(transactionId)
+        }
       }
       return
     }

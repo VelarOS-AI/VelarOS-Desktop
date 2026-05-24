@@ -1,3 +1,5 @@
+import type { ChatPromptFeatureId } from './agent'
+
 export type ToolPermission =
   | 'fs:read'
   | 'fs:write'
@@ -80,6 +82,8 @@ export interface ToolEffectDescriptor {
 export type ToolWorkspaceMutationKind =
   | 'none'
   | 'transaction-prepare'
+  | 'transaction-amend'
+  | 'transaction-commit'
   | 'transaction-apply'
   | 'transaction-rollback'
   | 'transaction-inspect'
@@ -170,12 +174,117 @@ export interface ToolCategoryDefinition {
   requiresExplicitEnable: boolean
 }
 
+export type ToolExposureTier =
+  | 'essential'
+  | 'common'
+  | 'situational'
+  | 'specialized'
+  | 'experimental'
+
+export type ToolExposureProfileId = 'tiny' | 'compact' | 'balanced' | 'expanded'
+
+export interface ToolExposureProfilePolicy {
+  /** false/discoverable 表示该 profile 下不直接暴露给模型，只能通过其它工具发现或切换模式。 */
+  expose?: boolean | 'discoverable'
+  /** 在该 profile 下调整排序；负数更靠前，正数更靠后。 */
+  rankBoost?: number
+}
+
+export interface ToolExposurePolicy {
+  /** 粗粒度使用频率/稳定性分层；运行模式预算优先保留更高层级。 */
+  tier?: ToolExposureTier
+  /** 同 tier 内的稳定排序；数字越小越优先。 */
+  rank?: number
+  /** 针对某个运行模式的直接暴露/排序覆盖。 */
+  profiles?: Partial<Record<ToolExposureProfileId, ToolExposureProfilePolicy>>
+}
+
+export type ToolRenderKind =
+  | 'command'
+  | 'file-change'
+  | 'edit-preview'
+  | 'edit-apply'
+  | 'edit-diff'
+  | 'edit-validate'
+  | 'edit-rollback'
+  | 'batch-run'
+  | 'file-move'
+  | 'refactor'
+  | 'plan'
+  | 'search'
+  | 'browse-remote'
+  | 'browser'
+  | 'memory'
+  | 'knowledge'
+  | 'git'
+  | 'office-doc'
+  | 'artifact'
+  | 'widget'
+  | 'read-local'
+  | 'install'
+  | 'system-tools'
+  | 'tool-catalog'
+  | 'workspace-draft'
+  | 'target-resolve'
+  | 'evidence'
+  | 'active-project-infer'
+  | 'dev-environment-summary'
+  | 'project-discovery-rescan'
+  | 'workspace-roots-manage'
+  | 'project-catalog'
+  | 'project-metadata'
+  | 'generic'
+
+export type ToolActivityKind =
+  | 'file-change'
+  | 'command'
+  | 'direct-file-read'
+  | 'multi-file-read'
+  | 'search'
+  | 'file-move'
+  | 'user-input'
+  | 'user-confirmation'
+  | 'verification-command'
+
+export interface ToolRenderMetadata {
+  /** 紧凑工具行 / 默认工具渲染主图标的视觉语义。 */
+  leadingKind?: ToolRenderKind
+  /** 对话聚合摘要使用的活动语义，同一工具可同时属于多个摘要类别。 */
+  activityKinds?: readonly ToolActivityKind[]
+  /** 是否使用专用工具渲染器，而不是普通工具行。 */
+  dedicatedRender?: boolean
+}
+
+export interface ToolOrchestrationMetadata {
+  /** 事务型 workspace 写入，可在 orchestrator Mutate 阶段运行。 */
+  transactionWrite?: boolean
+  /** 未走 workspace transaction 的写入能力，orchestrator 下应拒绝。 */
+  nonTransactionalWorkspaceWrite?: boolean
+  /** 明确不暴露给 orchestrator 自动执行。 */
+  disabledInOrchestrator?: boolean
+}
+
+export interface ToolMetadata {
+  /** 工具的产品归属类别；用于覆盖物理集合带来的默认分类。 */
+  categoryId?: ToolCategoryId
+  /** 内部工具的统一暴露策略；provider 仍可通过 descriptor.exposure 覆盖。 */
+  exposure?: ToolExposurePolicy
+  /** UI 展示、图标和工具活动摘要语义。 */
+  render?: ToolRenderMetadata
+  /** 该工具需要的聊天输入 feature / 插件开关。 */
+  promptFeatureGate?: ChatPromptFeatureId
+  /** 编排器策略需要的补充语义；优先使用 capabilities，metadata 用作产品级兜底。 */
+  orchestration?: ToolOrchestrationMetadata
+}
+
 export interface ToolDescriptor {
   descriptorId?: string
   name: string
   description: string
   permissions: ToolPermission[]
   capabilities?: ToolCapabilitySchema
+  /** 内置工具默认走 ToolMetadataCatalog；provider 可用此字段覆盖或补充暴露策略。 */
+  exposure?: ToolExposurePolicy
   categoryId: ToolCategoryId
   systemEnabled: boolean
   providerId?: string
@@ -214,7 +323,15 @@ export interface CapabilityAutoApprovalNoticeBlock {
 }
 
 export type UserActionCardTone = 'info' | 'warning' | 'success' | 'danger'
-export type UserActionCardIcon = 'info' | 'warning' | 'plugin' | 'tool' | 'workspace' | 'memory'
+export type UserActionCardIcon =
+  | 'info'
+  | 'warning'
+  | 'success'
+  | 'danger'
+  | 'plugin'
+  | 'tool'
+  | 'workspace'
+  | 'memory'
 export type UserActionCardActionIcon =
   | 'confirm'
   | 'plugin'

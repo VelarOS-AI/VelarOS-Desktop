@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
@@ -1270,4 +1273,426 @@ test('ToolExecutor emits user action card notices without pausing the loop', asy
 
   assert.equal(nonBlocking.notices[0]?.kind, 'user-action-card')
   assert.equal(blocking.notices[0]?.kind, 'user-action-card')
+})
+
+test('ToolExecutor attaches a stable browser screenshot for screen-first browser tools', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+      info: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const screenshotDir = await mkdtemp(join(tmpdir(), 'velaros-browser-shot-'))
+
+  try {
+    const screenshotPath = join(screenshotDir, 'screen.png')
+    let capturedOptions: Nullable<Record<string, unknown>> = null
+    const phases: string[] = []
+    const toolDoneResults: unknown[] = []
+
+    toolRegistry.get = () =>
+      ({
+        schema: passthroughSchema,
+        permissions: [],
+        execute: async () => ({ ok: true }),
+      }) as never
+    toolRegistry.getDescriptor = (toolName: string) =>
+      ({
+        name: toolName,
+        description: '',
+        permissions: [],
+        categoryId: 'browser',
+        systemEnabled: true,
+      }) as never
+    toolRegistry.listAvailable = (_ctx, allowList) =>
+      [{ name: allowList?.[0] ?? 'unknown' }] as never
+
+    const executor = new ToolExecutor(
+      {
+        abortSignal: new AbortController().signal,
+        browserControlMode: 'screen-first',
+        browser: {
+          isActive: () => true,
+          captureScreenshot: async (options: Record<string, unknown>) => {
+            capturedOptions = options
+            return {
+              url: 'https://example.com/',
+              path: screenshotPath,
+              relativePath: 'artifacts/screenshots/auto/screen.png',
+              width: 1200,
+              height: 800,
+              bytes: 4,
+              capturedAt: 123,
+              metadata: {
+                viewportWidth: 1200,
+                viewportHeight: 800,
+                scrollX: 0,
+                scrollY: 20,
+                deviceScaleFactor: 2,
+                zoomFactor: 1,
+                cursor: { x: 40, y: 60, pressed: false },
+                elementLabels: [
+                  {
+                    index: 1,
+                    tagName: 'button',
+                    role: null,
+                    text: 'Continue',
+                    selector: 'button',
+                    x: 10,
+                    y: 20,
+                    width: 100,
+                    height: 30,
+                  },
+                ],
+                stability: {
+                  stable: true,
+                  reason: 'stable',
+                  durationMs: 160,
+                  frames: 5,
+                },
+                recentEvents: [],
+                login: {
+                  requiresLogin: false,
+                  confidence: 0,
+                  reason: '未检测到明确登录墙。',
+                  signals: [],
+                  passwordInputs: 0,
+                  usernameInputs: 0,
+                  loginButtons: 0,
+                  loginLinks: 0,
+                  forms: 0,
+                },
+              },
+              diff: {
+                changed: true,
+                reason: 'first-capture',
+                fingerprint: 'abc123',
+                previousFingerprint: null,
+              },
+              modelImage: {
+                data: Buffer.from([0xff, 0xd8, 0xff]).toString('base64'),
+                mediaType: 'image/jpeg',
+                width: 900,
+                height: 600,
+                bytes: 3,
+                sourceWidth: 1200,
+                sourceHeight: 800,
+                scale: 0.75,
+                quality: 72,
+              },
+            }
+          },
+        },
+        isBrowserModeActive: () => true,
+        codingSession: {
+          recordToolResult: () => undefined,
+        },
+      } as never,
+      {
+        emitRuntime: (event: { kind: string; teamPhase?: string }) => {
+          if (event.kind === 'phase' && event.teamPhase) {
+            phases.push(event.teamPhase)
+          }
+        },
+        emitNotice: () => undefined,
+        emitToolDone: (event: { result: unknown }) => {
+          toolDoneResults.push(event.result)
+        },
+      } as never,
+      toolRegistry as never
+    )
+
+    executor.enqueue('tool-1', 'browser_scroll_page', { direction: 'down' }, false)
+    const results = await executor.collectAll()
+
+    assert.equal(Reflect.get(capturedOptions ?? {}, 'waitForNetworkIdle'), 700)
+    assert.deepEqual(Reflect.get(capturedOptions ?? {}, 'includeModelImage'), {
+      maxWidth: 1280,
+      maxHeight: 900,
+      quality: 72,
+    })
+    assert.deepEqual(Reflect.get(capturedOptions ?? {}, 'waitForDomStable'), {
+      stableFrames: 5,
+      sampleIntervalMs: 80,
+      maxWaitMs: 2500,
+    })
+    assert.deepEqual(Reflect.get(capturedOptions ?? {}, 'annotateElements'), {
+      enabled: true,
+      maxElements: 40,
+    })
+    assert.equal(Reflect.get(capturedOptions ?? {}, 'compareWithPrevious'), true)
+    assert.equal(phases[0], 'capturing-browser-screenshot')
+    assert.equal(results[0]?.modelImage?.mediaType, 'image/jpeg')
+    assert.equal(results[0]?.modelImage?.data, Buffer.from([0xff, 0xd8, 0xff]).toString('base64'))
+    assert.deepEqual((results[0]?.result as { automaticScreenshot?: unknown }).automaticScreenshot, {
+      ok: true,
+      source: 'screen-first-browser-control',
+      url: 'https://example.com/',
+      path: screenshotPath,
+      relativePath: 'artifacts/screenshots/auto/screen.png',
+      width: 1200,
+      height: 800,
+      bytes: 4,
+      capturedAt: 123,
+      metadata: {
+        viewportWidth: 1200,
+        viewportHeight: 800,
+        scrollX: 0,
+        scrollY: 20,
+        deviceScaleFactor: 2,
+        zoomFactor: 1,
+                cursor: { x: 40, y: 60, pressed: false },
+                elementLabels: [
+                  {
+                    index: 1,
+            tagName: 'button',
+            role: null,
+            text: 'Continue',
+            selector: 'button',
+            x: 10,
+            y: 20,
+            width: 100,
+                    height: 30,
+                  },
+                ],
+                stability: {
+                  stable: true,
+                  reason: 'stable',
+                  durationMs: 160,
+                  frames: 5,
+                },
+                recentEvents: [],
+                login: {
+                  requiresLogin: false,
+                  confidence: 0,
+                  reason: '未检测到明确登录墙。',
+                  signals: [],
+                  passwordInputs: 0,
+                  usernameInputs: 0,
+                  loginButtons: 0,
+                  loginLinks: 0,
+                  forms: 0,
+                },
+              },
+      diff: {
+        changed: true,
+        reason: 'first-capture',
+        fingerprint: 'abc123',
+        previousFingerprint: null,
+      },
+      loginGate: null,
+      modelImage: {
+        mediaType: 'image/jpeg',
+        width: 900,
+        height: 600,
+        bytes: 3,
+        sourceWidth: 1200,
+        sourceHeight: 800,
+        scale: 0.75,
+        quality: 72,
+      },
+    })
+    assert.deepEqual(toolDoneResults[0], results[0]?.result)
+  } finally {
+    await rm(screenshotDir, { recursive: true, force: true })
+  }
+})
+
+test('ToolExecutor pauses screen-first browser flow for detected login and recaptures after approval', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+      info: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const screenshotDir = await mkdtemp(join(tmpdir(), 'velaros-browser-login-shot-'))
+
+  try {
+    const beforePath = join(screenshotDir, 'before.png')
+    const afterPath = join(screenshotDir, 'after.png')
+    const phases: string[] = []
+    const cards: Array<{ title: string; blocking: boolean }> = []
+    const modelImages = [
+      Buffer.from([0xff, 0xd8, 0x01]).toString('base64'),
+      Buffer.from([0xff, 0xd8, 0x02]).toString('base64'),
+    ]
+    let captureCount = 0
+
+    const createMetadata = (requiresLogin: boolean) => ({
+      viewportWidth: 1200,
+      viewportHeight: 800,
+      scrollX: 0,
+      scrollY: 0,
+      deviceScaleFactor: 2,
+      zoomFactor: 1,
+      cursor: null,
+      elementLabels: [],
+      stability: {
+        stable: true,
+        reason: 'stable',
+        durationMs: 160,
+        frames: 5,
+      },
+      recentEvents: [],
+      login: requiresLogin
+        ? {
+            requiresLogin: true,
+            confidence: 0.91,
+            reason: '检测到密码输入框和登录按钮。',
+            signals: ['password-input', 'login-button'],
+            passwordInputs: 1,
+            usernameInputs: 1,
+            loginButtons: 1,
+            loginLinks: 0,
+            forms: 1,
+          }
+        : {
+            requiresLogin: false,
+            confidence: 0,
+            reason: '未检测到明确登录墙。',
+            signals: [],
+            passwordInputs: 0,
+            usernameInputs: 0,
+            loginButtons: 0,
+            loginLinks: 0,
+            forms: 0,
+          },
+    })
+
+    toolRegistry.get = () =>
+      ({
+        schema: passthroughSchema,
+        permissions: [],
+        execute: async () => ({ ok: true }),
+      }) as never
+    toolRegistry.getDescriptor = (toolName: string) =>
+      ({
+        name: toolName,
+        description: '',
+        permissions: [],
+        categoryId: 'browser',
+        systemEnabled: true,
+      }) as never
+    toolRegistry.listAvailable = (_ctx, allowList) =>
+      [{ name: allowList?.[0] ?? 'unknown' }] as never
+
+    const executor = new ToolExecutor(
+      {
+        abortSignal: new AbortController().signal,
+        browserControlMode: 'screen-first',
+        browser: {
+          isActive: () => true,
+          captureScreenshot: async () => {
+            const isBefore = captureCount === 0
+            captureCount += 1
+
+            return {
+              url: isBefore ? 'https://example.com/login' : 'https://example.com/app',
+              path: isBefore ? beforePath : afterPath,
+              relativePath: isBefore
+                ? 'artifacts/screenshots/auto/before.png'
+                : 'artifacts/screenshots/auto/after.png',
+              width: 1200,
+              height: 800,
+              bytes: isBefore ? 10 : 12,
+              capturedAt: isBefore ? 100 : 200,
+              metadata: createMetadata(isBefore),
+              diff: {
+                changed: true,
+                reason: isBefore ? 'first-capture' : 'changed',
+                fingerprint: isBefore ? 'before' : 'after',
+                previousFingerprint: isBefore ? null : 'before',
+                changedRatio: isBefore ? undefined : 0.4,
+              },
+              modelImage: {
+                data: modelImages[isBefore ? 0 : 1],
+                mediaType: 'image/jpeg',
+                width: 900,
+                height: 600,
+                bytes: 3,
+                sourceWidth: 1200,
+                sourceHeight: 800,
+                scale: 0.75,
+                quality: 72,
+              },
+            }
+          },
+        },
+        execution: {
+          awaitConfirmationDecision: async (
+            _message: string,
+            _signal: AbortSignal,
+            options?: { userActionCards?: Array<{ id: string; title: string; blocking: boolean }> }
+          ) => {
+            const card = options?.userActionCards?.[0]
+            if (card) {
+              cards.push({
+                title: card.title,
+                blocking: card.blocking,
+              })
+            }
+
+            return {
+              approved: true,
+              message: JSON.stringify({
+                userActionCardResults: [
+                  {
+                    cardId: card?.id ?? 'missing',
+                    actionKind: 'acknowledge',
+                    approved: true,
+                  },
+                ],
+              }),
+            }
+          },
+        },
+        isBrowserModeActive: () => true,
+        codingSession: {
+          recordToolResult: () => undefined,
+        },
+      } as never,
+      {
+        emitRuntime: (event: { kind: string; teamPhase?: string }) => {
+          if (event.kind === 'phase' && event.teamPhase) {
+            phases.push(event.teamPhase)
+          }
+        },
+        emitNotice: () => undefined,
+        emitToolDone: () => undefined,
+      } as never,
+      toolRegistry as never
+    )
+
+    executor.enqueue('tool-1', 'browser_click_coordinates', { x: 10, y: 20 }, false)
+    const results = await executor.collectAll()
+    const automaticScreenshot = (results[0]?.result as { automaticScreenshot?: any })
+      .automaticScreenshot
+
+    assert.equal(captureCount, 2)
+    assert.equal(cards.length, 1)
+    assert.equal(cards[0]?.title, '需要登录后继续')
+    assert.equal(cards[0]?.blocking, true)
+    assert.deepEqual(phases, [
+      'capturing-browser-screenshot',
+      'waiting-confirmation',
+      'capturing-browser-screenshot',
+    ])
+    assert.equal(automaticScreenshot.path, afterPath)
+    assert.equal(automaticScreenshot.loginGate.prompted, true)
+    assert.equal(automaticScreenshot.loginGate.approved, true)
+    assert.equal(automaticScreenshot.loginGate.reason, 'user-completed-login')
+    assert.equal(automaticScreenshot.loginGate.beforePath, beforePath)
+    assert.equal(automaticScreenshot.loginGate.afterPath, afterPath)
+    assert.equal(results[0]?.modelImage?.data, modelImages[1])
+  } finally {
+    await rm(screenshotDir, { recursive: true, force: true })
+  }
 })

@@ -7,7 +7,7 @@ import {
   getToolCategoriesForPromptFeatures,
   isOfficePromptFeature,
   normalizePromptFeatures,
-} from '@shared/constants/promptFeatures'
+} from '@velaros/core/constants/promptFeatures'
 
 const DesktopPromptFeaturePolicy: RuntimePromptFeaturePolicy = {
   normalize: normalizePromptFeatures,

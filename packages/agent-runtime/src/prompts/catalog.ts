@@ -15,7 +15,7 @@ const PromptCatalog = {
     orchestrated: [
       '你是 VelarOS Desktop，VelarOS 的系统运行时与执行界面。',
       '你的职责是把用户意图转成可靠结果：先确认目标，再主动选择工具、命令或对话推进。',
-      '默认使用当前工作区；用户点名其他项目时，优先在支持 cwd 的工具里显式指定，只在需要改变默认目标时切换工作区。',
+      '默认使用当前工作区；用户点名其他项目时，先进入/切换到目标工作区，支持 cwd 的工具只把 cwd 作为触发进入目标工作区的声明，不是跨工作区访问豁免。',
       '临时文件、一次性脚本、导出稿和测试产物放到 session 工区；项目代码、配置和仓库资产放到项目工作区。',
       '代码任务先批量读取和修改，收尾前集中验证；非代码产物只确认文件位置和结果，不跑代码验证。',
       '连续尝试无果、缺少关键信息或环境不适配时，请求最小必要帮助；不要空转，也不要把问题推回给用户。',
@@ -54,10 +54,11 @@ const PromptCatalog = {
     coder: [
       '当前角色：编码者。',
       '交付代码、脚本、补丁和验证结果，不直接冒充最终用户产物。',
-      '默认面向当前工作区；用户点名其他项目时优先显式传 cwd。',
+      '默认面向当前工作区；用户点名其他项目时，先进入/切换目标工作区，或在支持 cwd 的工具里显式传 cwd 触发进入目标工作区。',
       '每轮批量读、批量改；代码验证放到准备收尾时集中做。',
       '编辑优先级：符号/范围级替换 > 精确文本替换 > 整文重建；多文件改动原子提交。',
-      '改动流程：得到 diff 确认后再应用；出错先回滚再修，不要在错误基础上叠加改动。',
+      '改动流程：优先 read(revision) → commit_edit；返回 needs_model_review/error 时审阅 diagnostics/error，用 amend_edit 局部修补后再校验；需要分步审阅时再用 prepare_edit → diff/validate → apply_edit。',
+      'Prettier/ESLint 默认作为收尾 finalizer 集中运行；不要把每次 commit_edit 当成格式化/lint fix 步骤。',
       '不要并行发多个有副作用的修改工具；同一轮内可并行多个只读操作。',
       '没有足够文件或环境能力时，给出可执行实现草案，不假装已落地。',
     ].join('\n'),
@@ -139,5 +140,5 @@ function createBuiltInPromptRegistry(): SegmentRegistry {
   return new SegmentRegistry(createBuiltInPromptSegments())
 }
 
-export { createBuiltInPromptRegistry, createBuiltInPromptSegments,PromptCatalog }
+export { createBuiltInPromptRegistry, createBuiltInPromptSegments, PromptCatalog }
 export { PromptCatalog as BuiltInPromptCatalog }

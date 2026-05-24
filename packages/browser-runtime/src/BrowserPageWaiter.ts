@@ -2,6 +2,7 @@ import type { Event as ElectronEvent, WebContents } from 'electron'
 
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
+import type { BrowserDomStabilityOptions, BrowserPageStabilityResult } from '@velaros/core/types'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 /** Electron 导航被取消时的错误码。 */
@@ -426,7 +427,11 @@ class BrowserPageWaiter {
   /** E1: network idle 等待 — SPA 渲染完成后再操作，避免报到旧 DOM
    * 在 idleMs 内没有新的网络请求，则认为 idle
    */
-  public waitForNetworkIdle(webContents: WebContents, idleMs = 500): Promise<void> {
+  public waitForNetworkIdle(
+    webContents: WebContents,
+    idleMs = 500,
+    maxWaitMs = 5000
+  ): Promise<void> {
     return new Promise<void>((resolve) => {
       if (!this.isLiveWebContents(webContents)) {
         resolve()
@@ -436,6 +441,10 @@ class BrowserPageWaiter {
       let pendingRequests = 0
       const timers = new TimerScope({ name: 'BrowserPageWaiter.networkIdle' })
       let idleTimer: Nullable<TimerLease> = null
+      let maxTimer: Nullable<TimerLease> = timers.after(maxWaitMs, () => {
+        cleanup()
+        resolve()
+      })
 
       const scheduleIdle = (): void => {
         if (pendingRequests > 0) return
@@ -459,6 +468,8 @@ class BrowserPageWaiter {
       }
       function cleanup(): void {
         cancelIdle()
+        maxTimer?.cancel()
+        maxTimer = null
         timers.dispose()
         try {
           webContents?.session?.webRequest?.onBeforeRequest(null as unknown as () => void)
@@ -491,6 +502,194 @@ class BrowserPageWaiter {
       }
       scheduleIdle()
     })
+  }
+
+  /** 等待 DOM 和主要布局连续多帧稳定，适合 SPA、骨架屏和短动画后的截图。 */
+  public async waitForDomAndLayoutStable(
+    webContents: WebContents,
+    options: BrowserDomStabilityOptions = {},
+    abortSignal?: AbortSignal
+  ): Promise<BrowserPageStabilityResult> {
+    if (!this.isLiveWebContents(webContents)) {
+      return this.createUnavailableStabilityResult()
+    }
+
+    abortSignal?.throwIfAborted()
+
+    const stableFrames = this.clampInteger(options.stableFrames, 3, 16, 5)
+    const sampleIntervalMs = this.clampInteger(options.sampleIntervalMs, 16, 250, 80)
+    const maxWaitMs = this.clampInteger(options.maxWaitMs, 250, 8000, 2500)
+
+    try {
+      const result = (await webContents.executeJavaScript(
+        this.buildDomAndLayoutStableScript({
+          stableFrames,
+          sampleIntervalMs,
+          maxWaitMs,
+        }),
+        true
+      )) as Partial<BrowserPageStabilityResult>
+
+      abortSignal?.throwIfAborted()
+      return this.normalizeStabilityResult(result)
+    } catch (error) {
+      if (abortSignal?.aborted) {
+        throw new AppError('EXECUTION_ABORTED', '浏览器 DOM 稳定等待已取消。')
+      }
+
+      log.debug('等待浏览器 DOM/layout 稳定失败，继续截图', { error: AppError.from(error).message })
+      return this.createUnavailableStabilityResult()
+    }
+  }
+
+  private buildDomAndLayoutStableScript(options: Required<BrowserDomStabilityOptions>): string {
+    const payload = JSON.stringify(options)
+
+    return `(() => {
+  const payload = ${payload};
+  const startedAt = performance.now();
+  const stableFramesTarget = payload.stableFrames;
+  const sampleIntervalMs = payload.sampleIntervalMs;
+  const maxWaitMs = payload.maxWaitMs;
+  const selectors = [
+    'main',
+    '[role="main"]',
+    'form',
+    'dialog',
+    '[role="dialog"]',
+    '[aria-busy="true"]',
+    '[data-loading]',
+    '[data-testid*="loading" i]',
+    '[class*="skeleton" i]',
+    '[class*="spinner" i]',
+    'button',
+    'a[href]',
+    'input:not([type="hidden"])',
+    'select',
+    'textarea'
+  ];
+  const round = (value) => Math.round(Number(value) || 0);
+  const rectOf = (element) => {
+    const rect = element.getBoundingClientRect();
+    return [
+      round(rect.left),
+      round(rect.top),
+      round(rect.width),
+      round(rect.height)
+    ];
+  };
+  const visible = (element) => {
+    const rect = element.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    const style = window.getComputedStyle(element);
+    return style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity || 1) > 0.02;
+  };
+  const sample = () => {
+    const documentElement = document.documentElement;
+    const body = document.body || documentElement;
+    const elements = [];
+    for (const selector of selectors) {
+      for (const element of Array.from(document.querySelectorAll(selector)).slice(0, 24)) {
+        if (elements.length >= 48) break;
+        if (element instanceof Element && visible(element)) {
+          elements.push(element);
+        }
+      }
+      if (elements.length >= 48) break;
+    }
+    return JSON.stringify({
+      readyState: document.readyState,
+      viewport: [round(window.innerWidth), round(window.innerHeight)],
+      scroll: [round(window.scrollX), round(window.scrollY)],
+      height: Math.max(
+        round(documentElement.scrollHeight),
+        round(body.scrollHeight),
+        round(documentElement.offsetHeight),
+        round(body.offsetHeight)
+      ),
+      busy: document.querySelectorAll('[aria-busy="true"], [data-loading="true"], [data-state="loading"]').length,
+      elements: elements.map((element) => [
+        element.tagName,
+        element.id || '',
+        element.getAttribute('role') || '',
+        element.getAttribute('data-testid') || '',
+        rectOf(element).join(',')
+      ])
+    });
+  };
+
+  return new Promise((resolve) => {
+    let previousSignature = '';
+    let stableFrames = 0;
+    let frames = 0;
+    const finish = (reason) => {
+      resolve({
+        stable: reason === 'stable',
+        reason,
+        durationMs: Math.round(performance.now() - startedAt),
+        frames
+      });
+    };
+    const tick = () => {
+      frames += 1;
+      const signature = sample();
+      if (signature === previousSignature) {
+        stableFrames += 1;
+      } else {
+        stableFrames = 1;
+        previousSignature = signature;
+      }
+      if (stableFrames >= stableFramesTarget) {
+        finish('stable');
+        return;
+      }
+      if (performance.now() - startedAt >= maxWaitMs) {
+        finish('timeout');
+        return;
+      }
+      window.setTimeout(() => window.requestAnimationFrame(tick), sampleIntervalMs);
+    };
+    window.requestAnimationFrame(tick);
+  });
+})()`
+  }
+
+  private normalizeStabilityResult(
+    result: Partial<BrowserPageStabilityResult>
+  ): BrowserPageStabilityResult {
+    const reason =
+      result.reason === 'stable' || result.reason === 'timeout' || result.reason === 'unavailable'
+        ? result.reason
+        : 'unavailable'
+
+    return {
+      stable: reason === 'stable',
+      reason,
+      durationMs: this.clampInteger(result.durationMs, 0, 60_000, 0),
+      frames: this.clampInteger(result.frames, 0, 10_000, 0),
+    }
+  }
+
+  private createUnavailableStabilityResult(): BrowserPageStabilityResult {
+    return {
+      stable: false,
+      reason: 'unavailable',
+      durationMs: 0,
+      frames: 0,
+    }
+  }
+
+  private clampInteger(
+    value: number | undefined,
+    min: number,
+    max: number,
+    fallback: number
+  ): number {
+    if (!Number.isFinite(value)) {
+      return fallback
+    }
+
+    return Math.min(Math.max(Math.round(value as number), min), max)
   }
 }
 

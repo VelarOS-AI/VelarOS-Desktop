@@ -16,6 +16,7 @@ export type TeamExecutionPhase =
   | 'researching'
   | 'executing'
   | 'executing-tool'
+  | 'capturing-browser-screenshot'
   | 'verifying'
   | 'synthesizing'
   | 'waiting-confirmation'

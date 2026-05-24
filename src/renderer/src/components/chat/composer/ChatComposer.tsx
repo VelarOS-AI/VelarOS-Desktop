@@ -68,18 +68,9 @@ export function ChatComposer({
     <ChatInput
       density={density}
       control={{
-        input: input.input,
-        attachments: input.attachments,
-        queue: input.queue,
-        execution: input.execution,
-        orchestrator: input.orchestrator,
-        toolSurface: input.toolSurface,
-        runProfile: input.runProfile,
-        features: input.features,
-        streaming: input.streaming,
+        ...input,
         chrome: {
-          hideSubmit: input.chrome?.hideSubmit,
-          submitSlot: input.chrome?.submitSlot,
+          ...input.chrome,
           leftActions,
           rightActions,
           bottomSlot,

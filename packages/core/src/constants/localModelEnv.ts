@@ -19,7 +19,7 @@ function readEnvString(name: string): string {
   return (getProcessEnv()[name] ?? '').trim()
 }
 
-function readPositiveIntegerEnv(name: string): number | null {
+function readPositiveIntegerEnv(name: string): Nullable<number> {
   const raw = readEnvString(name)
   if (!raw) {
     return null
@@ -60,8 +60,8 @@ export function resolveOllamaEmbeddingModel(defaultModel = ''): string {
   return readEnvString(OllamaEnvNames.embeddingModel) || defaultModel
 }
 
-export function resolveOllamaContextWindow(defaultContextWindow?: number): number | null {
-  return readPositiveIntegerEnv(OllamaEnvNames.contextWindow) ?? defaultContextWindow ?? null
+export function resolveOllamaContextWindow(defaultContextWindow?: number): Nullable<number> {
+  return toNullable(readPositiveIntegerEnv(OllamaEnvNames.contextWindow) ?? defaultContextWindow)
 }
 
 export function resolveOllamaVisibleChatModels(defaultModel = '', selectedModel = ''): string[] {

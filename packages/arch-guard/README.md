@@ -59,6 +59,8 @@ arch-guard run --staged
 - **同轮、同文件内**的多个修复先按 `ViolationInput.fixPhase` **升序**（数值**越小越早**），再按 `fixStartOffset` **降序**（源码偏移靠后先改，减少错位）。未设置 `fixPhase` 的修复视为默认大阶段（排在后）。
 - `run` 在开启修复时仍会**多轮复跑** checks（默认最多 5 轮，见 `RunOptions.maxFixIterations`），直到本轮没有可修复项或达到上限，吸收「上一轮改写后才出现」的下游简化。
 - 各条规则是否提供修复由插件实现；无 `applyFix` 的违规不受影响。
+- 规则作者做 AST 节点替换时应优先使用 `FixContext.replaceTextRange(relativePath, { start, end }, replacement)`，不要手写 `readTextFile + slice + writeTextFile`。该方法默认保留替换区间开头的空白/注释 trivia，避免使用 `node.getFullStart()` 时把 `&& typeof …` 拼成 `&&isString(…)` 这类坏代码。
+- 删除类修复可以显式传 `{ preserveLeadingTrivia: false }`；整文件重写、导入重排等批量操作才直接调用 `writeTextFile`。
 
 ## Example
 

@@ -13,7 +13,9 @@ export { corePlugin } from './plugins/core.js'
 export { typescriptPlugin } from './plugins/typescript/index.js'
 export {
   commandValidator,
+  eslintFixer,
   eslintValidator,
+  prettierFixer,
   prettierValidator,
   tscValidator,
   validationPlugin,
@@ -35,6 +37,7 @@ export type * from './types/batch.js'
 export type * from './types/common.js'
 export type * from './types/context.js'
 export type * from './types/edit.js'
+export type * from './types/fix.js'
 export type * from './types/hook.js'
 export type { FileListEntry } from './types/io.js'
 export type * from './types/io.js'

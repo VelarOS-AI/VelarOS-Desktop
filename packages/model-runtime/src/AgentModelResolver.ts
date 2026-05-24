@@ -335,7 +335,7 @@ class AgentModelResolver {
       return undefined
     }
 
-    return resolveOllamaContextWindow() ?? undefined
+    return toOptional(resolveOllamaContextWindow())
   }
 
   private mergeModelRequestOptions(

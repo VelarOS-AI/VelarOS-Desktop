@@ -16,6 +16,7 @@ import type {
   BrowserPageNavigationOptions,
   BrowserPageScrollOptions,
   BrowserPageStorageOptions,
+  BrowserPageZoomOptions,
   BrowserPressKeyOptions,
   BrowserTargetActionOptions,
   BrowserViewportOptions,
@@ -35,6 +36,7 @@ function createBrowserHarness(active = true): {
   coordinateClicks: BrowserClickCoordinatesOptions[]
   waitedSelectors: BrowserWaitForSelectorOptions[]
   viewportChanges: BrowserViewportOptions[]
+  pageZoomChanges: BrowserPageZoomOptions[]
   storageReads: BrowserPageStorageOptions[]
   evaluatedScripts: BrowserEvaluateScriptOptions[]
   pageVisibilityEvents: string[]
@@ -50,6 +52,7 @@ function createBrowserHarness(active = true): {
   const coordinateClicks: BrowserClickCoordinatesOptions[] = []
   const waitedSelectors: BrowserWaitForSelectorOptions[] = []
   const viewportChanges: BrowserViewportOptions[] = []
+  const pageZoomChanges: BrowserPageZoomOptions[] = []
   const storageReads: BrowserPageStorageOptions[] = []
   const evaluatedScripts: BrowserEvaluateScriptOptions[] = []
   const pageVisibilityEvents: string[] = []
@@ -393,6 +396,25 @@ function createBrowserHarness(active = true): {
           capturedAt: 1,
         }
       },
+      setPageZoom: async (options: BrowserPageZoomOptions) => {
+        pageZoomChanges.push(options)
+        const previousZoomFactor = 1
+        const zoomFactor =
+          options.action === 'set'
+            ? options.zoomFactor ?? previousZoomFactor
+            : options.action === 'in'
+              ? previousZoomFactor + (options.step ?? 0.1)
+              : options.action === 'out'
+                ? previousZoomFactor - (options.step ?? 0.1)
+                : 1
+
+        return {
+          url: browserContext?.url ?? 'https://example.com',
+          zoomFactor,
+          previousZoomFactor,
+          capturedAt: 1,
+        }
+      },
       readPageStorage: async (options?: BrowserPageStorageOptions) => {
         storageReads.push(options ?? {})
         return {
@@ -495,6 +517,7 @@ function createBrowserHarness(active = true): {
     coordinateClicks,
     waitedSelectors,
     viewportChanges,
+    pageZoomChanges,
     storageReads,
     evaluatedScripts,
     pageVisibilityEvents,
@@ -934,6 +957,13 @@ test('browser generic interaction tools expose keyboard, mouse, coordinates, wai
     },
     harness.ctx
   )
+  const zoom = await browserTools.browser_set_page_zoom.execute(
+    {
+      action: 'set',
+      zoomFactor: 1.25,
+    },
+    harness.ctx
+  )
   const storage = await browserTools.browser_read_page_storage.execute(
     {
       includeCookies: true,
@@ -977,6 +1007,18 @@ test('browser generic interaction tools expose keyboard, mouse, coordinates, wai
     height: 844,
     capturedAt: 1,
   })
+  assert.deepEqual(zoom, {
+    url: 'https://example.com',
+    zoomFactor: 1.25,
+    previousZoomFactor: 1,
+    capturedAt: 1,
+  })
+  assert.deepEqual(harness.pageZoomChanges, [
+    {
+      action: 'set',
+      zoomFactor: 1.25,
+    },
+  ])
   assert.equal((storage as { cookies?: Array<{ name: string }> }).cookies?.[0]?.name, 'seen')
   assert.equal((evaluated as { ok: boolean }).ok, true)
   assert.equal(harness.evaluatedScripts[0]?.script, 'document.title')

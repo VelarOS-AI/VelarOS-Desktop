@@ -51,7 +51,8 @@ Team mutate 节点如果写的是 workspace 文件，不再通过 team 层粗粒
 责任边界：
 
 - `WriteLeaseCoordinator` 仍用于 system/browser 等非 workspace 文件事务范围。
-- Workspace 文件写入由 `velaros_workspace_prepare_edit` / `velaros_workspace_apply_edit` 的 transaction 和文件锁负责。
+- Workspace 文件写入由 workspace kernel transaction 和文件锁负责；模型默认使用 `velaros_workspace_commit_edit`，需要分步审阅时才显式走 `velaros_workspace_prepare_edit` / `velaros_workspace_apply_edit`。
+- Worker 自检发现事务里某个点有问题时，优先用 `velaros_workspace_amend_edit` 给原 transaction 补局部修复，不把整批事务交给统一线程重做。
 - 同一文件的多个 apply 会在 kernel 中排队；不同文件可以并行。
 - 如果排队期间 revision 变化，kernel 尝试安全重放可重放操作；失败时返回 `BASE_REVISION_MISMATCH`，由拥有该任务的 worker 重新 read/prepare。
 - 不再把“某个文件正在被别的 worker 修改”转交给某个统一线程处理；自己的事务由自己的 worker 负责。

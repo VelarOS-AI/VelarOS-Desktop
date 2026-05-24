@@ -1,3 +1,4 @@
+import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
 import type {
   ToolAvailabilityScope,
   ToolCategoryId,
@@ -6,7 +7,6 @@ import type {
 } from '@velaros/core/types'
 
 import { isToolCategoryAvailable } from './access-policy'
-import { ToolCategoryDefinitions } from './catalog'
 import {
   defaultRuntimePromptFeaturePolicy,
   type RuntimePromptFeaturePolicy,
@@ -161,6 +161,7 @@ class ToolRegistry {
       description: entry.tool.description,
       permissions: entry.tool.permissions,
       capabilities: entry.tool.capabilities,
+      exposure: entry.tool.exposure,
       categoryId: entry.categoryId,
       systemEnabled: true,
       providerId: entry.providerId,
@@ -226,6 +227,7 @@ class ToolRegistry {
         description: entry.tool.description,
         permissions: entry.tool.permissions,
         capabilities: entry.tool.capabilities,
+        exposure: entry.tool.exposure,
         categoryId: entry.categoryId,
         systemEnabled: !disabledTools.has(name),
         providerId: entry.providerId,
@@ -244,6 +246,7 @@ class ToolRegistry {
           description: entry.tool.description,
           permissions: entry.tool.permissions,
           capabilities: entry.tool.capabilities,
+          exposure: entry.tool.exposure,
           categoryId: entry.categoryId,
           systemEnabled: false,
           providerId: entry.providerId,

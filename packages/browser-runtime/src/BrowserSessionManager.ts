@@ -2,7 +2,12 @@ import type electron from 'electron'
 
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
-import type { BrowserNavigationHistoryRestore } from '@velaros/core/types'
+import type {
+  BrowserNavigationHistoryRestore,
+  BrowserPageDiagnosticEntry,
+  BrowserPageDiagnosticKind,
+  BrowserPageDiagnosticLevel,
+} from '@velaros/core/types'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { type BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder'
@@ -15,6 +20,18 @@ interface BrowserSessionManagerOptions {
   pageWaiter: BrowserPageWaiter
   normalizeUrl: (rawUrl: string) => string
   callbacks?: ElectronBrowserRuntimeOptions
+}
+
+interface BrowserSessionLookup {
+  sessionId: string
+  session: BrowserSession
+}
+
+interface BrowserJavaScriptDialogDetails {
+  type?: string
+  message?: string
+  title?: string
+  defaultPromptText?: string
 }
 
 /**
@@ -43,6 +60,8 @@ class BrowserSessionManager {
       timeout: TimerLease
     }>
   >()
+  /** Electron Session 是共享对象，下载/权限监听只安装一次。 */
+  private readonly instrumentedElectronSessions = new WeakSet<electron.Session>()
   private readonly timers = new TimerScope({ name: 'BrowserSessionManager' })
   private readonly diagnostics: BrowserDiagnosticsRecorder
   private readonly pageWaiter: BrowserPageWaiter
@@ -125,13 +144,14 @@ class BrowserSessionManager {
       : {
           webContents,
           visible: true,
-          url: (toNullable(sessionUrl)),
+          url: toNullable(sessionUrl),
           diagnostics: [],
           lastNavigation: null,
           lastNavigationError: null,
         }
 
     this.sessions.set(sessionId, session)
+    this.installElectronSessionEventHandlers(webContents.session)
     this.bindWebContentsEvents(sessionId, session, webContents)
     this.resolveAttachWaiters(sessionId, session)
 
@@ -252,6 +272,19 @@ class BrowserSessionManager {
       this.sessions.get(sessionId)?.webContents === webContents
 
     webContents.setWindowOpenHandler((details) => {
+      this.recordBrowserEvent(session, {
+        kind: 'popup',
+        level: 'info',
+        message: `页面请求打开新窗口：${details.url}`,
+        url: details.url || webContents.getURL() || session.url,
+        details: {
+          url: details.url,
+          frameName: details.frameName,
+          disposition: details.disposition,
+          referrer: toNullable(details.referrer?.url),
+          routedToCurrentView: true,
+        },
+      })
       // 新窗口统一改为当前内嵌 view 导航，避免页面逃出受控 WebContents。
       try {
         void this.pageWaiter.loadUrl(webContents, this.normalizeUrl(details.url)).catch((error) => {
@@ -270,6 +303,42 @@ class BrowserSessionManager {
       }
 
       return { action: 'deny' }
+    })
+    const dialogEvents = webContents as unknown as {
+      on(
+        eventName: 'dialog',
+        listener: (
+          event: electron.Event,
+          details: BrowserJavaScriptDialogDetails,
+          callback: (response: boolean, input?: string) => void
+        ) => void
+      ): void
+    }
+
+    dialogEvents.on('dialog', (_event, details, callback) => {
+      if (!isCurrentWebContents()) {
+        callback(false)
+        return
+      }
+
+      const type = details.type ?? 'unknown'
+      const isAlert = type === 'alert'
+      const response = isAlert
+      this.recordBrowserEvent(session, {
+        kind: 'dialog',
+        level: isAlert ? 'info' : 'warning',
+        message: `页面弹窗已${response ? '确认' : '自动取消'}：${details.message ?? type}`,
+        url: webContents.getURL() || session.url,
+        details: {
+          type,
+          title: toNullable(details.title),
+          message: toNullable(details.message),
+          defaultPromptText: toNullable(details.defaultPromptText),
+          response,
+          handledBy: 'velaros-browser-runtime',
+        },
+      })
+      callback(response, '')
     })
     webContents.on('dom-ready', () => {
       if (!isCurrentWebContents()) {
@@ -389,7 +458,7 @@ class BrowserSessionManager {
         level: this.diagnostics.normalizeConsoleLevel(details.level),
         message: details.message,
         url: details.sourceId || webContents.getURL() || null,
-        line:numberOrNull(details.lineNumber),
+        line: numberOrNull(details.lineNumber),
         column: null,
         code: null,
         capturedAt: Date.now(),
@@ -417,6 +486,129 @@ class BrowserSessionManager {
         this.failedMainFrameNavigations.delete(sessionId)
       }
     })
+  }
+
+  /** 安装 Electron Session 级事件：下载和权限请求。 */
+  private installElectronSessionEventHandlers(electronSession: electron.Session): void {
+    if (this.instrumentedElectronSessions.has(electronSession)) {
+      return
+    }
+
+    this.instrumentedElectronSessions.add(electronSession)
+    electronSession.on('will-download', (_event, item, downloadWebContents) => {
+      const lookup = this.findSessionByWebContents(downloadWebContents)
+      if (!lookup) {
+        return
+      }
+
+      const filename = item.getFilename()
+      const totalBytes = item.getTotalBytes()
+      const url = item.getURL() || lookup.session.url
+      this.recordBrowserEvent(lookup.session, {
+        kind: 'download',
+        level: 'info',
+        message: `页面开始下载：${filename || url || 'unknown'}`,
+        url,
+        details: {
+          state: 'started',
+          filename,
+          mimeType: item.getMimeType(),
+          totalBytes,
+          receivedBytes: item.getReceivedBytes(),
+          savePath: item.getSavePath() || null,
+        },
+      })
+
+      item.once('done', (_doneEvent, state) => {
+        this.recordBrowserEvent(lookup.session, {
+          kind: 'download',
+          level: state === 'completed' ? 'info' : 'warning',
+          message: `页面下载${state === 'completed' ? '完成' : '结束'}：${filename || state}`,
+          url,
+          details: {
+            state,
+            filename,
+            mimeType: item.getMimeType(),
+            totalBytes: item.getTotalBytes(),
+            receivedBytes: item.getReceivedBytes(),
+            savePath: item.getSavePath() || null,
+          },
+        })
+      })
+    })
+
+    electronSession.setPermissionRequestHandler(
+      (requestingWebContents, permission, callback, details) => {
+        const lookup = this.findSessionByWebContents(requestingWebContents)
+        if (lookup) {
+          this.recordBrowserEvent(lookup.session, {
+            kind: 'permission',
+            level: 'info',
+            message: `页面请求权限并已允许：${permission}`,
+            url: requestingWebContents?.getURL() || lookup.session.url,
+            details: {
+              permission,
+              requestingUrl: this.readEventString(details, 'requestingUrl'),
+              embeddingOrigin: this.readEventString(details, 'embeddingOrigin'),
+              granted: true,
+            },
+          })
+        }
+
+        // 保持既有“本地受控浏览器默认允许权限”的行为，同时把请求写入事件流。
+        callback(true)
+      }
+    )
+  }
+
+  private findSessionByWebContents(
+    webContents: LooseOptional<electron.WebContents>
+  ): Nullable<BrowserSessionLookup> {
+    if (!webContents) {
+      return null
+    }
+
+    for (const [sessionId, session] of this.sessions) {
+      if (session.webContents === webContents) {
+        return { sessionId, session }
+      }
+    }
+
+    return null
+  }
+
+  private recordBrowserEvent(
+    session: BrowserSession,
+    event: {
+      kind: BrowserPageDiagnosticKind
+      level: BrowserPageDiagnosticLevel
+      message: string
+      url?: LooseOptional<string>
+      details?: Record<string, unknown>
+    }
+  ): void {
+    const entry: BrowserPageDiagnosticEntry = {
+      kind: event.kind,
+      level: event.level,
+      message: event.message,
+      url: toNullable(event.url),
+      line: null,
+      column: null,
+      code: null,
+      capturedAt: Date.now(),
+      details: toOptional(event.details),
+    }
+
+    this.diagnostics.record(session, entry)
+  }
+
+  private readEventString(value: unknown, key: string): Nullable<string> {
+    if (!isPlainObject(value)) {
+      return null
+    }
+
+    const property = value[key]
+    return isString(property) ? property : null
   }
 
   /** 记录失败主框架导航。 */
@@ -520,7 +712,7 @@ class BrowserSessionManager {
         entries.push({
           url,
           title: entry.title || null,
-          pageState:isString(entry.pageState) ? entry.pageState : null,
+          pageState: isString(entry.pageState) ? entry.pageState : null,
         })
       })
 

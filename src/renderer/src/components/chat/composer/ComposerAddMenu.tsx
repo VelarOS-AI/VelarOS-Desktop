@@ -1,4 +1,4 @@
-import React, { Fragment, useState } from 'react'
+import React, { Fragment, useEffect, useState } from 'react'
 import {
   BrainIcon,
   CaretRightIcon,
@@ -30,6 +30,7 @@ import { RunProfileSelectionIds } from '@shared/constants/runProfiles'
 import { ToolSurfaceProfileIds } from '@shared/constants/toolSurfaceProfiles'
 import type {
   AgentExperienceMode,
+  BrowserControlMode,
   ChatPromptFeatureId,
   RunProfileSelectionId,
   SessionPermissionApprovalMode,
@@ -101,6 +102,26 @@ function ComposerMenuItemBody({
   )
 }
 
+const BrowserControlModeOptions: Array<{
+  value: BrowserControlMode
+  labelKey: MessageKey
+  hintKey: MessageKey
+  icon: typeof FileCodeIcon
+}> = [
+  {
+    value: 'code-first',
+    labelKey: 'chat.composerBrowserControlMode_code-first',
+    hintKey: 'chat.composerBrowserControlMode_code-first_hint',
+    icon: FileCodeIcon,
+  },
+  {
+    value: 'screen-first',
+    labelKey: 'chat.composerBrowserControlMode_screen-first',
+    hintKey: 'chat.composerBrowserControlMode_screen-first_hint',
+    icon: SlidersHorizontalIcon,
+  },
+]
+
 export interface ComposerAddMenuChromeProps {
   disabled: boolean
   t: (key: MessageKey, params?: Record<string, string | number>) => string
@@ -164,8 +185,10 @@ export interface ComposerAddMenuFeaturesProps {
   hasOfficeFeatureSelected: boolean
   availableSkills: ChatInputSkillOption[]
   manualTestPrompts: ChatInputManualTestPromptOption[]
+  browserControlMode: BrowserControlMode
   selectedSkillIdSet: ReadonlySet<string>
   updatePromptFeature: (feature: ChatPromptFeatureId, enabled: boolean) => void
+  updateBrowserControlMode: (mode: BrowserControlMode) => void
   updatePromptFeatureGroup: (option: ChatInputPromptFeatureGroupOption, enabled: boolean) => void
   updateSelectedSkill: (skillId: string, enabled: boolean) => void
   handleTogglePluginFeature: (feature: ChatPromptFeatureId) => void
@@ -229,8 +252,10 @@ export function ComposerAddMenu({
     hasOfficeFeatureSelected,
     availableSkills,
     manualTestPrompts,
+    browserControlMode,
     selectedSkillIdSet,
     updatePromptFeature,
+    updateBrowserControlMode,
     updatePromptFeatureGroup,
     updateSelectedSkill,
     handleTogglePluginFeature,
@@ -238,6 +263,7 @@ export function ComposerAddMenu({
   },
 }: ComposerAddMenuProps): ReactElement {
   const [fullAccessConfirmOpen, setFullAccessConfirmOpen] = useState(false)
+  const [browserControlDetailOpen, setBrowserControlDetailOpen] = useState(false)
   const SubmenuDisclosureIcon = CaretRightIcon
   const agentExperienceTitle =
     agentExperienceMode === 'team' || teamModeAvailable
@@ -283,6 +309,12 @@ export function ComposerAddMenu({
     updatePermissionApprovalMode('full-access')
     setFullAccessConfirmOpen(false)
   }
+
+  useEffect(() => {
+    if (!menuOpen || activeSubmenuId !== 'plugins') {
+      setBrowserControlDetailOpen(false)
+    }
+  }, [activeSubmenuId, menuOpen])
 
   return (
     <>
@@ -709,7 +741,11 @@ export function ComposerAddMenu({
           {showPromptFeatureToggles && activeSubmenuId === 'plugins' && (
             <BusinessCascadingSubmenuSection
               menu={menu}
-              className={composerOfficeDetailOpen ? menu.classes.allowOverflowPanel : undefined}
+              className={
+                composerOfficeDetailOpen || browserControlDetailOpen
+                  ? menu.classes.allowOverflowPanel
+                  : undefined
+              }
               header={t('chat.composerPluginCount')}
             >
               {ChatPromptFeatureOptions.map((option) => {
@@ -731,11 +767,14 @@ export function ComposerAddMenu({
                       </span>
                     }
                     label={t(option.labelKey)}
-                    onPointerEnter={() => setComposerOfficeDetailOpen(option.id === 'office')}
+                    onPointerEnter={() => {
+                      setComposerOfficeDetailOpen(option.id === 'office')
+                      setBrowserControlDetailOpen(option.id === 'browser')
+                    }}
                     onClick={() => handleTogglePluginFeature(option.id)}
                     disabled={disabled}
                     trailing={
-                      option.id === 'office' ? (
+                      option.id === 'office' || option.id === 'browser' ? (
                       <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
                       ) : undefined
                     }
@@ -774,6 +813,46 @@ export function ComposerAddMenu({
                           <Icon size={13} weight="fill" />
                         </span>
                         <Text className={menu.classes.itemLabel}>{t(option.labelKey)}</Text>
+                      </BusinessCascadingMenuItem>
+                    )
+                  })}
+                </BusinessCascadingSubmenuSection>
+              )}
+              {browserControlDetailOpen && (
+                <BusinessCascadingSubmenuSection
+                  menu={menu}
+                  className={menu.classes.nestedSubmenuPanel}
+                  placementLevel={2}
+                  submenuWidth="16rem"
+                  header={t('chat.composerBrowserControlModeTitle')}
+                  onPointerEnter={() => setBrowserControlDetailOpen(true)}
+                >
+                  {BrowserControlModeOptions.map((option) => {
+                    const Icon = option.icon
+                    return (
+                      <BusinessCascadingMenuItem
+                        key={option.value}
+                        menu={menu}
+                        selected={browserControlMode === option.value}
+                        title={t(option.hintKey)}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          updateBrowserControlMode(option.value)
+                          menu.close()
+                        }}
+                        disabled={disabled}
+                      >
+                        <span className={menu.classes.icon}>
+                          <Icon size={13} weight="fill" />
+                        </span>
+                        <span className={styles.browserControlModeItemBody}>
+                          <Text className={styles.browserControlModeItemLabel}>
+                            {t(option.labelKey)}
+                          </Text>
+                          <Text className={styles.browserControlModeItemHint}>
+                            {t(option.hintKey)}
+                          </Text>
+                        </span>
                       </BusinessCascadingMenuItem>
                     )
                   })}

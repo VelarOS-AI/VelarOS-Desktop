@@ -7,7 +7,7 @@ import {
 } from '@velaros/agent-runtime'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
-import { normalizePromptFeatures } from '@shared/constants/promptFeatures'
+import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import { AppError } from '@shared/error'
 import type {
   AgentConfig,
@@ -94,10 +94,7 @@ function createStandaloneTeamStepBudget(maxSteps: number): TeamStepBudget {
     getRemainingSteps: () => Math.max(maxSteps - usedSteps, 0),
     consumeStep: () => {
       if (usedSteps >= maxSteps) {
-        throw new AppError(
-          'MAX_STEPS',
-          `Team 模式达到总步数预算（${maxSteps}），未能完成任务。`
-        )
+        throw new AppError('MAX_STEPS', `Team 模式达到总步数预算（${maxSteps}），未能完成任务。`)
       }
 
       usedSteps += 1
@@ -147,10 +144,10 @@ function parseStructuredTaskResult(text: string): Nullable<ParsedStructuredTaskR
   try {
     const parsed = JSON.parse(rawJson) as Record<string, unknown>
     return {
-      summary:isString(parsed.summary) ? parsed.summary : undefined,
+      summary: isString(parsed.summary) ? parsed.summary : undefined,
       artifacts: normalizeStructuredTaskArtifacts(parsed.artifacts),
       openIssues: normalizeStringArray(parsed.openIssues),
-      nextRecommendation:isString(parsed.nextRecommendation) ? parsed.nextRecommendation : null,
+      nextRecommendation: isString(parsed.nextRecommendation) ? parsed.nextRecommendation : null,
       verificationStatus: normalizeVerificationStatus(parsed.verificationStatus) ?? 'unknown',
     }
   } catch (error) {
@@ -172,7 +169,7 @@ function normalizeStructuredTaskArtifacts(value: unknown): StructuredTaskResult[
         return null
       }
       const candidate = artifact as Record<string, unknown>
-      return isString(candidate.kind) &&isString(candidate.label) &&isString(candidate.value)
+      return isString(candidate.kind) && isString(candidate.label) && isString(candidate.value)
         ? {
             kind: candidate.kind,
             label: candidate.label,
@@ -184,9 +181,7 @@ function normalizeStructuredTaskArtifacts(value: unknown): StructuredTaskResult[
 }
 
 function normalizeStringArray(value: unknown): string[] {
-  return isArray(value)
-    ? value.filter((item): item is string =>isString(item))
-    : []
+  return isArray(value) ? value.filter((item): item is string => isString(item)) : []
 }
 
 function normalizeVerificationStatus(
@@ -265,7 +260,8 @@ class ToolBroker {
         `Team 模式达到总步数预算（${teamStepBudget.maxSteps}），未能完成任务。`
       )
     }
-    const baseWorkerMaxSteps = workerModelConfig.maxSteps ?? effectiveSystemConfig.teamWorkerMaxSteps
+    const baseWorkerMaxSteps =
+      workerModelConfig.maxSteps ?? effectiveSystemConfig.teamWorkerMaxSteps
     const workerMaxSteps = Math.min(baseWorkerMaxSteps, remainingSteps)
     const workerRuntime = this.buildWorkerContext(
       params.node,
@@ -505,22 +501,23 @@ class ToolBroker {
         : []),
       ...(parsedResult?.artifacts ?? []),
     ]
-    const parsedOpenIssues =isArray(parsedResult?.openIssues)
-      ? parsedResult.openIssues.filter((issue): issue is string =>isString(issue))
+    const parsedOpenIssues = isArray(parsedResult?.openIssues)
+      ? parsedResult.openIssues.filter((issue): issue is string => isString(issue))
       : []
     const snapshotOpenIssues = snapshot.activeVerificationFailure?.issues ?? []
 
     return {
-      summary:isString(parsedResult?.summary) && parsedResult.summary.trim()
+      summary:
+        isString(parsedResult?.summary) && parsedResult.summary.trim()
           ? parsedResult.summary.trim()
           : visibleText || `${node.title} 已完成。`,
       artifacts,
       openIssues: [...parsedOpenIssues, ...snapshotOpenIssues],
-      nextRecommendation:isString(parsedResult?.nextRecommendation)
-          ? parsedResult.nextRecommendation
-          : snapshot.activeVerificationFailure
-            ? '需要回到规划阶段补充修复子图。'
-            : null,
+      nextRecommendation: isString(parsedResult?.nextRecommendation)
+        ? parsedResult.nextRecommendation
+        : snapshot.activeVerificationFailure
+          ? '需要回到规划阶段补充修复子图。'
+          : null,
       verificationStatus,
     }
   }
@@ -539,7 +536,7 @@ class ToolBroker {
       allowedTools: workerRuntime.allowedTools,
       readScopes: node.readScopes,
       writeScope: node.writeScope,
-      workspaceTarget: (toNullable(node.workspaceTarget)),
+      workspaceTarget: toNullable(node.workspaceTarget),
       modifiedPaths: snapshot.modifiedPaths,
       hasWorkspaceEdits: snapshot.hasWorkspaceEdits,
       needsChangeInspection: snapshot.needsChangeInspection,

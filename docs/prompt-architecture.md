@@ -20,6 +20,19 @@ VelarOS 的 system prompt 由 `packages/agent-runtime/src/prompts/**` 和 `packa
 
 工具名、参数、可见性和可申请能力不写进稳定 prompt。当前 `runtime.tool-capability-map` 是运行态工具执行链路提示：要求模型先调用 `view_tool_map` 查看本轮可用分类和工具，需要临时能力时再用 `enable_tool_categories` 申请。工具增删改时优先维护工具注册表、类别、描述和 feature 映射，而不是复制到角色 prompt 或 skill。
 
+## Prompt Feature Manifest
+
+Prompt Feature 的规范源头是 `packages/core/src/constants/promptFeatures.ts`。它定义 feature 顺序、菜单文案 key、Office 子 feature、feature 到工具分类的映射，以及由工具分类反推默认 feature 的逻辑。
+
+运行时边界：
+
+- `packages/agent-runtime` 只保留可注入的 `RuntimePromptFeaturePolicy` 合同，不直接拥有 Desktop 的 feature manifest。
+- `src/main/agent/PromptFeaturePolicy.ts` 把 core manifest 注入 agent runtime。
+- `src/shared/constants/promptFeatures.ts` 是 renderer 兼容 re-export，不能再维护第二份数组。
+- 单工具的 prompt feature gate 由 `packages/core/src/constants/toolMetadataCatalog.ts` 维护；不要在 prompt 片段、renderer 菜单或 runtime 里硬编码工具名白名单。
+
+计划能力也走同一条 feature 线：`update_plan` 只有在 `plan` prompt feature 启用后才暴露。输入框里识别到“计划/步骤/规划”等意图时，发送前由前端预检卡片提示用户开启计划模式；模型本身不应在未启用计划 feature 时看到 `update_plan`。
+
 ## 执行流程段
 
 - 通用闭环已收敛进 `runtime.tool-capability-map`、`runtime.file-placement` 和 `runtime.coding-session`，不再单独注入 `runtime.execution-workflow`。

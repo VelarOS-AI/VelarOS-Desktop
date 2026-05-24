@@ -95,7 +95,7 @@ class OpenAICompatibleModelAdapter extends ModelAdapter {
     init: OpenAIFetchInit | undefined
   ): OpenAIFetchInit | undefined {
     const contextWindow = resolveOllamaContextWindow()
-    if (!contextWindow || !this.isChatCompletionsRequest(input) || typeof init?.body !== 'string') {
+    if (!contextWindow || !this.isChatCompletionsRequest(input) || !isString(init?.body)) {
       return init
     }
 
@@ -116,20 +116,22 @@ class OpenAICompatibleModelAdapter extends ModelAdapter {
           },
         }),
       }
-    } catch {
+    } catch (error) {
+      Log.tag('OpenAICompatibleModelAdapter').debug('注入 Ollama 上下文窗口失败，保留原始请求体', {
+        error,
+      })
       return init
     }
   }
 
   private isChatCompletionsRequest(input: Parameters<OpenAIFetch>[0]): boolean {
-    const url =
-      input instanceof Request ? input.url : typeof input === 'string' ? input : input.toString()
+    const url = input instanceof Request ? input.url : isString(input) ? input : input.toString()
 
     return /\/chat\/completions(?:\?|$)/u.test(url)
   }
 
   private isRecord(value: unknown): value is Record<string, unknown> {
-    return !!value && typeof value === 'object' && !Array.isArray(value)
+    return isPlainObject(value)
   }
 }
 

@@ -160,6 +160,10 @@ const browserCaptureScreenshot: VelaTool<{
   path?: string
   width?: number
   height?: number
+  waitForNetworkIdle?: boolean | number
+  waitForDomStable?: boolean | { stableFrames?: number; sampleIntervalMs?: number; maxWaitMs?: number }
+  annotateElements?: boolean | { enabled?: boolean; maxElements?: number }
+  compareWithPrevious?: boolean
 }> = {
   description:
     '截取当前浏览器页面的可视区域并保存到当前网站浏览器工作区。' +
@@ -173,12 +177,49 @@ const browserCaptureScreenshot: VelaTool<{
       .describe('截图保存到当前网站浏览器工作区内的相对路径；默认写入 artifacts/screenshots/'),
     width: z.number().int().min(320).max(3840).optional().describe('截图视口宽度'),
     height: z.number().int().min(240).max(2160).optional().describe('截图视口高度'),
+    waitForNetworkIdle: z
+      .union([z.boolean(), z.number().int().min(100).max(5000)])
+      .optional()
+      .describe('截图前等待网络空闲；true 使用默认等待，数字表示空闲毫秒数。'),
+    waitForDomStable: z
+      .union([
+        z.boolean(),
+        z.object({
+          stableFrames: z.number().int().min(3).max(16).optional(),
+          sampleIntervalMs: z.number().int().min(16).max(250).optional(),
+          maxWaitMs: z.number().int().min(250).max(8000).optional(),
+        }),
+      ])
+      .optional()
+      .describe('截图前等待 DOM/layout 连续多帧稳定，适合 SPA、动画和骨架屏。'),
+    annotateElements: z
+      .union([
+        z.boolean(),
+        z.object({
+          enabled: z.boolean().optional(),
+          maxElements: z.number().int().min(1).max(120).optional(),
+        }),
+      ])
+      .optional()
+      .describe('截图前临时给可交互元素绘制编号，用于视觉定位。'),
+    compareWithPrevious: z.boolean().optional().describe('是否返回与上一次截图的轻量 diff 元数据。'),
   }),
   permissions: ['screen:capture', 'fs:write'],
   capabilities: BrowserArtifactWriteCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
-  execute: async ({ path, width, height }, ctx) => {
+  execute: async (
+    {
+      path,
+      width,
+      height,
+      waitForNetworkIdle,
+      waitForDomStable,
+      annotateElements,
+      compareWithPrevious,
+    },
+    ctx
+  ) => {
     ctx.abortSignal.throwIfAborted()
     // 截图会写入站点工作区，因此需要 screen:capture 与 fs:write 权限。
     requireActiveBrowserSite(ctx)
@@ -187,6 +228,10 @@ const browserCaptureScreenshot: VelaTool<{
       path,
       width,
       height,
+      waitForNetworkIdle,
+      waitForDomStable,
+      annotateElements,
+      compareWithPrevious,
     })
   },
 }

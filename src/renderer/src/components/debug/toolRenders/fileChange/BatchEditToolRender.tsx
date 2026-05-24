@@ -1,5 +1,10 @@
 import React, { memo, useMemo } from 'react'
-import { CodeIcon, SpinnerGapIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import {
+  FileMagnifyingGlassIcon,
+  NotePencilIcon,
+  SpinnerGapIcon,
+  WarningCircleIcon,
+} from '@phosphor-icons/react'
 
 import { Flex, Paragraph, Stack, Text } from '@velaros/ui-foundation'
 import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui-velar'
@@ -67,7 +72,7 @@ const BatchEditToolRender = memo(
       return (
         <CompactToolRow
           tone={tone}
-          icon={block.isRunning ? <SpinnerGapIcon size={12} /> : <CodeIcon size={12} />}
+          icon={block.isRunning ? <SpinnerGapIcon size={12} /> : <NotePencilIcon size={12} />}
           label={displayName}
           detail={errorMessage ?? summaryText}
           detailTitle={errorMessage ?? summaryText}
@@ -87,7 +92,7 @@ const BatchEditToolRender = memo(
             <WarningCircleIcon size={13} weight="fill" />
           ) : undefined
         }
-        leadingIcon={<CodeIcon size={12} className={styles.fileIcon} />}
+        leadingIcon={<NotePencilIcon size={12} className={styles.fileIcon} />}
         title={displayName}
         subtitle={
           errorMessage ? (
@@ -129,10 +134,150 @@ BatchEditToolRender.displayName = 'BatchEditToolRender'
 // Shows the prepared transaction: file list, risk, changed lines, dry-run flag.
 // ---------------------------------------------------------------------------
 
+type CompactToolTone = NonNullable<React.ComponentProps<typeof CompactToolRow>['tone']>
+
+function isZhLocale(locale: string): boolean {
+  return locale.toLowerCase().startsWith('zh')
+}
+
+function joinSummaryParts(parts: Array<Nullable<string>>): string {
+  return parts.filter((part): part is string => isNonBlankString(part)).join(' · ')
+}
+
+function formatLineCount(count: number, locale: string): string {
+  if (isZhLocale(locale)) {
+    return `${count} 行`
+  }
+  return `${count} line${count === 1 ? '' : 's'}`
+}
+
+function formatRiskLabel(risk: Nullable<string>, locale: string): Nullable<string> {
+  if (!isNonBlankString(risk)) {
+    return null
+  }
+
+  const normalized = risk.trim().toLowerCase()
+  if (!isZhLocale(locale)) {
+    return `${normalized} risk`
+  }
+
+  const riskMap: Record<string, string> = {
+    low: '低风险',
+    medium: '中风险',
+    high: '高风险',
+    critical: '高危风险',
+  }
+  return riskMap[normalized] ?? `${risk} 风险`
+}
+
+function getPrepareStatusText(
+  block: ToolCallBlock,
+  result: Nullable<Record<string, unknown>>,
+  locale: string
+): Nullable<string> {
+  const zh = isZhLocale(locale)
+  if (block.error) {
+    return zh ? '准备失败' : 'Failed'
+  }
+  if (block.isRunning) {
+    return zh ? '正在准备' : 'Preparing'
+  }
+  if (Object.is(result?.skipped, true) || Object.is(result?.approved, false)) {
+    return zh ? '已取消' : 'Skipped'
+  }
+  if (
+    Object.is(result?.blocked, true) ||
+    (isString(result?.status) && result?.status === 'needs_model_confirmation')
+  ) {
+    return zh ? '待确认' : 'Pending confirmation'
+  }
+  return null
+}
+
+function getPrepareTone(
+  block: ToolCallBlock,
+  result: Nullable<Record<string, unknown>>
+): CompactToolTone {
+  if (block.error) {
+    return 'error'
+  }
+  if (Object.is(result?.skipped, true) || Object.is(result?.approved, false)) {
+    return 'neutral'
+  }
+  return 'running'
+}
+
+function collectStringArray(value: unknown): string[] {
+  return isArray(value) ? value.filter((entry): entry is string => isNonBlankString(entry)) : []
+}
+
+function uniqueStrings(values: string[]): string[] {
+  return [...new Set(values)]
+}
+
+function collectAdvisoryPaths(result: Nullable<Record<string, unknown>>): string[] {
+  if (!isArray(result?.advisories)) {
+    return []
+  }
+
+  return result.advisories.flatMap((advisory) => {
+    if (!advisory || !isObject(advisory)) {
+      return []
+    }
+    return collectStringArray(Reflect.get(advisory, 'paths'))
+  })
+}
+
+function collectOperationPaths(args: unknown): string[] {
+  const operations = args && isObject(args) ? Reflect.get(args, 'operations') : null
+  if (!isArray(operations)) {
+    return []
+  }
+
+  return operations.flatMap((item) => {
+    const operationWrapper = item && isObject(item) ? item : null
+    const operation =
+      operationWrapper && isObject(Reflect.get(operationWrapper, 'operation'))
+        ? (Reflect.get(operationWrapper, 'operation') as Record<string, unknown>)
+        : operationWrapper
+    if (!operation || !isObject(operation)) {
+      return []
+    }
+
+    return [
+      Reflect.get(operation, 'path'),
+      Reflect.get(operation, 'from'),
+      Reflect.get(operation, 'to'),
+    ].filter((path): path is string => isNonBlankString(path))
+  })
+}
+
+function buildTargetLabel(
+  paths: string[],
+  locale: string,
+  formatPathForDisplay?: (path: string) => string
+): { label: string; title: string } {
+  if (paths.isEmpty) {
+    const fallback = isZhLocale(locale) ? '未定位到文件' : 'No file target'
+    return { label: fallback, title: fallback }
+  }
+
+  const displayPaths = paths.map((path) =>
+    formatPathForDisplay ? formatPathForDisplay(path) : path
+  )
+  const firstPath = displayPaths[0] ?? ''
+  const label = displayPaths.length === 1 ? firstPath : `${firstPath} +${displayPaths.length - 1}`
+  return {
+    label,
+    title: displayPaths.join('\n'),
+  }
+}
+
 const WorkspacePrepareEditRender = memo(
   ({
     block,
     compact = false,
+    formatPathForDisplay,
   }: {
     block: ToolCallBlock
     compact?: boolean
@@ -141,57 +286,87 @@ const WorkspacePrepareEditRender = memo(
     const { locale } = useI18n()
     const displayName = getToolDisplayName(block.toolName, locale)
     const result =
-      block.result &&isObject(block.result)
-        ? (block.result as Record<string, unknown>)
-        : null
+      block.result && isObject(block.result) ? (block.result as Record<string, unknown>) : null
     const status = getToolStatusLabel(block, locale)
 
-    const patches: Array<{ path?: string; changedLines?: number; risk?: string }> =isArray(result?.patches)
+    const patches: Array<{ path?: string; changedLines?: number; risk?: string }> = isArray(
+      result?.patches
+    )
       ? (result.patches as Array<Record<string, unknown>>).map((p) => ({
-          path:isString(p.path) ? p.path : undefined,
-          changedLines:isNumber(p.changedLines) ? p.changedLines : undefined,
-          risk:isString(p.risk) ? p.risk : undefined,
+          path: isString(p.path) ? p.path : undefined,
+          changedLines: isNumber(p.changedLines) ? p.changedLines : undefined,
+          risk: isString(p.risk) ? p.risk : undefined,
         }))
       : []
 
-    const changedFiles: string[] =isArray(result?.changedFiles)
-      ? (result.changedFiles).filter((f): f is string =>isString(f))
-      : patches.map((p) => p.path ?? '').filter((value) => !!value)
+    const changedFiles = uniqueStrings([
+      ...collectStringArray(result?.changedFiles),
+      ...patches
+        .map((p) => p.path ?? '')
+        .filter((value): value is string => isNonBlankString(value)),
+      ...collectAdvisoryPaths(result),
+      ...collectOperationPaths(block.args),
+    ])
 
-    const totalChangedLines =isNumber(result?.changedLines)
-        ? result.changedLines
-        : patches.reduce((sum, p) => sum + (p.changedLines ?? 0), 0)
+    const totalChangedLines = isNumber(result?.changedLines)
+      ? result.changedLines
+      : patches.reduce((sum, p) => sum + (p.changedLines ?? 0), 0)
 
-    const risk =isString(result?.risk) ? result.risk : 'low'
+    const risk = isString(result?.risk)
+      ? result.risk
+      : toNullable(patches.find((p) => isString(p.risk))?.risk)
     const isDryRun = Object.is(result?.dryRun, true)
-    const transactionId =isString(result?.transactionId) ? result.transactionId : null
+    const transactionId = isString(result?.transactionId) ? result.transactionId : null
     const errorMessage = block.error ? String(block.error) : null
+    const statusText = getPrepareStatusText(block, result, locale)
+    const target = buildTargetLabel(changedFiles, locale, formatPathForDisplay)
+    const metricText = joinSummaryParts([
+      statusText,
+      !patches.isEmpty || isNumber(result?.changedLines)
+        ? formatLineCount(totalChangedLines, locale)
+        : null,
+      formatRiskLabel(risk, locale),
+      isDryRun ? (isZhLocale(locale) ? '预演' : 'dry run') : null,
+    ])
+    const tone = getPrepareTone(block, result)
+    const icon = block.isRunning ? (
+      <SpinnerGapIcon size={12} className={styles.spinIcon} />
+    ) : (
+      <FileMagnifyingGlassIcon size={12} />
+    )
 
     const summaryText = errorMessage
       ? errorMessage
       : block.isRunning
-        ? 'Preparing…'
+        ? (statusText ?? status)
         : !changedFiles.isEmpty
-          ? `${changedFiles.length} file${changedFiles.length !== 1 ? 's' : ''} · ${totalChangedLines} line${totalChangedLines !== 1 ? 's' : ''} · ${risk} risk${isDryRun ? ' · dry run' : ''}`
+          ? joinSummaryParts([target.label, metricText])
           : status
 
     if (compact) {
       return (
         <CompactToolRow
-          icon={<CodeIcon />}
+          icon={icon}
           label={displayName}
-          detail={summaryText}
-          tone={errorMessage ? 'error' : undefined}
+          detail={target.label}
+          detailTitle={errorMessage ? joinSummaryParts([errorMessage, target.title]) : target.title}
+          count={errorMessage ? (statusText ?? status) : metricText}
+          countTitle={joinSummaryParts([
+            errorMessage,
+            metricText,
+            transactionId ? `tx: ${transactionId}` : null,
+          ])}
+          tone={tone}
         />
       )
     }
 
     return (
       <ToolDisclosureCard
-        leadingIcon={<CodeIcon />}
+        leadingIcon={<FileMagnifyingGlassIcon />}
         title={displayName}
         meta={summaryText}
-        statusTone={errorMessage ? 'error' : undefined}
+        statusTone={tone}
         defaultOpen={!!errorMessage}
       >
         <Stack gap="xs">
@@ -212,10 +387,15 @@ const WorkspacePrepareEditRender = memo(
                     gap="sm"
                     className={styles.prepareFeedbackRow}
                   >
-                    <Text className={styles.prepareFeedbackPath}>{path}</Text>
+                    <Text className={styles.prepareFeedbackPath}>
+                      {formatPathForDisplay ? formatPathForDisplay(path) : path}
+                    </Text>
                     {isPresent(patch?.changedLines) ? (
                       <Text tone="caption" className={styles.prepareFeedbackMeta}>
-                        {patch.changedLines} lines · {patch.risk ?? 'low'}
+                        {joinSummaryParts([
+                          formatLineCount(patch.changedLines, locale),
+                          formatRiskLabel(patch.risk ?? risk, locale),
+                        ])}
                       </Text>
                     ) : null}
                   </Flex>

@@ -1,125 +1,80 @@
-const FileChangeToolNames = [
-  // @velaros/workspace kernel transaction tools
-  'velaros_workspace_apply_edit',
-  'velaros_workspace_rollback',
-  'velaros_workspace_run_batch',
-  // Project-level refactor tools
-  'search_replace_in_files',
-  'rename_symbol',
-  'move_file',
-] as const
-const CommandToolNames = ['run_command'] as const
-const WorkspacePrepareEditToolNames = ['velaros_workspace_prepare_edit'] as const
-const PlanToolNames = ['update_plan'] as const
-const SearchResultRenderToolNames = ['web_search'] as const
-const WebReadRenderToolNames = ['web_read'] as const
-const ArtifactRenderToolNames = ['produce_artifact'] as const
-const MemoryRecallRenderToolNames = [
-  'recall_memory',
-  'browse_memory',
-  'lookup_entity',
-  'get_user_profile',
-] as const
-const GitCommitsRenderToolNames = ['get_git_commits'] as const
-const SystemToolInstallToolNames = ['suggest_system_tool_install'] as const
-const WidgetRenderToolNames = ['show_widget'] as const
+// 桌面端兼容出口；工具渲染语义的规范定义来自 @velaros/core/constants/toolMetadataCatalog。
+import {
+  getDedicatedToolRenderNames,
+  getToolNamesByActivityKind,
+  getToolNamesByRenderKind,
+  hasDedicatedToolRender,
+  hasToolActivityKind,
+} from '@velaros/core/constants/toolMetadataCatalog'
 
-const DirectFileReadActivityToolNames = ['git_diff'] as const
-const DirectFileReadLegacyActivityToolNames = ['read_file'] as const
-const MultiFileReadLegacyActivityToolNames = ['read_files'] as const
-const SearchActivityToolNames = [
-  'global_search',
-  'velaros_workspace_list_files',
-  'velaros_workspace_search',
-] as const
-const SearchLegacyActivityToolNames = [
-  'analyze_symbol_impact',
-  'find_files',
-  'find_imports',
-  'find_symbols',
-  'find_references',
-  'find_importers',
-  'list_exports',
-  'search_in_files',
-] as const
-const FileMoveLegacyActivityToolNames = ['move_file'] as const
-const UserInputActivityToolNames = ['show_user_action_cards'] as const
-const UserConfirmationActivityToolNames = ['request_confirmation'] as const
-const VerificationCommandActivityToolNames = ['run_verification_plan'] as const
+const FileChangeToolNames = getToolNamesByActivityKind('file-change')
+const CommandToolNames = getToolNamesByActivityKind('command')
+const DirectFileReadActivityToolNames = getToolNamesByActivityKind('direct-file-read')
+const MultiFileReadLegacyActivityToolNames = getToolNamesByActivityKind('multi-file-read')
+const SearchActivityToolNames = getToolNamesByActivityKind('search')
+const FileMoveLegacyActivityToolNames = getToolNamesByActivityKind('file-move')
+const UserInputActivityToolNames = getToolNamesByActivityKind('user-input')
+const UserConfirmationActivityToolNames = getToolNamesByActivityKind('user-confirmation')
+const VerificationCommandActivityToolNames = getToolNamesByActivityKind('verification-command')
 
-const ToolRenderToolNames = [
-  ...FileChangeToolNames,
-  ...CommandToolNames,
-  ...WorkspacePrepareEditToolNames,
-  ...PlanToolNames,
-  ...SearchResultRenderToolNames,
-  ...WebReadRenderToolNames,
-  ...ArtifactRenderToolNames,
-  ...MemoryRecallRenderToolNames,
-  ...GitCommitsRenderToolNames,
-  ...SystemToolInstallToolNames,
-  ...WidgetRenderToolNames,
-] as const
+const WorkspacePrepareEditToolNames = getToolNamesByRenderKind('edit-preview').filter(
+  hasDedicatedToolRender
+)
+const PlanToolNames = getToolNamesByRenderKind('plan').filter(hasDedicatedToolRender)
+const SearchResultRenderToolNames = getToolNamesByRenderKind('search').filter(hasDedicatedToolRender)
+const WebReadRenderToolNames = getToolNamesByRenderKind('browse-remote').filter(hasDedicatedToolRender)
+const ArtifactRenderToolNames = getToolNamesByRenderKind('artifact').filter(hasDedicatedToolRender)
+const MemoryRecallRenderToolNames = getToolNamesByRenderKind('memory').filter(hasDedicatedToolRender)
+const GitCommitsRenderToolNames = getToolNamesByRenderKind('git').filter(hasDedicatedToolRender)
+const SystemToolInstallToolNames = getToolNamesByRenderKind('install').filter(hasDedicatedToolRender)
+const WidgetRenderToolNames = getToolNamesByRenderKind('widget').filter(hasDedicatedToolRender)
+
+const DirectFileReadLegacyActivityToolNames = DirectFileReadActivityToolNames
+const SearchLegacyActivityToolNames = SearchActivityToolNames
+const ToolRenderToolNames = getDedicatedToolRenderNames()
 
 type FileChangeToolName = (typeof FileChangeToolNames)[number]
 type CommandToolName = (typeof CommandToolNames)[number]
 type ToolRenderToolName = (typeof ToolRenderToolNames)[number]
 
-const FileChangeToolNameSet = new Set<string>(FileChangeToolNames)
-const CommandToolNameSet = new Set<string>(CommandToolNames)
-const DirectFileReadActivityToolNameSet = new Set<string>([
-  ...DirectFileReadActivityToolNames,
-  ...DirectFileReadLegacyActivityToolNames,
-])
-const MultiFileReadActivityToolNameSet = new Set<string>(MultiFileReadLegacyActivityToolNames)
-const SearchActivityToolNameSet = new Set<string>([
-  ...SearchActivityToolNames,
-  ...SearchLegacyActivityToolNames,
-])
-const FileMoveLegacyActivityToolNameSet = new Set<string>(FileMoveLegacyActivityToolNames)
-const UserInputActivityToolNameSet = new Set<string>(UserInputActivityToolNames)
-const UserConfirmationActivityToolNameSet = new Set<string>(UserConfirmationActivityToolNames)
-const VerificationCommandActivityToolNameSet = new Set<string>(VerificationCommandActivityToolNames)
-const ToolRenderToolNameSet = new Set<string>(ToolRenderToolNames)
-
 function isFileChangeToolName(toolName: string): toolName is FileChangeToolName {
-  return FileChangeToolNameSet.has(toolName)
+  return hasToolActivityKind(toolName, 'file-change')
 }
 
 function isCommandToolName(toolName: string): toolName is CommandToolName {
-  return CommandToolNameSet.has(toolName)
+  return hasToolActivityKind(toolName, 'command')
 }
 
 function isDirectFileReadActivityToolName(toolName: string): boolean {
-  return DirectFileReadActivityToolNameSet.has(toolName)
+  return hasToolActivityKind(toolName, 'direct-file-read')
 }
 
 function isMultiFileReadActivityToolName(toolName: string): boolean {
-  return MultiFileReadActivityToolNameSet.has(toolName)
+  return hasToolActivityKind(toolName, 'multi-file-read')
 }
 
 function isSearchActivityToolName(toolName: string): boolean {
-  return SearchActivityToolNameSet.has(toolName)
+  return hasToolActivityKind(toolName, 'search')
 }
 
 function isFileMoveLegacyActivityToolName(toolName: string): boolean {
-  return FileMoveLegacyActivityToolNameSet.has(toolName)
+  return hasToolActivityKind(toolName, 'file-move')
 }
 
 function isUserInputActivityToolName(toolName: string): boolean {
-  return UserInputActivityToolNameSet.has(toolName)
+  return hasToolActivityKind(toolName, 'user-input')
 }
 
 function isUserConfirmationActivityToolName(toolName: string): boolean {
-  return UserConfirmationActivityToolNameSet.has(toolName)
+  return hasToolActivityKind(toolName, 'user-confirmation')
 }
 
 function isVerificationCommandActivityToolName(toolName: string): boolean {
-  return VerificationCommandActivityToolNameSet.has(toolName)
+  return hasToolActivityKind(toolName, 'verification-command')
 }
 
 function isToolRenderToolName(toolName: string): toolName is ToolRenderToolName {
-  return ToolRenderToolNameSet.has(toolName)
+  return hasDedicatedToolRender(toolName)
 }
 
 export {

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 
-import { VelarSailIconDataUrl } from '@shared/constants/brandIcon'
 import {
   SystemDefaultEditorLightId,
   SystemDefaultEditorSystemId,
 } from '@shared/constants/defaultEditor'
+import { getSystemDefaultEditorIconDataUrl } from '@shared/constants/defaultEditorIcons'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
 import type {
@@ -143,7 +143,7 @@ export function useDefaultEditorSettings(): UseDefaultEditorSettingsReturn {
       available: true,
       applicationPath: null,
       commandPath: null,
-      iconDataUrl: VelarSailIconDataUrl,
+      iconDataUrl: getSystemDefaultEditorIconDataUrl(SystemDefaultEditorLightId),
     } satisfies SystemDefaultEditorOption
     const options =
       detectedDefaultEditors.length > 0

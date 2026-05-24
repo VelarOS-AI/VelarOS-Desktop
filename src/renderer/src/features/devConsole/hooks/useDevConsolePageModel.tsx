@@ -148,7 +148,7 @@ export function useDevConsolePageModel({
     locale,
     manualTestPrompts,
     messages,
-    placeholder: t('devConsole.selfCommandPlaceholder'),
+    placeholder: t('chat.placeholder'),
     providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
     queuedMessages,
     runtime,

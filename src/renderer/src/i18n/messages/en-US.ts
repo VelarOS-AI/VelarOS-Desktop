@@ -507,9 +507,20 @@ export const enUSMessages = {
     pageUnavailableCheckNetwork: 'Checking the network connection',
     pageUnavailableCheckProxy: 'Checking proxy, firewall, and DNS settings',
     captureScreenshot: 'Capture screenshot',
+    pageZoom: 'Page zoom',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    resetZoom: 'Reset zoom',
+    zoomFailed: 'Zoom failed',
+    zoomUnavailable: 'This browser page cannot adjust zoom yet.',
     openScreenshot: 'Open screenshot',
     screenshotSaved: 'Screenshot saved',
     screenshotFailed: 'Screenshot failed',
+    pickElement: 'Pick page element',
+    pickingElement: 'Picking page element',
+    elementPickerSelected: 'Page element selected',
+    elementPickerFailed: 'Failed to pick page element',
+    elementPickerUnavailable: 'This browser page cannot pick elements yet.',
     exit: 'Exit browser mode',
     exitFailed: 'Failed to exit browser mode',
     linkedChat: 'Current session',
@@ -706,6 +717,14 @@ export const enUSMessages = {
     composerAddMenu: 'Add files and capabilities',
     composerAddFiles: 'Add photos and files',
     composerPlanMode: 'Plan mode',
+    planModePreflightTitle: 'Enable plan mode?',
+    planModePreflightDescription:
+      'This message appears to mention a plan. Enable plan mode to let the model maintain a visible plan; after 5 seconds it will send normally.',
+    planModePreflightEnable: 'Enable plan mode',
+    planModePreflightEnabled: 'Enabled',
+    planModePreflightEnabledDescription:
+      'Plan mode is enabled, and this message will include planning capability.',
+    planModePreflightCancel: 'Cancel',
     composerOrchestratorMode: 'Experimental orchestration',
     composerOrchestratorModeHint:
       'Experimental: Solo execution enters the planning and dispatch pipeline before advancing code-editing task nodes.',
@@ -773,6 +792,13 @@ export const enUSMessages = {
     composerPluginPdfToWord: 'PDF→Word',
     composerPluginLatexPdf: 'LaTeX',
     composerPluginBrowser: 'Browser Use',
+    composerBrowserControlModeTitle: 'Browser behavior mode',
+    'composerBrowserControlMode_code-first': 'Code first',
+    'composerBrowserControlMode_code-first_hint':
+      'Default: prefer DOM, selectors, and scripted actions, then fall back to screen, mouse, and visual control when structure fails.',
+    'composerBrowserControlMode_screen-first': 'Screen first',
+    'composerBrowserControlMode_screen-first_hint':
+      'After each browser operation, wait for the page to settle and automatically send a screenshot to the next model step.',
     composerPluginWidget: 'Widget',
     composerQueueTitle: 'Guidance queue',
     composerQueueCount: '{count} queued',
@@ -1751,8 +1777,7 @@ export const enUSMessages = {
     selfLabTitle: 'External Task Observer',
     selfLabDescription:
       'External AI creates or drives sessions through the task gateway; this page observes internal AI behavior and lets you add messages when needed.',
-    selfCommandPlaceholder:
-      'Send a message to the current internal-AI debug session; external tasks are created and driven through the task gateway.',
+    selfCommandPlaceholder: 'Ask VelarOS Desktop…',
     backgroundConsoleTitle: 'Console',
     maxStepsOverrideAriaLabel: 'Run maximum steps',
     maxStepsOverrideTitle: 'Override the total MaxStep for this Solo or Team run',
@@ -1924,6 +1949,7 @@ export const enUSMessages = {
     phaseResearching: 'Researching',
     phaseExecuting: 'Executing',
     phaseExecutingTool: 'Executing tool',
+    phaseCapturingBrowserScreenshot: 'Waiting for page and capturing screenshot',
     phaseVerifying: 'Verifying',
     phaseSynthesizing: 'Synthesizing',
     phaseWaitingConfirmation: 'Awaiting confirmation',
@@ -2522,7 +2548,7 @@ export const enUSMessages = {
       search_terminal_output: 'Search terminal output',
       enable_tool_categories: 'Enable tools',
       disable_tool_categories: 'Unload tools',
-      update_plan: 'Update plan',
+      update_plan: 'Plan',
       get_plan: 'Read plan',
       visualize_read_me: 'Widget guide',
       show_widget: 'Show widget',
@@ -2559,6 +2585,7 @@ export const enUSMessages = {
       browser_press_key: 'Press key',
       browser_wait_for_selector: 'Wait for selector',
       browser_set_viewport: 'Set viewport',
+      browser_set_page_zoom: 'Set page zoom',
       browser_read_page_storage: 'Read page storage',
       browser_evaluate_script: 'Evaluate page script',
       browser_extract_table: 'Extract table',
@@ -2637,8 +2664,10 @@ export const enUSMessages = {
       velaros_workspace_symbols: 'Workspace symbols',
       velaros_workspace_resolve_target: 'Resolve edit target',
       velaros_workspace_build_evidence: 'Build edit context',
-      velaros_workspace_prepare_edit: 'Prepare edit transaction',
-      velaros_workspace_apply_edit: 'Apply edit transaction',
+      velaros_workspace_prepare_edit: 'Preview edit',
+      velaros_workspace_amend_edit: 'Amend edit',
+      velaros_workspace_commit_edit: 'Commit edit',
+      velaros_workspace_apply_edit: 'Apply edit',
       velaros_workspace_validate: 'Validate transaction',
       velaros_workspace_rollback: 'Rollback transaction',
       velaros_workspace_diff: 'View transaction diff',
@@ -2736,6 +2765,7 @@ export const enUSMessages = {
       browser_press_key: 'Send a keyboard key press to the current browser page.',
       browser_wait_for_selector: 'Wait for a matching CSS selector on the current page.',
       browser_set_viewport: 'Resize the current browser page viewport.',
+      browser_set_page_zoom: 'Adjust the current browser page zoom level.',
       browser_read_page_storage:
         'Read localStorage, sessionStorage, or cookie summaries from the current page.',
       browser_evaluate_script:
@@ -2838,10 +2868,14 @@ export const enUSMessages = {
         'Build a compact evidence pack with relevant code context to improve edit accuracy.',
       velaros_workspace_prepare_edit:
         'Stage edit operations as a transaction and return the full diff. Does not write any files.',
+      velaros_workspace_amend_edit:
+        'Append one or more repair operations to an existing prepared transaction using its staged content.',
+      velaros_workspace_commit_edit:
+        'Stage edits, validate the staged content with registered plugins, and apply only if validation passes.',
       velaros_workspace_apply_edit:
         'Apply a prepared transaction after revision checks and file lock acquisition.',
       velaros_workspace_validate:
-        'Run registered validators (TypeScript, ESLint, Prettier, etc.) on a transaction or paths.',
+        'Run registered validators on a transaction or paths.',
       velaros_workspace_rollback:
         'Roll back an applied transaction using the stored patch history.',
       velaros_workspace_diff: 'Return the unified diff for a staged or applied transaction.',

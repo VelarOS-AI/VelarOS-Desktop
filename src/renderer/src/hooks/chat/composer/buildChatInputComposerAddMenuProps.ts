@@ -1,5 +1,6 @@
 import type {
   AgentExperienceMode,
+  BrowserControlMode,
   ChatPromptFeatureId,
   RunProfileSelectionId,
   SessionPermissionApprovalMode,
@@ -42,6 +43,7 @@ export interface ChatInputComposerAddMenuBridgeInput {
   canTogglePromptFeatures: boolean
   canToggleSkills: boolean
   manualTestPrompts: ChatInputManualTestPromptOption[]
+  browserControlMode: BrowserControlMode
   isOrchestratorModeActive: boolean
   selectedPromptFeatures: ReadonlySet<ChatPromptFeatureId>
   hasOfficeFeatureSelected: boolean
@@ -53,6 +55,7 @@ export interface ChatInputComposerAddMenuBridgeInput {
   updateToolSurfaceProfile: ComposerAddMenuProps['toolSurface']['updateToolSurfaceProfile']
   updateRunProfile: ComposerAddMenuProps['runProfile']['updateRunProfile']
   updateThinkingDepth: ComposerAddMenuProps['execution']['updateThinkingDepth']
+  updateBrowserControlMode: ComposerAddMenuProps['features']['updateBrowserControlMode']
   updatePromptFeature: ComposerAddMenuProps['features']['updatePromptFeature']
   updatePromptFeatureGroup: ComposerAddMenuProps['features']['updatePromptFeatureGroup']
   updateSelectedSkill: ComposerAddMenuProps['features']['updateSelectedSkill']

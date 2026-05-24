@@ -151,6 +151,42 @@ test('compactToolInputForModel summarizes generated file payloads', () => {
   assert.ok(JSON.stringify(compacted).length < 2_000)
 })
 
+test('compactToolInputForModel preserves nested action card parameters', () => {
+  const compacted = compactToolInputForModel({
+    cards: [
+      {
+        id: 'demo-info-acknowledge',
+        title: '信息卡（info）',
+        description: '这是一张蓝色信息卡，通常用于提示说明或告知状态。',
+        tone: 'info',
+        icon: 'info',
+        blocking: false,
+        actions: [
+          {
+            kind: 'acknowledge',
+            label: '确认',
+            icon: 'check',
+            disableAfterClick: true,
+            input: {
+              placeholder: '请输入拒绝原因（可选）',
+            },
+          },
+        ],
+      },
+    ],
+  })
+  const card = (compacted.cards as Array<Record<string, unknown>>)[0]
+  const action = (card.actions as Array<Record<string, unknown>>)[0]
+  const input = action.input as Record<string, unknown>
+
+  assert.equal(action.kind, 'acknowledge')
+  assert.equal(action.label, '确认')
+  assert.equal(action.icon, 'check')
+  assert.equal(action.disableAfterClick, true)
+  assert.equal(input.placeholder, '请输入拒绝原因（可选）')
+  assert.doesNotMatch(JSON.stringify(compacted), /Depth limit reached/)
+})
+
 test('serializeToolResultForModel removes UI-only approval notices', () => {
   const serialized = serializeToolResultForModel({
     ok: true,
@@ -180,4 +216,19 @@ test('serializeToolResultForModel removes UI-only approval notices', () => {
   assert.equal(parsed.ok, true)
   assert.equal(parsed.capabilityAutoApprovalNotice, undefined)
   assert.equal(parsed.userActionCards, undefined)
+})
+
+test('serializeToolResultForModel exposes null and serialization errors to the model', () => {
+  const nullSerialized = serializeToolResultForModel(null)
+  assert.notEqual(nullSerialized, 'null')
+  const nullParsed = deserializeSerializedToolResult(nullSerialized) as Record<string, unknown>
+  assert.equal(nullParsed.serializationError, true)
+  assert.equal(nullParsed.reason, 'tool_result_returned_null')
+
+  const bigintSerialized = serializeToolResultForModel({ value: BigInt(1) })
+  assert.notEqual(bigintSerialized, 'null')
+  const bigintParsed = deserializeSerializedToolResult(bigintSerialized) as Record<string, unknown>
+  assert.equal(bigintParsed.serializationError, true)
+  assert.equal(bigintParsed.reason, 'json_stringify_threw')
+  assert.equal(typeof bigintParsed.message, 'string')
 })

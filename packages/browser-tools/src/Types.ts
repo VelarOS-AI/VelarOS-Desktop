@@ -20,6 +20,8 @@ import type {
   BrowserPageScrollResult,
   BrowserPageStorageOptions,
   BrowserPageStorageResult,
+  BrowserPageZoomOptions,
+  BrowserPageZoomResult,
   BrowserPageWindowState,
   BrowserPressKeyOptions,
   BrowserPressKeyResult,
@@ -34,6 +36,7 @@ import type {
   BrowserWaitForSelectorOptions,
   BrowserWaitForSelectorResult,
   ToolCapabilitySchema,
+  ToolExposurePolicy,
   ToolPermission,
   ToolSurfaceProfileId,
   WorkspaceFileEntry,
@@ -77,6 +80,7 @@ export interface ToolBrowserApi {
   clickCoordinates: (options: BrowserClickCoordinatesOptions) => Promise<BrowserClickCoordinatesResult>
   waitForSelector: (options: BrowserWaitForSelectorOptions) => Promise<BrowserWaitForSelectorResult>
   setViewport: (options: BrowserViewportOptions) => Promise<BrowserViewportResult>
+  setPageZoom: (options: BrowserPageZoomOptions) => Promise<BrowserPageZoomResult>
   readPageStorage: (options?: BrowserPageStorageOptions) => Promise<BrowserPageStorageResult>
   evaluateScript: (options: BrowserEvaluateScriptOptions) => Promise<BrowserEvaluateScriptResult>
   getPageState: () => Promise<BrowserPageState>
@@ -116,6 +120,7 @@ export interface VelaTool<TInput extends Record<string, unknown> = Record<string
   surfaces?: Partial<Record<ToolSurfaceProfileId, VelaToolSurface<any, TInput>>>
   permissions: ToolPermission[]
   capabilities?: ToolCapabilitySchema
+  exposure?: ToolExposurePolicy
   isAvailable?: (ctx: BrowserToolContext) => boolean
   isConcurrencySafe?: (input: TInput) => boolean
   execute: (input: TInput, ctx: BrowserToolContext) => Promise<unknown>

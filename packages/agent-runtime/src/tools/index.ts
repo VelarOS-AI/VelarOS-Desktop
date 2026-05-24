@@ -18,7 +18,7 @@ export {
   ToolCategoryDefinitions,
   WorkspaceBundleMemberIds,
   WorkspaceToolCategories,
-} from './catalog'
+} from '@velaros/core/constants/toolCategories'
 export type { CommandExecutionPlan } from './command-policy'
 export {
   analyzeCommandExecution,

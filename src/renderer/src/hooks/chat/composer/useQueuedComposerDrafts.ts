@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from 'react'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
+  BrowserControlMode,
+  BrowserElementSelection,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
   RunProfileSelectionId,
@@ -13,6 +15,8 @@ import { useLatest } from '@hooks/generic'
 import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
 
 export interface QueuedComposerDraft extends ChatInputQueuedDraft {
+  browserControlMode: BrowserControlMode
+  browserElementSelections: BrowserElementSelection[]
   orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
   runProfile: RunProfileSelectionId
@@ -27,6 +31,8 @@ export interface QueuedComposerDraft extends ChatInputQueuedDraft {
 interface EnqueueQueuedComposerDraftInput {
   value: string
   files: readonly File[]
+  browserControlMode: BrowserControlMode
+  browserElementSelections: readonly BrowserElementSelection[]
   orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
   runProfile: RunProfileSelectionId
@@ -87,16 +93,11 @@ export function useQueuedComposerDrafts({
       ...items,
       {
         id: createQueuedComposerDraftId(),
+        ...input,
         value: clampChatComposerInput(input.value).value,
         files: [...input.files],
-        orchestratorMode: input.orchestratorMode,
-        promptFeatures: input.promptFeatures,
-        runProfile: input.runProfile,
+        browserElementSelections: [...input.browserElementSelections],
         selectedSkillIds: [...input.selectedSkillIds],
-        toolSurfaceProfile: input.toolSurfaceProfile,
-        workbenchActionRunId: input.workbenchActionRunId,
-        agentSurfaceId: input.agentSurfaceId,
-        developerContext: input.developerContext,
         createdAt: Date.now(),
       },
     ])

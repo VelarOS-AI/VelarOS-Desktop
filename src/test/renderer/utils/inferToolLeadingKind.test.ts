@@ -9,7 +9,7 @@ test('inferToolLeadingKind maps exact tool names before broad prefixes', () => {
   assert.equal(inferToolLeadingKind('search_knowledge'), 'search')
   assert.equal(inferToolLeadingKind('browse_memory'), 'memory')
   assert.equal(inferToolLeadingKind('analyze_symbol_impact'), 'search')
-  assert.equal(inferToolLeadingKind('velaros_workspace_validate'), 'file-change')
+  assert.equal(inferToolLeadingKind('velaros_workspace_validate'), 'edit-validate')
 })
 
 test('inferToolLeadingKind maps prefix families after exact helpers', () => {

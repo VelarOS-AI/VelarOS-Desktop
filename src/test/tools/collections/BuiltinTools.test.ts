@@ -6,6 +6,7 @@ import { RuntimeReminderScheduler } from '@velaros/agent-runtime'
 
 import { builtinTools } from '../../../main/tools/collections/builtin/Collection'
 import type {
+  ChatPromptFeatureId,
   RunProfileSelectionId,
   ToolCategoryId,
   ToolSurfaceProfileId,
@@ -40,6 +41,64 @@ Reflect.set(globalThis, 'Log', {
     info: () => undefined,
     error: () => undefined,
   }),
+})
+
+test('update_plan is available only when plan prompt feature is enabled', () => {
+  const createContext = (enabledPromptFeatures: ChatPromptFeatureId[]) =>
+    ({
+      codingSession: {
+        hasPromptFeatureAccess: (feature: ChatPromptFeatureId) =>
+          enabledPromptFeatures.includes(feature),
+      },
+    }) as never
+
+  assert.equal(builtinTools.update_plan.isAvailable?.(createContext([])), false)
+  assert.equal(builtinTools.update_plan.isAvailable?.(createContext(['plan'])), true)
+})
+
+test('list_available_tools only returns tools exposed in the current model turn', async () => {
+  const result = (await builtinTools.list_available_tools.execute(
+    {},
+    {
+      codingSession: {},
+      getCurrentVisibleToolNames: () => ['list_available_tools', 'velaros_workspace_read'],
+      listToolCategories: () => [
+        {
+          category: { id: 'general', label: '通用' },
+          enabled: true,
+          tools: [
+            {
+              name: 'list_available_tools',
+              description: '列出工具。',
+            },
+          ],
+        },
+        {
+          category: { id: 'workspace-inspect', label: '工作区检查' },
+          enabled: true,
+          tools: [
+            {
+              name: 'velaros_workspace_read',
+              description: '读取文件。',
+            },
+            {
+              name: 'velaros_workspace_symbols',
+              description: '列符号。',
+            },
+          ],
+        },
+      ],
+    } as never
+  )) as {
+    categories: Array<{ id: ToolCategoryId; tools: Array<{ name: string }> }>
+    toolCount: number
+  }
+
+  assert.deepEqual(
+    result.categories.flatMap((category) => category.tools.map((tool) => tool.name)),
+    ['list_available_tools', 'velaros_workspace_read']
+  )
+  assert.equal(result.toolCount, 2)
 })
 
 test('enable_tool_categories refuses plugin-backed categories and points to user action cards', async () => {
@@ -134,6 +193,40 @@ test('list_inactive_plugins returns descriptions and suggested prompt features',
   assert.match(result.plugins[0]?.description ?? '', /网页|browser|页面/i)
   assert.deepEqual(result.suggestedPromptFeatures, ['browser'])
   assert.match(result.message, /show_user_action_cards/)
+})
+
+test('show_user_action_cards defaults non-blocking cards to a 20 second timeout', async () => {
+  const result = (await builtinTools.show_user_action_cards.execute(
+    {
+      cards: [
+        {
+          id: 'notice-default-timeout',
+          title: '提示',
+          description: '非阻塞提示卡。',
+          tone: 'info',
+          icon: 'info',
+          blocking: false,
+          actions: [],
+        },
+        {
+          id: 'notice-custom-timeout',
+          title: '提示',
+          description: '自定义消失时间。',
+          tone: 'info',
+          icon: 'info',
+          blocking: false,
+          actions: [],
+          timeoutMs: 5000,
+        },
+      ],
+    },
+    {} as never
+  )) as {
+    userActionCards: Array<{ id: string; timeoutMs?: number }>
+  }
+
+  assert.equal(result.userActionCards[0]?.timeoutMs, 20_000)
+  assert.equal(result.userActionCards[1]?.timeoutMs, 5_000)
 })
 
 test('show_user_action_cards returns a generic blocking prompt feature card', async () => {
@@ -287,6 +380,64 @@ test('show_user_action_cards supports built-in form presets and returns submitte
     goal: '做一个全局表单',
     deliverable: '代码改动',
   })
+})
+
+test('show_user_action_cards documents explicit semantic card icons in guided mode', () => {
+  const parsed = builtinTools.show_user_action_cards.surfaces?.guided?.schema.safeParse({
+    cards: [
+      {
+        id: 'success-card',
+        title: '成功卡',
+        description: '成功卡应能直接使用 success 卡片图标。',
+        tone: 'success',
+        icon: 'success',
+        blocking: false,
+        actions: [
+          {
+            kind: 'acknowledge',
+            label: '确认',
+            icon: 'confirm',
+          },
+          {
+            kind: 'reject',
+            label: '拒绝',
+            icon: 'reject',
+          },
+        ],
+      },
+      {
+        id: 'input-card',
+        title: '输入卡',
+        description: '输入动作必须明确使用 submit_input。',
+        tone: 'warning',
+        icon: 'warning',
+        blocking: false,
+        actions: [
+          {
+            kind: 'submit_input',
+            label: '提交',
+            icon: 'input',
+            input: {
+              placeholder: '写点内容',
+            },
+          },
+        ],
+      },
+    ],
+  })
+
+  assert.equal(parsed?.success, true)
+  if (!parsed?.success) {
+    return
+  }
+
+  assert.equal(parsed.data.cards[0]?.icon, 'success')
+  assert.equal(parsed.data.cards[0]?.actions[0]?.kind, 'acknowledge')
+  assert.equal(parsed.data.cards[0]?.actions[0]?.icon, 'confirm')
+  assert.equal(parsed.data.cards[0]?.actions[1]?.kind, 'reject')
+  assert.equal(parsed.data.cards[0]?.actions[1]?.icon, 'reject')
+  assert.equal(parsed.data.cards[1]?.actions[0]?.kind, 'submit_input')
+  assert.equal(parsed.data.cards[1]?.actions[0]?.icon, 'input')
 })
 
 test('show_user_action_cards reports invalid form XML to the model', async () => {

@@ -14,4 +14,7 @@ export const EmptyBrowserPageState: BrowserPageDisplayState = {
 
 export type BrowserWebviewElement = HTMLElement & {
   getWebContentsId: () => number
+  executeJavaScript?: (code: string, userGesture?: boolean) => unknown | Promise<unknown>
+  getZoomFactor?: () => number | Promise<number>
+  setZoomFactor?: (factor: number) => void | Promise<void>
 }

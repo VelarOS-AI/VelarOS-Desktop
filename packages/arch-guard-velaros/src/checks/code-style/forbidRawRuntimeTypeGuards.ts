@@ -10,7 +10,10 @@ import {
   shouldSkipTypeofNumberNeForFiniteOrPair,
 } from './finiteNumberGuardChains'
 import { VelarosCodeStyleFixPhase } from './fixPhases'
-import { shouldSkipTypeofStringEqForNonBlankAndPair, shouldSkipTypeofStringEqForTrimmedStringOrEmptyTernary } from './nonBlankStringGuardChains'
+import {
+  shouldSkipTypeofStringEqForNonBlankAndPair,
+  shouldSkipTypeofStringEqForTrimmedStringOrEmptyTernary,
+} from './nonBlankStringGuardChains'
 import {
   shouldSkipBareArrayIsArrayCall,
   shouldSkipMergeTypeofObjectNotNull,
@@ -31,7 +34,7 @@ const forbidRawRuntimeTypeGuards = defineCheck({
     '手写 `typeof` 与 string literal 比较（object 合并形态除外由本规则收拢为 isObject）、`Array.isArray` 应改为全局 isString/isNumber/…/isArray/isObject。',
   verifies: [
     '`typeof expr ===/!== primitive`（primitive 为 string/number/boolean/function/bigint/symbol/object）。',
-    '`typeof expr === \'object\' && expr !== null` 合并为 `isObject(expr)`。',
+    "`typeof expr === 'object' && expr !== null` 合并为 `isObject(expr)`。",
     '`Array.isArray(x)` → `isArray(x)`。',
   ],
   tags: ['code-style', 'type-guards'],
@@ -42,7 +45,10 @@ const forbidRawRuntimeTypeGuards = defineCheck({
       const sourceFile = getCachedSourceFile(context, info)
 
       walk(sourceFile, (node) => {
-        if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
+        if (
+          ts.isBinaryExpression(node) &&
+          node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+        ) {
           const merged = readTypeofObjectStrictNotNullMerge(node, sourceFile)
           if (merged) {
             if (shouldSkipMergeTypeofObjectNotNull(node, sourceFile)) {
@@ -86,8 +92,12 @@ const forbidRawRuntimeTypeGuards = defineCheck({
 
         if (!ts.isBinaryExpression(node)) return
         const op = node.operatorToken.kind
-        if (op !== ts.SyntaxKind.EqualsEqualsEqualsToken && op !== ts.SyntaxKind.ExclamationEqualsEqualsToken &&
-            op !== ts.SyntaxKind.EqualsEqualsToken && op !== ts.SyntaxKind.ExclamationEqualsToken) {
+        if (
+          op !== ts.SyntaxKind.EqualsEqualsEqualsToken &&
+          op !== ts.SyntaxKind.ExclamationEqualsEqualsToken &&
+          op !== ts.SyntaxKind.EqualsEqualsToken &&
+          op !== ts.SyntaxKind.ExclamationEqualsToken
+        ) {
           return
         }
         if (isUnderTypeofObjectMerge(node)) return
@@ -102,7 +112,8 @@ const forbidRawRuntimeTypeGuards = defineCheck({
         if (typeofPrim.primitive === 'object') {
           const inner = formatGuardOperand(typeofPrim.operand, sourceFile)
           const negated =
-            op === ts.SyntaxKind.ExclamationEqualsEqualsToken || op === ts.SyntaxKind.ExclamationEqualsToken
+            op === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
+            op === ts.SyntaxKind.ExclamationEqualsToken
           if (!negated && shouldSkipTypeofObjectStrictEqBinary(node, sourceFile)) {
             return
           }
@@ -112,7 +123,9 @@ const forbidRawRuntimeTypeGuards = defineCheck({
           // `typeof x === 'object'` is true for `null`; `isObject(x)` matches `typeof === 'object' && x !== null`.
           // `typeof x !== 'object'`（无 null 前置条件时）须保留 `null` 与 `typeof` 一致：用 `!isObject(x) && !isNull(x)`。
           // 若同一表达式前已有 `!x` / `x == null` 等已排除 null，则多余 `&& !isNull(x)` 应删，见仓库内同类简化。
-          const replacement = negated ? `!isObject(${inner}) && !isNull(${inner})` : `isObject(${inner})`
+          const replacement = negated
+            ? `!isObject(${inner}) && !isNull(${inner})`
+            : `isObject(${inner})`
           section.add({
             ruleId: 'typeof-object-raw',
             file: info.relativePath,
@@ -129,7 +142,8 @@ const forbidRawRuntimeTypeGuards = defineCheck({
         if (!guardFn) return
 
         const negated =
-          op === ts.SyntaxKind.ExclamationEqualsEqualsToken || op === ts.SyntaxKind.ExclamationEqualsToken
+          op === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
+          op === ts.SyntaxKind.ExclamationEqualsToken
 
         if (typeofPrim.primitive === 'number') {
           if (!negated && shouldSkipTypeofNumberEqForFiniteAndPair(node, sourceFile)) {
@@ -147,7 +161,10 @@ const forbidRawRuntimeTypeGuards = defineCheck({
           if (!negated && shouldSkipTypeofStringEqForNonBlankAndPair(node, sourceFile)) {
             return
           }
-          if (!negated && shouldSkipTypeofStringEqForTrimmedStringOrEmptyTernary(node, sourceFile)) {
+          if (
+            !negated &&
+            shouldSkipTypeofStringEqForTrimmedStringOrEmptyTernary(node, sourceFile)
+          ) {
             return
           }
         }
@@ -197,10 +214,11 @@ function fixReplaceRange(
   return {
     fixStartOffset,
     applyFix: (ctx) => {
-      const text = ctx.readTextFile(relativePath)
-      const start = node.getFullStart()
-      const end = node.getEnd()
-      ctx.writeTextFile(relativePath, `${text.slice(0, start)}${replacement}${text.slice(end)}`)
+      ctx.replaceTextRange(
+        relativePath,
+        { start: node.getFullStart(), end: node.getEnd() },
+        replacement
+      )
     },
   }
 }
@@ -235,11 +253,20 @@ function tryParseTypeofEqualsPrimitive(
 ): ts.Expression | undefined {
   if (!ts.isBinaryExpression(node)) return undefined
   const op = node.operatorToken.kind
-  if (op !== ts.SyntaxKind.EqualsEqualsEqualsToken && op !== ts.SyntaxKind.EqualsEqualsToken) return undefined
-  if (ts.isTypeOfExpression(node.left) && ts.isStringLiteral(node.right) && node.right.text === primitive) {
+  if (op !== ts.SyntaxKind.EqualsEqualsEqualsToken && op !== ts.SyntaxKind.EqualsEqualsToken)
+    return undefined
+  if (
+    ts.isTypeOfExpression(node.left) &&
+    ts.isStringLiteral(node.right) &&
+    node.right.text === primitive
+  ) {
     return node.left.expression
   }
-  if (ts.isTypeOfExpression(node.right) && ts.isStringLiteral(node.left) && node.left.text === primitive) {
+  if (
+    ts.isTypeOfExpression(node.right) &&
+    ts.isStringLiteral(node.left) &&
+    node.left.text === primitive
+  ) {
     return node.right.expression
   }
   return undefined
@@ -257,19 +284,28 @@ function tryParseStrictInequalityNull(node: ts.Node): ts.Expression | undefined 
   return undefined
 }
 
-function expressionsTextEqual(a: ts.Expression, b: ts.Expression, sourceFile: ts.SourceFile): boolean {
+function expressionsTextEqual(
+  a: ts.Expression,
+  b: ts.Expression,
+  sourceFile: ts.SourceFile
+): boolean {
   return a.getText(sourceFile) === b.getText(sourceFile)
 }
 
 function isUnderTypeofObjectMerge(node: ts.BinaryExpression): boolean {
   const parent = node.parent
-  if (!ts.isBinaryExpression(parent) || parent.operatorToken.kind !== ts.SyntaxKind.AmpersandAmpersandToken) {
+  if (
+    !ts.isBinaryExpression(parent) ||
+    parent.operatorToken.kind !== ts.SyntaxKind.AmpersandAmpersandToken
+  ) {
     return false
   }
   return readTypeofObjectStrictNotNullMerge(parent, node.getSourceFile()) !== undefined
 }
 
-function readTypeofComparedToNonUndefinedString(node: ts.BinaryExpression): { operand: ts.Expression; primitive: string } | undefined {
+function readTypeofComparedToNonUndefinedString(
+  node: ts.BinaryExpression
+): { operand: ts.Expression; primitive: string } | undefined {
   const op = node.operatorToken.kind
   if (
     op !== ts.SyntaxKind.EqualsEqualsEqualsToken &&

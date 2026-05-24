@@ -163,7 +163,7 @@ export class OrchestratorReplayAudit {
       error,
       reason,
       toolName,
-      ...(details ? { details } : {}),
+      details: toOptional(details ? details : undefined),
     }
   }
 

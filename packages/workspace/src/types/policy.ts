@@ -38,7 +38,7 @@ export interface PolicyProvider {
 }
 
 export interface PolicyDecisionInput {
-  action: "read" | "search" | "resolve" | "prepare_edit" | "apply_edit" | "validate" | "rollback";
+  action: "read" | "search" | "resolve" | "prepare_edit" | "amend_edit" | "apply_edit" | "validate" | "rollback";
   paths?: string[];
   risk?: RiskLevel;
   data?: unknown;

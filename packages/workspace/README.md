@@ -174,14 +174,19 @@ The exported tools include:
 - `velaros_workspace_resolve_target`
 - `velaros_workspace_build_evidence`
 - `velaros_workspace_prepare_edit`
+- `velaros_workspace_amend_edit`
+- `velaros_workspace_commit_edit`
 - `velaros_workspace_apply_edit`
 - `velaros_workspace_validate`
 - `velaros_workspace_rollback`
 - `velaros_workspace_diff`
 - `velaros_workspace_run_batch`
 
-`velaros_workspace_prepare_edit` accepts operations in this shape. When you do
-not pass a resolved `targetId`, put the path inside `operation.path`:
+`velaros_workspace_commit_edit` uses the same operation shape as
+`velaros_workspace_prepare_edit`, but performs prepare + overlay validation +
+low-risk apply in one call. `velaros_workspace_amend_edit` appends follow-up
+operations to an existing transaction. When you do not pass a resolved
+`targetId`, put the path inside `operation.path`:
 
 ```json
 {

@@ -1,6 +1,8 @@
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
+  BrowserControlMode,
+  BrowserElementSelection,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
   RunProfileSelectionId,
@@ -12,6 +14,8 @@ import { useMemoizedFn } from '@hooks/generic'
 interface ComposerDraftSlice {
   input: string
   files: readonly File[]
+  browserControlMode: BrowserControlMode
+  browserElementSelections: readonly BrowserElementSelection[]
   orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
   runProfile: RunProfileSelectionId
@@ -32,6 +36,8 @@ interface QueuedComposerDraftsLike {
   enqueueDraft: (draft: {
     value: string
     files: readonly File[]
+    browserControlMode: BrowserControlMode
+    browserElementSelections: readonly BrowserElementSelection[]
     orchestratorMode: CodingOrchestratorMode
     promptFeatures: ChatPromptFeatureId[]
     runProfile: RunProfileSelectionId
@@ -53,6 +59,8 @@ interface SubmitComposerDraftFn {
   (args: {
     input: string
     files: readonly File[]
+    browserControlMode: BrowserControlMode
+    browserElementSelections: readonly BrowserElementSelection[]
     isGuidance?: boolean
     orchestratorMode: CodingOrchestratorMode
     promptFeatures: ChatPromptFeatureId[]
@@ -105,6 +113,8 @@ export function useChatPageComposerDraftInteractions({
         queuedComposerDrafts.enqueueDraft({
           value: input,
           files: [...files],
+          browserControlMode: draft.browserControlMode,
+          browserElementSelections: draft.browserElementSelections,
           orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
           promptFeatures: draft.promptFeatures,
           runProfile: draft.runProfile,
@@ -124,6 +134,8 @@ export function useChatPageComposerDraftInteractions({
       const sent = await submitComposerDraft({
         input,
         files,
+        browserControlMode: draft.browserControlMode,
+        browserElementSelections: draft.browserElementSelections,
         orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
         promptFeatures: draft.promptFeatures,
         runProfile: draft.runProfile,
@@ -170,6 +182,8 @@ export function useChatPageComposerDraftInteractions({
     const sent = await submitComposerDraft({
       input: item.value,
       files: item.files,
+      browserControlMode: item.browserControlMode,
+      browserElementSelections: item.browserElementSelections,
       isGuidance: true,
       orchestratorMode: canUseOrchestrator ? item.orchestratorMode : 'off',
       promptFeatures: item.promptFeatures,
@@ -188,6 +202,8 @@ export function useChatPageComposerDraftInteractions({
     queuedComposerDrafts.enqueueDraft({
       value: item.value,
       files: item.files,
+      browserControlMode: item.browserControlMode,
+      browserElementSelections: item.browserElementSelections,
       orchestratorMode: item.orchestratorMode,
       promptFeatures: item.promptFeatures,
       runProfile: item.runProfile,

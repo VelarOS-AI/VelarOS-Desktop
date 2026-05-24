@@ -67,6 +67,7 @@ const TEAM_PHASE_LABEL_KEYS: Record<TeamExecutionPhase, MessageKey> = {
   researching: 'status.phaseResearching',
   executing: 'status.phaseExecuting',
   'executing-tool': 'status.phaseExecutingTool',
+  'capturing-browser-screenshot': 'status.phaseCapturingBrowserScreenshot',
   verifying: 'status.phaseVerifying',
   synthesizing: 'status.phaseSynthesizing',
   'waiting-confirmation': 'status.phaseWaitingConfirmation',

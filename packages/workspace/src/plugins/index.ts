@@ -10,4 +10,4 @@ export { findJsTsSymbols,jsTsAdapterFactory, jsTsPatchStrategy, jsTsPlugin } fro
 export { lspAdapterFactory, lspPlugin, type LspPluginOptions,type LspProvider } from "./lsp.js";
 export { treeSitterAdapterFactory, treeSitterPlugin, type TreeSitterPluginOptions,type TreeSitterProvider } from "./tree-sitter.js";
 export { findTsSymbols,parseTs, typescriptAdapterFactory, typescriptPatchStrategy, typescriptPlugin, typescriptSyntaxValidator } from "./typescript/index.js";
-export { commandValidator, eslintValidator, prettierValidator, tscValidator,validationPlugin } from "./validation.js";
+export { commandValidator, eslintFixer, eslintValidator, prettierFixer, prettierValidator, tscValidator,validationPlugin } from "./validation.js";
