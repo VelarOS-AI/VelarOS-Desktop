@@ -35,6 +35,7 @@ interface BrowserScreenshotDisplayImage {
   id: string
   path: string
   relativePath: string
+  mediaType: 'image/jpeg' | 'image/png'
   width: number
   height: number
   bytes: number
@@ -134,9 +135,7 @@ function getLoginLabel(
 
 function getScreenshotMetaLine(screenshot: BrowserScreenshot): string {
   const sizeLabel =
-    screenshot.width > 0 && screenshot.height > 0
-      ? `${screenshot.width}×${screenshot.height}`
-      : ''
+    screenshot.width > 0 && screenshot.height > 0 ? `${screenshot.width}×${screenshot.height}` : ''
   const modelImageBytes = readNumber(screenshot.modelImage?.bytes)
 
   return [
@@ -159,11 +158,16 @@ function getScreenshotDisplayImage(
   displayMode: BrowserScreenshotDisplayMode
 ): BrowserScreenshotDisplayImage {
   const modelPath = readString(screenshot.modelImage?.path)
+  const modelMediaType = screenshot.modelImage?.mediaType
   if (displayMode === 'model-debug' && modelPath) {
     return {
       id: `${screenshot.id}:model:${modelPath}`,
       path: modelPath,
       relativePath: readString(screenshot.modelImage?.relativePath) ?? screenshot.relativePath,
+      mediaType:
+        modelMediaType === 'image/jpeg' || modelMediaType === 'image/png'
+          ? modelMediaType
+          : 'image/png',
       width: readNumber(screenshot.modelImage?.width) ?? screenshot.width,
       height: readNumber(screenshot.modelImage?.height) ?? screenshot.height,
       bytes: readNumber(screenshot.modelImage?.bytes) ?? 0,
@@ -174,6 +178,7 @@ function getScreenshotDisplayImage(
     id: `${screenshot.id}:original:${screenshot.path}`,
     path: screenshot.path,
     relativePath: screenshot.relativePath,
+    mediaType: 'image/png',
     width: screenshot.width,
     height: screenshot.height,
     bytes: screenshot.bytes,
@@ -317,9 +322,7 @@ export const BrowserScreenshotGroup = memo(function BrowserScreenshotGroup({
   const imagePreviewMessages = useImagePreviewDialogMessages()
   const [expanded, setExpanded] = useState(false)
   const [previewOpenIndex, setPreviewOpenIndex] = useState<Nullable<number>>(null)
-  const [objectUrlsById, setObjectUrlsById] = useState<ReadonlyMap<string, string>>(
-    () => new Map()
-  )
+  const [objectUrlsById, setObjectUrlsById] = useState<ReadonlyMap<string, string>>(() => new Map())
   const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)
   const screenshots = useMemo(() => collectBrowserScreenshots(blocks), [blocks])
   const displayItems = useMemo(
@@ -352,7 +355,7 @@ export const BrowserScreenshotGroup = memo(function BrowserScreenshotGroup({
                 sessionId,
                 path: displayImage.path,
                 name: displayImage.relativePath.split('/').at(-1) ?? 'browser-screenshot.png',
-                mediaType: 'image/png',
+                mediaType: displayImage.mediaType,
                 expectedSize: displayImage.bytes || undefined,
               })
             )

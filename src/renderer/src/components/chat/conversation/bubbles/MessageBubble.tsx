@@ -9,11 +9,11 @@ import type {
 import { AssistantMessageBubble } from '@components/chat/conversation/bubbles/AssistantMessageBubble'
 import { UserMessageBubble } from '@components/chat/conversation/bubbles/UserMessageBubble'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
-import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import {
   areInlineNoticesEqual,
   areRunMarkersEqual,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
+import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@hooks/chat'
 import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 

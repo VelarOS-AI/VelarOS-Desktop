@@ -344,7 +344,11 @@ class ElectronBrowserRuntime {
           capture
         )
         const persistedModelImage = modelImage
-          ? await this.writeScreenshotModelImage(context.workspaceRoot, artifactPath.relativePath, modelImage)
+          ? await this.writeScreenshotModelImage(
+              context.workspaceRoot,
+              artifactPath.relativePath,
+              modelImage
+            )
           : null
 
         // 截图落盘而不是只回传 dataUrl，避免大图撑爆 IPC payload。
@@ -1047,11 +1051,7 @@ class ElectronBrowserRuntime {
             height: targetHeight,
             quality: 'good',
           })
-    const coordinateMap = this.buildScreenshotModelCoordinateMap(
-      capture,
-      targetWidth,
-      targetHeight
-    )
+    const coordinateMap = this.buildScreenshotModelCoordinateMap(capture, targetWidth, targetHeight)
     const modelImage =
       modelOptions.highlightViewport && capture.mode === 'full-page'
         ? await this.applyModelScreenshotViewportOverlay(resizedImage, coordinateMap)
@@ -2469,7 +2469,11 @@ class ElectronBrowserRuntime {
       const entries = history.getAllEntries()
       const activeIndex = history.getActiveIndex()
 
-      for (let index = activeIndex + direction; index >= 0 && index < entries.length; index += direction) {
+      for (
+        let index = activeIndex + direction;
+        index >= 0 && index < entries.length;
+        index += direction
+      ) {
         const entry = entries[index]
         if (entry?.url && !this.isPlaceholderUrl(entry.url)) {
           return index

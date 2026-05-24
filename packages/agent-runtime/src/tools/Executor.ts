@@ -583,7 +583,7 @@ export class ToolExecutor {
       modelImage: {
         data: modelImage.data,
         mediaType,
-        artifact: output as BrowserScreenshotArtifact,
+        artifact: output as unknown as BrowserScreenshotArtifact,
       },
     }
   }

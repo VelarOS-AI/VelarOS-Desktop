@@ -8,9 +8,10 @@ import {
   useState,
 } from 'react'
 
+import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreenshotPolicy'
+
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
-import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreenshotPolicy'
 import type {
   BrowserElementSelection,
   BrowserElementSelectionStep,

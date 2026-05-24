@@ -37,7 +37,8 @@ const browserPerformTargetActionGuidedSchema = z
     value: z.string().optional().describe('fill 动作要写入的值'),
   })
   .superRefine((input, issueCtx) => {
-    const hasTarget = !!input.css || !!input.text || !!input.name || !Object.keys(input.attributes ?? {}).isEmpty
+    const hasTarget =
+      !!input.css || !!input.text || !!input.name || !Object.keys(input.attributes ?? {}).isEmpty
     if (!hasTarget) {
       issueCtx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -54,13 +55,9 @@ const browserPerformTargetActionGuidedSchema = z
     }
   })
 
-type BrowserPerformTargetActionGuidedInput = z.infer<
-  typeof browserPerformTargetActionGuidedSchema
->
+type BrowserPerformTargetActionGuidedInput = z.infer<typeof browserPerformTargetActionGuidedSchema>
 
-function normalizeBrowserPerformTargetActionGuided(
-  input: BrowserPerformTargetActionGuidedInput
-): {
+function normalizeBrowserPerformTargetActionGuided(input: BrowserPerformTargetActionGuidedInput): {
   action: 'click' | 'fill'
   target: BrowserTargetHintInput
   value?: string
@@ -120,9 +117,7 @@ const browserClickCoordinatesGuidedSchema = z.object({
 
 type BrowserClickCoordinatesGuidedInput = z.infer<typeof browserClickCoordinatesGuidedSchema>
 
-function normalizeBrowserClickCoordinatesGuided(
-  input: BrowserClickCoordinatesGuidedInput
-): {
+function normalizeBrowserClickCoordinatesGuided(input: BrowserClickCoordinatesGuidedInput): {
   x: number
   y: number
   waitForNavigation?: boolean
@@ -169,7 +164,8 @@ const browserPerformTargetAction: VelaTool<{
       normalize: normalizeBrowserPerformTargetActionGuided,
     },
     preset: {
-      description: '点击当前页面元素，直接传 CSS selector；需要 fill 或多线索定位时切到 guided/direct。',
+      description:
+        '点击当前页面元素，直接传 CSS selector；需要 fill 或多线索定位时切到 guided/direct。',
       schema: z.object({
         css: z.string().min(1).max(1000).describe('要点击的元素 CSS selector'),
       }),
@@ -533,12 +529,7 @@ const browserSetPageZoom: VelaTool<{
         .max(3)
         .optional()
         .describe('action=set 时的缩放比例，例如 1 表示 100%，1.25 表示 125%'),
-      step: z
-        .number()
-        .min(0.05)
-        .max(0.5)
-        .optional()
-        .describe('放大/缩小时的步进，默认 0.1'),
+      step: z.number().min(0.05).max(0.5).optional().describe('放大/缩小时的步进，默认 0.1'),
     })
     .superRefine((input, issueCtx) => {
       if (input.action === 'set' && !isNumber(input.zoomFactor)) {
@@ -559,8 +550,8 @@ const browserSetPageZoom: VelaTool<{
 
     return ctx.browser.setPageZoom({
       action,
-      zoomFactor: toOptional(isNumber(zoomFactor) ? zoomFactor : undefined),
-      step: toOptional(isNumber(step) ? step : undefined),
+      ...(isNumber(zoomFactor) ? { zoomFactor } : {}),
+      ...(isNumber(step) ? { step } : {}),
     })
   },
 }

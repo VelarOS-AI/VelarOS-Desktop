@@ -4,10 +4,7 @@ import type { BrowserElementQueryResult, BrowserPageDiagnostics } from '@velaros
 import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreenshotPolicy'
 import { requiredResultLimit } from '@velaros/core/utils/ToolInputBounds'
 
-import {
-  BrowserArtifactWriteCapability,
-  BrowserObserveCapability,
-} from './Capabilities'
+import { BrowserArtifactWriteCapability, BrowserObserveCapability } from './Capabilities'
 import { requireActiveBrowserSite } from './Context'
 import type { VelaTool } from './Types'
 
@@ -43,7 +40,13 @@ const browserQueryElementsSchema = z.object({
 type BrowserQueryElementsInput = z.infer<typeof browserQueryElementsSchema>
 
 const browserQueryElementsGuidedSchema = browserQueryElementsSchema.extend({
-  limit: z.number().int().positive().max(100).optional().describe('最多返回多少个匹配元素，默认 20'),
+  limit: z
+    .number()
+    .int()
+    .positive()
+    .max(100)
+    .optional()
+    .describe('最多返回多少个匹配元素，默认 20'),
 })
 
 type BrowserQueryElementsGuidedInput = z.infer<typeof browserQueryElementsGuidedSchema>
@@ -65,12 +68,16 @@ const browserGetPageDiagnosticsSchema = z.object({
 type BrowserGetPageDiagnosticsInput = z.infer<typeof browserGetPageDiagnosticsSchema>
 
 const browserGetPageDiagnosticsGuidedSchema = browserGetPageDiagnosticsSchema.extend({
-  limit: z.number().int().positive().max(300).optional().describe('最多返回多少条诊断事件，默认 50'),
+  limit: z
+    .number()
+    .int()
+    .positive()
+    .max(300)
+    .optional()
+    .describe('最多返回多少条诊断事件，默认 50'),
 })
 
-type BrowserGetPageDiagnosticsGuidedInput = z.infer<
-  typeof browserGetPageDiagnosticsGuidedSchema
->
+type BrowserGetPageDiagnosticsGuidedInput = z.infer<typeof browserGetPageDiagnosticsGuidedSchema>
 
 function normalizeBrowserGetPageDiagnosticsGuided(
   input: BrowserGetPageDiagnosticsGuidedInput
@@ -162,7 +169,9 @@ const browserCaptureScreenshot: VelaTool<{
   width?: number
   height?: number
   waitForNetworkIdle?: boolean | number
-  waitForDomStable?: boolean | { stableFrames?: number; sampleIntervalMs?: number; maxWaitMs?: number }
+  waitForDomStable?:
+    | boolean
+    | { stableFrames?: number; sampleIntervalMs?: number; maxWaitMs?: number }
   fullPage?: boolean | { enabled?: boolean; maxWidth?: number; maxHeight?: number }
   annotateElements?: boolean | { enabled?: boolean; maxElements?: number }
   compareWithPrevious?: boolean
@@ -215,7 +224,10 @@ const browserCaptureScreenshot: VelaTool<{
       ])
       .optional()
       .describe('截图前临时给可交互元素绘制编号，用于视觉定位。'),
-    compareWithPrevious: z.boolean().optional().describe('是否返回与上一次截图的轻量 diff 元数据。'),
+    compareWithPrevious: z
+      .boolean()
+      .optional()
+      .describe('是否返回与上一次截图的轻量 diff 元数据。'),
   }),
   permissions: ['screen:capture', 'fs:write'],
   capabilities: BrowserArtifactWriteCapability,
@@ -240,16 +252,16 @@ const browserCaptureScreenshot: VelaTool<{
 
     return ctx.browser.captureScreenshot(
       buildBrowserScreenshotOptions({
-      path,
-      width,
-      height,
-      waitForNetworkIdle,
-      waitForDomStable,
-      fullPage,
-      annotateElements,
-      compareWithPrevious,
-      modelFacing: true,
-    })
+        path,
+        width,
+        height,
+        waitForNetworkIdle,
+        waitForDomStable,
+        fullPage,
+        annotateElements,
+        compareWithPrevious,
+        modelFacing: true,
+      })
     )
   },
 }

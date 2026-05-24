@@ -9,6 +9,7 @@
  */
 import { type ComponentProps, type ReactElement, type ReactNode, type RefObject } from 'react'
 
+import type { UserActionCard, UserActionCardResult } from '@shared/types'
 import { ChatConversationSkeleton } from '@components/chat/conversation/cards/ChatConversationSkeleton'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type {
@@ -16,7 +17,6 @@ import type {
   ChatConversationState,
 } from '@components/chat/conversation/layout/ChatConversationPane'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
-import type { UserActionCard, UserActionCardResult } from '@shared/types'
 import { ChatLandingPane } from '@components/chat/panes/ChatLandingPane'
 import { useChatConversationPaneLazyLoad } from '@/features/chat/hooks/useChatConversationPaneLazyLoad'
 
