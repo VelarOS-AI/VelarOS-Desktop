@@ -3,6 +3,7 @@ import {
   type MutableRefObject,
   type RefObject,
   type SetStateAction,
+  useEffect,
   useRef,
   useState,
 } from 'react'
@@ -31,9 +32,120 @@ const BrowserPageZoomMinFactor = 0.25
 const BrowserPageZoomMaxFactor = 3
 const BrowserPageZoomOverlayDurationMs = 2600
 const BrowserElementPickerConsolePrefix = '__VELAROS_ELEMENT_PICKER__:'
+const BrowserPageZoomInputConsolePrefix = '__VELAROS_PAGE_ZOOM_INPUT__:'
 
 interface BrowserElementPickOptions {
   onSelection?: (selection: BrowserElementSelection) => void
+}
+
+function buildBrowserPageZoomInputBridgeScript(): string {
+  const consolePrefix = JSON.stringify(BrowserPageZoomInputConsolePrefix)
+
+  return `(() => {
+  const bridgeKey = '__velarosPageZoomInputBridge';
+  const legacyBridgeKey = '__velarosPageZoomWheelBridge';
+  for (const key of [bridgeKey, legacyBridgeKey]) {
+    if (window[key]?.dispose) {
+      try { window[key].dispose(); } catch {}
+    }
+  }
+
+  const trueZoomUsesMetaKey = /mac|iphone|ipad|ipod/i.test(String(navigator.platform || navigator.userAgent || ''));
+  const wheelZoomThreshold = 110;
+  const wheelZoomMinDelta = 18;
+  const wheelZoomCooldownMs = 180;
+  const wheelGestureResetMs = 220;
+  let lastWheelEmitAt = 0;
+  let wheelDeltaBucket = 0;
+  let wheelDirection = 0;
+  let wheelGestureTimer = 0;
+
+  const isTypingTarget = (target) =>
+    target instanceof Element && !!target.closest('input, textarea, [contenteditable="true"]');
+
+  const hasZoomModifier = (event) => trueZoomUsesMetaKey ? event.metaKey : event.ctrlKey;
+
+  const emitZoom = (type, action) => {
+    try {
+      console.debug(${consolePrefix} + JSON.stringify({ type, action }));
+    } catch {}
+  };
+
+  const normalizeWheelDelta = (event) => {
+    const scale = event.deltaMode === 1 ? 40 : event.deltaMode === 2 ? (window.innerHeight || 800) : 1;
+    return event.deltaY * scale;
+  };
+
+  const resetWheelGestureSoon = () => {
+    window.clearTimeout(wheelGestureTimer);
+    wheelGestureTimer = window.setTimeout(() => {
+      wheelDeltaBucket = 0;
+      wheelDirection = 0;
+      wheelGestureTimer = 0;
+    }, wheelGestureResetMs);
+  };
+
+  const handleWheel = (event) => {
+    if (!hasZoomModifier(event) || event.altKey || isTypingTarget(event.target)) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    const delta = normalizeWheelDelta(event);
+    const absDelta = Math.abs(delta);
+    if (absDelta < wheelZoomMinDelta) {
+      resetWheelGestureSoon();
+      return;
+    }
+
+    const direction = delta < 0 ? -1 : 1;
+    if (wheelDirection && direction !== wheelDirection) {
+      wheelDeltaBucket = 0;
+    }
+    wheelDirection = direction;
+    wheelDeltaBucket += absDelta;
+    resetWheelGestureSoon();
+
+    const now = performance.now();
+    if (wheelDeltaBucket < wheelZoomThreshold || now - lastWheelEmitAt < wheelZoomCooldownMs) return;
+
+    wheelDeltaBucket = 0;
+    lastWheelEmitAt = now;
+    emitZoom('zoom-wheel', direction < 0 ? 'in' : 'out');
+  };
+
+  const readKeyboardZoomAction = (event) => {
+    if (!hasZoomModifier(event) || event.altKey || isTypingTarget(event.target)) return null;
+
+    const key = event.key;
+    const code = event.code;
+    if (key === '+' || key === '=' || code === 'Equal' || code === 'NumpadAdd') return 'in';
+    if (key === '-' || key === '_' || code === 'Minus' || code === 'NumpadSubtract') return 'out';
+    if (key === '0' || code === 'Digit0' || code === 'Numpad0') return 'reset';
+    return null;
+  };
+
+  const handleKeyDown = (event) => {
+    const action = readKeyboardZoomAction(event);
+    if (!action) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    emitZoom('zoom-key', action);
+  };
+
+  window.addEventListener('wheel', handleWheel, { capture: true, passive: false });
+  window.addEventListener('keydown', handleKeyDown, true);
+  window[bridgeKey] = {
+    dispose: () => {
+      window.clearTimeout(wheelGestureTimer);
+      window.removeEventListener('wheel', handleWheel, true);
+      window.removeEventListener('keydown', handleKeyDown, true);
+    }
+  };
+
+  return true;
+})()`
 }
 
 function clampPageZoomFactor(value: number | undefined, fallback = 1): number {
@@ -355,7 +467,81 @@ function buildBrowserElementPickerScript(): string {
     return actionable || element;
   };
 
+  const isPointTargetCandidate = (node, point) => {
+    if (!(node instanceof Element)) return false;
+    if (node === document.documentElement || node === document.body) return false;
+    if (node.closest('[data-velaros-element-picker="true"]')) return false;
+
+    const rect = node.getBoundingClientRect();
+    if (rect.width < 4 || rect.height < 4) return false;
+    if (point && (point.x < rect.left || point.x > rect.right || point.y < rect.top || point.y > rect.bottom)) return false;
+
+    const style = window.getComputedStyle(node);
+    return style.visibility !== 'hidden' && style.display !== 'none' && style.pointerEvents !== 'none';
+  };
+
+  const isCompactPointTarget = (node, point) => {
+    if (!isPointTargetCandidate(node, point)) return false;
+    const rect = node.getBoundingClientRect();
+    const text = readText(node);
+    const maxWidth = Math.min(Math.max(240, window.innerWidth * 0.72), 760);
+    return rect.width <= maxWidth && rect.height <= 96 && (text || inferRole(node) || node.tagName);
+  };
+
+  const choosePopupPointTarget = (leaf, point) => {
+    const candidates = [];
+    let current = leaf;
+    while (current && current instanceof Element && current !== document.documentElement) {
+      if (!isCompactPointTarget(current, point)) {
+        current = current.parentElement;
+        continue;
+      }
+
+      const text = readText(current);
+      const insidePopup = isInsidePopupSurface(current);
+      const descriptor = readInteractionDescriptor(current);
+      const looksLikePopupItem =
+        insidePopup ||
+        popupSurfacePattern.test(descriptor) ||
+        /\\b(item|option|menu-item|quality|speed|line|row)\\b|清晰度|画质|倍速|字幕|流畅|高清|标清/i.test(descriptor);
+      if (looksLikePopupItem || text) {
+        candidates.push(current);
+      }
+      current = current.parentElement;
+    }
+
+    if (candidates.length === 0) {
+      return null;
+    }
+
+    return candidates
+      .sort((left, right) => {
+        const leftRect = left.getBoundingClientRect();
+        const rightRect = right.getBoundingClientRect();
+        return rightRect.width * rightRect.height - leftRect.width * leftRect.height;
+      })[0];
+  };
+
+  const elementFromPointCoordinates = (x, y) => {
+    const point = { x, y };
+    const stack = typeof document.elementsFromPoint === 'function'
+      ? document.elementsFromPoint(x, y)
+      : [document.elementFromPoint(x, y)].filter(Boolean);
+
+    for (const item of stack) {
+      if (!(item instanceof Element) || !isPointTargetCandidate(item, point)) continue;
+      const popupTarget = choosePopupPointTarget(item, point);
+      if (popupTarget) return popupTarget;
+      return preferredElement(item);
+    }
+
+    return preferredElement(document.elementFromPoint(x, y));
+  };
+
   const elementFromEvent = (event) => {
+    const pointTarget = elementFromPointCoordinates(event.clientX, event.clientY);
+    if (pointTarget) return pointTarget;
+
     const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
     for (const item of path) {
       const candidate = preferredElement(item);
@@ -373,7 +559,7 @@ function buildBrowserElementPickerScript(): string {
 
   const elementFromLastPointer = () => {
     if (!lastPointerPoint) return null;
-    return preferredElement(document.elementFromPoint(lastPointerPoint.x, lastPointerPoint.y));
+    return elementFromPointCoordinates(lastPointerPoint.x, lastPointerPoint.y);
   };
 
   const serializeElement = (node) => {
@@ -583,6 +769,22 @@ function readWebviewConsoleMessage(event: Event): string {
   const message = (event as Event & { message?: unknown }).message
 
   return isString(message) ? message : ''
+}
+
+function readBrowserZoomInputAction(event: Event): Nullable<BrowserPageZoomOptions['action']> {
+  const message = readWebviewConsoleMessage(event)
+  if (!message.startsWith(BrowserPageZoomInputConsolePrefix)) {
+    return null
+  }
+
+  try {
+    const payload = JSON.parse(message.slice(BrowserPageZoomInputConsolePrefix.length))
+    return payload?.action === 'in' || payload?.action === 'out' || payload?.action === 'reset'
+      ? payload.action
+      : null
+  } catch {
+    return null
+  }
 }
 
 function normalizeBrowserElementSelectionBase(
@@ -1028,6 +1230,63 @@ export function useBrowserPageStageActions({
       setIsZooming(false)
     }
   })
+
+  const injectPageZoomInputBridge = useMemoizedFn(async (): Promise<void> => {
+    if (!browserContext) {
+      return
+    }
+
+    const webview = webviewRef.current
+    if (!webview?.executeJavaScript) {
+      return
+    }
+
+    try {
+      await Promise.resolve(webview.executeJavaScript(buildBrowserPageZoomInputBridgeScript(), true))
+    } catch (error) {
+      Log.tag('useBrowserPageStageActions').debug('注入浏览器缩放输入桥接失败', {
+        error,
+      })
+    }
+  })
+
+  useEffect(() => {
+    if (!browserContext) {
+      return
+    }
+
+    const webview = webviewRef.current
+    if (!webview) {
+      return
+    }
+
+    const handleConsoleMessage = (event: Event): void => {
+      const action = readBrowserZoomInputAction(event)
+      if (!action) {
+        return
+      }
+
+      void setPageZoom({ action })
+    }
+    const handleInject = (): void => {
+      void injectPageZoomInputBridge()
+    }
+
+    webview.addEventListener('console-message', handleConsoleMessage)
+    webview.addEventListener('did-attach', handleInject)
+    webview.addEventListener('did-stop-loading', handleInject)
+    webview.addEventListener('did-navigate', handleInject)
+    webview.addEventListener('did-navigate-in-page', handleInject)
+    void injectPageZoomInputBridge()
+
+    return () => {
+      webview.removeEventListener('console-message', handleConsoleMessage)
+      webview.removeEventListener('did-attach', handleInject)
+      webview.removeEventListener('did-stop-loading', handleInject)
+      webview.removeEventListener('did-navigate', handleInject)
+      webview.removeEventListener('did-navigate-in-page', handleInject)
+    }
+  }, [browserContext, injectPageZoomInputBridge, setPageZoom, webviewRef])
 
   const exitBrowser = useMemoizedFn(async (): Promise<void> => {
     if (isExitingRef.current) {

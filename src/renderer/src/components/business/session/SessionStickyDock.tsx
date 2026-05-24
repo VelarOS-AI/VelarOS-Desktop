@@ -49,7 +49,7 @@ export function SessionStickyDock({
   const timers = useTimerScope('SessionStickyDock')
   const peekTimerRef = useRef<TimerLease>(null)
   const prevLenRef = useRef(0)
-  const prevAutoRevealKeyRef = useRef<string | undefined>(undefined)
+  const prevAutoRevealKeyRef = useRef<string | undefined>(autoRevealKey)
   const skipMountPeekRef = useRef(true)
   const spotlightIdSet = useMemo(() => new Set(spotlightItemIds), [spotlightItemIds])
 

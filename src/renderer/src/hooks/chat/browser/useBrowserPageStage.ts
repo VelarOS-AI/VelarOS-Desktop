@@ -15,7 +15,7 @@ import {
 import { useBrowserPageStageActions } from '@hooks/chat/browser/useBrowserPageStageActions'
 import { useBrowserPageStageAttachment } from '@hooks/chat/browser/useBrowserPageStageAttachment'
 import { useBrowserPageStageLoadingDelays } from '@hooks/chat/browser/useBrowserPageStageLoadingDelays'
-import { useLatest } from '@hooks/generic'
+import { useLatest, useMemoizedFn } from '@hooks/generic'
 import {
   formatBrowserAddressLabel,
   getBrowserSiteKey,
@@ -88,6 +88,7 @@ export function useBrowserPageStage({
   const browserUrl = toNullable(browserContext?.url)
   const pageAddressUrl = resolveBrowserAddressUrl(pageState.url, browserUrl)
   const browserAddressUrl = resolveBrowserAddressUrl(browserUrl, pageState.url)
+  const pageStateNavigationUrl = resolveBrowserNavigationInput(pageState.url)
   const pageNavigationUrl = resolveBrowserNavigationInput(pageAddressUrl)
   const browserNavigationUrl = resolveBrowserNavigationInput(browserAddressUrl)
   const pageSiteKey = getBrowserSiteKey(pageNavigationUrl)
@@ -100,7 +101,7 @@ export function useBrowserPageStage({
     isPageTargetPending && !!pageSiteKey && !!browserSiteKey && pageSiteKey !== browserSiteKey
   const shouldMaskTargetPending =
     isPageTargetPending && (!pageNavigationUrl || isPageSiteSwitchPending)
-  const pageNavigationUrlLatest = useLatest(pageNavigationUrl)
+  const pageStateNavigationUrlLatest = useLatest(pageStateNavigationUrl)
   const isPageSiteSwitchPendingLatest = useLatest(isPageSiteSwitchPending)
 
   const {
@@ -129,6 +130,22 @@ export function useBrowserPageStage({
   const requestAttachBrowserPageLatest = useLatest(requestAttachBrowserPage)
   const beginWebviewLoadingLatest = useLatest(beginWebviewLoading)
   const endWebviewLoadingLatest = useLatest(endWebviewLoading)
+  const shouldShowBrowserLoadingMask = useMemoizedFn(
+    (): boolean => !pageStateNavigationUrlLatest.current || isPageSiteSwitchPendingLatest.current
+  )
+  const beginWebviewLoadingIfNeeded = useMemoizedFn((): void => {
+    if (!shouldShowBrowserLoadingMask()) {
+      return
+    }
+
+    try {
+      if (webviewRef.current?.isLoading?.()) {
+        beginWebviewLoadingLatest.current()
+      }
+    } catch {
+      // Electron may throw while the webview is attaching; the next loading event will retry.
+    }
+  })
 
   const {
     isCapturing,
@@ -175,13 +192,16 @@ export function useBrowserPageStage({
       return
     }
 
-    requestAttachBrowserPageLatest.current({ showLoading: true })
+    requestAttachBrowserPageLatest.current({ showLoading: shouldShowBrowserLoadingMask() })
     const webview = webviewRef.current
     const handleWebviewAttach = (): void => {
-      requestAttachBrowserPageLatest.current({ showLoading: true })
+      requestAttachBrowserPageLatest.current({ showLoading: shouldShowBrowserLoadingMask() })
+      beginWebviewLoadingIfNeeded()
     }
     const handleWebviewStartLoading = (): void => {
-      beginWebviewLoadingLatest.current()
+      if (shouldShowBrowserLoadingMask()) {
+        beginWebviewLoadingLatest.current()
+      }
     }
     const handleWebviewStopLoading = (): void => {
       endWebviewLoadingLatest.current()
@@ -196,6 +216,7 @@ export function useBrowserPageStage({
     webview?.addEventListener('did-fail-load', handleWebviewStopLoading)
     webview?.addEventListener('did-navigate', handleWebviewNavigate)
     webview?.addEventListener('did-navigate-in-page', handleWebviewNavigate)
+    beginWebviewLoadingIfNeeded()
 
     return () => {
       clearAttachRetry()
@@ -218,7 +239,7 @@ export function useBrowserPageStage({
 
     lastAttachKeyRef.current = null
     requestAttachBrowserPageLatest.current({
-      showLoading: !pageNavigationUrlLatest.current || isPageSiteSwitchPendingLatest.current,
+      showLoading: shouldShowBrowserLoadingMask(),
     })
   }, [browserUrl, hasBrowserContext])
 

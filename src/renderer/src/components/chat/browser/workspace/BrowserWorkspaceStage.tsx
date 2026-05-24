@@ -4,7 +4,6 @@ import {
   type RefObject,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react'
 import { RefreshCw, RotateCcw, WifiOff, ZoomIn, ZoomOut } from 'lucide-react'
@@ -19,7 +18,6 @@ import { useI18n } from '@/i18n'
 import styles from '@/styles/components/chat/browser/workspace/BrowserWorkspaceStage.module.css'
 
 const FitViewportWidth = 1365
-const BrowserZoomWheelThrottleMs = 90
 
 function isMacPlatform(): boolean {
   return /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent || '')
@@ -58,7 +56,6 @@ export function BrowserWorkspaceStage({
 }: BrowserWorkspaceStageProps): ReactElement {
   const { t } = useI18n()
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 })
-  const zoomWheelAtRef = useRef(0)
   const errorSiteLabel = currentUrl
     ? formatBrowserAddressLabel(currentUrl, currentUrl)
     : currentUrlLabel || t('browser.stageTitle')
@@ -128,7 +125,7 @@ export function BrowserWorkspaceStage({
       return
     }
 
-    const shouldUseZoomModifier = (event: KeyboardEvent | WheelEvent): boolean =>
+    const shouldUseZoomModifier = (event: KeyboardEvent): boolean =>
       isMacPlatform() ? event.metaKey : event.ctrlKey
 
     const isTypingTarget = (target: EventTarget | null): boolean =>
@@ -161,28 +158,9 @@ export function BrowserWorkspaceStage({
       void onPageZoom({ action })
     }
 
-    const handleWheel = (event: WheelEvent): void => {
-      if (!shouldUseZoomModifier(event) || event.altKey || isTypingTarget(event.target)) {
-        return
-      }
-
-      event.preventDefault()
-      event.stopPropagation()
-
-      const now = performance.now()
-      if (now - zoomWheelAtRef.current < BrowserZoomWheelThrottleMs) {
-        return
-      }
-
-      zoomWheelAtRef.current = now
-      void onPageZoom({ action: event.deltaY < 0 ? 'in' : 'out' })
-    }
-
     window.addEventListener('keydown', handleKeyDown, true)
-    window.addEventListener('wheel', handleWheel, { capture: true, passive: false })
     return () => {
       window.removeEventListener('keydown', handleKeyDown, true)
-      window.removeEventListener('wheel', handleWheel, true)
     }
   }, [onPageZoom])
 
