@@ -26,7 +26,8 @@ import {
   toPortableRelativePath,
 } from '@shared/utils/PathContainmentHelper'
 
-import { type WorkspaceDomainService, type WorkspaceRootService } from '../../workspace/domain'
+import { createBrowserWorkspaceFileAccess } from '../../browser/BrowserWorkspaceFileAccess'
+import { type WorkspaceRootService } from '../../workspace/domain'
 import { type SystemDomainService } from '../domain/Service'
 
 import {
@@ -52,7 +53,6 @@ class SystemBrowserService {
   constructor(
     private readonly systemDomainService: SystemDomainService,
     private readonly workspaceRootService: WorkspaceRootService,
-    private readonly workspaceDomainService: WorkspaceDomainService,
     private readonly browserRuntime: ElectronBrowserRuntime
   ) {}
 
@@ -111,12 +111,7 @@ class SystemBrowserService {
     return this.systemDomainService.getOverview(sessionId)
   }
 
-  /**
-   * 列出浏览器网站 workspace 中的 artifacts。
-   *
-   * 这里会在 runWithBrowserWorkspace 中临时把 workspace root 切到网站专属目录，
-   * 再用 BrowserWorkspaceArtifactManager 读取 manifest 和 artifact 列表。
-   */
+  /** 列出浏览器网站 workspace 中的 artifacts。 */
   public async getBrowserWorkspaceArtifacts(
     sessionId: string,
     kind?: BrowserWorkspaceArtifactKind,
@@ -124,57 +119,43 @@ class SystemBrowserService {
   ): Promise<BrowserWorkspaceArtifactsOverview> {
     const browserContext = this.getBrowserContext(sessionId)
     const safeLimit = Math.min(Math.max(Math.trunc(limit || 80), 1), 300)
-
-    return this.workspaceRootService.runWithBrowserWorkspace(
-      sessionId,
-      browserContext.url,
-      async () => {
-        const manager = new BrowserWorkspaceArtifactManager({
-          readFile: (path, startLine, endLine, maxChars) =>
-            this.workspaceDomainService.readFile(path, startLine, endLine, maxChars, sessionId),
-          writeFile: (path, content, options) =>
-            this.workspaceDomainService.writeFile(path, content, options, sessionId),
-          listFiles: (options) => this.workspaceDomainService.listFiles(options),
-        })
-        const manifest = await manager.getManifest(browserContext)
-        const entries = await manager.listArtifacts({
-          context: browserContext,
-          kind,
-          limit: safeLimit,
-        })
-        const artifacts = entries
-          .map((entry): Nullable<BrowserWorkspaceArtifactListItem> => {
-            const rawRelativePath = getRelativePathInsideRoot(
-              browserContext.workspaceRoot,
-              entry.path
-            )
-            if (!rawRelativePath) {
-              return null
-            }
-            const relativePath = toPortableRelativePath(rawRelativePath)
-            const directory = relativePath.split('/')[0] ?? ''
-            const artifactKind = BrowserArtifactKindByDirectory[directory]
-            if (!artifactKind) {
-              return null
-            }
-
-            return {
-              kind: artifactKind,
-              type: entry.type,
-              path: entry.path,
-              relativePath,
-              name: basename(entry.path),
-            }
-          })
-          .filter((entry): entry is BrowserWorkspaceArtifactListItem => !!entry)
+    const manager = new BrowserWorkspaceArtifactManager(
+      createBrowserWorkspaceFileAccess(browserContext.workspaceRoot)
+    )
+    const manifest = await manager.getManifest(browserContext)
+    const entries = await manager.listArtifacts({
+      context: browserContext,
+      kind,
+      limit: safeLimit,
+    })
+    const artifacts = entries
+      .map((entry): Nullable<BrowserWorkspaceArtifactListItem> => {
+        const rawRelativePath = getRelativePathInsideRoot(browserContext.workspaceRoot, entry.path)
+        if (!rawRelativePath) {
+          return null
+        }
+        const relativePath = toPortableRelativePath(rawRelativePath)
+        const directory = relativePath.split('/')[0] ?? ''
+        const artifactKind = BrowserArtifactKindByDirectory[directory]
+        if (!artifactKind) {
+          return null
+        }
 
         return {
-          browserContext,
-          manifest,
-          artifacts,
+          kind: artifactKind,
+          type: entry.type,
+          path: entry.path,
+          relativePath,
+          name: basename(entry.path),
         }
-      }
-    )
+      })
+      .filter((entry): entry is BrowserWorkspaceArtifactListItem => !!entry)
+
+    return {
+      browserContext,
+      manifest,
+      artifacts,
+    }
   }
 
   /**
@@ -188,23 +169,11 @@ class SystemBrowserService {
   ): Promise<BrowserRecipeSkeletonPreview> {
     const browserContext = this.getBrowserContext(sessionId)
     const recipePath = normalizeBrowserRecipePath(path)
-
-    return this.workspaceRootService.runWithBrowserWorkspace(
-      sessionId,
-      browserContext.url,
-      async () => {
-        const file = await this.workspaceDomainService.readFile(
-          recipePath,
-          1,
-          undefined,
-          500000,
-          sessionId
-        )
-        const preview = buildRecipeSkeletonPreview(recipePath, file.content)
-        assertSameBrowserOrigin(preview.url, browserContext.url)
-        return preview
-      }
-    )
+    const access = createBrowserWorkspaceFileAccess(browserContext.workspaceRoot)
+    const file = await access.readFile(recipePath, 1, undefined, 500000)
+    const preview = buildRecipeSkeletonPreview(recipePath, file.content)
+    assertSameBrowserOrigin(preview.url, browserContext.url)
+    return preview
   }
 
   /** 获取当前 session 的浏览器网站上下文；没有上下文时所有浏览器 workspace 操作都应失败。 */

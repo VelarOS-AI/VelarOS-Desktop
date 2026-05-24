@@ -30,6 +30,7 @@ import type {
 import type { MessageKey } from '@/i18n'
 
 import type { ChatInputPromptFeatureGroupOption, ChatInputSkillOption } from './chatInputTypes'
+import { ChromeBrowserIcon } from './chatInputUtils'
 import { ComposerActiveChip } from './ComposerActiveChip'
 import {
   COMPOSER_PRIMARY_PANEL_SLOT_ORDER,
@@ -316,7 +317,7 @@ export function ComposerActiveChipsBar({
                   chipDataPluginId="browser"
                   title={browserControlModeChipTitle}
                   label={browserControlModeChipTitle}
-                  icon={<SlidersHorizontalIcon size={12} weight="bold" />}
+                  icon={<ChromeBrowserIcon size={12} />}
                   disabled={disabled}
                   onRemove={onResetBrowserControlMode}
                   removeAriaLabel={browserControlModeChipTitle}

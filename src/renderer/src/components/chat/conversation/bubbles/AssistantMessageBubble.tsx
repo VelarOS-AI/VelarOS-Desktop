@@ -20,6 +20,11 @@ import {
   getVisibleMessageBlocks,
   hasVisibleSegmentContent,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
+import {
+  type BrowserScreenshotDisplayMode,
+  BrowserScreenshotGroup,
+  hasVisibleBrowserScreenshots,
+} from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@hooks/chat'
 import { useChatMessageActionViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'
 import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
@@ -50,7 +55,12 @@ function createPlanAwareToolActivityExclusionPredicate(
   }
 }
 
+function isPausedRunMarker(runMarker: LooseOptional<ChatMessageRunMarker>): boolean {
+  return runMarker?.status === 'awaiting-confirmation' || runMarker?.status === 'awaiting-input'
+}
+
 export function AssistantMessageBubble({
+  browserScreenshotDisplayMode = 'original',
   message,
   sessionId,
   questionMessage = null,
@@ -72,6 +82,7 @@ export function AssistantMessageBubble({
   onResolveUserActionCard,
   onTranslateThinkingBlock,
 }: {
+  browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
   message: ChatMessage
   sessionId: string
   questionMessage?: LooseOptional<ChatMessage>
@@ -135,6 +146,7 @@ export function AssistantMessageBubble({
   })
   const {
     messageRenderSegments,
+    visibleBlocks,
     hasVisibleToolBlocks,
     hasRenderableContent,
     lastTextSegmentKey,
@@ -154,6 +166,7 @@ export function AssistantMessageBubble({
       messageRenderSegments: buildMessageRenderSegments(nextRenderableSegments, {
         isToolActivitySummaryExcludedToolCall: isPlanAwareToolActivityExcluded,
       }),
+      visibleBlocks,
       hasVisibleToolBlocks: visibleBlocks.some((block) => block.type === 'tool-call'),
       hasRenderableContent: nextRenderableSegments.some(hasVisibleSegmentContent),
       streamingTextSegmentKey: getStreamingTextSegmentKey(nextRenderableSegments),
@@ -165,6 +178,10 @@ export function AssistantMessageBubble({
         )?.key,
     }
   }, [hidePlanToolBlocks, latestPlanUpdateToolCallId, message, showToolDetails])
+  const hasBrowserScreenshotGroup = useMemo(
+    () => hasVisibleBrowserScreenshots(visibleBlocks),
+    [visibleBlocks]
+  )
   const showInlineNotice =
     !!inlineNotice && (!hasRenderableContent || inlineNotice.tone === 'running')
 
@@ -196,6 +213,15 @@ export function AssistantMessageBubble({
             activeUserActionCardIds={activeUserActionCardIds}
             onResolveUserActionCard={onResolveUserActionCard}
             onTranslateThinkingBlock={onTranslateThinkingBlock}
+            activityTrailingElement={
+              hasBrowserScreenshotGroup ? (
+                <BrowserScreenshotGroup
+                  blocks={visibleBlocks}
+                  displayMode={browserScreenshotDisplayMode}
+                  sessionId={sessionId}
+                />
+              ) : null
+            }
           />
 
           {!isStreaming && (
@@ -214,7 +240,7 @@ export function AssistantMessageBubble({
 
           {showInlineNotice && <InlineRuntimeNotice notice={inlineNotice} />}
         </div>
-        {!isStreaming && (
+        {!isStreaming && !isPausedRunMarker(runMarker) && (
           <AssistantMessageFooter
             message={message}
             sessionId={sessionId}

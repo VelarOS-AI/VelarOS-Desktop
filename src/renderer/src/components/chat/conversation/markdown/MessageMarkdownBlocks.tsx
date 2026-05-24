@@ -93,8 +93,7 @@ export function ThinkingBlock({
   const canTranslate =
     !isStreaming &&
     !!onTranslateThinkingBlock &&
-    isPresent(blockIndex) &&
-    translatedLocale !== locale
+    isPresent(blockIndex)
 
   const handleTranslate = async (): Promise<void> => {
     if (!canTranslate || isTranslating || !isPresent(blockIndex)) {
@@ -137,7 +136,10 @@ export function ThinkingBlock({
       </button>
       {isMounted && (
         <div
-          className={cx('toolActivityBodyShell', isVisible && 'toolActivityBodyShellExpanded')}
+          className={cx(
+            'toolActivityBodyShell',
+            expanded && isVisible && 'toolActivityBodyShellExpanded'
+          )}
           aria-hidden={!isVisible}
         >
           <div className={styles.toolActivityBodyFrame}>

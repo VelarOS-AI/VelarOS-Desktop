@@ -8,8 +8,9 @@ import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 import { AppError } from '@shared/error'
 import type { BrowserInspectPageOptions, BrowserSiteContext } from '@shared/types'
 
+import { createBrowserWorkspaceFileAccess } from './browser/BrowserWorkspaceFileAccess'
 import type { ToolBrowserRuntimeApi } from './tools/ToolTypes'
-import type { WorkspaceDomainService, WorkspaceRootService } from './workspace/domain'
+import type { WorkspaceRootService } from './workspace/domain'
 
 /** 自动快照服务配置。 */
 interface BrowserAutoSnapshotOptions {
@@ -35,7 +36,6 @@ class BrowserAutoSnapshotService {
 
   constructor(
     private readonly workspaceRootService: WorkspaceRootService,
-    private readonly workspaceDomainService: WorkspaceDomainService,
     private readonly browserRuntime: ToolBrowserRuntimeApi,
     options: BrowserAutoSnapshotOptions = {}
   ) {
@@ -192,21 +192,10 @@ class BrowserAutoSnapshotService {
     sessionId: string,
     context: BrowserSiteContext
   ): BrowserWorkspaceArtifactManager {
-    const runInBrowserWorkspace = <T>(action: () => Promise<T>): Promise<T> =>
-      this.workspaceRootService.runWithBrowserWorkspace(sessionId, context.url, action)
-
-    return new BrowserWorkspaceArtifactManager({
-      readFile: (path, startLine, endLine, maxChars) =>
-        runInBrowserWorkspace(() =>
-          this.workspaceDomainService.readFile(path, startLine, endLine, maxChars, sessionId)
-        ),
-      writeFile: (path, content, options) =>
-        runInBrowserWorkspace(() =>
-          this.workspaceDomainService.writeFile(path, content, options, sessionId)
-        ),
-      listFiles: (options) =>
-        runInBrowserWorkspace(() => this.workspaceDomainService.listFiles(options)),
-    })
+    const browserContext = this.workspaceRootService.getBrowserSiteContext(sessionId)
+    const workspaceRoot = browserContext?.workspaceRoot ?? context.workspaceRoot
+    const access = createBrowserWorkspaceFileAccess(workspaceRoot)
+    return new BrowserWorkspaceArtifactManager(access)
   }
 
   /** 清除指定 session 的 debounce timer。 */

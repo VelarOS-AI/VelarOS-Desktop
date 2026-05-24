@@ -188,7 +188,7 @@ class BrowserWorkspaceArtifactManager {
       context: input.context,
       kind: 'page',
       format: 'json',
-      content: `${JSON.stringify(input.inspection, null, 2)}\n`,
+      content: `${JSON.stringify(input.inspection)}\n`,
       name:
         input.name || buildBrowserPageSnapshotName(input.inspection.url, input.inspection.title),
       overwrite: input.overwrite,

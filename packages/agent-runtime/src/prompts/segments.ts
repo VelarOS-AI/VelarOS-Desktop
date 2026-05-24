@@ -194,7 +194,7 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
     hasRuntimeTool(snapshot, 'show_user_action_cards')
   ) {
     lines.push(
-      '3) 插件：Office、Browser Use、Widget 只能用户手动开；先 list_inactive_plugins，再 show_user_action_cards。必需则 blocking=true，可选则 false。'
+      '3) 插件：已在本轮运行态开启的插件不要重复请求；只有确认 Office、Browser Use 或 Widget 未开启且任务必需时，才先 list_inactive_plugins，再用 show_user_action_cards 请求用户开启。必需则 blocking=true，可选则 false。'
     )
   }
 
@@ -612,8 +612,10 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
           ? [
               '浏览器行为模式：屏幕驱动优先。',
               '- 优先基于页面截图、可见状态、鼠标轨迹和键盘/坐标动作判断下一步。',
-              '- 每次浏览器操作完成后，系统会等待页面加载、网络空闲和 DOM/layout 连续稳定，并把自动截图随该工具结果带给下一步模型；不要为了连续观察重复调用截图工具。',
-              '- 自动截图会保留本地高清 PNG，同时给模型发送压缩图；工具结果还包含截图 diff、viewport/scroll/zoom/cursor、稳定性、近期浏览器事件和可交互元素标号，优先用标号定位视觉操作。',
+              '- 浏览器步骤完成后，系统会等待页面加载、网络空闲和 DOM/layout 连续稳定；只有截图 diff 显示页面实际变化时，才把自动截图随工具结果带给下一步模型。',
+              '- 自动截图会保留本地高清未标注 PNG 给用户预览；给模型发送的是单独压缩的模型图，可能带“用户当前可视区域/屏幕外区域”标注，不会污染本地原图。',
+              '- 自动截图默认覆盖完整页面可渲染范围；工具结果包含 capture、modelImage.coordinateMap、diff、viewport/scroll/zoom/cursor、稳定性和近期浏览器事件。若需根据模型图点击，先用 coordinateMap 把模型图像素换算为 page CSS 坐标，再减去 visibleViewport.x/y 得到 browser_click_coordinates 所需的 viewport 坐标。',
+              '- 请直接理解截图内容，不要依赖自动元素识别。',
               '- 如果自动截图高置信检测到登录、验证码或会话过期页面，系统会先弹出阻塞操作卡让用户在浏览器内完成登录；用户确认后会重新等待页面稳定并截图，再继续给模型下一步。',
               '- 下载、新窗口、权限请求和 JS 弹窗会进入 browser_get_page_diagnostics 事件流；看到相关事件时先处理事件状态，再继续页面操作。',
               '- 只有需要归档、对比或用户明确要截图文件时，才额外调用 browser_capture_screenshot。',
@@ -621,6 +623,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
           : [
               '浏览器行为模式：代码驱动优先。',
               '- 优先使用 DOM 检查、选择器、元素 target、页面状态和结构化浏览器动作，减少视觉 token 成本。',
+              '- 此模式不会在每次浏览器操作后自动截图；只有明确需要视觉判断、用户要求截图或结构化方式失败时，才调用截图/屏幕工具。',
               '- 当 DOM/selector/target 不可靠、页面遮挡、canvas/自定义控件、拖拽/hover 等结构化方式处理不了时，再切到截图、鼠标、键盘和视觉操作。',
             ].join('\n'),
     },

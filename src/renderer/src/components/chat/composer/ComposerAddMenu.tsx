@@ -105,20 +105,14 @@ function ComposerMenuItemBody({
 const BrowserControlModeOptions: Array<{
   value: BrowserControlMode
   labelKey: MessageKey
-  hintKey: MessageKey
-  icon: typeof FileCodeIcon
 }> = [
   {
     value: 'code-first',
     labelKey: 'chat.composerBrowserControlMode_code-first',
-    hintKey: 'chat.composerBrowserControlMode_code-first_hint',
-    icon: FileCodeIcon,
   },
   {
     value: 'screen-first',
     labelKey: 'chat.composerBrowserControlMode_screen-first',
-    hintKey: 'chat.composerBrowserControlMode_screen-first_hint',
-    icon: SlidersHorizontalIcon,
   },
 ]
 
@@ -823,39 +817,24 @@ export function ComposerAddMenu({
                   menu={menu}
                   className={menu.classes.nestedSubmenuPanel}
                   placementLevel={2}
-                  submenuWidth="16rem"
+                  submenuWidth="12rem"
                   header={t('chat.composerBrowserControlModeTitle')}
                   onPointerEnter={() => setBrowserControlDetailOpen(true)}
                 >
-                  {BrowserControlModeOptions.map((option) => {
-                    const Icon = option.icon
-                    return (
-                      <BusinessCascadingMenuItem
-                        key={option.value}
-                        menu={menu}
-                        selected={browserControlMode === option.value}
-                        title={t(option.hintKey)}
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          updateBrowserControlMode(option.value)
-                          menu.close()
-                        }}
-                        disabled={disabled}
-                      >
-                        <span className={menu.classes.icon}>
-                          <Icon size={13} weight="fill" />
-                        </span>
-                        <span className={styles.browserControlModeItemBody}>
-                          <Text className={styles.browserControlModeItemLabel}>
-                            {t(option.labelKey)}
-                          </Text>
-                          <Text className={styles.browserControlModeItemHint}>
-                            {t(option.hintKey)}
-                          </Text>
-                        </span>
-                      </BusinessCascadingMenuItem>
-                    )
-                  })}
+                  {BrowserControlModeOptions.map((option) => (
+                    <BusinessCascadingMenuItem
+                      key={option.value}
+                      menu={menu}
+                      selected={browserControlMode === option.value}
+                      label={t(option.labelKey)}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        updateBrowserControlMode(option.value)
+                        menu.close()
+                      }}
+                      disabled={disabled}
+                    />
+                  ))}
                 </BusinessCascadingSubmenuSection>
               )}
             </BusinessCascadingSubmenuSection>

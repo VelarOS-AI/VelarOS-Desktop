@@ -10,6 +10,7 @@ import {
 
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
+import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreenshotPolicy'
 import type {
   BrowserElementSelection,
   BrowserElementSelectionStep,
@@ -1152,16 +1153,10 @@ export function useBrowserPageStageActions({
     try {
       setIsCapturing(true)
       const screenshot = Result.unwrap(
-        await rendererIpc.browser.captureBrowserPageScreenshot(targetSessionId, {
+        await rendererIpc.browser.captureBrowserPageScreenshot(targetSessionId, buildBrowserScreenshotOptions({
           width,
           height,
-          waitForNetworkIdle: 700,
-          waitForDomStable: {
-            stableFrames: 5,
-            sampleIntervalMs: 80,
-            maxWaitMs: 2500,
-          },
-        })
+        }))
       )
 
       if (sessionIdRef.current !== targetSessionId) {

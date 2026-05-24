@@ -1189,7 +1189,7 @@ test('OrchestratorRuntimeState lifecycle status gates tool execution', async () 
   assert.equal(orchestrator.getSnapshot().pendingUserAction, 'awaiting user resume')
 })
 
-test('ToolExecutor emits user action card notices without pausing the loop', async () => {
+test('ToolExecutor only emits non-blocking user action card notices', async () => {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({
       debug: () => undefined,
@@ -1272,7 +1272,7 @@ test('ToolExecutor emits user action card notices without pausing the loop', asy
   const blocking = await runSuggestion(true)
 
   assert.equal(nonBlocking.notices[0]?.kind, 'user-action-card')
-  assert.equal(blocking.notices[0]?.kind, 'user-action-card')
+  assert.equal(blocking.notices.length, 0)
 })
 
 test('ToolExecutor attaches a stable browser screenshot for screen-first browser tools', async () => {
@@ -1332,22 +1332,12 @@ test('ToolExecutor attaches a stable browser screenshot for screen-first browser
                 viewportHeight: 800,
                 scrollX: 0,
                 scrollY: 20,
+                documentWidth: 1200,
+                documentHeight: 1600,
                 deviceScaleFactor: 2,
                 zoomFactor: 1,
                 cursor: { x: 40, y: 60, pressed: false },
-                elementLabels: [
-                  {
-                    index: 1,
-                    tagName: 'button',
-                    role: null,
-                    text: 'Continue',
-                    selector: 'button',
-                    x: 10,
-                    y: 20,
-                    width: 100,
-                    height: 30,
-                  },
-                ],
+                elementLabels: [],
                 stability: {
                   stable: true,
                   reason: 'stable',
@@ -1414,16 +1404,15 @@ test('ToolExecutor attaches a stable browser screenshot for screen-first browser
       maxWidth: 1280,
       maxHeight: 900,
       quality: 72,
+      highlightViewport: true,
     })
+    assert.equal(Reflect.get(capturedOptions ?? {}, 'fullPage'), true)
     assert.deepEqual(Reflect.get(capturedOptions ?? {}, 'waitForDomStable'), {
       stableFrames: 5,
       sampleIntervalMs: 80,
       maxWaitMs: 2500,
     })
-    assert.deepEqual(Reflect.get(capturedOptions ?? {}, 'annotateElements'), {
-      enabled: true,
-      maxElements: 40,
-    })
+    assert.equal(Reflect.get(capturedOptions ?? {}, 'annotateElements'), undefined)
     assert.equal(Reflect.get(capturedOptions ?? {}, 'compareWithPrevious'), true)
     assert.equal(phases[0], 'capturing-browser-screenshot')
     assert.equal(results[0]?.modelImage?.mediaType, 'image/jpeg')
@@ -1443,41 +1432,31 @@ test('ToolExecutor attaches a stable browser screenshot for screen-first browser
         viewportHeight: 800,
         scrollX: 0,
         scrollY: 20,
+        documentWidth: 1200,
+        documentHeight: 1600,
         deviceScaleFactor: 2,
         zoomFactor: 1,
-                cursor: { x: 40, y: 60, pressed: false },
-                elementLabels: [
-                  {
-                    index: 1,
-            tagName: 'button',
-            role: null,
-            text: 'Continue',
-            selector: 'button',
-            x: 10,
-            y: 20,
-            width: 100,
-                    height: 30,
-                  },
-                ],
-                stability: {
-                  stable: true,
-                  reason: 'stable',
-                  durationMs: 160,
-                  frames: 5,
-                },
-                recentEvents: [],
-                login: {
-                  requiresLogin: false,
-                  confidence: 0,
-                  reason: '未检测到明确登录墙。',
-                  signals: [],
-                  passwordInputs: 0,
-                  usernameInputs: 0,
-                  loginButtons: 0,
-                  loginLinks: 0,
-                  forms: 0,
-                },
-              },
+        cursor: { x: 40, y: 60, pressed: false },
+        elementLabels: [],
+        stability: {
+          stable: true,
+          reason: 'stable',
+          durationMs: 160,
+          frames: 5,
+        },
+        recentEvents: [],
+        login: {
+          requiresLogin: false,
+          confidence: 0,
+          reason: '未检测到明确登录墙。',
+          signals: [],
+          passwordInputs: 0,
+          usernameInputs: 0,
+          loginButtons: 0,
+          loginLinks: 0,
+          forms: 0,
+        },
+      },
       diff: {
         changed: true,
         reason: 'first-capture',
@@ -1500,6 +1479,432 @@ test('ToolExecutor attaches a stable browser screenshot for screen-first browser
   } finally {
     await rm(screenshotDir, { recursive: true, force: true })
   }
+})
+
+test('ToolExecutor does not auto screenshot browser tools in code-first mode', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+      info: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  let captureCount = 0
+  const phases: string[] = []
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      permissions: [],
+      execute: async () => ({ ok: true }),
+    }) as never
+  toolRegistry.getDescriptor = (toolName: string) =>
+    ({
+      name: toolName,
+      description: '',
+      permissions: [],
+      categoryId: 'browser',
+      systemEnabled: true,
+    }) as never
+  toolRegistry.listAvailable = (_ctx, allowList) =>
+    [{ name: allowList?.[0] ?? 'unknown' }] as never
+
+  const executor = new ToolExecutor(
+    {
+      abortSignal: new AbortController().signal,
+      browserControlMode: 'code-first',
+      browser: {
+        isActive: () => true,
+        captureScreenshot: async () => {
+          captureCount += 1
+          throw new Error('code-first should not capture screenshots automatically')
+        },
+      },
+      isBrowserModeActive: () => true,
+      codingSession: {
+        recordToolResult: () => undefined,
+      },
+    } as never,
+    {
+      emitRuntime: (event: { kind: string; teamPhase?: string }) => {
+        if (event.kind === 'phase' && event.teamPhase) {
+          phases.push(event.teamPhase)
+        }
+      },
+      emitNotice: () => undefined,
+      emitToolDone: () => undefined,
+    } as never,
+    toolRegistry as never
+  )
+
+  executor.enqueue('tool-1', 'browser_scroll_page', { direction: 'down' }, false)
+  const results = await executor.collectAll()
+
+  assert.equal(captureCount, 0)
+  assert.deepEqual(phases, [])
+  assert.equal(results[0]?.modelImage, undefined)
+  assert.equal(
+    (results[0]?.result as { automaticScreenshot?: unknown }).automaticScreenshot,
+    undefined
+  )
+})
+
+test('ToolExecutor probes read-only browser tools in screen-first mode but skips unchanged screenshots', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+      info: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  let captureCount = 0
+  const phases: string[] = []
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      permissions: [],
+      execute: async () => ({ ok: true }),
+    }) as never
+  toolRegistry.getDescriptor = (toolName: string) =>
+    ({
+      name: toolName,
+      description: '',
+      permissions: [],
+      categoryId: 'browser',
+      systemEnabled: true,
+    }) as never
+  toolRegistry.listAvailable = (_ctx, allowList) =>
+    [{ name: allowList?.[0] ?? 'unknown' }] as never
+
+  const executor = new ToolExecutor(
+    {
+      abortSignal: new AbortController().signal,
+      browserControlMode: 'screen-first',
+      browser: {
+        isActive: () => true,
+        captureScreenshot: async () => {
+          captureCount += 1
+          return {
+            url: 'https://example.com/',
+            path: '/tmp/unchanged-inspect.png',
+            relativePath: 'artifacts/screenshots/auto/unchanged-inspect.png',
+            width: 1200,
+            height: 800,
+            bytes: 4,
+            capturedAt: 123,
+            metadata: {
+              viewportWidth: 1200,
+              viewportHeight: 800,
+              scrollX: 0,
+              scrollY: 0,
+              documentWidth: 1200,
+              documentHeight: 800,
+              deviceScaleFactor: 2,
+              zoomFactor: 1,
+              cursor: null,
+              elementLabels: [],
+              stability: null,
+              recentEvents: [],
+              login: {
+                requiresLogin: false,
+                confidence: 0,
+                reason: '未检测到明确登录墙。',
+                signals: [],
+                passwordInputs: 0,
+                usernameInputs: 0,
+                loginButtons: 0,
+                loginLinks: 0,
+                forms: 0,
+              },
+            },
+            diff: {
+              changed: false,
+              reason: 'unchanged',
+              fingerprint: 'same',
+              previousFingerprint: 'same',
+              changedRatio: 0,
+            },
+            modelImage: {
+              data: 'unchanged-inspect-image',
+              mediaType: 'image/jpeg',
+              width: 900,
+              height: 600,
+              bytes: 3,
+              sourceWidth: 1200,
+              sourceHeight: 800,
+              scale: 0.75,
+              quality: 72,
+            },
+          }
+        },
+      },
+      isBrowserModeActive: () => true,
+      codingSession: {
+        recordToolResult: () => undefined,
+      },
+    } as never,
+    {
+      emitRuntime: (event: { kind: string; teamPhase?: string }) => {
+        if (event.kind === 'phase' && event.teamPhase) {
+          phases.push(event.teamPhase)
+        }
+      },
+      emitNotice: () => undefined,
+      emitToolDone: () => undefined,
+    } as never,
+    toolRegistry as never
+  )
+
+  executor.enqueue('tool-1', 'browser_inspect_page', {}, false)
+  const results = await executor.collectAll()
+
+  assert.equal(captureCount, 1)
+  assert.equal(phases[0], 'capturing-browser-screenshot')
+  assert.equal(results[0]?.modelImage, undefined)
+  assert.equal(
+    (results[0]?.result as { automaticScreenshot?: unknown }).automaticScreenshot,
+    undefined
+  )
+})
+
+test('ToolExecutor sends a read-only screen-first screenshot when the browser page changed', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+      info: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  let captureCount = 0
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      permissions: [],
+      execute: async () => ({ ok: true }),
+    }) as never
+  toolRegistry.getDescriptor = (toolName: string) =>
+    ({
+      name: toolName,
+      description: '',
+      permissions: [],
+      categoryId: 'browser',
+      systemEnabled: true,
+    }) as never
+  toolRegistry.listAvailable = (_ctx, allowList) =>
+    [{ name: allowList?.[0] ?? 'unknown' }] as never
+
+  const executor = new ToolExecutor(
+    {
+      abortSignal: new AbortController().signal,
+      browserControlMode: 'screen-first',
+      browser: {
+        isActive: () => true,
+        captureScreenshot: async () => {
+          captureCount += 1
+          return {
+            url: 'https://example.com/',
+            path: '/tmp/changed-inspect.png',
+            relativePath: 'artifacts/screenshots/auto/changed-inspect.png',
+            width: 1200,
+            height: 800,
+            bytes: 4,
+            capturedAt: 123,
+            metadata: {
+              viewportWidth: 1200,
+              viewportHeight: 800,
+              scrollX: 0,
+              scrollY: 0,
+              documentWidth: 1200,
+              documentHeight: 800,
+              deviceScaleFactor: 2,
+              zoomFactor: 1,
+              cursor: null,
+              elementLabels: [],
+              stability: null,
+              recentEvents: [],
+              login: {
+                requiresLogin: false,
+                confidence: 0,
+                reason: '未检测到明确登录墙。',
+                signals: [],
+                passwordInputs: 0,
+                usernameInputs: 0,
+                loginButtons: 0,
+                loginLinks: 0,
+                forms: 0,
+              },
+            },
+            diff: {
+              changed: true,
+              reason: 'changed',
+              fingerprint: 'new',
+              previousFingerprint: 'old',
+              changedRatio: 0.12,
+            },
+            modelImage: {
+              data: 'changed-inspect-image',
+              mediaType: 'image/jpeg',
+              width: 900,
+              height: 600,
+              bytes: 3,
+              sourceWidth: 1200,
+              sourceHeight: 800,
+              scale: 0.75,
+              quality: 72,
+            },
+          }
+        },
+      },
+      isBrowserModeActive: () => true,
+      codingSession: {
+        recordToolResult: () => undefined,
+      },
+    } as never,
+    {
+      emitRuntime: () => undefined,
+      emitNotice: () => undefined,
+      emitToolDone: () => undefined,
+    } as never,
+    toolRegistry as never
+  )
+
+  executor.enqueue('tool-1', 'browser_inspect_page', {}, false)
+  const results = await executor.collectAll()
+  const automaticScreenshot = (results[0]?.result as { automaticScreenshot?: any })
+    .automaticScreenshot
+
+  assert.equal(captureCount, 1)
+  assert.equal(results[0]?.modelImage?.data, 'changed-inspect-image')
+  assert.equal(automaticScreenshot?.source, 'screen-first-browser-control')
+  assert.equal(automaticScreenshot?.diff?.changed, true)
+})
+
+test('ToolExecutor skips unchanged automatic browser screenshots', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+      info: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  let captureCount = 0
+  const toolDoneResults: unknown[] = []
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      permissions: [],
+      execute: async () => ({ ok: true }),
+    }) as never
+  toolRegistry.getDescriptor = (toolName: string) =>
+    ({
+      name: toolName,
+      description: '',
+      permissions: [],
+      categoryId: 'browser',
+      systemEnabled: true,
+    }) as never
+  toolRegistry.listAvailable = (_ctx, allowList) =>
+    [{ name: allowList?.[0] ?? 'unknown' }] as never
+
+  const executor = new ToolExecutor(
+    {
+      abortSignal: new AbortController().signal,
+      browserControlMode: 'screen-first',
+      browser: {
+        isActive: () => true,
+        captureScreenshot: async () => {
+          captureCount += 1
+          return {
+            url: 'https://example.com/',
+            path: '/tmp/unchanged.png',
+            relativePath: 'artifacts/screenshots/auto/unchanged.png',
+            width: 1200,
+            height: 800,
+            bytes: 4,
+            capturedAt: 123,
+            metadata: {
+              viewportWidth: 1200,
+              viewportHeight: 800,
+              scrollX: 0,
+              scrollY: 0,
+              documentWidth: 1200,
+              documentHeight: 800,
+              deviceScaleFactor: 2,
+              zoomFactor: 1,
+              cursor: null,
+              elementLabels: [],
+              stability: null,
+              recentEvents: [],
+              login: {
+                requiresLogin: false,
+                confidence: 0,
+                reason: '未检测到明确登录墙。',
+                signals: [],
+                passwordInputs: 0,
+                usernameInputs: 0,
+                loginButtons: 0,
+                loginLinks: 0,
+                forms: 0,
+              },
+            },
+            diff: {
+              changed: false,
+              reason: 'unchanged',
+              fingerprint: 'same',
+              previousFingerprint: 'same',
+              changedRatio: 0,
+            },
+            modelImage: {
+              data: 'unchanged-image',
+              mediaType: 'image/jpeg',
+              width: 900,
+              height: 600,
+              bytes: 3,
+              sourceWidth: 1200,
+              sourceHeight: 800,
+              scale: 0.75,
+              quality: 72,
+            },
+          }
+        },
+      },
+      isBrowserModeActive: () => true,
+      codingSession: {
+        recordToolResult: () => undefined,
+      },
+    } as never,
+    {
+      emitRuntime: () => undefined,
+      emitNotice: () => undefined,
+      emitToolDone: (event: { result: unknown }) => {
+        toolDoneResults.push(event.result)
+      },
+    } as never,
+    toolRegistry as never
+  )
+
+  executor.enqueue('tool-1', 'browser_move_mouse', { x: 10, y: 20 }, false)
+  const results = await executor.collectAll()
+
+  assert.equal(captureCount, 1)
+  assert.equal(results[0]?.modelImage, undefined)
+  assert.deepEqual(results[0]?.result, { ok: true })
+  assert.deepEqual(toolDoneResults[0], { ok: true })
 })
 
 test('ToolExecutor pauses screen-first browser flow for detected login and recaptures after approval', async () => {
@@ -1531,6 +1936,8 @@ test('ToolExecutor pauses screen-first browser flow for detected login and recap
       viewportHeight: 800,
       scrollX: 0,
       scrollY: 0,
+      documentWidth: 1200,
+      documentHeight: 800,
       deviceScaleFactor: 2,
       zoomFactor: 1,
       cursor: null,

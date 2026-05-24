@@ -497,6 +497,8 @@ export const zhCNMessages = {
     zoomFailed: '缩放失败',
     zoomUnavailable: '当前浏览器页面暂时不能调整缩放。',
     openScreenshot: '打开截图',
+    screenshotGroup: '浏览器截图',
+    screenshotGroupCount: '{count} 张',
     screenshotSaved: '截图已保存',
     screenshotFailed: '截图失败',
     pickElement: '选择页面元素',

@@ -65,6 +65,17 @@ function readChangedRoot(record: Nullable<Record<string, unknown>>): Nullable<st
   return isNonBlankString(v) ? v : null
 }
 
+function shouldEmitUserActionCardNotice(card: unknown): boolean {
+  const record = asRecord(card)
+  if (!record) {
+    return false
+  }
+
+  // blocking action cards must be delivered through awaiting-confirmation so the
+  // run is paused and the card remains tied to the active assistant turn.
+  return readBoolean(record, 'blocking') !== true
+}
+
 /**
  * 从 result 对象中提取 notice 字段，返回干净的结果（移除这些字段）与对应的 notice 事件列表。
  * 对非对象类型直接穿透。
@@ -100,7 +111,7 @@ function extractNoticeFields(result: unknown): {
     if ((noticeKeys as readonly string[]).includes(key)) {
       if (key === 'userActionCards' && isArray(val)) {
         val.forEach((card) => {
-          if (card && isObject(card)) {
+          if (shouldEmitUserActionCardNotice(card)) {
             notices.push({ type: 'notice', kind: kindMap[key], payload: card })
           }
         })

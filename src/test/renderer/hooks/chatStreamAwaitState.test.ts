@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -8,8 +10,6 @@ import {
   createSession,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import { applyStreamStateToSession } from '../../../renderer/src/hooks/chat/state/stream/chatStreamRuntimeState'
-
-import '../../../shared/extensions'
 
 function createRunningSession(id: string): ChatSession {
   const session = createSession(id, 1)
@@ -105,5 +105,8 @@ test('awaiting confirmation with a user action card keeps the card in the transc
 
   assert.equal(result.session.runtime.awaitingConfirmationUserActionCards[0]?.id, 'card-browser')
   assert.equal(result.session.runtime.awaitingConfirmationUserActionCards[1]?.id, 'card-policy')
+  assert.equal(result.session.messages.length, 1)
   assert.equal(cardBlocks.length, 2)
+  assert.equal(result.session.messageRunMarkers[0]?.messageId, result.session.messages[0]?.id)
+  assert.equal(result.session.messageRunMarkers[0]?.status, 'awaiting-confirmation')
 })

@@ -11,6 +11,7 @@ import {
   type StreamToolResultEffects,
   type UserActionCard,
 } from '@velaros/core/types'
+import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreenshotPolicy'
 
 import { contextEvidenceLedger } from '../agent/ContextEvidenceLedger'
 import { cloneOrchestratorSnapshot, type OrchestratorRuntimeSnapshot } from '../orchestration'
@@ -24,7 +25,6 @@ import { ToolExecutionPolicy } from './ExecutionPolicy'
 import { resolveToolResultMeta } from './result-effects'
 
 const log = logRuntime.tag('ToolExecutor')
-const AutomaticBrowserScreenshotNetworkIdleMs = 700
 const AutomaticBrowserScreenshotLoginConfidenceThreshold = 0.62
 const BrowserScreenFollowupTools = new Set([
   'enter_browser_site',
@@ -331,7 +331,13 @@ export class ToolExecutor {
         tool.args,
         tool.toolName
       )
-      result = { toolCallId: tool.toolCallId, toolName: tool.toolName, result: output }
+      const modelScreenshot = this.extractModelFacingBrowserScreenshot(tool, output)
+      result = {
+        toolCallId: tool.toolCallId,
+        toolName: tool.toolName,
+        result: modelScreenshot?.result ?? output,
+        modelImage: toOptional(modelScreenshot?.modelImage),
+      }
       const automaticScreenshot = await this.captureScreenFirstBrowserScreenshot(tool)
       if (automaticScreenshot) {
         result = {
@@ -340,7 +346,9 @@ export class ToolExecutor {
             result.result,
             automaticScreenshot.metadata
           ),
-          modelImage: toOptional(automaticScreenshot.modelImage ? automaticScreenshot.modelImage : undefined),
+          modelImage: toOptional(
+            automaticScreenshot.modelImage ? automaticScreenshot.modelImage : undefined
+          ),
         }
       }
       log.info('tool execute end', {
@@ -423,8 +431,9 @@ export class ToolExecutor {
   }
 
   private shouldCaptureScreenFirstBrowserScreenshot(tool: PendingTool): boolean {
+    const browserControlMode = this.ctx.browserControlMode ?? 'code-first'
     return (
-      this.ctx.browserControlMode === 'screen-first' &&
+      browserControlMode === 'screen-first' &&
       BrowserScreenFollowupTools.has(tool.toolName) &&
       !!this.ctx.browser?.isActive()
     )
@@ -445,6 +454,10 @@ export class ToolExecutor {
       const firstArtifact = await this.ctx.browser!.captureScreenshot(
         this.buildAutomaticBrowserScreenshotOptions(tool)
       )
+      if (!this.shouldSendAutomaticBrowserScreenshot(firstArtifact)) {
+        return null
+      }
+
       const loginGate = await this.maybeWaitForBrowserLogin(firstArtifact)
       const artifact =
         loginGate?.approved === true
@@ -479,31 +492,26 @@ export class ToolExecutor {
     }
   }
 
+  private shouldSendAutomaticBrowserScreenshot(artifact: BrowserScreenshotArtifact): boolean {
+    const diff = artifact.diff
+    if (!diff) {
+      return true
+    }
+
+    return diff.changed || diff.reason === 'first-capture'
+  }
+
   private buildAutomaticBrowserScreenshotOptions(
     tool: PendingTool,
     suffix?: string
   ): BrowserCaptureScreenshotOptions {
     const suffixPart = suffix ? `-${suffix}` : ''
 
-    return {
+    return buildBrowserScreenshotOptions({
       path: `artifacts/screenshots/auto/${this.safeArtifactName(tool.toolName)}${suffixPart}-${Date.now()}.png`,
-      waitForNetworkIdle: AutomaticBrowserScreenshotNetworkIdleMs,
-      waitForDomStable: {
-        stableFrames: 5,
-        sampleIntervalMs: 80,
-        maxWaitMs: 2500,
-      },
-      includeModelImage: {
-        maxWidth: 1280,
-        maxHeight: 900,
-        quality: 72,
-      },
-      annotateElements: {
-        enabled: true,
-        maxElements: 40,
-      },
+      modelFacing: true,
       compareWithPrevious: true,
-    }
+    })
   }
 
   private buildAutomaticBrowserScreenshotMetadata(
@@ -520,12 +528,17 @@ export class ToolExecutor {
       height: artifact.height,
       bytes: artifact.bytes,
       capturedAt: artifact.capturedAt,
+      ...(artifact.capture ? { capture: artifact.capture } : {}),
       metadata: artifact.metadata,
       diff: artifact.diff,
       loginGate,
       modelImage: artifact.modelImage
         ? {
             mediaType: artifact.modelImage.mediaType,
+            ...(artifact.modelImage.path ? { path: artifact.modelImage.path } : {}),
+            ...(artifact.modelImage.relativePath
+              ? { relativePath: artifact.modelImage.relativePath }
+              : {}),
             width: artifact.modelImage.width,
             height: artifact.modelImage.height,
             bytes: artifact.modelImage.bytes,
@@ -533,9 +546,52 @@ export class ToolExecutor {
             sourceHeight: artifact.modelImage.sourceHeight,
             scale: artifact.modelImage.scale,
             quality: artifact.modelImage.quality,
+            ...(artifact.modelImage.coordinateMap
+              ? { coordinateMap: artifact.modelImage.coordinateMap }
+              : {}),
           }
         : null,
     }
+  }
+
+  private extractModelFacingBrowserScreenshot(
+    tool: PendingTool,
+    output: unknown
+  ): Nullable<{
+    result: unknown
+    modelImage: ToolResultModelImage
+  }> {
+    if (tool.toolName !== 'browser_capture_screenshot' || !isPlainObject(output)) {
+      return null
+    }
+
+    const modelImage = output.modelImage
+    if (!isPlainObject(modelImage) || !isNonBlankString(modelImage.data)) {
+      return null
+    }
+
+    const mediaType = modelImage.mediaType
+    if (mediaType !== 'image/png' && mediaType !== 'image/jpeg') {
+      return null
+    }
+
+    return {
+      result: {
+        ...output,
+        modelImage: this.buildBrowserScreenshotModelImageMetadata(modelImage),
+      },
+      modelImage: {
+        data: modelImage.data,
+        mediaType,
+        artifact: output as BrowserScreenshotArtifact,
+      },
+    }
+  }
+
+  private buildBrowserScreenshotModelImageMetadata(
+    modelImage: Record<string, unknown>
+  ): Record<string, unknown> {
+    return Object.fromEntries(Object.entries(modelImage).filter(([key]) => key !== 'data'))
   }
 
   private async capturePostLoginBrowserScreenshot(

@@ -34,6 +34,7 @@ export function AssistantMessageSegments({
   activeUserActionCardIds,
   onResolveUserActionCard,
   onTranslateThinkingBlock,
+  activityTrailingElement = null,
 }: {
   messageRenderSegments: MessageRenderSegment[]
   isStreaming: boolean
@@ -54,6 +55,7 @@ export function AssistantMessageSegments({
     blockIndex: number
     text: string
   }) => Promise<void>
+  activityTrailingElement?: Nullable<ReactElement>
 }): ReactElement {
   const renderToolRenderSegment = (
     segment: ToolRenderSegment,
@@ -157,21 +159,32 @@ export function AssistantMessageSegments({
     const renderedSegments: ReactNode[] = []
     let inlineActivitySegments: ReactElement[] = []
     let inlineActivityKey: Nullable<string> = null
+    let trailingActivityElementRendered = false
 
-    const flushInlineActivitySegments = (): void => {
-      if (inlineActivitySegments.isEmpty) {
+    const flushInlineActivitySegments = (options: { includeTrailing?: boolean } = {}): void => {
+      const segments = [...inlineActivitySegments]
+      if (
+        options.includeTrailing &&
+        activityTrailingElement &&
+        !trailingActivityElementRendered
+      ) {
+        segments.push(activityTrailingElement)
+        trailingActivityElementRendered = true
+      }
+
+      if (segments.isEmpty) {
         return
       }
 
-      if (inlineActivitySegments.length === 1) {
-        renderedSegments.push(inlineActivitySegments[0])
+      if (segments.length === 1) {
+        renderedSegments.push(segments[0])
       } else {
         renderedSegments.push(
           <div
             key={`activity-row:${inlineActivityKey ?? renderedSegments.length}`}
             className={styles.toolActivitySummaryRow}
           >
-            {inlineActivitySegments}
+            {segments}
           </div>
         )
       }
@@ -193,11 +206,13 @@ export function AssistantMessageSegments({
         return
       }
 
-      flushInlineActivitySegments()
+      flushInlineActivitySegments({
+        includeTrailing: !inlineActivitySegments.isEmpty,
+      })
       renderedSegments.push(renderedSegment)
     })
 
-    flushInlineActivitySegments()
+    flushInlineActivitySegments({ includeTrailing: true })
     return renderedSegments
   }
 

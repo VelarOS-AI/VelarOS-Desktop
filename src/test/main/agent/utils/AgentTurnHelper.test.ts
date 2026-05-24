@@ -581,6 +581,144 @@ test('TurnRunner serializes current tool results with the original tool-call out
   assert.match(serialized, /"stdout":"x+/u)
 })
 
+test('TurnRunner only embeds the latest browser screenshot image in a tool result batch', async () => {
+  const inspector = createInspector()
+  const history: unknown[] = []
+
+  await inspector.appendToolResultsToHistory(history, {
+    collectAll: async () => [
+      {
+        toolCallId: 'tool-old-shot',
+        toolName: 'browser_scroll_page',
+        result: {
+          ok: true,
+          automaticScreenshot: {
+            ok: true,
+            path: '/tmp/old.png',
+            relativePath: 'artifacts/screenshots/auto/old.png',
+          },
+        },
+        modelImage: {
+          data: 'old-image',
+          mediaType: 'image/jpeg',
+        },
+      },
+      {
+        toolCallId: 'tool-new-shot',
+        toolName: 'browser_click_coordinates',
+        result: {
+          ok: true,
+          automaticScreenshot: {
+            ok: true,
+            path: '/tmp/new.png',
+            relativePath: 'artifacts/screenshots/auto/new.png',
+          },
+        },
+        modelImage: {
+          data: 'new-image',
+          mediaType: 'image/jpeg',
+        },
+      },
+    ],
+    getTerminalError: () => null,
+  })
+
+  const toolMessage = history[0] as {
+    content: Array<{ output?: { type?: string; value?: unknown } }>
+  }
+  const oldOutput = toolMessage.content[0]?.output
+  const newOutput = toolMessage.content[1]?.output
+
+  assert.equal(oldOutput?.type, 'text')
+  assert.match(String(oldOutput?.value), /artifacts\/screenshots\/auto\/old\.png/)
+  assert.equal(newOutput?.type, 'content')
+  assert.deepEqual((newOutput?.value as unknown[])[1], {
+    type: 'image-data',
+    data: 'new-image',
+    mediaType: 'image/jpeg',
+  })
+})
+
+test('TurnRunner keeps only the latest browser screenshot image before provider replay', () => {
+  const inspector = createInspector()
+  const history: unknown[] = [
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: 'tool-old-shot',
+          toolName: 'browser_scroll_page',
+          input: { direction: 'down' },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'tool-old-shot',
+          toolName: 'browser_scroll_page',
+          output: {
+            type: 'content',
+            value: [
+              {
+                type: 'text',
+                text: '{"automaticScreenshot":{"relativePath":"artifacts/screenshots/auto/old.png"}}',
+              },
+              { type: 'image-data', data: 'old-image', mediaType: 'image/jpeg' },
+            ],
+          },
+        },
+      ],
+    },
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: 'tool-new-shot',
+          toolName: 'browser_click_coordinates',
+          input: { x: 10, y: 20 },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'tool-new-shot',
+          toolName: 'browser_click_coordinates',
+          output: {
+            type: 'content',
+            value: [
+              {
+                type: 'text',
+                text: '{"automaticScreenshot":{"relativePath":"artifacts/screenshots/auto/new.png"}}',
+              },
+              { type: 'image-data', data: 'new-image', mediaType: 'image/jpeg' },
+            ],
+          },
+        },
+      ],
+    },
+  ]
+
+  const sanitizedHistory = inspector.sanitizeHistoryForProvider(history, 'stream', 1) as Array<{
+    content: Array<{ output: { value: Array<{ type: string; text?: string; data?: string }> } }>
+  }>
+  const oldValue = sanitizedHistory[1].content[0].output.value
+  const newValue = sanitizedHistory[3].content[0].output.value
+
+  assert.equal(oldValue[0].text, '{"automaticScreenshot":{"relativePath":"artifacts/screenshots/auto/old.png"}}')
+  assert.equal(oldValue[1].type, 'text')
+  assert.match(oldValue[1].text ?? '', /automaticScreenshot\.relativePath/)
+  assert.equal(newValue[1].type, 'image-data')
+  assert.equal(newValue[1].data, 'new-image')
+})
+
 test('TurnRunner summarizes large legacy tool-call values before provider replay', () => {
   const inspector = createInspector()
   const content = '# Generated\n\n'.repeat(2_000)

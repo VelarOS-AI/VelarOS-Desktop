@@ -32,6 +32,7 @@ import { MemoryRecallGroup } from '@components/chat/conversation/cards/MemoryRec
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { ChatScrollNavigator } from '@components/chat/conversation/layout/ChatScrollNavigator'
 import { ChatTranscript } from '@components/chat/conversation/layout/ChatTranscript'
+import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
 import { PlanToolRender } from '@components/debug/toolRenders/plan/PlanToolRender'
 import type {
@@ -80,6 +81,7 @@ export interface ChatConversationState {
 }
 
 export interface ChatConversationPaneProps {
+  browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
   conversation: ChatConversationState
   composer: ReactNode
   preflightUserActionCard?: LooseOptional<UserActionCardType>
@@ -560,6 +562,7 @@ function WorkerThreadPanel({
 }
 
 export function ChatConversationPane({
+  browserScreenshotDisplayMode = 'original',
   conversation,
   composer,
   preflightUserActionCard,
@@ -968,6 +971,7 @@ export function ChatConversationPane({
           <MemoryRecallGroup memories={latestRecalledMemories} variant={variant} />
           <ChatTranscript
             messages={visibleMessages}
+            browserScreenshotDisplayMode={browserScreenshotDisplayMode}
             sessionId={sessionId}
             className={styles.messageSequence}
             itemClassName={styles.messageListItemContain}
@@ -1017,6 +1021,7 @@ export function ChatConversationPane({
                 timestamp: Date.now(),
               }}
               sessionId={sessionId}
+              browserScreenshotDisplayMode={browserScreenshotDisplayMode}
               inlineNotice={inlineNotice}
               showToolDetails
               hidePlanToolBlocks={!!activeDockPlanBlock}

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { dirname, isAbsolute, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, resolve } from 'node:path'
 
 import electron from 'electron'
 
@@ -37,6 +37,7 @@ import type {
   BrowserPressKeyOptions,
   BrowserPressKeyResult,
   BrowserScreenshotArtifact,
+  BrowserScreenshotCaptureRegion,
   BrowserScreenshotDiff,
   BrowserScreenshotElementLabel,
   BrowserScreenshotElementLabelOptions,
@@ -81,9 +82,16 @@ interface BrowserScreenshotDiffFrame {
   sample: Buffer
 }
 
+interface BrowserScreenshotImageCapture {
+  image: Electron.NativeImage
+  capture: BrowserScreenshotCaptureRegion
+}
+
 const DefaultScreenshotModelImageMaxWidth = 1280
 const DefaultScreenshotModelImageMaxHeight = 900
 const DefaultScreenshotModelImageQuality = 72
+const DefaultScreenshotFullPageMaxWidth = 10_000
+const DefaultScreenshotFullPageMaxHeight = 16_000
 const DefaultScreenshotElementLabelLimit = 40
 
 /**
@@ -319,14 +327,25 @@ class ElectronBrowserRuntime {
         }
 
         const metadata = await this.readScreenshotMetadata(session, elementLabels, stability)
-        const image = await session.webContents.capturePage()
+        const { image, capture } = await this.captureBrowserScreenshotImage(
+          session,
+          metadata,
+          options
+        )
         const imageSize = image.getSize()
         const bytes = image.toPNG()
         const artifactPath = this.resolveScreenshotPath(context.workspaceRoot, options.path)
         const diff = options.compareWithPrevious
           ? this.buildScreenshotDiff(sessionId, image, bytes)
           : undefined
-        const modelImage = this.buildScreenshotModelImage(image, options.includeModelImage)
+        const modelImage = await this.buildScreenshotModelImage(
+          image,
+          options.includeModelImage,
+          capture
+        )
+        const persistedModelImage = modelImage
+          ? await this.writeScreenshotModelImage(context.workspaceRoot, artifactPath.relativePath, modelImage)
+          : null
 
         // 截图落盘而不是只回传 dataUrl，避免大图撑爆 IPC payload。
         await mkdir(dirname(artifactPath.path), { recursive: true })
@@ -340,9 +359,10 @@ class ElectronBrowserRuntime {
           height: imageSize.height,
           bytes: bytes.byteLength,
           capturedAt: Date.now(),
+          capture,
           metadata,
           diff: toOptional(diff ? diff : undefined),
-          modelImage: toOptional(modelImage ? modelImage : undefined),
+          modelImage: toOptional(persistedModelImage ? persistedModelImage : undefined),
         }
       } finally {
         if (shouldClearElementLabels) {
@@ -805,6 +825,33 @@ class ElectronBrowserRuntime {
     }
   }
 
+  private resolveScreenshotFullPageOptions(
+    options: BrowserCaptureScreenshotOptions['fullPage']
+  ): Nullable<{ maxWidth: number; maxHeight: number }> {
+    if (!options) {
+      return null
+    }
+    if (isObject(options) && Object.is(options.enabled, false)) {
+      return null
+    }
+
+    const rawOptions = isObject(options) ? options : {}
+    return {
+      maxWidth: this.clampInteger(
+        rawOptions.maxWidth,
+        320,
+        32_000,
+        DefaultScreenshotFullPageMaxWidth
+      ),
+      maxHeight: this.clampInteger(
+        rawOptions.maxHeight,
+        240,
+        32_000,
+        DefaultScreenshotFullPageMaxHeight
+      ),
+    }
+  }
+
   private resolveScreenshotModelImageOptions(
     options: BrowserCaptureScreenshotOptions['includeModelImage']
   ): Nullable<Required<BrowserScreenshotModelImageOptions>> {
@@ -827,13 +874,156 @@ class ElectronBrowserRuntime {
         DefaultScreenshotModelImageMaxHeight
       ),
       quality: this.clampInteger(rawOptions.quality, 1, 100, DefaultScreenshotModelImageQuality),
+      highlightViewport: !Object.is(rawOptions.highlightViewport, false),
     }
   }
 
-  private buildScreenshotModelImage(
+  private async captureBrowserScreenshotImage(
+    session: BrowserSession,
+    metadata: BrowserScreenshotMetadata,
+    options: BrowserCaptureScreenshotOptions
+  ): Promise<BrowserScreenshotImageCapture> {
+    const fullPageOptions = this.resolveScreenshotFullPageOptions(options.fullPage)
+    if (fullPageOptions) {
+      const fullPageCapture = await this.tryCaptureFullPageScreenshot(
+        session,
+        metadata,
+        fullPageOptions
+      )
+      if (fullPageCapture) {
+        return fullPageCapture
+      }
+    }
+
+    const image = await session.webContents.capturePage()
+    const size = image.getSize()
+    return {
+      image,
+      capture: this.buildViewportCaptureRegion(metadata, size.width, size.height),
+    }
+  }
+
+  private buildViewportCaptureRegion(
+    metadata: BrowserScreenshotMetadata,
+    imageWidth: number,
+    imageHeight: number
+  ): BrowserScreenshotCaptureRegion {
+    return {
+      mode: 'viewport',
+      coordinateSpace: 'page-css-px',
+      x: metadata.scrollX,
+      y: metadata.scrollY,
+      width: Math.max(1, metadata.viewportWidth),
+      height: Math.max(1, metadata.viewportHeight),
+      documentWidth: metadata.documentWidth,
+      documentHeight: metadata.documentHeight,
+      viewport: {
+        x: metadata.scrollX,
+        y: metadata.scrollY,
+        width: Math.max(1, metadata.viewportWidth),
+        height: Math.max(1, metadata.viewportHeight),
+      },
+      clipped: imageWidth <= 0 || imageHeight <= 0,
+    }
+  }
+
+  private async tryCaptureFullPageScreenshot(
+    session: BrowserSession,
+    metadata: BrowserScreenshotMetadata,
+    options: { maxWidth: number; maxHeight: number }
+  ): Promise<Nullable<BrowserScreenshotImageCapture>> {
+    const webContents = session.webContents
+    if (webContents.isDestroyed()) {
+      return null
+    }
+
+    const wasAttached = webContents.debugger.isAttached()
+    try {
+      if (!wasAttached) {
+        webContents.debugger.attach('1.3')
+      }
+
+      const metrics = (await webContents.debugger.sendCommand('Page.getLayoutMetrics')) as {
+        cssContentSize?: { x?: number; y?: number; width?: number; height?: number }
+        contentSize?: { x?: number; y?: number; width?: number; height?: number }
+      }
+      const content = metrics.cssContentSize ?? metrics.contentSize
+      const documentWidth = this.clampInteger(
+        this.readFiniteNumber(content?.width),
+        1,
+        32_000,
+        metadata.documentWidth
+      )
+      const documentHeight = this.clampInteger(
+        this.readFiniteNumber(content?.height),
+        1,
+        32_000,
+        metadata.documentHeight
+      )
+      const captureWidth = Math.min(documentWidth, options.maxWidth)
+      const captureHeight = Math.min(documentHeight, options.maxHeight)
+      const captured = (await webContents.debugger.sendCommand('Page.captureScreenshot', {
+        format: 'png',
+        fromSurface: true,
+        captureBeyondViewport: true,
+        clip: {
+          x: 0,
+          y: 0,
+          width: captureWidth,
+          height: captureHeight,
+          scale: 1,
+        },
+      })) as { data?: string }
+      if (!isString(captured.data) || captured.data.isBlank) {
+        return null
+      }
+
+      const image = electron.nativeImage.createFromBuffer(Buffer.from(captured.data, 'base64'))
+      if (image.isEmpty()) {
+        return null
+      }
+
+      return {
+        image,
+        capture: {
+          mode: 'full-page',
+          coordinateSpace: 'page-css-px',
+          x: 0,
+          y: 0,
+          width: captureWidth,
+          height: captureHeight,
+          documentWidth,
+          documentHeight,
+          viewport: {
+            x: metadata.scrollX,
+            y: metadata.scrollY,
+            width: metadata.viewportWidth,
+            height: metadata.viewportHeight,
+          },
+          clipped: captureWidth < documentWidth || captureHeight < documentHeight,
+        },
+      }
+    } catch (error) {
+      this.log.debug('截取完整浏览器页面失败，回退当前可视区域截图', {
+        error: AppError.from(error).message,
+      })
+      return null
+    } finally {
+      if (!wasAttached && webContents.debugger.isAttached()) {
+        try {
+          webContents.debugger.detach()
+        } catch (error) {
+          this.log.debug('断开浏览器截图调试器失败', { error: AppError.from(error).message })
+        }
+      }
+    }
+  }
+
+  private async buildScreenshotModelImage(
     image: Electron.NativeImage,
-    options: BrowserCaptureScreenshotOptions['includeModelImage']
-  ): Nullable<BrowserScreenshotModelImage> {
+    options: BrowserCaptureScreenshotOptions['includeModelImage'],
+    capture: BrowserScreenshotCaptureRegion
+  ): Promise<Nullable<BrowserScreenshotModelImage>> {
     const modelOptions = this.resolveScreenshotModelImageOptions(options)
     if (!modelOptions) {
       return null
@@ -857,9 +1047,18 @@ class ElectronBrowserRuntime {
             height: targetHeight,
             quality: 'good',
           })
+    const coordinateMap = this.buildScreenshotModelCoordinateMap(
+      capture,
+      targetWidth,
+      targetHeight
+    )
+    const modelImage =
+      modelOptions.highlightViewport && capture.mode === 'full-page'
+        ? await this.applyModelScreenshotViewportOverlay(resizedImage, coordinateMap)
+        : resizedImage
 
     try {
-      const bytes = resizedImage.toJPEG(modelOptions.quality)
+      const bytes = modelImage.toJPEG(modelOptions.quality)
       return {
         data: bytes.toString('base64'),
         mediaType: 'image/jpeg',
@@ -870,12 +1069,13 @@ class ElectronBrowserRuntime {
         sourceHeight,
         scale: targetWidth / sourceWidth,
         quality: modelOptions.quality,
+        coordinateMap,
       }
     } catch (error) {
       this.log.debug('压缩浏览器截图失败，回退 PNG 模型图', {
         error: AppError.from(error).message,
       })
-      const bytes = resizedImage.toPNG()
+      const bytes = modelImage.toPNG()
       return {
         data: bytes.toString('base64'),
         mediaType: 'image/png',
@@ -886,6 +1086,204 @@ class ElectronBrowserRuntime {
         sourceHeight,
         scale: targetWidth / sourceWidth,
         quality: 100,
+        coordinateMap,
+      }
+    }
+  }
+
+  private async writeScreenshotModelImage(
+    workspaceRoot: string,
+    originalRelativePath: string,
+    modelImage: BrowserScreenshotModelImage
+  ): Promise<BrowserScreenshotModelImage> {
+    const extension = modelImage.mediaType === 'image/jpeg' ? 'jpg' : 'png'
+    const originalName = basename(originalRelativePath.replace(/\\/g, '/'))
+    const stem = originalName.replace(/\.[^.]*$/, '') || `screenshot-${Date.now()}`
+    const relativePath = `artifacts/screenshots/model/${stem}-model.${extension}`
+    const path = resolve(workspaceRoot, relativePath)
+
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(path, Buffer.from(modelImage.data, 'base64'))
+
+    return {
+      ...modelImage,
+      path,
+      relativePath,
+    }
+  }
+
+  private buildScreenshotModelCoordinateMap(
+    capture: BrowserScreenshotCaptureRegion,
+    imageWidth: number,
+    imageHeight: number
+  ): NonNullable<BrowserScreenshotModelImage['coordinateMap']> {
+    const pageToImageScaleX = imageWidth / Math.max(1, capture.width)
+    const pageToImageScaleY = imageHeight / Math.max(1, capture.height)
+    const viewportX = this.clampNumber(
+      capture.viewport.x,
+      capture.x,
+      capture.x + capture.width,
+      capture.x
+    )
+    const viewportY = this.clampNumber(
+      capture.viewport.y,
+      capture.y,
+      capture.y + capture.height,
+      capture.y
+    )
+    const viewport = {
+      x: viewportX,
+      y: viewportY,
+      width: Math.max(1, Math.min(capture.viewport.width, capture.x + capture.width - viewportX)),
+      height: Math.max(
+        1,
+        Math.min(capture.viewport.height, capture.y + capture.height - viewportY)
+      ),
+    }
+    const viewportRectInImage = {
+      x: Math.round((viewport.x - capture.x) * pageToImageScaleX),
+      y: Math.round((viewport.y - capture.y) * pageToImageScaleY),
+      width: Math.max(1, Math.round(viewport.width * pageToImageScaleX)),
+      height: Math.max(1, Math.round(viewport.height * pageToImageScaleY)),
+    }
+
+    return {
+      coordinateSpace: 'page-css-px',
+      pageToImageScaleX,
+      pageToImageScaleY,
+      imageToPageScaleX: Math.max(1, capture.width) / imageWidth,
+      imageToPageScaleY: Math.max(1, capture.height) / imageHeight,
+      viewportRectInImage,
+      visibleViewport: {
+        x: capture.viewport.x,
+        y: capture.viewport.y,
+        width: capture.viewport.width,
+        height: capture.viewport.height,
+      },
+    }
+  }
+
+  private async applyModelScreenshotViewportOverlay(
+    image: Electron.NativeImage,
+    coordinateMap: NonNullable<BrowserScreenshotModelImage['coordinateMap']>
+  ): Promise<Electron.NativeImage> {
+    const size = image.getSize()
+    const width = Math.max(1, size.width)
+    const height = Math.max(1, size.height)
+    const viewport = coordinateMap.viewportRectInImage
+    if (
+      viewport.width >= width - 2 &&
+      viewport.height >= height - 2 &&
+      viewport.x <= 1 &&
+      viewport.y <= 1
+    ) {
+      return image
+    }
+
+    const imageDataUrl = image.toDataURL()
+    const viewportStyle = [
+      `left:${viewport.x}px`,
+      `top:${viewport.y}px`,
+      `width:${viewport.width}px`,
+      `height:${viewport.height}px`,
+    ].join(';')
+    const shadeRects = [
+      { left: 0, top: 0, width, height: viewport.y },
+      { left: 0, top: viewport.y + viewport.height, width, height },
+      { left: 0, top: viewport.y, width: viewport.x, height: viewport.height },
+      {
+        left: viewport.x + viewport.width,
+        top: viewport.y,
+        width,
+        height: viewport.height,
+      },
+    ].filter((rect) => rect.width > 0 && rect.height > 0)
+    const shadeMarkup = shadeRects
+      .map(
+        (rect, index) =>
+          `<div class="shade" data-label="${index === 0 ? '当前屏幕外区域' : ''}" style="left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px"></div>`
+      )
+      .join('')
+    const html = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    html, body { width: ${width}px; height: ${height}px; margin: 0; overflow: hidden; background: #fff; }
+    .stage { position: relative; width: ${width}px; height: ${height}px; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .shade { position: absolute; background: rgba(15, 23, 42, 0.16); box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06); }
+    .shade::before {
+      content: attr(data-label);
+      display: block;
+      padding: 6px 8px;
+      color: rgba(15, 23, 42, 0.76);
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 16px;
+    }
+    .viewport {
+      position: absolute;
+      ${viewportStyle};
+      box-sizing: border-box;
+      border: 3px solid #22c55e;
+      box-shadow: 0 0 0 2px rgba(255,255,255,0.9), 0 0 0 9999px rgba(15,23,42,0.04);
+    }
+    .viewport::before {
+      content: "用户当前可视区域";
+      position: absolute;
+      left: 8px;
+      top: 8px;
+      max-width: calc(100% - 16px);
+      padding: 4px 7px;
+      border-radius: 6px;
+      background: rgba(34, 197, 94, 0.94);
+      color: white;
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 16px;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body><div class="stage"><img src="${imageDataUrl}" />${shadeMarkup}<div class="viewport"></div></div></body>
+</html>`
+
+    let windowRef: Nullable<Electron.BrowserWindow> = null
+    try {
+      windowRef = new electron.BrowserWindow({
+        show: false,
+        frame: false,
+        transparent: true,
+        width,
+        height,
+        webPreferences: {
+          backgroundThrottling: false,
+          contextIsolation: true,
+          nodeIntegration: false,
+          sandbox: true,
+        },
+      })
+      await windowRef.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
+      await windowRef.webContents.executeJavaScript(
+        'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))',
+        true
+      )
+      const overlaid = await windowRef.webContents.capturePage({
+        x: 0,
+        y: 0,
+        width,
+        height,
+      })
+      return overlaid.isEmpty() ? image : overlaid
+    } catch (error) {
+      this.log.debug('生成模型截图可视区域标注失败，使用未标注模型图', {
+        error: AppError.from(error).message,
+      })
+      return image
+    } finally {
+      if (windowRef && !windowRef.isDestroyed()) {
+        windowRef.destroy()
       }
     }
   }
@@ -1041,6 +1439,18 @@ class ElectronBrowserRuntime {
       ),
       scrollX: Math.max(0, Math.round(this.readFiniteNumber(pageMetadata.scrollX) ?? 0)),
       scrollY: Math.max(0, Math.round(this.readFiniteNumber(pageMetadata.scrollY) ?? 0)),
+      documentWidth: this.clampInteger(
+        this.readFiniteNumber(pageMetadata.documentWidth),
+        1,
+        32_000,
+        DEFAULT_BROWSER_VIEWPORT.width
+      ),
+      documentHeight: this.clampInteger(
+        this.readFiniteNumber(pageMetadata.documentHeight),
+        1,
+        32_000,
+        DEFAULT_BROWSER_VIEWPORT.height
+      ),
       deviceScaleFactor: this.clampNumber(
         this.readFiniteNumber(pageMetadata.deviceScaleFactor),
         0.1,
@@ -1268,11 +1678,33 @@ class ElectronBrowserRuntime {
   };
   const pointerX = readPointerNumber('x');
   const pointerY = readPointerNumber('y');
+  const root = document.documentElement;
+  const body = document.body;
+  const viewportWidth = Math.max(1, Math.round(window.innerWidth || root.clientWidth || 1));
+  const viewportHeight = Math.max(1, Math.round(window.innerHeight || root.clientHeight || 1));
+  const documentWidth = Math.max(
+    viewportWidth,
+    Math.round(root.scrollWidth || 0),
+    Math.round(root.offsetWidth || 0),
+    Math.round(root.clientWidth || 0),
+    body ? Math.round(body.scrollWidth || 0) : 0,
+    body ? Math.round(body.offsetWidth || 0) : 0
+  );
+  const documentHeight = Math.max(
+    viewportHeight,
+    Math.round(root.scrollHeight || 0),
+    Math.round(root.offsetHeight || 0),
+    Math.round(root.clientHeight || 0),
+    body ? Math.round(body.scrollHeight || 0) : 0,
+    body ? Math.round(body.offsetHeight || 0) : 0
+  );
   return {
-    viewportWidth: Math.max(1, Math.round(window.innerWidth || document.documentElement.clientWidth || 1)),
-    viewportHeight: Math.max(1, Math.round(window.innerHeight || document.documentElement.clientHeight || 1)),
-    scrollX: Math.max(0, Math.round(window.scrollX || document.documentElement.scrollLeft || 0)),
-    scrollY: Math.max(0, Math.round(window.scrollY || document.documentElement.scrollTop || 0)),
+    viewportWidth,
+    viewportHeight,
+    scrollX: Math.max(0, Math.round(window.scrollX || root.scrollLeft || 0)),
+    scrollY: Math.max(0, Math.round(window.scrollY || root.scrollTop || 0)),
+    documentWidth,
+    documentHeight,
     deviceScaleFactor: Number(window.devicePixelRatio) || 1,
     cursor: pointerX === null || pointerY === null ? null : {
       x: Math.round(pointerX),

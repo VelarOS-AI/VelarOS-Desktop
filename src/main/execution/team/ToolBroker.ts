@@ -7,7 +7,6 @@ import {
 } from '@velaros/agent-runtime'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
-import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import { AppError } from '@shared/error'
 import type {
   AgentConfig,
@@ -27,6 +26,7 @@ import { type AgentRoleEngine } from '../../agent/AgentRoleEngine'
 import type { AgentRunner } from '../../agent/AgentRunner'
 import { CodingSessionTracker } from '../../agent/CodingSessionTracker'
 import { type ToolContextBuilder } from '../../agent/context/ToolContext'
+import { resolveRuntimePromptFeatures } from '../../agent/RuntimePromptFeatures'
 import type { ConfigService } from '../../config/Service'
 import type { SelfIterationDomainService } from '../../selfIteration/Domain'
 import type { SystemDomainService } from '../../system/domain/Service'
@@ -342,12 +342,13 @@ class ToolBroker {
     this.workspaceRootService.forkSessionContext(parentSessionId, sessionId, {
       activeRootOverride: workspaceTargetRoot,
     })
+    const browserModeActive = this.workspaceRootService.isBrowserModeActive(
+      browserSessionId ?? sessionId
+    )
     // worker 按目标 workerType 锁定角色。
     const baseResolution = this.roleEngine.resolve({
       lockedRoleId: workerRoleId,
-      browserModeActive: this.workspaceRootService.isBrowserModeActive(
-        browserSessionId ?? sessionId
-      ),
+      browserModeActive,
       hasWorkspaceRoot: this.workspaceRootService.hasActiveProjectRoot(sessionId),
       knownToolNames: this.toolRegistry.names,
       selectedSkillIds: config.selectedSkillIds,
@@ -367,9 +368,13 @@ class ToolBroker {
       enabledToolCategories,
       nextAllowedRoles: [],
     }
+    const workerPromptFeatures = resolveRuntimePromptFeatures({
+      promptFeatures: config.promptFeatures,
+      browserModeActive,
+    })
     const codingSession = new CodingSessionTracker(
       enabledToolCategories,
-      normalizePromptFeatures(config.promptFeatures ?? []),
+      workerPromptFeatures,
       [],
       [],
       {
@@ -381,6 +386,7 @@ class ToolBroker {
       ...config,
       sessionId,
       browserSessionId,
+      promptFeatures: workerPromptFeatures,
     }
 
     // ToolContext 中 query 被禁用，团队 worker 不允许继续派生子代理。

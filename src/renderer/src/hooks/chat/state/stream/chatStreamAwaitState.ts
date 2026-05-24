@@ -35,18 +35,33 @@ function appendAwaitingUserActionCardMessages(
     return session.messages
   }
 
-  return [
-    ...session.messages,
-    {
-      id: genId(),
-      role: 'assistant',
-      blocks: newCards.map((card) => ({
-        type: 'user-action-card',
-        card,
-      })),
-      timestamp: Date.now(),
-    },
-  ]
+  const newCardBlocks = newCards.map((card) => ({
+    type: 'user-action-card' as const,
+    card,
+  }))
+  const lastAssistantMessageIndex = session.messages.findLastIndex(
+    (message) => message.role === 'assistant'
+  )
+  if (lastAssistantMessageIndex < 0) {
+    return [
+      ...session.messages,
+      {
+        id: genId(),
+        role: 'assistant',
+        blocks: newCardBlocks,
+        timestamp: Date.now(),
+      },
+    ]
+  }
+
+  return session.messages.map((message, index) =>
+    index === lastAssistantMessageIndex
+      ? {
+          ...message,
+          blocks: [...message.blocks, ...newCardBlocks],
+        }
+      : message
+  )
 }
 
 export function applyAwaitingConfirmationState(

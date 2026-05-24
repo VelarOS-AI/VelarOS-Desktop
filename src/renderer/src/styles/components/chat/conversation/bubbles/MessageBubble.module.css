@@ -216,7 +216,7 @@
   width: auto;
 }
 
-.toolActivitySummaryRow > .toolActivityDisclosure:has(.toolActivityBodyShellExpanded) {
+.toolActivitySummaryRow > .toolActivityDisclosure:has(.toolActivityBodyShell) {
   flex-basis: 100%;
   width: min(920px, 100%);
 }
@@ -392,6 +392,87 @@
   width: 100%;
   min-width: 0;
   max-width: 100%;
+}
+
+.browserScreenshotGroup {
+  max-width: min(920px, 100%);
+}
+
+.browserScreenshotDevBadge {
+  @apply inline-flex shrink-0 items-center;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.1);
+  color: rgb(37, 99, 235);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 16px;
+  letter-spacing: 0;
+}
+
+.browserScreenshotGrid {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 8px;
+}
+
+.browserScreenshotCard {
+  @apply relative flex min-w-0 flex-col items-stretch justify-end overflow-hidden border p-0 text-left;
+  width: 100%;
+  min-height: 120px;
+  border-color: rgba(15, 15, 15, 0.08);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 8px 24px rgba(15, 15, 15, 0.05);
+  cursor: zoom-in;
+}
+
+.browserScreenshotCard:hover,
+.browserScreenshotCard:focus-visible {
+  background: rgba(255, 255, 255, 0.98);
+  transform: none;
+}
+
+.browserScreenshotCard:focus-visible {
+  outline: 2px solid rgba(37, 99, 235, 0.52);
+  outline-offset: 2px;
+}
+
+.browserScreenshotCard:hover .browserScreenshotImage {
+  transform: scale(1.01);
+}
+
+.browserScreenshotImage {
+  @apply absolute inset-0 block h-full w-full object-contain;
+  transition: transform 160ms ease;
+}
+
+.browserScreenshotMeta {
+  @apply relative z-[1] flex min-w-0 flex-col gap-0.5 px-2.5 py-2;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.92) 28%,
+    rgba(255, 255, 255, 0.98) 100%
+  );
+}
+
+.browserScreenshotName {
+  @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap;
+  color: var(--foreground);
+  font-size: 11px;
+  font-weight: 560;
+  line-height: 16px;
+}
+
+.browserScreenshotStats {
+  @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap;
+  color: var(--foreground-secondary);
+  font-size: 10px;
+  line-height: 14px;
 }
 
 .toolGroupBody {

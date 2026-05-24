@@ -7,22 +7,47 @@
  */
 import type { ReactElement, ReactNode, RefObject } from 'react'
 
+import type { ChatMessage, UserActionCard, UserActionCardResult } from '@shared/types'
 import { ChatComposer, type ChatComposerControl } from '@components/chat/composer/ChatComposer'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type {
   ChatConversationPaneProps,
   ChatConversationState,
 } from '@components/chat/conversation/layout/ChatConversationPane'
-import type { UserActionCard, UserActionCardResult } from '@shared/types'
+import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
 
-interface ChatSessionPaneSurfaceProps {
+type ResolveConfirmationArgs = Parameters<
+  NonNullable<ChatConversationPaneProps['onResolveConfirmation']>
+>
+
+export interface ChatSessionPaneComposerCapabilities {
+  planModePreflightCard?: LooseOptional<UserActionCard>
+  resolvePlanModePreflightCard?: (result: UserActionCardResult) => void
+  restoreMessageToInput: (message: Nullable<ChatMessage>) => Promise<void>
+  submitAwaitingInput: (answer: string) => void | Promise<void>
+}
+
+export interface ChatSessionPaneExecutionCapabilities {
+  dismissStickyDockItem: (itemId: string) => void
+  resolveConfirmation: (...args: ResolveConfirmationArgs) => void | Promise<void>
+  rewindToMessage: (messageId: string) => Promise<Nullable<ChatMessage>>
+  translateThinkingBlock: NonNullable<ChatConversationPaneProps['onTranslateThinkingBlock']>
+}
+
+export interface ChatSessionPaneCapabilities {
+  composer: ChatSessionPaneComposerCapabilities
+  execution: ChatSessionPaneExecutionCapabilities
+}
+
+export interface ChatSessionPaneSurfaceProps {
+  browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
+  capabilities: ChatSessionPaneCapabilities
   composerControl: ChatComposerControl
   composerDensity?: 'default' | 'compact'
   conversation: ChatConversationState
   isLanding: boolean
   landingSideLayout?: 'default' | 'center'
-  preflightUserActionCard?: LooseOptional<UserActionCard>
   showLandingWorkspaceControl?: boolean
   scrollRef: RefObject<Nullable<HTMLDivElement>>
   sessionId: string
@@ -32,25 +57,16 @@ interface ChatSessionPaneSurfaceProps {
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
-  onResolveConfirmation?: ChatConversationPaneProps['onResolveConfirmation']
-  onSubmitInput?: (answer: string) => void | Promise<void>
-  onRewindToMessage?: (messageId: string) => Promise<void>
-  onTranslateThinkingBlock?: (request: {
-    messageId: string
-    blockIndex: number
-    text: string
-  }) => Promise<void>
-  onDismissStickyDockItem?: (itemId: string) => void
-  onResolvePreflightUserActionCard?: (result: UserActionCardResult) => void
 }
 
 export function ChatSessionPaneSurface({
+  browserScreenshotDisplayMode = 'original',
+  capabilities,
   composerControl,
   composerDensity = 'default',
   conversation,
   isLanding,
   landingSideLayout = 'default',
-  preflightUserActionCard,
   showLandingWorkspaceControl = true,
   scrollRef,
   sessionId,
@@ -60,22 +76,17 @@ export function ChatSessionPaneSurface({
   onOpenBrowserLink,
   onOpenFileChange,
   onReviewFileChanges,
-  onResolveConfirmation,
-  onSubmitInput,
-  onRewindToMessage,
-  onTranslateThinkingBlock,
-  onDismissStickyDockItem,
-  onResolvePreflightUserActionCard,
 }: ChatSessionPaneSurfaceProps): ReactElement {
   const composer = <ChatComposer control={composerControl} density={composerDensity} />
 
   return (
     <ChatConversationSurface
       composer={composer}
+      browserScreenshotDisplayMode={browserScreenshotDisplayMode}
       conversation={conversation}
       isLanding={isLanding}
       landingSideLayout={landingSideLayout}
-      preflightUserActionCard={preflightUserActionCard}
+      preflightUserActionCard={capabilities.composer.planModePreflightCard}
       showLandingWorkspaceControl={showLandingWorkspaceControl}
       scrollRef={scrollRef}
       sessionId={sessionId}
@@ -85,12 +96,17 @@ export function ChatSessionPaneSurface({
       onOpenBrowserLink={onOpenBrowserLink}
       onOpenFileChange={onOpenFileChange}
       onReviewFileChanges={onReviewFileChanges}
-      onResolveConfirmation={onResolveConfirmation}
-      onSubmitInput={onSubmitInput}
-      onRewindToMessage={onRewindToMessage}
-      onTranslateThinkingBlock={onTranslateThinkingBlock}
-      onDismissStickyDockItem={onDismissStickyDockItem}
-      onResolvePreflightUserActionCard={onResolvePreflightUserActionCard}
+      onResolveConfirmation={(...args) => {
+        void capabilities.execution.resolveConfirmation(...args)
+      }}
+      onSubmitInput={capabilities.composer.submitAwaitingInput}
+      onRewindToMessage={async (messageId) => {
+        const rewoundMessage = await capabilities.execution.rewindToMessage(messageId)
+        await capabilities.composer.restoreMessageToInput(rewoundMessage)
+      }}
+      onTranslateThinkingBlock={capabilities.execution.translateThinkingBlock}
+      onDismissStickyDockItem={capabilities.execution.dismissStickyDockItem}
+      onResolvePreflightUserActionCard={capabilities.composer.resolvePlanModePreflightCard}
     />
   )
 }

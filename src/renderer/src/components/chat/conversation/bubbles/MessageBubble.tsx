@@ -9,6 +9,7 @@ import type {
 import { AssistantMessageBubble } from '@components/chat/conversation/bubbles/AssistantMessageBubble'
 import { UserMessageBubble } from '@components/chat/conversation/bubbles/UserMessageBubble'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
+import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import {
   areInlineNoticesEqual,
   areRunMarkersEqual,
@@ -17,6 +18,7 @@ import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '@hooks/chat'
 import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 
 interface MessageBubbleProps {
+  browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
   message: ChatMessage
   sessionId: string
   questionMessage?: LooseOptional<ChatMessage>
@@ -60,6 +62,7 @@ function MessageBubbleInner(props: MessageBubbleProps): Nullable<ReactElement> {
   ) : (
     <AssistantMessageBubble
       message={props.message}
+      browserScreenshotDisplayMode={props.browserScreenshotDisplayMode}
       sessionId={props.sessionId}
       questionMessage={props.questionMessage}
       isStreaming={props.isStreaming}
@@ -89,6 +92,7 @@ function areMessageBubblePropsEqual(
 ): boolean {
   return (
     prev.message === next.message &&
+    prev.browserScreenshotDisplayMode === next.browserScreenshotDisplayMode &&
     prev.sessionId === next.sessionId &&
     prev.questionMessage === next.questionMessage &&
     prev.isGuidedInput === next.isGuidedInput &&

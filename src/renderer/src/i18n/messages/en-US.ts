@@ -514,6 +514,8 @@ export const enUSMessages = {
     zoomFailed: 'Zoom failed',
     zoomUnavailable: 'This browser page cannot adjust zoom yet.',
     openScreenshot: 'Open screenshot',
+    screenshotGroup: 'Browser screenshots',
+    screenshotGroupCount: '{count} images',
     screenshotSaved: 'Screenshot saved',
     screenshotFailed: 'Screenshot failed',
     pickElement: 'Pick page element',

@@ -10,6 +10,7 @@ import type {
 } from '@shared/types'
 import { MessageBubble } from '@components/chat/conversation/bubbles/MessageBubble'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
+import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import type {
   ChatMessageRunMarker,
   ChatTurnContextSnapshot,
@@ -17,6 +18,7 @@ import type {
 import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 
 interface ChatTranscriptProps {
+  browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
   messages: ChatMessage[]
   sessionId: string
   className?: string
@@ -52,6 +54,7 @@ interface ChatTranscriptProps {
 }
 
 function ChatTranscript({
+  browserScreenshotDisplayMode = 'original',
   messages,
   sessionId,
   className,
@@ -87,6 +90,7 @@ function ChatTranscript({
         <div className={itemClassName}>
           <MessageBubble
             message={message}
+            browserScreenshotDisplayMode={browserScreenshotDisplayMode}
             sessionId={sessionId}
             questionMessage={toNullable(getQuestionMessage?.(message))}
             isGuidedInput={!!getIsGuidedInput?.(message)}

@@ -245,7 +245,6 @@ class ToolContextBuilder {
       getBrowserContext,
       isBrowserModeActive,
       workspaceRootService: args.workspaceRootService,
-      workspaceDomainService: args.workspaceDomainService,
     })
     const system = this.systemContextHelper.buildSystem({
       sessionId,

@@ -15,6 +15,7 @@ import type {
   ChatConversationPaneProps,
   ChatConversationState,
 } from '@components/chat/conversation/layout/ChatConversationPane'
+import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import type { UserActionCard, UserActionCardResult } from '@shared/types'
 import { ChatLandingPane } from '@components/chat/panes/ChatLandingPane'
 import { useChatConversationPaneLazyLoad } from '@/features/chat/hooks/useChatConversationPaneLazyLoad'
@@ -23,6 +24,7 @@ import { useChatConversationPaneLazyLoad } from '@/features/chat/hooks/useChatCo
 type ChatConversationSurfaceVariant = 'default' | 'side'
 
 interface ChatConversationSurfaceProps {
+  browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
   composer: ReactNode
   conversation: ChatConversationState
   isLanding: boolean
@@ -51,6 +53,7 @@ interface ChatConversationSurfaceProps {
 }
 
 export function ChatConversationSurface({
+  browserScreenshotDisplayMode = 'original',
   composer,
   conversation,
   isLanding,
@@ -92,6 +95,7 @@ export function ChatConversationSurface({
   return ChatConversationPaneComponent ? (
     <ChatConversationPaneComponent
       conversation={conversation}
+      browserScreenshotDisplayMode={browserScreenshotDisplayMode}
       composer={composer}
       preflightUserActionCard={preflightUserActionCard}
       scrollRef={scrollRef}

@@ -1,11 +1,12 @@
 /**
  * Dev Console 页面 model：外部任务观察、内部 AI debug chat、外部指令轨迹与运行账本；布局由 `DevConsolePagePresentation` 消费 context。
  */
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 
 import { normalizeTeamStepCount } from '@shared/constants/steps'
 import { AppError } from '@shared/error'
 import { Result } from '@shared/result'
+import type { ChatPromptFeatureId } from '@shared/types'
 import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChat, useChatConfig } from '@hooks/chat'
 import { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
@@ -40,6 +41,10 @@ import {
 } from '@/features/devConsole/selfIteration/selfIterationVerification'
 import { rendererIpc } from '@/ipc'
 
+const BrowserWorkspacePromptFeatureId = 'browser' satisfies ChatPromptFeatureId
+const BrowserWorkspaceLockedPromptFeatures: ChatPromptFeatureId[] = [BrowserWorkspacePromptFeatureId]
+const EmptyLockedPromptFeatures: ChatPromptFeatureId[] = []
+
 export interface DevConsolePageProps {
   debugOpen?: boolean
   onBrowserLayoutActiveChange?: (active: boolean) => void
@@ -68,6 +73,7 @@ export function useDevConsolePageModel({
   } = chatRuntime
   const { loadOlderMessages, resolveConfirmation, sendMessage, stopStreaming } = chatRuntime
   const { dismissStickyDockItem, restoreContextView, rewindToMessage } = chatRuntime
+  const { translateThinkingBlock } = chatRuntime
   const {
     setSessionAgentExperienceMode,
     setSessionModelSelection,
@@ -127,6 +133,10 @@ export function useDevConsolePageModel({
     isBrowserLayoutActive: workspaceBrowser.browserSurface.isBrowserLayoutActive,
     onBrowserLayoutActiveChange,
   })
+  const isBrowserLayoutActive = workspaceBrowser.browserSurface.isBrowserLayoutActive
+  const lockedPromptFeatures = isBrowserLayoutActive
+    ? BrowserWorkspaceLockedPromptFeatures
+    : EmptyLockedPromptFeatures
   const sendDevConsoleSubmission = async (submission: ChatComposerSubmission): Promise<void> => {
     await sendMessage({
       ...submission,
@@ -146,6 +156,7 @@ export function useDevConsolePageModel({
     isModelSaving,
     isStreaming,
     locale,
+    lockedPromptFeatures,
     manualTestPrompts,
     messages,
     placeholder: t('chat.placeholder'),
@@ -165,6 +176,33 @@ export function useDevConsolePageModel({
     stopStreaming,
     validateBeforeSend,
   })
+  const composerPromptFeatures = composerSurface.control.input.features?.promptFeatures ?? []
+  const setComposerPromptFeatures = composerSurface.control.input.features?.onPromptFeaturesChange
+  const wasBrowserLayoutActiveRef = useRef(isBrowserLayoutActive)
+
+  useEffect(() => {
+    if (!setComposerPromptFeatures) {
+      wasBrowserLayoutActiveRef.current = isBrowserLayoutActive
+      return
+    }
+
+    const hasBrowserPlugin = composerPromptFeatures.includes(BrowserWorkspacePromptFeatureId)
+    if (isBrowserLayoutActive) {
+      if (!hasBrowserPlugin) {
+        setComposerPromptFeatures([...composerPromptFeatures, BrowserWorkspacePromptFeatureId])
+      }
+      wasBrowserLayoutActiveRef.current = true
+      return
+    }
+
+    if (wasBrowserLayoutActiveRef.current && hasBrowserPlugin) {
+      setComposerPromptFeatures(
+        composerPromptFeatures.filter((feature) => feature !== BrowserWorkspacePromptFeatureId)
+      )
+    }
+
+    wasBrowserLayoutActiveRef.current = false
+  }, [composerPromptFeatures, isBrowserLayoutActive, setComposerPromptFeatures])
   const conversation = useChatConversationViewModel({
     activeWorkspaceRoot: toNullable(workspaceBrowser.workspaceOverview?.activeWorkspaceRoot),
     billingModel: {
@@ -425,6 +463,7 @@ export function useDevConsolePageModel({
       conversation,
       resolveConfirmation,
       rewindToMessage,
+      translateThinkingBlock,
       restoreContextView,
       dismissStickyDockItem,
     },

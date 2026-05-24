@@ -397,28 +397,17 @@ function MemoryAssistantSessionPanel(): ReactElement {
       </div>
       <div className={styles.assistantChatFrame}>
         <ChatSessionPaneSurface
+          capabilities={{ composer, execution }}
           composerControl={composer.control}
           composerDensity="compact"
           conversation={conversation.conversationState}
           isLanding={conversation.isLanding}
           landingSideLayout="center"
-          preflightUserActionCard={composer.planModePreflightCard}
           scrollRef={conversation.scrollRef}
           sessionId={session.id}
           showLandingWorkspaceControl={false}
           workspaceVersion={session.workspaceVersion}
           variant="side"
-          onResolveConfirmation={(approved, rejectionMessage, options) => {
-            void execution.resolveConfirmation(approved, rejectionMessage, options)
-          }}
-          onSubmitInput={composer.submitAwaitingInput}
-          onRewindToMessage={async (messageId) => {
-            const rewoundMessage = await execution.rewindToMessage(messageId)
-            await composer.restoreMessageToInput(rewoundMessage)
-          }}
-          onTranslateThinkingBlock={execution.translateThinkingBlock}
-          onDismissStickyDockItem={execution.dismissStickyDockItem}
-          onResolvePreflightUserActionCard={composer.resolvePlanModePreflightCard}
         />
       </div>
     </div>

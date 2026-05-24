@@ -1,7 +1,8 @@
 import { AppError } from '@shared/error'
 
+import { createBrowserWorkspaceFileAccess } from '../../browser/BrowserWorkspaceFileAccess'
 import type { ToolBrowserApi, ToolBrowserRuntimeApi } from '../../tools/ToolTypes'
-import type { WorkspaceDomainService, WorkspaceRootService } from '../../workspace/domain'
+import type { WorkspaceRootService } from '../../workspace/domain'
 
 interface BuildBrowserToolContextArgs {
   abortSignal: AbortSignal
@@ -10,7 +11,6 @@ interface BuildBrowserToolContextArgs {
   getBrowserContext: ToolBrowserApi['getContext']
   isBrowserModeActive: ToolBrowserApi['isActive']
   workspaceRootService: WorkspaceRootService
-  workspaceDomainService: WorkspaceDomainService
 }
 
 /**
@@ -22,8 +22,8 @@ interface BuildBrowserToolContextArgs {
  * 设计要点：
  *  - 所有需要打开浏览器的方法都经过 `runWithActiveBrowserRuntime` 校验：
  *    必须存在 browserRuntime 且已 enterSite，否则抛 BROWSER_NOT_ACTIVE，避免空指针。
- *  - 浏览器内的“workspace 操作”（listFiles / readFile / runVerification 等）会重定向到
- *    BrowserSiteContext.workspaceRoot 下的隔离工作区，不影响主 IDE 工作区。
+ *  - 浏览器 artifact 文件（listFiles / readFile / writeFile）直接限制在
+ *    BrowserSiteContext.workspaceRoot 下，不走 workspace edit kernel。
  *  - leaveSite 会先关 session 再清 workspace context，顺序不能反，否则会出现 session 已关但 context 仍引用的问题。
  */
 class BrowserToolContext {
@@ -192,41 +192,21 @@ class BrowserToolContext {
         this.runWithActiveBrowserRuntime(args, (browserContext) =>
           args.browserRuntime!.getPageState(args.browserSessionId, browserContext, args.abortSignal)
         ),
-      listFiles: (options) =>
-        this.runInActiveBrowserWorkspace(args, () =>
-          args.workspaceDomainService.listFiles(options)
-        ),
+      listFiles: (options) => this.getBrowserFileAccess(args).listFiles(options),
       readFile: (path, startLine, endLine, maxChars) =>
-        this.runInActiveBrowserWorkspace(args, () =>
-          args.workspaceDomainService.readFile(
-            path,
-            startLine,
-            endLine,
-            maxChars,
-            args.browserSessionId
-          )
-        ),
+        this.getBrowserFileAccess(args).readFile(path, startLine, endLine, maxChars),
       writeFile: (path, content, options) =>
-        this.runInActiveBrowserWorkspace(args, () =>
-          args.workspaceDomainService.writeFile(path, content, options, args.browserSessionId)
-        ),
+        this.getBrowserFileAccess(args).writeFile(path, content, options),
     }
   }
 
-  private async runInActiveBrowserWorkspace<T>(
-    args: BuildBrowserToolContextArgs,
-    action: () => Promise<T>
-  ): Promise<T> {
+  private getBrowserFileAccess(args: BuildBrowserToolContextArgs) {
     const browserContext = args.workspaceRootService.getBrowserSiteContext(args.browserSessionId)
     if (!browserContext) {
       throw new AppError('VALIDATION', '当前还没有激活浏览器网站工作区。')
     }
 
-    return args.workspaceRootService.runWithBrowserWorkspace(
-      args.browserSessionId,
-      browserContext.url,
-      async () => action()
-    )
+    return createBrowserWorkspaceFileAccess(browserContext.workspaceRoot)
   }
 
   private async runWithActiveBrowserRuntime<T>(

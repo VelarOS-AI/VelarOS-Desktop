@@ -1,6 +1,5 @@
 import type { ModelMessage } from 'ai'
 
-import { AllToolCategories } from '@velaros/core/constants/toolCategories'
 import {
   type IntentClassifier,
   PlanApproval,
@@ -11,8 +10,8 @@ import {
   WorkerInstructions,
   type WriteLeaseCoordinator,
 } from '@velaros/agent-runtime'
+import { AllToolCategories } from '@velaros/core/constants/toolCategories'
 
-import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import { AppError } from '@shared/error'
 import type {
   AgentConfig,
@@ -24,6 +23,7 @@ import type {
 import { ChatRuntimeEvents } from '@shared/types'
 
 import { CodingSessionTracker } from '../../agent/CodingSessionTracker'
+import { resolveRuntimePromptFeatures } from '../../agent/RuntimePromptFeatures'
 import type { ConfigService } from '../../config/Service'
 import type { WorkspaceRootService } from '../../workspace/domain'
 import { type ExecutionService } from '../domain/ExecutionService'
@@ -171,10 +171,13 @@ class TeamExecutionService {
     )
     const thinkingDepth = params.config.thinkingDepth ?? systemConfig.thinkingDepth
     const teamMaxSteps = params.config.maxSteps ?? systemConfig.teamMaxSteps
+    const browserModeActive = this.workspaceRootService.isBrowserModeActive(params.sourceSessionId)
     const hasWorkspaceRoot =
-      this.workspaceRootService.hasActiveProjectRoot(params.sourceSessionId) &&
-      !this.workspaceRootService.isBrowserModeActive(params.sourceSessionId)
-    let initialPromptFeatures = normalizePromptFeatures(params.config.promptFeatures ?? [])
+      this.workspaceRootService.hasActiveProjectRoot(params.sourceSessionId) && !browserModeActive
+    let initialPromptFeatures = resolveRuntimePromptFeatures({
+      promptFeatures: params.config.promptFeatures,
+      browserModeActive,
+    })
     let browserPluginEnabled = initialPromptFeatures.includes('browser')
     const rawIntent = this.intentClassifier.classify(params.messages, { hasWorkspaceRoot })
     let intent = browserPluginEnabled ? rawIntent : { ...rawIntent, needsBrowser: false }
@@ -197,6 +200,7 @@ class TeamExecutionService {
           ...params.config,
           thinkingDepth,
           sessionId: execution.sourceSessionId,
+          promptFeatures: initialPromptFeatures,
           abortController,
           execution: executionApi,
         }
@@ -219,7 +223,10 @@ class TeamExecutionService {
               return
             }
 
-            initialPromptFeatures = normalizePromptFeatures([...initialPromptFeatures, 'browser'])
+            initialPromptFeatures = resolveRuntimePromptFeatures({
+              promptFeatures: [...initialPromptFeatures, 'browser'],
+              browserModeActive: true,
+            })
             browserPluginEnabled = true
             intent = rawIntent
             codingSession.enableToolCategories(['browser'], '用户确认开启浏览器插件')

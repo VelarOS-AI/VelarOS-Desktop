@@ -86,7 +86,6 @@ class SystemService {
     this.browserService = new SystemBrowserService(
       systemDomainService,
       workspaceRootService,
-      workspaceDomainService,
       browserRuntime
     )
     this.workspaceGitService = new WorkspaceGitService(

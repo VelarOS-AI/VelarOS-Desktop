@@ -27,6 +27,7 @@ import {
 } from '@velaros/ui-foundation'
 import { ActionCard, ActionCardIconButton } from '@velaros/ui-velar'
 
+import { normalizePromptFeatures as normalizeKnownPromptFeatures } from '@shared/constants/promptFeatures'
 import type {
   ChatPromptFeatureId,
   ContentBlock,
@@ -40,7 +41,6 @@ import type {
   UserActionFormFieldType,
   UserActionFormValue,
 } from '@shared/types'
-import { normalizePromptFeatures as normalizeKnownPromptFeatures } from '@shared/constants/promptFeatures'
 import { useTimerScope } from '@hooks/generic'
 import { useI18n } from '@/i18n'
 
@@ -321,7 +321,7 @@ function shouldDisableAfterCompletion(
   card: Extract<ContentBlock, { type: 'user-action-card' }>['card'],
   action: UserActionCardAction
 ): boolean {
-  return !!action.disableAfterClick || (action.kind === 'enable_prompt_features' && card.blocking)
+  return card.blocking || !!action.disableAfterClick
 }
 
 function buildActionCompletionKey(
@@ -682,7 +682,7 @@ export function UserActionCard({
     buildInitialFormValues(card.form)
   )
   const [formErrors, setFormErrors] = useState<FormErrors>({})
-  const [hidden, setHidden] = useState(false)
+  const [settled, setSettled] = useState(false)
   const completedActionKeyRef = useRef(completedActionKey)
   const pendingActionKeyRef = useRef<Nullable<string>>(pendingActionKey)
   const timeoutRemainingMsRef = useRef<Nullable<number>>(null)
@@ -711,9 +711,10 @@ export function UserActionCard({
     setInputValue('')
     setFormValues(buildInitialFormValues(card.form))
     setFormErrors({})
-    setHidden(false)
     setTimeoutPaused(false)
-    settledRef.current = !!nextCompletedActionKey
+    const hasSettledAction = !!nextCompletedActionKey
+    settledRef.current = hasSettledAction
+    setSettled(hasSettledAction)
   }, [actionEntries, card])
 
   useEffect(() => {
@@ -747,14 +748,13 @@ export function UserActionCard({
       }
       timeoutRemainingMsRef.current = 0
       settledRef.current = true
-      setHidden(true)
+      setSettled(true)
       void onActionComplete?.({
         actionKind: 'timeout',
         approved: false,
         message: '用户动作卡片超时未处理。',
         timedOut: true,
       })
-      onDismiss?.()
     })
 
     return () => {
@@ -766,7 +766,7 @@ export function UserActionCard({
       }
       timeoutStartedAtRef.current = null
     }
-  }, [card.id, effectiveTimeoutMs, timeoutPaused, onActionComplete, onDismiss, timers])
+  }, [card.id, effectiveTimeoutMs, timeoutPaused, onActionComplete, timers])
 
   const finishAction = (entry: UserActionEntry, resolution: UserActionResolution): void => {
     if (shouldDisableAfterCompletion(card, entry.action)) {
@@ -778,19 +778,17 @@ export function UserActionCard({
     setInputValue('')
     setFormErrors({})
     settledRef.current = true
+    setSettled(true)
 
     void Promise.resolve(onActionComplete?.(resolution)).finally(() => {
       pendingActionKeyRef.current = null
       setPendingActionKey(null)
-      if (resolution.actionKind === 'reject') {
-        onDismiss?.()
-      }
     })
   }
 
   const submitAction = (entry: UserActionEntry, message?: string): void => {
     const { action } = entry
-    if (disabled || pendingActionKeyRef.current) {
+    if (disabled || settledRef.current || pendingActionKeyRef.current) {
       return
     }
 
@@ -880,10 +878,6 @@ export function UserActionCard({
     return inputValue.trim().isBlank
   }
 
-  if (hidden) {
-    return null
-  }
-
   return (
     <div
       className={styles.cardFrame}
@@ -909,6 +903,7 @@ export function UserActionCard({
                     : action.label
                 const buttonDisabled =
                   disabled ||
+                  settled ||
                   !!pendingActionKey ||
                   (action.kind === 'enable_prompt_features' &&
                     normalizePromptFeatures(action.promptFeatures).isEmpty) ||
@@ -951,7 +946,7 @@ export function UserActionCard({
             form={card.form}
             values={formValues}
             errors={formErrors}
-            disabled={disabled || !!pendingActionKey || !!completedActionKey}
+            disabled={disabled || settled || !!pendingActionKey || !!completedActionKey}
             onChange={(fieldId, value) => {
               setFormValues((current) => ({
                 ...current,
@@ -973,6 +968,7 @@ export function UserActionCard({
             <Input
               size="sm"
               className={styles.inputLine}
+              disabled={settled || !!pendingActionKey}
               value={inputValue}
               maxLength={
                 activeInputEntry.action.kind === 'submit_input' ||
@@ -1000,6 +996,7 @@ export function UserActionCard({
                 size="sm"
                 variant="ghost"
                 className={styles.inputTextButton}
+                disabled={settled || !!pendingActionKey}
                 onClick={() => {
                   setInputActionKey(null)
                   setInputValue('')
@@ -1011,7 +1008,7 @@ export function UserActionCard({
                 size="sm"
                 variant={activeInputEntry.action.kind === 'reject' ? 'destructiveGhost' : 'ghost'}
                 className={styles.inputTextButton}
-                disabled={!!pendingActionKey || isInputSubmitDisabled(activeInputEntry)}
+                disabled={settled || !!pendingActionKey || isInputSubmitDisabled(activeInputEntry)}
                 onClick={() => submitAction(activeInputEntry, inputValue)}
               >
                 {getTextActionLabel(activeInputEntry.action, t)}

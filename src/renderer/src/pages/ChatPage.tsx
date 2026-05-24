@@ -55,27 +55,16 @@ function ChatPage({
   const chatPaneVariant = isBrowserLayoutActive ? 'side' : 'default'
   const chatPane = (
     <ChatSessionPaneSurface
+      capabilities={{ composer, execution }}
       composerControl={composerControl}
       composerDensity={chromeState.browserChatPopoutOpen ? 'compact' : 'default'}
       conversation={conversation.conversationState}
       isLanding={conversation.isLanding}
-      preflightUserActionCard={composer.planModePreflightCard}
       scrollRef={conversation.scrollRef}
       sessionId={session.id}
       workspaceVersion={session.workspaceVersion}
       variant={chatPaneVariant}
       onOpenBrowserLink={browserWorkspace.openBrowserLink}
-      onResolveConfirmation={(approved, rejectionMessage, options) => {
-        void execution.resolveConfirmation(approved, rejectionMessage, options)
-      }}
-      onSubmitInput={composer.submitAwaitingInput}
-      onRewindToMessage={async (messageId) => {
-        const rewoundMessage = await execution.rewindToMessage(messageId)
-        await composer.restoreMessageToInput(rewoundMessage)
-      }}
-      onTranslateThinkingBlock={execution.translateThinkingBlock}
-      onDismissStickyDockItem={execution.dismissStickyDockItem}
-      onResolvePreflightUserActionCard={composer.resolvePlanModePreflightCard}
     />
   )
   const debugPane = debug.open ? (

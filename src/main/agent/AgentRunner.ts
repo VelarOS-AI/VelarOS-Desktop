@@ -11,7 +11,6 @@ import {
 import { createOrchestratorRuntimeState } from '@velaros/agent-runtime'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
-import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import { isRunProfileExperimentalFeatureAllowed } from '@shared/constants/runProfiles'
 import { AppError } from '@shared/error'
 import type { ToolCategoryId } from '@shared/types'
@@ -43,6 +42,7 @@ import type {
   AgentRunnerInfrastructure,
 } from './AgentRunnerTypes'
 import { CodingSessionTracker } from './CodingSessionTracker'
+import { resolveRuntimePromptFeatures } from './RuntimePromptFeatures'
 
 /**
  * 主进程侧的智能体宿主装配入口。
@@ -171,11 +171,14 @@ class AgentRunner {
   ): Promise<void> {
     // TODO[主链路-24]: solo 模式先建立 session 上下文、角色/工具能力和 ToolContext，然后把 history 交给 SoloStreamLoop。
     return this.workspaceRootService.runWithSessionContext(sessionId, async () => {
-      // promptFeatures 会打开额外工具类别，例如 browser/workspace/office 等能力。
-      const requestedPromptFeatures = normalizePromptFeatures(config.promptFeatures ?? [])
+      const browserModeActive = this.workspaceRootService.isBrowserModeActive(sessionId)
+      // promptFeatures 会打开额外工具类别；运行态事实（如 browser mode）在这里统一补齐。
+      const requestedPromptFeatures = resolveRuntimePromptFeatures({
+        promptFeatures: config.promptFeatures,
+        browserModeActive,
+      })
       const hasProjectWorkspace =
-        this.workspaceRootService.hasActiveProjectRoot(sessionId) &&
-        !this.workspaceRootService.isBrowserModeActive(sessionId)
+        this.workspaceRootService.hasActiveProjectRoot(sessionId) && !browserModeActive
       const thinkingDepth = config.thinkingDepth ?? systemConfig.thinkingDepth
       const tinyRunProfileRequested = config.runProfile === 'tiny'
       const surfaceProfile = AgentSurfaceRegistry.resolve({
@@ -220,7 +223,7 @@ class AgentRunner {
           : undefined
       // profile resolution 决定 solo 模式允许暴露给模型的工具和角色提示。
       const resolution = this.soloModeProfile.resolve({
-        browserModeActive: this.workspaceRootService.isBrowserModeActive(sessionId),
+        browserModeActive,
         knownToolNames: this.toolRegistry.names,
         hasWorkspaceRoot: hasProjectWorkspace,
         selectedSkillIds: config.selectedSkillIds,

@@ -58,6 +58,9 @@ class TurnHistory {
     executor: AgentTurnToolExecutor
   ): Promise<void> {
     const toolResults = await executor.collectAll()
+    const latestModelImageToolCallId = [...toolResults]
+      .reverse()
+      .find((result) => !!result.modelImage)?.toolCallId
     history.push({
       role: 'tool',
       content: toolResults.map((result) => ({
@@ -76,7 +79,7 @@ class TurnHistory {
                 result.args
               ),
             }
-          : result.modelImage
+          : result.modelImage && result.toolCallId === latestModelImageToolCallId
             ? {
                 type: 'content' as const,
                 value: [

@@ -26,9 +26,9 @@ function createCard(overrides: Partial<UserActionCard> = {}): UserActionCard {
   }
 }
 
-test('shouldRenderUserActionCard hides inactive blocking cards', () => {
-  assert.equal(shouldRenderUserActionCard(createCard(), []), false)
-  assert.equal(shouldRenderUserActionCard(createCard(), ['other-card']), false)
+test('shouldRenderUserActionCard keeps inactive blocking cards visible', () => {
+  assert.equal(shouldRenderUserActionCard(createCard(), []), true)
+  assert.equal(shouldRenderUserActionCard(createCard(), ['other-card']), true)
   assert.equal(shouldRenderUserActionCard(createCard(), ['card-browser']), true)
 })
 

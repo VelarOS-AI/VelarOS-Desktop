@@ -32,6 +32,7 @@ function WorkbenchChatSessionPanel({
 
   return (
     <ChatSessionPaneSurface
+      capabilities={{ composer, execution }}
       composerControl={composer.control}
       composerDensity="compact"
       conversation={conversation.conversationState}
@@ -44,15 +45,6 @@ function WorkbenchChatSessionPanel({
       variant="side"
       onOpenFileChange={onOpenFileChange}
       onReviewFileChanges={onReviewFileChanges}
-      onResolveConfirmation={(approved, rejectionMessage, options) => {
-        void execution.resolveConfirmation(approved, rejectionMessage, options)
-      }}
-      onSubmitInput={composer.submitAwaitingInput}
-      onRewindToMessage={async (messageId) => {
-        const rewoundMessage = await execution.rewindToMessage(messageId)
-        await composer.restoreMessageToInput(rewoundMessage)
-      }}
-      onDismissStickyDockItem={execution.dismissStickyDockItem}
     />
   )
 }

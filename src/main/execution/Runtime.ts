@@ -106,7 +106,6 @@ function createExecutionRuntime(
   const browserRuntime = new ElectronBrowserRuntime()
   const browserAutoSnapshotService = new BrowserAutoSnapshotService(
     workspaceRuntime.workspaceRootService,
-    workspaceRuntime.workspaceDomainService,
     browserRuntime
   )
   // 浏览器会话状态会反向写入 workspaceRootService，系统概览再广播给 renderer。

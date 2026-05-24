@@ -64,7 +64,10 @@ export function ToolActivityDisclosure({
       </button>
       {isMounted && (
         <div
-          className={cx('toolActivityBodyShell', isVisible && 'toolActivityBodyShellExpanded')}
+          className={cx(
+            'toolActivityBodyShell',
+            expanded && isVisible && 'toolActivityBodyShellExpanded'
+          )}
           aria-hidden={!isVisible}
         >
           <div className={styles.toolActivityBodyFrame}>

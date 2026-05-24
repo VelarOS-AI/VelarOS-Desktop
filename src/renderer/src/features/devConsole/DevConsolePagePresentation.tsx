@@ -62,8 +62,6 @@ export function DevConsolePagePresentation(): ReactElement {
   const composerFiles = composerControl.input.attachments.files
   const { isAwaitingInteraction } = composerModel
   const currentSession = chat.currentSession
-  const resolveConfirmation = chat.resolveConfirmation
-  const rewindToMessage = chat.rewindToMessage
   const restoreContextView = chat.restoreContextView
   const turnContexts = chat.turnContexts
   const {
@@ -226,6 +224,8 @@ export function DevConsolePagePresentation(): ReactElement {
   ) : null
   const devChatPane = (
     <ChatSessionPaneSurface
+      browserScreenshotDisplayMode="model-debug"
+      capabilities={{ composer: composerModel, execution: chat }}
       composerControl={devComposerControl}
       composerDensity={browser.chrome.browserChatPopoutOpen ? 'compact' : 'default'}
       conversation={chat.conversation.conversationState}
@@ -236,15 +236,6 @@ export function DevConsolePagePresentation(): ReactElement {
       workspaceVersion={currentSession.workspaceVersion}
       variant={browser.workspace.isBrowserLayoutActive ? 'side' : 'default'}
       onOpenBrowserLink={browser.workspace.openBrowserLink}
-      onResolveConfirmation={(approved, rejectionMessage, options) => {
-        void resolveConfirmation(approved, rejectionMessage, options)
-      }}
-      onSubmitInput={composerModel.submitAwaitingInput}
-      onRewindToMessage={async (messageId) => {
-        const rewoundMessage = await rewindToMessage(messageId)
-        await composerModel.restoreMessageToInput(rewoundMessage)
-      }}
-      onDismissStickyDockItem={chat.dismissStickyDockItem}
     />
   )
   const backgroundConsoleOverlay = backgroundConsoleOpen ? (

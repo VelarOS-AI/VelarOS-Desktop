@@ -78,11 +78,11 @@ const MaxModelHistoryToolResultsSerializedLength = 280_000
  * 无论 budget 多紧张，最新的这几条结果都保持完整，确保 Agent 能看到刚执行的工具输出。
  */
 const MinRecentToolResultsToProtect = 20
-const MaxRecentToolResultContentImagesToKeep = 4
+const MaxRecentToolResultContentImagesToKeep = 1
 const HistoricalImagePlaceholder = '[historical image omitted before provider replay]'
 const HistoricalFilePlaceholder = '[historical file omitted before provider replay]'
 const HistoricalToolImagePlaceholder =
-  '[historical browser screenshot omitted before provider replay]'
+  '[historical browser screenshot image omitted before provider replay; use the automaticScreenshot.path or automaticScreenshot.relativePath in this tool result instead]'
 const EmptyResponseReplayPrefixes = ['模型返回了空响应。', 'Model returned an empty response.']
 
 function stringifyForComparison(value: unknown): string {

@@ -393,9 +393,16 @@ export interface BrowserCaptureScreenshotOptions {
   height?: number
   waitForNetworkIdle?: boolean | number
   waitForDomStable?: boolean | BrowserDomStabilityOptions
+  fullPage?: boolean | BrowserScreenshotFullPageOptions
   includeModelImage?: boolean | BrowserScreenshotModelImageOptions
   annotateElements?: boolean | BrowserScreenshotElementLabelOptions
   compareWithPrevious?: boolean
+}
+
+export interface BrowserScreenshotFullPageOptions {
+  enabled?: boolean
+  maxWidth?: number
+  maxHeight?: number
 }
 
 export interface BrowserDomStabilityOptions {
@@ -415,6 +422,7 @@ export interface BrowserScreenshotModelImageOptions {
   maxWidth?: number
   maxHeight?: number
   quality?: number
+  highlightViewport?: boolean
 }
 
 export interface BrowserScreenshotElementLabelOptions {
@@ -451,6 +459,8 @@ export interface BrowserScreenshotMetadata {
   viewportHeight: number
   scrollX: number
   scrollY: number
+  documentWidth: number
+  documentHeight: number
   deviceScaleFactor: number
   zoomFactor: number
   cursor: Nullable<{
@@ -477,6 +487,8 @@ export interface BrowserScreenshotDiff {
 export interface BrowserScreenshotModelImage {
   data: string
   mediaType: 'image/jpeg' | 'image/png'
+  path?: string
+  relativePath?: string
   width: number
   height: number
   bytes: number
@@ -484,6 +496,33 @@ export interface BrowserScreenshotModelImage {
   sourceHeight: number
   scale: number
   quality: number
+  coordinateMap?: BrowserScreenshotModelCoordinateMap
+}
+
+export interface BrowserScreenshotRect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface BrowserScreenshotCaptureRegion extends BrowserScreenshotRect {
+  mode: 'viewport' | 'full-page'
+  coordinateSpace: 'page-css-px'
+  documentWidth: number
+  documentHeight: number
+  viewport: BrowserScreenshotRect
+  clipped: boolean
+}
+
+export interface BrowserScreenshotModelCoordinateMap {
+  coordinateSpace: 'page-css-px'
+  pageToImageScaleX: number
+  pageToImageScaleY: number
+  imageToPageScaleX: number
+  imageToPageScaleY: number
+  viewportRectInImage: BrowserScreenshotRect
+  visibleViewport: BrowserScreenshotRect
 }
 
 export interface BrowserScreenshotArtifact {
@@ -494,6 +533,7 @@ export interface BrowserScreenshotArtifact {
   height: number
   bytes: number
   capturedAt: number
+  capture?: BrowserScreenshotCaptureRegion
   metadata?: BrowserScreenshotMetadata
   diff?: BrowserScreenshotDiff
   modelImage?: BrowserScreenshotModelImage

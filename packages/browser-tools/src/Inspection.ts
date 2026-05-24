@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import type { BrowserElementQueryResult, BrowserPageDiagnostics } from '@velaros/core/types'
+import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreenshotPolicy'
 import { requiredResultLimit } from '@velaros/core/utils/ToolInputBounds'
 
 import {
@@ -162,12 +163,13 @@ const browserCaptureScreenshot: VelaTool<{
   height?: number
   waitForNetworkIdle?: boolean | number
   waitForDomStable?: boolean | { stableFrames?: number; sampleIntervalMs?: number; maxWaitMs?: number }
+  fullPage?: boolean | { enabled?: boolean; maxWidth?: number; maxHeight?: number }
   annotateElements?: boolean | { enabled?: boolean; maxElements?: number }
   compareWithPrevious?: boolean
 }> = {
   description:
-    '截取当前浏览器页面的可视区域并保存到当前网站浏览器工作区。' +
-    '返回截图绝对路径和相对路径，适合做视觉检查、调试和产物归档。',
+    '截取当前浏览器页面并保存到当前网站浏览器工作区；可截取完整页面可渲染范围。' +
+    '返回截图绝对路径、相对路径和坐标映射元数据，适合做视觉检查、调试和产物归档。',
   schema: z.object({
     path: z
       .string()
@@ -192,6 +194,17 @@ const browserCaptureScreenshot: VelaTool<{
       ])
       .optional()
       .describe('截图前等待 DOM/layout 连续多帧稳定，适合 SPA、动画和骨架屏。'),
+    fullPage: z
+      .union([
+        z.boolean(),
+        z.object({
+          enabled: z.boolean().optional(),
+          maxWidth: z.number().int().min(320).max(32000).optional(),
+          maxHeight: z.number().int().min(240).max(32000).optional(),
+        }),
+      ])
+      .optional()
+      .describe('是否截取完整页面可渲染范围；模型自动截图默认开启。'),
     annotateElements: z
       .union([
         z.boolean(),
@@ -215,6 +228,7 @@ const browserCaptureScreenshot: VelaTool<{
       height,
       waitForNetworkIdle,
       waitForDomStable,
+      fullPage,
       annotateElements,
       compareWithPrevious,
     },
@@ -224,15 +238,19 @@ const browserCaptureScreenshot: VelaTool<{
     // 截图会写入站点工作区，因此需要 screen:capture 与 fs:write 权限。
     requireActiveBrowserSite(ctx)
 
-    return ctx.browser.captureScreenshot({
+    return ctx.browser.captureScreenshot(
+      buildBrowserScreenshotOptions({
       path,
       width,
       height,
       waitForNetworkIdle,
       waitForDomStable,
+      fullPage,
       annotateElements,
       compareWithPrevious,
+      modelFacing: true,
     })
+    )
   },
 }
 
