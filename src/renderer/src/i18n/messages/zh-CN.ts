@@ -2511,6 +2511,7 @@ export const zhCNMessages = {
       browser_rerun_recipe_from_run: '重跑浏览器流程',
       request_confirmation: '请求确认',
       suggest_system_tool_install: '建议安装系统工具',
+      wait_for_observation: '等待观察结果',
       save_memory: '保存记忆',
       search_memories: '搜索记忆',
       get_memory: '读取记忆',
@@ -2674,6 +2675,8 @@ export const zhCNMessages = {
       request_confirmation: '向用户请求一次明确确认，并暂停执行等待结果。',
       suggest_system_tool_install:
         '提交系统工具安装申请；用户同意后执行安装命令，并把安装结果回给模型。',
+      wait_for_observation:
+        '短暂停顿并等待一个有界、可观察的条件，例如后台输出、端口、HTTP 就绪、文件变化或浏览器页面状态。',
       save_memory: '把可长期复用的信息保存到记忆库中。',
       search_memories: '在记忆库中搜索与当前任务相关的信息。',
       get_memory: '按 id 读取一条记忆的完整内容。',

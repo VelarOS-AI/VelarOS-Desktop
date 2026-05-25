@@ -2609,6 +2609,7 @@ export const enUSMessages = {
       browser_rerun_recipe_from_run: 'Rerun browser recipe',
       request_confirmation: 'Request confirmation',
       suggest_system_tool_install: 'Suggest tool install',
+      wait_for_observation: 'Wait for observation',
       save_memory: 'Save memory',
       search_memories: 'Search memories',
       get_memory: 'Get memory',
@@ -2797,6 +2798,8 @@ export const enUSMessages = {
       request_confirmation: 'Ask the user for an explicit confirmation and pause execution.',
       suggest_system_tool_install:
         'Submit a system-tool install request; if approved, run the install command and return the result to the model.',
+      wait_for_observation:
+        'Pause briefly for a bounded, observable condition such as background output, a port, HTTP readiness, a file change, or browser page state.',
       save_memory: 'Save reusable information into the memory store.',
       search_memories: 'Search the memory store for information relevant to the current task.',
       get_memory: 'Read the full content of a memory by id.',

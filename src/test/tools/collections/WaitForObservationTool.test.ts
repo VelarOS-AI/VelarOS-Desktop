@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict'
+
+import { test } from 'bun:test'
+
+import { builtinTools } from '../../../main/tools/collections/builtin/Collection'
+import { waitForObservation } from '../../../main/tools/collections/builtin/WaitForObservation'
+import type { SystemBackgroundTaskRecord } from '../../../shared/types'
+
+function backgroundTask(overrides: Partial<SystemBackgroundTaskRecord>): SystemBackgroundTaskRecord {
+  return {
+    id: 'task-1',
+    runId: 'run-1',
+    scope: 'workspace',
+    command: 'bun run dev',
+    cwd: '/project',
+    pid: 123,
+    logPath: null,
+    ports: [],
+    reason: null,
+    terminateCommand: null,
+    forceTerminateCommand: null,
+    fallbackTerminateCommand: null,
+    requested: true,
+    autoStarted: false,
+    startedAt: Date.now(),
+    updatedAt: Date.now(),
+    status: 'running',
+    recentOutput: null,
+    ...overrides,
+  }
+}
+
+test('wait_for_observation is registered as a builtin tool', () => {
+  assert.equal(builtinTools.wait_for_observation, waitForObservation)
+})
+
+test('wait_for_observation waits for the requested duration target', async () => {
+  const startedAt = Date.now()
+  const ctx = {
+    abortSignal: new AbortController().signal,
+  } as never
+
+  const result = (await waitForObservation.execute(
+    {
+      reason: 'Let a short asynchronous UI update settle.',
+      timeoutMs: 10,
+      intervalMs: 5,
+      target: {
+        kind: 'duration',
+      },
+    },
+    ctx
+  )) as {
+    status: string
+    elapsedMs: number
+    observation: { matched: boolean }
+  }
+
+  assert.equal(result.status, 'observed')
+  assert.equal(result.observation.matched, true)
+  assert.ok(Date.now() - startedAt >= 8)
+  assert.ok(result.elapsedMs >= 8)
+})
+
+test('wait_for_observation observes a background task after polling', async () => {
+  let calls = 0
+  const ctx = {
+    abortSignal: new AbortController().signal,
+    system: {
+      listBackgroundTasks: async () => {
+        calls += 1
+        return [
+          backgroundTask({
+            status: calls >= 2 ? 'exited' : 'running',
+            recentOutput: calls >= 2 ? 'ready in 420ms' : 'starting',
+          }),
+        ]
+      },
+    },
+  } as never
+
+  const result = (await waitForObservation.execute(
+    {
+      reason: 'Wait for the dev server process to settle.',
+      timeoutMs: 80,
+      intervalMs: 5,
+      target: {
+        kind: 'background_task',
+        taskId: 'task-1',
+        expected: 'exited',
+      },
+    },
+    ctx
+  )) as {
+    status: string
+    attempts: number
+    observation: {
+      matched: boolean
+      summary: string
+      evidence: { status?: string; recentOutput?: string }
+    }
+  }
+
+  assert.equal(result.status, 'observed')
+  assert.equal(result.observation.matched, true)
+  assert.equal(result.observation.evidence.status, 'exited')
+  assert.equal(result.observation.evidence.recentOutput, 'ready in 420ms')
+  assert.ok(result.attempts >= 2)
+})
+
+test('wait_for_observation times out with the last background task evidence', async () => {
+  const ctx = {
+    abortSignal: new AbortController().signal,
+    system: {
+      listBackgroundTasks: async () => [
+        backgroundTask({
+          status: 'running',
+          recentOutput: 'still compiling',
+        }),
+      ],
+    },
+  } as never
+
+  const result = (await waitForObservation.execute(
+    {
+      reason: 'Wait for compilation to print the ready marker.',
+      timeoutMs: 20,
+      intervalMs: 5,
+      target: {
+        kind: 'background_task',
+        taskId: 'task-1',
+        expected: 'output_includes',
+        textIncludes: 'ready in',
+      },
+    },
+    ctx
+  )) as {
+    status: string
+    observation: {
+      matched: boolean
+      summary: string
+      evidence: { status?: string; recentOutput?: string }
+    }
+  }
+
+  assert.equal(result.status, 'timeout')
+  assert.equal(result.observation.matched, false)
+  assert.match(result.observation.summary, /ready in/)
+  assert.equal(result.observation.evidence.status, 'running')
+  assert.equal(result.observation.evidence.recentOutput, 'still compiling')
+})

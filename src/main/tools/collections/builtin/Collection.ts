@@ -19,6 +19,7 @@ import { switchRunProfile } from './RunProfiles'
 import { suggestSystemToolInstall } from './SystemUtility'
 import { switchToolSurfaceProfile } from './ToolSurfaceProfiles'
 import { showUserActionCards } from './UserActionCard'
+import { waitForObservation } from './WaitForObservation'
 
 /**
  * 通用内置工具集合。
@@ -55,6 +56,8 @@ export const builtinTools = {
   get_plan: getPlan,
   /** 请求用户批准安装缺失的系统命令。 */
   suggest_system_tool_install: suggestSystemToolInstall,
+  /** 短时等待一个可观察条件，然后把最新证据交还给模型。 */
+  wait_for_observation: waitForObservation,
   /** 切换当前执行使用的工具模式复杂度。 */
   switch_tool_surface_profile: switchToolSurfaceProfile,
   /** 切换当前执行使用的综合运行模式。 */
