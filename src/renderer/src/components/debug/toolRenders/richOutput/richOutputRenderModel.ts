@@ -47,6 +47,12 @@ export function readArray(value: unknown): unknown[] {
   return isArray(value) ? value : []
 }
 
+function stripUndefinedFields<T extends Record<string, unknown>>(value: T): T {
+  return Object.fromEntries(
+    Object.entries(value).filter(([, entryValue]) => !isUndefined(entryValue))
+  ) as T
+}
+
 export function compactText(text: string, maxLength: number): string {
   const normalized = normalizeInline(text)
   return normalized.length > maxLength ? `${normalized.slice(0, maxLength - 1)}…` : normalized
@@ -109,13 +115,13 @@ export function normalizeSearchResultItems(
     .map((item) => {
       const score = readNumber(item.score)
       const sourceId = readString(item.source_id)
-      return {
+      return stripUndefinedFields({
         title: readString(item.title) ?? readString(item.url) ?? untitledLabel,
         url: readString(item.url) ?? '',
         content: readString(item.content) ?? '',
         score: toOptional(score),
         sourceId: toOptional(sourceId),
-      }
+      })
     })
     .filter((item) => item.url || item.content)
 }
@@ -132,19 +138,19 @@ export function readMemoryItems(result: Nullable<Record<string, unknown>>): Memo
       const updatedAt = readNumber(item.updatedAt)
       const score = readNumber(item.score)
       const snippet = readString(item.snippet)
-      return {
+      return stripUndefinedFields({
         id: readString(item.id) ?? '',
         kind: readString(item.kind) ?? 'memory',
         title: readString(item.title) ?? 'Memory',
         summary: toOptional(summary),
         content: toOptional(content),
         source: toOptional(source),
-        tags: readArray(item.tags).filter((tag): tag is string =>isString(tag)),
+        tags: readArray(item.tags).filter((tag): tag is string => isString(tag)),
         createdAt: toOptional(createdAt),
         updatedAt: toOptional(updatedAt),
         score: toOptional(score),
         snippet: toOptional(snippet),
-      }
+      })
     })
 }
 
@@ -155,7 +161,7 @@ export function readGitCommits(result: Nullable<Record<string, unknown>>): GitCo
     .map((item) => {
       const authorEmail = readString(item.authorEmail)
       const refs = readString(item.refs)
-      return {
+      return stripUndefinedFields({
         hash: readString(item.hash) ?? '',
         shortHash: readString(item.shortHash) ?? readString(item.hash)?.slice(0, 7) ?? '',
         authorName: readString(item.authorName) ?? '',
@@ -163,7 +169,7 @@ export function readGitCommits(result: Nullable<Record<string, unknown>>): GitCo
         date: readString(item.date) ?? '',
         subject: readString(item.subject) ?? '',
         refs: toOptional(refs),
-      }
+      })
     })
 }
 
