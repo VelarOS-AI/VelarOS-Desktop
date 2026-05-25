@@ -69,7 +69,13 @@ function validateArgs(
           flag: value,
         })
       }
-      if (valueFlags.has(value)) index += 1
+      if (valueFlags.has(value)) {
+        const flagValue = argv[index + 1]
+        if (!flagValue || flagValue.startsWith('--')) {
+          throw new WorkspaceCliError('ARGUMENT_ERROR', `${value} requires a value.`, 2, { flag: value })
+        }
+        index += 1
+      }
       continue
     }
 

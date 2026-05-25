@@ -225,6 +225,33 @@ test('parse rejects arguments after read json flag', () => {
   )
 })
 
+test('parse validates repeated cwd flag values', () => {
+  assertWorkspaceCliError(
+    () => parseWorkspaceCliArgs(['status', '--cwd', '/tmp', '--cwd']),
+    'ARGUMENT_ERROR',
+    /--cwd requires a value/,
+    { flag: '--cwd' }
+  )
+})
+
+test('parse validates repeated numeric flag values', () => {
+  assertWorkspaceCliError(
+    () => parseWorkspaceCliArgs(['read', 'p', '--start', '1', '--start']),
+    'ARGUMENT_ERROR',
+    /--start requires a value/,
+    { flag: '--start' }
+  )
+})
+
+test('parse validates repeated tools args flag values', () => {
+  assertWorkspaceCliError(
+    () => parseWorkspaceCliArgs(['tools', 'call', 'x', '--args-json', '{}', '--args-json']),
+    'ARGUMENT_ERROR',
+    /--args-json requires a value/,
+    { flag: '--args-json' }
+  )
+})
+
 function assertWorkspaceCliError(fn, code, message, details) {
   assert.throws(
     fn,
