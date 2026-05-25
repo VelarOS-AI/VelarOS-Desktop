@@ -4,6 +4,11 @@ import { createServer } from 'node:http'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
+import {
+  type AirJellyModelTierId,
+  getAirJellyModelLabel,
+  isAirJellyModelTierId,
+} from '@velaros/core/constants/modelCatalog'
 import { logRuntime } from '@velaros/core/logger'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
@@ -30,6 +35,19 @@ export interface AirJellyEmbeddingInfo {
   dimensions: number
 }
 
+export interface AirJellyModelTierOption {
+  tier: AirJellyModelTierId
+  label: string
+  minPlan: string
+  available: boolean
+}
+
+export interface AirJellyModelTierList {
+  tiers: AirJellyModelTierOption[]
+  defaultTier: AirJellyModelTierId
+  highestAvailableTier: AirJellyModelTierId
+}
+
 export interface AirJellyGatewayHostBridge {
   openExternal(url: string): Promise<void> | void
   getUserDataPath(): string
@@ -43,6 +61,31 @@ const DefaultLoginPort = 19877
 const DefaultAirJellyUserData = platformCompatibility.getDefaultAppDataPath('AirJelly', {
   homeDir: homedir(),
 })
+
+function trimGatewayUrl(value: string): string {
+  return value.trim().endsWith('/') ? value.trim().slice(0, -1) : value.trim()
+}
+
+function resolveGatewayTier(tier?: LooseOptional<string>): Nullable<AirJellyModelTierId> {
+  const normalizedTier = tier?.trim() ?? ''
+  return isAirJellyModelTierId(normalizedTier) ? normalizedTier : null
+}
+
+export function buildAirJellyAgentModelUrl(
+  gatewayUrl: string,
+  tier?: LooseOptional<string>
+): string {
+  const url = new URL(`${trimGatewayUrl(gatewayUrl)}/api/ai/agent-model`)
+  const gatewayTier = resolveGatewayTier(tier)
+  if (gatewayTier) {
+    url.searchParams.set('tier', gatewayTier)
+  }
+  return url.toString()
+}
+
+export function buildAirJellyModelTiersUrl(gatewayUrl: string): string {
+  return `${trimGatewayUrl(gatewayUrl)}/api/ai/model-tiers`
+}
 
 /**
  * AirJelly Gateway 客户端。
@@ -60,7 +103,9 @@ class AirJellyGatewayClient {
   private loginPromise: Nullable<Promise<string>> = null
   private refreshPromise: Nullable<Promise<string>> = null
   private agentModelPromise: Nullable<Promise<AirJellyAgentModelConfig>> = null
-  private agentModelGatewayUrl = ''
+  private agentModelCacheKey = ''
+  private modelTiersPromise: Nullable<Promise<AirJellyModelTierList>> = null
+  private modelTiersGatewayUrl = ''
   private embeddingInfoPromise: Nullable<Promise<AirJellyEmbeddingInfo>> = null
   private embeddingInfoGatewayUrl = ''
   private readonly signer = new AirJellyGatewaySigner()
@@ -78,7 +123,7 @@ class AirJellyGatewayClient {
   /** 解析 Gateway URL，空配置使用默认线上 Gateway。 */
   public resolveGatewayUrl(baseURL?: string): string {
     const configured = baseURL || DefaultGatewayURL
-    return this.trimTrailingSlash(configured.trim())
+    return trimGatewayUrl(configured)
   }
 
   /**
@@ -144,18 +189,59 @@ class AirJellyGatewayClient {
   }
 
   /** 读取并缓存 Gateway 当前 agent 模型配置。 */
-  public async getAgentModelConfig(gatewayUrl: string): Promise<AirJellyAgentModelConfig> {
+  public async getAgentModelConfig(
+    gatewayUrl: string,
+    tier?: LooseOptional<string>
+  ): Promise<AirJellyAgentModelConfig> {
     const normalizedGatewayUrl = this.resolveGatewayUrl(gatewayUrl)
-    if (!this.agentModelPromise || this.agentModelGatewayUrl !== normalizedGatewayUrl) {
-      this.agentModelGatewayUrl = normalizedGatewayUrl
-      this.agentModelPromise = this.fetchAgentModelConfig(normalizedGatewayUrl).catch((error) => {
-        this.agentModelPromise = null
-        this.agentModelGatewayUrl = ''
+    const gatewayTier = resolveGatewayTier(tier)
+    const cacheKey = `${normalizedGatewayUrl}:${gatewayTier ?? 'auto'}`
+
+    if (!this.agentModelPromise || this.agentModelCacheKey !== cacheKey) {
+      this.agentModelCacheKey = cacheKey
+      this.agentModelPromise = this.fetchAgentModelConfig(normalizedGatewayUrl, gatewayTier).catch(
+        async (error) => {
+          this.agentModelPromise = null
+          this.agentModelCacheKey = ''
+          if (!gatewayTier) {
+            throw error
+          }
+
+          const fallbackTier = await this.resolveFallbackTier(normalizedGatewayUrl, gatewayTier)
+          if (fallbackTier) {
+            this.log.debug('AirJelly tier 不可用，回退到可用 tier', {
+              requestedTier: gatewayTier,
+              fallbackTier,
+              error: String(error),
+            })
+            return this.getAgentModelConfig(normalizedGatewayUrl, fallbackTier)
+          }
+
+          this.log.debug('AirJelly tier 不可用，回退到 legacy agent-model', {
+            requestedTier: gatewayTier,
+            error: String(error),
+          })
+          return this.getAgentModelConfig(normalizedGatewayUrl)
+        }
+      )
+    }
+
+    return this.agentModelPromise
+  }
+
+  /** 读取并缓存 Gateway 可用模型 tier。 */
+  public async getModelTiers(gatewayUrl: string): Promise<AirJellyModelTierList> {
+    const normalizedGatewayUrl = this.resolveGatewayUrl(gatewayUrl)
+    if (!this.modelTiersPromise || this.modelTiersGatewayUrl !== normalizedGatewayUrl) {
+      this.modelTiersGatewayUrl = normalizedGatewayUrl
+      this.modelTiersPromise = this.fetchModelTiers(normalizedGatewayUrl).catch((error) => {
+        this.modelTiersPromise = null
+        this.modelTiersGatewayUrl = ''
         throw error
       })
     }
 
-    return this.agentModelPromise
+    return this.modelTiersPromise
   }
 
   /** 读取并缓存 Gateway embedding 模型信息。 */
@@ -174,11 +260,14 @@ class AirJellyGatewayClient {
   }
 
   /** 请求 Gateway agent-model 接口并校验必需字段。 */
-  private async fetchAgentModelConfig(gatewayUrl: string): Promise<AirJellyAgentModelConfig> {
+  private async fetchAgentModelConfig(
+    gatewayUrl: string,
+    tier?: LooseOptional<string>
+  ): Promise<AirJellyAgentModelConfig> {
     const normalizedGatewayUrl = this.resolveGatewayUrl(gatewayUrl)
     const response = await this.fetch(
       normalizedGatewayUrl,
-      `${normalizedGatewayUrl}/api/ai/agent-model`,
+      buildAirJellyAgentModelUrl(normalizedGatewayUrl, tier),
       {
         method: 'GET',
         headers: { 'Content-Type': 'application/json' },
@@ -205,6 +294,85 @@ class AirJellyGatewayClient {
     }
   }
 
+  /** 请求 Gateway model-tiers 接口并校验必需字段。 */
+  private async fetchModelTiers(gatewayUrl: string): Promise<AirJellyModelTierList> {
+    const normalizedGatewayUrl = this.resolveGatewayUrl(gatewayUrl)
+    const response = await this.fetch(
+      normalizedGatewayUrl,
+      buildAirJellyModelTiersUrl(normalizedGatewayUrl),
+      {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' },
+      }
+    )
+
+    if (!response.ok) {
+      const text = await response.text().catch(() => '')
+      throw new Error(`AirJelly model-tiers 加载失败 (${response.status}): ${text}`)
+    }
+
+    return this.normalizeModelTiers(await response.json())
+  }
+
+  private normalizeModelTiers(raw: unknown): AirJellyModelTierList {
+    const payload = isPlainObject(raw) ? raw : {}
+    const tiers = (Array.isArray(payload.tiers) ? payload.tiers : [])
+      .map((item): Nullable<AirJellyModelTierOption> => {
+        if (!isPlainObject(item)) {
+          return null
+        }
+
+        const tier = String(item.tier ?? '').trim()
+        if (!isAirJellyModelTierId(tier)) {
+          return null
+        }
+
+        const label = String(item.label ?? '').trim()
+        const minPlan = String(item.minPlan ?? '').trim()
+        return {
+          tier,
+          label: label || getAirJellyModelLabel(tier),
+          minPlan: minPlan || 'free',
+          available: Boolean(item.available),
+        }
+      })
+      .filter(isPresent)
+
+    if (tiers.isEmpty) {
+      throw new Error('AirJelly model-tiers 响应缺少 tiers')
+    }
+
+    const defaultTier = resolveGatewayTier(
+      typeof payload.defaultTier === 'string' ? payload.defaultTier : undefined
+    )
+    const highestAvailableTier = resolveGatewayTier(
+      typeof payload.highestAvailableTier === 'string' ? payload.highestAvailableTier : undefined
+    )
+    const firstAvailableTier = tiers.find((tier) => tier.available)?.tier ?? tiers[0].tier
+
+    return {
+      tiers,
+      defaultTier: defaultTier ?? firstAvailableTier,
+      highestAvailableTier: highestAvailableTier ?? firstAvailableTier,
+    }
+  }
+
+  private async resolveFallbackTier(
+    gatewayUrl: string,
+    requestedTier: AirJellyModelTierId
+  ): Promise<Nullable<AirJellyModelTierId>> {
+    try {
+      const modelTiers = await this.getModelTiers(gatewayUrl)
+      return toNullable(
+        modelTiers.tiers.find((tier) => tier.available && tier.tier !== requestedTier)?.tier ??
+          (modelTiers.defaultTier !== requestedTier ? modelTiers.defaultTier : null)
+      )
+    } catch (error) {
+      this.log.debug('读取 AirJelly fallback tier 失败', { error: String(error) })
+      return null
+    }
+  }
+
   /** 请求 Gateway embedding-info 接口并校验必需字段。 */
   private async fetchEmbeddingInfo(gatewayUrl: string): Promise<AirJellyEmbeddingInfo> {
     const normalizedGatewayUrl = this.resolveGatewayUrl(gatewayUrl)
@@ -223,7 +391,7 @@ class AirJellyGatewayClient {
     }
 
     const info = (await response.json()) as Partial<AirJellyEmbeddingInfo>
-    if (!info.model ||!isNumber(info.dimensions)) {
+    if (!info.model || !isNumber(info.dimensions)) {
       throw new Error('AirJelly embedding-info 响应缺少 model/dimensions')
     }
 

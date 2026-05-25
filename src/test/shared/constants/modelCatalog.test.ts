@@ -1,3 +1,5 @@
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -13,11 +15,13 @@ import {
 import {
   AirJellyAutoFallbackContextWindow,
   AirJellyAutoModelId,
+  AirJellyModelTierIds,
   DefaultProviderModels,
   DirectOpenAICompatibleProviderIds,
   getResolvedProviderModel,
   getSharedProviderSuggestedModels,
   getVisibleProviderModels,
+  isAirJellyModelTierId,
   OpenRouterCompatibleProviderIds,
   OpenRouterFreeModelId,
   resolveAirJellyAutoContextWindow,
@@ -25,8 +29,6 @@ import {
   resolveOpenRouterCompatibleModelContextWindow,
   resolveProviderModelSelection,
 } from '../../../shared/constants/modelCatalog'
-
-import '../../../shared/extensions'
 
 test('model catalog hides OpenAI-only model aliases outside the OpenAI provider', () => {
   const models = ['deepseek/deepseek-v3.2', 'gpt-4o-mini', 'openai/gpt-4o-mini']
@@ -118,7 +120,22 @@ test('DeepSeek direct provider exposes current official OpenAI-compatible models
 
 test('AirJelly exposes automatic model selection backed by the Gateway', () => {
   assert.equal(DefaultProviderModels.airjelly, AirJellyAutoModelId)
-  assert.deepEqual(getSharedProviderSuggestedModels('airjelly'), [AirJellyAutoModelId])
+  assert.deepEqual(getSharedProviderSuggestedModels('airjelly'), [
+    AirJellyAutoModelId,
+    ...AirJellyModelTierIds,
+  ])
+})
+
+test('AirJelly recognizes Gateway model tier selections', () => {
+  assert.equal(isAirJellyModelTierId('lite'), true)
+  assert.equal(isAirJellyModelTierId('pro'), true)
+  assert.equal(isAirJellyModelTierId('ultra'), true)
+  assert.equal(isAirJellyModelTierId(AirJellyAutoModelId), false)
+
+  assert.deepEqual(resolveProviderModelSelection('airjelly', 'pro'), {
+    model: 'pro',
+    didFallback: false,
+  })
 })
 
 test('AirJelly preserves concrete Gateway model selections once resolved', () => {

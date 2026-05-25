@@ -7,6 +7,7 @@ import { afterEach, beforeEach, test } from 'bun:test'
 import {
   buildAvailableProviderModelOptions,
   buildComposerModelOptions,
+  createModelSelectOption,
 } from '../../../renderer/src/utils/model/modelOptions.utils'
 import {
   getProviderValidationSignature,
@@ -48,9 +49,31 @@ test('composer model options replace AirJelly auto with resolved runtime model',
       provider: 'airjelly',
       defaultModel: 'auto',
       selectedModel: 'anthropic/claude-sonnet-4.6',
-      options: [{ value: 'auto', label: 'auto' }],
+      options: [
+        { value: 'auto', label: 'Auto' },
+        { value: 'lite', label: 'Lite' },
+        { value: 'pro', label: 'Pro' },
+        { value: 'ultra', label: 'Ultra' },
+      ],
     }),
-    [{ value: 'anthropic/claude-sonnet-4.6', label: 'anthropic/claude-sonnet-4.6' }]
+    [
+      { value: 'anthropic/claude-sonnet-4.6', label: 'anthropic/claude-sonnet-4.6' },
+      { value: 'lite', label: 'Lite' },
+      { value: 'pro', label: 'Pro' },
+      { value: 'ultra', label: 'Ultra' },
+    ]
+  )
+})
+
+test('composer model options label AirJelly Gateway tiers for the shared model menu', () => {
+  assert.deepEqual(
+    ['auto', 'lite', 'pro', 'ultra'].map((model) => createModelSelectOption('airjelly', model, t)),
+    [
+      { value: 'auto', label: 'Auto' },
+      { value: 'lite', label: 'Lite' },
+      { value: 'pro', label: 'Pro' },
+      { value: 'ultra', label: 'Ultra' },
+    ]
   )
 })
 
@@ -65,6 +88,53 @@ test('composer model options keep non-AirJelly options unchanged', () => {
       options,
     }),
     options
+  )
+})
+
+test('available provider model options reuse the shared AirJelly model tier menu', () => {
+  const config: ChatConfig = {
+    provider: 'airjelly',
+    apiKey: 'airjelly-dev',
+    baseURL: 'https://airjelly-server-production.up.railway.app',
+    model: 'auto',
+    systemPromptAppend: '',
+  }
+  const providerRuntimeConfigs: AgentProviderRuntimeConfig[] = [
+    {
+      provider: 'airjelly',
+      enabled: true,
+      apiKey: 'airjelly-dev',
+      baseURL: 'https://airjelly-server-production.up.railway.app',
+      defaultModel: 'auto',
+    },
+  ]
+
+  rememberProviderValidation(
+    getProviderValidationSignature(
+      'airjelly',
+      'airjelly-dev',
+      'https://airjelly-server-production.up.railway.app'
+    ),
+    'valid',
+    null
+  )
+
+  const options = buildAvailableProviderModelOptions({
+    config,
+    providerRuntimeConfigs,
+    selectedProvider: null,
+    selectedModel: '',
+    t,
+  })
+  const airJellyOptions = options.find((option) => option.value === 'airjelly')
+
+  assert.deepEqual(
+    airJellyOptions?.models.map((model) => model.value),
+    ['auto', 'lite', 'pro', 'ultra']
+  )
+  assert.deepEqual(
+    airJellyOptions?.models.map((model) => model.label),
+    ['Auto', 'Lite', 'Pro', 'Ultra']
   )
 })
 

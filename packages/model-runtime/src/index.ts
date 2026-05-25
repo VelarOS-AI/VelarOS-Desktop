@@ -8,14 +8,21 @@ export type {
   AirJellyAgentModelConfig,
   AirJellyGatewayClient,
   AirJellyGatewayHostBridge,
+  AirJellyModelTierList,
+  AirJellyModelTierOption,
 } from './AirJellyGatewayClient'
-export { airJellyGatewayClient } from './AirJellyGatewayClient'
+export {
+  airJellyGatewayClient,
+  buildAirJellyAgentModelUrl,
+  buildAirJellyModelTiersUrl,
+} from './AirJellyGatewayClient'
 export type { AirJellySession } from './AirJellyGatewaySessionStore'
 export type { AirJellyGatewayRuntimeConfig } from './AirJellyGatewaySigner'
 export {
   AirJellyModelAdapter,
   applyAirJellyOpenRouterReasoningRequestBody,
   createAirJellyReasoningProviderOptions,
+  resolveAirJellyGatewayTier,
   shouldEnableAirJellyReasoning,
 } from './AirJellyModelAdapter'
 export { AnthropicModelAdapter } from './AnthropicModelAdapter'

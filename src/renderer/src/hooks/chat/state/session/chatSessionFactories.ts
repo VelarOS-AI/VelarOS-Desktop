@@ -192,3 +192,21 @@ export function createSession(
     ...sessionRuntime,
   }
 }
+
+export interface CreateFreshSessionOptions {
+  id?: string
+  createdAt?: number
+  kind?: ChatSessionKind
+  thinkingDepth?: ThinkingDepth
+  agentExperienceMode?: AgentExperienceMode
+}
+
+export function createFreshSession({
+  id,
+  createdAt,
+  kind = 'chat',
+  thinkingDepth = DefaultSystemConfig.thinkingDepth,
+  agentExperienceMode = DefaultSystemConfig.agentExperienceMode,
+}: CreateFreshSessionOptions = {}): ChatSession {
+  return createSession(id, createdAt, thinkingDepth, '', kind, agentExperienceMode)
+}

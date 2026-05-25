@@ -37,7 +37,7 @@ import type {
   StoredChatSession,
 } from '../../runtime/models/chatTypes'
 
-import { createRuntimeState, createSession } from './chatSessionFactories'
+import { createFreshSession, createRuntimeState } from './chatSessionFactories'
 import { deriveSessionTitle } from './chatSessionMessageState'
 import { sanitizeSessionModelPayloads } from './chatSessionWorkspacePayloads'
 
@@ -77,14 +77,10 @@ export function createInitialState(
   defaultThinkingDepth = DefaultSystemConfig.thinkingDepth,
   defaultAgentExperienceMode: AgentExperienceMode = DefaultSystemConfig.agentExperienceMode
 ): ChatState {
-  const initialSession = createSession(
-    undefined,
-    undefined,
-    defaultThinkingDepth,
-    '',
-    'chat',
-    defaultAgentExperienceMode
-  )
+  const initialSession = createFreshSession({
+    thinkingDepth: defaultThinkingDepth,
+    agentExperienceMode: defaultAgentExperienceMode,
+  })
   return { sessions: [initialSession], activeSessionId: initialSession.id }
 }
 

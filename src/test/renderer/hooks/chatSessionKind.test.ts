@@ -8,7 +8,10 @@ import type {
   ChatState,
   StoredChatSession,
 } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
-import { createSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
+import {
+  createFreshSession,
+  createSession,
+} from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   getMostRecentSessionByKind,
   restoreSessionFromDisk,
@@ -27,6 +30,24 @@ test('chat sessions keep chat and dev kinds separate', () => {
   assert.equal(devSession.kind, 'dev')
   assert.equal(getMostRecentSessionByKind(state, 'chat')?.id, 'chat-1')
   assert.equal(getMostRecentSessionByKind(state, 'dev')?.id, 'dev-1')
+})
+
+test('fresh sessions reset chip-producing configuration to defaults', () => {
+  const session = createFreshSession({
+    id: 'fresh-1',
+    createdAt: 100,
+    kind: 'chat',
+    thinkingDepth: 'balanced',
+    agentExperienceMode: 'solo',
+  })
+
+  assert.equal(session.agentExperienceMode, 'solo')
+  assert.equal(session.thinkingDepth, 'balanced')
+  assert.equal(session.permissionApprovalMode, 'low-risk')
+  assert.equal(session.toolSurfaceProfile, 'guided')
+  assert.equal(session.runProfile, 'auto')
+  assert.equal(session.selectedProvider, null)
+  assert.equal(session.selectedModel, '')
 })
 
 test('persisted legacy sessions without a kind restore as normal chat sessions', () => {

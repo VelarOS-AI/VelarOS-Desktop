@@ -1,5 +1,6 @@
 export {
   createAssistantTextMessage,
+  createFreshSession,
   createRuntimeState,
   createSession,
   genId,

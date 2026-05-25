@@ -42,8 +42,8 @@ import { rendererIpc } from '@/ipc'
 
 import {
   appendTraceEvent,
+  createFreshSession,
   createInitialState,
-  createSession,
   createTraceEvent,
   getActiveSession,
   makeTextBlock,
@@ -737,22 +737,16 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     }
 
     setState((prev) => {
-      const currentSession = getActiveSession(prev)
       const existingSession = prev.sessions.find((session) => session.id === event.sessionId)
       const baseSession =
         existingSession ??
-        createSession(
-          event.sessionId,
-          event.createdAt || timestamp,
-          currentSession.thinkingDepth,
-          '',
-          'dev',
-          currentSession.agentExperienceMode,
-          currentSession.selectedProvider,
-          currentSession.permissionApprovalMode,
-          currentSession.toolSurfaceProfile,
-          currentSession.runProfile
-        )
+        createFreshSession({
+          id: event.sessionId,
+          createdAt: event.createdAt || timestamp,
+          kind: 'dev',
+          thinkingDepth: defaultThinkingDepth,
+          agentExperienceMode: defaultAgentExperienceMode,
+        })
       const isStreaming = event.isStreaming ?? baseSession.isStreaming
       const nextSession: ChatSession = {
         ...baseSession,

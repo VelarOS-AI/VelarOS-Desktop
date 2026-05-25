@@ -164,6 +164,8 @@ export interface ProviderModelCatalogEntry {
   id: string
   label: string
   contextWindow?: number
+  available?: boolean
+  minPlan?: string
 }
 
 export interface ProviderModelCatalog {

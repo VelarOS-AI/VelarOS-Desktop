@@ -13,7 +13,7 @@ import { clearPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspac
 import { readMessage } from '@/i18n'
 
 import {
-  createSession,
+  createFreshSession,
   getActiveSession,
   getMostRecentSessionByKind,
   sortSessions,
@@ -73,20 +73,11 @@ export function useChatSessionActions({
   const startNewSession = useCallback(
     (kind: ChatSessionKind): string => {
       // 显式新建 session 应始终创建新工作上下文；原 session 的执行继续在后台跑。
-      const currentSession = getActiveSession(stateRef.current)
-
-      const nextSession = createSession(
-        undefined,
-        undefined,
-        currentSession.thinkingDepth,
-        '',
+      const nextSession = createFreshSession({
         kind,
-        currentSession.agentExperienceMode,
-        null,
-        currentSession.permissionApprovalMode,
-        currentSession.toolSurfaceProfile,
-        currentSession.runProfile
-      )
+        thinkingDepth: defaultThinkingDepth,
+        agentExperienceMode: defaultAgentExperienceMode,
+      })
 
       setState((prev) => ({
         sessions: sortSessions([nextSession, ...prev.sessions]),
@@ -95,7 +86,7 @@ export function useChatSessionActions({
       bumpConversationVersion()
       return nextSession.id
     },
-    [bumpConversationVersion, setState, stateRef]
+    [bumpConversationVersion, defaultAgentExperienceMode, defaultThinkingDepth, setState]
   )
 
   const startNewChat = useCallback((): string => startNewSession('chat'), [startNewSession])
@@ -114,21 +105,13 @@ export function useChatSessionActions({
       // 流式状态仍留在全局 store，让事件继续被路由到缓存。
 
       const existingSession = getMostRecentSessionByKind(currentState, kind)
-      const currentSession = getActiveSession(currentState)
       const nextSession =
         existingSession ??
-        createSession(
-          undefined,
-          undefined,
-          currentSession.thinkingDepth,
-          '',
+        createFreshSession({
           kind,
-          currentSession.agentExperienceMode,
-          null,
-          currentSession.permissionApprovalMode,
-          currentSession.toolSurfaceProfile,
-          currentSession.runProfile
-        )
+          thinkingDepth: defaultThinkingDepth,
+          agentExperienceMode: defaultAgentExperienceMode,
+        })
       const nextSessionId = nextSession.id
 
       setState((prev) => {
@@ -148,7 +131,14 @@ export function useChatSessionActions({
       bumpConversationVersion()
       flushSessionCache(nextSessionId)
     },
-    [bumpConversationVersion, flushSessionCache, setState, stateRef]
+    [
+      bumpConversationVersion,
+      defaultAgentExperienceMode,
+      defaultThinkingDepth,
+      flushSessionCache,
+      setState,
+      stateRef,
+    ]
   )
 
   const selectSession = useCallback(
@@ -389,14 +379,10 @@ export function useChatSessionActions({
           const remainingSessions = prev.sessions.filter((session) => session.id !== sessionId)
 
           if (remainingSessions.isEmpty) {
-            const nextSession = createSession(
-              undefined,
-              undefined,
-              defaultThinkingDepth,
-              '',
-              'chat',
-              defaultAgentExperienceMode
-            )
+            const nextSession = createFreshSession({
+              thinkingDepth: defaultThinkingDepth,
+              agentExperienceMode: defaultAgentExperienceMode,
+            })
             return {
               sessions: [nextSession],
               activeSessionId: nextSession.id,

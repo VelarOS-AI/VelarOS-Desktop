@@ -12,6 +12,7 @@ import {
   resolveChatBaseURL,
   resolveModelContextWindow,
 } from '@shared/constants/chat'
+import { AirJellyAutoModelId, getAirJellyModelLabel } from '@shared/constants/modelCatalog'
 import type {
   ChatProviderId,
   ProviderModelCatalog,
@@ -43,6 +44,10 @@ class ModelService {
   /** 返回 provider 可见模型目录；当前来源是本地 preset catalog。 */
   public async listProviderModels(provider: ChatProviderId): Promise<ProviderModelCatalog> {
     const fetchedAt = Date.now()
+    if (provider === 'airjelly') {
+      return this.listAirJellyProviderModels(fetchedAt)
+    }
+
     const models = this.getPresetModels(provider)
 
     this.log.info('provider models resolved from preset catalog', {
@@ -115,6 +120,54 @@ class ModelService {
       provider,
       provider === OllamaProviderId ? resolveOllamaVisibleChatModels() : models
     )
+  }
+
+  /** 读取 AirJelly Gateway tier 列表，失败时回退到内置 catalog。 */
+  private async listAirJellyProviderModels(fetchedAt: number): Promise<ProviderModelCatalog> {
+    const baseURL = resolveChatBaseURL({
+      provider: 'airjelly',
+      baseURL: '',
+    })
+
+    try {
+      const tierList = await airJellyGatewayClient.getModelTiers(baseURL)
+      const models = [
+        {
+          id: AirJellyAutoModelId,
+          label: getAirJellyModelLabel(AirJellyAutoModelId),
+          contextWindow: resolveModelContextWindow(AirJellyAutoModelId),
+          available: true,
+        },
+        ...tierList.tiers.map((tier) => ({
+          id: tier.tier,
+          label: tier.label || getAirJellyModelLabel(tier.tier),
+          contextWindow: resolveModelContextWindow(tier.tier),
+          available: tier.available,
+          minPlan: tier.minPlan,
+        })),
+      ]
+
+      this.log.info('AirJelly provider models resolved from Gateway tier catalog', {
+        count: models.length,
+      })
+      return {
+        provider: 'airjelly',
+        source: 'remote',
+        models,
+        fetchedAt,
+      }
+    } catch (error) {
+      this.log.warn('AirJelly Gateway tier catalog unavailable; falling back to preset catalog', {
+        error: error instanceof Error ? error.message : String(error),
+      })
+      return {
+        provider: 'airjelly',
+        source: 'preset',
+        models: this.getPresetModels('airjelly'),
+        fetchedAt,
+        error: error instanceof Error ? error.message : String(error),
+      }
+    }
   }
 
   /** 按 provider 差异构造校验请求。 */
@@ -243,7 +296,7 @@ class ModelService {
 
     return normalizedValues.map((value) => ({
       id: value,
-      label: value,
+      label: provider === 'airjelly' ? getAirJellyModelLabel(value) : value,
       contextWindow:
         provider === OllamaProviderId
           ? (resolveOllamaContextWindow(resolveModelContextWindow(value)) ??

@@ -10,6 +10,7 @@ import { OllamaProviderId, resolveOllamaContextWindow } from '@velaros/core/cons
 import {
   AirJellyAutoFallbackContextWindow,
   AirJellyAutoModelId,
+  isAirJellyModelTierId,
   isOpenRouterCompatibleProvider,
   OpenRouterAutoModelId,
   OpenRouterFreeModelId,
@@ -297,7 +298,10 @@ class AgentModelResolver {
       fallbackModel,
       baseURL
     )
-    const runtimeModel = airJellyMetadata?.model ?? fallbackModel
+    const runtimeModel =
+      providerId === 'airjelly' && isAirJellyModelTierId(fallbackModel)
+        ? fallbackModel
+        : (airJellyMetadata?.model ?? fallbackModel)
     const modelRequestOptions = this.mergeModelRequestOptions(
       resolvedModel.requestOptions,
       createThinkingDepthProviderOptions(providerId, runtimeModel, thinkingDepth)
@@ -408,7 +412,7 @@ class AgentModelResolver {
     }
 
     try {
-      const config = await airJellyGatewayClient.getAgentModelConfig(baseURL)
+      const config = await airJellyGatewayClient.getAgentModelConfig(baseURL, model)
       const providerPrefix = this.resolveAirJellyOpenRouterProviderPrefix(config.provider)
       const contextModel = this.resolveAirJellyContextModel(config.provider, config.model)
 

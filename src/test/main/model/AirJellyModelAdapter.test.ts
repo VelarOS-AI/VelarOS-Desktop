@@ -6,7 +6,9 @@ import type { ThinkingDepth } from '@velaros/core/types'
 import type { AirJellyAgentModelConfig } from '@velaros/model-runtime'
 import {
   applyAirJellyOpenRouterReasoningRequestBody,
+  buildAirJellyAgentModelUrl,
   createAirJellyReasoningProviderOptions,
+  resolveAirJellyGatewayTier,
   shouldEnableAirJellyReasoning,
 } from '@velaros/model-runtime'
 
@@ -176,4 +178,27 @@ test('AirJelly reasoning leaves non-reasoning OpenRouter request bodies untouche
   )
 
   assert.equal(next, init)
+})
+
+test('AirJelly Gateway agent-model URL only receives explicit tier selections', () => {
+  assert.equal(
+    buildAirJellyAgentModelUrl('https://gateway.test/', 'pro'),
+    'https://gateway.test/api/ai/agent-model?tier=pro'
+  )
+  assert.equal(
+    buildAirJellyAgentModelUrl('https://gateway.test/', 'auto'),
+    'https://gateway.test/api/ai/agent-model'
+  )
+  assert.equal(
+    buildAirJellyAgentModelUrl('https://gateway.test/', 'anthropic/claude-sonnet-4.6'),
+    'https://gateway.test/api/ai/agent-model'
+  )
+})
+
+test('AirJelly dynamic adapter maps selected models to Gateway tiers', () => {
+  assert.equal(resolveAirJellyGatewayTier('lite'), 'lite')
+  assert.equal(resolveAirJellyGatewayTier('pro'), 'pro')
+  assert.equal(resolveAirJellyGatewayTier('ultra'), 'ultra')
+  assert.equal(resolveAirJellyGatewayTier('auto'), null)
+  assert.equal(resolveAirJellyGatewayTier('anthropic/claude-sonnet-4.6'), null)
 })

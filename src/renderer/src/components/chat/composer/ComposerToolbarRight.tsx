@@ -83,16 +83,16 @@ export function ComposerToolbarRight({
         <IconButton
           label={voiceInputLabel}
           title={voiceInputTitle}
-          size="icon"
+          size="icon-sm"
           onClick={onToggleVoiceInput}
           disabled={voiceInputDisabled}
           aria-pressed={isVoiceListening}
           className={voiceButtonClassName}
         >
           {voiceInputSupported ? (
-            <MicrophoneIcon size={17} weight={isVoiceListening ? 'fill' : 'regular'} />
+            <MicrophoneIcon size={14} weight={isVoiceListening ? 'fill' : 'regular'} />
           ) : (
-            <MicrophoneSlashIcon size={17} />
+            <MicrophoneSlashIcon size={14} />
           )}
         </IconButton>
       )}

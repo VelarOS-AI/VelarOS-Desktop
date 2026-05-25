@@ -8,6 +8,10 @@ import type {
   LanguageModelV3StreamResult,
 } from '@ai-sdk/provider'
 
+import {
+  type AirJellyModelTierId,
+  isAirJellyModelTierId,
+} from '@velaros/core/constants/modelCatalog'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type { ChatProviderId } from '@velaros/core/types'
@@ -47,6 +51,11 @@ const REASONING_MODEL_MATCHERS: Record<string, RegExp[]> = {
   openrouter: [...CLAUDE_REASONING_MODEL_MATCHERS, /reasoner|reasoning|thinking/i],
 }
 
+function resolveAirJellyGatewayTier(modelId: string): Nullable<AirJellyModelTierId> {
+  const normalizedModelId = modelId.trim()
+  return isAirJellyModelTierId(normalizedModelId) ? normalizedModelId : null
+}
+
 interface ResolvedAirJellyModel {
   model: LanguageModelV3
   config: AirJellyRuntimeModelConfig
@@ -69,7 +78,12 @@ class AirJellyModelAdapter extends ModelAdapter {
   /** 创建动态 LanguageModel。 */
   public createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
     const gatewayUrl = airJellyGatewayClient.resolveGatewayUrl(this.resolveBaseURL(config))
-    return () => new AirJellyDynamicLanguageModel(gatewayUrl, config.thinkingDepth)
+    return (modelId) =>
+      new AirJellyDynamicLanguageModel(
+        gatewayUrl,
+        config.thinkingDepth,
+        resolveAirJellyGatewayTier(modelId)
+      )
   }
 
   /** AirJelly embedding 走 Gateway 自定义接口，并可提供 execute 直接执行。 */
@@ -126,11 +140,14 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
 
   constructor(
     private readonly gatewayUrl: string,
-    private readonly thinkingDepth: ModelAdapterConfig['thinkingDepth']
+    private readonly thinkingDepth: ModelAdapterConfig['thinkingDepth'],
+    private readonly gatewayTier: Nullable<AirJellyModelTierId>
   ) {}
 
   /** 非流式生成入口。 */
-  public async doGenerate(options: LanguageModelV3CallOptions): Promise<LanguageModelV3GenerateResult> {
+  public async doGenerate(
+    options: LanguageModelV3CallOptions
+  ): Promise<LanguageModelV3GenerateResult> {
     const { model, config } = await this.resolveModel()
     return model.doGenerate(this.applyRuntimeOptions(options, config))
   }
@@ -143,7 +160,10 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
 
   /** 从 Gateway 读取实际 provider/model 配置并创建底层模型。 */
   private async resolveModel(): Promise<ResolvedAirJellyModel> {
-    const config = await airJellyGatewayClient.getAgentModelConfig(this.gatewayUrl)
+    const config = await airJellyGatewayClient.getAgentModelConfig(
+      this.gatewayUrl,
+      this.gatewayTier
+    )
     const runtimeConfig = {
       ...config,
       thinkingDepth: this.thinkingDepth,
@@ -187,8 +207,9 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
 
     Object.entries(next).forEach(([key, value]) => {
       const current = merged[key]
-      merged[key] =isPlainObject(current) && isPlainObject(value)
-          ? { ...(current), ...(value as Record<string, unknown>) }
+      merged[key] =
+        isPlainObject(current) && isPlainObject(value)
+          ? { ...current, ...(value as Record<string, unknown>) }
           : value
     })
 
@@ -366,5 +387,6 @@ export {
   AirJellyModelAdapter,
   applyAirJellyOpenRouterReasoningRequestBody,
   createAirJellyReasoningProviderOptions,
+  resolveAirJellyGatewayTier,
   shouldEnableAirJellyReasoning,
 }

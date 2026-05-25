@@ -14,8 +14,25 @@ export {
 
 export const AirJellyAutoModelId = 'auto'
 export const AirJellyAutoFallbackContextWindow = 200_000
+export const AirJellyModelTierIds = ['lite', 'pro', 'ultra'] as const
+export type AirJellyModelTierId = (typeof AirJellyModelTierIds)[number]
+export type AirJellyModelSelectionId = typeof AirJellyAutoModelId | AirJellyModelTierId
+export const AirJellyModelLabels = {
+  [AirJellyAutoModelId]: 'Auto',
+  lite: 'Lite',
+  pro: 'Pro',
+  ultra: 'Ultra',
+} as const satisfies Record<AirJellyModelSelectionId, string>
 export const OpenRouterAutoModelId = 'openrouter/auto'
 export const OpenRouterFreeModelId = 'openrouter/free'
+
+export function isAirJellyModelTierId(value: unknown): value is AirJellyModelTierId {
+  return AirJellyModelTierIds.includes(value as AirJellyModelTierId)
+}
+
+export function getAirJellyModelLabel(model: string): string {
+  return AirJellyModelLabels[model as AirJellyModelSelectionId] ?? model
+}
 
 export function isOpenRouterCompatibleProvider(providerId: ChatProviderId): boolean {
   return OpenRouterCompatibleProviderIds.includes(
@@ -147,7 +164,10 @@ const OpenRouterCompatibleModelCatalog: ProviderModelDefinition[] = [
 const AirJellySharedProviderCatalog = {
   provider: 'airjelly',
   defaultModel: AirJellyAutoModelId,
-  models: [{ id: AirJellyAutoModelId, contextWindow: AirJellyAutoFallbackContextWindow }],
+  models: [AirJellyAutoModelId, ...AirJellyModelTierIds].map((id) => ({
+    id,
+    contextWindow: AirJellyAutoFallbackContextWindow,
+  })),
 } satisfies SharedProviderCatalog
 
 const CustomProviderCatalog = {

@@ -14,6 +14,8 @@ import {
 import {
   AirJellyAutoModelId,
   CustomModelProviderIds,
+  getAirJellyModelLabel,
+  isAirJellyModelTierId,
   isOpenRouterCompatibleProvider,
   OpenRouterFreeModelId,
 } from '@shared/constants/modelCatalog'
@@ -48,11 +50,22 @@ export interface BuildComposerModelOptionsArgs {
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
+function isAirJellyCatalogModel(model: string): boolean {
+  return model === AirJellyAutoModelId || isAirJellyModelTierId(model)
+}
+
 export function createModelSelectOption(
   provider: ChatProviderId,
   model: string,
   t: Translate
 ): ModelSelectOption {
+  if (provider === 'airjelly' && isAirJellyCatalogModel(model)) {
+    return {
+      value: model,
+      label: getAirJellyModelLabel(model),
+    }
+  }
+
   if (isOpenRouterCompatibleProvider(provider) && model === OpenRouterFreeModelId) {
     return {
       value: model,
@@ -79,7 +92,7 @@ export function buildComposerModelOptions({
   if (
     provider !== 'airjelly' ||
     resolvedSelectedModel.isBlank ||
-    resolvedSelectedModel === AirJellyAutoModelId
+    isAirJellyCatalogModel(resolvedSelectedModel)
   ) {
     return options
   }
@@ -93,6 +106,14 @@ export function buildComposerModelOptions({
       (option) => option.value !== resolvedSelectedModel && option.value !== AirJellyAutoModelId
     ),
   ]
+}
+
+function shouldIncludeRuntimeDefaultModel(provider: ChatProviderId, model: string): boolean {
+  if (!CustomModelProviderIds.includes(provider)) {
+    return false
+  }
+
+  return provider !== 'airjelly' || !isAirJellyCatalogModel(model)
 }
 
 function mergeChatConfigRuntime(
@@ -214,7 +235,7 @@ export function buildAvailableProviderModelOptions({
       preset.id === OllamaProviderId
         ? resolveOllamaVisibleChatModels(defaultModel, selectedProviderModel)
         : [
-            CustomModelProviderIds.includes(preset.id) ? defaultModel : '',
+            shouldIncludeRuntimeDefaultModel(preset.id, defaultModel) ? defaultModel : '',
             ...getVisibleProviderModels(preset.id, preset.modelSuggestions),
           ].filter((model, index, list) => !model.isBlank && list.indexOf(model) === index)
     const baseOptions = modelValues.map((model) => createModelSelectOption(preset.id, model, t))
