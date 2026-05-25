@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { parseWorkspaceCliArgs } from '../dist/cli/args.js'
+import { formatWorkspaceCliError,formatWorkspaceCliSuccess } from '../dist/cli/output.js'
 import { WorkspaceCliError } from '../dist/cli/types.js'
 
 test('parse human read command', () => {
@@ -250,6 +251,44 @@ test('parse validates repeated tools args flag values', () => {
     /--args-json requires a value/,
     { flag: '--args-json' }
   )
+})
+
+test('format success as JSON envelope', () => {
+  const formatted = formatWorkspaceCliSuccess({
+    kind: 'velaros.workspaceCli.status',
+    workspaceRoot: '/tmp/project',
+    durationMs: 7,
+    result: { ok: true },
+    json: true,
+    text: 'status: ok',
+  })
+  assert.equal(formatted.exitCode, 0)
+  assert.deepEqual(JSON.parse(formatted.text), {
+    schemaVersion: 1,
+    kind: 'velaros.workspaceCli.status',
+    status: 'ok',
+    workspaceRoot: '/tmp/project',
+    durationMs: 7,
+    result: { ok: true },
+  })
+})
+
+test('format errors as stable JSON envelopes', () => {
+  const formatted = formatWorkspaceCliError(
+    new WorkspaceCliError('UNKNOWN_TOOL', 'Unknown workspace tool: x', 2, { toolName: 'x' }),
+    true
+  )
+  assert.equal(formatted.exitCode, 2)
+  assert.deepEqual(JSON.parse(formatted.text), {
+    schemaVersion: 1,
+    kind: 'velaros.workspaceCli.error',
+    status: 'error',
+    error: {
+      code: 'UNKNOWN_TOOL',
+      message: 'Unknown workspace tool: x',
+      details: { toolName: 'x' },
+    },
+  })
 })
 
 function assertWorkspaceCliError(fn, code, message, details) {
