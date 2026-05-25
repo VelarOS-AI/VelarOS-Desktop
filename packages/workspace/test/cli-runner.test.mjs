@@ -180,6 +180,51 @@ test('parse rejects unknown tools call flags', () => {
   )
 })
 
+test('parse rejects arguments after status json flag', () => {
+  assertWorkspaceCliError(
+    () => parseWorkspaceCliArgs(['status', '--json', 'extra']),
+    'ARGUMENT_ERROR',
+    /status received unexpected argument/,
+    { command: 'status', argument: 'extra' }
+  )
+})
+
+test('parse rejects flags after status json flag', () => {
+  assertWorkspaceCliError(
+    () => parseWorkspaceCliArgs(['status', '--json', '--bad']),
+    'ARGUMENT_ERROR',
+    /status received unknown flag/,
+    { command: 'status', flag: '--bad' }
+  )
+})
+
+test('parse rejects arguments after search regex flag', () => {
+  assertWorkspaceCliError(
+    () => parseWorkspaceCliArgs(['search', 'foo', '--regex', 'extra']),
+    'ARGUMENT_ERROR',
+    /search received unexpected argument/,
+    { command: 'search', argument: 'extra' }
+  )
+})
+
+test('parse rejects arguments after tools list json flag', () => {
+  assertWorkspaceCliError(
+    () => parseWorkspaceCliArgs(['tools', 'list', '--json', 'extra']),
+    'ARGUMENT_ERROR',
+    /tools list received unexpected argument/,
+    { command: 'tools.list', argument: 'extra' }
+  )
+})
+
+test('parse rejects arguments after read json flag', () => {
+  assertWorkspaceCliError(
+    () => parseWorkspaceCliArgs(['read', 'src/index.ts', '--json', 'extra']),
+    'ARGUMENT_ERROR',
+    /read received unexpected argument/,
+    { command: 'read', argument: 'extra' }
+  )
+})
+
 function assertWorkspaceCliError(fn, code, message, details) {
   assert.throws(
     fn,
