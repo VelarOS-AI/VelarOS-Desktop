@@ -210,11 +210,19 @@ class GitParser {
       status[0] === 'R' || status[0] === 'C' || status[1] === 'R' || status[1] === 'C'
     const renamePath = isRenameLike ? this.parseRenamePath(rawPath) : null
 
+    if (renamePath) {
+      return {
+        indexStatus: status[0] ?? ' ',
+        workTreeStatus: status[1] ?? ' ',
+        path: renamePath.path,
+        originalPath: renamePath.originalPath,
+      }
+    }
+
     return {
       indexStatus: status[0] ?? ' ',
       workTreeStatus: status[1] ?? ' ',
-      path: renamePath?.path ?? rawPath,
-      originalPath: toOptional(renamePath ? renamePath.originalPath : undefined),
+      path: rawPath,
     }
   }
 
