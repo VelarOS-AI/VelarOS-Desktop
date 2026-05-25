@@ -135,6 +135,51 @@ test('parse validates numeric flags', () => {
   )
 })
 
+test('parse rejects extra status positional arguments', () => {
+  assertWorkspaceCliError(
+    () => parseWorkspaceCliArgs(['status', 'extra']),
+    'ARGUMENT_ERROR',
+    /status received unexpected argument/,
+    { command: 'status', argument: 'extra' }
+  )
+})
+
+test('parse rejects extra read positional arguments', () => {
+  assertWorkspaceCliError(
+    () => parseWorkspaceCliArgs(['read', 'src/index.ts', 'extra']),
+    'ARGUMENT_ERROR',
+    /read received unexpected argument/,
+    { command: 'read', argument: 'extra' }
+  )
+})
+
+test('parse rejects unknown read flags', () => {
+  assertWorkspaceCliError(
+    () => parseWorkspaceCliArgs(['read', 'src/index.ts', '--bogus']),
+    'ARGUMENT_ERROR',
+    /read received unknown flag/,
+    { command: 'read', flag: '--bogus' }
+  )
+})
+
+test('parse rejects extra tools list positional arguments', () => {
+  assertWorkspaceCliError(
+    () => parseWorkspaceCliArgs(['tools', 'list', 'extra']),
+    'ARGUMENT_ERROR',
+    /tools list received unexpected argument/,
+    { command: 'tools.list', argument: 'extra' }
+  )
+})
+
+test('parse rejects unknown tools call flags', () => {
+  assertWorkspaceCliError(
+    () => parseWorkspaceCliArgs(['tools', 'call', 'velaros_workspace_read', '--bad']),
+    'ARGUMENT_ERROR',
+    /tools call received unknown flag/,
+    { command: 'tools.call', flag: '--bad' }
+  )
+})
+
 function assertWorkspaceCliError(fn, code, message, details) {
   assert.throws(
     fn,

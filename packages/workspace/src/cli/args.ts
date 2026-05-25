@@ -50,6 +50,36 @@ function hasFlag(argv: string[], name: string): boolean {
   return argv.includes(name)
 }
 
+function validateArgs(
+  command: string,
+  argv: string[],
+  positionalIndexes: Set<number>,
+  allowedFlags: Set<string>,
+  detailsCommand = command
+): void {
+  for (let index = 1; index < argv.length; index += 1) {
+    const value = argv[index]
+    if (positionalIndexes.has(index)) continue
+    if (index > 1 && argv[index - 1]?.startsWith('--')) continue
+
+    if (value.startsWith('--')) {
+      if (!allowedFlags.has(value)) {
+        throw new WorkspaceCliError('ARGUMENT_ERROR', `${command} received unknown flag: ${value}.`, 2, {
+          command: detailsCommand,
+          flag: value,
+        })
+      }
+      index += 1
+      continue
+    }
+
+    throw new WorkspaceCliError('ARGUMENT_ERROR', `${command} received unexpected argument: ${value}.`, 2, {
+      command: detailsCommand,
+      argument: value,
+    })
+  }
+}
+
 function numberFlag(argv: string[], name: string): number | undefined {
   const value = valueAfter(argv, name)
   if (value === null) return undefined
@@ -107,10 +137,12 @@ export function parseWorkspaceCliArgs(argv: string[]): WorkspaceCliRequest {
   }
 
   if (command === 'status' || command === 'journal') {
+    validateArgs(command, normalizedArgv, new Set(), new Set(['--cwd', '--json']))
     return baseRequest(command, normalizedArgv, {})
   }
 
   if (command === 'read') {
+    validateArgs('read', normalizedArgv, new Set([1]), new Set(['--cwd', '--json', '--start', '--end', '--max-bytes']))
     return baseRequest('read', normalizedArgv, {
       path: requirePositional(normalizedArgv, 1, 'read requires <path>.'),
       startLine: numberFlag(normalizedArgv, '--start'),
@@ -120,6 +152,7 @@ export function parseWorkspaceCliArgs(argv: string[]): WorkspaceCliRequest {
   }
 
   if (command === 'search') {
+    validateArgs('search', normalizedArgv, new Set([1]), new Set(['--cwd', '--json', '--regex']))
     return baseRequest('search', normalizedArgv, {
       query: requirePositional(normalizedArgv, 1, 'search requires <query>.'),
       regex: hasFlag(normalizedArgv, '--regex'),
@@ -127,12 +160,14 @@ export function parseWorkspaceCliArgs(argv: string[]): WorkspaceCliRequest {
   }
 
   if (command === 'symbols') {
+    validateArgs('symbols', normalizedArgv, new Set([1]), new Set(['--cwd', '--json']))
     return baseRequest('symbols', normalizedArgv, {
       path: requirePositional(normalizedArgv, 1, 'symbols requires <path>.'),
     })
   }
 
   if (command === 'resolve') {
+    validateArgs('resolve', normalizedArgv, new Set([1]), new Set(['--cwd', '--json', '--exact', '--symbol', '--kind']))
     return baseRequest('resolve', normalizedArgv, {
       path: requirePositional(normalizedArgv, 1, 'resolve requires <path>.'),
       exact: stringFlag(normalizedArgv, '--exact'),
@@ -142,18 +177,21 @@ export function parseWorkspaceCliArgs(argv: string[]): WorkspaceCliRequest {
   }
 
   if (command === 'prepare-edit' || command === 'commit-edit') {
+    validateArgs(command, normalizedArgv, new Set(), new Set(['--cwd', '--json', '--input']))
     return baseRequest(command, normalizedArgv, {
       input: stringFlag(normalizedArgv, '--input'),
     })
   }
 
   if (command === 'apply' || command === 'diff' || command === 'rollback') {
+    validateArgs(command, normalizedArgv, new Set([1]), new Set(['--cwd', '--json']))
     return baseRequest(command, normalizedArgv, {
       transactionId: requirePositional(normalizedArgv, 1, `${command} requires <transactionId>.`),
     })
   }
 
   if (command === 'validate') {
+    validateArgs('validate', normalizedArgv, new Set(), new Set(['--cwd', '--json', '--transaction-id', '--paths']))
     return baseRequest('validate', normalizedArgv, {
       transactionId: stringFlag(normalizedArgv, '--transaction-id'),
       paths: splitCsv(stringFlag(normalizedArgv, '--paths')),
@@ -163,9 +201,17 @@ export function parseWorkspaceCliArgs(argv: string[]): WorkspaceCliRequest {
   if (command === 'tools') {
     const action = normalizedArgv[1]
     if (action === 'list') {
+      validateArgs('tools list', normalizedArgv, new Set([1]), new Set(['--cwd', '--json']), 'tools.list')
       return baseRequest('tools.list', normalizedArgv, {})
     }
     if (action === 'call') {
+      validateArgs(
+        'tools call',
+        normalizedArgv,
+        new Set([1, 2]),
+        new Set(['--cwd', '--json', '--args-json', '--args-file']),
+        'tools.call'
+      )
       return baseRequest('tools.call', normalizedArgv, {
         toolName: requirePositional(normalizedArgv, 2, 'tools call requires <toolName>.'),
         argsJson: stringFlag(normalizedArgv, '--args-json'),
@@ -173,6 +219,13 @@ export function parseWorkspaceCliArgs(argv: string[]): WorkspaceCliRequest {
       })
     }
     if (action === 'workflow') {
+      validateArgs(
+        'tools workflow',
+        normalizedArgv,
+        new Set([1]),
+        new Set(['--cwd', '--json', '--steps-json', '--steps-file']),
+        'tools.workflow'
+      )
       return baseRequest('tools.workflow', normalizedArgv, {
         stepsJson: stringFlag(normalizedArgv, '--steps-json'),
         stepsFile: stringFlag(normalizedArgv, '--steps-file'),
