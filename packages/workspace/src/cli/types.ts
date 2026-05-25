@@ -42,7 +42,7 @@ export interface WorkspaceCliRequest<TArgs extends Record<string, unknown> = Rec
 export interface WorkspaceCliSuccessEnvelope {
   schemaVersion: 1
   kind: string
-  status: 'ok'
+  status: Extract<WorkspaceCliStatus, 'ok'>
   workspaceRoot: string
   durationMs: number
   result: unknown
@@ -51,7 +51,7 @@ export interface WorkspaceCliSuccessEnvelope {
 export interface WorkspaceCliErrorEnvelope {
   schemaVersion: 1
   kind: 'velaros.workspaceCli.error'
-  status: 'error'
+  status: Extract<WorkspaceCliStatus, 'error'>
   error: {
     code: string
     message: string

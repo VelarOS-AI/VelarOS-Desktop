@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { parseWorkspaceCliArgs } from '../dist/cli/args.js'
+import { WorkspaceCliError } from '../dist/cli/types.js'
 
 test('parse human read command', () => {
   assert.deepEqual(
@@ -44,9 +45,106 @@ test('parse machine tool call command', () => {
   )
 })
 
+test('parse global flags before command', () => {
+  assert.deepEqual(parseWorkspaceCliArgs(['--json', 'read', 'src/index.ts']), {
+    command: 'read',
+    json: true,
+    cwd: null,
+    args: {
+      path: 'src/index.ts',
+      startLine: undefined,
+      endLine: undefined,
+      maxBytes: undefined,
+    },
+  })
+
+  assert.deepEqual(parseWorkspaceCliArgs(['--cwd', '/tmp/project', 'read', 'src/index.ts']), {
+    command: 'read',
+    json: false,
+    cwd: '/tmp/project',
+    args: {
+      path: 'src/index.ts',
+      startLine: undefined,
+      endLine: undefined,
+      maxBytes: undefined,
+    },
+  })
+})
+
+test('tools commands default to json output', () => {
+  assert.deepEqual(parseWorkspaceCliArgs(['tools', 'list']), {
+    command: 'tools.list',
+    json: true,
+    cwd: null,
+    args: {},
+  })
+
+  assert.deepEqual(parseWorkspaceCliArgs(['tools', 'workflow']), {
+    command: 'tools.workflow',
+    json: true,
+    cwd: null,
+    args: {
+      stepsJson: null,
+      stepsFile: null,
+    },
+  })
+})
+
 test('parse validates missing command arguments', () => {
-  assert.throws(
+  assertWorkspaceCliError(
     () => parseWorkspaceCliArgs(['tools', 'call']),
-    /tools call requires <toolName>/
+    'ARGUMENT_ERROR',
+    /tools call requires <toolName>/,
+    {}
   )
 })
+
+test('parse reports unknown command details', () => {
+  assertWorkspaceCliError(
+    () => parseWorkspaceCliArgs(['bogus']),
+    'UNKNOWN_COMMAND',
+    /Unknown command: bogus/,
+    { command: 'bogus' }
+  )
+})
+
+test('parse reports unknown tools action details', () => {
+  assertWorkspaceCliError(
+    () => parseWorkspaceCliArgs(['tools', 'bogus']),
+    'UNKNOWN_COMMAND',
+    /Unknown command: tools\.bogus/,
+    { command: 'tools.bogus' }
+  )
+})
+
+test('parse validates missing flag values', () => {
+  assertWorkspaceCliError(
+    () => parseWorkspaceCliArgs(['read', 'src/index.ts', '--max-bytes']),
+    'ARGUMENT_ERROR',
+    /--max-bytes requires a value/,
+    { flag: '--max-bytes' }
+  )
+})
+
+test('parse validates numeric flags', () => {
+  assertWorkspaceCliError(
+    () => parseWorkspaceCliArgs(['read', 'src/index.ts', '--start', 'NaN']),
+    'ARGUMENT_ERROR',
+    /--start must be a number/,
+    { flag: '--start', value: 'NaN' }
+  )
+})
+
+function assertWorkspaceCliError(fn, code, message, details) {
+  assert.throws(
+    fn,
+    (error) => {
+      assert.ok(error instanceof WorkspaceCliError)
+      assert.equal(error.code, code)
+      assert.equal(error.exitCode, 2)
+      assert.match(error.message, message)
+      assert.deepEqual(error.details, details)
+      return true
+    }
+  )
+}
