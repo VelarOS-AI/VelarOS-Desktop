@@ -112,9 +112,8 @@ export function ActionPanel({
   const [selectedActionId, setSelectedActionId] =
     useState<WorkbenchActionPromptId>('implementation-pass')
   const [isSendingAction, setIsSendingAction] = useState(false)
-  const [downloadingLanguagePluginId, setDownloadingLanguagePluginId] = useState<Nullable<string>>(
-    null
-  )
+  const [downloadingLanguagePluginId, setDownloadingLanguagePluginId] =
+    useState<Nullable<string>>(null)
   const [downloadedLanguagePluginIds, setDownloadedLanguagePluginIds] = useState<Set<string>>(() =>
     readDownloadedWorkbenchLanguagePluginIds()
   )
@@ -149,7 +148,9 @@ export function ActionPanel({
       })),
     [openTabs]
   )
-  const suggestedCommand = toNullable(runConfigurations[0]?.command ?? commandSuggestions[0]?.command)
+  const suggestedCommand = toNullable(
+    runConfigurations[0]?.command ?? commandSuggestions[0]?.command
+  )
   const languagePluginRecommendations = useMemo(
     () =>
       recommendWorkbenchLanguagePlugins({
@@ -289,7 +290,7 @@ export function ActionPanel({
       run.verificationEvidence?.command
         ? `${t('workbench.actionRunVerificationCommand')}: ${run.verificationEvidence.command}`
         : null,
-      (toNullable(run.verificationEvidence?.summary)),
+      toNullable(run.verificationEvidence?.summary),
     ].filter((line): line is string => !!line)
 
     return lines.join('\n')
@@ -303,9 +304,9 @@ export function ActionPanel({
     }
 
     if (run.verificationEvidence) {
-      if (Object.is(run.verificationEvidence.success, true)) {
+      if (isTrue(run.verificationEvidence.success)) {
         parts.push(t('workbench.actionRunVerificationPassed'))
-      } else if (Object.is(run.verificationEvidence.success, false)) {
+      } else if (isFalse(run.verificationEvidence.success)) {
         parts.push(t('workbench.actionRunVerificationFailed'))
       } else {
         parts.push(t('workbench.actionRunVerificationUnknown'))
@@ -329,7 +330,7 @@ export function ActionPanel({
         projectId: owningProjectId,
         actionId: selectedAction.id,
         targetPath: toNullable(selectedFilePath ?? selectedEntry?.path),
-        command: (toNullable(selectedAction.command)),
+        command: toNullable(selectedAction.command),
         prompt: actionPrompt,
       })
       const handoff = writeWorkbenchChatDraftHandoff(actionPrompt, run.id, 'workbench-ai')

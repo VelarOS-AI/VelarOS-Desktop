@@ -73,7 +73,7 @@ function shouldEmitUserActionCardNotice(card: unknown): boolean {
 
   // blocking action cards must be delivered through awaiting-confirmation so the
   // run is paused and the card remains tied to the active assistant turn.
-  return readBoolean(record, 'blocking') !== true
+  return !isTrue(record?.blocking)
 }
 
 /**
@@ -149,17 +149,17 @@ function computeEffects(
 
   // 写文件工具（需判断是否实际有改动）
   if (WorkspaceFileMutationTools.has(toolName)) {
-    if (!!readBoolean(record, 'dryRun') || Object.is(readBoolean(record, 'changed'), false)) {
+    if (!!readBoolean(record, 'dryRun') || isFalse(record?.changed)) {
       return {}
     }
     const changed = readBoolean(record, 'changed')
-    if (Object.is(changed, false)) return {}
+    if (isFalse(changed)) return {}
     const fileChanged =
-      Object.is(changed, true) ||
+      isTrue(changed) ||
       // @velaros/workspace kernel: changedFiles is string[]
-      (isArray(record?.changedFiles) && record.changedFiles.length > 0) ||
+      hasArrayItems(record?.changedFiles) ||
       // Legacy: changedFiles was a number
-      (isNumber(record?.changedFiles) && record.changedFiles > 0)
+      isPositiveNumber(record?.changedFiles)
     if (!fileChanged) return {}
     const changedRoot = readChangedRoot(record)
     return { workspaceRefresh: true, fileChanged: true, changedRoot: toOptional(changedRoot) }
@@ -171,7 +171,7 @@ function computeEffects(
     if (!record) return {}
     const action = record['action']
     const switched = readBoolean(record, 'switched')
-    if ((action === 'add' || action === 'switch') && Object.is(switched, false)) return {}
+    if ((action === 'add' || action === 'switch') && isFalse(switched)) return {}
     return action === 'list' ? {} : { workspaceRefresh: true, workspaceMutated: true }
   }
 

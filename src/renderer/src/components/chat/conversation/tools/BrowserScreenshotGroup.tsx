@@ -54,7 +54,7 @@ function readNumber(value: unknown): Nullable<number> {
 }
 
 function readBoolean(value: unknown): Nullable<boolean> {
-  return typeof value === 'boolean' ? value : null
+  return isBoolean(value) ? value : null
 }
 
 function toLocalImageUrl(path: string): string {
@@ -119,13 +119,13 @@ function getLoginLabel(
   metadata: Nullable<Record<string, unknown>>,
   loginGate: Nullable<Record<string, unknown>>
 ): string {
-  const prompted = readBoolean(loginGate?.prompted) ?? false
+  const prompted = !!readBoolean(loginGate?.prompted)
   if (prompted) {
     return readBoolean(loginGate?.approved) ? '登录后继续' : '登录待处理'
   }
 
   const login = isRecord(metadata?.login) ? metadata.login : null
-  if (readBoolean(login?.requiresLogin) !== true) {
+  if (!isTrue(login?.requiresLogin)) {
     return ''
   }
 
@@ -201,7 +201,7 @@ function readBrowserScreenshotArtifact(
   const diff = isRecord(artifact.diff) ? artifact.diff : null
   if (
     options.skipUnchanged &&
-    (readBoolean(diff?.changed) === false || readString(diff?.reason) === 'unchanged')
+    (isFalse(diff?.changed) || readString(diff?.reason) === 'unchanged')
   ) {
     return null
   }

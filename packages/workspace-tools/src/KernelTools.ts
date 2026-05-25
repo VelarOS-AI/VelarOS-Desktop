@@ -535,8 +535,8 @@ const workspaceRead: VelaTool<{
     } catch (error) {
       augmentRevisionMismatchMessage(error)
       return buildToolErrorResult(wsTool.read, error, {
-        path: toOptional(input.path ? input.path : undefined),
-        paths: toOptional(input.paths ? input.paths : undefined),
+        path: toOptional(input.path),
+        paths: toOptional(input.paths),
       })
     }
   },
@@ -633,7 +633,7 @@ function buildDiscoveryPreflight(
   const broadSearch = action === wsTool.search && isBroadWorkspaceScope(input.path)
   if (
     (broadTraversal || broadSearch) &&
-    Object.is(input.excludeGitignored, false) &&
+    isFalse(input.excludeGitignored) &&
     !hasSearchNoiseExclusion(input.excludePresets, input.exclude)
   ) {
     advisories.push({
@@ -1854,8 +1854,8 @@ function flattenApplyResult(applyResult: ApplyResult) {
   return {
     oldRevisions: applyResult.oldRevisions,
     newRevisions: applyResult.newRevisions,
-    rebasedFiles: toOptional(applyResult.rebasedFiles ? applyResult.rebasedFiles : undefined),
-    gitTrackedFiles: toOptional(applyResult.gitTrackedFiles ? applyResult.gitTrackedFiles : undefined),
+    rebasedFiles: toOptional(applyResult.rebasedFiles),
+    gitTrackedFiles: toOptional(applyResult.gitTrackedFiles),
   }
 }
 
@@ -1884,7 +1884,7 @@ function modelVisibleErrorDiagnostic(source: string, error: unknown, path?: stri
   return {
     severity: 'error',
     source,
-    path: toOptional(path ? path : undefined),
+    path: toOptional(path),
     message: modelVisibleErrorMessage(error),
     data: errorObject,
   }
@@ -2352,8 +2352,8 @@ const workspaceValidate: VelaTool<{
       return attachSystemToolSuggestion(result, ctx)
     } catch (error) {
       return buildToolErrorResult(wsTool.validate, error, {
-        transactionId: toOptional(input.transactionId ? input.transactionId : undefined),
-        paths: toOptional(input.paths ? input.paths : undefined),
+        transactionId: toOptional(input.transactionId),
+        paths: toOptional(input.paths),
       })
     }
   },

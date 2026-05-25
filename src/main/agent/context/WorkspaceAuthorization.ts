@@ -79,7 +79,7 @@ class WorkspaceAuthorization {
       args.abortSignal,
       { approvalRisk }
     )
-    autoApproved = Object.is(decision.autoApproved, true)
+    autoApproved = isTrue(decision.autoApproved)
 
     if (!decision.approved) {
       return this.buildWorkspaceAuthorizationDecision({
@@ -184,11 +184,11 @@ class WorkspaceAuthorization {
       rootPath: input.rootPath,
       switched: input.switched,
       alreadyAuthorized: input.alreadyAuthorized,
-      rejectionMessage: (toNullable(input.rejectionMessage)),
-      deferred:!!input.deferred,
+      rejectionMessage: toNullable(input.rejectionMessage),
+      deferred: !!input.deferred,
       message: input.message,
-      workspaceAutoApprovalNotice: (toNullable(input.workspaceAutoApprovalNotice)),
-      autoApproved:!!input.autoApproved,
+      workspaceAutoApprovalNotice: toNullable(input.workspaceAutoApprovalNotice),
+      autoApproved: !!input.autoApproved,
       authorizationScope: input.authorizationScope,
     }
   }

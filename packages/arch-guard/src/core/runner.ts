@@ -39,7 +39,7 @@ interface RunOptions {
   fix?: boolean
   /** 本次 run 是否只覆盖部分文件；用于避免误判 baseline stale。 */
   fileScopeActive?: boolean
-  /** 自动修复后重复检查的最大轮数（防抖动）。默认 5。 */
+  /** 自动修复后重复检查的最大轮数（防抖动）。默认 25。 */
   maxFixIterations?: number
 }
 
@@ -100,7 +100,7 @@ async function runArchGuard(options: RunOptions): Promise<RunResult> {
   })
 
   const fixGloballyEnabled = resolveFixEnabled(options.fix, config)
-  const maxFixIterations = options.maxFixIterations ?? 5
+  const maxFixIterations = options.maxFixIterations ?? 25
   if (fixGloballyEnabled && maxFixIterations > 0) {
     const fixContext = createFixContext(config.rootDir, logger)
     for (let iteration = 0; iteration < maxFixIterations; iteration += 1) {

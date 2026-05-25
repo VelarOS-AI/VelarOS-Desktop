@@ -69,7 +69,9 @@ export class OrchestratorReplayAudit {
   }
 
   /** 在回放上下文中执行单个工具，并套用编排器工具策略校验。 */
-  public async executeTool(input: OrchestratorReplayToolInput): Promise<OrchestratorReplayToolResult> {
+  public async executeTool(
+    input: OrchestratorReplayToolInput
+  ): Promise<OrchestratorReplayToolResult> {
     const tool = this.toolRegistry.get(input.toolName)
     if (!tool) {
       const error = `没有找到可回放工具：${input.toolName}`
@@ -97,9 +99,7 @@ export class OrchestratorReplayAudit {
 
     const parseResult = validateToolArgsWithNormalization(tool.schema, input.args)
     if (!parseResult.success) {
-      const issues = parseResult.issues
-        .map((issue) => `${issue.path}: ${issue.message}`)
-        .join('; ')
+      const issues = parseResult.issues.map((issue) => `${issue.path}: ${issue.message}`).join('; ')
       const error = `回放工具参数校验失败：${input.toolName}。结构错误：${issues}`
       return {
         ok: false,
@@ -163,7 +163,7 @@ export class OrchestratorReplayAudit {
       error,
       reason,
       toolName,
-      details: toOptional(details ? details : undefined),
+      details: toOptional(details),
     }
   }
 

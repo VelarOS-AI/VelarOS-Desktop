@@ -27,6 +27,8 @@ const forbidNullishChurn = defineCheck({
     '识别 `?? null`、`?? undefined` 这种 fallback churn（`?? null` 的修复面：toNullable）。',
     '识别 `x == null ? null : x` 这种 nullish ternary churn。',
     '识别 **`isPresent(x) ? x : null`** 及 **单参 IIFE** 等价式 → **`toNullable(x)`**（可 **`arch-guard run --fix`**）。',
+    '识别 **`toOptional(x ? x : undefined)`** → **`toOptional(x)`**（可 **`arch-guard run --fix`**）。',
+    '识别 **`toOptional(isNumber(x) ? x : undefined)`** → **`toOptional(numberOrNull(x))`**（可 **`arch-guard run --fix`**）。',
   ],
   tags: ['code-style', 'nullish-discipline'],
   defaultSeverity: 'error',
@@ -52,18 +54,49 @@ const forbidNullishChurn = defineCheck({
               fingerprintInput: `${info.relativePath}::${line}::is-present-to-nullable`,
               fixPhase: VelarosCodeStyleFixPhase.preferToNullableOverIsPresentNullTernary,
               fixStartOffset: node.getStart(sourceFile),
-              applyFix: fixReplaceText(
-                info.relativePath,
-                sourceFile,
-                node,
-                replacement
-              ),
+              applyFix: fixReplaceText(info.relativePath, sourceFile, node, replacement),
             })
             return
           }
         }
 
         if (ts.isCallExpression(node)) {
+          const toOptionalSelf = readToOptionalTruthySelfTernary(node, sourceFile)
+          if (toOptionalSelf) {
+            const line = lineOf(sourceFile, node)
+            const snippet = snippetOf(sourceFile, node)
+            const replacement = `toOptional(${toOptionalSelf.getText(sourceFile)})`
+            section.add({
+              ruleId: 'to-optional-truthy-self-ternary',
+              file: info.relativePath,
+              line,
+              message: `${info.relativePath}:${line}: "${snippet}" — \`toOptional(x ? x : undefined)\` 请直接写成 **\`${replacement}\`**。`,
+              fingerprintInput: `${info.relativePath}::${line}::to-optional-truthy-self`,
+              fixPhase: VelarosCodeStyleFixPhase.simplifyToOptionalTruthySelfTernary,
+              fixStartOffset: node.getStart(sourceFile),
+              applyFix: fixReplaceText(info.relativePath, sourceFile, node, replacement),
+            })
+            return
+          }
+
+          const toOptionalNumber = readToOptionalNumberGuardSelfTernary(node, sourceFile)
+          if (toOptionalNumber) {
+            const line = lineOf(sourceFile, node)
+            const snippet = snippetOf(sourceFile, node)
+            const replacement = `toOptional(numberOrNull(${toOptionalNumber.getText(sourceFile)}))`
+            section.add({
+              ruleId: 'to-optional-number-guard-self-ternary',
+              file: info.relativePath,
+              line,
+              message: `${info.relativePath}:${line}: "${snippet}" — \`toOptional(isNumber(x) ? x : undefined)\` 请写成 **\`${replacement}\`**。`,
+              fingerprintInput: `${info.relativePath}::${line}::to-optional-number-guard-self`,
+              fixPhase: VelarosCodeStyleFixPhase.simplifyToOptionalTruthySelfTernary,
+              fixStartOffset: node.getStart(sourceFile),
+              applyFix: fixReplaceText(info.relativePath, sourceFile, node, replacement),
+            })
+            return
+          }
+
           const iifeArg = readIsPresentNullIifeToNullable(node, sourceFile)
           if (iifeArg) {
             const line = lineOf(sourceFile, node)
@@ -134,13 +167,17 @@ interface NullishComparison {
   nullishKind: 'null' | 'undefined'
 }
 
-function readNullishComparison(sourceFile: ts.SourceFile, node: ts.Node): NullishComparison | undefined {
+function readNullishComparison(
+  sourceFile: ts.SourceFile,
+  node: ts.Node
+): NullishComparison | undefined {
   if (!ts.isBinaryExpression(node)) return undefined
   const kind = node.operatorToken.kind
   const isEqualityOp =
     kind === ts.SyntaxKind.EqualsEqualsToken || kind === ts.SyntaxKind.EqualsEqualsEqualsToken
   const isInequalityOp =
-    kind === ts.SyntaxKind.ExclamationEqualsToken || kind === ts.SyntaxKind.ExclamationEqualsEqualsToken
+    kind === ts.SyntaxKind.ExclamationEqualsToken ||
+    kind === ts.SyntaxKind.ExclamationEqualsEqualsToken
   if (!isEqualityOp && !isInequalityOp) return undefined
   const leftNullish = getNullishKind(node.left)
   const rightNullish = getNullishKind(node.right)
@@ -179,7 +216,58 @@ function readIsPresentNullCoalesce(
   return { inner }
 }
 
-function enclosingIsPresentNullIifeCall(node: ts.ConditionalExpression): ts.CallExpression | undefined {
+function readToOptionalTruthySelfTernary(
+  call: ts.CallExpression,
+  sourceFile: ts.SourceFile
+): ts.Expression | undefined {
+  const ternary = readToOptionalUndefinedTernary(call)
+  if (!ternary) return undefined
+
+  const condition = unwrapExpr(ternary.condition)
+  const whenTrue = unwrapExpr(ternary.whenTrue)
+  if (condition.getText(sourceFile) !== whenTrue.getText(sourceFile)) return undefined
+  return condition
+}
+
+function readToOptionalNumberGuardSelfTernary(
+  call: ts.CallExpression,
+  sourceFile: ts.SourceFile
+): ts.Expression | undefined {
+  const ternary = readToOptionalUndefinedTernary(call)
+  if (!ternary) return undefined
+
+  const condition = unwrapExpr(ternary.condition)
+  if (!ts.isCallExpression(condition)) return undefined
+  const callee = unwrapExpr(condition.expression)
+  if (!ts.isIdentifier(callee) || callee.text !== 'isNumber') return undefined
+  if (condition.arguments.length !== 1) return undefined
+
+  const guardArg = condition.arguments[0]
+  if (!guardArg) return undefined
+  const candidate = unwrapExpr(guardArg)
+  const whenTrue = unwrapExpr(ternary.whenTrue)
+  if (candidate.getText(sourceFile) !== whenTrue.getText(sourceFile)) return undefined
+  return candidate
+}
+
+function readToOptionalUndefinedTernary(
+  call: ts.CallExpression
+): ts.ConditionalExpression | undefined {
+  const callee = unwrapExpr(call.expression)
+  if (!ts.isIdentifier(callee) || callee.text !== 'toOptional') return undefined
+  if (call.arguments.length !== 1) return undefined
+
+  const argument = call.arguments[0]
+  if (!argument) return undefined
+  const ternary = unwrapExpr(argument)
+  if (!ts.isConditionalExpression(ternary)) return undefined
+  if (getNullishKind(unwrapExpr(ternary.whenFalse)) !== 'undefined') return undefined
+  return ternary
+}
+
+function enclosingIsPresentNullIifeCall(
+  node: ts.ConditionalExpression
+): ts.CallExpression | undefined {
   let p: ts.Node = node.parent
   while (ts.isParenthesizedExpression(p)) p = p.parent
   if (!ts.isArrowFunction(p)) return undefined

@@ -80,7 +80,7 @@ class BrowserPageWaiter {
         _validatedURL?: string,
         isMainFrame?: boolean
       ): void => {
-        if (Object.is(isMainFrame, false)) {
+        if (isFalse(isMainFrame)) {
           // 子资源失败不代表页面导航失败。
           return
         }
@@ -133,7 +133,10 @@ class BrowserPageWaiter {
   }
 
   /** 点击/填充等动作后等待页面可能发生的导航或短暂稳定窗口。 */
-  public waitForTargetActionToSettle(webContents: WebContents, abortSignal?: AbortSignal): Promise<void> {
+  public waitForTargetActionToSettle(
+    webContents: WebContents,
+    abortSignal?: AbortSignal
+  ): Promise<void> {
     return new Promise((resolveWait, rejectWait) => {
       if (!this.isLiveWebContents(webContents)) {
         rejectWait(this.createWindowClosedError())
@@ -189,7 +192,7 @@ class BrowserPageWaiter {
         validatedURL?: string,
         isMainFrame?: boolean
       ): void => {
-        if (Object.is(isMainFrame, false)) {
+        if (isFalse(isMainFrame)) {
           return
         }
 
@@ -239,7 +242,10 @@ class BrowserPageWaiter {
   }
 
   /** 等待普通导航稳定。 */
-  public waitForNavigationToSettle(webContents: WebContents, abortSignal?: AbortSignal): Promise<void> {
+  public waitForNavigationToSettle(
+    webContents: WebContents,
+    abortSignal?: AbortSignal
+  ): Promise<void> {
     return new Promise((resolveWait, rejectWait) => {
       if (!this.isLiveWebContents(webContents)) {
         rejectWait(this.createWindowClosedError())
@@ -310,7 +316,7 @@ class BrowserPageWaiter {
         validatedURL?: string,
         isMainFrame?: boolean
       ): void => {
-        if (Object.is(isMainFrame, false)) {
+        if (isFalse(isMainFrame)) {
           return
         }
 

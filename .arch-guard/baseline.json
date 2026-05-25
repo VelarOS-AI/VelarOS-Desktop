@@ -417,13 +417,6 @@
     {
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "115cca2de52864b4",
-      "message": "src/renderer/src/components/debug/toolRenders/DefaultToolRender.section.tsx:33: 注释包含英文说明文案 \"Passed through for registry render parity; default JSON UI ignores it.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "src/renderer/src/components/debug/toolRenders/DefaultToolRender.section.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "117e1f05f5a7c6ee",
       "message": "src/main/workspace/domain/signals/Coordinator.ts:50: 注释包含英文说明文案 \"Once per model turn when assembling runtime prompt state: drain filesystem touches for the active workspace root into th\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/main/workspace/domain/signals/Coordinator.ts"

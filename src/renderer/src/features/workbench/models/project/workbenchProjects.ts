@@ -1,8 +1,4 @@
-import {
-  isRecord,
-  readNumberScalar as readNumber,
-  readStringScalar as readString,
-} from '@utils'
+import { isRecord, readNumberScalar as readNumber, readStringScalar as readString } from '@utils'
 
 export interface WorkbenchProject {
   id: string
@@ -23,8 +19,7 @@ function getProjectName(rootPath: string): string {
 }
 
 function createProjectId(): string {
-  const randomId =
-    crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
+  const randomId = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
 
   return `project-${randomId}`
 }
@@ -72,7 +67,7 @@ export function readWorkbenchProjects(storage = window.localStorage): WorkbenchP
           rootPath,
           createdAt,
           lastOpenedAt: readNumber(item.lastOpenedAt),
-          pinned: Object.is(item.pinned, true),
+          pinned: isTrue(item.pinned),
         }
       })
       .filter((project): project is WorkbenchProject => !!project)

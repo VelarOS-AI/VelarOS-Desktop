@@ -520,7 +520,7 @@ class MemoryService {
   ): ChatQaMemoryDraft {
     const jsonText = this.extractJsonObjectText(rawText)
     const parsed = JSON.parse(jsonText) as Record<string, unknown>
-    if (allowSkip && Object.is(parsed.shouldRemember, false)) {
+    if (allowSkip && isFalse(parsed.shouldRemember)) {
       return this.buildSkippedChatQaMemoryDraft(
         this.normalizeGeneratedText(parsed.skipReason, '这轮对话没有稳定可复用的记忆。', 180)
       )

@@ -346,9 +346,7 @@ export class ToolExecutor {
             result.result,
             automaticScreenshot.metadata
           ),
-          modelImage: toOptional(
-            automaticScreenshot.modelImage ? automaticScreenshot.modelImage : undefined
-          ),
+          modelImage: toOptional(automaticScreenshot.modelImage),
         }
       }
       log.info('tool execute end', {
@@ -528,17 +526,15 @@ export class ToolExecutor {
       height: artifact.height,
       bytes: artifact.bytes,
       capturedAt: artifact.capturedAt,
-      ...(artifact.capture ? { capture: artifact.capture } : {}),
+      capture: toOptional(artifact.capture),
       metadata: artifact.metadata,
       diff: artifact.diff,
       loginGate,
       modelImage: artifact.modelImage
         ? {
             mediaType: artifact.modelImage.mediaType,
-            ...(artifact.modelImage.path ? { path: artifact.modelImage.path } : {}),
-            ...(artifact.modelImage.relativePath
-              ? { relativePath: artifact.modelImage.relativePath }
-              : {}),
+            path: toOptional(artifact.modelImage.path),
+            relativePath: toOptional(artifact.modelImage.relativePath),
             width: artifact.modelImage.width,
             height: artifact.modelImage.height,
             bytes: artifact.modelImage.bytes,
@@ -546,9 +542,7 @@ export class ToolExecutor {
             sourceHeight: artifact.modelImage.sourceHeight,
             scale: artifact.modelImage.scale,
             quality: artifact.modelImage.quality,
-            ...(artifact.modelImage.coordinateMap
-              ? { coordinateMap: artifact.modelImage.coordinateMap }
-              : {}),
+            coordinateMap: toOptional(artifact.modelImage.coordinateMap),
           }
         : null,
     }
@@ -660,7 +654,7 @@ export class ToolExecutor {
       approved: decision.approved,
       reason: decision.approved ? 'user-completed-login' : 'user-skipped-login',
       cardId: card.id,
-      decisionMessage: decision.message ?? null,
+      decisionMessage: toNullable(decision.message),
     }
   }
 

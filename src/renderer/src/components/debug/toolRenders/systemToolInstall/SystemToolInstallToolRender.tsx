@@ -1,11 +1,6 @@
 import React, { memo } from 'react'
 import { CheckCircleIcon, WarningCircleIcon, WrenchIcon, XCircleIcon } from '@phosphor-icons/react'
-import {
-  peekLooseBoolean,
-  peekLooseString,
-  readRecord,
-  StyleUtils,
-} from '@utils'
+import { peekLooseBoolean, peekLooseString, readRecord, StyleUtils } from '@utils'
 
 import { Paragraph, Stack, Text } from '@velaros/ui-foundation'
 import { CompactToolRow, ToolDisclosureCard } from '@velaros/ui-velar'
@@ -39,9 +34,7 @@ interface InstallToolResult {
 
 function isWorkspaceCommandResult(value: unknown): value is WorkspaceCommandResult {
   const record = readRecord(value)
-  return (
-    !!record &&isString(record.command) &&isString(record.stdout) &&isString(record.stderr)
-  )
+  return !!record && isString(record.command) && isString(record.stdout) && isString(record.stderr)
 }
 
 function readInstallResult(value: unknown): Nullable<InstallToolResult> {
@@ -102,7 +95,7 @@ function getStatus(
     }
   }
 
-  if (isPresent(result) && Object.is(result.approved, false)) {
+  if (isPresent(result) && isFalse(result.approved)) {
     const rejectionMessage = result.rejectionMessage?.trim()
 
     return {
@@ -130,11 +123,7 @@ function getStatus(
     }
   }
 
-  if (
-    isPresent(result) &&
-    Object.is(result.suggested, false) &&
-    Object.is(result.available, false)
-  ) {
+  if (isPresent(result) && isFalse(result.suggested) && isFalse(result.available)) {
     return {
       tone: 'warning',
       label: t('systemToolInstall.notCompleted'),
@@ -153,7 +142,10 @@ function getStatus(
   }
 }
 
-function getStatusIcon(block: ToolCallBlock, result: Nullable<InstallToolResult>): React.ReactElement {
+function getStatusIcon(
+  block: ToolCallBlock,
+  result: Nullable<InstallToolResult>
+): React.ReactElement {
   if (block.isRunning) {
     return <span className={styles.runningStatusDot} aria-hidden="true" />
   }
@@ -162,7 +154,7 @@ function getStatusIcon(block: ToolCallBlock, result: Nullable<InstallToolResult>
     return <XCircleIcon size={13} weight="fill" />
   }
 
-  if (isPresent(result) && Object.is(result.approved, false)) {
+  if (isPresent(result) && isFalse(result.approved)) {
     return <WarningCircleIcon size={13} weight="fill" />
   }
 
@@ -179,7 +171,7 @@ const SystemToolInstallToolRender = memo(
     const command = result?.command ?? peekLooseString(args, 'command') ?? ''
     const reason = result?.reason ?? peekLooseString(args, 'reason') ?? ''
     const installCommand = result?.installCommand ?? ''
-    const commandResult = (toNullable(result?.commandResult))
+    const commandResult = toNullable(result?.commandResult)
     const status = getStatus(block, result, t)
     const compactLine = [label, installCommand || command, status.summary]
       .filter((value): value is string => isNonBlankString(value))

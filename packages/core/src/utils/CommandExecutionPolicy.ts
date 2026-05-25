@@ -1,4 +1,4 @@
-import { isPresent, isString } from '../typeGuards'
+import { isPresent, isString, isTrue } from '../typeGuards'
 
 import {
   containsTokenSequence,
@@ -246,7 +246,7 @@ function resolveDangerousReason(command: string): Nullable<string> {
     return '命令看起来会抹除磁盘或卷。'
   }
 
-  if (normalizedTokens[0] === 'diskutil' && (!!normalizedTokens[1]?.startsWith('erase'))) {
+  if (normalizedTokens[0] === 'diskutil' && !!normalizedTokens[1]?.startsWith('erase')) {
     return '命令看起来会抹除磁盘或卷。'
   }
 
@@ -381,11 +381,11 @@ function isParallelCommandSafe(input: {
   background?: unknown
   parallel?: unknown
 }): boolean {
-  if (!Object.is(input.parallel, true) ||!isString(input.command) || !input.command.trim()) {
+  if (!isTrue(input.parallel) || !isString(input.command) || !input.command.trim()) {
     return false
   }
 
-  if (Object.is(input.background, true)) {
+  if (isTrue(input.background)) {
     return false
   }
 

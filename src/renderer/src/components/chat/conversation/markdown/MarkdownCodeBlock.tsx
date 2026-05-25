@@ -98,7 +98,7 @@ export function MarkdownCodeBlock({
     }
   }, [code])
   const language = extractLanguage(className)
-  const isBlock = block || Object.is(inline, false)
+  const isBlock = block || isFalse(inline)
 
   if (!isBlock) {
     return (

@@ -275,11 +275,12 @@ function importGroupFromTokens(
   const aliasToken =
     asIndex === -1
       ? null
-      : (toNullable(group.slice(asIndex + 1).find((token) => token.name === 'VariableName')))
+      : toNullable(group.slice(asIndex + 1).find((token) => token.name === 'VariableName'))
   const specifier = compactImportSpecifier(content, specifierTokens)
   if (!specifier) return null
-  const lastName =
-    toNullable([...specifierTokens].reverse().find((token) => token.name === 'VariableName'))
+  const lastName = toNullable(
+    [...specifierTokens].reverse().find((token) => token.name === 'VariableName')
+  )
   return {
     specifier,
     importedName: aliasToken
@@ -446,7 +447,7 @@ async function findImports(
     if (!isPresent(content)) continue
     for (const record of parsePythonImports(file, content)) {
       if (input.kind && record.kind !== input.kind) continue
-      if (Object.is(input.includeExternal, false) && !record.isRelative) continue
+      if (isFalse(input.includeExternal) && !record.isRelative) continue
       if (input.specifier && record.specifier !== input.specifier) continue
       records.push(record)
     }
@@ -531,8 +532,9 @@ async function findImporters(
     if (!isPresent(content)) continue
     for (const record of parsePythonImports(file, content)) {
       if (!importMatchesTarget(record, input, fileSet)) continue
-      const resolvedPath =
-        toNullable(pythonImportTargetCandidates(record).find((candidate) => fileSet.has(candidate)))
+      const resolvedPath = toNullable(
+        pythonImportTargetCandidates(record).find((candidate) => fileSet.has(candidate))
+      )
       importers.push({ ...record, resolvedPath })
     }
   }

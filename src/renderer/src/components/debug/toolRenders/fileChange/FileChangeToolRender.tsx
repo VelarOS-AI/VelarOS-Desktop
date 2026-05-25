@@ -109,7 +109,7 @@ function readKernelTransactionDescriptor(result: unknown): Nullable<WorkspaceFil
     oldRevisions &&
     isObject(oldRevisions) &&
     !isPresent(Reflect.get(oldRevisions as Record<string, unknown>, path))
-  const created = !isDeleted && Object.is(hadNoOldRevision, true)
+  const created = !isDeleted && isTrue(hadNoOldRevision)
 
   return {
     changeId: transactionId,
@@ -197,13 +197,13 @@ function getTransactionId(
 
 function isWorkspaceApplyPreflight(result: Nullable<Record<string, unknown>>): boolean {
   return (
-    Object.is(result?.blocked, true) ||
+    isTrue(result?.blocked) ||
     (isString(result?.status) && result?.status === 'needs_model_confirmation')
   )
 }
 
 function isWorkspaceApplyRejected(result: Nullable<Record<string, unknown>>): boolean {
-  return Object.is(result?.skipped, true) || Object.is(result?.approved, false)
+  return isTrue(result?.skipped) || isFalse(result?.approved)
 }
 
 function getWorkspaceApplyStatusText(
@@ -233,7 +233,7 @@ function getWorkspaceApplyStatusText(
   if (result?.status === 'validated') {
     return zh ? '已校验' : 'Validated'
   }
-  if (Object.is(result?.changed, false)) {
+  if (isFalse(result?.changed)) {
     return zh ? '无变化' : 'No changes'
   }
   return zh ? '已写入' : 'Applied'
@@ -252,7 +252,7 @@ function getWorkspaceApplyTone(
   if (result?.status === 'needs_model_review') {
     return 'neutral'
   }
-  if (isWorkspaceApplyRejected(result) || Object.is(result?.changed, false)) {
+  if (isWorkspaceApplyRejected(result) || isFalse(result?.changed)) {
     return 'neutral'
   }
   if (block.isRunning || isWorkspaceApplyPreflight(result)) {

@@ -3,6 +3,7 @@ import type {
   BrowserDomStabilityOptions,
   BrowserScreenshotModelImageOptions,
 } from '../types'
+import { isFalse } from '../typeGuards'
 
 export const BrowserScreenshotDefaultNetworkIdleMs = 700
 
@@ -56,7 +57,7 @@ function mergeModelImageOptions(
   return {
     ...BrowserScreenshotDefaultModelImage,
     ...input,
-    highlightViewport: modelFacing ? true : !Object.is(input.highlightViewport, false),
+    highlightViewport: modelFacing ? true : !isFalse(input.highlightViewport),
   }
 }
 
@@ -64,7 +65,7 @@ export function buildBrowserScreenshotOptions(
   input: BrowserScreenshotPolicyOptions = {},
   defaults: BrowserScreenshotPolicyDefaults = {}
 ): BrowserCaptureScreenshotOptions {
-  const modelFacing = input.modelFacing ?? defaults.modelFacing ?? false
+  const modelFacing = !!(input.modelFacing ?? defaults.modelFacing)
   const captureInput = { ...input } as BrowserCaptureScreenshotOptions
   delete (captureInput as BrowserScreenshotPolicyOptions).modelFacing
   const includeModelImage = mergeModelImageOptions(
@@ -82,8 +83,7 @@ export function buildBrowserScreenshotOptions(
     waitForDomStable:
       input.waitForDomStable ?? defaults.waitForDomStable ?? BrowserScreenshotDefaultDomStable,
     fullPage: input.fullPage ?? defaults.fullPage ?? true,
-    compareWithPrevious:
-      input.compareWithPrevious ?? defaults.compareWithPrevious ?? modelFacing,
+    compareWithPrevious: input.compareWithPrevious ?? defaults.compareWithPrevious ?? modelFacing,
     includeModelImage,
   }
 }

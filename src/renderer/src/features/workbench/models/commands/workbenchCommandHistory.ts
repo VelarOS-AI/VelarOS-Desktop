@@ -38,10 +38,10 @@ function readCommandHistoryMap(
             return null
           }
 
-          const command =trimmedStringOrEmpty(item.command)
+          const command = trimmedStringOrEmpty(item.command)
           const lastRunAt = readNumber(item.lastRunAt)
           const durationMs = readNumber(item.durationMs)
-          const exitCode =numberOrNull(item.exitCode)
+          const exitCode = numberOrNull(item.exitCode)
           if (!command || !lastRunAt || !isPresent(durationMs)) {
             return null
           }
@@ -49,7 +49,7 @@ function readCommandHistoryMap(
           return {
             command,
             lastRunAt,
-            lastSuccess: Object.is(item.lastSuccess, true),
+            lastSuccess: isTrue(item.lastSuccess),
             durationMs,
             exitCode,
           }
@@ -101,10 +101,10 @@ export function upsertWorkbenchCommandHistory(
   storage = window.localStorage
 ): WorkbenchCommandHistoryItem[] {
   const current = readWorkbenchCommandHistory(projectId, storage)
-  const next = [
-    item,
-    ...current.filter((candidate) => candidate.command !== item.command),
-  ].slice(0, MAX_HISTORY_ITEMS)
+  const next = [item, ...current.filter((candidate) => candidate.command !== item.command)].slice(
+    0,
+    MAX_HISTORY_ITEMS
+  )
   saveWorkbenchCommandHistory(projectId, next, storage)
   return next
 }

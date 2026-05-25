@@ -65,7 +65,10 @@ class ActiveContextStore {
   }
 
   /** 新增或覆盖会话活动上下文条目，保持同一职责条目的稳定标识。 */
-  public async upsert(sessionId: string, input: ActiveContextUpsertInput): Promise<ActiveContextArtifact> {
+  public async upsert(
+    sessionId: string,
+    input: ActiveContextUpsertInput
+  ): Promise<ActiveContextArtifact> {
     const normalizedSessionId = sessionId.trim()
     const artifacts = await this.loadArtifacts(normalizedSessionId)
     const now = Date.now()
@@ -139,18 +142,16 @@ class ActiveContextStore {
     options: ActiveContextGovernanceOptions = {}
   ): Promise<ActiveContextGovernanceReport> {
     const normalizedSessionId = sessionId.trim()
-    const now =isFiniteNumber(options.now)
-      ? options.now
-      : Date.now()
-    const maxActiveArtifacts =isNumber(options.maxActiveArtifacts) && options.maxActiveArtifacts > 0
-        ? Math.floor(options.maxActiveArtifacts)
-        : activeContextGovernanceDefaults.maxActiveArtifacts
-    const staleAfterMs =isNumber(options.staleAfterMs) && options.staleAfterMs > 0
-        ? options.staleAfterMs
-        : activeContextGovernanceDefaults.staleAfterMs
-    const completedArchiveAfterMs =isNumber(options.completedArchiveAfterMs) && options.completedArchiveAfterMs > 0
-        ? options.completedArchiveAfterMs
-        : activeContextGovernanceDefaults.completedArchiveAfterMs
+    const now = isFiniteNumber(options.now) ? options.now : Date.now()
+    const maxActiveArtifacts = isPositiveNumber(options.maxActiveArtifacts)
+      ? Math.floor(options.maxActiveArtifacts)
+      : activeContextGovernanceDefaults.maxActiveArtifacts
+    const staleAfterMs = isPositiveNumber(options.staleAfterMs)
+      ? options.staleAfterMs
+      : activeContextGovernanceDefaults.staleAfterMs
+    const completedArchiveAfterMs = isPositiveNumber(options.completedArchiveAfterMs)
+      ? options.completedArchiveAfterMs
+      : activeContextGovernanceDefaults.completedArchiveAfterMs
     const workspaceRoot = options.workspaceRoot?.trim() || null
     const artifacts = await this.loadArtifacts(normalizedSessionId)
     const activeArtifacts = artifacts.filter((artifact) => artifact.status === 'active')
@@ -217,11 +218,7 @@ class ActiveContextStore {
       decidedAt: now,
       reason: input.reason?.trim() || null,
     }
-    const nextArtifact = this.applyGovernanceDecisionToArtifact(
-      artifact,
-      decisionRecord,
-      now
-    )
+    const nextArtifact = this.applyGovernanceDecisionToArtifact(artifact, decisionRecord, now)
     artifacts[index] = nextArtifact
     await this.saveArtifacts(normalizedSessionId, artifacts)
 
@@ -316,12 +313,12 @@ class ActiveContextStore {
       return null
     }
 
-    const id =trimmedStringOrEmpty(artifact.id)
+    const id = trimmedStringOrEmpty(artifact.id)
     const kind = this.normalizeKind(artifact.kind)
     const scope = this.normalizeScope(artifact.scope)
     const status = this.normalizeStatus(artifact.status)
-    const title =trimmedStringOrEmpty(artifact.title)
-    const content =trimmedStringOrEmpty(artifact.content)
+    const title = trimmedStringOrEmpty(artifact.title)
+    const content = trimmedStringOrEmpty(artifact.content)
 
     if (!id || !kind || !scope || !status || !title || !content) {
       return null
@@ -333,17 +330,15 @@ class ActiveContextStore {
       scope,
       status,
       sessionId,
-      workspaceRoot:isNonBlankString(artifact.workspaceRoot)
-          ? artifact.workspaceRoot.trim()
-          : null,
+      workspaceRoot: isNonBlankString(artifact.workspaceRoot)
+        ? artifact.workspaceRoot.trim()
+        : null,
       title,
       content,
-      sourceMessageId:isNonBlankString(artifact.sourceMessageId)
-          ? artifact.sourceMessageId.trim()
-          : null,
-      metadata:isPlainObject(artifact.metadata)
-          ? artifact.metadata
-          : {},
+      sourceMessageId: isNonBlankString(artifact.sourceMessageId)
+        ? artifact.sourceMessageId.trim()
+        : null,
+      metadata: isPlainObject(artifact.metadata) ? artifact.metadata : {},
       createdAt: this.normalizeTimestamp(artifact.createdAt),
       updatedAt: this.normalizeTimestamp(artifact.updatedAt),
     }
@@ -404,8 +399,7 @@ class ActiveContextStore {
           action: 'suggest-archive',
           severity: 'low',
           score: 0.65,
-          reason:
-            '已完成的活动上下文超过归档宽限期；请在用户或工具确认后再归档。',
+          reason: '已完成的活动上下文超过归档宽限期；请在用户或工具确认后再归档。',
           metadata: {
             completedArchiveAfterMs,
           },
@@ -455,8 +449,7 @@ class ActiveContextStore {
           action: 'suggest-archive',
           severity: 'medium',
           score: 0.78,
-          reason:
-            '存在类型、作用域、工作区和标题相同的更新条目；复核后归档较旧重复项。',
+          reason: '存在类型、作用域、工作区和标题相同的更新条目；复核后归档较旧重复项。',
           metadata: {
             newerArtifactId: latest.artifact.id,
           },
@@ -493,8 +486,7 @@ class ActiveContextStore {
             action: 'suggest-complete',
             severity: 'medium',
             score: 0.86,
-            reason:
-              '计划内容看起来已经完成；确认仍符合用户意图后再标记完成。',
+            reason: '计划内容看起来已经完成；确认仍符合用户意图后再标记完成。',
           })
         )
         continue
@@ -513,8 +505,7 @@ class ActiveContextStore {
             action: 'review',
             severity: 'medium',
             score: 0.72,
-            reason:
-              '工作区作用域的活动上下文属于另一个活动工作区；注入当前运行前需要复核。',
+            reason: '工作区作用域的活动上下文属于另一个活动工作区；注入当前运行前需要复核。',
             metadata: {
               activeWorkspaceRoot: options.workspaceRoot,
             },
@@ -549,8 +540,7 @@ class ActiveContextStore {
             action: artifact.kind === 'requirement' ? 'review' : 'suggest-archive',
             severity: artifact.kind === 'requirement' ? 'low' : 'medium',
             score: artifact.kind === 'requirement' ? 0.48 : 0.62,
-            reason:
-              '活动上下文已超过过期阈值未更新；继续固定前需要复核用户意图是否漂移。',
+            reason: '活动上下文已超过过期阈值未更新；继续固定前需要复核用户意图是否漂移。',
             metadata: {
               staleAfterMs: options.staleAfterMs,
             },
@@ -685,7 +675,11 @@ class ActiveContextStore {
       const reason = Reflect.get(entry, 'reason')
       const normalizedAction = this.normalizeGovernanceAction(action)
       const normalizedDecision = this.normalizeGovernanceDecision(decision)
-      if (!isString(suggestionId) || !normalizedAction || !normalizedDecision || !isFiniteNumber(decidedAt)
+      if (
+        !isString(suggestionId) ||
+        !normalizedAction ||
+        !normalizedDecision ||
+        !isFiniteNumber(decidedAt)
       ) {
         continue
       }
@@ -695,7 +689,7 @@ class ActiveContextStore {
         action: normalizedAction,
         decision: normalizedDecision,
         decidedAt,
-        reason:isString(reason) ? reason : null,
+        reason: isString(reason) ? reason : null,
       })
     }
 
@@ -726,9 +720,7 @@ class ActiveContextStore {
     suggestions: ActiveContextGovernanceSuggestion[]
   ): string {
     if (suggestions.isEmpty) {
-      return activeCount
-        ? '活动上下文条目仍在治理预算内。'
-        : '没有活动上下文条目。'
+      return activeCount ? '活动上下文条目仍在治理预算内。' : '没有活动上下文条目。'
     }
 
     const archiveCount = suggestions.filter((item) => item.action === 'suggest-archive').length
@@ -739,7 +731,9 @@ class ActiveContextStore {
       archiveCount ? `${archiveCount} 个归档候选。` : null,
       completeCount ? `${completeCount} 个完成候选。` : null,
       reviewCount ? `${reviewCount} 个复核候选。` : null,
-    ].filter((item): item is string => !!item).join(' ')
+    ]
+      .filter((item): item is string => !!item)
+      .join(' ')
   }
 
   private resolveArtifactId(input: ActiveContextUpsertInput, sessionId: string): string {
@@ -754,7 +748,10 @@ class ActiveContextStore {
   }
 
   private getFilePath(sessionId: string): string {
-    return join(storagePathService.getSessionWorkspaceDir(sessionId.trim()), activeContextStoreFile.fileName)
+    return join(
+      storagePathService.getSessionWorkspaceDir(sessionId.trim()),
+      activeContextStoreFile.fileName
+    )
   }
 
   private normalizeKind(kind: unknown): Nullable<ActiveContextArtifactKind> {

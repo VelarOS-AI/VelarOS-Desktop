@@ -26,10 +26,10 @@ export function normalizeArgs(value: unknown): CommandToolArgs {
 
   const record = value
   return {
-    command:isString(record.command) ? record.command : undefined,
-    cwd:isString(record.cwd) ? record.cwd : undefined,
-    timeoutMs:isNumber(record.timeoutMs) ? record.timeoutMs : undefined,
-    background: Object.is(record.background, true),
+    command: isString(record.command) ? record.command : undefined,
+    cwd: isString(record.cwd) ? record.cwd : undefined,
+    timeoutMs: isNumber(record.timeoutMs) ? record.timeoutMs : undefined,
+    background: isTrue(record.background),
   }
 }
 

@@ -299,10 +299,13 @@ if (!velarosGlobal[VelarosExtensionsInstalled]) {
   globalThis.isNotUndefined = velarTypeGuards.isNotUndefined
   globalThis.isPresent = velarTypeGuards.isPresent
   globalThis.isBoolean = velarTypeGuards.isBoolean
+  globalThis.isTrue = velarTypeGuards.isTrue
+  globalThis.isFalse = velarTypeGuards.isFalse
   globalThis.isString = velarTypeGuards.isString
   globalThis.isNonBlankString = velarTypeGuards.isNonBlankString
   globalThis.trimmedStringOrEmpty = velarTypeGuards.trimmedStringOrEmpty
   globalThis.isNumber = velarTypeGuards.isNumber
+  globalThis.isPositiveNumber = velarTypeGuards.isPositiveNumber
   globalThis.numberOrNull = velarTypeGuards.numberOrNull
   globalThis.isFiniteNumber = velarTypeGuards.isFiniteNumber
   globalThis.isFunction = velarTypeGuards.isFunction
@@ -311,6 +314,7 @@ if (!velarosGlobal[VelarosExtensionsInstalled]) {
   globalThis.isObject = velarTypeGuards.isObject
   globalThis.isPlainObject = velarTypeGuards.isPlainObject
   globalThis.isArray = velarTypeGuards.isArray
+  globalThis.hasArrayItems = velarTypeGuards.hasArrayItems
 
   Object.defineProperty(globalThis, VelarosExtensionsInstalled, {
     value: true,

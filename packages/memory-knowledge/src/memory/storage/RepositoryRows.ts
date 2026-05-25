@@ -156,7 +156,7 @@ class MemoryRows {
       params.push(options.taskKey.trim())
     }
 
-    if (isNumber(options.createdAfter) && options.createdAfter > 0) {
+    if (isPositiveNumber(options.createdAfter)) {
       filters.push(`${prefix}created_at > ?`)
       params.push(options.createdAfter)
     }
@@ -223,7 +223,7 @@ class MemoryRows {
       params.push(...statusWhere.params)
     }
 
-    if ((!!options.includeOutdated) && runtime) {
+    if (!!options.includeOutdated && runtime) {
       // runtime 变化或历史 hash 缺失时，即使状态是 ready 也需要重建索引。
       candidateFilters.push(
         `(index_status = ? AND (embedding_provider <> ? OR embedding_model <> ? OR index_text_hash = ''))`
@@ -287,5 +287,4 @@ class MemoryRows {
   }
 }
 
-
-export { MemoryRows as MemoryRepositoryHelper,MemoryRows }
+export { MemoryRows as MemoryRepositoryHelper, MemoryRows }

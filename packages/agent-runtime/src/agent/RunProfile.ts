@@ -99,12 +99,12 @@ function shouldDirectlyExposeTool(input: {
     return true
   }
 
-  if (Object.is(input.exposure.profileExpose, false) || input.exposure.profileExpose === 'discoverable') {
+  if (isFalse(input.exposure.profileExpose) || input.exposure.profileExpose === 'discoverable') {
     return false
   }
 
   if (input.profile === 'tiny') {
-    return input.exposure.tier === 'essential' || Object.is(input.exposure.profileExpose, true)
+    return input.exposure.tier === 'essential' || isTrue(input.exposure.profileExpose)
   }
 
   return true
@@ -182,8 +182,4 @@ function applyRunProfileToolExposure(
   }
 }
 
-export {
-  applyRunProfileToolExposure,
-  resolveRunProfileForRuntime,
-  RunProfileDefinitions,
-}
+export { applyRunProfileToolExposure, resolveRunProfileForRuntime, RunProfileDefinitions }

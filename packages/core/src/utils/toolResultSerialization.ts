@@ -176,7 +176,7 @@ function describeSerializationValue(value: unknown): Record<string, unknown> {
   const constructorName = isObject(value) ? value.constructor?.name : undefined
   return {
     valueType,
-    constructorName: toOptional(constructorName ? constructorName : undefined),
+    constructorName: toOptional(constructorName),
   }
 }
 

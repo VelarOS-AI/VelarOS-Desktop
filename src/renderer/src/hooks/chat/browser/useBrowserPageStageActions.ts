@@ -840,7 +840,7 @@ function readPickerString(value: unknown, fallback = ''): string {
 }
 
 function readPickerNumber(value: unknown, fallback = 0): number {
-  return isNumber(value) && Number.isFinite(value) ? value : fallback
+  return isFiniteNumber(value) ? value : fallback
 }
 
 function readPickerStringMap(value: unknown): Record<string, string> {
@@ -994,7 +994,7 @@ function normalizeBrowserElementSelection(value: unknown): Nullable<BrowserEleme
     return null
   }
 
-  const interactionSteps = Array.isArray(selection.interactionSteps)
+  const interactionSteps = isArray(selection.interactionSteps)
     ? selection.interactionSteps
         .map((step, index) => normalizeBrowserElementSelectionStep(step, index))
         .filter((step): step is BrowserElementSelectionStep => !!step)

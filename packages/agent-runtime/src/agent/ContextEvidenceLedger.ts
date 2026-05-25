@@ -8,7 +8,12 @@ import type {
   ChatContextEvidenceRecord,
   StreamToolResultEffects,
 } from '@velaros/core/types'
-import { asRecord, readNumber, readString } from '@velaros/core/utils/unknownJsonRecord'
+import {
+  asRecord,
+  readFirstString,
+  readNumber,
+  readString,
+} from '@velaros/core/utils/unknownJsonRecord'
 
 import {
   CompactionSummaryMarker,
@@ -62,10 +67,7 @@ function normalizePathList(value: unknown): string[] {
       }
 
       const record = asRecord(item)
-      const path =
-        readString(record, 'path') ??
-        readString(record, 'file') ??
-        readString(record, 'relativePath')
+      const path = readFirstString(record?.path, record?.file, record?.relativePath)
       return path ? [path] : []
     })
     .slice(0, MaxEvidencePerTool)
@@ -77,11 +79,8 @@ function readSnapshot(record: LooseOptional<Record<string, unknown>>): {
 } {
   const snapshot = asRecord(record?.snapshot)
   return {
-    path:
-      readString(snapshot, 'path') ??
-      readString(record, 'path') ??
-      readString(record, 'relativePath'),
-    revision: readString(snapshot, 'revision') ?? readString(record, 'revision'),
+    path: readFirstString(snapshot?.path, record?.path, record?.relativePath),
+    revision: readFirstString(snapshot?.revision, record?.revision),
   }
 }
 
@@ -132,9 +131,10 @@ function stripLeadingSlash(value: string): string {
   return value.replace(/^\/+/, '')
 }
 
-function createPathLookup(
-  values: Iterable<string>
-): { exact: Set<string>; withoutLeadingSlash: Set<string> } {
+function createPathLookup(values: Iterable<string>): {
+  exact: Set<string>
+  withoutLeadingSlash: Set<string>
+} {
   const exact = new Set<string>()
   const withoutLeadingSlash = new Set<string>()
   for (const value of values) {
@@ -255,17 +255,18 @@ class ContextEvidenceLedger {
       const externallyTouched =
         externalTouches.exact.has(path) ||
         externalTouches.withoutLeadingSlash.has(pathWithoutLeadingSlash)
-      const currentRevision = revisionLookup.get(path) ?? revisionLookup.get(pathWithoutLeadingSlash)
-      const obsoleteRevision =isNonBlankString(record.revision)
-          ? record.revision
-          : null
+      const currentRevision =
+        revisionLookup.get(path) ?? revisionLookup.get(pathWithoutLeadingSlash)
+      const obsoleteRevision = isNonBlankString(record.revision) ? record.revision : null
       const revisionAdvanced =
         !!obsoleteRevision && !!currentRevision && obsoleteRevision !== currentRevision
       if (!externallyTouched && !revisionAdvanced) {
         return record
       }
 
-      const reason = externallyTouched ? 'external-filesystem-change' : 'workspace-revision-advanced'
+      const reason = externallyTouched
+        ? 'external-filesystem-change'
+        : 'workspace-revision-advanced'
       const current = externallyTouched ? 'external-filesystem-change' : currentRevision
       return {
         ...record,
@@ -284,7 +285,7 @@ class ContextEvidenceLedger {
           staleReason: reason,
           previousLifecycle: record.lifecycle,
           obsoleteRevision,
-          currentRevision: (toNullable(current)),
+          currentRevision: toNullable(current),
         },
       }
     })
@@ -302,7 +303,8 @@ class ContextEvidenceLedger {
 
     const firstMessage = history[0]
     if (
-      firstMessage?.role === 'assistant' &&isString(firstMessage.content) &&
+      firstMessage?.role === 'assistant' &&
+      isString(firstMessage.content) &&
       firstMessage.content.includes(CompactionSummaryMarker)
     ) {
       return [
@@ -333,9 +335,9 @@ class ContextEvidenceLedger {
         return []
       }
 
-      const content = readString(item, 'content') ?? readString(item, 'text') ?? ''
-      const stale = Object.is(item.stale, true)
-      const truncated = Object.is(item.truncated, true)
+      const content = readFirstString(item.content, item.text) ?? ''
+      const stale = isTrue(item.stale)
+      const truncated = isTrue(item.truncated)
       const totalChars = readNumber(item, 'totalChars')
       const returnedChars = readNumber(item, 'returnedChars')
       const sizeHint =
@@ -379,7 +381,9 @@ class ContextEvidenceLedger {
       return false
     }
 
-    return (isArray(record.changedFiles) ||isArray(record.fileChanges) ||
+    return (
+      isArray(record.changedFiles) ||
+      isArray(record.fileChanges) ||
       Boolean(asRecord(record.newRevisions))
     )
   }
@@ -411,7 +415,7 @@ class ContextEvidenceLedger {
         lifecycle: 'pinned',
         summary: `Changed ${path}`,
         path,
-        revision:isString(newRevisions?.[path]) ? newRevisions[path] : null,
+        revision: isString(newRevisions?.[path]) ? newRevisions[path] : null,
         excerpt: null,
         contentHash: null,
         freshness: 'fresh',
@@ -429,18 +433,18 @@ class ContextEvidenceLedger {
     const text = input.error ?? readCommandText(record)
     const status = readCommandStatus(record, input.error)
     const isVerification = input.toolName === 'run_verification_plan'
-    const command =
-      readString(record, 'command') ??
-      readString(asRecord(input.args), 'command') ??
-      readString(asRecord(input.args), 'cmd') ??
-      input.toolName
+    const args = asRecord(input.args)
+    const command = readFirstString(record?.command, args?.command, args?.cmd) ?? input.toolName
 
     if (!text && !isVerification) {
       return []
     }
 
     const failed =
-      Boolean(input.error) || status === 'failed' || status === 'timed-out' || status.startsWith('exit ')
+      Boolean(input.error) ||
+      status === 'failed' ||
+      status === 'timed-out' ||
+      status.startsWith('exit ')
 
     return [
       this.createRecord({
@@ -538,15 +542,14 @@ class ContextEvidenceLedger {
     }
   }
 
-  private buildPinnedEvidenceText(evidenceLedger: ChatContextEvidenceRecord[]): LooseOptional<string> {
+  private buildPinnedEvidenceText(
+    evidenceLedger: ChatContextEvidenceRecord[]
+  ): LooseOptional<string> {
     if (evidenceLedger.isEmpty) {
       return null
     }
 
-    const lines = [
-      PinnedEvidenceMarker,
-      PinnedEvidenceInstruction,
-    ]
+    const lines = [PinnedEvidenceMarker, PinnedEvidenceInstruction]
     let inlineChars = lines.join('\n').length
 
     for (const record of evidenceLedger) {

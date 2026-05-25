@@ -23,10 +23,13 @@ const ExtensionsAssignedGlobalNames = new Set([
   'isNotUndefined',
   'isPresent',
   'isBoolean',
+  'isTrue',
+  'isFalse',
   'isString',
   'isNonBlankString',
   'trimmedStringOrEmpty',
   'isNumber',
+  'isPositiveNumber',
   'numberOrNull',
   'isFiniteNumber',
   'isFunction',
@@ -35,6 +38,7 @@ const ExtensionsAssignedGlobalNames = new Set([
   'isObject',
   'isPlainObject',
   'isArray',
+  'hasArrayItems',
 ])
 
 const forbidGlobalThisVelarosGlobals = defineCheck({

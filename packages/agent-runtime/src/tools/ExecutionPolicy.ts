@@ -990,7 +990,7 @@ class ToolExecutionPolicy {
       if (transactionId) {
         orchestrator.bindActiveTransaction?.(transactionId)
         const output = isObject(input.output) ? input.output : null
-        if (Object.is(Reflect.get(output ?? {}, 'applied'), true)) {
+        if (isTrue(Reflect.get(output ?? {}, 'applied'))) {
           orchestrator.markTransactionApplied?.(transactionId)
         }
       }

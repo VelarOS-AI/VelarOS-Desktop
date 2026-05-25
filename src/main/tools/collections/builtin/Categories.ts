@@ -5,9 +5,7 @@ import {
   expandWorkspaceBundleInCategoryList,
   ToolCategoryDefinitions,
 } from '@velaros/core/constants/toolCategories'
-import {
-  decideToolCategoryAccess,
-} from '@velaros/agent-runtime'
+import { decideToolCategoryAccess } from '@velaros/agent-runtime'
 
 import {
   getPromptFeatureLabel,
@@ -71,7 +69,8 @@ const listAvailableTools: VelaTool<Record<string, never>> = {
     const visibleToolNames = ctx.getCurrentVisibleToolNames?.()
     const visibleToolSet =
       visibleToolNames && !visibleToolNames.isEmpty ? new Set(visibleToolNames) : null
-    const categories = ctx.listToolCategories('enabled')
+    const categories = ctx
+      .listToolCategories('enabled')
       .map((entry) => ({
         ...entry,
         tools: visibleToolSet
@@ -341,9 +340,7 @@ const listInactivePlugins: VelaTool<ListInactivePluginsInput> = {
     const enabledFeatures = new Set(ctx.codingSession.getEnabledPromptFeatures?.() ?? [])
     const features = PluginIntentFeatureMap[intent]
     const plugins = buildPluginEntries(features, enabledFeatures, includeEnabled)
-    const inactiveFeatures = plugins
-      .filter((plugin) => !plugin.enabled)
-      .map((plugin) => plugin.id)
+    const inactiveFeatures = plugins.filter((plugin) => !plugin.enabled).map((plugin) => plugin.id)
     const suggestedPromptFeatures = selectSuggestedPromptFeatures(intent, inactiveFeatures)
 
     return {
@@ -429,7 +426,7 @@ const enableToolCategories: VelaTool<EnableToolCategoriesInput> = {
         ctx.abortSignal,
         { approvalRisk: 'low' }
       )
-      autoApproved = Object.is(decision.autoApproved, true)
+      autoApproved = isTrue(decision.autoApproved)
       capabilityAutoApprovalNotice = autoApproved
         ? buildCapabilityAutoApprovalNotice({
             categories: requestedCategories,

@@ -6,10 +6,7 @@ import type {
 
 import { createArtifactManager } from './Context'
 import { isSameBrowserOrigin } from './RecipePaths'
-import type {
-  BrowserRecipeExecutionPlan,
-  BrowserRecipeRunStepResult,
-} from './RecipePlan'
+import type { BrowserRecipeExecutionPlan, BrowserRecipeRunStepResult } from './RecipePlan'
 import type { ToolContext } from './Types'
 
 /** run record 中记录的 before/after snapshot artifact。 */
@@ -166,7 +163,7 @@ async function writeBrowserRecipeRunRecord(input: {
   }
 
   // 调用方可显式关闭 run 保存。
-  if (Object.is(input.saveRun, false)) {
+  if (isFalse(input.saveRun)) {
     return {
       runArtifact: null,
       runSaveSkippedReason: null,

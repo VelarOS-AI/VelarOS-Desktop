@@ -23,3 +23,24 @@ test('isPresent is available at runtime', () => {
   assert.equal(isPresent(null), false)
   assert.equal(isPresent(undefined), false)
 })
+
+test('collection and positive count guards are available at runtime', () => {
+  assert.equal(hasArrayItems(['changed.ts']), true)
+  assert.equal(hasArrayItems([]), false)
+  assert.equal(hasArrayItems(1), false)
+
+  assert.equal(isPositiveNumber(2), true)
+  assert.equal(isPositiveNumber(0), false)
+  assert.equal(isPositiveNumber(-1), false)
+  assert.equal(isPositiveNumber('2'), false)
+})
+
+test('literal boolean guards are available at runtime', () => {
+  assert.equal(isTrue(true), true)
+  assert.equal(isTrue(false), false)
+  assert.equal(isTrue(null), false)
+
+  assert.equal(isFalse(false), true)
+  assert.equal(isFalse(true), false)
+  assert.equal(isFalse(undefined), false)
+})

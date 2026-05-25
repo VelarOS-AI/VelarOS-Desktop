@@ -55,11 +55,7 @@ function readAttribute(node: HtmlNode, name: string): Nullable<string> {
   return decoded.isBlank ? null : decoded
 }
 
-function readBooleanAttribute(
-  node: HtmlNode,
-  name: string,
-  defaultValue = false
-): boolean {
+function readBooleanAttribute(node: HtmlNode, name: string, defaultValue = false): boolean {
   const raw = readAttribute(node, name)
   if (!raw) {
     return defaultValue
@@ -89,50 +85,56 @@ function readNumberAttribute(
 }
 
 function nodeIsClosed(node: HtmlNode): boolean {
-  return !Object.is((node as { closed?: boolean }).closed, false)
+  return !isFalse((node as { closed?: boolean }).closed)
 }
 
 function directChildren(node: HtmlNode, tag: string): HtmlNode[] {
   return node.children.filter((child) => child.tag === tag)
 }
 
-function readOptions(fieldNode: HtmlNode, details: string[], fieldId: string): UserActionFormOption[] {
+function readOptions(
+  fieldNode: HtmlNode,
+  details: string[],
+  fieldId: string
+): UserActionFormOption[] {
   const seen = new Set<string>()
 
-  return directChildren(fieldNode, 'option').flatMap((optionNode, index): UserActionFormOption[] => {
-    const context = `field[${fieldId}].option[${index + 1}]`
-    const value = readAttribute(optionNode, 'value')
-    const label = readAttribute(optionNode, 'label')
+  return directChildren(fieldNode, 'option').flatMap(
+    (optionNode, index): UserActionFormOption[] => {
+      const context = `field[${fieldId}].option[${index + 1}]`
+      const value = readAttribute(optionNode, 'value')
+      const label = readAttribute(optionNode, 'label')
 
-    if (!nodeIsClosed(optionNode)) {
-      details.push(`${context} 未闭合。`)
-    }
-    if (!value) {
-      details.push(`${context}.value 必填。`)
-      return []
-    }
-    if (!label) {
-      details.push(`${context}.label 必填。`)
-      return []
-    }
-    if (seen.has(value)) {
-      details.push(`${context}.value 重复：${value}。`)
-      return []
-    }
-    if (value.length > 120 || label.length > 120) {
-      details.push(`${context}.value 和 label 最多 120 个字符。`)
-      return []
-    }
+      if (!nodeIsClosed(optionNode)) {
+        details.push(`${context} 未闭合。`)
+      }
+      if (!value) {
+        details.push(`${context}.value 必填。`)
+        return []
+      }
+      if (!label) {
+        details.push(`${context}.label 必填。`)
+        return []
+      }
+      if (seen.has(value)) {
+        details.push(`${context}.value 重复：${value}。`)
+        return []
+      }
+      if (value.length > 120 || label.length > 120) {
+        details.push(`${context}.value 和 label 最多 120 个字符。`)
+        return []
+      }
 
-    seen.add(value)
-    return [
-      {
-        value,
-        label,
-        description: toOptional(readAttribute(optionNode, 'description')),
-      },
-    ]
-  })
+      seen.add(value)
+      return [
+        {
+          value,
+          label,
+          description: toOptional(readAttribute(optionNode, 'description')),
+        },
+      ]
+    }
+  )
 }
 
 function readDefaultValue(
@@ -167,7 +169,11 @@ function readDefaultValue(
   return raw
 }
 
-function readField(node: HtmlNode, index: number, details: string[]): Nullable<UserActionFormField> {
+function readField(
+  node: HtmlNode,
+  index: number,
+  details: string[]
+): Nullable<UserActionFormField> {
   const context = `field[${index + 1}]`
   const id = readAttribute(node, 'id')
   const type = readAttribute(node, 'type') as Nullable<UserActionFormFieldType>
@@ -214,9 +220,18 @@ function readField(node: HtmlNode, index: number, details: string[]): Nullable<U
     placeholder: toOptional(readAttribute(node, 'placeholder')),
     help: toOptional(readAttribute(node, 'help')),
     options: OptionFieldTypes.has(type) ? options.slice(0, MaxOptions) : undefined,
-    min: type === 'number' ? toOptional(readNumberAttribute(node, 'min', details, context)) : undefined,
-    max: type === 'number' ? toOptional(readNumberAttribute(node, 'max', details, context)) : undefined,
-    step: type === 'number' ? toOptional(readNumberAttribute(node, 'step', details, context)) : undefined,
+    min:
+      type === 'number'
+        ? toOptional(readNumberAttribute(node, 'min', details, context))
+        : undefined,
+    max:
+      type === 'number'
+        ? toOptional(readNumberAttribute(node, 'max', details, context))
+        : undefined,
+    step:
+      type === 'number'
+        ? toOptional(readNumberAttribute(node, 'step', details, context))
+        : undefined,
     maxLength:
       (type === 'text' || type === 'textarea') && isNumber(maxLength)
         ? Math.min(Math.max(Math.round(maxLength), 1), 2000)

@@ -6,11 +6,7 @@ import type {
   RollbackResult,
   WorkspaceKernel,
 } from '@velaros/workspace'
-import type {
-  CommandProvider,
-  FileFilterProvider,
-  LoggerProvider,
-} from '@velaros/workspace'
+import type { CommandProvider, FileFilterProvider, LoggerProvider } from '@velaros/workspace'
 import {
   corePlugin,
   createSecretRedactionProvider,
@@ -47,7 +43,7 @@ class WorkspaceKernelRegistry {
     private readonly commandRunner: CommandRunner,
     private readonly logger: Logger,
     private readonly txPreviewCache: WorkspaceTransactionPreviewCache,
-    private readonly trackNewFiles?: (rootPath: string, paths: readonly string[]) => Promise<void>,
+    private readonly trackNewFiles?: (rootPath: string, paths: readonly string[]) => Promise<void>
   ) {}
 
   /**
@@ -231,7 +227,7 @@ class WorkspaceKernelRegistry {
       return false
     }
 
-    return Object.is(baseSnapshotExistsByPath.get(patch.path), false)
+    return isFalse(baseSnapshotExistsByPath.get(patch.path))
   }
 
   // ---------------------------------------------------------------------------
@@ -268,12 +264,14 @@ class WorkspaceKernelRegistry {
           timeoutMs: input.timeoutMs,
         })
         const toolRequirements = result.systemToolSuggestion
-          ? [{
-              kind: 'missing-command' as const,
-              command: result.systemToolSuggestion.command,
-              reason: result.systemToolSuggestion.reason,
-              sourceCommand: cmd,
-            }]
+          ? [
+              {
+                kind: 'missing-command' as const,
+                command: result.systemToolSuggestion.command,
+                reason: result.systemToolSuggestion.reason,
+                sourceCommand: cmd,
+              },
+            ]
           : undefined
         return {
           exitCode: result.exitCode ?? 1,

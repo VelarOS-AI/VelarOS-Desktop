@@ -49,10 +49,14 @@ function fixSortKey(violation: Violation): number {
 const DEFAULT_FIX_PHASE = 1000
 
 /**
- * 同一文件内：先按 {@link Violation.fixPhase} 升序（数值越小越早），
- * 再按 fixStartOffset 降序（靠后的编辑先执行，减少替换错位）。
+ * 同一轮只应用每个文件当前最早的 fix phase。
+ *
+ * fixer 持有的是本轮检查时的 AST/source offset。不同 phase 的 fixer 可能会在同一个文件里
+ * 先后改写文本；若前一个 phase 改短/改长了后续位置，后一个 phase 继续使用旧 offset 会切到
+ * 错误位置。Runner 会在每轮修复后清空缓存并重跑检查，因此跨 phase 依赖必须通过下一轮重新
+ * 解析来完成。
  */
-function sortViolationsForFixOrder(violations: readonly Violation[]): Violation[] {
+function collectCurrentFixPass(violations: readonly Violation[]): Violation[] {
   const withFile = violations.filter((v): v is Violation & { file: string } => Boolean(v.file))
   const grouped = new Map<string, Violation[]>()
   for (const violation of withFile) {
@@ -62,13 +66,12 @@ function sortViolationsForFixOrder(violations: readonly Violation[]): Violation[
   }
   const result: Violation[] = []
   for (const list of grouped.values()) {
-    list.sort((a, b) => {
-      const pa = a.fixPhase ?? DEFAULT_FIX_PHASE
-      const pb = b.fixPhase ?? DEFAULT_FIX_PHASE
-      if (pa !== pb) return pa - pb
-      return fixSortKey(b) - fixSortKey(a)
-    })
-    result.push(...list)
+    const minPhase = Math.min(...list.map((violation) => violation.fixPhase ?? DEFAULT_FIX_PHASE))
+    result.push(
+      ...list
+        .filter((violation) => (violation.fixPhase ?? DEFAULT_FIX_PHASE) === minPhase)
+        .sort((a, b) => fixSortKey(b) - fixSortKey(a))
+    )
   }
   return result
 }
@@ -79,7 +82,7 @@ async function applyScheduledFixes(
   log: ArchGuardLogger
 ): Promise<number> {
   let applied = 0
-  for (const violation of sortViolationsForFixOrder(violations)) {
+  for (const violation of collectCurrentFixPass(violations)) {
     const fixer = violation.applyFix
     if (!fixer) continue
     try {

@@ -1,4 +1,9 @@
-import { asRecord, readBoolean, readNumber, readString } from '@velaros/core/utils/unknownJsonRecord'
+import {
+  asRecord,
+  readBoolean,
+  readFirstString,
+  readNumber,
+} from '@velaros/core/utils/unknownJsonRecord'
 
 export type ExpectedFactStatus = 'satisfied' | 'uncertain' | 'contradicted' | 'truncated'
 
@@ -50,9 +55,7 @@ export interface EvidenceReplayToolCall {
   abortSignal?: AbortSignal
 }
 
-export type EvidenceReplayToolResult =
-  | { ok: true; output: unknown }
-  | { ok: false; error: string }
+export type EvidenceReplayToolResult = { ok: true; output: unknown } | { ok: false; error: string }
 
 export interface EvidenceReplayToolExecutor {
   executeTool(input: EvidenceReplayToolCall): Promise<EvidenceReplayToolResult>
@@ -108,7 +111,8 @@ export class EvidenceReplayRunner {
 
       capsules.push(
         ...buildEvidenceCapsules(operation, result.output, {
-          maxCapsuleChars: operation.maxCapsuleChars ?? input.maxCapsuleChars ?? DefaultCapsuleChars,
+          maxCapsuleChars:
+            operation.maxCapsuleChars ?? input.maxCapsuleChars ?? DefaultCapsuleChars,
           maxCapsules: input.maxCapsulesPerOperation ?? DefaultMaxCapsulesPerOperation,
         })
       )
@@ -154,7 +158,7 @@ function buildEvidenceCapsule(
   const revision = record ? readRevision(record) : null
   const baseRevision = record ? readBaseRevision(record) : null
   const range = record ? readRange(record) : null
-  const symbol = record ? readString(record, 'symbol') ?? readString(record, 'name') : null
+  const symbol = record ? readFirstString(record.symbol, record.name) : null
   const rawSnippet = readSnippet(item)
   const truncatedSnippet = truncate(rawSnippet, maxCapsuleChars)
   const outputTruncated = record ? !!readBoolean(record, 'truncated') : false
@@ -187,7 +191,7 @@ function buildEvidenceCapsule(
     truncatedReason: toOptional(truncatedReason),
     metadata: {
       replayTool: operation.tool,
-      purpose: (toNullable(operation.purpose)),
+      purpose: toNullable(operation.purpose),
     },
   }
 }
@@ -211,31 +215,17 @@ function collectEvidenceItems(output: unknown): unknown[] {
 function readPath(record: Record<string, unknown>): Nullable<string> {
   const snapshot = asRecord(record.snapshot)
   const target = asRecord(record.target)
-  return (
-    readString(record, 'path') ??
-    readString(record, 'file') ??
-    readString(record, 'filename') ??
-    (snapshot ? readString(snapshot, 'path') : null) ??
-    (target ? readString(target, 'path') : null)
-  )
+  return readFirstString(record.path, record.file, record.filename, snapshot?.path, target?.path)
 }
 
 function readRevision(record: Record<string, unknown>): Nullable<string> {
   const snapshot = asRecord(record.snapshot)
-  return (
-    readString(record, 'revision') ??
-    (snapshot ? readString(snapshot, 'revision') : null) ??
-    readString(record, 'newRevision')
-  )
+  return readFirstString(record.revision, snapshot?.revision, record.newRevision)
 }
 
 function readBaseRevision(record: Record<string, unknown>): Nullable<string> {
   const snapshot = asRecord(record.snapshot)
-  return (
-    readString(record, 'baseRevision') ??
-    readString(record, 'oldRevision') ??
-    (snapshot ? readString(snapshot, 'baseRevision') : null)
-  )
+  return readFirstString(record.baseRevision, record.oldRevision, snapshot?.baseRevision)
 }
 
 function readRange(record: Record<string, unknown>): Nullable<EvidenceCapsuleRange> {
@@ -256,11 +246,7 @@ function readSnippet(item: unknown): string {
   }
 
   return (
-    readString(record, 'content') ??
-    readString(record, 'text') ??
-    readString(record, 'snippet') ??
-    readString(record, 'excerpt') ??
-    readString(record, 'summary') ??
+    readFirstString(record.content, record.text, record.snippet, record.excerpt, record.summary) ??
     stableStringify(item)
   )
 }

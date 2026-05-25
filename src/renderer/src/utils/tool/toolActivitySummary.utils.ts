@@ -2,6 +2,7 @@ import {
   asRecord,
   readBoolean,
   readRecordsArray,
+  readFirstString,
   readString,
   readStringArray,
 } from '@utils'
@@ -48,7 +49,7 @@ function collectPathsFromResultFiles(block: ToolCallBlock, target: Set<string>):
   const files = readRecordsArray(result, 'files')
 
   files.forEach((file) => {
-    addPath(target, readString(file, 'toPath') ?? readString(file, 'path'))
+    addPath(target, readFirstString(file?.toPath, file?.path))
   })
 }
 
@@ -74,7 +75,7 @@ function collectEditPaths(block: ToolCallBlock, target: Set<string>): boolean {
   const isDryRun = !!readBoolean(args, 'dryRun') || !!readBoolean(result, 'dryRun')
   const changed = readBoolean(result, 'changed')
 
-  if (isDryRun || Object.is(changed, false)) {
+  if (isDryRun || isFalse(changed)) {
     return false
   }
 
@@ -83,8 +84,8 @@ function collectEditPaths(block: ToolCallBlock, target: Set<string>): boolean {
   // @velaros/workspace kernel: applyEdit / rollback returns { changedFiles, newRevisions };
   // prepareEdit 也带 changedFiles 但仅 staged，未真正写盘，不计入「已编辑」统计。
   if (isArray(result?.changedFiles) && isPresent(asRecord(result?.newRevisions))) {
-    ;(result.changedFiles).forEach((item) => {
-      addPath(target,isString(item) ? item : readString(asRecord(item), 'path'))
+    result.changedFiles.forEach((item) => {
+      addPath(target, isString(item) ? item : readString(asRecord(item), 'path'))
     })
     if (target.size > sizeBefore) {
       return true
@@ -93,7 +94,7 @@ function collectEditPaths(block: ToolCallBlock, target: Set<string>): boolean {
 
   // 优先读规范字段 fileChanges
   if (isArray(result?.fileChanges)) {
-    ;(result.fileChanges).forEach((item) => {
+    result.fileChanges.forEach((item) => {
       const rec = asRecord(item)
       addPath(target, readString(rec, 'path'))
     })
@@ -106,8 +107,8 @@ function collectEditPaths(block: ToolCallBlock, target: Set<string>): boolean {
   const change = asRecord(result?.change)
   collectPathsFromResultFiles(block, target)
   addPath(target, readString(change, 'path'))
-  addPath(target, readString(result, 'toPath') ?? readString(result, 'path'))
-  addPath(target, readString(args, 'toPath') ?? readString(args, 'path'))
+  addPath(target, readFirstString(result?.toPath, result?.path))
+  addPath(target, readFirstString(args?.toPath, args?.path))
   collectPatchPaths(readString(args, 'patch'), target)
 
   readRecordsArray(args, 'edits').forEach((edit) => {
@@ -130,12 +131,12 @@ function collectExploredPaths(block: ToolCallBlock, target: Set<string>): void {
       })
       return
     }
-    addPath(target, readString(asRecord(result?.snapshot), 'path') ?? readString(args, 'path'))
+    addPath(target, readFirstString(asRecord(result?.snapshot)?.path, args?.path))
     return
   }
 
   if (isDirectFileReadActivityToolName(block.toolName)) {
-    addPath(target, readString(result, 'path') ?? readString(args, 'path'))
+    addPath(target, readFirstString(result?.path, args?.path))
     return
   }
 
@@ -297,10 +298,7 @@ export function getToolActivityGroupSummary(blocks: ToolCallBlock[], locale: App
 
     if (!block.error && isFileMoveLegacyActivityToolName(block.toolName)) {
       const args = asRecord(block.args)
-      addPath(
-        counts.editedFiles,
-        readString(args, 'toPath') ?? readString(args, 'fromPath') ?? readString(args, 'path')
-      )
+      addPath(counts.editedFiles, readFirstString(args?.toPath, args?.fromPath, args?.path))
       return
     }
 

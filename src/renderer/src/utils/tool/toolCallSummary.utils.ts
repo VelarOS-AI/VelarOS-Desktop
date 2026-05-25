@@ -1,10 +1,4 @@
-import {
-  asRecord,
-  readBoolean,
-  readNumber,
-  readString,
-  readStringArray,
-} from '@utils'
+import { asRecord, readBoolean, readNumber, readString, readStringArray } from '@utils'
 
 import type { AppLocale, ToolCallBlock, ToolCategoryId } from '@shared/types'
 import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
@@ -29,7 +23,12 @@ function wrapFormatterWithCwd(
   formatter: PathDisplayFormatter | undefined,
   cwd: LooseOptional<string>
 ): PathDisplayFormatter | undefined {
-  if (!formatter || !isPresent(cwd) || !cwd.trim() || !platformCompatibility.isAbsolutePathText(cwd.trim())) {
+  if (
+    !formatter ||
+    !isPresent(cwd) ||
+    !cwd.trim() ||
+    !platformCompatibility.isAbsolutePathText(cwd.trim())
+  ) {
     return formatter
   }
 
@@ -38,7 +37,9 @@ function wrapFormatterWithCwd(
   return (path: string) => {
     const normalizedPath = path.trim()
     const resolved =
-      !normalizedPath || platformCompatibility.isAbsolutePathText(normalizedPath) || /^~[\\/]/.test(normalizedPath)
+      !normalizedPath ||
+      platformCompatibility.isAbsolutePathText(normalizedPath) ||
+      /^~[\\/]/.test(normalizedPath)
         ? normalizedPath
         : platformCompatibility.joinPathText(
             normalizedCwd,
@@ -208,9 +209,7 @@ function buildResultSummary(
       : translateMessage(locale, 'toolSummary.resultCount', { count })
   }
 
-  return Object.is(readBoolean(result, 'found'), false)
-    ? translateMessage(locale, 'toolSummary.noResults')
-    : null
+  return isFalse(result?.found) ? translateMessage(locale, 'toolSummary.noResults') : null
 }
 
 function readDurationFromResult(result: unknown): Nullable<number> {
@@ -292,8 +291,6 @@ export function getToolGroupStatusLabel(
     locale
   )
 }
-
-
 
 export function getToolActivitySummary(
   block: Pick<ToolCallBlock, 'toolName' | 'args' | 'isRunning'>,

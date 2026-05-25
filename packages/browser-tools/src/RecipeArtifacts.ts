@@ -1,8 +1,4 @@
-import {
-  createArtifactManager,
-  getActiveBrowserContext,
-  requireActiveBrowserSite,
-} from './Context'
+import { createArtifactManager, getActiveBrowserContext, requireActiveBrowserSite } from './Context'
 import { buildRecipeExecutionPlan } from './RecipePlan'
 import {
   readCurrentBrowserPageSnapshot,
@@ -96,20 +92,19 @@ async function generateBrowserRecipeSkeleton(
   const context = getActiveBrowserContext(ctx)
   const artifactManager = createArtifactManager(ctx)
   // 默认保存 source snapshot，方便后续从固定页面结构复现 recipe 生成。
-  const sourceSnapshot =
-    Object.is(input.saveSnapshot, false)
-      ? null
-      : await artifactManager.savePageSnapshot({
-          context,
-          inspection,
-          name: input.snapshotName,
-          overwrite: input.overwriteSnapshot ?? true,
-        })
+  const sourceSnapshot = isFalse(input.saveSnapshot)
+    ? null
+    : await artifactManager.savePageSnapshot({
+        context,
+        inspection,
+        name: input.snapshotName,
+        overwrite: input.overwriteSnapshot ?? true,
+      })
   // skeleton 写入 recipes/，并记录 sourceSnapshotPath 便于追溯。
   const recipeSkeleton = await artifactManager.saveRecipeSkeleton({
     context,
     inspection,
-    sourceSnapshotPath: (toNullable(sourceSnapshot?.artifact.relativePath)),
+    sourceSnapshotPath: toNullable(sourceSnapshot?.artifact.relativePath),
     name: input.name,
     overwrite: input.overwrite,
     template: input.template,

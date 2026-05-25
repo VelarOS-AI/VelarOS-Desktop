@@ -85,8 +85,7 @@ function kernelReadToFileResult(
 
 function kernelHitToSearchMatch(hit: SearchHit, _contextLines: number): WorkspaceSearchMatch {
   const line = hit.range?.startLine ?? 0
-  const column =
-    isNumber(hit.range?.startColumn) && hit.range.startColumn > 0 ? hit.range.startColumn : 0
+  const column = isPositiveNumber(hit.range?.startColumn) ? hit.range.startColumn : 0
   return {
     path: hit.path,
     line,
@@ -537,7 +536,7 @@ class WorkspaceDomainService {
     entry: { preview: SystemFileChangePreviewResult },
     message: string
   ): void {
-    if (Object.is(entry.preview.revertAvailable, false)) {
+    if (isFalse(entry.preview.revertAvailable)) {
       throw new AppError('NOT_FOUND', message)
     }
   }

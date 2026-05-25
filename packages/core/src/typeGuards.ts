@@ -36,12 +36,27 @@ export const TypeGuards = {
     return typeof value === 'boolean'
   },
 
+  /** `value === true`。用于三值 boolean 边界里表达“明确为 true”。 */
+  isTrue(value: unknown): value is true {
+    return value === true
+  },
+
+  /** `value === false`。用于三值 boolean 边界里表达“明确为 false”。 */
+  isFalse(value: unknown): value is false {
+    return value === false
+  },
+
   isString(value: unknown): value is string {
     return typeof value === 'string'
   },
 
   isNumber(value: unknown): value is number {
     return typeof value === 'number'
+  },
+
+  /** `typeof value === 'number' && value > 0`。 */
+  isPositiveNumber(value: unknown): value is number {
+    return typeof value === 'number' && value > 0
   },
 
   /** `typeof value === 'number'` 时返回自身，否则 `null`（与 `isNumber(value) ? value : null`、`typeof value === 'number' ? value : null` 等价；含 `NaN`）。 */
@@ -89,25 +104,36 @@ export const TypeGuards = {
   isArray(value: unknown): value is unknown[] {
     return Array.isArray(value)
   },
+
+  /** `Array.isArray(value) && !value.isEmpty`。 */
+  hasArrayItems(value: unknown): value is unknown[] {
+    return Array.isArray(value) && !value.isEmpty
+  },
 } as const
 
-export const isNull = TypeGuards.isNull
-export const isNotNull = TypeGuards.isNotNull
-export const isUndefined = TypeGuards.isUndefined
-export const isNotUndefined = TypeGuards.isNotUndefined
-export const isPresent = TypeGuards.isPresent
-export const isBoolean = TypeGuards.isBoolean
-export const isString = TypeGuards.isString
-export const isNonBlankString = TypeGuards.isNonBlankString
-export const trimmedStringOrEmpty = TypeGuards.trimmedStringOrEmpty
-export const isNumber = TypeGuards.isNumber
-export const numberOrNull = TypeGuards.numberOrNull
-export const isFiniteNumber = TypeGuards.isFiniteNumber
-export const isFunction = TypeGuards.isFunction
-export const isBigInt = TypeGuards.isBigInt
-export const isSymbol = TypeGuards.isSymbol
-export const isObject = TypeGuards.isObject
-export const isPlainObject = TypeGuards.isPlainObject
-export const isArray = TypeGuards.isArray
+export const {
+  isNull,
+  isNotNull,
+  isUndefined,
+  isNotUndefined,
+  isPresent,
+  isBoolean,
+  isTrue,
+  isFalse,
+  isString,
+  isNonBlankString,
+  trimmedStringOrEmpty,
+  isNumber,
+  isPositiveNumber,
+  numberOrNull,
+  isFiniteNumber,
+  isFunction,
+  isBigInt,
+  isSymbol,
+  isObject,
+  isPlainObject,
+  isArray,
+  hasArrayItems,
+} = TypeGuards
 
 export type VelarTypeGuards = typeof TypeGuards

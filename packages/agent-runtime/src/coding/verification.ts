@@ -43,7 +43,9 @@ class Verification {
     return null
   }
 
-  public collectVerificationPlanResult(result: unknown): Nullable<CodingVerificationCollectionResult> {
+  public collectVerificationPlanResult(
+    result: unknown
+  ): Nullable<CodingVerificationCollectionResult> {
     const verificationRunResult = this.asWorkspaceVerificationRunResult(result)
     if (!verificationRunResult) {
       return null
@@ -54,7 +56,7 @@ class Verification {
       activeVerificationFailure: this.getPlanFailure(verificationRunResult),
       notes: verificationRunResult.steps.map(
         (step) =>
-          `${step.suggestion.label ?? step.suggestion.priority ?? "cmd"}:${step.result.verification.status} ${step.suggestion.command}`
+          `${step.suggestion.label ?? step.suggestion.priority ?? 'cmd'}:${step.result.verification.status} ${step.suggestion.command}`
       ),
     }
   }
@@ -75,9 +77,9 @@ class Verification {
     if (toolName === 'run_verification_plan') {
       return `run_verification_plan:${this.stringifyStable({
         changedPaths: this.normalizeChangedPathArgs(args.changedPaths),
-        goal:isString(args.goal) ? args.goal : 'standard',
-        maxCommands:numberOrNull(args.maxCommands),
-        stopOnFailure: !Object.is(args.stopOnFailure, false),
+        goal: isString(args.goal) ? args.goal : 'standard',
+        maxCommands: numberOrNull(args.maxCommands),
+        stopOnFailure: !isFalse(args.stopOnFailure),
       })}`
     }
 
@@ -146,7 +148,9 @@ class Verification {
     return result as WorkspaceCommandResult
   }
 
-  private asWorkspaceVerificationRunResult(result: unknown): Nullable<WorkspaceVerificationRunResult> {
+  private asWorkspaceVerificationRunResult(
+    result: unknown
+  ): Nullable<WorkspaceVerificationRunResult> {
     if (!result || !isObject(result)) {
       return null
     }
@@ -174,7 +178,9 @@ class Verification {
     }
   }
 
-  private getPlanFailure(result: WorkspaceVerificationRunResult): Nullable<CodingVerificationFailure> {
+  private getPlanFailure(
+    result: WorkspaceVerificationRunResult
+  ): Nullable<CodingVerificationFailure> {
     for (const step of result.steps) {
       const failure = this.toActiveVerificationFailure(
         step.suggestion.command,
@@ -214,7 +220,7 @@ class Verification {
     }
 
     return value
-      .filter((path): path is string =>isNonBlankString(path))
+      .filter((path): path is string => isNonBlankString(path))
       .map((path) => platformCompatibility.toPortablePathText(path).trim())
       .sort((left, right) => left.localeCompare(right, 'en'))
   }

@@ -654,9 +654,7 @@ export function ChatConversationPane({
     () => activeUserActionCards.map((card) => card.id),
     [activeUserActionCards]
   )
-  const [, setUserActionCardResults] = useState<
-    Record<string, UserActionCardResult>
-  >({})
+  const [, setUserActionCardResults] = useState<Record<string, UserActionCardResult>>({})
   const activeUserActionCardKey = activeUserActionCardIds.join('|')
 
   useEffect(() => {
@@ -699,13 +697,12 @@ export function ChatConversationPane({
     !activeUserActionCardIds.isEmpty
   const canRewindToMessage =
     !isStreaming && runtime.status !== 'running' && !isAwaitingInput && !isAwaitingConfirmation
-  const inlineNotice =
-    shouldHideInlineNoticeForAwaitingInteraction
-      ? null
-      : getChatInlineNoticeMeta(runtime, t, {
-          liveTraceSummary: displayedLiveTraceSummary,
-          now: runningClock,
-        })
+  const inlineNotice = shouldHideInlineNoticeForAwaitingInteraction
+    ? null
+    : getChatInlineNoticeMeta(runtime, t, {
+        liveTraceSummary: displayedLiveTraceSummary,
+        now: runningClock,
+      })
   const messageRunMarkerMap = useMemo(
     () => new Map(messageRunMarkers.map((marker) => [marker.messageId, marker])),
     [messageRunMarkers]
@@ -724,9 +721,9 @@ export function ChatConversationPane({
     const maxTurn =
       isNumber(marker?.turnCount) && Number.isFinite(marker.turnCount)
         ? marker.turnCount
-        : isNumber(runtime.completedTurns) && runtime.completedTurns > 0
+        : isPositiveNumber(runtime.completedTurns)
           ? runtime.completedTurns
-          : isNumber(runtime.activeTurn) && runtime.activeTurn > 0
+          : isPositiveNumber(runtime.activeTurn)
             ? runtime.activeTurn
             : null
     const latestRunContexts = !isPresent(maxTurn)

@@ -36,8 +36,10 @@ export function BusinessCascadingMenuSelectedIndicator({
   return <CheckIcon size={size} weight="bold" className={cn(menu.classes.check, className)} />
 }
 
-export interface BusinessCascadingMenuItemProps
-  extends Omit<ButtonProps, 'children' | 'className'> {
+export interface BusinessCascadingMenuItemProps extends Omit<
+  ButtonProps,
+  'children' | 'className'
+> {
   [key: `data-${string}`]: string | undefined
   children?: ReactNode
   className?: string
@@ -100,8 +102,10 @@ export function BusinessCascadingMenuItem({
   )
 }
 
-export interface BusinessCascadingSubmenuSectionProps
-  extends Omit<React.ComponentPropsWithoutRef<'div'>, 'children'> {
+export interface BusinessCascadingSubmenuSectionProps extends Omit<
+  React.ComponentPropsWithoutRef<'div'>,
+  'children'
+> {
   children: ReactNode
   header?: ReactNode
   hideHeader?: boolean
@@ -123,12 +127,10 @@ export function BusinessCascadingSubmenuSection({
 }: BusinessCascadingSubmenuSectionProps): ReactElement {
   const panelStyle =
     submenuWidth || style
-        ? ({
-            ...style,
-            '--cascading-menu-submenu-width': toOptional(
-              submenuWidth ? submenuWidth : undefined
-            ),
-          } as CSSProperties)
+      ? ({
+          ...style,
+          '--cascading-menu-submenu-width': toOptional(submenuWidth),
+        } as CSSProperties)
       : undefined
 
   return (

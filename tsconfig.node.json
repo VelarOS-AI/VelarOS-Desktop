@@ -31,6 +31,12 @@
       "@velaros/core/*": [
         "./packages/core/src/*"
       ],
+      "@velaros/arch-guard": [
+        "./packages/arch-guard/src/index.ts"
+      ],
+      "@velaros/arch-guard/*": [
+        "./packages/arch-guard/src/*"
+      ],
       "@velaros/ipc": [
         "./packages/ipc/src/index.ts"
       ],

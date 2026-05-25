@@ -18,6 +18,7 @@ import { forbidRedundantStrictLiteralComparison } from './forbidRedundantStrictL
 import { forbidSinglePropertyConditionalSpread } from './forbidSinglePropertyConditionalSpread'
 import { forbidTrivialFunctionWrapper } from './forbidTrivialFunctionWrapper'
 import { forbidUselessConditional } from './forbidUselessConditional'
+import { preferBooleanLiteralGuards } from './preferBooleanLiteralGuards'
 import { preferDoubleBangOverNullishFalse } from './preferDoubleBangOverNullishFalse'
 import { preferEarlyReturn } from './preferEarlyReturn'
 import { preferIsFiniteNumberGuard } from './preferIsFiniteNumberGuard'
@@ -28,6 +29,7 @@ import { preferLooseOptional } from './preferLooseOptional'
 import { preferMeaningfulUseMemo } from './preferMeaningfulUseMemo'
 import { preferNumberOrNullTernary } from './preferNumberOrNullTernary'
 import { preferPrototypeExtensions } from './preferPrototypeExtensions'
+import { preferSemanticGuardHelpers } from './preferSemanticGuardHelpers'
 import { preferTableBranching } from './preferTableBranching'
 import { preferTrimmedStringOrEmptyTernary } from './preferTrimmedStringOrEmptyTernary'
 import { requireChineseComments } from './requireChineseComments'
@@ -69,6 +71,8 @@ const velarosCodeStyleChecks: readonly Check[] = [
   forbidIsZhLocaleCopyTernary,
   preferTableBranching,
   preferPrototypeExtensions,
+  preferSemanticGuardHelpers,
+  preferBooleanLiteralGuards,
   requireErrorLogging,
   forbidFieldRemap,
   forbidTrivialFunctionWrapper,
@@ -102,6 +106,7 @@ export {
   forbidSinglePropertyConditionalSpread,
   forbidTrivialFunctionWrapper,
   forbidUselessConditional,
+  preferBooleanLiteralGuards,
   preferDoubleBangOverNullishFalse,
   preferEarlyReturn,
   preferIsFiniteNumberGuard,
@@ -112,6 +117,7 @@ export {
   preferMeaningfulUseMemo,
   preferNumberOrNullTernary,
   preferPrototypeExtensions,
+  preferSemanticGuardHelpers,
   preferTableBranching,
   preferTrimmedStringOrEmptyTernary,
   requireChineseComments,

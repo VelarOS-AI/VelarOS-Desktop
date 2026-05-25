@@ -3,6 +3,7 @@ import {
   readBoolean,
   readNumber,
   readRecordsArray,
+  readFirstString,
   readString,
 } from '@utils'
 
@@ -85,14 +86,12 @@ function readResultRecord(block: ToolCallBlock): Nullable<Record<string, unknown
   }
 }
 
-function readCommand(block: ToolCallBlock, result: Nullable<Record<string, unknown>>): Nullable<string> {
+function readCommand(
+  block: ToolCallBlock,
+  result: Nullable<Record<string, unknown>>
+): Nullable<string> {
   const args = asRecord(block.args)
-  return (
-    readString(result, 'command') ??
-    readString(result, 'cmd') ??
-    readString(args, 'command') ??
-    readString(args, 'cmd')
-  )
+  return readFirstString(result?.command, result?.cmd, args?.command, args?.cmd)
 }
 
 function readCommandOutputSummary(
@@ -117,7 +116,9 @@ function readCommandOutputSummary(
   return truncate(parts.join('\n'), VERIFICATION_SUMMARY_LIMIT)
 }
 
-function buildCommandEvidence(block: ToolCallBlock): Nullable<WorkbenchActionRunVerificationEvidence> {
+function buildCommandEvidence(
+  block: ToolCallBlock
+): Nullable<WorkbenchActionRunVerificationEvidence> {
   const result = readResultRecord(block)
   if (!isCommandToolName(block.toolName)) {
     return null
@@ -137,11 +138,7 @@ function buildCommandEvidence(block: ToolCallBlock): Nullable<WorkbenchActionRun
 function readStepCommand(step: Record<string, unknown>): Nullable<string> {
   const result = asRecord(step.result)
   const suggestion = asRecord(step.suggestion)
-  return (
-    readString(suggestion, 'command') ??
-    readString(result, 'command') ??
-    readString(step, 'command')
-  )
+  return readFirstString(suggestion?.command, result?.command, step?.command)
 }
 
 function readStepResult(step: Record<string, unknown>): Nullable<Record<string, unknown>> {
@@ -157,14 +154,12 @@ function buildVerificationPlanEvidence(
 
   const result = readResultRecord(block)
   const steps = readRecordsArray(result, 'steps')
-  const lastStep = (toNullable(steps[steps.length - 1]))
+  const lastStep = toNullable(steps[steps.length - 1])
   const lastStepResult = lastStep ? readStepResult(lastStep) : null
   const overallStatus = readString(result, 'overallStatus')
   const explicitSuccess = readBoolean(result, 'success')
   const stepSuccess =
-    steps.length > 0
-      ? steps.every((step) => !!readBoolean(readStepResult(step), 'success'))
-      : null
+    steps.length > 0 ? steps.every((step) => !!readBoolean(readStepResult(step), 'success')) : null
   const success =
     explicitSuccess ??
     (overallStatus === 'passed'

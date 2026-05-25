@@ -22,10 +22,13 @@ declare function isUndefined(value: unknown): value is undefined
 declare function isNotUndefined<T>(value: T | undefined): value is T
 declare function isPresent<T>(value: T): value is NonNullable<T>
 declare function isBoolean(value: unknown): value is boolean
+declare function isTrue(value: unknown): value is true
+declare function isFalse(value: unknown): value is false
 declare function isString(value: unknown): value is string
 declare function isNonBlankString(value: unknown): value is string
 declare function trimmedStringOrEmpty(value: unknown): string
 declare function isNumber(value: unknown): value is number
+declare function isPositiveNumber(value: unknown): value is number
 declare function numberOrNull(value: unknown): Nullable<number>
 declare function isFiniteNumber(value: unknown): value is number
 declare function isFunction(value: unknown): value is Function
@@ -34,3 +37,4 @@ declare function isSymbol(value: unknown): value is symbol
 declare function isObject(value: unknown): value is object
 declare function isPlainObject(value: unknown): value is Record<string, unknown>
 declare function isArray(value: unknown): value is unknown[]
+declare function hasArrayItems(value: unknown): value is unknown[]

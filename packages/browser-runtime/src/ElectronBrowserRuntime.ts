@@ -365,8 +365,8 @@ class ElectronBrowserRuntime {
           capturedAt: Date.now(),
           capture,
           metadata,
-          diff: toOptional(diff ? diff : undefined),
-          modelImage: toOptional(persistedModelImage ? persistedModelImage : undefined),
+          diff: toOptional(diff),
+          modelImage: toOptional(persistedModelImage),
         }
       } finally {
         if (shouldClearElementLabels) {
@@ -803,7 +803,7 @@ class ElectronBrowserRuntime {
     if (!options) {
       return null
     }
-    if (isObject(options) && Object.is(options.enabled, false)) {
+    if (isObject(options) && isFalse(options.enabled)) {
       return null
     }
 
@@ -835,7 +835,7 @@ class ElectronBrowserRuntime {
     if (!options) {
       return null
     }
-    if (isObject(options) && Object.is(options.enabled, false)) {
+    if (isObject(options) && isFalse(options.enabled)) {
       return null
     }
 
@@ -878,7 +878,7 @@ class ElectronBrowserRuntime {
         DefaultScreenshotModelImageMaxHeight
       ),
       quality: this.clampInteger(rawOptions.quality, 1, 100, DefaultScreenshotModelImageQuality),
-      highlightViewport: !Object.is(rawOptions.highlightViewport, false),
+      highlightViewport: !isFalse(rawOptions.highlightViewport),
     }
   }
 
@@ -1535,7 +1535,7 @@ class ElectronBrowserRuntime {
     const signals = isArray(value.signals) ? value.signals.filter(isString).slice(0, 12) : []
 
     return {
-      requiresLogin: Object.is(value.requiresLogin, true) && confidence >= 0.62,
+      requiresLogin: isTrue(value.requiresLogin) && confidence >= 0.62,
       confidence: Math.round(confidence * 100) / 100,
       reason: this.readBoundedString(value.reason, 180) ?? '未检测到明确登录墙。',
       signals,
@@ -2489,7 +2489,7 @@ class ElectronBrowserRuntime {
   }
 
   private canNavigateRenderableHistory(session: BrowserSession, direction: -1 | 1): boolean {
-    return this.resolveRenderableHistoryIndex(session, direction) != null
+    return isPresent(this.resolveRenderableHistoryIndex(session, direction))
   }
 
   private async navigateRenderableHistory(
@@ -2498,7 +2498,7 @@ class ElectronBrowserRuntime {
     abortSignal?: AbortSignal
   ): Promise<boolean> {
     const targetIndex = this.resolveRenderableHistoryIndex(session, direction)
-    if (targetIndex == null) {
+    if (!isPresent(targetIndex)) {
       return false
     }
 

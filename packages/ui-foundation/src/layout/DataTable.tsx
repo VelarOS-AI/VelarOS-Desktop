@@ -124,10 +124,10 @@ export interface DataTableProps<T> {
 function colStyle(width?: number | string, minWidth?: number | string) {
   const style: CSSProperties = {}
   if (isPresent(width)) {
-    style.width =isNumber(width) ? `${width}px` : width
+    style.width = isNumber(width) ? `${width}px` : width
   }
   if (isPresent(minWidth)) {
-    style.minWidth =isNumber(minWidth) ? `${minWidth}px` : minWidth
+    style.minWidth = isNumber(minWidth) ? `${minWidth}px` : minWidth
   }
   return !Object.keys(style).isEmpty ? style : undefined
 }
@@ -135,7 +135,7 @@ function colStyle(width?: number | string, minWidth?: number | string) {
 function applySort<T>(
   rows: readonly T[],
   columns: Array<DataTableColumn<T>>,
-  sortState: Nullable<DataTableSortState>,
+  sortState: Nullable<DataTableSortState>
 ): T[] {
   if (!sortState) {
     return [...rows]
@@ -186,12 +186,10 @@ function DataTablePaginationBar({
     <div
       className={cn(
         'velar-data-table-pagination-bar',
-        !summaryText && 'velar-data-table-pagination-bar-no-summary',
+        !summaryText && 'velar-data-table-pagination-bar-no-summary'
       )}
     >
-      {summaryText ? (
-        <p className={'velar-data-table-pagination-summary'}>{summaryText}</p>
-      ) : null}
+      {summaryText ? <p className={'velar-data-table-pagination-summary'}>{summaryText}</p> : null}
       <div className={'velar-data-table-pagination-controls'}>
         {onPageSizeChange && pageSizeLabel ? (
           <label className={'velar-data-table-page-size-field'}>
@@ -264,12 +262,11 @@ function DataTableInner<T>({
   const selectionNarrow = !selectionFit && selectionColWidth <= 32
   const colCount = columns.length + (hasSelection ? 1 : 0)
   const interactive = !!onRowClick
-  const [sortState, setSortState] = useState<Nullable<DataTableSortState>>(() => (toNullable(defaultSort)))
-
-  const sortedData = useMemo(
-    () => applySort(data, columns, sortState),
-    [columns, data, sortState],
+  const [sortState, setSortState] = useState<Nullable<DataTableSortState>>(() =>
+    toNullable(defaultSort)
   )
+
+  const sortedData = useMemo(() => applySort(data, columns, sortState), [columns, data, sortState])
 
   const { visibleRows, rowCount } = useMemo(() => {
     const rowCountInner = sortedData.length
@@ -288,12 +285,12 @@ function DataTableInner<T>({
 
   const selectionKeySet = useMemo(
     () => new Set(rowSelection?.selectedRowKeys ?? []),
-    [rowSelection?.selectedRowKeys],
+    [rowSelection?.selectedRowKeys]
   )
 
   const pageRowKeys = useMemo(
     () => visibleRows.map((record, index) => getRowKey(record, index)),
-    [getRowKey, visibleRows],
+    [getRowKey, visibleRows]
   )
 
   const allPageSelected =
@@ -344,7 +341,11 @@ function DataTableInner<T>({
     })
   }
 
-  const handleRowKeyDown = (event: KeyboardEvent<HTMLTableRowElement>, record: T, index: number) => {
+  const handleRowKeyDown = (
+    event: KeyboardEvent<HTMLTableRowElement>,
+    record: T,
+    index: number
+  ) => {
     if (!onRowClick) {
       return
     }
@@ -370,7 +371,7 @@ function DataTableInner<T>({
     }
 
     return {
-      maxHeight:isNumber(bodyMaxHeight) ? `${bodyMaxHeight}px` : bodyMaxHeight,
+      maxHeight: isNumber(bodyMaxHeight) ? `${bodyMaxHeight}px` : bodyMaxHeight,
       minHeight: 0,
     }
   }, [bodyMaxHeight])
@@ -383,7 +384,7 @@ function DataTableInner<T>({
         size === 'sm' && 'velar-data-table-size-sm',
         scrollableBody && 'velar-data-table-root-scroll-body',
         borderless && 'velar-data-table-root-borderless',
-        className,
+        className
       )}
     >
       {headerSlot ? <div className={'velar-data-table-header-slot'}>{headerSlot}</div> : null}
@@ -394,7 +395,7 @@ function DataTableInner<T>({
         className={cn(
           'velar-data-table-table-scroll',
           scrollableBody && 'velar-data-table-table-scroll-scroll-body',
-          isPresent(bodyMaxHeight) && !scrollableBody && 'velar-data-table-table-scroll-capped',
+          isPresent(bodyMaxHeight) && !scrollableBody && 'velar-data-table-table-scroll-capped'
         )}
         style={tableScrollStyle}
       >
@@ -419,12 +420,12 @@ function DataTableInner<T>({
                   scope="col"
                   className={cn(
                     'velar-data-table-th',
-                    selectionFit ? 'velar-data-table-th-selection-fit' : 'velar-data-table-th-selection',
-                    !selectionFit && selectionNarrow && 'velar-data-table-th-selection-narrow',
+                    selectionFit
+                      ? 'velar-data-table-th-selection-fit'
+                      : 'velar-data-table-th-selection',
+                    !selectionFit && selectionNarrow && 'velar-data-table-th-selection-narrow'
                   )}
-                  style={
-                    selectionFit ? undefined : colStyle(selectionColWidth, selectionColWidth)
-                  }
+                  style={selectionFit ? undefined : colStyle(selectionColWidth, selectionColWidth)}
                 >
                   {rowSelection?.renderSelectionHeader ? (
                     rowSelection.renderSelectionHeader({
@@ -459,7 +460,7 @@ function DataTableInner<T>({
                     column.align === 'center' && 'velar-data-table-th-center',
                     column.align === 'right' && 'velar-data-table-th-right',
                     column.sortable && 'velar-data-table-th-sortable',
-                    column.headerClassName,
+                    column.headerClassName
                   )}
                 >
                   {column.sortable && column.sorter ? (
@@ -476,7 +477,7 @@ function DataTableInner<T>({
                             'velar-data-table-sort-caret',
                             sortState?.columnKey === column.key &&
                               sortState.order === 'asc' &&
-                              'velar-data-table-sort-caret-active',
+                              'velar-data-table-sort-caret-active'
                           )}
                         >
                           ▲
@@ -486,7 +487,7 @@ function DataTableInner<T>({
                             'velar-data-table-sort-caret',
                             sortState?.columnKey === column.key &&
                               sortState.order === 'desc' &&
-                              'velar-data-table-sort-caret-active',
+                              'velar-data-table-sort-caret-active'
                           )}
                         >
                           ▼
@@ -500,7 +501,9 @@ function DataTableInner<T>({
               ))}
             </tr>
           </thead>
-          <tbody className={cn('velar-data-table-tbody', striped && 'velar-data-table-tbody-striped')}>
+          <tbody
+            className={cn('velar-data-table-tbody', striped && 'velar-data-table-tbody-striped')}
+          >
             {loading ? (
               <tr className={'velar-data-table-loading-row'}>
                 <td colSpan={colCount} className={'velar-data-table-loading-cell'}>
@@ -520,7 +523,7 @@ function DataTableInner<T>({
                           aria-hidden
                         />
                       )}
-                      {isPresent(emptySlot) && !Object.is(emptySlot, false) ? (
+                      {isPresent(emptySlot) && !isFalse(emptySlot) ? (
                         <div className={'velar-data-table-empty-slot-wrap'}>{emptySlot}</div>
                       ) : null}
                     </div>
@@ -541,7 +544,10 @@ function DataTableInner<T>({
                     key={rowKey}
                     data-selected={selected ? 'true' : undefined}
                     data-batch-selected={batchSelected ? 'true' : undefined}
-                    className={cn('velar-data-table-tr', interactive && 'velar-data-table-tr-interactive')}
+                    className={cn(
+                      'velar-data-table-tr',
+                      interactive && 'velar-data-table-tr-interactive'
+                    )}
                     tabIndex={interactive ? 0 : undefined}
                     aria-selected={interactive ? selected : undefined}
                     onClick={interactive ? () => onRowClick?.(record, rowIndex) : undefined}
@@ -554,8 +560,10 @@ function DataTableInner<T>({
                         key="__selection__"
                         className={cn(
                           'velar-data-table-td',
-                          selectionFit ? 'velar-data-table-td-selection-fit' : 'velar-data-table-td-selection',
-                          !selectionFit && selectionNarrow && 'velar-data-table-td-selection-narrow',
+                          selectionFit
+                            ? 'velar-data-table-td-selection-fit'
+                            : 'velar-data-table-td-selection',
+                          !selectionFit && selectionNarrow && 'velar-data-table-td-selection-narrow'
                         )}
                         style={
                           selectionFit ? undefined : colStyle(selectionColWidth, selectionColWidth)
@@ -580,7 +588,7 @@ function DataTableInner<T>({
                           column.align === 'center' && 'velar-data-table-td-center',
                           column.align === 'right' && 'velar-data-table-td-right',
                           column.ellipsis && 'velar-data-table-td-ellipsis',
-                          column.cellClassName,
+                          column.cellClassName
                         )}
                       >
                         {column.render(record, rowIndex)}
@@ -599,10 +607,11 @@ function DataTableInner<T>({
           <div
             className={cn(
               'velar-data-table-footer-row',
-              !footerSlot && pagination && !loading && 'velar-data-table-footer-row-pagination-only',
-              footerSlot &&
-                !(pagination && !loading) &&
-                'velar-data-table-footer-row-leading-only',
+              !footerSlot &&
+                pagination &&
+                !loading &&
+                'velar-data-table-footer-row-pagination-only',
+              footerSlot && !(pagination && !loading) && 'velar-data-table-footer-row-leading-only'
             )}
           >
             {footerSlot ? (

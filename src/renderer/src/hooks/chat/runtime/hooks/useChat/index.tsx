@@ -779,7 +779,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
       return {
         sessions: sortSessions(sessions),
-        activeSessionId: Object.is(event.activate, false) ? prev.activeSessionId : event.sessionId,
+        activeSessionId: isFalse(event.activate) ? prev.activeSessionId : event.sessionId,
       }
     })
     bumpConversationVersion()

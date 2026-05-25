@@ -550,8 +550,8 @@ const browserSetPageZoom: VelaTool<{
 
     return ctx.browser.setPageZoom({
       action,
-      ...(isNumber(zoomFactor) ? { zoomFactor } : {}),
-      ...(isNumber(step) ? { step } : {}),
+      zoomFactor: toOptional(numberOrNull(zoomFactor)),
+      step: toOptional(numberOrNull(step)),
     })
   },
 }

@@ -1,4 +1,4 @@
-import { asRecord, readString } from '@utils'
+import { asRecord, readFirstString, readString } from '@utils'
 
 import type { ToolCallBlock } from '@shared/types'
 
@@ -16,7 +16,7 @@ function readPlanSteps(value: unknown): PlanToolStepPreview[] {
 
   return value.flatMap((item): PlanToolStepPreview[] => {
     const record = asRecord(item)
-    const title = readString(record, 'title') ?? readString(record, 'step')
+    const title = readFirstString(record?.title, record?.step)
 
     if (!title) {
       return []
@@ -46,7 +46,7 @@ export function getPlanToolBlockExplanation(
   block: Pick<ToolCallBlock, 'args' | 'result'>
 ): Nullable<string> {
   const resultRecord = asRecord(block.result)
-  return readString(resultRecord, 'explanation') ?? readString(block.args, 'explanation')
+  return readFirstString(resultRecord?.explanation, block.args?.explanation)
 }
 
 export function arePlanToolStepsCompleted(steps: readonly PlanToolStepPreview[]): boolean {

@@ -89,7 +89,7 @@ const findUnusedExports: VelaTool<{
           range?: { startLine?: number }
           metadata?: Record<string, unknown>
         }>) {
-          if (sym.exported || Object.is(sym.metadata?.exported, true)) {
+          if (sym.exported || isTrue(sym.metadata?.exported)) {
             allExports.push({
               name: sym.name,
               kind: sym.kind ?? 'unknown',
@@ -134,10 +134,9 @@ const findUnusedExports: VelaTool<{
         unusedCount: unused.length,
         scannedExports: allExports.length,
         unused: unused.slice(0, 200),
-        message:
-          unused.isEmpty
-            ? `已扫描 ${allExports.length} 个导出，未发现疑似死代码`
-            : `已扫描 ${allExports.length} 个导出，发现 ${unused.length} 个疑似未使用的导出（前 ${Math.min(unused.length, 200)} 条）`,
+        message: unused.isEmpty
+          ? `已扫描 ${allExports.length} 个导出，未发现疑似死代码`
+          : `已扫描 ${allExports.length} 个导出，发现 ${unused.length} 个疑似未使用的导出（前 ${Math.min(unused.length, 200)} 条）`,
         tip: '建议手动确认后再删除；入口文件、动态引用和反射场景可能有误报',
       }
     }

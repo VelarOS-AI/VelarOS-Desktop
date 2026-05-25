@@ -73,10 +73,7 @@ export function useBrowserPageStageAttachment({
     let webContentsId: number | undefined
     try {
       const candidateWebContentsId = webviewRef.current?.getWebContentsId()
-      webContentsId =
-        isNumber(candidateWebContentsId) && candidateWebContentsId > 0
-          ? candidateWebContentsId
-          : undefined
+      webContentsId = isPositiveNumber(candidateWebContentsId) ? candidateWebContentsId : undefined
     } catch (error) {
       log.debug('读取 webview webContentsId 失败，等待下一次浏览器挂载', {
         sessionId: targetSessionId,

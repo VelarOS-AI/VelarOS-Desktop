@@ -150,7 +150,7 @@ export function buildMessageFileChangeSummaryModel(
       return
     }
 
-    const canToggleChange = !Object.is(preview.revertAvailable, false)
+    const canToggleChange = !isFalse(preview.revertAvailable)
     if (canToggleChange) {
       changeIds.push(preview.changeId)
     }

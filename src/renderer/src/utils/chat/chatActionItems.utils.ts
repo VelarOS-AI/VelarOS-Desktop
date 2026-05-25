@@ -153,15 +153,15 @@ function extractActionItemsFromTool(block: ToolCallBlock): ChatActionItem[] {
       const opened = readObjectValue(result, 'opened')
       const deleted = readObjectValue(result, 'deleted')
 
-      if (!genericPath || ![created, opened, deleted].some((value) =>isBoolean(value))) {
+      if (!genericPath || ![created, opened, deleted].some((value) => isBoolean(value))) {
         return []
       }
 
-      if (Object.is(deleted, true)) {
+      if (isTrue(deleted)) {
         return [buildFileActionItem(`generic-delete:${genericPath}`, 'deleted', genericPath)]
       }
 
-      if (Object.is(opened, true)) {
+      if (isTrue(opened)) {
         return [
           buildFileActionItem(`generic-open:${genericPath}`, 'opened', genericPath, genericPath),
         ]

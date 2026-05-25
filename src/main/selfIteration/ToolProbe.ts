@@ -215,7 +215,7 @@ function normalizeRuntimeMessages(
   request: SelfIterationSupervisorRuntimeContextRequest
 ): ModelMessage[] {
   const messages = request.messages
-  if (isArray(messages) && !messages.isEmpty) {
+  if (hasArrayItems(messages)) {
     return messages
       .map((message): Nullable<ModelMessage> => {
         if (!isPlainObject(message)) {

@@ -97,10 +97,13 @@ class TurnHistory {
                   },
                 ],
               }
-          : {
-              type: 'text' as const,
-              value: agentToolResultHelper.serializeForModel((toNullable(result.result)), result.args),
-            },
+            : {
+                type: 'text' as const,
+                value: agentToolResultHelper.serializeForModel(
+                  toNullable(result.result),
+                  result.args
+                ),
+              },
       })),
     })
 
@@ -110,12 +113,15 @@ class TurnHistory {
     }
   }
 
-  public appendAssistantMessage(history: ModelMessage[], assistantContent: AssistantContentPart[]): void {
+  public appendAssistantMessage(
+    history: ModelMessage[],
+    assistantContent: AssistantContentPart[]
+  ): void {
     const modelContent: AssistantModelContentPart[] = []
 
     assistantContent.forEach((part) => {
       if (part.type === 'text') {
-        if (Object.is(part.replayable, false)) {
+        if (isFalse(part.replayable)) {
           return
         }
         modelContent.push({ type: 'text', text: part.text! })
@@ -144,7 +150,9 @@ class TurnHistory {
     })
   }
 
-  public toAssistantRawContent(assistantContent: AssistantContentPart[]): AssistantRawContentPart[] {
+  public toAssistantRawContent(
+    assistantContent: AssistantContentPart[]
+  ): AssistantRawContentPart[] {
     return assistantContent.map((part) => {
       if (part.type === 'text') {
         return { type: 'text', text: part.text ?? '' }

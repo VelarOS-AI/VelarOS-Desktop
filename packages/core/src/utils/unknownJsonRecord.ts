@@ -15,8 +15,11 @@ export function asRecord(value: unknown): Nullable<Record<string, unknown>> {
 export { asRecord as readRecord }
 
 /** 读取裁剪后的非空字符串。 */
-export function readString(record: LooseOptional<Record<string, unknown>>, key: string): Nullable<string> {
-  if (!record ||!isString(record[key])) {
+export function readString(
+  record: LooseOptional<Record<string, unknown>>,
+  key: string
+): Nullable<string> {
+  if (!record || !isString(record[key])) {
     return null
   }
 
@@ -29,9 +32,9 @@ export function readString(record: LooseOptional<Record<string, unknown>>, key: 
  */
 export function readStringPreserveOuterWhitespace(
   record: LooseOptional<Record<string, unknown>>,
-  key: string,
+  key: string
 ): Nullable<string> {
-  if (!record ||!isString(record[key])) {
+  if (!record || !isString(record[key])) {
     return null
   }
 
@@ -48,10 +51,25 @@ export function readStringScalar(value: unknown): Nullable<string> {
   return trimmed.isBlank ? null : trimmed
 }
 
+/** 在多个 unknown 字符串叶子中读取第一个裁剪后的非空字符串。 */
+export function readFirstString(...values: unknown[]): Nullable<string> {
+  for (const value of values) {
+    const text = readStringScalar(value)
+    if (text) {
+      return text
+    }
+  }
+
+  return null
+}
+
 /** 非 string → `''`；string → trim（可能为空串）。 */
 export { trimmedStringOrEmpty as coerceTrimmedString } from '../typeGuards'
 
-export function readNumber(record: LooseOptional<Record<string, unknown>>, key: string): Nullable<number> {
+export function readNumber(
+  record: LooseOptional<Record<string, unknown>>,
+  key: string
+): Nullable<number> {
   return record && isFiniteNumber(record[key]) ? record[key] : null
 }
 
@@ -60,8 +78,11 @@ export function readNumberScalar(value: unknown): Nullable<number> {
   return isFiniteNumber(value) ? value : null
 }
 
-export function readBoolean(record: LooseOptional<Record<string, unknown>>, key: string): Nullable<boolean> {
-  return record &&isBoolean(record[key]) ? record[key] : null
+export function readBoolean(
+  record: LooseOptional<Record<string, unknown>>,
+  key: string
+): Nullable<boolean> {
+  return record && isBoolean(record[key]) ? record[key] : null
 }
 
 export function readBooleanScalar(value: unknown): Nullable<boolean> {
@@ -70,7 +91,7 @@ export function readBooleanScalar(value: unknown): Nullable<boolean> {
 
 export function peekLooseString(
   record: LooseOptional<Record<string, unknown>>,
-  key: string,
+  key: string
 ): string | undefined {
   const value = record?.[key]
   return isString(value) ? value : undefined
@@ -78,19 +99,22 @@ export function peekLooseString(
 
 export function peekLooseBoolean(
   record: LooseOptional<Record<string, unknown>>,
-  key: string,
+  key: string
 ): boolean | undefined {
   const value = record?.[key]
   return isBoolean(value) ? value : undefined
 }
 
-export function readStringArray(record: LooseOptional<Record<string, unknown>>, key: string): string[] {
+export function readStringArray(
+  record: LooseOptional<Record<string, unknown>>,
+  key: string
+): string[] {
   if (!record || !isArray(record[key])) {
     return []
   }
 
-  return (record[key])
-    .filter((value): value is string =>isString(value))
+  return record[key]
+    .filter((value): value is string => isString(value))
     .map((value) => value.trim())
     .filter((value) => !value.isBlank)
 }
@@ -102,13 +126,13 @@ export function normalizeUnknownStringArray(value: unknown): string[] {
 
 export function readRecordsArray(
   record: LooseOptional<Record<string, unknown>>,
-  key: string,
+  key: string
 ): Array<Record<string, unknown>> {
   if (!record || !isArray(record[key])) {
     return []
   }
 
-  return (record[key]).flatMap((item) => {
+  return record[key].flatMap((item) => {
     const itemRecord = asRecord(item)
     return itemRecord ? [itemRecord] : []
   })

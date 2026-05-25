@@ -203,7 +203,7 @@ function pushImportRecord(
     kind,
     specifier,
     isRelative: specifier.startsWith('.'),
-    isTypeOnly:!!options.isTypeOnly,
+    isTypeOnly: !!options.isTypeOnly,
     importedNames: options.importedNames ?? [],
     raw: compactStatement(node.getText(sourceFile)),
   })
@@ -218,7 +218,7 @@ function extractImportsFromContent(path: string, content: string): JsTsImportRec
       const specifier = stringLiteralText(node.moduleSpecifier)
       if (specifier) {
         pushImportRecord(records, sourceFile, path, node, 'import', specifier, {
-          isTypeOnly:!!node.importClause?.isTypeOnly,
+          isTypeOnly: !!node.importClause?.isTypeOnly,
           importedNames: importClauseNames(node.importClause),
         })
       }
@@ -273,7 +273,7 @@ function pushExportRecord(
     kind,
     localName: options.localName,
     source: options.source,
-    reExport:!!options.reExport,
+    reExport: !!options.reExport,
   })
 }
 
@@ -390,7 +390,7 @@ function extractExportsFromContent(path: string, content: string): JsTsExportRec
 }
 
 function isSymbolExported(symbol: KernelSymbol, content: string): boolean {
-  if (symbol.exported || Object.is(symbol.metadata?.exported, true)) return true
+  if (symbol.exported || isTrue(symbol.metadata?.exported)) return true
   if (symbol.kind === 'import') return false
 
   const exports = extractExportsFromContent(symbol.path ?? '', content)
@@ -532,7 +532,7 @@ async function collectImportRecords(
     if (!isPresent(content)) continue
     for (const record of extractImportsFromContent(file, content)) {
       if (input.kind && record.kind !== input.kind) continue
-      if (Object.is(input.includeExternal, false) && !record.isRelative) continue
+      if (isFalse(input.includeExternal) && !record.isRelative) continue
       if (input.specifier && record.specifier !== input.specifier) continue
       records.push(record)
     }
@@ -568,7 +568,7 @@ async function collectExportRecords(
     if (!isPresent(content)) continue
     const syntaxExports = extractExportsFromContent(file, content)
     for (const record of syntaxExports) {
-      if (Object.is(input.includeReExports, false) && record.reExport) continue
+      if (isFalse(input.includeReExports) && record.reExport) continue
       if (input.query && !record.name.toLowerCase().includes(input.query.toLowerCase())) continue
       records.push(record)
     }

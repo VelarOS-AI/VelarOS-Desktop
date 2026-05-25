@@ -4,10 +4,7 @@ class EditResults {
   private readonly editTools: Set<string>
   private readonly officeTools: Set<string>
 
-  constructor(options: {
-    editToolNames: readonly string[]
-    officeToolNames: readonly string[]
-  }) {
+  constructor(options: { editToolNames: readonly string[]; officeToolNames: readonly string[] }) {
     this.editTools = new Set(options.editToolNames)
     this.officeTools = new Set(options.officeToolNames)
   }
@@ -22,7 +19,7 @@ class EditResults {
     }
 
     const record = result as { skipped?: unknown; changed?: unknown }
-    return Object.is(record.skipped, true) || Object.is(record.changed, false)
+    return isTrue(record.skipped) || isFalse(record.changed)
   }
 
   public isNonCodingArtifactEdit(toolName: string, result: unknown): boolean {

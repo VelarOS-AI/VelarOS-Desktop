@@ -182,11 +182,11 @@ function getPrepareStatusText(
   if (block.isRunning) {
     return zh ? '正在准备' : 'Preparing'
   }
-  if (Object.is(result?.skipped, true) || Object.is(result?.approved, false)) {
+  if (isTrue(result?.skipped) || isFalse(result?.approved)) {
     return zh ? '已取消' : 'Skipped'
   }
   if (
-    Object.is(result?.blocked, true) ||
+    isTrue(result?.blocked) ||
     (isString(result?.status) && result?.status === 'needs_model_confirmation')
   ) {
     return zh ? '待确认' : 'Pending confirmation'
@@ -201,7 +201,7 @@ function getPrepareTone(
   if (block.error) {
     return 'error'
   }
-  if (Object.is(result?.skipped, true) || Object.is(result?.approved, false)) {
+  if (isTrue(result?.skipped) || isFalse(result?.approved)) {
     return 'neutral'
   }
   return 'running'
@@ -315,7 +315,7 @@ const WorkspacePrepareEditRender = memo(
     const risk = isString(result?.risk)
       ? result.risk
       : toNullable(patches.find((p) => isString(p.risk))?.risk)
-    const isDryRun = Object.is(result?.dryRun, true)
+    const isDryRun = isTrue(result?.dryRun)
     const transactionId = isString(result?.transactionId) ? result.transactionId : null
     const errorMessage = block.error ? String(block.error) : null
     const statusText = getPrepareStatusText(block, result, locale)

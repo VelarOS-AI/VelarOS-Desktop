@@ -38,10 +38,7 @@ import {
   RuntimeReminderScheduler,
 } from '../reminders'
 import type { CodingVerificationFailure } from '../reminders/types'
-import {
-  defaultRuntimePromptFeaturePolicy,
-  type RuntimePromptFeaturePolicy,
-} from '../tools'
+import { defaultRuntimePromptFeaturePolicy, type RuntimePromptFeaturePolicy } from '../tools'
 
 type CodingSessionToolCategoryToolNames = Partial<Record<ToolCategoryId, readonly string[]>>
 
@@ -257,7 +254,7 @@ class CodingSessionTracker {
       this.recentFileChanges.push({
         toolName,
         path: change['path'],
-        created: Object.is(change['created'], true),
+        created: isTrue(change['created']),
         added: isNumber(change['added']) ? change['added'] : 0,
         removed: isNumber(change['removed']) ? change['removed'] : 0,
         changeId: change['changeId'],
@@ -503,7 +500,7 @@ class CodingSessionTracker {
       return null
     }
 
-    if (Object.is(args.allowRepeat, true)) {
+    if (isTrue(args.allowRepeat)) {
       return null
     }
 
@@ -748,10 +745,7 @@ class CodingSessionTracker {
     return [...this.budgetOverrideToolCategories]
   }
 
-  public setRunProfile(
-    profile: RunProfileSelectionId,
-    _reason?: string
-  ): RunProfileSelectionId {
+  public setRunProfile(profile: RunProfileSelectionId, _reason?: string): RunProfileSelectionId {
     this.activeRunProfile = normalizeRunProfileSelectionId(profile)
     return this.activeRunProfile
   }
