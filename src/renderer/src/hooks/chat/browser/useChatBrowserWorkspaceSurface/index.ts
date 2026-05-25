@@ -16,6 +16,7 @@ import type {
   UseChatBrowserWorkspaceSurfaceOptions,
 } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface/types'
 import { useMemoizedFn } from '@hooks/generic'
+import { createChatSessionWebviewPartition } from '@utils/browser/browserSessionPartition.utils'
 
 export type {
   ChatBrowserWorkspaceSurfaceModel,
@@ -35,6 +36,10 @@ export function useChatBrowserWorkspaceSurface({
   const browserSiteUrls = useMemo(
     () => deriveChatBrowserSiteUrls(browserContext, persistedBrowserSiteUrls),
     [browserContext, persistedBrowserSiteUrls]
+  )
+  const webviewPartition = useMemo(
+    () => createChatSessionWebviewPartition(sessionId),
+    [sessionId]
   )
   const browserNavigationHistory = {
     entries: persistedBrowserNavigationHistory,
@@ -57,5 +62,6 @@ export function useChatBrowserWorkspaceSurface({
     openBrowserLink: openOrSelectBrowserSite,
     selectBrowserSite: openOrSelectBrowserSite,
     stage,
+    webviewPartition,
   }
 }

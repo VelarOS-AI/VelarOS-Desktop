@@ -152,6 +152,7 @@ function ChatBrowserMainPane({
       isZoomOverlayVisible={stage.isZoomOverlayVisible}
       pageZoomFactor={stage.pageZoomFactor}
       presentationError={stage.presentationError}
+      webviewPartition={browserSurface.webviewPartition}
       onReload={onReload}
       onPageZoom={stage.setPageZoom}
     />

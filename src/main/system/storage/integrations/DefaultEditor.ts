@@ -246,6 +246,10 @@ class DefaultEditorStore {
     applicationPath: Nullable<string>,
     commandPath: Nullable<string>
   ): Promise<Nullable<string>> {
+    if (!applicationPath && !commandPath) {
+      return null
+    }
+
     const cacheKey = applicationPath || commandPath || definition.id
     const cached = this.iconMemoryCache.get(cacheKey)
     if (cached === FailedEditorIconCacheSentinel) {

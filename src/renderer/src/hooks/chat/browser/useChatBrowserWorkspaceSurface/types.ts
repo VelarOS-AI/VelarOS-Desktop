@@ -25,6 +25,7 @@ export interface ChatBrowserWorkspaceSurfaceModel {
   openBrowserLink: (url: string) => void
   selectBrowserSite: (url: string) => void
   stage: BrowserPageStageController
+  webviewPartition: string
 }
 
 export type UseChatBrowserWorkspaceSurfaceReturn = ChatBrowserWorkspaceSurfaceModel

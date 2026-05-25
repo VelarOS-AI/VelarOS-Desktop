@@ -22,6 +22,7 @@ const FitViewportWidth = 1365
 interface BrowserWorkspaceStageProps {
   viewportRef: RefObject<Nullable<HTMLDivElement>>
   webviewRef: RefObject<Nullable<BrowserWebviewElement>>
+  webviewPartition: string
   currentUrl?: LooseOptional<string>
   currentUrlLabel?: LooseOptional<string>
   fitViewportWidth?: boolean
@@ -38,6 +39,7 @@ interface BrowserWorkspaceStageProps {
 export function BrowserWorkspaceStage({
   viewportRef,
   webviewRef,
+  webviewPartition,
   currentUrl,
   currentUrlLabel,
   fitViewportWidth = false,
@@ -171,7 +173,9 @@ export function BrowserWorkspaceStage({
         >
           <div className={styles.webviewFrame}>
             <webview
+              key={webviewPartition}
               ref={attachWebviewRef}
+              partition={webviewPartition}
               src="about:blank"
               className={styles.webview}
               data-loading={showLoading ? 'true' : undefined}
