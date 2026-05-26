@@ -1,0 +1,151 @@
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+
+import { createAgentTools } from '../agent-tools.js'
+import type { Workspace } from '../core/workspace.js'
+
+import { WorkspaceCliError, type WorkspaceCliRequest, type WorkspaceCliWorkflowStep } from './types.js'
+
+export interface RunWorkspaceToolCommandInput {
+  request: WorkspaceCliRequest
+  workspace: Workspace
+  cwd: string
+}
+
+export interface WorkspaceToolCommandResult {
+  kind: string
+  result: unknown
+  text: string
+  exitCode?: number
+}
+
+interface WorkspaceToolWorkflowResult {
+  id: string
+  tool: string
+  status: 'ok'
+  durationMs: number
+  result: unknown
+}
+
+export async function runWorkspaceToolCommand(
+  input: RunWorkspaceToolCommandInput
+): Promise<WorkspaceToolCommandResult> {
+  const { request, workspace, cwd } = input
+  const tools = createAgentTools(workspace)
+
+  switch (request.command) {
+    case 'tools.list':
+      return toolCommandResult(request.command, {
+        tools: tools.map((tool) => ({
+          name: tool.name,
+          description: tool.description,
+          inputSchema: tool.inputSchema,
+        })),
+      })
+    case 'tools.call': {
+      const toolName = optionalString(request.args.toolName) ?? ''
+      const tool = tools.find((candidate) => candidate.name === toolName)
+      if (!tool) {
+        throw new WorkspaceCliError('UNKNOWN_TOOL', `Unknown workspace tool: ${toolName}`, 2, {
+          toolName,
+        })
+      }
+
+      const args = await readJsonPayload(cwd, {
+        inlineJson: optionalString(request.args.argsJson),
+        filePath: optionalString(request.args.argsFile),
+        defaultValue: {},
+      })
+      return toolCommandResult(request.command, await tool.execute(args))
+    }
+    case 'tools.workflow': {
+      const steps = await readJsonPayload<WorkspaceCliWorkflowStep[]>(cwd, {
+        inlineJson: optionalString(request.args.stepsJson),
+        filePath: optionalString(request.args.stepsFile),
+        defaultValue: [],
+      })
+      if (!Array.isArray(steps)) {
+        throw new WorkspaceCliError('ARGUMENT_ERROR', 'Workflow steps JSON must be an array.', 2)
+      }
+
+      const results: WorkspaceToolWorkflowResult[] = []
+      for (const [index, step] of steps.entries()) {
+        const stepId = optionalString(step.id) ?? String(index + 1)
+        const toolName = optionalString(step.tool) ?? ''
+        const tool = tools.find((candidate) => candidate.name === toolName)
+        if (!tool) {
+          throw new WorkspaceCliError('UNKNOWN_TOOL', `Unknown workspace tool: ${toolName}`, 2, {
+            stepId,
+            toolName,
+          })
+        }
+
+        const startedAt = Date.now()
+        const result = await tool.execute(step.args ?? {})
+        results.push({
+          id: stepId,
+          tool: toolName,
+          status: 'ok',
+          durationMs: Date.now() - startedAt,
+          result,
+        })
+      }
+
+      return toolCommandResult(request.command, { results })
+    }
+    default:
+      throw new WorkspaceCliError('UNKNOWN_COMMAND', `Unknown command: ${request.command}`, 2, {
+        command: request.command,
+      })
+  }
+}
+
+async function readJsonPayload<T>(
+  cwd: string,
+  input: { inlineJson: string | undefined; filePath: string | undefined; defaultValue: T }
+): Promise<T> {
+  if (input.inlineJson && input.filePath) {
+    throw new WorkspaceCliError('ARGUMENT_ERROR', 'Use inline JSON or file JSON, not both.', 2)
+  }
+
+  if (!input.inlineJson && !input.filePath) {
+    return input.defaultValue
+  }
+
+  let text = input.inlineJson
+  if (input.filePath) {
+    try {
+      text = await readFile(resolve(cwd, input.filePath), 'utf8')
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      throw new WorkspaceCliError(
+        'INPUT_FILE_ERROR',
+        `Unable to read input file ${input.filePath}: ${message}`,
+        2,
+        {
+          path: input.filePath,
+          message,
+        }
+      )
+    }
+  }
+
+  try {
+    return JSON.parse(text ?? '') as T
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    throw new WorkspaceCliError('INVALID_JSON', 'Invalid JSON payload.', 2, { message })
+  }
+}
+
+function toolCommandResult(command: WorkspaceCliRequest['command'], result: unknown): WorkspaceToolCommandResult {
+  return {
+    kind: `velaros.workspaceCli.${command}`,
+    result,
+    text: `${JSON.stringify(result, null, 2)}\n`,
+  }
+}
+
+function optionalString(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined
+}

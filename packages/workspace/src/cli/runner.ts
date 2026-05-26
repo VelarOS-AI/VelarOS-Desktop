@@ -1,6 +1,7 @@
 import { parseWorkspaceCliArgs } from './args.js'
 import { runHumanWorkspaceCommand } from './human-commands.js'
 import { formatWorkspaceCliError, formatWorkspaceCliSuccess } from './output.js'
+import { runWorkspaceToolCommand } from './tool-commands.js'
 import type { WorkspaceCliRunResult } from './types.js'
 import { createWorkspaceCliWorkspace } from './workspace-factory.js'
 
@@ -20,7 +21,9 @@ export async function runWorkspaceCli(
     json = request.json
     const cwd = request.cwd ?? options.cwd ?? process.cwd()
     const workspace = await createWorkspaceCliWorkspace({ cwd })
-    const result = await runHumanWorkspaceCommand({ request, workspace, cwd })
+    const result = isToolsCommand(request.command)
+      ? await runWorkspaceToolCommand({ request, workspace, cwd })
+      : await runHumanWorkspaceCommand({ request, workspace, cwd })
 
     return formatWorkspaceCliSuccess({
       kind: result.kind,
@@ -34,6 +37,10 @@ export async function runWorkspaceCli(
   } catch (error) {
     return formatWorkspaceCliError(error, json)
   }
+}
+
+function isToolsCommand(command: string): boolean {
+  return command.startsWith('tools.')
 }
 
 export async function main(

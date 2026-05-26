@@ -356,6 +356,54 @@ test('runner commit-edit reports missing input files with stable error code', as
   assert.match(parsed.error.details.message, /missing\.json/)
 })
 
+test('runner lists workspace agent tools', async () => {
+  const root = await makeCliFixture()
+  const result = await runWorkspaceCli(['tools', 'list'], { cwd: root })
+  assert.equal(result.exitCode, 0)
+  const parsed = JSON.parse(result.text)
+  assert.equal(parsed.kind, 'velaros.workspaceCli.tools.list')
+  assert.ok(parsed.result.tools.some((tool) => tool.name === 'velaros_workspace_read'))
+})
+
+test('runner calls a workspace agent tool', async () => {
+  const root = await makeCliFixture()
+  const result = await runWorkspaceCli([
+    'tools',
+    'call',
+    'velaros_workspace_read',
+    '--args-json',
+    '{"path":"src/index.ts","maxBytes":2000}',
+  ], { cwd: root })
+  assert.equal(result.exitCode, 0)
+  const parsed = JSON.parse(result.text)
+  assert.equal(parsed.kind, 'velaros.workspaceCli.tools.call')
+  assert.match(parsed.result.content, /hello/)
+})
+
+test('runner executes a sequential tools workflow', async () => {
+  const root = await makeCliFixture()
+  const result = await runWorkspaceCli([
+    'tools',
+    'workflow',
+    '--steps-json',
+    '[{"id":"read","tool":"velaros_workspace_read","args":{"path":"src/index.ts","maxBytes":2000}}]',
+  ], { cwd: root })
+  assert.equal(result.exitCode, 0)
+  const parsed = JSON.parse(result.text)
+  assert.equal(parsed.kind, 'velaros.workspaceCli.tools.workflow')
+  assert.equal(parsed.result.results[0].id, 'read')
+  assert.equal(parsed.result.results[0].status, 'ok')
+})
+
+test('runner returns normalized unknown tool errors', async () => {
+  const root = await makeCliFixture()
+  const result = await runWorkspaceCli(['tools', 'call', 'missing_tool'], { cwd: root })
+  assert.equal(result.exitCode, 2)
+  const parsed = JSON.parse(result.text)
+  assert.equal(parsed.kind, 'velaros.workspaceCli.error')
+  assert.equal(parsed.error.code, 'UNKNOWN_TOOL')
+})
+
 async function makeCliFixture() {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'velaros-workspace-cli-'))
   await fs.mkdir(path.join(root, 'src'), { recursive: true })
