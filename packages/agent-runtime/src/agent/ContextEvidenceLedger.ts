@@ -27,6 +27,7 @@ const MaxSummaryChars = 220
 const MaxCompactionEvidenceRecords = 24
 const MaxCompactionEvidenceExcerptChars = 900
 const MaxCompactionEvidenceInlineChars = 14_000
+const CommandEvidenceToolNames = new Set(['run_command', 'velaros_workspace_run_command'])
 
 interface ExtractToolEvidenceInput {
   toolCallId: string
@@ -173,7 +174,7 @@ class ContextEvidenceLedger {
   public extractToolEvidence(input: ExtractToolEvidenceInput): ChatContextEvidenceRecord[] {
     if (
       input.error &&
-      input.toolName !== 'run_command' &&
+      !CommandEvidenceToolNames.has(input.toolName) &&
       input.toolName !== 'run_verification_plan'
     ) {
       return []
@@ -187,7 +188,7 @@ class ContextEvidenceLedger {
       return this.extractWorkspaceChangeEvidence(input)
     }
 
-    if (input.toolName === 'run_command' || input.toolName === 'run_verification_plan') {
+    if (CommandEvidenceToolNames.has(input.toolName) || input.toolName === 'run_verification_plan') {
       return this.extractCommandEvidence(input)
     }
 

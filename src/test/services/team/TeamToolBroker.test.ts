@@ -183,7 +183,7 @@ test('ToolBroker executes workers with isolated session and coding tracker', asy
           'show_user_action_cards',
           'velaros_workspace_read',
           'velaros_workspace_apply_edit',
-          'run_command',
+          'velaros_workspace_run_command',
         ],
         usesCodingContext: true,
         nextAllowedRoles: [],
@@ -248,13 +248,18 @@ test('ToolBroker executes workers with isolated session and coding tracker', asy
       },
     } as never,
     {
-      names: ['show_user_action_cards', 'velaros_workspace_read', 'velaros_workspace_apply_edit', 'run_command'],
+      names: [
+        'show_user_action_cards',
+        'velaros_workspace_read',
+        'velaros_workspace_apply_edit',
+        'velaros_workspace_run_command',
+      ],
       getDescriptor: (toolName: string) => {
         const categoryIdByTool = {
           show_user_action_cards: 'general',
           velaros_workspace_read: 'workspace-inspect',
           velaros_workspace_apply_edit: 'workspace-edit',
-          run_command: 'workspace-execute',
+          velaros_workspace_run_command: 'workspace-execute',
         } as const
         const categoryId = categoryIdByTool[toolName as keyof typeof categoryIdByTool]
         return categoryId ? { name: toolName, categoryId } : null

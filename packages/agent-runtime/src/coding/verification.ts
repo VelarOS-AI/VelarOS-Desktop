@@ -20,19 +20,21 @@ interface CodingVerificationCollectionResult {
 /**
  * Verification — 验证结果收集与指纹化。
  *
- * 1) `collectVerificationToolResult`：从 run_command / run_verification_plan 的工具结果中
+ * 1) `collectVerificationToolResult`：从命令工具 / run_verification_plan 的工具结果中
  *    抽取最新验证状态、首个失败信息和便于复述的 notes，喂给 CodingSessionTracker。
  * 2) `buildVerificationToolFingerprint`：把命令文本规范化（去除 `2>&1`/`| head -n N` 之类的尾巴）
  *    后产出稳定 fingerprint，让 tracker 避免对相同命令重复计入 verification 通过状态。
  * 3) `isVerificationCommand`：用启发式正则识别“看起来像验证”的命令（lint/typecheck/test/build…），
- *    非验证类的 run_command 不会推进 verification 版本。
+ *    非验证类的命令结果不会推进 verification 版本。
  */
+const VerificationCommandToolNames = new Set(['run_command', 'velaros_workspace_run_command'])
+
 class Verification {
   public collectVerificationToolResult(
     toolName: string,
     result: unknown
   ): Nullable<CodingVerificationCollectionResult> {
-    if (toolName === 'run_command') {
+    if (VerificationCommandToolNames.has(toolName)) {
       return this.collectRunCommandVerification(result)
     }
 
@@ -65,13 +67,13 @@ class Verification {
     toolName: string,
     args: Record<string, unknown>
   ): Nullable<string> {
-    if (toolName === 'run_command') {
+    if (VerificationCommandToolNames.has(toolName)) {
       const command = args.command
       if (!isString(command) || !this.isVerificationCommand(command)) {
         return null
       }
 
-      return `run_command:${this.normalizeVerificationCommand(command)}`
+      return `${toolName}:${this.normalizeVerificationCommand(command)}`
     }
 
     if (toolName === 'run_verification_plan') {
@@ -87,7 +89,7 @@ class Verification {
   }
 
   public isPassedVerificationResult(toolName: string, result: unknown): boolean {
-    if (toolName === 'run_command') {
+    if (VerificationCommandToolNames.has(toolName)) {
       const commandResult = this.asWorkspaceCommandResult(result)
       return !!commandResult && commandResult.verification.status === 'passed'
     }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 import { z } from 'zod'
 
+import { BuiltinProvider } from '../../main/tools/BuiltinProvider'
 import type {
   ToolProvider,
   ToolRegistration,
@@ -366,6 +367,16 @@ test('ToolBootstrap registers configured providers only once', () => {
   assert.equal(calls, 1)
   assert.deepEqual(registry.names, ['boot_tool'])
   assert.equal(registry.providerDescriptors[0]?.id, 'provider:bootstrap')
+})
+
+test('ToolBootstrap registers system and workspace command tools without name collision', () => {
+  const registry = new ToolRegistry()
+  const bootstrap = new ToolBootstrap(registry, [new BuiltinProvider()])
+
+  bootstrap.registerDefaults()
+
+  assert.ok(registry.names.includes('run_command'))
+  assert.ok(registry.names.includes('velaros_workspace_run_command'))
 })
 
 test('ToolBootstrap logs registered tool summary once', () => {

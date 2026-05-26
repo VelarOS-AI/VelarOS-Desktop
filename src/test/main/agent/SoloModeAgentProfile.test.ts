@@ -31,6 +31,7 @@ test('SoloProfile hides workspace tools once browser mode is active', () => {
   assert.deepEqual(resolution.allowedTools, [
     'enter_browser_site',
     'browser_inspect_page',
+    'run_command',
     'get_system_overview',
   ])
   assert.deepEqual([...resolution.enabledToolCategories].sort(), ['browser', 'system-control'])

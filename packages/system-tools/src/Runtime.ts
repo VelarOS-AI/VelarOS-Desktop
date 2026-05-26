@@ -1,6 +1,11 @@
 import { z } from 'zod'
 
 import { AppError } from '@velaros/core/error'
+import {
+  analyzeCommandExecution,
+  buildBackgroundCommandConfirmationMessage,
+  isParallelCommandExecutionSafe,
+} from '@velaros/core/utils/CommandExecutionPolicy'
 import { requiredResultLimit } from '@velaros/core/utils/ToolInputBounds'
 
 import { globalSearchBaseSchema, refineContentSearchInput } from './Helpers'
@@ -8,7 +13,7 @@ import type { VelaTool } from './Types'
 
 // listProcesses 工具实现已删除（审查报告 m12 死代码清理）：注册表里不再登记，
 // 也没有任何 SystemTools.ts re-export，请通过 SystemDomainService.listProcesses
-// 或新加的 run_command 类工具实现等价能力。
+// 或 run_command 工具实现等价能力。
 
 // 列出监听中的 TCP 端口，用于定位端口被哪个进程占用。
 const listOpenPorts: VelaTool<{
@@ -125,9 +130,101 @@ const globalSearch: VelaTool<{
   ,
 }
 
-// runSystemCommand 工具实现已删除（审查报告 m12 死代码清理）：未在任何
-// 工具集合中登记。run_command（CodingExecutionTools）覆盖了同样能力且做了
-// 工作区根目录约束，重新启用 system 级 unconstrained 命令时请考虑安全审查。
+// 系统级命令执行：不进入 workspace 授权/切换链路，cwd 由系统运行时解析。
+const runCommand: VelaTool<{
+  command: string
+  cwd?: string
+  timeoutMs?: number
+  background?: boolean
+  maxOutputChars?: number
+  parallel?: boolean
+  allowRepeat?: boolean
+}> = {
+  description:
+    '在系统运行环境中执行 shell 命令，不通过工作区命令 runner，也不会因 cwd 指向其它项目而切换工作区。' +
+    '适合系统诊断、跨工作区路径、工具安装后探测、环境检查和不属于当前项目的命令。' +
+    '需要在当前项目环境中运行构建、测试、lint 或 git 操作时，优先用 workspace-execute 的 velaros_workspace_run_command。' +
+    '默认每路 stdout/stderr 保留有限输出；输出较多时显式传 maxOutputChars（最大 50000）。',
+  schema: z.object({
+    command: z.string().min(1).describe('要在系统 shell 中执行的命令'),
+    cwd: z.string().optional().describe('可选系统工作目录；支持绝对路径或由系统运行时解析的相对路径'),
+    timeoutMs: z.number().int().positive().max(600000).optional().describe('可选超时时间，单位毫秒'),
+    background: z.boolean().optional().describe('是否以后台方式启动命令'),
+    maxOutputChars: z
+      .number()
+      .int()
+      .positive()
+      .max(50000)
+      .optional()
+      .describe('每路 stdout/stderr 最多返回多少字符；最大 50000'),
+    parallel: z
+      .boolean()
+      .optional()
+      .describe('显式允许独立短命令并发执行；不要用于写文件、危险命令或长期服务'),
+    allowRepeat: z
+      .boolean()
+      .optional()
+      .describe('仅当用户明确要求重复运行同一命令时传 true；默认避免重复执行。'),
+  }),
+  permissions: ['process:exec'],
+  capabilities: {
+    effectKind: 'execute',
+    readScopes: ['system'],
+    filesystem: { read: 'system', write: 'system' },
+    workspace: {
+      requiresActiveProject: false,
+      requiresWorkspaceSwitchForExternalCwd: false,
+      mutation: 'none',
+      arbitraryRead: true,
+    },
+    process: { execution: 'input-dependent' },
+    concurrency: 'input-dependent',
+    reason: 'system shell command execution',
+  },
+  isConcurrencySafe: isParallelCommandExecutionSafe,
+  execute: async ({ command, cwd, timeoutMs, background, maxOutputChars }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    const plan = analyzeCommandExecution(command)
+    const shouldRunInBackground =
+      background || ((background ?? true) && plan.shouldStartInBackground)
+
+    if (shouldRunInBackground && !ctx.system.canStartBackgroundCommands()) {
+      throw new AppError('PERMISSION', '当前未允许模型启动长期运行的命令。')
+    }
+
+    if (plan.shouldRequestConfirmation) {
+      if (!ctx.execution) {
+        throw new AppError('EXECUTION_CONTEXT_MISSING', '当前执行上下文不可用，无法请求命令确认。')
+      }
+
+      await ctx.execution.awaitConfirmation(
+        buildBackgroundCommandConfirmationMessage(command, plan, cwd ?? '系统运行环境', shouldRunInBackground),
+        ctx.abortSignal,
+        { approvalRisk: plan.isDangerous ? 'high' : 'low' }
+      )
+    }
+
+    const result = await ctx.system.runCommand(
+      command,
+      { cwd, timeoutMs, background: shouldRunInBackground, maxOutputChars },
+      plan.isDangerous
+    )
+
+    if (!result.backgroundProcess) {
+      return result
+    }
+
+    return {
+      ...result,
+      backgroundProcess: {
+        ...result.backgroundProcess,
+        ports: plan.ports,
+        reason: plan.reason,
+        autoStarted: plan.shouldStartInBackground && !background,
+      },
+    }
+  },
+}
 
 // 刷新 shell 环境缓存，常在刚安装 CLI 或 PATH 变化后使用。
 const refreshShellEnvironment: VelaTool<Record<string, never>> = {
@@ -174,13 +271,8 @@ const listBackgroundTasks: VelaTool<{
   },
 }
 
-// 系统运行态工具注册表。
-//
-// 注意：本文件还定义了 listProcesses / runSystemCommand 两个工具，但它们没有
-// 在这里登记，外层 SystemTools.ts 也没有 re-export，属于历史死代码；保留实现
-// 只是为了后续如果重新启用时不必从 git 历史里找回。请勿在没有把它们登记到
-// 工具集合的情况下当作可用工具引用。
 const systemRuntimeTools = {
+  run_command: runCommand,
   list_open_ports: listOpenPorts,
   global_search: globalSearch,
   refresh_shell_environment: refreshShellEnvironment,

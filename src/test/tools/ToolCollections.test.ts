@@ -3,11 +3,6 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import {
-  DefaultEnabledToolCategories,
-  ToolCategoryDefinitions,
-  WorkspaceBundleMemberIds,
-} from '@velaros/core/constants/toolCategories'
-import {
   getPromptFeatureLabel,
   getRequiredPromptFeatureForTool,
   getToolCategoriesForPromptFeatures,
@@ -16,10 +11,15 @@ import {
   PromptFeatureManifests,
 } from '@velaros/core/constants/promptFeatures'
 import {
+  DefaultEnabledToolCategories,
+  ToolCategoryDefinitions,
+  WorkspaceBundleMemberIds,
+} from '@velaros/core/constants/toolCategories'
+import {
   DefaultToolExposureByName,
   DefaultToolMetadataByName,
-  getToolOrchestrationMetadata,
   getToolMetadataCategoryId,
+  getToolOrchestrationMetadata,
   getToolPromptFeatureGate,
   inferToolRenderKind,
 } from '@velaros/core/constants/toolMetadataCatalog'
@@ -74,13 +74,20 @@ test('ToolCollections applies category overrides consistently', () => {
     getToolNamesForCategories(['system-control']).includes('manage_workspace_roots'),
     false
   )
+
+  assert.equal(getToolCategoryId('run_command'), 'system-control')
+  assert.ok(getToolNamesForCategories(['system-control']).includes('run_command'))
+  assert.equal(getToolCategoryId('velaros_workspace_run_command'), 'workspace-execute')
+  assert.ok(
+    getToolNamesForCategories(['workspace-execute']).includes('velaros_workspace_run_command')
+  )
 })
 
 test('getToolNamesForCategories expands virtual workspace bundle to concrete tool names', () => {
   const names = getToolNamesForCategories(['workspace'])
   assert.ok(names.includes('velaros_workspace_read'))
   assert.ok(names.includes('velaros_workspace_prepare_edit'))
-  assert.ok(names.includes('run_command'))
+  assert.ok(names.includes('velaros_workspace_run_command'))
 })
 
 test('tool category definitions are centralized in the core category catalog', () => {

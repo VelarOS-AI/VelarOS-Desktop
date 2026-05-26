@@ -227,7 +227,7 @@ class PromptStateBuilder {
       projectExecutionWorkflow: null,
     }
     const devEnvironmentContext = devEnvironmentPromptState.devEnvironmentContext
-    // 系统命令提示改为按需获取：模型需要时通过 run_command 尝试或
+    // 系统命令提示改为按需获取：模型需要时通过系统 run_command 尝试或
     // 调用 summarize_current_dev_environment 自行探测，不在每轮自动探测注入。
     const systemToolHints: SystemToolPromptHint[] = []
     const recentToolFailures = this.collectRecentToolFailures(messages)

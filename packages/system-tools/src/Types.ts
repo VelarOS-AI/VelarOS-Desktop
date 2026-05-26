@@ -5,6 +5,7 @@ import type {
   SystemActiveProjectInference,
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
+  SystemCommandResult,
   SystemDevEnvironmentSummary,
   SystemDevEnvironmentSummaryOptions,
   SystemDevRuntimeDiagnosis,
@@ -28,12 +29,13 @@ import type {
   SystemRecentLogQueryOptions,
   SystemRecentProjectEntry,
   SystemRevealPathResult,
+  SystemRunCommandOptions,
   SystemShellEnvironmentRefreshResult,
   ToolCapabilitySchema,
   ToolCategoryId,
   ToolEffectDescriptor,
-  ToolExposurePolicy,
   ToolExecutionApi,
+  ToolExposurePolicy,
   ToolPermission,
   WorkspaceRootEntry,
 } from '@velaros/core/types'
@@ -102,6 +104,11 @@ export interface SystemToolSystemApi {
     application: string,
     options?: SystemOpenApplicationOptions
   ) => Promise<SystemOpenApplicationResult>
+  runCommand: (
+    command: string,
+    options?: SystemRunCommandOptions,
+    allowDangerous?: boolean
+  ) => Promise<SystemCommandResult>
   canRefreshShellEnvironment: () => boolean
   canStartBackgroundCommands: () => boolean
 }

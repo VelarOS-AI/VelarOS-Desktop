@@ -2,11 +2,11 @@ import {
   DefaultRunProfileSelectionId,
   normalizeRunProfileSelectionId,
 } from '@velaros/core/constants/runProfiles'
+import { DefaultEnabledToolCategories } from '@velaros/core/constants/toolCategories'
 import {
   DefaultToolSurfaceProfileId,
   normalizeToolSurfaceProfileId,
 } from '@velaros/core/constants/toolSurfaceProfiles'
-import { DefaultEnabledToolCategories } from '@velaros/core/constants/toolCategories'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type {
   AutoVerificationMode,
@@ -92,7 +92,7 @@ class CodingSessionTracker {
   private editVersion = 0
   /** 已检查（read/list/diff 等）至的编辑版本；用于判断是否需要 inspection reminder。 */
   private lastInspectionVersion = 0
-  /** 已验证（run_command / run_verification_plan）至的编辑版本。 */
+  /** 已验证（velaros_workspace_run_command / run_verification_plan）至的编辑版本。 */
   private lastVerificationVersion = 0
   /** 已发过 post-edit reminder 的编辑版本；同版本只发一次。 */
   private reminderIssuedForVersion = 0
@@ -169,7 +169,12 @@ class CodingSessionTracker {
       ? new Set(options.allowedToolCategories)
       : null
     this.inspectionTools = new Set(this.toolCategoryToolNames['workspace-inspect'] ?? [])
-    this.verificationTools = new Set(this.toolCategoryToolNames['workspace-execute'] ?? [])
+    this.verificationTools = new Set([
+      ...(this.toolCategoryToolNames['workspace-execute'] ?? []),
+      'velaros_workspace_run_command',
+      'run_command',
+      'run_verification_plan',
+    ])
     this.workspaceKernelExternalTouchCooldownMs =
       options.workspaceKernelExternalTouchCooldownMs ?? 750
     this.normalizeWorkspaceRelativePath =

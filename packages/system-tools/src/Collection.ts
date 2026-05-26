@@ -10,7 +10,7 @@ import { systemWorkspaceTools } from './Workspace'
  * system-control 类别下的公开工具名在这里汇总；具体实现按 overview/project/runtime/
  * workspace 分模块维护。
  *
- * 注意：run_command 已统一到 workspace-execute 类别，system-control 不再重复暴露命令执行器。
+ * 注意：system-control 保留系统运行环境的 run_command；workspace-execute 另有项目工作区命令。
  */
 export const systemTools = {
   /** 系统级文件读取（无工作区路径限制）。 */
@@ -18,7 +18,8 @@ export const systemTools = {
   /** 系统总览和项目相关能力。 */
   ...systemOverviewTools,
   ...systemProjectTools,
-  /** 全局搜索、shell 环境、端口和后台任务。 */
+  /** 全局搜索、shell 环境、系统命令、端口和后台任务。 */
+  run_command: systemRuntimeTools.run_command,
   global_search: systemRuntimeTools.global_search,
   refresh_shell_environment: systemRuntimeTools.refresh_shell_environment,
   list_background_tasks: systemRuntimeTools.list_background_tasks,

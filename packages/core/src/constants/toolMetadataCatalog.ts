@@ -126,6 +126,14 @@ const DefaultToolMetadataByName = Object.fromEntries([
       dedicatedRender: true,
     },
   }),
+  metadataEntry('velaros_workspace_run_command', {
+    exposure: { tier: 'common', rank: 410 },
+    render: {
+      leadingKind: 'command',
+      activityKinds: ['command'],
+      dedicatedRender: true,
+    },
+  }),
   metadataEntry('run_verification_plan', {
     exposure: { tier: 'situational', rank: 430 },
     render: {

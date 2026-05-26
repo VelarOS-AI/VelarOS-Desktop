@@ -60,6 +60,6 @@ export const workspaceEditTools = {
 
 /** 工作区执行工具：运行命令与结构化验证计划。 */
 export const workspaceExecuteTools = {
-  run_command: codingExecuteTools.run_command,
+  velaros_workspace_run_command: codingExecuteTools.velaros_workspace_run_command,
   run_verification_plan: codingExecuteTools.run_verification_plan,
 }

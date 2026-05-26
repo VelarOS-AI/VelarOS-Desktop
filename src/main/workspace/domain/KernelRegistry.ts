@@ -134,7 +134,7 @@ class WorkspaceKernelRegistry {
         typescriptPlugin({ syntaxValidator: true }),
         validationPlugin({
           // 校验仅跑 tsc：对 TS/JS 改动信息量最大；ESLint/Prettier 单次事务成本过高，
-          // 需要时可由智能体显式通过 run_command 运行。
+          // 需要时可由智能体显式通过 velaros_workspace_run_command 运行。
           // tsc 仅作用于 TypeScript/TSX 等扩展，避免在无关变更（Markdown/JSON 等）上浪费。
           tsc: ['ts', 'tsx', 'mts', 'cts'],
         }),

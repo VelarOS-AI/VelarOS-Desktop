@@ -115,7 +115,7 @@ function buildAutoVerificationReminderInput(
  * 该模块基于 `AutoVerificationMode` + `CodingSessionSnapshot` 决定在 turn 收尾时如何处理验证：
  *  - off：完全不参与；
  *  - remind：仅在“有相关编辑但还没发过 reminder”时插入一条 verification reminder，
- *    引导模型自行调用 run_command / run_verification_plan；
+ *    引导模型自行调用 velaros_workspace_run_command / run_verification_plan；
  *  - quick / standard：尝试自动调用内置 auto_verify 工具运行验证脚本，并把结果作为
  *    followupMessage 注入下一轮，让模型基于结果决定下一步。
  *

@@ -383,7 +383,7 @@ const GitReadOnlySubcommands = new Set([
 
 /** 工作区执行类工具出口。 */
 const codingExecuteTools = {
-  run_command: runCommand,
+  velaros_workspace_run_command: runCommand,
   run_verification_plan: runVerificationPlan,
 }
 

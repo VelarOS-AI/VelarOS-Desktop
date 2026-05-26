@@ -502,7 +502,15 @@ test('port list tool requires explicit limit', () => {
 
 test('command tool accepts explicit output budgets', () => {
   assert.equal(
-    workspaceExecuteTools.run_command.schema.safeParse({
+    systemTools.run_command.schema.safeParse({
+      command: 'echo ok',
+      maxOutputChars: 4000,
+    }).success,
+    true
+  )
+
+  assert.equal(
+    workspaceExecuteTools.velaros_workspace_run_command.schema.safeParse({
       command: 'echo ok',
       maxOutputChars: 4000,
     }).success,
@@ -512,23 +520,28 @@ test('command tool accepts explicit output budgets', () => {
 
 test('command tool only becomes concurrency-safe with explicit safe parallel commands', () => {
   assert.equal(
-    workspaceExecuteTools.run_command.schema.safeParse({
+    workspaceExecuteTools.velaros_workspace_run_command.schema.safeParse({
       command: 'echo ok',
       parallel: true,
     }).success,
     true
   )
 
-  assert.equal(workspaceExecuteTools.run_command.isConcurrencySafe?.({ command: 'echo ok' }), false)
   assert.equal(
-    workspaceExecuteTools.run_command.isConcurrencySafe?.({
+    workspaceExecuteTools.velaros_workspace_run_command.isConcurrencySafe?.({
+      command: 'echo ok',
+    }),
+    false
+  )
+  assert.equal(
+    workspaceExecuteTools.velaros_workspace_run_command.isConcurrencySafe?.({
       command: 'echo ok',
       parallel: true,
     }),
     true
   )
   assert.equal(
-    workspaceExecuteTools.run_command.isConcurrencySafe?.({
+    workspaceExecuteTools.velaros_workspace_run_command.isConcurrencySafe?.({
       command: 'npm run dev',
       parallel: true,
     }),
