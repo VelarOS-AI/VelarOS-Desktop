@@ -47,6 +47,24 @@ function createMockKernel(
     providers: {},
     observe: async () => { calls.push('observe'); return { root: rootPath, files: [], revision: 'r1', createdAt: Date.now() } },
     listFiles: async (_input?: any) => { calls.push('listFiles'); return [] },
+    stat: async (input: any) => {
+      calls.push('stat')
+      return {
+        path: input.path,
+        absolutePath: input.path,
+        exists: true,
+        kind: 'file',
+        sizeBytes: 0,
+        estimatedTokens: 1,
+        lineCount: 1,
+        isBinary: false,
+        readableText: true,
+        mtimeMs: 0,
+        revision: 'r1',
+        recommendedRead: { path: input.path, range: { startLine: 1, endLine: 1 } },
+        warnings: [],
+      }
+    },
     read: async (input: any) => {
       calls.push('read')
       return { snapshot: { path: input.path, absPath: input.path, exists: true, isDirectory: false, isBinary: false, size: 0, sha256: '', revision: 'r1', mtimeMs: 0, adapterIds: [] }, content: 'test', totalLines: 1 }

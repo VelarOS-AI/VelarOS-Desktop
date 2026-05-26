@@ -3,14 +3,16 @@
 Agents should use a safe workspace loop:
 
 ```text
-1. Search/read broadly.
-2. Resolve a precise target.
-3. Build a compact evidence pack.
-4. Produce an edit intent.
-5. Prepare a transaction and review the diff.
-6. Apply the transaction.
-7. Validate the result.
-8. Roll back or repair if needed.
+1. List or search to locate candidates.
+2. Check lightweight file metadata before reading content.
+3. Read bounded ranges only.
+4. Resolve a precise target.
+5. Build a compact evidence pack.
+6. Produce an edit intent.
+7. Prepare a transaction and review the diff.
+8. Apply the transaction.
+9. Validate the result.
+10. Roll back or repair if needed.
 ```
 
 Use `createAgentTools(workspace)` for an agent-safe tool surface. It exposes:
@@ -18,6 +20,7 @@ Use `createAgentTools(workspace)` for an agent-safe tool surface. It exposes:
 ```text
 velaros_workspace_status
 velaros_workspace_read
+velaros_workspace_file_stat
 velaros_workspace_list_files
 velaros_workspace_search
 velaros_workspace_symbols
@@ -32,6 +35,16 @@ velaros_workspace_rollback
 velaros_workspace_diff
 velaros_workspace_run_batch
 ```
+
+Recommended inspect flow:
+
+1. `velaros_workspace_list_files` or `velaros_workspace_search` to locate candidates.
+2. `velaros_workspace_file_stat` for lightweight metadata before content reads.
+3. `velaros_workspace_read` with `range`, `maxBytes`, or pagination for bounded content.
+4. `velaros_workspace_resolve_target` to turn a path/query/range into a target id.
+5. `velaros_workspace_build_evidence` to package nearby context, revision, and citation.
+
+Use `velaros_workspace_build_evidence` after a target is known. It is responsible for nearby context, revision, and citation; it is not a general symbol/import/caller expansion tool.
 
 Do not expose raw `write_file`, `replace_lines` or `overwrite_file` as default model tools.
 

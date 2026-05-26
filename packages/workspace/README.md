@@ -149,7 +149,9 @@ The bridge maps Velaros providers into workspace providers:
 Do not expose raw `write_file` or `replace_lines` tools to models. Use the workspace protocol:
 
 ```text
-search/read
+list_files/search
+  -> file_stat
+  -> bounded read
   -> resolve_target
   -> build_evidence
   -> prepare_edit
@@ -169,6 +171,8 @@ The exported tools include:
 
 - `velaros_workspace_status`
 - `velaros_workspace_read`
+- `velaros_workspace_file_stat`
+- `velaros_workspace_list_files`
 - `velaros_workspace_search`
 - `velaros_workspace_symbols`
 - `velaros_workspace_resolve_target`
@@ -181,6 +185,14 @@ The exported tools include:
 - `velaros_workspace_rollback`
 - `velaros_workspace_diff`
 - `velaros_workspace_run_batch`
+
+Recommended inspect flow:
+
+1. `velaros_workspace_list_files` or `velaros_workspace_search` to locate candidates.
+2. `velaros_workspace_file_stat` for lightweight metadata before content reads.
+3. `velaros_workspace_read` with `range`, `maxBytes`, or pagination for bounded content.
+4. `velaros_workspace_resolve_target` to turn a path/query/range into a target id.
+5. `velaros_workspace_build_evidence` to package nearby context, revision, and citation.
 
 `velaros_workspace_commit_edit` uses the same operation shape as
 `velaros_workspace_prepare_edit`, but performs prepare + overlay validation +
