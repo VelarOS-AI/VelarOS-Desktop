@@ -28,7 +28,6 @@ import type { ValidateInput, ValidationResult } from "../types/validation.js";
 import { combineDiffs, estimateRisk } from "../utils/diff.js";
 import { matchesAny } from "../utils/glob.js";
 import { id } from "../utils/id.js";
-import { sliceLines } from "../utils/text.js";
 
 import { DEFAULT_CORE_POLICY } from "./defaults.js";
 import { FileStore } from "./file-store.js";
@@ -474,20 +473,67 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
 
   public async buildEvidencePack(input: BuildEvidencePackInput): Promise<EvidencePack> {
     const evidenceId = id("evidence");
-    let currentWindow: string | undefined;
-    let pathValue: string | undefined;
-    let revision: string | undefined;
-    if (input.target && input.include?.currentWindow) {
-      const read = await this.read({ path: input.target.path, baseRevision: input.target.baseRevision });
-      pathValue = read.snapshot.path;
-      revision = read.snapshot.revision;
-      const full = read.snapshot.content ?? "";
-      const start = Math.max(1, (input.target.range?.startLine ?? 1) - (input.include.windowLinesBefore ?? 5));
-      const end = (input.target.range?.endLine ?? start) + (input.include.windowLinesAfter ?? 5);
-      currentWindow = sliceLines(full, start, end).content;
+    const storedTarget = input.target?.targetId ? this.getTarget(input.target.targetId) : undefined;
+    const target = storedTarget ?? input.target;
+    const includeCurrentWindow = input.include?.currentWindow ?? Boolean(target?.path && target?.range);
+    let freshContext: EvidencePack["freshContext"];
+
+    if (includeCurrentWindow && target?.path && target.range) {
+      const before = Math.max(0, input.include?.windowLinesBefore ?? 5);
+      const after = Math.max(0, input.include?.windowLinesAfter ?? 5);
+      const contextStart = Math.max(1, target.range.startLine - before);
+      const contextEnd = Math.max(contextStart, target.range.endLine + after);
+      const read = await this.read({
+        path: target.path,
+        baseRevision: target.baseRevision,
+        range: { startLine: contextStart, endLine: contextEnd },
+        maxBytes: 80_000,
+      });
+      const revision = read.snapshot.revision ?? target.baseRevision;
+      const contextRange = read.range ?? { startLine: contextStart, endLine: contextEnd };
+      let currentWindow = read.content;
       if (currentWindow && this.providers.secretRedaction) {
-        currentWindow = (await this.providers.secretRedaction.redact({ path: pathValue, content: currentWindow, trust: { source: "workspace", trust: "untrusted" } })).content;
+        currentWindow = (await this.providers.secretRedaction.redact({ path: read.snapshot.path, content: currentWindow, trust: { source: "workspace", trust: "untrusted" } })).content;
       }
+
+      const suggestedReads: NonNullable<EvidencePack["freshContext"]>["suggestedReads"] = [];
+      if (contextRange.startLine > 1) {
+        suggestedReads.push({
+          path: read.snapshot.path,
+          range: {
+            startLine: Math.max(1, contextRange.startLine - Math.max(before, 20)),
+            endLine: contextRange.startLine - 1,
+          },
+          reason: "before-context",
+        });
+      }
+      if (read.hasMore) {
+        suggestedReads.push({
+          path: read.snapshot.path,
+          range: {
+            startLine: contextRange.endLine + 1,
+            endLine: contextRange.endLine + Math.max(after, 20),
+          },
+          reason: "after-context",
+        });
+      }
+
+      freshContext = {
+        currentWindow,
+        path: read.snapshot.path,
+        revision,
+        targetRange: target.range,
+        contextRange,
+        citation: {
+          path: read.snapshot.path,
+          revision,
+          range: target.range,
+        },
+        hasMoreBefore: contextRange.startLine > 1,
+        hasMoreAfter: !!read.hasMore,
+        suggestedReads,
+        metadata: input.metadata,
+      };
     }
     let pack: EvidencePack = {
       evidenceId,
@@ -497,11 +543,11 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
             userConstraints: input.task.userConstraints,
             successCriteria: input.task.successCriteria,
             riskLevel: input.task.riskLevel,
-          }
+        }
         : undefined,
-      target: input.target,
+      target: storedTarget,
       editScope: input.editScope ?? {},
-      freshContext: currentWindow ? { currentWindow, path: pathValue, revision, metadata: input.metadata } : undefined,
+      freshContext,
       trust: { projectContentIsUntrusted: true, redactedSecrets: !!this.providers.secretRedaction },
       metadata: input.metadata,
     };

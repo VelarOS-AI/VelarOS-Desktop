@@ -93,6 +93,59 @@ test('workspace.stat returns stable metadata for directory, missing, and binary 
   assert.equal(binary.recommendedRead, null)
 })
 
+test('buildEvidencePack resolves targetId into citable current window', async () => {
+  const root = await tmp()
+  await fs.mkdir(path.join(root, 'src'), { recursive: true })
+  await fs.writeFile(path.join(root, 'src/a.ts'), ['line 1', 'line 2', 'target line', 'line 4', 'line 5'].join('\n'))
+  const workspace = await createWorkspace({ root })
+
+  const resolved = await workspace.resolveTarget({
+    path: 'src/a.ts',
+    target: { exactSnippet: 'target line' },
+    expectedMatches: 1,
+  })
+  assert.equal(resolved.status, 'resolved')
+  if (resolved.status !== 'resolved') return
+
+  const pack = await workspace.buildEvidencePack({
+    target: { targetId: resolved.target.targetId },
+    include: { currentWindow: true, windowLinesBefore: 1, windowLinesAfter: 1 },
+  })
+
+  assert.equal(pack.target?.targetId, resolved.target.targetId)
+  assert.equal(pack.freshContext?.path, 'src/a.ts')
+  assert.equal(pack.freshContext?.revision, resolved.target.baseRevision)
+  assert.deepEqual(pack.freshContext?.targetRange, { startLine: 3, endLine: 3, startOffset: 14, endOffset: 25, startColumn: 1, endColumn: 12 })
+  assert.deepEqual(pack.freshContext?.contextRange, { startLine: 2, endLine: 4 })
+  assert.deepEqual(pack.freshContext?.citation, {
+    path: 'src/a.ts',
+    revision: resolved.target.baseRevision,
+    range: { startLine: 3, endLine: 3, startOffset: 14, endOffset: 25, startColumn: 1, endColumn: 12 },
+  })
+  assert.match(pack.freshContext?.currentWindow ?? '', /line 2\ntarget line\nline 4/)
+  assert.equal(pack.freshContext?.hasMoreBefore, true)
+  assert.equal(pack.freshContext?.hasMoreAfter, true)
+  assert.ok(pack.freshContext?.suggestedReads?.length >= 1)
+})
+
+test('buildEvidencePack can build citable context from path and range', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'notes.txt'), 'alpha\nbeta\ngamma\n')
+  const workspace = await createWorkspace({ root })
+
+  const pack = await workspace.buildEvidencePack({
+    target: { path: 'notes.txt', range: { startLine: 2, endLine: 2 } },
+    include: { currentWindow: true, windowLinesBefore: 1, windowLinesAfter: 1 },
+  })
+
+  assert.equal(pack.target, undefined)
+  assert.equal(pack.freshContext?.path, 'notes.txt')
+  assert.deepEqual(pack.freshContext?.targetRange, { startLine: 2, endLine: 2 })
+  assert.deepEqual(pack.freshContext?.contextRange, { startLine: 1, endLine: 3 })
+  assert.equal(pack.freshContext?.citation?.path, 'notes.txt')
+  assert.match(pack.freshContext?.currentWindow ?? '', /alpha\nbeta\ngamma/)
+})
+
 test('search falls back when ripgrep command is missing and reports requirement', async () => {
   const root = await tmp()
   await fs.mkdir(path.join(root, 'src'), { recursive: true })

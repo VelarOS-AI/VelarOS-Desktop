@@ -1,3 +1,4 @@
+import type { Range } from "./common.js";
 import type { ResolvedTarget } from "./target.js";
 
 export interface TaskContext {
@@ -24,6 +25,20 @@ export interface EvidencePack {
     currentWindow?: string;
     path?: string;
     revision?: string;
+    targetRange?: Range;
+    contextRange?: Range;
+    citation?: {
+      path: string;
+      revision?: string;
+      range?: Range;
+    };
+    hasMoreBefore?: boolean;
+    hasMoreAfter?: boolean;
+    suggestedReads?: Array<{
+      path: string;
+      range: Range;
+      reason: "before-context" | "after-context" | "wider-target";
+    }>;
     metadata?: Record<string, unknown>;
   };
   trust: {
@@ -33,9 +48,16 @@ export interface EvidencePack {
   metadata?: Record<string, unknown>;
 }
 
+export type EvidenceTargetInput = Partial<ResolvedTarget> & {
+  path?: string;
+  baseRevision?: string;
+  range?: Range;
+  targetId?: string;
+};
+
 export interface BuildEvidencePackInput {
   task?: TaskContext;
-  target?: ResolvedTarget;
+  target?: EvidenceTargetInput;
   include?: {
     currentWindow?: boolean;
     windowLinesBefore?: number;
