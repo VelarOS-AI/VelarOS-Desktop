@@ -4,7 +4,7 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { test } from 'node:test'
 
-import { createMcpLikeServer, createWorkspace } from '../dist/index.js'
+import { createAgentTools, createMcpLikeServer, createWorkspace } from '../dist/index.js'
 
 async function tmp() {
   return fs.mkdtemp(path.join(os.tmpdir(), 'velaros-workspace-'))
@@ -102,6 +102,32 @@ test('MCP workspace server treats omitted args as an empty object for no-arg too
 
   assert.equal(status.root, root)
   assert.ok(Array.isArray(status.plugins))
+})
+
+test('workspace agent tool descriptions include the progressive evidence protocol', async () => {
+  const root = await tmp()
+  const workspace = await createWorkspace({ root })
+  const tools = new Map(createAgentTools(workspace).map((tool) => [tool.name, tool]))
+  const names = [
+    'velaros_workspace_list_files',
+    'velaros_workspace_search',
+    'velaros_workspace_file_stat',
+    'velaros_workspace_read',
+    'velaros_workspace_resolve_target',
+    'velaros_workspace_build_evidence',
+  ]
+
+  for (const name of names) {
+    const description = tools.get(name)?.description ?? ''
+    assert.match(description, /Required protocol/)
+    assert.match(
+      description,
+      /list_files\/search -> file_stat\/read\(bounded\) -> resolve_target -> build_evidence/
+    )
+    assert.match(description, /EvidencePack/)
+    assert.match(description, /citation/)
+    assert.match(description, /revision/)
+  }
 })
 
 test('buildEvidencePack resolves targetId into citable current window', async () => {

@@ -133,6 +133,30 @@ test('velaros_workspace_build_evidence schema matches current window evidence pr
   assert.doesNotMatch(tool.description, /callers/)
 })
 
+test('workspace inspect tool descriptions include the forced progressive evidence protocol', () => {
+  const inspectProtocolTools = [
+    'velaros_workspace_list_files',
+    'velaros_workspace_search',
+    'velaros_workspace_file_stat',
+    'velaros_workspace_read',
+    'velaros_workspace_symbols',
+    'velaros_workspace_resolve_target',
+    'velaros_workspace_build_evidence',
+  ] as const
+
+  for (const toolName of inspectProtocolTools) {
+    const description = workspaceInspectTools[toolName].description
+    assert.match(description, /强制流程/)
+    assert.match(
+      description,
+      /list_files\/search -> file_stat\/read\(bounded\) -> resolve_target -> build_evidence/
+    )
+    assert.match(description, /EvidencePack/)
+    assert.match(description, /citation/)
+    assert.match(description, /revision/)
+  }
+})
+
 test('velaros_workspace_prepare_edit schema accepts wrapped operations only', () => {
   const wrapped = workspaceEditTools.velaros_workspace_prepare_edit.schema.safeParse({
     operations: [

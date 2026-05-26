@@ -218,11 +218,14 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
       'velaros_workspace_status',
       'velaros_workspace_list_files',
       'velaros_workspace_search',
+      'velaros_workspace_file_stat',
       'velaros_workspace_read',
+      'velaros_workspace_resolve_target',
+      'velaros_workspace_build_evidence',
     ])
   ) {
     lines.push(
-      '5) workspace：按真实暴露工具执行；常见顺序是 status/list_files/search/read。读结果 stale:true 必须重读。'
+      '5) workspace inspect：遵循 list_files/search -> file_stat/read(bounded) -> resolve_target -> build_evidence；先定位候选，再有界读取，再解析目标，最后形成带 revision/citation 的 EvidencePack。禁止整文件盲读；读结果 stale:true 必须重读。'
     )
   }
 

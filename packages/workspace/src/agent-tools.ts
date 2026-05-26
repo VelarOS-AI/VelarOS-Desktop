@@ -23,6 +23,18 @@ const schema = (
 const CommitEditFinalizerCheckIds = new Set(['external.prettier', 'external.eslint'])
 const CommitEditNoDefaultValidatorCheck = '__velaros_commit_edit_no_default_finalizers__'
 
+const WorkspaceInspectProtocolDescription = [
+  'Required protocol:',
+  '- Follow list_files/search -> file_stat/read(bounded) -> resolve_target -> build_evidence; do not jump to whole-file reads.',
+  '- list_files/search locate candidates; file_stat returns lightweight metadata; read must be bounded by range, maxBytes, or maxChars.',
+  '- resolve_target produces revision-stable targetId; build_evidence produces nearby context, revision, citation, and EvidencePack.',
+  '- If evidence is weak or conflicting, rewrite the query, narrow filters, or read adjacent bounded ranges before answering or editing.',
+].join('\n')
+
+function withWorkspaceInspectProtocol(description: string): string {
+  return `${description}\n\n${WorkspaceInspectProtocolDescription}`
+}
+
 async function resolveCommitValidationChecks(
   workspace: WorkspaceKernel,
   checks: string[] | undefined
@@ -108,8 +120,9 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
     },
     {
       name: 'velaros_workspace_read',
-      description:
-        '读取磁盘文件内容并附带 snapshot.revision 供稳定编辑。单文件用 path，批量用 paths；必须设置 range.maxBytes/maxChars 等上界。',
+      description: withWorkspaceInspectProtocol(
+        '读取磁盘文件内容并附带 snapshot.revision 供稳定编辑。单文件用 path，批量用 paths；必须设置 range.maxBytes/maxChars 等上界。'
+      ),
       inputSchema: schema({
         path: { type: 'string', description: '读单文件时的相对路径' },
         paths: {
@@ -126,15 +139,17 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
     },
     {
       name: 'velaros_workspace_file_stat',
-      description:
-        'Get lightweight metadata for one workspace path before reading content: type, size, line count when cheap, revision, and a recommended bounded read range.',
+      description: withWorkspaceInspectProtocol(
+        'Get lightweight metadata for one workspace path before reading content: type, size, line count when cheap, revision, and a recommended bounded read range.'
+      ),
       inputSchema: schema({ path: { type: 'string' } }, ['path']),
       execute: (input) => workspace.stat(input),
     },
     {
       name: 'velaros_workspace_list_files',
-      description:
-        '在工作区根下列目录或按文件名/glob 发现路径。查找 pages/、路由等目录时请配合过滤与 maxDepth；不要用正文搜索代替路径发现。',
+      description: withWorkspaceInspectProtocol(
+        '在工作区根下列目录或按文件名/glob 发现路径。查找 pages/、路由等目录时请配合过滤与 maxDepth；不要用正文搜索代替路径发现。'
+      ),
       inputSchema: schema({
         path: { type: 'string' },
         include: { type: 'array', items: { type: 'string' } },
@@ -148,8 +163,9 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
     },
     {
       name: 'velaros_workspace_search',
-      description:
-        '在文件正文内搜索字面量或正则（ripgrep/适配器）。不能按目录路径名发现文件夹；路径形关键词在别名较多的仓库易空结果。按文件名或文件夹名发现请使用路径列出与过滤接口。',
+      description: withWorkspaceInspectProtocol(
+        '在文件正文内搜索字面量或正则（ripgrep/适配器）。不能按目录路径名发现文件夹；路径形关键词在别名较多的仓库易空结果。按文件名或文件夹名发现请使用路径列出与过滤接口。'
+      ),
       inputSchema: schema(
         {
           query: { type: 'string' },
@@ -168,14 +184,15 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
     },
     {
       name: 'velaros_workspace_symbols',
-      description: '列出单文件中由适配器抽取的符号列表。',
+      description: withWorkspaceInspectProtocol('列出单文件中由适配器抽取的符号列表。'),
       inputSchema: schema({ path: { type: 'string' } }, ['path']),
       execute: (input: { path: string }) => workspace.listSymbols(input.path),
     },
     {
       name: 'velaros_workspace_resolve_target',
-      description:
-        '将用户或模型给出的目标解析为带版本的 targetId；编辑应优先用 targetId 而非裸行号。',
+      description: withWorkspaceInspectProtocol(
+        '将用户或模型给出的目标解析为带版本的 targetId；编辑应优先用 targetId 而非裸行号。'
+      ),
       inputSchema: schema(
         {
           path: { type: 'string' },
@@ -188,8 +205,9 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
     },
     {
       name: 'velaros_workspace_build_evidence',
-      description:
-        'Build a compact EvidencePack after list/search/read/resolve_target. Use targetId or path+range with include.currentWindow to capture nearby context, revision, and citation.',
+      description: withWorkspaceInspectProtocol(
+        'Build a compact EvidencePack after list/search/read/resolve_target. Use targetId or path+range with include.currentWindow to capture nearby context, revision, and citation.'
+      ),
       inputSchema: schema({
         task: {
           type: 'object',

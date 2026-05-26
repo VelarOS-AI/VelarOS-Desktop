@@ -174,6 +174,7 @@ interface ToolDescriptionSpec {
   purpose: string
   useWhen: string[]
   doNotUseWhen: string[]
+  protocol?: string[]
   howToUse: string[]
   examples: string[]
   notes?: string[]
@@ -187,11 +188,19 @@ function toolDescription(spec: ToolDescriptionSpec): string {
     `用途：${spec.purpose}`,
     section('适合', spec.useWhen),
     section('不适合/禁止', spec.doNotUseWhen),
+    ...(spec.protocol && !spec.protocol.isEmpty ? [section('强制流程', spec.protocol)] : []),
     section('用法', spec.howToUse),
     section('示例', spec.examples),
     ...(spec.notes && !spec.notes.isEmpty ? [section('注意', spec.notes)] : []),
   ].join('\n\n')
 }
+
+const WorkspaceInspectEvidenceProtocol = [
+  `按 list_files/search -> file_stat/read(bounded) -> resolve_target -> build_evidence 渐进执行；不要跳到整文件读取。`,
+  `${wsTool.listFiles}/${wsTool.search} 只负责定位候选；${wsTool.stat} 只取轻量 metadata；${wsTool.read} 必须有 range/maxBytes/maxChars 上界。`,
+  `${wsTool.resolveTarget} 把目标变成带 revision 的 targetId；${wsTool.buildEvidence} 负责目标附近上下文、revision、citation 与 EvidencePack。`,
+  '证据不足、低置信或互相矛盾时，改写 query、收窄 filter、读取邻近 bounded range 后再回答或编辑。',
+]
 
 const WorkspaceReadCapability = {
   effectKind: 'read',
@@ -419,6 +428,7 @@ const workspaceRead: VelaTool<{
       '不要读取二进制文件或巨大日志的整文件内容；先用 range/max 限制。',
       '不要沿用对话历史里 stale:true 的旧正文准备编辑。',
     ],
+    protocol: WorkspaceInspectEvidenceProtocol,
     howToUse: [
       'path 与 paths 必须且只能二选一；path 读单文件，paths 批量读。',
       '单文件读取可传 baseRevision 做版本校验；批量读取不能传 baseRevision。',
@@ -566,6 +576,7 @@ const workspaceFileStat: VelaTool<{
       '不要用它获取正文内容；需要文本时继续调用有界 read。',
       `不要用它做正文搜索；需要定位候选片段时用 ${wsTool.search}。`,
     ],
+    protocol: WorkspaceInspectEvidenceProtocol,
     howToUse: [
       '传入相对 path。返回 recommendedRead 时，可把其中的 range 作为后续 read 的起点。',
     ],
@@ -817,6 +828,7 @@ const workspaceSearch: VelaTool<{
       '不要把 components/pages 这类路径片段当作正文搜索条件，除非文件内容里确实会写出该字面量。',
       '避免在整仓库运行过宽正则；先用 path/glob/extensions/maxResults 收窄。',
     ],
+    protocol: WorkspaceInspectEvidenceProtocol,
     howToUse: [
       'query 是正文里的字面量；regex:true 时按正则解释。',
       '用 path 指定相对子树根，用 glob/extensions/excludePresets/exclude 过滤文件集合，用 maxResults 控制返回量。',
@@ -947,6 +959,7 @@ const workspaceListFiles: VelaTool<{
       '不要递归遍历时省略 limit；使用 query、glob 或 extensions 时必须提供 maxDepth。',
       '不要假设默认深度能到达深层目录；maxDepth 要覆盖目标路径深度。',
     ],
+    protocol: WorkspaceInspectEvidenceProtocol,
     howToUse: [
       '不带 query/glob/extensions 时是列目录模式；path 默认 "."，recursive/maxDepth 控制遍历。',
       '带 query/glob/extensions 时是发现模式；schema 要求提供 maxDepth，可用 entryTypes 限定 file/directory。',
@@ -1130,6 +1143,7 @@ const workspaceSymbols: VelaTool<{ path: string }> = {
       `不要用它搜索任意正文或跨文件查找；正文用 ${wsTool.search}，路径用 ${wsTool.listFiles}。`,
       `不要假设所有语言/文件都有适配器符号；无符号时改用 ${wsTool.read}、${wsTool.search} 或 ${wsTool.resolveTarget} 的文本锚点。`,
     ],
+    protocol: WorkspaceInspectEvidenceProtocol,
     howToUse: [
       `传入相对工作区根的 path。根据返回的符号信息再调用 ${wsTool.resolveTarget} 或 ${wsTool.prepareEdit} 的符号类 operation。`,
     ],
@@ -1171,6 +1185,7 @@ const workspaceResolveTarget: VelaTool<{
       '不要在文件 revision 已变化后继续沿用旧 targetId；先 read 或重新 resolve。',
       '不要在有明确符号/唯一文本锚点时，为同文件并发场景选择裸行范围作为首选。',
     ],
+    protocol: WorkspaceInspectEvidenceProtocol,
     howToUse: [
       '传 path，并在 target 里提供 symbol、range 或 text；expectedMatches 可要求唯一或指定匹配数。',
       `将返回的 targetId 传给 ${wsTool.buildEvidence} 或 ${wsTool.prepareEdit}.operations[].targetId。`,
@@ -1255,6 +1270,7 @@ const workspaceBuildEvidence: VelaTool<{
       '简单一两行、上下文已足够明确的改动不必强制构建证据包。',
       '不要传过宽 editScope 让证据包变成低信号上下文。',
     ],
+    protocol: WorkspaceInspectEvidenceProtocol,
     howToUse: [
       `优先传 ${wsTool.resolveTarget} 返回的 targetId；没有 targetId 时传 path+range。`,
       'include.currentWindow=true 会读取目标前后窗口；windowLinesBefore/windowLinesAfter 控制窗口大小。',
