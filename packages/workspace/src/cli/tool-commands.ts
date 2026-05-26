@@ -56,6 +56,11 @@ export async function runWorkspaceToolCommand(
         filePath: optionalString(request.args.argsFile),
         defaultValue: {},
       })
+      if (!isRecord(args)) {
+        throw new WorkspaceCliError('ARGUMENT_ERROR', 'Tool call args must be an object.', 2, {
+          field: 'args',
+        })
+      }
       return toolCommandResult(request.command, await tool.execute(args))
     }
     case 'tools.workflow': {
@@ -119,10 +124,21 @@ function validateWorkflowStep(
     })
   }
 
+  let args: Record<string, unknown> | undefined
+  if ('args' in step) {
+    if (!isRecord(step.args)) {
+      throw new WorkspaceCliError('ARGUMENT_ERROR', 'Workflow step args must be an object.', 2, {
+        stepIndex,
+        field: 'args',
+      })
+    }
+    args = step.args
+  }
+
   return {
     id: optionalString(step.id),
     tool,
-    args: isRecord(step.args) ? step.args : undefined,
+    args,
   }
 }
 

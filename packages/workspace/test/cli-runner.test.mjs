@@ -414,6 +414,21 @@ test('runner rejects empty inline tool call JSON payloads', async () => {
   assert.match(parsed.error.details.message, /JSON/)
 })
 
+test('runner rejects non-object tool call JSON payloads', async () => {
+  const root = await makeCliFixture()
+  const result = await runWorkspaceCli([
+    'tools',
+    'call',
+    'velaros_workspace_read',
+    '--args-json',
+    'null',
+  ], { cwd: root })
+  assert.equal(result.exitCode, 2)
+  const parsed = JSON.parse(result.text)
+  assert.equal(parsed.kind, 'velaros.workspaceCli.error')
+  assert.equal(parsed.error.code, 'ARGUMENT_ERROR')
+})
+
 test('runner rejects inline and file tool call JSON payloads together', async () => {
   const root = await makeCliFixture()
   const argsPath = path.join(root, 'args.json')
@@ -477,6 +492,21 @@ test('runner rejects malformed tools workflow steps', async () => {
   assert.equal(parsed.kind, 'velaros.workspaceCli.error')
   assert.equal(parsed.error.code, 'ARGUMENT_ERROR')
   assert.deepEqual(parsed.error.details, { stepIndex: 0 })
+})
+
+test('runner rejects non-object tools workflow step args', async () => {
+  const root = await makeCliFixture()
+  const result = await runWorkspaceCli([
+    'tools',
+    'workflow',
+    '--steps-json',
+    '[{"tool":"velaros_workspace_read","args":null}]',
+  ], { cwd: root })
+  assert.equal(result.exitCode, 2)
+  const parsed = JSON.parse(result.text)
+  assert.equal(parsed.kind, 'velaros.workspaceCli.error')
+  assert.equal(parsed.error.code, 'ARGUMENT_ERROR')
+  assert.deepEqual(parsed.error.details, { stepIndex: 0, field: 'args' })
 })
 
 test('runner returns normalized unknown tool errors', async () => {
