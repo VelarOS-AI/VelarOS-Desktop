@@ -8,6 +8,7 @@ import { parseWorkspaceCliArgs } from '../dist/cli/args.js'
 import { formatWorkspaceCliError, formatWorkspaceCliSuccess } from '../dist/cli/output.js'
 import { runWorkspaceCli } from '../dist/cli/runner.js'
 import { WorkspaceCliError } from '../dist/cli/types.js'
+import { WorkspaceError } from '../dist/errors.js'
 
 test('parse human read command', () => {
   assert.deepEqual(
@@ -97,6 +98,15 @@ test('tools commands default to json output', () => {
 test('parse validates missing command arguments', () => {
   assertWorkspaceCliError(
     () => parseWorkspaceCliArgs(['tools', 'call']),
+    'ARGUMENT_ERROR',
+    /tools call requires <toolName>/,
+    {}
+  )
+})
+
+test('parse validates missing positional arguments after leading global flags', () => {
+  assertWorkspaceCliError(
+    () => parseWorkspaceCliArgs(['--cwd', '/tmp/project', 'tools', 'call']),
     'ARGUMENT_ERROR',
     /tools call requires <toolName>/,
     {}
@@ -312,6 +322,33 @@ test('format errors as stable JSON envelopes', () => {
   })
 })
 
+test('format workspace domain errors as stable JSON envelopes', () => {
+  const formatted = formatWorkspaceCliError(
+    new WorkspaceError(
+      'TARGET_NOT_FOUND',
+      'Could not find requested target',
+      { path: 'src/index.ts', matches: 0 },
+      'Refresh symbols and try again.'
+    ),
+    true
+  )
+  assert.equal(formatted.exitCode, 1)
+  assert.deepEqual(JSON.parse(formatted.text), {
+    schemaVersion: 1,
+    kind: 'velaros.workspaceCli.error',
+    status: 'error',
+    error: {
+      code: 'TARGET_NOT_FOUND',
+      message: 'Could not find requested target',
+      details: {
+        path: 'src/index.ts',
+        matches: 0,
+        suggestedNextAction: 'Refresh symbols and try again.',
+      },
+    },
+  })
+})
+
 test('runner reads a file with JSON envelope', async () => {
   const root = await makeCliFixture()
   const result = await runWorkspaceCli(
@@ -371,6 +408,14 @@ test('runner commit-edit reports missing input files with stable error code', as
   assert.equal(parsed.error.code, 'INPUT_FILE_ERROR')
   assert.equal(parsed.error.details.path, 'missing.json')
   assert.match(parsed.error.details.message, /missing\.json/)
+})
+
+test('runner emits JSON parse errors for tools commands after leading global flags', async () => {
+  const root = await makeCliFixture()
+  const result = await runWorkspaceCli(['--cwd', root, 'tools', 'bogus'])
+  assert.equal(result.exitCode, 2)
+  assert.doesNotThrow(() => JSON.parse(result.text))
+  assert.equal(JSON.parse(result.text).error.code, 'UNKNOWN_COMMAND')
 })
 
 test('runner lists workspace agent tools', async () => {

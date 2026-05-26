@@ -1,11 +1,23 @@
 #!/usr/bin/env node
-// eslint-disable-next-line no-restricted-imports -- CLI binary entrypoint loads shared globals before runner code.
-import '@velaros/core/extensions'
+import * as path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { main } from './cli/runner.js'
 
-main().catch((error) => {
-  const message = error instanceof Error ? error.stack ?? error.message : String(error)
-  process.stderr.write(`${message}\n`)
-  process.exitCode = 1
-})
+export type { RunWorkspaceCliOptions } from './cli/runner.js'
+export { main, runWorkspaceCli } from './cli/runner.js'
+
+function isDirectCliEntry(): boolean {
+  const entry = process.argv[1]
+  return Boolean(entry) && path.resolve(entry) === fileURLToPath(import.meta.url)
+}
+
+if (isDirectCliEntry()) {
+  import('@velaros/core/extensions')
+    .then(() => main())
+    .catch((error) => {
+      const message = error instanceof Error ? error.stack ?? error.message : String(error)
+      process.stderr.write(`${message}\n`)
+      process.exitCode = 1
+    })
+}

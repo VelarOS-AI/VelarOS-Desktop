@@ -1,3 +1,5 @@
+import { WorkspaceError } from '../errors.js'
+
 import {
   WorkspaceCliError,
   type WorkspaceCliErrorEnvelope,
@@ -36,10 +38,68 @@ export function formatWorkspaceCliSuccess(
 
 export function normalizeWorkspaceCliError(error: unknown): WorkspaceCliError {
   if (error instanceof WorkspaceCliError) return error
+  const workspaceError = asWorkspaceDomainError(error)
+  if (workspaceError) {
+    return new WorkspaceCliError(workspaceError.reason, workspaceError.message, 1, {
+      ...workspaceError.details,
+      ...(workspaceError.suggestedNextAction
+        ? { suggestedNextAction: workspaceError.suggestedNextAction }
+        : {}),
+    })
+  }
   if (error instanceof Error) {
     return new WorkspaceCliError('EXECUTION_ERROR', error.message, 1)
   }
   return new WorkspaceCliError('EXECUTION_ERROR', String(error), 1)
+}
+
+interface WorkspaceDomainErrorLike {
+  reason: string
+  message: string
+  details: Record<string, unknown>
+  suggestedNextAction?: string
+}
+
+function asWorkspaceDomainError(error: unknown): WorkspaceDomainErrorLike | null {
+  if (error instanceof WorkspaceError) {
+    return {
+      reason: error.reason,
+      message: error.message,
+      details: recordDetails(error.details),
+      suggestedNextAction: error.suggestedNextAction,
+    }
+  }
+  if (!isErrorLikeWithReason(error)) return null
+  return {
+    reason: error.reason,
+    message: error.message,
+    details: recordDetails(error.details),
+    suggestedNextAction:
+      typeof error.suggestedNextAction === 'string' ? error.suggestedNextAction : undefined,
+  }
+}
+
+function isErrorLikeWithReason(value: unknown): value is {
+  reason: string
+  message: string
+  details?: unknown
+  suggestedNextAction?: unknown
+} {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'reason' in value &&
+    'message' in value &&
+    typeof value.reason === 'string' &&
+    typeof value.message === 'string'
+  )
+}
+
+function recordDetails(details: unknown): Record<string, unknown> {
+  if (details && typeof details === 'object' && !Array.isArray(details)) {
+    return { ...(details as Record<string, unknown>) }
+  }
+  return details === undefined ? {} : { details }
 }
 
 export function formatWorkspaceCliError(error: unknown, json: boolean): WorkspaceCliRunResult {

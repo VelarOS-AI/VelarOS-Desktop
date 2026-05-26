@@ -5,6 +5,30 @@ const ValuelessGlobalFlags = new Set(['--json'])
 const ValuedGlobalFlags = new Set(['--cwd'])
 const EmptyStringValueFlags = new Set(['--args-json', '--steps-json'])
 
+export function inferWorkspaceCliJsonMode(argv: string[]): boolean {
+  if (hasFlag(argv, '--json')) return true
+  return JsonCommands.has(argv[findCommandStartForJsonMode(argv)] ?? '')
+}
+
+function findCommandStartForJsonMode(argv: string[]): number {
+  let index = 0
+  while (index < argv.length) {
+    const value = argv[index]
+    if (ValuelessGlobalFlags.has(value)) {
+      index += 1
+      continue
+    }
+    if (ValuedGlobalFlags.has(value)) {
+      const next = argv[index + 1]
+      if (isMissingFlagValue(value, next)) return index
+      index += 2
+      continue
+    }
+    return index
+  }
+  return index
+}
+
 function valueAfter(argv: string[], name: string): string | null {
   const index = argv.indexOf(name)
   if (index < 0) return null
@@ -65,7 +89,6 @@ function validateArgs(
 ): void {
   for (let index = 1; index < argv.length; index += 1) {
     const value = argv[index]
-    if (positionalIndexes.has(index)) continue
 
     if (value.startsWith('--')) {
       if (!booleanFlags.has(value) && !valueFlags.has(value)) {
@@ -83,6 +106,8 @@ function validateArgs(
       }
       continue
     }
+
+    if (positionalIndexes.has(index)) continue
 
     throw new WorkspaceCliError('ARGUMENT_ERROR', `${command} received unexpected argument: ${value}.`, 2, {
       command: detailsCommand,

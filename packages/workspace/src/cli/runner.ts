@@ -1,4 +1,4 @@
-import { parseWorkspaceCliArgs } from './args.js'
+import { inferWorkspaceCliJsonMode, parseWorkspaceCliArgs } from './args.js'
 import { runHumanWorkspaceCommand } from './human-commands.js'
 import { formatWorkspaceCliError, formatWorkspaceCliSuccess } from './output.js'
 import { runWorkspaceToolCommand } from './tool-commands.js'
@@ -13,7 +13,7 @@ export async function runWorkspaceCli(
   argv: string[],
   options: RunWorkspaceCliOptions = {}
 ): Promise<WorkspaceCliRunResult> {
-  let json = argv.includes('--json') || argv[0] === 'tools'
+  let json = inferWorkspaceCliJsonMode(argv)
   const startedAt = Date.now()
 
   try {

@@ -52,6 +52,19 @@ test('binary tools list defaults to JSON', async () => {
   })
 })
 
+test('public cli module import is side-effect-free', () => {
+  const result = spawnSync(
+    process.execPath,
+    ['--input-type=module', '--eval', `import ${JSON.stringify(cliPath.href)}`],
+    {
+      encoding: 'utf8',
+    }
+  )
+  assert.equal(result.status, 0)
+  assert.equal(result.stdout, '')
+  assert.equal(result.stderr, '')
+})
+
 test('binary unknown command returns exit code 2', async () => {
   await withFixture(async (root) => {
     const result = runCli(['not-a-command', '--json'], root)
