@@ -5,6 +5,10 @@ import { unifiedDiff } from "../utils/diff.js";
 import { id } from "../utils/id.js";
 import { countChangedLines, uniqueIndexOf } from "../utils/text.js";
 
+function isPresent<T>(value: T | null | undefined): value is T {
+  return value !== null && value !== undefined;
+}
+
 function patch(path: string, baseRevision: string | undefined, oldContent: string, newContent: string, strategyId: string, metadata?: Record<string, unknown>): PreparedPatch {
   const diff = unifiedDiff(path, oldContent, newContent);
   const changedLines = countChangedLines(diff);

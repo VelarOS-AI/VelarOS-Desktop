@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict'
+import * as fs from 'node:fs/promises'
+import * as os from 'node:os'
+import * as path from 'node:path'
 
 import { test } from 'bun:test'
 
 import { parseWorkspaceCliArgs } from '../dist/cli/args.js'
 import { formatWorkspaceCliError, formatWorkspaceCliSuccess } from '../dist/cli/output.js'
+import { runWorkspaceCli } from '../dist/cli/runner.js'
 import { WorkspaceCliError } from '../dist/cli/types.js'
 
 test('parse human read command', () => {
@@ -290,6 +294,55 @@ test('format errors as stable JSON envelopes', () => {
     },
   })
 })
+
+test('runner reads a file with JSON envelope', async () => {
+  const root = await makeCliFixture()
+  const result = await runWorkspaceCli(
+    ['read', 'src/index.ts', '--max-bytes', '2000', '--json'],
+    { cwd: root }
+  )
+  assert.equal(result.exitCode, 0)
+  const parsed = JSON.parse(result.text)
+  assert.equal(parsed.kind, 'velaros.workspaceCli.read')
+  assert.equal(parsed.status, 'ok')
+  assert.equal(parsed.workspaceRoot, root)
+  assert.match(parsed.result.content, /export const value/)
+})
+
+test('runner commit-edit applies an input file transaction', async () => {
+  const root = await makeCliFixture()
+  const inputPath = path.join(root, 'edit.json')
+  await fs.writeFile(
+    inputPath,
+    JSON.stringify({
+      operations: [{
+        operation: {
+          type: 'replace_text',
+          path: 'src/index.ts',
+          oldText: 'value = 1',
+          newText: 'value = 2',
+        },
+      }],
+    })
+  )
+
+  const result = await runWorkspaceCli(['commit-edit', '--input', inputPath, '--json'], { cwd: root })
+  assert.equal(result.exitCode, 0)
+  const parsed = JSON.parse(result.text)
+  assert.equal(parsed.kind, 'velaros.workspaceCli.commit-edit')
+  assert.equal(parsed.result.status, 'applied')
+  assert.match(await fs.readFile(path.join(root, 'src/index.ts'), 'utf8'), /value = 2/)
+})
+
+async function makeCliFixture() {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'velaros-workspace-cli-'))
+  await fs.mkdir(path.join(root, 'src'), { recursive: true })
+  await fs.writeFile(
+    path.join(root, 'src/index.ts'),
+    'export const value = 1\nexport function hello() { return value }\n'
+  )
+  return root
+}
 
 function assertWorkspaceCliError(fn, code, message, details) {
   assert.throws(

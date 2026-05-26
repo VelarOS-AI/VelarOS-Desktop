@@ -1,0 +1,48 @@
+import { parseWorkspaceCliArgs } from './args.js'
+import { runHumanWorkspaceCommand } from './human-commands.js'
+import { formatWorkspaceCliError, formatWorkspaceCliSuccess } from './output.js'
+import type { WorkspaceCliRunResult } from './types.js'
+import { createWorkspaceCliWorkspace } from './workspace-factory.js'
+
+export interface RunWorkspaceCliOptions {
+  cwd?: string
+}
+
+export async function runWorkspaceCli(
+  argv: string[],
+  options: RunWorkspaceCliOptions = {}
+): Promise<WorkspaceCliRunResult> {
+  let json = argv.includes('--json') || argv[0] === 'tools'
+  const startedAt = Date.now()
+
+  try {
+    const request = parseWorkspaceCliArgs(argv)
+    json = request.json
+    const cwd = request.cwd ?? options.cwd ?? process.cwd()
+    const workspace = await createWorkspaceCliWorkspace({ cwd })
+    const result = await runHumanWorkspaceCommand({ request, workspace, cwd })
+
+    return formatWorkspaceCliSuccess({
+      kind: result.kind,
+      workspaceRoot: workspace.root,
+      durationMs: Date.now() - startedAt,
+      result: result.result,
+      json,
+      text: result.text,
+      exitCode: result.exitCode,
+    })
+  } catch (error) {
+    return formatWorkspaceCliError(error, json)
+  }
+}
+
+export async function main(
+  argv = process.argv.slice(2),
+  cwd = process.cwd()
+): Promise<WorkspaceCliRunResult> {
+  const result = await runWorkspaceCli(argv, { cwd })
+  const stream = result.exitCode === 0 ? process.stdout : process.stderr
+  stream.write(result.text)
+  process.exitCode = result.exitCode
+  return result
+}
