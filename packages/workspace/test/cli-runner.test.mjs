@@ -309,6 +309,16 @@ test('runner reads a file with JSON envelope', async () => {
   assert.match(parsed.result.content, /export const value/)
 })
 
+test('runner reads a file without range flags', async () => {
+  const root = await makeCliFixture()
+  const result = await runWorkspaceCli(['read', 'src/index.ts', '--json'], { cwd: root })
+  assert.equal(result.exitCode, 0)
+  const parsed = JSON.parse(result.text)
+  assert.equal(parsed.kind, 'velaros.workspaceCli.read')
+  assert.equal(parsed.status, 'ok')
+  assert.match(parsed.result.content, /export function hello/)
+})
+
 test('runner commit-edit applies an input file transaction', async () => {
   const root = await makeCliFixture()
   const inputPath = path.join(root, 'edit.json')
@@ -332,6 +342,18 @@ test('runner commit-edit applies an input file transaction', async () => {
   assert.equal(parsed.kind, 'velaros.workspaceCli.commit-edit')
   assert.equal(parsed.result.status, 'applied')
   assert.match(await fs.readFile(path.join(root, 'src/index.ts'), 'utf8'), /value = 2/)
+})
+
+test('runner commit-edit reports missing input files with stable error code', async () => {
+  const root = await makeCliFixture()
+  const result = await runWorkspaceCli(['commit-edit', '--input', 'missing.json', '--json'], { cwd: root })
+  assert.equal(result.exitCode, 2)
+  const parsed = JSON.parse(result.text)
+  assert.equal(parsed.kind, 'velaros.workspaceCli.error')
+  assert.equal(parsed.status, 'error')
+  assert.equal(parsed.error.code, 'INPUT_FILE_ERROR')
+  assert.equal(parsed.error.details.path, 'missing.json')
+  assert.match(parsed.error.details.message, /missing\.json/)
 })
 
 async function makeCliFixture() {

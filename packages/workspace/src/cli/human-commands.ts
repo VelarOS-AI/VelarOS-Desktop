@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 
 import type { Workspace } from '../core/workspace.js'
 import type { PrepareEditInput } from '../types/edit.js'
+import type { ReadInput } from '../types/io.js'
 import type { Postcondition } from '../types/validation.js'
 
 import { type WorkspaceCliCommand, WorkspaceCliError, type WorkspaceCliRequest } from './types.js'
@@ -103,14 +104,17 @@ async function runRead(
   request: WorkspaceCliRequest,
   workspace: Workspace
 ): Promise<HumanWorkspaceCommandResult> {
-  const result = await workspace.read({
+  const startLine = optionalNumber(request.args.startLine)
+  const endLine = optionalNumber(request.args.endLine)
+  const readInput: ReadInput = {
     path: requiredString(request.args.path, 'read requires <path>.'),
-    range: {
-      startLine: optionalNumber(request.args.startLine),
-      endLine: optionalNumber(request.args.endLine),
-    },
     maxBytes: optionalNumber(request.args.maxBytes),
-  })
+  }
+  if (startLine !== undefined || endLine !== undefined) {
+    readInput.range = { startLine, endLine }
+  }
+
+  const result = await workspace.read(readInput)
   return commandResult(request.command, result, result.content ?? '')
 }
 
@@ -196,7 +200,17 @@ async function readJsonFile<T>(cwd: string, filePath: string | undefined): Promi
     throw new WorkspaceCliError('ARGUMENT_ERROR', '--input is required.', 2)
   }
 
-  const text = await readFile(resolve(cwd, filePath), 'utf8')
+  let text: string
+  try {
+    text = await readFile(resolve(cwd, filePath), 'utf8')
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    throw new WorkspaceCliError('INPUT_FILE_ERROR', `Unable to read input file ${filePath}: ${message}`, 2, {
+      path: filePath,
+      message,
+    })
+  }
+
   try {
     return JSON.parse(text) as T
   } catch (error) {
