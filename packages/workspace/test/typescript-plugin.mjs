@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm,writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-
-import { test } from 'bun:test';
+import { test } from 'node:test';
 
 import { createWorkspace, typescriptPlugin } from '../dist/index.js';
 

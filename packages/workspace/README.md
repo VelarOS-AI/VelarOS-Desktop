@@ -325,15 +325,28 @@ Batch supports:
 
 ## CLI
 
+Human-friendly commands:
+
 ```bash
 velaros-workspace status
 velaros-workspace read src/index.ts --start 1 --end 40
 velaros-workspace search refreshToken
 velaros-workspace symbols src/auth.ts
 velaros-workspace resolve src/auth.ts --symbol refreshToken --kind function
-velaros-workspace replace src/auth.ts --old "old" --new "new" --apply
-velaros-workspace json-patch package.json --op replace --json-path /version --value '"0.9.0"' --apply
+velaros-workspace prepare-edit --input edit.json
+velaros-workspace commit-edit --input edit.json
+velaros-workspace validate --paths src/auth.ts
 ```
+
+Machine-oriented commands return stable JSON envelopes by default:
+
+```bash
+velaros-workspace tools list
+velaros-workspace tools call velaros_workspace_read --args-json '{"path":"src/index.ts","maxBytes":4000}'
+velaros-workspace tools workflow --steps-file workflow.json
+```
+
+Every human command also supports `--json` for scripted use.
 
 ## Package boundaries
 
