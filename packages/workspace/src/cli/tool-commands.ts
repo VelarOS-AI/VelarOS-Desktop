@@ -104,26 +104,30 @@ async function readJsonPayload<T>(
   cwd: string,
   input: { inlineJson: string | undefined; filePath: string | undefined; defaultValue: T }
 ): Promise<T> {
-  if (input.inlineJson && input.filePath) {
+  const hasInlineJson = typeof input.inlineJson === 'string'
+  const hasFilePath = typeof input.filePath === 'string'
+
+  if (hasInlineJson && hasFilePath) {
     throw new WorkspaceCliError('ARGUMENT_ERROR', 'Use inline JSON or file JSON, not both.', 2)
   }
 
-  if (!input.inlineJson && !input.filePath) {
+  if (!hasInlineJson && !hasFilePath) {
     return input.defaultValue
   }
 
   let text = input.inlineJson
-  if (input.filePath) {
+  if (typeof input.filePath === 'string') {
+    const filePath = input.filePath
     try {
-      text = await readFile(resolve(cwd, input.filePath), 'utf8')
+      text = await readFile(resolve(cwd, filePath), 'utf8')
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       throw new WorkspaceCliError(
         'INPUT_FILE_ERROR',
-        `Unable to read input file ${input.filePath}: ${message}`,
+        `Unable to read input file ${filePath}: ${message}`,
         2,
         {
-          path: input.filePath,
+          path: filePath,
           message,
         }
       )

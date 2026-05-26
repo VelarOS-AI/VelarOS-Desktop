@@ -8,7 +8,7 @@ function valueAfter(argv: string[], name: string): string | null {
   const index = argv.indexOf(name)
   if (index < 0) return null
   const value = argv[index + 1]
-  if (!value || value.startsWith('--')) {
+  if (value === undefined || value.startsWith('--')) {
     throw new WorkspaceCliError('ARGUMENT_ERROR', `${name} requires a value.`, 2, { flag: name })
   }
   return value
@@ -32,7 +32,7 @@ function findCommandStart(argv: string[], globals: string[]): number {
 
     if (ValuedGlobalFlags.has(value)) {
       const next = argv[index + 1]
-      if (!next || next.startsWith('--')) {
+      if (next === undefined || next.startsWith('--')) {
         throw new WorkspaceCliError('ARGUMENT_ERROR', `${value} requires a value.`, 2, { flag: value })
       }
       globals.push(value, next)
@@ -71,7 +71,7 @@ function validateArgs(
       }
       if (valueFlags.has(value)) {
         const flagValue = argv[index + 1]
-        if (!flagValue || flagValue.startsWith('--')) {
+        if (flagValue === undefined || flagValue.startsWith('--')) {
           throw new WorkspaceCliError('ARGUMENT_ERROR', `${value} requires a value.`, 2, { flag: value })
         }
         index += 1

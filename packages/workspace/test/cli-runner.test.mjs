@@ -380,6 +380,42 @@ test('runner calls a workspace agent tool', async () => {
   assert.match(parsed.result.content, /hello/)
 })
 
+test('runner rejects empty inline tool call JSON payloads', async () => {
+  const root = await makeCliFixture()
+  const result = await runWorkspaceCli([
+    'tools',
+    'call',
+    'velaros_workspace_read',
+    '--args-json',
+    '',
+  ], { cwd: root })
+  assert.equal(result.exitCode, 2)
+  const parsed = JSON.parse(result.text)
+  assert.equal(parsed.kind, 'velaros.workspaceCli.error')
+  assert.equal(parsed.error.code, 'INVALID_JSON')
+  assert.match(parsed.error.details.message, /JSON/)
+})
+
+test('runner rejects inline and file tool call JSON payloads together', async () => {
+  const root = await makeCliFixture()
+  const argsPath = path.join(root, 'args.json')
+  await fs.writeFile(argsPath, '{"path":"src/index.ts","maxBytes":2000}')
+
+  const result = await runWorkspaceCli([
+    'tools',
+    'call',
+    'velaros_workspace_read',
+    '--args-json',
+    '',
+    '--args-file',
+    argsPath,
+  ], { cwd: root })
+  assert.equal(result.exitCode, 2)
+  const parsed = JSON.parse(result.text)
+  assert.equal(parsed.kind, 'velaros.workspaceCli.error')
+  assert.equal(parsed.error.code, 'ARGUMENT_ERROR')
+})
+
 test('runner executes a sequential tools workflow', async () => {
   const root = await makeCliFixture()
   const result = await runWorkspaceCli([
@@ -393,6 +429,21 @@ test('runner executes a sequential tools workflow', async () => {
   assert.equal(parsed.kind, 'velaros.workspaceCli.tools.workflow')
   assert.equal(parsed.result.results[0].id, 'read')
   assert.equal(parsed.result.results[0].status, 'ok')
+})
+
+test('runner rejects empty inline tools workflow JSON payloads', async () => {
+  const root = await makeCliFixture()
+  const result = await runWorkspaceCli([
+    'tools',
+    'workflow',
+    '--steps-json',
+    '',
+  ], { cwd: root })
+  assert.equal(result.exitCode, 2)
+  const parsed = JSON.parse(result.text)
+  assert.equal(parsed.kind, 'velaros.workspaceCli.error')
+  assert.equal(parsed.error.code, 'INVALID_JSON')
+  assert.match(parsed.error.details.message, /JSON/)
 })
 
 test('runner returns normalized unknown tool errors', async () => {
