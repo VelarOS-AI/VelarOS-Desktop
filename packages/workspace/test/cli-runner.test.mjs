@@ -131,6 +131,24 @@ test('parse validates missing flag values', () => {
   )
 })
 
+test('parse rejects empty numeric flag values', () => {
+  assertWorkspaceCliError(
+    () => parseWorkspaceCliArgs(['read', 'src/index.ts', '--max-bytes', '']),
+    'ARGUMENT_ERROR',
+    /--max-bytes requires a value/,
+    { flag: '--max-bytes' }
+  )
+})
+
+test('parse rejects empty cwd flag values', () => {
+  assertWorkspaceCliError(
+    () => parseWorkspaceCliArgs(['--cwd', '', 'status']),
+    'ARGUMENT_ERROR',
+    /--cwd requires a value/,
+    { flag: '--cwd' }
+  )
+})
+
 test('parse validates numeric flags', () => {
   assertWorkspaceCliError(
     () => parseWorkspaceCliArgs(['read', 'src/index.ts', '--start', 'NaN']),
@@ -444,6 +462,21 @@ test('runner rejects empty inline tools workflow JSON payloads', async () => {
   assert.equal(parsed.kind, 'velaros.workspaceCli.error')
   assert.equal(parsed.error.code, 'INVALID_JSON')
   assert.match(parsed.error.details.message, /JSON/)
+})
+
+test('runner rejects malformed tools workflow steps', async () => {
+  const root = await makeCliFixture()
+  const result = await runWorkspaceCli([
+    'tools',
+    'workflow',
+    '--steps-json',
+    '[null]',
+  ], { cwd: root })
+  assert.equal(result.exitCode, 2)
+  const parsed = JSON.parse(result.text)
+  assert.equal(parsed.kind, 'velaros.workspaceCli.error')
+  assert.equal(parsed.error.code, 'ARGUMENT_ERROR')
+  assert.deepEqual(parsed.error.details, { stepIndex: 0 })
 })
 
 test('runner returns normalized unknown tool errors', async () => {

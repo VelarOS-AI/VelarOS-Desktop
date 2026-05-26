@@ -70,8 +70,9 @@ export async function runWorkspaceToolCommand(
 
       const results: WorkspaceToolWorkflowResult[] = []
       for (const [index, step] of steps.entries()) {
-        const stepId = optionalString(step.id) ?? String(index + 1)
-        const toolName = optionalString(step.tool) ?? ''
+        const validatedStep = validateWorkflowStep(step, index)
+        const stepId = validatedStep.id ?? String(index + 1)
+        const toolName = validatedStep.tool
         const tool = tools.find((candidate) => candidate.name === toolName)
         if (!tool) {
           throw new WorkspaceCliError('UNKNOWN_TOOL', `Unknown workspace tool: ${toolName}`, 2, {
@@ -81,7 +82,7 @@ export async function runWorkspaceToolCommand(
         }
 
         const startedAt = Date.now()
-        const result = await tool.execute(step.args ?? {})
+        const result = await tool.execute(validatedStep.args ?? {})
         results.push({
           id: stepId,
           tool: toolName,
@@ -97,6 +98,31 @@ export async function runWorkspaceToolCommand(
       throw new WorkspaceCliError('UNKNOWN_COMMAND', `Unknown command: ${request.command}`, 2, {
         command: request.command,
       })
+  }
+}
+
+function validateWorkflowStep(
+  step: unknown,
+  stepIndex: number
+): { id?: string; tool: string; args?: Record<string, unknown> } {
+  if (!isRecord(step)) {
+    throw new WorkspaceCliError('ARGUMENT_ERROR', 'Workflow step must be an object.', 2, {
+      stepIndex,
+    })
+  }
+
+  const tool = optionalString(step.tool)?.trim()
+  if (!tool) {
+    throw new WorkspaceCliError('ARGUMENT_ERROR', 'Workflow step requires a tool.', 2, {
+      stepIndex,
+      field: 'tool',
+    })
+  }
+
+  return {
+    id: optionalString(step.id),
+    tool,
+    args: isRecord(step.args) ? step.args : undefined,
   }
 }
 
@@ -152,4 +178,8 @@ function toolCommandResult(command: WorkspaceCliRequest['command'], result: unkn
 
 function optionalString(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
