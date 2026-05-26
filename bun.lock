@@ -48,7 +48,6 @@
         "@velaros/ui-foundation": "workspace:*",
         "@velaros/ui-velar": "workspace:*",
         "@velaros/workspace": "workspace:*",
-        "@velaros/workspace-tools": "workspace:*",
         "ahooks": "^3.9.7",
         "ai": "^6.0.168",
         "apache-arrow": "^18.1.0",
@@ -331,20 +330,6 @@
       "devDependencies": {
         "@types/node": "^22.19.17",
         "typescript": "^5.0.0",
-      },
-    },
-    "packages/workspace-tools": {
-      "name": "@velaros/workspace-tools",
-      "version": "0.1.0",
-      "dependencies": {
-        "@codemirror/lang-python": "^6.2.1",
-        "@velaros/core": "workspace:*",
-        "@velaros/workspace": "workspace:*",
-        "typescript": "^5.7.0",
-        "zod": "^4.3.6",
-      },
-      "devDependencies": {
-        "@types/node": "^22.19.17",
       },
     },
   },
@@ -900,8 +885,6 @@
     "@velaros/ui-velar": ["@velaros/ui-velar@workspace:packages/ui-velar"],
 
     "@velaros/workspace": ["@velaros/workspace@workspace:packages/workspace"],
-
-    "@velaros/workspace-tools": ["@velaros/workspace-tools@workspace:packages/workspace-tools"],
 
     "@vercel/oidc": ["@vercel/oidc@3.2.0", "", {}, "sha512-UycprH3T6n3jH0k44NHMa7pnFHGu/N05MjojYr+Mc6I7obkoLIJujSWwin1pCvdy/eOxrI/l3uDLQsmcrOb4ug=="],
 

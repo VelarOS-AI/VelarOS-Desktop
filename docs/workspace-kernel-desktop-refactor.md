@@ -65,7 +65,7 @@ Renderer: `@shared/constants/workspaceAgentSignals` exports `WorkbenchAgentSigna
 
 - Prefer `velaros_workspace_read` for edits because outputs carry `snapshot.revision` used by `commit_edit` and the lower-level `prepare_edit` / `apply_edit` flow.
 - Batch reads return `{ files: ReadResult[] }`; history rewriting processes each entry independently.
-- Tool descriptions in `packages/workspace-tools/src/KernelTools.ts` use a common structure: purpose, when to use, when not to use, how to use and examples. The `prepare_edit` description explicitly says replay-friendly operations are preferred only when same-file concurrency is known; otherwise the model should choose the most semantically appropriate edit operation.
+- Tool descriptions in `src/main/tools/collections/workspace/KernelTools.ts` use a common structure: purpose, when to use, when not to use, how to use and examples. The `prepare_edit` description explicitly says replay-friendly operations are preferred only when same-file concurrency is known; otherwise the model should choose the most semantically appropriate edit operation.
 
 ## Compatibility
 

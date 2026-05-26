@@ -30,7 +30,7 @@
       "@velaros/ui-velar/*": ["./packages/ui-velar/src/*"],
       "@velaros/workspace": ["./packages/workspace/src/index.ts"],
       "@velaros/workspace/*": ["./packages/workspace/src/*"],
-      "@velaros/workspace-tools": ["./packages/workspace-tools/src/index.ts"]
+      "@velarosDesktop workspace collection": ["./src/main/tools/collections/workspace/index.ts"]
     }
   }
 }

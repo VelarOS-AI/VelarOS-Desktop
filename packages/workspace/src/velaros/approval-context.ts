@@ -1,10 +1,17 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 
-import type { ToolExecutionApi } from '@velaros/core/types'
-import type { ApprovalProvider } from '@velaros/workspace'
+import type { ApprovalProvider } from '../types/policy.js'
+
+export interface ApprovalExecutionApi {
+  awaitConfirmationDecision: (
+    message: string,
+    abortSignal: AbortSignal,
+    options?: { approvalRisk?: 'low' | 'high' }
+  ) => Promise<{ approved: boolean }>
+}
 
 export interface ApprovalExecutionContext {
-  execution: Nullable<ToolExecutionApi>
+  execution: ApprovalExecutionApi | null
   abortSignal: AbortSignal
 }
 
@@ -27,9 +34,10 @@ function buildDynamicApprovalProvider(): ApprovalProvider {
 
       const riskLabel =
         request.risk === 'high' ? 'High-risk operation' : 'Approval required'
-      const pathList = request.paths && !request.paths.isEmpty
-        ? `\n${  request.paths.map((p) => `  - ${p}`).join('\n')}`
-        : ''
+      const pathList =
+        request.paths && request.paths.length > 0
+          ? `\n${request.paths.map((path) => `  - ${path}`).join('\n')}`
+          : ''
 
       const message = [
         `${riskLabel}: ${request.action}`,

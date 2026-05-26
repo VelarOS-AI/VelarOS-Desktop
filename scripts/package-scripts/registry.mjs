@@ -38,7 +38,6 @@ const PACKAGE_ROLE_HINTS = {
   '@velaros/ui-foundation': '与 VelarOS 无关的 UI primitives、全局类和设计 token。',
   '@velaros/ui-velar': 'VelarOS 专属 app shell、工具行和业务 UI surfaces。',
   '@velaros/workspace': '面向 AI Agent 的事务安全 workspace kernel。',
-  '@velaros/workspace-tools': 'workspace 检查、编辑、执行、git 和重构工具集合。',
 }
 
 const ROOT_SCRIPT_METADATA = {

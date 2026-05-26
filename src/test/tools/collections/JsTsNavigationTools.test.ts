@@ -6,7 +6,8 @@ import path from 'node:path'
 import { test } from 'bun:test'
 
 import { createWorkspace, type WorkspaceKernel } from '@velaros/workspace'
-import { workspaceInspectTools } from '@velaros/workspace-tools'
+
+import { workspaceInspectTools } from '../../../main/tools/collections/workspace/Collection'
 
 function createToolContext(
   rootPath: string,

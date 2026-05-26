@@ -94,7 +94,6 @@
     "@velaros/ui-foundation": "workspace:*",
     "@velaros/ui-velar": "workspace:*",
     "@velaros/workspace": "workspace:*",
-    "@velaros/workspace-tools": "workspace:*",
     "ahooks": "^3.9.7",
     "ai": "^6.0.168",
     "apache-arrow": "^18.1.0",

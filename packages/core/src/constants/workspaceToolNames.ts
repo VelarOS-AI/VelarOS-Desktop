@@ -6,8 +6,8 @@
  *  - 证据账本（`ContextEvidenceLedger`）按 `read` / `applyEdit` 等区分证据 kind
  *  - 会话内 revision 跟踪、动态上下文取回都按这些名字做模式匹配
  *
- * 必须跟 `@velaros/workspace-tools` 的 `workspaceKernelTools` 对象 key 一字不差；
- * 那一侧通过 `satisfies` 反向校验保持同源。凡是"按工具名做行为判断"的代码请从这里
+ * 必须跟 `@velaros/workspace` 的 `createAgentTools()` 工具名一字不差。
+ * 凡是"按工具名做行为判断"的代码请从这里
  * 引入常量，不要再写裸字符串字面量——以前 sanitize 里硬编码的 `'velaros_workspace_read'`
  * 在工具更名时会静默失效，这种约定式字符串依赖正是要消除的隐患。
  */

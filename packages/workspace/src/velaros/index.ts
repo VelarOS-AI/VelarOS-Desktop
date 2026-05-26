@@ -3,6 +3,8 @@ import { createWorkspace, type CreateWorkspaceOptions, type Workspace } from "..
 import { createMcpLikeServer, type McpLikeServer } from "../mcp/index.js";
 import type { WorkspacePlugin } from "../types/plugin.js";
 import type { WorkspaceProviders } from "../types/provider.js";
+export type { ApprovalExecutionApi, ApprovalExecutionContext } from "./approval-context.js";
+export { installApprovalProvider, withApprovalContext } from "./approval-context.js";
 
 export interface VelarosLikeRuntime {
   context?: WorkspaceProviders["context"];

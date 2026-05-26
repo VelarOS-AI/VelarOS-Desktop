@@ -6,7 +6,8 @@ import path from 'node:path'
 import { test } from 'bun:test'
 
 import { createWorkspace, validationPlugin, type WorkspaceKernel } from '@velaros/workspace'
-import { workspaceEditTools } from '@velaros/workspace-tools'
+
+import { workspaceEditTools } from '../../../main/tools/collections/workspace/Collection'
 
 function createToolContext(rootPath: string, kernel: WorkspaceKernel): never {
   return {

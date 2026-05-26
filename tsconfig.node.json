@@ -76,9 +76,6 @@
       "@velaros/workspace/result": [
         "./packages/workspace/src/result.ts"
       ],
-      "@velaros/workspace-tools": [
-        "./packages/workspace-tools/src/index.ts"
-      ],
       "@shared/*": [
         "./src/shared/*"
       ]

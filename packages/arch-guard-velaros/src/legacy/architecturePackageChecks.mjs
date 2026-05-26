@@ -615,8 +615,7 @@ function checkPublishedPackageArtifacts(packageContext, report) {
       if (
         (relativePath.startsWith('packages/browser-tools/dist/') ||
           relativePath.startsWith('packages/memory-knowledge/dist/') ||
-          relativePath.startsWith('packages/system-tools/dist/') ||
-          relativePath.startsWith('packages/workspace-tools/dist/')) &&
+          relativePath.startsWith('packages/system-tools/dist/')) &&
         (specifier === '@velaros/agent-runtime' || specifier.startsWith('@velaros/agent-runtime/'))
       ) {
         distSection.add(

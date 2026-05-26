@@ -120,7 +120,7 @@
 
 - `src/main/workspace/domain`
 - `src/main/workspace/storage`
-- `packages/workspace-tools/src/Collection.ts`
+- `src/main/tools/collections/workspace/Collection.ts`
 
 职责：
 

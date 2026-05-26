@@ -6,12 +6,8 @@ import { join, resolve } from 'node:path'
 import '@velaros/core/extensions'
 import { createWorkspace } from '@velaros/workspace'
 import { createNodeCommandProvider } from '@velaros/workspace/providers'
-import {
-  installApprovalProvider,
-  withApprovalContext,
-  workspaceEditTools,
-  workspaceInspectTools,
-} from '@velaros/workspace-tools'
+import { installApprovalProvider, withApprovalContext } from '@velaros/workspace/velaros'
+import { workspaceEditTools, workspaceInspectTools } from '../../../src/main/tools/collections/workspace/Collection.ts'
 import { z } from 'zod'
 
 const WorkspaceToolCallKind = 'velaros.selfIterationLocalWorkspaceToolCall'
@@ -29,6 +25,8 @@ const CoreWorkspaceToolNames = {
   resolveTarget: 'velaros_workspace_resolve_target',
   buildEvidence: 'velaros_workspace_build_evidence',
   prepareEdit: 'velaros_workspace_prepare_edit',
+  amendEdit: 'velaros_workspace_amend_edit',
+  commitEdit: 'velaros_workspace_commit_edit',
   applyEdit: 'velaros_workspace_apply_edit',
   validate: 'velaros_workspace_validate',
   rollback: 'velaros_workspace_rollback',
@@ -296,11 +294,11 @@ function buildWorkspaceToolManifest() {
     },
     transport: {
       localCli: {
-        listCommand: 'bun scripts/self-iteration/ai-local-cli.mjs workspace-tools list --json',
+        listCommand: 'bun scripts/self-iteration/ai-local-cli.mjs workspace list --json',
         callCommand:
-          'bun scripts/self-iteration/ai-local-cli.mjs workspace-tools call --workspace-root <path> --tool <tool-name> --args-file <json> --json',
+          'bun scripts/self-iteration/ai-local-cli.mjs workspace call --workspace-root <path> --tool <tool-name> --args-file <json> --json',
         workflowCommand:
-          'bun scripts/self-iteration/ai-local-cli.mjs workspace-tools workflow --workspace-root <path> --steps-file <json> --json',
+          'bun scripts/self-iteration/ai-local-cli.mjs workspace workflow --workspace-root <path> --steps-file <json> --json',
         compactOutput:
           'Default: true. Add --full-output only when the external AI needs exact raw tool payloads.',
       },
@@ -483,7 +481,7 @@ async function runWorkspaceToolWorkflow(workspaceRoot, workflowInput, options = 
 }
 
 async function createFixtureWorkspace() {
-  const root = await mkdtemp(join(tmpdir(), 'velaros-workspace-tools-smoke-'))
+  const root = await mkdtemp(join(tmpdir(), 'velaros-workspace-smoke-'))
   await mkdir(join(root, 'src'), { recursive: true })
   await mkdir(join(root, 'data'), { recursive: true })
   await mkdir(join(root, 'docs'), { recursive: true })
@@ -562,7 +560,7 @@ function numberedLines(prefix, count) {
 }
 
 async function createStressWorkspace() {
-  const root = await mkdtemp(join(tmpdir(), 'velaros-workspace-tools-stress-'))
+  const root = await mkdtemp(join(tmpdir(), 'velaros-workspace-stress-'))
   await mkdir(join(root, 'src'), { recursive: true })
   await mkdir(join(root, 'data'), { recursive: true })
   await mkdir(join(root, 'large'), { recursive: true })

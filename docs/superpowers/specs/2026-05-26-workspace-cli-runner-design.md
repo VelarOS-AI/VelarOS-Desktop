@@ -18,7 +18,7 @@
 - Support external AI and automation commands with stable JSON envelopes.
 - Keep human commands and machine commands on the same execution path.
 - Replace the old `packages/workspace/src/cli.ts` implementation with a thin entrypoint.
-- Avoid depending on Desktop, Electron IPC, `@velaros/workspace-tools`, or self-iteration scripts.
+- Avoid depending on Desktop, Electron IPC, legacy Desktop workspace collections, or self-iteration scripts.
 
 ## Non-Goals
 

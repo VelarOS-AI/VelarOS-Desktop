@@ -8,6 +8,7 @@
 import { z } from 'zod'
 
 import { logRuntime } from '@velaros/core/logger'
+import { isTrue } from '@velaros/core/typeGuards'
 
 import type { VelaTool } from './Types'
 

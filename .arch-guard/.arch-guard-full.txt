@@ -40,11 +40,6 @@ $ mkdir -p dist/legacy && cp src/legacy/*.mjs dist/legacy/
     [info] packages/agent-runtime/src/orchestration/evidence-replay.ts:249: "Object.keys(capsuleRange).length" checks emptiness through .length. Use .isEmpty from the prototype extension.
     [info] packages/core/src/memory/memoryTemplateContract.ts:273: "evidence.length" checks emptiness through .length. Use .isEmpty from the prototype extension.
     [info] packages/core/src/memory/memoryTemplateContract.ts:326: "normalized.length" checks emptiness through .length. Use .isEmpty from the prototype extension.
-    [info] packages/workspace-tools/src/KernelTools.ts:81: "spec.notes?.length" checks emptiness through .length. Use .isEmpty from the prototype extension. For optional values, preserve absent-as-false semantics with "!!items && !items.isEmpty".
-    [info] packages/workspace-tools/src/KernelTools.ts:323: "!value.paths?.length" checks emptiness through .length. Use .isEmpty from the prototype extension. For optional values, preserve absent-as-false semantics with "!!items && !items.isEmpty".
-    [info] packages/workspace-tools/src/KernelTools.ts:372: "input.paths?.length" checks emptiness through .length. Use .isEmpty from the prototype extension. For optional values, preserve absent-as-false semantics with "!!items && !items.isEmpty".
-    [info] packages/workspace-tools/src/KernelTools.ts:480: "include.length" checks emptiness through .length. Use .isEmpty from the prototype extension.
-    [info] packages/workspace-tools/src/KernelTools.ts:1067: "input.sessionTransactionIds?.length" checks emptiness through .length. Use .isEmpty from the prototype extension. For optional values, preserve absent-as-false semantics with "!!items && !items.isEmpty".
     [info] src/main/memory/Curation.ts:339: "drafts.length" checks emptiness through .length. Use .isEmpty from the prototype extension.
     [info] src/main/memory/Curation.ts:367: "limited.length" checks emptiness through .length. Use .isEmpty from the prototype extension.
     [info] src/main/memory/Curation.ts:446: "chunks.length" checks emptiness through .length. Use .isEmpty from the prototype extension.

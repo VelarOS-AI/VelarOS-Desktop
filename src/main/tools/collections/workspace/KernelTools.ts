@@ -16,6 +16,14 @@
 import { z } from 'zod'
 
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
+import {
+  isArray,
+  isFalse,
+  isNonBlankString,
+  isNumber,
+  isPlainObject,
+  isString,
+} from '@velaros/core/typeGuards'
 import type { ToolCapabilitySchema } from '@velaros/core/types'
 import {
   optionalReadEndLine,
@@ -37,8 +45,8 @@ import type {
   WorkspaceKernel,
 } from '@velaros/workspace'
 import { toErrorObject, WorkspaceError } from '@velaros/workspace'
+import { withApprovalContext } from '@velaros/workspace/velaros'
 
-import { withApprovalContext } from './Approval'
 import {
   buildWorkspaceMutationSkippedResult,
   prepareWorkspaceMutation,

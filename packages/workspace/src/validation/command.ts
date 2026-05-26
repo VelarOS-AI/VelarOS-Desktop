@@ -1,5 +1,7 @@
 import { execa } from "execa";
 
+import { isPlainObject, isString } from "@velaros/core/typeGuards";
+
 import { detectCommandRunToolRequirements } from "../providers/command-requirements.js";
 import type { FixInput, FixResult, WorkspaceFixContext, WorkspaceFixer } from "../types/fix.js";
 import type { WorkspaceProviders } from "../types/provider.js";

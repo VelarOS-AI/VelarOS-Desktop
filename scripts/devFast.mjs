@@ -23,7 +23,6 @@ const WorkspaceAliases = {
   '@velaros/office-tools': './packages/office-tools/src',
   '@velaros/system-tools': './packages/system-tools/src',
   '@velaros/workspace': './packages/workspace/src',
-  '@velaros/workspace-tools': './packages/workspace-tools/src',
   '@shared': './src/shared',
 }
 

@@ -72,11 +72,11 @@ function parseArgs(argv) {
 
 function printHelp() {
   console.info('Usage:')
-  console.info('  bun scripts/self-iteration/ai-local-cli.mjs workspace-tools list [--json]')
-  console.info('  bun scripts/self-iteration/ai-local-cli.mjs workspace-tools call --workspace-root <path> --tool <name> [--args-json <json>|--args-file <path>|--input <path>] [--json]')
-  console.info('  bun scripts/self-iteration/ai-local-cli.mjs workspace-tools workflow --workspace-root <path> [--steps-json <json>|--steps-file <path>] [--json]')
-  console.info('  bun scripts/self-iteration/ai-local-cli.mjs workspace-tools smoke [--json] [--keep]')
-  console.info('  bun scripts/self-iteration/ai-local-cli.mjs workspace-tools stress [--json] [--keep]')
+  console.info('  bun scripts/self-iteration/ai-local-cli.mjs workspace list [--json]')
+  console.info('  bun scripts/self-iteration/ai-local-cli.mjs workspace call --workspace-root <path> --tool <name> [--args-json <json>|--args-file <path>|--input <path>] [--json]')
+  console.info('  bun scripts/self-iteration/ai-local-cli.mjs workspace workflow --workspace-root <path> [--steps-json <json>|--steps-file <path>] [--json]')
+  console.info('  bun scripts/self-iteration/ai-local-cli.mjs workspace smoke [--json] [--keep]')
+  console.info('  bun scripts/self-iteration/ai-local-cli.mjs workspace stress [--json] [--keep]')
   console.info('')
   console.info('Notes:')
   console.info('  This is the external-AI local protocol. Do not call package.json scripts from agents.')
@@ -131,9 +131,9 @@ const LocalCliHandlers = {
     command: 'help',
   }),
 
-  'workspace-tools:list': async () => buildWorkspaceToolManifest(),
+  'workspace:list': async () => buildWorkspaceToolManifest(),
 
-  'workspace-tools:call': async ({ rootDir, options }) =>
+  'workspace:call': async ({ rootDir, options }) =>
     runWorkspaceToolCall(
       requireWorkspaceRoot(options),
       requireToolName(options),
@@ -141,20 +141,20 @@ const LocalCliHandlers = {
       permissionOptions(options)
     ),
 
-  'workspace-tools:workflow': async ({ rootDir, options }) =>
+  'workspace:workflow': async ({ rootDir, options }) =>
     runWorkspaceToolWorkflow(
       requireWorkspaceRoot(options),
       readJsonPayload(rootDir, options.stepsJson, options.stepsFile, null),
       permissionOptions(options)
     ),
 
-  'workspace-tools:smoke': async ({ options }) => {
+  'workspace:smoke': async ({ options }) => {
     const report = await runWorkspaceToolSmoke()
     await cleanupWorkspaceToolSmoke(report, options)
     return report
   },
 
-  'workspace-tools:stress': async ({ options }) => {
+  'workspace:stress': async ({ options }) => {
     const report = await runWorkspaceToolStress()
     await cleanupWorkspaceToolStress(report, options)
     return report

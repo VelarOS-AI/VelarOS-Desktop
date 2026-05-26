@@ -13,15 +13,15 @@ import { browserTools } from '@velaros/browser-tools'
 import { knowledgeTools, memoryRecallTools,memoryTools } from '@velaros/memory-knowledge'
 import { officeTools } from '@velaros/office-tools'
 import { systemTools } from '@velaros/system-tools'
-import {
-  workspaceEditTools,
-  workspaceExecuteTools,
-  workspaceInspectTools,
-} from '@velaros/workspace-tools'
 
 import { builtinTools } from '../../../main/tools/collections/builtin/Collection'
 import { richOutputTools } from '../../../main/tools/collections/richOutput/Collection'
 import { widgetTools } from '../../../main/tools/collections/Widget'
+import {
+  workspaceEditTools,
+  workspaceExecuteTools,
+  workspaceInspectTools,
+} from '../../../main/tools/collections/workspace/Collection'
 
 const allBuiltinToolDefinitions = {
   ...builtinTools,

@@ -5,7 +5,7 @@
 - Main 注册与本地工具：`src/main/tools/**`
 - 通用工具策略：`packages/agent-runtime/src/tools/**`
 - Browser 工具：`packages/browser-tools/src/**`
-- Workspace 工具：`packages/workspace-tools/src/**`
+- Workspace 工具：`src/main/tools/collections/workspace/**`
 - System 工具：`packages/system-tools/src/**`
 - Memory / Knowledge 工具：`packages/memory-knowledge/src/**`
 - Office 工具：`packages/office-tools/src/**`
@@ -37,7 +37,7 @@
 | --------------------------------------- | -------------------------------------------- |
 | general / widget / rich output          | `src/main/tools/collections/**`              |
 | browser                                 | `packages/browser-tools/src/Collection.ts`   |
-| workspace inspect/edit/execute/refactor | `packages/workspace-tools/src/Collection.ts` |
+| workspace inspect/edit/execute/refactor | `src/main/tools/collections/workspace/Collection.ts` |
 | system-control                          | `packages/system-tools/src/Collection.ts`    |
 | memory / knowledge / recall             | `packages/memory-knowledge/src/**Tools.ts`   |
 | office                                  | `packages/office-tools/src/index.ts`         |

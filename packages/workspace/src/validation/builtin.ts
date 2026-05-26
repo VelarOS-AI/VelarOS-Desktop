@@ -1,3 +1,5 @@
+import { isPresent } from "@velaros/core/typeGuards";
+
 import type { PreparedTransaction } from "../types/edit.js";
 import type { CorePolicy } from "../types/policy.js";
 import type { ValidateInput, ValidationResult, WorkspaceValidator } from "../types/validation.js";

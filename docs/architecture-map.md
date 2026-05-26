@@ -18,7 +18,7 @@ shared + packages/core 被 main / preload / renderer / packages 共享
 2. 聊天执行：`src/main/chat/Ipc.ts` -> `chat/Service.ts` -> `chat/ExecutionCoordinator.ts` -> `execution/*` -> `AgentRunner`。
 3. Agent loop：`src/main/agent/AgentRunner.ts` 装配宿主上下文，核心 loop 在 `packages/agent-runtime/src/agent/**`。
 4. 工具执行：`src/main/tools/ToolRegistry.ts` / `ToolCollections.ts` 聚合包工具，执行策略在 `packages/agent-runtime/src/tools/**`。
-5. Workspace 修改：`packages/workspace-tools` 的工具 -> `src/main/agent/context/WorkspaceTools.ts` -> `src/main/workspace/domain/**` -> storage/command/git。
+5. Workspace 修改：`src/main/tools/collections/workspace` 的工具 -> `src/main/agent/context/WorkspaceTools.ts` -> `src/main/workspace/domain/**` -> storage/command/git。
 
 ## 目录入口
 
@@ -33,7 +33,7 @@ shared + packages/core 被 main / preload / renderer / packages 共享
 | `src/main/tools/` | `ToolCollections.ts`、`ToolRegistry.ts` | 工具注册、分类、AI SDK 转换、main 本地工具 | 长期业务状态 |
 | `packages/browser-tools` | `src/Collection.ts` | browser 工具集合 | Electron browser session 实现 |
 | `packages/browser-runtime` | `src/ElectronBrowserRuntime.ts` | Electron browser session、脚本构建、artifact 管理 | LLM 工具 schema |
-| `packages/workspace-tools` | `src/Collection.ts` | workspace inspect/edit/execute/refactor 工具 | workspace root/session 状态 |
+| `src/main/tools/collections/workspace` | `src/Collection.ts` | workspace inspect/edit/execute/refactor 工具 | workspace root/session 状态 |
 | `packages/memory-knowledge` | `src/Runtime.ts` | memory/knowledge domain、storage、工具集合 | Electron IPC |
 | `src/main/workspace/` | `Runtime.ts`、`domain/Service.ts` | workspace root、kernel、文件/git/命令域能力 | agent prompt |
 | `src/main/system/` | `Runtime.ts`、`domain/Service.ts` | 系统概览、项目发现、Git/Browser/System façade | 工具 schema |
@@ -122,7 +122,7 @@ ToolService.warmup()
 | --- | --- |
 | builtin / widget / rich output | `src/main/tools/collections/**` |
 | browser | `packages/browser-tools/src/**` |
-| workspace inspect/edit/execute/refactor | `packages/workspace-tools/src/**` |
+| workspace inspect/edit/execute/refactor | `src/main/tools/collections/workspace/**` |
 | system-control | `packages/system-tools/src/**` |
 | memory / knowledge / recall | `packages/memory-knowledge/src/**` |
 | office | `packages/office-tools/src/**` |

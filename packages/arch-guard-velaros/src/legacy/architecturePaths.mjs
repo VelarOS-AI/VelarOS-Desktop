@@ -37,13 +37,11 @@ const AGENT_RUNTIME_DECOUPLED_PACKAGE_NAMES = new Set([
   '@velaros/browser-tools',
   '@velaros/memory-knowledge',
   '@velaros/system-tools',
-  '@velaros/workspace-tools',
 ])
 const AGENT_RUNTIME_DECOUPLED_PACKAGE_SOURCE_DIRS = [
   'browser-tools',
   'memory-knowledge',
   'system-tools',
-  'workspace-tools',
 ].map((packageName) => resolve(PACKAGES_DIR, packageName, 'src'))
 
 const RENDERER_ALIAS_DIR = resolve(ROOT_DIR, 'src/renderer/src')

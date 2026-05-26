@@ -33,7 +33,6 @@ const RuntimeSourceRoots: readonly string[] = [
   'packages/system-tools/src/',
   'packages/ui-foundation/src/',
   'packages/ui-velar/src/',
-  'packages/workspace-tools/src/',
   'packages/workspace/src/',
 ]
 

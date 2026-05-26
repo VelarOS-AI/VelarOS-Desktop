@@ -1,6 +1,13 @@
 import { z } from 'zod'
 
 import { logRuntime } from '@velaros/core/logger'
+import {
+  isArray,
+  isObject,
+  isPlainObject,
+  isPresent,
+  isString,
+} from '@velaros/core/typeGuards'
 
 import { runWithDirectory } from './Helpers'
 import type { VelaTool } from './Types'

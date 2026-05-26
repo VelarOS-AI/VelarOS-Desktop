@@ -61,7 +61,7 @@ src/main/workspace/
 | `@velaros/memory-knowledge` | memory/knowledge domain、storage、runtime、tools                            |
 | `@velaros/browser-runtime`  | Electron browser session、脚本构建、artifact 管理                           |
 | `@velaros/browser-tools`    | browser LLM tools                                                           |
-| `@velaros/workspace-tools`  | workspace inspect/edit/execute/refactor tools                               |
+| `@velarosDesktop workspace collection`  | workspace inspect/edit/execute/refactor tools                               |
 | `@velaros/system-tools`     | system-control tools                                                        |
 | `@velaros/office-tools`     | office/document tools                                                       |
 | `@velaros/workspace`        | workspace kernel                                                            |

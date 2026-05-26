@@ -12,8 +12,8 @@ import nodePath from 'node:path'
 import { z } from 'zod'
 
 import type { ToolCapabilitySchema } from '@velaros/core/types'
+import { withApprovalContext } from '@velaros/workspace/velaros'
 
-import { withApprovalContext } from './Approval'
 import { buildWorkspaceMutationSkippedResult, prepareWorkspaceMutation } from './Helpers'
 import type { VelaTool } from './Types'
 

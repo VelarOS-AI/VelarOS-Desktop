@@ -4,8 +4,8 @@ import type {
   SystemToolInstallSuggestion,
   ToolCapabilitySchema,
   ToolEffectDescriptor,
-  ToolExposurePolicy,
   ToolExecutionApi,
+  ToolExposurePolicy,
   ToolPermission,
   ToolSurfaceProfileId,
   WorkspaceCommandResult,
@@ -102,6 +102,12 @@ export interface WorkspaceToolWorkspaceApi {
 
 export interface WorkspaceToolSystemApi {
   listWorkspaceRoots: () => Array<{ path?: string; active: boolean; source?: string }>
+  discoverProjects?: (options?: {
+    rootPaths?: string[]
+    maxDepth?: number
+    limit?: number
+    refresh?: boolean
+  }) => Promise<unknown[]>
   canStartBackgroundCommands: () => boolean
   createSystemToolInstallSuggestion?: (input: {
     command: string

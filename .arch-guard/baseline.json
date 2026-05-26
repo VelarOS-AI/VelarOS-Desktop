@@ -123,13 +123,6 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
-      "fingerprint": "d7d66bd627f5b967",
-      "message": "packages/workspace-tools/src/ProjectInspect.ts:74: \"packageManager\" maps 4 outcomes through repeated if branches ('bun', 'pnpm', 'yarn'). Use switch for three or four outcomes.",
-      "file": "packages/workspace-tools/src/ProjectInspect.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
       "fingerprint": "d9b2b1fec491419e",
       "message": "packages/agent-runtime/src/coding/verification.ts:35: \"toolName\" maps 3 outcomes through repeated if branches ('run_command', 'run_verification_plan'). Use switch for three or four outcomes.",
       "file": "packages/agent-runtime/src/coding/verification.ts"
@@ -777,13 +770,6 @@
       "fingerprint": "3bc8ccfaad288881",
       "message": "packages/agent-runtime/src/team/WriteLease.ts:25: 注释包含英文说明文案 \"stale-snapshot conflicts from the worker that owns the edit.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "packages/agent-runtime/src/team/WriteLease.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "3d34bf88153c503b",
-      "message": "packages/workspace-tools/src/Refactor.ts:1: 注释包含英文说明文案 \"IDE-level refactor tools: search-replace across files, symbol rename, move file. All file mutations now use the @velaros\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "packages/workspace-tools/src/Refactor.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",
@@ -1754,13 +1740,6 @@
     {
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "b56878837429dd8b",
-      "message": "packages/workspace-tools/src/Analysis.ts:67: 注释包含英文说明文案 \"1. List all code files, extract exported symbols via kernel\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "packages/workspace-tools/src/Analysis.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "b6692c906b57a7ae",
       "message": "src/main/agent/context/BrowserTools.ts:16: 注释包含英文说明文案 \"BrowserToolContext — 把 ToolBrowserRuntimeApi 适配成给工具用的 ToolBrowserApi。 工具调用层只关心 BrowserSiteContext + 各种语义化操作（enterSite / \"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/main/agent/context/BrowserTools.ts"
@@ -2300,13 +2279,6 @@
     {
       "checkId": "velaros/code-style/require-class-comment",
       "ruleId": "velaros/code-style/require-class-comment/class-missing-chinese-doc",
-      "fingerprint": "05bb8c8f0d453488",
-      "message": "packages/workspace-tools/src/LanguageService.ts:150: class LanguageServiceRegistry 缺少上方说明注释。每个 class 声明上方必须写中文注释说明整体职责。",
-      "file": "packages/workspace-tools/src/LanguageService.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-class-comment",
-      "ruleId": "velaros/code-style/require-class-comment/class-missing-chinese-doc",
       "fingerprint": "16495dc490e8fed8",
       "message": "packages/agent-runtime/src/orchestration/types.ts:88: class InMemoryOrchestrationTraceLedger 缺少上方说明注释。每个 class 声明上方必须写中文注释说明整体职责。",
       "file": "packages/agent-runtime/src/orchestration/types.ts"
@@ -2426,13 +2398,6 @@
     {
       "checkId": "velaros/code-style/require-public-method-comment",
       "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "047ae914db00223f",
-      "message": "packages/workspace-tools/src/LanguageService.ts:161: LanguageServiceRegistry.listServices public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/workspace-tools/src/LanguageService.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
       "fingerprint": "08ae1b19e2bbead1",
       "message": "src/main/workspace/domain/Verification.ts:63: WorkspaceVerificationService.suggestPlan public 方法上方注释没有中文说明。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/workspace/domain/Verification.ts"
@@ -2478,13 +2443,6 @@
       "fingerprint": "0f61386ff2057935",
       "message": "packages/core/src/error.ts:84: AppError.fromJSON public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "packages/core/src/error.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "1078cf645d88dd86",
-      "message": "packages/workspace-tools/src/LanguageService.ts:165: LanguageServiceRegistry.getService public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/workspace-tools/src/LanguageService.ts"
     },
     {
       "checkId": "velaros/code-style/require-public-method-comment",
@@ -2933,13 +2891,6 @@
       "fingerprint": "5f43f4dd6b4e3161",
       "message": "src/main/chat/Service.ts:156: ChatService.handleLoadAllSessionStates public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
       "file": "src/main/chat/Service.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-public-method-comment",
-      "ruleId": "velaros/code-style/require-public-method-comment/public-method-missing-chinese-doc",
-      "fingerprint": "60890171e94b7a45",
-      "message": "packages/workspace-tools/src/LanguageService.ts:154: LanguageServiceRegistry.install public 方法缺少上方说明注释。供外界调用的 public 方法上方必须写中文注释说明作用。",
-      "file": "packages/workspace-tools/src/LanguageService.ts"
     },
     {
       "checkId": "velaros/code-style/require-public-method-comment",

@@ -1,9 +1,9 @@
-import { existsSync } from 'node:fs'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 
 import { z } from 'zod'
 
 import { AppError } from '@velaros/core/error'
+import { isString } from '@velaros/core/typeGuards'
 import {
   analyzeCommandExecution,
   buildBackgroundCommandConfirmationMessage,
@@ -69,7 +69,7 @@ const runVerificationPlan: VelaTool<{
   isConcurrencySafe: () => false,
   execute: async ({ cwd, changedPaths, goal, maxCommands, stopOnFailure }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    if (shouldPrepareExternalProjectMutation(ctx, cwd)) {
+    if (await shouldPrepareExternalProjectMutation(ctx, cwd)) {
       const authorization = await prepareWorkspaceMutation(ctx, {
         cwd,
         operation: '执行项目验证计划',
@@ -198,7 +198,7 @@ const runCommand: VelaTool<{
       )
     }
 
-    if (shouldPrepareCommandWorkspaceMutation(ctx, command, cwd)) {
+    if (await shouldPrepareCommandWorkspaceMutation(ctx, command, cwd)) {
       const authorization = await prepareWorkspaceMutation(ctx, {
         cwd,
         operation: `运行可能修改文件的命令：${command}`,
@@ -233,11 +233,11 @@ const runCommand: VelaTool<{
   },
 }
 
-function shouldPrepareCommandWorkspaceMutation(
+async function shouldPrepareCommandWorkspaceMutation(
   ctx: WorkspaceToolContext,
   command: string,
   cwd?: string
-): boolean {
+): Promise<boolean> {
   if (!cwd?.trim() || isLikelyReadOnlyCommand(command)) {
     return false
   }
@@ -245,10 +245,10 @@ function shouldPrepareCommandWorkspaceMutation(
   return shouldPrepareExternalProjectMutation(ctx, cwd)
 }
 
-function shouldPrepareExternalProjectMutation(
+async function shouldPrepareExternalProjectMutation(
   ctx: Parameters<typeof prepareWorkspaceMutation>[0],
   cwd?: string
-): boolean {
+): Promise<boolean> {
   if (!cwd?.trim()) {
     return false
   }
@@ -259,7 +259,7 @@ function shouldPrepareExternalProjectMutation(
     return false
   }
 
-  return isKnownUserWorkspacePath(ctx, targetPath) || isLikelyProjectDirectory(targetPath)
+  return isKnownUserWorkspacePath(ctx, targetPath) || (await isLikelyProjectDirectory(ctx, targetPath))
 }
 
 function resolveCommandCwd(ctx: WorkspaceToolContext, cwd: string): string {
@@ -275,21 +275,33 @@ function isKnownUserWorkspacePath(ctx: WorkspaceToolContext, targetPath: string)
     )
 }
 
-function isLikelyProjectDirectory(path: string): boolean {
+async function isLikelyProjectDirectory(
+  ctx: Parameters<typeof prepareWorkspaceMutation>[0],
+  path: string
+): Promise<boolean> {
+  if (!ctx.system.discoverProjects) {
+    return false
+  }
+
   let currentPath = resolve(path)
+  const rootPaths: string[] = []
   for (let depth = 0; depth < 6; depth += 1) {
-    if (ProjectRootMarkers.some((marker) => existsSync(resolve(currentPath, marker)))) {
-      return true
-    }
+    rootPaths.push(currentPath)
 
     const parentPath = dirname(currentPath)
     if (parentPath === currentPath) {
-      return false
+      break
     }
     currentPath = parentPath
   }
 
-  return false
+  const projects = await ctx.system.discoverProjects({
+    rootPaths,
+    maxDepth: 0,
+    limit: 1,
+    refresh: true,
+  })
+  return !projects.isEmpty
 }
 
 function isSameOrChild(rootPath: string, targetPath: string): boolean {
@@ -368,20 +380,6 @@ const GitReadOnlySubcommands = new Set([
   'show',
   'status',
 ])
-
-const ProjectRootMarkers = [
-  '.git',
-  'package.json',
-  'pnpm-workspace.yaml',
-  'bun.lock',
-  'bun.lockb',
-  'Cargo.toml',
-  'go.mod',
-  'pyproject.toml',
-  'tsconfig.json',
-  'vite.config.ts',
-  'vite.config.js',
-]
 
 /** 工作区执行类工具出口。 */
 const codingExecuteTools = {

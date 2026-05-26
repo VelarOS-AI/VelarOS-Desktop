@@ -6,7 +6,7 @@
 - Main workspace storage：`src/main/workspace/storage/**`
 - Workbench backend：`src/main/workspace/workbench/**`
 - Workspace kernel package：`packages/workspace/src/**`
-- Workspace tools package：`packages/workspace-tools/src/**`
+- Workspace tools package：`src/main/tools/collections/workspace/**`
 - 相关测试：`src/test/domain/workspace/**`、`src/test/storage/workspace/**`、`src/test/main/services/workbench/**`
 
 ## 职责
@@ -35,7 +35,7 @@
 - `src/main/workspace/domain/signals/**`
 - `src/main/workspace/storage/**`
 - `src/main/workspace/workbench/Service.ts`
-- `packages/workspace-tools/src/Collection.ts`
+- `src/main/tools/collections/workspace/Collection.ts`
 
 ## 主流程
 

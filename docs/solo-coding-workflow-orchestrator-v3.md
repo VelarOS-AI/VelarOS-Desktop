@@ -603,8 +603,8 @@ type ToolEffectKind =
 - History 清理：`packages/agent-runtime/src/agent/history/sanitize.ts`
 - Workspace batch runner：`packages/workspace/src/batch/runner.ts`
 - Kernel / `buildEvidencePack` / `diff` / revision：`packages/workspace/src/core/workspace.ts`
-- Workspace kernel 工具（含 validate）：`packages/workspace-tools/src/KernelTools.ts`
-- Coding 工具集合与 category：`packages/workspace-tools/src/Collection.ts`
+- Workspace kernel 工具（含 validate）：`src/main/tools/collections/workspace/KernelTools.ts`
+- Coding 工具集合与 category：`src/main/tools/collections/workspace/Collection.ts`
 - Coding memory 持久化：`packages/agent-runtime/src/agent/memory/persistence.ts`
 
 ### 11.9 Phase 状态归属：`OrchestratorRuntimeState`

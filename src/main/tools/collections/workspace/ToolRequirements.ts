@@ -1,3 +1,4 @@
+import { isPlainObject } from '@velaros/core/typeGuards'
 import type { CommandToolRequirement } from '@velaros/workspace'
 
 import type { ToolContext } from './Types'
@@ -36,7 +37,7 @@ function attachSystemToolSuggestion<T>(result: T, ctx: ToolContext): T {
   return {
     ...target,
     systemToolSuggestion: suggestion,
-  } as T
+  }
 }
 
 function isObjectRecord(value: unknown): value is Record<string, unknown> {

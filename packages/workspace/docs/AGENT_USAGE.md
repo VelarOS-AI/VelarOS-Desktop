@@ -13,9 +13,25 @@ Agents should use a safe workspace loop:
 8. Roll back or repair if needed.
 ```
 
-Use `createAgentTools(workspace)` for an agent-safe tool surface.
+Use `createAgentTools(workspace)` for an agent-safe tool surface. It exposes:
 
-The exposed tools include status, read, search, resolve target, build evidence, prepare edit, apply edit, validate, rollback and batch.
+```text
+velaros_workspace_status
+velaros_workspace_read
+velaros_workspace_list_files
+velaros_workspace_search
+velaros_workspace_symbols
+velaros_workspace_resolve_target
+velaros_workspace_build_evidence
+velaros_workspace_prepare_edit
+velaros_workspace_amend_edit
+velaros_workspace_commit_edit
+velaros_workspace_apply_edit
+velaros_workspace_validate
+velaros_workspace_rollback
+velaros_workspace_diff
+velaros_workspace_run_batch
+```
 
 Do not expose raw `write_file`, `replace_lines` or `overwrite_file` as default model tools.
 
@@ -37,6 +53,10 @@ path inside `operation.path`, not beside `operation`:
   ]
 }
 ```
+
+Use `velaros_workspace_amend_edit` to repair a prepared transaction, and
+`velaros_workspace_commit_edit` when a caller wants the same runner to prepare,
+validate and apply a bounded edit in one call.
 
 ## Concurrent file edits
 

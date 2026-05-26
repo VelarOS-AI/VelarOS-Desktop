@@ -4,7 +4,7 @@ import { type CheckReportSection,defineCheck } from '@velaros/arch-guard'
 
 import { collectCodeStyleFiles, getCachedSourceFile, lineOf, walk } from '../code-style/_shared'
 
-const WorkspaceKernelToolsFile = 'packages/workspace-tools/src/KernelTools.ts'
+const WorkspaceKernelToolsFile = 'src/main/tools/collections/workspace/KernelTools.ts'
 
 const ForbiddenModelVisibleToolNamePatterns: Array<{
   pattern: RegExp
@@ -33,7 +33,7 @@ const workspaceToolNameReferences = defineCheck({
   description:
     'Workspace kernel tool descriptions must not hard-code canonical ids or retired aliases.',
   verifies: [
-    '扫描 packages/workspace-tools/src/KernelTools.ts 中的字符串字面量。',
+    '扫描 src/main/tools/collections/workspace/KernelTools.ts 中的字符串字面量。',
     '禁止在模型可见描述里硬编码 velaros_workspace_* 或 list_files/prepare_edit 等旧短名。',
     '要求通过 WorkspaceKernelToolNames 动态注入真实工具名。',
   ],
