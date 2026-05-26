@@ -111,6 +111,36 @@ test('ToolExecutionPolicy prepares, executes, and records successful tools', asy
   assert.deepEqual(recorded, [['sample_tool', { path: 'src/a.ts' }]])
 })
 
+test('ToolExecutionPolicy accepts omitted args for no-arg tools', async () => {
+  const registry = new ToolRegistry()
+  let receivedInput: unknown = null
+  registry.register(
+    'no_arg_tool',
+    createTool(async (input) => {
+      receivedInput = input
+      return { ok: true }
+    }),
+    'general'
+  )
+  const policy = new ToolExecutionPolicy(registry)
+  const decision = policy.prepareExecution({
+    toolCallId: 'tool-no-args',
+    toolName: 'no_arg_tool',
+    baseContext: createContext(),
+    abortSignal: new AbortController().signal,
+  })
+
+  assert.equal(decision.allowed, true)
+  if (!decision.allowed) {
+    throw new Error('expected no-arg tool execution to be allowed')
+  }
+
+  const output = await policy.executePrepared(decision.prepared, undefined, 'no_arg_tool')
+
+  assert.deepEqual(output, { ok: true })
+  assert.deepEqual(receivedInput, {})
+})
+
 test('ToolExecutionPolicy validates selected tool surface and executes normalized base args', async () => {
   const registry = new ToolRegistry()
   let receivedInput: unknown = null

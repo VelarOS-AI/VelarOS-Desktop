@@ -73,7 +73,7 @@ type ToolSchemaResult<TInput> =
     }
 
 type ToolSchema<TInput> = {
-  safeParse(input: Record<string, unknown>): ToolSchemaResult<TInput>
+  safeParse(input: unknown): ToolSchemaResult<TInput>
 }
 
 interface ToolExecutionPolicySurface<TSurfaceInput = any, TBaseInput = any> {
@@ -347,10 +347,10 @@ function formatToolSchemaIssues(
 
 function validateToolArgsWithNormalization<TInput>(
   schema: ToolSchema<TInput>,
-  args: Record<string, unknown>
+  args?: Record<string, unknown>
 ): ToolArgsValidationResult<TInput> {
-  let current = args
-  let normalized = false
+  let current = args ?? {}
+  let normalized = args == null
   let lastResult = schema.safeParse(current)
 
   for (let pass = 0; pass < 5 && !lastResult.success; pass += 1) {
@@ -394,7 +394,7 @@ interface ToolExecutionRequest {
   /** 工具名。 */
   toolName: string
   /** 模型生成的工具参数。 */
-  args: Record<string, unknown>
+  args?: Record<string, unknown>
   /** 本轮基础 ToolContext。 */
   baseContext: ToolExecutionPolicyContext
   /** 当前工具独立的取消信号。 */
@@ -475,7 +475,7 @@ class ToolExecutionPolicy {
   private validateAndNormalizeToolInput(input: {
     tool: AnyVelaTool
     selectedSurface?: LooseOptional<ToolExecutionPolicySurface<any, any>>
-    args: Record<string, unknown>
+    args?: Record<string, unknown>
     toolContext: ToolExecutionPolicyContext
   }): ToolArgsValidationResult<any> {
     const selectedSurface = input.selectedSurface
@@ -519,10 +519,11 @@ class ToolExecutionPolicy {
       request.abortSignal
     )
     const selectedSurface = this.resolveToolSurface(tool, toolContext)
+    const requestArgs = request.args ?? {}
     // 某些工具调用可被 CodingSessionTracker 判定为重复，直接返回提示给模型。
     const redundantToolCallMessage = toolContext.codingSession.getRedundantToolCallMessage?.(
       request.toolName,
-      request.args
+      requestArgs
     )
     if (redundantToolCallMessage) {
       // 拦截事件落 log，便于线下排障：当模型卡在"反复同参重试"或"重复加载能力"时，
@@ -554,8 +555,13 @@ class ToolExecutionPolicy {
       args: request.args,
       toolContext,
     })
-    const policyArgs = normalizedForPolicy.success ? normalizedForPolicy.args : request.args
-    if (!selectedSurface && normalizedForPolicy.success && normalizedForPolicy.normalized) {
+    const policyArgs = normalizedForPolicy.success ? normalizedForPolicy.args : requestArgs
+    if (
+      request.args &&
+      !selectedSurface &&
+      normalizedForPolicy.success &&
+      normalizedForPolicy.normalized
+    ) {
       replaceRecordContents(request.args, normalizedForPolicy.args)
     }
 
@@ -596,7 +602,7 @@ class ToolExecutionPolicy {
   /** 执行已经准备好的工具定义。 */
   public async executePrepared(
     prepared: ToolExecutionPrepared,
-    args: Record<string, unknown>,
+    args: Record<string, unknown> | undefined,
     toolName: string
   ): Promise<unknown> {
     // 在执行前用工具自身的 zod schema 校验参数完整性。
@@ -631,7 +637,7 @@ class ToolExecutionPolicy {
         }
       )
     }
-    if (parseResult.normalized) {
+    if (args && parseResult.normalized) {
       replaceRecordContents(args, parseResult.args)
     }
 
@@ -643,7 +649,7 @@ class ToolExecutionPolicy {
       // 用户拒绝授权时不执行工具，但返回结构化“已跳过”结果给模型。
       this.recordSuccess({
         toolName,
-        args,
+        args: parseResult.args,
         output: approvalSkipped,
         toolContext: prepared.toolContext,
       })
@@ -653,7 +659,7 @@ class ToolExecutionPolicy {
     const output = await prepared.tool.execute(parseResult.data, prepared.toolContext)
     this.recordSuccess({
       toolName,
-      args,
+      args: parseResult.args,
       output,
       toolContext: prepared.toolContext,
     })

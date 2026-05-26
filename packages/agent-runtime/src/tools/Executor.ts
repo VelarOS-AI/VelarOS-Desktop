@@ -160,14 +160,15 @@ export class ToolExecutor {
   public enqueue(
     toolCallId: string,
     toolName: string,
-    args: Record<string, unknown>,
+    args: Record<string, unknown> | undefined,
     isConcurrencySafe: boolean
   ): void {
     // TODO[主链路-47]: tool-call 从模型流进入这里；并发安全工具可并行，有副作用工具会排队串行。
+    const pendingArgs = args ?? {}
     const pending: PendingTool = {
       toolCallId,
       toolName,
-      args,
+      args: pendingArgs,
       isConcurrencySafe,
       orchestratorSnapshot: this.captureOrchestratorSnapshot(),
       status: 'queued',

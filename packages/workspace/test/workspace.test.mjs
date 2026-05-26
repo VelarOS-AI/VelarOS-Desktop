@@ -4,7 +4,7 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { test } from 'node:test'
 
-import { createWorkspace } from '../dist/index.js'
+import { createMcpLikeServer, createWorkspace } from '../dist/index.js'
 
 async function tmp() {
   return fs.mkdtemp(path.join(os.tmpdir(), 'velaros-workspace-'))
@@ -91,6 +91,17 @@ test('workspace.stat returns stable metadata for directory, missing, and binary 
   assert.equal(binary.readableText, false)
   assert.equal(binary.lineCount, null)
   assert.equal(binary.recommendedRead, null)
+})
+
+test('MCP workspace server treats omitted args as an empty object for no-arg tools', async () => {
+  const root = await tmp()
+  const workspace = await createWorkspace({ root })
+  const server = createMcpLikeServer(workspace)
+
+  const status = await server.callTool('velaros_workspace_status')
+
+  assert.equal(status.root, root)
+  assert.ok(Array.isArray(status.plugins))
 })
 
 test('buildEvidencePack resolves targetId into citable current window', async () => {

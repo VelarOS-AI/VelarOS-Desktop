@@ -164,7 +164,7 @@ class StreamConsumer {
         currentText = ''
       }
 
-      const input = part.input as Record<string, unknown>
+      const input = (part.input ?? {}) as Record<string, unknown>
       turnState.hasVisibleOutput = true
       diagnostics.toolCallCount += 1
       assistantContent.push({

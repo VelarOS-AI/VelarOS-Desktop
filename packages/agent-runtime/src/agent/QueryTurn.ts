@@ -218,7 +218,7 @@ class QueryTurn {
           currentText = ''
         }
 
-        const input = part.input as Record<string, unknown>
+        const input = (part.input ?? {}) as Record<string, unknown>
         turnState.hasVisibleOutput = true
         turnState.hasToolUse = true
         assistantContent.push({

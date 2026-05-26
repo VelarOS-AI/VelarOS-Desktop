@@ -17,7 +17,7 @@ import type { ToolContext } from '../tools/ToolTypes'
 export interface OrchestratorReplayToolInput {
   toolCallId: string
   toolName: string
-  args: Record<string, unknown>
+  args?: Record<string, unknown>
   toolContext: ToolContext
   snapshot?: LooseOptional<OrchestratorRuntimeSnapshot>
   abortSignal?: AbortSignal

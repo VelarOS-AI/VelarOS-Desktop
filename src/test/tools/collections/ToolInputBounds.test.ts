@@ -283,6 +283,24 @@ test('tool argument normalizer restores JSON-string arrays and numeric scalars b
   assert.equal(invalid.success, false)
 })
 
+test('tool argument normalizer treats missing args as an empty object for no-arg tools', () => {
+  const normalized = validateToolArgsWithNormalization(z.object({}), undefined)
+  assert.equal(normalized.success, true)
+  if (normalized.success) {
+    assert.deepEqual(normalized.args, {})
+    assert.deepEqual(normalized.data, {})
+    assert.equal(normalized.normalized, true)
+  }
+
+  const required = validateToolArgsWithNormalization(
+    z.object({
+      command: z.string().min(1),
+    }),
+    undefined
+  )
+  assert.equal(required.success, false)
+})
+
 test('tool argument normalizer restores arrays without corrupting string fields', () => {
   const normalized = validateToolArgsWithNormalization(
     workspaceInspectTools.velaros_workspace_read.schema,
