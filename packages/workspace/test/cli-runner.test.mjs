@@ -427,6 +427,15 @@ test('runner lists workspace agent tools', async () => {
   assert.ok(parsed.result.tools.some((tool) => tool.name === 'velaros_workspace_read'))
 })
 
+test('runner lists velaros_workspace_file_stat agent tool', async () => {
+  const root = await makeCliFixture()
+  const result = await runWorkspaceCli(['tools', 'list'], { cwd: root })
+  assert.equal(result.exitCode, 0)
+  const parsed = JSON.parse(result.text)
+  assert.equal(parsed.kind, 'velaros.workspaceCli.tools.list')
+  assert.ok(parsed.result.tools.some((tool) => tool.name === 'velaros_workspace_file_stat'))
+})
+
 test('runner calls a workspace agent tool', async () => {
   const root = await makeCliFixture()
   const result = await runWorkspaceCli([
@@ -440,6 +449,24 @@ test('runner calls a workspace agent tool', async () => {
   const parsed = JSON.parse(result.text)
   assert.equal(parsed.kind, 'velaros.workspaceCli.tools.call')
   assert.match(parsed.result.content, /hello/)
+})
+
+test('runner calls velaros_workspace_file_stat without returning content', async () => {
+  const root = await makeCliFixture()
+  const result = await runWorkspaceCli([
+    'tools',
+    'call',
+    'velaros_workspace_file_stat',
+    '--args-json',
+    '{"path":"src/index.ts"}',
+  ], { cwd: root })
+  assert.equal(result.exitCode, 0)
+  const parsed = JSON.parse(result.text)
+  assert.equal(parsed.kind, 'velaros.workspaceCli.tools.call')
+  assert.equal(parsed.result.path, 'src/index.ts')
+  assert.equal(parsed.result.exists, true)
+  assert.ok(parsed.result.lineCount >= 1)
+  assert.equal(Object.hasOwn(parsed.result, 'content'), false)
 })
 
 test('runner rejects empty inline tool call JSON payloads', async () => {

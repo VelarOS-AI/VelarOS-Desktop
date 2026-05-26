@@ -125,6 +125,13 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
       execute: (input: ReadInput & { paths?: string[] }) => executeRead(workspace, input),
     },
     {
+      name: 'velaros_workspace_file_stat',
+      description:
+        'Get lightweight metadata for one workspace path before reading content: type, size, line count when cheap, revision, and a recommended bounded read range.',
+      inputSchema: schema({ path: { type: 'string' } }, ['path']),
+      execute: (input) => workspace.stat(input),
+    },
+    {
       name: 'velaros_workspace_list_files',
       description:
         '在工作区根下列目录或按文件名/glob 发现路径。查找 pages/、路由等目录时请配合过滤与 maxDepth；不要用正文搜索代替路径发现。',
@@ -181,12 +188,52 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
     },
     {
       name: 'velaros_workspace_build_evidence',
-      description: '从已解析目标构建紧凑、带版本的 EvidencePack；外部上下文系统可替换或增强。',
+      description:
+        'Build a compact EvidencePack after list/search/read/resolve_target. Use targetId or path+range with include.currentWindow to capture nearby context, revision, and citation.',
       inputSchema: schema({
-        task: { type: 'object' },
-        target: { type: 'object' },
-        include: { type: 'object' },
-        editScope: { type: 'object' },
+        task: {
+          type: 'object',
+          properties: {
+            goal: { type: 'string' },
+            userConstraints: { type: 'array', items: { type: 'string' } },
+            successCriteria: { type: 'array', items: { type: 'string' } },
+            riskLevel: { type: 'string' },
+          },
+        },
+        target: {
+          type: 'object',
+          properties: {
+            targetId: { type: 'string' },
+            path: { type: 'string' },
+            baseRevision: { type: 'string' },
+            range: {
+              type: 'object',
+              properties: {
+                startLine: { type: 'number' },
+                endLine: { type: 'number' },
+              },
+            },
+          },
+        },
+        include: {
+          type: 'object',
+          properties: {
+            currentWindow: { type: 'boolean' },
+            windowLinesBefore: { type: 'number' },
+            windowLinesAfter: { type: 'number' },
+          },
+        },
+        editScope: {
+          type: 'object',
+          properties: {
+            allowedFiles: { type: 'array', items: { type: 'string' } },
+            forbiddenFiles: { type: 'array', items: { type: 'string' } },
+            maxChangedFiles: { type: 'number' },
+            maxChangedLines: { type: 'number' },
+            allowFullFileRewrite: { type: 'boolean' },
+          },
+        },
+        metadata: { type: 'object' },
       }),
       execute: (input) => workspace.buildEvidencePack(input),
     },
