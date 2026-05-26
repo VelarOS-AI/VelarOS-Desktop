@@ -33,6 +33,7 @@ export const workspaceInspectTools = {
   git_diff: codingGitTools.git_diff,
   velaros_workspace_status: workspaceKernelTools.velaros_workspace_status,
   velaros_workspace_read: workspaceKernelTools.velaros_workspace_read,
+  velaros_workspace_file_stat: workspaceKernelTools.velaros_workspace_file_stat,
   velaros_workspace_search: workspaceKernelTools.velaros_workspace_search,
   velaros_workspace_list_files: workspaceKernelTools.velaros_workspace_list_files,
   velaros_workspace_symbols: workspaceKernelTools.velaros_workspace_symbols,

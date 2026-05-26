@@ -550,6 +550,52 @@ const workspaceRead: VelaTool<{
   },
 }
 
+/** velaros_workspace_file_stat */
+const workspaceFileStat: VelaTool<{
+  cwd?: string
+  path: string
+}> = {
+  description: toolDescription({
+    purpose:
+      '读取单个工作区路径的轻量元信息，不返回正文：类型、大小、可用行数、revision 与建议的有界读取范围。',
+    useWhen: [
+      `未知文件大小、类型或 revision 时，先用它判断下一步是否需要 ${wsTool.read}。`,
+      '需要在 list/search 命中后快速确认目标是否可读、是否二进制或是否适合按行读取。',
+    ],
+    doNotUseWhen: [
+      '不要用它获取正文内容；需要文本时继续调用有界 read。',
+      `不要用它做正文搜索；需要定位候选片段时用 ${wsTool.search}。`,
+    ],
+    howToUse: [
+      '传入相对 path。返回 recommendedRead 时，可把其中的 range 作为后续 read 的起点。',
+    ],
+    examples: ['先检查 src/app.ts 的 sizeBytes、lineCount、revision，再决定读取哪一段。'],
+  }),
+  schema: z.object({
+    cwd: z
+      .string()
+      .optional()
+      .describe(
+        '可选：当前工作区根下的子目录；指向其它项目时会先请求进入/切换目标工作区，不会跨 root 直接读写'
+      ),
+    path: z.string().min(1).describe('要检查的工作区相对路径'),
+  }),
+  permissions: ['fs:read'],
+  capabilities: WorkspaceReadCapability,
+  isConcurrencySafe: () => true,
+  execute: async (input, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    try {
+      return await runWithDirectory(ctx, input.cwd, async () => {
+        const kernel = await requireKernel(ctx)
+        return kernel.stat({ path: input.path })
+      })
+    } catch (error) {
+      return buildToolErrorResult(wsTool.stat, error, { path: input.path })
+    }
+  },
+}
+
 const WorkspaceSearchExcludePresetIds = [
   'vcs',
   'dependencies',
@@ -1168,17 +1214,40 @@ const workspaceResolveTarget: VelaTool<{
 
 /** velaros_workspace_build_evidence */
 const workspaceBuildEvidence: VelaTool<{
-  task?: { description?: string; goal?: string }
-  target?: { targetId?: string; path?: string }
-  include?: { symbols?: boolean; imports?: boolean; callers?: boolean }
-  editScope?: { paths?: string[] }
+  cwd?: string
+  task?: {
+    description?: string
+    goal?: string
+    userConstraints?: string[]
+    successCriteria?: string[]
+    riskLevel?: string
+  }
+  target?: {
+    targetId?: string
+    path?: string
+    baseRevision?: string
+    range?: { startLine: number; endLine: number }
+  }
+  include?: {
+    currentWindow?: boolean
+    windowLinesBefore?: number
+    windowLinesAfter?: number
+  }
+  editScope?: {
+    allowedFiles?: string[]
+    forbiddenFiles?: string[]
+    maxChangedFiles?: number
+    maxChangedLines?: number
+    allowFullFileRewrite?: boolean
+  }
+  metadata?: Record<string, unknown>
 }> = {
   description: toolDescription({
     purpose:
-      '基于已解析目标构建紧凑、带版本的 EvidencePack，汇总目标周边代码、导入、调用者等编辑上下文。',
+      '在 list/search/read/resolve_target 之后构建紧凑 EvidencePack；用 targetId 或 path+range 搭配 include.currentWindow 捕获目标附近上下文、revision 与 citation。',
     useWhen: [
-      `准备复杂补丁，需要比单次 ${wsTool.read} 更聚焦的上下文。`,
-      '符号级重构、跨文件修改或需要 imports/callers 信息时。',
+      `准备复杂补丁，需要比单次 ${wsTool.read} 更聚焦且可追溯的目标上下文。`,
+      '需要把目标窗口、上下文窗口、revision、citation 打成一个证据包供后续编辑引用。',
       `希望把证据包 id 传入 ${wsTool.prepareEdit}，帮助补丁策略选择正确范围。`,
     ],
     doNotUseWhen: [
@@ -1187,42 +1256,66 @@ const workspaceBuildEvidence: VelaTool<{
       '不要传过宽 editScope 让证据包变成低信号上下文。',
     ],
     howToUse: [
-      `优先传 ${wsTool.resolveTarget} 返回的 targetId；也可传 path 作为较弱目标。`,
-      'include 控制是否纳入 symbols、imports、callers；editScope.paths 限定涉及文件。',
+      `优先传 ${wsTool.resolveTarget} 返回的 targetId；没有 targetId 时传 path+range。`,
+      'include.currentWindow=true 会读取目标前后窗口；windowLinesBefore/windowLinesAfter 控制窗口大小。',
+      'editScope.allowedFiles/forbiddenFiles 限定编辑范围，不用于扩大上下文读取。',
       `把返回的 evidenceId 传给 ${wsTool.prepareEdit}.evidenceId。`,
     ],
     examples: [
-      '替换函数实现前：target={ targetId }, include={ symbols:true, imports:true }, editScope={ paths:["src/a.ts"] }。',
+      '替换函数实现前：target={ targetId }, include={ currentWindow:true, windowLinesBefore:8, windowLinesAfter:12 }。',
     ],
   }),
   schema: z.object({
+    cwd: z.string().optional(),
     task: z
       .object({
         description: z.string().optional(),
         goal: z.string().optional(),
+        userConstraints: z.array(z.string()).optional(),
+        successCriteria: z.array(z.string()).optional(),
+        riskLevel: z.string().optional(),
       })
       .optional(),
     target: z
       .object({
         targetId: z.string().optional(),
         path: z.string().optional(),
+        baseRevision: z.string().optional(),
+        range: z
+          .object({
+            startLine: z.number().int().positive(),
+            endLine: z.number().int().positive(),
+          })
+          .optional(),
       })
       .optional(),
     include: z
       .object({
-        symbols: z.boolean().optional(),
-        imports: z.boolean().optional(),
-        callers: z.boolean().optional(),
+        currentWindow: z.boolean().optional(),
+        windowLinesBefore: z.number().int().min(0).max(200).optional(),
+        windowLinesAfter: z.number().int().min(0).max(200).optional(),
       })
       .optional(),
-    editScope: z.object({ paths: z.array(z.string()).optional() }).optional(),
+    editScope: z
+      .object({
+        allowedFiles: z.array(z.string()).optional(),
+        forbiddenFiles: z.array(z.string()).optional(),
+        maxChangedFiles: z.number().int().positive().optional(),
+        maxChangedLines: z.number().int().positive().optional(),
+        allowFullFileRewrite: z.boolean().optional(),
+      })
+      .optional(),
+    metadata: z.record(z.string(), z.unknown()).optional(),
   }),
   permissions: ['fs:read'],
   capabilities: WorkspaceReadCapability,
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
-    const kernel = await requireKernel(ctx)
-    return kernel.buildEvidencePack(input as BuildEvidencePackInput)
+    const { cwd, ...evidenceInput } = input
+    return runWithDirectory(ctx, cwd, async () => {
+      const kernel = await requireKernel(ctx)
+      return kernel.buildEvidencePack(evidenceInput as BuildEvidencePackInput)
+    })
   },
 }
 
@@ -2586,6 +2679,7 @@ const workspaceRunBatch: VelaTool<{
 export const workspaceKernelTools = {
   [wsTool.status]: workspaceStatus,
   [wsTool.read]: workspaceRead,
+  [wsTool.stat]: workspaceFileStat,
   [wsTool.search]: workspaceSearch,
   [wsTool.listFiles]: workspaceListFiles,
   [wsTool.symbols]: workspaceSymbols,

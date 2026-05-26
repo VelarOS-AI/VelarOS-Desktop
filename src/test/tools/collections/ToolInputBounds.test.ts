@@ -91,6 +91,48 @@ test('velaros_workspace_read requires an upper bound and exactly one of path or 
   )
 })
 
+test('velaros_workspace_file_stat has lightweight metadata schema', () => {
+  assert.equal(
+    workspaceInspectTools.velaros_workspace_file_stat.schema.safeParse({
+      path: 'src/index.ts',
+    }).success,
+    true
+  )
+  assert.equal(workspaceInspectTools.velaros_workspace_file_stat.schema.safeParse({}).success, false)
+})
+
+test('velaros_workspace_build_evidence schema matches current window evidence protocol', () => {
+  const tool = workspaceInspectTools.velaros_workspace_build_evidence
+  const parsed = tool.schema.safeParse({
+    target: {
+      targetId: 'target_123',
+      path: 'src/index.ts',
+      baseRevision: 'abc',
+      range: { startLine: 10, endLine: 12 },
+    },
+    include: {
+      currentWindow: true,
+      windowLinesBefore: 3,
+      windowLinesAfter: 4,
+      symbols: true,
+    },
+  })
+
+  assert.equal(parsed.success, true)
+  if (!parsed.success) {
+    throw new Error('expected build_evidence schema to parse current window protocol')
+  }
+  assert.equal(Object.hasOwn(parsed.data.include ?? {}, 'symbols'), false)
+  assert.deepEqual(parsed.data.include, {
+    currentWindow: true,
+    windowLinesBefore: 3,
+    windowLinesAfter: 4,
+  })
+  assert.match(tool.description, /currentWindow/)
+  assert.doesNotMatch(tool.description, /imports/)
+  assert.doesNotMatch(tool.description, /callers/)
+})
+
 test('velaros_workspace_prepare_edit schema accepts wrapped operations only', () => {
   const wrapped = workspaceEditTools.velaros_workspace_prepare_edit.schema.safeParse({
     operations: [

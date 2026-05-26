@@ -1,5 +1,3 @@
-import { WorkspaceKernelToolNames } from './workspaceToolNames'
-
 import type {
   ChatPromptFeatureId,
   ToolActivityKind,
@@ -10,6 +8,8 @@ import type {
   ToolOrchestrationMetadata,
   ToolRenderKind,
 } from '../types'
+
+import { WorkspaceKernelToolNames } from './workspaceToolNames'
 
 const wsTool = WorkspaceKernelToolNames
 
@@ -152,6 +152,10 @@ const DefaultToolMetadataByName = Object.fromEntries([
   }),
   metadataEntry(wsTool.read, {
     exposure: { tier: 'common', rank: 120 },
+    render: { leadingKind: 'read-local' },
+  }),
+  metadataEntry(wsTool.stat, {
+    exposure: { tier: 'common', rank: 125 },
     render: { leadingKind: 'read-local' },
   }),
   metadataEntry(wsTool.search, {
@@ -462,7 +466,7 @@ const DefaultToolMetadataByName = Object.fromEntries([
   }),
 ]) as Record<string, ToolMetadata>
 
-const ToolRenderKindPrefixEntries: readonly [prefix: string, kind: ToolRenderKind][] = [
+const ToolRenderKindPrefixEntries: ReadonlyArray<[prefix: string, kind: ToolRenderKind]> = [
   ['browser_', 'browser'],
   ['git_', 'git'],
   ['create_word', 'office-doc'],

@@ -14,6 +14,7 @@
 export const WorkspaceKernelToolNames = {
   status: 'velaros_workspace_status',
   read: 'velaros_workspace_read',
+  stat: 'velaros_workspace_file_stat',
   search: 'velaros_workspace_search',
   listFiles: 'velaros_workspace_list_files',
   symbols: 'velaros_workspace_symbols',
@@ -48,6 +49,7 @@ export type WorkspaceKernelToolName =
  */
 export const WorkspaceDiscoveryToolNames: readonly WorkspaceKernelToolName[] = [
   WorkspaceKernelToolNames.search,
+  WorkspaceKernelToolNames.stat,
   WorkspaceKernelToolNames.listFiles,
   WorkspaceKernelToolNames.symbols,
   WorkspaceKernelToolNames.resolveTarget,
