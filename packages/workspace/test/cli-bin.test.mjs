@@ -65,6 +65,48 @@ test('public cli module import is side-effect-free', () => {
   assert.equal(result.stderr, '')
 })
 
+test('public cli module runner loads workspace runtime on demand', async () => {
+  await withFixture(async (root) => {
+    await fs.writeFile(path.join(root, 'package.json'), '{"name":"demo"}\n')
+    await fs.writeFile(
+      path.join(root, 'edit.json'),
+      JSON.stringify({
+        operations: [
+          {
+            operation: {
+              type: 'json_patch',
+              path: 'package.json',
+              patches: [{ op: 'add', path: '/nested/value', value: 1 }],
+            },
+          },
+        ],
+      })
+    )
+
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '--eval',
+        `
+          import { runWorkspaceCli } from ${JSON.stringify(cliPath.href)}
+          const result = await runWorkspaceCli(['commit-edit', '--input', 'edit.json', '--json'], { cwd: ${JSON.stringify(root)} })
+          const parsed = JSON.parse(result.text)
+          console.log(JSON.stringify({ exitCode: result.exitCode, status: parsed.status, code: parsed.error?.code, editStatus: parsed.result?.status }))
+        `,
+      ],
+      { encoding: 'utf8' }
+    )
+    assert.equal(result.status, 0)
+    assert.equal(result.stderr, '')
+    assert.deepEqual(JSON.parse(result.stdout), {
+      exitCode: 0,
+      status: 'ok',
+      editStatus: 'applied',
+    })
+  })
+})
+
 test('binary unknown command returns exit code 2', async () => {
   await withFixture(async (root) => {
     const result = runCli(['not-a-command', '--json'], root)
