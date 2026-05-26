@@ -189,6 +189,86 @@ test('createRuntimePromptSegments injects dynamic tool capability map', () => {
   assert.match(capabilityMap.text, /\[动态检索句柄]/)
 })
 
+test('createRuntimePromptSegments injects a system-wide progressive tool protocol', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCategories: [
+          'general',
+          'workspace-inspect',
+          'workspace-edit',
+          'workspace-execute',
+          'browser',
+          'office',
+          'memory',
+          'knowledge',
+          'web',
+          'system-control',
+        ],
+        toolCapabilityCategories: [
+          defaultGeneralToolCategory,
+          ...workspaceToolCategories,
+          createToolCategorySummary('workspace-execute', '工作区执行', [
+            'velaros_workspace_run_command',
+            'run_verification_plan',
+          ]),
+          createToolCategorySummary('browser', '浏览器', [
+            'enter_browser_site',
+            'browser_inspect_page',
+          ]),
+          createToolCategorySummary('office', '办公文档', ['create_word_document']),
+          createToolCategorySummary('memory', '记忆', ['search_memories', 'save_memory']),
+          createToolCategorySummary('knowledge', '知识库', ['knowledge_search']),
+          createToolCategorySummary('web', '网页搜索', ['web_search']),
+          createToolCategorySummary('system-control', '系统控制', ['run_command']),
+        ],
+      })
+    )
+  )
+
+  const capabilityMap = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.tool-capability-map')
+
+  assert.ok(capabilityMap)
+  assert.match(capabilityMap.text, /通用工具协议/)
+  assert.match(
+    capabilityMap.text,
+    /discover\/search\/list -> stat\/inspect\/read\(bounded\) -> resolve\/plan -> evidence\/execute -> verify/
+  )
+  assert.match(capabilityMap.text, /复杂工具/)
+  assert.match(capabilityMap.text, /schema\/description/)
+  assert.match(capabilityMap.text, /truncated|has_more|next_cursor/)
+  assert.match(capabilityMap.text, /workspace execute/)
+  assert.match(capabilityMap.text, /browser/)
+  assert.match(capabilityMap.text, /office/)
+  assert.match(capabilityMap.text, /memory\/knowledge\/web/)
+})
+
+test('createRuntimePromptSegments injects the tool protocol even without general tools', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCategories: ['browser'],
+        toolCapabilityCategories: [
+          createToolCategorySummary('browser', '浏览器', [
+            'enter_browser_site',
+            'browser_inspect_page',
+          ]),
+        ],
+      })
+    )
+  )
+
+  const capabilityMap = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.tool-capability-map')
+
+  assert.ok(capabilityMap)
+  assert.match(capabilityMap.text, /通用工具协议/)
+  assert.match(capabilityMap.text, /browser/)
+})
+
 test('createRuntimePromptSegments keeps tiny budget free of tool workflow manuals', () => {
   const composition = new PromptRegistry(
     createRuntimePromptSegments(createSnapshot({ runProfile: 'tiny' }))

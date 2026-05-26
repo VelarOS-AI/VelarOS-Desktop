@@ -170,9 +170,27 @@ function hasAnyRuntimeTool(snapshot: RuntimePromptSnapshot, toolNames: string[])
   return toolNames.some((toolName) => available.has(toolName))
 }
 
+function hasAnyRuntimeToolAvailable(snapshot: RuntimePromptSnapshot): boolean {
+  return snapshot.toolCapabilityCategories.some(
+    (category) => category.enabled && category.tools.length > 0
+  )
+}
+
+function hasRuntimeToolCategory(snapshot: RuntimePromptSnapshot, categoryId: string): boolean {
+  return (
+    snapshot.toolCategories.includes(categoryId) ||
+    snapshot.toolCapabilityCategories.some(
+      (category) => category.id === categoryId && category.enabled
+    )
+  )
+}
+
 function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string {
   const lines = [
     'Agent 工具执行链路：字段/枚举/约束以本轮工具 schema 和工具返回为准；只使用当前真实暴露的工具，不要猜工具名。',
+    '通用工具协议：所有工具调用先按 schema/description 确认输入、权限、预算和返回含义；复杂工具必须采用 discover/search/list -> stat/inspect/read(bounded) -> resolve/plan -> evidence/execute -> verify；简单无状态工具可直接调用，但仍要检查结果。',
+    '预算与追溯：禁止让工具一次吞掉完整文件、全量结果或无界命令输出；优先使用 limit/range/max*/cursor。返回 truncated、has_more、next_cursor、低置信或证据冲突时，必须迭代补查；回答、编辑和结论要保留 source/path/page/chunk/revision/citation 等可追溯证据。',
+    '复杂工具：跨文件、网页、文档、表格、幻灯片、命令执行、记忆、知识库、网页搜索、外部信息或写操作都算复杂；必须遵循本协议和工具 description 中的强制流程。',
   ]
 
   const discovery = [
@@ -239,7 +257,43 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
     ])
   ) {
     lines.push(
-      '6) 工作区写改：优先 read(revision) → commit_edit（预览并按暂存内容校验，通过才应用）；commit_edit 默认不跑 Prettier/ESLint，它们属于收尾 finalizer，显式 checks 才运行；返回 needs_model_review/error 时先看 diagnostics/error，局部问题用 amend_edit 给该 transaction 追加一个或多个修补操作；需人工分步审阅时用 prepare_edit → diff/validate → apply_edit；BASE_REVISION_MISMATCH 则重读。'
+      '6) 工作区写改：复杂改动先完成 workspace inspect 的 bounded read/resolve_target/build_evidence，拿到 revision/citation 后再写。优先 commit_edit（预览并按暂存内容校验，通过才应用）；commit_edit 默认不跑 Prettier/ESLint，它们属于收尾 finalizer，显式 checks 才运行；返回 needs_model_review/error 时先看 diagnostics/error，局部问题用 amend_edit 给该 transaction 追加修补操作；需人工分步审阅时用 prepare_edit → diff/validate → apply_edit；BASE_REVISION_MISMATCH 则重读。'
+    )
+  }
+
+  if (
+    hasAnyRuntimeTool(snapshot, [
+      'run_command',
+      'velaros_workspace_run_command',
+      'run_verification_plan',
+    ]) ||
+    hasRuntimeToolCategory(snapshot, 'workspace-execute') ||
+    hasRuntimeToolCategory(snapshot, 'system-control')
+  ) {
+    lines.push(
+      '7) workspace execute / system command：先确认执行环境，run_command 是系统环境，velaros_workspace_run_command 是工作区环境；设置 cwd、timeout、maxOutputChars 等预算；长输出先摘要/分页，退出码、stderr 和验证目标要写入证据，再决定重试或修复。'
+    )
+  }
+
+  if (hasRuntimeToolCategory(snapshot, 'browser') || hasPromptFeatureLabel(snapshot, 'Browser Use')) {
+    lines.push(
+      '8) browser：先进入或确认站点会话，再用页面状态/DOM/截图做 bounded inspect；一次只执行必要动作，动作后重新观察；页面结论保留 URL、selector/text/screenshot 等来源，不凭旧截图继续操作。'
+    )
+  }
+
+  if (hasRuntimeToolCategory(snapshot, 'office') || hasPromptFeatureLabel(snapshot, 'Office')) {
+    lines.push(
+      '9) office：文档/表格/幻灯片先 inspect 文件结构、页/表/幻灯片范围和关键 metadata；只读取或修改目标范围；编辑后必须 render/preview/validate，保留文件路径、页码、sheet/slide 等 citation。'
+    )
+  }
+
+  if (
+    hasRuntimeToolCategory(snapshot, 'memory') ||
+    hasRuntimeToolCategory(snapshot, 'knowledge') ||
+    hasRuntimeToolCategory(snapshot, 'web')
+  ) {
+    lines.push(
+      '10) memory/knowledge/web：先 search/list 高召回候选，再 bounded read/retrieve 高信号条目；合并和回答必须保留来源、时间、scope、URL 或 citation；不足时改写 query，不要猜。'
     )
   }
 
@@ -253,7 +307,7 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
     ])
   ) {
     lines.push(
-      `7) 动态上下文：先看 ${PinnedEvidenceMarker}/${DynamicHandlesMarker}；必要时只调用本轮真实暴露的检索工具。`
+      `11) 动态上下文：先看 ${PinnedEvidenceMarker}/${DynamicHandlesMarker}；必要时只调用本轮真实暴露的检索工具，按通用工具协议逐步取回证据。`
     )
   }
 
@@ -713,7 +767,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 31,
-      when: () => snapshot.runProfile !== 'tiny' && snapshot.toolCategories.includes('general'),
+      when: () => snapshot.runProfile !== 'tiny' && hasAnyRuntimeToolAvailable(snapshot),
       text: buildRuntimeToolCapabilityMap(snapshot),
     }),
     createTextPromptSegment({
