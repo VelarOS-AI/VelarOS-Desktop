@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { parseWorkspaceCliArgs } from '../dist/cli/args.js'
-import { formatWorkspaceCliError,formatWorkspaceCliSuccess } from '../dist/cli/output.js'
+import { formatWorkspaceCliError, formatWorkspaceCliSuccess } from '../dist/cli/output.js'
 import { WorkspaceCliError } from '../dist/cli/types.js'
 
 test('parse human read command', () => {

@@ -1,10 +1,10 @@
+import type { Workspace } from '../core/workspace.js'
+import { createRecommendedWorkspace } from '../presets/index.js'
 import {
   createFileFilterProvider,
-  createRecommendedWorkspace,
+  createNodeCommandProvider,
   createSecretRedactionProvider,
-  type WorkspaceKernel,
-} from '../index.js'
-import { createNodeCommandProvider } from '../providers/index.js'
+} from '../providers/index.js'
 
 export interface CreateWorkspaceCliWorkspaceOptions {
   cwd: string
@@ -12,7 +12,7 @@ export interface CreateWorkspaceCliWorkspaceOptions {
 
 export async function createWorkspaceCliWorkspace(
   options: CreateWorkspaceCliWorkspaceOptions
-): Promise<WorkspaceKernel> {
+): Promise<Workspace> {
   return createRecommendedWorkspace({
     root: options.cwd,
     providers: {
