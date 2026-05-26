@@ -2,11 +2,11 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 
 import { WorkspaceError } from "../errors.js";
-import type { FileListEntry,ObserveInput, ReadInput, ReadResult } from "../types/io.js";
+import type { FileListEntry, FileStatInput, FileStatResult,ObserveInput, ReadInput, ReadResult } from "../types/io.js";
 import type { CorePolicy } from "../types/policy.js";
 import type { CommandProvider, FileFilterProvider } from "../types/provider.js";
 import type { FileSnapshot, WorkspaceSnapshot } from "../types/snapshot.js";
-import { isGitignored, readGitignoreRules, type GitignoreRule } from "../utils/gitignore.js";
+import { type GitignoreRule,isGitignored, readGitignoreRules } from "../utils/gitignore.js";
 import { matchesAny } from "../utils/glob.js";
 import { revisionFor,sha256 } from "../utils/hash.js";
 import { normalizeRel,toAbs, toRel } from "../utils/path.js";
@@ -14,6 +14,9 @@ import { isProbablyBinary, sliceLines } from "../utils/text.js";
 
 const RevisionMismatchSuggestedNextAction =
   "Re-read the affected file and retry with the latest snapshot.revision.";
+
+const StatRecommendedMaxLines = 120;
+const StatMaxLineCountBytes = 1024 * 1024;
 
 interface ByteLimitedContent {
   content: string;
@@ -53,6 +56,16 @@ function limitContentByBytes(content: string, maxBytes?: number): ByteLimitedCon
     truncated: true,
     lineCount: keptLines.length,
   };
+}
+
+function estimateTokensFromBytes(sizeBytes: number): number {
+  return Math.max(1, Math.ceil(sizeBytes / 4));
+}
+
+function countTextLines(content: string): number {
+  if (content.length === 0) return 0;
+  const newlineMatches = content.match(/\n/g)?.length ?? 0;
+  return content.endsWith("\n") ? newlineMatches : newlineMatches + 1;
 }
 
 function normalizeFilterList(values: readonly string[] | undefined): string[] {
@@ -214,6 +227,97 @@ export class FileStore {
       hasMore,
       nextStartLine: hasMore ? linesInContent + 1 : undefined,
       remainingLines: hasMore ? totalLines - linesInContent : undefined,
+    };
+  }
+
+  public async stat(input: FileStatInput): Promise<FileStatResult> {
+    const snap = await this.snapshot(input.path, false);
+    const warnings: string[] = [];
+
+    if (!snap.exists) {
+      warnings.push("File does not exist.");
+      return {
+        path: snap.path,
+        absolutePath: snap.absPath,
+        exists: false,
+        kind: "missing",
+        sizeBytes: 0,
+        estimatedTokens: null,
+        lineCount: null,
+        isBinary: false,
+        readableText: false,
+        mtimeMs: null,
+        revision: null,
+        recommendedRead: null,
+        warnings,
+      };
+    }
+
+    const st = await fs.stat(snap.absPath);
+    const kind = st.isFile() ? "file" : st.isDirectory() ? "directory" : "other";
+    const estimatedTokens = kind === "file" ? estimateTokensFromBytes(st.size) : null;
+
+    if (kind !== "file") {
+      warnings.push(kind === "directory" ? "Target is a directory." : "Target is not a regular file.");
+      return {
+        path: snap.path,
+        absolutePath: snap.absPath,
+        exists: true,
+        kind,
+        sizeBytes: st.size,
+        estimatedTokens,
+        lineCount: null,
+        isBinary: snap.isBinary,
+        readableText: false,
+        mtimeMs: st.mtimeMs,
+        revision: snap.revision,
+        recommendedRead: null,
+        warnings,
+      };
+    }
+
+    if (snap.isBinary) {
+      warnings.push("File appears to be binary.");
+      return {
+        path: snap.path,
+        absolutePath: snap.absPath,
+        exists: true,
+        kind,
+        sizeBytes: st.size,
+        estimatedTokens,
+        lineCount: null,
+        isBinary: true,
+        readableText: false,
+        mtimeMs: st.mtimeMs,
+        revision: snap.revision,
+        recommendedRead: null,
+        warnings,
+      };
+    }
+
+    let lineCount: number | null = null;
+    if (st.size <= StatMaxLineCountBytes) {
+      lineCount = countTextLines(await fs.readFile(snap.absPath, "utf8"));
+    } else {
+      warnings.push("File is large; line count was not computed during stat.");
+    }
+
+    const endLine = lineCount === null ? StatRecommendedMaxLines : Math.min(lineCount, StatRecommendedMaxLines);
+
+    return {
+      path: snap.path,
+      absolutePath: snap.absPath,
+      exists: true,
+      kind,
+      sizeBytes: st.size,
+      estimatedTokens,
+      lineCount,
+      isBinary: false,
+      readableText: true,
+      mtimeMs: st.mtimeMs,
+      revision: snap.revision,
+      recommendedRead: endLine > 0 ? { path: snap.path, range: { startLine: 1, endLine } } : null,
+      warnings,
     };
   }
 

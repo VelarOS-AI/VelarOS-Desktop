@@ -40,6 +40,29 @@ export interface ReadResult {
   hasMore?: boolean;
 }
 
+export interface FileStatInput {
+  path: string;
+}
+
+export interface FileStatResult {
+  path: string;
+  absolutePath: string;
+  exists: boolean;
+  kind: "file" | "directory" | "missing" | "other";
+  sizeBytes: number;
+  estimatedTokens: number | null;
+  lineCount: number | null;
+  isBinary: boolean;
+  readableText: boolean;
+  mtimeMs: number | null;
+  revision: string | null;
+  recommendedRead: {
+    path: string;
+    range: { startLine: number; endLine: number };
+  } | null;
+  warnings: string[];
+}
+
 /** Entry returned by list operations. */
 export interface FileListEntry {
   path: string;

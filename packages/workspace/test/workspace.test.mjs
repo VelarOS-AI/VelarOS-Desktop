@@ -43,6 +43,56 @@ test('read/search/resolve/prepare/apply/validate/rollback text transaction', asy
   assert.match(await fs.readFile(path.join(root, 'src/a.ts'), 'utf8'), /x = 1/)
 })
 
+test('workspace.stat reports text file metadata without body content', async () => {
+  const root = await tmp()
+  await fs.mkdir(path.join(root, 'src'), { recursive: true })
+  await fs.writeFile(path.join(root, 'src/a.ts'), 'export const a = 1;\nexport const b = 2;\n')
+  const workspace = await createWorkspace({ root })
+
+  const stat = await workspace.stat({ path: 'src/a.ts' })
+
+  assert.equal(stat.path, 'src/a.ts')
+  assert.equal(stat.exists, true)
+  assert.equal(stat.kind, 'file')
+  assert.equal(stat.isBinary, false)
+  assert.equal(stat.readableText, true)
+  assert.equal(stat.lineCount, 2)
+  assert.ok(stat.sizeBytes > 0)
+  assert.ok(stat.revision)
+  assert.deepEqual(stat.recommendedRead, {
+    path: 'src/a.ts',
+    range: { startLine: 1, endLine: 2 },
+  })
+  assert.equal(Object.hasOwn(stat, 'content'), false)
+})
+
+test('workspace.stat returns stable metadata for directory, missing, and binary targets', async () => {
+  const root = await tmp()
+  await fs.mkdir(path.join(root, 'src'), { recursive: true })
+  await fs.writeFile(path.join(root, 'src/blob.bin'), Buffer.from([0, 1, 2, 3, 255]))
+  const workspace = await createWorkspace({ root })
+
+  const directory = await workspace.stat({ path: 'src' })
+  assert.equal(directory.exists, true)
+  assert.equal(directory.kind, 'directory')
+  assert.equal(directory.readableText, false)
+  assert.equal(directory.recommendedRead, null)
+
+  const missing = await workspace.stat({ path: 'src/missing.ts' })
+  assert.equal(missing.exists, false)
+  assert.equal(missing.kind, 'missing')
+  assert.equal(missing.revision, null)
+  assert.equal(missing.recommendedRead, null)
+
+  const binary = await workspace.stat({ path: 'src/blob.bin' })
+  assert.equal(binary.exists, true)
+  assert.equal(binary.kind, 'file')
+  assert.equal(binary.isBinary, true)
+  assert.equal(binary.readableText, false)
+  assert.equal(binary.lineCount, null)
+  assert.equal(binary.recommendedRead, null)
+})
+
 test('search falls back when ripgrep command is missing and reports requirement', async () => {
   const root = await tmp()
   await fs.mkdir(path.join(root, 'src'), { recursive: true })

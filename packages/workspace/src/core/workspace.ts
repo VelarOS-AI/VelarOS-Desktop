@@ -18,7 +18,7 @@ import type { BuildEvidencePackInput, EvidencePack, TaskContext } from "../types
 import type { AmendEditInput, ApplyEditInput, ApplyResult, EditIntent, PreparedPatch,PreparedTransaction, PrepareEditInput, RollbackInput, RollbackResult } from "../types/edit.js";
 import type { FixInput, FixResult, WorkspaceFixer } from "../types/fix.js";
 import type { WorkspaceHook } from "../types/hook.js";
-import type { FileListEntry,ObserveInput, ReadInput, ReadResult, SearchHit,SearchInput, SearchResult } from "../types/io.js";
+import type { FileListEntry, FileStatInput, FileStatResult,ObserveInput, ReadInput, ReadResult, SearchHit,SearchInput, SearchResult } from "../types/io.js";
 import type { WorkspacePlugin } from "../types/plugin.js";
 import type { CorePolicy } from "../types/policy.js";
 import type { WorkspaceProviders } from "../types/provider.js";
@@ -50,6 +50,7 @@ export interface WorkspaceKernel {
   observe(input?: ObserveInput): Promise<WorkspaceSnapshot>;
   /** List files and directories relative to the workspace root. */
   listFiles(input?: ObserveInput): Promise<FileListEntry[]>;
+  stat(input: FileStatInput): Promise<FileStatResult>;
   read(input: ReadInput): Promise<ReadResult>;
   search(input: SearchInput): Promise<SearchResult>;
   listSymbols(path: string): Promise<any[]>;
@@ -232,6 +233,12 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     await this.decide("search", undefined, input);
     return this.store.listFiles(input);
   }
+
+  public async stat(input: FileStatInput): Promise<FileStatResult> {
+    await this.decide("read", [input.path], input);
+    return this.store.stat(input);
+  }
+
   public async read(input: ReadInput): Promise<ReadResult> {
     await this.hooks.emit("BeforeRead", this, input);
     await this.decide("read", [input.path], input);
