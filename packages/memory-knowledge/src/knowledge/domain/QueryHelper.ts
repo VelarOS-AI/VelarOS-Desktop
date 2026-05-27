@@ -191,7 +191,6 @@ class KnowledgeQuery {
   }
 }
 
-const knowledgeQueryHelper = new KnowledgeQuery()
+export const knowledgeQueryHelper = new KnowledgeQuery()
 
-export { KnowledgeQuery, knowledgeQueryHelper }
 export { KnowledgeQuery as KnowledgeQueryHelper }

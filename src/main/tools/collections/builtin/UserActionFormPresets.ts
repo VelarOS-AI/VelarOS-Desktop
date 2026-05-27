@@ -1,6 +1,6 @@
 import type { UserActionForm } from '@shared/types'
 
-const UserActionFormPresetIds = [
+export const UserActionFormPresetIds = [
   'general_requirements',
   'office_word_brief',
   'office_presentation_brief',
@@ -198,9 +198,7 @@ const UserActionFormPresets = {
   },
 } satisfies Record<UserActionFormPresetId, UserActionForm>
 
-function getUserActionFormPreset(id: string): Nullable<UserActionForm> {
+export function getUserActionFormPreset(id: string): Nullable<UserActionForm> {
   return toNullable((UserActionFormPresets as Partial<Record<string, UserActionForm>>)[id])
 }
 
-export { getUserActionFormPreset, UserActionFormPresetIds }
-export type { UserActionFormPresetId }

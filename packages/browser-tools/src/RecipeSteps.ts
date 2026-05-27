@@ -13,7 +13,7 @@ interface ExecuteBrowserRecipeStepsInput {
 }
 
 /** 顺序执行 recipe stepPlan 中的浏览器动作。 */
-async function executeBrowserRecipeSteps(
+export async function executeBrowserRecipeSteps(
   input: ExecuteBrowserRecipeStepsInput,
   ctx: ToolContext
 ): Promise<BrowserRecipeRunStepResult[]> {
@@ -90,4 +90,3 @@ async function executeBrowserRecipeSteps(
   return stepResults
 }
 
-export { executeBrowserRecipeSteps }

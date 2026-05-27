@@ -16,7 +16,7 @@ import type {
 const log = logRuntime.tag('KnowledgeMaintenance')
 
 /** 启动维护任务结果。 */
-interface KnowledgeStartupMaintenanceResult {
+export interface KnowledgeStartupMaintenanceResult {
   reindexedDocuments: number
   failedReindexes: number
 }
@@ -26,7 +26,7 @@ interface KnowledgeStartupMaintenanceResult {
  *
  * 提供诊断、启动时补建索引和手动重建索引能力，主要面向设置页/系统启动流程。
  */
-class KnowledgeMaintenance {
+export class KnowledgeMaintenance {
   constructor(
     private readonly repository: KnowledgeRepo,
     private readonly knowledgeMutationService: KnowledgeMutation,
@@ -127,6 +127,3 @@ class KnowledgeMaintenance {
     return result
   }
 }
-
-export { KnowledgeMaintenance }
-export type { KnowledgeStartupMaintenanceResult }

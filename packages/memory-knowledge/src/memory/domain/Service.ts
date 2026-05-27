@@ -23,7 +23,7 @@ import type { MemoryQuery } from './Query'
  * 写入/归档/删除走 MutationService，查询/搜索走 QueryService，诊断/重建索引走 MaintenanceService。
  * 上层 MemoryService 不需要知道 SQLite、Embedding、向量库之间如何协作。
  */
-class MemoryDomain {
+export class MemoryDomain {
   constructor(
     private readonly memoryMutationService: MemoryMutation,
     private readonly memoryQueryService: MemoryQuery,
@@ -90,4 +90,3 @@ class MemoryDomain {
     return this.memoryMaintenanceService.runStartupMaintenance()
   }
 }
-export { MemoryDomain }

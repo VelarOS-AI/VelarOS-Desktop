@@ -36,7 +36,7 @@ interface RunBrowserRecipeSkeletonInput {
 }
 
 /** 读取、预检并执行 browser recipe skeleton。 */
-async function runBrowserRecipeSkeleton(input: RunBrowserRecipeSkeletonInput, ctx: ToolContext) {
+export async function runBrowserRecipeSkeleton(input: RunBrowserRecipeSkeletonInput, ctx: ToolContext) {
   ctx.abortSignal.throwIfAborted()
   requireActiveBrowserSite(ctx)
 
@@ -158,5 +158,3 @@ async function runBrowserRecipeSkeleton(input: RunBrowserRecipeSkeletonInput, ct
   }
 }
 
-export { runBrowserRecipeSkeleton }
-export type { RunBrowserRecipeSkeletonInput }

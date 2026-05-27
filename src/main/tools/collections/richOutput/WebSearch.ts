@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import {
+  renderParameterDescription as parameterDescription,
   structureToolDescriptionForModel as toolDescription,
 } from '../../ToolDescription'
 import type { VelaTool } from '../../ToolTypes'
@@ -16,27 +17,27 @@ import {
 import { loadFullSourceContent } from './WebRead'
 import { tavilySearch } from './WebTavily'
 
-const WebSearchMaxResultsHardLimit = 8
-const WebSearchScoreThreshold = 0.12
-const WebSearchMinResultsFallback = 3
-const WebSearchResultContentMaxChars = 700
-const WebSearchTotalContentMaxChars = 4500
-const WebSearchAnswerMaxChars = 1200
-const WebSearchDefaultMaxResults = 5
+export const WebSearchMaxResultsHardLimit = 8
+export const WebSearchScoreThreshold = 0.12
+export const WebSearchMinResultsFallback = 3
+export const WebSearchResultContentMaxChars = 700
+export const WebSearchTotalContentMaxChars = 4500
+export const WebSearchAnswerMaxChars = 1200
+export const WebSearchDefaultMaxResults = 5
 
 /** web_search 工具入参。 */
-type WebSearchInput = {
+export type WebSearchInput = {
   query: string
   max_results?: number
 }
 
 /** web_read 工具入参。 */
-type WebReadInput = {
+export type WebReadInput = {
   source_id: string
 }
 
 /** 统一后的搜索结果。 */
-interface SearchResult {
+export interface SearchResult {
   title: string
   url: string
   content: string
@@ -45,7 +46,7 @@ interface SearchResult {
 }
 
 /** 搜索结果清洗过程的统计信息。 */
-interface SanitizedSearchMeta {
+export interface SanitizedSearchMeta {
   rawCount: number
   dedupedCount: number
   keptCount: number
@@ -57,7 +58,7 @@ interface SanitizedSearchMeta {
 }
 
 /** 根据 query 宽泛程度决定默认返回数量。 */
-function decideSearchResultCount(query: string): number {
+export function decideSearchResultCount(query: string): number {
   const q = query.toLowerCase()
   const broadHints = [
     'compare',
@@ -80,7 +81,7 @@ function decideSearchResultCount(query: string): number {
 }
 
 /** 对 raw 搜索结果排序、去重、按分数过滤，并按总字符预算裁剪。 */
-function sanitizeSearchResults(
+export function sanitizeSearchResults(
   rawResults: SearchResult[],
   requestedMaxResults: number
 ): { results: SearchResult[]; meta: SanitizedSearchMeta } {
@@ -155,148 +156,3 @@ function sanitizeSearchResults(
     },
   }
 }
-
-/** 搜索网页并返回带 source_id 的紧凑结果。 */
-const webSearch: VelaTool<WebSearchInput> = {
-  description: toolDescription({
-    categoryId: 'web',
-    description:
-      'Search the web through the configured AirJelly or Tavily provider and return a compact result list for sources, links, and current facts. ' +
-      'Returns source_id for each result; call web_read(source_id) when a snippet is not enough.',
-  }),
-  schema: z.object({
-    query: z.string().min(1).max(500).describe('Search query.'),
-    max_results: z
-      .number()
-      .int()
-      .positive()
-      .max(20)
-      .optional()
-      .describe('Optional result-count hint. The tool auto-decides result count and caps output.'),
-  }),
-  permissions: ['network'],
-  isConcurrencySafe: () => true,
-  execute: async ({ query, max_results }, ctx) => {
-    ctx.abortSignal.throwIfAborted()
-    // 每次搜索前顺手清理过期 source，避免内存缓存长期增长。
-    pruneSourceCache()
-
-    const autoCount = decideSearchResultCount(query)
-    const hintedCount = isNumber(max_results) ? Math.max(1, Math.floor(max_results)) : autoCount
-    const limit = Math.min(WebSearchMaxResultsHardLimit, Math.max(1, hintedCount))
-
-    try {
-      // Tavily basic 成本低；如果没有结果，再升级到 advanced。
-      let payload = await tavilySearch(query, 'basic', limit, ctx.abortSignal)
-      if (payload.results.isEmpty) {
-        payload = await tavilySearch(query, 'advanced', limit, ctx.abortSignal)
-      }
-
-      const sanitized = sanitizeSearchResults(payload.results, limit)
-      // 每条结果写入 cache，并把 source_id 返回给模型，后续 web_read 用它继续读取。
-      const related = sanitized.results.map((item) => ({
-        ...item,
-        source_id: upsertCachedSource(payload.query, item),
-      }))
-
-      const compactAnswer =
-        payload.answer && !payload.answer.isBlank
-          ? truncateText(normalizeSnippet(payload.answer), WebSearchAnswerMaxChars)
-          : undefined
-
-      return {
-        query: payload.query,
-        answer: compactAnswer,
-        source: payload.source,
-        results: related,
-        count: related.length,
-        meta: sanitized.meta,
-        read_hint:
-          'If you need fuller details from a source, call web_read with that result source_id.',
-        message:
-          !related.isEmpty || compactAnswer
-            ? undefined
-            : 'No web results were returned by the search provider.',
-      }
-    } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
-        return {
-          error: true,
-          message: 'Search was cancelled.',
-        }
-      }
-
-      return {
-        error: true,
-        message: `Search failed: ${error instanceof Error ? error.message : String(error)}`,
-      }
-    }
-  },
-}
-
-/** 读取 web_search 缓存 source 的下一段正文。 */
-const webRead: VelaTool<WebReadInput> = {
-  description: toolDescription({
-    categoryId: 'web',
-    description:
-      'Read fuller content for a source previously returned by web_search. ' +
-      'Call repeatedly with the same source_id while has_more is true.',
-  }),
-  schema: z.object({
-    source_id: z.string().min(1).max(80).describe('source_id returned by web_search.'),
-  }),
-  permissions: ['network'],
-  isConcurrencySafe: () => false,
-  execute: async ({ source_id }, ctx) => {
-    ctx.abortSignal.throwIfAborted()
-    // web_read 也清理缓存，避免只读场景保持过期 source。
-    pruneSourceCache()
-
-    const cached = getCachedSource(source_id)
-    if (!cached) {
-      return {
-        error: true,
-        message:
-          'Unknown source_id. Use web_search first, then pass one of the returned source_id values to web_read.',
-      }
-    }
-
-    // 第一次读取时会尝试抓取完整正文，并生成 chunks。
-    await loadFullSourceContent(cached, ctx.abortSignal)
-    const chunks = cached.chunks ?? []
-    if (chunks.length === 0) {
-      return {
-        source_id,
-        title: cached.title,
-        url: cached.url,
-        content: cached.snippet,
-        has_more: false,
-      }
-    }
-
-    const index = Math.max(0, Math.min(cached.nextChunkIndex, chunks.length - 1))
-    const content = chunks[index]
-    // 更新读取游标，下次同 source_id 读取下一 chunk。
-    cached.nextChunkIndex = Math.min(index + 1, chunks.length)
-    cached.updatedAt = Date.now()
-    saveCachedSource(cached)
-
-    return {
-      source_id,
-      title: cached.title,
-      url: cached.url,
-      content,
-      chunk_index: index + 1,
-      total_chunks: chunks.length,
-      has_more: cached.nextChunkIndex < chunks.length,
-    }
-  },
-}
-
-/** web 搜索/读取工具出口。 */
-const webTools = {
-  web_search: webSearch,
-  web_read: webRead,
-}
-
-export { webTools }

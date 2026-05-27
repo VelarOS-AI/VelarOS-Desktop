@@ -1,7 +1,7 @@
 import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 
-import { artifactTools } from './Artifacts'
-import { gitHistoryTools } from './GitHistory'
+import { artifactTools } from './Artifacts.tool'
+import { gitHistoryTools } from './GitHistory.tool'
 
 /**
  * general 分类下的富输出工具。
@@ -19,4 +19,4 @@ const rawRichOutputTools = {
 export const richOutputTools = structureToolDescriptionsForCategory(rawRichOutputTools, 'general')
 
 /** web 分类工具：联网搜索和网页读取。 */
-export { webTools } from './WebSearch'
+export { webTools } from './WebSearch.tool'

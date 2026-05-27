@@ -17,7 +17,7 @@ const log = logRuntime.tag('KnowledgeQuery')
  *
  * 搜索时同时跑 SQLite FTS 文本召回和 LanceDB 向量召回，再按权重、时间新鲜度和 path/symbol hint 重新排序。
  */
-class KnowledgeQuery {
+export class KnowledgeQuery {
   constructor(
     private readonly repository: KnowledgeRepo,
     private readonly embeddingService: Embeddings,
@@ -318,4 +318,3 @@ class KnowledgeQuery {
   }
 }
 
-export { KnowledgeQuery }

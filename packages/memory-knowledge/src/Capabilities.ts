@@ -1,6 +1,6 @@
 import type { ToolCapabilitySchema } from '@velaros/core/types'
 
-const MemoryReadCapability = {
+export const MemoryReadCapability = {
   effectKind: 'memory',
   readScopes: ['memory'],
   memoryAccess: 'read',
@@ -9,7 +9,7 @@ const MemoryReadCapability = {
   reason: 'memory read',
 } satisfies ToolCapabilitySchema
 
-const MemoryWriteCapability = {
+export const MemoryWriteCapability = {
   effectKind: 'memory',
   readScopes: ['memory'],
   writeScopes: ['memory'],
@@ -19,7 +19,7 @@ const MemoryWriteCapability = {
   reason: 'memory write',
 } satisfies ToolCapabilitySchema
 
-const KnowledgeReadCapability = {
+export const KnowledgeReadCapability = {
   effectKind: 'memory',
   readScopes: ['memory', 'workspace'],
   memoryAccess: 'read',
@@ -28,7 +28,7 @@ const KnowledgeReadCapability = {
   reason: 'knowledge index read',
 } satisfies ToolCapabilitySchema
 
-const KnowledgeWriteCapability = {
+export const KnowledgeWriteCapability = {
   effectKind: 'memory',
   readScopes: ['memory', 'workspace'],
   writeScopes: ['memory'],
@@ -38,9 +38,3 @@ const KnowledgeWriteCapability = {
   reason: 'knowledge index write',
 } satisfies ToolCapabilitySchema
 
-export {
-  KnowledgeReadCapability,
-  KnowledgeWriteCapability,
-  MemoryReadCapability,
-  MemoryWriteCapability,
-}

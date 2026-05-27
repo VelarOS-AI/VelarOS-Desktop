@@ -77,7 +77,7 @@ interface MemoryEmbeddingRuntimeSelection {
  * 这里集中处理 JSON 序列化、数据库行映射和动态 SQL 片段拼装，
  * 让 MemoryRepo 保持在“执行查询”的层次。
  */
-class MemoryRows {
+export class MemoryRows {
   /** 序列化 JSON 字段。 */
   public serializeJson(value: unknown): string {
     return JSON.stringify(value)
@@ -287,4 +287,3 @@ class MemoryRows {
   }
 }
 
-export { MemoryRows as MemoryRepositoryHelper, MemoryRows }

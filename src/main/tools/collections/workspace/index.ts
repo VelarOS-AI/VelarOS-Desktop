@@ -1,5 +1,5 @@
 export { workspaceEditTools, workspaceExecuteTools, workspaceInspectTools } from './Collection'
-export { workspaceKernelTools } from './KernelTools'
+export { workspaceKernelTools } from './Kernel.tool'
 export type {
   LanguageNavigationService,
   LanguageToolContext,

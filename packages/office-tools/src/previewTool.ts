@@ -12,6 +12,7 @@ import JSZip from 'jszip'
 import { z } from 'zod'
 
 import {
+  renderParameterDescription as parameterDescription,
   structureToolDescriptionForModel as toolDescription,
 } from '@velaros/core/utils/ToolDescription'
 
@@ -39,7 +40,7 @@ import {
   writeFile,
 } from './officeShared'
 
-type OfficePreviewKind = 'docx' | 'pptx' | 'xlsx'
+export type OfficePreviewKind = 'docx' | 'pptx' | 'xlsx'
 
 export type PreviewOfficeDocumentInput = {
   cwd?: string
@@ -50,37 +51,37 @@ export type PreviewOfficeDocumentInput = {
   autoRefresh?: boolean
 }
 
-type MammothMessage = {
+export type MammothMessage = {
   type: string
   message: string
 }
 
-type MammothModule = {
+export type MammothModule = {
   convertToHtml: (
     input: { path: string },
     options?: Record<string, unknown>
   ) => Promise<{ value: string; messages: MammothMessage[] }>
 }
 
-type PreviewOutlineItem = {
+export type PreviewOutlineItem = {
   level?: number
   title: string
 }
 
-type PreviewSlide = {
+export type PreviewSlide = {
   index: number
   title: string
   bullets: string[]
 }
 
-type PreviewSheet = {
+export type PreviewSheet = {
   name: string
   rowCount: number
   columnCount: number
   rows: string[][]
 }
 
-type ParsedOfficePreview = {
+export type ParsedOfficePreview = {
   kind: OfficePreviewKind
   title: string
   summary: Record<string, unknown>
@@ -91,106 +92,42 @@ type ParsedOfficePreview = {
   messages?: MammothMessage[]
 }
 
-const previewOfficeDocumentSchema = z.object({
+export const previewOfficeDocumentSchema = z.object({
   cwd: z.string().optional(),
   inputPath: z
     .string()
     .min(1)
     .max(1200)
-    .describe('输入 Office 文件路径，支持 .docx/.doc/.pptx/.xlsx，路径可相对当前工作区'),
+    .describe(
+      parameterDescription({
+        description: '输入 Office 文件路径。',
+        usage: ['支持 .docx、.doc、.pptx、.xlsx，也支持相对当前工作区的路径。'],
+      })
+    ),
   outputPath: outputPathSchema
     .optional()
-    .describe('可选 HTML 预览输出路径；无扩展名时自动补齐 .html'),
+    .describe(
+      parameterDescription({
+        description: '可选 HTML 预览输出路径。',
+        notes: ['无扩展名时自动补齐 .html。'],
+      })
+    ),
   overwrite: z.boolean().optional(),
   maxItems: z.number().int().min(1).max(200).optional(),
   autoRefresh: z
     .boolean()
     .optional()
-    .describe('生成 HTML 预览时是否加入自动刷新脚本，便于浏览器中查看最新预览'),
+    .describe(
+      parameterDescription({
+        description: '生成 HTML 预览时是否加入自动刷新脚本。',
+        usage: ['便于在浏览器中查看最新预览。'],
+      })
+    ),
 })
 
-const mammoth = requireFromOfficeModule('mammoth') as MammothModule
+export const mammoth = requireFromOfficeModule('mammoth') as MammothModule
 
-export const previewOfficeDocument: VelaTool<PreviewOfficeDocumentInput> = {
-  description: toolDescription({
-    categoryId: 'office',
-    description:
-      '解析 Office 文档并可生成浏览器 HTML 预览。支持 .docx/.doc/.pptx/.xlsx；.doc 会先用 LibreOffice 在临时目录转为 .docx，再用 mammoth/OOXML/ExcelJS 解析。适合生成文档后做结构检查、摘要预览和浏览器实时预览。',
-  }),
-  schema: previewOfficeDocumentSchema,
-  permissions: ['fs:read', 'fs:write', 'process:exec'],
-  capabilities: OfficeDocumentProcessCapability,
-  isAvailable: toolRequiresWorkspace,
-  isConcurrencySafe: (input) => !input.outputPath,
-  execute: async (input: PreviewOfficeDocumentInput, ctx: OfficeToolContext) => {
-    ctx.abortSignal.throwIfAborted()
-
-    if (input.outputPath) {
-      const authorization = await ctx.workspace.prepareMutationWorkspace({
-        cwd: input.cwd,
-        operation: '生成 Office HTML 预览',
-        targetPath: input.outputPath,
-      })
-      if (!authorization.approved) return buildWorkspaceMutationSkippedResult(authorization)
-    }
-
-    return runWithDirectory(ctx, input.cwd, async () => {
-      const inputPath = await resolveOfficeInputPathWithExtensions(ctx, input.inputPath, [
-        '.docx',
-        '.doc',
-        '.pptx',
-        '.xlsx',
-      ])
-      const normalized = await normalizePreviewInput(ctx, inputPath)
-      if (!normalized.success) return normalized.result
-
-      try {
-        const parsed = await parseOfficePreview(
-          normalized.path,
-          normalized.kind,
-          input.maxItems ?? 80
-        )
-        const html = buildOfficePreviewHtml({
-          parsed,
-          inputPath,
-          normalizedInput: toNullable(normalized.wordInput),
-          autoRefresh: input.autoRefresh ?? true,
-        })
-        const output = input.outputPath
-          ? await writePreviewHtml(ctx, input.outputPath, html, input.overwrite)
-          : null
-
-        return {
-          changed: !!output?.changed,
-          inputPath,
-          kind: normalized.kind,
-          normalizedInput: normalized.wordInput
-            ? {
-                originalPath: normalized.wordInput.originalPath,
-                sourceExtension: normalized.wordInput.sourceExtension,
-                convertedFromLegacyDoc: normalized.wordInput.convertedFromLegacyDoc,
-                intermediateFormat: 'docx',
-                converter: toNullable(normalized.wordInput.converter),
-              }
-            : null,
-          preview: {
-            title: parsed.title,
-            summary: parsed.summary,
-            outline: parsed.outline,
-            slides: parsed.slides,
-            sheets: parsed.sheets,
-            messages: parsed.messages,
-          },
-          htmlPreview: output,
-        }
-      } finally {
-        if (normalized.wordInput) await cleanupNormalizedWordInput(normalized.wordInput)
-      }
-    })
-  },
-}
-
-async function normalizePreviewInput(
+export async function normalizePreviewInput(
   ctx: OfficeToolContext,
   inputPath: string
 ): Promise<
@@ -269,7 +206,7 @@ async function normalizePreviewInput(
   }
 }
 
-async function parseOfficePreview(
+export async function parseOfficePreview(
   inputPath: string,
   kind: OfficePreviewKind,
   maxItems: number
@@ -284,7 +221,7 @@ async function parseOfficePreview(
   }
 }
 
-async function parseDocxPreview(inputPath: string, maxItems: number): Promise<ParsedOfficePreview> {
+export async function parseDocxPreview(inputPath: string, maxItems: number): Promise<ParsedOfficePreview> {
   const conversion = await mammoth.convertToHtml(
     { path: inputPath },
     {
@@ -320,7 +257,7 @@ async function parseDocxPreview(inputPath: string, maxItems: number): Promise<Pa
   }
 }
 
-async function parsePptxPreview(inputPath: string, maxItems: number): Promise<ParsedOfficePreview> {
+export async function parsePptxPreview(inputPath: string, maxItems: number): Promise<ParsedOfficePreview> {
   const zip = await JSZip.loadAsync(await readFile(inputPath))
   const slideFiles = Object.keys(zip.files)
     .filter((name) => /^ppt\/slides\/slide\d+\.xml$/.test(name))
@@ -359,7 +296,7 @@ async function parsePptxPreview(inputPath: string, maxItems: number): Promise<Pa
   }
 }
 
-async function parseXlsxPreview(inputPath: string, maxItems: number): Promise<ParsedOfficePreview> {
+export async function parseXlsxPreview(inputPath: string, maxItems: number): Promise<ParsedOfficePreview> {
   const workbook = new Workbook()
   await workbook.xlsx.readFile(inputPath)
   const sheets: PreviewSheet[] = []
@@ -398,7 +335,7 @@ async function parseXlsxPreview(inputPath: string, maxItems: number): Promise<Pa
   }
 }
 
-async function writePreviewHtml(
+export async function writePreviewHtml(
   ctx: OfficeToolContext,
   outputPath: string,
   html: string,
@@ -416,7 +353,7 @@ async function writePreviewHtml(
   }
 }
 
-function buildOfficePreviewHtml(input: {
+export function buildOfficePreviewHtml(input: {
   parsed: ParsedOfficePreview
   inputPath: string
   normalizedInput: Nullable<NormalizedWordInput>
@@ -461,7 +398,7 @@ function buildOfficePreviewHtml(input: {
   ].join('\n')
 }
 
-function buildPreviewCss(): string {
+export function buildPreviewCss(): string {
   return `
 :root {
   color-scheme: light;
@@ -560,7 +497,7 @@ h3 { font-size: 19px; margin: 22px 0 8px; }
 `
 }
 
-function buildSummaryHtml(summary: Record<string, unknown>): string {
+export function buildSummaryHtml(summary: Record<string, unknown>): string {
   const items = Object.entries(summary)
     .filter(([, value]) => isPresent(value))
     .map(
@@ -570,7 +507,7 @@ function buildSummaryHtml(summary: Record<string, unknown>): string {
   return items ? `<div class="summary">${items}</div>` : ''
 }
 
-function buildSlidePreviewHtml(slide: PreviewSlide): string {
+export function buildSlidePreviewHtml(slide: PreviewSlide): string {
   return [
     '<article class="slide-preview">',
     `<div class="slide-number">Slide ${slide.index}</div>`,
@@ -582,7 +519,7 @@ function buildSlidePreviewHtml(slide: PreviewSlide): string {
   ].join('\n')
 }
 
-function buildSheetPreviewHtml(sheet: PreviewSheet): string {
+export function buildSheetPreviewHtml(sheet: PreviewSheet): string {
   return [
     '<section class="sheet-preview">',
     `<h2>${escapeHtml(sheet.name)}</h2>`,
@@ -599,25 +536,25 @@ function buildSheetPreviewHtml(sheet: PreviewSheet): string {
   ].join('\n')
 }
 
-function extractHeadingOutline(html: string): PreviewOutlineItem[] {
+export function extractHeadingOutline(html: string): PreviewOutlineItem[] {
   return [...html.matchAll(/<h([1-6])(?:\s[^>]*)?>([\s\S]*?)<\/h\1>/gi)].map((match) => ({
     level: Number(match[1]),
     title: htmlToText(match[2] ?? '').trim(),
   }))
 }
 
-function extractHtmlTagText(html: string, tagName: string): string[] {
+export function extractHtmlTagText(html: string, tagName: string): string[] {
   const expression = new RegExp(`<${tagName}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tagName}>`, 'gi')
   return [...html.matchAll(expression)].map((match) => htmlToText(match[1] ?? '').trim())
 }
 
-function extractDrawingText(xml: string): string[] {
+export function extractDrawingText(xml: string): string[] {
   return [...xml.matchAll(/<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>/g)].map((match) =>
     decodeXmlText(match[1] ?? '').trim()
   )
 }
 
-function cellValueToText(value: CellValue): string {
+export function cellValueToText(value: CellValue): string {
   if (!isPresent(value) || !isPresent(value)) return ''
   if (value instanceof Date) return value.toISOString().slice(0, 10)
   if (!isObject(value)) return String(value)
@@ -630,15 +567,15 @@ function cellValueToText(value: CellValue): string {
   return JSON.stringify(value)
 }
 
-function compareOfficeXmlPartNames(a: string, b: string): number {
+export function compareOfficeXmlPartNames(a: string, b: string): number {
   return getOfficePartNumber(a) - getOfficePartNumber(b)
 }
 
-function getOfficePartNumber(name: string): number {
+export function getOfficePartNumber(name: string): number {
   return Number(name.match(/(\d+)\.xml$/)?.[1] ?? 0)
 }
 
-function sanitizePreviewHtml(html: string): string {
+export function sanitizePreviewHtml(html: string): string {
   return html
     .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
     .replace(/\son\w+="[^"]*"/gi, '')
@@ -646,15 +583,15 @@ function sanitizePreviewHtml(html: string): string {
     .replace(/href\s*=\s*(['"])\s*javascript:[\s\S]*?\1/gi, 'href="#"')
 }
 
-function htmlToText(html: string): string {
+export function htmlToText(html: string): string {
   return decodeHtmlText(html.replace(/<[^>]*>/g, ' '))
 }
 
-function decodeXmlText(text: string): string {
+export function decodeXmlText(text: string): string {
   return decodeHtmlText(text)
 }
 
-function decodeHtmlText(text: string): string {
+export function decodeHtmlText(text: string): string {
   return text
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
@@ -665,7 +602,7 @@ function decodeHtmlText(text: string): string {
     .replace(/&#x([0-9a-f]+);/gi, (_match, code) => String.fromCodePoint(Number.parseInt(code, 16)))
 }
 
-function escapeHtml(text: string): string {
+export function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -674,18 +611,18 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;')
 }
 
-function truncateText(text: string, maxLength: number): string {
+export function truncateText(text: string, maxLength: number): string {
   return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text
 }
 
-function countMatches(text: string, expression: RegExp): number {
+export function countMatches(text: string, expression: RegExp): number {
   return [...text.matchAll(expression)].length
 }
 
-function humanizeKey(key: string): string {
+export function humanizeKey(key: string): string {
   return key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (first) => first.toUpperCase())
 }
 
-async function cleanupTempDir(path: string): Promise<void> {
+export async function cleanupTempDir(path: string): Promise<void> {
   await rm(path, { recursive: true, force: true }).catch(() => undefined)
 }

@@ -8,6 +8,7 @@ import type {
   MemoryUpsertInput,
 } from '@velaros/core/types'
 import {
+  renderParameterDescription as parameterDescription,
   structureToolDescriptionForModel as toolDescription,
 } from '@velaros/core/utils/ToolDescription'
 
@@ -15,7 +16,7 @@ import { MemoryReadCapability, MemoryWriteCapability } from './Capabilities'
 import type { VelaTool } from './Types'
 
 /** 对模型开放的记忆类型 schema。 */
-const memoryKindSchema = z.enum([
+export const memoryKindSchema = z.enum([
   MemoryKinds.SESSION,
   MemoryKinds.USER,
   MemoryKinds.PROJECT,
@@ -23,7 +24,7 @@ const memoryKindSchema = z.enum([
 ])
 
 /** 给记忆元数据补充当前 session 标识，便于后续按会话追溯来源。 */
-function buildSessionMemoryMetadata(
+export function buildSessionMemoryMetadata(
   metadata: Record<string, unknown> | undefined,
   sessionId: string
 ): Record<string, unknown> {
@@ -44,8 +45,8 @@ function buildSessionMemoryMetadata(
   }
 }
 
-const AutoMergeCandidateLimit = 6
-const AutoMergeConfidenceThreshold = 0.82
+export const AutoMergeCandidateLimit = 6
+export const AutoMergeConfidenceThreshold = 0.82
 
 export interface SaveMemoryInput extends Record<string, unknown> {
   kind: MemoryKind
@@ -75,34 +76,34 @@ export interface ArchiveMemoryInput extends Record<string, unknown> {
   reason?: string
 }
 
-interface MemoryMergeDecision {
+export interface MemoryMergeDecision {
   existing: MemoryRecord
   action: 'merged' | 'updated-by-title'
   reason: string
   confidence: number
 }
 
-interface MemoryScope {
+export interface MemoryScope {
   workspaceRoot?: string
   taskKey?: string
 }
 
-type MemoryToolContext = Parameters<VelaTool<SaveMemoryInput>['execute']>[1]
+export type MemoryToolContext = Parameters<VelaTool<SaveMemoryInput>['execute']>[1]
 
-function readStringMetadata(metadata: Record<string, unknown> | undefined, key: string): string {
+export function readStringMetadata(metadata: Record<string, unknown> | undefined, key: string): string {
   const value = metadata?.[key]
   return trimmedStringOrEmpty(value)
 }
 
-function getActiveWorkspaceRoot(ctx: MemoryToolContext): string {
+export function getActiveWorkspaceRoot(ctx: MemoryToolContext): string {
   return ctx.system.getOverview().activeWorkspaceRoot?.trim() ?? ''
 }
 
-function shouldDefaultWorkspaceScopeForKind(kind: MemoryKind): boolean {
+export function shouldDefaultWorkspaceScopeForKind(kind: MemoryKind): boolean {
   return kind === MemoryKinds.PROJECT || kind === MemoryKinds.TASK || kind === MemoryKinds.SESSION
 }
 
-function resolveSaveMemoryScope(input: SaveMemoryInput, ctx: MemoryToolContext): MemoryScope {
+export function resolveSaveMemoryScope(input: SaveMemoryInput, ctx: MemoryToolContext): MemoryScope {
   const explicitWorkspaceRoot = input.workspaceRoot?.trim()
   const metadataWorkspaceRoot = readStringMetadata(input.metadata, 'workspaceRoot')
   const defaultWorkspaceRoot = shouldDefaultWorkspaceScopeForKind(input.kind)
@@ -117,7 +118,7 @@ function resolveSaveMemoryScope(input: SaveMemoryInput, ctx: MemoryToolContext):
   }
 }
 
-function shouldDefaultWorkspaceScopeForSearch(kinds: MemoryKind[] | undefined): boolean {
+export function shouldDefaultWorkspaceScopeForSearch(kinds: MemoryKind[] | undefined): boolean {
   return (
     !!kinds?.length &&
     kinds.every(
@@ -127,7 +128,7 @@ function shouldDefaultWorkspaceScopeForSearch(kinds: MemoryKind[] | undefined): 
   )
 }
 
-function resolveSearchMemoryScope(
+export function resolveSearchMemoryScope(
   input: Pick<SearchMemoriesInput, 'kinds' | 'workspaceRoot' | 'taskKey'>,
   ctx: MemoryToolContext
 ): MemoryScope {
@@ -144,7 +145,7 @@ function resolveSearchMemoryScope(
   }
 }
 
-function applyMemoryScopeMetadata(
+export function applyMemoryScopeMetadata(
   metadata: Record<string, unknown>,
   scope: MemoryScope
 ): Record<string, unknown> {
@@ -155,7 +156,7 @@ function applyMemoryScopeMetadata(
   }
 }
 
-function ensureMemoryScopeCompatible(existing: MemoryRecord, scope: MemoryScope): void {
+export function ensureMemoryScopeCompatible(existing: MemoryRecord, scope: MemoryScope): void {
   if (!scope.workspaceRoot) {
     return
   }
@@ -168,14 +169,14 @@ function ensureMemoryScopeCompatible(existing: MemoryRecord, scope: MemoryScope)
   throw new Error('mergeWithMemoryId 指向了其他工作区的记忆，已阻止跨项目合并。')
 }
 
-function buildMemorySearchQuery(input: SaveMemoryInput): string {
+export function buildMemorySearchQuery(input: SaveMemoryInput): string {
   return [input.title, input.summary, input.tags?.join(' '), input.content.slice(0, 900)]
     .filter((part): part is string => !!part && !part.isBlank)
     .join('\n')
     .slice(0, 1_200)
 }
 
-function normalizeMemoryMatchText(value: string): string {
+export function normalizeMemoryMatchText(value: string): string {
   return value
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
@@ -183,11 +184,11 @@ function normalizeMemoryMatchText(value: string): string {
     .trim()
 }
 
-function normalizeMemoryKeyText(value: string): string {
+export function normalizeMemoryKeyText(value: string): string {
   return normalizeMemoryMatchText(value).replace(/\s+/g, '')
 }
 
-function extractMemoryTokens(value: string): Set<string> {
+export function extractMemoryTokens(value: string): Set<string> {
   const tokens = new Set<string>()
   const words = normalizeMemoryMatchText(value).match(/[\p{L}\p{N}]+/gu) ?? []
 
@@ -211,7 +212,7 @@ function extractMemoryTokens(value: string): Set<string> {
   return tokens
 }
 
-function calculateOverlapScore(left: string, right: string): number {
+export function calculateOverlapScore(left: string, right: string): number {
   const leftTokens = extractMemoryTokens(left)
   const rightTokens = extractMemoryTokens(right)
   if (!leftTokens.size || !rightTokens.size) {
@@ -228,7 +229,7 @@ function calculateOverlapScore(left: string, right: string): number {
   return intersection / Math.min(leftTokens.size, rightTokens.size)
 }
 
-function calculateTagOverlapScore(leftTags: string[] = [], rightTags: string[] = []): number {
+export function calculateTagOverlapScore(leftTags: string[] = [], rightTags: string[] = []): number {
   const left = new Set(leftTags.map((tag) => normalizeMemoryMatchText(tag)).filter(Boolean))
   const right = new Set(rightTags.map((tag) => normalizeMemoryMatchText(tag)).filter(Boolean))
   if (!left.size || !right.size) {
@@ -245,7 +246,7 @@ function calculateTagOverlapScore(leftTags: string[] = [], rightTags: string[] =
   return intersection / Math.min(left.size, right.size)
 }
 
-function containsComparableText(left: string, right: string): boolean {
+export function containsComparableText(left: string, right: string): boolean {
   const normalizedLeft = normalizeMemoryKeyText(left)
   const normalizedRight = normalizeMemoryKeyText(right)
   if (normalizedLeft.length < 16 || normalizedRight.length < 16) {
@@ -255,7 +256,7 @@ function containsComparableText(left: string, right: string): boolean {
   return normalizedLeft.includes(normalizedRight) || normalizedRight.includes(normalizedLeft)
 }
 
-function scoreMemoryMergeCandidate(
+export function scoreMemoryMergeCandidate(
   input: SaveMemoryInput,
   candidate: MemorySearchResult
 ): { confidence: number; reason: string } {
@@ -297,7 +298,7 @@ function scoreMemoryMergeCandidate(
   }
 }
 
-function findAutoMergeCandidate(
+export function findAutoMergeCandidate(
   input: SaveMemoryInput,
   candidates: MemorySearchResult[]
 ): Nullable<MemoryMergeDecision> {
@@ -322,7 +323,7 @@ function findAutoMergeCandidate(
   }
 }
 
-function mergeUniqueStrings(values: Array<string | undefined>, limit: number): string[] {
+export function mergeUniqueStrings(values: Array<string | undefined>, limit: number): string[] {
   const merged: string[] = []
   const seen = new Set<string>()
 
@@ -347,7 +348,7 @@ function mergeUniqueStrings(values: Array<string | undefined>, limit: number): s
   return merged
 }
 
-function mergeMemorySummary(existingSummary: string, incomingSummary = ''): string {
+export function mergeMemorySummary(existingSummary: string, incomingSummary = ''): string {
   const existing = existingSummary.trim()
   const incoming = incomingSummary.trim()
   if (!existing) return incoming
@@ -361,7 +362,7 @@ function mergeMemorySummary(existingSummary: string, incomingSummary = ''): stri
   return incoming
 }
 
-function mergeMemoryContent(existingContent: string, incomingContent: string): string {
+export function mergeMemoryContent(existingContent: string, incomingContent: string): string {
   const existing = existingContent.trim()
   const incoming = incomingContent.trim()
   if (!existing) return incoming
@@ -393,7 +394,7 @@ function mergeMemoryContent(existingContent: string, incomingContent: string): s
   return [existing, '补充更新', incomingLines.join('\n')].join('\n\n')
 }
 
-function mergeMemoryMetadata(
+export function mergeMemoryMetadata(
   existingMetadata: Record<string, unknown>,
   incomingMetadata: Record<string, unknown>,
   sessionId: string
@@ -412,7 +413,7 @@ function mergeMemoryMetadata(
   }
 }
 
-function buildMergedMemoryInput(
+export function buildMergedMemoryInput(
   input: SaveMemoryInput,
   existing: MemoryRecord,
   metadata: Record<string, unknown>,
@@ -430,7 +431,7 @@ function buildMergedMemoryInput(
   }
 }
 
-function compactRelatedMemory(candidate: MemorySearchResult) {
+export function compactRelatedMemory(candidate: MemorySearchResult) {
   return {
     id: candidate.id,
     kind: candidate.kind,
@@ -441,7 +442,7 @@ function compactRelatedMemory(candidate: MemorySearchResult) {
   }
 }
 
-async function resolveMemoryMergeDecision(
+export async function resolveMemoryMergeDecision(
   input: SaveMemoryInput,
   ctx: MemoryToolContext,
   scope: MemoryScope
@@ -508,195 +509,4 @@ async function resolveMemoryMergeDecision(
   }
 
   return { decision: null, candidates, searched: true }
-}
-
-const saveMemory: VelaTool<SaveMemoryInput> = {
-  description: toolDescription({
-    categoryId: 'memory',
-    description:
-      '把可长期复用的信息保存到记忆中。' +
-      '适用于稳定的用户偏好、项目事实、决策、纠错和任务上下文。' +
-      '不要保存无意义寒暄或一次性填充内容。' +
-      '保存前必须先考虑是否已有相关记忆：优先用 search_memories 查找同主题记忆，并在本工具传 mergeWithMemoryId 合并。' +
-      '即使未传 mergeWithMemoryId，本工具也会自动搜索高置信候选并合并，避免堆积重复记忆。' +
-      '如需覆盖同 kind+title 的已有记忆，仍可传 upsertByTitle=true。',
-  }),
-  schema: z.object({
-    kind: memoryKindSchema.describe('记忆类型：session、user、project 或 task'),
-    title: z.string().min(1).describe('记忆的简短标题'),
-    summary: z.string().optional().describe('可选的简明摘要'),
-    content: z.string().min(1).describe('需要持久化保存的完整内容'),
-    source: z.string().optional().describe('可选来源，例如 "chat" 或 "user request"'),
-    tags: z.array(z.string()).optional().describe('便于后续检索的可选标签'),
-    metadata: z.record(z.string(), z.unknown()).optional().describe('可选的结构化元数据'),
-    workspaceRoot: z
-      .string()
-      .optional()
-      .describe(
-        '可选的项目工作区根目录；session/project/task 记忆会默认使用当前激活工作区，用于不同项目的区域自治'
-      ),
-    taskKey: z
-      .string()
-      .optional()
-      .describe('可选任务键；用于把同一项目内的任务记忆限定到具体任务主题'),
-    mergeWithMemoryId: z
-      .string()
-      .optional()
-      .describe(
-        '如果 search_memories 已找到同主题记忆，传入该记忆 id；工具会把新内容合并进它，而不是新建重复记忆'
-      ),
-    upsertByTitle: z
-      .boolean()
-      .optional()
-      .describe('兼容旧流程：为 true 时若已存在相同 kind+title 的记忆则合并更新；默认 false'),
-  }),
-  permissions: ['memory:write'],
-  capabilities: MemoryWriteCapability,
-  isConcurrencySafe: () => false,
-  execute: async (input, ctx) => {
-    ctx.abortSignal.throwIfAborted()
-    const scope = resolveSaveMemoryScope(input, ctx)
-    const metadata = applyMemoryScopeMetadata(
-      buildSessionMemoryMetadata(input.metadata, ctx.sessionId),
-      scope
-    )
-    const { decision, candidates, searched } = await resolveMemoryMergeDecision(input, ctx, scope)
-
-    const memoryInput = decision
-      ? buildMergedMemoryInput(input, decision.existing, metadata, ctx.sessionId)
-      : {
-          kind: input.kind,
-          title: input.title,
-          summary: input.summary,
-          content: input.content,
-          source: input.source,
-          tags: input.tags,
-          metadata,
-        }
-
-    const memory = await ctx.memory.upsertMemory(memoryInput)
-
-    return {
-      saved: true,
-      action: decision?.action ?? 'created',
-      searchedBeforeWrite: searched,
-      mergedMemoryId: toNullable(decision?.existing.id),
-      mergeReason: toNullable(decision?.reason),
-      mergeConfidence: toNullable(decision?.confidence),
-      relatedCandidates: candidates.slice(0, 3).map(compactRelatedMemory),
-      workspaceRoot: toNullable(scope.workspaceRoot),
-      taskKey: toNullable(scope.taskKey),
-      memory,
-    }
-  },
-}
-
-const searchMemories: VelaTool<SearchMemoriesInput> = {
-  description: toolDescription({
-    categoryId: 'memory',
-    description:
-      '按语义和文本相关性搜索已保存的记忆。' +
-      '当答案可能已经在记忆里时，先用它搜索，不要直接再次询问用户。' +
-      '记忆积累后可能存在过期条目，需要只召回近期记忆时可传 createdAfter 过滤。' +
-      '检索项目或任务记忆时应传 workspaceRoot；若只检索 project/task 且省略 workspaceRoot，会默认使用当前激活工作区。',
-  }),
-  schema: z.object({
-    query: z.string().min(1).describe('描述你想召回哪条记忆的搜索语句'),
-    kinds: z.array(memoryKindSchema).optional().describe('用于限制范围的可选记忆类型'),
-    limit: z.number().int().positive().max(20).optional().describe('返回结果的最大数量'),
-    workspaceRoot: z
-      .string()
-      .optional()
-      .describe('可选项目工作区根目录；用于只召回该项目范围内的 project/task/session 记忆'),
-    taskKey: z.string().optional().describe('可选任务键；用于只召回同一任务主题的记忆'),
-    createdAfter: z
-      .string()
-      .optional()
-      .describe(
-        '可选的时间下限，ISO 8601 日期字符串（如 "2025-01-01"）；只返回在此时间之后创建的记忆'
-      ),
-  }),
-  permissions: ['memory:read'],
-  capabilities: MemoryReadCapability,
-  isConcurrencySafe: () => true,
-  execute: async ({ query, kinds, limit, createdAfter, workspaceRoot, taskKey }, ctx) => {
-    ctx.abortSignal.throwIfAborted()
-    // createdAfter 用毫秒时间戳传给 memory 层；非法日期视为未设置过滤。
-    const createdAfterMs = createdAfter ? new Date(createdAfter).getTime() : undefined
-    const scope = resolveSearchMemoryScope({ kinds, workspaceRoot, taskKey }, ctx)
-    const results = await ctx.memory.searchMemories(query, {
-      kinds,
-      limit,
-      workspaceRoot: scope.workspaceRoot,
-      taskKey: scope.taskKey,
-      createdAfter: Number.isNaN(createdAfterMs) ? undefined : createdAfterMs,
-    })
-    return {
-      count: results.length,
-      workspaceRoot: toNullable(scope.workspaceRoot),
-      taskKey: toNullable(scope.taskKey),
-      results,
-    }
-  },
-}
-
-const getMemory: VelaTool<{ id: string }> = {
-  description: toolDescription({
-    categoryId: 'memory',
-    description:
-      '按精确 id 获取单条记忆。' +
-      '当 search_memories 返回候选后，如果你需要完整记录，就使用这个工具。',
-  }),
-  schema: z.object({
-    id: z.string().min(1).describe('精确的记忆 id'),
-  }),
-  permissions: ['memory:read'],
-  capabilities: MemoryReadCapability,
-  isConcurrencySafe: () => true,
-  execute: async ({ id }, ctx) => {
-    ctx.abortSignal.throwIfAborted()
-    // 精确读取用于补全 search_memories 返回的候选详情。
-    const memory = await ctx.memory.getMemory(id)
-    if (memory.archived) {
-      throw new Error('该记忆已归档，模型不可见；如需恢复或真删除，请让用户在记忆管理页面处理。')
-    }
-    return { memory }
-  },
-}
-
-const archiveMemory: VelaTool<ArchiveMemoryInput> = {
-  description: toolDescription({
-    categoryId: 'memory',
-    description:
-      '把一条记忆归档，作为模型侧的“删除”语义。' +
-      '这是软删除：归档后默认不可见，不参与搜索、召回、画像或自动上下文。' +
-      '不要把归档描述成真删除；真正删除只能由用户在记忆管理页面手动执行。',
-  }),
-  schema: z.object({
-    id: z.string().min(1).describe('要归档的记忆 id。'),
-    reason: z.string().max(500).optional().describe('可选归档原因，仅用于本次工具结果说明。'),
-  }),
-  permissions: ['memory:write'],
-  capabilities: MemoryWriteCapability,
-  isConcurrencySafe: () => false,
-  execute: async ({ id, reason }, ctx) => {
-    ctx.abortSignal.throwIfAborted()
-    const memory = await ctx.memory.setMemoryArchived(id, true)
-    return {
-      archived: true,
-      softDelete: true,
-      reason: toNullable(reason),
-      message:
-        '记忆已归档。归档是软删除：该记忆默认不可见，也不会参与搜索、召回、画像或自动上下文；真正删除需要用户在记忆管理页面手动执行。',
-      memory,
-    }
-  },
-}
-
-/** memory 类别公开工具集合。 */
-export const memoryTools = {
-  save_memory: saveMemory,
-  search_memories: searchMemories,
-  get_memory: getMemory,
-  archive_memory: archiveMemory,
 }

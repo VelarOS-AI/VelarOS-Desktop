@@ -13,7 +13,7 @@ interface WebSourceCacheResult {
 }
 
 /** web_search 返回 source_id 后，在内存中保存的可继续读取 source。 */
-interface CachedSource {
+export interface CachedSource {
   sourceId: string
   query: string
   title: string
@@ -32,7 +32,7 @@ interface CachedSource {
 const sourceCache = new Map<string, CachedSource>()
 
 /** 归一化 URL 用于去重：去掉 hash/search 和尾部斜杠。 */
-function normalizeUrlForDedup(rawUrl: string): string {
+export function normalizeUrlForDedup(rawUrl: string): string {
   try {
     const parsed = new URL(rawUrl)
     parsed.hash = ''
@@ -45,7 +45,7 @@ function normalizeUrlForDedup(rawUrl: string): string {
 }
 
 /** 按 TTL 和最大数量裁剪 source cache。 */
-function pruneSourceCache(now = Date.now()): void {
+export function pruneSourceCache(now = Date.now()): void {
   // 先移除过期条目。
   for (const [key, value] of sourceCache) {
     if (now - value.updatedAt > SourceCacheTtlMs) {
@@ -66,12 +66,12 @@ function pruneSourceCache(now = Date.now()): void {
 }
 
 /** 按 source_id 读取缓存。 */
-function getCachedSource(sourceId: string): CachedSource | undefined {
+export function getCachedSource(sourceId: string): CachedSource | undefined {
   return sourceCache.get(sourceId)
 }
 
 /** 保存或覆盖缓存项。 */
-function saveCachedSource(cached: CachedSource): void {
+export function saveCachedSource(cached: CachedSource): void {
   sourceCache.set(cached.sourceId, cached)
 }
 
@@ -86,7 +86,7 @@ function findCachedSourceByUrl(normalizedUrl: string): Nullable<CachedSource> {
 }
 
 /** 插入或更新搜索结果缓存，并返回 source_id。 */
-function upsertCachedSource(query: string, result: WebSourceCacheResult): string {
+export function upsertCachedSource(query: string, result: WebSourceCacheResult): string {
   const normalizedUrl = normalizeUrlForDedup(result.url)
   const now = Date.now()
   const existing = findCachedSourceByUrl(normalizedUrl)
@@ -120,11 +120,3 @@ function upsertCachedSource(query: string, result: WebSourceCacheResult): string
   return sourceId
 }
 
-export {
-  type CachedSource,
-  getCachedSource,
-  normalizeUrlForDedup,
-  pruneSourceCache,
-  saveCachedSource,
-  upsertCachedSource,
-}

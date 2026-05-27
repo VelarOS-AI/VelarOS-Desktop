@@ -19,7 +19,7 @@ const log = logRuntime.tag('MemoryMaintenance')
 const STALE_CODING_SESSION_SOURCE = 'agent:coding-session'
 
 /** 启动维护任务结果。 */
-interface MemoryStartupMaintenanceResult {
+export interface MemoryStartupMaintenanceResult {
   archivedSessionMemories: number
   failedArchives: number
 }
@@ -29,7 +29,7 @@ interface MemoryStartupMaintenanceResult {
  *
  * 提供诊断、重建索引、向量库优化，以及启动时自动归档过期会话记忆。
  */
-class MemoryMaintenance {
+export class MemoryMaintenance {
   constructor(
     private readonly repository: MemoryRepo,
     private readonly memoryMutationService: MemoryMutation,
@@ -165,6 +165,3 @@ class MemoryMaintenance {
     }
   }
 }
-
-export { MemoryMaintenance }
-export type { MemoryStartupMaintenanceResult }

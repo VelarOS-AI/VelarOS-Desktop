@@ -27,7 +27,7 @@ const log = logRuntime.tag('MemoryMutation')
  * 负责校验记忆内容、构建 chunk、生成 embedding、同步 SQLite 和 LanceDB 向量库。
  * 写入时会尽量复用已有索引，只有内容或 embedding runtime 变化时才重建。
  */
-class MemoryMutation {
+export class MemoryMutation {
   constructor(
     private readonly repository: MemoryRepo,
     private readonly embeddingService: Embeddings,
@@ -337,4 +337,3 @@ class MemoryMutation {
     return memory
   }
 }
-export { MemoryMutation }

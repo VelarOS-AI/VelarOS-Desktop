@@ -9,7 +9,7 @@ import { memoryRecallTools } from '@velaros/memory-knowledge'
 import { airJellyGatewayClient } from '@velaros/model-runtime'
 
 import { richOutputTools } from '../../../main/tools/collections/richOutput/Collection'
-import { webTools } from '../../../main/tools/collections/richOutput/WebSearch'
+import { webTools } from '../../../main/tools/collections/richOutput/WebSearch.tool'
 // web_search / web_read 移到了独立的 web 类别 (WebSearchTools)，不再属于 richOutputTools；
 // 测试通过 webTools.* 直接引用，保留原有覆盖。
 import {

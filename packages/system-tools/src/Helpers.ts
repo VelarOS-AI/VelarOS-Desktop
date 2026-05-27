@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import type { SystemDevEnvironmentSummary, SystemProjectContextSummary } from '@velaros/core/types'
+import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 import {
   refineContentSearchInput,
   requiredNonNegativeMaxDepth,
@@ -9,8 +10,10 @@ import {
 
 import type { ToolContext } from './Types'
 
+export { refineContentSearchInput }
+
 // get_project_context 的 include 白名单，控制返回摘要中要保留哪些大字段。
-const projectContextIncludeSchema = z.enum([
+export const projectContextIncludeSchema = z.enum([
   'all',
   'project',
   'git',
@@ -25,10 +28,10 @@ const projectContextIncludeSchema = z.enum([
   'suggestedNextStep',
 ])
 
-type ProjectContextInclude = z.infer<typeof projectContextIncludeSchema>
+export type ProjectContextInclude = z.infer<typeof projectContextIncludeSchema>
 
 // summarize_current_dev_environment 的 sections 白名单，避免默认返回过大的运行态摘要。
-const devEnvironmentSectionSchema = z.enum([
+export const devEnvironmentSectionSchema = z.enum([
   'all',
   'headline',
   'project',
@@ -42,7 +45,7 @@ const devEnvironmentSectionSchema = z.enum([
   'nextStep',
 ])
 
-type DevEnvironmentSection = z.infer<typeof devEnvironmentSectionSchema>
+export type DevEnvironmentSection = z.infer<typeof devEnvironmentSectionSchema>
 
 // 开发环境摘要默认只返回最有决策价值的部分：标题、项目、风险和下一步。
 const DEFAULT_DEV_ENVIRONMENT_SECTIONS: DevEnvironmentSection[] = [
@@ -53,78 +56,168 @@ const DEFAULT_DEV_ENVIRONMENT_SECTIONS: DevEnvironmentSection[] = [
 ]
 
 // 项目发现/扫描工具共用的根目录、深度、黑名单与缓存刷新参数。
-const projectDiscoveryScanBaseSchema = {
+export const projectDiscoveryScanBaseSchema = {
   rootPaths: z
     .array(z.string().min(1))
     .max(20)
     .optional()
-    .describe('可选的扫描根目录列表；省略时默认扫描常见开发目录'),
+    .describe(
+      parameterDescription({
+        description: '扫描根目录列表。',
+        usage: ['传本机目录路径；省略时扫描常见开发目录。'],
+      })
+    ),
   maxDepth: z
     .number()
     .int()
     .min(0)
     .max(12)
     .optional()
-    .describe('从扫描根目录向下递归的最大深度'),
+    .describe(
+      parameterDescription({
+        description: '扫描递归深度。',
+        usage: ['从每个 rootPath 向下递归，取值 0 到 12。'],
+      })
+    ),
   excludeNames: z
     .array(z.string().min(1))
     .max(40)
     .optional()
-    .describe('可选的目录名黑名单；这些目录会在扫描时被直接跳过'),
-  refresh: z.boolean().optional().describe('是否忽略短时缓存并强制重新扫描'),
+    .describe(
+      parameterDescription({
+        description: '要跳过的目录名。',
+        usage: ['传目录名而不是路径；扫描时直接跳过。'],
+      })
+    ),
+  refresh: z.boolean().optional().describe(
+    parameterDescription({
+      description: '是否强制刷新扫描结果。',
+      usage: ['需要最新磁盘状态时传 true。'],
+    })
+  ),
 }
 
 /** 项目发现类工具的可选结果上限；不同工具可传入各自的 describe 文案。 */
-function optionalProjectDiscoveryLimit(description: string) {
-  return z.number().int().positive().max(100).optional().describe(description)
+export function optionalProjectDiscoveryLimit(description: string) {
+  return z
+    .number()
+    .int()
+    .positive()
+    .max(100)
+    .optional()
+    .describe(
+      parameterDescription({
+        description,
+        usage: ['用于限制候选项目数量，最大 100。'],
+      })
+    )
 }
 
 // 全局搜索工具共用的基础 schema；路径搜索和内容搜索都会复用这些过滤条件。
-const globalSearchBaseSchema = {
+export const globalSearchBaseSchema = {
   query: z
     .string()
     .min(1)
     .describe(
-      'paths 模式：路径片段关键词（目录/文件名匹配）；content 模式：正文子串或正则。不要把仓库内目录发现误当成 content 搜索——目录名请用 paths 模式，或在当前工作区内使用路径发现能力'
+      parameterDescription({
+        description: '搜索关键词。',
+        usage: ['paths 模式匹配路径片段；content 模式匹配正文子串或正则。'],
+        notes: ['目录名请用 paths 模式。'],
+      })
     ),
   rootPath: z
     .string()
     .optional()
     .describe(
-      '搜索起点：绝对路径，或相对于当前激活工作区的相对路径。省略=从用户主目录开始；搜当前项目务必收窄到仓库根以免 maxDepth 不够扫不到深层路径'
+      parameterDescription({
+        description: '搜索起点。',
+        usage: ['传绝对路径，或相对于当前 active root 的路径。'],
+        notes: ['省略时从用户主目录开始，范围通常较大。'],
+      })
     ),
-  limit: requiredResultLimit(200, '最多返回多少条结果'),
+  limit: requiredResultLimit(
+    200,
+    parameterDescription({
+      description: '最多返回的搜索结果数。',
+      usage: ['用于限制返回体积。'],
+    })
+  ),
   maxDepth: requiredNonNegativeMaxDepth(
     16,
-    '从起点向下的目录递归深度；过小会漏掉深层匹配（如 src/.../pages）。仓库内路径搜索通常 ≥8'
+    parameterDescription({
+      description: '目录递归深度。',
+      usage: ['从 rootPath 向下递归；仓库内路径搜索通常需要 8 或更大。'],
+      notes: ['过小会漏掉深层匹配。'],
+    })
   ),
   entryTypes: z
     .array(z.enum(['file', 'directory']))
     .max(2)
     .optional()
-    .describe('路径搜索时要返回的类型；默认同时返回文件和目录'),
+    .describe(
+      parameterDescription({
+        description: '路径结果类型过滤。',
+        values: ['file：只返回文件。', 'directory：只返回目录。'],
+        usage: ['省略时同时返回文件和目录。'],
+      })
+    ),
   pathMatchMode: z
     .enum(['contains', 'exact', 'fuzzy'])
     .optional()
-    .describe('路径搜索的匹配方式；默认 fuzzy'),
+    .describe(
+      parameterDescription({
+        description: '路径匹配方式。',
+        values: [
+          'contains：路径包含 query。',
+          'exact：路径精确匹配 query。',
+          'fuzzy：按模糊评分匹配路径。',
+        ],
+        usage: ['省略时默认 fuzzy。'],
+      })
+    ),
   extensions: z
     .array(z.string().min(1))
     .max(20)
     .optional()
-    .describe('可选的文件扩展名过滤；对目录结果不生效，例如 ts、tsx、md、py'),
-  caseSensitive: z.boolean().optional().describe('内容搜索时是否区分大小写'),
-  regex: z.boolean().optional().describe('内容搜索时是否把 query 当作正则表达式'),
-  includeHidden: z.boolean().optional().describe('是否搜索隐藏文件和隐藏目录'),
+    .describe(
+      parameterDescription({
+        description: '文件扩展名过滤器。',
+        usage: ['传不带点的扩展名，例如 ts、tsx、md、py。'],
+        notes: ['对目录结果不生效。'],
+      })
+    ),
+  caseSensitive: z.boolean().optional().describe(
+    parameterDescription({
+      description: '内容搜索是否区分大小写。',
+      usage: ['mode=content 时使用。'],
+    })
+  ),
+  regex: z.boolean().optional().describe(
+    parameterDescription({
+      description: '是否把 query 当作正则表达式。',
+      usage: ['mode=content 时使用。'],
+    })
+  ),
+  includeHidden: z.boolean().optional().describe(
+    parameterDescription({
+      description: '是否包含隐藏文件和目录。',
+      usage: ['需要搜索点文件或隐藏目录时传 true。'],
+    })
+  ),
   unrestricted: z
     .boolean()
     .optional()
     .describe(
-      '是否完全放开系统搜索跳过规则；默认 false。开启后会搜索隐藏项、Library、node_modules 等默认跳过目录'
+      parameterDescription({
+        description: '是否放开系统搜索跳过规则。',
+        usage: ['用户明确要求搜索 Library、node_modules 等默认跳过目录时传 true。'],
+        notes: ['可能显著增加搜索成本。'],
+      })
     ),
 }
 
 // 构建系统能力概览；compact 模式只保留用户最常需要看的工作区和能力位。
-function buildSystemOverview(ctx: ToolContext, compact: boolean) {
+export function buildSystemOverview(ctx: ToolContext, compact: boolean) {
   const overview = ctx.system.getOverview()
   // capabilities 是从 provider 能力反推的统一布尔摘要，调用方不需要理解 provider 细节。
   const capabilities = {
@@ -170,7 +263,7 @@ function buildSystemOverview(ctx: ToolContext, compact: boolean) {
 }
 
 // 根据 include 白名单裁剪项目上下文摘要，避免把 Git、命令历史和端口信息一次全塞回去。
-function filterProjectContextSummary(
+export function filterProjectContextSummary(
   summary: SystemProjectContextSummary,
   include?: ProjectContextInclude[]
 ): SystemProjectContextSummary | Partial<SystemProjectContextSummary> {
@@ -202,7 +295,7 @@ function filterProjectContextSummary(
 }
 
 // 按 sections 裁剪开发环境摘要；这个摘要可能包含进程、端口、日志等较重字段。
-function filterDevEnvironmentSummary(
+export function filterDevEnvironmentSummary(
   summary: SystemDevEnvironmentSummary,
   sections?: DevEnvironmentSection[]
 ): Partial<SystemDevEnvironmentSummary> & {
@@ -242,16 +335,3 @@ function filterDevEnvironmentSummary(
 
   return output
 }
-
-export {
-  buildSystemOverview,
-  devEnvironmentSectionSchema,
-  filterDevEnvironmentSummary,
-  filterProjectContextSummary,
-  globalSearchBaseSchema,
-  optionalProjectDiscoveryLimit,
-  projectContextIncludeSchema,
-  projectDiscoveryScanBaseSchema,
-  refineContentSearchInput,
-}
-export type { DevEnvironmentSection, ProjectContextInclude }

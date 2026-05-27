@@ -28,7 +28,7 @@ export interface MemoryVectorMatch {
  * 负责把领域 chunk 转成 LanceDB 行、拼接 LanceDB where/delete 条件，
  * 并把搜索结果中的动态字段解析回稳定结构。
  */
-class MemoryVectorQuery {
+export class MemoryVectorQuery {
   /** 将 chunk 元数据和 embedding 向量转换成 LanceDB 可写入行。 */
   public buildChunkRows(memory: MemoryRecord, chunks: MemoryChunkRecord[]): MemoryVectorRow[] {
     return (
@@ -98,4 +98,3 @@ class MemoryVectorQuery {
 }
 
 
-export { MemoryVectorQuery as MemoryVectorHelper,MemoryVectorQuery }

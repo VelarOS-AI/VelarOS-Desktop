@@ -21,7 +21,7 @@ import { DesktopPromptFeaturePolicy } from '../agent/PromptFeaturePolicy'
 
 import type { ToolProvider, ToolRegistration } from './Provider'
 import { describeProvider } from './Provider'
-import { structureToolDescriptionForModel } from './ToolDescription'
+import { isStructuredToolDescription } from './ToolDescription'
 import type { ToolCategoryId, ToolContext, ToolPermission, VelaTool } from './ToolTypes'
 
 type AnyVelaTool = VelaTool<any>
@@ -426,10 +426,12 @@ class ToolRegistry {
   }
 
   private structureDescription(categoryId: ToolCategoryId, description: string): string {
-    return structureToolDescriptionForModel({
-      categoryId,
-      description,
-    })
+    const structuredDescription = description.trim()
+    if (!isStructuredToolDescription(structuredDescription)) {
+      throw new Error(`Tool descriptor in category ${categoryId} is not fully structured`)
+    }
+
+    return structuredDescription
   }
 
   private structureDescriptorDescription(descriptor: ToolDescriptor): ToolDescriptor {

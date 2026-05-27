@@ -1,12 +1,12 @@
 import type { BrowserRecipeSkeleton } from '@velaros/core/types'
 
 /** 把未知错误转换成稳定字符串，用于 run/snapshot skippedReason。 */
-function getErrorMessage(error: unknown): string {
+export function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
 /** 构建 recipe run 相关 artifact 名称。 */
-function buildRecipeRunArtifactName(
+export function buildRecipeRunArtifactName(
   recipe: BrowserRecipeSkeleton,
   runName: string | undefined,
   startedAt: number,
@@ -17,4 +17,3 @@ function buildRecipeRunArtifactName(
   return `${baseName}-${suffix}`
 }
 
-export { buildRecipeRunArtifactName, getErrorMessage }

@@ -1,8 +1,8 @@
 import { structureToolDescriptionsForCategory } from '@velaros/core/utils/ToolDescription'
 
-import { knowledgeTools as rawKnowledgeTools } from './KnowledgeTools'
-import { memoryTools as rawMemoryTools } from './MemoryTools'
-import { memoryRecallTools as rawMemoryRecallTools } from './RecallTools'
+import { knowledgeTools as rawKnowledgeTools } from './Knowledge.tool'
+import { memoryTools as rawMemoryTools } from './Memory.tool'
+import { memoryRecallTools as rawMemoryRecallTools } from './Recall.tool'
 
 export * from './knowledge/domain'
 export * from './knowledge/storage'

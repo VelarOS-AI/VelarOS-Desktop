@@ -87,7 +87,7 @@ type BrowserRecipeRunArtifactFields = Pick<
 >
 
 /** 根据执行计划和步骤结果生成可持久化 run record。 */
-function buildBrowserRecipeRunRecord(input: {
+export function buildBrowserRecipeRunRecord(input: {
   recipePath: string
   recipe: BrowserRecipeSkeleton
   dryRun: boolean
@@ -142,7 +142,7 @@ function buildBrowserRecipeRunRecord(input: {
 }
 
 /** 按策略写入 runs/ run record；可能因 dryRun、显式关闭或跨源而跳过。 */
-async function writeBrowserRecipeRunRecord(input: {
+export async function writeBrowserRecipeRunRecord(input: {
   ctx: ToolContext
   recipe: BrowserRecipeSkeleton
   runRecord: BrowserRecipeRunRecordArtifact
@@ -203,5 +203,4 @@ async function writeBrowserRecipeRunRecord(input: {
   }
 }
 
-export { buildBrowserRecipeRunRecord, writeBrowserRecipeRunRecord }
 export type { BrowserRecipeRunRecordArtifact, BrowserRecipeRunSnapshotArtifacts }

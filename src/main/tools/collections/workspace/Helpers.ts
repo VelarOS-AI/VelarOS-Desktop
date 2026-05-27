@@ -8,7 +8,7 @@ import type { VelaTool, WorkspaceAuthorizationDecision } from './Types'
 type CodingToolContext = Parameters<VelaTool<Record<string, never>>['execute']>[1]
 
 /** 在可选 cwd 下执行工作区操作；未传 cwd 时使用当前 active root。 */
-async function runWithDirectory<T>(
+export async function runWithDirectory<T>(
   ctx: CodingToolContext,
   cwd: string | undefined,
   action: () => Promise<T>
@@ -42,7 +42,7 @@ async function runWithDirectory<T>(
 }
 
 /** 工作区写操作被拒绝时的统一工具返回结构。 */
-function buildWorkspaceMutationSkippedResult(
+export function buildWorkspaceMutationSkippedResult(
   authorization: WorkspaceAuthorizationDecision
 ): Record<string, unknown> {
   return {
@@ -57,7 +57,7 @@ function buildWorkspaceMutationSkippedResult(
 }
 
 /** 写入/删除/移动前统一请求工作区授权。 */
-async function prepareWorkspaceMutation(
+export async function prepareWorkspaceMutation(
   ctx: CodingToolContext,
   input: {
     cwd?: string
@@ -102,14 +102,7 @@ function isSessionWorkspaceActive(ctx: CodingToolContext): boolean {
 }
 
 /** session 临时工作区通常没有 Git 边界，因此隐藏 Git 类工具。 */
-function isGitToolAvailable(ctx: CodingToolContext): boolean {
+export function isGitToolAvailable(ctx: CodingToolContext): boolean {
   return !isSessionWorkspaceActive(ctx)
 }
 
-export {
-  buildWorkspaceMutationSkippedResult,
-  isGitToolAvailable,
-  prepareWorkspaceMutation,
-  runWithDirectory,
-}
-export type { CodingToolContext }

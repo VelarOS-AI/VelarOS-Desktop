@@ -4,7 +4,7 @@ import { test } from 'bun:test'
 
 import '../../../shared/extensions'
 
-import { widgetTools } from '../../../main/tools/collections/Widget'
+import { widgetTools } from '../../../main/tools/collections/Widget.tool'
 
 test('visualize_read_me returns selected widget guidance', async () => {
   const result = await widgetTools.visualize_read_me.execute({ modules: ['diagram', 'chart'] }, {

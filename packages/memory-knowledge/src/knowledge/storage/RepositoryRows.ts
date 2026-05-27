@@ -90,7 +90,7 @@ export interface KnowledgeTextSearchRow {
  *
  * 负责数据库行映射、JSON 容错解析、FTS 查询清洗和文件索引统计构造。
  */
-class KnowledgeRows {
+export class KnowledgeRows {
   /** 序列化 JSON 字段。 */
   public serializeJson(value: unknown): string {
     return JSON.stringify(value)
@@ -201,4 +201,3 @@ class KnowledgeRows {
 }
 
 
-export { KnowledgeRows as KnowledgeRepositoryHelper,KnowledgeRows }

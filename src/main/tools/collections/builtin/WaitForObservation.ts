@@ -14,50 +14,88 @@ import type {
 } from '@shared/types'
 
 import {
+  renderParameterDescription as parameterDescription,
   structureToolDescriptionForModel as toolDescription,
 } from '../../ToolDescription'
 import type { ToolContext, VelaTool } from '../../ToolTypes'
 
-const DEFAULT_TIMEOUT_MS = 10_000
-const DEFAULT_INTERVAL_MS = 1_000
-const MAX_TIMEOUT_MS = 120_000
-const MAX_INTERVAL_MS = 30_000
-const HTTP_REQUEST_TIMEOUT_MS = 5_000
-const TEXT_EXCERPT_CHARS = 500
+export const DEFAULT_TIMEOUT_MS = 10_000
+export const DEFAULT_INTERVAL_MS = 1_000
+export const MAX_TIMEOUT_MS = 120_000
+export const MAX_INTERVAL_MS = 30_000
+export const HTTP_REQUEST_TIMEOUT_MS = 5_000
+export const TEXT_EXCERPT_CHARS = 500
 
-const durationTargetSchema = z.object({
+export const durationTargetSchema = z.object({
   kind: z
     .literal('duration')
-    .describe('Wait for the duration without checking an external target.'),
+    .describe(
+      parameterDescription({
+        description: '仅等待指定时长，不检查外部目标。',
+      })
+    ),
 })
 
-const backgroundTaskTargetSchema = z.object({
+export const backgroundTaskTargetSchema = z.object({
   kind: z.literal('background_task'),
-  taskId: z.string().min(1).max(160).describe('Background task id or command run id.'),
+  taskId: z.string().min(1).max(160).describe(
+    parameterDescription({
+      description: '后台任务 id 或命令运行 id。',
+    })
+  ),
   expected: z
     .enum(['running', 'exited', 'output_includes'])
     .optional()
-    .describe('Condition to observe. Defaults to exited unless textIncludes is provided.'),
+    .describe(
+      parameterDescription({
+        description: '要观察的后台任务条件。',
+        values: [
+          'running：任务仍在运行。',
+          'exited：任务已退出。',
+          'output_includes：近期输出包含 textIncludes。',
+        ],
+        notes: ['提供 textIncludes 时默认 output_includes，否则默认 exited。'],
+      })
+    ),
   textIncludes: z
     .string()
     .min(1)
     .max(500)
     .optional()
     .describe(
-      'Text that must appear in recent background output when expected is output_includes.'
+      parameterDescription({
+        description: '近期后台输出必须包含的文本。',
+        usage: ['expected=output_includes 时使用。'],
+      })
     ),
 })
 
-const commandRunTargetSchema = z.object({
+export const commandRunTargetSchema = z.object({
   kind: z.literal('command_run'),
-  runId: z.string().min(1).max(160).describe('Command run id from command_runs.'),
+  runId: z.string().min(1).max(160).describe(
+    parameterDescription({
+      description: 'command_runs 返回的命令运行 id。',
+    })
+  ),
   expected: z
     .enum(['running', 'finished', 'passed', 'failed', 'timed-out'])
     .optional()
-    .describe('Command status to observe. Defaults to finished.'),
+    .describe(
+      parameterDescription({
+        description: '要观察的命令状态。',
+        values: [
+          'running：仍在运行。',
+          'finished：已结束。',
+          'passed：成功结束。',
+          'failed：失败结束。',
+          'timed-out：超时结束。',
+        ],
+        notes: ['默认 finished。'],
+      })
+    ),
 })
 
-const portTargetSchema = z.object({
+export const portTargetSchema = z.object({
   kind: z.literal('port'),
   port: z.number().int().min(1).max(65_535),
   host: z
@@ -65,11 +103,21 @@ const portTargetSchema = z.object({
     .min(1)
     .max(120)
     .optional()
-    .describe('Optional local address to match, such as 127.0.0.1.'),
-  expected: z.enum(['open', 'closed']).describe('Whether the local port should be open or closed.'),
+    .describe(
+      parameterDescription({
+        description: '可选的本地地址匹配条件。',
+        notes: ['例如 127.0.0.1。'],
+      })
+    ),
+  expected: z.enum(['open', 'closed']).describe(
+    parameterDescription({
+      description: '本地端口期望状态。',
+      values: ['open：端口已开放。', 'closed：端口已关闭。'],
+    })
+  ),
 })
 
-const httpTargetSchema = z.object({
+export const httpTargetSchema = z.object({
   kind: z.literal('http'),
   url: z.string().url().max(2_000),
   expectedStatus: z.number().int().min(100).max(599).optional(),
@@ -78,44 +126,80 @@ const httpTargetSchema = z.object({
     .min(1)
     .max(500)
     .optional()
-    .describe('Text that must appear in the HTTP response body.'),
+    .describe(
+      parameterDescription({
+        description: 'HTTP 响应正文中必须出现的文本。',
+      })
+    ),
 })
 
-const fileTargetSchema = z.object({
+export const fileTargetSchema = z.object({
   kind: z.literal('file'),
   path: z
     .string()
     .min(1)
     .max(1_000)
-    .describe('Workspace-relative path, or an absolute path inside the current workspace root.'),
-  expected: z.enum(['exists', 'modified']),
+    .describe(
+      parameterDescription({
+        description: '要观察的文件路径。',
+        usage: ['传工作区相对路径，或当前工作区 root 内的绝对路径。'],
+      })
+    ),
+  expected: z.enum(['exists', 'modified']).describe(
+    parameterDescription({
+      description: '文件期望状态。',
+      values: ['exists：文件存在。', 'modified：文件在基线时间之后被修改。'],
+    })
+  ),
   sinceMtimeMs: z
     .number()
     .finite()
     .nonnegative()
     .optional()
     .describe(
-      'Modification timestamp baseline for expected=modified. Defaults to wait start time.'
+      parameterDescription({
+        description: 'expected=modified 的修改时间基线。',
+        notes: ['默认等待开始时间。'],
+      })
     ),
 })
 
-const browserPageTargetSchema = z.object({
+export const browserPageTargetSchema = z.object({
   kind: z.literal('browser_page'),
-  expected: z.enum(['loaded', 'url_changed', 'text_visible']),
+  expected: z.enum(['loaded', 'url_changed', 'text_visible']).describe(
+    parameterDescription({
+      description: '浏览器页面期望状态。',
+      values: [
+        'loaded：页面完成加载。',
+        'url_changed：URL 相对基线发生变化。',
+        'text_visible：指定文本可见。',
+      ],
+    })
+  ),
   previousUrl: z
     .string()
     .max(2_000)
     .optional()
-    .describe('Baseline URL for expected=url_changed. Defaults to the first observed URL.'),
+    .describe(
+      parameterDescription({
+        description: 'expected=url_changed 的基线 URL。',
+        notes: ['默认第一次观察到的 URL。'],
+      })
+    ),
   text: z
     .string()
     .min(1)
     .max(500)
     .optional()
-    .describe('Visible text to wait for when expected=text_visible.'),
+    .describe(
+      parameterDescription({
+        description: '要等待可见的文本。',
+        usage: ['expected=text_visible 时使用。'],
+      })
+    ),
 })
 
-const waitTargetSchema = z.discriminatedUnion('kind', [
+export const waitTargetSchema = z.discriminatedUnion('kind', [
   durationTargetSchema,
   backgroundTaskTargetSchema,
   commandRunTargetSchema,
@@ -125,40 +209,55 @@ const waitTargetSchema = z.discriminatedUnion('kind', [
   browserPageTargetSchema,
 ])
 
-const waitForObservationSchema = z.object({
+export const waitForObservationSchema = z.object({
   reason: z
     .string()
     .min(1)
     .max(500)
-    .describe('Why the agent needs to wait. This is shown in diagnostics and should be specific.'),
+    .describe(
+      parameterDescription({
+        description: '为什么需要等待。',
+        notes: ['会显示在诊断信息中，应保持具体。'],
+      })
+    ),
   timeoutMs: z
     .number()
     .int()
     .min(1)
     .max(MAX_TIMEOUT_MS)
     .optional()
-    .describe(`Maximum time to wait. Defaults to ${DEFAULT_TIMEOUT_MS}ms.`),
+    .describe(
+      parameterDescription({
+        description: '最长等待时间。',
+        notes: [`默认 ${DEFAULT_TIMEOUT_MS}ms。`],
+      })
+    ),
   intervalMs: z
     .number()
     .int()
     .min(1)
     .max(MAX_INTERVAL_MS)
     .optional()
-    .describe(`Polling interval. Defaults to ${DEFAULT_INTERVAL_MS}ms.`),
+    .describe(
+      parameterDescription({
+        description: '轮询间隔。',
+        notes: [`默认 ${DEFAULT_INTERVAL_MS}ms。`],
+      })
+    ),
   target: waitTargetSchema,
 })
 
-type WaitForObservationInput = z.infer<typeof waitForObservationSchema>
-type WaitTarget = WaitForObservationInput['target']
+export type WaitForObservationInput = z.infer<typeof waitForObservationSchema>
+export type WaitTarget = WaitForObservationInput['target']
 
-interface Observation {
+export interface Observation {
   kind: WaitTarget['kind']
   matched: boolean
   summary: string
   evidence: Nullable<Record<string, unknown>>
 }
 
-interface WaitForObservationResult {
+export interface WaitForObservationResult {
   status: 'observed' | 'timeout' | 'aborted'
   elapsedMs: number
   attempts: number
@@ -168,87 +267,9 @@ interface WaitForObservationResult {
   nextSuggestedAction: Nullable<string>
 }
 
-type Observer = () => Promise<Observation>
+export type Observer = () => Promise<Observation>
 
-const waitForObservation: VelaTool<WaitForObservationInput> = {
-  description: toolDescription({
-    categoryId: 'general',
-    description:
-      '等待一个短时可观察条件，然后把最新证据返回给模型继续决策。' +
-      '用于 dev server 启动、后台任务输出、端口开放、HTTP 就绪、文件变化或浏览器页面稳定等场景；' +
-      '不要用它创建定时任务或长期自动化。等待必须有明确 reason、timeout 和可观察目标。',
-  }),
-  schema: waitForObservationSchema,
-  permissions: [],
-  isConcurrencySafe: () => false,
-  execute: async (input, ctx): Promise<WaitForObservationResult> => {
-    const timeoutMs = input.timeoutMs ?? DEFAULT_TIMEOUT_MS
-    const intervalMs = input.intervalMs ?? DEFAULT_INTERVAL_MS
-    const startedAt = Date.now()
-    const deadline = startedAt + timeoutMs
-    const timers = new TimerScope({ name: 'wait_for_observation' })
-    let attempts = 0
-    let lastObservation = buildInitialObservation(input.target)
-
-    try {
-      ctx.abortSignal.throwIfAborted()
-
-      if (input.target.kind === 'duration') {
-        attempts = 1
-        await timers.sleep(timeoutMs, {
-          signal: ctx.abortSignal,
-          label: 'wait_for_observation.duration',
-          unref: true,
-        })
-        lastObservation = {
-          kind: 'duration',
-          matched: true,
-          summary: `Waited for ${timeoutMs}ms.`,
-          evidence: null,
-        }
-        return buildResult('observed', input, startedAt, attempts, lastObservation)
-      }
-
-      const observe = createObserver(input.target, ctx, startedAt)
-
-      while (Date.now() <= deadline) {
-        ctx.abortSignal.throwIfAborted()
-        attempts += 1
-        lastObservation = await observe()
-
-        if (lastObservation.matched) {
-          return buildResult('observed', input, startedAt, attempts, lastObservation)
-        }
-
-        const remainingMs = deadline - Date.now()
-        if (remainingMs <= 0) {
-          break
-        }
-
-        await timers.sleep(Math.min(intervalMs, remainingMs), {
-          signal: ctx.abortSignal,
-          label: 'wait_for_observation.poll',
-          unref: true,
-        })
-      }
-
-      return buildResult('timeout', input, startedAt, attempts, lastObservation)
-    } catch (error) {
-      if (isAbortError(error)) {
-        return buildResult('aborted', input, startedAt, attempts, {
-          ...lastObservation,
-          summary: 'Wait was aborted before the observation condition matched.',
-        })
-      }
-
-      throw error
-    } finally {
-      timers.dispose()
-    }
-  },
-}
-
-function buildResult(
+export function buildResult(
   status: WaitForObservationResult['status'],
   input: WaitForObservationInput,
   startedAt: number,
@@ -266,7 +287,7 @@ function buildResult(
   }
 }
 
-function buildNextSuggestedAction(
+export function buildNextSuggestedAction(
   status: WaitForObservationResult['status'],
   observation: Observation
 ): Nullable<string> {
@@ -281,7 +302,7 @@ function buildNextSuggestedAction(
   return null
 }
 
-function buildInitialObservation(target: WaitTarget): Observation {
+export function buildInitialObservation(target: WaitTarget): Observation {
   return {
     kind: target.kind,
     matched: false,
@@ -290,7 +311,7 @@ function buildInitialObservation(target: WaitTarget): Observation {
   }
 }
 
-function createObserver(target: WaitTarget, ctx: ToolContext, startedAt: number): Observer {
+export function createObserver(target: WaitTarget, ctx: ToolContext, startedAt: number): Observer {
   switch (target.kind) {
     case 'duration':
       return async () => ({
@@ -314,7 +335,7 @@ function createObserver(target: WaitTarget, ctx: ToolContext, startedAt: number)
   }
 }
 
-async function observeBackgroundTask(
+export async function observeBackgroundTask(
   target: Extract<WaitTarget, { kind: 'background_task' }>,
   ctx: ToolContext
 ): Promise<Observation> {
@@ -348,7 +369,7 @@ async function observeBackgroundTask(
   }
 }
 
-function buildBackgroundTaskMissSummary(
+export function buildBackgroundTaskMissSummary(
   target: Extract<WaitTarget, { kind: 'background_task' }>,
   task: SystemBackgroundTaskRecord,
   expected: 'running' | 'exited' | 'output_includes'
@@ -360,7 +381,7 @@ function buildBackgroundTaskMissSummary(
   return `Background task ${target.taskId} is ${task.status}; waiting for ${expected}.`
 }
 
-function backgroundTaskEvidence(task: SystemBackgroundTaskRecord): Record<string, unknown> {
+export function backgroundTaskEvidence(task: SystemBackgroundTaskRecord): Record<string, unknown> {
   return {
     id: task.id,
     runId: task.runId,
@@ -376,7 +397,7 @@ function backgroundTaskEvidence(task: SystemBackgroundTaskRecord): Record<string
   }
 }
 
-async function observeCommandRun(
+export async function observeCommandRun(
   target: Extract<WaitTarget, { kind: 'command_run' }>,
   ctx: ToolContext
 ): Promise<Observation> {
@@ -408,7 +429,7 @@ async function observeCommandRun(
   }
 }
 
-function commandRunEvidence(run: SystemCommandRunRecord): Record<string, unknown> {
+export function commandRunEvidence(run: SystemCommandRunRecord): Record<string, unknown> {
   return {
     id: run.id,
     scope: run.scope,
@@ -428,7 +449,7 @@ function commandRunEvidence(run: SystemCommandRunRecord): Record<string, unknown
   }
 }
 
-async function observePort(
+export async function observePort(
   target: Extract<WaitTarget, { kind: 'port' }>,
   ctx: ToolContext
 ): Promise<Observation> {
@@ -457,7 +478,7 @@ async function observePort(
   }
 }
 
-function portEvidence(port: SystemOpenPortInfo): Record<string, unknown> {
+export function portEvidence(port: SystemOpenPortInfo): Record<string, unknown> {
   return {
     port: port.port,
     protocol: port.protocol,
@@ -470,7 +491,7 @@ function portEvidence(port: SystemOpenPortInfo): Record<string, unknown> {
   }
 }
 
-async function observeHttp(
+export async function observeHttp(
   target: Extract<WaitTarget, { kind: 'http' }>,
   ctx: ToolContext
 ): Promise<Observation> {
@@ -524,7 +545,7 @@ async function observeHttp(
   }
 }
 
-function buildHttpMissSummary(
+export function buildHttpMissSummary(
   target: Extract<WaitTarget, { kind: 'http' }>,
   status: number,
   statusMatched: boolean,
@@ -541,7 +562,7 @@ function buildHttpMissSummary(
   return `HTTP ${target.url} did not match yet.`
 }
 
-async function observeFile(
+export async function observeFile(
   target: Extract<WaitTarget, { kind: 'file' }>,
   ctx: ToolContext,
   startedAt: number
@@ -581,7 +602,7 @@ async function observeFile(
   }
 }
 
-function createBrowserPageObserver(
+export function createBrowserPageObserver(
   target: Extract<WaitTarget, { kind: 'browser_page' }>,
   ctx: ToolContext
 ): Observer {
@@ -651,7 +672,7 @@ function createBrowserPageObserver(
   }
 }
 
-function requireWorkspaceRoot(ctx: ToolContext): string {
+export function requireWorkspaceRoot(ctx: ToolContext): string {
   if (!ctx.hasWorkspaceRoot()) {
     throw new AppError('VALIDATION', 'File observation requires an active workspace root.')
   }
@@ -659,7 +680,7 @@ function requireWorkspaceRoot(ctx: ToolContext): string {
   return ctx.workspace.getRootPath()
 }
 
-function resolveWorkspaceFilePath(rootPath: string, inputPath: string): string {
+export function resolveWorkspaceFilePath(rootPath: string, inputPath: string): string {
   const filePath = isAbsolute(inputPath) ? resolve(inputPath) : resolve(rootPath, inputPath)
   if (!isPathInsideRoot(rootPath, filePath)) {
     throw new AppError('PERMISSION', `File observation path is outside the workspace: ${inputPath}`)
@@ -668,7 +689,7 @@ function resolveWorkspaceFilePath(rootPath: string, inputPath: string): string {
   return filePath
 }
 
-function buildTextExcerpt(text: string, needle: string): string {
+export function buildTextExcerpt(text: string, needle: string): string {
   const index = text.indexOf(needle)
   if (index < 0) {
     return text.slice(0, TEXT_EXCERPT_CHARS)
@@ -678,13 +699,11 @@ function buildTextExcerpt(text: string, needle: string): string {
   return text.slice(start, start + TEXT_EXCERPT_CHARS)
 }
 
-function isAbortError(error: unknown): boolean {
+export function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === 'AbortError'
 }
 
-function errorMessage(error: unknown): string {
+export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-export { waitForObservation }
-export type { WaitForObservationInput, WaitForObservationResult }

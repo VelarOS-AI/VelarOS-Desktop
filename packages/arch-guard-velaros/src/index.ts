@@ -202,6 +202,7 @@ export {
   modelProviderBindings,
   rendererStyles,
   sharedCoreSingleSource,
+  toolFileBoundaries,
 } from './checks/architecture'
 export {
   VelarosAliases,

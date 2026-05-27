@@ -296,5 +296,4 @@ class KnowledgeChunks {
   }
 }
 
-export { KnowledgeChunks }
 export { KnowledgeChunks as KnowledgeChunkBuilder }

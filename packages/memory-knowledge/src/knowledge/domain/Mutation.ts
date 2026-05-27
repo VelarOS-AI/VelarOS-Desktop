@@ -21,7 +21,7 @@ const log = logRuntime.tag('KnowledgeMutation')
  * 负责校验知识文档、生成 chunk、调用 embedding、同步 SQLite 和 LanceDB。
  * 这层只处理单篇文档，工作区扫描和候选选择由 KnowledgeIngestion 负责。
  */
-class KnowledgeMutation {
+export class KnowledgeMutation {
   constructor(
     private readonly repository: KnowledgeRepo,
     private readonly embeddingService: Embeddings,
@@ -279,4 +279,3 @@ class KnowledgeMutation {
   }
 }
 
-export { KnowledgeMutation }

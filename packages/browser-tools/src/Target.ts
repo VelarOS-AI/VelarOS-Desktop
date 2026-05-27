@@ -7,7 +7,7 @@ import type { BrowserElementTargetHint } from '@velaros/core/types'
  *
  * target 通常来自 inspect/query 返回结果，后续交互工具用它定位元素。
  */
-const browserTargetHintSchema = z
+export const browserTargetHintSchema = z
   .object({
     /** 优先使用的 CSS selector。 */
     css: z.string().min(1).nullable().optional(),
@@ -33,10 +33,10 @@ const browserTargetHintSchema = z
     }
   })
 
-type BrowserTargetHintInput = z.infer<typeof browserTargetHintSchema>
+export type BrowserTargetHintInput = z.infer<typeof browserTargetHintSchema>
 
 /** 把外部输入归一化成 runtime 统一使用的 target hint。 */
-function normalizeBrowserTargetHint(target: BrowserTargetHintInput): BrowserElementTargetHint {
+export function normalizeBrowserTargetHint(target: BrowserTargetHintInput): BrowserElementTargetHint {
   return {
     css: (toNullable(target.css)),
     role: (toNullable(target.role)),
@@ -46,5 +46,3 @@ function normalizeBrowserTargetHint(target: BrowserTargetHintInput): BrowserElem
   }
 }
 
-export { browserTargetHintSchema, normalizeBrowserTargetHint }
-export type { BrowserTargetHintInput }

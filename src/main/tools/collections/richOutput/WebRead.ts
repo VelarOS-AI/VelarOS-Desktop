@@ -100,7 +100,7 @@ async function fetchUrlPlainText(url: string, signal?: AbortSignal): Promise<str
 }
 
 /** 确保缓存 source 已加载完整正文和 chunk。 */
-async function loadFullSourceContent(
+export async function loadFullSourceContent(
   cached: CachedSource,
   signal?: AbortSignal
 ): Promise<void> {
@@ -142,4 +142,3 @@ function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === 'AbortError'
 }
 
-export { loadFullSourceContent }

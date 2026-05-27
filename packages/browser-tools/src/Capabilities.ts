@@ -1,6 +1,6 @@
 import type { ToolCapabilitySchema } from '@velaros/core/types'
 
-const BrowserObserveCapability = {
+export const BrowserObserveCapability = {
   effectKind: 'browser',
   readScopes: ['browser'],
   browserAccess: 'observe',
@@ -10,7 +10,7 @@ const BrowserObserveCapability = {
   reason: 'browser page observation',
 } satisfies ToolCapabilitySchema
 
-const BrowserControlCapability = {
+export const BrowserControlCapability = {
   effectKind: 'browser',
   readScopes: ['browser'],
   writeScopes: ['browser'],
@@ -22,7 +22,7 @@ const BrowserControlCapability = {
   reason: 'browser page control',
 } satisfies ToolCapabilitySchema
 
-const BrowserArtifactReadCapability = {
+export const BrowserArtifactReadCapability = {
   effectKind: 'browser',
   readScopes: ['browser'],
   filesystem: { read: 'browser', write: 'none' },
@@ -33,7 +33,7 @@ const BrowserArtifactReadCapability = {
   reason: 'browser workspace artifact read',
 } satisfies ToolCapabilitySchema
 
-const BrowserArtifactWriteCapability = {
+export const BrowserArtifactWriteCapability = {
   effectKind: 'browser',
   readScopes: ['browser'],
   writeScopes: ['browser'],
@@ -46,7 +46,7 @@ const BrowserArtifactWriteCapability = {
   reason: 'browser workspace artifact write',
 } satisfies ToolCapabilitySchema
 
-const BrowserSessionCapability = {
+export const BrowserSessionCapability = {
   effectKind: 'browser',
   readScopes: ['browser', 'system'],
   writeScopes: ['browser'],
@@ -59,10 +59,3 @@ const BrowserSessionCapability = {
   reason: 'browser session management',
 } satisfies ToolCapabilitySchema
 
-export {
-  BrowserArtifactReadCapability,
-  BrowserArtifactWriteCapability,
-  BrowserControlCapability,
-  BrowserObserveCapability,
-  BrowserSessionCapability,
-}

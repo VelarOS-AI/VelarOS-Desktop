@@ -11,6 +11,7 @@ import { z } from 'zod'
 
 import { AppError } from '@velaros/core/error'
 import {
+  renderParameterDescription as parameterDescription,
   structureToolDescriptionForModel as toolDescription,
 } from '@velaros/core/utils/ToolDescription'
 
@@ -112,13 +113,13 @@ export type CreatePresentationInput = {
 // ─── Zod schema ────────────────────────────────────────────────────────────────
 
 /** PPT 富文本 schema。 */
-const pptTextPropsSchema = z.object({
+export const pptTextPropsSchema = z.object({
   text: z.string(),
   options: z.record(z.string(), z.any()).optional(),
 })
 
 /** 幻灯片元素 schema。 */
-const pptElementSchema = z.discriminatedUnion('kind', [
+export const pptElementSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('text'),
     value: z.union([z.string(), z.array(pptTextPropsSchema)]),
@@ -169,7 +170,7 @@ const pptElementSchema = z.discriminatedUnion('kind', [
 ])
 
 /** 支持结构化 slides 或直接传 Markdown/纯文本。 */
-const presentationSlidesInputSchema = z
+export const presentationSlidesInputSchema = z
   .union([
     z
       .array(
@@ -185,20 +186,59 @@ const presentationSlidesInputSchema = z
       .string()
       .min(1)
       .max(1_000_000)
-      .describe('大段 Markdown 或纯文本内容；工具会自动转为简单标题/正文幻灯片。'),
+      .describe(
+        parameterDescription({
+          description: '大段 Markdown 或纯文本内容。',
+          notes: ['工具会自动转为简单标题/正文幻灯片。'],
+        })
+      ),
   ])
-  .describe('PPT 幻灯片。可传结构化 slides 数组，也可直接传大段 Markdown/纯文本字符串。')
+  .describe(
+    parameterDescription({
+      description: 'PPT 幻灯片输入。',
+      values: [
+        '结构化 slides 数组：完整控制元素和布局。',
+        '字符串：按 Markdown 或纯文本自动拆页。',
+      ],
+    })
+  )
 
 /** create_presentation 完整输入 schema。 */
-const createPresentationSchema = z
+export const createPresentationSchema = z
   .object({
     cwd: z.string().optional(),
     outputPath: outputPathSchema,
     title: z.string().min(1).max(200).optional(),
     author: z.string().min(1).max(120).optional(),
-    layout: z.enum(['LAYOUT_4x3', 'LAYOUT_16x9', 'LAYOUT_16x10', 'LAYOUT_WIDE']).optional(),
+    layout: z
+      .enum(['LAYOUT_4x3', 'LAYOUT_16x9', 'LAYOUT_16x10', 'LAYOUT_WIDE'])
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '演示文稿页面比例。',
+          values: [
+            'LAYOUT_4x3：标准 4:3。',
+            'LAYOUT_16x9：宽屏 16:9。',
+            'LAYOUT_16x10：宽屏 16:10。',
+            'LAYOUT_WIDE：pptxgenjs 宽屏布局。',
+          ],
+        })
+      ),
     rtlMode: z.boolean().optional(),
-    template: z.enum(['modern', 'consulting', 'academic', 'minimal']).optional(),
+    template: z
+      .enum(['modern', 'consulting', 'academic', 'minimal'])
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '自动排版模板。',
+          values: [
+            'modern：现代演示风格。',
+            'consulting：咨询汇报风格。',
+            'academic：学术表达风格。',
+            'minimal：极简文档风格。',
+          ],
+        })
+      ),
     theme: z.record(z.string(), z.any()).optional(),
     slides: presentationSlidesInputSchema.optional(),
     content: z
@@ -206,7 +246,12 @@ const createPresentationSchema = z
       .min(1)
       .max(1_000_000)
       .optional()
-      .describe('大段 Markdown 或纯文本内容；当不需要精细结构化 slides 时使用。'),
+      .describe(
+        parameterDescription({
+          description: '大段 Markdown 或纯文本内容。',
+          usage: ['不需要精细结构化 slides 时使用。'],
+        })
+      ),
     overwrite: z.boolean().optional(),
   })
   .refine((input) => isPresent(input.slides) || isNonBlankString(input.content), {
@@ -214,21 +259,39 @@ const createPresentationSchema = z
     message: 'slides 或 content 至少提供一个。',
   })
 
-const createPresentationPresetSchema = z.object({
+export const createPresentationPresetSchema = z.object({
   outputPath: outputPathSchema,
   title: z.string().min(1).max(200).optional(),
   content: z
     .string()
     .min(1)
     .max(1_000_000)
-    .describe('Markdown 或纯文本；# 标题和 --- 会自动拆成幻灯片。'),
-  template: z.enum(['modern', 'consulting', 'academic', 'minimal']).optional(),
+    .describe(
+      parameterDescription({
+        description: 'Markdown 或纯文本内容。',
+        notes: ['# 标题和 --- 会自动拆成幻灯片。'],
+      })
+    ),
+  template: z
+    .enum(['modern', 'consulting', 'academic', 'minimal'])
+    .optional()
+    .describe(
+      parameterDescription({
+        description: '自动排版模板。',
+        values: [
+          'modern：现代演示风格。',
+          'consulting：咨询汇报风格。',
+          'academic：学术表达风格。',
+          'minimal：极简文档风格。',
+        ],
+      })
+    ),
   overwrite: z.boolean().optional(),
 })
 
-type CreatePresentationPresetInput = z.infer<typeof createPresentationPresetSchema>
+export type CreatePresentationPresetInput = z.infer<typeof createPresentationPresetSchema>
 
-function normalizeCreatePresentationPreset(
+export function normalizeCreatePresentationPreset(
   input: CreatePresentationPresetInput
 ): CreatePresentationInput {
   return {
@@ -240,25 +303,56 @@ function normalizeCreatePresentationPreset(
   }
 }
 
-const createPresentationGuidedSchema = z.object({
+export const createPresentationGuidedSchema = z.object({
   cwd: z.string().optional(),
   outputPath: outputPathSchema,
   title: z.string().min(1).max(200).optional(),
   author: z.string().min(1).max(120).optional(),
-  layout: z.enum(['LAYOUT_4x3', 'LAYOUT_16x9', 'LAYOUT_16x10', 'LAYOUT_WIDE']).optional(),
+  layout: z
+    .enum(['LAYOUT_4x3', 'LAYOUT_16x9', 'LAYOUT_16x10', 'LAYOUT_WIDE'])
+    .optional()
+    .describe(
+      parameterDescription({
+        description: '演示文稿页面比例。',
+        values: [
+          'LAYOUT_4x3：标准 4:3。',
+          'LAYOUT_16x9：宽屏 16:9。',
+          'LAYOUT_16x10：宽屏 16:10。',
+          'LAYOUT_WIDE：pptxgenjs 宽屏布局。',
+        ],
+      })
+    ),
   rtlMode: z.boolean().optional(),
-  template: z.enum(['modern', 'consulting', 'academic', 'minimal']).optional(),
+  template: z
+    .enum(['modern', 'consulting', 'academic', 'minimal'])
+    .optional()
+    .describe(
+      parameterDescription({
+        description: '自动排版模板。',
+        values: [
+          'modern：现代演示风格。',
+          'consulting：咨询汇报风格。',
+          'academic：学术表达风格。',
+          'minimal：极简文档风格。',
+        ],
+      })
+    ),
   content: z
     .string()
     .min(1)
     .max(1_000_000)
-    .describe('Markdown 或纯文本；需要元素坐标/图片/图表/主题对象时切到 direct/expert。'),
+    .describe(
+      parameterDescription({
+        description: 'Markdown 或纯文本内容。',
+        notes: ['需要元素坐标、图片、图表或主题对象时切到 direct/expert。'],
+      })
+    ),
   overwrite: z.boolean().optional(),
 })
 
-type CreatePresentationGuidedInput = z.infer<typeof createPresentationGuidedSchema>
+export type CreatePresentationGuidedInput = z.infer<typeof createPresentationGuidedSchema>
 
-function normalizeCreatePresentationGuided(
+export function normalizeCreatePresentationGuided(
   input: CreatePresentationGuidedInput
 ): CreatePresentationInput {
   return {
@@ -269,11 +363,11 @@ function normalizeCreatePresentationGuided(
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
 
-const PresentationTextMaxCharsPerSlide = 2_800
-const PresentationWideWidth = 13.333
-const PresentationWideHeight = 7.5
+export const PresentationTextMaxCharsPerSlide = 2_800
+export const PresentationWideWidth = 13.333
+export const PresentationWideHeight = 7.5
 
-interface PresentationTemplatePalette {
+export interface PresentationTemplatePalette {
   background: string
   surface: string
   primary: string
@@ -286,7 +380,7 @@ interface PresentationTemplatePalette {
   bodyFont: string
 }
 
-const PresentationTemplatePalettes: Record<PresentationTemplate, PresentationTemplatePalette> = {
+export const PresentationTemplatePalettes: Record<PresentationTemplate, PresentationTemplatePalette> = {
   modern: {
     background: 'F8FAFC',
     surface: 'FFFFFF',
@@ -340,7 +434,7 @@ const PresentationTemplatePalettes: Record<PresentationTemplate, PresentationTem
 // ─── Content normalization ──────────────────────────────────────────────────────
 
 /** 将输入统一转成 PresentationSlideInput 列表。 */
-function normalizePresentationSlides(input: CreatePresentationInput): PresentationSlideInput[] {
+export function normalizePresentationSlides(input: CreatePresentationInput): PresentationSlideInput[] {
   if (isArray(input.slides)) return input.slides
   const content = isString(input.slides) ? input.slides : input.content
   if (!isString(content)) return []
@@ -348,7 +442,7 @@ function normalizePresentationSlides(input: CreatePresentationInput): Presentati
 }
 
 /** 把 Markdown/纯文本拆成简单标题+正文幻灯片。 */
-function parsePresentationContentToSlides(
+export function parsePresentationContentToSlides(
   content: string,
   deckTitle?: string,
   template: PresentationTemplate = 'modern'
@@ -360,7 +454,7 @@ function parsePresentationContentToSlides(
 }
 
 /** 按 Markdown 一级标题或 --- 分隔内容块。 */
-function splitPresentationContent(content: string): string[][] {
+export function splitPresentationContent(content: string): string[][] {
   const lines = content.replace(/\r\n?/g, '\n').split('\n')
   const sections: string[][] = []
   let current: string[] = []
@@ -384,7 +478,7 @@ function splitPresentationContent(content: string): string[][] {
 }
 
 /** 将一个文本 section 转成默认版式幻灯片。 */
-function buildPresentationSlideFromLines(
+export function buildPresentationSlideFromLines(
   lines: string[],
   index: number,
   deckTitle?: string,
@@ -420,7 +514,7 @@ function buildPresentationSlideFromLines(
   })
 }
 
-function buildTemplatePresentationSlide(input: {
+export function buildTemplatePresentationSlide(input: {
   title: string
   body: string
   index: number
@@ -640,7 +734,7 @@ function buildTemplatePresentationSlide(input: {
   }
 }
 
-function buildPresentationCardGrid(
+export function buildPresentationCardGrid(
   bullets: string[],
   palette: PresentationTemplatePalette
 ): PptElement[] {
@@ -708,7 +802,7 @@ function buildPresentationCardGrid(
   return elements
 }
 
-function buildPresentationTheme(template: PresentationTemplate): PptxGenJS.ThemeProps {
+export function buildPresentationTheme(template: PresentationTemplate): PptxGenJS.ThemeProps {
   const palette = PresentationTemplatePalettes[template]
   return {
     headFontFace: palette.titleFont,
@@ -717,7 +811,7 @@ function buildPresentationTheme(template: PresentationTemplate): PptxGenJS.Theme
 }
 
 /** 将结构化元素添加到 pptxgenjs slide。 */
-function addSlideElements(slide: PptxGenJS.Slide, elements: PptElement[]): void {
+export function addSlideElements(slide: PptxGenJS.Slide, elements: PptElement[]): void {
   for (const el of elements) {
     switch (el.kind) {
       case 'text': {
@@ -774,86 +868,4 @@ function addSlideElements(slide: PptxGenJS.Slide, elements: PptElement[]): void 
         break
     }
   }
-}
-
-// ─── Tool definition ────────────────────────────────────────────────────────────
-
-export const createPresentation: VelaTool<CreatePresentationInput> = {
-  description: toolDescription({
-    categoryId: 'office',
-    description:
-      '生成 .pptx PowerPoint 演示文稿。支持 modern/consulting/academic/minimal 自动排版模板，也可通过 elements[] 自由放置 text/table/shape/image/chart 元素，完整控制 x/y/w/h 坐标及样式属性。图表使用 pptxgenjs 原生 addChart，支持自定义布局、主题字体、RTL 模式。',
-  }),
-  schema: createPresentationSchema,
-  surfaces: {
-    preset: {
-      description: toolDescription({
-        categoryId: 'office',
-        description:
-          '生成 PowerPoint；只需 outputPath、content，可选 title/template/overwrite。content 用 # 标题和 --- 自动拆页。',
-      }),
-      schema: createPresentationPresetSchema,
-      normalize: normalizeCreatePresentationPreset,
-    },
-    guided: {
-      description: toolDescription({
-        categoryId: 'office',
-        description:
-          '生成 PowerPoint；使用 Markdown/纯文本 content 加常见模板/layout/RTL。元素坐标、图片、图表、主题对象保留给 direct/expert。',
-      }),
-      schema: createPresentationGuidedSchema,
-      normalize: normalizeCreatePresentationGuided,
-    },
-  },
-  permissions: ['fs:read', 'fs:write'],
-  capabilities: OfficeDocumentWriteCapability,
-  isAvailable: toolRequiresWorkspace,
-  isConcurrencySafe: () => false,
-  execute: async (input: CreatePresentationInput, ctx: OfficeToolContext) => {
-    const slides = normalizePresentationSlides(input)
-    if (slides.isEmpty)
-      throw new AppError(
-        'VALIDATION',
-        'create_presentation: slides/content 为空或缺失。请传入结构化 slides 数组，或传入 Markdown/纯文本字符串。'
-      )
-    ctx.abortSignal.throwIfAborted()
-    // 写入 PPTX 前先请求工作区授权。
-    const authorization = await ctx.workspace.prepareMutationWorkspace({
-      cwd: input.cwd,
-      operation: '生成 PowerPoint 演示文稿',
-      targetPath: input.outputPath,
-    })
-    if (!authorization.approved) return buildWorkspaceMutationSkippedResult(authorization)
-
-    return runWithDirectory(ctx, input.cwd, async () => {
-      const output = await prepareOfficeOutputPath(ctx, input.outputPath, '.pptx', input.overwrite)
-      const pptx = new PptxGenJS()
-      // 基础文档属性和可选 layout/theme 都在创建后设置。
-      pptx.layout = input.layout ?? 'LAYOUT_WIDE'
-      pptx.author = input.author ?? 'VelarOS'
-      pptx.company = 'VelarOS'
-      pptx.title = input.title ?? output.path
-      pptx.subject = input.title ?? 'Generated presentation'
-      if (isPresent(input.rtlMode)) pptx.rtlMode = input.rtlMode
-      pptx.theme = input.theme ?? buildPresentationTheme(input.template ?? 'modern')
-
-      for (const slideInput of slides) {
-        const slide = pptx.addSlide()
-        // 每页可独立设置背景、元素和 speaker notes。
-        if (slideInput.background) slide.background = slideInput.background
-        addSlideElements(slide, slideInput.elements)
-        if (slideInput.notes) slide.addNotes(slideInput.notes)
-      }
-
-      await pptx.writeFile({ fileName: output.path })
-      const fileStats = await stat(output.path)
-      return {
-        path: output.path,
-        bytes: fileStats.size,
-        created: output.created,
-        changed: true,
-        kind: 'pptx',
-      } satisfies OfficeOutput
-    })
-  },
 }

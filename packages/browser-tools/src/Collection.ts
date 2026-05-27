@@ -1,12 +1,12 @@
 import { structureToolDescriptionsForCategory } from '@velaros/core/utils/ToolDescription'
 
-import { browserArtifactTools } from './Artifacts'
-import { browserExtractionTools } from './Extraction'
-import { browserInspectionTools } from './Inspection'
-import { browserInteractionTools } from './Interaction'
-import { browserPageDataTools } from './PageData'
-import { browserRecipeTools } from './RecipeTools'
-import { browserSessionTools } from './Sessions'
+import { browserArtifactTools } from './Artifacts.tool'
+import { browserExtractionTools } from './Extraction.tool'
+import { browserInspectionTools } from './Inspection.tool'
+import { browserInteractionTools } from './Interaction.tool'
+import { browserPageDataTools } from './PageData.tool'
+import { browserRecipeTools } from './Recipe.tool'
+import { browserSessionTools } from './Sessions.tool'
 
 /**
  * Browser Use 工具集合。

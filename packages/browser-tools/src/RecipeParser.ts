@@ -42,7 +42,7 @@ interface BrowserRecipeRunRecord {
 }
 
 /** 解析并校验 recipe skeleton JSON。 */
-function parseRecipeSkeleton(path: string, content: string): BrowserRecipeSkeleton {
+export function parseRecipeSkeleton(path: string, content: string): BrowserRecipeSkeleton {
   let parsed: unknown
   try {
     parsed = JSON.parse(content)
@@ -63,7 +63,7 @@ function parseRecipeSkeleton(path: string, content: string): BrowserRecipeSkelet
 }
 
 /** 解析并校验 page snapshot JSON。 */
-function parseBrowserPageSnapshot(path: string, content: string): BrowserPageInspection {
+export function parseBrowserPageSnapshot(path: string, content: string): BrowserPageInspection {
   let parsed: unknown
   try {
     parsed = JSON.parse(content)
@@ -86,7 +86,7 @@ function parseBrowserPageSnapshot(path: string, content: string): BrowserPageIns
 }
 
 /** 解析并校验 recipe run record JSON。 */
-function parseBrowserRecipeRunRecord(path: string, content: string): BrowserRecipeRunRecord {
+export function parseBrowserRecipeRunRecord(path: string, content: string): BrowserRecipeRunRecord {
   let parsed: unknown
   try {
     parsed = JSON.parse(content)
@@ -105,5 +105,4 @@ function parseBrowserRecipeRunRecord(path: string, content: string): BrowserReci
   return parsed as BrowserRecipeRunRecord
 }
 
-export { parseBrowserPageSnapshot, parseBrowserRecipeRunRecord, parseRecipeSkeleton }
 export type { BrowserRecipeRunRecord }

@@ -15,6 +15,7 @@ import type {
 } from '@shared/types'
 
 import {
+  renderParameterDescription as parameterDescription,
   structureToolDescriptionForModel as toolDescription,
 } from '../../ToolDescription'
 import type { ToolContext, VelaTool } from '../../ToolTypes'
@@ -22,83 +23,99 @@ import type { ToolContext, VelaTool } from '../../ToolTypes'
 import { getUserActionFormPreset, UserActionFormPresetIds } from './UserActionFormPresets'
 import { parseUserActionFormXml } from './UserActionFormXml'
 
-const promptFeatureSchema = z.enum(
+export const promptFeatureSchema = z.enum(
   PluginPromptFeatures as [ChatPromptFeatureId, ...ChatPromptFeatureId[]]
 )
-const cardToneSchema = z.enum(['info', 'warning', 'success', 'danger']).default('info')
-const cardIconSchema = z
+export const cardToneSchema = z.enum(['info', 'warning', 'success', 'danger']).default('info')
+export const cardIconSchema = z
   .enum(['info', 'warning', 'success', 'danger', 'plugin', 'tool', 'workspace', 'memory'])
   .default('info')
-const actionIconSchema = z
+export const actionIconSchema = z
   .enum(['confirm', 'plugin', 'open', 'send', 'reject', 'input', 'tool', 'workspace', 'memory'])
   .optional()
-const actionInputSchema = z
+export const actionInputSchema = z
   .object({
     placeholder: z.string().trim().min(1).max(120).optional(),
     required: z.boolean().default(false),
     maxLength: z.number().int().min(1).max(2000).default(500),
   })
   .optional()
-const formPresetSchema = z.enum(UserActionFormPresetIds)
-const presetCardKindSchema = z.enum(['info', 'plugin', 'form', 'confirm']).default('info')
-const DefaultNonBlockingCardTimeoutMs = 20_000
-const cardActionSchema = z.discriminatedUnion('kind', [
+export const formPresetSchema = z.enum(UserActionFormPresetIds)
+export const presetCardKindSchema = z.enum(['info', 'plugin', 'form', 'confirm']).default('info')
+export const DefaultNonBlockingCardTimeoutMs = 20_000
+export const cardActionSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('enable_prompt_features'),
-    label: z.string().trim().min(1).max(40).describe('按钮可访问标签。'),
+    label: z.string().trim().min(1).max(40).describe(parameterDescription({ description: '按钮可访问标签。' })),
     completedLabel: z.string().trim().min(1).max(40).optional(),
-    icon: actionIconSchema.describe('按钮图标；省略时按动作语义选择。'),
+    icon: actionIconSchema.describe(
+      parameterDescription({
+        description: '按钮图标。',
+        values: [
+          'confirm：确认图标。',
+          'plugin：插件图标。',
+          'open：打开图标。',
+          'send：发送图标。',
+          'reject：拒绝图标。',
+          'input：输入图标。',
+          'tool：工具图标。',
+          'workspace：工作区图标。',
+          'memory：记忆图标。',
+        ],
+        notes: ['省略时按动作语义选择。'],
+      })
+    ),
     promptFeatures: z
       .array(promptFeatureSchema)
       .min(1)
       .max(10)
-      .describe('点击后开启的插件/prompt feature。'),
+      .describe(parameterDescription({ description: '点击后开启的插件或 prompt feature。' })),
     completedDescription: z.string().trim().min(1).max(240).optional(),
-    disableAfterClick: z.boolean().default(false).describe('点击成功后是否禁用按钮。'),
+    disableAfterClick: z.boolean().default(false).describe(parameterDescription({ description: '点击成功后是否禁用按钮。' })),
   }),
   z.object({
     kind: z.literal('acknowledge'),
-    label: z.string().trim().min(1).max(40).describe('按钮可访问标签。'),
+    label: z.string().trim().min(1).max(40).describe(parameterDescription({ description: '按钮可访问标签。' })),
     completedLabel: z.string().trim().min(1).max(40).optional(),
-    icon: actionIconSchema.describe('按钮图标；省略时按动作语义选择。'),
+    icon: actionIconSchema.describe(parameterDescription({ description: '按钮图标。', notes: ['省略时按动作语义选择。'] })),
     completedDescription: z.string().trim().min(1).max(240).optional(),
-    disableAfterClick: z.boolean().default(false).describe('点击成功后是否禁用按钮。'),
+    disableAfterClick: z.boolean().default(false).describe(parameterDescription({ description: '点击成功后是否禁用按钮。' })),
   }),
   z.object({
     kind: z.literal('reject'),
-    label: z.string().trim().min(1).max(40).describe('拒绝按钮可访问标签。'),
+    label: z.string().trim().min(1).max(40).describe(parameterDescription({ description: '拒绝按钮可访问标签。' })),
     completedLabel: z.string().trim().min(1).max(40).optional(),
-    icon: actionIconSchema.describe('按钮图标；省略时使用拒绝图标。'),
-    input: actionInputSchema.describe('可选拒绝原因输入框配置。'),
+    icon: actionIconSchema.describe(parameterDescription({ description: '按钮图标。', notes: ['省略时使用拒绝图标。'] })),
+    input: actionInputSchema.describe(parameterDescription({ description: '可选拒绝原因输入框配置。' })),
     completedDescription: z.string().trim().min(1).max(240).optional(),
-    disableAfterClick: z.boolean().default(false).describe('点击成功后是否禁用按钮。'),
+    disableAfterClick: z.boolean().default(false).describe(parameterDescription({ description: '点击成功后是否禁用按钮。' })),
   }),
   z.object({
     kind: z.literal('submit_input'),
-    label: z.string().trim().min(1).max(40).describe('提交输入按钮可访问标签。'),
+    label: z.string().trim().min(1).max(40).describe(parameterDescription({ description: '提交输入按钮可访问标签。' })),
     completedLabel: z.string().trim().min(1).max(40).optional(),
-    icon: actionIconSchema.describe('按钮图标；省略时使用输入/发送图标。'),
+    icon: actionIconSchema.describe(parameterDescription({ description: '按钮图标。', notes: ['省略时使用输入或发送图标。'] })),
     input: z
       .object({
         placeholder: z.string().trim().min(1).max(120).optional(),
         required: z.boolean().default(true),
         maxLength: z.number().int().min(1).max(2000).default(500),
       })
-      .describe('输入框配置。'),
+      .describe(parameterDescription({ description: '输入框配置。' })),
     completedDescription: z.string().trim().min(1).max(240).optional(),
-    disableAfterClick: z.boolean().default(false).describe('点击成功后是否禁用按钮。'),
+    disableAfterClick: z.boolean().default(false).describe(parameterDescription({ description: '点击成功后是否禁用按钮。' })),
   }),
   z.object({
     kind: z.literal('submit_form'),
-    label: z.string().trim().min(1).max(40).describe('提交表单按钮可访问标签。'),
+    label: z.string().trim().min(1).max(40).describe(parameterDescription({ description: '提交表单按钮可访问标签。' })),
     completedLabel: z.string().trim().min(1).max(40).optional(),
-    icon: actionIconSchema.describe('按钮图标；省略时使用发送图标。'),
+    icon: actionIconSchema.describe(parameterDescription({ description: '按钮图标。', notes: ['省略时使用发送图标。'] })),
     completedDescription: z.string().trim().min(1).max(240).optional(),
-    disableAfterClick: z.boolean().default(false).describe('点击成功后是否禁用按钮。'),
+    disableAfterClick: z.boolean().default(false).describe(parameterDescription({ description: '点击成功后是否禁用按钮。' })),
   }),
 ])
 
-const userActionCardSchema = z
+export const userActionCardSchema = z
   .object({
     id: z
       .string()
@@ -106,17 +123,43 @@ const userActionCardSchema = z
       .min(1)
       .max(120)
       .optional()
-      .describe('稳定去重 id；不提供时运行时会生成。'),
-    title: z.string().trim().min(1).max(80).describe('卡片标题。'),
-    description: z.string().trim().min(1).max(240).describe('卡片描述，保持一两句。'),
-    tone: cardToneSchema.describe('卡片语义色。'),
+      .describe(parameterDescription({ description: '稳定去重 id。', notes: ['不提供时运行时会生成。'] })),
+    title: z.string().trim().min(1).max(80).describe(parameterDescription({ description: '卡片标题。' })),
+    description: z.string().trim().min(1).max(240).describe(parameterDescription({ description: '卡片描述。', notes: ['保持一两句。'] })),
+    tone: cardToneSchema.describe(
+      parameterDescription({
+        description: '卡片语义色。',
+        values: [
+          'info：普通信息。',
+          'warning：需要谨慎。',
+          'success：成功反馈。',
+          'danger：高风险或拒绝。',
+        ],
+      })
+    ),
     icon: cardIconSchema.describe(
-      '卡片左侧通用图标，只能是 info、warning、success、danger、plugin、tool、workspace、memory。不要把 action 图标 confirm/reject 填到这里。'
+      parameterDescription({
+        description: '卡片左侧通用图标。',
+        values: [
+          'info：信息。',
+          'warning：警告。',
+          'success：成功。',
+          'danger：风险。',
+          'plugin：插件。',
+          'tool：工具。',
+          'workspace：工作区。',
+          'memory：记忆。',
+        ],
+        notes: ['不要把 action 图标 confirm/reject 填到这里。'],
+      })
     ),
     blocking: z
       .boolean()
       .describe(
-        '是否阻塞当前执行等待用户点击。必须显式传 true 或 false：任务继续依赖该操作时传 true；只是提示或可选操作时传 false。'
+        parameterDescription({
+          description: '是否阻塞当前执行等待用户点击。',
+          usage: ['任务继续依赖该操作时传 true；只是提示或可选操作时传 false。'],
+        })
       ),
     actions: z
       .array(cardActionSchema)
@@ -124,7 +167,17 @@ const userActionCardSchema = z
       .max(4)
       .default([])
       .describe(
-        '右侧动作按钮列表。action.kind 只能是 enable_prompt_features、acknowledge、reject、submit_input、submit_form；纯信息卡可为空。'
+        parameterDescription({
+          description: '右侧动作按钮列表。',
+          values: [
+            'enable_prompt_features：开启插件能力。',
+            'acknowledge：确认知晓。',
+            'reject：拒绝或取消。',
+            'submit_input：提交单项输入。',
+            'submit_form：提交表单。',
+          ],
+          notes: ['纯信息卡可为空。'],
+        })
       ),
     formXml: z
       .string()
@@ -133,11 +186,21 @@ const userActionCardSchema = z
       .max(8000)
       .optional()
       .describe(
-        '可选表单 XML。根节点为 <form>，子节点为 <field>；仅当 actions 包含 submit_form 时使用。'
+        parameterDescription({
+          description: '可选表单 XML。',
+          usage: ['仅当 actions 包含 submit_form 时使用。'],
+          notes: ['根节点为 <form>，子节点为 <field>。'],
+        })
       ),
     formPreset: formPresetSchema
       .optional()
-      .describe('内置表单预设，适合低成本模型直接使用；与 formXml 二选一。'),
+      .describe(
+        parameterDescription({
+          description: '内置表单预设。',
+          usage: ['适合低成本模型直接使用。'],
+          notes: ['与 formXml 二选一。'],
+        })
+      ),
     timeoutMs: z
       .number()
       .int()
@@ -145,7 +208,10 @@ const userActionCardSchema = z
       .max(30 * 60 * 1000)
       .optional()
       .describe(
-        '最长显示时间，毫秒；到时自动消失。blocking=false 且省略时默认 20000；blocking=true 且省略时永久显示。'
+        parameterDescription({
+          description: '最长显示时间，毫秒。',
+          notes: ['到时自动消失；blocking=false 且省略时默认 20000；blocking=true 且省略时永久显示。'],
+        })
       ),
   })
   .superRefine((value, ctx) => {
@@ -180,40 +246,51 @@ const userActionCardSchema = z
     }
   })
 
-const userActionCardsSchema = z.object({
-  cards: z.array(userActionCardSchema).min(1).max(6).describe('一次展示的一组用户动作卡片。'),
+export const userActionCardsSchema = z.object({
+  cards: z.array(userActionCardSchema).min(1).max(6).describe(
+    parameterDescription({
+      description: '一次展示的一组用户动作卡片。',
+    })
+  ),
 })
 
-type ShowUserActionCardsInput = z.infer<typeof userActionCardsSchema>
+export type ShowUserActionCardsInput = z.infer<typeof userActionCardsSchema>
 
-const guidedUserActionCardSchema = z
+export const guidedUserActionCardSchema = z
   .object({
-    id: z.string().trim().min(1).max(120).optional().describe('稳定去重 id。'),
-    title: z.string().trim().min(1).max(80).describe('卡片标题。'),
-    description: z.string().trim().min(1).max(240).describe('卡片描述，保持一两句。'),
-    tone: cardToneSchema.describe('卡片语义色。'),
+    id: z.string().trim().min(1).max(120).optional().describe(parameterDescription({ description: '稳定去重 id。' })),
+    title: z.string().trim().min(1).max(80).describe(parameterDescription({ description: '卡片标题。' })),
+    description: z.string().trim().min(1).max(240).describe(parameterDescription({ description: '卡片描述。', notes: ['保持一两句。'] })),
+    tone: cardToneSchema.describe(parameterDescription({ description: '卡片语义色。', values: ['info：普通信息。', 'warning：需要谨慎。', 'success：成功反馈。', 'danger：高风险或拒绝。'] })),
     icon: cardIconSchema.describe(
-      '卡片左侧通用图标，只能是 info、warning、success、danger、plugin、tool、workspace、memory。不要把 action 图标 confirm/reject 填到这里。'
+      parameterDescription({
+        description: '卡片左侧通用图标。',
+        values: ['info：信息。', 'warning：警告。', 'success：成功。', 'danger：风险。', 'plugin：插件。', 'tool：工具。', 'workspace：工作区。', 'memory：记忆。'],
+        notes: ['不要把 action 图标 confirm/reject 填到这里。'],
+      })
     ),
-    blocking: z.boolean().describe('是否阻塞当前执行等待用户点击；任务继续依赖该操作时传 true。'),
+    blocking: z.boolean().describe(parameterDescription({ description: '是否阻塞当前执行等待用户点击。', usage: ['任务继续依赖该操作时传 true。'] })),
     actions: z
       .array(cardActionSchema)
       .min(0)
       .max(4)
       .default([])
       .describe(
-        '右侧动作按钮列表。action.kind 只能是 enable_prompt_features、acknowledge、reject、submit_input、submit_form。'
+        parameterDescription({
+          description: '右侧动作按钮列表。',
+          values: ['enable_prompt_features：开启插件能力。', 'acknowledge：确认知晓。', 'reject：拒绝或取消。', 'submit_input：提交单项输入。', 'submit_form：提交表单。'],
+        })
       ),
     formPreset: formPresetSchema
       .optional()
-      .describe('内置表单预设；需要表单时配合 submit_form action。'),
+      .describe(parameterDescription({ description: '内置表单预设。', usage: ['需要表单时配合 submit_form action。'] })),
     timeoutMs: z
       .number()
       .int()
       .min(1000)
       .max(30 * 60 * 1000)
       .optional()
-      .describe('最长显示时间，毫秒；blocking=false 且省略时默认 20000。'),
+      .describe(parameterDescription({ description: '最长显示时间，毫秒。', notes: ['blocking=false 且省略时默认 20000。'] })),
   })
   .superRefine((value, ctx) => {
     if (value.blocking && value.actions.isEmpty) {
@@ -240,20 +317,30 @@ const guidedUserActionCardSchema = z
     }
   })
 
-const guidedUserActionCardsSchema = z.object({
+export const guidedUserActionCardsSchema = z.object({
   cards: z.array(guidedUserActionCardSchema).min(1).max(6),
 })
 
-type GuidedShowUserActionCardsInput = z.infer<typeof guidedUserActionCardsSchema>
+export type GuidedShowUserActionCardsInput = z.infer<typeof guidedUserActionCardsSchema>
 
-const presetUserActionCardSchema = z
+export const presetUserActionCardSchema = z
   .object({
     id: z.string().trim().min(1).max(120).optional(),
-    kind: presetCardKindSchema.describe('预制卡片类型。'),
+    kind: presetCardKindSchema.describe(
+      parameterDescription({
+        description: '预制卡片类型。',
+        values: [
+          'info：纯信息卡。',
+          'plugin：插件开启卡。',
+          'form：表单卡。',
+          'confirm：确认卡。',
+        ],
+      })
+    ),
     title: z.string().trim().min(1).max(80),
     description: z.string().trim().min(1).max(240),
-    blocking: z.boolean().describe('是否等待用户操作后继续。'),
-    formPreset: formPresetSchema.optional().describe('kind=form 时使用的内置表单。'),
+    blocking: z.boolean().describe(parameterDescription({ description: '是否等待用户操作后继续。' })),
+    formPreset: formPresetSchema.optional().describe(parameterDescription({ description: 'kind=form 时使用的内置表单。' })),
     promptFeatures: z.array(promptFeatureSchema).min(1).max(10).optional(),
     timeoutMs: z
       .number()
@@ -261,7 +348,7 @@ const presetUserActionCardSchema = z
       .min(1000)
       .max(30 * 60 * 1000)
       .optional()
-      .describe('最长显示时间，毫秒；blocking=false 且省略时默认 20000。'),
+      .describe(parameterDescription({ description: '最长显示时间，毫秒。', notes: ['blocking=false 且省略时默认 20000。'] })),
   })
   .superRefine((value, ctx) => {
     if (value.kind === 'form' && !value.formPreset) {
@@ -280,34 +367,34 @@ const presetUserActionCardSchema = z
     }
   })
 
-const presetUserActionCardsSchema = z.object({
+export const presetUserActionCardsSchema = z.object({
   cards: z.array(presetUserActionCardSchema).min(1).max(6),
 })
 
-type PresetShowUserActionCardsInput = z.infer<typeof presetUserActionCardsSchema>
+export type PresetShowUserActionCardsInput = z.infer<typeof presetUserActionCardsSchema>
 
-type BuildUserActionCardsError = {
+export type BuildUserActionCardsError = {
   ok: false
   error: string
   reason: string
   details: string[]
 }
 
-type BuildUserActionCardsResult =
+export type BuildUserActionCardsResult =
   | {
       ok: true
       cards: UserActionCard[]
     }
   | BuildUserActionCardsError
 
-type BuildCardFormResult =
+export type BuildCardFormResult =
   | {
       ok: true
       form?: UserActionForm
     }
   | BuildUserActionCardsError
 
-function buildCardForm(input: {
+export function buildCardForm(input: {
   formXml: Nullable<string>
   formPreset: Nullable<string>
 }): BuildCardFormResult {
@@ -343,7 +430,7 @@ function buildCardForm(input: {
   return { ok: true, form: parsed.form }
 }
 
-function buildUserActionCards(input: ShowUserActionCardsInput): BuildUserActionCardsResult {
+export function buildUserActionCards(input: ShowUserActionCardsInput): BuildUserActionCardsResult {
   const createdAt = Date.now()
   const cards: UserActionCard[] = []
 
@@ -373,7 +460,7 @@ function buildUserActionCards(input: ShowUserActionCardsInput): BuildUserActionC
   return { ok: true, cards }
 }
 
-function buildConfirmationMessage(cards: UserActionCard[]): string {
+export function buildConfirmationMessage(cards: UserActionCard[]): string {
   return cards
     .map((card, index) =>
       [`${index + 1}. ${card.title}`, card.description].filter((part) => !part.isBlank).join('\n')
@@ -381,7 +468,7 @@ function buildConfirmationMessage(cards: UserActionCard[]): string {
     .join('\n\n')
 }
 
-function normalizeResultValues(value: unknown): Record<string, UserActionFormValue> | undefined {
+export function normalizeResultValues(value: unknown): Record<string, UserActionFormValue> | undefined {
   if (!isPlainObject(value)) {
     return undefined
   }
@@ -401,7 +488,7 @@ function normalizeResultValues(value: unknown): Record<string, UserActionFormVal
   return Object.fromEntries(entries)
 }
 
-function readActionCardResults(message: Nullable<string>): UserActionCardResult[] {
+export function readActionCardResults(message: Nullable<string>): UserActionCardResult[] {
   if (!message) {
     return []
   }
@@ -436,7 +523,7 @@ function readActionCardResults(message: Nullable<string>): UserActionCardResult[
   }
 }
 
-function enablePromptFeatureActions(
+export function enablePromptFeatureActions(
   cards: UserActionCard[],
   results: UserActionCardResult[],
   ctx: ToolContext
@@ -464,7 +551,7 @@ function enablePromptFeatureActions(
   return ctx.codingSession.enablePromptFeatures?.(features, '用户确认动作卡组') ?? []
 }
 
-function normalizePresetCardTone(
+export function normalizePresetCardTone(
   kind: PresetShowUserActionCardsInput['cards'][number]['kind']
 ): ShowUserActionCardsInput['cards'][number]['tone'] {
   if (kind === 'plugin') return 'warning'
@@ -472,7 +559,7 @@ function normalizePresetCardTone(
   return 'info'
 }
 
-function normalizePresetCardIcon(
+export function normalizePresetCardIcon(
   kind: PresetShowUserActionCardsInput['cards'][number]['kind']
 ): ShowUserActionCardsInput['cards'][number]['icon'] {
   if (kind === 'plugin') return 'plugin'
@@ -480,7 +567,7 @@ function normalizePresetCardIcon(
   return 'info'
 }
 
-function normalizePresetUserActionCards(
+export function normalizePresetUserActionCards(
   input: PresetShowUserActionCardsInput
 ): ShowUserActionCardsInput {
   return {
@@ -526,117 +613,20 @@ function normalizePresetUserActionCards(
   }
 }
 
-function normalizeGuidedUserActionCards(
+export function normalizeGuidedUserActionCards(
   input: GuidedShowUserActionCardsInput
 ): ShowUserActionCardsInput {
   return { cards: input.cards }
 }
 
-const showUserActionCardsDescription =
-  '展示一组通用用户动作卡片。每张卡有标题、描述、语义色、图标、actions、blocking 和可选 timeoutMs；非阻塞卡未传 timeoutMs 时默认 20 秒后自动消失。' +
-  '明确枚举：tone=info|warning|success|danger；card.icon=info|warning|success|danger|plugin|tool|workspace|memory；action.kind=enable_prompt_features|acknowledge|reject|submit_input|submit_form；action.icon=confirm|plugin|open|send|reject|input|tool|workspace|memory。' +
-  '需要收集结构化需求时，可传 formPreset 或 formXml，并配合 submit_form action 渲染表单。' +
-  `formPreset 可选：${UserActionFormPresetIds.join('、')}。` +
-  '表单 XML 规则：<form layout="stack|grid" submitLabel="提交"><field id="goal" type="textarea" label="目标" required="true" /></form>；' +
-  'field type 支持 text、textarea、number、select、radio、checkbox、checkboxes，选项型字段用子节点 <option value="..." label="..." />。' +
-  '只要组内存在 blocking 卡，本工具会等待所有 blocking 卡片完成、拒绝或超时后再返回；非阻塞组会直接展示并继续。'
+export const showUserActionCardsDescription = toolDescription({
+  categoryId: 'general',
+  description: '展示一组通用用户动作卡片。',
+  suitable: ['需要请求用户确认、开启插件、收集输入或展示可选操作。'],
+  forbidden: ['不要把它当作普通通知刷屏；没有用户决策价值时不要调用。'],
+  protocol: ['需要表单时传 formPreset 或 formXml，并提供 submit_form action。'],
+  usage: ['传 cards；每张卡显式设置 blocking 和 actions。'],
+  examples: ['请求确认：show_user_action_cards({ cards: [{ title: "确认", description: "...", tone: "warning", blocking: true, actions: [...] }] })。'],
+  notes: ['存在 blocking 卡时会等待用户完成、拒绝或超时后返回。'],
+})
 
-const showUserActionCards: VelaTool<ShowUserActionCardsInput> = {
-  description: showUserActionCardsDescription,
-  schema: userActionCardsSchema,
-  surfaces: {
-    preset: {
-      description: toolDescription({
-        categoryId: 'general',
-        description:
-          '用预制形态展示用户动作卡片。kind=plugin 开插件卡，kind=form 用 formPreset 发需求表，kind=confirm 发确认卡；适合低成本模型。',
-      }),
-      schema: presetUserActionCardsSchema,
-      normalize: normalizePresetUserActionCards,
-    },
-    guided: {
-      description: toolDescription({
-        categoryId: 'general',
-        description:
-          '展示结构化用户动作卡片组，支持常用按钮、插件开启和内置 formPreset 表单；action.kind 只能用 enable_prompt_features、acknowledge、reject、submit_input、submit_form。不暴露自定义 XML，需要 raw XML 时先切换到 expert。',
-      }),
-      schema: guidedUserActionCardsSchema,
-      normalize: normalizeGuidedUserActionCards,
-    },
-    expert: {
-      description: showUserActionCardsDescription,
-      schema: userActionCardsSchema,
-    },
-  },
-  permissions: [],
-  isConcurrencySafe: () => true,
-  execute: async (input, ctx) => {
-    const buildResult = buildUserActionCards(input)
-    if (!buildResult.ok) {
-      return {
-        shown: false,
-        blocking: false,
-        error: buildResult.error,
-        reason: buildResult.reason,
-        details: buildResult.details,
-        message:
-          '表单配置解析失败；请修正 formPreset 或 formXml 后重新调用 show_user_action_cards。',
-      }
-    }
-
-    const userActionCards = buildResult.cards
-    const blockingCards = userActionCards.filter((card) => card.blocking)
-
-    if (!blockingCards.isEmpty) {
-      if (!ctx.execution) {
-        throw new AppError(
-          'EXECUTION_CONTEXT_MISSING',
-          'show_user_action_cards blocking=true 需要可暂停的 execution 上下文。'
-        )
-      }
-
-      const decision = await ctx.execution.awaitConfirmationDecision(
-        buildConfirmationMessage(userActionCards),
-        ctx.abortSignal,
-        {
-          requireManualApproval: true,
-          userActionCards,
-        }
-      )
-      const userActionCardResults = readActionCardResults(decision.message)
-
-      if (!decision.approved) {
-        return {
-          shown: true,
-          blocking: true,
-          approved: false,
-          userActionCardResults,
-          message: '用户动作卡片组未全部批准；当前执行继续处理拒绝/超时结果。',
-        }
-      }
-      const enabledPromptFeatures = enablePromptFeatureActions(
-        userActionCards,
-        userActionCardResults,
-        ctx
-      )
-
-      return {
-        shown: true,
-        blocking: true,
-        approved: true,
-        enabledPromptFeatures,
-        userActionCardResults,
-        message: '用户已完成阻塞式动作卡片组；当前执行已恢复。',
-      }
-    }
-
-    return {
-      shown: true,
-      blocking: false,
-      userActionCards,
-      message: '已展示非阻塞式用户动作卡片组；模型可以继续根据任务需要推进。',
-    }
-  },
-}
-
-export { showUserActionCards }

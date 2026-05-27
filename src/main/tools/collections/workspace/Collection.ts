@@ -1,13 +1,13 @@
 import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 
-import { codingAnalysisTools } from './Analysis'
-import { codingSessionEditLogTools } from './EditLog'
-import { codingExecuteTools } from './Execute'
-import { codingGitTools } from './Git'
-import { workspaceKernelTools } from './KernelTools'
-import { codingLanguageNavigationTools } from './LanguageNavigation'
-import { codingProjectInspectTools } from './ProjectInspect'
-import { ideRefactorTools } from './Refactor'
+import { codingAnalysisTools } from './Analysis.tool'
+import { codingSessionEditLogTools } from './EditLog.tool'
+import { codingExecuteTools } from './Execute.tool'
+import { codingGitTools } from './Git.tool'
+import { workspaceKernelTools } from './Kernel.tool'
+import { codingLanguageNavigationTools } from './LanguageNavigation.tool'
+import { codingProjectInspectTools } from './ProjectInspect.tool'
+import { ideRefactorTools } from './Refactor.tool'
 
 /**
  * 工作区巡检工具 —— 内核导航。

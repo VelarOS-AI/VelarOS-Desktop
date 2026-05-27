@@ -28,7 +28,7 @@ export interface KnowledgeVectorMatch {
  * 负责把 chunk 元数据转换成 LanceDB 行，拼接 where/delete predicate，
  * 并把 LanceDB 返回的动态行解析成稳定结构。
  */
-class KnowledgeVectorQuery {
+export class KnowledgeVectorQuery {
   /** 将含 embedding 的 chunk 转成 LanceDB 行。 */
   public buildChunkRows(knowledge: KnowledgeRecord, chunks: KnowledgeChunkRecord[]): KnowledgeVectorRow[] {
     return (
@@ -94,4 +94,3 @@ class KnowledgeVectorQuery {
 }
 
 
-export { KnowledgeVectorQuery as KnowledgeVectorHelper,KnowledgeVectorQuery }

@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import type { BrowserEvaluateScriptResult, BrowserPageStorageResult } from '@velaros/core/types'
 import {
+  renderParameterDescription as parameterDescription,
   structureToolDescriptionForModel as toolDescription,
 } from '@velaros/core/utils/ToolDescription'
 import { requiredResultLimit } from '@velaros/core/utils/ToolInputBounds'
@@ -10,10 +11,25 @@ import { BrowserControlCapability, BrowserObserveCapability } from './Capabiliti
 import { requireActiveBrowserSite } from './Context'
 import type { VelaTool } from './Types'
 
-const browserReadPageStorageSchema = z.object({
-  includeLocalStorage: z.boolean().optional().describe('是否读取 localStorage；默认 true'),
-  includeSessionStorage: z.boolean().optional().describe('是否读取 sessionStorage；默认 true'),
-  includeCookies: z.boolean().optional().describe('是否读取 document.cookie；默认 false'),
+export const browserReadPageStorageSchema = z.object({
+  includeLocalStorage: z.boolean().optional().describe(
+    parameterDescription({
+      description: '是否读取 localStorage。',
+      notes: ['默认 true。'],
+    })
+  ),
+  includeSessionStorage: z.boolean().optional().describe(
+    parameterDescription({
+      description: '是否读取 sessionStorage。',
+      notes: ['默认 true。'],
+    })
+  ),
+  includeCookies: z.boolean().optional().describe(
+    parameterDescription({
+      description: '是否读取 document.cookie。',
+      notes: ['默认 false。'],
+    })
+  ),
   limit: requiredResultLimit(300, '每类最多返回多少项'),
   maxValueChars: z
     .number()
@@ -21,18 +37,28 @@ const browserReadPageStorageSchema = z.object({
     .positive()
     .max(50000)
     .optional()
-    .describe('每个值最多返回多少字符，默认 4000'),
+    .describe(
+      parameterDescription({
+        description: '每个值最多返回多少字符。',
+        notes: ['默认 4000。'],
+      })
+    ),
 })
 
-type BrowserReadPageStorageInput = z.infer<typeof browserReadPageStorageSchema>
+export type BrowserReadPageStorageInput = z.infer<typeof browserReadPageStorageSchema>
 
-const browserReadPageStorageGuidedSchema = browserReadPageStorageSchema.extend({
-  limit: z.number().int().positive().max(300).optional().describe('每类最多返回多少项，默认 50'),
+export const browserReadPageStorageGuidedSchema = browserReadPageStorageSchema.extend({
+  limit: z.number().int().positive().max(300).optional().describe(
+    parameterDescription({
+      description: '每类最多返回多少项。',
+      notes: ['默认 50。'],
+    })
+  ),
 })
 
-type BrowserReadPageStorageGuidedInput = z.infer<typeof browserReadPageStorageGuidedSchema>
+export type BrowserReadPageStorageGuidedInput = z.infer<typeof browserReadPageStorageGuidedSchema>
 
-function normalizeBrowserReadPageStorageGuided(
+export function normalizeBrowserReadPageStorageGuided(
   input: BrowserReadPageStorageGuidedInput
 ): BrowserReadPageStorageInput {
   return {
@@ -41,34 +67,59 @@ function normalizeBrowserReadPageStorageGuided(
   }
 }
 
-const browserEvaluateScriptSchema = z.object({
+export const browserEvaluateScriptSchema = z.object({
   script: z
     .string()
     .min(1)
     .max(20000)
     .describe(
-      '要执行的 JS；mode=expression 时是表达式，mode=function-body 时是 async function body'
+      parameterDescription({
+        description: '要执行的 JavaScript。',
+        usage: [
+          'mode=expression 时传表达式。',
+          'mode=function-body 时传 async function body。',
+        ],
+      })
     ),
-  mode: z.enum(['expression', 'function-body']).optional().describe('执行模式；默认 expression'),
+  mode: z.enum(['expression', 'function-body']).optional().describe(
+    parameterDescription({
+      description: '脚本执行模式。',
+      values: [
+        'expression：把 script 当作表达式执行。',
+        'function-body：把 script 当作 async function body 执行。',
+      ],
+      notes: ['默认 expression。'],
+    })
+  ),
   timeoutMs: z
     .number()
     .int()
     .positive()
     .max(30000)
     .optional()
-    .describe('异步等待超时毫秒数，默认 5000'),
+    .describe(
+      parameterDescription({
+        description: '异步等待超时毫秒数。',
+        notes: ['默认 5000。'],
+      })
+    ),
   maxResultChars: z
     .number()
     .int()
     .positive()
     .max(200000)
     .optional()
-    .describe('结果 JSON 最多返回多少字符，默认 20000'),
+    .describe(
+      parameterDescription({
+        description: '结果 JSON 最多返回多少字符。',
+        notes: ['默认 20000。'],
+      })
+    ),
 })
 
-type BrowserEvaluateScriptInput = z.infer<typeof browserEvaluateScriptSchema>
+export type BrowserEvaluateScriptInput = z.infer<typeof browserEvaluateScriptSchema>
 
-const browserEvaluateScriptPresetSchema = z
+export const browserEvaluateScriptPresetSchema = z
   .object({
     preset: z
       .enum([
@@ -81,17 +132,52 @@ const browserEvaluateScriptPresetSchema = z
         'selector_visible',
         'json_ld',
       ])
-      .describe('常用页面读取动作；需要任意 JS 时切到 direct/expert。'),
-    selector: z.string().min(1).max(1000).optional().describe('selector_* 预设使用的 CSS selector'),
-    attribute: z.string().min(1).max(120).optional().describe('selector_attribute 使用的属性名'),
-    limit: z.number().int().positive().max(100).optional().describe('最多返回多少项，默认 20'),
+      .describe(
+        parameterDescription({
+          description: '常用页面读取预设。',
+          values: [
+            'title：读取 document.title。',
+            'url：读取当前 location.href。',
+            'body_text：读取正文文本。',
+            'selector_text：读取 selector 匹配元素的文本。',
+            'selector_attribute：读取 selector 匹配元素的指定属性。',
+            'selector_count：统计 selector 匹配数量。',
+            'selector_visible：判断第一个匹配元素是否可见。',
+            'json_ld：读取 JSON-LD 脚本内容。',
+          ],
+          notes: ['需要任意 JS 时切到 direct/expert。'],
+        })
+      ),
+    selector: z.string().min(1).max(1000).optional().describe(
+      parameterDescription({
+        description: 'selector_* 预设使用的 CSS selector。',
+        usage: ['preset 以 selector_ 开头时必须提供。'],
+      })
+    ),
+    attribute: z.string().min(1).max(120).optional().describe(
+      parameterDescription({
+        description: 'selector_attribute 预设使用的属性名。',
+        usage: ['preset=selector_attribute 时必须提供。'],
+      })
+    ),
+    limit: z.number().int().positive().max(100).optional().describe(
+      parameterDescription({
+        description: '最多返回多少项。',
+        notes: ['默认 20。'],
+      })
+    ),
     maxChars: z
       .number()
       .int()
       .positive()
       .max(50000)
       .optional()
-      .describe('最多返回多少字符，默认 4000'),
+      .describe(
+        parameterDescription({
+          description: '最多返回多少字符。',
+          notes: ['默认 4000。'],
+        })
+      ),
   })
   .superRefine((input, issueCtx) => {
     const needsSelector = input.preset.startsWith('selector_')
@@ -111,9 +197,9 @@ const browserEvaluateScriptPresetSchema = z
     }
   })
 
-type BrowserEvaluateScriptPresetInput = z.infer<typeof browserEvaluateScriptPresetSchema>
+export type BrowserEvaluateScriptPresetInput = z.infer<typeof browserEvaluateScriptPresetSchema>
 
-function normalizeBrowserEvaluateScriptPreset(
+export function normalizeBrowserEvaluateScriptPreset(
   input: BrowserEvaluateScriptPresetInput
 ): BrowserEvaluateScriptInput {
   const selector = JSON.stringify(input.selector ?? '')
@@ -160,116 +246,3 @@ function normalizeBrowserEvaluateScriptPreset(
     maxResultChars: Math.min(200000, Math.max(20000, maxChars * Math.min(limit, 20))),
   }
 }
-
-/** 读取网页上下文内可见的 localStorage/sessionStorage/cookie。 */
-const browserReadPageStorage: VelaTool<BrowserReadPageStorageInput> = {
-  description: toolDescription({
-    categoryId: 'browser',
-    description:
-      '读取当前页面可访问的 localStorage、sessionStorage 和 document.cookie。' +
-      '只在当前网页上下文内读取，不访问 Electron/系统级 cookie 存储。',
-  }),
-  schema: browserReadPageStorageSchema,
-  surfaces: {
-    guided: {
-      description: toolDescription({
-        categoryId: 'browser',
-        description:
-          '读取当前页面的 localStorage/sessionStorage/cookie，limit 可省略，默认每类 50 项。',
-      }),
-      schema: browserReadPageStorageGuidedSchema,
-      normalize: normalizeBrowserReadPageStorageGuided,
-    },
-    preset: {
-      description: toolDescription({
-        categoryId: 'browser',
-        description: '用默认上限读取当前页面常用存储；需要精细上限时切到 guided/direct。',
-      }),
-      schema: z.object({
-        includeCookies: z.boolean().optional().describe('是否读取 document.cookie，默认 false'),
-      }),
-      normalize: (input) => ({
-        includeCookies: input.includeCookies,
-        limit: 50,
-      }),
-    },
-  },
-  permissions: ['network'],
-  capabilities: BrowserObserveCapability,
-  isAvailable: (ctx) => ctx.browser.isActive(),
-  isConcurrencySafe: () => true,
-  execute: async (
-    { includeLocalStorage, includeSessionStorage, includeCookies, limit, maxValueChars },
-    ctx
-  ): Promise<BrowserPageStorageResult> => {
-    ctx.abortSignal.throwIfAborted()
-    requireActiveBrowserSite(ctx)
-
-    // 只读取页面 JS 可访问数据，不触碰 Electron 或系统 cookie jar。
-    return ctx.browser.readPageStorage({
-      includeLocalStorage,
-      includeSessionStorage,
-      includeCookies,
-      limit,
-      maxValueChars,
-    })
-  },
-}
-
-/** 在当前页面沙盒中执行受控 JavaScript。 */
-const browserEvaluateScript: VelaTool<BrowserEvaluateScriptInput> = {
-  description: toolDescription({
-    categoryId: 'browser',
-    description:
-      '在当前浏览器页面上下文执行 JavaScript 并返回结果。' +
-      '用于其他 browser 工具未覆盖的页面检查或调试；运行在网页沙盒内，不提供 Node/Electron 主进程能力，结果会被结构化序列化并裁剪。',
-  }),
-  schema: browserEvaluateScriptSchema,
-  surfaces: {
-    preset: {
-      description: toolDescription({
-        categoryId: 'browser',
-        description:
-          '执行内置页面读取预设，不暴露任意 JS；需要自定义脚本时说明原因后切到 direct/expert。',
-      }),
-      schema: browserEvaluateScriptPresetSchema,
-      normalize: normalizeBrowserEvaluateScriptPreset,
-    },
-    guided: {
-      description: toolDescription({
-        categoryId: 'browser',
-        description:
-          '执行内置页面读取预设，不暴露任意 JS；支持标题、URL、正文、selector 文本/属性/计数/可见性、JSON-LD。',
-      }),
-      schema: browserEvaluateScriptPresetSchema,
-      normalize: normalizeBrowserEvaluateScriptPreset,
-    },
-  },
-  permissions: ['network'],
-  capabilities: BrowserControlCapability,
-  isAvailable: (ctx) => ctx.browser.isActive(),
-  isConcurrencySafe: () => false,
-  execute: async (
-    { script, mode, timeoutMs, maxResultChars },
-    ctx
-  ): Promise<BrowserEvaluateScriptResult> => {
-    ctx.abortSignal.throwIfAborted()
-    requireActiveBrowserSite(ctx)
-
-    // runtime 会限制执行环境、等待超时，并裁剪序列化后的返回值。
-    return ctx.browser.evaluateScript({
-      script,
-      mode,
-      timeoutMs,
-      maxResultChars,
-    })
-  },
-}
-
-/** 页面数据类工具出口。 */
-const browserPageDataTools = {
-  browser_read_page_storage: browserReadPageStorage,
-  browser_evaluate_script: browserEvaluateScript,
-}
-
-export { browserPageDataTools }

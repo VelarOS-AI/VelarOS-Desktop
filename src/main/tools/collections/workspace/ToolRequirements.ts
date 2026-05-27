@@ -8,7 +8,7 @@ interface RequirementResult {
   systemToolSuggestion?: unknown
 }
 
-function attachSystemToolSuggestion<T>(result: T, ctx: ToolContext): T {
+export function attachSystemToolSuggestion<T>(result: T, ctx: ToolContext): T {
   if (!isObjectRecord(result)) {
     return result
   }
@@ -44,4 +44,3 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
   return isPlainObject(value)
 }
 
-export { attachSystemToolSuggestion }

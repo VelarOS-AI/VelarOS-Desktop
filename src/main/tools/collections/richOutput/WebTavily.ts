@@ -154,7 +154,7 @@ async function fetchTavilyApi<T>(
 }
 
 /** 搜索网页，返回 Tavily 的 AI-oriented snippets。 */
-async function tavilySearch(
+export async function tavilySearch(
   query: string,
   depth: TavilySearchDepth,
   maxResults: number,
@@ -182,7 +182,7 @@ async function tavilySearch(
 }
 
 /** 抽取单个网页正文，供 web_read 读取更完整 source 内容。 */
-async function tavilyExtract(
+export async function tavilyExtract(
   url: string,
   signal?: AbortSignal
 ): Promise<string> {
@@ -231,9 +231,3 @@ function normalizeTavilySearchResults(results: unknown): TavilySearchResult[] {
     .filter((item): item is TavilySearchResult => isNotNull(item))
 }
 
-export {
-  tavilyExtract,
-  tavilySearch,
-  type TavilySearchDepth,
-  type TavilySearchResponse,
-}

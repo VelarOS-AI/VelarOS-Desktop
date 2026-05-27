@@ -1,7 +1,7 @@
-const GuidelineModules = ['diagram', 'mockup', 'interactive', 'chart', 'art'] as const
+export const GuidelineModules = ['diagram', 'mockup', 'interactive', 'chart', 'art'] as const
 
 /** show_widget 可按需加载的说明模块。 */
-type GuidelineModule = (typeof GuidelineModules)[number]
+export type GuidelineModule = (typeof GuidelineModules)[number]
 
 /** 所有 widget 类型都必须遵守的核心规则。 */
 const CoreGuidelines = `# VelarOS visual widget guidelines
@@ -93,7 +93,7 @@ const ModuleGuidelines: Record<GuidelineModule, string> = {
 }
 
 /** 拼装 widget 使用说明；未指定模块时默认给 interactive，适配最常见控件类组件。 */
-function getGuidelines(modules: GuidelineModule[]): string {
+export function getGuidelines(modules: GuidelineModule[]): string {
   const selectedModules: GuidelineModule[] = !modules.isEmpty ? modules : ['interactive']
   const seen = new Set<GuidelineModule>()
   // 去重保序，避免模型重复请求同一模块导致说明膨胀。
@@ -109,5 +109,3 @@ function getGuidelines(modules: GuidelineModule[]): string {
   return [CoreGuidelines, ...sections].join('\n')
 }
 
-export { getGuidelines, GuidelineModules }
-export type { GuidelineModule }

@@ -1,8 +1,8 @@
-import { systemProjectDiscoveryTools } from './ProjectDiscovery'
-import { systemProjectRuntimeTools } from './ProjectRuntime'
+import { systemProjectDiscoveryTools } from './ProjectDiscovery.tool'
+import { systemProjectRuntimeTools } from './ProjectRuntime.tool'
 
 // 项目相关工具的统一出口：把“项目发现”和“项目运行态诊断”两组工具合并给上层注册。
-const systemProjectTools = {
+export const systemProjectTools = {
   // 项目发现类：扫描、最近项目、活跃项目推断和上下文摘要。
   discover_projects: systemProjectDiscoveryTools.discover_projects,
   list_recent_projects: systemProjectDiscoveryTools.list_recent_projects,
@@ -15,4 +15,3 @@ const systemProjectTools = {
   diagnose_dev_runtime: systemProjectRuntimeTools.diagnose_dev_runtime,
 }
 
-export { systemProjectTools }

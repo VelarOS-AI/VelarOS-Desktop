@@ -3,8 +3,10 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { builtinTools } from '../../../main/tools/collections/builtin/Collection'
-import { waitForObservation } from '../../../main/tools/collections/builtin/WaitForObservation'
+import { waitForObservationTools } from '../../../main/tools/collections/builtin/WaitForObservation.tool'
 import type { SystemBackgroundTaskRecord } from '../../../shared/types'
+
+const waitForObservation = waitForObservationTools.wait_for_observation
 
 function backgroundTask(overrides: Partial<SystemBackgroundTaskRecord>): SystemBackgroundTaskRecord {
   return {
@@ -31,7 +33,7 @@ function backgroundTask(overrides: Partial<SystemBackgroundTaskRecord>): SystemB
 }
 
 test('wait_for_observation is registered as a builtin tool', () => {
-  assert.equal(builtinTools.wait_for_observation, waitForObservation)
+  assert.equal(builtinTools.wait_for_observation.execute, waitForObservation.execute)
 })
 
 test('wait_for_observation waits for the requested duration target', async () => {

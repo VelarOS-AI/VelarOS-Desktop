@@ -28,7 +28,7 @@ interface SaveBrowserRecipeRunSnapshotInput {
 }
 
 /** 保存 recipe run 的 before/after 页面快照，失败时返回 skippedReason 而不抛错。 */
-async function saveBrowserRecipeRunSnapshot(input: SaveBrowserRecipeRunSnapshotInput): Promise<{
+export async function saveBrowserRecipeRunSnapshot(input: SaveBrowserRecipeRunSnapshotInput): Promise<{
   snapshot: Nullable<BrowserRecipeRunSnapshot>
   skippedReason: Nullable<string>
 }> {
@@ -67,4 +67,3 @@ async function saveBrowserRecipeRunSnapshot(input: SaveBrowserRecipeRunSnapshotI
   }
 }
 
-export { saveBrowserRecipeRunSnapshot }

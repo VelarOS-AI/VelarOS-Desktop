@@ -78,7 +78,7 @@ interface RerunBrowserRecipeFromRunInput {
 }
 
 /** 基于当前页面检查结果生成 recipe skeleton，并可同步保存页面快照。 */
-async function generateBrowserRecipeSkeleton(
+export async function generateBrowserRecipeSkeleton(
   input: GenerateBrowserRecipeSkeletonInput,
   ctx: ToolContext
 ) {
@@ -117,7 +117,7 @@ async function generateBrowserRecipeSkeleton(
 }
 
 /** 从历史 page snapshot 生成 recipe skeleton，不重新访问页面。 */
-async function generateBrowserRecipeSkeletonFromSnapshot(
+export async function generateBrowserRecipeSkeletonFromSnapshot(
   input: GenerateBrowserRecipeSkeletonFromSnapshotInput,
   ctx: ToolContext
 ) {
@@ -141,7 +141,7 @@ async function generateBrowserRecipeSkeletonFromSnapshot(
 }
 
 /** 读取 recipe skeleton，并构建只读执行预览。 */
-async function readBrowserRecipeSkeleton(input: ReadBrowserRecipeSkeletonInput, ctx: ToolContext) {
+export async function readBrowserRecipeSkeleton(input: ReadBrowserRecipeSkeletonInput, ctx: ToolContext) {
   ctx.abortSignal.throwIfAborted()
   requireActiveBrowserSite(ctx)
 
@@ -172,7 +172,7 @@ async function readBrowserRecipeSkeleton(input: ReadBrowserRecipeSkeletonInput, 
 }
 
 /** 读取 run record，并返回便于模型摘要查看的 summary。 */
-async function readBrowserRecipeRun(input: ReadBrowserRecipeRunInput, ctx: ToolContext) {
+export async function readBrowserRecipeRun(input: ReadBrowserRecipeRunInput, ctx: ToolContext) {
   ctx.abortSignal.throwIfAborted()
   requireActiveBrowserSite(ctx)
 
@@ -200,7 +200,7 @@ async function readBrowserRecipeRun(input: ReadBrowserRecipeRunInput, ctx: ToolC
 }
 
 /** 从历史 run record 找到 recipePath 并重新执行对应 recipe。 */
-async function rerunBrowserRecipeFromRun(input: RerunBrowserRecipeFromRunInput, ctx: ToolContext) {
+export async function rerunBrowserRecipeFromRun(input: RerunBrowserRecipeFromRunInput, ctx: ToolContext) {
   ctx.abortSignal.throwIfAborted()
   requireActiveBrowserSite(ctx)
 
@@ -222,10 +222,3 @@ async function rerunBrowserRecipeFromRun(input: RerunBrowserRecipeFromRunInput, 
   )
 }
 
-export {
-  generateBrowserRecipeSkeleton,
-  generateBrowserRecipeSkeletonFromSnapshot,
-  readBrowserRecipeRun,
-  readBrowserRecipeSkeleton,
-  rerunBrowserRecipeFromRun,
-}

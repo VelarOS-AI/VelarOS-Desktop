@@ -23,7 +23,7 @@ const log = logRuntime.tag('MemoryQuery')
  * 搜索采用混合策略：SQLite FTS 文本召回 + LanceDB 向量召回，再按权重和新鲜度合并排序。
  * 向量搜索失败时会降级为纯文本结果。
  */
-class MemoryQuery {
+export class MemoryQuery {
   constructor(
     private readonly repository: MemoryRepo,
     private readonly embeddingService: Embeddings,
@@ -221,4 +221,3 @@ class MemoryQuery {
       .compact()
   }
 }
-export { MemoryQuery }

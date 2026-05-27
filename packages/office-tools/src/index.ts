@@ -64,7 +64,6 @@ export type {
   PdfMetadataInput,
   PdfTextStampInput,
 } from './pdfTools'
-export { convertPdfToWord, convertWordToPdf, createLatexPdf, editPdfDocument } from './pdfTools'
 export type {
   CreatePresentationInput,
   PptElement,
@@ -72,9 +71,7 @@ export type {
   PresentationSlideInput,
   PresentationTemplate,
 } from './presentationTool'
-export { createPresentation } from './presentationTool'
 export type { PreviewOfficeDocumentInput } from './previewTool'
-export { previewOfficeDocument } from './previewTool'
 export type {
   CreateSpreadsheetInput,
   ExcelAlignment,
@@ -85,7 +82,6 @@ export type {
   ExcelFont,
   SpreadsheetSheetInput,
 } from './spreadsheetTool'
-export { createSpreadsheet } from './spreadsheetTool'
 export type {
   CreateWordDocumentInput,
   WordBlock,
@@ -94,32 +90,20 @@ export type {
   WordTableCellInput,
   WordTextRun,
 } from './wordTool'
-export { createWordDocument } from './wordTool'
 
-import { convertPdfToWord, convertWordToPdf, createLatexPdf, editPdfDocument } from './pdfTools'
-import { createPresentation } from './presentationTool'
-import { previewOfficeDocument } from './previewTool'
-import { createSpreadsheet } from './spreadsheetTool'
-import { createWordDocument } from './wordTool'
+import { pdfTools } from './pdf.tool'
+import { presentationTools } from './presentation.tool'
+import { previewTools } from './preview.tool'
+import { spreadsheetTools } from './spreadsheet.tool'
+import { wordTools } from './word.tool'
 
 /** office 类别公开工具集合。 */
 const rawOfficeTools = {
-  /** 生成 Word 文档。 */
-  create_word_document: createWordDocument,
-  /** 生成 PowerPoint 演示文稿。 */
-  create_presentation: createPresentation,
-  /** 生成 Excel 工作簿。 */
-  create_spreadsheet: createSpreadsheet,
-  /** Word 转 PDF。 */
-  convert_word_to_pdf: convertWordToPdf,
-  /** PDF 转 Word。 */
-  convert_pdf_to_word: convertPdfToWord,
-  /** LaTeX 编译 PDF。 */
-  create_latex_pdf: createLatexPdf,
-  /** 编辑/处理 PDF 文档。 */
-  edit_pdf_document: editPdfDocument,
-  /** 解析并生成 Office HTML 预览。 */
-  preview_office_document: previewOfficeDocument,
+  ...wordTools,
+  ...presentationTools,
+  ...spreadsheetTools,
+  ...pdfTools,
+  ...previewTools,
 }
 
 export const officeTools = structureToolDescriptionsForCategory(rawOfficeTools, 'office')

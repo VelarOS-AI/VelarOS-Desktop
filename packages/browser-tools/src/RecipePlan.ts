@@ -14,10 +14,15 @@ function isExecutableRecipeStep(
 }
 
 /** recipe 步骤在预览/执行过程中的状态。 */
-type BrowserRecipeRunStepStatus = 'ready' | 'executed' | 'skipped' | 'not_found' | 'missing_input'
+export type BrowserRecipeRunStepStatus =
+  | 'ready'
+  | 'executed'
+  | 'skipped'
+  | 'not_found'
+  | 'missing_input'
 
 /** 单个 recipe 步骤的预览或执行结果。 */
-interface BrowserRecipeRunStepResult {
+export interface BrowserRecipeRunStepResult {
   /** recipe step id。 */
   id: string
   /** step 类型。 */
@@ -43,7 +48,7 @@ interface BrowserRecipeRunStepResult {
 }
 
 /** 单个步骤的执行计划：是否 ready、动作是什么、缺什么输入。 */
-interface BrowserRecipeStepPlan {
+export interface BrowserRecipeStepPlan {
   /** 原始 recipe step。 */
   step: BrowserRecipeSkeletonStep
   /** 预执行状态。 */
@@ -162,7 +167,7 @@ function getRecipeInputNames(recipe: BrowserRecipeSkeleton): {
 }
 
 /** 为整个 recipe 构建执行计划；dryRun 和真实执行都会先走这里。 */
-function buildRecipeExecutionPlan(
+export function buildRecipeExecutionPlan(
   recipe: BrowserRecipeSkeleton,
   inputs: Record<string, string>,
   maxSteps?: number
@@ -234,12 +239,4 @@ function buildRecipeExecutionPlan(
   }
 }
 
-type BrowserRecipeExecutionPlan = ReturnType<typeof buildRecipeExecutionPlan>
-
-export { buildRecipeExecutionPlan }
-export type {
-  BrowserRecipeExecutionPlan,
-  BrowserRecipeRunStepResult,
-  BrowserRecipeRunStepStatus,
-  BrowserRecipeStepPlan,
-}
+export type BrowserRecipeExecutionPlan = ReturnType<typeof buildRecipeExecutionPlan>

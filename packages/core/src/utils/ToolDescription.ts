@@ -1,13 +1,22 @@
 import type { ToolCategoryId } from '../types/tool'
 
+type NonEmptyDescriptionItems = readonly [string, ...string[]]
+
 interface StructuredToolDescriptionSpec {
   description: string
-  suitable?: readonly string[]
-  forbidden?: readonly string[]
-  usage?: readonly string[]
-  examples?: readonly string[]
-  protocol?: readonly string[]
-  notes?: readonly string[]
+  suitable: NonEmptyDescriptionItems
+  forbidden: NonEmptyDescriptionItems
+  protocol?: NonEmptyDescriptionItems
+  usage: NonEmptyDescriptionItems
+  examples: NonEmptyDescriptionItems
+  notes: NonEmptyDescriptionItems
+}
+
+interface StructuredParameterDescriptionSpec {
+  description: string
+  values?: NonEmptyDescriptionItems
+  usage?: NonEmptyDescriptionItems
+  notes?: NonEmptyDescriptionItems
 }
 
 interface ToolDescriptionLike {
@@ -28,28 +37,34 @@ const StructuredToolDescriptionSectionOrder: ReadonlyMap<string, number> = new M
   StructuredToolDescriptionSections.map((section, index) => [section, index])
 )
 
-const OptionalListSections: ReadonlySet<string> = new Set([
+const RequiredListSections: ReadonlySet<string> = new Set([
   '适合',
   '禁止',
-  '强制流程',
   '用法',
   '示例',
   '注意',
 ])
 
+const OptionalToolListSections: ReadonlySet<string> = new Set(['强制流程'])
+
+const StructuredParameterDescriptionSections = ['描述', '取值', '用法', '注意'] as const
+
+const StructuredParameterDescriptionSectionOrder: ReadonlyMap<string, number> = new Map(
+  StructuredParameterDescriptionSections.map((section, index) => [section, index])
+)
+
+const OptionalParameterListSections: ReadonlySet<string> = new Set(['取值', '用法', '注意'])
+
 function normalizeDescriptionText(value: string): string {
   return value.trim().replace(/\s+/g, ' ')
 }
 
-function normalizeListItems(items: readonly string[] | undefined): string[] {
-  return (items ?? []).map((item) => item.trim()).filter((item) => item.length > 0)
+function normalizeListItems(items: readonly string[]): string[] {
+  return items.map((item) => item.trim()).filter((item) => item.length > 0)
 }
 
-function renderListSection(title: string, items: readonly string[] | undefined): Nullable<string> {
+function renderListSection(title: string, items: readonly string[]): string {
   const normalizedItems = normalizeListItems(items)
-  if (normalizedItems.length === 0) {
-    return null
-  }
 
   return `${title}：\n${normalizedItems.map((item) => `- ${item}`).join('\n')}`
 }
@@ -60,10 +75,22 @@ function renderToolDescription(spec: StructuredToolDescriptionSpec): string {
     `描述：${description}`,
     renderListSection('适合', spec.suitable),
     renderListSection('禁止', spec.forbidden),
-    renderListSection('强制流程', spec.protocol),
+    spec.protocol ? renderListSection('强制流程', spec.protocol) : null,
     renderListSection('用法', spec.usage),
     renderListSection('示例', spec.examples),
     renderListSection('注意', spec.notes),
+  ].filter((section): section is string => Boolean(section))
+
+  return sections.join('\n\n')
+}
+
+function renderParameterDescription(spec: StructuredParameterDescriptionSpec): string {
+  const description = normalizeDescriptionText(spec.description)
+  const sections = [
+    `描述：${description}`,
+    spec.values ? renderListSection('取值', spec.values) : null,
+    spec.usage ? renderListSection('用法', spec.usage) : null,
+    spec.notes ? renderListSection('注意', spec.notes) : null,
   ].filter((section): section is string => Boolean(section))
 
   return sections.join('\n\n')
@@ -99,7 +126,49 @@ function isStructuredToolDescription(description: string): boolean {
     const sectionOrder = StructuredToolDescriptionSectionOrder.get(section)
     if (
       sectionOrder === undefined ||
-      !OptionalListSections.has(section) ||
+      (!RequiredListSections.has(section) && !OptionalToolListSections.has(section)) ||
+      seenSections.has(section) ||
+      sectionOrder < previousOrder ||
+      !isStructuredListSection(block)
+    ) {
+      return false
+    }
+
+    seenSections.add(section)
+    previousOrder = sectionOrder
+  }
+
+  for (const section of StructuredToolDescriptionSections) {
+    if (!OptionalToolListSections.has(section) && !seenSections.has(section)) {
+      return false
+    }
+  }
+
+  return true
+}
+
+function isStructuredParameterDescription(description: string): boolean {
+  const trimmed = description.trim()
+  if (!trimmed.startsWith('描述：')) {
+    return false
+  }
+
+  const blocks = trimmed.split(/\n{2,}/)
+  const descriptionText = blocks[0]?.slice('描述：'.length).trim() ?? ''
+  if (descriptionText.length === 0) {
+    return false
+  }
+
+  const seenSections = new Set<string>(['描述'])
+  let previousOrder = StructuredParameterDescriptionSectionOrder.get('描述') ?? 0
+
+  for (const block of blocks.slice(1)) {
+    const firstLine = block.split('\n')[0] ?? ''
+    const section = firstLine.endsWith('：') ? firstLine.slice(0, -1) : ''
+    const sectionOrder = StructuredParameterDescriptionSectionOrder.get(section)
+    if (
+      sectionOrder === undefined ||
+      !OptionalParameterListSections.has(section) ||
       seenSections.has(section) ||
       sectionOrder < previousOrder ||
       !isStructuredListSection(block)
@@ -114,16 +183,9 @@ function isStructuredToolDescription(description: string): boolean {
   return true
 }
 
-function structureToolDescriptionForModel(input: {
-  categoryId: ToolCategoryId
-  description: string
-  suitable?: readonly string[]
-  forbidden?: readonly string[]
-  usage?: readonly string[]
-  examples?: readonly string[]
-  protocol?: readonly string[]
-  notes?: readonly string[]
-}): string {
+function structureToolDescriptionForModel(
+  input: StructuredToolDescriptionSpec & { categoryId: ToolCategoryId }
+): string {
   const trimmed = input.description.trim()
   if (isStructuredToolDescription(trimmed)) {
     return trimmed
@@ -145,23 +207,29 @@ function structureToolDescriptionsForCategory<
   TMap extends Record<string, TTool>,
 >(tools: TMap, categoryId: ToolCategoryId): TMap {
   return Object.fromEntries(
-    Object.entries(tools).map(([name, tool]) => [
-      name,
-      {
-        ...tool,
-        description: structureToolDescriptionForModel({
-          categoryId,
-          description: tool.description,
-        }),
-      },
-    ])
+    Object.entries(tools).map(([name, tool]) => {
+      const description = tool.description.trim()
+      if (!isStructuredToolDescription(description)) {
+        throw new Error(`Tool ${categoryId}/${name} description is not fully structured`)
+      }
+
+      return [
+        name,
+        {
+          ...tool,
+          description,
+        },
+      ]
+    })
   ) as TMap
 }
 
 export {
+  isStructuredParameterDescription,
   isStructuredToolDescription,
+  renderParameterDescription,
   renderToolDescription,
   structureToolDescriptionForModel,
   structureToolDescriptionsForCategory,
 }
-export type { StructuredToolDescriptionSpec }
+export type { StructuredParameterDescriptionSpec, StructuredToolDescriptionSpec }

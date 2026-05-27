@@ -1,10 +1,10 @@
 import { structureToolDescriptionsForCategory } from '@velaros/core/utils/ToolDescription'
 
-import { systemFileTools } from './Files'
-import { systemOverviewTools } from './Overview'
+import { systemFileTools } from './Files.tool'
+import { systemOverviewTools } from './Overview.tool'
 import { systemProjectTools } from './Projects'
-import { systemRuntimeTools } from './Runtime'
-import { systemWorkspaceTools } from './Workspace'
+import { systemRuntimeTools } from './Runtime.tool'
+import { systemWorkspaceTools } from './Workspace.tool'
 
 /**
  * 系统控制工具集合。

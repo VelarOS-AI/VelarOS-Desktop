@@ -21,14 +21,16 @@ import { systemTools } from '@velaros/system-tools'
 
 import { builtinTools } from '../../../main/tools/collections/builtin/Collection'
 import { richOutputTools } from '../../../main/tools/collections/richOutput/Collection'
-import { widgetTools } from '../../../main/tools/collections/Widget'
+import { widgetTools } from '../../../main/tools/collections/Widget.tool'
 import {
   workspaceEditTools,
   workspaceExecuteTools,
   workspaceInspectTools,
 } from '../../../main/tools/collections/workspace/Collection'
 import {
+  isStructuredParameterDescription,
   isStructuredToolDescription,
+  renderParameterDescription,
   structureToolDescriptionForModel,
 } from '../../../main/tools/ToolDescription'
 
@@ -116,39 +118,103 @@ const globalSearchSchema = z
   })
   .superRefine(refineContentSearchInput)
 
-test('structured tool descriptions require 描述 and allow optional fixed sections', () => {
-  assert.equal(isStructuredToolDescription('描述：读取文件元信息。'), true)
+test('structured tool descriptions require fixed sections and optional protocol', () => {
+  const fullDescription = [
+    '描述：读取文件元信息。',
+    '适合：\n- 判断读取策略。',
+    '禁止：\n- 替代正文读取。',
+    '强制流程：\n- 先定位再读取。',
+    '用法：\n- 先传 path。',
+    '示例：\n- file_stat({ path })。',
+    '注意：\n- 保留 revision。',
+  ].join('\n\n')
+  const withoutProtocol = [
+    '描述：读取文件元信息。',
+    '适合：\n- 判断读取策略。',
+    '禁止：\n- 替代正文读取。',
+    '用法：\n- 先传 path。',
+    '示例：\n- file_stat({ path })。',
+    '注意：\n- 保留 revision。',
+  ].join('\n\n')
+
+  assert.equal(isStructuredToolDescription(fullDescription), true)
+  assert.equal(isStructuredToolDescription(withoutProtocol), true)
+  assert.equal(isStructuredToolDescription('描述：读取文件元信息。'), false)
   assert.equal(
     isStructuredToolDescription('描述：读取文件元信息。\n\n适合：\n- 判断读取策略'),
-    true
+    false
   )
   assert.equal(
     isStructuredToolDescription(
       '描述：读取文件元信息。\n\n适合：\n- 判断读取策略\n\n禁止：\n- 替代正文读取\n\n用法：\n- 先传 path\n\n示例：\n- file_stat({ path })'
     ),
-    true
+    false
   )
   assert.equal(isStructuredToolDescription('用途：读取文件元信息。'), false)
   assert.equal(isStructuredToolDescription('描述：'), false)
   assert.equal(isStructuredToolDescription('描述：读取文件元信息。\n\n随便：\n- 非法字段'), false)
 })
 
-test('structured tool description renderer does not inject category defaults', () => {
+test('structured tool description renderer emits every fixed section', () => {
   assert.equal(
     structureToolDescriptionForModel({
       categoryId: 'system-control',
       description: '读取系统概览。',
+      suitable: ['了解当前执行环境。'],
+      forbidden: ['替代专用文件读取工具。'],
+      protocol: ['先读取概览，再选择后续工具。'],
+      usage: ['不传参数。'],
+      examples: ['检查当前 active workspace。'],
+      notes: ['返回值只用于环境判断。'],
     }),
-    '描述：读取系统概览。'
+    [
+      '描述：读取系统概览。',
+      '适合：\n- 了解当前执行环境。',
+      '禁止：\n- 替代专用文件读取工具。',
+      '强制流程：\n- 先读取概览，再选择后续工具。',
+      '用法：\n- 不传参数。',
+      '示例：\n- 检查当前 active workspace。',
+      '注意：\n- 返回值只用于环境判断。',
+    ].join('\n\n')
   )
   assert.equal(
     structureToolDescriptionForModel({
       categoryId: 'workspace-inspect',
       description: '读取文件元信息。',
+      suitable: ['判断是否需要读取正文。'],
+      forbidden: ['替代正文读取。'],
       usage: ['先传 path。'],
+      examples: ['查看 src/index.ts 的大小。'],
+      notes: ['不会返回完整正文。'],
     }),
-    '描述：读取文件元信息。\n\n用法：\n- 先传 path。'
+    [
+      '描述：读取文件元信息。',
+      '适合：\n- 判断是否需要读取正文。',
+      '禁止：\n- 替代正文读取。',
+      '用法：\n- 先传 path。',
+      '示例：\n- 查看 src/index.ts 的大小。',
+      '注意：\n- 不会返回完整正文。',
+    ].join('\n\n')
   )
+})
+
+test('structured parameter descriptions support enum value explanations', () => {
+  const description = renderParameterDescription({
+    description: '要执行的工作区 root 管理动作。',
+    values: [
+      'list：列出当前会话的 session root 和用户项目 root；不需要 path。',
+      'add：加入一个新的项目 root 并切换过去；必须提供 path。',
+      'remove：移除一个已加入的用户项目 root；必须提供 path。',
+      'switch：切换到已授权或已加入的 root；必须提供 path。',
+    ],
+    usage: ['根据动作选择是否提供 path。'],
+    notes: ['list 不会修改 root 列表。'],
+  })
+
+  assert.equal(isStructuredParameterDescription(description), true)
+  assert.match(description, /取值：/)
+  assert.match(description, /list：列出/)
+  assert.equal(isStructuredParameterDescription('要执行的动作：list、add、remove 或 switch'), false)
 })
 
 test('all bundled tool descriptions use the structured description contract', () => {
@@ -336,6 +402,21 @@ test('manage_workspace_roots describes session workspace access without requirin
 
   assert.doesNotMatch(description, /切回 session 工区/)
   assert.match(description, /session 工区可直接/)
+})
+
+test('manage_workspace_roots documents every action enum value on the action parameter', () => {
+  const actionDescription = (
+    systemTools.manage_workspace_roots.schema as unknown as {
+      shape: { action: { description?: string } }
+    }
+  ).shape.action.description
+
+  assert.ok(actionDescription)
+  assert.equal(isStructuredParameterDescription(actionDescription), true)
+  assert.match(actionDescription, /list：列出/)
+  assert.match(actionDescription, /add：/)
+  assert.match(actionDescription, /remove：/)
+  assert.match(actionDescription, /switch：/)
 })
 
 test('velaros_workspace_prepare_edit schema accepts wrapped operations only', () => {

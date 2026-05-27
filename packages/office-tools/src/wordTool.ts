@@ -36,6 +36,7 @@ import { z } from 'zod'
 
 import { AppError } from '@velaros/core/error'
 import {
+  renderParameterDescription as parameterDescription,
   structureToolDescriptionForModel as toolDescription,
 } from '@velaros/core/utils/ToolDescription'
 
@@ -172,7 +173,7 @@ export type CreateWordDocumentInput = {
 // ─── Zod schema ────────────────────────────────────────────────────────────────
 
 /** Word rich text run 的输入 schema。 */
-const wordTextRunSchema = z.object({
+export const wordTextRunSchema = z.object({
   text: z.string(),
   bold: z.boolean().optional(),
   italic: z.boolean().optional(),
@@ -189,7 +190,7 @@ const wordTextRunSchema = z.object({
 })
 
 /** Word 表格单元格 schema。 */
-const wordTableCellSchema = z.object({
+export const wordTableCellSchema = z.object({
   text: z.string().optional(),
   runs: z.array(wordTextRunSchema).optional(),
   bold: z.boolean().optional(),
@@ -202,10 +203,10 @@ const wordTableCellSchema = z.object({
 })
 
 /** Word 高层排版模板 schema。 */
-const wordDocumentProfileSchema = z.enum(['standard', 'academic-paper', 'thesis'])
+export const wordDocumentProfileSchema = z.enum(['standard', 'academic-paper', 'thesis'])
 
 /** 论文/报告元数据 schema。 */
-const wordDocumentMetadataSchema = z.object({
+export const wordDocumentMetadataSchema = z.object({
   subtitle: z.string().max(200).optional(),
   school: z.string().max(120).optional(),
   department: z.string().max(120).optional(),
@@ -219,7 +220,7 @@ const wordDocumentMetadataSchema = z.object({
 })
 
 /** Word 内容块 schema，按 kind 区分标题、段落、列表、表格和分页。 */
-const wordBlockSchema = z.discriminatedUnion('kind', [
+export const wordBlockSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('heading'),
     text: z.string().min(1).max(500),
@@ -264,26 +265,56 @@ const wordBlockSchema = z.discriminatedUnion('kind', [
 ])
 
 /** 支持结构化 blocks 或直接传 Markdown/纯文本字符串。 */
-const wordBlocksInputSchema = z
+export const wordBlocksInputSchema = z
   .union([
     z.array(wordBlockSchema).min(1).max(500),
     z
       .string()
       .min(1)
       .max(1_000_000)
-      .describe('大段 Markdown 或纯文本内容；工具会自动转为 Word 段落/标题/列表。'),
+      .describe(
+        parameterDescription({
+          description: '大段 Markdown 或纯文本内容。',
+          notes: ['工具会自动转为 Word 段落、标题和列表。'],
+        })
+      ),
   ])
-  .describe('Word 内容块。可传结构化 blocks 数组，也可直接传大段 Markdown/纯文本字符串。')
+  .describe(
+    parameterDescription({
+      description: 'Word 内容块输入。',
+      values: [
+        '结构化 blocks 数组：完整控制段落、标题、表格和分页。',
+        '字符串：按 Markdown 或纯文本自动生成内容块。',
+      ],
+    })
+  )
 
 /** create_word_document 完整输入 schema。 */
-const createWordDocumentSchema = z
+export const createWordDocumentSchema = z
   .object({
     cwd: z.string().optional(),
     outputPath: outputPathSchema,
     title: z.string().min(1).max(200).optional(),
     author: z.string().min(1).max(120).optional(),
-    profile: wordDocumentProfileSchema.optional(),
-    language: z.enum(['zh-CN', 'en-US']).optional(),
+    profile: wordDocumentProfileSchema.optional().describe(
+      parameterDescription({
+        description: '文档排版模板。',
+        values: [
+          'standard：普通文档。',
+          'academic-paper：学术论文。',
+          'thesis：论文/毕业论文。',
+        ],
+      })
+    ),
+    language: z
+      .enum(['zh-CN', 'en-US'])
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '文档语言。',
+          values: ['zh-CN：中文。', 'en-US：英文。'],
+        })
+      ),
     metadata: wordDocumentMetadataSchema.optional(),
     abstract: z.string().max(20_000).optional(),
     keywords: z.array(z.string().min(1).max(80)).max(30).optional(),
@@ -294,7 +325,12 @@ const createWordDocumentSchema = z
       .min(1)
       .max(1_000_000)
       .optional()
-      .describe('大段 Markdown 或纯文本内容；当不需要精细结构化 blocks 时使用。'),
+      .describe(
+        parameterDescription({
+          description: '大段 Markdown 或纯文本内容。',
+          usage: ['不需要精细结构化 blocks 时使用。'],
+        })
+      ),
     overwrite: z.boolean().optional(),
     appendMode: z.boolean().optional(),
   })
@@ -303,20 +339,25 @@ const createWordDocumentSchema = z
     message: 'blocks 或 content 至少提供一个。',
   })
 
-const createWordDocumentPresetSchema = z.object({
+export const createWordDocumentPresetSchema = z.object({
   outputPath: outputPathSchema,
   title: z.string().min(1).max(200).optional(),
   content: z
     .string()
     .min(1)
     .max(1_000_000)
-    .describe('Markdown 或纯文本正文；工具会自动转为标题、段落、列表和表格。'),
+    .describe(
+      parameterDescription({
+        description: 'Markdown 或纯文本正文。',
+        notes: ['工具会自动转为标题、段落、列表和表格。'],
+      })
+    ),
   overwrite: z.boolean().optional(),
 })
 
-type CreateWordDocumentPresetInput = z.infer<typeof createWordDocumentPresetSchema>
+export type CreateWordDocumentPresetInput = z.infer<typeof createWordDocumentPresetSchema>
 
-function normalizeCreateWordDocumentPreset(
+export function normalizeCreateWordDocumentPreset(
   input: CreateWordDocumentPresetInput
 ): CreateWordDocumentInput {
   return {
@@ -327,13 +368,30 @@ function normalizeCreateWordDocumentPreset(
   }
 }
 
-const createWordDocumentGuidedSchema = z.object({
+export const createWordDocumentGuidedSchema = z.object({
   cwd: z.string().optional(),
   outputPath: outputPathSchema,
   title: z.string().min(1).max(200).optional(),
   author: z.string().min(1).max(120).optional(),
-  profile: wordDocumentProfileSchema.optional(),
-  language: z.enum(['zh-CN', 'en-US']).optional(),
+  profile: wordDocumentProfileSchema.optional().describe(
+    parameterDescription({
+      description: '文档排版模板。',
+      values: [
+        'standard：普通文档。',
+        'academic-paper：学术论文。',
+        'thesis：论文/毕业论文。',
+      ],
+    })
+  ),
+  language: z
+    .enum(['zh-CN', 'en-US'])
+    .optional()
+    .describe(
+      parameterDescription({
+        description: '文档语言。',
+        values: ['zh-CN：中文。', 'en-US：英文。'],
+      })
+    ),
   metadata: wordDocumentMetadataSchema.optional(),
   abstract: z.string().max(20_000).optional(),
   keywords: z.array(z.string().min(1).max(80)).max(30).optional(),
@@ -342,14 +400,19 @@ const createWordDocumentGuidedSchema = z.object({
     .string()
     .min(1)
     .max(1_000_000)
-    .describe('Markdown 或纯文本正文；需要富文本 runs/表格单元格样式时切到 direct/expert。'),
+    .describe(
+      parameterDescription({
+        description: 'Markdown 或纯文本正文。',
+        notes: ['需要富文本 runs 或表格单元格样式时切到 direct/expert。'],
+      })
+    ),
   overwrite: z.boolean().optional(),
   appendMode: z.boolean().optional(),
 })
 
-type CreateWordDocumentGuidedInput = z.infer<typeof createWordDocumentGuidedSchema>
+export type CreateWordDocumentGuidedInput = z.infer<typeof createWordDocumentGuidedSchema>
 
-function normalizeCreateWordDocumentGuided(
+export function normalizeCreateWordDocumentGuided(
   input: CreateWordDocumentGuidedInput
 ): CreateWordDocumentInput {
   return {
@@ -360,18 +423,18 @@ function normalizeCreateWordDocumentGuided(
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
 
-const WordPlainParagraphMaxChars = 12_000
-const WordDocumentXmlPath = 'word/document.xml'
-const WordDocumentRelsPath = 'word/_rels/document.xml.rels'
-const WordRelationshipElementRegex =
+export const WordPlainParagraphMaxChars = 12_000
+export const WordDocumentXmlPath = 'word/document.xml'
+export const WordDocumentRelsPath = 'word/_rels/document.xml.rels'
+export const WordRelationshipElementRegex =
   /<Relationship\b[^>]*\bId="([^"]+)"[^>]*(?:\/>|>[\s\S]*?<\/Relationship>)/g
-const WordRelationshipIdRegex = /\bId="([^"]+)"/g
-const WordAcademicProfiles = new Set<WordDocumentProfile>(['academic-paper', 'thesis'])
+export const WordRelationshipIdRegex = /\bId="([^"]+)"/g
+export const WordAcademicProfiles = new Set<WordDocumentProfile>(['academic-paper', 'thesis'])
 
 // ─── Content normalization ──────────────────────────────────────────────────────
 
 /** 将工具输入统一转成结构化 WordBlock 列表。 */
-function normalizeWordBlocks(input: CreateWordDocumentInput): WordBlock[] {
+export function normalizeWordBlocks(input: CreateWordDocumentInput): WordBlock[] {
   if (isArray(input.blocks)) return input.blocks
   const content = isString(input.blocks) ? input.blocks : input.content
   if (!isString(content)) return []
@@ -379,7 +442,7 @@ function normalizeWordBlocks(input: CreateWordDocumentInput): WordBlock[] {
 }
 
 /** 把 Markdown/纯文本内容解析为 WordBlock。 */
-function parseWordContentToBlocks(content: string): WordBlock[] {
+export function parseWordContentToBlocks(content: string): WordBlock[] {
   const blocks: WordBlock[] = []
   const lines = content.replace(/\r\n?/g, '\n').split('\n')
   let paragraphLines: string[] = []
@@ -442,7 +505,7 @@ function parseWordContentToBlocks(content: string): WordBlock[] {
 }
 
 /** 将超长段落拆成多个 Word 段落，降低 docx 段落节点体积。 */
-function splitLongWordText(text: string, maxChars: number): string[] {
+export function splitLongWordText(text: string, maxChars: number): string[] {
   if (text.length <= maxChars) return [text]
   const chunks: string[] = []
   let remaining = text
@@ -467,7 +530,7 @@ function splitLongWordText(text: string, maxChars: number): string[] {
 }
 
 /** 识别 Markdown 标题、中文章节标题和常见论文段落标题。 */
-function parseWordContentHeading(
+export function parseWordContentHeading(
   trimmed: string
 ): Nullable<Extract<WordBlock, { kind: 'heading' }>> {
   const markdown = trimmed.match(/^(#{1,3})\s+(.+)$/)
@@ -502,7 +565,7 @@ function parseWordContentHeading(
 }
 
 /** 识别 Markdown 项目符号，并根据缩进推导层级。 */
-function parseWordBulletLine(trimmed: string): Nullable<{ text: string; level?: number }> {
+export function parseWordBulletLine(trimmed: string): Nullable<{ text: string; level?: number }> {
   const match = trimmed.match(/^(\s*)([-*•])\s+(.+)$/)
   if (!match?.[3]) return null
   const indent = match[1]?.length ?? 0
@@ -510,7 +573,7 @@ function parseWordBulletLine(trimmed: string): Nullable<{ text: string; level?: 
 }
 
 /** 从指定行尝试解析 Markdown 表格。 */
-function parseMarkdownTableAt(
+export function parseMarkdownTableAt(
   lines: string[],
   index: number
 ): Nullable<{ block: Extract<WordBlock, { kind: 'table' }>; nextIndex: number }> {
@@ -548,7 +611,7 @@ function parseMarkdownTableAt(
 }
 
 /** 解析单行 Markdown 表格。 */
-function parseMarkdownTableRow(line: string): Nullable<string[]> {
+export function parseMarkdownTableRow(line: string): Nullable<string[]> {
   const trimmed = line.trim()
   if (!trimmed.includes('|')) return null
   let cells = trimmed.split('|')
@@ -559,7 +622,7 @@ function parseMarkdownTableRow(line: string): Nullable<string[]> {
 }
 
 /** 判断 Markdown 表格分隔行，例如 | --- | :---: |。 */
-function isMarkdownTableSeparator(line: string): boolean {
+export function isMarkdownTableSeparator(line: string): boolean {
   const row = parseMarkdownTableRow(line)
   return !!row?.length && row.every((cell) => /^:?-{3,}:?$/.test(cell.trim()))
 }
@@ -567,7 +630,7 @@ function isMarkdownTableSeparator(line: string): boolean {
 // ─── DOM builders ───────────────────────────────────────────────────────────────
 
 /** 将 WordTextRun 转成 docx TextRun 或 ExternalHyperlink。 */
-function buildTextRun(run: WordTextRun): TextRun | ExternalHyperlink {
+export function buildTextRun(run: WordTextRun): TextRun | ExternalHyperlink {
   const opts: IRunOptions = {
     text: run.text,
     bold: run.bold,
@@ -594,7 +657,7 @@ function buildTextRun(run: WordTextRun): TextRun | ExternalHyperlink {
 }
 
 /** 构建段落 children；优先使用 rich runs，退回普通文本。 */
-function buildParagraphChildren(
+export function buildParagraphChildren(
   text?: string,
   runs?: WordTextRun[]
 ): Array<TextRun | ExternalHyperlink> {
@@ -604,7 +667,7 @@ function buildParagraphChildren(
 }
 
 /** 将工具层 align 字符串映射到 docx AlignmentType。 */
-function alignToDocx(align?: string) {
+export function alignToDocx(align?: string) {
   if (!align) return undefined
   const map: Record<string, (typeof AlignmentType)[keyof typeof AlignmentType]> = {
     left: AlignmentType.LEFT,
@@ -616,7 +679,7 @@ function alignToDocx(align?: string) {
 }
 
 /** 构建 Word 表格单元格。 */
-function buildWordTableCell(
+export function buildWordTableCell(
   cell: WordTableCellInput,
   isHeader: boolean,
   headerBgColor?: string
@@ -657,7 +720,7 @@ function buildWordTableCell(
 }
 
 /** 构建 Word 表格。 */
-function buildWordTable(block: Extract<WordBlock, { kind: 'table' }>): Table {
+export function buildWordTable(block: Extract<WordBlock, { kind: 'table' }>): Table {
   const borderColor = block.borderColor ?? 'CBD5E1'
   return new Table({
     width: { size: block.widthPct ?? 100, type: WidthType.PERCENTAGE },
@@ -800,21 +863,21 @@ export function buildWordChildren(
 
 // ─── Academic document helpers ─────────────────────────────────────────────────
 
-function isAcademicWordProfile(profile?: WordDocumentProfile): boolean {
+export function isAcademicWordProfile(profile?: WordDocumentProfile): boolean {
   return !!profile && WordAcademicProfiles.has(profile)
 }
 
-function shouldIncludeAcademicToc(
+export function shouldIncludeAcademicToc(
   input: Pick<CreateWordDocumentInput, 'profile' | 'includeTableOfContents'>
 ): boolean {
   return isAcademicWordProfile(input.profile) && (input.includeTableOfContents ?? true)
 }
 
-function getWordLanguage(input: Pick<CreateWordDocumentInput, 'language'>): 'zh-CN' | 'en-US' {
+export function getWordLanguage(input: Pick<CreateWordDocumentInput, 'language'>): 'zh-CN' | 'en-US' {
   return input.language ?? 'zh-CN'
 }
 
-function buildAcademicWordFrontMatter(
+export function buildAcademicWordFrontMatter(
   children: FileChild[],
   input: Pick<
     CreateWordDocumentInput,
@@ -972,7 +1035,7 @@ function buildAcademicWordFrontMatter(
   }
 }
 
-function buildAcademicMetadataRows(
+export function buildAcademicMetadataRows(
   input: Pick<CreateWordDocumentInput, 'author' | 'metadata'>,
   labels: Record<string, string>
 ): string[] {
@@ -995,7 +1058,7 @@ function buildAcademicMetadataRows(
     .map(([label, value]) => `${label}: ${value?.trim()}`)
 }
 
-function buildAcademicWordStyles(language: 'zh-CN' | 'en-US') {
+export function buildAcademicWordStyles(language: 'zh-CN' | 'en-US') {
   const bodyFont = language === 'en-US' ? 'Times New Roman' : 'SimSun'
   const headingFont = language === 'en-US' ? 'Aptos Display' : 'SimHei'
 
@@ -1059,7 +1122,7 @@ function buildAcademicWordStyles(language: 'zh-CN' | 'en-US') {
   }
 }
 
-function buildAcademicWordFooter(): Footer {
+export function buildAcademicWordFooter(): Footer {
   return new Footer({
     children: [
       new Paragraph({
@@ -1076,7 +1139,7 @@ function buildAcademicWordFooter(): Footer {
   })
 }
 
-function buildWordDocument(
+export function buildWordDocument(
   input: Pick<
     CreateWordDocumentInput,
     | 'title'
@@ -1126,7 +1189,7 @@ function buildWordDocument(
 // ─── Output path & append helpers ──────────────────────────────────────────────
 
 /** 准备 Word 输出路径；appendMode 可在已有 docx 后追加内容。 */
-async function prepareWordDocumentOutputPath(
+export async function prepareWordDocumentOutputPath(
   ctx: OfficeToolContext,
   input: Pick<CreateWordDocumentInput, 'outputPath' | 'overwrite' | 'appendMode'>
 ): Promise<{ path: string; created: boolean; append: boolean }> {
@@ -1150,7 +1213,7 @@ async function prepareWordDocumentOutputPath(
 }
 
 /** 将 fragment docx 的 body 内容追加到已有 docx。 */
-async function appendWordDocumentBuffer(
+export async function appendWordDocumentBuffer(
   prepared: { path: string; created: boolean },
   fragmentBuffer: Buffer
 ): Promise<OfficeOutput> {
@@ -1190,7 +1253,7 @@ async function appendWordDocumentBuffer(
 }
 
 /** 提取 document.xml body 中除 sectPr 外的内容。 */
-function extractWordBodyChildrenXml(documentXml: string): string {
+export function extractWordBodyChildrenXml(documentXml: string): string {
   const body = findWordBodyRange(documentXml)
   const bodyInner = documentXml.slice(body.openEnd, body.closeStart)
   const sectPr = findWordSectPrRange(bodyInner)
@@ -1199,7 +1262,7 @@ function extractWordBodyChildrenXml(documentXml: string): string {
 }
 
 /** 将新的 children XML 插入到 body 末尾、sectPr 之前。 */
-function insertWordBodyChildrenXml(documentXml: string, childrenXml: string): string {
+export function insertWordBodyChildrenXml(documentXml: string, childrenXml: string): string {
   const body = findWordBodyRange(documentXml)
   const bodyInner = documentXml.slice(body.openEnd, body.closeStart)
   const sectPr = findWordSectPrRange(bodyInner)
@@ -1208,7 +1271,7 @@ function insertWordBodyChildrenXml(documentXml: string, childrenXml: string): st
 }
 
 /** 定位 Word document.xml 中 w:body 的内层范围。 */
-function findWordBodyRange(documentXml: string): { openEnd: number; closeStart: number } {
+export function findWordBodyRange(documentXml: string): { openEnd: number; closeStart: number } {
   const bodyOpen = /<w:body(?:\s[^>]*)?>/.exec(documentXml)
   const bodyCloseStart = documentXml.lastIndexOf('</w:body>')
   if (!bodyOpen || bodyOpen.index < 0 || bodyCloseStart < 0)
@@ -1217,7 +1280,7 @@ function findWordBodyRange(documentXml: string): { openEnd: number; closeStart: 
 }
 
 /** 定位 w:sectPr 范围；追加内容时不能把它复制到中间。 */
-function findWordSectPrRange(bodyInnerXml: string): Nullable<{ start: number; end: number }> {
+export function findWordSectPrRange(bodyInnerXml: string): Nullable<{ start: number; end: number }> {
   const start = bodyInnerXml.lastIndexOf('<w:sectPr')
   if (start < 0) return null
   const openEnd = bodyInnerXml.indexOf('>', start)
@@ -1230,7 +1293,7 @@ function findWordSectPrRange(bodyInnerXml: string): Nullable<{ start: number; en
 }
 
 /** 合并 fragment relationships，并重写 fragment children 中引用的 rId。 */
-function mergeWordDocumentRelationships(
+export function mergeWordDocumentRelationships(
   existingRelsXml: string,
   fragmentRelsXml: Nullable<string>,
   fragmentChildrenXml: string
@@ -1260,7 +1323,7 @@ function mergeWordDocumentRelationships(
 }
 
 /** 收集现有 relationship id，用于生成不冲突的新 id。 */
-function collectWordRelationshipIds(relsXml: string): Set<string> {
+export function collectWordRelationshipIds(relsXml: string): Set<string> {
   const ids = new Set<string>()
   for (const match of relsXml.matchAll(WordRelationshipIdRegex)) {
     if (match[1]) ids.add(match[1])
@@ -1269,14 +1332,14 @@ function collectWordRelationshipIds(relsXml: string): Set<string> {
 }
 
 /** 判断 body children 是否引用指定 relationship。 */
-function wordChildrenReferenceRelationship(childrenXml: string, relationshipId: string): boolean {
+export function wordChildrenReferenceRelationship(childrenXml: string, relationshipId: string): boolean {
   return new RegExp(`\\br:(?:id|embed|link)=["']${escapeRegExp(relationshipId)}["']`).test(
     childrenXml
   )
 }
 
 /** 替换 Relationship 元素本身的 Id。 */
-function replaceWordRelationshipElementId(
+export function replaceWordRelationshipElementId(
   relationshipXml: string,
   oldId: string,
   newId: string
@@ -1285,7 +1348,7 @@ function replaceWordRelationshipElementId(
 }
 
 /** 替换 body children 中的 r:id/r:embed/r:link 引用。 */
-function replaceWordChildRelationshipReferences(
+export function replaceWordChildRelationshipReferences(
   childrenXml: string,
   oldId: string,
   newId: string
@@ -1297,7 +1360,7 @@ function replaceWordChildRelationshipReferences(
 }
 
 /** 创建不会与已有 rId 冲突的新 relationship id。 */
-function createUniqueWordRelationshipId(existingIds: Set<string>): string {
+export function createUniqueWordRelationshipId(existingIds: Set<string>): string {
   let index = 1
   while (existingIds.has(`rIdAppend${index}`) || existingIds.has(`rId${index}`)) index += 1
   const id = `rIdAppend${index}`
@@ -1306,7 +1369,7 @@ function createUniqueWordRelationshipId(existingIds: Set<string>): string {
 }
 
 /** 没有 relationships 文件时创建最小空关系 XML。 */
-function createEmptyWordDocumentRelsXml(): string {
+export function createEmptyWordDocumentRelsXml(): string {
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">',
@@ -1315,75 +1378,6 @@ function createEmptyWordDocumentRelsXml(): string {
 }
 
 /** 正则转义。 */
-function escapeRegExp(value: string): string {
+export function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-// ─── Tool definition ────────────────────────────────────────────────────────────
-
-export const createWordDocument: VelaTool<CreateWordDocumentInput> = {
-  description: toolDescription({
-    categoryId: 'office',
-    description:
-      '生成 .docx Word 文档。支持 standard/academic-paper/thesis 排版模板；论文模板会生成封面、目录字段、摘要、关键词、页码、学术化标题/正文样式。支持富文本 runs、多级标题、项目符号、表格（含单元格样式/合并/背景色/边框）、分页符。直接输出到当前工作区。',
-  }),
-  schema: createWordDocumentSchema as z.ZodType<CreateWordDocumentInput>,
-  surfaces: {
-    preset: {
-      description: toolDescription({
-        categoryId: 'office',
-        description:
-          '生成 Word 文档；只需 outputPath、content，可选 title/overwrite。content 支持 Markdown/纯文本自动排版。',
-      }),
-      schema: createWordDocumentPresetSchema,
-      normalize: normalizeCreateWordDocumentPreset,
-    },
-    guided: {
-      description: toolDescription({
-        categoryId: 'office',
-        description:
-          '生成 Word 文档；使用 Markdown/纯文本 content 加常见元数据/学术模板。富文本 runs、精细表格样式保留给 direct/expert。',
-      }),
-      schema: createWordDocumentGuidedSchema,
-      normalize: normalizeCreateWordDocumentGuided,
-    },
-  },
-  permissions: ['fs:read', 'fs:write'],
-  capabilities: OfficeDocumentWriteCapability,
-  isAvailable: toolRequiresWorkspace,
-  isConcurrencySafe: () => false,
-  execute: async (input: CreateWordDocumentInput, ctx: OfficeToolContext) => {
-    const blocks = normalizeWordBlocks(input)
-    if (blocks.isEmpty)
-      throw new AppError(
-        'VALIDATION',
-        'create_word_document: blocks/content 为空或缺失。请传入结构化 blocks 数组，或传入 Markdown/纯文本字符串。'
-      )
-    ctx.abortSignal.throwIfAborted()
-    // Office 产物写入前统一请求工作区 mutation 授权。
-    const authorization = await ctx.workspace.prepareMutationWorkspace({
-      cwd: input.cwd,
-      operation: '生成 Word 文档',
-      targetPath: input.outputPath,
-    })
-    if (!authorization.approved) return buildWorkspaceMutationSkippedResult(authorization)
-
-    return runWithDirectory(ctx, input.cwd, async () => {
-      const output = await prepareWordDocumentOutputPath(ctx, input)
-      if (output.append) {
-        // append 模式先生成临时 fragment docx，再把 XML body 合并进原文档。
-        const fragmentDocument = new Document({
-          title: input.title,
-          creator: input.author ?? 'VelarOS',
-          sections: [{ children: buildWordChildren({ blocks }) }],
-        })
-        const fragmentBuffer = await Packer.toBuffer(fragmentDocument)
-        return appendWordDocumentBuffer(output, fragmentBuffer)
-      }
-      // 新建模式直接构建完整 document。
-      const document = buildWordDocument({ ...input, blocks })
-      const buffer = await Packer.toBuffer(document)
-      return writeOfficeBuffer(output, buffer, 'docx')
-    })
-  },
 }

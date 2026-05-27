@@ -32,12 +32,14 @@ import type {
 } from '@velaros/core/types'
 import { getRelativePathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
 // ─── re-export so sub-modules don't need separate imports ──────────────────────
-export { basename, dirname, extname, isAbsolute, join, resolve, sep, tmpdir }
-export { copyFile, mkdir, mkdtemp, readdir, rm, writeFile }
-export { z }
 export { AppError }
+export { copyFile, mkdir, mkdtemp, readdir, rm, writeFile }
+export { tmpdir }
+export { basename, dirname, extname, isAbsolute, join, resolve, sep }
+export { z }
 
 type OfficeToolPermission =
   | 'fs:read'
@@ -103,7 +105,7 @@ interface OfficeSystemApi {
   ) => Promise<SystemCommandResult>
 }
 
-interface OfficeToolContext {
+export interface OfficeToolContext {
   abortSignal: AbortSignal
   hasWorkspaceRoot: () => boolean
   workspace: OfficeWorkspaceApi
@@ -119,7 +121,7 @@ interface VelaToolSurface<
   normalize?: (input: TSurfaceInput, ctx: OfficeToolContext) => TBaseInput
 }
 
-interface VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> {
+export interface VelaTool<TInput extends Record<string, unknown> = Record<string, unknown>> {
   description: string
   schema: z.ZodType<TInput>
   surfaces?: Partial<Record<ToolSurfaceProfileId, VelaToolSurface<any, TInput>>>
@@ -131,9 +133,7 @@ interface VelaTool<TInput extends Record<string, unknown> = Record<string, unkno
   execute: (input: TInput, ctx: OfficeToolContext) => Promise<unknown>
 }
 
-export type { OfficeToolContext, ToolContext, VelaTool, WorkspaceAuthorizationDecision }
-
-const OfficeDocumentWriteCapability = {
+export const OfficeDocumentWriteCapability = {
   effectKind: 'write',
   readScopes: ['workspace', 'system'],
   writeScopes: ['workspace'],
@@ -150,18 +150,16 @@ const OfficeDocumentWriteCapability = {
   reason: 'office document creation or conversion',
 } satisfies ToolCapabilitySchema
 
-const OfficeDocumentProcessCapability = {
+export const OfficeDocumentProcessCapability = {
   ...OfficeDocumentWriteCapability,
   process: { execution: 'input-dependent' },
   reason: 'office document conversion with local process execution',
 } satisfies ToolCapabilitySchema
 
-export { OfficeDocumentProcessCapability, OfficeDocumentWriteCapability }
-
 // ─── Internal types ────────────────────────────────────────────────────────────
 
 /** Office 工具使用的上下文别名。 */
-type ToolContext = OfficeToolContext
+export type ToolContext = OfficeToolContext
 
 /** 以当前模块为基准创建 require，用于加载 CJS 依赖。 */
 const officeModuleRequireBase = isString(__filename) ? __filename : import.meta.url
@@ -218,7 +216,13 @@ export const outputPathSchema = z
   .string()
   .min(1)
   .max(1200)
-  .describe('输出文件路径，支持相对当前工作区的路径；无扩展名时会自动补齐')
+  .describe(
+    parameterDescription({
+      description: '输出文件路径。',
+      usage: ['支持相对当前工作区的路径。'],
+      notes: ['无扩展名时会按工具类型自动补齐。'],
+    })
+  )
 
 // ─── Path & workspace helpers ──────────────────────────────────────────────────
 

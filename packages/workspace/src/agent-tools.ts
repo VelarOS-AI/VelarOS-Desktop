@@ -25,21 +25,17 @@ const CommitEditNoDefaultValidatorCheck = '__velaros_commit_edit_no_default_fina
 
 interface StructuredToolDescriptionSpec {
   description: string
-  suitable?: string[]
-  forbidden?: string[]
-  usage?: string[]
-  examples?: string[]
+  suitable: string[]
+  forbidden: string[]
+  usage: string[]
+  examples: string[]
+  notes: string[]
   protocol?: string[]
-  notes?: string[]
 }
 
 function renderToolDescription(spec: StructuredToolDescriptionSpec): string {
-  const section = (title: string, items: string[] | undefined) => {
-    const normalizedItems = (items ?? []).map((item) => item.trim()).filter(Boolean)
-    return normalizedItems.length
-      ? `${title}：\n${normalizedItems.map((item) => `- ${item}`).join('\n')}`
-      : null
-  }
+  const section = (title: string, items: string[]) =>
+    `${title}：\n${items.map((item) => `- ${item.trim()}`).join('\n')}`
 
   return [
     `描述：${spec.description.trim()}`,
@@ -48,10 +44,8 @@ function renderToolDescription(spec: StructuredToolDescriptionSpec): string {
     ...(spec.protocol?.length ? [section('强制流程', spec.protocol)] : []),
     section('用法', spec.usage),
     section('示例', spec.examples),
-    ...(spec.notes?.length ? [section('注意', spec.notes)] : []),
-  ]
-    .filter((section): section is string => Boolean(section))
-    .join('\n\n')
+    section('注意', spec.notes),
+  ].join('\n\n')
 }
 
 const WorkspaceInspectProtocol = [
@@ -149,7 +143,14 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
   return [
     {
       name: 'velaros_workspace_status',
-      description: '返回工作区内核状态：已加载插件、校验器、锁、目标与事务计数等。',
+      description: renderToolDescription({
+        description: '返回工作区内核状态摘要。',
+        suitable: ['需要查看插件、校验器、锁、目标与事务计数。'],
+        forbidden: ['不要用它读取文件内容。', '不要用它判断未注册外部进程状态。'],
+        usage: ['无需参数，直接调用。'],
+        examples: ['检查当前是否有未完成事务或可用校验器。'],
+        notes: ['结果是内核视角的快照，不替代 git status。'],
+      }),
       inputSchema: schema({}),
       execute: () => workspace.status(),
     },
@@ -157,11 +158,12 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
       name: 'velaros_workspace_read',
       description: workspaceInspectDescription({
         description:
-          '读取磁盘文件内容并附带 snapshot.revision 供稳定编辑。单文件用 path，批量用 paths；必须设置 range.maxBytes/maxChars 等上界。',
+          '读取已定位文件内容并附带 snapshot.revision。',
         suitable: ['需要读取已定位文件的有界正文窗口。', '编辑前需要取得最新 revision。'],
         forbidden: ['不要用于路径发现或正文搜索。', '不要无界读取整文件。'],
         usage: ['传 path 或 paths，并设置 range、maxBytes 或 maxChars。'],
         examples: ['读取 src/app.ts 前 120 行并保留 snapshot.revision。'],
+        notes: ['批量读取会分别返回每个文件的 read 结果。'],
       }),
       inputSchema: schema({
         path: { type: 'string', description: '读单文件时的相对路径' },
@@ -181,11 +183,12 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
       name: 'velaros_workspace_file_stat',
       description: workspaceInspectDescription({
         description:
-          'Get lightweight metadata for one workspace path before reading content: type, size, line count when cheap, revision, and a recommended bounded read range.',
+          '获取单个路径的轻量元数据。',
         suitable: ['未知文件大小、类型、行数或 revision 时先检查。'],
         forbidden: ['不要用它获取正文。', '不要用它做正文搜索。'],
         usage: ['传相对 path；有 recommendedRead 时作为后续 read 的起点。'],
         examples: ['检查 src/app.ts 的 sizeBytes、lineCount 和 recommendedRead。'],
+        notes: ['行数只在成本较低时返回。'],
       }),
       inputSchema: schema({ path: { type: 'string' } }, ['path']),
       execute: (input) => workspace.stat(input),
@@ -194,11 +197,12 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
       name: 'velaros_workspace_list_files',
       description: workspaceInspectDescription({
         description:
-          '在工作区根下列目录或按文件名/glob 发现路径。查找 pages/、路由等目录时请配合过滤与 maxDepth；不要用正文搜索代替路径发现。',
+          '列目录或按文件名、目录名与 glob 发现路径。',
         suitable: ['需要按文件名、目录名、glob 或扩展名发现路径。'],
         forbidden: ['不要用它搜索文件正文。', '不要递归遍历时省略限制。'],
         usage: ['用 path、recursive、maxDepth、maxFiles 和 include/exclude 控制范围。'],
         examples: ['查找 pages 目录或 **/*.test.ts 文件候选。'],
+        notes: ['路径发现优先使用本工具，而不是正文搜索。'],
       }),
       inputSchema: schema({
         path: { type: 'string' },
@@ -215,11 +219,12 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
       name: 'velaros_workspace_search',
       description: workspaceInspectDescription({
         description:
-          '在文件正文内搜索字面量或正则（ripgrep/适配器）。不能按目录路径名发现文件夹；路径形关键词在别名较多的仓库易空结果。按文件名或文件夹名发现请使用路径列出与过滤接口。',
+          '在文件正文内搜索字面量或正则。',
         suitable: ['需要定位真实出现在文件内容里的字符串、符号片段或正则。'],
         forbidden: ['不要用路径片段当正文查询。', '不要在整仓库运行过宽正则。'],
         usage: ['用 query 搜正文，并用 root/include/exclude/maxResults 收窄候选。'],
         examples: ['搜索 function normalizePath 或某个 import 来源。'],
+        notes: ['按文件名或文件夹名发现路径时使用 list_files。'],
       }),
       inputSchema: schema(
         {
@@ -245,6 +250,7 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
         forbidden: ['不要用它跨文件搜索正文。', '无符号适配器时改用 search/read。'],
         usage: ['传相对 path，根据返回 name/kind/container 继续 resolve_target。'],
         examples: ['列出 src/config.ts 中的 parseConfig 符号。'],
+        notes: ['返回质量取决于当前语言适配器。'],
       }),
       inputSchema: schema({ path: { type: 'string' } }, ['path']),
       execute: (input: { path: string }) => workspace.listSymbols(input.path),
@@ -258,6 +264,7 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
         forbidden: ['不要用它发现文件路径或搜索正文全集。', '不要沿用旧 revision 的 targetId。'],
         usage: ['传 path 和 target；expectedMatches 可要求唯一匹配。'],
         examples: ['用 symbol name="runWithLease" 解析唯一 targetId。'],
+        notes: ['targetId 绑定 revision，文件变更后应重新解析。'],
       }),
       inputSchema: schema(
         {
@@ -273,11 +280,12 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
       name: 'velaros_workspace_build_evidence',
       description: workspaceInspectDescription({
         description:
-          'Build a compact EvidencePack after list/search/read/resolve_target. Use targetId or path+range with include.currentWindow to capture nearby context, revision, and citation.',
+          '生成紧凑且可追溯的 EvidencePack。',
         suitable: ['复杂补丁、综合回答或编辑前需要紧凑且可追溯的证据包。'],
         forbidden: ['不要把它当完整文件读取。', '不要用过宽范围制造低信号 EvidencePack。'],
         usage: ['优先传 targetId；没有 targetId 时传 path+range 和 include.currentWindow。'],
         examples: ['targetId + currentWindow 读取目标前后窗口并生成 EvidencePack。'],
+        notes: ['EvidencePack 应来自已定位的目标或有界范围。'],
       }),
       inputSchema: schema({
         task: {
@@ -328,8 +336,14 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
     },
     {
       name: 'velaros_workspace_prepare_edit',
-      description:
-        '预览编辑事务并返回 diff；不写盘。每个元素形如 { operation: {...} } 或 { targetId, operation: {...} }。如果没有 targetId，文件路径必须写在 operation.path 内；不要把 path 放在 operation 的同级。',
+      description: renderToolDescription({
+        description: '准备编辑事务并返回预览 diff。',
+        suitable: ['需要先审阅补丁再决定是否写盘。', '需要生成 transactionId 供后续校验或应用。'],
+        forbidden: ['不要把它当成实际写盘操作。', '不要在无证据的情况下准备高风险修改。'],
+        usage: ['operations 每项使用 { operation } 或 { targetId, operation }。'],
+        examples: ['准备一次 replace_text 操作并查看 changedFiles 与 diff。'],
+        notes: ['没有 targetId 时，路径必须写在 operation.path。'],
+      }),
       inputSchema: schema(
         {
           operations: {
@@ -349,8 +363,14 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
     },
     {
       name: 'velaros_workspace_amend_edit',
-      description:
-        '基于已准备事务的暂存 overlay 追加一个或多个局部修补操作，并合并回同一个 transactionId。',
+      description: renderToolDescription({
+        description: '修补已准备的编辑事务。',
+        suitable: ['预览后发现需要追加局部修改。', '需要在同一个 transactionId 内合并补丁。'],
+        forbidden: ['不要用于已经应用或回滚的事务。', '不要用旧文件内容作为 staged overlay 的锚点。'],
+        usage: ['传 transactionId 与增量 operations。'],
+        examples: ['在 prepare_edit 后追加一处 import 调整。'],
+        notes: ['oldText 与 anchor 应针对事务暂存后的内容。'],
+      }),
       inputSchema: schema(
         {
           transactionId: { type: 'string' },
@@ -369,8 +389,14 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
     },
     {
       name: 'velaros_workspace_commit_edit',
-      description:
-        '一步预览、校验并默认应用编辑事务。校验基于事务暂存后的内容；具体语法或类型能力由已注册插件提供，校验失败不会写盘。Prettier/ESLint 默认作为最终整理检查跳过，显式放入 checks 时才运行。',
+      description: renderToolDescription({
+        description: '一步准备、校验并按需应用编辑事务。',
+        suitable: ['需要快速完成低到中风险补丁。', '希望校验失败时自动避免写盘。'],
+        forbidden: ['不要用于需要人工审阅大型 diff 的修改。', '不要把格式整理检查误当作默认最终验证。'],
+        usage: ['传 operations；autoApply 为 false 时只返回校验结果。'],
+        examples: ['提交一个小范围 replace_text，并在校验通过后自动应用。'],
+        notes: ['Prettier/ESLint 默认延后，显式放入 checks 时才运行。'],
+      }),
       inputSchema: schema(
         {
           operations: {
@@ -447,13 +473,27 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
     },
     {
       name: 'velaros_workspace_apply_edit',
-      description: '在 revision 与锁检查通过后提交已准备的事务写入。',
+      description: renderToolDescription({
+        description: '应用已准备的编辑事务。',
+        suitable: ['已经审阅并确认 prepare_edit 的 diff。'],
+        forbidden: ['不要应用未知来源或过期事务。', '不要跳过必要校验直接写盘。'],
+        usage: ['传 prepare_edit 返回的 transactionId。'],
+        examples: ['将 tx_123 的预览补丁写入磁盘。'],
+        notes: ['会执行 revision 与锁检查。'],
+      }),
       inputSchema: schema({ transactionId: { type: 'string' } }, ['transactionId']),
       execute: (input) => workspace.applyEdit(input),
     },
     {
       name: 'velaros_workspace_validate',
-      description: '对已暂存事务或路径运行注册校验器及适配器校验。',
+      description: renderToolDescription({
+        description: '运行工作区注册校验。',
+        suitable: ['需要验证暂存事务或指定路径。'],
+        forbidden: ['不要把未注册的外部命令名称当作内置校验器。', '不要把通过校验等同于完整测试套件通过。'],
+        usage: ['传 transactionId、paths 或 postconditions。'],
+        examples: ['校验 tx_123 的语法检查与后置条件。'],
+        notes: ['可用校验器来自当前 workspace status。'],
+      }),
       inputSchema: schema({
         transactionId: { type: 'string' },
         paths: { type: 'array' },
@@ -463,19 +503,40 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
     },
     {
       name: 'velaros_workspace_rollback',
-      description: '按事务补丁历史回滚一项已应用的事务。',
+      description: renderToolDescription({
+        description: '回滚已应用的编辑事务。',
+        suitable: ['需要撤销先前 apply_edit 或 commit_edit 写入的补丁。'],
+        forbidden: ['不要用于尚未应用的事务。', '不要假设它能还原事务之后的人工改动。'],
+        usage: ['传已应用事务的 transactionId。'],
+        examples: ['回滚 tx_123 对磁盘造成的修改。'],
+        notes: ['基于事务补丁历史生成逆向修改。'],
+      }),
       inputSchema: schema({ transactionId: { type: 'string' } }, ['transactionId']),
       execute: (input) => workspace.rollback(input),
     },
     {
       name: 'velaros_workspace_diff',
-      description: '返回事务的统一 diff 信息。',
+      description: renderToolDescription({
+        description: '查看事务的统一 diff。',
+        suitable: ['需要审阅准备中或已记录事务的补丁内容。'],
+        forbidden: ['不要用它读取完整文件。', '不要把 diff 当作最新磁盘快照。'],
+        usage: ['传 transactionId；省略时按内核实现返回可用 diff 信息。'],
+        examples: ['查看 tx_123 的统一 diff。'],
+        notes: ['diff 反映事务记录，不保证覆盖后续外部改动。'],
+      }),
       inputSchema: schema({ transactionId: { type: 'string' } }),
       execute: (input) => workspace.diff(input),
     },
     {
       name: 'velaros_workspace_run_batch',
-      description: '以有界并发执行一批 read/search/resolve/prepare/apply/validate 任务的 DAG。',
+      description: renderToolDescription({
+        description: '以有界并发执行工作区任务批次。',
+        suitable: ['需要批量读取、搜索、解析、准备、应用或校验。'],
+        forbidden: ['不要把互相依赖的任务省略 dependsOn。', '不要用过高并发压测工作区。'],
+        usage: ['传 tasks，并用 concurrency、dependsOn、atomic 控制执行。'],
+        examples: ['并发读取多个文件后再执行一个依赖它们的 validate 任务。'],
+        notes: ['任务图按 DAG 依赖执行。'],
+      }),
       inputSchema: schema(
         { tasks: { type: 'array' }, concurrency: { type: 'number' }, atomic: { type: 'boolean' } },
         ['tasks']

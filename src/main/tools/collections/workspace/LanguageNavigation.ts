@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import {
+  renderParameterDescription as parameterDescription,
   structureToolDescriptionForModel as toolDescription,
 } from '../../ToolDescription'
 
@@ -23,10 +24,10 @@ import {
 import { pythonLanguageService } from './PythonNavigation'
 import type { VelaTool } from './Types'
 
-const DefaultLimit = 100
-const DefaultMaxDepth = 12
+export const DefaultLimit = 100
+export const DefaultMaxDepth = 12
 
-const builtinLanguageToolsPlugin: LanguageToolsPlugin = {
+export const builtinLanguageToolsPlugin: LanguageToolsPlugin = {
   id: 'builtin-language-services',
   label: 'Built-in language services',
   services: [jsTsLanguageService, pythonLanguageService],
@@ -34,34 +35,63 @@ const builtinLanguageToolsPlugin: LanguageToolsPlugin = {
 
 languageServiceRegistry.install(builtinLanguageToolsPlugin)
 
-const extensionsSchema = z
+export const extensionsSchema = z
   .array(z.string().min(1))
   .max(16)
   .optional()
-  .describe('可选扩展名过滤；省略时由已激活语言服务决定')
+  .describe(
+    parameterDescription({
+      description: '扩展名过滤。',
+      usage: ['传不带点号的扩展名，如 ts、tsx、py。'],
+      notes: ['省略时由已激活语言服务决定。'],
+    })
+  )
 
-const languageSchema = z
+export const languageSchema = z
   .string()
   .optional()
-  .describe('可选语言服务 id；当前内置自动激活 jsts 和 python')
-const limitSchema = z.number().int().positive().max(1000).optional().default(DefaultLimit)
-const maxDepthSchema = z.number().int().nonnegative().max(32).optional().default(DefaultMaxDepth)
+  .describe(
+    parameterDescription({
+      description: '语言服务 id。',
+      values: ['jsts：JavaScript 与 TypeScript。', 'python：Python。'],
+      notes: ['省略时自动选择匹配的已激活服务。'],
+    })
+  )
+export const limitSchema = z.number().int().positive().max(1000).optional().default(DefaultLimit).describe(
+  parameterDescription({
+    description: '最大返回条数。',
+    notes: [`默认 ${DefaultLimit}，最大 1000。`],
+  })
+)
+export const maxDepthSchema = z
+  .number()
+  .int()
+  .nonnegative()
+  .max(32)
+  .optional()
+  .default(DefaultMaxDepth)
+  .describe(
+    parameterDescription({
+      description: '目录扫描最大深度。',
+      notes: [`默认 ${DefaultMaxDepth}，最大 32。`],
+    })
+  )
 
-function normalizePath(input: string): string {
+export function normalizePath(input: string): string {
   return input.replace(/\\/g, '/').replace(/^\.\//, '')
 }
 
-function normalizeExtension(input: string): string {
+export function normalizeExtension(input: string): string {
   return input.trim().replace(/^\./, '').toLowerCase()
 }
 
-function pathExtension(input: string): string {
+export function pathExtension(input: string): string {
   const normalized = normalizePath(input)
   const match = normalized.match(/\.([^.\\/]+)$/)
   return match?.[1]?.toLowerCase() ?? ''
 }
 
-function serviceMatchesExtensions(
+export function serviceMatchesExtensions(
   service: LanguageNavigationService,
   extensions?: string[]
 ): boolean {
@@ -70,7 +100,7 @@ function serviceMatchesExtensions(
   return service.extensions.some((extension) => requested.has(normalizeExtension(extension)))
 }
 
-function selectLanguageServices(input: {
+export function selectLanguageServices(input: {
   language?: string
   path?: string
   targetPath?: string
@@ -94,19 +124,19 @@ function selectLanguageServices(input: {
   return services.filter((service) => serviceMatchesExtensions(service, input.extensions))
 }
 
-function summarizeServices(
+export function summarizeServices(
   services: LanguageNavigationService[]
 ): Array<{ id: string; label: string }> {
   return services.map((service) => ({ id: service.id, label: service.label }))
 }
 
-function mergeTruncated(
+export function mergeTruncated(
   results: Array<{ truncated?: boolean; fileListTruncated?: boolean }>
 ): boolean {
   return results.some((result) => result.truncated || result.fileListTruncated)
 }
 
-async function analyzeImpactWithService(
+export async function analyzeImpactWithService(
   service: LanguageNavigationService,
   input: {
     symbol: string
@@ -203,307 +233,4 @@ async function analyzeImpactWithService(
       definitions.fileListTruncated ||
       importers.length > limit,
   }
-}
-
-const findSymbols: VelaTool<
-  FindSymbolsInput & {
-    language?: string
-    cwd?: string
-  }
-> = {
-  description: toolDescription({
-    categoryId: 'workspace-inspect',
-    description:
-      '通过已激活语言服务查找代码符号定义。当前内置自动激活 JS/TS 与 Python；可传 language 限定服务。',
-  }),
-  permissions: ['fs:read'],
-  isConcurrencySafe: () => true,
-  schema: z.object({
-    language: languageSchema,
-    query: z.string().optional().describe('符号名、容器名或路径片段；省略时列出范围内符号'),
-    path: z.string().optional().describe('可选扫描目录或文件路径，相对于工作区根目录'),
-    limit: limitSchema,
-    exportedOnly: z
-      .boolean()
-      .optional()
-      .default(false)
-      .describe('只返回语言服务认为对外公开的符号'),
-    kinds: z
-      .array(z.string().min(1))
-      .max(12)
-      .optional()
-      .describe('限定符号类型，如 function/class/interface'),
-    extensions: extensionsSchema,
-    maxDepth: maxDepthSchema,
-    exact: z.boolean().optional().default(false).describe('query 是否按完整符号名匹配'),
-    cwd: z.string().optional().describe('可选的项目目录'),
-  }),
-  execute: async (input, ctx) =>
-    runWithDirectory(ctx, input.cwd, async () => {
-      const services = selectLanguageServices(input)
-      const results = await Promise.all(services.map((service) => service.findSymbols(ctx, input)))
-      const symbols = results.flatMap((result) => result.symbols)
-      symbols.sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line)
-      return {
-        services: summarizeServices(services),
-        symbols: symbols.slice(0, input.limit ?? DefaultLimit),
-        symbolCount: results.reduce((sum, result) => sum + result.symbolCount, 0),
-        scannedFiles: results.reduce((sum, result) => sum + result.scannedFiles, 0),
-        scannedSymbols: results.reduce((sum, result) => sum + result.scannedSymbols, 0),
-        truncated: symbols.length > (input.limit ?? DefaultLimit) || mergeTruncated(results),
-      }
-    }),
-}
-
-const listExports: VelaTool<
-  ListExportsInput & {
-    language?: string
-    cwd?: string
-  }
-> = {
-  description: toolDescription({
-    categoryId: 'workspace-inspect',
-    description:
-      '通过已激活语言服务列出文件或目录的公开符号。JS/TS 使用 export 语义；Python 使用 __all__ 或公开顶层符号。',
-  }),
-  permissions: ['fs:read'],
-  isConcurrencySafe: () => true,
-  schema: z.object({
-    language: languageSchema,
-    path: z.string().optional().describe('文件或目录路径；省略时扫描整个工作区'),
-    query: z.string().optional().describe('按导出名过滤'),
-    limit: limitSchema,
-    includeReExports: z.boolean().optional().default(true).describe('是否包含 re-export'),
-    extensions: extensionsSchema,
-    maxDepth: maxDepthSchema,
-    cwd: z.string().optional().describe('可选的项目目录'),
-  }),
-  execute: async (input, ctx) =>
-    runWithDirectory(ctx, input.cwd, async () => {
-      const services = selectLanguageServices(input)
-      const results = await Promise.all(services.map((service) => service.listExports(ctx, input)))
-      const exports: LanguageExportRecord[] = results.flatMap((result) => result.exports)
-      exports.sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line)
-      return {
-        services: summarizeServices(services),
-        exports: exports.slice(0, input.limit ?? DefaultLimit),
-        exportCount: results.reduce((sum, result) => sum + result.exportCount, 0),
-        scannedFiles: results.reduce((sum, result) => sum + result.scannedFiles, 0),
-        truncated: exports.length > (input.limit ?? DefaultLimit) || mergeTruncated(results),
-      }
-    }),
-}
-
-const findImports: VelaTool<
-  FindImportsInput & {
-    language?: string
-    cwd?: string
-  }
-> = {
-  description: toolDescription({
-    categoryId: 'workspace-inspect',
-    description: '通过已激活语言服务查看 import / require / from-import / re-export 等依赖声明。',
-  }),
-  permissions: ['fs:read'],
-  isConcurrencySafe: () => true,
-  schema: z.object({
-    language: languageSchema,
-    path: z.string().optional().describe('文件或目录路径；省略时扫描整个工作区'),
-    specifier: z
-      .string()
-      .optional()
-      .describe('按导入 specifier 精确过滤，如 react、./Button 或 package.module'),
-    kind: z
-      .string()
-      .optional()
-      .describe('可选导入类型过滤，如 import、from-import、require、export-from'),
-    includeExternal: z
-      .boolean()
-      .optional()
-      .default(true)
-      .describe('是否包含第三方包或绝对模块导入'),
-    limit: limitSchema,
-    extensions: extensionsSchema,
-    maxDepth: maxDepthSchema,
-    cwd: z.string().optional().describe('可选的项目目录'),
-  }),
-  execute: async (input, ctx) =>
-    runWithDirectory(ctx, input.cwd, async () => {
-      const services = selectLanguageServices(input)
-      const results = await Promise.all(services.map((service) => service.findImports(ctx, input)))
-      const imports = results.flatMap((result) => result.imports)
-      imports.sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line)
-      return {
-        services: summarizeServices(services),
-        imports: imports.slice(0, input.limit ?? DefaultLimit),
-        importCount: results.reduce((sum, result) => sum + result.importCount, 0),
-        scannedFiles: results.reduce((sum, result) => sum + result.scannedFiles, 0),
-        truncated: imports.length > (input.limit ?? DefaultLimit) || mergeTruncated(results),
-      }
-    }),
-}
-
-const findReferences: VelaTool<
-  FindReferencesInput & {
-    language?: string
-    cwd?: string
-  }
-> = {
-  description: toolDescription({
-    categoryId: 'workspace-inspect',
-    description:
-      '通过已激活语言服务查找符号引用位置。默认按语言标识符边界搜索，适合改名前评估影响面。',
-  }),
-  permissions: ['fs:read'],
-  isConcurrencySafe: () => true,
-  schema: z.object({
-    language: languageSchema,
-    symbol: z.string().min(1).describe('要查找的符号名'),
-    path: z.string().optional().describe('可选扫描目录，相对于工作区根目录'),
-    limit: limitSchema,
-    exactWord: z.boolean().optional().default(true).describe('是否按完整标识符边界匹配'),
-    extensions: extensionsSchema,
-    maxDepth: maxDepthSchema,
-    cwd: z.string().optional().describe('可选的项目目录'),
-  }),
-  execute: async (input, ctx) =>
-    runWithDirectory(ctx, input.cwd, async () => {
-      const services = selectLanguageServices(input)
-      const results = await Promise.all(
-        services.map((service) => service.findReferences(ctx, input))
-      )
-      const references = results.flatMap((result) => result.references)
-      references.sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line)
-      return {
-        services: summarizeServices(services),
-        references: references.slice(0, input.limit ?? DefaultLimit),
-        referenceCount: results.reduce((sum, result) => sum + result.referenceCount, 0),
-        scannedFiles: results.reduce((sum, result) => sum + result.scannedFiles, 0),
-        truncated: references.length > (input.limit ?? DefaultLimit) || mergeTruncated(results),
-      }
-    }),
-}
-
-const findImporters: VelaTool<
-  FindImportersInput & {
-    language?: string
-    cwd?: string
-  }
-> = {
-  description: toolDescription({
-    categoryId: 'workspace-inspect',
-    description:
-      '通过已激活语言服务查找哪些文件导入了目标模块。可按 targetPath 解析，也可按 specifier 精确匹配。',
-  }),
-  permissions: ['fs:read'],
-  isConcurrencySafe: () => true,
-  schema: z.object({
-    language: languageSchema,
-    targetPath: z
-      .string()
-      .optional()
-      .describe('目标模块文件路径，如 src/Button.tsx 或 app/service.py'),
-    specifier: z.string().optional().describe('导入字符串，如 react、./Button、package.module'),
-    path: z.string().optional().describe('可选扫描目录，相对于工作区根目录'),
-    includeReExports: z
-      .boolean()
-      .optional()
-      .default(true)
-      .describe('是否把 re-export 也视为依赖方'),
-    limit: limitSchema,
-    extensions: extensionsSchema,
-    maxDepth: maxDepthSchema,
-    cwd: z.string().optional().describe('可选的项目目录'),
-  }),
-  execute: async (input, ctx) => {
-    if (!input.targetPath && !input.specifier) {
-      return { error: 'targetPath 和 specifier 至少需要提供一个。' }
-    }
-    return runWithDirectory(ctx, input.cwd, async () => {
-      const services = selectLanguageServices(input)
-      const results = await Promise.all(
-        services.map((service) => service.findImporters(ctx, input))
-      )
-      const importers = results.flatMap((result) => result.importers)
-      importers.sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line)
-      return {
-        services: summarizeServices(services),
-        importers: importers.slice(0, input.limit ?? DefaultLimit),
-        importerCount: results.reduce((sum, result) => sum + result.importerCount, 0),
-        scannedFiles: results.reduce((sum, result) => sum + result.scannedFiles, 0),
-        truncated: importers.length > (input.limit ?? DefaultLimit) || mergeTruncated(results),
-      }
-    })
-  },
-}
-
-const analyzeSymbolImpact: VelaTool<{
-  symbol: string
-  path?: string
-  declarationPath?: string
-  kinds?: string[]
-  limit?: number
-  extensions?: string[]
-  maxDepth?: number
-  language?: string
-  cwd?: string
-}> = {
-  description: toolDescription({
-    categoryId: 'workspace-inspect',
-    description:
-      '通过已激活语言服务一次性分析符号定义、引用、导入方和相关测试路径。当前内置 JS/TS 与 Python。',
-  }),
-  permissions: ['fs:read'],
-  isConcurrencySafe: () => true,
-  schema: z.object({
-    language: languageSchema,
-    symbol: z.string().min(1).describe('要分析的符号名'),
-    path: z.string().optional().describe('可选扫描目录，相对于工作区根目录'),
-    declarationPath: z
-      .string()
-      .optional()
-      .describe('已知声明文件路径；提供后会直接查找它的 importer'),
-    kinds: z
-      .array(z.string().min(1))
-      .max(12)
-      .optional()
-      .describe('限定定义类型，如 function/class'),
-    limit: limitSchema,
-    extensions: extensionsSchema,
-    maxDepth: maxDepthSchema,
-    cwd: z.string().optional().describe('可选的项目目录'),
-  }),
-  execute: async (input, ctx) =>
-    runWithDirectory(ctx, input.cwd, async () => {
-      const services = selectLanguageServices(input)
-      const impacts = await Promise.all(
-        services.map((service) => analyzeImpactWithService(service, input, ctx))
-      )
-      return {
-        services: summarizeServices(services),
-        symbol: input.symbol,
-        languages: impacts,
-        definitions: impacts.flatMap((impact) => impact.definitions),
-        definitionCount: impacts.reduce((sum, impact) => sum + impact.definitionCount, 0),
-        references: impacts
-          .flatMap((impact) => impact.references)
-          .slice(0, input.limit ?? DefaultLimit),
-        referenceCount: impacts.reduce((sum, impact) => sum + impact.referenceCount, 0),
-        importers: impacts
-          .flatMap((impact) => impact.importers)
-          .slice(0, input.limit ?? DefaultLimit),
-        importerCount: impacts.reduce((sum, impact) => sum + impact.importerCount, 0),
-        relatedTestPaths: [...new Set(impacts.flatMap((impact) => impact.relatedTestPaths))],
-        truncated: impacts.some((impact) => impact.truncated),
-      }
-    }),
-}
-
-export const codingLanguageNavigationTools = {
-  analyze_symbol_impact: analyzeSymbolImpact,
-  find_importers: findImporters,
-  find_imports: findImports,
-  find_references: findReferences,
-  find_symbols: findSymbols,
-  list_exports: listExports,
 }

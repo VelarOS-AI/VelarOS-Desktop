@@ -13,7 +13,7 @@ import {
 import type { ToolContext } from './Types'
 
 /** 读取当前站点 recipes/ 下的 recipe skeleton，并做同源校验。 */
-async function readCurrentBrowserRecipeSkeleton(inputPath: string, ctx: ToolContext) {
+export async function readCurrentBrowserRecipeSkeleton(inputPath: string, ctx: ToolContext) {
   // 路径先规范到 recipes/*.json，防止任意文件读取。
   const recipePath = requireRecipePath(inputPath)
   const file = await ctx.browser.readFile(recipePath, 1, undefined, 200000)
@@ -30,7 +30,7 @@ async function readCurrentBrowserRecipeSkeleton(inputPath: string, ctx: ToolCont
 }
 
 /** 读取当前站点 pages/ 下的页面快照，并做同源校验。 */
-async function readCurrentBrowserPageSnapshot(inputPath: string, ctx: ToolContext) {
+export async function readCurrentBrowserPageSnapshot(inputPath: string, ctx: ToolContext) {
   const snapshotPath = requirePageSnapshotPath(inputPath)
   const file = await ctx.browser.readFile(snapshotPath, 1, undefined, 500000)
   const inspection = parseBrowserPageSnapshot(snapshotPath, file.content)
@@ -46,7 +46,7 @@ async function readCurrentBrowserPageSnapshot(inputPath: string, ctx: ToolContex
 }
 
 /** 读取当前站点 runs/ 下的运行记录，并做同源校验。 */
-async function readCurrentBrowserRecipeRunRecord(inputPath: string, ctx: ToolContext) {
+export async function readCurrentBrowserRecipeRunRecord(inputPath: string, ctx: ToolContext) {
   const runPath = requireRunPath(inputPath)
   const file = await ctx.browser.readFile(runPath, 1, undefined, 500000)
   const run = parseBrowserRecipeRunRecord(runPath, file.content)
@@ -61,8 +61,3 @@ async function readCurrentBrowserRecipeRunRecord(inputPath: string, ctx: ToolCon
   }
 }
 
-export {
-  readCurrentBrowserPageSnapshot,
-  readCurrentBrowserRecipeRunRecord,
-  readCurrentBrowserRecipeSkeleton,
-}

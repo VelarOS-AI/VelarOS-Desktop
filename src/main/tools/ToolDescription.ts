@@ -1,6 +1,11 @@
-export type { StructuredToolDescriptionSpec } from '@velaros/core/utils/ToolDescription'
+export type {
+  StructuredParameterDescriptionSpec,
+  StructuredToolDescriptionSpec,
+} from '@velaros/core/utils/ToolDescription'
 export {
+  isStructuredParameterDescription,
   isStructuredToolDescription,
+  renderParameterDescription,
   renderToolDescription,
   structureToolDescriptionForModel,
   structureToolDescriptionsForCategory,

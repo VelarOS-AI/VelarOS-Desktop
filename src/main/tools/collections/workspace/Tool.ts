@@ -59,6 +59,5 @@ class CodingToolHelper {
 }
 
 /** 默认单例，工具模块直接复用。 */
-const codingToolHelper = new CodingToolHelper()
+export const codingToolHelper = new CodingToolHelper()
 
-export { CodingToolHelper, codingToolHelper }

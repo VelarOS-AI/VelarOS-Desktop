@@ -33,7 +33,7 @@ function normalizeVectorFailureKey(scope: string, message: string): string {
   return `${scope}:${message.slice(0, 500)}`
 }
 
-function logVectorFailureOnce(
+export function logVectorFailureOnce(
   log: VectorFailureLogger,
   scope: string,
   message: string,
@@ -62,4 +62,3 @@ function logVectorFailureOnce(
   })
 }
 
-export { logVectorFailureOnce }

@@ -11,6 +11,7 @@ import { z } from 'zod'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import {
+  renderParameterDescription as parameterDescription,
   structureToolDescriptionForModel as toolDescription,
 } from '@velaros/core/utils/ToolDescription'
 
@@ -26,7 +27,7 @@ import {
   writeOfficeBuffer,
 } from './officeShared'
 
-const log = logRuntime.tag('SpreadsheetTool')
+export const log = logRuntime.tag('SpreadsheetTool')
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -146,7 +147,7 @@ export type CreateSpreadsheetInput = {
 // ─── Zod schema ────────────────────────────────────────────────────────────────
 
 // 字体 schema 保持宽松，便于把 ExcelJS 支持但类型未完全枚举的值透传下去。
-const excelFontSchema = z
+export const excelFontSchema = z
   .object({
     name: z.string().optional(),
     size: z.number().optional(),
@@ -159,7 +160,7 @@ const excelFontSchema = z
   .optional()
 
 // 对象单元格 schema 承载样式、公式、日期、富文本和合并单元格信息。
-const excelCellObjectSchema = z.object({
+export const excelCellObjectSchema = z.object({
   value: z.union([z.string(), z.number(), z.boolean(), z.null()]).optional(),
   dateValue: z.string().datetime().optional(),
   formula: z.string().optional(),
@@ -177,7 +178,7 @@ const excelCellObjectSchema = z.object({
 })
 
 // 简单单元格和对象单元格共用一个 union，方便用户按复杂度逐步输入。
-const excelCellSchema = z.union([
+export const excelCellSchema = z.union([
   z.string(),
   z.number(),
   z.boolean(),
@@ -186,7 +187,7 @@ const excelCellSchema = z.union([
 ])
 
 // 列定义允许简写字符串，也允许对象形式设置宽度和默认样式。
-const excelColumnDefSchema = z.union([
+export const excelColumnDefSchema = z.union([
   z.string(),
   z.object({
     header: z.string(),
@@ -197,7 +198,7 @@ const excelColumnDefSchema = z.union([
 ])
 
 // 结构化 sheets 数组的校验：限制工作表数量、行数和列数，避免一次生成过大文件。
-const spreadsheetSheetArraySchema = z
+export const spreadsheetSheetArraySchema = z
   .array(
     z.object({
       name: z.string().min(1).max(31),
@@ -213,19 +214,32 @@ const spreadsheetSheetArraySchema = z
   .max(100)
 
 // sheets 既可以是结构化数组，也可以是待解析的 CSV/TSV/Markdown 表格文本。
-const spreadsheetSheetsInputSchema = z
+export const spreadsheetSheetsInputSchema = z
   .union([
     spreadsheetSheetArraySchema,
     z
       .string()
       .min(1)
       .max(1_000_000)
-      .describe('CSV、TSV 或 Markdown 表格内容；工具会自动转为单个工作表。'),
+      .describe(
+        parameterDescription({
+          description: 'CSV、TSV 或 Markdown 表格内容。',
+          notes: ['工具会自动转为单个工作表。'],
+        })
+      ),
   ])
-  .describe('Excel 工作表。可传结构化 sheets 数组，也可直接传 CSV/TSV/Markdown 表格字符串。')
+  .describe(
+    parameterDescription({
+      description: 'Excel 工作表输入。',
+      values: [
+        '结构化 sheets 数组：完整控制多工作表、列和单元格。',
+        '字符串：按 CSV、TSV 或 Markdown 表格自动生成单表。',
+      ],
+    })
+  )
 
 // 创建工作簿的入口 schema，最后 refine 保证至少有一种内容来源。
-const createSpreadsheetSchema = z
+export const createSpreadsheetSchema = z
   .object({
     cwd: z.string().optional(),
     outputPath: outputPathSchema,
@@ -237,7 +251,12 @@ const createSpreadsheetSchema = z
       .min(1)
       .max(1_000_000)
       .optional()
-      .describe('CSV、TSV 或 Markdown 表格内容；当不需要精细结构化 sheets 时使用。'),
+      .describe(
+        parameterDescription({
+          description: 'CSV、TSV 或 Markdown 表格内容。',
+          usage: ['不需要精细结构化 sheets 时使用。'],
+        })
+      ),
     overwrite: z.boolean().optional(),
   })
   .refine((input) => isPresent(input.sheets) || isNonBlankString(input.content), {
@@ -245,20 +264,25 @@ const createSpreadsheetSchema = z
     message: 'sheets 或 content 至少提供一个。',
   })
 
-const createSpreadsheetPresetSchema = z.object({
+export const createSpreadsheetPresetSchema = z.object({
   outputPath: outputPathSchema,
   title: z.string().min(1).max(200).optional(),
   content: z
     .string()
     .min(1)
     .max(1_000_000)
-    .describe('CSV、TSV、Markdown 表格或 JSON rows；工具会自动转为单张工作表。'),
+    .describe(
+      parameterDescription({
+        description: 'CSV、TSV、Markdown 表格或 JSON rows。',
+        notes: ['工具会自动转为单张工作表。'],
+      })
+    ),
   overwrite: z.boolean().optional(),
 })
 
-type CreateSpreadsheetPresetInput = z.infer<typeof createSpreadsheetPresetSchema>
+export type CreateSpreadsheetPresetInput = z.infer<typeof createSpreadsheetPresetSchema>
 
-function normalizeCreateSpreadsheetPreset(
+export function normalizeCreateSpreadsheetPreset(
   input: CreateSpreadsheetPresetInput
 ): CreateSpreadsheetInput {
   return {
@@ -269,7 +293,7 @@ function normalizeCreateSpreadsheetPreset(
   }
 }
 
-const createSpreadsheetGuidedSchema = z.object({
+export const createSpreadsheetGuidedSchema = z.object({
   cwd: z.string().optional(),
   outputPath: outputPathSchema,
   title: z.string().min(1).max(200).optional(),
@@ -278,13 +302,18 @@ const createSpreadsheetGuidedSchema = z.object({
     .string()
     .min(1)
     .max(1_000_000)
-    .describe('CSV、TSV、Markdown 表格或 JSON rows；多工作表/样式/公式对象请切到 direct/expert。'),
+    .describe(
+      parameterDescription({
+        description: 'CSV、TSV、Markdown 表格或 JSON rows。',
+        notes: ['多工作表、样式和公式对象请切到 direct/expert。'],
+      })
+    ),
   overwrite: z.boolean().optional(),
 })
 
-type CreateSpreadsheetGuidedInput = z.infer<typeof createSpreadsheetGuidedSchema>
+export type CreateSpreadsheetGuidedInput = z.infer<typeof createSpreadsheetGuidedSchema>
 
-function normalizeCreateSpreadsheetGuided(
+export function normalizeCreateSpreadsheetGuided(
   input: CreateSpreadsheetGuidedInput
 ): CreateSpreadsheetInput {
   return {
@@ -296,7 +325,7 @@ function normalizeCreateSpreadsheetGuided(
 // ─── Content normalization ──────────────────────────────────────────────────────
 
 // 将工具入口的 sheets/content 统一整理成 SpreadsheetSheetInput[]，执行阶段只处理这一种结构。
-function normalizeSpreadsheetSheets(input: CreateSpreadsheetInput): SpreadsheetSheetInput[] {
+export function normalizeSpreadsheetSheets(input: CreateSpreadsheetInput): SpreadsheetSheetInput[] {
   // 结构化 sheets 已经包含完整工作表信息，直接返回。
   if (isArray(input.sheets)) return input.sheets
   // 字符串 sheets 优先于 content，二者都会走自动表格解析。
@@ -316,7 +345,7 @@ function normalizeSpreadsheetSheets(input: CreateSpreadsheetInput): SpreadsheetS
 }
 
 // 解析文本表格的总入口：优先 JSON，其次 Markdown 表格，最后按 CSV/TSV 处理。
-function parseSpreadsheetContentRows(content: string): ExcelCellInput[][] {
+export function parseSpreadsheetContentRows(content: string): ExcelCellInput[][] {
   const trimmed = content.trim()
   if (!trimmed) return []
   const jsonRows = parseJsonSpreadsheetRows(trimmed)
@@ -334,7 +363,7 @@ function parseSpreadsheetContentRows(content: string): ExcelCellInput[][] {
 }
 
 // 支持 JSON 数组，或形如 { rows: [...] } 的对象，便于工具调用方直接传结构化行数据。
-function parseJsonSpreadsheetRows(content: string): Nullable<ExcelCellInput[][]> {
+export function parseJsonSpreadsheetRows(content: string): Nullable<ExcelCellInput[][]> {
   if (!/^(?:\[|{)/.test(content)) return null
   try {
     const parsed = JSON.parse(content) as unknown
@@ -358,7 +387,7 @@ function parseJsonSpreadsheetRows(content: string): Nullable<ExcelCellInput[][]>
 }
 
 // 从 Markdown 表格中取出表头和数据行；分隔线下面遇到非表格行就停止。
-function parseMarkdownSpreadsheetRows(content: string): Nullable<ExcelCellInput[][]> {
+export function parseMarkdownSpreadsheetRows(content: string): Nullable<ExcelCellInput[][]> {
   const lines = content
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -382,7 +411,7 @@ function parseMarkdownSpreadsheetRows(content: string): Nullable<ExcelCellInput[
 }
 
 // 解析单行 Markdown 表格，保留中间空单元格并去掉首尾管道。
-function parseMarkdownTableRowLine(line: string): Nullable<string[]> {
+export function parseMarkdownTableRowLine(line: string): Nullable<string[]> {
   const trimmed = line.trim()
   if (!trimmed.includes('|')) return null
   let cells = trimmed.split('|')
@@ -393,13 +422,13 @@ function parseMarkdownTableRowLine(line: string): Nullable<string[]> {
 }
 
 // Markdown 表头分隔线形如 | --- | :---: |，用于识别表格块。
-function isMarkdownTableSeparatorLine(line: string): boolean {
+export function isMarkdownTableSeparatorLine(line: string): boolean {
   const row = parseMarkdownTableRowLine(line)
   return !!row?.length && row.every((cell) => /^:?-{3,}:?$/.test(cell.trim()))
 }
 
 // 轻量 CSV/TSV 行解析器，处理双引号包裹字段和 "" 转义。
-function parseDelimitedSpreadsheetLine(line: string, delimiter: string): string[] {
+export function parseDelimitedSpreadsheetLine(line: string, delimiter: string): string[] {
   const cells: string[] = []
   let current = ''
   let inQuotes = false
@@ -426,7 +455,7 @@ function parseDelimitedSpreadsheetLine(line: string, delimiter: string): string[
 }
 
 // JSON 输入里的未知值会被尽量转换成 Excel 可接受的简单值或对象单元格。
-function coerceSpreadsheetUnknownCell(value: unknown): ExcelCellInput {
+export function coerceSpreadsheetUnknownCell(value: unknown): ExcelCellInput {
   if (isString(value) || isNumber(value) || isBoolean(value) || !isPresent(value)) return value
   if (value instanceof Date) return { dateValue: value.toISOString() }
   if (isObject(value) && isPresent(value)) return value
@@ -434,7 +463,7 @@ function coerceSpreadsheetUnknownCell(value: unknown): ExcelCellInput {
 }
 
 // 文本表格里的单元格会自动识别布尔值和数字，减少生成后再手动改格式的成本。
-function coerceSpreadsheetTextCell(value: string): ExcelCellInput {
+export function coerceSpreadsheetTextCell(value: string): ExcelCellInput {
   const trimmed = value.trim()
   if (!trimmed) return ''
   if (/^(true|false)$/i.test(trimmed)) return trimmed.toLowerCase() === 'true'
@@ -445,17 +474,17 @@ function coerceSpreadsheetTextCell(value: string): ExcelCellInput {
 // ─── Formatting helpers ─────────────────────────────────────────────────────────
 
 // Excel 工作表名不能包含部分特殊字符，且最长 31 个字符。
-function normalizeSheetName(name: string, index: number): string {
+export function normalizeSheetName(name: string, index: number): string {
   return (name.replaceAll(/[*?:/\\[\]]/g, '-').trim() || `Sheet ${index + 1}`).slice(0, 31)
 }
 
 // ExcelJS 使用 ARGB；用户常传 6 位 RGB，这里自动补上不透明 Alpha。
-function toArgbColor(hex: string): string {
+export function toArgbColor(hex: string): string {
   return hex.length === 6 ? `FF${hex.toUpperCase()}` : hex.toUpperCase()
 }
 
 // 把工具层字体配置翻译成 ExcelJS 单元格字体对象。
-function applyExcelFont(target: { font?: object }, font?: ExcelFont): void {
+export function applyExcelFont(target: { font?: object }, font?: ExcelFont): void {
   if (!font) return
   target.font = {
     name: font.name,
@@ -469,7 +498,7 @@ function applyExcelFont(target: { font?: object }, font?: ExcelFont): void {
 }
 
 // 把 pattern/gradient 填充翻译成 ExcelJS 的 fill 对象。
-function applyExcelFill(target: { fill?: object }, fill?: ExcelFill): void {
+export function applyExcelFill(target: { fill?: object }, fill?: ExcelFill): void {
   if (!fill) return
   if (fill.type === 'gradient') {
     target.fill = {
@@ -495,7 +524,7 @@ function applyExcelFill(target: { fill?: object }, fill?: ExcelFill): void {
 }
 
 // 将四边边框分别转换成 ExcelJS 的 top/left/bottom/right 配置。
-function applyExcelBorder(target: { border?: object }, border?: ExcelBorders): void {
+export function applyExcelBorder(target: { border?: object }, border?: ExcelBorders): void {
   if (!border) return
   const side = (b?: ExcelBorderSide): object | undefined =>
     b
@@ -510,13 +539,13 @@ function applyExcelBorder(target: { border?: object }, border?: ExcelBorders): v
 }
 
 // 对齐配置无需额外转换，直接挂到 ExcelJS cell.alignment。
-function applyExcelAlignment(target: { alignment?: object }, alignment?: ExcelAlignment): void {
+export function applyExcelAlignment(target: { alignment?: object }, alignment?: ExcelAlignment): void {
   if (!alignment) return
   target.alignment = alignment
 }
 
 // buildExcelCellValue 的中间结果：值、样式和布局信息拆开，便于执行阶段统一应用。
-type ExcelCellBuildResult = {
+export type ExcelCellBuildResult = {
   excelValue: CellValue
   cellStyle: object
   rowHeight?: number
@@ -526,7 +555,7 @@ type ExcelCellBuildResult = {
 }
 
 // 将一个工具层单元格转换为 ExcelJS 能写入的值和样式。
-function buildExcelCellValue(cell: ExcelCellInput): ExcelCellBuildResult {
+export function buildExcelCellValue(cell: ExcelCellInput): ExcelCellBuildResult {
   if (!isPresent(cell) || !isObject(cell)) {
     // 简单字符串以 = 开头时按公式写入，保持用户常见的 Excel 输入习惯。
     if (isString(cell) && cell.startsWith('=') && cell.length > 1)
@@ -578,7 +607,7 @@ function buildExcelCellValue(cell: ExcelCellInput): ExcelCellBuildResult {
 }
 
 // 根据已有内容估算列宽，避免生成的 Excel 打开后大量内容被截断。
-function applyAutoWidths(sheet: ReturnType<Workbook['addWorksheet']>): void {
+export function applyAutoWidths(sheet: ReturnType<Workbook['addWorksheet']>): void {
   sheet.columns.forEach((column) => {
     let maxLength = 10
     column.eachCell?.({ includeEmpty: true }, (cell) => {
@@ -590,152 +619,4 @@ function applyAutoWidths(sheet: ReturnType<Workbook['addWorksheet']>): void {
     })
     if (!column.width || column.width < maxLength) column.width = maxLength
   })
-}
-
-// ─── Tool definition ────────────────────────────────────────────────────────────
-
-export const createSpreadsheet: VelaTool<CreateSpreadsheetInput> = {
-  description: toolDescription({
-    categoryId: 'office',
-    description:
-      '生成 .xlsx Excel 工作簿。每个单元格可传对象格式，完整控制字体/填充/边框/数字格式/对齐/富文本/超链接/合并单元格/公式。支持多工作表、冻结行列、自定义列宽、Sheet 标签颜色。',
-  }),
-  schema: createSpreadsheetSchema as z.ZodType<CreateSpreadsheetInput>,
-  surfaces: {
-    preset: {
-      description: toolDescription({
-        categoryId: 'office',
-        description:
-          '生成 Excel 工作簿；只需 outputPath、content，可选 title/overwrite。content 支持 CSV、TSV、Markdown 表格或 JSON rows。',
-      }),
-      schema: createSpreadsheetPresetSchema,
-      normalize: normalizeCreateSpreadsheetPreset,
-    },
-    guided: {
-      description: toolDescription({
-        categoryId: 'office',
-        description:
-          '生成 Excel 工作簿；使用文本表格/JSON rows 加常见元数据。多工作表、公式对象和单元格样式保留给 direct/expert。',
-      }),
-      schema: createSpreadsheetGuidedSchema,
-      normalize: normalizeCreateSpreadsheetGuided,
-    },
-  },
-  permissions: ['fs:read', 'fs:write'],
-  capabilities: OfficeDocumentWriteCapability,
-  isAvailable: toolRequiresWorkspace,
-  isConcurrencySafe: () => false,
-  execute: async (input: CreateSpreadsheetInput, ctx: OfficeToolContext) => {
-    // 先把所有输入规整为工作表数组，后续生成逻辑只关心 sheets。
-    const sheets = normalizeSpreadsheetSheets(input)
-    if (sheets.isEmpty)
-      throw new AppError(
-        'VALIDATION',
-        'create_spreadsheet: sheets/content 为空或缺失。请传入结构化 sheets 数组，或传入 CSV/TSV/Markdown 表格字符串。'
-      )
-    ctx.abortSignal.throwIfAborted()
-    // 写文件前统一走工作区授权，确保用户知道会修改哪个路径。
-    const authorization = await ctx.workspace.prepareMutationWorkspace({
-      cwd: input.cwd,
-      operation: '生成 Excel 工作簿',
-      targetPath: input.outputPath,
-    })
-    if (!authorization.approved) return buildWorkspaceMutationSkippedResult(authorization)
-
-    return runWithDirectory(ctx, input.cwd, async () => {
-      const output = await prepareOfficeOutputPath(ctx, input.outputPath, '.xlsx', input.overwrite)
-      const workbook = new Workbook()
-      // 工作簿级元数据写在文件属性里，不影响表格内容。
-      workbook.creator = input.author ?? 'VelarOS'
-      workbook.lastModifiedBy = input.author ?? 'VelarOS'
-      workbook.created = new Date()
-      workbook.modified = new Date()
-      workbook.title = input.title ?? ''
-
-      for (const [sheetIndex, sheetInput] of sheets.entries()) {
-        // 每张表单独创建 worksheet，同时应用冻结窗格和标签颜色。
-        const freezeRows = sheetInput.freezeRows ?? 0
-        const freezeCols = sheetInput.freezeCols ?? 0
-        const hasFreezeRows = freezeRows > 0
-        const hasFreezeCols = freezeCols > 0
-        const sheet = workbook.addWorksheet(normalizeSheetName(sheetInput.name, sheetIndex), {
-          views:
-            hasFreezeRows || hasFreezeCols
-              ? [
-                  {
-                    state: 'frozen',
-                    xSplit: hasFreezeCols ? freezeCols : 0,
-                    ySplit: hasFreezeRows ? freezeRows : 0,
-                  },
-                ]
-              : undefined,
-          properties: sheetInput.tabColor
-            ? { tabColor: { argb: toArgbColor(sheetInput.tabColor) } }
-            : undefined,
-        })
-
-        if (!!sheetInput.columns && !sheetInput.columns.isEmpty) {
-          // 列定义主要负责表头、key、宽度和默认列样式。
-          sheet.columns = sheetInput.columns.map((col) =>
-            isString(col)
-              ? { header: col }
-              : { header: col.header, key: col.key, width: col.width, style: col.style as object }
-          )
-        }
-
-        for (const rowData of sheetInput.rows) {
-          const excelRow = sheet.addRow([])
-          let firstRowHeight: number | undefined
-          // 合并单元格要等当前行所有 cell 写完后再执行，避免覆盖未初始化的格子。
-          const mergeOps: Array<{
-            startCol: number
-            colSpan: number
-            rowSpan: number
-            rowNum: number
-          }> = []
-
-          for (let colIdx = 0; colIdx < rowData.length; colIdx++) {
-            const cellInput = rowData[colIdx]!
-            const cell = excelRow.getCell(colIdx + 1)
-            const { excelValue, cellStyle, rowHeight, link, colSpan, rowSpan } =
-              buildExcelCellValue(cellInput)
-            cell.value = excelValue
-            // 超链接在 ExcelJS 中是一种特殊 value，需要在基础值之后覆盖。
-            if (link)
-              cell.value = {
-                text: String(excelValue ?? ''),
-                hyperlink: link.hyperlink,
-                tooltip: link.tooltip,
-              }
-            Object.assign(cell, cellStyle)
-            if (isPresent(rowHeight) && !isPresent(firstRowHeight)) firstRowHeight = rowHeight
-            if ((colSpan && colSpan > 1) || (rowSpan && rowSpan > 1))
-              mergeOps.push({
-                startCol: colIdx + 1,
-                colSpan: colSpan ?? 1,
-                rowSpan: rowSpan ?? 1,
-                rowNum: excelRow.number,
-              })
-          }
-
-          if (firstRowHeight) excelRow.height = firstRowHeight
-          // 统一执行本行声明的合并范围。
-          for (const m of mergeOps)
-            sheet.mergeCells(
-              m.rowNum,
-              m.startCol,
-              m.rowNum + m.rowSpan - 1,
-              m.startCol + m.colSpan - 1
-            )
-        }
-
-        // 内容全部写入后再自动列宽，避免漏掉后续行的最长文本。
-        applyAutoWidths(sheet)
-      }
-
-      // ExcelJS 输出 ArrayBuffer，最终转成 Buffer 交给共享写入逻辑。
-      const buffer = await workbook.xlsx.writeBuffer()
-      return writeOfficeBuffer(output, Buffer.from(buffer), 'xlsx')
-    })
-  },
 }

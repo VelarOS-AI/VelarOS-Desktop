@@ -4,17 +4,18 @@ import { logRuntime } from '@velaros/core/logger'
 import { isArray, isObject, isPlainObject, isPresent, isString } from '@velaros/core/typeGuards'
 
 import {
+  renderParameterDescription as parameterDescription,
   structureToolDescriptionForModel as toolDescription,
 } from '../../ToolDescription'
 
 import { runWithDirectory } from './Helpers'
 import type { VelaTool } from './Types'
 
-const log = logRuntime.tag('ProjectInspectTools')
+export const log = logRuntime.tag('ProjectInspectTools')
 
-type JsonObject = Record<string, unknown>
+export type JsonObject = Record<string, unknown>
 
-async function readJsonFile(
+export async function readJsonFile(
   ctx: Parameters<VelaTool<Record<string, never>>['execute']>[1],
   path: string
 ): Promise<Nullable<JsonObject>> {
@@ -31,7 +32,7 @@ async function readJsonFile(
   }
 }
 
-async function fileExists(
+export async function fileExists(
   ctx: Parameters<VelaTool<Record<string, never>>['execute']>[1],
   path: string
 ): Promise<boolean> {
@@ -48,14 +49,14 @@ async function fileExists(
   }
 }
 
-function asStringRecord(value: unknown): Record<string, string> {
+export function asStringRecord(value: unknown): Record<string, string> {
   if (!isPlainObject(value)) return {}
   return Object.fromEntries(
     Object.entries(value).filter((entry): entry is [string, string] => isString(entry[1]))
   )
 }
 
-function detectScriptGroups(scripts: Record<string, string>): Record<string, string[]> {
+export function detectScriptGroups(scripts: Record<string, string>): Record<string, string[]> {
   const groups = {
     dev: ['dev', 'start', 'serve', 'preview'].filter((name) => scripts[name]),
     build: Object.keys(scripts).filter((name) => /build|compile|bundle/i.test(name)),
@@ -73,14 +74,14 @@ function detectScriptGroups(scripts: Record<string, string>): Record<string, str
   return groups
 }
 
-function packageRunCommand(packageManager: Nullable<string>, scriptName: string): string {
+export function packageRunCommand(packageManager: Nullable<string>, scriptName: string): string {
   if (packageManager === 'bun') return `bun run ${scriptName}`
   if (packageManager === 'pnpm') return `pnpm ${scriptName}`
   if (packageManager === 'yarn') return `yarn ${scriptName}`
   return `npm run ${scriptName}`
 }
 
-function detectNotablePackages(pkg: JsonObject): string[] {
+export function detectNotablePackages(pkg: JsonObject): string[] {
   const deps = {
     ...asStringRecord(pkg.dependencies),
     ...asStringRecord(pkg.devDependencies),
@@ -104,7 +105,7 @@ function detectNotablePackages(pkg: JsonObject): string[] {
   ].filter((name) => deps[name])
 }
 
-async function buildJsTsProjectProfile(
+export async function buildJsTsProjectProfile(
   ctx: Parameters<VelaTool<Record<string, never>>['execute']>[1],
   packageManager: Nullable<string>
 ): Promise<Record<string, unknown>> {
@@ -169,37 +170,3 @@ async function buildJsTsProjectProfile(
       : null,
   }
 }
-
-/** 获取当前项目类型、脚本和包管理器等基础信息。 */
-const getProjectInfo: VelaTool<{ cwd?: string }> = {
-  description: toolDescription({
-    categoryId: 'workspace-inspect',
-    description:
-      '检查当前工作区的通用工程信息。' +
-      '会返回根目录、检测到的项目类型与标记文件，并在适用时补充包管理器、包名、脚本和 JS/TS 配置画像。',
-  }),
-  schema: z.object({
-    cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
-  }),
-  permissions: ['fs:read'],
-  isConcurrencySafe: () => true,
-  execute: async ({ cwd }, ctx) => {
-    ctx.abortSignal.throwIfAborted()
-    // 项目信息按 cwd 视角检测，可用于 monorepo 子项目。
-    return runWithDirectory(ctx, cwd, async () => {
-      const info = await ctx.workspace.getProjectInfo()
-      return {
-        ...info,
-        rootPath: ctx.workspace.getRootPath(),
-        jsTs: await buildJsTsProjectProfile(ctx, info.packageManager),
-      }
-    })
-  },
-}
-
-/** 项目检查类工具出口。 */
-const codingProjectInspectTools = {
-  get_project_info: getProjectInfo,
-}
-
-export { codingProjectInspectTools }

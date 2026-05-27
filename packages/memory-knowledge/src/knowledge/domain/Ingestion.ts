@@ -45,7 +45,7 @@ type KnowledgeSyncOutcome = 'upserted' | 'reindexed' | 'reindex-blocked' | 'skip
  * 负责扫描工作区文档和代码候选，比较文件快照，必要时调用 MutationService 写入/重建索引，
  * 并清理已经不存在或不再可索引的知识文档。
  */
-class KnowledgeIngestion {
+export class KnowledgeIngestion {
   /** 工作区最近同步时间，用 TTL 避免每次搜索都全量扫描文档。 */
   private readonly lastSyncByWorkspace = new Map<string, number>()
 
@@ -448,5 +448,4 @@ class KnowledgeIngestion {
   }
 }
 
-export { KnowledgeIngestion }
 export type { KnowledgeCodeSyncResult }

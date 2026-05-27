@@ -10,7 +10,7 @@ import type { ToolCategoryId } from '@shared/types'
 
 import { builtinTools } from './collections/builtin/Collection'
 import { richOutputTools, webTools } from './collections/richOutput/Collection'
-import { widgetTools } from './collections/Widget'
+import { widgetTools } from './collections/Widget.tool'
 import {
   workspaceEditTools,
   workspaceExecuteTools,

@@ -20,7 +20,7 @@ interface EmbeddingApiResponse {
  * 构造 provider adapter 的 embedding 请求，并把 OpenAI/AirJelly/单向量等不同响应格式
  * 归一化成 { data: [{ embedding }] }，供上层服务统一处理。
  */
-class EmbeddingApi {
+export class EmbeddingApi {
   constructor(private readonly requestFactory: EmbeddingRequestFactory) {}
 
   /** 根据 provider 配置和文本列表创建 embedding 请求。 */
@@ -116,4 +116,3 @@ class EmbeddingApi {
 }
 
 
-export { EmbeddingApi, EmbeddingApi as EmbeddingApiHelper }

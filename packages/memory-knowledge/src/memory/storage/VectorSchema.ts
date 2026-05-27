@@ -9,7 +9,7 @@ interface ScalarIndexDescriptor {
 }
 
 /** 查找只覆盖单个指定列的索引。 */
-function findSingleColumnIndex(
+export function findSingleColumnIndex(
   indices: ScalarIndexDescriptor[],
   column: string
 ): Nullable<ScalarIndexDescriptor> {
@@ -17,9 +17,8 @@ function findSingleColumnIndex(
 }
 
 /** 判断现有索引类型是否满足期望；LanceDB 返回值大小写可能不完全稳定。 */
-function isMatchingScalarIndexType(actual: string, expected: ScalarIndexKind): boolean {
+export function isMatchingScalarIndexType(actual: string, expected: ScalarIndexKind): boolean {
   return actual.trim().toLowerCase() === (expected === 'btree' ? 'btree' : 'bitmap')
 }
 
-export { findSingleColumnIndex, isMatchingScalarIndexType }
 export type { ScalarIndexDescriptor, ScalarIndexKind }
