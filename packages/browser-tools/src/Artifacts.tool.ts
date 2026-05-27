@@ -18,7 +18,7 @@ import {
 } from '@velaros/core/utils/ToolInputBounds'
 
 import { BrowserArtifactReadCapability, BrowserArtifactWriteCapability } from './Capabilities'
-import { createArtifactManager, getActiveBrowserContext, requireActiveBrowserSite } from './Context'
+import { createArtifactManager, requireActiveBrowserSite } from './Context'
 import type { VelaTool } from './Types'
 
 /** 列出当前站点 browser 工作区文件。 */
@@ -208,7 +208,7 @@ const browserListArtifacts: VelaTool<{
     ctx.abortSignal.throwIfAborted()
     // ArtifactManager 会负责 manifest 与标准目录布局。
     return createArtifactManager(ctx).listArtifacts({
-      context: getActiveBrowserContext(ctx),
+      context: ctx.browser.getContext()!,
       kind,
       limit,
     })
@@ -285,7 +285,7 @@ const browserWriteArtifact: VelaTool<{
     ctx.abortSignal.throwIfAborted()
     // text/markdown 内容保持字符串；json/html 也按原始字符串写入，避免二次序列化。
     return createArtifactManager(ctx).writeArtifact({
-      context: getActiveBrowserContext(ctx),
+      context: ctx.browser.getContext()!,
       kind,
       format,
       content: format === 'json' || format === 'html' ? content : `${content}`,
@@ -369,7 +369,7 @@ const browserSavePageSnapshot: VelaTool<{
       maxHtmlChars,
     })
     return createArtifactManager(ctx).savePageSnapshot({
-      context: getActiveBrowserContext(ctx),
+      context: ctx.browser.getContext()!,
       inspection,
       name,
       overwrite,

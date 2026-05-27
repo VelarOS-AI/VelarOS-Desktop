@@ -219,7 +219,7 @@ function isAllowedAggregateExport(
   if (statement.moduleSpecifier) return false
 
   const exportedNames = statement.exportClause.elements.map((element) => element.name.text)
-  return exportedNames.length === 1 && aggregateConstNames.has(exportedNames[0])
+  return exportedNames.length === 1 && aggregateConstNames.has(exportedNames[0]!)
 }
 
 function forbiddenTopLevelStatementMessage(statement: ts.Statement): string {

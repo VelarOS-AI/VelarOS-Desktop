@@ -13,7 +13,7 @@
 
 内部代码优先保持原始缺席语义，不要在普通业务逻辑里把 `null`、`undefined` 来回倒。
 
-- 禁止 `value ?? undefined`。如果字段本来可缺席，直接传 `value`；如果要省略字段，用条件 spread。
+- 禁止 `value ?? undefined`。如果字段本来可缺席，直接传 `value`；对象里的单个可选字段用 `field: toOptional(value)`。
 - 禁止 `value === null ? undefined : value`、`value === undefined ? null : value` 这类内联转换。
 - 只在明确边界做转换：IPC/存储/外部 API/schema/adapter/normalizer/mapper。
 - 边界转换应集中在命名清楚的 helper 或 mapper 中，不要散在组件和服务流程里。
@@ -69,6 +69,38 @@ const next = {
 - `any` 只允许用于动态运行时边界，例如第三方事件回调、工具注册表、AST/patch 元数据、测试 mock。用时范围要小。
 - 不要写 `value as any as Target`；确实只能在运行时边界断言时，用 `unknown` 过渡并尽量靠近来源。
 - 不要用类型断言压掉业务模型缺口；先补类型、schema 或 context 返回类型。
+
+## 断言与内部不变量
+
+缺席值不要一律 fallback。先判断它来自哪里：
+
+- 外部输入、IPC、JSON、env、fs、第三方返回：先用 schema / `requireXxx` / `AppError('VALIDATION', ...)` 校验。
+- 内部执行链路已经保证存在的值：优先用局部 `!` 表达不变量；缺失说明链路损坏，必须 fail-fast。
+- TypeScript 推导不到、但同一作用域上方已经证明存在：直接用 `!`，不要为了避开 `!` 写一串 `if (!value) return`。
+- 跨函数、跨异步、跨模块且需要携带上下文的不变量：用 `assertPresent`、`required` 或 `assertInvariant`，让失败点带上明确错误信息。
+- 真实可选功能、用户可取消流程、UI 空态、兼容旧数据：才使用 `?.`、`??`、`return null` 或降级 UI。
+
+推荐：
+
+```ts
+await ctx.browser!.captureScreenshot(options)
+```
+
+不推荐：
+
+```ts
+if (!ctx.browser) return null
+await ctx.browser.captureScreenshot(options)
+```
+
+也不推荐为了回避 `!` 写这种啰嗦分支：
+
+```ts
+if (!ctx.browser) {
+  throw new AppError('ASSERTION', 'Browser runtime missing.')
+}
+await ctx.browser.captureScreenshot(options)
+```
 
 ## 表达方式
 

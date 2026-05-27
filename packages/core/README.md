@@ -13,6 +13,7 @@
 - `@velaros/core/typeGuards`
 - `@velaros/core/utils/*`
 - `@velaros/core/logger`
+- `@velaros/core/assert`
 - `@velaros/core/error`
 - `@velaros/core/result`
 - `@velaros/core/memory/*`
@@ -24,6 +25,7 @@ This package must stay host-agnostic. It must not contain Desktop IPC, Electron 
 ## Example
 
 ```ts
+import { assertPresent } from '@velaros/core/assert'
 import { AppError } from '@velaros/core/error'
 import type { ToolDescriptor } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'

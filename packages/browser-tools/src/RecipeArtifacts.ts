@@ -1,4 +1,4 @@
-import { createArtifactManager, getActiveBrowserContext, requireActiveBrowserSite } from './Context'
+import { createArtifactManager, getActiveBrowserContext } from './Context'
 import { buildRecipeExecutionPlan } from './RecipePlan'
 import {
   readCurrentBrowserPageSnapshot,
@@ -83,7 +83,6 @@ export async function generateBrowserRecipeSkeleton(
   ctx: ToolContext
 ) {
   ctx.abortSignal.throwIfAborted()
-  requireActiveBrowserSite(ctx)
 
   // 先检查当前页面，recipe skeleton 的候选步骤来自页面结构。
   const inspection = await ctx.browser.inspectPage({
@@ -122,7 +121,6 @@ export async function generateBrowserRecipeSkeletonFromSnapshot(
   ctx: ToolContext
 ) {
   ctx.abortSignal.throwIfAborted()
-  requireActiveBrowserSite(ctx)
 
   // 读取 snapshot 时会校验路径和同源，避免跨网站复用页面结构。
   const {
@@ -143,7 +141,6 @@ export async function generateBrowserRecipeSkeletonFromSnapshot(
 /** 读取 recipe skeleton，并构建只读执行预览。 */
 export async function readBrowserRecipeSkeleton(input: ReadBrowserRecipeSkeletonInput, ctx: ToolContext) {
   ctx.abortSignal.throwIfAborted()
-  requireActiveBrowserSite(ctx)
 
   const { path: recipePath, recipe } = await readCurrentBrowserRecipeSkeleton(input.path, ctx)
   // buildRecipeExecutionPlan 不执行页面动作，只解析哪些步骤可执行/缺输入/会跳过。
@@ -174,7 +171,6 @@ export async function readBrowserRecipeSkeleton(input: ReadBrowserRecipeSkeleton
 /** 读取 run record，并返回便于模型摘要查看的 summary。 */
 export async function readBrowserRecipeRun(input: ReadBrowserRecipeRunInput, ctx: ToolContext) {
   ctx.abortSignal.throwIfAborted()
-  requireActiveBrowserSite(ctx)
 
   // run record 同样必须来自当前站点 runs/ 目录，并通过同源校验。
   const { path: runPath, run } = await readCurrentBrowserRecipeRunRecord(input.path, ctx)
@@ -202,7 +198,6 @@ export async function readBrowserRecipeRun(input: ReadBrowserRecipeRunInput, ctx
 /** 从历史 run record 找到 recipePath 并重新执行对应 recipe。 */
 export async function rerunBrowserRecipeFromRun(input: RerunBrowserRecipeFromRunInput, ctx: ToolContext) {
   ctx.abortSignal.throwIfAborted()
-  requireActiveBrowserSite(ctx)
 
   // 历史 run 不保存输入值，调用方必须重新通过 input.inputs 传入。
   const { run } = await readCurrentBrowserRecipeRunRecord(input.path, ctx)

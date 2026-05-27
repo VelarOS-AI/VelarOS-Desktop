@@ -25,23 +25,9 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
-      "fingerprint": "06bbe61c9f8477cd",
-      "message": "packages/office-tools/src/previewTool.ts:195: \"extension\" maps 3 outcomes through repeated if branches ('.pptx', '.xlsx', '.docx'). Use switch for three or four outcomes.",
-      "file": "packages/office-tools/src/previewTool.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
       "fingerprint": "1f9a427d8ab9dba9",
       "message": "src/renderer/src/hooks/settings/model/useTeamModelMatrixSettings.ts:59: \"providerTarget\" maps 3 outcomes through repeated if branches ('auto', 'chat-config'). Use switch for three or four outcomes.",
       "file": "src/renderer/src/hooks/settings/model/useTeamModelMatrixSettings.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
-      "fingerprint": "30a10a2a075e8a59",
-      "message": "src/main/tools/collections/richOutput/Artifacts.ts:77: \"ext\" maps 3 outcomes through repeated if branches ('.json', '.csv', '.txt'). Use switch for three or four outcomes.",
-      "file": "src/main/tools/collections/richOutput/Artifacts.ts"
     },
     {
       "checkId": "velaros/code-style/prefer-table-branching",
@@ -81,13 +67,6 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
-      "fingerprint": "7b891fc6b7e246b4",
-      "message": "src/renderer/src/features/workbench/components/actions/ActionPanel.tsx:268: \"status\" maps 4 outcomes through repeated if branches ('completed', 'failed', 'dispatched'). Use switch for three or four outcomes.",
-      "file": "src/renderer/src/features/workbench/components/actions/ActionPanel.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
       "fingerprint": "827ce4329737e478",
       "message": "src/renderer/src/hooks/settings/memory/useMemorySettingsData.ts:21: \"archiveVisibility\" maps 3 outcomes through repeated if branches ('all', 'archived'). Use switch for three or four outcomes.",
       "file": "src/renderer/src/hooks/settings/memory/useMemorySettingsData.ts"
@@ -109,23 +88,9 @@
     {
       "checkId": "velaros/code-style/prefer-table-branching",
       "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
-      "fingerprint": "ba2b64afe127778c",
-      "message": "packages/system-tools/src/Files.ts:78: \"code\" maps 4 outcomes through repeated if branches ('ENOENT', 'EACCES', 'EISDIR'). Use switch for three or four outcomes.",
-      "file": "packages/system-tools/src/Files.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
       "fingerprint": "cd7b716f67bf3916",
       "message": "src/renderer/src/features/workbench/models/layout/workbenchKeyboardShortcuts.ts:150: \"name\" maps 4 outcomes through repeated if branches ('Control', 'Meta', 'Shift'). Use switch for three or four outcomes.",
       "file": "src/renderer/src/features/workbench/models/layout/workbenchKeyboardShortcuts.ts"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/switch-instead-of-if-chain",
-      "fingerprint": "d9b2b1fec491419e",
-      "message": "packages/agent-runtime/src/coding/verification.ts:35: \"toolName\" maps 3 outcomes through repeated if branches ('run_command', 'run_verification_plan'). Use switch for three or four outcomes.",
-      "file": "packages/agent-runtime/src/coding/verification.ts"
     },
     {
       "checkId": "velaros/code-style/prefer-table-branching",
@@ -216,13 +181,6 @@
       "ruleId": "velaros/code-style/prefer-table-branching/table-instead-of-if-chain",
       "fingerprint": "bf08e356845d30e2",
       "message": "src/renderer/src/features/workbench/components/actions/ActionPanel.tsx:69: \"id\" maps 6 outcomes through repeated if branches ('fix-problems', 'selected-file', 'verification', 'project-review', 'self-iteration-loop'). Use a table-driven lookup for five or more outcomes.",
-      "file": "src/renderer/src/features/workbench/components/actions/ActionPanel.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/prefer-table-branching",
-      "ruleId": "velaros/code-style/prefer-table-branching/table-instead-of-if-chain",
-      "fingerprint": "d3fd78c4c8ad6933",
-      "message": "src/renderer/src/features/workbench/components/actions/ActionPanel.tsx:232: \"id\" maps 6 outcomes through repeated if branches ('fix-problems', 'project-review', 'selected-file', 'verification', 'self-iteration-loop'). Use a table-driven lookup for five or more outcomes.",
       "file": "src/renderer/src/features/workbench/components/actions/ActionPanel.tsx"
     },
     {
@@ -1999,13 +1957,6 @@
     {
       "checkId": "velaros/code-style/require-chinese-comments",
       "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "d95f86238e9031f7",
-      "message": "packages/agent-runtime/src/coding/verification.ts:20: 注释包含英文说明文案 \"Verification — 验证结果收集与指纹化。 1) `collectVerificationToolResult`：从 run_command / run_verification_plan 的工具结果中 抽取最新验证状态、首个失败\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "packages/agent-runtime/src/coding/verification.ts"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
       "fingerprint": "d980369913c7b11c",
       "message": "src/main/agent/context/WorkspaceAuthorization.ts:19: 注释包含英文说明文案 \"Handles workspace switch and mutation authorization for tool calls.\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/main/agent/context/WorkspaceAuthorization.ts"
@@ -2149,13 +2100,6 @@
       "fingerprint": "ef3234ef6cf1919d",
       "message": "src/renderer/src/components/debug/toolRenders/fileChange/BatchEditToolRender.tsx:128: 注释包含英文说明文案 \"WorkspacePrepareEditRender — velaros_workspace_prepare_edit result display\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
       "file": "src/renderer/src/components/debug/toolRenders/fileChange/BatchEditToolRender.tsx"
-    },
-    {
-      "checkId": "velaros/code-style/require-chinese-comments",
-      "ruleId": "velaros/code-style/require-chinese-comments/english-comment",
-      "fingerprint": "f102c096ed966898",
-      "message": "packages/model-runtime/src/AirJellyGatewayClient.ts:47: 注释包含英文说明文案 \"AirJelly Gateway 客户端。 负责 Gateway URL 解析、Supabase OAuth/refresh token 登录、请求签名、 agent model/embedding info 缓存，以及通过 Gateway\"。说明文案必须使用中文；必要时只保留少量技术英文词。",
-      "file": "packages/model-runtime/src/AirJellyGatewayClient.ts"
     },
     {
       "checkId": "velaros/code-style/require-chinese-comments",

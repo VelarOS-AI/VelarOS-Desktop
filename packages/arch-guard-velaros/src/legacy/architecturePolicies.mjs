@@ -52,6 +52,7 @@ const ALLOWED_NON_INDEX_REEXPORT_SHIMS = new Set([
 
 const SHARED_CORE_COMPATIBILITY_REEXPORTS = new Map(
   [
+    'assert.ts',
     'constants/agentRoles.ts',
     'constants/chat.ts',
     'constants/config.ts',

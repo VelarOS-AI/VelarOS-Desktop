@@ -36,11 +36,7 @@ export function createArtifactManager(ctx: BrowserToolContext): BrowserWorkspace
 /** 读取当前激活的 BrowserSiteContext；未激活时抛出用户可读错误。 */
 export function getActiveBrowserContext(ctx: BrowserToolContext) {
   requireActiveBrowserSite(ctx)
-  const browserContext = ctx.browser.getContext()
-  if (!browserContext) {
-    throw new AppError('VALIDATION', '当前还没有激活浏览器网站工作区。')
-  }
-
-  return browserContext
+  // isActive() 与 getContext() 共享同一 session 状态；激活后 context 必定存在。
+  return ctx.browser.getContext()!
 }
 

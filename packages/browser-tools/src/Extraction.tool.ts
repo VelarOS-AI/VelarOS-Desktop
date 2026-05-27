@@ -8,7 +8,7 @@ import {
 } from '@velaros/core/utils/ToolDescription'
 
 import { BrowserArtifactWriteCapability, BrowserControlCapability } from './Capabilities'
-import { createArtifactManager, getActiveBrowserContext, requireActiveBrowserSite } from './Context'
+import { createArtifactManager, requireActiveBrowserSite } from './Context'
 import type { VelaTool } from './Types'
 
 /** 从页面表格提取 headers/rows 结构。 */
@@ -83,7 +83,7 @@ const browserExtractTable: VelaTool<{
     })
     // save=true 时把本次提取结果沉淀到当前站点 extracts/ 目录。
     if (save) {
-      const context = getActiveBrowserContext(ctx)
+      const context = ctx.browser.getContext()!
       await createArtifactManager(ctx).writeArtifact({
         context,
         kind: 'extract',
@@ -158,7 +158,7 @@ const browserExtractList: VelaTool<{
     })
     // 可选保存便于后续 recipe、分析或人工回看。
     if (save) {
-      const context = getActiveBrowserContext(ctx)
+      const context = ctx.browser.getContext()!
       await createArtifactManager(ctx).writeArtifact({
         context,
         kind: 'extract',
@@ -289,7 +289,7 @@ const browserPaginateExtract: VelaTool<{
     const summary = { pagesVisited, totalItems: allItems.length, items: allItems }
     // 默认保存批量提取结果，方便用户后续读取 artifact 而不是重新跑翻页。
     if (save) {
-      const context = getActiveBrowserContext(ctx)
+      const context = ctx.browser.getContext()!
       await createArtifactManager(ctx).writeArtifact({
         context,
         kind: 'extract',

@@ -1016,6 +1016,7 @@ test('browser generic interaction tools expose keyboard, mouse, coordinates, wai
   assert.deepEqual(harness.pageZoomChanges, [
     {
       action: 'set',
+      step: undefined,
       zoomFactor: 1.25,
     },
   ])

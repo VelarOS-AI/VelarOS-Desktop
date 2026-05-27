@@ -1,4 +1,5 @@
 import './extensions'
+export * from './assert'
 export * from './error'
 export * from './result'
 export * from './types'

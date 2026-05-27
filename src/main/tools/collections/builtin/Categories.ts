@@ -178,7 +178,7 @@ export function groupAvailableToolEntries(
     label: group.label,
     tools: group.tools.map((tool) => ({
       name: tool.name,
-      ...(options.includeDescriptions ? { description: tool.description } : {}),
+      description: toOptional(options.includeDescriptions ? tool.description : undefined),
     })),
   }))
 }

@@ -45,9 +45,7 @@ export const TooltipContent = forwardRef<
     },
     ref
   ): ReactElement => (
-    <TooltipPrimitive.Portal
-      {...(isPresent(portalContainer) ? { container: portalContainer } : {})}
-    >
+    <TooltipPrimitive.Portal container={toOptional(portalContainer)}>
       <TooltipPrimitive.Content
         ref={ref}
         data-slot="tooltip-content"

@@ -1426,6 +1426,7 @@ test('ToolExecutor attaches a stable browser screenshot for screen-first browser
       width: 1200,
       height: 800,
       bytes: 4,
+      capture: undefined,
       capturedAt: 123,
       metadata: {
         viewportWidth: 1200,
@@ -1466,6 +1467,8 @@ test('ToolExecutor attaches a stable browser screenshot for screen-first browser
       loginGate: null,
       modelImage: {
         mediaType: 'image/jpeg',
+        path: undefined,
+        relativePath: undefined,
         width: 900,
         height: 600,
         bytes: 3,
@@ -1473,6 +1476,7 @@ test('ToolExecutor attaches a stable browser screenshot for screen-first browser
         sourceHeight: 800,
         scale: 0.75,
         quality: 72,
+        coordinateMap: undefined,
       },
     })
     assert.deepEqual(toolDoneResults[0], results[0]?.result)

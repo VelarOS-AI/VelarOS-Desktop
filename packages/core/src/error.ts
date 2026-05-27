@@ -6,6 +6,8 @@
  *   throw AppError.from(unknownError, 'IPC')
  */
 
+import { isArray, isBoolean, isNumber, isObject, isPresent, isString } from './typeGuards'
+
 export type ErrorCode =
   | 'UNKNOWN'
   | 'NETWORK'
@@ -15,6 +17,8 @@ export type ErrorCode =
   | 'VALIDATION'
   | 'NOT_FOUND'
   | 'TIMEOUT'
+  | 'ASSERTION'
+  | 'INVARIANT'
   | 'LOG_FAILURE'
   | 'LOG_ASSERTION'
   | (string & {})
@@ -39,7 +43,9 @@ export class AppError extends Error {
 
     return (
       value instanceof Error &&
-      value.name === 'AppError' &&isString((value as { code?: unknown }).code) &&isString((value as { message?: unknown }).message)
+      value.name === 'AppError' &&
+      isString((value as { code?: unknown }).code) &&
+      isString((value as { message?: unknown }).message)
     )
   }
 
@@ -255,12 +261,15 @@ export class AppError extends Error {
   }
 
   private static isSerializedError(value: unknown): value is SerializedError {
-    return (isObject(value) &&
+    return (
+      isObject(value) &&
       isPresent(value) &&
       'code' in value &&
-      'message' in value &&isString((value as { code: unknown }).code) &&isString((value as { message: unknown }).message) &&
-      (!('context' in value) ||isObject((value as { context: unknown }).context) ||
-        !isPresent((value as { context: unknown }).context) ||
+      'message' in value &&
+      isString((value as { code: unknown }).code) &&
+      isString((value as { message: unknown }).message) &&
+      (!('context' in value) ||
+        isObject((value as { context: unknown }).context) ||
         !isPresent((value as { context: unknown }).context))
     )
   }

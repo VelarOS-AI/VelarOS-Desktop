@@ -542,7 +542,7 @@ class RunContext {
 
   private buildMemoryTraceScore(memory: MemoryRecord): Partial<Pick<RecalledMemoryTrace, 'score'>> {
     const score = (memory as { score?: unknown }).score
-    return isNumber(score) ? { score } : {}
+    return { score: toOptional(isNumber(score) ? score : undefined) }
   }
 }
 

@@ -466,8 +466,8 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
           apply,
           oldRevisions: apply.oldRevisions,
           newRevisions: apply.newRevisions,
-          ...(apply.rebasedFiles ? { rebasedFiles: apply.rebasedFiles } : {}),
-          ...(apply.gitTrackedFiles ? { gitTrackedFiles: apply.gitTrackedFiles } : {}),
+          rebasedFiles: toOptional(apply.rebasedFiles),
+          gitTrackedFiles: toOptional(apply.gitTrackedFiles),
         }
       },
     },

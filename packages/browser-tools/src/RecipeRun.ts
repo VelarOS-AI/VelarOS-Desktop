@@ -1,6 +1,5 @@
 import { AppError } from '@velaros/core/error'
 
-import { requireActiveBrowserSite } from './Context'
 import { isSameBrowserOrigin } from './RecipePaths'
 import {
   type BrowserRecipeRunStepResult,
@@ -38,7 +37,6 @@ interface RunBrowserRecipeSkeletonInput {
 /** 读取、预检并执行 browser recipe skeleton。 */
 export async function runBrowserRecipeSkeleton(input: RunBrowserRecipeSkeletonInput, ctx: ToolContext) {
   ctx.abortSignal.throwIfAborted()
-  requireActiveBrowserSite(ctx)
 
   const { path, inputs, maxSteps, dryRun, stopOnMiss, saveRun, saveSnapshots, runName } = input
   const startedAt = Date.now()
