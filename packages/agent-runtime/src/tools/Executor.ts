@@ -465,15 +465,11 @@ export class ToolExecutor {
 
       return {
         metadata: this.buildAutomaticBrowserScreenshotMetadata(artifact, loginGate),
-        modelImage: toOptional(
-          artifact.modelImage
-            ? {
-                data: artifact.modelImage.data,
-                mediaType: artifact.modelImage.mediaType,
+        modelImage: optionalWhenLazy(artifact.modelImage, () => ({
+                data: artifact.modelImage!.data,
+                mediaType: artifact.modelImage!.mediaType,
                 artifact,
-              }
-            : undefined
-        ),
+              })),
       }
     } catch (error) {
       const appError = AppError.from(error)

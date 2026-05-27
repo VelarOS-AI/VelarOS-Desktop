@@ -107,10 +107,10 @@ export const MessageActionRow = memo(
           item.action ? item.action : false,
           fileKindClass ? fileKindClass : false
         )}
-        role={clickable ? 'button' : undefined}
-        tabIndex={clickable ? 0 : undefined}
+        role={optionalWhenLazy(clickable, () => 'button')}
+        tabIndex={optionalWhenLazy(clickable, () => 0)}
         title={title}
-        onClick={clickable ? handleClick : undefined}
+        onClick={optionalWhen(clickable, handleClick)}
         onKeyDown={handleKeyDown}
       >
         <span className={styles.iconWrap}>{getActionIcon(item)}</span>

@@ -88,8 +88,8 @@ export async function generateBrowserRecipeSkeleton(
   const inspection = await ctx.browser.inspectPage({
     maxTextChars: input.maxTextChars,
   })
-  const context = getActiveBrowserContext(ctx)
   const artifactManager = createArtifactManager(ctx)
+  const context = ctx.browser.getContext()!
   // 默认保存 source snapshot，方便后续从固定页面结构复现 recipe 生成。
   const sourceSnapshot = isFalse(input.saveSnapshot)
     ? null

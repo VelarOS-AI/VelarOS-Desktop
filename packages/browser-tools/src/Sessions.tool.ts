@@ -185,7 +185,7 @@ const getBrowserWorkspaceManifest: VelaTool<Record<string, never>> = {
   execute: async (_input, ctx) => {
     ctx.abortSignal.throwIfAborted()
     // ensureManifest 是幂等操作，缺失时会补齐标准目录说明。
-    return createArtifactManager(ctx).ensureManifest(ctx.browser.getContext()!)
+    return createArtifactManager(ctx).ensureManifest(getActiveBrowserContext(ctx))
   },
 }
 

@@ -74,7 +74,7 @@ export function UserMessageBubble({
       className={cx('root', 'user')}
       data-message-id={message.id}
       data-message-role={message.role}
-      data-guided-input={isGuidedInput ? 'true' : undefined}
+      data-guided-input={optionalWhenLazy(isGuidedInput, () => 'true')}
     >
       <div className={styles.userRow}>
         {hasUserActions && (

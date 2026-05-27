@@ -163,11 +163,9 @@ function buildEvidenceCapsule(
   const truncatedSnippet = truncate(rawSnippet, maxCapsuleChars)
   const outputTruncated = record ? !!readBoolean(record, 'truncated') : false
   const truncatedReason =
-    truncatedSnippet.truncated || outputTruncated
-      ? truncatedSnippet.truncated
+    optionalWhenLazy((truncatedSnippet.truncated || outputTruncated), () => truncatedSnippet.truncated
         ? `maxCapsuleChars:${maxCapsuleChars}`
-        : 'tool-result-truncated'
-      : undefined
+        : 'tool-result-truncated')
   const expectedFactStatus = resolveExpectedFactStatus(
     operation.expectedFact,
     truncatedSnippet.text,
@@ -181,7 +179,7 @@ function buildEvidenceCapsule(
     path,
     revision: toOptional(revision),
     baseRevision: toOptional(baseRevision),
-    contentHash: toOptional(rawSnippet ? hashText(rawSnippet) : undefined),
+    contentHash: optionalWhenLazy(rawSnippet, () => hashText(rawSnippet)),
     range: toOptional(range),
     snippet: toOptional(truncatedSnippet.text),
     symbol: toOptional(symbol),

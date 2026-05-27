@@ -88,18 +88,18 @@ const BatchEditToolRender = memo(
         statusIcon={
           block.isRunning ? (
             <SpinnerGapIcon size={13} className={styles.spinIcon} />
-          ) : block.error || model.dryRun ? (
+          ) : optionalWhenLazy((block.error || model.dryRun), () => (
             <WarningCircleIcon size={13} weight="fill" />
-          ) : undefined
+          ))
         }
         leadingIcon={<NotePencilIcon size={12} className={styles.fileIcon} />}
         title={displayName}
         subtitle={
-          errorMessage ? (
-            <Paragraph spacing="none" className={styles.errorText} title={errorMessage}>
+          optionalWhenLazy(errorMessage, () => (
+            <Paragraph spacing="none" className={styles.errorText} title={errorMessage ?? undefined}>
               {errorMessage}
             </Paragraph>
-          ) : undefined
+          ))
         }
         defaultOpen={false}
         lazyContent={false}
@@ -293,9 +293,9 @@ const WorkspacePrepareEditRender = memo(
       result?.patches
     )
       ? (result.patches as Array<Record<string, unknown>>).map((p) => ({
-          path: isString(p.path) ? p.path : undefined,
-          changedLines: isNumber(p.changedLines) ? p.changedLines : undefined,
-          risk: isString(p.risk) ? p.risk : undefined,
+          path: optionalWhen(isString, p.path),
+          changedLines: toOptional(numberOrNull(p.changedLines)),
+          risk: optionalWhen(isString, p.risk),
         }))
       : []
 

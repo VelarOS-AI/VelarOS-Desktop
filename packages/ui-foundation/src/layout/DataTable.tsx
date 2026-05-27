@@ -129,7 +129,7 @@ function colStyle(width?: number | string, minWidth?: number | string) {
   if (isPresent(minWidth)) {
     style.minWidth = isNumber(minWidth) ? `${minWidth}px` : minWidth
   }
-  return !Object.keys(style).isEmpty ? style : undefined
+  return optionalWhen((!Object.keys(style).isEmpty), style)
 }
 
 function applySort<T>(
@@ -404,8 +404,8 @@ function DataTableInner<T>({
             {hasSelection ? (
               <col
                 key="__selection__"
-                className={selectionFit ? 'velar-data-table-col-selection-fit' : undefined}
-                style={selectionFit ? undefined : colStyle(selectionColWidth, selectionColWidth)}
+                className={optionalWhenLazy(selectionFit, () => 'velar-data-table-col-selection-fit')}
+                style={optionalWhenLazy(!selectionFit, () => colStyle(selectionColWidth, selectionColWidth))}
               />
             ) : null}
             {columns.map((column) => (
@@ -425,7 +425,7 @@ function DataTableInner<T>({
                       : 'velar-data-table-th-selection',
                     !selectionFit && selectionNarrow && 'velar-data-table-th-selection-narrow'
                   )}
-                  style={selectionFit ? undefined : colStyle(selectionColWidth, selectionColWidth)}
+                  style={optionalWhenLazy(!selectionFit, () => colStyle(selectionColWidth, selectionColWidth))}
                 >
                   {rowSelection?.renderSelectionHeader ? (
                     rowSelection.renderSelectionHeader({
@@ -454,7 +454,7 @@ function DataTableInner<T>({
                   key={column.key}
                   scope="col"
                   style={colStyle(column.width, column.minWidth)}
-                  aria-sort={column.sortable ? headerAriaSort(column) : undefined}
+                  aria-sort={optionalWhenLazy(column.sortable, () => headerAriaSort(column))}
                   className={cn(
                     'velar-data-table-th',
                     column.align === 'center' && 'velar-data-table-th-center',
@@ -542,17 +542,17 @@ function DataTableInner<T>({
                 return (
                   <tr
                     key={rowKey}
-                    data-selected={selected ? 'true' : undefined}
-                    data-batch-selected={batchSelected ? 'true' : undefined}
+                    data-selected={optionalWhenLazy(selected, () => 'true')}
+                    data-batch-selected={optionalWhenLazy(batchSelected, () => 'true')}
                     className={cn(
                       'velar-data-table-tr',
                       interactive && 'velar-data-table-tr-interactive'
                     )}
-                    tabIndex={interactive ? 0 : undefined}
-                    aria-selected={interactive ? selected : undefined}
-                    onClick={interactive ? () => onRowClick?.(record, rowIndex) : undefined}
+                    tabIndex={optionalWhenLazy(interactive, () => 0)}
+                    aria-selected={optionalWhen(interactive, selected)}
+                    onClick={optionalWhen(interactive, (() => onRowClick?.(record, rowIndex)))}
                     onKeyDown={
-                      interactive ? (event) => handleRowKeyDown(event, record, rowIndex) : undefined
+                      optionalWhenLazy(interactive, () => (event) => handleRowKeyDown(event, record, rowIndex))
                     }
                   >
                     {hasSelection ? (
@@ -566,7 +566,7 @@ function DataTableInner<T>({
                           !selectionFit && selectionNarrow && 'velar-data-table-td-selection-narrow'
                         )}
                         style={
-                          selectionFit ? undefined : colStyle(selectionColWidth, selectionColWidth)
+                          optionalWhenLazy(!selectionFit, () => colStyle(selectionColWidth, selectionColWidth))
                         }
                         onClick={(event) => event.stopPropagation()}
                         onKeyDown={(event) => event.stopPropagation()}

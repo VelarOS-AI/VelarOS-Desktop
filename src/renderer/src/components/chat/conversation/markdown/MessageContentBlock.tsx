@@ -88,8 +88,7 @@ const STRUCTURED_BLOCK_RENDERERS = {
         sessionId={ctx.sessionId}
         disabled={card.blocking && !isActiveBlockingCard}
         onActionComplete={
-          isActiveBlockingCard
-            ? (resolution) =>
+          optionalWhenLazy(isActiveBlockingCard, () => (resolution) =>
                 ctx.onResolveUserActionCard?.({
                   cardId: card.id,
                   approved: resolution.approved,
@@ -97,8 +96,7 @@ const STRUCTURED_BLOCK_RENDERERS = {
                   message: resolution.message,
                   values: resolution.values,
                   timedOut: resolution.timedOut,
-                })
-            : undefined
+                }))
         }
       />
     )

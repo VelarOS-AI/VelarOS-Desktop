@@ -56,7 +56,7 @@ export function SidebarSessionHeader({
           <KeyboardIcon
             size={13}
             className={
-              keyboardNavigationVisualActive ? styles.sessionNewButtonActiveIcon : undefined
+              optionalWhen(keyboardNavigationVisualActive, styles.sessionNewButtonActiveIcon)
             }
           />
         </IconButton>

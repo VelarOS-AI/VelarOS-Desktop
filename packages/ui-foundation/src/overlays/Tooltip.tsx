@@ -131,9 +131,9 @@ export function BubbleTooltip({
       currentContainer === nextContainer ? currentContainer : nextContainer
     )
   }, [])
-  const childRef = isValidElement<TooltipTriggerRefProp>(children)
-    ? children.props.ref
-    : undefined
+  const childRef = optionalWhenLazy(isValidElement<TooltipTriggerRefProp>(children), () =>
+    (children.props as TooltipTriggerRefProp).ref
+  )
   const composedTriggerRef = useMemo(
     () => composeRefs(childRef, handleTriggerRef),
     [childRef, handleTriggerRef]

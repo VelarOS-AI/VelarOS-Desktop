@@ -180,7 +180,7 @@ function MemoryRecordListImpl({
         const tooltipLines = [rec || null, item.sourceWorkspaceTitle ?? (ws || null)].filter(
           (line): line is string => !!line?.trim()
         )
-        const titleAttr = !tooltipLines.isEmpty ? tooltipLines.join('\n') : undefined
+        const titleAttr = optionalWhenLazy((!tooltipLines.isEmpty), () => tooltipLines.join('\n'))
         return (
           <div className={styles.cellSourceStack} title={titleAttr}>
             {rec ? (

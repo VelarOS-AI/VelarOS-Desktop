@@ -16,6 +16,9 @@ import { VelarosCodeStyleFixPhase } from './fixPhases'
 const ExtensionsAssignedGlobalNames = new Set([
   'Log',
   'toNullable',
+  'toOptional',
+  'optionalWhen',
+  'optionalWhenLazy',
   'mapDefined',
   'isNull',
   'isNotNull',

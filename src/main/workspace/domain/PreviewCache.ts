@@ -64,7 +64,7 @@ function readStoredPreview(value: unknown): Nullable<SystemFileChangePreviewResu
 
   return {
     changeId,
-    rootPath: isString(rootPath) ? rootPath : undefined,
+    rootPath: optionalWhen(isString, rootPath),
     path,
     created,
     rolledBack,

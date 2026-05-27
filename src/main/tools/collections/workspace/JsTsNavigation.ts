@@ -363,7 +363,7 @@ function extractExportsFromContent(path: string, content: string): JsTsExportRec
         })
       }
     } else if (ts.isExportAssignment(node)) {
-      const localName = ts.isIdentifier(node.expression) ? node.expression.text : undefined
+      const localName = optionalWhenLazy(ts.isIdentifier(node.expression), () => (node.expression as ts.Identifier).text)
       pushExportRecord(
         records,
         sourceFile,
@@ -434,7 +434,7 @@ async function collectJsTsFiles(
 ): Promise<FileSelectionResult> {
   const kernel = await ctx.workspace.kernel()
   const extensions = normalizeExtensions(input.extensions)
-  const selectedPath = input.path?.trim() ? normalizePath(input.path.trim()) : undefined
+  const selectedPath = optionalWhenLazy(input.path?.trim(), () => normalizePath(input.path!.trim()))
 
   if (selectedPath && isJsTsFile(selectedPath, extensions)) {
     return { files: [selectedPath], truncated: false }
@@ -684,9 +684,7 @@ async function collectImporters(
       if (!importMatchesTarget(record, input, fileSet)) continue
       importers.push({
         ...record,
-        resolvedPath: record.isRelative
-          ? resolveImportedPath(record.path, record.specifier, fileSet) || undefined
-          : undefined,
+        resolvedPath: optionalWhenLazy(record.isRelative, () => resolveImportedPath(record.path, record.specifier, fileSet) || undefined),
       })
     }
   }

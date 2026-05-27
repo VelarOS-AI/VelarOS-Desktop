@@ -42,11 +42,9 @@ function createUserMessage(
     id: genId(),
     role: 'user',
     blocks: normalizedText.isBlank ? [] : [makeTextBlock(normalizedText)],
-    attachments: !submission.attachments.isEmpty ? submission.attachments : undefined,
+    attachments: optionalWhen((!submission.attachments.isEmpty), submission.attachments),
     browserElementSelections:
-      submission.browserElementSelections && !submission.browserElementSelections.isEmpty
-      ? [...submission.browserElementSelections]
-      : undefined,
+      optionalWhenLazy((submission.browserElementSelections && !submission.browserElementSelections.isEmpty), () => [...submission.browserElementSelections!]),
     serialized: submission.serialized,
     guidanceStatus,
     timestamp: Date.now(),
@@ -85,7 +83,7 @@ function buildModelContextViewPayload(
 }
 
 function toOptionalProvider(provider: Nullable<ChatProviderId>): ChatProviderId | undefined {
-  return isPresent(provider) ? provider : undefined
+  return optionalWhenLazy(isPresent(provider), () => provider as ChatProviderId)
 }
 
 interface UseChatExecutionSendMessageParams {
@@ -160,7 +158,7 @@ export function useChatExecutionSendMessage({
       const message = createUserMessage(
         submission,
         normalizedText,
-        submission.isGuidance ? 'pending' : undefined
+        optionalWhenLazy(submission.isGuidance, () => 'pending')
       )
       enqueueDeferredSubmission({
         id: message.id,
@@ -204,7 +202,7 @@ export function useChatExecutionSendMessage({
     const userMessage = createUserMessage(
       submission,
       normalizedText,
-      submission.isGuidance ? 'sent' : undefined
+      optionalWhenLazy(submission.isGuidance, () => 'sent')
     )
 
     try {

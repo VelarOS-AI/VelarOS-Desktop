@@ -60,9 +60,7 @@ function normalizeStepCount(value: unknown, fallback: number): number {
 }
 
 function normalizeOptionalStepCount(value: unknown): number | undefined {
-  return isNumber(value) || isNonBlankString(value)
-    ? normalizeTeamStepCount(Number(value), DefaultTeamWorkerStepCount)
-    : undefined
+  return optionalWhen((isNumber(value) || isNonBlankString(value)), (normalizeTeamStepCount(Number(value), DefaultTeamWorkerStepCount)))
 }
 
 function stripUndefinedFields<T extends object>(value: T): T {

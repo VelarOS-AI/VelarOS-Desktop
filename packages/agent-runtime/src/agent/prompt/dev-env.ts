@@ -68,8 +68,8 @@ class DevEnvPrompt {
 
     try {
       const summary = await toolContext.system.summarizeCurrentDevEnvironment({
-        rootPaths: activeWorkspaceRoot ? [activeWorkspaceRoot] : undefined,
-        maxDepth: activeWorkspaceRoot ? 3 : undefined,
+        rootPaths: optionalWhenLazy(activeWorkspaceRoot, () => [activeWorkspaceRoot as string]),
+        maxDepth: optionalWhenLazy(activeWorkspaceRoot, () => 3),
         limit: 12,
         logLimit: 3,
         processLimit: 3,

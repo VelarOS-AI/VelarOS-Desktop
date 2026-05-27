@@ -219,23 +219,17 @@ function readField(
     required: readBooleanAttribute(node, 'required'),
     placeholder: toOptional(readAttribute(node, 'placeholder')),
     help: toOptional(readAttribute(node, 'help')),
-    options: OptionFieldTypes.has(type) ? options.slice(0, MaxOptions) : undefined,
+    options: optionalWhenLazy((OptionFieldTypes.has(type)), () => options.slice(0, MaxOptions)),
     min:
-      type === 'number'
-        ? toOptional(readNumberAttribute(node, 'min', details, context))
-        : undefined,
+      optionalWhenLazy((type === 'number'), () => toOptional(readNumberAttribute(node, 'min', details, context))),
     max:
-      type === 'number'
-        ? toOptional(readNumberAttribute(node, 'max', details, context))
-        : undefined,
+      optionalWhenLazy((type === 'number'), () => toOptional(readNumberAttribute(node, 'max', details, context))),
     step:
-      type === 'number'
-        ? toOptional(readNumberAttribute(node, 'step', details, context))
-        : undefined,
+      optionalWhenLazy((type === 'number'), () => toOptional(readNumberAttribute(node, 'step', details, context))),
     maxLength:
-      (type === 'text' || type === 'textarea') && isNumber(maxLength)
-        ? Math.min(Math.max(Math.round(maxLength), 1), 2000)
-        : undefined,
+      optionalWhenLazy(
+        (type === 'text' || type === 'textarea') && isNumber(maxLength), () => Math.min(Math.max(Math.round(maxLength!), 1), 2000)
+      ),
     defaultValue: readDefaultValue(node, type, details, context),
   }
 

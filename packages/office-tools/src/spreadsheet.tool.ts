@@ -109,18 +109,16 @@ const createSpreadsheet: VelaTool<CreateSpreadsheetInput> = {
         const hasFreezeCols = freezeCols > 0
         const sheet = workbook.addWorksheet(normalizeSheetName(sheetInput.name, sheetIndex), {
           views:
-            hasFreezeRows || hasFreezeCols
-              ? [
+            optionalWhenLazy((hasFreezeRows || hasFreezeCols), () => [
                   {
                     state: 'frozen',
                     xSplit: hasFreezeCols ? freezeCols : 0,
                     ySplit: hasFreezeRows ? freezeRows : 0,
                   },
-                ]
-              : undefined,
-          properties: sheetInput.tabColor
-            ? { tabColor: { argb: toArgbColor(sheetInput.tabColor) } }
-            : undefined,
+                ]),
+          properties: optionalWhenLazy(sheetInput.tabColor, () => ({
+            tabColor: { argb: toArgbColor(sheetInput.tabColor!) },
+          })),
         })
 
         if (!!sheetInput.columns && !sheetInput.columns.isEmpty) {

@@ -144,7 +144,7 @@ function parseStructuredTaskResult(text: string): Nullable<ParsedStructuredTaskR
   try {
     const parsed = JSON.parse(rawJson) as Record<string, unknown>
     return {
-      summary: isString(parsed.summary) ? parsed.summary : undefined,
+      summary: optionalWhen(isString, parsed.summary),
       artifacts: normalizeStructuredTaskArtifacts(parsed.artifacts),
       openIssues: normalizeStringArray(parsed.openIssues),
       nextRecommendation: isString(parsed.nextRecommendation) ? parsed.nextRecommendation : null,

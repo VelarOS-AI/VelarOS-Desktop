@@ -269,7 +269,7 @@ export function buildMemoryTemplateMetadata(input: MemoryTemplateMetadataInput):
     ),
     confidence,
     sensitivity,
-    evidence: toOptional(evidence.isEmpty ? undefined : evidence),
+    evidence: optionalWhen(!evidence.isEmpty, evidence),
     expiresAt: toOptional(expiresAt),
     reviewAfter: toOptional(reviewAfter),
     mergeKey: toOptional(mergeKey),
@@ -322,7 +322,7 @@ function normalizeEvidenceFieldValue(value: unknown): unknown {
       .filter((item) => !!item)
       .slice(0, MaxEvidenceArrayItems)
 
-    return normalized.isEmpty ? undefined : normalized
+    return optionalWhen(!normalized.isEmpty, normalized)
   }
 
   return undefined
@@ -339,7 +339,7 @@ function normalizeOptionalTimestamp(value: unknown): LooseOptional<number> {
 
   if (isNonBlankString(value)) {
     const timestamp = new Date(value.trim()).getTime()
-    return Number.isFinite(timestamp) ? timestamp : undefined
+    return optionalWhen((Number.isFinite(timestamp)), timestamp)
   }
 
   return undefined

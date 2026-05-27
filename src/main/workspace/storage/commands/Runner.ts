@@ -440,7 +440,7 @@ class CommandRunner {
       timedOut: false,
       truncated,
       success: false,
-      backgroundProcess: background ? null : undefined,
+      backgroundProcess: optionalWhenLazy(background, () => null),
     })
   }
 

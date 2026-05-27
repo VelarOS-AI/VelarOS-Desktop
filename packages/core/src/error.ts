@@ -81,7 +81,7 @@ export class AppError extends Error {
     return {
       code: this.code,
       message: this.message,
-      context: !Object.keys(this.context).isEmpty ? this.context : undefined,
+      context: optionalWhen((!Object.keys(this.context).isEmpty), this.context),
     }
   }
 

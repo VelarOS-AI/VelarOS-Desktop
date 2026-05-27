@@ -280,9 +280,7 @@ export function ComposerActiveChipsBar({
               icon={<CursorClickIcon size={12} weight="bold" />}
               disabled={disabled}
               onRemove={
-                onRemoveBrowserElementSelection
-                  ? () => onRemoveBrowserElementSelection(selection.id)
-                  : undefined
+                optionalWhenLazy(onRemoveBrowserElementSelection, () => () => onRemoveBrowserElementSelection!(selection.id))
               }
               removeAriaLabel={selection.label}
             />
@@ -304,8 +302,8 @@ export function ComposerActiveChipsBar({
                 label={t(option.labelKey)}
                 icon={<Icon size={12} weight="fill" />}
                 disabled={disabled}
-                onRemove={isLocked ? undefined : () => updatePromptFeatureGroup(option, false)}
-                removeAriaLabel={isLocked ? undefined : t(option.labelKey)}
+                onRemove={optionalWhenLazy(!isLocked, () => () => updatePromptFeatureGroup(option, false))}
+                removeAriaLabel={optionalWhenLazy(!isLocked, () => t(option.labelKey))}
                 showRemoveButton={!isLocked}
               />
             )

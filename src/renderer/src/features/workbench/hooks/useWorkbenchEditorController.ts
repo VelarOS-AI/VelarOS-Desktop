@@ -78,10 +78,10 @@ export function useWorkbenchEditorController({
     setOpenTabsByPath((current) => {
       const next = new Map(current)
       const currentTab = current.get(file.path)
-      const externalChange =
-        currentTab && !hasFileSnapshotChanged(currentTab.file, file)
-          ? currentTab.externalChange
-          : undefined
+      const externalChange = optionalWhenLazy(
+        currentTab && !hasFileSnapshotChanged(currentTab.file, file),
+        () => currentTab!.externalChange
+      )
       next.set(file.path, {
         path: file.path,
         file,

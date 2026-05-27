@@ -209,9 +209,10 @@ export function hasVisibleSegmentContent(segment: ToolRenderSegment): boolean {
 export function getStreamingTextSegmentKey(segments: ToolRenderSegment[]): string | undefined {
   const tailSegment = [...segments].reverse().find(hasVisibleSegmentContent)
 
-  return tailSegment?.kind === 'block' && tailSegment.block.type === 'text'
-    ? tailSegment.key
-    : undefined
+  return optionalWhenLazy(
+    tailSegment?.kind === 'block' && tailSegment.block.type === 'text',
+    () => tailSegment!.key
+  )
 }
 
 function getToolBlocksFromRenderSegment(

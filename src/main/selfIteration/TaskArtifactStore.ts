@@ -359,7 +359,7 @@ class SelfIterationTaskArtifactStore {
       qualityRunIds: uniqueStrings([qualityEvidence.qualityRunId]),
       evidence: buildTaskEvidence(rootDir, taskDir, execution, artifacts, completedAt),
       evaluation: execution.evaluation,
-      failureSummary: toOptional(execution.evaluation.outcome === 'passed' ? undefined : execution.evaluation.summary),
+      failureSummary: optionalWhen(!(execution.evaluation.outcome === 'passed'), execution.evaluation.summary),
       nextActions: execution.evaluation.nextActions,
       startedAt,
       completedAt,

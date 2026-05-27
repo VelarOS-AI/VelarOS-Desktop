@@ -436,9 +436,7 @@ class ProjectAnalyzer {
           ? options.rootPaths
           : !projectDiscoveryConfig.scanRoots.isEmpty
             ? projectDiscoveryConfig.scanRoots
-            : !workspaceRoots.isEmpty
-              ? workspaceRoots
-              : undefined,
+            : optionalWhen((!workspaceRoots.isEmpty), workspaceRoots),
       maxDepth: options?.maxDepth ?? projectDiscoveryConfig.maxDepth,
       excludeNames:
         options?.excludeNames && !options.excludeNames.isEmpty

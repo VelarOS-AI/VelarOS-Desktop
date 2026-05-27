@@ -517,7 +517,7 @@ class MemoryCurationService {
     }
 
     return {
-      id: baseInput.id && index === 0 ? baseInput.id : undefined,
+      id: optionalWhen((baseInput.id && index === 0), baseInput.id),
       kind: draft.kind,
       title: draft.title,
       summary: draft.summary,

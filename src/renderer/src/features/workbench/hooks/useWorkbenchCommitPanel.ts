@@ -289,7 +289,7 @@ export function useWorkbenchCommitPanel({
           sessionId,
           locale,
           commitMessage.trim() || undefined,
-          selectedCommitGitPaths.length ? selectedCommitGitPaths : undefined
+          optionalWhen(selectedCommitGitPaths.length, selectedCommitGitPaths)
         )
       )
       setCommitMessage('')
@@ -369,7 +369,7 @@ export function useWorkbenchCommitPanel({
         await rendererIpc.workspace.generateWorkspaceGitCommitMessage(
           sessionId,
           locale,
-          selectedCommitGitPaths.length ? selectedCommitGitPaths : undefined
+          optionalWhen(selectedCommitGitPaths.length, selectedCommitGitPaths)
         )
       )
       setCommitMessage(result.message?.trim() || commitDraft || '')

@@ -360,7 +360,6 @@ const browserSavePageSnapshot: VelaTool<{
   isConcurrencySafe: () => false,
   execute: async ({ name, includeHtml, maxTextChars, maxHtmlChars, overwrite }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    requireActiveBrowserSite(ctx)
 
     // 先复用 inspectPage 获取结构化页面信息，再交给 ArtifactManager 命名和落盘。
     const inspection = await ctx.browser.inspectPage({

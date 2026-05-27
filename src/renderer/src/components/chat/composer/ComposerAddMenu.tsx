@@ -361,7 +361,7 @@ export function ComposerAddMenu({
                     {...menu.getLeafItemProps<HTMLDivElement>({
                       className: menu.classes.item,
                     })}
-                    data-selected={selectedPromptFeatures.has('plan') ? 'true' : undefined}
+                    data-selected={optionalWhenLazy((selectedPromptFeatures.has('plan')), () => 'true')}
                   >
                     <ListChecksIcon size={14} />
                     <Text className={menu.classes.itemLabel}>{t('chat.composerPlanMode')}</Text>
@@ -383,7 +383,7 @@ export function ComposerAddMenu({
                       title: agentExperienceTitle,
                     })}
                     aria-disabled={!teamModeAvailable && agentExperienceMode !== 'team'}
-                    data-selected={agentExperienceMode === 'team' ? 'true' : undefined}
+                    data-selected={optionalWhenLazy((agentExperienceMode === 'team'), () => 'true')}
                   >
                     <UsersThreeIcon size={14} />
                     <Text className={menu.classes.itemLabel}>{t('settings.agentExperienceTeam')}</Text>
@@ -414,7 +414,7 @@ export function ComposerAddMenu({
                     })}
                     aria-disabled={!canUseOrchestrator}
                     data-plugin-id="orchestrator"
-                    data-selected={isOrchestratorModeActive ? 'true' : undefined}
+                    data-selected={optionalWhenLazy(isOrchestratorModeActive, () => 'true')}
                   >
                     <FlowArrowIcon size={14} />
                     <ComposerMenuItemBody
@@ -630,9 +630,7 @@ export function ComposerAddMenu({
                     <Text
                       className={menu.classes.itemLabel}
                       style={
-                        option.value === 'full-access'
-                          ? { color: 'var(--destructive)' }
-                          : undefined
+                        optionalWhenLazy(option.value === 'full-access', () => ({ color: 'var(--destructive)' }))
                       }
                     >
                       {option.label}
@@ -736,9 +734,7 @@ export function ComposerAddMenu({
             <BusinessCascadingSubmenuSection
               menu={menu}
               className={
-                composerOfficeDetailOpen || browserControlDetailOpen
-                  ? menu.classes.allowOverflowPanel
-                  : undefined
+                optionalWhen((composerOfficeDetailOpen || browserControlDetailOpen), menu.classes.allowOverflowPanel)
               }
               header={t('chat.composerPluginCount')}
             >
@@ -768,9 +764,9 @@ export function ComposerAddMenu({
                     onClick={() => handleTogglePluginFeature(option.id)}
                     disabled={disabled}
                     trailing={
-                      option.id === 'office' || option.id === 'browser' ? (
+                      optionalWhenLazy((option.id === 'office' || option.id === 'browser'), () => (
                       <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
-                      ) : undefined
+                      ))
                     }
                   />
                 )

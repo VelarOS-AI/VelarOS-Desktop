@@ -484,7 +484,7 @@ class TimerScope {
     }
 
     const lease = this.createLease(id, kind, options.label)
-    const abortCleanup = options.signal ? this.bindAbortSignal(lease, options.signal) : undefined
+    const abortCleanup = optionalWhenLazy(options.signal, () => this.bindAbortSignal(lease, options.signal!))
     this.records.set(id, {
       abortCleanup,
       cancelNative,

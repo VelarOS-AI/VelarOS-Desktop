@@ -24,7 +24,7 @@ export function buildTreeNodes(
       id: entry.path,
       name: entry.name,
       entry,
-      children: isDirectory ? buildTreeNodes(childEntries, childrenByPath) : undefined,
+      children: optionalWhenLazy(isDirectory, () => buildTreeNodes(childEntries, childrenByPath)),
     }
   })
 }

@@ -225,15 +225,13 @@ class AgentRunner {
         }
       )
       const orchestrator =
-        config.orchestratorMode === 'on' &&
-        isRunProfileExperimentalFeatureAllowed(config.runProfile ?? 'auto', 'orchestrator')
-          ? createOrchestratorRuntimeState({
+        optionalWhen((config.orchestratorMode === 'on' &&
+        isRunProfileExperimentalFeatureAllowed(config.runProfile ?? 'auto', 'orchestrator')), (createOrchestratorRuntimeState({
               mode: 'on',
               phase: 'Discovery',
               phaseRunId: `solo:${sessionId}:${randomUUID()}`,
               workUnitId: 'solo-work-unit-1',
-            })
-          : undefined
+            })))
       // profile resolution 决定 solo 模式允许暴露给模型的工具和角色提示。
       const resolution = this.soloModeProfile.resolve({
         browserModeActive,

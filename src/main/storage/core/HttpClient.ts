@@ -47,7 +47,7 @@ class HttpClient extends Singleton {
               ['Accept', 'application/json'],
               ...optionalHeader(
                 'Content-Type',
-                toOptional(!isPresent(options.body) ? undefined : 'application/json')
+                optionalWhenLazy((isPresent(options.body)), () => 'application/json')
               ),
               ...Object.entries(options.headers ?? {}),
             ],

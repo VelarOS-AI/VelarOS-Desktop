@@ -225,16 +225,14 @@ const workbenchTokens: readonly TokenMeta[] = [
 function TokenRow({ token, resolved }: { token: TokenMeta; resolved: string }): ReactElement {
   const { locale } = useI18n()
   const display = resolved.length ? resolved : '—'
-  const swatchStyle = token.hasSwatch
-    ? ({ '--library-token-swatch': `var(${token.name})` } as CSSProperties)
-    : undefined
+  const swatchStyle = optionalWhen(token.hasSwatch, (({ '--library-token-swatch': `var(${token.name})` } as CSSProperties)))
 
   return (
     <div data-library-token-row>
       {token.hasSwatch ? (
         <span
           data-library-token-swatch
-          data-outline={token.lightSwatch ? 'true' : undefined}
+          data-outline={optionalWhenLazy(token.lightSwatch, () => 'true')}
           style={swatchStyle}
         />
       ) : null}

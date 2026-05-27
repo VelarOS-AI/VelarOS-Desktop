@@ -67,7 +67,7 @@ export function buildChatPageComposerControl({
       attachments: {
         files: draft.files,
         onFilesChange:
-          isAwaitingInput || isPlanModePreflightPending ? undefined : composerDraft.setFiles,
+          optionalWhen(!(isAwaitingInput || isPlanModePreflightPending), composerDraft.setFiles),
       },
       queue: {
         queuedDrafts: queuedComposerDrafts.drafts,

@@ -46,7 +46,7 @@ export const Card = memo(
             {isPresent(extra) ? <div className={'velar-card-extra'}>{extra}</div> : null}
           </div>
         ) : null}
-        <div className={cn('velar-card-body', !showHead ? 'velar-card-body-no-header' : undefined)}>{children}</div>
+        <div className={cn('velar-card-body', optionalWhenLazy((!showHead), () => 'velar-card-body-no-header'))}>{children}</div>
       </div>
     )
   }

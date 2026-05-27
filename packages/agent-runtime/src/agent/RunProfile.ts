@@ -68,9 +68,7 @@ function resolveToolExposure(
   profile: RunProfileId,
   descriptor?: ToolDescriptor
 ): ResolvedToolExposure {
-  const categoryExposure = descriptor
-    ? DefaultToolExposureByCategory[descriptor.categoryId]
-    : undefined
+  const categoryExposure = optionalWhenLazy(descriptor, () => DefaultToolExposureByCategory[descriptor!.categoryId])
   const exposure = mergeToolExposurePolicies(
     categoryExposure,
     DefaultToolExposureByName[toolName],

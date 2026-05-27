@@ -88,7 +88,7 @@ export function ChatContextUsageIndicator({
     }
 
     const remaining = lastCompactionAt + ContextCompactionVisualDurationMs - Date.now()
-    return remaining > 0 ? remaining : undefined
+    return optionalWhen((remaining > 0), remaining)
   }, [
     currentSession.runtime.isContextCompacting,
     currentSession.runtime.lastContextCompactionAt,

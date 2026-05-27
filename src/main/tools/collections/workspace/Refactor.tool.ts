@@ -233,7 +233,7 @@ const searchReplaceInFiles: VelaTool<{
         totalReplacements,
         changedPaths: result.changedFiles.slice(0, 30),
         transactionId: result.transactionId,
-        skipped: !skipped.isEmpty ? skipped : undefined,
+        skipped: optionalWhen((!skipped.isEmpty), skipped),
         message: `Replaced in ${result.changedFiles.length} files (${totalReplacements} replacements)`,
       }
     }
@@ -420,7 +420,7 @@ const renameSymbol: VelaTool<{
         totalReplacements,
         changedFileList: result.changedFiles.slice(0, 30),
         transactionId: result.transactionId,
-        skipped: !skipped.isEmpty ? skipped : undefined,
+        skipped: optionalWhen((!skipped.isEmpty), skipped),
         message: `Renamed "${input.oldName}" → "${input.newName}" in ${result.changedFiles.length} files (${totalReplacements} occurrences)`,
       }
     }
@@ -607,7 +607,7 @@ const moveFileUpdateImports: VelaTool<{
         toPath: input.toPath,
         updatedImporters: result.changedFiles.filter((f) => f !== input.toPath),
         transactionId: result.transactionId,
-        skipped: !skipped.isEmpty ? skipped : undefined,
+        skipped: optionalWhen((!skipped.isEmpty), skipped),
         message: `Moved "${input.fromPath}" → "${input.toPath}", updated ${result.changedFiles.length - 1} importer(s)`,
       }
     }

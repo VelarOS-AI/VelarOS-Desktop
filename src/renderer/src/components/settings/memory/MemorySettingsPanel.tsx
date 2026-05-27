@@ -90,7 +90,7 @@ function MemorySettingsPanelBody({ vm }: { vm: MemorySettingsViewModel }): React
           rootStyle={{ flex: '1 1 0%', minHeight: 0 }}
           bodyMaxHeight={layout.bodyScrollMaxHeightPx}
           tableFooterSlot={
-            selection.count > 0 ? (
+            optionalWhen((selection.count > 0), ((
               <MemoryBatchActionDock
                 visible
                 count={selection.count}
@@ -106,7 +106,7 @@ function MemorySettingsPanelBody({ vm }: { vm: MemorySettingsViewModel }): React
                   actions.clearRowSelection()
                 }}
               />
-            ) : undefined
+            )))
           }
         />
       </div>

@@ -13,8 +13,10 @@ const VelarosCodeStyleFixPhase = {
   preferIsPresentLooseNullish: 6,
   /** presence ternary / IIFE → **`toNullable(x)`** */
   preferToNullableOverIsPresentNullTernary: 7,
-  /** `...(cond ? { field } : {})` → **`field: toOptional(cond ? value : undefined)`** */
+  /** `...(cond ? { field } : {})` → **`field: optionalWhen(cond, value)`** */
   preferToOptionalOverConditionalSpread: 8,
+  /** `cond ? value : undefined` → **`optionalWhen(cond, value)`**；`x ? x : undefined` → **`toOptional(x)`** */
+  preferOptionalWhenOverConditionalUndefined: 8.5,
   /** `toOptional(x ? x : undefined)` → `toOptional(x)` */
   simplifyToOptionalTruthySelfTernary: 9,
   /** `||` 链上已排除 null 后的冗余 `!isNull` 合取 */

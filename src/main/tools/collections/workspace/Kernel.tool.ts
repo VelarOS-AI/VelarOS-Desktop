@@ -484,7 +484,7 @@ const workspaceSearch: VelaTool<{
         query: input.query,
         regex: input.regex,
         maxResults: input.maxResults,
-        include: !include.isEmpty ? include : undefined,
+        include: optionalWhen((!include.isEmpty), include),
         exclude,
         excludeGitignored: input.excludeGitignored,
         root: input.path,
@@ -1435,14 +1435,14 @@ const workspaceCommitEdit: VelaTool<WorkspaceCommitEditInput> = {
           : 'low'
       const baseResult = {
         transactionId:
-          preparedGroups.length === 1 ? preparedGroups[0]?.tx.transactionId : undefined,
+          optionalWhen((preparedGroups.length === 1), preparedGroups[0]?.tx.transactionId),
         transactionIds: preparedGroups.map((group) => group.tx.transactionId),
         changedFiles,
         changedLines,
         risk,
         transactions: transactionSummaries,
-        prepared: preparedGroups.length === 1 ? transactionSummaries[0]?.prepared : undefined,
-        validation: preparedGroups.length === 1 ? transactionSummaries[0]?.validation : undefined,
+        prepared: optionalWhen((preparedGroups.length === 1), transactionSummaries[0]?.prepared),
+        validation: optionalWhen((preparedGroups.length === 1), transactionSummaries[0]?.validation),
         ...(deferredFinalizerChecks.length > 0
           ? {
               deferredFinalizerChecks,

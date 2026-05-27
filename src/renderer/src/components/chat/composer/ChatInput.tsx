@@ -287,7 +287,7 @@ export function ChatInput({
   const onValueChangeLatest = useLatest(onValueChange)
   const timers = useTimerScope('ChatInput')
   const isCompact = density === 'compact'
-  const textareaRef = useAutoResize(value, { maxHeight: isCompact ? 104 : undefined })
+  const textareaRef = useAutoResize(value, { maxHeight: optionalWhenLazy(isCompact, () => 104) })
   useAutoFocus(textareaRef)
   const composerRootRef = useRef<HTMLDivElement>(null)
   const [isDragActive, setIsDragActive] = useState(false)
@@ -835,7 +835,7 @@ export function ChatInput({
         {visibleLimitMessage ? (
           <Text
             className={cx('limitMessage', !!draftLimitError && 'limitMessageError')}
-            role={draftLimitError ? 'alert' : undefined}
+            role={optionalWhenLazy(draftLimitError, () => 'alert')}
           >
             {visibleLimitMessage}
           </Text>

@@ -69,7 +69,7 @@ export interface OrchestratorPolicyTool {
 }
 
 function cloneStringArray(value: string[] | undefined): string[] | undefined {
-  return value ? [...value] : undefined
+  return optionalWhenLazy(value, () => [...value!])
 }
 
 export function cloneOrchestratorSnapshot(
@@ -91,7 +91,7 @@ export class InMemoryOrchestrationTraceLedger implements OrchestrationTraceLedge
       effect: {
         ...trace.effect,
         scopedTransactionIds: cloneStringArray(trace.effect.scopedTransactionIds),
-        phaseHints: trace.effect.phaseHints ? [...trace.effect.phaseHints] : undefined,
+        phaseHints: optionalWhenLazy(trace.effect.phaseHints, () => [...trace.effect.phaseHints!]),
       },
     })
   }
@@ -102,7 +102,7 @@ export class InMemoryOrchestrationTraceLedger implements OrchestrationTraceLedge
       effect: {
         ...trace.effect,
         scopedTransactionIds: cloneStringArray(trace.effect.scopedTransactionIds),
-        phaseHints: trace.effect.phaseHints ? [...trace.effect.phaseHints] : undefined,
+        phaseHints: optionalWhenLazy(trace.effect.phaseHints, () => [...trace.effect.phaseHints!]),
       },
     }))
   }

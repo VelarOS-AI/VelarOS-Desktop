@@ -355,7 +355,7 @@ function validateToolArgsWithNormalization<TInput>(
   args?: Record<string, unknown>
 ): ToolArgsValidationResult<TInput> {
   let current = args ?? {}
-  let normalized = args == null
+  let normalized = !isPresent(args)
   let lastResult = schema.safeParse(current)
 
   for (let pass = 0; pass < 5 && !lastResult.success; pass += 1) {
@@ -789,12 +789,12 @@ class ToolExecutionPolicy {
 
     if (/not available|不可使用|不可用/i.test(reason)) {
       return this.buildToolFailureResult('tool_unavailable', reason, toolName, {
-        details: categoryId ? { categoryId } : undefined,
+        details: optionalWhenLazy(categoryId, () => ({ categoryId })),
       })
     }
 
     return this.buildToolFailureResult('tool_blocked', reason, toolName, {
-      details: categoryId ? { categoryId } : undefined,
+      details: optionalWhenLazy(categoryId, () => ({ categoryId })),
     })
   }
 
@@ -824,7 +824,7 @@ class ToolExecutionPolicy {
       toolName,
       {
         code: error.code,
-        details: Object.keys(details).isEmpty ? undefined : details,
+        details: optionalWhen(!Object.keys(details).isEmpty, details),
       }
     )
   }
@@ -957,8 +957,8 @@ class ToolExecutionPolicy {
       error: record.error.trim(),
       reason: record.reason.trim(),
       toolName: isNonBlankString(record.toolName) ? record.toolName.trim() : 'unknown',
-      code: toOptional(isNonBlankString(record.code) ? record.code.trim() : undefined),
-      details: toOptional(isObject(record.details) ? record.details : undefined),
+      code: optionalWhen(isNonBlankString, record.code)?.trim(),
+      details: optionalWhen(isObject, record.details) as Record<string, unknown> | undefined,
     }
   }
 

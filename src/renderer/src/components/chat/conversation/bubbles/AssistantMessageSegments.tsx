@@ -87,9 +87,9 @@ export function AssistantMessageSegments({
     }
 
     const planUpdateIndex =
-      segment.block.type === 'tool-call'
-        ? planUpdateIndexByToolCallId?.get(segment.block.toolCallId)
-        : undefined
+      optionalWhenLazy(segment.block.type === 'tool-call', () =>
+        planUpdateIndexByToolCallId?.get((segment.block as Extract<ContentBlock, { type: 'tool-call' }>).toolCallId)
+      )
 
     return (
       <React.Fragment key={segment.key}>

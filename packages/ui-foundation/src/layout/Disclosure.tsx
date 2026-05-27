@@ -146,7 +146,7 @@ className={cn(disclosureVariants({ tone, surface }), className)}
         <summary
           className={cn('velar-disclosure-summary', disabled && 'velar-disclosure-summary-disabled')}
           aria-disabled={disabled || undefined}
-          tabIndex={disabled ? -1 : undefined}
+          tabIndex={optionalWhenLazy(disabled, () => -1)}
           onClick={(event) => {
             event.preventDefault()
             if (disabled) {
@@ -187,7 +187,7 @@ className={cn(disclosureVariants({ tone, surface }), className)}
               ) : (
                 <div
                   className={'velar-disclosure-content-placeholder'}
-                  style={contentHeight > 0 ? { height: contentHeight } : undefined}
+                  style={optionalWhenLazy(contentHeight > 0, () => ({ height: contentHeight }))}
                 />
               )}
             </div>

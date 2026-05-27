@@ -53,7 +53,7 @@ export const Spin = memo(
             {isPresent(tip) ? <span className={'velar-spin-tip'}>{tip}</span> : null}
           </div>
         ) : null}
-        <div className={spinning ? 'velar-spin-content-dim' : undefined}>{children}</div>
+        <div className={optionalWhenLazy(spinning, () => 'velar-spin-content-dim')}>{children}</div>
       </div>
     )
   }

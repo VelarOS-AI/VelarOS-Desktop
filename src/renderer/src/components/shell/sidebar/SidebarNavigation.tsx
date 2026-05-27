@@ -46,7 +46,7 @@ export function SidebarNavigation({ control }: SidebarNavigationProps): ReactEle
                 onClick={() => {
                   onNavigate(item.id)
                 }}
-                title={collapsed ? item.label : undefined}
+                title={optionalWhen(collapsed, item.label)}
               >
                 <item.icon size={16} weight={isActive ? 'fill' : 'regular'} />
                 <p className={cx('navLabel', collapsed && 'hiddenLabel')}>{item.label}</p>

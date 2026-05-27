@@ -263,16 +263,17 @@ class WorkspaceKernelRegistry {
           cwd: input.cwd,
           timeoutMs: input.timeoutMs,
         })
-        const toolRequirements = result.systemToolSuggestion
-          ? [
-              {
-                kind: 'missing-command' as const,
-                command: result.systemToolSuggestion.command,
-                reason: result.systemToolSuggestion.reason,
-                sourceCommand: cmd,
-              },
-            ]
-          : undefined
+        const toolRequirements = optionalWhenLazy(result.systemToolSuggestion, () => {
+          const suggestion = result.systemToolSuggestion!
+          return [
+            {
+              kind: 'missing-command' as const,
+              command: suggestion.command,
+              reason: suggestion.reason,
+              sourceCommand: cmd,
+            },
+          ]
+        })
         return {
           exitCode: result.exitCode ?? 1,
           stdout: result.stdout,

@@ -64,9 +64,9 @@ function buildToolTraceRecords(trace: ChatTraceEvent[]): ToolTraceRecord[] {
         id,
         timestamp: event.timestamp,
         toolName: event.toolName || 'unknown',
-        args: event.kind === 'tool-start' ? event.args : undefined,
-        result: event.kind === 'tool-finish' ? event.result : undefined,
-        error: event.kind === 'tool-finish' ? event.error : undefined,
+        args: optionalWhen((event.kind === 'tool-start'), event.args),
+        result: optionalWhen((event.kind === 'tool-finish'), event.result),
+        error: optionalWhen((event.kind === 'tool-finish'), event.error),
         isRunning: event.kind === 'tool-start',
       })
       return
@@ -94,9 +94,7 @@ export function buildToolItems(trace: ChatTraceEvent[], locale: AppLocale): Disc
     title: getToolDisplayName(record.toolName, locale),
     description: record.error
       ? record.error
-      : record.isRunning
-        ? translateMessage(locale, 'debug.toolRunning')
-        : undefined,
+      : optionalWhenLazy(record.isRunning, () => translateMessage(locale, 'debug.toolRunning')),
     content: buildToolContent(record, locale),
   }))
 }

@@ -28,7 +28,7 @@ export const BreadcrumbItem = memo(
     <li
       data-slot="breadcrumb-item"
       className={cn('velar-breadcrumb-item', current && 'velar-breadcrumb-item-current', className)}
-      aria-current={current ? 'page' : undefined}
+      aria-current={optionalWhenLazy(current, () => 'page')}
       {...props}
     >
       {children}

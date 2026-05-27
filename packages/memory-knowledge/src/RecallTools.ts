@@ -77,8 +77,8 @@ export function compactMemory(memory: MemoryRecord | MemorySearchResult): RichMe
     tags: memory.tags,
     createdAt: memory.createdAt,
     updatedAt: memory.updatedAt,
-    score: isNumber(search.score) ? search.score : undefined,
-    snippet: isString(search.snippet) ? search.snippet : undefined,
+    score: toOptional(numberOrNull(search.score)),
+    snippet: optionalWhen(isString, search.snippet),
   }
 }
 

@@ -137,9 +137,7 @@ class BuiltInIntegration implements SystemIntegration {
     application: string,
     options: SystemOpenApplicationOptions = {}
   ): Promise<SystemOpenApplicationResult> {
-    const targetPath = options.targetPath
-      ? this.systemPaths.resolvePath(options.targetPath)
-      : undefined
+    const targetPath = optionalWhenLazy(options.targetPath, () => this.systemPaths.resolvePath(options.targetPath!))
     const args = options.args ?? []
     const commandSpec = platformCompatibility.getOpenApplicationCommandSpec(
       application,

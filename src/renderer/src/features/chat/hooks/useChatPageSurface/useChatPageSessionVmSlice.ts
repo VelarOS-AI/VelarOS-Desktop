@@ -65,9 +65,7 @@ export function useChatPageSessionVmSlice({
     isStreaming: chat.chatRuntime.isStreaming,
     locale: chat.i18n.locale,
     lockedPromptFeatures,
-    manualTestPrompts: chat.rendererPrefs.debugFeaturesEnabled
-      ? buildChatManualTestPrompts(chat.i18n.t)
-      : undefined,
+    manualTestPrompts: optionalWhenLazy(chat.rendererPrefs.debugFeaturesEnabled, () => buildChatManualTestPrompts(chat.i18n.t)),
     messages: chat.chatRuntime.messages,
     placeholder: composerPlaceholder ?? chat.i18n.t('chat.placeholder'),
     providerRuntimeConfigs: chat.system.providerRuntimeConfigs,

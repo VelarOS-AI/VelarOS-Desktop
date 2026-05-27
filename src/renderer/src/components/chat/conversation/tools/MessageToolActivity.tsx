@@ -159,23 +159,23 @@ export function MergedToolCallRow({
           tone: 'success',
           title,
           label: displayName,
-          detail: detailText ? (
+          detail: optionalWhenLazy(detailText, () => (
             <>
               {detailText}
               {hasMoreDetails ? <span className={styles.mergedToolCallEllipsis}>…</span> : null}
             </>
-          ) : undefined,
+          )),
           detailTitle: details.join(detailSeparator) || fallbackDetail || undefined,
           statusLabel: statusLabel ?? `×${count}`,
-          statusTitle: statusLabel ? `×${count}` : undefined,
-          actionLayout: commandCopyValue ? 'overlay' : undefined,
-          action: commandCopyValue ? (
+          statusTitle: optionalWhenLazy(statusLabel, () => `×${count}`),
+          actionLayout: optionalWhenLazy(commandCopyValue, () => 'overlay'),
+          action: optionalWhen(commandCopyValue, ((
             <CopyButton
-              value={commandCopyValue}
+              value={toOptional(commandCopyValue) ?? ''}
               label={t('chat.commandCopy')}
               copiedLabel={t('chat.codeBlockCopied')}
             />
-          ) : undefined,
+          ))),
         },
       ]}
     />

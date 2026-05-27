@@ -154,7 +154,7 @@ async function collectPythonFiles(
 ): Promise<{ files: string[]; truncated: boolean }> {
   const kernel = await ctx.workspace.kernel()
   const extensions = normalizeExtensions(input.extensions)
-  const selectedPath = input.path?.trim() ? normalizePath(input.path.trim()) : undefined
+  const selectedPath = optionalWhenLazy(input.path?.trim(), () => normalizePath(input.path!.trim()))
 
   if (selectedPath && isPythonFile(selectedPath, extensions)) {
     return { files: [selectedPath], truncated: false }

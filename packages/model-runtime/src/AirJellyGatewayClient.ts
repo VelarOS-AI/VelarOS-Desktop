@@ -316,7 +316,7 @@ class AirJellyGatewayClient {
 
   private normalizeModelTiers(raw: unknown): AirJellyModelTierList {
     const payload = isPlainObject(raw) ? raw : {}
-    const tiers = (Array.isArray(payload.tiers) ? payload.tiers : [])
+    const tiers = (isArray(payload.tiers) ? payload.tiers : [])
       .map((item): Nullable<AirJellyModelTierOption> => {
         if (!isPlainObject(item)) {
           return null
@@ -343,10 +343,10 @@ class AirJellyGatewayClient {
     }
 
     const defaultTier = resolveGatewayTier(
-      typeof payload.defaultTier === 'string' ? payload.defaultTier : undefined
+      optionalWhen(isString, payload.defaultTier)
     )
     const highestAvailableTier = resolveGatewayTier(
-      typeof payload.highestAvailableTier === 'string' ? payload.highestAvailableTier : undefined
+      optionalWhen(isString, payload.highestAvailableTier)
     )
     const firstAvailableTier = tiers.find((tier) => tier.available)?.tier ?? tiers[0].tier
 

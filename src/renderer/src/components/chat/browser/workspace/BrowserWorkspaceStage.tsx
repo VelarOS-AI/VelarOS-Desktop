@@ -169,7 +169,7 @@ export function BrowserWorkspaceStage({
           ref={viewportRef}
           className={styles.viewportMount}
           style={viewportStyle}
-          data-fit-viewport={shouldFitViewport ? 'true' : undefined}
+          data-fit-viewport={optionalWhenLazy(shouldFitViewport, () => 'true')}
         >
           <div className={styles.webviewFrame}>
             <webview
@@ -178,7 +178,7 @@ export function BrowserWorkspaceStage({
               partition={webviewPartition}
               src="about:blank"
               className={styles.webview}
-              data-loading={showLoading ? 'true' : undefined}
+              data-loading={optionalWhenLazy(showLoading, () => 'true')}
               aria-busy={showLoading}
             />
           </div>

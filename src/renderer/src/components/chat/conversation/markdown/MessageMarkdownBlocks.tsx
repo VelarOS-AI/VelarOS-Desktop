@@ -182,8 +182,8 @@ function isTailMarkdownNode(node: unknown, sourceText: string): boolean {
   }
 
   const position = Reflect.get(node, 'position')
-  const end = position &&isObject(position) ? Reflect.get(position, 'end') : undefined
-  const endOffset = end &&isObject(end) ? Reflect.get(end, 'offset') : undefined
+  const end = optionalWhenLazy((position &&isObject(position)), () => Reflect.get(position, 'end'))
+  const endOffset = optionalWhenLazy((end &&isObject(end)), () => Reflect.get(end, 'offset'))
 
   return isNumber(endOffset) && endOffset >= sourceText.trimEnd().length
 }
@@ -412,7 +412,7 @@ export function MessageMarkdownBlock({
     tailMarkerNode,
     formatPathForDisplay,
     onOpenBrowserLink,
-    tailMarker ? tailUiSlotRef : undefined
+    optionalWhen(tailMarker, tailUiSlotRef)
   )
 
   if (block.text.isBlank) {
@@ -460,7 +460,7 @@ const StreamingMarkdownChunkBlock = memo(function StreamingMarkdownChunkBlock({
     caretNode,
     formatPathForDisplay,
     onOpenBrowserLink,
-    showCaret ? caretTailSlotRef : undefined
+    optionalWhen(showCaret, caretTailSlotRef)
   )
   const showFallbackCaret =
     showCaret && (hasOpenMarkdownFence(text) || endsWithMarkdownFenceLine(text))

@@ -440,7 +440,7 @@ class WorkbenchLanguageServices {
       getScriptVersion: () => '0',
       getScriptSnapshot: (fileName) => {
         const content = files.get(fileName) ?? this.safeReadFile(fileName)
-        return !isPresent(content) ? undefined : ts.ScriptSnapshot.fromString(content)
+        return optionalWhenLazy(isPresent(content), () => ts.ScriptSnapshot.fromString(content!))
       },
       getCurrentDirectory: () => projectRoot,
       getDefaultLibFileName: (options) => ts.getDefaultLibFilePath(options),

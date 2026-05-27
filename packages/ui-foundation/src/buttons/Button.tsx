@@ -64,7 +64,7 @@ export const Button = memo(
         data-slot="button"
         data-variant={variant}
         data-size={size}
-        data-active={active ? 'true' : undefined}
+        data-active={optionalWhenLazy(active, () => 'true')}
         className={cn(buttonVariants({ variant, size, hoverBackground }), className)}
         // Default type avoids implicit submit inside <form>; pass type="submit" when needed.
         {...(asChild ? (!isPresent(type) ? {} : { type }) : { type: type ?? 'button' })}

@@ -99,18 +99,18 @@ function dispatchToast(options: GlobalMessageOptions): void {
           ? toast.warning
           : toast.info
 
-  const action =
-    options.actionLabel && options.onAction
-      ? { label: options.actionLabel, onClick: options.onAction }
-      : undefined
+  const action = optionalWhenLazy(options.actionLabel && options.onAction, () => ({
+    label: options.actionLabel!,
+    onClick: options.onAction!,
+  }))
 
   toastFn(options.title, {
     description: options.description,
     duration: options.duration,
     closeButton: options.showClose ?? true,
     action,
-    onDismiss: options.onClose ? () => options.onClose?.() : undefined,
-    onAutoClose: options.onClose ? () => options.onClose?.() : undefined,
+    onDismiss: optionalWhen(options.onClose, (() => options.onClose?.())),
+    onAutoClose: optionalWhen(options.onClose, (() => options.onClose?.())),
   })
 }
 

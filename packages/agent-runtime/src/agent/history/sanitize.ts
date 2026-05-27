@@ -1005,7 +1005,7 @@ export function sanitizeModelHistory(
   const revisionMap = options?.workspaceRevisionByPath ?? {}
   const externalList = options?.workspaceExternallyTouchedPaths
   const externallyTouched =
-    externalList && !(externalList as string[]).isEmpty ? new Set(externalList) : undefined
+    optionalWhenLazy((externalList && !(externalList as string[]).isEmpty), () => new Set(externalList))
   if (!Object.keys(revisionMap).isEmpty || externallyTouched?.size) {
     const staleRewrite = rewriteStaleWorkspaceReadsInMessages(
       workingHistory,

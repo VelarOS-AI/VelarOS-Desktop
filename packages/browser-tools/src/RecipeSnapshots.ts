@@ -1,7 +1,7 @@
 import type { BrowserWorkspaceArtifactManager } from '@velaros/browser-runtime'
 import type { BrowserRecipeSkeleton } from '@velaros/core/types'
 
-import { createArtifactManager } from './Context'
+import { createArtifactManager, getActiveBrowserContext } from './Context'
 import { buildRecipeRunArtifactName, getErrorMessage } from './RecipeHelpers'
 import { isSameBrowserOrigin } from './RecipePaths'
 import type { ToolContext } from './Types'
@@ -37,7 +37,7 @@ export async function saveBrowserRecipeRunSnapshot(input: SaveBrowserRecipeRunSn
     const inspection = await input.ctx.browser.inspectPage({
       maxTextChars: 20_000,
     })
-    const context = input.ctx.browser.getContext()!
+    const context = getActiveBrowserContext(input.ctx)
     // recipe run 快照只能保存在 recipe 所属 origin，防止跨站写错目录。
     if (!isSameBrowserOrigin(context.url, input.recipe.url)) {
       return {

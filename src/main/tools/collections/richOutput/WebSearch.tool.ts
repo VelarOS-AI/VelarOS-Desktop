@@ -75,9 +75,9 @@ const webSearch: VelaTool<WebSearchInput> = {
       }))
 
       const compactAnswer =
-        payload.answer && !payload.answer.isBlank
-          ? truncateText(normalizeSnippet(payload.answer), WebSearchAnswerMaxChars)
-          : undefined
+        optionalWhenLazy(payload.answer && !payload.answer.isBlank, () =>
+          truncateText(normalizeSnippet(payload.answer!), WebSearchAnswerMaxChars)
+        )
 
       return {
         query: payload.query,
@@ -89,9 +89,7 @@ const webSearch: VelaTool<WebSearchInput> = {
         read_hint:
           'If you need fuller details from a source, call web_read with that result source_id.',
         message:
-          !related.isEmpty || compactAnswer
-            ? undefined
-            : 'No web results were returned by the search provider.',
+          optionalWhenLazy(!(!related.isEmpty || compactAnswer), () => 'No web results were returned by the search provider.'),
       }
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {

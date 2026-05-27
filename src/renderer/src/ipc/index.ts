@@ -294,7 +294,7 @@ export const rendererIpc = {
     onBrowserSiteChanged: (listener) => onIpc(IpcChannel.System_BrowserSiteChanged, listener),
     onWorkspaceFilesChanged: (listener) => onIpc(IpcChannel.System_WorkspaceFilesChanged, listener),
     rescanProjectDiscovery: (sessionId?) =>
-      invokeIpc(IpcChannel.System_RescanProjectDiscovery, sessionId ? { sessionId } : undefined),
+      invokeIpc(IpcChannel.System_RescanProjectDiscovery, optionalWhenLazy(sessionId, () => ({ sessionId: sessionId! }))),
     openPath: (sessionId, path) => invokeIpc(IpcChannel.System_OpenPath, { sessionId, path }),
     revealPath: (sessionId, path) => invokeIpc(IpcChannel.System_RevealPath, { sessionId, path }),
     getFileChangePreview: (sessionId, changeId) =>

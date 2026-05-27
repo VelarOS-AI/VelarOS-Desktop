@@ -60,7 +60,7 @@ export function resolveBrowserNavigationInput(
       parsedUrl.protocol === 'https:' ||
       parsedUrl.protocol === 'file:'
 
-    return supportedProtocol ? parsedUrl.toString() : undefined
+    return optionalWhenLazy(supportedProtocol, () => parsedUrl.toString())
   } catch (error) {
     // arch-guard:silent-catch-ok 地址输入解析失败是可恢复分支，会降级为不导航。
     getBrowserAddressLog()?.debug('解析浏览器导航输入失败', { input, candidate, error })

@@ -133,7 +133,7 @@ const browseMemory: VelaTool<BrowseMemoryInput> = {
   isConcurrencySafe: () => true,
   execute: async ({ kind, limit, workspaceRoot, taskKey }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    const kinds = kind ? [kind] : undefined
+    const kinds = optionalWhenLazy(kind, () => [kind!])
     const scope = resolveMemoryRecallScope({ kinds, workspaceRoot, taskKey }, ctx)
     // kind 为空时浏览所有类型；默认限制 20 条。
     const memories = await ctx.memory.listMemories({

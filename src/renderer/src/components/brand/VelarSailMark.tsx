@@ -41,9 +41,9 @@ function VelarSailMark({
   const shouldShowWaves = showWaves ?? true
   const [isSteadyPulseActive, setIsSteadyPulseActive] = useState(false)
   const rootProps = {
-    'aria-hidden': decorative ? true : undefined,
-    'aria-label': decorative ? undefined : 'VelarOS',
-    role: decorative ? undefined : 'img',
+    'aria-hidden': optionalWhenLazy(decorative, () => true),
+    'aria-label': optionalWhenLazy(!decorative, () => 'VelarOS'),
+    role: optionalWhenLazy(!decorative, () => 'img'),
   } as const
 
   useEffect(() => {

@@ -493,7 +493,7 @@ export function applyExcelFont(target: { font?: object }, font?: ExcelFont): voi
     italic: font.italic,
     underline: font.underline,
     strike: font.strike,
-    color: font.color ? { argb: toArgbColor(font.color) } : undefined,
+    color: optionalWhenLazy(font.color, () => ({ argb: toArgbColor(font.color!) })),
   }
 }
 
@@ -513,12 +513,8 @@ export function applyExcelFill(target: { fill?: object }, fill?: ExcelFill): voi
     target.fill = {
       type: 'pattern',
       pattern: (fill as { type: 'pattern'; pattern?: string }).pattern ?? 'solid',
-      fgColor: (fill as { fgColor?: string }).fgColor
-        ? { argb: toArgbColor((fill as { fgColor?: string }).fgColor!) }
-        : undefined,
-      bgColor: (fill as { bgColor?: string }).bgColor
-        ? { argb: toArgbColor((fill as { bgColor?: string }).bgColor!) }
-        : undefined,
+      fgColor: optionalWhen((fill as { fgColor?: string }).fgColor, ({ argb: toArgbColor((fill as { fgColor?: string }).fgColor!) })),
+      bgColor: optionalWhen((fill as { bgColor?: string }).bgColor, ({ argb: toArgbColor((fill as { bgColor?: string }).bgColor!) })),
     }
   }
 }
@@ -527,9 +523,10 @@ export function applyExcelFill(target: { fill?: object }, fill?: ExcelFill): voi
 export function applyExcelBorder(target: { border?: object }, border?: ExcelBorders): void {
   if (!border) return
   const side = (b?: ExcelBorderSide): object | undefined =>
-    b
-      ? { style: b.style ?? 'thin', color: b.color ? { argb: toArgbColor(b.color) } : undefined }
-      : undefined
+    optionalWhenLazy(b, () => ({
+      style: b!.style ?? 'thin',
+      color: optionalWhenLazy(b!.color, () => ({ argb: toArgbColor(b!.color!) })),
+    }))
   target.border = {
     top: side(border.top),
     left: side(border.left),
@@ -577,15 +574,13 @@ export function buildExcelCellValue(cell: ExcelCellInput): ExcelCellBuildResult 
     excelValue = {
       richText: obj.richText.map((rt) => ({
         text: rt.text,
-        font: rt.font
-          ? {
-              name: rt.font.name,
-              size: rt.font.size,
-              bold: rt.font.bold,
-              italic: rt.font.italic,
-              color: rt.font.color ? { argb: toArgbColor(rt.font.color) } : undefined,
-            }
-          : undefined,
+        font: optionalWhenLazy(rt.font, () => ({
+              name: rt.font!.name,
+              size: rt.font!.size,
+              bold: rt.font!.bold,
+              italic: rt.font!.italic,
+              color: optionalWhenLazy(rt.font!.color, () => ({ argb: toArgbColor(rt.font!.color!) })),
+            })),
       })),
     }
   } else if (obj.formula) {
@@ -595,7 +590,7 @@ export function buildExcelCellValue(cell: ExcelCellInput): ExcelCellBuildResult 
   } else {
     excelValue = toNullable(obj.value)
   }
-  const link = obj.link ? { hyperlink: obj.link, tooltip: obj.tooltip } : undefined
+  const link = optionalWhenLazy(obj.link, () => ({ hyperlink: obj.link!, tooltip: obj.tooltip }))
   return {
     excelValue,
     cellStyle,

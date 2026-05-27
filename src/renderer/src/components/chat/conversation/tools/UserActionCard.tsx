@@ -356,11 +356,11 @@ function markActionCompleted(key: string): void {
 }
 
 function optionalString(value: unknown): string | undefined {
-  return isString(value) && !value.isBlank ? value : undefined
+  return optionalWhenLazy(isString(value) && !value.isBlank, () => value as string)
 }
 
 function optionalBoolean(value: unknown): boolean | undefined {
-  return isBoolean(value) ? value : undefined
+  return optionalWhen(isBoolean, value)
 }
 
 function normalizeActionIcon(value: unknown): UserActionCardActionIcon | undefined {
@@ -376,9 +376,7 @@ function normalizeActionIcon(value: unknown): UserActionCardActionIcon | undefin
     'memory',
   ])
 
-  return isString(value) && icons.has(value as UserActionCardActionIcon)
-    ? (value as UserActionCardActionIcon)
-    : undefined
+  return optionalWhenLazy((isString(value) && icons.has(value as UserActionCardActionIcon)), () => (value as UserActionCardActionIcon))
 }
 
 function normalizeTextInput(value: unknown): UserActionCardTextInput | undefined {
@@ -389,7 +387,7 @@ function normalizeTextInput(value: unknown): UserActionCardTextInput | undefined
   return {
     placeholder: optionalString(value.placeholder),
     required: optionalBoolean(value.required),
-    maxLength: isNumber(value.maxLength) ? value.maxLength : undefined,
+    maxLength: toOptional(numberOrNull(value.maxLength)),
   }
 }
 
@@ -518,7 +516,7 @@ function UserActionFormFields({
                 id={id}
                 size="sm"
                 disabled={disabled}
-                value={isString(value) && !value.isBlank ? value : undefined}
+                value={optionalString(value)}
                 placeholder={field.placeholder ?? t('userActionForm.selectPlaceholder')}
                 options={field.options ?? []}
                 onChange={(next) => onChange(field.id, next)}
@@ -628,7 +626,7 @@ function UserActionFormFields({
               id={id}
               size="sm"
               type="text"
-              inputMode={field.type === 'number' ? 'decimal' : undefined}
+              inputMode={optionalWhenLazy((field.type === 'number'), () => 'decimal')}
               disabled={disabled}
               value={isString(value) ? value : ''}
               maxLength={field.maxLength}
@@ -694,9 +692,7 @@ export function UserActionCard({
   const effectiveTimeoutMs =
     card.timeoutMs && card.timeoutMs > 0
       ? card.timeoutMs
-      : card.blocking
-        ? undefined
-        : DefaultNonBlockingCardTimeoutMs
+      : optionalWhen(!card.blocking, DefaultNonBlockingCardTimeoutMs)
   const [timeoutPaused, setTimeoutPaused] = useState(false)
 
   useEffect(() => {
@@ -819,8 +815,10 @@ export function UserActionCard({
       return
     }
 
-    const inputConfig =
-      action.kind === 'submit_input' || action.kind === 'reject' ? action.input : undefined
+    const inputConfig = optionalWhenLazy(
+      action.kind === 'submit_input' || action.kind === 'reject',
+      () => (action as Extract<typeof action, { kind: 'submit_input' | 'reject' }>).input
+    )
     if (inputConfig && isUndefined(message)) {
       setInputActionKey(entry.key)
       setInputValue('')
@@ -971,16 +969,26 @@ export function UserActionCard({
               disabled={settled || !!pendingActionKey}
               value={inputValue}
               maxLength={
-                activeInputEntry.action.kind === 'submit_input' ||
-                activeInputEntry.action.kind === 'reject'
-                  ? activeInputEntry.action.input?.maxLength
-                  : undefined
+                optionalWhenLazy(
+                  activeInputEntry.action.kind === 'submit_input' ||
+                    activeInputEntry.action.kind === 'reject',
+                  () =>
+                    (activeInputEntry.action as Extract<
+                      typeof activeInputEntry.action,
+                      { kind: 'submit_input' | 'reject' }
+                    >).input?.maxLength
+                )
               }
               placeholder={
-                activeInputEntry.action.kind === 'submit_input' ||
-                activeInputEntry.action.kind === 'reject'
-                  ? activeInputEntry.action.input?.placeholder
-                  : undefined
+                optionalWhenLazy(
+                  activeInputEntry.action.kind === 'submit_input' ||
+                    activeInputEntry.action.kind === 'reject',
+                  () =>
+                    (activeInputEntry.action as Extract<
+                      typeof activeInputEntry.action,
+                      { kind: 'submit_input' | 'reject' }
+                    >).input?.placeholder
+                )
               }
               onChange={(event) => setInputValue(event.currentTarget.value)}
               onKeyDown={(event) => {

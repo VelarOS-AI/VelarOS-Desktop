@@ -80,13 +80,13 @@ const CommandToolRender = memo(
           count={statusLabel}
           actionLayout="overlay"
           action={
-            command ? (
+            optionalWhen(command, ((
               <CopyButton
                 value={command}
                 label={t('chat.commandCopy')}
                 copiedLabel={t('chat.codeBlockCopied')}
               />
-            ) : undefined
+            )))
           }
         />
       )

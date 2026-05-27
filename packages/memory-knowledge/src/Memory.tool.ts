@@ -213,14 +213,14 @@ const searchMemories: VelaTool<SearchMemoriesInput> = {
   execute: async ({ query, kinds, limit, createdAfter, workspaceRoot, taskKey }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     // createdAfter 用毫秒时间戳传给 memory 层；非法日期视为未设置过滤。
-    const createdAfterMs = createdAfter ? new Date(createdAfter).getTime() : undefined
+    const createdAfterMs = optionalWhenLazy(createdAfter, () => new Date(createdAfter as string).getTime())
     const scope = resolveSearchMemoryScope({ kinds, workspaceRoot, taskKey }, ctx)
     const results = await ctx.memory.searchMemories(query, {
       kinds,
       limit,
       workspaceRoot: scope.workspaceRoot,
       taskKey: scope.taskKey,
-      createdAfter: Number.isNaN(createdAfterMs) ? undefined : createdAfterMs,
+      createdAfter: optionalWhen(!(Number.isNaN(createdAfterMs)), createdAfterMs),
     })
     return {
       count: results.length,

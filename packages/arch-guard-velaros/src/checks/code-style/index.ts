@@ -28,6 +28,7 @@ import { preferIsPresentLooseNullish } from './preferIsPresentLooseNullish'
 import { preferLooseOptional } from './preferLooseOptional'
 import { preferMeaningfulUseMemo } from './preferMeaningfulUseMemo'
 import { preferNumberOrNullTernary } from './preferNumberOrNullTernary'
+import { preferOptionalWhenOverConditionalUndefined } from './preferOptionalWhenOverConditionalUndefined'
 import { preferPrototypeExtensions } from './preferPrototypeExtensions'
 import { preferSemanticGuardHelpers } from './preferSemanticGuardHelpers'
 import { preferTableBranching } from './preferTableBranching'
@@ -52,6 +53,7 @@ const velarosCodeStyleChecks: readonly Check[] = [
   forbidRawTimers,
   forbidDoubleAsAny,
   forbidNullishChurn,
+  preferOptionalWhenOverConditionalUndefined,
   preferDoubleBangOverNullishFalse,
   forbidRawRuntimeTypeGuards,
   forbidGlobalThisVelarosGlobals,
@@ -116,6 +118,7 @@ export {
   preferLooseOptional,
   preferMeaningfulUseMemo,
   preferNumberOrNullTernary,
+  preferOptionalWhenOverConditionalUndefined,
   preferPrototypeExtensions,
   preferSemanticGuardHelpers,
   preferTableBranching,

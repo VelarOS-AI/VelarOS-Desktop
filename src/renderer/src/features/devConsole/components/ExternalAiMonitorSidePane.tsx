@@ -208,7 +208,7 @@ export function ExternalAiMonitorSidePane({
               void onRefresh()
             }}
           >
-            <ArrowClockwiseIcon size={14} className={isRefreshing ? styles.spinIcon : undefined} />
+            <ArrowClockwiseIcon size={14} className={optionalWhen(isRefreshing, styles.spinIcon)} />
           </IconButton>
           <IconButton
             variant="ghost"

@@ -187,9 +187,9 @@ export function WorkspaceSessionFlyout({
             variant="ghost"
             size="sm"
             className={`${menu.classes.item} ${styles.menuItemButton}`}
-            data-selected={activeSessionRootSelected ? 'true' : undefined}
+            data-selected={optionalWhenLazy(activeSessionRootSelected, () => 'true')}
             role="menuitem"
-            aria-current={activeSessionRootSelected ? 'true' : undefined}
+            aria-current={optionalWhenLazy(activeSessionRootSelected, () => 'true')}
             aria-disabled={activeSessionRootSelected}
             disabled={isMutating}
             title={activeSessionRoot.path}
@@ -249,8 +249,8 @@ export function WorkspaceSessionFlyout({
                 {...hoverRevealProps}
                 variant="ghost"
                 size="sm"
-                data-selected={selected ? 'true' : undefined}
-                aria-current={selected ? 'true' : undefined}
+                data-selected={optionalWhenLazy(selected, () => 'true')}
+                aria-current={optionalWhenLazy(selected, () => 'true')}
                 aria-disabled={selected}
                 disabled={isMutating}
                 title={root.path}
@@ -304,8 +304,8 @@ export function WorkspaceSessionFlyout({
                 {...hoverRevealProps}
                 variant="ghost"
                 size="sm"
-                data-selected={active ? 'true' : undefined}
-                aria-current={active ? 'true' : undefined}
+                data-selected={optionalWhenLazy(active, () => 'true')}
+                aria-current={optionalWhenLazy(active, () => 'true')}
                 aria-disabled={active}
                 disabled={isMutating}
                 title={url}
@@ -470,7 +470,7 @@ export function WorkspaceSessionFlyout({
                                 variant="ghost"
                                 size="sm"
                                 className={`${menu.classes.item} ${styles.menuItemButton}`}
-                                data-selected={active ? 'true' : undefined}
+                                data-selected={optionalWhenLazy(active, () => 'true')}
                                 title={url}
                                 role="option"
                                 aria-selected={active}
@@ -515,7 +515,7 @@ export function WorkspaceSessionFlyout({
                                 variant="ghost"
                                 size="sm"
                                 className={`${menu.classes.item} ${styles.menuItemButton}`}
-                                data-selected={selected ? 'true' : undefined}
+                                data-selected={optionalWhenLazy(selected, () => 'true')}
                                 title={root.path}
                                 role="option"
                                 aria-selected={selected}

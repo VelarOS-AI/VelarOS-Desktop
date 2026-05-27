@@ -67,7 +67,7 @@ function ChatPage({
       onOpenBrowserLink={browserWorkspace.openBrowserLink}
     />
   )
-  const debugPane = debug.open ? (
+  const debugPane = optionalWhenLazy(debug.open, () => (
     <ChatDebugPaneSurface
       sessionId={session.id}
       open={debug.open}
@@ -77,7 +77,7 @@ function ChatPage({
       contextViews={session.contextViewStore.views}
       onRestoreContextView={execution.restoreContextView}
     />
-  ) : undefined
+  ))
 
   return (
     <ChatBrowserWindowSurface

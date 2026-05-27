@@ -452,7 +452,7 @@ export function buildUserActionCards(input: ShowUserActionCardsInput): BuildUser
       blocking: card.blocking,
       actions: card.actions,
       form: formResult.form,
-      timeoutMs: card.timeoutMs ?? (card.blocking ? undefined : DefaultNonBlockingCardTimeoutMs),
+      timeoutMs: card.timeoutMs ?? (optionalWhen(!card.blocking, DefaultNonBlockingCardTimeoutMs)),
       createdAt,
     })
   }
@@ -509,7 +509,7 @@ export function readActionCardResults(message: Nullable<string>): UserActionCard
                   cardId: record.cardId,
                   actionKind: record.actionKind,
                   approved: record.approved,
-                  message: isString(record.message) ? record.message : undefined,
+                  message: optionalWhen(isString, record.message),
                   values: normalizeResultValues(record.values),
                   timedOut: !!record.timedOut,
                 },

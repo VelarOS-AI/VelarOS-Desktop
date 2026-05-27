@@ -397,7 +397,7 @@ class WorkspaceGitService {
     options: WorkspaceGitRemoteActionOptions
   ): WorkspaceGitRemoteActionOptions {
     const sshKeyPath = options.sshKeyPath?.trim() || this.configService.systemConfig.git.sshKeyPath
-    return { sshKeyPath: toOptional(sshKeyPath) }
+    return sshKeyPath ? { sshKeyPath } : {}
   }
 
   /** 获取当前活动用户工作区；系统/浏览器 root 不能执行普通 Git UI 操作。 */

@@ -126,9 +126,7 @@ function resolveCapabilityEffect(
 
   const transactionIds = extractCapabilityTransactionIds(capabilities, args)
   const workspaceMutation = capabilities.workspace?.mutation ?? 'none'
-  const transactionScoped = hasTransactionCapability(capabilities)
-    ? !transactionIds.isEmpty
-    : undefined
+  const transactionScoped = optionalWhenLazy((hasTransactionCapability(capabilities)), () => !transactionIds.isEmpty)
   const preApplyValidation =
     workspaceMutation === 'transaction-validate' &&
     transactionScoped &&
@@ -146,12 +144,12 @@ function resolveCapabilityEffect(
     ),
     canMutateWorkspace: resolveCapabilityWorkspaceMutation(capabilities, workspaceMutation),
     transactionScoped,
-    scopedTransactionIds: !transactionIds.isEmpty ? transactionIds : undefined,
+    scopedTransactionIds: optionalWhen((!transactionIds.isEmpty), transactionIds),
     preApplyValidation,
     nonTransactionalWorkspaceWrite: workspaceMutation === 'non-transactional',
     disabledInOrchestrator:
       capabilities.disabledInOrchestrator || workspaceMutation === 'transaction-batch',
-    phaseHints: capabilities.phaseHints ? [...capabilities.phaseHints] : undefined,
+    phaseHints: optionalWhenLazy(capabilities.phaseHints, () => [...capabilities.phaseHints!]),
     reason: capabilities.reason ?? describeCapabilityReason(capabilities),
   }
 }

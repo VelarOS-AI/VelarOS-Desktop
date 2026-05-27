@@ -77,17 +77,17 @@ export const WebReadToolRender = memo(function WebReadToolRender({
       tone={block.isRunning ? 'running' : hasToolError ? 'error' : 'neutral'}
       compact={compact}
       actions={
-        url ? (
+        optionalWhen(url, ((
           <IconButton
             label={t('chat.richOpenSource')}
             size="icon-sm"
             variant="ghost"
             className={styles.actionButton}
-            onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}
+            onClick={() => url && window.open(url, '_blank', 'noopener,noreferrer')}
           >
             <ArrowSquareOutIcon size={14} />
           </IconButton>
-        ) : undefined
+        )))
       }
     >
       {block.isRunning ? (

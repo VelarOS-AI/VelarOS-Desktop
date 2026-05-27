@@ -63,7 +63,7 @@ function serializeRecord(record: LogRecord): string {
     {
       ...record,
       timestamp: record.timestamp.toISOString(),
-      error: record.kind === 'message' ? serializeUnknown(record.error) : undefined,
+      error: optionalWhenLazy(record.kind === 'message', () => serializeUnknown((record as { error?: unknown }).error)),
     },
     createReplacer(seen)
   )

@@ -639,7 +639,7 @@ export function buildTextRun(run: WordTextRun): TextRun | ExternalHyperlink {
     color: run.color,
     highlight: run.highlight,
     size: run.fontSize,
-    font: run.font ? { name: run.font } : undefined,
+    font: optionalWhenLazy(run.font, () => ({ name: run.font! })),
     superScript: run.superScript,
     subScript: run.subScript,
     break: run.break,
@@ -707,15 +707,13 @@ export function buildWordTableCell(
         ? VerticalAlign.TOP
         : cell.verticalAlign === 'bottom'
           ? VerticalAlign.BOTTOM
-          : cell.verticalAlign === 'center'
-            ? VerticalAlign.CENTER
-            : undefined,
+          : optionalWhen((cell.verticalAlign === 'center'), VerticalAlign.CENTER),
   }
-  const bg = cell.bgColor ?? (isHeader ? headerBgColor : undefined)
+  const bg = cell.bgColor ?? (optionalWhen(isHeader, headerBgColor))
   // 表头可统一设置 headerBgColor，单元格 bgColor 优先级更高。
   return new TableCell({
     ...cellOpts,
-    shading: toOptional(bg ? { type: ShadingType.SOLID, fill: bg, color: bg } : undefined),
+    shading: optionalWhenLazy(bg, () => ({ type: ShadingType.SOLID, fill: bg, color: bg })),
   })
 }
 
@@ -812,7 +810,7 @@ export function buildWordChildren(
               new Paragraph({
                 alignment: alignToDocx(block.align),
                 spacing: { before: block.spaceBefore, after: block.spaceAfter ?? 160 },
-                indent: block.indent ? { left: block.indent } : undefined,
+                indent: optionalWhenLazy(block.indent, () => ({ left: block.indent })),
                 children: [new TextRun({ text: line })],
               })
             )
@@ -822,7 +820,7 @@ export function buildWordChildren(
             new Paragraph({
               alignment: alignToDocx(block.align),
               spacing: { before: block.spaceBefore, after: block.spaceAfter ?? 160 },
-              indent: block.indent ? { left: block.indent } : undefined,
+              indent: optionalWhenLazy(block.indent, () => ({ left: block.indent })),
               children: buildParagraphChildren(block.text, block.runs),
             })
           )
@@ -1161,12 +1159,11 @@ export function buildWordDocument(
     creator: input.author ?? 'VelarOS',
     keywords: input.keywords?.join(', '),
     description: input.abstract,
-    features: shouldIncludeAcademicToc(input) ? { updateFields: true } : undefined,
-    styles: isAcademic ? buildAcademicWordStyles(language) : undefined,
+    features: optionalWhenLazy(shouldIncludeAcademicToc(input), () => ({ updateFields: true })),
+    styles: optionalWhenLazy(isAcademic, () => buildAcademicWordStyles(language)),
     sections: [
       {
-        properties: isAcademic
-          ? {
+        properties: optionalWhenLazy(isAcademic, () => ({
               page: {
                 margin: {
                   top: 1_440,
@@ -1177,9 +1174,8 @@ export function buildWordDocument(
                   footer: 720,
                 },
               },
-            }
-          : undefined,
-        footers: isAcademic ? { default: buildAcademicWordFooter() } : undefined,
+            })),
+        footers: optionalWhenLazy(isAcademic, () => ({ default: buildAcademicWordFooter() })),
         children: buildWordChildren(input),
       },
     ],

@@ -17,7 +17,7 @@ export function useChatMicrophoneSettingsAction(): UseChatMicrophoneSettingsActi
     } catch (error) {
       messageLatest.current.error({
         title: tLatest.current('chat.voiceInputSettingsOpenFailed'),
-        description: error instanceof Error ? error.message : undefined,
+        description: optionalWhenLazy(error instanceof Error, () => (error as Error).message),
       })
     }
   }, [])

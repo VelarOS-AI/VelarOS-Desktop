@@ -409,7 +409,7 @@ export function resolveWorkspaceSearchExcludes(
     ...(presets ?? []).flatMap((preset) => WorkspaceSearchExcludePresetGlobs[preset]),
     ...(exclude ?? []),
   ]
-  return !values.isEmpty ? [...new Set(values)] : undefined
+  return optionalWhenLazy((!values.isEmpty), () => [...new Set(values)!])
 }
 
 export function hasSearchNoiseExclusion(
@@ -549,7 +549,7 @@ export function buildWorkspaceFileTree(
       name: normalizedPath.split('/').at(-1) || normalizedPath,
       path: normalizedPath,
       type: entry.type,
-      children: toOptional(entry.type === 'directory' ? [] : undefined),
+      children: optionalWhenLazy((entry.type === 'directory'), () => []),
     }
     parent.children ??= []
     parent.children.push(node)

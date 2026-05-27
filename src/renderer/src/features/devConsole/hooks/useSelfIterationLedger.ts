@@ -136,7 +136,7 @@ export function useSelfIterationLedger({
     try {
       setIsLoading(true)
       setError(null)
-      const refreshRunId = scope === 'session' ? activeRun?.id : undefined
+      const refreshRunId = optionalWhen((scope === 'session'), activeRun?.id)
       const next = await fetchLedgerSnapshot(refreshRunId)
       if (!isActive(gen)) {
         return

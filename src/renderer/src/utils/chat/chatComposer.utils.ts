@@ -119,7 +119,7 @@ function buildAttachmentMetas(files: File[]): ChatAttachmentMeta[] {
       name: file.name,
       mediaType: file.type || 'application/octet-stream',
       size: file.size,
-      lastModified: Number.isFinite(file.lastModified) ? file.lastModified : undefined,
+      lastModified: optionalWhen((Number.isFinite(file.lastModified)), file.lastModified),
     }
     const path = getLocalFilePath(file)
     if (isPresent(path)) {

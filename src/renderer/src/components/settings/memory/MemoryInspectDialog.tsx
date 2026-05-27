@@ -90,7 +90,7 @@ export function MemoryInspectDialog({
       title={value?.title ?? ''}
       chroming="soft"
       titleAddon={
-        indexStatusBadges.length > 0 ? (
+        optionalWhen((indexStatusBadges.length > 0), ((
           <>
             {indexStatusBadges.map((b) => (
               <Badge
@@ -102,7 +102,7 @@ export function MemoryInspectDialog({
               </Badge>
             ))}
           </>
-        ) : undefined
+        )))
       }
       size="viewport60"
       bodyClassName={cx("dialogBody")}

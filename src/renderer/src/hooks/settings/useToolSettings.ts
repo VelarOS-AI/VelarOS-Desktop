@@ -19,11 +19,9 @@ function formatPermissionMeta(
   locale: ReturnType<typeof useI18n>['locale'],
   t: ReturnType<typeof useI18n>['t']
 ): string | undefined {
-  return permissions.length
-    ? `${t('tools.permissionLabel')}：${permissions
+  return optionalWhen(permissions.length, (`${t('tools.permissionLabel')}：${permissions
         .map((permission) => getToolPermissionDisplayName(permission, locale))
-        .join(' · ')}`
-    : undefined
+        .join(' · ')}`))
 }
 
 function formatToolMeta(
@@ -33,12 +31,10 @@ function formatToolMeta(
 ): string | undefined {
   const items = [
     formatPermissionMeta(tool.permissions, locale, t),
-    tool.registrationStatus === 'overridden'
-      ? t('tools.overriddenByProvider', { provider: tool.overriddenByProviderId ?? 'unknown' })
-      : undefined,
+    optionalWhenLazy((tool.registrationStatus === 'overridden'), () => t('tools.overriddenByProvider', { provider: tool.overriddenByProviderId ?? 'unknown' })),
   ].filter((item): item is string => !!item)
 
-  return !items.isEmpty ? items.join(' · ') : undefined
+  return optionalWhenLazy((!items.isEmpty), () => items.join(' · '))
 }
 
 function formatCategoryCount(

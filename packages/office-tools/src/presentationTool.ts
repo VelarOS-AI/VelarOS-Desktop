@@ -484,7 +484,7 @@ export function buildPresentationSlideFromLines(
   deckTitle?: string,
   template: PresentationTemplate = 'modern'
 ): PresentationSlideInput {
-  let slideTitle = index === 0 ? deckTitle : undefined
+  let slideTitle = optionalWhen((index === 0), deckTitle)
   const bodyLines: string[] = []
   for (const rawLine of lines) {
     const line = rawLine.trim()

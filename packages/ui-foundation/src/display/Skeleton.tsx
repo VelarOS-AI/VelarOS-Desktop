@@ -33,8 +33,8 @@ export const Skeleton = memo(
     style,
     ...props
   }: SkeletonProps): React.ReactElement => {
-    const w = isPresent(width) ? (isNumber(width) ? `${width}px` : width) : undefined
-    const h = isPresent(height) ? (isNumber(height) ? `${height}px` : height) : undefined
+    const w = optionalWhen((isPresent(width)), ((isNumber(width) ? `${width}px` : width)))
+    const h = optionalWhen((isPresent(height)), ((isNumber(height) ? `${height}px` : height)))
 
     return (
       <div

@@ -107,9 +107,9 @@ export const DefaultToolRender = memo(
         leadingIcon={toolLeadingPhosphorIconForTool(block.toolName, 12, styles.toolIcon)}
         title={displayName}
         meta={
-          displayName === humanizeToolName(block.toolName) ? undefined : (
+          optionalWhenLazy(!(displayName === humanizeToolName(block.toolName)), () => (
             <code className={styles.toolName}>{block.toolName}</code>
-          )
+          ))
         }
         subtitle={description}
         defaultOpen={false}

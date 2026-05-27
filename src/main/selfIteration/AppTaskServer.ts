@@ -1568,9 +1568,7 @@ class SelfIterationAppTaskServer {
       body.permissionProfile,
       'permissionProfile'
     ) as unknown as SelfIterationSupervisorRuntimeContextRequest['permissionProfile']
-    const messages = isArray(body.messages)
-      ? (body.messages as SelfIterationSupervisorRuntimeContextRequest['messages'])
-      : undefined
+    const messages = optionalWhenLazy((isArray(body.messages)), () => (body.messages as SelfIterationSupervisorRuntimeContextRequest['messages']))
     const inspectRequest: SelfIterationSupervisorRuntimeContextRequest = {
       taskId,
       workspaceRoot,
@@ -1637,9 +1635,7 @@ class SelfIterationAppTaskServer {
       body.permissionProfile,
       'permissionProfile'
     ) as unknown as SelfIterationSupervisorTakeoverTurnRequest['permissionProfile']
-    const messages = isArray(body.messages)
-      ? (body.messages as SelfIterationSupervisorTakeoverTurnRequest['messages'])
-      : undefined
+    const messages = optionalWhenLazy((isArray(body.messages)), () => (body.messages as SelfIterationSupervisorTakeoverTurnRequest['messages']))
     const intent = optionalStringValue(
       body.intent,
       'intent'
@@ -1651,8 +1647,12 @@ class SelfIterationAppTaskServer {
       sessionId: toOptional(sessionId),
       requestedBy,
       instruction,
-      intent:
-        intent && (TakeoverIntents as readonly string[]).includes(intent) ? intent : undefined,
+      intent: toOptional(
+        optionalWhen(
+          intent && (TakeoverIntents as readonly string[]).includes(intent),
+          intent as SelfIterationSupervisorTakeoverIntent
+        )
+      ),
       observations: optionalStringArrayValue(body.observations, 'observations'),
       completedActions: optionalStringArrayValue(body.completedActions, 'completedActions'),
       messages: toOptional(messages),

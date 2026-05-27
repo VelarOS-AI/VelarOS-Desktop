@@ -201,7 +201,7 @@ class ModelService {
           headers: [
             ...optionalHeader(
               'Authorization',
-              toOptional(request.apiKey.isBlank ? undefined : `Bearer ${request.apiKey}`)
+              optionalWhenLazy(!request.apiKey.isBlank, () => `Bearer ${request.apiKey}`)
             ),
             ['Content-Type', 'application/json'],
             ['HTTP-Referer', 'https://velaros.app'],
@@ -216,7 +216,7 @@ class ModelService {
           headers: [
             ...optionalHeader(
               'Authorization',
-              toOptional(request.apiKey.isBlank ? undefined : `Bearer ${request.apiKey}`)
+              optionalWhenLazy(!request.apiKey.isBlank, () => `Bearer ${request.apiKey}`)
             ),
             ['Content-Type', 'application/json'],
           ],

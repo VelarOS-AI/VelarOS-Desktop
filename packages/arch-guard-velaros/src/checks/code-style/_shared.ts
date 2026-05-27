@@ -63,6 +63,8 @@ const SkippedFilePatterns: readonly RegExp[] = [
   /\.d\.ts$/,
   /\.generated\./,
   /^packages\/core\/src\/extensions\.ts$/,
+  /^packages\/core\/src\/utils\/optionalWhen\.ts$/,
+  /^packages\/core\/src\/utils\/mapDefined\.ts$/,
   /^src\/shared\/extensions\.ts$/,
   /^packages\/core\/src\/logger\//,
   /^packages\/core\/src\/typeGuards\.ts$/,

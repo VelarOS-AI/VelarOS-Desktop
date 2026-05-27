@@ -129,12 +129,12 @@ function getChatStatusDetail(runtime: ChatRuntimeState, t: Translate): string | 
 
   switch (runtime.status) {
     case 'running':
-      return runtime.activeTurn ? t('status.turn', { count: runtime.activeTurn }) : undefined
+      return optionalWhenLazy(isPresent(runtime.activeTurn), () =>
+        t('status.turn', { count: runtime.activeTurn! })
+      )
     case 'completed':
     case 'max-steps':
-      return runtime.completedTurns
-        ? t('status.totalTurns', { count: runtime.completedTurns })
-        : undefined
+      return optionalWhenLazy(runtime.completedTurns, () => t('status.totalTurns', { count: runtime.completedTurns }))
     case 'aborted':
       return t('status.stoppedRun')
     case 'awaiting-confirmation':

@@ -191,9 +191,7 @@ export function useChatComposerSubmission({
         summary: baseSubmission.summary.isBlank
           ? buildBrowserElementDisplayFallback(browserElementSelections)
           : baseSubmission.summary,
-        browserElementSelections: browserElementSelections.isEmpty
-          ? undefined
-          : [...browserElementSelections],
+        browserElementSelections: optionalWhenLazy(!browserElementSelections.isEmpty, () => [...browserElementSelections!]),
         serialized: {
           ...baseSubmission.serialized,
           textBlocks: browserElementContext

@@ -103,8 +103,8 @@ export function useChatMessageActionViewModel({
           : item.detail
             ? formatPathForDisplay(item.detail)
             : item.title,
-        onClick: item.openPath ? handleOpenAction : undefined,
-        onReveal: item.openPath ? handleRevealAction : undefined,
+        onClick: optionalWhen(item.openPath, handleOpenAction),
+        onReveal: optionalWhen(item.openPath, handleRevealAction),
       })),
     [actionItems, formatPathForDisplay, handleOpenAction, handleRevealAction]
   )

@@ -44,14 +44,12 @@ export const IconButton = memo(
 
     const hasCustomSize = !isIconButtonPresetSize(size)
     const buttonSize: ButtonProps['size'] = hasCustomSize ? 'icon-sm' : size
-    const customSizeStyle: CSSProperties | undefined = hasCustomSize
-      ? {
+    const customSizeStyle: CSSProperties | undefined = optionalWhenLazy(hasCustomSize, () => ({
           width: size,
           minWidth: size,
           height: size,
           minHeight: size,
-        }
-      : undefined
+        }))
 
     return (
       <Button

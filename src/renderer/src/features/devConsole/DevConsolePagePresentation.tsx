@@ -144,7 +144,7 @@ export function DevConsolePagePresentation(): ReactElement {
       </>
     ),
   }
-  const supervisorLanePane = supervisorLaneOpen ? (
+  const supervisorLanePane = optionalWhen(supervisorLaneOpen, ((
     <ExternalAiMonitorSidePane
       items={supervisorLaneItems}
       managerItems={managerHistoryItems}
@@ -155,9 +155,9 @@ export function DevConsolePagePresentation(): ReactElement {
         mergeDevConsole({ supervisorLaneOpen: false })
       }}
     />
-  ) : undefined
+  )))
 
-  const devConsoleDebugSidePane = debugOpen ? (
+  const devConsoleDebugSidePane = optionalWhenLazy(debugOpen, () => (
     <ChatDebugPaneSurface
       sessionId={currentSession.id}
       open={debugOpen}
@@ -167,7 +167,7 @@ export function DevConsolePagePresentation(): ReactElement {
       contextViews={currentSession.contextViewStore.views}
       onRestoreContextView={restoreContextView}
     />
-  ) : undefined
+  ))
   const devConsoleSidePaneClassName = cx(
     chatWindowLayoutStyles.debugSidePaneSlot,
     'devExecutionSidePane'

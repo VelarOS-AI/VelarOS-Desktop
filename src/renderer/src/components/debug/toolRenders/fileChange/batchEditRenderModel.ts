@@ -238,8 +238,8 @@ export function buildFileChangeSummaryEntries(
       disabled: !diffSummary,
       rolledBack:!!preview?.rolledBack,
       isToggling: togglingEntryKey === key,
-      addedLabel: isLoading ? '+…' : undefined,
-      removedLabel: isLoading ? '-…' : undefined,
+      addedLabel: optionalWhenLazy(isLoading, () => '+…'),
+      removedLabel: optionalWhenLazy(isLoading, () => '-…'),
     }
   })
 }

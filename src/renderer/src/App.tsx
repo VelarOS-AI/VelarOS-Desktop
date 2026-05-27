@@ -120,12 +120,10 @@ function MainApp(): ReactElement {
     focus: requestedFocusParam,
     request: requestedKeyParam,
   } = useSearchParamValues(settingsSearchParamKeys)
-  const requestedTab = isSettingsTab(requestedTabParam) ? requestedTabParam : undefined
-  const requestedFocus = isSettingsFocusTarget(requestedFocusParam)
-    ? requestedFocusParam
-    : undefined
+  const requestedTab = optionalWhenLazy(isSettingsTab(requestedTabParam), () => requestedTabParam as SettingsTab)
+  const requestedFocus = optionalWhenLazy(isSettingsFocusTarget(requestedFocusParam), () => requestedFocusParam as SettingsFocusTarget)
   const requestedKeyValue = requestedKeyParam ? +requestedKeyParam : Number.NaN
-  const requestedKey = Number.isFinite(requestedKeyValue) ? requestedKeyValue : undefined
+  const requestedKey = optionalWhenLazy(Number.isFinite(requestedKeyValue), () => requestedKeyValue)
 
   const openSettingsLocation = (tab: SettingsTab, focus: SettingsFocusTarget): void => {
     const searchParams = new URLSearchParams({
@@ -244,12 +242,12 @@ function MainApp(): ReactElement {
       </IconButton>
     ) : null
   const topBarRightSlot =
-    chatDebugButton || (!isChatBrowserLayoutActive && devConsoleTopActions) ? (
+    optionalWhenLazy((chatDebugButton || (!isChatBrowserLayoutActive && devConsoleTopActions)), () => (
       <>
         {!isChatBrowserLayoutActive && devConsoleTopActions}
         {chatDebugButton}
       </>
-    ) : undefined
+    ))
   const routeRenderContext: PageRouteRenderContext = {
     currentSessionKind: currentSession.kind,
     chat: {
@@ -289,7 +287,7 @@ function MainApp(): ReactElement {
         header={
           <TopBar
             meta={{
-              contextControl: isBrowserLayoutCapablePage ? (
+              contextControl: optionalWhen(isBrowserLayoutCapablePage, ((
                 <>
                   <div
                     id={BROWSER_TOPBAR_CONTROLS_ID}
@@ -312,7 +310,7 @@ function MainApp(): ReactElement {
                     </div>
                   ) : null}
                 </>
-              ) : undefined,
+              ))),
               contextControlLayout: isChatBrowserLayoutActive ? 'fill' : 'auto',
             }}
             actions={{

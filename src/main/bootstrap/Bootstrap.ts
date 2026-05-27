@@ -254,7 +254,7 @@ class MainBootstrap {
       titleBarStyle: 'hiddenInset',
       ...windowOptions,
       webPreferences: {
-        preload: toOptional(includePreload ? join(__dirname, '../preload/index.js') : undefined),
+        preload: optionalWhenLazy(includePreload, () => join(__dirname, '../preload/index.js')),
         sandbox: false,
         backgroundThrottling: false,
         ...(windowOptions.webPreferences ?? {}),
@@ -428,7 +428,7 @@ class MainBootstrap {
 
     await window.loadFile(
       join(__dirname, '../renderer/index.html'),
-      route ? { hash: route } : undefined
+      optionalWhenLazy(route, () => ({ hash: route! }))
     )
   }
 

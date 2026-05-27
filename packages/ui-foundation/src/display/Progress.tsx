@@ -46,7 +46,7 @@ export const Progress = memo(
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={indeterminate ? undefined : pct}
+        aria-valuenow={optionalWhen(!indeterminate, pct)}
         aria-label={indeterminate ? 'Loading' : `${Math.round(pct)} percent`}
         className={cn(progressVariants({ size, tone: resolvedTone }), className)}
         {...props}
@@ -54,7 +54,7 @@ export const Progress = memo(
         <div className={'velar-progress-track'}>
           <div
             className={cn('velar-progress-fill', indeterminate && 'velar-progress-indeterminate')}
-            style={indeterminate ? undefined : { width: `${pct}%` }}
+            style={optionalWhenLazy(!indeterminate, () => ({ width: `${pct}%` }))}
           />
         </div>
       </div>

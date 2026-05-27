@@ -126,13 +126,11 @@ export function useProviderPreflightValidation(): {
 
     return {
       focus: 'provider',
-      notice: providerAvailable
-        ? undefined
-        : {
+      notice: optionalWhenLazy(!providerAvailable, () => ({
             tone: 'error',
             title: t('chat.preflightProviderTitle'),
             description: providerMessage || t('chat.preflightProviderInvalidDescription'),
-          },
+          })),
     }
   }, [
     config.apiKey,

@@ -109,7 +109,7 @@ export interface ChatConversationPaneProps {
 
 function normalizeLiveStatusText(value: string | undefined): string | undefined {
   const normalized = value?.trim()
-  return normalized && !normalized.isEmpty ? normalized : undefined
+  return optionalWhen((normalized && !normalized.isEmpty), normalized)
 }
 
 function useQueuedLiveStatusText(
@@ -200,7 +200,7 @@ function useQueuedLiveStatusText(
     }
 
     const hasQueuedValue = !queueRef.current.isEmpty
-    const lastQueuedValue = hasQueuedValue ? queueRef.current.last : undefined
+    const lastQueuedValue = optionalWhen(hasQueuedValue, queueRef.current.last)
 
     if (!hasQueuedValue || !Object.is(nextValue, lastQueuedValue)) {
       queueRef.current.push(nextValue)
@@ -640,7 +640,7 @@ export function ChatConversationPane({
     () => {
       setRunningClock(Date.now())
     },
-    isStreaming || runtime.status === 'running' ? 1000 : undefined,
+    optionalWhenLazy((isStreaming || runtime.status === 'running'), () => 1000),
     { immediate: true }
   )
 
@@ -842,24 +842,16 @@ export function ChatConversationPane({
 
     return latestPlanBlock && !isPlanToolBlockComplete(latestPlanBlock) ? latestPlanBlock : null
   }, [messages])
-  const activeDockPlanItemId = activeDockPlanBlock
-    ? `plan-update:${activeDockPlanBlock.toolCallId}`
-    : undefined
-  const preflightDockItemId = preflightUserActionCard
-    ? `preflight-action:${preflightUserActionCard.id}`
-    : undefined
-  const activeDockPlanRevealKey = activeDockPlanBlock
-    ? getPlanToolBlockSignature(activeDockPlanBlock)
-    : undefined
+  const activeDockPlanItemId = optionalWhenLazy(activeDockPlanBlock, () => `plan-update:${activeDockPlanBlock!.toolCallId}`)
+  const preflightDockItemId = optionalWhenLazy(preflightUserActionCard, () => `preflight-action:${preflightUserActionCard!.id}`)
+  const activeDockPlanRevealKey = optionalWhenLazy(activeDockPlanBlock, () => getPlanToolBlockSignature(activeDockPlanBlock!))
   const activeDockPlanSpotlightItemIds = useMemo(
     () => (activeDockPlanItemId ? [activeDockPlanItemId] : []),
     [activeDockPlanItemId]
   )
   const inlineNoticeMessageId = isStreaming
     ? streamingAssistantMessageId
-    : visibleMessages.last?.role === 'assistant'
-      ? visibleMessages.last.id
-      : undefined
+    : optionalWhenLazy(visibleMessages.last?.role === 'assistant', () => visibleMessages.last!.id)
   const stickyDockItems = useMemo<SessionStickyDockItem[]>(() => {
     const dockItems = runtime.stickyDockItems.flatMap((item): SessionStickyDockItem[] => {
       if (item.kind === 'user-action-card') {
@@ -872,7 +864,7 @@ export function ChatConversationPane({
                 block={{ type: 'user-action-card', card: item.card }}
                 sessionId={sessionId}
                 onDismiss={
-                  onDismissStickyDockItem ? () => onDismissStickyDockItem(item.id) : undefined
+                  optionalWhenLazy(onDismissStickyDockItem, () => () => onDismissStickyDockItem!(item.id))
                 }
               />
             ),
@@ -892,7 +884,7 @@ export function ChatConversationPane({
             <WorkspaceAutoApprovalNoticeCard
               notice={item.notice}
               onDismiss={
-                onDismissStickyDockItem ? () => onDismissStickyDockItem(item.id) : undefined
+                optionalWhenLazy(onDismissStickyDockItem, () => () => onDismissStickyDockItem!(item.id))
               }
             />
           ),

@@ -49,7 +49,7 @@ export function useSidebarSessionState({
 
   const toggleMenu = useCallback((sessionId: string): void => {
     setOpenMenuSessionId((currentSessionId) =>
-      currentSessionId === sessionId ? undefined : sessionId
+      optionalWhen(!(currentSessionId === sessionId), sessionId)
     )
   }, [])
 

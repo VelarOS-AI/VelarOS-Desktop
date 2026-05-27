@@ -620,7 +620,7 @@ function MemoryPage(): ReactElement {
                   rootStyle={{ flex: '1 1 0%', minHeight: 0 }}
                   bodyMaxHeight="100%"
                   tableFooterSlot={
-                    vm.selection.count > 0 ? (
+                    optionalWhen((vm.selection.count > 0), ((
                       <MemoryBatchActionDock
                         visible
                         count={vm.selection.count}
@@ -632,7 +632,7 @@ function MemoryPage(): ReactElement {
                         onDelete={vm.actions.openBatchDeleteDialog}
                         onClear={vm.actions.clearRowSelection}
                       />
-                    ) : undefined
+                    )))
                   }
                 />
               </div>

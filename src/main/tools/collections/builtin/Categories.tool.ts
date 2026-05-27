@@ -313,7 +313,7 @@ const listInactivePlugins: VelaTool<ListInactivePluginsInput> = {
       plugins: pagePlugins.map((plugin) => ({
         id: plugin.id,
         label: plugin.label,
-        description: toOptional(includeDescriptions ? plugin.description : undefined),
+        description: optionalWhen(includeDescriptions, plugin.description),
         toolCategoryIds: plugin.toolCategoryIds,
         enabled: plugin.enabled,
       })),

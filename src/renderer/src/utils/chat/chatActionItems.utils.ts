@@ -37,11 +37,11 @@ function buildPathDetail(path: string, title: string): string | undefined {
   const normalizedPath = platformCompatibility.normalizePathTextForComparison(path)
   const normalizedTitle = platformCompatibility.normalizePathTextForComparison(title)
 
-  return normalizedPath === normalizedTitle ? undefined : path
+  return optionalWhen(!(normalizedPath === normalizedTitle), path)
 }
 
 function readObjectValue(record: Record<string, unknown>, key: string): unknown {
-  return Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined
+  return optionalWhen((Object.prototype.hasOwnProperty.call(record, key)), record[key])
 }
 
 function buildFileActionItem(

@@ -764,14 +764,12 @@ class SelfIterationToolProbeService {
     const abortController = new AbortController()
     const provider = effectiveChatConfig.provider
     const model = effectiveChatConfig.model
-    const orchestrator = shouldUseOrchestrator(request.executionProfile)
-      ? createOrchestratorRuntimeState({
+    const orchestrator = optionalWhen((shouldUseOrchestrator(request.executionProfile)), (createOrchestratorRuntimeState({
           mode: 'on',
           phase: normalizeOrchestratorPhase(request.orchestratorPhase),
           phaseRunId: `probe:${sessionId}:${randomUUID()}`,
           workUnitId: 'external-ai-probe',
-        })
-      : undefined
+        })))
     const toolContext = this.dependencies.contextHelper.buildToolContext({
       abortController,
       config: {

@@ -47,7 +47,7 @@ function mergeModelImageOptions(
   }
 
   if (!input) {
-    return modelFacing ? BrowserScreenshotDefaultModelImage : undefined
+    return optionalWhen(modelFacing, BrowserScreenshotDefaultModelImage)
   }
 
   if (input === true) {

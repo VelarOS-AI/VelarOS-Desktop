@@ -85,7 +85,7 @@ export function FileSearchResults({
                       <Text
                         truncate
                         className={styles.searchResultName}
-                        data-git-tone={entry.type === 'file' ? decoration?.tone : undefined}
+                        data-git-tone={optionalWhen((entry.type === 'file'), decoration?.tone)}
                       >
                         {entry.name}
                       </Text>

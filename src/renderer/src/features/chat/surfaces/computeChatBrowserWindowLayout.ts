@@ -26,6 +26,6 @@ export function computeChatBrowserWindowLayout(input: {
       showSessionTransition ? styles.sessionTransitionOverlayActive : ''
     }`.trim(),
     showBrowserSidePane: isBrowserLayoutActive && !browserChatPopoutOpen,
-    sidePaneClassName: hasDebugPane ? styles.debugSidePaneSlot : undefined,
+    sidePaneClassName: optionalWhen(hasDebugPane, styles.debugSidePaneSlot),
   }
 }

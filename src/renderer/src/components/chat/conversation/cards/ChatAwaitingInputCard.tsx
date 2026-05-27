@@ -183,7 +183,7 @@ export function ChatAwaitingInputCard({
         {visibleLimitMessage ? (
           <Text
             className={limitError ? styles.limitMessageError : styles.limitMessage}
-            role={limitError ? 'alert' : undefined}
+            role={optionalWhenLazy(limitError, () => 'alert')}
           >
             {visibleLimitMessage}
           </Text>

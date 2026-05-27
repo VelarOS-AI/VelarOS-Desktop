@@ -42,7 +42,7 @@ class AirJellyGatewaySigner {
     const url = this.getRequestUrl(input)
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
     const headers = new Headers(
-      init?.headers ?? (input instanceof Request ? input.headers : undefined)
+      init?.headers ?? optionalWhenLazy(input instanceof Request, () => (input as Request).headers)
     )
 
     // 调用方传入的旧鉴权/签名头不能复用，否则会造成签名不一致。

@@ -102,7 +102,7 @@ function isStructuredListSection(block: string): boolean {
     return false
   }
 
-  return lines.slice(1).every((line) => line.startsWith('- ') && line.slice(2).trim().length > 0)
+  return lines.slice(1).every((line) => line.startsWith('- ') && !line.slice(2).trim().isBlank)
 }
 
 function isStructuredToolDescription(description: string): boolean {

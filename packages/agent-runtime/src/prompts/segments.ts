@@ -172,7 +172,7 @@ function hasAnyRuntimeTool(snapshot: RuntimePromptSnapshot, toolNames: string[])
 
 function hasAnyRuntimeToolAvailable(snapshot: RuntimePromptSnapshot): boolean {
   return snapshot.toolCapabilityCategories.some(
-    (category) => category.enabled && category.tools.length > 0
+    (category) => category.enabled && !category.tools.isEmpty
   )
 }
 

@@ -139,15 +139,11 @@ export function useChatInputVoiceRecognition({
     setVoiceInputError(message)
     globalMessageLatest.current.error({
       title: message,
-      duration: canOpenSettings ? 10_000 : undefined,
-      actionLabel: canOpenSettings
-        ? tLatest.current('chat.voiceInputOpenMicrophoneSettings')
-        : undefined,
-      onAction: canOpenSettings
-        ? () => {
+      duration: optionalWhenLazy(canOpenSettings, () => 10_000),
+      actionLabel: optionalWhenLazy(canOpenSettings, () => tLatest.current('chat.voiceInputOpenMicrophoneSettings')),
+      onAction: optionalWhen(canOpenSettings, (() => {
             void openMicrophoneSettings()
-          }
-        : undefined,
+          })),
     })
   })
 

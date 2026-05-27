@@ -66,13 +66,13 @@ export function ChatBrowserWindowSurface({
     />
   )
 
-  const browserSidePane = layout.showBrowserSidePane ? (
+  const browserSidePane = optionalWhenLazy(layout.showBrowserSidePane, () => (
     <BrowserLinkedChatPane
       chatPane={chatPane}
       isVisible={layout.showBrowserSidePane}
       onOpenPopout={chromeState.openBrowserChatPopout}
     />
-  ) : undefined
+  ))
 
   const sidePane = debugPane ?? sidePaneOverride ?? browserSidePane
   const sidePaneClassName = debugPane
@@ -80,7 +80,7 @@ export function ChatBrowserWindowSurface({
     : sidePaneOverride
       ? sidePaneOverrideClassName
       : layout.sidePaneClassName
-  const sidePaneStyle = debugPane ? undefined : sidePaneOverride ? sidePaneOverrideStyle : undefined
+  const sidePaneStyle = optionalWhenLazy(!debugPane, () => optionalWhen(sidePaneOverride, sidePaneOverrideStyle))
 
   const browserChatPopout = (
     <BrowserLinkedChatPopout

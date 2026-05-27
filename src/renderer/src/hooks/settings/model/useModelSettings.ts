@@ -109,8 +109,7 @@ export function useModelSettings(): UseModelSettingsReturn {
       visible: isCustomAdapterProvider,
       onChange: providerSettings.updateBaseURL,
     },
-    adapter: isCustomAdapterProvider
-      ? {
+    adapter: optionalWhen(isCustomAdapterProvider, ({
           providerId: customAdapter?.providerId ?? '',
           filename: customAdapter?.filename ?? '',
           onProviderIdChange: (providerId: string) => {
@@ -146,8 +145,7 @@ export function useModelSettings(): UseModelSettingsReturn {
               mimeType: 'text/javascript;charset=utf-8',
             })
           },
-        }
-      : undefined,
+        })),
   }
   const teamExecutionBudget: TeamExecutionBudgetCardProps = {
     copy: {

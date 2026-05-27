@@ -179,7 +179,7 @@ class DevEnvironmentAnalyzer {
         openPortLimit: 120,
         processQuery: {
           limit: 24,
-          pid: toOptional(!isPresent(targetPid) ? undefined : targetPid),
+          pid: toOptional(targetPid),
           includeCwd: true,
           onlyCurrentUser: true,
         },
@@ -218,7 +218,7 @@ class DevEnvironmentAnalyzer {
     const relatedProcesses = this.projectAnalyzer
       .buildProcessProjectAssociationsFromSnapshot(snapshot, {
         ...options,
-        pid: toOptional(!isPresent(targetPid) ? undefined : targetPid),
+        pid: toOptional(targetPid),
         limit: 8,
         includeUnmatched: true,
         onlyCurrentUser: true,
@@ -257,7 +257,7 @@ class DevEnvironmentAnalyzer {
     const openPorts =
       projectContext && !projectContext.openPorts.isEmpty ? projectContext.openPorts : relatedPorts
     const recentLogs = await this.readRecentLogs(sessionId, {
-      projectPath: toOptional(projectContext?.project.path ? projectContext.project.path : undefined),
+      projectPath: toOptional(projectContext?.project.path),
       limit: 8,
       onlyErrors: false,
     })

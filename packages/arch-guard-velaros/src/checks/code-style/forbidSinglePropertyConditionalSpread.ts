@@ -18,7 +18,7 @@ import { VelarosCodeStyleFixPhase } from './fixPhases'
  *
  * `...(x ? { x } : {})` 看起来“函数式”，但对单个可选字段可读性很差。
  * 业务对象需要可选字段时统一写 `field: toOptional(value)`，带条件时写
- * `field: toOptional(condition ? value : undefined)`。
+ * `field: optionalWhen(condition, value)`。
  */
 const forbidSinglePropertyConditionalSpread = defineCheck({
   id: 'velaros/code-style/forbid-single-property-conditional-spread',
@@ -27,7 +27,7 @@ const forbidSinglePropertyConditionalSpread = defineCheck({
     '单个可选字段不要写成条件对象 spread；使用全局 toOptional(value) 表达 `?? undefined` 语义。',
   verifies: [
     '识别对象字面量中的 `...(cond ? { oneField } : {})`。',
-    '可自动修复为 `oneField: toOptional(cond ? value : undefined)`，避免把对象解构规则机械化。',
+    '可自动修复为 `oneField: optionalWhen(cond, value)`，避免把对象解构规则机械化。',
   ],
   tags: ['code-style', 'object-assembly'],
   defaultSeverity: 'error',
@@ -83,13 +83,19 @@ function buildReplacement(
   const propertyName = readPropertyName(property, sourceFile)
   const value = readPropertyValue(property, sourceFile)
   const conditionText = condition.getText(sourceFile)
+  if (!invertCondition && conditionText === value) {
+    return {
+      propertyName,
+      replacement: `${propertyName}: toOptional(${value})`,
+    }
+  }
   const optionalExpression = invertCondition
-    ? `${conditionText} ? undefined : ${value}`
-    : `${conditionText} ? ${value} : undefined`
+    ? `optionalWhen(!(${conditionText}), ${value})`
+    : `optionalWhen(${conditionText}, ${value})`
 
   return {
     propertyName,
-    replacement: `${propertyName}: toOptional(${optionalExpression})`,
+    replacement: `${propertyName}: ${optionalExpression}`,
   }
 }
 

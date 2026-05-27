@@ -91,7 +91,7 @@ export const CollapsibleNav = memo(
                       key={item.id}
                       type="button"
                       className={'velar-collapsible-nav-item-button'}
-                      data-selected={selectedItemId === item.id ? 'true' : undefined}
+                      data-selected={optionalWhenLazy((selectedItemId === item.id), () => 'true')}
                       onClick={() => onSelect?.(item.id)}
                     >
                       <span className={'velar-collapsible-nav-item-copy'}>

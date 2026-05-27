@@ -97,7 +97,7 @@ export const ArtifactToolRender = memo(function ArtifactToolRender({
       tone={block.isRunning ? 'running' : 'neutral'}
       compact={compact}
       actions={
-        path ? (
+        optionalWhen(path, ((
           <>
             <IconButton
               label={t('chat.richRevealArtifact')}
@@ -124,7 +124,7 @@ export const ArtifactToolRender = memo(function ArtifactToolRender({
               <ArrowSquareOutIcon size={14} />
             </IconButton>
           </>
-        ) : undefined
+        )))
       }
     >
       {block.isRunning ? (

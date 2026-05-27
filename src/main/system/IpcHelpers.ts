@@ -64,7 +64,7 @@ function normalizeSystemBrowserScreenshotRequest(
 }
 
 function normalizeOptionalScreenshotDimension(value: unknown) {
-  return isFiniteNumber(value) ? value : undefined
+  return optionalWhen(isFiniteNumber, value)
 }
 
 async function captureSenderWindow(

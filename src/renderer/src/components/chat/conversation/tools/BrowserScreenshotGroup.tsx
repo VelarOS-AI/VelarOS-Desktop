@@ -281,9 +281,7 @@ function BrowserScreenshotCard({
 }: BrowserScreenshotCardProps): ReactElement {
   const { t } = useI18n()
   const aspectRatio =
-    displayImage.width > 0 && displayImage.height > 0
-      ? `${displayImage.width} / ${displayImage.height}`
-      : undefined
+    optionalWhenLazy((displayImage.width > 0 && displayImage.height > 0), () => `${displayImage.width} / ${displayImage.height}`)
   const metaLine = getScreenshotMetaLine(screenshot)
 
   return (

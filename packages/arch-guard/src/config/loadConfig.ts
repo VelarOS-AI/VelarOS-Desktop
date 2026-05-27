@@ -90,16 +90,14 @@ function finalizeConfig(user: UserConfig, rootDir: string): ResolvedConfig {
   }
   if (user.files) {
     resolved.files = Object.freeze({
-      roots: toOptional(user.files.roots ? Object.freeze([...user.files.roots]) : undefined),
-      extensions: toOptional(
-        user.files.extensions ? Object.freeze([...user.files.extensions]) : undefined
-      ),
-      includePatterns: toOptional(
-        user.files.includePatterns ? Object.freeze([...user.files.includePatterns]) : undefined
-      ),
-      excludePatterns: toOptional(
-        user.files.excludePatterns ? Object.freeze([...user.files.excludePatterns]) : undefined
-      ),
+      ...(user.files.roots ? { roots: Object.freeze([...user.files.roots]) } : {}),
+      ...(user.files.extensions ? { extensions: Object.freeze([...user.files.extensions]) } : {}),
+      ...(user.files.includePatterns
+        ? { includePatterns: Object.freeze([...user.files.includePatterns]) }
+        : {}),
+      ...(user.files.excludePatterns
+        ? { excludePatterns: Object.freeze([...user.files.excludePatterns]) }
+        : {}),
     })
   }
   if (user.fix !== undefined) {

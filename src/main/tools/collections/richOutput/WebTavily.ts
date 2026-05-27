@@ -173,9 +173,11 @@ export async function tavilySearch(
     transport
   )
 
+  const rawAnswer = optionalWhen(isString, payload.answer)
+
   return {
     query: normalizeSnippet(isString(payload.query) ? payload.query : query),
-    answer:isString(payload.answer) ? normalizeSnippet(payload.answer) : undefined,
+    answer: optionalWhenLazy(rawAnswer, () => normalizeSnippet(rawAnswer!)),
     source: transport === 'tavily' ? 'tavily' : 'airjelly_tavily',
     results: normalizeTavilySearchResults(payload.results),
   }

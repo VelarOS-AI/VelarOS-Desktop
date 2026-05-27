@@ -185,9 +185,7 @@ class ToolContextBuilder {
     return {
       ...execution,
       awaitConfirmation: async (message, abortSignal, options) =>
-        this.shouldAutoApproveConfirmation(mode, options)
-          ? undefined
-          : execution.awaitConfirmation(message, abortSignal, options),
+        optionalWhen(!(this.shouldAutoApproveConfirmation(mode, options)), (execution.awaitConfirmation(message, abortSignal, options))),
       awaitConfirmationDecision: async (message, abortSignal, options) =>
         this.shouldAutoApproveConfirmation(mode, options)
           ? {
@@ -215,14 +213,12 @@ class ToolContextBuilder {
     const permissionApprovalMode = this.normalizePermissionApprovalMode(
       args.config.permissionApprovalMode
     )
-    const runtime = args.config.provider
-      ? ({
-          provider: args.config.provider,
+    const runtime = optionalWhenLazy(args.config.provider, () => ({
+          provider: args.config.provider!,
           model: args.config.model ?? '',
           apiKey: args.config.apiKey ?? '',
           baseURL: args.config.baseURL ?? '',
-        } satisfies ToolContext['runtime'])
-      : undefined
+        } satisfies ToolContext['runtime']))
     const isBrowserModeActive = (): boolean =>
       args.workspaceRootService.isBrowserModeActive(browserSessionId)
     const getBrowserContext = () =>

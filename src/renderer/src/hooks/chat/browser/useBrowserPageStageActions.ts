@@ -1002,7 +1002,7 @@ function normalizeBrowserElementSelection(value: unknown): Nullable<BrowserEleme
 
   return {
     ...normalized,
-    interactionSteps: interactionSteps.isEmpty ? undefined : interactionSteps,
+    interactionSteps: optionalWhen(!interactionSteps.isEmpty, interactionSteps),
   }
 }
 
@@ -1109,7 +1109,7 @@ export function useBrowserPageStageActions({
         const result = Result.unwrap(
           await rendererIpc.browser.navigateBrowserPage(targetSessionId, {
             action,
-            url: toOptional(action === 'goto' ? nextUrl : undefined),
+            url: optionalWhen((action === 'goto'), nextUrl),
           })
         )
 
@@ -1148,8 +1148,8 @@ export function useBrowserPageStageActions({
     const targetSessionId = sessionId
 
     const rect = viewportRef.current?.getBoundingClientRect()
-    const width = rect ? Math.round(rect.width) : undefined
-    const height = rect ? Math.round(rect.height) : undefined
+    const width = optionalWhenLazy(rect, () => Math.round(rect!.width))
+    const height = optionalWhenLazy(rect, () => Math.round(rect!.height))
 
     try {
       setIsCapturing(true)

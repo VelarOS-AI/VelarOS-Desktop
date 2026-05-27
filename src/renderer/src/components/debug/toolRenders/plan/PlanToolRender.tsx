@@ -290,15 +290,15 @@ const PlanToolRender = memo(
         statusTone={tone}
         defaultOpen
         showCaret
-        contentMaxHeight={compact ? 360 : undefined}
+        contentMaxHeight={optionalWhenLazy(compact, () => 360)}
         leadingIcon={<ListChecksIcon size={12} className={styles.toolIcon} />}
         title={displayName}
         meta={
-          currentStep ? (
-            <Text className={styles.currentHeaderSummary} title={currentStep.title}>
-              {currentStep.title}
+          optionalWhenLazy(currentStep, () => (
+            <Text className={styles.currentHeaderSummary} title={currentStep!.title}>
+              {currentStep!.title}
             </Text>
-          ) : undefined
+          ))
         }
         subtitle={
           hasError ? (

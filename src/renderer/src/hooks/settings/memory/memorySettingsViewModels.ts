@@ -591,12 +591,10 @@ export function createMemoryRecordDetailProps({
           },
         ],
         sections,
-        tagSection: !memory.tags.isEmpty
-          ? {
+        tagSection: optionalWhenLazy(!memory.tags.isEmpty, () => ({
               label: t('memory.tags'),
               tags: memory.tags,
-            }
-          : undefined,
+            })),
       }
     : null
 

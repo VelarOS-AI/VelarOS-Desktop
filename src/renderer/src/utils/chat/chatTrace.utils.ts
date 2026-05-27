@@ -400,7 +400,7 @@ export function getLatestTraceTurnActivitySummary(
   )
   const label = formatTurnLabel(turn, locale)
   const title = `${label}${translateMessage(locale, 'trace.activityTitleSeparator')}${activitySummary || status.text}`
-  const detail = activitySummary && status.text !== activitySummary ? status.text : undefined
+  const detail = optionalWhen((activitySummary && status.text !== activitySummary), status.text)
 
   return {
     turn,

@@ -173,7 +173,7 @@ function trimToolResultStrings(
 
 function describeSerializationValue(value: unknown): Record<string, unknown> {
   const valueType = isNull(value) ? 'null' : typeof value
-  const constructorName = isObject(value) ? value.constructor?.name : undefined
+  const constructorName = optionalWhen(isObject, value)?.constructor?.name
   return {
     valueType,
     constructorName: toOptional(constructorName),
@@ -219,7 +219,7 @@ function buildSerializationErrorResult(
     reason,
     message,
     ...describeSerializationValue(value),
-    errorName: toOptional(error instanceof Error && error.name ? error.name : undefined),
+    errorName: optionalWhenLazy(error instanceof Error && error.name, () => (error as Error).name),
   }
 }
 
@@ -530,12 +530,10 @@ export function extractSerializationHintsFromToolInput(
   }
 
   const input = toolInput
-  const maxOutputChars = isNumber(input.maxOutputChars) ? input.maxOutputChars : undefined
+  const maxOutputChars = toOptional(numberOrNull(input.maxOutputChars))
   const maxChars = isNumber(input.maxChars)
     ? input.maxChars
-    : isNumber(input.maxBytes)
-      ? input.maxBytes
-      : undefined
+    : toOptional(numberOrNull(input.maxBytes))
 
   if (isPresent(maxOutputChars)) {
     return { maxOutputChars }

@@ -380,7 +380,7 @@ function deriveAgentSurfaceRunPolicy({
     initialActiveToolCategories,
     initialPromptFeatures,
     restoredApprovedCategories,
-    allowedToolCategories: allowedCategories ? [...allowedCategories] : undefined,
+    allowedToolCategories: optionalWhenLazy(allowedCategories, () => [...allowedCategories!]),
     memoryAutonomyEnabled,
     shouldCollectCodingContext:
       profile.contextPolicy.includeCodingSignals &&

@@ -145,7 +145,7 @@ export function useDevConsolePageModel({
     })
   }
   const manualTestPrompts = useMemo(
-    () => (debugFeaturesEnabled ? buildChatManualTestPrompts(t) : undefined),
+    () => (optionalWhenLazy(debugFeaturesEnabled, () => buildChatManualTestPrompts(t))),
     [debugFeaturesEnabled, t]
   )
   const composerSurface = useAgentSurfaceComposer({

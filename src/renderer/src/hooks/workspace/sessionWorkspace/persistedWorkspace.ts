@@ -209,9 +209,7 @@ function loadPersistedWorkspaceMap(): Record<string, PersistedSessionWorkspace> 
           browserSiteUrl,
           browserSiteUrls,
           browserNavigationHistory,
-          browserNavigationHistoryIndex: normalizeBrowserNavigationHistoryIndex(isNumber(workspace?.browserNavigationHistoryIndex)
-              ? workspace.browserNavigationHistoryIndex
-              : undefined,
+          browserNavigationHistoryIndex: normalizeBrowserNavigationHistoryIndex(optionalWhen((isNumber(workspace?.browserNavigationHistoryIndex)), workspace.browserNavigationHistoryIndex),
             browserNavigationHistory
           ),
         } satisfies PersistedSessionWorkspace,

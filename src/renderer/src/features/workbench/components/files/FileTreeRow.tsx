@@ -167,7 +167,7 @@ export function FileTreeRow({
         <Text
           truncate
           className={styles.treeName}
-          data-git-tone={entry.type === 'file' ? gitDecoration?.tone : undefined}
+          data-git-tone={optionalWhen((entry.type === 'file'), gitDecoration?.tone)}
         >
           {entry.name}
         </Text>

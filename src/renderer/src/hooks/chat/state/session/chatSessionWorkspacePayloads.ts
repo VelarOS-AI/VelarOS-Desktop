@@ -337,9 +337,7 @@ export function stripSessionForStorage(session: SessionStorageShape): SessionSto
     const blocks = message.blocks.map(
       (block): ContentBlock => (block.type === 'tool-call' ? stripToolResultBlock(block) : block)
     )
-    const serialized = message.serialized
-      ? sanitizeSerializedMessageToolInputs(message.serialized)
-      : undefined
+    const serialized = optionalWhenLazy(message.serialized, () => sanitizeSerializedMessageToolInputs(message.serialized!))
 
     if (shouldStoreSerializedInWorkspace({ ...message, serialized })) {
       return {
@@ -358,10 +356,10 @@ export function stripSessionForStorage(session: SessionStorageShape): SessionSto
     }
   })
 
-  const turnContexts =
-    'turnContexts' in session &&isArray(session.turnContexts)
-      ? session.turnContexts.map(stripTurnContextForStorage)
-      : undefined
+  const turnContexts = optionalWhenLazy(
+    'turnContexts' in session && isArray((session as ChatSession).turnContexts),
+    () => (session as ChatSession).turnContexts!.map(stripTurnContextForStorage)
+  )
 
   const {
     workerThreads: _workerThreads,

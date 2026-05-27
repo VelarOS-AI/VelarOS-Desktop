@@ -92,7 +92,7 @@ export function BusinessCascadingMenuItem({
       {...(itemProps as ButtonProps)}
       variant={variant}
       size={size}
-      data-selected={selected ? 'true' : undefined}
+      data-selected={optionalWhenLazy(selected, () => 'true')}
     >
       {icon}
       {children ?? <Text className={cn(menu.classes.itemLabel, labelClassName)}>{label}</Text>}
@@ -126,12 +126,10 @@ export function BusinessCascadingSubmenuSection({
   ...props
 }: BusinessCascadingSubmenuSectionProps): ReactElement {
   const panelStyle =
-    submenuWidth || style
-      ? ({
+    optionalWhen((submenuWidth || style), (({
           ...style,
           '--cascading-menu-submenu-width': toOptional(submenuWidth),
-        } as CSSProperties)
-      : undefined
+        } as CSSProperties)))
 
   return (
     <div

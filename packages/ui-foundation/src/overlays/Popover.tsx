@@ -149,12 +149,12 @@ function getPosition(
 
   return {
     left: clamp(left, viewportPadding, ownerWindow.innerWidth - contentWidth - viewportPadding),
-    maxWidth: widthStrategy === 'adaptive' ? maxAvailableWidth : undefined,
+    maxWidth: optionalWhen((widthStrategy === 'adaptive'), maxAvailableWidth),
     minWidth:
-      widthStrategy === 'anchor' || widthStrategy === 'adaptive' ? anchorRect.width : undefined,
+      optionalWhen((widthStrategy === 'anchor' || widthStrategy === 'adaptive'), anchorRect.width),
     position: 'fixed',
     top: clamp(top, viewportPadding, ownerWindow.innerHeight - contentHeight - viewportPadding),
-    width: widthStrategy === 'anchor' ? anchorRect.width : undefined,
+    width: optionalWhen((widthStrategy === 'anchor'), anchorRect.width),
   }
 }
 
@@ -176,9 +176,7 @@ export function Popover({ children, onOpenChange, open }: PopoverProps): ReactEl
 export const PopoverAnchor = forwardRef<HTMLElement, PopoverAnchorProps>(
   ({ asChild = false, children, ...props }, ref): ReactElement => {
     const { setAnchorElement } = usePopoverContext('PopoverAnchor')
-    const childRef = isValidElement(children)
-      ? (children as ReactElement<{ ref?: Ref<HTMLElement> }>).props.ref
-      : undefined
+    const childRef = optionalWhen((isValidElement(children)), (children as ReactElement<{ ref?: Ref<HTMLElement> }>).props.ref)
     const composedRef = useMemo(
       () => composeRefs<HTMLElement>(ref, setAnchorElement),
       [ref, setAnchorElement]

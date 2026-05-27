@@ -42,7 +42,9 @@ export function normalizeWorkspaceCliError(error: unknown): WorkspaceCliError {
   if (workspaceError) {
     return new WorkspaceCliError(workspaceError.reason, workspaceError.message, 1, {
       ...workspaceError.details,
-      suggestedNextAction: toOptional(workspaceError.suggestedNextAction),
+      ...(workspaceError.suggestedNextAction
+        ? { suggestedNextAction: workspaceError.suggestedNextAction }
+        : {}),
     })
   }
   if (error instanceof Error) {

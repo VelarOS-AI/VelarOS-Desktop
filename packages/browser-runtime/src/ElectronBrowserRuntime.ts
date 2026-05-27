@@ -335,9 +335,7 @@ class ElectronBrowserRuntime {
         const imageSize = image.getSize()
         const bytes = image.toPNG()
         const artifactPath = this.resolveScreenshotPath(context.workspaceRoot, options.path)
-        const diff = options.compareWithPrevious
-          ? this.buildScreenshotDiff(sessionId, image, bytes)
-          : undefined
+        const diff = optionalWhenLazy(options.compareWithPrevious, () => this.buildScreenshotDiff(sessionId, image, bytes))
         const modelImage = await this.buildScreenshotModelImage(
           image,
           options.includeModelImage,
@@ -807,7 +805,7 @@ class ElectronBrowserRuntime {
       return null
     }
 
-    const rawMaxElements = isObject(options) ? options.maxElements : undefined
+    const rawMaxElements = optionalWhenLazy(isObject(options), () => (options as BrowserScreenshotElementLabelOptions).maxElements)
     return {
       enabled: true,
       maxElements: this.clampInteger(rawMaxElements, 1, 120, DefaultScreenshotElementLabelLimit),
@@ -1562,7 +1560,7 @@ class ElectronBrowserRuntime {
   }
 
   private readFiniteNumber(value: unknown): number | undefined {
-    return isFiniteNumber(value) ? value : undefined
+    return optionalWhen(isFiniteNumber, value)
   }
 
   private readBoundedString(value: unknown, maxLength: number): Nullable<string> {

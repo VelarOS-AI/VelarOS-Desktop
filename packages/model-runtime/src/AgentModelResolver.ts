@@ -131,9 +131,7 @@ class AgentModelResolver {
                 status: 'selected',
               },
             ],
-        chatModelResolution.didFallback
-          ? `当前聊天模型不可用，已按顺序回退到 ${chatConfig.provider} / ${chatModelResolution.model}`
-          : undefined
+        optionalWhenLazy(chatModelResolution.didFallback, () => `当前聊天模型不可用，已按顺序回退到 ${chatConfig.provider} / ${chatModelResolution.model}`)
       )
     }
 
@@ -196,9 +194,7 @@ class AgentModelResolver {
               status: 'selected',
             },
           ],
-      chatModelResolution.didFallback
-        ? `当前聊天模型不可用，已按顺序回退到 ${chatConfig.provider} / ${chatModelResolution.model}`
-        : undefined
+      optionalWhenLazy(chatModelResolution.didFallback, () => `当前聊天模型不可用，已按顺序回退到 ${chatConfig.provider} / ${chatModelResolution.model}`)
     )
   }
 

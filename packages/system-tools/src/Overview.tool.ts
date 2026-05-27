@@ -82,7 +82,7 @@ const inspectSystemEnvironment: VelaTool<{ commands?: string[] }> = {
   isConcurrencySafe: () => true,
   execute: async ({ commands }, ctx) =>
     // 空数组等同于不指定命令；provider 会返回基础环境和默认检查结果。
-    ctx.system.inspectEnvironment(commands && commands.length > 0 ? commands : undefined),
+    ctx.system.inspectEnvironment(optionalWhen((commands && commands.length > 0), commands)),
 }
 
 // 采样 CPU、内存、磁盘、swap、load average 和 top processes。

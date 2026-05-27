@@ -88,9 +88,7 @@ function parsePluginProfileConfig(value: unknown): SelfIterationTaskPluginProfil
   return stripUndefinedFields({
     enabledPluginIds: normalizePluginIds(enabledSource),
     disabledPluginIds: normalizePluginIds(disabledSource),
-    allowInactivePluginSuggestions: isBoolean(value.allowInactivePluginSuggestions)
-      ? value.allowInactivePluginSuggestions
-      : undefined,
+    allowInactivePluginSuggestions: optionalWhen(isBoolean, value.allowInactivePluginSuggestions),
   })
 }
 

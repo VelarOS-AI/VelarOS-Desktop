@@ -350,7 +350,7 @@ class SystemCommands {
       timedOut: false,
       truncated,
       success: false,
-      backgroundProcess: background ? null : undefined,
+      backgroundProcess: optionalWhenLazy(background, () => null),
       verification: this.commandVerification.summarize(
         command,
         stdout,

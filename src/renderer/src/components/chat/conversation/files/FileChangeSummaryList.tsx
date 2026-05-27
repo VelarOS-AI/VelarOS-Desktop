@@ -592,8 +592,8 @@ export const FileChangeSummaryList = memo(
           expanded={expandedKeys.has(entry.key)}
           formatPathForDisplay={formatPathForDisplay}
           onToggle={() => onToggleEntry(entry.key)}
-          onOpen={onOpenEntry ? () => onOpenEntry(entry) : undefined}
-          onToggleChanges={onToggleEntryChanges ? () => onToggleEntryChanges(entry) : undefined}
+          onOpen={optionalWhenLazy(onOpenEntry, () => () => onOpenEntry!(entry))}
+          onToggleChanges={optionalWhenLazy(onToggleEntryChanges, () => () => onToggleEntryChanges!(entry))}
         />
       ))}
     </div>

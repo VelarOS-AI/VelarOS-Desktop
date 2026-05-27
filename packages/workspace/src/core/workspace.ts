@@ -950,8 +950,8 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
         changedFiles: tx.changedFiles,
         oldRevisions,
         newRevisions,
-        rebasedFiles: toOptional(rebasedFiles.size ? [...rebasedFiles] : undefined),
-        gitTrackedFiles: toOptional(gitTrackedFiles.length > 0 ? gitTrackedFiles : undefined),
+        rebasedFiles: rebasedFiles.size ? [...rebasedFiles] : undefined,
+        gitTrackedFiles: gitTrackedFiles.length > 0 ? gitTrackedFiles : undefined,
       };
       await this.hooks.emit("AfterApplyEdit", this, result);
       this.journal.record({ actor: "system", action: "apply_edit", transactionId: tx.transactionId, outputSummary: tx.changedFiles.join(","), risk: tx.risk });
@@ -1037,7 +1037,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
         status: "rolled_back",
         transactionId: tx.transactionId,
         changedFiles: tx.changedFiles,
-        gitUntrackedFiles: toOptional(gitUntrackedFiles.length > 0 ? gitUntrackedFiles : undefined),
+        gitUntrackedFiles: gitUntrackedFiles.length > 0 ? gitUntrackedFiles : undefined,
       };
       await this.hooks.emit("AfterRollback", this, result);
       this.journal.record({ actor: "system", action: "rollback", transactionId: tx.transactionId, outputSummary: tx.changedFiles.join(",") });

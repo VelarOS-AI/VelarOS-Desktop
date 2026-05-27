@@ -2,6 +2,7 @@ import { logRuntime } from './logger/manager.js'
 import type { GlobalLog } from './logger/types.js'
 import { TypeGuards as velarTypeGuards } from './typeGuards.js'
 import { mapDefined } from './utils/mapDefined.js'
+import { optionalWhen, optionalWhenLazy } from './utils/optionalWhen.js'
 
 declare global {
   var Log: GlobalLog
@@ -74,7 +75,7 @@ type VelarosExtensionsGlobal = typeof globalThis & {
 /**
  * JS 原型链语义化扩展（全局共享）
  *
- * **加载顺序**：先安装 Array / String / Number 原型扩展，再向 `globalThis` 挂载 `Log`、`toNullable`、`toOptional`、`mapDefined`
+ * **加载顺序**：先安装 Array / String / Number 原型扩展，再向 `globalThis` 挂载 `Log`、`toNullable`、`toOptional`、`optionalWhen`、`mapDefined`
  * 与各 type-guard 函数。避免装配阶段里 `Log`（或后续依赖链）用到 `.isEmpty` / `.isBlank` 等时尚未就绪。
  *
  * **`TypeGuards` 命名空间对象不挂 `globalThis`**：需要整包当值传递时请
@@ -290,6 +291,8 @@ if (!velarosGlobal[VelarosExtensionsInstalled]) {
     Log: logRuntime,
     toNullable: toNullableValue,
     toOptional: toOptionalValue,
+    optionalWhen,
+    optionalWhenLazy,
     mapDefined,
   })
 

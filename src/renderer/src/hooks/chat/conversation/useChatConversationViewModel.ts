@@ -95,7 +95,7 @@ export function useChatConversationViewModel({
     [activeWorkspaceRoot, locale, runtime.connectionRetryAttempt, trace, workspaceRoots]
   )
   const streamingAssistantMessage =
-    isStreaming && messages.last?.role === 'assistant' ? messages.last : undefined
+    optionalWhen((isStreaming && messages.last?.role === 'assistant'), messages.last)
   const hasStreamingThinkingBlock = !!streamingAssistantMessage?.blocks.some(
     (block) => block.type === 'thinking'
   )

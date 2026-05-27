@@ -370,7 +370,7 @@ export function CascadingMenu({
     ): CascadingMenuItemProps<T> => ({
       ...options,
       'data-cascading-menu-submenu-trigger': 'true',
-      'data-active': activeSubmenuId === submenuId ? 'true' : undefined,
+      'data-active': optionalWhenLazy((activeSubmenuId === submenuId), () => 'true'),
       'aria-expanded': activeSubmenuId === submenuId,
       onFocus: composeHandler(options.onFocus, (event) =>
         openSubmenuFromTrigger(submenuId, event.currentTarget)
@@ -403,9 +403,7 @@ export function CascadingMenu({
   })
 
   const submenuGridStyle =
-    submenuAlign === 'trigger'
-      ? ({ '--cascading-menu-submenu-trigger-top': `${submenuAnchorTop}px` } as CSSProperties)
-      : undefined
+    optionalWhenLazy((submenuAlign === 'trigger'), () => ({ '--cascading-menu-submenu-trigger-top': `${submenuAnchorTop}px` } as CSSProperties))
 
   return (
     <AnchoredPopover

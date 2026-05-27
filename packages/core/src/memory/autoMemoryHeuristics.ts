@@ -157,7 +157,7 @@ export function analyzeAutoMemoryValue(question: string, answer: string): AutoMe
     shouldAttempt,
     score,
     reasons,
-    skipReason: shouldAttempt ? undefined : 'low-value',
+    skipReason: optionalWhenLazy(!shouldAttempt, () => 'low-value'),
   }
 }
 

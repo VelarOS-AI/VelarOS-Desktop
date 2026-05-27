@@ -83,17 +83,20 @@ function readKernelTransactionDescriptor(result: unknown): Nullable<WorkspaceFil
   }
 
   const changedFiles = Reflect.get(result, 'changedFiles')
-  const firstFromChanged = isArray(changedFiles)
-    ? changedFiles.find((entry): entry is string => isString(entry))
-    : undefined
-
+  const firstFromChanged = optionalWhenLazy(isArray(changedFiles), () =>
+    (changedFiles as unknown[]).find((entry): entry is string => isString(entry))
+  ) as string | undefined
   const patches = Reflect.get(result, 'patches')
-  const firstPatch = isArray(patches)
-    ? patches.find((entry): entry is Record<string, unknown> => !!entry && isObject(entry))
-    : undefined
-  const firstFromPatches = firstPatch && isString(firstPatch.path) ? firstPatch.path : undefined
+  const firstPatch = optionalWhenLazy(isArray(patches), () =>
+    (patches as unknown[]).find(
+      (entry): entry is Record<string, unknown> => !!entry && isObject(entry)
+    )
+  ) as Record<string, unknown> | undefined
+  const firstFromPatches = optionalWhenLazy(firstPatch && isString(firstPatch.path), () =>
+    firstPatch!.path as string
+  )
 
-  const path = firstFromChanged ?? firstFromPatches
+  const path: string | undefined = firstFromChanged ?? firstFromPatches
   if (!path) {
     return null
   }
@@ -368,8 +371,8 @@ const SingleFileChangeToolRender = memo(
       disabled: !diffSummary,
       rolledBack: !!preview?.rolledBack,
       isToggling: isTogglingChange,
-      addedLabel: isLoadingPreview && change?.changeId && !diffSummary ? '+...' : undefined,
-      removedLabel: isLoadingPreview && change?.changeId && !diffSummary ? '-...' : undefined,
+      addedLabel: optionalWhenLazy((isLoadingPreview && change?.changeId && !diffSummary), () => '+...'),
+      removedLabel: optionalWhenLazy((isLoadingPreview && change?.changeId && !diffSummary), () => '-...'),
     }
     const detail = block.error
       ? getErrorMessage(block.error, t('chat.fileChangeErrorFallback'))

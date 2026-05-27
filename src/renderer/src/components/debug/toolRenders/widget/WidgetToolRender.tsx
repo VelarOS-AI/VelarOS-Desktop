@@ -33,7 +33,7 @@ const WidgetToolRender = memo(function WidgetToolRender({
   const initialHeight = clampHeight(readNumber(block.args.height) ?? DEFAULT_WIDGET_HEIGHT)
   const html = useMemo(() => (widgetCode ? buildWidgetHtml(widgetCode) : null), [widgetCode])
   const hasRenderableWidget = !!html && !!widgetCode && !block.error
-  const headerMeta = !hasRenderableWidget && !block.error ? t('chat.widgetLoading') : undefined
+  const headerMeta = optionalWhenLazy((!hasRenderableWidget && !block.error), () => t('chat.widgetLoading'))
 
   return (
     <CollapsibleBlockFrame
@@ -46,7 +46,7 @@ const WidgetToolRender = memo(function WidgetToolRender({
       collapseLabel={t('chat.widgetCollapse')}
       onOpenChange={setIsExpanded}
       actions={
-        hasRenderableWidget ? (
+        optionalWhen(hasRenderableWidget, ((
           <WidgetToolbarSection
             reloadLabel={t('chat.widgetReload')}
             showCode={showCode}
@@ -63,7 +63,7 @@ const WidgetToolRender = memo(function WidgetToolRender({
               setShowCode((value) => !value)
             }}
           />
-        ) : undefined
+        )))
       }
     >
       {block.error ? (

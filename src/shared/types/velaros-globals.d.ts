@@ -14,6 +14,12 @@ type LooseOptional<T> = T | Nullish
 
 declare function toNullable<T>(value: LooseOptional<T>): Nullable<T>
 declare function toOptional<T>(value: LooseOptional<T>): T | undefined
+declare function optionalWhen<T>(
+  guard: (value: unknown) => value is T,
+  value: unknown,
+): T | undefined
+declare function optionalWhen<T>(condition: unknown, value: T): T | undefined
+declare function optionalWhenLazy<T>(condition: unknown, value: () => T): T | undefined
 declare function mapDefined<T, R>(value: T | undefined, map: (value: T) => R): R | undefined
 
 declare function isNull(value: unknown): value is null

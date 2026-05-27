@@ -56,10 +56,8 @@ export function deriveCommitPanelSelectedItem(
   selectedFilePath: Nullable<string>
 ): Nullable<WorkbenchGitChangeItem> {
   return (
-    toNullable((selectedChangePath
-      ? changeItems.find((item) => item.path === selectedChangePath)
-      : undefined) ??
-    (selectedFilePath ? changeItems.find((item) => item.path === selectedFilePath) : undefined) ??
+    toNullable((optionalWhen(selectedChangePath, (changeItems.find((item) => item.path === selectedChangePath)))) ??
+    (optionalWhen(selectedFilePath, (changeItems.find((item) => item.path === selectedFilePath)))) ??
     changeItems[0])
   )
 }

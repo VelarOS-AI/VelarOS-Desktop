@@ -284,7 +284,7 @@ class WorkspaceDomainService {
     const kernel = await this.getKernel()
     const result = await kernel.read({
       path: filePath,
-      range: isPresent(startLine) ? { startLine, endLine } : undefined,
+      range: optionalWhen(isPresent(startLine), { startLine, endLine }),
       maxBytes: maxChars,
     })
     return kernelReadToFileResult(result, filePath)

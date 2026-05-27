@@ -69,7 +69,7 @@ function buildContextDescription(
 ): string {
   const requestDiff = extractChangedValue(
     buildModelRequestPayload(snapshot),
-    previous ? buildModelRequestPayload(previous) : undefined
+    optionalWhenLazy(previous, () => buildModelRequestPayload(previous!))
   )
   const responseDiff = extractChangedValue(snapshot.assistantResponse, previous?.assistantResponse)
 
@@ -110,7 +110,7 @@ function buildContextContent(
   const blocks: ReactNode[] = []
   const requestDiff = extractChangedValue(
     buildModelRequestPayload(snapshot),
-    previous ? buildModelRequestPayload(previous) : undefined
+    optionalWhenLazy(previous, () => buildModelRequestPayload(previous!))
   )
   const responseDiff = extractChangedValue(snapshot.assistantResponse, previous?.assistantResponse)
 
