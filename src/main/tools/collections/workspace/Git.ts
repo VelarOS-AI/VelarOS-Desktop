@@ -1,5 +1,9 @@
 import { z } from 'zod'
 
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '../../ToolDescription'
+
 import { isGitToolAvailable, runWithDirectory } from './Helpers'
 import type { VelaTool } from './Types'
 
@@ -10,10 +14,13 @@ import type { VelaTool } from './Types'
 
 /** 获取 Git 工作树状态。 */
 const gitStatus: VelaTool<{ cwd?: string }> = {
-  description:
-    '返回当前工作区的 Git 状态：当前分支、追踪信息、是否 clean。\n' +
-    '用它当：需要确认当前分支名称或工作区是否干净，而不需要查看具体 diff 内容时。\n' +
-    '不用它当：需要查看具体改了什么 → git_diff；需要 git log/show → velaros_workspace_run_command。',
+  description: toolDescription({
+    categoryId: 'workspace-inspect',
+    description:
+      '返回当前工作区的 Git 状态：当前分支、追踪信息、是否 clean。\n' +
+      '用它当：需要确认当前分支名称或工作区是否干净，而不需要查看具体 diff 内容时。\n' +
+      '不用它当：需要查看具体改了什么 → git_diff；需要 git log/show → velaros_workspace_run_command。',
+  }),
   schema: z.object({
     cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
   }),
@@ -48,8 +55,11 @@ const gitDiff: VelaTool<{
   path?: string
   maxChars?: number
 }> = {
-  description:
-    '显示整个工作区或指定路径的 Git diff。如果设置 staged=true，则检查暂存区而不是工作树。',
+  description: toolDescription({
+    categoryId: 'workspace-inspect',
+    description:
+      '显示整个工作区或指定路径的 Git diff。如果设置 staged=true，则检查暂存区而不是工作树。',
+  }),
   schema: z.object({
     cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
     staged: z.boolean().optional().describe('是否读取暂存区 diff，而不是工作树 diff'),

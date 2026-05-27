@@ -52,6 +52,33 @@ const DEFAULT_DEV_ENVIRONMENT_SECTIONS: DevEnvironmentSection[] = [
   'nextStep',
 ]
 
+// 项目发现/扫描工具共用的根目录、深度、黑名单与缓存刷新参数。
+const projectDiscoveryScanBaseSchema = {
+  rootPaths: z
+    .array(z.string().min(1))
+    .max(20)
+    .optional()
+    .describe('可选的扫描根目录列表；省略时默认扫描常见开发目录'),
+  maxDepth: z
+    .number()
+    .int()
+    .min(0)
+    .max(12)
+    .optional()
+    .describe('从扫描根目录向下递归的最大深度'),
+  excludeNames: z
+    .array(z.string().min(1))
+    .max(40)
+    .optional()
+    .describe('可选的目录名黑名单；这些目录会在扫描时被直接跳过'),
+  refresh: z.boolean().optional().describe('是否忽略短时缓存并强制重新扫描'),
+}
+
+/** 项目发现类工具的可选结果上限；不同工具可传入各自的 describe 文案。 */
+function optionalProjectDiscoveryLimit(description: string) {
+  return z.number().int().positive().max(100).optional().describe(description)
+}
+
 // 全局搜索工具共用的基础 schema；路径搜索和内容搜索都会复用这些过滤条件。
 const globalSearchBaseSchema = {
   query: z
@@ -222,7 +249,9 @@ export {
   filterDevEnvironmentSummary,
   filterProjectContextSummary,
   globalSearchBaseSchema,
+  optionalProjectDiscoveryLimit,
   projectContextIncludeSchema,
+  projectDiscoveryScanBaseSchema,
   refineContentSearchInput,
 }
 export type { DevEnvironmentSection, ProjectContextInclude }

@@ -1,5 +1,8 @@
 import { z } from 'zod'
 
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '../../ToolDescription'
 import type { VelaTool } from '../../ToolTypes'
 
 import { normalizeSnippet, truncateText } from './Helpers'
@@ -155,9 +158,12 @@ function sanitizeSearchResults(
 
 /** 搜索网页并返回带 source_id 的紧凑结果。 */
 const webSearch: VelaTool<WebSearchInput> = {
-  description:
-    'Search the web through the configured AirJelly or Tavily provider and return a compact result list for sources, links, and current facts. ' +
-    'Returns source_id for each result; call web_read(source_id) when a snippet is not enough.',
+  description: toolDescription({
+    categoryId: 'web',
+    description:
+      'Search the web through the configured AirJelly or Tavily provider and return a compact result list for sources, links, and current facts. ' +
+      'Returns source_id for each result; call web_read(source_id) when a snippet is not enough.',
+  }),
   schema: z.object({
     query: z.string().min(1).max(500).describe('Search query.'),
     max_results: z
@@ -176,7 +182,7 @@ const webSearch: VelaTool<WebSearchInput> = {
     pruneSourceCache()
 
     const autoCount = decideSearchResultCount(query)
-    const hintedCount =isNumber(max_results) ? Math.max(1, Math.floor(max_results)) : autoCount
+    const hintedCount = isNumber(max_results) ? Math.max(1, Math.floor(max_results)) : autoCount
     const limit = Math.min(WebSearchMaxResultsHardLimit, Math.max(1, hintedCount))
 
     try {
@@ -230,9 +236,12 @@ const webSearch: VelaTool<WebSearchInput> = {
 
 /** 读取 web_search 缓存 source 的下一段正文。 */
 const webRead: VelaTool<WebReadInput> = {
-  description:
-    'Read fuller content for a source previously returned by web_search. ' +
-    'Call repeatedly with the same source_id while has_more is true.',
+  description: toolDescription({
+    categoryId: 'web',
+    description:
+      'Read fuller content for a source previously returned by web_search. ' +
+      'Call repeatedly with the same source_id while has_more is true.',
+  }),
   schema: z.object({
     source_id: z.string().min(1).max(80).describe('source_id returned by web_search.'),
   }),

@@ -23,16 +23,51 @@ const schema = (
 const CommitEditFinalizerCheckIds = new Set(['external.prettier', 'external.eslint'])
 const CommitEditNoDefaultValidatorCheck = '__velaros_commit_edit_no_default_finalizers__'
 
-const WorkspaceInspectProtocolDescription = [
-  'Required protocol:',
-  '- Follow list_files/search -> file_stat/read(bounded) -> resolve_target -> build_evidence; do not jump to whole-file reads.',
-  '- list_files/search locate candidates; file_stat returns lightweight metadata; read must be bounded by range, maxBytes, or maxChars.',
-  '- resolve_target produces revision-stable targetId; build_evidence produces nearby context, revision, citation, and EvidencePack.',
-  '- If evidence is weak or conflicting, rewrite the query, narrow filters, or read adjacent bounded ranges before answering or editing.',
-].join('\n')
+interface StructuredToolDescriptionSpec {
+  description: string
+  suitable?: string[]
+  forbidden?: string[]
+  usage?: string[]
+  examples?: string[]
+  protocol?: string[]
+  notes?: string[]
+}
 
-function withWorkspaceInspectProtocol(description: string): string {
-  return `${description}\n\n${WorkspaceInspectProtocolDescription}`
+function renderToolDescription(spec: StructuredToolDescriptionSpec): string {
+  const section = (title: string, items: string[] | undefined) => {
+    const normalizedItems = (items ?? []).map((item) => item.trim()).filter(Boolean)
+    return normalizedItems.length
+      ? `${title}：\n${normalizedItems.map((item) => `- ${item}`).join('\n')}`
+      : null
+  }
+
+  return [
+    `描述：${spec.description.trim()}`,
+    section('适合', spec.suitable),
+    section('禁止', spec.forbidden),
+    ...(spec.protocol?.length ? [section('强制流程', spec.protocol)] : []),
+    section('用法', spec.usage),
+    section('示例', spec.examples),
+    ...(spec.notes?.length ? [section('注意', spec.notes)] : []),
+  ]
+    .filter((section): section is string => Boolean(section))
+    .join('\n\n')
+}
+
+const WorkspaceInspectProtocol = [
+  'list_files/search -> file_stat/read(bounded) -> resolve_target -> build_evidence。',
+  'list_files/search 只负责定位候选；file_stat 只取轻量 metadata；read 必须按 range、maxBytes 或 maxChars 有界。',
+  'resolve_target 产生带 revision 的 targetId；build_evidence 产生目标附近上下文、revision、citation 与 EvidencePack。',
+  '证据不足、低置信或互相矛盾时，改写 query、收窄 filter 或读取相邻 bounded range 后再回答或编辑。',
+]
+
+function workspaceInspectDescription(
+  spec: Omit<StructuredToolDescriptionSpec, 'protocol'> & { protocol?: string[] }
+): string {
+  return renderToolDescription({
+    ...spec,
+    protocol: [...WorkspaceInspectProtocol, ...(spec.protocol ?? [])],
+  })
 }
 
 async function resolveCommitValidationChecks(
@@ -120,9 +155,14 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
     },
     {
       name: 'velaros_workspace_read',
-      description: withWorkspaceInspectProtocol(
-        '读取磁盘文件内容并附带 snapshot.revision 供稳定编辑。单文件用 path，批量用 paths；必须设置 range.maxBytes/maxChars 等上界。'
-      ),
+      description: workspaceInspectDescription({
+        description:
+          '读取磁盘文件内容并附带 snapshot.revision 供稳定编辑。单文件用 path，批量用 paths；必须设置 range.maxBytes/maxChars 等上界。',
+        suitable: ['需要读取已定位文件的有界正文窗口。', '编辑前需要取得最新 revision。'],
+        forbidden: ['不要用于路径发现或正文搜索。', '不要无界读取整文件。'],
+        usage: ['传 path 或 paths，并设置 range、maxBytes 或 maxChars。'],
+        examples: ['读取 src/app.ts 前 120 行并保留 snapshot.revision。'],
+      }),
       inputSchema: schema({
         path: { type: 'string', description: '读单文件时的相对路径' },
         paths: {
@@ -139,17 +179,27 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
     },
     {
       name: 'velaros_workspace_file_stat',
-      description: withWorkspaceInspectProtocol(
-        'Get lightweight metadata for one workspace path before reading content: type, size, line count when cheap, revision, and a recommended bounded read range.'
-      ),
+      description: workspaceInspectDescription({
+        description:
+          'Get lightweight metadata for one workspace path before reading content: type, size, line count when cheap, revision, and a recommended bounded read range.',
+        suitable: ['未知文件大小、类型、行数或 revision 时先检查。'],
+        forbidden: ['不要用它获取正文。', '不要用它做正文搜索。'],
+        usage: ['传相对 path；有 recommendedRead 时作为后续 read 的起点。'],
+        examples: ['检查 src/app.ts 的 sizeBytes、lineCount 和 recommendedRead。'],
+      }),
       inputSchema: schema({ path: { type: 'string' } }, ['path']),
       execute: (input) => workspace.stat(input),
     },
     {
       name: 'velaros_workspace_list_files',
-      description: withWorkspaceInspectProtocol(
-        '在工作区根下列目录或按文件名/glob 发现路径。查找 pages/、路由等目录时请配合过滤与 maxDepth；不要用正文搜索代替路径发现。'
-      ),
+      description: workspaceInspectDescription({
+        description:
+          '在工作区根下列目录或按文件名/glob 发现路径。查找 pages/、路由等目录时请配合过滤与 maxDepth；不要用正文搜索代替路径发现。',
+        suitable: ['需要按文件名、目录名、glob 或扩展名发现路径。'],
+        forbidden: ['不要用它搜索文件正文。', '不要递归遍历时省略限制。'],
+        usage: ['用 path、recursive、maxDepth、maxFiles 和 include/exclude 控制范围。'],
+        examples: ['查找 pages 目录或 **/*.test.ts 文件候选。'],
+      }),
       inputSchema: schema({
         path: { type: 'string' },
         include: { type: 'array', items: { type: 'string' } },
@@ -163,9 +213,14 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
     },
     {
       name: 'velaros_workspace_search',
-      description: withWorkspaceInspectProtocol(
-        '在文件正文内搜索字面量或正则（ripgrep/适配器）。不能按目录路径名发现文件夹；路径形关键词在别名较多的仓库易空结果。按文件名或文件夹名发现请使用路径列出与过滤接口。'
-      ),
+      description: workspaceInspectDescription({
+        description:
+          '在文件正文内搜索字面量或正则（ripgrep/适配器）。不能按目录路径名发现文件夹；路径形关键词在别名较多的仓库易空结果。按文件名或文件夹名发现请使用路径列出与过滤接口。',
+        suitable: ['需要定位真实出现在文件内容里的字符串、符号片段或正则。'],
+        forbidden: ['不要用路径片段当正文查询。', '不要在整仓库运行过宽正则。'],
+        usage: ['用 query 搜正文，并用 root/include/exclude/maxResults 收窄候选。'],
+        examples: ['搜索 function normalizePath 或某个 import 来源。'],
+      }),
       inputSchema: schema(
         {
           query: { type: 'string' },
@@ -184,15 +239,26 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
     },
     {
       name: 'velaros_workspace_symbols',
-      description: withWorkspaceInspectProtocol('列出单文件中由适配器抽取的符号列表。'),
+      description: workspaceInspectDescription({
+        description: '列出单文件中由适配器抽取的符号列表。',
+        suitable: ['需要按函数、类、变量或类型名定位目标。'],
+        forbidden: ['不要用它跨文件搜索正文。', '无符号适配器时改用 search/read。'],
+        usage: ['传相对 path，根据返回 name/kind/container 继续 resolve_target。'],
+        examples: ['列出 src/config.ts 中的 parseConfig 符号。'],
+      }),
       inputSchema: schema({ path: { type: 'string' } }, ['path']),
       execute: (input: { path: string }) => workspace.listSymbols(input.path),
     },
     {
       name: 'velaros_workspace_resolve_target',
-      description: withWorkspaceInspectProtocol(
-        '将用户或模型给出的目标解析为带版本的 targetId；编辑应优先用 targetId 而非裸行号。'
-      ),
+      description: workspaceInspectDescription({
+        description:
+          '将用户或模型给出的目标解析为带版本的 targetId；编辑应优先用 targetId 而非裸行号。',
+        suitable: ['需要把符号、文本锚点或行范围变成稳定目标。'],
+        forbidden: ['不要用它发现文件路径或搜索正文全集。', '不要沿用旧 revision 的 targetId。'],
+        usage: ['传 path 和 target；expectedMatches 可要求唯一匹配。'],
+        examples: ['用 symbol name="runWithLease" 解析唯一 targetId。'],
+      }),
       inputSchema: schema(
         {
           path: { type: 'string' },
@@ -205,9 +271,14 @@ export function createAgentTools(workspace: WorkspaceKernel): AgentToolDefinitio
     },
     {
       name: 'velaros_workspace_build_evidence',
-      description: withWorkspaceInspectProtocol(
-        'Build a compact EvidencePack after list/search/read/resolve_target. Use targetId or path+range with include.currentWindow to capture nearby context, revision, and citation.'
-      ),
+      description: workspaceInspectDescription({
+        description:
+          'Build a compact EvidencePack after list/search/read/resolve_target. Use targetId or path+range with include.currentWindow to capture nearby context, revision, and citation.',
+        suitable: ['复杂补丁、综合回答或编辑前需要紧凑且可追溯的证据包。'],
+        forbidden: ['不要把它当完整文件读取。', '不要用过宽范围制造低信号 EvidencePack。'],
+        usage: ['优先传 targetId；没有 targetId 时传 path+range 和 include.currentWindow。'],
+        examples: ['targetId + currentWindow 读取目标前后窗口并生成 EvidencePack。'],
+      }),
       inputSchema: schema({
         task: {
           type: 'object',

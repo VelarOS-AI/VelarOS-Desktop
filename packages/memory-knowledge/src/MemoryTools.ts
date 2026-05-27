@@ -1,7 +1,15 @@
 import { z } from 'zod'
 
 import { MemoryKinds } from '@velaros/core/constants/storage'
-import type { MemoryKind, MemoryRecord, MemorySearchResult, MemoryUpsertInput } from '@velaros/core/types'
+import type {
+  MemoryKind,
+  MemoryRecord,
+  MemorySearchResult,
+  MemoryUpsertInput,
+} from '@velaros/core/types'
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '@velaros/core/utils/ToolDescription'
 
 import { MemoryReadCapability, MemoryWriteCapability } from './Capabilities'
 import type { VelaTool } from './Types'
@@ -28,20 +36,18 @@ function buildSessionMemoryMetadata(
   return {
     ...metadata,
     // 如果调用方已经传了有效 sessionId，就尊重调用方；否则填当前 session。
-    sessionId:isNonBlankString(metadata?.sessionId)
-        ? metadata.sessionId
-        : normalizedSessionId,
+    sessionId: isNonBlankString(metadata?.sessionId) ? metadata.sessionId : normalizedSessionId,
     // sourceSessionId 用于保留最初产生这条记忆的会话。
-    sourceSessionId:isNonBlankString(metadata?.sourceSessionId)
-        ? metadata.sourceSessionId
-        : normalizedSessionId,
+    sourceSessionId: isNonBlankString(metadata?.sourceSessionId)
+      ? metadata.sourceSessionId
+      : normalizedSessionId,
   }
 }
 
 const AutoMergeCandidateLimit = 6
 const AutoMergeConfidenceThreshold = 0.82
 
-interface SaveMemoryInput extends Record<string, unknown> {
+export interface SaveMemoryInput extends Record<string, unknown> {
   kind: MemoryKind
   title: string
   summary?: string
@@ -55,7 +61,7 @@ interface SaveMemoryInput extends Record<string, unknown> {
   upsertByTitle?: boolean
 }
 
-interface SearchMemoriesInput extends Record<string, unknown> {
+export interface SearchMemoriesInput extends Record<string, unknown> {
   query: string
   kinds?: MemoryKind[]
   limit?: number
@@ -64,7 +70,7 @@ interface SearchMemoriesInput extends Record<string, unknown> {
   taskKey?: string
 }
 
-interface ArchiveMemoryInput extends Record<string, unknown> {
+export interface ArchiveMemoryInput extends Record<string, unknown> {
   id: string
   reason?: string
 }
@@ -83,10 +89,7 @@ interface MemoryScope {
 
 type MemoryToolContext = Parameters<VelaTool<SaveMemoryInput>['execute']>[1]
 
-function readStringMetadata(
-  metadata: Record<string, unknown> | undefined,
-  key: string
-): string {
+function readStringMetadata(metadata: Record<string, unknown> | undefined, key: string): string {
   const value = metadata?.[key]
   return trimmedStringOrEmpty(value)
 }
@@ -166,12 +169,7 @@ function ensureMemoryScopeCompatible(existing: MemoryRecord, scope: MemoryScope)
 }
 
 function buildMemorySearchQuery(input: SaveMemoryInput): string {
-  return [
-    input.title,
-    input.summary,
-    input.tags?.join(' '),
-    input.content.slice(0, 900),
-  ]
+  return [input.title, input.summary, input.tags?.join(' '), input.content.slice(0, 900)]
     .filter((part): part is string => !!part && !part.isBlank)
     .join('\n')
     .slice(0, 1_200)
@@ -406,9 +404,9 @@ function mergeMemoryMetadata(
   return {
     ...existingMetadata,
     ...incomingMetadata,
-    sourceSessionId:isNonBlankString(existingSourceSessionId)
-        ? existingSourceSessionId
-        : incomingSourceSessionId,
+    sourceSessionId: isNonBlankString(existingSourceSessionId)
+      ? existingSourceSessionId
+      : incomingSourceSessionId,
     lastMergedSessionId: sessionId,
     lastMergedAt: Date.now(),
   }
@@ -513,13 +511,16 @@ async function resolveMemoryMergeDecision(
 }
 
 const saveMemory: VelaTool<SaveMemoryInput> = {
-  description:
-    '把可长期复用的信息保存到记忆中。' +
-    '适用于稳定的用户偏好、项目事实、决策、纠错和任务上下文。' +
-    '不要保存无意义寒暄或一次性填充内容。' +
-    '保存前必须先考虑是否已有相关记忆：优先用 search_memories 查找同主题记忆，并在本工具传 mergeWithMemoryId 合并。' +
-    '即使未传 mergeWithMemoryId，本工具也会自动搜索高置信候选并合并，避免堆积重复记忆。' +
-    '如需覆盖同 kind+title 的已有记忆，仍可传 upsertByTitle=true。',
+  description: toolDescription({
+    categoryId: 'memory',
+    description:
+      '把可长期复用的信息保存到记忆中。' +
+      '适用于稳定的用户偏好、项目事实、决策、纠错和任务上下文。' +
+      '不要保存无意义寒暄或一次性填充内容。' +
+      '保存前必须先考虑是否已有相关记忆：优先用 search_memories 查找同主题记忆，并在本工具传 mergeWithMemoryId 合并。' +
+      '即使未传 mergeWithMemoryId，本工具也会自动搜索高置信候选并合并，避免堆积重复记忆。' +
+      '如需覆盖同 kind+title 的已有记忆，仍可传 upsertByTitle=true。',
+  }),
   schema: z.object({
     kind: memoryKindSchema.describe('记忆类型：session、user、project 或 task'),
     title: z.string().min(1).describe('记忆的简短标题'),
@@ -547,9 +548,7 @@ const saveMemory: VelaTool<SaveMemoryInput> = {
     upsertByTitle: z
       .boolean()
       .optional()
-      .describe(
-        '兼容旧流程：为 true 时若已存在相同 kind+title 的记忆则合并更新；默认 false'
-      ),
+      .describe('兼容旧流程：为 true 时若已存在相同 kind+title 的记忆则合并更新；默认 false'),
   }),
   permissions: ['memory:write'],
   capabilities: MemoryWriteCapability,
@@ -581,23 +580,26 @@ const saveMemory: VelaTool<SaveMemoryInput> = {
       saved: true,
       action: decision?.action ?? 'created',
       searchedBeforeWrite: searched,
-      mergedMemoryId: (toNullable(decision?.existing.id)),
-      mergeReason: (toNullable(decision?.reason)),
-      mergeConfidence: (toNullable(decision?.confidence)),
+      mergedMemoryId: toNullable(decision?.existing.id),
+      mergeReason: toNullable(decision?.reason),
+      mergeConfidence: toNullable(decision?.confidence),
       relatedCandidates: candidates.slice(0, 3).map(compactRelatedMemory),
-      workspaceRoot: (toNullable(scope.workspaceRoot)),
-      taskKey: (toNullable(scope.taskKey)),
+      workspaceRoot: toNullable(scope.workspaceRoot),
+      taskKey: toNullable(scope.taskKey),
       memory,
     }
   },
 }
 
 const searchMemories: VelaTool<SearchMemoriesInput> = {
-  description:
-    '按语义和文本相关性搜索已保存的记忆。' +
-    '当答案可能已经在记忆里时，先用它搜索，不要直接再次询问用户。' +
-    '记忆积累后可能存在过期条目，需要只召回近期记忆时可传 createdAfter 过滤。' +
-    '检索项目或任务记忆时应传 workspaceRoot；若只检索 project/task 且省略 workspaceRoot，会默认使用当前激活工作区。',
+  description: toolDescription({
+    categoryId: 'memory',
+    description:
+      '按语义和文本相关性搜索已保存的记忆。' +
+      '当答案可能已经在记忆里时，先用它搜索，不要直接再次询问用户。' +
+      '记忆积累后可能存在过期条目，需要只召回近期记忆时可传 createdAfter 过滤。' +
+      '检索项目或任务记忆时应传 workspaceRoot；若只检索 project/task 且省略 workspaceRoot，会默认使用当前激活工作区。',
+  }),
   schema: z.object({
     query: z.string().min(1).describe('描述你想召回哪条记忆的搜索语句'),
     kinds: z.array(memoryKindSchema).optional().describe('用于限制范围的可选记忆类型'),
@@ -631,17 +633,20 @@ const searchMemories: VelaTool<SearchMemoriesInput> = {
     })
     return {
       count: results.length,
-      workspaceRoot: (toNullable(scope.workspaceRoot)),
-      taskKey: (toNullable(scope.taskKey)),
+      workspaceRoot: toNullable(scope.workspaceRoot),
+      taskKey: toNullable(scope.taskKey),
       results,
     }
   },
 }
 
 const getMemory: VelaTool<{ id: string }> = {
-  description:
-    '按精确 id 获取单条记忆。' +
-    '当 search_memories 返回候选后，如果你需要完整记录，就使用这个工具。',
+  description: toolDescription({
+    categoryId: 'memory',
+    description:
+      '按精确 id 获取单条记忆。' +
+      '当 search_memories 返回候选后，如果你需要完整记录，就使用这个工具。',
+  }),
   schema: z.object({
     id: z.string().min(1).describe('精确的记忆 id'),
   }),
@@ -660,10 +665,13 @@ const getMemory: VelaTool<{ id: string }> = {
 }
 
 const archiveMemory: VelaTool<ArchiveMemoryInput> = {
-  description:
-    '把一条记忆归档，作为模型侧的“删除”语义。' +
-    '这是软删除：归档后默认不可见，不参与搜索、召回、画像或自动上下文。' +
-    '不要把归档描述成真删除；真正删除只能由用户在记忆管理页面手动执行。',
+  description: toolDescription({
+    categoryId: 'memory',
+    description:
+      '把一条记忆归档，作为模型侧的“删除”语义。' +
+      '这是软删除：归档后默认不可见，不参与搜索、召回、画像或自动上下文。' +
+      '不要把归档描述成真删除；真正删除只能由用户在记忆管理页面手动执行。',
+  }),
   schema: z.object({
     id: z.string().min(1).describe('要归档的记忆 id。'),
     reason: z.string().max(500).optional().describe('可选归档原因，仅用于本次工具结果说明。'),

@@ -1,9 +1,9 @@
+import { getToolCategoriesForPromptFeatures } from '@velaros/core/constants/promptFeatures'
 import {
   DefaultEnabledToolCategories,
   WorkspaceBundleMemberIds,
 } from '@velaros/core/constants/toolCategories'
 
-import { getToolCategoriesForPromptFeatures } from '@velaros/core/constants/promptFeatures'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
@@ -85,11 +85,18 @@ interface DeriveSurfaceRunPolicyInput {
 
 interface DerivedAgentSurfaceRunPolicy {
   initialToolCategories: ToolCategoryId[]
+  initialActiveToolCategories: ToolCategoryId[]
   initialPromptFeatures: ChatPromptFeatureId[]
   restoredApprovedCategories: ToolCategoryId[]
   allowedToolCategories?: ToolCategoryId[]
   memoryAutonomyEnabled: boolean
   shouldCollectCodingContext: boolean
+}
+
+interface ActivateToolCategoriesForTurnIntentInput {
+  activeCategories: readonly ToolCategoryId[]
+  enabledCategories: readonly ToolCategoryId[]
+  userText: string
 }
 
 const ChatLikeToolPolicy: AgentSurfaceToolPolicy = {
@@ -116,6 +123,10 @@ const ChatLikeMemoryPolicy: AgentSurfaceMemoryPolicy = {
 const ChatLikeModelPolicy: AgentSurfaceModelPolicy = {
   allowTeamMode: true,
   allowOrchestratorMode: true,
+}
+
+function filterActiveWorkspaceCategories(categoryId: ToolCategoryId): boolean {
+  return categoryId !== 'workspace-edit' && categoryId !== 'workspace-execute'
 }
 
 const AgentSurfaceProfiles: Record<AgentSurfaceId, AgentSurfaceProfile> = {
@@ -270,6 +281,43 @@ function isCategoryAllowed(
   return !allowedCategories || allowedCategories.includes(categoryId)
 }
 
+const WorkspaceEditIntentPattern =
+  /修复|修改|改一下|实现|新增|添加|删除|重构|落地|补上|恢复|写入|编辑|fix|change|modify|implement|add|delete|refactor|patch/i
+
+const WorkspaceExecuteIntentPattern =
+  /运行|测试|验证|构建|启动|执行|跑一下|run|test|verify|build|start|execute|lint|typecheck/i
+
+function addActiveCategoryIfEnabled(
+  categories: Set<ToolCategoryId>,
+  enabledCategories: ReadonlySet<ToolCategoryId>,
+  categoryId: ToolCategoryId
+): void {
+  if (enabledCategories.has(categoryId)) {
+    categories.add(categoryId)
+  }
+}
+
+function activateToolCategoriesForTurnIntent({
+  activeCategories,
+  enabledCategories,
+  userText,
+}: ActivateToolCategoriesForTurnIntentInput): ToolCategoryId[] {
+  const enabledSet = new Set(enabledCategories)
+  const categories = new Set<ToolCategoryId>(
+    activeCategories.filter((categoryId) => enabledSet.has(categoryId))
+  )
+  const normalizedText = userText.trim()
+
+  if (WorkspaceEditIntentPattern.test(normalizedText)) {
+    addActiveCategoryIfEnabled(categories, enabledSet, 'workspace-edit')
+  }
+  if (WorkspaceExecuteIntentPattern.test(normalizedText)) {
+    addActiveCategoryIfEnabled(categories, enabledSet, 'workspace-execute')
+  }
+
+  return [...categories]
+}
+
 function deriveAgentSurfaceRunPolicy({
   profile,
   hasProjectWorkspace,
@@ -306,9 +354,30 @@ function deriveAgentSurfaceRunPolicy({
       ...restoredApprovedCategories,
     ].filter((categoryId) => isCategoryAllowed(categoryId, allowedCategories))
   )
+  const initialActiveToolCategories = uniqueToolCategories(
+    [
+      ...profile.toolPolicy.baseCategories.filter(filterActiveWorkspaceCategories),
+      ...(profile.toolPolicy.includeWorkspaceBundleWhenActive && hasProjectWorkspace
+        ? (['workspace-inspect'] as const)
+        : []),
+      ...(profile.toolPolicy.includeMemoryWhenAutoEnabled && memoryAutonomyEnabled
+        ? (['memory'] as const)
+        : []),
+      ...(profile.toolPolicy.includePromptFeatureCategories
+        ? getToolCategoriesForPromptFeatures(initialPromptFeatures).filter(
+            filterActiveWorkspaceCategories
+          )
+        : []),
+    ].filter(
+      (categoryId) =>
+        isCategoryAllowed(categoryId, allowedCategories) &&
+        initialToolCategories.includes(categoryId)
+    )
+  )
 
   return {
     initialToolCategories,
+    initialActiveToolCategories,
     initialPromptFeatures,
     restoredApprovedCategories,
     allowedToolCategories: allowedCategories ? [...allowedCategories] : undefined,
@@ -338,6 +407,7 @@ class AgentSurfaceRegistry {
 }
 
 export {
+  activateToolCategoriesForTurnIntent,
   type AgentSurfaceProfile,
   AgentSurfaceRegistry,
   type DerivedAgentSurfaceRunPolicy,

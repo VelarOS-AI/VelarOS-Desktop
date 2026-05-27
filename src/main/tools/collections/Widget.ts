@@ -2,13 +2,13 @@ import { z } from 'zod'
 
 import { AppError } from '@shared/error'
 
+import {
+  structureToolDescriptionForModel as toolDescription,
+  structureToolDescriptionsForCategory,
+} from '../ToolDescription'
 import type { VelaTool } from '../ToolTypes'
 
-import {
-  getGuidelines,
-  type GuidelineModule,
-  GuidelineModules,
-} from './WidgetGuidelines'
+import { getGuidelines, type GuidelineModule, GuidelineModules } from './WidgetGuidelines'
 
 /** visualize_read_me 支持的模块枚举。 */
 const guidelineModuleSchema = z.enum(GuidelineModules)
@@ -40,10 +40,13 @@ type ShowWidgetInput = {
 
 /** 返回 show_widget 设计/实现指南的内部准备工具。 */
 const visualizeReadMe: VelaTool<VisualizeReadMeInput> = {
-  description:
-    'Returns design and implementation guidelines for show_widget. ' +
-    'Call once before the first show_widget call in a conversation. ' +
-    'This is an internal setup step; do not mention it to the user.',
+  description: toolDescription({
+    categoryId: 'general',
+    description:
+      'Returns design and implementation guidelines for show_widget. ' +
+      'Call once before the first show_widget call in a conversation. ' +
+      'This is an internal setup step; do not mention it to the user.',
+  }),
   schema: z.object({
     modules: z
       .array(guidelineModuleSchema)
@@ -62,11 +65,14 @@ const visualizeReadMe: VelaTool<VisualizeReadMeInput> = {
 
 /** 在对话中渲染一个 sandboxed widget。 */
 const showWidget: VelaTool<ShowWidgetInput> = {
-  description:
-    'Show visual content inline in the conversation: SVG graphics, diagrams, charts, dashboards, forms, calculators, games, canvas demos, or interactive HTML widgets. ' +
-    'The widget is rendered in a sandboxed iframe with CSS/JS support and CDN access for cdnjs.cloudflare.com, esm.sh, cdn.jsdelivr.net, and unpkg.com. ' +
-    'HTML widgets may call sendPrompt(text) on clicks so the user can request a follow-up turn that renders a more specific widget. ' +
-    'IMPORTANT: call visualize_read_me once before the first show_widget call.',
+  description: toolDescription({
+    categoryId: 'general',
+    description:
+      'Show visual content inline in the conversation: SVG graphics, diagrams, charts, dashboards, forms, calculators, games, canvas demos, or interactive HTML widgets. ' +
+      'The widget is rendered in a sandboxed iframe with CSS/JS support and CDN access for cdnjs.cloudflare.com, esm.sh, cdn.jsdelivr.net, and unpkg.com. ' +
+      'HTML widgets may call sendPrompt(text) on clicks so the user can request a follow-up turn that renders a more specific widget. ' +
+      'IMPORTANT: call visualize_read_me once before the first show_widget call.',
+  }),
   schema: z.object({
     i_have_seen_read_me: z
       .boolean()
@@ -124,7 +130,7 @@ const showWidget: VelaTool<ShowWidgetInput> = {
       // title 用 snake_case，这里替换下划线得到用户可读形式；display_title 已是
       // 本地化文案，保留原样以免误改用户提供的标题。
       title: title.replaceAll('_', ' '),
-      displayTitle: (toNullable(display_title)),
+      displayTitle: toNullable(display_title),
       width: width ?? 800,
       height: height ?? 400,
     }
@@ -132,7 +138,9 @@ const showWidget: VelaTool<ShowWidgetInput> = {
 }
 
 /** general 类别下的 widget 工具集合。 */
-export const widgetTools = {
+const rawWidgetTools = {
   visualize_read_me: visualizeReadMe,
   show_widget: showWidget,
 }
+
+export const widgetTools = structureToolDescriptionsForCategory(rawWidgetTools, 'general')

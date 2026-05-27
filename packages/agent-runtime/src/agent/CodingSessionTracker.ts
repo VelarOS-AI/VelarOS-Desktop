@@ -60,6 +60,7 @@ interface CodingSessionTrackerOptions {
   normalizeWorkspaceRelativePath?: LooseOptional<(raw: string) => LooseOptional<string>>
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId
+  activeToolCategories?: ToolCategoryId[]
 }
 
 function normalizeWorkspaceRelativePathForTracker(raw: string): LooseOptional<string> {
@@ -112,7 +113,9 @@ class CodingSessionTracker {
   private consecutiveVerificationFailures = 0
   private readonly passedVerificationFingerprintsByVersion = new Map<number, Set<string>>()
   private readonly enabledToolCategories: Set<ToolCategoryId>
+  private readonly activeToolCategories: Set<ToolCategoryId>
   private readonly budgetOverrideToolCategories = new Set<ToolCategoryId>()
+  private readonly budgetOverrideToolNames = new Set<string>()
   private readonly allowedToolCategories: LooseOptional<Set<ToolCategoryId>>
   private readonly enabledPromptFeatures: Set<ChatPromptFeatureId>
   private readonly sessionApprovedToolCategories = new Set<ToolCategoryId>()
@@ -188,6 +191,12 @@ class CodingSessionTracker {
     )
     this.enabledToolCategories = new Set<ToolCategoryId>(
       initialCategories.filter((categoryId) => this.isToolCategoryAllowed(categoryId))
+    )
+    this.activeToolCategories = new Set<ToolCategoryId>(
+      (options.activeToolCategories ?? [...this.enabledToolCategories]).filter(
+        (categoryId) =>
+          this.isToolCategoryAllowed(categoryId) && this.enabledToolCategories.has(categoryId)
+      )
     )
     this.enabledPromptFeatures = new Set<ChatPromptFeatureId>(
       this.promptFeaturePolicy.normalize(initialPromptFeatures)
@@ -684,6 +693,7 @@ class CodingSessionTracker {
         return
       }
       this.enabledToolCategories.add(categoryId)
+      this.activeToolCategories.add(categoryId)
       this.budgetOverrideToolCategories.add(categoryId)
     })
 
@@ -697,17 +707,36 @@ class CodingSessionTracker {
         continue
       }
       this.enabledToolCategories.delete(categoryId)
+      this.activeToolCategories.delete(categoryId)
       if (categoryId === 'office') {
         this.sessionApprovedToolCategories.delete('office')
       }
       this.budgetOverrideToolCategories.delete(categoryId)
+      this.toolCategoryToolNames[categoryId]?.forEach((toolName) => {
+        this.budgetOverrideToolNames.delete(toolName)
+      })
     }
 
     return this.getEnabledToolCategories()
   }
 
+  public enableToolNames(toolNames: string[], _reason?: string): string[] {
+    toolNames.forEach((toolName) => {
+      const normalized = toolName.trim()
+      if (normalized) {
+        this.budgetOverrideToolNames.add(normalized)
+      }
+    })
+
+    return this.getBudgetOverrideToolNames()
+  }
+
   public hasToolCategoryAccess(category: ToolCategoryId): boolean {
     return this.enabledToolCategories.has(category)
+  }
+
+  public hasActiveToolCategoryAccess(category: ToolCategoryId): boolean {
+    return this.activeToolCategories.has(category)
   }
 
   public isToolCategoryAllowed(category: ToolCategoryId): boolean {
@@ -730,6 +759,10 @@ class CodingSessionTracker {
     return [...this.enabledToolCategories]
   }
 
+  public getActiveToolCategories(): ToolCategoryId[] {
+    return [...this.activeToolCategories]
+  }
+
   public getToolSurfaceProfile(): ToolSurfaceProfileId {
     return this.activeToolSurfaceProfile
   }
@@ -748,6 +781,10 @@ class CodingSessionTracker {
 
   public getBudgetOverrideToolCategories(): ToolCategoryId[] {
     return [...this.budgetOverrideToolCategories]
+  }
+
+  public getBudgetOverrideToolNames(): string[] {
+    return [...this.budgetOverrideToolNames]
   }
 
   public setRunProfile(profile: RunProfileSelectionId, _reason?: string): RunProfileSelectionId {

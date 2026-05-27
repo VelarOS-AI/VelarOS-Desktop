@@ -48,6 +48,12 @@ import { toErrorObject, WorkspaceError } from '@velaros/workspace'
 import { withApprovalContext } from '@velaros/workspace/velaros'
 
 import {
+  renderToolDescription,
+  type StructuredToolDescriptionSpec,
+  structureToolDescriptionForModel,
+} from '../../ToolDescription'
+
+import {
   buildWorkspaceMutationSkippedResult,
   prepareWorkspaceMutation,
   runWithDirectory,
@@ -57,6 +63,14 @@ import { attachSystemToolSuggestion } from './ToolRequirements'
 import type { VelaTool } from './Types'
 
 const wsTool = WorkspaceKernelToolNames
+
+type CategorizedToolDescriptionSpec = Parameters<typeof structureToolDescriptionForModel>[0]
+
+function toolDescription(
+  spec: StructuredToolDescriptionSpec | CategorizedToolDescriptionSpec
+): string {
+  return 'categoryId' in spec ? structureToolDescriptionForModel(spec) : renderToolDescription(spec)
+}
 
 const BASE_REVISION_MISMATCH_AGENT_HINT =
   ' 提示：请重新通过「读文件」能力获取内容并限定 range/maxBytes 等上界，再基于本次返回的 snapshot.revision 准备新的编辑事务（勿沿用过期 revision）。'
@@ -148,7 +162,7 @@ function normalizeToolPath(pathValue: LooseOptional<string>): string {
 
 function riskyPathAdvisories(
   paths: Array<LooseOptional<string>>,
-  purpose: string
+  description: string
 ): ModelPreflightAdvisory[] {
   const normalizedPaths = uniqueValues(paths.map(normalizeToolPath))
   return WorkspaceRiskyPathPatterns.flatMap((rule) => {
@@ -159,7 +173,7 @@ function riskyPathAdvisories(
           {
             code: `workspace-risk-path:${rule.id}`,
             severity: rule.id === 'sensitive' || rule.id === 'vcs' ? 'danger' : 'caution',
-            message: `${purpose} 涉及${rule.label}，请确认这是任务所需，而不是范围过宽或未排除目录导致。`,
+            message: `${description} 涉及${rule.label}，请确认这是任务所需，而不是范围过宽或未排除目录导致。`,
             paths: matches,
             suggestions: [
               `若非必要，请排除：${rule.excludeHints.join(' / ')}`,
@@ -168,31 +182,6 @@ function riskyPathAdvisories(
           } satisfies ModelPreflightAdvisory,
         ]
   })
-}
-
-interface ToolDescriptionSpec {
-  purpose: string
-  useWhen: string[]
-  doNotUseWhen: string[]
-  protocol?: string[]
-  howToUse: string[]
-  examples: string[]
-  notes?: string[]
-}
-
-function toolDescription(spec: ToolDescriptionSpec): string {
-  const section = (title: string, items: string[]) =>
-    `${title}：\n${items.map((item) => `- ${item}`).join('\n')}`
-
-  return [
-    `用途：${spec.purpose}`,
-    section('适合', spec.useWhen),
-    section('不适合/禁止', spec.doNotUseWhen),
-    ...(spec.protocol && !spec.protocol.isEmpty ? [section('强制流程', spec.protocol)] : []),
-    section('用法', spec.howToUse),
-    section('示例', spec.examples),
-    ...(spec.notes && !spec.notes.isEmpty ? [section('注意', spec.notes)] : []),
-  ].join('\n\n')
 }
 
 const WorkspaceInspectEvidenceProtocol = [
@@ -379,19 +368,17 @@ async function requireKernel(ctx: Ctx) {
 /** velaros_workspace_status */
 const workspaceStatus: VelaTool<Record<string, never>> = {
   description: toolDescription({
-    purpose:
+    description:
       '返回当前工作区内核状态，包括 root、事务数、target 数、活跃文件锁、插件、适配器和校验器。',
-    useWhen: [
+    suitable: [
       '需要确认当前活跃工作区、内核是否初始化、插件/校验器/适配器是否加载。',
       '需要排查是否存在活跃文件锁或未清理的事务计数。',
     ],
-    doNotUseWhen: [
+    forbidden: [
       '不要用它读取文件内容、查看 diff 或修改文件。',
       '不要把返回值当作持续订阅；它只是调用瞬间的状态快照。',
     ],
-    howToUse: [
-      '无参数调用。根据返回的 locks、transactions、plugins 等字段决定下一步排查或编辑动作。',
-    ],
+    usage: ['无参数调用。根据返回的 locks、transactions、plugins 等字段决定下一步排查或编辑动作。'],
     examples: ['检查当前 root 与 locks，确认同一路径是否正被某个 apply/rollback 短暂持锁。'],
   }),
   schema: z.object({}),
@@ -415,21 +402,21 @@ const workspaceRead: VelaTool<{
   maxChars?: number
 }> = {
   description: toolDescription({
-    purpose:
+    description:
       '读取工作区内文本快照，并返回 content、path、range 与 snapshot.revision，供后续编辑按版本锚定。',
-    useWhen: [
+    suitable: [
       '编辑前需要查看文件正文或取得最新 revision。',
       '收到 BASE_REVISION_MISMATCH、stale:true 占位或怀疑文件已被其他线程改动时，需要重新读取。',
       '需要批量读取少量文件，且这些文件可以共用同一个 range/max 上界。',
     ],
-    doNotUseWhen: [
+    forbidden: [
       '禁止无界读取；必须提供 range.endLine、maxBytes 或 maxChars。',
       `不要用它按文件名/目录名发现路径；改用 ${wsTool.listFiles}。`,
       '不要读取二进制文件或巨大日志的整文件内容；先用 range/max 限制。',
       '不要沿用对话历史里 stale:true 的旧正文准备编辑。',
     ],
     protocol: WorkspaceInspectEvidenceProtocol,
-    howToUse: [
+    usage: [
       'path 与 paths 必须且只能二选一；path 读单文件，paths 批量读。',
       '单文件读取可传 baseRevision 做版本校验；批量读取不能传 baseRevision。',
       '大文件优先用 range 限定行号，再用 maxChars/maxBytes 兜底。',
@@ -566,20 +553,18 @@ const workspaceFileStat: VelaTool<{
   path: string
 }> = {
   description: toolDescription({
-    purpose:
+    description:
       '读取单个工作区路径的轻量元信息，不返回正文：类型、大小、可用行数、revision 与建议的有界读取范围。',
-    useWhen: [
+    suitable: [
       `未知文件大小、类型或 revision 时，先用它判断下一步是否需要 ${wsTool.read}。`,
       '需要在 list/search 命中后快速确认目标是否可读、是否二进制或是否适合按行读取。',
     ],
-    doNotUseWhen: [
+    forbidden: [
       '不要用它获取正文内容；需要文本时继续调用有界 read。',
       `不要用它做正文搜索；需要定位候选片段时用 ${wsTool.search}。`,
     ],
     protocol: WorkspaceInspectEvidenceProtocol,
-    howToUse: [
-      '传入相对 path。返回 recommendedRead 时，可把其中的 range 作为后续 read 的起点。',
-    ],
+    usage: ['传入相对 path。返回 recommendedRead 时，可把其中的 range 作为后续 read 的起点。'],
     examples: ['先检查 src/app.ts 的 sizeBytes、lineCount、revision，再决定读取哪一段。'],
   }),
   schema: z.object({
@@ -816,20 +801,20 @@ const workspaceSearch: VelaTool<{
   confirmRisk?: boolean
 }> = {
   description: toolDescription({
-    purpose:
+    description:
       '只搜索文件正文，返回命中路径、行范围、片段和 revision；底层使用 ripgrep 与工作区内核适配器。',
-    useWhen: [
+    suitable: [
       '需要查找真实出现在源码、配置或文档里的字符串/正则。',
       '需要确认 replace_text/delete_text 的 oldText 是否唯一。',
       '需要用 glob、extensions 或 path 将内容搜索限制在某个子树。',
     ],
-    doNotUseWhen: [
+    forbidden: [
       `不要用它按目录名、文件名或路由路径发现文件；改用 ${wsTool.listFiles}。`,
       '不要把 components/pages 这类路径片段当作正文搜索条件，除非文件内容里确实会写出该字面量。',
       '避免在整仓库运行过宽正则；先用 path/glob/extensions/maxResults 收窄。',
     ],
     protocol: WorkspaceInspectEvidenceProtocol,
-    howToUse: [
+    usage: [
       'query 是正文里的字面量；regex:true 时按正则解释。',
       '用 path 指定相对子树根，用 glob/extensions/excludePresets/exclude 过滤文件集合，用 maxResults 控制返回量。',
       '默认遵守 .gitignore；如需搜索被忽略文件，明确传 excludeGitignored:false，并同时用 path/glob/extensions 收窄范围。',
@@ -948,19 +933,19 @@ const workspaceListFiles: VelaTool<{
   confirmRisk?: boolean
 }> = {
   description: toolDescription({
-    purpose: '在工作区根下列目录，或按路径/文件名/目录名/glob/扩展名发现文件与目录。',
-    useWhen: [
+    description: '在工作区根下列目录，或按路径/文件名/目录名/glob/扩展名发现文件与目录。',
+    suitable: [
       '需要找文件、目录、路由路径或某类扩展名文件。',
       '需要列出某个目录的直接子项或有限深度子树。',
       '内容搜索找不到路径形关键词时，需要改按路径发现。',
     ],
-    doNotUseWhen: [
+    forbidden: [
       `不要用它搜索文件正文；改用 ${wsTool.search}。`,
       '不要递归遍历时省略 limit；使用 query、glob 或 extensions 时必须提供 maxDepth。',
       '不要假设默认深度能到达深层目录；maxDepth 要覆盖目标路径深度。',
     ],
     protocol: WorkspaceInspectEvidenceProtocol,
-    howToUse: [
+    usage: [
       '不带 query/glob/extensions 时是列目录模式；path 默认 "."，recursive/maxDepth 控制遍历。',
       '带 query/glob/extensions 时是发现模式；schema 要求提供 maxDepth，可用 entryTypes 限定 file/directory。',
       '默认遵守 .gitignore；如果 path 明确指向某个子目录，则默认允许直接进入该子树。',
@@ -1134,17 +1119,17 @@ const workspaceListFiles: VelaTool<{
 /** velaros_workspace_symbols */
 const workspaceSymbols: VelaTool<{ path: string }> = {
   description: toolDescription({
-    purpose: '列出单个文件中由适配器抽取的代码符号，例如函数、类、变量、类型等。',
-    useWhen: [
+    description: '列出单个文件中由适配器抽取的代码符号，例如函数、类、变量、类型等。',
+    suitable: [
       '准备按符号名定位、替换或插入代码，需要先确认 name/kind/container。',
       '需要在多个同名符号中选择正确的容器或类型。',
     ],
-    doNotUseWhen: [
+    forbidden: [
       `不要用它搜索任意正文或跨文件查找；正文用 ${wsTool.search}，路径用 ${wsTool.listFiles}。`,
       `不要假设所有语言/文件都有适配器符号；无符号时改用 ${wsTool.read}、${wsTool.search} 或 ${wsTool.resolveTarget} 的文本锚点。`,
     ],
     protocol: WorkspaceInspectEvidenceProtocol,
-    howToUse: [
+    usage: [
       `传入相对工作区根的 path。根据返回的符号信息再调用 ${wsTool.resolveTarget} 或 ${wsTool.prepareEdit} 的符号类 operation。`,
     ],
     examples: [
@@ -1174,19 +1159,19 @@ const workspaceResolveTarget: VelaTool<{
   expectedMatches?: number
 }> = {
   description: toolDescription({
-    purpose: '把符号名、行范围或文本锚点解析成带版本的 targetId，用于后续证据收集和编辑事务。',
-    useWhen: [
+    description: '把符号名、行范围或文本锚点解析成带版本的 targetId，用于后续证据收集和编辑事务。',
+    suitable: [
       '需要把用户描述的函数、类、片段或行范围变成稳定可引用目标。',
       '准备做符号级编辑、目标附近插入，或构建 EvidencePack。',
       '已知同文件可能被其他线程同时修改，并且能用符号/文本锚点表达目标时，用它减少裸行号漂移风险。',
     ],
-    doNotUseWhen: [
+    forbidden: [
       `不要用它发现文件路径或搜索正文全集；先用 ${wsTool.listFiles} 或 ${wsTool.search}。`,
       '不要在文件 revision 已变化后继续沿用旧 targetId；先 read 或重新 resolve。',
       '不要在有明确符号/唯一文本锚点时，为同文件并发场景选择裸行范围作为首选。',
     ],
     protocol: WorkspaceInspectEvidenceProtocol,
-    howToUse: [
+    usage: [
       '传 path，并在 target 里提供 symbol、range 或 text；expectedMatches 可要求唯一或指定匹配数。',
       `将返回的 targetId 传给 ${wsTool.buildEvidence} 或 ${wsTool.prepareEdit}.operations[].targetId。`,
       '如果 expectedMatches 失败，先缩小 target 或重新读取上下文。',
@@ -1258,20 +1243,20 @@ const workspaceBuildEvidence: VelaTool<{
   metadata?: Record<string, unknown>
 }> = {
   description: toolDescription({
-    purpose:
+    description:
       '在 list/search/read/resolve_target 之后构建紧凑 EvidencePack；用 targetId 或 path+range 搭配 include.currentWindow 捕获目标附近上下文、revision 与 citation。',
-    useWhen: [
+    suitable: [
       `准备复杂补丁，需要比单次 ${wsTool.read} 更聚焦且可追溯的目标上下文。`,
       '需要把目标窗口、上下文窗口、revision、citation 打成一个证据包供后续编辑引用。',
       `希望把证据包 id 传入 ${wsTool.prepareEdit}，帮助补丁策略选择正确范围。`,
     ],
-    doNotUseWhen: [
+    forbidden: [
       `不要把它当作完整文件读取；需要正文细节时仍用 ${wsTool.read}。`,
       '简单一两行、上下文已足够明确的改动不必强制构建证据包。',
       '不要传过宽 editScope 让证据包变成低信号上下文。',
     ],
     protocol: WorkspaceInspectEvidenceProtocol,
-    howToUse: [
+    usage: [
       `优先传 ${wsTool.resolveTarget} 返回的 targetId；没有 targetId 时传 path+range。`,
       'include.currentWindow=true 会读取目标前后窗口；windowLinesBefore/windowLinesAfter 控制窗口大小。',
       'editScope.allowedFiles/forbiddenFiles 限定编辑范围，不用于扩大上下文读取。',
@@ -1748,21 +1733,21 @@ function buildEditPreflight(
 /** velaros_workspace_prepare_edit */
 const workspacePrepareEdit: VelaTool<WorkspacePrepareEditInput> = {
   description: toolDescription({
-    purpose: `将一项或多项编辑操作暂存为事务并返回完整 diff；本工具不写盘，真正写入由 ${wsTool.applyEdit} 完成。`,
-    useWhen: [
+    description: `将一项或多项编辑操作暂存为事务并返回完整 diff；本工具不写盘，真正写入由 ${wsTool.applyEdit} 完成。`,
+    suitable: [
       '已经读取到足够上下文和最新 revision，需要生成可审阅的补丁事务。',
       '常规单线程/无已知同文件并发时，选择最贴合语义、最清楚、最容易验证的 operation。',
       '只有当上下文明确知道其他项目线程、session 线程或 team worker 正在/可能同时修改同一文件时，才优先选择排队后更容易安全重放的 operation。',
       '需要先 dryRun:true 查看 diff，或传 evidenceId 提高复杂编辑的定位质量。',
     ],
-    doNotUseWhen: [
+    forbidden: [
       '不要把“排队友好”当成所有编辑的默认偏好；如果只有自己在改，按任务语义选最合适的工具即可。',
       '已知同文件并发且存在唯一 oldText、anchorText、符号名或 import 语义时，不要优先使用裸行号/range 这类容易漂移的定位。',
       '不要用 append_text/prepend_text 代替有明确结构位置的代码修改；它们只适合自然追加/前置的文本。',
       `不要使用 stale:true 占位或过期正文准备补丁；先 ${wsTool.read} 取得正文和 snapshot.revision。`,
       '不要用 create_file overwrite:true、delete_file 或 rename_file 表达普通文本修改，除非任务明确要求文件级操作。',
     ],
-    howToUse: [
+    usage: [
       `operations 每项包含 operation、可选 targetId、constraints、reason；targetId 来自 ${wsTool.resolveTarget}。`,
       'operation.type 可用：replace_text、delete_text、insert_text、insert_text_at_anchor、append_text、prepend_text、replace_symbol、insert_before_symbol、insert_after_symbol、add_import、remove_import、create_file、delete_file、rename_file、json_patch、custom。',
       '排队可重放候选：replace_text(oldText 唯一)、delete_text(oldText 唯一)、符号类 operation、insert_text_at_anchor(anchorText 唯一)、add_import/remove_import、append_text/prepend_text。apply 时若 revision 已变，内核会尝试在最新快照上重放；失败会要求重新读取。',
@@ -1784,20 +1769,29 @@ const workspacePrepareEdit: VelaTool<WorkspacePrepareEditInput> = {
   schema: WorkspacePrepareEditSchema,
   surfaces: {
     preset: {
-      description:
-        '准备一个简单 replace_text 编辑事务：传 path、oldText、newText 和可选 baseRevision；工具只生成 diff，不写盘。',
+      description: toolDescription({
+        categoryId: 'workspace-inspect',
+        description:
+          '准备一个简单 replace_text 编辑事务：传 path、oldText、newText 和可选 baseRevision；工具只生成 diff，不写盘。',
+      }),
       schema: WorkspacePrepareEditPresetSchema,
       normalize: normalizeWorkspacePrepareEditPreset,
     },
     guided: {
-      description:
-        '准备常用文本/文件编辑事务：edits 支持 replace_text、delete_text、insert_text_at_anchor、append_text、prepend_text、create_file。需要符号/import/json/custom 等高级操作时切换 direct 或 expert。',
+      description: toolDescription({
+        categoryId: 'workspace-inspect',
+        description:
+          '准备常用文本/文件编辑事务：edits 支持 replace_text、delete_text、insert_text_at_anchor、append_text、prepend_text、create_file。需要符号/import/json/custom 等高级操作时切换 direct 或 expert。',
+      }),
       schema: WorkspacePrepareEditGuidedSchema,
       normalize: normalizeWorkspacePrepareEditGuided,
     },
     expert: {
-      description:
-        '准备完整 workspace kernel 编辑事务；支持全部 operation wrapper、targetId、constraints、evidenceId、符号/import/json/custom 等高级能力。',
+      description: toolDescription({
+        categoryId: 'workspace-inspect',
+        description:
+          '准备完整 workspace kernel 编辑事务；支持全部 operation wrapper、targetId、constraints、evidenceId、符号/import/json/custom 等高级能力。',
+      }),
       schema: WorkspacePrepareEditSchema,
     },
   },
@@ -1833,19 +1827,19 @@ const workspacePrepareEdit: VelaTool<WorkspacePrepareEditInput> = {
 /** velaros_workspace_amend_edit */
 const workspaceAmendEdit: VelaTool<WorkspaceAmendEditInput> = {
   description: toolDescription({
-    purpose:
+    description:
       '在已有准备事务上追加一个或多个局部修补操作；修补会基于该事务的 overlay 内容生成并合并回同一个 transactionId。',
-    useWhen: [
+    suitable: [
       `${wsTool.commitEdit}/${wsTool.validate}/${wsTool.diff} 后模型审核发现少量问题，需要只改某个点或几个点。`,
       '校验发现可定位的小问题，想保留原事务的其他改动并重新校验。',
       '需要在 apply 前合并格式、导入、命名或小范围逻辑修正。',
     ],
-    doNotUseWhen: [
+    forbidden: [
       '不要用它创建独立新事务；它只能修补已有 transactionId。',
       '如果原事务范围明显错误、目标文件错误或 diff 大面积偏离，应重新准备事务而不是 amend。',
       `如果事务已 apply，请用新的 ${wsTool.commitEdit}/${wsTool.prepareEdit}，不要 amend 已应用事务。`,
     ],
-    howToUse: [
+    usage: [
       `传 transactionId 和 operations；operations 形状与 ${wsTool.prepareEdit} 相同，可一次追加一个或多个修补操作。`,
       '修补基于 staged overlay 计算，所以 oldText/anchor 应写事务预览后的内容，而不是磁盘旧内容。',
       `amend 后重新 ${wsTool.validate} 或继续 ${wsTool.commitEdit} 的 apply/review 流程。`,
@@ -1895,18 +1889,18 @@ function transactionPreflightAdvisories(tx: unknown): ModelPreflightAdvisory[] {
 
 const workspaceApplyEdit: VelaTool<{ transactionId: string; confirmRisk?: boolean }> = {
   description: toolDescription({
-    purpose: '提交已暂存的编辑事务；内核获取文件锁、检查 revision，并将补丁写入磁盘。',
-    useWhen: [
+    description: '提交已暂存的编辑事务；内核获取文件锁、检查 revision，并将补丁写入磁盘。',
+    suitable: [
       `${wsTool.prepareEdit} 已生成事务，diff 已审阅或风险可接受，准备真正写盘。`,
       `${wsTool.validate}/${wsTool.diff} 通过后需要完成事务。`,
       '多个线程提交同一文件时，可以让 apply 进入内核队列，由文件锁串行写入。',
     ],
-    doNotUseWhen: [
+    forbidden: [
       '不要直接用它创建或修改文件；它只能提交已有 transactionId。',
       'diff 未审阅、事务目标不明确或工作区尚未授权时不要 apply；risk 字段只用于模型自我审查和外部监督分析。',
       `遇到 BASE_REVISION_MISMATCH 后不要重复提交同一过期事务；先重新 ${wsTool.read} 并准备事务。`,
     ],
-    howToUse: [
+    usage: [
       `传 ${wsTool.prepareEdit} 返回的 transactionId。`,
       '如果返回 needs_model_confirmation，表示工具尚未写盘；请先审阅 diff/validate，或确认必要后带 confirmRisk:true 重试。',
       '同一路径 apply 会排队持锁；如果等待期间文件 revision 变化，内核会对可重放 operation 尝试重放，否则报 BASE_REVISION_MISMATCH。',
@@ -2155,19 +2149,19 @@ function summarizeCommitGroup(group: CommitEditPreparedGroup) {
 /** velaros_workspace_commit_edit */
 const workspaceCommitEdit: VelaTool<WorkspaceCommitEditInput> = {
   description: toolDescription({
-    purpose:
+    description:
       '一步完成编辑事务：生成暂存补丁、用暂存后的内容运行注册校验器，校验通过后默认自动写入磁盘。',
-    useWhen: [
+    suitable: [
       '已经读取足够上下文并准备直接完成一次低风险或中等范围的代码/文本修改。',
       '希望工具自动挡住括号不匹配、JSON 无效、插件语法错误、后置条件失败等可由注册校验器发现的问题。',
       '需要减少 prepare/validate/apply 三段式往返，同时仍保留事务 ID 和版本锁语义。',
     ],
-    doNotUseWhen: [
+    forbidden: [
       `用户明确要求先人工审阅 diff 时，仍使用 ${wsTool.prepareEdit} → ${wsTool.diff}/${wsTool.validate} → ${wsTool.applyEdit}。`,
       '不要期待 workspace 核心内置某门语言的完整语义检查；语言/类型/格式能力来自外部注册的 adapter/validator 插件。',
       `遇到 BASE_REVISION_MISMATCH 后不要重复提交同一过期参数；先重新 ${wsTool.read} 并基于最新 revision 重建编辑。`,
     ],
-    howToUse: [
+    usage: [
       `${wsTool.commitEdit} 的 operations 与 ${wsTool.prepareEdit} 相同；路径仍必须写在 operation.path 内或通过 targetId 定位。`,
       '默认 autoApply:true：只有校验通过且事务低风险、单文件、小变更时才自动 apply；其他情况返回 needs_model_review，不写盘。',
       '默认 autoFix:true：仅对本轮运行的校验器尝试自动修复，并基于 overlay 合入同一事务后重新 validate。',
@@ -2429,18 +2423,18 @@ const workspaceValidate: VelaTool<{
   postconditions?: Array<{ type: string; value: unknown }>
 }> = {
   description: toolDescription({
-    purpose: '对已暂存事务或一组路径运行工作区注册的校验器，返回诊断和检查结果。',
-    useWhen: [
+    description: '对已暂存事务或一组路径运行工作区注册的校验器，返回诊断和检查结果。',
+    suitable: [
       `${wsTool.prepareEdit} 后、${wsTool.applyEdit} 前，需要确认语法、格式、类型或自定义检查是否通过。`,
       '修改后需要对一组路径做只读验证。',
       '需要用 postconditions 表达额外后置条件。',
     ],
-    doNotUseWhen: [
+    forbidden: [
       `不要把它当成读取文件内容或查看 diff 的工具；分别用 ${wsTool.read} 或 ${wsTool.diff}。`,
       '不要认为 validate 通过就等于业务逻辑完全正确；它只覆盖已注册校验器。',
       '不要用它修改文件；本工具只读。',
     ],
-    howToUse: [
+    usage: [
       '传 transactionId 校验某个暂存事务，或传 paths 校验指定相对路径。',
       'postconditions 可附加结构化条件；返回 ok、diagnostics、checks。',
       '如果返回错误诊断，重新读取相关上下文并准备修复事务。',
@@ -2485,14 +2479,14 @@ const workspaceValidate: VelaTool<{
  */
 const workspaceRollback: VelaTool<{ transactionId: string }> = {
   description: toolDescription({
-    purpose: '回滚一项已应用的事务，按事务补丁历史恢复受影响文件。',
-    useWhen: ['刚 apply 的事务需要撤销。', '验证或用户反馈确认某个已应用事务不应保留。'],
-    doNotUseWhen: [
+    description: '回滚一项已应用的事务，按事务补丁历史恢复受影响文件。',
+    suitable: ['刚 apply 的事务需要撤销。', '验证或用户反馈确认某个已应用事务不应保留。'],
+    forbidden: [
       '不要用它撤销非内核事务产生的手工改动或 git 改动。',
       '不要对未应用、未知或已经回滚的 transactionId 调用。',
       `如果同一路径在该事务后又有重要新改动，先用 ${wsTool.read} 或 ${wsTool.diff} 确认；回滚会写回事务记录中的旧内容。`,
     ],
-    howToUse: [
+    usage: [
       '传已成功 apply 的 transactionId。',
       '内核会对受影响路径加锁，回滚成功后返回 changedFiles。',
       `回滚后如需继续编辑，重新 ${wsTool.read} 相关文件取得最新 revision。`,
@@ -2550,18 +2544,18 @@ const WorkspaceBatchTaskTypeSchema = z.enum([
 /** velaros_workspace_diff */
 const workspaceDiff: VelaTool<{ transactionId?: string; sessionTransactionIds?: string[] }> = {
   description: toolDescription({
-    purpose: '返回指定事务或会话事务集合的统一 diff、变更文件和变更行数。',
-    useWhen: [
+    description: '返回指定事务或会话事务集合的统一 diff、变更文件和变更行数。',
+    suitable: [
       `${wsTool.applyEdit} 前需要审阅 ${wsTool.prepareEdit} 生成的补丁。`,
       `${wsTool.applyEdit} 后需要核对某个事务的改动范围。`,
       'orchestrator/team 会话中需要只查看本会话登记过的事务集合。',
     ],
-    doNotUseWhen: [
+    forbidden: [
       `不要用它读取文件当前完整内容；用 ${wsTool.read}。`,
       'Orchestrator 模式下不要省略 transactionId 或 sessionTransactionIds，避免读取全局事务 diff。',
       `如果 ${wsTool.applyEdit} 返回 rebasedFiles 且需要继续编辑，不要只看旧 diff；重新 ${wsTool.read} 实际文件。`,
     ],
-    howToUse: [
+    usage: [
       '传 transactionId 查看单个事务。',
       '传 sessionTransactionIds 合并查看当前会话内多个事务。',
       '返回 diff 可用于人工审阅、风险判断或生成验证摘要。',
@@ -2614,19 +2608,19 @@ const workspaceRunBatch: VelaTool<{
   conflictCheck?: boolean
 }> = {
   description: toolDescription({
-    purpose:
+    description:
       '按依赖关系 DAG 批量执行内核任务，并用 concurrency 控制并发度；可选 atomic 回滚本轮已应用写入。',
-    useWhen: [
+    suitable: [
       '多文件重构中有清晰依赖链，想把 read/search/resolve/prepare/apply/validate 编排成批处理。',
       '多个只读任务可以并发，写任务依赖关系明确。',
       '需要 atomic:true 在批次失败时尽量回滚本轮已经应用的事务。',
     ],
-    doNotUseWhen: [
+    forbidden: [
       '简单单文件编辑不要使用 batch；直接 read/prepare/diff/validate/apply 更清楚。',
       '需要逐步让用户审阅每个 diff 或处理交互式决策时不要把全部步骤塞进 batch。',
       '不要用 batch 逃避同文件并发设计；已知同文件并发时仍要在 prepare 里选合适的可重放 operation，并用 dependsOn 表达真实依赖。',
     ],
-    howToUse: [
+    usage: [
       'tasks 每项包含 id、type、input、可选 dependsOn；type 可为 read、search、resolve、prepare、apply、validate。',
       '用 dependsOn 串起 prepare -> validate/diff -> apply 等顺序；相互独立的只读任务可并发。',
       'concurrency 限制同时运行任务数；atomic:true 时失败会尝试回滚本批已应用事务。',

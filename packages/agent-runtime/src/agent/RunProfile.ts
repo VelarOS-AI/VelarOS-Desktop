@@ -11,8 +11,8 @@ import type {
   RunProfileId,
   ToolDescriptor,
   ToolExposurePolicy,
-  ToolExposureProfilePolicy,
   ToolExposureProfileId,
+  ToolExposureProfilePolicy,
   ToolExposureTier,
 } from '@velaros/core/types'
 
@@ -76,7 +76,7 @@ function resolveToolExposure(
     DefaultToolExposureByName[toolName],
     descriptor?.exposure
   )
-  const profilePolicy = exposure.profiles?.[profile as ToolExposureProfileId]
+  const profilePolicy = exposure.profiles?.[profile]
   const categoryRank = descriptor
     ? DefaultToolCategoryRank[descriptor.categoryId]
     : Number.MAX_SAFE_INTEGER
@@ -114,16 +114,31 @@ function getToolExposureScore(exposure: ResolvedToolExposure): number {
   return ToolExposureTierRank[exposure.tier] + exposure.rank + exposure.rankBoost
 }
 
+function getSchemaSizePenalty(
+  toolName: string,
+  toolSchemaChars?: Readonly<Record<string, number>>
+): number {
+  const chars = toolSchemaChars?.[toolName]
+  if (!isNumber(chars) || chars <= 0) {
+    return 0
+  }
+
+  return Math.ceil(chars / 1_000)
+}
+
 function sortToolsByBudgetPriority(
   tools: string[],
   profile: RunProfileId,
-  toolDescriptorByName: ReadonlyMap<string, ToolDescriptor>
+  toolDescriptorByName: ReadonlyMap<string, ToolDescriptor>,
+  toolSchemaChars?: Readonly<Record<string, number>>
 ): string[] {
   return [...tools].sort((left, right) => {
     const leftExposure = resolveToolExposure(left, profile, toolDescriptorByName.get(left))
     const rightExposure = resolveToolExposure(right, profile, toolDescriptorByName.get(right))
-    const leftScore = getToolExposureScore(leftExposure)
-    const rightScore = getToolExposureScore(rightExposure)
+    const leftScore =
+      getToolExposureScore(leftExposure) + getSchemaSizePenalty(left, toolSchemaChars)
+    const rightScore =
+      getToolExposureScore(rightExposure) + getSchemaSizePenalty(right, toolSchemaChars)
     if (leftScore !== rightScore) {
       return leftScore - rightScore
     }
@@ -142,6 +157,7 @@ function applyRunProfileToolExposure(
   options: {
     protectedTools?: readonly string[]
     toolDescriptors?: readonly ToolDescriptor[]
+    toolSchemaChars?: Readonly<Record<string, number>>
   } = {}
 ): {
   allowedTools: string[]
@@ -164,7 +180,12 @@ function applyRunProfileToolExposure(
   )
   const orderedTools =
     profile === 'tiny' || profile === 'compact'
-      ? sortToolsByBudgetPriority(candidateTools, profile, toolDescriptorByName)
+      ? sortToolsByBudgetPriority(
+          candidateTools,
+          profile,
+          toolDescriptorByName,
+          options.toolSchemaChars
+        )
       : candidateTools
   const protectedFirstTools = [
     ...protectedTools,

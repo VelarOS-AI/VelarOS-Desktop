@@ -4,6 +4,7 @@ import {
   getToolCategoriesForPromptFeatures,
   PluginPromptFeatures,
 } from '@velaros/core/constants/promptFeatures'
+
 import { AppError } from '@shared/error'
 import type {
   ChatPromptFeatureId,
@@ -13,6 +14,9 @@ import type {
   UserActionFormValue,
 } from '@shared/types'
 
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '../../ToolDescription'
 import type { ToolContext, VelaTool } from '../../ToolTypes'
 
 import { getUserActionFormPreset, UserActionFormPresetIds } from './UserActionFormPresets'
@@ -191,9 +195,7 @@ const guidedUserActionCardSchema = z
     icon: cardIconSchema.describe(
       '卡片左侧通用图标，只能是 info、warning、success、danger、plugin、tool、workspace、memory。不要把 action 图标 confirm/reject 填到这里。'
     ),
-    blocking: z
-      .boolean()
-      .describe('是否阻塞当前执行等待用户点击；任务继续依赖该操作时传 true。'),
+    blocking: z.boolean().describe('是否阻塞当前执行等待用户点击；任务继续依赖该操作时传 true。'),
     actions: z
       .array(cardActionSchema)
       .min(0)
@@ -202,7 +204,9 @@ const guidedUserActionCardSchema = z
       .describe(
         '右侧动作按钮列表。action.kind 只能是 enable_prompt_features、acknowledge、reject、submit_input、submit_form。'
       ),
-    formPreset: formPresetSchema.optional().describe('内置表单预设；需要表单时配合 submit_form action。'),
+    formPreset: formPresetSchema
+      .optional()
+      .describe('内置表单预设；需要表单时配合 submit_form action。'),
     timeoutMs: z
       .number()
       .int()
@@ -382,15 +386,17 @@ function normalizeResultValues(value: unknown): Record<string, UserActionFormVal
     return undefined
   }
 
-  const entries = Object.entries(value).flatMap(([key, item]): Array<[string, UserActionFormValue]> => {
-    if (isString(item) || isNumber(item) || isBoolean(item)) {
-      return [[key, item]]
+  const entries = Object.entries(value).flatMap(
+    ([key, item]): Array<[string, UserActionFormValue]> => {
+      if (isString(item) || isNumber(item) || isBoolean(item)) {
+        return [[key, item]]
+      }
+      if (isArray(item) && item.every((entry) => isString(entry))) {
+        return [[key, item]]
+      }
+      return []
     }
-    if (isArray(item) && item.every((entry) => isString(entry))) {
-      return [[key, item]]
-    }
-    return []
-  })
+  )
 
   return Object.fromEntries(entries)
 }
@@ -540,14 +546,20 @@ const showUserActionCards: VelaTool<ShowUserActionCardsInput> = {
   schema: userActionCardsSchema,
   surfaces: {
     preset: {
-      description:
-        '用预制形态展示用户动作卡片。kind=plugin 开插件卡，kind=form 用 formPreset 发需求表，kind=confirm 发确认卡；适合低成本模型。',
+      description: toolDescription({
+        categoryId: 'general',
+        description:
+          '用预制形态展示用户动作卡片。kind=plugin 开插件卡，kind=form 用 formPreset 发需求表，kind=confirm 发确认卡；适合低成本模型。',
+      }),
       schema: presetUserActionCardsSchema,
       normalize: normalizePresetUserActionCards,
     },
     guided: {
-      description:
-        '展示结构化用户动作卡片组，支持常用按钮、插件开启和内置 formPreset 表单；action.kind 只能用 enable_prompt_features、acknowledge、reject、submit_input、submit_form。不暴露自定义 XML，需要 raw XML 时先切换到 expert。',
+      description: toolDescription({
+        categoryId: 'general',
+        description:
+          '展示结构化用户动作卡片组，支持常用按钮、插件开启和内置 formPreset 表单；action.kind 只能用 enable_prompt_features、acknowledge、reject、submit_input、submit_form。不暴露自定义 XML，需要 raw XML 时先切换到 expert。',
+      }),
       schema: guidedUserActionCardsSchema,
       normalize: normalizeGuidedUserActionCards,
     },
@@ -567,7 +579,8 @@ const showUserActionCards: VelaTool<ShowUserActionCardsInput> = {
         error: buildResult.error,
         reason: buildResult.reason,
         details: buildResult.details,
-        message: '表单配置解析失败；请修正 formPreset 或 formXml 后重新调用 show_user_action_cards。',
+        message:
+          '表单配置解析失败；请修正 formPreset 或 formXml 后重新调用 show_user_action_cards。',
       }
     }
 
@@ -601,7 +614,11 @@ const showUserActionCards: VelaTool<ShowUserActionCardsInput> = {
           message: '用户动作卡片组未全部批准；当前执行继续处理拒绝/超时结果。',
         }
       }
-      const enabledPromptFeatures = enablePromptFeatureActions(userActionCards, userActionCardResults, ctx)
+      const enabledPromptFeatures = enablePromptFeatureActions(
+        userActionCards,
+        userActionCardResults,
+        ctx
+      )
 
       return {
         shown: true,

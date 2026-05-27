@@ -9,16 +9,18 @@
  *
  * 依赖：officeShared（共享类型 + 路径/系统辅助）
  */
-
 import { readFile } from 'node:fs/promises'
 
-import { degrees, PDFDocument, type PDFPage, type RGB,rgb, StandardFonts } from 'pdf-lib'
+import { degrees, PDFDocument, type PDFPage, type RGB, rgb, StandardFonts } from 'pdf-lib'
 import { z } from 'zod'
 
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type { SystemCommandResult, SystemEnvironmentCommandAvailability } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '@velaros/core/utils/ToolDescription'
 
 import {
   basename,
@@ -76,22 +78,58 @@ type PdfjsNodeGlobals = {
  */
 function makeDOMMatrixStub() {
   return class DOMMatrixStub {
-    a = 1; b = 0; c = 0; d = 1; e = 0; f = 0
-    m11 = 1; m12 = 0; m13 = 0; m14 = 0
-    m21 = 0; m22 = 1; m23 = 0; m24 = 0
-    m31 = 0; m32 = 0; m33 = 1; m34 = 0
-    m41 = 0; m42 = 0; m43 = 0; m44 = 1
-    is2D = true; isIdentity = true
+    a = 1
+    b = 0
+    c = 0
+    d = 1
+    e = 0
+    f = 0
+    m11 = 1
+    m12 = 0
+    m13 = 0
+    m14 = 0
+    m21 = 0
+    m22 = 1
+    m23 = 0
+    m24 = 0
+    m31 = 0
+    m32 = 0
+    m33 = 1
+    m34 = 0
+    m41 = 0
+    m42 = 0
+    m43 = 0
+    m44 = 1
+    is2D = true
+    isIdentity = true
     constructor(_init?: unknown) {}
-    public multiply(_m: unknown) { return new DOMMatrixStub() }
-    public inverse() { return new DOMMatrixStub() }
-    public transformPoint(p?: unknown) { return p ?? { x: 0, y: 0, w: 0 } }
-    public translate(_x?: number, _y?: number) { return new DOMMatrixStub() }
-    public scale(_x?: number, _y?: number) { return new DOMMatrixStub() }
-    public rotate(_r?: number) { return new DOMMatrixStub() }
-    public static fromMatrix(_m?: unknown) { return new DOMMatrixStub() }
-    public static fromFloat32Array(_a: Float32Array) { return new DOMMatrixStub() }
-    public static fromFloat64Array(_a: Float64Array) { return new DOMMatrixStub() }
+    public multiply(_m: unknown) {
+      return new DOMMatrixStub()
+    }
+    public inverse() {
+      return new DOMMatrixStub()
+    }
+    public transformPoint(p?: unknown) {
+      return p ?? { x: 0, y: 0, w: 0 }
+    }
+    public translate(_x?: number, _y?: number) {
+      return new DOMMatrixStub()
+    }
+    public scale(_x?: number, _y?: number) {
+      return new DOMMatrixStub()
+    }
+    public rotate(_r?: number) {
+      return new DOMMatrixStub()
+    }
+    public static fromMatrix(_m?: unknown) {
+      return new DOMMatrixStub()
+    }
+    public static fromFloat32Array(_a: Float32Array) {
+      return new DOMMatrixStub()
+    }
+    public static fromFloat64Array(_a: Float64Array) {
+      return new DOMMatrixStub()
+    }
   }
 }
 
@@ -111,13 +149,17 @@ async function ensurePdfjsNodeGlobals(): Promise<void> {
   if (!g.DOMMatrix) g.DOMMatrix = makeDOMMatrixStub()
   if (!g.ImageData) {
     g.ImageData = class ImageData {
-      width: number; height: number; data: Uint8ClampedArray
+      width: number
+      height: number
+      data: Uint8ClampedArray
       constructor(widthOrData: number | Uint8ClampedArray, height: number) {
         if (widthOrData instanceof Uint8ClampedArray) {
-          this.data = widthOrData; this.width = height
+          this.data = widthOrData
+          this.width = height
           this.height = widthOrData.length / (4 * height)
         } else {
-          this.width = widthOrData; this.height = height
+          this.width = widthOrData
+          this.height = height
           this.data = new Uint8ClampedArray(widthOrData * height * 4)
         }
       }
@@ -136,8 +178,10 @@ async function ensurePdfjsNodeGlobals(): Promise<void> {
 
   // Optionally upgrade to @napi-rs/canvas if installed
   try {
-    const canvas = await import('@napi-rs/canvas') as {
-      DOMMatrix?: unknown; ImageData?: unknown; Path2D?: unknown
+    const canvas = (await import('@napi-rs/canvas')) as {
+      DOMMatrix?: unknown
+      ImageData?: unknown
+      Path2D?: unknown
     }
     if (canvas.DOMMatrix) g.DOMMatrix = canvas.DOMMatrix
     if (canvas.ImageData) g.ImageData = canvas.ImageData
@@ -346,9 +390,10 @@ function resolvePdfPageNumbers(
   removePages?: number[]
 ): number[] {
   const removed = new Set(removePages ?? [])
-  const rawPages = !!selection && !selection.isEmpty
-    ? selection
-    : Array.from({ length: pageCount }, (_, index) => index + 1)
+  const rawPages =
+    !!selection && !selection.isEmpty
+      ? selection
+      : Array.from({ length: pageCount }, (_, index) => index + 1)
   const pages = rawPages.filter((page) => page >= 1 && page <= pageCount && !removed.has(page))
   if (pages.isEmpty) throw new AppError('VALIDATION', 'PDF 处理后没有剩余页面。')
   return pages
@@ -534,8 +579,11 @@ async function runLatexCompileCommands(input: {
 // ─── Tool: convertWordToPdf ────────────────────────────────────────────────────
 
 export const convertWordToPdf: VelaTool<ConvertWordToPdfInput> = {
-  description:
-    '将 Word 文档（.docx/.doc）转换为 .pdf。旧版 .doc 会先在临时目录自动归一化为 .docx，再使用本机 LibreOffice/soffice headless 转换，尽量保留原文档排版；缺少 LibreOffice 时会返回安装建议。',
+  description: toolDescription({
+    categoryId: 'office',
+    description:
+      '将 Word 文档（.docx/.doc）转换为 .pdf。旧版 .doc 会先在临时目录自动归一化为 .docx，再使用本机 LibreOffice/soffice headless 转换，尽量保留原文档排版；缺少 LibreOffice 时会返回安装建议。',
+  }),
   schema: convertWordToPdfSchema,
   permissions: ['fs:read', 'fs:write', 'process:exec'],
   capabilities: OfficeDocumentProcessCapability,
@@ -590,9 +638,7 @@ export const convertWordToPdf: VelaTool<ConvertWordToPdfInput> = {
       })
       if (!normalizedWord.success) {
         if (normalizedWord.tempDir) {
-          await rm(normalizedWord.tempDir, { recursive: true, force: true }).catch(
-            () => undefined
-          )
+          await rm(normalizedWord.tempDir, { recursive: true, force: true }).catch(() => undefined)
         }
         return createCommandFailureResult({
           outputPath: output.path,
@@ -642,9 +688,9 @@ export const convertWordToPdf: VelaTool<ConvertWordToPdfInput> = {
             sourceExtension: normalizedWord.input.sourceExtension,
             convertedFromLegacyDoc: normalizedWord.input.convertedFromLegacyDoc,
             intermediateFormat: 'docx',
-            converter: (toNullable(normalizedWord.input.converter)),
+            converter: toNullable(normalizedWord.input.converter),
           },
-          legacyConversionCommandResult: (toNullable(normalizedWord.input.conversionCommandResult)),
+          legacyConversionCommandResult: toNullable(normalizedWord.input.conversionCommandResult),
           commandResult,
         }
       } finally {
@@ -658,8 +704,11 @@ export const convertWordToPdf: VelaTool<ConvertWordToPdfInput> = {
 // ─── Tool: convertPdfToWord ────────────────────────────────────────────────────
 
 export const convertPdfToWord: VelaTool<ConvertPdfToWordInput> = {
-  description:
-    '将 PDF 中可提取的文本转换为 .docx Word 文档。适合 PDF→Word、PDF 文本提取后再编辑；扫描件或图片型 PDF 可能只得到少量文本。',
+  description: toolDescription({
+    categoryId: 'office',
+    description:
+      '将 PDF 中可提取的文本转换为 .docx Word 文档。适合 PDF→Word、PDF 文本提取后再编辑；扫描件或图片型 PDF 可能只得到少量文本。',
+  }),
   schema: convertPdfToWordSchema,
   permissions: ['fs:read', 'fs:write'],
   capabilities: OfficeDocumentWriteCapability,
@@ -709,8 +758,11 @@ export const convertPdfToWord: VelaTool<ConvertPdfToWordInput> = {
 // ─── Tool: createLatexPdf ──────────────────────────────────────────────────────
 
 export const createLatexPdf: VelaTool<CreateLatexPdfInput> = {
-  description:
-    '编写 LaTeX 源码并输出 PDF。工具会把 latexSource 写入 .tex，然后使用 tectonic/latexmk/xelatex/pdflatex 编译成 .pdf；适合论文、数学公式、严肃排版和需要 LaTeX 的 PDF 产物。',
+  description: toolDescription({
+    categoryId: 'office',
+    description:
+      '编写 LaTeX 源码并输出 PDF。工具会把 latexSource 写入 .tex，然后使用 tectonic/latexmk/xelatex/pdflatex 编译成 .pdf；适合论文、数学公式、严肃排版和需要 LaTeX 的 PDF 产物。',
+  }),
   schema: createLatexPdfSchema,
   permissions: ['fs:read', 'fs:write', 'process:exec'],
   capabilities: OfficeDocumentProcessCapability,
@@ -816,8 +868,11 @@ export const createLatexPdf: VelaTool<CreateLatexPdfInput> = {
 // ─── Tool: editPdfDocument ─────────────────────────────────────────────────────
 
 export const editPdfDocument: VelaTool<EditPdfDocumentInput> = {
-  description:
-    '直接修改现有 PDF：复制/拆分/重排页面、删除页面、旋转页面、添加文字水印或标注、修改元数据，并输出为新的 .pdf。',
+  description: toolDescription({
+    categoryId: 'office',
+    description:
+      '直接修改现有 PDF：复制/拆分/重排页面、删除页面、旋转页面、添加文字水印或标注、修改元数据，并输出为新的 .pdf。',
+  }),
   schema: editPdfDocumentSchema,
   permissions: ['fs:read', 'fs:write'],
   capabilities: OfficeDocumentWriteCapability,

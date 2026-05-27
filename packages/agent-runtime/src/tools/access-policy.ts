@@ -1,4 +1,7 @@
-import { isBrowserRestrictedCategory, isWorkspaceCategory } from '@velaros/core/constants/toolCategories'
+import {
+  isBrowserRestrictedCategory,
+  isWorkspaceCategory,
+} from '@velaros/core/constants/toolCategories'
 import type { AgentRoleId, ToolCategoryId } from '@velaros/core/types'
 
 /** 类别不可用的业务原因，供 UI/日志解释为什么工具被隐藏。 */
@@ -6,7 +9,7 @@ type ToolCategoryUnavailableReason = 'browser-mode-isolation' | 'missing-workspa
 
 /** 进行类别可用性判断所需的最小运行时状态。 */
 interface ToolAccessRuntimeState {
-  /** 当前 Agent 角色；Browser 隔离规则对 solo-agent 更宽松。 */
+  /** 当前 Agent 角色；保留在输入中用于日志/未来细分，但 browser 隔离默认不按角色放宽。 */
   roleId: AgentRoleId
   /** 当前是否处于 browser site 模式。 */
   browserModeActive: boolean
@@ -20,9 +23,9 @@ interface ToolCategoryAccessDecision {
   reason: Nullable<ToolCategoryUnavailableReason>
 }
 
-/** Team/专职角色进入 browser 模式时隔离本地系统；solo-agent 保留完整手动控制。 */
-function shouldIsolateBrowserMode(roleId: AgentRoleId): boolean {
-  return roleId !== 'solo-agent'
+/** 进入 browser 模式时隔离本地系统和普通工作区工具，避免网页任务误触本机能力。 */
+function shouldIsolateBrowserMode(_roleId: AgentRoleId): boolean {
+  return true
 }
 
 /**
@@ -69,8 +72,4 @@ function isToolCategoryAvailable(
 }
 
 export { decideToolCategoryAccess, isToolCategoryAvailable, shouldIsolateBrowserMode }
-export type {
-  ToolAccessRuntimeState,
-  ToolCategoryAccessDecision,
-  ToolCategoryUnavailableReason,
-}
+export type { ToolAccessRuntimeState, ToolCategoryAccessDecision, ToolCategoryUnavailableReason }

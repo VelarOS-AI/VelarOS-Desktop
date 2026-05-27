@@ -26,8 +26,12 @@ function createContext(
     execution?: ToolContext['execution']
     sessionApprovedCategories?: Set<ToolCategoryId>
     recordToolResult?: (toolName: string, result: unknown) => void
-    getRedundantToolCallMessage?: (toolName: string, args: Record<string, unknown>) => Nullable<string>
+    getRedundantToolCallMessage?: (
+      toolName: string,
+      args: Record<string, unknown>
+    ) => Nullable<string>
     toolSurfaceProfile?: ToolSurfaceProfileId
+    visibleToolSurfaceProfiles?: Record<string, ToolSurfaceProfileId | 'base'>
   } = {}
 ): ToolContext {
   const sessionApprovedCategories = options.sessionApprovedCategories ?? new Set<ToolCategoryId>()
@@ -38,6 +42,8 @@ function createContext(
     hasWorkspaceRoot: () => true,
     isBrowserModeActive: () => false,
     isToolSystemEnabled: () => options.enabled ?? true,
+    getCurrentVisibleToolSurfaceProfile: (toolName: string) =>
+      options.visibleToolSurfaceProfiles?.[toolName] ?? null,
     codingSession: {
       hasToolCategoryAccess: () => true,
       getToolSurfaceProfile: () => options.toolSurfaceProfile ?? 'guided',
@@ -177,6 +183,60 @@ test('ToolExecutionPolicy validates selected tool surface and executes normalize
     toolName: 'surface_tool',
     args,
     baseContext: createContext({ toolSurfaceProfile: 'preset' }),
+    abortSignal: new AbortController().signal,
+  })
+
+  assert.equal(decision.allowed, true)
+  if (!decision.allowed) {
+    throw new Error('expected tool execution to be allowed')
+  }
+
+  const output = await policy.executePrepared(decision.prepared, args, 'surface_tool')
+
+  assert.deepEqual(output, { message: 'hello', count: 2 })
+  assert.deepEqual(receivedInput, { message: 'hello', count: 2 })
+  assert.deepEqual(args, { message: 'hello', count: 2 })
+})
+
+test('ToolExecutionPolicy follows the surface profile exposed to the model for a tool', async () => {
+  const registry = new ToolRegistry()
+  let receivedInput: unknown = null
+  const surfaceTool: VelaTool<{ message: string; count: number }> = {
+    description: 'base surface tool',
+    schema: z.object({
+      message: z.string(),
+      count: z.number().int(),
+    }),
+    surfaces: {
+      preset: {
+        description: 'preset surface tool',
+        schema: z.object({
+          text: z.string(),
+          repeat: z.number().int().default(1),
+        }),
+        normalize: (input) => ({
+          message: input.text,
+          count: input.repeat,
+        }),
+      },
+    },
+    permissions: [],
+    execute: async (input) => {
+      receivedInput = input
+      return input
+    },
+  }
+  registry.register('surface_tool', surfaceTool, 'general')
+  const policy = new ToolExecutionPolicy(registry)
+  const args = { text: 'hello', repeat: '2' }
+  const decision = policy.prepareExecution({
+    toolCallId: 'tool-surface-visible-1',
+    toolName: 'surface_tool',
+    args,
+    baseContext: createContext({
+      toolSurfaceProfile: 'direct',
+      visibleToolSurfaceProfiles: { surface_tool: 'preset' },
+    }),
     abortSignal: new AbortController().signal,
   })
 

@@ -194,8 +194,11 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
   ]
 
   const discovery = [
-    hasRuntimeTool(snapshot, 'list_available_tools') ? '当前可见工具：list_available_tools' : null,
-    hasRuntimeTool(snapshot, 'view_tool_map') ? '按需能力索引：view_tool_map' : null,
+    hasRuntimeTool(snapshot, 'list_available_tools')
+      ? '当前可见工具：list_available_tools（可分页）'
+      : null,
+    hasRuntimeTool(snapshot, 'view_tool_map') ? '按需能力索引：view_tool_map（可分页）' : null,
+    hasRuntimeTool(snapshot, 'load_tool_schemas') ? '按工具名加载 schema：load_tool_schemas' : null,
   ].filter(Boolean)
   if (!discovery.isEmpty) {
     lines.push(`1) ${discovery.join('；')}。`)
@@ -212,7 +215,7 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
     hasRuntimeTool(snapshot, 'show_user_action_cards')
   ) {
     lines.push(
-      '3) 插件：已在本轮运行态开启的插件不要重复请求；只有确认 Office、Browser Use 或 Widget 未开启且任务必需时，才先 list_inactive_plugins，再用 show_user_action_cards 请求用户开启。必需则 blocking=true，可选则 false。'
+      '3) 插件：已在本轮运行态开启的插件不要重复请求；只有确认 Office、Browser Use 或 Widget 未开启且任务必需时，才先用可分页 list_inactive_plugins 查询，再用 show_user_action_cards 请求用户开启。必需则 blocking=true，可选则 false。'
     )
   }
 
@@ -275,7 +278,10 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
     )
   }
 
-  if (hasRuntimeToolCategory(snapshot, 'browser') || hasPromptFeatureLabel(snapshot, 'Browser Use')) {
+  if (
+    hasRuntimeToolCategory(snapshot, 'browser') ||
+    hasPromptFeatureLabel(snapshot, 'Browser Use')
+  ) {
     lines.push(
       '8) browser：先进入或确认站点会话，再用页面状态/DOM/截图做 bounded inspect；一次只执行必要动作，动作后重新观察；页面结论保留 URL、selector/text/screenshot 等来源，不凭旧截图继续操作。'
     )
@@ -612,7 +618,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
             lines.push(
               '- 需要检查网页时仍以内部浏览器为目标；当前只是浏览器插件尚未加载，先让用户手动开启。',
               '- 浏览器插件尚未手动开启；不要调用 enable_tool_categories 尝试启动。',
-              '- 如当前任务确实必须检查网页，先用 list_inactive_plugins 查询 browser，再用 show_user_action_cards 构造手动开启卡片；必须等待用户开启时显式设 blocking=true。不要再输出“开启后我会…”这类尾随文本，卡片就是等待点。'
+              '- 如当前任务确实必须检查网页，先用可分页 list_inactive_plugins 查询 browser，再用 show_user_action_cards 构造手动开启卡片；必须等待用户开启时显式设 blocking=true。不要再输出“开启后我会…”这类尾随文本，卡片就是等待点。'
             )
             break
           case 'enter-site':
@@ -662,8 +668,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 11,
-      when: () =>
-        snapshot.browserModeActive || hasPromptFeatureLabel(snapshot, 'Browser Use'),
+      when: () => snapshot.browserModeActive || hasPromptFeatureLabel(snapshot, 'Browser Use'),
       render: () =>
         (snapshot.browserControlMode ?? 'code-first') === 'screen-first'
           ? [
@@ -849,7 +854,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         [
           '本轮已选能力：',
           `- ${formatLabelList(snapshot.selectedPromptFeatureLabels)}`,
-          '- 当前可见工具：list_available_tools；按需索引：view_tool_map；参数与完整定义：本轮工具 schema。缺少插件时用 list_inactive_plugins 查询，再用 show_user_action_cards 构造手动开启卡；非插件分类才用 enable_tool_categories 申请。',
+          '- 当前可见工具：list_available_tools，可用 categoryIds/toolNamePrefix/limit/cursor/includeDescriptions 分页；按需索引：view_tool_map，可用 categoryIds/toolNamePrefix/limit/cursor 分页；缺少插件时用 list_inactive_plugins，可用 intent/pluginIds/pluginIdPrefix/limit/cursor/includeDescriptions 分页，再用 show_user_action_cards 构造手动开启卡；需要具体参数但 schema 未暴露时用 load_tool_schemas 精确加载；参数与完整定义：本轮工具 schema。非插件分类才用 enable_tool_categories 申请。',
         ].join('\n'),
     },
     {

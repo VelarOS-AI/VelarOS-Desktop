@@ -1,7 +1,16 @@
 import { z } from 'zod'
 
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '@velaros/core/utils/ToolDescription'
+
 import type { DevEnvironmentSection } from './Helpers'
-import { devEnvironmentSectionSchema, filterDevEnvironmentSummary } from './Helpers'
+import {
+  devEnvironmentSectionSchema,
+  filterDevEnvironmentSummary,
+  optionalProjectDiscoveryLimit,
+  projectDiscoveryScanBaseSchema,
+} from './Helpers'
 import type { VelaTool } from './Types'
 
 // 读取与开发现场相关的近期日志线索：后台任务、命令运行和应用日志。
@@ -13,9 +22,12 @@ const readRecentLogs: VelaTool<{
   runId?: string
   onlyErrors?: boolean
 }> = {
-  description:
-    '读取最近的重要日志线索。' +
-    '会汇总后台任务最近输出、失败命令摘要，以及主进程日志里的 warn/error 线索；适合排查为什么服务没响应或构建失败。',
+  description: toolDescription({
+    categoryId: 'system-control',
+    description:
+      '读取最近的重要日志线索。' +
+      '会汇总后台任务最近输出、失败命令摘要，以及主进程日志里的 warn/error 线索；适合排查为什么服务没响应或构建失败。',
+  }),
   schema: z.object({
     limit: z.number().int().positive().max(50).optional().describe('最多返回多少条日志结果'),
     sources: z
@@ -65,9 +77,12 @@ const associateProcessesWithProjects: VelaTool<{
   excludeNames?: string[]
   refresh?: boolean
 }> = {
-  description:
-    '把当前运行中的进程尽量归属到本机项目。' +
-    '会结合进程 cwd、后台任务、监听端口和项目扫描结果返回带 evidence 的匹配结论。',
+  description: toolDescription({
+    categoryId: 'system-control',
+    description:
+      '把当前运行中的进程尽量归属到本机项目。' +
+      '会结合进程 cwd、后台任务、监听端口和项目扫描结果返回带 evidence 的匹配结论。',
+  }),
   schema: z.object({
     limit: z.number().int().positive().max(100).optional().describe('最多返回多少个进程归属结果'),
     pid: z.number().int().positive().optional().describe('可选的精确 pid 过滤'),
@@ -75,18 +90,7 @@ const associateProcessesWithProjects: VelaTool<{
     commandContains: z.string().min(1).optional().describe('按命令关键字模糊过滤'),
     onlyCurrentUser: z.boolean().optional().describe('是否只看当前用户的进程'),
     includeUnmatched: z.boolean().optional().describe('是否保留没有匹配到项目的进程'),
-    rootPaths: z
-      .array(z.string().min(1))
-      .max(20)
-      .optional()
-      .describe('可选的扫描根目录列表；省略时默认扫描常见开发目录'),
-    maxDepth: z.number().int().min(0).max(12).optional().describe('从扫描根目录向下递归的最大深度'),
-    excludeNames: z
-      .array(z.string().min(1))
-      .max(40)
-      .optional()
-      .describe('可选的目录名黑名单；这些目录会在扫描时被直接跳过'),
-    refresh: z.boolean().optional().describe('是否忽略短时缓存并强制重新扫描'),
+    ...projectDiscoveryScanBaseSchema,
   }),
   permissions: ['fs:read', 'process:exec'],
   isConcurrencySafe: () => true,
@@ -139,30 +143,16 @@ const summarizeCurrentDevEnvironment: VelaTool<{
   portLimit?: number
   sections?: DevEnvironmentSection[]
 }> = {
-  description:
-    '总结当前最可能的开发现场。' +
-    '会整合活跃项目推断、项目上下文、系统指标、相关进程、端口和最近日志，适合直接回答“我现在大概率在做什么”。' +
-    '默认只返回 headline、project、risks 和 nextStep；需要端口、日志等信息时传 sections，例如 ["project", "ports", "logs"]；需要完整返回体时传 ["all"]。',
+  description: toolDescription({
+    categoryId: 'system-control',
+    description:
+      '总结当前最可能的开发现场。' +
+      '会整合活跃项目推断、项目上下文、系统指标、相关进程、端口和最近日志，适合直接回答“我现在大概率在做什么”。' +
+      '默认只返回 headline、project、risks 和 nextStep；需要端口、日志等信息时传 sections，例如 ["project", "ports", "logs"]；需要完整返回体时传 ["all"]。',
+  }),
   schema: z.object({
-    rootPaths: z
-      .array(z.string().min(1))
-      .max(20)
-      .optional()
-      .describe('可选的扫描根目录列表；省略时默认扫描常见开发目录'),
-    maxDepth: z.number().int().min(0).max(12).optional().describe('从扫描根目录向下递归的最大深度'),
-    limit: z
-      .number()
-      .int()
-      .positive()
-      .max(100)
-      .optional()
-      .describe('项目发现与活跃度推断时的候选项目数量'),
-    excludeNames: z
-      .array(z.string().min(1))
-      .max(40)
-      .optional()
-      .describe('可选的目录名黑名单；这些目录会在扫描时被直接跳过'),
-    refresh: z.boolean().optional().describe('是否忽略短时缓存并强制重新扫描'),
+    ...projectDiscoveryScanBaseSchema,
+    limit: optionalProjectDiscoveryLimit('项目发现与活跃度推断时的候选项目数量'),
     logLimit: z
       .number()
       .int()
@@ -236,9 +226,12 @@ const diagnoseDevRuntime: VelaTool<{
   excludeNames?: string[]
   refresh?: boolean
 }> = {
-  description:
-    '面向开发排障的高层诊断动作。' +
-    '可围绕项目路径、端口或 pid 收集相关进程、端口、后台任务、日志和系统指标，并给出风险和下一步建议。',
+  description: toolDescription({
+    categoryId: 'system-control',
+    description:
+      '面向开发排障的高层诊断动作。' +
+      '可围绕项目路径、端口或 pid 收集相关进程、端口、后台任务、日志和系统指标，并给出风险和下一步建议。',
+  }),
   schema: z.object({
     path: z
       .string()
@@ -246,31 +239,14 @@ const diagnoseDevRuntime: VelaTool<{
       .describe('可选的项目路径；支持绝对路径，或相对于当前激活工作区的路径'),
     port: z.number().int().positive().max(65535).optional().describe('可选的目标端口'),
     pid: z.number().int().positive().optional().describe('可选的目标进程 pid'),
-    rootPaths: z
-      .array(z.string().min(1))
-      .max(20)
-      .optional()
-      .describe('可选的扫描根目录列表；省略时默认扫描常见开发目录'),
-    maxDepth: z.number().int().min(0).max(12).optional().describe('从扫描根目录向下递归的最大深度'),
-    limit: z
-      .number()
-      .int()
-      .positive()
-      .max(100)
-      .optional()
-      .describe('项目发现与活跃度推断时的候选项目数量'),
-    excludeNames: z
-      .array(z.string().min(1))
-      .max(40)
-      .optional()
-      .describe('可选的目录名黑名单；这些目录会在扫描时被直接跳过'),
-    refresh: z.boolean().optional().describe('是否忽略短时缓存并强制重新扫描'),
+    ...projectDiscoveryScanBaseSchema,
+    limit: optionalProjectDiscoveryLimit('项目发现与活跃度推断时的候选项目数量'),
   }),
   permissions: ['fs:read', 'process:exec'],
   isConcurrencySafe: () => true,
   execute: async ({ path, port, pid, rootPaths, maxDepth, limit, excludeNames, refresh }, ctx) =>
     // 诊断逻辑在系统层统一实现，便于跨工具复用相同的项目/端口/日志关联算法。
-     ctx.system.diagnoseDevRuntime({
+    ctx.system.diagnoseDevRuntime({
       path,
       port,
       pid,
@@ -279,8 +255,7 @@ const diagnoseDevRuntime: VelaTool<{
       limit,
       excludeNames,
       refresh,
-    })
-  ,
+    }),
 }
 
 // 项目运行态工具注册表，供 systemProjectTools 聚合。

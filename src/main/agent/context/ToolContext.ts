@@ -11,6 +11,7 @@ import type {
   ToolApprovalRiskLevel,
   ToolCategoryId,
   ToolConfirmationDecisionOptions,
+  ToolSurfaceProfileId,
   WorkspaceVerificationPlan,
 } from '@shared/types'
 import type { ToolAvailabilityScope } from '@shared/types'
@@ -346,9 +347,17 @@ class ToolContextBuilder {
       },
     } satisfies NonNullable<ToolContext['conversation']>
     let currentVisibleToolNames: string[] = []
+    let currentVisibleToolSurfaceProfiles: Record<string, ToolSurfaceProfileId | 'base'> = {}
     const getCurrentVisibleToolNames = () => [...currentVisibleToolNames]
     const setCurrentVisibleToolNames = (toolNames: string[]) => {
       currentVisibleToolNames = [...toolNames]
+    }
+    const getCurrentVisibleToolSurfaceProfile = (toolName: string) =>
+      currentVisibleToolSurfaceProfiles[toolName] ?? null
+    const setCurrentVisibleToolSurfaceProfiles = (
+      profiles: Record<string, ToolSurfaceProfileId | 'base'>
+    ) => {
+      currentVisibleToolSurfaceProfiles = { ...profiles }
     }
 
     // listTools/listCategories 需要一个 ToolContext 来跑可见性判断；
@@ -398,6 +407,8 @@ class ToolContextBuilder {
       getEnabledToolCategories: () => args.codingSession.getEnabledToolCategories(),
       getCurrentVisibleToolNames,
       setCurrentVisibleToolNames,
+      getCurrentVisibleToolSurfaceProfile,
+      setCurrentVisibleToolSurfaceProfiles,
       query: args.query,
     })
 
@@ -457,6 +468,8 @@ class ToolContextBuilder {
       getEnabledToolCategories: () => args.codingSession.getEnabledToolCategories(),
       getCurrentVisibleToolNames,
       setCurrentVisibleToolNames,
+      getCurrentVisibleToolSurfaceProfile,
+      setCurrentVisibleToolSurfaceProfiles,
       query: args.query,
     }
   }

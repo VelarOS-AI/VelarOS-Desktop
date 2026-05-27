@@ -4,6 +4,7 @@ import type { ModelMessage } from 'ai'
 
 import {
   type CodingContextCoordinator,
+  IntentTextExtractor,
   type QueryLoop,
   type SoloProfile,
   type SoloStreamLoop,
@@ -35,7 +36,10 @@ import type {
 
 import { type ToolContextBuilder } from './context/ToolContext'
 import { type ModelRuntime } from './runtime/ModelRuntime'
-import { AgentSurfaceRegistry } from './surfaces/AgentSurfaceProfile'
+import {
+  activateToolCategoriesForTurnIntent,
+  AgentSurfaceRegistry,
+} from './surfaces/AgentSurfaceProfile'
 import type {
   AgentRunnerComponents,
   AgentRunnerDomainServices,
@@ -66,6 +70,7 @@ class AgentRunner {
    */
   private readonly sessionApprovalRegistry = new Map<string, Set<ToolCategoryId>>()
   private readonly log = Log.tag('AgentRunner')
+  private readonly intentTextExtractor = new IntentTextExtractor()
 
   // ─── 聚合依赖（展开保存，保持原有访问模式） ──────────────────────────────────
   /** 处理 maxSteps、模型配置等运行时参数。 */
@@ -193,9 +198,16 @@ class AgentRunner {
         profile: surfaceProfile,
         hasProjectWorkspace,
         promptFeatures: requestedPromptFeatures,
-        previousApprovedCategories: previousApprovedCategories ? [...previousApprovedCategories] : [],
+        previousApprovedCategories: previousApprovedCategories
+          ? [...previousApprovedCategories]
+          : [],
         systemAutoMemoryEnabled: systemConfig.memory.autoMemoryEnabled,
         thinkingDepth,
+      })
+      const initialActiveToolCategories = activateToolCategoriesForTurnIntent({
+        activeCategories: surfaceRunPolicy.initialActiveToolCategories,
+        enabledCategories: surfaceRunPolicy.initialToolCategories,
+        userText: this.intentTextExtractor.extractLatestUserText(messages),
       })
       const codingSession = new CodingSessionTracker(
         surfaceRunPolicy.initialToolCategories,
@@ -209,6 +221,7 @@ class AgentRunner {
           thinkingDepth,
           toolSurfaceProfile: config.toolSurfaceProfile,
           runProfile: config.runProfile,
+          activeToolCategories: initialActiveToolCategories,
         }
       )
       const orchestrator =

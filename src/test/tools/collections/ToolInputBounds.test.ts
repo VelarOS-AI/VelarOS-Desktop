@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { test } from 'bun:test'
+import ts from 'typescript'
 import { z } from 'zod'
 
 import {
@@ -10,7 +15,7 @@ import {
   validateToolArgsWithNormalization,
 } from '@velaros/agent-runtime'
 import { browserTools } from '@velaros/browser-tools'
-import { knowledgeTools, memoryRecallTools,memoryTools } from '@velaros/memory-knowledge'
+import { knowledgeTools, memoryRecallTools, memoryTools } from '@velaros/memory-knowledge'
 import { officeTools } from '@velaros/office-tools'
 import { systemTools } from '@velaros/system-tools'
 
@@ -22,6 +27,10 @@ import {
   workspaceExecuteTools,
   workspaceInspectTools,
 } from '../../../main/tools/collections/workspace/Collection'
+import {
+  isStructuredToolDescription,
+  structureToolDescriptionForModel,
+} from '../../../main/tools/ToolDescription'
 
 const allBuiltinToolDefinitions = {
   ...builtinTools,
@@ -38,12 +47,63 @@ const allBuiltinToolDefinitions = {
   ...richOutputTools,
 }
 
+const toolSourceRoots = [
+  'packages/browser-tools/src',
+  'packages/memory-knowledge/src',
+  'packages/office-tools/src',
+  'packages/system-tools/src',
+  'src/main/tools/collections',
+]
+
 interface ToolSurfaceForTest {
   schema: z.ZodType
 }
 
 function getToolSurfaces(tool: unknown): Array<[string, ToolSurfaceForTest]> {
   return Object.entries((tool as { surfaces?: Record<string, ToolSurfaceForTest> }).surfaces ?? {})
+}
+
+function listTypeScriptFiles(directory: string, files: string[] = []): string[] {
+  for (const entry of readdirSync(directory)) {
+    const entryPath = join(directory, entry)
+    if (statSync(entryPath).isDirectory()) {
+      listTypeScriptFiles(entryPath, files)
+    } else if (entryPath.endsWith('.ts')) {
+      files.push(entryPath)
+    }
+  }
+
+  return files
+}
+
+function getObjectMemberName(member: ts.ObjectLiteralElementLike): string | null {
+  if (
+    (ts.isPropertyAssignment(member) ||
+      ts.isMethodDeclaration(member) ||
+      ts.isShorthandPropertyAssignment(member)) &&
+    (ts.isIdentifier(member.name) || ts.isStringLiteral(member.name))
+  ) {
+    return member.name.text
+  }
+
+  return null
+}
+
+function isRawDescriptionInitializer(initializer: ts.Expression): boolean {
+  return (
+    ts.isStringLiteral(initializer) ||
+    ts.isNoSubstitutionTemplateLiteral(initializer) ||
+    ts.isTemplateExpression(initializer) ||
+    ts.isBinaryExpression(initializer)
+  )
+}
+
+function isToolDescriptionDefaultsCall(node: ts.Node): boolean {
+  return (
+    ts.isCallExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === 'toolDescriptionDefaults'
+  )
 }
 
 const globalSearchSchema = z
@@ -55,6 +115,117 @@ const globalSearchSchema = z
     maxResultsPerFile: z.number().int().positive().max(20).optional(),
   })
   .superRefine(refineContentSearchInput)
+
+test('structured tool descriptions require 描述 and allow optional fixed sections', () => {
+  assert.equal(isStructuredToolDescription('描述：读取文件元信息。'), true)
+  assert.equal(
+    isStructuredToolDescription('描述：读取文件元信息。\n\n适合：\n- 判断读取策略'),
+    true
+  )
+  assert.equal(
+    isStructuredToolDescription(
+      '描述：读取文件元信息。\n\n适合：\n- 判断读取策略\n\n禁止：\n- 替代正文读取\n\n用法：\n- 先传 path\n\n示例：\n- file_stat({ path })'
+    ),
+    true
+  )
+  assert.equal(isStructuredToolDescription('用途：读取文件元信息。'), false)
+  assert.equal(isStructuredToolDescription('描述：'), false)
+  assert.equal(isStructuredToolDescription('描述：读取文件元信息。\n\n随便：\n- 非法字段'), false)
+})
+
+test('structured tool description renderer does not inject category defaults', () => {
+  assert.equal(
+    structureToolDescriptionForModel({
+      categoryId: 'system-control',
+      description: '读取系统概览。',
+    }),
+    '描述：读取系统概览。'
+  )
+  assert.equal(
+    structureToolDescriptionForModel({
+      categoryId: 'workspace-inspect',
+      description: '读取文件元信息。',
+      usage: ['先传 path。'],
+    }),
+    '描述：读取文件元信息。\n\n用法：\n- 先传 path。'
+  )
+})
+
+test('all bundled tool descriptions use the structured description contract', () => {
+  const invalidDescriptions = Object.entries(allBuiltinToolDefinitions)
+    .filter(([, tool]) => !isStructuredToolDescription(tool.description))
+    .map(([name]) => name)
+
+  assert.deepEqual(invalidDescriptions, [])
+})
+
+test('tool source descriptions are not raw strings', () => {
+  const invalidDescriptions: string[] = []
+
+  for (const filePath of toolSourceRoots.flatMap((root) => listTypeScriptFiles(root))) {
+    const sourceText = readFileSync(filePath, 'utf8')
+    const sourceFile = ts.createSourceFile(
+      filePath,
+      sourceText,
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.TS
+    )
+
+    const visit = (node: ts.Node): void => {
+      if (ts.isObjectLiteralExpression(node)) {
+        const memberNames = new Set(node.properties.map(getObjectMemberName).filter(Boolean))
+        const descriptionProperty = node.properties.find(
+          (property) => getObjectMemberName(property) === 'description'
+        )
+
+        if (
+          descriptionProperty &&
+          ts.isPropertyAssignment(descriptionProperty) &&
+          isRawDescriptionInitializer(descriptionProperty.initializer) &&
+          memberNames.has('schema')
+        ) {
+          const position = sourceFile.getLineAndCharacterOfPosition(descriptionProperty.getStart())
+          invalidDescriptions.push(`${filePath}:${position.line + 1}`)
+        }
+      }
+
+      ts.forEachChild(node, visit)
+    }
+
+    visit(sourceFile)
+  }
+
+  assert.deepEqual(invalidDescriptions, [])
+})
+
+test('tool source descriptions do not spread category defaults', () => {
+  const defaultSpreads: string[] = []
+
+  for (const filePath of toolSourceRoots.flatMap((root) => listTypeScriptFiles(root))) {
+    const sourceText = readFileSync(filePath, 'utf8')
+    const sourceFile = ts.createSourceFile(
+      filePath,
+      sourceText,
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.TS
+    )
+
+    const visit = (node: ts.Node): void => {
+      if (ts.isSpreadAssignment(node) && isToolDescriptionDefaultsCall(node.expression)) {
+        const position = sourceFile.getLineAndCharacterOfPosition(node.getStart())
+        defaultSpreads.push(`${filePath}:${position.line + 1}`)
+      }
+
+      ts.forEachChild(node, visit)
+    }
+
+    visit(sourceFile)
+  }
+
+  assert.deepEqual(defaultSpreads, [])
+})
 
 test('velaros_workspace_read requires an upper bound and exactly one of path or paths', () => {
   assert.equal(
@@ -98,7 +269,10 @@ test('velaros_workspace_file_stat has lightweight metadata schema', () => {
     }).success,
     true
   )
-  assert.equal(workspaceInspectTools.velaros_workspace_file_stat.schema.safeParse({}).success, false)
+  assert.equal(
+    workspaceInspectTools.velaros_workspace_file_stat.schema.safeParse({}).success,
+    false
+  )
 })
 
 test('velaros_workspace_build_evidence schema matches current window evidence protocol', () => {
@@ -155,6 +329,13 @@ test('workspace inspect tool descriptions include the forced progressive evidenc
     assert.match(description, /citation/)
     assert.match(description, /revision/)
   }
+})
+
+test('manage_workspace_roots describes session workspace access without requiring a switch', () => {
+  const description = systemTools.manage_workspace_roots.description
+
+  assert.doesNotMatch(description, /切回 session 工区/)
+  assert.match(description, /session 工区可直接/)
 })
 
 test('velaros_workspace_prepare_edit schema accepts wrapped operations only', () => {
@@ -540,6 +721,88 @@ test('all bundled tool surface schemas can be represented as JSON Schema', () =>
 test('port list tool requires explicit limit', () => {
   assert.equal(systemTools.list_open_ports.schema.safeParse({}).success, false)
   assert.equal(systemTools.list_open_ports.schema.safeParse({ limit: 20 }).success, true)
+})
+
+test('system overview tools include environment inspection and metrics delegates', async () => {
+  assert.equal(systemTools.inspect_system_environment.schema.safeParse({}).success, true)
+  assert.equal(
+    systemTools.inspect_system_environment.schema.safeParse({
+      commands: ['git', 'node'],
+    }).success,
+    true
+  )
+  assert.equal(systemTools.get_system_metrics.schema.safeParse({}).success, true)
+
+  let inspectedCommands: string[] | undefined
+  let metricsCalled = false
+  const context = {
+    system: {
+      inspectEnvironment: async (commands?: string[]) => {
+        inspectedCommands = commands
+        return { ok: true }
+      },
+      getSystemMetrics: async () => {
+        metricsCalled = true
+        return { sampledAt: 123 }
+      },
+    },
+  } as never
+
+  assert.deepEqual(
+    await systemTools.inspect_system_environment.execute({ commands: ['git', 'node'] }, context),
+    { ok: true }
+  )
+  assert.deepEqual(inspectedCommands, ['git', 'node'])
+  assert.deepEqual(await systemTools.get_system_metrics.execute({}, context), { sampledAt: 123 })
+  assert.equal(metricsCalled, true)
+})
+
+test('edit_any_file performs lightweight exact replacement outside workspace', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-system-edit-'))
+
+  try {
+    const targetPath = join(root, 'note.txt')
+    await writeFile(targetPath, 'alpha\nbeta\nalpha\n', 'utf8')
+
+    const parsed = systemTools.edit_any_file.schema.safeParse({
+      path: targetPath,
+      oldText: 'beta',
+      newText: 'gamma',
+    })
+
+    assert.equal(parsed.success, true)
+    assert.equal(
+      systemTools.edit_any_file.schema.safeParse({
+        path: targetPath,
+        oldText: '',
+        newText: 'gamma',
+      }).success,
+      false
+    )
+    assert.equal(
+      systemTools.edit_any_file.isConcurrencySafe?.({
+        path: targetPath,
+        oldText: 'beta',
+        newText: 'gamma',
+      }),
+      false
+    )
+
+    const result = (await systemTools.edit_any_file.execute(parsed.data, null as never)) as {
+      path: string
+      replacements: number
+      beforeBytes: number
+      afterBytes: number
+    }
+
+    assert.equal(result.path, targetPath)
+    assert.equal(result.replacements, 1)
+    assert.equal(result.beforeBytes, Buffer.byteLength('alpha\nbeta\nalpha\n'))
+    assert.equal(result.afterBytes, Buffer.byteLength('alpha\ngamma\nalpha\n'))
+    assert.equal(await readFile(targetPath, 'utf8'), 'alpha\ngamma\nalpha\n')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test('command tool accepts explicit output budgets', () => {

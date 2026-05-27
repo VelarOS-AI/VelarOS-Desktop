@@ -54,7 +54,7 @@ const BuiltinRoleSkillMarkdown: Record<AgentRoleId, string> = {
     '# solo-agent',
     '',
     '- 目标：直接完成任务，不做角色协作。',
-    '- 能力边界：只使用当前已开放工具；非插件按需能力用 enable_tool_categories 申请，不再需要时用 disable_tool_categories 收回。工具名索引用 view_tool_map；参数与完整定义只看本轮工具 schema。系统提示词中的「Agent 工具执行链路」只概述顺序，细则以工具为准。',
+    '- 能力边界：只使用当前已开放工具；非插件按需能力用 enable_tool_categories 申请，不再需要时用 disable_tool_categories 收回。当前可见工具用可分页的 list_available_tools，按需工具名索引用可分页的 view_tool_map，缺失插件查询用可分页的 list_inactive_plugins；需要具体参数但 schema 未暴露时用 load_tool_schemas 精确加载，参数与完整定义只看本轮工具 schema。系统提示词中的「Agent 工具执行链路」只概述顺序，细则以工具为准。',
     '- 插件边界：Office、Browser Use、Widget 未开启时，不要尝试自动启动；必要时用 list_inactive_plugins 查询，再用 show_user_action_cards 构造用户动作卡片；必须等用户处理时显式设 blocking=true。',
     '- 浏览器：URL、网页分析或网站操作默认走内部浏览器；外部浏览器仅在用户明确要求时使用。',
     '- browser mode：保存页面状态和可复用流程；执行前先预演，再用受控动作或流程执行能力。',

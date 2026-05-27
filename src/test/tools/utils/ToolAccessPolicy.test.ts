@@ -2,10 +2,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import {
-  decideToolCategoryAccess,
-  isToolCategoryAvailable,
-} from '@velaros/agent-runtime'
+import { decideToolCategoryAccess, isToolCategoryAvailable } from '@velaros/agent-runtime'
 
 test('ToolAccessPolicy isolates workspace and system categories in browser mode', () => {
   assert.deepEqual(
@@ -29,22 +26,28 @@ test('ToolAccessPolicy isolates workspace and system categories in browser mode'
   )
 })
 
-test('ToolAccessPolicy keeps all categories available for solo browser mode', () => {
-  assert.equal(
-    isToolCategoryAvailable('workspace-edit', {
+test('ToolAccessPolicy isolates workspace and system categories for solo browser mode', () => {
+  assert.deepEqual(
+    decideToolCategoryAccess('workspace-edit', {
       roleId: 'solo-agent',
       browserModeActive: true,
       hasWorkspaceRoot: true,
     }),
-    true
+    {
+      allowed: false,
+      reason: 'browser-mode-isolation',
+    }
   )
-  assert.equal(
-    isToolCategoryAvailable('system-control', {
+  assert.deepEqual(
+    decideToolCategoryAccess('system-control', {
       roleId: 'solo-agent',
       browserModeActive: true,
       hasWorkspaceRoot: true,
     }),
-    true
+    {
+      allowed: false,
+      reason: 'browser-mode-isolation',
+    }
   )
 })
 

@@ -4,13 +4,15 @@
  * PowerPoint (.pptx) 演示文稿生成工具。
  * 依赖：officeShared（共享类型 + 路径辅助）
  */
-
 import { stat } from 'node:fs/promises'
 
 import PptxGenJS from 'pptxgenjs'
 import { z } from 'zod'
 
 import { AppError } from '@velaros/core/error'
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '@velaros/core/utils/ToolDescription'
 
 import {
   buildWorkspaceMutationSkippedResult,
@@ -207,11 +209,10 @@ const createPresentationSchema = z
       .describe('大段 Markdown 或纯文本内容；当不需要精细结构化 slides 时使用。'),
     overwrite: z.boolean().optional(),
   })
-  .refine(
-    (input) =>
-      isPresent(input.slides) || (isNonBlankString(input.content)),
-    { path: ['slides'], message: 'slides 或 content 至少提供一个。' }
-  )
+  .refine((input) => isPresent(input.slides) || isNonBlankString(input.content), {
+    path: ['slides'],
+    message: 'slides 或 content 至少提供一个。',
+  })
 
 const createPresentationPresetSchema = z.object({
   outputPath: outputPathSchema,
@@ -341,7 +342,7 @@ const PresentationTemplatePalettes: Record<PresentationTemplate, PresentationTem
 /** 将输入统一转成 PresentationSlideInput 列表。 */
 function normalizePresentationSlides(input: CreatePresentationInput): PresentationSlideInput[] {
   if (isArray(input.slides)) return input.slides
-  const content =isString(input.slides) ? input.slides : input.content
+  const content = isString(input.slides) ? input.slides : input.content
   if (!isString(content)) return []
   return parsePresentationContentToSlides(content, input.title, input.template ?? 'modern')
 }
@@ -581,7 +582,10 @@ function buildTemplatePresentationSlide(input: {
       h: 4.95,
       options: {
         fill: { color: palette.surface },
-        line: { color: input.template === 'minimal' ? 'E5E7EB' : palette.accentSoft, transparency: 8 },
+        line: {
+          color: input.template === 'minimal' ? 'E5E7EB' : palette.accentSoft,
+          transparency: 8,
+        },
       },
     })
     elements.push({
@@ -718,9 +722,9 @@ function addSlideElements(slide: PptxGenJS.Slide, elements: PptElement[]): void 
     switch (el.kind) {
       case 'text': {
         // value 可以是普通字符串，也可以是 pptxgenjs rich text 数组。
-        const textValue =isString(el.value)
-            ? el.value
-            : (el.value).map((p) => ({ text: p.text, options: p.options ?? {} }))
+        const textValue = isString(el.value)
+          ? el.value
+          : el.value.map((p) => ({ text: p.text, options: p.options ?? {} }))
         slide.addText(textValue, {
           x: el.x,
           y: el.y,
@@ -775,19 +779,28 @@ function addSlideElements(slide: PptxGenJS.Slide, elements: PptElement[]): void 
 // ─── Tool definition ────────────────────────────────────────────────────────────
 
 export const createPresentation: VelaTool<CreatePresentationInput> = {
-  description:
-    '生成 .pptx PowerPoint 演示文稿。支持 modern/consulting/academic/minimal 自动排版模板，也可通过 elements[] 自由放置 text/table/shape/image/chart 元素，完整控制 x/y/w/h 坐标及样式属性。图表使用 pptxgenjs 原生 addChart，支持自定义布局、主题字体、RTL 模式。',
+  description: toolDescription({
+    categoryId: 'office',
+    description:
+      '生成 .pptx PowerPoint 演示文稿。支持 modern/consulting/academic/minimal 自动排版模板，也可通过 elements[] 自由放置 text/table/shape/image/chart 元素，完整控制 x/y/w/h 坐标及样式属性。图表使用 pptxgenjs 原生 addChart，支持自定义布局、主题字体、RTL 模式。',
+  }),
   schema: createPresentationSchema,
   surfaces: {
     preset: {
-      description:
-        '生成 PowerPoint；只需 outputPath、content，可选 title/template/overwrite。content 用 # 标题和 --- 自动拆页。',
+      description: toolDescription({
+        categoryId: 'office',
+        description:
+          '生成 PowerPoint；只需 outputPath、content，可选 title/template/overwrite。content 用 # 标题和 --- 自动拆页。',
+      }),
       schema: createPresentationPresetSchema,
       normalize: normalizeCreatePresentationPreset,
     },
     guided: {
-      description:
-        '生成 PowerPoint；使用 Markdown/纯文本 content 加常见模板/layout/RTL。元素坐标、图片、图表、主题对象保留给 direct/expert。',
+      description: toolDescription({
+        categoryId: 'office',
+        description:
+          '生成 PowerPoint；使用 Markdown/纯文本 content 加常见模板/layout/RTL。元素坐标、图片、图表、主题对象保留给 direct/expert。',
+      }),
       schema: createPresentationGuidedSchema,
       normalize: normalizeCreatePresentationGuided,
     },
@@ -822,13 +835,12 @@ export const createPresentation: VelaTool<CreatePresentationInput> = {
       pptx.title = input.title ?? output.path
       pptx.subject = input.title ?? 'Generated presentation'
       if (isPresent(input.rtlMode)) pptx.rtlMode = input.rtlMode
-      pptx.theme = (input.theme) ?? buildPresentationTheme(input.template ?? 'modern')
+      pptx.theme = input.theme ?? buildPresentationTheme(input.template ?? 'modern')
 
       for (const slideInput of slides) {
         const slide = pptx.addSlide()
         // 每页可独立设置背景、元素和 speaker notes。
-        if (slideInput.background)
-          slide.background = slideInput.background
+        if (slideInput.background) slide.background = slideInput.background
         addSlideElements(slide, slideInput.elements)
         if (slideInput.notes) slide.addNotes(slideInput.notes)
       }

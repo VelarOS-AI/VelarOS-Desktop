@@ -6,6 +6,9 @@ import {
   buildBackgroundCommandConfirmationMessage,
   isParallelCommandExecutionSafe,
 } from '@velaros/core/utils/CommandExecutionPolicy'
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '@velaros/core/utils/ToolDescription'
 import { requiredResultLimit } from '@velaros/core/utils/ToolInputBounds'
 
 import { globalSearchBaseSchema, refineContentSearchInput } from './Helpers'
@@ -26,9 +29,12 @@ const listOpenPorts: VelaTool<{
   rangeEnd?: number
   includeCwd?: boolean
 }> = {
-  description:
-    '列出当前监听中的 TCP 端口，适合排查 3000、5173、8000、8080 等端口被谁占用。' +
-    '默认会返回进程名和命令；开启 includeCwd 后还能帮助判断它属于哪个项目。',
+  description: toolDescription({
+    categoryId: 'system-control',
+    description:
+      '列出当前监听中的 TCP 端口，适合排查 3000、5173、8000、8080 等端口被谁占用。' +
+      '默认会返回进程名和命令；开启 includeCwd 后还能帮助判断它属于哪个项目。',
+  }),
   schema: z
     .object({
       limit: requiredResultLimit(50, '最多返回多少个端口结果'),
@@ -45,7 +51,9 @@ const listOpenPorts: VelaTool<{
       includeCwd: z.boolean().optional().describe('是否补充端口所属进程的 cwd'),
     })
     .superRefine((value, refinementContext) => {
-      if (isNumber(value.rangeStart) &&isNumber(value.rangeEnd) &&
+      if (
+        isNumber(value.rangeStart) &&
+        isNumber(value.rangeEnd) &&
         value.rangeStart > value.rangeEnd
       ) {
         // 范围查询必须是从小到大，避免 provider 层收到无效区间。
@@ -98,14 +106,17 @@ const globalSearch: VelaTool<{
   includeHidden?: boolean
   unrestricted?: boolean
 }> = {
-  description:
-    '在磁盘上按路径名（paths 模式）或文件内容（content 模式）搜索；范围由 rootPath + maxDepth 决定，不限于当前会话的内核工作区。' +
-    '【选型】在已挂载的仓库里找目录/文件名，优先使用路径列出与过滤能力；只有需要跨用户目录、多克隆副本或工作区外路径时再用本工具。' +
-    '【rootPath】省略时从用户主目录开始递归，容易又大又慢；搜当前项目时请传绝对路径或相对于活跃工作区的路径，把起点设为仓库根。' +
-    '【maxDepth】过小会永远走不到深层目录（例如 …/src/renderer/src/pages），表现为“未找到结果”；路径搜索时常见有效深度为 8–12 或更大，按目录层级收紧或放宽。' +
-    'paths 模式匹配的是路径字符串是否包含 query（模糊评分），不是文件正文；content 模式才是正文搜索。' +
-    '默认跳过隐藏目录、Library、node_modules 等；只有用户明确要求时再传 unrestricted=true。' +
-    '必须显式传入 limit 和 maxDepth；content 模式还必须传 maxResultsPerFile。',
+  description: toolDescription({
+    categoryId: 'system-control',
+    description:
+      '在磁盘上按路径名（paths 模式）或文件内容（content 模式）搜索；范围由 rootPath + maxDepth 决定，不限于当前会话的内核工作区。' +
+      '【选型】在已挂载的仓库里找目录/文件名，优先使用路径列出与过滤能力；只有需要跨用户目录、多克隆副本或工作区外路径时再用本工具。' +
+      '【rootPath】省略时从用户主目录开始递归，容易又大又慢；搜当前项目时请传绝对路径或相对于活跃工作区的路径，把起点设为仓库根。' +
+      '【maxDepth】过小会永远走不到深层目录（例如 …/src/renderer/src/pages），表现为“未找到结果”；路径搜索时常见有效深度为 8–12 或更大，按目录层级收紧或放宽。' +
+      'paths 模式匹配的是路径字符串是否包含 query（模糊评分），不是文件正文；content 模式才是正文搜索。' +
+      '默认跳过隐藏目录、Library、node_modules 等；只有用户明确要求时再传 unrestricted=true。' +
+      '必须显式传入 limit 和 maxDepth；content 模式还必须传 maxResultsPerFile。',
+  }),
   schema: z
     .object({
       ...globalSearchBaseSchema,
@@ -126,8 +137,7 @@ const globalSearch: VelaTool<{
   isConcurrencySafe: () => true,
   execute: async (input, ctx) =>
     // refineContentSearchInput 已确保 content 模式下 maxResultsPerFile 等参数齐全。
-     ctx.system.globalSearch(input)
-  ,
+    ctx.system.globalSearch(input),
 }
 
 // 系统级命令执行：不进入 workspace 授权/切换链路，cwd 由系统运行时解析。
@@ -140,15 +150,27 @@ const runCommand: VelaTool<{
   parallel?: boolean
   allowRepeat?: boolean
 }> = {
-  description:
-    '在系统运行环境中执行 shell 命令，不通过工作区命令 runner，也不会因 cwd 指向其它项目而切换工作区。' +
-    '适合系统诊断、跨工作区路径、工具安装后探测、环境检查和不属于当前项目的命令。' +
-    '需要在当前项目环境中运行构建、测试、lint 或 git 操作时，优先用 workspace-execute 的 velaros_workspace_run_command。' +
-    '默认每路 stdout/stderr 保留有限输出；输出较多时显式传 maxOutputChars（最大 50000）。',
+  description: toolDescription({
+    categoryId: 'system-control',
+    description:
+      '在系统运行环境中执行 shell 命令，不通过工作区命令 runner，也不会因 cwd 指向其它项目而切换工作区。' +
+      '适合系统诊断、跨工作区路径、工具安装后探测、环境检查和不属于当前项目的命令。' +
+      '需要在当前项目环境中运行构建、测试、lint 或 git 操作时，优先用 workspace-execute 的 velaros_workspace_run_command。' +
+      '默认每路 stdout/stderr 保留有限输出；输出较多时显式传 maxOutputChars（最大 50000）。',
+  }),
   schema: z.object({
     command: z.string().min(1).describe('要在系统 shell 中执行的命令'),
-    cwd: z.string().optional().describe('可选系统工作目录；支持绝对路径或由系统运行时解析的相对路径'),
-    timeoutMs: z.number().int().positive().max(600000).optional().describe('可选超时时间，单位毫秒'),
+    cwd: z
+      .string()
+      .optional()
+      .describe('可选系统工作目录；支持绝对路径或由系统运行时解析的相对路径'),
+    timeoutMs: z
+      .number()
+      .int()
+      .positive()
+      .max(600000)
+      .optional()
+      .describe('可选超时时间，单位毫秒'),
     background: z.boolean().optional().describe('是否以后台方式启动命令'),
     maxOutputChars: z
       .number()
@@ -198,7 +220,12 @@ const runCommand: VelaTool<{
       }
 
       await ctx.execution.awaitConfirmation(
-        buildBackgroundCommandConfirmationMessage(command, plan, cwd ?? '系统运行环境', shouldRunInBackground),
+        buildBackgroundCommandConfirmationMessage(
+          command,
+          plan,
+          cwd ?? '系统运行环境',
+          shouldRunInBackground
+        ),
         ctx.abortSignal,
         { approvalRisk: plan.isDangerous ? 'high' : 'low' }
       )
@@ -228,9 +255,12 @@ const runCommand: VelaTool<{
 
 // 刷新 shell 环境缓存，常在刚安装 CLI 或 PATH 变化后使用。
 const refreshShellEnvironment: VelaTool<Record<string, never>> = {
-  description:
-    '刷新当前登录 shell 环境缓存，重新载入 PATH 和其他环境变量。' +
-    '在刚安装命令行工具、修改 shell 配置或发现命令缺失后使用。',
+  description: toolDescription({
+    categoryId: 'system-control',
+    description:
+      '刷新当前登录 shell 环境缓存，重新载入 PATH 和其他环境变量。' +
+      '在刚安装命令行工具、修改 shell 配置或发现命令缺失后使用。',
+  }),
   schema: z.object({}),
   permissions: [],
   isConcurrencySafe: () => false,
@@ -250,9 +280,12 @@ const listBackgroundTasks: VelaTool<{
   limit?: number
   onlyRunning?: boolean
 }> = {
-  description:
-    '查看由当前产品启动过的后台任务。' +
-    '适合排查 dev server、watcher、端口占用和长期运行命令是否仍然存活。',
+  description: toolDescription({
+    categoryId: 'system-control',
+    description:
+      '查看由当前产品启动过的后台任务。' +
+      '适合排查 dev server、watcher、端口占用和长期运行命令是否仍然存活。',
+  }),
   schema: z.object({
     limit: z.number().int().positive().max(100).optional().describe('最多返回多少个后台任务'),
     onlyRunning: z.boolean().optional().describe('是否只返回当前仍在运行的后台任务'),

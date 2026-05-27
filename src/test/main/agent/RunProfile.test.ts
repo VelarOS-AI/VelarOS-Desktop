@@ -10,10 +10,7 @@ import {
 import { isRunProfileExperimentalFeatureAllowed } from '@velaros/core/constants/runProfiles'
 import type { ToolDescriptor } from '@velaros/core/types'
 
-function toolDescriptor(
-  name: string,
-  overrides: Partial<ToolDescriptor> = {}
-): ToolDescriptor {
+function toolDescriptor(name: string, overrides: Partial<ToolDescriptor> = {}): ToolDescriptor {
   return {
     name,
     description: `${name} description`,
@@ -25,33 +22,18 @@ function toolDescriptor(
 }
 
 test('resolveRunProfileForRuntime selects compact profiles from model context window', () => {
-  assert.equal(
-    resolveRunProfileForRuntime({ contextWindow: 32_768 }).profile,
-    'tiny'
-  )
-  assert.equal(
-    resolveRunProfileForRuntime({ contextWindow: 128_000 }).profile,
-    'compact'
-  )
-  assert.equal(
-    resolveRunProfileForRuntime({ contextWindow: 200_000 }).profile,
-    'balanced'
-  )
-  assert.equal(
-    resolveRunProfileForRuntime({ contextWindow: 500_000 }).profile,
-    'expanded'
-  )
+  assert.equal(resolveRunProfileForRuntime({ contextWindow: 32_768 }).profile, 'tiny')
+  assert.equal(resolveRunProfileForRuntime({ contextWindow: 128_000 }).profile, 'compact')
+  assert.equal(resolveRunProfileForRuntime({ contextWindow: 200_000 }).profile, 'balanced')
+  assert.equal(resolveRunProfileForRuntime({ contextWindow: 500_000 }).profile, 'expanded')
   assert.deepEqual(resolveRunProfileForRuntime({ requested: 'expanded' }), {
     profile: 'expanded',
     reason: 'explicit',
   })
-  assert.deepEqual(
-    resolveRunProfileForRuntime({ requested: 'auto', contextWindow: 32_768 }),
-    {
-      profile: 'tiny',
-      reason: 'context-window<=32768',
-    }
-  )
+  assert.deepEqual(resolveRunProfileForRuntime({ requested: 'auto', contextWindow: 32_768 }), {
+    profile: 'tiny',
+    reason: 'context-window<=32768',
+  })
 })
 
 test('applyRunProfileToolExposure gives tiny models only global fallback tools', () => {
@@ -169,6 +151,29 @@ test('applyRunProfileToolExposure prioritizes common workspace tools before spec
   assert.ok(result.allowedTools.includes('run_command'))
   assert.equal(result.allowedTools.includes('zz_experimental_probe'), false)
   assert.equal(result.allowedTools.includes('create_word_document'), false)
+})
+
+test('applyRunProfileToolExposure penalizes large schemas when compact mode must drop tools', () => {
+  const fillerTools = Array.from(
+    { length: 17 },
+    (_value, index) => `tool_${String(index).padStart(2, '0')}`
+  )
+  const candidateTools = ['aaa_big_schema_tool', 'zzz_small_schema_tool', ...fillerTools]
+  const result = applyRunProfileToolExposure(candidateTools, 'compact', {
+    toolDescriptors: candidateTools.map((name) =>
+      toolDescriptor(name, {
+        exposure: { tier: 'common', rank: 100 },
+      })
+    ),
+    toolSchemaChars: {
+      aaa_big_schema_tool: 100_000,
+      zzz_small_schema_tool: 100,
+    },
+  })
+
+  assert.equal(result.allowedTools.length, 18)
+  assert.equal(result.allowedTools.includes('zzz_small_schema_tool'), true)
+  assert.equal(result.allowedTools.includes('aaa_big_schema_tool'), false)
 })
 
 test('applyRunProfileToolExposure respects tool definition exposure metadata', () => {

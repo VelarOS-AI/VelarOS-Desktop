@@ -1,27 +1,30 @@
 import { z } from 'zod'
 
 import {
+  structureToolDescriptionForModel as toolDescription,
+} from '@velaros/core/utils/ToolDescription'
+
+import {
   BrowserArtifactReadCapability,
   BrowserControlCapability,
   BrowserObserveCapability,
   BrowserSessionCapability,
 } from './Capabilities'
-import {
-  createArtifactManager,
-  getActiveBrowserContext,
-  requireActiveBrowserSite,
-} from './Context'
+import { createArtifactManager, getActiveBrowserContext, requireActiveBrowserSite } from './Context'
 import type { VelaTool } from './Types'
 
 /** 进入或切换当前 session 的 browser site 工作区。 */
 const enterBrowserSite: VelaTool<{ url: string }> = {
-  description:
-    '打开并进入某个网站的浏览器会话。' +
-    '会加载页面、把当前 session 的 browser mode 绑定到这个网站，并切换后续 browser 工具的私有文件目录。' +
-    '【何时调用】：用户提到网站/URL、或要求访问/打开/分析某个页面时必须先调用本工具；' +
-    '若 browser mode 已激活但目标 URL 与当前绑定网站不属于同一主站点，也应重新调用切换。' +
-    '【首次进入 vs 切换】：首次进入会新建工作区；切换到新主站点会自动保留旧网站工作区内容，并以新主站点创建独立工作区。' +
-    '【注意】：不要在未调用本工具的情况下直接调用 browser_inspect_page 或其他 browser 操作工具。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '打开并进入某个网站的浏览器会话。' +
+      '会加载页面、把当前 session 的 browser mode 绑定到这个网站，并切换后续 browser 工具的私有文件目录。' +
+      '【何时调用】：用户提到网站/URL、或要求访问/打开/分析某个页面时必须先调用本工具；' +
+      '若 browser mode 已激活但目标 URL 与当前绑定网站不属于同一主站点，也应重新调用切换。' +
+      '【首次进入 vs 切换】：首次进入会新建工作区；切换到新主站点会自动保留旧网站工作区内容，并以新主站点创建独立工作区。' +
+      '【注意】：不要在未调用本工具的情况下直接调用 browser_inspect_page 或其他 browser 操作工具。',
+  }),
   schema: z.object({
     url: z
       .string()
@@ -51,9 +54,12 @@ const enterBrowserSite: VelaTool<{ url: string }> = {
 
 /** 退出当前 browser site 模式。 */
 const leaveBrowserSite: VelaTool<Record<string, never>> = {
-  description:
-    '退出当前浏览器网站工作区。' +
-    '退出后当前 session 不再处于 browser mode，browser 专用文件工具也会失效。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '退出当前浏览器网站工作区。' +
+      '退出后当前 session 不再处于 browser mode，browser 专用文件工具也会失效。',
+  }),
   schema: z.object({}),
   permissions: [],
   capabilities: BrowserControlCapability,
@@ -73,9 +79,12 @@ const leaveBrowserSite: VelaTool<Record<string, never>> = {
 
 /** 显示并连接当前受控浏览器页面。 */
 const browserShowPage: VelaTool<Record<string, never>> = {
-  description:
-    '确认当前内嵌浏览器页面已连接。' +
-    '只会使用当前已绑定网站的内嵌页面，不提供任意脚本执行或跨网站文件访问。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '确认当前内嵌浏览器页面已连接。' +
+      '只会使用当前已绑定网站的内嵌页面，不提供任意脚本执行或跨网站文件访问。',
+  }),
   schema: z.object({}),
   permissions: ['network'],
   capabilities: BrowserControlCapability,
@@ -92,9 +101,12 @@ const browserShowPage: VelaTool<Record<string, never>> = {
 
 /** 隐藏当前受控浏览器页面。 */
 const browserHidePage: VelaTool<Record<string, never>> = {
-  description:
-    '断开当前内嵌浏览器页面但保留浏览器网站工作区。' +
-    '适合收起可视页面；再次显示浏览器区域后会重新连接内嵌页面。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '断开当前内嵌浏览器页面但保留浏览器网站工作区。' +
+      '适合收起可视页面；再次显示浏览器区域后会重新连接内嵌页面。',
+  }),
   schema: z.object({}),
   permissions: [],
   capabilities: BrowserControlCapability,
@@ -111,7 +123,10 @@ const browserHidePage: VelaTool<Record<string, never>> = {
 
 /** 读取当前 browser mode 状态和绑定站点信息。 */
 const getBrowserSiteContext: VelaTool<Record<string, never>> = {
-  description: '查看当前 session 是否处于 browser mode，以及当前绑定的网站工作区信息。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description: '查看当前 session 是否处于 browser mode，以及当前绑定的网站工作区信息。',
+  }),
   schema: z.object({}),
   permissions: [],
   capabilities: BrowserObserveCapability,
@@ -125,9 +140,12 @@ const getBrowserSiteContext: VelaTool<Record<string, never>> = {
 
 /** 读取或创建当前站点工作区 manifest。 */
 const getBrowserWorkspaceManifest: VelaTool<Record<string, never>> = {
-  description:
-    '查看当前网站浏览器工区的结构化 manifest。' +
-    '会返回网站 URL、origin、workspaceRoot 和标准 artifact 目录布局。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '查看当前网站浏览器工区的结构化 manifest。' +
+      '会返回网站 URL、origin、workspaceRoot 和标准 artifact 目录布局。',
+  }),
   schema: z.object({}),
   permissions: ['fs:read', 'fs:write'],
   capabilities: BrowserArtifactReadCapability,

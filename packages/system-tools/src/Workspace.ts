@@ -1,6 +1,9 @@
 import { z } from 'zod'
 
 import { WorkspaceBundleMemberIds } from '@velaros/core/constants/toolCategories'
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '@velaros/core/utils/ToolDescription'
 
 import type { VelaTool } from './Types'
 
@@ -9,13 +12,16 @@ const manageWorkspaceRoots: VelaTool<{
   action: 'list' | 'add' | 'remove' | 'switch'
   path?: string
 }> = {
-  description:
-    '管理当前会话的工作区根目录。用一个工具完成列出、新增、移除和切换工作区；' +
-    'workspace 工具始终绑定当前 active 项目 root；不能在一个项目 root 内直接调用另一个项目的 workspace 工具。' +
-    '修改项目文件前必须先切换到对应工作区，切换后 UI 工作区栏会同步更新。' +
-    'add 到新项目工作区需一次性用户授权，批准后立即加入并切换；switch 只在目标工作区已获授权时直接切换。' +
-    '进入项目工作区后会自动开放工作区检索、修改和执行工具，不需要再单独申请 workspace 能力。' +
-    '浏览器工作区无需申请授权；如果只是要放临时文件或导出测试产物，应优先切回 session 工区。',
+  description: toolDescription({
+    categoryId: 'system-control',
+    description:
+      '管理当前会话的工作区根目录。用一个工具完成列出、新增、移除和切换工作区；' +
+      'workspace 工具始终绑定当前 active 项目 root；不能在一个项目 root 内直接调用另一个项目的 workspace 工具。' +
+      '修改项目文件前必须先切换到对应工作区，切换后 UI 工作区栏会同步更新。' +
+      'add 到新项目工作区需一次性用户授权，批准后会自动加入并切换；switch 只在目标工作区已获授权时直接切换。' +
+      '进入项目工作区后会自动开放工作区检索、修改和执行工具，不需要再单独申请 workspace 能力。' +
+      '临时文件或导出测试产物优先放 session 工区，session 工区可直接使用系统工具进行读写，无需切换 active 项目 root。',
+  }),
   schema: z
     .object({
       action: z
@@ -35,7 +41,7 @@ const manageWorkspaceRoots: VelaTool<{
           message: `${value.action} 动作必须提供 path`,
         })
       }
-  }),
+    }),
   permissions: ['workspace:root'],
   capabilities: {
     effectKind: 'plan',
@@ -63,7 +69,7 @@ const manageWorkspaceRoots: VelaTool<{
       // 用户拒绝时不改变 roots，只把当前状态和拒绝信息返回给调用方。
       return {
         action,
-        path: (toNullable(trimmedPath)),
+        path: toNullable(trimmedPath),
         approved: false,
         switched: false,
         rejectionMessage: authorization.rejectionMessage,
@@ -98,14 +104,14 @@ const manageWorkspaceRoots: VelaTool<{
     // 返回 activeRoot，方便调用方确认后续命令会在哪个项目里执行。
     return {
       action,
-      path: (toNullable(trimmedPath)),
+      path: toNullable(trimmedPath),
       approved: authorization?.approved ?? true,
-      switched:!!authorization?.switched,
-      deferred:!!authorization?.deferred,
-      autoApproved:!!authorization?.autoApproved,
-      authorizationMessage: (toNullable(authorization?.message)),
-      workspaceSwitchSuggestion: (toNullable(authorization?.workspaceSwitchSuggestion)),
-      workspaceAutoApprovalNotice: (toNullable(authorization?.workspaceAutoApprovalNotice)),
+      switched: !!authorization?.switched,
+      deferred: !!authorization?.deferred,
+      autoApproved: !!authorization?.autoApproved,
+      authorizationMessage: toNullable(authorization?.message),
+      workspaceSwitchSuggestion: toNullable(authorization?.workspaceSwitchSuggestion),
+      workspaceAutoApprovalNotice: toNullable(authorization?.workspaceAutoApprovalNotice),
       autoEnabledWorkspaceCategories,
       roots,
       activeRoot: ctx.system.getOverview().activeWorkspaceRoot,
@@ -115,7 +121,10 @@ const manageWorkspaceRoots: VelaTool<{
 
 // 用系统默认方式打开路径，通常用于把生成的文档/目录交给用户查看。
 const openPath: VelaTool<{ path: string }> = {
-  description: '用系统默认方式打开一个文件或目录。可用于打开文档、目录、图片或其他本地资源。',
+  description: toolDescription({
+    categoryId: 'system-control',
+    description: '用系统默认方式打开一个文件或目录。可用于打开文档、目录、图片或其他本地资源。',
+  }),
   schema: z.object({
     path: z.string().min(1).describe('要打开的文件或目录路径'),
   }),
@@ -130,13 +139,15 @@ const openPath: VelaTool<{ path: string }> = {
   },
   execute: async ({ path }, ctx) =>
     // 具体平台差异由 system provider 处理，例如 macOS open、Windows shell open。
-     ctx.system.openPath(path)
-  ,
+    ctx.system.openPath(path),
 }
 
 // 在文件管理器中定位路径，比直接打开文件更适合让用户查看所在目录。
 const revealPath: VelaTool<{ path: string }> = {
-  description: '在系统文件管理器中定位一个文件或目录，便于用户直接查看或后续手动操作。',
+  description: toolDescription({
+    categoryId: 'system-control',
+    description: '在系统文件管理器中定位一个文件或目录，便于用户直接查看或后续手动操作。',
+  }),
   schema: z.object({
     path: z.string().min(1).describe('要定位的文件或目录路径'),
   }),
@@ -151,13 +162,15 @@ const revealPath: VelaTool<{ path: string }> = {
   },
   execute: async ({ path }, ctx) =>
     // reveal 不修改文件，只请求系统文件管理器展示目标位置。
-     ctx.system.revealPath(path)
-  ,
+    ctx.system.revealPath(path),
 }
 
 // 启动本地应用，或把目标文件交给指定应用打开。
 const openApplication: VelaTool<{ application: string; targetPath?: string; args?: string[] }> = {
-  description: '启动一个本地应用；也可以附带目标文件路径，让系统用指定应用打开它。',
+  description: toolDescription({
+    categoryId: 'system-control',
+    description: '启动一个本地应用；也可以附带目标文件路径，让系统用指定应用打开它。',
+  }),
   schema: z.object({
     application: z
       .string()
@@ -177,8 +190,7 @@ const openApplication: VelaTool<{ application: string; targetPath?: string; args
   },
   execute: async ({ application, targetPath, args }, ctx) =>
     // targetPath/args 只作为启动参数传下去，具体命令拼接由 provider 负责。
-     ctx.system.openApplication(application, { targetPath, args })
-  ,
+    ctx.system.openApplication(application, { targetPath, args }),
 }
 
 // 对外注册的工作区/系统打开类工具集合。

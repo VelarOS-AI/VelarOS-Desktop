@@ -753,13 +753,17 @@ export const enUSMessages = {
     composerToolSurfaceHint:
       'Controls how complex each visible tool schema is. It does not enable tools or plugins.',
     composerToolSurface_preset: 'Simple',
-    composerToolSurface_preset_hint: 'Show common actions and a few parameters. Lowest context cost.',
+    composerToolSurface_preset_hint:
+      'Show common actions and a few parameters. Lowest context cost.',
     composerToolSurface_guided: 'Standard',
-    composerToolSurface_guided_hint: 'Recommended default: clear parameters with risky advanced entrances hidden.',
+    composerToolSurface_guided_hint:
+      'Recommended default: clear parameters with risky advanced entrances hidden.',
     composerToolSurface_direct: 'Full',
-    composerToolSurface_direct_hint: 'Show complete tool parameters for coding and complex operations.',
+    composerToolSurface_direct_hint:
+      'Show complete tool parameters for coding and complex operations.',
     composerToolSurface_expert: 'Advanced',
-    composerToolSurface_expert_hint: 'Open batch, XML, script, and other advanced entrances for strong models.',
+    composerToolSurface_expert_hint:
+      'Open batch, XML, script, and other advanced entrances for strong models.',
     composerRunProfile: 'Run mode',
     composerRunProfileHint:
       'A preset for context budget, default tool mode, thinking depth, and experimental capability gates.',
@@ -773,8 +777,7 @@ export const enUSMessages = {
     composerRunProfile_compact_hint:
       'Save context and cost while keeping common capabilities available.',
     composerRunProfile_balanced: 'Balanced',
-    composerRunProfile_balanced_hint:
-      'Everyday default. Balances stability, capability, and cost.',
+    composerRunProfile_balanced_hint: 'Everyday default. Balances stability, capability, and cost.',
     composerRunProfile_expanded: 'Experimental',
     composerRunProfile_expanded_hint:
       'For large-context strong models: no tool or prompt caps, experimental orchestration on by default, and Team available manually.',
@@ -2174,7 +2177,8 @@ export const enUSMessages = {
     autoVerificationQuick: 'Quick',
     autoVerificationStandard: 'Standard',
     defaultEditorLabel: 'Default editor',
-    defaultEditorHint: 'Use the selected editor first when opening files, paths, or reviewing changes from chat.',
+    defaultEditorHint:
+      'Use the selected editor first when opening files, paths, or reviewing changes from chat.',
     defaultEditorSystem: 'System default',
     gitSshKeyPathLabel: 'Git SSH key',
     gitSshKeyPathHint:
@@ -2542,6 +2546,7 @@ export const enUSMessages = {
     toolNames: {
       list_available_tools: 'Available tools',
       view_tool_map: 'Tool map',
+      load_tool_schemas: 'Load tool schemas',
       list_inactive_plugins: 'Inactive plugins',
       show_user_action_card: 'User action card',
       show_user_action_cards: 'User action cards',
@@ -2624,11 +2629,11 @@ export const enUSMessages = {
       search_knowledge: 'Search knowledge',
       get_system_overview: 'System overview',
       read_any_file: 'Read file',
+      edit_any_file: 'Edit file',
       inspect_system_environment: 'Inspect system environment',
       get_system_metrics: 'System metrics',
-      discover_projects: 'Discover projects',
-      rescan_project_discovery: 'Refresh project index',
-      list_recent_projects: 'Recent projects',
+      discover_projects: 'Catalog projects',
+      list_recent_projects: 'Recent active projects',
       infer_active_project: 'Infer active project',
       get_project_context: 'Project context',
       read_recent_logs: 'Recent logs',
@@ -2664,6 +2669,7 @@ export const enUSMessages = {
       // @velaros/workspace kernel tools
       velaros_workspace_status: 'Workspace status',
       velaros_workspace_read: 'Workspace read',
+      velaros_workspace_file_stat: 'Workspace file metadata',
       velaros_workspace_search: 'Workspace search',
       velaros_workspace_list_files: 'Workspace list / find paths',
       velaros_workspace_symbols: 'Workspace symbols',
@@ -2677,6 +2683,7 @@ export const enUSMessages = {
       velaros_workspace_rollback: 'Rollback transaction',
       velaros_workspace_diff: 'View transaction diff',
       velaros_workspace_run_batch: 'Run batch transactions',
+      velaros_workspace_run_command: 'Workspace command',
       // legacy names kept for back-compat with stored sessions
       write_file: 'Write file',
       edit_file: 'Edit file',
@@ -2694,11 +2701,13 @@ export const enUSMessages = {
     },
     toolDescriptions: {
       list_available_tools:
-        'List the tools truly available in the current context; use this when answering user questions about available capabilities.',
+        'Paginated list of tools truly available in the current context. Filter by category or tool prefix, use nextCursor when hasMore is true, and answer capability questions only from returned pages.',
       view_tool_map:
-        'On-demand category ids and tool names only (no descriptions). Full definitions appear after enabling non-plugin categories with enable_tool_categories; use disable_tool_categories to unload.',
+        'Paginated on-demand category ids and tool names only (no descriptions). Filter by category or tool prefix, enable missing non-plugin categories with enable_tool_categories, or request exact schemas with load_tool_schemas.',
+      load_tool_schemas:
+        'Request exact tool schemas for the next model turn and protect those tools from run-profile budget pruning.',
       list_inactive_plugins:
-        'List manually disabled plugins with descriptions; read-only and never enables plugins automatically.',
+        'Paginated read-only plugin manifest for missing plugins. Filter by intent, plugin id, or prefix; it never enables plugins automatically.',
       show_user_action_card:
         'Show one user action card with actions, blocking behavior, form presets/XML, and optional timeout.',
       show_user_action_cards:
@@ -2820,9 +2829,16 @@ export const enUSMessages = {
       get_system_overview: 'Summarize system integrations, workspace roots, and environment state.',
       read_any_file:
         'Read any file outside the active workspace, such as /tmp logs or ~/.config files.',
-      discover_projects: 'Scan common directories to discover candidate projects.',
-      rescan_project_discovery: 'Rebuild project discovery results from the configured scan roots.',
-      list_recent_projects: 'List recently active or recently discovered projects.',
+      edit_any_file:
+        'Perform a lightweight exact text replacement outside the active workspace after reading the target content.',
+      inspect_system_environment:
+        'Inspect the local system environment, shell, package managers, runtimes, and workspace-related signals.',
+      get_system_metrics:
+        'Return lightweight system metrics such as CPU, memory, disk, process, and runtime health snapshots.',
+      discover_projects:
+        'Scan directories to catalog project repos, sorted by file mtime only; no command or Git activity signals. Use for exploring unknown paths or listing all candidates.',
+      list_recent_projects:
+        'Rank projects by recent usage signals (commands, background tasks, workspace roots, Git changes). Use to find what you were working on—not a pure disk inventory.',
       infer_active_project: 'Infer the most relevant project from the current context.',
       get_project_context: 'Read project structure, scripts, markers, and basic context.',
       read_recent_logs: 'Read recent system, app, or background task logs.',
@@ -2863,6 +2879,8 @@ export const enUSMessages = {
       velaros_workspace_status:
         'Return workspace kernel status: installed plugins, validators, file locks, and transaction counts.',
       velaros_workspace_read: 'Read file content with a snapshot revision and optional line range.',
+      velaros_workspace_file_stat:
+        'Return lightweight file metadata such as size, line count, revision, and truncation hints before reading content.',
       velaros_workspace_search:
         'Search the workspace using text or symbol adapters. Returns ranked hits with path and snippet.',
       velaros_workspace_list_files:
@@ -2881,13 +2899,14 @@ export const enUSMessages = {
         'Stage edits, validate the staged content with registered plugins, and apply only if validation passes.',
       velaros_workspace_apply_edit:
         'Apply a prepared transaction after revision checks and file lock acquisition.',
-      velaros_workspace_validate:
-        'Run registered validators on a transaction or paths.',
+      velaros_workspace_validate: 'Run registered validators on a transaction or paths.',
       velaros_workspace_rollback:
         'Roll back an applied transaction using the stored patch history.',
       velaros_workspace_diff: 'Return the unified diff for a staged or applied transaction.',
       velaros_workspace_run_batch:
         'Execute a DAG of workspace tasks with bounded concurrency and optional atomic rollback.',
+      velaros_workspace_run_command:
+        'Run a bounded command in the active workspace environment with explicit timeout and output limits.',
       // legacy descriptions kept for back-compat with stored sessions
       write_file: 'Create a text file; set overwrite=true to replace an existing file.',
       edit_file: 'Replace one or more exact text blocks in a single file.',

@@ -4,10 +4,7 @@ import { test } from 'bun:test'
 import { z } from 'zod'
 
 import { BuiltinProvider } from '../../main/tools/BuiltinProvider'
-import type {
-  ToolProvider,
-  ToolRegistration,
-} from '../../main/tools/Provider'
+import type { ToolProvider, ToolRegistration } from '../../main/tools/Provider'
 import { ToolBootstrap } from '../../main/tools/ToolBootstrap'
 import { ToolRegistry } from '../../main/tools/ToolRegistry'
 import type { ToolContext, VelaTool } from '../../main/tools/ToolTypes'
@@ -36,7 +33,10 @@ const visibleTool: VelaTool<Record<string, never>> = {
   execute: async () => null,
 }
 
-function createToolContext(profile: ToolSurfaceProfileId = 'guided'): ToolContext {
+function createToolContext(
+  profile: ToolSurfaceProfileId = 'guided',
+  budgetOverrideToolNames: string[] = []
+): ToolContext {
   return {
     abortSignal: new AbortController().signal,
     log: Log.tag('ToolRegistryTest'),
@@ -49,6 +49,7 @@ function createToolContext(profile: ToolSurfaceProfileId = 'guided'): ToolContex
     codingSession: {
       hasToolCategoryAccess: () => true,
       getToolSurfaceProfile: () => profile,
+      getBudgetOverrideToolNames: () => budgetOverrideToolNames,
       recordToolResult: () => undefined,
       enableToolCategories: () => ['general'],
       disableToolCategories: () => ['general'],
@@ -273,12 +274,31 @@ test('ToolRegistry exposes the active tool surface schema to the model', () => {
   const guidedTool = registry.toAiTools(createToolContext('guided')).surface_tool
   const expertFallbackTool = registry.toAiTools(createToolContext('expert')).surface_tool
 
-  assert.equal(presetTool?.description, 'preset description')
-  assert.equal(guidedTool?.description, 'guided description')
-  assert.equal(expertFallbackTool?.description, 'base description')
+  assert.match(presetTool?.description ?? '', /^描述：preset description/)
+  assert.match(guidedTool?.description ?? '', /^描述：guided description/)
+  assert.match(expertFallbackTool?.description ?? '', /^描述：base description/)
   assert.ok(JSON.stringify(presetTool?.inputSchema).includes('presetValue'))
   assert.ok(JSON.stringify(guidedTool?.inputSchema).includes('guidedValue'))
   assert.ok(JSON.stringify(expertFallbackTool?.inputSchema).includes('baseValue'))
+})
+
+test('ToolRegistry structures descriptions without injecting category defaults', () => {
+  const registry = new ToolRegistry()
+  registry.register('project_search', visibleTool, 'workspace-inspect')
+
+  const exposedTool = registry.toAiTools(createToolContext()).project_search
+
+  assert.ok(exposedTool)
+  const description = exposedTool.description
+  if (typeof description !== 'string') {
+    throw new Error('expected exposed tool description to be a string')
+  }
+  assert.match(description, /^描述：visible tool/)
+  assert.doesNotMatch(description, /适合：/)
+  assert.doesNotMatch(description, /禁止：/)
+  assert.doesNotMatch(description, /强制流程：/)
+  assert.doesNotMatch(description, /用法：/)
+  assert.doesNotMatch(description, /示例：/)
 })
 
 test('ToolRegistry estimates serialized schema bytes per active tool surface', () => {
@@ -345,6 +365,68 @@ test('ToolRegistry estimates serialized schema bytes for an explicit profile', (
   ])
 
   assert.ok(currentChars < directChars)
+})
+
+test('ToolRegistry demotes large direct schemas until exact tools are loaded', () => {
+  const registry = new ToolRegistry()
+  const largeShape = Object.fromEntries(
+    Array.from({ length: 80 }, (_value, index) => [
+      `field_${String(index).padStart(2, '0')}`,
+      z.string().describe('Detailed direct-only field. '.repeat(12)),
+    ])
+  )
+  const largeTool: VelaTool<Record<string, string>> = {
+    description: 'full direct description',
+    schema: z.object(largeShape),
+    surfaces: {
+      preset: {
+        description: 'preset manifest description',
+        schema: z.object({
+          intent: z.enum(['inspect', 'load-schema']),
+        }),
+        normalize: () => ({}),
+      },
+    },
+    permissions: [],
+    execute: async () => null,
+  }
+
+  registry.register('large_manifest_tool', largeTool, 'general')
+
+  let visibleSurfaceProfiles: Record<string, ToolSurfaceProfileId | 'base'> = {}
+  const demotedContext = {
+    ...createToolContext('direct'),
+    setCurrentVisibleToolSurfaceProfiles: (
+      profiles: Record<string, ToolSurfaceProfileId | 'base'>
+    ) => {
+      visibleSurfaceProfiles = profiles
+    },
+  } as ToolContext
+  const demotedTool = registry.toAiTools(demotedContext).large_manifest_tool
+  const loadedTool = registry.toAiTools(
+    createToolContext('direct', ['large_manifest_tool'])
+  ).large_manifest_tool
+  const demotedChars = registry.estimateToolsSerializedChars(createToolContext('direct'), [
+    'large_manifest_tool',
+  ])
+  const loadedChars = registry.estimateToolsSerializedChars(
+    createToolContext('direct', ['large_manifest_tool']),
+    ['large_manifest_tool']
+  )
+  const directChars = registry.estimateToolsSerializedCharsForProfile(
+    createToolContext('direct'),
+    'direct',
+    ['large_manifest_tool']
+  )
+
+  assert.match(demotedTool?.description ?? '', /^描述：preset manifest description/)
+  assert.equal(visibleSurfaceProfiles.large_manifest_tool, 'preset')
+  assert.ok(JSON.stringify(demotedTool?.inputSchema).includes('intent'))
+  assert.equal(JSON.stringify(demotedTool?.inputSchema).includes('field_00'), false)
+  assert.match(loadedTool?.description ?? '', /^描述：full direct description/)
+  assert.ok(JSON.stringify(loadedTool?.inputSchema).includes('field_00'))
+  assert.ok(demotedChars < directChars)
+  assert.equal(loadedChars, directChars)
 })
 
 test('ToolBootstrap registers configured providers only once', () => {

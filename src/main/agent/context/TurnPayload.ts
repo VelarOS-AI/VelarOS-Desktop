@@ -49,7 +49,10 @@ class TurnPayload {
     const visibleTools = allowedTools
       ? availableTools.filter((toolName) => allowedTools.includes(toolName))
       : availableTools
-    const visibleCategories = toolContext.getEnabledToolCategories().filter((categoryId) =>
+    const visibleCategorySource =
+      toolContext.codingSession.getActiveToolCategories?.() ??
+      toolContext.getEnabledToolCategories()
+    const visibleCategories = visibleCategorySource.filter((categoryId) =>
       isToolCategoryAvailable(categoryId, {
         roleId: roleResolution.id,
         browserModeActive: toolContext.isBrowserModeActive(),

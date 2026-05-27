@@ -1,10 +1,12 @@
 import { createRequestConfirmationTool } from '../../../execution/domain/ConfirmationTool'
+import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 
 import {
   disableToolCategories,
   enableToolCategories,
   listAvailableTools,
   listInactivePlugins,
+  loadToolSchemas,
   viewToolMap,
 } from './Categories'
 import {
@@ -27,11 +29,13 @@ import { waitForObservation } from './WaitForObservation'
  * 这些工具默认归入 general 类别，负责工具发现、按需能力的启用与收回、计划同步、
  * 用户确认以及系统工具安装申请。
  */
-export const builtinTools = {
+const rawBuiltinTools = {
   /** 列出当前上下文真实可见工具。 */
   list_available_tools: listAvailableTools,
   /** 查看当前对话可用工具的完整地图。 */
   view_tool_map: viewToolMap,
+  /** 按工具名请求后续轮次注入具体 schema。 */
+  load_tool_schemas: loadToolSchemas,
   /** 查询当前未开启插件。 */
   list_inactive_plugins: listInactivePlugins,
   /** 展示通用用户动作卡片组，可由模型决定阻塞或非阻塞。 */
@@ -65,3 +69,5 @@ export const builtinTools = {
   /** 通用确认工具，由 execution 域创建。 */
   request_confirmation: createRequestConfirmationTool(),
 }
+
+export const builtinTools = structureToolDescriptionsForCategory(rawBuiltinTools, 'general')

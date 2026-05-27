@@ -8,13 +8,14 @@ import { ToolRegistryHelper } from '@velaros/agent-runtime'
 import { CodingSessionTracker } from '../../../main/agent/CodingSessionTracker'
 import { DesktopPromptFeaturePolicy } from '../../../main/agent/PromptFeaturePolicy'
 import type { ToolContext, VelaTool } from '../../../main/tools/ToolTypes'
-import type { AgentRoleId, ChatPromptFeatureId } from '../../../shared/types'
+import type { AgentRoleId, ChatPromptFeatureId, ToolCategoryId } from '../../../shared/types'
 
 function createContext(
   activeRootSource: 'session' | 'user',
   browserModeActive = false,
   roleId: AgentRoleId = 'coder',
-  enabledPromptFeatures: ChatPromptFeatureId[] = ['office', 'browser', 'widget']
+  enabledPromptFeatures: ChatPromptFeatureId[] = ['office', 'browser', 'widget'],
+  activeCategories?: ToolCategoryId[]
 ): ToolContext {
   return {
     abortSignal: new AbortController().signal,
@@ -30,6 +31,9 @@ function createContext(
     isToolSystemEnabled: () => true,
     codingSession: {
       hasToolCategoryAccess: () => true,
+      hasActiveToolCategoryAccess: activeCategories
+        ? (categoryId: ToolCategoryId) => activeCategories.includes(categoryId)
+        : undefined,
       hasPromptFeatureAccess: (feature: ChatPromptFeatureId) =>
         enabledPromptFeatures.includes(feature),
     } as never,
@@ -125,7 +129,7 @@ test('ToolRegistryHelper hides restricted workspace tools in browser mode but ke
   ])
 })
 
-test('ToolRegistryHelper keeps all tools for solo browser sessions', () => {
+test('ToolRegistryHelper isolates restricted tools for solo browser sessions', () => {
   const helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
   const registry = new Map([
     ['git_diff', { categoryId: 'workspace-inspect' as const, tool: visibleTool }],
@@ -136,11 +140,67 @@ test('ToolRegistryHelper keeps all tools for solo browser sessions', () => {
 
   const visibleTools = helper.listAvailable(registry, createContext('user', true, 'solo-agent'))
 
-  assert.deepEqual([...visibleTools.map((tool) => tool.name)].sort(), [
-    'enter_browser_site',
-    'git_diff',
-    'inspect_system_environment',
-    'velaros_workspace_apply_edit',
+  assert.deepEqual([...visibleTools.map((tool) => tool.name)].sort(), ['enter_browser_site'])
+})
+
+test('ToolRegistryHelper injects only active categories for the current turn', () => {
+  const helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
+  const registry = new Map([
+    ['velaros_workspace_read', { categoryId: 'workspace-inspect' as const, tool: visibleTool }],
+    ['velaros_workspace_apply_edit', { categoryId: 'workspace-edit' as const, tool: visibleTool }],
+    [
+      'velaros_workspace_run_command',
+      { categoryId: 'workspace-execute' as const, tool: visibleTool },
+    ],
+  ])
+
+  const visibleTools = helper.listAvailable(
+    registry,
+    createContext('user', false, 'coder', ['office', 'browser', 'widget'], ['workspace-inspect'])
+  )
+
+  assert.deepEqual(
+    visibleTools.map((tool) => tool.name),
+    ['velaros_workspace_read']
+  )
+})
+
+test('CodingSessionTracker separates enabled categories from active turn categories', () => {
+  const tracker = new CodingSessionTracker(
+    ['general', 'workspace-inspect', 'workspace-edit'],
+    [],
+    [],
+    [],
+    {
+      activeToolCategories: ['general', 'workspace-inspect'],
+    }
+  )
+
+  assert.equal(tracker.hasToolCategoryAccess('workspace-edit'), true)
+  assert.equal(tracker.hasActiveToolCategoryAccess('workspace-edit'), false)
+  assert.deepEqual(tracker.getActiveToolCategories(), ['general', 'workspace-inspect'])
+
+  tracker.enableToolCategories(['workspace-edit'], 'user requested editing')
+
+  assert.equal(tracker.hasActiveToolCategoryAccess('workspace-edit'), true)
+  assert.deepEqual(tracker.getActiveToolCategories(), [
+    'general',
+    'workspace-inspect',
+    'workspace-edit',
+  ])
+})
+
+test('CodingSessionTracker tracks exact tool schema load requests separately from categories', () => {
+  const tracker = new CodingSessionTracker(['general', 'workspace-inspect'], [], [], [])
+
+  assert.deepEqual(tracker.getBudgetOverrideToolNames(), [])
+
+  tracker.enableToolNames(['velaros_workspace_build_evidence', 'velaros_workspace_read'])
+  tracker.enableToolNames(['velaros_workspace_read'])
+
+  assert.deepEqual(tracker.getBudgetOverrideToolNames(), [
+    'velaros_workspace_build_evidence',
+    'velaros_workspace_read',
   ])
 })
 

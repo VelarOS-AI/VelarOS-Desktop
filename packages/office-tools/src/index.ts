@@ -1,4 +1,4 @@
-import '@velaros/core/extensions'
+import { structureToolDescriptionsForCategory } from '@velaros/core/utils/ToolDescription'
 
 /**
  * office/index.ts — Office 子模块统一出口
@@ -103,7 +103,7 @@ import { createSpreadsheet } from './spreadsheetTool'
 import { createWordDocument } from './wordTool'
 
 /** office 类别公开工具集合。 */
-export const officeTools = {
+const rawOfficeTools = {
   /** 生成 Word 文档。 */
   create_word_document: createWordDocument,
   /** 生成 PowerPoint 演示文稿。 */
@@ -121,3 +121,5 @@ export const officeTools = {
   /** 解析并生成 Office HTML 预览。 */
   preview_office_document: previewOfficeDocument,
 }
+
+export const officeTools = structureToolDescriptionsForCategory(rawOfficeTools, 'office')

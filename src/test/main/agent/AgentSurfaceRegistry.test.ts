@@ -2,7 +2,10 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { AgentSurfaceRegistry } from '../../../main/agent/surfaces/AgentSurfaceProfile'
+import {
+  activateToolCategoriesForTurnIntent,
+  AgentSurfaceRegistry,
+} from '../../../main/agent/surfaces/AgentSurfaceProfile'
 
 test('agent surface registry maps legacy developer contexts', () => {
   assert.equal(
@@ -53,8 +56,34 @@ test('chat surface preserves aggregate default behavior', () => {
   assert.ok(runPolicy.initialToolCategories.includes('memory'))
   assert.ok(runPolicy.initialToolCategories.includes('browser'))
   assert.ok(runPolicy.initialToolCategories.includes('office'))
+  assert.deepEqual(runPolicy.initialActiveToolCategories, [
+    'general',
+    'workspace-inspect',
+    'memory',
+    'browser',
+  ])
   assert.deepEqual(runPolicy.initialPromptFeatures, ['browser'])
   assert.deepEqual(runPolicy.restoredApprovedCategories, ['office'])
   assert.equal(runPolicy.memoryAutonomyEnabled, true)
   assert.equal(runPolicy.shouldCollectCodingContext, true)
+})
+
+test('turn intent activates workspace edit and execute categories only when enabled', () => {
+  assert.deepEqual(
+    activateToolCategoriesForTurnIntent({
+      activeCategories: ['general', 'workspace-inspect'],
+      enabledCategories: ['general', 'workspace-inspect', 'workspace-edit', 'workspace-execute'],
+      userText: '请修复这个测试，然后运行验证',
+    }),
+    ['general', 'workspace-inspect', 'workspace-edit', 'workspace-execute']
+  )
+
+  assert.deepEqual(
+    activateToolCategoriesForTurnIntent({
+      activeCategories: ['general', 'workspace-inspect'],
+      enabledCategories: ['general', 'workspace-inspect'],
+      userText: '请修复这个测试，然后运行验证',
+    }),
+    ['general', 'workspace-inspect']
+  )
 })

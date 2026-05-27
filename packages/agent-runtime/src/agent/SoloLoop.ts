@@ -88,6 +88,7 @@ type SoloLoopToolContext = StreamTurnToolContext &
     codingSession: StreamTurnToolContext['codingSession'] & {
       enableToolCategories?: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
       getBudgetOverrideToolCategories?: () => ToolCategoryId[]
+      getBudgetOverrideToolNames?: () => string[]
     }
     setCurrentVisibleToolNames?: (toolNames: string[]) => void
     listToolCategories(scope?: 'enabled' | 'all' | 'system-enabled'): Array<{
@@ -190,6 +191,10 @@ type SoloLoopToolRegistry<TContext extends SoloLoopToolContext> = AgentLoopToolR
       profile: ToolSurfaceProfileId,
       allowedTools: string[]
     ) => number
+    estimateToolSerializedCharsByName?: (
+      toolContext: TContext,
+      allowedTools: string[]
+    ) => Record<string, number>
   }
 
 interface ExecuteSoloModeStreamLoopArgs<
@@ -322,9 +327,7 @@ class SoloStreamLoop<
         openRouter: args.systemConfig.openRouter,
       })
       const resolvedRunProfile = resolveRunProfileForRuntime({
-        requested:
-          args.toolContext.codingSession.getRunProfile?.() ??
-          args.config.runProfile,
+        requested: args.toolContext.codingSession.getRunProfile?.() ?? args.config.runProfile,
         contextWindow: roleRuntime.contextWindow,
       })
       const runProfile = resolvedRunProfile.profile
@@ -342,6 +345,10 @@ class SoloStreamLoop<
       const protectedTools = enabledToolCategories
         .filter((entry) => budgetOverrideCategories.has(entry.category.id))
         .flatMap((entry) => entry.tools.map((tool) => tool.name))
+      const budgetOverrideToolNames = args.toolContext.codingSession.getBudgetOverrideToolNames?.()
+      if (budgetOverrideToolNames) {
+        protectedTools.push(...budgetOverrideToolNames)
+      }
       const enabledToolDescriptors = enabledToolCategories.flatMap((entry) => entry.tools)
       const baseAllowedTools = resolveSoloLoopTools({
         configuredTools: args.config.tools,
@@ -351,6 +358,10 @@ class SoloStreamLoop<
       const toolExposure = applyRunProfileToolExposure(baseAllowedTools, runProfile, {
         protectedTools,
         toolDescriptors: enabledToolDescriptors,
+        toolSchemaChars: this.toolRegistry.estimateToolSerializedCharsByName?.(
+          args.toolContext,
+          baseAllowedTools
+        ),
       })
       const allowedTools = toolExposure.allowedTools
       args.toolContext.setCurrentVisibleToolNames?.(allowedTools)

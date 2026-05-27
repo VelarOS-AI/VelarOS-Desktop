@@ -73,7 +73,6 @@ import type {
   SystemProjectContextOptions,
   SystemProjectContextSummary,
   SystemProjectDiscoveryOptions,
-  SystemProjectRescanResult,
   SystemRecentLogEntry,
   SystemRecentLogQueryOptions,
   SystemRecentProjectEntry,
@@ -203,7 +202,10 @@ export interface ToolCodingSessionApi {
   /** 记录包含入参的工具结果，可用于发现重复工具调用。 */
   recordToolCallResult?: (toolName: string, args: Record<string, unknown>, result: unknown) => void
   /** 如果模型重复调用同一工具，返回可直接提示模型的提醒文案。 */
-  getRedundantToolCallMessage?: (toolName: string, args: Record<string, unknown>) => Nullable<string>
+  getRedundantToolCallMessage?: (
+    toolName: string,
+    args: Record<string, unknown>
+  ) => Nullable<string>
   /** 运行时提醒调度器（声明式 producer）；调用方应配合 finalizeReminderConsumeResult 同步 tracker 标记。 */
   getReminderScheduler: () => RuntimeReminderScheduler
   /** 组装一次 producer 评估所需的输入；可选传入自动验证模式供 remind 类 producer 使用。 */
@@ -238,32 +240,34 @@ export interface ToolCodingSessionApi {
   getSnapshot: () => CodingSessionSnapshot
   /** 启用一组工具类别，并返回实际新增的类别。 */
   enableToolCategories: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
+  /** 标记具体工具名在后续轮次需要注入 schema，并覆盖运行模式预算裁剪。 */
+  enableToolNames?: (toolNames: string[], reason?: string) => string[]
   /** 从会话卸载按需工具类别（不可卸载默认类别）。 */
   disableToolCategories: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
   /** 检查当前 session 是否有某个类别的访问权。 */
   hasToolCategoryAccess: (category: ToolCategoryId) => boolean
+  /** 检查某个类别是否在本轮应注入模型 schema。 */
+  hasActiveToolCategoryAccess?: (category: ToolCategoryId) => boolean
   /** 检查某个类别是否属于当前场景允许的工具边界。 */
   isToolCategoryAllowed?: (category: ToolCategoryId) => boolean
   /** 当前场景是否允许自主写入记忆。 */
   isMemoryAutonomyEnabled?: () => boolean
   /** 读取当前启用的工具类别。 */
   getEnabledToolCategories: () => ToolCategoryId[]
+  /** 读取本轮实际注入模型 schema 的工具类别。 */
+  getActiveToolCategories?: () => ToolCategoryId[]
   /** 当前会话暴露给模型的工具模式复杂度。 */
   getToolSurfaceProfile?: () => ToolSurfaceProfileId
   /** 切换当前会话暴露给模型的工具模式复杂度。 */
-  setToolSurfaceProfile?: (
-    profile: ToolSurfaceProfileId,
-    reason?: string
-  ) => ToolSurfaceProfileId
+  setToolSurfaceProfile?: (profile: ToolSurfaceProfileId, reason?: string) => ToolSurfaceProfileId
   /** 当前会话的综合运行模式。 */
   getRunProfile?: () => RunProfileSelectionId
   /** 用户显式开启、应覆盖预算裁剪的工具类别。 */
   getBudgetOverrideToolCategories?: () => ToolCategoryId[]
+  /** 用户显式加载、应覆盖预算裁剪的工具名。 */
+  getBudgetOverrideToolNames?: () => string[]
   /** 切换当前会话的综合运行模式。 */
-  setRunProfile?: (
-    profile: RunProfileSelectionId,
-    reason?: string
-  ) => RunProfileSelectionId
+  setRunProfile?: (profile: RunProfileSelectionId, reason?: string) => RunProfileSelectionId
   /** 授予当前 session 临时类别批准。 */
   grantSessionToolCategoryApproval?: (category: ToolCategoryId, reason?: string) => ToolCategoryId[]
   /** 检查某类别是否已被 session 临时批准。 */
@@ -458,8 +462,6 @@ export interface ToolSystemApi {
   diagnoseDevRuntime: (
     options?: SystemDevRuntimeDiagnosisOptions
   ) => Promise<SystemDevRuntimeDiagnosis>
-  /** 强制重新扫描项目发现结果。 */
-  rescanProjectDiscovery: () => Promise<SystemProjectRescanResult>
   /** 列出进程。 */
   listProcesses: (options?: SystemProcessQueryOptions) => Promise<SystemProcessInfo[]>
   /** 列出开放端口。 */
@@ -581,7 +583,9 @@ export interface ToolConversationContextApi {
     input: ChatContextSearchConversationHistoryRequest
   ) => Promise<ChatContextSearchConversationHistoryResult>
   readEvidence: (input: ChatContextReadEvidenceRequest) => Promise<ChatContextReadEvidenceResult>
-  readToolPayload: (input: ChatContextReadToolPayloadRequest) => Promise<ChatContextRetrievedPayload>
+  readToolPayload: (
+    input: ChatContextReadToolPayloadRequest
+  ) => Promise<ChatContextRetrievedPayload>
   searchTerminalOutput: (
     input: ChatContextSearchTerminalOutputRequest
   ) => Promise<ChatContextSearchTerminalOutputResult>
@@ -668,6 +672,14 @@ export interface ToolContext {
   getCurrentVisibleToolNames?: () => string[]
   /** 写入本轮模型 schema 中真实暴露的工具名。 */
   setCurrentVisibleToolNames?: (toolNames: string[]) => void
+  /** 读取某工具本轮真实暴露给模型的 surface；base 表示主 schema。 */
+  getCurrentVisibleToolSurfaceProfile?: (
+    toolName: string
+  ) => Nullable<ToolSurfaceProfileId | 'base'>
+  /** 写入本轮每个工具真实暴露给模型的 surface。 */
+  setCurrentVisibleToolSurfaceProfiles?: (
+    profiles: Record<string, ToolSurfaceProfileId | 'base'>
+  ) => void
   /** Team 模式下拉起子 Agent；Solo 模式会抛错。 */
   query: (task: string, opts?: SubAgentOptions) => Promise<string>
 }

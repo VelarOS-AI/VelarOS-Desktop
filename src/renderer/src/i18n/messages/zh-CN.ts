@@ -734,7 +734,8 @@ export const zhCNMessages = {
     composerToolSurface_expert: '高级',
     composerToolSurface_expert_hint: '开放批量、XML、脚本等高级入口，适合强模型。',
     composerRunProfile: '运行模式',
-    composerRunProfileHint: '一组运行默认值，控制上下文预算、默认工具模式、思考深度和实验能力入口。',
+    composerRunProfileHint:
+      '一组运行默认值，控制上下文预算、默认工具模式、思考深度和实验能力入口。',
     composerRunProfile_auto: '智能选择',
     composerRunProfile_auto_hint: '根据当前模型上下文自动选择，适合作为默认值。',
     composerRunProfile_tiny: '极简',
@@ -1101,8 +1102,7 @@ export const zhCNMessages = {
     downloadCapturedAt: '记录时间',
     downloadTurnCount: '轮次数',
     modelContextSize: '上下文体量',
-    toolSchemaSavingsSummary:
-      '工具模式 {profile} · schema {current}/{baseline} · 节省 {percent}%',
+    toolSchemaSavingsSummary: '工具模式 {profile} · schema {current}/{baseline} · 节省 {percent}%',
     modelContextSystem: '系统提示词',
     modelContextMessages: '消息',
     modelContextMessageTitle: '消息 {index} · {role}',
@@ -2444,6 +2444,7 @@ export const zhCNMessages = {
     toolNames: {
       list_available_tools: '列出可用工具',
       view_tool_map: '工具地图',
+      load_tool_schemas: '加载工具 Schema',
       list_inactive_plugins: '列出未启用插件',
       show_user_action_card: '推送行动卡片',
       show_user_action_cards: '推送动作卡片组',
@@ -2526,10 +2527,10 @@ export const zhCNMessages = {
       search_knowledge: '搜索 Knowledge',
       get_system_overview: '系统概览',
       read_any_file: '读取文件',
+      edit_any_file: '编辑文件',
       inspect_system_environment: '系统环境检查',
       get_system_metrics: '系统指标',
-      discover_projects: '扫描项目',
-      rescan_project_discovery: '刷新项目索引',
+      discover_projects: '盘点本机项目',
       list_recent_projects: '最近活跃项目',
       infer_active_project: '推断活跃项目',
       get_project_context: '项目上下文',
@@ -2566,6 +2567,7 @@ export const zhCNMessages = {
       // @velaros/workspace kernel tools
       velaros_workspace_status: 'Workspace 状态',
       velaros_workspace_read: 'Workspace 读取',
+      velaros_workspace_file_stat: 'Workspace 文件元信息',
       velaros_workspace_search: 'Workspace 搜索',
       velaros_workspace_list_files: 'Workspace 列出 / 查找路径',
       velaros_workspace_symbols: 'Workspace 符号',
@@ -2579,6 +2581,7 @@ export const zhCNMessages = {
       velaros_workspace_rollback: '回滚事务',
       velaros_workspace_diff: '查看事务 Diff',
       velaros_workspace_run_batch: '批量事务执行',
+      velaros_workspace_run_command: 'Workspace 命令',
       // legacy names kept for back-compat with stored sessions
       write_file: '写入文件',
       edit_file: '编辑文件',
@@ -2596,10 +2599,12 @@ export const zhCNMessages = {
     },
     toolDescriptions: {
       list_available_tools:
-        '列出当前上下文真实可用的工具清单；用户询问可用能力时必须据此回答。',
+        '分页列出当前上下文真实可用工具；可按分类或工具名前缀过滤，hasMore=true 时用 nextCursor 继续翻页，回答可用能力只能依据已返回页面。',
       view_tool_map:
-        '仅按需分类 id 与工具名；无说明。enable_tool_categories 加载非插件分类后见完整工具 schema；可用 disable_tool_categories 收回。',
-      list_inactive_plugins: '查询当前尚未开启的插件',
+        '分页返回按需分类 id 与工具名，无说明；可按分类或工具名前缀过滤，缺非插件分类用 enable_tool_categories，已知工具名但 schema 未暴露用 load_tool_schemas。',
+      load_tool_schemas: '按工具名请求下一轮注入具体 schema，并保护这些工具不被运行模式预算裁剪。',
+      list_inactive_plugins:
+        '分页查询缺失插件 manifest；可按意图、插件 id 或前缀过滤，只读且不会自动开启插件。',
       show_user_action_card:
         '展示一张用户动作卡片；可配置动作、阻塞行为、表单预设/XML 和可选超时。',
       show_user_action_cards:
@@ -2680,8 +2685,7 @@ export const zhCNMessages = {
       save_memory: '把可长期复用的信息保存到记忆库中。',
       search_memories: '在记忆库中搜索与当前任务相关的信息。',
       get_memory: '按 id 读取一条记忆的完整内容。',
-      archive_memory:
-        '把一条记忆归档为模型侧软删除；归档后默认不可见且不参与搜索、召回或画像。',
+      archive_memory: '把一条记忆归档为模型侧软删除；归档后默认不可见且不参与搜索、召回或画像。',
       recall_memory: '以富卡片形式召回相关记忆。',
       browse_memory: '浏览近期保存的记忆。',
       lookup_entity: '在记忆中查找人物、项目、产品或组织等实体。',
@@ -2694,9 +2698,14 @@ export const zhCNMessages = {
         '按文本和语义相关性搜索已索引的工作区 knowledge，并支持来源、路径、符号和文档范围过滤。',
       get_system_overview: '汇总当前系统集成、工作区和环境概览。',
       read_any_file: '读取工作区外的任意文件，如 /tmp 日志、~/.config 配置等。',
-      discover_projects: '扫描常用目录，发现可能的项目。',
-      rescan_project_discovery: '从配置的扫描目录重新建立项目发现结果。',
-      list_recent_projects: '列出最近活跃或最近发现的项目。',
+      edit_any_file: '在工作区外文件中执行轻量精确文本替换，编辑前应先读取确认 oldText。',
+      inspect_system_environment:
+        '检查本机系统环境、shell、包管理器、运行时以及与工作区相关的环境信号。',
+      get_system_metrics: '读取轻量系统指标，如 CPU、内存、磁盘、进程和运行时健康状态。',
+      discover_projects:
+        '按目录扫描盘点项目仓库，仅按文件修改时间排序；不含命令/Git 活跃度。探索陌生目录或列全量候选时用此工具。',
+      list_recent_projects:
+        '按命令、后台任务、工作区与 Git 改动等使用痕迹排序最近活跃项目；找「刚才在改哪个仓库」时用此工具，不是纯磁盘盘点。',
       infer_active_project: '结合上下文推断当前最相关的项目。',
       get_project_context: '读取项目结构、脚本、标记和基本上下文。',
       read_recent_logs: '读取近期系统、应用或后台任务日志。',
@@ -2733,6 +2742,8 @@ export const zhCNMessages = {
       velaros_workspace_status:
         '返回 workspace kernel 状态，包括已安装插件、验证器、文件锁和事务计数。',
       velaros_workspace_read: '读取文件内容，返回内容、版本快照和可选的行号范围。',
+      velaros_workspace_file_stat:
+        '读取轻量文件元信息，如大小、行数、revision 和截断提示，用于正文读取前判断预算。',
       velaros_workspace_search: '在工作区中搜索文本或符号，返回带路径和片段的排名结果。',
       velaros_workspace_list_files:
         '列出目录或按名称、glob、扩展名查找路径（合并原 list / find）。',
@@ -2750,6 +2761,7 @@ export const zhCNMessages = {
       velaros_workspace_diff: '查看某个事务的 unified diff 内容。',
       velaros_workspace_run_batch:
         '执行一批具有依赖关系的 workspace 任务，支持并发执行和原子性回滚。',
+      velaros_workspace_run_command: '在当前工作区环境中运行有界命令，必须显式设置超时和输出预算。',
       // legacy descriptions kept for back-compat
       write_file: '新建文本文件；覆盖已有文件时需要设置 overwrite=true。',
       edit_file: '在单个文件中替换一个或多个精确文本块。',

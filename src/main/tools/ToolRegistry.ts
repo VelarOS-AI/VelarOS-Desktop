@@ -2,7 +2,7 @@ import type { ToolSet } from 'ai'
 import { tool, zodSchema } from 'ai'
 import { z } from 'zod'
 
-import { type RegisteredTool,ToolRegistryHelper } from '@velaros/agent-runtime'
+import { type RegisteredTool, ToolRegistryHelper } from '@velaros/agent-runtime'
 import {
   DefaultToolSurfaceProfileId,
   getToolSurfaceFallbackChain,
@@ -21,7 +21,8 @@ import { DesktopPromptFeaturePolicy } from '../agent/PromptFeaturePolicy'
 
 import type { ToolProvider, ToolRegistration } from './Provider'
 import { describeProvider } from './Provider'
-import type { ToolCategoryId,ToolContext, ToolPermission, VelaTool } from './ToolTypes'
+import { structureToolDescriptionForModel } from './ToolDescription'
+import type { ToolCategoryId, ToolContext, ToolPermission, VelaTool } from './ToolTypes'
 
 type AnyVelaTool = VelaTool<any>
 type ToolRegistryEntry = RegisteredTool<AnyVelaTool>
@@ -33,6 +34,9 @@ interface SelectedToolSurface {
 interface ToolRegistrationOptions {
   override?: boolean
 }
+
+const ManifestFirstSurfaceThresholdChars = 6_000
+const ManifestFirstSurfaceFallbacks: readonly ToolSurfaceProfileId[] = ['preset', 'guided']
 
 /**
  * 工具注册表。
@@ -185,7 +189,7 @@ class ToolRegistry {
 
     return {
       name,
-      description: entry.tool.description,
+      description: this.structureDescription(entry.categoryId, entry.tool.description),
       permissions: entry.tool.permissions,
       capabilities: entry.tool.capabilities,
       exposure: entry.tool.exposure,
@@ -207,18 +211,21 @@ class ToolRegistry {
    */
   public toAiTools(ctx: ToolContext, allowList?: string[]): ToolSet {
     const result: ToolSet = {}
+    const visibleSurfaceProfiles: Record<string, ToolSurfaceProfileId | 'base'> = {}
     for (const [name, entry] of this.helper.listAvailableEntries(
       this.registry,
       ctx,
       allowList,
       'enabled'
     )) {
-      const selectedSurface = this.resolveToolSurface(entry.tool, ctx)
+      const selectedSurface = this.resolveToolSurface(name, entry.tool, ctx)
+      visibleSurfaceProfiles[name] = selectedSurface.profileId
       result[name] = tool({
-        description: selectedSurface.description,
+        description: this.structureDescription(entry.categoryId, selectedSurface.description),
         inputSchema: zodSchema(selectedSurface.schema),
       })
     }
+    ctx.setCurrentVisibleToolSurfaceProfiles?.(visibleSurfaceProfiles)
 
     return result
   }
@@ -229,7 +236,9 @@ class ToolRegistry {
     scope: ToolAvailabilityScope = 'enabled'
   ): ToolDescriptor[] {
     // scope=enabled 时只列模型当前可用工具；其他 scope 可用于设置页展示禁用项。
-    return this.helper.listAvailable(this.registry, ctx, allowList, scope)
+    return this.helper
+      .listAvailable(this.registry, ctx, allowList, scope)
+      .map((descriptor) => this.structureDescriptorDescription(descriptor))
   }
 
   /**
@@ -241,9 +250,33 @@ class ToolRegistry {
    * 之后每轮直接读缓存累加，开销可忽略且远比常数估计准确。
    */
   public estimateToolsSerializedChars(ctx: ToolContext, allowList?: string[]): number {
-    const activeProfile =
-      ctx.codingSession.getToolSurfaceProfile?.() ?? DefaultToolSurfaceProfileId
-    return this.estimateToolsSerializedCharsForProfile(ctx, activeProfile, allowList)
+    const activeProfile = ctx.codingSession.getToolSurfaceProfile?.() ?? DefaultToolSurfaceProfileId
+    let total = 0
+    for (const [name, entry] of this.helper.listAvailableEntries(
+      this.registry,
+      ctx,
+      allowList,
+      'enabled'
+    )) {
+      total += this.getOrComputeSerializedCharsForContext(name, entry.tool, ctx, activeProfile)
+    }
+    return total
+  }
+
+  /** 估算每个当前可见工具的 schema 字符数，用于运行模式按预算排序。 */
+  public estimateToolSerializedCharsByName(
+    ctx: ToolContext,
+    allowList?: string[]
+  ): Record<string, number> {
+    const activeProfile = ctx.codingSession.getToolSurfaceProfile?.() ?? DefaultToolSurfaceProfileId
+    return Object.fromEntries(
+      this.helper
+        .listAvailableEntries(this.registry, ctx, allowList, 'enabled')
+        .map(([name, entry]) => [
+          name,
+          this.getOrComputeSerializedCharsForContext(name, entry.tool, ctx, activeProfile),
+        ])
+    )
   }
 
   /** 估算指定工具模式下工具 schema 序列化后的字符数。 */
@@ -270,6 +303,23 @@ class ToolRegistry {
     profile: ToolSurfaceProfileId
   ): number {
     const selectedSurface = this.resolveToolSurfaceForProfile(vela, profile)
+    return this.getOrComputeSerializedCharsForSurface(name, selectedSurface)
+  }
+
+  private getOrComputeSerializedCharsForContext(
+    name: string,
+    vela: AnyVelaTool,
+    ctx: ToolContext,
+    profile: ToolSurfaceProfileId
+  ): number {
+    const selectedSurface = this.resolveToolSurfaceForContext(name, vela, profile, ctx)
+    return this.getOrComputeSerializedCharsForSurface(name, selectedSurface)
+  }
+
+  private getOrComputeSerializedCharsForSurface(
+    name: string,
+    selectedSurface: SelectedToolSurface
+  ): number {
     const cacheKey = `${name}:${selectedSurface.profileId}`
     const cached = this.schemaSerializedCharsCache.get(cacheKey)
     if (isPresent(cached)) {
@@ -292,10 +342,27 @@ class ToolRegistry {
     return chars
   }
 
-  private resolveToolSurface(vela: AnyVelaTool, ctx: ToolContext): SelectedToolSurface {
-    const activeProfile =
-      ctx.codingSession.getToolSurfaceProfile?.() ?? DefaultToolSurfaceProfileId
-    return this.resolveToolSurfaceForProfile(vela, activeProfile)
+  private resolveToolSurface(
+    name: string,
+    vela: AnyVelaTool,
+    ctx: ToolContext
+  ): SelectedToolSurface {
+    const activeProfile = ctx.codingSession.getToolSurfaceProfile?.() ?? DefaultToolSurfaceProfileId
+    return this.resolveToolSurfaceForContext(name, vela, activeProfile, ctx)
+  }
+
+  private resolveToolSurfaceForContext(
+    name: string,
+    vela: AnyVelaTool,
+    activeProfile: ToolSurfaceProfileId,
+    ctx: ToolContext
+  ): SelectedToolSurface {
+    const selectedSurface = this.resolveToolSurfaceForProfile(vela, activeProfile)
+    if (!this.shouldDemoteLargeToolSurface(name, vela, activeProfile, selectedSurface, ctx)) {
+      return selectedSurface
+    }
+
+    return this.resolveManifestFirstSurface(vela) ?? selectedSurface
   }
 
   private resolveToolSurfaceForProfile(
@@ -320,6 +387,58 @@ class ToolRegistry {
     }
   }
 
+  private shouldDemoteLargeToolSurface(
+    name: string,
+    vela: AnyVelaTool,
+    activeProfile: ToolSurfaceProfileId,
+    selectedSurface: SelectedToolSurface,
+    ctx: ToolContext
+  ): boolean {
+    if (activeProfile !== 'direct' && activeProfile !== 'expert') {
+      return false
+    }
+    if (ctx.codingSession.getBudgetOverrideToolNames?.().includes(name)) {
+      return false
+    }
+    if (!this.resolveManifestFirstSurface(vela)) {
+      return false
+    }
+
+    return (
+      this.getOrComputeSerializedCharsForSurface(name, selectedSurface) >
+      ManifestFirstSurfaceThresholdChars
+    )
+  }
+
+  private resolveManifestFirstSurface(vela: AnyVelaTool): Nullable<SelectedToolSurface> {
+    for (const profileId of ManifestFirstSurfaceFallbacks) {
+      const surface = vela.surfaces?.[profileId]
+      if (surface) {
+        return {
+          profileId,
+          description: surface.description,
+          schema: surface.schema,
+        }
+      }
+    }
+
+    return null
+  }
+
+  private structureDescription(categoryId: ToolCategoryId, description: string): string {
+    return structureToolDescriptionForModel({
+      categoryId,
+      description,
+    })
+  }
+
+  private structureDescriptorDescription(descriptor: ToolDescriptor): ToolDescriptor {
+    return {
+      ...descriptor,
+      description: this.structureDescription(descriptor.categoryId, descriptor.description),
+    }
+  }
+
   private clearSchemaSerializedCharsCache(name: string): void {
     this.schemaSerializedCharsCache.delete(name)
     for (const key of [...this.schemaSerializedCharsCache.keys()]) {
@@ -335,7 +454,10 @@ class ToolRegistry {
     scope: ToolAvailabilityScope = 'enabled'
   ): ToolCategoryOverview[] {
     // 按类别聚合工具概览，供工具面板和调试面板展示。
-    return this.helper.listCategories(this.registry, ctx, allowList, scope)
+    return this.helper.listCategories(this.registry, ctx, allowList, scope).map((entry) => ({
+      ...entry,
+      tools: entry.tools.map((descriptor) => this.structureDescriptorDescription(descriptor)),
+    }))
   }
 
   /** 不带上下文的全量概览，默认认为没有工具被系统禁用。 */
@@ -493,10 +615,10 @@ class ToolRegistry {
       undefined,
       {
         toolName: name,
-        existingProviderId: (toNullable(existing.providerId)),
-        existingProviderKind: (toNullable(existing.providerKind)),
-        providerId: (toNullable(provider?.id)),
-        providerKind: (toNullable(provider?.kind)),
+        existingProviderId: toNullable(existing.providerId),
+        existingProviderKind: toNullable(existing.providerKind),
+        providerId: toNullable(provider?.id),
+        providerKind: toNullable(provider?.kind),
       }
     )
   }

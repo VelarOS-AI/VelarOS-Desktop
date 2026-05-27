@@ -5,12 +5,15 @@
  * Word 预览委托给成熟的 mammoth（docx → semantic HTML），PPTX/XLSX 则读取 OOXML/ExcelJS
  * 生成结构摘要，给模型和浏览器预览使用。
  */
-
 import { readFile } from 'node:fs/promises'
 
-import { type CellValue,Workbook } from 'exceljs'
+import { type CellValue, Workbook } from 'exceljs'
 import JSZip from 'jszip'
 import { z } from 'zod'
+
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '@velaros/core/utils/ToolDescription'
 
 import {
   buildMissingSystemToolResult,
@@ -109,8 +112,11 @@ const previewOfficeDocumentSchema = z.object({
 const mammoth = requireFromOfficeModule('mammoth') as MammothModule
 
 export const previewOfficeDocument: VelaTool<PreviewOfficeDocumentInput> = {
-  description:
-    '解析 Office 文档并可生成浏览器 HTML 预览。支持 .docx/.doc/.pptx/.xlsx；.doc 会先用 LibreOffice 在临时目录转为 .docx，再用 mammoth/OOXML/ExcelJS 解析。适合生成文档后做结构检查、摘要预览和浏览器实时预览。',
+  description: toolDescription({
+    categoryId: 'office',
+    description:
+      '解析 Office 文档并可生成浏览器 HTML 预览。支持 .docx/.doc/.pptx/.xlsx；.doc 会先用 LibreOffice 在临时目录转为 .docx，再用 mammoth/OOXML/ExcelJS 解析。适合生成文档后做结构检查、摘要预览和浏览器实时预览。',
+  }),
   schema: previewOfficeDocumentSchema,
   permissions: ['fs:read', 'fs:write', 'process:exec'],
   capabilities: OfficeDocumentProcessCapability,
@@ -147,7 +153,7 @@ export const previewOfficeDocument: VelaTool<PreviewOfficeDocumentInput> = {
         const html = buildOfficePreviewHtml({
           parsed,
           inputPath,
-          normalizedInput: (toNullable(normalized.wordInput)),
+          normalizedInput: toNullable(normalized.wordInput),
           autoRefresh: input.autoRefresh ?? true,
         })
         const output = input.outputPath
@@ -155,7 +161,7 @@ export const previewOfficeDocument: VelaTool<PreviewOfficeDocumentInput> = {
           : null
 
         return {
-          changed:!!output?.changed,
+          changed: !!output?.changed,
           inputPath,
           kind: normalized.kind,
           normalizedInput: normalized.wordInput
@@ -164,7 +170,7 @@ export const previewOfficeDocument: VelaTool<PreviewOfficeDocumentInput> = {
                 sourceExtension: normalized.wordInput.sourceExtension,
                 convertedFromLegacyDoc: normalized.wordInput.convertedFromLegacyDoc,
                 intermediateFormat: 'docx',
-                converter: (toNullable(normalized.wordInput.converter)),
+                converter: toNullable(normalized.wordInput.converter),
               }
             : null,
           preview: {
@@ -557,7 +563,9 @@ h3 { font-size: 19px; margin: 22px 0 8px; }
 function buildSummaryHtml(summary: Record<string, unknown>): string {
   const items = Object.entries(summary)
     .filter(([, value]) => isPresent(value))
-    .map(([key, value]) => `<span>${escapeHtml(humanizeKey(key))}: ${escapeHtml(String(value))}</span>`)
+    .map(
+      ([key, value]) => `<span>${escapeHtml(humanizeKey(key))}: ${escapeHtml(String(value))}</span>`
+    )
     .join('')
   return items ? `<div class="summary">${items}</div>` : ''
 }
@@ -613,10 +621,10 @@ function cellValueToText(value: CellValue): string {
   if (!isPresent(value) || !isPresent(value)) return ''
   if (value instanceof Date) return value.toISOString().slice(0, 10)
   if (!isObject(value)) return String(value)
-  if ('text' in value &&isString(value.text)) return value.text
+  if ('text' in value && isString(value.text)) return value.text
   if ('result' in value && isPresent(value.result)) return cellValueToText(value.result)
-  if ('formula' in value &&isString(value.formula)) return `=${value.formula}`
-  if ('richText' in value &&isArray(value.richText)) {
+  if ('formula' in value && isString(value.formula)) return `=${value.formula}`
+  if ('richText' in value && isArray(value.richText)) {
     return value.richText.map((part) => String(part.text ?? '')).join('')
   }
   return JSON.stringify(value)

@@ -1,13 +1,14 @@
-import '@velaros/core/extensions'
+import { structureToolDescriptionsForCategory } from '@velaros/core/utils/ToolDescription'
+
+import { knowledgeTools as rawKnowledgeTools } from './KnowledgeTools'
+import { memoryTools as rawMemoryTools } from './MemoryTools'
+import { memoryRecallTools as rawMemoryRecallTools } from './RecallTools'
 
 export * from './knowledge/domain'
 export * from './knowledge/storage'
 export { AgentKnowledgeHelper, KnowledgeContext } from './KnowledgeContext'
-export { knowledgeTools } from './KnowledgeTools'
 export * from './memory/domain'
 export * from './memory/storage'
-export { memoryTools } from './MemoryTools'
-export { memoryRecallTools } from './RecallTools'
 export type { KnowledgeRuntime, MemoryRuntime } from './Runtime'
 export { createKnowledgeRuntime, createMemoryRuntime } from './Runtime'
 export type {
@@ -26,3 +27,10 @@ export type {
   ToolContext,
   VelaTool,
 } from './Types'
+
+export const knowledgeTools = structureToolDescriptionsForCategory(rawKnowledgeTools, 'knowledge')
+export const memoryTools = structureToolDescriptionsForCategory(rawMemoryTools, 'memory')
+export const memoryRecallTools = structureToolDescriptionsForCategory(
+  rawMemoryRecallTools,
+  'memory'
+)

@@ -2,6 +2,9 @@ import { z } from 'zod'
 
 import { AppError } from '@velaros/core/error'
 import type { KnowledgeSourceKind } from '@velaros/core/types'
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '@velaros/core/utils/ToolDescription'
 
 import { KnowledgeReadCapability, KnowledgeWriteCapability } from './Capabilities'
 import type { VelaTool } from './Types'
@@ -26,9 +29,12 @@ function resolveWorkspaceRoot(
 
 /** 查看 knowledge 索引健康状态。 */
 const getKnowledgeDiagnostics: VelaTool<Record<string, never>> = {
-  description:
-    '查看当前 knowledge 索引的诊断信息。' +
-    '适合确认文档总量、索引状态、过期数量、快照追踪和向量索引状态。',
+  description: toolDescription({
+    categoryId: 'knowledge',
+    description:
+      '查看当前 knowledge 索引的诊断信息。' +
+      '适合确认文档总量、索引状态、过期数量、快照追踪和向量索引状态。',
+  }),
   schema: z.object({}),
   permissions: ['memory:read'],
   capabilities: KnowledgeReadCapability,
@@ -48,9 +54,12 @@ const syncKnowledgeWorkspace: VelaTool<{
   workspaceRoot?: string
   force?: boolean
 }> = {
-  description:
-    '同步当前工作区的 knowledge 文档索引。' +
-    '会触发持久化增量扫描，并清理已删除或已不可见的旧知识记录；不会自动重建既有索引。',
+  description: toolDescription({
+    categoryId: 'knowledge',
+    description:
+      '同步当前工作区的 knowledge 文档索引。' +
+      '会触发持久化增量扫描，并清理已删除或已不可见的旧知识记录；不会自动重建既有索引。',
+  }),
   schema: z.object({
     workspaceRoot: z
       .string()
@@ -84,9 +93,12 @@ const searchKnowledge: VelaTool<{
   documentIds?: string[]
   limit?: number
 }> = {
-  description:
-    '按文本和语义相关性搜索当前工作区的 knowledge。' +
-    '适合显式召回文档知识、代码知识，以及解释为什么命中了某些知识片段。',
+  description: toolDescription({
+    categoryId: 'knowledge',
+    description:
+      '按文本和语义相关性搜索当前工作区的 knowledge。' +
+      '适合显式召回文档知识、代码知识，以及解释为什么命中了某些知识片段。',
+  }),
   schema: z.object({
     query: z.string().trim().min(1).describe('需要检索的知识查询语句'),
     workspaceRoot: z

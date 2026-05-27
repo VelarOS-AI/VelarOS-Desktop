@@ -1,5 +1,9 @@
 import { z } from 'zod'
 
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '../../ToolDescription'
+
 import { runWithDirectory } from './Helpers'
 import { jsTsLanguageService } from './JsTsNavigation'
 import {
@@ -207,8 +211,11 @@ const findSymbols: VelaTool<
     cwd?: string
   }
 > = {
-  description:
-    '通过已激活语言服务查找代码符号定义。当前内置自动激活 JS/TS 与 Python；可传 language 限定服务。',
+  description: toolDescription({
+    categoryId: 'workspace-inspect',
+    description:
+      '通过已激活语言服务查找代码符号定义。当前内置自动激活 JS/TS 与 Python；可传 language 限定服务。',
+  }),
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
   schema: z.object({
@@ -254,8 +261,11 @@ const listExports: VelaTool<
     cwd?: string
   }
 > = {
-  description:
-    '通过已激活语言服务列出文件或目录的公开符号。JS/TS 使用 export 语义；Python 使用 __all__ 或公开顶层符号。',
+  description: toolDescription({
+    categoryId: 'workspace-inspect',
+    description:
+      '通过已激活语言服务列出文件或目录的公开符号。JS/TS 使用 export 语义；Python 使用 __all__ 或公开顶层符号。',
+  }),
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
   schema: z.object({
@@ -290,7 +300,10 @@ const findImports: VelaTool<
     cwd?: string
   }
 > = {
-  description: '通过已激活语言服务查看 import / require / from-import / re-export 等依赖声明。',
+  description: toolDescription({
+    categoryId: 'workspace-inspect',
+    description: '通过已激活语言服务查看 import / require / from-import / re-export 等依赖声明。',
+  }),
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
   schema: z.object({
@@ -336,8 +349,11 @@ const findReferences: VelaTool<
     cwd?: string
   }
 > = {
-  description:
-    '通过已激活语言服务查找符号引用位置。默认按语言标识符边界搜索，适合改名前评估影响面。',
+  description: toolDescription({
+    categoryId: 'workspace-inspect',
+    description:
+      '通过已激活语言服务查找符号引用位置。默认按语言标识符边界搜索，适合改名前评估影响面。',
+  }),
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
   schema: z.object({
@@ -374,8 +390,11 @@ const findImporters: VelaTool<
     cwd?: string
   }
 > = {
-  description:
-    '通过已激活语言服务查找哪些文件导入了目标模块。可按 targetPath 解析，也可按 specifier 精确匹配。',
+  description: toolDescription({
+    categoryId: 'workspace-inspect',
+    description:
+      '通过已激活语言服务查找哪些文件导入了目标模块。可按 targetPath 解析，也可按 specifier 精确匹配。',
+  }),
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
   schema: z.object({
@@ -429,8 +448,11 @@ const analyzeSymbolImpact: VelaTool<{
   language?: string
   cwd?: string
 }> = {
-  description:
-    '通过已激活语言服务一次性分析符号定义、引用、导入方和相关测试路径。当前内置 JS/TS 与 Python。',
+  description: toolDescription({
+    categoryId: 'workspace-inspect',
+    description:
+      '通过已激活语言服务一次性分析符号定义、引用、导入方和相关测试路径。当前内置 JS/TS 与 Python。',
+  }),
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
   schema: z.object({

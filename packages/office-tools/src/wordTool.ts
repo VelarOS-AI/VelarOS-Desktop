@@ -4,7 +4,6 @@
  * Word (.docx) 文档生成工具。
  * 依赖：officeShared（共享类型 + 路径辅助）
  */
-
 import { readFile } from 'node:fs/promises'
 
 import {
@@ -36,6 +35,9 @@ import JSZip from 'jszip'
 import { z } from 'zod'
 
 import { AppError } from '@velaros/core/error'
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '@velaros/core/utils/ToolDescription'
 
 import {
   buildWorkspaceMutationSkippedResult,
@@ -296,11 +298,10 @@ const createWordDocumentSchema = z
     overwrite: z.boolean().optional(),
     appendMode: z.boolean().optional(),
   })
-  .refine(
-    (input) =>
-      isPresent(input.blocks) || (isNonBlankString(input.content)),
-    { path: ['blocks'], message: 'blocks 或 content 至少提供一个。' }
-  )
+  .refine((input) => isPresent(input.blocks) || isNonBlankString(input.content), {
+    path: ['blocks'],
+    message: 'blocks 或 content 至少提供一个。',
+  })
 
 const createWordDocumentPresetSchema = z.object({
   outputPath: outputPathSchema,
@@ -372,7 +373,7 @@ const WordAcademicProfiles = new Set<WordDocumentProfile>(['academic-paper', 'th
 /** 将工具输入统一转成结构化 WordBlock 列表。 */
 function normalizeWordBlocks(input: CreateWordDocumentInput): WordBlock[] {
   if (isArray(input.blocks)) return input.blocks
-  const content =isString(input.blocks) ? input.blocks : input.content
+  const content = isString(input.blocks) ? input.blocks : input.content
   if (!isString(content)) return []
   return parseWordContentToBlocks(content)
 }
@@ -466,7 +467,9 @@ function splitLongWordText(text: string, maxChars: number): string[] {
 }
 
 /** 识别 Markdown 标题、中文章节标题和常见论文段落标题。 */
-function parseWordContentHeading(trimmed: string): Nullable<Extract<WordBlock, { kind: 'heading' }>> {
+function parseWordContentHeading(
+  trimmed: string
+): Nullable<Extract<WordBlock, { kind: 'heading' }>> {
   const markdown = trimmed.match(/^(#{1,3})\s+(.+)$/)
   if (markdown?.[2])
     return {
@@ -622,15 +625,16 @@ function buildWordTableCell(
     children: [
       new Paragraph({
         alignment: alignToDocx(cell.align),
-        children: !!cell.runs && !cell.runs.isEmpty
-          ? cell.runs.map(buildTextRun)
-          : [
-              new TextRun({
-                text: cell.text ?? '',
-                bold: cell.bold ?? isHeader,
-                color: cell.color,
-              }),
-            ],
+        children:
+          !!cell.runs && !cell.runs.isEmpty
+            ? cell.runs.map(buildTextRun)
+            : [
+                new TextRun({
+                  text: cell.text ?? '',
+                  bold: cell.bold ?? isHeader,
+                  color: cell.color,
+                }),
+              ],
       }),
     ],
     columnSpan: cell.columnSpan,
@@ -693,7 +697,7 @@ export function buildWordChildren(
   >
 ): FileChild[] {
   const children: FileChild[] = []
-  const blocks =isArray(input.blocks) ? input.blocks : []
+  const blocks = isArray(input.blocks) ? input.blocks : []
   if (isAcademicWordProfile(input.profile)) {
     buildAcademicWordFrontMatter(children, input)
   } else if (input.title) {
@@ -773,9 +777,10 @@ export function buildWordChildren(
               new Paragraph({
                 bullet: { level: item.level ?? 0 },
                 spacing: { after: 80 },
-                children: !!item.runs && !item.runs.isEmpty
-                  ? item.runs.map(buildTextRun)
-                  : [new TextRun({ text: item.text })],
+                children:
+                  !!item.runs && !item.runs.isEmpty
+                    ? item.runs.map(buildTextRun)
+                    : [new TextRun({ text: item.text })],
               })
             )
           }
@@ -904,7 +909,9 @@ function buildAcademicWordFrontMatter(
 
   if (
     hasCoverContent &&
-    (shouldIncludeAcademicToc(input) || input.abstract || (!!input.keywords && !input.keywords.isEmpty))
+    (shouldIncludeAcademicToc(input) ||
+      input.abstract ||
+      (!!input.keywords && !input.keywords.isEmpty))
   ) {
     children.push(new Paragraph({ text: '', pageBreakBefore: true }))
   }
@@ -953,7 +960,10 @@ function buildAcademicWordFrontMatter(
           spacing: { after: 260 },
           children: [
             new TextRun({ text: `${labels.keywords}: `, bold: true, size: 24 }),
-            new TextRun({ text: input.keywords.join(language === 'en-US' ? '; ' : '；'), size: 24 }),
+            new TextRun({
+              text: input.keywords.join(language === 'en-US' ? '; ' : '；'),
+              size: 24,
+            }),
           ],
         })
       )
@@ -1130,8 +1140,7 @@ async function prepareWordDocumentOutputPath(
     throw new AppError('VALIDATION', `目标路径不是文件：${input.outputPath}`)
   await mkdir(dirname(resolvedPath), { recursive: true })
   // appendMode 只在目标文件已存在时生效。
-  if (input.appendMode && existing)
-    return { path: resolvedPath, created: false, append: true }
+  if (input.appendMode && existing) return { path: resolvedPath, created: false, append: true }
   if (existing && !input.overwrite)
     throw new AppError(
       'VALIDATION',
@@ -1313,19 +1322,28 @@ function escapeRegExp(value: string): string {
 // ─── Tool definition ────────────────────────────────────────────────────────────
 
 export const createWordDocument: VelaTool<CreateWordDocumentInput> = {
-  description:
-    '生成 .docx Word 文档。支持 standard/academic-paper/thesis 排版模板；论文模板会生成封面、目录字段、摘要、关键词、页码、学术化标题/正文样式。支持富文本 runs、多级标题、项目符号、表格（含单元格样式/合并/背景色/边框）、分页符。直接输出到当前工作区。',
+  description: toolDescription({
+    categoryId: 'office',
+    description:
+      '生成 .docx Word 文档。支持 standard/academic-paper/thesis 排版模板；论文模板会生成封面、目录字段、摘要、关键词、页码、学术化标题/正文样式。支持富文本 runs、多级标题、项目符号、表格（含单元格样式/合并/背景色/边框）、分页符。直接输出到当前工作区。',
+  }),
   schema: createWordDocumentSchema as z.ZodType<CreateWordDocumentInput>,
   surfaces: {
     preset: {
-      description:
-        '生成 Word 文档；只需 outputPath、content，可选 title/overwrite。content 支持 Markdown/纯文本自动排版。',
+      description: toolDescription({
+        categoryId: 'office',
+        description:
+          '生成 Word 文档；只需 outputPath、content，可选 title/overwrite。content 支持 Markdown/纯文本自动排版。',
+      }),
       schema: createWordDocumentPresetSchema,
       normalize: normalizeCreateWordDocumentPreset,
     },
     guided: {
-      description:
-        '生成 Word 文档；使用 Markdown/纯文本 content 加常见元数据/学术模板。富文本 runs、精细表格样式保留给 direct/expert。',
+      description: toolDescription({
+        categoryId: 'office',
+        description:
+          '生成 Word 文档；使用 Markdown/纯文本 content 加常见元数据/学术模板。富文本 runs、精细表格样式保留给 direct/expert。',
+      }),
       schema: createWordDocumentGuidedSchema,
       normalize: normalizeCreateWordDocumentGuided,
     },

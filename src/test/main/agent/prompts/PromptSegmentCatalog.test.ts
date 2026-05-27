@@ -34,6 +34,7 @@ function createToolCategorySummary(
 const defaultGeneralToolCategory = createToolCategorySummary('general', '通用能力', [
   'list_available_tools',
   'view_tool_map',
+  'load_tool_schemas',
   'list_inactive_plugins',
   'show_user_action_cards',
   'enable_tool_categories',
@@ -185,6 +186,7 @@ test('createRuntimePromptSegments injects dynamic tool capability map', () => {
   assert.ok(capabilityMap)
   assert.match(capabilityMap.text, /Agent 工具执行链路/)
   assert.match(capabilityMap.text, /view_tool_map/)
+  assert.match(capabilityMap.text, /load_tool_schemas/)
   assert.match(capabilityMap.text, /enable_tool_categories/)
   assert.match(capabilityMap.text, /\[动态检索句柄]/)
 })
@@ -279,9 +281,7 @@ test('createRuntimePromptSegments keeps tiny budget free of tool workflow manual
     undefined
   )
 
-  const budget = composition.dynamicParts.find(
-    (part) => part.id === 'runtime.run-profile'
-  )
+  const budget = composition.dynamicParts.find((part) => part.id === 'runtime.run-profile')
   assert.equal(budget, undefined)
 
   const session = composition.dynamicParts.find((part) => part.id === 'runtime.session')
@@ -401,7 +401,10 @@ test('createRuntimePromptSegments keeps memory autonomy independent from verific
   assert.ok(withVerification.dynamicParts.find((p) => p.id === 'runtime.memory-autonomy'))
   assert.ok(withVerification.dynamicParts.find((p) => p.id === 'runtime.memory-knowledge-routing'))
   assert.ok(withoutVerification.dynamicParts.find((p) => p.id === 'runtime.memory-autonomy'))
-  assert.equal(withoutVerification.dynamicParts.find((p) => p.id === 'runtime.memory-knowledge-routing'), undefined)
+  assert.equal(
+    withoutVerification.dynamicParts.find((p) => p.id === 'runtime.memory-knowledge-routing'),
+    undefined
+  )
 })
 
 test('createRuntimePromptSegments respects automatic memory opt-out', () => {
@@ -749,9 +752,7 @@ test('createRuntimePromptSegments omits runtime.tools segment entirely', () => {
       })
     )
   )
-  const toolsSegment = registry
-    .compose()
-    .dynamicParts.find((part) => part.id === 'runtime.tools')
+  const toolsSegment = registry.compose().dynamicParts.find((part) => part.id === 'runtime.tools')
 
   assert.equal(toolsSegment, undefined)
 })
@@ -915,9 +916,7 @@ test('createRuntimePromptSegments session segment contains only response languag
       })
     )
   )
-  const session = registry
-    .compose()
-    .dynamicParts.find((part) => part.id === 'runtime.session')
+  const session = registry.compose().dynamicParts.find((part) => part.id === 'runtime.session')
 
   assert.ok(session)
   assert.match(session.text, /当前界面语言：简体中文/)

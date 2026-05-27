@@ -57,39 +57,36 @@ test('update_plan is available only when plan prompt feature is enabled', () => 
 })
 
 test('list_available_tools only returns tools exposed in the current model turn', async () => {
-  const result = (await builtinTools.list_available_tools.execute(
-    {},
-    {
-      codingSession: {},
-      getCurrentVisibleToolNames: () => ['list_available_tools', 'velaros_workspace_read'],
-      listToolCategories: () => [
-        {
-          category: { id: 'general', label: '通用' },
-          enabled: true,
-          tools: [
-            {
-              name: 'list_available_tools',
-              description: '列出工具。',
-            },
-          ],
-        },
-        {
-          category: { id: 'workspace-inspect', label: '工作区检查' },
-          enabled: true,
-          tools: [
-            {
-              name: 'velaros_workspace_read',
-              description: '读取文件。',
-            },
-            {
-              name: 'velaros_workspace_symbols',
-              description: '列符号。',
-            },
-          ],
-        },
-      ],
-    } as never
-  )) as {
+  const result = (await builtinTools.list_available_tools.execute({}, {
+    codingSession: {},
+    getCurrentVisibleToolNames: () => ['list_available_tools', 'velaros_workspace_read'],
+    listToolCategories: () => [
+      {
+        category: { id: 'general', label: '通用' },
+        enabled: true,
+        tools: [
+          {
+            name: 'list_available_tools',
+            description: '列出工具。',
+          },
+        ],
+      },
+      {
+        category: { id: 'workspace-inspect', label: '工作区检查' },
+        enabled: true,
+        tools: [
+          {
+            name: 'velaros_workspace_read',
+            description: '读取文件。',
+          },
+          {
+            name: 'velaros_workspace_symbols',
+            description: '列符号。',
+          },
+        ],
+      },
+    ],
+  } as never)) as {
     categories: Array<{ id: ToolCategoryId; tools: Array<{ name: string }> }>
     toolCount: number
   }
@@ -99,6 +96,105 @@ test('list_available_tools only returns tools exposed in the current model turn'
     ['list_available_tools', 'velaros_workspace_read']
   )
   assert.equal(result.toolCount, 2)
+})
+
+test('list_available_tools supports category, prefix, limit and cursor pagination', async () => {
+  const makeTools = (prefix: string, count: number, categoryId: ToolCategoryId) =>
+    Array.from({ length: count }, (_, i) => ({
+      name: `${prefix}_${String(i).padStart(2, '0')}`,
+      description: `Description for ${prefix} ${i}`,
+      categoryId,
+    }))
+
+  const visibleToolNames = [
+    ...makeTools('read_alpha', 5, 'workspace-inspect').map((tool) => tool.name),
+    ...makeTools('edit_alpha', 3, 'workspace-edit').map((tool) => tool.name),
+  ]
+
+  const listToolCategories = () => [
+    {
+      category: { id: 'workspace-inspect', label: '工作区检查' },
+      enabled: true,
+      tools: [
+        ...makeTools('read_alpha', 5, 'workspace-inspect'),
+        ...makeTools('read_beta', 5, 'workspace-inspect'),
+      ],
+    },
+    {
+      category: { id: 'workspace-edit', label: '工作区编辑' },
+      enabled: true,
+      tools: makeTools('edit_alpha', 3, 'workspace-edit'),
+    },
+  ]
+
+  const firstPage = (await builtinTools.list_available_tools.execute(
+    {
+      categoryIds: ['workspace-inspect'],
+      toolNamePrefix: 'read_alpha',
+      limit: 2,
+    },
+    {
+      codingSession: {},
+      getCurrentVisibleToolNames: () => visibleToolNames,
+      listToolCategories,
+    } as never
+  )) as {
+    categories: Array<{ id: ToolCategoryId; tools: Array<{ name: string }> }>
+    page: {
+      returnedToolCount: number
+      totalToolCount: number
+      hasMore: boolean
+      nextCursor: string | null
+    }
+    toolCount: number
+  }
+
+  assert.deepEqual(
+    firstPage.categories.flatMap((category) => category.tools.map((tool) => tool.name)),
+    ['read_alpha_00', 'read_alpha_01']
+  )
+  assert.equal(firstPage.toolCount, 2)
+  assert.deepEqual(firstPage.page, {
+    returnedToolCount: 2,
+    totalToolCount: 5,
+    hasMore: true,
+    nextCursor: '2',
+  })
+
+  const secondPage = (await builtinTools.list_available_tools.execute(
+    {
+      categoryIds: ['workspace-inspect'],
+      toolNamePrefix: 'read_alpha',
+      limit: 2,
+      cursor: firstPage.page.nextCursor,
+    },
+    {
+      codingSession: {},
+      getCurrentVisibleToolNames: () => visibleToolNames,
+      listToolCategories,
+    } as never
+  )) as {
+    categories: Array<{ id: ToolCategoryId; tools: Array<{ name: string }> }>
+    page: {
+      returnedToolCount: number
+      totalToolCount: number
+      hasMore: boolean
+      nextCursor: string | null
+    }
+    toolCount: number
+  }
+
+  assert.deepEqual(
+    secondPage.categories.flatMap((category) => category.tools.map((tool) => tool.name)),
+    ['read_alpha_02', 'read_alpha_03']
+  )
+  assert.equal(secondPage.toolCount, 2)
+  assert.deepEqual(secondPage.page, {
+    returnedToolCount: 2,
+    totalToolCount: 5,
+    hasMore: true,
+    nextCursor: '4',
+  })
 })
 
 test('enable_tool_categories refuses plugin-backed categories and points to user action cards', async () => {
@@ -193,6 +289,92 @@ test('list_inactive_plugins returns descriptions and suggested prompt features',
   assert.match(result.plugins[0]?.description ?? '', /网页|browser|页面/i)
   assert.deepEqual(result.suggestedPromptFeatures, ['browser'])
   assert.match(result.message, /show_user_action_cards/)
+})
+
+test('list_inactive_plugins supports plugin filters and cursor pagination', async () => {
+  const firstPage = (await builtinTools.list_inactive_plugins.execute(
+    {
+      intent: 'all',
+      includeEnabled: false,
+      pluginIdPrefix: 'office-',
+      limit: 2,
+      includeDescriptions: false,
+    },
+    {
+      codingSession: {
+        getEnabledPromptFeatures: () => ['office-document'],
+      },
+    } as never
+  )) as {
+    plugins: Array<{ id: string; description?: string; enabled: boolean }>
+    inactivePluginIds: string[]
+    suggestedPromptFeatures: string[]
+    page: {
+      returnedPluginCount: number
+      totalPluginCount: number
+      totalInactivePluginCount: number
+      hasMore: boolean
+      nextCursor: string | null
+    }
+  }
+
+  assert.deepEqual(
+    firstPage.plugins.map((plugin) => plugin.id),
+    ['office-spreadsheet', 'office-presentation']
+  )
+  assert.equal('description' in (firstPage.plugins[0] ?? {}), false)
+  assert.deepEqual(firstPage.inactivePluginIds, ['office-spreadsheet', 'office-presentation'])
+  assert.deepEqual(firstPage.suggestedPromptFeatures, [
+    'office-spreadsheet',
+    'office-presentation',
+  ])
+  assert.deepEqual(firstPage.page, {
+    returnedPluginCount: 2,
+    totalPluginCount: 5,
+    totalInactivePluginCount: 5,
+    hasMore: true,
+    nextCursor: '2',
+  })
+
+  const secondPage = (await builtinTools.list_inactive_plugins.execute(
+    {
+      intent: 'all',
+      includeEnabled: false,
+      pluginIdPrefix: 'office-',
+      limit: 2,
+      cursor: firstPage.page.nextCursor,
+      includeDescriptions: false,
+    },
+    {
+      codingSession: {
+        getEnabledPromptFeatures: () => ['office-document'],
+      },
+    } as never
+  )) as {
+    plugins: Array<{ id: string; description?: string; enabled: boolean }>
+    inactivePluginIds: string[]
+    suggestedPromptFeatures: string[]
+    page: {
+      returnedPluginCount: number
+      totalPluginCount: number
+      totalInactivePluginCount: number
+      hasMore: boolean
+      nextCursor: string | null
+    }
+  }
+
+  assert.deepEqual(
+    secondPage.plugins.map((plugin) => plugin.id),
+    ['office-pdf-convert', 'office-pdf-edit']
+  )
+  assert.equal('description' in (secondPage.plugins[0] ?? {}), false)
+  assert.deepEqual(secondPage.page, {
+    returnedPluginCount: 2,
+    totalPluginCount: 5,
+    totalInactivePluginCount: 5,
+    hasMore: true,
+    nextCursor: '4',
+  })
 })
 
 test('show_user_action_cards defaults non-blocking cards to a 20 second timeout', async () => {
@@ -802,6 +984,294 @@ test('view_tool_map returns category ids and tool names without prose fields', a
   assert.equal(webEntry?.toolNames.length, 50)
   assert.equal(webEntry?.toolNames[0], 'tool_0')
   assert.deepEqual(result.requestableCategoryIds ?? [], [])
+})
+
+test('view_tool_map supports category, prefix, limit and cursor pagination', async () => {
+  const makeTools = (prefix: string, count: number, categoryId: ToolCategoryId) =>
+    Array.from({ length: count }, (_, i) => ({
+      name: `${prefix}_${String(i).padStart(2, '0')}`,
+      description: 'omitted from manifest',
+      permissions: ['fs:read'] as const,
+      categoryId,
+      systemEnabled: true,
+    }))
+
+  const listToolCategories = () => [
+    {
+      category: {
+        id: 'workspace-inspect',
+        label: 'Inspect',
+        description: 'inspect',
+        defaultEnabled: false,
+        requiresExplicitEnable: true,
+      },
+      enabled: true,
+      tools: [
+        ...makeTools('read_alpha', 4, 'workspace-inspect'),
+        ...makeTools('write_beta', 4, 'workspace-inspect'),
+      ],
+    },
+    {
+      category: {
+        id: 'workspace-edit',
+        label: 'Edit',
+        description: 'edit',
+        defaultEnabled: false,
+        requiresExplicitEnable: true,
+      },
+      enabled: true,
+      tools: makeTools('edit_alpha', 4, 'workspace-edit'),
+    },
+    {
+      category: {
+        id: 'web',
+        label: 'Web',
+        description: 'web',
+        defaultEnabled: false,
+        requiresExplicitEnable: true,
+      },
+      enabled: false,
+      tools: makeTools('read_alpha_web', 2, 'web'),
+    },
+  ]
+
+  const firstPage = (await builtinTools.view_tool_map.execute(
+    {
+      categoryIds: ['workspace-inspect', 'web'],
+      toolNamePrefix: 'read_alpha',
+      limit: 3,
+    },
+    {
+      abortSignal: new AbortController().signal,
+      log: Log.tag('Test'),
+      listToolCategories,
+    } as never
+  )) as {
+    enabled: Array<{ categoryId: string; toolNames: string[] }>
+    requestableCategoryIds: string[]
+    page: {
+      returnedToolCount: number
+      totalToolCount: number
+      hasMore: boolean
+      nextCursor: string | null
+    }
+  }
+
+  assert.deepEqual(firstPage.enabled, [
+    {
+      categoryId: 'workspace-inspect',
+      toolNames: ['read_alpha_00', 'read_alpha_01', 'read_alpha_02'],
+    },
+  ])
+  assert.deepEqual(firstPage.requestableCategoryIds, ['web'])
+  assert.deepEqual(firstPage.page, {
+    returnedToolCount: 3,
+    totalToolCount: 4,
+    hasMore: true,
+    nextCursor: '3',
+  })
+
+  const secondPage = (await builtinTools.view_tool_map.execute(
+    {
+      categoryIds: ['workspace-inspect', 'web'],
+      toolNamePrefix: 'read_alpha',
+      limit: 3,
+      cursor: firstPage.page.nextCursor,
+    },
+    {
+      abortSignal: new AbortController().signal,
+      log: Log.tag('Test'),
+      listToolCategories,
+    } as never
+  )) as {
+    enabled: Array<{ categoryId: string; toolNames: string[] }>
+    requestableCategoryIds: string[]
+    page: {
+      returnedToolCount: number
+      totalToolCount: number
+      hasMore: boolean
+      nextCursor: string | null
+    }
+  }
+
+  assert.deepEqual(secondPage.enabled, [
+    {
+      categoryId: 'workspace-inspect',
+      toolNames: ['read_alpha_03'],
+    },
+  ])
+  assert.deepEqual(secondPage.requestableCategoryIds, ['web'])
+  assert.deepEqual(secondPage.page, {
+    returnedToolCount: 1,
+    totalToolCount: 4,
+    hasMore: false,
+    nextCursor: null,
+  })
+})
+
+test('load_tool_schemas requests exact tools for next-turn schema injection', async () => {
+  const activatedCategories: ToolCategoryId[][] = []
+  const loadedToolNames: string[][] = []
+  const result = (await builtinTools.load_tool_schemas.execute(
+    {
+      toolNames: ['velaros_workspace_build_evidence', 'missing_tool'],
+      reason: 'Need evidence pack details.',
+    },
+    {
+      abortSignal: new AbortController().signal,
+      log: Log.tag('Test'),
+      grantedPermissions: new Set(),
+      hasWorkspaceRoot: () => true,
+      isBrowserModeActive: () => false,
+      isToolSystemEnabled: () => true,
+      getCurrentVisibleToolNames: () => ['list_available_tools', 'view_tool_map'],
+      codingSession: {
+        getEnabledToolCategories: () => ['general', 'workspace-inspect'],
+        enableToolCategories: (categories: ToolCategoryId[]) => {
+          activatedCategories.push(categories)
+          return ['general', ...categories]
+        },
+        enableToolNames: (names: string[]) => {
+          loadedToolNames.push(names)
+          return names
+        },
+        hasToolCategoryAccess: () => true,
+        getEnabledPromptFeatures: () => [],
+        recordToolResult: () => undefined,
+        ...stubCodingReminderSessionApis,
+        recordVerificationPlanResult: () => undefined,
+        recordVerificationFailure: () => undefined,
+        getSnapshot: () => ({}) as never,
+      },
+      role: {
+        id: 'coder',
+        label: 'coder',
+        description: 'coder',
+        nextAllowedRoles: [],
+      },
+      listToolCategories: () => [
+        {
+          category: {
+            id: 'workspace-inspect',
+            label: 'Inspect',
+            description: 'inspect',
+            defaultEnabled: false,
+            requiresExplicitEnable: true,
+          },
+          enabled: true,
+          tools: [
+            {
+              name: 'velaros_workspace_read',
+              description: 'read',
+              permissions: ['fs:read'],
+              categoryId: 'workspace-inspect' as ToolCategoryId,
+              systemEnabled: true,
+            },
+            {
+              name: 'velaros_workspace_build_evidence',
+              description: 'build evidence',
+              permissions: ['fs:read'],
+              categoryId: 'workspace-inspect' as ToolCategoryId,
+              systemEnabled: true,
+            },
+          ],
+        },
+      ],
+    } as never
+  )) as {
+    loadedToolNames: string[]
+    alreadyVisibleToolNames: string[]
+    missingToolNames: string[]
+    activatedCategoryIds: string[]
+    nextTurnHint: string
+  }
+
+  assert.deepEqual(result.loadedToolNames, ['velaros_workspace_build_evidence'])
+  assert.deepEqual(result.alreadyVisibleToolNames, [])
+  assert.deepEqual(result.missingToolNames, ['missing_tool'])
+  assert.deepEqual(result.activatedCategoryIds, ['workspace-inspect'])
+  assert.deepEqual(activatedCategories, [['workspace-inspect']])
+  assert.deepEqual(loadedToolNames, [['velaros_workspace_build_evidence']])
+  assert.match(result.nextTurnHint, /下一轮|next/i)
+  assert.equal('description' in result, false)
+  assert.equal('schema' in result, false)
+})
+
+test('load_tool_schemas refuses plugin-backed tools without enabling their categories', async () => {
+  const activatedCategories: ToolCategoryId[][] = []
+  const loadedToolNames: string[][] = []
+  const result = (await builtinTools.load_tool_schemas.execute(
+    {
+      toolNames: ['create_word_document'],
+      reason: 'Need document authoring.',
+    },
+    {
+      abortSignal: new AbortController().signal,
+      log: Log.tag('Test'),
+      grantedPermissions: new Set(),
+      hasWorkspaceRoot: () => true,
+      isBrowserModeActive: () => false,
+      isToolSystemEnabled: () => true,
+      getCurrentVisibleToolNames: () => ['load_tool_schemas'],
+      codingSession: {
+        getEnabledToolCategories: () => ['general'],
+        enableToolCategories: (categories: ToolCategoryId[]) => {
+          activatedCategories.push(categories)
+          return ['general', ...categories]
+        },
+        enableToolNames: (names: string[]) => {
+          loadedToolNames.push(names)
+          return names
+        },
+        hasToolCategoryAccess: () => true,
+        getEnabledPromptFeatures: () => [],
+        recordToolResult: () => undefined,
+        ...stubCodingReminderSessionApis,
+        recordVerificationPlanResult: () => undefined,
+        recordVerificationFailure: () => undefined,
+        getSnapshot: () => ({}) as never,
+      },
+      role: {
+        id: 'coder',
+        label: 'coder',
+        description: 'coder',
+        nextAllowedRoles: [],
+      },
+      listToolCategories: () => [
+        {
+          category: {
+            id: 'office',
+            label: 'Office',
+            description: 'office',
+            defaultEnabled: false,
+            requiresExplicitEnable: true,
+          },
+          enabled: false,
+          tools: [
+            {
+              name: 'create_word_document',
+              description: 'create doc',
+              permissions: ['fs:write'],
+              categoryId: 'office' as ToolCategoryId,
+              systemEnabled: true,
+            },
+          ],
+        },
+      ],
+    } as never
+  )) as {
+    loadedToolNames: string[]
+    pluginToolNames: string[]
+    activatedCategoryIds: string[]
+    nextTurnHint: string
+  }
+
+  assert.deepEqual(result.loadedToolNames, [])
+  assert.deepEqual(result.pluginToolNames, ['create_word_document'])
+  assert.deepEqual(result.activatedCategoryIds, [])
+  assert.deepEqual(activatedCategories, [])
+  assert.deepEqual(loadedToolNames, [])
+  assert.match(result.nextTurnHint, /list_inactive_plugins|插件/)
 })
 
 test('disable_tool_categories expands workspace bundle and removes workspace categories', async () => {

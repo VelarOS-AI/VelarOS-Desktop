@@ -2,6 +2,9 @@ import { z } from 'zod'
 
 import type { BrowserElementQueryResult, BrowserPageDiagnostics } from '@velaros/core/types'
 import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreenshotPolicy'
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '@velaros/core/utils/ToolDescription'
 import { requiredResultLimit } from '@velaros/core/utils/ToolInputBounds'
 
 import { BrowserArtifactWriteCapability, BrowserObserveCapability } from './Capabilities'
@@ -90,10 +93,13 @@ function normalizeBrowserGetPageDiagnosticsGuided(
 
 /** 读取当前页面轻量状态，不做完整 DOM 抽取。 */
 const browserGetPageState: VelaTool<Record<string, never>> = {
-  description:
-    '轻量查询当前浏览器页面的 URL、title、加载状态和最近导航错误。' +
-    '比 browser_inspect_page 快得多，适合在操作前快速确认页面是否正确加载。' +
-    '返回 url、title、loadState（loaded/core/error/unknown）和 lastNavigationError。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '轻量查询当前浏览器页面的 URL、title、加载状态和最近导航错误。' +
+      '比 browser_inspect_page 快得多，适合在操作前快速确认页面是否正确加载。' +
+      '返回 url、title、loadState（loaded/core/error/unknown）和 lastNavigationError。',
+  }),
   schema: z.object({}),
   permissions: ['network'],
   capabilities: BrowserObserveCapability,
@@ -114,11 +120,14 @@ const browserInspectPage: VelaTool<{
   maxHtmlChars?: number
   maxElements?: number
 }> = {
-  description:
-    '检查当前浏览器页面的可读内容。' +
-    '返回标题、URL、meta description、正文文本、标题结构和链接摘要；适合理解真实网页状态。' +
-    '交互元素默认返回 80 个（按 button/a/input/select 优先排序），大型页面无需全量获取；' +
-    '需要更多元素时显式传入 maxElements，最大 400。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '检查当前浏览器页面的可读内容。' +
+      '返回标题、URL、meta description、正文文本、标题结构和链接摘要；适合理解真实网页状态。' +
+      '交互元素默认返回 80 个（按 button/a/input/select 优先排序），大型页面无需全量获取；' +
+      '需要更多元素时显式传入 maxElements，最大 400。',
+  }),
   schema: z.object({
     maxTextChars: z
       .number()
@@ -176,9 +185,12 @@ const browserCaptureScreenshot: VelaTool<{
   annotateElements?: boolean | { enabled?: boolean; maxElements?: number }
   compareWithPrevious?: boolean
 }> = {
-  description:
-    '截取当前浏览器页面并保存到当前网站浏览器工作区；可截取完整页面可渲染范围。' +
-    '返回截图绝对路径、相对路径和坐标映射元数据，适合做视觉检查、调试和产物归档。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '截取当前浏览器页面并保存到当前网站浏览器工作区；可截取完整页面可渲染范围。' +
+      '返回截图绝对路径、相对路径和坐标映射元数据，适合做视觉检查、调试和产物归档。',
+  }),
   schema: z.object({
     path: z
       .string()
@@ -268,14 +280,20 @@ const browserCaptureScreenshot: VelaTool<{
 
 /** 按 CSS selector 查询元素并返回可复用 target hint。 */
 const browserQueryElements: VelaTool<BrowserQueryElementsInput> = {
-  description:
-    '用安全的 CSS selector 查询当前页面元素并提取结构化信息。' +
-    '不会执行任意脚本；适合读取列表、表格、特定组件文本、属性和可复用 target。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '用安全的 CSS selector 查询当前页面元素并提取结构化信息。' +
+      '不会执行任意脚本；适合读取列表、表格、特定组件文本、属性和可复用 target。',
+  }),
   schema: browserQueryElementsSchema,
   surfaces: {
     preset: {
-      description:
-        '用 CSS selector 查询当前页面元素，默认最多返回 20 个；需要 HTML/更多属性时切到 guided/direct。',
+      description: toolDescription({
+        categoryId: 'browser',
+        description:
+          '用 CSS selector 查询当前页面元素，默认最多返回 20 个；需要 HTML/更多属性时切到 guided/direct。',
+      }),
       schema: z.object({
         selector: z.string().min(1).max(1000).describe('CSS selector'),
       }),
@@ -285,8 +303,11 @@ const browserQueryElements: VelaTool<BrowserQueryElementsInput> = {
       }),
     },
     guided: {
-      description:
-        '用 CSS selector 查询当前页面元素并返回文本、常用属性和 target；limit 可省略，默认 20。',
+      description: toolDescription({
+        categoryId: 'browser',
+        description:
+          '用 CSS selector 查询当前页面元素并返回文本、常用属性和 target；limit 可省略，默认 20。',
+      }),
       schema: browserQueryElementsGuidedSchema,
       normalize: normalizeBrowserQueryElementsGuided,
     },
@@ -306,20 +327,29 @@ const browserQueryElements: VelaTool<BrowserQueryElementsInput> = {
 
 /** 读取页面诊断事件，如 console、加载错误和渲染异常。 */
 const browserGetPageDiagnostics: VelaTool<BrowserGetPageDiagnosticsInput> = {
-  description:
-    '读取当前浏览器页面的诊断事件。' +
-    '返回近期 console 输出、页面加载错误和渲染进程异常；适合调试网页功能、前端报错和自动化失败。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '读取当前浏览器页面的诊断事件。' +
+      '返回近期 console 输出、页面加载错误和渲染进程异常；适合调试网页功能、前端报错和自动化失败。',
+  }),
   schema: browserGetPageDiagnosticsSchema,
   surfaces: {
     preset: {
-      description: '读取当前页面最近 50 条诊断事件；需要清空缓存或调整上限时切到 guided/direct。',
+      description: toolDescription({
+        categoryId: 'browser',
+        description: '读取当前页面最近 50 条诊断事件；需要清空缓存或调整上限时切到 guided/direct。',
+      }),
       schema: z.object({}),
       normalize: () => ({
         limit: 50,
       }),
     },
     guided: {
-      description: '读取当前页面诊断事件，limit 可省略默认 50；可选择 clear 清空缓存。',
+      description: toolDescription({
+        categoryId: 'browser',
+        description: '读取当前页面诊断事件，limit 可省略默认 50；可选择 clear 清空缓存。',
+      }),
       schema: browserGetPageDiagnosticsGuidedSchema,
       normalize: normalizeBrowserGetPageDiagnosticsGuided,
     },
@@ -345,11 +375,14 @@ const browserGetPageDiagnostics: VelaTool<BrowserGetPageDiagnosticsInput> = {
 const browserGetElementBounds: VelaTool<{
   selector: string
 }> = {
-  description:
-    '查询当前页面中 CSS selector 匹配的第一个元素的精确视口坐标。' +
-    '通过 getBoundingClientRect() 返回元素的 x、y、width、height 以及中心点坐标 centerX/centerY；' +
-    '适合在坐标点击前精确定位元素，避免依赖截图猜坐标。' +
-    '若 selector 未匹配到任何元素，返回 found: false。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '查询当前页面中 CSS selector 匹配的第一个元素的精确视口坐标。' +
+      '通过 getBoundingClientRect() 返回元素的 x、y、width、height 以及中心点坐标 centerX/centerY；' +
+      '适合在坐标点击前精确定位元素，避免依赖截图猜坐标。' +
+      '若 selector 未匹配到任何元素，返回 found: false。',
+  }),
   schema: z.object({
     selector: z.string().min(1).max(1000).describe('要查询的 CSS selector'),
   }),

@@ -4,11 +4,14 @@
  * 这些工具帮助模型在重构前快速定位可安全删除的代码，
  * 减少"改了一个文件却不知道影响哪里"的盲目操作。
  */
-
 import { z } from 'zod'
 
 import { logRuntime } from '@velaros/core/logger'
 import { isTrue } from '@velaros/core/typeGuards'
+
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '../../ToolDescription'
 
 import type { VelaTool } from './Types'
 
@@ -25,11 +28,14 @@ const findUnusedExports: VelaTool<{
   excludePatterns?: string[]
   cwd?: string
 }> = {
-  description:
-    '在工作区内查找没有被任何其他文件 import 的导出符号（死代码）。' +
-    '工具内部枚举导出并解析引用关系；返回零引用的导出列表。重构前先运行，可以初步确认哪些导出可能未被使用。' +
-    '注意：入口文件（index.ts、main.ts）的导出即使被外部使用也可能显示为"未使用"——' +
-    '建议用 excludePatterns 排除它们，或手动确认。',
+  description: toolDescription({
+    categoryId: 'workspace-inspect',
+    description:
+      '在工作区内查找没有被任何其他文件 import 的导出符号（死代码）。' +
+      '工具内部枚举导出并解析引用关系；返回零引用的导出列表。重构前先运行，可以初步确认哪些导出可能未被使用。' +
+      '注意：入口文件（index.ts、main.ts）的导出即使被外部使用也可能显示为"未使用"——' +
+      '建议用 excludePatterns 排除它们，或手动确认。',
+  }),
   permissions: ['fs:read'],
   schema: z.object({
     path: z.string().optional().describe('限定扫描目录，相对于工作区根目录；省略时扫描全部'),
@@ -156,11 +162,14 @@ const readSymbol: VelaTool<{
   context?: number
   cwd?: string
 }> = {
-  description:
-    '按符号名（函数名、类名、const 变量名等）直接读取对应代码块，无需知道行号。' +
-    '比「先读后搜」两轮更少调用：一次即可拿到目标符号的实现块。' +
-    '支持 TypeScript/JavaScript/Python 等主流语言，通过括号平衡算法定位块边界。' +
-    '返回 startLine/endLine/content，可直接用于编辑事务中的 replace_symbol 类操作。',
+  description: toolDescription({
+    categoryId: 'workspace-inspect',
+    description:
+      '按符号名（函数名、类名、const 变量名等）直接读取对应代码块，无需知道行号。' +
+      '比「先读后搜」两轮更少调用：一次即可拿到目标符号的实现块。' +
+      '支持 TypeScript/JavaScript/Python 等主流语言，通过括号平衡算法定位块边界。' +
+      '返回 startLine/endLine/content，可直接用于编辑事务中的 replace_symbol 类操作。',
+  }),
   permissions: ['fs:read'],
   schema: z.object({
     path: z.string().min(1).describe('文件路径，相对于工作区根目录'),

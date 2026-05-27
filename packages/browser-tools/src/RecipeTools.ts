@@ -1,6 +1,10 @@
 import { z } from 'zod'
 
 import {
+  structureToolDescriptionForModel as toolDescription,
+} from '@velaros/core/utils/ToolDescription'
+
+import {
   BrowserArtifactReadCapability,
   BrowserArtifactWriteCapability,
   BrowserControlCapability,
@@ -25,10 +29,13 @@ const browserGenerateRecipeSkeleton: VelaTool<{
   overwrite?: boolean
   template?: 'login' | 'search' | 'pagination' | 'form_submit'
 }> = {
-  description:
-    '基于当前页面生成一个最小 recipe skeleton，并保存到当前网站工区的 recipes/ 目录。' +
-    '适合在页面稳定后先沉淀候选流程步骤，再逐步补全成可执行自动化脚本。' +
-    '可通过 template 选择预设模板（login/search/pagination/form_submit），自动在首部插入常用步骤骨架。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '基于当前页面生成一个最小 recipe skeleton，并保存到当前网站工区的 recipes/ 目录。' +
+      '适合在页面稳定后先沉淀候选流程步骤，再逐步补全成可执行自动化脚本。' +
+      '可通过 template 选择预设模板（login/search/pagination/form_submit），自动在首部插入常用步骤骨架。',
+  }),
   schema: z.object({
     name: z
       .string()
@@ -80,10 +87,13 @@ const browserGenerateRecipeSkeletonFromSnapshot: VelaTool<{
   overwrite?: boolean
   template?: 'login' | 'search' | 'pagination' | 'form_submit'
 }> = {
-  description:
-    '从当前网站工区 pages/ 下已保存的页面快照生成 recipe skeleton。' +
-    '适合复用自动快照或历史页面结构，不需要重新访问页面。' +
-    '可通过 template 选择预设模板（login/search/pagination/form_submit），自动在首部插入常用步骤骨架。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '从当前网站工区 pages/ 下已保存的页面快照生成 recipe skeleton。' +
+      '适合复用自动快照或历史页面结构，不需要重新访问页面。' +
+      '可通过 template 选择预设模板（login/search/pagination/form_submit），自动在首部插入常用步骤骨架。',
+  }),
   schema: z.object({
     path: z.string().min(1).describe('当前网站浏览器工区内 pages/xxx.json 形式的页面快照路径'),
     name: z.string().min(1).max(120).optional().describe('可选 recipe 名字；默认根据快照 URL 生成'),
@@ -107,9 +117,12 @@ const browserReadRecipeSkeleton: VelaTool<{
   inputs?: Record<string, string>
   maxSteps?: number
 }> = {
-  description:
-    '读取并预览当前网站工区 recipes/ 下的 recipe skeleton。' +
-    '会返回输入 schema、可执行步骤计划和缺失输入；只读当前网站 recipe，不执行页面动作。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '读取并预览当前网站工区 recipes/ 下的 recipe skeleton。' +
+      '会返回输入 schema、可执行步骤计划和缺失输入；只读当前网站 recipe，不执行页面动作。',
+  }),
   schema: z.object({
     path: z
       .string()
@@ -140,10 +153,13 @@ const browserRunRecipeSkeleton: VelaTool<{
   saveSnapshots?: boolean
   runName?: string
 }> = {
-  description:
-    '执行当前网站工区 recipes/ 下的最小 recipe skeleton。' +
-    '只执行 fill_field、click_action 和带 target 的 follow_link 步骤；不会读取普通 workspace，也不会运行任意脚本。' +
-    'dryRun=false（默认）会真正执行页面操作（点击、输入、表单提交），操作不可撤销；首次执行新 recipe 时建议先传 dryRun=true 做预检，确认步骤无误后再真实执行。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '执行当前网站工区 recipes/ 下的最小 recipe skeleton。' +
+      '只执行 fill_field、click_action 和带 target 的 follow_link 步骤；不会读取普通 workspace，也不会运行任意脚本。' +
+      'dryRun=false（默认）会真正执行页面操作（点击、输入、表单提交），操作不可撤销；首次执行新 recipe 时建议先传 dryRun=true 做预检，确认步骤无误后再真实执行。',
+  }),
   schema: z.object({
     path: z
       .string()
@@ -178,9 +194,12 @@ const browserRunRecipeSkeleton: VelaTool<{
 const browserReadRecipeRun: VelaTool<{
   path: string
 }> = {
-  description:
-    '读取当前网站工区 runs/ 下的 recipe 运行记录。' +
-    '用于查看上次执行的 step 结果、before/after snapshot、缺失输入和 run artifact 元数据。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '读取当前网站工区 runs/ 下的 recipe 运行记录。' +
+      '用于查看上次执行的 step 结果、before/after snapshot、缺失输入和 run artifact 元数据。',
+  }),
   schema: z.object({
     path: z.string().min(1).describe('当前网站浏览器工区内 runs/xxx.json 形式的运行记录路径'),
   }),
@@ -203,9 +222,12 @@ const browserRerunRecipeFromRun: VelaTool<{
   saveSnapshots?: boolean
   runName?: string
 }> = {
-  description:
-    '从当前网站工区 runs/ 运行记录中读取 recipePath，并重新执行对应 recipe。' +
-    '运行记录不会保存敏感输入值，重跑时需要显式传 inputs；仍会做当前网站同源校验。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '从当前网站工区 runs/ 运行记录中读取 recipePath，并重新执行对应 recipe。' +
+      '运行记录不会保存敏感输入值，重跑时需要显式传 inputs；仍会做当前网站同源校验。',
+  }),
   schema: z.object({
     path: z.string().min(1).describe('当前网站浏览器工区内 runs/xxx.json 形式的运行记录路径'),
     inputs: z

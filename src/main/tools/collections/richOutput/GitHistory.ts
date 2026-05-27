@@ -3,6 +3,9 @@ import { z } from 'zod'
 
 import { AppError } from '@shared/error'
 
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '../../ToolDescription'
 import type { VelaTool } from '../../ToolTypes'
 
 import { toolRequiresWorkspace } from './Helpers'
@@ -21,8 +24,11 @@ type GitCommitsInput = {
 
 /** 读取当前工作区最近 Git 提交。 */
 const getGitCommits: VelaTool<GitCommitsInput> = {
-  description:
-    'List recent git commits for the active workspace with author, date, subject, and refs.',
+  description: toolDescription({
+    categoryId: 'workspace-inspect',
+    description:
+      'List recent git commits for the active workspace with author, date, subject, and refs.',
+  }),
   schema: z.object({
     limit: z.number().int().positive().max(100).optional().describe('Maximum commits to return.'),
     author: z.string().min(1).max(120).optional().describe('Optional git author filter.'),

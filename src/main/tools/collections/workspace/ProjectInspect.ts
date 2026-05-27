@@ -1,13 +1,11 @@
 import { z } from 'zod'
 
 import { logRuntime } from '@velaros/core/logger'
+import { isArray, isObject, isPlainObject, isPresent, isString } from '@velaros/core/typeGuards'
+
 import {
-  isArray,
-  isObject,
-  isPlainObject,
-  isPresent,
-  isString,
-} from '@velaros/core/typeGuards'
+  structureToolDescriptionForModel as toolDescription,
+} from '../../ToolDescription'
 
 import { runWithDirectory } from './Helpers'
 import type { VelaTool } from './Types'
@@ -53,9 +51,7 @@ async function fileExists(
 function asStringRecord(value: unknown): Record<string, string> {
   if (!isPlainObject(value)) return {}
   return Object.fromEntries(
-    Object.entries(value).filter(
-      (entry): entry is [string, string] =>isString(entry[1])
-    )
+    Object.entries(value).filter((entry): entry is [string, string] => isString(entry[1]))
   )
 }
 
@@ -138,19 +134,17 @@ async function buildJsTsProjectProfile(
     )
   ).filter((path): path is string => isPresent(path))
   const compilerOptions =
-    tsconfig?.compilerOptions &&isObject(tsconfig.compilerOptions)
+    tsconfig?.compilerOptions && isObject(tsconfig.compilerOptions)
       ? (tsconfig.compilerOptions as JsonObject)
       : {}
-  const paths =isPlainObject(compilerOptions.paths)
-      ? Object.keys(compilerOptions.paths)
-      : []
+  const paths = isPlainObject(compilerOptions.paths) ? Object.keys(compilerOptions.paths) : []
   const scriptGroups = detectScriptGroups(scripts)
 
   return {
     package: pkg
       ? {
-          type:isString(pkg.type) ? pkg.type : null,
-          workspaces:isArray(pkg.workspaces) ? pkg.workspaces : null,
+          type: isString(pkg.type) ? pkg.type : null,
+          workspaces: isArray(pkg.workspaces) ? pkg.workspaces : null,
           notablePackages: detectNotablePackages(pkg),
           dependencyCount: Object.keys(asStringRecord(pkg.dependencies)).length,
           devDependencyCount: Object.keys(asStringRecord(pkg.devDependencies)).length,
@@ -165,11 +159,11 @@ async function buildJsTsProjectProfile(
     configFiles,
     tsconfig: tsconfig
       ? {
-          strict: (toNullable(compilerOptions.strict)),
-          jsx: (toNullable(compilerOptions.jsx)),
-          module: (toNullable(compilerOptions.module)),
-          moduleResolution: (toNullable(compilerOptions.moduleResolution)),
-          baseUrl: (toNullable(compilerOptions.baseUrl)),
+          strict: toNullable(compilerOptions.strict),
+          jsx: toNullable(compilerOptions.jsx),
+          module: toNullable(compilerOptions.module),
+          moduleResolution: toNullable(compilerOptions.moduleResolution),
+          baseUrl: toNullable(compilerOptions.baseUrl),
           pathAliases: paths,
         }
       : null,
@@ -178,9 +172,12 @@ async function buildJsTsProjectProfile(
 
 /** 获取当前项目类型、脚本和包管理器等基础信息。 */
 const getProjectInfo: VelaTool<{ cwd?: string }> = {
-  description:
-    '检查当前工作区的通用工程信息。' +
-    '会返回根目录、检测到的项目类型与标记文件，并在适用时补充包管理器、包名、脚本和 JS/TS 配置画像。',
+  description: toolDescription({
+    categoryId: 'workspace-inspect',
+    description:
+      '检查当前工作区的通用工程信息。' +
+      '会返回根目录、检测到的项目类型与标记文件，并在适用时补充包管理器、包名、脚本和 JS/TS 配置画像。',
+  }),
   schema: z.object({
     cwd: z.string().optional().describe('可选的项目目录；支持绝对路径，或相对于当前工作区的路径'),
   }),

@@ -12,6 +12,7 @@ import type {
 interface ToolRegistryCodingSession {
   isToolCategoryAllowed?: (categoryId: ToolCategoryId) => boolean
   hasToolCategoryAccess(categoryId: ToolCategoryId): boolean
+  hasActiveToolCategoryAccess?: (categoryId: ToolCategoryId) => boolean
   hasPromptFeatureAccess?: (feature: ChatPromptFeatureId) => boolean
   getToolSurfaceProfile?: () => ToolSurfaceProfileId
 }
@@ -46,9 +47,4 @@ interface RegisteredTool<TTool extends RegistryTool<any> = RegistryTool<any>> {
   tool: TTool
 }
 
-export type {
-  RegisteredTool,
-  RegistryTool,
-  ToolRegistryCodingSession,
-  ToolRegistryContext,
-}
+export type { RegisteredTool, RegistryTool, ToolRegistryCodingSession, ToolRegistryContext }

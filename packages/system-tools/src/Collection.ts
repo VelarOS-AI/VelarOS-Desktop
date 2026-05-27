@@ -1,3 +1,5 @@
+import { structureToolDescriptionsForCategory } from '@velaros/core/utils/ToolDescription'
+
 import { systemFileTools } from './Files'
 import { systemOverviewTools } from './Overview'
 import { systemProjectTools } from './Projects'
@@ -12,9 +14,11 @@ import { systemWorkspaceTools } from './Workspace'
  *
  * 注意：system-control 保留系统运行环境的 run_command；workspace-execute 另有项目工作区命令。
  */
-export const systemTools = {
+const rawSystemTools = {
   /** 系统级文件读取（无工作区路径限制）。 */
   read_any_file: systemFileTools.read_any_file,
+  /** 系统级轻量文本编辑（无工作区路径限制）。 */
+  edit_any_file: systemFileTools.edit_any_file,
   /** 系统总览和项目相关能力。 */
   ...systemOverviewTools,
   ...systemProjectTools,
@@ -30,3 +34,5 @@ export const systemTools = {
   reveal_path: systemWorkspaceTools.reveal_path,
   open_application: systemWorkspaceTools.open_application,
 }
+
+export const systemTools = structureToolDescriptionsForCategory(rawSystemTools, 'system-control')

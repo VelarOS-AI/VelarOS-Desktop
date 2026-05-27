@@ -27,7 +27,6 @@ class SystemToolContext {
       summarizeCurrentDevEnvironment: (options) =>
         systemDomainService.summarizeCurrentDevEnvironment(sessionId, options),
       diagnoseDevRuntime: (options) => systemDomainService.diagnoseDevRuntime(sessionId, options),
-      rescanProjectDiscovery: () => systemDomainService.rescanProjectDiscovery(sessionId),
       listProcesses: (options) => systemDomainService.listProcesses(options),
       listOpenPorts: (options) => systemDomainService.listOpenPorts(options),
       listCommandRuns: (options) => systemDomainService.listCommandRuns(options),

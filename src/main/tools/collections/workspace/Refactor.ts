@@ -6,13 +6,16 @@
  * This gives the user one approval dialog and one rollback point for the whole
  * operation instead of a stream of individual file writes.
  */
-
 import nodePath from 'node:path'
 
 import { z } from 'zod'
 
 import type { ToolCapabilitySchema } from '@velaros/core/types'
 import { withApprovalContext } from '@velaros/workspace/velaros'
+
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '../../ToolDescription'
 
 import { buildWorkspaceMutationSkippedResult, prepareWorkspaceMutation } from './Helpers'
 import type { VelaTool } from './Types'
@@ -50,21 +53,31 @@ const searchReplaceInFiles: VelaTool<{
   limit?: number
   cwd?: string
 }> = {
-  description:
-    'Search and replace text across all workspace files, equivalent to IDE "Replace in Files" (Ctrl+Shift+R). ' +
-    'Searches for all matches first, then writes all changes as a single atomic transaction. ' +
-    'Use dryRun:true to preview matches before writing. ' +
-    'Use glob or extensions to narrow the scope. ' +
-    'Prefer this over per-file edits for large refactors (renaming constants, interface names, path prefixes).',
+  description: toolDescription({
+    categoryId: 'workspace-edit',
+    description:
+      'Search and replace text across all workspace files, equivalent to IDE "Replace in Files" (Ctrl+Shift+R). ' +
+      'Searches for all matches first, then writes all changes as a single atomic transaction. ' +
+      'Use dryRun:true to preview matches before writing. ' +
+      'Use glob or extensions to narrow the scope. ' +
+      'Prefer this over per-file edits for large refactors (renaming constants, interface names, path prefixes).',
+  }),
   schema: z.object({
     search: z.string().min(1).describe('Text to search for; treated as regex when regex:true'),
     replace: z.string().describe('Replacement text; supports $1 $2 capture groups when regex:true'),
     glob: z.string().optional().describe('Optional glob filter, e.g. **/*.ts or src/**/*.tsx'),
     path: z.string().optional().describe('Optional starting directory relative to workspace root'),
-    extensions: z.array(z.string()).optional().describe('Optional extension filter, e.g. ["ts","tsx"]'),
+    extensions: z
+      .array(z.string())
+      .optional()
+      .describe('Optional extension filter, e.g. ["ts","tsx"]'),
     caseSensitive: z.boolean().optional().default(false),
     regex: z.boolean().optional().default(false),
-    wholeWord: z.boolean().optional().default(false).describe('Match whole identifiers only (adds \\b boundaries)'),
+    wholeWord: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe('Match whole identifiers only (adds \\b boundaries)'),
     dryRun: z.boolean().optional().default(false),
     limit: z.number().int().positive().max(500).optional().default(200),
     cwd: z.string().optional(),
@@ -93,7 +106,12 @@ const searchReplaceInFiles: VelaTool<{
       })
 
       if (matches.length === 0) {
-        return { changed: false, matchCount: 0, fileCount: 0, message: `No matches for: ${input.search}` }
+        return {
+          changed: false,
+          matchCount: 0,
+          fileCount: 0,
+          message: `No matches for: ${input.search}`,
+        }
       }
 
       const byFile = new Map<string, typeof matches>()
@@ -104,22 +122,35 @@ const searchReplaceInFiles: VelaTool<{
       }
 
       if (input.dryRun) {
-        const preview = Array.from(byFile.entries()).slice(0, 20).map(([p, ms]) => ({
-          path: p,
-          matchCount: ms.length,
-          samples: ms.slice(0, 3).map((m) => `  L${m.line}: ${m.excerpt.trim()}`),
-        }))
-        return { changed: false, dryRun: true, matchCount: matches.length, fileCount: byFile.size, preview }
+        const preview = Array.from(byFile.entries())
+          .slice(0, 20)
+          .map(([p, ms]) => ({
+            path: p,
+            matchCount: ms.length,
+            samples: ms.slice(0, 3).map((m) => `  L${m.line}: ${m.excerpt.trim()}`),
+          }))
+        return {
+          changed: false,
+          dryRun: true,
+          matchCount: matches.length,
+          fileCount: byFile.size,
+          preview,
+        }
       }
 
       const searchRegex = new RegExp(
-        input.wholeWord ? `\\b${escapeRegex(input.search)}\\b` :
-        input.regex ? input.search : escapeRegex(input.search),
-        `${input.caseSensitive ? '' : 'i'  }g`
+        input.wholeWord
+          ? `\\b${escapeRegex(input.search)}\\b`
+          : input.regex
+            ? input.search
+            : escapeRegex(input.search),
+        `${input.caseSensitive ? '' : 'i'}g`
       )
 
       // Collect all replacements in memory
-      const operations: Array<{ operation: { type: 'replace_text'; oldText: string; newText: string } }> = []
+      const operations: Array<{
+        operation: { type: 'replace_text'; oldText: string; newText: string }
+      }> = []
       const skipped: string[] = []
       let totalReplacements = 0
 
@@ -127,7 +158,10 @@ const searchReplaceInFiles: VelaTool<{
       for (const [filePath] of byFile) {
         const readResult = await kernel.read({ path: filePath })
         const before = readResult.content ?? ''
-        if (!before || readResult.snapshot.isBinary) { skipped.push(`${filePath}: not readable, skipped`); continue }
+        if (!before || readResult.snapshot.isBinary) {
+          skipped.push(`${filePath}: not readable, skipped`)
+          continue
+        }
         const after = before.replace(searchRegex, input.replace)
         if (before !== after) {
           const count = (before.match(searchRegex) ?? []).length
@@ -140,13 +174,18 @@ const searchReplaceInFiles: VelaTool<{
       }
 
       if (operations.isEmpty) {
-        return { changed: false, matchCount: matches.length, fileCount: 0, message: 'No files changed after replacement' }
+        return {
+          changed: false,
+          matchCount: matches.length,
+          fileCount: 0,
+          message: 'No files changed after replacement',
+        }
       }
 
       const tx = await kernel.prepareEdit({ operations })
       const result = await withApprovalContext(
         { execution: ctx.execution, abortSignal: ctx.abortSignal },
-        () => kernel.applyEdit({ transactionId: tx.transactionId }),
+        () => kernel.applyEdit({ transactionId: tx.transactionId })
       )
 
       return {
@@ -178,15 +217,21 @@ const renameSymbol: VelaTool<{
   dryRun?: boolean
   cwd?: string
 }> = {
-  description:
-    'Rename a symbol (variable, function, class, interface, constant) across the entire project, ' +
-    'equivalent to IDE Rename (Shift+F6). Uses word-boundary matching to avoid renaming longer ' +
-    'identifiers that contain the symbol name. All changes are committed as a single atomic transaction. ' +
-    'Use dryRun:true to preview the scope before committing.',
+  description: toolDescription({
+    categoryId: 'workspace-edit',
+    description:
+      'Rename a symbol (variable, function, class, interface, constant) across the entire project, ' +
+      'equivalent to IDE Rename (Shift+F6). Uses word-boundary matching to avoid renaming longer ' +
+      'identifiers that contain the symbol name. All changes are committed as a single atomic transaction. ' +
+      'Use dryRun:true to preview the scope before committing.',
+  }),
   schema: z.object({
     oldName: z.string().min(1).describe('Current symbol name (must be a valid JS/TS identifier)'),
     newName: z.string().min(1).describe('New symbol name'),
-    extensions: z.array(z.string()).optional().default(['ts', 'tsx', 'js', 'jsx', 'mts', 'cts', 'mjs', 'cjs']),
+    extensions: z
+      .array(z.string())
+      .optional()
+      .default(['ts', 'tsx', 'js', 'jsx', 'mts', 'cts', 'mjs', 'cjs']),
     path: z.string().optional().describe('Optional directory scope relative to workspace root'),
     includeComments: z.boolean().optional().default(true),
     includeStrings: z.boolean().optional().default(false),
@@ -220,7 +265,12 @@ const renameSymbol: VelaTool<{
       })
 
       if (matches.length === 0) {
-        return { changed: false, matchCount: 0, fileCount: 0, message: `Symbol "${input.oldName}" not found` }
+        return {
+          changed: false,
+          matchCount: 0,
+          fileCount: 0,
+          message: `Symbol "${input.oldName}" not found`,
+        }
       }
 
       const byFile = new Map<string, typeof matches>()
@@ -231,16 +281,26 @@ const renameSymbol: VelaTool<{
       }
 
       if (input.dryRun) {
-        const preview = Array.from(byFile.entries()).slice(0, 20).map(([p, ms]) => ({
-          path: p,
-          matchCount: ms.length,
-          samples: ms.slice(0, 3).map((m) => `  L${m.line}: ${m.excerpt.trim()}`),
-        }))
-        return { changed: false, dryRun: true, matchCount: matches.length, fileCount: byFile.size, preview }
+        const preview = Array.from(byFile.entries())
+          .slice(0, 20)
+          .map(([p, ms]) => ({
+            path: p,
+            matchCount: ms.length,
+            samples: ms.slice(0, 3).map((m) => `  L${m.line}: ${m.excerpt.trim()}`),
+          }))
+        return {
+          changed: false,
+          dryRun: true,
+          matchCount: matches.length,
+          fileCount: byFile.size,
+          preview,
+        }
       }
 
       const wordBoundaryRegex = new RegExp(`\\b${escapeRegex(input.oldName)}\\b`, 'g')
-      const operations: Array<{ operation: { type: 'replace_text'; oldText: string; newText: string } }> = []
+      const operations: Array<{
+        operation: { type: 'replace_text'; oldText: string; newText: string }
+      }> = []
       const skipped: string[] = []
       let totalReplacements = 0
 
@@ -248,7 +308,10 @@ const renameSymbol: VelaTool<{
       for (const [filePath] of byFile) {
         const readResult = await kernel.read({ path: filePath })
         const before = readResult.content ?? ''
-        if (!before || readResult.snapshot.isBinary) { skipped.push(`${filePath}: too large, skipped`); continue }
+        if (!before || readResult.snapshot.isBinary) {
+          skipped.push(`${filePath}: too large, skipped`)
+          continue
+        }
         const count = (before.match(wordBoundaryRegex) ?? []).length
         const after = before.replace(wordBoundaryRegex, input.newName)
         if (before !== after) {
@@ -258,13 +321,18 @@ const renameSymbol: VelaTool<{
       }
 
       if (operations.isEmpty) {
-        return { changed: false, matchCount: matches.length, fileCount: 0, message: 'No files changed' }
+        return {
+          changed: false,
+          matchCount: matches.length,
+          fileCount: 0,
+          message: 'No files changed',
+        }
       }
 
       const tx = await kernel.prepareEdit({ operations })
       const result = await withApprovalContext(
         { execution: ctx.execution, abortSignal: ctx.abortSignal },
-        () => kernel.applyEdit({ transactionId: tx.transactionId }),
+        () => kernel.applyEdit({ transactionId: tx.transactionId })
       )
 
       return {
@@ -293,16 +361,23 @@ const moveFileUpdateImports: VelaTool<{
   dryRun?: boolean
   cwd?: string
 }> = {
-  description:
-    'Move or rename a file and automatically update all import/require paths that reference it, ' +
-    'equivalent to IDE Move/Rename (F6). ' +
-    'Collects all affected importers, computes new relative paths, then commits all changes ' +
-    '(import updates + file rename) as a single atomic transaction. ' +
-    'Use dryRun:true to preview the impact before committing.',
+  description: toolDescription({
+    categoryId: 'workspace-edit',
+    description:
+      'Move or rename a file and automatically update all import/require paths that reference it, ' +
+      'equivalent to IDE Move/Rename (F6). ' +
+      'Collects all affected importers, computes new relative paths, then commits all changes ' +
+      '(import updates + file rename) as a single atomic transaction. ' +
+      'Use dryRun:true to preview the impact before committing.',
+  }),
   schema: z.object({
     fromPath: z.string().min(1).describe('Current file path relative to workspace root'),
     toPath: z.string().min(1).describe('Target file path relative to workspace root'),
-    updateImports: z.boolean().optional().default(true).describe('Auto-update import paths (default: true)'),
+    updateImports: z
+      .boolean()
+      .optional()
+      .default(true)
+      .describe('Auto-update import paths (default: true)'),
     dryRun: z.boolean().optional().default(false),
     cwd: z.string().optional(),
   }),
@@ -339,10 +414,10 @@ const moveFileUpdateImports: VelaTool<{
         if (!match) return false
         const ip = match[1]
         return (
-          ip.endsWith(`/${  fromBareName}`) ||
-          ip.endsWith(`/${  nodePath.basename(input.fromPath)}`) ||
+          ip.endsWith(`/${fromBareName}`) ||
+          ip.endsWith(`/${nodePath.basename(input.fromPath)}`) ||
           ip === fromBareName ||
-          ip === `./${  fromBareName}`
+          ip === `./${fromBareName}`
         )
       })
 
@@ -360,10 +435,12 @@ const moveFileUpdateImports: VelaTool<{
           fromPath: input.fromPath,
           toPath: input.toPath,
           affectedImporters: byFile.size,
-          preview: Array.from(byFile.entries()).slice(0, 20).map(([p, ms]) => ({
-            path: p,
-            lines: ms.map((m) => `  L${m.line}: ${m.excerpt.trim()}`),
-          })),
+          preview: Array.from(byFile.entries())
+            .slice(0, 20)
+            .map(([p, ms]) => ({
+              path: p,
+              lines: ms.map((m) => `  L${m.line}: ${m.excerpt.trim()}`),
+            })),
         }
       }
 
@@ -376,7 +453,10 @@ const moveFileUpdateImports: VelaTool<{
         for (const [filePath] of byFile) {
           const readResult = await kernel.read({ path: filePath })
           const originalContent = readResult.content ?? ''
-          if (!originalContent || readResult.snapshot.isBinary) { skipped.push(`${filePath}: too large, skipped`); continue }
+          if (!originalContent || readResult.snapshot.isBinary) {
+            skipped.push(`${filePath}: too large, skipped`)
+            continue
+          }
 
           const importerDir = nodePath.dirname(nodePath.resolve(rootPath, filePath))
           const oldRel = toRelativeImportPath(fromAbs, importerDir)
@@ -385,25 +465,36 @@ const moveFileUpdateImports: VelaTool<{
           const newBare = newRel.replace(/\.[^.]+$/, '')
 
           let updatedContent = originalContent
-          for (const [oldP, newP] of [[oldRel, newRel], [oldBare, newBare]] as Array<[string, string]>) {
+          for (const [oldP, newP] of [
+            [oldRel, newRel],
+            [oldBare, newBare],
+          ] as Array<[string, string]>) {
             const regex = new RegExp(`(['"\`])${escapeRegex(oldP)}(['"\`])`, 'g')
             updatedContent = updatedContent.replace(regex, `$1${newP}$2`)
           }
 
           if (updatedContent !== originalContent) {
             // replace_text with full file content for implicit revision protection
-            operations.push({ operation: { type: 'replace_text', oldText: originalContent, newText: updatedContent } })
+            operations.push({
+              operation: {
+                type: 'replace_text',
+                oldText: originalContent,
+                newText: updatedContent,
+              },
+            })
           }
         }
       }
 
       // Add the file rename as the last operation
-      operations.push({ operation: { type: 'rename_file', from: input.fromPath, to: input.toPath } })
+      operations.push({
+        operation: { type: 'rename_file', from: input.fromPath, to: input.toPath },
+      })
 
       const tx = await kernel.prepareEdit({ operations } as any)
       const result = await withApprovalContext(
         { execution: ctx.execution, abortSignal: ctx.abortSignal },
-        () => kernel.applyEdit({ transactionId: tx.transactionId }),
+        () => kernel.applyEdit({ transactionId: tx.transactionId })
       )
 
       return {
@@ -441,5 +532,5 @@ function escapeRegex(s: string): string {
 
 function toRelativeImportPath(targetAbs: string, fromDir: string): string {
   const rel = nodePath.relative(fromDir, targetAbs)
-  return rel.startsWith('.') ? rel : `./${  rel}`
+  return rel.startsWith('.') ? rel : `./${rel}`
 }

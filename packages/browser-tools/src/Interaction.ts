@@ -16,6 +16,9 @@ import type {
   BrowserViewportResult,
   BrowserWaitForSelectorResult,
 } from '@velaros/core/types'
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '@velaros/core/utils/ToolDescription'
 
 import { BrowserControlCapability, BrowserObserveCapability } from './Capabilities'
 import { requireActiveBrowserSite } from './Context'
@@ -135,9 +138,12 @@ const browserPerformTargetAction: VelaTool<{
   target: BrowserTargetHintInput
   value?: string
 }> = {
-  description:
-    '对当前浏览器页面上的受控 target 执行动作。' +
-    'target 通常来自 browser_inspect_page 或 recipe skeleton；只能操作当前页面，不暴露任意脚本执行。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '对当前浏览器页面上的受控 target 执行动作。' +
+      'target 通常来自 browser_inspect_page 或 recipe skeleton；只能操作当前页面，不暴露任意脚本执行。',
+  }),
   schema: z
     .object({
       action: z.enum(['click', 'fill']).describe('要执行的动作'),
@@ -158,14 +164,20 @@ const browserPerformTargetAction: VelaTool<{
   capabilities: BrowserControlCapability,
   surfaces: {
     guided: {
-      description:
-        '用紧凑参数点击或填充当前页面元素；直接传 css/text/name/attributes，不需要嵌套 target。',
+      description: toolDescription({
+        categoryId: 'browser',
+        description:
+          '用紧凑参数点击或填充当前页面元素；直接传 css/text/name/attributes，不需要嵌套 target。',
+      }),
       schema: browserPerformTargetActionGuidedSchema,
       normalize: normalizeBrowserPerformTargetActionGuided,
     },
     preset: {
-      description:
-        '点击当前页面元素，直接传 CSS selector；需要 fill 或多线索定位时切到 guided/direct。',
+      description: toolDescription({
+        categoryId: 'browser',
+        description:
+          '点击当前页面元素，直接传 CSS selector；需要 fill 或多线索定位时切到 guided/direct。',
+      }),
       schema: z.object({
         css: z.string().min(1).max(1000).describe('要点击的元素 CSS selector'),
       }),
@@ -197,9 +209,12 @@ const browserNavigatePage: VelaTool<{
   action: BrowserPageNavigationOptions['action']
   url?: string
 }> = {
-  description:
-    '控制当前浏览器页面导航。' +
-    '支持后退、前进、刷新，或跳转到指定 URL；执行后会同步当前 browser context 到最终页面。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '控制当前浏览器页面导航。' +
+      '支持后退、前进、刷新，或跳转到指定 URL；执行后会同步当前 browser context 到最终页面。',
+  }),
   schema: z
     .object({
       action: z.enum(['back', 'forward', 'reload', 'goto']).describe('要执行的导航动作'),
@@ -219,7 +234,10 @@ const browserNavigatePage: VelaTool<{
   capabilities: BrowserControlCapability,
   surfaces: {
     preset: {
-      description: '跳转到指定 URL。',
+      description: toolDescription({
+        categoryId: 'browser',
+        description: '跳转到指定 URL。',
+      }),
       schema: z.object({
         url: z.string().min(1).max(2048).describe('要跳转到的 URL'),
       }),
@@ -229,7 +247,10 @@ const browserNavigatePage: VelaTool<{
       }),
     },
     guided: {
-      description: '控制页面导航；提供 url 时默认 goto，也可传 back/forward/reload。',
+      description: toolDescription({
+        categoryId: 'browser',
+        description: '控制页面导航；提供 url 时默认 goto，也可传 back/forward/reload。',
+      }),
       schema: browserNavigatePageGuidedSchema,
       normalize: normalizeBrowserNavigatePageGuided,
     },
@@ -255,9 +276,12 @@ const browserScrollPage: VelaTool<{
   x?: number
   y?: number
 }> = {
-  description:
-    '滚动当前浏览器页面。' +
-    '可按方向滚动，也可传入 x/y 像素偏移；返回滚动后的位置和页面可滚动范围。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '滚动当前浏览器页面。' +
+      '可按方向滚动，也可传入 x/y 像素偏移；返回滚动后的位置和页面可滚动范围。',
+  }),
   schema: z.object({
     direction: z
       .enum(['up', 'down', 'left', 'right', 'top', 'bottom'])
@@ -289,9 +313,12 @@ const browserScrollPage: VelaTool<{
 const browserTypeText: VelaTool<{
   text: string
 }> = {
-  description:
-    '向当前浏览器页面的焦点元素输入文本。' +
-    '适合配合点击、Tab 或页面已有焦点完成真实键盘输入；不会直接修改普通 workspace。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '向当前浏览器页面的焦点元素输入文本。' +
+      '适合配合点击、Tab 或页面已有焦点完成真实键盘输入；不会直接修改普通 workspace。',
+  }),
   schema: z.object({
     text: z.string().min(1).max(20000).describe('要输入到当前焦点元素的文本'),
   }),
@@ -317,9 +344,12 @@ const browserPressKey: VelaTool<{
   repeat?: number
   waitForNavigation?: boolean
 }> = {
-  description:
-    '向当前浏览器页面发送键盘按键。' +
-    '支持 Enter、Escape、Tab、ArrowDown、Backspace 等 keyCode，也支持 shift/control/alt/meta 修饰键。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '向当前浏览器页面发送键盘按键。' +
+      '支持 Enter、Escape、Tab、ArrowDown、Backspace 等 keyCode，也支持 shift/control/alt/meta 修饰键。',
+  }),
   schema: z.object({
     key: z.string().min(1).max(80).describe('要按下的按键，例如 Enter、Tab、Escape、ArrowDown、a'),
     modifiers: z
@@ -359,9 +389,12 @@ const browserMoveMouse: VelaTool<{
   x: number
   y: number
 }> = {
-  description:
-    '把虚拟鼠标移动到当前浏览器视口坐标，并在页面上显示可见光标。' +
-    '适合截图定位、悬停触发菜单，或在坐标点击前让页面进入接近真人操作的状态；只移动不点击。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '把虚拟鼠标移动到当前浏览器视口坐标，并在页面上显示可见光标。' +
+      '适合截图定位、悬停触发菜单，或在坐标点击前让页面进入接近真人操作的状态；只移动不点击。',
+  }),
   schema: z.object({
     x: z.number().int().min(0).max(10000).describe('视口内横向坐标'),
     y: z.number().int().min(0).max(10000).describe('视口内纵向坐标'),
@@ -370,7 +403,10 @@ const browserMoveMouse: VelaTool<{
   capabilities: BrowserControlCapability,
   surfaces: {
     preset: {
-      description: '按当前浏览器视口坐标单击页面。',
+      description: toolDescription({
+        categoryId: 'browser',
+        description: '按当前浏览器视口坐标单击页面。',
+      }),
       schema: z.object({
         x: z.number().int().min(0).max(10000).describe('视口内横向坐标'),
         y: z.number().int().min(0).max(10000).describe('视口内纵向坐标'),
@@ -381,8 +417,11 @@ const browserMoveMouse: VelaTool<{
       }),
     },
     guided: {
-      description:
-        '按当前浏览器视口坐标点击页面；保留 waitForNavigation，隐藏按钮和多击等低频字段。',
+      description: toolDescription({
+        categoryId: 'browser',
+        description:
+          '按当前浏览器视口坐标点击页面；保留 waitForNavigation，隐藏按钮和多击等低频字段。',
+      }),
       schema: browserClickCoordinatesGuidedSchema,
       normalize: normalizeBrowserClickCoordinatesGuided,
     },
@@ -409,9 +448,12 @@ const browserClickCoordinates: VelaTool<{
   clickCount?: number
   waitForNavigation?: boolean
 }> = {
-  description:
-    '按当前浏览器视口坐标点击页面。' +
-    '适合截图定位后的兜底操作；优先使用 target action，只有无法稳定定位元素时再用坐标。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '按当前浏览器视口坐标点击页面。' +
+      '适合截图定位后的兜底操作；优先使用 target action，只有无法稳定定位元素时再用坐标。',
+  }),
   schema: z.object({
     x: z.number().int().min(0).max(10000).describe('视口内横向坐标'),
     y: z.number().int().min(0).max(10000).describe('视口内纵向坐标'),
@@ -450,9 +492,12 @@ const browserWaitForSelector: VelaTool<{
   visible?: boolean
   timeoutMs?: number
 }> = {
-  description:
-    '等待当前页面出现匹配 CSS selector 的元素。' +
-    '适合点击、跳转、输入或异步加载后等待页面稳定，可选择要求元素可见。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '等待当前页面出现匹配 CSS selector 的元素。' +
+      '适合点击、跳转、输入或异步加载后等待页面稳定，可选择要求元素可见。',
+  }),
   schema: z.object({
     selector: z.string().min(1).max(1000).describe('要等待的 CSS selector'),
     visible: z.boolean().optional().describe('是否要求匹配元素可见；默认 false'),
@@ -486,9 +531,12 @@ const browserSetViewport: VelaTool<{
   width: number
   height: number
 }> = {
-  description:
-    '设置当前浏览器页面视口尺寸。' +
-    '适合复现移动端/桌面端布局、截图前定尺寸，或配合坐标点击控制视口。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '设置当前浏览器页面视口尺寸。' +
+      '适合复现移动端/桌面端布局、截图前定尺寸，或配合坐标点击控制视口。',
+  }),
   schema: z.object({
     width: z.number().int().min(320).max(3840).describe('视口宽度'),
     height: z.number().int().min(240).max(2160).describe('视口高度'),
@@ -515,9 +563,12 @@ const browserSetPageZoom: VelaTool<{
   zoomFactor?: number
   step?: number
 }> = {
-  description:
-    '调整当前浏览器页面缩放比例。' +
-    '适合页面在侧边聊天布局下文字过小、坐标点击困难，或需要缩小以看完整页面宽度时使用。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '调整当前浏览器页面缩放比例。' +
+      '适合页面在侧边聊天布局下文字过小、坐标点击困难，或需要缩小以看完整页面宽度时使用。',
+  }),
   schema: z
     .object({
       action: z

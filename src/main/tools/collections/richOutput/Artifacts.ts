@@ -5,6 +5,9 @@ import { z } from 'zod'
 
 import { AppError } from '@shared/error'
 
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '../../ToolDescription'
 import type { VelaTool } from '../../ToolTypes'
 
 import { toolRequiresWorkspace } from './Helpers'
@@ -102,9 +105,12 @@ function resolveSourcePath(rootPath: string, sourcePath: string): string {
 
 /** 生成或复制可复用 artifact 文件。 */
 const produceArtifact: VelaTool<ProduceArtifactInput> = {
-  description:
-    'Create a reusable artifact file from generated content or an existing source path. ' +
-    'Use it for HTML reports, markdown documents, JSON/CSV data, SVGs, images, or other files that should be opened or referenced later.',
+  description: toolDescription({
+    categoryId: 'general',
+    description:
+      'Create a reusable artifact file from generated content or an existing source path. ' +
+      'Use it for HTML reports, markdown documents, JSON/CSV data, SVGs, images, or other files that should be opened or referenced later.',
+  }),
   schema: z.object({
     type: artifactTypeSchema
       .optional()
@@ -172,7 +178,7 @@ const produceArtifact: VelaTool<ProduceArtifactInput> = {
     return {
       created: true,
       type: artifactType,
-      title: (toNullable(input.title)),
+      title: toNullable(input.title),
       filename: basename(outputPath),
       path: outputPath,
       bytes: fileStats.size,

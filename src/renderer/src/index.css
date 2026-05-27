@@ -1,5 +1,6 @@
 /* Global entry: import order is load order (Tailwind layers + base overrides). */
 @import './styles/entry/tailwind.css';
+@import 'katex/dist/katex.min.css';
 @import './styles/entry/base/elements.css';
 @import './styles/entry/base/startup-part-1.css';
 @import './styles/entry/base/startup-part-2.css';

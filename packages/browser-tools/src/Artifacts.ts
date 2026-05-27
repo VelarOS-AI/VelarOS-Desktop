@@ -1,6 +1,12 @@
 import { z } from 'zod'
 
-import type { BrowserWorkspaceArtifactFormat, BrowserWorkspaceArtifactKind } from '@velaros/core/types'
+import type {
+  BrowserWorkspaceArtifactFormat,
+  BrowserWorkspaceArtifactKind,
+} from '@velaros/core/types'
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '@velaros/core/utils/ToolDescription'
 import {
   optionalReadEndLine,
   optionalReadMaxChars,
@@ -10,15 +16,8 @@ import {
   requiredResultLimit,
 } from '@velaros/core/utils/ToolInputBounds'
 
-import {
-  BrowserArtifactReadCapability,
-  BrowserArtifactWriteCapability,
-} from './Capabilities'
-import {
-  createArtifactManager,
-  getActiveBrowserContext,
-  requireActiveBrowserSite,
-} from './Context'
+import { BrowserArtifactReadCapability, BrowserArtifactWriteCapability } from './Capabilities'
+import { createArtifactManager, getActiveBrowserContext, requireActiveBrowserSite } from './Context'
 import type { VelaTool } from './Types'
 
 /** 列出当前站点 browser 工作区文件。 */
@@ -28,9 +27,12 @@ const browserListFiles: VelaTool<{
   maxDepth?: number
   limit: number
 }> = {
-  description:
-    '列出当前网站浏览器工作区中的文件。' +
-    '只能访问当前已激活网站目录，不能跨网站读取其他浏览器目录。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '列出当前网站浏览器工作区中的文件。' +
+      '只能访问当前已激活网站目录，不能跨网站读取其他浏览器目录。',
+  }),
   schema: z
     .object({
       path: z.string().optional().describe('相对于当前网站工作区的子路径'),
@@ -64,9 +66,12 @@ const browserReadFile: VelaTool<{
   endLine?: number
   maxChars?: number
 }> = {
-  description:
-    '读取当前网站浏览器工作区中的文件。' +
-    '适合读取页面快照、recipe、提取结果和该网站的私有中间产物。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '读取当前网站浏览器工作区中的文件。' +
+      '适合读取页面快照、recipe、提取结果和该网站的私有中间产物。',
+  }),
   schema: z
     .object({
       path: z.string().min(1).describe('相对于当前网站工作区的文件路径'),
@@ -90,10 +95,13 @@ const browserReadFile: VelaTool<{
 
 /** 写入当前站点 browser 工作区文件。 */
 const browserWriteFile: VelaTool<{ path: string; content: string; overwrite?: boolean }> = {
-  description:
-    '写入当前网站浏览器工作区中的文件。' +
-    '只能写到当前网站目录，适合保存页面结构、自动化 recipe、提取结果和调试产物。' +
-    '默认只创建新文件；如果要整体覆盖已有文件，必须显式传 overwrite=true。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '写入当前网站浏览器工作区中的文件。' +
+      '只能写到当前网站目录，适合保存页面结构、自动化 recipe、提取结果和调试产物。' +
+      '默认只创建新文件；如果要整体覆盖已有文件，必须显式传 overwrite=true。',
+  }),
   schema: z.object({
     path: z.string().min(1).describe('相对于当前网站工作区的文件路径'),
     content: z.string().describe('要写入的 UTF-8 文本内容'),
@@ -117,9 +125,12 @@ const browserListArtifacts: VelaTool<{
   kind?: BrowserWorkspaceArtifactKind
   limit: number
 }> = {
-  description:
-    '列出当前网站浏览器工区里的结构化 artifact。' +
-    '如果指定 kind，就只看对应目录；否则会遍历 pages/recipes/extracts/notes/runs。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '列出当前网站浏览器工区里的结构化 artifact。' +
+      '如果指定 kind，就只看对应目录；否则会遍历 pages/recipes/extracts/notes/runs。',
+  }),
   schema: z.object({
     kind: z
       .enum(['page', 'recipe', 'extract', 'note', 'run'])
@@ -150,9 +161,12 @@ const browserWriteArtifact: VelaTool<{
   name?: string
   overwrite?: boolean
 }> = {
-  description:
-    '把结构化浏览器产物写入当前网站工区。' +
-    '适合保存页面快照、recipe、提取结果、笔记和运行日志，不需要手工管理目录结构。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '把结构化浏览器产物写入当前网站工区。' +
+      '适合保存页面快照、recipe、提取结果、笔记和运行日志，不需要手工管理目录结构。',
+  }),
   schema: z.object({
     kind: z
       .enum(['page', 'recipe', 'extract', 'note', 'run'])
@@ -190,9 +204,12 @@ const browserSavePageSnapshot: VelaTool<{
   maxHtmlChars?: number
   overwrite?: boolean
 }> = {
-  description:
-    '检查当前页面，并把页面快照以 JSON artifact 保存到当前网站工区的 pages/ 目录。' +
-    '适合在每次到达新页面时沉淀页面结构，供后续 recipe 生成和调试复用。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '检查当前页面，并把页面快照以 JSON artifact 保存到当前网站工区的 pages/ 目录。' +
+      '适合在每次到达新页面时沉淀页面结构，供后续 recipe 生成和调试复用。',
+  }),
   schema: z.object({
     name: z.string().min(1).max(120).optional().describe('可选快照名字；默认用标题或时间戳生成'),
     includeHtml: z.boolean().optional().describe('是否把裁剪后的 HTML 一起保存到快照里'),

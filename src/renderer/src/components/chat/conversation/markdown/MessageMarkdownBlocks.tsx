@@ -10,7 +10,6 @@ import {
 } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils'
 import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
 
 import { BubbleTooltip, Link } from '@velaros/ui-foundation'
 
@@ -21,6 +20,10 @@ import {
   hasOpenMarkdownFence,
   splitStreamingMarkdownChunks,
 } from '@components/chat/conversation/markdown/messageBubbleMarkdownModel'
+import {
+  MESSAGE_REHYPE_PLUGINS,
+  MESSAGE_REMARK_PLUGINS,
+} from '@components/chat/conversation/markdown/messageMarkdownPlugins'
 import type { ChatMessageRunMarker } from '@hooks/chat'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
 import {
@@ -33,7 +36,6 @@ import { useI18n } from '@/i18n'
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
 const cx = StyleUtils.bindCx(styles)
-const MESSAGE_REMARK_PLUGINS = [remarkGfm]
 /** Slots reserved so caret / run marker attaches to only one AST node (`li` + inner `p` often share EOF). */
 type MarkdownTailUiSlot = { consumed: boolean }
 
@@ -419,7 +421,11 @@ export function MessageMarkdownBlock({
 
   return (
     <div className={cx('markdownContent', block.tone === 'error' && 'markdownError')}>
-      <ReactMarkdown remarkPlugins={MESSAGE_REMARK_PLUGINS} components={components}>
+      <ReactMarkdown
+        remarkPlugins={MESSAGE_REMARK_PLUGINS}
+        rehypePlugins={MESSAGE_REHYPE_PLUGINS}
+        components={components}
+      >
         {block.text}
       </ReactMarkdown>
     </div>
@@ -478,7 +484,11 @@ const StreamingMarkdownChunkBlock = memo(function StreamingMarkdownChunkBlock({
 
   return (
     <div className={cx('markdownContent', 'streamingMarkdownChunk')}>
-      <ReactMarkdown remarkPlugins={MESSAGE_REMARK_PLUGINS} components={components}>
+      <ReactMarkdown
+        remarkPlugins={MESSAGE_REMARK_PLUGINS}
+        rehypePlugins={MESSAGE_REHYPE_PLUGINS}
+        components={components}
+      >
         {text}
       </ReactMarkdown>
       {showFallbackCaret ? <span className={styles.streamingCaret} aria-hidden="true" /> : null}

@@ -11,16 +11,16 @@ import {
   defaultRuntimePromptFeaturePolicy,
   type RuntimePromptFeaturePolicy,
 } from './prompt-feature-policy'
-import type {
-  RegisteredTool,
-  RegistryTool,
-  ToolRegistryContext,
-} from './types'
+import type { RegisteredTool, RegistryTool, ToolRegistryContext } from './types'
 
-type RegisteredToolMap<TTool extends RegistryTool<any> = RegistryTool<any>> =
-  Map<string, RegisteredTool<TTool>>
-type OverriddenToolMap<TTool extends RegistryTool<any> = RegistryTool<any>> =
-  Map<string, Array<RegisteredTool<TTool>>>
+type RegisteredToolMap<TTool extends RegistryTool<any> = RegistryTool<any>> = Map<
+  string,
+  RegisteredTool<TTool>
+>
+type OverriddenToolMap<TTool extends RegistryTool<any> = RegistryTool<any>> = Map<
+  string,
+  Array<RegisteredTool<TTool>>
+>
 
 /**
  * 工具注册表辅助类。
@@ -30,8 +30,7 @@ type OverriddenToolMap<TTool extends RegistryTool<any> = RegistryTool<any>> =
  */
 class ToolRegistry {
   constructor(
-    private readonly promptFeaturePolicy: RuntimePromptFeaturePolicy =
-      defaultRuntimePromptFeaturePolicy
+    private readonly promptFeaturePolicy: RuntimePromptFeaturePolicy = defaultRuntimePromptFeaturePolicy
   ) {}
 
   /** 结合角色、browser 模式、工作区 root 判断类别是否可见。 */
@@ -97,6 +96,14 @@ class ToolRegistry {
           continue
         }
 
+        // 如果本轮设置了 active category 边界，则只把当前意图需要的类别注入模型。
+        if (
+          ctx.codingSession.hasActiveToolCategoryAccess &&
+          !ctx.codingSession.hasActiveToolCategoryAccess(entry.categoryId)
+        ) {
+          continue
+        }
+
         // 某些插件能力还受 prompt feature 控制，例如 Office 细分类工具。
         if (!this.hasRequiredPromptFeature(ctx, name, entry.categoryId)) {
           continue
@@ -146,10 +153,7 @@ class ToolRegistry {
   }
 
   /** 输出工具 descriptor，供 UI、调试面板和 list_tools 类工具展示。 */
-  public listAvailable<
-    TContext extends ToolRegistryContext,
-    TTool extends RegistryTool<TContext>,
-  >(
+  public listAvailable<TContext extends ToolRegistryContext, TTool extends RegistryTool<TContext>>(
     registry: RegisteredToolMap<TTool>,
     ctx: TContext,
     allowList?: string[],
@@ -171,10 +175,7 @@ class ToolRegistry {
   }
 
   /** 按类别聚合当前可见工具。 */
-  public listCategories<
-    TContext extends ToolRegistryContext,
-    TTool extends RegistryTool<TContext>,
-  >(
+  public listCategories<TContext extends ToolRegistryContext, TTool extends RegistryTool<TContext>>(
     registry: RegisteredToolMap<TTool>,
     ctx: TContext,
     allowList?: string[],

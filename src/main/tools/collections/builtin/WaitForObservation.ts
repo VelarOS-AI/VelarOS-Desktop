@@ -13,6 +13,9 @@ import type {
   SystemOpenPortInfo,
 } from '@shared/types'
 
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '../../ToolDescription'
 import type { ToolContext, VelaTool } from '../../ToolTypes'
 
 const DEFAULT_TIMEOUT_MS = 10_000
@@ -23,7 +26,9 @@ const HTTP_REQUEST_TIMEOUT_MS = 5_000
 const TEXT_EXCERPT_CHARS = 500
 
 const durationTargetSchema = z.object({
-  kind: z.literal('duration').describe('Wait for the duration without checking an external target.'),
+  kind: z
+    .literal('duration')
+    .describe('Wait for the duration without checking an external target.'),
 })
 
 const backgroundTaskTargetSchema = z.object({
@@ -38,7 +43,9 @@ const backgroundTaskTargetSchema = z.object({
     .min(1)
     .max(500)
     .optional()
-    .describe('Text that must appear in recent background output when expected is output_includes.'),
+    .describe(
+      'Text that must appear in recent background output when expected is output_includes.'
+    ),
 })
 
 const commandRunTargetSchema = z.object({
@@ -87,7 +94,9 @@ const fileTargetSchema = z.object({
     .finite()
     .nonnegative()
     .optional()
-    .describe('Modification timestamp baseline for expected=modified. Defaults to wait start time.'),
+    .describe(
+      'Modification timestamp baseline for expected=modified. Defaults to wait start time.'
+    ),
 })
 
 const browserPageTargetSchema = z.object({
@@ -162,10 +171,13 @@ interface WaitForObservationResult {
 type Observer = () => Promise<Observation>
 
 const waitForObservation: VelaTool<WaitForObservationInput> = {
-  description:
-    '等待一个短时可观察条件，然后把最新证据返回给模型继续决策。' +
-    '用于 dev server 启动、后台任务输出、端口开放、HTTP 就绪、文件变化或浏览器页面稳定等场景；' +
-    '不要用它创建定时任务或长期自动化。等待必须有明确 reason、timeout 和可观察目标。',
+  description: toolDescription({
+    categoryId: 'general',
+    description:
+      '等待一个短时可观察条件，然后把最新证据返回给模型继续决策。' +
+      '用于 dev server 启动、后台任务输出、端口开放、HTTP 就绪、文件变化或浏览器页面稳定等场景；' +
+      '不要用它创建定时任务或长期自动化。等待必须有明确 reason、timeout 和可观察目标。',
+  }),
   schema: waitForObservationSchema,
   permissions: [],
   isConcurrencySafe: () => false,
@@ -307,7 +319,9 @@ async function observeBackgroundTask(
   ctx: ToolContext
 ): Promise<Observation> {
   const tasks = await ctx.system.listBackgroundTasks({ limit: 100, onlyRunning: false })
-  const task = tasks.find((candidate) => candidate.id === target.taskId || candidate.runId === target.taskId)
+  const task = tasks.find(
+    (candidate) => candidate.id === target.taskId || candidate.runId === target.taskId
+  )
   const expected = target.expected ?? (target.textIncludes ? 'output_includes' : 'exited')
 
   if (!task) {
@@ -420,7 +434,10 @@ async function observePort(
 ): Promise<Observation> {
   const ports = await ctx.system.listOpenPorts({ port: target.port, limit: 20, includeCwd: true })
   const matchingPorts = target.host
-    ? ports.filter((entry) => entry.address === target.host || entry.address === '*' || entry.address === '0.0.0.0')
+    ? ports.filter(
+        (entry) =>
+          entry.address === target.host || entry.address === '*' || entry.address === '0.0.0.0'
+      )
     : ports
   const open = matchingPorts.length > 0
   const matched = target.expected === 'open' ? open : !open
@@ -466,7 +483,9 @@ async function observeHttp(
   try {
     const response = await fetch(target.url, { signal: controller.signal })
     const text = target.textIncludes ? await response.text() : ''
-    const statusMatched = target.expectedStatus ? response.status === target.expectedStatus : response.ok
+    const statusMatched = target.expectedStatus
+      ? response.status === target.expectedStatus
+      : response.ok
     const textMatched = target.textIncludes ? text.includes(target.textIncludes) : true
     const matched = statusMatched && textMatched
 

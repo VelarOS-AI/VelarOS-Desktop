@@ -2,6 +2,9 @@ import { z } from 'zod'
 
 import { AppError } from '@shared/error'
 
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '../../ToolDescription'
 import type { VelaTool } from '../../ToolTypes'
 
 /** 构建系统工具安装申请的确认文案。 */
@@ -29,11 +32,14 @@ function buildSystemToolInstallApplicationMessage(input: {
 
 /** 申请安装缺失系统工具的通用工具。 */
 const suggestSystemToolInstall: VelaTool<{ command: string; reason: string }> = {
-  description:
-    '向用户提交一条系统工具安装申请，并暂停等待用户同意或拒绝。' +
-    '只有当某个未安装的系统命令明显是当前任务最合适的工具时使用；不要为了普通偏好或可轻松绕开的情况使用。' +
-    '申请会展示安装命令和用途；用户同意后直接执行稳定安装命令，并把成功或失败结果回给模型。' +
-    '用户拒绝且没有说明时，判断能否用其他方式完成；若不能，向用户说明并结束本次对话。',
+  description: toolDescription({
+    categoryId: 'general',
+    description:
+      '向用户提交一条系统工具安装申请，并暂停等待用户同意或拒绝。' +
+      '只有当某个未安装的系统命令明显是当前任务最合适的工具时使用；不要为了普通偏好或可轻松绕开的情况使用。' +
+      '申请会展示安装命令和用途；用户同意后直接执行稳定安装命令，并把成功或失败结果回给模型。' +
+      '用户拒绝且没有说明时，判断能否用其他方式完成；若不能，向用户说明并结束本次对话。',
+  }),
   schema: z.object({
     command: z.string().min(1).max(80).describe('缺失但适合当前任务的命令名，例如 rg、python3、uv'),
     reason: z.string().min(1).max(300).describe('为什么这个工具对当前任务很合适'),
@@ -156,6 +162,5 @@ const suggestSystemToolInstall: VelaTool<{ command: string; reason: string }> = 
     }
   },
 }
-
 
 export { suggestSystemToolInstall }

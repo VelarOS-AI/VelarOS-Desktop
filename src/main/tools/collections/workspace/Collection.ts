@@ -1,3 +1,5 @@
+import { structureToolDescriptionsForCategory } from '../../ToolDescription'
+
 import { codingAnalysisTools } from './Analysis'
 import { codingSessionEditLogTools } from './EditLog'
 import { codingExecuteTools } from './Execute'
@@ -18,7 +20,7 @@ import { ideRefactorTools } from './Refactor'
  *
  * 不再注册旧别名（read_file、list_files 等）。
  */
-export const workspaceInspectTools = {
+const rawWorkspaceInspectTools = {
   analyze_symbol_impact: codingLanguageNavigationTools.analyze_symbol_impact,
   find_importers: codingLanguageNavigationTools.find_importers,
   find_imports: codingLanguageNavigationTools.find_imports,
@@ -42,10 +44,15 @@ export const workspaceInspectTools = {
   velaros_workspace_diff: workspaceKernelTools.velaros_workspace_diff,
 }
 
+export const workspaceInspectTools = structureToolDescriptionsForCategory(
+  rawWorkspaceInspectTools,
+  'workspace-inspect'
+)
+
 /**
  * 工作区编辑工具 —— 基于内核事务模型的写入路径。
  */
-export const workspaceEditTools = {
+const rawWorkspaceEditTools = {
   velaros_workspace_prepare_edit: workspaceKernelTools.velaros_workspace_prepare_edit,
   velaros_workspace_amend_edit: workspaceKernelTools.velaros_workspace_amend_edit,
   velaros_workspace_commit_edit: workspaceKernelTools.velaros_workspace_commit_edit,
@@ -58,8 +65,18 @@ export const workspaceEditTools = {
   rename_symbol: ideRefactorTools.rename_symbol,
 }
 
+export const workspaceEditTools = structureToolDescriptionsForCategory(
+  rawWorkspaceEditTools,
+  'workspace-edit'
+)
+
 /** 工作区执行工具：运行命令与结构化验证计划。 */
-export const workspaceExecuteTools = {
+const rawWorkspaceExecuteTools = {
   velaros_workspace_run_command: codingExecuteTools.velaros_workspace_run_command,
   run_verification_plan: codingExecuteTools.run_verification_plan,
 }
+
+export const workspaceExecuteTools = structureToolDescriptionsForCategory(
+  rawWorkspaceExecuteTools,
+  'workspace-execute'
+)

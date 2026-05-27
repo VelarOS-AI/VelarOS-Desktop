@@ -11,8 +11,10 @@ import type {
   SystemDevRuntimeDiagnosis,
   SystemDevRuntimeDiagnosisOptions,
   SystemDiscoveredProject,
+  SystemEnvironmentInspection,
   SystemGlobalSearchOptions,
   SystemGlobalSearchResult,
+  SystemMetricsSnapshot,
   SystemOpenApplicationOptions,
   SystemOpenApplicationResult,
   SystemOpenPathResult,
@@ -24,7 +26,6 @@ import type {
   SystemProjectContextOptions,
   SystemProjectContextSummary,
   SystemProjectDiscoveryOptions,
-  SystemProjectRescanResult,
   SystemRecentLogEntry,
   SystemRecentLogQueryOptions,
   SystemRecentProjectEntry,
@@ -69,9 +70,10 @@ export interface SystemToolCodingSessionApi {
 
 export interface SystemToolSystemApi {
   getOverview: () => SystemOverview
+  inspectEnvironment: (commands?: string[]) => Promise<SystemEnvironmentInspection>
+  getSystemMetrics: () => Promise<SystemMetricsSnapshot>
   globalSearch: (options: SystemGlobalSearchOptions) => Promise<SystemGlobalSearchResult>
   discoverProjects: (options?: SystemProjectDiscoveryOptions) => Promise<SystemDiscoveredProject[]>
-  rescanProjectDiscovery: () => Promise<SystemProjectRescanResult>
   listRecentProjects: (
     options?: SystemProjectDiscoveryOptions
   ) => Promise<SystemRecentProjectEntry[]>

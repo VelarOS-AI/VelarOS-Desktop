@@ -54,6 +54,8 @@ interface SubAgentContextBase {
   getEnabledToolCategories(): ToolCategoryId[]
   getCurrentVisibleToolNames?(): string[]
   setCurrentVisibleToolNames?(toolNames: string[]): void
+  getCurrentVisibleToolSurfaceProfile?(toolName: string): unknown
+  setCurrentVisibleToolSurfaceProfiles?(profiles: Record<string, unknown>): void
   query(task: string, opts?: unknown): Promise<string>
 }
 
@@ -165,6 +167,11 @@ function createSubAgentContext<TContext extends SubAgentContextBase>(
     getCurrentVisibleToolNames: () => [...args.allowedTools],
     setCurrentVisibleToolNames: () => {
       // 子 Agent 的工具边界由 delegation scope 固定，不能在子上下文内扩大。
+    },
+    getCurrentVisibleToolSurfaceProfile: (toolName: string) =>
+      args.parentCtx.getCurrentVisibleToolSurfaceProfile?.(toolName) ?? null,
+    setCurrentVisibleToolSurfaceProfiles: () => {
+      // 子 Agent 的 surface 边界由父上下文实际暴露结果决定。
     },
     query: async () => {
       throw new AppError('VALIDATION', 'Sub-agent cannot spawn further agents')

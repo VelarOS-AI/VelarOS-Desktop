@@ -2,6 +2,9 @@ import { z } from 'zod'
 
 import { BrowserPageScriptBuilder } from '@velaros/browser-runtime'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '@velaros/core/utils/ToolDescription'
 
 import { BrowserArtifactWriteCapability, BrowserControlCapability } from './Capabilities'
 import { createArtifactManager, getActiveBrowserContext, requireActiveBrowserSite } from './Context'
@@ -15,10 +18,13 @@ const browserExtractTable: VelaTool<{
   save?: boolean
   name?: string
 }> = {
-  description:
-    '从当前页面提取表格数据，返回 headers + rows 结构化数据。' +
-    '比从 inspect_page 文本手动解析准确得多；支持 CSS selector 定位目标表格。' +
-    '可通过 save=true 将结果保存为 extract 产物。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '从当前页面提取表格数据，返回 headers + rows 结构化数据。' +
+      '比从 inspect_page 文本手动解析准确得多；支持 CSS selector 定位目标表格。' +
+      '可通过 save=true 将结果保存为 extract 产物。',
+  }),
   schema: z.object({
     selector: z.string().optional().describe('CSS selector 定位目标表格；省略时提取第一张表格'),
     tableIndex: z
@@ -69,10 +75,13 @@ const browserExtractList: VelaTool<{
   save?: boolean
   name?: string
 }> = {
-  description:
-    '从当前页面提取列表项（标题 + 链接 + 描述），返回结构化数组。' +
-    '适合新闻聚合、电商列表、搜索结果等高频场景，比手动解析文本可靠。' +
-    '支持 CSS selector 精确定位，可通过 save=true 保存为 extract 产物。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '从当前页面提取列表项（标题 + 链接 + 描述），返回结构化数组。' +
+      '适合新闻聚合、电商列表、搜索结果等高频场景，比手动解析文本可靠。' +
+      '支持 CSS selector 精确定位，可通过 save=true 保存为 extract 产物。',
+  }),
   schema: z.object({
     selector: z
       .string()
@@ -121,10 +130,13 @@ const browserPaginateExtract: VelaTool<{
   save?: boolean
   name?: string
 }> = {
-  description:
-    '自动翻页并批量提取列表数据，合并多页结果到单个产物。' +
-    '自动检测"下一页"按钮（支持自定义 nextPageSelector），直到无更多页面或达到 maxPages 上限。' +
-    '每页用 browser_extract_list 提取，最终合并所有条目。',
+  description: toolDescription({
+    categoryId: 'browser',
+    description:
+      '自动翻页并批量提取列表数据，合并多页结果到单个产物。' +
+      '自动检测"下一页"按钮（支持自定义 nextPageSelector），直到无更多页面或达到 maxPages 上限。' +
+      '每页用 browser_extract_list 提取，最终合并所有条目。',
+  }),
   schema: z.object({
     selector: z.string().optional().describe('列表容器 CSS selector，透传给每页的 extract_list'),
     maxPages: z.number().int().positive().max(20).optional().describe('最多翻几页，默认 5'),

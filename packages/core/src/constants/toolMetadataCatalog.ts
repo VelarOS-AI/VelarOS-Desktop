@@ -110,6 +110,10 @@ const DefaultToolMetadataByName = Object.fromEntries([
     },
     render: { leadingKind: 'tool-catalog' },
   }),
+  metadataEntry('load_tool_schemas', {
+    exposure: { tier: 'common', rank: 60 },
+    render: { leadingKind: 'tool-catalog' },
+  }),
   metadataEntry('enable_tool_categories', {
     exposure: { tier: 'common', rank: 90 },
     render: { leadingKind: 'tool-catalog' },
@@ -307,6 +311,12 @@ const DefaultToolMetadataByName = Object.fromEntries([
   metadataEntry('read_any_file', {
     render: { leadingKind: 'read-local' },
   }),
+  metadataEntry('edit_any_file', {
+    render: {
+      leadingKind: 'file-change',
+      activityKinds: ['file-change'],
+    },
+  }),
   metadataEntry('read_symbol', {
     render: { leadingKind: 'read-local' },
   }),
@@ -330,10 +340,13 @@ const DefaultToolMetadataByName = Object.fromEntries([
     },
     orchestration: nonTransactionalWorkspaceWriteOrchestration,
   }),
-  ...metadataEntries(['write_file', 'edit_file', 'delete_file', 'edit_symbol', 'replace_lines', 'add_import'], {
-    render: { leadingKind: 'file-change' },
-    orchestration: nonTransactionalWorkspaceWriteOrchestration,
-  }),
+  ...metadataEntries(
+    ['write_file', 'edit_file', 'delete_file', 'edit_symbol', 'replace_lines', 'add_import'],
+    {
+      render: { leadingKind: 'file-change' },
+      orchestration: nonTransactionalWorkspaceWriteOrchestration,
+    }
+  ),
 
   ...metadataEntries(
     [
@@ -398,6 +411,7 @@ const DefaultToolMetadataByName = Object.fromEntries([
   }),
   ...metadataEntries(
     [
+      'inspect_system_environment',
       'get_system_metrics',
       'open_path',
       'reveal_path',
@@ -459,9 +473,6 @@ const DefaultToolMetadataByName = Object.fromEntries([
   metadataEntry('summarize_current_dev_environment', {
     render: { leadingKind: 'dev-environment-summary' },
   }),
-  metadataEntry('rescan_project_discovery', {
-    render: { leadingKind: 'project-discovery-rescan' },
-  }),
   metadataEntry('manage_workspace_roots', {
     categoryId: 'general',
     render: { leadingKind: 'workspace-roots-manage' },
@@ -504,7 +515,9 @@ function pickExposureByCategory(
   ) as Record<ToolCategoryId, ToolExposurePolicy>
 }
 
-function pickExposureByName(metadataByName: Record<string, ToolMetadata>): Record<string, ToolExposurePolicy> {
+function pickExposureByName(
+  metadataByName: Record<string, ToolMetadata>
+): Record<string, ToolExposurePolicy> {
   return Object.fromEntries(
     Object.entries(metadataByName).flatMap(([toolName, metadata]) =>
       metadata.exposure ? [[toolName, metadata.exposure]] : []

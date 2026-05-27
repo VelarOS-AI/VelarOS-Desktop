@@ -76,6 +76,8 @@ type ToolSchema<TInput> = {
   safeParse(input: unknown): ToolSchemaResult<TInput>
 }
 
+type ToolVisibleSurfaceProfileId = ToolSurfaceProfileId | 'base'
+
 interface ToolExecutionPolicySurface<TSurfaceInput = any, TBaseInput = any> {
   schema: ToolSchema<TSurfaceInput>
   normalize?: (input: TSurfaceInput, context: any) => TBaseInput
@@ -168,6 +170,9 @@ interface ToolExecutionPolicyContext {
   role?: LooseOptional<{ id: AgentRoleId }>
   hasWorkspaceRoot?: () => boolean
   isBrowserModeActive?: () => boolean
+  getCurrentVisibleToolSurfaceProfile?: (
+    toolName: string
+  ) => LooseOptional<ToolVisibleSurfaceProfileId>
   execution?: LooseOptional<ToolExecutionPolicyExecution>
   orchestrator?: LooseOptional<ToolOrchestratorApi>
 }
@@ -458,8 +463,17 @@ class ToolExecutionPolicy {
 
   private resolveToolSurface(
     tool: AnyVelaTool,
-    context: ToolExecutionPolicyContext
+    context: ToolExecutionPolicyContext,
+    toolName: string
   ): LooseOptional<ToolExecutionPolicySurface<any, any>> {
+    const visibleSurfaceProfile = context.getCurrentVisibleToolSurfaceProfile?.(toolName)
+    if (visibleSurfaceProfile === 'base') {
+      return null
+    }
+    if (visibleSurfaceProfile) {
+      return tool.surfaces?.[visibleSurfaceProfile] ?? null
+    }
+
     const activeProfile =
       context.codingSession.getToolSurfaceProfile?.() ?? DefaultToolSurfaceProfileId
     for (const profileId of getToolSurfaceFallbackChain(activeProfile)) {
@@ -518,7 +532,7 @@ class ToolExecutionPolicy {
       request.toolName,
       request.abortSignal
     )
-    const selectedSurface = this.resolveToolSurface(tool, toolContext)
+    const selectedSurface = this.resolveToolSurface(tool, toolContext, request.toolName)
     const requestArgs = request.args ?? {}
     // 某些工具调用可被 CodingSessionTracker 判定为重复，直接返回提示给模型。
     const redundantToolCallMessage = toolContext.codingSession.getRedundantToolCallMessage?.(

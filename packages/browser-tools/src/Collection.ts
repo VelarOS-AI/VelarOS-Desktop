@@ -1,3 +1,5 @@
+import { structureToolDescriptionsForCategory } from '@velaros/core/utils/ToolDescription'
+
 import { browserArtifactTools } from './Artifacts'
 import { browserExtractionTools } from './Extraction'
 import { browserInspectionTools } from './Inspection'
@@ -12,7 +14,7 @@ import { browserSessionTools } from './Sessions'
  * 这里把 session、检查、交互、页面数据抽取、artifact 和 recipe 工具整合成
  * browser 类别的公开工具名。具体实现分散在本包的相邻模块中。
  */
-export const browserTools = {
+const rawBrowserTools = {
   /** 进入/退出 browser site 模式。 */
   enter_browser_site: browserSessionTools.enter_browser_site,
   leave_browser_site: browserSessionTools.leave_browser_site,
@@ -51,3 +53,5 @@ export const browserTools = {
   ...browserArtifactTools,
   ...browserRecipeTools,
 }
+
+export const browserTools = structureToolDescriptionsForCategory(rawBrowserTools, 'browser')

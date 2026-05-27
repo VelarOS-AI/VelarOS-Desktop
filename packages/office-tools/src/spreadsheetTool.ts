@@ -5,12 +5,14 @@
  * 依赖：officeShared（共享类型 + 路径辅助）
  * 复用了 parseMarkdownTableRow / isMarkdownTableSeparator（从 wordTool 内联一份轻量版本）
  */
-
-import { type CellValue,Workbook } from 'exceljs'
+import { type CellValue, Workbook } from 'exceljs'
 import { z } from 'zod'
 
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
+import {
+  structureToolDescriptionForModel as toolDescription,
+} from '@velaros/core/utils/ToolDescription'
 
 import {
   buildWorkspaceMutationSkippedResult,
@@ -87,8 +89,11 @@ export type ExcelAlignment = {
 }
 
 // 单元格输入支持简单值，也支持对象格式来声明公式、富文本、样式、超链接和合并范围。
-export type ExcelCellInput =
-  LooseOptional<string | number | boolean | {
+export type ExcelCellInput = LooseOptional<
+  | string
+  | number
+  | boolean
+  | {
       value?: string | number | boolean
       dateValue?: string
       formula?: string
@@ -103,7 +108,8 @@ export type ExcelCellInput =
       richText?: Array<{ text: string; font?: ExcelFont }>
       colSpan?: number
       rowSpan?: number
-    }>
+    }
+>
 
 // 列定义既可以只给表头，也可以给 key、列宽和默认列样式。
 export type ExcelColumnDef =
@@ -234,11 +240,10 @@ const createSpreadsheetSchema = z
       .describe('CSV、TSV 或 Markdown 表格内容；当不需要精细结构化 sheets 时使用。'),
     overwrite: z.boolean().optional(),
   })
-  .refine(
-    (input) =>
-      isPresent(input.sheets) || (isNonBlankString(input.content)),
-    { path: ['sheets'], message: 'sheets 或 content 至少提供一个。' }
-  )
+  .refine((input) => isPresent(input.sheets) || isNonBlankString(input.content), {
+    path: ['sheets'],
+    message: 'sheets 或 content 至少提供一个。',
+  })
 
 const createSpreadsheetPresetSchema = z.object({
   outputPath: outputPathSchema,
@@ -295,7 +300,7 @@ function normalizeSpreadsheetSheets(input: CreateSpreadsheetInput): SpreadsheetS
   // 结构化 sheets 已经包含完整工作表信息，直接返回。
   if (isArray(input.sheets)) return input.sheets
   // 字符串 sheets 优先于 content，二者都会走自动表格解析。
-  const content =isString(input.sheets) ? input.sheets : input.content
+  const content = isString(input.sheets) ? input.sheets : input.content
   if (!isString(content)) return []
   const rows = parseSpreadsheetContentRows(content)
   if (rows.isEmpty) return []
@@ -333,16 +338,16 @@ function parseJsonSpreadsheetRows(content: string): Nullable<ExcelCellInput[][]>
   if (!/^(?:\[|{)/.test(content)) return null
   try {
     const parsed = JSON.parse(content) as unknown
-    const rows =isArray(parsed)
+    const rows = isArray(parsed)
       ? parsed
-      :isObject(parsed) && isPresent(parsed) && 'rows' in parsed
+      : isObject(parsed) && isPresent(parsed) && 'rows' in parsed
         ? (parsed as { rows?: unknown }).rows
         : null
     if (!isArray(rows)) return null
     return rows
       .slice(0, 100_000)
       .map((row) => {
-        const cells =isArray(row) ? row : [row]
+        const cells = isArray(row) ? row : [row]
         return cells.slice(0, 1000).map(coerceSpreadsheetUnknownCell)
       })
       .filter((row) => row.length > 0)
@@ -422,10 +427,7 @@ function parseDelimitedSpreadsheetLine(line: string, delimiter: string): string[
 
 // JSON 输入里的未知值会被尽量转换成 Excel 可接受的简单值或对象单元格。
 function coerceSpreadsheetUnknownCell(value: unknown): ExcelCellInput {
-  if (isString(value) ||isNumber(value) ||isBoolean(value) ||
-    !isPresent(value)
-  )
-    return value
+  if (isString(value) || isNumber(value) || isBoolean(value) || !isPresent(value)) return value
   if (value instanceof Date) return { dateValue: value.toISOString() }
   if (isObject(value) && isPresent(value)) return value
   return String(value ?? '')
@@ -562,7 +564,7 @@ function buildExcelCellValue(cell: ExcelCellInput): ExcelCellBuildResult {
   } else if (obj.dateValue) {
     excelValue = new Date(obj.dateValue)
   } else {
-    excelValue = ((toNullable(obj.value)))
+    excelValue = toNullable(obj.value)
   }
   const link = obj.link ? { hyperlink: obj.link, tooltip: obj.tooltip } : undefined
   return {
@@ -580,7 +582,8 @@ function applyAutoWidths(sheet: ReturnType<Workbook['addWorksheet']>): void {
   sheet.columns.forEach((column) => {
     let maxLength = 10
     column.eachCell?.({ includeEmpty: true }, (cell) => {
-      const text =isObject(cell.value) && isPresent(cell.value) && 'formula' in cell.value
+      const text =
+        isObject(cell.value) && isPresent(cell.value) && 'formula' in cell.value
           ? `=${String((cell.value as { formula: string }).formula)}`
           : String(cell.value ?? '')
       maxLength = Math.max(maxLength, Math.min(60, text.length + 2))
@@ -592,19 +595,28 @@ function applyAutoWidths(sheet: ReturnType<Workbook['addWorksheet']>): void {
 // ─── Tool definition ────────────────────────────────────────────────────────────
 
 export const createSpreadsheet: VelaTool<CreateSpreadsheetInput> = {
-  description:
-    '生成 .xlsx Excel 工作簿。每个单元格可传对象格式，完整控制字体/填充/边框/数字格式/对齐/富文本/超链接/合并单元格/公式。支持多工作表、冻结行列、自定义列宽、Sheet 标签颜色。',
+  description: toolDescription({
+    categoryId: 'office',
+    description:
+      '生成 .xlsx Excel 工作簿。每个单元格可传对象格式，完整控制字体/填充/边框/数字格式/对齐/富文本/超链接/合并单元格/公式。支持多工作表、冻结行列、自定义列宽、Sheet 标签颜色。',
+  }),
   schema: createSpreadsheetSchema as z.ZodType<CreateSpreadsheetInput>,
   surfaces: {
     preset: {
-      description:
-        '生成 Excel 工作簿；只需 outputPath、content，可选 title/overwrite。content 支持 CSV、TSV、Markdown 表格或 JSON rows。',
+      description: toolDescription({
+        categoryId: 'office',
+        description:
+          '生成 Excel 工作簿；只需 outputPath、content，可选 title/overwrite。content 支持 CSV、TSV、Markdown 表格或 JSON rows。',
+      }),
       schema: createSpreadsheetPresetSchema,
       normalize: normalizeCreateSpreadsheetPreset,
     },
     guided: {
-      description:
-        '生成 Excel 工作簿；使用文本表格/JSON rows 加常见元数据。多工作表、公式对象和单元格样式保留给 direct/expert。',
+      description: toolDescription({
+        categoryId: 'office',
+        description:
+          '生成 Excel 工作簿；使用文本表格/JSON rows 加常见元数据。多工作表、公式对象和单元格样式保留给 direct/expert。',
+      }),
       schema: createSpreadsheetGuidedSchema,
       normalize: normalizeCreateSpreadsheetGuided,
     },
@@ -664,7 +676,8 @@ export const createSpreadsheet: VelaTool<CreateSpreadsheetInput> = {
 
         if (!!sheetInput.columns && !sheetInput.columns.isEmpty) {
           // 列定义主要负责表头、key、宽度和默认列样式。
-          sheet.columns = sheetInput.columns.map((col) =>isString(col)
+          sheet.columns = sheetInput.columns.map((col) =>
+            isString(col)
               ? { header: col }
               : { header: col.header, key: col.key, width: col.width, style: col.style as object }
           )

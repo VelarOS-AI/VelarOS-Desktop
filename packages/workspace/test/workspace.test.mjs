@@ -13,7 +13,10 @@ async function tmp() {
 test('read/search/resolve/prepare/apply/validate/rollback text transaction', async () => {
   const root = await tmp()
   await fs.mkdir(path.join(root, 'src'), { recursive: true })
-  await fs.writeFile(path.join(root, 'src/a.ts'), 'export const x = 1\nfunction hello() {\n  return x\n}\n')
+  await fs.writeFile(
+    path.join(root, 'src/a.ts'),
+    'export const x = 1\nfunction hello() {\n  return x\n}\n'
+  )
   const workspace = await createWorkspace({ root })
 
   const read = await workspace.read({ path: 'src/a.ts' })
@@ -22,12 +25,25 @@ test('read/search/resolve/prepare/apply/validate/rollback text transaction', asy
   const search = await workspace.search({ query: 'hello' })
   assert.equal(search.hits.length > 0, true)
 
-  const resolved = await workspace.resolveTarget({ path: 'src/a.ts', target: { exactSnippet: 'export const x = 1' }, expectedMatches: 1 })
+  const resolved = await workspace.resolveTarget({
+    path: 'src/a.ts',
+    target: { exactSnippet: 'export const x = 1' },
+    expectedMatches: 1,
+  })
   assert.equal(resolved.status, 'resolved')
   if (resolved.status !== 'resolved') return
 
   const tx = await workspace.prepareEdit({
-    operations: [{ targetId: resolved.target.targetId, operation: { type: 'replace_text', oldText: 'export const x = 1', newText: 'export const x = 2' } }],
+    operations: [
+      {
+        targetId: resolved.target.targetId,
+        operation: {
+          type: 'replace_text',
+          oldText: 'export const x = 1',
+          newText: 'export const x = 2',
+        },
+      },
+    ],
   })
   assert.equal(tx.status, 'prepared')
   assert.match(tx.diff, /export const x = 2/)
@@ -36,7 +52,10 @@ test('read/search/resolve/prepare/apply/validate/rollback text transaction', asy
   assert.equal(applied.status, 'applied')
   assert.match(await fs.readFile(path.join(root, 'src/a.ts'), 'utf8'), /x = 2/)
 
-  const validation = await workspace.validate({ transactionId: tx.transactionId, postconditions: [{ type: 'must_contain', value: 'x = 2' }] })
+  const validation = await workspace.validate({
+    transactionId: tx.transactionId,
+    postconditions: [{ type: 'must_contain', value: 'x = 2' }],
+  })
   assert.equal(validation.ok, true)
 
   await workspace.rollback({ transactionId: tx.transactionId })
@@ -119,7 +138,12 @@ test('workspace agent tool descriptions include the progressive evidence protoco
 
   for (const name of names) {
     const description = tools.get(name)?.description ?? ''
-    assert.match(description, /Required protocol/)
+    assert.match(description, /描述：/)
+    assert.match(description, /适合：/)
+    assert.match(description, /禁止：/)
+    assert.match(description, /强制流程：/)
+    assert.match(description, /用法：/)
+    assert.match(description, /示例：/)
     assert.match(
       description,
       /list_files\/search -> file_stat\/read\(bounded\) -> resolve_target -> build_evidence/
@@ -133,7 +157,10 @@ test('workspace agent tool descriptions include the progressive evidence protoco
 test('buildEvidencePack resolves targetId into citable current window', async () => {
   const root = await tmp()
   await fs.mkdir(path.join(root, 'src'), { recursive: true })
-  await fs.writeFile(path.join(root, 'src/a.ts'), ['line 1', 'line 2', 'target line', 'line 4', 'line 5'].join('\n'))
+  await fs.writeFile(
+    path.join(root, 'src/a.ts'),
+    ['line 1', 'line 2', 'target line', 'line 4', 'line 5'].join('\n')
+  )
   const workspace = await createWorkspace({ root })
 
   const resolved = await workspace.resolveTarget({
@@ -152,12 +179,26 @@ test('buildEvidencePack resolves targetId into citable current window', async ()
   assert.equal(pack.target?.targetId, resolved.target.targetId)
   assert.equal(pack.freshContext?.path, 'src/a.ts')
   assert.equal(pack.freshContext?.revision, resolved.target.baseRevision)
-  assert.deepEqual(pack.freshContext?.targetRange, { startLine: 3, endLine: 3, startOffset: 14, endOffset: 25, startColumn: 1, endColumn: 12 })
+  assert.deepEqual(pack.freshContext?.targetRange, {
+    startLine: 3,
+    endLine: 3,
+    startOffset: 14,
+    endOffset: 25,
+    startColumn: 1,
+    endColumn: 12,
+  })
   assert.deepEqual(pack.freshContext?.contextRange, { startLine: 2, endLine: 4 })
   assert.deepEqual(pack.freshContext?.citation, {
     path: 'src/a.ts',
     revision: resolved.target.baseRevision,
-    range: { startLine: 3, endLine: 3, startOffset: 14, endOffset: 25, startColumn: 1, endColumn: 12 },
+    range: {
+      startLine: 3,
+      endLine: 3,
+      startOffset: 14,
+      endOffset: 25,
+      startColumn: 1,
+      endColumn: 12,
+    },
   })
   assert.match(pack.freshContext?.currentWindow ?? '', /line 2\ntarget line\nline 4/)
   assert.equal(pack.freshContext?.hasMoreBefore, true)
@@ -196,12 +237,14 @@ test('search falls back when ripgrep command is missing and reports requirement'
             exitCode: 127,
             stdout: '',
             stderr: 'zsh: command not found: rg',
-            toolRequirements: [{
-              kind: 'missing-command',
-              command: input.command,
-              reason: `${input.command} is not available on PATH.`,
-              sourceCommand: input.command,
-            }],
+            toolRequirements: [
+              {
+                kind: 'missing-command',
+                command: input.command,
+                reason: `${input.command} is not available on PATH.`,
+                sourceCommand: input.command,
+              },
+            ],
           }
         },
       },
@@ -221,9 +264,22 @@ test('json patch strategy updates structured data', async () => {
   const root = await tmp()
   await fs.writeFile(path.join(root, 'package.json'), '{"name":"demo","version":"0.0.1"}\n')
   const workspace = await createWorkspace({ root })
-  const target = await workspace.resolveTarget({ path: 'package.json', target: { lineHint: { startLine: 1, endLine: 1 } } })
+  const target = await workspace.resolveTarget({
+    path: 'package.json',
+    target: { lineHint: { startLine: 1, endLine: 1 } },
+  })
   assert.equal(target.status, 'resolved')
-  const tx = await workspace.prepareEdit({ operations: [{ targetId: target.status === 'resolved' ? target.target.targetId : undefined, operation: { type: 'json_patch', patches: [{ op: 'replace', path: '/version', value: '0.0.2' }] } }] })
+  const tx = await workspace.prepareEdit({
+    operations: [
+      {
+        targetId: target.status === 'resolved' ? target.target.targetId : undefined,
+        operation: {
+          type: 'json_patch',
+          patches: [{ op: 'replace', path: '/version', value: '0.0.2' }],
+        },
+      },
+    ],
+  })
   await workspace.applyEdit({ transactionId: tx.transactionId })
   const parsed = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'))
   assert.equal(parsed.version, '0.0.2')
@@ -242,7 +298,7 @@ test('prepareEdit text patch without resolvable path yields NOT_SUPPORTED snapsh
     (err) =>
       err.reason === 'NOT_SUPPORTED' &&
       typeof err.message === 'string' &&
-      err.message.includes('loaded text snapshot'),
+      err.message.includes('loaded text snapshot')
   )
 })
 
@@ -257,16 +313,35 @@ test('prepareEdit rejects stale input.baseRevision without resolveTarget', async
   await fs.writeFile(path.join(root, 'data.txt'), 'line one\nline two\n')
 
   await assert.rejects(
-    () => workspace.prepareEdit({
-      operations: [{ operation: { type: 'replace_text', path: 'data.txt', oldText: 'line one', newText: 'line ONE' } }],
-      baseRevision: rev1,
-    }),
+    () =>
+      workspace.prepareEdit({
+        operations: [
+          {
+            operation: {
+              type: 'replace_text',
+              path: 'data.txt',
+              oldText: 'line one',
+              newText: 'line ONE',
+            },
+          },
+        ],
+        baseRevision: rev1,
+      }),
     (err) => err.reason === 'BASE_REVISION_MISMATCH'
   )
 
   const read2 = await workspace.read({ path: 'data.txt' })
   const tx = await workspace.prepareEdit({
-    operations: [{ operation: { type: 'replace_text', path: 'data.txt', oldText: 'line one', newText: 'line ONE' } }],
+    operations: [
+      {
+        operation: {
+          type: 'replace_text',
+          path: 'data.txt',
+          oldText: 'line one',
+          newText: 'line ONE',
+        },
+      },
+    ],
     baseRevision: read2.snapshot.revision,
   })
   assert.equal(tx.status, 'prepared')
@@ -327,11 +402,9 @@ test('applyEdit queues same-file writers and reports stale follower revision', a
   await firstWriteEntered
 
   let secondSettled = false
-  const secondApply = workspace
-    .applyEdit({ transactionId: secondTx.transactionId })
-    .finally(() => {
-      secondSettled = true
-    })
+  const secondApply = workspace.applyEdit({ transactionId: secondTx.transactionId }).finally(() => {
+    secondSettled = true
+  })
 
   await new Promise((resolve) => setTimeout(resolve, 20))
   assert.equal(secondSettled, false)
@@ -344,7 +417,8 @@ test('applyEdit queues same-file writers and reports stale follower revision', a
     secondApply,
     (err) =>
       err.reason === 'BASE_REVISION_MISMATCH' &&
-      err.suggestedNextAction === 'Re-read the affected file and retry with the latest snapshot.revision.'
+      err.suggestedNextAction ===
+        'Re-read the affected file and retry with the latest snapshot.revision.'
   )
   assert.equal(await fs.readFile(path.join(root, 'shared.txt'), 'utf8'), 'two\n')
 })
@@ -450,7 +524,7 @@ test('append_text and insert_text_at_anchor remain queue friendly after external
   assert.deepEqual(anchorResult.rebasedFiles, ['notes.txt'])
   assert.equal(
     await fs.readFile(path.join(root, 'notes.txt'), 'utf8'),
-    'head\nprefix\nmiddle\nafter-middle\ntail\n',
+    'head\nprefix\nmiddle\nafter-middle\ntail\n'
   )
 })
 
@@ -464,7 +538,11 @@ test('batch scheduler supports dependencies and concurrency', async () => {
     concurrency: 2,
     tasks: [
       { id: 'read-a', op: { kind: 'read', input: { path: 'src/a.txt' } } },
-      { id: 'search-beta', dependsOn: ['read-a'], op: { kind: 'search', input: { query: 'beta' } } },
+      {
+        id: 'search-beta',
+        dependsOn: ['read-a'],
+        op: { kind: 'search', input: { query: 'beta' } },
+      },
     ],
   })
   assert.equal(batch.ok, true)

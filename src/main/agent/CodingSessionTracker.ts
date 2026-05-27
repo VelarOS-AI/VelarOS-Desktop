@@ -23,6 +23,7 @@ interface DesktopCodingSessionTrackerOptions {
   suppressMemoryCategoryOnFast?: boolean
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId
+  activeToolCategories?: ToolCategoryId[]
 }
 
 /** 桌面端编码会话追踪器，负责注入工具分类和提示特性策略。 */
@@ -48,6 +49,7 @@ class CodingSessionTracker extends RuntimeCodingSessionTracker {
         suppressMemoryCategoryOnFast: options.suppressMemoryCategoryOnFast,
         toolSurfaceProfile: options.toolSurfaceProfile,
         runProfile: options.runProfile,
+        activeToolCategories: options.activeToolCategories,
         workspaceKernelExternalTouchCooldownMs: WorkspaceKernelExternalTouchCooldownMs,
         normalizeWorkspaceRelativePath,
       }
